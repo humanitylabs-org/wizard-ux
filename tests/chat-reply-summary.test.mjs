@@ -7,10 +7,10 @@ import { fixture } from './fixtures/tweaks.mjs';
 import { withParts } from './fixtures/chats-parts.mjs'; // chats.js parts moved out verbatim (issue 1665)
 import { withLiveParts } from './fixtures/live-parts.mjs'; // live.js parts moved out verbatim (issue 1665)
 
-// Reply summary (miguel/reply-summary, --wos-reply-summary: on): a long reply shows only the agent's own plain-words
-// ask (its hidden status line, served by the Agent Service as wizard_ask) as one tappable block; tapping it shows the
-// full reply in its place and Show less folds it back. Collapsed or expanded to start: Settings › Chats & app screens.
-// Off (every stock skin), the rendered reply is byte-identical to before.
+// Reply summary: a long reply shows only the agent's own plain-words ask (its hidden status line, served by the Agent
+// Service as wizard_ask) in its summary card; Show more swaps the card for the full reply and Show less swaps back
+// (Summary or full reply, on for everyone since humanitylabs-org/wizard-ux#2665, with or without --wos-reply-summary).
+// Collapsed or expanded to start: Settings › Chats & app screens.
 const read = p => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const kitCtx = { window: null, URL, Intl, Date, navigator: {}, location: { origin: 'https://wizard.example', href: 'https://wizard.example/' },
   document: { addEventListener() {}, querySelector() { return null; } }, addEventListener() {} };
@@ -25,52 +25,52 @@ function render(rows, { on, start = 'collapsed', chosen = null }) {
     document: { documentElement: {} }, window: { WizConfig: { agent: () => 'Fixture' }, WosSkinHost: { replySummary: { get: () => ({ start }) } } }, KIT: { time: { full: String, stamp: String } }, esc: KIT.esc, md: KIT.md, PW: null,
     replyCard: () => '', msgIds: () => '', quoteBtn: () => '', userMedia: () => '', mediaBlock: () => '', clip: s => s, CHECK_SVG: '', COPY_SVG: '', SHARE_SVG: '', noteHtml: () => '', runContextHtml: () => '' };
   modelContext(ctx);
-  vm.runInContext(`${['  const regenOn = ', '  const summaryOn = ', '  const SUMMARY_WORDS = ', '  const summaryOf = ', '  const summaryStartsOpen = ', '  const leadText = ', '  const COG_SVG = ', '  const CHEV_SVG = ', '  const timeTag = '].map(line).join('')}${slice('  function turnHtml(', '  const turnAt = ')}this.turnHtml = turnHtml;`, ctx);
+  vm.runInContext(`${['  const regenOn = ', '  const SUMMARY_WORDS = ', '  const summaryOf = ', '  const summaryStartsOpen = ', '  const leadText = ', '  const COG_SVG = ', '  const CHEV_SVG = ', '  const timeTag = '].map(line).join('')}${slice('  function turnHtml(', '  const turnAt = ')}this.turnHtml = turnHtml;`, ctx);
   return KIT.parseRows(rows).map((tn, i, all) => ctx.turnHtml({ texts: [], ...(chosen ? { rsum: new Map(chosen) } : {}) }, tn, i === all.length - 1, false, null, null)).join('');
 }
 const long = Array.from({ length: 160 }, (_, i) => `word${i}`).join(' ');
 const ask = 'New chat groups are live. Say if the 11 groups feel right.';
 const rows = [{ role: 'user', timestamp: 1, content: 'Do the thing' }, { role: 'assistant', timestamp: 2, content: long, wizard_ask: ask, wizard_state: 'check' }];
 
-const lead = `<button type="button" class="rsum" data-reply-summary="2000" aria-expanded="false"`;
+const lead = `<button type="button" class="ch-rcard-more" data-reply-summary="2000" aria-expanded="false"`;
 const full = `<div class="rdet" data-reply-details="2000"`;
-test('on: a long reply shows only its ask, as one button; the full reply waits hidden in its place', () => {
+test('a long reply shows only its ask, in its card; the full reply waits hidden in its place', () => {
   const html = render(rows, { on: true });
   assert.match(html, /<div class="msg a has-rsum"/);
-  assert.ok(html.includes(`${lead}><span class="rsum-t">${ask}</span><svg class="rsum-chev"`), 'the whole short answer is the toggle');
-  assert.ok(html.includes(`${full} hidden><div class="rtools"><button type="button" class="rcog" data-reply-length aria-label="Short answer length"`), 'the ⚙ sits beside Show less');
+  assert.ok(html.includes(`<p class="ch-rcard-sum">${ask}</p>`), 'the short answer is the card');
+  assert.ok(html.includes(`${lead}><span class="ch-rcard-ml">Show more</span>`), 'Show more opens it');
+  assert.match(html, /<button type="button" class="rcog" data-reply-length aria-label="Short answer length"/, 'the ⚙ sits in the card');
   assert.match(html, /<button type="button" class="rless" data-reply-summary="2000" aria-expanded="true">Show less/);
-  assert.ok(html.indexOf(full) < html.indexOf('word159'), 'the full reply sits in the hidden block');
-  assert.doesNotMatch(html, /<details class="rdet"|<summary>Details<\/summary>/, 'no separate Details control');
+  assert.ok(html.indexOf(`${full} hidden>`) >= 0 && html.indexOf(`${full} hidden>`) < html.indexOf('word159'), 'the full reply sits in the hidden block');
+  assert.doesNotMatch(html, /<details class="rdet"|<summary>Details<\/summary>|class="rsum"/, 'no separate Details control, no second short answer');
   assert.match(html, /data-mcopy="0"/, 'Copy still copies the full reply');
 });
 
-test('on: "start expanded" shows the full reply with the short answer hidden; a reply the owner tapped keeps its own state', () => {
+test('"start expanded" shows the full reply with the card hidden; a reply the owner tapped keeps its own state', () => {
   const open = render(rows, { on: true, start: 'expanded' });
   assert.match(open, /<div class="msg a has-rsum rsum-open"/);
-  assert.ok(open.includes(`${lead} hidden>`) && open.includes(`${full}><div class="rtools">`));
+  assert.ok(/<div class="ch-rcard[^"]*"[^>]* hidden>/.test(open) && open.includes(`${full}>`));
   assert.match(render(rows, { on: true, start: 'expanded', chosen: [['2000', false]] }), /<div class="msg a has-rsum"[^]*class="rdet" data-reply-details="2000" hidden>/);
   assert.match(render(rows, { on: true, chosen: [['2000', true]] }), /<div class="msg a has-rsum rsum-open"/);
 });
 
 test('the lead reads as a sentence: a missing final stop is added, an existing one or a closing quote is kept', () => {
-  const lead = a => render([rows[0], { ...rows[1], wizard_ask: a }], { on: true }).match(/<span class="rsum-t">(.*?)<\/span>/)[1];
+  const lead = a => render([rows[0], { ...rows[1], wizard_ask: a }], { on: true }).match(/<p class="ch-rcard-sum">(.*?)<\/p>/)[1];
   assert.equal(lead('Groups are live. Say if they feel right'), 'Groups are live. Say if they feel right.');
   for (const a of ['Done.', 'Ship it?', 'Live!', 'Wait for it…', 'Reply “ship”', 'Reply ‘ship’', 'Say «go»']) assert.equal(lead(a), a);
   assert.equal(lead('He said "go"'), 'He said &quot;go&quot;');
 });
 
-test('on: short replies, replies without an ask and failed turns stay as they are', () => {
+test('short replies, replies without an ask and failed turns stay as they are', () => {
   const short = render([rows[0], { ...rows[1], content: 'Done, it works.' }], { on: true });
   const noAsk = render([rows[0], { role: 'assistant', timestamp: 2, content: long }], { on: true });
   const failed = render([rows[0], { ...rows[1], display_kind: 'failed_turn' }], { on: true });
   for (const html of [short, noAsk, failed]) { assert.doesNotMatch(html, /rsum|rdet|has-rsum/); }
 });
 
-test('off (stock): output is byte-identical to a reply that carries no ask', () => {
-  const plain = render([rows[0], { role: 'assistant', timestamp: 2, content: long }], { on: false });
-  assert.equal(render(rows, { on: false }), plain);
-  assert.doesNotMatch(plain, /rsum|rdet/);
+test('no switch: the same card with or without --wos-reply-summary', () => {
+  assert.equal(render(rows, { on: false }), render(rows, { on: true }));
+  assert.match(render(rows, { on: false }), /ch-rcard-sum/);
 });
 
 test('only the two toggle buttons switch a reply, the choice is kept per reply across repaints, and keys work', () => {
@@ -80,15 +80,16 @@ test('only the two toggle buttons switch a reply, the choice is kept per reply a
   const node = (cls = []) => ({ hidden: false, classes: new Set(cls), focused: false, focus() { this.focused = true; },
     classList: { contains: c => node.cur.classes.has(c) } });
   const msg = { classes: new Set(['msg', 'a', 'has-rsum']), classList: { toggle(c, on) { on ? msg.classes.add(c) : msg.classes.delete(c); }, contains: c => msg.classes.has(c) } };
-  const sum = node(), det = node(), less = node(); det.hidden = true;
-  msg.querySelector = q => q === '.bub > .rsum' ? sum : q === '.bub > .rdet' ? det : q === '.rless' ? less : null;
+  const sum = node(), det = node(), less = node(), more = Object.assign(node(), { setAttribute() {}, querySelector: () => ({ textContent: '' }) }); det.hidden = true;
+  msg.querySelector = q => q === '.bub > .ch-rcard-swap' ? sum : q === '.bub > .rdet' ? det : q === '.rless' ? less : q === '.bub > .ch-rcard [data-reply-summary]' || q === '.bub > .ch-rcard-swap .ch-rcard-more' ? more : null;
+  sum.scrollIntoView = () => {};
   const btn = { dataset: { replySummary: '2000' }, closest: q => q === '.msg.a.has-rsum' ? msg : null };
   const ev = (detail, hit) => ({ detail, target: { closest: q => q === '[data-reply-summary]' ? hit : null } });
   assert.equal(ctx.click(ev(1, null)), false, 'a link or text inside the reply is not a toggle');
   assert.equal(ctx.click(ev(1, btn)), true);
   assert.ok(msg.classes.has('rsum-open') && sum.hidden && !det.hidden && ctx.CH.w1.rsum.get('2000') === true && !less.focused);
   assert.equal(ctx.click(ev(0, btn)), true, 'Enter/Space (a keyboard click) folds it back');
-  assert.ok(!msg.classes.has('rsum-open') && !sum.hidden && det.hidden && ctx.CH.w1.rsum.get('2000') === false && sum.focused);
+  assert.ok(!msg.classes.has('rsum-open') && !sum.hidden && det.hidden && ctx.CH.w1.rsum.get('2000') === false && more.focused, 'the card is back and Show more has focus');
   assert.doesNotMatch(chats, /openDetails/, 'state comes from the per-reply choice, not a DOM restore');
 });
 

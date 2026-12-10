@@ -1,19 +1,20 @@
 'use strict';
 // humanitylabs-org/telegram issue 80 in a real browser: a long reply shows either its summary card or the full reply, never
-// both. With wizard/reply-card-swap on (it turns the One reply card on too), a long reply opens folded to its card (state,
+// both. On for everyone (no switch, humanitylabs-org/wizard-ux#2665): a long reply opens folded to its card (state,
 // full summary, one Mark done, Show more inside the card). Show more hides the card (the summary is nowhere on screen) and
 // shows the full reply with its reply buttons, ending in one row: the state, the one Mark done and Show less. Show less
 // at the end folds back to the card only and brings it into view. Mark done works from the end row too. A short reply (no
 // summary) keeps today's Needs you line. Main (Archimedes) and routed (host profile, container, restricted) threads.
 // Phone 412x915 and desktop 1440x900 (Classic), Nebula + Grove. Synthetic transport only; writes in memory.
-// QA_SWITCH=off runs the same threads with only wizard/reply-card on (today's card, which stays above the opened reply).
+// Fresh devices: no saved switches. QA_STAGE=baseline (with QA_WEB=<origin/main web>) records the same threads without
+// assertions, for the baseline side of the PR's before/after.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://reply-card-swap.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'reply-card-swap-evidence');
-const ON = process.env.QA_SWITCH !== 'off';
+const ON = process.env.QA_STAGE !== 'baseline';
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
 // The full status ask (300 characters) and the chat list's 140-character clip of it, as the Agent Service serves them.
@@ -45,13 +46,13 @@ const cases = (process.env.QA_CASES || 'phone,classic').split(','), skins = (pro
   const browser = await chromium.launch(), report = [];
   try {
     for (const shell of cases) for (const skin of skins) for (const sid of (process.env.QA_THREADS || Object.keys(SCEN).join(',')).split(',')) {
-      const phone = shell === 'phone', stem = `${ON ? 'on' : 'off'}-${shell}-${skin}-${sid}`, entry = { stem, errors: [], writes: [], got: {} }; report.push(entry);
+      const phone = shell === 'phone', stem = `${ON ? 'candidate' : 'baseline'}-${shell}-${skin}-${sid}`, entry = { stem, errors: [], writes: [], got: {} }; report.push(entry);
       const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : { width: 1440, height: 900 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', reducedMotion: 'reduce',
         ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
       try {
         await context.routeWebSocket('**/*', w => w.close());
-        // Today's short answer view (miguel/reply-summary) is on in both runs, so the off run shows the summary as it is now.
-        const mix = { 'wizard/desktop-chats': true, 'miguel/reply-summary': true, ...(ON ? { 'wizard/reply-card-swap': true } : { 'wizard/reply-card': true }) };
+        // A fresh device: no switch saved (the card needs none).
+        const mix = {};
         await context.addInitScript(({ shell, skin, mix }) => {
           if (window !== top) return;
           for (const [k, v] of Object.entries({ 'wos.shell': shell === 'phone' ? 'phone' : 'desktop', 'wos.desktop-view.v1': 'classic', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': skin,
@@ -96,6 +97,7 @@ const cases = (process.env.QA_CASES || 'phone,classic').split(','), skins = (pro
         // whether the full reply and its buttons are on screen, and whether the card's summary is cut or overflows.
         const look = () => page.evaluate(({ ask, done }) => {
           const th = [...document.querySelectorAll('.ch-thread')].find(n => n.getClientRects().length && n.querySelector('.ch-msgs'));
+          if (!th) return { closed: true };
           const shown = n => !!n && n.getClientRects().length > 0 && !n.closest('[hidden]');
           const head = (done ? 'The press notes are finished' : 'The launch plan is ready');
           const texts = [...th.querySelectorAll('.ch-msgs *')].filter(n => shown(n) && [...n.childNodes].some(c => c.nodeType === 3 && c.textContent.includes(head)));
@@ -115,8 +117,7 @@ const cases = (process.env.QA_CASES || 'phone,classic').split(','), skins = (pro
         const opened = await look(); entry.got.opened = opened;
         await page.screenshot({ path: path.join(out, `${stem}-opened.png`), fullPage: false });
         if (!ON) {
-          // Today: Show more opens the full reply under the card, so the summary stays on screen above it.
-          if (SCEN[sid] !== 'short') { await vis('.ch-rcard [data-reply-summary]').click(); await nap(400); entry.got.more = await look(); await page.screenshot({ path: path.join(out, `${stem}-more.png`), fullPage: false }); }
+          // Baseline: record what a fresh device shows (no assertions).
           entry.ok = true; continue;
         }
         if (SCEN[sid] === 'short') {
@@ -131,7 +132,7 @@ const cases = (process.env.QA_CASES || 'phone,classic').split(','), skins = (pro
           assert.equal(opened.inside, true, `${stem}: the card fits the thread`);
           assert.equal(opened.needsLine, 0, `${stem}: no separate Needs you strip`);
           assert.equal(opened.full, false, `${stem}: collapsed by default`);
-          assert.deepEqual(opened.buttons, [], `${stem}: reply buttons are in the folded reply`);
+          assert.deepEqual(opened.buttons, SCEN[sid] === 'needs' ? ['Book the 14th', 'Another date'] : [], `${stem}: reply buttons sit on the folded card (wizard-os issue 1071), none on a done reply`);
           assert.equal(opened.more, 'Show more', `${stem}: Show more`);
           assert.ok(opened.copy >= 1, `${stem}: Copy stays`);
           if (SCEN[sid] === 'needs') {
@@ -158,14 +159,21 @@ const cases = (process.env.QA_CASES || 'phone,classic').split(','), skins = (pro
           if (SCEN[sid] === 'needs') {
             // Mark done from the end row while the full reply is open.
             await vis('.ch-rcard [data-reply-summary]').click(); await nap(400);
-            await vis('.ch-rend [data-chmarkdone]').click(); await nap(500);
-            const after = await look(); entry.got.markedDone = after;
-            assert.equal(after.markDone, 0, `${stem}: Mark done clears it`); assert.equal(after.endState, '', `${stem}: no Needs you once done`);
+            await vis('.ch-rend [data-chmarkdone]').click();
+            // The desktop opens the next chat once one is archived (James, 7 Nov 2026): that one may be another needs-you thread.
+            const gone = () => page.evaluate(id => !!window.WizLive.session(id)?.archived, sid);
+            let after = await look(); for (let i = 0; i < 16 && !after.closed && after.markDone && !await gone(); i++) { await nap(500); after = await look(); }
+            if (await gone()) after = { ...after, closed: true };
+            entry.got.markedDone = after;
+            // Mark done finishes it (wizard/mark-done-archives, on for everyone): the thread archives and closes, or stays with nothing left to mark.
+            assert.ok(after.closed || (after.markDone === 0 && after.endState === ''), `${stem}: Mark done clears it (${JSON.stringify(after)})`);
             await page.screenshot({ path: path.join(out, `${stem}-marked-done.png`), fullPage: false });
           }
         }
         entry.ok = true;
-        assert.equal(entry.writes.filter(w => !w.startsWith('PUT /wizard/thread-seen') && !w.startsWith('PUT /wizard/v1/ui-preferences') && !w.startsWith('PATCH /wizard/v1/ui-preferences')).length, 0, 'only seen marks are written: ' + entry.writes.join(', '));
+        // Seen marks, and Mark done's own writes (mark-done-archives, on for everyone: done mark, archive, a note to the agent).
+        const markDone = w => /^(POST \/wizard\/v1\/thread-done|PATCH \/wizard\/hermes\/api\/sessions\/|POST \/wizard\/hermes\/v1\/runs)/.test(w);
+        assert.equal(entry.writes.filter(w => !w.startsWith('PUT /wizard/thread-seen') && !w.startsWith('PUT /wizard/v1/ui-preferences') && !w.startsWith('PATCH /wizard/v1/ui-preferences') && !(SCEN[sid] === 'needs' && markDone(w))).length, 0, 'only seen marks and Mark done are written: ' + entry.writes.join(', '));
         assert.deepEqual(entry.errors, []);
       } finally { await context.close(); }
     }

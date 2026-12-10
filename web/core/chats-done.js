@@ -201,7 +201,7 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
     };
     // A feed counts posts, never messages: each marked post once (amber over green), on screen = not counted.
     if (jumpFeed(nb)) { nb.querySelectorAll('.ch-post[data-chmark]').forEach(n => add(n, n.dataset.chmark === 'needs' ? 'needs' : 'new')); return out; }
-    // a hidden reply card (wizard/reply-card-swap, telegram issue 80) counts as its open reply
+    // a hidden reply card (Summary or full reply, telegram issue 80) counts as its open reply
     // Issue 2617: an amber marker is its whole message (the line and the reply under it, or the reply holding its card),
     // so it counts as above or below only once all of it is; while any part is on screen it is being read.
     nb.querySelectorAll('[data-needs-line]').forEach(n => {

@@ -53,6 +53,6 @@ window.WizCore.skinHostParts.summary = function ({  }) {
       replySummary.set({ on: flag }, flag);
     },
   };
-  const tweaks = new Map(), interceptors = new Map(), snoozeLast = new Set(), summaryUsers = new Set(), inboxThreads = new Map(), overlays = []; // inboxThreads: package -> {act} // snoozeLast: packages holding snoozeOrder('last')
-  return { homeHtml, inboxThreads, interceptors, overlays, REPLY_LENGTHS, replySummary, scriptProblem, snoozeLast, summaryUsers, tweaks };
+  const tweaks = new Map(), interceptors = new Map(), summaryUsers = new Set(), inboxThreads = new Map(), overlays = []; // inboxThreads: package -> {act}
+  return { homeHtml, inboxThreads, interceptors, overlays, REPLY_LENGTHS, replySummary, scriptProblem, summaryUsers, tweaks };
 };

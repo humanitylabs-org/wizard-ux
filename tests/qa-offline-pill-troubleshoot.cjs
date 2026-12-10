@@ -1,7 +1,7 @@
 'use strict';
 // wizard-ux issue 1472 in a real browser: once Wizard has been unreachable past the 8 s grace, the "Can't reach
 // Wizard" pill shows a visible Troubleshoot button, and one tap opens the real Troubleshooter (not the checks card).
-// Phone 412x915 (Nebula, Grove, Grove + calm-offline) and desktop 1440x900. Synthetic transport only: every Wizard
+// Phone 412x915 (Nebula, Grove; the calm offline card, on for everyone) and desktop 1440x900. Synthetic transport only: every Wizard
 // read is answered until the outage starts, then refused.
 // QA_EXPECT=broken (with QA_WEB=<main>/web) asserts the old pill (no Troubleshoot) instead, as the baseline.
 const assert = require('node:assert/strict');
@@ -17,7 +17,6 @@ const ROWS = [{ id: 'qa-1', title: 'Weekend plans', at: now - 6e5 }].map(s => ({
 const CASES = [
   { name: 'phone-nebula', shell: 'phone', skin: 'nebula' },
   { name: 'phone-grove', shell: 'phone', skin: 'grove' },
-  { name: 'phone-grove-calm', shell: 'phone', skin: 'grove', calm: true },
   { name: 'desktop-nebula', shell: 'desktop', skin: 'nebula' },
 ];
 (async () => {
@@ -34,7 +33,7 @@ const CASES = [
         await context.routeWebSocket('**/*', w => w.close());
         await context.addInitScript(({ c }) => {
           if (window !== top) return;
-          const mix = c.calm ? { 'miguel/calm-offline': true } : {};
+          const mix = {};
           for (const [k, v] of Object.entries({ 'wos.shell': c.shell, 'wux.shell': c.shell, 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': c.skin,
             'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix }) })) localStorage.setItem(k, v);
         }, { c });
@@ -64,7 +63,6 @@ const CASES = [
         await page.goto(origin + prefix + (phone ? 'index.html?phone' : 'desktop.html'));
         await page.waitForFunction(() => (window.__wos || window.__wux) && window.WizLive && window.WizCore?.status, null, { timeout: 20000 });
         await page.addStyleTag({ content: '#wosWelcome{display:none!important}' });
-        if (c.calm) await page.waitForFunction(() => (document.documentElement.dataset.tweaks || '').split(' ').includes('miguel/calm-offline'), null, { timeout: 15000 });
         await nap(800);
         // The outage: every Wizard read now fails.
         down = true;

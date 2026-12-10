@@ -41,7 +41,9 @@ window.WizCore.chatsParts.rowacts = function ({ ACT, actRestore, actUndo, attOf,
       return;
     }
     if (a === 'snooze' && window.WosSkinHost?.action('snooze', { sessionId: sid })) return;
-    if (a === 'snooze') { const B = BOOM(); if (B) B.open({ sessionId: sid, targetKind: 'thread', title: s.title, context: s.title }, B.nextFor(sid)); else toast('!', 'Snooze is still loading', 1600); return; }
+    // One-tap Snooze (on for everyone, humanitylabs-org/wizard-ux#2665): no picker; the thread waits at the bottom of the
+    // list it lives in until restored or replied (docs/snooze-last.md). An archived thread is restored first.
+    if (a === 'snooze') { const B = BOOM(); if (B?.someday) Promise.resolve().then(() => B.someday({ sessionId: sid, restore: true })).catch(e => toast('!', e?.message || 'Couldn’t snooze', 3200)); else toast('!', 'Snooze is still loading', 1600); return; }
     // Archive of the open thread: desktop opens the next chat in the drawn list, the phone returns to the chats list
     // (James, 7 Nov 2026); Snooze lands the same way through the same helper.
     // Archive on a thread still working (wizard-ux issue 1997) never stops its run; the reply brings it back to Inbox.
