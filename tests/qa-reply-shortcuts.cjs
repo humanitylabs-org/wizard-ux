@@ -211,25 +211,25 @@ const H = {
         assert.ok(m.rowScrolls, `${stem}: the shortcuts row scrolls sideways`);
         if (full) {
           // wizard-ux#2527: a draft with the caret tapped into its first line. The block still goes at the very bottom,
-          // two empty lines under the draft, the draft untouched, the caret after the block; Undo gives the draft back.
+          // one empty line under the draft, the draft untouched, the caret after the block; Undo gives the draft back.
           const draft = 'First line of my reply\nSecond line';
           await page.evaluate(d => { const t = [...document.querySelectorAll('.ch-compose textarea')].filter(n => n.getClientRects().length).pop();
             t.focus(); t.value = d; t.dispatchEvent(new Event('input', { bubbles: true })); t.setSelectionRange(5, 5);
             t.setSelectionRange = () => {}; }, draft); // a phone keyboard holding its own caret: moving the caret from script doesn't stick
           await H.select(page, 'holds the 14th for us');
           await H.tapIn(page, phone, '.selmenu [data-smchip="expand"]');
-          const below = draft + '\n\n\n> holds the 14th for us\n\nExpand on this.\n\n';
-          assert.equal(await H.composer(page), below, `${stem}: Expand goes under the draft after two empty lines, not at the caret`);
+          const below = draft + '\n\n> holds the 14th for us\n\nExpand on this.\n\n';
+          assert.equal(await H.composer(page), below, `${stem}: Expand goes under the draft after one empty line, not at the caret`);
           assert.equal(await H.caret(page), below.length, `${stem}: the caret ends after the block`);
           entry.got.draftShot = path.join(out, `${stem}-under-draft.png`); await page.screenshot({ path: entry.got.draftShot });
           await page.locator('#toast [data-smundo]').click(); await nap(300);
           assert.equal(await H.composer(page), draft, `${stem}: Undo gives the draft back exactly`);
           await page.evaluate(() => { for (const t of document.querySelectorAll('.ch-compose textarea')) delete t.setSelectionRange; });
-          // Trailing line breaks in the draft are evened out: always exactly two empty lines above the block.
+          // Trailing line breaks in the draft are evened out: always exactly one empty line above the block.
           await page.evaluate(d => { const t = [...document.querySelectorAll('.ch-compose textarea')].filter(n => n.getClientRects().length).pop();
             t.value = d + '\n\n\n\n\n'; t.dispatchEvent(new Event('input', { bubbles: true })); t.setSelectionRange(0, 0); }, draft);
           await H.select(page, 'until Friday noon'); await H.tapIn(page, phone, '.selmenu .sm-pill[data-sm="quote"]');
-          assert.equal(await H.composer(page), draft + '\n\n\n> until Friday noon\n\n', `${stem}: Quote under a draft with extra line breaks: exactly two empty lines`);
+          assert.equal(await H.composer(page), draft + '\n\n> until Friday noon\n\n', `${stem}: Quote under a draft with extra line breaks: exactly one empty line`);
           await page.evaluate(() => { const t = [...document.querySelectorAll('.ch-compose textarea')].filter(n => n.getClientRects().length).pop(); t.value = ''; t.dispatchEvent(new Event('input', { bubbles: true })); });
           await H.select(page, 'holds the 14th for us');
           // 3. Expand, then a second selection + Clarify: two quote blocks with their lines, nothing sent; Undo removes only the last.
@@ -248,8 +248,8 @@ const H = {
           await page.evaluate(() => { document.querySelector('.selmenu .sm-chips').scrollLeft = 0; }); await nap(150);
           await H.tapIn(page, phone, '.selmenu [data-smchip="clarify"]');
           // Two empty lines between blocks too (wizard-ux#2527): the first block's own trailing blank line is evened out.
-          const two = one.trimEnd() + '\n\n\n' + '> the caterer confirmed sixty guests\n\nPlease clarify.\n\n';
-          assert.equal(await H.composer(page), two, `${stem}: Clarify adds a second block under the first, two empty lines between`);
+          const two = one.trimEnd() + '\n\n' + '> the caterer confirmed sixty guests\n\nPlease clarify.\n\n';
+          assert.equal(await H.composer(page), two, `${stem}: Clarify adds a second block under the first, one empty line between`);
           assert.equal(await H.caret(page), two.length, `${stem}: the caret sits after the second block's blank line`);
           await page.screenshot({ path: path.join(out, `${stem}-two-quotes.png`) });
           await page.locator('#toast [data-smundo]').click(); await nap(300);
@@ -257,7 +257,7 @@ const H = {
           assert.deepEqual(box.sends, [], `${stem}: nothing was sent`);
           // Plain Quote still quotes, with no line.
           await H.select(page, 'until Friday noon'); await H.tapIn(page, phone, '.selmenu .sm-pill[data-sm="quote"]');
-          assert.equal(await H.composer(page), one.trimEnd() + '\n\n\n> until Friday noon\n\n', `${stem}: Quote is the plain quote, two empty lines under the shortcut's`);
+          assert.equal(await H.composer(page), one.trimEnd() + '\n\n> until Friday noon\n\n', `${stem}: Quote is the plain quote, one empty line under the shortcut's`);
           // 2. Outside a thread: the top row only. A reader's text (the media viewer's document page, .mviewer .mv-doc,
           // selectable outside any thread) stands in for Notes or a reader.
           await page.evaluate(() => { const d = document.createElement('div'); d.className = 'mviewer qa-reader'; d.style.cssText = 'position:fixed;left:0;right:0;top:300px;z-index:250;padding:16px;background:#111'; d.innerHTML = '<div class="mv-doc"><p>A reader page with words to select outside any chat.</p></div>'; document.body.append(d); });
