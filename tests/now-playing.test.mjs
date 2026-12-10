@@ -108,30 +108,19 @@ test('api.media: layouts and trusted tweaks that ask for it; both shells wire th
     assert.ok(doc.querySelectorAll('script[src]').some(x => x.getAttribute('src') === 'core/media-watch.js'), page);
   }
   const cat = JSON.parse(read('web/tweaks/catalog.json'));
-  assert.ok(cat.tweaks.includes('miguel/now-playing')); assert.ok(!cat.defaults.includes('miguel/now-playing'), 'off by default');
+  assert.ok(!cat.tweaks.includes('miguel/now-playing'), 'on for everyone: no switch (humanitylabs-org/wizard-ux#2665)');
   assert.equal(JSON.parse(read('web/core/slots.json')).slots['apps-top'], undefined, 'minimal: no pill, so no apps-column slot');
-  // minimal (Miguel, 4 Nov 2026): the real package holds the watcher and mounts nothing
-  const tw = read('web/tweaks/miguel/now-playing/tweak.js'), css = read('web/tweaks/miguel/now-playing/tweak.css');
-  const setup = vm.runInNewContext(`(() => { ${tw.replace('export default function setup', 'function setup')}; return setup; })()`, {});
-  let watching = 0, stopped = 0;
-  const off = setup({ media: { watch: fn => { watching++; assert.equal(typeof fn, 'function'); return () => { stopped++; }; } } });
-  assert.equal(watching, 1); off(); assert.equal(stopped, 1, 'its teardown is the watcher\'s');
-  assert.equal(typeof setup({}), 'function', 'without api.media: nothing, a no-op teardown');
-  assert.doesNotMatch(tw, /slot|mount|createElement|pauseAll|np-pop/, 'no pill, no list, no Pause all, no top-bar control');
-  assert.doesNotMatch(css, /\.np\b|np-pop|np-all|apps-top|dock-end/, 'no pill / list css left');
-  // The CSS on the view's bars (skeletons of the AI apps view's markup), with the package on.
-  const on = { 'data-tweaks': 'miguel/now-playing' };
+  const css = read('web/layouts/ai-apps/desktop.css'), pcss = read('web/layouts/ai-apps/layout.css');
+  // The CSS on the view's bars (skeletons of the AI apps view's markup), with no switch.
+  const on = {};
   const desk = sel => onSkin([css], sel, { skin: '', shell: 'desktop', attrs: { ...on, 'data-layout': 'ai-apps' } });
   assert.equal(desk('.aad-np:hover .aad-np-g').visibility, 'visible', 'hover: the bars become pause');
   assert.equal(desk('.aad-np-g::after').height, '100%', 'the pause glyph has a height (a flex-end parent left it 0 px tall)');
   assert.equal(desk('.aad-np-g::after').width, '2.5px');
   assert.match(desk('.aad-vtab[data-media="paused"] .aad-np').animation || '', /^np-gone 250ms ease 4s both$/, 'paused: gone after a short grace');
-  const rootEl = createDocument(); for (const [k, v] of Object.entries(on)) rootEl.documentElement.setAttribute(k, v);
-  assert.deepEqual(styles(rootEl.documentElement, [css]), {}, 'nothing styled at the root: idle is exactly tweak-off');
   for (const f of ['web/core/media-watch.js', 'web/core/skin-host.js', 'web/app.js', 'web/desktop/desktop.js']) assert.doesNotMatch(read(f), /now-playing/, f + ': core never names the package');
   // the phone (4 Nov 2026): the same bars on the AI apps Home icons; no hover, a 44 px invisible hit area, paused = a play mark that fades
-  assert.doesNotMatch(tw, /env\.shell/, 'the phone watches too');
-  const phone = (sel, extra = {}) => onSkin([css], sel, { skin: '', shell: 'phone', attrs: { ...on, ...extra } });
+  const phone = (sel, extra = {}) => onSkin([pcss], sel, { skin: '', shell: 'phone', attrs: { ...on, 'data-layout': 'ai-apps', ...extra } });
   const badge = phone('.ah-app .ah-np');
   assert.equal(badge.width, '20px'); assert.equal(badge.height, '20px', 'a small drawn badge');
   const hit = phone('.ah-app .ah-np::before');
@@ -143,9 +132,9 @@ test('api.media: layouts and trusted tweaks that ask for it; both shells wire th
   assert.equal(phone('.ah-app .ah-np:hover .ah-np-g').visibility, phone('.ah-app .ah-np .ah-np-g').visibility, 'no hover on a phone');
   for (const sel of ['.ah-app .ah-np .ah-np-g', '.ah-app .ah-np .ah-np-b', '.ah-app[data-media="paused"] .ah-np .ah-np-g']) assert.notEqual(phone(sel).visibility, 'visible', `${sel}: no child turned visible (it would take taps after the badge fades)`);
   assert.equal(phone('.ah-app[data-media="paused"] .ah-np').animation, 'np-gone 250ms ease 4s both', 'paused: gone after the same grace');
-  const pressed = createDocument(); for (const [k, v] of Object.entries({ ...on, 'data-shell': 'phone' })) pressed.documentElement.setAttribute(k, v);
+  const pressed = createDocument(); for (const [k, v] of Object.entries({ ...on, 'data-shell': 'phone', 'data-layout': 'ai-apps' })) pressed.documentElement.setAttribute(k, v);
   pressed.body.innerHTML = '<div class="ah-app"><div class="ah-tile"></div><span class="ah-np"></span></div>';
   const tile = pressed.body.querySelector('.ah-tile');
-  const active = styles(tile, [css], { states: [':active'] });
+  const active = styles(tile, [pcss], { states: [':active'] });
   assert.equal(active.transform, 'none'); assert.equal(active.filter, 'none', 'pressing the bars does not press the icon');
 });

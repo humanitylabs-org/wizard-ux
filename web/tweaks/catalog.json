@@ -9,21 +9,18 @@
   ],
   "tweaks": [
     "miguel/send-and-go",
-    "miguel/snooze-someday",
     "miguel/reply-summary",
-    "miguel/now-playing",
-    "miguel/calm-offline",
     "wizard/update-bug-reports",
     "wizard/private-first-setup",
     "wizard/desktop-bottom-bar",
     "wizard/two-sidebars",
     "wizard/try-feature-counts",
     "wizard/smart-inbox",
-    "wizard/reply-card-swap",
     "wizard/tg-sizing",
     "wizard/text-size",
     "wizard/matched-chats",
-    "wizard/attention-triage"
+    "wizard/attention-triage",
+    "wizard/always-wizard-switcher"
   ],
   "defaults": [],
   "promotedDefaults": [],

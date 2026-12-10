@@ -45,7 +45,7 @@ test('stable still locks the ordinary Try new features switches', async () => {
 function settingsHarness(channel) {
   const toggled = [];
   const tweaks = [
-    { id: 'miguel/snooze-someday', name: 'One-tap Snooze', author: 'miguel', on: false },
+    { id: 'miguel/sample-switch', name: 'One-tap Snooze', author: 'miguel', on: false },
     ...SETTINGS.map(([id, name, setting, , settingGroup = '']) => ({ id, name, author: 'wizard', setting, settingGroup, description: 'A lasting choice for this Wizard', on: false })),
   ].map(t => channel === 'stable' && !t.setting ? { ...t, on: false, locked: true } : t);
   const E = { installedReady: true, installed: async () => [], defaults: async () => ({}),
@@ -72,7 +72,7 @@ const rowOf = (html, id) => html.match(new RegExp(`<button[^>]*data-tweak-toggle
 test('Try new features leaves it out; the other switches stay', () => {
   const h = settingsHarness('latest');
   const tryHtml = h.page('try-features');
-  assert.match(tryHtml, /data-tweak-toggle="miguel\/snooze-someday"/);
+  assert.match(tryHtml, /data-tweak-toggle="miguel\/sample-switch"/);
   for (const [id] of SETTINGS) assert.doesNotMatch(tryHtml, new RegExp(`data-tweak-toggle="${id}"`));
 });
 

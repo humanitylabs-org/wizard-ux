@@ -30,7 +30,7 @@ for (const channel of ['latest', 'stable']) {
 function settingsHarness(channel, shell) {
   const toggled = [];
   const tweaks = [
-    { id: 'miguel/snooze-someday', name: 'One-tap Snooze', author: 'miguel', on: false },
+    { id: 'miguel/sample-switch', name: 'One-tap Snooze', author: 'miguel', on: false },
     { id: ID, name: 'Bottom app bar on desktop', author: 'wizard', setting: 'appearance', area: 'desktop', description: 'One thing in front and the bar at the bottom', on: false },
   ].map(t => channel === 'stable' && !t.setting ? { ...t, on: false, locked: true } : t);
   const E = { installedReady: true, installed: async () => [], defaults: async () => ({}),
@@ -57,7 +57,7 @@ const rowOf = html => html.match(/<button[^>]*data-tweak-toggle="wizard\/desktop
 test('Try new features leaves it out; the other switches stay', () => {
   const h = settingsHarness('latest', 'desktop');
   const tryHtml = h.page('try-features');
-  assert.match(tryHtml, /data-tweak-toggle="miguel\/snooze-someday"/);
+  assert.match(tryHtml, /data-tweak-toggle="miguel\/sample-switch"/);
   assert.doesNotMatch(tryHtml, /data-tweak-toggle="wizard\/desktop-bottom-bar"/);
 });
 

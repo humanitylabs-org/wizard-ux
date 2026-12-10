@@ -263,7 +263,7 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
     // A new chat's quick link (wizard-ux issue 1965): sends its prompt at once, only while the message box is empty.
     const qk = e.target.closest('[data-chquick]'); if (qk && w.thread === '__new__') { const f = qk.closest('.ch-thread')?.querySelector('.ch-compose textarea'); if (!qk.disabled && !(f && f.value.trim()) && !(ch(id).files || []).length) { qk.closest('.ch-quick')?.querySelectorAll('button').forEach(b => { b.disabled = true; }); qk.setAttribute('aria-busy', 'true'); /* the one sent stays marked (issue 2150) */ void sendChat(id, qk.dataset.chquick, 'tapping a new chat quick link'); } return true; }
     const apb = e.target.closest('[data-approve]'); if (apb) { chooseApproval(id, apb.dataset.approve, apb.dataset.controlKey, apb.closest('.appr')?.querySelector('[data-clarify-answer]')?.value); return true; }
-    // Short answer ⇄ full reply. Only its own two buttons toggle, so links and text selection in the reply never do.
+    // Summary card ⇄ full reply. Only its own two buttons toggle, so links and text selection in the reply never do.
     // The choice is kept per reply (ch(id).rsum), so live repaints keep it.
     const rlb = e.target.closest('[data-reply-length]'); if (rlb) { openLengthSheet(id, rlb); return true; }
     const rln = e.target.closest('[data-rslen]'); if (rln && chatVars.rowSheet?.rlen) { window.WosSkinHost?.replySummary?.set({ length: rln.dataset.rslen }); closeRowSheet(); toast('✓', 'New replies use this length', 1600); return true; }
@@ -272,7 +272,7 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
       (c.rsum = c.rsum || new Map()).set(rsb.dataset.replySummary, open); setSummaryOpen(msg, open);
       // Summary or full reply (telegram issue 80): Show less at the end brings the card back into view.
       const swapCard = !open && msg.querySelector('.bub > .ch-rcard-swap'); if (swapCard) swapCard.scrollIntoView({ block: 'nearest' });
-      if (e.detail === 0) (msg.querySelector(open ? '.rless' : '.bub > .rsum') || (!open && msg.querySelector('.bub > .ch-rcard-swap .ch-rcard-more')))?.focus({ preventScroll: true }); return true; }
+      if (e.detail === 0) msg.querySelector(open ? '.rless' : '.bub > .ch-rcard-swap .ch-rcard-more')?.focus({ preventScroll: true }); return true; }
     if (e.target.closest('[data-chearlier]')) { const c = ch(id), el = elOf(id); c.show = (c.show || PAGE) + PAGE; renderThread(w, el, true); return true; }
     const mdl = e.target.closest('[data-mdl]'); if (mdl) { e.preventDefault(); const m = ch(id).media?.[+mdl.dataset.mdl]; if (m) KIT.download(m); return true; }
     const nmi = e.target.closest('[data-nmedia]'); if (nmi) { e.preventDefault(); KIT.noteMedia?.open(nmi); return true; } // a notification's picture (issue 2492)

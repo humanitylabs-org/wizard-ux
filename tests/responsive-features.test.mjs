@@ -173,7 +173,7 @@ test('unsent Edit consumes only after the shared draft store verifies text and a
 test('Settings shows a "Try new features" page on For testers and hides it on For everyone, in both mounts', () => {
   const { sandbox, roots } = harness();
   sandbox.WosSkin = { current:'obsidian', list:[], families:[{ id:'mizel', name:'Mizel', tweaks:'miguel', palettes:['obsidian'] }], familyOf:()=>'mizel' };
-  const tweak = { id:'miguel/snooze-someday', name:'One-tap Snooze', description:'Snooze is one tap', author:'miguel', on:true };
+  const tweak = { id:'miguel/sample-switch', name:'One-tap Snooze', description:'Snooze is one tap', author:'miguel', on:true };
   const view = { id:'miguel/orb-shell', name:'Orb', author:'miguel', view:'Orb', on:false };
   for (const channel of ['latest', 'stable']) {
     const t = channel === 'stable' ? { ...tweak, on:false, locked:true } : tweak;
@@ -186,9 +186,9 @@ test('Settings shows a "Try new features" page on For testers and hides it on Fo
       if (channel === 'latest') {
         assert.doesNotMatch(html, /data-try-features/, 'feature switches are not on Look (wizard-ux#1190)');
         v.focus('try-features'); assert.equal(v.page, 'try-features');
-        assert.match(root.innerHTML, /data-try-features><div class="st-search tw-search"[^]*data-try-search[^]*<h4>Try new features<\/h4><p class="st-hint">Unfinished features you can switch on to try\. The team can see which ones you use only if you allow it in Settings › Privacy\.<\/p>[^]*data-tweak-toggle="miguel\/snooze-someday"[^]*class="tw-by">by miguel</);
+        assert.match(root.innerHTML, /data-try-features><div class="st-search tw-search"[^]*data-try-search[^]*<h4>Try new features<\/h4><p class="st-hint">Unfinished features you can switch on to try\. The team can see which ones you use only if you allow it in Settings › Privacy\.<\/p>[^]*data-tweak-toggle="miguel\/sample-switch"[^]*class="tw-by">by miguel</);
       } else {
-        assert.doesNotMatch(html, /Try new features|data-try-features|data-tweak-toggle="miguel\/snooze-someday"/, 'For everyone: hidden');
+        assert.doesNotMatch(html, /Try new features|data-try-features|data-tweak-toggle="miguel\/sample-switch"/, 'For everyone: hidden');
       }
     }
   }
@@ -197,9 +197,9 @@ test('Settings shows a "Try new features" page on For testers and hides it on Fo
 test('nested Look / skin tweaks Back returns to Settings before shell root Back, in both mounts', () => {
   const { sandbox, roots } = harness();
   sandbox.WosSkin = { current:'obsidian', list:[], families:[{ id:'mizel', name:'Mizel', tweaks:'miguel', palettes:['obsidian'] }], familyOf:()=>'mizel' };
-  sandbox.WosExperience = { state:{owner:'miguel',busy:false,error:'',tweaks:[{id:'miguel/snooze-someday',name:'One-tap Snooze',description:'Snooze is one tap and the lowest priority',author:'miguel',on:true}],active:['miguel/snooze-someday']} };
+  sandbox.WosExperience = { state:{owner:'miguel',busy:false,error:'',tweaks:[{id:'miguel/sample-switch',name:'One-tap Snooze',description:'Snooze is one tap and the lowest priority',author:'miguel',on:true}],active:['miguel/sample-switch']} };
   for (const { root, view } of roots) {
-    view.focus('look'); assert.equal(view.page,'appearance'); assert.doesNotMatch(root.innerHTML,/Try new features|data-tweak-toggle="miguel\/snooze-someday"/, 'channel not read yet: no switches');
+    view.focus('look'); assert.equal(view.page,'appearance'); assert.doesNotMatch(root.innerHTML,/Try new features|data-tweak-toggle="miguel\/sample-switch"/, 'channel not read yet: no switches');
     assert.doesNotMatch(root.innerHTML,/data-tweakauthor|All of /);
     assert.doesNotMatch(root.innerHTML,/Back to my setup|Try Miguel|Your tweaks|stop following/);
     assert.equal(view.back(), true); assert.equal(view.page,''); assert.equal(view.back(), false); assert.match(root.innerHTML,/Settings categories/);

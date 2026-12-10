@@ -18,7 +18,7 @@ function setup(online = true, fetch = failedProbe) {
   let clock = 1e6;
   const body = element();
   const L = { ok: false, at: 0, error: '', sessions: [], refreshes: 0, listeners: [], refresh() { this.refreshes++; }, onChange(fn) { this.listeners.push(fn); }, emit() { this.listeners.forEach(fn => fn()); } };
-  const ctx = { navigator: { onLine: online }, document: { body, documentElement: element(), getElementById(id) { return nodes.get(id); }, createElement: element }, addEventListener(name, fn) { (events[name] ||= []).push(fn); }, setTimeout(fn) { timers.set(++tid, fn); return tid; }, clearTimeout(id) { timers.delete(id); }, setInterval() {}, AbortSignal: { timeout() { return {}; } }, fetch, console, Date: { now: () => clock } };
+  const ctx = { navigator: { onLine: online }, document: { body, documentElement: element(), getElementById(id) { return nodes.get(id); }, createElement: element }, addEventListener(name, fn) { (events[name] ||= []).push(fn); }, setTimeout(fn) { timers.set(++tid, fn); return tid; }, clearTimeout(id) { timers.delete(id); }, setInterval() {}, clearInterval() {}, AbortSignal: { timeout() { return {}; } }, fetch, console, Date: { now: () => clock } };
   ctx.window = ctx; ctx.WizLive = L;
   ctx.WizReach = { calls: 0, opened: 0, checked: 0, failure() { this.calls++; return { message: 'Wizard’s Agent Service isn’t responding.', short: 'Reconnecting…' }; }, open() { this.opened++; },
     async checks() { this.checked++; return { tailnet: true, internet: { state: 'ok', detail: 'Working · 80 ms' }, tailscale: { state: 'bad', detail: 'Can’t reach your Wizard' }, wizard: { state: 'wait', detail: 'Waiting for the connection' } }; } };
@@ -113,8 +113,8 @@ test('owner navigation during a lasting failure opens checks; X tucks them into 
   assert.equal(h.ctx.WizReach.checked, 1);
   const html = h.pop().innerHTML;
   assert.match(html, /Can’t reach your Wizard/); assert.match(html, /data-wxck="internet"/); assert.match(html, /data-wxck="tailscale"/); assert.match(html, /data-wxck="wizard"/);
-  assert.match(html, /wx-ck bad" data-wxck="tailscale"/); assert.match(html, /Open the Tailscale app/);
-  assert.match(html, /saved on this device still open/); assert.match(html, /data-wxoffhelp/, 'local Troubleshooter is always available');
+  assert.match(html, /wx-step bad" data-wxck="tailscale"/); assert.match(html, /Turn on Tailscale on this device/);
+  assert.match(html, /Messages wait here and send when you’re back/);
   assert.equal(h.ctx.WizCore.status.back(), 'offline', 'Back/Esc hides it');
   assert.equal(h.pop().hidden, true); assert.equal(h.ctx.WizCore.status.state.offline, 'pill');
   assert.match(h.banner().innerHTML, /data-wxnet="reconnecting"/); assert.match(h.banner().innerHTML, /data-wxoffopen/);
@@ -274,10 +274,8 @@ test('tapping the pill opens the checks; an outside tap, X and capture tuck them
   assert.equal(h.pop().hidden, true);
   h.openPill(); assert.equal(h.pop().hidden, true, 'no checks while capturing');
 });
-test('calm offline card (miguel/calm-offline): one dotted path, one short next step, quiet retry; stock card unchanged', async () => {
-  const stock = setup(); stock.success(); stock.L.error = 'offline'; stock.L.emit(); stock.grace(); stock.openPill(); await turn(); await turn();
-  assert.match(stock.pop().innerHTML, /wz-list/); assert.doesNotMatch(stock.pop().innerHTML, /wx-calm/, 'off by default: the stock rows and pills');
-  const h = setup(); h.ctx.clearInterval = () => {}; h.ctx.getComputedStyle = () => ({ getPropertyValue: k => k === '--wos-calm-offline' ? ' on' : '' });
+test('calm offline card (on for everyone, no switch): one dotted path, one short next step, quiet retry', async () => {
+  const h = setup();
   h.success(); h.L.error = 'offline'; h.L.emit(); h.grace(); h.openPill(); await turn(); await turn();
   const html = h.pop().innerHTML;
   assert.match(html, /class="wz-card wx-off-card wx-calm"/);
@@ -289,20 +287,20 @@ test('calm offline card (miguel/calm-offline): one dotted path, one short next s
   h.clickPop('[data-wxoffcheck]'); assert.equal(h.ctx.WosOutbox.retries, 1, 'Check again still retries saved messages');
 });
 
-test('calm offline opt-in stays off in author presets and its text panel is fully opaque', async () => {
-  // every author's published set, worn on a device (core/experience.js): the calm card never comes on with it
-  const { profiles } = JSON.parse(readFileSync(new URL('../web/tweaks/catalog.json', import.meta.url), 'utf8'));
+test('calm offline card: no switch left, and its text panel is fully opaque', async () => {
+  // every author's published set, worn on a device (core/experience.js): no calm switch to turn on or off
+  const { profiles, tweaks } = JSON.parse(readFileSync(new URL('../web/tweaks/catalog.json', import.meta.url), 'utf8'));
+  assert.ok(!tweaks.includes('miguel/calm-offline'));
   for (const who of profiles) {
     const d = freshDevice({ preset: who }); await d.E.refresh();
-    assert.ok(!d.active().includes('miguel/calm-offline'), who + "'s preset leaves it off");
-    if (who === 'miguel') assert.ok(d.active().includes('miguel/send-and-go'), 'while the rest of the preset runs');
+    assert.ok(!d.active().includes('miguel/calm-offline'), who + "'s preset has no calm switch");
   }
-  // the card status.js really draws, under the switch, through the cascade
-  const h = setup(); h.ctx.clearInterval = () => {}; h.ctx.getComputedStyle = () => ({ getPropertyValue: k => k === '--wos-calm-offline' ? ' on' : '' });
+  // the card status.js really draws, with no switch, through the cascade of core/polish.css
+  const h = setup();
   h.success(); h.L.error = 'offline'; h.L.emit(); h.grace(); h.openPill(); await turn(); await turn();
-  const doc = createDocument(); doc.documentElement.setAttribute('data-tweaks', 'miguel/calm-offline');
+  const doc = createDocument();
   doc.body.innerHTML = `<div class="wx-off">${h.pop().innerHTML}</div>`;
-  const css = readFileSync(new URL('../web/tweaks/miguel/calm-offline/tweak.css', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../web/core/polish.css', import.meta.url), 'utf8');
   const panel = cascade(doc.querySelector('.wz-card.wx-calm'), css);
   assert.equal(panel.background.value, 'var(--wz-base)', 'an opaque skin base, never the window glass');
   assert.equal(panel['backdrop-filter'].value, 'none'); assert.equal(panel['-webkit-backdrop-filter'].value, 'none');

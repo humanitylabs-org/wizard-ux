@@ -79,15 +79,15 @@ test('desktop: AI apps off = Desks, on again = AI apps; one tweak reload per pic
 });
 
 test('a device that saved Orb or Apps loads cleanly: phone stock, desktop standard view, the rest of the mix untouched', async () => {
-  const saved = views => new Map([[KEY, JSON.stringify({ version: 1, off: {}, preset: 'none', mix: { 'miguel/orb-shell': true, 'miguel/apps-home': true, 'miguel/snooze-someday': true }, ...(views ? { views } : {}) })]]);
+  const saved = views => new Map([[KEY, JSON.stringify({ version: 1, off: {}, preset: 'none', mix: { 'miguel/orb-shell': true, 'miguel/apps-home': true, 'wizard/smart-inbox': true }, ...(views ? { views } : {}) })]]);
   for (const views of [null, { desktop: 'miguel/orb-shell', phone: 'miguel/apps-home' }, { desktop: 'miguel/apps-home', phone: 'miguel/orb-shell' }]) {
     const desk = box({ storage: saved(views) }); await desk.E.refresh();
     assert.equal(desk.E.state.error, ''); assert.equal(desk.E.desktopView, 'ai-apps', JSON.stringify(views));
-    assert.ok(desk.active().includes('miguel/snooze-someday'), 'the rest of the mix is untouched');
+    assert.ok(desk.active().includes('wizard/smart-inbox'), 'the rest of the mix is untouched');
     for (const id of REMOVED) assert.ok(!desk.active().includes(id) && !desk.E.state.tweaks.some(t => t.id === id), id);
     const phone = box({ shell: 'phone', storage: saved(views) }); await phone.E.refresh();
     assert.equal(phone.E.state.error, ''); assert.deepEqual(phone.views(), []);
-    assert.ok(phone.active().includes('miguel/snooze-someday'));
+    assert.ok(phone.active().includes('wizard/smart-inbox'));
     for (const id of REMOVED) assert.ok(!phone.active().includes(id), id);
   }
 });

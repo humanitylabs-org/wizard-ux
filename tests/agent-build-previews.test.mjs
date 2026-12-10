@@ -134,7 +134,7 @@ function reply(content, tweaks) {
     document: { documentElement: { dataset: { tweaks } } }, window: { WizConfig: { agent: () => 'Fixture' } }, KIT: { time: { full: String, stamp: String }, tapsOf: KIT.tapsOf }, esc: KIT.esc, md: KIT.md, PW: null,
     WosActionCards: AC, replyCard: () => '', msgIds: () => '', quoteBtn: () => '', userMedia: () => '', mediaBlock: () => '', clip: s => s, CHECK_SVG: '', COPY_SVG: '', SHARE_SVG: '', noteHtml: () => '', runContextHtml: () => '' };
   modelContext(ctx);
-  vm.runInContext(`${['  const regenOn = ', '  const summaryOn = ', '  const SUMMARY_WORDS = ', '  const summaryOf = ', '  const summaryStartsOpen = ', '  const leadText = ', '  const COG_SVG = ', '  const CHEV_SVG = ', '  const timeTag = '].map(line).join('')}${slice('  function turnHtml(', '  const turnAt = ')}this.turnHtml = turnHtml;`, ctx);
+  vm.runInContext(`${['  const regenOn = ', '  const SUMMARY_WORDS = ', '  const summaryOf = ', '  const summaryStartsOpen = ', '  const leadText = ', '  const COG_SVG = ', '  const CHEV_SVG = ', '  const timeTag = '].map(line).join('')}${slice('  function turnHtml(', '  const turnAt = ')}this.turnHtml = turnHtml;`, ctx);
   const tns = KIT.parseRows([{ role: 'user', timestamp: 1, content: 'Build me a tally counter' }, { id: 7, role: 'assistant', timestamp: 2, content }]);
   const c = { texts: [], rbPicks: AC.replyPicks(tns, 'qa-sid') };
   return { html: tns.map((tn, i, all) => ctx.turnHtml(c, tn, i === all.length - 1, false, null, null, true, '')).join(''), texts: c.texts };

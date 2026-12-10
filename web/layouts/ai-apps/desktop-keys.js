@@ -80,11 +80,11 @@ export function keysPart({ aadVars, allOpenNow, anim, api, appKeyOf, applySizes,
     return KEY_LIKE.test(code);
   }, up: e => { if (e.code === 'AltLeft' || !e.altKey) leftOption = false; } });
   const vtRows = () => [...vtList.querySelectorAll('.aad-vtab')];
-  /* Now playing (4 Nov 2026, minimal): a playing app's row wears data-media="playing" | "paused" and its icon small
-   * bars (.aad-np, drawn by the miguel/now-playing tweak's css). Hovering the bars turns them into pause; a click
-   * pauses that app (paused: play again) without opening it. Paused bars stop and fade out (the tweak's css); a fresh
-   * row never draws bars for something already paused. Passive: it hears the shell's media watcher only while that
-   * tweak watches, so nothing is drawn without it, or on a shell without api.media. */
+  /* Now playing (4 Nov 2026, minimal; on for everyone, humanitylabs-org/wizard-ux#2665): a playing app's row wears
+   * data-media="playing" | "paused" and its icon small bars (.aad-np, desktop.css). Hovering the bars turns them into
+   * pause; a click pauses that app (paused: play again) without opening it. Paused bars stop and fade out; a fresh row
+   * never draws bars for something already paused. The view holds the shell's media watcher while it is worn; nothing
+   * is drawn while nothing plays, or on a shell without api.media. */
   function markMedia() {
     const of = markMedia.of; if (!of) return;
     for (const b of vtList.querySelectorAll('.aad-vtab')) {
@@ -107,7 +107,7 @@ export function keysPart({ aadVars, allOpenNow, anim, api, appKeyOf, applySizes,
   api.media?.watch?.(list => {
     const of = new Map(); for (const x of list) if (x.playing ? !of.get(x.appId)?.playing : !of.has(x.appId)) of.set(x.appId, { playing: x.playing, key: x.key });
     markMedia.of = of; markMedia();
-  }, { passive: true });
+  });
   const shown = n => !!n && n.isConnected !== false && !n.closest?.('[hidden]') && (typeof n.getClientRects !== 'function' || n.getClientRects().length > 0);
   /* Round 21: while left ⌥ is held, a small keycap ON each thing a key acts on, where it is (no legend card, nothing in
    * the middle): icons and buttons at their top-left corner, the next / previous Ready rows at their start (the row

@@ -19,7 +19,7 @@ const COUNTS = 'wizard/try-feature-counts';
 function harness({ shared = false, channel = 'latest' }) {
   const toggled = [], opened = [];
   const tweaks = [
-    { id: 'miguel/snooze-someday', name: 'One-tap Snooze', author: 'miguel', on: false },
+    { id: 'miguel/sample-switch', name: 'One-tap Snooze', author: 'miguel', on: false },
     { id: COUNTS, name: 'Share feature counts', author: 'wizard', description: 'Once an hour this box sends the team only which app features under test were tried', on: shared },
   ].map(t => channel === 'stable' ? { ...t, on: false, locked: true } : t);
   const on = () => tweaks.filter(t => t.on).map(t => t.id).join(' ');
@@ -52,7 +52,7 @@ const countsRow = html => html.match(/<button[^>]*data-tweak-toggle="wizard\/try
 test('Share feature counts leaves the Try new features page', () => {
   const h = harness({});
   const tryHtml = h.page('try-features');
-  assert.match(tryHtml, /data-try-features[^]*data-tweak-toggle="miguel\/snooze-someday"/, 'the other switches stay');
+  assert.match(tryHtml, /data-try-features[^]*data-tweak-toggle="miguel\/sample-switch"/, 'the other switches stay');
   assert.doesNotMatch(tryHtml, /data-tweak-toggle="wizard\/try-feature-counts"/);
   assert.match(tryHtml, /only if you allow it in Settings › Privacy\.<\/p>/);
 });
