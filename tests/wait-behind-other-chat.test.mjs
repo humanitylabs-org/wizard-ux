@@ -36,3 +36,13 @@ for(const agent of ['', 'host-profile','container','restricted']) test(`a reply 
  assert.equal(h.L.workGroups(h.rows()).errors.length,0);assert.equal(h.L.workGroups(h.rows()).working.length,1);
  h.setRow({...row,queue_reason:''});await h.poll();assert.equal(h.rows()[0].queueReason,'','the line clears once the reply starts');
 });
+test('the live work line in the open thread says it waits for another chat (what the phone shows under the message)',()=>{
+ const sb={window:{}};vm.runInNewContext(read('web/core/chat-work.js'),sb);
+ const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+ const opts={live:true,open:false,key:'t',md:esc,esc,clip:(s,n)=>s.slice(0,n)},turn={u:{at:Date.now()-5000},notes:[],work:[]};
+ assert.match(sb.window.WosWork.html(turn,{...opts,otherChat:true}),/class="wk-l">Waiting for another chat to finish/);
+ assert.doesNotMatch(sb.window.WosWork.html(turn,opts),/another chat/,'a reply that started is unchanged');
+ assert.match(sb.window.WosWork.html(turn,{...opts,otherChat:true,stopping:true}),/Stopping…/,'Stop still shows Stopping…');
+ assert.match(read('web/core/chats-threadpaint.js'),/c\.otherChat = s\?\.queueReason === 'other_chat'/);
+ assert.match(read('web/core/chat-power.js'),/otherChat: live && !!c\.otherChat/);
+});
