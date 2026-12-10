@@ -81,6 +81,7 @@ Appearance: the skin (look), colors, mode, background, desktop view, window opac
   - Desktop: Bottom app bar on desktop, off by default
 - Home: a switch for Machines on Home, shown here only when it is on for everyone.
 - Advanced › Import skin JSON: apply a skin file (up to 8 KB) on this device.
+- Text size: Small to Larger, this device.
 
 ### Try new features
 Try new features: the feature switches (see below). (only on the For testers channel, when there are switches).
@@ -92,7 +93,7 @@ Chats & app screens: how Chats behaves and looks, which Chats app is the default
 - After actions on your phone: after sending, archiving, snoozing or marking unread on the phone, Stay on this chat or go Back to chats list. Desktop chats stay open.
 - Reply style: a note that each agent keeps its own reply style; tell the agent how you like replies and it remembers.
 - Working threads › Sort Working: the order of the Working section in Chats, the same on phone and desktop.
-- Inbox: the 3 things that matter now: your box ranks what waits for you, pings at most once an hour (urgent things up to twice an hour between) and never 03:00-08:30. Smart inbox: only what needs you: Chats › Inbox keeps only what needs you (a question, an approval, a failed run, an answer to what you asked); the rest waits in Sent. Both off by default.
+- Inbox: the 3 things that matter now: your box ranks what waits for you, pings at most hourly (urgent: twice an hour) and never 03:00-08:30. Smart inbox: only what needs you: Chats › Inbox keeps only what needs you (a question, an approval, a failed run, an answer to what you asked); the rest waits in Sent. Both off by default.
   - Inbox: the 3 things that matter now, off by default
 - Notifications in Chats: alerts from Notifications and apps with an inbox show as yellow threads in Chats (Open, Done, Snooze, Resolve this). Off keeps them out.
 - Default Chats: which Chats app shows your chats: Wizard Chats (built in) or another Chats app installed from the Store; you confirm before it switches.
@@ -174,6 +175,7 @@ Phone: things only the Android app can do: Wizard Everywhere (floating orb), sid
 
 Settings › Try new features lists unfinished features A to Z, each 'by <author>'. Only on the For testers channel; on For everyone they stay hidden, off. The same switches are in the WizardOS Tracker app (Try it). Choices follow the owner to every device.
 
+- **Bigger text and Text size**: Desktop 17 px text.
 - **Calm offline card**: One next step, Check again.
 - **Chat tabs at the bottom**: Phone.
 - **Chats and Messenger as a matched pair**: Both chat apps share one look.
