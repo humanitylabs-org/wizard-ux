@@ -783,9 +783,10 @@
    * experience.js never locks it), same toggle and look.json choice as before, so what the box reads is unchanged. */
   const ownerSettings = page => (window.WosExperience?.state.tweaks || []).filter(t => t.setting === page && !t.builtin && !t.view && !t.locked).sort(byName);
   // Pages that hold one today; a switch on another page adds its page here (and a help line for its section).
+  // Appearance › Desktop: Bottom app bar on desktop (wizard-ux issue 1692, James 9 Dec 2026, umbrella issue 2665).
   // About & updates › Updates: Tell the team about failed updates (wizard-ux issue 2051, James 9 Dec 2026, umbrella
   // issue 2665), right under the update card (settings-view.js `lead`).
-  const ownerPages = { chats: { heading: 'Inbox', aliases: ['attention-triage', 'inbox-settings'] }, about: { heading: 'Updates', aliases: ['update-bug-reports', 'failed-updates'] } };
+  const ownerPages = { chats: { heading: 'Inbox', aliases: ['attention-triage', 'inbox-settings'] }, appearance: { heading: 'Desktop', aliases: ['desktop-bottom-bar', 'desktop-layout'] }, about: { heading: 'Updates', aliases: ['update-bug-reports', 'failed-updates'] } };
   for (const [page, { heading, aliases }] of Object.entries(ownerPages)) register({ id: 'owner-settings-' + page, page, aliases,
     available: () => ownerSettings(page).length > 0,
     html: () => { const rows = ownerSettings(page); return rows.length ? `<div class="st-group" data-owner-settings="${esc(page)}"><h4>${esc(heading)}</h4>${tweakSwitches(rows, 'data-tweak-toggle', window.WosExperience.state.busy)}</div>` : ''; },
