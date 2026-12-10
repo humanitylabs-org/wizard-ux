@@ -150,6 +150,8 @@ About & updates: update WizardOS (Automatic or Ask me), the release channel (For
   - For testers: every new release as soon as it's out; shows Try new features
   - For everyone: releases testers have used for about 3 days
   - Check for updates: looks right now instead of waiting for the ~10 min cache
+- Tell the team about failed updates: when an app or WizardOS update fails, your Wizard files a bug for the team (or adds to the open one) with the versions and the error, and the notification says the team was told. Off by default.
+  - Updates: Tell the team about failed updates, off by default
 - Wizard: this device's connection and address; interface and server update apart. Technical details: interface revision. Gestures & help: How Wizard works (phone), keys guide (desktop). Android adds Recording, Reply notifications, app version.
   - Connected: this device's connection to your Wizard
   - Recording: Android: recording keeps going with the screen off
@@ -170,7 +172,6 @@ Phone: things only the Android app can do: Wizard Everywhere (floating orb), sid
 
 Settings › Try new features lists unfinished features A to Z, each 'by <author>'. Only on the For testers channel; on For everyone they stay hidden, off. The same switches are in the WizardOS Tracker app (Try it). Choices follow the owner to every device.
 
-- **Archive and Snooze at the top**: In an open chat's top right.
 - **Bottom app bar on desktop**: Any width.
 - **Calm offline card**: One next step, Check again.
 - **Chat tabs at the bottom**: Phone.
@@ -187,11 +188,11 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Short answer first**: One-line answer first; tap for all.
 - **Smart inbox: only what needs you**: Inbox: only what blocks you.
 - **Summary or full reply**: Summary card or full reply.
-- **Tell the team about failed updates**: A failed update files a bug.
 
 Switches that are ordinary settings or views, not tester switches:
 - **Notifications in Chats**: Alerts, app feeds: yellow threads by app (Open, Done, Snooze, Resolve this), done in Archive. Where: Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone).
 - **Different shell view - AI apps**: Chats left, chat centre, apps right. Where: desktop: Settings › Appearance › Shell view › AI apps (Desks is the other choice). (desktop only).
+- **Tell the team about failed updates**: A failed update files a bug. Where: Settings › About & updates › Updates › Tell the team about failed updates.
 - **Inbox: the 3 things that matter now**: Hourly ping, urgent only between. Where: Settings › Chats & app screens › Inbox: the 3 things that matter now.
 
 No longer switches (owners and old chats may still name them):

@@ -21,7 +21,6 @@
     "wizard/try-feature-counts",
     "wizard/smart-inbox",
     "wizard/reply-card-swap",
-    "wizard/header-actions",
     "wizard/tg-sizing",
     "wizard/matched-chats",
     "wizard/attention-triage",
@@ -34,8 +33,7 @@
   },
   "bundles": {
     "wizard/matched-chats": [
-      "wizard/tg-sizing",
-      "wizard/header-actions"
+      "wizard/tg-sizing"
     ]
   },
   "choices": {}
