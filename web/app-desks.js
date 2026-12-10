@@ -84,17 +84,22 @@ window.WizCore.appParts.desks = function ({ $, appVars, CHATS, deskName, esc, HO
     const wrap = $('#orbWrap'); if (!wrap || !appVars.desks[appVars.idx]) return;
     let el = document.getElementById('orbApp');
     if (!el) { el = document.createElement('span'); el.id = 'orbApp'; el.className = 'orb-app'; el.hidden = true; el.setAttribute('aria-hidden', 'true'); wrap.appendChild(el); }
-    const app = orbTarget(), rest = app ? '' : orbRest(), h = app ? deskSigil(appVars.idx) : rest ? window.WizCore.phoneBar.orbShape(rest) : '';
+    // the same icon the lit bar tile shows (core/phone-bar.js, wizard-ux issue 2635): the app in front's, else (nothing
+    // in front, or a tile's menu open over it) the lit tile's own
+    const PB = window.WizCore.phoneBar, d = appVars.desks[appVars.idx], S = window.WizCore?.phoneSections;
+    const app = orbTarget(), menu = S?.on?.() ? S.menuFor?.() || '' : '', rest = app && !menu ? '' : menu || orbRest();
+    const h = rest ? PB.orbOf(S.tileIcon(rest)) : app ? PB.orbIcon(winApp(appVars.W[d.focus]) || { id: app }) : '';
     if (h !== orbAppHtml) { orbAppHtml = h; el.innerHTML = h; if (h) window.WizSigil.orb(el); }
     if (app) el.setAttribute('data-orb-app', app); else el.removeAttribute?.('data-orb-app');
     if (rest) el.setAttribute('data-orb-rest', rest); else el.removeAttribute?.('data-orb-rest');
   }
-  /* At rest on Home or in AI chats the orb wears the lit tile's own icon (Home's hat, AI chats' bubble: the bar's
-   * shape in white, core/phone-bar.js orbShape), on for everyone since wizard-ux issue 2642 (James said yes, 9 Dec
-   * 2026, umbrella #2665); a tap still talks to Wizard. 'home' / 'chats', or '' (the mic, every other section). */
+  /* At rest (no app in front) the orb wears the lit tile's own icon (Home's hat, AI chats' bubble, the Messages bubble,
+   * the Apps grid: the bar's shape in white, core/phone-bar.js orbOf), on for everyone since wizard-ux issue 2642
+   * (James said yes, 9 Dec 2026, umbrella #2665), every tile since wizard-ux issue 2635; a tap still talks to Wizard.
+   * The lit tile's id, or '' (the mic: no bar, or a chat hosted over the app in front, where a take goes to that chat). */
   function orbRest() {
-    const S = window.WizCore?.phoneSections; if (!S?.on?.()) return '';
-    const here = S.current?.(); return here === 'home' || here === 'chats' ? here : '';
+    const S = window.WizCore?.phoneSections, id = appVars.desks[appVars.idx]?.focus; if (!S?.on?.() || (id && CHATS?.isHosted?.(id))) return '';
+    return S.current?.() || '';
   }
   function renderDots() {
     window.WosBell?.paint?.();
@@ -158,5 +163,5 @@ window.WizCore.appParts.desks = function ({ $, appVars, CHATS, deskName, esc, HO
   // A skin change, a rotation or a resize: the buttons change size, so fit them again.
   new MutationObserver(() => renderDots()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks', 'data-skin'] });
   addEventListener('resize', () => { if (phoneNavOn()) phoneNavFit(); });
-  return { announce, atPickerEnd, deskSigil, endDotHold, goDesk, renderDots, bindLate: v => { if ('closeOverview' in v) closeOverview = v.closeOverview; if ('liftSettings' in v) liftSettings = v.liftSettings; if ('newDesk' in v) newDesk = v.newDesk; if ('openOverview' in v) openOverview = v.openOverview; if ('paintOrbBadge' in v) paintOrbBadge = v.paintOrbBadge; if ('sectionsArrange' in v) sectionsArrange = v.sectionsArrange; if ('sectionsPaint' in v) sectionsPaint = v.sectionsPaint; if ('syncBound' in v) syncBound = v.syncBound; if ('syncReviewChip' in v) syncReviewChip = v.syncReviewChip; } };
+  return { announce, atPickerEnd, deskSigil, endDotHold, goDesk, paintOrbApp, renderDots, bindLate: v => { if ('closeOverview' in v) closeOverview = v.closeOverview; if ('liftSettings' in v) liftSettings = v.liftSettings; if ('newDesk' in v) newDesk = v.newDesk; if ('openOverview' in v) openOverview = v.openOverview; if ('paintOrbBadge' in v) paintOrbBadge = v.paintOrbBadge; if ('sectionsArrange' in v) sectionsArrange = v.sectionsArrange; if ('sectionsPaint' in v) sectionsPaint = v.sectionsPaint; if ('syncBound' in v) syncBound = v.syncBound; if ('syncReviewChip' in v) syncReviewChip = v.syncReviewChip; } };
 };

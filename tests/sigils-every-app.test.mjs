@@ -77,7 +77,7 @@ function phoneDockMarks({ corner = false } = {}) {
   if (corner) doc.querySelector('#device').classList.add('orb-corner');
   const ctx = { appVars: { idx: 1, desks: [0, 1, 2].map(i => ({ wins: i ? ['w'] : [], home: !i, focus: 'w' })), W: { w: { app: 'frame', appId: 'notes' } } },
     CHATS: { isHosted: () => false }, winApp: w => ({ id: w.appId }), $: q => doc.querySelector(q), document: doc,
-    window: { WizSigil: { orb() {} } }, deskSigil: i => `<span class="dsg">${i}</span>`, deskName: i => `Desk ${i}`, isReviewDesk: () => false, atPickerEnd: () => false, esc: String };
+    window: { WizSigil: { orb() {} }, WizCore: { phoneBar: { orbIcon: () => '<span class="dsg">1</span>' } } }, deskSigil: i => `<span class="dsg">${i}</span>`, deskName: i => `Desk ${i}`, isReviewDesk: () => false, atPickerEnd: () => false, esc: String };
   vm.createContext(ctx);
   vm.runInContext(`${between(read('web/app-desks.js'), '  let orbAppHtml = null;', '  /* Dots: tap = jump to that desk.')}\nthis.renderDots = renderDots;`, ctx);
   ctx.renderDots();
