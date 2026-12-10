@@ -6,11 +6,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { createDocument } from './fixtures/mini-dom.mjs';
+import { cascade } from './fixtures/mini-css.mjs';
 
 const barSrc = readFileSync(new URL('../web/core/phone-bar.js', import.meta.url), 'utf8');
+const barCss = readFileSync(new URL('../web/core/phone-sections.css', import.meta.url), 'utf8');
 function core({ pin = '', tweaks = '' } = {}) {
   const local = new Map(pin ? [['wos.phone.slot.v1', pin]] : []);
-  const ctx = { window: { WizCore: {} }, document: { documentElement: { dataset: tweaks ? { tweaks } : {} } }, localStorage: { getItem: k => local.has(k) ? local.get(k) : null, setItem: (k, v) => local.set(k, String(v)) }, JSON, Object, String };
+  const ctx = { window: { WizCore: {}, WizSigil: { of: () => ({ color: '#d34' }), html: () => '<i class="sgi sg-note"></i>' } }, document: { documentElement: { dataset: tweaks ? { tweaks } : {} } }, localStorage: { getItem: k => local.has(k) ? local.get(k) : null, setItem: (k, v) => local.set(k, String(v)) }, JSON, Object, String };
   ctx.window.window = ctx.window; vm.createContext(ctx); vm.runInContext(barSrc, ctx);
   return ctx.window.WizCore.phoneBar;
 }
@@ -32,6 +35,21 @@ test('filled shapes and the names Home, AI chats, Messages, Apps; the count stay
   assert.match(m.right, /aria-label="Messages, 2 waiting"/);
   // no Messenger installed: still Messages (its menu offers to get it)
   assert.deepEqual(names(PB.html(PB.tiles({ CHATS_APP }), {})), ['Home', 'AI Chats', 'Messages', 'Apps']);
+});
+
+test('the active phone-bar icon is plain white, matching the icon inside the orb', () => {
+  const PB = core(), doc = createDocument(); doc.documentElement.dataset.shell = 'phone';
+  const standard = PB.html(PB.tiles({ CHATS_APP }), { here: 'chats' });
+  doc.body.innerHTML = `<div id="dock">${standard.left}${standard.right}</div>`;
+  const active = cascade(doc.querySelector('[data-sec="chats"] > .dsg'), barCss);
+  assert.equal(active.color?.value, '#fff', 'the active filled shape renders white');
+  assert.equal(active.filter?.value, 'none', 'no accent-coloured glow remains');
+
+  const custom = PB.html(PB.tiles({ CHATS_APP, appsApp: app('notes', 'Notes') }), { here: 'apps' });
+  doc.body.innerHTML = `<div id="dock">${custom.left}${custom.right}</div>`;
+  const sigil = cascade(doc.querySelector('[data-sec="apps"] > .dsg .sgi'), barCss);
+  assert.equal(sigil.background?.value, '#fff', 'an app sigil renders white too');
+  assert.equal(sigil.filter?.value, 'none', 'an app sigil has no coloured glow');
 });
 
 // owner-correction: humanitylabs-org/wizard-ux#2586 · 2026-12-08 · "Rename it to \"AI chats\" in the main navigation"
