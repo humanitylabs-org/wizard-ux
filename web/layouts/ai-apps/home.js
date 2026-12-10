@@ -288,10 +288,10 @@ export function homeView(api, { goApp, getMore, lit, badgeText, desks, paged = f
   }
 
   /* Now playing on the phone (Miguel, 4 Nov 2026: the desktop's minimal bars, on the phone too): a playing app's icon in
-   * the dock or the grid wears small bars (.ah-np, painted by the miguel/now-playing tweak's css). A phone has no hover,
+   * the dock or the grid wears small bars (.ah-np, layout.css; on for everyone, humanitylabs-org/wizard-ux#2665). A phone has no hover,
    * so a paused app shows a small play mark instead, which fades out after a short grace. A tap on the bars pauses /
    * plays that app without opening it (its hit area is 44 px, an invisible padding in that css); a press there never
-   * starts the hold that lifts the icon. Passive: drawn only while that tweak watches; a fresh icon never draws bars for
+   * starts the hold that lifts the icon. The phone Home holds the shell's media watcher; a fresh icon never draws bars for
    * something already paused. The phone Home only (layers); the desktop's Home grid draws none. */
   let npOf = null;
   function markMedia() {
@@ -316,7 +316,7 @@ export function homeView(api, { goApp, getMore, lit, badgeText, desks, paged = f
   if (layers) api.media?.watch?.(list => {
     const of = new Map(); for (const x of list) if (x.playing ? !of.get(x.appId)?.playing : !of.has(x.appId)) of.set(x.appId, { playing: x.playing, key: x.key });
     npOf = of; markMedia();
-  }, { passive: true });
+  });
 
   /* ---------- pages (the desktop) ---------- */
   function paintDots(n) {

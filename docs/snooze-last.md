@@ -1,10 +1,9 @@
-# Snooze = lowest priority, bottom of Ready (`nav.snoozeOrder('last')`)
+# Snooze = lowest priority, bottom of the list (`snoozeOrder: 'last'`)
 
-A trusted `nav` tweak may call `api.nav.snoozeOrder('last')`. The skin host records it per package and drops it on
-teardown; `WosSkinHost.snoozeOrder` reads `'last'` while any live package holds it, otherwise `'default'`.
-`web/live.js` and `web/core/chats.js` read only that host value, never a package id. With `'default'` (every stock
-setup, and any page without a skin host) Chats behaves exactly as before: collapsed Snoozed section, Snoozed filter,
-approvals/errors keep their priority, picker on Snooze.
+One-tap Snooze is on for everyone (humanitylabs-org/wizard-ux#2665; it was Miguel's `miguel/snooze-someday` tweak).
+`WosSkinHost.snoozeOrder` is always `'last'`; `web/live.js` and `web/core/chats.js` read only that host value. A page
+without a skin host (unit harnesses) reads `'default'`: collapsed Snoozed section, Snoozed filter, approvals/errors keep
+their priority. `api.nav.snoozeOrder('last')` is still accepted from packages and changes nothing.
 
 With `'last'`:
 
@@ -13,13 +12,13 @@ With `'last'`:
 - Row and open header read Snoozed, even for an approval, recovery or error; they do not count as waiting or match
   Needs you until restored or replied. The underlying status/attention is untouched, so Restore recovers it.
 - A snoozed pin stays saved but renders in Ready until restored. Working, hidden and archived threads keep their place.
-- Toast: `Snoozed · bottom of Ready`.
+- Toast: `Snoozed · bottom of your list`. The Inbox (core/chats-inboxrows.js) and the AI apps lists (activityGroups) draw
+  snoozed chats at the bottom of the list, uncounted, with no Snoozed fold (`activityGroups` `asleep`).
 
-Miguel's `miguel/snooze-someday` tweak (Mizel experience) holds `'last'` and intercepts Snooze: one tap, no picker,
-`nav.snoozeSomeday` → `WosBoomerang.someday({ restore: true })` → the routed Defer disposition. An archived thread is
-restored first; if the defer then fails the error says it was restored to Ready. The stock picker's Someday never
-passes `restore`. Its `tweak.css` carries the phone order for Mizel skins, whose Chats list is `column-reverse`
-(snoozed rows `order:-1`, the Ready order bar `order:-2`).
+Snooze is one tap, no picker, from every Snooze button (the open chat's header, a row's menu or swipe, ⌥Z):
+`core/chats-rowacts.js` threadAct → `WosBoomerang.someday({ restore: true })` → the routed Defer disposition. An
+archived thread is restored first; if the defer then fails the error says it was restored to Ready. A package may still
+intercept Snooze (`api.nav.intercept('snooze', fn)`). Remind me (the scheduled reminder picker) is unchanged.
 
 Tests: `tests/snooze-last*.test.mjs` (host gate on/off, grouping/sort on/off, indicators, restore sequencing,
-shipped tweak contract).
+one-tap Snooze).

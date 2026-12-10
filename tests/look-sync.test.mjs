@@ -333,15 +333,15 @@ test('experience.js: switches raise wos:tweak-choice, adopt() wears the shared s
     localStorage: { getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v) },
     fetch: async url => ({ ok: true, json: async () => JSON.parse(read('web/' + url.pathname.split('/wizard-os-home/')[1])) }) });
   const E = window.WosExperience; await E.refresh();
-  await E.toggle('miguel/calm-offline');
-  assert.deepEqual(clone(events), [{ id: 'miguel/calm-offline', on: true }]);
-  assert.ok(active.includes('miguel/calm-offline'));
+  await E.toggle('wizard/smart-inbox');
+  assert.deepEqual(clone(events), [{ id: 'wizard/smart-inbox', on: true }]);
+  assert.ok(active.includes('wizard/smart-inbox'));
   await E.adopt({ 'miguel/send-and-go': true });
   assert.equal(events.length, 1, 'adopting raises no choice');
   const onOf = m => Object.keys(m).filter(id => m[id] === true);
   assert.deepEqual(onOf(clone(E.mix)), ['miguel/send-and-go']);
   assert.deepEqual(onOf(JSON.parse(storage.get('wos.skin-tweaks.v1')).mix), ['miguel/send-and-go'], 'cached for the next first frame');
-  assert.ok(active.includes('miguel/send-and-go') && !active.includes('miguel/calm-offline'));
+  assert.ok(active.includes('miguel/send-and-go') && !active.includes('wizard/smart-inbox'));
 });
 
 // Live QA found it: a fresh device (Mac app) adopting Miguel's set ran a one-time migration (the since-removed
@@ -356,9 +356,9 @@ test('experience.js: a fresh device adopting the shared set never adds its own o
     localStorage: { getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v) },
     fetch: async url => ({ ok: true, json: async () => JSON.parse(read('web/' + url.pathname.split('/wizard-os-home/')[1])) }) });
   const E = window.WosExperience;
-  await E.adopt({ 'miguel/calm-offline': true, 'miguel/send-and-go': true });
+  await E.adopt({ 'wizard/smart-inbox': true, 'miguel/send-and-go': true });
   const defaults = builtinDefaults(JSON.parse(read('web/tweaks/catalog.json')));
-  assert.deepEqual([...active].sort(), ['miguel/calm-offline', 'miguel/send-and-go', ...defaults].sort());
+  assert.deepEqual([...active].sort(), ['wizard/smart-inbox', 'miguel/send-and-go', ...defaults].sort());
 });
 
 test('both shells load look sync after experience.js; it lives in the owner\'s Files via the Pages file API', () => {

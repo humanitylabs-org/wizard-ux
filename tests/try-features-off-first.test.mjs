@@ -20,7 +20,7 @@ function harness({ channel = 'latest', appFails = false } = {}) {
     { id: 'wizard/smart-inbox', name: 'Smart inbox', author: 'wizard', area: 'chats', on: false },
     { id: 'wizard/update-bug-reports', name: 'Zoom in on pictures', author: 'wizard', area: 'chats', on: true },
     { id: 'miguel/send-and-go', name: 'Send and go', author: 'miguel', area: 'desktop', on: true },
-    { id: 'miguel/calm-offline', name: 'Calm offline card', author: 'miguel', area: 'phone', on: true },
+    { id: 'miguel/sample-card', name: 'Calm offline card', author: 'miguel', area: 'phone', on: true },
     { id: 'wizard/update-bug-reports', name: 'Tell the team about failed updates', author: 'wizard', area: 'behind-the-scenes', on: false },
     { id: 'wizard/sample-chat-tags', name: 'Automatic chat tags', author: 'wizard', area: 'chats', on: true },
     { id: 'wizard/reply-card', name: 'Zed reply card', author: 'wizard', area: 'chats', on: false },

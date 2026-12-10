@@ -14,12 +14,6 @@ window.WizCore.chatsParts.events = function ({ attOf, ch, CH, deferredOf, H, hol
     let wasTopic = topicOn();
     new MutationObserver(() => { const on = topicOn(); if (on === wasTopic) return; wasTopic = on; for (const id of Object.keys(CH)) if (W[id] && !W[id].thread) renderChats(W[id]); })
       .observe(document.documentElement, { attributes: true, attributeFilter: ['data-skin'] });
-    // One reply card (wizard-ux issue 2064): an open thread repaints when its switch turns on or off, also when the
-    // switch is applied after the thread first painted.
-    const cardOn = () => { try { const t = (document.documentElement.dataset.tweaks || '').split(' '); return `${t.includes('wizard/reply-card')}${t.includes('wizard/reply-card-swap')}`; } catch (_) { return ''; } };
-    let wasCard = cardOn();
-    new MutationObserver(() => { const on = cardOn(); if (on === wasCard) return; wasCard = on; for (const id of Object.keys(CH)) if (W[id]?.thread && W[id].thread !== '__new__') renderThreadNow(W[id]); })
-      .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
     // TG style list header (wizard-ux issue 2082, switch wizard/tg-list-header): the lists repaint when it turns on or off.
     const tghOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/tg-list-header'); } catch (_) { return false; } };
     let wasTgh = tghOn();
@@ -51,7 +45,7 @@ window.WizCore.chatsParts.events = function ({ attOf, ch, CH, deferredOf, H, hol
   });
   window.addEventListener('wos:snooze-someday', e => {
     if (!e.detail.quiet) leaveSnoozed(e.detail.session); // a timed Snooze already left the thread on wos:boomerang-set
-    if (!e.detail.quiet) toast('◷', snoozeLast() ? 'Snoozed · bottom of Ready' : 'Snoozed · out of your list', 2400); H.changed?.();
+    if (!e.detail.quiet) toast('◷', snoozeLast() ? 'Snoozed · bottom of your list' : 'Snoozed · out of your list', 2400); H.changed?.();
   });
   // Snooze of an open thread lands exactly where Archive does (James, 8 Nov 2026): same leaveFinishedThread, any setting, either shell.
   const leaveSnoozed = sid => { if (sid) for (const id of Object.keys(CH)) leaveFinishedThread(W[id], sid); };

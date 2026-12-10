@@ -76,7 +76,8 @@ const threadOpen = (p, id) => p.evaluate(id => [...document.querySelectorAll('[d
         // ---- Boomerang a whole thread from the thread actions, beside Defer.
         await openThread(p, T[0].id, false); await p.locator('.ch-tacts [data-chact="snooze"]:visible').waitFor();
         ok(await p.locator('.ch-tacts [data-chact="defer"]:visible').count() === 0, `${L}: Snooze replaces Defer`);
-        await p.locator('.ch-tacts [data-chact="snooze"]:visible').click();
+        // Snooze is one tap since humanitylabs-org/wizard-ux#2665: the picker opens the way a row's swipe Recall opens it.
+        await p.evaluate((id => window.WosBoomerang.open({ sessionId: id, targetKind: 'thread', title: id, context: id }, window.WosBoomerang.nextFor(id))), T[0].id);
         await p.locator('.boom-sheet .boom-card').waitFor();
         const pick = await p.evaluate(() => { const c = document.querySelector('.boom-card'), r = c.getBoundingClientRect(); return { title: c.querySelector('#boom-title')?.textContent, presets: c.querySelectorAll('[data-boom-preset]').length, minutes: c.querySelector('input[type=time]')?.step, zone: c.querySelector('select[name=timezone]')?.value, w: r.width, right: r.right, vw: innerWidth }; });
         ok(pick.title === 'When should this come back?' && pick.presets === 3 && pick.minutes === '60' && /\//.test(pick.zone) && pick.right <= pick.vw, `${L}: compact picker: quick choices, exact minutes, visible zone, fits 390px`, pick);
@@ -85,7 +86,7 @@ const threadOpen = (p, id) => p.evaluate(id => [...document.querySelectorAll('[d
         const did = await back(p, false);
         ok(did === 'boomerang' && await p.locator('.boom-sheet').count() === 0, `${L}: Back closes the picker first`, did);
         ok(await threadOpen(p, T[0].id), `${L}: thread still open after Back`);
-        await p.locator('.ch-tacts [data-chact="snooze"]:visible').click();
+        await p.evaluate((id => window.WosBoomerang.open({ sessionId: id, targetKind: 'thread', title: id, context: id }, window.WosBoomerang.nextFor(id))), T[0].id);
         await p.locator('.boom-card [data-boom-exact]').click();
         await p.locator('.boom-card [data-boom-calendar-toggle]').click();
         ok(await p.locator('.boom-card [data-boom-calendar]:not([hidden])').count() === 1, `${L}: calendar expands`);

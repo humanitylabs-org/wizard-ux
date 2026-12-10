@@ -48,6 +48,10 @@ html[data-shell="desktop"] .wx-banners { top: 3px; left: 25%; right: 25%; z-inde
 .wx-crit .wx-i { color: #fff; background: var(--red); }
 .wx-crit .wx-m small { display: none; }
 .wx-crit .wx-go { color: var(--violet-2); font-weight: 700; }
+.wx-banner.res { border-color: var(--wz-warning, var(--amber)); }
+.wx-banner.res .wx-i { color: var(--wz-on-accent, var(--bg)); background: var(--wz-warning, var(--amber)); }
+/* Narrow phones: the whole warning is the button, so its words fit without the View hint (issue 2689, 360-430 px). */
+@media (max-width: 430px) { .wx-banner.res .wx-go { display: none; } }
 .wx-banner .wx-x { flex: 0 0 auto; width: 24px; height: 24px; border-radius: 50%; color: var(--ink-3); font-size: 16px; line-height: 1; }
 .wx-banner .wx-x:hover { background: rgba(205, 190, 255, .08); }
 
@@ -105,18 +109,43 @@ html[data-shell="desktop"] .wx-banners { left: 50%; right: auto; transform: tran
 /* Settings controls live in core/settings.css for both layouts. */
 
 /* ---------- offline pop-up (core/status.js) ----------
- * No look of its own: it is the kit's card, rows, pills and buttons (kit/controls.css), on the panel material every
- * floating panel uses (--wz-panel, docs/OPAQUE_OVERLAYS.md) and the kit sheet's backdrop. These rules only place it. */
+ * The kit's card (kit/controls.css) on the panel material every floating panel uses (--wz-panel, docs/OPAQUE_OVERLAYS.md);
+ * these rules place it, and the calm card rules below give it its look. */
 .wx-off { position: fixed; inset: 0 0 calc(env(safe-area-inset-bottom, 0px) + 160px); z-index: 190; display: grid; place-items: center; padding: var(--wz-space-4, 16px); pointer-events: none; }
 .wx-off[hidden] { display: none; }
 .wz-card.wx-off-card { position: relative; width: min(400px, 100%); max-height: 100%; overflow-y: auto; pointer-events: auto; background: var(--wz-panel); color: var(--wz-text); }
 .wx-off-card > h2 { margin: 0 0 var(--wz-space-2, 8px); padding-right: var(--wz-target, 44px); font-size: var(--wz-text-heading); }
 .wx-off-x { position: absolute; top: var(--wz-space-2, 8px); right: var(--wz-space-2, 8px); font-size: var(--wz-text-heading); }
-.wx-off-sub { margin: 0 0 var(--wz-space-3, 12px); color: var(--wz-text-secondary); font-size: var(--wz-text-sm); line-height: 1.45; }
-.wx-off-card .wz-list + .wx-off-sub { margin-top: var(--wz-space-3, 12px); color: var(--wz-text); }
-.wx-off-card .wz-actions > .wz-button { flex: 1; }
 /* Phone: keep the checks below the status bar and pill, far above the orb. Only the opaque card takes hits; the
  * rest of the shell, especially the dock, remains visible and tappable. Small landscapes scroll the card. */
 /* The Android WebView reports env(safe-area-inset-top) as 0, so use the shell's own --sb/--safe-t (what the pill uses)
  * and sit just under the pill, never over the status bar. */
 html:not([data-shell="desktop"]) .wx-off { place-items: start center; padding-top: calc(var(--sb, 0px) + var(--safe-t, env(safe-area-inset-top, 0px)) + 44px); }
+/* Calm offline card (core/status.js calmCard; on for everyone, wizard-ux issue 2665): one dotted path, one
+ * next step, quiet retry. Colours come from the skin. */
+html:root .wx-off { background: color-mix(in srgb, var(--wz-base) 40%, transparent); backdrop-filter: blur(0.5rem); -webkit-backdrop-filter: blur(0.5rem); }
+html:root .wz-card.wx-calm { width: min(22rem, 100%); padding: var(--wz-space-4) var(--wz-space-4) var(--wz-space-3); background: var(--wz-base); backdrop-filter: none; -webkit-backdrop-filter: none; border: 1px solid color-mix(in srgb, var(--wz-text) 10%, transparent); box-shadow: 0 0.75rem 2.5rem color-mix(in srgb, var(--wz-base) 30%, transparent); outline: none; }
+html:root .wx-calm > h2 { margin: 0 0 var(--wz-space-3); font-size: var(--wz-text-md); font-weight: 600; }
+html:root .wx-calm .wx-off-x { top: var(--wz-space-1); right: var(--wz-space-1); color: var(--wz-text-muted); font-size: var(--wz-text-md); }
+html:root .wx-calm .wx-off-x:focus:not(:focus-visible) { outline: none; box-shadow: none; }
+html:root .wx-path { display: flex; align-items: center; gap: var(--wz-space-2); margin: 0 0 var(--wz-space-3); padding: 0; list-style: none; font-size: var(--wz-text-sm); color: var(--wz-text-secondary); }
+html:root .wx-step { display: inline-flex; align-items: center; gap: 0.4em; white-space: nowrap; }
+html:root .wx-step + .wx-step::before { content: ""; width: 1.25em; height: 1px; margin-right: var(--wz-space-1); background: color-mix(in srgb, var(--wz-text) 22%, transparent); }
+html:root .wx-step > i { width: 0.5em; height: 0.5em; border-radius: 50%; background: color-mix(in srgb, var(--wz-text) 28%, transparent); }
+html:root .wx-step.ok > i { background: var(--wz-success, var(--wz-accent)); }
+html:root .wx-step.slow > i { background: var(--wz-warning, var(--wz-accent)); }
+html:root .wx-step.bad { color: var(--wz-text); font-weight: 600; }
+html:root .wx-step.bad > i { background: var(--wz-danger); box-shadow: 0 0 0 0.2em color-mix(in srgb, var(--wz-danger) 22%, transparent); }
+html:root .wx-step:is(.wait, .skip) { opacity: 0.55; }
+html:root .wx-step.run > i { animation: wx-calm-pulse 1.2s ease-in-out infinite; }
+html:root .wx-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+html:root .wx-fix { margin: 0 0 var(--wz-space-3); font-size: var(--wz-text-sm); line-height: 1.45; color: var(--wz-text); }
+html:root .wx-fix > small { display: block; margin-top: 0.15em; color: var(--wz-text-secondary); font-size: inherit; }
+html:root .wx-calm-act { display: flex; align-items: center; gap: var(--wz-space-3); flex-wrap: wrap; }
+html:root .wx-link { min-height: 2.25rem; padding: 0 var(--wz-space-3); border: 1px solid color-mix(in srgb, var(--wz-text) 16%, transparent); border-radius: 999px; background: transparent; color: var(--wz-text); font: inherit; font-size: var(--wz-text-sm); font-weight: 500; cursor: pointer; }
+html:root .wx-link:hover { background: color-mix(in srgb, var(--wz-text) 7%, transparent); }
+html:root .wx-link:disabled { opacity: 0.5; cursor: default; }
+html:root .wx-next { margin-left: auto; color: var(--wz-text-muted, var(--wz-text-secondary)); font-size: var(--wz-text-sm); font-variant-numeric: tabular-nums; }
+html:root .wx-calm-note { margin: var(--wz-space-3) 0 0; color: var(--wz-text-muted, var(--wz-text-secondary)); font-size: var(--wz-text-sm); }
+@keyframes wx-calm-pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { html:root .wx-step.run > i { animation: none; } }

@@ -201,7 +201,7 @@ function settingsPage({ grouped, channel = 'latest' }) {
     { id: 'wizard/smart-inbox', name: 'Smart inbox', author: 'wizard', area: 'chats', on: false },
     { id: BOTTOM, name: 'Chat tabs at the bottom', author: 'wizard', area: 'phone', on: true, ...(grouped ? { choice: 'ai-chats-tabs' } : {}) },
     { id: PILL, name: 'AI chats pill bar', author: 'wizard', area: 'chats', on: !grouped, filedBy: 'James', ...(grouped ? { choice: 'ai-chats-tabs' } : {}) },
-    { id: 'miguel/calm-offline', name: 'Calm offline card', author: 'miguel', area: 'phone', on: false },
+    { id: 'miguel/sample-card', name: 'Calm offline card', author: 'miguel', area: 'phone', on: false },
   ];
   const chosen = [];
   const choices = () => grouped && channel === 'latest' ? [{ id: 'ai-chats-tabs', name: 'AI chats tabs', hint: 'Where the tabs sit', area: 'chats', picked: tweaks.find(t => t.choice && t.on)?.id || '',

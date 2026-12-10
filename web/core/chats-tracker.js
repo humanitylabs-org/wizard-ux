@@ -14,7 +14,7 @@ window.WizCore.chatsParts.tracker = function ({ agentName, agentRec, AGS, byStat
   function quoteMessage(w, node) {
     if (!w || !node) return;
     const mine = node.classList.contains('u'), mid = node.dataset.mid || '', at = +node.dataset.mat || 0;
-    const clone = node.querySelector('.bub')?.cloneNode(true); if (clone) clone.querySelectorAll('.ch-rq, .rsum, .rtools, button, details').forEach(n => n.remove());
+    const clone = node.querySelector('.bub')?.cloneNode(true); if (clone) clone.querySelectorAll('.ch-rq, .ch-rcard, button, details').forEach(n => n.remove());
     const excerpt = clip(((clone?.textContent) || '').replace(/\s+/g, ' ').trim(), 200) || 'Photo or file';
     const agent = LIVE.agentOf ? LIVE.agentOf(w.thread) : '';
     const item = !mine ? globalThis.WosThreadTracker?.itemFor(w.thread, agent, { message_id: mid, at })?.id || null : null;
@@ -110,14 +110,11 @@ window.WizCore.chatsParts.tracker = function ({ agentName, agentRec, AGS, byStat
   const COMPACT_KEY = 'wos.chats.compact.v1';
   // Regenerate sits under the last reply only for a skin (or My skin) that asks: `html[data-skin] { --wos-reply-regenerate: on; }`.
   const regenOn = () => { try { return getComputedStyle(document.documentElement).getPropertyValue('--wos-reply-regenerate').trim() === 'on'; } catch (_) { return false; } };
-  // Reply summary (off by default): a skin, tweak or My skin that sets `--wos-reply-summary: on` gets every long reply
-  // led by its own plain-words ask (the agent's status line) with the full text folded under Details.
-  // One reply card (wizard-ux issue 2064, switch wizard/reply-card, off): the summary, its Needs you state, one Mark done
-  // and Show more / Show less in one card at the top of the reply (chats-attach.js turnHtml). The card is the summary, so
-  // with it on a long reply gets one even without Short answer first.
-  const summaryOn = () => { try { return getComputedStyle(document.documentElement).getPropertyValue('--wos-reply-summary').trim() === 'on' || (document.documentElement.dataset?.tweaks || '').split(' ').some(t => t === 'wizard/reply-card' || t === 'wizard/reply-card-swap'); } catch (_) { return false; } };
+  // One reply card (wizard-ux issue 2064; Summary or full reply, telegram issue 80, on for everyone): a long reply is
+  // led by its own plain-words ask (the agent's status line) in one card, its Needs you state, one Mark done and Show
+  // more, which swaps the card for the full reply (chats-attach.js turnHtml).
   const SUMMARY_WORDS = 120;
-  const summaryOf = a => a && a.ask && !a.failed && a.final !== false && summaryOn() && String(a.plainText ?? a.text ?? '').split(/\s+/).filter(Boolean).length > SUMMARY_WORDS ? a.ask : '';
+  const summaryOf = a => a && a.ask && !a.failed && a.final !== false && String(a.plainText ?? a.text ?? '').split(/\s+/).filter(Boolean).length > SUMMARY_WORDS ? a.ask : '';
   // The short answer is the toggle: tap it and the full reply takes its place; Show less folds it back. Collapsed unless the
   // owner chose expanded (box-wide, WosSkinHost.replySummary). A tap on one reply wins over that default.
   const summaryStartsOpen = () => window.WosSkinHost?.replySummary?.get().start === 'expanded';
@@ -127,8 +124,8 @@ window.WizCore.chatsParts.tracker = function ({ agentName, agentRec, AGS, byStat
   const CHEV_SVG = '<svg class="rsum-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
   const setSummaryOpen = (msg, open) => {
     msg.classList.toggle('rsum-open', open);
-    const lead = msg.querySelector('.bub > .rsum'), full = msg.querySelector('.bub > .rdet'), more = msg.querySelector('.bub > .ch-rcard [data-reply-summary]');
-    if (lead) lead.hidden = open; if (full) full.hidden = !open;
+    const full = msg.querySelector('.bub > .rdet'), more = msg.querySelector('.bub > .ch-rcard [data-reply-summary]');
+    if (full) full.hidden = !open;
     const swap = msg.querySelector('.bub > .ch-rcard-swap'); if (swap) swap.hidden = open; // telegram issue 80: summary or full reply
     if (more) { more.setAttribute('aria-expanded', String(open)); const t = more.querySelector('.ch-rcard-ml'); if (t) t.textContent = open ? 'Show less' : 'Show more'; }
   };

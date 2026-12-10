@@ -1791,7 +1791,7 @@ test('round 15 desktop: the open apps as vertical tabs on the right (1:1 with th
 
 /* Round 13 item 4 (Miguel): a Snoozed section, Archive · Working · Snoozed · Ready, from the stock snooze state whether or
  * not the snooze-someday tweak files snoozed chats under Ready; folded at first, its count shown; the rail the same. */
-test('round 13: Snoozed from the stock snooze state, with and without the snooze-someday tweak; order; the rail matches', async () => {
+test('round 13: Snoozed from the stock snooze state, with and without snoozeOrder last; order; the rail matches', async () => {
   for (const f of ['web/desktop/desktop.js', 'web/app.js']) {
     const src = read(f);
     const fn = src.match(/sessionList: (\(\) => window\.WizChatsListModel\.sessionList\([^\n]+\)),\n/)[1];
@@ -1807,7 +1807,7 @@ test('round 13: Snoozed from the stock snooze state, with and without the snooze
     const tweak = run({ working: [s('w')], ready: [s('r'), woke, z], archive: [s('a')] });
     assert.equal(JSON.stringify(tweak.snoozed.map(x => x.id)), '["z"]', `${f}: the tweak's Ready rows`); assert.equal(JSON.stringify(tweak.ready.map(x => x.id)), '["r","wk"]', `${f}: a chat woken by a reply is Ready`);
   }
-  { const t = fixture({ shell: 'desktop' }); await t.mount('miguel/snooze-someday'); assert.ok(t.host.tweakState.includes('miguel/snooze-someday'), 'the tweak exists and loads (the view does not depend on it)'); await t.clear(); }
+  assert.ok(!JSON.parse(read('web/tweaks/catalog.json')).tweaks.includes('miguel/snooze-someday'), 'one-tap Snooze is on for everyone: no tweak (the view never depended on it)');
   const { w, store } = deskWorld();
   w.st.sessions.snoozed = [{ id: 'z1', title: 'Later one', kind: 'snoozed', unread: false, pinned: false, actions: ['restore', 'done'] }, { id: 'z2', title: 'Later two', kind: 'snoozed', unread: false, pinned: false, actions: ['restore'] }];
   (await layout()).default(w.api);
@@ -2853,7 +2853,7 @@ test('round 23 desktop: the folded rail is a tally of marks (spinners, dots, rin
 test('AI apps view: Now playing is only small bars on the playing app\'s own icon (no pill, no list, no slot); hover = pause, a click pauses without opening the app; ⌥P on that icon', async () => {
   let watcher = null, watchOpts = null, now = [];
   const media = [], p = await panelDesk({ before: d => { d.w.api.media = { watch: (fn, o) => { watcher = fn; watchOpts = o; return () => {}; }, list: () => now, pause: k => media.push(['pause', k]), play: k => media.push(['play', k]), toggle: () => media.push(['toggle']) }; } }), { w, keys } = p;
-  assert.deepEqual({ ...watchOpts }, { passive: true }, 'passive: the view alone never starts watching'); assert.equal(typeof watcher, 'function');
+  assert.equal(watchOpts, undefined, 'the view holds the watcher itself (Now playing on for everyone)'); assert.equal(typeof watcher, 'function');
   assert.deepEqual(w.q('#aad-vt').children.map(n => n.className).filter(c => c !== 'aad-vone'), ['aad-vth', 'aad-vtl', 'aad-vtf', 'aad-vtorb'], 'the column is exactly as before Now playing (no pill row, no slot)');
   assert.equal(w.q('.aad-vtnow'), null, 'no pill');
   const row = id => w.q(`.aad-vtab[data-app="${id}"]`);
@@ -2884,14 +2884,14 @@ test('AI apps view: Now playing is only small bars on the playing app\'s own ico
   watcher(now = []); assert.equal(row('music').querySelector('.aad-np'), null, 'nothing playing: no bars');
 });
 
-test('AI apps view phone: Now playing = the same small bars on the playing app\'s icon in the dock / grid; a tap on them pauses without opening the app, a press there never lifts the icon; passive and phone Home only', async () => {
+test('AI apps view phone: Now playing = the same small bars on the playing app\'s icon in the dock / grid; a tap on them pauses without opening the app, a press there never lifts the icon; phone Home only', async () => {
   const w = world();
   const media = { list: [], fns: [], calls: [] };
   w.api.media = { watch: (fn, o) => { media.fns.push([fn, o]); fn(media.list); return () => {}; }, pause: k => media.calls.push('pause:' + k), play: k => media.calls.push('play:' + k), list: () => media.list };
   const tell = list => { media.list = list; for (const [fn] of media.fns) fn(list); };
   (await layout()).default(w.api);
   w.st.route = { home: true, view: 'desk', thread: null, desk: 0 }; w.emit('route', w.st.route);
-  assert.equal(media.fns.length, 1); assert.deepEqual(media.fns[0][1], { passive: true }, 'passive: the view alone never starts watching');
+  assert.equal(media.fns.length, 1); assert.equal(media.fns[0][1], undefined, 'the phone Home holds the watcher itself (Now playing on for everyone)');
   assert.equal(w.qa('.ah-np').length, 0, 'nothing plays: nothing drawn');
   tell([{ key: 'k1', appId: 'music', playing: true }]);
   const music = w.q('.ah-dock .ah-app[data-app="music"]'), np = music.querySelector('.ah-np');

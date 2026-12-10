@@ -67,8 +67,15 @@
     const timer = ctl ? setTimeout(() => ctl.abort(), 5000) : 0;
     try {
       const r = await fetch('/troubleshoot/api/status?source=connection-banner', { cache: 'no-store', credentials: 'same-origin', signal: ctl?.signal });
-      return !!(r.ok && (await r.json())?.overall === 'ok');
+      return !!(r.ok && reachableBy(await r.json()));
     } catch (_) { return false; } finally { if (timer) clearTimeout(timer); }
+  }
+  // A Troubleshooter answer means Wizard is reachable unless a check on the route a read takes failed: a full disk or
+  // low memory is its own warning, never an outage (issue 2689; the rule lives in core/reach.js).
+  function reachableBy(body) {
+    try { window.WizReach?.noteStatus?.(body); } catch (_) {}
+    const rule = window.WizReach?.reachable;
+    return typeof rule === 'function' ? rule(body) : body?.overall === 'ok';
   }
   let offReturn = null, downSince = 0, graceT = 0, offDismissed = false, offOpen = false, offChecks = null, offBusy = false, offT = 0, offN = 0, offHappy = 0;
   let H = {}, net = navigator.onLine === false ? 'offline' : 'online', restoredT = 0, critHidden = '', fatalMsg = '', fatalOpen = false;
@@ -127,6 +134,8 @@
     if (e.target.closest('[data-wxtroubleshoot]')) { window.WizReach?.open(); return; }
     if (e.target.closest('[data-wxmore]')) { netOpen = !netOpen; log('net:' + (netOpen ? 'open' : 'fold')); unfold(); return; }
     if (e.target.closest('[data-wxretry]')) { window.WosOutbox?.retryAll(); verifyWizard(true); LIVE()?.refresh(); return; }
+    if (e.target.closest('[data-wxres-x]')) { resHidden = resSig(); log('resource:dismiss'); render(); return; }
+    if (e.target.closest('[data-wxres]')) { log('resource:open'); window.WizReach?.open(); return; }
     if (e.target.closest('[data-wxcrit-x]')) { critHidden = critSig(); log('critical:dismiss'); render(); return; }
     if (e.target.closest('[data-wxcrit]')) { log('critical:open'); H.openChats?.(); render(); }
   }
@@ -179,7 +188,7 @@
         const r = await fetch('/troubleshoot/api/status?source=connection-banner', { cache: 'no-store', credentials: 'same-origin', signal: ctl?.signal });
         const body = r.ok ? await r.json() : null;
         // Remember which evidence this probe beat, so later non-network emits keep it.
-        if (body?.overall === 'ok' && generation === evidenceGeneration) { probedGeneration = generation; log('net:verified'); setNet('online'); return true; }
+        if (body && reachableBy(body) && generation === evidenceGeneration) { probedGeneration = generation; log('net:verified'); setNet('online'); return true; }
       } catch (e) {} finally { if (timer) clearTimeout(timer); }
       return false;
     })().finally(() => {
@@ -216,6 +225,10 @@
     return L.sessions.filter(s => s.critical && !s.hidden && !s.archived && !ERR.has(s.status) && s.id !== cur);
   }
   const critSig = () => criticals().map(s => s.id).sort().join(',');
+  /* ---------- the box's own trouble: storage almost full, memory low (issue 2689) ---------- */
+  let resHidden = '';
+  const resource = () => { try { return window.WizReach?.resource?.() || null; } catch (_) { return null; } };
+  const resSig = () => { const r = resource(); return r ? `${r.id}:${r.detail}` : ''; };
 
   /* ---------- render ---------- */
   let lastHtml = '';
@@ -250,6 +263,12 @@
       const detail = `Tap to see ${n === 1 ? 'the critical issue' : 'the critical issues'}.`;
       parts.push(`<div class="wx-banner crit" role="alert" data-wxcritbox><button class="wx-crit" data-wxcrit title="${esc(detail)}" aria-label="${n} critical ${n === 1 ? 'issue needs' : 'issues need'} attention. ${esc(detail)}"><span class="wx-i">!</span><span class="wx-m">${n} critical ${n === 1 ? 'issue needs' : 'issues need'} attention<small> · ${esc(detail)}</small></span><span class="wx-go" aria-hidden="true">View ›</span></button><button class="wx-x" data-wxcrit-x aria-label="Hide until something changes">×</button></div>`);
     }
+    // Its own plain warning, never under the connection pill (issue 2689). × hides it until the report changes.
+    const res = resource();
+    if (res && resSig() !== resHidden) {
+      const tip = `${res.title}. ${res.detail} Tap to open the Troubleshooter.`;
+      parts.push(`<div class="wx-banner crit res" role="status" data-wxresbox><button type="button" class="wx-crit" data-wxres title="${esc(tip)}" aria-label="${esc(tip)}"><span class="wx-i">!</span><span class="wx-m">${esc(res.title)}<small> · ${esc(res.detail)}</small></span><span class="wx-go" aria-hidden="true">View ›</span></button><button type="button" class="wx-x" data-wxres-x aria-label="Hide until something changes">×</button></div>`);
+    }
     const html = parts.join('');
     if (html === lastHtml && document.getElementById('wxBanners')) return;
     lastHtml = html;
@@ -278,24 +297,9 @@
     }
     return el;
   }
-  // The first check that failed decides the one next step; the rest wait behind it.
-  function fixFor(c) {
-    if (!c) return '';
-    if (c.internet?.state === 'bad') return 'Turn off airplane mode, or join Wi‑Fi or mobile data.';
-    if (c.tailscale?.state === 'bad') return c.tailnet
-      ? 'Open the Tailscale app and turn it on, signed in to the same account as your Wizard. If it’s already on, the computer running your Wizard may be off or asleep.'
-      : 'Check this device can reach your Wizard’s address, and that the computer running it is on.';
-    if (c.wizard?.state === 'slow') return 'Your Wizard is busy and answering slowly. Messages are kept on this device and send by themselves.';
-    if (c.wizard?.state === 'bad') return 'Your Wizard is reachable but not answering properly. It usually recovers on its own within a minute.';
-    if (c.internet?.state === 'slow' || c.tailscale?.state === 'slow') return 'The connection is working, just slow. Things will take longer to load.';
-    return '';
-  }
-  // Built only from the shared kit (kit/controls.css): .wz-card panel, .wz-list/.wz-row rows, .wz-pill states,
-  // .wz-actions/.wz-button, .wz-icon-button. The skin colours and shapes all of it; polish.css only positions it.
-  const PILL = { ok: 'ok', slow: 'warn', bad: 'error', wait: 'off', skip: 'off', run: 'off' };
-  // Calm card (off by default; tweak miguel/calm-offline sets --wos-calm-offline: on): one dotted path instead of
-  // rows and pills, one short next step with its detail muted, a small Check again with the automatic re-check time.
-  const calmOn = () => { try { return getComputedStyle(document.documentElement).getPropertyValue('--wos-calm-offline').trim() === 'on'; } catch (_) { return false; } };
+  // The offline card (Calm offline card, on for everyone since humanitylabs-org/wizard-ux#2665): one dotted path,
+  // one short next step with its detail muted, a small Check again with the automatic re-check time. Built from the
+  // shared kit's .wz-card panel; its look is in core/status-calm.css, coloured by the skin.
   function calmFix(c) {
     if (!c) return ['', ''];
     if (c.internet?.state === 'bad') return ['Turn on Wi‑Fi or mobile data.', 'Or turn off airplane mode.'];
@@ -311,7 +315,7 @@
   const nextText = () => { const s = Math.max(0, Math.ceil((offNextAt - Date.now()) / 1000)); return offBusy ? 'Checking…' : offNextAt && s ? `Checking again in ${s} s` : ''; };
   function tickNext() {
     clearInterval(offTick); offTick = 0;
-    if (!offOpen || offHappy || !calmOn()) return;
+    if (!offOpen || offHappy) return;
     offTick = setInterval(() => { const n = document.querySelector?.('#wxOffline [data-wxoffnext]'); if (!offOpen || !n) { clearInterval(offTick); offTick = 0; return; } n.textContent = nextText(); }, 1000);
   }
   function calmCard(c, happy) {
@@ -335,34 +339,13 @@
   }
   function renderOffline() {
     const el = offEl(); if (!offOpen) { el.hidden = true; return; }
-    if (calmOn()) {
-      const inside = el.contains?.(document.activeElement);
-      const cardFocused = inside && document.activeElement?.classList?.contains?.('wx-calm');
-      const had = inside ? [...(document.activeElement?.attributes || [])].map(a => a.name).find(n => n.startsWith('data-wxoff')) : '';
-      el.innerHTML = calmCard(offChecks, !!offHappy); el.hidden = false;
-      if (cardFocused || had) ((had && el.querySelector?.(`[${had}]:not([disabled])`)) || el.querySelector?.('.wx-calm'))?.focus?.();
-      tickNext(); return;
-    }
-    const c = offChecks, happy = !!offHappy;
-    const row = (key, label) => {
-      const r = happy ? { state: 'ok', detail: 'Working' } : c?.[key] || { state: 'run', detail: 'Checking…' };
-      const name = key === 'tailscale' && c && !c.tailnet ? 'Your Wizard’s network' : label;
-      return `<li class="wz-row wx-ck ${r.state}" data-wxck="${key}"><span class="wz-main"><b>${esc(name)}</b><small>${esc(r.detail)}</small></span><span class="wz-pill ${PILL[r.state] || 'off'}">${STATE_WORD[r.state] || ''}</span></li>`;
-    };
-    const title = happy ? 'Back online' : 'Can’t reach your Wizard';
-    const fix = happy ? '' : c?.help || fixFor(c);
-    const canHelp = !happy;
-    const had = el.contains?.(document.activeElement) ? [...(document.activeElement?.attributes || [])].map(a => a.name).find(n => n.startsWith('data-wxoff')) : '';
-    el.innerHTML = `<div class="wz-card wx-off-card"><button type="button" class="wz-icon-button ghost wx-off-x" data-wxoffx aria-label="Hide. Keep using saved chats">×</button>`
-      + `<h2 id="wxOffT">${esc(title)}</h2>`
-      + `<p class="wx-off-sub">${happy ? 'Everything is connected again.' : 'Chats saved on this device still open. New messages wait here and send by themselves when you’re back.'}</p>`
-      + `<ul class="wz-list">${ROWS.map(([k, l]) => row(k, l)).join('')}</ul>`
-      + (fix ? `<p class="wx-off-sub" role="status">${esc(fix)}</p>` : '')
-      + (happy ? '' : `<div class="wz-actions"><button type="button" class="wz-button" data-wxoffcheck${offBusy ? ' disabled' : ''}>${offBusy ? 'Checking…' : 'Check again'}</button>${canHelp ? '<button type="button" class="wz-button secondary" data-wxoffhelp>Open Troubleshooter</button>' : ''}</div>`)
-      + `</div>`;
-    el.hidden = false;
-    // A re-check re-renders the card: keep keyboard focus on the same control (or the close button if it went).
-    if (had) (el.querySelector?.(`[${had}]:not([disabled])`) || el.querySelector?.('[data-wxoffx]'))?.focus?.();
+    // A re-check re-renders the card: keep keyboard focus on the same control (or the card if it went).
+    const inside = el.contains?.(document.activeElement);
+    const cardFocused = inside && document.activeElement?.classList?.contains?.('wx-calm');
+    const had = inside ? [...(document.activeElement?.attributes || [])].map(a => a.name).find(n => n.startsWith('data-wxoff')) : '';
+    el.innerHTML = calmCard(offChecks, !!offHappy); el.hidden = false;
+    if (cardFocused || had) ((had && el.querySelector?.(`[${had}]:not([disabled])`)) || el.querySelector?.('.wx-calm'))?.focus?.();
+    tickNext();
   }
   async function runChecks() {
     if (offBusy || !offOpen || !window.WizReach?.checks) return;
@@ -376,7 +359,7 @@
     // Re-check while it stays open and in front, backing off: 5 s, 8 s, 13 s … up to 30 s.
     const wait = Math.min(30000, 5000 * 1.6 ** offN++); offNextAt = Date.now() + wait;
     offT = setTimeout(() => { if (!document.hidden) runChecks(); else offT = setTimeout(runChecks, 5000); }, wait);
-    if (calmOn()) renderOffline();
+    renderOffline();
   }
   function openOffline() {
     if (captureBusy()) { captureChanged(); return; }
@@ -386,7 +369,7 @@
     renderOffline(); runChecks(); render();
     // Focus moves into the dialog on a control that is always enabled ("Check again" is busy while checks run).
     offReturn = document.activeElement || null;
-    setTimeout(() => { if (offOpen && !captureBusy()) (calmOn() && document.querySelector?.('#wxOffline .wx-calm') || document.querySelector?.('#wxOffline [data-wxoffx]'))?.focus?.(); }, 0);
+    setTimeout(() => { if (offOpen && !captureBusy()) (document.querySelector?.('#wxOffline .wx-calm') || document.querySelector?.('#wxOffline [data-wxoffx]'))?.focus?.(); }, 0);
   }
   function dismissOffline(restoreFocus = true) {
     if (!offOpen) return false;

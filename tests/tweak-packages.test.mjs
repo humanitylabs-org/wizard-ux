@@ -18,7 +18,7 @@ const catalog = JSON.parse(read('web/tweaks/catalog.json'));
 const asking = (id, capabilities) => ({ id, name: id, version: '1.0.0', author: id.split('/')[0], apiVersion: 1, capabilities, description: 'test fixture' });
 for (const id of catalog.tweaks) {
   const check = (await import(new URL(`../web/tweaks/${id}/contract.mjs`, import.meta.url))).default;
-  test(`${id}: shipped contract mounts / tears down against the shell fixture`, () => contract(id, check, ['miguel/send-and-go', 'miguel/now-playing'].includes(id) ? 'desktop' : 'phone'));
+  test(`${id}: shipped contract mounts / tears down against the shell fixture`, () => contract(id, check, ['miguel/send-and-go'].includes(id) ? 'desktop' : 'phone'));
 }
 // Notifications in Chats is built into the shell (core/unified-inbox.js, wizard-ux issue 1352), same contract as the package had.
 const inboxCheck = (await import(new URL('./fixtures/unified-inbox-contract.mjs', import.meta.url))).default;
@@ -34,7 +34,7 @@ test('the six v1 slot names remain in core markup; removing / renaming requires 
   }
 });
 test('incompatible API disables only that tweak, toasts, and finishes loading the rest', async () => {
-  const id = 'miguel/snooze-someday'; const bad = { ...JSON.parse(read(`web/tweaks/${id}/manifest.json`)), apiVersion: 999 };
+  const id = 'miguel/api-probe'; const bad = { ...asking(id, ['nav']), apiVersion: 999 };
   const f = fixture({ manifests: { [id]: bad } });
   await f.host.loadTweaks([id, 'miguel/send-and-go'], f.slots, { teamAuthors: ['miguel'] });
   assert.deepEqual(Array.from(f.host.tweakState), ['miguel/send-and-go']); assert.match(f.toasts[0], /turned off.*Incompatible API/); await f.clear();
@@ -50,7 +50,7 @@ test('capabilities are namespace gated; author metadata alone cannot grant model
 });
 test('multiple ordered packages clean listeners, CSS, mounts and action interception on replacement', async () => {
   const f = fixture(); await f.host.loadTweaks(catalog.tweaks, f.slots, { teamAuthors: ['miguel', 'wizard'] });
-  assert.equal(f.host.tweakState.length, catalog.tweaks.length); assert.equal(f.host.action('snooze', {sessionId:'s1'}), true);
+  assert.equal(f.host.tweakState.length, catalog.tweaks.length); assert.equal(f.host.action('snooze', {sessionId:'s1'}), false, 'no shipped package intercepts Snooze (one-tap Snooze is core)');
   await f.clear(); assert.equal(f.doc.head.children.length, 0); for (const el of [f.thread, f.list]) for (const [type, set] of el.handlers) assert.equal(set.size, 0, `${type} listener left behind`); assert.equal(f.host.action('snooze', {sessionId:'s1'}), false);
 });
 test('colors and tweaks are separate: a color pick never changes tweaks; a preset starts over; any tweak can be tried', async () => {
@@ -67,7 +67,7 @@ test('colors and tweaks are separate: a color pick never changes tweaks; a prese
   assert.equal(E.state.tweaks.length, new Set([...cat.tweaks, ...cat.defaults, ...coreIds]).size, 'every installed tweak is offered, whoever wrote it (and the core features)');
   await E.toggle('wizard/two-sidebars'); assert.deepEqual(Array.from(active).sort(), ['miguel/send-and-go', 'wizard/two-sidebars'], 'another author\'s tweak can be tried');
   await E.toggle('miguel/send-and-go'); assert.deepEqual(Array.from(active), ['wizard/two-sidebars']);
-  profiles.miguel = { ...profiles.miguel, version: 2, tweaks: ['miguel/snooze-someday', 'miguel/send-and-go'] }; await E.refresh();
+  profiles.miguel = { ...profiles.miguel, version: 2, tweaks: ['wizard/smart-inbox', 'miguel/send-and-go'] }; await E.refresh();
   assert.deepEqual(Array.from(active), ['wizard/two-sidebars'], 'new features start off for everyone');
   const mig = cat.tweaks.filter(id => id.startsWith('miguel/'));
   assert.equal(E.chooseAuthor, undefined, 'no per-author quick button: one switch per tweak (Miguel, 1 Nov 2026)');
@@ -208,16 +208,16 @@ test('own recipes expose all installed tweaks, use published defaults and isolat
   f.window.WosSkin.families.push({id:'mizel',name:'Mizel',tweaks:'miguel'});
   await f.E.refresh(); const defaults = await f.E.defaults();
   assert.equal(defaults['wizard/update-bug-reports'], false); assert.equal(defaults['wizard/two-sidebars'], false);
-  assert.equal(defaults['miguel/snooze-someday'], false, 'a new skin starts from what runs now');
-  await f.E.toggle('miguel/snooze-someday'); assert.equal((await f.E.defaults())['miguel/snooze-someday'], true);
-  await f.E.toggle('miguel/snooze-someday');
-  const skin = {id:'quiet',tweaks:{...defaults,'miguel/snooze-someday':true}};
+  assert.equal(defaults['wizard/smart-inbox'], false, 'a new skin starts from what runs now');
+  await f.E.toggle('wizard/smart-inbox'); assert.equal((await f.E.defaults())['wizard/smart-inbox'], true);
+  await f.E.toggle('wizard/smart-inbox');
+  const skin = {id:'quiet',tweaks:{...defaults,'wizard/smart-inbox':true}};
   f.window.WosMySkin = {active:skin,update(v){ Object.assign(skin.tweaks,v.tweaks); }};
   await f.E.refresh(); const cat = JSON.parse(read('web/tweaks/catalog.json')); assert.equal(f.E.state.tweaks.length, cat.tweaks.length + coreIds.length - (cat.oneOf || []).reduce((n, g) => n + g.length - 1, 0), 'one switch per oneOf group');
-  assert.deepEqual(f.active(),['miguel/snooze-someday'], 'its old choice is carried into the shared switches once (wizard-ux#1190)');
+  assert.deepEqual(f.active(),['wizard/smart-inbox'], 'its old choice is carried into the shared switches once (wizard-ux#1190)');
   await f.E.toggle('wizard/update-bug-reports'); assert.ok(f.active().includes('wizard/update-bug-reports'));
   assert.equal(skin.tweaks['wizard/update-bug-reports'], false, 'a flip never writes into the skin');
-  f.window.WosMySkin.active=null; await f.E.refresh(); assert.deepEqual(f.active(),['miguel/snooze-someday','wizard/update-bug-reports'], 'taking a skin off changes no feature: a skin is a look only');
+  f.window.WosMySkin.active=null; await f.E.refresh(); assert.deepEqual([...f.active()].sort(),['wizard/smart-inbox','wizard/update-bug-reports'], 'taking a skin off changes no feature: a skin is a look only');
 });
 
 test('installed list warms base profiles so picking Mizel does not wait for another network request', async () => {
@@ -226,7 +226,7 @@ test('installed list warms base profiles so picking Mizel does not wait for anot
   await f.E.installed();
   const count = () => f.requests.filter(p => p.endsWith('/miguel/profile.json')).length;
   assert.equal(count(), 1);
-  await f.E.refresh(); await f.E.toggle('miguel/snooze-someday'); assert.equal((await f.E.defaults())['miguel/snooze-someday'], true);
+  await f.E.refresh(); await f.E.toggle('wizard/smart-inbox'); assert.equal((await f.E.defaults())['wizard/smart-inbox'], true);
   await f.E.defaults(); assert.equal(count(), 1);
 });
 
@@ -254,11 +254,11 @@ test('slot lookup prefers a visible instance over hidden Chats copies (desktop)'
 });
 
 test('beside hook: layout-gated event on change only, never a route event, and route().beside for late packages', async () => {
-  const f = fixture(); let api; const seen = [], routes = [];
+  const f = fixture({ manifests: { 'miguel/nav-probe': asking('miguel/nav-probe', ['nav']), 'miguel/layout-probe': asking('miguel/layout-probe', ['layout']) } }); let api; const seen = [], routes = [];
   f.host._test.setImporter(async () => ({ default: a => { api = a; return () => {}; } }));
-  await f.host.loadTweaks(['miguel/snooze-someday'], f.slots, { teamAuthors: ['miguel'] });
+  await f.host.loadTweaks(['miguel/nav-probe'], f.slots, { teamAuthors: ['miguel'] });
   assert.throws(() => api.on('beside', () => {}), /requires layout/);
-  await f.host.loadTweaks(['miguel/calm-offline'], f.slots, { teamAuthors: ['miguel'] });
+  await f.host.loadTweaks(['miguel/layout-probe'], f.slots, { teamAuthors: ['miguel'] });
   api.on('beside', b => seen.push(b.side)); api.on('route', r => routes.push(r));
   f.setRoute({ beside: 1 }); f.setRoute({ beside: 1 }); f.setRoute({ beside: -1 }); f.setRoute({ beside: 0 });
   assert.deepEqual(seen, [1, -1, 0]); assert.equal(routes.length, 0, 'route listeners see nothing new');
@@ -489,7 +489,7 @@ test('Settings › Look: one flat Tweaks list, a switch per tweak labelled by au
 });
 
 test('flat Tweaks list keeps a device mix exactly: whatever is on stays on, rendered as one switch each (Miguel, 1 Nov 2026)', async () => {
-  const mix = { 'miguel/send-and-go': true, 'wizard/two-sidebars': true, 'miguel/snooze-someday': false };
+  const mix = { 'miguel/send-and-go': true, 'wizard/two-sidebars': true, 'wizard/smart-inbox': false };
   const storage = new Map([['wos.skin', 'obsidian'], ['wos.skin-tweaks.v1', JSON.stringify({ version: 1, off: {}, preset: 'none', mix, miguelLayoutMoved: true })]]); let active = [];
   const window = { WosSkin: { current: 'obsidian', families: [], familyOf: () => 'mizel' }, WosSkinHost: { personalState: { ready: false }, get tweakState() { return active; }, loadTweaks: async ids => { active = ids; } }, addEventListener() {}, dispatchEvent() {} };
   vm.runInNewContext(read('web/core/experience.js'), { window, setTimeout, document: { baseURI: 'https://wizard.test/wizard-os-home/', addEventListener() {} }, Event, URL, AbortSignal, localStorage: { getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v) }, fetch: async url => ({ ok: true, json: async () => JSON.parse(read('web/' + url.pathname.split('/wizard-os-home/')[1])) }) });
@@ -502,8 +502,7 @@ test('flat Tweaks list keeps a device mix exactly: whatever is on stays on, rend
   assert.equal(E.chooseAuthor, undefined);
 });
 
-const REMOVED = ['miguel/machines-home', 'wizard/phone-bottom-tabs', 'wizard/ai-chats', 'wizard/app-list-short-names', 'wizard/alert-cards', 'wizard/feature-groups', 'wizard/failure-reason', 'wizard/hermes-promotion-updates', 'wizard/tag-icon-fallback', 'wizard/thread-title-bar', 'wizard/messenger-recent', 'wizard/inbox-tinted-icons', 'wizard/orb-screen-context', 'wizard/app-header', 'wizard/full-screen-restyle', 'wizard/desktop-phone-bar', 'wizard/app-chats', 'wizard/apps-menu-list', 'wizard/app-rail', 'wizard/phone-bar-lit', 'wizard/skins-look-only', 'wizard/menu-pointer', 'wizard/get-set-up', 'wizard/install-agent-builds', 'wizard/reply-buttons', 'wizard/backup-health', 'wizard/feature-counts-ask', 'wizard/app-picker-store-search', 'wizard/private-ai-nudge', 'wizard/phone-badge-look', 'wizard/boundary-agent-access', 'wizard/shorter-app-updates', 'wizard/attach-menu-icons', 'wizard/share-people-box', 'wizard/mac-app-updates', 'wizard/channel-model-emoji', 'wizard/channel-auto-emoji', 'wizard/chats-switcher', 'wizard/agent-approvals', 'wizard/phone-tester-builds', 'wizard/sent-rows', 'wizard/orb-radial', 'wizard/new-send-list', 'wizard/wizardos-name', 'wizard/two-orbs', 'wizard/app-borders', 'wizard/pin-buttons', 'miguel/no-desk-close', 'miguel/group-by-day', 'miguel/switch-row-actions', 'miguel/orb-shell', 'miguel/apps-home', 'wizard/bar-scrub', 'wizard/chat-channels', 'wizard/thread-tracker', 'wizard/app-updates-list', 'wizard/pin-fast-open', 'wizard/draft-marks', 'wizard/pin-reach-answer', 'wizard/agent-inbox', 'wizard/chats-inbox', 'wizard/settings-search', 'wizard/standard-first-setup', 'wizard/background-continue', 'wizard/local-app-routes', 'wizard/app-wake', 'wizard/app-windows', 'wizard/assist-attach', 'wizard/install-in-sidebar', 'wizard/desktop-chats', 'wizard/capability-registry', 'wizard/capture-inbox', 'wizard/needs-you-reason', 'wizard/follow-main', 'wizard/app-tap-home', 'wizard/plain-chat-titles', 'wizard/download-swipe', 'wizard/interface-manual', 'wizard/write-guard', 'wizard/sidebar-chats-view', 'wizard/action-cards', 'wizard/phone-sections', 'wizard/inbox-rows', 'wizard/chat-tags', 'wizard/chats-title-bar', 'wizard/phone-nav', 'wizard/catch-me-up', 'wizard/inbox-until-archived', 'wizard/sent-threads', 'wizard/plain-alert-rows', 'wizard/private-mode', 'wizard/private-routing', 'wizard/result-reader', 'wizard/pin-instant-open', 'wizard/first-chat-goals', 'wizard/inbox-pin-top', 'wizard/apps-panel', 'wizard/new-chat-chips', 'wizard/phone-push', 'wizard/phone-recovery-mode', 'wizard/phone-chat-replies', 'wizard/lock-screen-player', 'miguel/archive-top', 'wizard/catch-up-sent', 'wizard/assist-agent-note', 'wizard/header-model', 'wizard/search-pull', 'wizard/slim-chat-rows', 'wizard/reply-actions', 'wizard/app-mic-loan', 'wizard/lazy-desk-frames', 'wizard/slot-menus', 'wizard/attention-votes', 'wizard/desktop-link-back', 'wizard/link-apps', 'wizard/store-panel', 'wizard/tag-lists', 'wizard/ai-chats-pill-bar', 'wizard/link-token-repair', 'wizard/messenger-default', 'wizard/archive-hold', 'wizard/ai-chats-label', 'wizard/app-chats-list', 'wizard/scan-to-add-wizard', 'wizard/swipe-away', 'wizard/link-peek', 'wizard/working-in-sent', 'wizard/update-hold-open', 'wizard/image-zoom', 'wizard/phone-quiet-push', 'wizard/desktop-keys-refresh', 'wizard/phone-bar-big', 'wizard/try-features-search', 'wizard/app-chat-actions', 'wizard/hold-cards-thumb', 'wizard/phone-bar-order', 'wizard/phone-bar-bubbles-small', 'wizard/centre-dock', 'wizard/phone-chat-bar', 'wizard/twin-chats', 'wizard/text-size'];
-test('retired Orb radial and the switches removed in wizard-ux issue 1239: saved mixes and recipes never request a removed package', async () => {
+const REMOVED = ['miguel/machines-home', 'wizard/phone-bottom-tabs', 'wizard/ai-chats', 'wizard/app-list-short-names', 'wizard/alert-cards', 'wizard/feature-groups', 'wizard/failure-reason', 'wizard/hermes-promotion-updates', 'wizard/tag-icon-fallback', 'wizard/thread-title-bar', 'wizard/messenger-recent', 'wizard/inbox-tinted-icons', 'wizard/orb-screen-context', 'wizard/app-header', 'wizard/full-screen-restyle', 'wizard/desktop-phone-bar', 'wizard/app-chats', 'wizard/apps-menu-list', 'wizard/app-rail', 'wizard/phone-bar-lit', 'wizard/skins-look-only', 'wizard/menu-pointer', 'wizard/get-set-up', 'wizard/install-agent-builds', 'wizard/reply-buttons', 'wizard/backup-health', 'wizard/feature-counts-ask', 'wizard/app-picker-store-search', 'wizard/private-ai-nudge', 'wizard/phone-badge-look', 'wizard/boundary-agent-access', 'wizard/shorter-app-updates', 'wizard/attach-menu-icons', 'wizard/share-people-box', 'wizard/mac-app-updates', 'wizard/channel-model-emoji', 'wizard/channel-auto-emoji', 'wizard/chats-switcher', 'wizard/agent-approvals', 'wizard/phone-tester-builds', 'wizard/sent-rows', 'wizard/orb-radial', 'wizard/new-send-list', 'wizard/wizardos-name', 'wizard/two-orbs', 'wizard/app-borders', 'wizard/pin-buttons', 'miguel/no-desk-close', 'miguel/group-by-day', 'miguel/switch-row-actions', 'miguel/orb-shell', 'miguel/apps-home', 'wizard/bar-scrub', 'wizard/chat-channels', 'wizard/thread-tracker', 'wizard/app-updates-list', 'wizard/pin-fast-open', 'wizard/draft-marks', 'wizard/pin-reach-answer', 'wizard/agent-inbox', 'wizard/chats-inbox', 'wizard/settings-search', 'wizard/standard-first-setup', 'wizard/background-continue', 'wizard/local-app-routes', 'wizard/app-wake', 'wizard/app-windows', 'wizard/assist-attach', 'wizard/install-in-sidebar', 'wizard/desktop-chats', 'wizard/capability-registry', 'wizard/capture-inbox', 'wizard/needs-you-reason', 'wizard/follow-main', 'wizard/app-tap-home', 'wizard/plain-chat-titles', 'wizard/download-swipe', 'wizard/interface-manual', 'wizard/write-guard', 'wizard/sidebar-chats-view', 'wizard/action-cards', 'wizard/phone-sections', 'wizard/inbox-rows', 'wizard/chat-tags', 'wizard/chats-title-bar', 'wizard/phone-nav', 'wizard/catch-me-up', 'wizard/inbox-until-archived', 'wizard/sent-threads', 'wizard/plain-alert-rows', 'wizard/private-mode', 'wizard/private-routing', 'wizard/result-reader', 'wizard/pin-instant-open', 'wizard/first-chat-goals', 'wizard/inbox-pin-top', 'wizard/apps-panel', 'wizard/new-chat-chips', 'wizard/phone-push', 'wizard/phone-recovery-mode', 'wizard/phone-chat-replies', 'wizard/lock-screen-player', 'miguel/archive-top', 'wizard/catch-up-sent', 'wizard/assist-agent-note', 'wizard/header-model', 'wizard/search-pull', 'wizard/slim-chat-rows', 'wizard/reply-actions', 'wizard/app-mic-loan', 'wizard/lazy-desk-frames', 'wizard/slot-menus', 'wizard/attention-votes', 'wizard/desktop-link-back', 'wizard/link-apps', 'wizard/store-panel', 'wizard/tag-lists', 'wizard/ai-chats-pill-bar', 'wizard/link-token-repair', 'wizard/messenger-default', 'wizard/archive-hold', 'wizard/ai-chats-label', 'wizard/app-chats-list', 'wizard/scan-to-add-wizard', 'wizard/swipe-away', 'wizard/link-peek', 'wizard/working-in-sent', 'wizard/update-hold-open', 'wizard/image-zoom', 'wizard/phone-quiet-push', 'wizard/desktop-keys-refresh', 'wizard/phone-bar-big', 'wizard/try-features-search', 'wizard/app-chat-actions', 'wizard/hold-cards-thumb', 'wizard/phone-bar-order', 'wizard/phone-bar-bubbles-small', 'wizard/centre-dock', 'wizard/phone-chat-bar', 'wizard/twin-chats', 'wizard/reply-card-swap', 'miguel/calm-offline', 'miguel/now-playing', 'miguel/snooze-someday', 'wizard/text-size'];test('retired Orb radial and the switches removed in wizard-ux issue 1239: saved mixes and recipes never request a removed package', async () => {
   const mixes = [
     new Map(),
     new Map([['wos.skin-tweaks.v1', JSON.stringify({ version:1, off:{wizard:[]} })], ['wos.app-borders.migrated.v1','true']]),

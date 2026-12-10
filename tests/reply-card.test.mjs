@@ -5,10 +5,10 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { withParts } from './fixtures/chats-parts.mjs'; // chats.js parts moved out verbatim (issue 1665)
 
-// One reply card (wizard-ux issue 2064, switch wizard/reply-card, off): a long reply opens with one card, its state (the
-// Needs you dot when this reply needs you, else Done / FYI), the full summary (the reply's own ask, never the chat
-// list's 140-character clip), the one Mark done, and Show more / Show less for the full reply below it. The thread's
-// bottom row drops its second Mark done. Off, and for replies without a summary, the thread renders as before.
+// One reply card (wizard-ux issue 2064; on for everyone in its swap form, Summary or full reply, humanitylabs-org/wizard-ux#2665):
+// a long reply opens with one card, its state (the Needs you dot when this reply needs you, else Done / FYI), the full
+// summary (the reply's own ask, never the chat list's 140-character clip), the one Mark done, and Show more for the full
+// reply below it. The thread's bottom row drops its second Mark done. Replies without a summary render as before.
 const read = p => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const kitCtx = { window: null, URL, Intl, Date, navigator: {}, location: { origin: 'https://wizard.example', href: 'https://wizard.example/' },
   document: { addEventListener() {}, querySelector() { return null; } }, addEventListener() {} };
@@ -26,7 +26,7 @@ function render(rows, { tweaks = '', summary = false, needsCard = null, start = 
     document: { documentElement: { dataset: { tweaks } } }, window: { WizConfig: { agent: () => 'Fixture' }, WosSkinHost: { replySummary: { get: () => ({ start }) } } }, KIT: { time: { full: String, stamp: String } }, esc: KIT.esc, md: KIT.md, PW: null,
     replyCard: () => '', msgIds: () => '', quoteBtn: () => '', userMedia: () => '', mediaBlock: () => media, clip: s => s, CHECK_SVG: '', COPY_SVG: '', SHARE_SVG: '', noteHtml: () => '', runContextHtml: () => '' };
   modelContext(ctx);
-  vm.runInContext(`${['  const regenOn = ', '  const summaryOn = ', '  const SUMMARY_WORDS = ', '  const summaryOf = ', '  const summaryStartsOpen = ', '  const leadText = ', '  const COG_SVG = ', '  const CHEV_SVG = ', '  const timeTag = '].map(line).join('')}${slice('  function turnHtml(', '  const turnAt = ')}this.turnHtml = turnHtml;`, ctx);
+  vm.runInContext(`${['  const regenOn = ', '  const SUMMARY_WORDS = ', '  const summaryOf = ', '  const summaryStartsOpen = ', '  const leadText = ', '  const COG_SVG = ', '  const CHEV_SVG = ', '  const timeTag = '].map(line).join('')}${slice('  function turnHtml(', '  const turnAt = ')}this.turnHtml = turnHtml;`, ctx);
   const c = { texts: [], ...(chosen ? { rsum: new Map(chosen) } : {}), ...(needsCard ? { needsCard } : {}) };
   const html = KIT.parseRows(rows).map((tn, i, all) => ctx.turnHtml(c, tn, i === all.length - 1, false, null, null, true, i === all.length - 1 && needsCard ? NEEDS : '')).join('');
   return { html, c };
@@ -36,7 +36,6 @@ const ASK = ('The launch plan is ready and the venue holds the 14th for us until
   + 'or pick another date below, and I will send the invitations to the forty people on the guest list the same afternoon.');
 const GROUP = `[WIZARD_BUTTONS_V1]${JSON.stringify({ group: 'Venue', buttons: [{ id: 'book', label: 'Book the 14th' }] })}[/WIZARD_BUTTONS_V1]`;
 const rows = (state = 'needs_you', content = long + '\n\n' + GROUP) => [{ role: 'user', timestamp: 1, content: 'Where are we?' }, { id: 7, role: 'assistant', timestamp: 2, content, wizard_ask: ASK, wizard_state: state }];
-const ON = 'wizard/desktop-chats wizard/reply-card';
 const count = (s, part) => s.split(part).length - 1;
 
 test('chat-kit keeps the reply\'s status next to its ask', () => {
@@ -45,13 +44,13 @@ test('chat-kit keeps the reply\'s status next to its ask', () => {
   assert.equal(KIT.parseRows([{ role: 'assistant', timestamp: 2, content: 'x', wizard_ask: 'a', wizard_state: 'nonsense' }])[0].a.state, undefined);
 });
 
-test('on: a needs-you reply opens with one card: Needs you, the full summary once, one Mark done, Show more; the full reply waits folded', () => {
-  const { html, c } = render(rows(), { tweaks: ON, needsCard: { state: 'needs_you', done: `<button type="button" class="ch-needs-done" data-chmarkdone>${MD}Mark done</button>` } });
+test('a needs-you reply opens with one card: Needs you, the full summary once, one Mark done, Show more; the full reply waits folded', () => {
+  const { html, c } = render(rows(), { needsCard: { state: 'needs_you', done: `<button type="button" class="ch-needs-done" data-chmarkdone>${MD}Mark done</button>` } });
   assert.match(html, /<div class="msg a has-rsum"/);
-  assert.ok(html.includes('<div class="ch-rcard needs" data-needs-line role="status"><span class="ch-post-st ch-rcard-st needs"><i class="ch-chan-dot" aria-hidden="true"></i>Needs you</span>'), 'the card is the Needs you line');
+  assert.ok(html.includes('<div class="ch-rcard needs ch-rcard-swap" data-needs-line role="status"><span class="ch-post-st ch-rcard-st needs"><i class="ch-chan-dot" aria-hidden="true"></i>Needs you</span>'), 'the card is the Needs you line');
   assert.equal(count(html, ASK), 1, 'the summary shows once, in full');
   assert.doesNotMatch(html, /clipped…|ch-needs-line|class="rsum"/, 'no separate strip and no second summary');
-  assert.equal(count(html, 'data-chmarkdone'), 1, 'one Mark done');
+  assert.equal(count(html.slice(0, html.indexOf('<div class="rdet"')), 'data-chmarkdone'), 1, 'one Mark done on screen (the end row\'s copy is folded with the full reply)');
   assert.equal(c.cardDone, true, 'the bottom row is told to drop its Mark done');
   assert.ok(html.includes('<button type="button" class="ch-rcard-more" data-reply-summary="2000" aria-expanded="false"><span class="ch-rcard-ml">Show more</span>'));
   assert.ok(html.includes('<div class="rdet" data-reply-details="2000" hidden>'), 'the full reply is folded below the card');
@@ -60,40 +59,35 @@ test('on: a needs-you reply opens with one card: Needs you, the full summary onc
   assert.match(html, /data-mcopy="0"/, 'Copy still copies the full reply');
 });
 
-test('on: attachments and the reply\'s picks fold with the full reply (Codex P2), off they stay where they are', () => {
-  const on = render(rows(), { tweaks: ON, media: '<div class="mfile">photo.png</div>' }).html;
+test('attachments and the reply\'s picks fold with the full reply (Codex P2)', () => {
+  const on = render(rows(), { media: '<div class="mfile">photo.png</div>' }).html;
   const det = on.indexOf('<div class="rdet" data-reply-details="2000" hidden>');
   assert.ok(det > 0 && on.indexOf('photo.png') > det && on.indexOf('photo.png') < on.lastIndexOf('<div class="mmeta">'), 'inside the folded block');
-  const off = render(rows(), { summary: true, media: '<div class="mfile">photo.png</div>' }).html;
-  assert.ok(off.includes('</div><div class="mfile">photo.png</div></div><div class="mmeta">'), 'off: after the reply, as before');
 });
 
-test('on: Show less when the owner opened it or replies start expanded; Your call, Done and FYI states; no Mark done without Needs you', () => {
-  assert.ok(render(rows(), { tweaks: ON, chosen: [['2000', true]] }).html.includes('aria-expanded="true"><span class="ch-rcard-ml">Show less</span>'));
-  assert.ok(render(rows(), { tweaks: ON, start: 'expanded' }).html.includes('<div class="rdet" data-reply-details="2000">'));
-  assert.match(render(rows('check'), { tweaks: ON, needsCard: { state: 'check', done: '' } }).html, /ch-rcard-st needs"><i[^>]*><\/i>Your call</);
-  const done = render(rows('done'), { tweaks: ON }).html;
-  assert.match(done, /<div class="ch-rcard done"><span class="ch-post-st ch-rcard-st done"><i[^>]*><\/i>Done</); assert.doesNotMatch(done, /data-chmarkdone|data-needs-line/);
-  assert.match(render(rows('fyi'), { tweaks: ON }).html, /ch-rcard-st fyi"><i[^>]*><\/i>FYI</);
+test('Show less when the owner opened it or replies start expanded; Your call, Done and FYI states; no Mark done without Needs you', () => {
+  assert.ok(render(rows(), { chosen: [['2000', true]] }).html.includes('aria-expanded="true"><span class="ch-rcard-ml">Show less</span>'));
+  assert.ok(render(rows(), { start: 'expanded' }).html.includes('<div class="rdet" data-reply-details="2000">'));
+  assert.match(render(rows('check'), { needsCard: { state: 'check', done: '' } }).html, /ch-rcard-st needs"><i[^>]*><\/i>Your call</);
+  const done = render(rows('done'), {}).html;
+  assert.match(done, /<div class="ch-rcard done ch-rcard-swap"><span class="ch-post-st ch-rcard-st done"><i[^>]*><\/i>Done</); assert.doesNotMatch(done, /data-chmarkdone|data-needs-line/);
+  assert.match(render(rows('fyi'), {}).html, /ch-rcard-st fyi"><i[^>]*><\/i>FYI</);
   // An older reply that once needed you (not the one carrying the line) shows no stale Needs you.
-  const old = render(rows('needs_you'), { tweaks: ON }).html;
-  assert.match(old, /<div class="ch-rcard"><p class="ch-rcard-sum">/); assert.doesNotMatch(old, /Needs you|data-chmarkdone/);
+  const old = render(rows('needs_you'), {}).html;
+  assert.match(old, /<div class="ch-rcard ch-rcard-swap"><p class="ch-rcard-sum">/); assert.doesNotMatch(old, /Needs you|data-chmarkdone/);
 });
 
-test('on: the card is the summary even without Short answer first; a short reply keeps today\'s Needs you line', () => {
-  assert.match(render(rows(), { tweaks: ON }).html, /ch-rcard/);
-  const short = render(rows('needs_you', 'Red or blue?'), { tweaks: ON, needsCard: { state: 'needs_you', done: 'x' } });
+test('the card is the summary even without Short answer first; a short reply keeps today\'s Needs you line', () => {
+  assert.match(render(rows(), {}).html, /ch-rcard/);
+  const short = render(rows('needs_you', 'Red or blue?'), { needsCard: { state: 'needs_you', done: 'x' } });
   assert.ok(short.html.startsWith('<div class="msg u') && short.html.includes(NEEDS), 'the line stays');
   assert.doesNotMatch(short.html, /ch-rcard|rdet/); assert.notEqual(short.c.cardDone, true);
 });
 
-test('off: byte-identical to today, with and without Short answer first', () => {
-  for (const summary of [false, true]) {
-    const before = render(rows(), { tweaks: 'wizard/desktop-chats', summary, needsCard: { state: 'needs_you', done: 'x' } }).html;
-    assert.doesNotMatch(before, /ch-rcard/);
-    assert.ok(before.includes(NEEDS), 'the strip stays');
-    assert.equal(summary, before.includes('class="rsum"'));
-  }
+test('no switch: the same card with and without Short answer first; no plain short-answer button', () => {
+  const card = render(rows(), { needsCard: { state: 'needs_you', done: 'x' } }).html;
+  assert.match(card, /ch-rcard/); assert.doesNotMatch(card, /class="rsum"/); assert.ok(!card.includes(NEEDS), 'the card is the Needs you line');
+  assert.equal(render(rows(), { summary: true, needsCard: { state: 'needs_you', done: 'x' } }).html, card);
 });
 
 test('the bottom row keeps its Mark done unless the card drew it; the jump pill counts the card once, as Needs you', () => {

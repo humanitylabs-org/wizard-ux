@@ -2193,7 +2193,7 @@ test('issue 1331: the real turnHtml draws the line right above the reply bubble,
   const ctx = { getComputedStyle: () => ({ getPropertyValue: () => '' }), document: { documentElement: {} }, window: { WizConfig: { agent: () => 'Wizard' }, WosSkinHost: {} }, KIT: { time: { full: String, stamp: String } },
     esc: s => String(s), md: s => `<p>${s}</p>`, PW: null, replyCard: () => '', msgIds: () => '', quoteBtn: () => '', userMedia: () => '', mediaBlock: () => '', clip: s => s, CHECK_SVG: '', COPY_SVG: '', SHARE_SVG: '', noteHtml: () => '', runContextHtml: () => '' };
   vm.createContext(ctx);
-  vm.runInContext(['  const regenOn = ', '  const summaryOn = ', '  const SUMMARY_WORDS = ', '  const summaryOf = ', '  const summaryStartsOpen = ', '  const leadText = ', '  const COG_SVG = ', '  const CHEV_SVG = ', '  const timeTag = '].map(pick).join('')
+  vm.runInContext(['  const regenOn = ', '  const SUMMARY_WORDS = ', '  const summaryOf = ', '  const summaryStartsOpen = ', '  const leadText = ', '  const COG_SVG = ', '  const CHEV_SVG = ', '  const timeTag = '].map(pick).join('')
     + src.slice(src.indexOf('  function turnHtml('), src.indexOf('  const turnAt = ')) + 'this.turnHtml = turnHtml;', ctx);
   const tn = { u: { text: 'Which logo?', at: 1 }, a: { text: 'Pick one', at: 2 }, media: [], notes: [], steers: [], steps: 0 };
   const need = '<div class="ch-needs-line" data-needs-line>N</div>';
