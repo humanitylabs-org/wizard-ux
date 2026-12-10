@@ -4,12 +4,14 @@
 // For testers and For everyone, every box write refused. Try new features no longer lists it; Settings › Chats & app
 // screens shows it under Inbox, off by default, and one tap turns it on (the shell wears wizard/attention-triage) and
 // off again, on both channels. QA_WEB=<main>/web QA_EXPECT=broken checks the baseline (no Chats row, locked on For
-// everyone). QA_OUT saves shots.
+// everyone). QA_OUT saves shots. QA_ID=wizard/smart-inbox checks Smart inbox: only what needs you the same way
+// (wizard-ux issue 2409).
 const {chromium}=require('../tools/qa-playwright.cjs');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(process.env.QA_WEB||path.join(__dirname,'../web')),origin='https://attention-setting.test',prefix='/wizard-os-home/';
 const out=process.env.QA_OUT||'';if(out)fs.mkdirSync(out,{recursive:true});
-const ID='wizard/attention-triage',BROKEN=process.env.QA_EXPECT==='broken';
+const NAMES={'wizard/attention-triage':'Inbox: the 3 things that matter now','wizard/smart-inbox':'Smart inbox: only what needs you'};
+const ID=process.env.QA_ID||'wizard/attention-triage',BROKEN=process.env.QA_EXPECT==='broken';
 const only=(process.env.QA_CASES||'phone,desktop').split(',');
 const type=f=>f.endsWith('.js')||f.endsWith('.mjs')?'text/javascript':f.endsWith('.css')?'text/css':f.endsWith('.html')?'text/html':f.endsWith('.json')?'application/json':f.endsWith('.png')?'image/png':f.endsWith('.svg')?'image/svg+xml':'application/octet-stream';
 (async()=>{
@@ -66,16 +68,16 @@ const type=f=>f.endsWith('.js')||f.endsWith('.mjs')?'text/javascript':f.endsWith
     }else{
      assert.equal(r.inTryNewFeatures,false,`${label}: Try new features no longer lists it`);
      assert.equal(row.length,1,`${label}: Chats has one row`);
-     assert.equal(row[0].name,'Inbox: the 3 things that matter now');assert.equal(row[0].group,'Inbox');
+     assert.equal(row[0].name,NAMES[ID]);assert.equal(row[0].group,'Inbox');
      assert.equal(row[0].on,'false',`${label}: off by default`);assert.equal(r.wornAtStart,false);
      const el=pg.locator(`[data-owner-settings] [data-tweak-toggle="${ID}"]:visible`).first();
      await el.scrollIntoViewIfNeeded();
-     if(out)await pg.screenshot({path:path.join(out,`chats-${v.shell}-${channel}-off.png`)});
+     if(out)await pg.screenshot({path:path.join(out,`chats-${ID.split('/')[1]}-${v.shell}-${channel}-off.png`)});
      await el.click();
      await pg.waitForFunction(c=>(document.documentElement.dataset.tweaks||'').split(' ').includes(c),ID,{timeout:8000});
      await pg.waitForTimeout(400);
      assert.equal((await rows()).find(x=>x.id===ID)?.on,'true',`${label}: one tap turns it on`);
-     if(out){await pg.locator(`[data-owner-settings] [data-tweak-toggle="${ID}"]:visible`).first().scrollIntoViewIfNeeded();await pg.screenshot({path:path.join(out,`chats-${v.shell}-${channel}-on.png`)});}
+     if(out){await pg.locator(`[data-owner-settings] [data-tweak-toggle="${ID}"]:visible`).first().scrollIntoViewIfNeeded();await pg.screenshot({path:path.join(out,`chats-${ID.split('/')[1]}-${v.shell}-${channel}-on.png`)});}
      await pg.locator(`[data-owner-settings] [data-tweak-toggle="${ID}"]:visible`).first().click();
      await pg.waitForFunction(c=>!(document.documentElement.dataset.tweaks||'').split(' ').includes(c),ID,{timeout:8000});
      r.flow='off → on (worn) → off';

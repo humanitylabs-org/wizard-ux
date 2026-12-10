@@ -1,6 +1,7 @@
-// Inbox: the 3 things that matter now is a permanent owner setting (wizard-agent-service issue 771 / wizard-ux issue
-// 2195; James, 9 Dec 2026, umbrella wizard-ux issue 2665): out of Try new features, in Settings › Chats & app screens,
-// off by default, on both channels (For everyone never locks it), same id and look.json choice the box reads.
+// Inbox: the 3 things that matter now (wizard-agent-service issue 771 / wizard-ux issue 2195) and Smart inbox: only what
+// needs you (wizard-ux issue 2409) are permanent owner settings (James, 9 Dec 2026, umbrella wizard-ux issue 2665): out of
+// Try new features, in Settings › Chats & app screens › Inbox, off by default, on both channels (For everyone never locks
+// them), same id and look.json choice the box reads.
 // Runs the real switch list (core/experience.js on a fresh device) and the real Settings renderer (core/settings.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,11 +10,11 @@ import vm from 'node:vm';
 import { freshDevice } from './fixtures/w1-experience.mjs';
 import { withSettingsParts } from './fixtures/settings-parts.mjs';
 
-const ID = 'wizard/attention-triage';
+const SETTINGS = [['wizard/attention-triage', 'Inbox: the 3 things that matter now'], ['wizard/smart-inbox', 'Smart inbox: only what needs you']];
 const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 
-for (const channel of ['latest', 'stable']) {
-  test(`${channel}: off on a fresh device, never locked, and turning it on runs it`, async () => {
+for (const [ID] of SETTINGS) for (const channel of ['latest', 'stable']) {
+  test(`${ID} ${channel}: off on a fresh device, never locked, and turning it on runs it`, async () => {
     const d = freshDevice({ channel });
     const { row, running } = await d.listing(ID);
     assert.equal(row.setting, 'chats');
@@ -37,7 +38,7 @@ function settingsHarness(channel) {
   const toggled = [];
   const tweaks = [
     { id: 'miguel/snooze-someday', name: 'One-tap Snooze', author: 'miguel', on: false },
-    { id: ID, name: 'Inbox: the 3 things that matter now', author: 'wizard', setting: 'chats', description: 'Your box keeps everything waiting for you in one list', on: false },
+    ...SETTINGS.map(([id, name]) => ({ id, name, author: 'wizard', setting: 'chats', description: 'A lasting choice for this Wizard', on: false })),
   ].map(t => channel === 'stable' && !t.setting ? { ...t, on: false, locked: true } : t);
   const E = { installedReady: true, installed: async () => [], defaults: async () => ({}),
     state: { owner: 'wizard', busy: false, error: '', channel, locked: channel === 'stable', tweaks, active: [], shell: 'phone' },
@@ -58,27 +59,27 @@ function settingsHarness(channel) {
     ? { dataset: { settingsFeature: 'owner-settings-chats' } } : sel === '[data-tweak-toggle]' ? { dataset: { tweakToggle: value } } : null });
   return { page, act, toggled, tweaks };
 }
-const rowOf = html => html.match(/<button[^>]*data-tweak-toggle="wizard\/attention-triage"[^]*?<\/button>/)?.[0] || '';
+const rowOf = (html, id) => html.match(new RegExp(`<button[^>]*data-tweak-toggle="${id}"[^]*?</button>`))?.[0] || '';
 
 test('Try new features leaves it out; the other switches stay', () => {
   const h = settingsHarness('latest');
   const tryHtml = h.page('try-features');
   assert.match(tryHtml, /data-tweak-toggle="miguel\/snooze-someday"/);
-  assert.doesNotMatch(tryHtml, /data-tweak-toggle="wizard\/attention-triage"/);
+  for (const [id] of SETTINGS) assert.doesNotMatch(tryHtml, new RegExp(`data-tweak-toggle="${id}"`));
 });
 
-for (const channel of ['latest', 'stable']) {
-  test(`${channel}: Settings › Chats & app screens shows it under Inbox, off, and one tap turns it on`, async () => {
+for (const [ID, NAME] of SETTINGS) for (const channel of ['latest', 'stable']) {
+  test(`${ID} ${channel}: Settings › Chats & app screens shows it under Inbox, off, and one tap turns it on`, async () => {
     const h = settingsHarness(channel);
     const html = h.page('chats');
     assert.match(html, /data-owner-settings="chats"><h4>Inbox<\/h4>/);
-    const row = rowOf(html);
-    assert.match(row, /<b>Inbox: the 3 things that matter now<\/b>/);
+    const row = rowOf(html, ID);
+    assert.ok(row.includes(`<b>${NAME}</b>`), row);
     assert.match(row, /aria-checked="false"/, 'off by default');
     assert.doesNotMatch(row, /disabled|by James|tw-by/, 'a plain setting, no author, not locked');
     assert.equal(h.act(ID), true);
     await new Promise(r => setTimeout(r, 0));
     assert.deepEqual(h.toggled, [ID]);
-    assert.match(rowOf(h.page('chats')), /aria-checked="true"/);
+    assert.match(rowOf(h.page('chats'), ID), /aria-checked="true"/);
   });
 }
