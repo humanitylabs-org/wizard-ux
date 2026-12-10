@@ -1695,11 +1695,6 @@
       "classification": "adapter",
       "reason": "Desktop shell part moved out of desktop/desktop.js (issue 1665, shared values through accessors): tiling windows, full screen and the floating panel."
     },
-    "desktop/desktop-twin.js": {
-      "shell": "desktop",
-      "classification": "adapter",
-      "reason": "Desktop shell part: docked chat columns, permanently unreachable now (both switches that could turn them on, wizard/chats-messenger-view #2119 and wizard/desktop-dials #2147, were dropped and removed, issues 2680/2676). Kept only for twinSlot(), the phone's Messenger slot app lookup the always-on \u2325M shortcut still uses."
-    },
     "desktop/desktop-voicekeys.js": {
       "shell": "desktop",
       "classification": "adapter",

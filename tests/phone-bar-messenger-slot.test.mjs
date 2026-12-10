@@ -2,13 +2,14 @@
 // The phone bar's Messenger slot (core/phone-bar.js defaultSlot, issue 1929's rule) never takes an AI connection app
 // (ChatGPT, Claude, Tinfoil: type external, provides ai-connection) or Chats. With no Messenger and no messaging app the
 // slot is empty (the tile reads Messenger) and its menu offers to get Messenger (web/app-appspanel.js apSlotOffer). The
-// desktop's Chats + Messenger panel (desktop/desktop-twin.js twinSlot) uses the same rule. In a real browser on a
+// desktop's Chats + Messenger panel (desktop/desktop.js twinSlot) uses the same rule. In a real browser on a
 // synthetic stock box: tests/qa-phone-bar-messenger-slot.cjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { harness } from './fixtures/apps-panel.mjs';
+import { block, runRecording } from './fixtures/source-slice.mjs';
 
 const barSrc = readFileSync(new URL('../web/core/phone-bar.js', import.meta.url), 'utf8');
 function bar(pin = '') {
@@ -59,18 +60,16 @@ test('an app the owner put in the slot stays there, an AI connection too (their 
   assert.equal(P.slotId(APP, APPS, 'wizard'), 'wizard-chatgpt');
 });
 
-// The desktop's Chats + Messenger panel (desktop/desktop-twin.js twinSlot), run with core/phone-bar.js loaded first as
-// desktop.html does.
-const twinSrc = readFileSync(new URL('../web/desktop/desktop-twin.js', import.meta.url), 'utf8');
+// The desktop's twinSlot() (web/desktop/desktop.js; the Chats + Messenger panel it once served is gone, wizard-ux#2680),
+// run with core/phone-bar.js loaded first as desktop.html does.
+const desktopSrc = readFileSync(new URL('../web/desktop/desktop.js', import.meta.url), 'utf8');
 function twinSlot(apps, pin = '') {
-  const html = { dataset: { tweaks: '' }, toggleAttribute() {} };
-  const document = { documentElement: html, activeElement: null, getElementById: () => null, createElement: () => ({}), querySelector: () => null };
-  const ctx = { window: { WizCore: {} }, document, MutationObserver: class { observe() {} }, localStorage: { getItem: k => k === 'wos.phone.slot.v1' ? pin : null }, setTimeout: () => 0, queueMicrotask: () => {}, JSON, Object, String, Math, Array };
-  vm.createContext(ctx); vm.runInContext(barSrc, ctx); vm.runInContext(twinSrc, ctx);
+  const ctx = { window: { WizCore: {} }, localStorage: { getItem: k => k === 'wos.phone.slot.v1' ? pin : null }, JSON, Object, String, Math, Array };
+  ctx.window.window = ctx.window; vm.createContext(ctx); vm.runInContext(barSrc, ctx);
   const { APP, APPS } = list(apps);
-  const part = ctx.window.WizCore.desktopParts.twin({ $$: () => [], APP, APPS, appOf: () => null, CHATS: {}, desktopVars: { W: {} }, esc: String, ico: () => '', mountWin: () => ({}), render() {}, save() {},
-    stage: { style: { setProperty() {}, removeProperty() {} }, querySelector: () => null, appendChild: n => n, addEventListener() {} }, toast() {}, twin: { left: null, right: null, open: { left: false, right: false }, full: '' }, twinOn: () => true, uid: () => 'w1', winTitle: () => '' });
-  return part.twinSlot()?.id || null;
+  const consts = "const TWIN_SLOT_KEY = 'wos.phone.slot.v1', TWIN_CHATTY = /messeng|messag|chat|signal|telegram|whatsapp|imessage|sms/i;\n";
+  const helper = consts + block(desktopSrc, '  function twinSlot() {');
+  return runRecording(`${helper}\nthis.twinSlot = twinSlot;`, { window: ctx.window, APP, APPS, localStorage: ctx.localStorage }).twinSlot()?.id || null;
 }
 test('the desktop\'s Chats + Messenger panel takes the phone bar\'s rule: never ChatGPT', () => {
   assert.equal(twinSlot([CHATS, ai('wizard-chatgpt', 'ChatGPT'), ai('wizard-claude', 'Claude'), app('notes', 'Notes')]), null);

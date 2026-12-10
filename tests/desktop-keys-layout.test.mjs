@@ -378,7 +378,7 @@ test('⌥L flips Dark / Light within the same skin, shown on the Settings gear; 
 /* Desktop keys refresh (wizard-ux issue 2227): one hold-left-⌥ map around the Chats + Messenger view, on for everyone.
  * Browser proof (4 dock edges x Desks / Chats + Messenger x 1280 / 1440 / 1920, every key): tests/qa-desktop-keys-refresh.cjs. */
 const pickanySrc = readFileSync(new URL('../web/desktop/desktop-pickany.js', import.meta.url), 'utf8');
-const pinnedDoc = pinned => ({ activeElement: null, documentElement: { dataset: { pinned, tweaks: 'wizard/chats-messenger-view' } } });
+const pinnedDoc = pinned => ({ activeElement: null, documentElement: { dataset: { pinned, tweaks: 'wizard/some-switch' } } });
 
 test('keys refresh: ⌥L is always Dark / Light and ⌥R always refresh; ⌥⇧I has no fold binding left', () => {
   for (const pinned of ['both', 'ai', 'messenger', '']) {
@@ -424,20 +424,6 @@ test('keys refresh: ⌥M is the human chats column; outside the view it opens th
   const run = ctx => { const calls = []; runRecording(`${helper}\nthis.humanColumnKey = humanColumnKey;`, { calls, ...ctx }).humanColumnKey(); return calls.map(c => c[0]); };
   assert.deepEqual(run({ humanCol: () => null, twinSlot: () => ({ id: 'messenger' }), log() {} }), ['openApp']);
   assert.deepEqual(run({ humanCol: () => ({ id: 'r1' }), winEl: () => ({ querySelector: () => null }), focused: () => null, log() {} }), ['twinFocus']);
-});
-
-test('keys refresh: the column title bars name ⌥F; folding is gone with the dials switch', () => {
-  const twinCode = readFileSync(new URL('../web/desktop/desktop-twin.js', import.meta.url), 'utf8');
-  const bar = () => {
-    const html = { dataset: { tweaks: 'wizard/chats-messenger-view', deskView: 'chats-messenger' }, toggleAttribute() {} };
-    const stage = { clientWidth: 1388, style: { setProperty() {}, removeProperty() {} }, querySelector: () => null, appendChild: n => n, addEventListener() {} };
-    const ctx = { window: { WizCore: {} }, document: { documentElement: html, activeElement: null, getElementById: () => null, createElement: () => ({}), querySelector: () => null }, MutationObserver: class { observe() {} }, localStorage: { getItem: () => null, setItem() {} }, setTimeout: () => 0, requestAnimationFrame: () => 0 };
-    vm.createContext(ctx); vm.runInContext(twinCode, ctx);
-    const APP = { messenger: { id: 'messenger', kind: 'wizard', name: 'Messenger', url: '/messenger/' } }, twin = { left: null, right: 'r1', open: { left: false, right: true }, full: '' };
-    const part = ctx.window.WizCore.desktopParts.twin({ $$: () => [], APP, APPS: [APP.messenger], appOf: () => APP.messenger, CHATS: {}, desktopVars: { W: { r1: { id: 'r1', app: 'frame', appId: 'messenger' } } }, esc: String, ico: () => '', mountWin: () => ({}), render() {}, save() {}, stage, toast() {}, twin, twinOn: () => true, twinSides: () => ['left', 'right'], uid: () => 'x', winTitle: () => 'Messenger' });
-    return part.twinBar({ id: 'r1', app: 'frame', appId: 'messenger' }, APP.messenger);
-  };
-  assert.doesNotMatch(bar(), /twin-fold/, 'no fold button left'); assert.match(bar(), /aria-keyshortcuts="Alt\+F"/);
 });
 
 test('keys refresh: ⌥[ ] step the AI chats column, this desk, then the human chats column, by screen position', () => {

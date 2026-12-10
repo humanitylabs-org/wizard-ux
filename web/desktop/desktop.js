@@ -122,6 +122,8 @@
    * Messenger slot app outside any column. */
   const twinOn = () => false;
   const twin = { left: null, right: null, open: { left: false, right: false }, full: '' };
+  // The now-removed module's old stored window ids (wos.desktop-view.cm.v1 era): cleared once so they never linger.
+  try { localStorage.removeItem('wux.desk.twin'); } catch (_) {}
   const twinSides = () => ['left', 'right'];
   const twinHas = () => false;
   const twinShown = () => false;
@@ -254,9 +256,21 @@
   /* Window titles, private agent names and opening a new window; desktop/desktop-windows.js. */
   const { canLeave, closedWins, closeWin, newWin, rememberClosed, removeWin, reopenClosed, viewContext, winTitle, bindLate: windowsLate } = window.WizCore.desktopParts.windows({ agentApp, agentWin, appOf, C, CHATS, desktopVars, freshDesk, LIVE, OUTBOX, panelDeskApp, panelHas, render, save, store, threadShown, toast, twinHas, uid, wsOf, cmView: twinOn });
   sideviewLate({ closeWin, newWin, viewContext, winTitle });
-  /* The docked columns module (desktop/desktop-twin.js): permanently off now (twinOn() above), but still exports twinSlot(), used by the always-on ⌥M shortcut. */
-  const { twinBack, twinBar, twinFocus, twinFull, twinHide, twinMount, twinNew, twinOpen, twinOpenApp, twinSlot, twinThread, bindLate: twinLate } = window.WizCore.desktopParts.twin({ $$, APP, appOf, APPS, CHATS, desktopVars, esc, ico, mountWin, render, save, stage, toast, twin, twinOn, twinSides, uid, winTitle });
-  // Columns step aside into their own area instead of opening in the centre; dead while twinOn() is always false, kept for desktop-twin.js's call shape.
+  /* desktop-twin.js is removed (wizard-ux#2680; both switches that ever reached it are gone). twinSlot() is the one
+   * piece that stayed genuinely live, since the always-on ⌥M shortcut (desktop-pickany.js) calls it regardless of
+   * any switch: the phone's Messenger slot app (pinned there, else Messenger, else the first chat app). Everything
+   * else below is a permanent no-op, matching the already-off path every function used to fall back to. */
+  const TWIN_SLOT_KEY = 'wos.phone.slot.v1', TWIN_CHATTY = /messeng|messag|chat|signal|telegram|whatsapp|imessage|sms/i;
+  function twinSlot() {
+    let pinned = ''; try { pinned = localStorage.getItem(TWIN_SLOT_KEY) || ''; } catch (_) {}
+    if (pinned && APP[pinned]?.url && APP[pinned].kind !== 'chats') return APP[pinned];
+    if (APP.messenger?.url) return APP.messenger;
+    const P = window.WizCore?.phoneBar;
+    if (P?.defaultSlot) { const id = P.defaultSlot(APP, APPS, APP.wizard?.id || 'wizard'); return id ? APP[id] || null : null; }
+    return APPS.find(a => a && a.url && a.kind === 'wizard' && !a.agent && (TWIN_CHATTY.test(a.id) || TWIN_CHATTY.test(a.name || ''))) || null;
+  }
+  const twinBack = () => '', twinBar = () => '', twinFocus = () => false, twinFull = () => false, twinHide = () => false, twinMount = () => {}, twinNew = () => null, twinOpen = () => null, twinOpenApp = () => false, twinThread = () => null;
+  // Columns step aside into their own area instead of opening in the centre; dead while twinOn() is always false.
   function twinAside(id) {
     const w = W[id]; if (!w || twinHas(id) || !twinOn()) return false;
     if (twinSides().includes('left') && mainChats(w)) return true;
@@ -274,7 +288,7 @@
   const { chatsUpDown, feedCarry, feedOpen, feedOpened, feedPane, feedPaneFor, listRows, listW, listWin, paneClicks, readyRows, setListW, sideMain, stepThread, syncChatsPane, viewKey, bindLate: listsLate } = window.WizCore.desktopParts.lists({ $$, APP, CHATS, desktopVars, feedSaved, findWin, focused, focusInside, focusWin, listWins, mainChats, newChat, openApp, openThread, panelWins, save, sidePanes, sideWin, stage, store, toast, twin, twinHas, twinShown, uid, winEl, winTitle });
   sideviewLate({ feedOpen, feedOpened, feedPane, feedPaneFor, listWin, sideMain, syncChatsPane, viewKey });
   resizeLate({ listW, syncChatsPane });
-  twinLate({ focusInside, framePage, openApp, syncChatsPane }); windowsLate({ twinHide });
+  windowsLate({ twinHide });
   /* Lazy app frames (WosLazyFrames, core/lazy-frames.js; wizard-ux issue 2099, on for everyone): the desktop's
    * adapter. A window is wanted when its desktop is in view, it shows in a panel or beside Home (routeShows), or its
    * desktop was one of the last used here. */
