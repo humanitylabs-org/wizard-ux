@@ -77,6 +77,8 @@ Appearance: the skin (look), colors, mode, background, desktop view, window opac
   - Desks: the classic desktop: a top bar, desks of windows
   - AI apps: chats in a sidebar on the left, the chat in the middle, apps on the right (like the ChatGPT and Claude apps); the standard desktop view
 - Windows › Window opacity: a slider for how see-through every window and app is, on this device; Use skin default puts it back.
+- Desktop: Bottom app bar on desktop keeps the narrow window's layout at any width (one app or Chats in front, your apps in a bar along the bottom). Off by default.
+  - Desktop: Bottom app bar on desktop, off by default
 - Home: a switch for Machines on Home, shown here only when it is on for everyone.
 - Advanced › Import skin JSON: apply a skin file (up to 8 KB) on this device.
 
@@ -172,7 +174,6 @@ Phone: things only the Android app can do: Wizard Everywhere (floating orb), sid
 
 Settings › Try new features lists unfinished features A to Z, each 'by <author>'. Only on the For testers channel; on For everyone they stay hidden, off. The same switches are in the WizardOS Tracker app (Try it). Choices follow the owner to every device.
 
-- **Bottom app bar on desktop**: Any width.
 - **Calm offline card**: One next step, Check again.
 - **Chat tabs at the bottom**: Phone.
 - **Chats + Messenger view**: Desktop: Chats left, Messenger right. Where: Settings › Appearance › Shell view › Chats + Messenger.
@@ -193,6 +194,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Notifications in Chats**: Alerts, app feeds: yellow threads by app (Open, Done, Snooze, Resolve this), done in Archive. Where: Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone).
 - **Different shell view - AI apps**: Chats left, chat centre, apps right. Where: desktop: Settings › Appearance › Shell view › AI apps (Desks is the other choice). (desktop only).
 - **Tell the team about failed updates**: A failed update files a bug. Where: Settings › About & updates › Updates › Tell the team about failed updates.
+- **Bottom app bar on desktop**: Any width. Where: Settings › Appearance › Bottom app bar on desktop.
 - **Smart inbox: only what needs you**: Inbox: only what blocks you. Where: Settings › Chats & app screens › Smart inbox: only what needs you.
 - **Inbox: the 3 things that matter now**: Hourly ping, urgent only between. Where: Settings › Chats & app screens › Inbox: the 3 things that matter now.
 

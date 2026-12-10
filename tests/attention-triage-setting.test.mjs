@@ -29,9 +29,12 @@ for (const [ID] of SETTINGS) for (const channel of ['latest', 'stable']) {
 }
 
 test('stable still locks the ordinary Try new features switches', async () => {
+  // (any switch that is not built in, a view or an owner setting: the sweep in umbrella issue 2665 keeps moving them)
   const d = freshDevice({ channel: 'stable' });
-  const { row } = await d.listing('wizard/two-sidebars');
-  assert.equal(row.locked, true);
+  await d.listing(SETTINGS[0][0]);
+  const plain = d.E.state.tweaks.filter(t => !t.builtin && !t.view && !t.setting);
+  assert.ok(plain.length > 0, 'some ordinary switch is left to lock');
+  for (const t of plain) assert.equal(t.locked, true, t.id);
 });
 
 function settingsHarness(channel) {
