@@ -9,5 +9,7 @@
     "settings"
   ],
   "area": "chats",
-  "description": "A long agent reply shows only its one-line plain answer; tap it for the full reply. Choose whether replies start collapsed and how long the short answer is"
+  "description": "A long agent reply shows only its one-line plain answer; tap it for the full reply. Choose whether replies start collapsed and how long the short answer is",
+  "setting": "chats",
+  "settingGroup": "Replies"
 }

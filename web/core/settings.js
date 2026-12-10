@@ -786,10 +786,14 @@
   // Appearance › Desktop: Bottom app bar on desktop (wizard-ux issue 1692, James 9 Dec 2026, umbrella issue 2665).
   // About & updates › Updates: Tell the team about failed updates (wizard-ux issue 2051, James 9 Dec 2026, umbrella
   // issue 2665), right under the update card (settings-view.js `lead`).
-  const ownerPages = { chats: { heading: 'Inbox', aliases: ['attention-triage', 'inbox-settings'] }, appearance: { heading: 'Desktop', aliases: ['desktop-bottom-bar', 'desktop-layout'] }, about: { heading: 'Updates', aliases: ['update-bug-reports', 'failed-updates'] } };
+  // Chats › Replies: Short answer first; Appearance › Desktop: Chats left, Apps right, Send and go; AI › Setup: Private first
+  // setup (James 9 Dec 2026, umbrella issue 2665). A manifest `settingGroup` names its own heading on the page.
+  // Share feature counts (wizard/try-feature-counts, setting `privacy`) keeps its own Privacy row (countsPrivacy below).
+  const ownerPages = { chats: { heading: 'Inbox', aliases: ['attention-triage', 'inbox-settings'] }, appearance: { heading: 'Desktop', aliases: ['desktop-bottom-bar', 'desktop-layout', 'two-sidebars', 'send-and-go'] }, ai: { heading: 'Setup', aliases: ['private-first-setup'] }, about: { heading: 'Updates', aliases: ['update-bug-reports', 'failed-updates'] } };
+  const ownerGroups = (page, heading) => { const by = new Map(); for (const t of ownerSettings(page)) { const h = t.settingGroup || heading; by.set(h, [...(by.get(h) || []), t]); } return [...by]; };
   for (const [page, { heading, aliases }] of Object.entries(ownerPages)) register({ id: 'owner-settings-' + page, page, aliases,
     available: () => ownerSettings(page).length > 0,
-    html: () => { const rows = ownerSettings(page); return rows.length ? `<div class="st-group" data-owner-settings="${esc(page)}"><h4>${esc(heading)}</h4>${tweakSwitches(rows, 'data-tweak-toggle', window.WosExperience.state.busy)}</div>` : ''; },
+    html: () => ownerGroups(page, heading).map(([h, rows]) => `<div class="st-group" data-owner-settings="${esc(page)}"><h4>${esc(h)}</h4>${tweakSwitches(rows, 'data-tweak-toggle', window.WosExperience.state.busy)}</div>`).join(''),
     act: settingAct });
   register({ id: 'home-network', page: 'appearance', html: () => { const r = settingRow('wizard/machines-home'); return r ? `<div class="st-group"><h4>Home</h4>${r}</div>` : ''; }, act: settingAct });
   register({ id: 'skin-frame', available: () => !!window.WosSkin, html() {
@@ -1049,8 +1053,8 @@
    * wizard/feature-counts-privacy): a lasting privacy choice, not an experiment, so Try new features leaves it out
    * (tweakRows above) and Privacy shows it as "Share feature counts with the team". Same stored choice (look.json
    * tweaks), so every device keeps what it had and what is sent does not change; on still goes through the
-   * Share prompt (settingAct, askIntercept), off is one tap. On For everyone the counts switch stays locked off, so the
-   * row hides there. Registered by core/privacy.js, after Private AI. */
+   * Share prompt (settingAct, askIntercept), off is one tap. An owner setting (manifest `setting: "privacy"`, umbrella
+   * issue 2665), so For everyone never locks it and the row works on both channels. Registered by core/privacy.js, after Private AI. */
   const countsItem = () => window.WosExperience?.state?.tweaks?.find(t => t.id === COUNTS_TWEAK && !t.locked) || null;
   // No `available`: that gate is for real capabilities; with the switch locked, html() is just empty.
   const countsPrivacy = {

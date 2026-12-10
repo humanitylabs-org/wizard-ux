@@ -140,7 +140,7 @@ test('wearing an old own skin later changes no feature: only the skin worn at th
 test('For everyone: nothing experimental runs, whatever the skin chose', async () => {
   const s = device(null, { mix: OLD_MIX, recipe: OLD_RECIPE, channel: 'stable' }); await s.E.refresh();
   // An owner setting (manifest `setting`) is not experimental: the one the owner chose keeps running (wizard-ux issue 2051).
-  assert.deepEqual(s.running(), mixOn(OLD_MIX).filter(id => s.E.state.tweaks.find(t => t.id === id)?.setting));
+  assert.deepEqual(s.running(), mixOn(s.saved().mix).filter(id => s.E.state.tweaks.find(t => t.id === id)?.setting));
   assert.ok(s.E.state.tweaks.filter(t => !t.builtin && !t.view && !t.setting).every(t => t.on === false && t.locked));
 });
 
