@@ -204,12 +204,12 @@ async function boot(browser, skin, [vw, vh], entry, desk = false) {
         await page.evaluate(() => __wos.openSheet('inbox'));
         await vis('[data-chopen="i-needs"]').waitFor({ timeout: 20000 });
         await page.waitForFunction(() => window.WizLive?.sentLog?.state?.().ok && window.WizLive?.agentInbox?.alerts, null, { timeout: 15000 }); await nap(1500);
-        S.inbox = await view(); await shot('1-inbox'); const same = { inbox: await page.evaluate(SAME_JS) };
+        S.inbox = await view(); await shot('1-inbox');
         // New chat button: always the plain plus (wizard-ux issue 2502, on for everyone).
         const fabPath = () => page.evaluate(() => [...document.querySelectorAll('.ch-list > .ch-fab')].find(n => n.getClientRects().length)?.querySelector('svg')?.innerHTML || '');
         A.ok(/^<path d="M12 5v14M5 12h14"><\/path>$/.test(await fabPath()), 'the New chat button draws a plain centred plus ' + (await fabPath()));
         await tap('[data-chpill="sent"]'); await vis('[data-chopen="s-run"]').waitFor({ timeout: 8000 }).catch(() => {}); await nap(700);
-        S.sent = await view(); await shot('2-sent'); same.sent = await page.evaluate(SAME_JS);
+        S.sent = await view(); await shot('2-sent');
         const ids = v => v.rows.map(r => r.id), sr0 = x => x.sent.rows;
         // 1. Two equal tabs, no label cut, clear of the +, centred between the left edge and the +.
         for (const [k, v] of [['inbox', S.inbox], ['sent', S.sent]]) {
@@ -269,7 +269,7 @@ async function boot(browser, skin, [vw, vh], entry, desk = false) {
           if (!(await page.locator('[data-chpill="sent"]').filter({ visible: true }).count())) { await page.evaluate(() => __wos.openSheet('inbox')); await nap(900); }
           await tap('[data-chpill="sent"]');
         }
-        await tap('[data-chfold="archived"]'); S.arch = await view(); await shot('5-archived'); same.archived = await page.evaluate(SAME_JS);
+        await tap('[data-chfold="archived"]'); S.arch = await view(); await shot('5-archived');
         A.ok(ids(S.arch).includes('a-old1') && ids(S.arch).includes('a-old2'), 'Archived row opens the archived list ' + JSON.stringify(ids(S.arch)));
         A.deepEqual(S.arch.pills.map(p => p.k), ['inbox', 'sent'], 'Archived keeps the two tabs');
         // Back from Archived (opened from Sent) returns to Sent; so does a swipe to the right.
@@ -285,20 +285,33 @@ async function boot(browser, skin, [vw, vh], entry, desk = false) {
         A.equal(entry.errors.length, 0, 'browser errors: ' + entry.errors.join('; '));
         entry.writes = writes.filter(w => !/ui-preferences|thread-seen|channels\/read/.test(w.path));
         A.deepEqual(entry.writes, [], 'looking around wrote nothing');
-        if (!PHONE[skin]) { PHONE[skin] = same; entry.same = same; }
         entry.pass = true;
       } catch (e) { entry.failure = e.stack; await page.screenshot({ path: path.join(out, stem + '-failure.png') }).catch(() => {}); }
       finally { await context.close(); }
     }
     // The desktop shell draws the very same list (wizard-ux issue 2725). Only where the bar and its + sit may differ.
+    // The phone's list at 393 px, read once per skin: Inbox, Sent, then Sent's Archived row.
+    if (DESK_SIZES.length) for (const skin of SKINS) {
+      const { context, page } = await boot(browser, skin, [393, 852], { smart: skin.includes('light'), errors: [] });
+      try {
+        const tap = async sel => { const l = page.locator(sel).filter({ visible: true }).first(); await l.tap(); await nap(1200); };
+        await page.evaluate(() => __wos.openSheet('inbox'));
+        await page.locator('[data-chopen="i-needs"]').filter({ visible: true }).first().waitFor({ timeout: 20000 });
+        await page.waitForFunction(() => window.WizLive?.sentLog?.state?.().ok && window.WizLive?.agentInbox?.alerts, null, { timeout: 15000 }); await nap(1500);
+        const same = { inbox: await page.evaluate(SAME_JS) };
+        await tap('[data-chpill="sent"]'); same.sent = await page.evaluate(SAME_JS);
+        await tap('[data-chfold="archived"]'); same.archived = await page.evaluate(SAME_JS);
+        PHONE[skin] = same;
+      } finally { await context.close(); }
+    }
     for (const size of DESK_SIZES) for (const skin of SKINS) {
       const stem = `desktop-${size.join('x')}-${skin}`, entry = { stem, smart: skin.includes('light'), errors: [], steps: {} }; report.cases.push(entry);
-      if (!PHONE[skin]) { entry.failure = 'no phone case to compare with'; continue; }
       const { context, page, writes } = await boot(browser, skin, size, entry, true);
+      entry.phone = PHONE[skin];
       const shot = async name => { await page.evaluate(() => document.fonts.ready); await nap(350); await page.screenshot({ path: path.join(out, `${stem}-${name}.png`) }); };
       try {
         const S = entry.steps, look = () => page.evaluate(SAME_JS), click = async sel => { await page.locator(sel).filter({ visible: true }).first().click(); await nap(1200); };
-        await page.evaluate(() => window.__wux.openChatsList());
+        await page.evaluate(() => window.__wux.openChatsList()); await page.mouse.move(size[0] - 20, size[1] / 2); // (no Apps strip hover over the pane)
         await page.locator('.aad-chan [data-chopen="i-needs"]').filter({ visible: true }).first().waitFor({ timeout: 20000 });
         await page.waitForFunction(() => window.WizLive?.sentLog?.state?.().ok && window.WizLive?.agentInbox?.alerts, null, { timeout: 15000 }); await nap(1500);
         S.inbox = await look(); await shot('1-inbox');
