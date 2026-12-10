@@ -63,6 +63,8 @@
   const entry = (who, key, now) => `${who}:${key}:${t36(now)}`;
   function parse(e) { const m = /^(bot|me):([a-z0-9._-]+):([a-z0-9]+)$/.exec(String(e)); return m ? { who: m[1], key: m[2], at: parseInt(m[3], 36) } : null; }
   const isOpen = (st, k) => !st.steps?.[k];
+  // Something actually came over, not a source the Importer only found (web/setup/get-set-up.js, same rule).
+  const imported = i => !!i && typeof i === 'object' && ['imported', 'partly'].includes(i.state || ((i.imported_at || i.archived_at) ? 'imported' : 'scanned'));
   const firstOpen = st => STEPS.find(k => isOpen(st, k)) || 'finish';
   const nextOpen = (st, after) => STEPS.slice(STEPS.indexOf(after) + 1).find(k => isOpen(st, k)) || 'finish';
   const openSteps = st => STEPS.filter(k => isOpen(st, k));   // neither done nor explicitly skipped
@@ -185,7 +187,11 @@
     const run = async () => {
       try {
         const r = await fetch(PREFS, { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chatOnboarding: next }) });
-        if (!r.ok) log('write:' + r.status);
+        if (!r.ok) { log('write:' + r.status); return; }
+        // The Agent Service merges a write with what another device stored meanwhile (a finished step is never lost,
+        // wizard-agent-service ui-preferences mergeChatOnboarding): draw what the box now holds.
+        const kept = (await r.json().catch(() => null))?.chatOnboarding;
+        if (valid(kept) && kept.chat === next.chat && JSON.stringify(kept) !== JSON.stringify(state)) { state = kept; repaint(); }
       } catch (e) { log('write:error'); }
     };
     writing = writing.then(run, run);
@@ -221,7 +227,7 @@
   async function facts() {
     const f = {};
     const st = state || {};
-    if (isOpen(st, 'importer') || st.steps.importer === 'skipped') { const u = appUrl('importer'); if (u) { const j = await json(u + 'api/imports', { 'X-Wizard-Request': 'importer' }); f.importer = Array.isArray(j?.imports) && j.imports.length > 0; } }
+    if (isOpen(st, 'importer') || st.steps.importer === 'skipped') { const u = appUrl('importer'); if (u) { const j = await json(u + 'api/imports', { 'X-Wizard-Request': 'importer' }); f.importer = Array.isArray(j?.imports) && j.imports.some(imported); } }
     if (st.steps?.phone !== 'done') {
       if (window.WizPhoneBanner?.paired) f.phone = true;
       else { const j = await json('/wizard/v1/settings'); f.phone = !!j?.settings?.setup?.phone_seen_at; }
@@ -336,5 +342,8 @@
       act({ type: 'resume', typed: true }); return true;
     },
     _closeDock: closeDock,
+    // Android/browser Back and desktop Escape close the phone steps first (core/escape-back.js owner chat-onboarding-phone).
+    get phoneOpen() { return !!dock; },
+    backPhone() { if (!dock) return ''; closeDock(); return 'chat-onboarding-phone'; },
   });
 })();

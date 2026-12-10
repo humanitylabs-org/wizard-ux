@@ -171,7 +171,11 @@ async function runCase(browser, name) {
     assert.deepEqual(v.buttons, ['Done, next step', 'I don\u2019t use another AI', 'Do this later']);
     assert.deepEqual(v.check, ['importer:now', 'phone:todo', 'messenger:todo']);
     // a real import ticks it (the Importer's own list), a tap alone never does
-    box.imports.push({ id: 'imp1', source: 'chatgpt', at: iso(Date.now()) });
+    // a source the Importer only found (state scanned) is not an import
+    box.imports.push({ id: 'imp0', source: 'claude', state: 'scanned', at: iso(Date.now()) });
+    await nap(7000); v = await view();
+    assert.equal(v.check[0], 'importer:now', 'a scanned source does not tick step 1');
+    box.imports.push({ id: 'imp1', source: 'chatgpt', state: 'imported', at: iso(Date.now()) });
     v = await until(v => v.check[0] === 'importer:done', 'import ticks step 1');
     await tap('Done, next step');
 
@@ -183,6 +187,10 @@ async function runCase(browser, name) {
     assert.deepEqual(v.buttons, ['My phone is connected', 'Do this later']);
     assert.match(v.dock.text, /Get the companion app|Pair your phone|Sign in to Tailscale/);
     assert.equal(v.sheet, false, 'the old modal sheet never opens');
+    // Escape (desktop) / Back (phone) closes the phone steps through the shared Back stack; the flow stays on the phone step
+    await page.keyboard.press('Escape');
+    v = await until(v => !v.dock, 'Escape closes the phone steps');
+    assert.equal(v.state.at, 'phone');
     box.phone = 'phone_seen';
     v = await until(v => v.check[1] === 'phone:done' && v.state?.at === 'messenger', 'pairing ticks step 2');
 
