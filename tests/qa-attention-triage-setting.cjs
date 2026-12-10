@@ -4,13 +4,14 @@
 // For testers and For everyone, every box write refused. Try new features no longer lists it; Settings › Chats & app
 // screens shows it under Inbox, off by default, and one tap turns it on (the shell wears wizard/attention-triage) and
 // off again, on both channels. Tell the team about failed updates (wizard-ux issue 2051, same decision) goes the same
-// way to Settings › About & updates under Updates. QA_WEB=<main>/web QA_EXPECT=broken checks the baseline (no row on its page,
+// way to Settings › About & updates under Updates. Bottom app bar on desktop (wizard-ux issue 1692, same decision) goes
+// to Settings › Appearance under Desktop. QA_WEB=<main>/web QA_EXPECT=broken checks the baseline (no row on its page,
 // locked on For everyone); QA_SETTINGS=<id,...> picks the settings. QA_OUT saves shots.
 const {chromium}=require('../tools/qa-playwright.cjs');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(process.env.QA_WEB||path.join(__dirname,'../web')),origin='https://attention-setting.test',prefix='/wizard-os-home/';
 const out=process.env.QA_OUT||'';if(out)fs.mkdirSync(out,{recursive:true});
-const SETTINGS=[{id:'wizard/attention-triage',page:'chats',name:'Inbox: the 3 things that matter now',group:'Inbox'},{id:'wizard/update-bug-reports',page:'about',name:'Tell the team about failed updates',group:'Updates'}].filter(x=>!process.env.QA_SETTINGS||process.env.QA_SETTINGS.split(',').includes(x.id));
+const SETTINGS=[{id:'wizard/attention-triage',page:'chats',name:'Inbox: the 3 things that matter now',group:'Inbox'},{id:'wizard/update-bug-reports',page:'about',name:'Tell the team about failed updates',group:'Updates'},{id:'wizard/desktop-bottom-bar',page:'appearance',name:'Bottom app bar on desktop',group:'Desktop'}].filter(x=>!process.env.QA_SETTINGS||process.env.QA_SETTINGS.split(',').includes(x.id));
 const BROKEN=process.env.QA_EXPECT==='broken';
 const only=(process.env.QA_CASES||'phone,desktop').split(',');
 const type=f=>f.endsWith('.js')||f.endsWith('.mjs')?'text/javascript':f.endsWith('.css')?'text/css':f.endsWith('.html')?'text/html':f.endsWith('.json')?'application/json':f.endsWith('.png')?'image/png':f.endsWith('.svg')?'image/svg+xml':'application/octet-stream';
