@@ -87,7 +87,10 @@
    * which needs a `owner-approved-change` label linking @jdefleur's own approval (the guard's hard-coded APPROVERS),
    * not obtained here. Removing it is a small, safe follow-up once that sign-off exists. */
   function tiles({ CHATS_APP, slotApp = null, isPinned = false, appsApp = null, badge = () => '', named = false }) {
-    // An app the owner pinned into the Messenger slot, or has open in Apps, keeps its own icon and name.
+    // An app the owner pinned into the Messenger slot, or has open in Apps, keeps its own icon and name. A window in Apps
+    // that is no app (a link page or preview opened from a chat: the phone's winApp gives it only the page's title, no
+    // id) leaves the tile Apps (wizard-ux issue 2723: the tile read "WizardOS · Importer: bring your AI · mockup").
+    if (!appsApp?.id) appsApp = null;
     const own = slotApp && isPinned;
     return {
       home: { label: 'Home', icon: filled('home'), badge: '' },
@@ -112,6 +115,12 @@
   // The tiles in place (`morph`): a tile keeps its element when only its state changed (lit, a menu open), so a finger
   // held on it (its pointer capture) is not lost by a repaint.
   function put(box, markup, morph = false) {
+    fill(box, markup, morph);
+    // each tile's name length (--nm-n): the phone's big bar sizes a long name's type from it, so the name stays whole on
+    // one line (wizard-ux issue 2723; core/phone-sections.css)
+    for (const b of box.children || []) { const nm = b.querySelector?.('.sec-nm'); if (nm && b.style) b.style.setProperty('--nm-n', [...nm.textContent].length); }
+  }
+  function fill(box, markup, morph) {
     if (!morph || !box.children) { box.innerHTML = markup; return; }
     const t = document.createElement('template'); t.innerHTML = markup;
     if (!t.content) { box.innerHTML = markup; return; } // (a page with no <template>: drawn afresh)

@@ -159,3 +159,16 @@ test('smaller bubbles: scaled about the bubbles\' own ink centres', () => {
     for (const k of ['cx', 'cy', 'half']) assert.ok(Math.abs(got[k] - w[k]) < .06, `${n} ink ${k} ${got[k]} (the css scales about ${w[k]})`);
   }
 });
+
+test('a link page or preview in Apps (no installed app: no id) leaves the tile Apps, never the page title (wizard-ux issue 2723)', () => {
+  const PB = core();
+  const page = { name: 'WizardOS · Importer: bring your AI · mockup', icon: '◇', url: '/morning-previews/bring-exports-later/' };
+  const t = PB.tiles({ CHATS_APP, slotApp: app('messenger', 'Messenger'), appsApp: page });
+  assert.equal(t.apps.label, 'Apps'); assert.equal(t.apps.full, 'Apps');
+  const m = PB.html(t, { here: 'apps' });
+  assert.deepEqual(names(m), ['Home', 'AI Chats', 'Messages', 'Apps']);
+  assert.deepEqual(shapes(m), ['home', 'chats', 'slot', 'apps']);
+  assert.doesNotMatch(m.left + m.right, /Importer/);
+  // a real app in Apps still names the tile
+  assert.equal(PB.tiles({ CHATS_APP, appsApp: app('notes', 'Notes') }).apps.label, 'Notes');
+});
