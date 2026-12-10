@@ -172,3 +172,17 @@ test('a link page or preview in Apps (no installed app: no id) leaves the tile A
   // a real app in Apps still names the tile
   assert.equal(PB.tiles({ CHATS_APP, appsApp: app('notes', 'Notes') }).apps.label, 'Notes');
 });
+
+/* The selected bar icon on the phone is white (wizard-ux issue 2771: it showed the lavender accent #C4B5FD): the lit
+ * label's own colour (the skin's strongest text colour, so the dark ink on a light skin), and its glow follows it.
+ * The browser run (tests/qa-phone-bar-filled.cjs, step 2) reads the computed colours. */
+test('the selected phone bar icon is the lit label\'s white, glow included, never the accent', () => {
+  const css = readFileSync(new URL('../web/core/phone-sections.css', import.meta.url), 'utf8');
+  const rule = sel => { const all = [...css.matchAll(/^(html:root[^{\n]*)\{([^}]*)\}/gm)].filter(m => m[1].trim() === sel); assert.ok(all.length, `rule ${sel}`); return all.at(-1)[2]; };
+  const icon = rule('html:root:not([data-shell="desktop"]) #dock .sec-tile.on:not(#_) > .dsg.pbf-ic');
+  const label = rule('html:root:not([data-shell="desktop"]) #dock .sec-tile.on:not(#_) > .sec-nm');
+  const colour = s => /(?:^|;)\s*color:\s*([^;]+);/.exec(s)?.[1].trim();
+  assert.equal(colour(icon), colour(label), 'the lit icon takes the lit label\'s colour');
+  assert.doesNotMatch(icon, /accent|\.7686|c4b5fd/i, 'no accent or lavender on the phone\'s lit icon');
+  assert.match(icon, /filter:\s*drop-shadow\([^;]*currentColor[^;]*\)/, 'its glow follows the icon\'s own colour');
+});

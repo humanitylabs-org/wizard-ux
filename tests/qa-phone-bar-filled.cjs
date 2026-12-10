@@ -6,7 +6,8 @@
 // everyone since 9 Dec 2026; core/phone-sections.css scales the svg about its own ink centre). Measured:
 // 1. the bar is a 60 px row plus max(10 px, the safe area) below it (70 px with no inset, 60 + 34 with a 34 px one;
 //    QA_IOS=1: an iPhone in James's skins, the same), labels at most 6 px above the safe area / 16 px above the edge;
-// 2. the four icons are filled (no outline), one colour: resting #8F8CA3, the selected one #C4B5FD, the only lit one;
+// 2. the four icons are filled (no outline), one colour: resting #8F8CA3, the selected one white (its label's colour,
+//    glow included: wizard-ux#2771; was #C4B5FD), the only lit one;
 // 3. the labels read Home, AI chats, Messages, Apps, none cut; the selected one is the only white label;
 // 4. the badge sits at the AI chats bubble's top right, a two-digit count touches neither the orb nor the label, 0 hides it;
 // 5. the pill bar and the + float above the bar, nothing overlaps it, keyboard open and closed;
@@ -106,7 +107,7 @@ const sessions = Array.from({ length: 14 }, (_, i) => ({ id: 'qa-s' + i, title: 
         const ink = sv ? [...sv.querySelectorAll('path,rect,circle,ellipse')].filter(s => getComputedStyle(s).fill !== 'none' && getComputedStyle(s).display !== 'none' && !s.closest('mask,defs,clipPath')).map(s => s.getBoundingClientRect()).reduce((a, r) => ({ l: Math.min(a.l, r.left), t: Math.min(a.t, r.top), r: Math.max(a.r, r.right), b: Math.max(a.b, r.bottom) }), { l: 1e9, t: 1e9, r: -1e9, b: -1e9 }) : null;
         return { sec: b.dataset.sec, on: b.classList.contains('on'), label: (shown.map(s => s.textContent).join('') || nm.textContent).trim(),
           tile: q(b), icon: q(ic), svg: q(sv), ink: ink && ink.r > ink.l ? { l: +ink.l.toFixed(1), t: +ink.t.toFixed(1), w: +(ink.r - ink.l).toFixed(1), h: +(ink.b - ink.t).toFixed(1), cx: +((ink.l + ink.r) / 2).toFixed(1) } : null,
-          colour: getComputedStyle(ic).color, nameColour: getComputedStyle(nm).color, nameOpacity: getComputedStyle(nm).opacity, iconOpacity: getComputedStyle(ic).opacity, shapes, sigil: !!ic.querySelector('.sgi, img') || ic.classList.contains('sec-empty'),
+          colour: getComputedStyle(ic).color, glow: getComputedStyle(ic).filter, nameColour: getComputedStyle(nm).color, nameOpacity: getComputedStyle(nm).opacity, iconOpacity: getComputedStyle(ic).opacity, shapes, sigil: !!ic.querySelector('.sgi, img') || ic.classList.contains('sec-empty'),
           name: q(nm), base, font: parseFloat(getComputedStyle(nm).fontSize), whole: nm.scrollWidth <= nm.clientWidth + .5 && nm.scrollHeight <= nm.clientHeight + .5,
           badge: bg ? { ...q(bg), text: bg.textContent, ring: getComputedStyle(bg).boxShadow } : null };
       });
@@ -138,7 +139,9 @@ const sessions = Array.from({ length: 14 }, (_, i) => ({ id: 'qa-s' + i, title: 
         if (PIN && t.sec === 'slot') { assert.ok(t.sigil || !t.ink, `${where} 6. the pinned app keeps its own icon`); continue; }
         // 2. filled, one colour
         assert.ok(t.shapes.length && t.shapes.every(x => x.stroke === 'none' && /url\(/.test(x.fill)), `${where} 2. ${t.label} filled, no outline ` + JSON.stringify(t.shapes));
-        assert.equal(rgb(t.colour), t.on ? 'rgb(196, 181, 253)' : 'rgb(143, 140, 163)', `${where} 2. ${t.label} colour`);
+        // the selected one is white on the phone: its own label's colour, never the accent (wizard-ux#2771)
+        assert.equal(rgb(t.colour), t.on ? t.nameColour : 'rgb(143, 140, 163)', `${where} 2. ${t.label} colour`);
+        if (t.on) assert.ok(!/196, 181, 253|0\.7686/.test(t.glow) && t.glow.includes(t.nameColour.replace(/\)$/, '')), `${where} 2. ${t.label} glows in its own colour, not the accent: ${t.glow}`);
         assert.equal(t.iconOpacity, '1', `${where} 2. ${t.label} at full strength`);
       }
       // 2. the ink sizes and tops (the hat, the two bubbles, the grid)
