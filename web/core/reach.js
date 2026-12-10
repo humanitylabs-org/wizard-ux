@@ -36,7 +36,9 @@
     try {
       const { response, body } = await request('/troubleshoot/api/status', {}, true);
       if (!response.ok || !Array.isArray(body.checks)) throw new Error('Invalid status');
-      rememberDirect(body);
+      rememberDirect(body); noteStatus(body);
+      // A full disk or low memory is not why a read failed: the connection checks passed (issue 2689).
+      if (reachable(body)) return HEALTHY;
       // Repair-chat engine probes (reply-claude/chatgpt/tinfoil) say whether Troubleshooter's own AI can answer;
       // they never explain why Wizard is unreachable, so the connection pill must not blame them (James, 27 Oct).
       const relevant = check => !check.ok && !check.skipped && !String(check.id || '').startsWith('reply-');
@@ -56,10 +58,33 @@
     } catch (e) {
       if (e?.code === 'diagnosis_timeout') return result('busy', 'Your Wizard is busy and answering slowly. Messages are kept on this device and send by themselves.', RECONNECTING);
       return result('diagnosis', 'Wizard’s gateway is reachable, but its health report isn’t available. Open Troubleshooter to check it. Messages are kept while we retry.', RECONNECTING); }
-    // Healthy probes prove reachability, not why a separate read/send failed or
-    // whether anything was admitted. The shared result stays request-neutral;
-    // label('send') alone words it as a saved message (PR689 review).
-    return result('send', 'Wizard’s connection checks passed. Retrying automatically; these checks don’t show whether the request went through.', 'Wizard reachable · retrying');
+    return HEALTHY;
+  }
+  // Healthy probes prove reachability, not why a separate read/send failed or
+  // whether anything was admitted. The shared result stays request-neutral;
+  // label('send') alone words it as a saved message (PR689 review).
+  const HEALTHY = result('send', 'Wizard’s connection checks passed. Retrying automatically; these checks don’t show whether the request went through.', 'Wizard reachable · retrying');
+  /* Is Wizard reachable, by the Troubleshooter's status report (issue 2689)? Its `overall` is 'degraded' for any failing
+   * check, so a full disk or low memory read as an outage: the pill kept reconnecting and the Troubleshooter popped up
+   * as "Can't reach your Wizard?". Reachable: everything ok, or only checks outside the route a read or send takes
+   * (the Troubleshooter's own core list, wizard-troubleshooter lib/checks.mjs) failing, and nothing reported down. */
+  const ROUTE = ['tailscale', 'gateway', 'signin', 'shell', 'agent-service', 'hermes', 'agent-signin', 'agent-reply', 'replies-start'];
+  function reachable(body) {
+    if (body?.overall === 'ok') return true;
+    if (!body || body.overall === 'down' || !Array.isArray(body.checks)) return false;
+    return !body.checks.some(c => c && !c.ok && !c.skipped && ROUTE.includes(String(c.id || '')));
+  }
+  /* The box's own trouble, worded on its own (status.js shows it as a banner, never as a connection problem). Seen in
+   * whichever status report the shell already reads while something fails; no healthy polling. */
+  const RESOURCES = { disk: 'Your Wizard’s storage is almost full', memory: 'Your Wizard’s memory is running low' };
+  let resource = null;
+  function noteStatus(body) {
+    if (!body || !Array.isArray(body.checks)) return;
+    const bad = body.checks.find(c => c && !c.ok && !c.skipped && RESOURCES[c.id]);
+    const next = bad ? { id: bad.id, title: RESOURCES[bad.id], detail: String(bad.detail || '').trim() } : null;
+    if (JSON.stringify(next) === JSON.stringify(resource)) return;
+    resource = next;
+    window.dispatchEvent(new Event('wizreachchange'));
   }
   /** The one short line for a failing request. operation is 'send' (a saved outbound message, count of them) or
    *  'read'. Only a confirmed-healthy diagnosis differs: a send names the unsent message instead of the connection,
@@ -493,6 +518,10 @@
     restartHeld,
     restartChoose,
     paintRestart,
+    reachable,
+    noteStatus,
+    /** A disk or memory problem the last status report showed, { id, title, detail }, or null. */
+    resource: () => resource,
     failure() {
       // A send or read that fails while the Agent Service restarts says so calmly, without a connection hunt.
       // A failure during a known hold is most likely the restart itself: look now instead of at the next poll.

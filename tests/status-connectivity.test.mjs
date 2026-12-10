@@ -320,3 +320,26 @@ test('calm card keeps keyboard focus when its asynchronous check repaints it', a
  assert.ok(focused>0,'the replacement production card receives focus');
  assert.equal(h.ctx.document.activeElement,card,'focus never falls back to the document');
 });
+test('a full disk alone proves Wizard reachable and shows its own storage warning, never the pill (issue 2689)', async () => {
+  const disk = { overall: 'degraded', checks: [{ id: 'gateway', ok: true }, { id: 'disk', ok: false, detail: '96% full, 37 GB free.' }] };
+  const h = setup(true, async () => ({ ok: true, json: async () => disk }));
+  let seen = null;
+  // The rule lives in core/reach.js (tests/reach.test.mjs); status.js must ask it and pass every report on.
+  Object.assign(h.ctx.WizReach, { reachable: b => b.checks.every(c => c.ok || c.id === 'disk'), noteStatus(b) { seen = b.checks.find(c => !c.ok) || null; }, resource: () => seen && { id: 'disk', title: 'Your Wizard’s storage is almost full', detail: seen.detail } });
+  h.success(); h.ctx.navigator.onLine = false; h.event('offline');
+  assert.equal(h.state(), 'offline');
+  await turn(); await turn();
+  assert.equal(h.state(), 'online', 'the Troubleshooter answered: reachable');
+  h.ctx.WizCore.status.refresh();
+  const html = h.banner().innerHTML;
+  assert.match(html, /data-wxres\b/); assert.match(html, /storage is almost full/); assert.match(html, /96% full, 37 GB free\./);
+  assert.doesNotMatch(html, /Reconnecting|data-wxnet/);
+  h.banner().handlers.click({ target: { closest: sel => sel === '[data-wxres]' ? {} : null } });
+  assert.equal(h.ctx.WizReach.opened, 1, 'tap opens the Troubleshooter');
+  h.banner().handlers.click({ target: { closest: sel => sel === '[data-wxres-x]' ? {} : null } });
+  assert.doesNotMatch(h.banner().innerHTML, /data-wxres\b/, '× hides it until the report changes');
+  // Without the shared rule (an older reach.js) only overall ok proves it, as before.
+  const old = setup(true, async () => ({ ok: true, json: async () => disk }));
+  old.success(); old.ctx.navigator.onLine = false; old.event('offline'); await turn(); await turn();
+  assert.equal(old.state(), 'offline');
+});

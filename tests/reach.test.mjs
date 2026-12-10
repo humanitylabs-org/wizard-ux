@@ -37,14 +37,37 @@ test('HTTP ping errors do not blame the device or Tailscale', async () => {
   assert.equal((await h.api.diagnose()).layer, 'gateway'); assert.equal(h.calls.length, 1);
 });
 test('failing checks use gateway/signin/shell/service/Hermes priority then unknown layers', async () => {
-  const order = ['gateway', 'signin', 'shell', 'agent-service', 'hermes', 'disk'];
+  const order = ['gateway', 'signin', 'shell', 'agent-service', 'hermes', 'replies-start'];
   for (let i = 0; i < order.length; i++) {
-    const checks = order.slice(i).reverse().map(id => ({ id, ok: false, label: id, detail: 'out of space' }));
-    const h = setup({ fetch: async () => response({ checks }) }); const d = await h.api.diagnose();
+    const checks = order.slice(i).reverse().concat('disk').map(id => ({ id, ok: false, label: id, detail: 'out of space' }));
+    const h = setup({ fetch: async () => response({ checks, overall: 'down' }) }); const d = await h.api.diagnose();
     assert.equal(d.layer, order[i]); assert.equal(d.action, 'troubleshoot');
     if (i === 3 || i === 4) assert.match(d.message, /comes back on its own/);
-    if (i === 5) assert.equal(d.message, 'disk: out of space');
+    if (i === 5) assert.equal(d.message, 'replies-start: out of space');
   }
+});
+test('a full disk or low memory alone is reachable and worded as its own warning (issue 2689)', async () => {
+  const check = (id, ok, detail = '') => ({ id, ok, label: id, detail });
+  const disk = { overall: 'degraded', summary: 'Server storage: 96% full, 37 GB free.', checks: [check('gateway', true), check('agent-service', true), check('disk', false, '96% full, 37 GB free.'), check('memory', true)] };
+  const h = setup({ fetch: async () => response(disk) });
+  const d = await h.api.diagnose();
+  assert.equal(d.layer, 'send', 'connection checks passed: never "Can’t reach"');
+  assert.doesNotMatch(d.message, /storage|disk/i);
+  assert.deepEqual({ ...h.api.resource() }, { id: 'disk', title: 'Your Wizard’s storage is almost full', detail: '96% full, 37 GB free.' });
+  const c = await h.api.checks();
+  assert.equal(c.wizard.state, 'ok', 'Connection help shows Wizard healthy');
+  assert.equal(h.api.reachable(disk), true);
+  assert.equal(h.api.reachable({ ...disk, checks: [check('memory', false, '0.2 GB of 8 GB available.'), check('app-installer', false)] }), true);
+  // Anything on the route a read or send takes still counts as unreachable, as does a report that says down.
+  for (const id of ['tailscale', 'gateway', 'signin', 'shell', 'agent-service', 'hermes', 'agent-signin', 'agent-reply', 'replies-start'])
+    assert.equal(h.api.reachable({ ...disk, checks: disk.checks.concat(check(id, false)) }), false, id);
+  assert.equal(h.api.reachable({ overall: 'down', checks: [check('disk', false)] }), false);
+  assert.equal(h.api.reachable({ overall: 'degraded' }), false, 'no checks: only overall ok counts');
+  assert.equal(h.api.reachable({ overall: 'ok', checks: [] }), true);
+  // A later report without the problem clears it; memory gets its own words.
+  h.api.noteStatus({ overall: 'ok', checks: [check('disk', true)] }); assert.equal(h.api.resource(), null);
+  h.api.noteStatus({ overall: 'degraded', checks: [check('memory', false, '0.2 GB of 8 GB available.')] });
+  assert.equal(h.api.resource().title, 'Your Wizard’s memory is running low');
 });
 test('status failure, malformed JSON, missing checks and degraded overall stay actionable', async () => {
   for (const status of [response({}, 502), { ok: true, json: async () => { throw Error('bad JSON'); } }, response({})]) {

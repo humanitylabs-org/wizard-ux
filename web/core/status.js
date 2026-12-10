@@ -67,8 +67,15 @@
     const timer = ctl ? setTimeout(() => ctl.abort(), 5000) : 0;
     try {
       const r = await fetch('/troubleshoot/api/status?source=connection-banner', { cache: 'no-store', credentials: 'same-origin', signal: ctl?.signal });
-      return !!(r.ok && (await r.json())?.overall === 'ok');
+      return !!(r.ok && reachableBy(await r.json()));
     } catch (_) { return false; } finally { if (timer) clearTimeout(timer); }
+  }
+  // A Troubleshooter answer means Wizard is reachable unless a check on the route a read takes failed: a full disk or
+  // low memory is its own warning, never an outage (issue 2689; the rule lives in core/reach.js).
+  function reachableBy(body) {
+    try { window.WizReach?.noteStatus?.(body); } catch (_) {}
+    const rule = window.WizReach?.reachable;
+    return typeof rule === 'function' ? rule(body) : body?.overall === 'ok';
   }
   let offReturn = null, downSince = 0, graceT = 0, offDismissed = false, offOpen = false, offChecks = null, offBusy = false, offT = 0, offN = 0, offHappy = 0;
   let H = {}, net = navigator.onLine === false ? 'offline' : 'online', restoredT = 0, critHidden = '', fatalMsg = '', fatalOpen = false;
@@ -127,6 +134,8 @@
     if (e.target.closest('[data-wxtroubleshoot]')) { window.WizReach?.open(); return; }
     if (e.target.closest('[data-wxmore]')) { netOpen = !netOpen; log('net:' + (netOpen ? 'open' : 'fold')); unfold(); return; }
     if (e.target.closest('[data-wxretry]')) { window.WosOutbox?.retryAll(); verifyWizard(true); LIVE()?.refresh(); return; }
+    if (e.target.closest('[data-wxres-x]')) { resHidden = resSig(); log('resource:dismiss'); render(); return; }
+    if (e.target.closest('[data-wxres]')) { log('resource:open'); window.WizReach?.open(); return; }
     if (e.target.closest('[data-wxcrit-x]')) { critHidden = critSig(); log('critical:dismiss'); render(); return; }
     if (e.target.closest('[data-wxcrit]')) { log('critical:open'); H.openChats?.(); render(); }
   }
@@ -179,7 +188,7 @@
         const r = await fetch('/troubleshoot/api/status?source=connection-banner', { cache: 'no-store', credentials: 'same-origin', signal: ctl?.signal });
         const body = r.ok ? await r.json() : null;
         // Remember which evidence this probe beat, so later non-network emits keep it.
-        if (body?.overall === 'ok' && generation === evidenceGeneration) { probedGeneration = generation; log('net:verified'); setNet('online'); return true; }
+        if (body && reachableBy(body) && generation === evidenceGeneration) { probedGeneration = generation; log('net:verified'); setNet('online'); return true; }
       } catch (e) {} finally { if (timer) clearTimeout(timer); }
       return false;
     })().finally(() => {
@@ -216,6 +225,10 @@
     return L.sessions.filter(s => s.critical && !s.hidden && !s.archived && !ERR.has(s.status) && s.id !== cur);
   }
   const critSig = () => criticals().map(s => s.id).sort().join(',');
+  /* ---------- the box's own trouble: storage almost full, memory low (issue 2689) ---------- */
+  let resHidden = '';
+  const resource = () => { try { return window.WizReach?.resource?.() || null; } catch (_) { return null; } };
+  const resSig = () => { const r = resource(); return r ? `${r.id}:${r.detail}` : ''; };
 
   /* ---------- render ---------- */
   let lastHtml = '';
@@ -249,6 +262,12 @@
       const n = crit.length;
       const detail = `Tap to see ${n === 1 ? 'the critical issue' : 'the critical issues'}.`;
       parts.push(`<div class="wx-banner crit" role="alert" data-wxcritbox><button class="wx-crit" data-wxcrit title="${esc(detail)}" aria-label="${n} critical ${n === 1 ? 'issue needs' : 'issues need'} attention. ${esc(detail)}"><span class="wx-i">!</span><span class="wx-m">${n} critical ${n === 1 ? 'issue needs' : 'issues need'} attention<small> · ${esc(detail)}</small></span><span class="wx-go" aria-hidden="true">View ›</span></button><button class="wx-x" data-wxcrit-x aria-label="Hide until something changes">×</button></div>`);
+    }
+    // Its own plain warning, never under the connection pill (issue 2689). × hides it until the report changes.
+    const res = resource();
+    if (res && resSig() !== resHidden) {
+      const tip = `${res.title}. ${res.detail} Tap to open the Troubleshooter.`;
+      parts.push(`<div class="wx-banner crit res" role="status" data-wxresbox><button type="button" class="wx-crit" data-wxres title="${esc(tip)}" aria-label="${esc(tip)}"><span class="wx-i">!</span><span class="wx-m">${esc(res.title)}<small> · ${esc(res.detail)}</small></span><span class="wx-go" aria-hidden="true">View ›</span></button><button type="button" class="wx-x" data-wxres-x aria-label="Hide until something changes">×</button></div>`);
     }
     const html = parts.join('');
     if (html === lastHtml && document.getElementById('wxBanners')) return;
