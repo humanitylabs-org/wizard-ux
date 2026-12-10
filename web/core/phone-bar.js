@@ -62,6 +62,19 @@
     const Sg = window.WizSigil; if (!Sg || !a) return '';
     const s = Sg.of(a.sigil || a); return `<span class="dsg" style="--c:${a.sgc || s.color}">${a.sgh || Sg.html(a.sigil || a)}</span>`;
   }
+  /* The one icon an app has on the bar (wizard-ux issue 2635: the orb and the bar disagreed, the orb drawing Messenger's
+   * old store glyph next to the bar's Messages bubble): the Messages shape for the app in the Messenger slot unless the
+   * owner pinned it there, else its own sigil. The bar's tiles and the orb (app-desks.js paintOrbApp, drawn white) both
+   * draw it from here, so a later icon change reaches both. `orbIcon(a)` works the slot out itself (the phone's apps);
+   * `orbOf(icon)` is a tile's icon as the orb draws it (a bar shape in white, a sigil as it is: WizSigil.orb whitens it). */
+  const appIcon = (a, { slotApp = null, isPinned = false, white = false } = {}) => !a ? '' :
+    slotApp && slotApp.id === a.id && !isPinned ? (white ? orbShape('slot') : filled('slot')) : sigil(a);
+  function orbIcon(a) {
+    const reg = window.WizCore.apps?.('mobile'); if (!a || !reg || !reg.APP) return sigil(a);
+    const { APP, APPS } = reg, own = pinned(APP), sid = own || defaultSlot(APP, APPS, (APP.wizard || { id: 'wizard' }).id);
+    return appIcon(a, { slotApp: APP[sid] || null, isPinned: !!own, white: true });
+  }
+  const orbOf = icon => { const n = /^<span class="dsg pbf-ic" data-pbf="(\w+)"/.exec(icon || ''); return n ? orbShape(n[1]) : icon || ''; };
   const tight = a => (typeof window.WizCore.tightName === 'function' ? window.WizCore.tightName(a) : '') || a.name;
   /* What each tile shows. `slotApp` the Messenger slot's app (or null), `isPinned` the owner put it there, `appsApp` the
    * app in the Apps slot (or null), `badge(id)` an app's waiting count, `named` AI / Humans naming for the two main
@@ -79,8 +92,8 @@
       chats: { label: 'AI Chats', icon: filled('chats'), badge: badge(CHATS_APP.id) || '' },
       // (the tile's words: its short name where the app has one; `full` is still what it is called)
       slot: !own ? { label: 'Messages', full: 'Messages', icon: filled('slot'), badge: slotApp ? badge(slotApp.id) || '' : '' }
-        : { label: tight(slotApp), full: slotApp.name, icon: sigil(slotApp), badge: '' },
-      apps: { label: appsApp ? tight(appsApp) : 'Apps', full: appsApp ? appsApp.name : 'Apps', icon: appsApp ? sigil(appsApp) : filled('apps'), badge: '' },
+        : { label: tight(slotApp), full: slotApp.name, icon: appIcon(slotApp, { slotApp, isPinned }), badge: '' },
+      apps: { label: appsApp ? tight(appsApp) : 'Apps', full: appsApp ? appsApp.name : 'Apps', icon: appsApp ? appIcon(appsApp, { slotApp, isPinned }) : filled('apps'), badge: '' },
       ...(named ? { bar: { chats: ['AI', 'AI Chats'], ...(isPinned ? {} : { slot: ['Humans', 'Human Chats'] }) } } : {}),
     };
   }
@@ -346,5 +359,5 @@
       double() { if (pair || !near()) return false; pair = true; return true; },
     };
   }
-  window.WizCore.phoneBar = Object.freeze({ SLOT_KEY, pinned, defaultSlot, slotId, sigil, orbShape, tiles, html, put, desktop, point, thumb, order, doubleTap, DBL_MS });
+  window.WizCore.phoneBar = Object.freeze({ SLOT_KEY, pinned, defaultSlot, slotId, sigil, appIcon, orbIcon, orbOf, orbShape, tiles, html, put, desktop, point, thumb, order, doubleTap, DBL_MS });
 })();
