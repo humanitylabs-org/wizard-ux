@@ -25,7 +25,8 @@
     "wizard/text-size",
     "wizard/matched-chats",
     "wizard/attention-triage",
-    "wizard/phone-bottom-tabs"
+    "wizard/phone-bottom-tabs",
+    "wizard/always-wizard-switcher"
   ],
   "defaults": [],
   "promotedDefaults": [],

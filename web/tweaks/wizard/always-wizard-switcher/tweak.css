@@ -1,0 +1,21 @@
+/* Wizard switcher always at top left (wizard-ux issue 2690, Miguel, 9 Dec 2026). Phone shell only: web/core/workspaces.js
+ * gives the switcher button a face (.has-face: the current Wizard's initial and name) and opens .is-picker, a sheet
+ * that rises from the bottom like the other phone sheets (Chats' filter sheet), rows at least 56 px tall. */
+html[data-tweaks~="wizard/always-wizard-switcher"] .wz-workspaces-control.has-face { width:auto; max-width:min(60vw, 240px); height:40px; gap:8px; display:inline-flex; align-items:center; padding:0 12px 0 4px; border:1px solid var(--wz-border); border-radius:999px; background:var(--wz-surface); }
+html[data-tweaks~="wizard/always-wizard-switcher"] .wz-workspaces-control.has-face svg { display:none; }
+html[data-tweaks~="wizard/always-wizard-switcher"] .wz-workspaces-control.has-face .wz-workspaces-name { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font:600 var(--wz-text-md)/1.2 var(--wz-font-ui); }
+html[data-tweaks~="wizard/always-wizard-switcher"] .wz-workspaces-control.has-face .wz-workspaces-name::after { content:"▾"; margin-left:6px; color:var(--wz-text-muted); font-size:.75em; }
+html[data-tweaks~="wizard/always-wizard-switcher"][data-shell="phone"] .wz-workspaces-control.has-face.in-chats { flex:0 1 auto; margin-right:8px; }
+html[data-tweaks~="wizard/always-wizard-switcher"] .wz-workspaces-avatar { display:grid; place-items:center; flex:none; width:32px; height:32px; border-radius:50%; background:var(--wz-accent-soft); color:var(--wz-accent); font:700 var(--wz-text-md)/1 var(--wz-font-ui); font-style:normal; }
+html[data-tweaks~="wizard/always-wizard-switcher"] .wz-workspaces-panel.is-picker .wz-workspaces-avatar { width:36px; height:36px; }
+html[data-tweaks~="wizard/always-wizard-switcher"] .wz-workspaces-layer.is-picker { background:color-mix(in srgb, black 50%, transparent); }
+html[data-tweaks~="wizard/always-wizard-switcher"] .wz-workspaces-panel.is-sheet.is-picker { top:auto; right:0; bottom:0; left:0; transform:none; width:100%; max-width:none; max-height:85dvh; padding:8px 12px calc(env(safe-area-inset-bottom, 0px) + 16px); border-width:1px 0 0; border-radius:20px 20px 0 0; background:linear-gradient(var(--wz-panel-raised, var(--wz-panel)), var(--wz-panel-raised, var(--wz-panel))), var(--wz-base, var(--wz-panel)); animation:wzPickerUp 260ms var(--ease, ease) both; }
+html[data-tweaks~="wizard/always-wizard-switcher"] .wz-workspaces-panel.is-picker::before { content:""; display:block; width:36px; height:4px; margin:0 auto 8px; border-radius:2px; background:var(--wz-border); }
+html[data-tweaks~="wizard/always-wizard-switcher"] .wz-workspaces-panel.is-picker .wz-workspaces-title { margin:4px 12px 8px; font-size:var(--wz-text-lg, 1.125rem); }
+html[data-tweaks~="wizard/always-wizard-switcher"] .wz-workspaces-panel.is-picker :is(.wz-workspaces-item, .wz-workspaces-add, .wz-workspaces-scan) { min-height:56px; }
+html[data-tweaks~="wizard/always-wizard-switcher"] .wz-workspaces-panel.is-picker .wz-workspaces-scan { margin-top:8px; }
+html[data-tweaks~="wizard/always-wizard-switcher"] .wz-workspaces-panel.is-picker .wz-workspaces-typed { border-top:0; }
+html[data-tweaks~="wizard/always-wizard-switcher"] .wz-workspaces-panel.is-picker .wz-workspaces-error:empty { display:none; }
+html[data-tweaks~="wizard/always-wizard-switcher"] .wz-workspaces-panel.is-picker .wz-workspaces-error { margin:8px 12px 0; }
+@keyframes wzPickerUp { from { transform:translateY(100%); } }
+@media (prefers-reduced-motion: reduce) { html[data-tweaks~="wizard/always-wizard-switcher"] .wz-workspaces-panel.is-sheet.is-picker { animation:none; } }

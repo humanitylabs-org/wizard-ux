@@ -414,6 +414,10 @@
       "help": "Status strip on Home.",
       "where": "Settings › Try new features › Machines on Home"
     },
+    "wizard/always-wizard-switcher": {
+      "help": "Phone.",
+      "where": "Settings › Try new features › Wizard switcher always at top left"
+    },
     "wizard/phone-bottom-tabs": {
       "help": "Phone.",
       "where": "Settings › Try new features › Chat tabs at the bottom"

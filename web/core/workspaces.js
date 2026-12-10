@@ -13,6 +13,10 @@
   const REACH = 'wos.workspaces.reach.v1', DAY = 864e5, STALE = 30 * DAY;
   const text = (v, n = 120) => typeof v === 'string' ? v.trim().slice(0, n) : '';
   const native = () => window.wizardUX?.native?.workspaces === true;
+  // Phone switch wizard/always-wizard-switcher (wizard-ux#2690): the switcher shows with one Wizard too, as the current
+  // Wizard's name, and opens a bottom sheet whose Add a Wizard goes straight to the Android app's camera.
+  const ALWAYS = 'wizard/always-wizard-switcher';
+  const alwaysOn = () => { try { return String(document.documentElement.dataset.tweaks || '').split(' ').includes(ALWAYS); } catch (_) { return false; } };
   function address(value) {
     try {
       const u = new URL(text(value, 2048));
@@ -41,6 +45,7 @@
   function notify() {
     for (const fn of subscribers) { try { fn(snapshot()); } catch (_) {} }
     if (overlay?.menu && overlay.signature !== JSON.stringify(state)) openMenu(overlay.anchor, true);
+    else if (overlay?.picker && overlay.signature !== JSON.stringify(state)) openPicker(overlay.anchor, true);
   }
   function publish() { notify(); window.dispatchEvent(new CustomEvent('wizard:workspaces', { detail: snapshot() })); }
   function saved() {
@@ -381,6 +386,50 @@
     }
     panel.querySelector('button')?.focus({ preventScroll: true });
   }
+  // The phone switcher sheet (switch wizard/always-wizard-switcher, wizard-ux#2690): rises from the bottom, every Wizard
+  // with a check on the current one (a tap switches, as in the menu), then Add a Wizard: in the Android app it opens
+  // the camera at once and a scanned Wizard opens straight away; elsewhere it is the usual Add a Wizard sheet.
+  const initial = name => (text(name).match(/[\p{L}\p{N}]/u)?.[0] || 'W').toUpperCase();
+  function openPicker(anchor, refresh = false) {
+    if (!refresh && overlay?.anchor === anchor) { close(); return; }
+    const panel = layer(anchor, 'Wizards', true); overlay.picker = true; overlay.signature = JSON.stringify(state);
+    overlay.root.classList.add('is-picker'); panel.classList.add('is-picker');
+    panel.append(el('h2', 'wz-workspaces-title', 'Wizards'));
+    const error = el('p', 'wz-workspaces-error'); error.setAttribute('role', 'alert');
+    for (const v of state.items) {
+      const b = el('button', 'wz-workspaces-item'); b.type = 'button'; b.dataset.workspaceId = v.id;
+      b.setAttribute('aria-checked', String(v.id === state.active)); b.setAttribute('role', 'radio');
+      const unavailable = !native() && !v.url;
+      if (unavailable) { b.classList.add('is-off'); b.setAttribute('aria-disabled', 'true'); }
+      const words = el('span', 'wz-workspaces-words');
+      words.append(el('b', '', v.name), el('small', '', v.id === state.active ? 'You’re on this Wizard' : [subtitle(v), unavailable ? 'Not connected' : ''].filter(Boolean).join(' · ')));
+      b.append(el('i', 'wz-workspaces-avatar', initial(v.name)), words, el('span', 'wz-workspaces-check', v.id === state.active ? '✓' : ''));
+      b.addEventListener('click', () => {
+        if (unavailable) error.textContent = `${v.name} isn’t running Wizard yet, so there’s nothing to switch to.`;
+        else void switchTo(v.id).catch(() => {});
+      }); panel.append(b);
+    }
+    const cam = scanner(), add = el('button', 'wz-workspaces-scan wz-workspaces-pickadd'); add.type = 'button'; add.dataset.workspacesPickAdd = '';
+    const words = el('span', 'wz-workspaces-words'); words.append(el('b', '', 'Add a Wizard'), el('small', '', cam ? 'Scan its QR code: on that computer, open Setup › Use Wizard on your phone' : 'Connect to a Wizard on another computer'));
+    add.append(el('i', 'wz-workspaces-scan-icon', cam ? '▦' : '+'), words); panel.append(add);
+    add.addEventListener('click', () => {
+      error.textContent = '';
+      if (!cam) { close(); void addWizard().catch(e => toast(e.message)); return; }
+      let started = 'refused'; try { started = droid().scanWizardQr(); } catch (_) {}
+      if (started !== 'started') error.textContent = 'Couldn’t open the camera here. Use Enter an address instead.';
+    });
+    if (cam) {
+      const typed = el('button', 'wz-workspaces-add wz-workspaces-typed', 'Enter an address instead'); typed.type = 'button';
+      typed.addEventListener('click', () => { close(); typedSheet(); }); panel.append(typed);
+      window.addEventListener('wos-wizard-scan', e => { void scanned(e.detail, error, true).catch(x => { error.textContent = x.message; }); }, { signal: overlay.abort.signal });
+    }
+    if (state.items.length >= 2) {
+      const man = el('button', 'wz-workspaces-add wz-workspaces-manage', 'Manage Wizards'); man.type = 'button';
+      man.addEventListener('click', manage); panel.append(man);
+    }
+    panel.append(error);
+    (panel.querySelector('[aria-checked="true"]') || add).focus?.({ preventScroll: true });
+  }
   // One small form sheet for Add a Wizard, Rename and Change address: the same layer, fields, error line and footer.
   function formSheet({ title, intro, fields, button, run, focus = fields[0]?.name, cancel = null }) {
     const panel = layer(null, title, true), form = el('form'); form.noValidate = true;
@@ -410,6 +459,9 @@
   }
   function addSheet() {
     if (scanner()) { scanSheet(); return; }
+    typedSheet();
+  }
+  function typedSheet() {
     formSheet({ title: 'Add a Wizard', intro: 'Connect to a Wizard on another computer. Use its address on your private network, including http:// or https://. Keep Tailscale connected if that computer uses it.',
       fields: [{ label: 'Wizard address', name: 'url', type: 'url' }, { label: 'Name', name: 'name', type: 'text' }], button: 'Add a Wizard', run: v => mutate('add', v) });
   }
@@ -444,7 +496,8 @@
     window.addEventListener('wos-wizard-scan', e => { void scanned(e.detail, error).catch(x => { error.textContent = x.message; }); }, { signal });
     scan.focus({ preventScroll: true });
   }
-  async function scanned(r, error) {
+  // go: the scan came from the switcher sheet (wizard-ux#2690), so the Wizard opens at once, no Wizard added step.
+  async function scanned(r, error, go = false) {
     if (!r || r.ok !== true) { if (r?.why !== 'cancelled') error.textContent = NOT_A_WIZARD; return; }
     const url = address(r.origin);
     if (!url) { error.textContent = NOT_A_WIZARD; return; }
@@ -453,6 +506,7 @@
     if (!had) await mutate('add', { url, name: scannedName(url) });
     const v = had || state.items.find(x => x.url && origin(x.url) === origin(url));
     if (!v) throw new Error('Couldn’t add that Wizard. Please try again.');
+    if (go) { await switchTo(v.id); return; }
     addedSheet(v, !!had);
   }
   // Added (or already there): the name stays editable, and one tap switches to it.
@@ -556,10 +610,18 @@
     for (const d of ['M12 3 3 7.5l9 4.5 9-4.5L12 3Z', 'm3 12 9 4.5 9-4.5', 'm3 16.5 9 4.5 9-4.5']) { const p = document.createElementNS(svg.namespaceURI, 'path'); p.setAttribute('d', d); svg.append(p); } button.append(svg);
     const desktop = host.env.shell === 'desktop';
     if (desktop) document.querySelector('[data-slot="bar-start"]')?.append(button); else host.mount(button);
+    // wizard/always-wizard-switcher (phone only): the button is the current Wizard's initial and name, shown with one too.
+    const always = () => !desktop && alwaysOn();
+    let face = null;
+    const paintFace = (on, name) => {
+      if (!on) { if (face) { face.avatar.remove(); face.name.remove(); face = null; svg.removeAttribute('hidden'); button.classList.toggle('has-face', false); } return; }
+      if (!face) { face = { avatar: el('i', 'wz-workspaces-avatar'), name: el('span', 'wz-workspaces-name') }; button.append(face.avatar, face.name); svg.setAttribute('hidden', ''); button.classList.toggle('has-face', true); }
+      if (face.name.textContent !== name) { face.name.textContent = name; face.avatar.textContent = initial(name); }
+    };
     const paint = () => {
-      const route = host.route(), current = state.items.find(v => v.id === state.active);
+      const route = host.route(), current = state.items.find(v => v.id === state.active), on = always();
       // Each value only when it changes: this runs on every shell repaint (wizard-ux issue 2331).
-      const hide = !W.visible || (!desktop && !(route.view === 'list' || (route.view === 'desk' && route.desk === 0)));
+      const hide = !(W.visible || on) || (!desktop && !(route.view === 'list' || (route.view === 'desk' && route.desk === 0)));
       if (button.hidden !== hide) button.hidden = hide;
       if (!desktop) {
         const head = route.view === 'list' ? [...document.querySelectorAll('[data-part="list"] .ch-top')].find(n => n.getClientRects().length) : null;
@@ -572,13 +634,18 @@
       attr('title', `Wizard: ${current?.name || 'This Wizard'}`);
       attr('aria-label', `Wizard: ${current?.name || 'This Wizard'}. Switch Wizard`);
       attr('aria-busy', String(!!pending));
+      attr('aria-haspopup', on ? 'dialog' : 'menu');
+      paintFace(on, current?.name || 'This Wizard');
       // One Wizard hides the switcher, so its menu goes; the Add a Wizard sheet stays (that is how a second one is added).
       if (!W.visible && overlay?.menu) close();
     };
-    const off = subscribe(paint); host.listen(button, 'click', () => openMenu(button));
+    const off = subscribe(paint); host.listen(button, 'click', () => always() ? openPicker(button) : openMenu(button));
     host.on('route', paint); host.on('home', paint); host.on('render', paint);
+    // The switch can arrive or flip after the first paint (the tweak loader paints data-tweaks later).
+    const flips = typeof MutationObserver === 'function' ? new MutationObserver(paint) : null;
+    flips?.observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
     void list().catch(e => toast(e.message));
-    return () => { off(); close(); button.remove(); api = null; document.documentElement.removeAttribute('data-workspace-control'); };
+    return () => { off(); flips?.disconnect(); close(); button.remove(); api = null; document.documentElement.removeAttribute('data-workspace-control'); };
   }, { when: 'always', label: 'Wizard switcher', capabilities: ['layout'] });
   window.WosSettings?.register({ id: 'saved-wizards', page: 'connections', order: 90, aliases: ['saved-wizards', 'wizards'],
     html: settingsHtml, act: (_ctx, el) => settingsAct(el) });
