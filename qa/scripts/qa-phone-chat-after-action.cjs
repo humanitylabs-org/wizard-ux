@@ -22,7 +22,7 @@ const results = [], captures = [];
      const root = p.locator(`[data-chats="${id}"]`);
      await root.locator('.ch-msgs .msg.a').waitFor();
      if (action === 'archive') await root.locator('[data-chact="done"]').first()[phone ? 'tap' : 'click']();
-     if (action === 'snooze') { await root.locator('[data-chact="snooze"]').first()[phone ? 'tap' : 'click'](); await p.locator('[data-boom-someday]')[phone ? 'tap' : 'click'](); await p.locator('.boom-sheet').waitFor({ state: 'detached' }); }
+     if (action === 'snooze') { await root.locator('[data-chact="snooze"]').first()[phone ? 'tap' : 'click'](); /* one tap, no picker (humanitylabs-org/wizard-ux#2665) */ if (await p.locator('.boom-sheet').count()) throw new Error('Snooze opened a picker'); }
      if (action === 'unread') await p.evaluate(({ phone, id }) => (phone ? __wos.chats : __wux.chats).threadAct(id, 'badge-read-ready', 'unread'), { phone, id });
      if (action === 'typed') { await root.locator('.ch-compose textarea').fill('Synthetic phone action reply'); await root.locator('.ch-send')[phone ? 'tap' : 'click'](); }
      if (action === 'voice') await p.evaluate(({ phone, id }) => (phone ? __wos.chats : __wux.chats).sendVoiceTo(id, 'badge-read-ready', new Blob([new Uint8Array(4000)], { type: 'audio/webm' })), { phone, id });

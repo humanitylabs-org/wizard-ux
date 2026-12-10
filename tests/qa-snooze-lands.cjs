@@ -124,10 +124,10 @@ async function run(browser, { desktop, skin, action }) {
     const t0 = Date.now();
     if (action === 'archive') await page.locator('[data-chact="done"]:visible').first().click();
     else {
-      await page.locator('[data-chact="snooze"]:visible').first().click();
-      await page.waitForSelector('.boom-sheet');
-      if (action === 'snooze-someday') { const b = page.locator('[data-boom-someday]').first(); if (!await b.count()) { out.skipped = true; console.log('SKIP', label, 'no Someday option in this build'); await ctx.close(); return out; } await b.click(); }
-      else await page.locator('[data-boom-preset]').first().click();
+      // Snooze is one tap (no picker, humanitylabs-org/wizard-ux#2665); a timed Snooze comes from the picker that a
+      // row's swipe Recall opens (core/chats-bind.js), opened here the same way.
+      if (action === 'snooze-someday') await page.locator('[data-chact="snooze"]:visible').first().click();
+      else { await page.evaluate((id => window.WosBoomerang.open({ sessionId: id, targetKind: 'thread', title: id, context: id }, window.WosBoomerang.nextFor(id))), TARGET); await page.waitForSelector('.boom-sheet'); await page.locator('[data-boom-preset]').first().click(); }
     }
     await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
     out.dest = await where(page); out.msAfterTap = Date.now() - t0;

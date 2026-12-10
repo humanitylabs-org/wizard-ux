@@ -202,9 +202,9 @@ const report = { origin, web, cases: [] };
         // 6. Snooze R1's thread from inside it (the Snooze picker's LIVE.defer), back to the list, then reload.
         await vis(`.ch-list [data-morph-key="ibrec:${R1}"] [data-chrunopen]`).click();
         await vis('[data-chact="done"]').waitFor({ timeout: 10000 }); await nap(400);
-        // QA_SNOOZE=live: the bare LIVE.defer call instead of the thread's Snooze button and the picker's Someday.
+        // QA_SNOOZE=live: the bare LIVE.defer call instead of the thread's one-tap Snooze button.
         if (process.env.QA_SNOOZE === 'live') check(await page.evaluate(() => window.WizLive.defer('qa-bg1')), '6 the thread snoozed');
-        else { await vis('[data-chact="snooze"]').click(); await vis('[data-boom-someday]').click(); await page.waitForFunction(() => window.WizLive.session('qa-bg1')?.deferred === true && !window.WizLive.busy('qa-bg1'), null, { timeout: 8000 }).catch(() => {}); check(await page.evaluate(() => window.WizLive.session('qa-bg1')?.deferred === true), '6 the thread snoozed'); }
+        else { await vis('[data-chact="snooze"]').click(); /* one tap, no picker (humanitylabs-org/wizard-ux#2665) */ await page.waitForFunction(() => window.WizLive.session('qa-bg1')?.deferred === true && !window.WizLive.busy('qa-bg1'), null, { timeout: 8000 }).catch(() => {}); check(await page.evaluate(() => window.WizLive.session('qa-bg1')?.deferred === true), '6 the thread snoozed'); }
         if (phone) await page.evaluate(() => __wos.onBack()); else await openList();
         await nap(1200);
         entry.afterSnooze = await lay(); await shot('6-after-snooze');

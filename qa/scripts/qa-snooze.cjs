@@ -77,7 +77,8 @@ const threadOpen = (p, id) => p.evaluate(id => [...document.querySelectorAll('[d
     const {ctx,p,errs}=await shell(b,st,desktop,skin);
     const shot=name=>p.screenshot({path:path.join(OUT,`${skin}-${desktop?'desktop':'phone'}-${name}.png`)});
     const open=async()=>{await openThread(p,T[0].id,desktop);await p.locator('.ch-tacts [data-chact="snooze"]:visible').waitFor()};
-    const pick=async()=>{await p.locator('.ch-tacts [data-chact="snooze"]:visible').click();await p.locator('.boom-card').waitFor()};
+    // Snooze in the thread is one tap (humanitylabs-org/wizard-ux#2665); the picker opens the way a row's swipe Recall opens it.
+    const pick=async()=>{await p.evaluate((id => window.WosBoomerang.open({ sessionId: id, targetKind: 'thread', title: id, context: id }, window.WosBoomerang.nextFor(id))),T[0].id);await p.locator('.boom-card').waitFor()};
     await open();
     ok(await p.locator('[data-chact="defer"], [data-chact="boomerang"]').count()===0,`${L}: one thread Snooze action replaces both old controls`);
     await pick();

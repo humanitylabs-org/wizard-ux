@@ -1,19 +1,19 @@
 'use strict';
-// wizard-os issue 1071 in a real browser: reply buttons on the folded reply. With wizard/reply-card (One reply card) and
-// wizard/reply-card-buttons on, a long needs-you reply's quick reply buttons ('Send likes to YouTube' / 'Keep likes
+// wizard-os issue 1071 in a real browser: reply buttons on the folded reply. With no switch (the summary card and its
+// buttons are on for everyone, humanitylabs-org/wizard-ux#2665), a long needs-you reply's quick reply buttons ('Send likes to YouTube' / 'Keep likes
 // private') sit on the collapsed card under the Needs you summary, above Mark done and Show more, with no Show more tap.
 // A tap there sends the same one tap message as the full reply's button, and shows picked. Show more opens the full
 // reply with its buttons in place and the card's copy hidden (never two sets on screen); Show less brings them back.
 // Main (Archimedes) and routed (host profile, container, restricted) threads. Phone 412x915 and desktop 1440x900
-// (Classic). Synthetic transport only; writes in memory. QA_SWITCH=off runs with only One reply card on (today: no
-// buttons until Show more). QA_OUT=<dir> keeps shots.
+// (Classic). Synthetic transport only; writes in memory. QA_STAGE=baseline with QA_WEB=<origin/main web> records only.
+// QA_OUT=<dir> keeps shots.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://reply-card-buttons.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'reply-card-buttons-evidence');
-const ON = process.env.QA_SWITCH !== 'off';
+const ON = process.env.QA_STAGE !== 'baseline'; // QA_STAGE=baseline QA_WEB=<origin/main web>: record only
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
 // The full status ask (300 characters) and the chat list's 140-character clip of it, as the Agent Service serves them.
@@ -46,13 +46,13 @@ const cases = (process.env.QA_CASES || 'phone,classic').split(','), skins = (pro
   const browser = await chromium.launch(), report = [];
   try {
     for (const shell of cases) for (const skin of skins) for (const sid of (process.env.QA_THREADS || Object.keys(SCEN).join(',')).split(',')) {
-      const phone = shell === 'phone', stem = `${ON ? 'on' : 'off'}-${shell}-${skin}-${sid}`, entry = { stem, errors: [], writes: [], got: {} }; report.push(entry);
+      const phone = shell === 'phone', stem = `${ON ? 'candidate' : 'baseline'}-${shell}-${skin}-${sid}`, entry = { stem, errors: [], writes: [], got: {} }; report.push(entry);
       const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : { width: 1440, height: 900 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', reducedMotion: 'reduce',
         ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
       try {
         await context.routeWebSocket('**/*', w => w.close());
         // One reply card is on in both runs (the issue's setup); only the new switch differs.
-        const mix = { 'wizard/desktop-chats': true, 'miguel/reply-summary': true, 'wizard/reply-card': true, ...(ON ? { 'wizard/reply-card-buttons': true } : {}) };
+        const mix = {}; // a fresh device: the card and its buttons need no switch (humanitylabs-org/wizard-ux#2665)
         await context.addInitScript(({ shell, skin, mix }) => {
           if (window !== top) return;
           for (const [k, v] of Object.entries({ 'wos.shell': shell === 'phone' ? 'phone' : 'desktop', 'wos.desktop-view.v1': 'classic', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': skin,
@@ -113,7 +113,7 @@ const cases = (process.env.QA_CASES || 'phone,classic').split(','), skins = (pro
         }, { ask: ASK, done: SCEN[sid] === 'done' });
         const opened = await look(); entry.got.opened = opened;
         await page.screenshot({ path: path.join(out, `${stem}-opened.png`), fullPage: false });
-        if (!ON) { assert.deepEqual(opened.buttons, [], `${stem}: off: no reply buttons until Show more (today)`); entry.ok = true; continue; }
+        if (!ON) { entry.ok = true; continue; } // baseline: record only
         // 1. The buttons are on the collapsed card, under the summary, above Mark done / Show more; nothing else moved.
         assert.equal(opened.full, false, `${stem}: collapsed`); assert.equal(opened.state, 'Needs you'); assert.equal(opened.more, 'Show more');
         assert.deepEqual(opened.buttons, LABELS, `${stem}: the reply buttons show without Show more`);
