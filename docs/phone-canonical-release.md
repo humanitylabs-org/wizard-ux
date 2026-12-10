@@ -58,6 +58,10 @@ To stop a tester build reaching everyone, open (or label) any org issue `release
 
 Tester builds already published can be promoted by hand with `gh release edit android-v<version> --prerelease=false --latest` if ever needed.
 
+## Play internal testing and store releases (ux#2666)
+
+Each new `android-v<version>` tester build is also built as an AAB and uploaded to Google Play's internal testing track by `.github/workflows/play-internal.yml`; this sideload release and its 72h promote stay as they are. Play production is a manual button after a device check. See [phone-store-release.md](phone-store-release.md) for the lanes, the secrets, the device checklist and the rule that a native version only rises with native code.
+
 ## Exact upgrade-origin proof
 
 The baseline APK digest is mandatory and the old/new signer is verified before installation. The test:

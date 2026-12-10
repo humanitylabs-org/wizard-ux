@@ -5,4 +5,5 @@
 # android/** is deliberately not covered: its Gradle code runs only in the unsigned build job.
 /.github/** @jdefleur @oscarhenrycollins
 /tools/phone_release.py @jdefleur @oscarhenrycollins
+/tools/play_publish.py @jdefleur @oscarhenrycollins
 /.github/CODEOWNERS @jdefleur

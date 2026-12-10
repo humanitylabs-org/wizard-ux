@@ -1,0 +1,186 @@
+name: Play internal testing
+# Every new android-v<version> tester build also goes to Google Play's internal testing track for ai.wizards.os
+# (Play app 4974663473316638754), ux#2666. phone-release.yml, its signed sideload APK and the 72h promote
+# (phone-promote.yml) stay exactly as they are: this workflow starts after a successful Phone release run on main
+# and goes on only when that run published android-v<version> from its own commit.
+#
+# Same split as phone-release.yml (ux#1551, wizard-os#680), so project code never runs next to the signing key:
+#   gate        - reads versionName/versionCode at the run's commit and checks android-v<version> targets it.
+#   build       - Gradle builds the UNSIGNED release bundle (AAB). No secrets, no environment.
+#   sign-bundle - environment phone-release (main only), the upload key only, no checkout and no project code:
+#                 pinned artifact actions plus the runner JDK's jarsigner in inline shell.
+#   upload      - environment play-store, only PLAY_SERVICE_ACCOUNT_JSON: tools/play_publish.py upload sends the
+#                 signed AAB to the internal track. With no service account it warns and skips, so the lane turns
+#                 itself on once an admin adds the secret (docs/phone-store-release.md).
+# Pull requests touching this lane run the unit fixtures and build the unsigned AAB (nothing is signed or sent).
+on:
+  workflow_run:
+    workflows: [Phone release]
+    types: [completed]
+  pull_request:
+    paths: ['tools/play_publish.py', 'tools/test_play_publish.py', '.github/workflows/play-internal.yml',
+            '.github/workflows/ios-testflight.yml', '.github/workflows/phone-store-release.yml', 'ios/fastlane/**',
+            'docs/phone-store-release.md']
+permissions:
+  contents: read
+concurrency:
+  group: play-internal-${{ github.event.workflow_run.head_sha || github.ref }}
+  cancel-in-progress: false
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Play upload and workflow regressions
+        run: python3 -m unittest discover -s tools -p test_play_publish.py -v
+
+  gate:
+    # Only a Phone release run on main that really published a new tester build from its own commit.
+    if: >-
+      github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      publish: ${{ steps.release.outputs.publish }}
+      version: ${{ steps.release.outputs.version }}
+      code: ${{ steps.release.outputs.code }}
+      sha: ${{ steps.release.outputs.sha }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - name: Did that run publish android-v<version> from its commit?
+        id: release
+        run: |
+          set -euo pipefail
+          gradle=$(gh api "repos/$GITHUB_REPOSITORY/contents/android/app/build.gradle?ref=$SHA" -H 'Accept: application/vnd.github.raw')
+          v=$(printf '%s\n' "$gradle" | sed -n "s/^ *versionName '\([0-9][0-9.]*\)'.*/\1/p" | head -1)
+          code=$(printf '%s\n' "$gradle" | sed -n 's/^ *versionCode \([0-9][0-9]*\).*/\1/p' | head -1)
+          [ -n "$v" ] && [ -n "$code" ] || { echo "::error::No versionName/versionCode in android/app/build.gradle at $SHA"; exit 1; }
+          target=$(gh release view "android-v$v" --repo "$GITHUB_REPOSITORY" --json isDraft,targetCommitish \
+            --jq 'select(.isDraft == false) | .targetCommitish' 2>/dev/null || true)
+          if [ "$target" = "$SHA" ]; then publish=true; else publish=false; fi
+          { echo "publish=$publish"; echo "version=$v"; echo "code=$code"; echo "sha=$SHA"; } >> "$GITHUB_OUTPUT"
+          echo "android-v$v (versionCode $code) published from $SHA: $publish" >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    # Unsigned release bundle. Runs project code (Gradle), so it never sees a secret or an environment.
+    needs: [regression, gate]
+    if: always() && needs.regression.result == 'success' && (github.event_name == 'pull_request' || needs.gate.outputs.publish == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ needs.gate.outputs.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+      - name: Build the unsigned release bundle
+        working-directory: android
+        run: |
+          test -z "${WOS_KEYSTORE-}" || { echo "::error::WOS_KEYSTORE must not be set in the build job"; exit 1; }
+          ./gradlew --no-daemon --stacktrace :app:bundleRelease
+          aab=app/build/outputs/bundle/release/app-release.aab
+          test -f "$aab" || { echo "::error::Expected the release bundle at android/$aab"; ls -la app/build/outputs/bundle/release || true; exit 1; }
+          echo "Unsigned release bundle: $(stat -c %s "$aab") bytes, sha256 $(sha256sum "$aab" | cut -d' ' -f1)." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: play-bundle-unsigned
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 3
+
+  sign-bundle:
+    # Pinned artifact actions and the runner JDK only: no checkout, no project code.
+    needs: [gate, build]
+    if: needs.gate.outputs.publish == 'true' && needs.build.result == 'success' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: phone-release
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: play-bundle-unsigned
+          path: ${{ runner.temp }}/unsigned
+      - name: Sign with the Play upload key
+        env:
+          PLAY_KS: ${{ secrets.PLAY_UPLOAD_KEYSTORE_BASE64 }}
+          PLAY_STORE_PASSWORD: ${{ secrets.PLAY_UPLOAD_STORE_PASSWORD }}
+          PLAY_KEY_ALIAS: ${{ secrets.PLAY_UPLOAD_KEY_ALIAS }}
+          PLAY_KEY_PASSWORD: ${{ secrets.PLAY_UPLOAD_KEY_PASSWORD }}
+          WOS_KS: ${{ secrets.WOS_KEYSTORE_BASE64 }}
+          WOS_STORE_PASSWORD: ${{ secrets.WOS_STORE_PASSWORD }}
+          WOS_KEY_ALIAS: ${{ secrets.WOS_KEY_ALIAS }}
+          WOS_KEY_PASSWORD: ${{ secrets.WOS_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          # Play's own upload key when an admin set one, else the WOS release key (Play re-signs either way).
+          if [ -n "$PLAY_KS" ]; then
+            KS=$PLAY_KS; STORE_PASSWORD=$PLAY_STORE_PASSWORD; KEY_ALIAS=$PLAY_KEY_ALIAS; KEY_PASSWORD=$PLAY_KEY_PASSWORD; which=PLAY_UPLOAD
+          else
+            KS=$WOS_KS; STORE_PASSWORD=$WOS_STORE_PASSWORD; KEY_ALIAS=$WOS_KEY_ALIAS; KEY_PASSWORD=$WOS_KEY_PASSWORD; which=WOS
+          fi
+          export STORE_PASSWORD KEY_PASSWORD
+          [ -n "$KS" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ] || {
+            echo "::error::A $which upload key secret is missing from the phone-release environment"; exit 1; }
+          bin="${JAVA_HOME_17_X64:-${JAVA_HOME:-}}/bin"
+          [ -x "$bin/jarsigner" ] || { echo "::error::No jarsigner under $bin"; exit 1; }
+          printf '%s' "$KS" | base64 -d > "$RUNNER_TEMP/play-upload.keystore"
+          mkdir -p "$RUNNER_TEMP/signed"
+          out="$RUNNER_TEMP/signed/app-release.aab"
+          "$bin/jarsigner" -keystore "$RUNNER_TEMP/play-upload.keystore" -storepass:env STORE_PASSWORD -keypass:env KEY_PASSWORD \
+            -signedjar "$out" "$RUNNER_TEMP/unsigned/app-release.aab" "$KEY_ALIAS" >/dev/null
+          rm -f "$RUNNER_TEMP/play-upload.keystore"
+          "$bin/jarsigner" -verify "$out" >/dev/null
+          echo "Signed with the $which key: $("$bin/keytool" -printcert -jarfile "$out" | grep -m1 'SHA256:')" >> "$GITHUB_STEP_SUMMARY"
+      - name: Remove the keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/play-upload.keystore"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: play-bundle-signed
+          path: ${{ runner.temp }}/signed/app-release.aab
+          if-no-files-found: error
+          retention-days: 3
+
+  upload:
+    # tools/play_publish.py with the Play service account only: no signing key, no github write token.
+    needs: [gate, sign-bundle]
+    if: needs.gate.outputs.publish == 'true' && needs.sign-bundle.result == 'success' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: play-store
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ needs.gate.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: play-bundle-signed
+          path: ${{ runner.temp }}/signed
+      - name: Upload ${{ needs.gate.outputs.version }} to Play internal testing
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          V: ${{ needs.gate.outputs.version }}
+          CODE: ${{ needs.gate.outputs.code }}
+        run: |
+          set -euo pipefail
+          if [ -z "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
+            echo "::warning::PLAY_SERVICE_ACCOUNT_JSON is not set in environment play-store: android-v$V was not sent to Play (docs/phone-store-release.md)."
+            exit 0
+          fi
+          python3 tools/play_publish.py upload --aab "$RUNNER_TEMP/signed/app-release.aab" --version "$V" \
+            --version-code "$CODE" --track internal --notes "WizardOS Android $V." | tee -a "$GITHUB_STEP_SUMMARY"

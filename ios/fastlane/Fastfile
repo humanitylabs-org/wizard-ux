@@ -1,5 +1,7 @@
-# Wizard for iPhone (Capacitor). Run from ios/: `fastlane sim` or `fastlane beta`.
+# Wizard for iPhone (Capacitor). Run from ios/: `fastlane sim`, `fastlane beta` or `fastlane store`.
 # Settings come from ios/fastlane/.env (copy .env.example). The .p8 key file stays outside the repo.
+# CI runs `beta` from .github/workflows/ios-testflight.yml and `store` from phone-store-release.yml (ux#2666,
+# docs/phone-store-release.md); there the settings come from the ios-release environment's secrets.
 require 'shellwords'
 default_platform(:ios)
 
@@ -48,6 +50,7 @@ platform :ios do
 
   desc "Build, sign and upload a new build to TestFlight"
   lane :beta do
+    setup_ci if ENV["CI"] # a throwaway keychain for the cloud-signing certificate on a CI Mac
     key = asc_key
     sync
     build = latest_testflight_build_number(api_key: key, app_identifier: ENV.fetch("APP_IDENTIFIER"),
@@ -65,9 +68,34 @@ platform :ios do
     )
     upload_to_testflight(
       api_key: key,
+      distribute_external: false, # internal testers only; never sent to Apple's beta review
       skip_waiting_for_build_processing: true,
       changelog: ENV["CHANGELOG"] || "Wizard for iPhone test build"
     )
     UI.success("Uploaded build #{build} to TestFlight")
+  end
+
+  desc "Submit the newest TestFlight build of APP_VERSION to App Store review (after the device checklist)"
+  lane :store do
+    key = asc_key
+    version = ENV.fetch("APP_VERSION")
+    build = latest_testflight_build_number(api_key: key, app_identifier: ENV.fetch("APP_IDENTIFIER"),
+                                           version: version, initial_build_number: 0)
+    UI.user_error!("No TestFlight build of #{version}: upload it with the beta lane first") if build.to_i < 1
+    deliver(
+      api_key: key,
+      app_identifier: ENV.fetch("APP_IDENTIFIER"),
+      app_version: version,
+      build_number: build.to_s,
+      skip_binary_upload: true,
+      skip_metadata: true,
+      skip_screenshots: true,
+      submit_for_review: true,
+      automatic_release: true,
+      force: true,
+      run_precheck_before_submit: false,
+      submission_information: { add_id_info_uses_idfa: false }
+    )
+    UI.success("Submitted #{version} (build #{build}) to App Store review")
   end
 end

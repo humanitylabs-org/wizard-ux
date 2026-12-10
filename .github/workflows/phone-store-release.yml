@@ -1,0 +1,93 @@
+name: Phone store release
+# The one manual step for the phone apps (ux#2666): a team member presses Run workflow after installing the exact
+# build from Play internal testing or TestFlight on a real phone and going through the device checklist in
+# docs/phone-store-release.md. Nothing here runs on its own.
+#   android - tools/play_publish.py promote: the internal-track release named <version> goes to Play production,
+#             the same bytes testers had (environment play-store, PLAY_SERVICE_ACCOUNT_JSON only).
+#   ios     - ios/fastlane `store` lane: the newest TestFlight build of <version> is submitted to App Store review
+#             and released once Apple approves it (environment ios-release, the App Store Connect key).
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Which store
+        type: choice
+        options: [android, ios]
+        required: true
+      version:
+        description: The version testers had (Android versionName, iOS MARKETING_VERSION), e.g. 0.10.124
+        type: string
+        required: true
+      device_checked:
+        description: I installed this exact build from Play internal testing / TestFlight on a real phone and every item of the device checklist in docs/phone-store-release.md worked
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: phone-store-release-${{ inputs.platform }}
+  cancel-in-progress: false
+jobs:
+  checklist:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Device checklist ticked, main, a plain version
+        env:
+          CHECKED: ${{ inputs.device_checked }}
+          V: ${{ inputs.version }}
+        run: |
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::Store releases run only from main"; exit 1; }
+          [ "$CHECKED" = true ] || { echo "::error::Tick the device checklist box first (docs/phone-store-release.md)"; exit 1; }
+          echo "$V" | grep -Eq '^[0-9]+\.[0-9]+(\.[0-9]+)?$' || { echo "::error::Version must look like 0.10.124"; exit 1; }
+          echo "Store release of ${{ inputs.platform }} $V requested by $GITHUB_ACTOR after the device checklist." >> "$GITHUB_STEP_SUMMARY"
+
+  play:
+    needs: checklist
+    if: inputs.platform == 'android'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: play-store
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Promote ${{ inputs.version }} from internal testing to Play production
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          V: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          python3 tools/play_publish.py promote --version "$V" --source internal --to production | tee -a "$GITHUB_STEP_SUMMARY"
+
+  app-store:
+    needs: checklist
+    if: inputs.platform == 'ios'
+    runs-on: macos-15
+    timeout-minutes: 30
+    environment: ios-release
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Submit ${{ inputs.version }} to App Store review
+        working-directory: ios
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APP_IDENTIFIER: ai.wizards.os
+          APP_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          umask 077
+          [ -n "$ASC_KEY_P8" ] && [ -n "$ASC_KEY_ID" ] && [ -n "$ASC_ISSUER_ID" ] || {
+            echo "::error::The App Store Connect key is missing from environment ios-release (docs/phone-store-release.md)"; exit 1; }
+          export ASC_KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
+          printf '%s\n' "$ASC_KEY_P8" > "$ASC_KEY_PATH"
+          unset ASC_KEY_P8
+          command -v fastlane >/dev/null || brew install fastlane
+          fastlane store
+      - name: Remove the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/AuthKey.p8"

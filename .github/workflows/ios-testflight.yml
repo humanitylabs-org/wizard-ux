@@ -1,0 +1,127 @@
+name: iOS TestFlight
+# Wizard for iPhone goes to TestFlight internal testers from CI, never from a laptop (ux#2666). On a push to main
+# that raises MARKETING_VERSION in the Xcode project together with a native iOS change
+# (tools/native_version_guard.py ios-release), a macos-15 runner (the hosted Mac the Mac app release uses) runs
+# the existing ios/fastlane `beta` lane: build, sign with the App Store Connect API key (cloud signing) and upload
+# to TestFlight for internal testers only. Web-only changes never get here: phones load the shell from the box.
+#
+#   gate       - no secrets: did this push bump the iOS version with a native change?
+#   sim        - pull requests touching the lane: `fastlane sim` (simulator build, no signing, no secrets).
+#   testflight - environment ios-release (an admin admits only main), secrets ASC_KEY_P8, ASC_KEY_ID,
+#                ASC_ISSUER_ID and APPLE_DEVELOPMENT_TEAM. The .p8 lives only in the runner's temp dir for the
+#                run. With no key it warns and skips, so the lane turns itself on once an admin adds the
+#                secrets (docs/phone-store-release.md). Run workflow on main uploads the current version by hand.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ios/native/**'
+      - 'ios/www/**'
+      - 'ios/capacitor.config.json'
+      - 'ios/package.json'
+      - 'ios/package-lock.json'
+  pull_request:
+    paths: ['ios/fastlane/**', '.github/workflows/ios-testflight.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-testflight-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  gate:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      bumped: ${{ steps.version.outputs.bumped }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: New iOS version with a native change?
+        id: version
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            out=$(python3 tools/native_version_guard.py ios-release --base HEAD --head HEAD | sed 's/^bumped=.*/bumped=true/')
+          else
+            out=$(python3 tools/native_version_guard.py ios-release --base "$BEFORE" --head "$GITHUB_SHA")
+          fi
+          echo "$out" | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+
+  sim:
+    if: github.event_name == 'pull_request'
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - name: Simulator build through the fastlane lanes (no signing)
+        working-directory: ios
+        run: |
+          set -euo pipefail
+          command -v fastlane >/dev/null || brew install fastlane
+          fastlane sim
+
+  testflight:
+    needs: gate
+    if: needs.gate.outputs.bumped == 'true' && github.ref == 'refs/heads/main'
+    runs-on: macos-15
+    timeout-minutes: 60
+    environment: ios-release
+    steps:
+      - name: App Store Connect key present?
+        id: key
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          DEVELOPMENT_TEAM: ${{ secrets.APPLE_DEVELOPMENT_TEAM }}
+        run: |
+          missing=""
+          for name in ASC_KEY_P8 ASC_KEY_ID ASC_ISSUER_ID DEVELOPMENT_TEAM; do [ -n "${!name}" ] || missing="$missing $name"; done
+          if [ -n "$missing" ]; then
+            echo "::warning::Not in environment ios-release:$missing. iOS ${{ needs.gate.outputs.version }} was not sent to TestFlight (docs/phone-store-release.md)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        if: steps.key.outputs.ready == 'true'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        if: steps.key.outputs.ready == 'true'
+        with:
+          node-version: '22'
+      - name: Build and upload ${{ needs.gate.outputs.version }} to TestFlight (internal testers)
+        if: steps.key.outputs.ready == 'true'
+        working-directory: ios
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          DEVELOPMENT_TEAM: ${{ secrets.APPLE_DEVELOPMENT_TEAM }}
+          APP_IDENTIFIER: ai.wizards.os
+          WIZARD_ORIGIN: ''
+          CHANGELOG: Wizard for iPhone ${{ needs.gate.outputs.version }}, built from ${{ github.sha }}.
+        run: |
+          set -euo pipefail
+          umask 077
+          export ASC_KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
+          printf '%s\n' "$ASC_KEY_P8" > "$ASC_KEY_PATH"
+          unset ASC_KEY_P8
+          command -v fastlane >/dev/null || brew install fastlane
+          fastlane beta
+      - name: Remove the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/AuthKey.p8"
