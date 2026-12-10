@@ -1,6 +1,6 @@
 // wizard-ux issues 2220 and 2247 (switch wizard/phone-bottom-tabs, off by default; the phone only): the main agent's
 // list draws its whole top menu, unchanged, at its bottom right above the bar (core/chats-listpaint.js botMenu); the
-// menu's markup is the same with the switch on or off (core/chats-sent.js topTabs.aiRow keeps its tabs), and the
+// menu's markup is the same with the switch on or off (core/chats-sent.js titleBar keeps its tabs), and the
 // tweak's CSS restyles nothing of it (only the New chat button is lifted over it, and the orb loses its ring).
 // Main versus routed agents (host-profile, container, restricted): only the main agent's list has the menu. Off, or the
 // desktop shell: nothing. The real Chats part runs in node:vm; the painted list, its place and its pixels (equal to
@@ -31,19 +31,20 @@ function part({ tweaks = 'wizard/phone-bottom-tabs', shell = 'phone' } = {}) {
 }
 const tabs = html => [...html.matchAll(/data-chtab="(\w+)"/g)].map(m => m[1]);
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+// The top menu for the main agent's own list: titleBar on its real tab (Inbox), the generic header all switches share
+// now that every AI-chats one-row-header trigger (wizard/ai-chats, wizard/twin-chats, wizard/phone-chat-bar) is gone.
+const menuFor = (f, o = {}) => f.p.titleBar(f.p.titleBarTab(f.W.main), { n: 1, ...o });
 
-// (Since the AI chats pill bar went on for everyone, wizard-ux issue 2235, the phone's AI chats tabs are in that bar, so the
-// menu row keeps Catch me up, search and filter, and this switch moves no AI chats menu; Human chats still follows it.)
-test('on: the AI chats menu is the very same markup as with the switch off: Catch me up, search, filter (the tabs are in the pill bar)', () => {
-  for (const also of ['wizard/ai-chats']) {
-    const on = part({ tweaks: 'wizard/phone-bottom-tabs ' + also }), off = part({ tweaks: also });
-    assert.equal(on.p.topTabs.bottomOn(), true, also);
-    for (const o of [{ n: 4, catchup: true }, { n: 4, searching: true, filtered: true, sheet: true }, { n: 0 }]) {
-      const html = on.p.topTabs.aiRow(on.W.main, o);
-      assert.equal(html, off.p.topTabs.aiRow(off.W.main, o), also + ' ' + JSON.stringify(o));
-      assert.deepEqual(tabs(html), [], 'the tabs are in the pill bar');
-      assert.doesNotMatch(html, /ch-btab/, 'no restyled menu');
-    }
+// (Nothing besides phone-bottom-tabs is relevant any more: wizard/ai-chats, the last switch that could put tabs in
+// this menu, was dropped as not needed, cleanup wizard-ux#2677, following wizard/twin-chats and wizard/phone-chat-bar,
+// both already dropped the same way. The pill bar, on for everyone since wizard-ux issue 2235, still holds the tabs.)
+test('on: the menu is the very same markup as with the switch off; the tweak restyles nothing of it', () => {
+  const on = part(), off = part({ tweaks: '' });
+  assert.equal(on.p.topTabs.bottomOn(), true);
+  for (const o of [{ catchup: true }, { searching: true, filtered: true, sheet: true }, {}]) {
+    const html = menuFor(on, o);
+    assert.equal(html, menuFor(off, o), JSON.stringify(o));
+    assert.doesNotMatch(html, /ch-btab/, 'no restyled menu');
   }
 });
 
@@ -56,28 +57,22 @@ test('no second, restyled tab row exists any more', () => {
 });
 
 test('main versus routed agents: host-profile, container and restricted lists have no menu to move', () => {
-  const f = part({ tweaks: 'wizard/phone-bottom-tabs wizard/ai-chats' });
+  const f = part();
   for (const id of ['host-ops', 'box', 'locked']) {
-    assert.equal(f.p.topTabs.aiRow(f.W[id], { n: 1 }), '', id + ': no AI chats row');
-    assert.equal(f.p.titleBarTab(f.W[id]), '', id + ': no title bar either, so the list paints nothing at its foot');
+    assert.equal(f.p.titleBarTab(f.W[id]), '', id + ': no title bar, so the list paints nothing at its foot');
   }
   // The main list has both, with the switch on and off alike: the same menu, only placed at the foot when on.
   assert.equal(f.p.titleBarTab(f.W.main), 'inbox');
-  const off = part({ tweaks: 'wizard/ai-chats' });
-  assert.equal(f.p.topTabs.aiRow(f.W.main, { n: 1 }), off.p.topTabs.aiRow(off.W.main, { n: 1 }));
+  const off = part({ tweaks: '' });
+  assert.equal(menuFor(f), menuFor(off));
 });
 
 test('off, or the desktop shell: nothing changes', () => {
-  for (const o of [{ tweaks: '' }, { tweaks: 'wizard/ai-chats wizard/top-tabs' }, { shell: 'desktop' }, { tweaks: 'wizard/phone-bottom-tabs wizard/ai-chats', shell: 'desktop' }])
+  for (const o of [{ tweaks: '' }, { tweaks: 'wizard/top-tabs' }, { shell: 'desktop' }])
     assert.equal(part(o).p.topTabs.bottomOn(), false, JSON.stringify(o));
-  const ai = part({ tweaks: 'wizard/ai-chats', shell: 'desktop' });
-  assert.deepEqual(tabs(ai.p.topTabs.aiRow(ai.W.main, { n: 4 })), ['inbox', 'sent', 'tags'], 'wizard/ai-chats alone keeps its tabs at the top (the Classic desktop)');
 });
 
-test('issue 2270: the switch no longer gives AI chats a row of tabs: the pill bar (on for everyone, issue 2235) keeps its own tabs', () => {
+test('issue 2270: the switch no longer gives the menu a row of tabs: the pill bar (on for everyone, issue 2235) keeps its own tabs', () => {
   const on = part({ tweaks: 'wizard/phone-bottom-tabs' });
-  assert.equal(on.p.topTabs.ai(), false, 'the pill bar keeps its own tabs');
-  for (const id of ['host-ops', 'box', 'locked']) assert.equal(on.p.topTabs.aiRow(on.W[id], { n: 1 }), '', id + ': routed lists keep theirs');
-  assert.equal(part({ tweaks: 'wizard/phone-bottom-tabs', shell: 'desktop' }).p.topTabs.ai(), false, 'desktop: unchanged');
-  assert.equal(part({ tweaks: '' }).p.topTabs.ai(), false, 'off: unchanged');
+  assert.deepEqual(tabs(menuFor(on)), [], 'the pill bar keeps its own tabs, not this menu');
 });
