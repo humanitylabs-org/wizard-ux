@@ -116,8 +116,10 @@ class Edit:
                 pass
         return False
 
-    def tracks(self):
-        return request('GET', '%s/%s/tracks' % (self.base, self.id), self.token).get('tracks', [])
+    def bundle_codes(self):
+        # Every bundle the app ever had, also ones no track holds any more: Play never takes a versionCode twice.
+        bundles = request('GET', '%s/%s/bundles' % (self.base, self.id), self.token).get('bundles', [])
+        return {str(b.get('versionCode')) for b in bundles}
 
     def track(self, name):
         return request('GET', '%s/%s/tracks/%s' % (self.base, self.id, name), self.token)
@@ -134,18 +136,13 @@ class Edit:
         return request('POST', '%s/%s:commit' % (self.base, self.id), self.token)
 
 
-def has_version_code(tracks, code):
-    return any(str(code) in [str(c) for c in rel.get('versionCodes', [])]
-               for track in tracks for rel in track.get('releases', []))
-
-
 def notes(text):
     return [{'language': 'en-US', 'text': text[:500]}] if text else []
 
 
 def upload(args, token):
     with Edit(token, args.package) as edit:
-        if has_version_code(edit.tracks(), args.version_code):
+        if str(args.version_code) in edit.bundle_codes():
             print('Play already has versionCode %s: nothing to upload.' % args.version_code)
             return 'exists'
         code = edit.upload_bundle(args.aab).get('versionCode')

@@ -34,9 +34,11 @@ def unb64(part):
 class FakePlay:
     """Records every call; holds tracks like Play does (a commit makes an edit's track changes real)."""
 
-    def __init__(self, tracks=None, bundle_code='188', draft_app=False):
+    def __init__(self, tracks=None, bundle_code='188', draft_app=False, bundles=None):
         self.calls = []
         self.tracks = tracks or {}
+        self.bundles = bundles if bundles is not None else [
+            {'versionCode': int(c)} for rels in self.tracks.values() for r in rels for c in r.get('versionCodes', [])]
         self.bundle_code = bundle_code
         self.draft_app = draft_app
         self.assertions = []
@@ -56,8 +58,8 @@ class FakePlay:
         if method == 'POST' and path.startswith('/upload' + root + '/e1/bundles'):
             self.uploaded = body
             return 200, {'versionCode': int(self.bundle_code)}
-        if method == 'GET' and path == root + '/e1/tracks':
-            return 200, {'tracks': [{'track': k, 'releases': v} for k, v in self.tracks.items()]}
+        if method == 'GET' and path == root + '/e1/bundles':
+            return 200, {'bundles': self.bundles}
         if method == 'GET' and path.startswith(root + '/e1/tracks/'):
             name = path.rsplit('/', 1)[1]
             return 200, {'track': name, 'releases': self.tracks.get(name, [])}
@@ -154,7 +156,15 @@ class PlayPublishTests(unittest.TestCase):
     def test_a_version_code_play_already_has_is_a_clean_no_op(self):
         fake = self.serve(FakePlay(tracks={'internal': [{'name': '0.10.124', 'versionCodes': ['188']}]}))
         self.assertEqual(play.main(self.upload_argv()), 0)
-        self.assertFalse(any('bundles' in path or path.endswith(':commit') for _, path in fake.calls))
+        self.assertFalse(any(m == 'POST' and (path.endswith('/bundles') or path.endswith(':commit'))
+                             for m, path in fake.calls))
+
+    def test_a_superseded_version_code_no_track_holds_is_still_a_no_op(self):
+        fake = self.serve(FakePlay(tracks={'internal': [{'name': '0.10.125', 'versionCodes': ['189']}]},
+                                   bundles=[{'versionCode': 188}, {'versionCode': 189}]))
+        self.assertEqual(play.main(self.upload_argv()), 0)
+        self.assertFalse(any(m == 'POST' and path.endswith('/bundles') for m, path in fake.calls))
+        self.assertEqual(fake.tracks['internal'][0]['name'], '0.10.125', 'the newer internal release stays')
 
     def test_a_draft_play_app_gets_a_draft_internal_release(self):
         fake = self.serve(FakePlay(draft_app=True))
@@ -223,6 +233,9 @@ class PhoneStoreWorkflowTests(unittest.TestCase):
         self.assertEqual(re.findall(r'secrets\.(\w+)', upload), ['PLAY_SERVICE_ACCOUNT_JSON'])
         self.assertIn('tools/play_publish.py upload', upload)
         self.assertIn('exit 0', upload, 'no service account yet: warn and skip')
+        store = workflow_jobs('phone-store-release.yml')[1]['play']
+        for job in (upload, store):
+            self.assertIn('    concurrency:\n      group: play-store-edits\n', job, 'one Play edit at a time')
         self.assertNotIn('contents: write', wf)
 
     def test_sideload_release_and_promote_are_untouched(self):
