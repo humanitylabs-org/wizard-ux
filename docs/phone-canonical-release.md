@@ -50,13 +50,11 @@ The CI path does not run the emulator upgrade-origin proof below (it needs a roo
 
 ## Tester and public lanes (wizard-os#720)
 
-A merge that raises `versionName` still builds, signs and publishes `android-v<version>` automatically, but as a **tester build**: a GitHub prerelease that is never "latest". Boxes mirror only the latest release (`releases/latest`, which GitHub never resolves to a prerelease), and they check the APK's real signer and cap how far `versionCode` may jump (wizard-app-manager#789), so a tester build reaches no box by itself. Testers can install it from the release page.
+A merge that raises `versionName` builds, signs and publishes `android-v<version>` automatically, straight to **everyone**: the release is marked latest at once, and boxes mirror only the latest release (`releases/latest`), checking the APK's real signer and capping how far `versionCode` may jump (wizard-app-manager#789). One release line (Miguel, 8 Dec 2026: no For testers / For everyone split for anything but WizardOS): there is no tester prerelease and no soak.
 
-A tester build becomes **public** through the release train, with no person approving it (Miguel, 21 Nov 2026). Every 6 hours `.github/workflows/phone-promote.yml` runs `python3 tools/phone_release.py promote`, the same rule as WizardOS For everyone (wizard-os `tools/release_train.py promote-soaked`): it takes the newest tester build published **72 hours** or more ago that is newer than the latest release (younger ones wait their turn, older ones are skipped), and it holds (`HELD`) while any issue labelled `release-blocker` is open in the org. It downloads that tester build, checks the APK bytes against its `phone.json`, re-runs the `metadata()` audit on those bytes (one signer, no origin), refuses a `versionCode` that does not rise over the current public release, then marks the release as not a prerelease and latest and reads that back. No rebuild, so boxes get the exact bytes testers ran. Run workflow (Actions, Phone promote) promotes at once when one is due; `python3 tools/phone_release.py promote --check --output <dir>` says what is due without changing anything.
+`.github/workflows/phone-promote.yml` no longer runs on a schedule. Run workflow (Actions, Phone promote) promotes a leftover tester prerelease at once (`SOAK_HOURS = 0`) with every check kept: the APK bytes against its `phone.json`, the `metadata()` audit on those bytes (one signer, no origin), a rising `versionCode`, no open `release-blocker` issue, then not-a-prerelease + latest, read back. To split again later, set `SOAK_HOURS` back to 72, publish with `--prerelease --latest=false` and restore the schedule.
 
-To stop a tester build reaching everyone, open (or label) any org issue `release-blocker`, as for the box train.
-
-Tester builds already published can be promoted by hand with `gh release edit android-v<version> --prerelease=false --latest` if ever needed.
+Leftover tester builds can also be promoted by hand with `gh release edit android-v<version> --prerelease=false --latest` if ever needed.
 
 ## Exact upgrade-origin proof
 
