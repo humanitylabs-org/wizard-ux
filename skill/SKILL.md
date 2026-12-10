@@ -174,7 +174,6 @@ Phone: things only the Android app can do: Wizard Everywhere (floating orb), sid
 
 Settings › Try new features lists unfinished features A to Z, each 'by <author>'. Only on the For testers channel; on For everyone they stay hidden, off. The same switches are in the WizardOS Tracker app (Try it). Choices follow the owner to every device.
 
-- **Bigger text and Text size**: Desktop 17 px text.
 - **Calm offline card**: One next step, Check again.
 - **Chats and Messenger as a matched pair**: Both chat apps share one look.
 - **Chats left, Apps right**: Wide.
@@ -198,6 +197,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Inbox: the 3 things that matter now**: Hourly ping, urgent only between. Where: Settings › Chats & app screens › Inbox: the 3 things that matter now.
 
 No longer switches (owners and old chats may still name them):
+- **Bigger text and Text size**: on for all.
 - **One app frame**: on for all.
 - **App Store in Apps menu**: on for all.
 - **Search Try new features**: on for all: a search field at the top of that page.

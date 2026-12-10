@@ -764,11 +764,10 @@
     if (!el.closest('[data-wg-reset]')) return false;
     window.WosSkin.setGlass(null); ctx.render(); ctx.root.querySelector('[data-wg-range]')?.focus(); return true;
   } });
-  /* Text size (switch wizard/text-size, wizard-ux issue 2660): Small, Default, Large or Larger for the whole shell and its
-   * app windows, per device (WosSkin keeps it beside Window opacity). The switch's tweak.css turns the choice into one
-   * root scale; with the switch off there is no row and nothing reads the choice. */
-  const textSizeOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/text-size'); } catch (_) { return false; } };
-  register({ id: 'text-size', page: 'appearance', aliases: ['font-size', 'text-scale'], available: () => textSizeOn() && typeof window.WosSkin?.setTextSize === 'function', html() {
+  /* Text size (wizard-ux issue 2660, on for everyone since switch wizard/text-size was removed, 9 Dec 2026): Small,
+   * Default, Large or Larger for the whole shell and its app windows, per device (WosSkin keeps it beside Window
+   * opacity). core/text-size.css turns the choice into one root scale. */
+  register({ id: 'text-size', page: 'appearance', aliases: ['font-size', 'text-scale'], available: () => typeof window.WosSkin?.setTextSize === 'function', html() {
     const S = window.WosSkin, cur = S.textSize;
     return `<div class="st-group ts-section" data-text-size-group><h4 id="ts-label">Text size</h4><div class="sf-choices ts-choices" role="group" aria-labelledby="ts-label">${S.textSizes.map(t => `<button type="button" data-text-size="${esc(t.id)}" aria-pressed="${t.id === cur}">${esc(t.name)}</button>`).join('')}</div><p class="st-note">Chats, the chat list, Settings and app windows, on this device. Browser zoom still works on top.</p></div>`;
   }, act(ctx, el) {

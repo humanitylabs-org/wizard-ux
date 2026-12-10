@@ -1,7 +1,7 @@
-// Bigger desktop text and Text size (switch wizard/text-size, wizard-ux issue 2660). James: "The default text size on
-// desktop seems really small to me." Runs the real core/skins.js (the per-device choice and html[data-text-size]) and
-// the real core/settings.js (Settings › Look › Text size, only with the switch on). The sizes themselves are measured
-// in a real browser by tests/qa-text-size.cjs (desktop and phone, Nebula and Light, switch on and off).
+// Bigger desktop text and Text size (wizard-ux issue 2660, on for everyone since 9 Dec 2026: switch wizard/text-size
+// removed). Runs the real core/skins.js (the per-device choice and html[data-text-size]) and the real
+// core/settings.js (Settings › Look › Text size, shown for everyone). The sizes themselves are measured in a real
+// browser by tests/qa-text-size.cjs (desktop and phone, Nebula and Light).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -49,18 +49,13 @@ test('Text size is one per-device choice on the page root: Default sets nothing,
   assert.equal(boot({ 'wos.text-size.v1': 'huge' }).root.dataset.textSize, undefined, 'junk is ignored');
 });
 
-test('Settings › Look shows Text size only with the switch on; a tap picks the size', () => {
+test('Settings › Look shows Text size for everyone; a tap picks the size', () => {
   for (const shell of ['desktop', 'phone']) {
     const b = boot();
-    const off = settingsWorld({ shell, scope: { WosSkin: b.S } });
-    off.open('appearance');
-    assert.equal(off.root.querySelector('[data-settings-feature="text-size"]'), null, shell + ': switch off, no Text size');
-
     const w = settingsWorld({ shell, scope: { WosSkin: b.S } });
-    w.doc.documentElement.setAttribute('data-tweaks', 'wizard/text-size');
     w.open('appearance');
     const sec = w.root.querySelector('[data-settings-feature="text-size"]');
-    assert.ok(sec, shell + ': switch on, Look shows Text size');
+    assert.ok(sec, shell + ': Look shows Text size');
     const buttons = sec.querySelectorAll('[data-text-size]');
     assert.deepEqual(buttons.map(w.text), ['Small', 'Default', 'Large', 'Larger']);
     assert.deepEqual(buttons.map(x => x.getAttribute('aria-pressed')), ['false', 'true', 'false', 'false']);
