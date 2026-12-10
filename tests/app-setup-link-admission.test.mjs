@@ -11,7 +11,7 @@ for (const shell of ['phone', 'desktop']) test(`${shell}: a nested app link cann
   const created = [], app = { id: 'recorder', name: 'Recorder', url: '/apps/recorder/' };
   let continuation, checks = 0;
   const ctx = { URL, location: { href: 'https://fixture.invalid/', origin: 'https://fixture.invalid' },
-    W: {}, desks: [{ focus: null }], idx: 0, cmView: () => false, appAt: () => app, fromOf: () => ({ win: 'source' }),
+    W: {}, desks: [{ focus: null }], idx: 0, appAt: () => app, fromOf: () => ({ win: 'source' }),
     openWin: x => { created.push(x); return x; }, newWin: x => { created.push(x); return x; },
     WosAppSetup: { gate(a, resume) { assert.equal(a.id, app.id); checks++; continuation = resume; return true; } } };
   ctx.window = ctx; vm.createContext(ctx); vm.runInContext(source.slice(start, end), ctx);

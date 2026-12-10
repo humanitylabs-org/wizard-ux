@@ -206,8 +206,9 @@
   try { localStorage.removeItem('wos.app-rail.v1'); } catch (_) {}
   // (wizard/desktop-dials's per-device choice, wizard-ux issue 2147: the switch is gone, so is its stored dock/pinned choice)
   try { localStorage.removeItem('wos.desktop-dials.v1'); } catch (_) {}
-  // (wizard/chats-messenger-view's per-device choice, wizard-ux issue 2119: the switch is gone, so is its stored view choice)
-  try { localStorage.removeItem('wos.desktop-view.cm.v1'); } catch (_) {}
+  // (wizard/chats-messenger-view, wizard-ux issue 2119: the switch is gone, so are its stored view choice, its column
+  // widths and the desktop's saved column windows)
+  for (const k of ['wos.desktop-view.cm.v1', 'wos.desktop.cm-widths.v1', 'wux.desk.twin']) try { localStorage.removeItem(k); } catch (_) {}
   // (wizard/settings-home's pinned Home cards, wizard-ux issue 2174: dropped, cleanup wizard-ux#2673)
   try { localStorage.removeItem('wos.home-cards.v1'); } catch (_) {}
   if (desktop && !desktopView) try { const seed = JSON.parse(localStorage.getItem(DESKTOP_SEED)); if (seed?.version === 1 && seed.off && typeof seed.off === 'object') desktopMigration = seed; } catch (_) {}
@@ -463,11 +464,11 @@
       if (desktop && !desktopView) migrateDesktopView(desktopMigration);
       const worn = wornView();
       // Keep the last canonical desktop choice if an older sync writer later omits views.
-      if (desktop && chosenView('desktop') !== undefined && desktopView !== effectiveDesktopView()) rememberDesktopView(effectiveDesktopView());
-      if (desktop) window.WosSkinHost.setStandardLayout?.(effectiveDesktopView());
+      if (desktop && chosenView('desktop') !== undefined && desktopView !== sharedDesktopView()) rememberDesktopView(sharedDesktopView());
+      if (desktop) window.WosSkinHost.setStandardLayout?.(sharedDesktopView());
       const allowed = id => safe ? globalIds().includes(id) && !viewOf(id) : !(locked() && !globalIds().includes(id) && !viewOf(id) && !settingOf(id));   // views and owner settings are not feature switches
       await window.WosSkinHost.loadTweaks(wearing(all.filter(id => desktop && layoutForView(id) ? false : viewOf(id) ? id === worn : enabled(id))).filter(allowed), slots, { teamAuthors: catalog.teamAuthors });
-      if (desktop) { window.WosSkinHost.setStandardLayout?.(effectiveDesktopView()); markDeskView(); }
+      if (desktop) window.WosSkinHost.setStandardLayout?.(sharedDesktopView());
     } catch (e) { if (seq === generation) { error = e.message; if (!retried) { retried = true; setTimeout(() => { if (seq === generation) apply(); }, 5000); } } } finally { if (seq === generation) { busy = false; changed(); } }
   }
   /* Shell views: a tweak whose manifest names a `view` wears a whole shell (e.g. AI apps). One view per shell
@@ -495,10 +496,6 @@
   }
   // Canonical shared per-shell intent wins, including explicit Desks ('').
   // A supported old shared single-view choice still wins over the local default.
-  // The Chats + Messenger third view (wizard-ux issue 2119, switch wizard/chats-messenger-view) was dropped and its
-  // switch and code removed (issue 2680); effectiveDesktopView/markDeskView now always read the shared view.
-  const markDeskView = () => { try { delete document.documentElement.dataset.deskView; } catch (_) {} };
-  function effectiveDesktopView() { return sharedDesktopView(); }
   function sharedDesktopView() {
     const chosen = chosenView('desktop');
     if (chosen !== undefined) return viewIds('desktop').includes(chosen) ? layoutForView(chosen) || 'classic' : 'classic';
@@ -508,7 +505,7 @@
   const wornView = (shell = shellHere()) => {
     const chosen = chosenView(shell);
     if (chosen !== undefined) return viewIds(shell).includes(chosen) ? chosen : '';
-    if (desktop && shell === 'desktop') return viewIds(shell).find(id => layoutForView(id) === effectiveDesktopView()) || '';
+    if (desktop && shell === 'desktop') return viewIds(shell).find(id => layoutForView(id) === sharedDesktopView()) || '';
     return viewIds(shell).find(id => enabled(id)) || '';
   };
   /* Owner settings (wizard-agent-service issue 771, James 9 Dec 2026): a switch whose manifest names `setting: "<page>"`
@@ -527,11 +524,10 @@
     installed, defaults, authors,
     // Initial shell routes must see the selected view, including overlapping refreshes.
     async whenReady() { let p; do { p = applying; await p; } while (p !== applying); },
-    get desktopView() { return desktop ? effectiveDesktopView() : null; },
+    get desktopView() { return desktop ? sharedDesktopView() : null; },
     get desktopViews() { return desktop ? desktopViews.map(id => { const l = window.WosSkinHost.layouts?.find(l => l.id === id); return { id, name: id === 'classic' ? 'Desks' : l?.name || id }; }) : []; },
     chooseDesktopView(id) {
       if (!desktop || !desktopViews.includes(id)) return Promise.resolve();
-      markDeskView();
       const pick = id === 'classic' ? '' : viewIds('desktop').find(v => layoutForView(v) === id);
       if (pick === undefined) return Promise.resolve();
       state.views = { ...cleanViews(state.views), desktop: pick }; Store.write(state);

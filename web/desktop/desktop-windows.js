@@ -9,8 +9,8 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.desktopParts = window.WizCore.desktopParts || {};
-window.WizCore.desktopParts.windows = function ({ agentApp, agentWin, appOf, C, CHATS, desktopVars, freshDesk, LIVE, OUTBOX, panelDeskApp, panelHas, render, save, store, threadShown, toast, twinHas, uid, wsOf, cmView = () => false }) {
-  let closePalette, closeSettings, closeUsage, focusWin, goHome, goWs, hudClose, leaveHome, log, panelClose, panelDeskClose, panelOpen, removeDesktop, toggleKeys, twinHide, winEl; // late-bound: desktop.js declares these after the call, see bindLate
+window.WizCore.desktopParts.windows = function ({ agentApp, agentWin, appOf, C, CHATS, desktopVars, freshDesk, LIVE, OUTBOX, panelDeskApp, panelHas, render, save, store, threadShown, toast, uid, wsOf}) {
+  let closePalette, closeSettings, closeUsage, focusWin, goHome, goWs, hudClose, leaveHome, log, panelClose, panelDeskClose, panelOpen, removeDesktop, toggleKeys, winEl; // late-bound: desktop.js declares these after the call, see bindLate
   function winTitle(w) {
     if (!w) return '';
     if (w.app === 'chats' && !w.thread) { const title = CHATS.listTitle?.(w); if (title) return title; }
@@ -43,7 +43,7 @@ window.WizCore.desktopParts.windows = function ({ agentApp, agentWin, appOf, C, 
     if (globalThis.WosSkinHost?.panelMode) return panelOpen(obj);
     leaveHome();
     const id = uid(); desktopVars.W[id] = { id, ...obj };
-    const t = Number.isInteger(opts.ws) && desktopVars.ws[opts.ws] ? opts.ws : cmView() && !opts.fresh && !desktopVars.twinAside?.(id) ? ownDesk() : desktopVars.cur;
+    const t = Number.isInteger(opts.ws) && desktopVars.ws[opts.ws] ? opts.ws : desktopVars.cur;
     const d = desktopVars.ws[t];
     // New windows go next to the focused one, like a tiling WM.
     const at = d.focus ? d.wins.indexOf(d.focus) + 1 : d.wins.length;
@@ -51,16 +51,6 @@ window.WizCore.desktopParts.windows = function ({ agentApp, agentWin, appOf, C, 
     save();
     if (t !== desktopVars.cur) goWs(t); else render();
     return desktopVars.W[id];
-  }
-  /* The Chats + Messenger view shows one app in the centre (wizard-ux issue 2551): a new window never tiles beside another.
-   * It takes the current desk when that shows nothing, else the first desk that shows nothing, else a new desk at the
-   * end (a desk holding only pinned windows, which step aside into the columns, shows nothing). A window that itself
-   * steps aside stays where it was put: it shows in a column, never in the centre. */
-  function ownDesk() {
-    const aside = desktopVars.twinAside, bare = d => d.wins.every(id => typeof aside === 'function' && aside(id));
-    if (bare(desktopVars.ws[desktopVars.cur])) return desktopVars.cur;
-    const i = desktopVars.ws.findIndex(bare); if (i >= 0) return i;
-    desktopVars.ws.push(freshDesk()); return desktopVars.ws.length - 1;
   }
   // A window may refuse to close (an in-progress recording or temporary chat asks first).
   function canLeave(id, checkOnly = false) {
@@ -86,7 +76,6 @@ window.WizCore.desktopParts.windows = function ({ agentApp, agentWin, appOf, C, 
   function closeWin(id, internal = false) {
     if (!internal && !canLeave(id)) return;
     if (desktopVars.hud?.id === id) { hudClose(); return; }
-    if (twinHas(id)) { twinHide(id); return; }   // a twin panel's ✕ hides it; its window stays alive (the docked columns, now permanently off)
     if (globalThis.WosSkinHost?.panelMode && panelHas(id)) { panelClose({ id }); return; }
     if (globalThis.WosSkinHost?.panelMode && panelDeskApp(desktopVars.W[id])) { panelDeskClose(id); save(); render(); return; } // an app's desk out of sight
     const t = wsOf(id); if (t < 0) return;
@@ -117,5 +106,5 @@ window.WizCore.desktopParts.windows = function ({ agentApp, agentWin, appOf, C, 
     save(); leaveHome(); if (t !== desktopVars.cur) { desktopVars.lastWs = desktopVars.cur; goWs(t); } else render();
     focusWin(c.w.id); log('reopen:' + (c.w.appId || c.w.app));
   }
-  return { canLeave, closedWins, closeWin, newWin, rememberClosed, removeWin, reopenClosed, viewContext, winTitle, bindLate: v => { if ('closePalette' in v) closePalette = v.closePalette; if ('closeSettings' in v) closeSettings = v.closeSettings; if ('closeUsage' in v) closeUsage = v.closeUsage; if ('focusWin' in v) focusWin = v.focusWin; if ('twinHide' in v) twinHide = v.twinHide; if ('goHome' in v) goHome = v.goHome; if ('goWs' in v) goWs = v.goWs; if ('hudClose' in v) hudClose = v.hudClose; if ('leaveHome' in v) leaveHome = v.leaveHome; if ('log' in v) log = v.log; if ('panelClose' in v) panelClose = v.panelClose; if ('panelDeskClose' in v) panelDeskClose = v.panelDeskClose; if ('panelOpen' in v) panelOpen = v.panelOpen; if ('removeDesktop' in v) removeDesktop = v.removeDesktop; if ('toggleKeys' in v) toggleKeys = v.toggleKeys; if ('winEl' in v) winEl = v.winEl; } };
+  return { canLeave, closedWins, closeWin, newWin, rememberClosed, removeWin, reopenClosed, viewContext, winTitle, bindLate: v => { if ('closePalette' in v) closePalette = v.closePalette; if ('closeSettings' in v) closeSettings = v.closeSettings; if ('closeUsage' in v) closeUsage = v.closeUsage; if ('focusWin' in v) focusWin = v.focusWin; if ('goHome' in v) goHome = v.goHome; if ('goWs' in v) goWs = v.goWs; if ('hudClose' in v) hudClose = v.hudClose; if ('leaveHome' in v) leaveHome = v.leaveHome; if ('log' in v) log = v.log; if ('panelClose' in v) panelClose = v.panelClose; if ('panelDeskClose' in v) panelDeskClose = v.panelDeskClose; if ('panelOpen' in v) panelOpen = v.panelOpen; if ('removeDesktop' in v) removeDesktop = v.removeDesktop; if ('toggleKeys' in v) toggleKeys = v.toggleKeys; if ('winEl' in v) winEl = v.winEl; } };
 };

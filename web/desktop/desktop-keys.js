@@ -9,7 +9,7 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.desktopParts = window.WizCore.desktopParts || {};
-window.WizCore.desktopParts.keys = function ({ $, $$, C, CHATS, closedWins, closeWin, closeWorkflow, cogLate, desktopVars, dictate, esc, escapeBack, focused, focusWin, hudBack, IS_MAC, listWin, mainChats, MOD, nativeDesktop, nextStop, panelEsc, panelWin, readyRows, replayTour, resizable, spotLive, syncChatsPane, talk, toggleMono, twinBack, VOICE, winEl, wsOf, twin, twinShown, twinOn }) {
+window.WizCore.desktopParts.keys = function ({ $, $$, C, CHATS, closedWins, closeWin, closeWorkflow, cogLate, desktopVars, dictate, esc, escapeBack, focused, focusWin, hudBack, IS_MAC, listWin, mainChats, MOD, nativeDesktop, nextStop, panelEsc, panelWin, readyRows, replayTour, resizable, spotLive, syncChatsPane, talk, toggleMono, VOICE, winEl, wsOf }) {
   function dirFocus(dx, dy) {
     const d = desktopVars.ws[desktopVars.cur]; if (d.wins.length < 2) return;
     const me = winEl(d.focus)?.getBoundingClientRect(); if (!me) return;
@@ -28,8 +28,7 @@ window.WizCore.desktopParts.keys = function ({ $, $$, C, CHATS, closedWins, clos
     window.WosSettings?.cancelWait?.();
     return escapeBack.run({ event,
       recording: () => { if (VOICE.state === 'idle') return false; desktopVars.vMode === 'dictate' ? dictate('cancel') : talk('cancel'); return true; },
-      // A twin panel with the keyboard in it walks back first (the docked columns, now permanently off): a layout's own Esc is for what is behind it.
-      surface: () => !!twinBack() || window.WosSkinHost?.escapeSurface?.(), fallback: () => escStep(),
+      surface: () => window.WosSkinHost?.escapeSurface?.(), fallback: () => escStep(),
     });
   }
   // Navigation only. ALL transient owners live in the shared phone Back registry.
@@ -99,9 +98,9 @@ window.WizCore.desktopParts.keys = function ({ $, $$, C, CHATS, closedWins, clos
     // Every key is a small chip on the thing it acts on (Miguel, 27 Oct 2026: no boxes to read). Only the four
     // Speak keys carry a word, since their buttons don't say what they do. The lists above name each chip for
     // screen readers.
-    // The guide also covers the two Chats + Messenger columns.
-    const COLS = [['M', 'Human Chats', 'The Messenger column; again: its search'], ['E', 'Archive', 'The open chat'], ['B', 'Snooze', 'The open chat']];
-    const NAMES = Object.fromEntries([...SPEAK, ...TYPE, ...READY, ...GO, ...WIN, ...COLS].map(([k, n]) => [k, n]));
+    // Archive and Snooze on the open chat.
+    const CHAT = [['E', 'Archive', 'The open chat'], ['B', 'Snooze', 'The open chat']];
+    const NAMES = Object.fromEntries([...SPEAK, ...TYPE, ...READY, ...GO, ...WIN, ...CHAT].map(([k, n]) => [k, n]));
     // opt.frame: n sits inside that same-origin app frame (its box is moved by the frame's offset and hit-tested in the
     // frame's own page); opt.app: an app's own ⌥ key (data-wz-key, named by the app); opt.free: a spot the layout knows is
     // empty (no hit test).
@@ -173,18 +172,13 @@ window.WizCore.desktopParts.keys = function ({ $, $$, C, CHATS, closedWins, clos
       // Their own chip on a second row under the neighbour's key, so it reads as "either 2 or ]", not one combo.
       if (vis(stepL)) chip(stepL, '['); if (vis(stepR)) chip(stepR, ']');
       // Home: ↓ on the Ready count (Miguel's skins) or the first unread row (stock Home): ⌥↓ opens it from here.
-      // ⌥↓ opens Ready in the AI chats column when it is the column shown; its chip is placed with that column's.
-      if (desktopVars.homeOpen && !(twinOn() && twinShown(twin.left))) { const r = $('#desktopHome [data-home-act="ready"]') || $('#desktopHome .home-card .home-row'); if (vis(r)) chip(r, '↓', 'inside'); }
+      if (desktopVars.homeOpen) { const r = $('#desktopHome [data-home-act="ready"]') || $('#desktopHome .home-card .home-row'); if (vis(r)) chip(r, '↓', 'inside'); }
       // [ ] on the desktops either side of this one (they wrap), under their numbers.
       // While recording: the same key again sends, Esc cancels, right on the pill.
       if (VOICE.state !== 'idle') { const send = $('#voiceSend'), cancel = $('#voiceCancel'); if (vis(send)) chip(send, ($('#voiceKey')?.textContent || '').replace(MOD, '') || 'S'); if (vis(cancel)) chip(cancel, 'Esc'); }
-      // The Chats + Messenger columns are on screen over Home too.
-      const colOf = w => !w || !twinOn() || !twinShown(w.id) ? '' : w.id === twin.left ? 'left' : w.id === twin.right ? 'right' : '';
-      const f0 = focused(), f = (!desktopVars.homeOpen || colOf(f0)) && f0, d = desktopVars.ws[desktopVars.cur];
-      const col = twinOn() && twinShown(twin.left) && desktopVars.W[twin.left]?.app === 'chats' ? desktopVars.W[twin.left] : null;
+      const f = !desktopVars.homeOpen && focused(), d = desktopVars.ws[desktopVars.cur];
       // Chats: ↓ sits on the Ready chat it opens next; X on Resolve; ↵ on Send; / on search; N on New chat.
-      // (in the Chats + Messenger view that is always the AI chats column, where ⌥↓ ⌥N ⌥X ⌥E ⌥B act)
-      const cw = col || !desktopVars.homeOpen && (f?.app === 'chats' ? f : d.wins.map(x => desktopVars.W[x]).find(mainChats));
+      const cw = !desktopVars.homeOpen && (f?.app === 'chats' ? f : d.wins.map(x => desktopVars.W[x]).find(mainChats));
       if (cw) {
         const wel = winEl(cw.id), rows = readyRows(cw.id), i = cw === f ? rows.findIndex(r => (r.dataset.chopen || 'n:' + r.dataset.chnotif) === (cw.thread === '__new__' && CHATS.notifOpen?.(cw.id) ? 'n:' + CHATS.notifOpen(cw.id) : cw.thread)) : -1;
         const next = rows.length && (i < 0 ? rows[0] : rows[(i + 1) % rows.length]);
@@ -197,40 +191,24 @@ window.WizCore.desktopParts.keys = function ({ $, $$, C, CHATS, closedWins, clos
           const pl = wel.querySelector('.pane-list');
           if (!lr || (nr.top >= lr.top && nr.bottom <= lr.bottom - 4)) chip(next, '↓', 'inside'); else if (!(vis(head) && chip(head, '↓', 'inside')) && pl) chip(pl, '↓', 'bottom-in');
         }
-        // (a chat open in the narrow column hides its list; ↓ then sits on that chat's row on Home, if shown)
-        else if (cw === col && next?.dataset?.chopen && desktopVars.homeOpen) { const h = $(`#desktopHome .home-row[data-thread="${CSS.escape(next.dataset.chopen)}"]`); if (vis(h)) chip(h, '↓', 'inside'); }
-        if (cw === f || cw === col) {
+        if (cw === f) {
           // Resolve's key follows its button; Archive (⌥E) and Snooze (⌥B) have no standard-desktop key.
-          // (they act on the Chats window the keyboard is in, else the AI chats column unless folded: chips there)
-          const aw = col && f?.app === 'chats' && f !== col ? f : cw, ael = aw && winEl(aw.id);
           const acts = [['[data-chact="resolve"]', 'X', 'Resolve'], ['[data-chact="done"]', 'E', 'Archive'], ['[data-chact="snooze"]', 'B', 'Snooze']];
-          if (ael && aw.thread && (aw.thread !== '__new__' || CHATS.notifOpen?.(aw.id))) for (const [q, l, word] of acts) {
-            const on = [...ael.querySelectorAll(q)].filter(vis).map(n => chip(n, l, 'above')).some(Boolean);
-            const head = ael.querySelector('.pane-main .ch-head');
-            if (!on && l === 'X' && ael.querySelector(q) && vis(head)) chip(head, l, l === '→' ? 'inside' : 'inside-2', word);
+          if (wel && cw.thread && (cw.thread !== '__new__' || CHATS.notifOpen?.(cw.id))) for (const [q, l, word] of acts) {
+            const on = [...wel.querySelectorAll(q)].filter(vis).map(n => chip(n, l, 'above')).some(Boolean);
+            const head = wel.querySelector('.pane-main .ch-head');
+            if (!on && l === 'X' && wel.querySelector(q) && vis(head)) chip(head, l, l === '→' ? 'inside' : 'inside-2', word);
           }
           const send = wel.querySelector('.pane-main .ch-send'); if (cw === f && f.thread && vis(send)) chip(send, '↵', 'start');
           // ⌥I opens the chat list; pressed again it searches chats and messages.
           const srch = wel.querySelector('[data-chsearch]'); if (vis(srch) && document.activeElement !== srch) chip(srch, 'I', 'inside');
-          // (a chat open in the column hides its list; ⌥I goes back to it, so I sits on its Back)
-          else if (cw === col && !vis(srch) && vis(wel.querySelector('.pane-list [data-chtbsearch]'))) chip(wel.querySelector('.pane-list [data-chtbsearch]'), 'I', 'tl');
-          else if (cw === col && !vis(srch)) { const back = wel.querySelector('.pane-main .ch-back'); if (!(vis(back) && chip(back, 'I', 'tl'))) { const t = wel.querySelector('.wbar .t'); if (vis(t)) chip(t, 'I', 'tl'); } }
         }
         // N on this desk's New chat button: ⌥N starts the new chat there, even from the app beside it.
         const fab = wel.querySelector('.pane-list [data-chfab]'); if (vis(fab)) chip(fab, 'N', 'corner');
-        else if (cw === col) { const t = wel.querySelector('.wbar .t'); if (vis(t)) chip(t, 'N', 'tl', 'New chat'); }
       }
       // No Chats on this desk: N with its word on the right edge of the window in front, where the chat opens.
       // (not when the view puts N on its own New chat button: the AI apps view's sidebar)
       else if (f && f.app !== 'chats' && !(window.WosSkinHost?.keyChips?.() || []).some(c => c.key === 'N')) { const b = winEl(f.id)?.querySelector('.wbody'); if (vis(b)) chip(b, 'N', 'inside', 'New chat'); }
-      // Each column's own keys, focused or not: ⌥I / ⌥M on its title (above), F on ⤢ (it acts on the column
-      // the keyboard is in).
-      if (twinOn()) for (const side of ['left', 'right']) {
-        const id = twin[side], wel = id && twinShown(id) && winEl(id); if (!wel || wel.hidden) continue;
-        const key = side === 'left' ? 'I' : 'M';
-        if (side === 'right') { const t = wel.querySelector('.wbar .t') || wel.querySelector('.wbar'); if (vis(t)) chip(t, key, 'tl'); }
-        const full = wel.querySelector('.wbar [data-wact="twin-full"]'); if (f?.id === id && vis(full)) chip(full, 'F', 'tl');
-      }
       // Heads-up chat: P on the float button, or (floating) on Back to desktop 1.
       if (desktopVars.hud && desktopVars.W[desktopVars.hud.id]) { const n = winEl(desktopVars.hud.id)?.querySelector('.wbar [data-wact="hud-home"]'); if (vis(n)) chip(n, 'P'); }
       else {
@@ -243,7 +221,7 @@ window.WizCore.desktopParts.keys = function ({ $, $$, C, CHATS, closedWins, clos
         for (const [q, l] of [['[data-wact="mono"]', 'F'], ['[data-wact="close"]', 'W'], ['[data-wact="reload"]', 'R']]) { const n = wel?.querySelector(`.wbar ${q}`); if (vis(n)) chip(n, l); }
         // ⇧W under W once something was closed; = − on the edge the window shares with its neighbour.
         if (closedWins.some(c => !desktopVars.W[c.w.id])) { const n = wel?.querySelector('.wbar [data-wact="close"]'); if (vis(n)) chip(n, '⇧W', 'below', 'Reopen'); }
-        if (desktopVars.hud?.id !== f.id && !colOf(f) && resizable(d)) { const b = wel?.querySelector('.wbody'), side = d.wins[0] === f.id ? 'inside' : 'inside-l'; if (vis(b)) { chip(b, '=', side, 'Wider'); chip(b, '−', side, 'Narrower'); } }
+        if (desktopVars.hud?.id !== f.id && resizable(d)) { const b = wel?.querySelector('.wbody'), side = d.wins[0] === f.id ? 'inside' : 'inside-l'; if (vis(b)) { chip(b, '=', side, 'Wider'); chip(b, '−', side, 'Narrower'); } }
       }
       // No window in front (Home, empty desk): ⇧W Reopen sits on the new-desktop +.
       if (!f && closedWins.some(c => !desktopVars.W[c.w.id])) { const n = $('#wsList [data-newdesk]'); if (vis(n)) chip(n, '⇧W', 'below', 'Reopen'); }
