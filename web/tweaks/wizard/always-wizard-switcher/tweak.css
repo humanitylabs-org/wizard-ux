@@ -1,7 +1,7 @@
 /* Wizard switcher always at top left (wizard-ux issue 2690, Miguel, 9 Dec 2026). Phone shell only: web/core/workspaces.js
  * gives the switcher button a face (.has-face: the current Wizard's initial and name) and opens .is-picker, a sheet
  * that rises from the bottom like the other phone sheets (Chats' filter sheet), rows at least 56 px tall. */
-html[data-tweaks~="wizard/always-wizard-switcher"] .wz-workspaces-control.has-face { width:auto; max-width:min(60vw, 240px); height:40px; gap:8px; display:inline-flex; align-items:center; padding:0 12px 0 4px; border:1px solid var(--wz-border); border-radius:999px; background:var(--wz-surface); }
+html[data-tweaks~="wizard/always-wizard-switcher"] .wz-workspaces-control.has-face:not([hidden]) { width:auto; max-width:min(60vw, 240px); height:40px; gap:8px; display:inline-flex; align-items:center; padding:0 12px 0 4px; border:1px solid var(--wz-border); border-radius:999px; background:var(--wz-surface); }
 html[data-tweaks~="wizard/always-wizard-switcher"] .wz-workspaces-control.has-face svg { display:none; }
 html[data-tweaks~="wizard/always-wizard-switcher"] .wz-workspaces-control.has-face .wz-workspaces-name { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font:600 var(--wz-text-md)/1.2 var(--wz-font-ui); }
 html[data-tweaks~="wizard/always-wizard-switcher"] .wz-workspaces-control.has-face .wz-workspaces-name::after { content:"▾"; margin-left:6px; color:var(--wz-text-muted); font-size:.75em; }

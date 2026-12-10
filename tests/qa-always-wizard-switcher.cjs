@@ -54,7 +54,7 @@ async function open(browser,{shell='phone',app=true,two=false,on=ON}){
  return {ctx,pg,errors,box};
 }
 const control=pg=>pg.evaluate(()=>{const b=document.querySelector('.wz-workspaces-control');if(!b)return null;const r=b.getBoundingClientRect();
- return {shown:!b.hidden&&r.width>0,name:b.querySelector('.wz-workspaces-name')?.textContent||'',avatar:b.querySelector('.wz-workspaces-avatar')?.textContent||'',icon:!!b.querySelector('svg')&&getComputedStyle(b.querySelector('svg')).display!=='none',x:Math.round(r.left),y:Math.round(r.top),w:Math.round(r.width),html:b.outerHTML};});
+ return {shown:r.width>0&&getComputedStyle(b).display!=='none',name:b.querySelector('.wz-workspaces-name')?.textContent||'',avatar:b.querySelector('.wz-workspaces-avatar')?.textContent||'',icon:!!b.querySelector('svg')&&getComputedStyle(b.querySelector('svg')).display!=='none',x:Math.round(r.left),y:Math.round(r.top),w:Math.round(r.width),html:b.outerHTML};});
 const picker=pg=>pg.evaluate(()=>{const p=document.querySelector('.wz-workspaces-panel.is-picker');if(!p)return null;const r=p.getBoundingClientRect();
  const rows=[...p.querySelectorAll('button')].map(b=>({text:b.querySelector('b')?.textContent||b.textContent.trim(),h:Math.round(b.getBoundingClientRect().height),checked:b.getAttribute('aria-checked'),pick:b.dataset.workspacesPickAdd!=null}));
  return {bottom:Math.round(r.bottom),top:Math.round(r.top),width:Math.round(r.width),vh:innerHeight,vw:innerWidth,rows,error:p.querySelector('.wz-workspaces-error')?.textContent||'',anim:getComputedStyle(p).animationName};});
@@ -87,6 +87,11 @@ const tap=(pg,sel)=>pg.locator(sel).first().tap();
   await toChats(pg);c=await control(pg);report.push({step:'chats',c:{...c,html:undefined}});
   assert.equal(c.shown,true,'AI Chats shows the switcher with one Wizard');assert.equal(c.name,'Studio');assert.ok(c.x<=20&&c.y<=20,'top left in AI Chats');
   await shot(pg,'on-one-chats.png');
+  // Another app open (Settings): the switcher hides, as with the switch off.
+  await pg.evaluate(()=>window.__wos.openApp(WizCore.apps('mobile').APPS.find(a=>a.id==='settings')));await pg.waitForTimeout(700);
+  c=await control(pg);report.push({step:'other-app',shown:c.shown,hiddenAttr:await pg.evaluate(()=>document.querySelector('.wz-workspaces-control').hidden)});
+  assert.equal(c.shown,false,'hidden while another app is open');
+  await toChats(pg);assert.equal((await control(pg)).shown,true,'back in AI Chats: shown again');
   // 2. Tap: a sheet from the bottom, this Wizard checked, Add a Wizard first under it, typed address second, no Manage.
   await tap(pg,'.wz-workspaces-control');await pg.waitForSelector('.wz-workspaces-panel.is-picker');await pg.waitForTimeout(400);
   let s=await picker(pg);report.push({step:'one-sheet',s});
