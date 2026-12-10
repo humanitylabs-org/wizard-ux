@@ -29,6 +29,12 @@ const ROWS = [
   { id: 'qa-a2', title: 'Launch checklist', subject: 'Launch', at: now - 60 * 6e4, preview: 'Which date works?' },
   { id: 'qa-a3', title: 'Voice keys', subject: 'Launch', at: now - 2 * 36e5, preview: 'Mapped the keys.' },
 ].map(shape);
+// One routed agent of each runtime kind (host-profile, container, restricted: wizard-agent-service qa/agent-parity), each
+// with its own thread carrying the same long reply: every agent's thread is drawn by the same .ch-msgs renderer.
+const ROUTED = [['host-ops', 'Host ops', 'host-profile'], ['box', 'Box', 'container'], ['locked', 'Locked', 'restricted']];
+const AGENTS = [{ id: 'hermes', label: 'Wizard', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'wizard' }, model: {} },
+  ...ROUTED.map(([id, label], i) => ({ id, label, harness: 'hermes', privacy: 'standard', status: 'running', appearance: { glyph: id[0], hue: 40 + 90 * i }, model: {} }))];
+const ROUTED_ROWS = ROUTED.map(([agent, label, kind], i) => ({ ...shape({ id: 'qa-' + kind, title: label + ' plan', subject: 'Home', at: now - (3 + i) * 36e5, preview: 'Here is the plan.' }), agent }));
 const SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(',');
 const CASES = (process.env.QA_CASES || 'desktop,phone').split(',');
 
@@ -61,16 +67,18 @@ async function boot(browser, { shell, skin, size, vp }) {
     if (p === '/wizard/v1/bootstrap') return r.fulfill({ json: { bootstrap: 1, endpoints: { apps: '/wizard/v1/apps', transcribe: 'api/transcribe', route: 'api/route' },
       capabilities: { voice: true, router: true, files: true, approvals: true, steer: true }, settings: { agent: { name: 'Wizard' } } } });
     if (p === '/wizard/v1/apps') return r.fulfill({ json: { apps: [] } });
-    if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: u.searchParams.get('agent') ? [] : ROWS, has_more: false } });
+    if (p === '/wizard/v1/agents') return r.fulfill({ json: { agents: AGENTS } });
+    const ag = u.searchParams.get('agent') || '', mine = s => (s.agent || '') === (ag === 'hermes' ? '' : ag);
+    if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: [...ROWS, ...ROUTED_ROWS].filter(mine), has_more: false } });
     const m = /^\/wizard\/hermes\/api\/sessions\/([^/]+)(\/messages)?$/.exec(p);
-    if (m) { const s = ROWS.find(x => x.id === decodeURIComponent(m[1])); if (!s) return r.fulfill({ status: 404, json: {} });
-      return r.fulfill({ json: m[2] ? { messages: [{ role: 'user', content: 'Plan my weekend please', timestamp: now / 1000 - 600 }, { role: 'assistant', content: s.id === 'qa-a1' ? REPLY : s.preview, timestamp: now / 1000 - 590 }] } : { session: s } }); }
+    if (m) { const s = [...ROWS, ...ROUTED_ROWS].find(x => x.id === decodeURIComponent(m[1])); if (!s || !mine(s)) return r.fulfill({ status: 404, json: {} });
+      return r.fulfill({ json: m[2] ? { messages: [{ role: 'user', content: 'Plan my weekend please', timestamp: now / 1000 - 600 }, { role: 'assistant', content: s.id === 'qa-a1' || s.agent ? REPLY : s.preview, timestamp: now / 1000 - 590 }] } : { session: s } }); }
     return r.fulfill({ json: ownerRead(p) });
   });
   const page = await context.newPage(); page.on('pageerror', e => errors.push(e.message));
   await page.goto(origin + prefix + (shell === 'desktop' ? 'desktop.html' : 'index.html?phone'));
   await page.waitForFunction(() => !window.WosWelcome?.active && window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy, null, { timeout: 20000 });
-  await page.waitForFunction(() => window.WizLive?.ok && WizLive.sessions.length === 3, null, { timeout: 20000 });
+  await page.waitForFunction(() => window.WizLive?.ok && WizLive.sessions.length >= 3, null, { timeout: 20000 });
   await page.evaluate(() => document.fonts.ready); await nap(800);
   return { context, page, errors };
 }
@@ -96,7 +104,7 @@ const measure = page => page.evaluate(() => {
     bub: fs(bub), lh: cs ? parseFloat(cs.lineHeight) / parseFloat(cs.fontSize) : 0, bubW: bub ? Math.round(bub.getBoundingClientRect().width) : 0, cpl,
     h2: fs(bub?.querySelector('h2')), code: fs(bub?.querySelector('p code, li code')), pre: fs(bub?.querySelector('pre')), table: fs(bub?.querySelector('table')),
     title: fs(q('.aad-row-t, .ch-ib-t, .ch-t')), preview: fs(q('.aad-row-p, .aad-pv, .ch-ib-pv, .ch-pv')), time: fs(q('time, .aad-time')),
-    body: fs(document.body), sideScroll: de.scrollWidth > de.clientWidth + 1 || document.body.scrollWidth > document.body.clientWidth + 1,
+    body: fs(document.body), compose: fs([...document.querySelectorAll('.ch-compose textarea')].find(shown)), sideScroll: de.scrollWidth > de.clientWidth + 1 || document.body.scrollWidth > document.body.clientWidth + 1,
     textSize: de.dataset.textSize || '', scale: getComputedStyle(de).getPropertyValue('--wz-text-scale').trim(),
   };
 });
@@ -155,7 +163,24 @@ async function openLook(page, shell) {
           assert.ok(entry.def.cpl > 40 && entry.def.cpl <= 75, 'a long reply wraps at about 70 characters: ' + entry.def.cpl);
           assert.ok(entry.def.title >= 16 && (!entry.def.preview || entry.def.preview >= 14) && entry.def.time >= 13, 'chat list sizes: ' + JSON.stringify(entry.def));
           assert.ok(entry.def.body >= 15, 'shell body text >= 15px');
+          // Every agent kind's thread reads the same (main vs routed: host-profile, container, restricted)
+          for (const [, , kind] of ROUTED) {
+            await page.locator(`.ch-row[data-chopen="qa-${kind}"]`).first().click();
+            await page.waitForFunction(() => [...document.querySelectorAll('.ch-msgs .msg.a .bub')].filter(n => n.getClientRects().length && /old bridge/.test(n.textContent)).length === 1, null, { timeout: 10000 });
+            await nap(400);
+            const m = await measure(page); (entry.routed ||= {})[kind] = { bub: m.bub, lh: m.lh, cpl: m.cpl };
+            assert.ok(m.bub === 17 && m.lh >= 1.5 - 1e-6 && m.cpl > 40 && m.cpl <= 75, kind + ' thread: same 17px text and line length ' + JSON.stringify(m));
+          }
+          await page.locator('.ch-row[data-chopen="qa-a1"]').first().click(); await nap(600);
         } else assert.equal(entry.def.bub, /^(obsidian|landscapes|sepia|novairecito)/.test(skin) ? 15 : 17, 'phone message text at Default is what the skin had (17px; Miguel\'s compact skins keep 15px)');
+        // My skin stays on top: a rule in the last stylesheet (where core/my-skin.js keeps the owner's CSS), as specific
+        // as the shell's own, still sets the message size over this switch.
+        // (on a skin with its own phone sizes the owner's rule names that skin too, as it must on main to beat the skin)
+        const mine = shell === 'phone' && /^(obsidian|landscapes|sepia|novairecito)/.test(skin) ? `html[data-skin="${skin}"][data-shell="phone"]` : `html[data-shell="${shell}"]`;
+        const mySkinTag = await page.addStyleTag({ content: `${mine} .ch-msgs .msg .bub { font-size: 22px; }` }); await nap(200);
+        entry.mySkin = await page.evaluate(() => { const b = [...document.querySelectorAll('.ch-msgs .msg.a .bub')].find(n => n.getClientRects().length); return parseFloat(getComputedStyle(b).fontSize); });
+        await mySkinTag.evaluate(n => n.remove());
+        assert.equal(entry.mySkin, 22, 'an owner rule in My skin still wins');
         // Settings › Look › Text size: Larger rescales the thread, the list and Settings at once
         await openLook(page, shell);
         const ctl = page.locator('[data-text-size]').filter({ hasText: 'Larger' }).first();
@@ -175,6 +200,7 @@ async function openLook(page, shell) {
         entry.larger = await measure(page);
         console.log(stem, 'larger', JSON.stringify(entry.larger), JSON.stringify(entry.settings));
         assert.ok(entry.larger.bub >= entry.def.bub * 1.25, 'messages rescale: ' + entry.larger.bub);
+        assert.ok(entry.larger.compose >= entry.def.compose * 1.25, 'the composer rescales: ' + entry.def.compose + ' -> ' + entry.larger.compose);
         if (shell === 'desktop') assert.ok(entry.larger.title >= entry.def.title * 1.25 && entry.larger.time >= entry.def.time * 1.25 && entry.larger.preview >= entry.def.preview * 1.25, 'the chat list rescales: ' + JSON.stringify(entry.larger));
         assert.ok(!entry.larger.sideScroll, 'no sideways scrolling at Larger');
         await page.screenshot({ path: path.join(out, `${stem}-larger.png`) });
