@@ -110,11 +110,12 @@ window.WizCore.chatsParts.tracker = function ({ agentName, agentRec, AGS, byStat
   const COMPACT_KEY = 'wos.chats.compact.v1';
   // Regenerate sits under the last reply only for a skin (or My skin) that asks: `html[data-skin] { --wos-reply-regenerate: on; }`.
   const regenOn = () => { try { return getComputedStyle(document.documentElement).getPropertyValue('--wos-reply-regenerate').trim() === 'on'; } catch (_) { return false; } };
-  // One reply card (wizard-ux issue 2064; Summary or full reply, telegram issue 80, on for everyone): a long reply is
-  // led by its own plain-words ask (the agent's status line) in one card, its Needs you state, one Mark done and Show
-  // more, which swaps the card for the full reply (chats-attach.js turnHtml).
+  // One reply card (wizard-ux issue 2064; Summary or full reply, telegram issue 80): a long reply is led by its own
+  // plain-words ask (the agent's status line) in one card, its Needs you state, one Mark done and Show more, which swaps
+  // the card for the full reply (chats-attach.js turnHtml). Off by default (Miguel, 10 Dec 2026: replies show in full
+  // unless the owner turns on Settings › Chats › Replies › Short answer first, whose tweak sets `--wos-reply-summary: on`).
   const SUMMARY_WORDS = 120;
-  const summaryOf = a => a && a.ask && !a.failed && a.final !== false && String(a.plainText ?? a.text ?? '').split(/\s+/).filter(Boolean).length > SUMMARY_WORDS ? a.ask : '';
+  const summaryOf = a => { if (!a || !a.ask || a.failed || a.final === false) return ''; let on = false; try { on = getComputedStyle(document.documentElement).getPropertyValue('--wos-reply-summary').trim() === 'on'; } catch (_) {} return on && String(a.plainText ?? a.text ?? '').split(/\s+/).filter(Boolean).length > SUMMARY_WORDS ? a.ask : ''; };
   // The short answer is the toggle: tap it and the full reply takes its place; Show less folds it back. Collapsed unless the
   // owner chose expanded (box-wide, WosSkinHost.replySummary). A tap on one reply wins over that default.
   const summaryStartsOpen = () => window.WosSkinHost?.replySummary?.get().start === 'expanded';

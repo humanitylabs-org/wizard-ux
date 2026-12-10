@@ -68,9 +68,11 @@ test('short replies, replies without an ask and failed turns stay as they are', 
   for (const html of [short, noAsk, failed]) { assert.doesNotMatch(html, /rsum|rdet|has-rsum/); }
 });
 
-test('no switch: the same card with or without --wos-reply-summary', () => {
-  assert.equal(render(rows, { on: false }), render(rows, { on: true }));
-  assert.match(render(rows, { on: false }), /ch-rcard-sum/);
+test('off by default (Miguel, 10 Dec 2026): without --wos-reply-summary a long reply shows in full, never folded', () => {
+  const off = render(rows, { on: false });
+  assert.doesNotMatch(off, /ch-rcard|rdet|has-rsum|Show more/);
+  assert.ok(off.includes('word159'), 'the full reply is on screen');
+  assert.match(render(rows, { on: true }), /ch-rcard-sum/);
 });
 
 test('only the two toggle buttons switch a reply, the choice is kept per reply across repaints, and keys work', () => {

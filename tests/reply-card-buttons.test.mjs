@@ -20,7 +20,7 @@ const line = start => { const a = chats.indexOf(start); assert.ok(a >= 0, start)
 const slice = (start, end) => { const a = chats.indexOf(start), b = chats.indexOf(end, a); assert.ok(a >= 0 && b > a, `${start} .. ${end}`); return chats.slice(a, b); };
 const DONE = '<button type="button" class="ch-needs-done" data-chmarkdone>Mark done</button>';
 
-function render(rows, { tweaks = '', summary = false, needsCard = null, start = 'collapsed', chosen = null, picks = null } = {}) {
+function render(rows, { tweaks = '', summary = true, needsCard = null, start = 'collapsed', chosen = null, picks = null } = {}) {
   const ctx = { getComputedStyle: () => ({ getPropertyValue: name => name === '--wos-reply-summary' && summary ? ' on' : '' }),
     document: { documentElement: { dataset: { tweaks } } }, window: { WizConfig: { agent: () => 'Fixture' }, WosSkinHost: { replySummary: { get: () => ({ start }) } } }, KIT: { time: { full: String, stamp: String }, tapsOf: KIT.tapsOf }, esc: KIT.esc, md: KIT.md, PW: null,
     WosActionCards: AC, replyCard: () => '', msgIds: () => '', quoteBtn: () => '', userMedia: () => '', mediaBlock: () => '', clip: s => s, CHECK_SVG: '', COPY_SVG: '', SHARE_SVG: '', noteHtml: () => '', runContextHtml: () => '' };
