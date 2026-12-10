@@ -395,10 +395,6 @@
       "help": "Desktop: Chats left, Messenger right.",
       "where": "Settings › Appearance › Shell view › Chats + Messenger"
     },
-    "wizard/ai-chats": {
-      "help": "A one-row Chats header.",
-      "where": "Settings › Try new features › AI Chats"
-    },
     "miguel/machines-home": {
       "help": "Status strip on Home.",
       "where": "Settings › Try new features › Machines on Home"
@@ -683,6 +679,7 @@
     "Catch me up clears Sent": "on for all, any age.",
     "Open the holding app": "on for everyone: the update banner opens an app holding unsaved work.",
     "Archive on top": "removed: Archive is always the last Chats section.",
+    "AI Chats": "removed: Chats keeps today's header, title and Inbox dropdown.",
     "Side button opens the Agent chat": "removed: the side button starts a new Wizard chat.",
     "Phone media player": "on for all: Music and Podcasts play through the phone's lock-screen player.",
     "Chat replies as Chats notifications": "on for all: Android chat replies come under Chats.",
