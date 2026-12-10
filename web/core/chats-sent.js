@@ -122,34 +122,6 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
    * tabs off: nothing changes. */
   const INBOX_ONCE = 'wizard/inbox-once';
   topTabs.once = () => { try { return topTabsOn() && (document.documentElement.dataset.tweaks || '').split(' ').includes(INBOX_ONCE); } catch (_) { return false; } };
-  /* AI chats (wizard-ux issue 2146, switch wizard/ai-chats, off by default; Miguel: "one line of buttons… then just the
-   * sessions right away"). The main agent's list is named "AI chats" (the window title, core/chats-listpaint.js) and its
-   * whole header is ONE row: Inbox · Sent · Tags (the same data-chtab taps and counts as the top tabs), Catch me up
-   * (Inbox), then the search icon (the field opens under the row only while searching) and the filter button, whose menu
-   * also holds the sort and Archived chats. No title bar, no Inbox ▾ switcher, no Inbox section row. Off: nothing here
-   * is drawn. */
-  const AI_CHATS = 'wizard/ai-chats';
-  topTabs.ai = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(AI_CHATS); } catch (_) { return false; } };
-  topTabs.aiTitle = 'AI Chats';
-  // On for this list: the switch, and the main agent's own list (never a routed agent's: they keep today's list).
-  topTabs.aiMain = w => topTabs.ai() && sentTabsOn(w);
-  // The row: `n` Inbox's count, `searching` the field is open, `filtered` a filter is set, `sheet` the filter menu is open,
-  // `catchup` Catch me up shows (Inbox, not searching).
-  topTabs.aiRow = function (w, { n = 0, searching = false, filtered = false, sheet = false, catchup = false } = {}) {
-    if (!sentTabsOn(w)) return ''; // only the main agent's own list (never a routed agent's)
-    const cur = sentTab(w), cnt = topCounts(w, n), tools = cur !== 'sent', noTags = tagsHidden(w);
-    const tab = (k, label) => tagsHide(k, `<button type="button" role="tab" class="ch-ttab" data-chtab="${k}" aria-selected="${cur === k}"${cnt[k] ? ` aria-label="${label}, ${cnt[k]}"` : ''}><span>${label}</span>${cnt[k] ? `<i aria-hidden="true">${cnt[k]}</i>` : ''}</button>`, noTags);
-    const hid = on => on ? '' : ' hidden';
-    const tabs = tab('inbox', 'Inbox') + tab('sent', 'Sent') + tab('tags', tagsWord());
-    // The AI chats pill bar (wizard-ux issue 2235) holds the tabs, so this row keeps only Catch me up, search and filter
-    // (no tabs here, so .ch-aic-tabs is not drawn). The menu at the bottom (wizard-ux issue 2247) keeps this row whole.
-    const bt = topTabs.pillOn();
-    return `<div class="ch-top ch-aic${bt ? ' ch-aic-notabs' : ''}" data-morph-key="tbar">${bt ? '' : `<nav class="ch-aic-tabs" data-morph-key="aic-tabs" role="tablist" aria-label="AI Chats">${tabs}</nav>`}`
-      + `<button type="button" class="ch-aic-cu" data-morph-key="aic-cu" data-chtgcatchup aria-label="Catch me up" title="Everything waiting on you across your apps, fresh each time"${hid(catchup)}>${TB_SPARK_SVG}<span>Catch me up</span></button>`
-      + `<button type="button" class="ch-tbar-b ch-aic-b${searching ? ' on' : ''}" data-morph-key="aic-find" data-chtbsearch aria-label="Search chats" aria-pressed="${searching}"${hid(tools)}>${TB_FIND_SVG}</button>`
-      + `<button type="button" class="ch-tbar-b ch-aic-b ch-fbtn${filtered ? ' on' : ''}" data-morph-key="aic-filt" data-chfbtn aria-label="Filter and sort" aria-expanded="${sheet ? 'true' : 'false'}"${hid(tools)}>${TB_FILT_SVG}</button>`
-      + '</div>';
-  };
   /* Menu at the bottom (wizard-ux issues 2220 and 2247, switch wizard/phone-bottom-tabs, off by default; the phone only;
    * Miguel: "It's supposed to be literally the exact same thing just at the bottom"). On, the main agent's list draws its
    * whole top menu, unchanged, as its last rows right above the phone bar (core/chats-listpaint.js botMenu). Human chats
