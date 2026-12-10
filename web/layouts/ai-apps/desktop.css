@@ -1348,3 +1348,42 @@ html[data-shell="desktop"][data-layout="ai-apps"] .pb-layer .ap-scrim { bottom: 
 /* An app the agent built, not saved yet (on for everyone): it runs beside its chat as a preview. */
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-vtpv { flex: none; margin-inline-start: auto; padding: 1px 7px; border: 1px dashed var(--line-2); border-radius: 99px; font-size: var(--wz-text-sm); color: var(--ink-3); }
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-tabs="rail"] .aad-vtpv { display: none; }
+
+/* Now playing (Miguel, 4 Nov 2026; on for everyone, humanitylabs-org/wizard-ux#2665): small bars on the playing app's
+ * icon in the apps column (desktop-keys.js markMedia). Hover: the bars become a pause glyph (paused: play). Paused: the
+ * bars stop, then fade out after a short grace. Colours are the column's own (--aad-* tokens, else the shell's ink). */
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-np {
+  --np-ink: var(--aad-ink, var(--wz-text, var(--ink)));
+  position: absolute; right: -5px; bottom: -5px; z-index: 1; width: 15px; height: 15px; margin: 0; padding: 0; border: 0; box-sizing: border-box;
+  display: grid; place-items: center; border-radius: 5px; cursor: pointer; color: var(--np-ink); font: inherit;
+  background: var(--aad-panel, var(--wz-base, var(--bg)));
+  box-shadow: 0 0 0 1px var(--aad-line, color-mix(in srgb, var(--np-ink) 14%, transparent));
+  animation: np-in 250ms ease;
+}
+/* a slightly larger hit area than the drawn badge, so the bars are easy to catch */
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-np::before { content: ""; position: absolute; inset: -3px; border-radius: 7px; }
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-np:focus-visible { outline: 2px solid var(--wz-accent, var(--np-ink)); outline-offset: 1px; }
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-np > span { grid-area: 1 / 1; display: flex; align-items: flex-end; justify-content: center; gap: 1.5px; width: 9px; height: 8px; }
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-np-b i { display: block; width: 2px; height: 100%; border-radius: 1px; background: currentColor; transform-origin: 50% 100%; transform: scaleY(.4); animation: np-bar 1.2s ease-in-out infinite alternate; }
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-np-b i:nth-child(2) { animation-duration: .9s; animation-delay: -.45s; }
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-np-b i:nth-child(3) { animation-duration: 1.4s; animation-delay: -.8s; }
+/* the glyph under the bars: pause (two bars), or play (a triangle) while paused */
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-np > .aad-np-g { visibility: hidden; gap: 2px; }
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-np-g::before, html[data-shell="desktop"][data-layout="ai-apps"] .aad-np-g::after { content: ""; width: 2.5px; height: 100%; border-radius: 1px; background: currentColor; }
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-vtab[data-media="paused"] .aad-np-g::after { display: none; }
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-vtab[data-media="paused"] .aad-np-g::before { width: 7px; border-radius: 0; clip-path: polygon(10% 0, 100% 50%, 10% 100%); }
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-np:is(:hover, :focus-visible) .aad-np-b { visibility: hidden; }
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-np:is(:hover, :focus-visible) .aad-np-g { visibility: visible; }
+/* paused: the bars stop low and the badge fades out after a short grace (then it takes no clicks) */
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-vtab[data-media="paused"] .aad-np-b i { animation: none; transform: scaleY(.4); }
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-vtab[data-media="paused"] .aad-np { animation: np-gone 250ms ease 4s both; }
+/* while left ⌥ is held the keycap sits on the bars: they hold still */
+html[data-shell="desktop"][data-layout="ai-apps"].key-hints-on .aad-np-b i { animation-play-state: paused; }
+@keyframes np-bar { from { transform: scaleY(.35); } to { transform: scaleY(1); } }
+@keyframes np-in { from { opacity: 0; } }
+@keyframes np-gone { to { opacity: 0; visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) {
+  html[data-shell="desktop"][data-layout="ai-apps"] .aad-np-b i { animation: none; transform: scaleY(.7); }
+  html[data-shell="desktop"][data-layout="ai-apps"] .aad-np { animation: none; }
+  html[data-shell="desktop"][data-layout="ai-apps"] .aad-vtab[data-media="paused"] .aad-np { animation: np-gone 1ms linear 4s both; }
+}

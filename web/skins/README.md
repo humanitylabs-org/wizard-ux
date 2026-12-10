@@ -66,9 +66,9 @@ whichever skin is picked. It starts empty, and empty means the picked skin exact
   pill panel (`.ov.ov-pill` markup); the stylesheet setting it carries the `.ov-pill` rules, as `obsidian/skin.css` does.
 - **Regenerate under replies:** `html[data-skin] { --wos-reply-regenerate: on; }` shows a Regenerate button under
   the last finished reply. Stock skins leave it off; scope the selector to your own palettes so nobody else gets it.
-- **Short answer first:** `--wos-reply-summary: on` makes a reply over 120 words show only the agent's own plain-words
-  ask (its status line, sent by the Agent Service as `wizard_ask`, given a final stop if it lacks one) as one tappable
-  block; tapping it shows the full reply in its place, with Show less and a ⚙ (short-answer length) on top. Choices are
+- **Short answer first:** every reply over 120 words shows only the agent's own plain-words ask (its status line, sent
+  by the Agent Service as `wizard_ask`, given a final stop if it lacks one) in one card (Summary or full reply, on for
+  everyone); Show more swaps it for the full reply, which ends in Show less and a ⚙ (short-answer length). Choices are
   box-wide (`ui-preferences` `replySummary`: start collapsed|expanded, length line|sentences|paragraph = 80/140/300
   characters, which the Agent Service puts in the status rule for new replies). Off by default; Miguel's tweak
   `miguel/reply-summary` turns it on and lists both choices under its switch in Settings › Look.

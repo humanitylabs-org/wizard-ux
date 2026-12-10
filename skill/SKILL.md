@@ -174,20 +174,16 @@ Phone: things only the Android app can do: Wizard Everywhere (floating orb), sid
 
 Settings › Try new features lists unfinished features A to Z, each 'by <author>'. Only on the For testers channel; on For everyone they stay hidden, off. The same switches are in the WizardOS Tracker app (Try it). Choices follow the owner to every device.
 
-- **Calm offline card**: One next step, Check again.
 - **Chat tabs at the bottom**: Phone.
 - **Chats and Messenger as a matched pair**: Both chat apps share one look.
 - **Chats left, Apps right**: Wide.
 - **Chats sized like TG style**: TG sizes and bubbles.
 - **Machines on Home**: Status strip on Home.
 - **Notifications like a Mac**: macOS cards top right; iOS banners.
-- **Now playing**: Playing app's icon: bars; tap pauses.
-- **One-tap Snooze · bottom of Ready**: Snooze parks it at Ready's bottom.
 - **Private first setup**: New installs start private with Tinfoil.
 - **Send and go**: On desktop, sending opens a fresh chat.
 - **Share feature counts**: Shares tried switches, thumbs, an id.
 - **Short answer first**: One-line answer first; tap for all.
-- **Summary or full reply**: Summary card or full reply.
 
 Switches that are ordinary settings or views, not tester switches:
 - **Notifications in Chats**: Alerts, app feeds: yellow threads by app (Open, Done, Snooze, Resolve this), done in Archive. Where: Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone).
@@ -198,6 +194,10 @@ Switches that are ordinary settings or views, not tester switches:
 - **Inbox: the 3 things that matter now**: Hourly ping, urgent only between. Where: Settings › Chats & app screens › Inbox: the 3 things that matter now.
 
 No longer switches (owners and old chats may still name them):
+- **Summary or full reply**: on for all.
+- **Calm offline card**: on for all.
+- **Now playing**: on for all: bars on a playing app's icon; tap pauses.
+- **One-tap Snooze**: on for all: Snooze parks a chat at the bottom of its list.
 - **One app frame**: on for all.
 - **App Store in Apps menu**: on for all.
 - **Search Try new features**: on for all: a search field at the top of that page.

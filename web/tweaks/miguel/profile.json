@@ -5,15 +5,9 @@
   "skin": "obsidian",
   "tweaks": [
     "miguel/send-and-go",
-    "miguel/snooze-someday",
     "miguel/machines-home",
-    "miguel/reply-summary",
-    "miguel/now-playing",
-    "miguel/calm-offline"
+    "miguel/reply-summary"
   ],
   "flags": {},
-  "off": [
-    "miguel/now-playing",
-    "miguel/calm-offline"
-  ]
+  "off": []
 }
