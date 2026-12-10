@@ -36,6 +36,14 @@ wizard-os#650) is not handed off: the main Wizard has no way yet to open an app 
 link keeps its own window and its destination (Codex finding on wizard-ux#2778); only a plain icon tap (no
 `app-path`) hands off. QA: `tests/qa-app-icons-open-wizard.cjs`.
 
+The hand-off is a jump, not a navigation (wizard-ux#2791): for an `iw=1` link `core/deeplink.js` gives the shell's
+`app()` handler a `jump(shown)` that holds `<html data-icon-jump>` until the app is the window in front (0.5 s more,
+so no entrance animation restarts; 3 s at most). While it is set the phone's desk move paints in one frame (the bar tile
+rule, `core/phone-sections.css`) and the desktop's workspaces and windows move without transitions
+(`desktop/desktop.css`); a cold boot at the link starts it as `cold`, which also keeps the screen Wizard was last on
+hidden (`core/base.css`), so the first screen is the app. Plain `?open=` links, tab taps and swipes still animate.
+QA: `tests/qa-icon-handoff-direct.cjs` (every frame of the hand-off).
+
 ## Candidate release boundaries
 
 - Default production package/version/origin remain `ai.wizards.os`, `0.9.12` / 36, `https://wizard.example.ts.net`.

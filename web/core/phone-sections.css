@@ -153,8 +153,9 @@ html:root .ap-panel .ap-spin { width: 22px; height: 22px; box-sizing: border-box
 
 /* A bar tile tap paints its section in the same frame (wizard-ux issue 2336): a desk move made by the tap puts .tab-snap on
  * the device (app-desks.js snapMove), so the track, the Settings panel riding it, the scrim, the desk blur and the
- * background move with no transition. Other sheets (the App selector) and a swipe never carry it and still animate. */
-.device.tab-snap :is(.track, #settings, .scrim, .desk, .desk > *, .nebula) { transition: none !important; }
+ * background move with no transition. Other sheets (the App selector) and a swipe never carry it and still animate.
+ * An app's icon hand-off jumps the same way (wizard-ux issue 2791: html[data-icon-jump], core/deeplink.js). */
+:is(.device.tab-snap, html[data-icon-jump] .device) :is(.track, #settings, .scrim, .desk, .desk > *, .nebula) { transition: none !important; }
 /* One menu on the bar (wizard-ux issue 2232, James, 1 Dec 2026; on for everyone, the switch wizard/slot-menus is gone).
  * The phone only (the desktop shell has its own bar).
  * The Messenger slot, the Apps slot and AI chats open one kind of menu: the Apps menu's panel (core/phone-sections.css

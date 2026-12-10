@@ -65,12 +65,37 @@
       return !!H?.video?.({ url, mime, name, kind: 'video', id });
     } catch (e) { log('video:error'); return false; }
   }
+  /* An app's icon hand-off is a jump, not a navigation (wizard-ux issue 2791, James, 10 Dec 2026: "direct might be
+   * stronger"). While <html data-icon-jump> is set, the shell's slides and window moves paint in one frame (core/base.css),
+   * and on a cold boot at the icon's link ("cold") the screen Wizard was last on stays hidden, so the first screen shown is
+   * the app. The shell says when the app is in front (shown(), asked every frame; 3 s at most). It stays a moment longer
+   * (SETTLE_MS, longer than the shell's own entrance animations: ai-apps' 320 ms, winIn's 380 ms) so none of them starts
+   * over when it goes. */
+  const JUMP_MS = 3000, SETTLE_MS = 500;
+  let jumpT = 0;
+  function jump(shown) {
+    const h = document.documentElement, t = ++jumpT, until = performance.now() + JUMP_MS;
+    if (!h.dataset.iconJump) h.dataset.iconJump = 'warm';
+    const done = () => { if (t === jumpT) delete h.dataset.iconJump; };
+    const tick = () => {
+      if (t !== jumpT) return;
+      let ok = false; try { ok = !!shown(); } catch (_) {}
+      if (ok || performance.now() > until) setTimeout(done, SETTLE_MS);
+      else requestAnimationFrame(tick);
+    };
+    tick();
+  }
+  if (parse(location.href)?.fromIcon) {
+    document.documentElement.dataset.iconJump = 'cold';
+    setTimeout(() => { if (!jumpT) delete document.documentElement.dataset.iconJump; }, 4 * JUMP_MS); // a shell that never took the link
+  }
   // outside: the page's own link (Wizard opened with it, e.g. an Android notification's Open), not a tap inside Wizard.
   function run(d, src, outside = false) {
     if (!d || !H) return false;
     if (d.session) { log('session:' + d.session); H.thread(d.session); }
     else if (d.view) { log('view:' + d.view); H.view(d.view, d.section || '', d.install || ''); }
-    else if (d.open) { log('open:' + d.open); H.app?.(d.open, src || null, outside && !d.fromIcon); }
+    // fromIcon: the hand-off is a jump, not a navigation (wizard-ux issue 2791): the shell passes jump() what shows the app.
+    else if (d.open) { log('open:' + d.open); H.app?.(d.open, src || null, outside && !d.fromIcon, d.fromIcon ? jump : null); }
     else if (d.agent) { log('agent:' + d.agent); H.agent?.(d.agent); }
     if (d.video) playVideo(d.video);
     return true;
