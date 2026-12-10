@@ -43,11 +43,12 @@
   }
 
   // A block added to the reply (wizard-ux#2527): always after everything already in the box, never at the caret.
-  // A draft keeps exactly two empty lines above it (its trailing whitespace evened out); an empty box gets none.
+  // A draft keeps exactly one empty line above it, two line breaks (wizard-ux#2783; its trailing whitespace evened
+  // out); an empty box gets none.
   // The caret ends after the block. Returns { at, text, removed } so an Undo can put back exactly what was there.
   function appendText(field, block) {
     if (!field || !block) return null;
-    const v = field.value, at = v.replace(/\s+$/, '').length, text = (at ? '\n\n\n' : '') + String(block).replace(/\r\n?/g, '\n'), removed = v.slice(at);
+    const v = field.value, at = v.replace(/\s+$/, '').length, text = (at ? '\n\n' : '') + String(block).replace(/\r\n?/g, '\n'), removed = v.slice(at);
     field.setRangeText(text, at, v.length, 'end');
     const n = field.value.length; try { field.setSelectionRange(n, n); } catch (_) {}
     field.dispatchEvent(new ((field.ownerDocument || document).defaultView || window).InputEvent('input', { bubbles: true, inputType: 'insertFromPaste', data: text }));

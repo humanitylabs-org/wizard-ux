@@ -370,7 +370,7 @@
 
   /* ---- Reply shortcuts: write into the reply box, never send (issue 2186) ---- */
   const quoteOf = w => w.split('\n').map(l => (l.trim() ? '> ' + l : '>')).join('\n');
-  // After whatever is already in the box (two empty lines above it), never at the caret (wizard-ux#2527): the host
+  // After whatever is already in the box (one empty line above it, wizard-ux#2783), never at the caret (wizard-ux#2527): the host
   // writes at the end of the reply box itself, so a phone keyboard holding its own caret can't move it.
   function addToReply(wid, block) {
     const u = wid ? host()?.chats?.appendText?.(wid, block) : null;
