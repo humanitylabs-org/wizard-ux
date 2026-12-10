@@ -31,7 +31,7 @@ for (const [name, options, expected] of [
   ['saved Orb (removed)',{saved:state({'miguel/orb-shell':true})},'ai-apps'],
   ['saved AI apps',{saved:state({'miguel/ai-apps':true})},'ai-apps'],
   ['saved Apps (removed)',{saved:state({'miguel/apps-home':true})},'ai-apps'],
-  ['unrelated tweak only',{saved:state({'miguel/snooze-someday':true})},'ai-apps'],
+  ['unrelated tweak only',{saved:state({'miguel/sample-switch':true})},'ai-apps'],
   ['preset only',{saved:{version:1,preset:'miguel',off:{}}},'ai-apps'],
   ['new saved Desks',{choice:'classic'},'classic'],
   ['legacy stored Orb (removed)',{layout:'orb'},'ai-apps'],

@@ -69,12 +69,12 @@ function device(box, { mix = {}, recipe = null, channel = 'latest', defaultsOff 
 const sharedOn = doc => Object.keys(doc?.tweaks || {}).filter(id => doc.tweaks[id].on).sort();
 const mixOn = mix => Object.keys(mix).filter(id => mix[id] === true).sort();
 
-// The tester's old state: shared switches with Send and go plus two more on; the own skin worn here turned Calm offline card
+// The tester's old state: shared switches with Send and go plus two more on; the own skin worn here turned Smart inbox
 // and Reply summary on, Send and go and the built-in default off. Before, the skin decided what it saved a choice for
 // and the owner's other switches ran too (#1529).
 const OLD_MIX = { 'miguel/send-and-go': true, 'wizard/update-bug-reports': true, 'wizard/private-first-setup': true };
-const OLD_RECIPE = { 'miguel/calm-offline': true, 'miguel/reply-summary': true, 'miguel/send-and-go': false, [builtin]: false };
-const RAN_BEFORE = ['miguel/calm-offline', 'miguel/reply-summary', 'wizard/private-first-setup', 'wizard/update-bug-reports'];
+const OLD_RECIPE = { 'wizard/smart-inbox': true, 'miguel/reply-summary': true, 'miguel/send-and-go': false, [builtin]: false };
+const RAN_BEFORE = ['miguel/reply-summary', 'wizard/private-first-setup', 'wizard/smart-inbox', 'wizard/update-bug-reports'];
 
 test('the old switch is gone: not in the catalog, not offered, and its stored value is cleared', async () => {
   assert.ok(!catalog.tweaks.includes(OLD) && !catalog.defaults.includes(OLD));
@@ -96,7 +96,7 @@ test('an old device whose own skin decided comes up running the same features, n
   assert.deepEqual(d.running(), mixOn(mix), 'what runs is the shared switches');
   assert.ok(d.saved().defaultsOff.includes(builtin));
   // Every carried choice went out as an owner switch (look sync shares them), and nothing was written into the skin.
-  assert.deepEqual(d.events.map(e => e.id).sort(), [builtin, 'miguel/calm-offline', 'miguel/reply-summary', 'miguel/send-and-go'].sort());
+  assert.deepEqual(d.events.map(e => e.id).sort(), [builtin, 'wizard/smart-inbox', 'miguel/reply-summary', 'miguel/send-and-go'].sort());
   assert.deepEqual(d.events.find(e => e.id === builtin), { id: builtin, on: false, scope: 'default' });
   assert.equal(d.updates.length, 0); assert.deepEqual({ ...d.own.tweaks }, OLD_RECIPE, 'the skin recipe is left as it was');
   assert.equal(d.saved().recipeCarried, true);
@@ -104,19 +104,19 @@ test('an old device whose own skin decided comes up running the same features, n
 
 test('a flip goes to the shared switches, never into the worn skin', async () => {
   const d = device(null, { mix: OLD_MIX, recipe: OLD_RECIPE }); await d.E.refresh();
-  await d.E.toggle('miguel/snooze-someday');
+  await d.E.toggle('wizard/attention-triage');
   assert.equal(d.updates.length, 0, 'no write into the skin recipe');
-  assert.equal(d.saved().mix['miguel/snooze-someday'], true);
-  assert.deepEqual(d.events.at(-1), { id: 'miguel/snooze-someday', on: true });
-  assert.ok(d.running().includes('miguel/snooze-someday'));
+  assert.equal(d.saved().mix['wizard/attention-triage'], true);
+  assert.deepEqual(d.events.at(-1), { id: 'wizard/attention-triage', on: true });
+  assert.ok(d.running().includes('wizard/attention-triage'));
 });
 
 test('once per device: a newer shared choice is never undone by the old recipe', async () => {
   const d = device(null, { mix: OLD_MIX, recipe: OLD_RECIPE }); await d.E.refresh();
-  await d.E.toggle('miguel/calm-offline'); // a newer shared choice (Settings or the Tracker)
+  await d.E.toggle('wizard/smart-inbox'); // a newer shared choice (Settings or the Tracker)
   await d.E.refresh(); await d.E.refresh();
-  assert.ok(!d.running().includes('miguel/calm-offline'));
-  assert.equal(d.saved().mix['miguel/calm-offline'], undefined);
+  assert.ok(!d.running().includes('wizard/smart-inbox'));
+  assert.equal(d.saved().mix['wizard/smart-inbox'], undefined);
 });
 
 test('no own skin, or one with no choices, carries nothing and changes nothing', async () => {
@@ -140,7 +140,7 @@ test('wearing an old own skin later changes no feature: only the skin worn at th
 test('For everyone: nothing experimental runs, whatever the skin chose', async () => {
   const s = device(null, { mix: OLD_MIX, recipe: OLD_RECIPE, channel: 'stable' }); await s.E.refresh();
   // An owner setting (manifest `setting`) is not experimental: the one the owner chose keeps running (wizard-ux issue 2051).
-  assert.deepEqual(s.running(), mixOn(OLD_MIX).filter(id => s.E.state.tweaks.find(t => t.id === id)?.setting));
+  assert.deepEqual(s.running(), RAN_BEFORE.filter(id => s.E.state.tweaks.find(t => t.id === id)?.setting));
   assert.ok(s.E.state.tweaks.filter(t => !t.builtin && !t.view && !t.setting).every(t => t.on === false && t.locked));
 });
 
@@ -163,13 +163,13 @@ test('two devices: the one with the old skin carries it, the other catches up to
   await mac.E.refresh(); await mac.sync.sync(); await tick();
   const phone = device(box, { mix: OLD_MIX, recipe: OLD_RECIPE });
   await phone.E.refresh(); await tick();
-  // Simultaneous: the phone's carry and the Mac switching Snooze someday on; both read before either writes.
-  await mac.E.toggle('miguel/snooze-someday');
+  // Simultaneous: the phone's carry and the Mac switching Attention triage on; both read before either writes.
+  await mac.E.toggle('wizard/attention-triage');
   await Promise.all([phone.flush(), mac.flush()]);
   await phone.sync.sync(); await mac.sync.sync(); await tick();
   await Promise.all([phone.flush(), mac.flush()]);
   const shared = sharedOn(box.doc());
-  assert.deepEqual(shared, [...RAN_BEFORE, 'miguel/snooze-someday'].sort(), 'both edits kept');
+  assert.deepEqual(shared, [...RAN_BEFORE, 'wizard/attention-triage'].sort(), 'both edits kept');
   assert.equal(box.doc().defaults?.[builtin]?.on, false);
   for (const d of [mac, phone]) { await d.sync.sync(); await tick(); await d.E.whenReady(); }
   for (const [n, d] of Object.entries({ phone, mac })) { assert.deepEqual(d.running(), shared, n); assert.equal(d.builtinOn(), false, n); }

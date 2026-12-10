@@ -30,7 +30,7 @@ for (const channel of ['latest', 'stable']) {
 function settingsHarness(channel) {
   const toggled = [];
   const tweaks = [
-    { id: 'miguel/snooze-someday', name: 'One-tap Snooze', author: 'miguel', on: false },
+    { id: 'miguel/sample-switch', name: 'One-tap Snooze', author: 'miguel', on: false },
     { id: ID, name: 'Tell the team about failed updates', author: 'wizard', area: 'behind-the-scenes', setting: 'about', description: 'When an app or WizardOS update fails, your Wizard files a bug for the team', on: false },
   ].map(t => channel === 'stable' && !t.setting ? { ...t, on: false, locked: true } : t);
   const E = { installedReady: true, installed: async () => [], defaults: async () => ({}),
@@ -56,7 +56,7 @@ const rowOf = html => html.match(/<button[^>]*data-tweak-toggle="wizard\/update-
 
 test('Try new features leaves it out; the other switches stay', () => {
   const tryHtml = settingsHarness('latest').page('try-features');
-  assert.match(tryHtml, /data-tweak-toggle="miguel\/snooze-someday"/);
+  assert.match(tryHtml, /data-tweak-toggle="miguel\/sample-switch"/);
   assert.doesNotMatch(tryHtml, /data-tweak-toggle="wizard\/update-bug-reports"/);
 });
 

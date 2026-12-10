@@ -254,7 +254,7 @@ test('a Needs you reply being read is not counted; it is above only once line an
   };
   assert.deepEqual(marks([at(-300, 2000)]), { up: '', down: '' }, 'line above the header, its long bubble on screen: being read');
   assert.deepEqual(marks([at(-300, 2000, true)]), { up: '', down: '' }, 'a reply card inside its reply counts as that reply');
-  // a hidden summary card (wizard/reply-card-swap, telegram issue 80) counts as its open reply
+  // a hidden summary card (Summary or full reply, telegram issue 80) counts as its open reply
   const open = (top, h) => { const m = { matches: q => q === '.msg', getBoundingClientRect: () => box(top, h) }; m.closest = q => (q === '.msg' ? m : null);
     return { hidden: true, matches: q => q === '.ch-rcard-swap', closest: q => (q === '.msg' ? m : null), getBoundingClientRect: () => box(0, 0) }; };
   assert.deepEqual(marks([open(-300, 2000)]), { up: '', down: '' }, 'hidden card, its open reply on screen');

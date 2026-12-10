@@ -485,11 +485,13 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
     const L = ibModel(), c = ch(w.id), order = L.activitySortOf(chatVars.readyOrder), fx = ibFacts();
     ibDrawn = new Set();
     const g = L.activityGroups(LIVE.workGroups(rows), { needs: actNeeds, unread: actUnread, at: chanAt }, { order, now: Date.now(), inbox: fx, place: window.WizCore.inboxPlace?.() || null });
-    const items = g.ready.map(s => ({ id: s.id, s, at: chanAt(s), needs: actNeeds(s), pin: fx.pin(s) }))
+    // One-tap Snooze (humanitylabs-org/wizard-ux#2665): snoozed chats (g.asleep) stay at the bottom of Inbox, after every sort.
+    const asleep = new Set((g.asleep || []).map(s => s.id));
+    const items = g.ready.filter(s => !asleep.has(s.id)).map(s => ({ id: s.id, s, at: chanAt(s), needs: actNeeds(s), pin: fx.pin(s) }))
       .concat(ibRecs(w, rows).map(r => (ibDrawn.add(r.id), ibKicked.delete(r.id), { id: 'ibrec:' + r.id, r, at: r.updatedAt, needs: true, pin: 0 })))
       .concat((nt?.awake || []).map(v => ({ id: 'notif:' + v.id, n: v, at: noteAt(v), needs: L.notificationRow(v).rank === 1, pin: 0 })));
     const sorted = L.activitySort(items.filter(x => !x.pin), order, { at: x => x.at, needs: x => x.needs });
-    const inbox = items.filter(x => x.pin).sort((a, b) => a.pin - b.pin).concat(sorted);
+    const inbox = items.filter(x => x.pin).sort((a, b) => a.pin - b.pin).concat(sorted, (g.asleep || []).map(s => ({ id: s.id, s, at: chanAt(s), needs: false, pin: 0 })));
     // Attention triage (wizard-ux issue 2195, switch wizard/attention-triage, off): the same rows as one list in the
     // box's rank order, drawn as the top 3, "N more waiting" and the quiet feed (attBody). Null: drawn as today.
     const att = ibAttPlan(w, inbox);

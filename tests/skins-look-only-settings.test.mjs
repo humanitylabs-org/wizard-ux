@@ -21,7 +21,7 @@ function harness({ channel = 'latest', own = false, shell = 'desktop' } = {}) {
     setFamily(id) { this.set(this.lastIn(id)); },
   };
   const tweaks = [
-    { id: 'miguel/snooze-someday', name: 'One-tap Snooze', author: 'miguel', on: false },
+    { id: 'miguel/sample-switch', name: 'One-tap Snooze', author: 'miguel', on: false },
     { id: 'miguel/orb-shell', name: 'Orb', author: 'miguel', view: 'Orb', on: false },
   ];
   const E = { installedReady: true, installed: async () => [], defaults: async () => ({}),
@@ -57,7 +57,7 @@ for (const shell of ['phone', 'desktop']) test(`${shell}: Look is one list of sk
   for (const id of ['nebula', 'grove', 'obsidian', 'obsidian-light', 'sepia']) assert.match(html, new RegExp(`data-skinpick="${id}"`), id);
   assert.doesNotMatch(html, /data-skinpick="landscapes/, 'landscapes are a background, not a colour');
   assert.match(html, /data-skinpick="nebula" aria-pressed="true"/);
-  assert.doesNotMatch(html, /data-try-features|data-tweak-toggle="miguel\/snooze-someday"/, 'no feature switches on Look');
+  assert.doesNotMatch(html, /data-try-features|data-tweak-toggle="miguel\/sample-switch"/, 'no feature switches on Look');
   assert.doesNotMatch(html, /skins-look-only/, 'the old switch is gone');
   assert.match(html, /data-tweak-toggle="miguel\/orb-shell"/, 'views stay with Look');
   assert.match(html, /data-skinimport/, 'skin import stays');
@@ -93,10 +93,10 @@ for (const shell of ['phone', 'desktop']) test(`${shell}: feature switches have 
   h.view.focus('try-features');
   assert.equal(h.view.page, 'try-features');
   const html = h.root.innerHTML;
-  assert.match(html, /data-try-features><div class="st-search tw-search"[^]*data-try-search[^]*<h4>Try new features<\/h4>[^]*data-tweak-toggle="miguel\/snooze-someday"/);
+  assert.match(html, /data-try-features><div class="st-search tw-search"[^]*data-try-search[^]*<h4>Try new features<\/h4>[^]*data-tweak-toggle="miguel\/sample-switch"/);
   assert.doesNotMatch(html, /data-skinpick=/, 'no colours on this page');
-  h.act('try-features', 'data-tweak-toggle', 'miguel/snooze-someday'); await tick();
-  assert.deepEqual(h.toggled, ['miguel/snooze-someday']);
+  h.act('try-features', 'data-tweak-toggle', 'miguel/sample-switch'); await tick();
+  assert.deepEqual(h.toggled, ['miguel/sample-switch']);
   h.view.destroy();
 });
 

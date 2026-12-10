@@ -213,7 +213,7 @@ const finishAct = act => act === 'send-archive' || act === 'send-snooze' || act 
           // Issue 2092: Archive / Snooze in the linked thread steps back to the thread with the link.
           await nap(1500); await page.screenshot({ path: path.join(out, `${stem}-1b-linked.png`) });
           await vis('[data-chact="' + (act === 'send-snooze' ? 'snooze' : 'done') + '"]').click();
-          if (act === 'send-snooze') { await page.waitForSelector('[data-boom-someday]', { timeout: 8000 }); await vis('[data-boom-someday]').click(); }
+          // Snooze is one tap (no picker) since humanitylabs-org/wizard-ux#2665.
         } else if (back === 'auto') { /* Send and go already stepped back to the parent */ }
         else if (back === 'button') await vis('[data-chback]').click();
         else if (phone) await page.goBack(); else await page.keyboard.press('Escape');

@@ -9,7 +9,7 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.skinHostParts = window.WizCore.skinHostParts || {};
-window.WizCore.skinHostParts.tweaks = function ({ fault, guard, inboxThreads, interceptors, isDoc, layoutOf, loadTweaksNow, makeApi, overlays, panelSync, REPLY_LENGTHS, replySummary, safeTweakId, setLayout, skinHostVars, snoozeLast, summaryUsers, tweaks, tweakUrl }) {
+window.WizCore.skinHostParts.tweaks = function ({ fault, guard, inboxThreads, interceptors, isDoc, layoutOf, loadTweaksNow, makeApi, overlays, panelSync, REPLY_LENGTHS, replySummary, safeTweakId, setLayout, skinHostVars, summaryUsers, tweaks, tweakUrl }) {
   // The reply summary went unused during a tweak reload (wizard-os#1323); tweakReloads counts only loadTweaks runs, not
   // the layout's panel holds, so a deferred off is always sent when the last reload ends.
   let summaryOffLater = false, tweakReloads = 0;
@@ -144,12 +144,11 @@ window.WizCore.skinHostParts.tweaks = function ({ fault, guard, inboxThreads, in
         const w = String(words || '').slice(0, 1000), send = opts?.send === true;
         return !!skinHostVars.shell.contextDraft(key, { title: String(item.title || '').slice(0, 300), message: String(item.message || '').slice(0, 4000) }, send ? w : '', send ? '' : w);
       },
-      // Snooze = lowest priority, bottom of Ready (live.js / chats.js read host.snoozeOrder). Released on teardown.
+      // Snooze = lowest priority, bottom of the list: the stock order for everyone since humanitylabs-org/wizard-ux#2665
+      // (host.snoozeOrder is always 'last'). Kept so a package that still asks for it loads; it changes nothing.
       snoozeOrder(order) {
         if (!trusted || a.dead) throw new Error('Trusted navigation required');
         if (order !== 'last') throw new Error('Unknown order');
-        if (snoozeLast.has(a.id)) return;
-        snoozeLast.add(a.id); a.offs.add(() => { if (snoozeLast.delete(a.id)) window.dispatchEvent?.(new Event('wos:prefs')); });
       },
     });
     // A layout+navigation package may borrow the shell's overview renderer/input adapter.
