@@ -57,7 +57,9 @@ window.WizCore.desktopParts.links = function ({ APP, appAt, C, CHATS, closeSetti
       const show = (tries = 50) => { const f = focused(); const sec = f && winEl(f.id)?.querySelector(`.pane-list [data-sec="${section}"]`); if (!sec) { if (tries > 0) setTimeout(() => show(tries - 1), 100); return; } if (!sec.classList.contains('open')) sec.querySelector('[data-sectoggle]')?.click(); winEl(f.id)?.querySelector(`.pane-list [data-sec="${section}"]`)?.scrollIntoView({ block: 'start' }); };
       if (section) show();
     },
-    app(id) {
+    app(id, _src, _outside, jump = null) {
+      // An app's icon handed it over (wizard-ux issue 2791): no window moves until the app is the window in front.
+      jump?.(() => { const want = (APP[id] || findApp(id, true))?.id; return !!want && focused()?.appId === want; });
       const a = APP[id] || (!id.startsWith('agent:') && findApp(id, true)); if (a) return openApp(a);
       // Cold launch: the registered app list may still be loading. The same deep link must work in either shell.
       Promise.resolve(C.appsLoaded?.()).then(() => { const b = APP[id] || (!id.startsWith('agent:') && findApp(id, true)); if (b) openApp(b); });
