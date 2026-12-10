@@ -21,7 +21,7 @@ const CASES = (process.env.QA_CASES || 'setup,reply,newchat,voice,installing,sta
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
 const MEET = 'wizard_' + (now - 120e3) + '_aaaaaaaaaaaa';
-const row = (id, title, over = {}) => ({ id, title, runtime: 'direct', status: 'completed', source: 'wizard-mobile', updated_at: iso(now - 60e3), updatedAt: iso(now - 60e3),
+const row = (id, title, over = {}) => ({ id, title, runtime: 'direct', status: 'completed', source: 'wizard-mobile', updated_at: iso(now - 60e3), updatedAt: iso(now - 60e3), started_at: iso(now - 120e3), startedAt: iso(now - 120e3),
   last_active: (now - 60e3) / 1000, started_at: (now - 120e3) / 1000, message_count: 2, messageCount: 2, archived: false, preview: 'I live on a small Linux box.', ...over });
 const APPS = ok => [['messenger', 'Messenger'], ['calendar', 'Calendar'], ['importer', 'Importer']].map(([id, name]) => ({ id, name, source: 'apps.json', ...(id !== 'importer' || ok ? { url: `/${id}/` } : {}) }));
 const report = { web, cases: [] }, pageRef = {};

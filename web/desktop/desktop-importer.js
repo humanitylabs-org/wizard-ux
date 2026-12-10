@@ -138,8 +138,8 @@ window.WizCore.desktopParts.importer = function ({ APP, C, closeWin, desktopVars
       if (mineChats.length > 1) { log('fresh:history'); return; }
       const first = mineChats[0];
       if (!first) continue;
-      const born = Date.parse(first.created_at || first.createdAt || first.started_at || '') || (Number(first.started_at) * 1000) || 0;
-      if (born && Date.now() - born > 864e5) { log('fresh:old-chat'); return; }
+      const t = first.startedAt ?? first.started_at ?? first.createdAt ?? first.created_at, born = typeof t === 'number' ? (t < 1e12 ? t * 1000 : t) : Date.parse(t || '') || 0;
+      if (!born || Date.now() - born > 864e5) { log('fresh:old-chat'); return; }
       log('fresh:first-chat'); await once({ sessionId: first.id });
       return;
     }
