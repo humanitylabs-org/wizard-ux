@@ -43,6 +43,6 @@ test('the live work line in the open thread says it waits for another chat (what
  assert.match(sb.window.WosWork.html(turn,{...opts,otherChat:true}),/class="wk-l">Waiting for another chat to finish/);
  assert.doesNotMatch(sb.window.WosWork.html(turn,opts),/another chat/,'a reply that started is unchanged');
  assert.match(sb.window.WosWork.html(turn,{...opts,otherChat:true,stopping:true}),/Stopping…/,'Stop still shows Stopping…');
- assert.match(read('web/core/chats-threadpaint.js'),/c\.otherChat = s\?\.queueReason === 'other_chat'/);
- assert.match(read('web/core/chat-power.js'),/otherChat: live && !!c\.otherChat/);
+ // The open thread wires it from the box's row (chats-threadpaint.js -> chat-power.js workHtml): browser proof in
+ // qa/scripts/qa-wait-behind-other-chat.cjs.
 });
