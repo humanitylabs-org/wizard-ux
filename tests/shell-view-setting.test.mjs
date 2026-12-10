@@ -79,7 +79,7 @@ test('desktop: AI apps off = Desks, on again = AI apps; one tweak reload per pic
 });
 
 test('a device that saved Orb or Apps loads cleanly: phone stock, desktop standard view, the rest of the mix untouched', async () => {
-  const saved = views => new Map([[KEY, JSON.stringify({ version: 1, off: {}, preset: 'none', machinesHomeMoved: true, mix: { 'miguel/orb-shell': true, 'miguel/apps-home': true, 'wizard/smart-inbox': true }, ...(views ? { views } : {}) })]]);
+  const saved = views => new Map([[KEY, JSON.stringify({ version: 1, off: {}, preset: 'none', mix: { 'miguel/orb-shell': true, 'miguel/apps-home': true, 'wizard/smart-inbox': true }, ...(views ? { views } : {}) })]]);
   for (const views of [null, { desktop: 'miguel/orb-shell', phone: 'miguel/apps-home' }, { desktop: 'miguel/apps-home', phone: 'miguel/orb-shell' }]) {
     const desk = box({ storage: saved(views) }); await desk.E.refresh();
     assert.equal(desk.E.state.error, ''); assert.equal(desk.E.desktopView, 'ai-apps', JSON.stringify(views));

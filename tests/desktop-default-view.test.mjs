@@ -23,7 +23,7 @@ function boot({ shell = 'desktop', saved, choice, layout, preset, own, deferMani
     fetch:async u=>{ if (deferManifest && u.pathname.endsWith('/manifest.json')) await deferManifest(); return {ok:true,json:async()=>JSON.parse(read('web/'+u.pathname.split('/wizard-os-home/')[1]))}; } });
   return { E:W.WosExperience,H,W,events,store,active:()=>active };
 }
-const state = mix => ({version:1,off:{},preset:'none',mix,defaultsMigrated:true,machinesHomeMoved:true});
+const state = mix => ({version:1,off:{},preset:'none',mix,defaultsMigrated:true});
 for (const [name, options, expected] of [
   ['fresh desktop',{},'ai-apps'],
   ['saved Desks',{saved:state({'miguel/ai-apps':false})},'classic'],
@@ -45,7 +45,7 @@ for (const [name, options, expected] of [
   ['fresh phone',{shell:'phone'},'classic'],
 ]) test(name, async()=>{ const f=boot(options);await f.E.refresh(); assert.equal(f.E.state.error,'');assert.equal(f.H.layout,expected); if(options.shell==='phone') assert.equal(f.store.has('wos.desktop-view.v1'),false); });
 test('standard desktop renderer never loads a personal view tweak; changes and refresh retain explicit Desks',async()=>{
- const f=boot();await f.E.refresh();assert(!f.active().includes('miguel/ai-apps'));assert(!f.active().includes('miguel/machines-home'));
+ const f=boot();await f.E.refresh();assert(!f.active().includes('miguel/ai-apps'));
  const p=f.E.chooseDesktopView('classic');assert.equal(f.H.layout,'classic','paints before awaiting apply');await p;await f.E.refresh();assert.equal(f.H.layout,'classic');
  await f.E.chooseDesktopView('ai-apps');assert.equal(f.H.layout,'ai-apps');assert(!f.active().includes('miguel/ai-apps'));
  await f.E.adopt({});assert.equal(f.H.layout,'ai-apps','shared tweaks cannot reset device shell choice');

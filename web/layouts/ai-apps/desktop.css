@@ -45,9 +45,6 @@ html[data-shell="desktop"][data-layout="ai-apps"] #bar > * > * { pointer-events:
  * bar's notices (update pills) get only the rest and never cover it (wizard-ux issue 2614) */
 html[data-shell="desktop"][data-layout="ai-apps"] #bar > .bar-l { min-width: var(--bar-keep, 0px); }
 html[data-shell="desktop"][data-layout="ai-apps"] #bar :is(#logo, #wsList, #clock, #searchBtn, #micBtn, #status, #settingsBtn, #keysBtn, #generalVoice, #commandBtn, #dictateBtn, .ws-add) { display: none !important; }
-/* the network Home's own bar pieces: its Wizard picker is the workspace switcher here; its machine / network / backup
- * buttons live on the Home this view does not show (its warnings stay in Settings); the AI fuel gauge stays */
-html[data-shell="desktop"][data-layout="ai-apps"] #bar :is(.mh-wiz, .mh-bi, .mh-bar-sep) { display: none !important; }
 /* the desks' Home is the chat here: nothing of the old Home shows while the view moves to it */
 html[data-shell="desktop"][data-layout="ai-apps"] #desktopHome > * { display: none !important; }
 html[data-shell="desktop"][data-layout="ai-apps"] #desktopHome:focus { outline: none; }
@@ -389,8 +386,6 @@ html[data-shell="desktop"][data-layout="ai-apps"] .aad-fuel .mh-g-cells i { widt
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-fuel .mh-g-cells i.on { background: color-mix(in srgb, var(--green, var(--aad-ink)) 78%, var(--aad-ink)); }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-fuel .vw-gauge[data-s="tight"] .mh-g-cells i.on { background: var(--amber, var(--aad-ink)); }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-fuel .vw-gauge[data-s="no"] .mh-g-cells i.on { background: var(--red, var(--aad-ink)); }
-/* round 8 (Miguel): one fuel gauge only, the sidebar foot's; the stock bar's copy (top right) never shows in this view */
-html[data-shell="desktop"][data-layout="ai-apps"] #bar .mh-gauge { display: none !important; }
 
 /* Archive's header a step quieter than Working and Ready (lower opacity text) */
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-sec[data-sec="archive"] > :is(span, .aad-sec-c) { opacity: .85; }   /* round 14: .6 read 3.0:1 on Landscapes Light, 3.7:1 on Obsidian Light */

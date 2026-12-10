@@ -19,11 +19,12 @@ import { coreClashes, coreSources, cssClashes, tweakCss } from './fixtures/switc
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const KEY = 'wos.skin-tweaks.v1';
-const BOTTOM = 'wizard/phone-bottom-tabs', PILL = 'wizard/tabs-stand-in';
+const BOTTOM = 'wizard/bottom-stand-in', PILL = 'wizard/tabs-stand-in';
 // (The other two groups' losers, top tabs, the selected-tab capsule, the TG header and the search icon, were retired on
 // 2 Dec 2026, and the last group's other member, the AI chats pill bar, is on for everyone since 3 Dec 2026 (wizard-ux
 // issue 2235), so today's catalog has no group. The runs below give the real experience.js a synthetic group of two:
-// Chat tabs at the bottom and a stand-in named like the pill bar, whose own id is now cleared from every device.)
+// stand-ins named like Chat tabs at the bottom (dropped, wizard-ux#2665) and the pill bar, whose ids are cleared from
+// every device.)
 const catalog = JSON.parse(read('web/tweaks/catalog.json'));
 const manifest = id => JSON.parse(read(`web/tweaks/${id}/manifest.json`));
 
@@ -72,7 +73,7 @@ test('every clash between two switches is declared as a choice (or reviewed as o
 async function device(mix, { channel = 'latest' } = {}) {
   const f = fixture(), requested = [], events = [];
   f.host.loadTweaks = async ids => { requested.splice(0, requested.length, ...ids); };
-  f.lsMap.set(KEY, JSON.stringify({ version: 1, preset: 'none', off: {}, mix, machinesHomeMoved: true }));
+  f.lsMap.set(KEY, JSON.stringify({ version: 1, preset: 'none', off: {}, mix }));
   f.lsMap.set('wos.channel.v1', channel);
   f.ctx.window.addEventListener = () => {};
   f.ctx.window.dispatchEvent = e => { if (e?.type === 'wos:tweak-choice') events.push([e.detail.id, e.detail.on]); return true; };
@@ -81,12 +82,14 @@ async function device(mix, { channel = 'latest' } = {}) {
   // The synthetic group (see the top): the catalog lists the stand-in and the group, both manifests name it.
   const GROUP = { 'ai-chats-tabs': { name: 'AI chats tabs', hint: 'Where Inbox, Sent and the other tabs sit in AI chats', area: 'chats' } };
   const STAND_IN = { id: PILL, name: 'AI chats pill bar', version: '1.0.0', author: 'wizard', apiVersion: 1, capabilities: ['layout'], area: 'chats', choice: 'ai-chats-tabs', issues: ['humanitylabs-org/wizard-ux#2269'], description: 'A stand-in.' };
+  const STAND_INS = { [PILL]: STAND_IN, [BOTTOM]: { ...STAND_IN, id: BOTTOM, name: 'Chat tabs at the bottom', area: 'phone' } };
   f.ctx.fetch = async url => {
     const p = new URL(url).pathname.replace('/wizard-os-home/', '');
     let body;
-    if (p === 'tweaks/catalog.json') body = { ...catalog, tweaks: [...catalog.tweaks, PILL], choices: GROUP };
-    else if (p === `tweaks/${PILL}/manifest.json`) body = STAND_IN;
-    else { body = JSON.parse(read('web/' + p)); if (p === `tweaks/${BOTTOM}/manifest.json`) body = { ...body, choice: 'ai-chats-tabs' }; }
+    const id = p.replace(/^tweaks\//, '').replace(/\/manifest\.json$/, '');
+    if (p === 'tweaks/catalog.json') body = { ...catalog, tweaks: [...catalog.tweaks, BOTTOM, PILL], choices: GROUP };
+    else if (Object.hasOwn(STAND_INS, id)) body = STAND_INS[id];
+    else body = JSON.parse(read('web/' + p));
     return { ok: true, json: async () => JSON.parse(JSON.stringify(body)) };
   };
   vm.runInNewContext(read('web/core/experience.js'), f.ctx);

@@ -1248,18 +1248,6 @@
       "kind": "read",
       "note": "Conservative path literal census (including static paths). Not requested by these three proofs; refused and collected if reached."
     },
-    "/backup/api/overview": {
-      "status": "catalogued",
-      "source": "web/tweaks/miguel/machines-home/tweak.js",
-      "kind": "read",
-      "examples": [
-        {
-          "method": "GET",
-          "path": "/backup/api/overview"
-        }
-      ],
-      "note": "v11 refusal: explicit synthetic unconfigured backup overview. No upstream or mutation."
-    },
     "/wizard/v1/pages/wizard-share/people.json": {
       "status": "catalogued",
       "source": "web/core/share-sheet.js",

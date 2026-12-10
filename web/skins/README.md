@@ -10,7 +10,7 @@ Trust is defence in depth, **not a JavaScript sandbox**: same-origin code can st
 
 `WosExperience` is the single persistence boundary. No Agent Service owner-profile route exists beside `/wizard/v1/my-skin`, so week one uses `wos.experience.v1` device storage. A future Files route can replace Store. The provisional human label lives in one constant. `Try Miguel’s` follows `tweaks/miguel/profile.json`, keeps overrides keyed by tweak id, and re-reads it on reopen/tab return. `Back to my setup` restores skin/list/overrides in one tap; `Make a copy` forks and stops following. My skin is independent and stays on top. Selecting Miguel's skin alone no longer enables behaviour; try his experience for the complete setup.
 
-Miguel's seven tweaks: switch-row actions, swipe strip, desktop send-and-go (after successful outbox acceptance), model pills, hidden pins, one-tap Snooze (lowest priority, bottom of Ready; host `nav.snoozeOrder`), Home resource bars, Machines on Home (his machines by role, read-only). His existing appearance CSS and palettes stay intact.
+Miguel's seven tweaks: switch-row actions, swipe strip, desktop send-and-go (after successful outbox acceptance), model pills, hidden pins, one-tap Snooze (lowest priority, bottom of Ready; host `nav.snoozeOrder`), Home resource bars (Machines on Home was dropped, wizard-ux#2665). His existing appearance CSS and palettes stay intact.
 
 ## Historical v1 skin API (compatibility only)
 

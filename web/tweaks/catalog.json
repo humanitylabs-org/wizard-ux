@@ -9,7 +9,6 @@
   ],
   "tweaks": [
     "miguel/send-and-go",
-    "miguel/machines-home",
     "miguel/reply-summary",
     "wizard/update-bug-reports",
     "wizard/private-first-setup",
@@ -20,14 +19,11 @@
     "wizard/tg-sizing",
     "wizard/text-size",
     "wizard/matched-chats",
-    "wizard/attention-triage",
-    "wizard/phone-bottom-tabs"
+    "wizard/attention-triage"
   ],
   "defaults": [],
   "promotedDefaults": [],
-  "aliases": {
-    "wizard/machines-home": "miguel/machines-home"
-  },
+  "aliases": {},
   "bundles": {
     "wizard/matched-chats": [
       "wizard/tg-sizing"

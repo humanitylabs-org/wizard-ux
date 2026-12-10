@@ -13,7 +13,7 @@ const MIX = { 'wizard/two-sidebars': true, 'wizard/smart-inbox': true, 'wizard/u
 
 function box({ recipe }) {
   const storage = new Map([['wos.skin', 'obsidian'], ['wos.channel.v1', 'latest'],
-    ['wos.skin-tweaks.v1', JSON.stringify({ version: 1, off: {}, preset: 'none', mix: MIX, machinesHomeMoved: true })]]);
+    ['wos.skin-tweaks.v1', JSON.stringify({ version: 1, off: {}, preset: 'none', mix: MIX })]]);
   const updates = []; let active = [];
   const own = recipe ? { id: 'files:Test', name: 'Test', base: 'obsidian', tweaks: { ...recipe } } : null;
   const window = {

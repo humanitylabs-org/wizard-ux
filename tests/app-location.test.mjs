@@ -191,7 +191,7 @@ test('the switch is gone, and a saved on/off for it is cleared from the device a
   assert.equal(existsSync(new URL('../web/tweaks/wizard/app-location', import.meta.url)), false);
   assert.ok(!Object.values(JSON.parse(read('skill/help.json'))).some(g => g && typeof g === 'object' && Object.hasOwn(g, GONE_SWITCH)));
   const storage = new Map([['wos.skin', 'obsidian'], ['wos.channel.v1', 'latest'],
-    ['wos.skin-tweaks.v1', JSON.stringify({ version: 1, off: {}, preset: 'none', mix: { [GONE_SWITCH]: true, 'miguel/send-and-go': true }, defaultsMigrated: true, machinesHomeMoved: true, miguelLayoutMoved: true })]]);
+    ['wos.skin-tweaks.v1', JSON.stringify({ version: 1, off: {}, preset: 'none', mix: { [GONE_SWITCH]: true, 'miguel/send-and-go': true }, defaultsMigrated: true, miguelLayoutMoved: true })]]);
   let active = [];
   const window = { WosSkin: { current: 'obsidian', families: [], familyOf: () => 'mizel' }, WosSkinHost: { personalState: { ready: false }, get tweakState() { return active; }, loadTweaks: async ids => { active = ids; } },
     addEventListener() {}, dispatchEvent() {} };

@@ -37,14 +37,14 @@ const read = p => withShellParts(withWebParts(readFileSync(new URL(p, root), 'ut
 const settle = () => new Promise(r => setTimeout(r, 15));
 const noComments = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
 // A desktop AI apps view mounted on a stage with the main Chats desk (desk 1: one window, a thread inside) and an app
-// desk (Money, desk 4: one window with its own title bar), plus the shell's #bar with its fuel gauge; the html wears
+// desk (Money, desk 4: one window with its own title bar), plus the shell's #bar; the html wears
 // the desktop layout so desktop.css can be asked what wins on what the real view drew (wizard-ux issue 1674).
 const DESK_CSS = [parseCss(readFileSync(new URL('web/layouts/ai-apps/desktop.css', root), 'utf8'))];   // parsed once
 const node = (tag, cls, parent) => { const n = new El(tag); if (cls) n.className = cls; parent?.append(n); return n; };
 async function panelDesk({ wins = 1, before } = {}) {
   const d = deskWorld(), { w } = d, guides = [];
   w.api.keys.guide = (fn, opts) => { guides.push([fn, opts]); return () => {}; };
-  const bar = node('div', ''), gauge = node('span', 'mh-gauge', bar); bar.id = 'bar';
+  const bar = node('div', ''); bar.id = 'bar';
   const stage = node('div', ''); stage.id = 'stage';
   const chatDesk = node('div', 'wsp', stage), chatWin = node('div', 'win', chatDesk), wbody = node('div', 'wbody', chatWin), dchats = node('div', 'dchats', wbody);
   const paneMain = node('div', 'pane-main', dchats), thread = node('div', 'ch-thread', paneMain), msgs = node('div', 'ch-msgs', thread);
@@ -57,7 +57,7 @@ async function panelDesk({ wins = 1, before } = {}) {
   const go = route => { w.st.route = { home: false, thread: null, ...route }; w.emit('route', w.st.route); w.run(); };
   const style = (n, opts) => { assert.ok(n, 'drawn'); const c = cascade(n, DESK_CSS, opts); return k => c[k]?.value ?? ''; };
   const important = (n, k) => !!cascade(n, DESK_CSS)[k]?.important;
-  return { ...d, off, guides, go, style, important, bar, gauge, stage, chatDesk, chatWin, wbody, dchats, paneMain, thread, msgs, appDesk, appWins };
+  return { ...d, off, guides, go, style, important, bar, stage, chatDesk, chatWin, wbody, dchats, paneMain, thread, msgs, appDesk, appWins };
 }
 
 test('packaging: AI apps is a view built into the shell (wizard-ux issue 1352), desktop only, never a tweak package', async () => {
@@ -1058,7 +1058,6 @@ test('round 7 + 15 desktop: the app panel and the docked chat are back (Arc), ca
   const p = await panelDesk(), { w, style } = p, H = w.html.dataset;
   assert.equal(w.q('.aad-strip'), null, 'round 15: no tab strip'); assert.equal(w.q('.aad-tplus'), null, 'no New tab +');
   assert.ok(w.q('.aad-pload'), 'the app panel\'s loading placeholder is drawn'); assert.equal(w.q('.aad-pload').hidden, true, 'hidden until an app loads');
-  assert.equal(style(p.gauge)('display'), 'none', 'round 8: one fuel gauge, the sidebar foot\'s (the bar\'s is hidden)'); assert.ok(p.important(p.gauge, 'display'));
   assert.ok(w.q('.aad-sh .aad-fuel'), 'the gauge in the sidebar header (wizard-ux issue 2235)');
   const orb = () => style(w.q('.aad-orb'))('left');
   // an app in front: the panel on the right; its width is what the orb centres against
@@ -1248,17 +1247,8 @@ test('round 7 phone: the drawer header is the switcher, cog · gauge · +, talli
   const { stateOf, stateGroups, gaugeInto } = await import(new URL('web/layouts/ai-apps/parts.js', root).href);
   assert.equal(stateOf({ state: 'check' }), 'check'); assert.equal(stateOf({ needs: true }), 'needs'); assert.equal(stateOf({ note: true }), 'fyi'); assert.equal(stateOf({ state: 'odd' }), 'none');
   assert.deepEqual(stateGroups([{ id: 'a', state: 'done' }, { id: 'b', state: 'needs' }, { id: 'c' }]).map(g => g.state + ':' + g.rows.map(r => r.id)), ['needs:b', 'done:a', 'none:c']);
-  // the gauge copy follows the live one and opens Settings › AI
-  const src = new El('button'); src.className = 'mh-gauge'; src.setAttribute('data-s', 'ok'); src.setAttribute('aria-label', 'AI fuel: 60% left'); src.setAttribute('data-go', 'ai');
-  src.cloneNode = () => { const c = new El('button'); c.className = src.className; c.attrs = { ...src.attrs }; return c; };
-  w.device.append(src);
-  const box = new El('div'); box.setAttribute('data-fuel-copy', ''); w.device.append(box); let opened = 0;
-  const sig = gaugeInto(w.doc, box, '', () => opened++);
-  assert.ok(sig && !box.hidden && box.children[0].classList.contains('vw-gauge') && box.children[0].getAttribute('data-go') === null);
-  box.children[0].dispatchEvent(new FakePointerEvent('click')); assert.equal(opened, 1);
-  assert.equal(gaugeInto(w.doc, box, sig, () => {}), sig, 'unchanged: no repaint');
   {
-    // 4 Nov 2026: with the network Home off (no live gauge) the view draws its own from the AI usage feed, Resources on a click
+    // The view draws its own gauge from the AI usage feed (4 Nov 2026); a click opens Resources (AI usage)
     const { fuelOf } = await import(new URL('web/layouts/ai-apps/parts.js', root).href);
     const now = new Date().toISOString(), feed = { ai: { providers: [
       { id: 'claude:a', provider: 'claude', providerName: 'Claude', fetchedAt: now, limits: [{ label: 'Weekly', remainingPercent: 62 }, { label: '5 hours', remainingPercent: 90 }] },
@@ -1267,7 +1257,10 @@ test('round 7 phone: the drawer header is the switcher, cog · gauge · +, talli
     assert.deepEqual(fuelOf(feed, 'anthropic'), { left: 62, names: ['Claude'], old: false }, 'the default model\'s accounts, weekly limit');
     assert.equal(fuelOf(feed, '').left, 41, 'no default: every plan account');
     assert.equal(fuelOf({ ai: { providers: [] } }, 'claude'), null);
-    src.remove?.(); w.device.children = w.device.children.filter(n => n !== src);
+    // a stray .mh-gauge elsewhere on the page is never copied (the network Home that drew one is gone, wizard-ux#2665)
+    const stray = new El('button'); stray.className = 'mh-gauge'; stray.setAttribute('data-s', 'ok'); w.device.append(stray);
+    assert.equal(gaugeInto(w.doc, new El('div'), '', () => {}), '', 'no feed: nothing drawn');
+    stray.remove?.(); w.device.children = w.device.children.filter(n => n !== stray);
     const box2 = new El('div'); w.device.append(box2); const pages = [];
     const sig2 = gaugeInto(w.doc, box2, '', pg => pages.push(pg), () => fuelOf(feed, 'claude'));
     assert.ok(sig2.startsWith('own|62') && !box2.hidden && box2.children[0].classList.contains('vw-gauge'));

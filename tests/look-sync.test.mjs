@@ -188,9 +188,9 @@ test('Mac/PWA race: a device syncing first with a few tweaks does not beat the b
   await mac.sync.sync(); // the Mac happened to load first: its few become seeds
   let t = 1000; const clock = () => ++t;
   mac.toggle('miguel/send-and-go', true); await mac.flush(); // and he switched one more on there (a real change)
-  const pwa = device(box, { mix: { 'miguel/layout': true, 'miguel/swipe-strip': true, 'miguel/machines-home': true }, skin: 'obsidian', clock });
+  const pwa = device(box, { mix: { 'miguel/layout': true, 'miguel/swipe-strip': true, 'miguel/other-switch': true }, skin: 'obsidian', clock });
   await pwa.sync.sync();
-  assert.deepEqual(on(box.doc()), ['miguel/layout', 'miguel/machines-home', 'miguel/send-and-go', 'miguel/swipe-strip']);
+  assert.deepEqual(on(box.doc()), ['miguel/layout', 'miguel/other-switch', 'miguel/send-and-go', 'miguel/swipe-strip']);
   await mac.sync.sync(); assert.deepEqual(mac.on(), on(box.doc()), 'the Mac follows');
   // Once synced, a device never replaces the box set again, bigger or not.
   const before = box.text; await pwa.sync.sync(); assert.equal(box.text, before);
@@ -325,7 +325,7 @@ test('a malformed box file never breaks the shell: unknown fields and bad ids ar
 // (first-frame paint on the next load) and raises nothing, so it is never echoed back as a new choice.
 test('experience.js: switches raise wos:tweak-choice, adopt() wears the shared set and caches it', async () => {
   const events = []; let active = [];
-  const storage = new Map([['wos.skin-tweaks.v1', JSON.stringify({ version: 1, off: {}, preset: 'none', mix: {}, defaultsMigrated: true, machinesHomeMoved: true })]]);
+  const storage = new Map([['wos.skin-tweaks.v1', JSON.stringify({ version: 1, off: {}, preset: 'none', mix: {}, defaultsMigrated: true })]]);
   const window = { WosSkin: { current: 'nebula', families: [], familyOf: () => 'wizard' },
     WosSkinHost: { personalState: { ready: false }, get tweakState() { return active; }, layout: 'classic', setLayout() {}, loadTweaks: async ids => { active = ids; } },
     addEventListener() {}, dispatchEvent: e => { if (e.type === 'wos:tweak-choice') events.push(e.detail); } };
@@ -344,8 +344,8 @@ test('experience.js: switches raise wos:tweak-choice, adopt() wears the shared s
   assert.ok(active.includes('miguel/send-and-go') && !active.includes('wizard/smart-inbox'));
 });
 
-// Live QA found it: a fresh device (Mac app) adopting Miguel's set ran its one-time machines-home migration and
-// showed a tweak the shared set doesn't have. The adopted set is complete: every catalog tweak is on or off.
+// Live QA found it: a fresh device (Mac app) adopting Miguel's set ran a one-time migration (the since-removed
+// Machines on Home move) and showed a tweak the shared set doesn't have. The adopted set is complete: every catalog tweak is on or off.
 test('experience.js: a fresh device adopting the shared set never adds its own one-time migrations to it', async () => {
   let active = [];
   const storage = new Map();
@@ -359,7 +359,6 @@ test('experience.js: a fresh device adopting the shared set never adds its own o
   await E.adopt({ 'wizard/smart-inbox': true, 'miguel/send-and-go': true });
   const defaults = builtinDefaults(JSON.parse(read('web/tweaks/catalog.json')));
   assert.deepEqual([...active].sort(), ['wizard/smart-inbox', 'miguel/send-and-go', ...defaults].sort());
-  assert.ok(!active.includes('miguel/machines-home'), 'no migration adds to the shared set');
 });
 
 test('both shells load look sync after experience.js; it lives in the owner\'s Files via the Pages file API', () => {

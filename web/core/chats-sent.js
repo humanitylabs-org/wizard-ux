@@ -122,20 +122,6 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
    * tabs off: nothing changes. */
   const INBOX_ONCE = 'wizard/inbox-once';
   topTabs.once = () => { try { return topTabsOn() && (document.documentElement.dataset.tweaks || '').split(' ').includes(INBOX_ONCE); } catch (_) { return false; } };
-  /* Menu at the bottom (wizard-ux issues 2220 and 2247, switch wizard/phone-bottom-tabs, off by default; the phone only;
-   * Miguel: "It's supposed to be literally the exact same thing just at the bottom"). On, the main agent's list draws its
-   * whole top menu, unchanged, as its last rows right above the phone bar (core/chats-listpaint.js botMenu). Human chats
-   * (wizard-messenger) follows the same switch. Off, or on the desktop shell: nothing changes. */
-  const BOTTOM_TABS = 'wizard/phone-bottom-tabs';
-  topTabs.bottomOn = () => { try { const r = document.documentElement; return r.dataset.shell !== 'desktop' && (r.dataset.tweaks || '').split(' ').includes(BOTTOM_TABS); } catch (_) { return false; } };
-  // After each paint: the New chat button and the jump pill float over the moved menu, however tall it is (a second row
-  // of top tabs, the open search field), so tweak.css lifts them by --ch-menu-bottom-h.
-  topTabs.bottomLift = el => {
-    const list = el?.querySelector?.(':scope > .ch-list.ch-menu-bottom'), menu = list?.querySelector(':scope > [data-morph-key="tbar"]');
-    if (!menu) return;
-    const h = Math.max(0, Math.round(list.getBoundingClientRect().bottom - menu.getBoundingClientRect().top));
-    if (list.style.getPropertyValue('--ch-menu-bottom-h') !== h + 'px') list.style.setProperty('--ch-menu-bottom-h', h + 'px');
-  };
   /* AI chats pill bar (wizard-ux issue 2235, on for everyone since its switch wizard/ai-chats-pill-bar went; James, 1 Dec
    * 2026: switching Inbox and Sent "must be reachable with the thumb of the hand holding the phone ... if there's no
    * visible tabs, then the swipe gesture exists but isn't intuitive"). The main agent's Inbox, Sent and Archived draw

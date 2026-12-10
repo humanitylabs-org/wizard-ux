@@ -5,7 +5,6 @@
   "skin": "obsidian",
   "tweaks": [
     "miguel/send-and-go",
-    "miguel/machines-home",
     "miguel/reply-summary"
   ],
   "flags": {},

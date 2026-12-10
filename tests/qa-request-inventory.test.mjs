@@ -140,7 +140,7 @@ test('the census finds request targets outside any known API prefix', () => {
  const found = scan(root);
  assert.ok(found.has('/mizel-live/orb-events'), 'orb-handoff endpoint must be discovered');
  assert.ok(inventory.paths['/mizel-live/orb-events']);
- for (const p of ['/wizard-os-home/ux-version.txt', '/backup/api/overview']) {
+ for (const p of ['/wizard-os-home/ux-version.txt']) {
   assert.ok(found.has(p), p + ' discovered from production request construction');
   assert.equal(inventory.paths[p]?.status, 'catalogued');
  }
