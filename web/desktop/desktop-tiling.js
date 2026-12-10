@@ -9,7 +9,7 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.desktopParts = window.WizCore.desktopParts || {};
-window.WizCore.desktopParts.tiling = function ({ $, $$, barHtml, C, canLeave, CHATS, desktopVars, esc, findWin, focused, focusInside, freshDesk, HUD_DEF, HUD_GAP, HUD_MIN, hudHasFocus, hudLayerEl, ico, listWin, mainChats, MOD, mountWin, newWin, noteSpot, panelAppW, panelChat, panelDeskApp, panelDeskRep, panelHas, panelListW, panelParkedW, panelReps, panelSlot, panelWin, panelWins, rememberClosed, removeWin, render, save, splitOf, stage, store, syncChatsPane, threadShown, toast, toggleMono, twinOn, uid, winEl, winTitle, wsEl, wsOf }) {
+window.WizCore.desktopParts.tiling = function ({ $, $$, barHtml, C, canLeave, CHATS, desktopVars, esc, findWin, focused, focusInside, freshDesk, HUD_DEF, HUD_GAP, HUD_MIN, hudHasFocus, hudLayerEl, ico, listWin, mainChats, MOD, mountWin, newWin, noteSpot, panelAppW, panelChat, panelDeskApp, panelDeskRep, panelHas, panelListW, panelParkedW, panelReps, panelSlot, panelWin, panelWins, rememberClosed, removeWin, render, save, splitOf, stage, store, syncChatsPane, threadShown, toast, toggleMono, uid, winEl, winTitle, wsEl, wsOf }) {
   let closePalette, goWs, log, paintBar; // late-bound: desktop.js declares these after the call, see bindLate
   /* Tiling: capped windows form a centered group; 2 split; 3+ = master + stack.
    * Host-window fullscreen keeps this readable width; explicit monocle remains immersive. */
@@ -36,14 +36,7 @@ window.WizCore.desktopParts.tiling = function ({ $, $$, barHtml, C, canLeave, CH
     desktopVars.ws.forEach((dk, i) => { if (sizes[i]) tile(dk, ...sizes[i], maxWidth); });
   }
   function tile(desk, W_, H_, full, maxWidth) {
-    // The Chats + Messenger view (wizard-ux issue 2119): the main Chats lives in its left column, so a desk's own main
-    // Chats window steps aside (kept on the desk, back as it was in Desks) and the apps share the room between.
-    // The Messenger slot app steps aside too, into the right column.
-    const aside = typeof twinOn === 'function' && twinOn() ? desk.wins.filter(id => typeof desktopVars.twinAside === 'function' ? desktopVars.twinAside(id) : mainChats(desktopVars.W[id])) : [];
-    for (const id of aside) winEl(id)?.classList.add('gone');
-    const rest = desk.wins.filter(id => !aside.includes(id));
-    // (a full-screen desk whose front window was that Chats shows the next one)
-    const d = aside.length ? { ...desk, wins: rest, focus: rest.includes(desk.focus) ? desk.focus : rest[0] ?? null } : desk;
+    const d = desk;
     const g = full ? 0 : 8, n = d.wins.length;
     const rects = {};
     // Columns on request: a window that sets `share` (Video Editor's video + Feedback pair) lays the desktop out as

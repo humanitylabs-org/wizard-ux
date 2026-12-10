@@ -12,5 +12,6 @@
     "humanitylabs-org/wizard-ux#1692"
   ],
   "filed_by": "Miguel",
-  "description": "On the AI apps desktop, the layout of the narrower window at every window width: one thing in front (an app across the main area, or Chats with its list beside the chat) and the phone's bar at the bottom (Home, Chats, the orb, Messenger and Apps), instead of the side panels. Below 1100 px nothing changes."
+  "description": "On the AI apps desktop, the layout of the narrower window at every window width: one thing in front (an app across the main area, or Chats with its list beside the chat) and the phone's bar at the bottom (Home, Chats, the orb, Messenger and Apps), instead of the side panels. Below 1100 px nothing changes.",
+  "setting": "appearance"
 }

@@ -9,7 +9,7 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.desktopParts = window.WizCore.desktopParts || {};
-window.WizCore.desktopParts.steps = function ({ $, $$, ago, APP, appOf, APPS, C, canLeave, CHATS, closeWin, desktopHost, desktopVars, dictate, emoOf, esc, focused, focusInside, focusWin, freshDesk, hudClose, hudDock, hudOn, ico, layout, listRows, listWin, LIVE, MOD, mountWin, moveWin, openApp, openChatsList, openThread, OUTBOX, panelBack, panelClose, panelWins, removeWin, render, save, stage, store, syncChatsPane, talk, toast, toggleMono, winEl, winTitle, wsEl, twin, twinShown }) {
+window.WizCore.desktopParts.steps = function ({ $, $$, ago, APP, appOf, APPS, C, canLeave, CHATS, closeWin, desktopHost, desktopVars, dictate, emoOf, esc, focused, focusInside, focusWin, freshDesk, hudClose, hudDock, hudOn, ico, layout, listRows, listWin, LIVE, MOD, mountWin, moveWin, openApp, openChatsList, openThread, OUTBOX, panelBack, panelClose, panelWins, removeWin, render, save, stage, store, syncChatsPane, talk, toast, toggleMono, winEl, winTitle, wsEl }) {
   let closePalette, closeSettings, closeUsage, LINKS, log, openPalette, openPicker, openSettings, paintUsage, parkSettings, settingsOver, toggleKeys, unparkSettings, usageEl; // late-bound: desktop.js declares these after the call, see bindLate
   // ⌥[ / ⌥]: one step left or right along the bar, no wrapping (Miguel, 27 Oct 2026). Left of desktop 1 is Home;
   // nothing is left of Home and nothing right of the last desktop.
@@ -40,15 +40,7 @@ window.WizCore.desktopParts.steps = function ({ $, $$, ago, APP, appOf, APPS, C,
     $$('.pane-list .ch-row.kbd', el).forEach(x => x.classList.remove('kbd')); row.classList.add('kbd');
     row.focus({ preventScroll: true }); row.scrollIntoView({ block: 'nearest' }); return true;
   }
-  // The Chats + Messenger columns are stops too, by where they sit on screen: the AI chats column first, this desk's
-  // windows, then the human chats column.
-  const colStop = side => { const id = twin[side], el = id && winEl(id); return el && twinShown(id) && !el.hidden && (!twin.full || twin.full === side) ? id : null; };
-  function deskStops(cols = true) {
-    if (cols) {
-      const l = colStop('left'), r = colStop('right'), side = id => twoSides(desktopVars.W[id]) ? [[id, 'list'], [id, 'thread']] : [[id, '']];
-      const mid = twin.full ? [] : deskStops(false);
-      return [...(l ? side(l) : []), ...mid, ...(r ? side(r) : [])];
-    }
+  function deskStops() {
     const d = desktopVars.ws[desktopVars.cur]; if (desktopVars.homeOpen || !d) return [];
     const mid = id => { const r = winEl(id).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
     const ids = d.mono ? d.wins.filter(id => winEl(id)) // full screen: the others are hidden; keep the tiling order
@@ -69,12 +61,11 @@ window.WizCore.desktopParts.steps = function ({ $, $$, ago, APP, appOf, APPS, C,
   }
   function stepWin(dir) {
     if (globalThis.WosSkinHost?.panelMode) return false; // no desks while a layout holds the panel
-    // (the Chats + Messenger columns stay on screen over Home too)
     const st = nextStop(dir); if (st) return goStop(st);
     const from = desktopVars.ws[desktopVars.cur], wasHome = desktopVars.homeOpen; stepDesk(dir); // by desk, not index: leaving an empty desk prunes it
     if (desktopVars.homeOpen || (desktopVars.ws[desktopVars.cur] === from && !wasHome)) return;
-    // Arriving on a desk lands on its own windows (a column is the same on every desk).
-    const stops = deskStops(false); if (stops.length) goStop(stops[dir > 0 ? 0 : stops.length - 1]);
+    // Arriving on a desk lands on its own windows.
+    const stops = deskStops(); if (stops.length) goStop(stops[dir > 0 ? 0 : stops.length - 1]);
   }
   function goWs(i, { from } = {}) {
     if (globalThis.WosSkinHost?.panelMode) return; // no desks while a layout holds the panel
@@ -306,7 +297,7 @@ window.WizCore.desktopParts.steps = function ({ $, $$, ago, APP, appOf, APPS, C,
       const cid = e.target.closest('[data-chats]')?.dataset.chats; if (cid && CHATS.click(e, cid)) { syncChatsPane(id); return; }
     }
   });
-  stage.addEventListener('dblclick', e => { if (e.target.closest('.wbar') && !e.target.closest('[data-wact]') && !e.target.closest('.win.hud, .win.twin')) toggleMono(); });
+  stage.addEventListener('dblclick', e => { if (e.target.closest('.wbar') && !e.target.closest('[data-wact]') && !e.target.closest('.win.hud')) toggleMono(); });
   CHATS.bind(stage);
   // List pane search lives on the ::list window; keep thread selection painted after it re-renders.
   stage.addEventListener('input', e => { if (e.target.matches('[data-chsearch]')) { const id = e.target.closest('.win')?.dataset.win; if (id) syncChatsPane(id); } });

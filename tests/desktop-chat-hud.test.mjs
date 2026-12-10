@@ -64,7 +64,7 @@ test('Chats windows get a float button beside ✕; other windows do not', () => 
 test('the HUD window lives outside the desks: never pruned at boot, never synced, never tiled', () => {
   // boot prune
   const W = { c1: {}, gone: {}, h: {} };
-  vm.runInNewContext(lineOf('if (id !== hud?.id && !twinHas(id) && !ws.some(d => d.wins.includes(id))) delete W[id];'), { W, hud: { id: 'h' }, twinHas: () => false, ws: [{ wins: ['c1'] }], Object });
+  vm.runInNewContext(lineOf('if (id !== hud?.id && !ws.some(d => d.wins.includes(id))) delete W[id];'), { W, hud: { id: 'h' }, ws: [{ wins: ['c1'] }], Object });
   assert.deepEqual(Object.keys(W), ['c1', 'h']);
   // save keeps it; sync reads desk windows only
   const saved = new Map();
@@ -91,11 +91,11 @@ test('render keeps the HUD above every desk and Home; the open HUD counts as vis
     hudMount: () => order.push('hud'), queueMicrotask: () => {} });
   R.render();
   assert.deepEqual(order, ['mount:a1', 'mount:a2', 'hud'], 'mounted after the desks');
-  const visible = (homeOpen, hud) => vm.runInNewContext(`({ ${lineOf('visible: () => [...(homeOpen ? [] : ws[cur].wins)').trim().replace(/,$/, '')} }).visible()`, { homeOpen, hud, twin: {}, twinShown: () => false, ws: [{ wins: ['a1'] }], cur: 0, globalThis: {}, shownBeside: () => [] });
+  const visible = (homeOpen, hud) => vm.runInNewContext(`({ ${lineOf('visible: () => [...(homeOpen ? [] : ws[cur].wins)').trim().replace(/,$/, '')} }).visible()`, { homeOpen, hud, ws: [{ wins: ['a1'] }], cur: 0, globalThis: {}, shownBeside: () => [] });
   assert.equal(JSON.stringify(visible(false, { id: 'h', open: true })), '["a1","h"]'); assert.equal(JSON.stringify(visible(true, { id: 'h', open: true })), '["h"]', 'over Home too');
   assert.equal(JSON.stringify(visible(false, { id: 'h', open: false })), '["a1"]');
   let tick = null; const loaded = [];
-  vm.runInNewContext(lineOf("const pollOpen = () => { if (document.hidden) return; for (const id of [...ws[cur].wins").trim() + '\n' + lineOf('setInterval(pollOpen, 4000)').trim(), { globalThis: {}, setInterval: f => { tick = f; }, document: { hidden: false }, ws: [{ wins: [] }], cur: 0, hud: { id: 'h', open: true }, twin: {}, twinShown: () => false, W: { h: { app: 'chats', thread: 't1' } }, CHATS: { isHosted: () => false, loadThread: w => loaded.push(w.thread) } });
+  vm.runInNewContext(lineOf("const pollOpen = () => { if (document.hidden) return; for (const id of [...ws[cur].wins").trim() + '\n' + lineOf('setInterval(pollOpen, 4000)').trim(), { globalThis: {}, setInterval: f => { tick = f; }, document: { hidden: false }, ws: [{ wins: [] }], cur: 0, hud: { id: 'h', open: true }, W: { h: { app: 'chats', thread: 't1' } }, CHATS: { isHosted: () => false, loadThread: w => loaded.push(w.thread) } });
   tick(); assert.deepEqual(loaded, ['t1'], 'the open HUD keeps polling');
   const d = createDocument(); d.body.innerHTML = '<div class="hud-layer"></div>';
   const c = cascade(d.querySelector('.hud-layer'), css);
@@ -112,12 +112,12 @@ test('two controls only: float over every desk, and back to desktop 1 (Miguel: n
 
 test('keys, voice and chat actions follow the keyboard into the HUD; desk routes never reuse it (Codex P1/P2)', () => {
   // (with no desks — a layout holding the panel — the panel's one window is the one in front)
-  const front = (hasFocus, extra = {}) => vm.runInNewContext(`(() => { ${lineOf('const focusedDesk = () => hudHasFocus()')}\n return focusedDesk(); })()`,
+  const front = (hasFocus, extra = {}) => vm.runInNewContext(`(() => { ${lineOf('const focused = () => hudHasFocus()')}\n return focused(); })()`,
     { hudHasFocus: () => hasFocus, hud: { id: 'h' }, W: { h: { id: 'h' }, a1: { id: 'a1' } }, globalThis: {}, homeOpen: false, ws: [{ focus: 'a1' }], cur: 0, panelWin: () => null, ...extra });
   assert.equal(front(true).id, 'h'); assert.equal(front(false).id, 'a1'); assert.equal(front(false, { homeOpen: true }), null);
   const run = (marker, id) => { const c = runRecording(`${block(js, marker)}\nthis.f = ${/function (\w+)/.exec(marker)[1]};`, { hud: { id: 'h' }, canLeave: () => true, globalThis: {} }); c.f(id); return c.calls.map(x => x[0]); };
   assert.deepEqual(run('function closeWin(id, internal = false) {', 'h'), ['hudClose']);
-  assert.deepEqual(run('function focusWin(id, { scroll = true, frame = false } = {}) {', 'h'), ['hudFocus']);
+  assert.deepEqual(run('function focusWin(id, { scroll = true } = {}) {', 'h'), ['hudFocus']);
   const find = runRecording(`${block(js, 'function findWin(fn) {')}\nthis.findWin = findWin;`, { W: { h: { id: 'h', app: 'chats' }, c2: { id: 'c2', app: 'chats' } }, hud: { id: 'h' }, ws: [{ wins: [] }], cur: 0, globalThis: {}, Object }).findWin;
   assert.equal(find(w => w.app === 'chats').id, 'c2', 'the heads-up chat is never reused as a desk window');
   assert.doesNotMatch(js, /function toNewChat/);

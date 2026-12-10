@@ -56,6 +56,8 @@
     return a ? a.id : '';
   }
   const slotId = (APP, APPS, chatsId) => pinned(APP) || defaultSlot(APP, APPS, chatsId);
+  // The slot's app itself, or null: the desktop's ⌥M opens it (desktop/desktop-pickany.js).
+  const slotApp = (APP, APPS, chatsId) => { const id = slotId(APP, APPS, chatsId); return id ? APP[id] || null : null; };
 
   /* ---- the tiles ---- */
   function sigil(a) {
@@ -71,8 +73,8 @@
     slotApp && slotApp.id === a.id && !isPinned ? (white ? orbShape('slot') : filled('slot')) : sigil(a);
   function orbIcon(a) {
     const reg = window.WizCore.apps?.('mobile'); if (!a || !reg || !reg.APP) return sigil(a);
-    const { APP, APPS } = reg, own = pinned(APP), sid = own || defaultSlot(APP, APPS, (APP.wizard || { id: 'wizard' }).id);
-    return appIcon(a, { slotApp: APP[sid] || null, isPinned: !!own, white: true });
+    const { APP, APPS } = reg;
+    return appIcon(a, { slotApp: slotApp(APP, APPS, (APP.wizard || { id: 'wizard' }).id), isPinned: !!pinned(APP), white: true });
   }
   const orbOf = icon => { const n = /^<span class="dsg pbf-ic" data-pbf="(\w+)"/.exec(icon || ''); return n ? orbShape(n[1]) : icon || ''; };
   const tight = a => (typeof window.WizCore.tightName === 'function' ? window.WizCore.tightName(a) : '') || a.name;
@@ -359,5 +361,5 @@
       double() { if (pair || !near()) return false; pair = true; return true; },
     };
   }
-  window.WizCore.phoneBar = Object.freeze({ SLOT_KEY, pinned, defaultSlot, slotId, sigil, appIcon, orbIcon, orbOf, orbShape, tiles, html, put, desktop, point, thumb, order, doubleTap, DBL_MS });
+  window.WizCore.phoneBar = Object.freeze({ SLOT_KEY, pinned, defaultSlot, slotId, slotApp, sigil, appIcon, orbIcon, orbOf, orbShape, tiles, html, put, desktop, point, thumb, order, doubleTap, DBL_MS });
 })();
