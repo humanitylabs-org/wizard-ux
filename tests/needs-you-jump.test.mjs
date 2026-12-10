@@ -265,3 +265,25 @@ test('a Needs you reply being read is not counted; it is above only once line an
   const target = f.api.jumpMarks('w1', { classList: { contains: () => false }, querySelectorAll: q => (q === '[data-needs-line]' ? [at(-5000, 2000), at(-300, 2000)] : []) }, { top: 100, bottom: 800 }).up[0];
   assert.equal(target.y, -5000, 'the tap lands on the earlier line, not the one being read');
 });
+
+// Issue 2711: replying means caught up. Reply A unread, then the owner's message, then reply B: only B is New; with no
+// reply after the owner's message, none is. The floor is the row's lastUserAt and the newest owner bubble shown.
+test('green replies start after the owner\u2019s own latest message', () => {
+  const T = Date.parse('2026-12-09T17:00:00.000Z'), A = T - 3e5, OWN = T, B = T + 3e5;
+  const row = { id: 't1', agent: 'hermes', unread: true };
+  const f = harness({ rows: { t1: row }, seen: { t1: { assistantActivityAt: new Date(A - 6e5).toISOString(), seenAt: 5 } } });
+  f.threadOnScreen = () => false; f.W.w1 = { id: 'w1', thread: 't1' };
+  const node = (key, top, cls) => ({ dataset: { morphKey: key }, className: cls, getBoundingClientRect: () => ({ top, bottom: top + 80, height: 80 }), previousElementSibling: null, querySelector: () => null });
+  const marks = list => { const nb = { classList: { contains: () => false }, querySelectorAll: q => q === '.msg.a[data-morph-key^="a"]' ? list.filter(n => n.className === 'a') : q === '[data-morph-key^="u"]' ? list.filter(n => n.className === 'u') : [] };
+    return f.api.jumpMarks('w1', nb, { top: 100, bottom: 800 }).up.map(x => x.n.dataset.morphKey); };
+  // the row has not caught up with the owner's message (another device): the bubble in the thread is the floor
+  f.api.jumpOpened('w1', 't1', row);
+  assert.deepEqual([...marks([node('a' + A, -900, 'a'), node('u' + OWN, -600, 'u'), node('a' + B, -300, 'a')])], ['a' + B], 'only B');
+  assert.deepEqual([...marks([node('a' + A, -900, 'a'), node('uw' + OWN, -600, 'u')])], [], 'answered: no New');
+  assert.deepEqual([...marks([node('a' + A, -900, 'a'), node('a' + B, -300, 'a')])], ['a' + A, 'a' + B], 'no owner message after A: both still count');
+  // the row knows the owner's message (sent by voice or from a notification): the floor is set when the thread opens
+  const known = { ...row, lastUserAt: new Date(OWN).toISOString() };
+  f.api.jumpOpened('w1', 't1', known);
+  assert.equal(f.CH.w1.jumpSince, OWN);
+  assert.deepEqual([...marks([node('a' + A, -900, 'a'), node('a' + B, -300, 'a')])], ['a' + B]);
+});

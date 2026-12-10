@@ -44,7 +44,9 @@ for (const last of [false, true]) {
   });
   test(`snooze ${last ? 'last' : 'stock'}: an awake unread chat still counts, a reply after snoozing wakes it`, () => {
     const h = harness(last);
-    const woke = snoozed('woke'); woke.lastUserAt = ago(1000);   // the owner wrote after snoozing: it is awake again
+    // the owner wrote after snoozing: it is awake again; its answer came after that, so it is unread (a reply older than
+    // the owner's own message is read, wizard-ux issue 2711)
+    const woke = { ...snoozed('woke'), lastUserAt: ago(1000), lastAssistantAt: ago(500), previewAt: ago(500) };
     h.L.sessions = [snoozed('a'), row('awake'), woke];
     assert.equal(h.count(), 2);
     assert.equal(h.list().ready.length, 2);

@@ -174,6 +174,8 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
     // No read record yet (a thread made after the synced seen state began): every reply is unread (Codex P2).
     const rec = LIVE.seenRecord?.(s), a = Date.parse(rec?.assistantActivityAt ?? '');
     c.jumpSince = !rec ? -Infinity : isFinite(a) ? a : isFinite(rec.seenAt) ? +rec.seenAt : NaN;
+    // Issue 2711: replying means caught up, so a reply above the owner's own latest message is never New.
+    const own = Date.parse(s.lastUserAt ?? ''); if (isFinite(own) && !Number.isNaN(c.jumpSince)) c.jumpSince = Math.max(c.jumpSince, own);
   }
   const jumpPillsHtml = () => '<button type="button" class="ch-jump up" data-chjump="up" hidden></button><button type="button" class="ch-jump down" data-chjump="down" hidden></button>';
   // The thread's visible band: under its header (the phone's document scroll has a fixed header and composer).
@@ -213,10 +215,13 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
       add(at, 'needs', undefined, { top, bottom, height: bottom - top });
     });
     if (w && c.jumpFor === w.thread && !Number.isNaN(c.jumpSince ?? NaN)) {
+      // Issue 2711: the owner's latest message the thread shows (one sent since it opened, or one the list row has not
+      // caught up with) is the floor too: only replies after it can be New.
+      const own = Math.max(c.jumpSince, ...[...nb.querySelectorAll('[data-morph-key^="u"]')].map(n => +n.dataset.morphKey.replace(/^uw?/, '')).filter(isFinite));
       nb.querySelectorAll('.msg.a[data-morph-key^="a"]').forEach(n => {
         const key = n.dataset.morphKey, at = +key.slice(1);
         // the message under an amber line counts once, as amber
-        if (at > c.jumpSince && !c.jumpSeen.has(key) && !n.previousElementSibling?.matches?.('[data-needs-line]') && !n.querySelector('.ch-rcard[data-needs-line]')) add(n, 'new', key);
+        if (at > own && !c.jumpSeen.has(key) && !n.previousElementSibling?.matches?.('[data-needs-line]') && !n.querySelector('.ch-rcard[data-needs-line]')) add(n, 'new', key);
       });
     }
     return out;
