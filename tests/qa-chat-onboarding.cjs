@@ -7,7 +7,10 @@
 // the phone steps on the right, a real pairing ticks it and moves on, Messages on the right, Do this later, a typed
 // question goes to the AI with the flow kept, "finish setup" resumes at Messages, an account connects, Connected, next,
 // finish, Send me tips -> POST /wizard/v1/tips start; a reload repeats nothing), existing (a box that finished onboarding
-// long ago: no onboarding, no Importer, the phone banner as before).
+// long ago: no onboarding, no Importer, the phone banner as before), unseeded (the fresh flow on a REAL new box: its
+// ui-preferences hold only setup's chatOnboarding, no launcher seed and no saved display names; the shell's own seed
+// POST, answered the way the Agent Service's seedUiPreferences merges it, must still name app id messenger "Messages"
+// in the rail, the pane header and the onboarding).
 // Usage: QA_PLAYWRIGHT=<module> QA_CHROMIUM=/usr/bin/chromium [QA_OUT=dir] node tests/qa-chat-onboarding.cjs
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -15,7 +18,7 @@ const { MODEL_OPTIONS } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://chat-onboarding.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'chat-onboarding-evidence');
-const CASES = (process.env.QA_CASES || 'fresh,existing').split(',');
+const CASES = (process.env.QA_CASES || 'fresh,unseeded,existing').split(',');
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
 const MEET = 'wizard_' + (now - 120e3) + '_aaaaaaaaaaaa';
@@ -26,10 +29,13 @@ const report = { web, cases: [] };
 
 async function runCase(browser, name) {
   const entry = { name, errors: [], console: [], writes: [], steps: [] }; report.cases.push(entry);
-  const fresh = name === 'fresh';
+  const fresh = name !== 'existing', unseeded = name === 'unseeded';
+  const onboarding = { chatOnboarding: { chat: MEET, startedAt: iso(now - 60e3).replace(/\.\d+Z$/, 'Z'), host: 'mac', at: 'welcome', log: [] } };
   const box = {
-    prefs: { migrations: { 'launcher-seed-v1': true }, ...(fresh ? { chatOnboarding: { chat: MEET, startedAt: iso(now - 60e3).replace(/\.\d+Z$/, 'Z'), host: 'mac', at: 'welcome', log: [] } } : {}),
+    // unseeded: exactly what a new box holds when the shell first opens (wizard-setup wrote only chatOnboarding)
+    prefs: unseeded ? { ...onboarding } : { migrations: { 'launcher-seed-v1': true }, ...(fresh ? onboarding : {}),
       launcher: { displayNames: fresh ? { 'wizard-signal': 'Signal', messenger: 'Messages' } : { 'wizard-signal': 'Signal' } } },
+    seeds: [],
     imports: [], accounts: [], phone: 'serving', tips: [], runs: [],
     sessions: fresh ? [row(MEET, 'Meet Wizard', { wizard_pending_first_send: true })] : [row(MEET, 'Meet Wizard', { message_count: 2, preview: 'Hello!' }), row('wizard_old_1', 'Older chat', { message_count: 4 })],
     messages: fresh ? [] : [{ role: 'user', content: 'Hi', timestamp: now / 1000 - 3 * 864e2 }, { role: 'assistant', content: 'Hello!', timestamp: now / 1000 - 3 * 864e2 + 5 }],
@@ -48,7 +54,13 @@ async function runCase(browser, name) {
         if (method === 'PUT' || method === 'PATCH') { Object.assign(box.prefs, body || {}); }
         return r.fulfill({ json: box.prefs });
       }
-      if (p === '/wizard/v1/ui-preferences/seed') return r.fulfill({ json: { seeded: false, preferences: box.prefs } });
+      if (p === '/wizard/v1/ui-preferences/seed') {
+        // wizard-agent-service ui-preferences.mjs seedUiPreferences: once per marker, the owner's own launcher keys win
+        box.seeds.push(body);
+        if (Object.hasOwn(box.prefs.migrations || {}, body?.marker)) return r.fulfill({ json: { seeded: false, preferences: box.prefs } });
+        box.prefs = { ...box.prefs, launcher: { ...body.launcher, ...box.prefs.launcher }, migrations: { ...box.prefs.migrations, [body.marker]: iso(Date.now()) } };
+        return r.fulfill({ json: { seeded: true, preferences: box.prefs } });
+      }
       if (p === '/wizard/v1/tips') { box.tips.push(body?.action); return r.fulfill({ json: { ok: true, started: body?.action === 'start' } }); }
       if (p === '/wizard/v1/setup/phone') return r.fulfill({ json: { step: box.phone, wizard_url: 'https://wizard-5.tail1234.ts.net', this_device: 'wizard-5', phones: box.phone === 'phone_seen' ? [{ name: 'Pixel', os: 'android', online: true }] : [] } });
       if (p === '/wizard/v1/settings') return r.fulfill({ json: { settings: { agent: { name: 'Merlin' }, owner: { name: 'Ana' }, setup: { ...(box.phone === 'phone_seen' ? { phone_seen_at: iso(Date.now()) } : {}) } } } });
@@ -144,6 +156,11 @@ async function runCase(browser, name) {
     assert.ok(v.checkNames.some(n => /messaging/.test(n)), 'checklist names');
     assert.equal(v.banner, false, 'no phone banner'); assert.ok(!v.frames.some(f => f.app === 'importer'), 'no automatic Importer');
     assert.equal(v.appNames.messenger, 'Messages', 'a new box names app id messenger "Messages"');
+    if (unseeded) {
+      assert.equal(box.seeds.length, 1, 'the shell seeds the new box once');
+      assert.equal(box.seeds[0].launcher?.displayNames?.messenger, 'Messages', 'the seed carries the Messages name');
+      assert.equal(box.prefs.launcher.displayNames.messenger, 'Messages', 'the box now keeps it for every device');
+    }
     assert.equal(box.runs.length, 0, 'nothing sent to the AI');
 
     // 2 · Let's start -> the Importer on the right
