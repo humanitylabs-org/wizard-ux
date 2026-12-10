@@ -1,0 +1,120 @@
+name: iOS release
+# The iPhone app (ios/, Capacitor) from CI, never from someone's laptop (Jan and James, 9 Dec 2026: test channels
+# automatic, store release a button). Runs on GitHub-hosted Macs.
+#   compile    - every pull request and push that touches ios/: the address and media-player checks
+#                (ios/tests/*/run.sh) and an unsigned Simulator build (fastlane sim). No secrets.
+#   testflight - main only, environment ios-release (main only), off until the repository variable WOS_IOS_RELEASE=on.
+#                Imports the Apple Distribution identity into a throwaway keychain and runs fastlane ci_beta: when
+#                TestFlight has no build of the project's MARKETING_VERSION yet, it builds, signs and uploads one
+#                (build number = latest TestFlight build + 1). Internal testers get it without Apple review.
+#                Raise MARKETING_VERSION to ship; Run workflow with "force" uploads the same version again.
+# iOS can't keep signing away from project code the way phone-release.yml does (xcodebuild signs while it builds), so
+# the key's job runs Capacitor sync + xcodebuild. Mitigation: main-only environment, an App Manager API key (uploads
+# builds; can't manage users or certificates), keychain and key files deleted in an always() step.
+# Secrets (environment ios-release): IOS_DIST_P12 (base64 .p12 of "Apple Distribution: HUMANITY LLC (GK2QXA7WX6)"),
+# IOS_DIST_P12_PASSWORD, ASC_KEY_P8 (base64 App Store Connect API key), ASC_KEY_ID, ASC_ISSUER_ID. ios/README.md.
+on:
+  pull_request:
+    paths: ['ios/**', 'tools/test_ios_release.py', '.github/workflows/ios-release.yml']
+  push:
+    branches: [main]
+    paths: ['ios/**', 'tools/test_ios_release.py', '.github/workflows/ios-release.yml']
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Upload even if TestFlight already has this MARKETING_VERSION
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: ios-release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  compile:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Newest Xcode 26 or later (App Store uploads need the current SDK)
+        run: |
+          x=$(ls -d /Applications/Xcode_2[6-9]*.app 2>/dev/null | sort -V | tail -1)
+          [ -n "$x" ] || { echo "::error::No Xcode 26 or later on this runner"; ls -d /Applications/Xcode*.app; exit 1; }
+          sudo xcode-select -s "$x/Contents/Developer"
+          xcodebuild -version | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - name: Release workflow guard, address and media-player checks
+        run: |
+          python3 -m unittest discover -s tools -p test_ios_release.py -v
+          bash ios/tests/origin/run.sh
+          bash ios/tests/audio/run.sh
+      - name: Unsigned Simulator build
+        working-directory: ios
+        env:
+          WIZARD_ORIGIN: ''
+        run: |
+          command -v fastlane >/dev/null || brew install fastlane
+          fastlane sim
+
+  testflight:
+    needs: compile
+    if: vars.WOS_IOS_RELEASE == 'on' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: macos-15
+    timeout-minutes: 45
+    environment: ios-release
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Newest Xcode 26 or later
+        run: |
+          x=$(ls -d /Applications/Xcode_2[6-9]*.app 2>/dev/null | sort -V | tail -1)
+          [ -n "$x" ] || { echo "::error::No Xcode 26 or later on this runner"; exit 1; }
+          sudo xcode-select -s "$x/Contents/Developer"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - name: Signing keychain and App Store Connect key
+        env:
+          P12: ${{ secrets.IOS_DIST_P12 }}
+          P12_PASSWORD: ${{ secrets.IOS_DIST_P12_PASSWORD }}
+          ASC_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          [ -n "$P12" ] && [ -n "$P12_PASSWORD" ] && [ -n "$ASC_P8" ] || {
+            echo "::error::WOS_IOS_RELEASE is on but a secret is missing from the ios-release environment (IOS_DIST_P12, IOS_DIST_P12_PASSWORD, ASC_KEY_P8)"; exit 1; }
+          kc="$RUNNER_TEMP/ios-signing.keychain-db"
+          kcpw=$(uuidgen)
+          security create-keychain -p "$kcpw" "$kc"
+          security set-keychain-settings -lut 3600 "$kc"
+          security unlock-keychain -p "$kcpw" "$kc"
+          printf '%s' "$P12" | base64 --decode > "$RUNNER_TEMP/dist.p12"
+          security import "$RUNNER_TEMP/dist.p12" -k "$kc" -P "$P12_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+          rm -f "$RUNNER_TEMP/dist.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$kcpw" "$kc" >/dev/null
+          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+          security find-identity -v -p codesigning "$kc" | grep -q 'Apple Distribution: HUMANITY LLC (GK2QXA7WX6)' || {
+            echo "::error::IOS_DIST_P12 is not the Apple Distribution identity of HUMANITY LLC (GK2QXA7WX6)"; exit 1; }
+          printf '%s' "$ASC_P8" | base64 --decode > "$RUNNER_TEMP/asc.p8"
+          echo "ASC_KEY_PATH=$RUNNER_TEMP/asc.p8" >> "$GITHUB_ENV"
+      - name: Build, sign and upload to TestFlight
+        working-directory: ios
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          DEVELOPMENT_TEAM: GK2QXA7WX6
+          APP_IDENTIFIER: ai.wizards.os
+          WIZARD_ORIGIN: ''
+          FORCE: ${{ github.event.inputs.force == 'true' && '1' || '' }}
+          CHANGELOG: ${{ github.event.head_commit.message }}
+        run: |
+          command -v fastlane >/dev/null || brew install fastlane
+          fastlane ci_beta
+      - name: Remove the keychain and key files
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/ios-signing.keychain-db" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP/asc.p8" "$RUNNER_TEMP/dist.p12"

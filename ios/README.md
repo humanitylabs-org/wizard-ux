@@ -80,6 +80,20 @@ fastlane beta                            # build number = latest TestFlight buil
 Internal TestFlight testers (members of the App Store Connect team) can install as soon as processing finishes,
 without Apple review. Testers need to reach the Wizard: for a tailnet address, Tailscale must be on.
 
+### From CI (no laptop)
+
+`.github/workflows/ios-release.yml` runs on GitHub-hosted Macs. Every change under `ios/` gets the address and
+media-player checks and an unsigned Simulator build. On `main`, with the repository variable `WOS_IOS_RELEASE=on`, the
+`testflight` job (environment `ios-release`, main only) runs `fastlane ci_beta`: when TestFlight has no build of the
+project's `MARKETING_VERSION` yet it builds, signs and uploads one, so **raise `MARKETING_VERSION` to ship** (Run
+workflow with *force* uploads the same version again). Internal testers get it without Apple review; turn on
+*Automatic distribution* for the internal group in App Store Connect › TestFlight, or add each build by hand.
+The App Store submission stays a person's step for now (Jan and James, 9 Dec 2026).
+
+Secrets in the `ios-release` environment: `IOS_DIST_P12` (base64 .p12 of "Apple Distribution: HUMANITY LLC
+(GK2QXA7WX6)") and `IOS_DIST_P12_PASSWORD`, `ASC_KEY_P8` (base64 App Store Connect API key, App Manager role),
+`ASC_KEY_ID`, `ASC_ISSUER_ID`.
+
 ## Not done yet
 
 - Push notifications: the plugin and the `aps-environment` entitlement are in, but nothing sends pushes yet. Needs an
