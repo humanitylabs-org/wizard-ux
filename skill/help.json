@@ -423,6 +423,10 @@
       "help": "Inbox: only what blocks you.",
       "where": "Settings › Chats & app screens › Smart inbox: only what needs you"
     },
+    "wizard/offers-lapse": {
+      "help": "Ignored offers lapse.",
+      "where": "Settings › Try new features › Ignored offers stop asking"
+    },
     "wizard/desktop-bottom-bar": {
       "help": "Any width.",
       "where": "Settings › Appearance › Bottom app bar on desktop"
