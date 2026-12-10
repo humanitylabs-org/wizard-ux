@@ -80,11 +80,6 @@ test('main versus routed agents: host-profile, container and restricted lists ar
   for (const id of ['host-ops', 'box', 'locked']) assert.equal(f.p.switcher.on(f.W[id]), false, id);
 });
 
-test('the AI chats row keeps no tabs (they are in the bar)', () => {
-  const f = part({ tweaks: 'wizard/ai-chats' });
-  const html = f.p.topTabs.aiRow(f.W.main, { n: 4, catchup: true });
-  assert.doesNotMatch(html, /data-chtab=/); assert.match(html, /ch-aic-notabs/);
-});
 
 test('the desktop\'s AI apps view: the same bar of the same three (James, 1 Dec 2026: desktop too)', () => {
   const f = part({ shell: 'desktop', layout: 'ai-apps' });
@@ -114,8 +109,9 @@ test('no switch: the bar is on for everyone on the phone and in AI apps; only th
     assert.equal(f.p.topTabs.pillOn(), false, JSON.stringify(o));
     assert.equal(f.p.topTabs.pills('inbox'), '', JSON.stringify(o));
   }
-  // Chat tabs at the bottom no longer moves AI chats' menu on the phone: the pill bar keeps the tabs.
-  assert.equal(part({ tweaks: 'wizard/phone-bottom-tabs' }).p.topTabs.ai(), false);
+  // Chat tabs at the bottom no longer moves anything: the shared one-row header's last switch (wizard/ai-chats) was
+  // dropped as not needed too (cleanup wizard-ux#2677); the pill bar keeps the tabs.
+  assert.equal(typeof part({ tweaks: 'wizard/phone-bottom-tabs' }).p.topTabs.ai, 'undefined');
 });
 
 /* The list swipe (core/thread-swipe-back.js) on a fake list that carries the pill bar. */

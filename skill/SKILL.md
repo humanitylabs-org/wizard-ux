@@ -170,10 +170,8 @@ Phone: things only the Android app can do: Wizard Everywhere (floating orb), sid
 
 Settings › Try new features lists unfinished features A to Z, each 'by <author>'. Only on the For testers channel; on For everyone they stay hidden, off. The same switches are in the WizardOS Tracker app (Try it). Choices follow the owner to every device.
 
-- **AI Chats**: A one-row Chats header.
 - **Archive and Snooze at the top**: In an open chat's top right.
 - **Bottom app bar on desktop**: Any width.
-- **Bottom bar in apps on their own icon**: Places, orb, AI Chats.
 - **Calm offline card**: One next step, Check again.
 - **Chat tabs at the bottom**: Phone.
 - **Chats and Messenger as a matched pair**: Both chat apps share one look.
@@ -255,6 +253,7 @@ No longer switches (owners and old chats may still name them):
 - **Catch me up clears Sent**: on for all, any age.
 - **Open the holding app**: on for everyone: the update banner opens an app holding unsaved work.
 - **Archive on top**: removed: Archive is always the last Chats section.
+- **AI Chats**: removed: Chats keeps today's header, title and Inbox dropdown.
 - **Side button opens the Agent chat**: removed: the side button starts a new Wizard chat.
 - **Phone media player**: on for all: Music and Podcasts play through the phone's lock-screen player.
 - **Chat replies as Chats notifications**: on for all: Android chat replies come under Chats.
