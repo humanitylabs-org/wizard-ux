@@ -772,9 +772,12 @@
    * experience.js never locks it), same toggle and look.json choice as before, so what the box reads is unchanged. */
   const ownerSettings = page => (window.WosExperience?.state.tweaks || []).filter(t => t.setting === page && !t.builtin && !t.view && !t.locked).sort(byName);
   // Pages that hold one today; a switch on another page adds its page here (and a help line for its section).
-  for (const page of ['chats']) register({ id: 'owner-settings-' + page, page, aliases: page === 'chats' ? ['attention-triage', 'inbox-settings'] : [],
+  // About & updates › Updates: Tell the team about failed updates (wizard-ux issue 2051, James 9 Dec 2026, umbrella
+  // issue 2665), right under the update card (settings-view.js `lead`).
+  const ownerPages = { chats: { heading: 'Inbox', aliases: ['attention-triage', 'inbox-settings'] }, about: { heading: 'Updates', aliases: ['update-bug-reports', 'failed-updates'] } };
+  for (const [page, { heading, aliases }] of Object.entries(ownerPages)) register({ id: 'owner-settings-' + page, page, aliases,
     available: () => ownerSettings(page).length > 0,
-    html: () => { const rows = ownerSettings(page); return rows.length ? `<div class="st-group" data-owner-settings="${esc(page)}">${page === 'chats' ? '<h4>Inbox</h4>' : ''}${tweakSwitches(rows, 'data-tweak-toggle', window.WosExperience.state.busy)}</div>` : ''; },
+    html: () => { const rows = ownerSettings(page); return rows.length ? `<div class="st-group" data-owner-settings="${esc(page)}"><h4>${esc(heading)}</h4>${tweakSwitches(rows, 'data-tweak-toggle', window.WosExperience.state.busy)}</div>` : ''; },
     act: settingAct });
   register({ id: 'home-network', page: 'appearance', html: () => { const r = settingRow('wizard/machines-home'); return r ? `<div class="st-group"><h4>Home</h4>${r}</div>` : ''; }, act: settingAct });
   register({ id: 'skin-frame', available: () => !!window.WosSkin, html() {
