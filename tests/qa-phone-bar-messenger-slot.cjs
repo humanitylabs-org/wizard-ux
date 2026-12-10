@@ -7,7 +7,7 @@
 // 2. with no Messenger and no real messaging app, tapping the Messenger tile offers to install Messenger (a Get row),
 //    and Get installs it: the slot is Messenger from then on;
 // 3. a real messaging app (one that provides messaging) still fills the slot when Messenger isn't installed (QA_CASE=other);
-// (the desktop's Chats + Messenger panel takes the same rule: tests/phone-bar-messenger-slot.test.mjs)
+// (the desktop's ⌥M takes the same rule, core/phone-bar.js slotApp: tests/phone-bar-messenger-slot.test.mjs)
 // Usage: QA_PLAYWRIGHT=<module> [QA_CASE=fresh|other] [QA_SKIN=nebula] [QA_W=412] [QA_WEB=<web dir>] [QA_OUT=dir]
 //        node tests/qa-phone-bar-messenger-slot.cjs
 const assert = require('node:assert/strict');
