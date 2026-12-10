@@ -151,6 +151,12 @@
         "Desktop": "Bottom app bar on desktop, off by default"
       }
     },
+    "owner-settings-about": {
+      "help": "Tell the team about failed updates: when an app or WizardOS update fails, your Wizard files a bug for the team (or adds to the open one) with the versions and the error, and the notification says the team was told. Off by default.",
+      "controls": {
+        "Updates": "Tell the team about failed updates, off by default"
+      }
+    },
     "notifications-in-chats": {
       "help": "Notifications in Chats: alerts from Notifications and apps with an inbox show as yellow threads in Chats (Open, Done, Snooze, Resolve this). Off keeps them out.",
       "controls": {}
@@ -378,7 +384,7 @@
     },
     "wizard/update-bug-reports": {
       "help": "A failed update files a bug.",
-      "where": "Settings › Try new features › Tell the team about failed updates"
+      "where": "Settings › About & updates › Updates › Tell the team about failed updates"
     },
     "wizard/unified-inbox": {
       "help": "Alerts, app feeds: yellow threads by app (Open, Done, Snooze, Resolve this), done in Archive.",
@@ -388,10 +394,6 @@
       "help": "Chats left, chat centre, apps right.",
       "where": "desktop: Settings › Appearance › Shell view › AI apps (Desks is the other choice)",
       "when": "desktop only"
-    },
-    "wizard/header-actions": {
-      "help": "In an open chat's top right.",
-      "where": "Settings › Try new features › Archive and Snooze at the top"
     },
     "wizard/tg-sizing": {
       "help": "TG sizes and bubbles.",
