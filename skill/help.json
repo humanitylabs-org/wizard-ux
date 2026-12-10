@@ -390,6 +390,10 @@
       "help": "TG sizes and bubbles.",
       "where": "Settings › Try new features › Chats sized like TG style"
     },
+    "wizard/build-install-action": {
+      "help": "Install on build replies.",
+      "where": "Settings › Try new features › Install button on apps your agent builds"
+    },
     "wizard/matched-chats": {
       "help": "Both chat apps share one look.",
       "where": "Settings › Try new features › Chats and Messenger as a matched pair"

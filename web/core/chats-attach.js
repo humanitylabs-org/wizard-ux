@@ -316,7 +316,7 @@ window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draf
       // finished answer, so they go once the owner answers; a tap sends that text (core/chats-bind.js).
       const picks = last && !working && tn.a?.choices?.length ? `<div class="ch-choices" role="group" aria-label="Pick a reply">${tn.a.choices.map(t => `<button type="button" data-chchoice="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : '';
       h += (needs || '') + `<div class="msg a${lead ? ` has-rsum${open ? ' rsum-open' : ''}` : ''}"${isFinite(bAt) ? ` data-boom-at="${bAt}" data-morph-key="a${bAt}"` : ''}${msgIds(tn.a, bAt, tt)}><div class="bub">${shown}${tweak}${mediaBlock(c, tn.media.filter(m => !placed.has(m.id)))}${action}${picks}${card ? `${cardEnd}</div>` : ''}</div>`
-        + `<div class="mmeta">${timeTag(tn.a?.at ?? tn.mediaAt)}${k >= 0 ? `<button type="button" data-mcopy="${k}" aria-label="Copy response">${COPY_SVG}Copy</button><button type="button" data-mshare="${k}" aria-label="Share response">${SHARE_SVG}Share</button>` : ''}${quoteBtn(tt)}${k >= 0 && last && !working && regenOn() ? '<button type="button" data-mregen aria-label="Regenerate response">↻ Regenerate</button>' : ''}</div></div>`;
+        + `<div class="mmeta">${timeTag(tn.a?.at ?? tn.mediaAt)}${k >= 0 ? `<button type="button" data-mcopy="${k}" aria-label="Copy response">${COPY_SVG}Copy</button><button type="button" data-mshare="${k}" aria-label="Share response">${SHARE_SVG}Share</button>` : ''}${quoteBtn(tt)}${buildInstallHtml(c, tn.a)}${k >= 0 && last && !working && regenOn() ? '<button type="button" data-mregen aria-label="Regenerate response">↻ Regenerate</button>' : ''}</div></div>`;
     }
     return h;
   }
@@ -357,6 +357,31 @@ window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draf
     const pk = withPicks && a?.choices?.length ? `<div class="ch-choices" role="group" aria-label="Pick a reply">${a.choices.map(t => `<button type="button" data-chchoice="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : '';
     const h = (typeof rb === 'string' ? rb.replace(/data-morph-key="rb:/g, 'data-morph-key="rbq:') : '') + pk;
     return h ? `<div class="ch-rquick" data-reply-quick>${h}</div>` : '';
+  }
+  // Install beside an agent's build handoff (humanitylabs-org/wizard-ux#2715, switch wizard/build-install-action, off by
+  // default): a reply whose own line is this Wizard's build link (`wam build-link`: relative or this origin, exactly view,
+  // build and a 64-hex sha256; never quoted, in other words or from another origin) gets one Install in its action row.
+  // The tap opens the Store's own Install sheet (core/chats-bind.js), where the owner confirms; it never installs. An
+  // older link for an app the chat links again further down says Out of date. The preview row (chats-threadpaint.js)
+  // stays as it is. c.binTurns is the thread's turns (chats-threadpaint.js renderThread).
+  function buildInstallHtml(c, a) {
+    let on = false; try { on = (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/build-install-action'); } catch (_) {}
+    const b = on && a?.text ? trustedBuild(a.text) : null;
+    if (!b) return '';
+    if (c.binFor !== c.binTurns) { c.binFor = c.binTurns; c.binNewest = new Map(); for (const t of c.binTurns || []) { const n = t.a?.text ? trustedBuild(t.a.text) : null; if (n) c.binNewest.set(n.id, n.sha); } }
+    if ((c.binNewest?.get(b.id) ?? b.sha) !== b.sha) return '<button type="button" class="ch-binst" data-binst-stale disabled title="This app changed: the newer link is further down this chat">Out of date</button>';
+    return `<button type="button" class="ch-binst" data-binst="${esc(b.id)}" data-binst-sha="${b.sha}" aria-label="Install ${esc(b.id)}" title="Install this app">`
+      + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>Install</button>';
+  }
+  // The reply's last trusted build link ({id, sha}) or null.
+  function trustedBuild(text) {
+    let own = ''; try { own = location.origin; } catch (_) {}
+    let found = null;
+    for (const line of String(text).split('\n')) {
+      const m = line.trim().replace(/^<(\S*)>$|^`(\S*)`$/, '$1$2').match(/^((?:https:\/\/[^/\s?#]+)?)\/wizard-os-home\/\?view=install&build=([a-z0-9][a-z0-9-]{0,63})&sha256=([a-f0-9]{64})$/);
+      if (m && (!m[1] || m[1] === own)) found = { id: m[2], sha: m[3] };
+    }
+    return found;
   }
   const turnAt = tn => [tn.u?.at, tn.a?.at, tn.mediaAt].find(v => isFinite(v));
   return { addFiles, attachTray, CHECK_SVG, CLIP_SVG, fileUrl, hasContent, mediaOfFile, MIC_SVG, PEND, pendRef, PREVIEW, refreshCompose, refreshReply, syncSend, timeTag, toggleVoice, turnAt, turnHtml, UPLOAD_ABORT, uploadFile, userMedia, bindLate: v => { if ('PW' in v) PW = v.PW; } };

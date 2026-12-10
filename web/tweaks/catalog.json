@@ -20,7 +20,8 @@
     "wizard/tg-sizing",
     "wizard/matched-chats",
     "wizard/attention-triage",
-    "wizard/always-wizard-switcher"
+    "wizard/always-wizard-switcher",
+    "wizard/build-install-action"
   ],
   "defaults": [],
   "promotedDefaults": [],
