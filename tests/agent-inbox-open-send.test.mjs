@@ -300,19 +300,21 @@ test('Running lists the private default agent\u2019s tasks while the box names i
 });
 
 // wizard-ux issue 2711: replying means caught up. A reply older than the owner's own latest message is never unread
-// (bold row, unread count), with or without a read record; a newer reply is; Mark unread still wins.
-test('a thread the owner answered after its newest reply is read', () => {
+// (bold row, unread count), with or without a read record; a newer reply is; Mark unread still wins. Main and every
+// routed kind (host profile, container, restricted), whose read records are keyed agent/<id>/<runtime>:<id>.
+for (const agent of ['', 'host-profile', 'container', 'restricted']) test(`a thread the owner answered after its newest reply is read (${agent || 'main'})`, () => {
   const ctx = { otherAgent: a => !!a && a !== 'hermes', READY_OR_ATTENTION: new Set(['completed', 'failed', 'interrupted', 'waiting_for_approval', 'unknown']) };
   modelContext(ctx);
   vm.runInContext(live.slice(live.indexOf('  const vis = v =>'), live.indexOf('  function later(')) + '\nthis.api = { hasNew };', ctx);
   const { hasNew } = ctx.api;
+  const key = (agent ? `agent/${agent}/` : '') + 'direct:t1';
   const rec = { messageCount: 4, updatedAt: '2026-12-09T16:00:00.000Z', assistantActivityAt: '2026-12-09T16:00:00.000Z', seenAt: 5 };
-  const state = { threads: { 'direct:t1': rec } };
-  const row = { id: 't1', runtime: 'direct', agent: '', preview: 'Thanks, did that', messageCount: 6, updatedAt: '2026-12-09T17:19:00.000Z',
+  const state = { threads: { [key]: rec } };
+  const row = { id: 't1', runtime: 'direct', agent, preview: 'Thanks, did that', messageCount: 6, updatedAt: '2026-12-09T17:19:00.000Z',
     lastAssistantAt: '2026-12-09T17:00:00.000Z', lastUserAt: '2026-12-09T17:19:00.000Z' };
+  assert.equal(hasNew({ ...row, lastUserAt: undefined }, state), true, 'reply A unread before the owner answered');
   assert.equal(hasNew(row, state), false, 'reply A answered: read');
   assert.equal(hasNew(row, { threads: {} }), false, 'no read record yet: still read');
   assert.equal(hasNew({ ...row, lastAssistantAt: '2026-12-09T17:25:00.000Z' }, state), true, 'reply B after the owner: unread');
-  assert.equal(hasNew({ ...row, lastUserAt: undefined }, state), true, 'no owner time known: as before');
-  assert.equal(hasNew(row, { threads: { 'direct:t1': { ...rec, unreadAt: 9 } } }), true, 'Mark unread still wins');
+  assert.equal(hasNew(row, { threads: { [key]: { ...rec, unreadAt: 9 } } }), true, 'Mark unread still wins');
 });
