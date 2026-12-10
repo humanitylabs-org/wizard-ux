@@ -22,8 +22,6 @@ const bodies={
  '/api/system/health':{available:false,checks:[]},
  // Graceful restart watch (wizard-ux issue 1362, on for everyone): a healthy box with no restart waiting.
  '/wizard/health':{overall:'ok',checks:[]},
- // Disposable, unconfigured backup status; no credentials, repository URLs or owner state.
- '/backup/api/overview':{backup:{configured:false,status:'not_configured',last_snapshot:null},standby:null,connector:null,active:null},
  '/wizard/files':{files:[]},
  '/notifications/api/items?view=all&limit=200':{items:[]},
  '/notifications/api/count':{count:0},

@@ -1,12 +1,11 @@
-// James, 31 Oct 2026: keep the classic Home and Settings for everyone; Miguel's network Home (#668) is his tweak, a
-// separate switch any skin can turn on (Miguel's #755 stays). Each test is named for what James asked, so a later change that brings the old default back fails here.
+// James, 31 Oct 2026: keep the classic Home and Settings for everyone (Miguel's #755 stays). Miguel's network Home
+// (#668, switch miguel/machines-home) was dropped on 9 Dec 2026 (wizard-ux#2665): no skin and no device loads it. Each test is named for what James asked, so a later change that brings the old default back fails here.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { existsSync } from 'node:fs';
 import { read } from './fixtures/tweaks.mjs';
 import { withSettingsParts } from './fixtures/settings-parts.mjs'; // settings.js parts moved out verbatim (issue 1665)
-import { machinesHome } from './fixtures/machines-home-harness.mjs';
 import { settingsWorld } from './fixtures/r5A-settings.mjs';
 import { partScope, runPart } from './fixtures/r5A-parts.mjs';
 import { createDocument } from './fixtures/mini-dom.mjs';
@@ -35,6 +34,8 @@ test('James: the default Wizard skins keep the classic Home: no network map, no 
   assert.ok(!catalog.defaults.some(id => id.endsWith('/machines-home')), 'never on by default for every skin');
   assert.ok(!catalog.tweaks.includes('wizard/machines-home'));
   assert.ok(!JSON.parse(read('web/tweaks/wizard/profile.json')).tweaks.some(id => id.endsWith('/machines-home')));
+  assert.ok(!catalog.tweaks.includes('miguel/machines-home'), 'the network Home switch is gone (wizard-ux#2665)');
+  assert.ok(!JSON.parse(read('web/tweaks/miguel/profile.json')).tweaks.some(id => id.endsWith('/machines-home')));
   for (const skin of ['nebula', 'grove', 'tide', 'ember', 'signal']) {
     const f = experience(skin); await f.E.refresh();
     assert.ok(!f.active().some(id => id.endsWith('/machines-home')), skin + ' loads no network Home');
@@ -44,57 +45,20 @@ test('James: the default Wizard skins keep the classic Home: no network map, no 
     assert.doesNotMatch(read(file), /machines-home|mh-glance|AI fuel/i, file);
 });
 
-test('James: Miguel\'s network Home is his tweak, a separate switch any skin can turn on (#755 kept)', async () => {
-  assert.ok(catalog.tweaks.includes('miguel/machines-home'));
-  const miguel = JSON.parse(read('web/tweaks/miguel/profile.json')); // data: Miguel's quick-button preset
-  assert.ok(miguel.tweaks.includes('miguel/machines-home'), 'in Miguel\'s quick button');
-  // A device wearing Miguel's tweaks gets it with any skin, James's colors included.
-  for (const skin of ['obsidian', 'landscapes-light', 'nebula']) {
-    const f = experience(skin, { version: 1, off: {}, preset: 'miguel' }); await f.E.refresh();
-    assert.ok(f.active().includes('miguel/machines-home'), skin + ' with Miguel\'s tweaks loads his Home');
-  }
-  // A default device does not get it, on any skin, but can switch it on by itself.
-  for (const skin of ['nebula', 'obsidian']) {
-    const f = experience(skin); await f.E.refresh();
-    assert.ok(!f.active().includes('miguel/machines-home'), skin + ' by default: classic Home');
-    await f.E.toggle('miguel/machines-home');
-    assert.ok(f.active().includes('miguel/machines-home'), skin + ': the switch turns it on');
+test('James: a device that had the network Home or Chat tabs at the bottom on loads neither and forgets the choice', async () => {
+  const mix = { 'miguel/machines-home': true, 'wizard/machines-home': true, 'wizard/phone-bottom-tabs': true, 'miguel/other-switch': true };
+  for (const skin of ['landscapes', 'nebula']) {
+    const f = experience(skin, { version: 1, off: {}, preset: 'none', mix: { ...mix }, defaultsMigrated: true }); await f.E.refresh();
+    assert.ok(!f.active().some(id => id in mix && id !== 'miguel/other-switch'), skin + ': neither loads');
+    assert.deepEqual(Object.keys(f.saved().mix), ['miguel/other-switch'], skin + ': the old choices are cleared, the rest stay');
+    assert.equal(f.E.state.tweaks.find(t => /machines-home|phone-bottom-tabs/.test(t.id)), undefined, skin + ': no row in Try new features');
   }
 });
 
-test('James: a device that ran the network Home keeps it only if it already wears Miguel\'s tweaks', async () => {
-  const miguel = experience('landscapes', { version: 1, off: {}, preset: 'none', mix: { 'miguel/snooze-someday': true }, defaultsMigrated: true }); await miguel.E.refresh();
-  assert.ok(miguel.active().includes('miguel/machines-home'), 'Miguel keeps his Home after the move');
-  const james = experience('nebula', { version: 1, off: {}, preset: 'none', mix: {}, defaultsMigrated: true }); await james.E.refresh();
-  assert.ok(!james.active().includes('miguel/machines-home'), 'James gets the classic Home back');
-  const optedOut = experience('landscapes', { version: 1, off: {}, preset: 'none', mix: { 'miguel/snooze-someday': true }, defaultsMigrated: true, defaultsOff: ['wizard/machines-home'] }); await optedOut.E.refresh();
-  assert.ok(!optedOut.active().includes('miguel/machines-home'), 'a device that had switched it off stays off');
-  // Once only: switching it off afterwards sticks.
-  await miguel.E.toggle('miguel/machines-home'); await miguel.E.refresh();
-  assert.ok(!miguel.active().includes('miguel/machines-home'));
-});
-
-test('James: Miguel\'s Home keeps its phone widget, desktop glance and System pages', () => {
-  // The real tweak on the stock Home skeleton: it mounts into the home-main slot and fills the four System pages.
-  const m = machinesHome({ desk: true });
-  assert.ok(m.root(), 'his Home is drawn');
-  assert.equal(m.root().closest('[data-slot="home-main"]'), m.slots['home-main'], 'his Home replaces the stock one only where it is loaded');
-  for (const page of ['overview', 'ai', 'network', 'storage']) assert.ok(m.page(page), page + ' stays in his tweak');
-  m.dispose?.();
-});
-
-test('James: stock switcher stays hidden at one, icon-only at two; network Home remains a tweak', async () => {
+test('James: stock switcher stays hidden at one, icon-only at two', () => {
   // Hidden at one, icon only at two: tests/workspaces.test.mjs 'one Wizard: hidden stock control; two: icon only'
   // runs the real core/workspaces.js. Manage workspaces opens Settings › Connections: the ⌥O test there.
   assert.doesNotMatch(read('web/core/workspaces.js'), /page: '(overview|ai|network|storage)'/);
-  // Miguel's Home has no switcher menu of its own: its add button asks the shared switcher.
-  const tweak = read('web/tweaks/miguel/machines-home/tweak.js');
-  assert.doesNotMatch(tweak, /wizMenu|renderWiz/);
-  const m = machinesHome({ desk: true, managed: [{ id: 'g1', kind: 'managed', name: 'Carlos', people: ['Bea'], peopleCount: 3, url: '' }] });
-  m.draw(); const add = m.page('overview').querySelector('[data-act="add-managed"]');
-  assert.ok(add, 'his Home offers Add a Wizard');
-  m.tap(add); await m.flush();
-  assert.equal(m.calls.adds, 1, 'through api.workspaces.add()');
 });
 
 // The real Settings with every page that can show, shown: which page list a default box gets.

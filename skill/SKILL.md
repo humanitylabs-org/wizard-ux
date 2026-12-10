@@ -54,7 +54,7 @@ Open Settings: desktop, the cog at the bottom left under the chats list (Desks v
 Search settings: the box at the top of the Settings list. Typing keeps only the pages that mention the words and marks them on the open page, scrolled to the first; Esc clears it, Enter opens the first page.
 
 ### System › Your network
-Your network: the computers and devices this Wizard runs on, from the apps that report them. (only when an installed app adds something here; with Machines on Home on, Settings › System holds network, AI, security and storage).
+Your network: the computers and devices this Wizard runs on, from the apps that report them. (only when an installed app adds something here).
 
 ### System › AI
 AI: the AI accounts and models this Wizard uses, from the installed AI connectors. (only when an installed app adds something here).
@@ -79,8 +79,8 @@ Appearance: the skin (look), colors, mode, background, desktop view, window opac
 - Windows › Window opacity: a slider for how see-through every window and app is, on this device; Use skin default puts it back.
 - Desktop: Bottom app bar on desktop keeps the narrow window's layout at any width (one app or Chats in front, your apps in a bar along the bottom). Off by default.
   - Desktop: Bottom app bar on desktop, off by default
-- Home: a switch for Machines on Home, shown here only when it is on for everyone.
 - Advanced › Import skin JSON: apply a skin file (up to 8 KB) on this device.
+- Text size: Small to Larger, this device.
 
 ### Try new features
 Try new features: the feature switches (see below). (only on the For testers channel, when there are switches).
@@ -92,7 +92,7 @@ Chats & app screens: how Chats behaves and looks, which Chats app is the default
 - After actions on your phone: after sending, archiving, snoozing or marking unread on the phone, Stay on this chat or go Back to chats list. Desktop chats stay open.
 - Reply style: a note that each agent keeps its own reply style; tell the agent how you like replies and it remembers.
 - Working threads › Sort Working: the order of the Working section in Chats, the same on phone and desktop.
-- Inbox: the 3 things that matter now: your box ranks what waits for you, pings at most once an hour (urgent things up to twice an hour between) and never 03:00-08:30. Smart inbox: only what needs you: Chats › Inbox keeps only what needs you (a question, an approval, a failed run, an answer to what you asked); the rest waits in Sent. Both off by default.
+- Inbox: the 3 things that matter now: your box ranks what waits for you, pings at most hourly (urgent: twice an hour) and never 03:00-08:30. Smart inbox: only what needs you: Chats › Inbox keeps only what needs you (a question, an approval, a failed run, an answer to what you asked); the rest waits in Sent. Both off by default.
   - Inbox: the 3 things that matter now, off by default
 - Notifications in Chats: alerts from Notifications and apps with an inbox show as yellow threads in Chats (Open, Done, Snooze, Resolve this). Off keeps them out.
 - Default Chats: which Chats app shows your chats: Wizard Chats (built in) or another Chats app installed from the Store; you confirm before it switches.
@@ -174,13 +174,12 @@ Phone: things only the Android app can do: Wizard Everywhere (floating orb), sid
 
 Settings › Try new features lists unfinished features A to Z, each 'by <author>'. Only on the For testers channel; on For everyone they stay hidden, off. The same switches are in the WizardOS Tracker app (Try it). Choices follow the owner to every device.
 
+- **Bigger text and Text size**: Desktop 17 px text.
 - **Calm offline card**: One next step, Check again.
-- **Chat tabs at the bottom**: Phone.
 - **Chats and Messenger as a matched pair**: Both chat apps share one look.
 - **Chats left, Apps right**: Wide.
 - **Chats sized like TG style**: TG sizes and bubbles.
 - **Ignored offers stop asking**: Ignored offers lapse.
-- **Machines on Home**: Status strip on Home.
 - **Notifications like a Mac**: macOS cards top right; iOS banners.
 - **Now playing**: Playing app's icon: bars; tap pauses.
 - **One-tap Snooze · bottom of Ready**: Snooze parks it at Ready's bottom.
@@ -189,6 +188,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Share feature counts**: Shares tried switches, thumbs, an id.
 - **Short answer first**: One-line answer first; tap for all.
 - **Summary or full reply**: Summary card or full reply.
+- **Wizard switcher always at top left**: Phone.
 
 Switches that are ordinary settings or views, not tester switches:
 - **Notifications in Chats**: Alerts, app feeds: yellow threads by app (Open, Done, Snooze, Resolve this), done in Archive. Where: Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone).

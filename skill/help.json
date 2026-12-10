@@ -22,7 +22,7 @@
   "pages": {
     "overview": {
       "help": "Your network: the computers and devices this Wizard runs on, from the apps that report them.",
-      "when": "only when an installed app adds something here; with Machines on Home on, Settings › System holds network, AI, security and storage"
+      "when": "only when an installed app adds something here"
     },
     "ai": {
       "help": "AI: the AI accounts and models this Wizard uses, from the installed AI connectors.",
@@ -106,8 +106,8 @@
         "Window opacity": null
       }
     },
-    "home-network": {
-      "help": "Home: a switch for Machines on Home, shown here only when it is on for everyone."
+    "text-size": {
+      "help": "Text size: Small to Larger, this device."
     },
     "skin-frame": {
       "help": "Advanced › Import skin JSON: apply a skin file (up to 8 KB) on this device.",
@@ -140,7 +140,7 @@
       }
     },
     "owner-settings-chats": {
-      "help": "Inbox: the 3 things that matter now: your box ranks what waits for you, pings at most once an hour (urgent things up to twice an hour between) and never 03:00-08:30. Smart inbox: only what needs you: Chats › Inbox keeps only what needs you (a question, an approval, a failed run, an answer to what you asked); the rest waits in Sent. Both off by default.",
+      "help": "Inbox: the 3 things that matter now: your box ranks what waits for you, pings at most hourly (urgent: twice an hour) and never 03:00-08:30. Smart inbox: only what needs you: Chats › Inbox keeps only what needs you (a question, an approval, a failed run, an answer to what you asked); the rest waits in Sent. Both off by default.",
       "controls": {
         "Inbox": "the 3 things that matter now, off by default"
       }
@@ -367,9 +367,6 @@
       "help": "Snooze parks it at Ready's bottom.",
       "where": "Settings › Try new features › One-tap Snooze · bottom of Ready"
     },
-    "miguel/machines-home": {
-      "where": "Settings › Try new features › Machines on Home"
-    },
     "miguel/reply-summary": {
       "help": "One-line answer first; tap for all.",
       "where": "Settings › Try new features › Short answer first"
@@ -395,6 +392,10 @@
       "where": "desktop: Settings › Appearance › Shell view › AI apps (Desks is the other choice)",
       "when": "desktop only"
     },
+    "wizard/text-size": {
+      "help": "Desktop 17 px text.",
+      "where": "Settings › Try new features › Bigger text and Text size"
+    },
     "wizard/tg-sizing": {
       "help": "TG sizes and bubbles.",
       "where": "Settings › Try new features › Chats sized like TG style"
@@ -403,13 +404,9 @@
       "help": "Both chat apps share one look.",
       "where": "Settings › Try new features › Chats and Messenger as a matched pair"
     },
-    "miguel/machines-home": {
-      "help": "Status strip on Home.",
-      "where": "Settings › Try new features › Machines on Home"
-    },
-    "wizard/phone-bottom-tabs": {
+    "wizard/always-wizard-switcher": {
       "help": "Phone.",
-      "where": "Settings › Try new features › Chat tabs at the bottom"
+      "where": "Settings › Try new features › Wizard switcher always at top left"
     },
     "wizard/reply-card-swap": {
       "help": "Summary card or full reply.",

@@ -6,7 +6,7 @@
 // column out over the content without moving the main area (each icon pixel-identical in the strip and slid out), no
 // fold / Expand button. AI chats is the column's top item and there is no fixed chats column; the main area shows one
 // app at a time and a click replaces it; right-click › Open in split view for anything not on screen (AI chats
-// included); Lock left / right, the clicks following the lock or the side last used, Open on left / right, ✕, the
+// included); Lock left / right, the clicks replacing the right (the left with Lock right on), Open on left / right, ✕, the
 // header menus, Robert's AI chats locked left (the chats-plus-app layout), a reload and Back. Case desks (a Desks
 // desktop): no Apps column, nothing changes there. Screenshots in QA_OUT.
 // Run: QA_PLAYWRIGHT=<playwright> QA_OUT=<dir> node tests/qa-app-rail.cjs   (QA_WEB=<web> for another build,
@@ -82,6 +82,28 @@ const alone = (a, id, label) => {
   }
 };
 const VT_W = 200;   // the Apps column's own width, slid out (layouts/ai-apps/desktop.js COLS.tabs)
+// owner-correction: humanitylabs-org/wizard-ux#2661 · 2026-12-09 · "On desktop, in split view, let's default to just swapping the right app, not the left app. It's really disorienting."
+async function splitOpensRight(page, r, skin, a) {
+  // Unlocked (wizard-ux issue 2661): a click always replaces the right, whichever side was last pressed or focused.
+  await page.mouse.click(a.app2.x + a.app2.w / 2, a.app2.y + 300); await nap(1700);
+  await rowClick(page, 'calendar'); a = await aadLook(page); assert.deepEqual([a.state.left, a.state.right], ['money', 'calendar'], 'pressed in the right: the right was replaced');
+  await page.mouse.click(a.app.x + a.app.w / 2, a.app.y + 300); await nap(1700);
+  await rowClick(page, 'music'); a = await aadLook(page); r.pressedLeft = [a.state.left, a.state.right];
+  await shot(page, `aad-${skin}-4-pressed-left`);
+  assert.deepEqual(r.pressedLeft, ['money', 'music'], 'pressed in the left: still the right was replaced, the left untouched');
+  await page.evaluate(() => document.querySelector('#stage > .wsp[data-aad-role="app"] iframe')?.focus()); await nap(1700);
+  await rowClick(page, 'calendar'); a = await aadLook(page); r.focusLeft = [a.state.left, a.state.right];
+  assert.deepEqual(r.focusLeft, ['money', 'calendar'], 'keyboard in the left: still the right was replaced');
+  // an app already on screen: nothing swaps, its side gets the keyboard
+  await rowClick(page, 'money'); a = await aadLook(page); r.onScreen = [a.state.left, a.state.right, await page.evaluate(() => !!document.activeElement?.closest?.('#stage > .wsp[data-aad-role="app"]'))];
+  assert.deepEqual(r.onScreen, ['money', 'calendar', true], 'an app on screen: nothing swaps, its side has the keyboard');
+  // Lock right: the left is replaced; unlocked again, the right
+  await rowMenu(page, 'music', 'Lock right'); await rowClick(page, 'music'); a = await aadLook(page);
+  assert.deepEqual([a.state.left, a.state.right], ['music', 'calendar'], 'Lock right: the left was replaced');
+  await rowMenu(page, 'money', 'Unlock right'); await rowClick(page, 'money'); a = await aadLook(page);
+  assert.deepEqual([a.state.left, a.state.right], ['music', 'money'], 'unlocked: the right again');
+  return a;
+}
 async function caseAad(page, r, skin) {
   const notes = () => page.evaluate(() => window.__wux.openApp(window.WizCore.apps('desktop').APP.notes));
   await notes(); await settle(page);
@@ -169,14 +191,11 @@ async function caseAad(page, r, skin) {
   await rowMenu(page, 'money', 'Lock right'); assert.equal((await aadLook(page)).state.lock, 'right', 'one lock at a time');
   await rowClick(page, 'money'); a = await aadLook(page); assert.deepEqual([a.state.left, a.state.right], ['money', 'messenger'], 'locked right: a click replaces the left');
   await rowMenu(page, 'messenger', 'Unlock right'); assert.equal((await aadLook(page)).state.lock, null, 'unlocked');
-  // Unlocked: a click replaces the side last used (click into the right pane first, then the left).
-  await page.mouse.click(a.app2.x + a.app2.w / 2, a.app2.y + 300); await nap(1700);
-  await rowClick(page, 'calendar'); a = await aadLook(page); assert.deepEqual([a.state.left, a.state.right], ['money', 'calendar'], 'the right (last used) was replaced');
-  await page.mouse.click(a.app.x + a.app.w / 2, a.app.y + 300); await nap(1700);
-  await rowClick(page, 'music'); a = await aadLook(page); r.lastUsed = [a.state.left, a.state.right];
-  assert.deepEqual(r.lastUsed, ['music', 'calendar'], 'the left (last used) was replaced');
+  a = await splitOpensRight(page, r, skin, a);
   // Open on left from the column's menu (AI chats on the left: the chats sidebar beside the strip).
-  await rowMenu(page, 'wizard', 'Open on left'); a = await aadLook(page); assert.deepEqual([a.state.left, a.state.right], ['wizard', 'calendar'], 'Open on left: ' + JSON.stringify(a.state));
+  await rowMenu(page, 'wizard', 'Open on left'); a = await aadLook(page); assert.deepEqual([a.state.left, a.state.right], ['wizard', 'money'], 'Open on left: ' + JSON.stringify(a.state));
+  // AI chats on the left counts like any app: a click on an app replaces the right
+  await rowClick(page, 'calendar'); a = await aadLook(page); assert.deepEqual([a.state.left, a.state.right], ['wizard', 'calendar'], 'AI chats left: the right replaced: ' + JSON.stringify(a.state));
   assert.ok(a.side && a.side.x === MAIN.x && a.app && a.app.x + a.app.w === 1440, 'AI chats on the left, Calendar on the right: ' + JSON.stringify([a.side, a.app]));
   // The open app's header right-click offers the locks.
   await page.locator('#stage > .wsp[data-aad-role="app"] > .aad-ptop').click({ button: 'right', position: { x: 120, y: 14 } }); await nap(400);

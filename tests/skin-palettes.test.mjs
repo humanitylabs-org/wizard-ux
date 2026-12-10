@@ -1,8 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { createDocument } from './fixtures/mini-dom.mjs';
-import { cascade } from './fixtures/mini-css.mjs';
 import { read, skinsRuntime, settingsView, experienceRuntime } from './fixtures/skin-palettes-harness.mjs';
 
 // wizard-os spec/SKINS_AND_VIEWS.md §1: palettes live inside skins. Each test runs the real skins.js, Settings,
@@ -127,7 +125,7 @@ test('colors and tweaks are separate: onboarding offers every color; Look offers
 });
 
 test('features on for everyone are plain settings where they act, not tweaks', async () => {
-  const tweaks = [tweak('wizard/unified-inbox', { builtin: true, on: true, name: 'Notifications in Chats' }), tweak('wizard/machines-home', { builtin: true, name: 'Machines on Home' }),
+  const tweaks = [tweak('wizard/unified-inbox', { builtin: true, on: true, name: 'Notifications in Chats' }),
     tweak('miguel/ai-apps', { layout: 'ai-apps', name: 'AI apps' }), tweak('miguel/send-and-go', { name: 'Send and go' })];
   // On a desktop with standard views, the view tweaks move to the Shell view picker; built-ins stay out either way.
   const desk = lookPage('desktop', experienceStub(tweaks, { desktopViews: [{ id: 'classic', name: 'Desks' }, { id: 'ai-apps', name: 'AI apps' }], desktopView: 'classic' }));
@@ -137,19 +135,17 @@ test('features on for everyone are plain settings where they act, not tweaks', a
   desk.view.focus('try-features');
   const tryNew = desk.html().match(/<section data-settings-feature="try-features">[\s\S]*?<\/section>/)[0];
   assert.match(tryNew, /data-tweak-toggle="miguel\/send-and-go"/, 'Try new features lists only contributed ones');
-  assert.doesNotMatch(tryNew, /data-tweak-toggle="(wizard\/unified-inbox|wizard\/machines-home|miguel\/ai-apps)"/);
+  assert.doesNotMatch(tryNew, /data-tweak-toggle="(wizard\/unified-inbox|miguel\/ai-apps)"/);
   assert.doesNotMatch(tryNew, /Built in/, 'no "built-in tweaks"');
   desk.view.destroy();
   // The built-ins are ordinary switches on the pages where they act.
   const chats = lookPage('phone', experienceStub(tweaks)); chats.view.focus('chats');
   assert.match(chats.html(), /<h4>Notifications<\/h4><button type="button" class="st-row tw-row" data-tweak-toggle="wizard\/unified-inbox" role="switch" aria-checked="true">/);
-  chats.view.focus('appearance');
-  assert.match(chats.html(), /<h4>Home<\/h4><button type="button" class="st-row tw-row" data-tweak-toggle="wizard\/machines-home"/);
-  assert.doesNotMatch(chats.html().match(/<section data-settings-feature="home-network">[\s\S]*?<\/section>/)[0], /tw-by/, 'no author on a setting');
+  assert.doesNotMatch(chats.html().match(/<section data-settings-feature="notifications-in-chats">[\s\S]*?<\/section>/)[0], /tw-by/, 'no author on a setting');
   chats.view.destroy();
 });
 
-test('review: a new skin starts from the worn own skin\'s choices; an upgraded device keeps the retired Home map CSS for its first frame', async () => {
+test('review: a new skin starts from the worn own skin\'s choices; a retired id stays out of the list', async () => {
   const plain = experienceRuntime(); await plain.E.refresh();
   const base = await plain.E.defaults();
   // Notifications in Chats is a Settings › Chats setting, not a tweak (issue 1352): a new skin never lists or saves it.
@@ -160,19 +156,9 @@ test('review: a new skin starts from the worn own skin\'s choices; an upgraded d
   assert.equal(d['wizard/unified-inbox'], undefined, 'not offered in New skin');
   assert.equal(worn.E.state.tweaks.find(t => t.id === 'wizard/unified-inbox')?.on, false, 'an older skin\'s saved off still holds');
   assert.equal(d['miguel/send-and-go'], true, 'the worn skin\'s on');
-  // Catalog policy: a retired id stays out of the list, and the boot preload CSS still hides stock Home.
+  // Catalog policy: a retired id stays out of the list.
   const cat = JSON.parse(read('web/tweaks/catalog.json'));
   for (const old of Object.keys(cat.aliases)) {
     assert.ok(!cat.tweaks.includes(old), old + ' is retired');
   }
-  // the Home map an old id now names (its CSS still preloaded at boot) on stock Home's top row: hidden while listed
-  // (the old pin sat behind `old === 'miguel/machines-home'`, which no retired id ever is: it never ran)
-  { const id = cat.aliases['wizard/machines-home']; assert.equal(id, 'miguel/machines-home');
-    const doc = createDocument(), top = doc.createElement('div'), home = doc.createElement('div');
-    home.className = 'home'; top.className = 'home-top'; home.appendChild(top); doc.body.appendChild(home);
-    const css = read(`web/tweaks/${id}/tweak.css`);
-    doc.documentElement.setAttribute('data-tweaks', id);
-    assert.equal(cascade(top, css).display?.value, 'none', 'boot preload still hides stock Home');
-    doc.documentElement.setAttribute('data-tweaks', '');
-    assert.notEqual(cascade(top, css).display?.value, 'none'); }
 });

@@ -32,7 +32,7 @@ async function run(browser, shell) {
       if (window !== top) return;
       for (const [k, v] of Object.entries({ 'wos.shell': shell, 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': 'nebula', 'wos.channel.v1': 'latest' })) if (localStorage.getItem(k) === null) localStorage.setItem(k, v);
       localStorage.setItem('wizard.thread-seen.v1:wizard-account-local', JSON.stringify({ initializedAt: 1, threads: { [LOST]: { seenAt: now, assistantActivityAt: now - 180000 } } }));
-      localStorage.setItem('wos.skin-tweaks.v1', JSON.stringify({ version: 1, off: {}, preset: 'none', mix: {}, defaultsMigrated: true, machinesHomeMoved: true }));
+      localStorage.setItem('wos.skin-tweaks.v1', JSON.stringify({ version: 1, off: {}, preset: 'none', mix: {}, defaultsMigrated: true }));
     }, { shell, LOST, now });
     let kept = { initializedAt: 1, threads: {} }, limitedUntil = 0;
     await c.route('**/*', async r => {

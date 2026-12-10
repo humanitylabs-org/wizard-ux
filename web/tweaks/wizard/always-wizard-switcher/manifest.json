@@ -1,0 +1,16 @@
+{
+  "id": "wizard/always-wizard-switcher",
+  "name": "Wizard switcher always at top left",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "phone",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2690"
+  ],
+  "filed_by": "Miguel",
+  "description": "On the phone, Home and AI Chats always show the current Wizard's name at the top left, also with only one Wizard. A tap opens a sheet from the bottom: your Wizards with a check on the current one (tap one to switch), then Add a Wizard, which in the Android app opens the camera to scan the other Wizard's QR code; a scanned Wizard opens straight away."
+}

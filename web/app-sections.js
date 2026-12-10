@@ -18,7 +18,7 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.appParts = window.WizCore.appParts || {};
-window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelHold, appsPanelHoldEnd, appsPanelHoldMove, appsPanelOn, appsPanelOpen, appsPanelToggled, appsStep, appsStepping, CHATS_APP, closeSheets, closeWin, esc, goDesk, HOME, launcher, LIVE, mainChats, openApp, openSheet, renderDots, renderLauncher, save, store, syncDesks, toast, vib, winApp }) {
+window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelHold, appsPanelHoldEnd, appsPanelHoldMove, appsPanelOn, appsPanelOpen, appsPanelToggled, appsStep, appsStepping, CHATS_APP, closeSheets, closeWin, esc, goDesk, HOME, launcher, LIVE, mainChats, openApp, openSheet, paintOrbApp, renderDots, renderLauncher, save, store, syncDesks, toast, vib, winApp }) {
   // The sections in bar order (core/phone-bar.js order(): Home · Chats | Messages · Apps)
   const SEC_ORDER = ['home', 'chats', 'slot', 'apps'];
   const secOrder = () => window.WizCore.phoneBar?.order?.() || SEC_ORDER;
@@ -192,6 +192,8 @@ window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelH
     if (!R) { R = document.createElement('div'); R.id = 'secR'; R.className = 'sec-side right'; orb.after(R); }
     dock.dataset.sections = '';
     const t = secTiles(), here = secCurrent(), menu = secMenuFor;
+    // the orb wears the lit tile's icon (core/phone-bar.js), so it is painted with the bar (wizard-ux issue 2635)
+    if (typeof paintOrbApp === 'function') paintOrbApp();
     if (menu) dock.dataset.secMenu = menu; else delete dock.dataset.secMenu;
     const { left: l, right: r } = secBar().html(t, { here, menu, esc });
     if (l + r === secPainted) return;
@@ -327,6 +329,6 @@ window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelH
   if (secOn()) sectionsArrange(secD()[appVars.idx]);
   sectionsPaint();
   // Read-only view for tests and QA (the section desks by id, the one in front, the slot app), plus the flip.
-  window.WizCore.phoneSections = Object.freeze({ on: secOn, sections: () => { const s = secAll(); return Object.fromEntries(Object.entries(s).map(([k, d]) => [k, d ? d.id : null])); }, current: secCurrent, slotId: secSlotId, flip: secFlip, go: secGo, apps: () => [...secState.apps], menu: secMenu, menuFor: () => secMenuFor, pin: (id, o) => secPinTo(id, { go: true, ...o }) });
+  window.WizCore.phoneSections = Object.freeze({ on: secOn, sections: () => { const s = secAll(); return Object.fromEntries(Object.entries(s).map(([k, d]) => [k, d ? d.id : null])); }, current: secCurrent, slotId: secSlotId, flip: secFlip, go: secGo, apps: () => [...secState.apps], menu: secMenu, menuFor: () => secMenuFor, tileIcon: n => secTiles()[n]?.icon || '', pin: (id, o) => secPinTo(id, { go: true, ...o }) });
   return { sectionsArrange, sectionsPaint, sectionsStops, sectionsSwipe };
 };

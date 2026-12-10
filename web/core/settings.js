@@ -764,6 +764,17 @@
     if (!el.closest('[data-wg-reset]')) return false;
     window.WosSkin.setGlass(null); ctx.render(); ctx.root.querySelector('[data-wg-range]')?.focus(); return true;
   } });
+  /* Text size (switch wizard/text-size, wizard-ux issue 2660): Small, Default, Large or Larger for the whole shell and its
+   * app windows, per device (WosSkin keeps it beside Window opacity). The switch's tweak.css turns the choice into one
+   * root scale; with the switch off there is no row and nothing reads the choice. */
+  const textSizeOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/text-size'); } catch (_) { return false; } };
+  register({ id: 'text-size', page: 'appearance', aliases: ['font-size', 'text-scale'], available: () => textSizeOn() && typeof window.WosSkin?.setTextSize === 'function', html() {
+    const S = window.WosSkin, cur = S.textSize;
+    return `<div class="st-group ts-section" data-text-size-group><h4 id="ts-label">Text size</h4><div class="sf-choices ts-choices" role="group" aria-labelledby="ts-label">${S.textSizes.map(t => `<button type="button" data-text-size="${esc(t.id)}" aria-pressed="${t.id === cur}">${esc(t.name)}</button>`).join('')}</div><p class="st-note">Chats, the chat list, Settings and app windows, on this device. Browser zoom still works on top.</p></div>`;
+  }, act(ctx, el) {
+    const b = el.closest('[data-text-size-group] [data-text-size]'); if (!b) return false;
+    window.WosSkin.setTextSize(b.dataset.textSize); ctx.render(); ctx.root.querySelector(`[data-text-size-group] [data-text-size="${b.dataset.textSize}"]`)?.focus(); return true;
+  } });
   /* Features on for everyone (catalog `defaults`) are plain settings where they act: one switch each, no author. */
   const settingRow = id => { const t = window.WosExperience?.state.tweaks.find(x => x.id === id && x.builtin); return t ? tweakSwitches([t], 'data-tweak-toggle', window.WosExperience.state.busy) : ''; };
   const settingAct = (ctx, el) => { const pick = el.closest('[data-choice-pick]'); if (pick) { void window.WosExperience?.choose?.(pick.dataset.choiceGroup, pick.dataset.choicePick)?.catch?.(e => ctx.toast?.('!', e.message, 2400)); return true; } const a = el.closest('[data-chat-tweak]'); if (a) return tweakCardTap(a, ctx.toast); const b = el.closest('[data-tweak-toggle]'); if (!b) return false; if (typeof askIntercept === 'function' && askIntercept(b.dataset.tweakToggle)) return true; void window.WosExperience.toggle(b.dataset.tweakToggle).catch(e => ctx.toast?.('!', e.message, 2400)); return true; };
@@ -780,7 +791,6 @@
     available: () => ownerSettings(page).length > 0,
     html: () => { const rows = ownerSettings(page); return rows.length ? `<div class="st-group" data-owner-settings="${esc(page)}"><h4>${esc(heading)}</h4>${tweakSwitches(rows, 'data-tweak-toggle', window.WosExperience.state.busy)}</div>` : ''; },
     act: settingAct });
-  register({ id: 'home-network', page: 'appearance', html: () => { const r = settingRow('wizard/machines-home'); return r ? `<div class="st-group"><h4>Home</h4>${r}</div>` : ''; }, act: settingAct });
   register({ id: 'skin-frame', available: () => !!window.WosSkin, html() {
     return '<div class="st-group sf-section"><details class="st-advanced"><summary>Advanced</summary><button class="sf-import" data-skinimport>Import skin JSON</button><input type="file" data-skinfile accept="application/json,.json" hidden><p data-skinimport-status role="status"></p></details></div>';
   }, act(ctx, el) {
