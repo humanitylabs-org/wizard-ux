@@ -20,7 +20,7 @@
   const VIDEO_ID = /^[a-f0-9]{32}$/;
   const VIEWS = new Set(['home', 'work', 'chats', 'apps', 'store', 'install', 'agents', 'settings', 'files', 'usage', 'help', 'tour', 'skin']);
   const SECTIONS = new Set(['errors', 'working', 'ready', 'yesterday', 'pastWeek', 'deferred', 'archive', 'drafts']);
-  const KEYS = ['session', 'view', 'section', 'video', 'open', 'agent'];
+  const KEYS = ['session', 'view', 'section', 'video', 'open', 'agent', 'iw'];
   let H = null;
   const log = s => { window.__deeplinkLog = (window.__deeplinkLog || []).concat(s).slice(-30); };
 
@@ -33,6 +33,10 @@
     if (out.view === 'install') { const q=new URLSearchParams(u.search), shell=q.has('shell'); q.delete('shell'); out.install=u.protocol==='wizard:'?u.href:shell?'?'+q:u.search; }
     const vid = (q.get('video') || '').trim().toLowerCase(); if (VIDEO_ID.test(vid)) out.video = vid;
     const open = (q.get('open') || '').trim(); if (!out.session && !out.view && (/^[a-z0-9-]{1,64}$/i.test(open) || /^agent:[a-z0-9][a-z0-9-]{0,40}$/.test(open))) out.open = open;
+    // iw=1 (wizard-ux issue 2713): an app's own icon handed this app to the main Wizard at this link (AppWindows
+    // .inWizardPath), not a true outside link (a notification's Open): never ask the native bridge for the app's
+    // own window either (Codex P1, wizard-ux#2778), even on a cold boot that looks the same as one.
+    if (out.open && q.get('iw') === '1') out.fromIcon = true;
     // ?agent=<id>: that agent's own Chats (Agents MVP).
     const agent = (q.get('agent') || '').trim(); if (!out.session && !out.view && !out.open && /^[a-z0-9][a-z0-9-]{0,40}$/.test(agent)) out.agent = agent;
     return Object.keys(out).length ? out : null;
@@ -66,7 +70,7 @@
     if (!d || !H) return false;
     if (d.session) { log('session:' + d.session); H.thread(d.session); }
     else if (d.view) { log('view:' + d.view); H.view(d.view, d.section || '', d.install || ''); }
-    else if (d.open) { log('open:' + d.open); H.app?.(d.open, src || null, outside); }
+    else if (d.open) { log('open:' + d.open); H.app?.(d.open, src || null, outside && !d.fromIcon); }
     else if (d.agent) { log('agent:' + d.agent); H.agent?.(d.agent); }
     if (d.video) playVideo(d.video);
     return true;

@@ -32,7 +32,7 @@
       try { return typeof n.openAppInWizard === 'function' && n.openAppInWizard(appId) === true; } catch (_) { return false; }
     }
     try {
-      const u = new URL('./', location.href); u.searchParams.set('open', appId);
+      const u = new URL('./', location.href); u.searchParams.set('open', appId); u.searchParams.set('iw', '1');
       try { window.stop(); } catch (_) {}
       location.replace(u.href);
       return true;

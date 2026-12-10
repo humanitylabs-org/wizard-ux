@@ -40,7 +40,7 @@ function fixture({ session = 'wizard-music', path = '', native = null } = {}) {
 
 test('in a browser: the icon page moves to the shell with the app open, nothing is mounted', () => {
   const f = fixture();
-  assert.deepEqual(f.replaced, [ORIGIN + '/wizard-os-home/?open=wizard-music'], 'the shell\'s own ?open= link, nothing else carried');
+  assert.deepEqual(f.replaced, [ORIGIN + '/wizard-os-home/?open=wizard-music&iw=1'], 'the shell\'s own ?open= link, marked iw=1 so it never asks for the app\'s own window either');
   assert.equal(f.stopped(), 1, 'the one-app page stops loading');
   assert.equal(f.P.handedOff, true); assert.equal(f.P.mode, true, 'still never the workspace on this page');
   assert.equal(f.P.appsInWizard(), true);
@@ -84,4 +84,30 @@ test('a link to a page of this app (its own window asked for a destination) keep
   assert.equal(native.P.handedOff, false);
   // A plain icon tap (no destination) still hands off as before.
   assert.equal(fixture({ path: '' }).P.handedOff, true);
+});
+
+test('a cold boot at the icon\'s own ?open=<id>&iw=1 link never asks the Android app for a separate window', () => {
+  // The exact scenario Codex flagged: Android evicted MainActivity's task from Recents, so an icon's
+  // openAppInWizard hand-off boots a fresh MainActivity at ?open=<id>&iw=1 instead of reusing an open one
+  // (onNewIntent). That boot's own deeplink.consume() must not also ask for the app's own window.
+  const opened = [];
+  const root = { dataset: {}, setAttribute() {} };
+  const location = new URL(ORIGIN + '/wizard-os-home/?open=wizard-music&iw=1');
+  const c = { URL, URLSearchParams, console, JSON, Date, Proxy, Reflect, location,
+    document: { readyState: 'complete', hidden: false, documentElement: root, body: { appendChild() {} }, querySelectorAll: () => [],
+      createElement: () => ({}), getElementById: () => null, addEventListener() {} },
+    MutationObserver: class { observe() {} }, navigator: {}, dispatchEvent() {}, CustomEvent: class {},
+    localStorage: { getItem: () => null, setItem() {} }, history: { state: null, replaceState() {} },
+    setInterval() {}, setTimeout() { return 0; }, clearTimeout() {}, addEventListener() {}, stop() {} };
+  c.window = c;
+  c.WizCore = { apps: () => ({ APPS, APP: Object.fromEntries(APPS.map(a => [a.id, a])) }) };
+  c.WizardOSNative = { openAppWindow: id => { opened.push(id); return true; } }; // no openAppInWizard: a cold boot, not the icon's own window
+  vm.createContext(c);
+  for (const f of ['web/core/home-screen-policy.js', 'web/core/deeplink.js', 'web/core/android-relay.js']) vm.runInContext(read(f), c);
+  const asked = [];
+  // The real web/app-boot.js app(id, srcEl, outside) handler: asks the Android bridge for an app window first.
+  c.WizCore.deeplink.handle({ app: (id, src, outside) => { asked.push([id, outside]); c.WizAndroidRelay.openAppWindow(id, '', { outside }); } });
+  c.WizCore.deeplink.consume();
+  assert.deepEqual(asked, [['wizard-music', false]], 'outside is forced false for an iw=1 link: never asks for a window');
+  assert.deepEqual(opened, [], 'openAppWindow was never actually called: the icon hand-off lands in the shell, not a second window');
 });
