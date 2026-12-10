@@ -1,0 +1,9 @@
+/* White bar icon (wizard-ux issue 2773): on the phone's bottom bar the tile in front draws its icon plain
+ * bright white (not the accent or the app's colour) with no coloured glow, and its name white, like the orb's icon
+ * (web/core/phone-bar.js orbShape: the same shape filled white). The other tiles keep their grey (core/phone-sections.css).
+ * An installed app's own icon is whitened by phone-bar.js put with WizSigil.orb, the orb's own whitening. */
+html:root[data-tweaks~="wizard/phone-bar-white"]:not([data-shell="desktop"]) #dock .sec-tile.on:not(#_) > .dsg { color: #fff; filter: none; }
+html:root[data-tweaks~="wizard/phone-bar-white"]:not([data-shell="desktop"]) #dock .sec-tile.on:not(#_) > .dsg.pbf-ic { color: #fff; }
+html:root[data-tweaks~="wizard/phone-bar-white"]:not([data-shell="desktop"]) #dock .sec-tile.on:not(#_) > .dsg.pbf-ic g { fill: #fff; }
+html:root[data-tweaks~="wizard/phone-bar-white"]:not([data-shell="desktop"]) #dock .sec-tile.on:not(#_) > .sec-nm,
+html:root[data-tweaks~="wizard/phone-bar-white"]:not([data-shell="desktop"]) #dock .sec-tile.on:not(#_) > .sec-nm * { color: #fff; }

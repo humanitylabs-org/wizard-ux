@@ -116,6 +116,9 @@
   // held on it (its pointer capture) is not lost by a repaint.
   function put(box, markup, morph = false) {
     fill(box, markup, morph);
+    // the lit tile's icon in plain white, as the orb draws it (wizard-ux issue 2773, switch wizard/phone-bar-white, off):
+    // a bar shape is whitened by the tweak's css, an app's own sigil by the orb's own WizSigil.orb, so bar and orb match
+    if (white()) for (const b of box.children || []) if (b.classList?.contains('on')) window.WizSigil?.orb?.(b);
     // each tile's name length (--nm-n): the phone's big bar sizes a long name's type from it, so the name stays whole on
     // one line (wizard-ux issue 2723; core/phone-sections.css)
     for (const b of box.children || []) { const nm = b.querySelector?.('.sec-nm'); if (nm && b.style) b.style.setProperty('--nm-n', [...nm.textContent].length); }
@@ -130,9 +133,14 @@
       const n = next[i];
       for (const a of [...b.attributes]) if (!n.hasAttribute(a.name)) b.removeAttribute(a.name);
       for (const a of [...n.attributes]) if (b.getAttribute(a.name) !== a.value) b.setAttribute(a.name, a.value);
-      if (b.innerHTML !== n.innerHTML) b.innerHTML = n.innerHTML;
+      // (a tile whitened by put keeps its white icon while it stays lit; its markup is compared as drawn, `pbSrc`)
+      const whitened = !!b.querySelector?.('[data-orb-glyph]');
+      if ((whitened ? b.pbSrc : b.innerHTML) !== n.innerHTML || (whitened && !(white() && n.classList.contains('on')))) b.innerHTML = n.innerHTML;
+      b.pbSrc = n.innerHTML;
     });
   }
+  // The phone's white lit icon (wizard-ux issue 2773): its switch on, on the phone (the desktop's bar keeps its look).
+  const white = () => { const r = document.documentElement; return !!r?.dataset && r.dataset.shell !== 'desktop' && String(r.dataset.tweaks || '').split(' ').includes('wizard/phone-bar-white'); };
   // The tiles in bar order, left to right, the orb between the second and third: also the phone's section order (sideways
   // swipes, the bar scrub's stops, the desks' order: app-sections.js), so a swipe lands on the tile next to this one.
   const BAR_ORDER = ['home', 'chats', 'slot', 'apps'];

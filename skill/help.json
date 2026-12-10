@@ -433,6 +433,10 @@
     "wizard/attention-triage": {
       "help": "Hourly ping, urgent only between.",
       "where": "Settings › Chats & app screens › Inbox: the 3 things that matter now"
+    },
+    "wizard/phone-bar-white": {
+      "help": "Phone.",
+      "where": "Settings › Try new features › White bar icon"
     }
   },
   "screenOrder": [

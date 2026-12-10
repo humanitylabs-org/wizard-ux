@@ -182,6 +182,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Ignored offers stop asking**: Ignored offers lapse.
 - **Install button on apps your agent builds**: Install on build replies.
 - **Notifications like a Mac**: macOS cards top right; iOS banners.
+- **White bar icon**: Phone.
 - **Wizard switcher always at top left**: Phone.
 
 Switches that are ordinary settings or views, not tester switches:
