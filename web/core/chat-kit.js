@@ -406,6 +406,22 @@
     if (SAFE_HREF.test(href) || HOME_PATH.test(href)) return `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${inner}</a>`;
     return `<span class="badlink">${inner}</span>`;
   }
+  // A bare path on this Wizard in plain text ("Here's the chat: /messenger/.", ux#2793) links only when its first folder
+  // is an installed app's folder or a known Wizard page, so /home/oscar/x, /etc/hosts or /usr/bin stay plain text.
+  const BARE_PATH = /(^|[^A-Za-z0-9/.:@=&%+~\\_-])(\/[a-z0-9][a-z0-9-]{0,63}\/(?:[^\s<>"'`*\u0001\u0002]*[^\s<>"'`*~.,;:!?)\]’”_\u0001\u0002])?)/g;
+  const WIZARD_DIRS = ['/wizard-os-home/'];
+  function appDirs() {
+    const dirs = new Set(WIZARD_DIRS);
+    let list = [];
+    try { const C = window.WizCore; if (typeof C?.apps === 'function') list = ['mobile', 'desktop'].flatMap(k => C.apps(k)?.APPS || []); } catch (_) { list = []; }
+    for (const a of list) {
+      if (!a || a.kind === 'native' || typeof a.url !== 'string') continue;
+      let u; try { u = new URL(a.url, location.href); } catch (_) { continue; }
+      const m = u.origin === location.origin && u.pathname.match(/^\/[a-z0-9][a-z0-9-]{0,63}\//);
+      if (m) dirs.add(m[0]);
+    }
+    return dirs;
+  }
   function inline(src, noLinks) {
     const ph = []; const put = h => `\u0001${ph.push(h) - 1}\u0002`;
     let s = String(src);
@@ -431,6 +447,12 @@
         return pre + put(linkHtml(u, esc(u))) + tail;
       });
       s = s.replace(SESSION_REF, (m, id) => put(sessionHtml(id, esc(m))));
+      let dirs = null;
+      s = s.replace(BARE_PATH, (m, pre, p) => {
+        if (p.includes('//') || p.includes('\\')) return m;
+        dirs = dirs || appDirs();
+        return dirs.has(p.slice(0, p.indexOf('/', 1) + 1)) ? pre + put(linkHtml(p, esc(p))) : m;
+      });
     }
     let h = esc(s)
       .replace(/\*\*\*(?=\S)([\s\S]*?\S)\*\*\*/g, '<strong><em>$1</em></strong>')
