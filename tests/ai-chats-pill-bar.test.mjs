@@ -81,10 +81,11 @@ test('main versus routed agents: host-profile, container and restricted lists ar
 });
 
 
-test('the desktop\'s AI apps view: the same bar of the same three (James, 1 Dec 2026: desktop too)', () => {
+test('the desktop\'s AI apps view: the same bar as the phone (James, 1 Dec 2026: desktop too; 9 Dec: one list, wizard-ux issue 2725)', () => {
   const f = part({ shell: 'desktop', layout: 'ai-apps' });
   assert.equal(f.p.topTabs.pillOn(), true);
-  assert.deepEqual(pills(f.p.topTabs.pills('sent')), [['inbox', false, 'Inbox'], ['sent', true, 'Sent'], ['archived', false, 'Archived']]);
+  assert.deepEqual(pills(f.p.topTabs.pills('sent')), [['inbox', false, 'Inbox'], ['sent', true, 'Sent']]);
+  for (const v of ['inbox', 'sent', 'archived']) assert.equal(f.p.topTabs.pills(v), part().p.topTabs.pills(v), `${v}: the phone's bar`);
   // (the desktop has no Chats slot menu: its titles keep the ▾, the way to a tag; core/chats-listpaint.js passes pick)
   assert.match(f.p.switcher.feedTitle(f.W.main, { archivedFeed: true }), /data-chswitch/, 'Archived: its ▾ too, like Inbox and Sent');
   for (const id of ['host-ops', 'box', 'locked']) assert.equal(f.p.switcher.on(f.W[id]), false, `${id}: a routed agent's list keeps today's`);

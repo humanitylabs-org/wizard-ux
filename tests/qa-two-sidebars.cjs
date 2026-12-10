@@ -6,8 +6,8 @@
 // Apps on the right edge as a 56 px icon strip; hover slides it out to 200 px with names over the content (nothing
 // moves); its pin keeps it open (laid out, kept over a reload); the pin again collapses it at once. The Chats pane's
 // bar at its foot: Inbox · Tags · Working · Sent, each showing its list. Below 1100 px (the narrow-desktop breakpoint)
-// and on the phone: the same as with the switch off. Off: today's layout (Apps strip on the left, Inbox · Sent ·
-// Archived).
+// and on the phone: the same as with the switch off. Off: today's layout (Apps strip on the left, Inbox · Sent, the
+// phone's tabs: wizard-ux issues 2483 and 2725).
 // Env: QA_PLAYWRIGHT (playwright), QA_WEB (web/ folder, default ./web), QA_OUT (screenshots dir), QA_SKIN (nebula),
 // QA_CASES (on,off,narrow,phone).
 const { createRequire } = require('node:module');
@@ -185,13 +185,13 @@ async function caseOn(browser) {
     ok(n.tabs === 'bar' && !n.pinned && !n.pin, '5. below 1100 px: the app bar, no pin, no mark', n);
     await page.evaluate(() => window.__wux.openChatsList?.()); await nap(1500);
     const nc = await page.evaluate(() => [...document.querySelectorAll('.ch-pbar [data-chpill]')].map(b => b.textContent.trim() + (b.getClientRects().length ? '' : '(hidden)')));
-    await shot(page, 'on-8b-narrow-chats'); ok(nc.join('|').replace(/\(hidden\)/g, '') === 'Inbox|Sent|Archived', '5. below 1100 px: the chats bar is Inbox, Sent, Archived as with the switch off', nc);
+    await shot(page, 'on-8b-narrow-chats'); ok(nc.join('|').replace(/\(hidden\)/g, '') === 'Inbox|Sent', '5. below 1100 px: the chats bar is Inbox, Sent as with the switch off', nc);
     // switching off at once gives today's layout back
     await page.setViewportSize({ width: 1440, height: 900 }); await nap(1200);
     await page.evaluate(id => window.WosExperience.toggle(id), SWITCH); await nap(2000); await page.mouse.move(700, 450); await nap(500);
     const off = await look(page); console.log('flipped-off', JSON.stringify(off));
     ok(off.edge === 'start' && off.vt.x === 0 && off.vt.w === 56 && !off.pinned && !off.pin, 'switched off: the Apps strip back on the left, no pin', off);
-    ok(off.pills.map(x => x.text).join('|') === 'Inbox|Sent|Archived', 'switched off: Inbox, Sent, Archived', off.pills);
+    ok(off.pills.map(x => x.text).join('|') === 'Inbox|Sent', 'switched off: Inbox, Sent', off.pills);
     ok(errors.length === 0, 'no page errors', errors); ok(writes.length === 0, 'no unexpected writes', writes);
   } finally { await ctx.close(); }
 }
@@ -238,7 +238,7 @@ async function caseOff(browser) {
     ok(a.edge === 'start' && a.vt && a.vt.x === 0 && a.vt.w === 56 && a.one === 'app' && !a.pin && !a.pinned, 'off: today\'s Apps strip on the left, one app at a time, no pin', a);
     await page.evaluate(() => window.__wux.openChatsList?.()); await nap(1500);
     const c = await look(page); await shot(page, 'off-2-chats');
-    ok(c.pills.map(x => x.text).join('|') === 'Inbox|Sent|Archived', 'off: the bar is Inbox, Sent, Archived', c.pills);
+    ok(c.pills.map(x => x.text).join('|') === 'Inbox|Sent', 'off: the bar is Inbox, Sent', c.pills);
     ok(errors.length === 0, 'off: no page errors', errors);
   } finally { await ctx.close(); }
 }
@@ -268,7 +268,7 @@ async function casePhone(browser) {
     } finally { await ctx.close(); }
   }
   console.log('phone', JSON.stringify(sigs));
-  ok(JSON.stringify(sigs[true]) === JSON.stringify(sigs[false]) && sigs[true].pills.join('|') === 'Inbox|Sent|Archived', '5. the phone: the same with the switch on as off', sigs);
+  ok(JSON.stringify(sigs[true]) === JSON.stringify(sigs[false]) && sigs[true].pills.join('|') === 'Inbox|Sent', '5. the phone: the same with the switch on as off', sigs);
 }
 (async () => {
   const browser = await chromium.launch();
