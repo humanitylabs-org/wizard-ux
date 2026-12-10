@@ -125,7 +125,7 @@ const cases = (process.env.QA_CASES || 'phone,classic').split(','), skins = (pro
         const more = await look(); entry.got.more = more;
         await page.screenshot({ path: path.join(out, `${stem}-more.png`), fullPage: false });
         assert.equal(more.full, true); assert.deepEqual(more.buttons, LABELS, `${stem}: one set of buttons when open`); assert.deepEqual(more.onCard, [], `${stem}: the card's copy hides`);
-        await vis('.ch-rcard [data-reply-summary]').click(); await nap(400);
+        await vis('.ch-rend .rless').click(); await nap(400); // Show less ends the full reply (Summary or full reply)
         const less = await look(); entry.got.less = less;
         assert.equal(less.full, false); assert.deepEqual(less.onCard, LABELS, `${stem}: back on the card after Show less`);
         // 2. A tap on the card answers like the full reply's button: picked at once, one tap message a few seconds later.

@@ -159,15 +159,21 @@ const cases = (process.env.QA_CASES || 'phone,classic').split(','), skins = (pro
           if (SCEN[sid] === 'needs') {
             // Mark done from the end row while the full reply is open.
             await vis('.ch-rcard [data-reply-summary]').click(); await nap(400);
-            await vis('.ch-rend [data-chmarkdone]').click(); await nap(500);
-            const after = await look(); entry.got.markedDone = after;
+            await vis('.ch-rend [data-chmarkdone]').click();
+            // The desktop opens the next chat once one is archived (James, 7 Nov 2026): that one may be another needs-you thread.
+            const gone = () => page.evaluate(id => !!window.WizLive.session(id)?.archived, sid);
+            let after = await look(); for (let i = 0; i < 16 && !after.closed && after.markDone && !await gone(); i++) { await nap(500); after = await look(); }
+            if (await gone()) after = { ...after, closed: true };
+            entry.got.markedDone = after;
             // Mark done finishes it (wizard/mark-done-archives, on for everyone): the thread archives and closes, or stays with nothing left to mark.
             assert.ok(after.closed || (after.markDone === 0 && after.endState === ''), `${stem}: Mark done clears it (${JSON.stringify(after)})`);
             await page.screenshot({ path: path.join(out, `${stem}-marked-done.png`), fullPage: false });
           }
         }
         entry.ok = true;
-        assert.equal(entry.writes.filter(w => !w.startsWith('PUT /wizard/thread-seen') && !w.startsWith('PUT /wizard/v1/ui-preferences') && !w.startsWith('PATCH /wizard/v1/ui-preferences')).length, 0, 'only seen marks are written: ' + entry.writes.join(', '));
+        // Seen marks, and Mark done's own writes (mark-done-archives, on for everyone: done mark, archive, a note to the agent).
+        const markDone = w => /^(POST \/wizard\/v1\/thread-done|PATCH \/wizard\/hermes\/api\/sessions\/|POST \/wizard\/hermes\/v1\/runs)/.test(w);
+        assert.equal(entry.writes.filter(w => !w.startsWith('PUT /wizard/thread-seen') && !w.startsWith('PUT /wizard/v1/ui-preferences') && !w.startsWith('PATCH /wizard/v1/ui-preferences') && !(SCEN[sid] === 'needs' && markDone(w))).length, 0, 'only seen marks and Mark done are written: ' + entry.writes.join(', '));
         assert.deepEqual(entry.errors, []);
       } finally { await context.close(); }
     }
