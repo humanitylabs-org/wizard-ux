@@ -14,7 +14,7 @@ const block = (a, b) => { const i = js.indexOf(a), j = js.indexOf(b, i + 1); ass
 function boot(saved) {
   const data = { feed: saved };
   const store = { get: (k, d) => (k in data ? JSON.parse(JSON.stringify(data[k])) : d), set: (k, v) => { data[k] = JSON.parse(JSON.stringify(v)); } };
-  const ctx = { store, data, W: {}, ws: [], cur: 0, hud: null, twin: {}, window: {}, desktop: null };
+  const ctx = { store, data, W: {}, ws: [], cur: 0, hud: null, window: {}, desktop: null };
   vm.createContext(ctx);
   const src = [
     line('  const feedSaved = store.get('),

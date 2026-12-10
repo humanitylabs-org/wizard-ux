@@ -9,7 +9,7 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.desktopParts = window.WizCore.desktopParts || {};
-window.WizCore.desktopParts.lists = function ({ $$, APP, CHATS, desktopVars, feedSaved, findWin, focused, focusInside, focusWin, listWins, mainChats, newChat, openApp, openThread, panelWins, save, sidePanes, sideWin, stage, store, toast, twinHas, uid, winEl, winTitle, twin, twinShown }) {
+window.WizCore.desktopParts.lists = function ({ $$, APP, CHATS, desktopVars, feedSaved, findWin, focused, focusInside, focusWin, listWins, mainChats, newChat, openApp, openThread, panelWins, save, sidePanes, sideWin, stage, store, toast, uid, winEl, winTitle }) {
   let log, panelForward, panelThreadLeft; // late-bound: desktop.js declares these after the call, see bindLate
   // A reload (an update's too) opens the channel feed the main column showed (wizard-ux issue 1339); Chats still decides
   // whether it holds (the switch on, the channel still there).
@@ -75,7 +75,7 @@ window.WizCore.desktopParts.lists = function ({ $$, APP, CHATS, desktopVars, fee
     const base = String(id).replace(/::list$/, ''); const w = desktopVars.W[base]; if (!w || w.app !== 'chats') return;
     if (globalThis.WosSkinHost?.panelMode && desktopVars.panelDocked) { const sid = w.thread; if (sid && desktopVars.panelList?.id === base) queueMicrotask(() => panelForward(base, sid)); else if (sid && desktopVars.panel?.id === base) desktopVars.panel.held = true; else if (!sid && desktopVars.panel?.id === base && desktopVars.panel.held) queueMicrotask(() => panelThreadLeft(base)); }
     const el = winEl(base); if (!el) return;
-    for (const n of el.querySelectorAll('.pane-list, .pane-split, .pane-empty')) { n.hidden = desktopVars.ownsChatList && !twinHas(base); n.style.display = desktopVars.ownsChatList && !twinHas(base) ? 'none' : ''; }
+    for (const n of el.querySelectorAll('.pane-list, .pane-split, .pane-empty')) { n.hidden = desktopVars.ownsChatList; n.style.display = desktopVars.ownsChatList ? 'none' : ''; }
     const box = el.querySelector('.dchats'); if (box) box.dataset.thread = w.thread || '';
     $$('.ch-row', el).forEach(r => r.classList.toggle('cur', r.dataset.chopen === w.thread));
     window.WosAgents.refreshTitlebars();
@@ -87,19 +87,14 @@ window.WizCore.desktopParts.lists = function ({ $$, APP, CHATS, desktopVars, fee
 
   function stepReady(dir, tries = 0) {
     let f = focused();
-    // In the Chats + Messenger view Ready opens in
-    // the AI chats column, from anywhere (arriving from outside it starts at the top, like any arrival).
-    const col = twinShown(twin.left) && desktopVars.W[twin.left]?.app === 'chats' ? desktopVars.W[twin.left] : null;
-    // (a column folded to its rail opens first: focusWin unfolds it)
-    if (col) { const inCol = f?.id === col.id; f = col; if (!inCol && !tries) { focusWin(col.id, { scroll: false }); return setTimeout(() => stepReady(0, 1), 0); } }
-    const atHome = !col && desktopVars.homeOpen && !(globalThis.WosSkinHost?.panelMode && panelWins().some(mainChats)); // a Chats panel counts as open, over Home
+    const atHome = desktopVars.homeOpen && !(globalThis.WosSkinHost?.panelMode && panelWins().some(mainChats)); // a Chats panel counts as open, over Home
     const fresh = tries > 0 || atHome || !mainChats(f); // arriving from elsewhere always starts at the top
-    if (!col && (atHome || !mainChats(f))) {
+    if (atHome || !mainChats(f)) {
       const w = (globalThis.WosSkinHost?.panelMode ? panelWins() : desktopVars.ws[desktopVars.cur].wins.map(x => desktopVars.W[x])).find(mainChats);
       if (w && !atHome) { focusWin(w.id); f = w; return setTimeout(() => stepReady(0, 1), 0); }
       if (!tries) { openApp(APP.wizard); return setTimeout(() => stepReady(0, 1), 80); }
     }
-    f = col || focused(); if (!f || f.app !== 'chats') return false;
+    f = focused(); if (!f || f.app !== 'chats') return false;
     const rows = readyRows(f.id);
     if (!rows.length) {
       const sec = winEl(f.id)?.querySelector('.pane-list [data-sectoggle="ready"][aria-expanded="false"]');

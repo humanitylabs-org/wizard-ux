@@ -53,14 +53,12 @@
         return adapter.renderTools?.(find(id)?.kind === 'frame' ? adapter.frame(id) : null, slot) === true;
       },
       openApp: id => typeof id === 'string' && !!id ? adapter.openApp(id) !== false : false,
-      // frame: the press came from inside that window's own app frame; the shell then leaves the keyboard in the frame
-      // (a column used to pull it out and close the app's open menu, wizard-messenger issue 645).
-      focus: (id, { scroll = true, frame = false } = {}) => {
+      focus: (id, { scroll = true } = {}) => {
         if (!has(id) || focusing) return false;
         const before = JSON.stringify(windows());
         focusing = true;
         try {
-          const ok = adapter.focus(id, { scroll: scroll !== false, frame: frame === true }) === true;
+          const ok = adapter.focus(id, { scroll: scroll !== false }) === true;
           if (ok && JSON.stringify(windows()) !== before) changed();
           return ok;
         } finally { focusing = false; }

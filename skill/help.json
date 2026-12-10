@@ -410,10 +410,6 @@
       "help": "Both chat apps share one look.",
       "where": "Settings › Try new features › Chats and Messenger as a matched pair"
     },
-    "wizard/chats-messenger-view": {
-      "help": "Desktop: Chats left, Messenger right.",
-      "where": "Settings › Appearance › Shell view › Chats + Messenger"
-    },
     "miguel/machines-home": {
       "help": "Status strip on Home.",
       "where": "Settings › Try new features › Machines on Home"

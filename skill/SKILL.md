@@ -178,7 +178,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Bigger text and Text size**: Desktop 17 px text.
 - **Calm offline card**: One next step, Check again.
 - **Chat tabs at the bottom**: Phone.
-- **Chats + Messenger view**: Desktop: Chats left, Messenger right. Where: Settings › Appearance › Shell view › Chats + Messenger.
 - **Chats and Messenger as a matched pair**: Both chat apps share one look.
 - **Chats left, Apps right**: Wide.
 - **Chats sized like TG style**: TG sizes and bubbles.

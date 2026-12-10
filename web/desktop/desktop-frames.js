@@ -27,7 +27,7 @@ window.WizCore.desktopParts.frames = function ({ APP, CHATS, closePreview, close
       try {
         const doc = f.contentDocument; if (!doc || doc.__wuxHooked) return; doc.__wuxHooked = true;
         fields().bind(doc);
-        doc.addEventListener('pointerdown', () => desktopHost.focus(el.dataset.win, { scroll: false, frame: true }), true);
+        doc.addEventListener('pointerdown', () => desktopHost.focus(el.dataset.win, { scroll: false }), true);
         // Keyboard events never bubble out of an iframe. Use its window's capture phase,
         // just like the shell: an app's window-level stopPropagation (e.g. an editor/modal)
         // otherwise prevents the document hook from ever seeing desktop chords. Forward
