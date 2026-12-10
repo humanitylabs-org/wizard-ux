@@ -108,6 +108,7 @@ public final class StartPolicy {
             case "confirm": return "Confirm the install in Android’s window.";
             case "installing": return "Installing " + (v.isEmpty() ? "the update" : "WizardOS " + v) + "…";
             case "installed": return "Updated. WizardOS restarts.";
+            case "play": return "Google Play updates WizardOS.";
             case "error": { String m = u.optString("message"); return m.isEmpty() ? "The update didn’t work. Try again." : m; }
             default: return "";
         }
@@ -128,6 +129,7 @@ public final class StartPolicy {
         String st = u == null ? "" : u.optString("state"), v = u == null ? "" : u.optString("version");
         if ("available".equals(st) || "ready".equals(st) || "deferred".equals(st) || "permission".equals(st))
             return v.isEmpty() ? "Install update" : "Install " + v;
+        if ("play".equals(st)) return "Open Google Play"; // the Google Play build: Play has the update, if any
         return "Check for update";
     }
 

@@ -408,7 +408,8 @@ class PhoneReleaseTests(unittest.TestCase):
 
     def test_ci_workflow_is_off_until_switched_on(self):
         wf, jobs = self.ci_workflow_jobs()
-        self.assertEqual(list(jobs), ['regression', 'build', 'sign', 'publish'])
+        # play (Google Play internal testing, Jan 10 Dec 2026) has its own switch and environment: test_play_release.py.
+        self.assertEqual(list(jobs), ['regression', 'build', 'sign', 'publish', 'play'])
         gate = "vars.WOS_PHONE_CI_RELEASE == 'on' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'"
         for name in ('sign', 'publish'):
             self.assertIn('    if: ' + gate + " && needs.build.outputs.new == 'true'", jobs[name])
@@ -421,10 +422,15 @@ class PhoneReleaseTests(unittest.TestCase):
     def test_ci_signing_key_reaches_only_the_sign_job(self):
         # ux#1551 / wizard-os#680: Gradle and tools/ are project code, so they never share a job with the key.
         wf, jobs = self.ci_workflow_jobs()
-        self.assertEqual(wf.count('secrets.'), 4)
+        # The play job holds the only other secret, the Play upload credential, in its own environment
+        # (play-release); it never gets the signing key (test_play_release.py checks that job).
+        self.assertEqual(wf.count('secrets.'), 5)
         self.assertEqual(jobs['sign'].count('secrets.'), 4)
-        self.assertEqual(wf.count('environment:'), 1)
+        self.assertEqual(jobs['play'].count('secrets.'), 1)
+        self.assertEqual(wf.count('environment:'), 2)
         self.assertIn('    environment: phone-release\n', jobs['sign'])
+        self.assertIn('    environment: play-release\n', jobs['play'])
+        self.assertNotIn('WOS_KEY', jobs['play'])
         sign = jobs['sign']
         for banned in ('actions/checkout', 'setup-java', 'setup-gradle', 'gradlew', 'python', 'github.token', 'GH_TOKEN'):
             self.assertNotIn(banned, sign, banned)

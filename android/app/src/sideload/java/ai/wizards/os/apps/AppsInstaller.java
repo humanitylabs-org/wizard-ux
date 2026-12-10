@@ -28,7 +28,6 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HashSet;
@@ -52,6 +51,8 @@ import ai.wizards.os.device.Http;
  */
 public final class AppsInstaller {
     public static final String TAG = "WizardApps";
+    /** This build installs pinned APKs itself (the sideload build). The Google Play build hands installs to Play. */
+    public static final boolean INSTALLS_APKS = true;
     static final String ACTION_STATUS = "ai.wizards.os.apps.STATUS";
     static final String EXTRA_PKG = "pkg", EXTRA_OWNER = "owner";
     static final int N_FAIL = 7631, N_CONFIRM = 7632;
@@ -307,23 +308,9 @@ public final class AppsInstaller {
     /* ------------------------------------------------------------------ server sync */
 
     /** Tell the Android Apps server what is installed (view open, after an install/uninstall, background job). */
-    public static void postInventorySoon(Context c) {
-        Context app = c.getApplicationContext();
-        io.execute(() -> postInventory(app));
-    }
+    public static void postInventorySoon(Context c) { AppsInventory.postSoon(c); }
 
-    static boolean postInventory(Context app) {
-        try {
-            JSONObject body = new JSONObject().put("apps", AppsCatalog.list(app)).put("self", app.getPackageName())
-                    .put("device", Build.MANUFACTURER + " " + Build.MODEL + " · Android " + Build.VERSION.RELEASE);
-            String o = AppState.origin(app);
-            Http.json("POST", o + "/android-apps/api/inventory", o, body.toString().getBytes(StandardCharsets.UTF_8), "application/json");
-            return true;
-        } catch (IOException | JSONException | RuntimeException e) {
-            Log.i(TAG, "inventory: " + e.getMessage());
-            return false;
-        }
-    }
+    static boolean postInventory(Context app) { return AppsInventory.post(app); }
 
     /** Background: install every pending update for an app WizardOS owns. Runs on the worker; done() on the main thread. */
     public static void checkUpdates(Context c, Runnable done) {

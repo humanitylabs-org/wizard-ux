@@ -40,6 +40,15 @@ An omitted `photosServer` is safe: backup starts disabled, and the native Photos
 an HTTPS server before enabling it. Saved photo-server credentials/preferences remain unchanged on
 upgrade. The backup switch and Wizard Sign-in both ask for a server when none is configured.
 
+## Two builds: sideload and Google Play
+
+`debug`, `release`, `qanext` and `qalater` are the sideload build: they also compile `app/src/sideload` (the
+self-updater and the Android Apps APK installer, with their permissions and components in
+`app/src/sideload/AndroidManifest.xml`). The `play` build type (`./gradlew :app:bundlePlay`) is the Google Play build:
+`app/src/play` has same-named stubs (Play updates WizardOS; Android Apps opens Google Play) and its manifest removes the
+install permissions. Its versionCode is 1,000,000 + the sideload one. Code both builds need lives in `app/src/main`
+(`update/CaptureFence.java`, `apps/AppsInventory.java`). Release pipeline: `docs/phone-canonical-release.md`, "Google Play".
+
 ## Remote runner
 
 For `android-build-thales`, pass only task names after `--` (the runner rejects `-P` options), use

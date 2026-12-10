@@ -233,7 +233,8 @@ public final class AppsBridge implements AppsInstaller.Listener {
             case "status":
                 return new JSONObject().put("bridge", VERSION).put("app", activity.getPackageName())
                         .put("version", BuildConfig.VERSION_NAME).put("versionCode", BuildConfig.VERSION_CODE)
-                        .put("sdk", Build.VERSION.SDK_INT).put("canInstall", activity.getPackageManager().canRequestPackageInstalls())
+                        .put("sdk", Build.VERSION.SDK_INT).put("canInstall", AppsInstaller.INSTALLS_APKS && activity.getPackageManager().canRequestPackageInstalls())
+                        .put("installsVia", AppsInstaller.INSTALLS_APKS ? "wizardos" : "play")
                         .put("installs", AppsInstaller.status(activity));
             case "list":
                 AppsUpdateJob.schedule(activity); // the add-on is in use: keep its apps updated from now on
@@ -250,10 +251,7 @@ public final class AppsBridge implements AppsInstaller.Listener {
                 return true;
             }
             case "openPlay": {
-                String s = pkg(p);
-                Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + s)).setPackage("com.android.vending");
-                try { start(i); }
-                catch (Refusal e) { start(new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=" + s))); }
+                openPlay(pkg(p));
                 return true;
             }
             case "appInfo": {
@@ -268,6 +266,11 @@ public final class AppsBridge implements AppsInstaller.Listener {
                 return true;
             }
             case "install": {
+                // The Google Play build installs nothing itself: Google Play does, from the app's store page.
+                if (!AppsInstaller.INSTALLS_APKS) {
+                    openPlay(pkg(p));
+                    return new JSONObject().put("started", false).put("openedPlay", true);
+                }
                 if (!activity.getPackageManager().canRequestPackageInstalls()) {
                     start(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + activity.getPackageName())));
                     return new JSONObject().put("needsPermission", true);
@@ -281,6 +284,13 @@ public final class AppsBridge implements AppsInstaller.Listener {
             default:
                 throw new Refusal("unknown method");
         }
+    }
+
+    /** The app's Google Play page; the browser's Play page when the Play Store app is missing. */
+    private void openPlay(String s) throws Refusal {
+        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + s)).setPackage("com.android.vending");
+        try { start(i); }
+        catch (Refusal e) { start(new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=" + s))); }
     }
 
     private void start(Intent i) throws Refusal {

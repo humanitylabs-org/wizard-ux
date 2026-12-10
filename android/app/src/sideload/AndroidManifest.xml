@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The sideload build (debug, release, qanext, qalater; android/app/build.gradle): WizardOS updates itself from the
+     Wizard's feed and installs pinned APKs for Android Apps. Never merged into the Google Play build. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Native parity (0.7.0): in-app update. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Hands-free updates: once WizardOS installed itself, Android installs its later versions without asking
+         (API 31+); the background check downloads on any network except roaming. -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <!-- Android Apps (optional Wizard app): WizardOS installs open-source apps James asks for and becomes their
+         update owner (API 34+), so later versions install silently. -->
+    <uses-permission android:name="android.permission.ENFORCE_UPDATE_OWNERSHIP" />
+
+    <application>
+        <!-- In-app update: PackageInstaller session results (Android's confirm screen, success, failures). -->
+        <receiver
+            android:name=".update.InstallReceiver"
+            android:exported="false" />
+        <!-- Background update check (any network except roaming, every few hours). -->
+        <service
+            android:name=".update.UpdateJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <!-- Legacy: hands one verified APK to Android's installer (read-only, one-off grant); unused by the session path. -->
+        <provider
+            android:name=".update.ApkProvider"
+            android:authorities="${applicationId}.updates"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+        <!-- Android Apps: install session results, and the background update job for apps WizardOS installed. -->
+        <receiver
+            android:name=".apps.AppsInstallReceiver"
+            android:exported="false" />
+        <service
+            android:name=".apps.AppsUpdateJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+    </application>
+</manifest>

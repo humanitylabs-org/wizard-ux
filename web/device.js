@@ -490,7 +490,7 @@
       const n = J(d.notifications()) || {};
       const u = upd || J(d.updateState()) || {};
       const ver = u.installed || (J(d.updateState()) || {}).installed || '';
-      const sub = u.state === 'ready' ? `${UPD_TEXT.ready(u)[0]} · Install now` : u.state === 'available' ? `${u.version} is available · tap to update` : u.state === 'error' ? `${u.message || 'Update failed'} · tap to retry` : u.state === 'deferred' ? `${UPD_TEXT.deferred(u)[0]} · Install now` : u.state === 'current' ? 'Up to date' : u.state === 'offline' ? 'Couldn’t check · tap to try again' : 'Tap to check for updates';
+      const sub = u.distribution === 'play' ? 'Google Play updates WizardOS · tap to open' : u.state === 'ready' ? `${UPD_TEXT.ready(u)[0]} · Install now` : u.state === 'available' ? `${u.version} is available · tap to update` : u.state === 'error' ? `${u.message || 'Update failed'} · tap to retry` : u.state === 'deferred' ? `${UPD_TEXT.deferred(u)[0]} · Install now` : u.state === 'current' ? 'Up to date' : u.state === 'offline' ? 'Couldn’t check · tap to try again' : 'Tap to check for updates';
       return { notificationsAllowed: !!n.allowed, installed: ver, updateDescription: sub };
     },
     readRecording,
@@ -502,6 +502,8 @@
   document.addEventListener('click', e => {
     if (!e.target.closest('[data-dvupd]')) return;
     const d = DEV(); if (!d) return;
+    // The Google Play build: the row opens WizardOS in Google Play (no APK installer, nothing to check here).
+    if (upd?.distribution === 'play') { try { d.updateInstall(); } catch (_) {} return; }
     if (upd && (upd.state === 'available' || upd.state === 'ready' || upd.state === 'error' || upd.state === 'installer' || upd.state === 'confirm' || upd.state === 'permission' || upd.state === 'deferred')) installUpdate(); else { d.updateCheck(); toast('↻', 'Checking for updates', 1400); }
   });
 
