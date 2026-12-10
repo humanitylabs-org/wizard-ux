@@ -1361,6 +1361,12 @@
       "source": "web/core/phone-banner.js",
       "kind": "read+write",
       "note": "The Mac setup page's Phone Setup, asked only when the Agent Service can't start Phone Setup on this box (a fresh Mac before its Tailscale sign-in). The proof flows' Service answers, so this is never reached; tests/phone-banner.test.mjs covers it against a fake box."
+    },
+    "/wizard/v1/tips": {
+      "status": "not-exercised",
+      "source": "web/core/chat-onboarding.js",
+      "kind": "write",
+      "note": "The chat onboarding's Send me tips / No thanks (Agent Service wizard-agent-service#916: the five-day tips without a run). Only reached on a box whose ui-preferences hold chatOnboarding, which the shared catalogue never has; tests/qa-chat-onboarding.cjs answers it against a fake box."
     }
   }
 }

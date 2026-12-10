@@ -616,6 +616,8 @@
     // Finish only once the message is safely queued: a failed save keeps the words here and the Welcome on screen.
     if (!item) { sendError = 'That didn\u2019t send. Try again.'; paint(false); const t = el?.querySelector('textarea'); if (t) t.value = text; return; }
     write('done'); markSeen(); close(); log('sent');
+    // A new box set up here (Linux; a Mac's own setup starts it itself): the same chat onboarding follows in this chat.
+    if (item.sessionId && item.sessionId !== '__new__') { try { window.WosChatOnboarding?.begin?.(item.sessionId, 'linux'); } catch (e) {} }
   }
 
   // Back (phone back gesture / desktop Esc): leave the provider's sign-in, then step back; at the start, close.
@@ -815,6 +817,8 @@
       if (!found) return again();
       if (first && !firstRun) { dataDone = true; return stop('had:' + found); }   // not new here: never interrupt an existing Wizard
       if (el || h.busy?.()) return again();                             // after the Welcome or a reply, not over it
+      // The chat onboarding (core/chat-onboarding.js) shows it in its Messages step: not over its earlier steps.
+      if (window.WosChatOnboarding?.holdsPrivateOffer?.()) return again();
       // (no answer from the box: keep watching; only its answer settles it)
       const last = pf, fresh = await pfRead();
       if (!fresh) { pf = last; return again(); }

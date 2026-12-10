@@ -168,10 +168,13 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     const AC = NV ? noteCardsHead(NV) : null;
     // A picture line (`MEDIA:/abs/path.png`) in the body shows as the picture itself (wizard-ux issue 2492, chat-kit noteMedia).
     const noteMd = t => KIT.noteMedia ? KIT.noteMedia.md(t) : md(t), noteText = t => KIT.noteMedia ? KIT.noteMedia.text(t) : esc(t);
+    // The chat onboarding (core/chat-onboarding.js): its scripted lines and buttons, in time order among the real turns.
+    const COB = !isNew && !NV && w.thread ? globalThis.WosChatOnboarding?.threadParts?.(w.thread) || null : null;
     if (NV) msgs = noteCardsHtml(NV, `<div class="bub">${noteMd(NV.item?.message ?? NV.reply.message)}</div>${NV.item?.details && NV.item.details !== NV.item.message ? `<section class="ch-notif-details" aria-label="Original alert"><h2>Original alert</h2><div class="ch-notif-original">${noteText(NV.item.details)}</div></section>` : ''}`, noteTactsHtml(NV));
     else if (isNew && !pend.length) msgs = newChatHtml(TAG) + `<div class="ch-empty nc-classic"><b>${TAG && AGS()?.isPrivate(agentRec(TAG)) ? `New private chat` : 'New chat'}</b><br>${esc(H.newChatHint || 'Type below.')}</div>${carry}`;
     // A thread answered 404 in this open is gone: that verdict wins over cached turns and queued sends.
     else if (!isNew && c.goneFor === w.thread && c.goneNav === c.readNav && !threadAlive(w, w.thread)) msgs = threadErrHtml(c);
+    else if (!turns && !isNew && !pend.length && COB) msgs = COB.rest();
     else if (!turns && !isNew && !pend.length) msgs = c.err && (c.failN > 1 || c.err !== 'Couldn’t load this thread') ? threadErrHtml(c) : skelThread();
     else {
       const all = turns || [];
@@ -217,9 +220,10 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
           const at = turnAt(tn), dk = KIT.time.dayKey(at);
           const div = dk && dk !== day ? `<div class="ch-day"><span>${esc(KIT.time.day(at))}</span></div>` : '';
           if (dk) day = dk;
-          return rnBefore(at) + div + turnHtml(c, tn, k === arr.length - 1, working && !(tapWait && s?.status === 'submitting'), s?.helperStatus, s?.reconnect || !!runErr || signedOut, !!globalThis.WosThreadTracker?.onFor?.(TAG) || (typeof replyStd === 'function' && replyStd(TAG)), k === need.k ? need.html : '');
+          return (typeof COB !== 'undefined' && COB ? COB.before(at) : '') + rnBefore(at) + div + turnHtml(c, tn, k === arr.length - 1, working && !(tapWait && s?.status === 'submitting'), s?.helperStatus, s?.reconnect || !!runErr || signedOut, !!globalThis.WosThreadTracker?.onFor?.(TAG) || (typeof replyStd === 'function' && replyStd(TAG)), k === need.k ? need.html : '');
         }).join('')
         + rns.splice(0).map(rnHtml).join('')
+        + (typeof COB !== 'undefined' && COB ? COB.rest() : '')
         + (refused ? `<div class="appr" role="status" data-chrefused><b>Reply not sent</b><p>${esc(window.WosModels.refusal(s))}</p>${['failed', 'interrupted'].includes(s?.status) ? '<div class="appr-b"><button type="button" class="no" data-chdismiss>Dismiss</button></div>' : ''}</div>`
           : (!runErr && !signedOut && s?.safeError && !s?.reconnect && s?.queueReason !== 'provider_access' ? `<div class="appr" role="status"><b>Reply not sent</b><p>${esc(s.safeError)}</p></div>` : ''))
         + approvalHtml(c, s)

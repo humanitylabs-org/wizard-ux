@@ -182,6 +182,11 @@ window.WizCore.chatsParts.send = function ({ AGS, applyLayout, ch, chanDraftKey,
     if (carryText) { if (later) typed = joinWords(typed, carryText); else if (text || files.length) text = `${text}\n\n${carryText}`.trim(); }
     if (!text && !files.length && !audio) { sealed?.putBack(); return; }
     const isNew = sid === '__new__';
+    // "finish setup" typed in the chat onboarding's chat resumes its steps (core/chat-onboarding.js); never sent to the AI.
+    if (!isNew && !later && !files.length && globalThis.WosChatOnboarding?.intercept?.(sid, text)) {
+      if (here) { try { setDraft?.(wid, ''); } catch (e) {} const ta = elOf?.(wid)?.querySelector?.('textarea'); if (ta) { ta.value = ''; ta.dispatchEvent(new Event('input', { bubbles: true })); } }
+      return null;
+    }
     // Reply-button picks waiting in this thread for the reply's other groups (core/action-cards.js, issue 2334) go in
     // this same message, above the words, so the agent never gets them separately.
     const picks = !isNew && !later ? globalThis.WosActionCards?.replyTake?.(sid) || null : null;

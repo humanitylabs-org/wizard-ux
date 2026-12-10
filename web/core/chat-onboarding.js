@@ -1,0 +1,340 @@
+/* Wizard UX › chat onboarding (Miguel, 10 Dec 2026: "go ahead and build this out"). The end of setup was noisy (an
+ * improvised first answer, the phone banner, the Importer popping open, the private AI offer). Now the first chat
+ * ("Meet <name>") walks a new owner through three steps with scripted lines and tap buttons, each step's app opening on
+ * the right of the chat (desktop) or full screen (phone, narrow window):
+ *   welcome  -> Let's start | Just chat for now   (with a checklist card of the three steps)
+ *   importer -> Done, next step | I don't use another AI | Do this later
+ *   phone    -> My phone is connected | Do this later   (the phone sheet's three steps in a pane, ticks on a real pairing)
+ *   messenger-> Connected, next | Do this later         (Messages in the product, Store id messenger; the private AI
+ *                                                        offer waits for this step: core/welcome.js)
+ *   finish   -> Send me tips | No thanks               (the Agent Service's five-day tips, POST /wizard/v1/tips)
+ * Rules:
+ *   - Every line and button is scripted here; the AI never writes them, and they are never sent to it. A question typed
+ *     mid-flow goes to the AI as usual and the flow stays where it was. "finish setup" typed in this chat resumes at the
+ *     first unfinished step (intercepted in core/chats-send.js, never sent).
+ *   - Ticks come from real app state only: an import in the Importer, a paired phone, a Messenger account. A tap never
+ *     ticks a step; the explicit skip (I don't use another AI) marks it skipped.
+ *   - State is the box's ui-preference `chatOnboarding` (wizard-agent-service#916), written by Mac setup when it makes
+ *     the Meet chat (wizard-setup#9) or by the Welcome's Say hello on a new Linux box; every device and a reload see the
+ *     same place. A box without it (every box that finished onboarding before this) never sees any of it.
+ *   - Steps left for later come back once, the next day, as one gentle nudge in the same chat.
+ * Lines live in the thread as rows drawn by core/chats-threadpaint.js (threadParts), interleaved with real messages by
+ * time. Loaded on the desktop and the phone shell; booted by desktop.js / app-boot.js with how to open an app. */
+(() => {
+  'use strict';
+  if (window.WosChatOnboarding || typeof document === 'undefined') return;
+  const PREFS = '/wizard/v1/ui-preferences', TIPS = '/wizard/v1/tips';
+  const STEPS = ['importer', 'phone', 'messenger'];
+  const FLOW = ['welcome', ...STEPS, 'finish', 'done'];
+  const DAY_MS = 20 * 3600 * 1000;   // "the next day": a nudge 20 hours after the owner left steps for later
+  const RESUME = /^\s*finish\s+(?:the\s+)?set\s*-?\s*up\s*[.!]?\s*$/i;
+  const nameOf = { importer: 'the Importer', phone: 'your phone', messenger: 'Messages' };
+  const CHECK = { importer: 'Bring over what other AIs know', phone: 'Put me on your phone', messenger: 'Connect your messaging apps' };
+
+  /* ---------- the script: exact words (Miguel's brief), {name} the owner, {wizard} the Wizard ---------- */
+  function lineText(key, v) {
+    const mac = v.host !== 'linux';
+    switch (key) {
+      case 'welcome': return `Hi ${v.name || 'there'}, I'm ${v.wizard}, your Wizard. ${mac ? 'I live on this Mac, so what we talk about stays here.' : 'I live on your own computer, so what we talk about stays there.'} Let's get you set up in three quick steps, about five minutes. You can skip any of them and come back whenever you like.`;
+      case 'importer': return `On the right is the Importer. If you've used ChatGPT, Claude, Claude Code or Hermes, I can bring over what they know about you, so we don't start from zero. ${mac ? 'Anything on this Mac comes over in a minute; ChatGPT and Claude send exports by email, sometimes a day later.' : 'ChatGPT and Claude send exports by email, sometimes a day later.'} No pressure: the Importer stays pinned on the left for whenever you're ready.`;
+      case 'phone': return `Now let's put me on your phone. Scan the code on the right with your phone's camera to get the WizardOS companion app, then follow the three steps. Your phone talks to ${mac ? 'this Mac' : 'your Wizard'} privately, from anywhere.`;
+      case 'phone-ok': return 'Your phone is connected.';
+      case 'messenger': return 'Last one: this is Messages. Connect the apps you already use, like WhatsApp, Telegram or Slack, and everyone shows up here in one inbox. You can talk to the same person on any of them without bouncing between apps, and I can help you reply. Start with one; you can add the rest anytime.';
+      case 'finish': return 'You\u2019re all set. Ask me anything, or try \u201cRemind me tomorrow at 9 to call Mom.\u201d Want one short tip a day for the next five days?';
+      case 'later': return 'No problem. Just say \u201cfinish setup\u201d anytime and I\u2019ll pick up where we left off.';
+      case 'tips-yes': return 'Great. Your first tip comes soon, then one a day for five days.';
+      case 'nudge': return `One gentle nudge: ${listOf(v.open)} ${v.open.length > 1 ? 'are' : 'is'} still waiting from yesterday. Want to finish setup now? It only takes a few minutes.`;
+      default: return '';
+    }
+  }
+  const listOf = ks => { const n = ks.map(k => nameOf[k]); return n.length < 2 ? n.join('') : n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1]; };
+  const BUTTONS = {
+    welcome: [['start', 'Let\u2019s start'], ['chat', 'Just chat for now']],
+    importer: [['next', 'Done, next step'], ['skip', 'I don\u2019t use another AI'], ['later', 'Do this later']],
+    phone: [['next', 'My phone is connected'], ['later', 'Do this later']],
+    messenger: [['next', 'Connected, next'], ['later', 'Do this later']],
+    finish: [['tips', 'Send me tips'], ['notips', 'No thanks']],
+    nudge: [['resume', 'Finish setup'], ['notnow', 'Not now']],
+  };
+  const label = (step, key) => key === 'typed' ? 'finish setup' : (BUTTONS[step] || []).find(b => b[0] === key)?.[1] || '';
+
+  /* ---------- the state machine (pure; tests/chat-onboarding.test.mjs) ---------- */
+  const t36 = ms => Math.max(0, Math.round(ms)).toString(36);
+  const entry = (who, key, now) => `${who}:${key}:${t36(now)}`;
+  function parse(e) { const m = /^(bot|me):([a-z0-9._-]+):([a-z0-9]+)$/.exec(String(e)); return m ? { who: m[1], key: m[2], at: parseInt(m[3], 36) } : null; }
+  const isOpen = (st, k) => !st.steps?.[k];
+  const firstOpen = st => STEPS.find(k => isOpen(st, k)) || 'finish';
+  const nextOpen = (st, after) => STEPS.slice(STEPS.indexOf(after) + 1).find(k => isOpen(st, k)) || 'finish';
+  const openSteps = st => STEPS.filter(k => isOpen(st, k));   // neither done nor explicitly skipped
+  /** The button the owner may tap now: the last scripted line, when it asks. */
+  function prompt(st) {
+    const last = parse((st.log || [])[(st.log || []).length - 1]);
+    if (!last || last.who !== 'bot') return '';
+    if (last.key === 'nudge') return 'nudge';
+    return BUTTONS[last.key] && last.key === st.at && !st.paused ? last.key : '';
+  }
+  function go(st, to, now) { st.at = to; st.paused = false; st.log.push(entry('bot', to, now)); return to; }
+  function later(st, now) { st.paused = true; st.log.push(entry('bot', 'later', now)); if (!st.nudged && openSteps(st).length) st.nudgeAt = new Date(now + DAY_MS).toISOString(); }
+  /**
+   * reduce(state, action, now) -> { state, open, tips } (state copied; the input never changes).
+   * action: { tap: [step, key] } | { type: 'show' } (first paint: the welcome line) | { type: 'resume', typed }
+   *       | { type: 'facts', facts: { importer, phone, messenger } } | { type: 'tick' } (nudge time).
+   * open: the step whose app this device opens now; tips: 'start' | 'stop' for the Agent Service's tips.
+   */
+  function reduce(input, action, now = Date.now()) {
+    const st = JSON.parse(JSON.stringify(input || {}));
+    st.steps = st.steps || {}; st.log = st.log || [];
+    let open = '', tips = '';
+    const a = action || {};
+    if (!st.chat) return { state: input, open, tips };
+    if (a.type === 'show') {
+      if (!(!st.log.length && (st.at || 'welcome') === 'welcome')) return { state: input, open, tips };
+      go(st, 'welcome', now);
+    } else if (a.type === 'facts') {
+      for (const k of STEPS) if (a.facts?.[k] === true && st.steps[k] !== 'done') {
+        st.steps[k] = 'done';
+        // a phone that pairs while its step waits: ticked, said, and on to the next step
+        if (k === 'phone' && st.at === 'phone' && !st.paused && st.log.length) { st.log.push(entry('bot', 'phone-ok', now)); open = go(st, nextOpen(st, 'phone'), now); }
+      }
+    } else if (a.type === 'resume') {
+      if (st.at === 'done' && !openSteps(st).length && st.tips) return { state: input, open, tips };
+      st.log.push(entry('me', (prompt(st) === 'nudge' ? 'nudge' : st.at || 'welcome') + '.' + (a.typed ? 'typed' : 'resume'), now));
+      open = go(st, firstOpen(st), now);
+    } else if (a.type === 'tick') {
+      if (!st.nudged && st.nudgeAt && Date.parse(st.nudgeAt) <= now && (st.paused || st.at === 'done') && openSteps(st).length) {
+        st.nudged = true; st.log.push(entry('bot', 'nudge', now));
+      } else return { state: input, open, tips };
+    } else if (a.tap) {
+      const [step, key] = a.tap;
+      if (prompt(st) !== step || !BUTTONS[step].some(b => b[0] === key)) return { state: input, open, tips };   // a stale or double tap
+      st.log.push(entry('me', step + '.' + key, now));
+      if (step === 'nudge') { if (key === 'resume') open = go(st, firstOpen(st), now); }
+      else if (step === 'welcome') { if (key === 'start') open = go(st, firstOpen(st), now); else later(st, now); }
+      else if (step === 'finish') {
+        st.tips = key === 'tips' ? 'yes' : 'no'; tips = key === 'tips' ? 'start' : '';
+        st.at = 'done'; st.paused = false; st.doneAt = new Date(now).toISOString();
+        if (key === 'tips') st.log.push(entry('bot', 'tips-yes', now));
+        if (!st.nudged && openSteps(st).length) st.nudgeAt = new Date(now + DAY_MS).toISOString(); else delete st.nudgeAt;
+      } else if (key === 'later') later(st, now);
+      else {
+        if (key === 'skip') st.steps[step] = 'skipped';
+        open = go(st, nextOpen(st, step), now);
+      }
+    } else return { state: input, open, tips };
+    if (st.log.length > 80) st.log = st.log.slice(-80);
+    return { state: st, open: STEPS.includes(open) ? open : '', tips };
+  }
+
+  /* ---------- drawing (rows in the Meet chat) ---------- */
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const voice = st => ({ name: (window.WizConfig?.owner?.() || '').trim(), wizard: window.WizConfig?.agent?.() || 'Wizard', host: st.host || 'mac', open: openSteps(st) });
+  const OPEN_LABEL = { importer: 'Open the Importer', phone: 'Show the phone steps', messenger: 'Open Messages' };
+  function checklistHtml(st) {
+    const rows = STEPS.map((k, i) => {
+      const s = st.steps?.[k], now = !st.paused && st.at === k;
+      const mark = s === 'done' ? '\u2713' : String(i + 1);
+      const note = s === 'done' ? 'Done' : s === 'skipped' ? 'Skipped' : now ? 'Now' : '';
+      return `<li class="cob-item${s ? ' ' + s : ''}${now ? ' now' : ''}" data-cob-step="${k}"><span class="cob-n" aria-hidden="true">${mark}</span><span class="cob-t">${esc(CHECK[k])}</span>${note ? `<span class="cob-s">${note}</span>` : ''}</li>`;
+    }).join('');
+    const n = STEPS.filter(k => st.steps?.[k] === 'done').length;
+    return `<div class="cob-check" role="group" aria-label="Setup checklist" data-cob-check><div class="cob-ch"><b>Three quick steps</b><span>${n} of 3 done</span></div><ol>${rows}</ol></div>`;
+  }
+  function rowHtml(e, st, ask, v, lastBot) {
+    if (e.who === 'me') {
+      const [step, key] = e.key.split('.');
+      const words = label(step, key); if (!words) return '';
+      return `<div class="msg u cob-me" data-cob-row="${esc(e.key)}" data-morph-key="cob-${e.at}-${esc(e.key)}"><div class="bub"><p>${esc(words)}</p></div></div>`;
+    }
+    const text = lineText(e.key, v); if (!text) return '';
+    const live = e === lastBot && ask === e.key;
+    const btns = live ? `<div class="ch-choices cob-btns" role="group" aria-label="Pick a reply">${BUTTONS[ask].map(([k, t]) => `<button type="button" data-cob="${ask}.${k}">${esc(t)}</button>`).join('')}</div>` : '';
+    const reopen = STEPS.includes(e.key) && !(st.steps?.[e.key] === 'done' && e !== lastBot) ? `<button type="button" class="cob-open" data-cob-open="${e.key}">${OPEN_LABEL[e.key]}</button>` : '';
+    return `<div class="msg a cob-bot" data-cob-row="${esc(e.key)}" data-morph-key="cob-${e.at}-${esc(e.key)}"><div class="bub"><p>${esc(text)}</p>${reopen}${btns}</div></div>`
+      + (e.key === 'welcome' ? checklistHtml(st) : '');
+  }
+  /** For core/chats-threadpaint.js: null unless `thread` is the onboarding chat; else before(at) gives the scripted
+   * rows up to that time (drawn before the real turn at `at`), rest() the ones after the last real turn. */
+  function threadParts(thread) {
+    if (!state?.chat || thread !== state.chat || !Array.isArray(state.log) || !state.log.length) return null;
+    const rows = state.log.map(parse).filter(Boolean), ask = prompt(state), v = voice(state);
+    const lastBot = [...rows].reverse().find(r => r.who === 'bot');
+    let i = 0;
+    const take = at => { let h = ''; while (i < rows.length && !(isFinite(at) && rows[i].at > at)) h += rowHtml(rows[i++], state, ask, v, lastBot); return h; };
+    return { before: at => (isFinite(at) ? take(at) : ''), rest: () => take(Infinity) };
+  }
+
+  /* ---------- the box: state, facts, taps ---------- */
+  let state = null, loaded = false, H = null, writing = Promise.resolve();
+  const log = s => { window.__chatOnboardingLog = (window.__chatOnboardingLog || []).concat(s).slice(-60); };
+  const tsig = ms => (typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined);
+  const repaint = () => { try { window.WizPhoneBanner?.refresh?.(); dispatchEvent(new Event('wizreachchange')); dispatchEvent(new Event('wos:chat-onboarding')); } catch (e) {} };
+  const valid = v => !!v && typeof v === 'object' && typeof v.chat === 'string' && !!v.chat && FLOW.includes(v.at || 'welcome');
+  async function read() {
+    try {
+      const r = await fetch(PREFS, { credentials: 'same-origin', cache: 'no-store', signal: tsig(8000) });
+      if (!r.ok) { if (r.status === 404 || r.status === 403) loaded = true; return state; }
+      const got = (await r.json())?.chatOnboarding;
+      const before = JSON.stringify(state);
+      state = valid(got) ? got : null; loaded = true;
+      if (JSON.stringify(state) !== before) repaint();
+    } catch (e) { /* keep what we had */ }
+    return state;
+  }
+  async function write(next) {
+    state = next; repaint();
+    const run = async () => {
+      try {
+        const r = await fetch(PREFS, { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chatOnboarding: next }) });
+        if (!r.ok) log('write:' + r.status);
+      } catch (e) { log('write:error'); }
+    };
+    writing = writing.then(run, run);
+    return writing;
+  }
+  // Every change starts from the box's latest copy (another device may have moved on), then writes the whole state.
+  let acting = Promise.resolve();
+  function act(action) {
+    const job = async () => {
+      if (action.fresh !== false) await read();
+      if (!state) return null;
+      const out = reduce(state, action);
+      if (out.state === state) return out;
+      await write(out.state);
+      if (out.tips) tipsCall(out.tips);
+      if (out.open) openStep(out.open);
+      kick();
+      return out;
+    };
+    const p = acting.then(job, job); acting = p.catch(() => {}); return p;
+  }
+  async function tipsCall(action) {
+    try {
+      const r = await fetch(TIPS, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }) });
+      log('tips:' + action + ':' + r.status);
+    } catch (e) { log('tips:error'); }
+  }
+  // Real app state, never a tap: something imported, a phone paired, a Messenger account connected.
+  const appUrl = id => { const u = H?.app?.(id)?.url; return typeof u === 'string' && u && !u.includes('app-getting-ready') ? String(u).replace(/\/?$/, '/') : ''; };
+  async function json(url, headers = {}) {
+    try { const r = await fetch(url, { credentials: 'same-origin', cache: 'no-store', redirect: 'error', headers: { Accept: 'application/json', ...headers }, signal: tsig(6000) }); return r.ok ? await r.json() : null; } catch (e) { return null; }
+  }
+  async function facts() {
+    const f = {};
+    const st = state || {};
+    if (isOpen(st, 'importer') || st.steps.importer === 'skipped') { const u = appUrl('importer'); if (u) { const j = await json(u + 'api/imports', { 'X-Wizard-Request': 'importer' }); f.importer = Array.isArray(j?.imports) && j.imports.length > 0; } }
+    if (st.steps?.phone !== 'done') {
+      if (window.WizPhoneBanner?.paired) f.phone = true;
+      else { const j = await json('/wizard/v1/settings'); f.phone = !!j?.settings?.setup?.phone_seen_at; }
+    }
+    if (st.steps?.messenger !== 'done') { const u = appUrl('messenger'); if (u) { const j = await json(u + 'api/agent-levels'); f.messenger = Array.isArray(j?.accounts) && j.accounts.length > 0; } }
+    return f;
+  }
+  let polling = false;
+  async function poll() {
+    if (polling) return; polling = true;
+    try {
+      for (;;) {
+        const live = state && state.at !== 'done';
+        const nudgeDue = state && !state.nudged && state.nudgeAt;
+        if (!state || (!live && !nudgeDue)) { await nap(60000); await read(); if (!state) continue; }
+        if (document.visibilityState === 'visible' && state) {
+          if (live) { const f = await facts(); if (STEPS.some(k => f[k] === true && state.steps?.[k] !== 'done')) await act({ type: 'facts', facts: f }); }
+          if (nudgeDue && Date.parse(state.nudgeAt) <= Date.now()) await act({ type: 'tick' });
+        }
+        await rest(state && !state.paused && state.at !== 'done' ? 5000 : 45000);
+      }
+    } finally { polling = false; }
+  }
+  const nap = ms => new Promise(r => setTimeout(r, ms));
+  // A wait the next step cuts short (kick), so a step's facts are looked at as soon as it opens.
+  let wake = null;
+  const rest = ms => new Promise(r => { const t = setTimeout(() => { wake = null; r(); }, ms); wake = () => { clearTimeout(t); wake = null; r(); }; });
+  const kick = () => { try { wake?.(); } catch (e) {} };
+
+  /* ---------- each step's app: on the right (desktop) or full screen (phone, narrow) ---------- */
+  const narrow = () => (H?.narrow ? H.narrow() : (innerWidth || 1024) < 720);
+  async function openStep(step) {
+    if (step !== 'phone') closeDock();
+    if (step === 'phone') return openPhone();
+    const id = step === 'importer' ? 'importer' : 'messenger';
+    log('open:' + id);
+    try {
+      if (!narrow() && H?.beside) { if (await H.beside(id, step === 'importer' ? 'Importer' : 'Messages')) return true; }
+      if (H?.openApp) return H.openApp(id) !== false;
+    } catch (e) { log('open:error:' + id); }
+    return false;
+  }
+  let dock = null;
+  function closeDock() { if (!dock) return; try { window.WizPhoneBanner?.unmount?.(); } catch (e) {} dock.remove(); dock = null; document.documentElement.classList.remove('cob-docked'); }
+  function openPhone() {
+    if (dock) return true;
+    dock = document.createElement('aside');
+    dock.className = 'cob-dock' + (narrow() ? ' full' : '');
+    dock.setAttribute('role', 'complementary'); dock.setAttribute('aria-label', 'Put your Wizard on your phone');
+    dock.innerHTML = '<div class="cob-dh"><button type="button" class="cob-back" data-cob-dock="close">\u2039 Back to chat</button><b>Your phone</b><button type="button" class="cob-x" data-cob-dock="close" aria-label="Close">\u00d7</button></div><div class="cob-db"></div>';
+    dock.addEventListener('click', e => { if (e.target.closest('[data-cob-dock="close"]')) closeDock(); });
+    try { const b = document.getElementById('bar'); const r = b && getComputedStyle(b).visibility !== 'hidden' ? b.getBoundingClientRect() : null; dock.style.setProperty('--cob-top', Math.round((r?.height ? r.bottom : 0) + 12) + 'px'); } catch (e) {}
+    document.body.appendChild(dock);
+    document.documentElement.classList.add('cob-docked');
+    const body = dock.querySelector('.cob-db');
+    if (!window.WizPhoneBanner?.mount?.(body)) {
+      body.innerHTML = '<p class="cob-dnote">Get the WizardOS companion app at <a href="https://aiwizards.com/android" target="_blank" rel="noopener noreferrer">aiwizards.com/android</a>, then open your Wizard from it. On iPhone, open your Wizard in Safari and tap <b>Add to Home Screen</b>.</p>';
+    }
+    log('open:phone');
+    return true;
+  }
+
+  /* ---------- wiring ---------- */
+  document.addEventListener('click', e => {
+    const t = e.target.closest?.('[data-cob], [data-cob-open]');
+    if (!t || !state) return;
+    e.preventDefault(); e.stopPropagation();
+    if (t.dataset.cobOpen) { openStep(t.dataset.cobOpen); return; }
+    const [step, key] = t.dataset.cob.split('.');
+    t.closest('.cob-btns')?.querySelectorAll('button').forEach(b => { b.disabled = true; });
+    log('tap:' + step + '.' + key);
+    act({ tap: [step, key] });
+  }, true);
+  addEventListener('wos:phone-paired', () => { if (state && state.steps?.phone !== 'done') act({ type: 'facts', facts: { phone: true } }); });
+  addEventListener('focus', () => { if (loaded) read(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && loaded) read(); });
+
+  let booted = false, shown = false;
+  async function boot(h) {
+    if (booted) return; booted = true; H = h || {};
+    await read();
+    if (!state) { repaint(); poll(); return; }
+    log('state:' + state.at);
+    // First paint of a fresh onboarding: the welcome line and its checklist, once per box (reduce keeps it once).
+    if (!state.log?.length) {
+      await act({ type: 'show' });
+      if (!shown && H.openThread) { shown = true; try { H.openThread(state.chat); } catch (e) {} }
+    }
+    poll();
+  }
+  /** core/welcome.js on a new Linux box (no Mac setup): its Say hello made the first chat, which now gets the flow. */
+  async function begin(chat, host = 'linux') {
+    if (typeof chat !== 'string' || !/^[A-Za-z0-9_.:-]{1,200}$/.test(chat) || chat === '__new__') return false;
+    await read();
+    if (state || !loaded) return false;
+    const now = Date.now();
+    const st = { chat, startedAt: new Date(now).toISOString().replace(/\.\d{3}Z$/, 'Z'), host, at: 'welcome', log: [] };
+    await write(reduce(st, { type: 'show' }, now + 1500).state);   // just after the hello's own reply begins
+    poll();
+    return true;
+  }
+  window.WosChatOnboarding = Object.freeze({
+    boot, begin, threadParts, reduce, prompt, lineText, BUTTONS, STEPS,
+    get state() { return state; }, get loaded() { return loaded; },
+    /** The phone banner never shows on a box that has (or is still reading) the chat onboarding. */
+    hidesPhoneBanner: () => booted && (!loaded || !!state),
+    /** The private AI offer waits until the Messenger step (or the flow is over / was left for later). */
+    holdsPrivateOffer: () => !!state && state.at !== 'done' && !state.paused && ['welcome', 'importer', 'phone'].includes(state.at),
+    /** core/chats-send.js: "finish setup" typed in the onboarding chat resumes the flow and is never sent. */
+    intercept(thread, text) {
+      if (!state || thread !== state.chat || !RESUME.test(String(text || ''))) return false;
+      act({ type: 'resume', typed: true }); return true;
+    },
+    _closeDock: closeDock,
+  });
+})();
