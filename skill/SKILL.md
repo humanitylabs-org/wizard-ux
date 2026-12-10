@@ -178,6 +178,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Chats and Messenger as a matched pair**: Both chat apps share one look.
 - **Chats left, Apps right**: Wide.
 - **Chats sized like TG style**: TG sizes and bubbles.
+- **Ignored offers stop asking**: Ignored offers lapse.
 - **Notifications like a Mac**: macOS cards top right; iOS banners.
 - **Private first setup**: New installs start private with Tinfoil.
 - **Send and go**: On desktop, sending opens a fresh chat.

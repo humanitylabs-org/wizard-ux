@@ -1,0 +1,16 @@
+{
+  "id": "wizard/offers-lapse",
+  "name": "Ignored offers stop asking",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-agent-service#898"
+  ],
+  "filed_by": "James",
+  "description": "Something the agent offers on its own (\"want me to draft it?\") stops showing as Needs you once you move on to something else in that chat. Your own asks still wait until they are done."
+}

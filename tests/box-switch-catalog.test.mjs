@@ -15,7 +15,7 @@ import { freshDevice } from './fixtures/w1-experience.mjs';
 
 // wizard/agent-build-previews left this list: on for everyone (ux#2410); the App Manager's gate was removed in
 // humanitylabs-org/wizard-app-manager#1504 (merged), so there is no box switch left for set_switch to accept.
-const BOX_SWITCHES = ['wizard/update-bug-reports', 'wizard/private-first-setup', 'wizard/try-feature-counts', 'wizard/attention-triage'];
+const BOX_SWITCHES = ['wizard/update-bug-reports', 'wizard/private-first-setup', 'wizard/try-feature-counts', 'wizard/attention-triage', 'wizard/offers-lapse'];
 
 for (const id of BOX_SWITCHES) {
   test(`${id} is a switch the App Manager accepts, off by default`, async () => {
