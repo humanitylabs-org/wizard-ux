@@ -123,6 +123,14 @@
   const glassOk = v => typeof v === 'number' && Number.isFinite(v) && v >= GLASS_MIN && v <= GLASS_MAX;
   let glass = null;
   try { const v = parseFloat(localStorage.getItem(GLASS_KEY)); if (glassOk(v)) glass = v; } catch (_) {}
+  /* Text size (Settings › Look, switch wizard/text-size, wizard-ux issue 2660): one per-device choice, kept here next to
+     Window opacity so it holds on every skin and My skin. It only sets html[data-text-size]; the switch's tweak.css turns
+     that into one root scale (--wz-text-scale). Default removes the attribute. */
+  const TEXT_KEY = 'wos.text-size.v1', TEXT_SIZES = Object.freeze([['small', 'Small', .9], ['default', 'Default', 1], ['large', 'Large', 1.15], ['larger', 'Larger', 1.3]].map(([id, name, scale]) => Object.freeze({ id, name, scale })));
+  let textSize = 'default';
+  try { const v = localStorage.getItem(TEXT_KEY); if (TEXT_SIZES.some(t => t.id === v)) textSize = v; } catch (_) {}
+  const paintTextSize = () => { if (textSize === 'default') delete root.dataset.textSize; else root.dataset.textSize = textSize; };
+  paintTextSize();
   let pos = idxOf(stored()), shown = -1;
   function paint(p) {
     p = Math.max(0, Math.min(N - 1, p)); pos = p;
@@ -532,6 +540,15 @@
       glass = n; try { n == null ? localStorage.removeItem(GLASS_KEY) : localStorage.setItem(GLASS_KEY, String(n)); } catch (_) {}
       paint(pos); try { dispatchEvent(new CustomEvent('wos:window-glass', { detail: { glass: n } })); } catch (_) {}
       return n;
+    },
+    // Text size: 'small' | 'default' | 'large' | 'larger', per device. Shown and applied only with wizard/text-size on.
+    get textSize() { return textSize; },
+    textSizes: TEXT_SIZES,
+    setTextSize(id) {
+      if (!TEXT_SIZES.some(t => t.id === id)) throw new Error('Unknown text size');
+      textSize = id; try { id === 'default' ? localStorage.removeItem(TEXT_KEY) : localStorage.setItem(TEXT_KEY, id); } catch (_) {}
+      paintTextSize(); try { dispatchEvent(new CustomEvent('wos:text-size', { detail: { textSize: id } })); } catch (_) {}
+      return id;
     },
     get composition() { return { version: 1, extends: this.current, frame: this.frame }; },
     compose(value) {

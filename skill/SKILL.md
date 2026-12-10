@@ -79,6 +79,7 @@ Appearance: the skin (look), colors, mode, background, desktop view, window opac
 - Windows › Window opacity: a slider for how see-through every window and app is, on this device; Use skin default puts it back.
 - Home: a switch for Machines on Home, shown here only when it is on for everyone.
 - Advanced › Import skin JSON: apply a skin file (up to 8 KB) on this device.
+- Text size (with its switch on): Small, Default, Large or Larger for chats, the chat list, Settings and app windows, on this device.
 
 ### Try new features
 Try new features: the feature switches (see below). (only on the For testers channel, when there are switches).
@@ -172,6 +173,7 @@ Phone: things only the Android app can do: Wizard Everywhere (floating orb), sid
 
 Settings › Try new features lists unfinished features A to Z, each 'by <author>'. Only on the For testers channel; on For everyone they stay hidden, off. The same switches are in the WizardOS Tracker app (Try it). Choices follow the owner to every device.
 
+- **Bigger desktop text and Text size**: 17 px desktop chats, ~70-character lines; Look gets Text size.
 - **Bottom app bar on desktop**: Any width.
 - **Calm offline card**: One next step, Check again.
 - **Chat tabs at the bottom**: Phone.

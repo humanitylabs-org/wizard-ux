@@ -22,6 +22,7 @@
     "wizard/smart-inbox",
     "wizard/reply-card-swap",
     "wizard/tg-sizing",
+    "wizard/text-size",
     "wizard/chats-messenger-view",
     "wizard/matched-chats",
     "wizard/attention-triage",
