@@ -80,8 +80,14 @@
     const v = a?.short_name; if (typeof v !== 'string' || /[\u0000-\u001f\u007f]/.test(v)) return '';
     const t = v.replace(/\s+/g, ' ').trim(); return t && [...t].length <= 20 ? t : '';
   };
+  // Messenger is "Messages" in the product (Robert, approved by Miguel, 10 Dec 2026; Store id stays messenger): the box's
+  // launcher display name for it (core/launcher.js, launcher.displayNames, seeded on new boxes) names its tile, so the
+  // rail, pane headers and app lists say it. Only this id: other display names stay launcher-only (voice still hears
+  // an app by its registry name).
+  const TILE_NAMES = new Set(['messenger']);
+  const shownName = a => { const n = String(a.name || a.id); if (!TILE_NAMES.has(String(a.id))) return n; try { const d = window.WizLauncher?.displayName?.({ id: String(a.id), name: n }); return typeof d === 'string' && d.trim() ? d : n; } catch (_) { return n; } };
   const toTile = (a, trusted = false) => ({
-    id: String(a.id), kind: 'wizard', name: String(a.name || a.id), ...(shortOf(a) ? { shortName: shortOf(a) } : {}), icon: a.icon || String(a.name || a.id).trim().charAt(0).toUpperCase(),
+    id: String(a.id), kind: 'wizard', name: shownName(a), ...(shortOf(a) ? { shortName: shortOf(a) } : {}), icon: a.icon || String(a.name || a.id).trim().charAt(0).toUpperCase(),
     g: Array.isArray(a.colors) && a.colors.length === 2 ? a.colors : hue(a.id),
     originalUrl: a.url || '',
     view: a.source === 'apps.json' && ['original', 'overlay', 'own'].includes(a.view?.mode) &&

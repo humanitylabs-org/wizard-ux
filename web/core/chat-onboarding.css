@@ -1,0 +1,40 @@
+/* The chat onboarding (core/chat-onboarding.js): its scripted lines reuse the thread's own bubbles (.msg.a / .msg.u)
+ * and reply buttons (.ch-choices, core/action-cards.css); these are the checklist card, the "Open …" link under a
+ * step's line, and the phone step's pane. */
+.cob-check { margin: 6px 0 14px; max-width: min(440px, 100%); padding: 12px 14px; border-radius: 16px; border: 1px solid var(--wz-border, var(--line-2));
+  background: var(--wz-surface-raised, var(--wz-surface, transparent)); color: var(--wz-text, var(--ink)); }
+.cob-ch { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.cob-ch b { font-size: var(--wz-text-md, 0.9375rem); }
+.cob-ch span { font-size: var(--wz-text-sm, 0.8125rem); color: var(--wz-text-muted, var(--ink-3)); }
+.cob-check ol { list-style: none; margin: 0; padding: 0; }
+.cob-item { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--wz-border, var(--line-2)); font-size: var(--wz-text-md, 0.875rem); }
+.cob-item:first-child { border-top: 0; }
+.cob-n { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: var(--wz-text-sm, 0.75rem); font-weight: 700;
+  background: color-mix(in srgb, var(--wz-text-muted) 16%, transparent); color: var(--wz-text-muted); }
+.cob-item.now .cob-n { background: color-mix(in srgb, var(--wz-accent) 22%, transparent); color: var(--wz-accent); }
+.cob-item.done .cob-n { background: color-mix(in srgb, var(--wz-success, var(--wz-accent)) 22%, transparent); color: var(--wz-success, var(--wz-accent)); }
+.cob-t { flex: 1; min-width: 0; }
+.cob-item.skipped .cob-t { color: var(--wz-text-muted, var(--ink-3)); }
+.cob-s { flex: none; font-size: var(--wz-text-sm, 0.8125rem); color: var(--wz-text-muted, var(--ink-3)); }
+.cob-item.now .cob-s { color: var(--wz-accent, var(--violet-2)); font-weight: 600; }
+.cob-item.done .cob-s { color: var(--wz-success, var(--wz-accent)); }
+.msg.a.cob-bot .cob-open { display: inline-block; margin-top: 8px; padding: 0; background: none; border: 0; font: inherit; font-weight: 600; font-size: var(--wz-text-md, 0.875rem);
+  color: var(--wz-accent, var(--violet-2)); cursor: pointer; }
+.msg.a.cob-bot .cob-open:hover { text-decoration: underline; }
+
+/* The phone step: the phone sheet's three steps (core/phone-banner.js mount) in a pane on the right of the window,
+ * the same width as an app beside the chat; full screen on a phone or a narrow window, with Back to chat. */
+.cob-dock { position: fixed; top: var(--cob-top, 56px); right: 12px; bottom: 12px; width: min(460px, 42vw); z-index: 60; display: flex; flex-direction: column;
+  border-radius: 18px; overflow: hidden; border: 1px solid var(--wz-border, var(--line-2)); color: var(--wz-text, var(--ink));
+  background: var(--wz-panel, color-mix(in srgb, var(--ink) 8%, var(--bg))); box-shadow: var(--wz-shadow, none); }
+.cob-dock.full { inset: 0; width: auto; border-radius: 0; border: 0; z-index: 1000; }
+.cob-dh { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--wz-border, var(--line-2)); }
+.cob-dh b { flex: 1; font-size: var(--wz-text-md, 0.9375rem); }
+.cob-dh button { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
+.cob-back { color: var(--wz-accent, var(--violet-2)) !important; font-weight: 600 !important; display: none; }
+.cob-dock.full .cob-back { display: inline; }
+.cob-dock.full .cob-x { display: none; }
+.cob-x { width: 30px; height: 30px; border-radius: 50%; font-size: var(--wz-text-lg, 1.125rem) !important; color: var(--wz-text-muted) !important; }
+.cob-db { flex: 1; overflow: auto; padding: 14px 18px 18px; }
+.cob-dnote { margin: 0; font-size: var(--wz-text-md, 0.9375rem); line-height: 1.5; }
+.pb-sheet.pb-inline { width: auto; max-height: none; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
