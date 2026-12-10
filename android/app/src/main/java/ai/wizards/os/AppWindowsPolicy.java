@@ -53,12 +53,16 @@ public final class AppWindowsPolicy {
     }
 
     /**
-     * App icons open the main Wizard (wizard-ux issue 2713, switch wizard/app-icons-open-wizard): the shell link that
-     * opens an app inside Wizard, "/wizard-os-home/?open=<id>" (core/deeplink.js). Null for an id the shell's link
-     * would not take (letters, digits and dashes, at most 64).
+     * App icons open the main Wizard (wizard-ux issue 2713, on for everyone): the shell link that opens an app
+     * inside Wizard, "/wizard-os-home/?open=<id>&iw=1" (core/deeplink.js). Null for an id the shell's link would not
+     * take (letters, digits and dashes, at most 64). The "iw" marker tells the page this boot came from an app's
+     * icon (not a true notification/outside link, even though both cold-boot the same way), so it never also asks
+     * the native bridge to open the app's own window (Codex P1 on wizard-ux#2778: without it, an icon tap with
+     * Wizard's task already evicted from Recents would hand off to a fresh MainActivity boot, which would then ask
+     * for the app's own window again instead of landing in the shell).
      */
     static String inWizardPath(String appId) {
         if (appId == null || !appId.matches("[A-Za-z0-9-]{1,64}")) return null;
-        return "/wizard-os-home/?open=" + appId;
+        return "/wizard-os-home/?open=" + appId + "&iw=1";
     }
 }

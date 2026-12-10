@@ -63,9 +63,10 @@ public class AppWindowsPolicyTest {
         assertEquals(80, AppWindowsPolicy.name(n.toString()).length());
     }
 
-    // wizard-ux issue 2713: an app's icon hands its app to the main Wizard at the shell's own ?open= link.
+    // wizard-ux issue 2713: an app's icon hands its app to the main Wizard at the shell's own ?open= link, marked
+    // "iw" so the page never also asks the native bridge for the app's own window (Codex P1, wizard-ux#2778).
     @Test public void appIconOpensTheMainWizardAtTheShellLink() {
-        assertEquals("/wizard-os-home/?open=wizard-music", AppWindowsPolicy.inWizardPath("wizard-music"));
+        assertEquals("/wizard-os-home/?open=wizard-music&iw=1", AppWindowsPolicy.inWizardPath("wizard-music"));
         assertNull(AppWindowsPolicy.inWizardPath(null));
         assertNull(AppWindowsPolicy.inWizardPath(""));
         assertNull(AppWindowsPolicy.inWizardPath("a_b"));
