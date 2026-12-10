@@ -1,0 +1,74 @@
+/* Bigger desktop text and Text size (wizard-ux issue 2660). One root scale: Settings › Look › Text size sets
+ * html[data-text-size] (web/core/skins.js, per device) and the root font size follows it, so everything the shell draws
+ * in rem (the chat list, the AI apps sidebar), the --wz-text-* type tokens (Settings), the body text and the message
+ * sizes below grow together. App windows zoom by the same scale. Browser and Mac app zoom multiply on top.
+ * Each rule is exactly as specific as the core or skin rule it takes over and wins by coming later, so My skin (always
+ * the last stylesheet) still wins over it with the same selectors it needed before. */
+html[data-tweaks~="wizard/text-size"] { --wz-text-scale: 1; font-size: calc(100% * var(--wz-text-scale)); }
+html[data-tweaks~="wizard/text-size"][data-text-size="small"] { --wz-text-scale: .9; }
+html[data-tweaks~="wizard/text-size"][data-text-size="large"] { --wz-text-scale: 1.15; }
+html[data-tweaks~="wizard/text-size"][data-text-size="larger"] { --wz-text-scale: 1.3; }
+
+/* The type tokens in rem (the px of kit/shell-tokens.css at Default). The desktop reads a step bigger: body text 15 px
+ * instead of 14, Settings rows 16 px, descriptions 14 px. */
+html[data-tweaks~="wizard/text-size"] { --wz-font-size: .9375rem; --wz-text-sm: .8125rem; --wz-text-md: .875rem; --wz-text-lg: 1rem; --wz-text-heading: 1.0625rem; --wz-text-title: 1.625rem; }
+html[data-tweaks~="wizard/text-size"][data-shell="desktop"] { --wz-font-size: 1rem; --wz-text-sm: .875rem; --wz-text-md: .9375rem; --wz-text-lg: 1.0625rem; --wz-text-heading: 1.125rem; }
+html[data-tweaks~="wizard/text-size"] body { font-size: .9375rem; }
+
+/* Messages: the phone's sizes (17 px, line height 1.5, headings, code and tables in the same ratios), in rem so Text
+ * size scales them, on desktop and phone. The skins that keep a compact phone thread (Dark, Light, Landscapes, Noir,
+ * Sepia) keep their own phone sizes at Default. The composer follows. */
+html[data-tweaks~="wizard/text-size"] { --ts-msg: 1.0625rem; --ts-lh: 1.5; --ts-h1: 1.3125rem; --ts-h2: 1.21875rem; --ts-h3: 1.125rem; --ts-h4: 1.0625rem; --ts-code: .90625rem; --ts-pre: .84375rem; --ts-precode: .84375rem; --ts-table: .9375rem; --ts-compose: .9375rem; }
+html[data-tweaks~="wizard/text-size"][data-shell="desktop"] { --ts-compose: 1rem; }
+html[data-tweaks~="wizard/text-size"][data-shell="phone"]:is([data-skin^="obsidian"], [data-skin^="landscapes"], [data-skin="novairecito"], [data-skin="sepia"]) { --ts-msg: .9375rem; --ts-lh: 1.45; --ts-h1: 1.1875rem; --ts-h2: 1.09375rem; --ts-h3: 1rem; --ts-h4: .9375rem; --ts-code: .8125rem; --ts-pre: .75rem; --ts-precode: .78125rem; --ts-table: .84375rem; }
+/* as specific as chats.css's html[data-shell="phone"] .ch-msgs … rules */
+html[data-tweaks~="wizard/text-size"] .ch-msgs .msg .bub { font-size: var(--ts-msg); line-height: var(--ts-lh); }
+html[data-tweaks~="wizard/text-size"] .ch-msgs .bub h1 { font-size: var(--ts-h1); }
+html[data-tweaks~="wizard/text-size"] .ch-msgs .bub h2 { font-size: var(--ts-h2); }
+html[data-tweaks~="wizard/text-size"] .ch-msgs .bub h3 { font-size: var(--ts-h3); }
+html[data-tweaks~="wizard/text-size"] .ch-msgs .bub :is(h4, h5, h6) { font-size: var(--ts-h4); }
+html[data-tweaks~="wizard/text-size"] .ch-msgs .bub code { font-size: var(--ts-code); }
+html[data-tweaks~="wizard/text-size"] .ch-msgs .bub pre { font-size: var(--ts-pre); }
+html[data-tweaks~="wizard/text-size"] .ch-msgs .bub .code pre code { font-size: var(--ts-precode); }
+html[data-tweaks~="wizard/text-size"] .ch-msgs .bub table { font-size: var(--ts-table); }
+/* as specific as the compact skins' html[data-skin…][data-shell="phone"] .ch-msgs … rules, so Text size scales them */
+html[data-tweaks~="wizard/text-size"]:where([data-shell="phone"]):is([data-skin^="obsidian"], [data-skin^="landscapes"], [data-skin="novairecito"], [data-skin="sepia"]) .ch-msgs .msg .bub { font-size: var(--ts-msg); line-height: var(--ts-lh); }
+html[data-tweaks~="wizard/text-size"]:where([data-shell="phone"]):is([data-skin^="obsidian"], [data-skin^="landscapes"], [data-skin="novairecito"], [data-skin="sepia"]) .ch-msgs .bub h1 { font-size: var(--ts-h1); }
+html[data-tweaks~="wizard/text-size"]:where([data-shell="phone"]):is([data-skin^="obsidian"], [data-skin^="landscapes"], [data-skin="novairecito"], [data-skin="sepia"]) .ch-msgs .bub h2 { font-size: var(--ts-h2); }
+html[data-tweaks~="wizard/text-size"]:where([data-shell="phone"]):is([data-skin^="obsidian"], [data-skin^="landscapes"], [data-skin="novairecito"], [data-skin="sepia"]) .ch-msgs .bub h3 { font-size: var(--ts-h3); }
+html[data-tweaks~="wizard/text-size"]:where([data-shell="phone"]):is([data-skin^="obsidian"], [data-skin^="landscapes"], [data-skin="novairecito"], [data-skin="sepia"]) .ch-msgs .bub :is(h4, h5, h6) { font-size: var(--ts-h4); }
+html[data-tweaks~="wizard/text-size"]:where([data-shell="phone"]):is([data-skin^="obsidian"], [data-skin^="landscapes"], [data-skin="novairecito"], [data-skin="sepia"]) .ch-msgs .bub code { font-size: var(--ts-code); }
+html[data-tweaks~="wizard/text-size"]:where([data-shell="phone"]):is([data-skin^="obsidian"], [data-skin^="landscapes"], [data-skin="novairecito"], [data-skin="sepia"]) .ch-msgs .bub pre { font-size: var(--ts-pre); }
+html[data-tweaks~="wizard/text-size"]:where([data-shell="phone"]):is([data-skin^="obsidian"], [data-skin^="landscapes"], [data-skin="novairecito"], [data-skin="sepia"]) .ch-msgs .bub .code pre code { font-size: var(--ts-precode); }
+html[data-tweaks~="wizard/text-size"]:where([data-shell="phone"]):is([data-skin^="obsidian"], [data-skin^="landscapes"], [data-skin="novairecito"], [data-skin="sepia"]) .ch-msgs .bub table { font-size: var(--ts-table); }
+html[data-tweaks~="wizard/text-size"] .ch-compose textarea { font-size: var(--ts-compose); }
+/* Desktop line length: about 70 characters (34em holds ~70 characters of ordinary text in the UI font; 70ch would hold
+ * ~85, since ch is the width of a zero), so a long reply never runs edge to edge in a wide pane. */
+html[data-tweaks~="wizard/text-size"]:where([data-shell="desktop"]) .ch-msgs .msg .bub { max-width: min(88%, 34em); }
+html[data-tweaks~="wizard/text-size"][data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-msgs .msg.a .bub { max-width: min(100%, 34em); }
+
+/* The desktop chat list: titles 16 px, previews 14 px, times 13 px (rem, so Text size scales them); as specific as
+ * chats.css / slim-chat-rows.css's html:root .ch-list … rules. */
+html[data-tweaks~="wizard/text-size"]:where([data-shell="desktop"]) .ch-list .ch-ib-t { font-size: 1rem; }
+html[data-tweaks~="wizard/text-size"]:where([data-shell="desktop"]) .ch-list .ch-ib-wrap.ch-ib-slim .ch-ib-t { font-size: 1rem; }
+html[data-tweaks~="wizard/text-size"]:where([data-shell="desktop"]) .ch-list :is(.ch-ib-pv, .ch-ib-from) { font-size: .875rem; }
+html[data-tweaks~="wizard/text-size"]:where([data-shell="desktop"]) .ch-list .ch-ib-wrap.ch-ib-slim .ch-ib-from { font-size: .875rem; }
+html[data-tweaks~="wizard/text-size"]:where([data-shell="desktop"]) .ch-list :is(.ch-ib-l1, .ch-ib-l2) time { font-size: .8125rem; }
+html[data-tweaks~="wizard/text-size"]:where([data-shell="desktop"]) .ch-list .ch-ib-wrap.ch-ib-slim .ch-ib-meta time { font-size: .8125rem; }
+html[data-tweaks~="wizard/text-size"]:where([data-shell="desktop"]) .ch-list .ch-ib-wrap.ch-ib-slim .ch-ib-from .ch-ib-st { font-size: .8125rem; }
+
+/* The AI apps chats pane's pill bar (Inbox, Sent, Archived) shares one row with the + in a pane that keeps its width:
+ * its labels stop at 16 px with tighter pills, so Large and Larger never cut a word. (One attribute more than
+ * layouts/ai-apps/desktop.css, which loads after the switches.) */
+html[data-tweaks~="wizard/text-size"]:is([data-text-size="large"], [data-text-size="larger"])[data-shell="desktop"][data-layout="ai-apps"] .aad-chan .ch-pbar > .ch-ppill { padding: 0 12px; font-size: min(.9375rem, 16px); }
+
+/* App windows (desktop windows, phone app frames) zoom by the same scale; Default leaves them alone. */
+html[data-tweaks~="wizard/text-size"][data-text-size] :is(.wbody iframe, iframe.appframe) { zoom: var(--wz-text-scale); }
+
+/* The Text size row wraps rather than scroll sideways at Larger on a phone. */
+html[data-tweaks~="wizard/text-size"] .ts-choices { flex-wrap: wrap; }
+
+/* With Chats sized like TG style (wizard/tg-sizing) also on: TG style's sizes, scaled by Text size. */
+html[data-tweaks~="wizard/text-size"][data-tweaks~="wizard/tg-sizing"]:root .ch-msgs .msg .bub { font-size: .96875rem; line-height: 1.38; }
+html[data-tweaks~="wizard/text-size"][data-tweaks~="wizard/tg-sizing"]:root:where([data-shell="desktop"]) .ch-msgs .msg.u .bub { max-width: min(86%, 560px); }
+html[data-tweaks~="wizard/text-size"][data-tweaks~="wizard/tg-sizing"]:root:where([data-shell="desktop"]) .ch-msgs .msg.a .bub { max-width: min(92%, 640px); }

@@ -208,6 +208,7 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
       c.cardDone = false; // turnHtml: a reply card drew the one Mark done (wizard-ux issue 2064)
       c.restartHeld = held; // turnHtml: a held send's last turn is not live (wizard-ux issue 1362)
       c.stopping = s?.status === 'stopping'; // turnHtml: the live work line says Stopping… from the tap (issue 1576)
+      c.otherChat = s?.queueReason === 'other_chat'; // the live work line says it waits behind another chat (wizard-os issue 1514)
       // Issue 2150: only its own sends so far and Working (or still on its way): the live work row goes under the bubble.
       const pendWork = !held && !shown.length && (working ? pend.some(p => PEND_ON.includes(p.state)) : (isNew || !s) && pend.some(p => PEND_ON.includes(p.state)));
       msgs = (from > 0 ? `<button type="button" class="ch-earlier" data-chearlier>Load earlier messages · ${from} more</button>` : '')

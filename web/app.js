@@ -171,7 +171,7 @@
    * hides the page too, and that put James back on Chats mid-message (James, 26 Oct 2026). */
   let lastMove = null;
   /* Leaving an empty desk, going to a desk, the desk dots and the orb app mark; app-desks.js. */
-  const { announce, atPickerEnd, deskSigil, endDotHold, goDesk, renderDots, bindLate: desksLate } = window.WizCore.appParts.desks({ $, appVars, CHATS, deskName, esc, HOME, isReviewDesk, markVisibleThreadsSeen, placeTrack, save, scheduleParking, syncDesks, syncImmersive, tourEv, vib, winApp });
+  const { announce, atPickerEnd, deskSigil, endDotHold, goDesk, paintOrbApp, renderDots, bindLate: desksLate } = window.WizCore.appParts.desks({ $, appVars, CHATS, deskName, esc, HOME, isReviewDesk, markVisibleThreadsSeen, placeTrack, save, scheduleParking, syncDesks, syncImmersive, tourEv, vib, winApp });
   windowsLate({ renderDots });
   /* Swiping desks (wizard-ux#1491, #1536; on for everyone since #1563): the whole bottom bar, orb included, is one
    * scrub surface (dots, gaps, edges; the orb keeps its tap, hold and up/down). The scrub is live the moment the
@@ -1102,7 +1102,7 @@
   /* The Apps tile's Favorites panel and hold-for-nine switcher (wizard-ux#1955, on for everyone); app-appspanel.js. */
   const { appsPanelHold, appsPanelHoldEnd, appsPanelHoldMove, appsPanelOn, appsPanelOpen, appsPanelToggled, appsStep, appsStepping } = window.WizCore.appParts.appspanel({ $, APP, APPS, appVars, CHATS_APP, closeWin, device, esc, ico, LIVE, norm, openApp, openStoreKind, phoneBack, store, tapOpen, toast, vib });
   /* The four sections around the orb (wizard-ux#1929, on for everyone); app-sections.js. */
-  const { sectionsArrange, sectionsPaint, sectionsStops, sectionsSwipe } = window.WizCore.appParts.sections({ $, APP, APPS, appVars, appsPanelHold, appsPanelHoldEnd, appsPanelHoldMove, appsPanelOn, appsPanelOpen, appsPanelToggled, appsStep, appsStepping, CHATS_APP, closeSheets, closeWin, esc, goDesk, HOME, launcher, LIVE, mainChats, openApp, openSheet, renderDots, renderLauncher, save, store, syncDesks, toast, vib, winApp });
+  const { sectionsArrange, sectionsPaint, sectionsStops, sectionsSwipe } = window.WizCore.appParts.sections({ $, APP, APPS, appVars, appsPanelHold, appsPanelHoldEnd, appsPanelHoldMove, appsPanelOn, appsPanelOpen, appsPanelToggled, appsStep, appsStepping, CHATS_APP, closeSheets, closeWin, esc, goDesk, HOME, launcher, LIVE, mainChats, openApp, openSheet, paintOrbApp, renderDots, renderLauncher, save, store, syncDesks, toast, vib, winApp });
   swipeBySection = sectionsSwipe;
   desksLate({ sectionsArrange, sectionsPaint });
   /* The Chats tile's view switcher (wizard-ux#1957, on for everyone); app-chatsswitch.js. */

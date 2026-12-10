@@ -130,7 +130,8 @@ window.WizCore.liveParts.seen = function ({  }) {
       // wizard-ux issue 1927: Hermes' own pinned flag, as the Agent Service's list rows carry it (Smart inbox reads it).
       ...(item.pinned === true || item.pinned === 1 ? { hermesPinned: true } : {}),
       status,
-      queueReason: item.queue_reason === 'provider_access' ? 'provider_access' : '',
+      // other_chat (wizard-os issue 1514): the agent holds this message until another chat's turn finishes.
+      queueReason: ['provider_access', 'other_chat'].includes(item.queue_reason) ? item.queue_reason : '',
       safeError: typeof item.wizard_safe_error === 'string' ? item.wizard_safe_error : '',
       // The AI provider's sign-in expired (Agent Service provider-reconnect.mjs): the connection app that fixes it.
       reconnect: reconnectOf(item.wizard_reconnect),
