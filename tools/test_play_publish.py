@@ -197,6 +197,8 @@ class PhoneStoreWorkflowTests(unittest.TestCase):
         self.assertEqual(list(jobs), ['regression', 'gate', 'build', 'sign-bundle', 'upload'])
         self.assertIn("workflows: [Phone release]", wf)
         self.assertIn("github.event.workflow_run.head_branch == 'main'", jobs['gate'])
+        self.assertNotIn('workflow_run.event', jobs['gate'], 'a Phone release started by hand publishes too')
+        self.assertIn("github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'", jobs['gate'])
         self.assertIn('if [ "$target" = "$SHA" ]; then publish=true', jobs['gate'])
         for name in ('sign-bundle', 'upload'):
             self.assertIn("needs.gate.outputs.publish == 'true'", jobs[name])

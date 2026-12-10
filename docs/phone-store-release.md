@@ -25,7 +25,8 @@ bumps a native version without such a change.
 `play-internal.yml` keeps `phone-release.yml`'s split (ux#1551, wizard-os#680): Gradle builds the unsigned AAB with
 no secrets; `sign-bundle` signs it with `jarsigner` in the `phone-release` environment and runs no project code;
 `upload` runs `tools/play_publish.py upload` in the `play-store` environment with only the Play service account. A
-versionCode Play already has is a no-op, so a rerun is safe. On a Play app that was never published, Play accepts
+versionCode Play already has is a no-op, so a rerun is safe. **Run workflow** on main with a version sends a tester
+build that is already published (for example one released before the secrets were added). On a Play app that was never published, Play accepts
 only draft releases: the upload then lands as a draft on the internal track, and someone rolls it out once in Play
 Console.
 
@@ -41,6 +42,10 @@ Each lane warns and skips until its secrets exist, so nothing fails before then.
 |---|---|---|
 | `play-store` | `PLAY_SERVICE_ACCOUNT_JSON` | the whole JSON key of a Google Cloud service account invited in Play Console with release rights for the app |
 | `phone-release` (optional) | `PLAY_UPLOAD_KEYSTORE_BASE64`, `PLAY_UPLOAD_STORE_PASSWORD`, `PLAY_UPLOAD_KEY_ALIAS`, `PLAY_UPLOAD_KEY_PASSWORD` | Play's upload key, only if it is not the WOS release key; without them the AAB is signed with the existing `WOS_*` key |
+
+Play accepts only bundles signed with the upload key registered for the app (Play Console → Test and release →
+App integrity). If that is not the WOS release key, add the `PLAY_UPLOAD_*` secrets: without them the AAB is signed
+with the WOS key and Play rejects the upload with a signature error.
 | `ios-release` | `ASC_KEY_P8`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `APPLE_DEVELOPMENT_TEAM` | the App Store Connect API key (`.p8` contents, role Admin for cloud signing), its IDs, and the Apple team ID |
 
 ## Store releases stay manual

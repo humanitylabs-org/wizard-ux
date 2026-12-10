@@ -2,7 +2,8 @@ name: Play internal testing
 # Every new android-v<version> tester build also goes to Google Play's internal testing track for ai.wizards.os
 # (Play app 4974663473316638754), ux#2666. phone-release.yml, its signed sideload APK and the 72h promote
 # (phone-promote.yml) stay exactly as they are: this workflow starts after a successful Phone release run on main
-# and goes on only when that run published android-v<version> from its own commit.
+# and goes on only when that run published android-v<version> from its own commit. Run workflow on main with a
+# version sends an already published tester build (the same commit, rebuilt as an AAB).
 #
 # Same split as phone-release.yml (ux#1551, wizard-os#680), so project code never runs next to the signing key:
 #   gate        - reads versionName/versionCode at the run's commit and checks android-v<version> targets it.
@@ -17,6 +18,12 @@ on:
   workflow_run:
     workflows: [Phone release]
     types: [completed]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Send this already published android-v<version> tester build to Play internal testing (e.g. after the secrets were added)
+        type: string
+        required: true
   pull_request:
     paths: ['tools/play_publish.py', 'tools/test_play_publish.py', '.github/workflows/play-internal.yml',
             '.github/workflows/ios-testflight.yml', '.github/workflows/phone-store-release.yml', 'ios/fastlane/**',
@@ -38,10 +45,12 @@ jobs:
         run: python3 -m unittest discover -s tools -p test_play_publish.py -v
 
   gate:
-    # Only a Phone release run on main that really published a new tester build from its own commit.
+    # Only a Phone release run on main (pushed or started by hand) that really published a new tester build from
+    # its own commit; or Run workflow on main for a tester build that is already published.
     if: >-
-      github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main'
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main') ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -52,11 +61,18 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       SHA: ${{ github.event.workflow_run.head_sha }}
+      WANT: ${{ inputs.version }}
     steps:
       - name: Did that run publish android-v<version> from its commit?
         id: release
         run: |
           set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            echo "$WANT" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "::error::Version must look like 0.10.124"; exit 1; }
+            SHA=$(gh release view "android-v$WANT" --repo "$GITHUB_REPOSITORY" --json isDraft,targetCommitish \
+              --jq 'select(.isDraft == false) | .targetCommitish' 2>/dev/null || true)
+            echo "$SHA" | grep -Eq '^[0-9a-f]{40}$' || { echo "::error::android-v$WANT is not a published release"; exit 1; }
+          fi
           gradle=$(gh api "repos/$GITHUB_REPOSITORY/contents/android/app/build.gradle?ref=$SHA" -H 'Accept: application/vnd.github.raw')
           v=$(printf '%s\n' "$gradle" | sed -n "s/^ *versionName '\([0-9][0-9.]*\)'.*/\1/p" | head -1)
           code=$(printf '%s\n' "$gradle" | sed -n 's/^ *versionCode \([0-9][0-9]*\).*/\1/p' | head -1)
