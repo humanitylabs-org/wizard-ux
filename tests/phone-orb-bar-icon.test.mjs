@@ -93,3 +93,9 @@ test('at rest every lit tile is mirrored: Home, AI chats, Messages, Apps; no bar
   const d = phoneDock({ idx: 0, count: 2, apps: [1], phoneBar: PB }); d.render();
   assert.equal(d.els.orbApp.innerHTML, '');
 });
+
+test('a chat hosted over the app in front: the take goes to that chat, so the orb keeps the mic (wizard-ux issue 2580)', () => {
+  const PB = bar(), d = phoneDock({ idx: 1, count: 2, apps: [1], phoneBar: PB, winApp: w => APP[w.appId], section: 'apps' });
+  d.ctx.appVars.W.w1 = { app: 'frame', appId: 'notes' }; d.ctx.CHATS.isHosted = () => true; d.render();
+  assert.equal(d.els.orbApp.innerHTML, '');
+});

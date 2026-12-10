@@ -96,9 +96,9 @@ window.WizCore.appParts.desks = function ({ $, appVars, CHATS, deskName, esc, HO
   /* At rest (no app in front) the orb wears the lit tile's own icon (Home's hat, AI chats' bubble, the Messages bubble,
    * the Apps grid: the bar's shape in white, core/phone-bar.js orbOf), on for everyone since wizard-ux issue 2642
    * (James said yes, 9 Dec 2026, umbrella #2665), every tile since wizard-ux issue 2635; a tap still talks to Wizard.
-   * The lit tile's id, or '' (the mic: no bar). */
+   * The lit tile's id, or '' (the mic: no bar, or a chat hosted over the app in front, where a take goes to that chat). */
   function orbRest() {
-    const S = window.WizCore?.phoneSections; if (!S?.on?.()) return '';
+    const S = window.WizCore?.phoneSections, id = appVars.desks[appVars.idx]?.focus; if (!S?.on?.() || (id && CHATS?.isHosted?.(id))) return '';
     return S.current?.() || '';
   }
   function renderDots() {
