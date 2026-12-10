@@ -291,8 +291,8 @@ test('tweak stylesheets are listed and loaded from the first frame; reapplying k
   const r = fixture(), seenAtTeardown = [];
   r.host._test.setImporter(async () => ({ default: () => () => seenAtTeardown.push(r.doc.head.children.map(l => String(l.href).split('/tweaks/')[1])) }));
   await r.host.loadTweaks(['miguel/machines-home'], r.slots, { teamAuthors: ['miguel'] });
-  await r.host.loadTweaks(['miguel/calm-offline'], r.slots, { teamAuthors: ['miguel'] });
-  assert.equal(seenAtTeardown.length, 1); assert.ok(seenAtTeardown[0].includes('miguel/calm-offline/tweak.css'), 'new links before old ones go');
+  await r.host.loadTweaks(['wizard/update-bug-reports'], r.slots, { teamAuthors: ['miguel', 'wizard'] });
+  assert.equal(seenAtTeardown.length, 1); assert.ok(seenAtTeardown[0].includes('wizard/update-bug-reports/tweak.css'), 'new links before old ones go');
   await r.clear();
   const f = fixture();
   await f.host.loadTweaks(['miguel/machines-home'], f.slots, { teamAuthors: ['miguel'] });

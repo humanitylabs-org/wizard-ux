@@ -22,7 +22,7 @@ function harness() {
     { id: 'wizard/chats-double-tap', name: 'Double-tap Chats for Inbox', description: 'Tap the Chats tab twice to go back to the top.', author: 'wizard', area: 'chats', on: false },
     { id: 'wizard/smart-inbox', name: 'Smart inbox', description: 'Only what needs you, in one list.', author: 'wizard', area: 'chats', on: false },
     { id: 'miguel/send-and-go', name: 'Send and go', author: 'miguel', area: 'desktop', on: true },
-    { id: 'miguel/calm-offline', name: 'Calm offline card', description: 'A quiet card while the box is away.', author: 'miguel', area: 'phone', on: false },
+    { id: 'miguel/sample-card', name: 'Calm offline card', description: 'A quiet card while the box is away.', author: 'miguel', area: 'phone', on: false },
   ];
   const toggled = [];
   const E = { lookOnly: true, installedReady: true, installed: async () => [], defaults: async () => ({}),
@@ -61,8 +61,8 @@ test('the field is first on the page; a word from a name keeps only matching row
   assert.equal(h.view.page, 'try-features', 'still on Try new features');
   h.type('twice');
   assert.deepEqual(h.shown(), ['wizard/chats-double-tap'], 'a word only in a description');
-  h.type('calm-offline');
-  assert.deepEqual(h.shown(), ['miguel/calm-offline'], 'a switch id');
+  h.type('sample-card');
+  assert.deepEqual(h.shown(), ['miguel/sample-card'], 'a switch id');
   h.type('desktop');
   assert.deepEqual(h.shown(), ['miguel/send-and-go'], 'an area name (one list)');
   h.type('');

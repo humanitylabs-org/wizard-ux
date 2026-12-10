@@ -18,7 +18,7 @@ test('every wizard/* switch names who filed it (filed_by), from the team list or
   // The threshold only guards against a broken directory scan (not a fixed switch count): wizard-ux's
   // switch-remove sweep is actively retiring switches (wizard-ux#2674, #2675 among them), so this stays a loose
   // floor, not a target.
-  assert.ok(wizardIds.length > 10);
+  assert.ok(wizardIds.length > 3);
   for (const id of wizardIds) {
     const m = manifest(id);
     assert.equal(typeof m.filed_by, 'string', `${id}: manifest has filed_by (run node tools/switch-filed-by.mjs --write)`);

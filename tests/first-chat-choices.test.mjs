@@ -60,7 +60,7 @@ function turnHtml(tn, { tweaks = '', last = true, working = false } = {}) {
     KIT: { time: { full: String, stamp: String } }, esc: KIT.esc, md: KIT.md, PW: null, replyCard: () => '', msgIds: () => '', quoteBtn: () => '',
     userMedia: () => '', mediaBlock: () => '', clip: s => s, CHECK_SVG: '', COPY_SVG: '', SHARE_SVG: '', noteHtml: () => '', runContextHtml: () => '' };
   modelContext(c);
-  vm.runInContext(`${['  const regenOn = ', '  const summaryOn = ', '  const SUMMARY_WORDS = ', '  const summaryOf = ', '  const summaryStartsOpen = ', '  const leadText = ', '  const COG_SVG = ', '  const CHEV_SVG = ', '  const timeTag = '].map(line).join('')}${between(chats, '  function turnHtml(', '  const turnAt = ')}this.turnHtml = turnHtml;`, c);
+  vm.runInContext(`${['  const regenOn = ', '  const SUMMARY_WORDS = ', '  const summaryOf = ', '  const summaryStartsOpen = ', '  const leadText = ', '  const COG_SVG = ', '  const CHEV_SVG = ', '  const timeTag = '].map(line).join('')}${between(chats, '  function turnHtml(', '  const turnAt = ')}this.turnHtml = turnHtml;`, c);
   return c.turnHtml({ texts: [] }, tn, last, working, null, null);
 }
 const buttons = html => [...html.matchAll(/<button type="button" data-chchoice="([^"]*)">([^<]*)<\/button>/g)].map(m => [m[1], m[2]]);
