@@ -24,7 +24,7 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, ar
     const pane = typeof chanSide === 'function' && chanSide(w) && typeof chanElsewhere === 'function' && chanElsewhere(w);
     const side = typeof chanSide === 'function' && chanSide(w) && !pane;
     if (!side && !pane) {
-      if (H.ownsChatList?.(w)) { el?.replaceChildren(); return; }   // (a docked Chats column keeps its own list: the docked columns, now permanently off)
+      if (H.ownsChatList?.(w)) { el?.replaceChildren(); return; }   // (a layout that owns the chat list paints its own)
     }
     syncListTitle(w);
     closeStream(ch(w.id));
