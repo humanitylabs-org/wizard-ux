@@ -102,7 +102,7 @@ test('no switch: the catalog no longer offers wizard/inbox-tinted-icons or wizar
   const cat = JSON.parse(read('web/tweaks/catalog.json'));
   for (const sw of [ID, 'wizard/tag-icon-fallback']) for (const k of ['tweaks', 'defaults', 'promotedDefaults']) assert.ok(!(cat[k] || []).includes(sw), `${sw} ${k}`);
   const storage = new Map([['wos.skin', 'obsidian'], ['wos.channel.v1', 'latest'],
-    ['wos.skin-tweaks.v1', JSON.stringify({ version: 1, off: {}, preset: 'none', mix: { [ID]: true, 'wizard/tag-icon-fallback': true, 'miguel/send-and-go': true }, defaultsMigrated: true, machinesHomeMoved: true, miguelLayoutMoved: true })]]);
+    ['wos.skin-tweaks.v1', JSON.stringify({ version: 1, off: {}, preset: 'none', mix: { [ID]: true, 'wizard/tag-icon-fallback': true, 'miguel/send-and-go': true }, defaultsMigrated: true, miguelLayoutMoved: true })]]);
   let active = [];
   const window = { WosSkin: { current: 'obsidian', families: [], familyOf: () => 'mizel' }, WosSkinHost: { personalState: { ready: false }, get tweakState() { return active; }, loadTweaks: async ids => { active = ids; } },
     addEventListener() {}, dispatchEvent() {} };

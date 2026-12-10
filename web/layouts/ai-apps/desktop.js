@@ -475,10 +475,10 @@ export default function desktop(api) {
   }
   function closeFly() { flyBack?.(); flyBack = null; flyOn?.(); flyOn = null; flyOff?.(); flyOff = null; if (!fly) return; fly.card.remove(); fly = null; }
   let fuelSig = '';
-  // (4 Nov 2026) the gauge stays without the network Home: read the AI usage feed directly and keep it polling while the foot shows
+  // (4 Nov 2026) the gauge reads the AI usage feed directly and keeps it polling while the foot shows
   const ownFuel = () => fuelOf(api.aiUsage?.state?.(), api.aiUsage?.provider?.());
   api.aiUsage?.live?.(foot);
-  const paintFuel = () => { fuelSig = gaugeInto(doc, fuel, fuelSig, pg => { unpeek(); api.desk.settings(pg || 'ai'); }, ownFuel); headFit.paintRing(); };
+  const paintFuel = () => { fuelSig = gaugeInto(doc, fuel, fuelSig, pg => { unpeek(); api.desk.settings(pg); }, ownFuel); headFit.paintRing(); };
   function paintBadges() {
     paintFuel();
     paintVt();

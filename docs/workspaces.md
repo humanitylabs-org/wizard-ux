@@ -36,7 +36,7 @@ Switcher always at top left (wizard-ux#2690, switch `wizard/always-wizard-switch
 
 ## UX and lifecycle
 
-The stock control is hidden at one Wizard; at two or more it is an icon in desktop `bar-start` and the phone Home/Chats header. The name is only in its tooltip/accessibility label and menu. Group headings appear only when both My Wizards and Managed exist. Managed organizations are separate headings. Settings → Connections → Add a Wizard is reachable even with one entry; Miguel's Settings → Your network + delegates to the same add flow. His network Home remains his own tweak.
+The stock control is hidden at one Wizard; at two or more it is an icon in desktop `bar-start` and the phone Home/Chats header. The name is only in its tooltip/accessibility label and menu. Group headings appear only when both My Wizards and Managed exist. Managed organizations are separate headings. Settings → Connections → Add a Wizard is reachable even with one entry;
 
 A switch updates active/busy and closes the overlay synchronously before any bridge await; failure restores the previous active Wizard and toasts. An actual scrim catches taps above hosted frames. Menus and sheets use `api.back.push`; shell Back/Esc closes them before underlying navigation and never exits. `--wz-*` roles restyle live and `--wz-panel` is opaque. Standalone consumers load shared `kit/wizard-tokens.css` for dark defaults.
 
@@ -44,4 +44,4 @@ The module has no poll/interval/idle timeout or mutation observer. Three fixed w
 
 AI apps view (desktop default): the bar's start slot is the top row over the chat title, so the stock icon is hidden there. With the sidebar showing, its header name (Archimedes ⌄) is the switcher; on the collapsed rail a layers button (`.aad-rws`, two or more Wizards only) opens the same shared menu. Full-screen chat hides both on purpose. ⌥O opens the same menu as the header name, and its own list's Manage workspaces opens Settings › Connections.
 
-Regression checks: `tests/workspaces.test.mjs`, `tests/saved-wizards-box.test.mjs` (two devices on one box, upload once, Android, older service), `android/.../KnownWizardsTest.java`, `tests/james-default-home.test.mjs`, `tests/miguel-machines-home.test.mjs`, `qa/scripts/qa-workspaces.cjs`. Browser QA uses synthetic fixtures, intercepts all writes, and asserts no `/v1/runs` attempt.
+Regression checks: `tests/workspaces.test.mjs`, `tests/saved-wizards-box.test.mjs` (two devices on one box, upload once, Android, older service), `android/.../KnownWizardsTest.java`, `tests/james-default-home.test.mjs`, `qa/scripts/qa-workspaces.cjs`. Browser QA uses synthetic fixtures, intercepts all writes, and asserts no `/v1/runs` attempt.

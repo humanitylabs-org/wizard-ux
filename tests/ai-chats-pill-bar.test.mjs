@@ -99,7 +99,7 @@ test('one component: WizCore.pillBar draws any list of words, escaped, only with
 });
 
 test('no switch: the bar is on for everyone on the phone and in AI apps; only the desktop\'s Desks view goes without', () => {
-  for (const o of [{}, { tweaks: 'wizard/phone-bottom-tabs wizard/top-tabs' }, { shell: 'desktop', layout: 'ai-apps' }]) {
+  for (const o of [{}, { tweaks: 'wizard/top-tabs' }, { shell: 'desktop', layout: 'ai-apps' }]) {
     const f = part(o);
     assert.equal(f.p.topTabs.pillOn(), true, JSON.stringify(o));
     assert.match(f.p.topTabs.pills('inbox'), /data-chpill="inbox" aria-selected="true"/, JSON.stringify(o));
@@ -109,9 +109,10 @@ test('no switch: the bar is on for everyone on the phone and in AI apps; only th
     assert.equal(f.p.topTabs.pillOn(), false, JSON.stringify(o));
     assert.equal(f.p.topTabs.pills('inbox'), '', JSON.stringify(o));
   }
-  // Chat tabs at the bottom no longer moves anything: the shared one-row header's last switch (wizard/ai-chats) was
-  // dropped as not needed too (cleanup wizard-ux#2677); the pill bar keeps the tabs.
-  assert.equal(typeof part({ tweaks: 'wizard/phone-bottom-tabs' }).p.topTabs.ai, 'undefined');
+  // The shared one-row header's last switch (wizard/ai-chats) was dropped as not needed (cleanup wizard-ux#2677), and
+  // Chat tabs at the bottom with it (wizard-ux#2665): the pill bar keeps the tabs, nothing moves them.
+  assert.equal(typeof part().p.topTabs.ai, 'undefined');
+  assert.equal(typeof part().p.topTabs.bottomOn, 'undefined');
 });
 
 /* The list swipe (core/thread-swipe-back.js) on a fake list that carries the pill bar. */
