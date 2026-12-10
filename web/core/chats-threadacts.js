@@ -17,6 +17,36 @@ window.WizCore.chatsParts = window.WizCore.chatsParts || {};
 // m: 'working' | 'needs' | 'check' | '' (the row's mark, chats-inboxrows.js ibMark, for an open chat)
 window.WizCore.headMarkHtml = m => m === 'working' ? '<span class="ch-head-mk"><i class="ch-spin" role="img" aria-label="Working"></i></span>'
   : m === 'needs' || m === 'check' ? `<span class="ch-head-mk ch-post-st needs"><i class="ch-chan-dot" aria-hidden="true"></i>${m === 'check' ? 'Your call' : 'Needs you'}</span>` : '';
+/* Chat actions that fit the moment (wizard-ux issue 2719, switch wizard/context-chat-actions, off by default). With it
+ * on, a chat whose work is still underway and owes a result (its run, a background helper, or an active follow-up
+ * watcher) is never offered Mark done (it tells the agent the ask is done): its Archive reads "Archive for now",
+ * archives without the "Archive anyway?" stop and never cancels the work, and the result brings the chat back
+ * (live.js archive { forNow }). The attention vote follows the conversation: none while the work is underway (it
+ * belongs on the result), and no Didn't need me on a reply that answers a question he asked. Off: nothing changes. */
+window.WizCore.contextActions = (() => {
+  const ID = 'wizard/context-chat-actions';
+  const on = () => { try { return (document.documentElement.dataset.tweaks || '').split(/\s+/).includes(ID); } catch (_) { return false; } };
+  const watching = s => s?.followUp?.active === true && Number(s.followUp.count) > 0;
+  // Work underway with a result to come (the list's own Working rule, plus a watcher that waits on him meanwhile).
+  function underway(s) {
+    if (!s || s.archived || !on() || ['waiting_for_approval', 'unknown'].includes(s.status)) return false;
+    try { if (globalThis.WizChatsListModel?.isListWorking?.(s)) return true; } catch (_) {}
+    return watching(s);
+  }
+  // A direct question: a "?" in his words (links set aside), or words that open like one ("What time…", "Is it…").
+  // A polite request ("Can you book…") without a "?" is a request, not a question.
+  const OPENS = /^(?:what|what's|whats|when|where|who|whom|whose|why|how|which|is|are|was|were|does|did)\b/i;
+  function asked(text) {
+    const t = String(text ?? '').replace(/\bhttps?:\/\/\S+/gi, ' ').replace(/\s+/g, ' ').trim();
+    return !!t && (/\?/.test(t) || OPENS.test(t.replace(/^[^\p{L}]+/u, '')));
+  }
+  // The thread's last agent reply answers his own direct question (the turn he started, not an agent note's).
+  function answered(turns) {
+    const tn = Array.isArray(turns) && turns.length ? turns[turns.length - 1] : null;
+    return !!tn?.u && !tn.note && typeof tn.u.text === 'string' && asked(tn.u.text);
+  }
+  return { ID, on, underway, asked, answered };
+})();
 /* Attention votes (wizard-ux issue 2112, on for everyone since James's yes, 1 Dec 2026; the Service half is
  * wizard-agent-service issue 746). James, 29 Nov 2026: "this didn't need my attention" in Inbox and "this did need my
  * attention" in Sent, "not an action like archive, its more of a thumbs up thumbs down", "no second tap". One quiet text
@@ -240,8 +270,11 @@ window.WizCore.attentionVotes = (() => {
   function html({ s, turns, working, pending } = {}) {
     if (!s?.id || working || pending) return '';
     const turn = turnOf(turns); if (!turn) return '';
+    const CA = window.WizCore?.contextActions; // issue 2719: the vote follows the conversation (switch on only)
+    if (CA?.underway(s)) return '';
     void read(s.id, false);
     const place = placeOf(s), st = inner(s.id, turn, place), d = did(s.id, turn);
+    if (!st.noted && st.vote === 'not_needed' && CA?.on() && CA.answered(turns)) return '';
     return `<button type="button" class="ch-avote-b${st.noted ? ' noted' : ''}${st.err ? ' err' : ''}" data-part="attention-vote" data-morph-key="avote:${esc(turn)}" data-chvote="${esc(st.vote)}" data-chvote-sid="${esc(s.id)}" data-chvote-turn="${esc(turn)}" data-chvote-in="${place}" aria-pressed="${st.noted}" aria-describedby="${d}">${ICON}<span class="ch-avote-t">${esc(st.label)}</span></button><span class="ch-avote-d" id="${d}" hidden>${esc(DESC)}</span>`;
   }
   /* The row never wraps or scrolls sideways (wizard-ux issue 2183): when the chip's words would be cut, or the row

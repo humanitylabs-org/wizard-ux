@@ -16,7 +16,10 @@ window.WizCore.chatsParts.rowacts = function ({ ACT, actRestore, actUndo, attOf,
     const s = rowOf(wid, sid); if (sid === '__new__') { notifAct(wid, a); return; } if (a === 'markdone') { markDone(wid, sid); return; } if (!s || !ACT[a]) return;
     // A 4th argument (read from arguments: tests pin this function's three-parameter head): { source, undo, sure }.
     const opt = arguments[3] && typeof arguments[3] === 'object' ? arguments[3] : {};
-    if ((a === 'done' || a === 'file') && !opt.sure && typeof opt.undo !== 'function' && openAsk(s) && askArchive(s, () => threadAct(wid, sid, a, { ...opt, sure: true }))) return;
+    // Archive for now (wizard-ux issue 2719, switch wizard/context-chat-actions): work still underway owes a result that
+    // brings the chat back, so it archives without the "Archive anyway?" stop and never tells the agent it is done.
+    const forNow = a === 'done' && !!globalThis.WizCore?.contextActions?.underway?.(s);
+    if ((a === 'done' || a === 'file') && !opt.sure && !forNow && typeof opt.undo !== 'function' && openAsk(s) && askArchive(s, () => threadAct(wid, sid, a, { ...opt, sure: true }))) return;
     const w = W[wid];
     vib(8);
     if (a === 'unread') {
@@ -50,7 +53,7 @@ window.WizCore.chatsParts.rowacts = function ({ ACT, actRestore, actUndo, attOf,
     // The toast says plain Archived (issue 2063, on for everyone: Archive always holds, never comes back on its own).
     if (a === 'done' && w?.thread === sid) leaveFinishedThread(w, sid);
     else if (!keepThreadOpen() && a !== 'restore' && w && w.thread === sid) threadBack(w);
-    const msg = { done: ['✓', followUpActive(s) ? 'Archived · still watching' : 'Archived'], file: ['▤', 'Filing…'], restore: ['↺', 'Restored to Work'] }[a];
+    const msg = { done: ['✓', followUpActive(s) ? 'Archived · still watching' : forNow ? 'Archived for now · back with the result' : 'Archived'], file: ['▤', 'Filing…'], restore: ['↺', 'Restored to Work'] }[a];
     // With Channels on, an archive offers Undo for about five seconds (issue 1336), in place of the plain toast. Undo
     // waits for the archive's own write to settle (a restore while it is in flight is refused as busy), then restores.
     let archiving = null;
@@ -64,7 +67,7 @@ window.WizCore.chatsParts.rowacts = function ({ ACT, actRestore, actUndo, attOf,
     // Same frame as the tap (James, 7 Nov 2026, reported again): LIVE patches its list synchronously and only then awaits
     // the write, so start it, paint every list now (open sheet / swipe / long-press holds must not defer it), reconcile after.
     const source = typeof opt.source === 'string' ? opt.source : '';
-    const write = a === 'done' ? LIVE.archive(sid, source ? { source } : undefined) : a === 'file' ? LIVE.archive(sid, { file: true }) : LIVE.restore(sid, source ? { source } : undefined); archiving = write;
+    const write = a === 'done' ? LIVE.archive(sid, source || forNow ? { ...(source ? { source } : {}), ...(forNow ? { forNow } : {}) } : undefined) : a === 'file' ? LIVE.archive(sid, { file: true }) : LIVE.restore(sid, source ? { source } : undefined); archiving = write;
     paintListsNow();
     const ok = await write;
     if (ok && a === 'file') toast('▤', 'Filed in Archive', 1800);

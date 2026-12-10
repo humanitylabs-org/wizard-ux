@@ -16,13 +16,16 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
   const MARK_DONE_SVG = '<svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
   const handledNow = s => !!s && !!LIVE.handled?.(s);
   // Offered while there is a marker to clear: not handled through its newest reply yet, or marked unread again since.
-  const canMarkDone = s => !!s && !!LIVE.markHandled && !isWorking(s) && !s.archived && (!handledNow(s) || !!LIVE.isNew?.(s));
+  // Never while the work is still underway and owes a result (wizard-ux issue 2719, switch wizard/context-chat-actions):
+  // there the chat offers Archive for now instead (core/chats-threadacts.js WizCore.contextActions).
+  const forNow = s => !!globalThis.WizCore?.contextActions?.underway?.(s);
+  const canMarkDone = s => !!s && !!LIVE.markHandled && !isWorking(s) && !s.archived && (!handledNow(s) || !!LIVE.isNew?.(s)) && !forNow(s);
   // inThread: the thread's own Mark done beside its Needs you line, also while the agent works on a plain owner message.
   // archive (wizard-ux issue 2183): the actions row's Mark done that stands in for Archive; it always ends archived,
   // through Archive's own path, also when another ask still waits or the box has no done route.
   function markDone(wid, sid, inThread = false, archive = false) {
     const s = (wid && W[owner(wid)] ? rowOf(owner(wid), sid) : null) || LIVE.session(sid);
-    if (!(inThread ? !!needsAsk(s) && !!LIVE.markHandled : canMarkDone(s))) return false;
+    if (!(inThread ? !!needsAsk(s) && !!LIVE.markHandled && !forNow(s) : canMarkDone(s))) return false;
     const fin = archive && typeof threadAct === 'function';
     if (needsAsk(s) && typeof LIVE.markDoneEvent === 'function') return finishDone(wid, sid, s, fin);
     vib(8);
@@ -109,7 +112,7 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
     const a = needsShown(s); if (!a) return '';
     // A saved-result Needs you with its own reason panel (wizard-agent-service issue 469) is not drawn twice.
     if (s.backgroundResult) return '';
-    return `<div class="ch-needs-line" data-needs-line role="status"><span class="ch-post-st needs"><i class="ch-chan-dot" aria-hidden="true"></i>${a.state === 'check' ? 'Your call' : 'Needs you'}</span><span class="ch-needs-ask">${esc(a.ask)}</span>${LIVE.markHandled ? `<button type="button" class="ch-needs-done" data-chmarkdone>${MARK_DONE_SVG}Mark done</button>` : ''}</div>`;
+    return `<div class="ch-needs-line" data-needs-line role="status"><span class="ch-post-st needs"><i class="ch-chan-dot" aria-hidden="true"></i>${a.state === 'check' ? 'Your call' : 'Needs you'}</span><span class="ch-needs-ask">${esc(a.ask)}</span>${LIVE.markHandled && !forNow(s) ? `<button type="button" class="ch-needs-done" data-chmarkdone>${MARK_DONE_SVG}Mark done</button>` : ''}</div>`;
   }
   // Which reply carries the line: the agent's newest reply in the thread (its status line is the row's attention).
   // Remembered per window so Reply on that message (needsReplied) and the opening place (needsLand) find it.
@@ -118,7 +121,7 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
     const k = html ? turns.map(tn => !!tn.a && isFinite(tn.a.at)).lastIndexOf(true) : -1;
     if (k >= 0) { c.needsFor = sid; c.needsAt = turns[k].a.at; } else if (c.needsFor === sid) { c.needsFor = ''; c.needsAt = NaN; }
     // The one reply card (wizard-ux issue 2064) draws this line's state and Mark done itself (chats-attach.js turnHtml).
-    c.needsCard = k >= 0 ? { state: needsShown(s).state, done: LIVE.markHandled ? `<button type="button" class="ch-needs-done" data-chmarkdone>${MARK_DONE_SVG}Mark done</button>` : '' } : null;
+    c.needsCard = k >= 0 ? { state: needsShown(s).state, done: LIVE.markHandled && !forNow(s) ? `<button type="button" class="ch-needs-done" data-chmarkdone>${MARK_DONE_SVG}Mark done</button>` : '' } : null;
     return { k, html: k >= 0 ? html : '' };
   }
   // Reply on the needs-you message (3a): handled through the reply it shows, once the owner's message is saved.

@@ -21,7 +21,8 @@
     "wizard/matched-chats",
     "wizard/attention-triage",
     "wizard/always-wizard-switcher",
-    "wizard/build-install-action"
+    "wizard/build-install-action",
+    "wizard/context-chat-actions"
   ],
   "defaults": [],
   "promotedDefaults": [],
