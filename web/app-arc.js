@@ -40,16 +40,17 @@ window.WizCore.appParts.arc = function ({ $, appVars, cancelVoice, DEV, openRec,
     }
     else if (V.state === 'paused') { V.stopAsked = false; V.sendAsked = false; V.t0 = performance.now(); try { window.WosCaptureTools.setPaused(V.rec,false); } catch (e) {} if (V.native) pauseNativeTake(false); setVoice('listen'); V.raf = requestAnimationFrame(tick); vib(6); }
   });
-  // The file picker is a separate screen on Android: pause the take while it is open, resume on return.
+  // Attach never pauses the take (wizard-ux#2785, James, 10 Dec 2026: "when I enter the attachment menu when this is
+  // recording, apparently the voice recording pauses in the background. So I'm speaking over it and it's not capturing
+  // what I'm saying"). The phone app records in its own recorder service, which keeps capturing while the photo
+  // picker, camera or file screen is in front, and none of them needs the mic (Camera takes a still photo). The
+  // browser's recorder keeps running through its file dialog too. A take the owner paused himself stays paused.
   $('#arcAttach').addEventListener('click', () => {
     if (V.state !== 'listen' && V.state !== 'paused') return;
     const failed=V.files.filter(f=>f.error&&f.local);if(failed.length){for(const f of failed)uploadVoiceFile(f.local,V.files,f);return;}
-    if (V.state === 'listen') { $('#arcPause').click(); V.pickPaused = true; }
     // Android app: the same Camera / Photo or video / File menu as the chat composer (ux#1634).
-    if (window.WosContextMenu?.attach) window.WosContextMenu.attach(voicePicker, $('#arcAttach'), { label: 'Attach to this take', onCancel: pickerBack });
+    if (window.WosContextMenu?.attach) window.WosContextMenu.attach(voicePicker, $('#arcAttach'), { label: 'Attach to this take' });
     else voicePicker.click();
   });
-  const pickerBack = () => { if (!V.pickPaused) return; V.pickPaused = false; if (V.state === 'paused') $('#arcPause').click(); };
-  voicePicker.addEventListener('change', pickerBack); voicePicker.addEventListener('cancel', pickerBack);
   return {  };
 };
