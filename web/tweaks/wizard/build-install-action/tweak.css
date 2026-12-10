@@ -1,0 +1,3 @@
+/* Install button on apps your agent builds (wizard-ux#2715): the reply's Install reads as the action it is. */
+html[data-tweaks~="wizard/build-install-action"] .mmeta button.ch-binst[data-binst] { color: var(--wz-accent); }
+html[data-tweaks~="wizard/build-install-action"] .mmeta button.ch-binst[disabled] { opacity: .6; cursor: default; }

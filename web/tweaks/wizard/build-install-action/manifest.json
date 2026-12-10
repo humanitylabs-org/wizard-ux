@@ -1,0 +1,16 @@
+{
+  "id": "wizard/build-install-action",
+  "name": "Install button on apps your agent builds",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2715"
+  ],
+  "filed_by": "Wizard team",
+  "description": "When your agent hands over an app it built in a chat, its reply gets an Install button next to Copy, Share and Reply. Tapping it opens the App Store's Install sheet, where you confirm; nothing installs on its own. An older link for an app your agent has since changed says Out of date."
+}
