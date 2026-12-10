@@ -12,15 +12,15 @@ import { readFileSync } from 'node:fs';
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const paint = read('web/core/chats-threadpaint.js');
 // The row's own statement (const tacts), run as the paint runs it.
-const from = paint.indexOf('    const tacts = NV ?'), to = paint.indexOf('    const hacts = ');
+const from = paint.indexOf('    const tacts = NV ?'), to = paint.indexOf('    clearReading(w.id);');
 assert.ok(from > 0 && to > from, 'the row statements are in chats-threadpaint.js');
 const stmt = paint.slice(from, to);
 const ACT = Object.fromEntries(['snooze', 'done', 'restore', 'stop_watch'].map(a => [a, { icon: '', hint: a }]));
 
-function row({ acts = ['snooze', 'done'], ask = true, can = true, cardDone = false, avote = '', head = [], pend = [], turns = [{}], NV = null } = {}) {
+function row({ acts = ['snooze', 'done'], ask = true, can = true, cardDone = false, avote = '', pend = [], turns = [{}], NV = null } = {}) {
   const ctx = vm.createContext({
     globalThis: { WizCore: {} },
-    NV, acts, turns, pend, s: { id: 's1' }, c: { cardDone }, avote, headActs: head,
+    NV, acts, turns, pend, s: { id: 's1' }, c: { cardDone }, avote,
     needsAsk: () => (ask ? { state: 'needs_you', ask: 'A or B?' } : null), canMarkDone: () => can, MARK_DONE_SVG: '', ACT,
     actionLabel: (s, a) => ({ snooze: 'Snooze', done: 'Archive', restore: 'Restore', stop_watch: 'Stop watching' })[a],
   });
@@ -41,9 +41,6 @@ test('the vote is a chip at the left end of the row, never a line of its own', (
   const a = row({ avote: CHIP, ask: false });
   assert.deepEqual(a.order, ['chip', 'snooze', 'done']);
   assert.match(a.html, /^<div class="ch-tacts has-avote" data-part="thread-actions"><button type="button" class="ch-avote-b"/);
-  // Snooze and Archive in the header (wizard/header-actions): only the chip (and Mark done) under the reply.
-  assert.deepEqual(row({ avote: CHIP, ask: false, head: ['snooze', 'done'] }).order, ['chip']);
-  assert.deepEqual(row({ avote: CHIP, head: ['snooze', 'done'] }).order, ['chip', 'markdone']);
   // No row buttons at all: the row holds only the chip; an alert's row never gets one.
   assert.deepEqual(row({ avote: CHIP, acts: [] }).order, ['chip']);
   // An alert's row never builds one at all now (its own buttons live in the card, chats-drafts.js noteTactsHtml).

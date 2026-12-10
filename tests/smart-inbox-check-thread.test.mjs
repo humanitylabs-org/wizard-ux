@@ -64,7 +64,7 @@ for (const [kind, agent] of KINDS) {
     const tactsLine = stmt(paint, 'const tacts = NV ?');
     const tactsOf = (smart, state) => {
       const { parts, s } = harness({ smart, state, agent });
-      return runRecording(`${tactsLine}\nthis.out = tacts;`, { NV: null, acts: ['snooze', 'done'], turns: [{}], pend: [], s, c: {}, avote: '', headActs: [],
+      return runRecording(`${tactsLine}\nthis.out = tacts;`, { NV: null, acts: ['snooze', 'done'], turns: [{}], pend: [], s, c: {}, avote: '',
         needsAsk: parts.needsAsk, needsShown: parts.needsShown, canMarkDone: parts.canMarkDone, MARK_DONE_SVG: '',
         ACT: { done: { hint: 'Archive', icon: '' }, snooze: { hint: 'Snooze', icon: '' } }, actionLabel: (r, a) => a === 'done' ? 'Archive' : 'Snooze' }).out;
     };

@@ -93,10 +93,9 @@ const measureList = page => page.evaluate(() => {
 const measureThread = page => page.evaluate(() => {
   const seen = n => n && n.getClientRects().length && n.getBoundingClientRect().width > 0;
   const head = [...document.querySelectorAll('.ch-head')].find(seen);
-  const acts = [...document.querySelectorAll('.ch-hacts .ch-hact, .aad-hacts .ch-hact')].filter(seen).map(b => { const x = b.getBoundingClientRect(); return { label: b.getAttribute('aria-label'), right: Math.round(x.right), top: Math.round(x.top), w: Math.round(x.width) }; });
   const bubs = [...document.querySelectorAll('.ch-msgs .msg .bub')].filter(seen).map(b => { const s = getComputedStyle(b); return { size: parseFloat(s.fontSize), radius: s.borderTopLeftRadius }; });
   const hr = head && head.getBoundingClientRect();
-  return { head: hr && { top: Math.round(hr.top), bottom: Math.round(hr.bottom), right: Math.round(hr.right) }, acts, bubs };
+  return { head: hr && { top: Math.round(hr.top), bottom: Math.round(hr.bottom), right: Math.round(hr.right) }, bubs };
 });
 
 async function scenario(browser, desktop) {
@@ -123,10 +122,7 @@ async function scenario(browser, desktop) {
     await page.screenshot({ path: path.join(OUT, `${shell}-${state}-thread.png`) });
     const t = await measureThread(page);
     if (SWITCH) {
-      check(t.acts.length >= 2 && t.acts.every(a => a.top < (t.head?.bottom ?? 200)), `${label}: Snooze and Archive sit in the header at the top right`, t);
       check(t.bubs.length >= 4 && t.bubs.every(b => b.size === 15.5 && b.radius === '15px'), `${label}: TG bubbles (15.5 px text, 15 px corners)`, t.bubs);
-    } else {
-      check(t.acts.length === 0, `${label}: no header action buttons (as before)`, t);
     }
     // Flip it live: the whole set follows at once.
     await page.evaluate(id => window.WosExperience?.toggle?.(id), ID);

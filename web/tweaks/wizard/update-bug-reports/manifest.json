@@ -9,5 +9,10 @@
   ],
   "area": "behind-the-scenes",
   "filed_by": "Wizard team",
-  "description": "When an app or WizardOS update fails on this box, the App Manager files a bug for the team (or adds to the open one) with the box, versions, failing step and error, using this box's GitHub login. Your notification then says the team was told."
+  "description": "When an app or WizardOS update fails, your Wizard files a bug for the team (or adds to the open one) with the versions, the failing step and the error, using its GitHub login. The notification then says the team was told.",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2051",
+    "humanitylabs-org/wizard-app-manager#524"
+  ],
+  "setting": "about"
 }
