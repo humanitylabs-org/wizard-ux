@@ -141,7 +141,14 @@ async function openLook(page, shell) {
         if (probe) { console.log(stem, JSON.stringify(await probeAll(page), null, 0)); }
         entry.def = await measure(page); await page.screenshot({ path: path.join(out, `${stem}-default.png`) });
         console.log(stem, 'default', JSON.stringify(entry.def));
-        if (!switchOn) { entry.pass = true; continue; }
+        if (!switchOn) {
+          // Look with the switch off: no Text size row (the screenshot shows the Windows part of the page)
+          await openLook(page, shell);
+          await page.evaluate(() => [...document.querySelectorAll('[data-settings-feature="window-glass"]')].find(n => n.getClientRects().length)?.scrollIntoView({ block: 'center' })); await nap(300);
+          await page.screenshot({ path: path.join(out, `${stem}-look.png`) });
+          assert.equal(await page.locator('[data-text-size-group]').count(), 0, 'no Text size with the switch off');
+          entry.pass = true; continue;
+        }
         if (shell === 'desktop') {
           assert.equal(entry.def.bub, 17, 'desktop message text is 17px at Default');
           assert.ok(entry.def.lh >= 1.5 - 1e-6, 'line height >= 1.5: ' + entry.def.lh);
@@ -155,6 +162,7 @@ async function openLook(page, shell) {
         assert.ok(await ctl.count(), 'Settings › Look shows Text size');
         const stBefore = await page.evaluate(() => parseFloat(getComputedStyle([...document.querySelectorAll('.st-root .st-tx b')].find(n => n.getClientRects().length)).fontSize));
         await ctl.click(); await nap(500);
+        await page.evaluate(() => [...document.querySelectorAll('[data-text-size-group]')].find(n => n.getClientRects().length)?.scrollIntoView({ block: 'center' })); await nap(300);
         const stAfter = await page.evaluate(() => parseFloat(getComputedStyle([...document.querySelectorAll('.st-root .st-tx b')].find(n => n.getClientRects().length)).fontSize));
         entry.settings = { stBefore, stAfter };
         await page.screenshot({ path: path.join(out, `${stem}-larger-settings.png`) });
