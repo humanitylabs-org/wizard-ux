@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+import {helperWorkingHarness, liveSource} from './helpers/helper-working-harness.mjs';
+import { withParts } from './fixtures/chats-parts.mjs';
+const read=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8');
+const chats=withParts(read('web/core/chats.js'));
+
+// wizard-os issue 1514: a message waiting because another chat's turn holds the agent was shown as a failure
+// ("Not sent · message saved", "Needs retry"). The box now lists it with queue_reason other_chat; it stays a sending
+// thread (never Errors) and says it is waiting, in the open thread and on its Chats row.
+test('the open thread says it waits for another chat, and still counts as working',()=>{
+ const start=chats.indexOf('  function threadState(s, agent) {'),end=chats.indexOf('  function renderThread(',start);
+ const working=chats.match(/  const isWorking = .*;/)[0];
+ const ctx={WORKING_ST:new Set(['queued','running']),window:{},agentName:()=> 'Wizard',ago:()=> 'now',snoozeLast:()=>false,stiKind:()=>'',globalThis:{}};
+ vm.runInNewContext(working+'\n'+chats.slice(start,end),ctx);
+ const state=ctx.threadState({id:'synthetic',status:'running',queueReason:'other_chat'},'');
+ assert.equal(state.working,true);
+ assert.equal(state.sub,'Waiting for another chat to finish · message saved');
+ assert.equal(ctx.threadState({id:'synthetic',status:'running',queueReason:''},'').sub,'Wizard is working','a reply that started is unchanged');
+});
+test('the Chats row says Waiting for another chat',()=>{
+ const src=read('web/core/chats-drafts.js');
+ const start=src.indexOf('  const PEND_LABEL'),end=src.indexOf('  /* ---- Drafts',start);
+ const ctx={window:{},globalThis:{}};vm.runInNewContext(src.slice(start,end).replace('const PEND_LABEL','var PEND_LABEL'),ctx);
+ assert.equal(ctx.workLabel({status:'running',queueReason:'other_chat'}),'Waiting for another chat');
+ assert.equal(ctx.workLabel({status:'running',queueReason:'other_chat',pend:'sending'}),'Sending…','the phone\'s own send state comes first');
+ assert.equal(ctx.workLabel({status:'running',queueReason:''}),'Working');
+});
+for(const agent of ['', 'host-profile','container','restricted']) test(`a reply waiting behind another chat stays in Working, never Errors: ${agent||'main'}`,async()=>{
+ const row={id:'synthetic-other-chat',title:'Synthetic waiting reply',status:'running',queue_reason:'other_chat',wizard_run_id:'wizardq_wait'};
+ const h=helperWorkingHarness({source:liveSource(),row,detail:row,agent});
+ await h.poll();
+ const s=h.rows()[0];assert.equal(s.queueReason,'other_chat');
+ assert.equal(h.L.workGroups(h.rows()).errors.length,0);assert.equal(h.L.workGroups(h.rows()).working.length,1);
+ h.setRow({...row,queue_reason:''});await h.poll();assert.equal(h.rows()[0].queueReason,'','the line clears once the reply starts');
+});
