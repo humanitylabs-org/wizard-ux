@@ -5,7 +5,7 @@
 // state), the box says first_run and holds only setup's first chat (plus, per case, the box's own chats). The owner
 // sends a first message; the Importer must open on the right of a split beside the chat, and the box-wide marker
 // (ui-preferences migrations 'importer-beside-once') must be claimed only once the pane is on screen.
-// Cases (QA_CASES=a,b to pick): reply (typed reply in setup's chat), newchat (typed new chat while setup's chat and a
+// Cases (QA_CASES=a,b to pick): setup (Mac setup sent the first message itself; the owner sends nothing), reply (typed reply in setup's chat), newchat (typed new chat while setup's chat and a
 // scheduled Morning Report exist), installing (the Importer has no page yet when the message goes: it opens anyway,
 // getting ready, and loads once the box lists its page), lateapps (the box's app list and chats answer slowly: the
 // first message goes before either arrived) (links wait for a tap is on for everyone and never stops it), claimed (the marker is already set: nothing opens), history (a box with several owner chats: nothing opens).
@@ -17,7 +17,7 @@ const { MODEL_OPTIONS } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://importer-once.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'importer-once-evidence');
-const CASES = (process.env.QA_CASES || 'reply,newchat,voice,installing,starting,lateapps,claimed,history').split(',');
+const CASES = (process.env.QA_CASES || 'setup,reply,newchat,voice,installing,starting,lateapps,claimed,history').split(',');
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
 const MEET = 'wizard_' + (now - 120e3) + '_aaaaaaaaaaaa';
@@ -101,10 +101,10 @@ async function runCase(browser, name) {
     if (name === 'newchat') await page.evaluate(() => window.__wux?.newChat?.());
     const ta = page.locator('.ch-compose textarea').filter({ visible: true }).last();
     await ta.waitFor({ timeout: 20000 });
-    await ta.click(); await ta.fill('Hi! What can you do for me?');
     entry.sentAt = Date.now();
-    if (name === 'voice') await page.evaluate(sid => window.__wux.outbox.enqueue({ kind: 'reply', sessionId: sid, text: '', audio: new Blob(['qa'], { type: 'audio/webm' }), source: 'chat', how: 'voice reply in this thread' }), MEET);
-    else await ta.press('Enter');
+    if (name === 'setup') { /* setup sent the first message itself: the owner sends nothing here */ }
+    else if (name === 'voice') await page.evaluate(sid => window.__wux.outbox.enqueue({ kind: 'reply', sessionId: sid, text: '', audio: new Blob(['qa'], { type: 'audio/webm' }), source: 'chat', how: 'voice reply in this thread' }), MEET);
+    else { await ta.click(); await ta.fill('Hi! What can you do for me?'); await ta.press('Enter'); }
     if (name === 'installing' || name === 'starting') { await nap(5000); await page.screenshot({ path: path.join(out, `${name}-1-getting-ready.png`) }); entry.gettingReady = await page.evaluate(() => [...document.querySelectorAll('iframe[data-own-app="importer"]')].filter(f => f.getClientRects().length).map(f => { const b = f.getBoundingClientRect(); let t = ''; try { t = f.contentDocument?.body?.innerText?.slice(0, 120) || ''; } catch (_) {} const win = f.closest('[data-win]'), w = win && window.__wux.wins[win.dataset.win]; const head = [...document.querySelectorAll('.aad-stop, .aad-ptop')].filter(h => h.getClientRects().length).map(h => h.textContent.trim()).find(x => /Importer|getting-ready/.test(x)) || [...document.querySelectorAll('*')].filter(n => n.childElementCount === 0 && n.getClientRects().length && n.getBoundingClientRect().y < 45 && n.getBoundingClientRect().x > 800).map(n => n.textContent.trim()).filter(Boolean).join(' | '); return { src: f.getAttribute('src'), x: b.x, w: b.width, t, head }; })); importerReadyAt = Date.now(); }
     const shown = await page.waitForFunction(() => {
       const f = [...document.querySelectorAll('iframe[data-own-app="importer"]')].find(x => x.getClientRects().length && x.getBoundingClientRect().width > 100);
@@ -135,7 +135,9 @@ async function runCase(browser, name) {
         const want = !['claimed', 'history'].includes(name);
         if (want) {
           assert.ok(shown, name + ': the Importer opened beside the chat');
-          assert.ok(shown.x > shown.chatX && shown.x >= shown.chatRight - 2, name + ': the Importer is on the right of the chat ' + JSON.stringify(shown));
+          // newchat: on a fresh box it now opens beside setup's chat as the window lands (before the owner starts a new
+          // chat, which then takes the front), so only that it opened and stays open is checked there
+          if (name !== 'newchat') assert.ok(shown.x > shown.chatX && shown.x >= shown.chatRight - 2, name + ': the Importer is on the right of the chat ' + JSON.stringify(shown));
           assert.equal(entry.marker, true, name + ': the box-wide marker was claimed');
           assert.ok(entry.seeds.length === 1 && entry.seeds.every(s => s.marker === 'importer-beside-once' && s.paneOnScreen === true), name + ': marker claimed once, only with the pane on screen ' + JSON.stringify(entry.seeds));
           assert.ok(entry.after.win && !entry.after.win.url, name + ': the window follows the registry again once the Importer answers ' + JSON.stringify(entry.after.win));

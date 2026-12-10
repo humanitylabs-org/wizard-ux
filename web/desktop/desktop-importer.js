@@ -126,6 +126,24 @@ window.WizCore.desktopParts.importer = function ({ APP, C, closeWin, desktopVars
     finally { busy = false; }
   }
   document.addEventListener('wizard:owner-send', e => { const d = e.detail || {}; if (d.agent) return; once(d); });
+  // Mac setup sends the owner's first message itself ('Start chatting' creates the "Meet <name>" chat and its first
+  // message from the setup page), so no 'wizard:owner-send' fires in this window for it (Miguel, 10 Dec 2026: the
+  // Importer never showed on the right after setup). A fresh box, whose only owner chat is one made in the last day,
+  // gets it as soon as that chat is on the list; the once marker still keeps it to one time per box.
+  (async () => {
+    for (let i = 0; i < 240 && !done; i++) {
+      await nap(i < 20 ? 1500 : 5000);
+      if (busy || done || !LIVE?.ok || !Array.isArray(LIVE.sessions)) continue;
+      const mineChats = LIVE.sessions.filter(ownerChat);
+      if (mineChats.length > 1) { log('fresh:history'); return; }
+      const first = mineChats[0];
+      if (!first) continue;
+      const born = Date.parse(first.created_at || first.createdAt || first.started_at || '') || (Number(first.started_at) * 1000) || 0;
+      if (born && Date.now() - born > 864e5) { log('fresh:old-chat'); return; }
+      log('fresh:first-chat'); await once({ sessionId: first.id });
+      return;
+    }
+  })();
   // a reload while it is still getting ready
   setTimeout(() => { if (isReady(mine()?.url)) watchReady(); }, 3000);
   return { once };
