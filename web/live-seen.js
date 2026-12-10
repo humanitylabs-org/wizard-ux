@@ -201,10 +201,15 @@ window.WizCore.liveParts.seen = function ({  }) {
     return { ...(typeof s.messageCount === 'number' ? { messageCount: s.messageCount } : {}), ...(s.status && s.status !== 'submitting' ? { status: s.status } : {}),
       updatedAt: s.updatedAt, previewFingerprint: s.agent && otherAgent(s.agent) ? 'private' : fingerprint(s.preview), ...(a ? { assistantActivityAt: a } : {}), seenAt };
   }
+  // wizard-ux issue 2711: replying means the owner is caught up. A thread whose newest reply is older than the owner's
+  // own latest message has nothing unread, even when that reply was never on screen here (answered by voice, from a
+  // notification, the Inbox or another device). Mark unread still wins.
+  const answered = s => { const own = Date.parse(s.lastUserAt ?? ''), cur = Date.parse(assistantAt(s) ?? ''); return isFinite(own) && isFinite(cur) && own >= cur; };
   function hasNew(s, state) {
     if (!state) return false;
-    const r = state.threads[seenKeyOf(s)]; if (!r) return true;
+    const r = state.threads[seenKeyOf(s)]; if (!r) return !answered(s);
     if ((r.unreadAt ?? -1) > r.seenAt) return true;
+    if (answered(s)) return false;
     const cur = Date.parse(assistantAt(s) ?? ''), seenA = Date.parse(r.assistantActivityAt ?? '');
     const comparable = typeof s.messageCount === 'number' && typeof r.messageCount === 'number';
     // A row read from a thread's detail alone (a hidden thread opened by link) has no preview: no evidence of a change,

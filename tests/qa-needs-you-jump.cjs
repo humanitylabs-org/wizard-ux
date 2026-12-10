@@ -40,15 +40,18 @@ const ROUTED = {
 };
 for (const [id, label] of [['host', 'Host ops'], ['container', 'Box'], ['restricted', 'Locked']]) AGENTS.push({ id, label, harness: 'hermes', privacy: 'standard', status: 'running', appearance: { glyph: id[0], hue: 120 }, model: { provider: 'anthropic', model: 'claude-opus-4' } });
 const ALL = [...ROWS, ...Object.values(ROUTED).flat()];
-// mixed = amber + green (Mark done drops amber); green = unread replies only; amber = top and bottom pill;
+// mixed = amber, then the owner's own message, so no green (issue 2711); green = unread replies only; amber = top and bottom pill;
 // own = issue 2617: the Needs you reply is the newest and taller than the screen (no pill for the reply being read)
 const SCEN = { 'qa-o1': 'own', 'qa-y1': 'mixed', 'qa-g1': 'green', 'qa-c1': 'amber', 'qa-h1': 'mixed', 'qa-k1': 'green', 'qa-x1': 'mixed' };
 const para = n => Array.from({ length: n }, (_, i) => `Paragraph ${i + 1}: the launch needs a date, a venue and a short list of people to invite before we can print anything.`).join('\n\n');
 const LONG = [];
-for (let i = 0; i < 8; i++) LONG.push({ role: 'user', content: 'Step ' + (i + 1) + '?', timestamp: now / 1000 - 9000 + i * 600 }, { role: 'assistant', content: para(4), timestamp: now / 1000 - 8990 + i * 600 });
-LONG.push({ role: 'user', content: 'What do you need from me?', timestamp: now / 1000 - 400 }, { role: 'assistant', content: 'Which date works?\n\n' + para(14), timestamp: now / 1000 - 390 });
+// Issue 2711: a reply above the owner's own latest message is read, so the unread replies (6, 7 and the asking one)
+// come after the owner's last message ("Step 7?"), each a later message of its own.
+for (let i = 0; i < 8; i++) LONG.push(...(i < 7 ? [{ role: 'user', content: 'Step ' + (i + 1) + '?', timestamp: now / 1000 - 9000 + i * 600 }] : []), { role: 'assistant', content: para(4), timestamp: now / 1000 - 8990 + i * 600 });
+LONG.push({ role: 'assistant', content: 'Which date works?\n\n' + para(14), timestamp: now / 1000 - 390 });
 // Issue 2617: mixed and amber threads end with a long message of the owner's, so the whole Needs you reply (line and
-// bubble) can scroll above the header; only then does it count as above.
+// bubble) can scroll above the header; only then does it count as above. That message answers every reply above it,
+// so those threads have no New replies (issue 2711): only the amber Needs you counts.
 const LONG_AFTER = [...LONG, { role: 'user', content: 'Thinking about it.\n\n' + para(14), timestamp: now / 1000 - 300 }];
 const repAt = i => iso((now / 1000 - 8990 + i * 600) * 1000); // reply i of LONG (0..7), then the asking one
 // Read through reply 5: replies 6 and 7 are green on open (the asking reply counts once, as amber).
@@ -158,18 +161,19 @@ const cases = (process.env.QA_CASES || 'phone,phone-doc,classic,ai-apps,ai-narro
           await step('after two taps', { up: '', down: '' });
           await toBottom(); await step('back at the bottom, both seen', { up: '', down: '' });
         } else if (SCEN[sid] === 'mixed') {
-          // Amber + green: amber goes first; Mark done drops the amber count at once.
-          await step('opened on the line', { up: '↑ 2 New', down: '' });
+          // Amber, then the owner's own message: the replies above it are read (issue 2711), so only amber counts.
+          await step('opened on the line', { up: '', down: '' });
           const into = await intoNeeds(); assert.equal(into.msgOnScreen, true, `${stem}: inside the reply`);
-          await step('inside the Needs you reply', { up: '↑ 2 New', down: '' }); // issue 2617
-          await toBottom(); await step('scrolled to the end', { up: '↑ 1 Needs you 2 New', down: '' });
+          await step('inside the Needs you reply', { up: '', down: '' }); // issue 2617
+          await toBottom(); await step('scrolled to the end', { up: '↑ 1 Needs you', down: '' });
           await page.screenshot({ path: path.join(out, `${stem}-pill.png`) });
-          await tapUp(); await under('.ch-msgs [data-needs-line]', 'the tap lands on the amber line');
-          await step('amber first', { up: '↑ 2 New', down: '' });
-          await toBottom(); await step('end again', { up: '↑ 1 Needs you 2 New', down: '' });
+          // nothing else above, so no ↑ pill stays: the line lands at the top of the view (as the green case's last tap)
+          await tapUp(); const kl = await landedOn('.ch-msgs [data-needs-line]'); assert.ok(Math.abs(kl - 8) <= 3, `${stem}: the tap lands on the amber line (${kl})`);
+          await step('amber tapped', { up: '', down: '' });
+          await toBottom(); await step('end again', { up: '↑ 1 Needs you', down: '' });
           // Amber stays until Mark done: after a tap and a scroll back it is counted again. (Mark done now finishes the thread
           // and archives it, wizard-ux issue 2166: tests/qa-mark-done-archives.cjs.)
-          await toTop(); await step('top: the reply is below', { up: '', down: '↓ 1 Needs you 2 New' });
+          await toTop(); await step('top: the reply is below', { up: '', down: '↓ 1 Needs you' });
         } else {
           // Routed agent: amber only, plus the bottom pill when the line is below.
           await step('opened on the line', { up: '', down: '' });
