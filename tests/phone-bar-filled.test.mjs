@@ -6,7 +6,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { skinPage, colour } from './fixtures/r8A-skin-paint.mjs';
 
 const barSrc = readFileSync(new URL('../web/core/phone-bar.js', import.meta.url), 'utf8');
 function core({ pin = '', tweaks = '' } = {}) {
@@ -172,26 +171,4 @@ test('a link page or preview in Apps (no installed app: no id) leaves the tile A
   assert.doesNotMatch(m.left + m.right, /Importer/);
   // a real app in Apps still names the tile
   assert.equal(PB.tiles({ CHATS_APP, appsApp: app('notes', 'Notes') }).apps.label, 'Notes');
-});
-
-/* The selected bar icon on the phone is white (wizard-ux issue 2771: it showed the lavender accent #C4B5FD): the lit
- * label's own colour (the skin's strongest text colour, so the dark ink on a light skin), and its glow follows it.
- * Runs the real bar markup (core/phone-bar.js) through the phone page's real stylesheets and skins.js tokens. */
-test('the selected phone bar icon is the lit label\'s white, glow included, never the accent', () => {
-  // (the bar writes its own colours as color(srgb r g b), which the fixture's colour() does not read)
-  const rgbOf = t => { const x = /^color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)\)$/.exec(t.trim()); return x ? x.slice(1).map(v => Math.round(v * 255)).concat(1) : colour(t); };
-  const PB = core();
-  const m = PB.html(PB.tiles({ CHATS_APP, slotApp: app('messenger', 'Messenger') }), { here: 'home' });
-  const body = `<div id="device" class="device"><div id="dock" class="dock" data-sections=""><div class="sec-side">${m.left}</div><div class="sec-side">${m.right}</div></div></div>`;
-  for (const skin of ['nebula', 'grove', 'sepia', 'obsidian-light']) {
-    const p = skinPage(skin, 'phone', body), on = p.doc.querySelector('.sec-tile.on'), off = p.doc.querySelector('.sec-tile:not(.on)');
-    assert.equal(on.dataset.sec, 'home');
-    const icon = rgbOf(p.value(on.querySelector('.dsg'), 'color')), label = rgbOf(p.value(on.querySelector('.sec-nm'), 'color'));
-    assert.deepEqual(icon, label, `${skin}: the lit icon is the lit label's colour`);
-    assert.notDeepEqual(icon.slice(0, 3), [196, 181, 253], `${skin}: not the lavender accent`);
-    if (['nebula', 'grove'].includes(skin)) assert.ok(icon.slice(0, 3).every(v => v >= 230), `${skin}: white on a dark skin ${icon}`);
-    assert.match(p.value(on.querySelector('.dsg'), 'filter'), /^drop-shadow\(.*currentColor/, `${skin}: the glow follows the icon's colour`);
-    // the others keep their quiet #8F8CA3
-    assert.deepEqual(rgbOf(p.value(off.querySelector('.dsg'), 'color')).slice(0, 3), [143, 140, 163], `${skin}: resting icons unchanged`);
-  }
 });

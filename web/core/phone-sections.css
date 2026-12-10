@@ -311,8 +311,8 @@ html:root:not([data-shell="desktop"]) #device:not(.orb-corner) #dock:has(> #orbW
  * pinned into the third slot, or open in Apps, keeps its own icon and name); this gives them their layout, from the
  * bar's top edge (393 x 852 phone: the bar's top at y 776, the 24 px icon box at 790.35, so the hat's ink starts at
  * 792, the bubbles' at 793.3, the grid's at 791; the labels' baseline at 827.2). The orb sits 1 px higher than
- * centred. Icons: one quiet colour, #8F8CA3 resting and #C4B5FD on the selected place (white on the phone, wizard-ux#2771),
- * full strength (the sheen is in the shape's own gradient); the labels keep the bar's usual look (the selected one white, the others dimmed). Agents
+ * centred. Icons: one quiet colour, #8F8CA3 resting and #C4B5FD on the selected place, full strength (the sheen is in
+ * the shape's own gradient); the labels keep the bar's usual look (the selected one white, the others dimmed). Agents
  * sits 2 px right of its column's centre, and its count badge moves with it. The orb shows a plain white mic
  * (capsule, U cradle, short stem, no base) instead of the app mark; see phone-nav.css for the bar's height. */
 html:root:not([data-shell="desktop"]) #dock[data-sections] > .sec-side { align-self: stretch; align-items: stretch; margin-top: 0; }
@@ -335,10 +335,7 @@ html:root .sec-tile.on > .dsg.pbf-ic { color: color(srgb .7686 .7098 .9922); }
 html:root .sec-tile:not(.on) > .dsg.pbf-ic { opacity: 1; }
 /* (on the phone the lit bar's resting look dims and greys the others: these keep their colour; the selected one keeps its glow) */
 html:root:not([data-shell="desktop"]) #dock .sec-tile:not(.on):not(#_) > .dsg.pbf-ic { opacity: 1; filter: none; color: color(srgb .5608 .549 .6392); }
-/* (the selected one on the phone: white, the lit label's own colour, glow included, never the accent (wizard-ux#2771).
- * The label colour is the skin's strongest text colour, so it stays white on every dark skin and the dark ink on a light
- * one, where a plain white icon would vanish. The desktop bar keeps #C4B5FD.) */
-html:root:not([data-shell="desktop"]) #dock .sec-tile.on:not(#_) > .dsg.pbf-ic { color: var(--wz-text, var(--ink)); filter: drop-shadow(0 0 5px color-mix(in srgb, currentColor 45%, transparent)); }
+html:root:not([data-shell="desktop"]) #dock .sec-tile.on:not(#_) > .dsg.pbf-ic { color: color(srgb .7686 .7098 .9922); }
 html:root .sec-tile > .dsg.pbf-ic > svg { display: block; width: 24px; height: 24px; overflow: visible; stroke: none; }
 html:root .sec-tile > .dsg.pbf-ic[data-pbf="chats"] { translate: 2px 0; }
 html:root .sec-tile[data-sec="chats"]:has(> .pbf-ic) > .sec-bg { left: calc(50% + 8px); }
