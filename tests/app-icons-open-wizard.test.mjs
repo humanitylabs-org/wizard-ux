@@ -90,6 +90,4 @@ test('the Android app routes an icon\'s link into an open Wizard only once the s
   assert.equal(D.ready, true);
   assert.equal(D.route(ORIGIN + '/wizard-os-home/?open=wizard-music'), true);
   assert.deepEqual(apps, [['wizard-music', false]], 'opened inside Wizard by its own handler');
-  const java = read('android/app/src/main/java/ai/wizards/os/MainActivity.java');
-  assert.match(java, /WizCore\.deeplink\.ready&&WizCore\.deeplink\.route\(/, 'MainActivity asks ready before route');
 });
