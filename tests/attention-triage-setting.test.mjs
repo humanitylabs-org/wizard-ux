@@ -10,14 +10,19 @@ import vm from 'node:vm';
 import { freshDevice } from './fixtures/w1-experience.mjs';
 import { withSettingsParts } from './fixtures/settings-parts.mjs';
 
-const SETTINGS = [['wizard/attention-triage', 'Inbox: the 3 things that matter now'], ['wizard/smart-inbox', 'Smart inbox: only what needs you']];
+// Same decision (umbrella 2665): Short answer first (Chats › Replies), Chats left, Apps right and Send and go (Appearance ›
+// Desktop), Private first setup (AI › Setup). [id, name, page, heading on that page, manifest settingGroup]
+const SETTINGS = [['wizard/attention-triage', 'Inbox: the 3 things that matter now', 'chats', 'Inbox'], ['wizard/smart-inbox', 'Smart inbox: only what needs you', 'chats', 'Inbox'],
+  ['miguel/reply-summary', 'Short answer first', 'chats', 'Replies', 'Replies'], ['wizard/two-sidebars', 'Chats left, Apps right', 'appearance', 'Desktop'],
+  ['miguel/send-and-go', 'Send and go', 'appearance', 'Desktop'], ['wizard/private-first-setup', 'Private first setup', 'ai', 'Setup']];
 const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 
-for (const [ID] of SETTINGS) for (const channel of ['latest', 'stable']) {
+for (const [ID, , PAGE, , GROUP = ''] of SETTINGS) for (const channel of ['latest', 'stable']) {
   test(`${ID} ${channel}: off on a fresh device, never locked, and turning it on runs it`, async () => {
     const d = freshDevice({ channel });
     const { row, running } = await d.listing(ID);
-    assert.equal(row.setting, 'chats');
+    assert.equal(row.setting, PAGE);
+    assert.equal(row.settingGroup, GROUP);
     assert.equal(row.on, false, 'off by default');
     assert.ok(!row.locked, 'an owner setting works on For everyone too');
     assert.equal(running, false);
@@ -41,7 +46,7 @@ function settingsHarness(channel) {
   const toggled = [];
   const tweaks = [
     { id: 'miguel/sample-switch', name: 'One-tap Snooze', author: 'miguel', on: false },
-    ...SETTINGS.map(([id, name]) => ({ id, name, author: 'wizard', setting: 'chats', description: 'A lasting choice for this Wizard', on: false })),
+    ...SETTINGS.map(([id, name, setting, , settingGroup = '']) => ({ id, name, author: 'wizard', setting, settingGroup, description: 'A lasting choice for this Wizard', on: false })),
   ].map(t => channel === 'stable' && !t.setting ? { ...t, on: false, locked: true } : t);
   const E = { installedReady: true, installed: async () => [], defaults: async () => ({}),
     state: { owner: 'wizard', busy: false, error: '', channel, locked: channel === 'stable', tweaks, active: [], shell: 'phone' },
@@ -58,9 +63,9 @@ function settingsHarness(channel) {
     querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, removeEventListener() {} };
   const view = s.WosSettings.mount(root, { shell: 'phone', live: { ok: true } });
   const page = id => { view.focus(id); return view.page === id ? root.innerHTML : ''; };
-  const act = value => view.dispatch({ closest: sel => sel === '[data-settings-feature]'
-    ? { dataset: { settingsFeature: 'owner-settings-chats' } } : sel === '[data-tweak-toggle]' ? { dataset: { tweakToggle: value } } : null });
-  return { page, act, toggled, tweaks };
+  const act = (value, page = 'chats') => view.dispatch({ closest: sel => sel === '[data-settings-feature]'
+    ? { dataset: { settingsFeature: 'owner-settings-' + page } } : sel === '[data-tweak-toggle]' ? { dataset: { tweakToggle: value } } : null });
+  return { page, act, toggled, tweaks, W: s.WosSettings };
 }
 const rowOf = (html, id) => html.match(new RegExp(`<button[^>]*data-tweak-toggle="${id}"[^]*?</button>`))?.[0] || '';
 
@@ -71,18 +76,38 @@ test('Try new features leaves it out; the other switches stay', () => {
   for (const [id] of SETTINGS) assert.doesNotMatch(tryHtml, new RegExp(`data-tweak-toggle="${id}"`));
 });
 
-for (const [ID, NAME] of SETTINGS) for (const channel of ['latest', 'stable']) {
-  test(`${ID} ${channel}: Settings › Chats & app screens shows it under Inbox, off, and one tap turns it on`, async () => {
+for (const [ID, NAME, PAGE, HEADING] of SETTINGS) for (const channel of ['latest', 'stable']) {
+  test(`${ID} ${channel}: Settings › ${PAGE} shows it under ${HEADING}, off, and one tap turns it on`, async () => {
     const h = settingsHarness(channel);
-    const html = h.page('chats');
-    assert.match(html, /data-owner-settings="chats"><h4>Inbox<\/h4>/);
-    const row = rowOf(html, ID);
+    const html = h.page(PAGE);
+    const group = html.match(new RegExp(`data-owner-settings="${PAGE}"><h4>${HEADING}</h4>[^]*?</div>`))?.[0] || '';
+    const row = rowOf(group, ID);
     assert.ok(row.includes(`<b>${NAME}</b>`), row);
     assert.match(row, /aria-checked="false"/, 'off by default');
     assert.doesNotMatch(row, /disabled|by James|tw-by/, 'a plain setting, no author, not locked');
-    assert.equal(h.act(ID), true);
+    assert.equal(h.act(ID, PAGE), true);
     await new Promise(r => setTimeout(r, 0));
     assert.deepEqual(h.toggled, [ID]);
-    assert.match(rowOf(h.page('chats'), ID), /aria-checked="true"/);
+    assert.match(rowOf(h.page(PAGE), ID), /aria-checked="true"/);
   });
 }
+
+test('wizard/try-feature-counts: an owner setting (Settings › Privacy › Feature counts), never locked on For everyone', async () => {
+  for (const channel of ['latest', 'stable']) {
+    const { row } = await freshDevice({ channel }).listing('wizard/try-feature-counts');
+    assert.equal(row.setting, 'privacy', channel);
+    assert.equal(row.on, false, 'off by default');
+    assert.ok(!row.locked, `${channel}: the Privacy row works on For everyone too`);
+  }
+});
+
+test('miguel/reply-summary: its own options (start, length) sit under its row in Chats › Replies while it is on', () => {
+  const h = settingsHarness('latest');
+  const node = { parentNode: null, append() {} };
+  h.W.tweakOptions('miguel/reply-summary', node);
+  assert.doesNotMatch(h.page('chats'), /data-tweak-opts="miguel\/reply-summary"/, 'off: no options');
+  h.tweaks.find(t => t.id === 'miguel/reply-summary').on = true;
+  const html = h.page('chats');
+  const group = html.match(/data-owner-settings="chats"><h4>Replies<\/h4>[^]*?<\/div><\/div>/)?.[0] || '';
+  assert.match(group, /data-tweak-toggle="miguel\/reply-summary"[^]*<div class="tw-opts" data-tweak-opts="miguel\/reply-summary"><\/div>/, 'on: the options slot right under the switch');
+});

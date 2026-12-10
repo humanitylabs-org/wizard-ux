@@ -453,6 +453,8 @@
   }
   let authorList = null;
   const tweakOpts = new Map(); // tweak id -> its options node (skin-host api.settings.section(.., 'look', node))
+  // Each switch's options node goes into its slot under the switch (Look, Try new features, owner settings).
+  const paintOpts = section => { for (const slot of section?.querySelectorAll?.('[data-tweak-opts]') || []) { const n = tweakOpts.get(slot.dataset.tweakOpts); if (n && n.parentNode !== slot) slot.append(n); } };
   function tweakOptions(id, node) {
     tweakOpts.set(id, node); for (const m of mounts) m.render();
     return () => { if (tweakOpts.get(id) === node) { tweakOpts.delete(id); node.remove?.(); for (const m of mounts) m.render(); } };
@@ -664,7 +666,7 @@
     const S = window.WosSkin; if (!S) return '';
     return lookHtml(S, ctx);
   }, deferRefresh: ctx => !!(ctx.skinDraft || ctx.skinRemove) || [...tweakOpts.values()].some(n => n.contains?.(document.activeElement) && document.activeElement?.matches?.('input, textarea')),
-  painted(ctx, section) { for (const slot of section?.querySelectorAll?.('[data-tweak-opts]') || []) { const n = tweakOpts.get(slot.dataset.tweakOpts); if (n && n.parentNode !== slot) slot.append(n); } },
+  painted: (ctx, section) => paintOpts(section),
   leave(ctx) { ctx.skinDraft = null; ctx.skinRemove = null; },
   back(ctx) {
     if (ctx.skinRemove) { ctx.skinRemove = null; ctx.render(); return true; }
@@ -743,7 +745,7 @@
   register({ id: 'try-features', page: 'try-features', aliases: ['try-new-features', 'feature-switches'],
     html: () => tweakRows(window.WosSkin, 'try'),
     enter() { tryVisit = null; tryQuery = ''; }, leave() { tryVisit = null; tryQuery = ''; }, // off-first order and the search text are per visit (issues 2287, 2565)
-    painted(ctx, section) { for (const slot of section?.querySelectorAll?.('[data-tweak-opts]') || []) { const n = tweakOpts.get(slot.dataset.tweakOpts); if (n && n.parentNode !== slot) slot.append(n); } tryFilter(section); },
+    painted(ctx, section) { paintOpts(section); tryFilter(section); },
     input: trySearchInput,
     deferRefresh: () => [...tweakOpts.values()].some(n => n.contains?.(document.activeElement) && document.activeElement?.matches?.('input, textarea')),
     act: (ctx, el) => tryJump(el) || settingAct(ctx, el) });
@@ -786,10 +788,16 @@
   // Appearance › Desktop: Bottom app bar on desktop (wizard-ux issue 1692, James 9 Dec 2026, umbrella issue 2665).
   // About & updates › Updates: Tell the team about failed updates (wizard-ux issue 2051, James 9 Dec 2026, umbrella
   // issue 2665), right under the update card (settings-view.js `lead`).
-  const ownerPages = { chats: { heading: 'Inbox', aliases: ['attention-triage', 'inbox-settings'] }, appearance: { heading: 'Desktop', aliases: ['desktop-bottom-bar', 'desktop-layout'] }, about: { heading: 'Updates', aliases: ['update-bug-reports', 'failed-updates'] } };
+  // Chats › Replies: Short answer first; Appearance › Desktop: Chats left, Apps right, Send and go; AI › Setup: Private first
+  // setup (James 9 Dec 2026, umbrella issue 2665). A manifest `settingGroup` names its own heading on the page.
+  // Share feature counts (wizard/try-feature-counts, setting `privacy`) keeps its own Privacy row (countsPrivacy below).
+  const ownerPages = { chats: { heading: 'Inbox', aliases: ['attention-triage', 'inbox-settings'] }, appearance: { heading: 'Desktop', aliases: ['desktop-bottom-bar', 'desktop-layout', 'two-sidebars', 'send-and-go'] }, ai: { heading: 'Setup', aliases: ['private-first-setup'] }, about: { heading: 'Updates', aliases: ['update-bug-reports', 'failed-updates'] } };
+  const ownerGroups = (page, heading) => { const by = new Map(); for (const t of ownerSettings(page)) { const h = t.settingGroup || heading; by.set(h, [...(by.get(h) || []), t]); } return [...by]; };
   for (const [page, { heading, aliases }] of Object.entries(ownerPages)) register({ id: 'owner-settings-' + page, page, aliases,
     available: () => ownerSettings(page).length > 0,
-    html: () => { const rows = ownerSettings(page); return rows.length ? `<div class="st-group" data-owner-settings="${esc(page)}"><h4>${esc(heading)}</h4>${tweakSwitches(rows, 'data-tweak-toggle', window.WosExperience.state.busy)}</div>` : ''; },
+    // A switch's own options (e.g. Short answer first's start and length, skin-host settings.section 'look') sit under it.
+    html: () => ownerGroups(page, heading).map(([h, rows]) => `<div class="st-group" data-owner-settings="${esc(page)}"><h4>${esc(h)}</h4>${rows.map(t => tweakSwitches([t], 'data-tweak-toggle', window.WosExperience.state.busy) + (t.on && tweakOpts.has(t.id) ? `<div class="tw-opts" data-tweak-opts="${esc(t.id)}"></div>` : '')).join('')}</div>`).join(''),
+    painted: (ctx, section) => paintOpts(section),
     act: settingAct });
   register({ id: 'skin-frame', available: () => !!window.WosSkin, html() {
     return '<div class="st-group sf-section"><details class="st-advanced"><summary>Advanced</summary><button class="sf-import" data-skinimport>Import skin JSON</button><input type="file" data-skinfile accept="application/json,.json" hidden><p data-skinimport-status role="status"></p></details></div>';
@@ -1048,8 +1056,8 @@
    * wizard/feature-counts-privacy): a lasting privacy choice, not an experiment, so Try new features leaves it out
    * (tweakRows above) and Privacy shows it as "Share feature counts with the team". Same stored choice (look.json
    * tweaks), so every device keeps what it had and what is sent does not change; on still goes through the
-   * Share prompt (settingAct, askIntercept), off is one tap. On For everyone the counts switch stays locked off, so the
-   * row hides there. Registered by core/privacy.js, after Private AI. */
+   * Share prompt (settingAct, askIntercept), off is one tap. An owner setting (manifest `setting: "privacy"`, umbrella
+   * issue 2665), so For everyone never locks it and the row works on both channels. Registered by core/privacy.js, after Private AI. */
   const countsItem = () => window.WosExperience?.state?.tweaks?.find(t => t.id === COUNTS_TWEAK && !t.locked) || null;
   // No `available`: that gate is for real capabilities; with the switch locked, html() is just empty.
   const countsPrivacy = {

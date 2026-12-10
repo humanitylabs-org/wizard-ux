@@ -8,5 +8,6 @@
     "nav"
   ],
   "area": "desktop",
-  "description": "On desktop, sending opens a fresh chat"
+  "description": "On desktop, sending opens a fresh chat",
+  "setting": "appearance"
 }
