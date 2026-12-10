@@ -42,7 +42,7 @@ function pagesBox(doc = null) {
 // One device: its own storage, the real experience.js, an own skin (or none), and the real look sync on `box`.
 function device(box, { mix = {}, recipe = null, channel = 'latest', defaultsOff = [], extra = {}, wornAtStart = true } = {}) {
   const storage = new Map([['wos.skin', 'obsidian'], ['wos.channel.v1', channel],
-    ['wos.skin-tweaks.v1', JSON.stringify({ version: 1, off: {}, preset: 'none', mix, defaultsOff, defaultsMigrated: true, machinesHomeMoved: true, ...extra })]]);
+    ['wos.skin-tweaks.v1', JSON.stringify({ version: 1, off: {}, preset: 'none', mix, defaultsOff, defaultsMigrated: true, ...extra })]]);
   const events = [], updates = [], timers = []; let active = [], sync = null;
   const own = recipe ? { id: 'skin-1', name: 'Mine', base: 'obsidian', tweaks: { ...recipe } } : null; let worn = wornAtStart;
   const window = {

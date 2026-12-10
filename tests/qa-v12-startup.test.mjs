@@ -33,11 +33,9 @@ test('v11 refused startup paths have typed, stable synthetic answers; neighbours
  assert.equal(version.status, 200); assert.equal(version.contentType, 'text/plain');
  assert.match(version.body.trim(), /^[0-9a-f]{40}$/);
  assert.equal(fx.response('/wizard-os-home/ux-version.txt').body, version.body);
- const overview = fx.read('/backup/api/overview');
- assert.equal(typeof overview.backup, 'object'); assert.equal(overview.backup.configured, false);
- assert.equal(overview.active, null);
  assert.equal(fx.refused().length, 0);
- for (const p of ['/backup/api/other', '/wizard-os-home/other.txt']) assert.equal(fx.response(p).status, 451);
+ // (the backup overview was read only by the dropped Machines on Home, wizard-ux#2665: now refused like any other)
+ for (const p of ['/backup/api/overview', '/backup/api/other', '/wizard-os-home/other.txt']) assert.equal(fx.response(p).status, 451);
  for (const p of ['/backup/api/overview', '/wizard-os-home/ux-version.txt']) assert.equal(fx.response(p, 'POST').status, 451);
  fx.resetRefusals();
 });

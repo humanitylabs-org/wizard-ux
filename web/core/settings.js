@@ -780,7 +780,6 @@
     available: () => ownerSettings(page).length > 0,
     html: () => { const rows = ownerSettings(page); return rows.length ? `<div class="st-group" data-owner-settings="${esc(page)}"><h4>${esc(heading)}</h4>${tweakSwitches(rows, 'data-tweak-toggle', window.WosExperience.state.busy)}</div>` : ''; },
     act: settingAct });
-  register({ id: 'home-network', page: 'appearance', html: () => { const r = settingRow('wizard/machines-home'); return r ? `<div class="st-group"><h4>Home</h4>${r}</div>` : ''; }, act: settingAct });
   register({ id: 'skin-frame', available: () => !!window.WosSkin, html() {
     return '<div class="st-group sf-section"><details class="st-advanced"><summary>Advanced</summary><button class="sf-import" data-skinimport>Import skin JSON</button><input type="file" data-skinfile accept="application/json,.json" hidden><p data-skinimport-status role="status"></p></details></div>';
   }, act(ctx, el) {

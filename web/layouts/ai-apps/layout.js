@@ -559,10 +559,10 @@ export default function setup(api) {
   api.listen(wsBtn, 'click', () => { const W = globalThis.WizWorkspaces; if (W?.visible && W.openMenu) { closeSheet(); W.openMenu(wsBtn); return; } sheet ? closeSheet() : openSheet(); });
   api.listen(globalThis, 'wos:resources', () => { paintWs(); paintFuel(); });
   let fuelSig = '';
-  // (4 Nov 2026) the gauge stays without the network Home: read the AI usage feed directly and keep it polling while the foot shows
+  // (4 Nov 2026) the gauge reads the AI usage feed directly and keeps it polling while the foot shows
   const ownFuel = () => fuelOf(api.aiUsage?.state?.(), api.aiUsage?.provider?.());
   api.aiUsage?.live?.(foot);
-  const paintFuel = () => { fuelSig = gaugeInto(doc, fuel, fuelSig, pg => { closeDrawer(); api.desk.settings(pg || 'ai'); }, ownFuel); };
+  const paintFuel = () => { fuelSig = gaugeInto(doc, fuel, fuelSig, pg => { closeDrawer(); api.desk.settings(pg); }, ownFuel); };
 
   /* ---------- Home: a New chat (the drawer's +, the name in the top bar, the orb's swipe up all land here) ---------- */
   function goHome() { draftWant = false; closeMenu(); closeSheet(); closeDrawer(); api.sessions.newChat(); }

@@ -113,7 +113,7 @@ function box(saved) {
 }
 
 test('a saved on/off for the old switch is cleared from the device, and it is never requested or listed', async () => {
-  const saved = { version: 1, off: {}, preset: 'none', mix: { [ID]: false, 'miguel/send-and-go': true }, defaultsOff: [ID, 'wizard/unified-inbox'], defaultsMigrated: true, promotedMigrated: [ID], machinesHomeMoved: true, miguelLayoutMoved: true };
+  const saved = { version: 1, off: {}, preset: 'none', mix: { [ID]: false, 'miguel/send-and-go': true }, defaultsOff: [ID, 'wizard/unified-inbox'], defaultsMigrated: true, promotedMigrated: [ID], miguelLayoutMoved: true };
   const b = box(saved); await b.E.refresh();
   const now = JSON.parse(b.storage.get('wos.skin-tweaks.v1'));
   assert.equal(Object.hasOwn(now.mix, ID), false); assert.equal(now.mix['miguel/send-and-go'], true, 'other choices kept');

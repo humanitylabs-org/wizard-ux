@@ -273,14 +273,14 @@ test('a trusted tweak may switch only its own author\'s tweaks, through the devi
     return { f, toggled, api };
   };
   const T = await load(['miguel']);
-  assert.equal(await T.api.settings.toggleTweak('miguel/machines-home'), true);
-  assert.deepEqual(T.toggled, ['miguel/machines-home'], 'switched through the device mix');
+  assert.equal(await T.api.settings.toggleTweak('miguel/other-probe'), true);
+  assert.deepEqual(T.toggled, ['miguel/other-probe'], 'switched through the device mix');
   assert.equal(await T.api.settings.toggleTweak('wizard/two-sidebars'), false, 'own author only');
   assert.equal(await T.api.settings.toggleTweak('miguel/probe'), false, 'never itself');
   assert.equal(await T.api.settings.toggleTweak('miguel/../x'), false);
-  assert.deepEqual(T.toggled, ['miguel/machines-home']);
+  assert.deepEqual(T.toggled, ['miguel/other-probe']);
   await T.f.clear();
-  assert.throws(() => T.api.settings.toggleTweak('miguel/machines-home'), /Trusted settings required/, 'dead with the package');
+  assert.throws(() => T.api.settings.toggleTweak('miguel/other-probe'), /Trusted settings required/, 'dead with the package');
   const U = await load([]);
   assert.equal(U.api.settings, undefined, 'an untrusted package gets no settings at all');
   assert.deepEqual(U.toggled, []);

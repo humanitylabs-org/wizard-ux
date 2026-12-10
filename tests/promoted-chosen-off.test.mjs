@@ -30,7 +30,7 @@ function box(saved, lookSync) {
   return { E: window.WosExperience, saved: () => JSON.parse(storage.get('wos.skin-tweaks.v1')), active: () => Array.from(active) };
 }
 
-const before = extra => ({ version: 1, off: {}, preset: 'none', mix: {}, defaultsMigrated: true, machinesHomeMoved: true, miguelLayoutMoved: true, ...extra });
+const before = extra => ({ version: 1, off: {}, preset: 'none', mix: {}, defaultsMigrated: true, miguelLayoutMoved: true, ...extra });
 
 test('an off already chosen and synced (chosenOff, empty queue), offline start: it lands in defaultsOff and does not load', async () => {
   assert.ok(ID, 'catalog promotedDefaults has an id that is a default');
