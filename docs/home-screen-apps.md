@@ -17,18 +17,16 @@ Durable state uses `wos.single.v1:[origin,appId]`, a distinct frame/window ident
 Sessions do not take ownership of Wizard's global voice/recorder/updater callbacks. Foreground presence is an identity-owner set, so one task stopping cannot make another visible task appear backgrounded.
 
 
-## App icons open the main Wizard (switch `wizard/app-icons-open-wizard`, off by default; wizard-ux#2713)
+## App icons open the main Wizard (on for everyone; wizard-ux#2713)
 
-With the switch on, an app's own icon is a way into the main Wizard, not a separate app. `core/home-screen-policy.js`
+An app's own icon is a way into the main Wizard, not a separate app. `core/home-screen-policy.js`
 sees `?app-session=<id>` (every existing icon, shortcut and installed web app) and, before anything is drawn, moves the
 page to the shell's own `?open=<id>` link (`core/deeplink.js`; `core/shell.js` then picks phone or desktop), so the app
 opens in the app slot / panel with the shell's bar, orb and Chats; nothing has to be reinstalled. In the Android app
 (Phone 0.10.124 and later) the icon's `AppSessionActivity` calls `WizardOSNative.openAppInWizard(id)`: it starts the
 one `MainActivity` task (singleTask, so an open Wizard is reused) at that link and removes its own task. A Wizard page
 already showing opens the app through `WizCore.deeplink.route` (no reload, so an app holding unsaved work keeps it).
-An older Android app without the call keeps its app window. With the switch on, `WizAndroidRelay.openAppWindow` never
-opens an app's own window either. The switch is read from `<html data-tweaks>` or `wos.tweaks.expect` (the list the
-full shell last wore), since an icon's page loads before any switch is fetched. QA: `tests/qa-app-icons-open-wizard.cjs`.
+An older Android app without the call keeps its app window until it updates. QA: `tests/qa-app-icons-open-wizard.cjs`.
 
 ## Candidate release boundaries
 

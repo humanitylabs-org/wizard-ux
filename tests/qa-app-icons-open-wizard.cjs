@@ -1,24 +1,23 @@
-// wizard-ux#2713 (switch wizard/app-icons-open-wizard): an app's own icon opens the main Wizard with that app open in
+// wizard-ux#2713: an app's own icon opens the main Wizard with that app open in
 // the app slot (phone) / app panel (desktop), with the shell's own bar, orb and Chats, instead of a separate one-app
 // page. Real phone and desktop shells on synthetic routes (never a live API); four made-up apps named like Messages,
 // Mail, Calendar and Music. The Android app is a fake WizardOSNative.
-// Checks, switch on, at 360 and 412 px phones and a 1280 px desktop, in Nebula and Grove:
+// Checks, at 360 and 412 px phones and a 1280 px desktop, in Nebula and Grove:
 //  1. index.html?app-session=<app> (an old icon, as every icon and installed web app opens today) lands in the shell
 //     with that app open, no one-app page (#singleApp, its own orb), the address bar clean; the shell's chrome around
 //     the app is exactly what opening the same app from Apps shows;
 //  2. the app's chats button is in its header (phone) and opens that app's chats list; the orb wears the app in front;
 //  3. Android: the icon's window hands the app to the main Wizard (openAppInWizard) and mounts nothing; an Android app
-//     without that call keeps today's window; the shell opened with ?open= never opens an app's own window;
+//     without that call keeps today's window (the separate app-window mechanism, wizard-os issue 650, is unaffected
+//     and stays covered by tests/app-windows.test.mjs);
 //  4. the open Wizard switching apps through its link router (what the Android app does when Wizard is already showing)
 //     keeps the other app's frame as it was (no reload); Back steps inside Wizard and never leaves it;
 //  5. switching skin with the app open restyles it with no duplicate controls.
-// QA_SWITCH=off: the switch stays off and the script checks today's behaviour (the one-app page; ?open= on Android
-// asks for the app's own window). QA_OUT=<dir> saves screenshots (before/after at 412 px).
+// QA_OUT=<dir> saves screenshots (before/after at 412 px).
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead, seedOwner } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('fs'), path = require('path'), assert = require('assert/strict');
 const web = path.resolve(process.env.QA_WEB || path.join(__dirname, '..', 'web')), out = process.env.QA_OUT || '';
-const ON = process.env.QA_SWITCH !== 'off', ID = 'wizard/app-icons-open-wizard';
 const ORIGIN = 'http://app-icons.test';
 const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/json' };
 const APPS = [['messenger', 'Messages'], ['wizard-mail', 'Mail'], ['wizard-calendar', 'Calendar'], ['wizard-music', 'Music']]
@@ -49,21 +48,20 @@ async function transport(ctx) {
   });
 }
 // native: null (a browser), 'new' (an Android app with openAppInWizard) or 'old' (one without it).
-async function context(b, { skin = 'nebula', shell = 'phone', width = 412, on = ON, native = null }) {
+async function context(b, { skin = 'nebula', shell = 'phone', width = 412, native = null }) {
   const phone = shell === 'phone';
   const ctx = await b.newContext(phone ? { viewport: { width, height: 860 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, serviceWorkers: 'block' } : { viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' });
   await transport(ctx);
   await ctx.addInitScript(seedOwner, { phone });
-  await ctx.addInitScript(([skin, shell, on, ID, native]) => {
+  await ctx.addInitScript(([skin, shell, native]) => {
     if (window !== top) return;
-    for (const [k, v] of Object.entries({ 'wux.shell': shell, 'wos.shell': shell, 'wos.skin': skin, 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done',
-      'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: on ? { [ID]: true } : {} }), 'wos.tweaks.expect': JSON.stringify(on ? [ID] : []) })) localStorage.setItem(k, v);
+    for (const [k, v] of Object.entries({ 'wux.shell': shell, 'wos.shell': shell, 'wos.skin': skin, 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done' })) localStorage.setItem(k, v);
     if (!native) return;
     window.__native = { inWizard: [], appWindow: [] };
     window.WizardOSNative = { insetTop: () => 0, cutoutTop: () => 0, platform: () => 'android:qa', knownWizards: () => '[]', immersive() {}, pinRelease() {}, pinShown() {},
       openAppWindow: (id, p, n) => { window.__native.appWindow.push(id); return true; },
       ...(native === 'new' ? { openAppInWizard: id => { window.__native.inWizard.push(id); return true; } } : {}) };
-  }, [skin, shell, on, ID, native]);
+  }, [skin, shell, native]);
   return ctx;
 }
 const shot = async (p, name) => { if (out) await p.screenshot({ path: path.join(out, name + '.png') }); };
@@ -105,25 +103,6 @@ async function fromApps(b, opts, app) {
   const b = await chromium.launch({ headless: true });
   const report = {};
   try {
-    if (!ON) {
-      // Today: the icon opens the one-app page; ?open= in the Android app asks for the app's own window.
-      const ctx = await context(b, { on: false }), { p, errors } = await iconOpen(ctx, APPS[3]);
-      await p.locator('#singleApp iframe.appframe').first().waitFor({ timeout: 30000 }); await sleep(2500);
-      const c = report.offIcon = await chrome(p, APPS[3].url);
-      assert.equal(c.single, true, 'switch off: the icon still opens the one-app page'); assert.equal(c.appSession, APPS[3].id);
-      await shot(p, 'before-412-music'); assert.deepEqual(errors, []); await ctx.close();
-      const a = await context(b, { on: false, native: 'new' }), q = await a.newPage();
-      await q.goto(`${ORIGIN}/wizard-os-home/index.html?app-session=${APPS[0].id}`, { waitUntil: 'commit' });
-      await q.locator('#singleApp iframe.appframe').first().waitFor({ timeout: 30000 });
-      assert.deepEqual(await q.evaluate(() => window.__native.inWizard), [], 'switch off: Android keeps the app window');
-      await a.close();
-      const d = await context(b, { on: false, native: 'new' }), r = await d.newPage();
-      await r.goto(`${ORIGIN}/wizard-os-home/index.html?open=${APPS[1].id}`);
-      await r.waitForFunction(() => window.__native.appWindow.length > 0, null, { timeout: 30000 });
-      report.offOpen = await r.evaluate(() => window.__native.appWindow);
-      await d.close();
-      console.log(JSON.stringify(report, null, 1)); console.log('qa-app-icons-open-wizard (off): ok'); return;
-    }
     // 1, 2, 5: every app, every size, both skins.
     const sizes = [['phone', 360], ['phone', 412], ['desktop', 1280]];
     for (const skin of (process.env.QA_SKINS || 'nebula,grove').split(',')) for (const [shell, width] of sizes) for (const app of APPS) {
@@ -198,14 +177,6 @@ async function fromApps(b, opts, app) {
       await p.goto(`${ORIGIN}/wizard-os-home/index.html?app-session=${APPS[3].id}`, { waitUntil: 'commit' });
       await p.locator('#singleApp iframe.appframe').first().waitFor({ timeout: 30000 });
       report.androidOld = 'keeps the app window';
-      await ctx.close();
-    }
-    {
-      const ctx = await context(b, { native: 'new' }), p = await ctx.newPage();
-      await p.goto(`${ORIGIN}/wizard-os-home/index.html?open=${APPS[1].id}`);
-      await landed(p, APPS[1]);
-      const r = report.androidOpen = await p.evaluate(() => window.__native.appWindow);
-      assert.deepEqual(r, [], 'Android: ?open= opens the app inside Wizard, never its own window');
       await ctx.close();
     }
     console.log(JSON.stringify(report, null, 1));
