@@ -14,6 +14,12 @@
   // Registry names stay unchanged in desks; launcher/task names are app names.
   const displayName = app => window.WizLauncher?.displayName(app) || app.name;
   const requested = new URLSearchParams(location.search).get('app-session');
+  // A link to a page of this app (wizard-os issue 650, AppWindows.EXTRA_PATH): this session was opened by a tapped
+  // link, not an app's own icon, and it still needs the destination the link asked for (single-app-session.js's own
+  // takeLinkPath() reads and consumes it). The main Wizard has no way yet to open an app at a specific page inline
+  // (Codex P2, wizard-ux#2713), so a link with a destination keeps today's own-window behaviour; only a plain icon
+  // tap (no app-path) hands off.
+  const linked = !!new URLSearchParams(location.search).get('app-path');
   /* App icons open the main Wizard (wizard-ux issue 2713, on for everyone): an app's own icon (an old one too:
    * index.html?app-session=<id>) lands in the full shell with that app open, through the shell's own ?open=<id> link
    * (core/deeplink.js; core/shell.js picks phone or desktop). The Android app hands it to its one Wizard task
@@ -32,7 +38,7 @@
       return true;
     } catch (_) { return false; }
   }
-  const handedOff = requested !== null && validId(requested) && /^[a-z0-9-]{1,64}$/i.test(requested) && appsInWizard() && openInWizard(requested);
+  const handedOff = requested !== null && validId(requested) && /^[a-z0-9-]{1,64}$/i.test(requested) && !linked && appsInWizard() && openInWizard(requested);
   // Handed off: this page stays a one-app page (it never shows the workspace) but mounts nothing while it goes.
   if (handedOff) document.documentElement.dataset.leaving = '1';
   // Even malformed session links must not reveal the workspace.

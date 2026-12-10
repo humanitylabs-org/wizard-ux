@@ -14,11 +14,12 @@ const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const ORIGIN = 'https://wizard.example';
 const APPS = [{ id: 'wizard-music', name: 'Music', kind: 'wizard', url: '/wizard-music/' }];
 
-function fixture({ session = 'wizard-music', native = null } = {}) {
+function fixture({ session = 'wizard-music', path = '', native = null } = {}) {
   const replaced = [], handed = [], opened = [];
   let stopped = 0;
   const root = { dataset: {}, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } };
-  const location = new URL(ORIGIN + '/wizard-os-home/index.html' + (session !== null ? '?app-session=' + session : ''));
+  const qs = session !== null ? '?app-session=' + session + (path ? '&app-path=' + encodeURIComponent(path) : '') : '';
+  const location = new URL(ORIGIN + '/wizard-os-home/index.html' + qs);
   location.replace = u => replaced.push(u);
   const c = { URL, URLSearchParams, console, JSON, Date, Proxy, Reflect, location,
     document: { readyState: 'complete', hidden: false, documentElement: root, body: { appendChild() {} }, querySelectorAll: () => [],
@@ -72,4 +73,15 @@ test('the Android app routes an icon\'s link into an open Wizard only once the s
   assert.equal(D.ready, true);
   assert.equal(D.route(ORIGIN + '/wizard-os-home/?open=wizard-music'), true);
   assert.deepEqual(apps, [['wizard-music', false]], 'opened inside Wizard by its own handler');
+});
+
+test('a link to a page of this app (its own window asked for a destination) keeps that window: it is not handed off', () => {
+  const f = fixture({ path: '/wizard-music/album/9' });
+  assert.deepEqual(f.replaced, [], 'the page is not moved to ?open=');
+  assert.equal(f.P.handedOff, false); assert.equal(f.P.mode, true, 'still an app session, its own window');
+  const native = fixture({ path: '/wizard-music/album/9', native: 'new' });
+  assert.deepEqual(native.handed, [], 'the Android app is not asked to hand it to the main Wizard either');
+  assert.equal(native.P.handedOff, false);
+  // A plain icon tap (no destination) still hands off as before.
+  assert.equal(fixture({ path: '' }).P.handedOff, true);
 });

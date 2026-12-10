@@ -26,7 +26,11 @@ opens in the app slot / panel with the shell's bar, orb and Chats; nothing has t
 (Phone 0.10.124 and later) the icon's `AppSessionActivity` calls `WizardOSNative.openAppInWizard(id)`: it starts the
 one `MainActivity` task (singleTask, so an open Wizard is reused) at that link and removes its own task. A Wizard page
 already showing opens the app through `WizCore.deeplink.route` (no reload, so an app holding unsaved work keeps it).
-An older Android app without the call keeps its app window until it updates. QA: `tests/qa-app-icons-open-wizard.cjs`.
+An older Android app without the call keeps its app window until it updates. A session opened by a tapped link to a
+page of this app (`?app-session=<id>&app-path=<path>`, `AppWindows.EXTRA_PATH`, wizard-os#650) is not handed off: the
+main Wizard has no way yet to open an app inline at a specific page, so that link keeps its own window and its
+destination (Codex finding on wizard-ux#2778); only a plain icon tap (no `app-path`) hands off.
+QA: `tests/qa-app-icons-open-wizard.cjs`.
 
 ## Candidate release boundaries
 
