@@ -33,7 +33,13 @@ html:root .ch-msgs .bub code { font-size: var(--ts-code); }
 html:root .ch-msgs .bub pre { font-size: var(--ts-pre); }
 html:root .ch-msgs .bub .code pre code { font-size: var(--ts-precode); }
 html:root .ch-msgs .bub table { font-size: var(--ts-table); }
-/* as specific as the compact skins' html[data-skin…][data-shell="phone"] .ch-msgs … rules, so Text size scales them */
+/* As specific as the compact skins' own html[data-skin…][data-shell="phone"] .ch-msgs … rules (e.g.
+ * web/skins/obsidian/skin.css), so Text size scales them. It is a specificity tie (both 5 selectors) decided by
+ * load order: web/core/skin-host-boot.js's ensureCss() inserts each skin's skin.css right after the core/skins.css
+ * <link> near the top of <head> (or after the previous skin.css), well before this static sheet, which is linked
+ * last among the core stylesheets — so this rule wins, verified in a real browser (tests/qa-text-size.cjs). My
+ * skin (web/core/my-skin.js) still wins over this: it injects its <style> after everything, including this file,
+ * at the true end of <head>. */
 html:root:where([data-shell="phone"]):is([data-skin^="obsidian"], [data-skin^="landscapes"], [data-skin="novairecito"], [data-skin="sepia"]) .ch-msgs .msg .bub { font-size: var(--ts-msg); line-height: var(--ts-lh); }
 html:root:where([data-shell="phone"]):is([data-skin^="obsidian"], [data-skin^="landscapes"], [data-skin="novairecito"], [data-skin="sepia"]) .ch-msgs .bub h1 { font-size: var(--ts-h1); }
 html:root:where([data-shell="phone"]):is([data-skin^="obsidian"], [data-skin^="landscapes"], [data-skin="novairecito"], [data-skin="sepia"]) .ch-msgs .bub h2 { font-size: var(--ts-h2); }
@@ -47,8 +53,9 @@ html:root .ch-compose textarea { font-size: var(--ts-compose); }
 /* Desktop line length: about 70 characters (34em holds ~70 characters of ordinary text in the UI font; 70ch would hold
  * ~85, since ch is the width of a zero), so a long reply never runs edge to edge in a wide pane. */
 html:root:where([data-shell="desktop"]) .ch-msgs .msg .bub { max-width: min(88%, 34em); }
-/* The ai-apps layout CSS is injected at runtime after this static sheet, so this needs the same 3-selector
- * specificity (html:root + two attributes) the old switch rule carried to still win on a tie. */
+/* The ai-apps layout CSS is injected at runtime (after this static sheet), with 2 attributes on `html`; this rule
+ * keeps the 3rd selector (html:root + two attributes) the old switch rule carried, so it wins on specificity,
+ * independent of load order. */
 html:root[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-msgs .msg.a .bub { max-width: min(100%, 34em); }
 
 /* The desktop chat list: titles 16 px, previews 14 px, times 13 px (rem, so Text size scales them); as specific as
@@ -64,7 +71,7 @@ html:root:where([data-shell="desktop"]) .ch-list .ch-ib-wrap.ch-ib-slim .ch-ib-f
 /* The AI apps chats pane's pill bar (Inbox, Sent, Archived) shares one row with the + in a pane that keeps its width:
  * its labels stop at 16 px with tighter pills, so Large and Larger never cut a word. (The same extra selector that
  * beat layouts/ai-apps/desktop.css before, now html:root instead of the removed switch attribute.) */
-html:root:is([data-text-size="large"], [data-text-size="larger"])[data-shell="desktop"][data-layout="ai-apps"] .aad-chan .ch-pbar > .ch-ppill { padding: 0 12px; font-size: min(.9375rem, 1rem); }
+html:root:is([data-text-size="large"], [data-text-size="larger"])[data-shell="desktop"][data-layout="ai-apps"] .aad-chan .ch-pbar > .ch-ppill { padding: 0 12px; font-size: min(.9375rem, calc(1rem / var(--wz-text-scale))); }
 
 /* App windows (desktop windows, phone app frames) zoom by the same scale; Default leaves them alone. */
 html:root[data-text-size] :is(.wbody iframe, iframe.appframe) { zoom: var(--wz-text-scale); }
