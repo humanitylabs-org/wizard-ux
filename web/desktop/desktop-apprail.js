@@ -11,8 +11,9 @@
  *     split, Open on left / Open on right and Lock left / Lock right;
  *   - the open app's header: right-click › Open in split view with … / Lock left / Lock right, and a lock in each
  *     side's header (a ✕ on a side without a hide button of its own);
- *   - while a split shows, a click in the column opens that app (or AI chats) on the side last used, or on the side
- *     that isn't locked.
+ *   - while a split shows, a click in the column opens that app (or AI chats) on the right side, the left staying put
+ *     (James, 9 Dec 2026, issue 2661: "default to just swapping the right app, not the left app"); with Lock right
+ *     on, on the left. Open on left / Open on right in its right-click menu pick a side outright.
  * A side is an app or AI chats. Two apps: the view's app panel on the left and its second-app slot (core/pane-layout.js
  * app2) on the right. AI chats and an app: the view's own chats-plus-app layout, the chats on their side
  * (html[data-app-rail-chats]). Desks has no Apps column to move: nothing here runs there. Reads the desks only
@@ -27,8 +28,10 @@
   const on = () => { try { return root.dataset.shell === 'desktop' && root.dataset.layout === 'ai-apps' && !(root.dataset.tweaks || '').split(' ').includes('wizard/two-sidebars') && !!X()?.arrange; } catch (_) { return false; } };
   const read = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); return v && typeof v === 'object' ? v : {}; } catch (_) { return {}; } };
   const write = v => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (_) {} };
-  let state = read();   // { alock: 'left' | 'right' | null, alast: 'left' | 'right', aad2: a split was made here, chats: AI chats' side of a split, tip: true once shown }
+  let state = read();   // { alock: 'left' | 'right' | null, aad2: a split was made here, chats: AI chats' side of a split, tip: true once shown }
   const keep = patch => { state = { ...state, ...patch }; write(state); };
+  // (the side last used no longer picks where a new app goes, issue 2661: its old record goes)
+  if ('alast' in state) { delete state.alast; write(state); }
   const REG = () => window.WizCore?.apps?.('desktop') || { APP: {}, APPS: [] };
   const appFor = id => REG().APP[id] || null;
   const isOf = (w, id) => !!w && (id === CHATS ? w.app === 'chats' && !w.agent : id === 'pages' ? w.app === 'pages' : w.app === 'frame' && w.appId === id);
@@ -48,7 +51,7 @@
    *     placements carry data-aad-role app / app2);
    *   - AI chats and an app: the view's own chats-plus-app layout, the chats on their side (html[data-app-rail-chats]
    *     left | right) and the app as its panel; AI chats locked on the left is the chats-plus-app layout of before.
-   * The lock and the side last used are this module's own. */
+   * The lock is this module's own. */
   const P = () => window.WizCore?.panes || null;
   const roleNode = role => doc.querySelector(`#stage > .wsp[data-aad-role="${role}"]`);
   const roleId = role => { const n = roleNode(role), x = X(), d = n && x?.ws[Number(n.dataset.ws)]; return d ? idOf(x.wins[d.focus] || x.wins[d.wins[0]]) : ''; };
@@ -63,7 +66,8 @@
   }
   const aSplit = () => { const s0 = aSides(); return s0.left && s0.right ? s0 : null; };
   const aLock = () => aSplit() && ['left', 'right'].includes(state.alock) ? state.alock : null;
-  const aLast = () => ['left', 'right'].includes(state.alast) ? state.alast : 'right';
+  // where a click in the Apps column puts a new app: the right side, the left when the right is locked (issue 2661)
+  const aNext = () => aLock() === 'right' ? 'left' : 'right';
   const toast = (t, ms = 1800) => X()?.toast?.('◫', t, ms);
   // the view lays itself out again (its one-app layout comes or goes with AI chats as a side: desktop.js oneCheck)
   const relayout = () => dispatchEvent(new Event('resize'));
@@ -82,10 +86,7 @@
     else if (m.app2 || m.slots.includes('app2')) { p.set({ app2: null, slots: m.slots.filter(s0 => s0 !== 'app2') }); keep({ aad2: false }); }
   }
   // id as the app panel (the stock opener: the view shows it as its panel, its desk opened when it isn't)
-  // (the view moves the keyboard into the app it shows: that focus is not the person using a side, so for a moment
-  // only a pointer counts as using one)
-  let quiet = 0;
-  function aShow(id) { const a = appFor(id); if (!a) return false; quiet = Date.now() + 1500; return X().openApp(a) !== false; }
+  function aShow(id) { const a = appFor(id); if (!a) return false; return X().openApp(a) !== false; }
   // when the app's desk is open (an app's first run may take a moment), then fn
   function whenOpen(id, fn, tries = 0) { if (winOf(id)) fn(); else if (tries < 150) setTimeout(() => whenOpen(id, fn, tries + 1), 200); }
   // AI chats alone: the view's own AI chats row in the Apps column (its one-app layout hides the app, which keeps running)
@@ -123,22 +124,29 @@
     if (!right) { if (id === left) return true; if (side === 'left') show(id, left); else show(left, id); }
     else if (side === 'left') { if (id === left) return true; show(id, id === right ? left : right); }
     else { if (id === right) return true; show(id === left ? right : left, id); }
-    keep({ alast: side }); return true;
+    return true;
   }
   function openSplit(id) {
     const { left } = aSides();
     if (id === left) { toast('Pick another app to show beside it'); return false; }
     const ok = place(id, 'right');
-    if (ok && !state.tip) { keep({ tip: true }); toast('Tip: right-click an app › Open in split view; lock a side to keep it while you switch the other.', 6000); }
+    if (ok && !state.tip) { keep({ tip: true }); toast('Tip: new apps open on the right. Lock right to keep it.', 6000); }
     return ok;
   }
-  // a click on an app (or AI chats) in the Apps column while a split shows
+  // a click on an app (or AI chats) in the Apps column while a split shows: on screen already, its side gets the
+  // keyboard and nothing moves; otherwise it goes on the right (the left with Lock right on)
   function pick(id) {
     const sp = aSplit();
     if (!sp) return id === CHATS ? chatsAlone() : aShow(id);
-    const lock = aLock();
-    if (id === sp.left || id === sp.right) { if (!lock) keep({ alast: id === sp.left ? 'left' : 'right' }); return true; }
-    return place(id, lock ? other(lock) : aLast());
+    if (id === sp.left || id === sp.right) { focusSide(id); return true; }
+    return place(id, aNext());
+  }
+  // the keyboard into the side showing id: its app's frame, or AI chats' message box
+  function focusSide(id) {
+    const n = id === CHATS ? doc.querySelector('#stage > .wsp[data-aad-role="chat"]') || doc.querySelector('.aad-side')
+      : roleNode(id === roleId('app') ? 'app' : 'app2');
+    const f = n?.querySelector('iframe, textarea, [contenteditable="true"]');
+    try { f?.focus({ preventScroll: true }); } catch (_) {}
   }
   function setLock(side) { if (!aSplit()) return false; keep({ alock: aLock() === side ? null : side }); return true; }
   // ✕ on a side: the other side stays, alone
@@ -147,7 +155,7 @@
     keep({ alock: null }); show(side === 'left' ? sp.right : sp.left, '');
     return true;
   }
-  const split = () => { const sp = aSplit(); return sp ? { ...sp, lock: aLock(), last: aLast() } : null; };
+  const split = () => { const sp = aSplit(); return sp ? { ...sp, lock: aLock(), next: aNext() } : null; };
   // a side's header: AI chats' sidebar header, the app panel's (its hide button closes that side), the second app's
   function headOf(side) {
     const sp = aSplit(), id = sp?.[side]; if (!id) return null;
@@ -239,8 +247,8 @@
   }
 
   /* ---------- input ---------- */
-  // A click (or Enter / Space) on an app or AI chats in the Apps column while a split shows opens it on the unlocked or
-  // last-used side; with no split the column's own click runs, unchanged (one app at a time: it replaces what shows).
+  // A click (or Enter / Space) on an app or AI chats in the Apps column while a split shows opens it on the right (the
+  // left with Lock right on); with no split the column's own click runs, unchanged (one app at a time: it replaces what shows).
   // (A press that moved is the column's drag to reorder.)
   const ROWS = '.aad-vt :is(.aad-vtab, .aad-vchats)';
   let down = null;
@@ -274,26 +282,6 @@
     const side = sideOfNode(head), s0 = aSides(), id = side === 'right' ? s0.right : side === 'left' ? s0.left : roleId('app'); if (!id) return;
     e.preventDefault(); headerMenu(head, e.clientX, e.clientY, id);
   }, true);
-  const usedPane = e => {
-    if (!on() || (e.type === 'focusin' && Date.now() < quiet)) return; const sp = split(); if (!sp || sp.lock) return;
-    const side = sideOfNode(e.target); if (side && state.alast !== side) keep({ alast: side });
-  };
-  doc.addEventListener('pointerdown', usedPane, true); doc.addEventListener('focusin', usedPane, true);
-  /* An app's own page is a frame: a click in it reaches this page only as the keyboard moving into that frame, and from
-   * one frame into another not even as an event. So while a split shows, the frame holding the keyboard is looked at
-   * now and then, and when the Apps column is pressed (before it takes the keyboard). */
-  let seen = null;
-  function heldSide() {
-    if (!on()) return;
-    // (the frame whose page has the keyboard: a same-origin app's own answer first, the page's active frame otherwise)
-    let n = null;
-    for (const f of doc.querySelectorAll('#stage iframe')) { try { if (f.contentDocument?.hasFocus?.()) { n = f; break; } } catch (_) {} }
-    n = n || doc.activeElement;
-    if (n === seen) return; seen = n;
-    if (n?.tagName === 'IFRAME' && Date.now() >= quiet) usedPane({ target: n, type: 'frame' });
-  }
-  doc.addEventListener('pointerdown', e => { if (e.target.closest?.('.aad-vt')) heldSide(); }, true);
-  let watch = 0;
   /* The column slides out over the chats on hover (wizard-ux issue 2282, layouts/ai-apps/desktop.css). In a
    * skin whose column is see-through (Obsidian light) it would show the chats through it: it keeps the colour it has
    * over the page's own background instead, as one solid colour (--ar-panel). An opaque column needs nothing. */
@@ -313,7 +301,7 @@
 
   /* ---------- wiring ---------- */
   window.WosAppRail = Object.freeze({
-    get state() { if (!on()) return null; const sp = split(); return { view: 'ai-apps', lock: sp?.lock || null, last: sp?.last || null, split: !!sp, left: sp?.left || null, right: sp?.right || null, chats: chatsSide(), tip: !!state.tip }; },
+    get state() { if (!on()) return null; const sp = split(); return { view: 'ai-apps', lock: sp?.lock || null, next: sp?.next || null, split: !!sp, left: sp?.left || null, right: sp?.right || null, chats: chatsSide(), tip: !!state.tip }; },
     columnActs,
     pick: id => on() && after(pick)(id), openSplit: id => on() && after(openSplit)(id),
     openSide: (id, side) => on() && ['left', 'right'].includes(side) && !!aSplit() && after(place)(id, side),
@@ -324,7 +312,6 @@
   let unsub = null, laid = '', restored = false;
   function wire() {
     if (on() && !unsub && window.WizDesktop?.host?.onChange) unsub = window.WizDesktop.host.onChange(soon);
-    if (on() && !watch) watch = setInterval(heldSide, 400); else if (!on() && watch) { clearInterval(watch); watch = 0; }
     // the AI apps view lays its panes out again when it comes or goes
     const sig = `${on()}|${root.dataset.layout || ''}`;
     if (sig !== laid) { const first = !laid; laid = sig; if (!first && root.dataset.layout === 'ai-apps') setTimeout(() => dispatchEvent(new Event('resize')), 0); }
