@@ -18,6 +18,7 @@
     "wizard/try-feature-counts",
     "wizard/smart-inbox",
     "wizard/tg-sizing",
+    "wizard/text-size",
     "wizard/matched-chats",
     "wizard/attention-triage",
     "wizard/phone-bottom-tabs"

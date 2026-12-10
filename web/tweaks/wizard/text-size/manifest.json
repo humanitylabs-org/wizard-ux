@@ -1,0 +1,16 @@
+{
+  "id": "wizard/text-size",
+  "name": "Bigger text and Text size",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "desktop",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2660"
+  ],
+  "filed_by": "James",
+  "description": "Desktop chats read like the phone: 17 px messages with roomier lines, about 70 characters per line, and a bigger chat list and Settings. Settings › Look gets Text size (Small, Default, Large, Larger) for this device, which scales the shell and app windows on desktop and phone. Phone text at Default stays as it is."
+}
