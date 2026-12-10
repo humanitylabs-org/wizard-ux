@@ -3,6 +3,8 @@
 // Wizard, like [Messenger](/messenger/) does; a filesystem path in the same reply stays plain text
 // (humanitylabs-org/wizard-ux#2793). Real browser, phone (412x915) and desktop (1440x900) shells, a disposable synthetic
 // transport (no box is read or written) and a stand-in Messenger page.
+// Agent parity: the same reply in a routed thread of each kind (a host profile, a container and a restricted agent,
+// served by /sessions?agent=) renders and opens the same way.
 // QA_EXPECT=broken (QA_WEB=<main checkout>/web) asserts main shows /messenger/ as plain text.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -17,6 +19,10 @@ fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
 const ROW = { id: 'qa-t2793', title: 'Inbox reminder', runtime: 'direct', status: 'completed', updated_at: iso(now - 36e5), updatedAt: iso(now - 36e5), last_active: (now - 36e5) / 1000, message_count: 4, messageCount: 4, archived: false, preview: 'Chat' };
 const REPLY = "Here's the chat: /messenger/. Logs are in /home/oscar/x and /etc/hosts.";
+const KINDS = [['host', 'Host ops'], ['container', 'Box'], ['restricted', 'Locked']];
+const AGENTS = [{ id: 'hermes', label: 'Wizard QA', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'w', hue: 260 }, model: { provider: 'anthropic', model: 'claude-opus-4' } },
+  ...KINDS.map(([id, label]) => ({ id, label, harness: 'hermes', privacy: 'standard', status: 'running', appearance: { glyph: id[0], hue: 120 }, model: { provider: 'anthropic', model: 'claude-opus-4' } }))];
+const routedRow = id => ({ ...ROW, id: 'qa-bare-' + id, title: 'Reminder from ' + id });
 const report = { origin, web, expect: EXPECT, cases: [] };
 
 async function boot(browser, entry, url, phone) {
@@ -48,8 +54,13 @@ async function boot(browser, entry, url, phone) {
     if (p === '/wizard/v1/apps') return r.fulfill({ json: { apps: [APP] } });
     if (p === '/wizard/v1/pages/wizard-look/look.json') return r.fulfill({ status: 404, json: { error: 'not_here' } });
     if (p === '/wizard/v1/ui-preferences') return r.fulfill({ json: { migrations: { 'launcher-seed-v1': true } } });
-    if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: [ROW], has_more: false } });
+    if (p === '/wizard/v1/agents') return r.fulfill({ json: { agents: AGENTS } });
+    const agent = u.searchParams.get('agent'), kind = KINDS.find(([id]) => id === agent);
+    if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: kind ? [routedRow(agent)] : [ROW], has_more: false } });
     const m = /^\/wizard\/hermes\/api\/sessions\/([^/]+)(\/messages)?$/.exec(p);
+    const routed = m && KINDS.find(([id]) => decodeURIComponent(m[1]) === 'qa-bare-' + id);
+    if (routed) { entry.routedReads.push(routed[0] + ':' + (agent || ''));
+      return r.fulfill({ json: m[2] ? { messages: [{ role: 'user', content: 'Where is the chat?', timestamp: now / 1000 - 600 }, { role: 'assistant', content: REPLY, timestamp: now / 1000 - 590 }] } : { session: routedRow(routed[0]) } }); }
     if (m) { if (decodeURIComponent(m[1]) !== ROW.id) return r.fulfill({ status: 404, json: { error: 'missing' } });
       return r.fulfill({ json: m[2] ? { messages: [{ role: 'user', content: 'Where is the chat?', timestamp: now / 1000 - 600 }, { role: 'assistant', content: REPLY, timestamp: now / 1000 - 590 }, { role: 'user', content: 'Thanks', timestamp: now / 1000 - 580 }, { role: 'assistant', content: 'You are welcome.', timestamp: now / 1000 - 570 }] } : { session: ROW } }); }
     return r.fulfill({ json: ownerRead(p) });
@@ -67,11 +78,17 @@ const look = page => page.evaluate(() => {
   const frames = [...document.querySelectorAll('iframe')].filter(f => { try { return f.contentWindow.location.pathname === '/messenger/' && shown(f); } catch (_) { return false; } });
   return { bubble: bub ? bub.innerHTML : null, links: bub ? [...bub.querySelectorAll('a[href]')].map(a => [a.getAttribute('href'), a.textContent]) : [], messengerShown: frames.length };
 });
-async function run(browser, phone) {
-  const stem = `${phone ? 'phone' : 'desk'}-${EXPECT}`, entry = { stem, errors: [], refused: [], popups: [] }; report.cases.push(entry);
-  const { context, page } = await boot(browser, entry, 'index.html?' + (phone ? 'phone&' : '') + 'session=' + ROW.id, phone);
+async function run(browser, phone, kind) {
+  const stem = `${phone ? 'phone' : 'desk'}${kind ? '-' + kind : ''}-${EXPECT}`, entry = { stem, errors: [], refused: [], popups: [], routedReads: [] }; report.cases.push(entry);
+  const { context, page } = await boot(browser, entry, kind ? (phone ? 'index.html?phone' : 'desktop.html') : 'index.html?' + (phone ? 'phone&' : '') + 'session=' + ROW.id, phone);
   context.on('page', p => entry.popups.push(p.url()));
   try {
+    if (kind) {
+      // A routed thread is opened from its row in the Chats list, as the owner does.
+      await page.evaluate(phone => phone ? __wos.openSheet('inbox') : __wux.openChatsList(), phone);
+      const row = page.locator(`.ch-list [data-chopen="qa-bare-${kind}"]`).filter({ visible: true }).first();
+      await row.waitFor({ timeout: 15000 }); await row.click();
+    }
     await page.waitForFunction(() => [...document.querySelectorAll('.bub')].some(b => b.textContent.includes('/home/oscar/x') && b.getClientRects().length), null, { timeout: 15000 });
     await nap(800);
     entry.before = await look(page);
@@ -89,6 +106,7 @@ async function run(browser, phone) {
     await page.screenshot({ path: path.join(out, stem + '-1-messenger.png') });
     assert.ok(entry.after.messengerShown, 'Messenger opens inside Wizard: ' + JSON.stringify(entry.after));
     assert.deepEqual(entry.popups, [], 'no new browser tab');
+    if (kind) assert.ok(entry.routedReads.includes(kind + ':' + kind), 'the thread was read through its routed agent: ' + entry.routedReads.join(','));
     assert.equal(entry.errors.length, 0, 'browser errors: ' + entry.errors.join('; '));
     entry.pass = true;
   } catch (e) { entry.failure = e.stack; await page.screenshot({ path: path.join(out, stem + '-failure.png') }).catch(() => {}); }
@@ -97,7 +115,7 @@ async function run(browser, phone) {
 
 (async () => {
   const browser = await chromium.launch();
-  try { await run(browser, true); await run(browser, false); }
+  try { for (const phone of [true, false]) for (const kind of [null, ...KINDS.map(k => k[0])]) await run(browser, phone, kind); }
   finally { fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2)); await browser.close(); }
   const failed = report.cases.filter(c => !c.pass);
   console.log(JSON.stringify({ expect: EXPECT, cases: report.cases.length, passed: report.cases.length - failed.length, failed: failed.map(c => c.stem + ': ' + String(c.failure).split('\n').slice(0, 2).join(' | ')) }));

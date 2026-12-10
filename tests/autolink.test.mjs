@@ -110,6 +110,13 @@ test('filesystem paths, unknown folders and tricks stay plain text', () => {
   }
 });
 
+test('a bare app path keeps a trailing underscore unless underscores wrap it', () => {
+  const kept = md('Open /wizard-os-home/?session=qa_ now');
+  assert.ok(kept.includes('data-session="qa_"'), kept);
+  const wrapped = md('see _/movies/_ there');
+  assert.ok(wrapped.includes(`<em>${pathLink('/movies/')}</em>`), wrapped);
+});
+
 test('bare paths in code spans and code blocks stay code', () => {
   assert.ok(!md('Run `/messenger/` now').includes('<a '), md('Run `/messenger/` now'));
   const block = md('```\n/messenger/\n```');

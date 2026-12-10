@@ -408,7 +408,7 @@
   }
   // A bare path on this Wizard in plain text ("Here's the chat: /messenger/.", ux#2793) links only when its first folder
   // is an installed app's folder or a known Wizard page, so /home/oscar/x, /etc/hosts or /usr/bin stay plain text.
-  const BARE_PATH = /(^|[^A-Za-z0-9/.:@=&%+~\\_-])(\/[a-z0-9][a-z0-9-]{0,63}\/(?:[^\s<>"'`*\u0001\u0002]*[^\s<>"'`*~.,;:!?)\]’”_\u0001\u0002])?)/g;
+  const BARE_PATH = /(^|[^A-Za-z0-9/.:@=&%+~\\-])(\/[a-z0-9][a-z0-9-]{0,63}\/(?:[^\s<>"'`*\u0001\u0002]*[^\s<>"'`*~.,;:!?)\]’”\u0001\u0002])?)/g;
   const WIZARD_DIRS = ['/wizard-os-home/'];
   function appDirs() {
     const dirs = new Set(WIZARD_DIRS);
@@ -448,10 +448,14 @@
       });
       s = s.replace(SESSION_REF, (m, id) => put(sessionHtml(id, esc(m))));
       let dirs = null;
-      s = s.replace(BARE_PATH, (m, pre, p) => {
+      s = s.replace(BARE_PATH, (m, pre, p, at, all) => {
         if (p.includes('//') || p.includes('\\')) return m;
         dirs = dirs || appDirs();
-        return dirs.has(p.slice(0, p.indexOf('/', 1) + 1)) ? pre + put(linkHtml(p, esc(p))) : m;
+        if (!dirs.has(p.slice(0, p.indexOf('/', 1) + 1))) return m;
+        // As for URLs: a trailing underscore stays in the path (?session=qa_) unless underscores opened emphasis.
+        const open = (all.slice(0, at + pre.length).match(/_+$/) || [''])[0].length;
+        const close = Math.min(open, (p.match(/_+$/) || [''])[0].length);
+        return pre + put(linkHtml(p.slice(0, p.length - close), esc(p.slice(0, p.length - close)))) + p.slice(p.length - close);
       });
     }
     let h = esc(s)
