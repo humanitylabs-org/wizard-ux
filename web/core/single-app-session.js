@@ -2,7 +2,8 @@
 (() => {
   'use strict';
   const policy = window.WizHomeScreenPolicy;
-  if (!policy?.mode) return;
+  // Handed to the main Wizard (wizard-ux issue 2713, core/home-screen-policy.js): nothing is mounted here.
+  if (!policy?.mode || policy.handedOff) return;
   const id = policy.id, key = policy.key(location.origin, id), registry = window.WizCore.apps('mobile');
   const device = document.getElementById('device');
   device.classList.add('immersive');

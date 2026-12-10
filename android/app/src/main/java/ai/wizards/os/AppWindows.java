@@ -41,4 +41,20 @@ public final class AppWindows {
         if (!n.isEmpty()) launch.putExtra(EXTRA_NAME, n);
         return launch;
     }
+
+    /** Marks a launch the app's icon handed to the main Wizard: an open Wizard page opens the app without a reload. */
+    public static final String EXTRA_IN_WIZARD = "ai.wizards.os.extra.IN_WIZARD";
+
+    /**
+     * App icons open the main Wizard (wizard-ux issue 2713): the main Wizard task (singleTask, so an open Wizard is
+     * reused) at the shell link that opens this app inside it. Null when the id is not one the shell's link takes.
+     */
+    static Intent inWizard(Context c, String appId) {
+        String at = AppWindowsPolicy.inWizardPath(appId);
+        if (at == null) return null;
+        return new Intent(c, MainActivity.class).setAction(Intent.ACTION_VIEW)
+            .setData(android.net.Uri.parse(ai.wizards.os.device.AppState.origin(c) + at))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .putExtra(EXTRA_IN_WIZARD, true);
+    }
 }

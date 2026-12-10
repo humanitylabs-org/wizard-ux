@@ -51,4 +51,14 @@ public final class AppWindowsPolicy {
         String s = raw.replaceAll("[\\p{Cntrl}]", " ").trim();
         return s.length() > 80 ? s.substring(0, 80) : s;
     }
+
+    /**
+     * App icons open the main Wizard (wizard-ux issue 2713, switch wizard/app-icons-open-wizard): the shell link that
+     * opens an app inside Wizard, "/wizard-os-home/?open=<id>" (core/deeplink.js). Null for an id the shell's link
+     * would not take (letters, digits and dashes, at most 64).
+     */
+    static String inWizardPath(String appId) {
+        if (appId == null || !appId.matches("[A-Za-z0-9-]{1,64}")) return null;
+        return "/wizard-os-home/?open=" + appId;
+    }
 }
