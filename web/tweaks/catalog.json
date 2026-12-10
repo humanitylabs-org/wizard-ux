@@ -23,7 +23,8 @@
     "wizard/always-wizard-switcher",
     "wizard/app-icons-open-wizard",
     "wizard/build-install-action",
-    "wizard/context-chat-actions"
+    "wizard/context-chat-actions",
+    "wizard/phone-bar-white"
   ],
   "defaults": [],
   "promotedDefaults": [],
