@@ -383,10 +383,6 @@
       "where": "desktop: Settings › Appearance › Shell view › AI apps (Desks is the other choice)",
       "when": "desktop only"
     },
-    "wizard/header-actions": {
-      "help": "In an open chat's top right.",
-      "where": "Settings › Try new features › Archive and Snooze at the top"
-    },
     "wizard/tg-sizing": {
       "help": "TG sizes and bubbles.",
       "where": "Settings › Try new features › Chats sized like TG style"
