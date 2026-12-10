@@ -183,6 +183,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Send and go**: On desktop, sending opens a fresh chat.
 - **Share feature counts**: Shares tried switches, thumbs, an id.
 - **Short answer first**: One-line answer first; tap for all.
+- **Wizard switcher always at top left**: Phone.
 
 Switches that are ordinary settings or views, not tester switches:
 - **Notifications in Chats**: Alerts, app feeds: yellow threads by app (Open, Done, Snooze, Resolve this), done in Archive. Where: Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone).
