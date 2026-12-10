@@ -28,6 +28,12 @@ const cases = [
  ...['sheet open','wmenu on','toast on','desk-label on','timer','transcript','pk-card','dv-sheet','ch-pill','ch-sheet-b','ch-fcard','rv-card','ov open','nd-search','wx-banner','wx-fcard','dv-update','app-upd','wos-burst','home-pin-sheet','boom-card','ar-card','selmenu on','wz-home-popup','tr-copy','tr-skip'].map(cls => ({group:'phone',name:cls.split(' ')[0],cls})),
  {group:'phone',name:'floating-timer',cls:'timer',wrap:'device'},
  {group:'phone',name:'corner-timer',cls:'timer',wrap:'device orb-corner'},
+ {group:'phone',name:'paused-timer',cls:'timer',wrap:'device',attrs:'data-voice="paused"'},
+ // A take's Cancel / Pause-Resume / Screenshot / Attach discs over the bar's labels, recording and paused (wizard-ux#2787).
+ ...[['voice-disc','arc arc-left',''],['voice-screenshot','arc arc-screen',''],['paused-resume','arc arc-mid','data-voice="paused"'],['voice-attach-file','arc arc-right has','']].map(([name,cls,attrs])=>({group:'phone',name,cls,wrap:'device',attrs,middle:'voice on'})),
+ {group:'phone',name:'corner-voice-disc',cls:'arc',wrap:'device orb-corner',middle:'voice on'},
+ {group:'phone',name:'corner-paused-resume',cls:'arc arc-mid',wrap:'device orb-corner',attrs:'data-voice="paused"',middle:'voice on'},
+ {group:'phone',name:'voice-destination',id:'voiceDestination',wrap:'device',wrapId:'device',attrs:'data-voice="listen"'},
  {group:'phone',name:'dock',cls:'dock',wrap:'device'},
  {group:'phone',name:'scrub-label',cls:'sc-label',wrap:'scrub'},
  {group:'phone',name:'share-wizard',cls:'dv-sheet',wrap:'wz-share dv-wrap open'},

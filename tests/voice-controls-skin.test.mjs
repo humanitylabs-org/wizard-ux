@@ -30,7 +30,8 @@ const look = (el, sheets, opts) => { const c = cascade(el, [].concat(sheets).joi
 test('the phone dock voice discs use the skin panel and ink on every skin but Nebula, out-ranking the navy dock rule', () => {
   const sheets = [styles, skins];
   // Nebula: the stock navy dock rule this overrides
-  assert.equal(look(phone('nebula').getElementById('arcPause'), sheets).background, 'rgba(25, 15, 49, .9)', 'Nebula keeps the navy disc');
+  // wizard-ux#2787: the navy is violet mixed into the opaque panel, so the bar's labels never show through.
+  assert.equal(look(phone('nebula').getElementById('arcPause'), sheets).background, 'color-mix(in srgb, var(--violet) 13%, var(--wz-panel, var(--bg)))', 'Nebula keeps a navy disc, opaque');
   for (const skin of ['sepia', 'grove', 'obsidian-light', 'landscapes']) {
     const doc = phone(skin);
     for (const id of ['arcCancel', 'arcPause', 'arcScreen', 'arcAttach']) {
@@ -62,7 +63,7 @@ test('the phone take discs: Cancel reads as the skin red and a paused Pause as a
   }
   // Nebula keeps its stock amber tint (its --amber is the old literal), and a paused Pause stays amber.
   const neb = look(phone('nebula', { paused: true }).getElementById('arcPause'), sheets);
-  assert.equal(neb.background, 'color-mix(in srgb, var(--amber) 18%, transparent)'); assert.equal(neb.color, 'var(--amber)');
+  assert.equal(neb.background, 'color-mix(in srgb, var(--amber) 18%, var(--wz-panel, var(--bg)))', 'the amber tint over the opaque panel (wizard-ux#2787)'); assert.equal(neb.color, 'var(--amber)');
 });
 
 test('the desktop recording pill and its tray use the skin panel and ink on every skin but Nebula', () => {
