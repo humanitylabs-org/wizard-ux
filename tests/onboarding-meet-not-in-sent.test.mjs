@@ -15,9 +15,9 @@ const ROWS = [{ id: sid('a'), at: 3, text: 'what can you do with my email?', rou
   { id: sid('b'), at: 2, text: 'book the train', route: 'thread', state: 'running', thread: 't-run', tags: [], rules: [] },
   { id: sid('c'), at: 1, text: 'plan the garden', route: 'thread', state: 'done', thread: 't-done', tags: [], rules: [] }];
 
-function part({ shell = 'desktop', layout = 'desks', tweaks = '', meet = 't-meet', ownerOf = () => '' } = {}) {
+function part({ shell = 'desktop', layout = 'desks', tweaks = '', meet = 't-meet', ownerOf = () => '', rows = ROWS } = {}) {
   const CH = { main: {} }, W = { main: { id: 'main', thread: null } };
-  const state = { ok: true, gone: false, rows: ROWS, next: null };
+  const state = { ok: true, gone: false, rows, next: null };
   const sessions = { 't-meet': { id: 't-meet', title: 'Meet Wizard', status: 'running' }, 't-run': { id: 't-run', title: 'Booking the train', status: 'running' }, 't-done': { id: 't-done', title: 'Garden plan', status: 'completed' } };
   const LIVE = { sentLog: { state: () => state, fresh() {}, read: async () => state }, onChange() {}, session: id => sessions[id] || null, sessionsFor: () => Object.values(sessions), cardAt: () => '', ownerOf };
   const ctx = { document: { documentElement: { dataset: { tweaks, shell, ...(layout ? { layout } : {}) } } }, window: { WizCore: { activityReady: () => 4, chatsSwitcher: { on: () => true }, inboxIds: () => new Set(meet ? [meet] : []), chatStay: s => !!meet && s?.id === meet }, addEventListener() {} }, localStorage: { setItem() {} }, console };
@@ -60,4 +60,11 @@ test('onboarding done: the Meet chat is an ordinary chat again (Sent › Working
 test('a routed agent\'s chat with the same id is not the onboarding\'s: it stays in Sent', () => {
   const f = part({ ownerOf: s => s?.id === 't-meet' ? 'helper' : '' });
   assert.ok(listed(f.p.sentBody(f.W.main)).includes('t-meet'));
+});
+
+test('a routed agent\'s send into a thread with the Meet chat\'s id stays in Sent, also when its session is not loaded', () => {
+  const routed = { id: sid('d'), at: 4, text: 'ask the helper', route: 'thread', state: 'running', thread: 't-meet', agent: 'helper', tags: [], rules: [] };
+  const f = part({ rows: [routed, ...ROWS] }), html = f.p.sentBody(f.W.main);
+  assert.match(html, new RegExp(`data-chsent="${routed.id}"`), 'the helper\'s send has its Sent row');
+  assert.ok(!listed(html).includes('t-meet'), 'main\'s Meet chat is still held');
 });
