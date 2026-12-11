@@ -361,7 +361,7 @@ window.WizCore.liveParts.channels = function () {
     function state() { if (!s.busy && now() - s.at >= span(every)) read(); return s; }
     // One agent's records ('hermes' = the main agent): a view opens a record's thread only in that agent's own Chats.
     const records = agent => state().records.filter(r => r.agent === (agent || 'hermes'));
-    const fresh = () => { s.at = 0; al.at = 0; nd.at = 0; };
+    const fresh = () => { s.at = 0; al.at = 0; nd.at = 0; bg.at = 0; };
     // Open / Send to inbox (wizard-ux issue 1570): POST /wizard/v1/agent-inbox/open|send moves one main-agent thread
     // between the chat list and the background; the box answers with its record. The list is asked again right after.
     async function move(kind, thread, extra = {}) {
@@ -372,7 +372,11 @@ window.WizCore.liveParts.channels = function () {
       const title = str(extra.title, 120), utterance = str(extra.utterance, 600);
       if (title) body.title = title;
       if (utterance) body.utterance = utterance;
-      try { return await (await req(`/wizard/v1/agent-inbox/${kind}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json(); }
+      if (kind === 'open') bg.rows = bg.rows.filter(r => r.thread !== thread); // (no longer in the background: search drops it)
+      // Each tap is its own write (humanitylabs-org/wizard-ux#2816): Send, Undo, Send again within 10 s would otherwise be
+      // the same write to core/write-guard.js, answered from the first one with nothing sent, and the chat came back.
+      const key = `inbox-${kind}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+      try { return await (await req(`/wizard/v1/agent-inbox/${kind}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key }, body: JSON.stringify(body) })).json(); }
       finally { fresh(); read(); }
     }
     // True for a main-agent Daily or Alerts thread, which always stays in Chats.
@@ -508,8 +512,41 @@ window.WizCore.liveParts.channels = function () {
         return { record: alertRec(j?.record), examples: { not_urgent: cnt(j?.examples?.not_urgent), should_alert: cnt(j?.examples?.should_alert) } };
       } finally { al.at = 0; readAlerts(); }
     }
+    /* The threads the box keeps hidden in the background (humanitylabs-org/wizard-ux#2816): a chat sent to the inbox, or a
+     * worker thread, never lists in Chats, and a finished one waits only in a sweep. Chats search lists them with Open.
+     * Read only while something asks (search), every record in any state; a thread is hidden by the Service's own rule
+     * (AgentInboxStore.mayHide): one of its records is a worker (or an orb dump) and none carries owner_turn_at.
+     * background(agent): [{ thread, agent, title, update, updatedAt }], newest first. A 404 is none. */
+    const bg = { rows: [], ok: false, at: 0, busy: null };
+    function readBackground() {
+      if (bg.busy) return bg.busy;
+      bg.at = now();
+      const changed = quietRead(() => [bg.rows, bg.ok], ticks);
+      bg.busy = (async () => {
+        try {
+          const j = await (await req('/wizard/v1/agent-inbox?limit=1000', { cache: 'no-store' })).json(), by = new Map();
+          for (const r of Array.isArray(j?.records) ? j.records : []) {
+            if (!r || typeof r !== 'object' || typeof r.thread_id !== 'string' || !SID.test(r.thread_id)) continue;
+            const agent = typeof r.agent === 'string' && AID.test(r.agent) ? r.agent : 'hermes', key = agent + ' ' + r.thread_id;
+            const t = by.get(key) || { thread: r.thread_id, agent, worker: false, owned: false, title: '', update: '', updatedAt: 0 };
+            if (r.worker === true || r.source === 'orb:dump') t.worker = true;
+            if (r.owner_turn_at) t.owned = true;
+            const at = num(r.updated_at) || num(r.created_at);
+            if (at >= t.updatedAt) { t.updatedAt = at; t.title = str(r.title, 120) || t.title; t.update = str(r.last_update, 200) || t.update; }
+            else if (!t.title) t.title = str(r.title, 120);
+            by.set(key, t);
+          }
+          bg.rows = [...by.values()].filter(t => t.worker && !t.owned).map(({ thread, agent, title, update, updatedAt }) => ({ thread, agent, title, update, updatedAt })).sort((a, b) => b.updatedAt - a.updatedAt);
+          bg.ok = true;
+        } catch (e) { if (e?.status === 404) { bg.rows = []; bg.ok = true; } }
+        finally { bg.busy = null; if (changed()) tell(); }
+        return bg;
+      })();
+      return bg.busy;
+    }
+    const background = agent => { if (!bg.busy && now() - bg.at >= span(every)) readBackground(); return bg.rows.filter(r => r.agent === (agent || 'hermes')); };
     const privateDefault = () => state().privateDefault;
-    return { state, records, read, fresh, move, stays, privateDefault, card, answer, yesToAll, sweep, alerts, alertState, readAlerts, later, feedback, needs, needsState, readNeeds, archive, archiveThread, restoreThread };
+    return { state, records, read, fresh, move, stays, privateDefault, background, readBackground, card, answer, yesToAll, sweep, alerts, alertState, readAlerts, later, feedback, needs, needsState, readNeeds, archive, archiveThread, restoreThread };
   }
   /* ---- sent log (wizard-ux issue 1778) ----
    * The box's Sent log (wizard-agent-service issue 607, same switch as the agent inbox): one row per capture the owner
