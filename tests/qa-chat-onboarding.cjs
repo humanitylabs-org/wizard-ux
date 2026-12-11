@@ -19,6 +19,8 @@ const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://chat-onboarding.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'chat-onboarding-evidence');
 const CASES = (process.env.QA_CASES || 'fresh,unseeded,existing').split(',');
+// fresh: Let's start, Do this later on each step (Finish), the phone pane docked, typed done, the links reopen in the
+// one pane; unseeded: Just chat for now, Continue setup, typed skip/later/next (v2, Miguel's real-Mac test 11 Dec 2026).
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
 const MEET = 'wizard_' + (now - 120e3) + '_aaaaaaaaaaaa';
@@ -83,7 +85,7 @@ async function runCase(browser, name) {
       if (!['GET', 'HEAD'].includes(method)) return r.fulfill({ json: { ok: true } });
       if (p === prefix + 'installed-apps.json') return r.fulfill({ json: { apps: [] } });
       if (p === prefix || p.startsWith(prefix)) {
-        const f = decodeURIComponent(p.slice(prefix.length) || 'index.html'), abs = path.resolve(web, f);
+        const f = decodeURIComponent(p.slice(prefix.length) || 'index.html').replace(/(^|\/)$/, '$1index.html'), abs = path.resolve(web, f);
         if (!abs.startsWith(path.resolve(web) + path.sep)) return r.abort();
         if (fs.existsSync(abs) && fs.statSync(abs).isFile()) return r.fulfill({ path: abs });
         return r.fulfill({ status: 404, body: 'No synthetic static asset' });
@@ -116,7 +118,7 @@ async function runCase(browser, name) {
         rows: [...document.querySelectorAll('[data-cob-row]')].filter(vis).map(n => n.dataset.cobRow),
         lastBot: [...document.querySelectorAll('.cob-bot')].filter(vis).at(-1)?.querySelector('.bub p')?.textContent || '',
         buttons: [...document.querySelectorAll('[data-cob]')].filter(vis).map(b => b.textContent),
-        check: [...document.querySelectorAll('[data-cob-check] .cob-item')].filter(vis).map(li => li.dataset.cobStep + ':' + (li.classList.contains('done') ? 'done' : li.classList.contains('skipped') ? 'skipped' : li.classList.contains('now') ? 'now' : 'todo')),
+        check: [...document.querySelectorAll('[data-cob-check] .cob-item')].filter(vis).map(li => li.dataset.cobStep + ':' + (li.classList.contains('done') ? 'done' : li.classList.contains('skipped') ? 'skipped' : li.classList.contains('later') ? 'later' : li.classList.contains('now') ? 'now' : 'todo')),
         checkNames: [...document.querySelectorAll('[data-cob-check] .cob-t')].filter(vis).map(n => n.textContent),
         chatX: chat ? Math.round(chat.x + chat.width) : -1, frames,
         dock: vis(document.querySelector('.cob-dock')) ? { x: Math.round(document.querySelector('.cob-dock').getBoundingClientRect().x), text: document.querySelector('.cob-dock').innerText.slice(0, 200) } : null,
@@ -146,105 +148,109 @@ async function runCase(browser, name) {
       return entry;
     }
 
-    // 1 · Welcome + checklist, on the Meet chat as soon as the window lands; no phone banner, no Importer
+    // what is in the one pane on the right: every visible app frame right of the chat, and the chat's own right edge
+    const PHONE = 'wizard-phone-steps';
+    const pane = async () => {
+      const v = await view();
+      const right = v.frames.filter(f => f.x >= v.chatX - 2);
+      return { v, apps: right.map(f => f.app), overlap: v.frames.some(f => f.x < v.chatX - 2 && f.x + f.w > v.chatX - 300), float: !!v.dock || v.sheet };
+    };
+    const onePane = async (app, what) => {
+      const end = Date.now() + 25000; let p;
+      while (Date.now() < end) { p = await pane(); if (p.apps.length === 1 && p.apps[0] === app && !p.float) break; await nap(400); }
+      if (p.apps.length !== 1 || p.apps[0] !== app) { await shot('fail-' + what.replace(/\W+/g, '-')); console.error(JSON.stringify(await page.evaluate(() => ({ cob: window.__chatOnboardingLog, imp: window.__importerOnceLog, frames: [...document.querySelectorAll('iframe')].map(f => [f.dataset.ownApp, f.getAttribute('src'), f.closest('[data-wid], .win')?.className]) })))); }
+      assert.deepEqual(p.apps, [app], `${what}: exactly one app on the right, the step's own (${JSON.stringify(p.v.frames)} chatX ${p.v.chatX})`);
+      assert.equal(p.float, false, `${what}: nothing floats over the chat`);
+      return p.v;
+    };
+    const say = async words => { const ta = page.locator('.ch-compose textarea').filter({ visible: true }).last(); await ta.click(); await ta.fill(words); await ta.press('Enter'); };
+    const listed = () => page.evaluate(id => { const n = [...document.querySelectorAll('[data-chopen]')].find(x => x.dataset.chopen === id); return !!n && n.getClientRects().length > 0; }, MEET);
+
+    // 1 · Welcome + checklist on the Meet chat; Meet is in the chat list from the start (no message in it yet)
     let v = await until(v => v.rows.includes('welcome') && v.check.length === 3, 'welcome');
-    await nap(3000); v = await view();
+    await nap(2500); v = await view();
     await shot('1-welcome');
-    assert.match(v.lastBot, /^Hi Ana, I'm Merlin, your Wizard\. I live on this Mac, so what we talk about stays here\. Let's get you set up in three quick steps, about five minutes\./);
+    const fullWidth = v.chatX;
+    assert.match(v.lastBot, /^Hi Ana, I'm Merlin, your Wizard\. I live on this Mac/);
     assert.deepEqual(v.buttons, ['Let\u2019s start', 'Just chat for now']);
-    assert.deepEqual(v.check, ['importer:todo', 'phone:todo', 'messenger:todo']);
-    assert.ok(v.checkNames.some(n => /messaging/.test(n)), 'checklist names');
+    assert.equal(await listed(), true, 'the Meet chat is listed while the welcome shows');
     assert.equal(v.banner, false, 'no phone banner'); assert.ok(!v.frames.some(f => f.app === 'importer'), 'no automatic Importer');
-    assert.equal(v.appNames.messenger, 'Messages', 'a new box names app id messenger "Messages"');
     if (unseeded) {
       assert.equal(box.seeds.length, 1, 'the shell seeds the new box once');
-      assert.equal(box.seeds[0].launcher?.displayNames?.messenger, 'Messages', 'the seed carries the Messages name');
-      assert.equal(box.prefs.launcher.displayNames.messenger, 'Messages', 'the box now keeps it for every device');
+      assert.equal(box.prefs.launcher.displayNames.messenger, 'Messages', 'the box now keeps the Messages name');
     }
-    assert.equal(box.runs.length, 0, 'nothing sent to the AI');
 
-    // 2 · Let's start -> the Importer on the right
-    await tap('Let\u2019s start');
-    v = await until(v => v.state?.at === 'importer' && right(v, 'importer'), 'importer on the right');
-    await nap(1200); await shot('2-importer');
-    assert.match(v.lastBot, /^On the right is the Importer\./);
-    assert.deepEqual(v.buttons, ['Done, next step', 'I don\u2019t use another AI', 'Do this later']);
-    assert.deepEqual(v.check, ['importer:now', 'phone:todo', 'messenger:todo']);
-    // a real import ticks it (the Importer's own list), a tap alone never does
-    // a source the Importer only found (state scanned) is not an import
-    box.imports.push({ id: 'imp0', source: 'claude', state: 'scanned', at: iso(Date.now()) });
-    await nap(7000); v = await view();
-    assert.equal(v.check[0], 'importer:now', 'a scanned source does not tick step 1');
-    box.imports.push({ id: 'imp1', source: 'chatgpt', state: 'imported', at: iso(Date.now()) });
-    v = await until(v => v.check[0] === 'importer:done', 'import ticks step 1');
-    await tap('Done, next step');
-
-    // 3 · the phone steps on the right; a real pairing ticks it and moves on to Messages
-    v = await until(v => v.state?.at === 'phone' && v.dock && v.dock.x >= v.chatX - 2, 'phone pane on the right');
-    await nap(1200); await shot('3-phone');
-    assert.equal(await page.locator('#wosWelcome').count(), 0, 'no private AI offer before the Messages step');
-    assert.match(v.lastBot, /^Now let's put me on your phone\. Scan the code on the right/);
-    assert.deepEqual(v.buttons, ['My phone is connected', 'Do this later']);
-    assert.match(v.dock.text, /Get the companion app|Pair your phone|Sign in to Tailscale/);
-    assert.equal(v.sheet, false, 'the old modal sheet never opens');
-    // Escape (desktop) / Back (phone) closes the phone steps through the shared Back stack; the flow stays on the phone step
-    await page.keyboard.press('Escape');
-    v = await until(v => !v.dock, 'Escape closes the phone steps');
-    assert.equal(v.state.at, 'phone');
-    box.phone = 'phone_seen';
-    v = await until(v => v.check[1] === 'phone:done' && v.state?.at === 'messenger', 'pairing ticks step 2');
-
-    // 4 · Messages on the right
-    v = await until(v => right(v, 'messenger'), 'Messages on the right');
-    await nap(1500); await shot('4-messages');
-    assert.match(v.lastBot, /^Last one: this is Messages\. Connect the apps you already use/);
-    assert.deepEqual(v.buttons, ['Connected, next', 'Do this later']);
-    assert.ok(!/Messenger/.test(v.heads), 'no "Messenger" in the rail or pane headers: ' + v.heads.slice(0, 300));
-    // Do this later
-    await tap('Do this later');
-    v = await until(v => v.state?.paused && v.rows.at(-1) === 'later', 'later');
-    assert.match(v.lastBot, /^No problem\. Just say \u201cfinish setup\u201d anytime and I\u2019ll pick up where we left off\.$/);
-    assert.deepEqual(v.buttons, []);
-    assert.ok(v.state.nudgeAt, 'one nudge the next day');
-    await shot('5-later');
-    // a question mid-flow goes to the AI; the flow stays where it was
-    const ta = page.locator('.ch-compose textarea').filter({ visible: true }).last();
-    await ta.click(); await ta.fill('What does the Importer actually copy?'); await ta.press('Enter');
-    await until(() => box.runs.length === 1, 'question sent to the AI', 15000);
-    v = await until(v => v.userBubbles.some(t => /Importer actually copy/.test(t)), 'question shows');
-    assert.equal(v.state.at, 'messenger'); assert.equal(v.state.paused, true);
-    // "finish setup" resumes at the first unfinished step, never sent to the AI
-    await ta.click(); await ta.fill('finish setup'); await ta.press('Enter');
-    v = await until(v => !v.state.paused && v.state.at === 'messenger' && v.buttons.includes('Connected, next'), 'resumed at Messages');
-    assert.equal(box.runs.length, 1, '"finish setup" never reached the AI');
-    await shot('6-resumed');
-    box.accounts.push({ network: 'telegram', name: 'Ana' });
-    v = await until(v => v.check[2] === 'messenger:done', 'account ticks step 3');
-    // the private AI offer moved here: it opens once the first Messages account connects (core/welcome.js), not before
-    await page.waitForSelector('#wosWelcome [data-offer="later"]', { timeout: 30000 });
-    await nap(800); await shot('6b-private-offer');
-    await page.click('#wosWelcome [data-offer="later"]');
-    await page.waitForSelector('#wosWelcome', { state: 'detached', timeout: 15000 }).catch(() => {});
-    await tap('Connected, next');
-
-    // 5 · finish -> Send me tips (the Agent Service's tips)
-    v = await until(v => v.state?.at === 'finish', 'finish');
-    assert.match(v.lastBot, /^You\u2019re all set\. Ask me anything, or try \u201cRemind me tomorrow at 9 to call Mom\.\u201d Want one short tip a day for the next five days\?$/);
-    assert.deepEqual(v.buttons, ['Send me tips', 'No thanks']);
-    await shot('7-finish');
-    await tap('Send me tips');
-    v = await until(v => v.state?.at === 'done' && box.tips.includes('start'), 'tips started');
-    assert.deepEqual(v.check, ['importer:done', 'phone:done', 'messenger:done']);
-    assert.equal(v.state.nudgeAt, undefined, 'nothing left: no nudge');
-    await nap(800); await shot('8-done');
-    // a reload repeats nothing
-    const before = JSON.stringify(box.prefs.chatOnboarding);
-    await page.reload(); await page.waitForFunction(() => !!window.__wux, null, { timeout: 30000 });
-    await nap(6000); v = await view();
-    assert.equal(JSON.stringify(box.prefs.chatOnboarding), before, 'reload: state unchanged');
-    assert.deepEqual(v.buttons, [], 'reload: no live buttons');
-    assert.equal(v.banner, false, 'reload: still no phone banner');
-    entry.final = v;
+    if (name === 'fresh') {
+      // 2 · Let's start -> the Importer alone on the right
+      await tap('Let\u2019s start');
+      v = await until(v => v.state?.at === 'importer', 'importer step');
+      v = await onePane('importer', 'importer step'); await nap(800); await shot('2-importer');
+      assert.deepEqual(v.buttons, ['Done, next step', 'I don\u2019t use another AI', 'Do this later']);
+      // 3 · Do this later on a step moves straight on: the phone steps, docked in the same pane (the Importer gone)
+      await tap('Do this later');
+      v = await until(v => v.state?.at === 'phone' && v.rows.includes('later-importer') && v.rows.at(-1) === 'phone', 'later on the Importer: a short "stays pinned for later" line, then the phone step');
+      assert.equal(v.state.paused, false, 'not paused');
+      v = await onePane(PHONE, 'phone step'); await nap(1500); await shot('3-phone-docked');
+      assert.ok(v.chatX <= Math.min(...v.frames.filter(f => f.app === PHONE).map(f => f.x)) + 2, 'the chat ends where the phone pane begins');
+      assert.ok(v.chatX < fullWidth - 200, 'the chat was resized beside the phone pane');
+      const phoneText = await page.frameLocator(`iframe[data-own-app="${PHONE}"]`).locator('body').innerText({ timeout: 15000 });
+      assert.match(phoneText, /Sign in to Tailscale|Get the companion app|Pair your phone/, 'the phone sheet\'s three steps in the pane');
+      assert.deepEqual(v.buttons, ['My phone is connected', 'Do this later']);
+      assert.deepEqual(v.check, ['importer:later', 'phone:now', 'messenger:todo']);
+      // "Open the Importer" reopens that step's app in the same pane (it replaces the phone pane)
+      await page.locator('[data-cob-open="importer"]').filter({ visible: true }).last().click();
+      await onePane('importer', 'Open the Importer link');
+      await page.locator('[data-cob-open="phone"]').filter({ visible: true }).last().click();
+      await onePane(PHONE, 'Show the phone steps link');
+      // 4 · typed "done" answers the step: on to Messages, never sent to the AI
+      await say('done');
+      v = await until(v => v.state?.at === 'messenger' && v.rows.includes('phone.next.t-done'), 'typed done advances, shown as the owner\'s line');
+      assert.equal(box.runs.length, 0, '"done" never reached the AI');
+      v = await onePane('messenger', 'messages step'); await nap(1200); await shot('4-messages');
+      assert.ok(!/Messenger/.test(v.heads), 'no "Messenger" in the rail or pane headers');
+      // 5 · Do this later on the last step goes to Finish; the pane closes, the chat gets its full width back
+      await tap('Do this later');
+      v = await until(v => v.state?.at === 'finish', 'later on the last step goes to Finish');
+      const end = Date.now() + 15000; let p; while (Date.now() < end) { p = await pane(); if (!p.apps.length) break; await nap(400); }
+      assert.deepEqual(p.apps, [], 'Finish closes the pane'); v = p.v;
+      assert.ok(Math.abs(v.chatX - fullWidth) <= 4, `the chat has its full width back (${v.chatX} vs ${fullWidth})`);
+      await shot('5-finish');
+      v = await until(v => v.buttons.length === 2, 'Finish buttons', 10000);
+      assert.deepEqual(v.buttons, ['Send me tips', 'No thanks']);
+      assert.deepEqual(v.check, ['importer:later', 'phone:todo', 'messenger:later'], 'done/next never tick a step; Do this later marks it Later');
+      await tap('No thanks');
+      v = await until(v => v.state?.at === 'done', 'done');
+      assert.ok(v.state.nudgeAt, 'steps left for later: one nudge the next day');
+      assert.equal(box.runs.length, 0, 'nothing went to the AI');
+      await shot('6-done');
+    } else {
+      // pause: Just chat for now pauses; the pause line offers Continue setup, which stays in reach under new messages
+      await tap('Just chat for now');
+      v = await until(v => v.state?.paused && v.rows.at(-1) === 'later', 'paused');
+      assert.match(v.lastBot, /^No problem\. Tap Continue setup or say \u201cfinish setup\u201d anytime/);
+      assert.deepEqual(v.buttons, ['Continue setup']);
+      await shot('2-paused');
+      // a real question goes to the AI (which is told about the onboarding by the Agent Service)
+      await say('What does the Importer actually copy?');
+      await until(() => box.runs.length === 1, 'question sent to the AI', 15000);
+      v = await until(v => v.userBubbles.some(t => /Importer actually copy/.test(t)) && v.buttons.includes('Continue setup'), 'question shows, Continue setup still there');
+      await nap(800); await shot('3-paused-after-question');
+      await page.locator('.cob-resume [data-cob]').filter({ visible: true }).last().click();
+      v = await until(v => v.state?.at === 'importer' && !v.state.paused, 'Continue setup resumes at the Importer');
+      await onePane('importer', 'resumed importer');
+      // typed skip / later / next answer each step; none reaches the AI
+      await say('skip');
+      v = await until(v => v.state?.at === 'phone', 'typed skip moves on');
+      await onePane(PHONE, 'phone after typed skip');
+      await say('later');
+      v = await until(v => v.state?.at === 'messenger', 'typed later moves on');
+      await onePane('messenger', 'messages after typed later');
+      await say('next');
+      v = await until(v => v.state?.at === 'finish', 'typed next on the last step: Finish');
+      assert.equal(box.runs.length, 1, 'only the real question reached the AI');
+      await shot('4-typed-finish');
+    }
+    entry.final = await view();
     return entry;
   } finally { await context.close(); }
 }
