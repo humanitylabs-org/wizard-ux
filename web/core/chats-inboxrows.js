@@ -385,7 +385,9 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
     // Status marks (issue 2354, on for everyone): the arc only in Sent › Working, with amber or green inside it;
     // anywhere else a running chat (Inbox › Working, an Inbox ask whose helper runs) draws amber, green or none. A running
     // chat with a result to read has the bold title.
-    const m = sent?.working ? smMark({ working: true, needs: smRunNeeds(s), unread: smRunUnread(s) }) : isWorking(s) ? smMark({ needs: smRunNeeds(s), unread: smRunUnread(s) }) : smMark({ needs: actNeeds(s), unread: actUnread(s) }), f0 = ibFace(s), unread = m === 'new' || m === 'working-new';
+    // The open chat staying in Inbox while it runs (core/chats-ready.js chatStay) shows the same spinner.
+    let stays = false; try { stays = !sent && !att && !tag && isWorking(s) && !!window.WizCore?.chatStay?.(s); } catch (_) {}
+    const m = sent?.working || stays ? smMark({ working: true, needs: smRunNeeds(s), unread: smRunUnread(s) }) : isWorking(s) ? smMark({ needs: smRunNeeds(s), unread: smRunUnread(s) }) : smMark({ needs: actNeeds(s), unread: actUnread(s) }), f0 = ibFace(s), unread = m === 'new' || m === 'working-new';
     const needsCls = m === 'needs' || m === 'working-needs';
     // Tinted tag icons (issue 2324): a tag's own list names that tag, so its circle and colour are that tag's too.
     const ft = tag?.name ? ibTagFace(tag.name, rowAgent(s)) : null;
@@ -499,10 +501,12 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
   function inboxRowsBody(w, rows, nt, drafts = 0, { noArchive = false } = {}) {
     const L = ibModel(), c = ch(w.id), order = L.activitySortOf(chatVars.readyOrder), fx = ibFacts();
     ibDrawn = new Set();
-    const g = L.activityGroups(LIVE.workGroups(rows), { needs: actNeeds, unread: actUnread, at: chanAt }, { order, now: Date.now(), inbox: fx, place: window.WizCore.inboxPlace?.() || null });
+    // The open chat stays put (core/chats-ready.js chatStay): in Inbox, at the place it had when he opened it.
+    const stay = window.WizCore.chatStay || null, ibAt = L.stayAt ? L.stayAt(chanAt, stay) : chanAt;
+    const g = L.activityGroups(LIVE.workGroups(rows), { needs: actNeeds, unread: actUnread, at: chanAt }, { order, now: Date.now(), inbox: fx, place: window.WizCore.inboxPlace?.() || null, stay });
     // One-tap Snooze (humanitylabs-org/wizard-ux#2665): snoozed chats (g.asleep) stay at the bottom of Inbox, after every sort.
     const asleep = new Set((g.asleep || []).map(s => s.id));
-    const items = g.ready.filter(s => !asleep.has(s.id)).map(s => ({ id: s.id, s, at: chanAt(s), needs: actNeeds(s), pin: fx.pin(s) }))
+    const items = g.ready.filter(s => !asleep.has(s.id)).map(s => ({ id: s.id, s, at: ibAt(s), needs: actNeeds(s), pin: fx.pin(s) }))
       .concat(ibRecs(w, rows).map(r => (ibDrawn.add(r.id), ibKicked.delete(r.id), { id: 'ibrec:' + r.id, r, at: r.updatedAt, needs: true, pin: 0 })))
       .concat((nt?.awake || []).map(v => ({ id: 'notif:' + v.id, n: v, at: noteAt(v), needs: L.notificationRow(v).rank === 1, pin: 0 })));
     const sorted = L.activitySort(items.filter(x => !x.pin), order, { at: x => x.at, needs: x => x.needs });

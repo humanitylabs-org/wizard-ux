@@ -233,8 +233,9 @@ const activitySortOf = o => o === 'oldest' || o === 'priority' ? o : 'newest';
 // One marker per row, the same three meanings everywhere: working (spinner), needs (amber) and new (green); amber wins.
 const activityMark = ({ working, needs, unread }) => working ? 'working' : needs ? 'needs' : unread ? 'new' : '';
 const msOf = v => typeof v === 'number' ? v : Date.parse(v ?? '') || 0;
-/** Rows in the view's order. at(r) and needs(r) read a row (raw session or projected row); ties by id. */
-function activitySort(rows, order, { at = r => msOf(r?.at), needs = r => r?.mark === 'needs' } = {}) {
+/** Rows in the view's order. at(r) and needs(r) read a row (raw session or projected row); ties by id. A projected row's
+ * stayAt (the open chat staying put, activityList) is its place in the list; its at stays the time it shows. */
+function activitySort(rows, order, { at = r => msOf(r?.stayAt ?? r?.at), needs = r => r?.mark === 'needs' } = {}) {
   const o = activitySortOf(order), id = r => String(r?.id ?? '');
   const t = (a, b) => (o === 'oldest' ? at(a) - at(b) : at(b) - at(a)) || (id(a) < id(b) ? -1 : id(a) > id(b) ? 1 : 0);
   return (rows || []).slice().sort(o === 'priority' ? (a, b) => Number(!!needs(b)) - Number(!!needs(a)) || t(a, b) : t);
@@ -566,8 +567,15 @@ function sentRest(sessions, inboxIds, taken, { working = () => false, at = () =>
   }
   return out;
 }
-function activityGroups(groups, { needs, unread, at }, { order = 'newest', inbox = null, place = null, snoozeLast = globalThis.WosSkinHost?.snoozeOrder === 'last' } = {}) {
+/* The open chat stays put (Jan and Miguel, 11 Dec 2026: "the disappearing first chat each time I prompt it feels like
+ * something is broken"). `stay(s)` is the shell's fact for a chat the owner has open from Inbox (core/chats-ready.js
+ * chatStay; the onboarding Meet chat too): false, true, or the list time in ms it had when he opened it. Such a chat is
+ * in Inbox while it holds, working or not and whatever placeOf says, at that frozen time, so it keeps its row and place
+ * (no jump to the top, no move to Sent). It takes its normal place once the shell lets it go. Pure. */
+const stayAt = (at, stay) => s => { const k = stay ? stay(s) : false; return typeof k === 'number' && k > 0 ? k : at(s); };
+function activityGroups(groups, { needs, unread, at: at0 }, { order = 'newest', inbox = null, place = null, stay = null, snoozeLast = globalThis.WosSkinHost?.snoozeOrder === 'last' } = {}) {
   if (!groups) return null;
+  const kept = s => !!s && !!stay?.(s), at = stayAt(at0, stay);
   // One-tap Snooze (on for everyone, humanitylabs-org/wizard-ux#2665; docs/snooze-last.md): with the host's snoozeOrder
   // 'last' a snoozed chat stays in the list it lives in, at its bottom (after every awake row, newest first), and is
   // never counted; no separate Snoozed group. A page without the skin host keeps the Snoozed group.
@@ -585,7 +593,7 @@ function activityGroups(groups, { needs, unread, at }, { order = 'newest', inbox
   // Smart inbox (issue 2320): an open ask whose helper still runs is in Inbox itself (counted, drawn on every shell), not
   // in a Working fold: `asks` joins Inbox's own rows below.
   const work = [], snz = [...(groups.deferred || [])], rest = [], asks = [];
-  for (const s of groups.working || []) { if (!s) continue; if (held(s)) work.push(s); else if (snoozed(s)) snz.push(s); else if (place?.smart && helperAsk(s, needs) && inInbox(s)) asks.push(s); else if (inInbox(s)) work.push(s); else rest.push(s); }
+  for (const s of groups.working || []) { if (!s) continue; if (held(s)) work.push(s); else if (snoozed(s)) snz.push(s); else if (kept(s)) asks.push(s); else if (place?.smart && helperAsk(s, needs) && inInbox(s)) asks.push(s); else if (inInbox(s)) work.push(s); else rest.push(s); }
   const working = activitySort(work, order === 'priority' ? 'newest' : order, { at });
   // A thread only aged past "archive after" (not archived by the owner) stays in Inbox too.
   const aged = (groups.archive || []).filter(s => !s.archived), live = [...(groups.errors || []), ...(groups.ready || []), ...(groups.yesterday || []), ...(groups.pastWeek || []), ...aged];
@@ -606,7 +614,7 @@ function activityGroups(groups, { needs, unread, at }, { order = 'newest', inbox
     // for a pinned-to-top thread, so a read one stays uncounted with Smart inbox on too.
     const ownFacts = { ...placeFacts, pinned: s => !top(s) && placeFacts.pinned(s) };
     const own = s => placeOf(s, place?.sent?.get?.(s.id), ownFacts) === 'inbox' && (base(s) > 0 || inboxWants(s, { needs, unread, quiet: ibQuiet }));
-    const want = s => top(s) || inInbox(s) && (pin(s) > 0 || inboxWants(s, { needs, unread, quiet: ibQuiet }));
+    const want = s => kept(s) || top(s) || inInbox(s) && (pin(s) > 0 || inboxWants(s, { needs, unread, quiet: ibQuiet }));
     const ready = [], seen = new Set(work.map(s => s.id));
     for (const s of [...asks, ...rest, ...live]) {
       if (!s || seen.has(s.id)) continue; seen.add(s.id);
@@ -620,7 +628,7 @@ function activityGroups(groups, { needs, unread, at }, { order = 'newest', inbox
     return { ...r, ...tail(r, snz) };
   }
   const ready = [];
-  for (const s of [...asks, ...live]) { if (snoozed(s)) snz.push(s); else if (inInbox(s)) ready.push(s); }
+  for (const s of [...asks, ...live]) { if (snoozed(s)) snz.push(s); else if (kept(s) || inInbox(s)) ready.push(s); }
   // recent / older stay in the shape (always empty) for layouts and skins that read them.
   const r = { working, ready: activitySort(ready, order, { at, needs }), recent: [], older: 0, snoozed: activitySort(snz, 'newest', { at }), archive };
   return { ...r, ...tail(r, snz) };
@@ -632,11 +640,15 @@ function activityList(groups, facts, opts = {}) {
   // inbox: Inbox rows (wizard-ux issue 1779), the shell's { quiet, pin } facts.
   // place: Inbox or Sent (wizard-ux issue 1829), the shell's { sent, quiet, held } facts.
   const place = opts.place ?? (c.inboxPlace?.() || null);
-  const g = activityGroups(groups, { needs, unread, at }, { ...opts, inbox: opts.inbox ?? (c.inboxRows?.() || null), place }); if (!g) return null;
+  // stay: the open chat stays put (core/chats-ready.js chatStay); a working one keeps its spinner in Inbox.
+  const stay = opts.stay ?? (c.inboxStay?.() || null), runs = new Set((groups?.working || []).map(s => s?.id));
+  const g = activityGroups(groups, { needs, unread, at }, { ...opts, inbox: opts.inbox ?? (c.inboxRows?.() || null), place, stay }); if (!g) return null;
   // Smart inbox (wizard-ux issue 1883): a failed thread in Inbox says why in one line (the shell's failWhy, else retry).
+  // The open chat's frozen place rides on its row (stayAt), so a later sort of these rows (the AI apps sidebar) keeps it.
+  const held = s => { const k = stay?.(s); return typeof k === 'number' && k > 0 ? { stayAt: k } : {}; };
   const why = s => place?.smart && inboxFailed(s) ? { failWhy: c.failWhy?.(s) || 'Didn’t finish · open it to retry' } : {};
-  const rows = (list, kind) => list.slice(0, 200).map(s => ({ ...sessionRow(s, kind, facts), mark: activityMark({ working: kind === 'working', needs: needs(s), unread: unread(s) }),
-    ...(c.activityDraft?.(s) ? { draft: true } : {}), ...(kind === 'ready' ? why(s) : {}) })); // a saved, unsent draft (wizard-ux issue 1445, on for everyone since 1604)
+  const rows = (list, kind) => list.slice(0, 200).map(s => ({ ...sessionRow(s, kind, facts), mark: activityMark({ working: kind === 'working' || (kind === 'ready' && runs.has(s.id) && !!stay?.(s)), needs: needs(s), unread: unread(s) }),
+    ...(c.activityDraft?.(s) ? { draft: true } : {}), ...(kind === 'ready' ? { ...why(s), ...held(s) } : {}) })); // a saved, unsent draft (wizard-ux issue 1445, on for everyone since 1604)
   return splitSaved({ working: rows(g.working, 'working'), ready: rows(g.ready, 'ready'), recent: rows(g.recent, 'ready'), older: g.older,
     snoozed: rows(g.snoozed, 'snoozed'), archive: rows(g.archive, 'archive') });
 }
@@ -647,5 +659,5 @@ const unreadThreads = (rows, isNew, notes) => new Set((rows || []).filter(s => i
 const unreadCount = rows => new Set((rows || []).filter(r => r.unread).map(r => r.id)).size;
 root.WizChatsListModel = Object.freeze({ STATES, stateOf, stateGroups, WORKING_SORTS, workingOrderOf, workingAt, workingSort, READY_SORTS, sortOf, PRIORITY_TIP, rankOf, readySort, executionStatus, isListWorking, isRunWorking, followUpWorking,
   readyGroups, NOTES_PROJECT, NO_PROJECT, projectOf, titleInProject, projectGroups, GROUP_MODES, groupMode, readyFlat,
-  readyStep, visibleIds, inboxWants, inboxReplied, placeOf, wantedResult, progressNote, replyForm, learnWords, learnKind, sameKind, learnedPlace, SMART_INBOX, smartInboxOn, sentAsked, sentRequested, sentIndex, sentShown, sentKey, sentThreads, sentRest, ACTIVITY_SORTS, activitySortOf, activityMark, activitySort, activityGroups, activityList, unreadCount, unreadThreads, compareTime, deferred, sessionRow, sessionList, sessionRank, orderSessions, notificationRow, sortNotes, mixedRows, subjectGroups, priorityGroups });
+  readyStep, visibleIds, inboxWants, inboxReplied, placeOf, wantedResult, progressNote, replyForm, learnWords, learnKind, sameKind, learnedPlace, SMART_INBOX, smartInboxOn, sentAsked, sentRequested, sentIndex, sentShown, sentKey, sentThreads, sentRest, stayAt, ACTIVITY_SORTS, activitySortOf, activityMark, activitySort, activityGroups, activityList, unreadCount, unreadThreads, compareTime, deferred, sessionRow, sessionList, sessionRank, orderSessions, notificationRow, sortNotes, mixedRows, subjectGroups, priorityGroups });
 })(globalThis);
