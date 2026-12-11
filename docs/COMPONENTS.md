@@ -117,7 +117,7 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Motion | `WizardMotion` (`web/motion/wizard-motion.js`) |
 | Tour/help, responsive Done, skip/exit; desktop `WosTour.desk` | `WosTour` (`tour.js`) |
 | Install prompt; `hold(on, owner?)` during tours/overlays | `WizardPwaInstall` (`web/pwa-install.js`) |
-| First run (Welcome, Setup), tour | `WosWelcome` (`welcome.js`); `WosSetupLaunch`; checklist `setup/setup.js`; phone: `WizPhoneConnect` (`phone-connect.js`+brief), `WizPhoneBanner` (`phone-banner.js`); `WosChatOnboarding` (`chat-onboarding.js`; typed short replies via `typedAction`, Meet listed via `listsChat`, one docked pane per step, phone steps pane `phone/index.html` with `WizPhoneBanner` pane mode) |
+| First run (Welcome, Setup), tour | `WosWelcome` (`welcome.js`); `WosSetupLaunch`; checklist `setup/setup.js`; phone: `WizPhoneConnect` (`phone-connect.js`+brief), `WizPhoneBanner` (`phone-banner.js`); `WosChatOnboarding` (`chat-onboarding.js`, phone pane `phone/`) |
 
 ## App voice/audio
 
