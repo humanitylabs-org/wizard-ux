@@ -33,7 +33,8 @@ function part({ tweaks = '', shell = 'phone', layout = '', rows = [] } = {}) {
     ibThreadRow: s => `<div data-chopen="${s.id}"></div>`, ibRow: o => `<div ${o.open}></div>`, ibMark: () => '', ibTagFace: () => ({ av: '', from: '' }) });
   return { p, W, CH, chatVars, opened, ctx };
 }
-const pills = html => [...html.matchAll(/data-chpill="(\w+)" aria-selected="(\w+)">([^<]*)</g)].map(m => [m[1], m[2] === 'true', m[3]]);
+// (a pill may carry Sent's running count after its word: aria-label "Sent, N running" and a small <i data-pbadge>)
+const pills = html => [...html.matchAll(/data-chpill="(\w+)" aria-selected="(\w+)"(?: aria-label="[^"]*")?>([^<]*)</g)].map(m => [m[1], m[2] === 'true', m[3]]);
 const target = (attrs) => ({ closest: q => { const k = q.replace(/[[\]]/g, ''); return k in attrs ? { dataset: attrs[k].dataset || {}, getAttribute: a => attrs[k][a] ?? null } : null; } });
 
 test('on, the phone: Inbox and Sent as plain words in one bar, the view in front selected (Inbox and Sent tabs, issue 2483)', () => {
@@ -43,7 +44,10 @@ test('on, the phone: Inbox and Sent as plain words in one bar, the view in front
     const html = f.p.topTabs.pills(v);
     assert.match(html, /^<div class="ch-pdock" data-morph-key="pdock"><nav class="ch-pbar" role="tablist" aria-label="AI Chats lists"/);
     assert.deepEqual(pills(html), [['inbox', v === 'inbox', 'Inbox'], ['sent', v === 'sent', 'Sent']], v);
-    assert.doesNotMatch(html, /<svg|<img|<i\b/, 'words only: no icons, no counts');
+    assert.doesNotMatch(html, /<svg|<img/, 'words only: no icons');
+    // the one count: Sent's running chats (Jan, 11 Dec 2026), here the fixture's one working chat; none on Inbox
+    assert.match(html, /data-chpill="sent"[^>]* aria-label="Sent, 1 running">Sent<i class="ch-pbadge" data-pbadge="sent" aria-hidden="true">1<\/i>/);
+    assert.doesNotMatch(html, /data-pbadge="inbox"/);
   }
   assert.equal(f.p.topTabs.pills('tags'), '', 'a tag or an agent feed has no bar');
 });

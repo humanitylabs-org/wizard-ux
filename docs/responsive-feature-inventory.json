@@ -410,6 +410,14 @@
       ],
       "note": "Versioned in-document Chats provider admission and lifecycle"
     },
+    "core/first-run-touches.js": {
+      "loadedBy": [
+        "phone",
+        "desktop"
+      ],
+      "classification": "shared",
+      "note": "Long-task celebration (setting, default on) and up to three once-per-box first-time tips after the chat onboarding"
+    },
     "core/incognito-chat.js": {
       "loadedBy": [
         "phone",
@@ -1917,6 +1925,8 @@
     "core/experience.js",
     "core/features.js",
     "core/files.js",
+    "core/first-run-touches.css",
+    "core/first-run-touches.js",
     "core/focused-field.js",
     "core/graceful-restart.css",
     "core/home-screen-apps.css",

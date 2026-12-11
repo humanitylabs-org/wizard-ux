@@ -27,7 +27,7 @@ export const REGENERATE = 'node tools/build-agent-manual.mjs';
 /* Every file that registers a Settings section. A new WosSettings.register in a file not listed here (or in
  * NOT_RENDERED with a reason) fails tests/agent-manual.test.mjs, so a new section can't stay out of the manual. */
 export const SETTINGS_MODULES = ['core/settings.js', 'core/os-updates.js', 'core/box-source.js', 'core/disk-status.js',
-  'core/downloads.js', 'core/incognito-chat.js', 'core/own-views.js', 'core/schedules.js', 'core/workspace-sync.js',
+  'core/downloads.js', 'core/incognito-chat.js', 'core/first-run-touches.js', 'core/own-views.js', 'core/schedules.js', 'core/workspace-sync.js',
   'core/workspaces.js'];
 // Modules loaded before the Settings modules: settings.js's own view part, and modules that draw the words of a
 // section another module registers (Voice & typing, Unsent & recovered).

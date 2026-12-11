@@ -359,6 +359,13 @@
       "controls": {
         "Try new features": "the feature switches, see Feature switches below"
       }
+    },
+    "celebrate-long": {
+      "help": "Celebrate long tasks: a note when a long task ends. On by default.",
+      "controls": {
+        "When a long task finishes": null,
+        "Celebrate long tasks": null
+      }
     }
   },
   "switches": {
@@ -469,8 +476,8 @@
   "screens": {
     "view:home": {
       "name": "Home",
-      "help": "The start screen: what's Working and Ready, the Resources bars (server and AI accounts), your apps.",
-      "desktop": "AI apps view: close the open chat (✕, Esc or ⌥`) to get the empty Home with the message box, the orb and your pinned apps; Desks view: the house at the left of the top bar (⌥`)",
+      "help": "The start screen: Working, Ready, the Resources bars, your apps.",
+      "desktop": "AI apps view: close the open chat (✕, Esc or ⌥`) to get the empty Home: message box, orb, pinned apps; Desks view: the house at the left of the top bar (⌥`)",
       "phone": "Home in the bottom bar (Home, Chats, orb, Messenger, Apps). Hold the Messenger tile to pin another app there; a sideways swipe on the Apps tile flips between your last two apps"
     },
     "view:chats": {

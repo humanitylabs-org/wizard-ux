@@ -1,0 +1,28 @@
+/* core/first-run-touches.js: the long-task celebration (top centre, clear of the composer) and the first-time tips. Calm: small, theme colours, one subtle
+ * sparkle (none with reduced motion). */
+.wfr-cele {
+  position: fixed; left: 50%; top: 56px; z-index: 2147482000; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 10px; max-width: min(520px, calc(100vw - 32px)); padding: 10px 10px 10px 14px; box-sizing: border-box;
+  border-radius: 14px; background: var(--wz-surface-raised, color-mix(in srgb, white 10%, black)); color: var(--wz-text, white);
+  box-shadow: 0 8px 28px color-mix(in srgb, black 40%, transparent); font: 500 .875rem/1.35 var(--wz-font-ui, inherit);
+  animation: wfr-in .32s ease-out both;
+}
+.wfr-cele.is-out { opacity: 0; transition: opacity .35s ease-in; }
+.wfr-cele > span { flex: 1 1 auto; min-width: 0; }
+.wfr-spark { flex: 0 0 auto; width: 18px; height: 18px; border-radius: 50%;
+  background: radial-gradient(circle, var(--wz-accent, color(srgb 0.7216 0.6510 1.0000)) 0 30%, transparent 32%);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--wz-accent, color(srgb 0.7216 0.6510 1.0000)) 60%, transparent);
+  animation: wfr-spark 1.4s ease-out 2; }
+.wfr-cele.is-still, .wfr-cele.is-still .wfr-spark { animation: none; }
+.wfr-x, .wfr-ok { flex: 0 0 auto; border: 0; cursor: pointer; font: inherit; color: var(--wz-text-secondary, color-mix(in srgb, white 66%, black)); background: none; }
+.wfr-x { width: 28px; height: 28px; border-radius: 14px; font-size: 1.1rem; line-height: 1; }
+.wfr-x:hover, .wfr-ok:hover { color: var(--wz-text, white); }
+.wfr-tip {
+  position: fixed; z-index: 2147482000; display: flex; align-items: center; gap: 10px; max-width: 260px; padding: 8px 8px 8px 12px;
+  border-radius: 12px; background: var(--wz-accent, color(srgb 0.7216 0.6510 1.0000)); color: color(srgb 0.0824 0.0706 0.1451);
+  box-shadow: 0 6px 20px color-mix(in srgb, black 35%, transparent); font: 600 .8125rem/1.3 var(--wz-font-ui, inherit); animation: wfr-in .25s ease-out both;
+}
+.wfr-tip .wfr-ok { padding: 4px 8px; border-radius: 8px; color: inherit; background: color-mix(in srgb, black 12%, transparent); font-weight: 600; }
+@keyframes wfr-in { from { opacity: 0; translate: 0 -6px; } to { opacity: 1; translate: 0 0; } }
+@keyframes wfr-spark { to { box-shadow: 0 0 0 10px transparent; } }
+@media (prefers-reduced-motion: reduce) { .wfr-cele, .wfr-tip, .wfr-spark { animation: none; } }
