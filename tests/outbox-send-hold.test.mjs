@@ -47,7 +47,7 @@ async function fixture(t, items, transcribe, { runStatus = 200 } = {}) {
     fetch: (path, init) => fetch(origin + path, init),
     WosModels: { snapshot: (_, route) => route, resolveRoute: async route => route },
     WizConfig: { transcribe, voicePrompt: () => '' },
-    WosAgents: { isOther: () => false, get: () => null },
+    WosAgents: { isOther: id => id === 'philosopher', get: id => (id === 'philosopher' ? { id, permissions: {} } : null) },
     WizardOSDevice: { sendHold(on) { holds.push({ on, at: calls.length }); } },
   };
   ctx.window = ctx; vm.runInNewContext(source, ctx);
@@ -61,35 +61,43 @@ async function until(fn, ms = 4000) {
   throw Error('condition not reached');
 }
 
-test('the app is held through the upload and a slow transcription, and let go once the run is admitted', async t => {
-  let finish; const stt = new Promise(r => { finish = r; });
-  const f = await fixture(t, [voice()], () => stt);
-  f.api.pump();
-  await until(() => f.calls.some(c => c.path.startsWith('/wizard/files/upload')));
-  await new Promise(r => setTimeout(r, 100)); // the upload is done; the transcription still runs (the phone locks here)
-  assert.deepEqual(f.holds.map(h => h.on), [true], 'held once, never let go mid-send');
-  assert.equal(f.api.get('wos-native-rec-1').state, 'sending');
-  finish({ text: 'a long thought about minds' });
-  await until(() => f.api.get('wos-native-rec-1')?.state === 'sent');
-  await until(() => f.holds.length === 2);
-  assert.deepEqual(f.holds.map(h => h.on), [true, false], 'let go once it is sent');
-  const runs = f.calls.filter(c => c.path.startsWith('/wizard/hermes/v1/runs'));
-  assert.equal(runs.length, 1);
-  assert.equal(runs[0].key, 'wos-native-rec-1', 'the run carries the take\'s own idempotency key');
-  assert.ok(f.holds[1].at >= f.calls.indexOf(runs[0]) + 1, 'let go only after the run was posted');
-});
+// Main thread and a routed agent's thread (the issue's note went to the Philosopher): the same hold.
+for (const [name, extra, runPath] of [['main', {}, '/wizard/hermes/v1/runs'], ['routed (Philosopher)', { agent: 'philosopher' }, '/wizard/hermes/v1/runs?agent=philosopher']]) {
+  test(`${name}: the app is held through the upload and a slow transcription, and let go once the run is admitted`, async t => {
+    let finish; const stt = new Promise(r => { finish = r; });
+    const f = await fixture(t, [voice(extra)], () => stt);
+    f.api.pump();
+    await until(() => f.calls.some(c => c.path.startsWith('/wizard/files/upload')));
+    await new Promise(r => setTimeout(r, 100)); // the upload is done; the transcription still runs (the phone locks here)
+    assert.deepEqual(f.holds.map(h => h.on), [true], 'held from the first look, never let go mid-send');
+    assert.equal(f.api.get('wos-native-rec-1').state, 'sending');
+    finish({ text: 'a long thought about minds' });
+    await until(() => f.api.get('wos-native-rec-1')?.state === 'sent');
+    await until(() => f.holds.length === 2);
+    assert.deepEqual(f.holds.map(h => h.on), [true, false], 'let go once it is sent');
+    const runs = f.calls.filter(c => c.path.startsWith('/wizard/hermes/v1/runs'));
+    assert.deepEqual(runs.map(r => r.path), [runPath]);
+    assert.equal(runs[0].key, 'wos-native-rec-1', 'the run carries the take\'s own idempotency key');
+    assert.ok(f.holds[1].at >= f.calls.indexOf(runs[0]) + 1, 'let go only after the run was posted');
+  });
 
-test('a message that fails and waits for the owner\'s Retry does not keep the phone awake', async t => {
-  const f = await fixture(t, [voice()], async () => ({ text: 'words' }), { runStatus: 422 });
-  f.api.pump();
-  await until(() => ['failed', 'held'].includes(f.api.get('wos-native-rec-1')?.state));
-  await until(() => f.holds.length === 2);
-  assert.deepEqual(f.holds.map(h => h.on), [true, false]);
+  test(`${name}: a message the box refuses waits for the owner's Retry and does not keep the phone awake`, async t => {
+    const f = await fixture(t, [voice(extra)], async () => ({ text: 'words' }), { runStatus: 422 });
+    f.api.pump();
+    await until(() => ['failed', 'held'].includes(f.api.get('wos-native-rec-1')?.state));
+    await until(() => f.holds.length === 2);
+    assert.deepEqual(f.holds.map(h => h.on), [true, false]);
+  });
+}
+
+test('a reloaded page lets go of a hold the previous page left on, when nothing is on its way', async t => {
+  const f = await fixture(t, [voice({ state: 'held', error: 'kept' })], async () => ({ text: '' }));
+  assert.deepEqual(f.holds.map(h => h.on), [false], 'the new page tells the app nothing is on its way');
 });
 
 test('nothing on its way: the app is never asked to hold', async t => {
   const f = await fixture(t, [voice({ state: 'sent', text: 'done already', audio: null })], async () => ({ text: '' }));
   f.api.pump();
   await new Promise(r => setTimeout(r, 200));
-  assert.deepEqual(f.holds, []);
+  assert.deepEqual(f.holds.map(h => h.on), [false], 'only the first look: nothing to hold');
 });

@@ -92,7 +92,7 @@
    * after the phone locked; the upload reached the box, the transcription and the run waited for Wizard to be opened
    * again). The app shows "Sending to Wizard…" and keeps this page running until it says nothing is left to send. */
   const ON_ITS_WAY = new Set(['preparing', 'queued', 'waiting', 'transcribing', 'sending', 'processing']);
-  let sendHeld = false;
+  let sendHeld = null; // unknown: a new page always tells the app once (a reloaded page's hold may still be on)
   function holdSend() {
     const d = window.WizardOSDevice;
     if (typeof d?.sendHold !== 'function') return;
@@ -1338,5 +1338,5 @@
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
   window.WosOutbox = api;
-  load().then(() => schedule(0));
+  load().then(() => { holdSend(); schedule(0); });
 })();
