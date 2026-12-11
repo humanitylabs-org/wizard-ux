@@ -64,6 +64,17 @@ enum WizardAudioPolicy {
         }
     }
 
+    /// The media URL the native player may open, or nil (wizard-ux issue 2832). Music adds a lone `?t=<ticket>`
+    /// (wizard-music server/media-ticket.mjs) to every stream/art address it answers with, station refills included; the
+    /// player signs in with the shell's cookies and doesn't need it, so that one query is dropped before the unchanged
+    /// trust check. Any other query is refused.
+    static func media(_ url: String?, origin: String, kind: String, app: String) -> String? {
+        guard var clean = url else { return nil }
+        if app == music, kind == "stream" || kind == "art",
+           let r = clean.range(of: "\\?t=[a-z0-9]{1,16}\\.[A-Za-z0-9_-]{1,64}$", options: .regularExpression) { clean.removeSubrange(r) }
+        return trusted(clean, origin: origin, kind: kind, app: app) ? clean : nil
+    }
+
     /// The Wizard shell page itself (main frame): the only page that may drive the player.
     static func shell(_ url: String?, origin: String) -> Bool {
         guard let url, let u = URLComponents(string: url), let o = URLComponents(string: origin), sameOrigin(u, o) else { return false }
