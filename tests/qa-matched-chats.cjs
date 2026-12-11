@@ -33,9 +33,9 @@ const MSGS = sid => [
   { id: 3, session_id: sid, role: 'user', content: 'Yes please', timestamp: Date.now() / 1000 - 120 },
   { id: 4, session_id: sid, role: 'assistant', content: 'Last week you averaged 6 h 50 min, so last night was 22 minutes better.', timestamp: Date.now() / 1000 - 100 }];
 
-// Issue 2117: the owner's shared set (look.json) has the pair on and two members switched off himself (the header model
-// pill, dropped feature 2083, and the TG sizing), as on Miguel's phone. Those stay off while the pair is on.
-const LOOK = { version: 1, tweaks: { [ID]: { on: true, at: 5 }, 'wizard/header-model': { on: false, at: 9 }, 'wizard/tg-sizing': { on: false, at: 9 } } };
+// Issue 2117: the owner's shared set (look.json) has the pair on and one member switched off himself (the header
+// model pill, dropped feature 2083), as on Miguel's phone. That stays off while the pair is on.
+const LOOK = { version: 1, tweaks: { [ID]: { on: true, at: 5 }, 'wizard/header-model': { on: false, at: 9 } } };
 async function open(browser, desktop, { look = null } = {}) {
   const ctx = await browser.newContext(desktop ? { viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' } : { viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
   const errors = [], list = rows();
@@ -107,11 +107,13 @@ async function scenario(browser, desktop) {
     check(m && m.rows.length === CHATS.length, `${label}: every chat row is on screen`, m);
     const tw = m.tweaks.split(' ');
     if (SWITCH) {
-      check(BUNDLE.length >= 5 && BUNDLE.every(id => tw.includes(id)), `${label}: the one switch wears every TG style Chats switch`, { BUNDLE, tweaks: m.tweaks });
-      check(m.title !== null && m.search && m.tabs !== null && m.title < m.search.top && m.search.top < m.tabs, `${label}: title, then a search bar, then the tabs, top to bottom`, m);
-      check(m.search && m.search.w >= m.listW - 80, `${label}: the search bar runs the width of the list (beside the filter button)`, m);
-      check(JSON.stringify(m.tabWords) === JSON.stringify(['Inbox', 'Sent', 'Tags']) && !m.bottomTabs, `${label}: Inbox / Sent / Tags are tabs at the top, none at the bottom`, m);
-      check(m.rows.every(x => x.av === 54 && x.h <= 72), `${label}: 54 px avatars on rows of at most 72 px`, m.rows);
+      check(BUNDLE.every(id => tw.includes(id)), `${label}: every TG style Chats switch in the bundle is worn (empty until one ships again)`, { BUNDLE, tweaks: m.tweaks });
+      if (BUNDLE.length) {
+        check(m.title !== null && m.search && m.tabs !== null && m.title < m.search.top && m.search.top < m.tabs, `${label}: title, then a search bar, then the tabs, top to bottom`, m);
+        check(m.search && m.search.w >= m.listW - 80, `${label}: the search bar runs the width of the list (beside the filter button)`, m);
+        check(JSON.stringify(m.tabWords) === JSON.stringify(['Inbox', 'Sent', 'Tags']) && !m.bottomTabs, `${label}: Inbox / Sent / Tags are tabs at the top, none at the bottom`, m);
+        check(m.rows.every(x => x.av === 54 && x.h <= 72), `${label}: 54 px avatars on rows of at most 72 px`, m.rows);
+      }
     } else {
       check(BUNDLE.every(id => !tw.includes(id)) && !tw.includes(ID), `${label}: nothing of the pair is on`, m.tweaks);
       check(m.rows.every(x => x.av === 48) && m.tabs === null, `${label}: rows and tabs stay as they were`, m);
@@ -121,7 +123,7 @@ async function scenario(browser, desktop) {
     await sleep(1000);
     await page.screenshot({ path: path.join(OUT, `${shell}-${state}-thread.png`) });
     const t = await measureThread(page);
-    if (SWITCH) {
+    if (SWITCH && BUNDLE.length) {
       check(t.bubs.length >= 4 && t.bubs.every(b => b.size === 15.5 && b.radius === '15px'), `${label}: TG bubbles (15.5 px text, 15 px corners)`, t.bubs);
     }
     // Flip it live: the whole set follows at once.
@@ -141,8 +143,7 @@ async function ownerOffs(browser) {
     await sleep(800);
     const tw = await page.evaluate(() => (document.documentElement.dataset.tweaks || '').split(' '));
     check(!tw.includes('wizard/header-model'), `${label}: the header model pill's own off wins (not worn)`, tw);
-    check(!tw.includes('wizard/tg-sizing'), `${label}: a member he switched off stays off while the pair is on`, tw);
-    check(BUNDLE.filter(id => id !== 'wizard/tg-sizing').every(id => tw.includes(id)), `${label}: the rest of the pair is worn`, { BUNDLE, tw });
+    check(BUNDLE.every(id => tw.includes(id)), `${label}: the rest of the pair is worn`, { BUNDLE, tw });
     await page.locator(`[data-chopen="${CHATS[6][0]}"]`).filter({ visible: true }).first().click();
     await page.waitForFunction(() => [...document.querySelectorAll('.ch-msgs .msg.a .bub')].filter(n => n.getBoundingClientRect().height > 0).length >= 2, null, { timeout: 20000 });
     await sleep(1000);

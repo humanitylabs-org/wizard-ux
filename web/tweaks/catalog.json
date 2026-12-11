@@ -17,7 +17,6 @@
     "wizard/try-feature-counts",
     "wizard/smart-inbox",
     "wizard/offers-lapse",
-    "wizard/tg-sizing",
     "wizard/matched-chats",
     "wizard/attention-triage",
     "wizard/always-wizard-switcher",
@@ -29,9 +28,7 @@
   "promotedDefaults": [],
   "aliases": {},
   "bundles": {
-    "wizard/matched-chats": [
-      "wizard/tg-sizing"
-    ]
+    "wizard/matched-chats": []
   },
   "choices": {}
 }

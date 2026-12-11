@@ -179,7 +179,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 
 - **Chat actions that fit the moment**: Archive for now while work runs.
 - **Chats and Messenger as a matched pair**: Both chat apps share one look.
-- **Chats sized like TG style**: TG sizes and bubbles.
 - **Ignored offers stop asking**: Ignored offers lapse.
 - **Install button on apps your agent builds**: Install on build replies.
 - **Notifications like a Mac**: macOS cards top right; iOS banners.

@@ -91,13 +91,6 @@ test('one agent: a row with no sender line has the title, then time and dot on t
   assert.match(r.new1.body, /<span class="ch-ib-l1"><span class="ch-ib-from">Trip<\/span>/, 'a tag still names itself on line 1');
 });
 
-test('with TG style sizing: the sender line stays (no preview to carry it) and the TG sizes class is kept', () => {
-  const r = rowsOf(part({ tweaks: 'wizard/tg-sizing' }).inbox);
-  assert.match(r.box1.cls, / ch-ib-slim/); assert.match(r.box1.cls, / ch-ib-tg/);
-  assert.match(r.box1.body, /<span class="ch-ib-l1"><span class="ch-ib-from">Box<\/span><span class="ch-ib-meta">/);
-  assert.doesNotMatch(r.box1.body, /ch-ib-pv|ch-ib-sep/);
-});
-
 test('no switch: rows are slim with or without the old switch id, and the old preview / Archive / Restore markup is gone', () => {
   for (const tweaks of ['', 'wizard/desktop-chats', OLD_ID]) {
     const { inbox, archived } = part({ tweaks });
