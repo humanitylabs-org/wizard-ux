@@ -36,11 +36,13 @@ test('connected does not activate legacy-only or unauthenticated native routes',
  for(const status of ['expired','not_connected','error','unknown']) assert.equal(M.hasNativeClaude({accounts:[{id:'native',status}]}),false);
  assert(!M.normalize(payload(false),M.hasNativeClaude({accounts:[{id:'native',status:'connected'}]})).some(o=>o.provider==='anthropic'));
 });
-test('normal compact picker prefers native pool; explicit legacy remains selected and listed',async()=>{
+// Issue 2838: the native route bills extra usage, so the same model on the subscription wins the compact slot.
+test('normal compact picker prefers the subscription over the native route; explicit picks remain selected and listed',async()=>{
  const {M}=models(native); await M.load();
  const pick=M.popHtml({mode:'new',cur:{model:'gpt-6.1-sol',provider:'openai-codex'}});
  const opus=pick.list.find(o=>M.family(o.value,o.provider)==='claude:opus');
- assert.equal(opus.provider,'anthropic'); assert.equal(opus.value,'claude-opus-5-5');
+ assert.equal(opus.provider,SUB); assert.equal(opus.value,'claude-opus-5-5[1m]');
+ assert.equal(M.visible('claude-opus-5-5','anthropic').find(o=>M.family(o.value,o.provider)==='claude:opus').provider,'anthropic');
  assert.equal(M.defaultOption().provider,'openai-codex');
  assert.equal(M.visible('claude-opus-5-5[1m]',SUB).find(o=>M.family(o.value,o.provider)==='claude:opus').provider,SUB);
  assert(M.sheetHtml({mode:'thread',all:true}).list.some(o=>o.provider===SUB));
@@ -55,9 +57,9 @@ test('native metadata does not offer unauthenticated native provider',()=>{
  const {M}=models(native);const opts=M.normalize(payload(false),true);assert(!opts.some(o=>o.provider==='anthropic'));
  assert.deepEqual(JSON.parse(JSON.stringify(M.normalize({providers:[]},true))),[]);
 });
-test('native route survives save, stale reconcile, reload, send resolution; explicit legacy not rewritten',async()=>{
+test('an explicit native pick survives save, stale reconcile, reload, send resolution; explicit legacy not rewritten',async()=>{
  const {M,requests}=models(native);await M.load();
- const o=M.visible().find(o=>M.family(o.value,o.provider)==='claude:opus');
+ const o=M.options.find(o=>o.provider==='anthropic'&&o.value==='claude-opus-5-5');
  await M.setThreadModel('test-thread',o);
  M.reconcile([{id:'test-thread',model:'gpt-6.1-sol',provider:'openai-codex',modelLockAt:0}]);
  await M.load(true);
