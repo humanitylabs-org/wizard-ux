@@ -94,6 +94,7 @@ public class RecorderService extends Service {
     /* ------------------------------------------------------------------ API for the bridge */
 
     public static void setListener(Listener l) { listener = l; }
+    public static Listener listener() { return listener; }
     public static String active() { return activeId; }
     public static int level() { return level; }
     public static boolean isPaused() { return paused; }

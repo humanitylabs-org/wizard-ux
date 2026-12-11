@@ -41,6 +41,9 @@ final class SendHoldScenario {
         boolean ownMic = !mic.isFile();
         if (ownMic) try (FileOutputStream o = new FileOutputStream(mic)) { o.write(new byte[64_000]); }
         String first = null, second = null;
+        // The page's bridge listens in the app; on CI's debug build (no Wizard, Connect screen) a stand-in does.
+        RecorderService.Listener was = RecorderService.listener();
+        if (was == null) RecorderService.setListener((type, id) -> { });
         try {
             device.wakeUp();
             c.startActivity(new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
@@ -74,6 +77,7 @@ final class SendHoldScenario {
             assertTrue("released after recDone when the page never says it is sending",
                     waitFor(() -> !RecorderService.serviceAlive(), SendHold.GRACE_MS + 2 * SendHold.TICK_MS));
         } finally {
+            if (was == null) RecorderService.setListener(null);
             RecorderService.sendHold(false);
             device.wakeUp();
             if (first != null) RecordingStore.get(c).delete(first);
