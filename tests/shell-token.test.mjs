@@ -226,7 +226,7 @@ function child(top, path, { sameOrigin = true } = {}) {
 test('on: the shell\'s own pages in a frame (Store, Agents, Setup, Settings › Connections) send owner calls with the token, armed by the top shell', async () => {
   const top = boot();
   for (const path of ['/wizard-os-home/store/index.html', '/wizard-os-home/agents/index.html', '/wizard-os-home/setup/', '/wizard-ux/store/index.html',
-    '/wizard-os-home/store-install/_connections/', '/wizard-ux/store-install/_connections/index.html']) {
+    '/wizard-os-home/store-install/_connections/', '/wizard-ux/store-install/_connections/index.html', '/wizard-os-home/phone/']) {
     const c = child(top, path);
     assert.notEqual(c.win.fetch, c.nativeFetch, path);
     await c.win.fetch('../store-install/_slots/chats', { method: 'POST' });
@@ -239,6 +239,33 @@ test('on: the shell\'s own pages in a frame (Store, Agents, Setup, Settings › 
     assert.deepEqual(c.xhrHeaders, [['/wizard/attachments', 'X-Wizard-Shell-Token', TOKEN]], path);
     assert.equal(c.win.WizShellBoundary, undefined, 'the framed page gets no handle of its own');
   }
+});
+
+test('on: a framed shell page that loads again in the same frame (the chat onboarding\'s phone pane) is armed again', async () => {
+  // A frame keeps one WindowProxy across navigations; each new document brings its own bare fetch and XHR. Miguel's
+  // fresh Mac (11 Dec 2026): the phone pane was placed, then pointed at its page once more, and its second document's
+  // Phone Setup calls went out without the token (401: "Only Wizard's owner can connect a device", no QR, no button).
+  const top = boot();
+  const calls = [];
+  const href = ORIGIN + '/wizard-os-home/phone/';
+  const win = { Headers, Request, location: { href, origin: ORIGIN, pathname: '/wizard-os-home/phone/' } };
+  win.top = top.window; win.parent = top.window;
+  const load = () => {
+    const native = function fetch(input, init) { calls.push({ input, init }); return Promise.resolve('ok'); };
+    win.fetch = native; win.XMLHttpRequest = class { open() {} setRequestHeader() {} send() {} };
+    win.document = { querySelector: () => null };
+    vm.runInNewContext(SRC, { window: win, document: win.document, localStorage: store(), location: win.location, URL, Headers, Request });
+    return native;
+  };
+  for (const n of [1, 2, 3]) {
+    const native = load();
+    assert.notEqual(win.fetch, native, `load ${n}: armed`);
+    calls.length = 0;
+    await win.fetch('/wizard/v1/setup/phone');
+    assert.equal(sent(calls[0]), TOKEN, `load ${n}: Phone Setup carries the token`);
+  }
+  // the same document asking twice is wrapped once
+  const once = win.fetch; top.window.WizShellBoundary.armFrame(win); assert.equal(win.fetch, once);
 });
 
 test('the top shell arms only its own pages in a frame below it, never an app page, another site or the shell itself', () => {
