@@ -46,6 +46,26 @@ platform :ios do
     end
   end
 
+  # MARKETING_VERSION of the app target, from the committed Xcode project (the version testers and the store show).
+  def marketing_version
+    v = File.read(File.join("..", PROJECT, "project.pbxproj"))[/MARKETING_VERSION = ([0-9][0-9.]*);/, 1]
+    UI.user_error!("No MARKETING_VERSION in #{PROJECT}") unless v
+    v
+  end
+
+  desc "CI (ios-release.yml): upload only when TestFlight has no build of this MARKETING_VERSION yet (FORCE=1: anyway)"
+  lane :ci_beta do
+    version = marketing_version
+    have = latest_testflight_build_number(api_key: asc_key, app_identifier: ENV.fetch("APP_IDENTIFIER"),
+                                          version: version, initial_build_number: 0)
+    if have > 0 && ENV["FORCE"] != "1"
+      UI.important("TestFlight already has #{version} (build #{have}): nothing to upload. Raise MARKETING_VERSION to ship.")
+      File.open(ENV["GITHUB_STEP_SUMMARY"], "a") { |f| f.puts("TestFlight already has #{version} (build #{have}): nothing uploaded.") } if ENV["GITHUB_STEP_SUMMARY"]
+      next
+    end
+    beta
+  end
+
   desc "Build, sign and upload a new build to TestFlight"
   lane :beta do
     key = asc_key
@@ -69,5 +89,8 @@ platform :ios do
       changelog: ENV["CHANGELOG"] || "Wizard for iPhone test build"
     )
     UI.success("Uploaded build #{build} to TestFlight")
+    if ENV["GITHUB_STEP_SUMMARY"]
+      File.open(ENV["GITHUB_STEP_SUMMARY"], "a") { |f| f.puts("Uploaded #{marketing_version} (build #{build}) to TestFlight; internal testers get it once Apple finishes processing.") }
+    end
   end
 end
