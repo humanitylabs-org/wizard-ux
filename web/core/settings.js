@@ -457,12 +457,11 @@
    * item was withdrawn or dropped (store-install/_withdrawn-switches, from GitHub, a minute fresh), so they go before the
    * builder's cleanup removes their code. One that is on stays, so its owner can still turn it off. An App Manager
    * without the route, or no answer, hides nothing. Asked again at most every 30 s while Settings repaints. */
-  const WITHDRAWN = (() => { try { return new URL('../store-install/_withdrawn-switches', document.currentScript?.src || location.href).href; } catch (_) { return ''; } })();
   let withdrawn = new Set(), withdrawnAt = 0;
   function readWithdrawn() {
-    if (!WITHDRAWN || Date.now() - withdrawnAt < 30000) return;
+    if (Date.now() - withdrawnAt < 30000) return;
     withdrawnAt = Date.now();
-    fetch(WITHDRAWN, { credentials: 'same-origin', cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => {
+    window.fetch(homePath('store-install/_withdrawn-switches'), { credentials: 'same-origin', cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => {
       const next = new Set(Array.isArray(j?.withdrawn) ? j.withdrawn.filter(id => typeof id === 'string') : []);
       if (next.size === withdrawn.size && [...next].every(id => withdrawn.has(id))) return;
       withdrawn = next; for (const m of mounts) m.render();
