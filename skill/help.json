@@ -417,6 +417,10 @@
       "help": "At its bottom.",
       "where": "Settings › Try new features › Working chats in Inbox"
     },
+    "wizard/neon-chat-icons": {
+      "help": "Outline row icons.",
+      "where": "Settings › Try new features › Muted-neon outline icons in AI chats"
+    },
     "wizard/offers-lapse": {
       "help": "Ignored offers lapse.",
       "where": "Settings › Try new features › Ignored offers stop asking"
