@@ -272,7 +272,7 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     if (apSlotHome() && !(x && apGets[x.id])) return '';
     apStoreLoad(false);
     if (!x || apMatch(x) === 'other') return '';
-    return apHead('Get Messenger') + `<div class="ap-list" role="list"><div class="ap-row ap-avail ap-offer" data-aprow="${esc(x.id)}"><span class="ap-open ap-still">${ico('span', 'ap-ic', { id: x.host, name: x.name })}<span class="ap-nm">${esc(x.name)}</span></span>${apGetBtn(x)}</div></div>`;
+    return apHead('Get Messages') + `<div class="ap-list" role="list"><div class="ap-row ap-avail ap-offer" data-aprow="${esc(x.id)}"><span class="ap-open ap-still">${ico('span', 'ap-ic', { id: x.host, name: x.name })}<span class="ap-nm">${esc(x.name)}</span></span>${apGetBtn(x)}</div></div>`;
   }
   function apHtml() {
     const q = apQ.value.trim();
