@@ -117,7 +117,7 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Motion | `WizardMotion` (`web/motion/wizard-motion.js`) |
 | Tour/help, responsive Done, skip/exit; desktop `WosTour.desk` | `WosTour` (`tour.js`) |
 | Install prompt; `hold(on, owner?)` during tours/overlays | `WizardPwaInstall` (`web/pwa-install.js`) |
-| First run (Welcome, Setup) | `WosWelcome` (`welcome.js`); `WosSetupLaunch`; `setup/setup.js`; phone: `WizPhoneConnect` (`phone-connect.js`+brief), `WizPhoneBanner` (`phone-banner.js`); `WosChatOnboarding` (`chat-onboarding.js`,`phone/`) |
+| First run (Welcome, Setup) | `WosWelcome` (`welcome.js`); `WosSetupLaunch`; `setup/setup.js`; phone: `WizPhoneConnect` (`phone-connect.js`+brief), `WizPhoneBanner` (`phone-banner.js`); `WosChatOnboarding` (`chat-onboarding.js`,`phone/`); `WosFirstRun` (`first-run-touches.js`: tips, long-task note) |
 
 ## App voice/audio
 
@@ -129,4 +129,4 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 
 ## Plumbing (single owner; files in `web/core/` unless noted)
 
-`WizCompanionPane`,`WizardApp`,`WizAppCapture`,`WizAttachChip`,`WosSkinFrame`,`WosDevice`,`WizAppServices` (`app-services.js`; stopped), `WizCore` (`core.js`,`bridge.js`), `WizCore.tick` (`idle-tick.js`), `WizConfig`,`WosWriteGuard` (write loops), `WosPoll` (`poll-clock.js`: hidden gate, shared beat, change number), `WizReach`,`WizAndroidRelay`,`WizBackgroundAudio` (`background-audio`, rate), `WizHomeScreenPolicy`/`WizPinDoc` (`home-screen-policy.js`), `WosOwnViews`,`WosBell`,`WosResources`,`WosUsage`,`WizPhotosRelay`,`WosMusic`,`WizDeviceLegacy` (`voice-legacy.js`), openers `WizAppOpen`,`WizCanOpen`,`WizOpenApp`,`WizOpenAgentChats` (`app.js`), `WosBoundView` (+peek card), `WosLazyFrames`,`WosWorkspaceSync`,`WosMedia`,`WizWorkspaces` ([contract](workspaces.md)), `WizShellBoundary`,`WizBrowserBoundary` ([details](component-contract-details.md)), `WizBoundaryClient`.
+`WizCompanionPane`,`WizardApp`,`WizAppCapture`,`WizAttachChip`,`WosSkinFrame`,`WosDevice`,`WizAppServices` (stopped), `WizCore` (`core.js`,`bridge.js`), `WizCore.tick` (`idle-tick.js`), `WizConfig`,`WosWriteGuard` (write loops), `WosPoll` (`poll-clock.js`: hidden gate, shared beat, change number), `WizReach`,`WizAndroidRelay`,`WizBackgroundAudio`, `WizHomeScreenPolicy`/`WizPinDoc` (`home-screen-policy.js`), `WosOwnViews`,`WosBell`,`WosResources`,`WosUsage`,`WizPhotosRelay`,`WosMusic`,`WizDeviceLegacy`, openers `WizAppOpen`,`WizCanOpen`,`WizOpenApp`,`WizOpenAgentChats` (`app.js`), `WosBoundView` (+peek card), `WosLazyFrames`,`WosWorkspaceSync`,`WosMedia`,`WizWorkspaces` ([contract](workspaces.md)), `WizShellBoundary`,`WizBrowserBoundary` ([details](component-contract-details.md)), `WizBoundaryClient`.

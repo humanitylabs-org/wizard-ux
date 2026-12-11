@@ -32,7 +32,8 @@ function part({ tweaks = '', shell = 'phone', layout = '', rows = [] } = {}) {
     ibThreadRow: s => `<div data-chopen="${s.id}"></div>`, ibRow: o => `<div ${o.open}></div>`, ibMark: () => '', ibTagFace: () => ({ av: '', from: '' }) });
   return { p, W, CH, chatVars, opened, ctx };
 }
-const pills = html => [...html.matchAll(/data-chpill="(\w+)" aria-selected="(\w+)">([^<]*)</g)].map(m => [m[1], m[2] === 'true', m[3]]);
+// (a pill may carry Sent's running count: aria-label "Sent, N running" and a small <i data-pbadge> after the word)
+const pills = html => [...html.matchAll(/data-chpill="(\w+)" aria-selected="(\w+)"(?: aria-label="[^"]*")?>([^<]*)</g)].map(m => [m[1], m[2] === 'true', m[3]]);
 const target = (attrs) => ({ closest: q => { const k = q.replace(/[[\]]/g, ''); return k in attrs ? { dataset: attrs[k].dataset || {}, getAttribute: a => attrs[k][a] ?? null } : null; } });
 
 const ID = 'wizard/two-sidebars';

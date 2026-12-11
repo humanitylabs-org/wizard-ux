@@ -52,3 +52,10 @@ html:root:root .ch-list .ch-ist-alerts > .appr.ch-alerts { margin: 12px 12px 8px
 html:root:root .ch-list > .ch-tagfab { position: relative; flex: none; height: 0; z-index: 5; }
 html:root:root .ch-list > .ch-tagfab > .ch-fab:not(#_):not(#_) { right: 16px; bottom: 16px; margin: 0; }
 html:root:root :is(#device, body) .ch-list:has(> .ch-tagfab) > .ch-scroll:not(#_) { padding-bottom: 84px; }
+/* 8. Sent's running count (core/chats-sent.js topTabs.running): a small lavender number after the word, the Working
+ *    colour of Sent's own marks; none at 0. */
+html:root:root .ch-pbar > .ch-ppill > .ch-pbadge {
+  display: inline-block; min-width: 16px; height: 16px; margin-left: 6px; padding: 0 4px; box-sizing: border-box; border-radius: 8px;
+  background: color-mix(in srgb, var(--wz-accent, color(srgb 0.7216 0.6510 1.0000)) 28%, transparent); color: var(--wz-text, white);
+  font: 600 .6875rem / 16px var(--wz-font-ui, inherit); font-style: normal; font-variant-numeric: tabular-nums; text-align: center; vertical-align: 1px;
+}
