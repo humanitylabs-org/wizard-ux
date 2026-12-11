@@ -134,3 +134,38 @@ test('Chats search lists a chat in the background by its title, In the backgroun
   const priv = searcher({ bg: [{ ...bg[0], agent: 'private-ai' }], privateDefault: 'private-ai' }).search({ id: 'w1' }, 'wiz');
   assert.match(priv, /data-agent="private-ai"/, 'a private default agent\'s thread opens with its agent');
 });
+
+// live.js MOVED: the box's chat list is a cached snapshot that lags a move; the move holds until a newer read agrees.
+function held() {
+  const ctx = { otherAgent: a => !!a && a !== 'hermes' };
+  vm.createContext(ctx);
+  vm.runInContext(between(live, '  const MOVED = new Map()', '  // A title write has its own') + '\nthis.api = { MOVED, movedApply };', ctx);
+  return ctx.api;
+}
+
+test('a sent chat stays out of Chats while the box\'s list still carries it, until a newer read leaves it out', () => {
+  const { MOVED, movedApply } = held();
+  const row = { id: 'meet_wiz', title: 'Meet Wiz', hidden: true };
+  MOVED.set('meet_wiz', { hidden: true, at: Date.now(), row, agent: '', settled: 1000 });
+  const stale = movedApply([{ id: 'meet_wiz', title: 'Meet Wiz' }, { id: 'other' }], 900); // a read from before the move landed
+  assert.equal(stale.length, 2);
+  assert.ok(MOVED.has('meet_wiz'), 'held while the list still has it');
+  movedApply([{ id: 'meet_wiz' }], 2000); // newer, but the snapshot still lags
+  assert.ok(MOVED.has('meet_wiz'), 'still held: the box has not caught up');
+  movedApply([{ id: 'other' }], 2000);
+  assert.ok(!MOVED.has('meet_wiz'), 'the box agrees: nothing held');
+});
+
+test('an opened chat keeps its row while the box\'s list still leaves it out, until a newer read carries it', () => {
+  const { MOVED, movedApply } = held();
+  const row = { id: 'meet_wiz', title: 'Meet Wiz', hidden: true };
+  MOVED.set('meet_wiz', { hidden: false, at: Date.now(), row, agent: '', settled: 1000 });
+  const kept = movedApply([{ id: 'other' }], 2000);
+  assert.deepEqual(kept.map(s => s.id), ['other', 'meet_wiz'], 'its row stays listed');
+  assert.equal(row.hidden, false);
+  movedApply([{ id: 'other' }, { id: 'meet_wiz' }], 2000);
+  assert.ok(!MOVED.has('meet_wiz'), 'the box lists it: nothing held');
+  MOVED.set('old', { hidden: true, at: Date.now() - 11 * 60e3, row: null, agent: '' });
+  movedApply([], 0);
+  assert.ok(!MOVED.has('old'), 'never held past ten minutes');
+});

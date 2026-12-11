@@ -4,8 +4,9 @@
 // Disposable synthetic transport only: a fake box lists ordinary chats; POST /wizard/v1/agent-inbox/open|send flips a
 // thread's hidden flag (stock Hermes lists no hidden session) and keeps the box's record for it (source chats:send,
 // worker, kind result, state new: what a finished chat sent here becomes, waiting for a sweep), answered after 1.2 s.
-// Phone 390x844 and Classic desktop 1440x960:
-//   1. Send to inbox shows "Sent to the inbox · Undo"; Undo posts agent-inbox/open and the row is back in Chats;
+// The fake list lags each move by QA_LIST_LAG_MS (12 s), like the box's cached list. Phone 390x844 and Classic desktop 1440x960:
+//   1. Send to inbox shows "Sent to the inbox · Undo", and a stale list read never brings the row back; Undo posts
+//      agent-inbox/open and the row is back in Chats;
 //   2. sent again and left: searching its title lists it, "In the background" with Open; Open brings it back.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -31,6 +32,7 @@ const RECORDS = [
 const raw = (id, s) => ({ id, title: s.title, runtime: 'direct', status: 'completed', updated_at: iso(s.at), updatedAt: iso(s.at), last_active: s.at / 1000, message_count: s.msgs.length, messageCount: s.msgs.length, preview: s.msgs.at(-1)?.[1] || '', ...(s.hidden ? { hidden: true } : {}) });
 const report = { origin, web, cases: [] };
 let SENT = {};
+const LAG = Number(process.env.QA_LIST_LAG_MS ?? 12000); // the box's list snapshot lags each move by this much
 (async () => {
   const browser = await chromium.launch();
   try {
@@ -62,6 +64,8 @@ let SENT = {};
               await nap(1200);
               if (!t) return r.fulfill({ status: 404, json: { error: 'not_found' } });
               t.hidden = mv[1] === 'send';
+              // The box's chat list is a cached snapshot: it shows the move only LAG ms later (a real box: up to ~2 min).
+              setTimeout(() => { t.listedHidden = t.hidden; }, LAG);
               // The box's record for the thread (wizard-agent-service agent-inbox.mjs sendToInbox / open): a finished
               // thread sent here is a worker result waiting for the sweep; Open stamps owner_turn_at.
               const rid = 'inbox_' + (body.thread_id === 'qa-chat-1' ? 'c' : 'd').repeat(24);
@@ -93,7 +97,7 @@ let SENT = {};
           if (p === '/wizard/v1/channels/read') return r.fulfill({ json: { at: {} } });
           if (p === '/wizard/hermes/api/sessions' && u.searchParams.has('channel')) return r.fulfill({ json: { object: 'list', data: [], offset: 0, limit: 100, has_more: false, snapshot: 'snap', window: 'channel', channel: u.searchParams.get('channel'), order: 'oldest', channel_total: 0, view: 'list', list_version: 1 } });
           // Stock Hermes lists no hidden session.
-          if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: Object.entries(threads).filter(([, s]) => !s.hidden).map(([id, s]) => raw(id, s)), has_more: false } });
+          if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: Object.entries(threads).filter(([, s]) => !(s.listedHidden ?? s.hidden)).map(([id, s]) => raw(id, s)), has_more: false } });
           const m = /^\/wizard\/hermes\/api\/sessions\/([^/]+)(\/messages)?$/.exec(p);
           if (m) {
             const id = decodeURIComponent(m[1]), s = threads[id]; if (!s) return r.fulfill({ status: 404, json: { error: 'missing' } });
@@ -137,6 +141,9 @@ let SENT = {};
         entry.undoText = await page.locator('.ch-undo').filter({ visible: true }).first().innerText({ timeout: 3000 }).catch(() => '');
         await page.screenshot({ path: path.join(out, stem + '-1-sent-undo.png') });
         assert.match(entry.undoText, /Sent to the inbox[\s\S]*Undo/, 'Send to inbox offers Undo: ' + JSON.stringify(entry.undoText));
+        await nap(2500); // the shell re-reads the list after the move; the box's snapshot still lists the chat
+        assert.ok(!(await listed()).includes('qa-chat-1'), 'a stale list read never brings the sent chat back');
+        assert.ok(await page.locator('.ch-undo [data-chundo]').filter({ visible: true }).count(), 'the Undo is still there');
         await vis('.ch-undo [data-chundo]').click({ timeout: 3000 });
         // (the box answers each move after 1.2 s; the list settles once the open's answer is read back)
         for (let t = 0; t < 40 && !(entry.moves.length === 2 && Date.now() - entry.moves[1].at > 2500 && (await listed()).includes('qa-chat-1')); t++) await nap(250);
