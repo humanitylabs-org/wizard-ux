@@ -301,7 +301,8 @@
     // Release-wide features are ordinary settings on their own pages (settingRow below), never tweaks.
     // Share feature counts lives in Settings › Privacy, on for everyone (wizard-ux issue 2053, was wizard/feature-counts-privacy).
     // Owner settings (manifest `setting`, wizard-agent-service issue 771) live on their own page (ownerSettingRows below).
-    const exp = s.tweaks.filter(t => !t.builtin && !t.setting && !(E.desktopViews?.length && t.layout) && t.id !== 'wizard/try-feature-counts');
+    if (part === 'try') readWithdrawn();
+    const exp = s.tweaks.filter(t => !t.builtin && !t.setting && !(E.desktopViews?.length && t.layout) && t.id !== 'wizard/try-feature-counts' && !(withdrawn.has(t.id) && !t.on));
     const views = E.desktopViews || [];
     const viewPicker = views.length ? `<div class="tw-group"><h4>Shell view</h4><p class="st-hint">On this desktop</p><div role="radiogroup" aria-label="Shell view">${views.map(v => `<button type="button" class="st-row wz-row" data-desktop-view="${esc(v.id)}" role="radio" aria-checked="${E.desktopView === v.id}"><span class="st-tx"><b>${esc(v.name)}</b></span><span aria-hidden="true">${E.desktopView === v.id ? '●' : '○'}</span></button>`).join('')}</div></div>` : '';
     // Views are chosen per type of device (desktop / phone): only the ones this one can wear, marked as such.
@@ -452,6 +453,21 @@
     tryQuery = String(el.value || ''); tryFilter(el.closest('[data-settings-feature]'));
   }
   let authorList = null;
+  /* Withdrawn switches leave Try new features at once (Miguel, 11 Dec 2026): the App Manager names the switches whose
+   * item was withdrawn or dropped (store-install/_withdrawn-switches, from GitHub, a minute fresh), so they go before the
+   * builder's cleanup removes their code. One that is on stays, so its owner can still turn it off. An App Manager
+   * without the route, or no answer, hides nothing. Asked again at most every 30 s while Settings repaints. */
+  const WITHDRAWN = (() => { try { return new URL('../store-install/_withdrawn-switches', document.currentScript?.src || location.href).href; } catch (_) { return ''; } })();
+  let withdrawn = new Set(), withdrawnAt = 0;
+  function readWithdrawn() {
+    if (!WITHDRAWN || Date.now() - withdrawnAt < 30000) return;
+    withdrawnAt = Date.now();
+    fetch(WITHDRAWN, { credentials: 'same-origin', cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => {
+      const next = new Set(Array.isArray(j?.withdrawn) ? j.withdrawn.filter(id => typeof id === 'string') : []);
+      if (next.size === withdrawn.size && [...next].every(id => withdrawn.has(id))) return;
+      withdrawn = next; for (const m of mounts) m.render();
+    }, () => {});
+  }
   const tweakOpts = new Map(); // tweak id -> its options node (skin-host api.settings.section(.., 'look', node))
   // Each switch's options node goes into its slot under the switch (Look, Try new features, owner settings).
   const paintOpts = section => { for (const slot of section?.querySelectorAll?.('[data-tweak-opts]') || []) { const n = tweakOpts.get(slot.dataset.tweakOpts); if (n && n.parentNode !== slot) slot.append(n); } };
