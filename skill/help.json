@@ -433,6 +433,10 @@
       "help": "Shares tried switches, thumbs, an id.",
       "where": "Settings › Privacy › Feature counts"
     },
+    "wizard/phone-bar-compact": {
+      "help": "Phone.",
+      "where": "Settings › Try new features › Smaller phone bar icons"
+    },
     "wizard/attention-triage": {
       "help": "Hourly ping, urgent only between.",
       "where": "Settings › Chats & app screens › Inbox: the 3 things that matter now"
