@@ -86,15 +86,15 @@ async function slotMenu({ installed, slot }) {
 test('the empty slot\'s menu starts with Get Messenger; with Messenger in the slot it does not', async () => {
   const h = await slotMenu({ installed: false, slot: '' });
   const rows = h.rows();
-  assert.deepEqual(rows.slice(0, 3), ['h:Get Messenger', 'messenger', 'h:Pinned'], JSON.stringify(rows));
+  assert.deepEqual(rows.slice(0, 3), ['h:Get Messages', 'messenger', 'h:Pinned'], JSON.stringify(rows));
   assert.match(h.panel.querySelector('[data-apbody]').innerHTML, /data-apget-app="messenger" data-state="get"[^>]*>Get</);
   assert.ok(!rows.includes('photos'), 'only Messenger is offered here');
   const k = await slotMenu({ installed: true, slot: 'messenger' });
-  assert.ok(!k.rows().includes('h:Get Messenger'), JSON.stringify(k.rows()));
+  assert.ok(!k.rows().includes('h:Get Messages'), JSON.stringify(k.rows()));
   // The Apps slot's menu never offers it.
   const a = await slotMenu({ installed: false, slot: '' });
   a.A.close?.(); a.A.openFor('apps', 'tap'); await nap();
-  assert.ok(!a.rows().includes('h:Get Messenger'), JSON.stringify(a.rows()));
+  assert.ok(!a.rows().includes('h:Get Messages'), JSON.stringify(a.rows()));
 });
 
 // wizard-ux issue 2631 took the general All apps Available list away (apGetApp/apGetBtn now have only this one
