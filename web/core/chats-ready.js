@@ -79,7 +79,7 @@ window.WizCore.chatsParts.ready = function ({ actNeeds, actUnread, CH, chanAt, e
     if (!s || typeof s.id !== 'string' || !mainRow(s)) return false;
     for (const [wid, h] of STAY) {
       if (!W[wid]) { STAY.delete(wid); continue; }   // Chats closed: it takes its normal place
-      if (h.id === s.id) return s.archived || s.deferred ? false : h.at || true;
+      if (h.id === s.id) return s.archived || (window.WizChatsListModel?.deferred ? window.WizChatsListModel.deferred(s) : s.deferred) ? false : h.at || true;   // (the effective snooze: a reply wakes it)
     }
     try { if (window.WosChatOnboarding?.listsChat?.(s.id)) return true; } catch (_) {}
     return false;

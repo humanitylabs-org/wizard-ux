@@ -103,3 +103,12 @@ test('shell: another chat, New chat, a closed window or a closed hosted layer le
     assert.equal(C.chatStay(main[1]), false);
   }
 });
+
+test('shell: a woken snooze (he wrote after snoozing) stays held; a live snooze does not', () => {
+  const { C, main } = shellBox();
+  main[1].status = 'completed'; C.chatStayOpen('win1', 'b', '');
+  Object.assign(main[1], { deferred: true, deferredAt: new Date(NOW - 3 * H).toISOString(), lastUserAt: new Date(NOW).toISOString() });
+  assert.ok(C.chatStay(main[1]), 'his reply woke it: still held');
+  main[1].lastUserAt = new Date(NOW - 4 * H).toISOString();
+  assert.equal(C.chatStay(main[1]), false, 'snoozed: lets go');
+});
