@@ -56,10 +56,16 @@
     } catch (_) { return false; }
   };
   // Wraps fetch and XMLHttpRequest of one window: this shell page, or one of its own pages in a frame.
+  // Keyed by the window's document, never the window itself: a frame keeps one WindowProxy across its navigations, so a
+  // frame that loads again (the chat onboarding's phone pane is placed, then pointed at its page once more) would
+  // otherwise count as armed while its new document's fetch is the bare one, and every owner call there gets 401
+  // (Miguel's fresh Mac, 11 Dec 2026: the phone pane said "Only Wizard's owner can connect a device", no QR, no button).
   const armed = new WeakSet();
   function wrap(win) {
-    if (armed.has(win)) return;
-    armed.add(win);
+    let doc = win;
+    try { doc = win.document || win; } catch (_) { doc = win; }
+    if (armed.has(doc)) return;
+    armed.add(doc);
     const base = () => { try { return win.location.href; } catch (_) { return location.href; } };
     const native = win.fetch;
     if (typeof native === 'function') {
