@@ -45,8 +45,8 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     const err = st.error ? `<em class="pv-err">${esc(st.error)}</em>` : '';
     if (st.state === 'preparing') return `<div class="ch-pvrow" data-pv-row="${k}"><i class="dots"><b></b><b></b><b></b></i><span><b>${name}</b> · getting the preview ready…</span></div>`;
     if (st.state === 'failed') return `<div class="ch-pvrow" data-pv-row="${k}"><span><b>${name}</b> · the preview didn’t start${err}</span><button type="button" data-pv-retry="${k}">Try again</button></div>`;
-    if (st.state === 'elsewhere') return `<div class="ch-pvrow" data-pv-row="${k}"><span><b>${name}</b> · preview in another chat</span><button type="button" data-pv-open="${k}">Open</button></div>`;
-    if (st.state === 'saved') return `<div class="ch-pvrow" data-pv-row="${k}"><span><b>${name}</b> · in your apps</span><button type="button" data-pv-open="${k}">Open</button></div>`;
+    if (st.state === 'elsewhere') return `<div class="ch-pvrow" data-pv-row="${k}"><span><b>${name}</b> · preview in another chat${err}</span><button type="button" data-pv-open="${k}">Open</button></div>`;
+    if (st.state === 'saved') return `<div class="ch-pvrow" data-pv-row="${k}"><span><b>${name}</b> · in your apps${err}</span><button type="button" data-pv-open="${k}">Open</button></div>`;
     return `<div class="ch-pvrow" data-pv-row="${k}"><span><b>${name}</b> · preview${err}</span><button type="button" data-pv-open="${k}">Open</button><button type="button" class="pv-save" data-pv-save="${k}"${st.saving ? ' disabled' : ''}>${st.saving ? 'Saving…' : 'Save to my apps'}</button></div>`;
   }
   function pvBar(thread) {
@@ -64,12 +64,36 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     for (const f of open) { try { f.contentWindow.location.reload(); } catch (_) { f.src = f.src; } }
   }
   // Installed is not reachable yet: the app's address reaches the window a few seconds after the install finishes.
-  async function pvReady(id) {
-    for (let i = 0; i < 30; i++) {
-      try { const r = await fetch('/' + id + '/', { credentials: 'same-origin', cache: 'no-store' }); if (r.ok) return true; } catch (_) {}
-      await new Promise(res => setTimeout(res, 2000));
+  // pvAnswer asks the app's address up to `tries` times, 2 s apart, and returns the last answer (status 0: no answer).
+  async function pvAnswer(id, tries) {
+    let last = { ok: false, status: 0 };
+    for (let i = 0; i < tries; i++) {
+      if (i) await new Promise(res => setTimeout(res, 2000));
+      try { const r = await fetch('/' + id + '/', { credentials: 'same-origin', cache: 'no-store' }); last = { ok: r.ok, status: r.status }; } catch (_) { last = { ok: false, status: 0 }; }
+      if (last.ok) break;
     }
-    return false;
+    return last;
+  }
+  const pvReady = async id => (await pvAnswer(id, 30)).ok;
+  // What the row says instead of opening an app that doesn't answer (its raw error page means nothing to the owner).
+  const pvWhy = status => (status === 403 ? 'This app can’t open in this window yet.' : 'The app isn’t answering yet.');
+  // The newest preview opens beside its chat by itself once per device: the mark is set only after it really opened.
+  const pvMarkKey = sha => 'wz.preview-opened:' + sha;
+  const pvMark = sha => { try { localStorage.setItem(pvMarkKey(sha), '1'); } catch (_) {} };
+  // Open from the row: only an app that answers opens; otherwise the row says why (a preview of this chat offers Try
+  // again; a saved app or another chat's preview keeps its row, so Try again never restarts or takes over a preview).
+  async function pvTryOpen(st) {
+    const a = await pvAnswer(st.id, 1);
+    if (a.ok) { if (st.error) { st.error = ''; pvPaint(st.thread); } pvOpen(st.id); pvMark(st.sha); return; }
+    if (st.state === 'ready' || st.state === 'failed') pvSet({ thread: st.thread, id: st.id, sha: st.sha, state: 'failed', error: pvWhy(a.status) });
+    else { st.error = pvWhy(a.status); pvPaint(st.thread); }
+  }
+  // A running preview this device never opened (a first start that didn't answer, or a page reloaded mid-start):
+  // open it once it answers; until then its row says why and keeps Open.
+  async function pvAutoOpen(thread, b) {
+    const a = await pvAnswer(b.id, 5), cur = PV.get(pvKey(thread, b.id));
+    if (!cur || cur.sha !== b.sha || cur.state !== 'ready') return;
+    if (a.ok) { pvOpen(b.id); pvMark(b.sha); } else pvSet({ thread, id: b.id, sha: b.sha, state: 'ready', error: pvWhy(a.status) });
   }
   const STORE = () => import('/wizard-os-home/store/store-install.js');
   const BASE = () => new URL('/wizard-os-home/', location.href);
@@ -88,7 +112,7 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
       await Promise.all([window.WizCore?.refreshPreviews?.(), window.WizCore?.refreshApps?.()]);
       if (!(await pvReady(b.id))) throw new Error('The app did not answer yet. Try again in a moment.');
       pvSet({ thread, id: b.id, sha: b.sha, state: 'ready' });
-      if (open) pvOpen(b.id);
+      if (open) { pvOpen(b.id); pvMark(b.sha); }
     } catch (e) {
       const why = String(e?.message || e);
       if (/already in your Apps/.test(why)) pvSet({ thread, id: b.id, sha: b.sha, state: 'saved' });   // saved meanwhile
@@ -108,16 +132,14 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
       const pv = window.WizCore?.appPreviews?.()?.[b.id];
       if (pv && pv.session === thread && pv.sha256 === b.sha) {   // running and current: show its row
         PV.set(pvKey(thread, b.id), { thread: thread, id: b.id, sha: b.sha, state: 'ready' });
-        // The first time this chat shows its newest app on this device, that app opens beside it; after that, Open.
-        const key = 'wz.preview-opened:' + b.sha;
-        let opened = true; try { opened = !!localStorage.getItem(key); if (!opened && b === newest && !document.hidden) localStorage.setItem(key, '1'); } catch (_) {}
-        if (!opened && b === newest && !document.hidden) setTimeout(() => pvOpen(b.id), 250);
+        // The first time this chat's newest app answers on this device, it opens beside the chat; after that, Open.
+        let opened = true; try { opened = !!localStorage.getItem(pvMarkKey(b.sha)); } catch (_) {}
+        if (!opened && b === newest && !document.hidden) setTimeout(() => pvAutoOpen(thread, b), 250);
         continue;
       }
       // Another chat's preview of the same app: that chat owns it (Save is there); this chat can still open it.
       if (pv && pv.session !== thread) { PV.set(pvKey(thread, b.id), { thread, id: b.id, sha: b.sha, state: 'elsewhere' }); continue; }
       if (window.WizCore?.appMetadata?.(b.id) && !pv) { PV.set(pvKey(thread, b.id), { thread: thread, id: b.id, sha: b.sha, state: 'saved' }); continue; }
-      try { localStorage.setItem('wz.preview-opened:' + b.sha, '1'); } catch (_) {}
       pvStart(thread, b, b === newest);
     }
   }
@@ -125,7 +147,7 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     window.__wzPreviewClicks = true;
     document.addEventListener('click', async e => {
       const o = e.target.closest?.('[data-pv-open]'), sv = e.target.closest?.('[data-pv-save]'), rt = e.target.closest?.('[data-pv-retry]');
-      if (o) { const st = PV.get(o.dataset.pvOpen); if (st) pvOpen(st.id); return; }
+      if (o) { const st = PV.get(o.dataset.pvOpen); if (st) pvTryOpen(st); return; }
       if (rt) { const st = PV.get(rt.dataset.pvRetry); if (st) pvStart(st.thread, st, true); return; }
       if (!sv) return;
       const st = PV.get(sv.dataset.pvSave); if (!st || st.saving) return;
