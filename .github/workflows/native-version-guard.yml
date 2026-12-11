@@ -1,0 +1,32 @@
+name: Native version guard
+# Both phone apps are thin web views over the box's /wizard-os-home/: shell changes reach phones through box
+# updates, so a native version rises only with a native change (ux#2666). A new Android versionName starts a
+# phone release and a Play internal upload; a new iOS MARKETING_VERSION starts a TestFlight upload. This fails a
+# pull request that bumps either version without any other change to that native app
+# (tools/native_version_guard.py check, compared with the merge base).
+on:
+  pull_request:
+    paths:
+      - 'android/**'
+      - 'ios/**'
+      - 'tools/native_version_guard.py'
+      - 'tools/test_native_version_guard.py'
+      - '.github/workflows/native-version-guard.yml'
+permissions:
+  contents: read
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Guard regressions
+        run: python3 -m unittest discover -s tools -p test_native_version_guard.py -v
+      - name: Native version only with native code
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: python3 tools/native_version_guard.py check --base "$BASE" --head "$HEAD"

@@ -80,6 +80,12 @@ fastlane beta                            # build number = latest TestFlight buil
 Internal TestFlight testers (members of the App Store Connect team) can install as soon as processing finishes,
 without Apple review. Testers need to reach the Wizard: for a tailnet address, Tailscale must be on.
 
+From CI (ux#2666): a merge to main that raises `MARKETING_VERSION` together with a native iOS change runs the same
+`beta` lane on a hosted Mac (`.github/workflows/ios-testflight.yml`), with the key from the `ios-release` environment.
+Submitting to the App Store is the **Phone store release** button (`fastlane store`) after the device checklist in
+[docs/phone-store-release.md](../docs/phone-store-release.md). Bump the version only with a native change: the
+Native version guard check fails a web-only bump.
+
 ## Not done yet
 
 - Push notifications: the plugin and the `aps-environment` entitlement are in, but nothing sends pushes yet. Needs an
