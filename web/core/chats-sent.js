@@ -290,7 +290,12 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     return `${srWhere(r)}${st ? ' · ' + st : ''}${r.urgent ? ' · Urgent' : ''}${r.corrected ? ' · Corrected' : ''}`;
   }
   const stKeyOf = r => window.WizChatsListModel?.sentKey?.(r) || r.thread || (r.record ? 'rec:' + r.record : 'send:' + r.id);
-  function stGroups(st) {
+  /* The chat onboarding's Meet chat stays in Inbox all through setup (core/chat-onboarding.js listsChat;
+   * humanitylabs-org/wizard-ux#2823): Sent never lists it, nor counts it as running, in any Smart inbox mode or layout,
+   * also where Sent otherwise keeps a thread Inbox shows (Smart inbox off without the Inbox · Sent bar). */
+  const onbHeld = g => { try { return !!g?.thread && !!window.WosChatOnboarding?.listsChat?.(g.thread) && !(g.session && LIVE.ownerOf?.(g.session)); } catch (_) { return false; } };
+  function stGroups(st) { return stGroupsAll(st).filter(g => !onbHeld(g)); }
+  function stGroupsAll(st) {
     const M = window.WizChatsListModel; if (!M?.sentThreads) return [];
     // Smart inbox off (wizard-ux issue 1962): nothing is routed out of Inbox, so Sent keeps every thread he sent into,
     // also one Inbox shows (a thread can be in both). On: a thread Inbox shows is not here.
