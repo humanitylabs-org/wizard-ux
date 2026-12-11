@@ -7,7 +7,8 @@
 // The fake list lags each move by QA_LIST_LAG_MS (12 s), like the box's cached list. Phone 390x844 and Classic desktop 1440x960:
 //   1. Send to inbox shows "Sent to the inbox · Undo", and a stale list read never brings the row back; Undo posts
 //      agent-inbox/open and the row is back in Chats;
-//   2. sent again and left: searching its title lists it, "In the background" with Open; Open brings it back.
+//   2. sent again and left: searching its title lists it, "In the background" with Open; Open brings it back;
+//   3. reloaded while the box's list still lags: it is still in Chats.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
@@ -174,6 +175,11 @@ const LAG = Number(process.env.QA_LIST_LAG_MS ?? 12000); // the box's list snaps
         entry.listedAfterOpen = await listed();
         assert.ok(entry.listedAfterOpen.includes('qa-chat-1'), 'Open from search puts it back: ' + entry.listedAfterOpen.join(','));
         await page.screenshot({ path: path.join(out, stem + '-4-back-in-chats.png') });
+        // 3. A reload while the box's list still leaves it out: it stays in Chats.
+        await page.reload(); await page.waitForFunction(() => (window.__wux || window.__wos) && window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy);
+        await openList(); await vis('.ch-list [data-chopen="qa-chat-2"]').waitFor({ timeout: 15000 }); await nap(800);
+        entry.listedAfterReload = await listed();
+        assert.ok(entry.listedAfterReload.includes('qa-chat-1'), 'still in Chats after a reload: ' + entry.listedAfterReload.join(','));
         assert.equal(entry.errors.length, 0, 'browser errors: ' + entry.errors.join('; '));
         entry.pass = true;
       } catch (e) { entry.failure = e.stack; const pages = context.pages(); if (pages[0]) { entry.body = (await pages[0].locator('body').innerText().catch(() => '')).slice(0, 1500); await pages[0].screenshot({ path: path.join(out, stem + '-failure.png') }).catch(() => {}); } }

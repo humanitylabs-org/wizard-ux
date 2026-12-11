@@ -209,16 +209,28 @@
    * while; a list read in that time put the row back (its Undo went with it) or dropped it again. MOVED holds each
    * move: a sent chat stays hidden until a list read that started after the move leaves it out, an opened one stays
    * listed (its row kept) until a list read carries it. At most MOVED_MS. */
-  const MOVED = new Map(), MOVED_MS = 10 * 60e3; // id -> { hidden, at, row, agent }
+  const MOVED = new Map(), MOVED_MS = 10 * 60e3, MOVED_KEY = 'wos.inbox-moves.v1'; // id -> { hidden, at, settled, row, agent, title }
+  // Kept on this device too, so a reload in that time keeps the move (an opened chat's row is made again from its title).
+  function movedSave() {
+    try { localStorage.setItem(MOVED_KEY, JSON.stringify(Object.fromEntries([...MOVED].map(([id, m]) => [id, { hidden: m.hidden, at: m.at, settled: m.settled || 0, agent: m.agent || '', title: m.row?.title || m.title || '' }])))); } catch (_) {}
+  }
+  try {
+    for (const [id, m] of Object.entries(JSON.parse(localStorage.getItem(MOVED_KEY) || '{}') || {}))
+      if (m && typeof m.hidden === 'boolean' && Date.now() - Number(m.at) < MOVED_MS) MOVED.set(id, { hidden: m.hidden, at: Number(m.at), settled: Number(m.settled) || 0, agent: String(m.agent || ''), title: String(m.title || ''), row: null });
+  } catch (_) {}
   function movedApply(sessions, started) {
     if (!MOVED.size) return sessions;
-    const ids = new Set(sessions.map(s => s.id)), now = Date.now();
+    const ids = new Set(sessions.map(s => s.id)), now = Date.now(), was = MOVED.size;
     for (const [id, mv] of MOVED) {
       if (mv.agent) continue; // (a private default agent's list holds it: that list is read on its own)
       const settled = mv.settled && started > mv.settled;
       if (now - mv.at > MOVED_MS || (settled && (mv.hidden ? !ids.has(id) : ids.has(id)))) { MOVED.delete(id); continue; }
-      if (!mv.hidden && !ids.has(id) && mv.row) { mv.row.hidden = false; sessions = sessions.concat(mv.row); ids.add(id); }
+      if (!mv.hidden && !ids.has(id)) {
+        if (!mv.row && mv.title && typeof normalize === 'function') mv.row = normalize({ id, title: mv.title, updated_at: new Date(mv.at).toISOString() });
+        if (mv.row) { mv.row.hidden = false; sessions = sessions.concat(mv.row); ids.add(id); }
+      }
     }
+    if (MOVED.size !== was) movedSave();
     return sessions;
   }
   // A title write has its own reconciliation fence: disposition actions settle on
@@ -1335,9 +1347,9 @@
       const mv = { hidden: kind === 'send', at: Date.now(), row: s, agent: priv && owner === priv ? priv : '' }, held = typeof MOVED !== 'undefined' ? MOVED : null; // (tests slice this without it)
       held?.set(id, mv);
       this.emit();
-      try { const out = await this.agentInbox.move(kind, id, opts); mv.settled = Date.now(); return out; }
+      try { const out = await this.agentInbox.move(kind, id, opts); mv.settled = Date.now(); if (held) movedSave(); return out; }
       catch (e) {
-        if (held?.get(id) === mv) held.delete(id);
+        if (held?.get(id) === mv) { held.delete(id); movedSave(); }
         // Put it back where it was: the hidden flag, and a thread only read by id back in the detail cache.
         if (s) { s.hidden = was ?? kind === 'open'; if (added) { this.sessions = this.sessions.filter(x => x !== s); if (s === detail) DETAIL.set(id, s); } }
         this.emit(); throw e;

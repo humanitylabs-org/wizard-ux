@@ -136,10 +136,11 @@ test('Chats search lists a chat in the background by its title, In the backgroun
 });
 
 // live.js MOVED: the box's chat list is a cached snapshot that lags a move; the move holds until a newer read agrees.
-function held() {
-  const ctx = { otherAgent: a => !!a && a !== 'hermes' };
+function held(store = new Map()) {
+  const localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) };
+  const ctx = { otherAgent: a => !!a && a !== 'hermes', localStorage, normalize: r => ({ id: r.id, title: r.title, updatedAt: r.updated_at }) };
   vm.createContext(ctx);
-  vm.runInContext(between(live, '  const MOVED = new Map()', '  // A title write has its own') + '\nthis.api = { MOVED, movedApply };', ctx);
+  vm.runInContext(between(live, '  const MOVED = new Map()', '  // A title write has its own') + '\nthis.api = { MOVED, movedApply, movedSave };', ctx);
   return ctx.api;
 }
 
@@ -168,4 +169,15 @@ test('an opened chat keeps its row while the box\'s list still leaves it out, un
   MOVED.set('old', { hidden: true, at: Date.now() - 11 * 60e3, row: null, agent: '' });
   movedApply([], 0);
   assert.ok(!MOVED.has('old'), 'never held past ten minutes');
+});
+
+test('a reload keeps the move: an opened chat is listed again from its title until the box lists it', () => {
+  const store = new Map(), a = held(store);
+  a.MOVED.set('meet_wiz', { hidden: false, at: Date.now(), settled: 1000, row: { id: 'meet_wiz', title: 'Meet Wiz' }, agent: '' });
+  a.MOVED.set('sent_1', { hidden: true, at: Date.now(), settled: 1000, row: null, agent: '' });
+  a.movedSave();
+  const b = held(store); // the page reloaded
+  const rows = b.movedApply([{ id: 'sent_1' }, { id: 'other' }], 2000);
+  assert.deepEqual(rows.map(r => [r.id, r.title ?? null]), [['sent_1', null], ['other', null], ['meet_wiz', 'Meet Wiz']]);
+  assert.ok(b.MOVED.get('sent_1').hidden, 'the sent one is still held hidden');
 });
