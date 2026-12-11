@@ -1,21 +1,10 @@
 'use strict';
 // Phone Chats never shows the window bar (wizard-ux issue 2814): list and open thread; desktop keeps it (MODE=desk).
 // Env as tests/qa-ai-chats-pill-bar.cjs: QA_PLAYWRIGHT, MODE=on|desk, W, H, SKIN, OUT.
-// AI chats pill bar (wizard-ux issue 2235, on for everyone since its switch wizard/ai-chats-pill-bar went; phone and desktop), in a real
-// Chromium: the whole phone shell from web/ on a fake origin (Playwright routes, no port), every write refused.
-// On: Inbox · Sent · Archived float at the bottom centred between the left edge and the new-chat button, on its row, in one opaque rounded container (plain
-// words, the selected pill flush with its left edge), the list fades under it, a tap and a sideways swipe on the list
-// both switch lists with the pill in sync, rows have no swipe (long press still opens their sheet), the title has no
-// ▾, Sent shows Working and Done, Inbox no Working section. Desktop (MODE=desk): the AI apps pane, below.
-// Show-and-tell changes (James, 2 Dec 2026): no window title bar above the list, the bar slim (centred left of the +, issue 2348),
-// Archived switches exactly like Inbox ⇄ Sent (no slide).
-// Env: QA_PLAYWRIGHT or NODE_PATH (playwright), QA_WEB (web/ folder, default ./web), MODE=on|desk, SKIN, W, H,
-// ALSO (comma-separated other switches to turn on), OUT (screenshots dir).
-const { createRequire } = require('node:module');
+// In a real Chromium: the whole phone shell from web/ on a fake origin (Playwright routes, no port), every write refused.
 const path = require('node:path'), fs = require('node:fs');
 const SRC = path.resolve(__dirname, '..');
-const pw = process.env.QA_PLAYWRIGHT || path.join(path.resolve(process.env.NODE_PATH || 'node_modules'), 'playwright');
-const { chromium } = createRequire(__filename)(pw);
+const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require(path.join(SRC, 'tools/qa-desktop-frame-fixture.cjs'));
 const MODE = process.env.MODE || 'on', W = +(process.env.W || 390), H = +(process.env.H || 844), SKIN = process.env.SKIN || 'nebula';
 const OUT = process.env.OUT || ''; if (OUT) fs.mkdirSync(OUT, { recursive: true });
