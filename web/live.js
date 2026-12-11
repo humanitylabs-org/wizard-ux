@@ -204,6 +204,35 @@
    * the thread back. Restoring an archived thread remembers when, in the key Wizard uses, so it lands in Ready. */
   const RESTORED_KEY = 'wizard.mobile.restored-threads.v1';
   const OVER = new Map(); // id -> { archived?, deferred?, restoredAt? } while a write is in flight
+  /* Open / Send to inbox, kept until the box's list agrees (humanitylabs-org/wizard-ux#2816). The box's chat list is a
+   * cached snapshot that can still list a chat just sent to the inbox (or still leave out one just opened) for a
+   * while; a list read in that time put the row back (its Undo went with it) or dropped it again. MOVED holds each
+   * move: a sent chat stays hidden until a list read that started after the move leaves it out, an opened one stays
+   * listed (its row kept) until a list read carries it. At most MOVED_MS. */
+  const MOVED = new Map(), MOVED_MS = 10 * 60e3, MOVED_KEY = 'wos.inbox-moves.v1'; // id -> { hidden, at, settled, row, agent, title }
+  // Kept on this device too, so a reload in that time keeps the move (an opened chat's row is made again from its title).
+  function movedSave() {
+    try { localStorage.setItem(MOVED_KEY, JSON.stringify(Object.fromEntries([...MOVED].map(([id, m]) => [id, { hidden: m.hidden, at: m.at, settled: m.settled || 0, agent: m.agent || '', title: m.row?.title || m.title || '' }])))); } catch (_) {}
+  }
+  try {
+    for (const [id, m] of Object.entries(JSON.parse(localStorage.getItem(MOVED_KEY) || '{}') || {}))
+      if (m && typeof m.hidden === 'boolean' && Date.now() - Number(m.at) < MOVED_MS) MOVED.set(id, { hidden: m.hidden, at: Number(m.at), settled: Number(m.settled) || 0, agent: String(m.agent || ''), title: String(m.title || ''), row: null });
+  } catch (_) {}
+  function movedApply(sessions, started) {
+    if (!MOVED.size) return sessions;
+    const ids = new Set(sessions.map(s => s.id)), now = Date.now(), was = MOVED.size;
+    for (const [id, mv] of MOVED) {
+      if (mv.agent) continue; // (a private default agent's list holds it: that list is read on its own)
+      const settled = mv.settled && started > mv.settled;
+      if (now - mv.at > MOVED_MS || (settled && (mv.hidden ? !ids.has(id) : ids.has(id)))) { MOVED.delete(id); continue; }
+      if (!mv.hidden && !ids.has(id)) {
+        if (!mv.row && mv.title && typeof normalize === 'function') mv.row = normalize({ id, title: mv.title, updated_at: new Date(mv.at).toISOString() });
+        if (mv.row) { mv.row.hidden = false; sessions = sessions.concat(mv.row); ids.add(id); }
+      }
+    }
+    if (MOVED.size !== was) movedSave();
+    return sessions;
+  }
   // A title write has its own reconciliation fence: disposition actions settle on
   // time alone, but a cached list/detail can still carry the old title after PATCH.
   const RENAMES = new Map();
@@ -249,6 +278,7 @@
       else if (!s.restoredAt || Date.parse(r) > Date.parse(s.restoredAt)) s.restoredAt = r;
     }
     const o = OVER.get(s.id); if (o) Object.assign(s, o.patch);
+    const mv = typeof MOVED !== 'undefined' && MOVED.get(s.id); if (mv && (mv.agent ? s.agent === mv.agent : !otherAgent(s.agent || ''))) s.hidden = mv.hidden; // wizard-ux#2816
     if (typeof holdApply === 'function') holdApply(s); // wizard-ux issue 2063 (tests slice applyLocal without it)
     if (typeof doneApply === 'function') doneApply(s); // wizard-ux issue 2166 (tests slice applyLocal without it)
     applyPend(s);
@@ -767,6 +797,7 @@
           window.WosModels?.reconcile(sessions);
           if (got.complete) this.fullAt = Date.now();
           else { const fresh = new Set(sessions.map(s => s.id)); sessions = sessions.concat(this.sessions.filter(s => !fresh.has(s.id) && !s.optimistic)); }
+          if (typeof movedApply === 'function') sessions = movedApply(sessions, started); // wizard-ux#2816 (tests slice apply without it)
           for (const s of sessions) {
             const d = deferred[seenKeyOf(s)];
             delete s.deferred; delete s.deferredAt; delete s.restoredAt;
@@ -1313,9 +1344,12 @@
         if (!s && opts.title) s = normalize({ id, title: opts.title, updated_at: opts.at ? new Date(opts.at).toISOString() : new Date().toISOString(), hidden: false });
         if (s) { s.hidden = false; if (!this.sessions.includes(s)) { this.sessions.unshift(s); if (s === detail) DETAIL.delete(id); added = true; } }
       } else if (s) s.hidden = true;
+      const mv = { hidden: kind === 'send', at: Date.now(), row: s, agent: priv && owner === priv ? priv : '' }, held = typeof MOVED !== 'undefined' ? MOVED : null; // (tests slice this without it)
+      held?.set(id, mv);
       this.emit();
-      try { return await this.agentInbox.move(kind, id, opts); }
+      try { const out = await this.agentInbox.move(kind, id, opts); mv.settled = Date.now(); if (held) movedSave(); return out; }
       catch (e) {
+        if (held?.get(id) === mv) { held.delete(id); movedSave(); }
         // Put it back where it was: the hidden flag, and a thread only read by id back in the detail cache.
         if (s) { s.hidden = was ?? kind === 'open'; if (added) { this.sessions = this.sessions.filter(x => x !== s); if (s === detail) DETAIL.set(id, s); } }
         this.emit(); throw e;

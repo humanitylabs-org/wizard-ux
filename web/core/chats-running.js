@@ -5,7 +5,7 @@
  * by both shells. The body below keeps chats.js's indentation so `git log -L` and patches port over. */
 window.WizCore = window.WizCore || {};
 window.WizCore.chatsParts = window.WizCore.chatsParts || {};
-window.WizCore.chatsParts.running = function ({ ago, ch, CH, chanStore, clip, esc, H, KIT, LIVE, paintListsNow, PIN, renderThreadNow, rerenderList, STI, storeAgent, toast, W, winAgent }) {
+window.WizCore.chatsParts.running = function ({ actUndo, ago, ch, CH, chanStore, clip, esc, H, KIT, LIVE, paintListsNow, PIN, renderThreadNow, rerenderList, STI, storeAgent, toast, undoPlace, W, winAgent }) {
   /* Running view (wizard-ux issue 1569). A task the owner hands off (the orb's
    * dump) works in a hidden worker thread that never lists in Chats, Activity or the unread counts; the box's agent inbox
    * (LIVE.agentInbox: GET /wizard/v1/agent-inbox?state=running,stale) says what is still running. The main Chats list
@@ -102,17 +102,42 @@ window.WizCore.chatsParts.running = function ({ ago, ch, CH, chanStore, clip, es
     paintListsNow();
     for (const x of Object.keys(CH)) { const ww = H.win(x); if (ww && ww.thread === id) renderThreadNow(ww); }
   }
+  // Send to inbox can be taken back (humanitylabs-org/wizard-ux#2816): like Archive, an Undo for about five seconds
+  // (core/chats-undo.js, in the row's own slot while it is on screen). Undo waits for the send to land, then opens it.
+  // (place: the row's slot, read before the move drops the row)
+  const sendUndo = (id, opts, moving, place) => {
+    if (typeof actUndo !== 'function') return false;
+    // (its agent read now, while the row is still known: the private default agent's chat opens back in that agent)
+    const p = inboxPrivate(), row = (LIVE.sessions || []).find(x => x.id === id), agent = opts.agent || (p && row && LIVE.ownerOf?.(row) === p ? p : '');
+    const back = { title: opts.title || '', ...(agent ? { agent } : {}) };
+    return actUndo('Sent to the inbox', () => { void moving.then(() => inboxMove('open', id, back), () => {}); }, { place, title: opts.title || '' });
+  };
   async function inboxMove(kind, id, opts = {}) {
+    const place = kind === 'send' && typeof undoPlace === 'function' ? undoPlace(`[data-chopen="${globalThis.CSS?.escape ? CSS.escape(id) : id}"]`) : null;
     try {
       const moving = LIVE.inboxMove(kind, id, opts);
+      const undo = kind === 'send' && sendUndo(id, opts, moving, place);
       inboxRepaint(id); // the row moved on this frame (LIVE.inboxMove's first step)
       await moving;
-      toast(kind === 'open' ? '✓' : '↧', kind === 'open' ? 'In Chats now' : 'Sent to the inbox · it finishes in the background', 2200);
+      if (!undo) toast(kind === 'open' ? '✓' : '↧', kind === 'open' ? 'In Chats now' : 'Sent to the inbox · it finishes in the background', 2200);
     } catch (e) {
       toast('!', e?.status === 409 ? (kind === 'send' ? 'This chat stays in Chats' : 'Couldn’t move it') : 'Couldn’t move it · try again', 3200);
     }
     inboxRepaint(id);
   }
+  /* Chats search finds a chat in the background (humanitylabs-org/wizard-ux#2816): a chat sent to the inbox (or a worker
+   * thread) is hidden on the box, so the list never holds it, and a finished one waits only in a sweep. While the main
+   * list searches, the box's hidden threads (LIVE.agentInbox.background) whose title matches list under the hits, marked
+   * In the background, with the same Open as a hidden thread's header; a tap on the row reads it by id. */
+  function inboxSearchHtml(w, n, seen) {
+    if (!n || !runningOn(w) || typeof LIVE.agentInbox.background !== 'function') return '';
+    const rel = window.WizCore.chatSearch?.relevance, p = inboxPrivate();
+    const rows = LIVE.agentInbox.background(p || 'hermes').filter(x => !seen?.has?.(x.thread) && !inboxListed(x.thread) && (rel ? rel({ title: x.title }, n).coverage : String(x.title).toLowerCase().includes(n)));
+    return rows.slice(0, 20).map(x => `<div class="ch-row-wrap ch-bg-hit" data-morph-key="bg:${esc(x.thread)}"><button type="button" data-part="thread-row" class="ch-row ch-run-row" data-chrunopen="${esc(x.thread)}" title="Open thread"><span class="emo sti deferred" aria-hidden="true">${INBOX_SVG}</span>
+      <span class="bd"><span class="tp"><b>${esc(x.title || 'Background task')}</b><time>${esc(x.updatedAt ? ago(x.updatedAt) : '')}</time></span><span class="ch-run-pv"><em class="att">In the background</em>${x.update ? ' · ' + esc(clip(x.update, 140)) : ''}</span></span></button><button type="button" class="ch-inbox-open" data-chinboxopen="${esc(x.thread)}"${p && x.agent === p ? ` data-agent="${esc(p)}"` : ''} data-title="${esc(x.title || '')}" aria-label="Open in Chats: ${esc(x.title || 'Background task')}" title="Move it into the chat list">Open</button></div>`).join('');
+  }
+  // core/chats-listpaint.js reads it here (that renderer is also run cut out of its file by tests).
+  window.WizCore.chatsInbox = Object.assign(window.WizCore.chatsInbox || {}, { searchHtml: inboxSearchHtml });
   /* Signal sweep card (wizard-ux issue 1586, box half wizard-agent-service issue 550). The Service adds
    * the card as the last row of today's Daily thread (display_kind agent_sweep); Chats draws it
    * with the run-control buttons instead of its markdown copy: one button per answer token on each Waiting item (a tap
