@@ -88,8 +88,10 @@
     const id = tag || (typeof it.from === 'string' && APPID.test(it.from) ? it.from : '');
     return appInstalled(id) || (id && id !== 'notifications' && id !== 'wizard' && own(id) !== undefined) ? id : '';
   }
-  // An app this device's list does not name yet still reads as a name ('messenger' -> 'Messenger').
-  const fromNameOf = id => { const n = appName(id); return n === id ? id.charAt(0).toUpperCase() + id.slice(1).replace(/-/g, ' ') : n; };
+  // An app this device's list does not name yet still reads as a name: the launcher's display name when it has one
+  // ('messenger' -> 'Messages', wizard-messenger#742), else the id capitalised ('wizard-mail' -> 'Wizard mail').
+  const launcherName = id => { try { const d = window.WizLauncher?.displayName?.({ id, name: id }); return typeof d === 'string' && d && d !== id ? d : ''; } catch (_) { return ''; } };
+  const fromNameOf = id => { const n = appName(id); return n === id ? launcherName(id) || id.charAt(0).toUpperCase() + id.slice(1).replace(/-/g, ' ') : n; };
   const LV = { notes: [], snapshot: null, seen: new Set(), sync: { at: 0, pending: {}, busy: false } };
   const unreadNote = i => !i.read && !i.archived && !LV.seen.has(i.id);
   const sourceOfNote = it => { const k = sysKind(it); return k && !needsYou(it) ? 'system:' + k.kind : 'notifications'; };

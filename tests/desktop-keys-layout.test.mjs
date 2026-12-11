@@ -420,7 +420,7 @@ test('keys refresh: ⌥M opens the phone bar\'s Messenger slot app; ⌥I the cha
   const run = ctx => { const calls = []; runRecording(`${helper}\nthis.messengerKey = messengerKey;`, { calls, MOD: '⌥', log() {}, ...ctx }).messengerKey(); return calls; };
   assert.deepEqual(run({ slotApp: () => ({ id: 'messenger' }) }).map(c => c[0]), ['openApp']);
   const none = run({ slotApp: () => null });
-  assert.deepEqual(none.map(c => c[0]), ['toast']); assert.match(none[0][2], /Install Messenger to use ⌥M/);
+  assert.deepEqual(none.map(c => c[0]), ['toast']); assert.match(none[0][2], /Install Messages to use ⌥M/);
 });
 
 test('keys refresh: ⌥[ ] step this desk\'s windows by screen position; Home has none', () => {
