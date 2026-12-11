@@ -75,9 +75,12 @@ window.WizCore.chatsParts.ready = function ({ actNeeds, actUnread, CH, chanAt, e
       if (mainRow(s) && !s.hidden && !s.archived && inboxIds().has(sid)) STAY.set(wid, { id: sid, at: chanAt(s) || 0 });
     } catch (_) {}
   }
+  // Smart inbox on (humanitylabs-org/wizard-ux#2818, James's rule from issues 1990 / 2123): a chat he replies to leaves
+  // Inbox at once and waits in Sent › Working, so the open chat is not held there; only the onboarding Meet chat is.
+  const smartOn = () => { try { return !!window.WizChatsListModel?.smartInboxOn?.(document.documentElement.dataset.tweaks); } catch (_) { return false; } };
   function chatStay(s) {
     if (!s || typeof s.id !== 'string' || !mainRow(s)) return false;
-    for (const [wid, h] of STAY) {
+    if (!smartOn()) for (const [wid, h] of STAY) {
       if (!W[wid]) { STAY.delete(wid); continue; }   // Chats closed: it takes its normal place
       if (h.id === s.id) return s.archived || (window.WizChatsListModel?.deferred ? window.WizChatsListModel.deferred(s) : s.deferred) ? false : h.at || true;   // (the effective snooze: a reply wakes it)
     }
