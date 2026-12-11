@@ -233,8 +233,9 @@ const activitySortOf = o => o === 'oldest' || o === 'priority' ? o : 'newest';
 // One marker per row, the same three meanings everywhere: working (spinner), needs (amber) and new (green); amber wins.
 const activityMark = ({ working, needs, unread }) => working ? 'working' : needs ? 'needs' : unread ? 'new' : '';
 const msOf = v => typeof v === 'number' ? v : Date.parse(v ?? '') || 0;
-/** Rows in the view's order. at(r) and needs(r) read a row (raw session or projected row); ties by id. */
-function activitySort(rows, order, { at = r => msOf(r?.at), needs = r => r?.mark === 'needs' } = {}) {
+/** Rows in the view's order. at(r) and needs(r) read a row (raw session or projected row); ties by id. A projected row's
+ * stayAt (the open chat staying put, activityList) is its place in the list; its at stays the time it shows. */
+function activitySort(rows, order, { at = r => msOf(r?.stayAt ?? r?.at), needs = r => r?.mark === 'needs' } = {}) {
   const o = activitySortOf(order), id = r => String(r?.id ?? '');
   const t = (a, b) => (o === 'oldest' ? at(a) - at(b) : at(b) - at(a)) || (id(a) < id(b) ? -1 : id(a) > id(b) ? 1 : 0);
   return (rows || []).slice().sort(o === 'priority' ? (a, b) => Number(!!needs(b)) - Number(!!needs(a)) || t(a, b) : t);
@@ -643,9 +644,11 @@ function activityList(groups, facts, opts = {}) {
   const stay = opts.stay ?? (c.inboxStay?.() || null), runs = new Set((groups?.working || []).map(s => s?.id));
   const g = activityGroups(groups, { needs, unread, at }, { ...opts, inbox: opts.inbox ?? (c.inboxRows?.() || null), place, stay }); if (!g) return null;
   // Smart inbox (wizard-ux issue 1883): a failed thread in Inbox says why in one line (the shell's failWhy, else retry).
+  // The open chat's frozen place rides on its row (stayAt), so a later sort of these rows (the AI apps sidebar) keeps it.
+  const held = s => { const k = stay?.(s); return typeof k === 'number' && k > 0 ? { stayAt: k } : {}; };
   const why = s => place?.smart && inboxFailed(s) ? { failWhy: c.failWhy?.(s) || 'Didn’t finish · open it to retry' } : {};
   const rows = (list, kind) => list.slice(0, 200).map(s => ({ ...sessionRow(s, kind, facts), mark: activityMark({ working: kind === 'working' || (kind === 'ready' && runs.has(s.id) && !!stay?.(s)), needs: needs(s), unread: unread(s) }),
-    ...(c.activityDraft?.(s) ? { draft: true } : {}), ...(kind === 'ready' ? why(s) : {}) })); // a saved, unsent draft (wizard-ux issue 1445, on for everyone since 1604)
+    ...(c.activityDraft?.(s) ? { draft: true } : {}), ...(kind === 'ready' ? { ...why(s), ...held(s) } : {}) })); // a saved, unsent draft (wizard-ux issue 1445, on for everyone since 1604)
   return splitSaved({ working: rows(g.working, 'working'), ready: rows(g.ready, 'ready'), recent: rows(g.recent, 'ready'), older: g.older,
     snoozed: rows(g.snoozed, 'snoozed'), archive: rows(g.archive, 'archive') });
 }

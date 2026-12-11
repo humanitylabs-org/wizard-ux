@@ -112,3 +112,12 @@ test('shell: a woken snooze (he wrote after snoozing) stays held; a live snooze 
   main[1].lastUserAt = new Date(NOW - 4 * H).toISOString();
   assert.equal(C.chatStay(main[1]), false, 'snoozed: lets go');
 });
+
+test('activityList: the held row carries its place (stayAt), so a later activitySort (AI apps sidebar) keeps it', () => {
+  const live = { cardAt: s => new Date(s.at).toISOString(), isNew: () => false };
+  const chats = { threadActions: () => [], inboxStay: () => s => s.id === 'b' ? NOW - 2 * H : false, inboxPlace: () => ({ sent: SENT(), smart: false }), inboxRows: () => inbox };
+  const l = M.activityList(groups(ROWS()), { live, chats });
+  const b = l.ready.find(r => r.id === 'b');
+  assert.equal(b.stayAt, NOW - 2 * H); assert.equal(b.mark, 'working');
+  assert.deepEqual(J(M.activitySort(l.ready, 'newest').map(r => r.id)), ['a', 'b', 'c'], 'no jump to the top in a re-sort');
+});
