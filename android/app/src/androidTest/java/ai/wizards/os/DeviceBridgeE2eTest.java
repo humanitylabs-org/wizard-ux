@@ -79,6 +79,11 @@ public class DeviceBridgeE2eTest {
         try (Fixture fixture = new Fixture()) { FirstRunScenario.run(fixture.origin()); }
     }
 
+    /** wizard-ux#2801: a voice note still sending keeps WizardOS awake with the screen off until it is sent. */
+    @Test public void voiceNoteStillSendingKeepsTheAppAwakeWithTheScreenOff() throws Exception {
+        SendHoldScenario.run();
+    }
+
     @Test public void genericPackagesAndLegacyCompatibility() throws Exception {
         Context c = InstrumentationRegistry.getInstrumentation().getTargetContext();
         UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());

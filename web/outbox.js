@@ -87,7 +87,19 @@
   const unconfirmed = 'Could not confirm steering · original kept. Not retried: the run may already have received it.';
   let db = null, opening = null, ready = null, recovered = false, timer = 0;
   const now = () => Date.now();
-  const emit = () => { for (const fn of listeners) try { fn(api); } catch (e) { console.error(e); } paintNotice(); };
+  const emit = () => { holdSend(); for (const fn of listeners) try { fn(api); } catch (e) { console.error(e); } paintNotice(); };
+  /* A message on its way keeps the Android app awake (wizard-ux issue 2801: a voice note sat unsent for 26 minutes
+   * after the phone locked; the upload reached the box, the transcription and the run waited for Wizard to be opened
+   * again). The app shows "Sending to Wizard…" and keeps this page running until it says nothing is left to send. */
+  const ON_ITS_WAY = new Set(['preparing', 'queued', 'waiting', 'transcribing', 'sending', 'processing']);
+  let sendHeld = false;
+  function holdSend() {
+    const d = window.WizardOSDevice;
+    if (typeof d?.sendHold !== 'function') return;
+    const on = [...items.values()].some(it => !it.compact && it.kind !== 'dictation' && ON_ITS_WAY.has(it.state));
+    if (on === sendHeld) return;
+    try { d.sendHold(on); sendHeld = on; } catch (_) { /* an older app: nothing to hold */ }
+  }
 
   function open() {
     if (db) return Promise.resolve(db);
