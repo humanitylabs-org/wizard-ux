@@ -65,8 +65,8 @@ test('activityList marks the staying chat with the working spinner, in the Inbox
 
 // The real shell hold (core/chats-ready.js chatStayOpen / chatStay) over a fake box: main and a routed agent share the
 // thread id 'b' (live.js sessionFor); only main's row is held, and closing the Chats window (or a hosted layer) lets go.
-function shellBox() {
-  const ctx = { console, Date, Map, Set, structuredClone, document: { documentElement: { dataset: { tweaks: '', shell: 'desktop' } }, addEventListener() {} }, localStorage: { getItem: () => null, setItem() {} } };
+function shellBox(tweaks = '') {
+  const ctx = { console, Date, Map, Set, structuredClone, document: { documentElement: { dataset: { tweaks, shell: 'desktop' } }, addEventListener() {} }, localStorage: { getItem: () => null, setItem() {} } };
   ctx.window = ctx; ctx.globalThis = ctx; ctx.addEventListener = () => {}; ctx.WizCore = { chatsParts: {} };
   modelContext(ctx);
   vm.runInContext(readFileSync(new URL('../web/core/chats-ready.js', import.meta.url), 'utf8'), ctx);
@@ -76,7 +76,7 @@ function shellBox() {
     sentLog: { state: () => ({ ok: true, rows: [{ id: 'sent_b', thread: 'b', state: 'running', at: NOW }] }), fresh() {}, read: async () => ({}) } };
   const W = { win1: { id: 'win1' } };
   ctx.WizCore.chatsParts.ready({ actNeeds: needs, actUnread: unread, CH: {}, chanAt: x => x.at, elOf: () => null, H: { root: () => ({ querySelectorAll: () => [] }) }, LIST_PLACE_KEY: 'k', LIST_PLACE_TTL: 1, listPlace: () => null, listSig: () => '', LIVE, W });
-  return { C: ctx.WizCore, main, routed, W };
+  return { C: ctx.WizCore, main, routed, W, ctx };
 }
 
 test('shell: opening the main chat holds main\'s row only, never the routed agent\'s chat with the same id', () => {
@@ -120,4 +120,43 @@ test('activityList: the held row carries its place (stayAt), so a later activity
   const b = l.ready.find(r => r.id === 'b');
   assert.equal(b.stayAt, NOW - 2 * H); assert.equal(b.mark, 'working');
   assert.deepEqual(J(M.activitySort(l.ready, 'newest').map(r => r.id)), ['a', 'b', 'c'], 'no jump to the top in a re-sort');
+});
+
+// Smart inbox on (humanitylabs-org/wizard-ux#2818, regression from #2803): a thread he replies to from Inbox leaves Inbox
+// at once for Sent › Working (James's rule, issues 1990 / 2123). The open chat is not held; the onboarding Meet chat is.
+test('shell, Smart inbox on: the open chat is not held, so the running reply leaves Inbox and its ids (Sent lists it)', () => {
+  const { C, main } = shellBox('wizard/smart-inbox');
+  // b is in Inbox when he opens it (a check, like a and c), then he replies and it runs
+  Object.assign(main[1], CHECK, { status: 'completed', at: NOW - 2 * H }); assert.ok(C.inboxIds().has('b'), 'b was in Inbox'); C.chatStayOpen('win1', 'b', '');
+  main[1].status = 'running'; main[1].at = NOW;
+  assert.equal(C.chatStay(main[1]), false, 'no hold with Smart inbox on');
+  const g = M.activityGroups(groups(main), facts, { inbox, place: { sent: SENT(), smart: true }, stay: C.chatStay });
+  assert.ok(!g.ready.some(s => s.id === 'b'), 'b is not an Inbox row while it runs');
+  assert.ok(!C.inboxIds().has('b'), 'nor in the Inbox ids Sent and the count read');
+  assert.ok(C.inboxIds().has('a') && C.inboxIds().has('c'), 'the others stay');
+});
+
+test('shell, Smart inbox on: main versus a routed agent sharing the id: neither is held, opened from either window', () => {
+  for (const agent of ['', 'scout']) {
+    const { C, main, routed } = shellBox('wizard/smart-inbox');
+    Object.assign(main[1], CHECK, { status: 'completed', at: NOW - 2 * H }); C.chatStayOpen('win1', 'b', agent);
+    main[1].status = 'running'; main[1].at = NOW;
+    assert.equal(C.chatStay(main[1]), false, `main b not held (opened from ${agent || 'main'})`);
+    assert.equal(C.chatStay(routed), false, `routed b not held (opened from ${agent || 'main'})`);
+    assert.ok(!C.inboxIds().has('b'), 'main b left Inbox while it runs');
+  }
+});
+
+test('shell, Smart inbox on: the onboarding Meet chat keeps its hold', () => {
+  const { C, main, ctx } = shellBox('wizard/smart-inbox');
+  ctx.WosChatOnboarding = { listsChat: id => id === 'b' };
+  assert.equal(C.chatStay(main[1]), true);
+});
+
+test('shell, Smart inbox off: the #2803 hold is unchanged', () => {
+  const { C, main } = shellBox('');
+  main[1].status = 'completed'; main[1].at = NOW - 2 * H; C.chatStayOpen('win1', 'b', '');
+  main[1].status = 'running'; main[1].at = NOW;
+  assert.equal(C.chatStay(main[1]), NOW - 2 * H);
+  assert.ok(C.inboxIds().has('b'));
 });
