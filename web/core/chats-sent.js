@@ -331,9 +331,11 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   let stAgent = ''; // (an agent's list, humanitylabs-org/wizard-ux#2786: sentBody sets it, Sent shows only that agent's chats)
   // A Sent group's agent: its loaded row's own agent, else the agent its sends went to ('' = the main agent).
   const stAgentOf = g => g.session ? rowAgent(g.session) : (g.agent || AGS?.()?.defaultId?.() || 'hermes');
+  // The groups an app's or an agent's list keeps ('' = every group).
+  const stPick = (groups, app, ag) => groups.filter(g => (!app || (!!g.thread && window.WosAppChats?.appOf(g.thread) === app)) && (!ag || stAgentOf(g) === ag));
   function stBody(st) {
     const app = typeof stApp !== 'undefined' && stApp, ag = typeof stAgent !== 'undefined' && stAgent;
-    const groups = stGroups(st).filter(g => (!app || (!!g.thread && window.WosAppChats?.appOf(g.thread) === app)) && (!ag || stAgentOf(g) === ag));
+    const groups = app || ag ? stPick(stGroups(st), app, ag) : stGroups(st);
     // (the Working pill, wizard-os issue 1341: only what is still being worked on)
     if (typeof stWorkOnly !== 'undefined' && stWorkOnly) { const wk = groups.filter(g => g.working); return wk.length ? `<section class="ch-sec ch-act ch-ib ch-sr ch-st open" data-sec="sentWorking"><div class="ch-sec-b">${wk.map(stRow).join('')}</div></section>` : '<div class="ch-empty">Nothing is being worked on right now. What you sent that is done is in Sent.</div>'; }
     const more = '<button type="button" class="ch-more" data-chsentmore>Show older</button>';
@@ -399,6 +401,18 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     if (st.gone) return '<div class="ch-empty">Your Wizard keeps no Sent log yet.</div>';
     stWorkOnly = topTabs.working(w); stApp = ch(w.id).appList || ''; stAgent = agentOpen(w)?.agent || '';
     try { return stBody(st); } finally { stWorkOnly = false; stApp = ''; stAgent = ''; }
+  }
+  /* Working at the bottom of Inbox (humanitylabs-org/wizard-ux#2799, switch wizard/working-in-inbox, off by default; Miguel:
+   * "the ability to put the working category inside of inbox at the bottom... not default"). The rows Sent draws under
+   * Working for this list (the same groups, the same app or agent filter, the same rows with the arc), for Inbox to draw
+   * as its last section (core/chats-inboxrows.js workTail). [] when the switch is off or Sent can't say (no Sent log). */
+  const WORK_TAIL = 'wizard/working-in-inbox';
+  function sentWorkRows(w) {
+    try {
+      if (!(document.documentElement.dataset.tweaks || '').split(' ').includes(WORK_TAIL)) return [];
+      const st = LIVE.sentLog?.state?.(); if (!st?.ok || st.gone || !sentTabsOn(w)) return [];
+      return stPick(stGroups(st), ch(w.id).appList || '', agentOpen(w)?.agent || '').filter(g => g.working).map(stRow);
+    } catch (_) { return []; }
   }
   function sentGo(w, tab) {
     if (!w) return false;
@@ -606,5 +620,5 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     return !!openChannel(w, id);
   }
   const switcher = { on: csOn, view: csView, views: csViews, go: csGo, feedTitle: csFeedTitle };
-  return { sentBack, sentBar, sentBody, sentClick, sentOpen, sentSends, sentSheet, sentTabsOn, switcher, titleBar, titleBarTab, topTabs };
+  return { sentBack, sentBar, sentBody, sentClick, sentOpen, sentSends, sentSheet, sentTabsOn, sentWorkRows, switcher, titleBar, titleBarTab, topTabs };
 };

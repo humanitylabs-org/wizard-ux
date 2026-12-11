@@ -110,7 +110,7 @@ window.WizCore.tagIcons = (() => {
   return Object.freeze({ icon, name, tint, danger, TINTS, emoji: Object.freeze(Object.keys(TI_EMOJI)) });
 })();
 window.WizCore.chatsParts = window.WizCore.chatsParts || {};
-window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agentName, agentRec, ago, attOf, chanAt, chanFace, chanStore, chatVars, ch, clip, closeRowSheet, draftTag, elOf, esc, inChannel, isWorking, LIVE, noteAt, noteIcon, notePlain, noteSrcName, PIN, renderChatList, rowAgent, sentTabsOn, spacesOf, toast, W, winAgent }) {
+window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agentName, agentRec, ago, attOf, chanAt, chanFace, chanStore, chatVars, ch, clip, closeRowSheet, draftTag, elOf, esc, inChannel, isWorking, LIVE, noteAt, noteIcon, notePlain, noteSrcName, PIN, renderChatList, rowAgent, sentTabsOn, sentWorkRows, spacesOf, toast, W, winAgent }) {
   // Sent's thread rows (wizard-ux issues 1880, 1883) are the same rows (archive by swipe or hold, issue 2225).
   const ibModel = () => window.WizChatsListModel;
   const ibQuiet = s => !!LIVE.quietReply?.(s);
@@ -447,6 +447,16 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
     if (typeof sentTabsOn !== 'function') return false;
     try { const st = LIVE.sentLog?.state?.(); return !!(st?.ok && !st.gone && sentTabsOn(w)); } catch (_) { return false; }
   }
+  /* Working at the bottom of Inbox (humanitylabs-org/wizard-ux#2799, switch wizard/working-in-inbox, off by default): where
+   * Working left Inbox for Sent (workInSent), Inbox ends with a "Working N" section of Sent's own working rows
+   * (core/chats-sent.js sentWorkRows), after its items and before the Snoozed and Archived folds. A chat that finishes
+   * leaves it on the next paint and comes up into Inbox by today's rules. Inbox's count leaves it out. Off: ''. */
+  function workTail(w) {
+    const rows = workInSent(w) && typeof sentWorkRows === 'function' ? (sentWorkRows(w) || []).filter(Boolean) : [];
+    if (!rows.length) return '';
+    const open = chatVars.secOpen?.inboxWorking !== false;
+    return `<section class="ch-sec ch-act ch-ib ch-sr ch-st ch-ib-work${open ? ' open' : ''}" data-sec="inboxWorking"><button class="ch-sec-h" data-sectoggle="inboxWorking" aria-expanded="${open}"><span>Working</span><small>${rows.length}</small><i aria-hidden="true"></i></button>${open ? `<div class="ch-sec-b">${rows.join('')}</div>` : ''}</section>`;
+  }
   /* Attention triage (wizard-ux issue 2195, switch wizard/attention-triage, off by default, independent of Smart inbox;
    * James, 30 Nov 2026: "Just opening my phone and having the 3 most important things that need me, continuously
    * triaged"). The box ranks what waits on him (core/chats-attention.js reads it); Inbox shows the top 3 of that one
@@ -521,13 +531,15 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
       : '<div class="ch-empty ch-ib-empty"><b>Nothing needs you</b><span>Replies and asks land here. What you sent is in Sent.</span></div>';
     const archived = noArchive ? [] : g.archive;
     const readyInner = () => page('ready', inbox);
+    // (Working at the bottom of Inbox, humanitylabs-org/wizard-ux#2799: '' while its switch is off)
+    const tail = workTail(w);
     if (att) return (work.length ? sec('working', 'Working', work.length, () => work.map(s => ibThreadRow(s, 0)).join(''), chatVars.secOpen.working !== false, false) : '')
-      + (att.list.length || att.feed.length ? sec('ready', 'Inbox', inboxN, () => (att.list.length ? '' : empty) + attBody(c, att, row), chatVars.secOpen.ready !== false) : drafts ? '' : empty)
+      + (att.list.length || att.feed.length ? sec('ready', 'Inbox', inboxN, () => (att.list.length ? '' : empty) + attBody(c, att, row), chatVars.secOpen.ready !== false) : drafts ? '' : empty) + tail
       + (snoozed.length ? sec('snoozed', 'Snoozed', snoozed.length, () => page('snoozed', snoozed), !!chatVars.secOpen.snoozed) : '')
       + (archived.length ? sec('archived', 'Archived', archived.length, () => archived.slice(0, 200).map(s => ibThreadRow(s, 0)).join(''), !!chatVars.secOpen.archived) : '');
-    if (!work.length && !inbox.length && !snoozed.length && !archived.length) return drafts ? '' : empty;
+    if (!work.length && !inbox.length && !snoozed.length && !archived.length) return (drafts ? '' : empty) + tail;
     return (work.length ? sec('working', 'Working', work.length, () => work.map(s => ibThreadRow(s, 0)).join(''), chatVars.secOpen.working !== false, false) : '')
-      + (inbox.length ? sec('ready', 'Inbox', inboxN, readyInner, chatVars.secOpen.ready !== false) : drafts ? '' : empty)
+      + (inbox.length ? sec('ready', 'Inbox', inboxN, readyInner, chatVars.secOpen.ready !== false) : drafts ? '' : empty) + tail
       + (snoozed.length ? sec('snoozed', 'Snoozed', snoozed.length, () => page('snoozed', snoozed), !!chatVars.secOpen.snoozed) : '')
       + (archived.length ? sec('archived', 'Archived', archived.length, () => archived.slice(0, 200).map(s => ibThreadRow(s, 0)).join(''), !!chatVars.secOpen.archived) : '');
   }
