@@ -65,6 +65,21 @@ public class RecorderService extends Service {
     private NoteRecorder.Take rec;
     private static NoteRecorder.Reservation reservation;
     private String holding; // a stopped take the app is still sending
+    // wizard-ux issue 2801: the hold lasts until the page says nothing is on its way any more (sendHold), not only
+    // until it has the take saved (recDone); SendHold decides. A CPU wake lock keeps it going with the screen off.
+    private static volatile boolean sending;
+    private long heldAt, safeAt;
+    private boolean safe;
+    private PowerManager.WakeLock sendCpu;
+    private final Runnable check = new Runnable() {
+        @Override public void run() {
+            main.removeCallbacks(this);
+            if (holding == null || activeId != null) return;
+            long t = SystemClock.elapsedRealtime();
+            if (SendHold.keep(t - heldAt, safe, t - safeAt, sending)) main.postDelayed(this, SendHold.TICK_MS);
+            else release();
+        }
+    };
     private Thread canned; // debug builds only: the emulator has no microphone
     private volatile boolean cannedRun;
     private PowerManager.WakeLock cpu;
@@ -79,6 +94,7 @@ public class RecorderService extends Service {
     /* ------------------------------------------------------------------ API for the bridge */
 
     public static void setListener(Listener l) { listener = l; }
+    public static Listener listener() { return listener; }
     public static String active() { return activeId; }
     public static int level() { return level; }
     public static boolean isPaused() { return paused; }
@@ -199,6 +215,7 @@ public class RecorderService extends Service {
         switch (a) {
             case ACTION_START:
                 holding = null;
+                dropSendCpu();
                 main.removeCallbacksAndMessages(null);
                 if (!foreground()) { finishTake("failed", "fgs"); return START_NOT_STICKY; }
                 begin(id);
@@ -363,26 +380,58 @@ public class RecorderService extends Service {
             // The app takes it from here (transcribe, outbox). Stay in the foreground until it says it has the take
             // safe (recDone), so a screen that is off or an app in the background can't freeze the send half-way.
             holding = id;
+            heldAt = SystemClock.elapsedRealtime(); safe = false;
             getSystemService(NotificationManager.class).notify(N_RECORDING, sending());
-            main.postDelayed(() -> { if (activeId == null) release(); }, 120_000);
+            dropSendCpu();
+            try {
+                sendCpu = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "WizardOS:sending");
+                sendCpu.acquire(SendHold.MAX_MS);
+            } catch (RuntimeException e) { Log.w(TAG, "sending wake lock: " + e); }
+            main.postDelayed(check, SendHold.TICK_MS);
             return;
         }
         release();
     }
 
     private void release() {
+        boolean held = holding != null;
         holding = null;
+        dropSendCpu();
         main.removeCallbacksAndMessages(null);
         stopForeground(STOP_FOREGROUND_REMOVE);
         stopSelf();
+        if (held) MainActivity.sendHoldEnded();
     }
 
-    /** The app has the take safe (in the outbox, or handled): end the "Sending" hold. */
+    private void dropSendCpu() {
+        if (sendCpu != null && sendCpu.isHeld()) try { sendCpu.release(); } catch (RuntimeException ignored) { }
+        sendCpu = null;
+    }
+
+    /** The app has the take safe (in the outbox, or handled); the "Sending" hold ends once nothing is on its way. */
     public static void done(String id) {
         new Handler(Looper.getMainLooper()).post(() -> {
             RecorderService s = live;
-            if (s != null && id != null && id.equals(s.holding) && activeId == null) s.release();
+            if (s != null && id != null && id.equals(s.holding) && activeId == null) {
+                if (!s.safe) { s.safe = true; s.safeAt = SystemClock.elapsedRealtime(); }
+                s.check.run();
+            }
         });
+    }
+
+    /** The page: a message is still on its way (true), or nothing is left to send (false). wizard-ux issue 2801. */
+    public static void sendHold(boolean on) {
+        sending = on;
+        new Handler(Looper.getMainLooper()).post(() -> {
+            RecorderService s = live;
+            if (s != null && s.holding != null) s.check.run();
+        });
+    }
+
+    /** True while a stopped take's send keeps WizardOS awake: the page must keep running in the background. */
+    public static boolean holdingSend() {
+        RecorderService s = live;
+        return s != null && s.holding != null;
     }
 
     private Notification sending() {
@@ -406,6 +455,8 @@ public class RecorderService extends Service {
     public void onTaskRemoved(Intent rootIntent) {
         // James swiped WizardOS away mid-take: the recording keeps going (it is his, and the notification has
         // Stop and Send). Nothing to do here; the service is foreground and outlives the task.
+        // After the take, the page that was sending it is gone: its saved copy sends when WizardOS opens again.
+        if (holding != null && activeId == null) { sending = false; check.run(); }
         super.onTaskRemoved(rootIntent);
     }
 

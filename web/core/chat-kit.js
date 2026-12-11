@@ -406,6 +406,22 @@
     if (SAFE_HREF.test(href) || HOME_PATH.test(href)) return `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${inner}</a>`;
     return `<span class="badlink">${inner}</span>`;
   }
+  // A bare path on this Wizard in plain text ("Here's the chat: /messenger/.", ux#2793) links only when its first folder
+  // is an installed app's folder or a known Wizard page, so /home/oscar/x, /etc/hosts or /usr/bin stay plain text.
+  const BARE_PATH = /(^|[^A-Za-z0-9/.:@=&%+~\\-])(\/[a-z0-9][a-z0-9-]{0,63}\/(?:[^\s<>"'`*\u0001\u0002]*[^\s<>"'`*~.,;:!?)\]’”\u0001\u0002])?)/g;
+  const WIZARD_DIRS = ['/wizard-os-home/'];
+  function appDirs() {
+    const dirs = new Set(WIZARD_DIRS);
+    let list = [];
+    try { const C = window.WizCore; if (typeof C?.apps === 'function') list = ['mobile', 'desktop'].flatMap(k => C.apps(k)?.APPS || []); } catch (_) { list = []; }
+    for (const a of list) {
+      if (!a || a.kind === 'native' || typeof a.url !== 'string') continue;
+      let u; try { u = new URL(a.url, location.href); } catch (_) { continue; }
+      const m = u.origin === location.origin && u.pathname.match(/^\/[a-z0-9][a-z0-9-]{0,63}\//);
+      if (m) dirs.add(m[0]);
+    }
+    return dirs;
+  }
   function inline(src, noLinks) {
     const ph = []; const put = h => `\u0001${ph.push(h) - 1}\u0002`;
     let s = String(src);
@@ -431,6 +447,16 @@
         return pre + put(linkHtml(u, esc(u))) + tail;
       });
       s = s.replace(SESSION_REF, (m, id) => put(sessionHtml(id, esc(m))));
+      let dirs = null;
+      s = s.replace(BARE_PATH, (m, pre, p, at, all) => {
+        if (p.includes('//') || p.includes('\\')) return m;
+        dirs = dirs || appDirs();
+        if (!dirs.has(p.slice(0, p.indexOf('/', 1) + 1))) return m;
+        // As for URLs: a trailing underscore stays in the path (?session=qa_) unless underscores opened emphasis.
+        const open = (all.slice(0, at + pre.length).match(/_+$/) || [''])[0].length;
+        const close = Math.min(open, (p.match(/_+$/) || [''])[0].length);
+        return pre + put(linkHtml(p.slice(0, p.length - close), esc(p.slice(0, p.length - close)))) + p.slice(p.length - close);
+      });
     }
     let h = esc(s)
       .replace(/\*\*\*(?=\S)([\s\S]*?\S)\*\*\*/g, '<strong><em>$1</em></strong>')
@@ -865,11 +891,27 @@
     const parts = richBox(box, fallback);
     return { html: parts.html, text: parts.text.replace(/\u00a0/g, ' ') || fallback };
   }
-  // One synchronous copy event carries both flavours; works in Android WebView and desktop browsers
+  /* The message's own Markdown rides along (wizard-ux#2810: Notes pasted "• " rows instead of Markdown). Desktop
+   * browsers get a text/markdown flavour; Android's clipboard keeps only text and HTML, so the HTML also ends with one
+   * comment, <!--wizard-markdown:BASE64-->, the UTF-8 source in base64. Email and doc apps ignore comments. */
+  function markdownMarker(markdown) {
+    try {
+      const bytes = new TextEncoder().encode(markdown);
+      let bin = '';
+      for (let k = 0; k < bytes.length; k += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(k, k + 0x8000));
+      return `<!--wizard-markdown:${btoa(bin)}-->`;
+    } catch (_) { return ''; }
+  }
+  // One synchronous copy event carries every flavour; works in Android WebView and desktop browsers
   // (the Async Clipboard API's text/html support varies). Falls back to async write, then plain text.
-  function copyFormats(html, text) {
+  function copyFormats(html, text, markdown) {
+    const withMd = typeof markdown === 'string';
+    if (withMd) html += markdownMarker(markdown);
     let wrote = false;
-    const on = e => { try { e.clipboardData.setData('text/html', html); e.clipboardData.setData('text/plain', text); e.preventDefault(); wrote = true; } catch (_) {} };
+    const on = e => {
+      try { e.clipboardData.setData('text/html', html); e.clipboardData.setData('text/plain', text); e.preventDefault(); wrote = true; } catch (_) {}
+      if (wrote && withMd) try { e.clipboardData.setData('text/markdown', markdown); } catch (_) {}
+    };
     const holder = document.createElement('span'); holder.textContent = ' ';
     holder.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
     const prevFocus = document.activeElement, sel = getSelection(), saved = [];
@@ -889,16 +931,20 @@
   async function copyRich(src) {
     let parts;
     try { parts = richParts(src); } catch (_) { return copyText(src); }
-    return copyParts(parts);
+    return copyParts(parts, String(src ?? ''));
   }
-  async function copyParts(parts) {
-    if (copyFormats(parts.html, parts.text)) return true;
+  // `markdown` (optional): the source the parts were rendered from; selection copies have none.
+  async function copyParts(parts, markdown) {
+    if (copyFormats(parts.html, parts.text, markdown)) return true;
     try {
       if (navigator.clipboard?.write && window.ClipboardItem) {
-        await navigator.clipboard.write([new ClipboardItem({
-          'text/html': new Blob([parts.html], { type: 'text/html' }),
+        const withMd = typeof markdown === 'string';
+        const flavours = {
+          'text/html': new Blob([withMd ? parts.html + markdownMarker(markdown) : parts.html], { type: 'text/html' }),
           'text/plain': new Blob([parts.text], { type: 'text/plain' }),
-        })]);
+        };
+        if (withMd && ClipboardItem.supports?.('text/markdown')) flavours['text/markdown'] = new Blob([markdown], { type: 'text/markdown' });
+        await navigator.clipboard.write([new ClipboardItem(flavours)]);
         return true;
       }
     } catch (_) { /* plain fallback below */ }

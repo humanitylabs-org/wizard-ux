@@ -1167,6 +1167,10 @@ html:root .ch-inbox-open { flex: none; min-height: 32px; padding: 6px 12px; bord
 html:root .ch-inbox-open:focus-visible { outline: 2px solid var(--wz-accent); outline-offset: 2px; }
 html:root .ch-run .ch-row-wrap .ch-inbox-open { position: absolute; z-index: 2; right: 10px; top: 50%; transform: translateY(-50%); }
 html:root .ch-run .ch-row-wrap:has(.ch-inbox-open) .ch-run-row { padding-right: 84px; }
+/* A chat in the background found by Chats search (humanitylabs-org/wizard-ux#2816): the same row and Open as Running's. */
+html:root .ch-bg-hit { position: relative; }
+html:root .ch-bg-hit .ch-row.ch-run-row { height: auto; min-height: 4rem; padding-top: .5rem; padding-bottom: .5rem; padding-right: 5.25rem; align-items: center; }
+html:root .ch-bg-hit .ch-inbox-open { position: absolute; z-index: 2; right: .625rem; top: 50%; transform: translateY(-50%); }
 html:root .ch-inbox-h { flex: none; display: inline-flex; align-items: center; gap: 8px; margin-left: 4px; }
 html:root .ch-inbox-note { font-size: .75rem; color: var(--wz-text-secondary); white-space: nowrap; }
 @media (max-width: 420px) { html:root .ch-inbox-note { display: none; } }

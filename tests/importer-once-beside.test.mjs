@@ -11,7 +11,7 @@ test('the Importer is a default pin in the Apps column (it left onboarding), whe
   assert.deepEqual(parts.pinsFrom(null, ['wizard-calendar']), ['wizard-calendar']);
 });
 
-// The wiring (desktop.html, desktop.js, outbox.js 'wizard:owner-send') runs end to end in tests/qa-importer-once-beside.cjs.
+// once() no longer runs by itself (the chat onboarding opens the Importer in its step 2, tests/qa-chat-onboarding.cjs); its placement rules stay tested here.
 // The real part in node:vm with a fake shell: a document event bus, the box's preferences and a window list.
 function harness({ sessions, apps = { importer: { id: 'importer', name: 'Importer', url: '/importer/' } }, back = [], migrations = {}, pageOk = true, shows = true, prefsDelay = 0 }) {
   const listeners = {}, calls = [], W = {}, ws = [{ wins: [], focus: null }];

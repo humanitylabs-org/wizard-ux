@@ -389,7 +389,7 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
     ta.setSelectionRange(a + text.length, a + text.length); typedInto(id, ta); growTa(ta); syncSend(ta.form, ch(id));
     return true;
   }
-  /* A reply shortcut's block (wizard-ux#2527): after everything in the reply box, never at the caret, on every thread kind. */
+  /* A reply shortcut's block (wizard-ux#2527): after everything in the reply box with one empty line above it (#2783), never at the caret, on every thread kind. */
   function appendText(id, block) {
     const ta = elOf(id)?.querySelector('.ch-compose textarea'); if (!ta || !block || !window.WizComposerInput?.appendText) return null;
     ta.focus();

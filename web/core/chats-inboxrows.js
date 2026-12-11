@@ -110,7 +110,7 @@ window.WizCore.tagIcons = (() => {
   return Object.freeze({ icon, name, tint, danger, TINTS, emoji: Object.freeze(Object.keys(TI_EMOJI)) });
 })();
 window.WizCore.chatsParts = window.WizCore.chatsParts || {};
-window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agentName, agentRec, ago, attOf, chanAt, chanFace, chanStore, chatVars, ch, clip, closeRowSheet, draftTag, elOf, esc, inChannel, isWorking, LIVE, noteAt, noteIcon, notePlain, noteSrcName, PIN, renderChatList, rowAgent, sentTabsOn, spacesOf, toast, W, winAgent }) {
+window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agentName, agentRec, ago, attOf, chanAt, chanFace, chanStore, chatVars, ch, clip, closeRowSheet, draftTag, elOf, esc, inChannel, isWorking, LIVE, noteAt, noteIcon, notePlain, noteSrcName, PIN, renderChatList, rowAgent, sentTabsOn, sentWorkRows, spacesOf, toast, W, winAgent }) {
   // Sent's thread rows (wizard-ux issues 1880, 1883) are the same rows (archive by swipe or hold, issue 2225).
   const ibModel = () => window.WizChatsListModel;
   const ibQuiet = s => !!LIVE.quietReply?.(s);
@@ -146,7 +146,9 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
   // unpinned, the box's unpinnedChats), so the 📌 and the row menu's Unpin agree (WosChatPins.shown).
   const ibUnpinned = () => { try { return window.WosChatPins?.unpinned?.() || new Set(); } catch (_) { return new Set(); } };
   function ibAutoRank(today, urgent) {
-    return s => !s ? 0 : s.id === today ? 1 : (s.critical || (urgent.has(s.id) && (actNeeds(s) || actUnread(s))) || ibTags(s).some(sp => ibBare(chanFace(sp.name).label || sp.name) === 'priority')) ? 2 : 0;
+    // The chat onboarding's Meet chat (core/chat-onboarding.js listsChat): listed from its welcome on, while unfinished,
+    // even before it holds a message (Miguel, 11 Dec 2026: "No chats yet" while the flow was open in it).
+    return s => !s ? 0 : s.id === today ? 1 : window.WosChatOnboarding?.listsChat?.(s.id) ? 2 : (s.critical || (urgent.has(s.id) && (actNeeds(s) || actUnread(s))) || ibTags(s).some(sp => ibBare(chanFace(sp.name).label || sp.name) === 'priority')) ? 2 : 0;
   }
   // (the row itself when the caller has it: a routed agent's thread may share its id with a main one)
   try { window.WosChatPins?.auto?.((id, row) => { const s = row && row.id === id ? row : LIVE.session?.(id); return !!s && ibAutoRank(ibDailyToday(), ibUrgent())(s) > 0; }); } catch (_) {}
@@ -383,7 +385,9 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
     // Status marks (issue 2354, on for everyone): the arc only in Sent › Working, with amber or green inside it;
     // anywhere else a running chat (Inbox › Working, an Inbox ask whose helper runs) draws amber, green or none. A running
     // chat with a result to read has the bold title.
-    const m = sent?.working ? smMark({ working: true, needs: smRunNeeds(s), unread: smRunUnread(s) }) : isWorking(s) ? smMark({ needs: smRunNeeds(s), unread: smRunUnread(s) }) : smMark({ needs: actNeeds(s), unread: actUnread(s) }), f0 = ibFace(s), unread = m === 'new' || m === 'working-new';
+    // The open chat staying in Inbox while it runs (core/chats-ready.js chatStay) shows the same spinner.
+    let stays = false; try { stays = !sent && !att && !tag && isWorking(s) && !!window.WizCore?.chatStay?.(s); } catch (_) {}
+    const m = sent?.working || stays ? smMark({ working: true, needs: smRunNeeds(s), unread: smRunUnread(s) }) : isWorking(s) ? smMark({ needs: smRunNeeds(s), unread: smRunUnread(s) }) : smMark({ needs: actNeeds(s), unread: actUnread(s) }), f0 = ibFace(s), unread = m === 'new' || m === 'working-new';
     const needsCls = m === 'needs' || m === 'working-needs';
     // Tinted tag icons (issue 2324): a tag's own list names that tag, so its circle and colour are that tag's too.
     const ft = tag?.name ? ibTagFace(tag.name, rowAgent(s)) : null;
@@ -445,6 +449,19 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
     if (typeof sentTabsOn !== 'function') return false;
     try { const st = LIVE.sentLog?.state?.(); return !!(st?.ok && !st.gone && sentTabsOn(w)); } catch (_) { return false; }
   }
+  /* Working at the bottom of Inbox (humanitylabs-org/wizard-ux#2799, switch wizard/working-in-inbox, off by default): where
+   * Working left Inbox for Sent (workInSent), Inbox ends with a "Working N" section of Sent's own working rows
+   * (core/chats-sent.js sentWorkRows), after its items and before the Snoozed and Archived folds: only chats this Inbox
+   * lists (`list`: its rows after Focus, Space, agent, app, search and filter, by agent and id). A chat that finishes
+   * leaves it on the next paint and comes up into Inbox by today's rules. Inbox's count leaves it out. Off: ''. */
+  function workTail(w, list) {
+    if (!workInSent(w) || typeof sentWorkRows !== 'function') return '';
+    const key = s => `${rowAgent(s) || ''}\n${s.id}`, mine = new Set((list || []).filter(Boolean).map(key));
+    const rows = (sentWorkRows(w, g => !!g.session && mine.has(key(g.session))) || []).filter(Boolean);
+    if (!rows.length) return '';
+    const open = chatVars.secOpen?.inboxWorking !== false;
+    return `<section class="ch-sec ch-act ch-ib ch-sr ch-st ch-ib-work${open ? ' open' : ''}" data-sec="inboxWorking"><button class="ch-sec-h" data-sectoggle="inboxWorking" aria-expanded="${open}"><span>Working</span><small>${rows.length}</small><i aria-hidden="true"></i></button>${open ? `<div class="ch-sec-b">${rows.join('')}</div>` : ''}</section>`;
+  }
   /* Attention triage (wizard-ux issue 2195, switch wizard/attention-triage, off by default, independent of Smart inbox;
    * James, 30 Nov 2026: "Just opening my phone and having the 3 most important things that need me, continuously
    * triaged"). The box ranks what waits on him (core/chats-attention.js reads it); Inbox shows the top 3 of that one
@@ -484,10 +501,12 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
   function inboxRowsBody(w, rows, nt, drafts = 0, { noArchive = false } = {}) {
     const L = ibModel(), c = ch(w.id), order = L.activitySortOf(chatVars.readyOrder), fx = ibFacts();
     ibDrawn = new Set();
-    const g = L.activityGroups(LIVE.workGroups(rows), { needs: actNeeds, unread: actUnread, at: chanAt }, { order, now: Date.now(), inbox: fx, place: window.WizCore.inboxPlace?.() || null });
+    // The open chat stays put (core/chats-ready.js chatStay): in Inbox, at the place it had when he opened it.
+    const stay = window.WizCore.chatStay || null, ibAt = L.stayAt ? L.stayAt(chanAt, stay) : chanAt;
+    const g = L.activityGroups(LIVE.workGroups(rows), { needs: actNeeds, unread: actUnread, at: chanAt }, { order, now: Date.now(), inbox: fx, place: window.WizCore.inboxPlace?.() || null, stay });
     // One-tap Snooze (humanitylabs-org/wizard-ux#2665): snoozed chats (g.asleep) stay at the bottom of Inbox, after every sort.
     const asleep = new Set((g.asleep || []).map(s => s.id));
-    const items = g.ready.filter(s => !asleep.has(s.id)).map(s => ({ id: s.id, s, at: chanAt(s), needs: actNeeds(s), pin: fx.pin(s) }))
+    const items = g.ready.filter(s => !asleep.has(s.id)).map(s => ({ id: s.id, s, at: ibAt(s), needs: actNeeds(s), pin: fx.pin(s) }))
       .concat(ibRecs(w, rows).map(r => (ibDrawn.add(r.id), ibKicked.delete(r.id), { id: 'ibrec:' + r.id, r, at: r.updatedAt, needs: true, pin: 0 })))
       .concat((nt?.awake || []).map(v => ({ id: 'notif:' + v.id, n: v, at: noteAt(v), needs: L.notificationRow(v).rank === 1, pin: 0 })));
     const sorted = L.activitySort(items.filter(x => !x.pin), order, { at: x => x.at, needs: x => x.needs });
@@ -519,13 +538,15 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
       : '<div class="ch-empty ch-ib-empty"><b>Nothing needs you</b><span>Replies and asks land here. What you sent is in Sent.</span></div>';
     const archived = noArchive ? [] : g.archive;
     const readyInner = () => page('ready', inbox);
+    // (Working at the bottom of Inbox, humanitylabs-org/wizard-ux#2799: '' while its switch is off)
+    const tail = workTail(w, rows);
     if (att) return (work.length ? sec('working', 'Working', work.length, () => work.map(s => ibThreadRow(s, 0)).join(''), chatVars.secOpen.working !== false, false) : '')
-      + (att.list.length || att.feed.length ? sec('ready', 'Inbox', inboxN, () => (att.list.length ? '' : empty) + attBody(c, att, row), chatVars.secOpen.ready !== false) : drafts ? '' : empty)
+      + (att.list.length || att.feed.length ? sec('ready', 'Inbox', inboxN, () => (att.list.length ? '' : empty) + attBody(c, att, row), chatVars.secOpen.ready !== false) : drafts ? '' : empty) + tail
       + (snoozed.length ? sec('snoozed', 'Snoozed', snoozed.length, () => page('snoozed', snoozed), !!chatVars.secOpen.snoozed) : '')
       + (archived.length ? sec('archived', 'Archived', archived.length, () => archived.slice(0, 200).map(s => ibThreadRow(s, 0)).join(''), !!chatVars.secOpen.archived) : '');
-    if (!work.length && !inbox.length && !snoozed.length && !archived.length) return drafts ? '' : empty;
+    if (!work.length && !inbox.length && !snoozed.length && !archived.length) return (drafts ? '' : empty) + tail;
     return (work.length ? sec('working', 'Working', work.length, () => work.map(s => ibThreadRow(s, 0)).join(''), chatVars.secOpen.working !== false, false) : '')
-      + (inbox.length ? sec('ready', 'Inbox', inboxN, readyInner, chatVars.secOpen.ready !== false) : drafts ? '' : empty)
+      + (inbox.length ? sec('ready', 'Inbox', inboxN, readyInner, chatVars.secOpen.ready !== false) : drafts ? '' : empty) + tail
       + (snoozed.length ? sec('snoozed', 'Snoozed', snoozed.length, () => page('snoozed', snoozed), !!chatVars.secOpen.snoozed) : '')
       + (archived.length ? sec('archived', 'Archived', archived.length, () => archived.slice(0, 200).map(s => ibThreadRow(s, 0)).join(''), !!chatVars.secOpen.archived) : '');
   }

@@ -21,7 +21,7 @@ const MD = '<svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
 const NEEDS = `<div class="ch-needs-line" data-needs-line role="status"><span class="ch-post-st needs"><i class="ch-chan-dot" aria-hidden="true"></i>Needs you</span><span class="ch-needs-ask">clipped…</span><button type="button" class="ch-needs-done" data-chmarkdone>${MD}Mark done</button></div>`;
 
 // The real turnHtml (and the card it draws) with the real summary rules; `tweaks` is the root's data-tweaks.
-function render(rows, { tweaks = '', summary = false, needsCard = null, start = 'collapsed', chosen = null, media = '' } = {}) {
+function render(rows, { tweaks = '', summary = true, needsCard = null, start = 'collapsed', chosen = null, media = '' } = {}) {
   const ctx = { getComputedStyle: () => ({ getPropertyValue: name => name === '--wos-reply-summary' && summary ? ' on' : '' }),
     document: { documentElement: { dataset: { tweaks } } }, window: { WizConfig: { agent: () => 'Fixture' }, WosSkinHost: { replySummary: { get: () => ({ start }) } } }, KIT: { time: { full: String, stamp: String } }, esc: KIT.esc, md: KIT.md, PW: null,
     replyCard: () => '', msgIds: () => '', quoteBtn: () => '', userMedia: () => '', mediaBlock: () => media, clip: s => s, CHECK_SVG: '', COPY_SVG: '', SHARE_SVG: '', noteHtml: () => '', runContextHtml: () => '' };
@@ -77,14 +77,15 @@ test('Show less when the owner opened it or replies start expanded; Your call, D
   assert.match(old, /<div class="ch-rcard ch-rcard-swap"><p class="ch-rcard-sum">/); assert.doesNotMatch(old, /Needs you|data-chmarkdone/);
 });
 
-test('the card is the summary even without Short answer first; a short reply keeps today\'s Needs you line', () => {
+test('the card comes only with Short answer first (off by default); a short reply keeps today\'s Needs you line', () => {
   assert.match(render(rows(), {}).html, /ch-rcard/);
+  assert.doesNotMatch(render(rows(), { summary: false }).html, /ch-rcard|rdet/, 'off: the reply shows in full');
   const short = render(rows('needs_you', 'Red or blue?'), { needsCard: { state: 'needs_you', done: 'x' } });
   assert.ok(short.html.startsWith('<div class="msg u') && short.html.includes(NEEDS), 'the line stays');
   assert.doesNotMatch(short.html, /ch-rcard|rdet/); assert.notEqual(short.c.cardDone, true);
 });
 
-test('no switch: the same card with and without Short answer first; no plain short-answer button', () => {
+test('with Short answer first: one card, no plain short-answer button', () => {
   const card = render(rows(), { needsCard: { state: 'needs_you', done: 'x' } }).html;
   assert.match(card, /ch-rcard/); assert.doesNotMatch(card, /class="rsum"/); assert.ok(!card.includes(NEEDS), 'the card is the Needs you line');
   assert.equal(render(rows(), { summary: true, needsCard: { state: 'needs_you', done: 'x' } }).html, card);

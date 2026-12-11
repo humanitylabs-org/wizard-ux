@@ -3,28 +3,39 @@ name: Phone release
 # (signer 3bf74d0b…d1fd, no owner address, version agreement) and publishes the shared android-v<version> release
 # that boxes mirror (ux#1400). It runs only when versionName on main has no release yet.
 #
-# Three jobs, so project code never runs next to the signing key (ux#1551, design and review on wizard-os#680):
-#   build   - Gradle builds the UNSIGNED release APK. No secrets, no environment.
-#   sign    - the only job in the `phone-release` environment (main only) and the only job that reads a secret.
+# Separate jobs, so project code never runs next to a key (ux#1551, design and review on wizard-os#680):
+#   build   - Gradle builds the UNSIGNED release APK (sideload build) and the UNSIGNED Google Play bundle
+#             (:app:bundlePlay), and audits the bundle (tools/play_bundle_audit.py). No secrets, no environment.
+#   sign    - the only job in the `phone-release` environment (main only) and the only job with the signing key.
 #             It runs no project code: no checkout, no Gradle, no tools/ scripts. Pinned artifact actions plus
-#             the runner's own zipalign/apksigner in inline shell.
+#             the runner's own zipalign/apksigner (APK) and the JDK's jarsigner (bundle) in inline shell.
 #   publish - checks out main and runs tools/phone_release.py ci --publish on the signed APK with only
 #             github.token. phone_release.py still refuses any signer other than 3bf74d0b…d1fd.
+#   play    - Google Play internal testing (Jan, 10 Dec 2026): the only job in the `play-release` environment (main
+#             only) and the only job with the Play upload credential (PLAY_SERVICE_ACCOUNT_JSON). No checkout, no
+#             project code: Google's Android Publisher API over curl, openssl and jq. Off until the repository
+#             variable WOS_PLAY_RELEASE=on. Production stays a button (play-promote.yml).
 #
 # Off by default: sign and publish are skipped until an admin sets the repository variable
 # WOS_PHONE_CI_RELEASE=on and puts WOS_KEYSTORE_BASE64, WOS_STORE_PASSWORD, WOS_KEY_ALIAS and WOS_KEY_PASSWORD
 # in the phone-release environment (docs/phone-canonical-release.md, "Release from CI").
-# Run workflow by hand on any branch to build the unsigned APK only (sign and publish need main and the switch).
+# Run workflow by hand on any branch to build the unsigned APK and bundle only (sign, publish and play need main and
+# the switches).
+#
+# Google Play (docs/phone-canonical-release.md, "Google Play"): the Play build has no self-updater or APK installer
+# (android/app/src/play) and versionCode 1,000,000 + the sideload versionCode. Play signs installs with the same
+# WizardOS key (3B:F7:4D:0B…D1:FD is both Play's app signing key and its upload key), so a phone can move from the
+# sideload build to Play without losing anything.
 #
 # Release lanes (wizard-os#720, on for everyone): publish makes android-v<version> a tester build (a GitHub prerelease,
 # never "latest"), so boxes keep mirroring the public release. The release train (phone-promote.yml, every 6h, no
 # person) promotes the newest tester build that soaked 72h, with the same bytes.
 on:
   pull_request:
-    paths: ['tools/phone_release.py', 'tools/apk_build_config.py', 'tools/test_canonical_phone_release.py', '.github/workflows/phone-release.yml', '.github/workflows/phone-promote.yml']
+    paths: ['tools/phone_release.py', 'tools/apk_build_config.py', 'tools/test_canonical_phone_release.py', 'tools/play_bundle_audit.py', 'tools/test_play_release.py', '.github/workflows/phone-release.yml', '.github/workflows/phone-promote.yml', '.github/workflows/play-promote.yml']
   push:
     branches: [main]
-    paths: ['android/**', 'tools/phone_release.py', 'tools/apk_build_config.py', '.github/workflows/phone-release.yml']
+    paths: ['android/**', 'tools/phone_release.py', 'tools/apk_build_config.py', 'tools/play_bundle_audit.py', '.github/workflows/phone-release.yml']
   workflow_dispatch:
     inputs:
       notes:
@@ -44,6 +55,8 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - name: Phone release metadata and publish regressions
         run: python3 -m unittest discover -s tools -p test_canonical_phone_release.py -v
+      - name: Google Play bundle audit and upload regressions
+        run: python3 -m unittest discover -s tools -p test_play_release.py -v
 
   build:
     # Unsigned release APK. Runs project code (Gradle), so it never sees a secret or the environment.
@@ -82,13 +95,19 @@ jobs:
         if: steps.version.outputs.new == 'true' || github.event_name == 'workflow_dispatch'
         with:
           cache-read-only: true
-      - name: Build the unsigned release APK
+      - name: Build the unsigned release APK and Google Play bundle
         if: steps.version.outputs.new == 'true' || github.event_name == 'workflow_dispatch'
         working-directory: android
+        env:
+          V: ${{ steps.version.outputs.version }}
         run: |
-          # No WOS_KEYSTORE here, so Gradle leaves the release APK unsigned (android/app/build.gradle).
+          # No WOS_KEYSTORE here, so Gradle leaves the release APK and the Play bundle unsigned (android/app/build.gradle).
           test -z "${WOS_KEYSTORE-}" || { echo "::error::WOS_KEYSTORE must not be set in the build job"; exit 1; }
-          ./gradlew --no-daemon --stacktrace :app:assembleRelease
+          ./gradlew --no-daemon --stacktrace :app:assembleRelease :app:bundlePlay
+          aab=app/build/outputs/bundle/play/app-play.aab
+          test -f "$aab" || { echo "::error::Expected the unsigned Play bundle at android/$aab"; ls -la app/build/outputs/bundle/play || true; exit 1; }
+          python3 ../tools/play_bundle_audit.py "$aab" --version-name "$V" | tee "$RUNNER_TEMP/play-audit.json"
+          echo "Unsigned Play bundle: $(stat -c %s "$aab") bytes, $(cat "$RUNNER_TEMP/play-audit.json")." >> "$GITHUB_STEP_SUMMARY"
           apk=app/build/outputs/apk/release/app-release-unsigned.apk
           test -f "$apk" || { echo "::error::Expected the unsigned APK at android/$apk"; ls -la app/build/outputs/apk/release || true; exit 1; }
           echo "Unsigned release APK: $(stat -c %s "$apk") bytes, sha256 $(sha256sum "$apk" | cut -d' ' -f1)." >> "$GITHUB_STEP_SUMMARY"
@@ -99,10 +118,17 @@ jobs:
           path: android/app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
           retention-days: 3
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: steps.version.outputs.new == 'true' || github.event_name == 'workflow_dispatch'
+        with:
+          name: play-unsigned
+          path: android/app/build/outputs/bundle/play/app-play.aab
+          if-no-files-found: error
+          retention-days: 3
 
   sign:
-    # The ONLY job that names the environment or reads a secret. No checkout and no project code runs here:
-    # pinned artifact actions and the runner's preinstalled build-tools only.
+    # The ONLY job with the signing key (environment phone-release). No checkout and no project code runs here:
+    # pinned artifact actions, the runner's preinstalled build-tools and the JDK's jarsigner only.
     needs: build
     if: vars.WOS_PHONE_CI_RELEASE == 'on' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.build.outputs.new == 'true'
     runs-on: ubuntu-latest
@@ -114,7 +140,11 @@ jobs:
         with:
           name: phone-unsigned
           path: ${{ runner.temp }}/unsigned
-      - name: Sign with apksigner
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: play-unsigned
+          path: ${{ runner.temp }}/play-unsigned
+      - name: Sign with apksigner (APK) and jarsigner (Play bundle)
         env:
           KS: ${{ secrets.WOS_KEYSTORE_BASE64 }}
           WOS_STORE_PASSWORD: ${{ secrets.WOS_STORE_PASSWORD }}
@@ -138,8 +168,19 @@ jobs:
             --ks-pass env:WOS_STORE_PASSWORD --key-pass env:WOS_KEY_PASSWORD \
             --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled false \
             --out "$out" "$aligned"
+          # The Play bundle: same key (Play's upload key and app signing key are both 3B:F7:4D:0B…D1:FD).
+          jdk="${JAVA_HOME_17_X64:-${JAVA_HOME:-}}"
+          [ -x "$jdk/bin/jarsigner" ] && [ -x "$jdk/bin/keytool" ] || { echo "::error::No JDK jarsigner/keytool on the runner (JAVA_HOME_17_X64)"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/play-signed"
+          aab="$RUNNER_TEMP/play-signed/app-play.aab"
+          "$jdk/bin/jarsigner" -keystore "$RUNNER_TEMP/wos-release.keystore" -storepass:env WOS_STORE_PASSWORD \
+            -keypass:env WOS_KEY_PASSWORD -signedjar "$aab" "$RUNNER_TEMP/play-unsigned/app-play.aab" "$WOS_KEY_ALIAS" >/dev/null
           rm -f "$RUNNER_TEMP/wos-release.keystore"
           "$bt/apksigner" verify --print-certs "$out" | grep -E 'certificate SHA-256 digest:' >> "$GITHUB_STEP_SUMMARY"
+          "$jdk/bin/jarsigner" -verify "$aab" | grep -q '^jar verified' || { echo "::error::The signed Play bundle does not verify"; exit 1; }
+          fp=$("$jdk/bin/keytool" -printcert -jarfile "$aab" | sed -n 's/^[[:space:]]*SHA256: //p' | tr -d ':' | tr 'A-F' 'a-f' | sort -u)
+          [ "$fp" = 3bf74d0b597bc170761079909d3692428702ba057f753ee1ffd62da3c76ed1fd ] || { echo "::error::The Play bundle is not signed with the WizardOS key (got: $fp)"; exit 1; }
+          echo "Play bundle signed with the WizardOS key (SHA-256 3bf74d0b…d1fd)." >> "$GITHUB_STEP_SUMMARY"
       - name: Remove the keystore
         if: always()
         run: rm -f "$RUNNER_TEMP/wos-release.keystore"
@@ -147,6 +188,12 @@ jobs:
         with:
           name: phone-signed
           path: ${{ runner.temp }}/signed/app-release.apk
+          if-no-files-found: error
+          retention-days: 3
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: play-signed
+          path: ${{ runner.temp }}/play-signed/app-play.aab
           if-no-files-found: error
           retention-days: 3
 
@@ -190,3 +237,71 @@ jobs:
             --notes "${NOTES:-Shared WizardOS phone release $V, built and signed from main; no owner address is built in.}" \
             "${extra[@]}"
           echo "Published android-v$V as a tester build (prerelease; phone-promote.yml makes it public after a 72h soak; signer 3bf74d0b…d1fd)." >> "$GITHUB_STEP_SUMMARY"
+
+  play:
+    # Google Play internal testing (Jan, 10 Dec 2026). The ONLY job with the Play upload credential (environment
+    # play-release, main only). No checkout and no project code: Google's Android Publisher API over curl, openssl and
+    # jq. Internal testers get it without review; production is a button (play-promote.yml) after device testing.
+    needs: [build, sign]
+    if: vars.WOS_PLAY_RELEASE == 'on' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.build.outputs.new == 'true' && needs.sign.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: play-release
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: play-signed
+          path: ${{ runner.temp }}/play-signed
+      - name: Upload to Google Play internal testing
+        env:
+          SA: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          V: ${{ needs.build.outputs.version }}
+          AAB: ${{ runner.temp }}/play-signed/app-play.aab
+        run: |
+          set -euo pipefail
+          umask 077
+          [ -n "${SA:-}" ] || { echo "::error::WOS_PLAY_RELEASE is on but PLAY_SERVICE_ACCOUNT_JSON is missing from the play-release environment"; exit 1; }
+          key="$RUNNER_TEMP/play-key.pem"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$SA" | jq -er .private_key > "$key"
+          email=$(printf '%s' "$SA" | jq -er .client_email)
+          b64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
+          now=$(date +%s)
+          jwt_head=$(printf '%s' '{"alg":"RS256","typ":"JWT"}' | b64url)
+          jwt_claims=$(jq -cn --arg iss "$email" --argjson iat "$now" '{iss: $iss, scope: "https://www.googleapis.com/auth/androidpublisher", aud: "https://oauth2.googleapis.com/token", iat: $iat, exp: ($iat + 1800)}' | b64url)
+          jwt_sig=$(printf '%s.%s' "$jwt_head" "$jwt_claims" | openssl dgst -sha256 -sign "$key" -binary | b64url)
+          rm -f "$key"
+          token=$(curl -sS --fail-with-body --retry 3 --data-urlencode 'grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer' \
+            --data-urlencode "assertion=$jwt_head.$jwt_claims.$jwt_sig" https://oauth2.googleapis.com/token | jq -er .access_token)
+          echo "::add-mask::$token"
+          call() {
+            local out
+            if ! out=$(curl -sS --fail-with-body --retry 2 -H "Authorization: Bearer $token" "$@"); then
+              echo "$out" >&2; return 1
+            fi
+            printf '%s' "$out"
+          }
+          P=ai.wizards.os
+          A="https://androidpublisher.googleapis.com/androidpublisher/v3/applications/$P"
+          edit=$(call -X POST "$A/edits" | jq -er .id)
+          vc=$(call -X POST -H 'Content-Type: application/octet-stream' --data-binary "@$AAB" \
+            "https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/$P/edits/$edit/bundles?uploadType=media" | jq -er .versionCode)
+          [ "$vc" -gt 1000000 ] || { echo "::error::Google Play read versionCode $vc from the bundle; Play builds are 1,000,000 + the sideload versionCode"; exit 1; }
+          status=completed
+          body() { jq -cn --arg name "$V" --arg vc "$vc" --arg status "$1" '{track: "internal", releases: [{name: $name, versionCodes: [$vc], status: $status}]}'; }
+          if ! out=$(call -X PUT -H 'Content-Type: application/json' -d "$(body completed)" "$A/edits/$edit/tracks/internal" 2>&1); then
+            # An app never rolled out anywhere is still a "draft app": Play takes only draft releases until a person
+            # rolls the first one out in Play Console.
+            if printf '%s' "$out" | grep -qi 'draft app'; then
+              status=draft
+              call -X PUT -H 'Content-Type: application/json' -d "$(body draft)" "$A/edits/$edit/tracks/internal" >/dev/null
+            else
+              echo "::error::Google Play refused the internal testing release: $out"; exit 1
+            fi
+          fi
+          call -X POST "$A/edits/$edit:commit" >/dev/null
+          echo "Google Play internal testing: $V (versionCode $vc), status $status." >> "$GITHUB_STEP_SUMMARY"
+          if [ "$status" = draft ]; then
+            echo "The app is still a draft in Play Console: roll this release out there once by hand (Test and release, Internal testing)." >> "$GITHUB_STEP_SUMMARY"
+          fi

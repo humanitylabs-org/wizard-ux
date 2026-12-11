@@ -959,6 +959,13 @@
       ],
       "note": "Direct entrypoint import: the Get Wizard on your phone banner (wizard-ux#2569)"
     },
+    "core/chat-onboarding.js": {
+      "loadedBy": [
+        "phone",
+        "desktop"
+      ],
+      "note": "Direct entrypoint import: the chat onboarding after setup (the first chat's scripted welcome, checklist and three steps; Miguel 10 Dec 2026)"
+    },
     "core/phone-bar.js": {
       "loadedBy": [
         "phone",
@@ -1829,6 +1836,8 @@
     "core/chat-errors.js",
     "core/chat-kit.js",
     "core/chat-models.js",
+    "core/chat-onboarding.css",
+    "core/chat-onboarding.js",
     "core/chat-pins.js",
     "core/chat-power.css",
     "core/chat-power.js",

@@ -1,0 +1,84 @@
+name: Play promote
+# Google Play production is a button (Jan and James, 9 Dec 2026): phone-release.yml puts every new phone version into
+# Google Play internal testing by itself; after it passes device testing, someone runs this workflow to send that same
+# build to production. Google reviews it before owners get it. Exit rule (James, 9 Dec 2026): after 3 clean store
+# releases in a row (device testing found nothing the automated checks missed), Play joins the 72h train instead.
+#
+# One job, the only other one in the `play-release` environment (main only) with PLAY_SERVICE_ACCOUNT_JSON.
+# No checkout and no project code: Google's Android Publisher API over curl, openssl and jq. Same bytes, no rebuild:
+# it only moves a versionCode Play already holds from the internal track to production.
+# The service account needs "Release to production, exclude devices, and use Play App Signing" for WizardOS in
+# Play Console › Users and permissions, beside "Release apps to testing tracks".
+on:
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: Play versionCode to release (empty = the newest build in internal testing)
+        required: false
+      rollout:
+        description: Share of owners who get it, 0.01 to 1 (1 = everyone at once; less = a staged rollout)
+        required: false
+        default: '1'
+permissions:
+  contents: read
+concurrency:
+  group: play-release
+  cancel-in-progress: false
+jobs:
+  promote:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: play-release
+    permissions: {}
+    steps:
+      - name: Send the internal testing build to production
+        env:
+          SA: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          VC: ${{ github.event.inputs.version_code }}
+          ROLLOUT: ${{ github.event.inputs.rollout }}
+        run: |
+          set -euo pipefail
+          umask 077
+          [ -n "${SA:-}" ] || { echo "::error::PLAY_SERVICE_ACCOUNT_JSON is missing from the play-release environment"; exit 1; }
+          [ -z "${VC:-}" ] || printf '%s' "$VC" | grep -Eq '^[0-9]+$' || { echo "::error::version_code must be a number"; exit 1; }
+          ROLLOUT="${ROLLOUT:-1}"
+          printf '%s' "$ROLLOUT" | grep -Eq '^(1|1\.0+|0?\.[0-9]+)$' || { echo "::error::rollout must be a share from 0.01 to 1"; exit 1; }
+          key="$RUNNER_TEMP/play-key.pem"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$SA" | jq -er .private_key > "$key"
+          email=$(printf '%s' "$SA" | jq -er .client_email)
+          b64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
+          now=$(date +%s)
+          jwt_head=$(printf '%s' '{"alg":"RS256","typ":"JWT"}' | b64url)
+          jwt_claims=$(jq -cn --arg iss "$email" --argjson iat "$now" '{iss: $iss, scope: "https://www.googleapis.com/auth/androidpublisher", aud: "https://oauth2.googleapis.com/token", iat: $iat, exp: ($iat + 1800)}' | b64url)
+          jwt_sig=$(printf '%s.%s' "$jwt_head" "$jwt_claims" | openssl dgst -sha256 -sign "$key" -binary | b64url)
+          rm -f "$key"
+          token=$(curl -sS --fail-with-body --retry 3 --data-urlencode 'grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer' \
+            --data-urlencode "assertion=$jwt_head.$jwt_claims.$jwt_sig" https://oauth2.googleapis.com/token | jq -er .access_token)
+          echo "::add-mask::$token"
+          call() {
+            local out
+            if ! out=$(curl -sS --fail-with-body --retry 2 -H "Authorization: Bearer $token" "$@"); then
+              echo "$out" >&2; return 1
+            fi
+            printf '%s' "$out"
+          }
+          A="https://androidpublisher.googleapis.com/androidpublisher/v3/applications/ai.wizards.os"
+          edit=$(call -X POST "$A/edits" | jq -er .id)
+          internal=$(call "$A/edits/$edit/tracks/internal")
+          if [ -z "${VC:-}" ]; then
+            VC=$(printf '%s' "$internal" | jq -er '[.releases[]?.versionCodes[]? | tonumber] | max // empty')
+          fi
+          name=$(printf '%s' "$internal" | jq -r --arg vc "$VC" '[.releases[]? | select((.versionCodes // []) | index($vc)) | .name][0] // empty')
+          [ -n "$name" ] || { echo "::error::versionCode $VC is not in Google Play internal testing: only a tested internal build goes to production"; exit 1; }
+          live=$(call "$A/edits/$edit/tracks/production" | jq -r '[.releases[]?.versionCodes[]? | tonumber] | max // 0')
+          [ "$VC" -gt "$live" ] || { echo "::error::versionCode $VC is not newer than production's $live"; exit 1; }
+          if [ "$ROLLOUT" = 1 ] || printf '%s' "$ROLLOUT" | grep -Eq '^1\.0+$'; then
+            release=$(jq -cn --arg name "$name" --arg vc "$VC" '{name: $name, versionCodes: [$vc], status: "completed"}')
+          else
+            release=$(jq -cn --arg name "$name" --arg vc "$VC" --argjson f "$ROLLOUT" '{name: $name, versionCodes: [$vc], status: "inProgress", userFraction: $f}')
+          fi
+          call -X PUT -H 'Content-Type: application/json' -d "{\"track\":\"production\",\"releases\":[$release]}" "$A/edits/$edit/tracks/production" >/dev/null
+          call -X POST "$A/edits/$edit:commit" >/dev/null
+          echo "Sent $name (versionCode $VC) to Google Play production, rollout $ROLLOUT. Google reviews it before owners get it." >> "$GITHUB_STEP_SUMMARY"

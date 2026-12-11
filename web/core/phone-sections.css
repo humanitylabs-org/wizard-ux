@@ -153,8 +153,9 @@ html:root .ap-panel .ap-spin { width: 22px; height: 22px; box-sizing: border-box
 
 /* A bar tile tap paints its section in the same frame (wizard-ux issue 2336): a desk move made by the tap puts .tab-snap on
  * the device (app-desks.js snapMove), so the track, the Settings panel riding it, the scrim, the desk blur and the
- * background move with no transition. Other sheets (the App selector) and a swipe never carry it and still animate. */
-.device.tab-snap :is(.track, #settings, .scrim, .desk, .desk > *, .nebula) { transition: none !important; }
+ * background move with no transition. Other sheets (the App selector) and a swipe never carry it and still animate.
+ * An app's icon hand-off jumps the same way (wizard-ux issue 2791: html[data-icon-jump], core/deeplink.js). */
+:is(.device.tab-snap, html[data-icon-jump] .device) :is(.track, #settings, .scrim, .desk, .desk > *, .nebula) { transition: none !important; }
 /* One menu on the bar (wizard-ux issue 2232, James, 1 Dec 2026; on for everyone, the switch wizard/slot-menus is gone).
  * The phone only (the desktop shell has its own bar).
  * The Messenger slot, the Apps slot and AI chats open one kind of menu: the Apps menu's panel (core/phone-sections.css
@@ -271,8 +272,9 @@ html:root:not([data-shell="desktop"]) .ch-pbar > .ch-ppill.on {
 }
 html:root:not([data-shell="desktop"]) .ch-pbar > .ch-ppill:focus-visible { outline: 2px solid var(--wz-accent, color-mix(in srgb, white 60%, blueviolet)); outline-offset: -2px; }
 @media (prefers-reduced-motion: reduce) { html:root .ch-pbar > .ch-ppill { transition: none; } }
-/* No window bar over the list: the list's own header (Inbox · Sent · Archived, search, filter) is the only header. */
-html:root:not([data-shell="desktop"]) .win.app-chats:has(> .wbody .ch-list.ch-pills > .ch-pdock) > .wbar { display: none; }
+/* No window bar on a phone Chats window, whatever it shows (wizard-ux issue 2814): the list's own header (Inbox · Sent,
+ * search, filter) or an open thread's header (‹ back, title, status) is the only header. The desktop keeps its bar. */
+html:root:not([data-shell="desktop"]) .win.app-chats > .wbar { display: none; }
 /* The list scrolls its last row clear of the bar; a not-sent pill sits above it. */
 html:root:not([data-shell="desktop"]) .ch-list.ch-pills > .ch-scroll { padding-bottom: 96px; }
 html:root:not([data-shell="desktop"]) .ch-list.ch-pills > .ch-pill { bottom: 80px; left: 16px; transform: none; }

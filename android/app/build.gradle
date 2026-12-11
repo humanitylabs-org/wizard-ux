@@ -42,8 +42,8 @@ android {
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         minSdk 28
         targetSdk 35
-        versionCode 188
-        versionName '0.10.124'
+        versionCode 189
+        versionName '0.10.125'
         // Empty default leaves backup unconfigured; the native Photos screen can connect a server.
         buildConfigField 'String', 'PHOTOS_SERVER', javaString(photosServer)
         buildConfigField 'String', 'HOME_URL', javaString(defaultOrigin ? defaultOrigin + '/wizard-os-home/' : '')
@@ -104,6 +104,21 @@ android {
             signingConfig signingConfigs.debug
             matchingFallbacks = ['debug']
         }
+        // The Google Play build (:app:bundlePlay → AAB, Jan 10 Dec 2026): Google Play alone installs and updates WizardOS,
+        // so it has no self-updater or APK installer (src/play) and versionCode 1,000,000 + the sideload build's.
+        play {
+            initWith release
+            matchingFallbacks = ['release']
+        }
+    }
+
+    // Every build but `play` is the sideload build: WizardOS updates itself from the Wizard's feed and installs pinned
+    // APKs for Android Apps (src/sideload). The Google Play build gets same-named stubs instead (src/play).
+    ['debug', 'release', 'qanext', 'qalater'].each { name ->
+        sourceSets.getByName(name) {
+            java.srcDir 'src/sideload/java'
+            manifest.srcFile 'src/sideload/AndroidManifest.xml'
+        }
     }
 
     compileOptions {
@@ -126,6 +141,10 @@ androidComponents {
     }
     onVariants(selector().withBuildType('qalater')) { v ->
         v.outputs.each { it.versionCode.set(9100 + (it.versionCode.getOrElse(0) ?: 0)) }
+    }
+    // Google Play: 1,000,000 + the sideload versionCode (Play already holds 1000069; Play builds stay above sideload ones).
+    onVariants(selector().withBuildType('play')) { v ->
+        v.outputs.each { it.versionCode.set(1000000 + (it.versionCode.getOrElse(0) ?: 0)) }
     }
 }
 

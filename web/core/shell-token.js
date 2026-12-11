@@ -26,7 +26,7 @@
   const remember = on => { try { if (on) localStorage.setItem(MARK, '1'); else localStorage.removeItem(MARK); } catch (_) {} };
   // The shell's own pages that run in a frame (Store, Agents, Setup, Settings › Connections). They get no token from nginx (a frame load
   // never does); the top-level shell arms them instead (armFrame below). Same list as core/browser-boundary.js.
-  const SHELL_PAGE = /^\/(?:wizard-os-home|wizard-ux)\/(?:store|agents|setup|store-install\/_connections)\/(?:index\.html)?$/;
+  const SHELL_PAGE = /^\/(?:wizard-os-home|wizard-ux)\/(?:store|agents|setup|phone|store-install\/_connections)\/(?:index\.html)?$/;
   let framed = true;
   try { framed = window.top !== window; } catch (_) { framed = true; }
   // The Android app keeps its native bridges out of app frames while the box has the boundary on (NativeGate,

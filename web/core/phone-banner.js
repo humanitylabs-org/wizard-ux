@@ -16,7 +16,10 @@
   const HAVE_APP = 'wizard.phone-sheet.have-app';
   const ANDROID = 'https://aiwizards.com/android';
   const TITLE = 'Talk to your Wizard from your phone';
-  const QR_SCRIPT = 'setup/vendor/qrcode.js';
+  // The chat onboarding's phone pane (web/phone/index.html, data-phone-pane): the three steps mounted in that page, in
+  // the one pane beside the chat; no banner there.
+  const PANE = document.documentElement?.dataset?.phonePane === '1';
+  const QR_SCRIPT = PANE ? '../setup/vendor/qrcode.js' : 'setup/vendor/qrcode.js';
   // A Mac Wizard's guest has no private-access helper, so before its Tailscale sign-in the Agent Service answers
   // Phone Setup 'unavailable' (it only answers 'serving' once `wam links` published the shell). The Mac's setup page
   // drives the guest's own Tailscale (off -> signin -> https -> serving, the same view) and the Mac window's door
@@ -26,14 +29,17 @@
   const store = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   const dismissed = () => stored(KEY, '1');
   let pc = null, bar = null, sheet = null, timer = 0;
-  let haveApp = false;   // "I already have it" this session too, in case localStorage refuses the write
+  let haveApp = false, mounted = null, pairedSaid = false;   // "I already have it" this session too, in case localStorage refuses the write
 
   // A phone has opened this Wizard: the Agent Service says phone_seen (the phone shell marks it, markPhoneSeen below).
   // Phones merely on the owner's Tailscale account don't count: the owner's phone is often there already.
   const phoneConnected = () => pc?.view?.step === 'phone_seen';
   // Shown only on a definite answer: Phone Setup can be started here (also before the Tailscale sign-in: the sheet's
   // first step is that sign-in) and no phone has connected yet.
-  const wanted = () => !dismissed() && !!pc && pc.status === 'ok' && pc.available && !phoneConnected();
+  // Never on a box with the chat onboarding (core/chat-onboarding.js, Miguel 10 Dec 2026): its phone step shows these
+  // same three steps in a pane beside the chat; nor while that module is still reading the box's answer.
+  const onboarding = () => !!window.WosChatOnboarding?.hidesPhoneBanner?.();
+  const wanted = () => !PANE && !dismissed() && !onboarding() && !!pc && pc.status === 'ok' && pc.available && !phoneConnected();
 
   /* ---------- the three steps: a pure state machine (tested on its own) ----------
    * on: Tailscale signed in and the Wizard served on it (the Service's serving/phone_seen, not stale);
@@ -199,7 +205,35 @@
     pc.refresh();
   }
   function closeSheet() {
+    if (mounted) { unmount(); return; }
     sheet?.remove(); sheet = null; ui = null; pc.attach(null);
+    render();
+  }
+  // The same three steps inside another surface (the chat onboarding's phone pane): the sheet's panel without its
+  // scrim, title or close button. Pairing itself is unchanged (the same phone-connect component and Phone Setup API).
+  function mount(host) {
+    if (!pc || !host) return false;
+    if (sheet) { if (mounted) unmount(); else closeSheet(); }
+    bar?.remove(); bar = null;
+    toggled = {}; wasDone = {};
+    ui = buildSheet();
+    ui.panel.classList.add('pb-inline'); ui.panel.removeAttribute('aria-modal'); ui.panel.setAttribute('role', 'region');
+    ui.panel.querySelector('.pb-head')?.remove();
+    ui.panel.setAttribute('aria-label', TITLE);
+    host.appendChild(ui.panel); mounted = host; sheet = ui.panel;
+    // The panel's own clicks (have-app, toggles) go to the same handler the scrim had.
+    ui.panel.addEventListener('click', e => {
+      const t = e.target.closest('[data-pb]'); if (!t || !ui) return;
+      if (t.dataset.pb === 'have-app') { haveApp = true; store(HAVE_APP, '1'); sync(); }
+      else if (t.dataset.pb === 'toggle') { const n = Number(t.dataset.step); if (ui.state.done[n]) { toggled[n] = !toggled[n]; sync(); } }
+    });
+    pc.attach(ui.pcEl);
+    sync(); pc.refresh();
+    return true;
+  }
+  function unmount() {
+    if (!mounted) return;
+    sheet?.remove(); sheet = null; ui = null; mounted = null; pc.attach(null);
     render();
   }
 
@@ -223,7 +257,7 @@
   }
 
   function start() {
-    if (window.top !== window) return;   // never inside a pinned app's session or any frame
+    if (window.top !== window && !PANE) return;   // never inside a pinned app's session or any frame (but its own pane page)
     if (document.documentElement.dataset.shell === 'phone') { setTimeout(markPhoneSeen, 4000); return; }
     if (typeof window.WizPhoneConnect?.create !== 'function') return;
     pc = window.WizPhoneConnect.create({
@@ -231,11 +265,13 @@
       layout: 'desktop', brief: true, qrScript: QR_SCRIPT, startLabel: 'Sign in to Tailscale',
       active: () => !!sheet && document.visibilityState === 'visible',
       onChange: () => {
+        if (phoneConnected() && !pairedSaid) { pairedSaid = true; try { dispatchEvent(new Event('wos:phone-paired')); } catch (e) {} }
         if (sheet) sync();
-        if (sheet && phoneConnected()) setTimeout(() => { if (sheet && phoneConnected()) closeSheet(); }, 2500);
+        if (sheet && !mounted && phoneConnected()) setTimeout(() => { if (sheet && !mounted && phoneConnected()) closeSheet(); }, 2500);
         render();
       },
     });
+    if (PANE) { const host = document.querySelector('[data-phone-steps]'); if (host) mount(host); timer = setInterval(() => pc.refresh(), 5000); return; }
     const tick = () => { if (!dismissed() && !sheet) pc.refresh(); };
     setTimeout(tick, 3000);
     timer = setInterval(tick, 60000);
@@ -243,8 +279,9 @@
     setInterval(place, 2000);   // an update pill that appears or goes later
   }
   // Escape / Back (the shared owner list in escape-back.js): first the component's connect-another flow, then the sheet.
-  window.WizPhoneBanner = { open: () => { if (pc) openSheet(); }, get shown() { return !!bar; }, get isOpen() { return !!sheet; },
-    back() { if (!sheet) return false; if (!pc.back()) closeSheet(); return true; },
+  window.WizPhoneBanner = { open: () => { if (pc) openSheet(); }, get shown() { return !!bar; }, get isOpen() { return !!sheet && !mounted; },
+    mount, unmount, get paired() { return phoneConnected(); }, refresh: () => render(),
+    back() { if (!sheet || mounted) return false; if (!pc.back()) closeSheet(); return true; },
     /** The three steps' state for the given facts (pure; tests). */
     stepState,
     /** The open sheet's current step state (null when closed). */

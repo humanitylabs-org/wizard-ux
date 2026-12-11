@@ -4,7 +4,7 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 
 [Contracts](component-contract-details.md). [Style guide](https://github.com/humanitylabs-org/wizard-os/blob/main/style/APP-DESIGN-RULES.md). [Reuse gate](app-reuse-gate.md).
 
-| Search | `WizCore.chatSearch` (`chat-search.js`); newest-first hits |
+| Search | `WizCore.chatSearch` (`chat-search.js`); newest first |
 
 | QA | `tools/qa-synthetic-fence.cjs` +startup/census |
 
@@ -16,7 +16,7 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 |---|---|
 | Owner signatures | `WizardApp.identity.*`→`wizardDevicePort` |
 | Agent chat | `WizardApp.nav.openThread(sessionId, {reply})`, `nav.openContextDraft` |
-| App identity/root | `WizardAppIdentity` (`web/core/app-identity.js`), loaded by SDK |
+| App identity/root | `WizardAppIdentity` (`web/core/app-identity.js`), SDK-loaded |
 | Composer input | `WizardApp.composer.bind`; `WizComposerInput.appendText` (`web/core/composer-input.js`) |
 | File chip before send | `WizardApp.attachChip.node` (Chats' tray, `core/attach-chip.js`) |
 | Photo/video viewer | `WizardApp.media.view(items, i)`=`WosChat.viewer` (zoom, on); Mac: `.wz-clear-chrome` |
@@ -63,13 +63,13 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Bound-view handle (3 intro glows) | `WosSkinHost` built-in (`edge-peek.js`), host storage |
 | Repaint changed nodes without flicker | `WosMorph.morph` (`own` attrs) |
 | Mic,retry,model,place | `WosChatPower` (`chat-power.js`;`chanOwnPost`/`chanModel`/`landAt`/`paintJump`/`jumpBand`); `voice.reply/onTap`→`recordReply`; `WosModels` (`foreignApp`,`reconnect`); `WosErrors`;`WosWork`; composer `WizCore` (`chats.js` `fitLabel`,`.css` `lab-row`) |
-| Text/media | `WosChat` (`chat-kit.js`: `helm`,`tweakIds`,`actionIds`/`buttonGroups`(`act`)→`WosActionCards`(form; on),`md`/`noteMedia`,`copyRich`/`selectionParts`,`saveFile`,`drafts.keys`) |
+| Text/media | `WosChat` (`chat-kit.js`: `helm`,`tweakIds`,`actionIds`/`buttonGroups`(`act`)→`WosActionCards`(form; on),`md`(+paths)/`noteMedia`,`copyRich`(+md)/`selectionParts`,`saveFile`,`drafts.keys`) |
 | Spaces / Focus | `WizCore` Chats (`chats.js`), `WizLive.prefOps` (`spaces`; add = move, one Space per chat); `WizLive.spaceSessions(ids)`; `winAgent`/`modelRoute`; `WosOutbox.onNew`; hidden routes; AI apps pills (`.aad-agents`): `focusRows`, `agents.focus`; `WosAgents.colour`/`distinctHues` + `--ch-agent-hue` |
 | Pins: menu / opt-in row buttons | `WosChatPins` (`chat-pins.js`) |
 | Snooze thread/message: relative dates, Someday, Other date… last; action setting | `WosBoomerang` (`scheduled-reminders.js`) on one scheduler; Settings → Schedules `WosSchedules` (`schedules.js`) |
 | Thread topic emoji | `WosTopicEmoji` (`chat-topic-emojis.js`, data `WosTopicEmojiData`) |
 | Thread tracker | `WosThreadTracker` (`thread-tracker.js`): groups/dots/Seen; open count; Resume stopped (`sendChat`); answered rule ([details](component-contract-details.md)); quote Reply; opaque panel; main agent only. |
-| Durable send 1 tab/item/lane, Retry/`bulkRetry`/Dismiss, >6h;refused steer ([details](component-contract-details.md)) | `WosOutbox`,`WosCarry` (`web/outbox.js`) |
+| Durable send 1 tab/item/lane, Retry/`bulkRetry`/Dismiss, >6h;refused steer ([details](component-contract-details.md)) | `WosOutbox`,`WosCarry`,`sendHold` (`web/outbox.js`) |
 | Cancelled-recording keep | `WosCancelled` (`cancelled.js`) |
 | Send to agent | `WizShareWizard` (`share-wizard.js`); `WizSheetBack` (`sheetback.js`) |
 | Uploads of any size | `WizUploads` (`uploads.js`) |
@@ -84,19 +84,19 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Brand hat | `WizBrand` |
 | Links: outside→panel (Android; `links.panel:false`)/browser/`links.reader`; sheet/win/hold; `data-wizard-browse`=original | `WizLinks` (`links.js`; `openIn*`/`follow`/`popup` shell) |
 | Downloads banner+sheet; Android photo Save→Gallery | `WosDownloads` (`downloads.js`); `GallerySave` (Android) |
-| Swipe a pop-up away (Undo, toast, notices, Downloads) | `WizCore.swipeAway` (`swipe-away.js`) |
+| Swipe a pop-up away (Undo, toast, notice, Downloads) | `WizCore.swipeAway` (`swipe-away.js`) |
 | Notices (top-right cards, phone banners) | `WosNotify` (`notify.js`) |
 | Selection menu/chips, Look up | `WosSelMenu`, `WosLookup` (`lookup-pop.js`) |
 | Share sheet (text/url/image/file), cached People recency, Agents, pending handoffs | `WosShareSheet` (`share-sheet.js`), via `WosChat.sharePayload`/`shareFile`; hold → tray: `bindSharePress` |
 | Agent screen context | `WizScreen` |
-| Dictation into a focused field | `WizCore` (`focused-field.js`, sandboxed too); native `WizardKeyboardService.insertText`; voice.js; `WosMic` (`mic.js`) |
+| Dictation into focused field | `WizCore` (`focused-field.js`, sandboxed too); native `WizardKeyboardService.insertText`; voice.js; `WosMic` (`mic.js`) |
 | Local commands | `WosCommands` |
 | Screen capture | `WosScreenCapture`(`screen-capture.js`),`WosCaptureTools`; `ScreenMode`/`screen.html` |
 | Screen | `ScreenMode`: picture caption placement (`screen.html`); independent picture-read executor (`ScreenMode.java`) |
 | Reload notices/keep | `WizWebUpdate`(resume,fit),`WizAppUpdates`(`web-update.js`),`WizAppVersions`,`WosUpdates`/`WosUpdateFlow`(`os-updates.js`,chk,`wos:channel`,Hermes;APK `UpdatePolicy`);`WizAppCapture.rescueTake`/`pageAudioFree` |
 | Provider login (Claude, ChatGPT) for agents/apps | installed login apps (`wizard-claude`, `wizard-chatgpt`; skill `app-owned-codex-connections`) |
 | Now playing | `WosMediaWatch`(`media-watch.js`),`WosSkinHost` `api.media`:same-origin media only, inert until watched |
-| Native mic/meeting | `NoteRecorder`,`MicRoute` (`audio/*.java`): `NOTE_SOURCES` notes,`SOURCES` STT,`CommRouteGuard`; `MeetingRecorderService`: update/death pause/resume/undo; orb loan `WosOrbHandoff`; `ProcessExits`/`HangWatch`+rebuilds |
+| Native mic/meeting | `NoteRecorder`,`MicRoute` (`audio/*.java`): `NOTE_SOURCES`,`SOURCES` STT,`CommRouteGuard`; `MeetingRecorderService`: update/death pause/resume/undo; orb loan `WosOrbHandoff`; `ProcessExits`/`HangWatch`+rebuilds |
 | Android shell capabilities | `WosDevicePort`, `WosDeviceRecording`, `WosDeviceOrb` (`device-{port,recording,orb}.js`); `wizardDevicePort` v1 (`device/DeviceMessageProtocol.java`); page Camera `PageCamera` |
 | Home-screen apps / safe top | `WizHomeScreenApps.attach/offer/canOffer/pinWidget`; host: cutout, child inset 0 |
 | Home-screen declaration | `WizHomeScreenCapabilities` (`home-screen-capabilities.js`): sanitize/matcher/replicaPrefix |
@@ -117,7 +117,7 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Motion | `WizardMotion` (`web/motion/wizard-motion.js`) |
 | Tour/help, responsive Done, skip/exit; desktop `WosTour.desk` | `WosTour` (`tour.js`) |
 | Install prompt; `hold(on, owner?)` during tours/overlays | `WizardPwaInstall` (`web/pwa-install.js`) |
-| First run (Welcome, Setup), tour | `WosWelcome` (`welcome.js`, +reconnect); `WosSetupLaunch`; checklist `setup/setup.js`+get-set-up; phone: `WizPhoneConnect` (`phone-connect.js`+brief), `WizPhoneBanner` (`phone-banner.js`, Mac setup fallback) |
+| First run (Welcome, Setup) | `WosWelcome` (`welcome.js`); `WosSetupLaunch`; `setup/setup.js`; phone: `WizPhoneConnect` (`phone-connect.js`+brief), `WizPhoneBanner` (`phone-banner.js`); `WosChatOnboarding` (`chat-onboarding.js`,`phone/`) |
 
 ## App voice/audio
 

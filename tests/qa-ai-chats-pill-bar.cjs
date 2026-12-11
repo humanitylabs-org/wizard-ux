@@ -248,7 +248,7 @@ const fail = [], ok = (c, m, d) => { if (!c) fail.push(m); console.log((c ? 'ok 
         // Open a chat: no bar in the thread; Back: the bar is back.
         await tap('.ch-list [data-chopen="t-needs"]'); await nap(600); const Th = await look();
         ok(!Th.bar, 'an open chat has no pill bar', Th.bar);
-        ok(Th.wbar, 'an open chat keeps its window bar', Th.wbar);
+        ok(!Th.wbar, 'an open chat has no window bar either (wizard-ux issue 2814): its own header is the only one', Th.wbar);
         await page.evaluate(() => __wos.onBack()); await nap(1300); const B = await look();
         ok(B.bar && B.pills.find(p => p.sel)?.k === 'inbox', 'Back to the list: the bar is back on Inbox', B.pills);
         ok(!B.wbar, 'Back to the list: no window bar again', B.wbar);

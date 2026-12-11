@@ -22,14 +22,14 @@ const NOTES = [
 const INSTALLED = ['notifications', 'sniper', 'backup', 'card-benefits'];   // second-hand not installed (yet)
 const ROUTES = { notifications: 'chats', sniper: 'chats', 'card-benefits': 'badge' };
 
-function boot({ routes: saved = ROUTES, installed = INSTALLED } = {}) {
+function boot({ routes: saved = ROUTES, installed = INSTALLED, notes = NOTES, extra = {} } = {}) {
   let routes = { ...saved };
   const storage = new Map(), listeners = {}, calls = [];
   const json = (body, status = 200) => ({ ok: status < 400, status, headers: { get: () => 'application/json' }, json: async () => body });
   const fetch = async (url, opts = {}) => {
     calls.push([opts.method || 'GET', url]);
-    if (url.startsWith('/notifications/api/count')) return json({ unread: NOTES.length, needs: 1 });
-    if (url.startsWith('/notifications/api/items')) return json({ items: NOTES.map(i => ({ ...i, read: false })) });
+    if (url.startsWith('/notifications/api/count')) return json({ unread: notes.length, needs: 1 });
+    if (url.startsWith('/notifications/api/items')) return json({ items: notes.map(i => ({ ...i, read: false })) });
     if (url.startsWith('/notifications/api/routes')) {
       if (opts.method === 'POST') { const b = JSON.parse(opts.body); routes = { ...routes, ...(b.routes || b) }; }
       return json({ routes, saved: true });
@@ -47,7 +47,7 @@ function boot({ routes: saved = ROUTES, installed = INSTALLED } = {}) {
     location: { origin: 'https://wizard.test' },
     addEventListener: (t, fn) => { (listeners[t] ||= []).push(fn); },
     dispatchEvent: () => true, CustomEvent: class { constructor(type, o = {}) { this.type = type; this.detail = o.detail; } },
-    setTimeout: () => 0, setInterval: () => 0, fetch, calls,
+    setTimeout: () => 0, setInterval: () => 0, fetch, calls, ...extra,
   });
 }
 async function ready(w) { const B = w.WosBell; B.watch(() => {}); await B.refresh(true); await settle(); await B.refresh(true); await settle(); return B; }
@@ -82,6 +82,16 @@ test('an app missing from this device\'s list but with a saved choice keeps its 
   assert.equal(h.from, 'second-hand', 'set to Chats: listed under the app');
   assert.equal(h.fromName, 'Second hand', 'named after the app, never the agent');
   assert.equal(byId(C).o1.from, undefined, 'the agent\'s own stay the agent\'s');
+});
+
+test('an unnamed app takes the launcher\'s display name: messenger reads Messages (wizard-messenger#742)', async () => {
+  const notes = [...NOTES, { id: 'm1', time: 34, title: 'Ana', message: 'hi', priority: 3, tags: ['app:messenger'] }];
+  const names = { messenger: 'Messages' };
+  const extra = { WizLauncher: { displayName: a => names[a.id] ?? a.name } };
+  const got = byId(await ready(boot({ routes: { ...ROUTES, messenger: 'chats' }, notes, extra })));
+  assert.equal(got.m1.from, 'messenger'); assert.equal(got.m1.fromName, 'Messages');
+  const bare = byId(await ready(boot({ routes: { ...ROUTES, messenger: 'chats' }, notes })));
+  assert.equal(bare.m1.fromName, 'Messenger', 'no launcher yet: the id capitalised, as before');
 });
 
 test('carried-only installed apps remain configurable after Off, even without a feed', async () => {

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Google Play build (build type "play"): Google Play alone installs and updates WizardOS. Play's Device and
+     Network Abuse policy forbids self-updates, so these never reach the bundle, even if a library asks for them. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" tools:node="remove" />
+    <uses-permission android:name="android.permission.ENFORCE_UPDATE_OWNERSHIP" tools:node="remove" />
+    <application>
+        <!-- The same foreground-service types as src/main, restated so lint's per-build manifest lookup sees them
+             (ForegroundServiceType); the merged manifest is unchanged. -->
+        <service android:name=".everywhere.EverywhereService" android:foregroundServiceType="microphone|specialUse" />
+        <service android:name=".mizel.MeetingRecorderService" android:foregroundServiceType="microphone" />
+        <service android:name=".notify.AppPush$AppPushService" android:foregroundServiceType="specialUse" />
+        <service android:name=".recording.RecorderService" android:foregroundServiceType="microphone" />
+        <service android:name=".share.ShareService" android:foregroundServiceType="dataSync" />
+    </application>
+</manifest>

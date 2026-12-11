@@ -310,7 +310,7 @@ window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelH
     { const now = secSlotId(), r = [now, before].filter(Boolean); store.set('recent', [...new Set([...r, ...store.get('recent', [])])].slice(0, 40)); }
     if (old && old !== secAll().slot) [...old.wins].forEach(w => closeWin(w, true));
     if (wasHere || go) secGo('slot');
-    const name = APP[secSlotId()]?.name || 'Messenger';
+    const name = APP[secSlotId()]?.name || 'Messages';
     if (!reset && secSlotId() === before) return; // (the app it already holds: just shown)
     toast('⌂', reset ? `Reset to <b>${esc(name)}</b>` : `<b>${esc(name)}</b> pinned here`, 1600);
   }

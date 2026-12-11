@@ -176,7 +176,6 @@ Phone: things only the Android app can do: Wizard Everywhere (floating orb), sid
 
 Settings › Try new features lists unfinished features A to Z, each 'by <author>'. Only on the For testers channel; on For everyone they stay hidden, off. The same switches are in the WizardOS Tracker app (Try it). Choices follow the owner to every device.
 
-- **App icons open in Wizard**: Icons open Wizard.
 - **Chat actions that fit the moment**: Archive for now while work runs.
 - **Chats and Messenger as a matched pair**: Both chat apps share one look.
 - **Chats sized like TG style**: TG sizes and bubbles.
@@ -184,9 +183,10 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Install button on apps your agent builds**: Install on build replies.
 - **Notifications like a Mac**: macOS cards top right; iOS banners.
 - **Wizard switcher always at top left**: Phone.
+- **Working chats in Inbox**: At its bottom.
 
 Switches that are ordinary settings or views, not tester switches:
-- **Notifications in Chats**: Alerts, app feeds: yellow threads by app (Open, Done, Snooze, Resolve this), done in Archive. Where: Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone).
+- **Notifications in Chats**: Alerts and app feeds as yellow threads. Where: Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone).
 - **Different shell view - AI apps**: Chats left, chat centre, apps right. Where: desktop: Settings › Appearance › Shell view › AI apps (Desks is the other choice). (desktop only).
 - **Send and go**: On desktop, sending opens a fresh chat. Where: Settings › Appearance › Desktop.
 - **Short answer first**: One-line answer first; tap for all. Where: Settings › Chats & app screens › Replies.
@@ -199,8 +199,9 @@ Switches that are ordinary settings or views, not tester switches:
 - **Inbox: the 3 things that matter now**: Hourly ping, urgent only between. Where: Settings › Chats & app screens › Inbox: the 3 things that matter now.
 
 No longer switches (owners and old chats may still name them):
+- **App icons open in Wizard**: on for all.
 - **Bigger text and Text size**: on for all.
-- **Summary or full reply**: on for all.
+- **Summary or full reply**: opt-in now.
 - **Calm offline card**: on for all.
 - **Now playing**: on for all: bars on a playing app's icon; tap pauses.
 - **One-tap Snooze**: on for all: Snooze parks a chat at the bottom of its list.

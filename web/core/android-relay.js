@@ -179,8 +179,6 @@
   function openAppWindow(id, path = '', how = {}) {
     const n = window.WizardOSNative, P = window.WizHomeScreenPolicy;
     if (!n || typeof n.openAppWindow !== 'function' || !P) return false;
-    // App icons open the main Wizard (wizard-ux issue 2713, switch wizard/app-icons-open-wizard): no app's own window.
-    if (P.appsInWizard?.()) return false;
     if (!P.mode && how?.outside !== true) return false;
     const a = window.WizCore?.apps?.('mobile')?.APP?.[id];
     if (!a || a.kind !== 'wizard' || !a.url || P.isShell(a.url)) return false;

@@ -39,9 +39,9 @@ window.WizCore.desktopParts.importer = function ({ APP, C, closeWin, desktopVars
   const nap = ms => new Promise(r => setTimeout(r, ms));
   const log = s => { window.__importerOnceLog = (window.__importerOnceLog || []).concat(s).slice(-40); };
   let busy = false, done = false;
-  const readyUrl = to => { const u = new URL(READY, location.href); u.searchParams.set('id', ID); if (to) u.searchParams.set('to', to); u.searchParams.set('name', APP[ID]?.name || 'Importer'); return u.pathname + u.search; };
+  const readyUrl = (to, id = ID, name = APP[id]?.name || 'Importer') => { const u = new URL(READY, location.href); u.searchParams.set('id', id); if (to) u.searchParams.set('to', to); u.searchParams.set('name', name); return u.pathname + u.search; };
   const isReady = u => typeof u === 'string' && u.includes(READY);
-  const mine = () => Object.values(desktopVars.W).find(x => x.app === 'frame' && x.appId === ID && wsOf(x.id) >= 0) || null;
+  const mine = (id = ID) => Object.values(desktopVars.W).find(x => x.app === 'frame' && x.appId === id && wsOf(x.id) >= 0) || null;
   const known = () => !!APP[ID] || (C.backendApps?.() || []).some(a => a?.id === ID) || (C.installs?.list?.() || []).some(r => r?.id === ID && r.state === 'installing');
   async function until(ok, ms) { const end = Date.now() + ms; while (Date.now() < end) { if (ok()) return true; await nap(250); } return ok(); }
   async function answers(url) {
@@ -58,23 +58,23 @@ window.WizCore.desktopParts.importer = function ({ APP, C, closeWin, desktopVars
   // getting-ready page for this one open, so every placement (the split, the beside route, a window) runs as for any app.
   // (An app's first open may wait on its setup check, core/app-setup.js gate, so the loan lasts until its window exists;
   // the window then keeps the getting-ready page as its own address, which a rebuilt registry can't take away.)
-  async function place(url) {
-    const real = APP[ID], lend = !real?.url || url !== real.url;
-    const lent = lend ? { ...(real || (C.backendApps?.() || []).find(a => a?.id === ID) || { id: ID, name: 'Importer', kind: 'wizard' }), id: ID, url } : null;
-    if (lent) APP[ID] = lent;
+  async function place(url, id = ID, name = 'Importer') {
+    const real = APP[id], lend = !real?.url || url !== real.url;
+    const lent = lend ? { ...(real || (C.backendApps?.() || []).find(a => a?.id === id) || { id, name, kind: 'wizard' }), id, url } : null;
+    if (lent) APP[id] = lent;
     try {
-      if (!(window.WosAppRail?.state && window.WosAppRail.openSplit(ID))) {
+      if (!(window.WosAppRail?.state && window.WosAppRail.openSplit(id))) {
         let ran = false;
-        const focus = desktopVars.ws[desktopVars.cur]?.focus, go = () => { ran = true; newWin({ app: 'frame', appId: ID, ...(lend ? { url } : {}) }, {}); if (desktopVars.W[focus]) focusWin(focus, { scroll: false }); return true; };
-        window.WosSkinHost?.routeOpen?.('beside', { url: '', app: ID }, go);
-        if (!ran && !mine()) go();
+        const focus = desktopVars.ws[desktopVars.cur]?.focus, go = () => { ran = true; newWin({ app: 'frame', appId: id, ...(lend ? { url } : {}) }, {}); if (desktopVars.W[focus]) focusWin(focus, { scroll: false }); return true; };
+        window.WosSkinHost?.routeOpen?.('beside', { url: '', app: id }, go);
+        if (!ran && !mine(id)) go();
       }
-      await until(mine, 6000);
+      await until(() => mine(id), 6000);
     } finally {
-      if (lent && APP[ID] === lent) { if (real) APP[ID] = real; else delete APP[ID]; }
-      const w = mine();
+      if (lent && APP[id] === lent) { if (real) APP[id] = real; else delete APP[id]; }
+      const w = mine(id);
       if (lend && w) {
-        if (!w.url || !w.title) { w.url ||= url; w.title ||= lent.name || 'Importer'; save(); }   // its name, never the address, in its header
+        if (!w.url || !w.title) { w.url ||= url; w.title ||= lent.name || name; save(); }   // its name, never the address, in its header
         const f = winEl(w.id)?.querySelector('iframe');
         if (f && !isReady(f.getAttribute('src') || '')) f.src = url;
       }
@@ -82,25 +82,25 @@ window.WizCore.desktopParts.importer = function ({ APP, C, closeWin, desktopVars
   }
   // While its window shows the getting-ready page: the box's app list is read again now and then, and once it names the
   // Importer's page and that page answers, the window goes there.
-  let watching = false;
-  async function watchReady() {
-    if (watching) return; watching = true;
+  const watching = new Set();
+  async function watchReady(id = ID) {
+    if (watching.has(id)) return; watching.add(id);
     try {
       for (let i = 0, last = 0; i < 400; i++) {
-        const w = mine(); if (!w || !isReady(w.url)) return;
-        if (!APP[ID]?.url && Date.now() - last > 6000) { last = Date.now(); await Promise.resolve(C.refreshApps?.()).catch(() => {}); }
-        const page = APP[ID]?.url || new URL(w.url, location.href).searchParams.get('to') || '';
+        const w = mine(id); if (!w || !isReady(w.url)) return;
+        if (!APP[id]?.url && Date.now() - last > 6000) { last = Date.now(); await Promise.resolve(C.refreshApps?.()).catch(() => {}); }
+        const page = APP[id]?.url || new URL(w.url, location.href).searchParams.get('to') || '';
         if (page && !isReady(page) && await answers(page)) {
           const f = winEl(w.id)?.querySelector('iframe');
           delete w.url; save();
           if (f) f.src = page;
-          log('ready'); return;
+          log('ready:' + id); return;
         }
         await nap(i < 30 ? 2000 : 5000);
       }
-    } finally { watching = false; }
+    } finally { watching.delete(id); }
   }
-  const onScreen = () => { const w = mine(), el = w && winEl(w.id); return !!el && el.getClientRects().length > 0 && el.getBoundingClientRect().width > 80; };
+  const onScreen = (id = ID) => { const w = mine(id), el = w && winEl(w.id); return !!el && el.getClientRects().length > 0 && el.getBoundingClientRect().width > 80; };
   async function once(d) {
     if (busy || done) return;
     busy = true;
@@ -125,26 +125,41 @@ window.WizCore.desktopParts.importer = function ({ APP, C, closeWin, desktopVars
     } catch (e) { log('error:' + (e?.message || e)); }
     finally { busy = false; }
   }
-  document.addEventListener('wizard:owner-send', e => { const d = e.detail || {}; if (d.agent) return; once(d); });
-  // Mac setup sends the owner's first message itself ('Start chatting' creates the "Meet <name>" chat and its first
-  // message from the setup page), so no 'wizard:owner-send' fires in this window for it (Miguel, 10 Dec 2026: the
-  // Importer never showed on the right after setup). A fresh box, whose only owner chat is one made in the last day,
-  // gets it as soon as that chat is on the list; the once marker still keeps it to one time per box.
-  (async () => {
-    for (let i = 0; i < 240 && !done; i++) {
-      await nap(i < 20 ? 1500 : 5000);
-      if (busy || done || !LIVE?.ok || !Array.isArray(LIVE.sessions)) continue;
-      const mineChats = LIVE.sessions.filter(ownerChat);
-      if (mineChats.length > 1) { log('fresh:history'); return; }
-      const first = mineChats[0];
-      if (!first) continue;
-      const t = first.startedAt ?? first.started_at ?? first.createdAt ?? first.created_at, born = typeof t === 'number' ? (t < 1e12 ? t * 1000 : t) : Date.parse(t || '') || 0;
-      if (!born || Date.now() - born > 864e5) { log('fresh:old-chat'); return; }
-      log('fresh:first-chat'); await once({ sessionId: first.id });
-      return;
-    }
-  })();
+  // Chat onboarding (Miguel, 10 Dec 2026): the Importer no longer opens by itself after the first message or beside
+  // setup's first chat; it opens on the right only in the onboarding's Importer step (core/chat-onboarding.js), which
+  // uses beside() below for each step's app. once() stays for that same placement rule set (tests).
+  // beside(id): any installed app on the right of the chat, as a reply's link view would place it; still installing or
+  // starting, its getting-ready page until it answers. Resolves true once its pane is on screen.
+  async function beside(id, name, shellUrl) {
+    try {
+      // A shell page of its own (the chat onboarding's phone steps, web/phone/), placed like an app.
+      if (typeof shellUrl === 'string' && shellUrl.startsWith('/')) {
+        const w0 = mine(id);
+        if (w0) { focusWin(w0.id, { scroll: false }); return true; }
+        // lent for the open only, so the window keeps the address and name itself (a rebuilt registry can't take them)
+        if (APP[id]?.shellPage) delete APP[id];
+        await place(shellUrl, id, name || id);
+        return await until(() => onScreen(id), 8000);
+      }
+      if (!APP[id] && !(C.backendApps?.() || []).some(a => a?.id === id)) await Promise.resolve(C.refreshApps?.()).catch(() => {});
+      const known = !!APP[id] || (C.backendApps?.() || []).some(a => a?.id === id) || (C.installs?.list?.() || []).some(r => r?.id === id && r.state === 'installing');
+      if (!known) { log('beside:not-installed:' + id); return false; }
+      const w = mine(id);
+      if (w) { if (window.WosAppRail?.state) window.WosAppRail.openSplit(id); else focusWin(w.id, { scroll: false }); return true; }
+      const page = APP[id]?.url || '';
+      const url = page && await answers(page) ? page : readyUrl(page, id, name || APP[id]?.name || id);
+      await place(url, id, name || APP[id]?.name || id);
+      if (isReady(mine(id)?.url)) watchReady(id);
+      return await until(() => onScreen(id), 8000);
+    } catch (e) { log('beside:error:' + (e?.message || e)); return false; }
+  }
   // a reload while it is still getting ready
   setTimeout(() => { if (isReady(mine()?.url)) watchReady(); }, 3000);
-  return { once };
+  // The chat onboarding's one pane: a step's app is closed when the next step's opens (or at Finish).
+  function closeBeside(id) {
+    const w = mine(id); if (!w) return false;
+    closeWin(w.id, true);
+    return true;
+  }
+  return { once, beside, closeBeside };
 };

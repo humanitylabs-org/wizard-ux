@@ -189,7 +189,7 @@ test('every link path asks first: chat links, links in app frames, sandboxed app
   assert.deepEqual(relay.at(-1), ['notes', '']); assert.deepEqual(opened, [['notes']], 'declined: the shell opens the app');
   // ?open= intents (web/app.js deeplink handlers' app()): the relay is asked first and told whether the link came from
   // outside Wizard (the relay declines a tap inside Wizard's main window, wizard-signal#10).
-  const app = read('web/app.js'), ai = app.indexOf('    app(id, srcEl, outside = false) {'), ae = app.indexOf('\n    },\n', ai);
+  const app = read('web/app.js'), ai = app.indexOf('    app(id, srcEl, outside = false, jump = null) {'), ae = app.indexOf('\n    },\n', ai);
   const shown = [], asked = [];
   const actx = vm.createContext({ APP: { notes: { id: 'notes' } }, W: {}, appVars: { W: {} }, findApp: () => null, fromOf: () => null, openApp: a => shown.push(a.id), Promise,
     window: { WizAndroidRelay: { openAppWindow: (id, path, how) => (asked.push([id, path, how.outside]), id === 'health') }, WizCore: { appsLoaded: () => null } } });

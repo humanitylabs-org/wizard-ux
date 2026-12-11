@@ -300,16 +300,25 @@ public class CaptureJournalTest {
         allow(allowed, "share/ShareUploader.java", "out.delete()");
         allow(allowed, "share/ShareActivity.java", "out.delete()", "out.delete()");
         // APK/update archives and outgoing shared-file copies, never recording/chunk files.
-        allow(allowed, "update/Updater.java", "f.delete()", "x.delete()", "f.delete()");
-        allow(allowed, "apps/AppsInstaller.java", "f.delete()", "file(app,sha).delete()");
+        allow(allowed, "sideload:update/Updater.java", "f.delete()", "x.delete()", "f.delete()");
+        allow(allowed, "sideload:apps/AppsInstaller.java", "f.delete()", "file(app,sha).delete()");
         allow(allowed, "MainActivity.java", "f.delete()", "d.delete()");
         // Instant home-screen apps (wizard-ux issue 1830): kept copies of box files and pictures of app screens, never audio.
         allow(allowed, "PinCache.java", "dir.delete()", "f.delete()", "f.delete()", "f.delete()", "f.delete()", "fileOf(url).delete()", "tmp.delete()");
         allow(allowed, "PinInstant.java", "tmp.delete()");
-        final Path root = base;
-        try (Stream<Path> paths = Files.walk(root)) {
+        // Every build's sources: main plus the sideload build's updater/installer and the Google Play build's stubs.
+        // Files outside main are named "<source set>:<path>" (the two builds share class names).
+        Map<Path, String> roots = new java.util.LinkedHashMap<>();
+        roots.put(base, "");
+        for (String set : new String[] {"sideload", "play"}) {
+            Path extra = base.getParent().getParent().resolve(set).resolve("java");
+            assertTrue(extra + " is missing", Files.isDirectory(extra));
+            roots.put(extra, set + ":");
+        }
+        for (Map.Entry<Path, String> set : roots.entrySet()) try (Stream<Path> paths = Files.walk(set.getKey())) {
+            final Path root = set.getKey();
             for (Path file : (Iterable<Path>) paths.filter(p -> p.toString().endsWith(".java"))::iterator) {
-                String name = root.relativize(file).toString().replace(File.separatorChar, '/').replaceFirst("^ai/wizards/os/", "");
+                String name = set.getValue() + root.relativize(file).toString().replace(File.separatorChar, '/').replaceFirst("^ai/wizards/os/", "");
                 if (name.equals("audio/CaptureJournal.java") || name.equals("recording/CancelledTakes.java")) continue;
                 String text = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
                 assertFalse(name + " bypasses File.delete guard", text.matches("(?s).*Files\\s*\\.\\s*delete(IfExists)?\\s*\\(.*"));

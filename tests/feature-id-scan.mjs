@@ -31,6 +31,8 @@ export function scanFeatureIds(root) {
   }
   walk('web');
   walk('android/app/src/main/java');
+  // The sideload build's updater/installer and the Google Play build's stubs are shell code too.
+  for (const set of ['sideload', 'play']) if (existsSync(join(root, 'android/app/src', set, 'java'))) walk(`android/app/src/${set}/java`);
   return Object.fromEntries(Object.entries(counts).sort(([a], [b]) => a.localeCompare(b)));
 }
 

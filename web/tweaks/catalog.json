@@ -21,9 +21,9 @@
     "wizard/matched-chats",
     "wizard/attention-triage",
     "wizard/always-wizard-switcher",
-    "wizard/app-icons-open-wizard",
     "wizard/build-install-action",
-    "wizard/context-chat-actions"
+    "wizard/context-chat-actions",
+    "wizard/working-in-inbox"
   ],
   "defaults": [],
   "promotedDefaults": [],

@@ -107,7 +107,7 @@ window.WizCore.desktopParts.pickany = function ({ $, C, chanPost, CHATS, chatsUp
   // ⌥M: the phone bar's Messenger slot app (core/phone-bar.js slotApp: the owner's pin, else Messenger, else a chat app).
   function messengerKey() {
     const a = slotApp();
-    if (a) { openApp(a); log('key:human-chats-app'); } else toast('💬', 'Install Messenger to use ' + MOD + 'M', 1800);
+    if (a) { openApp(a); log('key:human-chats-app'); } else toast('💬', 'Install Messages to use ' + MOD + 'M', 1800);
   }
   function onKey(e, fromFrame = false) {
     // macOS word jumps belong to the field/app, even with an empty composer or a sheet open.

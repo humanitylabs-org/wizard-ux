@@ -21,6 +21,8 @@
     autoOpen: ['topics', 'mizel'],
     hostedThreadApps: ['wizard-manager', 'wisdom'],
     // Registry has the long desk name; the owner's shortcut name stays unchanged.
-    displayNames: { 'wizard-signal': 'Signal' },
+    // Messenger is "Messages" in the product (Robert, approved by Miguel, 10 Dec 2026); the Store id stays messenger.
+    // Only boxes seeded from here (new ones) get it; a box already seeded keeps its own names.
+    displayNames: { 'wizard-signal': 'Signal', messenger: 'Messages' },
   };
 })();

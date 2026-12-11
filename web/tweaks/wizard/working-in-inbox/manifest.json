@@ -1,0 +1,16 @@
+{
+  "id": "wizard/working-in-inbox",
+  "name": "Working chats in Inbox",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2799"
+  ],
+  "filed_by": "Miguel",
+  "description": "Off (the default), a chat the agent is still working on waits in Sent until its reply is done. On, Inbox also lists those chats in a small Working section at its bottom, the same rows Sent shows, so you can see what is still running without switching to Sent; a chat that finishes moves up into Inbox as before."
+}

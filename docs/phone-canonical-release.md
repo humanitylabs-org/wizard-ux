@@ -58,6 +58,49 @@ To stop a tester build reaching everyone, open (or label) any org issue `release
 
 Tester builds already published can be promoted by hand with `gh release edit android-v<version> --prerelease=false --latest` if ever needed.
 
+## Google Play (Jan, 10 Dec 2026)
+
+WizardOS is heading to Google Play; during pre-release the sideload channel above keeps running unchanged. Both come
+from the same commit:
+
+| | sideload build (debug, release, qanext, qalater) | Google Play build (build type `play`) |
+|---|---|---|
+| Built with | `:app:assembleRelease` (unchanged) | `:app:bundlePlay` → `app/build/outputs/bundle/play/app-play.aab` |
+| Self-updater, APK installer | yes (`android/app/src/sideload`) | no: same-named stubs in `android/app/src/play` (Play's Device and Network Abuse policy forbids updating outside Play) |
+| `REQUEST_INSTALL_PACKAGES`, `UPDATE_PACKAGES_WITHOUT_USER_ACTION`, `ENFORCE_UPDATE_OWNERSHIP` | yes (sideload manifest) | removed (`tools:node="remove"`) |
+| Android Apps "install" | WizardOS installs the pinned APK | opens the app's Google Play page |
+| Settings › update row | the APK updater | "Google Play updates WizardOS · tap to open" |
+| versionCode | `versionCode` in `build.gradle` | 1,000,000 + that (Play already holds 1000069) |
+| Signed by | WizardOS key `3bf74d0b…d1fd` | the same key: it is both Play's app signing key and its upload key, so a phone moves from sideload to Play without losing anything |
+
+Recording facts the updater used to own (`Updater.recording()` / `takeActive()`, asked by the Wizard switch guard and
+the web banner) live in `update/CaptureFence.java`, so both builds answer the same. The inventory sync of Android Apps
+is `apps/AppsInventory.java` for the same reason.
+
+**Pipeline.** `phone-release.yml` builds the APK and the unsigned bundle together; `tools/play_bundle_audit.py` reads
+the bundle's own bytes (no install permissions in the manifest, no sideload updater classes or feed path in the DEX,
+one BuildConfig with build type `play`, empty `ORIGIN`/`HOME_URL`/`PHOTOS_SERVER`, versionCode above 1,000,000). The
+`sign` job signs it with jarsigner and checks the certificate is the WizardOS key. The `play` job, the only one in the
+`play-release` environment, uploads it to the **internal testing** track with `PLAY_SERVICE_ACCOUNT_JSON` (Google's
+Android Publisher API over curl/openssl/jq, no checkout). Internal testers get it without review.
+
+**Production is a button** (Jan and James, 9 Dec 2026): after device testing, run Actions › Play promote on `main`
+(empty versionCode = the newest internal build; rollout below 1 = staged). It moves that same versionCode to production
+and Google reviews it. After 3 clean store releases in a row (device testing found nothing the automated checks
+missed), Play joins the 72h train instead.
+
+**Switching it on (admin, once):**
+
+1. Google Cloud: a project with the Google Play Android Developer API enabled and a service account with a JSON key
+   (no Cloud roles needed).
+2. Play Console › Users and permissions: invite the service account's email; for WizardOS give it *Release apps to
+   testing tracks* (and, for Play promote, *Release to production, exclude devices, and use Play App Signing*).
+3. GitHub: environment `play-release` limited to `main`, secret `PLAY_SERVICE_ACCOUNT_JSON` = the JSON key; then the
+   repository variable `WOS_PLAY_RELEASE=on`. The next `versionName` bump on `main` reaches internal testing.
+
+While the app has never been rolled out anywhere, Play takes only draft releases: the job then uploads a draft and
+says so; roll that one out once in Play Console (Test and release › Internal testing).
+
 ## Exact upgrade-origin proof
 
 The baseline APK digest is mandatory and the old/new signer is verified before installation. The test:

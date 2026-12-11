@@ -1,0 +1,272 @@
+'use strict';
+// The chat onboarding (web/core/chat-onboarding.js; Miguel, 10 Dec 2026), end to end in a real browser on the real
+// desktop shell, as a fresh Wizard for Mac opens it after setup: the page is told it is in the Mac app
+// (webkit.messageHandlers.wizardNative) and lands on /wizard-os-home/?session=<setup's "Meet Wizard" chat>, which has no
+// message (setup sent none; the box's ui-preferences hold chatOnboarding). One stateful fake box answers everything.
+// Cases (QA_CASES=a,b): fresh (welcome + checklist, Let's start, the Importer on the right, an import ticks it, Done,
+// the phone steps on the right, a real pairing ticks it and moves on, Messages on the right, Do this later, a typed
+// question goes to the AI with the flow kept, "finish setup" resumes at Messages, an account connects, Connected, next,
+// finish, Send me tips -> POST /wizard/v1/tips start; a reload repeats nothing), existing (a box that finished onboarding
+// long ago: no onboarding, no Importer, the phone banner as before), unseeded (the fresh flow on a REAL new box: its
+// ui-preferences hold only setup's chatOnboarding, no launcher seed and no saved display names; the shell's own seed
+// POST, answered the way the Agent Service's seedUiPreferences merges it, must still name app id messenger "Messages"
+// in the rail, the pane header and the onboarding).
+// Usage: QA_PLAYWRIGHT=<module> QA_CHROMIUM=/usr/bin/chromium [QA_OUT=dir] node tests/qa-chat-onboarding.cjs
+const assert = require('node:assert/strict');
+const { chromium } = require('../tools/qa-playwright.cjs');
+const { MODEL_OPTIONS } = require('../tools/qa-desktop-frame-fixture.cjs');
+const fs = require('node:fs'), path = require('node:path');
+const repo = path.resolve(__dirname, '..'), origin = 'https://chat-onboarding.test', prefix = '/wizard-os-home/';
+const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'chat-onboarding-evidence');
+const CASES = (process.env.QA_CASES || 'fresh,unseeded,existing').split(',');
+// fresh: Let's start, Do this later on each step (Finish), the phone pane docked, typed done, the links reopen in the
+// one pane; unseeded: Just chat for now, Continue setup, typed skip/later/next (v2, Miguel's real-Mac test 11 Dec 2026).
+fs.mkdirSync(out, { recursive: true });
+const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
+const MEET = 'wizard_' + (now - 120e3) + '_aaaaaaaaaaaa';
+const row = (id, title, over = {}) => ({ id, title, runtime: 'direct', status: 'completed', source: 'wizard-mobile', updated_at: iso(now - 60e3), started_at: (now - 120e3) / 1000,
+  last_active: (now - 60e3) / 1000, message_count: 0, archived: false, preview: '', ...over });
+const APPS = [['messenger', 'Messenger'], ['wizard-calendar', 'Calendar'], ['importer', 'Importer']].map(([id, name]) => ({ id, name, source: 'apps.json', url: `/${id}/` }));
+const report = { web, cases: [] };
+
+async function runCase(browser, name) {
+  const entry = { name, errors: [], console: [], writes: [], steps: [] }; report.cases.push(entry);
+  const fresh = name !== 'existing', unseeded = name === 'unseeded';
+  const onboarding = { chatOnboarding: { chat: MEET, startedAt: iso(now - 60e3).replace(/\.\d+Z$/, 'Z'), host: 'mac', at: 'welcome', log: [] } };
+  const box = {
+    // unseeded: exactly what a new box holds when the shell first opens (wizard-setup wrote only chatOnboarding)
+    prefs: unseeded ? { ...onboarding } : { migrations: { 'launcher-seed-v1': true }, ...(fresh ? onboarding : {}),
+      launcher: { displayNames: fresh ? { 'wizard-signal': 'Signal', messenger: 'Messages' } : { 'wizard-signal': 'Signal' } } },
+    seeds: [],
+    imports: [], accounts: [], phone: 'serving', tips: [], runs: [],
+    sessions: fresh ? [row(MEET, 'Meet Wizard', { wizard_pending_first_send: true })] : [row(MEET, 'Meet Wizard', { message_count: 2, preview: 'Hello!' }), row('wizard_old_1', 'Older chat', { message_count: 4 })],
+    messages: fresh ? [] : [{ role: 'user', content: 'Hi', timestamp: now / 1000 - 3 * 864e2 }, { role: 'assistant', content: 'Hello!', timestamp: now / 1000 - 3 * 864e2 + 5 }],
+  };
+  entry.box = box;
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
+  try {
+    await context.routeWebSocket('**/*', w => w.close());
+    await context.addInitScript(() => { if (window !== top) return; window.webkit = { messageHandlers: { wizardNative: { postMessage() {} } } }; });
+    await context.route('**/*', async r => {
+      const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
+      if (u.origin !== origin) return r.abort();
+      const body = (() => { try { return q.postDataJSON(); } catch (_) { return null; } })();
+      if (!['GET', 'HEAD'].includes(method)) entry.writes.push({ method, p, body: p === '/wizard/v1/ui-preferences' ? Object.keys(body || {}) : body });
+      if (p === '/wizard/v1/ui-preferences') {
+        if (method === 'PUT' || method === 'PATCH') { Object.assign(box.prefs, body || {}); }
+        return r.fulfill({ json: box.prefs });
+      }
+      if (p === '/wizard/v1/ui-preferences/seed') {
+        // wizard-agent-service ui-preferences.mjs seedUiPreferences: once per marker, the owner's own launcher keys win
+        box.seeds.push(body);
+        if (Object.hasOwn(box.prefs.migrations || {}, body?.marker)) return r.fulfill({ json: { seeded: false, preferences: box.prefs } });
+        box.prefs = { ...box.prefs, launcher: { ...body.launcher, ...box.prefs.launcher }, migrations: { ...box.prefs.migrations, [body.marker]: iso(Date.now()) } };
+        return r.fulfill({ json: { seeded: true, preferences: box.prefs } });
+      }
+      if (p === '/wizard/v1/tips') { box.tips.push(body?.action); return r.fulfill({ json: { ok: true, started: body?.action === 'start' } }); }
+      if (p === '/wizard/v1/setup/phone') return r.fulfill({ json: { step: box.phone, wizard_url: 'https://wizard-5.tail1234.ts.net', this_device: 'wizard-5', phones: box.phone === 'phone_seen' ? [{ name: 'Pixel', os: 'android', online: true }] : [] } });
+      if (p === '/wizard/v1/settings') return r.fulfill({ json: { settings: { agent: { name: 'Merlin' }, owner: { name: 'Ana' }, setup: { ...(box.phone === 'phone_seen' ? { phone_seen_at: iso(Date.now()) } : {}) } } } });
+      if (p === '/importer/api/imports') return r.fulfill({ json: { imports: box.imports } });
+      if (p === '/messenger/api/agent-levels') return r.fulfill({ json: { accounts: box.accounts } });
+      if (p.startsWith('/importer/') || p.startsWith('/messenger/') || p.startsWith('/wizard-calendar/')) {
+        const app = p.split('/')[1], title = app === 'messenger' ? 'Messages' : app === 'importer' ? 'Importer' : 'Calendar';
+        return r.fulfill({ contentType: 'text/html', body: `<!doctype html><title>${title}</title><body style="font:16px system-ui;background:#151225;color:#eee;padding:32px"><h1 id="app-${app}">${title}</h1><p>${app === 'importer' ? 'Bring over what ChatGPT, Claude, Claude Code or Hermes know about you.' : app === 'messenger' ? 'Connect WhatsApp, Telegram or Slack.' : 'Your week.'}</p></body>` });
+      }
+      if (method === 'POST' && p === '/wizard/hermes/api/sessions') { box.sessions.unshift(row(body?.id || 'wizard_new', 'New chat')); return r.fulfill({ json: { session: { id: body?.id } } }); }
+      if (method === 'POST' && p === '/wizard/hermes/v1/runs') {
+        box.runs.push(body);
+        const t = Date.now() / 1000;
+        if (body?.session_id === MEET) {
+          box.messages.push({ role: 'user', content: body.input, timestamp: t }, { role: 'assistant', content: 'The Importer copies what your old AI learned about you (your preferences and projects) into my memory here.', timestamp: t + 1 });
+          const s = box.sessions.find(x => x.id === MEET); if (s) { s.message_count = box.messages.length; delete s.wizard_pending_first_send; }
+        }
+        return r.fulfill({ json: { run_id: 'run-qa-' + box.runs.length, status: 'completed' } });
+      }
+      if (!['GET', 'HEAD'].includes(method)) return r.fulfill({ json: { ok: true } });
+      if (p === prefix + 'installed-apps.json') return r.fulfill({ json: { apps: [] } });
+      if (p === prefix || p.startsWith(prefix)) {
+        const f = decodeURIComponent(p.slice(prefix.length) || 'index.html').replace(/(^|\/)$/, '$1index.html'), abs = path.resolve(web, f);
+        if (!abs.startsWith(path.resolve(web) + path.sep)) return r.abort();
+        if (fs.existsSync(abs) && fs.statSync(abs).isFile()) return r.fulfill({ path: abs });
+        return r.fulfill({ status: 404, body: 'No synthetic static asset' });
+      }
+      if (p === '/wizard/v1/bootstrap') return r.fulfill({ json: { bootstrap: 1, settings: { agent: { name: 'Merlin' }, owner: { name: 'Ana' } }, capabilities: {}, endpoints: { apps: '/wizard/v1/apps' } } });
+      if (p === '/wizard/v1/apps') return r.fulfill({ json: { apps: APPS } });
+      if (p === '/wizard/v1/setup') return r.fulfill({ json: { first_run: fresh, seen: !fresh } });
+      if (p === '/wizard/hermes/api/model/options') return r.fulfill({ json: MODEL_OPTIONS });
+      if (p === '/wizard/v1/pages/wizard-look/look.json') return r.fulfill({ status: 404, json: { error: 'not_here' } });
+      if (p === '/wizard/thread-seen') return r.fulfill({ json: { state: { initializedAt: 1, threads: {} } } });
+      if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: box.sessions, has_more: false } });
+      const m = /^\/wizard\/hermes\/api\/sessions\/([^/]+)(\/messages)?$/.exec(p);
+      if (m) {
+        const s = box.sessions.find(x => x.id === decodeURIComponent(m[1])); if (!s) return r.fulfill({ status: 404, json: { error: 'missing' } });
+        return r.fulfill({ json: m[2] ? { messages: s.id === MEET ? box.messages : [] } : { session: s } });
+      }
+      return r.fulfill({ json: {} });
+    });
+    const page = await context.newPage();
+    page.on('pageerror', e => entry.errors.push(e.message));
+    page.on('console', m => { if (m.type() === 'error') entry.console.push(m.text().slice(0, 200)); });
+    const shot = async n => { const f = path.join(out, `${name}-${n}.png`); await page.screenshot({ path: f }); entry.steps.push(f); };
+    // what is on screen: scripted rows, the live buttons, the checklist, frames on the right, the phone pane, banner
+    const view = () => page.evaluate(() => {
+      const vis = n => !!n && n.getClientRects().length > 0 && n.getBoundingClientRect().width > 0;
+      const chat = [...document.querySelectorAll('.ch-compose textarea')].find(vis)?.getBoundingClientRect();
+      const frames = [...document.querySelectorAll('iframe[data-own-app]')].filter(f => vis(f) && f.getBoundingClientRect().width > 100).map(f => { const b = f.getBoundingClientRect(); return { app: f.dataset.ownApp, x: Math.round(b.x), w: Math.round(b.width) }; });
+      const heads = [...document.querySelectorAll('.aad-stop, .aad-ptop, .aad-sh, .rail, [data-rail], .aad-col')].filter(vis).map(n => n.textContent.replace(/\s+/g, ' ').trim()).join(' | ');
+      return {
+        rows: [...document.querySelectorAll('[data-cob-row]')].filter(vis).map(n => n.dataset.cobRow),
+        lastBot: [...document.querySelectorAll('.cob-bot')].filter(vis).at(-1)?.querySelector('.bub p')?.textContent || '',
+        buttons: [...document.querySelectorAll('[data-cob]')].filter(vis).map(b => b.textContent),
+        check: [...document.querySelectorAll('[data-cob-check] .cob-item')].filter(vis).map(li => li.dataset.cobStep + ':' + (li.classList.contains('done') ? 'done' : li.classList.contains('skipped') ? 'skipped' : li.classList.contains('later') ? 'later' : li.classList.contains('now') ? 'now' : 'todo')),
+        checkNames: [...document.querySelectorAll('[data-cob-check] .cob-t')].filter(vis).map(n => n.textContent),
+        chatX: chat ? Math.round(chat.x + chat.width) : -1, frames,
+        dock: vis(document.querySelector('.cob-dock')) ? { x: Math.round(document.querySelector('.cob-dock').getBoundingClientRect().x), text: document.querySelector('.cob-dock').innerText.slice(0, 200) } : null,
+        banner: vis(document.querySelector('.pb-banner')), sheet: vis(document.querySelector('.pb-scrim')),
+        state: window.WosChatOnboarding?.state || null, log: (window.__chatOnboardingLog || []).slice(-12), heads,
+        appNames: Object.fromEntries((window.WizCore?.apps?.('desktop')?.APPS || []).filter(a => ['messenger', 'importer'].includes(a.id)).map(a => [a.id, a.name])),
+        userBubbles: [...document.querySelectorAll('.msg.u:not(.cob-me) .bub')].filter(vis).map(n => n.textContent.trim()),
+      };
+    });
+    const until = async (fn, what, ms = 25000) => { const end = Date.now() + ms; let v; while (Date.now() < end) { v = await view(); if (fn(v)) return v; await nap(400); } throw new Error('timed out: ' + what + ' ' + JSON.stringify(v).slice(0, 1500)); };
+    const tap = async words => { const b = page.locator('[data-cob]').filter({ hasText: words }).filter({ visible: true }).last(); await b.click(); };
+    const right = (v, app) => v.frames.some(f => f.app === app && f.x >= v.chatX - 2);
+    await page.goto(origin + prefix + '?session=' + MEET);
+    await page.waitForFunction(() => !!window.__wux && document.documentElement.dataset.shell === 'desktop', null, { timeout: 30000 });
+
+    if (!fresh) {
+      await nap(9000);
+      const v = await view();
+      entry.final = v;
+      await shot('0-existing');
+      assert.equal(v.state, null, 'existing: no onboarding state');
+      assert.deepEqual(v.rows, [], 'existing: no scripted rows');
+      assert.ok(!v.frames.some(f => f.app === 'importer'), 'existing: the Importer did not open');
+      assert.ok(!entry.writes.some(w => w.p === '/wizard/v1/ui-preferences' && w.body.includes('chatOnboarding')), 'existing: nothing written for onboarding');
+      assert.equal(box.tips.length, 0);
+      assert.equal(v.appNames.messenger, 'Messenger', 'existing: an already seeded box keeps its own app names');
+      return entry;
+    }
+
+    // what is in the one pane on the right: every visible app frame right of the chat, and the chat's own right edge
+    const PHONE = 'wizard-phone-steps';
+    const pane = async () => {
+      const v = await view();
+      const right = v.frames.filter(f => f.x >= v.chatX - 2);
+      return { v, apps: right.map(f => f.app), overlap: v.frames.some(f => f.x < v.chatX - 2 && f.x + f.w > v.chatX - 300), float: !!v.dock || v.sheet };
+    };
+    const onePane = async (app, what) => {
+      const end = Date.now() + 25000; let p;
+      while (Date.now() < end) { p = await pane(); if (p.apps.length === 1 && p.apps[0] === app && !p.float) break; await nap(400); }
+      if (p.apps.length !== 1 || p.apps[0] !== app) { await shot('fail-' + what.replace(/\W+/g, '-')); console.error(JSON.stringify(await page.evaluate(() => ({ cob: window.__chatOnboardingLog, imp: window.__importerOnceLog, frames: [...document.querySelectorAll('iframe')].map(f => [f.dataset.ownApp, f.getAttribute('src'), f.closest('[data-wid], .win')?.className]) })))); }
+      assert.deepEqual(p.apps, [app], `${what}: exactly one app on the right, the step's own (${JSON.stringify(p.v.frames)} chatX ${p.v.chatX})`);
+      assert.equal(p.float, false, `${what}: nothing floats over the chat`);
+      return p.v;
+    };
+    const say = async words => { const ta = page.locator('.ch-compose textarea').filter({ visible: true }).last(); await ta.click(); await ta.fill(words); await ta.press('Enter'); };
+    const listed = () => page.evaluate(id => { const n = [...document.querySelectorAll('[data-chopen]')].find(x => x.dataset.chopen === id); return !!n && n.getClientRects().length > 0; }, MEET);
+
+    // 1 · Welcome + checklist on the Meet chat; Meet is in the chat list from the start (no message in it yet)
+    let v = await until(v => v.rows.includes('welcome') && v.check.length === 3, 'welcome');
+    await nap(2500); v = await view();
+    await shot('1-welcome');
+    const fullWidth = v.chatX;
+    assert.match(v.lastBot, /^Hi Ana, I'm Merlin, your Wizard\. I live on this Mac/);
+    assert.deepEqual(v.buttons, ['Let\u2019s start', 'Just chat for now']);
+    assert.equal(await listed(), true, 'the Meet chat is listed while the welcome shows');
+    assert.equal(v.banner, false, 'no phone banner'); assert.ok(!v.frames.some(f => f.app === 'importer'), 'no automatic Importer');
+    if (unseeded) {
+      assert.equal(box.seeds.length, 1, 'the shell seeds the new box once');
+      assert.equal(box.prefs.launcher.displayNames.messenger, 'Messages', 'the box now keeps the Messages name');
+    }
+
+    if (name === 'fresh') {
+      // 2 · Let's start -> the Importer alone on the right
+      await tap('Let\u2019s start');
+      v = await until(v => v.state?.at === 'importer', 'importer step');
+      v = await onePane('importer', 'importer step'); await nap(800); await shot('2-importer');
+      assert.deepEqual(v.buttons, ['Done, next step', 'I don\u2019t use another AI', 'Do this later']);
+      // 3 · Do this later on a step moves straight on: the phone steps, docked in the same pane (the Importer gone)
+      await tap('Do this later');
+      v = await until(v => v.state?.at === 'phone' && v.rows.includes('later-importer') && v.rows.at(-1) === 'phone', 'later on the Importer: a short "stays pinned for later" line, then the phone step');
+      assert.equal(v.state.paused, false, 'not paused');
+      v = await onePane(PHONE, 'phone step'); await nap(1500); await shot('3-phone-docked');
+      assert.ok(v.chatX <= Math.min(...v.frames.filter(f => f.app === PHONE).map(f => f.x)) + 2, 'the chat ends where the phone pane begins');
+      assert.ok(v.chatX < fullWidth - 200, 'the chat was resized beside the phone pane');
+      const phoneText = await page.frameLocator(`iframe[data-own-app="${PHONE}"]`).locator('body').innerText({ timeout: 15000 });
+      assert.match(phoneText, /Sign in to Tailscale|Get the companion app|Pair your phone/, 'the phone sheet\'s three steps in the pane');
+      assert.deepEqual(v.buttons, ['My phone is connected', 'Do this later']);
+      assert.deepEqual(v.check, ['importer:later', 'phone:now', 'messenger:todo']);
+      // "Open the Importer" reopens that step's app in the same pane (it replaces the phone pane)
+      await page.locator('[data-cob-open="importer"]').filter({ visible: true }).last().click();
+      await onePane('importer', 'Open the Importer link');
+      await page.locator('[data-cob-open="phone"]').filter({ visible: true }).last().click();
+      await onePane(PHONE, 'Show the phone steps link');
+      // 4 · typed "done" answers the step: on to Messages, never sent to the AI
+      await say('done');
+      v = await until(v => v.state?.at === 'messenger' && v.rows.includes('phone.next.t-done'), 'typed done advances, shown as the owner\'s line');
+      assert.equal(box.runs.length, 0, '"done" never reached the AI');
+      v = await onePane('messenger', 'messages step'); await nap(1200); await shot('4-messages');
+      assert.ok(!/Messenger/.test(v.heads), 'no "Messenger" in the rail or pane headers');
+      // 5 · Do this later on the last step goes to Finish; the pane closes, the chat gets its full width back
+      await tap('Do this later');
+      v = await until(v => v.state?.at === 'finish', 'later on the last step goes to Finish');
+      const end = Date.now() + 15000; let p; while (Date.now() < end) { p = await pane(); if (!p.apps.length) break; await nap(400); }
+      assert.deepEqual(p.apps, [], 'Finish closes the pane'); v = p.v;
+      assert.ok(Math.abs(v.chatX - fullWidth) <= 4, `the chat has its full width back (${v.chatX} vs ${fullWidth})`);
+      await shot('5-finish');
+      v = await until(v => v.buttons.length === 2, 'Finish buttons', 10000);
+      assert.deepEqual(v.buttons, ['Send me tips', 'No thanks']);
+      assert.deepEqual(v.check, ['importer:later', 'phone:todo', 'messenger:later'], 'done/next never tick a step; Do this later marks it Later');
+      await tap('No thanks');
+      v = await until(v => v.state?.at === 'done', 'done');
+      assert.ok(v.state.nudgeAt, 'steps left for later: one nudge the next day');
+      assert.equal(box.runs.length, 0, 'nothing went to the AI');
+      await shot('6-done');
+    } else {
+      // pause: Just chat for now pauses; the pause line offers Continue setup, which stays in reach under new messages
+      await tap('Just chat for now');
+      v = await until(v => v.state?.paused && v.rows.at(-1) === 'later', 'paused');
+      assert.match(v.lastBot, /^No problem\. Tap Continue setup or say \u201cfinish setup\u201d anytime/);
+      assert.deepEqual(v.buttons, ['Continue setup']);
+      await shot('2-paused');
+      // a real question goes to the AI (which is told about the onboarding by the Agent Service)
+      await say('What does the Importer actually copy?');
+      await until(() => box.runs.length === 1, 'question sent to the AI', 15000);
+      v = await until(v => v.userBubbles.some(t => /Importer actually copy/.test(t)) && v.buttons.includes('Continue setup'), 'question shows, Continue setup still there');
+      await nap(800); await shot('3-paused-after-question');
+      await page.locator('.cob-resume [data-cob]').filter({ visible: true }).last().click();
+      v = await until(v => v.state?.at === 'importer' && !v.state.paused, 'Continue setup resumes at the Importer');
+      await onePane('importer', 'resumed importer');
+      // typed skip / later / next answer each step; none reaches the AI
+      await say('skip');
+      v = await until(v => v.state?.at === 'phone', 'typed skip moves on');
+      await onePane(PHONE, 'phone after typed skip');
+      await say('later');
+      v = await until(v => v.state?.at === 'messenger', 'typed later moves on');
+      await onePane('messenger', 'messages after typed later');
+      await say('next');
+      v = await until(v => v.state?.at === 'finish', 'typed next on the last step: Finish');
+      assert.equal(box.runs.length, 1, 'only the real question reached the AI');
+      await shot('4-typed-finish');
+    }
+    entry.final = await view();
+    return entry;
+  } finally { await context.close(); }
+}
+
+(async () => {
+  const browser = await chromium.launch({ ...(process.env.QA_CHROMIUM ? { executablePath: process.env.QA_CHROMIUM } : {}) });
+  let failed = 0;
+  try {
+    for (const name of CASES) {
+      try { await runCase(browser, name); report.cases.at(-1).pass = true; }
+      catch (e) { failed++; report.cases.at(-1).fail = String(e && e.message || e).slice(0, 3000); }
+    }
+  } finally {
+    await browser.close();
+    fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, (k, v) => (k === 'box' ? undefined : v), 2));
+    console.log(JSON.stringify(report.cases.map(c => ({ name: c.name, pass: !!c.pass, fail: c.fail, errors: c.errors.slice(0, 4), console: c.console.slice(0, 4), shots: c.steps, tips: c.box?.tips, runs: c.box?.runs?.length })), null, 1));
+  }
+  process.exit(failed ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

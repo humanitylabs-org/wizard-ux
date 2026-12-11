@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { withParts } from './fixtures/chats-parts.mjs';
 
-// Summary or full reply (humanitylabs-org/telegram issue 80; on for everyone, no switch, humanitylabs-org/wizard-ux#2665):
+// Summary or full reply (humanitylabs-org/telegram issue 80; with Short answer first, off by default):
 // a long reply shows either its summary card or the full reply, never both. Show more sits in the card and swaps the card
 // for the full reply; Show less sits at the end of the full reply (outside the card) and swaps back. One Mark done is on
 // screen either way. No switch, no Short answer first and no skin variable are needed.
@@ -20,7 +20,7 @@ const line = start => { const a = chats.indexOf(start); assert.ok(a >= 0, start)
 const slice = (start, end) => { const a = chats.indexOf(start), b = chats.indexOf(end, a); assert.ok(a >= 0 && b > a, `${start} .. ${end}`); return chats.slice(a, b); };
 const DONE = '<button type="button" class="ch-needs-done" data-chmarkdone>Mark done</button>';
 
-function render(rows, { tweaks = '', summary = false, needsCard = null, start = 'collapsed', chosen = null } = {}) {
+function render(rows, { tweaks = '', summary = true, needsCard = null, start = 'collapsed', chosen = null } = {}) {
   const ctx = { getComputedStyle: () => ({ getPropertyValue: name => name === '--wos-reply-summary' && summary ? ' on' : '' }),
     document: { documentElement: { dataset: { tweaks } } }, window: { WizConfig: { agent: () => 'Fixture' }, WosSkinHost: { replySummary: { get: () => ({ start }) } } }, KIT: { time: { full: String, stamp: String }, tapsOf: KIT.tapsOf }, esc: KIT.esc, md: KIT.md, PW: null,
     WosActionCards: AC, replyCard: () => '', msgIds: () => '', quoteBtn: () => '', userMedia: () => '', mediaBlock: () => '', clip: s => s, CHECK_SVG: '', COPY_SVG: '', SHARE_SVG: '', noteHtml: () => '', runContextHtml: () => '' };
@@ -76,11 +76,15 @@ test('replies without a summary get no card', () => {
   assert.doesNotMatch(render(short, { needsCard }), /ch-rcard|ch-rend|rdet/);
 });
 
-test('no switch: the card shows with no tweaks and no Short answer first; an old saved switch id changes nothing', () => {
+test('off by default: without Short answer first the reply shows in full, no card; old saved switch ids change nothing', () => {
   const plain = render(rows(), { needsCard });
   assert.match(plain, /ch-rcard needs ch-rcard-swap/); assert.match(plain, /<div class="ch-rend">/);
-  for (const tweaks of ['wizard/reply-card-swap', 'wizard/reply-card', 'wizard/desktop-chats'])
-    for (const summary of [false, true]) assert.equal(render(rows(), { tweaks, summary, needsCard }), plain, `${tweaks} ${summary}`);
+  const off = render(rows(), { needsCard, summary: false });
+  assert.doesNotMatch(off, /ch-rcard|ch-rend|rdet|has-rsum|Show more/, 'no fold without Short answer first');
+  for (const tweaks of ['wizard/reply-card-swap', 'wizard/reply-card', 'wizard/desktop-chats']) {
+    assert.equal(render(rows(), { tweaks, needsCard }), plain, tweaks);
+    assert.equal(render(rows(), { tweaks, summary: false, needsCard }), off, tweaks);
+  }
   assert.doesNotMatch(plain, /class="rsum"|class="rtools"/, 'the old plain short-answer button is gone');
 });
 
