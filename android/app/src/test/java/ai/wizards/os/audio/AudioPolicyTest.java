@@ -19,6 +19,19 @@ public class AudioPolicyTest {
     @Test public void rejectsEscapesAndCredentialRedirects() {
         for(String u:new String[]{"https://evil.test/wizard-music/stream/yt:abc",origin+"/wizard-music/stream/../art/yt:abc",origin+"/wizard-music/stream/%79t:abc",origin+"/wizard-music/stream/yt:abc?redirect=x",origin+"/other/stream/yt:abc",origin+"/wizard-music/stream/yt:abc#x","https://u@box.example.ts.net/wizard-music/stream/yt:abc"}) assertFalse(u,AudioPolicy.trusted(u,origin,"stream"));
     }
+    @Test public void stationRefillTracksWithMusicMediaTicketPlay() {
+        // wizard-ux issue 2832: Music's /more answer as wizard-music's addTickets writes it; the player drops the ticket.
+        String stream=origin+"/wizard-music/stream/yt:ehnPPUC7wzQ", art=origin+"/wizard-music/art/yt:ehnPPUC7wzQ";
+        assertEquals(stream,AudioPolicy.media(stream+"?t=tq9mo0.YULTn3AMk1jRwkUy0zeFVM",origin,"stream","wizard-music"));
+        assertEquals(art,AudioPolicy.media(art+"?t=tq9mo0.pCL-ZwkP5BYb_EXRZdHY-i",origin,"art","wizard-music"));
+        assertEquals(stream,AudioPolicy.media(stream,origin,"stream","wizard-music"));
+        for(String u:new String[]{stream+"?t=tq9mo0.abc&redirect=x",stream+"?redirect=x",stream+"?t=https://evil.test",stream+"?t=tq9mo0.abc#x",
+                stream+"?x=1?t=tq9mo0.abc","https://evil.test/wizard-music/stream/yt:abc?t=tq9mo0.abc",origin+"/wizard-music/api/feedback?t=tq9mo0.abc"})
+            assertNull(u,AudioPolicy.media(u,origin,u.contains("feedback")?"feedback":"stream","wizard-music"));
+        // Podcasts keeps refusing every query, ticket-shaped or not.
+        assertNull(AudioPolicy.media(origin+"/wizard-podcasts/api/episodes/1/audio?t=tq9mo0.abc",origin,"stream","wizard-podcasts"));
+        assertNull(AudioPolicy.media(null,origin,"stream","wizard-music"));
+    }
     @Test public void confinesBridgeToShellMainFrame() {
         assertTrue(AudioPolicy.shell(origin+"/wizard-os-home/?open=wizard-music",origin));
         assertFalse(AudioPolicy.shell(origin+"/wizard-music/",origin));

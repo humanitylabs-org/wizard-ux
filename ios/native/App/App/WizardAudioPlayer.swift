@@ -307,14 +307,14 @@ final class WizardAudioPlayer: NSObject {
     /// The track the app sent, with its URLs made absolute and checked (stream must pass; art/progress dropped if not).
     private func checked(_ raw: [String: Any], app: String) throws -> [String: Any] {
         var t = raw
-        let stream = WizardAudioPolicy.absolute(t["stream"] as? String ?? "", origin: origin)
+        // Music's media ticket (?t=…) is dropped, so refilled station songs play too (wizard-ux issue 2832).
         guard WizardAudioPolicy.trackId(app, t["id"] as? String),
-              WizardAudioPolicy.trusted(stream, origin: origin, kind: "stream", app: app) else { throw Failure(message: "Untrusted track") }
+              let stream = WizardAudioPolicy.media(WizardAudioPolicy.absolute(t["stream"] as? String ?? "", origin: origin), origin: origin, kind: "stream", app: app)
+        else { throw Failure(message: "Untrusted track") }
         t["stream"] = stream
         for kind in ["art", "progress"] {
             guard let value = t[kind] as? String, !value.isEmpty else { continue }
-            let url = WizardAudioPolicy.absolute(value, origin: origin)
-            if WizardAudioPolicy.trusted(url, origin: origin, kind: kind, app: app) { t[kind] = url } else { t.removeValue(forKey: kind) }
+            if let url = WizardAudioPolicy.media(WizardAudioPolicy.absolute(value, origin: origin), origin: origin, kind: kind, app: app) { t[kind] = url } else { t.removeValue(forKey: kind) }
         }
         return t
     }
@@ -564,12 +564,15 @@ final class WizardAudioPlayer: NSObject {
                 guard g == self.generation else { self.maybeRefill(); return }
                 let list = data.flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] }?["tracks"] as? [[String: Any]]
                 guard let list else { self.error = "Could not reach your music right now. Retrying."; self.retryRefill(g, fresh: false); return }
-                var known = Set(self.tracks.compactMap { $0["id"] as? String }), accepted: [[String: Any]] = []
+                var known = Set(self.tracks.compactMap { $0["id"] as? String }), accepted: [[String: Any]] = [], rejected = 0
                 for raw in list.prefix(20) {
-                    guard let id = raw["id"] as? String, !known.contains(id), let t = try? self.checked(raw, app: self.owner) else { continue }
+                    guard let id = raw["id"] as? String, !known.contains(id) else { continue }
+                    guard let t = try? self.checked(raw, app: self.owner) else { rejected += 1; NSLog("WizardAudio refill rejected id=%@", id); continue }
                     known.insert(id); accepted.append(t)
                 }
-                guard !accepted.isEmpty else { self.error = "No playable next tracks yet. Retrying."; self.retryRefill(g, fresh: true); return }
+                // A batch refused here is asked for again as is: a fresh request would mark another batch played on the hub
+                // and drain the station's picks (wizard-ux issue 2832).
+                guard !accepted.isEmpty else { self.error = "No playable next tracks yet. Retrying."; self.retryRefill(g, fresh: rejected == 0); return }
                 let old = self.tracks.count
                 self.refillAttempts = 0; self.refillKey = UUID().uuidString; self.tracks += accepted; self.revision += 1; self.error = ""
                 if self.advanceAfterRefill, self.userWant { self.advanceAfterRefill = false; self.start(at: old, positionMs: 0); self.requestPlaying(true) }
