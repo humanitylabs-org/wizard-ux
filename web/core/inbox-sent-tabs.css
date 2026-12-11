@@ -57,5 +57,5 @@ html:root:root :is(#device, body) .ch-list:has(> .ch-tagfab) > .ch-scroll:not(#_
 html:root:root .ch-pbar > .ch-ppill > .ch-pbadge {
   display: inline-block; min-width: 16px; height: 16px; margin-left: 6px; padding: 0 4px; box-sizing: border-box; border-radius: 8px;
   background: color-mix(in srgb, var(--wz-accent, color(srgb 0.7216 0.6510 1.0000)) 28%, transparent); color: var(--wz-text, white);
-  font: 600 .6875rem / 16px var(--wz-font-ui, inherit); font-style: normal; font-variant-numeric: tabular-nums; text-align: center; vertical-align: 1px;
+  font: 600 .6875rem / 1.4545 var(--wz-font-ui, inherit); font-style: normal; font-variant-numeric: tabular-nums; text-align: center; vertical-align: 1px;
 }
