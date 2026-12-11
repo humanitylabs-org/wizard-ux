@@ -715,7 +715,7 @@ window.WizCore.chats = function createChats(H) {
     } else if (!opts.keepTrail) c.trail = [];
     PW?.opened(wid, sid, !!opts.back);
     if (sid === '__new__' && w.thread !== '__new__') c.newAt = Date.now(); // a fresh new chat: nothing older shows in it
-    try { window.WizCore.chatStayOpen?.(wid, sid); } catch (_) {}   // the open chat stays put in Inbox (core/chats-ready.js)
+    try { window.WizCore.chatStayOpen?.(wid, sid, winAgent(W[owner(wid)]) || ''); } catch (_) {}   // the open chat stays put in Inbox (core/chats-ready.js)
     w.thread = sid; save(); loadDraft(w);
     if (typeof dailyClaim === 'function') dailyClaim(w, sid); // issue 1469: a Daily tap's thread shows the Daily view
     if (typeof jumpOpened === 'function') jumpOpened(wid, sid, typeof chanSeenRow === 'function' && sid !== '__new__' ? chanSeenRow(wid, sid) : null); // issue 1359: green = unread when opened

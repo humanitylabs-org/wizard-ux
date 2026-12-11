@@ -4,6 +4,8 @@
 // agent runs, instead of jumping to Sent › Working (or the top) and back. Runs the real list model in node:vm.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { readFileSync } from 'node:fs';
 import { modelContext } from './fixtures/chats-list-model.mjs';
 
 const M = modelContext({}).WizChatsListModel;
@@ -60,3 +62,44 @@ test('activityList marks the staying chat with the working spinner, in the Inbox
   assert.equal(out.ready.find(r => r.id === 'a').mark, '');
 });
 
+
+// The real shell hold (core/chats-ready.js chatStayOpen / chatStay) over a fake box: main and a routed agent share the
+// thread id 'b' (live.js sessionFor); only main's row is held, and closing the Chats window (or a hosted layer) lets go.
+function shellBox() {
+  const ctx = { console, Date, Map, Set, structuredClone, document: { documentElement: { dataset: { tweaks: '', shell: 'desktop' } }, addEventListener() {} }, localStorage: { getItem: () => null, setItem() {} } };
+  ctx.window = ctx; ctx.globalThis = ctx; ctx.addEventListener = () => {}; ctx.WizCore = { chatsParts: {} };
+  modelContext(ctx);
+  vm.runInContext(readFileSync(new URL('../web/core/chats-ready.js', import.meta.url), 'utf8'), ctx);
+  const main = ROWS(), routed = { ...row('b', 0, { status: 'running' }), agent: 'scout' };
+  const LIVE = { ok: true, sessionsFor: () => main, session: id => main.find(t => t.id === id) || null, ownerOf: x => (x && x.agent) || '',
+    cardAt: t => new Date(t.at).toISOString(), workGroups: rows => groups(rows || main), quietReply: () => false, onChange() {},
+    sentLog: { state: () => ({ ok: true, rows: [{ id: 'sent_b', thread: 'b', state: 'running', at: NOW }] }), fresh() {}, read: async () => ({}) } };
+  const W = { win1: { id: 'win1' } };
+  ctx.WizCore.chatsParts.ready({ actNeeds: needs, actUnread: unread, CH: {}, chanAt: x => x.at, elOf: () => null, H: { root: () => ({ querySelectorAll: () => [] }) }, LIST_PLACE_KEY: 'k', LIST_PLACE_TTL: 1, listPlace: () => null, listSig: () => '', LIVE, W });
+  return { C: ctx.WizCore, main, routed, W };
+}
+
+test('shell: opening the main chat holds main\'s row only, never the routed agent\'s chat with the same id', () => {
+  const { C, main, routed } = shellBox();
+  // b opened from Inbox before it ran: its list time then
+  main[1].status = 'completed'; main[1].at = NOW - 2 * H; C.chatStayOpen('win1', 'b', '');
+  main[1].status = 'running'; main[1].at = NOW;
+  assert.equal(C.chatStay(main[1]), NOW - 2 * H, 'main b holds its old place');
+  assert.equal(C.chatStay(routed), false, 'the routed agent\'s b is not held');
+});
+
+test('shell: a routed agent\'s chat opened in its window holds nothing', () => {
+  const { C, main, routed } = shellBox();
+  main[1].status = 'completed'; C.chatStayOpen('win1', 'b', 'scout');
+  assert.equal(C.chatStay(main[1]), false); assert.equal(C.chatStay(routed), false);
+});
+
+test('shell: another chat, New chat, a closed window or a closed hosted layer lets go', () => {
+  for (const close of [C => C.chatStayOpen('win1', 'a', ''), C => C.chatStayOpen('win1', '__new__', ''), (C, W) => { delete W.win1; }, C => C.chatStayOpen('win1', null)]) {
+    const { C, main, W } = shellBox();
+    main[1].status = 'completed'; C.chatStayOpen('win1', 'b', '');
+    assert.ok(C.chatStay(main[1]));
+    close(C, W);
+    assert.equal(C.chatStay(main[1]), false);
+  }
+});

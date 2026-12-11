@@ -33,6 +33,7 @@ window.WizCore.chatsParts.hosted = function ({ hosted, LIVE, saveDraft }) {
     const entry = hosted.get(wid); if (!entry) return false;
     saveDraft(wid); const c = ch(wid); c.readNav = (c.readNav || 0) + 1; c.appList = ''; // (an app's chats list, issue 2584)
     c.trail = []; c.loadedFor = ''; c.draftFor = '';
+    try { window.WizCore?.chatStayOpen?.(wid, null); } catch (_) {} // Chats closed: its open chat takes its normal place (core/chats-ready.js)
     hosted.delete(wid); entry.layer.remove(); entry.frame.inert = false; entry.frame.style.visibility = '';
     entry.container.style.position = entry.oldPosition;
     if (entry.previous) Object.defineProperty(entry.w, 'thread', entry.previous); else delete entry.w.thread;

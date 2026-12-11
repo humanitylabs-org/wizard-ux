@@ -61,19 +61,22 @@ window.WizCore.chatsParts.ready = function ({ actNeeds, actUnread, CH, chanAt, e
    * instead of jumping to Sent › Working and back. It takes its normal place once he opens another chat (or a New chat)
    * in that window or closes Chats; stepping back to the list keeps it. The onboarding Meet chat stays in Inbox all
    * through setup (core/chat-onboarding.js listsChat). WizChatsListModel.activityGroups reads it as its `stay` fact. */
+  // Only the main agent's list splits Inbox and Sent, so only its chats are held; a routed agent may hold a chat with
+  // the same id (LIVE.sessionFor), which is never held by it (`agent` the window's agent, '' main).
   const STAY = new Map();   // Chats window id -> { id, at }
-  function chatStayOpen(wid, sid) {
+  const mainRow = s => !!s && !(LIVE?.ownerOf?.(s) || '');
+  function chatStayOpen(wid, sid, agent = '') {
     const h = STAY.get(wid);
-    if (h && h.id === sid) return;   // the same chat opened again keeps its first place
+    if (h && h.id === sid && !agent) return;   // the same chat opened again keeps its first place
     STAY.delete(wid);
-    if (!wid || !sid || sid === '__new__') return;
+    if (!wid || !sid || sid === '__new__' || agent) return;
     try {
       const s = LIVE?.session?.(sid);
-      if (s && !s.hidden && !s.archived && inboxIds().has(sid)) STAY.set(wid, { id: sid, at: chanAt(s) || 0 });
+      if (mainRow(s) && !s.hidden && !s.archived && inboxIds().has(sid)) STAY.set(wid, { id: sid, at: chanAt(s) || 0 });
     } catch (_) {}
   }
   function chatStay(s) {
-    if (!s || typeof s.id !== 'string') return false;
+    if (!s || typeof s.id !== 'string' || !mainRow(s)) return false;
     for (const [wid, h] of STAY) {
       if (!W[wid]) { STAY.delete(wid); continue; }   // Chats closed: it takes its normal place
       if (h.id === s.id) return s.archived || s.deferred ? false : h.at || true;
