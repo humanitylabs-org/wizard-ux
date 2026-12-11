@@ -2218,8 +2218,10 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         if (this instanceof AppSessionActivity && web != null) web.evaluateJavascript("window.__wosSessionCheckpoint?.()", null);
         if (this instanceof AppSessionActivity) pinShotSave();
         if (mizel != null) mizel.setPcmForeground(false);
-        // Mid-recording the page must keep running in the background (the floating orb can send/pause/cancel it).
-        if (web != null && !ai.wizards.os.everywhere.EverywhereService.appIsRecording()) web.onPause();
+        // Mid-recording the page must keep running in the background (the floating orb can send/pause/cancel it), and
+        // so must a voice note still being sent (wizard-ux issue 2801): sendHoldEnded pauses it once it is sent.
+        if (web != null && !ai.wizards.os.everywhere.EverywhereService.appIsRecording()
+                && !ai.wizards.os.recording.RecorderService.holdingSend()) web.onPause();
         CookieManager.getInstance().flush();
         resumed = false;
         ai.wizards.os.downloads.Downloads.removeListener(downloadsListener);
@@ -2231,6 +2233,15 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
     /* ---------------- Wizard Everywhere (the floating button, formerly Archimedes Anywhere) ---------------- */
 
     /** Called by the native outbox on any change, so Settings / the Inbox update while open. */
+    /** wizard-ux issue 2801: the send the page ran on for in the background is done; pause it as onPause would have. */
+    public static void sendHoldEnded() {
+        MainActivity a = current.get();
+        if (a == null) return;
+        a.main.post(() -> {
+            if (!a.resumed && a.web != null && !ai.wizards.os.everywhere.EverywhereService.appIsRecording()) a.web.onPause();
+        });
+    }
+
     public static void notifyUnsentChanged() {
         MainActivity a = current.get();
         if (a == null || a.web == null) return;

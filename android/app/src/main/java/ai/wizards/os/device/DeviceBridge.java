@@ -342,6 +342,13 @@ public final class DeviceBridge implements RecorderService.Listener {
         Log.i(TAG, "recDone " + id);
     }
 
+    /**
+     * The page has a message on its way (true) or nothing left to send (false): the recorder's "Sending to Wizard…"
+     * hold keeps WizardOS awake until then, so a voice note still sends when the phone locks (wizard-ux issue 2801).
+     */
+    @JavascriptInterface
+    public void sendHold(boolean on) { RecorderService.sendHold(on); }
+
     /** Takes waiting for a home: stopped from the notification, or cut short by an app kill. */
     @JavascriptInterface
     public String recPending() {
