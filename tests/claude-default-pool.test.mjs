@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
-// A box whose Hermes default is the legacy Claude Code route (one login, no rotation) must start new
-// chats on the ready Hermes Claude pool's same model; explicit thread picks and pool-less boxes stay.
+// Issue 2838: Hermes' native Claude route (`anthropic`) bills the account's extra usage, not the plan. New chats
+// stay on (or move to) the subscription route's same model; explicit thread picks and pool-less boxes stay.
 const source = readFileSync(new URL('../web/core/chat-models.js', import.meta.url), 'utf8');
 const SUB = 'claude-subscription-directsdk-experimental';
 const options = ({ nativeAuth = true, nativeModels = ['claude-opus-5-5', 'claude-sonnet-5-5'] } = {}) => ({
@@ -25,16 +25,29 @@ async function load(connection, opts = {}, fail = false, extra = {}) {
 const native = { accounts: [{ id: 'legacy-claude-code', status: 'ready' }, { id: 'acct-2', status: 'ready' }] };
 const opus = M => M.visible().find(o => M.family(o.value, o.provider) === 'claude:opus');
 
-test('legacy default + ready pool: new chats, the Opus slot and send all use the pool', async () => {
+test('subscription default + ready native pool: new chats, the Opus slot and send stay on the subscription', async () => {
   const M = await load(native);
-  assert.equal(M.defaultOption().provider, 'anthropic');
-  assert.equal(M.defaultOption().value, 'claude-opus-5-5');
-  assert.deepEqual({ ...M.snapshot('') }, { model: 'claude-opus-5-5', provider: 'anthropic' });
-  assert.equal((await M.resolveRoute(M.snapshot(''))).provider, 'anthropic');
-  assert.equal(opus(M).provider, 'anthropic');
+  assert.equal(M.defaultOption().provider, SUB);
+  assert.equal(M.defaultOption().value, 'claude-opus-5-5[1m]');
+  assert.deepEqual({ ...M.snapshot('') }, { model: 'claude-opus-5-5[1m]', provider: SUB });
+  assert.equal((await M.resolveRoute(M.snapshot(''))).provider, SUB);
+  assert.equal(opus(M).provider, SUB);
   assert.equal(M.options.filter(o => o.isGlobalDefault).length, 1);
-  // The legacy route stays available under More models.
-  assert(M.options.some(o => o.provider === SUB && o.value === 'claude-opus-5-5[1m]'));
+  // The native route stays available under More models, labelled as extra usage.
+  const pooled = M.options.find(o => o.provider === 'anthropic' && o.value === 'claude-opus-5-5');
+  assert.equal(pooled.description, 'Claude extra usage · billed beyond your plan');
+  assert(!M.options.some(o => /Claude subscription · Hermes pool/.test(o.description)));
+});
+
+test('a native default moves to the subscription twin; without a twin it stays', async () => {
+  const opt = (over = {}) => ({ provider: 'anthropic', model: 'claude-sonnet-5-5', providers: [
+    { slug: SUB, authenticated: true, models: ['claude-opus-5-5', 'claude-sonnet-5-5'] },
+    { slug: 'anthropic', authenticated: true, models: ['claude-opus-5-5', 'claude-sonnet-5-5'] }, ...(over.extra || [])] });
+  const M = (await load(native)), list = M.normalize(opt(), true);
+  const def = list.filter(o => o.isGlobalDefault);
+  assert.equal(def.length, 1); assert.equal(def[0].provider, SUB); assert.equal(def[0].value, 'claude-sonnet-5-5');
+  const lone = M.normalize({ ...opt(), providers: [opt().providers[1]] }, true).find(o => o.isGlobalDefault);
+  assert.equal(lone.provider, 'anthropic');
 });
 
 test('an explicit legacy pick is never rewritten', async () => {
@@ -68,7 +81,7 @@ test('routed agents (host-profile, container, restricted) keep their own legacy 
     route: (a, m) => ({ model: m && allows(a, m) ? m : a.model.model, provider: a.model.provider, agent: a.id }) };
   const WizLive = { session: () => null, agentOf: sid => sid.replace(/^thread-/, '') };
   const M = await load(native, {}, false, { WosAgents, WizLive });
-  assert.equal(M.snapshot('').provider, 'anthropic'); // main agent: pool
+  assert.equal(M.snapshot('').provider, SUB); // main agent: subscription, not extra usage
   for (const k of kinds) {
     assert.deepEqual({ ...M.snapshot('', null, k) }, { model: 'claude-opus-5-5[1m]', provider: SUB, agent: k }, `new ${k} chat`);
     assert.deepEqual({ ...M.snapshot(`thread-${k}`) }, { model: 'claude-opus-5-5[1m]', provider: SUB, agent: k }, `routed ${k} thread`);

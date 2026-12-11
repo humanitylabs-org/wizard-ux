@@ -39,6 +39,8 @@
   // from the picker would silently steer the owner onto the single-login legacy route.
   const hasNativeClaude = connection => nativeClaudeAccounts(connection).some(a =>
     ['ready', 'ok', 'connected', 'exhausted', 'rate_limited'].includes(a.status));
+  // Issue 2838: an exhausted or limited native account can't answer; with none usable, its route never wins a family.
+  const nativeUsable = connection => nativeClaudeAccounts(connection).some(a => ['ready', 'ok', 'connected'].includes(a.status) && !accountAtLimit(a));
   const accountAtLimit = a => {
     if (!a || !['ready', 'ok', 'connected', 'exhausted', 'rate_limited'].includes(a.status)) return false;
     if (['exhausted', 'rate_limited'].includes(a.status)) return true;
@@ -98,13 +100,19 @@
     unknown: P => ({ line: `${P || 'The AI provider'} couldn’t answer`,
       body: 'Tap Retry, or choose another model.' }),
   };
+  /* Issue 2838: Claude's native Hermes route bills the account's extra usage, not the plan. Once that credit is used
+   * up every send fails at once (HTTP 400 "out of extra usage"), so Retry can't work: say so, model first. */
+  const EXTRA_USAGE = /\bout of extra usage\b/i;
+  const extraUsage = P => ({ line: `${P || 'Claude'} extra usage used up`, modelFirst: true,
+    body: `This model ran on extra usage billed beyond your ${P || 'Claude'} plan, and that credit is used up, so Retry will fail again. Choose another model (your ${P || 'Claude'} subscription models still work), or add extra usage and tap Retry.` });
   function runError(s) {
     if (!s || reconnect(s) || !['failed', 'interrupted'].includes(s.status)) return null;
     const e = s.runError, make = e && REASONS[e.code];
     if (!make) return null;
     // Issue 1799: a sign-in failure whose subscription reads signed in again is a plain failed send (Retry).
     if (e.code === 'provider_auth' && (s.reconnect || window.WosUsage?.signedIn?.({ Claude: 'claude', ChatGPT: 'chatgpt' }[providerName(e.provider || s.provider)]) === true)) return null;
-    return { code: e.code, message: e.message || '', ...make(providerName(e.provider || s.provider)) };
+    const P = providerName(e.provider || s.provider);
+    return { code: e.code, message: e.message || '', ...(EXTRA_USAGE.test(e.message || '') ? extraUsage(P) : make(P)) };
   }
   /* Smart inbox (wizard-ux issue 1883, switch wizard/smart-inbox): a failed thread in Inbox says why in one line, the
    * named reason when the box gives one, else that it didn't finish. Null with the switch off or for any other thread. */
@@ -176,6 +184,8 @@
   const claudeFamily = (model, provider) => (!provider || CLAUDE_PROVIDERS.has(provider)) ? /^claude-(fable|opus|sonnet|haiku)(?:-|$)/i.exec(model)?.[1].toLowerCase() : undefined;
   const claudeName = (model, provider) => { const f = provider && claudeFamily(model, provider); return f ? `Claude ${cap(f)}` : undefined; };
   const routeLabel = provider => provider === SUB ? 'Claude subscription' : provider === 'anthropic' ? 'Anthropic API' : undefined;
+  // Issue 2838: Hermes' native Claude route draws the account's extra usage, never the plan; its label says so.
+  const EXTRA_LABEL = 'Claude extra usage · billed beyond your plan';
   const KNOWN = { 'gpt-6-astra': 'Astra', 'gpt-6-astra-900k': 'Astra · 900K', 'gpt-6-sol': 'Sol', 'gpt-6-sol-900k': 'Sol · 900K', 'gpt-6-luna': 'Luna', 'gpt-6-luna-900k': 'Luna · 900K',
     'gpt-5.6-sol': 'Sol', 'gpt-5.6-sol-900k': 'Sol · 900K', 'gpt-5.6-terra': 'Terra', 'gpt-5.6-terra-900k': 'Terra · 900K', 'gpt-5.6-luna': 'Luna', 'gpt-5.6-luna-900k': 'Luna · 900K',
     'gpt-5.5': 'GPT-5.5', 'gpt-5.4-mini': 'GPT-5.4 Mini', 'gpt-5.3-codex-spark': 'Codex Spark' };
@@ -196,7 +206,7 @@
   const longTwin = m => /-900k$/i.test(m);
 
   /* normalizers.ts normalizeModels (direct routes only; Wizard UX has no private operator runtime). */
-  function normalize(payload, nativeClaude = false) {
+  function normalize(payload, nativeClaude = false, nativeOut = false) {
     const root = obj(payload);
     const providers = arr(root.providers).map(obj);
     const curProvider = str(root.provider), curModel = str(root.model);
@@ -212,20 +222,20 @@
         return arr(vp.models).map(v => {
           const it = obj(v), model = typeof v === 'string' ? v : str(it.value, it.id, it.model);
           if (!model) return null;
-          return { value: model, provider: route, ...(nativeClaude && slug === 'anthropic' ? { nativeClaude: true } : {}), isGlobalDefault: model === curModel && (slug === defProvider || route === defProvider),
+          return { value: model, provider: route, ...(nativeClaude && slug === 'anthropic' ? { nativeClaude: true, ...(nativeOut ? { nativeOut: true } : {}) } : {}), isGlobalDefault: model === curModel && (slug === defProvider || route === defProvider),
             name: claudeName(model, slug) || str(it.name, it.display_name, it.label) || friendly(model),
-            description: nativeClaude && slug === 'anthropic' ? 'Claude subscription · Hermes pool' : nativeClaude && slug === SUB ? 'Claude subscription · legacy Claude Code' : routeLabel(slug) || str(it.description) || name };
+            description: nativeClaude && slug === 'anthropic' ? EXTRA_LABEL : routeLabel(slug) || str(it.description) || name };
         }).filter(Boolean);
       });
       const unique = [...new Map(options.map(o => [JSON.stringify([o.provider, o.value]), o])).values()];
       // The configured route is authoritative even when a static catalogue lags.
       if (curModel && currentSlug === defProvider && !unique.some(o => o.value === curModel && o.provider === defProvider))
         unique.unshift({ value: curModel, provider: currentSlug, isGlobalDefault: true, name: claudeName(curModel, pslug) || friendly(curModel), description: pname });
-      // A default on the legacy Claude Code login (one subscription, no rotation) moves to the ready
-      // Hermes pool's same model, so new chats don't lock onto an exhausted login. Explicit thread picks stay.
-      const legacy = nativeClaude && unique.find(o => o.isGlobalDefault && o.provider === SUB && claudeFamily(o.value, SUB));
-      const pooled = legacy && unique.find(o => o.nativeClaude && o.provider === 'anthropic' && versionKey(o.value) === versionKey(legacy.value));
-      if (pooled) { legacy.isGlobalDefault = false; pooled.isGlobalDefault = true; }
+      // Issue 2838: a default on the native Hermes route (extra usage) moves to the subscription route's same model,
+      // so new chats run on the plan and don't fail once extra usage is used up. Explicit thread picks stay.
+      const pooled = nativeClaude && unique.find(o => o.isGlobalDefault && o.nativeClaude && o.provider === 'anthropic' && claudeFamily(o.value, 'anthropic'));
+      const plan = pooled && unique.find(o => o.provider === SUB && versionKey(o.value) === versionKey(pooled.value));
+      if (plan) { pooled.isGlobalDefault = false; plan.isGlobalDefault = true; }
       return curModel ? unique.sort((a, b) => Number(!!b.isGlobalDefault) - Number(!!a.isGlobalDefault)) : unique;
     }
     const raw = Array.isArray(payload) ? payload : arr(root.options).length ? arr(root.options) : arr(root.models);
@@ -243,11 +253,13 @@
     const pref = m => (selected(m) ? 2 : m.isGlobalDefault ? 1 : 0);
     const better = (m, prior) => {
       if (pref(m) !== pref(prior)) return pref(m) > pref(prior);
-      // Prefer the available native pool for an unselected Claude family, even
-      // when the legacy catalogue advertises a newer/long-context variant.
-      // Explicit selected routes and the global default above stay authoritative.
-      if ((m.nativeClaude || prior.nativeClaude) && CLAUDE_PROVIDERS.has(m.provider) && CLAUDE_PROVIDERS.has(prior.provider) && m.provider !== prior.provider)
-        return m.provider === 'anthropic';
+      // Issue 2838: an unselected Claude family runs on the subscription route. The native route bills extra usage, so
+      // it wins only with a newer version the subscription catalogue lacks (owner-corrections 1043, Sonnet 5.5), and
+      // never while no native account can answer. Explicit selected routes and the global default above stay authoritative.
+      if ((m.nativeClaude || prior.nativeClaude) && CLAUDE_PROVIDERS.has(m.provider) && CLAUDE_PROVIDERS.has(prior.provider) && m.provider !== prior.provider) {
+        const n = m.provider === 'anthropic' ? m : prior, plan = n === m ? prior : m;
+        return m === (!n.nativeOut && versionKey(n.value).localeCompare(versionKey(plan.value), 'en', { numeric: true }) > 0 ? n : plan);
+      }
       const v = versionKey(m.value).localeCompare(versionKey(prior.value), 'en', { numeric: true });
       if (v !== 0) return v > 0;
       if (longTwin(m.value) !== longTwin(prior.value)) return !longTwin(m.value);
@@ -289,7 +301,7 @@
         .catch(e => { M.claudeDown = /abort|timeout/i.test(String(e?.name || '')) || e instanceof TypeError; return null; });
       M.loading = fetch('/wizard/hermes/api/model/options', { cache: 'no-store', credentials: 'same-origin' })
         .then(r => { if (!r.ok) throw new Error(`Models unavailable (${r.status})`); return r.json(); })
-        .then(async j => { M.tinfoil = await connection; const accounts = await claude; M.claudeAccounts = accounts; M.claudeLimit = claudeLimitNote(accounts); M.providers = arr(obj(j).providers); M.options = normalize(j, hasNativeClaude(accounts)).filter(o => !isTinfoil(o.provider) || M.tinfoilReady()); M.ready = true; M.error = ''; M.at = Date.now(); M.recheckPlaceholder(); return M.options; })
+        .then(async j => { M.tinfoil = await connection; const accounts = await claude; M.claudeAccounts = accounts; M.claudeLimit = claudeLimitNote(accounts); M.providers = arr(obj(j).providers); M.options = normalize(j, hasNativeClaude(accounts), !nativeUsable(accounts)).filter(o => !isTinfoil(o.provider) || M.tinfoilReady()); M.ready = true; M.error = ''; M.at = Date.now(); M.recheckPlaceholder(); return M.options; })
         .catch(e => { M.error = String(e.message || e); return M.options; })
         .finally(() => { M.loading = null; });
       return M.loading;
