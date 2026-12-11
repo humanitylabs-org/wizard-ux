@@ -84,6 +84,7 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
   // again; a saved app or another chat's preview keeps its row, so Try again never restarts or takes over a preview).
   async function pvTryOpen(st) {
     const a = await pvAnswer(st.id, 1);
+    if (PV.get(pvKey(st.thread, st.id)) !== st) return;   // saved, rebuilt or started again meanwhile: that row is current
     if (a.ok) { if (st.error) { st.error = ''; pvPaint(st.thread); } pvOpen(st.id); pvMark(st.sha); return; }
     if (st.state === 'ready' || st.state === 'failed') pvSet({ thread: st.thread, id: st.id, sha: st.sha, state: 'failed', error: pvWhy(a.status) });
     else { st.error = pvWhy(a.status); pvPaint(st.thread); }

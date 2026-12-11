@@ -32,9 +32,9 @@ function device() {
         __storeInstall: async () => storeInstall };
       vm.createContext(ctx);
       const body = partBody('threadpaint').replace("import('/wizard-os-home/store/store-install.js')", '__storeInstall()');
-      const P = vm.runInContext(`(() => { ${body}\n return { previewFor, pvBar, pvStart, PV }; })()`, ctx);
+      const P = vm.runInContext(`(() => { ${body}\n return { previewFor, pvBar, pvStart, pvThread, PV }; })()`, ctx);
       const click = key => { for (const fn of listeners) fn({ target: { closest: sel => (sel === '[data-pv-open]' ? { dataset: { pvOpen: key } } : null) } }); };
-      return { P, routed, probes, click };
+      return { P, routed, probes, click, ctx };
     },
   };
 }
@@ -132,4 +132,50 @@ test('Open on an app saved to Apps that does not answer keeps its row (no previe
   assert.equal(st.state, 'saved');
   assert.match(page.P.pvBar('t1'), /in your apps<em class="pv-err">The app isn’t answering yet/);
   assert.deepEqual(page.routed, []);
+});
+
+test('Open whose probe ends after the row changed (saved meanwhile) leaves the current row alone', async () => {
+  const d = device(); d.store.set(MARK, '1');
+  let release; const gate = new Promise(r => { release = r; });
+  const page = d.load({ previews: running, status: () => 403 });
+  page.P.previewFor({ thread: 't1' }, turns);
+  const slow = page.ctx.fetch; page.ctx.fetch = async url => { await gate; return slow(url); };
+  page.click('t1\ngalactic-calculator');
+  page.P.PV.set('t1\ngalactic-calculator', { thread: 't1', id: 'galactic-calculator', sha: SHA, state: 'saved' });   // Save landed
+  release(); await settle();
+  const st = page.P.PV.get('t1\ngalactic-calculator');
+  assert.equal(st.state, 'saved', 'the saved row stays saved');
+  assert.ok(!st.error, 'and gets no stale reason');
+  assert.deepEqual(page.routed, []);
+});
+
+// Agent chat parity (AGENTS.md): the same behaviour for the main agent and a host-profile, container and restricted
+// agent's chat, each with the SAME thread id; the preview's session is the bare id (main) or `<agent>:<thread>`.
+const KINDS = { main: '', 'host-profile': 'qa-host-profile', container: 'qa-container', restricted: 'qa-restricted' };
+for (const [kind, agent] of Object.entries(KINDS)) test(`main versus routed: a ${kind} chat opens its preview once it answers, and Open on 403 says why`, async () => {
+  const d = device(), w = { thread: 'sid', agent };
+  const first = d.load({ status: () => 403 });
+  first.P.previewFor(w, turns, agent);
+  await settle();
+  const own = first.P.pvThread('sid', agent);
+  assert.equal(own, agent ? `${agent}:sid` : 'sid');
+  assert.equal(first.P.PV.get(own + '\ngalactic-calculator').state, 'failed', `${kind}: the failed start belongs to its own chat`);
+  assert.deepEqual(first.routed, [], `${kind}: nothing opened`);
+  assert.equal(d.store.get(MARK), undefined, `${kind}: mark unspent`);
+  // another kind's running preview of a same-id chat never opens from this chat
+  for (const [okind, oagent] of Object.entries(KINDS)) if (okind !== kind) {
+    const other = d.load({ previews: { 'galactic-calculator': { session: oagent ? `${oagent}:sid` : 'sid', sha256: SHA } }, status: () => 200 });
+    other.P.previewFor(w, turns, agent); await settle();
+    assert.deepEqual(other.routed, [], `${kind}: ${okind}'s preview is not opened from this chat`);
+    assert.equal(other.P.PV.get(own + '\ngalactic-calculator').state, 'elsewhere');
+  }
+  const later = d.load({ previews: { 'galactic-calculator': { session: own, sha256: SHA } }, status: () => 200 });
+  later.P.previewFor(w, turns, agent); await settle();
+  assert.deepEqual(later.routed, ['/?open=galactic-calculator'], `${kind}: its own preview opens once it answers`);
+  assert.equal(d.store.get(MARK), '1');
+  const stopped = d.load({ previews: { 'galactic-calculator': { session: own, sha256: SHA } }, status: () => 403 });
+  stopped.P.previewFor(w, turns, agent);
+  stopped.click(own + '\ngalactic-calculator'); await settle();
+  assert.deepEqual(stopped.routed, [], `${kind}: Open on 403 routes nothing`);
+  assert.match(stopped.P.pvBar(own), /This app can’t open in this window yet\.<\/em><\/span><button type="button" data-pv-retry=/, `${kind}: plain reason with Try again`);
 });
