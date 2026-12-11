@@ -1,0 +1,19 @@
+{
+  "id": "wizard/phone-bar-compact",
+  "name": "Smaller phone bar icons",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "phone",
+  "shells": [
+    "phone"
+  ],
+  "issues": [
+    "humanitylabs-org/wizard-ux#2834"
+  ],
+  "filed_by": "Wizard team",
+  "description": "On the phone, the icons and names in the bottom bar (Home, AI Chats, the app in the slot, Apps) go back to their size before the big icons went on for everyone: 24 px icons and 10.5 px names. The bar's height, the orb and the badges stay where they are, and a long app name still shows on one line."
+}

@@ -49,6 +49,18 @@ public final class AudioPolicy {
             return "feedback".equals(kind) && p.equals("/" + MUSIC + "/api/feedback") && u.getQuery() == null;
         } catch (RuntimeException e) { return false; }
     }
+    /** Music's media ticket (the Music server's media-ticket.mjs: base36 expiry, dot, signature). */
+    private static final String TICKET = "\\?t=[a-z0-9]{1,16}\\.[A-Za-z0-9_-]{1,64}$";
+    /**
+     * The media URL the native player may open, or null (wizard-ux issue 2832). Music adds a lone {@code ?t=<ticket>} to
+     * every stream/art address it answers with, station refills included; the native player signs in through AudioHttp
+     * and doesn't need it, so that one query is dropped before the unchanged trust check. Any other query is refused.
+     */
+    public static String media(String url, String origin, String kind, String appId) {
+        if (url == null) return null;
+        String clean = MUSIC.equals(appId) && ("stream".equals(kind) || "art".equals(kind)) ? url.replaceFirst(TICKET, "") : url;
+        return trusted(clean, origin, kind, appId) ? clean : null;
+    }
     /** The kind ("art" or "stream") of a media URL any admitted app may play, or null. The shared data source opens only these. */
     public static String mediaKind(String url, String origin) {
         for (String app : APPS) {

@@ -182,6 +182,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Install button on apps your agent builds**: Install on build replies.
 - **Muted-neon outline icons in AI chats**: Outline row icons.
 - **Notifications like a Mac**: macOS cards top right; iOS banners.
+- **Smaller phone bar icons**: Phone.
 - **Wizard switcher always at top left**: Phone.
 - **Working chats in Inbox**: At its bottom.
 

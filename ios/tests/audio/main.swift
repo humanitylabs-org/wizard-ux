@@ -132,5 +132,19 @@ if let body = mid, let json = try? JSONSerialization.data(withJSONObject: body),
     check(back["position"] as? Double == 61.5, "the body is valid JSON for the progress URL")
 } else { check(false, "progress body serialises") }
 
+// wizard-ux issue 2832: station refills carry Music's media ticket (?t=…); the player drops it and keeps refusing any other query.
+func media(_ url: String?, _ kind: String, _ app: String = music) -> String? { WizardAudioPolicy.media(url, origin: origin, kind: kind, app: app) }
+let ticketed = origin + "/wizard-music/stream/yt:ehnPPUC7wzQ"
+check(media(ticketed + "?t=tq9mo0.YULTn3AMk1jRwkUy0zeFVM", "stream") == ticketed, "ticketed refill stream plays")
+check(media(origin + "/wizard-music/art/yt:ehnPPUC7wzQ?t=tq9mo0.pCL-ZwkP5BYb_EXRZdHY-i", "art") == origin + "/wizard-music/art/yt:ehnPPUC7wzQ", "ticketed refill art shows")
+check(media(ticketed, "stream") == ticketed, "untagged stream unchanged")
+for u in [ticketed + "?t=tq9mo0.abc&redirect=x", ticketed + "?redirect=x", ticketed + "?t=https://evil.test", ticketed + "?t=tq9mo0.abc#x",
+          ticketed + "?x=1?t=tq9mo0.abc", "https://evil.test/wizard-music/stream/yt:abc?t=tq9mo0.abc"] {
+    check(media(u, "stream") == nil, "refused " + u)
+}
+check(media(origin + "/wizard-music/api/feedback?t=tq9mo0.abc", "feedback") == nil, "feedback keeps refusing a ticket")
+check(media(origin + "/wizard-podcasts/api/episodes/1/audio?t=tq9mo0.abc", "stream", pc) == nil, "podcasts keeps refusing any query")
+check(media(nil, "stream") == nil, "no url")
+
 if failures > 0 { print("\(failures) failed"); exit(1) }
 print("audio policy checks passed")

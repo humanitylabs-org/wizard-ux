@@ -347,12 +347,15 @@ public final class BackgroundAudioService extends MediaSessionService {
     private MediaItem item(JSONObject t, String app) throws JSONException {
         t.put("stream",absolute(t.optString("stream")));
         if(!t.optString("art").isEmpty()) t.put("art",absolute(t.optString("art")));
-        if (!AudioPolicy.trackId(app,t.optString("id")) || !AudioPolicy.trusted(t.optString("stream"),origin,"stream",app)) throw new SecurityException("Untrusted track");
+        // The player opens the URLs without Music's media ticket (?t=…), so refilled station songs play too (wizard-ux
+        // issue 2832); the queue keeps them as the app sent them.
+        String stream = AudioPolicy.media(t.optString("stream"),origin,"stream",app), art = AudioPolicy.media(t.optString("art"),origin,"art",app);
+        if (!AudioPolicy.trackId(app,t.optString("id")) || stream == null) throw new SecurityException("Untrusted track");
         if(!t.optString("progress").isEmpty()) { t.put("progress",absolute(t.optString("progress"))); if(!AudioPolicy.trusted(t.optString("progress"),origin,"progress",app)) t.remove("progress"); }
         MediaMetadata.Builder m = new MediaMetadata.Builder().setTitle(t.optString("title")).setArtist(t.optString("artist")).setAlbumTitle(t.optString("album"));
         if (AudioPolicy.spoken(app)) m.setMediaType(MediaMetadata.MEDIA_TYPE_PODCAST_EPISODE);
-        if (AudioPolicy.trusted(t.optString("art"),origin,"art",app)) m.setArtworkUri(Uri.parse(t.optString("art")));
-        return new MediaItem.Builder().setMediaId(t.getString("id")).setUri(t.getString("stream")).setMediaMetadata(m.build()).build();
+        if (art != null) m.setArtworkUri(Uri.parse(art));
+        return new MediaItem.Builder().setMediaId(t.getString("id")).setUri(stream).setMediaMetadata(m.build()).build();
     }
     private void seekCanonical(int at) throws JSONException {
         // ExoPlayer's failed timeline can report no next item although the canonical queue has one.
@@ -458,13 +461,16 @@ public final class BackgroundAudioService extends MediaSessionService {
                 if(g!=generation) { maybeRefill(); return; }
                 if(result==null) { error="Could not reach your music right now. Retrying."; retryRefill(g,false); return; }
                 Set<String> known=new HashSet<>(); for(JSONObject t:tracks) known.add(t.optString("id"));
-                List<MediaItem> items=new ArrayList<>(); List<JSONObject> accepted=new ArrayList<>(); int old=tracks.size();
+                List<MediaItem> items=new ArrayList<>(); List<JSONObject> accepted=new ArrayList<>(); int old=tracks.size(), rejected=0;
                 for(int i=0;i<result.length() && i<20;i++) {
                     JSONObject t=result.optJSONObject(i);
                     if(t==null || !known.add(t.optString("id"))) continue;
-                    try { items.add(item(t)); accepted.add(t); } catch(JSONException|RuntimeException ignored) { }
+                    try { items.add(item(t)); accepted.add(t); }
+                    catch(JSONException|RuntimeException e) { rejected++; Log.w("WizardAudio","refill rejected id="+t.optString("id")+" reason="+e.getMessage()); }
                 }
-                if(items.isEmpty()) { error="No playable next tracks yet. Retrying."; retryRefill(g,true); return; }
+                // A batch refused here is asked for again as is: a fresh request would mark another batch played on the hub
+                // and drain the station's picks (wizard-ux issue 2832).
+                if(items.isEmpty()) { error="No playable next tracks yet. Retrying."; retryRefill(g,rejected==0); return; }
                 refillAttempts=0; refillKey=UUID.randomUUID().toString(); tracks.addAll(accepted); revision++;
                 player.addMediaItems(items); error=""; Log.i("WizardAudio","refill added="+items.size()+" generation="+g);
                 if(advanceAfterRefill && userWant) { advanceAfterRefill=false; player.seekTo(old,0); player.prepare(); syncIntent(); }
