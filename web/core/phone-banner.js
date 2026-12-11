@@ -16,7 +16,10 @@
   const HAVE_APP = 'wizard.phone-sheet.have-app';
   const ANDROID = 'https://aiwizards.com/android';
   const TITLE = 'Talk to your Wizard from your phone';
-  const QR_SCRIPT = 'setup/vendor/qrcode.js';
+  // The chat onboarding's phone pane (web/phone/index.html, data-phone-pane): the three steps mounted in that page, in
+  // the one pane beside the chat; no banner there.
+  const PANE = document.documentElement?.dataset?.phonePane === '1';
+  const QR_SCRIPT = PANE ? '../setup/vendor/qrcode.js' : 'setup/vendor/qrcode.js';
   // A Mac Wizard's guest has no private-access helper, so before its Tailscale sign-in the Agent Service answers
   // Phone Setup 'unavailable' (it only answers 'serving' once `wam links` published the shell). The Mac's setup page
   // drives the guest's own Tailscale (off -> signin -> https -> serving, the same view) and the Mac window's door
@@ -36,7 +39,7 @@
   // Never on a box with the chat onboarding (core/chat-onboarding.js, Miguel 10 Dec 2026): its phone step shows these
   // same three steps in a pane beside the chat; nor while that module is still reading the box's answer.
   const onboarding = () => !!window.WosChatOnboarding?.hidesPhoneBanner?.();
-  const wanted = () => !dismissed() && !onboarding() && !!pc && pc.status === 'ok' && pc.available && !phoneConnected();
+  const wanted = () => !PANE && !dismissed() && !onboarding() && !!pc && pc.status === 'ok' && pc.available && !phoneConnected();
 
   /* ---------- the three steps: a pure state machine (tested on its own) ----------
    * on: Tailscale signed in and the Wizard served on it (the Service's serving/phone_seen, not stale);
@@ -254,7 +257,7 @@
   }
 
   function start() {
-    if (window.top !== window) return;   // never inside a pinned app's session or any frame
+    if (window.top !== window && !PANE) return;   // never inside a pinned app's session or any frame (but its own pane page)
     if (document.documentElement.dataset.shell === 'phone') { setTimeout(markPhoneSeen, 4000); return; }
     if (typeof window.WizPhoneConnect?.create !== 'function') return;
     pc = window.WizPhoneConnect.create({
@@ -268,6 +271,7 @@
         render();
       },
     });
+    if (PANE) { const host = document.querySelector('[data-phone-steps]'); if (host) mount(host); timer = setInterval(() => pc.refresh(), 5000); return; }
     const tick = () => { if (!dismissed() && !sheet) pc.refresh(); };
     setTimeout(tick, 3000);
     timer = setInterval(tick, 60000);

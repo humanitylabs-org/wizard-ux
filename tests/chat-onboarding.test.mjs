@@ -36,17 +36,37 @@ test('welcome once, then each step in order; taps never tick a step, the explici
   assert.equal(reduce(st, { type: 'tick' }, T + 50 * 3600e3).state, st, 'only once');
 });
 
-test('later and finish setup resume at the first unfinished step; skip is explicit', () => {
+test('Do this later moves on to the next step (the last to Finish); only Just chat for now pauses, Continue setup resumes', () => {
   let st = reduce(fresh(), { type: 'show' }, T).state;
   st = reduce(st, { tap: ['welcome', 'start'] }, T + 1).state;
   st = reduce(st, { tap: ['importer', 'skip'] }, T + 2).state;
   assert.equal(st.steps.importer, 'skipped');
-  st = reduce(st, { tap: ['phone', 'later'] }, T + 3).state;
-  assert.equal(st.paused, true); assert.equal(keys(st).at(-1), 'bot:later'); assert.equal(prompt(st), '');
-  const r = reduce(st, { type: 'resume', typed: true }, T + 4);
-  assert.equal(r.open, 'phone'); assert.equal(r.state.paused, false);
-  assert.match(lineText('later', {}), /^No problem\. Just say “finish setup” anytime/);
+  let r = reduce(st, { tap: ['phone', 'later'] }, T + 3); st = r.state;
+  assert.equal(st.paused, false); assert.equal(r.open, 'messenger'); assert.equal(keys(st).slice(-2).join(), 'bot:later-phone,bot:messenger');
+  r = reduce(st, { tap: ['messenger', 'later'] }, T + 4); st = r.state;
+  assert.equal(st.at, 'finish'); assert.equal(prompt(st), 'finish');
+  // the pause: Just chat for now on the welcome; its line carries Continue setup
+  let p = reduce(reduce(fresh(), { type: 'show' }, T).state, { tap: ['welcome', 'chat'] }, T + 1).state;
+  assert.equal(p.paused, true); assert.equal(keys(p).at(-1), 'bot:later'); assert.equal(prompt(p), 'later');
+  r = reduce(p, { tap: ['later', 'resume'] }, T + 2);
+  assert.equal(r.open, 'importer'); assert.equal(r.state.paused, false);
+  r = reduce(p, { type: 'resume', typed: true }, T + 2);
+  assert.equal(r.open, 'importer');
+  assert.match(lineText('later', {}), /^No problem\. Tap Continue setup or say “finish setup” anytime/);
   assert.match(lineText('messenger', {}), /^Last one: this is Messages\./);
   assert.match(lineText('welcome', { name: 'Ana', wizard: 'Merlin', host: 'mac' }), /^Hi Ana, I'm Merlin, your Wizard\. I live on this Mac/);
   assert.doesNotMatch(lineText('importer', { host: 'linux' }), /this Mac/);
+});
+
+test('short typed replies answer the current step; anything else goes to the AI', () => {
+  const { typedAction } = win.WosChatOnboarding;
+  let st = reduce(reduce(fresh(), { type: 'show' }, T).state, { tap: ['welcome', 'start'] }, T + 1).state;
+  for (const [w, key] of [['done', 'next'], ['Next', 'next'], ['ok!', 'next'], ['skip', 'later'], ['later', 'later']]) assert.equal(JSON.stringify(typedAction(st, w)?.tap), JSON.stringify(['importer', key]), w);
+  assert.equal(typedAction(st, 'what does the importer copy?'), null);
+  assert.equal(typedAction(st, 'no'), null, 'no is not an answer to a step');
+  st = reduce(st, typedAction(st, 'done'), T + 2).state;
+  assert.equal(st.at, 'phone'); assert.equal(keys(st).at(-2), 'me:importer.next.t-done');
+  const p = reduce(reduce(fresh(), { type: 'show' }, T).state, { tap: ['welcome', 'chat'] }, T + 1).state;
+  assert.equal(JSON.stringify(typedAction(p, 'continue')?.tap), '["later","resume"]');
+  assert.equal(typedAction(p, 'later')?.type, 'noted');
 });

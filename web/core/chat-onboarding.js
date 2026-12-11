@@ -8,10 +8,17 @@
  *   messenger-> Connected, next | Do this later         (Messages in the product, Store id messenger; the private AI
  *                                                        offer waits for this step: core/welcome.js)
  *   finish   -> Send me tips | No thanks               (the Agent Service's five-day tips, POST /wizard/v1/tips)
- * Rules:
- *   - Every line and button is scripted here; the AI never writes them, and they are never sent to it. A question typed
- *     mid-flow goes to the AI as usual and the flow stays where it was. "finish setup" typed in this chat resumes at the
- *     first unfinished step (intercepted in core/chats-send.js, never sent).
+ * Rules (v2 after Miguel's real-Mac test, 11 Dec 2026):
+ *   - "Do this later" on a step leaves that step open for later and moves straight on to the next one (the last one to
+ *     Finish). Only "Just chat for now" on the welcome pauses the flow; that pause line keeps a "Continue setup" button,
+ *     and while the flow is paused and unfinished one more sits under the newest message.
+ *   - Short typed replies (done, next, ok, yes, finished, continue, skip, later...) answer the current step and are never
+ *     sent to the AI (core/chats-send.js intercept). Anything else goes to the AI as usual; the Agent Service tells it
+ *     where the onboarding stands (wizard-agent-service server/chat-onboarding-note.mjs), and the flow stays put.
+ *   - One pane on the right: each step's app replaces the previous step's; Finish closes it. The phone steps are a
+ *     docked pane too (the shell page web/phone/, the same phone sheet), never a floating sheet.
+ *   - Every line and button is scripted here; the AI never writes them, and they are never sent to it. "finish setup"
+ *     typed in this chat resumes at the first unfinished step.
  *   - Ticks come from real app state only: an import in the Importer, a paired phone, a Messenger account. A tap never
  *     ticks a step; the explicit skip (I don't use another AI) marks it skipped.
  *   - State is the box's ui-preference `chatOnboarding` (wizard-agent-service#916), written by Mac setup when it makes
@@ -25,6 +32,7 @@
   if (window.WosChatOnboarding || typeof document === 'undefined') return;
   const PREFS = '/wizard/v1/ui-preferences', TIPS = '/wizard/v1/tips';
   const STEPS = ['importer', 'phone', 'messenger'];
+  const PHONE_PANE = 'wizard-phone-steps';   // the phone steps' pane (web/phone/), a shell page, not an installed app
   const FLOW = ['welcome', ...STEPS, 'finish', 'done'];
   const DAY_MS = 20 * 3600 * 1000;   // "the next day": a nudge 20 hours after the owner left steps for later
   const RESUME = /^\s*finish\s+(?:the\s+)?set\s*-?\s*up\s*[.!]?\s*$/i;
@@ -41,7 +49,10 @@
       case 'phone-ok': return 'Your phone is connected.';
       case 'messenger': return 'Last one: this is Messages. Connect the apps you already use, like WhatsApp, Telegram or Slack, and everyone shows up here in one inbox. You can talk to the same person on any of them without bouncing between apps, and I can help you reply. Start with one; you can add the rest anytime.';
       case 'finish': return 'You\u2019re all set. Ask me anything, or try \u201cRemind me tomorrow at 9 to call Mom.\u201d Want one short tip a day for the next five days?';
-      case 'later': return 'No problem. Just say \u201cfinish setup\u201d anytime and I\u2019ll pick up where we left off.';
+      case 'later': return 'No problem. Tap Continue setup or say \u201cfinish setup\u201d anytime and I\u2019ll pick up where we left off.';
+      case 'later-importer': return 'Sure, the Importer stays pinned on the left for later.';
+      case 'later-phone': return 'Sure, you can put me on your phone later.';
+      case 'later-messenger': return 'Sure, Messages stays pinned on the left for later.';
       case 'tips-yes': return 'Great. Your first tip comes soon, then one a day for five days.';
       case 'nudge': return `One gentle nudge: ${listOf(v.open)} ${v.open.length > 1 ? 'are' : 'is'} still waiting from yesterday. Want to finish setup now? It only takes a few minutes.`;
       default: return '';
@@ -55,8 +66,11 @@
     messenger: [['next', 'Connected, next'], ['later', 'Do this later']],
     finish: [['tips', 'Send me tips'], ['notips', 'No thanks']],
     nudge: [['resume', 'Finish setup'], ['notnow', 'Not now']],
+    later: [['resume', 'Continue setup']],
   };
-  const label = (step, key) => key === 'typed' ? 'finish setup' : (BUTTONS[step] || []).find(b => b[0] === key)?.[1] || '';
+  // A me row: the button's words, or what the owner typed (entry key step.key.t-<word>, e.g. importer.next.t-done).
+  const label = (step, key, typed) => typed && /^t-[a-z-]{1,20}$/.test(typed) ? typed.slice(2).replace(/-/g, ' ')
+    : key === 'typed' ? 'finish setup' : (BUTTONS[step] || []).find(b => b[0] === key)?.[1] || '';
 
   /* ---------- the state machine (pure; tests/chat-onboarding.test.mjs) ---------- */
   const t36 = ms => Math.max(0, Math.round(ms)).toString(36);
@@ -68,11 +82,16 @@
   const firstOpen = st => STEPS.find(k => isOpen(st, k)) || 'finish';
   const nextOpen = (st, after) => STEPS.slice(STEPS.indexOf(after) + 1).find(k => isOpen(st, k)) || 'finish';
   const openSteps = st => STEPS.filter(k => isOpen(st, k));   // neither done nor explicitly skipped
+  // Left for later (Do this later on it): still open (resume and the nudge come back to it), drawn as Later.
+  const leftLater = (st, k) => isOpen(st, k) && (st.log || []).some(e => { const p = parse(e); return p && p.who === 'me' && p.key.startsWith(k + '.later'); });
+  /** Paused (Just chat for now) with steps still open: a Continue setup button stays in reach. */
+  const pausedOpen = st => !!st && !!st.paused && st.at !== 'done' && (openSteps(st).length > 0 || st.at === 'finish');
   /** The button the owner may tap now: the last scripted line, when it asks. */
   function prompt(st) {
     const last = parse((st.log || [])[(st.log || []).length - 1]);
     if (!last || last.who !== 'bot') return '';
     if (last.key === 'nudge') return 'nudge';
+    if (last.key === 'later') return pausedOpen(st) ? 'later' : '';
     return BUTTONS[last.key] && last.key === st.at && !st.paused ? last.key : '';
   }
   function go(st, to, now) { st.at = to; st.paused = false; st.log.push(entry('bot', to, now)); return to; }
@@ -102,29 +121,61 @@
       if (st.at === 'done' && !openSteps(st).length && st.tips) return { state: input, open, tips };
       st.log.push(entry('me', (prompt(st) === 'nudge' ? 'nudge' : st.at || 'welcome') + '.' + (a.typed ? 'typed' : 'resume'), now));
       open = go(st, firstOpen(st), now);
+    } else if (a.type === 'noted') {
+      // "later" typed while paused: the pause line (with its Continue setup) again, nothing else
+      if (!pausedOpen(st)) return { state: input, open, tips };
+      st.log.push(entry('me', 'later.wait.t-' + (/^[a-z]+(?:-[a-z]+)*$/.test(a.typed || '') && a.typed.length <= 20 ? a.typed : 'later'), now));
+      st.log.push(entry('bot', 'later', now));
     } else if (a.type === 'tick') {
       if (!st.nudged && st.nudgeAt && Date.parse(st.nudgeAt) <= now && (st.paused || st.at === 'done') && openSteps(st).length) {
         st.nudged = true; st.log.push(entry('bot', 'nudge', now));
       } else return { state: input, open, tips };
     } else if (a.tap) {
       const [step, key] = a.tap;
-      if (prompt(st) !== step || !BUTTONS[step].some(b => b[0] === key)) return { state: input, open, tips };   // a stale or double tap
-      st.log.push(entry('me', step + '.' + key, now));
-      if (step === 'nudge') { if (key === 'resume') open = go(st, firstOpen(st), now); }
+      // a stale or double tap; the trailing Continue setup (later.resume) works whenever the flow is paused and unfinished
+      const ok = prompt(st) === step || (step === 'later' && pausedOpen(st));
+      if (!ok || !BUTTONS[step].some(b => b[0] === key)) return { state: input, open, tips };
+      const typed = typeof a.typed === 'string' && /^[a-z]+(?:-[a-z]+)*$/.test(a.typed) && a.typed.length <= 20 ? '.t-' + a.typed : '';
+      st.log.push(entry('me', step + '.' + key + typed, now));
+      if (step === 'nudge' || step === 'later') { if (key === 'resume') open = go(st, firstOpen(st), now); }
       else if (step === 'welcome') { if (key === 'start') open = go(st, firstOpen(st), now); else later(st, now); }
       else if (step === 'finish') {
         st.tips = key === 'tips' ? 'yes' : 'no'; tips = key === 'tips' ? 'start' : '';
         st.at = 'done'; st.paused = false; st.doneAt = new Date(now).toISOString();
         if (key === 'tips') st.log.push(entry('bot', 'tips-yes', now));
         if (!st.nudged && openSteps(st).length) st.nudgeAt = new Date(now + DAY_MS).toISOString(); else delete st.nudgeAt;
-      } else if (key === 'later') later(st, now);
-      else {
+      } else if (key === 'later') {
+        // Do this later on a step: it stays open for later, and the flow moves straight on (the last step to Finish)
+        st.log.push(entry('bot', 'later-' + step, now));
+        open = go(st, nextOpen(st, step), now);
+      } else {
         if (key === 'skip') st.steps[step] = 'skipped';
         open = go(st, nextOpen(st, step), now);
       }
     } else return { state: input, open, tips };
     if (st.log.length > 80) st.log = st.log.slice(-80);
     return { state: st, open: STEPS.includes(open) ? open : '', tips };
+  }
+
+  /* ---------- short typed replies (never sent to the AI) ---------- */
+  const ADVANCE = new Set(['done', 'next', 'ok', 'okay', 'k', 'yes', 'yep', 'yeah', 'sure', 'finished', 'continue', 'go', 'next step', 'all done', 'im done', 'i m done', 'done next', 'lets go', 'let s go', 'start', 'lets start', 'let s start']);
+  const LATER = new Set(['skip', 'later', 'skip it', 'not now', 'do this later', 'do it later', 'maybe later', 'no', 'no thanks', 'nope']);
+  const wordOf = text => String(text || '').toLowerCase().replace(/[\u2019']/g, ' ').replace(/[^a-z ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  /** What a short typed reply means for the current step: a reduce action, or null (it goes to the AI). Pure. */
+  function typedAction(st, text) {
+    if (!st?.chat || !Array.isArray(st.log) || !st.log.length) return null;
+    const w = wordOf(text); if (!w || w.length > 20) return null;
+    const adv = ADVANCE.has(w), skip = LATER.has(w);
+    if (!adv && !skip) return null;
+    // "no"/"nope" only answer a yes/no question (Finish's tips, the nudge, a paused flow), never a step
+    const slug = w.replace(/ /g, '-'), p = prompt(st);
+    const tap = (step, key) => ({ tap: [step, key], typed: slug });
+    if (p === 'welcome') return tap('welcome', adv ? 'start' : 'chat');
+    if (STEPS.includes(p)) { if (['no', 'nope', 'no thanks'].includes(w)) return null; return tap(p, adv ? 'next' : 'later'); }
+    if (p === 'finish') return tap('finish', ['yes', 'yep', 'yeah', 'sure', 'ok', 'okay', 'k', 'go'].includes(w) ? 'tips' : 'notips');
+    if (p === 'nudge') return tap('nudge', adv ? 'resume' : 'notnow');
+    if (pausedOpen(st)) return adv ? tap('later', 'resume') : { type: 'noted', typed: slug };
+    return null;
   }
 
   /* ---------- drawing (rows in the Meet chat) ---------- */
@@ -134,17 +185,17 @@
   function checklistHtml(st) {
     const rows = STEPS.map((k, i) => {
       const s = st.steps?.[k], now = !st.paused && st.at === k;
-      const mark = s === 'done' ? '\u2713' : String(i + 1);
-      const note = s === 'done' ? 'Done' : s === 'skipped' ? 'Skipped' : now ? 'Now' : '';
-      return `<li class="cob-item${s ? ' ' + s : ''}${now ? ' now' : ''}" data-cob-step="${k}"><span class="cob-n" aria-hidden="true">${mark}</span><span class="cob-t">${esc(CHECK[k])}</span>${note ? `<span class="cob-s">${note}</span>` : ''}</li>`;
+      const mark = s === 'done' ? '\u2713' : String(i + 1), lat = !s && !now && leftLater(st, k);
+      const note = s === 'done' ? 'Done' : s === 'skipped' ? 'Skipped' : now ? 'Now' : lat ? 'Later' : '';
+      return `<li class="cob-item${s ? ' ' + s : ''}${now ? ' now' : ''}${lat ? ' later' : ''}" data-cob-step="${k}"><span class="cob-n" aria-hidden="true">${mark}</span><span class="cob-t">${esc(CHECK[k])}</span>${note ? `<span class="cob-s">${note}</span>` : ''}</li>`;
     }).join('');
     const n = STEPS.filter(k => st.steps?.[k] === 'done').length;
     return `<div class="cob-check" role="group" aria-label="Setup checklist" data-cob-check><div class="cob-ch"><b>Three quick steps</b><span>${n} of 3 done</span></div><ol>${rows}</ol></div>`;
   }
   function rowHtml(e, st, ask, v, lastBot) {
     if (e.who === 'me') {
-      const [step, key] = e.key.split('.');
-      const words = label(step, key); if (!words) return '';
+      const [step, key, typed] = e.key.split('.');
+      const words = label(step, key, typed); if (!words) return '';
       return `<div class="msg u cob-me" data-cob-row="${esc(e.key)}" data-morph-key="cob-${e.at}-${esc(e.key)}"><div class="bub"><p>${esc(words)}</p></div></div>`;
     }
     const text = lineText(e.key, v); if (!text) return '';
@@ -160,9 +211,11 @@
     if (!state?.chat || thread !== state.chat || !Array.isArray(state.log) || !state.log.length) return null;
     const rows = state.log.map(parse).filter(Boolean), ask = prompt(state), v = voice(state);
     const lastBot = [...rows].reverse().find(r => r.who === 'bot');
-    let i = 0;
+    let i = 0, realAfter = false;
     const take = at => { let h = ''; while (i < rows.length && !(isFinite(at) && rows[i].at > at)) h += rowHtml(rows[i++], state, ask, v, lastBot); return h; };
-    return { before: at => (isFinite(at) ? take(at) : ''), rest: () => take(Infinity) };
+    // Paused and unfinished with real turns after the pause line: one more Continue setup under the newest message.
+    const resume = () => realAfter && pausedOpen(state) ? '<div class="ch-choices cob-btns cob-resume" role="group" aria-label="Setup"><button type="button" data-cob="later.resume">Continue setup</button></div>' : '';
+    return { before: at => { if (!isFinite(at)) return ''; if (i >= rows.length) realAfter = true; const h = take(at); if (i >= rows.length) realAfter = true; return h; }, rest: () => take(Infinity) + resume() };
   }
 
   /* ---------- the box: state, facts, taps ---------- */
@@ -205,9 +258,15 @@
       if (!state) return null;
       const out = reduce(state, action);
       if (out.state === state) return out;
+      const was = state.at;
       await write(out.state);
       if (out.tips) tipsCall(out.tips);
       if (out.open) openStep(out.open);
+      else if (STEPS.includes(was) && ['finish', 'done'].includes(out.state.at)) {
+        // Finish closes the pane; the Meet chat takes the whole width again (closing an app can take the split's chat
+        // side with it, so the thread is opened again)
+        if (closePanes('') && H?.openThread) { try { H.openThread(state.chat); } catch (e) {} }
+      }
       kick();
       return out;
     };
@@ -259,15 +318,31 @@
 
   /* ---------- each step's app: on the right (desktop) or full screen (phone, narrow) ---------- */
   const narrow = () => (H?.narrow ? H.narrow() : (innerWidth || 1024) < 720);
+  // One pane on the right: a step's app replaces the previous step's (Miguel, 11 Dec 2026); Finish closes it.
+  const PANE_ID = { importer: 'importer', phone: PHONE_PANE, messenger: 'messenger' };
+  function closePanes(keep) {
+    if (keep !== 'phone') closeDock();
+    let closed = false;
+    for (const k of STEPS) if (k !== keep) { try { closed = !!H?.closeBeside?.(PANE_ID[k]) || closed; } catch (e) {} }
+    return closed;
+  }
   async function openStep(step) {
-    if (step !== 'phone') closeDock();
-    if (step === 'phone') return openPhone();
-    const id = step === 'importer' ? 'importer' : 'messenger';
+    const id = PANE_ID[step];
     log('open:' + id);
-    try {
-      if (!narrow() && H?.beside) { if (await H.beside(id, step === 'importer' ? 'Importer' : 'Messages')) return true; }
-      if (H?.openApp) return H.openApp(id) !== false;
-    } catch (e) { log('open:error:' + id); }
+    // The new step's app takes the one pane (the split keeps the chat beside it).
+    // (the previous step's window is replaced in the split, not closed: closing a window the split no longer shows can
+    // leave the split showing the new app alone)
+    try { return await placeStep(step, id); } catch (e) { log('open:error:' + id); return false; }
+  }
+  async function placeStep(step, id) {
+    if (step === 'phone') {
+      // desktop: the phone steps are a docked pane like any app (the shell page web/phone/), never a floating sheet
+      if (!narrow() && H?.beside) { if (await H.beside(id, 'Your phone', new URL('phone/', document.baseURI).pathname)) return true; }
+      return openPhone();
+    }
+    closeDock();
+    if (!narrow() && H?.beside) { if (await H.beside(id, step === 'importer' ? 'Importer' : 'Messages')) return true; }
+    if (H?.openApp) return H.openApp(id) !== false;
     return false;
   }
   let dock = null;
@@ -336,11 +411,19 @@
     hidesPhoneBanner: () => booted && (!loaded || !!state),
     /** The private AI offer waits until the Messenger step (or the flow is over / was left for later). */
     holdsPrivateOffer: () => !!state && state.at !== 'done' && !state.paused && ['welcome', 'importer', 'phone'].includes(state.at),
-    /** core/chats-send.js: "finish setup" typed in the onboarding chat resumes the flow and is never sent. */
+    /** core/chats-send.js: "finish setup", and a short reply to the current step (done, next, skip, later...) typed in
+     * the onboarding chat, are handled here and never sent to the AI. */
     intercept(thread, text) {
-      if (!state || thread !== state.chat || !RESUME.test(String(text || ''))) return false;
-      act({ type: 'resume', typed: true }); return true;
+      if (!state || thread !== state.chat) return false;
+      if (RESUME.test(String(text || ''))) { act({ type: 'resume', typed: true }); return true; }
+      const a = typedAction(state, text); if (!a) return false;
+      log('typed:' + (a.tap ? a.tap.join('.') : a.type));
+      act({ ...a, fresh: false }); return true;
     },
+    typedAction,
+    /** The Chats list keeps the onboarding chat listed (pinned in Inbox) from the welcome on, while it is unfinished,
+     * even before it holds any message (core/chats-inboxrows.js). */
+    listsChat: id => !!state && typeof id === 'string' && id === state.chat && Array.isArray(state.log) && state.log.length > 0 && state.at !== 'done',
     _closeDock: closeDock,
     // Android/browser Back and desktop Escape close the phone steps first (core/escape-back.js owner chat-onboarding-phone).
     get phoneOpen() { return !!dock; },

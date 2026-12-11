@@ -1,0 +1,30 @@
+<!doctype html>
+<!-- The chat onboarding's phone step as a docked pane (core/chat-onboarding.js; Miguel, 11 Dec 2026: the phone steps sit in
+     the one pane on the right like the Importer and Messages, never as a sheet floating over the chat). The same three
+     steps as the phone sheet (core/phone-banner.js mount, the shared phone-connect component); pairing is unchanged.
+     A shell page (core/shell-token.js SHELL_PAGE): same-origin, so it keeps the owner's Phone Setup calls. -->
+<html lang="en" data-phone-pane="1">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Your phone</title>
+<link rel="stylesheet" href="../kit/wizard-tokens.css">
+<link rel="stylesheet" href="../core/base.css">
+<link rel="stylesheet" href="../core/phone-connect.css">
+<link rel="stylesheet" href="../core/phone-banner.css">
+<link rel="stylesheet" href="../core/chat-onboarding.css">
+<meta name="wizard-shell-token" content="off">
+<script src="../core/shell-token.js"></script>
+<style>
+  html, body { margin: 0; min-height: 100%; background: var(--wz-canvas, #151225); color: var(--wz-text, #eee); font-family: var(--wz-font-ui, system-ui); }
+  main { padding: 20px 22px 28px; max-width: 560px; }
+  h1 { margin: 0 0 14px; font-size: 18px; font-weight: 700; }
+</style>
+<script defer src="../core/phone-connect.js"></script>
+<script defer src="../core/phone-banner.js"></script>
+</head>
+<body>
+<main><h1>Put your Wizard on your phone</h1><div id="phone-steps" data-phone-steps></div></main>
+</body>
+</html>

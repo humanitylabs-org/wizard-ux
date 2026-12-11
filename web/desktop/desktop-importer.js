@@ -130,8 +130,17 @@ window.WizCore.desktopParts.importer = function ({ APP, C, closeWin, desktopVars
   // uses beside() below for each step's app. once() stays for that same placement rule set (tests).
   // beside(id): any installed app on the right of the chat, as a reply's link view would place it; still installing or
   // starting, its getting-ready page until it answers. Resolves true once its pane is on screen.
-  async function beside(id, name) {
+  async function beside(id, name, shellUrl) {
     try {
+      // A shell page of its own (the chat onboarding's phone steps, web/phone/), placed like an app.
+      if (typeof shellUrl === 'string' && shellUrl.startsWith('/')) {
+        const w0 = mine(id);
+        if (w0) { focusWin(w0.id, { scroll: false }); return true; }
+        // lent for the open only, so the window keeps the address and name itself (a rebuilt registry can't take them)
+        if (APP[id]?.shellPage) delete APP[id];
+        await place(shellUrl, id, name || id);
+        return await until(() => onScreen(id), 8000);
+      }
       if (!APP[id] && !(C.backendApps?.() || []).some(a => a?.id === id)) await Promise.resolve(C.refreshApps?.()).catch(() => {});
       const known = !!APP[id] || (C.backendApps?.() || []).some(a => a?.id === id) || (C.installs?.list?.() || []).some(r => r?.id === id && r.state === 'installing');
       if (!known) { log('beside:not-installed:' + id); return false; }
@@ -146,5 +155,11 @@ window.WizCore.desktopParts.importer = function ({ APP, C, closeWin, desktopVars
   }
   // a reload while it is still getting ready
   setTimeout(() => { if (isReady(mine()?.url)) watchReady(); }, 3000);
-  return { once, beside };
+  // The chat onboarding's one pane: a step's app is closed when the next step's opens (or at Finish).
+  function closeBeside(id) {
+    const w = mine(id); if (!w) return false;
+    closeWin(w.id, true);
+    return true;
+  }
+  return { once, beside, closeBeside };
 };

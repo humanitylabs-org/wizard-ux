@@ -146,7 +146,9 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
   // unpinned, the box's unpinnedChats), so the 📌 and the row menu's Unpin agree (WosChatPins.shown).
   const ibUnpinned = () => { try { return window.WosChatPins?.unpinned?.() || new Set(); } catch (_) { return new Set(); } };
   function ibAutoRank(today, urgent) {
-    return s => !s ? 0 : s.id === today ? 1 : (s.critical || (urgent.has(s.id) && (actNeeds(s) || actUnread(s))) || ibTags(s).some(sp => ibBare(chanFace(sp.name).label || sp.name) === 'priority')) ? 2 : 0;
+    // The chat onboarding's Meet chat (core/chat-onboarding.js listsChat): listed from its welcome on, while unfinished,
+    // even before it holds a message (Miguel, 11 Dec 2026: "No chats yet" while the flow was open in it).
+    return s => !s ? 0 : s.id === today ? 1 : window.WosChatOnboarding?.listsChat?.(s.id) ? 2 : (s.critical || (urgent.has(s.id) && (actNeeds(s) || actUnread(s))) || ibTags(s).some(sp => ibBare(chanFace(sp.name).label || sp.name) === 'priority')) ? 2 : 0;
   }
   // (the row itself when the caller has it: a routed agent's thread may share its id with a main one)
   try { window.WosChatPins?.auto?.((id, row) => { const s = row && row.id === id ? row : LIVE.session?.(id); return !!s && ibAutoRank(ibDailyToday(), ibUrgent())(s) > 0; }); } catch (_) {}
