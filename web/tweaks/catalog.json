@@ -18,7 +18,6 @@
     "wizard/smart-inbox",
     "wizard/offers-lapse",
     "wizard/tg-sizing",
-    "wizard/matched-chats",
     "wizard/attention-triage",
     "wizard/always-wizard-switcher",
     "wizard/build-install-action",
@@ -28,10 +27,6 @@
   "defaults": [],
   "promotedDefaults": [],
   "aliases": {},
-  "bundles": {
-    "wizard/matched-chats": [
-      "wizard/tg-sizing"
-    ]
-  },
+  "bundles": {},
   "choices": {}
 }
