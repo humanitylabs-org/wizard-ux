@@ -103,11 +103,27 @@ window.WizCore.tagIcons = (() => {
   const TI_MORE = { '🌎': 'globe', '🌏': 'globe', '📧': 'mail', '📩': 'mail', '💌': 'mail', '📪': 'mail', '📫': 'mail', '📬': 'mail', '📭': 'mail', '📮': 'mail', '💀': 'skull', '☠': 'skull' };
   const key = e => String(e || '').replace(/[\uFE0E\uFE0F]/gu, '');
   const name = e => { const k = key(e); return (Object.hasOwn(TI_EMOJI, k) && TI_EMOJI[k]) || (k.trim() ? (Object.hasOwn(TI_MORE, k) && TI_MORE[k]) || 'folder' : ''); };
-  const icon = e => { const n = name(e); return n ? `<svg class="ch-ti-ic" data-icon="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TI_SVG[n]}</svg>` : ''; };
+  /* WizardOS outline set (wizard-ux issue 2835, switch wizard/neon-chat-icons, off by default; Robert, 11 Dec 2026: "outline
+   * icons, not filled in. No emojis please."): the same drawings at one thinner stroke (1.6 on the 24 grid), nothing
+   * filled (palette and bike lose their solid dots), the phone bar's Wizard hat with its doorway for 🧙, and a plain wand
+   * for no emoji at all (a chat nothing matched, an agent's own row), so a row's circle is always an outline from this
+   * set. `icon(e, true)` draws it; `icon(e)` stays the set above. */
+  const WOS_SVG = {
+    'wizard-hat': '<path transform="translate(2.4 2.4) scale(.8)" stroke-width="2" d="M3.35 23.95L9.18 8.54C10.05 6.4 10.18 3.55 8.93 2.36C8.69 2.08 8.86 1.65 9.43 1.65C11.54 1.77 13.28 4.5 15.02 8.31L20.65 23.95H14.15V20.19C14.15 19.36 13.03 19 12.09 18.46C11.14 19 10.05 19.36 10.05 20.19V23.95z"/>',
+    'wand': '<path d="m3 21 9.5-9.5"/><path d="m14.5 9.5 1.5-1.5"/><path d="M15 2.5v2.5"/><path d="M15 13v2.5"/><path d="M8.5 9h2.5"/><path d="M19 9h2.5"/><path d="m18.2 5.8 1.8-1.8"/><path d="m18.2 12.2 1.8 1.8"/><path d="M11.8 5.8 10 4"/>',
+    'palette': TI_SVG.palette.replace(/<circle cx="([\d.]+)" cy="([\d.]+)" r="\.5" fill="currentColor"\/>/g, '<path d="M$1 $2h.01"/>'),
+    'bike': TI_SVG.bike.replace(' fill="currentColor"', ''),
+  };
+  const WOS_EMOJI = { '🧙': 'wizard-hat' };
+  const wosName = e => { const k = key(e); return k.trim() ? (Object.hasOwn(WOS_EMOJI, k) && WOS_EMOJI[k]) || name(e) : 'wand'; };
+  const icon = (e, wos = false) => {
+    if (wos) { const n = wosName(e); return `<svg class="ch-ti-ic ch-wos-ic" data-icon="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${Object.hasOwn(WOS_SVG, n) ? WOS_SVG[n] : TI_SVG[n]}</svg>`; }
+    const n = name(e); return n ? `<svg class="ch-ti-ic" data-icon="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TI_SVG[n]}</svg>` : '';
+  };
   const TINTS = 7;
   const tint = n => { let h = 0; for (const c of String(n || '').trim().toLowerCase()) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h) % TINTS; };
   const danger = e => ['⚠', '🚨'].includes(key(e));
-  return Object.freeze({ icon, name, tint, danger, TINTS, emoji: Object.freeze(Object.keys(TI_EMOJI)) });
+  return Object.freeze({ icon, name, wosName, tint, danger, TINTS, emoji: Object.freeze(Object.keys(TI_EMOJI)) });
 })();
 window.WizCore.chatsParts = window.WizCore.chatsParts || {};
 window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agentName, agentRec, ago, attOf, chanAt, chanFace, chanStore, chatVars, ch, clip, closeRowSheet, draftTag, elOf, esc, inChannel, isWorking, LIVE, noteAt, noteIcon, notePlain, noteSrcName, PIN, renderChatList, rowAgent, sentTabsOn, sentWorkRows, spacesOf, toast, W, winAgent }) {
@@ -272,17 +288,42 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
   function ibPicked(id) {
     try { const T = window.WosTopicEmoji, k = `thread:${id}`, a = T?.get?.(k, '', '💬'), b = T?.get?.(k, '', '😀'); return a && a === b ? a : ''; } catch (_) { return ''; }
   }
-  function ibSubjectEmoji(x) {
-    const own = ibPicked(x.id); if (own) return own;
-    const lead = String(x.title || '').match(/^\s*(\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)/u);
-    if (lead) return lead[1];
-    for (const src of [x.title, x.subject]) {
+  // The first topic of IB_TOPICS that matches one of `texts`, else ''.
+  function ibTopic(...texts) {
+    for (const src of texts) {
       const t = String(src || '').toLowerCase(); if (!t) continue;
       for (const [re, e] of IB_TOPICS) if (re.test(t)) return e;
     }
-    try { return window.WosTopicEmoji?.get?.(`thread:${x.id}`, [x.subject, x.title, x.preview].filter(Boolean).join(' ')) || '💬'; } catch (_) { return '💬'; }
+    return '';
   }
+  // `wos` (switch wizard/neon-chat-icons, issue 2835): nothing matched gives '' (the wand), not the chat bubble.
+  function ibSubjectEmoji(x, wos = false) {
+    const own = ibPicked(x.id); if (own) return own;
+    const lead = String(x.title || '').match(/^\s*(\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)/u);
+    if (lead) return lead[1];
+    const topic = ibTopic(x.title, x.subject); if (topic) return topic;
+    try {
+      const T = window.WosTopicEmoji, k = `thread:${x.id}`, text = [x.subject, x.title, x.preview].filter(Boolean).join(' ');
+      if (wos) { const a = T?.get?.(k, text, '💬'), b = T?.get?.(k, text, '😀'); return a && a === b ? a : ''; }
+      return T?.get?.(k, text) || '💬';
+    } catch (_) { return wos ? '' : '💬'; }
+  }
+  /* WizardOS outline icons in muted neon (wizard-ux issue 2835, switch wizard/neon-chat-icons, off by default): every
+   * row circle draws from tagIcons' WizardOS set (icon(e, true)): subject and tag pictures, an agent's own row (the
+   * wand, not its sigil) and alerts (an outline for the app's name, else a bell, not the app's sigil). The muted tints,
+   * fainter wash, two-thirds icon size and tinted sender line are the switch's tweak.css. */
+  const IB_WOS = 'wizard/neon-chat-icons';
+  const ibWos = () => { try { return String(document.documentElement.dataset.tweaks || '').split(' ').includes(IB_WOS); } catch (_) { return false; } };
+  let ibWosWas = null;
+  try {
+    // wos:experience fires once data-tweaks holds the new choice: repaint the lists when this switch flipped.
+    window.addEventListener?.('wos:experience', () => { const on = ibWos(); if (ibWosWas !== null && on !== ibWosWas) { ibWosWas = on; ibRepaintAll(); } });
+  } catch (_) {}
+  const ibWosOn = () => (ibWosWas = ibWos());
+  // A disc from the WizardOS set: `key` picks the tint (the same hash as a subject avatar), `e` the icon ('' → the wand).
+  const ibWosDisc = (key, e) => `<span class="ch-ib-av ch-ib-subj" data-tint="${ibHash(key || '') % IB_AV_TINTS}" aria-hidden="true" data-chat-avatar>${window.WizCore.tagIcons.icon(e, true)}</span>`;
   function ibSubjectAv(x) {
+    if (ibWosOn() && window.WizCore.tagIcons) return ibWosDisc(x.id || x.title, ibSubjectEmoji(x, true));
     const tint = ibHash(x.id || x.title || '') % IB_AV_TINTS, e = ibSubjectEmoji(x);
     // Tinted tag icons (issue 2324): the subject emoji goes through the same icon map, keeping its tint (issue 2515:
     // every emoji gets an outline, the tag outline when none matches).
@@ -300,14 +341,15 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
   const ibTiCls = (k, e = '') => { const T = window.WizCore.tagIcons; return !T ? '' : T.danger(e) ? ' ch-ti ch-ti-danger' : ` ch-ti ch-ti-${T.tint(k)}`; };
   // The tinted circle: the emoji's icon, else the tag outline (issue 2515: always an icon, never a raw emoji).
   // `esc(e)` only fires for a blank/no emoji (name('') === ''): tagIcons.name always gives one for any real emoji.
-  const ibTiAv = e => { const n = window.WizCore.tagIcons?.name?.(e) || ''; return `<span class="ch-ib-av ch-ib-ti" aria-hidden="true" data-tag-icon="${n ? esc(n) : 'emoji'}">${n ? window.WizCore.tagIcons.icon(e) : esc(e)}</span>`; };
+  const ibTiAv = e => { if (ibWosOn() && window.WizCore.tagIcons) return `<span class="ch-ib-av ch-ib-ti" aria-hidden="true" data-tag-icon="${esc(window.WizCore.tagIcons.wosName(e))}">${window.WizCore.tagIcons.icon(e, true)}</span>`;
+    const n = window.WizCore.tagIcons?.name?.(e) || ''; return `<span class="ch-ib-av ch-ib-ti" aria-hidden="true" data-tag-icon="${n ? esc(n) : 'emoji'}">${n ? window.WizCore.tagIcons.icon(e) : esc(e)}</span>`; };
   // The avatar and sender line for a tag name, else the agent (Sent rows name their first tag the same way: issue 1814).
   // `subj`: the chat's subject avatar replaces the agent's icon.
   // `ti`: the row's colour class for a tag ('' for the agent).
   function ibTagFace(name, ag = AGS()?.defaultId?.() || 'hermes', subj = null) {
     const f = name ? chanFace(name) : null;
     if (f && f.own) return { av: ibTiAv(f.emoji), from: f.label || name, ti: ibTiCls(f.label || name, f.emoji) };
-    return { av: subj ? ibSubjectAv(subj) : ibSig(ag), from: f ? (f.label || name) : ibAgentFrom(ag), ti: '' };
+    return { av: subj ? ibSubjectAv(subj) : ibWosOn() && window.WizCore.tagIcons ? ibWosDisc(ag, '') : ibSig(ag), from: f ? (f.label || name) : ibAgentFrom(ag), ti: '' };
   }
   function ibFace(s) { return ibTagFace(ibTags(s)[0]?.name, rowAgent(s), ibSubjOf(s)); }
   /* Status marks (wizard-ux issue 2354, on for everyone since James's yes, 9 Dec 2026; the switch wizard/status-marks
@@ -429,7 +471,9 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
     // Tinted tag icons (issue 2324): an alert from the agent or a person (no app mark) shows a bell in a tinted
     // circle, so the small bell before the name goes; an app's alert keeps its sigil and the bell. A pile is unchanged.
     const tiBell = !pile && !(it.app || it.from);
-    const av = (it.app || it.from) ? `<span class="ch-ib-av ch-al-av" aria-hidden="true">${noteIcon(it)}</span>` : tiBell ? ibTiAv('🔔') : ibSig(AGS()?.defaultId?.() || 'hermes');
+    // Switch wizard/neon-chat-icons (issue 2835): an app's or a pile's circle is an outline too, for the app's name.
+    const wosAv = !tiBell && ibWosOn() && window.WizCore.tagIcons ? ibWosDisc(from, ibTopic(it.app, from) || '🔔') : '';
+    const av = wosAv || ((it.app || it.from) ? `<span class="ch-ib-av ch-al-av" aria-hidden="true">${noteIcon(it)}</span>` : tiBell ? ibTiAv('🔔') : ibSig(AGS()?.defaultId?.() || 'hermes'));
     return ibRow({ key: n ? `notifg:${esc(it.group)}:${later ? 'l' : 'a'}` : `notif:${esc(it.id)}`, wrap: ` ch-al-wrap${later ? ' later' : ''}${pile ? ` ch-acard-pile${n > 2 ? ' is-deep' : ''}` : ''}`, cls: ` ch-notif-row${m === 'new' ? ' unread' : ''}${m === 'needs' ? ' needs' : ''}`,
       open: `data-chnotif="${esc(it.id)}"${it.app ? ` data-chnotif-app="${esc(it.app)}"` : ''}${n ? ` data-chnotif-group="${esc(it.group)}"` : ''} aria-label="${esc(clip(lbl, 200))}" aria-haspopup="dialog" aria-keyshortcuts="Shift+F10"`,
       tip: `${n ? 'Open the newest · the rest are listed under it' : 'Open'} · hold or open the context menu for actions`, av, from: pile ? '' : `${tiBell ? '' : IB_BELL}${esc(clip(from, 40))}`, ti: tiBell ? ibTiCls(from) : '', time: esc(ago(new Date(noteAt(it)).toISOString())),
