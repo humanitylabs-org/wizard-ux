@@ -233,7 +233,9 @@
     if (agentWin(w)) return agentApp(w);
     if (w.app === 'settings') return { id: 'settings', name: 'Settings', icon: '⚙', g: ['#5b5578', '#2a2640'] };
     if (w.app === 'chats') return { ...APP.wizard, sgc: window.WosAgents?.colour(window.WosAgents.get(window.WosAgents.defaultId())) || '#C1AAFF' };
-    return APP[w.appId] || { ...(w.appId ? { id: w.appId } : {}), name: w.title || w.url || 'App', icon: '◇', g: ['#444a60', '#22263a'], url: w.url };
+    // (a shell page placed as a pane, e.g. the onboarding's phone steps, keeps its id so the split can name it)
+    if (!APP[w.appId] && w.appId) return { ...appOf({ ...w, appId: '' }), id: w.appId };
+    return APP[w.appId] || { name: w.title || w.url || 'App', icon: '◇', g: ['#444a60', '#22263a'], url: w.url };
   }
   /* Window titles, private agent names and opening a new window; desktop/desktop-windows.js. */
   const { canLeave, closedWins, closeWin, newWin, rememberClosed, removeWin, reopenClosed, viewContext, winTitle, bindLate: windowsLate } = window.WizCore.desktopParts.windows({ agentApp, agentWin, appOf, C, CHATS, desktopVars, freshDesk, LIVE, OUTBOX, panelDeskApp, panelHas, render, save, store, threadShown, toast, uid, wsOf});
