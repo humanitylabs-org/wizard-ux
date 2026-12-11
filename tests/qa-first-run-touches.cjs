@@ -33,7 +33,7 @@ const row = (id, title, over = {}) => ({ id, title, runtime: 'direct', status: '
   last_active: (now - 60e3) / 1000, message_count: 0, archived: false, preview: '', ...over });
 const APPS = [['messenger', 'Messenger'], ['importer', 'Importer']].map(([id, name]) => ({ id, name, source: 'apps.json', url: `/${id}/` }));
 
-async function run(browser) {
+async function run(browser, mode = 'one') {
   const entry = { errors: [], shots: [] };
   const box = { seeds: [], phone: 'serving', mac: null, started: 0,
     prefs: { migrations: { 'launcher-seed-v1': iso(now) }, launcher: { displayNames: { messenger: 'Messages' } },
@@ -58,7 +58,7 @@ async function run(browser) {
       }
       const body = (() => { try { return q.postDataJSON(); } catch (_) { return null; } })();
       if (p === '/wizard/v1/ui-preferences') { if (method === 'PUT' || method === 'PATCH') Object.assign(box.prefs, body || {}); return r.fulfill({ json: box.prefs }); }
-      if (p === '/wizard/v1/ui-preferences/seed') { const had = !!box.prefs.migrations[body.marker]; box.prefs.migrations[body.marker] = iso(Date.now()); box.seeds.push(body.marker); return r.fulfill({ json: { seeded: !had, preferences: box.prefs } }); }
+      if (p === '/wizard/v1/ui-preferences/seed') { const had = !!box.prefs.migrations[body.marker]; if (!had) { box.prefs.migrations[body.marker] = iso(Date.now()); box.seeds.push(body.marker); } return r.fulfill({ json: { seeded: !had, preferences: box.prefs } }); }
       if (p === '/wizard/v1/setup/phone') return r.fulfill({ json: phoneView(box.phone) });
       if (p === '/wizard/v1/setup/phone/start') { box.started++; box.phone = 'signin'; return r.fulfill({ json: phoneView('signin') }); }
       // The Mac window's relay of the setup page's own Tailscale (try-wizard local-proxy.conf), owner route too.
@@ -94,9 +94,23 @@ async function run(browser) {
       return r.fulfill({ json: {} });
     });
     page.on('pageerror', e => entry.errors.push(e.message));
-    const shot = async n => { const f = path.join(out, n + '.png'); await page.screenshot({ path: f }); entry.shots.push(f); };
+    const shot = async n => { const f = path.join(out, (mode === 'two' ? 'two-' : '') + n + '.png'); await page.screenshot({ path: f }); entry.shots.push(f); };
     const tipNow = () => page.evaluate(() => document.querySelector('.wfr-tip')?.dataset.tip || '');
     const wait = async (fn, what, ms = 30000) => { const end = Date.now() + ms; while (Date.now() < end) { const v = await fn(); if (v) return v; await page.clock.runFor(1000); await nap(150); } await shot('fail-' + what.replace(/\W+/g, '-')); throw new Error('timed out: ' + what); };
+    if (mode === 'two') {
+      // Two windows of one box load together (two devices, or a stale one): each tip shows in one of them only.
+      const page2 = await context.newPage();
+      await Promise.all([page.goto(origin + prefix), page2.goto(origin + prefix)]);
+      for (const p of [page, page2]) await p.waitForFunction(() => !!window.__wux, null, { timeout: 30000 });
+      const tips = () => Promise.all([page, page2].map(p => p.evaluate(() => document.querySelector('.wfr-tip')?.dataset.tip || '')));
+      await wait(async () => box.seeds.includes('tip-orb-v1') && (await tips()).includes('orb'), 'orb tip in one window');
+      await page.clock.runFor(8000); await nap(300);
+      const t = await tips();
+      assert.equal(t.filter(x => x === 'orb').length, 1, 'the orb tip in exactly one window: ' + t);
+      assert.equal(box.seeds.filter(x => x === 'tip-orb-v1').length, 1, 'claimed once');
+      assert.equal(new Set(t.filter(Boolean)).size, t.filter(Boolean).length, 'never the same tip twice');
+      entry.two = t; return entry;
+    }
     await page.goto(origin + prefix);
     await page.waitForFunction(() => !!window.__wux && document.documentElement.dataset.shell === 'desktop', null, { timeout: 30000 });
     // 1. Sent's badge: one chat running
@@ -111,10 +125,16 @@ async function run(browser) {
     assert.equal(await wait(tipNow, 'third tip'), 'sent'); await nap(300); await shot('3-tip-sent-badge');
     await page.locator('.wfr-tip .wfr-ok').click();
     assert.deepEqual(box.seeds, ['tip-orb-v1', 'tip-rail-v1', 'tip-sent-v1'], 'each tip written once, box-wide');
-    // 3. a second chat starts, runs 4 minutes, ends: badge 2 then back down; the celebration line
+    // 3. two more chats start and run 4 minutes: badge 3. One is interrupted (no note: only completed work), then one
+    // completes (the note), then the first: back to 0
     box.sessions.push(row('wizard_r2_bbbbbbbbbbbb', 'Sort my receipts', { status: 'running', wizard_run_id: 'r2', wizard_last_run_status: 'running', updated_at: iso(now) }));
-    assert.equal(await wait(async () => (await badge()) === '2' && '2', 'badge 2'), '2');
+    box.sessions.push(row('wizard_r3_cccccccccccc', 'Clean up my inbox', { status: 'running', wizard_run_id: 'r3', wizard_last_run_status: 'running', updated_at: iso(now) }));
+    assert.equal(await wait(async () => (await badge()) === '3' && '3', 'badge 3'), '3');
     await page.clock.runFor(4 * 60e3);
+    Object.assign(box.sessions[3], { status: 'interrupted', wizard_last_run_status: 'interrupted' });
+    await wait(async () => (await badge()) === '2' && '2', 'badge 2 after the interrupted run');
+    await page.clock.runFor(6000); await nap(300);
+    assert.equal(await page.locator('.wfr-cele').count(), 0, 'no note for interrupted work');
     Object.assign(box.sessions[2], { status: 'completed', wizard_last_run_status: 'completed', message_count: 2 });
     Object.assign(box.sessions[1], { status: 'completed', wizard_last_run_status: 'completed', message_count: 2 });
     const cele = () => page.evaluate(() => document.querySelector('.wfr-cele span')?.textContent || '');
@@ -134,6 +154,8 @@ async function run(browser) {
 (async () => {
   const browser = await chromium.launch({ ...(process.env.QA_CHROMIUM ? { executablePath: process.env.QA_CHROMIUM } : {}) });
   let code = 0;
-  try { const e = await run(browser); console.log('PASS', JSON.stringify(e)); } catch (e) { code = 1; console.log('FAIL', e.message.slice(0, 1500)); }
+  for (const mode of ['one', 'two']) {
+    try { const e = await run(browser, mode); console.log('PASS', mode, JSON.stringify(e)); } catch (e) { code = 1; console.log('FAIL', mode, e.message.slice(0, 1500)); }
+  }
   await browser.close(); process.exit(code);
 })();

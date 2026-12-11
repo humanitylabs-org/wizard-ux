@@ -5,7 +5,8 @@
  *     measured time, rounded and worded as "about"; a helper run whose start this page didn't see gets no number.
  *     Settings › Chats & app screens › "Celebrate long tasks" turns it off (on by default; a device setting).
  *  2. First-time tips (James, Miguel): at most three, one at a time, each shown once per box (a ui-preferences
- *     migrations marker, the box-wide once-only record core/launcher seeds use), dismissable, and only after the chat
+ *     migrations marker, the box-wide once-only record core/launcher seeds use, claimed before it shows, so one client
+ *     shows it), dismissable, and only after the chat
  *     onboarding finished or was set aside (WosChatOnboarding: done or paused), never over it or its docked pane:
  *     "Tap the orb to talk" (the orb), "Your apps live here" (the desktop's left app rail), "Your running chats wait
  *     here" (the Sent tab, the first time a chat is running there). A box that never had the chat onboarding (every
@@ -71,8 +72,9 @@
     for (const [id, r] of runs) {
       if (live.has(id)) continue;
       runs.delete(id);
+      // Only a run that affirmatively completed: failed, interrupted, stopped, archived or unknown get nothing.
       const s = L.session?.(id);
-      if (s && (s.archived || /fail|error|cancel|stop/.test(String(s.lastRunStatus || '')))) continue;   // only a run that finished
+      if (!s || s.archived || String(s.lastRunStatus || '') !== 'completed') continue;
       const run = { ms: r.seenStart ? now - r.since : NaN, helper: r.helper };
       const last = Number(store.get(LAST_KEY)) || 0;
       if (!shouldCelebrate(run, now, last, off())) continue;
@@ -82,11 +84,22 @@
   }
 
   /* ---------- the tips ---------- */
-  let seen = null, tipOpen = null, reading = false;
+  let seen = null, seenAt = 0, tipOpen = null, reading = false, claiming = false;
   async function readSeen() {
     if (reading) return; reading = true;
-    try { const r = await fetch(PREFS, { credentials: 'same-origin', cache: 'no-store' }); if (r.ok) { const p = await r.json(); seen = new Set(Object.keys(p?.migrations || {})); } }
-    catch (_) {} finally { reading = false; }
+    try {
+      const r = await fetch(PREFS, { credentials: 'same-origin', cache: 'no-store' });
+      if (r.ok) { const p = await r.json(); const m = Object.keys(p?.migrations || {}); seen = new Set([...(seen || []), ...m]); seenAt = Date.now(); }
+    } catch (_) {} finally { reading = false; }
+  }
+  /** Claim a tip box-wide before showing it: the seed endpoint writes the marker atomically and says seeded: true to
+   * exactly one client; another device (or tab) that already showed it makes this one skip it. */
+  async function claim(t) {
+    try {
+      const r = await fetch(SEED, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ marker: t.marker, launcher: {} }) });
+      if (!r.ok) return false;
+      const j = await r.json(); return j?.seeded === true;
+    } catch (_) { return false; }
   }
   function onboarding() {
     const O = window.WosChatOnboarding;
@@ -113,9 +126,6 @@
     el.querySelector('button').onclick = done;
     document.body.appendChild(el); placeTip(el, n, t.side);
     tipOpen = { t, el, n };
-    // seen once it is shown (box-wide, the same atomic once-only marker the launcher seed uses)
-    seen.add(t.marker);
-    fetch(SEED, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ marker: t.marker, launcher: {} }) }).catch(() => {});
   }
   function tick() {
     if (tipOpen) {
@@ -123,11 +133,15 @@
       else placeTip(tipOpen.el, tipOpen.n, tipOpen.t.side);
       return;
     }
-    if (!seen) { readSeen(); return; }
+    if (claiming) return;
+    // (read again every minute: another device may have shown a tip since)
+    if (!seen || Date.now() - seenAt > 60e3) { readSeen(); if (!seen) return; }
     // (Sent's running count as drawn: core/chats-sent.js topTabs.running, its badge on the Sent pill)
     const running = parseInt(document.querySelector('[data-pbadge="sent"]')?.textContent || '0', 10) || 0;
     const t = nextTip({ onboarding: onboarding(), seen, visible: target, running });
-    if (t) showTip(t, target(t));
+    if (!t) return;
+    claiming = true; seen.add(t.marker);
+    claim(t).then(won => { claiming = false; const n = won && onboarding() === 'over' && !tipOpen && target(t); if (n) showTip(t, n); }, () => { claiming = false; });
   }
 
   /* ---------- the setting ---------- */
