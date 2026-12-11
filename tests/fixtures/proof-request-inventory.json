@@ -720,6 +720,12 @@
       "kind": "read",
       "note": "Only read, and only posted to by a chat reply's app switch row (wizard-ux issue 1560), when a reply carries an <app id>:<switch id> marker (on for everyone); the QA harnesses' replies carry no such marker. Also read (never posted to) by web/core/share-sheet.js when the media viewer opens a file or something is shared, and Messenger is installed (wizard-ux issue 1625); the QA harnesses share no files. Refused and collected, never answered, if a flow reaches it."
     },
+    "/wizard-os-home/store-install/_withdrawn-switches": {
+      "status": "not-exercised",
+      "source": "web/core/settings.js",
+      "kind": "read",
+      "note": "Read only when Settings › Try new features paints (switches whose item was withdrawn, hidden at once; Miguel, 11 Dec 2026); the QA harnesses never open that page. Refused and collected, never answered, if a flow reaches it."
+    },
     "/wizard-os-home/store-install/_updates": {
       "status": "catalogued",
       "source": "web/core/os-updates.js",
