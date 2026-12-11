@@ -891,11 +891,27 @@
     const parts = richBox(box, fallback);
     return { html: parts.html, text: parts.text.replace(/\u00a0/g, ' ') || fallback };
   }
-  // One synchronous copy event carries both flavours; works in Android WebView and desktop browsers
+  /* The message's own Markdown rides along (wizard-ux#2810: Notes pasted "• " rows instead of Markdown). Desktop
+   * browsers get a text/markdown flavour; Android's clipboard keeps only text and HTML, so the HTML also ends with one
+   * comment, <!--wizard-markdown:BASE64-->, the UTF-8 source in base64. Email and doc apps ignore comments. */
+  function markdownMarker(markdown) {
+    try {
+      const bytes = new TextEncoder().encode(markdown);
+      let bin = '';
+      for (let k = 0; k < bytes.length; k += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(k, k + 0x8000));
+      return `<!--wizard-markdown:${btoa(bin)}-->`;
+    } catch (_) { return ''; }
+  }
+  // One synchronous copy event carries every flavour; works in Android WebView and desktop browsers
   // (the Async Clipboard API's text/html support varies). Falls back to async write, then plain text.
-  function copyFormats(html, text) {
+  function copyFormats(html, text, markdown) {
+    const withMd = typeof markdown === 'string';
+    if (withMd) html += markdownMarker(markdown);
     let wrote = false;
-    const on = e => { try { e.clipboardData.setData('text/html', html); e.clipboardData.setData('text/plain', text); e.preventDefault(); wrote = true; } catch (_) {} };
+    const on = e => {
+      try { e.clipboardData.setData('text/html', html); e.clipboardData.setData('text/plain', text); e.preventDefault(); wrote = true; } catch (_) {}
+      if (wrote && withMd) try { e.clipboardData.setData('text/markdown', markdown); } catch (_) {}
+    };
     const holder = document.createElement('span'); holder.textContent = ' ';
     holder.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
     const prevFocus = document.activeElement, sel = getSelection(), saved = [];
@@ -915,16 +931,20 @@
   async function copyRich(src) {
     let parts;
     try { parts = richParts(src); } catch (_) { return copyText(src); }
-    return copyParts(parts);
+    return copyParts(parts, String(src ?? ''));
   }
-  async function copyParts(parts) {
-    if (copyFormats(parts.html, parts.text)) return true;
+  // `markdown` (optional): the source the parts were rendered from; selection copies have none.
+  async function copyParts(parts, markdown) {
+    if (copyFormats(parts.html, parts.text, markdown)) return true;
     try {
       if (navigator.clipboard?.write && window.ClipboardItem) {
-        await navigator.clipboard.write([new ClipboardItem({
-          'text/html': new Blob([parts.html], { type: 'text/html' }),
+        const withMd = typeof markdown === 'string';
+        const flavours = {
+          'text/html': new Blob([withMd ? parts.html + markdownMarker(markdown) : parts.html], { type: 'text/html' }),
           'text/plain': new Blob([parts.text], { type: 'text/plain' }),
-        })]);
+        };
+        if (withMd && ClipboardItem.supports?.('text/markdown')) flavours['text/markdown'] = new Blob([markdown], { type: 'text/markdown' });
+        await navigator.clipboard.write([new ClipboardItem(flavours)]);
         return true;
       }
     } catch (_) { /* plain fallback below */ }
