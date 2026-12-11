@@ -272,8 +272,9 @@ html:root:not([data-shell="desktop"]) .ch-pbar > .ch-ppill.on {
 }
 html:root:not([data-shell="desktop"]) .ch-pbar > .ch-ppill:focus-visible { outline: 2px solid var(--wz-accent, color-mix(in srgb, white 60%, blueviolet)); outline-offset: -2px; }
 @media (prefers-reduced-motion: reduce) { html:root .ch-pbar > .ch-ppill { transition: none; } }
-/* No window bar over the list: the list's own header (Inbox · Sent · Archived, search, filter) is the only header. */
-html:root:not([data-shell="desktop"]) .win.app-chats:has(> .wbody .ch-list.ch-pills > .ch-pdock) > .wbar { display: none; }
+/* No window bar on a phone Chats window, whatever it shows (wizard-ux issue 2814): the list's own header (Inbox · Sent,
+ * search, filter) or an open thread's header (‹ back, title, status) is the only header. The desktop keeps its bar. */
+html:root:not([data-shell="desktop"]) .win.app-chats > .wbar { display: none; }
 /* The list scrolls its last row clear of the bar; a not-sent pill sits above it. */
 html:root:not([data-shell="desktop"]) .ch-list.ch-pills > .ch-scroll { padding-bottom: 96px; }
 html:root:not([data-shell="desktop"]) .ch-list.ch-pills > .ch-pill { bottom: 80px; left: 16px; transform: none; }
