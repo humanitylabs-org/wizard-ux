@@ -136,6 +136,17 @@ test('shell, Smart inbox on: the open chat is not held, so the running reply lea
   assert.ok(C.inboxIds().has('a') && C.inboxIds().has('c'), 'the others stay');
 });
 
+test('shell, Smart inbox on: main versus a routed agent sharing the id: neither is held, opened from either window', () => {
+  for (const agent of ['', 'scout']) {
+    const { C, main, routed } = shellBox('wizard/smart-inbox');
+    Object.assign(main[1], CHECK, { status: 'completed', at: NOW - 2 * H }); C.chatStayOpen('win1', 'b', agent);
+    main[1].status = 'running'; main[1].at = NOW;
+    assert.equal(C.chatStay(main[1]), false, `main b not held (opened from ${agent || 'main'})`);
+    assert.equal(C.chatStay(routed), false, `routed b not held (opened from ${agent || 'main'})`);
+    assert.ok(!C.inboxIds().has('b'), 'main b left Inbox while it runs');
+  }
+});
+
 test('shell, Smart inbox on: the onboarding Meet chat keeps its hold', () => {
   const { C, main, ctx } = shellBox('wizard/smart-inbox');
   ctx.WosChatOnboarding = { listsChat: id => id === 'b' };
