@@ -323,7 +323,8 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
   // A disc from the WizardOS set: `key` picks the tint (the same hash as a subject avatar), `e` the icon ('' → the wand).
   const ibWosDisc = (key, e) => `<span class="ch-ib-av ch-ib-subj" data-tint="${ibHash(key || '') % IB_AV_TINTS}" aria-hidden="true" data-chat-avatar>${window.WizCore.tagIcons.icon(e, true)}</span>`;
   function ibSubjectAv(x) {
-    if (ibWosOn() && window.WizCore.tagIcons) return ibWosDisc(x.id || x.title, ibSubjectEmoji(x, true));
+    // An emoji the set has no drawing for is no match either: the wand, not the tag's folder outline.
+    if (ibWosOn() && window.WizCore.tagIcons) { const e = ibSubjectEmoji(x, true); return ibWosDisc(x.id || x.title, window.WizCore.tagIcons.name(e) === 'folder' ? '' : e); }
     const tint = ibHash(x.id || x.title || '') % IB_AV_TINTS, e = ibSubjectEmoji(x);
     // Tinted tag icons (issue 2324): the subject emoji goes through the same icon map, keeping its tint (issue 2515:
     // every emoji gets an outline, the tag outline when none matches).
