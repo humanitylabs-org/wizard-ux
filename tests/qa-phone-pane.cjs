@@ -36,7 +36,7 @@ async function runCase(browser, name) {
     mac: name === 'macrelay' ? 'serving' : null, started: 0,
     sessions: [row(MEET, 'Meet Wizard', { wizard_pending_first_send: true })],
   };
-  const phoneView = step => ({ step, wizard_url: step === 'serving' || step === 'phone_seen' ? 'https://wizard-5.tail1234.ts.net' : '', this_device: 'wizard-5',
+  const phoneView = step => ({ step, wizard_url: step === 'serving' || step === 'phone_seen' ? 'https://wizard-5.example' : '', this_device: 'wizard-5',
     auth_url: step === 'signin' ? 'https://login.tailscale.com/a/abc123' : '', phones: [] });
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
   try {
