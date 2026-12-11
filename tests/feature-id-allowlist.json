@@ -12,7 +12,6 @@
   "android/app/src/main/java/ai/wizards/os/ServerSwitchGuard.java:Mizel": 6,
   "android/app/src/main/java/ai/wizards/os/ServerSwitchGuard.java:mizel": 9,
   "android/app/src/main/java/ai/wizards/os/apps/AppsBridge.java:android-apps": 1,
-  "android/app/src/main/java/ai/wizards/os/apps/AppsInstaller.java:android-apps": 7,
   "android/app/src/main/java/ai/wizards/os/apps/AppsPolicy.java:android-apps": 2,
   "android/app/src/main/java/ai/wizards/os/assist/VoiceCapture.java:mizel": 10,
   "android/app/src/main/java/ai/wizards/os/audio/AudioPolicy.java:wizard-music": 1,
@@ -90,7 +89,6 @@
   "android/app/src/main/java/ai/wizards/os/share/ShareHttp.java:Mizel": 1,
   "android/app/src/main/java/ai/wizards/os/share/ShareJob.java:Mizel": 1,
   "android/app/src/main/java/ai/wizards/os/update/UpdateBoot.java:mizel": 1,
-  "android/app/src/main/java/ai/wizards/os/update/Updater.java:mizel": 8,
   "android/app/src/main/java/ai/wizards/os/usuals/UsualsCover.java:Usuals": 8,
   "android/app/src/main/java/ai/wizards/os/usuals/UsualsCover.java:usuals": 1,
   "android/app/src/main/java/ai/wizards/os/usuals/UsualsPolicy.java:Usuals": 3,
@@ -198,5 +196,9 @@
   "android/app/src/main/java/ai/wizards/os/mizel/DueSendJob.java:mizel": 2,
   "android/app/src/main/java/ai/wizards/os/mizel/DueSendJob.java:Mizel": 1,
   "android/app/src/main/java/ai/wizards/os/mizel/DueSendJob.java:wizard-recorder": 2,
-  "android/app/src/main/java/ai/wizards/os/notify/AppNotify.java:mizel": 1
+  "android/app/src/main/java/ai/wizards/os/notify/AppNotify.java:mizel": 1,
+  "android/app/src/main/java/ai/wizards/os/apps/AppsInventory.java:android-apps": 1,
+  "android/app/src/main/java/ai/wizards/os/update/CaptureFence.java:mizel": 3,
+  "android/app/src/sideload/java/ai/wizards/os/apps/AppsInstaller.java:android-apps": 6,
+  "android/app/src/sideload/java/ai/wizards/os/update/Updater.java:mizel": 5
 }

@@ -98,6 +98,15 @@ public class StartPolicyTest {
         assertTrue(StartPolicy.body("").contains("Meeting recording and uploads are paused"));
     }
 
+    @Test public void theGooglePlayBuildSendsTheUpdateButtonToPlay() throws Exception {
+        JSONObject play = new JSONObject().put("state", "play").put("distribution", "play").put("installed", "0.10.114");
+        assertEquals("Open Google Play", StartPolicy.updateButton(play));
+        assertTrue("the button opens Play (Updater.install), it never runs a check", StartPolicy.updateInstalls(play));
+        assertFalse(StartPolicy.updateBusy(play));
+        assertEquals("Google Play updates WizardOS.", StartPolicy.updateLine(play));
+        assertEquals("Google Play updates WizardOS.", StartPolicy.updateLine(play, false));
+    }
+
     @Test public void theUpdateButtonFollowsTheNormalUpdater() throws Exception {
         assertEquals("Check for update", StartPolicy.updateButton(null));
         assertEquals("", StartPolicy.updateLine(new JSONObject().put("state", "idle")));

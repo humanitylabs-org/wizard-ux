@@ -38,14 +38,11 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Native parity (0.7.0): background orb recorder, in-app update. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <!-- Hands-free updates: once WizardOS installed itself, Android installs its later versions without asking
-         (API 31+); the background check downloads on any network except roaming. -->
-    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <!-- Self-update and APK installs (REQUEST_INSTALL_PACKAGES, UPDATE_PACKAGES_WITHOUT_USER_ACTION,
+         ENFORCE_UPDATE_OWNERSHIP) are the sideload build's only: src/sideload/AndroidManifest.xml. The Google Play build
+         never has them (Play updates WizardOS; src/play/AndroidManifest.xml). -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Android Apps (optional Wizard app): WizardOS installs open-source apps James asks for and becomes their
-         update owner (API 34+), so later versions install silently; uninstall goes through Android's own dialog. -->
-    <uses-permission android:name="android.permission.ENFORCE_UPDATE_OWNERSHIP" />
+    <!-- Android Apps (optional Wizard app): uninstall goes through Android's own dialog. -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
     <!-- Android Apps lists what has a launcher icon (no QUERY_ALL_PACKAGES) and can open Google Play. -->
@@ -373,11 +370,8 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/messenger_widget_info" />
         </receiver>
-        <!-- In-app update: PackageInstaller session results (Android's confirm screen, success, failures). -->
-        <receiver
-            android:name=".update.InstallReceiver"
-            android:exported="false" />
-        <!-- Reboot: keep the update check scheduled. Updated: reopen WizardOS if James was in it. -->
+        <!-- Reboot: keep the update check scheduled (sideload build) and finish a pending share. Updated: resume a meeting,
+             and in the sideload build reopen WizardOS if James was in it. -->
         <receiver
             android:name=".update.UpdateBoot"
             android:exported="false">
@@ -386,17 +380,6 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
-        <!-- Background update check (any network except roaming, every few hours). -->
-        <service
-            android:name=".update.UpdateJob"
-            android:exported="false"
-            android:permission="android.permission.BIND_JOB_SERVICE" />
-        <!-- Legacy: hands one verified APK to Android's installer (read-only, one-off grant); unused by the session path. -->
-        <provider
-            android:name=".update.ApkProvider"
-            android:authorities="${applicationId}.updates"
-            android:exported="false"
-            android:grantUriPermissions="true" />
         <!-- Share: one file the user shares from a chat, handed to the app they pick (read-only, one-off grant). -->
         <provider
             android:name=".share.OutShareProvider"
@@ -412,14 +395,6 @@
                 <action android:name="android.intent.action.DOWNLOAD_COMPLETE" />
             </intent-filter>
         </receiver>
-        <!-- Android Apps: install session results, and the background update job for apps WizardOS installed. -->
-        <receiver
-            android:name=".apps.AppsInstallReceiver"
-            android:exported="false" />
-        <service
-            android:name=".apps.AppsUpdateJob"
-            android:exported="false"
-            android:permission="android.permission.BIND_JOB_SERVICE" />
         <!-- Connect › Scan and Add a Wizard › Scan QR code: Wizard's one full-screen scanner (ScanActivity), dark like a
              camera app. zxing's stock CaptureActivity is no longer opened anywhere. -->
         <activity
