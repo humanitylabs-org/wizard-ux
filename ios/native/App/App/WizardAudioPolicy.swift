@@ -65,7 +65,7 @@ enum WizardAudioPolicy {
     }
 
     /// The media URL the native player may open, or nil (wizard-ux issue 2832). Music adds a lone `?t=<ticket>`
-    /// (wizard-music server/media-ticket.mjs) to every stream/art address it answers with, station refills included; the
+    /// (the Music server's media-ticket.mjs) to every stream/art address it answers with, station refills included; the
     /// player signs in with the shell's cookies and doesn't need it, so that one query is dropped before the unchanged
     /// trust check. Any other query is refused.
     static func media(_ url: String?, origin: String, kind: String, app: String) -> String? {

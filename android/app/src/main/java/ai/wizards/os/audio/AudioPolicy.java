@@ -49,7 +49,7 @@ public final class AudioPolicy {
             return "feedback".equals(kind) && p.equals("/" + MUSIC + "/api/feedback") && u.getQuery() == null;
         } catch (RuntimeException e) { return false; }
     }
-    /** Music's media ticket (wizard-music server/media-ticket.mjs: base36 expiry, dot, signature). */
+    /** Music's media ticket (the Music server's media-ticket.mjs: base36 expiry, dot, signature). */
     private static final String TICKET = "\\?t=[a-z0-9]{1,16}\\.[A-Za-z0-9_-]{1,64}$";
     /**
      * The media URL the native player may open, or null (wizard-ux issue 2832). Music adds a lone {@code ?t=<ticket>} to
