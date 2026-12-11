@@ -178,7 +178,6 @@ Phone: things only the Android app can do: Wizard Everywhere (floating orb), sid
 Settings › Try new features lists unfinished features A to Z, each 'by <author>'. Only on the For testers channel; on For everyone they stay hidden, off. The same switches are in the WizardOS Tracker app (Try it). Choices follow the owner to every device.
 
 - **Chat actions that fit the moment**: Archive for now while work runs.
-- **Chats and Messenger as a matched pair**: Both chat apps share one look.
 - **Ignored offers stop asking**: Ignored offers lapse.
 - **Install button on apps your agent builds**: Install on build replies.
 - **Notifications like a Mac**: macOS cards top right; iOS banners.
