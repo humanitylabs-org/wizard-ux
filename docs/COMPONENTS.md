@@ -84,12 +84,12 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Brand hat | `WizBrand` |
 | Links: outside→panel (Android; `links.panel:false`)/browser/`links.reader`; sheet/win/hold; `data-wizard-browse`=original | `WizLinks` (`links.js`; `openIn*`/`follow`/`popup` shell) |
 | Downloads banner+sheet; Android photo Save→Gallery | `WosDownloads` (`downloads.js`); `GallerySave` (Android) |
-| Swipe a pop-up away (Undo, toast, notices, Downloads) | `WizCore.swipeAway` (`swipe-away.js`) |
+| Swipe a pop-up away (Undo, toast, notice, Downloads) | `WizCore.swipeAway` (`swipe-away.js`) |
 | Notices (top-right cards, phone banners) | `WosNotify` (`notify.js`) |
 | Selection menu/chips, Look up | `WosSelMenu`, `WosLookup` (`lookup-pop.js`) |
 | Share sheet (text/url/image/file), cached People recency, Agents, pending handoffs | `WosShareSheet` (`share-sheet.js`), via `WosChat.sharePayload`/`shareFile`; hold → tray: `bindSharePress` |
 | Agent screen context | `WizScreen` |
-| Dictation into a focused field | `WizCore` (`focused-field.js`, sandboxed too); native `WizardKeyboardService.insertText`; voice.js; `WosMic` (`mic.js`) |
+| Dictation into focused field | `WizCore` (`focused-field.js`, sandboxed too); native `WizardKeyboardService.insertText`; voice.js; `WosMic` (`mic.js`) |
 | Local commands | `WosCommands` |
 | Screen capture | `WosScreenCapture`(`screen-capture.js`),`WosCaptureTools`; `ScreenMode`/`screen.html` |
 | Screen | `ScreenMode`: picture caption placement (`screen.html`); independent picture-read executor (`ScreenMode.java`) |
