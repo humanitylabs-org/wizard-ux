@@ -288,7 +288,8 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     let ids = smartOn() || topTabs.ist?.() ? window.WizCore?.inboxIds?.(LIVE) || null : null;
     // (Inbox and Sent, wizard-ux issue 2483: one list per chat. A chat still working is in Sent: Inbox draws no
     // Working section, wizard-ux issue 2123, so its Working rows leave the Inbox ids here.)
-    if (ids && !smartOn()) ids = new Set([...ids].filter(id => { const s = LIVE.session?.(id); return !(s && M.isListWorking?.(s)); }));
+    // (the open chat staying in Inbox, core/chats-ready.js chatStay, keeps its Inbox id: it is not here as well)
+    if (ids && !smartOn()) ids = new Set([...ids].filter(id => { const s = LIVE.session?.(id); return !(s && M.isListWorking?.(s) && !window.WizCore?.chatStay?.(s)); }));
     const facts = { session: (id, agent) => (agent ? LIVE.sessionFor?.(id, agent) : LIVE.session?.(id)) || null, working: s => !!M.isListWorking?.(s), at: s => Date.parse(LIVE.cardAt?.(s) || '') || 0, main: s => !LIVE.ownerOf?.(s), owner: s => LIVE.ownerOf?.(s) || '' };
     const groups = M.sentThreads(st.rows, ids, facts);
     // Working chats wait in Sent (wizard-ux issue 2123, on for everyone): Inbox draws no Working section

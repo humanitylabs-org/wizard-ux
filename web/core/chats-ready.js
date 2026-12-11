@@ -53,8 +53,36 @@ window.WizCore.chatsParts.ready = function ({ actNeeds, actUnread, CH, chanAt, e
     const rows = (L.sessionsFor ? L.sessionsFor('') : L.unified()).filter(s => !s.hidden);
     // Inbox rows (wizard-ux issue 1779): the Inbox's own rule, plus the waiting background tasks.
     const ib = window.WizCore.inboxRowsFacts?.() || null;
-    return M.activityGroups(L.workGroups(rows), { needs: actNeeds, unread: actUnread, at: chanAt }, { inbox: ib, place: inboxPlace(L) });
+    return M.activityGroups(L.workGroups(rows), { needs: actNeeds, unread: actUnread, at: chanAt }, { inbox: ib, place: inboxPlace(L), stay: chatStay });
   }
+  /* The open chat stays put (Jan and Miguel, 11 Dec 2026: "for new users the disappearing first chat each time I prompt
+   * it feels like something is broken"). A chat the owner opens from Inbox never leaves Inbox while it is open: it keeps
+   * its row and its place (the list time it had when he opened it), with the working spinner while the agent runs,
+   * instead of jumping to Sent › Working and back. It takes its normal place once he opens another chat (or a New chat)
+   * in that window or closes Chats; stepping back to the list keeps it. The onboarding Meet chat stays in Inbox all
+   * through setup (core/chat-onboarding.js listsChat). WizChatsListModel.activityGroups reads it as its `stay` fact. */
+  const STAY = new Map();   // Chats window id -> { id, at }
+  function chatStayOpen(wid, sid) {
+    const h = STAY.get(wid);
+    if (h && h.id === sid) return;   // the same chat opened again keeps its first place
+    STAY.delete(wid);
+    if (!wid || !sid || sid === '__new__') return;
+    try {
+      const s = LIVE?.session?.(sid);
+      if (s && !s.hidden && !s.archived && inboxIds().has(sid)) STAY.set(wid, { id: sid, at: chanAt(s) || 0 });
+    } catch (_) {}
+  }
+  function chatStay(s) {
+    if (!s || typeof s.id !== 'string') return false;
+    for (const [wid, h] of STAY) {
+      if (!W[wid]) { STAY.delete(wid); continue; }   // Chats closed: it takes its normal place
+      if (h.id === s.id) return s.archived || s.deferred ? false : h.at || true;
+    }
+    try { if (window.WosChatOnboarding?.listsChat?.(s.id)) return true; } catch (_) {}
+    return false;
+  }
+  window.WizCore.chatStay = chatStay;
+  window.WizCore.chatStayOpen = chatStayOpen;
   /* Inbox or Sent (wizard-ux issue 1829): Inbox keeps threads until archived, so the list model's placeOf decides where
    * each thread is from the box's Sent log (which thread he sent into, how that ended), the quiet-reply mark and the
    * graceful-restart hold. */
