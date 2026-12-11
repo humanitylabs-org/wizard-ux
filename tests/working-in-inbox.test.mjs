@@ -2,7 +2,8 @@
 // Runs the real list model, the real Inbox rows part (core/chats-inboxrows.js) and the real Sent part
 // (core/chats-sent.js) over one fake box, on the phone and the desktop's AI apps pane. Off: Inbox is byte-identical to
 // origin's code (Working only in Sent). On: Inbox ends with a "Working N" section of exactly Sent's working rows (the arc
-// marks, Sent's row keys), after Inbox's items and before the Snoozed fold; Inbox's own rows and Sent are unchanged; a
+// marks, Sent's row keys) of the chats this Inbox lists, after its items and before the Snoozed fold; Inbox's own rows
+// and Sent are unchanged; a
 // chat that finishes leaves it and comes up into Inbox. A routed agent's list (host-profile, container, restricted:
 // no Sent, its own Working on top) is untouched, so nothing is listed twice there.
 // Browser proof: tests/qa-working-in-inbox.cjs. Run: node --test tests/working-in-inbox.test.mjs
@@ -57,12 +58,12 @@ function box({ shell = 'phone', layout = '', on = false, src = read, secOpen = {
     ago: t => t ? 'ago' : '', attOf: s => s.attention || null, chanAt: s => s.at, chanFace: n => ({ emoji: '💬', label: n, own: false }),
     chanStore: () => ({ channels: [] }), chatVars, ch: id => CH[id] || {}, clip: (s, n) => String(s).slice(0, n), elOf: () => null, esc,
     isWorking: working, LIVE, noteAt: n => n.at, noteRow: () => '', renderChatList: () => {}, rowAgent: () => 'hermes',
-    sentTabsOn: w => sent.sentTabsOn(w), sentWorkRows: w => sent.sentWorkRows?.(w), spacesOf: () => [], threadAct: () => {}, toast: () => {}, W, winAgent,
+    sentTabsOn: w => sent.sentTabsOn(w), sentWorkRows: (...a) => sent.sentWorkRows?.(...a), spacesOf: () => [], threadAct: () => {}, toast: () => {}, W, winAgent,
   });
   sent = ctx.WizCore.chatsParts.sent({ ago: () => '3m', ch: id => CH[id], CH, CHAN_VIEW_KEY: 'k', chanElsewhere: () => false, chanSide: () => false, chatVars, clip: (s, n) => String(s).slice(0, n), esc, H: { win: id => W[id] },
     channelsFor: () => [], chanFace: c => ({ emoji: '#', label: c.name }), inChannel: () => false, chanNewCount: () => 0, chanGenAgent: () => '', chanAt: s => s.at,
     chanAgentsList: () => [], ibMark: ib.ibMark, ibRow: ib.ibRow, ibTagFace: ib.ibTagFace, ibThreadRow: ib.ibThreadRow, owner: id => id, LIVE, renderChatList() {}, rerenderList() {}, W, winAgent });
-  const inboxHtml = (w = W.main) => ib.inboxRowsBody(w, rows, { awake: [], later: [] });
+  const inboxHtml = (w = W.main, list = rows) => ib.inboxRowsBody(w, list, { awake: [], later: [] });
   const sentHtml = () => { CH.main.sent = true; const h = sent.sentBody(W.main); CH.main.sent = false; return h; };
   return { rows, W, inboxHtml, sentHtml };
 }
@@ -123,6 +124,14 @@ test('on: a chat that finishes leaves Working and comes up into Inbox', () => {
   assert.ok(list.some(r => r.id === 'runNeeds' && r.sec !== 'inboxWorking'), 'now an Inbox row');
   for (const s of rows) s.status = 'completed';
   assert.doesNotMatch(f.inboxHtml(), /inboxWorking/, 'nothing running: no section');
+});
+
+test('on: a scoped Inbox (Focus, Space, agent, search) lists only its own running chats in Working', () => {
+  const f = box({ on: true });
+  // the list painter hands Inbox only the rows its Focus / Space / search keeps: here every chat but `run` and `agentRun`
+  const scoped = f.rows.filter(s => s.id !== 'run' && s.id !== 'agentRun');
+  assert.deepEqual(ids(parse(f.inboxHtml(f.W.main, scoped)), 'inboxWorking'), ['runNeeds']);
+  assert.doesNotMatch(f.inboxHtml(f.W.main, scoped.filter(s => !working(s))), /inboxWorking/, 'no running chat in scope: no section');
 });
 
 test('on: the section folds (its own saved key) and shows under an empty Inbox', () => {

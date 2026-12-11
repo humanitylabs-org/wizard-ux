@@ -449,10 +449,13 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
   }
   /* Working at the bottom of Inbox (humanitylabs-org/wizard-ux#2799, switch wizard/working-in-inbox, off by default): where
    * Working left Inbox for Sent (workInSent), Inbox ends with a "Working N" section of Sent's own working rows
-   * (core/chats-sent.js sentWorkRows), after its items and before the Snoozed and Archived folds. A chat that finishes
+   * (core/chats-sent.js sentWorkRows), after its items and before the Snoozed and Archived folds: only chats this Inbox
+   * lists (`list`: its rows after Focus, Space, agent, app, search and filter, by agent and id). A chat that finishes
    * leaves it on the next paint and comes up into Inbox by today's rules. Inbox's count leaves it out. Off: ''. */
-  function workTail(w) {
-    const rows = workInSent(w) && typeof sentWorkRows === 'function' ? (sentWorkRows(w) || []).filter(Boolean) : [];
+  function workTail(w, list) {
+    if (!workInSent(w) || typeof sentWorkRows !== 'function') return '';
+    const key = s => `${rowAgent(s) || ''}\n${s.id}`, mine = new Set((list || []).filter(Boolean).map(key));
+    const rows = (sentWorkRows(w, g => !!g.session && mine.has(key(g.session))) || []).filter(Boolean);
     if (!rows.length) return '';
     const open = chatVars.secOpen?.inboxWorking !== false;
     return `<section class="ch-sec ch-act ch-ib ch-sr ch-st ch-ib-work${open ? ' open' : ''}" data-sec="inboxWorking"><button class="ch-sec-h" data-sectoggle="inboxWorking" aria-expanded="${open}"><span>Working</span><small>${rows.length}</small><i aria-hidden="true"></i></button>${open ? `<div class="ch-sec-b">${rows.join('')}</div>` : ''}</section>`;
@@ -532,7 +535,7 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
     const archived = noArchive ? [] : g.archive;
     const readyInner = () => page('ready', inbox);
     // (Working at the bottom of Inbox, humanitylabs-org/wizard-ux#2799: '' while its switch is off)
-    const tail = workTail(w);
+    const tail = workTail(w, rows);
     if (att) return (work.length ? sec('working', 'Working', work.length, () => work.map(s => ibThreadRow(s, 0)).join(''), chatVars.secOpen.working !== false, false) : '')
       + (att.list.length || att.feed.length ? sec('ready', 'Inbox', inboxN, () => (att.list.length ? '' : empty) + attBody(c, att, row), chatVars.secOpen.ready !== false) : drafts ? '' : empty) + tail
       + (snoozed.length ? sec('snoozed', 'Snoozed', snoozed.length, () => page('snoozed', snoozed), !!chatVars.secOpen.snoozed) : '')
