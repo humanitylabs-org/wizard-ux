@@ -459,7 +459,7 @@
    * without the route, or no answer, hides nothing. Asked again at most every 30 s while Settings repaints. */
   let withdrawn = new Set(), withdrawnAt = 0;
   function readWithdrawn() {
-    if (Date.now() - withdrawnAt < 30000) return;
+    if (typeof window.fetch !== 'function' || Date.now() - withdrawnAt < 30000) return;
     withdrawnAt = Date.now();
     window.fetch(homePath('store-install/_withdrawn-switches'), { credentials: 'same-origin', cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => {
       const next = new Set(Array.isArray(j?.withdrawn) ? j.withdrawn.filter(id => typeof id === 'string') : []);
