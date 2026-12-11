@@ -64,16 +64,16 @@ test('each move is its own write: Send, Undo, Send again never reads as the same
 });
 
 // chats-running.js inboxMove with its Undo, run with fakes for the list and the Undo pill.
-function mover({ fail = 0, undo = true } = {}) {
+function mover({ fail = 0, undo = true, privateDefault = '', sessions = [] } = {}) {
   const ctx = { CSS: { escape: v => v }, H: { win: () => null }, CH: {}, paintListsNow() {}, renderThreadNow() {} };
   const toasts = [], undos = [], moves = [];
   let release;
   ctx.toast = (...a) => toasts.push(a.slice(0, 2).join(' '));
   ctx.undoPlace = sel => ({ sel, wid: 'w1' });
   ctx.actUndo = undo ? (label, fn, opt) => { undos.push({ label, fn, opt }); return true; } : undefined;
-  ctx.LIVE = { inboxMove: (kind, id, opts) => { moves.push([kind, id, clone(opts)]); return kind === 'send' ? new Promise((ok, no) => { release = () => (fail ? no(Object.assign(new Error('no'), { status: fail })) : ok({})); }) : Promise.resolve({}); } };
+  ctx.LIVE = { sessions, ownerOf: r => r.agent || '', agentInbox: { privateDefault: () => privateDefault }, inboxMove: (kind, id, opts) => { moves.push([kind, id, clone(opts)]); return kind === 'send' ? new Promise((ok, no) => { release = () => (fail ? no(Object.assign(new Error('no'), { status: fail })) : ok({})); }) : Promise.resolve({}); } };
   vm.createContext(ctx);
-  vm.runInContext(between(running, '  function inboxRepaint(id) {', '  /* Chats search finds a chat in the background') + '\nthis.inboxMove = inboxMove;', ctx);
+  vm.runInContext(between(running, '  function inboxPrivate() {', '  // A window or row of an agent other') + between(running, '  function inboxRepaint(id) {', '  /* Chats search finds a chat in the background') + '\nthis.inboxMove = inboxMove;', ctx);
   return { ctx, toasts, undos, moves, release: () => release() };
 }
 
@@ -180,4 +180,13 @@ test('a reload keeps the move: an opened chat is listed again from its title unt
   const rows = b.movedApply([{ id: 'sent_1' }, { id: 'other' }], 2000);
   assert.deepEqual(rows.map(r => [r.id, r.title ?? null]), [['sent_1', null], ['other', null], ['meet_wiz', 'Meet Wiz']]);
   assert.ok(b.MOVED.get('sent_1').hidden, 'the sent one is still held hidden');
+});
+
+test('Undo of a private default agent\u2019s chat opens it back in that agent, even after the list dropped the row', async () => {
+  const sessions = [{ id: 'p_chat', agent: 'private-ai' }];
+  const m = mover({ privateDefault: 'private-ai', sessions });
+  const done = m.ctx.inboxMove('send', 'p_chat', { title: 'Private chat' });
+  sessions.length = 0; // a list read removed the hidden row before the Undo tap
+  m.undos[0].fn(); m.release(); await done; await new Promise(r => setTimeout(r, 0));
+  assert.deepEqual(m.moves.at(-1), ['open', 'p_chat', { title: 'Private chat', agent: 'private-ai' }]);
 });

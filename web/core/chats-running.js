@@ -107,7 +107,9 @@ window.WizCore.chatsParts.running = function ({ actUndo, ago, ch, CH, chanStore,
   // (place: the row's slot, read before the move drops the row)
   const sendUndo = (id, opts, moving, place) => {
     if (typeof actUndo !== 'function') return false;
-    const back = { title: opts.title || '', ...(opts.agent ? { agent: opts.agent } : {}) };
+    // (its agent read now, while the row is still known: the private default agent's chat opens back in that agent)
+    const p = inboxPrivate(), row = (LIVE.sessions || []).find(x => x.id === id), agent = opts.agent || (p && row && LIVE.ownerOf?.(row) === p ? p : '');
+    const back = { title: opts.title || '', ...(agent ? { agent } : {}) };
     return actUndo('Sent to the inbox', () => { void moving.then(() => inboxMove('open', id, back), () => {}); }, { place, title: opts.title || '' });
   };
   async function inboxMove(kind, id, opts = {}) {
