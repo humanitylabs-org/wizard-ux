@@ -79,9 +79,3 @@ html:root[data-text-size] :is(.wbody iframe, iframe.appframe) { zoom: var(--wz-t
 /* The Text size row wraps rather than scroll sideways at Larger on a phone. */
 html:root .ts-choices { flex-wrap: wrap; }
 
-/* With Chats sized like TG style (wizard/tg-sizing) also on: TG style's sizes, scaled by Text size. The extra :root
- * beats wizard/tg-sizing's own tweak.css rule of the same shape on a specificity tie (it is injected after this
- * static sheet), the same way the old combined-switch selector did. */
-html[data-tweaks~="wizard/tg-sizing"]:root:root .ch-msgs .msg .bub { font-size: .96875rem; line-height: 1.38; }
-html[data-tweaks~="wizard/tg-sizing"]:root:root:where([data-shell="desktop"]) .ch-msgs .msg.u .bub { max-width: min(86%, 560px); }
-html[data-tweaks~="wizard/tg-sizing"]:root:root:where([data-shell="desktop"]) .ch-msgs .msg.a .bub { max-width: min(92%, 640px); }

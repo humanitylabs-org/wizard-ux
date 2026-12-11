@@ -349,11 +349,6 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
    * (the row's tooltip and screen-reader description, issue 2225). */
   // `cur`: the thread open beside this list (the AI apps sidebar pane, wizard-ux issue 1966).
   // An empty `from` (one agent, issue 2079) draws no sender line: the pin mark goes before the title, the time after it.
-  /* TG style sizing (wizard-ux issue 2084, switch wizard/tg-sizing, off by default): the row's circle a little bigger
-   * (`ch-ib-tg`; sizes in core/slim-chat-rows.css and the switch's tweak.css). */
-  const IB_TG_ID = 'wizard/tg-sizing';
-  const ibTgOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(IB_TG_ID); } catch (_) { return false; } };
-  try { let was = ibTgOn(); window.addEventListener?.('wos:experience', () => { const on = ibTgOn(); if (on !== was) { was = on; ibRepaintAll(); } }); } catch (_) {}
   /* Slim Chats rows (wizard-ux issue 2225, on for everyone since James's yes, 1 Dec 2026: a smaller circle, no Archive
    * button, the dot right of the time, the title to the edge, no preview line). Two lines: the sender, then the time and
    * the dot at the right; the title alone under it (a row with no sender line: the title, then the time and the dot).
@@ -368,7 +363,7 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
   // `ti`: the tag's colour classes (tinted tag icons, issue 2324; '' for an untagged row).
   function ibRow({ key, wrap = '', cls = '', open, tip, av, from, pin = 0, time, title, mark, line, cur = false, lead = '', ti = '', sub = '' }) {
     const solo = from === '', desc = ibPlain(line), meta = `<span class="ch-ib-meta"><time>${time}</time>${mark}</span>`;
-    return `<div class="ch-row-wrap ch-ib-wrap ch-ib-slim${wrap}${ti}${solo ? ' ch-ib-solo' : ''}${ibTgOn() ? ' ch-ib-tg' : ''}${cur ? ' cur' : ''}" data-morph-key="${key}"><button type="button" data-part="thread-row" class="ch-row ch-ib-row${cls}" ${open}${cur ? ' aria-current="page"' : ''} title="${desc ? `${desc} · ` : ''}${tip}"${desc ? ` aria-description="${desc}"` : ''}>${av}`
+    return `<div class="ch-row-wrap ch-ib-wrap ch-ib-slim${wrap}${ti}${solo ? ' ch-ib-solo' : ''}${cur ? ' cur' : ''}" data-morph-key="${key}"><button type="button" data-part="thread-row" class="ch-row ch-ib-row${cls}" ${open}${cur ? ' aria-current="page"' : ''} title="${desc ? `${desc} · ` : ''}${tip}"${desc ? ` aria-description="${desc}"` : ''}>${av}`
       + `<span class="ch-ib-bd">${solo ? '' : `<span class="ch-ib-l1"><span class="ch-ib-from">${pin ? IB_PIN_MARK : ''}${from}</span>${meta}</span>`}`
       + `<span class="ch-ib-l2">${solo && pin ? IB_PIN_MARK : ''}${lead ? `<span class="ch-ib-lead">${lead}</span>` : ''}<b class="ch-ib-t">${title}</b>${solo ? meta : ''}</span>${sub ? `<span class="ch-ib-sub">${sub}</span>` : ''}</span></button></div>`;
   }
