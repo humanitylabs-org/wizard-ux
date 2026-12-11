@@ -400,6 +400,18 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     stWorkOnly = topTabs.working(w); stApp = ch(w.id).appList || ''; stAgent = agentOpen(w)?.agent || '';
     try { return stBody(st); } finally { stWorkOnly = false; stApp = ''; stAgent = ''; }
   }
+  /* Working at the bottom of Inbox (humanitylabs-org/wizard-ux#2799, switch wizard/working-in-inbox, off by default; Miguel:
+   * "the ability to put the working category inside of inbox at the bottom... not default"). The rows Sent draws under
+   * Working (the same groups, the same rows with the arc) that `keep(g)` says this Inbox lists, for Inbox to draw as its
+   * last section (core/chats-inboxrows.js workTail). [] when the switch is off or Sent can't say (no Sent log). */
+  const WORK_TAIL = 'wizard/working-in-inbox';
+  function sentWorkRows(w, keep) {
+    try {
+      if (!(document.documentElement.dataset.tweaks || '').split(' ').includes(WORK_TAIL)) return [];
+      const st = LIVE.sentLog?.state?.(); if (!st?.ok || st.gone || !sentTabsOn(w)) return [];
+      return stGroups(st).filter(g => g.working && keep(g)).map(stRow);
+    } catch (_) { return []; }
+  }
   function sentGo(w, tab) {
     if (!w) return false;
     if (tab === 'sent') { ch(w.id).sent = true; LIVE.sentLog?.fresh?.(); LIVE.sentLog?.read?.()?.then?.(sentRepaint, () => {}); }
@@ -606,5 +618,5 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     return !!openChannel(w, id);
   }
   const switcher = { on: csOn, view: csView, views: csViews, go: csGo, feedTitle: csFeedTitle };
-  return { sentBack, sentBar, sentBody, sentClick, sentOpen, sentSends, sentSheet, sentTabsOn, switcher, titleBar, titleBarTab, topTabs };
+  return { sentBack, sentBar, sentBody, sentClick, sentOpen, sentSends, sentSheet, sentTabsOn, sentWorkRows, switcher, titleBar, titleBarTab, topTabs };
 };
