@@ -26,10 +26,10 @@
   }
   const log = (...a) => { try { H?.log?.(...a); } catch (_) {} };
 
-  /* What changed is read from ux-version.txt, rewritten by the repo's commit/merge/checkout hooks
-   * (tools/write-ux-version.sh), so any committed web change flips it. The Agent Service sends no
-   * ETag/Last-Modified, so without the version file fall back to headers over every script and stylesheet the
-   * page actually loaded (James, 11 Oct). */
+  /* What changed is read from ux-version.txt: on a box the image writes it from the shipped files (Dockerfile), in a
+   * dev checkout the repo's commit/merge/checkout hooks rewrite it (tools/write-ux-version.sh), so any web change
+   * flips it. The Agent Service sends no ETag/Last-Modified, so without the version file fall back to headers over
+   * every script and stylesheet the page had loaded at the first check (James, 11 Oct; wizard-ux#2804). */
   const assets = () => {
     const base = BASE.href, page = location.pathname.split('/').pop() || 'index.html', out = new Set([page]);
     document.querySelectorAll('script[src], link[rel="stylesheet"][href]').forEach(el => {
@@ -39,6 +39,10 @@
     return [...out];
   };
   let print0 = '', printNow = '', pending = false, lastCheck = 0, changes = [], listOpen = false;
+  /* The files the first header fingerprint covered (wizard-ux#2804): later checks look at these same files only. The
+   * shell loads more of the same build on demand (core/unified-inbox.css, minutes in), and counting those made every
+   * owner box without ux-version.txt show "Wizard update ready" that came back after each Update. */
+  let assets0 = null;
   const loadedAt = Date.now();
   async function fingerprint() {
     try {
@@ -46,7 +50,8 @@
       const v = r.ok ? (await r.text()).trim() : '';
       if (/^[0-9a-f]{7,64}$/i.test(v)) return 'v:' + v;
     } catch (e) { return ''; }
-    const parts = await Promise.all(assets().map(async a => {
+    const list = assets0 || assets();
+    const parts = await Promise.all(list.map(async a => {
       try {
         // GET (some proxies mishandle HEAD); only the headers are read, the body is dropped unread.
         const r = await fetch(url(a), { cache: 'no-store', credentials: 'same-origin' });
@@ -56,7 +61,9 @@
         return a + ':' + (et || lm + '/' + len);
       } catch (e) { return null; }
     }));
-    return parts.includes(null) ? '' : parts.join('|');
+    if (parts.includes(null)) return '';
+    if (!assets0) assets0 = list;
+    return parts.join('|');
   }
   // Keeps checking while the banner is up, so a second deploy adds its thread to the banner too.
   async function check(force) {
