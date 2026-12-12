@@ -52,20 +52,26 @@ const rowsOf = html => Object.fromEntries([...html.matchAll(/<div class="ch-row-
   .map(m => [(/data-ch(?:open|runopen)="([^"]+)"/.exec(m[1]) || [])[1], m[1]]));
 const avOf = body => { const m = /<span class="ch-ib-av([^"]*)"([^>]*)>([\s\S]*?)<\/span>(?=<span class="ch-ib-bd">)/.exec(body); return m && { cls: m[1].trim(), attrs: m[2], inner: m[3] }; };
 
-test('every untagged row gets a subject avatar, same mapping as TG style, a chat bubble when nothing matches', () => {
+test('every untagged row gets a subject avatar, same mapping as TG style, the wand when nothing matches', () => {
   const cat = JSON.parse(read('web/tweaks/catalog.json'));
   assert.ok(!cat.tweaks.includes('wizard/chat-avatars'), 'no switch left: on for everyone');
   const { draw, ctx } = part();
   const r = rowsOf(draw());
   assert.equal(Object.keys(r).length, ROWS().length);
   const emo = Object.fromEntries(Object.entries(r).map(([id, b]) => [id, avOf(b)]));
-  const want = { whoop: '❤️', amex: '💰', sniper: '🎯', wos: '🧙', plain: '💬', lead: '🦄', subj: '❤️', picked: '🐙', host: '✈️', box: '🎵', locked: '💬' };
+  const want = { whoop: '❤️', amex: '💰', sniper: '🎯', wos: '🧙', subj: '❤️', host: '✈️', box: '🎵' };
   // Tinted tag icons (wizard-ux issue 2324, on for everyone): an emoji with a line icon is drawn as that icon.
   const T = ctx.WizCore.tagIcons;
   for (const [id, e] of Object.entries(want)) {
     assert.equal(emo[id].inner, T.icon(e) || e, id);
     assert.equal(emo[id].cls, 'ch-ib-subj', id + ': the subject disc, not the agent icon');
     assert.match(emo[id].attrs, /data-tint="[0-6]"/, id + ': one of the seven tints');
+  }
+  // Nothing matched, or an emoji the set has no drawing for (wizard-ux issue 2835, on for everyone): the neutral
+  // wand, never the chat bubble or the tag's folder outline.
+  for (const id of ['plain', 'locked', 'lead', 'picked']) {
+    assert.match(emo[id].inner, /data-icon="wand"/, id + ': nothing matched, the wand');
+    assert.equal(emo[id].cls, 'ch-ib-subj', id + ': the subject disc, not the agent icon');
   }
   assert.match(emo.tagged.inner, /data-icon="folder"/, 'a chat with its own tag emoji and no icon gets the folder outline (issue 2515)');
   assert.ok(new Set(Object.values(emo).filter(x => x.cls === 'ch-ib-subj').map(x => x.attrs)).size >= 4, 'not one colour for all');

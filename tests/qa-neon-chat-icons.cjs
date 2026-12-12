@@ -1,7 +1,7 @@
 'use strict';
-// Muted-neon outline icons in AI chats (humanitylabs-org/wizard-ux#2835, switch wizard/neon-chat-icons, off by default)
-// in a real browser, disposable synthetic box only. Phone 393x852 (QA_W x QA_H) on Nebula and the Light skin, plus the
-// desktop AI apps sidebar. With the switch on (QA_SWITCH=off: the same walk and shots, no assertions, for the before):
+// Muted-neon outline icons in AI chats (humanitylabs-org/wizard-ux#2835, on for everyone since James's yes, 12 Dec
+// 2026) in a real browser, disposable synthetic box only. Phone 393x852 (QA_W x QA_H) on Nebula and the Light skin,
+// plus the desktop AI apps sidebar:
 //   1. no row picture holds an emoji glyph or a filled shape: every circle in Inbox, Sent and a tag's list is
 //      an svg outline from the WizardOS set (stroke 1.6 on the 24 grid, nothing filled), about two thirds of its circle;
 //   2. each is one of the seven muted-neon tints on a faint (about 14%) wash, the sender line in the same tint, and the
@@ -16,9 +16,8 @@ const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'https://neon-chat-icons-2835.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(process.env.TMPDIR || '/tmp', 'neon-chat-icons-2835');
-const SW = process.env.QA_SWITCH !== 'off';
 const SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(',').filter(Boolean);
-const ALSO = [...(SW ? ['wizard/neon-chat-icons'] : []), ...(process.env.QA_ALSO || '').split(',').filter(Boolean)];
+const ALSO = (process.env.QA_ALSO || '').split(',').filter(Boolean);
 const DESKTOP = process.env.QA_DESKTOP !== '0', VW = Number(process.env.QA_W || 393), VH = Number(process.env.QA_H || 852);
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), sec = Math.floor(now / 1000), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3, D = 864e5;
@@ -52,7 +51,7 @@ const NOTES = () => [
   { id: 'qa-n-agent', title: 'App updates need a look', message: 'Two apps have updates waiting for your OK.', time: sec - 25 * 60, source: 'agent', priority: 3, read: false, archived: false },
   { id: 'qa-n-mail', title: 'wizard-mail keeps crashing', message: 'wizard-mail keeps restarting.', time: sec - 30 * 60, source: 'agent', tags: ['app:wizard-mail'], from: 'wizard-mail', fromName: 'Mail', priority: 3, read: false, archived: false },
 ];
-const report = { origin, web, stage: SW ? 'candidate' : 'baseline', also: ALSO, cases: [] };
+const report = { origin, web, stage: 'candidate', also: ALSO, cases: [] };
 
 // Every visible row of the visible list as a person sees it: icon, colours, sender line.
 const ROWS_JS = () => {
@@ -191,7 +190,7 @@ function checkOn(R, where, A) {
     for (const skin of SKINS) {
       const entry = { stem: `phone-${skin}`, errors: [], steps: {} }; report.cases.push(entry);
       const { context, page } = await boot(browser, skin, false, entry);
-      const shot = async name => { await page.evaluate(() => document.fonts.ready); await nap(250); await page.screenshot({ path: path.join(out, `${SW ? 'candidate' : 'baseline'}-${skin}-${name}.png`) }); };
+      const shot = async name => { await page.evaluate(() => document.fonts.ready); await nap(250); await page.screenshot({ path: path.join(out, `candidate-${skin}-${name}.png`) }); };
       try {
         const A = assert, S = entry.steps, rows = () => page.evaluate(ROWS_JS);
         const curView = () => page.evaluate(() => window.WizCore.chatsSwitcher?.view?.() || '');
@@ -203,7 +202,7 @@ function checkOn(R, where, A) {
         await view('inbox'); await nap(800);
         S.inbox = await rows(); await shot('inbox');
         const inb = S.inbox.rows;
-        if (SW) {
+        {
           checkOn(S.inbox, `${skin} Inbox`, A);
           // 4. Alerts: the agent's (no app mark) a bell in the tinted circle, no second bell; the app's keeps its sigil.
           const na = inb['n:qa-n-agent'], nm = inb['n:qa-n-mail'];
@@ -212,16 +211,16 @@ function checkOn(R, where, A) {
         }
         // 2. Sent, Archived and the tag's list: the same rows.
         await view('sent'); await nap(800); S.sent = await rows(); await shot('sent');
-        if (SW) for (const [id, x] of Object.entries(S.sent.rows)) A.ok(x.wos && !x.avText && !x.filled && x.stroke === '1.6px', `${skin} Sent: ${id} an outline ${JSON.stringify(x)}`);
+        for (const [id, x] of Object.entries(S.sent.rows)) A.ok(x.wos && !x.avText && !x.filled && x.stroke === '1.6px', `${skin} Sent: ${id} an outline ${JSON.stringify(x)}`);
         await view('#launch'); await nap(1000); S.tag = await rows(); await shot('tag-launch');
-        const same = (a, b, what) => { if (!SW) return; A.ok(a && b, what + ' drawn'); for (const k of ['icon', 'iconColor', 'avBg', 'avText', 'fromColor', 'avW']) A.equal(a[k], b[k], `${what}: ${k}`); };
+        const same = (a, b, what) => { A.ok(a && b, what + ' drawn'); for (const k of ['icon', 'iconColor', 'avBg', 'avText', 'fromColor', 'avW']) A.equal(a[k], b[k], `${what}: ${k}`); };
         same(S.sent.rows['qa-sent'] || S.sent.rows['s:qa-sent'], S.tag.rows['qa-sent'], `${skin}: Sent's launch row = the tag list's`);
         same(S.tag.rows['qa-launch'], inb['qa-launch'], `${skin}: the tag list's row = Inbox's`);
-        if (SW) A.equal(S.tag.rows['qa-launch'].place, 'Inbox');
+        A.equal(S.tag.rows['qa-launch'].place, 'Inbox');
         // Agent parity (main vs routed): the routed agent's chats are rows of the same Inbox; its own 📅 Daily tag draws
         // the same calendar in the same colour, its untagged chat keeps its own avatar.
         const rd = inb['qa-claude-d'], rp = inb['qa-claude-plain'];
-        if (SW) {
+        {
           A.ok(rd && rd.icon === 'calendar' && rd.from === 'Daily' && rd.fromColor === inb['qa-d1'].fromColor && rd.avBg === inb['qa-d1'].avBg, 'routed: its Daily row has the main agent\'s calendar and colour ' + JSON.stringify(rd));
           A.ok(rp && !/\bch-ti\b/.test(rp.cls) && rp.wos && rp.icon === 'wand', 'routed: an untagged chat with no topic gets the wand too ' + JSON.stringify(rp));
         }
@@ -230,9 +229,9 @@ function checkOn(R, where, A) {
         await view('inbox'); await nap(500);
         await page.evaluate(id => WosSkin.set(id), other).catch(() => {}); await nap(1200);
         S.live = await rows(); await shot('inbox-live-' + other);
-        if (SW) { checkOn(S.live, `${skin}→${other} live`, A); A.notEqual(S.live.rows['qa-d1'].fromColor === inb['qa-d1'].fromColor && S.live.rows['qa-d1'].rowBg === inb['qa-d1'].rowBg, true, 'the row repainted for the new skin'); }
+        { checkOn(S.live, `${skin}→${other} live`, A); A.notEqual(S.live.rows['qa-d1'].fromColor === inb['qa-d1'].fromColor && S.live.rows['qa-d1'].rowBg === inb['qa-d1'].rowBg, true, 'the row repainted for the new skin'); }
         await page.evaluate(id => WosSkin.set(id), skin).catch(() => {}); await nap(900);
-        if (SW && process.env.QA_SHEET) {
+        if (process.env.QA_SHEET) {
           // The whole set as a contact sheet on this skin: every icon in its muted tint, drawn by the real row CSS.
           await view('inbox'); await nap(500);
           const n = await page.evaluate(() => {
@@ -243,7 +242,7 @@ function checkOn(R, where, A) {
             let i = 0;
             for (const [name, e] of names) {
               const c = document.createElement('div'); c.className = 'ch-ib-wrap'; c.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:4px;font:10px/1.2 var(--wz-font-ui, sans-serif);opacity:.9';
-              c.innerHTML = `<span class="ch-ib-av ch-ib-subj" data-tint="${i++ % 7}">${T.icon(e, true)}</span><span>${name}</span>`;
+              c.innerHTML = `<span class="ch-ib-av ch-ib-subj" data-tint="${i++ % 7}">${T.icon(e)}</span><span>${name}</span>`;
               box.append(c);
             }
             document.body.append(box); return names.size;
@@ -265,8 +264,8 @@ function checkOn(R, where, A) {
         await page.waitForFunction(() => document.querySelector('[data-chopen="qa-d1"] .ch-ib-av'), null, { timeout: 20000 }); await nap(1000);
         await page.mouse.move(900, 450); await nap(800); // (off the app rail: hovering it unfolds the names over the list)
         entry.steps.side = await page.evaluate(ROWS_JS);
-        await page.screenshot({ path: path.join(out, `${SW ? 'candidate' : 'baseline'}-desktop-ai-apps.png`) });
-        if (SW) checkOn(entry.steps.side, 'desktop AI apps sidebar', assert);
+        await page.screenshot({ path: path.join(out, `candidate-desktop-ai-apps.png`) });
+        checkOn(entry.steps.side, 'desktop AI apps sidebar', assert);
         assert.equal(entry.errors.length, 0, 'browser errors: ' + entry.errors.join('; '));
         entry.pass = true;
       } catch (e) { entry.failure = e.stack; await page.screenshot({ path: path.join(out, entry.stem + '-failure.png') }).catch(() => {}); }

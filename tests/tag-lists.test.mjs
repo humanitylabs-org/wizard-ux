@@ -54,7 +54,7 @@ test('a main tag lists every chat in it, newest first, from Inbox, Sent and Arch
   assert.deepEqual(rowsOf(html), [
     { id: 'inb', from: 'Trip', word: 'Inbox' }, { id: 'sent', from: 'Trip', word: 'Sent' }, { id: 'snz', from: 'Trip', word: 'Inbox' }, { id: 'arch', from: 'Trip', word: 'Archived' },
   ], 'the same rows as Inbox, newest first; a snoozed chat waits in Inbox; another agent\'s chat is not in the main tag');
-  assert.match(html, /<span class="ch-ib-av ch-ib-ti" aria-hidden="true" data-tag-icon="plane"><svg class="ch-ti-ic" data-icon="plane"/, 'the big icon stays (the tag\'s line icon, issue 2324)');
+  assert.match(html, /<span class="ch-ib-av ch-ib-ti" aria-hidden="true" data-tag-icon="plane"><svg class="ch-ti-ic ch-wos-ic" data-icon="plane"/, 'the big icon stays (the tag\'s line icon, issue 2324)');
 });
 
 test('a routed agent\'s tag lists only that agent\'s chats (host-profile, container, restricted)', () => {

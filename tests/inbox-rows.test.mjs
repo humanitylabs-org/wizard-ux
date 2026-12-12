@@ -163,13 +163,13 @@ test('renderer: Signal rows: round avatar, sender line with the time and dot, ti
   assert.deepEqual(r.map(x => x.id), ['w0', 'w1', 'd1', 'pr1', 'bg9', 'new1', 'y1', 'f1', 'read1'], 'Working on top (issue 1810); then Daily first, then #priority / urgent (newest first); then newest first with the waiting task in line');
   assert.deepEqual(r.map(x => x.pinned), [false, false, true, true, false, false, false, false, false]);
   const by = Object.fromEntries(r.map(x => [x.id, x.body]));
-  assert.match(by.new1, /<span class="ch-ib-av ch-ib-ti"[^>]*data-tag-icon="plane"><svg class="ch-ti-ic" data-icon="plane"/, 'avatar: the tag\'s line icon (tinted tag icons, issue 2324)');
+  assert.match(by.new1, /<span class="ch-ib-av ch-ib-ti"[^>]*data-tag-icon="plane"><svg class="ch-ti-ic ch-wos-ic" data-icon="plane"/, 'avatar: the tag\'s line icon (tinted tag icons, issue 2324)');
   assert.match(by.new1, /<span class="ch-ib-from">Trip<\/span><span class="ch-ib-meta"><time>ago<\/time><span class="ch-ib-mk ch-sm" data-mark="new"><i class="ch-chan-dot ch-sm-dot new"/, 'sender line: the first tag, then the time and the unread dot');
   assert.match(by.new1, /<span class="ch-ib-l2"><b class="ch-ib-t">T new1<\/b><\/span>/, 'the title alone on its line');
   assert.match(by.new1, / aria-description="Reply of new1"/, 'the latest agent message is the row\'s description');
   assert.match(by.y1, / aria-description="A or B\?"/, 'needs you: the ask');
   assert.match(by.y1, /ch-chan-dot ch-sm-dot"/, 'needs you: amber');
-  assert.match(by.read1, /ch-ib-av ch-ib-subj[^>]*data-tint="2"[^>]*><svg class="ch-ti-ic" data-icon="message-circle"/, 'no tag: its subject avatar, a chat bubble when nothing matches (issue 2078, on for everyone)');
+  assert.match(by.read1, /ch-ib-av ch-ib-subj[^>]*data-tint="2"[^>]*><svg class="ch-ti-ic ch-wos-ic" data-icon="wand"/, 'no tag: its subject avatar, the wand when nothing matches (issue 2078, on for everyone; issue 2835)');
   assert.match(by.bg9, / aria-description="Failed: Stalled: login"/);
   assert.doesNotMatch(html, /class="ch-ib-pv"|class="ch-ib-arch"/, 'no preview line, no row Archive button');
   const shared = ctx.WizCore.inboxRowsFacts(); // what the count and badges (chats-ready.js) read
