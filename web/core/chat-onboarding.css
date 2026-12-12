@@ -13,7 +13,8 @@
   background: color-mix(in srgb, var(--wz-text-muted) 16%, transparent); color: var(--wz-text-muted); }
 .cob-item.now .cob-n { background: color-mix(in srgb, var(--wz-accent) 22%, transparent); color: var(--wz-accent); }
 .cob-item.done .cob-n { background: color-mix(in srgb, var(--wz-success, var(--wz-accent)) 22%, transparent); color: var(--wz-success, var(--wz-accent)); }
-.cob-t { flex: 1; min-width: 0; }
+.cob-t { flex: 1; min-width: 0; font-weight: 600; }
+.cob-d { display: block; font-weight: 400; font-size: var(--wz-text-sm, 0.8125rem); color: var(--wz-text-muted, var(--ink-3)); }
 .cob-item.skipped .cob-t { color: var(--wz-text-muted, var(--ink-3)); }
 .cob-s { flex: none; font-size: var(--wz-text-sm, 0.8125rem); color: var(--wz-text-muted, var(--ink-3)); }
 .cob-item.now .cob-s { color: var(--wz-accent, var(--violet-2)); font-weight: 600; }

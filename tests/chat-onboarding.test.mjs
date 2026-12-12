@@ -53,7 +53,11 @@ test('Do this later moves on to the next step (the last to Finish); only Just ch
   r = reduce(p, { type: 'resume', typed: true }, T + 2);
   assert.equal(r.open, 'importer');
   assert.match(lineText('later', {}), /^No problem\. Tap Continue setup or say “finish setup” anytime/);
-  assert.match(lineText('messenger', {}), /^Last one: this is Messages\./);
+  // each step leads with its benefit, then one sentence on what it does (wizard-ux#2845); Messages, never Messenger
+  assert.match(lineText('importer', { host: 'mac' }), /^Import memories from the AI you already use\. [^.]*ChatGPT, Claude, Claude Code or Hermes[^.]*\.$/);
+  assert.match(lineText('phone', { host: 'mac' }), /^Use Wizard on the go\. [^.]*Android or iPhone[^.]*\.$/);
+  assert.match(lineText('messenger', {}), /^Never miss a message again\. Messages on the right [^.]*\.$/);
+  for (const k of ['importer', 'phone', 'messenger']) assert.doesNotMatch(lineText(k, { host: 'mac' }), /Messenger|Gemini/);
   assert.match(lineText('welcome', { name: 'Ana', wizard: 'Merlin', host: 'mac' }), /^Hi Ana, I'm Merlin, your Wizard\. I live on this Mac/);
   assert.doesNotMatch(lineText('importer', { host: 'linux' }), /this Mac/);
 });

@@ -37,17 +37,23 @@
   const DAY_MS = 20 * 3600 * 1000;   // "the next day": a nudge 20 hours after the owner left steps for later
   const RESUME = /^\s*finish\s+(?:the\s+)?set\s*-?\s*up\s*[.!]?\s*$/i;
   const nameOf = { importer: 'the Importer', phone: 'your phone', messenger: 'Messages' };
-  const CHECK = { importer: 'Bring over what other AIs know', phone: 'Put me on your phone', messenger: 'Connect your messaging apps' };
+  // Each step leads with its benefit, then one line on what it does (Jan, wizard-ux#2845): the checklist card shows
+  // both; the step's chat line is the title plus its own sentence (lineText). Only sources the Importer takes.
+  const CHECK = {
+    importer: ['Import memories from the AI you already use', 'Bring over what ChatGPT, Claude, Claude Code or Hermes know about you.'],
+    phone: ['Use Wizard on the go', 'Get the WizardOS app on your Android phone or iPhone.'],
+    messenger: ['Never miss a message again', 'Connect your messaging apps into one inbox in Messages.'],
+  };
 
   /* ---------- the script: exact words (Miguel's brief), {name} the owner, {wizard} the Wizard ---------- */
   function lineText(key, v) {
     const mac = v.host !== 'linux';
     switch (key) {
       case 'welcome': return `Hi ${v.name || 'there'}, I'm ${v.wizard}, your Wizard. ${mac ? 'I live on this Mac, so what we talk about stays here.' : 'I live on your own computer, so what we talk about stays there.'} Let's get you set up in three quick steps, about five minutes. You can skip any of them and come back whenever you like.`;
-      case 'importer': return `On the right is the Importer. If you've used ChatGPT, Claude, Claude Code or Hermes, I can bring over what they know about you, so we don't start from zero. ${mac ? 'Anything on this Mac comes over in a minute; ChatGPT and Claude send exports by email, sometimes a day later.' : 'ChatGPT and Claude send exports by email, sometimes a day later.'} No pressure: the Importer stays pinned on the left for whenever you're ready.`;
-      case 'phone': return `Now let's put me on your phone. Scan the code on the right with your phone's camera to get the WizardOS companion app, then follow the three steps. Your phone talks to ${mac ? 'this Mac' : 'your Wizard'} privately, from anywhere.`;
+      case 'importer': return `${CHECK.importer[0]}. The Importer on the right brings over what ChatGPT, Claude, Claude Code or Hermes know about you, so we don't start from zero.`;
+      case 'phone': return `${CHECK.phone[0]}. Scan the code on the right with your phone's camera to get the WizardOS app for Android or iPhone, then follow its three steps.`;
       case 'phone-ok': return 'Your phone is connected.';
-      case 'messenger': return 'Last one: this is Messages. Connect the apps you already use, like WhatsApp, Telegram or Slack, and everyone shows up here in one inbox. You can talk to the same person on any of them without bouncing between apps, and I can help you reply. Start with one; you can add the rest anytime.';
+      case 'messenger': return `${CHECK.messenger[0]}. Messages on the right puts the apps you already use, like WhatsApp, Telegram or Slack, in one inbox, so you always stay up to date.`;
       case 'finish': return 'You\u2019re all set. Ask me anything, or try \u201cRemind me tomorrow at 9 to call Mom.\u201d Want one short tip a day for the next five days?';
       case 'later': return 'No problem. Tap Continue setup or say \u201cfinish setup\u201d anytime and I\u2019ll pick up where we left off.';
       case 'later-importer': return 'Sure, the Importer stays pinned on the left for later.';
@@ -187,7 +193,7 @@
       const s = st.steps?.[k], now = !st.paused && st.at === k;
       const mark = s === 'done' ? '\u2713' : String(i + 1), lat = !s && !now && leftLater(st, k);
       const note = s === 'done' ? 'Done' : s === 'skipped' ? 'Skipped' : now ? 'Now' : lat ? 'Later' : '';
-      return `<li class="cob-item${s ? ' ' + s : ''}${now ? ' now' : ''}${lat ? ' later' : ''}" data-cob-step="${k}"><span class="cob-n" aria-hidden="true">${mark}</span><span class="cob-t">${esc(CHECK[k])}</span>${note ? `<span class="cob-s">${note}</span>` : ''}</li>`;
+      return `<li class="cob-item${s ? ' ' + s : ''}${now ? ' now' : ''}${lat ? ' later' : ''}" data-cob-step="${k}"><span class="cob-n" aria-hidden="true">${mark}</span><span class="cob-t">${esc(CHECK[k][0])}<span class="cob-d">${esc(CHECK[k][1])}</span></span>${note ? `<span class="cob-s">${note}</span>` : ''}</li>`;
     }).join('');
     const n = STEPS.filter(k => st.steps?.[k] === 'done').length;
     return `<div class="cob-check" role="group" aria-label="Setup checklist" data-cob-check><div class="cob-ch"><b>Three quick steps</b><span>${n} of 3 done</span></div><ol>${rows}</ol></div>`;
