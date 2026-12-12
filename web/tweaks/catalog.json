@@ -22,7 +22,6 @@
     "wizard/build-install-action",
     "wizard/context-chat-actions",
     "wizard/working-in-inbox",
-    "wizard/phone-bar-compact",
     "wizard/neon-chat-icons"
   ],
   "defaults": [],

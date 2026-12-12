@@ -38,12 +38,13 @@ test('the Messages badge sits as high as the Agents badge, selected and resting'
 
 test('each badge keeps its own sideways spot and the counts stay independent', () => {
   const b = bar();
-  // wizard-os issue 1223 (big phone bar icons, on for everyone since 9 Dec 2026): every tile's badge sits the same
-  // 8 px right of its column centre, on the icon's top right corner, Messages included (it used to sit at 6 px).
+  // wizard-ux issue 2834 (phone bar tile sizing, on for everyone since the switch wizard/phone-bar-compact went):
+  // every tile's badge sits the same 8 px right of its column centre, on the icon's top right corner, Messages
+  // included (it used to sit at 6 px).
   assert.equal(b.st('slot', 'left'), 'calc(50% + 8px)', 'Messages: 8 px right of its column centre, like every tile');
   assert.equal(b.st('slot', 'translate'), '', 'Messages: no slide (it is right of the orb)');
   assert.equal(b.st('chats', 'left'), 'calc(50% + 8px)', 'Agents: still 8 px right of its column centre');
-  assert.match(b.st('chats', 'translate'), /^min\(calc\(clamp\(24px, 45cqi, 36px\) \* -\.045833\), /, 'Agents: still slides left of the orb on a narrow phone');
+  assert.match(b.st('chats', 'translate'), /^min\(-1\.1px, calc\(100cqi \+ 2px /, 'Agents: still pulls in for the 24 px bubble box');
   const only = bar({ counts: { messenger: '3' } });
   assert.equal(only.badge('chats'), null, 'no Agents count: no Agents badge');
   assert.equal(only.badge('slot').textContent, '3');

@@ -346,20 +346,17 @@ html:root .sec-tile[data-sec="chats"]:has(> .pbf-ic) > .sec-bg { left: calc(50% 
  * https://github.com/humanitylabs-org/wizard-ux/issues/2633#issuecomment-7546946636, umbrella #2665). The chats and
  * Messages bubbles are wide, dense shapes (wizard-ux#2514), so at their full ink they read heavier than the tall,
  * narrow Home hat and an app's own icon. Both bubbles are scaled down about their own ink centre (chats .78,
- * Messages .84), expressed as a percentage of the svg's own box (not a fixed px point), so the same rule holds
- * whether the box is the fixed 24 px one here or, on the phone, the up-to-36 px one wizard-os#1223 draws (line ~451
- * below wins there on specificity): the shape, column centre (chats keeps its 2 px nudge) and vertical middle stay
- * put; only the drawn svg is scaled, so the icon box, its tile, tap area, label, the bar, the orb and the safe area
- * keep their geometry. Home, Apps and every app-supplied icon are not touched. The AI chats badge moves in with the
- * bubble's shrinking right edge (here, a fixed -1.1px for the fixed 24 px box; the phone override below scales the
- * same pull-in with the real, possibly-36px, icon box), so it keeps covering the same share of the bubble's top
- * right (wizard-ux#2538's even badge height still applies). Both shells: the desktop's narrow AI apps window draws
- * the same bar. */
+ * Messages .84), expressed as a percentage of the svg's own box (not a fixed px point): the shape, column centre
+ * (chats keeps its 2 px nudge) and vertical middle stay put; only the drawn svg is scaled, so the icon box, its
+ * tile, tap area, label, the bar, the orb and the safe area keep their geometry. Home, Apps and every app-supplied
+ * icon are not touched. The AI chats badge moves in with the bubble's shrinking right edge, a fixed -1.1px for the
+ * fixed 24 px box (wizard-ux#2538's even badge height still applies). Both shells: the desktop's narrow AI apps
+ * window draws the same bar. */
 html:root .sec-tile > .dsg.pbf-ic[data-pbf="chats"] > svg { scale: .78; transform-origin: 50% 53.333%; }
 html:root .sec-tile > .dsg.pbf-ic[data-pbf="slot"] > svg { scale: .84; transform-origin: 50% 51.25%; }
 html:root .sec-tile[data-sec="chats"]:has(> .pbf-ic) > .sec-bg { margin-left: -1.1px; }
 html:root:not([data-shell="desktop"]) #dock[data-sections] > .sec-side > .sec-tile[data-sec="chats"]:has(> .pbf-ic) > .sec-bg {
-  margin-left: 0; translate: min(calc(clamp(24px, 45cqi, 36px) * -.045833), calc(100cqi + 4px - var(--orb, 44px) / 2 - 9px - 100%)) 0;
+  margin-left: 0; translate: min(-1.1px, calc(100cqi + 2px - var(--orb, 44px) / 2 - 9px - 100%)) 0;
 }
 
 /* Full screen with a visible Exit (wizard-ux issue 2300; James, AXM call 1 Dec 2026: "Oh, that's a full screen. I guess that
@@ -455,28 +452,20 @@ html:root:not([data-shell="desktop"]) .device.orb-lift .imm-hint { bottom: calc(
   html:root:not([data-shell="desktop"]) .device:not(.immersive) .imm-pill { transform: translateX(-50%); }
 }
 
-/* Big phone bar icons (wizard-os issue 1223, Miguel, 2 Dec 2026: "the icons and the words just way larger ... as large as
- * they could possibly be"; James said yes at show-and-tell, 9 Dec 2026, umbrella wizard-ux#2665). The phone only (the
- * desktop shell has its own bar). The bar keeps its size and place (--dock-h, the orb and its place are untouched);
- * only the four tiles (core/phone-bar.js: Home * Chats * orb * slot * Apps) grow into it:
- * 1. each side of the bar stretches over the bar's full height, also over the empty strip under the tiles (the dock's
- *    bottom padding: 16 px, 28 px on an iPhone in James's five skins (core/phone-nav.css); the safe area below it stays
- *    free), so a tile is about 63 px tall instead of 46;
- * 2. the icon and the name are sized from the tile's own width (a fifth of the bar, at most 84 px; the tile is a size
- *    container, so cqi is its width): a 36 px icon and a 13 px name on a 412 px phone, smaller on a narrow phone so
- *    Messenger still fits on one line;
- * 3. a longer name (a pinned app such as YouTube Music) stays on its one line (wizard-ux issue 2723: "A tile name never
- *    wraps onto a second line"), in a smaller type sized from its length (--nm-n, its characters, set on the tile
- *    by core/phone-bar.js put) so it is still shown whole, never below 8 px; cut with … only past that;
- * 4. the count badge stays on the icon's top right corner.
- * The switch wizard/phone-bar-compact (wizard-ux issue 2834, Robert, 11 Dec 2026: "The icons are way too large now.
- * Revert them.") skips these rules, so the tiles fall back to the sizes above (24 px icons, 10.5 px names); its
- * tweak.css undoes the iPhone rule and keeps long names on one line. */
-html:root:not([data-shell="desktop"], [data-tweaks~="wizard/phone-bar-compact"]) #dock[data-sections] > .sec-side { align-self: stretch; margin-top: 0; margin-bottom: calc(-16px + 2px); }
+/* Phone bar tile sizing (wizard-ux issue 2834, Robert, 11 Dec 2026: "The icons are way too large now. Revert
+ * them."; James's yes at show-and-tell). The phone only (the desktop shell has its own bar). The bar keeps its size
+ * and place (--dock-h, the orb and its place are untouched); the four tiles (core/phone-bar.js: Home * Chats * orb *
+ * slot * Apps) keep the filled bar's own sizes: a 24 px icon box (an app's own icon at 22 px), .65625rem names, and
+ * the count badge on the icon's top right corner. Each tile keeps 1 px side padding and measures itself
+ * (container-type: inline-size) so a longer name (a pinned app such as YouTube Music) still stays on its one line
+ * (wizard-ux issue 2723: "A tile name never wraps onto a second line"), in a smaller type sized from its length
+ * (--nm-n, its characters, set on the tile by core/phone-bar.js put) so it is still shown whole, never below 8 px;
+ * cut with … only past that. The iPhone bottom-strip stretch for James's five skins (core/phone-nav.css) stays off:
+ * the sides keep no negative bottom margin. */
 html:root:is([data-skin="nebula"], [data-skin="grove"], [data-skin="tide"], [data-skin="ember"], [data-skin="signal"]):not([data-shell="desktop"])[data-phone-nav-ios] #device:not(.orb-corner) #dock[data-sections] > .sec-side { margin-bottom: calc(-28px + 2px); }
-html:root:not([data-shell="desktop"], [data-tweaks~="wizard/phone-bar-compact"]) #dock[data-sections] > .sec-side > .sec-tile { align-self: stretch; min-height: 0; padding: 2px 1px 1px; gap: 2px; container-type: inline-size; }
-html:root:not([data-shell="desktop"], [data-tweaks~="wizard/phone-bar-compact"]) #dock[data-sections] > .sec-side > .sec-tile > .dsg { flex: 0 1 clamp(24px, 45cqi, 36px); width: auto; height: auto; min-height: 22px; aspect-ratio: 1; }
-html:root:not([data-shell="desktop"], [data-tweaks~="wizard/phone-bar-compact"]) #dock[data-sections] > .sec-side > .sec-tile > .dsg > svg { width: 100%; height: 100%; stroke-width: 1.7; }
-html:root:not([data-shell="desktop"], [data-tweaks~="wizard/phone-bar-compact"]) #dock[data-sections] > .sec-side > .sec-tile > .sec-nm { flex: none; line-height: 1.1; letter-spacing: -.01em; text-align: center;
-  font-size: min(clamp(.6875rem, 16.5cqi, .875rem), max(.5rem, calc(150cqi / var(--nm-n, 1)))); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-html:root:not([data-shell="desktop"], [data-tweaks~="wizard/phone-bar-compact"]) #dock[data-sections] > .sec-side > .sec-tile > .sec-bg { top: 1px; left: calc(50% + 8px); }
+html:root:not([data-shell="desktop"]) #device #dock[data-sections] > .sec-side:not(#_) { margin-bottom: 0; }
+html:root:not([data-shell="desktop"]) #dock[data-sections] > .sec-side > .sec-tile { padding-inline: 1px; container-type: inline-size; }
+html:root:not([data-shell="desktop"]) #dock[data-sections] > .sec-side > .sec-tile > .sec-nm {
+  font-size: min(.65625rem, max(.5rem, calc(150cqi / var(--nm-n, 1))));
+}
+html:root:not([data-shell="desktop"]) #dock[data-sections] > .sec-side > .sec-tile > .sec-bg { top: 1px; left: calc(50% + 8px); }
