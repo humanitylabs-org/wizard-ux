@@ -6,7 +6,7 @@
  * A rule is floating when its element is position: fixed, or position: absolute with a z-index. Its fill fails when
  * any declaration of background / background-color for the same element resolves to something see-through:
  * a --wz-surface* / --wz-overlay role, glass, color-mix(... transparent), rgba/hsla/#rrggbbaa with alpha below 1,
- * or a backdrop blur. Custom properties are followed through every definition found in web/ (any skin).
+ * transparent / none (no fill at all), or a backdrop blur. Custom properties are followed through every definition found in web/ (any skin).
  * Scrims (dimmers with no text) and decorative layers belong on ALLOW below, one line each with why.
  *
  * node tools/check-floating-panels.cjs [web dir]      exit 1 and a list on any failure
@@ -122,6 +122,8 @@ function makeResolver(rules) {
     if (role) return role[1];
     if (/var\(\s*--[\w-]*glass/.test(v)) return 'glass';
     if (/color-mix\([^;]*\btransparent\b/.test(v)) return 'color-mix with transparent';
+    if (/\btransparent\b/.test(v)) return 'transparent';
+    if (/^none$/.test(v.trim())) return 'no fill (none)';
     let m;
     const alphaRe = /(rgba?|hsla?)\(([^()]*)\)/g;
     while ((m = alphaRe.exec(v))) {
@@ -178,7 +180,7 @@ function check(sheets, allow = ALLOW, known = KNOWN) {
       if (Object.prototype.hasOwnProperty.call(allow, f.sel) || Object.prototype.hasOwnProperty.call(allow, key)) continue;
       let reason = null;
       if (f.p.endsWith('backdrop-filter')) reason = /blur\(/.test(f.v) && !/blur\(\s*0/.test(f.v) ? 'backdrop blur' : null;
-      else if (!/^(none|transparent|inherit|initial|unset|currentcolor)$/i.test(f.v)) reason = why(f.v);
+      else if (!/^(inherit|initial|unset|currentcolor)$/i.test(f.v)) reason = why(f.v); // none / transparent count too
       const id = `${f.file} | ${f.sel} | ${f.p}`;
       if (!reason || seen.has(id)) continue;
       seen.add(id);

@@ -37,12 +37,14 @@ test('the old phone banner fill and its blur fail too', () => {
 });
 
 test('a brand-new floating panel with any see-through fill fails without editing the guard', () => {
-  const fills = ['rgba(10, 8, 20, .9)', 'color-mix(in srgb, var(--wz-text) 10%, transparent)', 'var(--wz-overlay)', 'var(--wz-surface)', 'var(--glass)', '#10203080', 'hsl(250 30% 10% / .8)'];
+  const fills = ['transparent', 'none', 'linear-gradient(transparent, transparent)', 'rgba(10, 8, 20, .9)', 'color-mix(in srgb, var(--wz-text) 10%, transparent)', 'var(--wz-overlay)', 'var(--wz-surface)', 'var(--glass)', '#10203080', 'hsl(250 30% 10% / .8)'];
   for (const fill of fills) {
     const css = `.qa-new-toast { position: fixed; top: 8px; z-index: 50; background: ${fill}; }`;
     assert.deepEqual(failing(guard.check([...real(), ['web/core/qa-new.css', css]])), ['.qa-new-toast'], fill);
   }
   // Position and fill in separate rules, a fill borrowed through a custom property, an absolute pop-up with a z-index.
+  const clear = '.qa-clear { position: fixed; z-index: 3; background: var(--qa-clear); } :root { --qa-clear: transparent; }';
+  assert.deepEqual(failing(guard.check([...real(), ['web/core/qa-new.css', clear]])), ['.qa-clear'], 'transparent through a custom property');
   const split = '.qa-pop { position: fixed; } .qa-pop.on { background: var(--qa-fill); } :root { --qa-fill: rgba(0, 0, 0, .5); }';
   assert.deepEqual(failing(guard.check([...real(), ['web/core/qa-new.css', split]])), ['.qa-pop.on']);
   const abs = '.qa-menu { position: absolute; z-index: 9; background: color-mix(in srgb, black 80%, transparent); }';
