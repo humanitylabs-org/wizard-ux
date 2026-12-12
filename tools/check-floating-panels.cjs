@@ -96,6 +96,19 @@ function subjectKey(sel) {
   return names.sort().join('') + (pseudoEl ? '::' + pseudoEl[1] : '');
 }
 
+// Every var(--name[, fallback]) in a value, outermost first, matched by counting brackets (no backtracking regex).
+function varRefs(v) {
+  const out = [];
+  for (let i = v.indexOf('var('); i >= 0; i = v.indexOf('var(', i + 4)) {
+    let depth = 1, j = i + 4;
+    for (; j < v.length && depth; j++) { if (v[j] === '(') depth++; else if (v[j] === ')') depth--; }
+    const inner = v.slice(i + 4, depth ? v.length : j - 1), comma = inner.indexOf(','); // a name holds no comma or bracket
+    const name = (comma < 0 ? inner : inner.slice(0, comma)).trim();
+    if (/^--[\w-]+$/.test(name)) out.push({ name, fallback: comma < 0 ? '' : inner.slice(comma + 1).trim() });
+  }
+  return out;
+}
+
 function makeResolver(rules) {
   const defs = new Map();
   for (const r of rules) for (const [p, v] of r.decls) if (p.startsWith('--')) {
@@ -118,14 +131,12 @@ function makeResolver(rules) {
     const hexRe = /#([0-9a-f]{8}|[0-9a-f]{4})\b/g;
     while ((m = hexRe.exec(v))) { const a = m[1].length === 8 ? m[1].slice(6) : m[1][3]; if (!/^f+$/.test(a)) return m[0]; }
     if (/color\(srgb[^)]*\/\s*0?\.\d/.test(v)) return 'color() with alpha';
-    const varRe = /var\(\s*(--[\w-]+)\s*(?:,([^()]*(?:\([^()]*(?:\([^()]*\))*[^()]*\))*[^()]*))?\)/g;
-    while ((m = varRe.exec(v))) {
-      const name = m[1];
+    for (const { name, fallback } of varRefs(v)) {
       if (/^--wz-(surface|overlay)\b/.test(name)) return name;
       if (seen.has(name)) continue;
       const d = defs.get(name);
       if (d) { seen.add(name); for (const dv of d) { const w = why(dv, seen); if (w) return `${name} -> ${w}`; } }
-      else if (m[2]) { const w = why(m[2], seen); if (w) return w; }
+      else if (fallback) { const w = why(fallback, seen); if (w) return w; }
     }
     return null;
   }
