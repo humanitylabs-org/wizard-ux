@@ -42,8 +42,8 @@ test('24 px icons and .65625rem names, as before the big icons', () => {
     assert.equal(b.st(`.sec-tile[data-sec="${sec}"]`, 'padding'), '13.4px 2px 0', `${sec}: the filled bar's tile`);
     assert.equal(b.st(`.sec-tile[data-sec="${sec}"]`, 'padding-inline'), '1px', `${sec}: 1 px sides, room for a long name`);
   }
-  assert.equal(b.st('.sec-side.left', 'margin-bottom'), '0', 'the sides keep the bar\'s own bottom');
-  assert.equal(bar({ ios: true }).st('.sec-side.left', 'margin-bottom'), '0', 'iPhone in James\'s skins: no stretch into the bottom strip');
+  assert.equal(b.st('.sec-side.left', 'margin-bottom'), '', 'the sides keep the bar\'s own bottom (unset, no stretch)');
+  assert.equal(bar({ ios: true }).st('.sec-side.left', 'margin-bottom'), '', 'iPhone in James\'s skins: no stretch into the bottom strip');
 });
 
 test('both badges at one height, AI chats pulled in for the 24 px bubble', () => {

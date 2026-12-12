@@ -460,10 +460,9 @@ html:root:not([data-shell="desktop"]) .device.orb-lift .imm-hint { bottom: calc(
  * (container-type: inline-size) so a longer name (a pinned app such as YouTube Music) still stays on its one line
  * (wizard-ux issue 2723: "A tile name never wraps onto a second line"), in a smaller type sized from its length
  * (--nm-n, its characters, set on the tile by core/phone-bar.js put) so it is still shown whole, never below 8 px;
- * cut with … only past that. The iPhone bottom-strip stretch for James's five skins (core/phone-nav.css) stays off:
- * the sides keep no negative bottom margin. */
-html:root:is([data-skin="nebula"], [data-skin="grove"], [data-skin="tide"], [data-skin="ember"], [data-skin="signal"]):not([data-shell="desktop"])[data-phone-nav-ios] #device:not(.orb-corner) #dock[data-sections] > .sec-side { margin-bottom: calc(-28px + 2px); }
-html:root:not([data-shell="desktop"]) #device #dock[data-sections] > .sec-side:not(#_) { margin-bottom: 0; }
+ * cut with … only past that. The iPhone bottom-strip stretch for James's five skins (core/phone-nav.css, the
+ * `[data-phone-nav-ios]` rule just above this block) never fires here: it names only #dock[data-sections] >
+ * .sec-side, and the base .sec-side carries no bottom margin of its own, so the sides keep none. */
 html:root:not([data-shell="desktop"]) #dock[data-sections] > .sec-side > .sec-tile { padding-inline: 1px; container-type: inline-size; }
 html:root:not([data-shell="desktop"]) #dock[data-sections] > .sec-side > .sec-tile > .sec-nm {
   font-size: min(.65625rem, max(.5rem, calc(150cqi / var(--nm-n, 1))));
