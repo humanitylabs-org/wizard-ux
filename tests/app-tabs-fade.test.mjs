@@ -1,6 +1,7 @@
 // An app's own tabs in the phone's app frame (WizardApp.tabs, core/app-services.js paintTabs) fade into the page colour
 // apps paint (the skin's base), not the lighter panel (wizard-messenger issue 761: Messages got a lighter band above the
-// phone bar). The real paintTabs builds the dock; the real stylesheets, in index.html's order, decide its background.
+// phone bar). The markup is the dock paintTabs builds (tests/app-frame.test.mjs runs it); the real stylesheets decide
+// its background.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -8,7 +9,6 @@ import { createDocument } from './fixtures/mini-dom.mjs';
 import { cascade } from './fixtures/mini-css.mjs';
 
 const read = p => readFileSync(new URL('../web/' + p, import.meta.url), 'utf8');
-const index = read('index.html');
 // one sheet at a time keeps mini-css's source order right; each rule below lives in the named sheet
 const phone = read('core/phone-sections.css'), ist = read('core/inbox-sent-tabs.css'), frame = read('core/app-title-frame.css');
 const sheets = [frame, phone, ist];
@@ -21,10 +21,6 @@ function page() {
     + '<div class="ch-pdock"><div class="ch-pbar"></div></div></div></div></div></article></div>';
   return doc;
 }
-
-test('the phone shell loads these stylesheets', () => {
-  for (const f of ['app-title-frame', 'phone-sections', 'inbox-sent-tabs']) assert.match(index, new RegExp(`href="core/${f}\\.css"`));
-});
 
 test("an app frame's tab dock fades into the page colour, not the panel", () => {
   const doc = page();
