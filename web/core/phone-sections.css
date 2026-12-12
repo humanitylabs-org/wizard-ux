@@ -244,6 +244,8 @@ html:root:not([data-shell="desktop"]) #chatsSwitch[data-ptr] > .ap-body:first-ch
  *    chat keeps it.
  * 5. An app's own tabs in the one app frame (wizard-ux issue 2544, on for everyone; core/app-services.js
  *    paintTabs) are this same bar in the same place in the app's window (.wapp-tabs); its widths are the switch's CSS.
+ *    Its fade ends in the page colour apps paint (the skin's base), not the lighter panel, so the app's page keeps one
+ *    colour down to the phone bar, like AI chats' list (core/inbox-sent-tabs.css 4; wizard-messenger issue 761).
  * On for everyone since its switch wizard/ai-chats-pill-bar went (James, show-and-tell, 2 Dec 2026). The desktop's AI
  * apps half is in layouts/ai-apps/desktop.css.
  */
@@ -251,6 +253,9 @@ html:root:not([data-shell="desktop"]) .ch-list.ch-pills > .ch-pdock,
 html:root:not([data-shell="desktop"]) .win > .ch-pdock.wapp-tabs {
   position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; height: 96px; pointer-events: none;
   background: linear-gradient(to bottom, transparent 0, color-mix(in srgb, var(--wz-panel, var(--wz-base, black)) 82%, transparent) 46%, var(--wz-panel, var(--wz-base, black)) 78%);
+}
+html:root:not([data-shell="desktop"]) .win > .ch-pdock.wapp-tabs {
+  background: linear-gradient(to bottom, transparent 0, color-mix(in srgb, var(--wz-base, var(--bg, black)) 82%, transparent) 46%, var(--wz-base, var(--bg, black)) 78%);
 }
 html:root:not([data-shell="desktop"]) .ch-list.ch-pills > .ch-pdock > .ch-pbar,
 html:root:not([data-shell="desktop"]) .win > .ch-pdock.wapp-tabs > .ch-pbar {
