@@ -3,7 +3,7 @@
 .wfr-cele {
   position: fixed; left: 50%; top: 56px; z-index: 2147482000; transform: translateX(-50%);
   display: flex; align-items: center; gap: 10px; max-width: min(520px, calc(100vw - 32px)); padding: 10px 10px 10px 14px; box-sizing: border-box;
-  border-radius: 14px; background: var(--wz-surface-raised, color-mix(in srgb, white 10%, black)); color: var(--wz-text, white);
+  border-radius: 14px; background: var(--wz-panel, color-mix(in srgb, white 10%, black)); color: var(--wz-text, white);
   box-shadow: 0 8px 28px color-mix(in srgb, black 40%, transparent); font: 500 .875rem/1.35 var(--wz-font-ui, inherit);
   animation: wfr-in .32s ease-out both;
 }
