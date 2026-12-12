@@ -14,8 +14,9 @@
  * #️⃣ is a hash, the alert bell a bell. An emoji with no icon here stays itself on the wash: an emoji the owner picked
  * is never swapped for a generic icon. The colour is one of the same seven tints the subject avatars below use (in
  * core/slim-chat-rows.css), picked by a hash of the tag's bare name, so a tag has the same colour in every row and on every device;
- * ⚠️ and 🚨 take the skin's danger colour instead. tagIcons.icon(emoji) → the svg or '', .name(emoji) → the icon's
- * name or '', .tint(name) → 0..6, .danger(emoji). Pure: the rows (below) read it.
+ * ⚠️ and 🚨 take the skin's danger colour instead. tagIcons.icon(emoji) → the svg outline (the wand when emoji is
+ * blank or unmapped, wizard-ux issue 2835, on for everyone), .name(emoji) → the icon's name or '', .tint(name) → 0..6,
+ * .danger(emoji). Pure: the rows (below) read it.
  * Outline icons for every tag (wizard-ux issue 2515, on for everyone since James's yes, 8 Dec 2026): .name(emoji) and
  * .icon(emoji) also know the globe, envelope and skull variants owners use (TI_MORE) and give every other emoji
  * the neutral tag outline, so a row's circle never shows a raw emoji. */
@@ -323,8 +324,7 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
    * The colour rides on the row as `ch-ti ch-ti-<0..6>` (or `ch-ti-danger`), the tints are in core/slim-chat-rows.css. */
   // The row's colour class for a colour key (a tag's bare name, an alert's source), danger for a warning emoji.
   const ibTiCls = (k, e = '') => { const T = window.WizCore.tagIcons; return !T ? '' : T.danger(e) ? ' ch-ti ch-ti-danger' : ` ch-ti ch-ti-${T.tint(k)}`; };
-  // The tinted circle: the emoji's icon, else the tag outline (issue 2515: always an icon, never a raw emoji).
-  // `esc(e)` only fires for a blank/no emoji (name('') === ''): tagIcons.name always gives one for any real emoji.
+  // The tinted circle: always an outline icon (issue 2515: never a raw emoji), the wand for no match (issue 2835).
   const ibTiAv = e => `<span class="ch-ib-av ch-ib-ti" aria-hidden="true" data-tag-icon="${esc(window.WizCore.tagIcons.wosName(e))}">${window.WizCore.tagIcons.icon(e)}</span>`;
   // The avatar and sender line for a tag name, else the agent (Sent rows name their first tag the same way: issue 1814).
   // `subj`: the chat's subject avatar replaces the agent's icon.
