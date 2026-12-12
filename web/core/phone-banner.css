@@ -1,7 +1,7 @@
 /* Talk to your Wizard from your phone (web/core/phone-banner.js): a slim pill at the top, and its three-step sheet. */
 .pb-banner { position: fixed; left: 50%; transform: translateX(-50%); z-index: 61; display: flex; align-items: center; gap: 2px;
-  padding: 0 4px 0 2px; border-radius: 999px; background: var(--wz-surface-raised, rgba(40, 30, 70, .92)); color: var(--wz-text, #f3efff);
-  border: 1px solid var(--wz-border, rgba(205, 190, 255, .24)); box-shadow: 0 6px 24px rgba(0, 0, 0, .28); backdrop-filter: blur(12px); font-size: 14px; }
+  padding: 0 4px 0 2px; border-radius: 999px; background: var(--wz-panel, var(--bg)); color: var(--wz-text, var(--ink));
+  border: 1px solid var(--wz-border, var(--line-2)); box-shadow: 0 6px 24px color-mix(in srgb, black 28%, transparent); font-size: .875rem; }
 .pb-banner button { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
 .pb-banner .pb-open { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px 0 12px; font-weight: 600; }
 .pb-banner .pb-open:hover { color: var(--wz-accent, #b99bff); }

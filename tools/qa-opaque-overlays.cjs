@@ -11,7 +11,7 @@ const {chromium} = require('playwright');
 const root = path.resolve(process.env.QA_WEB_DIR || path.join(__dirname, '..'));
 const read = f => fs.readFileSync(path.join(root, 'web', f), 'utf8');
 const skins = ['nebula', 'grove', 'tide', 'ember', 'signal'];
-const phoneCSS = ['core/base.css', 'styles.css', 'core/chats.css', 'core/chat-power.css', 'core/desks.css', 'core/tour.css', 'core/polish.css', 'core/update-banner.css', 'core/home-surfaces.css', 'core/home-screen-apps.css', 'core/scheduled-reminders.css', 'core/app-route.css', 'core/attach-chip.css', 'core/share-wizard.css', 'core/sel-menu.css', 'core/skins.css'];
+const phoneCSS = ['core/base.css', 'styles.css', 'core/chats.css', 'core/chat-power.css', 'core/desks.css', 'core/tour.css', 'core/polish.css', 'core/update-banner.css', 'core/home-surfaces.css', 'core/home-screen-apps.css', 'core/scheduled-reminders.css', 'core/app-route.css', 'core/attach-chip.css', 'core/share-wizard.css', 'core/sel-menu.css', 'core/first-run-touches.css', 'core/phone-banner.css', 'core/skins.css'];
 const groups = {
  phone: phoneCSS,
  desktop: ['core/base.css', 'core/chats.css', 'desktop/desktop.css', 'core/update-banner.css', 'core/skins.css'],
@@ -26,6 +26,9 @@ const groups = {
 // to inspect settled interiors; no background, filter or colour is injected by the test.
 const cases = [
  ...['sheet open','wmenu on','toast on','desk-label on','timer','transcript','pk-card','dv-sheet','ch-pill','ch-sheet-b','ch-fcard','rv-card','ov open','nd-search','wx-banner','wx-fcard','dv-update','app-upd','wos-burst','home-pin-sheet','boom-card','ar-card','selmenu on','wz-home-popup','tr-copy','tr-skip'].map(cls => ({group:'phone',name:cls.split(' ')[0],cls})),
+ // The long-task "Done" toast, a first-run tip and the phone banner (wizard-ux#2840). Every stylesheet's floating
+ // rules are also checked statically by tools/check-floating-panels.cjs, so a pop-up missing here still cannot ship see-through.
+ ...['wfr-cele','wfr-tip','pb-banner'].map(cls=>({group:'phone',name:cls,cls})),
  {group:'phone',name:'floating-timer',cls:'timer',wrap:'device'},
  {group:'phone',name:'corner-timer',cls:'timer',wrap:'device orb-corner'},
  {group:'phone',name:'paused-timer',cls:'timer',wrap:'device',attrs:'data-voice="paused"'},

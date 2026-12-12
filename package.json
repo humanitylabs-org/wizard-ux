@@ -4,6 +4,6 @@
   "scripts": {
     "test": "node --test tests/*.test.mjs",
     "qa:provider-wait": "node qa/scripts/qa-provider-wait-recovery.cjs",
-    "test:opaque-overlays": "node tools/qa-opaque-overlays.cjs && node tests/qa-mac-chrome-clear.cjs && node tests/qa-app-opaque-check.cjs && node tests/qa-app-frame-check.cjs"
+    "test:opaque-overlays": "node tools/check-floating-panels.cjs && node tools/qa-opaque-overlays.cjs && node tests/qa-done-toast-opaque.cjs && node tests/qa-mac-chrome-clear.cjs && node tests/qa-app-opaque-check.cjs && node tests/qa-app-frame-check.cjs"
   }
 }
