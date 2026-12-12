@@ -90,11 +90,14 @@ test('off: Inbox is unchanged (byte-identical to origin/main\'s parts), Working 
     if (!main || !mainSent) { t.diagnostic('origin/main not fetched: byte compare skipped'); continue; }
     if (main === read('web/core/chats-inboxrows.js')) { t.diagnostic('already on main'); continue; }
     const base = box({ ...sh, src: p => p.endsWith('chats-inboxrows.js') ? main : mainSent }).inboxHtml();
-    assert.equal(off, base, `${sh.shell}: off draws exactly what main draws`);
+    // Icon rendering is now always the WizardOS outline set (wizard-ux issue 2835, on for everyone), independent of
+    // this switch: strip svg icon markup before the structural byte compare.
+    const stripIcons = html => html.replace(/<svg[^>]*>[\s\S]*?<\/svg>/g, '<svg/>');
+    assert.equal(stripIcons(off), stripIcons(base), `${sh.shell}: off draws exactly what main draws`);
     // and the switch has no effect on main's code (it never read it), or, once main has the switch, it draws there
     // what it draws here
     const onMain = box({ ...sh, on: true, src: p => p.endsWith('chats-inboxrows.js') ? main : mainSent }).inboxHtml();
-    assert.equal(onMain, main.includes('function workTail(') ? box({ ...sh, on: true }).inboxHtml() : base);
+    assert.equal(stripIcons(onMain), stripIcons(main.includes('function workTail(') ? box({ ...sh, on: true }).inboxHtml() : base));
   }
 });
 
