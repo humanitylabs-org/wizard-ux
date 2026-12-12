@@ -119,7 +119,7 @@ async function runCase(browser, name) {
         lastBot: [...document.querySelectorAll('.cob-bot')].filter(vis).at(-1)?.querySelector('.bub p')?.textContent || '',
         buttons: [...document.querySelectorAll('[data-cob]')].filter(vis).map(b => b.textContent),
         check: [...document.querySelectorAll('[data-cob-check] .cob-item')].filter(vis).map(li => li.dataset.cobStep + ':' + (li.classList.contains('done') ? 'done' : li.classList.contains('skipped') ? 'skipped' : li.classList.contains('later') ? 'later' : li.classList.contains('now') ? 'now' : 'todo')),
-        checkNames: [...document.querySelectorAll('[data-cob-check] .cob-t')].filter(vis).map(n => n.textContent),
+        checkNames: [...document.querySelectorAll('[data-cob-check] .cob-t')].filter(vis).map(n => [n.firstChild?.textContent || '', n.querySelector('.cob-d')?.textContent || '']),
         chatX: chat ? Math.round(chat.x + chat.width) : -1, frames,
         dock: vis(document.querySelector('.cob-dock')) ? { x: Math.round(document.querySelector('.cob-dock').getBoundingClientRect().x), text: document.querySelector('.cob-dock').innerText.slice(0, 200) } : null,
         banner: vis(document.querySelector('.pb-banner')), sheet: vis(document.querySelector('.pb-scrim')),
@@ -173,6 +173,11 @@ async function runCase(browser, name) {
     const fullWidth = v.chatX;
     assert.match(v.lastBot, /^Hi Ana, I'm Merlin, your Wizard\. I live on this Mac/);
     assert.deepEqual(v.buttons, ['Let\u2019s start', 'Just chat for now']);
+    // each card row leads with its benefit, then one line on what the step does (wizard-ux#2845); Messages, not Messenger
+    assert.deepEqual(v.checkNames, [
+      ['Import memories from the AI you already use', 'Bring over what ChatGPT, Claude, Claude Code or Hermes know about you.'],
+      ['Use Wizard on the go', 'Get the WizardOS app on your Android phone or iPhone.'],
+      ['Never miss a message again', 'Connect your messaging apps into one inbox in Messages.']]);
     assert.equal(await listed(), true, 'the Meet chat is listed while the welcome shows');
     assert.equal(v.banner, false, 'no phone banner'); assert.ok(!v.frames.some(f => f.app === 'importer'), 'no automatic Importer');
     if (unseeded) {
@@ -186,6 +191,7 @@ async function runCase(browser, name) {
       v = await until(v => v.state?.at === 'importer', 'importer step');
       v = await onePane('importer', 'importer step'); await nap(800); await shot('2-importer');
       assert.deepEqual(v.buttons, ['Done, next step', 'I don\u2019t use another AI', 'Do this later']);
+      assert.match(v.lastBot, /^Import memories from the AI you already use\. The Importer on the right brings over what ChatGPT, Claude, Claude Code or Hermes know about you, so we don't start from zero\.$/);
       // 3 · Do this later on a step moves straight on: the phone steps, docked in the same pane (the Importer gone)
       await tap('Do this later');
       v = await until(v => v.state?.at === 'phone' && v.rows.includes('later-importer') && v.rows.at(-1) === 'phone', 'later on the Importer: a short "stays pinned for later" line, then the phone step');
@@ -196,6 +202,7 @@ async function runCase(browser, name) {
       const phoneText = await page.frameLocator(`iframe[data-own-app="${PHONE}"]`).locator('body').innerText({ timeout: 15000 });
       assert.match(phoneText, /Sign in to Tailscale|Get the companion app|Pair your phone/, 'the phone sheet\'s three steps in the pane');
       assert.deepEqual(v.buttons, ['My phone is connected', 'Do this later']);
+      assert.match(v.lastBot, /^Use Wizard on the go\. Scan the code on the right with your phone's camera to get the WizardOS app for Android or iPhone, then follow its three steps\.$/);
       assert.deepEqual(v.check, ['importer:later', 'phone:now', 'messenger:todo']);
       // "Open the Importer" reopens that step's app in the same pane (it replaces the phone pane)
       await page.locator('[data-cob-open="importer"]').filter({ visible: true }).last().click();
@@ -208,6 +215,8 @@ async function runCase(browser, name) {
       assert.equal(box.runs.length, 0, '"done" never reached the AI');
       v = await onePane('messenger', 'messages step'); await nap(1200); await shot('4-messages');
       assert.ok(!/Messenger/.test(v.heads), 'no "Messenger" in the rail or pane headers');
+      assert.match(v.lastBot, /^Never miss a message again\. Messages on the right puts the apps you already use, like WhatsApp, Telegram or Slack, in one inbox, so you always stay up to date\.$/);
+      assert.ok(!/Messenger/.test(v.lastBot + v.checkNames.flat().join(' ')), 'the step line and the card say Messages, never Messenger');
       // 5 · Do this later on the last step goes to Finish; the pane closes, the chat gets its full width back
       await tap('Do this later');
       v = await until(v => v.state?.at === 'finish', 'later on the last step goes to Finish');
