@@ -21,8 +21,7 @@
     "wizard/always-wizard-switcher",
     "wizard/build-install-action",
     "wizard/context-chat-actions",
-    "wizard/working-in-inbox",
-    "wizard/phone-bar-compact"
+    "wizard/working-in-inbox"
   ],
   "defaults": [],
   "promotedDefaults": [],

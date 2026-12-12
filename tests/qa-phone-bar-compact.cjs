@@ -1,15 +1,15 @@
 'use strict';
-// Smaller phone bar icons (switch wizard/phone-bar-compact, wizard-ux issue 2834), in a real browser on a disposable
-// synthetic box (every write is refused or answered by the fixture). A phone with 14 chats, Messenger in the slot and
-// Notes open in Apps (QA_LONG=1: YouTube Music in the slot, Troubleshooter in Apps). With the switch on:
-// 1. each bar icon draws in a 24 px box (an app's own icon at 22 px) and each name at 10.5 px, as on main just before
-//    the big icons (48f4940f8; QA_OLD=<that web/ dir> also measures it there and compares tile by tile);
-// 2. the bar's height, the orb's size and place match the switch off (today's main);
+// Phone bar tile sizing (wizard-ux issue 2834), in a real browser on a disposable synthetic box (every write is
+// refused or answered by the fixture). A phone with 14 chats, Messenger in the slot and Notes open in Apps
+// (QA_LONG=1: YouTube Music in the slot, Troubleshooter in Apps). On for everyone (switch wizard/phone-bar-compact
+// removed, James's yes at show-and-tell):
+// 1. each bar icon draws in a 24 px box (an app's own icon at 22 px) and each name at 10.5 px, as on main just
+//    before the big icons (48f4940f8; QA_OLD=<that web/ dir> also measures it there and compares tile by tile);
+// 2. the bar's height, the orb's size and place match what shipped before this change;
 // 3. the AI chats and Messages badges sit at the same height, on their icon's top right (not with QA_LONG: a pinned
 //    app in the slot wears no badge);
 // 4. a long app name stays on one line, shown whole in a smaller type (cut with … only at the 8 px floor, as on the
 //    big bar: a selected YouTube Music on a 320 px phone).
-// With the switch off the big icons are unchanged (at least 32 px on 412).
 // Usage: QA_PLAYWRIGHT=<module> [QA_W=412] [QA_SKIN=nebula] [QA_LONG=1] [QA_IOS=1] [QA_OLD=<web dir>] [QA_OUT=dir]
 //        node tests/qa-phone-bar-compact.cjs
 const assert = require('node:assert/strict');
@@ -32,20 +32,18 @@ const now = Math.floor(Date.now() / 1000);
 const sessions = Array.from({ length: 14 }, (_, i) => ({ id: 'qa-s' + i, title: `Chat number ${i + 1} about the plan`, source: 'webui', started_at: now - i * 3600, last_active: now - i * 3600, message_count: 4, preview: `Last words of chat ${i + 1}` }));
 const entry = { errors: [], refused: [] };
 let browser;
-async function measure(webDir, on, name) {
+async function measure(webDir, name) {
   web = webDir;
   const context = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block', userAgent: IOS ? 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' : 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' });
   let page;
   {
     await context.routeWebSocket('**/*', w => w.close());
-    const mix = on ? { 'wizard/phone-bar-compact': true } : {};
-    await context.addInitScript(({ mix, skin, apps, slot }) => {
+    await context.addInitScript(({ skin, apps, slot }) => {
       if (window !== top) return;
       if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
       for (const [k, v] of Object.entries({ 'wos.shell': 'phone', 'wux.shell': 'phone', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': skin,
-        'wux.apps.v1': JSON.stringify(apps.map(([id, name]) => ({ id, name, url: `/${id}/`, source: 'apps.json', kind: 'wizard' }))), ...(slot ? { 'wos.phone.slot.v1': slot } : {}),
-        'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix }) })) localStorage.setItem(k, v);
-    }, { mix, skin: SKIN, apps: APPS, slot: SLOT });
+        'wux.apps.v1': JSON.stringify(apps.map(([id, name]) => ({ id, name, url: `/${id}/`, source: 'apps.json', kind: 'wizard' }))), ...(slot ? { 'wos.phone.slot.v1': slot } : {}) })) localStorage.setItem(k, v);
+    }, { skin: SKIN, apps: APPS, slot: SLOT });
     await context.route('**/*', async r => {
       const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
       if (u.origin !== origin) { entry.refused.push({ method, url: q.url(), reason: 'external' }); return r.abort(); }
@@ -105,7 +103,7 @@ async function measure(webDir, on, name) {
       return { dock, pad, safe, ios: document.documentElement.hasAttribute('data-phone-nav-ios'), tiles, orb: q(wrap), ring: getComputedStyle(document.querySelector('#orbWrap .orb-ring')).display };
     });
     await page.evaluate(() => { const A = window.WizCore.apps('mobile').APP, n = window.WizCore.workspaceNav; n.setCount((A.wizard || { id: 'wizard' }).id, 3); n.setCount('messenger', 12); }); await nap(400);
-    const m = await bar(); await shot(name); m.tweaks = await page.evaluate(() => document.documentElement.dataset.tweaks || '');
+    const m = await bar(); await shot(name);
     if (LONG) for (const sec of ['slot', 'apps']) { await page.locator(`#dock .sec-tile[data-sec="${sec}"]`).click(); await nap(900); m['front-' + sec] = await bar(); }
     await context.close(); return m;
   }
@@ -113,14 +111,10 @@ async function measure(webDir, on, name) {
 (async () => {
   browser = await chromium.launch();
   try {
-    const off = report.steps.off = await measure(path.join(repo, 'web'), false, 'off');
-    const on = report.steps.on = await measure(path.join(repo, 'web'), true, 'on');
-    const old = process.env.QA_OLD ? (report.steps.old = await measure(process.env.QA_OLD, false, 'old')) : null;
-    assert.ok(on.tweaks.split(' ').includes('wizard/phone-bar-compact') && !off.tweaks.split(' ').includes('wizard/phone-bar-compact'), 'the switch is on only in the on run');
-    assert.equal(on.ios, IOS, 'the iPhone bar is ' + (IOS ? 'on' : 'off'));
-    const big = W >= 400 ? 32 : 26;
-    for (const t of off.tiles) assert.ok(t.icon.w >= big, `off: ${t.sec} keeps the big icon ` + JSON.stringify(t.icon));
-    const runs = [['on', on], ...(LONG ? [['on, slot in front', on['front-slot']], ['on, apps in front', on['front-apps']]] : [])];
+    const now_ = report.steps.now = await measure(path.join(repo, 'web'), 'now');
+    const old = process.env.QA_OLD ? (report.steps.old = await measure(process.env.QA_OLD, 'old')) : null;
+    assert.equal(now_.ios, IOS, 'the iPhone bar is ' + (IOS ? 'on' : 'off'));
+    const runs = [['now', now_], ...(LONG ? [['now, slot in front', now_['front-slot']], ['now, apps in front', now_['front-apps']]] : [])];
     for (const [where, b] of runs) for (const t of b.tiles) {
       const own = t.sec === 'slot' || (t.sec === 'apps' && !['Apps'].includes(t.label));
       assert.ok(Math.abs(t.icon.w - 24) < .6 || (own && Math.abs(t.icon.w - 22) < .6), `${where} 1. ${t.sec} icon in a 24 px box (an app's own 22) ` + JSON.stringify(t.icon));
@@ -132,22 +126,23 @@ async function measure(webDir, on, name) {
       assert.ok(t.whole || t.font <= 8.01, `${where} 4. ${t.sec} name shown whole (cut only at the 8 px floor, as on the big bar) ` + JSON.stringify(t));
       assert.ok(t.icon.l >= t.tile.l - .5 && t.icon.r <= t.tile.r + .5 && t.name.l >= t.tile.l - .5 && t.name.r <= t.tile.r + .5 && t.name.b <= b.dock.b - b.safe + .5, `${where} ${t.sec} fits its tile, inside the bar ` + JSON.stringify(t));
     }
-    // 2. the bar and the orb as today
-    assert.deepEqual([on.dock.t, on.dock.h, on.dock.w], [off.dock.t, off.dock.h, off.dock.w], '2. bar height and place ' + JSON.stringify([on.dock, off.dock]));
-    assert.deepEqual(on.orb, off.orb, '2. orb size and place');
     // 3. both badges level, on their icon's top right
-    const c = on.tiles.find(t => t.sec === 'chats'), s = on.tiles.find(t => t.sec === 'slot');
+    const c = now_.tiles.find(t => t.sec === 'chats'), s = now_.tiles.find(t => t.sec === 'slot');
     if (!LONG) {
     assert.ok(c.badge && s.badge, '3. both badges drawn');
     assert.ok(Math.abs(c.badge.t - s.badge.t) < .6, '3. badges at the same height ' + JSON.stringify([c.badge, s.badge]));
     for (const t of [c, s]) assert.ok(t.badge.l > (t.icon.l + t.icon.r) / 2 && t.badge.l < t.icon.r + 2 && t.badge.b > t.icon.t && t.badge.t < t.icon.t + t.icon.h / 2, `3. ${t.sec} badge on its icon's top right ` + JSON.stringify([t.badge, t.icon]));
     assert.ok(c.badge.b <= c.name.t + 1, '3. the AI chats badge clears its name');
     }
-    // 1. tile by tile as before the big icons
-    if (old) for (const t of on.tiles) {
-      const o = old.tiles.find(x => x.sec === t.sec);
-      assert.ok(Math.abs(o.icon.w - t.icon.w) < .6 && Math.abs(o.icon.t - t.icon.t) < 1.5, `1. ${t.sec} icon as before ` + JSON.stringify([o.icon, t.icon]));
-      if (t.label.length <= 9) assert.ok(Math.abs(o.font - t.font) < .05, `1. ${t.sec} name size as before ` + JSON.stringify([o.font, t.font]));
+    // 1. tile by tile as before the big icons; 2. the bar and orb as before
+    if (old) {
+      for (const t of now_.tiles) {
+        const o = old.tiles.find(x => x.sec === t.sec);
+        assert.ok(Math.abs(o.icon.w - t.icon.w) < .6 && Math.abs(o.icon.t - t.icon.t) < 1.5, `1. ${t.sec} icon as before ` + JSON.stringify([o.icon, t.icon]));
+        if (t.label.length <= 9) assert.ok(Math.abs(o.font - t.font) < .05, `1. ${t.sec} name size as before ` + JSON.stringify([o.font, t.font]));
+      }
+      assert.deepEqual([now_.dock.t, now_.dock.h, now_.dock.w], [old.dock.t, old.dock.h, old.dock.w], '2. bar height and place ' + JSON.stringify([now_.dock, old.dock]));
+      assert.deepEqual(now_.orb, old.orb, '2. orb size and place');
     }
     assert.deepEqual(entry.errors, [], 'no page errors');
     report.ok = true;
