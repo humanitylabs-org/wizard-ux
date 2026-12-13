@@ -67,7 +67,7 @@ test('on, the phone: Inbox and Sent as plain words in one bar, the view in front
 // trimmed to the digits' cap height and baseline and equal padding centres exactly that; sized in em (16 px at the
 // badge's 11 px) so Text size grows the disc with its digits. Measured on the real shell by tests/qa-sent-badge-centre.cjs.
 test('Sent\'s running count: 16 px disc in em, its line trimmed to cap height and centred by equal padding, the word kept on its line', () => {
-  const doc = createDocument(); doc.body.innerHTML = part().p.topTabs.pills('inbox');
+  const doc = createDocument(); doc.body.innerHTML = part({ tweaks: 'wizard/sent-running-count' }).p.topTabs.pills('inbox');
   const b = doc.querySelector('.ch-pbadge'), css = readFileSync(new URL('../web/core/inbox-sent-tabs.css', import.meta.url), 'utf8');
   assert.equal(b.textContent, '1');
   const plain = p => styleOf(b, css, p), trimmed = p => styleOf(b, css, p, { media: m => /^@supports \(text-box: trim-both cap alphabetic\)/.test(m) });
