@@ -300,12 +300,28 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     merged: '<path d="M6 4v5a5 5 0 0 0 5 5h7M18 14l-3-3M18 14l-3 3M6 20v-5"/>',
     settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4 18 18M6 18l1.6-1.6M16.4 7.6 18 6"/>',
   };
+  // Issue 2874: whether a mark's own colour (#rrggbb) would vanish on the skin's background: its contrast with a dark
+  // (or, on a light skin, a light) panel is under 1.5 (WCAG relative luminance). No colour: never.
+  function apFaint(tint, light) {
+    const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(tint || ''); if (!m) return false;
+    const [r, g, b] = m.slice(1).map(h => { const c = parseInt(h, 16) / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+    const L = 0.2126 * r + 0.7152 * g + 0.0722 * b, bg = light ? 0.9 : 0.01;
+    return (Math.max(L, bg) + 0.05) / (Math.min(L, bg) + 0.05) < 1.5;
+  }
+  // The skin's colour scheme, as the Appearance contract reads it (core/appearance-host.js): light only when it says so.
+  function apLightSkin() {
+    try { const v = getComputedStyle(document.documentElement).colorScheme || ''; return /\blight\b/.test(v) && !/\bdark\b/.test(v); } catch (_) { return false; }
+  }
   function apMenuHtml(m) {
     const row = x => `<div class="ap-row${x.on ? ' ap-cur' : ''}"><button class="ap-open" type="button" role="${x.toggle ? 'menuitemcheckbox' : 'menuitemradio'}" aria-checked="${x.on}" data-apmenu="${esc(x.id)}"${x.on ? ' aria-current="true"' : ''} aria-label="${esc(x.label)}${x.count ? `, ${x.count}` : ''}">`
       + `<span class="ap-ic ap-mic" aria-hidden="true">${x.img ? `<img class="ap-mimg" src="${esc(x.img)}" alt="">` : AP_MI[x.icon] ? apSvg(AP_MI[x.icon]) : esc([...x.label][0] || '')}</span><span class="ap-nm">${esc(x.label)}</span>${x.count ? `<b class="ap-mn" aria-hidden="true">${x.count > 99 ? '99+' : x.count}</b>` : ''}</button></div>`;
-    // An icon row (issue 2860): the item's own mark only, its label as the accessible name and tooltip.
+    // An icon row (issue 2860): the item's own mark only, its label as the accessible name and tooltip. A mark whose own
+    // colour would vanish on this skin (issue 2874: X's black on a dark skin) is drawn in the skin's text colour instead.
+    const light = apLightSkin();
+    const mark = x => !x.img ? `<span class="ap-mletter" aria-hidden="true">${esc([...x.label][0] || '')}</span>`
+      : apFaint(x.tint, light) ? `<span class="ap-mmono" aria-hidden="true" style="--ap-mask:url(&quot;${esc(x.img)}&quot;)"></span>` : `<img src="${esc(x.img)}" alt="">`;
     const icon = (x, some) => `<button class="ap-micon${x.on ? ' on' : some ? ' dim' : ''}" type="button" role="${x.toggle ? 'menuitemcheckbox' : 'menuitemradio'}" aria-checked="${x.on}" data-apmenu="${esc(x.id)}" title="${esc(x.label)}" aria-label="${esc(x.label)}${x.count ? `, ${x.count}` : ''}">`
-      + `${x.img ? `<img src="${esc(x.img)}" alt="">` : `<span class="ap-mletter" aria-hidden="true">${esc([...x.label][0] || '')}</span>`}${x.count ? `<b class="ap-mn" aria-hidden="true">${x.count > 99 ? '99+' : x.count}</b>` : ''}</button>`;
+      + `${mark(x)}${x.count ? `<b class="ap-mn" aria-hidden="true">${x.count > 99 ? '99+' : x.count}</b>` : ''}</button>`;
     // One list per run of items in the same group, its name as the header (none for the first, ungrouped run).
     const runs = [];
     for (const x of m.items) { const last = runs[runs.length - 1]; if (last && last.group === x.group) last.items.push(x); else runs.push({ group: x.group, items: [x] }); }
@@ -565,9 +581,9 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
   addEventListener('wizard:app-menu', () => {
     if (apMenuGone()) { apClose(); return; }
     if (!(apState.open && apState.view === 'menu')) return;
-    // (a toggle's new list, issue 2860: the card and its icon rows keep where they were scrolled)
-    const top = apBody.scrollTop, left = [...apBody.querySelectorAll('.ap-icons')].map(r => r.scrollLeft);
-    apPaint(); apBody.scrollTop = top; apBody.querySelectorAll('.ap-icons').forEach((r, i) => { r.scrollLeft = left[i] || 0; });
+    // (a toggle's new list, issue 2860: the card keeps where it was scrolled)
+    const top = apBody.scrollTop;
+    apPaint(); apBody.scrollTop = top;
   });
   new MutationObserver(() => { if (!apOn() || apMenuGone()) apClose(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-shell', 'data-tweaks'] });
   apReady = true;

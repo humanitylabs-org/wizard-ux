@@ -1987,10 +1987,12 @@
      * then hides its own); onTab({ id }) on a tap. null takes them away. An older Wizard resolves false. */
     tabs: Object.freeze({ set: (tabs, onTab) => { tabHandler = typeof onTab === 'function' ? onTab : null; return service?.tabs ? Promise.resolve(service.tabs.set(tabs)).then(v => v === true, () => false) : transportReady ? request('tabs.set', { tabs }).then(v => v === true, () => false) : Promise.resolve(false); } }),
     /* The app's own menu on Wizard's bar tile (wizard-ux issue 2854, on for everyone since issue 2860):
-     * set([{ id, label, group?, icon?, img?, toggle?, on?, count? }], onPick) hands Wizard the app's choices (up to 80;
-     * icon one of all, unread, label, network, priority, low, person, group, merged, settings; img a small data:image
-     * png/jpeg/webp/svg of the item's own mark: a run of img items in one group is drawn as one sideways row of icons,
-     * their labels kept as the accessible names; toggle: a tap flips it and the menu stays open, so several can be on);
+     * set([{ id, label, group?, icon?, img?, tint?, toggle?, on?, count? }], onPick) hands Wizard the app's choices (up
+     * to 80; icon one of all, unread, label, network, priority, low, person, group, merged, settings; img a small
+     * data:image png/jpeg/webp/svg of the item's own mark: a run of img items in one group is drawn as rows of icons that
+     * wrap (issue 2874), their labels kept as the accessible names; tint the mark's own colour as #rrggbb, so Wizard
+     * draws a mark that would vanish on its skin in the skin's text colour; toggle: a tap flips it and the menu stays
+     * open, so several can be on);
      * a tap on the tile that holds this app opens them, and onPick({ id }) runs on a pick. Send it again whenever the
      * list or the chosen items change. Resolves true while Wizard offers it; null takes it away. An older Wizard
      * resolves false. While Wizard's bar tile carries this app's menu, html[data-wz-bar-menu] is set (the app can drop

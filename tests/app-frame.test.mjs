@@ -143,6 +143,15 @@ test('app menu icon rows (issue 2860): a safe data image and toggle are kept; an
   assert.deepEqual(items[0], { id: 'net-0', label: 'WhatsApp', group: 'Networks', icon: '', on: true, count: null, img: IMG, toggle: true });
   for (const x of items.slice(1)) { assert.equal('img' in x, false, x.id); assert.equal('toggle' in x, false, x.id); }
 });
+test('app menu icon rows (issue 2874): a mark\'s own colour (#rrggbb) is kept beside its image only', () => {
+  const f = fixture();
+  assert.equal(f.service.menu.set([{ id: 'net-0', label: 'X', group: 'Networks', img: IMG, tint: '#0A0B0C', toggle: true },
+    { id: 'net-1', label: 'No image', group: 'Networks', tint: '#000000', toggle: true },
+    ...['black', '#000', 'url(x)', '#00000080', 7].map((tint, i) => ({ id: 'bad-' + i, label: 'Bad', group: 'Networks', img: IMG, tint, toggle: true }))]), true);
+  const items = JSON.parse(JSON.stringify(f.window.WizAppServices.menu.of('messenger').items));
+  assert.equal(items[0].tint, '#0a0b0c');
+  for (const x of items.slice(1)) assert.equal('tint' in x, false, x.id);
+});
 test('the bar tile tells the app it carries its menu only for the slot app on the phone bar (issue 2860)', () => {
   const f = fixture();
   const frame = f.frame;

@@ -587,12 +587,14 @@
   }
   /* An app's own menu for its bar tile (wizard-ux issue 2854, on for everyone since issue 2860, James 13 Dec 2026: "put
    * filters in that menu, instead of having it be an additional submenu"). WizardApp.menu.set([{ id, label, group?,
-   * icon?, img?, toggle?, on?, count? }], onPick) hands Wizard the app's choices (Messenger: All, Unread, its labels,
+   * icon?, img?, tint?, toggle?, on?, count? }], onPick) hands Wizard the app's choices (Messenger: All, Unread, its labels,
    * networks, priorities and types); a tap on the bar tile that holds the app in front opens them in the bar's own menu
    * (app-appspanel.js, the sheet the Chats and Apps menus use) instead of the app picker. Issue 2860 ("make networks one
    * row with just app icons, multiselect or unselect"): `img` is the item's own mark as a small data: image (png, jpeg,
    * webp or svg, base64, at most MENU_IMG chars; an <img> never runs a script), and a run of img items in one group is drawn
-   * as one sideways row of icons; `toggle` items flip on a tap and keep the menu open, so several can be on.
+   * as one row of icons, wrapping onto more rows as needed (issue 2874); `toggle` items flip on a tap and keep the menu
+   * open, so several can be on. `tint` (#rrggbb, with `img` only) is the mark's own colour: where it would vanish on the
+   * skin (a black mark on a dark skin, a pale one on a light skin) Wizard draws the mark in the skin's text colour.
    * A pick comes back on the title-bar channel as the tool `--menu` with the item's id as its value (app-client.js hands
    * it to onPick; cleanTools refuses `--menu` as an app's own tool id). The app stays the source of truth: it sends the
    * list again whenever it or the chosen ones change. Resolves true. null takes it away. */
@@ -609,7 +611,8 @@
       seen.add(x.id);
       const n = Number.isSafeInteger(x.count) && x.count > 0 ? Math.min(x.count, 9999) : null;
       const img = menuImg(x.img);
-      return Object.freeze({ id: x.id, label: text(x.label, 40) || x.id, group: text(x.group, 24), icon: MENU_ICONS.has(x.icon) ? x.icon : '', on: x.on === true, count: n, ...(img ? { img } : {}), ...(x.toggle === true ? { toggle: true } : {}) });
+      const tint = img && typeof x.tint === 'string' && /^#[0-9a-fA-F]{6}$/.test(x.tint) ? x.tint.toLowerCase() : '';
+      return Object.freeze({ id: x.id, label: text(x.label, 40) || x.id, group: text(x.group, 24), icon: MENU_ICONS.has(x.icon) ? x.icon : '', on: x.on === true, count: n, ...(img ? { img } : {}), ...(tint ? { tint } : {}), ...(x.toggle === true ? { toggle: true } : {}) });
     }));
   }
   const menuChanged = st => { try { window.dispatchEvent(new CustomEvent('wizard:app-menu', { detail: { appId: st.appId } })); } catch (_) {} };
