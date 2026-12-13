@@ -100,7 +100,7 @@ Chats & app screens: how Chats behaves and looks, which Chats app is the default
 - Default Chats: which Chats app shows your chats: Wizard Chats (built in) or another Chats app installed from the Store; you confirm before it switches.
   - Store: opens the Store to get another Chats app
 - Temporary chats › Offer Incognito: lets you start text-only chats that are never saved, on a private agent that supports them. Off by default. (only when a private agent supports Incognito).
-- Celebrate long tasks: a note when a long task ends. On by default.
+- A note when a long task ends.
 - Your app screens: apps whose screen you (or the agent) changed; Use original goes back to the app's own screen and keeps your version's files. (only when an app has your own screen).
 - Workspace sync › Same workspaces on every device: the same desks and apps on all your devices (layout and current desk stay per device), plus Recently closed desks with Reopen. (when the box supports it).
 
@@ -181,6 +181,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Cool glowing tag icons in AI chats**: Tag symbols, cool tints.
 - **Ignored offers stop asking**: Ignored offers lapse.
 - **Install button on apps your agent builds**: Install on build replies.
+- **Long-task done note**: Names the chat.
 - **Notifications like a Mac**: macOS cards top right; iOS banners.
 - **Resources looks like the folder menu**: Folder menu look.
 - **Wizard switcher always at top left**: Phone.

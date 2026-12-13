@@ -26,3 +26,13 @@
 @keyframes wfr-in { from { opacity: 0; translate: 0 -6px; } to { opacity: 1; translate: 0 0; } }
 @keyframes wfr-spark { to { box-shadow: 0 0 0 10px transparent; } }
 @media (prefers-reduced-motion: reduce) { .wfr-cele, .wfr-tip, .wfr-spark { animation: none; } }
+/* The long-task done note (wizard-ux#2866, switch wizard/long-task-done-note): at the bottom above the dock / composer,
+ * never over the page header; one tappable line (the chat's title, cut to two lines) with Open, and ×. Opaque panel. */
+.wfr-cele.wfr-done { top: auto; bottom: calc(var(--dock-h, 4rem) + var(--safe-b, 0px) + 4.75rem); width: min(520px, calc(100vw - 32px)); gap: 4px; padding: 4px 4px 4px 0;
+  background: var(--wz-panel, var(--wz-base)); border: 1px solid var(--wz-border, transparent); }
+html[data-shell="desktop"] .wfr-cele.wfr-done { bottom: 8.5rem; }
+.wfr-open { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 14px; border: 0; border-radius: 10px;
+  background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.wfr-open > span { flex: 1 1 auto; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.wfr-open > b { flex: 0 0 auto; color: var(--wz-accent, inherit); font-weight: 600; }
+.wfr-open:hover > b, .wfr-open:focus-visible > b { text-decoration: underline; }

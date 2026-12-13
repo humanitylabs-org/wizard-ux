@@ -406,6 +406,8 @@
     attach(h) { bootAttached = true; clearTimeout(bootTimer); clearTimeout(bootLimit); if (bootFatal) { closeFatal(); bootFatal = false; } H = Object.assign({}, H, h || {}); fromLive(); render(); if (net === 'offline' || net === 'reconnecting') verifyWizard(); const L = LIVE(); if (L && !L.__wxStatus) { L.__wxStatus = true; L.onChange(() => { fromLive(); render(); }); } const O = window.WosOutbox; if (O && !O.__wxStatus) { O.__wxStatus = true; O.onChange(render); } },
     refresh() { fromLive(); render(); },
     fatal, back: () => (closeFatal() ? 'fatal' : dismissOffline() ? 'offline' : ''),
+    // The chat the owner is looking at: the thread in front, unless the phone's Inbox sheet is drawn over it ('' for none).
+    get front() { try { return H.inboxOpen?.() ? '' : String(H.current?.() || ''); } catch (_) { return ''; } },
     get state() { return { net, offline: offOpen ? 'open' : alerted() ? 'pill' : '', critical: criticals().map(s => s.id), fatal: fatalOpen ? fatalMsg : '' }; },
   };
   // Cheap catch-all for things with no event (the thread in front changed, the inbox opened or closed).

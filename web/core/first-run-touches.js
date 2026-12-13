@@ -11,12 +11,18 @@
  *     "Tap the orb to talk" (the orb), "Your apps live here" (the desktop's left app rail), "Your running chats wait
  *     here" (the Sent tab, the first time a chat is running there). A box that never had the chat onboarding (every
  *     box set up before it) never sees a tip.
- * Pure parts (celebrateLine, shouldCelebrate, nextTip) are tested in tests/first-run-touches.test.mjs. */
+ *  3. Long-task done note (James, wizard-ux#2866; switch wizard/long-task-done-note, off by default): with it on the
+ *     celebration above becomes "<chat title> is done · Open" at the bottom, clear of the page header; tapping it opens
+ *     that chat the shell's usual way (WizCore.deeplink ?session=, phone: the chat view, desktop: the chat pane), ×
+ *     only dismisses. No minutes, no sparkle, no hourly limit (the newest replaces the one showing; still one per run),
+ *     and nothing while that chat is the one in front (WizCore.status.front). The same runs count. Off: as before.
+ * Pure parts (celebrateLine, shouldCelebrate, doneLine, shouldNote, nextTip) are tested in tests/first-run-touches.test.mjs. */
 (() => {
   'use strict';
   if (window.WosFirstRun || typeof document === 'undefined') return;
   const LONG_MS = 3 * 60e3, GAP_MS = 60 * 60e3;
   const OFF_KEY = 'wos.celebrate.off', LAST_KEY = 'wos.celebrate.last';
+  const NOTE_ID = 'wizard/long-task-done-note', TITLE_MAX = 80;
   const PREFS = '/wizard/v1/ui-preferences', SEED = '/wizard/v1/ui-preferences/seed';
   const TIPS = [
     { id: 'orb', marker: 'tip-orb-v1', text: 'Tap the orb to talk', at: ['.aad-orbbtn', '#orb'] },
@@ -36,6 +42,18 @@
     if (!(run.helper || (Number.isFinite(run.ms) && run.ms >= LONG_MS))) return false;
     return !(Number.isFinite(last) && last > 0 && now - last < GAP_MS);
   }
+  /** The done note's text: the chat's title (one line of it, cut with an ellipsis past TITLE_MAX) and "is done". */
+  function doneLine(title) {
+    let t = String(title || '').replace(/\s+/g, ' ').trim() || 'New chat';
+    if (t.length > TITLE_MAX) t = t.slice(0, TITLE_MAX - 1).trimEnd() + '\u2026';
+    return `${t} is done`;
+  }
+  /** Whether a finished run gets the done note: the same runs as the celebration, no hourly limit, and never for the
+   * chat the owner is looking at. run: { id, ms, helper }, front: the chat in front ('' for none), off. */
+  function shouldNote(run, front, off) {
+    if (!shouldCelebrate(run, 0, 0, off)) return false;
+    return !(front && run.id === front);
+  }
   /** The next tip to show: the first not yet seen whose target is on screen and whose condition holds; null while the
    * onboarding is on (or was never there). f: { onboarding: 'none'|'on'|'over', seen: Set, visible(tip), running }. */
   function nextTip(f) {
@@ -47,6 +65,8 @@
   const store = { get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (_) {} } };
   const off = () => store.get(OFF_KEY) === '1';
   const still = () => { try { return !!matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (_) { return false; } };
+  const noteOn = () => { try { return String(document.documentElement.dataset.tweaks || '').split(' ').includes(NOTE_ID); } catch (_) { return false; } };
+  const front = () => { try { return String(window.WizCore?.status?.front || ''); } catch (_) { return ''; } };
   const runs = new Map();   // session id -> { since (ms, the moment this page first saw it working), helper, seenStart }
   let first = true;
   function celebrate(line) {
@@ -56,6 +76,21 @@
     el.innerHTML = '<i class="wfr-spark" aria-hidden="true"></i><span></span><button type="button" class="wfr-x" aria-label="Close">\u00d7</button>';
     el.querySelector('span').textContent = line;
     el.querySelector('button').onclick = () => el.remove();
+    document.body.appendChild(el);
+    setTimeout(() => { el.classList.add('is-out'); setTimeout(() => el.remove(), 400); }, 7000);
+  }
+  /** The done note (switch on): the whole note opens the chat, × only closes it. */
+  function openChat(id) {
+    try { return !!window.WizCore?.deeplink?.route?.(location.pathname + '?session=' + encodeURIComponent(id)); } catch (_) { return false; }
+  }
+  function noteDone(id, title) {
+    document.querySelector('.wfr-cele')?.remove();
+    const el = document.createElement('div');
+    el.className = 'wfr-cele wfr-done' + (still() ? ' is-still' : ''); el.setAttribute('role', 'status'); el.dataset.session = id;
+    el.innerHTML = '<button type="button" class="wfr-open"><span></span><b>Open</b></button><button type="button" class="wfr-x" aria-label="Close">\u00d7</button>';
+    el.querySelector('span').textContent = doneLine(title);
+    el.querySelector('.wfr-open').onclick = () => { el.remove(); openChat(id); };
+    el.querySelector('.wfr-x').onclick = () => el.remove();
     document.body.appendChild(el);
     setTimeout(() => { el.classList.add('is-out'); setTimeout(() => el.remove(), 400); }, 7000);
   }
@@ -75,7 +110,8 @@
       // Only a run that affirmatively completed: failed, interrupted, stopped, archived or unknown get nothing.
       const s = L.session?.(id);
       if (!s || s.archived || String(s.lastRunStatus || '') !== 'completed') continue;
-      const run = { ms: r.seenStart ? now - r.since : NaN, helper: r.helper };
+      const run = { id, ms: r.seenStart ? now - r.since : NaN, helper: r.helper };
+      if (noteOn()) { if (shouldNote(run, front(), off())) noteDone(id, s.title); continue; }
       const last = Number(store.get(LAST_KEY)) || 0;
       if (!shouldCelebrate(run, now, last, off())) continue;
       store.set(LAST_KEY, String(now)); celebrate(celebrateLine(run.ms));
@@ -146,7 +182,7 @@
 
   /* ---------- the setting ---------- */
   window.WosSettings?.register({ id: 'celebrate-long', page: 'chats',
-    html: () => `<div class="st-group"><h4>When a long task finishes</h4><button type="button" class="st-row" data-celebrate-long role="switch" aria-checked="${!off()}"><span class="st-tx"><b>Celebrate long tasks</b><small>A short note when a task that ran a few minutes or more is done. At most once an hour.</small></span><i class="st-switch" aria-hidden="true"></i></button></div>`,
+    html: () => `<div class="st-group"><h4>When a long task finishes</h4><button type="button" class="st-row" data-celebrate-long role="switch" aria-checked="${!off()}"><span class="st-tx">${noteOn() ? '<b>Long-task done note</b><small>A short note saying which chat is done when a task that ran a few minutes or more finishes. Tap it to open that chat.</small>' : '<b>Celebrate long tasks</b><small>A short note when a task that ran a few minutes or more is done. At most once an hour.</small>'}</span><i class="st-switch" aria-hidden="true"></i></button></div>`,
     act(ctx, el) {
       if (!el.closest('[data-celebrate-long]')) return false;
       store.set(OFF_KEY, off() ? '0' : '1'); ctx.render?.(); return true;
@@ -160,6 +196,6 @@
     setTimeout(() => setInterval(() => { try { tick(); } catch (_) {} }, 1500), 4000);
     addEventListener('keydown', e => { if (e.key === 'Escape' && tipOpen) { tipOpen.el.remove(); tipOpen = null; } });
   }
-  window.WosFirstRun = Object.freeze({ celebrateLine, shouldCelebrate, nextTip, TIPS, LONG_MS, GAP_MS, _celebrate: celebrate });
+  window.WosFirstRun = Object.freeze({ celebrateLine, shouldCelebrate, doneLine, shouldNote, nextTip, TIPS, LONG_MS, GAP_MS, NOTE_ID, _celebrate: celebrate, _noteDone: noteDone });
   if (document.readyState === 'loading') addEventListener('DOMContentLoaded', start, { once: true }); else start();
 })();
