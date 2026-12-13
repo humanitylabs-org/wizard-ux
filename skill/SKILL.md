@@ -182,6 +182,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Ignored offers stop asking**: Ignored offers lapse.
 - **Install button on apps your agent builds**: Install on build replies.
 - **Notifications like a Mac**: macOS cards top right; iOS banners.
+- **Resources looks like the folder menu**: Folder menu look.
 - **Wizard switcher always at top left**: Phone.
 - **Working chats in Inbox**: At its bottom.
 
@@ -294,7 +295,7 @@ No longer switches (owners and old chats may still name them):
 - **Wizard for Mac in About & updates**: on for all: in Wizard for Mac, About & updates has a Wizard for Mac group.
 - **Reply to Telegram and Slack chats**: on for all: reply in Chats to a Telegram or Slack chat via that app.
 - **Models from your connectors**: removed: the model menu in Chats lists the models of every AI connection you connected.
-- **One UI icon count**: on for all: the Android Messenger icon, widget and Unread notification show the exact unread count (999+ max).
+- **One UI icon count**: on for all.
 - **Instant home-screen apps**: on for all: Android home-screen app icons open at once on their last screen, without Connecting.
 - **Instant phone notifications**: on for all: Android app notifications arrive within seconds, even locked.
 - **Phone recovery mode**: on for all: Android, after a frozen start.
