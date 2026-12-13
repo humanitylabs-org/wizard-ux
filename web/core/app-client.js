@@ -2012,6 +2012,11 @@
     }),
     /* Lower Wizard Music while this app plays something short (a voice note); duck(false) restores it. */
     audio: Object.freeze({ duck: on => service?.audio ? Promise.resolve(service.audio.duck(!!on)).then(v => v === true, () => false) : transportReady ? request('audio.duck', { on: !!on }).then(v => v === true, () => false) : Promise.resolve(false) }),
+    /* Allow inside this app (wizard-social issue 11): after this app asked an account app for access (today the Google
+     * app's /consumer/v1/request), call allow({app: 'wizard-google'}) from a tap. Wizard shows its own sheet over the
+     * app with what was asked; the owner allows it there without leaving. Resolves one word: 'allowed', 'not_now',
+     * 'nothing_waiting' or 'unavailable' (an older Wizard, or no such app). */
+    access: Object.freeze({ allow: (opts = {}) => { const args = { app: String(opts?.app || '') }; return (service?.access ? Promise.resolve().then(() => service.access.allow(args)) : transportReady ? request('access.allow', args, 600000) : Promise.resolve('unavailable')).then(v => ['allowed', 'not_now', 'nothing_waiting'].includes(v) ? v : 'unavailable', () => 'unavailable'); } }),
     /* Fingerprint vault (WizardOS Android app): keep one small secret for this app on the phone, behind the
      * fingerprint. has() -> {available, saved}; seal(secret, title) and open(title) show the fingerprint prompt;
      * errors carry .code (cancelled, unavailable, not_saved, invalidated, busy, failed). */
