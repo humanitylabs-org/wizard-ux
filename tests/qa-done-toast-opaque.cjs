@@ -2,7 +2,7 @@
 // The long-task "Done" toast, a first-run tip and the phone banner are fully opaque over the Chats list in the real
 // phone shell (humanitylabs-org/wizard-ux#2840). Disposable synthetic box, no network, every write answered locally.
 // For each skin (QA_SKINS, default nebula,obsidian-light): boot index.html?phone at 412x915, open Chats, show the
-// celebration toast (WosFirstRun._celebrate), a tip and the "Wizard on your phone" banner, then compare each panel's
+// done note (WosFirstRun._noteDone), a tip and the "Wizard on your phone" banner, then compare each panel's
 // interior with the chat list behind it and with everything behind it hidden: the pixels must be identical.
 // QA_WEB=<web dir> (default this checkout), QA_OUT=<shots dir>, QA_EXPECT=see-through flips the assertion (baseline).
 const assert = require('node:assert/strict');
@@ -94,7 +94,7 @@ async function compare(page, skin, name, show) {
         // Open AI Chats from the bottom bar, as a person does, and wait for its rows on screen.
         await page.getByText('AI Chats', { exact: true }).filter({ visible: true }).first().tap();
         await page.waitForFunction(ON_SCREEN_ROWS, null, { timeout: 15000 });
-        results.push(await compare(page, skin, 'toast', () => window.WosFirstRun._celebrate('Done: about 4 min of work handled for you. Keep on wizarding.')));
+        results.push(await compare(page, skin, 'toast', () => window.WosFirstRun._noteDone('qa-p0', 'Philosophy of mind reading list')));
         results.push(await compare(page, skin, 'tip', () => { const t = document.createElement('div'); t.className = 'wfr-tip'; t.innerHTML = '<span>Tap a chat to keep talking. Long-press for more.</span><button class="wfr-ok">Got it</button>'; document.body.appendChild(t); }));
         results.push(await compare(page, skin, 'banner', () => { const t = document.createElement('div'); t.className = 'pb-banner'; t.innerHTML = '<button class="pb-open">Wizard on your phone · get the app</button><button class="pb-x">×</button>'; document.body.appendChild(t); }));
       } finally { await context.close(); }
