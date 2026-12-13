@@ -82,6 +82,11 @@ test('in an app\'s own window, a shell link naming an app (…/wizard-os-home/?o
   const f = fixture({ session: 'wizard-music' });
   assert.equal(f.R.appLink('/wizard-os-home/?open=wizard-health'), true);
   assert.deepEqual(f.opens, [['wizard-health', '', 'Health']]);
+  // &page= (wizard-social#24): the app's window opens at that page inside it; a page leaving the app: its own start.
+  assert.equal(f.R.appLink('/wizard-os-home/?open=wizard-health&page=' + encodeURIComponent('?start=service&service=youtube')), true);
+  assert.deepEqual(f.opens.at(-1), ['wizard-health', '/wizard-health/?start=service&service=youtube', 'Health']);
+  assert.equal(f.R.appLink('/wizard-os-home/?open=wizard-health&page=' + encodeURIComponent('../files/')), true);
+  assert.deepEqual(f.opens.at(-1), ['wizard-health', '', 'Health']);
 });
 
 test('Wizard\'s own pages, other sites, system apps and unknown pages are left to the old way', () => {
