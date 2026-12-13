@@ -26,6 +26,11 @@ public class SelectionWebView extends WebView {
         // All scroll APIs, capture hints and callback discovery are inherited from
         // WebView. Android's WebViewCaptureHelper owns acquisition and restoration.
         ScrollCaptureDiagnostics.init(c);
+        // A thread scrolls the whole page (html.wos-doc-scroll) under the pinned header, composer and dock, so Android's
+        // own scroll bar for this view ran down the full window, over the composer and the dock (wizard-ux#2862).
+        // Lists inside the page keep the scroll bars the page draws for them; the page itself still scrolls.
+        setVerticalScrollBarEnabled(false);
+        setHorizontalScrollBarEnabled(false);
     }
 
     /** 1 finger down on page text · 2 finger down in a text field · 3 selection is the page's own · 0 selection gone. */

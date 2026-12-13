@@ -9,6 +9,10 @@ scroll JS/proxy metrics and accessibility instrumentation; preserve text selecti
 Back. REUSE ScrollCaptureCrashGuard for the platform cancellation race. Keep the current
 main reading-place/document adapter and fixed header/composer rather than replacing live web files.
 
+The page's root scroll bar is Android's own View bar, drawn across the whole window over the
+fixed composer and dock, so `SelectionWebView` turns it off (Phone 0.10.127, wizard-ux#2862).
+Scroll bars of lists inside the page are drawn by the page and stay; the document still scrolls.
+
 The vault and Wizard ID adapters stay independent on wizardDevicePort. Navigation still
 cancels pending Wizard ID approvals. No key aliases or vault preferences are renamed.
 
