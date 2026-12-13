@@ -181,7 +181,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Cool glowing tag icons in AI chats**: Tag symbols, cool tints.
 - **Ignored offers stop asking**: Ignored offers lapse.
 - **Install button on apps your agent builds**: Install on build replies.
-- **Messages tile opens the app's filters**: Tap it: app filters.
 - **Notifications like a Mac**: macOS cards top right; iOS banners.
 - **Wizard switcher always at top left**: Phone.
 - **Working chats in Inbox**: At its bottom.
@@ -200,6 +199,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Inbox: the 3 things that matter now**: Hourly ping, urgent only between. Where: Settings › Chats & app screens › Inbox: the 3 things that matter now.
 
 No longer switches (owners and old chats may still name them):
+- **Messages tile opens the app's filters**: on for all.
 - **Muted-neon outline icons in AI chats**: on for all.
 - **App icons open in Wizard**: on for all.
 - **Bigger text and Text size**: on for all.

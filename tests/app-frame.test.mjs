@@ -123,18 +123,39 @@ test('standalone: tabs go to Agents\' tab bar, as in a window', () => {
   assert.ok(f.win.children.some(c => c.className === 'ch-pdock wapp-tabs'));
 });
 
-/* The app's own menu on the bar tile (wizard-ux issue 2854, switch wizard/messages-filters, off by default): the app
- * hands its choices to the shell, the shell gives them to the bar's menu only while the switch is on, and a pick goes
- * back as the tool `--menu` with the item's id. */
+/* The app's own menu on the bar tile (wizard-ux issue 2854, on for everyone since issue 2860): the app hands its
+ * choices to the shell, the shell gives them to the bar's menu, and a pick goes back as the tool `--menu` with the
+ * item's id. */
 const MENU = [{ id: 'all', label: 'All', icon: 'all', on: true }, { id: 'unread', label: 'Unread', icon: 'unread', count: 4 },
   { id: 'label-0', label: 'Family\u0007 and   friends', icon: 'label', group: 'Labels', count: 0 }, { id: 'net-0', label: 'WhatsApp', icon: 'rocket', group: 'Networks' }];
-test('app menu, switch off: kept but never offered, so the tile keeps its app menu', () => {
+const IMG = 'data:image/svg+xml;base64,' + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="green"/></svg>').toString('base64');
+test('app menu with no wizard/messages-filters switch: offered (the switch is retired, issue 2860)', () => {
   const f = fixture();
-  assert.equal(f.service.menu.set(MENU), false);
-  assert.equal(f.window.WizAppServices.menu.of('messenger'), null);
+  assert.equal(f.service.menu.set(MENU), true);
+  assert.equal(f.window.WizAppServices.menu.of('messenger').items.length, 4);
 });
-test('app menu, switch on: offered for the app in front, cleaned, and a pick goes back as --menu', () => {
-  const f = fixture({ tweaks: 'wizard/other wizard/messages-filters' });
+test('app menu icon rows (issue 2860): a safe data image and toggle are kept; anything else is dropped', () => {
+  const f = fixture();
+  const bad = ['javascript:alert(1)', 'https://example.com/x.png', 'data:text/html;base64,PHNjcmlwdD4=', 'data:image/svg+xml,<svg onload=alert(1)>', IMG.slice(0, 30) + '"><b', 'data:image/png;base64,' + 'A'.repeat(13000)];
+  assert.equal(f.service.menu.set([{ id: 'net-0', label: 'WhatsApp', group: 'Networks', img: IMG, toggle: true, on: true },
+    ...bad.map((img, i) => ({ id: 'bad-' + i, label: 'Bad', group: 'Networks', img, toggle: 'yes' }))]), true);
+  const items = JSON.parse(JSON.stringify(f.window.WizAppServices.menu.of('messenger').items));
+  assert.deepEqual(items[0], { id: 'net-0', label: 'WhatsApp', group: 'Networks', icon: '', on: true, count: null, img: IMG, toggle: true });
+  for (const x of items.slice(1)) { assert.equal('img' in x, false, x.id); assert.equal('toggle' in x, false, x.id); }
+});
+test('the bar tile tells the app it carries its menu only for the slot app on the phone bar (issue 2860)', () => {
+  const f = fixture();
+  const frame = f.frame;
+  const sections = { on: () => true, slotId: () => 'messenger' };
+  f.window.WizCore = { ...(f.window.WizCore || {}), phoneSections: sections };
+  const onBar = fr => f.window.WizAppServices.menu.onBar(fr);
+  assert.equal(onBar({}), false, 'an unknown frame: no');
+  assert.equal(onBar(frame), true);
+  sections.slotId = () => 'notes'; assert.equal(onBar(frame), false, 'another app in the slot');
+  sections.slotId = () => 'messenger'; sections.on = () => false; assert.equal(onBar(frame), false, 'no phone bar (desktop)');
+});
+test('app menu: offered for the app in front, cleaned, and a pick goes back as --menu', () => {
+  const f = fixture();
   assert.equal(f.service.menu.set(MENU), true);
   assert.ok(f.events.some(e => e.type === 'wizard:app-menu'), 'the bar menu hears of it');
   const m = f.window.WizAppServices.menu.of('messenger');
@@ -149,8 +170,7 @@ test('app menu, switch on: offered for the app in front, cleaned, and a pick goe
   assert.equal(m.pick('unread'), true);
   assert.deepEqual({ ...f.posted.at(-1) }, { type: 'wizard:app:tool', version: f.posted.at(-1).version, id: '--menu', value: 'unread' });
   assert.equal(m.pick('nope'), false, 'only an item the app listed');
-  f.root.dataset.tweaks = 'wizard/other'; assert.equal(f.window.WizAppServices.menu.of('messenger'), null, 'switched off: gone at once');
-  f.root.dataset.tweaks = 'wizard/messages-filters'; assert.equal(f.service.menu.set(null), true); assert.equal(f.window.WizAppServices.menu.of('messenger'), null, 'null takes it away');
+  assert.equal(f.service.menu.set(null), true); assert.equal(f.window.WizAppServices.menu.of('messenger'), null, 'null takes it away');
   assert.throws(() => f.service.menu.set([{ id: 'bad id', label: 'x' }]));
   assert.throws(() => f.service.menu.set([{ id: 'a', label: 'x' }, { id: 'a', label: 'y' }]));
   assert.throws(() => f.service.menu.set(Array.from({ length: 81 }, (_, i) => ({ id: 'i' + i, label: 'x' }))));

@@ -1687,6 +1687,8 @@
     // One app frame (wizard-ux issue 2544, on for everyone): Wizard draws this app's only header and its
     // tabs (WizardApp.titlebar, WizardApp.tabs), so the app hides its own (its CSS reads html[data-wz-frame]).
     if (a.frame === true) root.dataset.wzFrame = ''; else delete root.dataset.wzFrame;
+    // Wizard's bar tile carries this app's own menu (WizardApp.menu, wizard-ux issue 2860): html[data-wz-bar-menu].
+    if (a.barMenu === true) root.dataset.wzBarMenu = ''; else delete root.dataset.wzBarMenu;
     if (framed) { try { syncSkinLayer(layer); } catch (e) { console.warn('WizardApp skin layer', e); } }
     currentTheme = Object.freeze({ ...a, tokens: Object.freeze({ ...a.tokens }) });
     notify(themes, currentTheme);
@@ -1984,11 +1986,15 @@
      * count?, on?, menu? }], onTab) resolves true while Wizard draws them in its one tab bar above the phone bar (the app
      * then hides its own); onTab({ id }) on a tap. null takes them away. An older Wizard resolves false. */
     tabs: Object.freeze({ set: (tabs, onTab) => { tabHandler = typeof onTab === 'function' ? onTab : null; return service?.tabs ? Promise.resolve(service.tabs.set(tabs)).then(v => v === true, () => false) : transportReady ? request('tabs.set', { tabs }).then(v => v === true, () => false) : Promise.resolve(false); } }),
-    /* The app's own menu on Wizard's bar tile (wizard-ux issue 2854, Wizard's switch wizard/messages-filters, off by
-     * default): set([{ id, label, group?, icon?, on?, count? }], onPick) hands Wizard the app's choices (up to 80; icon one
-     * of all, unread, label, network, priority, low, person, group, merged, settings); a tap on the tile that holds this
-     * app opens them, and onPick({ id }) runs on a pick. Send it again whenever the list or the chosen item changes.
-     * Resolves true while Wizard offers it; null takes it away. An older Wizard resolves false. */
+    /* The app's own menu on Wizard's bar tile (wizard-ux issue 2854, on for everyone since issue 2860):
+     * set([{ id, label, group?, icon?, img?, toggle?, on?, count? }], onPick) hands Wizard the app's choices (up to 80;
+     * icon one of all, unread, label, network, priority, low, person, group, merged, settings; img a small data:image
+     * png/jpeg/webp/svg of the item's own mark: a run of img items in one group is drawn as one sideways row of icons,
+     * their labels kept as the accessible names; toggle: a tap flips it and the menu stays open, so several can be on);
+     * a tap on the tile that holds this app opens them, and onPick({ id }) runs on a pick. Send it again whenever the
+     * list or the chosen items change. Resolves true while Wizard offers it; null takes it away. An older Wizard
+     * resolves false. While Wizard's bar tile carries this app's menu, html[data-wz-bar-menu] is set (the app can drop
+     * its own filter control there). */
     menu: Object.freeze({ set: (items, onPick) => { menuHandler = typeof onPick === 'function' ? onPick : null; return service?.menu ? Promise.resolve().then(() => service.menu.set(items)).then(v => v === true, () => false) : transportReady ? request('menu.set', { items }).then(v => v === true, () => false) : Promise.resolve(false); } }),
     /* This app's quick actions on a new chat opened over it (wizard-ux issue 2629, on for everyone):
      * setActions([{ label, prompt }]), up to 4 in order; a tap sends the prompt as the owner's

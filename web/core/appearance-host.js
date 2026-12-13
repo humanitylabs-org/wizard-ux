@@ -93,7 +93,9 @@
   // (and its tabs), so the app is told to draw none of its own (app-client.js: html[data-wz-frame]). A window shown
   // edge to edge (immersive: the shell draws no header there) gets no field, and the app keeps its own.
   const appFrame = () => window.WizAppServices?.frame?.() === true;
-  function context(f) { const t = tokens(), p = presentation(f); return { version: VERSION, revision, skin: t.skin, family: window.WosSkin?.familyOf?.(t.skin) || 'wizard', colorScheme: t.colorScheme, presentation: p, tokens: t.tokens, ...(p === 'window' && appFrame() ? { frame: true } : {}) }; }
+  // The phone bar's tile carries this app's own menu (wizard-ux issue 2860, app-services.js menuOnBar): the app is told
+  // (app-client.js: html[data-wz-bar-menu]) so it can drop its own filter control there.
+  function context(f) { const t = tokens(), p = presentation(f); return { version: VERSION, revision, skin: t.skin, family: window.WosSkin?.familyOf?.(t.skin) || 'wizard', colorScheme: t.colorScheme, presentation: p, tokens: t.tokens, ...(p === 'window' && appFrame() ? { frame: true } : {}), ...(window.WizAppServices?.menu?.onBar?.(f) === true ? { barMenu: true } : {}) }; }
 
   function send(f, force) {
     const st = frames.get(f); if (!st || !f.contentWindow) return;
