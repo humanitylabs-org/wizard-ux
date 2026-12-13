@@ -53,9 +53,17 @@ html:root:root .ch-list > .ch-tagfab { position: relative; flex: none; height: 0
 html:root:root .ch-list > .ch-tagfab > .ch-fab:not(#_):not(#_) { right: 16px; bottom: 16px; margin: 0; }
 html:root:root :is(#device, body) .ch-list:has(> .ch-tagfab) > .ch-scroll:not(#_) { padding-bottom: 84px; }
 /* 8. Sent's running count (core/chats-sent.js topTabs.running): a small lavender number after the word, the Working
- *    colour of Sent's own marks; none at 0. */
+ *    colour of Sent's own marks; none at 0. 16 px round at Default (sized in em, so Text size grows it with its digits).
+ *    The number sits optically centred in it (wizard-ux issue 2873: a plain 16 px line box left the digits about 1 px
+ *    high, since a line box centres ascent + descent and digits have no descender): where text-box works, the line is
+ *    trimmed to the digits' cap height and baseline and the padding centres exactly that. The disc sits centred on the
+ *    word's middle (vertical-align: middle) and its negative block margins keep it out of the line's height, so the word
+ *    Sent stays on Inbox's line whether a count shows or not (it used to drop about half a pixel). */
 html:root:root .ch-pbar > .ch-ppill > .ch-pbadge {
-  display: inline-block; min-width: 16px; height: 16px; margin-left: 6px; padding: 0 4px; box-sizing: border-box; border-radius: 8px;
+  display: inline-block; min-width: calc(16em / 11); height: calc(16em / 11); margin: calc(-8em / 11) 0 calc(-8em / 11) 6px; padding: 0 calc(4em / 11); box-sizing: border-box; border-radius: calc(8em / 11);
   background: color-mix(in srgb, var(--wz-accent, color(srgb 0.7216 0.6510 1.0000)) 28%, transparent); color: var(--wz-text, white);
-  font: 600 .6875rem / 1.4545 var(--wz-font-ui, inherit); font-style: normal; font-variant-numeric: tabular-nums; text-align: center; vertical-align: 1px;
+  font: 600 .6875rem / 1.4545 var(--wz-font-ui, inherit); font-style: normal; font-variant-numeric: tabular-nums; text-align: center; vertical-align: middle;
+}
+@supports (text-box: trim-both cap alphabetic) {
+  html:root:root .ch-pbar > .ch-ppill > .ch-pbadge { line-height: 1; text-box: trim-both cap alphabetic; padding-block: calc((16em / 11 - 1cap) / 2); }
 }
