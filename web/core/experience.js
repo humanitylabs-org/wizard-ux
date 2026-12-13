@@ -400,6 +400,41 @@
     })().then(v => { installedP.settled = true; return v; }, e => { installedP = null; throw e; });
     return installedP.then(list => list.map(m => ({ ...m })));
   }
+  /* A switch that shipped after this page loaded (wizard-ux issue 2858): the catalog above is this page's own release's
+   * (stamped, so the service worker answers it from its saved copy for good). A chat card naming an id this page doesn't
+   * know, Try new features, or the page shown again reads the box's current catalog (unstamped, no-store); its new
+   * switches are taken in and painted with no reload. Their code that lives in the new build comes with its update. */
+  const sought = new Map(); // id -> 'looking' | 'missing' (the box's current catalog lacks it too) | 'unreadable'
+  let freshP = null, freshAt = 0;
+  const readFresh = async url => {
+    const r = await fetch(new URL(url, document.baseURI), { cache: 'no-store', credentials: 'same-origin', signal: AbortSignal.timeout(10000) });
+    if (!r.ok) throw new Error(`Could not read ${url} (${r.status})`); return r.json();
+  };
+  function reread() {
+    freshP ||= (async () => {
+      const [next, nextCore] = await Promise.all([readFresh('tweaks/catalog.json'), readFresh('core/core-features.json').catch(() => null)]);
+      if (!next || !Array.isArray(next.tweaks) || next.tweaks.some(id => !ID.test(id))) throw new Error('This Wizard’s switches could not be read');
+      const fresh = nextCore && typeof nextCore === 'object' && !Array.isArray(nextCore) ? nextCore : null, known = new Set(switchIds());
+      if (![...next.tweaks, ...Object.keys(fresh || {})].some(id => !known.has(id))) return false;
+      await applying.catch(() => {});
+      catalog = next; if (fresh) core = fresh; installedP = null;
+      try { window.WizWebUpdate?.check?.(true); } catch (_) {} // the build that added it is here: offer its update
+      await apply(); return true;
+    })().finally(() => { freshAt = Date.now(); freshP = null; });
+    return freshP;
+  }
+  // At most once a minute unless an unknown id asks (then once per id until the page is shown again).
+  const freshen = () => freshP || (Date.now() - freshAt < 60e3 ? Promise.resolve(false) : reread().catch(() => false));
+  function seek(id) {
+    if (sought.has(id)) return sought.get(id);
+    if (!ID.test(id) || !catalog || manifests.has(id)) return '';
+    sought.set(id, 'looking');
+    // Listed but its manifest not read (a failed read is forgotten): read the switches again; else the box's catalog.
+    (switchIds().includes(id) ? apply() : freshP || reread()).then(() => true, () => false).then(ok => {
+      if (manifests.has(id)) sought.delete(id); else sought.set(id, ok && !switchIds().includes(id) ? 'missing' : 'unreadable'); changed();
+    });
+    return 'looking';
+  }
   // A new skin starts from what this device runs now (the color no longer decides tweaks).
   async function defaults() {
     const list = await installed();
@@ -518,6 +553,10 @@
         tweaks: [...manifests].filter(([id]) => shownInGroup(id)).map(([id, m]) => ({ id, name: m.name, description: m.description || '', area: typeof m.area === 'string' ? m.area : '', author: id.split('/')[0], filedBy: filedBy(m), builtin: globalIds().includes(id), layout: layoutForView(id), view: viewOf(id), setting: settingOf(id), settingGroup: settingGroupOf(id), on: groupOf(id) ? groupOn(id) : enabled(id) })).map(t => picked && choiceOf(t.id) ? { ...t, choice: choiceOf(t.id), on: picked.includes(t.id) } : t).map(t => t.view ? { ...t, shells: shellsOf(t.id), on: t.id === wornView() } : Array.isArray(manifests.get(t.id)?.shells) ? { ...t, shells: shellsOf(t.id) } : t).map(t => locked() && !t.builtin && !t.view && !t.setting ? { ...t, on: false, locked: true } : t), locked: locked(), channel });
     },
     installed, defaults, authors,
+    // A switch id this page doesn't know (issue 2858): '' known (or not a switch id), 'looking' while the box's current
+    // catalog is read, 'missing' when that catalog lacks it too, 'unreadable' when it could not be read. wos:experience
+    // fires when it settles. freshen(): the same read for Try new features, at most once a minute.
+    seek, freshen,
     // Initial shell routes must see the selected view, including overlapping refreshes.
     async whenReady() { let p; do { p = applying; await p; } while (p !== applying); },
     get desktopView() { return desktop ? sharedDesktopView() : null; },
@@ -620,4 +659,10 @@
   if (window.WosSkinHost?.personalState.ready) void apply();
   // Pick up the author's newly published tweaks on reopen, keeping the owner's offs by id.
   document.addEventListener('visibilitychange', () => { if (!document.hidden && owner && !busy) void apply(); });
+  // And the switches a newer build added (issue 2858): ids a card could not find are looked for again.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !catalog) return;
+    let again = false; for (const [id, v] of sought) if (v !== 'looking') { sought.delete(id); again = true; }
+    if (again) { freshAt = 0; changed(); } else void freshen();
+  });
 })();

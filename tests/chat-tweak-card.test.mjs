@@ -200,6 +200,34 @@ test('parity: main and routed threads (host-profile, container, restricted) get 
 });
 
 
+// A switch that shipped after the page loaded (wizard-ux issue 2858): the card asks WosExperience.seek(id) and says
+// "Loading tweak…" while the box's current catalog is read, then draws the switch; "isn't installed" only when the box
+// lacks it too. The same for main and routed threads (host-profile, container, restricted).
+test('parity: a switch that shipped after the page loaded is looked for, then drawn, in main and routed threads', () => {
+  const NEW = 'wizard/shipped-later', seen = new Map();
+  for (const [kind, [sid, agent]] of Object.entries(ROUTES)) {
+    const history = rows(`Here it is.\n\n${MARK(NEW)}\n\n${MARK('wizard/never-shipped')}`).map(r => ({ ...r, session_id: sid, ...(agent ? { agent } : {}) }));
+    const [tn] = KIT.parseRows(history);
+    assert.deepEqual([...tn.a.tweaks], [NEW, 'wizard/never-shipped'], kind);
+    const k = cardKit({ tweaks: [{ ...desktopChats, on: false }] }), asked = [];
+    const looks = { [NEW]: 'looking', 'wizard/never-shipped': 'looking' };
+    k.E.seek = id => { asked.push(id); return looks[id] ?? ''; };
+    const before = k.tweakCard(tn.a.tweaks);
+    assert.equal(before.match(/Loading tweak…/g)?.length, 2, `${kind}: both looked for first`);
+    assert.doesNotMatch(before, /isn’t installed/, `${kind}: never "not installed" while looking`);
+    assert.deepEqual(asked, [NEW, 'wizard/never-shipped'], `${kind}: asks the box`);
+    looks['wizard/never-shipped'] = 'missing'; delete looks[NEW];
+    k.setState({ tweaks: [{ ...desktopChats, on: false }, { ...desktopChats, id: NEW, name: 'Shipped later', on: false }] });
+    const after = k.tweakCard(tn.a.tweaks);
+    assert.match(after, new RegExp(`data-chat-tweak="${NEW}"[^>]*role="switch" aria-checked="false"`), `${kind}: the new switch, tappable`);
+    assert.match(after, /This tweak isn’t installed on this Wizard/, `${kind}: the box really lacks the other`);
+    looks['wizard/never-shipped'] = 'unreadable';
+    assert.match(k.tweakCard(['wizard/never-shipped']), /Can’t read this Wizard’s switches right now/, kind);
+    seen.set(kind, after);
+  }
+  assert.equal(new Set(seen.values()).size, 1, 'byte-identical card for every runtime kind');
+});
+
 // App feature switches in the card (wizard-ux issue 1560, on for everyone): `<app id>:<switch id>` rows
 // from the App Manager's one catalog (store-install/_feature-switches), flipped through its POST like the Tracker's Try it.
 const CAL = 'wizard-calendar:drag-events';
