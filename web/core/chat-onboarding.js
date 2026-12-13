@@ -414,6 +414,8 @@
   // phone step, also after onboarding, opened on the connect-another steps.
   async function openPhonePane({ another = false } = {}) {
     try {
+      // An already open pane (e.g. after its Done) is opened again, so it starts on the connect-another steps.
+      if (another) { closeDock(); try { H?.closeBeside?.(PANE_ID.phone); } catch (e) {} }
       if (!narrow() && H?.beside) { if (await H.beside(PANE_ID.phone, 'Your phone', new URL('phone/', document.baseURI).pathname + (another ? '?another=1' : ''))) return true; }
       return openPhone({ another });
     } catch (e) { log('open:error:phone-pane'); return false; }

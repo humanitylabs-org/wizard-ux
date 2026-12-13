@@ -23,12 +23,14 @@ const PHONES = [
   { name: 'anas-pixel', os: 'android', online: true, last_seen: null },
   { name: 'old-iphone', os: 'iOS', online: false, last_seen: iso(now - 3 * 3600e3) },
 ];
-const view = () => ({ step: 'phone_seen', wizard_url: 'https://wizard-5.example.ts.net/', device_name: 'wizard-5.example.ts.net', phones: PHONES,
+let phonesNow = PHONES;
+const view = () => ({ step: 'phone_seen', wizard_url: 'https://wizard-5.example.ts.net/', device_name: 'wizard-5.example.ts.net', phones: phonesNow,
   install_url: 'https://tailscale.com/download', error: null });
 
 async function runCase(browser, name) {
   const on = name.startsWith('on-'), desktop = name.endsWith('desktop');
   const entry = { name, errors: [], console: [], shots: [] };
+  phonesNow = PHONES;
   const context = await browser.newContext(desktop ? { viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' }
     : { viewport: { width: 412, height: 900 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block',
       userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' });
@@ -116,6 +118,11 @@ async function runCase(browser, name) {
     await nap(300); await shot('2-unpair');
     await sheet.locator('[data-st="device-unpair-cancel"]').click();
     await page.locator('.st-confirm[aria-labelledby="device-unpair-title"]').waitFor({ state: 'detached', timeout: 5000 });
+    // The phone is removed in Tailscale: the list keeps checking and drops it on its own.
+    phonesNow = PHONES.filter(p => p.name !== 'old-iphone');
+    v = await until(v => /anas-pixel/.test(v.text) && !/old-iphone/.test(v.text), 'a phone removed in Tailscale leaves the list', 30000);
+    phonesNow = PHONES;
+    v = await until(v => /old-iphone/.test(v.text), 'the phone is back in the list', 30000);
     // Pair another phone.
     await page.locator('[data-st="device-pair"]').click();
     if (desktop) {
@@ -126,6 +133,13 @@ async function runCase(browser, name) {
       assert.match(entry.pane.url, /\/phone\/\?another=1$/);
       assert.ok(/Connect another device/.test(entry.pane.text), entry.pane.text);
       assert.equal(await page.evaluate(() => [...document.querySelectorAll('.st-inner')].some(n => n.getClientRects().length > 0)), false, 'Settings closed once the pane is beside the chat');
+      // Done in the pane, then Pair another phone again: the open pane starts over on the connect code.
+      await frame.locator('[data-pc="flow-done"]').click();
+      await frame.locator('[data-pc-flow]').waitFor({ state: 'detached', timeout: 5000 });
+      await page.evaluate(() => window.__wux.openSettings('phones'));
+      await page.locator('[data-st="device-pair"]').filter({ visible: true }).click();
+      await page.waitForFunction(() => { const f = document.querySelector('iframe[data-own-app="wizard-phone-steps"]'); const b = f?.contentDocument?.querySelector('[data-pc-flow] .pc-qr[data-qr^="wizard://"]'); return !!b && b.dataset.drawn === b.dataset.qr; }, null, { timeout: 20000 });
+      entry.again = true;
     } else {
       v = await until(v => /Connect another device/.test(v.text) && /Connect your other device to Wizard/.test(v.text), 'the connect-another steps in place');
       entry.pane = { text: v.text.slice(0, 300) };

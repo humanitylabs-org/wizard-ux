@@ -899,8 +899,10 @@
   }
   function devicesHtml(pc) {
     const v = pc.view;
-    // The component stays while it has something to do (sign in, the first pairing, the connect-another steps).
-    let h = !pc.on || pc.connecting || v.step !== 'phone_seen' ? '<div class="st-group"><h4>Device access</h4><div class="st-pc" data-phone-connect></div></div>' : '';
+    // The component shows while it has something to do (sign in, the first pairing, the connect-another steps); under
+    // the list it stays attached but hidden, so it keeps checking and a phone removed in Tailscale leaves the list.
+    const quiet = pc.on && !pc.connecting && v.step === 'phone_seen';
+    let h = `<div class="st-group"${quiet ? ' hidden' : ''}><h4>Device access</h4><div class="st-pc" data-phone-connect></div></div>`;
     if (pc.on && !pc.connecting) {
       h += '<div class="st-group st-devices"><h4>Your phones</h4>';
       h += v.phones.length ? v.phones.map(p => `<div class="st-row wz-row static st-device" data-device-row="${esc(p.name)}"><span class="st-tx wz-main"><b>${esc(p.name)}</b><small>${esc(osName(p.os))} · ${esc(lastSeenText(p))}</small></span><button type="button" class="wz-button quiet small" data-st="device-unpair" data-device="${esc(p.name)}" aria-label="Unpair ${esc(p.name)}">Unpair</button></div>`).join('')

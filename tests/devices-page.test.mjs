@@ -65,7 +65,8 @@ test('switch on: the page is Devices, one row per phone with name, kind and last
   assert.match(html, /<b>tab<\/b><small>Android · Offline<\/small>/, 'no last-seen time from the Wizard: just Offline');
   assert.equal((html.match(/data-st="device-unpair"/g) || []).length, 3);
   assert.match(html, /data-st="device-pair"[^]*Pair another phone/);
-  assert.doesNotMatch(html, /data-phone-connect/, 'a paired Wizard shows the list, not the connect component twice');
+  assert.match(html, /<div class="st-group" hidden><h4>Device access<\/h4><div class="st-pc" data-phone-connect><\/div><\/div>/,
+    'a paired Wizard shows the list; the component stays attached (hidden) so it keeps checking');
 });
 
 test('Unpair names the phone and leads to it on the owner\'s Tailscale account; Cancel and Back close it', async () => {
@@ -96,7 +97,7 @@ test('Pair another phone on a phone (or without the pane) shows the same phone-c
     h.view.render();
     assert.equal(h.calls.pane.length, 0);
     assert.equal(h.calls.closed, 0);
-    assert.match(h.root.innerHTML, /data-phone-connect/, 'the component is back for its connect-another steps');
+    assert.match(h.root.innerHTML, /<div class="st-group"><h4>Device access<\/h4><div class="st-pc" data-phone-connect>/, 'the component shows for its connect-another steps');
     assert.doesNotMatch(h.root.innerHTML, /data-st="device-unpair"/);
   }
 });
