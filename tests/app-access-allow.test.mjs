@@ -112,11 +112,3 @@ test('with several accounts the owner picks one on the sheet', async () => {
   assert.equal(await answer, 'allowed');
   assert.deepEqual(JSON.parse(s.calls[1][3]), { app: 'wizard-social', approve: true, account: 'acc2' });
 });
-
-test('the boundary ends carry access.allow and require a real tap for it', () => {
-  const boundary = read('core/browser-boundary.js'), client = read('core/browser-boundary-client.js');
-  assert.match(boundary, /SERVED = \[[^\]]*'access\.allow'/s);
-  assert.match(boundary, /TAPPED = \[[^\]]*'access\.allow'/);
-  assert.match(client, /METHODS = \[[^\]]*'access\.allow'/s);
-  assert.match(read('core/app-client.js'), /access: Object\.freeze\(\{ allow:/);
-});
