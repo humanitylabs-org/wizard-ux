@@ -13,7 +13,8 @@
  *     onboarding finished or was set aside (WosChatOnboarding: done or paused), never over it or its docked pane:
  *     "Tap the orb to talk" (the orb), "Your apps live here" (the desktop's left app rail), "Your running chats wait
  *     here" (the Sent tab, the first time a chat is running there). A box that never had the chat onboarding (every
- *     box set up before it) never sees a tip.
+ *     box set up before it) never sees a tip. Behind the switch wizard/first-time-tips, off by default (James,
+ *     humanitylabs-org/wizard-ux#2824: no tip shows until his show-and-tell yes).
  * Pure parts (doneLine, shouldNote, nextTip) are tested in tests/first-run-touches.test.mjs. */
 (() => {
   'use strict';
@@ -21,6 +22,7 @@
   const LONG_MS = 3 * 60e3;
   const OFF_KEY = 'wos.celebrate.off';
   const TITLE_MAX = 80;
+  const TIPS_ID = 'wizard/first-time-tips';
   const PREFS = '/wizard/v1/ui-preferences', SEED = '/wizard/v1/ui-preferences/seed';
   const TIPS = [
     { id: 'orb', marker: 'tip-orb-v1', text: 'Tap the orb to talk', at: ['.aad-orbbtn', '#orb'] },
@@ -138,17 +140,18 @@
     document.body.appendChild(el); placeTip(el, n, t.side);
     tipOpen = { t, el, n };
   }
+  const tipsOn = () => { try { return String(document.documentElement.dataset.tweaks || '').split(' ').includes(TIPS_ID); } catch (_) { return false; } };
   function tick() {
     if (tipOpen) {
-      if (onboarding() !== 'over' || !tipOpen.n.isConnected) { tipOpen.el.remove(); tipOpen = null; }
+      if (!tipsOn() || onboarding() !== 'over' || !tipOpen.n.isConnected) { tipOpen.el.remove(); tipOpen = null; }
       else placeTip(tipOpen.el, tipOpen.n, tipOpen.t.side);
       return;
     }
-    if (claiming) return;
+    if (claiming || !tipsOn()) return;
     // (read again every minute: another device may have shown a tip since)
     if (!seen || Date.now() - seenAt > 60e3) { readSeen(); if (!seen) return; }
-    // (Sent's running count as drawn: core/chats-sent.js topTabs.running, its badge on the Sent pill)
-    const running = parseInt(document.querySelector('[data-pbadge="sent"]')?.textContent || '0', 10) || 0;
+    // (Sent's running chats: core/chats-sent.js topTabs.running, with or without its badge's own switch)
+    let running = 0; try { running = Number(window.WizCore?.sentRunning?.()) || 0; } catch (_) {}
     const t = nextTip({ onboarding: onboarding(), seen, visible: target, running });
     if (!t) return;
     claiming = true; seen.add(t.marker);
@@ -171,6 +174,6 @@
     setTimeout(() => setInterval(() => { try { tick(); } catch (_) {} }, 1500), 4000);
     addEventListener('keydown', e => { if (e.key === 'Escape' && tipOpen) { tipOpen.el.remove(); tipOpen = null; } });
   }
-  window.WosFirstRun = Object.freeze({ doneLine, shouldNote, nextTip, TIPS, LONG_MS, _noteDone: noteDone });
+  window.WosFirstRun = Object.freeze({ doneLine, shouldNote, nextTip, TIPS, TIPS_ID, LONG_MS, _noteDone: noteDone });
   if (document.readyState === 'loading') addEventListener('DOMContentLoaded', start, { once: true }); else start();
 })();

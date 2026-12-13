@@ -1,5 +1,7 @@
 'use strict';
 // First-run touches (core/first-run-touches.js, Sent's running badge in core/chats-sent.js), team feedback 11 Dec 2026,
+// each behind its own off-by-default switch (wizard/first-time-tips, wizard/sent-running-count; wizard-ux#2824): off,
+// neither shows;
 // on the real desktop shell after the chat onboarding is over: the tips one at a time (orb, app rail, Sent once a chat
 // runs), each written once to ui-preferences; the Sent badge counting running chats live and hiding at 0; a run seen
 // going for 3+ minutes ending with the done note (Playwright's clock moves time on); no hourly limit.
@@ -23,6 +25,7 @@ const { MODEL_OPTIONS } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://first-run.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'first-run-evidence');
+const SWITCHES = ['wizard/sent-running-count', 'wizard/first-time-tips'];
 const CASES = (process.env.QA_CASES || 'serving,off,macrelay').split(',');
 const BOUNDARY = process.env.QA_BOUNDARY !== '0';
 const TOKEN = 'a'.repeat(64);
@@ -43,6 +46,8 @@ async function run(browser, mode = 'one') {
   };
   const phoneView = () => ({ step: 'serving', wizard_url: 'https://wizard-5.example', phones: [] });
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
+  // Both pieces are off by default (James, humanitylabs-org/wizard-ux#2824): every mode but 'off' turns their switches on.
+  if (mode !== 'off') await context.addInitScript(ids => localStorage.setItem('wos.skin-tweaks.v1', JSON.stringify({ version: 1, preset: 'none', off: {}, mix: Object.fromEntries(ids.map(id => [id, true])) })), SWITCHES);
   const page = await context.newPage();
   await page.clock.install({ time: now });
   try {
@@ -113,8 +118,18 @@ async function run(browser, mode = 'one') {
     }
     await page.goto(origin + prefix);
     await page.waitForFunction(() => !!window.__wux && document.documentElement.dataset.shell === 'desktop', null, { timeout: 30000 });
-    // 1. Sent's badge: one chat running
     const badge = () => page.evaluate(() => document.querySelector('[data-pbadge="sent"]')?.textContent || '');
+    if (mode === 'off') {
+      // Switches off (the default): a running chat, the onboarding over, 30 s on: no count on Sent, no tip, nothing claimed.
+      await wait(() => page.evaluate(() => !!document.querySelector('[data-chpill="sent"]')), 'Sent tab');
+      await page.clock.runFor(30000); await nap(500);
+      assert.equal(await badge(), '', 'no running count on Sent');
+      assert.equal(await page.evaluate(() => document.querySelector('[data-chpill="sent"]').textContent), 'Sent');
+      assert.equal(await tipNow(), '', 'no tip');
+      assert.deepEqual(box.seeds, [], 'no tip claimed on the box');
+      await shot('off'); return entry;
+    }
+    // 1. Sent's badge: one chat running
     assert.equal(await wait(badge, 'Sent badge 1'), '1');
     // 2. tips, in order, one at a time
     assert.equal(await wait(tipNow, 'first tip'), 'orb'); await nap(300); await shot('1-tip-orb');
@@ -155,7 +170,7 @@ async function run(browser, mode = 'one') {
 (async () => {
   const browser = await chromium.launch({ ...(process.env.QA_CHROMIUM ? { executablePath: process.env.QA_CHROMIUM } : {}) });
   let code = 0;
-  for (const mode of ['one', 'two']) {
+  for (const mode of ['off', 'one', 'two']) {
     try { const e = await run(browser, mode); console.log('PASS', mode, JSON.stringify(e)); } catch (e) { code = 1; console.log('FAIL', mode, e.message.slice(0, 1500)); }
   }
   await browser.close(); process.exit(code);

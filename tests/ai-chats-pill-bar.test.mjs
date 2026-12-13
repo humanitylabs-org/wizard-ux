@@ -47,10 +47,18 @@ test('on, the phone: Inbox and Sent as plain words in one bar, the view in front
     assert.match(html, /^<div class="ch-pdock" data-morph-key="pdock"><nav class="ch-pbar" role="tablist" aria-label="AI Chats lists"/);
     assert.deepEqual(pills(html), [['inbox', v === 'inbox', 'Inbox'], ['sent', v === 'sent', 'Sent']], v);
     assert.doesNotMatch(html, /<svg|<img/, 'words only: no icons');
-    // the one count: Sent's running chats (Jan, 11 Dec 2026), here the fixture's one working chat; none on Inbox
+    // Sent's running count is off by default (switch wizard/sent-running-count, humanitylabs-org/wizard-ux#2824)
+    assert.doesNotMatch(html, /data-pbadge|aria-label="Sent,/, 'no count with its switch off');
+  }
+  // On: the one count, Sent's running chats (Jan, 11 Dec 2026), here the fixture's one working chat; none on Inbox
+  const on = part({ tweaks: 'wizard/sent-running-count' });
+  for (const v of ['inbox', 'sent']) {
+    const html = on.p.topTabs.pills(v);
+    assert.deepEqual(pills(html), [['inbox', v === 'inbox', 'Inbox'], ['sent', v === 'sent', 'Sent']], v);
     assert.match(html, /data-chpill="sent"[^>]* aria-label="Sent, 1 running">Sent<i class="ch-pbadge" data-pbadge="sent" aria-hidden="true">1<\/i>/);
     assert.doesNotMatch(html, /data-pbadge="inbox"/);
   }
+  assert.equal(f.p.topTabs.running(), 1, 'counted either way: the first-time tips read it (WizCore.sentRunning)');
   assert.equal(f.p.topTabs.pills('tags'), '', 'a tag or an agent feed has no bar');
 });
 
