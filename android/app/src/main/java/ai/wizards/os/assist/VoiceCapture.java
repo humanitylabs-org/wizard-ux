@@ -283,7 +283,7 @@ final class VoiceCapture {
             return;
         }
         loan = l; takeId = take; meetingEvent = l.borrowed ? l.eventId : "";
-        boolean shared = l.borrowed && ai.wizards.os.mizel.MeetingRecorderService.lentStream(l.eventId);
+        boolean shared = l.shared;
         if (l.borrowed) Log.i(TAG, (shared ? "meeting keeps recording, sharing its stream for " : "meeting paused for ") + l.eventId);
         try {
             CaptureJournal.get(app); // Adopt legacy files before creating this take's file.
@@ -292,25 +292,23 @@ final class VoiceCapture {
             final File file = recording;
             ai.wizards.os.audio.PcmTee.Writer w = shared ? ai.wizards.os.audio.PcmTee.claim(file) : null;
             if (w != null) {
-                tee = w;
+                tee = w; // the meeting's own stream: no second microphone (wizard-ux#2883)
                 w.onLost(() -> main.post(() -> { if (tee == w) send("meeting-stopped"); }));
-                CaptureJournal.get(app).register(takeId, "side", "note", recording, System.currentTimeMillis());
             } else {
-            // The phone's mic, never a Bluetooth speaker's: MicRoute refuses a take Android puts elsewhere.
-            MediaRecorder r = ai.wizards.os.audio.MicRoute.start(app,
-                    () -> Build.VERSION.SDK_INT >= 31 ? new MediaRecorder(app) : new MediaRecorder(),
-                    (m, src) -> {
-                        m.setAudioSource(src);
-                        m.setOutputFormat(MediaRecorder.OutputFormat.AAC_ADTS);
-                        m.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
-                        m.setAudioChannels(1);
-                        m.setAudioSamplingRate(32000);
-                        m.setAudioEncodingBitRate(64000);
-                        m.setOutputFile(file.getAbsolutePath());
-                    });
-            recorder = r;
-            CaptureJournal.get(app).register(takeId, "side", "note", recording, System.currentTimeMillis());
+                // The phone's mic, never a Bluetooth speaker's: MicRoute refuses a take Android puts elsewhere.
+                recorder = ai.wizards.os.audio.MicRoute.start(app,
+                        () -> Build.VERSION.SDK_INT >= 31 ? new MediaRecorder(app) : new MediaRecorder(),
+                        (m, src) -> {
+                            m.setAudioSource(src);
+                            m.setOutputFormat(MediaRecorder.OutputFormat.AAC_ADTS);
+                            m.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
+                            m.setAudioChannels(1);
+                            m.setAudioSamplingRate(32000);
+                            m.setAudioEncodingBitRate(64000);
+                            m.setOutputFile(file.getAbsolutePath());
+                        });
             }
+            CaptureJournal.get(app).register(takeId, "side", "note", recording, System.currentTimeMillis());
         } catch (Exception e) {
             dropRecorder();
             if (qa == null) {

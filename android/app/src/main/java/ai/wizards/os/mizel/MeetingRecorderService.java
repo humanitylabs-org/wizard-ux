@@ -382,7 +382,7 @@ public class MeetingRecorderService extends Service {
         MizelStore s = MizelHub.store(c);
         synchronized (s) {
             if (!MizelUpdatePolicy.pending(s.snapshot(id))) return;
-            s.requestStop(id, MizelPolicy.stopWhy(MizelPolicy.REASON_USER, source), System.currentTimeMillis());
+            s.requestStop(id, MizelPolicy.userStop(source), System.currentTimeMillis());
         }
         Log.i(TAG, "stop " + id + " while paused for an update (source=" + source + ")");
         c.getSystemService(NotificationManager.class).cancel(N_UPDATE_PAUSED);
@@ -575,7 +575,7 @@ public class MeetingRecorderService extends Service {
             case ACTION_STOP: {
                 String r = intent.getStringExtra(EXTRA_REASON);
                 // No reason: the notification's own Stop button (the only sender without one).
-                stop(r == null ? MizelPolicy.stopWhy(MizelPolicy.REASON_USER, MizelPolicy.SOURCE_NOTIFICATION) : r, req);
+                stop(r == null ? MizelPolicy.notificationStop() : r, req);
                 break;
             }
             default: MizelHub.done(req, MizelProtocol.E_BAD_REQUEST);

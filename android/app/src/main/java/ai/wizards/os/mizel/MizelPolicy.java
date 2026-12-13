@@ -48,8 +48,7 @@ public final class MizelPolicy {
      * Where a stop came from (wizard-ux#2883), sent next to the reason so Recorder's log says why a meeting ended:
      * the notification's Stop, Recorder's Stop button, Recorder being closed, or an older page that names none.
      */
-    public static final String SOURCE_NOTIFICATION = "notification", SOURCE_USER_BUTTON = "user_button",
-            SOURCE_APP_CLOSED = "app_closed", SOURCE_PAGE = "page";
+    public static final String SOURCE_NOTIFICATION = "notification"; // the page sends "user_button", "app_closed"
     private static final Pattern SOURCE = Pattern.compile("[a-z_]{1,32}");
 
     /** A page-supplied source, or null when it is missing or not a plain word. */
@@ -60,6 +59,12 @@ public final class MizelPolicy {
         String src = cleanSource(source);
         return src == null ? reason : reason + ":" + src;
     }
+
+    /** An owner's stop from {@code source} (a control's word, or null). */
+    public static String userStop(String source) { return stopWhy(REASON_USER, source); }
+
+    /** The notification's own Stop button. */
+    public static String notificationStop() { return userStop(SOURCE_NOTIFICATION); }
 
     /**
      * {"final_seq":{"me":N},"reason":"…","source":"…"}; N is -1 when nothing was recorded. The reason stays one

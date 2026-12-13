@@ -34,6 +34,7 @@ public final class MeetingLoans {
                 return r != null && !"null".equals(r) && MeetingRecorderService.permitsBorrow(eventId);
             }
             @Override public boolean bind(String eventId, String takeId) { return MeetingRecorderService.bindBorrow(eventId, takeId); }
+            @Override public boolean shares(String eventId) { return MeetingRecorderService.lentStream(eventId); }
             @Override public String end(String eventId, String outcome) {
                 String r = MeetingRecorderService.endBorrow(eventId, outcome);
                 try { return r == null || "null".equals(r) ? null : new JSONObject(r).optString("status", null); }
@@ -58,7 +59,7 @@ public final class MeetingLoans {
         if (l != null && l.borrowed) {
             Log.i(TAG, "meeting loan " + l.eventId + " to " + source + " (" + kind + ") take=" + takeId + " meeting=" + l.meetingId);
             note(c, l.eventId, obj("source", source, "kind", kind, "target", target == null ? "" : target,
-                    "event", "paused", "voiceTakeId", takeId, "meetingKeptRecording", MeetingRecorderService.lentStream(l.eventId)));
+                    "event", "paused", "voiceTakeId", takeId, "meetingKeptRecording", l.shared));
         }
         return l;
     }
