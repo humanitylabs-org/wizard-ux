@@ -1660,10 +1660,12 @@
   async function pdfPages(stage, want, blob) {
     const live = () => V.items[V.i] === want && viewer.isOpen();
     if (!pdfPagesOk()) { stage.innerHTML = fileCard(want, 'Download it to open it in a PDF app.'); return; }
-    let doc = null;
+    let doc = null, task = null;
     try {
       const lib = await loadPdfjs();
-      doc = await lib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false }).promise;
+      // cMapUrl: the Adobe character maps PDFs with CJK text encodings need (vendor/pdfjs/cmaps, read only by such PDFs).
+      task = lib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false, cMapUrl: pdfjsURL('../cmaps/'), cMapPacked: true });
+      doc = await task.promise;
       if (!live()) return void doc.destroy();
       const list = [];
       for (let n = 1; n <= doc.numPages; n++) { const page = await doc.getPage(n), vp = page.getViewport({ scale: 1 }); list.push({ page, w: vp.width, h: vp.height }); }
@@ -1683,7 +1685,7 @@
       pdfGestures(P);
       V.s = 1; zoomBar();
     } catch (e) {
-      try { doc?.destroy(); } catch (_) {}
+      try { (doc || task)?.destroy(); } catch (_) {} // a PDF that never opened still holds its loading task and worker
       if (live()) stage.innerHTML = fileCard(want, e?.name === 'PasswordException' ? 'This PDF is locked with a password. Download it to open it.' : 'Can’t preview this PDF here. Download it to open it.');
     }
   }

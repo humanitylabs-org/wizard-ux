@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { pathToFileURL, fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { createDocument } from './fixtures/mini-dom.mjs';
 
@@ -21,8 +21,8 @@ writeFileSync(join(root, 'vendor/pdfjs/build/pdf.min.mjs'), `
 export const GlobalWorkerOptions = {};
 export const calls = [];
 export function getDocument(o) {
-  calls.push(['open', o.isEvalSupported, o.data.length]);
-  if (globalThis.__pdfLocked) return { promise: Promise.reject(Object.assign(new Error('locked'), { name: 'PasswordException' })) };
+  calls.push(['open', o.isEvalSupported, o.data.length, o.cMapUrl, o.cMapPacked]);
+  if (globalThis.__pdfLocked) return { promise: Promise.reject(Object.assign(new Error('locked'), { name: 'PasswordException' })), destroy() { calls.push(['destroy task']); } };
   const page = n => ({ getViewport: ({ scale }) => ({ width: 600 * scale, height: (n === 2 ? 400 : 800) * scale }),
     render: ({ viewport }) => { calls.push(['draw', n, Math.round(viewport.width)]); return { promise: Promise.resolve(), cancel() { calls.push(['cancel', n]); } }; } });
   return { promise: Promise.resolve({ numPages: 3, getPage: async n => page(n), destroy() { calls.push(['destroy']); } }) };
@@ -61,6 +61,8 @@ test('a phone with no PDF reader shows the PDF\'s pages in the viewer, not a dow
   assert.equal(pages.length, 3, 'one place per page, in order');
   assert.deepEqual(pages.map(p => p.style.aspectRatio), ['600 / 800', '600 / 400', '600 / 800'], 'each keeps its own shape before it is drawn');
   assert.equal(fake.calls[0][0], 'open'); assert.equal(fake.calls[0][1], false, 'PDF.js never evaluates code from the file (CSP has no unsafe-eval)');
+  assert.equal(fake.calls[0][3], new URL('../vendor/pdfjs/cmaps/', kitURL).href, 'CJK text finds the vendored character maps');
+  assert.equal(fake.calls[0][4], true);
   assert.equal(w.document.querySelector('.mv-zoom').hidden, false, 'the − / % / + zoom buttons show');
   assert.equal(w.observers.at(-1).o.rootMargin, '100% 0px', 'pages a screen away are drawn ahead');
   // only pages near the screen are drawn, at the screen's width × pixel ratio
@@ -101,10 +103,11 @@ test('a desktop browser with its own PDF reader keeps it; with nothing to draw w
   const old = world({ observer: false }); old.V.open([pdf]); await tick();
   assert.equal(old.stage().querySelector('.mv-dl')?.textContent, '⤓ Download', 'an old WebView without IntersectionObserver gets the card and Download');
   old.V.close();
-  globalThis.__pdfLocked = true;
+  globalThis.__pdfLocked = true; fake.calls.length = 0;
   const locked = world(); locked.V.open([pdf]); await tick();
   globalThis.__pdfLocked = false;
   assert.match(locked.stage().textContent, /locked with a password/, 'a locked PDF says why it can\'t show');
+  assert.deepEqual(fake.calls.at(-1), ['destroy task'], 'a PDF that never opened gives back its loading task and worker');
   assert.equal(locked.stage().querySelector('.mv-dl')?.dataset.mv, 'save');
   locked.V.close();
 });
@@ -121,18 +124,41 @@ test('an image sent as a file opens as the picture, not a file card', async () =
   z.V.close();
 });
 
-test('the vendored PDF.js opens a real PDF in Node', async () => {
-  const lib = await import(new URL('../web/vendor/pdfjs/build/pdf.min.mjs', import.meta.url).href);
-  lib.GlobalWorkerOptions.workerSrc = new URL('../web/vendor/pdfjs/build/pdf.worker.min.mjs', import.meta.url).href;
-  const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] >>'];
+// A tiny PDF from objects (xref offsets computed), for the real PDF.js below.
+function pdfBytes(objs) {
   let body = '%PDF-1.4\n'; const offs = [];
   objs.forEach((o, i) => { offs.push(body.length); body += `${i + 1} 0 obj\n${o}\nendobj\n`; });
   const x = body.length;
   body += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offs.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF\n`;
-  const doc = await lib.getDocument({ data: new TextEncoder().encode(body), isEvalSupported: false, verbosity: 0 }).promise;
+  return new TextEncoder().encode(body);
+}
+test('the vendored PDF.js opens a real PDF in Node', async () => {
+  const lib = await import(new URL('../web/vendor/pdfjs/build/pdf.min.mjs', import.meta.url).href);
+  lib.GlobalWorkerOptions.workerSrc = new URL('../web/vendor/pdfjs/build/pdf.worker.min.mjs', import.meta.url).href;
+  const doc = await lib.getDocument({ data: pdfBytes(['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] >>']), isEvalSupported: false, verbosity: 0 }).promise;
   assert.equal(doc.numPages, 2);
   const vp = (await doc.getPage(2)).getViewport({ scale: 1 });
   assert.deepEqual([vp.width, vp.height], [842, 595], 'a landscape page keeps its shape');
   await doc.destroy();
+});
+
+test('Chinese text in a PDF (a GB-EUC-H font the PDF does not carry) reads only with the vendored character maps', async () => {
+  const lib = await import(new URL('../web/vendor/pdfjs/build/pdf.min.mjs', import.meta.url).href);
+  lib.GlobalWorkerOptions.workerSrc = new URL('../web/vendor/pdfjs/build/pdf.worker.min.mjs', import.meta.url).href;
+  const text = 'BT /F1 24 Tf 72 700 Td <C4E3BAC3> Tj ET';
+  const data = () => pdfBytes(['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
+    `<< /Length ${text.length} >>\nstream\n${text}\nendstream`,
+    '<< /Type /Font /Subtype /Type0 /BaseFont /STSong-Light /Encoding /GB-EUC-H /DescendantFonts [6 0 R] >>',
+    '<< /Type /Font /Subtype /CIDFontType0 /BaseFont /STSong-Light /CIDSystemInfo << /Registry (Adobe) /Ordering (GB1) /Supplement 2 >> /FontDescriptor 7 0 R >>',
+    '<< /Type /FontDescriptor /FontName /STSong-Light /Flags 6 /FontBBox [0 -200 1000 900] /ItalicAngle 0 /Ascent 880 /Descent -120 /CapHeight 880 /StemV 93 >>']);
+  const words = async opts => {
+    const doc = await lib.getDocument({ data: data(), isEvalSupported: false, verbosity: 0, ...opts }).promise;
+    const items = (await (await doc.getPage(1)).getTextContent()).items; await doc.destroy();
+    return items.map(i => i.str).join('');
+  };
+  assert.equal(await words({}), '', 'without the maps the words are lost');
+  // the viewer's cMapUrl (vendor/pdfjs/cmaps/ beside build/); Node's PDF.js reads it as a path
+  assert.equal(await words({ cMapUrl: fileURLToPath(new URL('../web/vendor/pdfjs/cmaps/', import.meta.url)), cMapPacked: true }), '你好');
 });

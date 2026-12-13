@@ -6,8 +6,18 @@
   "integrity": "sha512-/Y3fcFrXEAsMjJXeL9J8+ZG9U01LbuWaYypvDW2ycW1jL269L3js3DVBjDJ0Up9Np1uqDXsDrRihHANhZOlwdQ==",
   "why": "The media viewer draws PDFs where the browser has no PDF reader (Android's WebView and Chrome): wizard-messenger issue 768.",
   "files": {
-    "build/pdf.min.mjs": { "from": "package/legacy/build/pdf.min.mjs", "sha256": "44ec6f011027ee77791386b66c14876a5fc29e20bf0433c07c6726fff7212b72" },
-    "build/pdf.worker.min.mjs": { "from": "package/legacy/build/pdf.worker.min.mjs", "sha256": "bd88805178a26c729db8c0107a5b630cb900ec070f4d8c7529a3e45530afd41d" }
+    "build/pdf.min.mjs": {
+      "from": "package/legacy/build/pdf.min.mjs",
+      "sha256": "44ec6f011027ee77791386b66c14876a5fc29e20bf0433c07c6726fff7212b72"
+    },
+    "build/pdf.worker.min.mjs": {
+      "from": "package/legacy/build/pdf.worker.min.mjs",
+      "sha256": "bd88805178a26c729db8c0107a5b630cb900ec070f4d8c7529a3e45530afd41d"
+    },
+    "cmaps/*.bcmap": {
+      "from": "package/cmaps/ (all 169 files and LICENSE, Adobe, BSD-3-Clause)",
+      "why": "character maps for PDFs whose text uses predefined CJK encodings (getDocument cMapUrl)"
+    }
   },
-  "update": "npm pack pdfjs-dist@<version>, copy the two files above unchanged, update version, tarball, integrity and sha256 here"
+  "update": "npm pack pdfjs-dist@<version>, copy the files above unchanged (cmaps/ whole), update version, tarball, integrity and sha256 here"
 }
