@@ -95,6 +95,10 @@
       body: `Your ${P || 'AI'} plan has ended or needs payment, so Retry on ${P || 'the same provider'} will fail again until it’s renewed. Choose another model, or renew the plan and tap Retry.` }),
     provider_quota: P => ({ line: `${P || 'The AI provider'} usage limit reached`, modelFirst: true,
       body: `You’ve used up your ${P || 'AI'} limit for now, so Retry on ${P || 'the same provider'} will fail until it resets. Choose another model, or tap Retry later.` }),
+    // Issue humanitylabs-org/wizard-agent-service#942: the provider's safety filter refused the message. The same
+    // message on the same model is refused again every time, so another model is the main way out.
+    provider_refusal: (P, who) => ({ line: `${P ? `${P}’s` : 'The AI provider’s'} safety filter blocked this message`, modelFirst: true,
+      body: `It never reached ${who || 'your agent'}. Retry on the same model will be refused again: choose another model, or reword it and send it again.` }),
     network: P => ({ line: `Couldn’t reach ${P || 'the AI provider'}: network problem`,
       body: `The connection to ${P || 'the AI provider'} failed. Your account is fine. Retry usually works.` }),
     unknown: P => ({ line: `${P || 'The AI provider'} couldn’t answer`,
@@ -105,6 +109,14 @@
   const EXTRA_USAGE = /\bout of extra usage\b/i;
   const extraUsage = P => ({ line: `${P || 'Claude'} extra usage used up`, modelFirst: true,
     body: `This model ran on extra usage billed beyond your ${P || 'Claude'} plan, and that credit is used up, so Retry will fail again. Choose another model (your ${P || 'Claude'} subscription models still work), or add extra usage and tap Retry.` });
+  // The thread's agent by name ("it never reached Archimedes"): a routed agent's label, else the main agent's name.
+  function agentLabel(s) {
+    try {
+      const id = String(window.WizLive?.ownerOf?.(s) || s?.agent || '');
+      const rec = id ? window.WosAgents?.get?.(id) : null;
+      return String((rec && rec.label) || (!id && window.WizConfig?.agent?.()) || '').trim();
+    } catch (_) { return ''; }
+  }
   function runError(s) {
     if (!s || reconnect(s) || !['failed', 'interrupted'].includes(s.status)) return null;
     const e = s.runError, make = e && REASONS[e.code];
@@ -112,7 +124,7 @@
     // Issue 1799: a sign-in failure whose subscription reads signed in again is a plain failed send (Retry).
     if (e.code === 'provider_auth' && (s.reconnect || window.WosUsage?.signedIn?.({ Claude: 'claude', ChatGPT: 'chatgpt' }[providerName(e.provider || s.provider)]) === true)) return null;
     const P = providerName(e.provider || s.provider);
-    return { code: e.code, message: e.message || '', ...(EXTRA_USAGE.test(e.message || '') ? extraUsage(P) : make(P)) };
+    return { code: e.code, message: e.message || '', ...(EXTRA_USAGE.test(e.message || '') ? extraUsage(P) : make(P, agentLabel(s))) };
   }
   /* Smart inbox (wizard-ux issue 1883, switch wizard/smart-inbox): a failed thread in Inbox says why in one line, the
    * named reason when the box gives one, else that it didn't finish. Null with the switch off or for any other thread. */

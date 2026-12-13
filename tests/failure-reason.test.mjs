@@ -56,6 +56,30 @@ test('expired subscription: plain reason, Choose another model before Retry', ()
   assert.match(M.runError(failed('provider_quota', { runError: { code: 'provider_quota', provider: 'claude-subscription' } })).line, /^Claude usage limit reached$/);
 });
 
+// wizard-agent-service#942: a safety-filter refusal is refused again on the same model, so it says so plainly in the
+// thread (in place of Hermes' generic row) and offers another model first.
+test('safety-filter refusal: names the filter and the agent, Choose another model before Retry', () => {
+  const M = models();
+  const s = failed('provider_refusal', { model: 'claude-opus-4-6', provider: 'anthropic',
+    runError: { code: 'provider_refusal', provider: 'anthropic', message: 'Cyber safeguards flagged this message.' } });
+  assert.equal(M.runError(s).line, 'Claude’s safety filter blocked this message');
+  const html = M.failureHtml({ s, busy: '', canRetry: true });
+  assert.match(html, /data-chreason="provider_refusal"/);
+  assert.match(html, /class="ch-fail reason model-first"/);
+  assert.match(html, /It never reached your agent\. Retry on the same model will be refused again/);
+  assert.match(html, /Cyber safeguards flagged this message\./);
+  assert.deepEqual(buttons(html), ['Choose another model', 'Retry', 'Dismiss']);
+  // Named after the thread's agent when the shell knows it.
+  const named = () => { const window = { WosAgents: { lock: () => '', get: id => id === 'scout' ? { id, label: 'Scout' } : null }, WizConfig: { agent: () => 'Archimedes' } };
+    const document = { documentElement: { dataset: { tweaks: '' } } };
+    vm.runInContext(read('web/core/chat-models.js'), modelContext({ window, document, localStorage: { getItem: () => null, setItem() {} }, fetch: async () => ({}), console }));
+    return window.WosModels; };
+  assert.match(named().runError(s).body, /never reached Archimedes\./);
+  assert.match(named().runError({ ...s, agent: 'scout' }).body, /never reached Scout\./);
+  // The shell keeps the new code from the box.
+  assert.equal(runErrorOf()({ code: 'provider_refusal', provider: 'anthropic', message: 'x' }).code, 'provider_refusal');
+});
+
 test('network failure: says the account is fine, Retry first', () => {
   const M = models();
   const html = M.failureHtml({ s: failed('network'), busy: '', canRetry: true });
