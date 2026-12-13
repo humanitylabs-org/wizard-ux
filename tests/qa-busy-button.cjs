@@ -7,7 +7,7 @@
  * QA_STAGE=baseline (expects the kit without the busy state, for a Before shot). */
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), { spawn } = require('node:child_process');
-const pw = require(process.env.QA_PLAYWRIGHT || 'playwright');
+const pw = require('../tools/qa-playwright.cjs');
 const PORT = Number(process.env.QA_PORT || 28790 + Math.floor(Math.random() * 100));
 const base = `http://127.0.0.1:${PORT}`;
 const shots = process.env.QA_SHOTS ? path.resolve(process.env.QA_SHOTS) : '';
