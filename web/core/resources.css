@@ -43,19 +43,60 @@
 .rs-backdrop{position:absolute;inset:0;z-index:119}
 body>.rs-backdrop{position:fixed}
 .rs-sheet{position:absolute;z-index:120;inset:calc(var(--safe-t) + 12px) 10px calc(var(--dock-h) + var(--safe-b) + 12px);display:flex;flex-direction:column;overflow:hidden}
-.rs-detail-head{display:flex;align-items:center;gap:12px;padding:14px 14px 8px;flex-shrink:0}
-.rs-detail-head h2{font-size:18px;margin:0;flex:1;font-weight:650}
-.rs-detail-head button{width:40px;height:40px;display:grid;place-items:center;background:var(--glass);border:1px solid var(--line);border-radius:13px;color:var(--wz-text,var(--ink));font-size:24px}
-.rs-tabs{display:flex;gap:6px;padding:4px 18px 16px;border-bottom:1px solid var(--line);flex-shrink:0}
-.rs-tabs button{flex:1;border-radius:12px;padding:10px;border:1px solid transparent;background:transparent;color:var(--wz-text-secondary,var(--ink-2));font-size:13px}
-.rs-tabs .selected{border-color:var(--line-2);background:var(--wz-accent-soft,var(--glass));color:var(--violet-2)}
-.rs-detail-body{padding:20px 18px;overflow:auto;min-height:0;flex:1;overscroll-behavior:contain}
+/* Resources looks like the AI chats tile menu (humanitylabs-org/wizard-ux#2863, Robert approved; shipped for everyone
+ * 13 Dec 2026): the panel, header, tabs and AI accounts rows take the folder menu's look (phone-sections.css .ap-panel),
+ * on the phone and the desktop, from the active skin's tokens. Devices and Health keep their content. */
+.rs-sheet.rs-menu {
+  --rm-ink: var(--wz-text, var(--ink)); --rm-ink-2: var(--wz-text-secondary, var(--ink-2)); --rm-ink-3: var(--wz-text-muted, var(--ink-3));
+  --rm-line: var(--wz-border, var(--line-2)); --rm-rule: color-mix(in srgb, var(--rm-line) 60%, transparent);
+  --rm-accent: var(--wz-accent, var(--violet-2)); --rm-hover: color-mix(in srgb, var(--rm-ink) 8%, transparent);
+  border: 1px solid var(--rm-line); border-radius: 18px; color: var(--rm-ink); font-family: var(--wz-font-ui, var(--font, system-ui, sans-serif));
+  background-color: var(--bg); background-image: linear-gradient(var(--wz-panel, var(--wz-base, var(--bg))), var(--wz-panel, var(--wz-base, var(--bg))));
+  box-shadow: 0 18px 44px -12px color-mix(in srgb, black 55%, transparent); -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.rs-detail-head { display: flex; align-items: center; gap: 4px; min-height: 60px; padding: 8px 8px 2px; box-sizing: border-box; flex-shrink: 0; }
+.rs-detail-head button {
+  flex: none; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; margin: 0; border: 0; border-radius: 12px;
+  background: none; box-shadow: none; color: var(--rm-ink); font-size: 0; line-height: 0; -webkit-tap-highlight-color: transparent;
+}
+.rs-detail-head [data-res-refresh] { color: var(--rm-ink-2); }
+.rs-detail-head button svg { display: block; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.rs-detail-head button:active { background: var(--rm-hover); }
+.rs-sheet :is(.rs-detail-head, .rs-tabs, .st-usage h4) button:focus-visible { outline: 2px solid var(--rm-accent); outline-offset: -2px; }
+.rs-detail-head h2 { flex: 1; min-width: 0; margin: 0 0 0 2px; padding: 0; color: var(--rm-ink); font: 600 1.0625rem/1.2 var(--wz-font-ui, var(--font, system-ui, sans-serif)); letter-spacing: 0; text-box: trim-both cap alphabetic; }
+.rs-tabs { display: flex; gap: 4px; padding: 6px 10px 10px; border-bottom: 1px solid var(--rm-rule); flex-shrink: 0; }
+.rs-tabs button {
+  flex: 1 1 0; min-width: 0; min-height: 40px; display: grid; place-items: center; padding: 0 6px; margin: 0; border: 0; border-radius: 12px;
+  background: none; box-shadow: none; color: var(--rm-ink-2); font: 500 .875rem/1.2 var(--wz-font-ui, var(--font, system-ui, sans-serif)); letter-spacing: 0; -webkit-tap-highlight-color: transparent;
+}
+.rs-tabs button > span { display: block; max-width: 100%; overflow: visible; white-space: nowrap; text-align: center; text-box: trim-both cap alphabetic; }
+.rs-tabs button:active { background: var(--rm-hover); }
+.rs-tabs .selected { background: color-mix(in srgb, var(--rm-accent) 16%, transparent); color: var(--rm-accent); font-weight: 600; }
+.rs-detail-body{padding:6px 14px 18px;overflow:auto;min-height:0;flex:1;overscroll-behavior:contain}
 .rs-detail-body .st-group{margin:0;padding:0;background:transparent;border:0}
-.rs-sheet .us-row{display:block}
-.rs-sheet .us-t b{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.45;font-size:13px}
-.rs-sheet .us-p{white-space:nowrap;flex-shrink:0;color:var(--wz-text,var(--ink))}
-.rs-sheet .us-bar{margin:9px 0 7px}
-.rs-sheet .us-r{display:block;line-height:1.5}
+.rs-sheet .st-usage h4 { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; padding: 0 0 0 4px; color: var(--rm-ink-3); font: 600 .78125rem/1.3 var(--wz-font-ui, var(--font, system-ui, sans-serif)); letter-spacing: 0; text-transform: none; }
+.rs-sheet .st-usage h4 .st-mini { flex: none; width: 44px; height: 44px; margin: 0 -10px 0 auto; padding: 0; display: grid; place-items: center; border: 0; border-radius: 12px; background: none; color: var(--rm-ink-2); font: 400 1.125rem/1 var(--wz-font-ui, var(--font, system-ui, sans-serif)); }
+.rs-sheet .st-usage h4 .st-mini:active { background: var(--rm-hover); }
+.rs-sheet .us-row { display: block; margin: 0; padding: 12px 4px; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.rs-sheet .us-row + .us-row { border-top: 1px solid var(--rm-rule); }
+.rs-sheet .us-t { display: flex; align-items: baseline; gap: 12px; }
+.rs-sheet .us-t b { flex: 1; min-width: 0; color: var(--rm-ink); font: 500 .875rem/1.35 var(--wz-font-ui, var(--font, system-ui, sans-serif)); white-space: normal; overflow: visible; overflow-wrap: anywhere; text-overflow: clip; }
+.rs-sheet .us-p { flex-shrink: 0; white-space: nowrap; color: var(--rm-ink); font: 600 .875rem/1.35 var(--wz-font-ui, var(--font, system-ui, sans-serif)); font-variant-numeric: tabular-nums; }
+.rs-sheet .us-bar { height: 4px; margin: 8px 0 6px; border-radius: 2px; background: color-mix(in srgb, var(--rm-ink) 12%, transparent); overflow: hidden; }
+.rs-sheet .us-bar i { border-radius: inherit; background: var(--rm-accent); }
+.rs-sheet .us-row.warning .us-bar i { background: var(--amber); }
+.rs-sheet .us-row.warning .us-p { color: var(--amber); }
+.rs-sheet .us-row.alert .us-bar i { background: var(--wz-danger, var(--red)); }
+.rs-sheet .us-row.alert .us-p { color: var(--wz-danger, var(--red)); }
+.rs-sheet .us-r { display: block; color: var(--rm-ink-3); font: 400 .75rem/1.45 var(--wz-font-ui, var(--font, system-ui, sans-serif)); }
+.rs-sheet .st-usage .st-note { margin: 10px 4px 0; color: var(--rm-ink-3); font-size: .75rem; line-height: 1.5; }
+.rs-sheet .st-usage .st-empty { padding: 12px 4px; color: var(--rm-ink-3); }
+.rs-sheet .st-usage .us-fix { padding: 10px 4px 0; }
+/* A 320 px phone: "AI accounts" stays whole on one line (smaller label, slimmer gutters; the targets keep 40 px). */
+@media (max-width: 359px) {
+  .rs-tabs { gap: 2px; padding-left: 6px; padding-right: 6px; }
+  .rs-tabs button { padding: 0 2px; font-size: .8125rem; }
+}
 .rs-detail-card h3{margin:0 0 5px;font-size:15px}
 .rs-detail-note{color:var(--wz-text-muted,var(--ink-3));font-size:12px;margin:0 0 20px}
 .rs-detail-meters{display:flex;flex-direction:column;gap:26px;margin:22px 0}

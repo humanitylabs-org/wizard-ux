@@ -1,12 +1,11 @@
-// Resources looks like the folder menu (humanitylabs-org/wizard-ux#2863, switch wizard/resources-menu-look, off by
-// default). The real core/usage.js + core/resources.js + core/features.js run in node:vm on the mini-dom, and the real
-// stylesheets (core/resources.css, core/chat-power.css and the tweak's tweak.css) cascade over what they drew:
-//   off: the sheet is today's, byte for byte (text ‹ and ↻, plain tab labels, no rs-menu class), and the tweak sheet
-//        styles nothing;
-//   on:  the same buttons (data-res-close / data-res-refresh, same labels) draw centred SVG icons, each tab label sits
-//        in its own span with the exact words, the sheet carries rs-menu and the tweak sheet gives it the menu's panel,
-//        borderless header buttons, accent tabs and unboxed usage rows with hairlines between rows only; the shared
-//        usage rows outside Resources (Settings › AI usage) keep their own boxed look; tabs and both refreshes still work.
+// Resources looks like the folder menu, on for everyone (humanitylabs-org/wizard-ux#2863; Robert approved, James's
+// delegation via wizardos-tracker#183; switch wizard/resources-menu-look removed 13 Dec 2026). The real
+// core/usage.js + core/resources.js + core/features.js run in node:vm on the mini-dom, and the real stylesheets
+// (core/resources.css, core/chat-power.css) cascade over what they drew: the sheet draws centred SVG icons on the
+// back/refresh buttons (same data-res-close / data-res-refresh, same labels), each tab label sits in its own span
+// with the exact words, the sheet carries rs-menu and resources.css gives it the menu's panel, borderless header
+// buttons, accent tabs and unboxed usage rows with hairlines between rows only; the shared usage rows outside
+// Resources (Settings › AI usage) keep their own boxed look; tabs and both refreshes still work.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -14,19 +13,17 @@ import { readFileSync } from 'node:fs';
 import { createDocument } from './fixtures/mini-dom.mjs';
 import { parseCss, styleOf } from './fixtures/mini-css.mjs';
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
-const SWITCH = 'wizard/resources-menu-look';
-const SHEETS = ['web/core/chat-power.css', 'web/core/resources.css', 'web/tweaks/wizard/resources-menu-look/tweak.css'].map(p => parseCss(read(p)));
+const SHEETS = ['web/core/chat-power.css', 'web/core/resources.css'].map(p => parseCss(read(p)));
 const iso = t => new Date(t).toISOString();
 const USAGE = { fetchedAt: iso(Date.now()), providers: [
   { id: 'claude', name: 'Claude', status: 'ok', fetchedAt: iso(Date.now()), limits: [{ id: 'session', label: 'Session', remainingPercent: 88, resetsAt: iso(Date.now() + 3e6) }, { id: 'weekly', label: 'Weekly · All models', remainingPercent: 9, resetsAt: iso(Date.now() + 864e5) }] },
   { id: 'chatgpt', name: 'ChatGPT', status: 'unavailable', fetchedAt: iso(Date.now()), limits: [], error: { code: 'signed_out', message: "ChatGPT isn't signed in." } }] };
 
-function boot(on) {
+function boot() {
   const doc = createDocument(), proto = Object.getPrototypeOf(doc.body);
   proto.getClientRects ||= function () { return this.isConnected ? [{}] : []; };
   proto.before ||= function (...n) { for (const x of n) this.parentNode.insertBefore(x, this); };
   proto.focus ||= function () {};
-  if (on) doc.documentElement.dataset.tweaks = 'wizard/other ' + SWITCH;
   const fetches = [], listeners = {};
   const answer = (status, body) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
   const ctx = { document: doc, localStorage: { getItem: () => null, setItem() {} }, queueMicrotask, AbortController, Event, console, Date, URL,
@@ -56,21 +53,9 @@ async function openAi(b) {
   b.doc.querySelector('[data-res-tab="ai"]').click(); await b.settle();
   return sheet;
 }
-const TODAY = '<header class="rs-detail-head"><button data-res-close aria-label="Back to Home">‹</button><h2>Resources</h2><button data-res-refresh aria-label="Refresh resource readings">↻</button></header><nav class="rs-tabs"><button data-res-tab="server">Devices</button><button data-res-tab="health">Health</button><button data-res-tab="ai">AI accounts</button></nav>';
-// select() adds class / aria-pressed to the tab buttons after drawing; everything else must be the drawn markup.
-const norm = html => html.replace(/=""/g, '').replace(/<button[^>]*>/g, tag => tag.replace(/ (?:class|aria-pressed)(?:="[^"]*")?/g, ''));
 
-test('switch off: the Resources sheet is today\'s, and the tweak sheet styles nothing in it', async () => {
-  const b = boot(false), sheet = await openAi(b);
-  assert.equal(sheet.className, 'rs-sheet wz-home-popup');
-  assert.equal(norm(sheet.innerHTML.slice(0, sheet.innerHTML.indexOf('<div class="rs-detail-body"'))), TODAY);
-  const row = sheet.querySelector('.us-row'); assert.ok(row, 'usage rows drawn');
-  assert.match(styleOf(row, SHEETS, 'border'), /1px solid/, 'today\'s boxed row');
-  assert.equal(styleOf(sheet, SHEETS, 'border-radius'), '', 'no menu corners from the tweak');
-});
-
-test('switch on: same buttons and labels drawn as icons, tab words in spans; tabs and refreshes work', async () => {
-  const b = boot(true), sheet = await openAi(b);
+test('the Resources sheet draws icons and span-tab labels, carries rs-menu; tabs and refreshes work', async () => {
+  const b = boot(), sheet = await openAi(b);
   assert.ok(sheet.classList.contains('rs-menu'));
   const back = sheet.querySelector('.rs-detail-head [data-res-close]'), refresh = sheet.querySelector('.rs-detail-head [data-res-refresh]');
   assert.equal(back.getAttribute('aria-label'), 'Back to Home'); assert.equal(refresh.getAttribute('aria-label'), 'Refresh resource readings');
@@ -94,9 +79,8 @@ test('switch on: same buttons and labels drawn as icons, tab words in spans; tab
   assert.equal(b.doc.querySelector('.rs-sheet'), null, 'Back (tapped on its icon) closes');
 });
 
-test('switch on: the menu\'s panel, header, tabs and unboxed rows; Settings › AI usage rows keep their look', async () => {
-  const b = boot(true), sheet = await openAi(b), html = b.doc.documentElement;
-  html.dataset.tweaks = SWITCH; html.setAttribute('data-tweaks', SWITCH);
+test('the menu\'s panel, header, tabs and unboxed rows; Settings › AI usage rows keep their look', async () => {
+  const b = boot(), sheet = await openAi(b);
   assert.equal(styleOf(sheet, SHEETS, 'border-radius'), '18px');
   assert.match(styleOf(sheet, SHEETS, 'background-image'), /linear-gradient\(var\(--wz-panel/, 'opaque panel fill from the skin');
   const back = sheet.querySelector('[data-res-close]');
@@ -111,7 +95,7 @@ test('switch on: the menu\'s panel, header, tabs and unboxed rows; Settings › 
   assert.equal(styleOf(rows[0], SHEETS, 'border-top'), '', 'no line above the first row');
   assert.equal(styleOf(rows[1], SHEETS, 'border-top'), '1px solid var(--rm-rule)', 'a hairline between rows');
   assert.equal(styleOf(rows[1].querySelector('.us-bar i'), SHEETS, 'background'), 'var(--wz-danger, var(--red))', 'a low window stays marked');
-  // The same rows in Settings (outside the sheet): their own boxed look, untouched by the switch.
+  // The same rows in Settings (outside the sheet): their own boxed look, untouched.
   const host = b.doc.createElement('div'); host.className = 'st-root'; host.innerHTML = b.ctx.WosUsage.html(); b.doc.body.append(host);
   const out = host.querySelector('.us-row');
   assert.match(styleOf(out, SHEETS, 'border'), /1px solid/); assert.equal(styleOf(out, SHEETS, 'border-radius'), '14px');
