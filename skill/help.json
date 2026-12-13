@@ -361,7 +361,7 @@
       }
     },
     "celebrate-long": {
-      "help": "Celebrate long tasks: a note when a long task ends. On by default.",
+      "help": "A note when a long task ends.",
       "controls": {
         "When a long task finishes": null,
         "Celebrate long tasks": null
@@ -416,6 +416,10 @@
     "wizard/cool-chat-icons": {
       "help": "Tag symbols, cool tints.",
       "where": "Settings › Try new features › Cool glowing tag icons in AI chats"
+    },
+    "wizard/long-task-done-note": {
+      "help": "Names the chat.",
+      "where": "Settings › Try new features › Long-task done note"
     },
     "wizard/working-in-inbox": {
       "help": "At its bottom.",

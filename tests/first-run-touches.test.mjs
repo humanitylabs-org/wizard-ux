@@ -45,3 +45,37 @@ test('tips: none during or without the chat onboarding; one at a time in order; 
   assert.ok(F.TIPS.length <= 3);
   for (const t of F.TIPS) assert.match(t.marker, /^[a-z0-9][a-z0-9._-]{0,79}$/, 'a valid ui-preferences migrations marker');
 });
+
+test('done note (wizard/long-task-done-note, ux#2866): the chat title and "is done", long titles cut, no minutes', () => {
+  assert.equal(F.NOTE_ID, 'wizard/long-task-done-note');
+  assert.equal(F.doneLine('Thai learning app spec'), 'Thai learning app spec is done');
+  assert.equal(F.doneLine('  Plan\n the   trip '), 'Plan the trip is done');
+  assert.equal(F.doneLine(''), 'New chat is done', 'an untitled chat still says which one');
+  const long = F.doneLine('x'.repeat(200));
+  assert.ok(long.endsWith('\u2026 is done') && long.length <= 80 + ' is done'.length, long);
+  assert.ok(!/min|wizarding/i.test(F.doneLine('Report')));
+});
+
+test('done note: same runs as before, no hourly limit, never for the chat in front', () => {
+  const run = { id: 'a', ms: 4 * MIN };
+  assert.equal(F.shouldNote(run, '', false), true);
+  assert.equal(F.shouldNote(run, 'b', false), true, 'another chat in front');
+  assert.equal(F.shouldNote(run, 'a', false), false, 'that chat is open: no note');
+  assert.equal(F.shouldNote({ id: 'a', ms: 2 * MIN }, '', false), false, 'under 3 min');
+  assert.equal(F.shouldNote({ id: 'a', ms: NaN, helper: true }, '', false), true, 'helper work');
+  assert.equal(F.shouldNote(run, '', true), false, 'Settings off');
+});
+
+test('done note: Settings calls it "Long-task done note" with the switch on, as before with it off', () => {
+  const html = tweaks => {
+    let reg = null;
+    const window = { addEventListener() {}, setTimeout() {}, setInterval() {}, WosSettings: { register(r) { reg = r; } } };
+    const document = { readyState: 'complete', querySelector: () => null, documentElement: { dataset: { tweaks } } };
+    vm.runInNewContext(SRC, { window, document, addEventListener() {}, setTimeout() {}, setInterval() {}, localStorage: { getItem: () => null, setItem() {} } });
+    return reg.html();
+  };
+  const on = html('wizard/long-task-done-note'), off = html('');
+  assert.match(on, /<b>Long-task done note<\/b>/); assert.ok(!/once an hour|Celebrate/.test(on));
+  assert.match(off, /<b>Celebrate long tasks<\/b>.*At most once an hour/);
+  assert.match(on, /aria-checked="true"/, 'still on by default, a device setting');
+});
