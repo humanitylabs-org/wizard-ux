@@ -417,6 +417,10 @@
       "help": "Tag symbols, cool tints.",
       "where": "Settings › Try new features › Cool glowing tag icons in AI chats"
     },
+    "wizard/resources-menu-look": {
+      "help": "Folder menu look.",
+      "where": "Settings › Try new features › Resources looks like the folder menu"
+    },
     "wizard/working-in-inbox": {
       "help": "At its bottom.",
       "where": "Settings › Try new features › Working chats in Inbox"
@@ -726,7 +730,7 @@
     "Wizard for Mac in About & updates": "on for all: in Wizard for Mac, About & updates has a Wizard for Mac group.",
     "Reply to Telegram and Slack chats": "on for all: reply in Chats to a Telegram or Slack chat via that app.",
     "Models from your connectors": "removed: the model menu in Chats lists the models of every AI connection you connected.",
-    "One UI icon count": "on for all: the Android Messenger icon, widget and Unread notification show the exact unread count (999+ max).",
+    "One UI icon count": "on for all.",
     "Instant home-screen apps": "on for all: Android home-screen app icons open at once on their last screen, without Connecting.",
     "Instant phone notifications": "on for all: Android app notifications arrive within seconds, even locked.",
     "Phone recovery mode": "on for all: Android, after a frozen start.",
