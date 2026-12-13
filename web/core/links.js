@@ -443,7 +443,17 @@
   }
   function linkMenu(root, scope = '.bub, .note-line, .steps', base) {
     let menu = null, timer = 0, at = null, swallow = 0;
-    const shut = () => { linkMenus.delete(shut); if (menu) { menu.remove(); menu = null; } };
+    let unpick = null;
+    const shut = () => { linkMenus.delete(shut); if (unpick) { unpick(); unpick = null; } if (menu) { menu.remove(); menu = null; } };
+    // ux#2849: the long-press that opens the menu must select nothing. Android's own long-press selection lands on
+    // whatever sits under the finger (the menu's host line, the link, the message), so the menu is unselectable and,
+    // while it is open, any selection the same press starts is dropped. Plain-text long-presses never open it.
+    const noPick = doc => {
+      const drop = () => { const s = doc.getSelection && doc.getSelection(); if (s && s.rangeCount && !s.isCollapsed) s.removeAllRanges(); };
+      const stop = e => e.preventDefault();
+      drop(); doc.addEventListener('selectionchange', drop); doc.addEventListener('selectstart', stop, true);
+      return () => { doc.removeEventListener('selectionchange', drop); doc.removeEventListener('selectstart', stop, true); };
+    };
     const show = (a, x, y) => {
       const u = abs(a.getAttribute('href'), base); if (!u || !/^https?:$/.test(u.protocol)) return false;
       const DLm = window.WizCore && window.WizCore.deeplink;
@@ -455,10 +465,10 @@
       const doc = a.ownerDocument;
       menu = doc.createElement('div'); menu.className = 'wiz-linkmenu'; menu.setAttribute('role', 'menu');
       menu.innerHTML = `<div class="wl-host">${esc(inApp(u) ? decodeURIComponent(u.pathname.split('/').filter(Boolean).pop() || u.hostname) : u.hostname)}</div>${items}`;
-      menu.style.cssText = 'position:fixed;z-index:2147483000;min-width:220px;max-width:min(300px,calc(100vw - 16px));background:var(--wz-base);color:var(--wz-text);border:1px solid var(--wz-border);border-radius:var(--wz-radius);box-shadow:0 14px 40px color-mix(in srgb,var(--wz-base) 65%,transparent);padding:6px;font:var(--wz-font-size)/1.3 var(--wz-font-ui)';
+      menu.style.cssText = 'position:fixed;z-index:2147483000;min-width:220px;max-width:min(300px,calc(100vw - 16px));background:var(--wz-base);color:var(--wz-text);border:1px solid var(--wz-border);border-radius:var(--wz-radius);box-shadow:0 14px 40px color-mix(in srgb,var(--wz-base) 65%,transparent);padding:6px;font:var(--wz-font-size)/1.3 var(--wz-font-ui);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none';
       for (const b of menu.querySelectorAll('button')) b.style.cssText = 'display:block;width:100%;text-align:left;border:0;background:none;padding:12px 10px;font:inherit;color:inherit;border-radius:8px;cursor:pointer';
       menu.querySelector('.wl-host').style.cssText = 'padding:6px 10px 4px;font-size:var(--wz-text-sm);color:var(--wz-text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
-      doc.body.appendChild(menu); linkMenus.add(shut);
+      doc.body.appendChild(menu); linkMenus.add(shut); unpick = noPick(doc);
       doc.defaultView.addEventListener('pagehide', shut, { once: true });
       let freshPress = false;
       menu.addEventListener('pointerdown', () => { freshPress = true; });
@@ -482,7 +492,12 @@
       return true;
     };
     const target = e => { const a = e.target.closest && e.target.closest('a[href]'); return a && a.closest(scope) && !a.hasAttribute('data-session') && !a.hasAttribute('data-mlink') && !a.closest('[data-mi]') ? a : null; };
-    root.addEventListener('contextmenu', e => { const a = target(e); if (a && show(a, e.clientX, e.clientY)) e.preventDefault(); }, true);
+    root.addEventListener('contextmenu', e => {
+      const a = target(e); if (!a) return;
+      clearTimeout(timer); // one press, one menu: the touch timer must not reopen it under the finger
+      if (menu && Date.now() < swallow) return e.preventDefault(); // the iOS timer already opened it for this press
+      if (show(a, e.clientX, e.clientY)) e.preventDefault();
+    }, true);
     // iOS Safari never fires contextmenu for links: a 550 ms still touch opens the same menu.
     root.addEventListener('touchstart', e => {
       const a = target(e); if (!a || e.touches.length !== 1) return;
