@@ -1645,11 +1645,11 @@
     try { P.doc.destroy(); } catch (_) {}
   }
   /* wizard-messenger issue 768: where the browser has no PDF reader (Android's WebView and Chrome), the viewer draws the
-   * PDF itself with Mozilla's PDF.js (web/vendor/pdfjs, Apache-2.0, loaded on the first PDF): its pages in a column at
+   * PDF itself with Mozilla's PDF.js (web/vendor/pdfjs, Apache-2.0, unmodified, loaded on the first PDF): its pages in a column at
    * the screen's width that scrolls, zooms with a pinch, Ctrl+wheel, the − / % / + buttons and + − 0 keys, and is redrawn
    * sharp at the new size. Only pages near the screen hold a drawing, so a long PDF stays light. */
   const pdfPagesOk = () => typeof IntersectionObserver === 'function' && !!KIT_SRC;
-  const pdfjsURL = f => new URL('../vendor/pdfjs/' + f, KIT_SRC).href;
+  const pdfjsURL = f => new URL('../vendor/pdfjs/build/' + f, KIT_SRC).href;
   let pdfjsLib = null;
   function loadPdfjs() {
     pdfjsLib ||= import(pdfjsURL('pdf.min.mjs')).then(m => { m.GlobalWorkerOptions.workerSrc = pdfjsURL('pdf.worker.min.mjs'); return m; });

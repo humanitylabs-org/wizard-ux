@@ -13,11 +13,11 @@ import { createDocument } from './fixtures/mini-dom.mjs';
 
 const kit = readFileSync(new URL('../web/core/chat-kit.js', import.meta.url), 'utf8');
 
-// A stand-in PDF.js at <tmp>/vendor/pdfjs/pdf.min.mjs, beside a pretend <tmp>/core/chat-kit.js (the kit finds vendor/
+// A stand-in PDF.js at <tmp>/vendor/pdfjs/build/pdf.min.mjs, beside a pretend <tmp>/core/chat-kit.js (the kit finds vendor/
 // next to its own script).
 const root = mkdtempSync(join(tmpdir(), 'pdf-pages-'));
-mkdirSync(join(root, 'vendor/pdfjs'), { recursive: true }); mkdirSync(join(root, 'core'));
-writeFileSync(join(root, 'vendor/pdfjs/pdf.min.mjs'), `
+mkdirSync(join(root, 'vendor/pdfjs/build'), { recursive: true }); mkdirSync(join(root, 'core'));
+writeFileSync(join(root, 'vendor/pdfjs/build/pdf.min.mjs'), `
 export const GlobalWorkerOptions = {};
 export const calls = [];
 export function getDocument(o) {
@@ -28,7 +28,7 @@ export function getDocument(o) {
   return { promise: Promise.resolve({ numPages: 3, getPage: async n => page(n), destroy() { calls.push(['destroy']); } }) };
 }`);
 const kitURL = pathToFileURL(join(root, 'core/chat-kit.js')).href;
-const fake = await import(pathToFileURL(join(root, 'vendor/pdfjs/pdf.min.mjs')).href);
+const fake = await import(pathToFileURL(join(root, 'vendor/pdfjs/build/pdf.min.mjs')).href);
 const tick = async (n = 20) => { for (let i = 0; i < n; i++) await new Promise(r => setImmediate(r)); };
 
 function world({ pdfViewer = false, ua = 'Mozilla/5.0 (Linux; Android 14) WizardOS-Android/0.10.15', src = kitURL, observer = true } = {}) {
@@ -122,8 +122,8 @@ test('an image sent as a file opens as the picture, not a file card', async () =
 });
 
 test('the vendored PDF.js opens a real PDF in Node', async () => {
-  const lib = await import(new URL('../web/vendor/pdfjs/pdf.min.mjs', import.meta.url).href);
-  lib.GlobalWorkerOptions.workerSrc = new URL('../web/vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
+  const lib = await import(new URL('../web/vendor/pdfjs/build/pdf.min.mjs', import.meta.url).href);
+  lib.GlobalWorkerOptions.workerSrc = new URL('../web/vendor/pdfjs/build/pdf.worker.min.mjs', import.meta.url).href;
   const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>',
     '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] >>'];
   let body = '%PDF-1.4\n'; const offs = [];

@@ -27,7 +27,7 @@
   "paths": {
     "/home/web_user": {
       "status": "not-exercised",
-      "source": "web/vendor/pdfjs/pdf.worker.min.mjs",
+      "source": "web/vendor/pdfjs/build/pdf.worker.min.mjs",
       "kind": "read",
       "note": "Not a request: the HOME value of the emscripten environment bundled inside Mozilla's PDF.js worker (vendored, wizard-messenger issue 768). Nothing ever fetches it; refuse and collect any attempt."
     },

@@ -59,16 +59,6 @@
   ],
   "exceptions": [
     {
-      "path": "web/vendor/pdfjs/pdf.min.mjs",
-      "sha256": "44ec6f011027ee77791386b66c14876a5fc29e20bf0433c07c6726fff7212b72",
-      "reason": "Mozilla PDF.js 4.10.38 (pdfjs-dist legacy build, Apache-2.0), vendored unmodified: the media viewer's PDF reader on phones (wizard-messenger issue 768). Library code, not app chrome."
-    },
-    {
-      "path": "web/vendor/pdfjs/pdf.worker.min.mjs",
-      "sha256": "bd88805178a26c729db8c0107a5b630cb900ec070f4d8c7529a3e45530afd41d",
-      "reason": "Mozilla PDF.js 4.10.38 (pdfjs-dist legacy build, Apache-2.0), vendored unmodified: the media viewer's PDF reader on phones (wizard-messenger issue 768). Library code, not app chrome."
-    },
-    {
       "path": "web/core/skins.css",
       "sha256": "a7a09e969a6d55b6d879fda794d8a913370f0b40eeb01f9f584d4d5eead0e899",
       "reason": "Robert/James: approved shell skin definitions (not app chrome); appearance transport remains independent."
