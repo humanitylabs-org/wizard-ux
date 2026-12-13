@@ -14,8 +14,9 @@ function shell({ appId = 'wizard-social', google = true, visible = true, waiting
   const origin = 'https://wizard.example', calls = [], sheets = [];
   const requests = waiting ? [{ id: 'rq1', label: 'Wizard social', reason: 'Follow your YouTube channels', account: null,
     operations: [{ id: 'youtube.subscriptions', label: 'See the channels you subscribe to', writes: false }] }] : [];
-  const win = { location: new URL(origin + '/' + appId + '/') };
-  const frame = { tagName: 'IFRAME', isConnected: true, src: win.location.href, contentWindow: win, addEventListener() {}, removeEventListener() {},
+  // A sandboxed app frame (the boundary): the shell cannot read its location, exactly as in a real browser.
+  const win = { get location() { throw new Error('SecurityError: Blocked a frame with origin "null"'); } };
+  const frame = { tagName: 'IFRAME', isConnected: true, src: origin + '/' + appId + '/', contentWindow: win, addEventListener() {}, removeEventListener() {},
     hasAttribute: n => n === 'sandbox', getAttribute: () => frame.src };
   const APPS = [{ id: appId, kind: 'wizard', name: 'Wizard Social', url: '/' + appId + '/', source: 'apps.json' }];
   if (google) APPS.push({ id: 'wizard-google', kind: 'wizard', name: 'Google', url: '/wizard-google/', source: 'apps.json' });

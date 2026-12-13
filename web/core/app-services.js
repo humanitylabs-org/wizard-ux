@@ -343,7 +343,7 @@
   const ALLOW_FROM = { 'wizard-google': 'api/panel/requests' };
   const allowEsc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let allowOpen = null;
-  async function allowAccess(st, args, tapped) {
+  async function allowAccess(st, args, tapped, alive = () => valid(st)) {
     if (tapped !== true) throw fault('Allow needs a tap in the app');
     if (document.hidden || st?.isVisible?.() !== true) throw fault('Open the app first');
     const app = typeof args?.app === 'string' ? args.app : '';
@@ -371,7 +371,7 @@
     const req = doc.requests[0];
     if (!req || typeof req.id !== 'string') return 'nothing_waiting';
     const answer = await allowSheet(st, String(doc.name || holder.name || app), req, Array.isArray(doc.accounts) ? doc.accounts : []);
-    if (!answer || !valid(st)) return 'not_now';
+    if (!answer || !alive()) return 'not_now'; // the same window still shows this app (boundary: boundaryLive)
     await call(route.href + '/' + encodeURIComponent(req.id), { app: st.appId, approve: true, ...(answer.account ? { account: answer.account } : {}) }, await session());
     return 'allowed';
   }
@@ -1500,7 +1500,7 @@
       // window restores the music (onReset, reset).
       if (method === 'audio.duck') return window.WizBackgroundAudio?.duck ? window.WizBackgroundAudio.duck(st, args?.on === true) : false;
       // Wizard's own Allow sheet (allowAccess); browser-boundary.js already required a real tap in this window.
-      if (method === 'access.allow') return allowAccess(st, args, ctx?.tapped);
+      if (method === 'access.allow') return allowAccess(st, args, ctx?.tapped, () => boundaryLive(st));
       if (method === 'vault.has' || method === 'vault.seal' || method === 'vault.open' || method === 'vault.forget') return boundaryVault(st, frame, method.slice(6), args);
       if (['identity.info', 'identity.sign', 'identity.nip44_encrypt', 'identity.nip44_decrypt'].includes(method)) return boundaryIdentity(st, frame, method.slice(9), args);
       if (method.startsWith('capture.')) return boundaryCapture(st, frame, method, args, ctx);
