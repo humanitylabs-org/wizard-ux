@@ -52,9 +52,9 @@ The CI path does not run the emulator upgrade-origin proof below (it needs a roo
 
 A merge that raises `versionName` builds, signs and publishes `android-v<version>` automatically, straight to **everyone**: the release is marked latest at once, and boxes mirror only the latest release (`releases/latest`), checking the APK's real signer and capping how far `versionCode` may jump (wizard-app-manager#789). One release line (Miguel, 8 Dec 2026: no For testers / For everyone split for anything but WizardOS; approved by James, ux#2882): there is no tester prerelease and no soak. The one hold left: while any org issue labelled `release-blocker` is open, the build is published as a prerelease that boxes ignore, and Phone promote below makes it latest once the blocker is closed (an unreadable blocker check stops the publish, leaving a draft).
 
-`.github/workflows/phone-promote.yml` no longer runs on a schedule. Run workflow (Actions, Phone promote) promotes a leftover tester prerelease at once (`SOAK_HOURS = 0`) with every check kept: the APK bytes against its `phone.json`, the `metadata()` audit on those bytes (one signer, no origin), a rising `versionCode`, no open `release-blocker` issue, then not-a-prerelease + latest, read back. To split again later, set `SOAK_HOURS` back to 72, publish with `--prerelease --latest=false` and restore the schedule.
+`.github/workflows/phone-promote.yml` no longer runs on a schedule. Run workflow (Actions, Phone promote) promotes a leftover prerelease (one held by a `release-blocker`, or one published before the single line) at once (`SOAK_HOURS = 0`) with every check kept: the APK bytes against its `phone.json`, the `metadata()` audit on those bytes (one signer, no origin), a rising `versionCode`, no open `release-blocker` issue, then not-a-prerelease + latest, read back. To split again later, set `SOAK_HOURS` back to 72, publish with `--prerelease --latest=false` and restore the schedule.
 
-Leftover tester builds can also be promoted by hand with `gh release edit android-v<version> --prerelease=false --latest` if ever needed.
+Leftover prereleases can also be promoted by hand with `gh release edit android-v<version> --prerelease=false --latest` if ever needed.
 
 ## Google Play (Jan, 10 Dec 2026)
 

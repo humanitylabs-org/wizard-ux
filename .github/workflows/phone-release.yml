@@ -236,7 +236,11 @@ jobs:
             --commit "$GITHUB_SHA" --output "$RUNNER_TEMP/phone" \
             --notes "${NOTES:-Shared WizardOS phone release $V, built and signed from main; no owner address is built in.}" \
             "${extra[@]}"
-          echo "Published android-v$V as the latest release (one release line; signer 3bf74d0b…d1fd)." >> "$GITHUB_STEP_SUMMARY"
+          if [ "$(gh release view "android-v$V" --repo "$GITHUB_REPOSITORY" --json isPrerelease --jq .isPrerelease)" = true ]; then
+            echo "Published android-v$V as a prerelease: an open release-blocker issue holds it (Phone promote makes it latest once closed; signer 3bf74d0b…d1fd)." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Published android-v$V as the latest release (one release line; signer 3bf74d0b…d1fd)." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
   play:
     # Google Play internal testing (Jan, 10 Dec 2026). The ONLY job with the Play upload credential (environment
