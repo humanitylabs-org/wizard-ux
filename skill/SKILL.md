@@ -15,8 +15,8 @@ Every screen, Settings page and feature switch of the Wizard interface (the phon
 
 ## Screens
 
-- **Home**: The start screen: Working, Ready, the Resources bars, your apps. Desktop: AI apps view: close the open chat (✕, Esc or ⌥`) to get the empty Home: message box, orb, pinned apps; Desks view: the house at the left of the top bar (⌥`). Phone: Home in the bottom bar (Home, Chats, orb, Messenger, Apps). Hold the Messenger tile to pin another app there; a sideways swipe on the Apps tile flips between your last two apps.
-- **Chats**: Agent chats: Working, Inbox, Snoozed, Archived. The title names the view (Inbox and its count, Tags, Sent; tap to switch); Search, Filter (sort in Filter). + New chat. Hold or right-click a chat: Pin, Rename, Mark unread, Snooze, Archive/Restore. Desktop: AI apps view: the chats sidebar on the left (search ⌥K, + New chat ⌥N); Desks view: the Inbox count in the top bar (⌥I). Phone: Chats in the bottom bar, or hold the orb and say 'chats'.
+- **Home**: The start screen: Working, Ready, Resources bars, your apps. Desktop: AI apps view: close the open chat (✕, Esc or ⌥`) for the empty Home: message box, orb, pinned apps; Desks view: the house at the left of the top bar (⌥`). Phone: Home in the bottom bar (Home, Chats, orb, Messenger, Apps). Hold the Messenger tile to pin another app there; a sideways swipe on the Apps tile flips between your last two apps.
+- **Chats**: Agent chats: Inbox and Sent tabs (Archived under Sent); Search, Filter (sorts too). + New chat. Hold or right-click a chat: Pin, Rename, Mark unread, Snooze, Archive/Restore. Desktop: AI apps view: the chats sidebar on the left (search ⌥K, + New chat ⌥N); Desks view: the Inbox count in the top bar (⌥I). Phone: Chats in the bottom bar, or hold the orb and say 'chats'.
 - **Work**: Chats opened at a section (a link to Working, Ready, Archive …).
 - **Chats › Errors**: Chats whose last reply failed, with Retry (and why, with Why a reply failed on).
 - **Chats › Working**: Chats where the agent is still working; order set in Settings › Chats & app screens › Working threads.
@@ -180,10 +180,11 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Alerts look like alerts**: Labels alerts.
 - **Chat actions that fit the moment**: Archive for now while work runs.
 - **Cool glowing tag icons in AI chats**: Tag symbols, cool tints.
+- **First-time tips**: Once-only tips.
 - **Ignored offers stop asking**: Ignored offers lapse.
 - **Install button on apps your agent builds**: Install on build replies.
 - **Notifications like a Mac**: macOS cards top right; iOS banners.
-- **Resources looks like the folder menu**: Folder menu look.
+- **Sent's running count**: Running chats.
 - **Wizard switcher always at top left**: Phone.
 - **Working chats in Inbox**: At its bottom.
 
@@ -202,6 +203,7 @@ Switches that are ordinary settings or views, not tester switches:
 
 No longer switches (owners and old chats may still name them):
 - **Long-task done note**: on for all.
+- **Resources looks like the folder menu**: on for all.
 - **Messages tile opens the app's filters**: on for all.
 - **Muted-neon outline icons in AI chats**: on for all.
 - **App icons open in Wizard**: on for all.
