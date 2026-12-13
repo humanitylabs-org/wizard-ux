@@ -351,8 +351,17 @@
     if (!holder || allowOpen) return 'unavailable';
     let route; try { route = new URL(ALLOW_FROM[app], new URL(String(holder.url).replace(/\/?$/, '/'), ORIGIN)); } catch (_) { return 'unavailable'; }
     if (route.origin !== ORIGIN) return 'unavailable';
-    const call = async (url, body) => {
-      const headers = { Accept: 'application/json', 'X-Wizard-App-Access': '1', ...(body ? { 'Content-Type': 'application/json' } : {}) };
+    // Deciding needs the account app's own owner session and its CSRF token, as its own Approve does: Wizard opens one
+    // on that app's /api/session just before the decision (the app frame never sees it).
+    const session = async () => {
+      const r = await fetch(new URL('api/session', route.href.replace(/api\/panel\/requests$/, '')).href, { method: 'POST', cache: 'no-store', credentials: 'same-origin', redirect: 'error',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Wizard-Request': 'bootstrap' }, body: '{}' });
+      let j = null; try { j = await r.json(); } catch (_) {}
+      if (!r.ok || typeof j?.csrf !== 'string') throw fault('request_failed');
+      return j.csrf;
+    };
+    const call = async (url, body, csrf) => {
+      const headers = { Accept: 'application/json', 'X-Wizard-App-Access': '1', ...(body ? { 'Content-Type': 'application/json' } : {}), ...(csrf ? { 'X-CSRF-Token': csrf } : {}) };
       const r = await fetch(url, { method: body ? 'POST' : 'GET', cache: 'no-store', credentials: 'same-origin', redirect: 'error', headers, ...(body ? { body: JSON.stringify(body) } : {}) });
       let j = null; try { j = await r.json(); } catch (_) {}
       if (!r.ok || !Array.isArray(j?.requests)) throw fault('request_failed');
@@ -363,7 +372,7 @@
     if (!req || typeof req.id !== 'string') return 'nothing_waiting';
     const answer = await allowSheet(st, String(doc.name || holder.name || app), req, Array.isArray(doc.accounts) ? doc.accounts : []);
     if (!answer || !valid(st)) return 'not_now';
-    await call(route.href + '/' + encodeURIComponent(req.id), { app: st.appId, approve: true, ...(answer.account ? { account: answer.account } : {}) });
+    await call(route.href + '/' + encodeURIComponent(req.id), { app: st.appId, approve: true, ...(answer.account ? { account: answer.account } : {}) }, await session());
     return 'allowed';
   }
   // Wizard's own sheet over the app: what the app asks for in the account app's own words, which account, Allow or Not now.

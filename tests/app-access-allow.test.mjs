@@ -36,7 +36,8 @@ function shell({ appId = 'wizard-social', google = true, visible = true, waiting
     CustomEvent: class {}, setInterval() {}, setTimeout, clearTimeout() {}, addEventListener() {},
     WizBrowserBoundary: { enabled: true, attach: () => () => {}, serve: fn => { served = fn; }, ready: () => true, gen: () => 1, onReset() {}, owns: () => true, notice() {} },
     fetch: async (url, init = {}) => {
-      calls.push([init.method || 'GET', url, init.headers?.['X-Wizard-App-Access'] || '', init.body || '']);
+      calls.push([init.method || 'GET', url, init.headers?.['X-Wizard-App-Access'] || '', init.body || '', init.headers?.['X-CSRF-Token'] || init.headers?.['X-Wizard-Request'] || '']);
+      if (url === origin + '/wizard-google/api/session' && init.method === 'POST') return reply(201, { csrf: 'csrf1' });
       if (!url.startsWith(origin + '/wizard-google/api/panel/requests')) return reply(404, {});
       if (init.method === 'POST') { requests.splice(0); return reply(200, { requests: [], accounts }); }
       return reply(200, { name: 'Google', requests, accounts });
@@ -62,10 +63,12 @@ test('a tap shows Wizard\'s own sheet; Allow records it for this app on the Goog
   assert.match(sheet.innerHTML, /me@example\.com/);
   sheet.tap('[data-allow-yes]');
   assert.equal(await answer, 'allowed');
-  assert.deepEqual(s.calls.map(x => x.slice(0, 3)), [
-    ['GET', 'https://wizard.example/wizard-google/api/panel/requests?app=wizard-social', '1'],
-    ['POST', 'https://wizard.example/wizard-google/api/panel/requests/rq1', '1']]);
-  assert.deepEqual(JSON.parse(s.calls[1][3]), { app: 'wizard-social', approve: true });
+  // The decision carries the Google app's own session and CSRF token, opened just before it, like its own Approve.
+  assert.deepEqual(s.calls.map(x => [x[0], x[1], x[2], x[4]]), [
+    ['GET', 'https://wizard.example/wizard-google/api/panel/requests?app=wizard-social', '1', ''],
+    ['POST', 'https://wizard.example/wizard-google/api/session', '', 'bootstrap'],
+    ['POST', 'https://wizard.example/wizard-google/api/panel/requests/rq1', '1', 'csrf1']]);
+  assert.deepEqual(JSON.parse(s.calls[2][3]), { app: 'wizard-social', approve: true });
   assert.equal(sheet.removed, true);
 });
 
@@ -110,5 +113,5 @@ test('with several accounts the owner picks one on the sheet', async () => {
   s.sheets[0].querySelector = () => ({ value: 'acc2' });
   s.sheets[0].tap('[data-allow-yes]');
   assert.equal(await answer, 'allowed');
-  assert.deepEqual(JSON.parse(s.calls[1][3]), { app: 'wizard-social', approve: true, account: 'acc2' });
+  assert.deepEqual(JSON.parse(s.calls[2][3]), { app: 'wizard-social', approve: true, account: 'acc2' });
 });
