@@ -61,3 +61,26 @@ test('done note: Settings calls it "Long-task done note", on by default, a devic
   assert.match(h, /<b>Long-task done note<\/b>/); assert.ok(!/once an hour|Celebrate/.test(h));
   assert.match(h, /aria-checked="true"/, 'on by default, a device setting');
 });
+
+test('tips are off by default (switch wizard/first-time-tips, humanitylabs-org/wizard-ux#2824): nothing read, claimed or shown', async () => {
+  const boot = tweaks => {
+    const ticks = [], fetched = [], added = [];
+    const window = { addEventListener() {}, WizCore: { sentRunning: () => 1 }, WosChatOnboarding: { loaded: true, state: { at: 'done' } } };
+    const node = { getClientRects: () => [1], getBoundingClientRect: () => ({ width: 40, height: 40, top: 100, bottom: 140, left: 100, right: 140 }), isConnected: true };
+    const el = () => ({ dataset: {}, style: {}, setAttribute() {}, querySelector: () => ({}), remove() {}, offsetWidth: 80, offsetHeight: 30 });
+    const document = { readyState: 'complete', querySelector: q => (q === '.aad-orbbtn' ? node : null), createElement: el,
+      body: { appendChild: n => added.push(n) }, documentElement: { dataset: { tweaks } } };
+    const fetch = async (u, o) => { fetched.push(u); return { ok: true, json: async () => (o?.method === 'POST' ? { seeded: true } : { migrations: {} }) }; };
+    vm.runInNewContext(SRC, { window, document, fetch, innerWidth: 400, innerHeight: 800, addEventListener() {}, setTimeout: f => f(), setInterval: f => ticks.push(f),
+      localStorage: { getItem: () => null, setItem() {} }, location: { search: '' } });
+    return { tick: async () => { for (let i = 0; i < 3; i++) { ticks[0](); await new Promise(r => setImmediate(r)); } }, fetched, added };
+  };
+  const off = boot(''); await off.tick();
+  assert.deepEqual(off.fetched, [], 'off: no box read, no tip claimed');
+  assert.equal(off.added.length, 0, 'off: no tip on screen');
+  const on = boot('wizard/first-time-tips'); await on.tick();
+  assert.ok(on.fetched.includes('/wizard/v1/ui-preferences/seed'), 'on: the orb tip is claimed');
+  assert.equal(on.added.length, 1, 'on: the orb tip shows');
+  assert.equal(on.added[0].dataset.tip, 'orb');
+  assert.equal(F.TIPS_ID, 'wizard/first-time-tips');
+});

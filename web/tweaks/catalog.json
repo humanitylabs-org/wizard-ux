@@ -24,7 +24,9 @@
     "wizard/working-in-inbox",
     "wizard/cool-chat-icons",
     "wizard/resources-menu-look",
-    "wizard/alert-labels"
+    "wizard/alert-labels",
+    "wizard/sent-running-count",
+    "wizard/first-time-tips"
   ],
   "defaults": [],
   "promotedDefaults": [],

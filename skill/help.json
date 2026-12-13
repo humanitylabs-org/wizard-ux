@@ -429,6 +429,14 @@
       "help": "At its bottom.",
       "where": "Settings › Try new features › Working chats in Inbox"
     },
+    "wizard/sent-running-count": {
+      "help": "Running chats.",
+      "where": "Settings › Try new features › Sent's running count"
+    },
+    "wizard/first-time-tips": {
+      "help": "Once-only tips.",
+      "where": "Settings › Try new features › First-time tips"
+    },
     "wizard/offers-lapse": {
       "help": "Ignored offers lapse.",
       "where": "Settings › Try new features › Ignored offers stop asking"
@@ -480,13 +488,13 @@
   "screens": {
     "view:home": {
       "name": "Home",
-      "help": "The start screen: Working, Ready, the Resources bars, your apps.",
-      "desktop": "AI apps view: close the open chat (✕, Esc or ⌥`) to get the empty Home: message box, orb, pinned apps; Desks view: the house at the left of the top bar (⌥`)",
+      "help": "The start screen: Working, Ready, Resources bars, your apps.",
+      "desktop": "AI apps view: close the open chat (✕, Esc or ⌥`) for the empty Home: message box, orb, pinned apps; Desks view: the house at the left of the top bar (⌥`)",
       "phone": "Home in the bottom bar (Home, Chats, orb, Messenger, Apps). Hold the Messenger tile to pin another app there; a sideways swipe on the Apps tile flips between your last two apps"
     },
     "view:chats": {
       "name": "Chats",
-      "help": "Agent chats: Working, Inbox, Snoozed, Archived. The title names the view (Inbox and its count, Tags, Sent; tap to switch); Search, Filter (sort in Filter). + New chat. Hold or right-click a chat: Pin, Rename, Mark unread, Snooze, Archive/Restore.",
+      "help": "Agent chats: Inbox and Sent tabs (Archived under Sent); Search, Filter (sorts too). + New chat. Hold or right-click a chat: Pin, Rename, Mark unread, Snooze, Archive/Restore.",
       "desktop": "AI apps view: the chats sidebar on the left (search ⌥K, + New chat ⌥N); Desks view: the Inbox count in the top bar (⌥I)",
       "phone": "Chats in the bottom bar, or hold the orb and say 'chats'"
     },
