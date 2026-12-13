@@ -468,7 +468,8 @@
       if (!s.inputStopped) {
         try {
           // Input is stopped BEFORE any storage await, even when its final flush fails.
-          const stopping = Promise.resolve().then(() => s.engine.stop());
+          // Which stop this is reaches the phone's meeting service and Recorder's log (wizard-ux#2883).
+          const stopping = Promise.resolve().then(() => s.engine.stop(s.closeRequested ? 'app_closed' : 'user_button'));
           s.final = await (s.instant ? bounded(stopping, 6000, 'stop_timeout') : stopping);
           if (s.discard) throw fail('cancelled', 'Capture was cancelled.');
           if (s.final?.blob) enqueue(s, s.final.blob);
@@ -809,7 +810,8 @@
       receipt.micReleased=true; // ABI v1 begin returns only after capture join, flush and mic release
       s.borrow=receipt;s.row.meta.handoffs ||= [];s.row.meta.handoffs.push({...receipt,status:'paused'});
       try { await softStore(s, () => put(s.row)); } catch(e) { d.recHandoffEnd(eventId);s.borrow=null;throw e; }
-      s.phase='handoff';changed();return {...receipt};
+      // A teed loan (wizard-ux#2883): the phone keeps recording the meeting and shares its stream with the orb.
+      s.phase=receipt.teed===true?'recording':'handoff';changed();return {...receipt};
     }
     const wasPaused = s.phase === 'paused', hadSystemAudio = s.hasSystemAudio;
     s.phase = 'handoff';
@@ -974,11 +976,11 @@
           }
         } catch (e) { offs.forEach(off => safeCall(off)); throw e; }
         const detach = async () => { gone = true; if (pcm) { try { await b.pcm(meetingId, false); } catch (e) { safeCall(opts.onWarn, 'PCM listener cleanup: ' + e.message); } pcm = false; } offs.forEach(off => safeCall(off)); };
-        const stopNative = async () => {
+        const stopNative = async source => {
           const st = await b.status?.();
           if (st?.recording && st.meetingId !== meetingId) throw fail('busy', 'Microphone held by another meeting', { appId: 'mizel' });
           if (st?.recording === false) return st;
-          try { return await b.stop(); } catch (e) {
+          try { return await b.stop(source); } catch (e) {
             const after = await b.status?.();
             if (after?.recording === false) return after;
             throw e;
@@ -986,7 +988,7 @@
         };
         return { nativeId: meetingId, mime: 'audio/wav', pcm: true, livePcm: !!pcm, backendStopOwned: typeof b.onState === 'function',
           ...(b.setSystemAudio ? { setSystemAudio: on => b.setSystemAudio(on) } : {}),
-          stop: async () => { const final = await stopNative(); await detach(); safeCall(opts.onNativeState, final);
+          stop: async source => { const final = await stopNative(source); await detach(); safeCall(opts.onNativeState, final);
             // The existing bridge owns full-quality 5s uploads + final_seq. PCM tee
             // is a recoverable local *partial* backup, never a replacement upload.
             return { partial: true, ...(final?.mediaMs != null ? {durationMs:final.mediaMs} : {}), meta: { meetingId, status: final, backendOwned: true, backendStopOwned: typeof b.onState === 'function' } }; },
@@ -1027,7 +1029,7 @@
       }
     };
     const listen = set => cb => { set.add(cb); return () => set.delete(cb); };
-    rawMeetingBridge = { start: ({ meetingId }) => send('start', { meetingId }), stop: () => send('stop'), status: () => send('status'), pause: () => send('pause'), resume: () => send('resume'), pcm: (meetingId, enabled) => send('pcm', { meetingId, enabled }), onLevel: listen(levels), onState: listen(states), onPcm: listen(pcms) };
+    rawMeetingBridge = { start: ({ meetingId }) => send('start', { meetingId }), stop: source => send('stop', typeof source === 'string' ? { source } : {}), status: () => send('status'), pause: () => send('pause'), resume: () => send('resume'), pcm: (meetingId, enabled) => send('pcm', { meetingId, enabled }), onLevel: listen(levels), onState: listen(states), onPcm: listen(pcms) };
     return rawMeetingBridge;
   }
   // James's contract (18 Oct 2026): Wizard records only from the phone's own mic, never a Bluetooth speaker's.

@@ -13,6 +13,14 @@ public class MeetingBorrowTest {
         assertTrue(b.close("event-123"));
         assertFalse(b.shouldResume());
     }
+    /** wizard-ux#2883: a loan that shares the running meeting's stream never pauses it, so there is nothing to resume. */
+    @Test public void aTeedLoanLeavesTheMeetingRecording() {
+        MeetingBorrow b = new MeetingBorrow("event-123", "meeting-1", false, 1200, 100, true);
+        assertTrue(b.teed);
+        assertFalse(b.shouldResume());
+        assertTrue(b.permits("event-123", "meeting-1", true, true));
+        assertFalse(new MeetingBorrow("event-123", "meeting-1", false, 1200, 100).teed);
+    }
     @Test public void requiresExactIdentityAndReleasedMic() {
         MeetingBorrow b = new MeetingBorrow("event-123", "meeting-1", false, 1200, 100);
         assertFalse(b.permits("other", "meeting-1", true, true));

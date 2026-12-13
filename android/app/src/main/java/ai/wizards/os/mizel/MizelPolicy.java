@@ -44,10 +44,34 @@ public final class MizelPolicy {
 
     public static String meetingPath(String meetingId) { return "/meetings/api/meetings/" + meetingId; }
 
-    /** {"final_seq":{"me":N},"reason":"…"}; N is -1 when nothing was recorded. */
+    /**
+     * Where a stop came from (wizard-ux#2883), sent next to the reason so Recorder's log says why a meeting ended:
+     * the notification's Stop, Recorder's Stop button, Recorder being closed, or an older page that names none.
+     */
+    public static final String SOURCE_NOTIFICATION = "notification", SOURCE_USER_BUTTON = "user_button",
+            SOURCE_APP_CLOSED = "app_closed", SOURCE_PAGE = "page";
+    private static final Pattern SOURCE = Pattern.compile("[a-z_]{1,32}");
+
+    /** A page-supplied source, or null when it is missing or not a plain word. */
+    public static String cleanSource(String s) { return s != null && SOURCE.matcher(s).matches() ? s : null; }
+
+    /** The journal's stop reason with its source: "user:notification". Stored as one string; read by stopBody. */
+    public static String stopWhy(String reason, String source) {
+        String src = cleanSource(source);
+        return src == null ? reason : reason + ":" + src;
+    }
+
+    /**
+     * {"final_seq":{"me":N},"reason":"…","source":"…"}; N is -1 when nothing was recorded. The reason stays one
+     * Recorder accepts (older servers refuse any other with a 400); the source says which stop it was.
+     */
     public static String stopBody(int finalSeq, String reason) {
-        String r = REASON_PAUSE_TIMEOUT.equals(reason) || REASON_PROCESS_DEATH.equals(reason) ? reason : REASON_USER;
-        return "{\"final_seq\":{\"me\":" + finalSeq + "},\"reason\":\"" + r + "\"}";
+        String why = reason == null ? REASON_USER : reason;
+        int colon = why.indexOf(':');
+        String base = colon < 0 ? why : why.substring(0, colon), src = colon < 0 ? null : cleanSource(why.substring(colon + 1));
+        String r = REASON_PAUSE_TIMEOUT.equals(base) || REASON_PROCESS_DEATH.equals(base) ? base : REASON_USER;
+        if (src == null) src = r.equals(REASON_USER) ? REASON_USER : r;
+        return "{\"final_seq\":{\"me\":" + finalSeq + "},\"reason\":\"" + r + "\",\"source\":\"" + src + "\"}";
     }
 
     /** True once every chunk up to and including finalSeq has been acknowledged (or permanently refused). */

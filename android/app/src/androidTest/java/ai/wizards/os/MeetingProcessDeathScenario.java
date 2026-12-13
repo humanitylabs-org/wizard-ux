@@ -70,14 +70,19 @@ final class MeetingProcessDeathScenario {
             assertNull(j.stopReason);
             assertTrue("no 'Recording resumed after the app was closed' notice", resumedNotice(c));
 
+            orbTakeKeepsTheMeetingRecording(c, server);
+
             // The owner's Stop still ends it normally, with every chunk.
             c.startService(new Intent(c, MeetingRecorderService.class).setAction(MeetingRecorderService.ACTION_STOP).putExtra("meetingId", ID));
             assertTrue("no /stop after the owner's Stop", waitFor(() -> server.stop != null, 45_000));
             JSONObject stop = new JSONObject(server.stop);
             assertEquals("user", stop.getString("reason"));
+            assertEquals("the notification's Stop says so (wizard-ux#2883): " + stop, "notification", stop.getString("source"));
             int last = stop.getJSONObject("final_seq").getInt("me");
             assertTrue(last >= 3);
             for (int seq = 0; seq <= last; seq++) assertTrue("seq " + seq + " missing before the stop", server.chunks.containsKey(seq));
+            for (int seq = 3; seq <= last; seq++)
+                assertEquals("no gap in the meeting: seq " + seq + " starts where the one before ended", Long.valueOf(10_500 + 5_000L * (seq - 3)), server.chunks.get(seq));
             // Leave nothing on screen for the next test: the recorder drains and leaves, its notices and toast go.
             waitFor(() -> !MeetingRecorderService.serviceAlive(), 20_000);
             Thread.sleep(4_000); // the LENGTH_LONG "resumed" toast
@@ -88,6 +93,43 @@ final class MeetingProcessDeathScenario {
             //noinspection ResultOfMethodCallIgnored
             cfg.delete();
         }
+    }
+
+    /**
+     * wizard-ux#2883: an orb voice take during the meeting (the in-app orb's borrowed take, as DeviceBridge starts it)
+     * records a copy of the meeting's stream. The meeting never pauses: its clock runs on and its 5 s chunks keep
+     * reaching the server through the take, and the take has the audio for the agent.
+     */
+    private static void orbTakeKeepsTheMeetingRecording(Context c, Meetings server) throws Exception {
+        String event = "orb-qa-tee-2883";
+        MeetingRecorderService.Live live = MeetingRecorderService.live();
+        assertNotNull(live);
+        JSONObject loan = new JSONObject(MeetingRecorderService.beginBorrow(event, ID));
+        assertTrue("the meeting should lend its running stream, not pause: " + loan, loan.getBoolean("teed"));
+        assertFalse("a shared-stream loan never claims it paused the meeting", loan.getBoolean("pausedByHandoff"));
+        String take = ai.wizards.os.recording.RecorderService.start(c, "auto", event);
+        assertFalse("the borrowed orb take did not start: " + ai.wizards.os.recording.RecorderService.refusal(), take.isEmpty());
+        long media0 = live.mediaMs();
+        int chunks0 = server.chunks.size();
+        long end = System.currentTimeMillis() + 12_000;
+        while (System.currentTimeMillis() < end) {
+            assertFalse("the meeting paused for the orb", live.paused);
+            Thread.sleep(500);
+        }
+        long media1 = live.mediaMs();
+        ai.wizards.os.recording.RecorderService.stopNow(take, "qa");
+        assertTrue("the meeting clock stopped during the take: " + media0 + " -> " + media1, media1 - media0 >= 11_000);
+        assertTrue("no meeting chunk reached the server during the take", waitFor(() -> server.chunks.size() >= chunks0 + 2, 15_000));
+        File audio = ai.wizards.os.recording.RecordingStore.get(c).audio(take);
+        assertTrue("the orb take has no audio: " + audio.length() + " bytes", audio.length() > 20_000);
+        byte[] head = new byte[2];
+        try (FileInputStream in = new FileInputStream(audio)) { assertEquals(2, in.read(head)); }
+        assertTrue("the take is AAC/ADTS", (head[0] & 0xFF) == 0xFF && (head[1] & 0xF0) == 0xF0);
+        assertTrue("the loan did not end", waitFor(() -> !new JSONObject(MeetingRecorderService.endBorrow(event, "stopped")).getBoolean("open"), 10_000));
+        JSONObject after = new JSONObject(MeetingRecorderService.endBorrow(event, "stopped"));
+        assertEquals("the meeting is still recording after the take: " + after, "recording", after.getString("status"));
+        assertEquals("the meeting holds the microphone again", MicOwner.MEETING, MicOwner.holder());
+        assertFalse(live.paused);
     }
 
     private static boolean resumedNotice(Context c) throws InterruptedException {

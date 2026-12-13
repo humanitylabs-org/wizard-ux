@@ -6,6 +6,8 @@ package ai.wizards.os.mizel;
 public final class MeetingBorrow {
     public final String eventId, meetingId;
     public final boolean resumeAfter;
+    /** The meeting kept recording and lends a copy of its stream (wizard-ux#2883): nothing to pause or resume. */
+    public final boolean teed;
     public final long atMediaMs, pausedAt;
     private String takeId;
     private boolean closed;
@@ -13,8 +15,11 @@ public final class MeetingBorrow {
     public String outcome = "pending";
 
     public MeetingBorrow(String eventId, String meetingId, boolean wasPaused, long atMediaMs, long pausedAt) {
-        this.eventId = eventId; this.meetingId = meetingId; this.resumeAfter = !wasPaused;
-        this.atMediaMs = atMediaMs; this.pausedAt = pausedAt;
+        this(eventId, meetingId, wasPaused, atMediaMs, pausedAt, false);
+    }
+    public MeetingBorrow(String eventId, String meetingId, boolean wasPaused, long atMediaMs, long pausedAt, boolean teed) {
+        this.eventId = eventId; this.meetingId = meetingId; this.resumeAfter = !wasPaused && !teed;
+        this.atMediaMs = atMediaMs; this.pausedAt = pausedAt; this.teed = teed;
     }
     public synchronized boolean permits(String event, String meeting, boolean paused, boolean micFree) {
         return !closed && takeId == null && eventId.equals(event) && meetingId.equals(meeting) && paused && micFree;

@@ -24,7 +24,7 @@ Installed with AndroidX `WebViewCompat.addWebMessageListener(web, "wizardMizelPo
 ### Page → native
 
 ```json
-{"id": "<string|number>", "cmd": "start" | "pause" | "resume" | "stop" | "status", "meetingId": "<id>"}
+{"id": "<string|number>", "cmd": "start" | "pause" | "resume" | "stop" | "status", "meetingId": "<id>", "source": "<stop only>"}
 ```
 
 - `start` requires `meetingId` (`[A-Za-z0-9_-]{3,64}`, the meetings service's own id rule). The meeting must
@@ -113,7 +113,7 @@ Base: `https://box.example.ts.net` (release; debug `.qa` builds may be pointed a
 | call | when |
 | --- | --- |
 | `POST /meetings/api/meetings/{id}/chunks?source=me&seq=N&start_ms=T`, body = WAV, `Content-Type: audio/wav` | every finished chunk, in seq order; 2xx = acknowledged |
-| `POST /meetings/api/meetings/{id}/stop`, `Content-Type: application/json`, body `{"final_seq":{"me":N},"reason":"user"\|"pause_timeout"\|"process_death"}` | once every chunk ≤ N is acknowledged |
+| `POST /meetings/api/meetings/{id}/stop`, `Content-Type: application/json`, body `{"final_seq":{"me":N},"reason":"user"\|"pause_timeout"\|"process_death","source":"…"}` | once every chunk ≤ N is acknowledged |
 | `GET /meetings/api/meetings/{id}` → `status` | after the stop, for local-file pruning only |
 
 - Headers: `Origin: https://box.example.ts.net`, `Accept: application/json` — no cookie or token. This is
@@ -124,6 +124,14 @@ Base: `https://box.example.ts.net` (release; debug `.qa` builds may be pointed a
   forever; reset immediately when Android reports a network. 400/404/405/409/410/413/415/422 on a chunk → that
   chunk is dropped from the queue (logged) so the stop can go out; on the stop → treated as done.
 - The current meetings server's `/stop` ignores the body; `final_seq`/`reason` are sent for the server to adopt.
+- `source` says which stop it was (wizard-ux#2883): `notification` (the notification's Stop), `user_button`
+  (Recorder's Stop, sent by the shell as the stop command's `source`), `app_closed` (Recorder was closed), `page` (a
+  page that names none), `pause_timeout`, `process_death`. `reason` stays one of the three Recorder accepts.
+- Orb voice takes during a recording meeting (wizard-ux#2883): the loan (`recHandoffBegin`, `MeetingLoans` with
+  `tee`) no longer pauses the meeting. Its capture thread keeps writing chunks and copies each PCM block to
+  `audio/PcmTee`, which the borrowed take's NoteRecorder encodes to AAC (16 kHz mono ADTS). The receipt says
+  `"teed": true`, `"pausedByHandoff": false`. A meeting already paused, or the side button (its own MediaRecorder),
+  keeps the old pause-for-the-take loan. Pausing or stopping the meeting during the take ends the take (kept, sent).
 
 ## Recorder behaviour
 

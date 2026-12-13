@@ -22,6 +22,8 @@ public final class MizelProtocol {
         /** The page's id, echoed back unchanged (string or number); JSONObject.NULL when absent. */
         public Object id = JSONObject.NULL;
         public String cmd, meetingId, error;
+        /** stop only: which control asked (MizelPolicy.SOURCE_*), null when the page names none. */
+        public String source;
         public boolean enabled;
     }
 
@@ -34,6 +36,7 @@ public final class MizelProtocol {
         if (id instanceof String || id instanceof Number) c.id = id;
         c.cmd = o.optString("cmd", "");
         c.enabled = o.optBoolean("enabled", false);
+        c.source = MizelPolicy.cleanSource(o.isNull("source") ? null : o.optString("source", null));
         String mid = o.isNull("meetingId") ? null : o.optString("meetingId", null);
         c.meetingId = mid == null || mid.isEmpty() ? null : mid;
         switch (c.cmd) {

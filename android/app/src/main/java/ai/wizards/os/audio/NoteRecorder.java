@@ -198,6 +198,9 @@ public final class NoteRecorder {
 
     @SuppressWarnings("deprecation")
     private static Driver platform(Context c, File file) throws IOException {
+        // A recording meeting lent its running stream (wizard-ux#2883): encode that, never open a second mic.
+        PcmTee.Writer tee = PcmTee.claim(file);
+        if (tee != null) return tee(tee);
         MediaRecorder r = MicRoute.start(c,
                 () -> Build.VERSION.SDK_INT >= 31 ? new MediaRecorder(c) : new MediaRecorder(),
                 (m, src) -> {
@@ -219,4 +222,19 @@ public final class NoteRecorder {
             public void errors(Errors errors) { r.setOnErrorListener((mr, what, extra) -> errors.lost(what)); }
         };
     }
+
+    static Driver tee(PcmTee.Writer w) {
+        return new Driver() {
+            public void stop() { w.stop(); }
+            public void release() { w.release(); }
+            public void pause() { w.pause(); }
+            public void resume() { w.resume(); }
+            public int amplitude() { return w.amplitude(); }
+            public String routed() { return "meeting"; }
+            public void errors(Errors errors) { w.onLost(() -> errors.lost(MEETING_GONE)); }
+        };
+    }
+
+    /** {@link Listener#onMicLost} code when the meeting lending its stream paused or stopped. */
+    public static final int MEETING_GONE = -2883;
 }

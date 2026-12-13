@@ -64,6 +64,8 @@ final class VoiceCapture {
     private final CaptureStore store;
     private View view;
     private MediaRecorder recorder;
+    /** wizard-ux#2883: during a recording meeting the take is a copy of the meeting's stream instead of a MediaRecorder. */
+    private ai.wizards.os.audio.PcmTee.Writer tee;
     private File recording;
     private File qaAudio;
     private SilenceDetector detector;
@@ -269,9 +271,10 @@ final class VoiceCapture {
             emitError("mic", "Open WizardOS once and allow the microphone.");
             return;
         }
-        // One mic owner. A recording meeting lends it (pauses, flushed) and gets it back once this take is kept.
+        // One mic owner. A recording meeting lends it: it keeps recording and this take copies its stream (wizard-ux#2883);
+        // a paused meeting just frees the mic. The lease goes back once this take is kept.
         String take = EverywhereOutbox.newId(EverywhereOutbox.SRC_SIDE);
-        ai.wizards.os.mizel.MicLoan l = ai.wizards.os.mizel.MeetingLoans.acquire(app, ai.wizards.os.MicOwner.SIDE, "side", "ask", take, "");
+        ai.wizards.os.mizel.MicLoan l = ai.wizards.os.mizel.MeetingLoans.acquire(app, ai.wizards.os.MicOwner.SIDE, "side", "ask", take, "", qa == null);
         if (l == null) {
             String why = ai.wizards.os.mizel.MicLoan.refusal();
             Log.i(TAG, "start refused: mic held by " + ai.wizards.os.MicOwner.holder() + " · " + why);
@@ -280,12 +283,19 @@ final class VoiceCapture {
             return;
         }
         loan = l; takeId = take; meetingEvent = l.borrowed ? l.eventId : "";
-        if (l.borrowed) Log.i(TAG, "meeting paused for " + l.eventId);
+        boolean shared = l.borrowed && ai.wizards.os.mizel.MeetingRecorderService.lentStream(l.eventId);
+        if (l.borrowed) Log.i(TAG, (shared ? "meeting keeps recording, sharing its stream for " : "meeting paused for ") + l.eventId);
         try {
             CaptureJournal.get(app); // Adopt legacy files before creating this take's file.
             // ADTS on internal storage: what was said survives the process dying mid-take (see recoverOrphans)
             recording = new File(takesDir(app), "side-" + System.currentTimeMillis() + ".aac");
             final File file = recording;
+            ai.wizards.os.audio.PcmTee.Writer w = shared ? ai.wizards.os.audio.PcmTee.claim(file) : null;
+            if (w != null) {
+                tee = w;
+                w.onLost(() -> main.post(() -> { if (tee == w) send("meeting-stopped"); }));
+                CaptureJournal.get(app).register(takeId, "side", "note", recording, System.currentTimeMillis());
+            } else {
             // The phone's mic, never a Bluetooth speaker's: MicRoute refuses a take Android puts elsewhere.
             MediaRecorder r = ai.wizards.os.audio.MicRoute.start(app,
                     () -> Build.VERSION.SDK_INT >= 31 ? new MediaRecorder(app) : new MediaRecorder(),
@@ -300,6 +310,7 @@ final class VoiceCapture {
                     });
             recorder = r;
             CaptureJournal.get(app).register(takeId, "side", "note", recording, System.currentTimeMillis());
+            }
         } catch (Exception e) {
             dropRecorder();
             if (qa == null) {
@@ -327,7 +338,8 @@ final class VoiceCapture {
             if (!listening) return;
             int amp = 0;
             MediaRecorder r = recorder;
-            if (r != null) {
+            if (tee != null) amp = tee.amplitude();
+            else if (r != null) {
                 try {
                     amp = r.getMaxAmplitude();
                 } catch (IllegalStateException e) {
@@ -362,8 +374,11 @@ final class VoiceCapture {
         paused = false;
         MediaRecorder r = recorder;
         recorder = null;
+        ai.wizards.os.audio.PcmTee.Writer w = tee;
+        tee = null;
         long heldMs = SystemClock.elapsedRealtime() - startedAt;
-        boolean ok = r != null;
+        boolean ok = r != null || w != null;
+        if (w != null) try { w.resume(); w.stop(); } catch (RuntimeException e) { ok = false; }
         if (r != null) {
             try {
                 r.stop();
@@ -488,8 +503,8 @@ final class VoiceCapture {
         if (!listening) return;
         long now = SystemClock.elapsedRealtime();
         try {
-            if (!paused) { if (recorder != null) recorder.pause(); detector.pause(now); }
-            else { if (recorder != null) recorder.resume(); detector.resume(now); }
+            if (!paused) { if (recorder != null) recorder.pause(); if (tee != null) tee.pause(); detector.pause(now); }
+            else { if (recorder != null) recorder.resume(); if (tee != null) tee.resume(); detector.resume(now); }
         } catch (IllegalStateException e) { Log.w(TAG, "pause failed", e); return; }
         paused = !paused;
         Log.i(TAG, paused ? "paused" : "resumed");
@@ -550,6 +565,9 @@ final class VoiceCapture {
     }
 
     private void dropRecorder() {
+        ai.wizards.os.audio.PcmTee.Writer w = tee;
+        tee = null;
+        if (w != null) try { w.stop(); } catch (RuntimeException ignored) { }
         if (recorder != null) {
             try { recorder.stop(); } catch (RuntimeException ignored) { }
             recorder.release();
