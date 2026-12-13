@@ -140,6 +140,12 @@ const nap = ms => new Promise(r => setTimeout(r, ms));
       await more.click(); await nap(1200);
       const im = await frame.evaluate(() => [...document.querySelectorAll('.u-menu [role=menuitem], .u-menu button')].map(b => b.textContent.trim()).filter(Boolean).slice(0, 4));
       ok(im.some(t => /^Settings/.test(t)), 'it opens Messenger\'s Settings and more menu', im);
+      // Distraction-free hides Wizard's bar (and its tile): Messenger's own Filter tab comes back until the bar does.
+      await p.evaluate(() => document.querySelector('.device')?.classList.add('zen')); await nap(1500);
+      const Z = await pill();
+      ok(!Z.bar && Z.shown, 'with Wizard\'s bar hidden (distraction-free) Messenger shows its Filter tab again', Z);
+      await p.evaluate(() => document.querySelector('.device')?.classList.remove('zen')); await nap(1500);
+      const Z2 = await pill(); ok(Z2.bar && !Z2.shown, 'and hides it once the bar is back', Z2);
       // Remembered like the filter: a reload of Messenger keeps the networks.
       await p.keyboard.press('Escape'); await nap(400);
       await tile().click(); await nap(700); await icon('Telegram').click(); await nap(700);

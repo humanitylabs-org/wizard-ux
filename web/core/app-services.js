@@ -630,10 +630,15 @@
   }
   // Whether the phone bar's tile holds this frame's app (so a tap there opens its menu): the appearance context tells
   // the app (core/appearance-host.js `barMenu`, html[data-wz-bar-menu] in the app), which can then drop its own filter
-  // control (issue 2860: Messenger's Filter ▴). The desktop shell has no such tile, so the app keeps its own there.
+  // control (issue 2860: Messenger's Filter ▴). The desktop shell has no such tile, so the app keeps its own there, and
+  // neither does a hidden bar (distraction-free hides #dock and takes its taps away, styles.css .device.zen .dock).
   function menuOnBar(frame) {
     const st = frames.get(frame), P = window.WizCore?.phoneSections;
-    try { return !!st && !!P?.on?.() && P.slotId?.() === st.appId; } catch (_) { return false; }
+    try {
+      if (!st || !P?.on?.() || P.slotId?.() !== st.appId) return false;
+      const dock = typeof document.getElementById === 'function' ? document.getElementById('dock') : null;
+      return !(dock && window.getComputedStyle?.(dock)?.pointerEvents === 'none');
+    } catch (_) { return false; }
   }
   function menuPick(st, id) {
     if (frames.get(st.frame) !== st || !st.menu?.some(x => x.id === id)) return false;
