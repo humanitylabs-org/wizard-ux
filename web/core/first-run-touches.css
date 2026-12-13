@@ -1,19 +1,19 @@
-/* core/first-run-touches.js: the long-task celebration (top centre, clear of the composer) and the first-time tips. Calm: small, theme colours, one subtle
- * sparkle (none with reduced motion). */
+/* core/first-run-touches.js: the long-task done note (bottom, clear of the header and composer) and the first-time
+ * tips. Calm: small, theme colours, no motion with reduced motion. */
 .wfr-cele {
-  position: fixed; left: 50%; top: 56px; z-index: 2147482000; transform: translateX(-50%);
-  display: flex; align-items: center; gap: 10px; max-width: min(520px, calc(100vw - 32px)); padding: 10px 10px 10px 14px; box-sizing: border-box;
-  border-radius: 14px; background: var(--wz-panel, color-mix(in srgb, white 10%, black)); color: var(--wz-text, white);
+  position: fixed; left: 50%; z-index: 2147482000; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 4px; box-sizing: border-box;
+  border-radius: 14px; color: var(--wz-text, white);
   box-shadow: 0 8px 28px color-mix(in srgb, black 40%, transparent); font: 500 .875rem/1.35 var(--wz-font-ui, inherit);
   animation: wfr-in .32s ease-out both;
+  /* The done note (wizard-ux#2866): at the bottom above the dock / composer, never over the page header; one
+   * tappable line (the chat's title, cut to two lines) with Open, and ×. Opaque panel. */
+  top: auto; bottom: calc(var(--dock-h, 4rem) + var(--safe-b, 0px) + 4.75rem); width: min(520px, calc(100vw - 32px)); padding: 4px 4px 4px 0;
+  background: var(--wz-panel, var(--wz-base)); border: 1px solid var(--wz-border, transparent);
 }
+html[data-shell="desktop"] .wfr-cele { bottom: 8.5rem; }
 .wfr-cele.is-out { opacity: 0; transition: opacity .35s ease-in; }
-.wfr-cele > span { flex: 1 1 auto; min-width: 0; }
-.wfr-spark { flex: 0 0 auto; width: 18px; height: 18px; border-radius: 50%;
-  background: radial-gradient(circle, var(--wz-accent, color(srgb 0.7216 0.6510 1.0000)) 0 30%, transparent 32%);
-  box-shadow: 0 0 0 0 color-mix(in srgb, var(--wz-accent, color(srgb 0.7216 0.6510 1.0000)) 60%, transparent);
-  animation: wfr-spark 1.4s ease-out 2; }
-.wfr-cele.is-still, .wfr-cele.is-still .wfr-spark { animation: none; }
+.wfr-cele.is-still { animation: none; }
 .wfr-x, .wfr-ok { flex: 0 0 auto; border: 0; cursor: pointer; font: inherit; color: var(--wz-text-secondary, color-mix(in srgb, white 66%, black)); background: none; }
 .wfr-x { width: 28px; height: 28px; border-radius: 14px; font-size: 1.1rem; line-height: 1; }
 .wfr-x:hover, .wfr-ok:hover { color: var(--wz-text, white); }
@@ -24,13 +24,7 @@
 }
 .wfr-tip .wfr-ok { padding: 4px 8px; border-radius: 8px; color: inherit; background: color-mix(in srgb, black 12%, transparent); font-weight: 600; }
 @keyframes wfr-in { from { opacity: 0; translate: 0 -6px; } to { opacity: 1; translate: 0 0; } }
-@keyframes wfr-spark { to { box-shadow: 0 0 0 10px transparent; } }
-@media (prefers-reduced-motion: reduce) { .wfr-cele, .wfr-tip, .wfr-spark { animation: none; } }
-/* The long-task done note (wizard-ux#2866, switch wizard/long-task-done-note): at the bottom above the dock / composer,
- * never over the page header; one tappable line (the chat's title, cut to two lines) with Open, and ×. Opaque panel. */
-.wfr-cele.wfr-done { top: auto; bottom: calc(var(--dock-h, 4rem) + var(--safe-b, 0px) + 4.75rem); width: min(520px, calc(100vw - 32px)); gap: 4px; padding: 4px 4px 4px 0;
-  background: var(--wz-panel, var(--wz-base)); border: 1px solid var(--wz-border, transparent); }
-html[data-shell="desktop"] .wfr-cele.wfr-done { bottom: 8.5rem; }
+@media (prefers-reduced-motion: reduce) { .wfr-cele, .wfr-tip { animation: none; } }
 .wfr-open { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 14px; border: 0; border-radius: 10px;
   background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 .wfr-open > span { flex: 1 1 auto; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }

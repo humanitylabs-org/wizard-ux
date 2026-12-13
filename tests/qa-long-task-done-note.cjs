@@ -1,6 +1,6 @@
 'use strict';
-// Long-task done note (humanitylabs-org/wizard-ux#2866, switch wizard/long-task-done-note) on the real phone and desktop
-// shells, a fake box, no network. For each shell and skin (QA_SKINS, default nebula,obsidian-light) with the switch on:
+// Long-task done note (humanitylabs-org/wizard-ux#2866) on the real phone and desktop shells, a fake box, no
+// network. For each shell and skin (QA_SKINS, default nebula,obsidian-light):
 //  1. a chat that finishes a 4-minute completed run while the owner is on the Inbox shows "<title> is done · Open" at
 //     the bottom, clear of the header (Inbox title, search, filter) and above the tab bar / composer, opaque; tapping
 //     it opens that chat;
@@ -8,7 +8,7 @@
 //  3. two chats finishing a minute apart show two notes in turn, each opening its own chat (no hourly limit);
 //  4. interrupted and failed runs show nothing; no "min of work handled" / "Keep on wizarding" text anywhere;
 //  5. routed agents' threads (host-profile, container, restricted) get the same note, and Open opens them in their route.
-// QA_SWITCH=off checks the switch off keeps today's top note. Shots go to QA_OUT.
+// Shots go to QA_OUT.
 // Usage: QA_PLAYWRIGHT=<module> [QA_CHROMIUM=path] [QA_OUT=dir] [QA_SHELLS=desktop,phone] node tests/qa-long-task-done-note.cjs
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -18,7 +18,6 @@ const repo = path.resolve(__dirname, '..'), origin = 'https://done-note-2866.tes
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(process.env.TMPDIR || '/tmp', 'done-note-2866');
 const SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(',').filter(Boolean);
 const SHELLS = (process.env.QA_SHELLS || 'desktop,phone').split(',').filter(Boolean);
-const SWITCH = process.env.QA_SWITCH !== 'off', ID = 'wizard/long-task-done-note';
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
 const MEET = 'wizard_' + (now - 120e3) + '_aaaaaaaaaaaa';
@@ -35,13 +34,12 @@ async function run(browser, shell, skin) {
   const listOf = id => { for (const [a, l] of Object.entries(box.routed)) if (l.some(x => x.id === id)) return l; return box.sessions; };
   const phone = shell === 'phone';
   const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : { width: 1440, height: 900 }, ...(phone ? { isMobile: true, hasTouch: true } : {}), serviceWorkers: 'block' });
-  await context.addInitScript(([skin, phone, on, id]) => {
+  await context.addInitScript(([skin, phone]) => {
     if (window !== top || sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
     const seed = { 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': skin, 'wos.channel.v1': 'latest' };
     if (phone) Object.assign(seed, { 'wos.shell': 'phone', 'wux.shell': 'phone' });
-    if (on) seed['wos.skin-tweaks.v1'] = JSON.stringify({ version: 1, preset: 'none', off: {}, mix: { [id]: true } });
     for (const [k, v] of Object.entries(seed)) localStorage.setItem(k, v);
-  }, [skin, phone, SWITCH, ID]);
+  }, [skin, phone]);
   const page = await context.newPage();
   await page.clock.install({ time: now });
   try {
@@ -72,7 +70,7 @@ async function run(browser, shell, skin) {
       return r.fulfill({ json: ownerRead(p) });
     });
     page.on('pageerror', e => entry.errors.push(e.message));
-    const tag = `${shell}-${skin}${SWITCH ? '' : '-off'}`;
+    const tag = `${shell}-${skin}`;
     const shot = async n => { const f = path.join(out, `${tag}-${n}.png`); await page.screenshot({ path: f }); entry.shots.push(f); };
     const wait = async (fn, what, arg = null, ms = 40000) => { const end = Date.now() + ms; while (Date.now() < end) { const v = await page.evaluate(fn, arg).catch(() => null); if (v) return v; await page.clock.runFor(1000); await nap(120); } await shot('fail-' + what.replace(/\W+/g, '-')); throw new Error('timed out: ' + what); };
     const note = () => { const n = document.querySelector('.wfr-cele'); return n ? { text: n.textContent, done: n.classList.contains('wfr-done'), session: n.dataset.session || '' } : null; };
@@ -85,7 +83,6 @@ async function run(browser, shell, skin) {
     await page.goto(origin + prefix + (phone ? 'index.html?phone' : ''));
     await page.waitForFunction(phone => (phone ? !!window.__wos : !!window.__wux) && !!window.WosFirstRun, phone, { timeout: 30000 });
     await page.addStyleTag({ content: '#wosWelcome{display:none!important}' });
-    if (SWITCH) await wait(id => (document.documentElement.dataset.tweaks || '').split(' ').includes(id), 'switch on', ID);
     if (phone) {
       // Open AI Chats from the bottom bar, as a person does: the Inbox.
       await page.getByText('AI Chats', { exact: true }).filter({ visible: true }).first().tap();
@@ -99,11 +96,6 @@ async function run(browser, shell, skin) {
     await finish(A);
     const n1 = await wait(note, 'note for ' + A);
     await nap(400); await shot('1-note');
-    if (!SWITCH) {
-      assert.match(n1.text, /Done: about [4-6] min of work handled for you\. Keep on wizarding\./, 'switch off: today\'s note');
-      entry.top = await page.evaluate(() => document.querySelector('.wfr-cele').getBoundingClientRect().top);
-      return entry;
-    }
     assert.equal(n1.done, true); assert.equal(n1.session, A);
     assert.match(n1.text, /^Sort my receipts is done\s*Open\s*×$/, n1.text);
     // placement: under the header, above the bottom bar / composer, and opaque
