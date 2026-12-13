@@ -238,6 +238,25 @@ test('Messages tile icon row (issue 2860): a network without a usable mark keeps
   assert.match(body, /<div class="ap-icons" role="group" aria-label="Networks">/, 'still one icon row');
   assert.match(body, /data-apmenu="net-1" title="Matrix" aria-label="Matrix"><span class="ap-mletter" aria-hidden="true">M<\/span>/);
 });
+test('Messages tile icon row (issue 2874): a mark whose own colour would vanish on the skin is drawn in its text colour', () => {
+  const IMG = 'data:image/svg+xml;base64,PHN2Zy8+';
+  const items = [{ id: 'net-0', label: 'X', group: 'Networks', icon: '', img: IMG, tint: '#000000', toggle: true, on: false, count: null },
+    { id: 'net-1', label: 'Slack', group: 'Networks', icon: '', img: IMG, tint: '#4a154b', toggle: true, on: false, count: null },
+    { id: 'net-2', label: 'WhatsApp', group: 'Networks', icon: '', img: IMG, tint: '#25d366', toggle: true, on: false, count: null },
+    { id: 'net-3', label: 'Pale', group: 'Networks', icon: '', img: IMG, tint: '#f4f4f4', toggle: true, on: false, count: null },
+    { id: 'net-4', label: 'Wizard', group: 'Networks', icon: '', img: IMG, toggle: true, on: false, count: null }];
+  const marks = scheme => {
+    const h = harness({ current: 'slot', front: 'messenger' });
+    if (scheme) h.ctx.getComputedStyle = () => ({ colorScheme: scheme });
+    h.ctx.window.WizAppServices = { menu: { of: id => id === 'messenger' ? { appId: id, name: 'Messenger', items, pick() {} } : null } };
+    assert.equal(h.A.openFor('slot', 'tap'), true);
+    const body = h.panel.querySelector('[data-apbody]').innerHTML;
+    return Object.fromEntries([...body.matchAll(/data-apmenu="(net-\d)"[^>]*>(<img|<span class="ap-mmono" aria-hidden="true" style="--ap-mask:url\(&quot;data:image\/svg\+xml;base64,PHN2Zy8\+&quot;\)">)/g)].map(m => [m[1], m[2] === '<img' ? 'own' : 'text']));
+  };
+  assert.deepEqual(marks('dark'), { 'net-0': 'text', 'net-1': 'text', 'net-2': 'own', 'net-3': 'own', 'net-4': 'own' }, 'dark skin: black X and dark-purple Slack in the text colour');
+  assert.deepEqual(marks('light'), { 'net-0': 'own', 'net-1': 'own', 'net-2': 'own', 'net-3': 'text', 'net-4': 'own' }, 'light skin: only the pale mark');
+  assert.deepEqual(marks(''), marks('dark'), 'no scheme said: dark, as the Appearance contract reads it');
+});
 test('Messages tile: holding it while the app\'s menu is up swaps to the app menu (the slot can still be swapped)', async () => {
   const h = harness({ current: 'slot', front: 'messenger' });
   h.ctx.window.WizAppServices = { menu: { of: id => id === 'messenger' ? { appId: id, name: 'Messenger', items: [{ id: 'all', label: 'All', group: '', icon: 'all', on: true, count: null }], pick() {} } : null } };
