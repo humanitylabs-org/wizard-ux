@@ -120,7 +120,7 @@ Voice & typing: speech-to-text, which microphone the phone uses, the text select
 - Microphone: which mic the phone records with: Phone mic only, Any connected mic, or a specific Bluetooth/USB/headset mic when it is connected. (Android app).
 
 ### Phones & devices
-Phones & devices: connect your phone to this Wizard (over Tailscale, with a QR code), see the devices that can reach it, and turn device access off. (owner only).
+Phones & devices (Devices with its switch): connect a phone over Tailscale (QR code), see devices that reach it, turn access off. (owner only).
 - Device access: connect a phone or other device (scan the Wizard app's QR). Your devices: those on your Tailscale account (remove them on Tailscale's site). Turn off device access leaves Tailscale (asks; chats stay).
   - Remove a device: opens Tailscale's device list in the browser
   - Turn off device access: asks to confirm, then every device loses access until you connect one again
@@ -180,6 +180,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Alerts look like alerts**: Labels alerts.
 - **Chat actions that fit the moment**: Archive for now while work runs.
 - **Cool glowing tag icons in AI chats**: Tag symbols, cool tints.
+- **Devices page in Settings**: Phones, last seen, Unpair, Pair another.
 - **Ignored offers stop asking**: Ignored offers lapse.
 - **Install button on apps your agent builds**: Install on build replies.
 - **Notifications like a Mac**: macOS cards top right; iOS banners.
@@ -212,7 +213,7 @@ No longer switches (owners and old chats may still name them):
 - **One-tap Snooze**: on for all.
 - **One app frame**: on for all.
 - **App Store in Apps menu**: on for all.
-- **Search Try new features**: on for all: a search field on top.
+- **Search Try new features**: on for all.
 - **Alerts as equal cards**: on for all.
 - **Big phone bar icons**: on for all.
 - **Smaller phone bar icons**: on for all.
@@ -312,7 +313,7 @@ No longer switches (owners and old chats may still name them):
 - **Make Wizard update automatically?** Settings › About & updates › Updates › Automatic (installs overnight, never during a chat). For apps: Settings › About & updates › Apps › Automatic (checks and updates apps every hour).
 - **Is my Mac app (Wizard for Mac) up to date?** Wizard for Mac only: Settings › About & updates › Wizard for Mac shows its version; Check for updates, Update and restart (a ready one), Download (a full release).
 - **Update now?** When an update is ready, the card at the top of Settings shows Install (or Install now); tap it. 'Interface updated · Reload' just reloads the screen.
-- **Use Wizard on my phone?** Settings › Phones & devices: scan the QR code with the Wizard phone app (needs Tailscale; the page walks you through it).
+- **Use Wizard on my phone?** Settings › Phones & devices: scan its QR code with the Wizard phone app (needs Tailscale).
 - **Change the look?** Settings › Appearance › Skins; + New skin to make your own.
 - **Switch the desktop layout?** Settings › Appearance › Shell view: AI apps (standard) or Desks.
 - **Get alerts in Chats or as badges?** Settings › Notifications, per app; Notifications in Chats (Settings › Chats & app screens) must be on for Chats.

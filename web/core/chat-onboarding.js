@@ -353,7 +353,7 @@
   }
   let dock = null;
   function closeDock() { if (!dock) return; try { window.WizPhoneBanner?.unmount?.(); } catch (e) {} dock.remove(); dock = null; document.documentElement.classList.remove('cob-docked'); }
-  function openPhone() {
+  function openPhone({ another = false } = {}) {
     if (dock) return true;
     dock = document.createElement('aside');
     dock.className = 'cob-dock' + (narrow() ? ' full' : '');
@@ -364,7 +364,7 @@
     document.body.appendChild(dock);
     document.documentElement.classList.add('cob-docked');
     const body = dock.querySelector('.cob-db');
-    if (!window.WizPhoneBanner?.mount?.(body)) {
+    if (!window.WizPhoneBanner?.mount?.(body, { another })) {
       body.innerHTML = '<p class="cob-dnote">Get the WizardOS companion app at <a href="https://aiwizards.com/android" target="_blank" rel="noopener noreferrer">aiwizards.com/android</a>, then open your Wizard from it. On iPhone, open your Wizard in Safari and tap <b>Add to Home Screen</b>.</p>';
     }
     log('open:phone');
@@ -410,8 +410,16 @@
     poll();
     return true;
   }
+  // Settings › Devices' Pair another phone (wizard-ux#2825, switch wizard/devices-page): the same phone pane as the
+  // phone step, also after onboarding, opened on the connect-another steps.
+  async function openPhonePane({ another = false } = {}) {
+    try {
+      if (!narrow() && H?.beside) { if (await H.beside(PANE_ID.phone, 'Your phone', new URL('phone/', document.baseURI).pathname + (another ? '?another=1' : ''))) return true; }
+      return openPhone({ another });
+    } catch (e) { log('open:error:phone-pane'); return false; }
+  }
   window.WosChatOnboarding = Object.freeze({
-    boot, begin, threadParts, reduce, prompt, lineText, BUTTONS, STEPS,
+    boot, begin, threadParts, reduce, prompt, lineText, BUTTONS, STEPS, openPhonePane,
     get state() { return state; }, get loaded() { return loaded; },
     /** The phone banner never shows on a box that has (or is still reading) the chat onboarding. */
     hidesPhoneBanner: () => booted && (!loaded || !!state),
