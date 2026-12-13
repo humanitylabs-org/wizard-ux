@@ -169,7 +169,8 @@
      * A blip (502/503/504 or no answer) is ridden out like a send's for TRANSCRIBE_RETRY_MS; a lost job (404) resolves
      * null so the caller sends again; any other refusal fails as the send would. */
     async followVoiceJob(poll, { signal, alive } = {}) {
-      let until = Date.now() + C.TRANSCRIBE_RETRY_MS;
+      // The outage budget starts at the first failed poll (a healthy long poll takes ~20 s itself) and resets on a 202.
+      let until = 0;
       for (let wait = 1000; ;) {
         let r, j, blip;
         try {
@@ -177,7 +178,7 @@
           j = await r.json().catch(() => ({}));
           if (r.status === 200) return j;
           if (r.status === 404) return null;
-          if (r.status === 202) { try { alive?.(); } catch (_) {} until = Date.now() + C.TRANSCRIBE_RETRY_MS; wait = 1000; }
+          if (r.status === 202) { try { alive?.(); } catch (_) {} until = 0; wait = 1000; }
           else {
             const named = typeof j.error === 'string' ? j.error : j.error?.message || j.error?.code || '';
             const e = Object.assign(new Error(named || ('HTTP ' + r.status)), { status: r.status });
@@ -188,7 +189,7 @@
           if (e.status || signal?.aborted || e?.name === 'AbortError') throw e;
           blip = e;
         }
-        if (blip) { if (Date.now() + wait > until) throw blip; wait = Math.min(wait + 1000, 4000); }
+        if (blip) { until ||= Date.now() + C.TRANSCRIBE_RETRY_MS; if (Date.now() + wait > until) throw blip; wait = Math.min(wait + 1000, 4000); }
         await new Promise((resolve, reject) => {
           const done = () => { clearTimeout(t); reject(signal.reason || Object.assign(new Error('Aborted'), { name: 'AbortError' })); };
           const t = setTimeout(() => { signal?.removeEventListener?.('abort', done); resolve(); }, blip ? wait : 250);

@@ -57,6 +57,24 @@ test('a job the box lost (it restarted) sends the take again once, never fails i
   assert.equal(posts, 2);
 });
 
+test('a slow poll that ends in a gateway blip is retried on the same job, not thrown at once', async () => {
+  let polls = 0;
+  const { ctx } = shell(async (url) => {
+    if (url === '/wizard/voice/transcribe') return json({ status: 'transcribing', job: JOB, poll: POLL }, 202);
+    if (url === POLL) {
+      polls += 1;
+      // The first poll waits longer than the whole outage budget, then the gateway answers 502.
+      if (polls === 1) { await new Promise((r) => setTimeout(r, 600)); return json({ error: 'origin-unavailable' }, 502); }
+      return json({ text: 'kept after the blip' });
+    }
+    throw new Error('unexpected ' + url);
+  });
+  await ctx.WizConfig.ready;
+  ctx.WizConfig.TRANSCRIBE_RETRY_MS = 1500;
+  assert.equal((await ctx.WizConfig.transcribe(take)).text, 'kept after the blip');
+  assert.equal(polls, 2);
+});
+
 test('a short take still answers in the one request', async () => {
   const { ctx, calls } = shell(() => json({ text: 'short' }));
   await ctx.WizConfig.ready;
