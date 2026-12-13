@@ -1,24 +1,23 @@
 'use strict';
 // Messages tile menu: networks as one row of their own icons, multi-select (wizard-ux issue 2860; Messenger's switch
-// tile-network-icons, QA_NETS=on|off, default on), in a
-// real browser: the real phone shell (this checkout's web/, or QA_WEB) with the real Messenger (QA_MESSENGER = a
-// wizard-messenger checkout, its static/ at /messenger/) over a stand-in Messenger API, all inside Playwright (no ports,
-// nothing leaves the page). The issue's asks:
-// 1. with Messenger in front, a tap on the Messages tile opens the bar's menu card (the one AI chats' and Apps' menus
-//    use, pointing at the tile) with Messenger's filters; a tap outside closes it, Back closes it;
-// 2. it lists All, Unread, then Labels, Networks, Priority and Type; a pick applies in Messenger at once (its list and its
-//    own bar follow) and the menu marks the one that is on; from an open chat a pick shows the list;
-// 3. Messenger hands the list over (WizardApp.menu); 4. holding the tile still opens the app menu (swap the slot), the
-//    Apps tile is unchanged.
-// Usage: QA_PLAYWRIGHT=<module> QA_MESSENGER=<wizard-messenger checkout> [QA_W=412] [QA_WEB=<web dir>]
-//        [QA_OUT=dir] [QA_SHOT=name.png] node tests/qa-messages-filters.cjs     (exit 0 holds, 1 broken, 77 cannot run)
+// tile-network-icons), in a real browser: the real phone shell (this checkout's web/, or QA_WEB) with the real Messenger
+// (QA_MESSENGER = a wizard-messenger checkout, its static/ at /messenger/) over a stand-in Messenger API, all inside
+// Playwright (no ports, nothing leaves the page). The issue's asks:
+// 1. Networks is one sideways row of the networks' own icons, no names, each name kept as the accessible label;
+// 2. a tap toggles one without closing the menu, several can be on, on = ringed, the others dimmed, none on = normal;
+// 3. networks combine with Unread, All clears them, the choice is remembered after a reload;
+// 5. Messenger's own Filter tab is gone where Wizard's tile carries the menu (it comes back while the bar is hidden),
+//    Settings and more is in the tile menu, and outside the tile (desktop, or on its own) Filter ▴ stays with the same
+//    toggling networks. QA_NETS=off: the text rows and Filter tab exactly as before.
+// Usage: QA_PLAYWRIGHT=<module> QA_MESSENGER=<wizard-messenger checkout> [QA_NETS=on|off] [QA_W=412] [QA_WEB=<web dir>]
+//        [QA_OUT=dir] [QA_SHOT=name.png] node tests/qa-messages-network-icons.cjs     (exit 0 holds, 1 broken, 77 cannot run)
 const fs = require('node:fs'), path = require('node:path');
 let chromium; try { ({ chromium } = require('../tools/qa-playwright.cjs')); } catch (e) { console.log('no playwright: ' + e.message); process.exit(77); }
 const repo = path.resolve(__dirname, '..'), web = process.env.QA_WEB || path.join(repo, 'web');
 const MSG = process.env.QA_MESSENGER ? path.resolve(process.env.QA_MESSENGER, 'static') : '';
 if (!MSG || !fs.existsSync(path.join(MSG, 'unified.js'))) { console.log('QA_MESSENGER has no static/unified.js'); process.exit(77); }
-const ON = true, W = +(process.env.QA_W || 412), H = 892, out = process.env.QA_OUT || '';
-const SWITCH = '', NETS = (process.env.QA_NETS || 'on') === 'on';
+const W = +(process.env.QA_W || 412), H = 892, out = process.env.QA_OUT || '';
+const NETS = (process.env.QA_NETS || 'on') === 'on';
 const TYPES = { '.js': 'application/javascript', '.mjs': 'application/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 const now = Date.now();
 const person = (id, name, net, text, unread, ago, labels = []) => ({ id, display_name: name, avatar: null, identities: [{ id: id + '-i', network: net, kind: 'person', label: name }], labels, unread, unread_mentions: 0, muted: false, low_priority: false, last: { text, timestamp: now - ago * 60e3, outgoing: false }, language: '', peer_read_ts: 0 });
@@ -51,12 +50,12 @@ const nap = ms => new Promise(r => setTimeout(r, ms));
   const errs = [];
   try {
     const ctx = await browser.newContext({ viewport: { width: W, height: H }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
-    await ctx.addInitScript(([on, apps, sw]) => {
+    await ctx.addInitScript(([apps]) => {
       if (window !== top) return;
       if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
       for (const [k, v] of Object.entries({ 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wux.apps.v1': JSON.stringify(apps),
         'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: {} }), 'wos.channel.v1': 'latest', 'wos.tweaks.expect': JSON.stringify([]) })) localStorage.setItem(k, v);
-    }, [ON, [APP, NOTES], SWITCH]);
+    }, [[APP, NOTES]]);
     await ctx.route('https://x.test/**', async route => {
       const pn = decodeURIComponent(new URL(route.request().url()).pathname);
       if (pn.startsWith('/wizard-os-home/')) return serveFile(route, path.join(web, pn.slice(16) || 'index.html'));

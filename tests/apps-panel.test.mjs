@@ -227,6 +227,17 @@ test('Messages tile icon row (issue 2860): networks are one row of their own ico
   h.click({ apmenu: 'type-direct' });
   assert.deepEqual(picks, ['net-0', 'type-direct']); assert.equal(h.A.isOpen(), false, 'a plain row still picks and closes');
 });
+test('Messages tile icon row (issue 2860): a network without a usable mark keeps its place in the row as its first letter', () => {
+  const IMG = 'data:image/png;base64,iVBORw0KGgo=';
+  const items = [{ id: 'net-0', label: 'WhatsApp', group: 'Networks', icon: '', img: IMG, toggle: true, on: false, count: null },
+    { id: 'net-1', label: 'Matrix', group: 'Networks', icon: '', toggle: true, on: false, count: null }];
+  const h = harness({ current: 'slot', front: 'messenger' });
+  h.ctx.window.WizAppServices = { menu: { of: id => id === 'messenger' ? { appId: id, name: 'Messenger', items, pick() {} } : null } };
+  assert.equal(h.A.openFor('slot', 'tap'), true);
+  const body = h.panel.querySelector('[data-apbody]').innerHTML;
+  assert.match(body, /<div class="ap-icons" role="group" aria-label="Networks">/, 'still one icon row');
+  assert.match(body, /data-apmenu="net-1" title="Matrix" aria-label="Matrix"><span class="ap-mletter" aria-hidden="true">M<\/span>/);
+});
 test('Messages tile: holding it while the app\'s menu is up swaps to the app menu (the slot can still be swapped)', async () => {
   const h = harness({ current: 'slot', front: 'messenger' });
   h.ctx.window.WizAppServices = { menu: { of: id => id === 'messenger' ? { appId: id, name: 'Messenger', items: [{ id: 'all', label: 'All', group: '', icon: 'all', on: true, count: null }], pick() {} } : null } };

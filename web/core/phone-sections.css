@@ -499,6 +499,7 @@ html:root #appsPanel .ap-micon {
   display: grid; place-items: center; transition: opacity .15s, filter .15s; -webkit-tap-highlight-color: transparent;
 }
 html:root #appsPanel .ap-micon > img { width: 36px; height: 36px; border-radius: 50%; display: block; pointer-events: none; }
+html:root #appsPanel .ap-micon > .ap-mletter { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; background: var(--ap-hover); color: var(--wz-text, var(--ink)); }
 html:root #appsPanel .ap-micon.on { box-shadow: 0 0 0 2px var(--wz-accent, var(--violet-2)); }
 html:root #appsPanel .ap-micon.dim { opacity: .38; filter: grayscale(1); }
 html:root #appsPanel .ap-micon:focus-visible { outline: 2px solid var(--wz-accent, var(--violet-2)); outline-offset: 2px; }

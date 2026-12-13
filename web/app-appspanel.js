@@ -305,13 +305,14 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
       + `<span class="ap-ic ap-mic" aria-hidden="true">${x.img ? `<img class="ap-mimg" src="${esc(x.img)}" alt="">` : AP_MI[x.icon] ? apSvg(AP_MI[x.icon]) : esc([...x.label][0] || '')}</span><span class="ap-nm">${esc(x.label)}</span>${x.count ? `<b class="ap-mn" aria-hidden="true">${x.count > 99 ? '99+' : x.count}</b>` : ''}</button></div>`;
     // An icon row (issue 2860): the item's own mark only, its label as the accessible name and tooltip.
     const icon = (x, some) => `<button class="ap-micon${x.on ? ' on' : some ? ' dim' : ''}" type="button" role="${x.toggle ? 'menuitemcheckbox' : 'menuitemradio'}" aria-checked="${x.on}" data-apmenu="${esc(x.id)}" title="${esc(x.label)}" aria-label="${esc(x.label)}${x.count ? `, ${x.count}` : ''}">`
-      + `<img src="${esc(x.img)}" alt="">${x.count ? `<b class="ap-mn" aria-hidden="true">${x.count > 99 ? '99+' : x.count}</b>` : ''}</button>`;
+      + `${x.img ? `<img src="${esc(x.img)}" alt="">` : `<span class="ap-mletter" aria-hidden="true">${esc([...x.label][0] || '')}</span>`}${x.count ? `<b class="ap-mn" aria-hidden="true">${x.count > 99 ? '99+' : x.count}</b>` : ''}</button>`;
     // One list per run of items in the same group, its name as the header (none for the first, ungrouped run).
     const runs = [];
     for (const x of m.items) { const last = runs[runs.length - 1]; if (last && last.group === x.group) last.items.push(x); else runs.push({ group: x.group, items: [x] }); }
     return runs.map(r => {
       const head = r.group ? apHead(esc(r.group)) : '', label = r.group ? ` aria-label="${esc(r.group)}"` : '';
-      if (r.group && r.items.every(x => x.img)) { const some = r.items.some(x => x.on); return head + `<div class="ap-icons" role="group"${label}>${r.items.map(x => icon(x, some)).join('')}</div>`; }
+      // (a toggle with no usable mark keeps its place in the row as its first letter)
+      if (r.group && r.items.some(x => x.img) && r.items.every(x => x.img || x.toggle)) { const some = r.items.some(x => x.on); return head + `<div class="ap-icons" role="group"${label}>${r.items.map(x => icon(x, some)).join('')}</div>`; }
       return head + `<div class="ap-list" role="group"${label}>${r.items.map(row).join('')}</div>`;
     }).join('');
   }

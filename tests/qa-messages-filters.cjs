@@ -16,8 +16,7 @@ let chromium; try { ({ chromium } = require('../tools/qa-playwright.cjs')); } ca
 const repo = path.resolve(__dirname, '..'), web = process.env.QA_WEB || path.join(repo, 'web');
 const MSG = process.env.QA_MESSENGER ? path.resolve(process.env.QA_MESSENGER, 'static') : '';
 if (!MSG || !fs.existsSync(path.join(MSG, 'unified.js'))) { console.log('QA_MESSENGER has no static/unified.js'); process.exit(77); }
-const ON = true, W = +(process.env.QA_W || 412), H = 892, out = process.env.QA_OUT || '';
-const SWITCH = '';
+const W = +(process.env.QA_W || 412), H = 892, out = process.env.QA_OUT || '';
 const TYPES = { '.js': 'application/javascript', '.mjs': 'application/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 const now = Date.now();
 const person = (id, name, net, text, unread, ago, labels = []) => ({ id, display_name: name, avatar: null, identities: [{ id: id + '-i', network: net, kind: 'person', label: name }], labels, unread, unread_mentions: 0, muted: false, low_priority: false, last: { text, timestamp: now - ago * 60e3, outgoing: false }, language: '', peer_read_ts: 0 });
@@ -50,12 +49,12 @@ const nap = ms => new Promise(r => setTimeout(r, ms));
   const errs = [];
   try {
     const ctx = await browser.newContext({ viewport: { width: W, height: H }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
-    await ctx.addInitScript(([on, apps, sw]) => {
+    await ctx.addInitScript(([apps]) => {
       if (window !== top) return;
       if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
       for (const [k, v] of Object.entries({ 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wux.apps.v1': JSON.stringify(apps),
         'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: {} }), 'wos.channel.v1': 'latest', 'wos.tweaks.expect': JSON.stringify([]) })) localStorage.setItem(k, v);
-    }, [ON, [APP, NOTES], SWITCH]);
+    }, [[APP, NOTES]]);
     await ctx.route('https://x.test/**', async route => {
       const pn = decodeURIComponent(new URL(route.request().url()).pathname);
       if (pn.startsWith('/wizard-os-home/')) return serveFile(route, path.join(web, pn.slice(16) || 'index.html'));
@@ -84,10 +83,7 @@ const nap = ms => new Promise(r => setTimeout(r, ms));
     // Ask 1: the tap on the tile while Messenger is in front.
     await tile().click(); await nap(700);
     const A = await panel();
-    if (!ON) {
-      ok(A && A.view === 'home' && A.search, 'switch off: the tap opens the app menu as before', A);
-      if (out) { fs.mkdirSync(out, { recursive: true }); await p.screenshot({ path: path.join(out, process.env.QA_SHOT || `messages-filters-off-${W}.png`) }); }
-    } else {
+    {
       ok(A && A.view === 'menu', 'the tap opens Messenger\'s menu in the bar card', A);
       if (A) {
         ok(!A.search, 'no Search apps field in the filters menu', A);
