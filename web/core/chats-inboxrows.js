@@ -558,7 +558,7 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
     // Alerts look like alerts (humanitylabs-org/wizard-ux#2867, switch wizard/alert-labels, off by default): an "Alert"
     // chip and the real source (core/chats-notes.js noteAlert) where the bell and the agent's name were; null when off.
     const al = typeof noteAlert === 'function' ? noteAlert(it) : null;
-    const later = !!it.read, n = it.group ? it.items.length : 0, from = al?.source || noteSrcName(it);
+    const later = !!it.read, n = it.group ? it.items.length : 0, from = al ? al.source || 'Reminders' : noteSrcName(it);
     // Alerts as equal cards (wizard-ux issue 2214): a group reads "5 alerts from Oscar".
     // It looks like every other row and says each thing once (issue 2221): the title holds the count and the source,
     // so no count badge and no source name before the line; the line is the newest title (bell first), then, for 3+

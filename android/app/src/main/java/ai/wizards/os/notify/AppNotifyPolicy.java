@@ -60,7 +60,6 @@ public final class AppNotifyPolicy {
      * the app's own name, "Scheduled job" for a cron result, the System kind's name, else "Notifications". */
     public static final String ALERT_REMINDER = "reminder", ALERT_APP = "app";
     private static final Pattern REMINDER_TITLE = Pattern.compile("^reminder\\b", Pattern.CASE_INSENSITIVE);
-    private static final String[][] SYSTEM_NAMES = {{"app-updates", "App updates"}, {"connections", "App connections"}, {"wizard-updates", "Wizard updates"}};
 
     /** What an item is for its push: null (not an alert), {@link #ALERT_REMINDER}, {@link #ALERT_APP} (its app's name is
      *  the source) or the source itself. */
@@ -73,7 +72,7 @@ public final class AppNotifyPolicy {
         if (!DEFAULT_APP.equals(app)) return ALERT_APP;
         if ("cron".equals(it.optString("source", "")) || hasTag(it, "cron")) return "Scheduled job";
         String kind = systemKind(it);
-        if (kind != null) for (String[] k : SYSTEM_NAMES) if (k[0].equals(kind)) return k[1];
+        if (kind != null) for (String[] k : SYSTEM) if (k[0].equals(kind)) return k[2];
         return "Notifications";
     }
 
@@ -126,11 +125,12 @@ public final class AppNotifyPolicy {
         return APPID.matcher(from).matches() ? from : DEFAULT_APP;
     }
 
-    /* The System kinds the shell's bell knows (notif-bell.js SYSTEM): routed as system:<kind>, Morning Report by default. */
+    /* The System kinds the shell's bell knows (notif-bell.js SYSTEM): routed as system:<kind>, Morning Report by default.
+     * {kind, title pattern, name}; the name labels an alert's push (alertKind). */
     private static final String[][] SYSTEM = {
-        {"app-updates", "^(\\d+ apps? updated|App updates need a look)$"},
-        {"connections", "^(App connection added|Connection needs your OK)$"},
-        {"wizard-updates", "^(App Manager updated|Wizard ?OS updated|Your release needs you to finish an update)$"},
+        {"app-updates", "^(\\d+ apps? updated|App updates need a look)$", "App updates"},
+        {"connections", "^(App connection added|Connection needs your OK)$", "App connections"},
+        {"wizard-updates", "^(App Manager updated|Wizard ?OS updated|Your release needs you to finish an update)$", "Wizard updates"},
     };
 
     static boolean hasTag(JSONObject it, String tag) {
@@ -151,10 +151,8 @@ public final class AppNotifyPolicy {
         if (APPID.matcher(it.optString("app", "")).matches()) return app; // an app's own feed item
         if (needsYou(it)) return DEFAULT_APP; // one that needs the owner keeps following Notifications' level
         if (!DEFAULT_APP.equals(app)) return app;
-        String title = it.optString("title", "").trim();
-        if (hasTag(it, "wizard-system")) for (String[] k : SYSTEM) if (hasTag(it, k[0])) return "system:" + k[0];
-        for (String[] k : SYSTEM) if (Pattern.compile(k[1], Pattern.CASE_INSENSITIVE).matcher(title).matches()) return "system:" + k[0];
-        return DEFAULT_APP;
+        String kind = systemKind(it);
+        return kind != null ? "system:" + kind : DEFAULT_APP;
     }
 
     /** The System kind an item with no app of its own is (its sender's tags, else its known title), whatever its

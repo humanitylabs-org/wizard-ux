@@ -669,7 +669,7 @@
    * alert says it is and where it came from, so it never reads as the agent writing. { word: 'Alert' | 'Reminder',
    * source } or null when the item is not an alert (a chat reply, a message app's item: they keep their sender).
    * Source: the app's name, "Scheduled job" for a cron result, the System kind's name, else "Notifications"; never the
-   * agent's name. Same rules as android AppNotifyPolicy.alertSource (the push's sub-text). */
+   * agent's name. Same rules as android AppNotifyPolicy.alertKind (the push's sub-text). */
   const ALERT_SWITCH = 'wizard/alert-labels';
   const alertLabelsOn = () => String(document.documentElement?.dataset?.tweaks || '').split(' ').includes(ALERT_SWITCH);
   function alertLabel(it) {

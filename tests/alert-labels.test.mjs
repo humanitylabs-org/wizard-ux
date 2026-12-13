@@ -89,7 +89,7 @@ test('Inbox rows: off, exactly as origin/main draws them; on, an Alert chip and 
   assert.match(a.open, /aria-label="Alert from Notifications: Disk almost full"/);
   assert.equal(on(N.cron).from, '<span class="ch-al-chip">Alert</span>Scheduled job');
   assert.equal(on(N.app).from, '<span class="ch-al-chip">Alert</span>Mail');
-  assert.equal(on(N.reminder).from, '<span class="ch-al-chip">Reminder</span>');
+  assert.equal(on(N.reminder).from, '<span class="ch-al-chip">Reminder</span>'); assert.match(on(N.reminder).open, /aria-label="Reminder from Reminders: Call the bank"/, 'a reminder never names the agent');
   const g = on(group);
   assert.equal(g.title, '2 alerts from Scheduled job'); assert.equal(g.from, '<span class="ch-al-chip">Alert</span>', 'a pile: the chip, its title names the source');
   assert.equal(on(N.dm).from, off(N.dm).from, 'a message app\'s row is unchanged');
@@ -137,6 +137,21 @@ test('a chat started from an alert quotes it as "From alert: <source> · <title>
   assert.equal(doc.querySelector('.ch-rq b .ch-al-chip')?.textContent, 'From alert');
   assert.equal(doc.querySelector('.ch-rq b')?.textContent, 'From alertScheduled job · Firecrawl credit watch');
   doc.body.innerHTML = card(false)(r); assert.equal(doc.querySelector('.ch-al-chip'), null);
+});
+
+test('Have <agent> handle all: the one chat quotes them as "From alert: <source> · N alerts"; off, as before', () => {
+  const drafts = read('core/chats-drafts.js');
+  const handleAll = (on, item, deck) => {
+    let got = null;
+    const ctx = { W: { w: {} }, owner: x => x, notifOf: () => ({ id: item.id, item, acts: ['resolve'] }), noteDeck: () => deck, noteSrcName: () => 'Archimedes',
+      noteTitle: i => i.title, vib() {}, KIT: { drafts: { setReply: (k, rp) => { got = rp; return true; } } }, window: { WosBell: bell(on).B, WosSkinHost: { inboxAct() {} } } };
+    assert.equal(runRecording(`${block(drafts, '  function notifHandleAll(wid, nid) {')}\nthis.f = notifHandleAll;`, ctx).f('w', item.id), true);
+    return got.title;
+  };
+  const cron2 = { ...N.cron, id: 'n-cron2', time: 90 }, rem2 = { ...N.reminder, id: 'n-rem2' };
+  assert.equal(handleAll(true, N.cron, [N.cron, cron2]), 'From alert: Scheduled job · 2 alerts');
+  assert.equal(handleAll(true, N.reminder, [N.reminder, rem2]), 'From reminder: 2 reminders');
+  assert.equal(handleAll(false, N.cron, [N.cron, cron2]), '2 alerts from Archimedes');
 });
 
 test('the main page tells the Android app the switch\'s state, once per change; app windows and old apps are left alone', () => {

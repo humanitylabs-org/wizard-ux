@@ -76,7 +76,7 @@ window.WizCore.chatsParts.notes = function ({ ago, clip, esc, LIVE, stiKind, wit
     return { ...a, chip, html: chip + (a.source ? esc(clip(a.source, 40)) : '') };
   }
   function noteRow(it) {
-    const later = !!it.read, al = noteAlert(it), from = al?.source || noteSrcName(it), n = it.group ? it.items.length : 0;
+    const later = !!it.read, al = noteAlert(it), from = al ? al.source || 'Reminders' : noteSrcName(it), n = it.group ? it.items.length : 0;
     // Alerts as equal cards (wizard-ux issue 2214): a group is "5 alerts from Oscar", newest title as its line.
     const pile = n > 0;
     const title = pile ? `${n} alerts from ${from}` : noteTitle(it);
