@@ -6,7 +6,8 @@
 //     it opens that chat;
 //  2. the same chat finishing again while it is the open chat shows nothing;
 //  3. two chats finishing a minute apart show two notes in turn, each opening its own chat (no hourly limit);
-//  4. interrupted and failed runs show nothing; no "min of work handled" / "Keep on wizarding" text anywhere.
+//  4. interrupted and failed runs show nothing; no "min of work handled" / "Keep on wizarding" text anywhere;
+//  5. routed agents' threads (host-profile, container, restricted) get the same note, and Open opens them in their route.
 // QA_SWITCH=off checks the switch off keeps today's top note. Shots go to QA_OUT.
 // Usage: QA_PLAYWRIGHT=<module> [QA_CHROMIUM=path] [QA_OUT=dir] [QA_SHELLS=desktop,phone] node tests/qa-long-task-done-note.cjs
 const assert = require('node:assert/strict');
@@ -24,11 +25,14 @@ const MEET = 'wizard_' + (now - 120e3) + '_aaaaaaaaaaaa';
 const row = (id, title, over = {}) => ({ id, title, runtime: 'direct', status: 'completed', source: 'wizard-mobile', updated_at: iso(now - 60e3), started_at: (now - 120e3) / 1000,
   last_active: (now - 60e3) / 1000, message_count: 2, archived: false, preview: 'Hello', ...over });
 const running = (id, title) => row(id, title, { status: 'running', wizard_run_id: 'r' + id.slice(-4), wizard_last_run_status: 'running', updated_at: iso(Date.now()) });
+const ROUTED = [['host', 'Host ops'], ['container', 'Box'], ['restricted', 'Locked']];
+const AGENTS = [{ id: 'hermes', label: 'Merlin', harness: 'hermes', is_default: true, status: 'running' }, ...ROUTED.map(([id, label]) => ({ id, label, harness: 'hermes', privacy: 'standard', status: 'running' }))];
 const LONG = 'Thai learning app spec with a very long title that keeps going past what fits on one line of the note';
 
 async function run(browser, shell, skin) {
   const entry = { shell, skin, errors: [], shots: [] };
-  const box = { sessions: [row(MEET, 'Meet Wizard', { message_count: 4 }), row('wizard_q1_aaaaaaaaaaaa', 'Plan the Lisbon trip')] };
+  const box = { sessions: [row(MEET, 'Meet Wizard', { message_count: 4 }), row('wizard_q1_aaaaaaaaaaaa', 'Plan the Lisbon trip')], routed: Object.fromEntries(ROUTED.map(([a]) => [a, []])) };
+  const listOf = id => { for (const [a, l] of Object.entries(box.routed)) if (l.some(x => x.id === id)) return l; return box.sessions; };
   const phone = shell === 'phone';
   const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : { width: 1440, height: 900 }, ...(phone ? { isMobile: true, hasTouch: true } : {}), serviceWorkers: 'block' });
   await context.addInitScript(([skin, phone, on, id]) => {
@@ -56,29 +60,32 @@ async function run(browser, shell, skin) {
       }
       if (p === '/wizard/v1/bootstrap') return r.fulfill({ json: { bootstrap: 1, settings: { agent: { name: 'Merlin' }, owner: { name: 'Ana' } }, capabilities: {}, endpoints: { apps: '/wizard/v1/apps' } } });
       if (p === '/wizard/v1/apps') return r.fulfill({ json: { apps: [] } });
-      if (p === '/wizard/v1/agents') return r.fulfill({ json: { agents: [{ id: 'hermes', label: 'Wizard', harness: 'hermes', is_default: true, status: 'running' }] } });
+      if (p === '/wizard/v1/agents') return r.fulfill({ json: { agents: AGENTS } });
       if (p === '/wizard/v1/setup') return r.fulfill({ json: { first_run: false, seen: true } });
       if (p === '/wizard/hermes/api/model/options') return r.fulfill({ json: MODEL_OPTIONS });
       if (p === '/wizard/thread-seen') return r.fulfill({ json: { state: { initializedAt: 1, threads: {} } } });
       if (p === '/wizard/v1/sent') return r.fulfill({ json: { entries: [], records: [] } });
-      if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: u.searchParams.get('agent') && u.searchParams.get('agent') !== 'hermes' ? [] : box.sessions, has_more: false } });
+      const agent = u.searchParams.get('agent') || 'hermes', list = agent === 'hermes' ? box.sessions : box.routed[agent] || [];
+      if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: list, has_more: false } });
       const m = /^\/wizard\/hermes\/api\/sessions\/([^/]+)(\/messages)?$/.exec(p);
-      if (m) { const s = box.sessions.find(x => x.id === decodeURIComponent(m[1])); return s ? r.fulfill({ json: m[2] ? { messages: [{ role: 'user', content: 'Go', timestamp: now / 1000 - 300 }, { role: 'assistant', content: 'Done: ' + s.title, timestamp: now / 1000 - 10 }] } : { session: s } }) : r.fulfill({ status: 404, json: { error: 'missing' } }); }
+      if (m) { const s = list.find(x => x.id === decodeURIComponent(m[1])); return s ? r.fulfill({ json: m[2] ? { messages: [{ role: 'user', content: 'Go', timestamp: now / 1000 - 300 }, { role: 'assistant', content: 'Done: ' + s.title, timestamp: now / 1000 - 10 }] } : { session: s } }) : r.fulfill({ status: 404, json: { error: 'missing' } }); }
       return r.fulfill({ json: ownerRead(p) });
     });
     page.on('pageerror', e => entry.errors.push(e.message));
     const tag = `${shell}-${skin}${SWITCH ? '' : '-off'}`;
     const shot = async n => { const f = path.join(out, `${tag}-${n}.png`); await page.screenshot({ path: f }); entry.shots.push(f); };
-    const wait = async (fn, what, ms = 40000) => { const end = Date.now() + ms; while (Date.now() < end) { const v = await page.evaluate(fn).catch(() => null); if (v) return v; await page.clock.runFor(1000); await nap(120); } await shot('fail-' + what.replace(/\W+/g, '-')); throw new Error('timed out: ' + what); };
+    const wait = async (fn, what, arg = null, ms = 40000) => { const end = Date.now() + ms; while (Date.now() < end) { const v = await page.evaluate(fn, arg).catch(() => null); if (v) return v; await page.clock.runFor(1000); await nap(120); } await shot('fail-' + what.replace(/\W+/g, '-')); throw new Error('timed out: ' + what); };
     const note = () => { const n = document.querySelector('.wfr-cele'); return n ? { text: n.textContent, done: n.classList.contains('wfr-done'), session: n.dataset.session || '' } : null; };
     const front = () => window.WizCore?.status?.front || '';
-    const finish = async (id, status = 'completed') => { const s = box.sessions.find(x => x.id === id); Object.assign(s, { status, wizard_last_run_status: status, message_count: 3, updated_at: iso(Date.now() + 1) }); };
-    const start = async (id, title) => { const i = box.sessions.findIndex(x => x.id === id); const s = running(id, title); if (i >= 0) box.sessions[i] = s; else box.sessions.push(s); await wait(`(${(id => window.WizLive?.session?.(id) && window.WizChatsListModel?.isRunWorking(window.WizLive.session(id)))})(${JSON.stringify(id)})`, 'working ' + id); };
+    const finish = async (id, status = 'completed') => { const s = listOf(id).find(x => x.id === id); Object.assign(s, { status, wizard_last_run_status: status, message_count: 3, updated_at: iso(Date.now() + 1) }); };
+    const working = id => !!(window.WizLive?.session?.(id) && window.WizChatsListModel?.isRunWorking(window.WizLive.session(id)));
+    const start = async (id, title, agent = '') => { const l = agent ? box.routed[agent] : listOf(id), i = l.findIndex(x => x.id === id), s = running(id, title); if (i >= 0) l[i] = s; else l.push(s); await wait(working, 'working ' + id, id); };
+    const isFront = id => window.WizCore.status.front === id && id;
     const gone = async () => { await page.clock.runFor(9000); await nap(300); return page.evaluate(() => !document.querySelector('.wfr-cele')); };
     await page.goto(origin + prefix + (phone ? 'index.html?phone' : ''));
     await page.waitForFunction(phone => (phone ? !!window.__wos : !!window.__wux) && !!window.WosFirstRun, phone, { timeout: 30000 });
     await page.addStyleTag({ content: '#wosWelcome{display:none!important}' });
-    if (SWITCH) await wait(`(document.documentElement.dataset.tweaks || '').split(' ').includes(${JSON.stringify(ID)})`, 'switch on');
+    if (SWITCH) await wait(id => (document.documentElement.dataset.tweaks || '').split(' ').includes(id), 'switch on', ID);
     if (phone) {
       // Open AI Chats from the bottom bar, as a person does: the Inbox.
       await page.getByText('AI Chats', { exact: true }).filter({ visible: true }).first().tap();
@@ -120,12 +127,12 @@ async function run(browser, shell, skin) {
     assert.match(entry.geom.bg, /^rgb\(|\/ 1\)$|^color\(srgb [\d. ]+\)$/, 'opaque fill: ' + entry.geom.bg);
     // tapping it opens that chat
     await page.locator('.wfr-cele .wfr-open')[phone ? 'tap' : 'click']();
-    entry.opened = await wait(`window.WizCore.status.front === ${JSON.stringify(A)} && window.WizCore.status.front`, 'chat opened');
+    entry.opened = await wait(isFront, 'chat opened', A);
     assert.equal(await page.evaluate(() => !!document.querySelector('.wfr-cele')), false, 'note gone after opening');
     await nap(400); await shot('2-opened');
     // 2. The same chat finishing while it is the open chat: nothing
     await start(A, 'Sort my receipts'); await page.clock.runFor(4 * 60e3); await finish(A);
-    await wait(`!window.WizChatsListModel.isRunWorking(window.WizLive.session(${JSON.stringify(A)}))`, 'run over');
+    await wait(id => !window.WizChatsListModel.isRunWorking(window.WizLive.session(id)), 'run over', A);
     assert.ok(await gone(), 'no note for the chat in front');
     // back to the list (phone: Back to the Inbox; desktop: another chat in front)
     if (phone) { await page.evaluate(() => history.back()); await wait(() => !window.WizCore.status.front || window.WizCore.status.front === '' , 'back to Inbox'); }
@@ -141,10 +148,11 @@ async function run(browser, shell, skin) {
     await nap(300); await shot('3-long-title');
     await page.clock.runFor(60e3);
     await finish(C);
-    const n3 = await wait(`(() => { const n = document.querySelector('.wfr-cele'); return n && n.dataset.session === ${JSON.stringify(C)} && n.textContent; })()`, 'second note');
+    const noteFor = id => { const n = document.querySelector('.wfr-cele'); return n && n.dataset.session === id && n.textContent; };
+    const n3 = await wait(noteFor, 'second note', C);
     assert.match(n3, /^Clean up my inbox is done/);
     await page.locator('.wfr-cele .wfr-open')[phone ? 'tap' : 'click']();
-    await wait(`window.WizCore.status.front === ${JSON.stringify(C)}`, 'second chat opened');
+    await wait(isFront, 'second chat opened', C);
     if (phone) { await page.evaluate(() => history.back()); await wait(() => !window.WizCore.status.front, 'back to Inbox 2'); }
     else { await page.evaluate(id => window.__wux.openThread(id), 'wizard_q1_aaaaaaaaaaaa'); await wait(() => window.WizCore.status.front === 'wizard_q1_aaaaaaaaaaaa', 'other chat in front 2'); }
     // × only closes
@@ -158,9 +166,29 @@ async function run(browser, shell, skin) {
     await start(B, 'Sort again'); await start(C, 'Clean up my inbox');
     await page.clock.runFor(4 * 60e3);
     await finish(B, 'interrupted'); await finish(C, 'failed');
-    await wait(`![${JSON.stringify(B)}, ${JSON.stringify(C)}].some(id => window.WizChatsListModel.isRunWorking(window.WizLive.session(id)))`, 'runs over');
+    await wait(ids => !ids.some(id => window.WizChatsListModel.isRunWorking(window.WizLive.session(id))), 'runs over', [B, C]);
     assert.ok(await gone(), 'no note for interrupted or failed work');
     assert.equal(await page.evaluate(() => /min of work handled|Keep on wizarding/.test(document.body.innerText)), false);
+    // 5. Routed agents' threads: the same note, and Open opens the thread in its own route
+    entry.routed = [];
+    for (const [agent, label] of ROUTED) {
+      const id = `wizard_${agent}_eeeeeeeeeeee`;
+      await start(id, `${label} report`, agent); await page.clock.runFor(4 * 60e3); await finish(id);
+      const t = await wait(noteFor, 'routed note ' + agent, id);
+      assert.match(t, new RegExp(`^${label} report is done`));
+      await page.locator('.wfr-cele .wfr-open')[phone ? 'tap' : 'click']();
+      await wait(isFront, 'routed chat opened ' + agent, id);
+      const shown = await wait(title => [...document.querySelectorAll('body *')].some(e => !e.children.length && e.textContent.trim() === title && e.getBoundingClientRect().top >= 0 && e.getBoundingClientRect().top < 80), 'routed thread header ' + agent, `${label} report`);
+      entry.routed.push({ agent, opened: !!shown, owner: await page.evaluate(id => window.WizLive.agentOf?.(id) || window.WizLive.session(id)?.agent || '', id) });
+      // that routed chat finishing again while it is in front: nothing
+      await start(id, `${label} report`, agent); await page.clock.runFor(4 * 60e3); await finish(id);
+      await wait(id => !window.WizChatsListModel.isRunWorking(window.WizLive.session(id)), 'routed run over ' + agent, id);
+      assert.ok(await gone(), 'no note for the routed chat in front: ' + agent);
+      if (phone) { await page.evaluate(() => history.back()); await wait(() => !window.WizCore.status.front, 'back to Inbox ' + agent); }
+      else { await page.evaluate(id => window.__wux.openThread(id), 'wizard_q1_aaaaaaaaaaaa'); await wait(isFront, 'other chat in front ' + agent, 'wizard_q1_aaaaaaaaaaaa'); }
+    }
+    for (const r of entry.routed) assert.equal(r.owner, r.agent, 'opened in its own route: ' + JSON.stringify(r));
+    await shot('4-after-routed');
     return entry;
   } finally { await context.close(); }
 }

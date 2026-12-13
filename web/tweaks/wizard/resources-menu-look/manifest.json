@@ -1,0 +1,16 @@
+{
+  "id": "wizard/resources-menu-look",
+  "name": "Resources looks like the folder menu",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "phone",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2863"
+  ],
+  "filed_by": "Wizard team",
+  "description": "Off (the default), the Resources sheet (tap Home's readings) keeps today's look. On, it takes the AI chats folder menu's look on the phone and the desktop, in the skin's own colours: one opaque panel with a slim border and 18 px corners, the back arrow, the Resources title and the refresh icon on one line with their ink centred, Devices · Health · AI accounts as equal tabs with the chosen one in an accent pill, and in AI accounts each usage window as a plain row (name left, percent right, a thin bar under it, the reset time below) with fine lines between rows instead of boxes. Readings, accounts, Reconnect and both refresh buttons work as before."
+}

@@ -23,7 +23,8 @@
     "wizard/context-chat-actions",
     "wizard/working-in-inbox",
     "wizard/cool-chat-icons",
-    "wizard/long-task-done-note"
+    "wizard/long-task-done-note",
+    "wizard/resources-menu-look"
   ],
   "defaults": [],
   "promotedDefaults": [],

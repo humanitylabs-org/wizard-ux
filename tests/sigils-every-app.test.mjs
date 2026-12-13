@@ -30,7 +30,7 @@ const STORE_APPS = [
   'wizard-cloudflare', 'wizard-podcasts', 'wizard-search', 'wizard-shopping', 'wizard-notes', 'wizard-tinfoil', 'wizard-ux',
   // Launch set: every other app a stock Wizard ships with, so none can fall back to a letter.
   'messages', 'recorder', 'sasquatch', 'tasks', 'knowledge', 'setup', 'settings', 'agents', 'wizard-connection-router',
-  'wizard-simplefin', 'wizard-google', 'wizard-youtube-music', 'wizard-voice-service',
+  'wizard-simplefin', 'wizard-google', 'wizard-youtube-music', 'wizard-voice-service', 'wizard-social',
 ];
 
 test('every known Wizard App Store app has a designed sigil (no letter fallback)', () => {
