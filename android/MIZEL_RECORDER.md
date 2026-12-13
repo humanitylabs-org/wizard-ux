@@ -130,8 +130,9 @@ Base: `https://box.example.ts.net` (release; debug `.qa` builds may be pointed a
 - Orb voice takes during a recording meeting (wizard-ux#2883): the loan (`recHandoffBegin`, `MeetingLoans` with
   `tee`) no longer pauses the meeting. Its capture thread keeps writing chunks and copies each PCM block to
   `audio/PcmTee`, which the borrowed take's NoteRecorder encodes to AAC (16 kHz mono ADTS). The receipt says
-  `"teed": true`, `"pausedByHandoff": false`. A meeting already paused, or the side button (its own MediaRecorder),
-  keeps the old pause-for-the-take loan. Pausing or stopping the meeting during the take ends the take (kept, sent).
+  `"teed": true`, `"pausedByHandoff": false`. The side button (VoiceCapture) claims the same copy instead of its own
+  MediaRecorder. A meeting already paused keeps the old loan (no capture to share), and so do debug builds' canned QA
+  takes. Pausing or stopping the meeting during the take ends the take (kept, sent).
 
 ## Recorder behaviour
 

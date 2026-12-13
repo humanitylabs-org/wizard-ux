@@ -194,7 +194,8 @@ public final class DeviceBridge implements RecorderService.Listener {
 
     @JavascriptInterface
     public String recHandoffBegin(String eventId, String meetingId) {
-        return ai.wizards.os.mizel.MeetingRecorderService.beginBorrow(eventId, meetingId);
+        // The in-app orb's take records through NoteRecorder (recStartBorrowed), so it can share the meeting's stream.
+        return ai.wizards.os.mizel.MeetingRecorderService.beginBorrow(eventId, meetingId, true);
     }
 
     @JavascriptInterface

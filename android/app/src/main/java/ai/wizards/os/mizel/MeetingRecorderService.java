@@ -84,13 +84,11 @@ public class MeetingRecorderService extends Service {
     public static Live live() { return live; }
     public static boolean serviceAlive() { return instance != null; }
 
-    /** Bridge thread waits for actual pause/flush/release, never just a posted intent. */
-    public static String beginBorrow(String eventId, String meetingId) { return beginBorrow(eventId, meetingId, true); }
-
     /**
      * Lend the meeting's microphone to one voice take. {@code tee}: the borrower records through NoteRecorder, which can
      * take a copy of the meeting's running stream (wizard-ux#2883): the meeting keeps recording, no gap. Otherwise (or
-     * when the meeting is already paused) the meeting pauses for the take as before.
+     * when the meeting is already paused) the meeting pauses for the take as before. The bridge thread waits for the
+     * actual pause/flush/release, never just a posted intent.
      */
     public static String beginBorrow(String eventId, String meetingId, boolean tee) {
         if (eventId == null || !eventId.matches("[A-Za-z0-9_-]{8,100}")) return "null";

@@ -104,7 +104,7 @@ final class MeetingProcessDeathScenario {
         String event = "orb-qa-tee-2883";
         MeetingRecorderService.Live live = MeetingRecorderService.live();
         assertNotNull(live);
-        JSONObject loan = new JSONObject(MeetingRecorderService.beginBorrow(event, ID));
+        JSONObject loan = new JSONObject(MeetingRecorderService.beginBorrow(event, ID, true));
         assertTrue("the meeting should lend its running stream, not pause: " + loan, loan.getBoolean("teed"));
         assertFalse("a shared-stream loan never claims it paused the meeting", loan.getBoolean("pausedByHandoff"));
         String take = ai.wizards.os.recording.RecorderService.start(c, "auto", event);

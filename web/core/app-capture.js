@@ -458,6 +458,9 @@
       meta: { ...s.row.meta }, streamChunks: [], durable: false, storageError: storageFailure(error).detail,
       ...(s.final?.partial ? { partial: true } : {}) };
   }
+  // Which stop this is, for the phone's meeting service and Recorder's log (wizard-ux#2883): the app's own Stop
+  // (stop() on its handle), its app being closed, or anything else the page did ("page").
+  function stopSource(s) { return s.closeRequested ? 'app_closed' : s.stopSource || 'page'; }
   function finish(s, partial = false) {
     if (s.discard || s.cancelPromise) return Promise.reject(fail('cancelled', 'Capture was cancelled.'));
     if (s.finishPromise) return s.finishPromise;
@@ -468,8 +471,7 @@
       if (!s.inputStopped) {
         try {
           // Input is stopped BEFORE any storage await, even when its final flush fails.
-          // Which stop this is reaches the phone's meeting service and Recorder's log (wizard-ux#2883).
-          const stopping = Promise.resolve().then(() => s.engine.stop(s.closeRequested ? 'app_closed' : 'user_button'));
+          const stopping = Promise.resolve().then(() => s.engine.stop(stopSource(s)));
           s.final = await (s.instant ? bounded(stopping, 6000, 'stop_timeout') : stopping);
           if (s.discard) throw fail('cancelled', 'Capture was cancelled.');
           if (s.final?.blob) enqueue(s, s.final.blob);
@@ -610,7 +612,7 @@
         if (!s.engine?.setSystemAudio) throw fail('system_audio_unavailable', 'Computer audio cannot be changed here.');
         return s.engine.setSystemAudio(!!on); },
       onLevel(fn) { if (typeof fn !== 'function') throw fail('invalid_callback', 'A level listener is required.'); s.levels.add(fn); return () => s.levels.delete(fn); },
-      stop() { return finish(s); },
+      stop() { s.stopSource ||= 'user_button'; return finish(s); },
       async pause() {
         if(active===s && s.borrow){s.borrow.pausedByHandoff=false;const marker=s.row.meta.handoffs?.find(x=>x.id===s.borrow.id);if(marker)marker.pausedByHandoff=false;await softStore(s, () => put(s.row));if(s.row.native)await s.engine.pause();emit(s,'state',{paused:true,recording:true});changed();return;}
         if (active !== s || s.phase !== 'recording') return;
