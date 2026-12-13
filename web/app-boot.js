@@ -237,17 +237,19 @@ window.WizCore.appParts.boot = function ({ $, APP, APPS, appVars, armBack, backS
       const cw = appVars.W[appVars.desks[appVars.idx].focus]; if (mainChats(cw) && cw.thread) chatsBack(cw);
       showSection(section);
     },
-    app(id, srcEl, outside = false, jump = null) {
+    app(id, srcEl, outside = false, jump = null, page = '') {
+      // &page=: a page inside the app (wizard-social#24), resolved against the app's own address in the app list.
+      const at = b => window.WizCore.deeplink.pageOf(b, page);
       // Android: the link Wizard was opened with (a notification's Open) opens the app's own window (wizard-os issue
       // 650); a link tapped inside Wizard opens the app inside Wizard (James, 30 Nov 2026).
-      if (window.WizAndroidRelay?.openAppWindow?.(id, '', { outside })) return;
+      if (window.WizAndroidRelay?.openAppWindow?.(id, at(APP[id]), { outside })) return;
       // An app's icon handed it over (wizard-ux issue 2791): no slide until the app is the window in front.
       jump?.(() => { const want = (APP[id] || findApp(id, true))?.id, d = appVars.desks[appVars.idx]; return !!want && !d?.home && appVars.W[d?.focus]?.appId === want; });
       // A tapped link inside a window (a Chats thread) remembers where it came from.
       const srcId = srcEl && srcEl.closest ? srcEl.closest('.win')?.dataset.win : '';
       const opts = srcId && appVars.W[srcId] ? { from: fromOf(srcId) } : {};
-      const a = APP[id] || (!id.startsWith('agent:') && findApp(id, true)); if (a) return openApp(a, {}, opts);
-      Promise.resolve(window.WizCore.appsLoaded?.()).then(() => { if (window.WizAndroidRelay?.openAppWindow?.(id, '', { outside })) return; const b = APP[id] || (!id.startsWith('agent:') && findApp(id, true)); if (b) openApp(b, {}, opts); });
+      const a = APP[id] || (!id.startsWith('agent:') && findApp(id, true)); if (a) return openApp(a, at(a) ? { path: at(a) } : {}, opts);
+      Promise.resolve(window.WizCore.appsLoaded?.()).then(() => { if (window.WizAndroidRelay?.openAppWindow?.(id, at(APP[id]), { outside })) return; const b = APP[id] || (!id.startsWith('agent:') && findApp(id, true)); if (b) openApp(b, at(b) ? { path: at(b) } : {}, opts); });
     },
     video: item => { closeSheets(true); return CHATS.KIT.viewer.open([item]); },
     agent: id => openAgentChats(id),

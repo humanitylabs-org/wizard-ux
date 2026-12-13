@@ -189,13 +189,16 @@ test('every link path asks first: chat links, links in app frames, sandboxed app
   assert.deepEqual(relay.at(-1), ['notes', '']); assert.deepEqual(opened, [['notes']], 'declined: the shell opens the app');
   // ?open= intents (web/app.js deeplink handlers' app()): the relay is asked first and told whether the link came from
   // outside Wizard (the relay declines a tap inside Wizard's main window, wizard-signal#10).
-  const app = read('web/app.js'), ai = app.indexOf('    app(id, srcEl, outside = false, jump = null) {'), ae = app.indexOf('\n    },\n', ai);
-  const shown = [], asked = [];
-  const actx = vm.createContext({ APP: { notes: { id: 'notes' } }, W: {}, appVars: { W: {} }, findApp: () => null, fromOf: () => null, openApp: a => shown.push(a.id), Promise,
-    window: { WizAndroidRelay: { openAppWindow: (id, path, how) => (asked.push([id, path, how.outside]), id === 'health') }, WizCore: { appsLoaded: () => null } } });
+  const app = read('web/app.js'), ai = app.indexOf('    app(id, srcEl, outside = false, jump = null, page = \'\') {'), ae = app.indexOf('\n    },\n', ai);
+  const shown = [], asked = [], paths = [];
+  const actx = vm.createContext({ APP: { notes: { id: 'notes' } }, W: {}, appVars: { W: {} }, findApp: () => null, fromOf: () => null, openApp: (a, extra) => (shown.push(a.id), extra?.path && paths.push(extra.path)), Promise,
+    window: { WizAndroidRelay: { openAppWindow: (id, path, how) => (asked.push([id, path, how.outside]), id === 'health') }, WizCore: { appsLoaded: () => null, deeplink: { pageOf: (a, page) => page && a ? '/' + a.id + '/' + page : '' } } } });
   vm.runInContext(`this.h = {\n${app.slice(ai, ae + 7)}\n};`, actx);
   actx.h.app('health', null, true); actx.h.app('notes');
   assert.deepEqual(asked, [['health', '', true], ['notes', '', false]]); assert.deepEqual(shown, ['notes']);
+  // &page= (wizard-social#24): the relay is asked for that page of the app, else the app opens at it inside Wizard.
+  actx.h.app('notes', null, false, null, '?start=1');
+  assert.deepEqual(asked.at(-1), ['notes', '/notes/?start=1', false]); assert.deepEqual(shown, ['notes', 'notes']); assert.deepEqual(paths, ['/notes/?start=1']);
 });
 
 // The real single-app-session.js (an app's own window) in a vm, as tests/browser-boundary-other-frames.test.mjs runs it.
