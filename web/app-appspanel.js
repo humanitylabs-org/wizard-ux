@@ -3,7 +3,7 @@
  *
  * Tap Apps: a slim panel above the tile instead of the full-screen Apps sheet. Top to bottom: \"Search apps\" alone,
  * Pinned (the owner's pinned apps, in order, with Edit), Recent (every app open on the phone, pinned ones too, then
- * the last apps used that are not pinned, up to four rows; each with a pin and an × that closes an open app and takes
+ * every app used on this phone that is not pinned (issue 2878, newest right above the thumb); each with a pin and an × that closes an open app and takes
  * it off Recent, issue 2350), then a fixed bottom row: View all apps on the left, App Store on the right (issue 2631).
  * Search shows matching installed apps, best first; Enter opens the best. View all apps lists installed apps only
  * (A–Z, the App Store among them); App Store opens the full Store the normal way, in the slot whose menu this is (a
@@ -64,7 +64,7 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
    * can close them and manage which apps are open on their phone"). The device keeps a long history (AP_KEEP apps, newest
    * first), written whenever an app comes to the front however it was opened (apFronted), and Recent filters it before it
    * limits, so pinned and taken-off apps never empty it. */
-  const AP_KEEP = 40, AP_REC = 4;
+  const AP_KEEP = 40;
   const apHistory = () => [...new Set(store.get('recent', window.WizLauncher?.get('recents') || []).map(id => APP[id]?.id))].filter(Boolean);
   function apRecentAll() {
     const hid = apHidden(), ok = apOk();
@@ -78,16 +78,17 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     for (const d of appVars?.desks || []) if (d && !d.home) for (const wid of d.wins || []) { const a = APP[apWinApp(appVars.W?.[wid])]; if (a) out.add(a.id); }
     out.delete(CHATS_APP.id); return out;
   }
-  // Recent's rows, newest first: every open app (a pinned one too, so it can be closed), then closed recent apps that are
-  // neither pinned nor taken off, up to four rows. `skip`: the Messenger slot's own app, which has its own last row (2325),
-  // and the app showing in the other bar slot (issue 2463).
+  // Recent's rows, newest first: every open app (a pinned one too, so it can be closed), then every closed recent app the
+  // phone remembers (AP_KEEP) that is neither pinned nor taken off (wizard-ux issue 2878: no limit of four).
+  // `skip`: the Messenger slot's own app, which has its own last row (2325), and the app showing in the other bar slot
+  // (issue 2463).
   function apRecentRows(...skip) {
     const open = apOpenIds(), hid = apHidden(), fav = new Set(apFavs()), ok = apOk(), list = apHistory();
     for (const id of open) if (!list.includes(id)) list.push(id); // open before this phone kept its history
     const out = [];
     for (const id of list) {
       if (skip.includes(id) || id === 'app-store' || !apUsable(APP[id], ok)) continue;
-      if (open.has(id) || (!hid.has(id) && !fav.has(id) && out.length < AP_REC)) out.push(id);
+      if (open.has(id) || (!hid.has(id) && !fav.has(id))) out.push(id);
     }
     return out;
   }
@@ -247,7 +248,7 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
   /* Messenger always at the bottom of Recent (wizard-ux issue 2325, on for everyone; James, 2 Dec 2026:
    * "let's make it really easy for the user to switch back to Messenger"): the Messenger slot's own app (core/phone-bar.js
    * defaultSlot, Messenger on a normal install) is always Recent's last row in both slots' menus, with no × and outside
-   * Recent's four (when it is also a recent app it moves there, once), unless Pinned shows it. A pick goes the usual
+   * Recent's own rows (when it is also a recent app it moves there, once), unless Pinned shows it. A pick goes the usual
    * way (the slot's menu puts the default back). */
   // (never a row of its own in Recent, open or not: its last row, or Pinned when it is pinned)
   const apSlotHome = () => window.WizCore.phoneBar?.defaultSlot?.(APP, APPS, CHATS_APP.id) || '';
@@ -332,7 +333,10 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
         <div class="ap-list" role="list">${apAll().map(a => apRow(a, apStar(a))).join('')}</div>`;
     }
     const other = apOtherSlot(), favs = apFavs().map(id => APP[id]).filter(a => apState.edit || apFits(a)), home = apHomeApp(favs, other);
+    // On the phone the card opens on its end, right above the thumb (issue 2630), and Recent may be taller than the card
+    // (issue 2878): the newest app is drawn last, right above the Messenger row, and older ones are a scroll up.
     const rec = apRecentRows(apSlotHome(), other).map(id => APP[id]).filter(apFits);
+    if (window.WizCore.phoneBar?.thumb?.()) rec.reverse();
     const editBtn = apState.edit ? '<button class="ap-tb" type="button" data-apdone>Done</button>'
       : `<button class="ap-tb" type="button" data-apedit aria-label="Edit pinned apps">${AP_I.pencil}<span>Edit</span></button>`;
     const favRows = favs.map(a => apState.edit
