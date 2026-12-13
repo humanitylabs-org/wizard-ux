@@ -29,13 +29,13 @@ export function harness({ sections = true, current = 'apps', front = 'notes', re
   const root = { getAttribute: k => k === 'data-tweaks' && tweaks ? tweaks : null }; // the panel itself needs no switch (wizard/apps-panel went)
   const desks = [{ id: 'home', home: true, wins: [] }, { id: 'da', wins: ['w1'], focus: 'w1' }];
   const appVars = { desks, W: { w1: { id: 'w1', app: 'frame', appId: front } }, idx: 1, sheet: null };
-  const device = el(), dock = el(), made = [];
+  const device = el(), dock = el(), made = [], heard = {};
   const ctx = {
     window: { WizCore: { appParts: {}, isMaintenanceApp: () => false,
       phoneSections: { on: () => sections, current: () => current, sections: () => ({ apps: 'da' }), slotId: () => 'messenger' } } },
     document: { documentElement: root, createElement: () => { const e = el(); made.push(e); return e; }, elementFromPoint: () => null },
     localStorage: { getItem: k => local.has(k) ? local.get(k) : null, setItem: (k, v) => local.set(k, String(v)) },
-    MutationObserver: class { observe() {} }, addEventListener() {}, requestAnimationFrame: f => f(), setTimeout, clearTimeout, Date, Math, JSON, Object, Set, console,
+    MutationObserver: class { observe() {} }, addEventListener: (t, f) => (heard[t] ||= []).push(f), requestAnimationFrame: f => f(), setTimeout, clearTimeout, Date, Math, JSON, Object, Set, console,
     ...(fetch ? { fetch, AbortSignal, URL, Promise, location: { href: 'https://box.test/wizard-os-home/index.html' } } : {}),
   };
   ctx.window.window = ctx.window; vm.createContext(ctx);
@@ -58,5 +58,5 @@ export function harness({ sections = true, current = 'apps', front = 'notes', re
     .map(m => m[1] ? 'h:' + m[1] : m[2] ? (m[3].includes('data-apx') ? 'x:' : '') + m[2] : 'empty:' + m[4]);
   const q = v => { panel.querySelector('[data-apq]').value = v; panel.querySelector('[data-apq]').listeners.input?.forEach(f => f()); };
   return { api, A: { ...A, favorites: () => clone(A.favorites()), recent: () => clone(A.recent()), stepList: () => clone(A.stepList()) },
-    click, rows, q, puts, opened, toasts, closed, local, store, appVars, ctx, panel, dock };
+    click, rows, q, puts, opened, toasts, closed, local, store, appVars, ctx, panel, dock, fire: t => (heard[t] || []).forEach(f => f({ type: t })) };
 }

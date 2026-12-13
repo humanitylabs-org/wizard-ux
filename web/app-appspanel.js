@@ -274,13 +274,16 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     if (!x || apMatch(x) === 'other') return '';
     return apHead('Get Messages') + `<div class="ap-list" role="list"><div class="ap-row ap-avail ap-offer" data-aprow="${esc(x.id)}"><span class="ap-open ap-still">${ico('span', 'ap-ic', { id: x.host, name: x.name })}<span class="ap-nm">${esc(x.name)}</span></span>${apGetBtn(x)}</div></div>`;
   }
-  /* The slot app's own menu (wizard-ux issue 2854, switch wizard/messages-filters, off by default; James, 13 Dec 2026:
+  /* The slot app's own menu (wizard-ux issue 2854, on for everyone since issue 2860; James, 13 Dec 2026:
    * "put filters in that menu, instead of having it be an additional submenu. Similar to how with AI chats you can tap
    * that main bottom icon"). A tap on the Messages tile while its app is in front opens what that app handed Wizard
    * (WizardApp.menu.set, core/app-services.js: Messenger's All, Unread and Filter choices) in this same card, the way
    * the AI chats tile opens its views; one tap picks and goes back to the app, which applies it and sends its list
    * again. Holding the tile still opens the app menu below (another app for the slot), and the Apps tile is untouched.
-   * An app with no menu, or the switch off: the app menu, as before. */
+   * An app with no menu: the app menu, as before. Issue 2860 (James: "make networks one row with just app icons,
+   * multiselect or unselect"): a run of items with their own image (`img`) in one group is one sideways row of icons,
+   * each named only for screen readers; a `toggle` item flips on a tap and the card stays open (the app sends its list
+   * again, which repaints it); while any icon in a row is on, the others are dimmed. */
   function apAppMenu() {
     const P = apBar(), id = P?.slotId?.() || '';
     return id && P?.current?.() === 'slot' ? window.WizAppServices?.menu?.of?.(id) || null : null;
@@ -298,12 +301,20 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4 18 18M6 18l1.6-1.6M16.4 7.6 18 6"/>',
   };
   function apMenuHtml(m) {
-    const row = x => `<div class="ap-row${x.on ? ' ap-cur' : ''}"><button class="ap-open" type="button" role="menuitemradio" aria-checked="${x.on}" data-apmenu="${esc(x.id)}"${x.on ? ' aria-current="true"' : ''} aria-label="${esc(x.label)}${x.count ? `, ${x.count}` : ''}">`
-      + `<span class="ap-ic ap-mic" aria-hidden="true">${AP_MI[x.icon] ? apSvg(AP_MI[x.icon]) : esc([...x.label][0] || '')}</span><span class="ap-nm">${esc(x.label)}</span>${x.count ? `<b class="ap-mn" aria-hidden="true">${x.count > 99 ? '99+' : x.count}</b>` : ''}</button></div>`;
+    const row = x => `<div class="ap-row${x.on ? ' ap-cur' : ''}"><button class="ap-open" type="button" role="${x.toggle ? 'menuitemcheckbox' : 'menuitemradio'}" aria-checked="${x.on}" data-apmenu="${esc(x.id)}"${x.on ? ' aria-current="true"' : ''} aria-label="${esc(x.label)}${x.count ? `, ${x.count}` : ''}">`
+      + `<span class="ap-ic ap-mic" aria-hidden="true">${x.img ? `<img class="ap-mimg" src="${esc(x.img)}" alt="">` : AP_MI[x.icon] ? apSvg(AP_MI[x.icon]) : esc([...x.label][0] || '')}</span><span class="ap-nm">${esc(x.label)}</span>${x.count ? `<b class="ap-mn" aria-hidden="true">${x.count > 99 ? '99+' : x.count}</b>` : ''}</button></div>`;
+    // An icon row (issue 2860): the item's own mark only, its label as the accessible name and tooltip.
+    const icon = (x, some) => `<button class="ap-micon${x.on ? ' on' : some ? ' dim' : ''}" type="button" role="${x.toggle ? 'menuitemcheckbox' : 'menuitemradio'}" aria-checked="${x.on}" data-apmenu="${esc(x.id)}" title="${esc(x.label)}" aria-label="${esc(x.label)}${x.count ? `, ${x.count}` : ''}">`
+      + `${x.img ? `<img src="${esc(x.img)}" alt="">` : `<span class="ap-mletter" aria-hidden="true">${esc([...x.label][0] || '')}</span>`}${x.count ? `<b class="ap-mn" aria-hidden="true">${x.count > 99 ? '99+' : x.count}</b>` : ''}</button>`;
     // One list per run of items in the same group, its name as the header (none for the first, ungrouped run).
     const runs = [];
     for (const x of m.items) { const last = runs[runs.length - 1]; if (last && last.group === x.group) last.items.push(x); else runs.push({ group: x.group, items: [x] }); }
-    return runs.map(r => (r.group ? apHead(esc(r.group)) : '') + `<div class="ap-list" role="group"${r.group ? ` aria-label="${esc(r.group)}"` : ''}>${r.items.map(row).join('')}</div>`).join('');
+    return runs.map(r => {
+      const head = r.group ? apHead(esc(r.group)) : '', label = r.group ? ` aria-label="${esc(r.group)}"` : '';
+      // (a toggle with no usable mark keeps its place in the row as its first letter)
+      if (r.group && r.items.some(x => x.img) && r.items.every(x => x.img || x.toggle)) { const some = r.items.some(x => x.on); return head + `<div class="ap-icons" role="group"${label}>${r.items.map(x => icon(x, some)).join('')}</div>`; }
+      return head + `<div class="ap-list" role="group"${label}>${r.items.map(row).join('')}</div>`;
+    }).join('');
   }
   function apHtml() {
     if (apState.view === 'menu') { const m = apAppMenu(); return m ? apMenuHtml(m) : ''; }
@@ -408,7 +419,11 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     const t = e.target.closest?.('button,[data-apdrag]'); if (!t) return;
     if (Date.now() - apLongAt < 600) return; // the long-press menu just opened from this finger
     const d = t.dataset;
-    if (d.apmenu) { const m = apAppMenu(); apClose(); vib(6); m?.pick(d.apmenu); return; } // the app applies it (issue 2854)
+    if (d.apmenu) { // the app applies it (issue 2854); a toggle keeps the card open, the app's new list repaints it (issue 2860)
+      const m = apAppMenu(), x = m?.items.find(i => i.id === d.apmenu);
+      if (x?.toggle) { vib(6); m.pick(d.apmenu); return; }
+      apClose(); vib(6); m?.pick(d.apmenu); return;
+    }
     if ('apstore' in d) { apPick('app-store'); return; }
     if ('apall' in d) { apState.view = 'all'; apState.add = false; apState.edit = false; apQ.value = ''; apPaint(); apBody.scrollTop = 0; return; } // (the bottom row stays up while searching)
     if ('apback' in d) { apState.view = 'home'; apState.add = false; apPaint(); return; }
@@ -547,7 +562,13 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
   addEventListener('wos:prefs', () => apPaint());
   // The slot app's menu changed (its list, the chosen one) or went (switch off, the app gone): repaint or close.
   const apMenuGone = () => apState.open && apState.view === 'menu' && !apAppMenu();
-  addEventListener('wizard:app-menu', () => { if (apMenuGone()) apClose(); else if (apState.open && apState.view === 'menu') apPaint(); });
+  addEventListener('wizard:app-menu', () => {
+    if (apMenuGone()) { apClose(); return; }
+    if (!(apState.open && apState.view === 'menu')) return;
+    // (a toggle's new list, issue 2860: the card and its icon rows keep where they were scrolled)
+    const top = apBody.scrollTop, left = [...apBody.querySelectorAll('.ap-icons')].map(r => r.scrollLeft);
+    apPaint(); apBody.scrollTop = top; apBody.querySelectorAll('.ap-icons').forEach((r, i) => { r.scrollLeft = left[i] || 0; });
+  });
   new MutationObserver(() => { if (!apOn() || apMenuGone()) apClose(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-shell', 'data-tweaks'] });
   apReady = true;
   // Read-only view for tests and QA.

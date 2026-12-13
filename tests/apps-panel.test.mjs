@@ -167,9 +167,8 @@ test('long-press a row: Add to home screen first, then Pin or Unpin, in every li
   delete h.ctx.window.WizHomeScreenApps; assert.deepEqual(m.labels(m.press('files')), ['Pin']);
 });
 
-/* The Messages tile's tap with the slot app's own menu (wizard-ux issue 2854, switch wizard/messages-filters, off by
- * default): core/app-services.js menu.of gives the menu only while the switch is on (tests/app-frame.test.mjs), so
- * here it stands in for that answer. */
+/* The Messages tile's tap with the slot app's own menu (wizard-ux issue 2854, on for everyone since issue 2860):
+ * core/app-services.js menu.of gives the menu (tests/app-frame.test.mjs), so here it stands in for that answer. */
 test('Messages tile: a tap with the slot app in front opens its menu in this card; a pick goes back to the app; a hold still picks apps', () => {
   const picks = [], items = [{ id: 'all', label: 'All', group: '', icon: 'all', on: false, count: null }, { id: 'unread', label: 'Unread', group: '', icon: 'unread', on: true, count: 3 },
     { id: 'label-0', label: 'Family', group: 'Labels', icon: 'label', on: false, count: null }];
@@ -191,11 +190,53 @@ test('Messages tile: a tap with the slot app in front opens its menu in this car
   h.A.close();
   assert.equal(h.A.openFor('apps', 'tap'), true); assert.equal(h.A.view().view, 'home', 'the Apps tile is untouched'); h.A.close();
   offered = false;
-  assert.equal(h.A.openFor('slot', 'tap'), true); assert.equal(h.A.view().view, 'home', 'no menu (switch off, or an app without one): the app menu as before');
+  assert.equal(h.A.openFor('slot', 'tap'), true); assert.equal(h.A.view().view, 'home', 'no menu (an app without one): the app menu as before');
   h.A.close();
   const away = harness({ current: 'apps', front: 'notes' }); offered = true;
   away.ctx.window.WizAppServices = h.ctx.window.WizAppServices;
   assert.equal(away.A.openFor('slot', 'tap'), true); assert.equal(away.A.view().view, 'home', 'the slot app not in front: the app menu');
+});
+// owner-correction: humanitylabs-org/wizard-ux#2860 · 2026-12-13 · "Make networks one row with just app icons, multiselect or unselect"
+test('Messages tile icon row (issue 2860): networks are one row of their own icons; a tap toggles one and the card stays open', () => {
+  const IMG = 'data:image/png;base64,iVBORw0KGgo=';
+  const picks = [];
+  let items = [{ id: 'all', label: 'All', group: '', icon: 'all', on: false, count: null },
+    { id: 'net-0', label: 'WhatsApp', group: 'Networks', icon: '', img: IMG, toggle: true, on: false, count: 2 },
+    { id: 'net-1', label: 'LINE', group: 'Networks', icon: '', img: IMG, toggle: true, on: false, count: null },
+    { id: 'type-direct', label: 'Direct', group: 'Type', icon: 'person', on: false, count: null }];
+  const h = harness({ current: 'slot', front: 'messenger' });
+  h.ctx.window.WizAppServices = { menu: { of: id => id === 'messenger' ? { appId: id, name: 'Messenger', items, pick: x => picks.push(x) } : null } };
+  assert.equal(h.A.openFor('slot', 'tap'), true);
+  let body = h.panel.querySelector('[data-apbody]').innerHTML;
+  const row = body.match(/<div class="ap-icons" role="group" aria-label="Networks">([\s\S]*?)<\/div>/);
+  assert.ok(row, 'Networks is one icon row: ' + body);
+  assert.deepEqual([...row[1].matchAll(/data-apmenu="([^"]+)"/g)].map(m => m[1]), ['net-0', 'net-1']);
+  assert.doesNotMatch(row[1], /ap-nm/, 'no names under the icons');
+  assert.match(row[1], /role="menuitemcheckbox" aria-checked="false" data-apmenu="net-0" title="WhatsApp" aria-label="WhatsApp, 2"/, 'its name stays the accessible label');
+  assert.match(row[1], /<img src="data:image\/png;base64,iVBORw0KGgo=" alt="">/);
+  assert.doesNotMatch(row[1], / dim/, 'none on: every icon looks normal');
+  assert.match(body, /<div class="ap-list" role="group" aria-label="Type">/, 'other groups stay text rows');
+  h.click({ apmenu: 'net-0' });
+  assert.deepEqual(picks, ['net-0']); assert.equal(h.A.isOpen(), true, 'a toggle keeps the card open');
+  items = items.map(x => x.id === 'net-0' ? { ...x, on: true } : x);
+  h.fire('wizard:app-menu'); // (the app sent its new list)
+  assert.equal(h.A.isOpen(), true);
+  body = h.panel.querySelector('[data-apbody]').innerHTML;
+  assert.match(body, /class="ap-micon on"[^>]*aria-checked="true" data-apmenu="net-0"/, 'the on one is marked');
+  assert.match(body, /class="ap-micon dim"[^>]*data-apmenu="net-1"/, 'the off one is dimmed while one is on');
+  h.click({ apmenu: 'type-direct' });
+  assert.deepEqual(picks, ['net-0', 'type-direct']); assert.equal(h.A.isOpen(), false, 'a plain row still picks and closes');
+});
+test('Messages tile icon row (issue 2860): a network without a usable mark keeps its place in the row as its first letter', () => {
+  const IMG = 'data:image/png;base64,iVBORw0KGgo=';
+  const items = [{ id: 'net-0', label: 'WhatsApp', group: 'Networks', icon: '', img: IMG, toggle: true, on: false, count: null },
+    { id: 'net-1', label: 'Matrix', group: 'Networks', icon: '', toggle: true, on: false, count: null }];
+  const h = harness({ current: 'slot', front: 'messenger' });
+  h.ctx.window.WizAppServices = { menu: { of: id => id === 'messenger' ? { appId: id, name: 'Messenger', items, pick() {} } : null } };
+  assert.equal(h.A.openFor('slot', 'tap'), true);
+  const body = h.panel.querySelector('[data-apbody]').innerHTML;
+  assert.match(body, /<div class="ap-icons" role="group" aria-label="Networks">/, 'still one icon row');
+  assert.match(body, /data-apmenu="net-1" title="Matrix" aria-label="Matrix"><span class="ap-mletter" aria-hidden="true">M<\/span>/);
 });
 test('Messages tile: holding it while the app\'s menu is up swaps to the app menu (the slot can still be swapped)', async () => {
   const h = harness({ current: 'slot', front: 'messenger' });

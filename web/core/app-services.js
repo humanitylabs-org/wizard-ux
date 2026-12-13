@@ -585,17 +585,20 @@
     st.tabs = cleanTabs(list);
     return paintTabs(st);
   }
-  /* An app's own menu for its bar tile (wizard-ux issue 2854, switch wizard/messages-filters, off by default; James,
-   * 13 Dec 2026: "put filters in that menu, instead of having it be an additional submenu"). WizardApp.menu.set([{ id,
-   * label, group?, icon?, on?, count? }], onPick) hands Wizard the app's choices (Messenger: All, Unread, its labels,
-   * networks, priorities and types); while the switch is on, a tap on the bar tile that holds the app in front opens
-   * them in the bar's own menu (app-appspanel.js, the sheet the Chats and Apps menus use) instead of the app picker.
+  /* An app's own menu for its bar tile (wizard-ux issue 2854, on for everyone since issue 2860, James 13 Dec 2026: "put
+   * filters in that menu, instead of having it be an additional submenu"). WizardApp.menu.set([{ id, label, group?,
+   * icon?, img?, toggle?, on?, count? }], onPick) hands Wizard the app's choices (Messenger: All, Unread, its labels,
+   * networks, priorities and types); a tap on the bar tile that holds the app in front opens them in the bar's own menu
+   * (app-appspanel.js, the sheet the Chats and Apps menus use) instead of the app picker. Issue 2860 ("make networks one
+   * row with just app icons, multiselect or unselect"): `img` is the item's own mark as a small data: image (png, jpeg,
+   * webp or svg, base64, at most MENU_IMG chars; an <img> never runs a script), and a run of img items in one group is drawn
+   * as one sideways row of icons; `toggle` items flip on a tap and keep the menu open, so several can be on.
    * A pick comes back on the title-bar channel as the tool `--menu` with the item's id as its value (app-client.js hands
    * it to onPick; cleanTools refuses `--menu` as an app's own tool id). The app stays the source of truth: it sends the
-   * list again whenever it or the chosen one changes. Resolves true while the switch is on. null takes it away. */
-  const MENU_TOOL = '--menu', MENU_SWITCH = 'wizard/messages-filters';
+   * list again whenever it or the chosen ones change. Resolves true. null takes it away. */
+  const MENU_TOOL = '--menu', MENU_IMG = 12000;
   const MENU_ICONS = new Set(['all', 'unread', 'label', 'network', 'priority', 'low', 'person', 'group', 'merged', 'settings']);
-  const menuOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(MENU_SWITCH); } catch (_) { return false; } };
+  const menuImg = v => typeof v === 'string' && v.length <= MENU_IMG && /^data:image\/(?:png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+/]+={0,2}$/.test(v) ? v : '';
   function cleanMenu(list) {
     if (list == null) return null;
     if (!Array.isArray(list) || list.length > 80) throw fault('Use up to 80 menu items');
@@ -605,24 +608,37 @@
       if (!x || !/^[A-Za-z0-9._:-]{1,64}$/.test(x.id || '') || seen.has(x.id)) throw fault('Invalid menu item');
       seen.add(x.id);
       const n = Number.isSafeInteger(x.count) && x.count > 0 ? Math.min(x.count, 9999) : null;
-      return Object.freeze({ id: x.id, label: text(x.label, 40) || x.id, group: text(x.group, 24), icon: MENU_ICONS.has(x.icon) ? x.icon : '', on: x.on === true, count: n });
+      const img = menuImg(x.img);
+      return Object.freeze({ id: x.id, label: text(x.label, 40) || x.id, group: text(x.group, 24), icon: MENU_ICONS.has(x.icon) ? x.icon : '', on: x.on === true, count: n, ...(img ? { img } : {}), ...(x.toggle === true ? { toggle: true } : {}) });
     }));
   }
   const menuChanged = st => { try { window.dispatchEvent(new CustomEvent('wizard:app-menu', { detail: { appId: st.appId } })); } catch (_) {} };
   function setMenu(st, list) {
     const next = cleanMenu(list);
     if (JSON.stringify(next) !== JSON.stringify(st.menu || null)) { st.menu = next; menuChanged(st); }
-    return menuOn();
+    return true;
   }
   const dropMenu = st => { if (st.menu) { st.menu = null; menuChanged(st); } };
-  // The menu of `appId`'s window in front (the bar tile's app), or null: switch off, no menu, or no window of it showing.
+  // The menu of `appId`'s window in front (the bar tile's app), or null: no menu, or no window of it showing.
   function menuOf(appId) {
-    if (!menuOn() || typeof appId !== 'string') return null;
+    if (typeof appId !== 'string') return null;
     for (const st of frames.values()) {
       if (st.appId !== appId || !st.menu?.length || !(valid(st, st.doc) || boundaryLive(st)) || !inFront(st)) continue;
       return Object.freeze({ appId, name: apps().find(a => a.id === appId)?.name || appId, items: st.menu, pick: id => menuPick(st, id) });
     }
     return null;
+  }
+  // Whether the phone bar's tile holds this frame's app (so a tap there opens its menu): the appearance context tells
+  // the app (core/appearance-host.js `barMenu`, html[data-wz-bar-menu] in the app), which can then drop its own filter
+  // control (issue 2860: Messenger's Filter ▴). The desktop shell has no such tile, so the app keeps its own there, and
+  // neither does a hidden bar (distraction-free hides #dock and takes its taps away, styles.css .device.zen .dock).
+  function menuOnBar(frame) {
+    const st = frames.get(frame), P = window.WizCore?.phoneSections;
+    try {
+      if (!st || !P?.on?.() || P.slotId?.() !== st.appId) return false;
+      const dock = typeof document.getElementById === 'function' ? document.getElementById('dock') : null;
+      return !(dock && window.getComputedStyle?.(dock)?.pointerEvents === 'none');
+    } catch (_) { return false; }
   }
   function menuPick(st, id) {
     if (frames.get(st.frame) !== st || !st.menu?.some(x => x.id === id)) return false;
@@ -1472,7 +1488,7 @@
   const expectLoad = frame => { const st = frames.get(frame); if (st) st.navExpect = true; };
   window.WizAppServices = Object.freeze({ expectLoad, fresh: Object.freeze({ tick: freshTick, tool: freshTool, look: lookTick }), voiceCommand, runVoiceCommand, authorized: frame => { const st = frames.get(frame); return valid(st, st?.doc); }, version: VERSION, claimShare, attach, connect, back, home, guardBack, ownsThreadLink, appsClosed, trackOpenApps,
     titlebar: Object.freeze({ render: renderTools }),
-    menu: Object.freeze({ of: menuOf }), // an app's own bar-tile menu (wizard-ux issue 2854, switch wizard/messages-filters)
+    menu: Object.freeze({ of: menuOf, onBar: menuOnBar }), // an app's own bar-tile menu (wizard-ux issues 2854, 2860)
     chatActions, // an app's quick actions for its new chats (wizard-ux issue 2629, on for everyone)
     frame: () => true, // the one app frame, on for everyone (wizard-ux issue 2544); core/appearance-host.js tells apps through it
     orb: Object.freeze({ of: orbOf, tap: orbTap, presenter(fn) { orbShown = typeof fn === 'function' ? fn : () => false; } }),

@@ -153,4 +153,4 @@ Downloads (moved from COMPONENTS.md): Android; inert without `wizardDownloadsPor
 
 Poll clock (moved from COMPONENTS.md): `WosPoll` (`poll-clock.js`: hidden gate, shared beat, change number).
 
-App menu on the bar tile (wizard-ux#2854, switch wizard/messages-filters, off by default): `WizardApp.menu.set([{ id, label, group?, icon?, on?, count? }], onPick)` hands the shell an app's choices; `WizAppServices.menu.of(appId)` gives them to the bar's app menu card (app-appspanel.js) for the slot app in front while the switch is on; a pick goes back as the tool `--menu` (same channel as tabs' `--tab`).
+App menu on the bar tile (wizard-ux#2854, on for everyone since #2860): `WizardApp.menu.set([{ id, label, group?, icon?, img?, toggle?, on?, count? }], onPick)` hands the shell an app's choices (a run of `img` items in one group = one sideways icon row; `toggle` = multi-select, the card stays open); `WizAppServices.menu.of(appId)` gives them to the bar's app menu card (app-appspanel.js) for the slot app in front; html[data-wz-bar-menu] tells the app its bar tile carries the menu; a pick goes back as the tool `--menu` (same channel as tabs' `--tab`).
