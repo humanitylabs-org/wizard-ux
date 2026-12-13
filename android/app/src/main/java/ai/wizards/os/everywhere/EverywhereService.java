@@ -1434,13 +1434,14 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
             try { openApp(this, MainActivity.ACTION_SETTINGS, 4).send(); } catch (PendingIntent.CanceledException ignored) { }
             return;
         }
-        // One mic owner. A recording meeting lends it: Mizel pauses (flushed, mic released), this take records,
-        // and the mic goes back (meeting resumes unless it was paused or stopped) as soon as the take's file is kept.
+        // One mic owner. A recording meeting lends it: it keeps recording and this take encodes a copy of its stream
+        // (wizard-ux#2883, no gap in the meeting); a paused meeting simply frees the mic. The lease goes back as soon as
+        // the take's file is kept.
         String take = EverywhereOutbox.newId(dictate ? EverywhereOutbox.SRC_DICTATION : EverywhereOutbox.SRC_EVERYWHERE);
         WizardKeyboardService kb = WizardKeyboardService.get();
         String target = dictate && kb != null ? ai.wizards.os.mizel.MeetingLoans.appLabel(this, kb.targetPackage()) : "";
         ai.wizards.os.mizel.MicLoan l = ai.wizards.os.mizel.MeetingLoans.acquire(this, ai.wizards.os.MicOwner.EVERYWHERE,
-                "everywhere", dictate ? "dictation" : "ask", take, target);
+                "everywhere", dictate ? "dictation" : "ask", take, target, true);
         if (l == null) {
             Log.i(TAG, "start refused: mic held by " + ai.wizards.os.MicOwner.holder() + " · " + ai.wizards.os.mizel.MicLoan.refusal());
             Toast.makeText(this, ai.wizards.os.mizel.MicLoan.refusal(), Toast.LENGTH_LONG).show();

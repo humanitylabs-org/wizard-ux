@@ -147,7 +147,7 @@ public final class MizelHub {
                         for (MizelJournal j : store(app).all()) if (MizelUpdatePolicy.pending(j)) { pending = j; break; }
                         if (MizelProtocol.STOP.equals(c.cmd) && pending != null
                                 && (c.meetingId == null || c.meetingId.equals(pending.meetingId))) {
-                            MeetingRecorderService.stopUpdatePaused(app, pending.meetingId);
+                            MeetingRecorderService.stopUpdatePaused(app, pending.meetingId, c.stopSource());
                             reply.accept(MizelProtocol.reply(c.id, true, null, state(app))); return;
                         }
                         reply.accept(MizelProtocol.reply(c.id, false, MizelProtocol.E_NOT_RECORDING, state(app))); return;
@@ -159,7 +159,7 @@ public final class MizelHub {
                     String action = MizelProtocol.PAUSE.equals(c.cmd) ? MeetingRecorderService.ACTION_PAUSE
                             : MizelProtocol.RESUME.equals(c.cmd) ? MeetingRecorderService.ACTION_RESUME : MeetingRecorderService.ACTION_STOP;
                     int req = waitFor(app, c, reply);
-                    MeetingRecorderService.send(app, action, live.meetingId, MizelPolicy.REASON_USER, req, false);
+                    MeetingRecorderService.send(app, action, live.meetingId, MizelPolicy.userStop(c.stopSource()), req, false);
                 }
             }
         });

@@ -1,6 +1,7 @@
 package ai.wizards.os.mizel;
 
 import ai.wizards.os.audio.CaptureJournal;
+import ai.wizards.os.audio.PcmTee;
 
 import android.Manifest;
 import android.app.Notification;
@@ -83,14 +84,30 @@ public class MeetingRecorderService extends Service {
     public static Live live() { return live; }
     public static boolean serviceAlive() { return instance != null; }
 
-    /** Bridge thread waits for actual pause/flush/release, never just a posted intent. */
-    public static String beginBorrow(String eventId, String meetingId) {
+    /**
+     * Lend the meeting's microphone to one voice take. {@code tee}: the borrower records through NoteRecorder, which can
+     * take a copy of the meeting's running stream (wizard-ux#2883): the meeting keeps recording, no gap. Otherwise (or
+     * when the meeting is already paused) the meeting pauses for the take as before. The bridge thread waits for the
+     * actual pause/flush/release, never just a posted intent.
+     */
+    public static String beginBorrow(String eventId, String meetingId, boolean tee) {
         if (eventId == null || !eventId.matches("[A-Za-z0-9_-]{8,100}")) return "null";
         return onMain(() -> {
             MeetingRecorderService s = instance; Live l = live;
             if (s == null || l == null || !l.meetingId.equals(meetingId) || l.stopping) return "null";
             if (borrow != null && borrow.open()) return borrow.eventId.equals(eventId) ? s.borrowJson(borrow, "paused").toString() : "null";
             if (ai.wizards.os.recording.RecorderService.active() != null) return "null";
+            if (tee && !l.paused && s.capture != null && MicOwner.heldBy(MicOwner.MEETING)) {
+                MeetingBorrow b = new MeetingBorrow(eventId, meetingId, false, l.mediaMs(), System.currentTimeMillis(), true);
+                if (!s.saveBorrow(b, "paused")) return "null";
+                borrow = b;
+                ai.wizards.os.audio.AudioRecordingGate.set("meeting-tee", true); // the mic stays on through the hand-over
+                PcmTee.arm(eventId);
+                MicOwner.release(MicOwner.MEETING); // the borrower holds the single lease; the meeting's capture runs on
+                Log.i(TAG, "loan " + eventId + ": meeting " + meetingId + " keeps recording and shares its stream at media_ms=" + b.atMediaMs);
+                // "paused" is the loan ABI v1 word for "lent" (older shells check it); "teed" says the meeting kept recording.
+                return s.borrowJson(b, "paused").toString();
+            }
             boolean wasPaused = l.paused;
             s.pause(0, false); // internal loan pause is not a user override
             if (!l.paused || s.capture != null || MicOwner.holder() != null) return "null";
@@ -105,9 +122,15 @@ public class MeetingRecorderService extends Service {
         });
     }
 
+    /** Whether loan {@code eventId} shares the meeting's running stream (the meeting did not pause). */
+    public static boolean lentStream(String eventId) {
+        MeetingBorrow b = borrow;
+        return b != null && b.teed && b.eventId.equals(eventId);
+    }
+
     public static boolean permitsBorrow(String eventId) {
         MeetingBorrow b = borrow; Live l = live;
-        return b != null && l != null && b.permits(eventId, l.meetingId, l.paused && !l.stopping, MicOwner.holder() == null);
+        return b != null && l != null && b.permits(eventId, l.meetingId, !l.stopping && (l.paused || b.teed), MicOwner.holder() == null);
     }
 
     public static boolean bindBorrow(String eventId, String takeId) {
@@ -125,8 +148,9 @@ public class MeetingRecorderService extends Service {
                 b.outcome = outcome;
                 if (!s.saveBorrow(b, outcome)) return "null";
                 b.close(eventId);
+                if (b.teed) s.endTee(b);
                 // Notification Stop and pre-existing manual Pause always win.
-                if (b.shouldResume() && l != null && l.meetingId.equals(b.meetingId) && l.paused && !l.stopping) s.resume(0);
+                else if (b.shouldResume() && l != null && l.meetingId.equals(b.meetingId) && l.paused && !l.stopping) s.resume(0);
             }
             String status = live != null && live.meetingId.equals(b.meetingId) ? (live.paused ? "paused" : "recording") : "stopped";
             s.saveBorrow(b, status);
@@ -134,11 +158,21 @@ public class MeetingRecorderService extends Service {
         });
     }
 
+    /** A shared-stream loan is over: the meeting, still recording, takes its lease back. */
+    private void endTee(MeetingBorrow b) {
+        PcmTee.disarm(b.eventId);
+        Live l = live;
+        if (l != null && l.meetingId.equals(b.meetingId) && !l.paused && !l.stopping && capture != null && !MicOwner.tryAcquire(MicOwner.MEETING))
+            Log.w(TAG, "loan " + b.eventId + " ended but the mic lease is held by " + MicOwner.holder());
+        ai.wizards.os.audio.AudioRecordingGate.set("meeting-tee", false);
+        Log.i(TAG, "loan " + b.eventId + " ended; meeting " + b.meetingId + (l != null && !l.paused ? " recorded throughout" : " is " + (l == null ? "stopped" : "paused")));
+    }
+
     private org.json.JSONObject borrowJson(MeetingBorrow b, String status) {
         org.json.JSONObject o = new org.json.JSONObject();
         try { o.put("id", b.eventId).put("meetingId", b.meetingId).put("voiceTakeId", b.take())
             .put("atMediaMs", b.atMediaMs).put("pausedAt", b.pausedAt).put("pausedByHandoff", b.shouldResume()).put("userPaused", b.userPaused())
-            .put("status", status).put("outcome", b.outcome).put("open", b.open()); } catch (org.json.JSONException ignored) { }
+            .put("status", status).put("outcome", b.outcome).put("open", b.open()).put("teed", b.teed); } catch (org.json.JSONException ignored) { }
         return o;
     }
     private boolean saveBorrow(MeetingBorrow b, String status) {
@@ -342,12 +376,13 @@ public class MeetingRecorderService extends Service {
         } else if (created) main.post(ticker);
     }
 
-    public static void stopUpdatePaused(Context c, String id) {
+    public static void stopUpdatePaused(Context c, String id, String source) {
         MizelStore s = MizelHub.store(c);
         synchronized (s) {
             if (!MizelUpdatePolicy.pending(s.snapshot(id))) return;
-            s.requestStop(id, MizelPolicy.REASON_USER, System.currentTimeMillis());
+            s.requestStop(id, MizelPolicy.userStop(source), System.currentTimeMillis());
         }
+        Log.i(TAG, "stop " + id + " while paused for an update (source=" + source + ")");
         c.getSystemService(NotificationManager.class).cancel(N_UPDATE_PAUSED);
         MizelUploadJob.schedule(c);
         MizelHub.pushState(c);
@@ -537,7 +572,8 @@ public class MeetingRecorderService extends Service {
             case ACTION_RESUME: resume(req); break;
             case ACTION_STOP: {
                 String r = intent.getStringExtra(EXTRA_REASON);
-                stop(r == null ? MizelPolicy.REASON_USER : r, req);
+                // No reason: the notification's own Stop button (the only sender without one).
+                stop(r == null ? MizelPolicy.notificationStop() : r, req);
                 break;
             }
             default: MizelHub.done(req, MizelProtocol.E_BAD_REQUEST);
@@ -707,7 +743,10 @@ public class MeetingRecorderService extends Service {
         l.stopping = true;
         main.removeCallbacks(pauseTimeout);
         if (!stopCapture()) { l.stopping = false; MizelHub.done(req, MizelProtocol.E_MIC_BUSY); return; }
-        if (borrow != null && borrow.open()) { borrow.close(borrow.eventId); saveBorrow(borrow, "meeting_stopped"); }
+        if (borrow != null && borrow.open()) {
+            borrow.close(borrow.eventId); saveBorrow(borrow, "meeting_stopped");
+            if (borrow.teed) { PcmTee.disarm(borrow.eventId); ai.wizards.os.audio.AudioRecordingGate.set("meeting-tee", false); }
+        }
         MizelJournal j = store.requestStop(l.meetingId, reason, System.currentTimeMillis());
         getSystemService(NotificationManager.class).cancel(N_UPDATE_PAUSED);
         live = null;
@@ -893,6 +932,7 @@ public class MeetingRecorderService extends Service {
                         l.mediaSamples = committed + chunkSamples;
                         if (chunkSamples >= Wav.CHUNK_SAMPLES) closeChunk();
                     }
+                    PcmTee.feed(buf, n); // an orb take borrowing this stream gets the same audio (wizard-ux#2883)
                     if (MizelHub.wantsPcm()) pcm.append(buf, n, l.mediaSamples - n); else pcm.reset();
                     levelSamples += n;
                     if (levelSamples >= Wav.RATE / 5) { // ~5 level pushes a second
@@ -911,6 +951,7 @@ public class MeetingRecorderService extends Service {
                     try { rec.stop(); } catch (IllegalStateException ignored) { }
                     rec.release();
                 }
+                PcmTee.sourceLost(); // a take recording from this stream stops and keeps what it has
                 Log.i(TAG, "AudioRecord released (" + l.meetingId + ")");
             }
         }

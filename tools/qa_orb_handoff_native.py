@@ -32,13 +32,14 @@ def run(pg, sx, top, check, save, origin, pkg, state, lock):
     cmd('start', mid); pg.pump(2)
     check('handoff', 'unborrowed orb is refused during meeting A', not ev("WizardOSDevice.recStart('auto')"))
     borrowed = loan(mid, ident)
-    check('handoff', 'borrow acknowledged after flush and pause', bool(borrowed and borrowed['atMediaMs'] > 0 and borrowed['pausedByHandoff']), borrowed)
+    # wizard-ux#2883: a recording meeting lends a copy of its running stream; it never pauses for the orb.
+    check('handoff', 'borrow acknowledged; the meeting keeps recording', bool(borrowed and borrowed['atMediaMs'] > 0 and borrowed.get('teed') and not borrowed['pausedByHandoff']), borrowed)
     assert borrowed
     check('handoff', 'wrong borrow token allocates no voice take', not begin_voice('handoff-wrong-token'))
     take = begin_voice(ident); assert take
     pg.pump(3)
     frozen = status()
-    check('handoff', 'meeting media clock is frozen during request B', frozen.get('paused') and frozen.get('mediaMs') == borrowed['atMediaMs'], frozen)
+    check('handoff', 'meeting media clock runs on during request B', not frozen.get('paused') and frozen.get('mediaMs', 0) > borrowed['atMediaMs'], frozen)
     check('handoff', 'duplicate borrowed start allocates no second take', not begin_voice(ident))
     stopped = stop_voice(take); pg.pump(2)
     resumed = status(); voice = read_voice(take)
@@ -50,7 +51,7 @@ def run(pg, sx, top, check, save, origin, pkg, state, lock):
         final = state['stops'].get(mid)
     checks = [(seq, chunk['start_ms'], chunk['dur_ms']) for seq, chunk in chunks]
     check('handoff', 'A and C share contiguous media time and sequence', len(checks) >= 2 and [r[0] for r in checks] == list(range(len(checks))) and all(abs(b[1] - a[1] - a[2]) <= 1 for a,b in zip(checks, checks[1:])), checks)
-    check('handoff', 'partial A chunk ends exactly at interruption marker', any(abs(start+duration-borrowed['atMediaMs']) <= 1 for _,start,duration in checks), checks)
+    check('handoff', 'no chunk was cut short at the interruption', all(d == 5000 for _,_,d in checks[:-1]), checks)
     check('handoff', 'meeting final sequence covers A and C only', bool(final and final['body'].get('final_seq', {}).get('me') == checks[-1][0]), final and final['body'])
     events = ev('JSON.parse(WizardOSDevice.recHandoffEvents())')
     event = json.loads(events[ident])

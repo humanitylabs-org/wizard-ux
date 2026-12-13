@@ -60,8 +60,19 @@ public class MizelTest {
         assertFalse(MizelPolicy.permanent(503));
         assertEquals("/meetings/api/meetings/m_1/chunks?source=me&seq=3&start_ms=15000", MizelPolicy.chunkPath("m_1", 3, 15000));
         assertEquals("/meetings/api/meetings/m_1/stop", MizelPolicy.stopPath("m_1"));
-        assertEquals("{\"final_seq\":{\"me\":7},\"reason\":\"pause_timeout\"}", MizelPolicy.stopBody(7, "pause_timeout"));
-        assertEquals("{\"final_seq\":{\"me\":7},\"reason\":\"user\"}", MizelPolicy.stopBody(7, "anything-else"));
+        assertEquals("{\"final_seq\":{\"me\":7},\"reason\":\"pause_timeout\",\"source\":\"pause_timeout\"}", MizelPolicy.stopBody(7, "pause_timeout"));
+        assertEquals("{\"final_seq\":{\"me\":7},\"reason\":\"user\",\"source\":\"user\"}", MizelPolicy.stopBody(7, "anything-else"));
+        // wizard-ux#2883: each stop says where it came from; the reason stays one Recorder accepts.
+        assertEquals("{\"final_seq\":{\"me\":7},\"reason\":\"user\",\"source\":\"notification\"}",
+                MizelPolicy.stopBody(7, MizelPolicy.stopWhy(MizelPolicy.REASON_USER, MizelPolicy.SOURCE_NOTIFICATION)));
+        assertEquals("{\"final_seq\":{\"me\":3},\"reason\":\"user\",\"source\":\"app_closed\"}", MizelPolicy.stopBody(3, "user:app_closed"));
+        assertEquals("{\"final_seq\":{\"me\":3},\"reason\":\"user\",\"source\":\"user_button\"}", MizelPolicy.stopBody(3, "user:user_button"));
+        assertEquals("app_closed", MizelProtocol.parse("{\"cmd\":\"stop\",\"source\":\"app_closed\"}").source);
+        assertNull(MizelProtocol.parse("{\"cmd\":\"stop\"}").source);
+        assertNull(MizelProtocol.parse("{\"cmd\":\"stop\",\"source\":\"DROP TABLE\"}").source);
+        assertEquals("a source that is not a plain word is left out", "user", MizelPolicy.stopWhy("user", "x\"}"));
+        assertNull(MizelPolicy.cleanSource("Notification"));
+        assertEquals("{\"final_seq\":{\"me\":3},\"reason\":\"user\",\"source\":\"user\"}", MizelPolicy.stopBody(3, null));
         assertTrue(MizelPolicy.stopReady(4, -1));
         assertTrue(MizelPolicy.stopReady(4, 5));
         assertFalse(MizelPolicy.stopReady(4, 4));

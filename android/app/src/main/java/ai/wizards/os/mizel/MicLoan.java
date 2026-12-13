@@ -24,17 +24,25 @@ public final class MicLoan {
         boolean bind(String eventId, String takeId);
         /** Close the loan once the take's mic is released. Returns the meeting afterwards: recording/paused/stopped, or null. */
         String end(String eventId, String outcome);
+        /** The meeting kept recording and shares its stream with this loan's take (wizard-ux#2883). */
+        default boolean shares(String eventId) { return false; }
     }
 
     public final String who, eventId, takeId, meetingId;
     public final boolean borrowed;
+    /** The meeting did not pause: the take records a copy of its running stream (audio/PcmTee). */
+    public final boolean shared;
     private boolean ended, micReleased;
     private String meetingAfter;
 
     private static String refusal = "";
 
     private MicLoan(String who, String eventId, String takeId, String meetingId, boolean borrowed) {
+        this(who, eventId, takeId, meetingId, borrowed, false);
+    }
+    private MicLoan(String who, String eventId, String takeId, String meetingId, boolean borrowed, boolean shared) {
         this.who = who; this.eventId = eventId; this.takeId = takeId; this.meetingId = meetingId; this.borrowed = borrowed;
+        this.shared = shared;
     }
 
     /** Why the last {@link #acquire} returned null, in words for a toast. */
@@ -50,7 +58,7 @@ public final class MicLoan {
         if (mid != null) {
             if (m.begin(eventId, mid)) {
                 if (MicOwner.tryAcquire(who)) {
-                    if (m.bind(eventId, takeId)) return new MicLoan(who, eventId, takeId, mid, true);
+                    if (m.bind(eventId, takeId)) return new MicLoan(who, eventId, takeId, mid, true, m.shares(eventId));
                     MicOwner.release(who);
                 }
                 // We paused it; give it straight back (the meeting side restores only the pause it made).

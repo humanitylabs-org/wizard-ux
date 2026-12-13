@@ -20,17 +20,21 @@ public final class MeetingLoans {
 
     private MeetingLoans() {}
 
-    public static MicLoan.Meeting of(Context c) {
+    public static MicLoan.Meeting of(Context c) { return of(c, false); }
+
+    /** {@code tee}: the borrower records through NoteRecorder, so the meeting can keep recording and share its stream. */
+    public static MicLoan.Meeting of(Context c, boolean tee) {
         return new MicLoan.Meeting() {
             @Override public String liveMeetingId() {
                 MeetingRecorderService.Live l = MeetingRecorderService.live();
                 return l == null || l.stopping ? null : l.meetingId;
             }
             @Override public boolean begin(String eventId, String meetingId) {
-                String r = MeetingRecorderService.beginBorrow(eventId, meetingId);
+                String r = MeetingRecorderService.beginBorrow(eventId, meetingId, tee);
                 return r != null && !"null".equals(r) && MeetingRecorderService.permitsBorrow(eventId);
             }
             @Override public boolean bind(String eventId, String takeId) { return MeetingRecorderService.bindBorrow(eventId, takeId); }
+            @Override public boolean shares(String eventId) { return MeetingRecorderService.lentStream(eventId); }
             @Override public String end(String eventId, String outcome) {
                 String r = MeetingRecorderService.endBorrow(eventId, outcome);
                 try { return r == null || "null".equals(r) ? null : new JSONObject(r).optString("status", null); }
@@ -46,11 +50,16 @@ public final class MeetingLoans {
      * {@code target} is the app being typed into, when known. Returns null when refused (MicLoan.refusal()).
      */
     public static MicLoan acquire(Context c, String who, String source, String kind, String takeId, String target) {
-        MicLoan l = MicLoan.acquire(of(c), who, takeId, newEventId());
+        return acquire(c, who, source, kind, takeId, target, false);
+    }
+
+    /** {@code tee} true for a take recorded by NoteRecorder (the floating orb): the meeting keeps recording (wizard-ux#2883). */
+    public static MicLoan acquire(Context c, String who, String source, String kind, String takeId, String target, boolean tee) {
+        MicLoan l = MicLoan.acquire(of(c, tee), who, takeId, newEventId());
         if (l != null && l.borrowed) {
             Log.i(TAG, "meeting loan " + l.eventId + " to " + source + " (" + kind + ") take=" + takeId + " meeting=" + l.meetingId);
             note(c, l.eventId, obj("source", source, "kind", kind, "target", target == null ? "" : target,
-                    "event", "paused", "voiceTakeId", takeId));
+                    "event", "paused", "voiceTakeId", takeId, "meetingKeptRecording", l.shared));
         }
         return l;
     }
@@ -59,7 +68,7 @@ public final class MeetingLoans {
     public static String release(Context c, MicLoan l, String outcome) {
         if (l == null) return null;
         boolean first = !l.ended();
-        String after = l.release(of(c), outcome);
+        String after = l.release(of(c), outcome); // end() does not depend on tee
         if (first && l.borrowed) {
             Log.i(TAG, "meeting loan " + l.eventId + " returned (" + outcome + "); meeting " + after);
             note(c, l.eventId, obj("endedAt", System.currentTimeMillis(), "takeOutcome", outcome));

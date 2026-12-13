@@ -458,6 +458,9 @@
       meta: { ...s.row.meta }, streamChunks: [], durable: false, storageError: storageFailure(error).detail,
       ...(s.final?.partial ? { partial: true } : {}) };
   }
+  // Which stop this is, for the phone's meeting service and Recorder's log (wizard-ux#2883): the app's own Stop
+  // (stop() on its handle), its app being closed, or anything else the page did ("page").
+  function stopSource(s) { return s.closeRequested ? 'app_closed' : s.stopSource || 'page'; }
   function finish(s, partial = false) {
     if (s.discard || s.cancelPromise) return Promise.reject(fail('cancelled', 'Capture was cancelled.'));
     if (s.finishPromise) return s.finishPromise;
@@ -468,7 +471,7 @@
       if (!s.inputStopped) {
         try {
           // Input is stopped BEFORE any storage await, even when its final flush fails.
-          const stopping = Promise.resolve().then(() => s.engine.stop());
+          const stopping = Promise.resolve().then(() => s.engine.stop(stopSource(s)));
           s.final = await (s.instant ? bounded(stopping, 6000, 'stop_timeout') : stopping);
           if (s.discard) throw fail('cancelled', 'Capture was cancelled.');
           if (s.final?.blob) enqueue(s, s.final.blob);
@@ -609,7 +612,7 @@
         if (!s.engine?.setSystemAudio) throw fail('system_audio_unavailable', 'Computer audio cannot be changed here.');
         return s.engine.setSystemAudio(!!on); },
       onLevel(fn) { if (typeof fn !== 'function') throw fail('invalid_callback', 'A level listener is required.'); s.levels.add(fn); return () => s.levels.delete(fn); },
-      stop() { return finish(s); },
+      stop() { s.stopSource ||= 'user_button'; return finish(s); },
       async pause() {
         if(active===s && s.borrow){s.borrow.pausedByHandoff=false;const marker=s.row.meta.handoffs?.find(x=>x.id===s.borrow.id);if(marker)marker.pausedByHandoff=false;await softStore(s, () => put(s.row));if(s.row.native)await s.engine.pause();emit(s,'state',{paused:true,recording:true});changed();return;}
         if (active !== s || s.phase !== 'recording') return;
@@ -809,7 +812,8 @@
       receipt.micReleased=true; // ABI v1 begin returns only after capture join, flush and mic release
       s.borrow=receipt;s.row.meta.handoffs ||= [];s.row.meta.handoffs.push({...receipt,status:'paused'});
       try { await softStore(s, () => put(s.row)); } catch(e) { d.recHandoffEnd(eventId);s.borrow=null;throw e; }
-      s.phase='handoff';changed();return {...receipt};
+      // A teed loan (wizard-ux#2883): the phone keeps recording the meeting and shares its stream with the orb.
+      s.phase=receipt.teed===true?'recording':'handoff';changed();return {...receipt};
     }
     const wasPaused = s.phase === 'paused', hadSystemAudio = s.hasSystemAudio;
     s.phase = 'handoff';
@@ -974,11 +978,11 @@
           }
         } catch (e) { offs.forEach(off => safeCall(off)); throw e; }
         const detach = async () => { gone = true; if (pcm) { try { await b.pcm(meetingId, false); } catch (e) { safeCall(opts.onWarn, 'PCM listener cleanup: ' + e.message); } pcm = false; } offs.forEach(off => safeCall(off)); };
-        const stopNative = async () => {
+        const stopNative = async source => {
           const st = await b.status?.();
           if (st?.recording && st.meetingId !== meetingId) throw fail('busy', 'Microphone held by another meeting', { appId: 'mizel' });
           if (st?.recording === false) return st;
-          try { return await b.stop(); } catch (e) {
+          try { return await b.stop(source); } catch (e) {
             const after = await b.status?.();
             if (after?.recording === false) return after;
             throw e;
@@ -986,7 +990,7 @@
         };
         return { nativeId: meetingId, mime: 'audio/wav', pcm: true, livePcm: !!pcm, backendStopOwned: typeof b.onState === 'function',
           ...(b.setSystemAudio ? { setSystemAudio: on => b.setSystemAudio(on) } : {}),
-          stop: async () => { const final = await stopNative(); await detach(); safeCall(opts.onNativeState, final);
+          stop: async source => { const final = await stopNative(source); await detach(); safeCall(opts.onNativeState, final);
             // The existing bridge owns full-quality 5s uploads + final_seq. PCM tee
             // is a recoverable local *partial* backup, never a replacement upload.
             return { partial: true, ...(final?.mediaMs != null ? {durationMs:final.mediaMs} : {}), meta: { meetingId, status: final, backendOwned: true, backendStopOwned: typeof b.onState === 'function' } }; },
@@ -1027,7 +1031,7 @@
       }
     };
     const listen = set => cb => { set.add(cb); return () => set.delete(cb); };
-    rawMeetingBridge = { start: ({ meetingId }) => send('start', { meetingId }), stop: () => send('stop'), status: () => send('status'), pause: () => send('pause'), resume: () => send('resume'), pcm: (meetingId, enabled) => send('pcm', { meetingId, enabled }), onLevel: listen(levels), onState: listen(states), onPcm: listen(pcms) };
+    rawMeetingBridge = { start: ({ meetingId }) => send('start', { meetingId }), stop: source => send('stop', typeof source === 'string' ? { source } : {}), status: () => send('status'), pause: () => send('pause'), resume: () => send('resume'), pcm: (meetingId, enabled) => send('pcm', { meetingId, enabled }), onLevel: listen(levels), onState: listen(states), onPcm: listen(pcms) };
     return rawMeetingBridge;
   }
   // James's contract (18 Oct 2026): Wizard records only from the phone's own mic, never a Bluetooth speaker's.
@@ -1486,8 +1490,10 @@
     const s = active;
     if (!s || s.row.appId !== appId || s.discard || s.cancelPromise) return Promise.resolve(null);
     s.closeRequested = true;
-    // Starting or lent to the orb: the start/loan return path finishes it, without reopening the mic.
-    if (s.phase === 'starting' || s.borrow) { changed(); return Promise.resolve({ id: s.row.id, deferred: true }); }
+    // Starting or lent to the orb: the start/loan return path finishes it, without reopening the mic. A phone meeting
+    // that shares its running stream with the orb (teed, wizard-ux#2883) is still recording: it stops now, and the
+    // orb's take ends with it and is kept.
+    if (s.phase === 'starting' || (s.borrow && s.borrow.teed !== true)) { changed(); return Promise.resolve({ id: s.row.id, deferred: true }); }
     if (s.borrowWork) { // a loan is starting or ending: settle it first, then whichever path owns the boundary stops
       const work = s.borrowWork;
       return work.catch(() => {}).then(() => active === s && !s.borrow && !s.finishPromise ? finish(s) : null).then(() => ({ id: s.row.id, saved: true }));
