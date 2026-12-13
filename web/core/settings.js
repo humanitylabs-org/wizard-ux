@@ -555,7 +555,12 @@
     return list.map(id => {
       if (APP_SWITCH.test(id)) return appSwRow(id);
       const t = s?.tweaks.find(x => x.id === id);
-      if (!t) return `<div class="st-row static tw-row tw-gone" data-chat-tweak-gone="${esc(id)}"><span class="st-tx"><small>${!s || (!s.tweaks.length && !s.error) ? 'Loading tweak…' : 'This tweak isn’t installed on this Wizard'}</small></span></div>`;
+      if (!t) {
+        // A switch that shipped after this page loaded is looked for on the box first (wizard-ux issue 2858).
+        const look = s && (s.tweaks.length || s.error) ? E.seek?.(id) || 'missing' : 'looking';
+        const why = look === 'missing' ? 'This tweak isn’t installed on this Wizard' : look === 'unreadable' ? 'Can’t read this Wizard’s switches right now' : 'Loading tweak…';
+        return `<div class="st-row static tw-row tw-gone" data-chat-tweak-gone="${esc(id)}"><span class="st-tx"><small>${why}</small></span></div>`;
+      }
       const here = !Array.isArray(t.shells) || t.shells.includes(s.shell);
       const on = cardPending.has(id) ? cardPending.get(id) : t.on;
       return tweakSwitches([{ ...t, on, where: t.locked ? 'For testers only' : here ? '' : ONLY[t.shells[0]] || '' }], 'data-chat-tweak', s.busy || !here || !!t.locked, name);
@@ -759,7 +764,7 @@
   // Try new features, its own page (wizard-ux issue 1190: skins are a look only, so no switch lives on Look).
   register({ id: 'try-features', page: 'try-features', aliases: ['try-new-features', 'feature-switches'],
     html: () => tweakRows(window.WosSkin, 'try'),
-    enter() { tryVisit = null; tryQuery = ''; }, leave() { tryVisit = null; tryQuery = ''; }, // off-first order and the search text are per visit (issues 2287, 2565)
+    enter() { tryVisit = null; tryQuery = ''; void window.WosExperience?.freshen?.(); }, leave() { tryVisit = null; tryQuery = ''; }, // off-first order and the search text are per visit (issues 2287, 2565); freshen: switches a newer build added (issue 2858)
     painted(ctx, section) { paintOpts(section); tryFilter(section); },
     input: trySearchInput,
     deferRefresh: () => [...tweakOpts.values()].some(n => n.contains?.(document.activeElement) && document.activeElement?.matches?.('input, textarea')),
