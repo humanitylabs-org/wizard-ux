@@ -2784,6 +2784,13 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
                 main.post(() -> requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_APP_NOTIFY));
             }
         }
+        /** Alerts look like alerts (humanitylabs-org/wizard-ux#2867): the main page hands over the state of the shell
+         *  switch wizard/alert-labels; with it on, an alert's push says "Alert · <source>" (AppNotifyPolicy.subText). */
+        @JavascriptInterface
+        public void alertLabelsSwitch(boolean on) {
+            if (MainActivity.this instanceof AppSessionActivity) return;
+            ai.wizards.os.notify.AppNotify.alertLabels(MainActivity.this, on);
+        }
         /** What buzzes this phone per source (wizard-os issue 1197, on for everyone). The name and the on/off argument
          *  stay for pages from before the switch wizard/phone-notify-choice went; the argument is ignored and the copy
          *  older versions kept is dropped. The levels themselves come from the box. */

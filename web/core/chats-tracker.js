@@ -64,18 +64,26 @@ window.WizCore.chatsParts.tracker = function ({ agentName, agentRec, AGS, byStat
     requestAnimationFrame(() => go(8));
     return true;
   }
+  /* Alerts look like alerts (humanitylabs-org/wizard-ux#2867, switch wizard/alert-labels, off by default): a quoted alert
+   * whose title reads "From alert: <source> · <title>" (skin-host-tweaks.js inbox.reply) shows "From alert" as the
+   * alert chip, the rest as its title. Off, or any other title: the title as today. */
+  const FROM_ALERT = /^From (alert|reminder): /;
+  function replyTitle(t, n) {
+    const m = window.WosBell?.alertLabelsOn?.() ? FROM_ALERT.exec(t) : null;
+    return m ? `<span class="ch-al-chip">From ${m[1]}</span>${esc(clip(t.slice(m[0].length), n))}` : esc(clip(t, n));
+  }
   function replyBubble(r) {
     if (!r) return '';
     const pv = KIT.reply.preview(r, 180);
     if (r.quote) return `<div class="ch-reply ch-reply-q" data-chreply role="group" aria-label="Replying to a message"><span class="ch-reply-t"><b>${esc(clip(r.title || 'Message', 60))}</b>${pv ? `<span>${esc(pv)}</span>` : ''}</span><button type="button" class="ch-reply-x" data-chreplyx aria-label="Remove quoted message from this reply" title="Remove">×</button></div>`;
-    return `<div class="ch-reply" data-chreply role="group" aria-label="Replying to a quoted item"><span class="ch-reply-t"><b>${esc(clip(r.title || pv || 'Notification', 120))}</b>${r.title && pv ? `<span>${esc(pv)}</span>` : ''}</span><button type="button" class="ch-reply-x" data-chreplyx aria-label="Remove quoted item from this reply" title="Remove">×</button></div>`;
+    return `<div class="ch-reply" data-chreply role="group" aria-label="Replying to a quoted item"><span class="ch-reply-t"><b>${replyTitle(r.title || pv || 'Notification', 120)}</b>${r.title && pv ? `<span>${esc(pv)}</span>` : ''}</span><button type="button" class="ch-reply-x" data-chreplyx aria-label="Remove quoted item from this reply" title="Remove">×</button></div>`;
   }
   // The same item, read back from a sent message: a quiet card above his own words.
   function replyCard(r) {
     if (!r) return '';
     const pv = KIT.reply.preview(r, 180);
     if (r.quote) return `<div class="ch-rq ch-rq-q" role="button" tabindex="0" data-ttjump="${esc(r.quote.message_id || '')}" data-ttjump-at="${r.quote.at || ''}" aria-label="Go to the quoted message"><b>${esc(clip(r.title || 'Message', 60))}</b>${pv ? `<span>${esc(pv)}</span>` : ''}</div>`;
-    return `<div class="ch-rq" role="note" aria-label="Reply to a quoted item"><b>${esc(clip(r.title || pv || 'Notification', 120))}</b>${r.title && pv ? `<span>${esc(pv)}</span>` : ''}</div>`;
+    return `<div class="ch-rq" role="note" aria-label="Reply to a quoted item"><b>${replyTitle(r.title || pv || 'Notification', 120)}</b>${r.title && pv ? `<span>${esc(pv)}</span>` : ''}</div>`;
   }
   function discardDraft(key) { KIT.drafts.clear(key); toast('✕', 'Draft discarded', 1400); }
   // The tracker (or a poll) changed: add or drop the strip and the row dots where they now belong.

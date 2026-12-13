@@ -421,6 +421,10 @@
       "help": "Folder menu look.",
       "where": "Settings › Try new features › Resources looks like the folder menu"
     },
+    "wizard/alert-labels": {
+      "help": "Alert chip and source.",
+      "where": "Settings › Try new features › Alerts look like alerts"
+    },
     "wizard/working-in-inbox": {
       "help": "At its bottom.",
       "where": "Settings › Try new features › Working chats in Inbox"

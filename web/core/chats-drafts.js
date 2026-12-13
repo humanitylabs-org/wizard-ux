@@ -390,7 +390,10 @@ window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elO
     const all = noteDeck(n.item); if (!all.length) return false;
     const src = noteSrcName(n.item), app = n.item.app || n.item.from;
     const message = all.map((i, k) => `${k + 1}. ${noteTitle(i)}\n${String(i.message || '').trim()}${app ? `\n(From the ${src} app, ${app}; item ${i.key || i.id})` : ''}`).join('\n\n').slice(0, 30000);
-    if (!KIT.drafts.setReply('new', { key: 'notifications:' + n.id, title: `${all.length} alerts from ${src}`, message })) return false;
+    // Alerts look like alerts (humanitylabs-org/wizard-ux#2867, switch wizard/alert-labels): the chat keeps where they came from.
+    const B = window.WosBell, al = B?.alertLabelsOn?.() ? B.alertLabel?.(n.item) : null;
+    const title = al ? `From ${al.word.toLowerCase()}: ${al.source ? al.source + ' · ' : ''}${all.length} ${al.word === 'Reminder' ? 'reminders' : 'alerts'}` : `${all.length} alerts from ${src}`;
+    if (!KIT.drafts.setReply('new', { key: 'notifications:' + n.id, title, message })) return false;
     vib(8);
     window.WosSkinHost?.inboxAct?.('resolve-all', [n.id, ...all.filter(i => i.id !== n.id).map(i => i.id)].join(' '));
     return true;
