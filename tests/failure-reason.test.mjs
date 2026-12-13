@@ -166,3 +166,28 @@ test('main and routed threads (host-profile, container, restricted) carry and re
   assert.equal(normalize({ ...compactRow('container'), runError: { code: 'evil', message: '<b>x</b>' } }).runError, null);
   assert.equal(normalize({ ...detailRow('restricted'), wizard_last_run_error: { code: 'evil' } }).runError, null);
 });
+
+// wizard-agent-service#942: a safety-filter refusal survives detail and compact normalization on main and every routed
+// kind, renders the same model-first card, and names the thread's own agent.
+test('main and routed threads (host-profile, container, restricted) carry and render a safety-filter refusal', () => {
+  const normalize = normalizer();
+  const window = { WosAgents: { lock: () => '', get: id => ({ 'host-profile': { label: 'Host' }, container: { label: 'Boxed' }, restricted: { label: 'Locked' } })[id] || null },
+    WizConfig: { agent: () => 'Archimedes' } };
+  const document = { documentElement: { dataset: { tweaks: '' } } };
+  vm.runInContext(read('web/core/chat-models.js'), modelContext({ window, document, localStorage: { getItem: () => null, setItem() {} }, fetch: async () => ({}), console }));
+  const M = window.WosModels;
+  const REF = { code: 'provider_refusal', provider: 'anthropic', message: 'Cyber safeguards flagged this message.' };
+  const claude = { model: 'claude-opus-4-6', provider: 'anthropic' };
+  const render = s => { const r = M.runError(s); return { line: r?.line, body: r?.body, buttons: buttons(M.failureHtml({ s, busy: '', canRetry: true })) }; };
+  const want = who => ({ line: 'Claude’s safety filter blocked this message',
+    body: `It never reached ${who}. Retry on the same model will be refused again: choose another model, or reword it and send it again.`,
+    buttons: ['Choose another model', 'Retry', 'Dismiss'] });
+  assert.deepEqual(render(normalize({ ...detailRow(''), ...claude, wizard_last_run_error: REF })), want('Archimedes'));
+  for (const [kind, who] of [['host-profile', 'Host'], ['container', 'Boxed'], ['restricted', 'Locked']]) {
+    const d = normalize({ ...detailRow(kind), ...claude, wizard_last_run_error: REF }), c = normalize({ ...compactRow(kind), ...claude, runError: REF });
+    assert.deepEqual({ ...d.runError }, { ...REF }, `${kind} detail`);
+    assert.deepEqual({ ...c.runError }, { ...REF }, `${kind} compact`);
+    assert.deepEqual(render(d), want(who), `${kind} detail render`);
+    assert.deepEqual(render(c), want(who), `${kind} compact render`);
+  }
+});
