@@ -156,7 +156,7 @@
           signal?.addEventListener?.('abort', done, { once: true });
         });
       }
-      if (r.status === 202 && j.job && typeof j.poll === 'string' && j.poll.startsWith('/wizard/voice/')) {
+      if (r.status === 202 && j.job && typeof j.poll === 'string' && j.poll.startsWith(url + '/jobs/')) {
         const done = await C.followVoiceJob(j.poll, { signal, alive });
         // The box restarted and lost the job: send the take once more (a new job), never fail it for that.
         if (!done) { if (rejoined) throw Object.assign(new Error('voice_job_lost'), { status: 503 }); return C.transcribe(blob, { prompt, language, signal, alive, rejoined: true }); }

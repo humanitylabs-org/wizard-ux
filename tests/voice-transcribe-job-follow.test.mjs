@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { client } from './fixtures/outbox-client.mjs';
 
 // wizard-agent-service#935: an 18-minute orb take took ~4 minutes to transcribe and every try was cut (gateway at
 // 120 s, the box at 180 s, the outbox at 195 s). The box now runs it as a job: this page asks for one
@@ -64,14 +65,11 @@ test('a short take still answers in the one request', async () => {
 });
 
 test('outbox bounded(): alive() restarts the deadline, a stall still times out', async () => {
-  const src = readFileSync(new URL('../web/outbox.js', import.meta.url), 'utf8');
-  const start = src.indexOf('  async function bounded(fn, ms = 45000) {');
-  const end = src.indexOf('\n  }\n', start) + 4;
-  assert.ok(start > 0 && end > start, 'bounded() found in outbox.js');
-  class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }
-  const bounded = new Function('HttpError', `${src.slice(start, end)}; return bounded;`)(HttpError);
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  // 5 x 40 ms of work at a 60 ms deadline: finishes because each step reports progress.
-  assert.equal(await bounded(async (signal, alive) => { for (let i = 0; i < 5; i++) { await sleep(40); alive(); } return 'done'; }, 60), 'done');
-  await assert.rejects(bounded(async () => { await sleep(200); return 'late'; }, 60), /Request timed out/);
+  const outbox = client();
+  try {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    // 5 x 40 ms of work at a 60 ms deadline: finishes because each step reports progress.
+    assert.equal(await outbox.api.bounded(async (signal, alive) => { for (let i = 0; i < 5; i++) { await sleep(40); alive(); } return 'done'; }, 60), 'done');
+    await assert.rejects(outbox.api.bounded(async () => { await sleep(200); return 'late'; }, 60), /Request timed out/);
+  } finally { outbox.close(); }
 });

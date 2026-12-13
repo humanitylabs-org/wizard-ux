@@ -920,6 +920,12 @@
       "kind": "navigation",
       "note": "Not reached by qa-instant-ui-taps, qa-offline-popup or qa-search-archive-routed (panel, write, stream or other app is not opened). Refused and collected, never answered, if a flow reaches it."
     },
+    "/jobs": {
+      "status": "not-exercised",
+      "source": "web/core/config.js",
+      "kind": "read",
+      "note": "Not a path of its own: the suffix of a voice transcription job URL (<transcribe endpoint>/jobs/<id>, wizard-agent-service#935), followed only after a long take's 202. No proof flow records voice. Refused and collected, never answered, if a flow reaches it."
+    },
     "/wizard/voice/transcribe": {
       "status": "not-exercised",
       "source": "web/core/voice-status.js",
