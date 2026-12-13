@@ -23,7 +23,9 @@
     "wizard/context-chat-actions",
     "wizard/working-in-inbox",
     "wizard/cool-chat-icons",
-    "wizard/alert-labels"
+    "wizard/alert-labels",
+    "wizard/sent-running-count",
+    "wizard/first-time-tips"
   ],
   "defaults": [],
   "promotedDefaults": [],

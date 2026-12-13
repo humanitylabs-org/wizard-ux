@@ -1,6 +1,6 @@
 // wizard-ux issue 1955: the phone Apps tile's Favorites panel and the Recent step-through (the nine bubbles went with issue 2232)
 // (web/app-appspanel.js, on for everyone) run in node:vm against a fake page. Without the four-section bar (the desktop)
-// nothing opens, nothing steps and nothing is saved; on the phone the panel lists Favorites then Recent (four, not Favorites, × each),
+// nothing opens, nothing steps and nothing is saved; on the phone the panel lists Favorites then Recent (every remembered app, not Favorites, × each; issue 2878),
 // search puts the best match first, the × and Favorites are saved to ui-preferences (one item operation each), opening an app puts it back on
 // Recent, and a bar swipe steps one app and stops at the ends.
 import test from 'node:test';
@@ -20,7 +20,7 @@ test('no switch: up on the phone bar for everyone; without the four-section bar 
   }
 });
 
-test('Pinned then Recent: four recent apps that are not pinned, newest first; × takes one off on every device', () => {
+test('Pinned then Recent: every recent app that is not pinned, newest first (no limit of four, issue 2878); × takes one off on every device', () => {
   const h = harness({ favs: ['calendar', 'gone-app', 'music'] });
   assert.deepEqual(h.A.favorites(), ['calendar', 'music'], 'in the owner\'s order; an app not installed here is skipped');
   assert.deepEqual(h.A.recent(), ['notes', 'podcasts', 'maps', 'messenger']);
@@ -40,17 +40,17 @@ test('Pinned then Recent: four recent apps that are not pinned, newest first; ×
   h.q('');
   // A new owner: the empty line, then Recent.
   const n = harness(); n.api.appsPanelOpen();
-  assert.deepEqual(n.rows(), ['h:Pinned', 'empty:Pin apps to keep them here', 'h:Recent', 'x:notes', 'x:music', 'x:calendar', 'x:podcasts']);
+  assert.deepEqual(n.rows(), ['h:Pinned', 'empty:Pin apps to keep them here', 'h:Recent', 'x:notes', 'x:music', 'x:calendar', 'x:podcasts', 'x:maps']);
   // Picking an app closes the panel and opens it (back on Recent everywhere).
   n.click({ apopen: 'files' }); assert.equal(n.A.isOpen(), false); assert.deepEqual(n.opened, ['tap:files']);
 });
 
 test('the × and Favorites are box preferences; opening an app again puts it back on Recent', () => {
   const h = harness({ hidden: ['podcasts'] });
-  assert.deepEqual(h.A.recent(), ['notes', 'music', 'calendar', 'maps'], 'a removal from another device hides it here');
+  assert.deepEqual(h.A.recent(), ['notes', 'music', 'calendar', 'maps', 'messenger'], 'a removal from another device hides it here');
   h.ctx.window.WizCore.appsPanelOpened('podcasts');
   assert.deepEqual(h.puts.at(-1), { op: 'remove', key: 'appRecentHidden', item: 'podcasts' }, 'opened again: back on Recent on the box');
-  assert.deepEqual(h.A.recent(), ['notes', 'music', 'calendar', 'podcasts']);
+  assert.deepEqual(h.A.recent(), ['notes', 'music', 'calendar', 'podcasts', 'maps', 'messenger']);
   h.ctx.window.WizCore.appsPanelOpened('notes');
   assert.equal(h.puts.length, 1, 'opening an app that was never removed saves nothing');
 });
@@ -237,6 +237,25 @@ test('Messages tile icon row (issue 2860): a network without a usable mark keeps
   const body = h.panel.querySelector('[data-apbody]').innerHTML;
   assert.match(body, /<div class="ap-icons" role="group" aria-label="Networks">/, 'still one icon row');
   assert.match(body, /data-apmenu="net-1" title="Matrix" aria-label="Matrix"><span class="ap-mletter" aria-hidden="true">M<\/span>/);
+});
+test('Messages tile icon row (issue 2874): a mark whose own colour would vanish on the skin is drawn in its text colour', () => {
+  const IMG = 'data:image/svg+xml;base64,PHN2Zy8+';
+  const items = [{ id: 'net-0', label: 'X', group: 'Networks', icon: '', img: IMG, tint: '#000000', toggle: true, on: false, count: null },
+    { id: 'net-1', label: 'Slack', group: 'Networks', icon: '', img: IMG, tint: '#4a154b', toggle: true, on: false, count: null },
+    { id: 'net-2', label: 'WhatsApp', group: 'Networks', icon: '', img: IMG, tint: '#25d366', toggle: true, on: false, count: null },
+    { id: 'net-3', label: 'Pale', group: 'Networks', icon: '', img: IMG, tint: '#f4f4f4', toggle: true, on: false, count: null },
+    { id: 'net-4', label: 'Wizard', group: 'Networks', icon: '', img: IMG, toggle: true, on: false, count: null }];
+  const marks = scheme => {
+    const h = harness({ current: 'slot', front: 'messenger' });
+    if (scheme) h.ctx.getComputedStyle = () => ({ colorScheme: scheme });
+    h.ctx.window.WizAppServices = { menu: { of: id => id === 'messenger' ? { appId: id, name: 'Messenger', items, pick() {} } : null } };
+    assert.equal(h.A.openFor('slot', 'tap'), true);
+    const body = h.panel.querySelector('[data-apbody]').innerHTML;
+    return Object.fromEntries([...body.matchAll(/data-apmenu="(net-\d)"[^>]*>(<img|<span class="ap-mmono" aria-hidden="true" style="--ap-mask:url\(&quot;data:image\/svg\+xml;base64,PHN2Zy8\+&quot;\)">)/g)].map(m => [m[1], m[2] === '<img' ? 'own' : 'text']));
+  };
+  assert.deepEqual(marks('dark'), { 'net-0': 'text', 'net-1': 'text', 'net-2': 'own', 'net-3': 'own', 'net-4': 'own' }, 'dark skin: black X and dark-purple Slack in the text colour');
+  assert.deepEqual(marks('light'), { 'net-0': 'own', 'net-1': 'own', 'net-2': 'own', 'net-3': 'text', 'net-4': 'own' }, 'light skin: only the pale mark');
+  assert.deepEqual(marks(''), marks('dark'), 'no scheme said: dark, as the Appearance contract reads it');
 });
 test('Messages tile: holding it while the app\'s menu is up swaps to the app menu (the slot can still be swapped)', async () => {
   const h = harness({ current: 'slot', front: 'messenger' });

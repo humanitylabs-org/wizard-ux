@@ -170,7 +170,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     if (!topTabs.pillOn()) return '';
     // (Inbox and Sent, wizard-ux issue 2483: two tabs. The Archived list is under Sent: Sent stays lit there but is not the
     // selected tab, so a tap on it or a swipe back (core/thread-swipe-back.js: no selected pill = the feed's Back) is Sent.)
-    if (topTabs.ist?.()) { const run = topTabs.running(); const h = window.WizCore.pillBar.html({ items: PILLS_IST.map(([k, l]) => k === 'sent' ? [k, l, run] : [k, l]), cur: view === 'archived' ? 'sent' : view, label: 'AI Chats lists' });
+    if (topTabs.ist?.()) { const run = topTabs.countOn() ? topTabs.running() : 0; const h = window.WizCore.pillBar.html({ items: PILLS_IST.map(([k, l]) => k === 'sent' ? [k, l, run] : [k, l]), cur: view === 'archived' ? 'sent' : view, label: 'AI Chats lists' });
       return view === 'archived' ? h.replace('aria-selected="true"', 'aria-selected="false"') : h; }
     return window.WizCore.pillBar.html({ items: topTabs.two() ? PILLS_TWO.map(([k, l]) => [k, k === 'tags' ? tagsWord() : l]) : PILLS, cur: view, label: 'AI Chats lists' });
   };
@@ -181,6 +181,11 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   topTabs.running = () => {
     try { const st = LIVE.sentLog?.state?.(); if (!st?.ok || st.gone) return 0; return stGroups(st).filter(g => g.working).length; } catch (_) { return 0; }
   };
+  // Drawn only with its switch on (James, humanitylabs-org/wizard-ux#2824: off by default until his show-and-tell yes).
+  const SENT_COUNT = 'wizard/sent-running-count';
+  topTabs.countOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(SENT_COUNT); } catch (_) { return false; } };
+  // (the first-time tips' Sent tip waits for a running chat: core/first-run-touches.js reads the count here, badge or not)
+  window.WizCore.sentRunning = topTabs.running;
   /* Inbox and Sent (wizard-ux issue 2483, on for everyone since its switch wizard/inbox-sent-tabs went; the main AI
    * chats list wherever it draws the pill bar, the phone and the desktop alike, wizard-ux issue 2725, James: "Desktop and
    * mobile UXes should update together"): the pill bar holds two equal tabs, Inbox and Sent; a chat Inbox holds

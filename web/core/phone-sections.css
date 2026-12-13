@@ -490,17 +490,24 @@ html:root #appsPanel .ap-mn {
   color: color-mix(in srgb, black 88%, var(--amber)); background: var(--amber); font: 700 .6875rem/1 var(--wz-font-ui, var(--font, system-ui, sans-serif)); font-variant-numeric: tabular-nums;
 }
 /* An icon row (issue 2860, James: "make networks one row with just app icons, multiselect or unselect"): the items' own
- * marks side by side, scrolling sideways when they don't fit; an on one carries an accent ring, and while any is on the
- * others are dimmed. */
-html:root #appsPanel .ap-icons { display: flex; gap: 10px; padding: 4px 8px 8px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; scroll-padding-inline: 8px; }
-html:root #appsPanel .ap-icons::-webkit-scrollbar { display: none; }
+ * marks side by side; an on one carries an accent ring, and while any is on the others are dimmed. Issue 2874 (James:
+ * "it's too wide ... no indication that this would scroll horizontally ... wrapped to two rows ... the icons could be
+ * smaller"): the row wraps onto as many rows as it needs (no sideways scroll), 40 px tap cells spread evenly across the
+ * card (six to a row on a 360 px phone), each mark 26 px with no disc behind it; a mark that would vanish on the skin is
+ * drawn as a mask in the skin's text colour (.ap-mmono, app-appspanel.js apFaint). */
+html:root #appsPanel .ap-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 4px 0; padding: 2px 0 8px; justify-items: center; }
 html:root #appsPanel .ap-micon {
-  position: relative; flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer;
-  display: grid; place-items: center; transition: opacity .15s, filter .15s; -webkit-tap-highlight-color: transparent;
+  position: relative; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer;
+  display: grid; place-items: center; -webkit-tap-highlight-color: transparent;
 }
-html:root #appsPanel .ap-micon > img { width: 36px; height: 36px; border-radius: 50%; display: block; pointer-events: none; }
-html:root #appsPanel .ap-micon > .ap-mletter { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; background: var(--ap-hover); color: var(--wz-text, var(--ink)); }
-html:root #appsPanel .ap-micon.on { box-shadow: 0 0 0 2px var(--wz-accent, var(--violet-2)); }
-html:root #appsPanel .ap-micon.dim { opacity: .38; filter: grayscale(1); }
+html:root #appsPanel .ap-micon > img { width: 26px; height: 26px; display: block; pointer-events: none; }
+html:root #appsPanel .ap-micon > .ap-mmono {
+  width: 26px; height: 26px; display: block; pointer-events: none; background: var(--wz-text, var(--ink));
+  -webkit-mask: var(--ap-mask) center / contain no-repeat; mask: var(--ap-mask) center / contain no-repeat;
+}
+html:root #appsPanel .ap-micon > .ap-mletter { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: .75rem; font-weight: 600; background: var(--ap-hover); color: var(--wz-text, var(--ink)); }
+html:root #appsPanel .ap-micon.on { box-shadow: inset 0 0 0 2px var(--wz-accent, var(--violet-2)); }
+html:root #appsPanel .ap-micon > :not(.ap-mn) { transition: opacity .15s, filter .15s; }
+html:root #appsPanel .ap-micon.dim > :not(.ap-mn) { opacity: .38; filter: grayscale(1); }
 html:root #appsPanel .ap-micon:focus-visible { outline: 2px solid var(--wz-accent, var(--violet-2)); outline-offset: 2px; }
-html:root #appsPanel .ap-micon > .ap-mn { position: absolute; top: -2px; right: -4px; min-width: 18px; height: 16px; padding: 0 4px; font-size: .625rem; }
+html:root #appsPanel .ap-micon > .ap-mn { position: absolute; top: 0; right: 0; min-width: 16px; height: 15px; padding: 0 4px; font-size: .625rem; }
