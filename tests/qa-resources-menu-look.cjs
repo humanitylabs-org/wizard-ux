@@ -1,17 +1,15 @@
 'use strict';
-// humanitylabs-org/wizard-ux#2863 in a real browser: the Resources sheet looks like the AI chats folder menu (switch
-// wizard/resources-menu-look, off by default). Synthetic box only (no writes, no external hosts). For each skin
-// (Nebula and a light skin) at 320 px, 393 px (phone, touch) and desktop it opens Resources › AI accounts and checks, as
-// a person would see it:
-//   switch on:  the sheet is the menu's panel (opaque --wz-panel fill, 18 px corners, 1 px border); the visible ink of
-//               the back arrow, the "Resources" title and the refresh icon share one vertical centre (canvas-measured
-//               glyph ink against the real baseline, SVG path boxes); Devices · Health · AI accounts, each label's ink
-//               centred in its tab and all three on one line, the chosen one an accent pill; usage rows are unboxed with
-//               a hairline between rows; nothing clipped, values and reset lines all there, every target >= 40 px;
-//               normal, loading, unavailable, disconnected, long-account, zero and many-row states; Back (touch),
-//               tap outside, Escape, both refresh buttons and scrolling still work; Settings › AI usage keeps its rows.
-//   switch off: the sheet's markup and its usage rows' look are today's (QA_REF=<main web dir> compares with main).
-// Shots and report.json go to QA_OUT. QA_SWITCH=off runs the off checks only.
+// humanitylabs-org/wizard-ux#2863 in a real browser: the Resources sheet looks like the AI chats folder menu, on for
+// everyone. Synthetic box only (no writes, no external hosts). For each skin (Nebula and a light skin) at 320 px,
+// 393 px (phone, touch) and desktop it opens Resources › AI accounts and checks, as a person would see it:
+//   the sheet is the menu's panel (opaque --wz-panel fill, 18 px corners, 1 px border); the visible ink of
+//   the back arrow, the "Resources" title and the refresh icon share one vertical centre (canvas-measured
+//   glyph ink against the real baseline, SVG path boxes); Devices · Health · AI accounts, each label's ink
+//   centred in its tab and all three on one line, the chosen one an accent pill; usage rows are unboxed with
+//   a hairline between rows; nothing clipped, values and reset lines all there, every target >= 40 px;
+//   normal, loading, unavailable, disconnected, long-account, zero and many-row states; Back (touch),
+//   tap outside, Escape, both refresh buttons and scrolling still work; Settings › AI usage keeps its rows.
+// Shots and report.json go to QA_OUT.
 const assert = require('node:assert/strict');
 const pw = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
@@ -19,7 +17,6 @@ const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://resources-menu-2863.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), ref = process.env.QA_REF || '';
 const out = process.env.QA_OUT || path.join(repo, 'resources-menu-look-evidence');
-const SWITCH = 'wizard/resources-menu-look', modes = process.env.QA_SWITCH === 'off' ? ['off'] : ['off', 'on'];
 const SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(',');
 const SIZES = [{ name: '320', w: 320, h: 700, phone: true }, { name: '393', w: 393, h: 852, phone: true }, { name: 'desktop', w: 1280, h: 820, phone: false }]
   .concat(process.env.QA_SHOTS ? [{ name: '412', w: 412, h: 915, phone: true }] : []); // QA_SHOTS=1: also 412 px for the pitch's shots
@@ -60,22 +57,22 @@ const inkFn = () => {
   const browser = await pw.chromium.launch(), report = [], fails = [];
   const check = (ok, what, data) => { report.push({ ok: !!ok, what, ...(data ? { data } : {}) }); if (!ok) fails.push(what + ' ' + JSON.stringify(data || '')); };
   try {
-    for (const mode of modes) for (const skin of SKINS) for (const size of SIZES) {
-      const tag = `${mode}-${skin}-${size.name}`;
+    for (const skin of SKINS) for (const size of SIZES) {
+      const tag = `${skin}-${size.name}`;
       let state = 'normal', aiReads = 0;
       const context = await browser.newContext({ viewport: { width: size.w, height: size.h }, isMobile: size.phone, hasTouch: size.phone, serviceWorkers: 'block' });
       const errors = [];
       try {
         await context.routeWebSocket('**/*', w => w.close());
-        await context.addInitScript(({ skin, on, phone, SWITCH }) => {
+        await context.addInitScript(({ skin, phone }) => {
           if (window !== top) return;
           if (!sessionStorage.getItem('qa.seeded')) {
             sessionStorage.setItem('qa.seeded', '1');
             const shell = phone ? 'phone' : 'desktop';
-            for (const [k, v] of Object.entries({ 'wos.shell': shell, 'wux.shell': shell, 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.skin': skin,
-              'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: on ? { [SWITCH]: true } : {} }) })) localStorage.setItem(k, v);
+            for (const [k, v] of Object.entries({ 'wos.shell': shell, 'wux.shell': shell, 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.skin': skin }))
+              localStorage.setItem(k, v);
           }
-        }, { skin, on: mode === 'on', phone: size.phone, SWITCH });
+        }, { skin, phone: size.phone });
         const prefs = { migrations: { 'launcher-seed-v1': true, 'launcher.v1': true } };
         await context.route('**/*', async r => {
           const q = r.request(), u = new URL(q.url()), p = u.pathname;
@@ -105,7 +102,6 @@ const inkFn = () => {
         await page.addInitScript(inkFn);
         await page.goto(origin + prefix + (size.phone ? 'index.html?phone' : 'desktop.html'));
         await page.waitForFunction(() => window.WosResources && window.WosUsage && window.WosExperience && !window.WosExperience.state.busy);
-        if (mode === 'on') await page.waitForFunction(id => (document.documentElement.dataset.tweaks || '').split(' ').includes(id), SWITCH);
         await page.addStyleTag({ content: '#wosWelcome{display:none!important}' });
         await page.evaluate(() => window.WosResources.update(true)); await nap(900);
         // The desktop's Resources: the palette's Resources command (goHome, then a click on Home's readings, shown or not:
@@ -146,22 +142,18 @@ const inkFn = () => {
         check(look.tabs.map(t => t.text).join('|') === 'Devices|Health|AI accounts', `${tag}: three tabs, exact labels`, look.tabs.map(t => t.text));
         check(look.title.text === 'Resources', `${tag}: title`);
         check(look.rows.every(r => r.pct && r.reset && r.pctIn), `${tag}: every row has its percent (in the sheet) and reset line`, look.rows);
-        if (mode === 'on') {
-          check(look.menu, `${tag}: sheet carries the menu look`);
-          check(look.radius === '18px' && look.border === '1px', `${tag}: 18 px corners and a 1 px edge`, [look.radius, look.border]);
-          check(!/none/.test(look.bgImage) && !/rgba\([^)]*, 0\)$/.test(look.bgColor), `${tag}: opaque panel fill`, [look.bgImage, look.bgColor]);
-          check(spread <= 1, `${tag}: back, title and refresh ink on one centre (spread ${spread.toFixed(2)} px)`, hc);
-          check(tabSpread <= 0.5 && tabOff <= 1 && tabOffX <= 1.5, `${tag}: tab labels centred and on one line`, { tabSpread, tabOff, tabOffX });
-          check(look.tabs.filter(t => t.sel).length === 1 && look.tabs.find(t => t.sel).id === 'ai' && look.tabs.find(t => t.sel).bg !== look.tabs.find(t => !t.sel).bg, `${tag}: the chosen tab is a visible pill`, look.tabs.map(t => [t.sel, t.bg, t.color]));
-          check(look.tabs.every(t => !t.clip), `${tag}: no tab label clipped`);
-          check([look.back.box, look.refresh.box, ...look.tabs.map(t => t.box), look.usageRefresh].every(b => b && b.w >= 40 && b.h >= 40), `${tag}: targets >= 40 px`);
-          check(look.rows.length === 5 && look.rows.every(r => /rgba\(0, 0, 0, 0\)|transparent/.test(r.bg) && r.bw === '0px' && r.radius === '0px'), `${tag}: rows unboxed`, look.rows.map(r => [r.bg, r.bw, r.radius]));
-          check(look.rows[0].bt === '0px' && look.rows.slice(1).every(r => r.bt === '1px'), `${tag}: hairlines between rows only`, look.rows.map(r => r.bt));
-          check(look.rows.every(r => !r.overlap), `${tag}: names and percents never collide`);
-        } else {
-          check(!look.menu && !look.html.includes('<svg') && look.html.includes('>‹</button>') && look.html.includes('">AI accounts</button>') && !look.html.includes('<span>'), `${tag}: off draws today's sheet`, look.html);
-        }
-        // States (on and off alike: nothing goes missing).
+        check(look.menu, `${tag}: sheet carries the menu look`);
+        check(look.radius === '18px' && look.border === '1px', `${tag}: 18 px corners and a 1 px edge`, [look.radius, look.border]);
+        check(!/none/.test(look.bgImage) && !/rgba\([^)]*, 0\)$/.test(look.bgColor), `${tag}: opaque panel fill`, [look.bgImage, look.bgColor]);
+        check(spread <= 1, `${tag}: back, title and refresh ink on one centre (spread ${spread.toFixed(2)} px)`, hc);
+        check(tabSpread <= 0.5 && tabOff <= 1 && tabOffX <= 1.5, `${tag}: tab labels centred and on one line`, { tabSpread, tabOff, tabOffX });
+        check(look.tabs.filter(t => t.sel).length === 1 && look.tabs.find(t => t.sel).id === 'ai' && look.tabs.find(t => t.sel).bg !== look.tabs.find(t => !t.sel).bg, `${tag}: the chosen tab is a visible pill`, look.tabs.map(t => [t.sel, t.bg, t.color]));
+        check(look.tabs.every(t => !t.clip), `${tag}: no tab label clipped`);
+        check([look.back.box, look.refresh.box, ...look.tabs.map(t => t.box), look.usageRefresh].every(b => b && b.w >= 40 && b.h >= 40), `${tag}: targets >= 40 px`);
+        check(look.rows.length === 5 && look.rows.every(r => /rgba\(0, 0, 0, 0\)|transparent/.test(r.bg) && r.bw === '0px' && r.radius === '0px'), `${tag}: rows unboxed`, look.rows.map(r => [r.bg, r.bw, r.radius]));
+        check(look.rows[0].bt === '0px' && look.rows.slice(1).every(r => r.bt === '1px'), `${tag}: hairlines between rows only`, look.rows.map(r => r.bt));
+        check(look.rows.every(r => !r.overlap), `${tag}: names and percents never collide`);
+        // States: nothing goes missing.
         for (const s of ['long', 'many', 'zero', 'disconnected', 'unavailable', 'loading']) {
           state = s; await page.evaluate(() => { window.WosUsage.snap = null; window.WosUsage.error = ''; }); await page.evaluate(() => window.WosResources.back());
           if (s !== 'loading') { await page.evaluate(() => window.WosResources.update(true)); await nap(500); }
@@ -209,13 +201,8 @@ const inkFn = () => {
       } finally { await context.close(); }
     }
   } finally { await browser.close(); }
-  // Settings › AI usage rows identical with the switch off and on.
-  for (const skin of SKINS) {
-    const a = path.join(out, `off-${skin}-393-settings-row.json`), b = path.join(out, `on-${skin}-393-settings-row.json`);
-    if (fs.existsSync(a) && fs.existsSync(b)) check(fs.readFileSync(a, 'utf8') === fs.readFileSync(b, 'utf8'), `${skin}: Settings › AI usage rows unchanged by the switch`, [fs.readFileSync(a, 'utf8'), fs.readFileSync(b, 'utf8')]);
-  }
   fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1));
   for (const r of report) if (r.headerInkSpread !== undefined) console.log(JSON.stringify(r));
   if (fails.length) { console.log('FAIL\n' + fails.join('\n')); process.exit(1); }
-  console.log(`ok: ${report.filter(r => r.what).length} checks, Resources ${modes.join('/')} on ${SKINS.join(', ')} at ${SIZES.map(s => s.name).join(', ')}`);
+  console.log(`ok: ${report.filter(r => r.what).length} checks, Resources on ${SKINS.join(', ')} at ${SIZES.map(s => s.name).join(', ')}`);
 })().catch(e => { console.error(e); process.exit(1); });
