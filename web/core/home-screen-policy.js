@@ -24,8 +24,12 @@
    * index.html?app-session=<id>) lands in the full shell with that app open, through the shell's own ?open=<id> link
    * (core/deeplink.js; core/shell.js picks phone or desktop). The Android app hands it to its one Wizard task
    * (openAppInWizard: the open Wizard is reused, its page not reloaded); an Android app without that call (older than
-   * Phone 0.10.124) keeps the app's own window until it updates. */
-  function appsInWizard() { return true; }
+   * Phone 0.10.124) keeps the app's own window until it updates.
+   * The Mac is the exception (try-wizard#416): its Dock icon opens the app in its own Mac window (try-wizard#147), whose
+   * page says so with app-window=mac (WizardDockAppsRule.sessionURL); that window keeps the one-app page instead of
+   * handing it to the main Wizard. */
+  const macAppWindow = new URLSearchParams(location.search).get('app-window') === 'mac';
+  function appsInWizard() { return !macAppWindow; }
   function openInWizard(appId) {
     const n = window.WizardOSNative;
     if (n) {
