@@ -88,7 +88,7 @@ window.WizCore.liveParts.seen = function ({  }) {
   }
   // Why the last run failed (Agent Service wizard_last_run_error, wizard-ux#166): a known code plus the provider.
   // On for everyone (core/chat-models.js runError).
-  const RUN_ERROR_CODES = new Set(['provider_auth', 'provider_billing', 'provider_quota', 'network', 'unknown']);
+  const RUN_ERROR_CODES = new Set(['provider_auth', 'provider_billing', 'provider_quota', 'provider_refusal', 'network', 'unknown']);
   function runErrorOf(v) {
     if (!v || typeof v !== 'object' || !RUN_ERROR_CODES.has(v.code)) return null;
     const one = (x, n) => (typeof x === 'string' ? x : '').replace(/\s+/g, ' ').trim().slice(0, n);
