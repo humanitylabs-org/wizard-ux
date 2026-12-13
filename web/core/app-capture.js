@@ -1490,8 +1490,10 @@
     const s = active;
     if (!s || s.row.appId !== appId || s.discard || s.cancelPromise) return Promise.resolve(null);
     s.closeRequested = true;
-    // Starting or lent to the orb: the start/loan return path finishes it, without reopening the mic.
-    if (s.phase === 'starting' || s.borrow) { changed(); return Promise.resolve({ id: s.row.id, deferred: true }); }
+    // Starting or lent to the orb: the start/loan return path finishes it, without reopening the mic. A phone meeting
+    // that shares its running stream with the orb (teed, wizard-ux#2883) is still recording: it stops now, and the
+    // orb's take ends with it and is kept.
+    if (s.phase === 'starting' || (s.borrow && s.borrow.teed !== true)) { changed(); return Promise.resolve({ id: s.row.id, deferred: true }); }
     if (s.borrowWork) { // a loan is starting or ending: settle it first, then whichever path owns the boundary stops
       const work = s.borrowWork;
       return work.catch(() => {}).then(() => active === s && !s.borrow && !s.finishPromise ? finish(s) : null).then(() => ({ id: s.row.id, saved: true }));

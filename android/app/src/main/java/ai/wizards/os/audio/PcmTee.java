@@ -118,6 +118,7 @@ public final class PcmTee {
             this.file = file; this.encoder = encoder;
             encoder.start();
             thread = new Thread(this::run, "wizard-tee");
+            thread.setDaemon(true);
             thread.start();
         }
 
@@ -163,10 +164,15 @@ public final class PcmTee {
             stopping = true;
             detach(this);
             queue.offer(END);
-            try { thread.join(4000); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+            try {
+                thread.join(4000);
+                if (thread.isAlive()) { thread.interrupt(); thread.join(1000); }
+            } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+            // Never report a take closed while its encoder may still be writing the file.
+            if (thread.isAlive()) throw new IllegalStateException("voice take encoder did not finish");
             if (failure != null) throw new IllegalStateException(failure);
         }
-        public void release() { if (!stopping) stop(); }
+        public void release() { if (!stopping) stop(); else if (thread.isAlive()) thread.interrupt(); }
         public long samples() { return samples; }
 
         /** Called on the meeting's capture thread: the take is stopped on its own thread, never holding the meeting. */

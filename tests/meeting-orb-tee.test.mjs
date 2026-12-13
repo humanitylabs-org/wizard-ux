@@ -66,3 +66,18 @@ for (const teed of [true, false]) {
     assert.equal(s.row.meta.handoffs[0].pausedByHandoff, !teed);
   });
 }
+
+for (const teed of [true, false]) {
+  test(`closing Recorder during an orb take ${teed ? 'stops a meeting that kept recording at once' : 'waits for the take when the meeting is paused for it'}`, async () => {
+    const s = { row: { id: 'row-1', appId: 'mizel' }, phase: teed ? 'recording' : 'handoff', borrow: { id: 'orb-12345678', teed } };
+    const finished = [];
+    const ctx = run(between(src, '  function closeApp(appId) {', '  /* Shell reload'), {
+      active: s, appLoan: null, preparations: new Map(), validate() {}, discardPrepared() {}, changed() {},
+      finish: x => { finished.push(x); return Promise.resolve(); }
+    });
+    const out = await ctx.closeApp('mizel');
+    assert.equal(s.closeRequested, true);
+    assert.deepEqual(finished, teed ? [s] : []);
+    assert.deepEqual({ ...out }, teed ? { id: 'row-1', saved: true } : { id: 'row-1', deferred: true });
+  });
+}

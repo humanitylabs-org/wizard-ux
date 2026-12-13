@@ -21,7 +21,7 @@ public class PcmTeeTest {
     @Rule public TemporaryFolder tmp = new TemporaryFolder();
 
     /** Stands in for MediaCodec: one "frame" per block, its bytes are the block's sample count. */
-    private static final class Fake implements PcmTee.Encoder {
+    private static class Fake implements PcmTee.Encoder {
         final List<Integer> blocks = new ArrayList<>();
         volatile boolean started, eos, released;
         public void start() { started = true; }
@@ -111,5 +111,21 @@ public class PcmTeeTest {
         w.stop();
         PcmTee.sourceLost();
         assertFalse(lost.await(300, TimeUnit.MILLISECONDS));
+    }
+
+    /** An encoder that never finishes must not let the take be reported closed while it may still write. */
+    @Test public void aStuckEncoderIsAFailureNotAClosedTake() throws Exception {
+        CountDownLatch never = new CountDownLatch(1);
+        PcmTee.Encoder stuck = new Fake() {
+            @Override public void encode(short[] pcm, int n, long ptsUs, boolean end, PcmTee.Frames out) {
+                while (true) { try { never.await(); } catch (InterruptedException ignored) { /* keeps going, like a wedged codec */ } }
+            }
+        };
+        PcmTee.arm("orb-1");
+        PcmTee.Writer w = PcmTee.claim(tmp.newFile("t.aac"), stuck);
+        PcmTee.feed(block(1600, (short) 3), 1600);
+        Thread.sleep(300);
+        try { w.stop(); fail("a stuck encoder was reported as a closed take"); }
+        catch (IllegalStateException expected) { assertTrue(expected.getMessage().contains("did not finish")); }
     }
 }
