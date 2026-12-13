@@ -88,6 +88,47 @@ test('a second app becomes Apps and the first is the flip; a third closes the ol
   assert.deepEqual(h.P.sections(), { home: 'home', chats: 'dc', slot: 'dg', apps: 'dk', prev: 'dn' });
 });
 
+// wizard-ux issue 2855: pushing an app out of the two-app history is not the owner closing it. A recording app (a meeting,
+// also while its microphone is lent to the orb, or an app on a meeting's borrowed microphone) stays loaded; the next-oldest
+// app closes instead, and once the recording stops the next pick closes it like any other.
+// As goDesk does: the desk being shown is the one in front.
+const go = (h, id) => { const n = h.appVars.desks.findIndex(d => d.id === id); h.appVars.idx = n; h.appVars.idx = Math.max(0, h.api.sectionsArrange(h.appVars.desks[n])); };
+for (const [what, state] of [
+  ['recording', { active: true, recording: true, appId: 'notes', meetingId: 'mt_1', voiceBorrow: null, appLoan: null }],
+  ['lending its microphone to the orb', { active: true, recording: true, appId: 'notes', phase: 'handoff', voiceBorrow: { id: 'orb-1' }, appLoan: null }],
+  ["on a meeting's borrowed microphone", { active: false, recording: false, appId: null, appLoan: { id: 'app-1', appId: 'notes', meetingId: 'mt_1' } }],
+]) test(`a third app does not close an app that is ${what}; it closes once that stops`, () => {
+  const { W, desks } = strip(), h = harness({ W, desks, idx: 1 });
+  let st = state; h.ctx.window.WizAppCapture = { getState: () => st };
+  go(h, 'dn');
+  go(h, 'dm');
+  h.appVars.desks.push({ id: 'dk', wins: ['k'], focus: 'k' });
+  go(h, 'dk');
+  assert.deepEqual(h.calls.closeWin, [], 'Notes (recording) stays loaded');
+  assert.deepEqual(h.P.sections(), { home: 'home', chats: 'dc', slot: 'dg', apps: 'dk', prev: 'dm' }, 'Calendar and Music are the two apps');
+  assert.ok(h.order().includes('dn'), 'its desk is kept out of the way');
+  // A fourth app while Notes still records: Music, the next oldest, closes.
+  W.p = frame('p', 'notes2'); h.appVars.desks.push({ id: 'dp', wins: ['p'], focus: 'p' });
+  go(h, 'dp');
+  assert.deepEqual(h.calls.closeWin, ['m'], 'the next-oldest app closes instead');
+  // The recording stops: the next pick closes Notes like any other app.
+  st = { active: false, recording: false, appId: null, appLoan: null };
+  h.appVars.desks.push({ id: 'dm2', wins: ['m2'], focus: 'm2' }); W.m2 = frame('m2', 'music');
+  go(h, 'dm2');
+  assert.ok(h.calls.closeWin.includes('n'), 'Notes closes once it no longer records');
+  assert.deepEqual(h.P.sections(), { home: 'home', chats: 'dc', slot: 'dg', apps: 'dm2', prev: 'dp' });
+});
+
+test('a recording in another app does not keep the oldest app loaded', () => {
+  const { W, desks } = strip(), h = harness({ W, desks, idx: 1 });
+  h.ctx.window.WizAppCapture = { getState: () => ({ active: true, recording: true, appId: 'calendar', appLoan: null }) };
+  go(h, 'dn');
+  go(h, 'dm');
+  h.appVars.desks.push({ id: 'dk', wins: ['k'], focus: 'k' });
+  go(h, 'dk');
+  assert.deepEqual(h.calls.closeWin, ['n']);
+});
+
 test('one app: the flip says how to get a second', () => {
   const { W, desks } = strip(), h = harness({ W, desks, idx: 1 });
   h.api.sectionsArrange(desks.find(d => d.id === 'dn')); h.P.flip();

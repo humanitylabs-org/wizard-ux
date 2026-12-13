@@ -78,6 +78,15 @@ window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelH
   }
   const secCurrent = () => sectionOfDesk(secD()[appVars.idx]);
 
+  /* A desk whose app records (a meeting, a take, also while it lends its microphone to the orb) or has borrowed a
+   * meeting's microphone. Dropping it out of the two-app history is not the owner closing the app: closing its window
+   * would stop the recording ("closed means closed", core/app-services.js appsClosed), so it stays loaded. */
+  function secHoldsAudio(d) {
+    let st = null; try { st = window.WizAppCapture?.getState?.(); } catch (_) {}
+    const ids = new Set([st?.active || st?.recording ? st.appId : null, st?.appLoan?.appId].filter(Boolean));
+    return ids.size > 0 && d.wins.some(id => ids.has(secW()[id]?.appId));
+  }
+
   /* ---- keeping the strip in bar order ---- */
   var secBusy = false;
   // Called by goDesk (app-desks.js) with the desk it is about to show; returns that desk's index after arranging, or -1.
@@ -94,7 +103,13 @@ window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelH
       const live = new Set(secAppsDesks(s.chats, s.slot).map(d => d.id));
       secState.apps = secState.apps.filter(id => live.has(id));
       // Only the last two apps stay loaded: the third oldest closes (picking another app replaces the pinned one).
-      for (const id of secState.apps.splice(2)) { const d = secD().find(x => x.id === id); if (d && d !== to && secD()[appVars.idx] !== d) [...d.wins].forEach(w => closeWin(w, true)); }
+      // An app that is recording stays loaded as an extra desk until it stops (wizard-ux#2855).
+      const keep = [];
+      for (const id of secState.apps.splice(2)) {
+        const d = secD().find(x => x.id === id); if (!d || d === to || secD()[appVars.idx] === d) continue;
+        if (secHoldsAudio(d)) keep.push(id); else [...d.wins].forEach(w => closeWin(w, true));
+      }
+      secState.apps.push(...keep);
       secKeep(); s = secAll();
       const order = [], add = d => { if (!d || order.includes(d)) return; order.push(d); for (const x of secD()) if (!order.includes(x) && secParentOf(x) === d) add(x); };
       for (const name of secOrder()) add(s[name]);
