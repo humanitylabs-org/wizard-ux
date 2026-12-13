@@ -401,6 +401,7 @@
     openThread: id => { closeSettings(); openThread(id); },
     editUnsent: it => { closeSettings(); editUnsent(it); },
     openLink: (url, title) => { closeSettings(); return openAppLink(url, title); },
+    close: () => closeSettings(),   // Settings › Devices' Pair another phone, once its phone pane is beside the chat (wizard-ux#2825)
     openStore: id => { closeSettings(); newWin({ app: 'frame', appId: 'app-store', url: '/wizard-os-home/store/index.html' + (id ? '?app=' + encodeURIComponent(id) : '') }); },
     chatsChanged: id => { for (const w of Object.values(W)) if (w.app === 'chats' && !w.agent) { w.chatsProvider = id; CHATS.renderChats(w); const list = winEl(w.id)?.querySelector(`[data-chats="${w.id}::list"]`); if (list) CHATS.renderChatList(listWin(w.id), list); syncChatsPane(w.id); } save();
       try { globalThis.dispatchEvent(new CustomEvent('wos:chats-view')); } catch (_) {} }, // the AI apps sidebar follows (issue 1443)

@@ -25,7 +25,8 @@
     "wizard/cool-chat-icons",
     "wizard/alert-labels",
     "wizard/sent-running-count",
-    "wizard/first-time-tips"
+    "wizard/first-time-tips",
+    "wizard/devices-page"
   ],
   "defaults": [],
   "promotedDefaults": [],
