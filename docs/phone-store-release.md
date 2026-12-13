@@ -18,7 +18,7 @@ fails a pull request that bumps a native version without such a change.
 
 | Lane | Starts when | Where it is described |
 |---|---|---|
-| Android sideload + Google Play internal testing | a new `versionName` on main (`phone-release.yml`; its `play` job uploads the bundle once `WOS_PLAY_RELEASE=on`) | [phone-canonical-release.md](phone-canonical-release.md), "Google Play" |
+| Android sideload (published as the latest release for everyone at once, no tester prerelease) + Google Play internal testing | a new `versionName` on main (`phone-release.yml`; its `play` job uploads the bundle once `WOS_PLAY_RELEASE=on`) | [phone-canonical-release.md](phone-canonical-release.md), "Google Play" |
 | TestFlight, internal testers | a new `MARKETING_VERSION` on main (`ios-release.yml`, `fastlane ci_beta`, once `WOS_IOS_RELEASE=on`) | [ios/README.md](../ios/README.md), "From CI" |
 
 Their secrets live in the `play-release` and `ios-release` environments (main only), as those docs list.
