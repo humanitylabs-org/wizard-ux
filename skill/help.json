@@ -413,6 +413,10 @@
       "help": "Archive for now while work runs.",
       "where": "Settings › Try new features › Chat actions that fit the moment"
     },
+    "wizard/cool-chat-icons": {
+      "help": "Tag symbols, cool tints.",
+      "where": "Settings › Try new features › Cool glowing tag icons in AI chats"
+    },
     "wizard/working-in-inbox": {
       "help": "At its bottom.",
       "where": "Settings › Try new features › Working chats in Inbox"
@@ -632,8 +636,8 @@
     "Bigger text and Text size": "on for all.",
     "Summary or full reply": "opt-in now.",
     "Calm offline card": "on for all.",
-    "Now playing": "on for all: bars on a playing app's icon; tap pauses.",
-    "One-tap Snooze": "on for all: Snooze parks a chat at the bottom of its list.",
+    "Now playing": "on for all.",
+    "One-tap Snooze": "on for all.",
     "One app frame": "on for all.",
     "App Store in Apps menu": "on for all.",
     "Search Try new features": "on for all: a search field at the top of that page.",
