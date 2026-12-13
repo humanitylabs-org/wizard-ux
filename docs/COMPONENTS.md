@@ -33,7 +33,7 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Receive shares | `WizardApp.share.receive({accepts, targets, receive})/targets/check` (`docs/SHARE-SHEET.md`) |
 | Mic, camera, screen capture | `WizardApp.capture.start/settle/pending / ack`, `WizardApp.voiceInput.register` |
 | Duck Music; orb app button | `WizardApp.audio.duck(on)`; `.orb.claim/release` |
-| Tools, tabs, chat actions | `WizardApp.titlebar.set`/`.tabs.set`/`.menu.set` (bar tile menu, icon rows)/`.chat.setActions`; `WizAppServices.titlebar.render` |
+| Tools, tabs, chat actions | `WizardApp.titlebar.set`/`.tabs.set`/`.menu.set` (bar tile menu, wrapping icon rows, tint)/`.chat.setActions`; `WizAppServices.titlebar.render` |
 | Fingerprint app secret | `WizardApp.vault` (`VaultBridge`, `VaultSlots`); `WizAppServices` focus/legacy |
 | Offline replica, durable edits | `WizOffline.create` (`core/offline-kit.js`) |
 | Draft holds/keep (1.5s) | `WizardApp.update.hold` |
