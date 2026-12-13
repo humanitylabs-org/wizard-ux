@@ -57,7 +57,7 @@
     if (!origin && str(d.connect_url)) { try { origin = httpsOrigin(new URL(d.connect_url).searchParams.get('origin')); } catch (e) {} }
     if (!origin && str(d.address)) origin = httpsOrigin('https://' + d.address);
     const phones = (Array.isArray(d.phones) ? d.phones : []).filter(p => p && typeof p === 'object')
-      .map(p => ({ name: str(p.name) || 'Device', os: str(p.os), online: p.online === true }));
+      .map(p => ({ name: str(p.name) || 'Device', os: str(p.os), online: p.online === true, last_seen: str(p.last_seen) }));
     return {
       step: d.step,
       error: str(d.error) && d.error !== 'owner_not_recorded' ? d.error : '',
