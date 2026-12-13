@@ -14,7 +14,7 @@
   const ORIGIN = location.origin, VERSION = 1, overlays = [], handlers = [], themes = new Set(), updates = new Set();
   let service = null, transportReady = false, currentTheme = null, updateAvailable = null, rootWatcher = null, guarded = false, exitUntil = 0, requestId = 0;
   const requests = new Map(), companionMessages = new Set(), keepCallbacks = new Map();
-  let toolHandler = null, orbHandler = null, tabHandler = null;
+  let toolHandler = null, orbHandler = null, tabHandler = null, menuHandler = null;
   const guardPush = history.pushState.bind(history);
   let guardBase = null, standaloneIsRoot = null;
   let conversation = null, commandHandler = null;
@@ -1252,11 +1252,17 @@
   const boundaryHooks = () => ({ onNet: d => netNotice(d), onIdb: n => idbNotice(n), onBack: back, onHome: home, onTheme: applyTheme, onTool: boundaryTool, onUpdate: v => { updateAvailable = v; notify(updates, v); }, onRefresh: r => refreshNow(r), onShare: () => pullShares(),
     onCapture: d => boundaryCapture.notice(d), onReady: () => { boundaryCapture.hello(); if (boundaryStorage && window.WizBoundaryClient) boundaryStorage.ready(window.WizBoundaryClient); }, keys: () => keyList(document), press: key => keyPress(key) });
   // A title-bar tap under the boundary arrives through the boundary client, not as a wizard:app:tool message.
-  function boundaryTool(d) { if (typeof d?.id !== 'string' || tabTool(d)) return; if (!toolHandler) return; try { toolHandler({ id: d.id, value: typeof d.value === 'string' ? d.value : undefined }); } catch (err) { console.warn('WizardApp tool', err); } }
+  function boundaryTool(d) { if (typeof d?.id !== 'string' || tabTool(d) || menuTool(d)) return; if (!toolHandler) return; try { toolHandler({ id: d.id, value: typeof d.value === 'string' ? d.value : undefined }); } catch (err) { console.warn('WizardApp tool', err); } }
   // A tap on one of the app's tabs in Wizard's frame (wizard-ux issue 2544): the tool `--tab`, the tab's id as its value.
   function tabTool(d) {
     if (d.id !== '--tab') return false;
     if (tabHandler && typeof d.value === 'string') { try { tabHandler({ id: d.value }); } catch (err) { console.warn('WizardApp tab', err); } }
+    return true;
+  }
+  // A pick in the app's menu on Wizard's bar tile (wizard-ux issue 2854): the tool `--menu`, the item's id as its value.
+  function menuTool(d) {
+    if (d.id !== '--menu') return false;
+    if (menuHandler && typeof d.value === 'string') { try { menuHandler({ id: d.value }); } catch (err) { console.warn('WizardApp menu', err); } }
     return true;
   }
   /* The photo viewer and navigation under the boundary (WizardApp.media.view, WizardApp.nav.*): the shell can't be
@@ -1711,7 +1717,7 @@
     }
     if (d.type === 'wizard:appearance' && applyTheme(d.appearance)) parent.postMessage({ type: 'wizard:appearance:ack', version: VERSION, revision: currentTheme.revision }, ORIGIN);
     if (d.type === 'wizard:app:orb' && d.version === VERSION && orbHandler) { try { orbHandler(); } catch (err) { console.warn('WizardApp orb', err); } }
-    if (d.type === 'wizard:app:tool' && d.version === VERSION && typeof d.id === 'string' && tabTool(d)) return;
+    if (d.type === 'wizard:app:tool' && d.version === VERSION && typeof d.id === 'string' && (tabTool(d) || menuTool(d))) return;
     if (d.type === 'wizard:app:tool' && d.version === VERSION && toolHandler && typeof d.id === 'string') { try { toolHandler({ id: d.id, value: typeof d.value === 'string' ? d.value : undefined }); } catch (err) { console.warn('WizardApp tool', err); } }
     if (d.type === 'wizard:app:update' && d.version === VERSION) { updateAvailable = d.available; notify(updates, updateAvailable); }
     if (d.type === 'wizard:app:share' && d.version === VERSION) pullShares();
@@ -1978,6 +1984,12 @@
      * count?, on?, menu? }], onTab) resolves true while Wizard draws them in its one tab bar above the phone bar (the app
      * then hides its own); onTab({ id }) on a tap. null takes them away. An older Wizard resolves false. */
     tabs: Object.freeze({ set: (tabs, onTab) => { tabHandler = typeof onTab === 'function' ? onTab : null; return service?.tabs ? Promise.resolve(service.tabs.set(tabs)).then(v => v === true, () => false) : transportReady ? request('tabs.set', { tabs }).then(v => v === true, () => false) : Promise.resolve(false); } }),
+    /* The app's own menu on Wizard's bar tile (wizard-ux issue 2854, Wizard's switch wizard/messages-filters, off by
+     * default): set([{ id, label, group?, icon?, on?, count? }], onPick) hands Wizard the app's choices (up to 80; icon one
+     * of all, unread, label, network, priority, low, person, group, merged, settings); a tap on the tile that holds this
+     * app opens them, and onPick({ id }) runs on a pick. Send it again whenever the list or the chosen item changes.
+     * Resolves true while Wizard offers it; null takes it away. An older Wizard resolves false. */
+    menu: Object.freeze({ set: (items, onPick) => { menuHandler = typeof onPick === 'function' ? onPick : null; return service?.menu ? Promise.resolve().then(() => service.menu.set(items)).then(v => v === true, () => false) : transportReady ? request('menu.set', { items }).then(v => v === true, () => false) : Promise.resolve(false); } }),
     /* This app's quick actions on a new chat opened over it (wizard-ux issue 2629, on for everyone):
      * setActions([{ label, prompt }]), up to 4 in order; a tap sends the prompt as the owner's
      * first message in that chat. null or [] takes them away. Resolves true while Wizard draws them; an older Wizard

@@ -274,7 +274,39 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     if (!x || apMatch(x) === 'other') return '';
     return apHead('Get Messages') + `<div class="ap-list" role="list"><div class="ap-row ap-avail ap-offer" data-aprow="${esc(x.id)}"><span class="ap-open ap-still">${ico('span', 'ap-ic', { id: x.host, name: x.name })}<span class="ap-nm">${esc(x.name)}</span></span>${apGetBtn(x)}</div></div>`;
   }
+  /* The slot app's own menu (wizard-ux issue 2854, switch wizard/messages-filters, off by default; James, 13 Dec 2026:
+   * "put filters in that menu, instead of having it be an additional submenu. Similar to how with AI chats you can tap
+   * that main bottom icon"). A tap on the Messages tile while its app is in front opens what that app handed Wizard
+   * (WizardApp.menu.set, core/app-services.js: Messenger's All, Unread and Filter choices) in this same card, the way
+   * the AI chats tile opens its views; one tap picks and goes back to the app, which applies it and sends its list
+   * again. Holding the tile still opens the app menu below (another app for the slot), and the Apps tile is untouched.
+   * An app with no menu, or the switch off: the app menu, as before. */
+  function apAppMenu() {
+    const P = apBar(), id = P?.slotId?.() || '';
+    return id && P?.current?.() === 'slot' ? window.WizAppServices?.menu?.of?.(id) || null : null;
+  }
+  const AP_MI = {
+    all: '<path d="M4 13h4l2 3h4l2-3h4M5 13l2-8h10l2 8v6H5z"/>',
+    unread: '<path d="M20 12.5V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h8"/><circle cx="18.5" cy="6.5" r="2.5"/>',
+    label: '<path d="M3.5 12.6V5a1.5 1.5 0 0 1 1.5-1.5h7.6L20.5 11.4a1.5 1.5 0 0 1 0 2.1l-7 7a1.5 1.5 0 0 1-2.1 0Z"/><circle cx="8" cy="8" r="1.2"/>',
+    network: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.5 5.2 3.5 8.5s-1.1 6.1-3.5 8.5c-2.4-2.4-3.5-5.2-3.5-8.5s1.1-6.1 3.5-8.5Z"/>',
+    priority: '<path d="M5 9h14M5 15h9"/>',
+    low: '<path d="M12 5v14M6 13l6 6 6-6"/>',
+    person: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.4-5.5 7-5.5s6.2 1.9 7 5.5"/>',
+    group: '<circle cx="9" cy="8.5" r="3"/><path d="M3.5 19c.6-3 2.6-4.6 5.5-4.6s4.9 1.6 5.5 4.6M15.5 6a3 3 0 0 1 0 5.6M17 14.6c2 .5 3.2 2 3.5 4.4"/>',
+    merged: '<path d="M6 4v5a5 5 0 0 0 5 5h7M18 14l-3-3M18 14l-3 3M6 20v-5"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4 18 18M6 18l1.6-1.6M16.4 7.6 18 6"/>',
+  };
+  function apMenuHtml(m) {
+    const row = x => `<div class="ap-row${x.on ? ' ap-cur' : ''}"><button class="ap-open" type="button" role="menuitemradio" aria-checked="${x.on}" data-apmenu="${esc(x.id)}"${x.on ? ' aria-current="true"' : ''} aria-label="${esc(x.label)}${x.count ? `, ${x.count}` : ''}">`
+      + `<span class="ap-ic ap-mic" aria-hidden="true">${AP_MI[x.icon] ? apSvg(AP_MI[x.icon]) : esc([...x.label][0] || '')}</span><span class="ap-nm">${esc(x.label)}</span>${x.count ? `<b class="ap-mn" aria-hidden="true">${x.count > 99 ? '99+' : x.count}</b>` : ''}</button></div>`;
+    // One list per run of items in the same group, its name as the header (none for the first, ungrouped run).
+    const runs = [];
+    for (const x of m.items) { const last = runs[runs.length - 1]; if (last && last.group === x.group) last.items.push(x); else runs.push({ group: x.group, items: [x] }); }
+    return runs.map(r => (r.group ? apHead(esc(r.group)) : '') + `<div class="ap-list" role="group"${r.group ? ` aria-label="${esc(r.group)}"` : ''}>${r.items.map(row).join('')}</div>`).join('');
+  }
   function apHtml() {
+    if (apState.view === 'menu') { const m = apAppMenu(); return m ? apMenuHtml(m) : ''; }
     const q = apQ.value.trim();
     if (q) {
       const hits = apMatches(q).filter(apFits);
@@ -307,7 +339,7 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
   }
   // The fixed bottom row (issue 2631): not while editing Pinned or pinning apps.
   function apFootHtml() {
-    if (apState.edit || apState.add) return '';
+    if (apState.edit || apState.add || apState.view === 'menu') return '';
     const st = APP['app-store'] && apFits(APP['app-store']) ? '<button class="ap-storeb" type="button" data-apstore>App Store</button>' : '';
     return `<button class="ap-viewall" type="button" data-apall${apState.view === 'all' ? ' aria-current="page"' : ''}>View all apps</button>${st}`;
   }
@@ -331,13 +363,17 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     if (!apReady || !apOn()) return false;
     if (apState.open && apState.target !== target) apClose();
     apPlace(true);
-    apState = { ...apState, open: true, view: 'home', edit: false, add: false, target, hold: how === 'hold', cur: apHolds(target) };
+    // (a tap, not a hold: the hold keeps picking another app for the slot, issue 2854)
+    const menu = target === 'slot' && how !== 'hold' ? apAppMenu() : null;
+    apState = { ...apState, open: true, view: menu ? 'menu' : 'home', edit: false, add: false, target, hold: how === 'hold', cur: apHolds(target) };
     apEl.dataset.target = target;
+    apEl.setAttribute('aria-label', menu ? menu.name : 'Apps');
     apBar()?.menu?.(target, true);
     apStoreLoad(false); // the Messenger slot's Get offer, read ahead
     // Hold cards within thumb reach (wizard-ux issue 2630, on for everyone on the phone): the phone's card opens on
     // its end, Recent, right above the slot the thumb is on, also when Pinned and Recent are taller than the card.
-    apQ.value = ''; apEl.hidden = false; apScrim.hidden = false; apPaint(); apBody.scrollTop = window.WizCore.phoneBar?.thumb?.() ? apBody.scrollHeight : 0;
+    apQ.value = ''; apEl.hidden = false; apScrim.hidden = false; apPaint(); apBody.scrollTop = !menu && window.WizCore.phoneBar?.thumb?.() ? apBody.scrollHeight : 0;
+    if (menu) apBody.querySelector('.ap-cur')?.scrollIntoView?.({ block: 'nearest' }); // (the app's menu: from its top, the chosen one in view)
     device.classList.add('ap-panel-up'); apPoint();
     requestAnimationFrame(() => { apEl.classList.add('open'); apScrim.classList.add('open'); });
     vib(6); return true;
@@ -372,6 +408,7 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     const t = e.target.closest?.('button,[data-apdrag]'); if (!t) return;
     if (Date.now() - apLongAt < 600) return; // the long-press menu just opened from this finger
     const d = t.dataset;
+    if (d.apmenu) { const m = apAppMenu(); apClose(); vib(6); m?.pick(d.apmenu); return; } // the app applies it (issue 2854)
     if ('apstore' in d) { apPick('app-store'); return; }
     if ('apall' in d) { apState.view = 'all'; apState.add = false; apState.edit = false; apQ.value = ''; apPaint(); apBody.scrollTop = 0; return; } // (the bottom row stays up while searching)
     if ('apback' in d) { apState.view = 'home'; apState.add = false; apPaint(); return; }
@@ -458,7 +495,7 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
   function apHold(e, target = 'apps') {
     clearTimeout(apHoldT); apHoldT = 0;
     if (!apReady || !apOn()) return;
-    apHoldT = setTimeout(() => { apHoldT = 0; if (apState.open && apState.target === target) { apState.hold = true; vib(14); } else apOpen(target, 'hold'); }, 350);
+    apHoldT = setTimeout(() => { apHoldT = 0; if (apState.open && apState.target === target && apState.view !== 'menu') { apState.hold = true; vib(14); } else apOpen(target, 'hold'); }, 350); // (the app's own menu up: a hold swaps to the app menu, issue 2854)
     apHoldFrom = { x: e.clientX, y: e.clientY };
   }
   // The held menu's control under the finger (a row, All apps, a header button), or null.
@@ -508,7 +545,10 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
   /* ---- staying in step ---- */
   addEventListener('wizard:apps', () => apPaint());
   addEventListener('wos:prefs', () => apPaint());
-  new MutationObserver(() => { if (!apOn()) apClose(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-shell'] });
+  // The slot app's menu changed (its list, the chosen one) or went (switch off, the app gone): repaint or close.
+  const apMenuGone = () => apState.open && apState.view === 'menu' && !apAppMenu();
+  addEventListener('wizard:app-menu', () => { if (apMenuGone()) apClose(); else if (apState.open && apState.view === 'menu') apPaint(); });
+  new MutationObserver(() => { if (!apOn() || apMenuGone()) apClose(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-shell', 'data-tweaks'] });
   apReady = true;
   // Read-only view for tests and QA.
   window.WizCore.appsPanel = Object.freeze({ on: apOn, isOpen: () => apState.open, view: () => ({ ...apState }), target: () => apState.target, openFor: (target, how) => apOpen(target, how), favorites: apFavs, moveFav: (id, before) => { apMoveFav(id, before); apPaint(); }, recent: apRecent, stepList: apStepList, front: apFront, open: apOpen, close: apClose, step: apStep, stepping: apStepping });

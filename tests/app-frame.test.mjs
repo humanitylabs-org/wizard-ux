@@ -25,20 +25,20 @@ class El {
   querySelector(sel) { const m = /^:scope > \.([\w-]+)$/.exec(sel); return m ? this.children.find(c => c.className.split(' ').includes(m[1])) || null : null; }
   matches() { return false; } closest(sel) { return sel === '.win' ? this.win : null; } getClientRects() { return [1]; } get offsetHeight() { return 30; }
 }
-function fixture({ shell = 'phone', standalone = false } = {}) {
+function fixture({ shell = 'phone', standalone = false, tweaks = 'wizard/other' } = {}) {
   const location = new URL('https://wizard.example/wizard-os-home/'), posted = [], menus = [], events = [];
   const win = new El('article'), bar = new El('header'); bar.className = 'wbar'; win.append(bar); if (standalone) win.id = 'singleApp';
   const child = { location: new URL('/messenger/', location), document: {}, addEventListener() {}, postMessage: m => posted.push(m) };
   const frame = { tagName: 'IFRAME', src: child.location.href, isConnected: true, contentWindow: child, hasAttribute: () => false, own: false, toggleAttribute(k, v) { if (k === 'data-app-head') this.own = !!v; }, addEventListener() {}, removeEventListener() {}, closest: s => s === '.win' ? win : null };
   const app = { id: 'messenger', name: 'Messenger', kind: 'wizard', url: '/messenger/' };
-  const root = { dataset: { shell, tweaks: ['wizard/other'].filter(Boolean).join(' ') }, hasAttribute: k => standalone && k === 'data-app-session' };
+  const root = { dataset: { shell, tweaks }, hasAttribute: k => standalone && k === 'data-app-session' };
   const window = { WizCore: { apps: () => ({ APPS: [app] }), workspaceNav: { setCount() {} } }, dispatchEvent(e) { events.push(e); }, WosContextMenu: { open: o => menus.push(o) } };
   const watchers = [];
   class MutationObserver { constructor(fn) { this.fn = fn; } observe(el) { if (el === root) watchers.push(this.fn); } disconnect() {} }
   vm.runInNewContext(source, { window, location, URL, MutationObserver, CSS: { escape: s => s }, addEventListener() {}, setInterval() {}, setTimeout, clearTimeout, document: { hidden: false, readyState: 'loading', documentElement: root, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [], createElement: t => new El(t) }, CustomEvent: class { constructor(type) { this.type = type; } }, navigator: {}, JSON });
   window.WizAppServices.attach(frame, { appId: app.id, path: app.url, isVisible: () => true });
   const service = window.WizAppServices.connect(child, {});
-  return { win, bar, posted, menus, service, frame, events, window, child };
+  return { win, bar, posted, menus, service, frame, events, window, child, root };
 }
 const box = f => f.bar.children.find(c => c.className === 'wtools');
 const slotOf = b => Object.fromEntries(b.children.filter(c => !c.hidden).map(c => [c.dataset.tool, c.dataset.slot || '']));
@@ -121,4 +121,38 @@ test('every glyph the frame draws has Agents\' ink box and line, and New message
 test('standalone: tabs go to Agents\' tab bar, as in a window', () => {
   const f = fixture({ standalone: true }); assert.equal(f.service.tabs.set(TABS), true);
   assert.ok(f.win.children.some(c => c.className === 'ch-pdock wapp-tabs'));
+});
+
+/* The app's own menu on the bar tile (wizard-ux issue 2854, switch wizard/messages-filters, off by default): the app
+ * hands its choices to the shell, the shell gives them to the bar's menu only while the switch is on, and a pick goes
+ * back as the tool `--menu` with the item's id. */
+const MENU = [{ id: 'all', label: 'All', icon: 'all', on: true }, { id: 'unread', label: 'Unread', icon: 'unread', count: 4 },
+  { id: 'label-0', label: 'Family\u0007 and   friends', icon: 'label', group: 'Labels', count: 0 }, { id: 'net-0', label: 'WhatsApp', icon: 'rocket', group: 'Networks' }];
+test('app menu, switch off: kept but never offered, so the tile keeps its app menu', () => {
+  const f = fixture();
+  assert.equal(f.service.menu.set(MENU), false);
+  assert.equal(f.window.WizAppServices.menu.of('messenger'), null);
+});
+test('app menu, switch on: offered for the app in front, cleaned, and a pick goes back as --menu', () => {
+  const f = fixture({ tweaks: 'wizard/other wizard/messages-filters' });
+  assert.equal(f.service.menu.set(MENU), true);
+  assert.ok(f.events.some(e => e.type === 'wizard:app-menu'), 'the bar menu hears of it');
+  const m = f.window.WizAppServices.menu.of('messenger');
+  assert.equal(m.name, 'Messenger');
+  assert.deepEqual(JSON.parse(JSON.stringify(m.items)), [
+    { id: 'all', label: 'All', group: '', icon: 'all', on: true, count: null },
+    { id: 'unread', label: 'Unread', group: '', icon: 'unread', on: false, count: 4 },
+    { id: 'label-0', label: 'Family and friends', group: 'Labels', icon: 'label', on: false, count: null },
+    { id: 'net-0', label: 'WhatsApp', group: 'Networks', icon: '', on: false, count: null }, // (an unknown icon: none)
+  ]);
+  assert.equal(f.window.WizAppServices.menu.of('notes'), null, 'another app: none');
+  assert.equal(m.pick('unread'), true);
+  assert.deepEqual({ ...f.posted.at(-1) }, { type: 'wizard:app:tool', version: f.posted.at(-1).version, id: '--menu', value: 'unread' });
+  assert.equal(m.pick('nope'), false, 'only an item the app listed');
+  f.root.dataset.tweaks = 'wizard/other'; assert.equal(f.window.WizAppServices.menu.of('messenger'), null, 'switched off: gone at once');
+  f.root.dataset.tweaks = 'wizard/messages-filters'; assert.equal(f.service.menu.set(null), true); assert.equal(f.window.WizAppServices.menu.of('messenger'), null, 'null takes it away');
+  assert.throws(() => f.service.menu.set([{ id: 'bad id', label: 'x' }]));
+  assert.throws(() => f.service.menu.set([{ id: 'a', label: 'x' }, { id: 'a', label: 'y' }]));
+  assert.throws(() => f.service.menu.set(Array.from({ length: 81 }, (_, i) => ({ id: 'i' + i, label: 'x' }))));
+  assert.throws(() => f.service.titlebar.set([{ id: '--menu', kind: 'button', icon: 'search', label: 'x' }]), 'the menu\'s reserved id');
 });

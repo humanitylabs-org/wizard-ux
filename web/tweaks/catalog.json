@@ -22,7 +22,8 @@
     "wizard/build-install-action",
     "wizard/context-chat-actions",
     "wizard/working-in-inbox",
-    "wizard/cool-chat-icons"
+    "wizard/cool-chat-icons",
+    "wizard/messages-filters"
   ],
   "defaults": [],
   "promotedDefaults": [],

@@ -181,6 +181,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Cool glowing tag icons in AI chats**: Tag symbols, cool tints.
 - **Ignored offers stop asking**: Ignored offers lapse.
 - **Install button on apps your agent builds**: Install on build replies.
+- **Messages tile opens the app's filters**: Tap it: app filters.
 - **Notifications like a Mac**: macOS cards top right; iOS banners.
 - **Wizard switcher always at top left**: Phone.
 - **Working chats in Inbox**: At its bottom.
@@ -208,7 +209,7 @@ No longer switches (owners and old chats may still name them):
 - **One-tap Snooze**: on for all.
 - **One app frame**: on for all.
 - **App Store in Apps menu**: on for all.
-- **Search Try new features**: on for all: a search field at the top of that page.
+- **Search Try new features**: on for all: a search field on top.
 - **Alerts as equal cards**: on for all.
 - **Big phone bar icons**: on for all.
 - **Smaller phone bar icons**: on for all.

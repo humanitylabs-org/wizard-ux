@@ -1,0 +1,16 @@
+/* Messages tile opens the app's filters (humanitylabs-org/wizard-ux#2854, switch wizard/messages-filters, off by
+ * default). app-appspanel.js draws the slot app's own menu (WizardApp.menu, core/app-services.js) in the bar's app menu
+ * card as data-view="menu": no Search apps field and no bottom row there, and each item's icon in the same 24 px tile as
+ * the AI chats menu's views (core/phone-sections.css #chatsSwitch .cs-api), its unread count as that menu's Inbox
+ * count. On the phone and in the desktop's phone bar (.pb-layer). */
+html[data-tweaks~="wizard/messages-filters"] #appsPanel[data-view="menu"] > .ap-top { display: none; }
+html[data-tweaks~="wizard/messages-filters"] #appsPanel[data-view="menu"] > .ap-body { padding-top: 6px; }
+html[data-tweaks~="wizard/messages-filters"] #appsPanel .ap-mic {
+  flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 7px; box-sizing: border-box; font-size: .8125rem; line-height: 1;
+  background: color-mix(in srgb, var(--wz-text, var(--ink)) 8%, var(--wz-panel, var(--bg))); border: 1px solid var(--wz-border, var(--line-2)); color: var(--wz-text-secondary, var(--ink-2));
+}
+html[data-tweaks~="wizard/messages-filters"] #appsPanel .ap-mic svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+html[data-tweaks~="wizard/messages-filters"] #appsPanel .ap-mn {
+  flex: none; min-width: 20px; height: 18px; padding: 0 5px; margin-left: auto; box-sizing: border-box; border-radius: 9px; display: grid; place-items: center;
+  color: color-mix(in srgb, black 88%, var(--amber)); background: var(--amber); font: 700 .6875rem/1 var(--wz-font-ui, var(--font, system-ui, sans-serif)); font-variant-numeric: tabular-nums;
+}

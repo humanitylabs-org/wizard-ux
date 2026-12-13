@@ -166,3 +166,42 @@ test('long-press a row: Add to home screen first, then Pin or Unpin, in every li
   // No home-screen module on this page (an old shell part): the Pin menu still opens.
   delete h.ctx.window.WizHomeScreenApps; assert.deepEqual(m.labels(m.press('files')), ['Pin']);
 });
+
+/* The Messages tile's tap with the slot app's own menu (wizard-ux issue 2854, switch wizard/messages-filters, off by
+ * default): core/app-services.js menu.of gives the menu only while the switch is on (tests/app-frame.test.mjs), so
+ * here it stands in for that answer. */
+test('Messages tile: a tap with the slot app in front opens its menu in this card; a pick goes back to the app; a hold still picks apps', () => {
+  const picks = [], items = [{ id: 'all', label: 'All', group: '', icon: 'all', on: false, count: null }, { id: 'unread', label: 'Unread', group: '', icon: 'unread', on: true, count: 3 },
+    { id: 'label-0', label: 'Family', group: 'Labels', icon: 'label', on: false, count: null }];
+  let offered = true;
+  const h = harness({ current: 'slot', front: 'messenger' });
+  h.ctx.window.WizAppServices = { menu: { of: id => offered && id === 'messenger' ? { appId: id, name: 'Messenger', items, pick: x => picks.push(x) } : null } };
+  assert.equal(h.A.openFor('slot', 'tap'), true);
+  assert.equal(h.A.view().view, 'menu');
+  const body = h.panel.querySelector('[data-apbody]').innerHTML;
+  assert.deepEqual([...body.matchAll(/data-apmenu="([^"]+)"/g)].map(m => m[1]), ['all', 'unread', 'label-0']);
+  assert.match(body, /<div class="ap-row ap-cur"><button[^>]*data-apmenu="unread"/, 'the chosen one is marked');
+  assert.match(body, /class="ap-ht">Labels</, 'a group gets its header');
+  assert.match(body, /class="ap-mn"[^>]*>3</, 'its count');
+  assert.equal(h.panel.querySelector('[data-apfoot]').hidden, true, 'no View all apps row');
+  assert.equal(h.panel.attrs['aria-label'], 'Messenger');
+  h.click({ apmenu: 'label-0' });
+  assert.deepEqual(picks, ['label-0']); assert.equal(h.A.isOpen(), false, 'one tap picks and closes');
+  assert.equal(h.A.openFor('slot', 'hold'), true); assert.equal(h.A.view().view, 'home', 'a hold: the app menu, to swap the slot');
+  h.A.close();
+  assert.equal(h.A.openFor('apps', 'tap'), true); assert.equal(h.A.view().view, 'home', 'the Apps tile is untouched'); h.A.close();
+  offered = false;
+  assert.equal(h.A.openFor('slot', 'tap'), true); assert.equal(h.A.view().view, 'home', 'no menu (switch off, or an app without one): the app menu as before');
+  h.A.close();
+  const away = harness({ current: 'apps', front: 'notes' }); offered = true;
+  away.ctx.window.WizAppServices = h.ctx.window.WizAppServices;
+  assert.equal(away.A.openFor('slot', 'tap'), true); assert.equal(away.A.view().view, 'home', 'the slot app not in front: the app menu');
+});
+test('Messages tile: holding it while the app\'s menu is up swaps to the app menu (the slot can still be swapped)', async () => {
+  const h = harness({ current: 'slot', front: 'messenger' });
+  h.ctx.window.WizAppServices = { menu: { of: id => id === 'messenger' ? { appId: id, name: 'Messenger', items: [{ id: 'all', label: 'All', group: '', icon: 'all', on: true, count: null }], pick() {} } : null } };
+  assert.equal(h.A.openFor('slot', 'tap'), true); assert.equal(h.A.view().view, 'menu');
+  h.api.appsPanelHold({ clientX: 10, clientY: 10 }, 'slot');
+  await new Promise(r => setTimeout(r, 400));
+  assert.equal(h.A.isOpen(), true); assert.equal(h.A.view().view, 'home'); assert.equal(h.A.view().hold, true, 'held: letting go on an app picks it');
+});
