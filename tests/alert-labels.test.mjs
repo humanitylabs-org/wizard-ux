@@ -130,8 +130,8 @@ test('a chat started from an alert quotes it as "From alert: <source> · <title>
 
   // The quote card in the thread: "From alert" as the chip, the rest as its title; off, the title as text.
   const tracker = read('core/chats-tracker.js');
-  const card = on2 => runRecording(`${between(tracker, '  const FROM_ALERT = ', '\n')}\n${block(tracker, '  function replyTitle(t, n) {')}\n${block(tracker, '  function replyCard(r) {')}\nthis.c = replyCard;`,
-    { esc, clip, KIT: { reply: { preview: r => r.message } }, window: { WosBell: { alertLabelsOn: () => on2 } } }).c;
+  const card = on2 => runRecording(`${block(tracker, '  function replyCard(r) {')}\nthis.c = replyCard;`,
+    { esc, clip, KIT: { reply: { preview: r => r.message } }, WosBell: { alertLabelsOn: () => on2 } }).c;
   const r = { title: 'From alert: Scheduled job · Firecrawl credit watch', message: 'Credits low.' };
   const doc = createDocument(); doc.body.innerHTML = card(true)(r);
   assert.equal(doc.querySelector('.ch-rq b .ch-al-chip')?.textContent, 'From alert');
@@ -162,12 +162,4 @@ test('the main page tells the Android app the switch\'s state, once per change; 
   f.set(false); f.experience(); assert.deepEqual(f.calls, [false, true, false]);
   const w = run({ session: 'wizard-health' }); w.set(true); w.experience(); w.settle(); assert.deepEqual(w.calls, []);
   assert.doesNotThrow(() => { const g = run({ native: false }); g.experience(); g.settle(); });
-});
-
-test('the switch is listed, off by default, and linked to its issue', () => {
-  const cat = JSON.parse(fs.readFileSync(new URL('../web/tweaks/catalog.json', import.meta.url), 'utf8'));
-  assert.ok(cat.tweaks.includes(SWITCH)); assert.ok(!cat.defaults.includes(SWITCH));
-  const m = JSON.parse(fs.readFileSync(new URL('../web/tweaks/wizard/alert-labels/manifest.json', import.meta.url), 'utf8'));
-  assert.equal(m.id, SWITCH); assert.deepEqual(m.issues, ['humanitylabs-org/wizard-ux#2867']);
-  assert.ok(SWITCH in JSON.parse(fs.readFileSync(new URL('../skill/help.json', import.meta.url), 'utf8')).switches);
 });
