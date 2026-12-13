@@ -150,3 +150,7 @@ Phone bar (moved from COMPONENTS.md): short names (`WizCore.tightName`, wizard-u
 Plumbing (moved from COMPONENTS.md): `WizBrowserBoundary` (keys/layout/wz-keys/svc/skin/link/own-tab/same-origin/orb).
 
 Downloads (moved from COMPONENTS.md): Android; inert without `wizardDownloadsPort`; Settings → Phone → Downloads; native `downloads/*.java` (docs/android-downloads-port.md).
+
+Poll clock (moved from COMPONENTS.md): `WosPoll` (`poll-clock.js`: hidden gate, shared beat, change number).
+
+App menu on the bar tile (wizard-ux#2854, switch wizard/messages-filters, off by default): `WizardApp.menu.set([{ id, label, group?, icon?, on?, count? }], onPick)` hands the shell an app's choices; `WizAppServices.menu.of(appId)` gives them to the bar's app menu card (app-appspanel.js) for the slot app in front while the switch is on; a pick goes back as the tool `--menu` (same channel as tabs' `--tab`).

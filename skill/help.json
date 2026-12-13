@@ -417,6 +417,10 @@
       "help": "Tag symbols, cool tints.",
       "where": "Settings › Try new features › Cool glowing tag icons in AI chats"
     },
+    "wizard/messages-filters": {
+      "help": "Tap it: app filters.",
+      "where": "Settings › Try new features › Messages tile opens the app's filters"
+    },
     "wizard/working-in-inbox": {
       "help": "At its bottom.",
       "where": "Settings › Try new features › Working chats in Inbox"
@@ -640,7 +644,7 @@
     "One-tap Snooze": "on for all.",
     "One app frame": "on for all.",
     "App Store in Apps menu": "on for all.",
-    "Search Try new features": "on for all: a search field at the top of that page.",
+    "Search Try new features": "on for all: a search field on top.",
     "Alerts as equal cards": "on for all.",
     "Big phone bar icons": "on for all.",
     "Smaller phone bar icons": "on for all.",

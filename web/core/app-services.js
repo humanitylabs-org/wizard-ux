@@ -4,7 +4,7 @@
   'use strict';
   if (window.WizAppServices) return;
   const VERSION = 1, ORIGIN = location.origin, frames = new Map();
-  const OPS = new Set(['ready', 'share.text', 'share.file', 'share.wizard', 'voice.transcribe', 'lookup.explain', 'share.receive', 'share.targets', 'share.pending', 'share.ack', 'capture.pending', 'capture.ack', 'update.hold', 'update.release', 'badge.set', 'titlebar.set', 'tabs.set', 'chat.actions', 'orb.set', 'audio.duck', 'identity.info', 'identity.sign', 'identity.nip44_encrypt', 'identity.nip44_decrypt', 'shell.openCompanion', 'shell.closeCompanion', 'shell.postCompanion', 'shell.focusApp']);
+  const OPS = new Set(['ready', 'share.text', 'share.file', 'share.wizard', 'voice.transcribe', 'lookup.explain', 'share.receive', 'share.targets', 'share.pending', 'share.ack', 'capture.pending', 'capture.ack', 'update.hold', 'update.release', 'badge.set', 'titlebar.set', 'tabs.set', 'menu.set', 'chat.actions', 'orb.set', 'audio.duck', 'identity.info', 'identity.sign', 'identity.nip44_encrypt', 'identity.nip44_decrypt', 'shell.openCompanion', 'shell.closeCompanion', 'shell.postCompanion', 'shell.focusApp']);
   let registry, available = null, serial = 0, rootArm = null;
   // Share receiving (docs/SHARE-SHEET.md): the share sheet hands its per-app ops here once, at shell load, before
   // any app frame exists; they are never on a global, so a frame reaches only its own app id's items.
@@ -137,7 +137,7 @@
   const live = (st, doc) => valid(st, doc) || boundaryLive(st);
   function from(source) { return [...frames.values()].find(st => st.frame.contentWindow === source); }
   const changed = () => window.dispatchEvent(new CustomEvent('wizard:app-holds'));
-  function reset(st) { window.WizBackgroundAudio?.duck?.(st, false); window.WizCompanionPane?.detach(st.frame); if (st.tools) setTools(st, null); if (st.tabs) setTabs(st, null); if (st.orb) setOrb(st, null); dropChatActions(st); for (const [token, pin] of conversationPins) if (pin.st === st) conversationPins.delete(token); for (const off of st.captureOffs || []) { try { off(); } catch (_) {} } st.captureOffs?.clear(); st.holds.clear(); st.drafts?.clear(); st.messageHolds?.clear(); st.requests?.clear(); wsCloseAll(st); mediaRevoke(st); st.client = null; st.doc = null; st.pendingBack = null; changed(); }
+  function reset(st) { window.WizBackgroundAudio?.duck?.(st, false); window.WizCompanionPane?.detach(st.frame); if (st.tools) setTools(st, null); if (st.tabs) setTabs(st, null); dropMenu(st); if (st.orb) setOrb(st, null); dropChatActions(st); for (const [token, pin] of conversationPins) if (pin.st === st) conversationPins.delete(token); for (const off of st.captureOffs || []) { try { off(); } catch (_) {} } st.captureOffs?.clear(); st.holds.clear(); st.drafts?.clear(); st.messageHolds?.clear(); st.requests?.clear(); wsCloseAll(st); mediaRevoke(st); st.client = null; st.doc = null; st.pendingBack = null; changed(); }
   function reconcile() {
     for (const st of frames.values()) {
       if (st.tools && st.frame.isConnected && !barOf(st)?.querySelector(':scope > .wtools')) paintTools(st);
@@ -358,7 +358,7 @@
     if (!Array.isArray(list) || list.length > 6) throw fault('Use up to 6 title-bar tools');
     const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
     return list.map(x => {
-      if (!x || !/^[a-z0-9-]{1,32}$/.test(x.id || '') || x.id === TAB_TOOL || !['button', 'select', 'link'].includes(x.kind)) throw fault('Invalid title-bar tool');
+      if (!x || !/^[a-z0-9-]{1,32}$/.test(x.id || '') || x.id === TAB_TOOL || x.id === MENU_TOOL || !['button', 'select', 'link'].includes(x.kind)) throw fault('Invalid title-bar tool');
       const o = { id: x.id, kind: x.kind, label: str(x.label, 60) || x.id, text: str(x.text, 16), icon: TOOL_ICONS[x.icon] ? x.icon : '', disabled: x.disabled === true, dot: x.dot === true };
       if (x.kind === 'select') {
         if (!Array.isArray(x.options) || x.options.length > 500) throw fault('Invalid picker options');
@@ -584,6 +584,50 @@
   function setTabs(st, list) {
     st.tabs = cleanTabs(list);
     return paintTabs(st);
+  }
+  /* An app's own menu for its bar tile (wizard-ux issue 2854, switch wizard/messages-filters, off by default; James,
+   * 13 Dec 2026: "put filters in that menu, instead of having it be an additional submenu"). WizardApp.menu.set([{ id,
+   * label, group?, icon?, on?, count? }], onPick) hands Wizard the app's choices (Messenger: All, Unread, its labels,
+   * networks, priorities and types); while the switch is on, a tap on the bar tile that holds the app in front opens
+   * them in the bar's own menu (app-appspanel.js, the sheet the Chats and Apps menus use) instead of the app picker.
+   * A pick comes back on the title-bar channel as the tool `--menu` with the item's id as its value (app-client.js hands
+   * it to onPick; cleanTools refuses `--menu` as an app's own tool id). The app stays the source of truth: it sends the
+   * list again whenever it or the chosen one changes. Resolves true while the switch is on. null takes it away. */
+  const MENU_TOOL = '--menu', MENU_SWITCH = 'wizard/messages-filters';
+  const MENU_ICONS = new Set(['all', 'unread', 'label', 'network', 'priority', 'low', 'person', 'group', 'merged', 'settings']);
+  const menuOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(MENU_SWITCH); } catch (_) { return false; } };
+  function cleanMenu(list) {
+    if (list == null) return null;
+    if (!Array.isArray(list) || list.length > 80) throw fault('Use up to 80 menu items');
+    const text = (v, n) => typeof v === 'string' ? v.replace(/[\x00-\x1f\x7f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n) : '';
+    const seen = new Set();
+    return Object.freeze(list.map(x => {
+      if (!x || !/^[A-Za-z0-9._:-]{1,64}$/.test(x.id || '') || seen.has(x.id)) throw fault('Invalid menu item');
+      seen.add(x.id);
+      const n = Number.isSafeInteger(x.count) && x.count > 0 ? Math.min(x.count, 9999) : null;
+      return Object.freeze({ id: x.id, label: text(x.label, 40) || x.id, group: text(x.group, 24), icon: MENU_ICONS.has(x.icon) ? x.icon : '', on: x.on === true, count: n });
+    }));
+  }
+  const menuChanged = st => { try { window.dispatchEvent(new CustomEvent('wizard:app-menu', { detail: { appId: st.appId } })); } catch (_) {} };
+  function setMenu(st, list) {
+    const next = cleanMenu(list);
+    if (JSON.stringify(next) !== JSON.stringify(st.menu || null)) { st.menu = next; menuChanged(st); }
+    return menuOn();
+  }
+  const dropMenu = st => { if (st.menu) { st.menu = null; menuChanged(st); } };
+  // The menu of `appId`'s window in front (the bar tile's app), or null: switch off, no menu, or no window of it showing.
+  function menuOf(appId) {
+    if (!menuOn() || typeof appId !== 'string') return null;
+    for (const st of frames.values()) {
+      if (st.appId !== appId || !st.menu?.length || !(valid(st, st.doc) || boundaryLive(st)) || !inFront(st)) continue;
+      return Object.freeze({ appId, name: apps().find(a => a.id === appId)?.name || appId, items: st.menu, pick: id => menuPick(st, id) });
+    }
+    return null;
+  }
+  function menuPick(st, id) {
+    if (frames.get(st.frame) !== st || !st.menu?.some(x => x.id === id)) return false;
+    if (!valid(st, st.doc)) return window.WizBrowserBoundary?.tool?.(st.frame, MENU_TOOL, id) === true;
+    try { st.frame.contentWindow.postMessage({ type: 'wizard:app:tool', version: VERSION, id: MENU_TOOL, value: id }, ORIGIN); return true; } catch (_) { return false; }
   }
   // What the phone's approval sheet gets: the catalog's name for the app (never the page's) and only the needed fields.
   function identityParams(app, method, args) {
@@ -827,6 +871,7 @@
       // Lower Wizard Music while this app plays a short sound; duck(false) restores it. Resolves true when ducked.
       audio: Object.freeze({ duck(on) { check(); return window.WizBackgroundAudio?.duck ? window.WizBackgroundAudio.duck(st, !!on) : Promise.resolve(false); } }),
       tabs: Object.freeze({ set(list) { check(); return setTabs(st, list); } }),
+      menu: Object.freeze({ set(list) { check(); return setMenu(st, list); } }),
       chat: Object.freeze({ setActions(list) { check(); return setChatActions(st, list); } }),
       titlebar: Object.freeze({ set(list) { check(); return setTools(st, list); },
         shown() { check(); const b = barOf(st)?.querySelector(':scope > .wtools'); return !!b && b.getClientRects().length > 0 && b.offsetHeight > 0; } }),
@@ -1076,6 +1121,7 @@
       if (d.op === 'update.hold') { const h = svc.update.hold(d.args?.reason, typeof d.args?.keepId === 'string' ? {keep: () => keepMessage(st, d.args.keepId)} : {}), id = uid(); st.messageHolds ||= new Map(); st.messageHolds.set(id, h); value = id; }
       if (d.op === 'badge.set') value = svc.badge.set(d.args?.n, { more: d.args?.more === true });
       if (d.op === 'tabs.set') value = svc.tabs.set(d.args?.tabs);
+      if (d.op === 'menu.set') value = svc.menu.set(d.args?.items);
       if (d.op === 'chat.actions') value = svc.chat.setActions(d.args?.actions);
       if (d.op === 'audio.duck') value = await svc.audio.duck(d.args?.on === true);
       if (d.op.startsWith('vault.')) { try { value = await svc.vault[d.op.slice(6)](d.op === 'vault.seal' ? d.args?.secret : d.args?.title, d.args?.title); } catch (err) { reply(null, 'vault:' + (err.code || 'failed')); return; } }
@@ -1289,6 +1335,7 @@
       if (method === 'badge.set') { setBadge(st.appId, args?.n, args?.more === true); st.badged = true; return true; }
       if (method === 'agents.read' || method === 'agents.set') return agentAccess(st, method, args, ctx);
       if (method === 'tabs.set') return setTabs(st, args?.tabs);
+      if (method === 'menu.set') return setMenu(st, args?.items);
       if (method === 'chat.actions') return setChatActions(st, args?.actions);
       if (method === 'titlebar.set') {
         // The page's own address, only as the base for relative links (each link must still stay inside the app).
@@ -1406,6 +1453,7 @@
       const st = frames.get(frame); if (!st) return;
       if (st.tools) setTools(st, null);
       if (st.tabs) setTabs(st, null);
+      dropMenu(st); // (its client sends the menu again)
       dropChatActions(st); // the old document's chat actions go with it (its client sends them again)
       window.WizBackgroundAudio?.duck?.(st, false); // the old document's duck ends with it
       captureForget(st, window.WizBrowserBoundary.gen(frame)); // its recording events and preparations end; the recorder keeps going
@@ -1424,6 +1472,7 @@
   const expectLoad = frame => { const st = frames.get(frame); if (st) st.navExpect = true; };
   window.WizAppServices = Object.freeze({ expectLoad, fresh: Object.freeze({ tick: freshTick, tool: freshTool, look: lookTick }), voiceCommand, runVoiceCommand, authorized: frame => { const st = frames.get(frame); return valid(st, st?.doc); }, version: VERSION, claimShare, attach, connect, back, home, guardBack, ownsThreadLink, appsClosed, trackOpenApps,
     titlebar: Object.freeze({ render: renderTools }),
+    menu: Object.freeze({ of: menuOf }), // an app's own bar-tile menu (wizard-ux issue 2854, switch wizard/messages-filters)
     chatActions, // an app's quick actions for its new chats (wizard-ux issue 2629, on for everyone)
     frame: () => true, // the one app frame, on for everyone (wizard-ux issue 2544); core/appearance-host.js tells apps through it
     orb: Object.freeze({ of: orbOf, tap: orbTap, presenter(fn) { orbShown = typeof fn === 'function' ? fn : () => false; } }),
