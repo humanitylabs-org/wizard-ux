@@ -12,10 +12,10 @@ const NEW = 'wizard/qa-shipped-later', MISSING = 'wizard/qa-never-shipped';
 const catalog = JSON.parse(read('web/tweaks/catalog.json'));
 const settle = () => new Promise(r => setTimeout(r, 20));
 
-function box({ shipped = true, down = false } = {}) {
+function box({ shipped = true, down = false, manifestDown = false } = {}) {
   const storage = new Map([['wos.skin', 'obsidian'], ['wos.channel.v1', 'latest']]), docListeners = {}, reads = { page: 0, fresh: 0 };
   let changes = 0;
-  const state = { shipped, down };
+  const state = { shipped, down, manifestDown };
   const window = { WosSkin: { current: 'obsidian', families: [], familyOf: () => 'mizel' },
     WosSkinHost: { personalState: { ready: false }, tweakState: [], loadTweaks: async () => {}, setStandardLayout() {}, layouts: [] },
     addEventListener() {}, dispatchEvent: e => { if (e.type === 'wos:experience') changes++; } };
@@ -26,7 +26,7 @@ function box({ shipped = true, down = false } = {}) {
     if (f === 'tweaks/catalog.json') reads[fresh ? 'fresh' : 'page']++;
     if (fresh && state.down) return { ok: false, status: 502, json: async () => ({}) };
     if (f === 'tweaks/catalog.json') return { ok: true, json: async () => (fresh && state.shipped ? { ...catalog, tweaks: [...catalog.tweaks, NEW] } : catalog) };
-    if (f === `tweaks/${NEW}/manifest.json`) return state.shipped ? { ok: true, json: async () => ({ id: NEW, name: 'Shipped later', version: '1.0.0', author: 'wizard', apiVersion: 1 }) } : { ok: false, status: 404, json: async () => ({}) };
+    if (f === `tweaks/${NEW}/manifest.json`) return state.shipped && !state.manifestDown ? { ok: true, json: async () => ({ id: NEW, name: 'Shipped later', version: '1.0.0', author: 'wizard', apiVersion: 1 }) } : { ok: false, status: 404, json: async () => ({}) };
     return { ok: true, json: async () => JSON.parse(read('web/' + f)) };
   };
   vm.runInNewContext(read('web/core/experience.js'), { window, document, fetch, setTimeout, clearTimeout, Event, CustomEvent: class extends Event { constructor(t, o) { super(t); this.detail = o?.detail; } }, URL, AbortSignal,
@@ -72,6 +72,19 @@ test('an unreadable box says so, and the page shown again looks once more', asyn
   assert.equal(E.seek(NEW), 'looking');
   await settle(); await E.whenReady();
   assert.equal(has(E, NEW), true);
+});
+
+test('a listed switch whose manifest could not be read says so, never "not installed", and is read again', async () => {
+  const b = box({ manifestDown: true }), { E } = b;
+  await E.refresh();
+  E.seek(NEW); await settle(); await E.whenReady();
+  assert.equal(has(E, NEW), false);
+  assert.equal(E.seek(NEW), 'unreadable');
+  b.state.manifestDown = false; b.show();
+  assert.equal(E.seek(NEW), 'looking', 'shown again: its switches are read again');
+  await settle(); await E.whenReady();
+  assert.equal(has(E, NEW), true);
+  assert.equal(E.seek(NEW), '');
 });
 
 test('Try new features and the page shown again read the box at most once a minute', async () => {

@@ -427,9 +427,12 @@
   const freshen = () => freshP || (Date.now() - freshAt < 60e3 ? Promise.resolve(false) : reread().catch(() => false));
   function seek(id) {
     if (sought.has(id)) return sought.get(id);
-    if (!ID.test(id) || !catalog || switchIds().includes(id)) return '';
+    if (!ID.test(id) || !catalog || manifests.has(id)) return '';
     sought.set(id, 'looking');
-    (freshP || reread()).then(() => true, () => false).then(ok => { if (switchIds().includes(id)) sought.delete(id); else sought.set(id, ok ? 'missing' : 'unreadable'); changed(); });
+    // Listed but its manifest not read (a failed read is forgotten): read the switches again; else the box's catalog.
+    (switchIds().includes(id) ? apply() : freshP || reread()).then(() => true, () => false).then(ok => {
+      if (manifests.has(id)) sought.delete(id); else sought.set(id, ok && !switchIds().includes(id) ? 'missing' : 'unreadable'); changed();
+    });
     return 'looking';
   }
   // A new skin starts from what this device runs now (the color no longer decides tweaks).
