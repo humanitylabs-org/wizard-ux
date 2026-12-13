@@ -59,6 +59,11 @@ public class DeviceBridgeE2eTest {
         CommRouteScenario.run();
     }
 
+    /** wizard-ux#2862: the main window draws no scroll bar of its own over the composer and dock; the page still scrolls. */
+    @Test public void mainWindowDrawsNoScrollBarOverTheDockAndThePageStillScrolls() throws Exception {
+        RootScrollBarScenario.run();
+    }
+
     /** wizard-ux#2333: reply, badge and app-notification loops rest while WizardOS is in front; the background is unchanged. */
     @Test public void nativeLoopsRestInFrontAndTheBackgroundStillNotifies() throws Exception {
         FrontPauseScenario.run();
