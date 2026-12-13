@@ -5,13 +5,11 @@
 // mid-point sits within TOL px (0.5) of the disc's vertically and TOL + 0.25 across ("1" only vertically: its tabular glyph is
 // lopsided), the badge is 16 px high at Default and grows with Text size, it is centred on the Sent pill, and the word Sent
 // stays on the same line as Inbox (the badge never pushes it down).
-// Env: QA_PLAYWRIGHT or NODE_PATH (playwright), BROWSER (chromium|webkit; QA_WEBKIT: its pw_run.sh), QA_WEB (web/ folder, default ./web),
+// Env: QA_PLAYWRIGHT (playwright, via tools/qa-playwright.cjs), BROWSER (chromium|webkit; QA_WEBKIT: its pw_run.sh), QA_WEB (web/ folder, default ./web),
 // MODE=phone|desk, SKIN, W, H, DSF (device pixel ratio, 4), TOL, OUT (a crop of the bar with "4" per skin).
-const { createRequire } = require('node:module');
 const path = require('node:path'), fs = require('node:fs');
 const SRC = path.resolve(__dirname, '..');
-const pw = process.env.QA_PLAYWRIGHT || path.join(path.resolve(process.env.NODE_PATH || 'node_modules'), 'playwright');
-const engines = createRequire(__filename)(pw), BROWSER = process.env.BROWSER || 'chromium', chromium = engines[BROWSER];
+const engines = require('../tools/qa-playwright.cjs'), BROWSER = process.env.BROWSER || 'chromium', chromium = engines[BROWSER];
 const { ownerRead } = require(path.join(SRC, 'tools/qa-desktop-frame-fixture.cjs'));
 const MODE = process.env.MODE || 'phone', W = +(process.env.W || 390), H = +(process.env.H || 844), SKIN = process.env.SKIN || 'nebula';
 const OUT = process.env.OUT || ''; if (OUT) fs.mkdirSync(OUT, { recursive: true });
