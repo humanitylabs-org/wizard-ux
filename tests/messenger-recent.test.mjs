@@ -1,5 +1,5 @@
 // wizard-ux issue 2325 (on for everyone; switch wizard/messenger-recent removed): the phone bar's app menu
-// (web/app-appspanel.js) always ends Recent with the Messenger slot's own app, with no ×, outside Recent's four, once;
+// (web/app-appspanel.js) always ends Recent with the Messenger slot's own app, with no ×, after every other Recent row, once;
 // a pick goes the usual way. No switch is needed, and a saved choice for the old switch is cleared.
 // Run in node:vm with the panel's own fixture (tests/fixtures/apps-panel.mjs).
 import test from 'node:test';
@@ -26,15 +26,15 @@ test('a fresh device shows Recent with Messenger as its only row, no ×, marked 
   assert.doesNotMatch(html(h), /data-apx="messenger"/);
 });
 
-test('Messenger is the last Recent row after four other apps, which keep their × and their limit of four', () => {
+test('Messenger is the last Recent row after every other recent app, which keep their × (no limit of four, issue 2878)', () => {
   const h = harness({ recent: ['notes', 'music', 'calendar', 'podcasts', 'maps'] }); bar(h, { slot: 'notes' });
   h.A.openFor('slot', 'tap');
-  assert.deepEqual(recent(h), ['x:notes', 'x:music', 'x:calendar', 'x:podcasts', 'messenger']);
+  assert.deepEqual(recent(h), ['x:notes', 'x:music', 'x:calendar', 'x:podcasts', 'x:maps', 'messenger']);
   assert.doesNotMatch(html(h), /ap-row ap-home ap-cur/, 'not current while Notes holds the slot');
   assert.match(html(h), /class="ap-row ap-cur" data-aprow="notes"/);
 });
 
-test('never twice: a recent Messenger moves to the bottom (no ×, four others above it), a Pinned one stays under Pinned; a taken-off one still ends Recent', () => {
+test('never twice: a recent Messenger moves to the bottom (no ×, the others above it), a Pinned one stays under Pinned; a taken-off one still ends Recent', () => {
   let h = harness({ recent: ['messenger', 'notes'] }); bar(h, { slot: 'notes' });
   h.A.openFor('slot', 'tap');
   assert.deepEqual(recent(h), ['x:notes', 'messenger']);
@@ -44,7 +44,7 @@ test('never twice: a recent Messenger moves to the bottom (no ×, four others ab
   assert.deepEqual(recent(h), ['x:notes', 'x:music', 'x:calendar', 'x:podcasts', 'messenger']);
   h = harness({ recent: ['notes', 'messenger', 'music', 'calendar', 'podcasts', 'maps'] }); bar(h, { slot: 'notes' });
   h.A.openFor('apps', 'tap');
-  assert.deepEqual(recent(h), ['x:notes', 'x:music', 'x:calendar', 'x:podcasts', 'messenger']);
+  assert.deepEqual(recent(h), ['x:notes', 'x:music', 'x:calendar', 'x:podcasts', 'x:maps', 'messenger']);
   h = harness({ recent: ['notes'], favs: ['messenger'] }); bar(h, { slot: 'notes' });
   h.A.openFor('apps', 'tap');
   assert.deepEqual(h.rows().filter(r => r.endsWith('messenger')), ['messenger'], 'once, under Pinned');
