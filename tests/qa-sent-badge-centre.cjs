@@ -5,7 +5,7 @@
 // mid-point sits within TOL px (0.5) of the disc's vertically and TOL + 0.25 across ("1" only vertically: its tabular glyph is
 // lopsided), the badge is 16 px high at Default and grows with Text size, and it stays centred on the Sent pill.
 // Env: QA_PLAYWRIGHT or NODE_PATH (playwright), BROWSER (chromium|webkit; QA_WEBKIT: its pw_run.sh), QA_WEB (web/ folder, default ./web),
-// MODE=phone|desk, SKIN, W, H, TOL, OUT (a crop of the bar with "4" per skin).
+// MODE=phone|desk, SKIN, W, H, DSF (device pixel ratio, 4), TOL, OUT (a crop of the bar with "4" per skin).
 const { createRequire } = require('node:module');
 const path = require('node:path'), fs = require('node:fs');
 const SRC = path.resolve(__dirname, '..');
@@ -38,8 +38,8 @@ const fail = [], ok = (c, m, d) => { if (!c) fail.push(m); console.log((c ? 'ok 
 (async () => {
   const browser = await chromium.launch(BROWSER === 'webkit' && process.env.QA_WEBKIT ? { executablePath: process.env.QA_WEBKIT } : {});
   const errors = [], writes = [], desk = MODE === 'desk';
-  const ctx = await browser.newContext(desk ? { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 4, serviceWorkers: 'block' }
-    : { viewport: { width: W, height: H }, isMobile: true, hasTouch: true, deviceScaleFactor: 4, serviceWorkers: 'block', ...(BROWSER === 'chromium' ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
+  const ctx = await browser.newContext(desk ? { viewport: { width: 1440, height: 900 }, deviceScaleFactor: +(process.env.DSF || 4), serviceWorkers: 'block' }
+    : { viewport: { width: W, height: H }, isMobile: BROWSER === 'chromium', hasTouch: true, deviceScaleFactor: +(process.env.DSF || 4), serviceWorkers: 'block', ...(BROWSER === 'chromium' ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
   try {
     await ctx.routeWebSocket('**/*', w => w.close());
     const mix = {};
