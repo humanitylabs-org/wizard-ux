@@ -132,6 +132,12 @@ const nap = ms => new Promise(r => setTimeout(r, ms));
       const D = await panel(); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await nap(400);
       ok(D && D.view === 'home' && D.search, 'holding the tile: the app menu, to put another app in the slot', D);
       await p.mouse.click(W / 2, 120); await nap(500);
+      // With the filters up, a hold on the tile swaps to the app menu too.
+      await tile().click(); await nap(700);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt }); await nap(700);
+      const D2 = await panel(); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await nap(400);
+      ok(D2 && D2.view === 'home' && D2.search, 'filters up, then a hold on the tile: the app menu', D2);
+      await p.mouse.click(W / 2, 120); await nap(500);
       await p.locator('#dock .sec-tile[data-sec=apps]').first().click(); await nap(700);
       const E = await panel(); ok(E && E.view === 'home', 'the Apps tile opens the app menu as before', E);
     }

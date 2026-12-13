@@ -197,3 +197,11 @@ test('Messages tile: a tap with the slot app in front opens its menu in this car
   away.ctx.window.WizAppServices = h.ctx.window.WizAppServices;
   assert.equal(away.A.openFor('slot', 'tap'), true); assert.equal(away.A.view().view, 'home', 'the slot app not in front: the app menu');
 });
+test('Messages tile: holding it while the app\'s menu is up swaps to the app menu (the slot can still be swapped)', async () => {
+  const h = harness({ current: 'slot', front: 'messenger' });
+  h.ctx.window.WizAppServices = { menu: { of: id => id === 'messenger' ? { appId: id, name: 'Messenger', items: [{ id: 'all', label: 'All', group: '', icon: 'all', on: true, count: null }], pick() {} } : null } };
+  assert.equal(h.A.openFor('slot', 'tap'), true); assert.equal(h.A.view().view, 'menu');
+  h.api.appsPanelHold({ clientX: 10, clientY: 10 }, 'slot');
+  await new Promise(r => setTimeout(r, 400));
+  assert.equal(h.A.isOpen(), true); assert.equal(h.A.view().view, 'home'); assert.equal(h.A.view().hold, true, 'held: letting go on an app picks it');
+});

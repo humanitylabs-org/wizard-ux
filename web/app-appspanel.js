@@ -495,7 +495,7 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
   function apHold(e, target = 'apps') {
     clearTimeout(apHoldT); apHoldT = 0;
     if (!apReady || !apOn()) return;
-    apHoldT = setTimeout(() => { apHoldT = 0; if (apState.open && apState.target === target) { apState.hold = true; vib(14); } else apOpen(target, 'hold'); }, 350);
+    apHoldT = setTimeout(() => { apHoldT = 0; if (apState.open && apState.target === target && apState.view !== 'menu') { apState.hold = true; vib(14); } else apOpen(target, 'hold'); }, 350); // (the app's own menu up: a hold swaps to the app menu, issue 2854)
     apHoldFrom = { x: e.clientX, y: e.clientY };
   }
   // The held menu's control under the finger (a row, All apps, a header button), or null.
