@@ -4,6 +4,7 @@
  * MediaViewers.tsx, CopyableTextBlock.tsx, sharing.ts, threadTimestamp.ts). */
 (() => {
   'use strict';
+  const KIT_SRC = document.currentScript?.src || ''; // where vendor/ sits (the PDF reader, wizard-messenger issue 768)
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const K = { notify: () => {}, onChange: () => {} };
 
@@ -1375,7 +1376,7 @@
   // iframe on open; gallery arrows must not also navigate the app underneath.
   window.addEventListener?.('keydown', e => {
     if (!viewer.isOpen() || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
-    if (/^[-+=_0]$/.test(e.key) && V.items[V.i]?.kind === 'image') {
+    if (/^[-+=_0]$/.test(e.key) && (V.items[V.i]?.kind === 'image' || V.pages)) {
       e.preventDefault(); e.stopImmediatePropagation();
       if (!V.el.classList.contains('menu-open')) zoomStep(e.key === '0' ? 0 : e.key === '-' || e.key === '_' ? -1 : 1);
       return;
@@ -1485,6 +1486,7 @@
   function stageCentre() { const r = V.el?.querySelector('.mv-stage')?.getBoundingClientRect?.(); return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; }
   // The zoom buttons and keys: in (1) or out (-1) by half a step at the centre, or back to the whole picture (0).
   function zoomStep(dir) {
+    if (V.pages) return pdfZoom(dir ? (dir > 0 ? V.s * 1.5 : V.s / 1.5) : 1);
     if (V.items[V.i]?.kind !== 'image') return;
     stopFling();
     if (!dir) return reset();
@@ -1538,7 +1540,7 @@
   // The − / % / + buttons show for any picture, and say how far in you are.
   function zoomBar() {
     const z = V.el?.querySelector('.mv-zoom'); if (!z) return;
-    const on = V.items[V.i]?.kind === 'image'; z.hidden = !on; V.el.classList.toggle('zoomable', on);
+    const on = V.items[V.i]?.kind === 'image' || !!V.pages; z.hidden = !on; V.el.classList.toggle('zoomable', on);
     if (!on) return;
     z.querySelector('[data-mv="zfit"]').textContent = Math.round(V.s * 100) + '%';
     z.querySelector('[data-mv="zout"]').disabled = V.s <= 1.02; z.querySelector('[data-mv="zin"]').disabled = V.s >= maxZoom() - .01;
@@ -1575,19 +1577,21 @@
         const isMd = /markdown/.test(it.mime || '') || /\.(md|markdown)$/i.test(it.name || '');
         stage.innerHTML = `<div class="mv-doc">${isMd ? `<div class="bub md-doc">${md(t)}</div>` : `<pre>${esc(t)}</pre>`}</div>`;
       }).catch(() => { if (V.items[V.i] === want) stage.innerHTML = fileCard(it, 'Can’t preview this file here. Share or save it to open it.'); });
-    } else if ((isPdf(it) || !it.mime) && pdfInline()) {
-      // PDFs open right here in the browser's own PDF reader: the attachment route always answers as a download,
-      // so the bytes are fetched once and shown from a typed blob: frame (CSP frame-src allows blob:).
+    } else if (isPdf(it) || (!it.mime && pdfInline())) {
+      // PDFs open right here: the attachment route always answers as a download, so the bytes are fetched once. A browser
+      // with its own PDF reader shows them from a typed blob: frame (CSP frame-src allows blob:); elsewhere (Android's
+      // WebView and Chrome have none, wizard-messenger issue 768) the viewer draws the pages itself (pdfPages).
       stage.innerHTML = '<div class="mv-doc"><p class="mv-wait">Opening…</p></div>';
       const want = it;
       fetchBlob(it.url).then(b => b.size > 64 * 1048576 ? Promise.reject(new Error('big')) : b).then(b => {
         if (V.items[V.i] !== want || !viewer.isOpen()) return;
         // A plain link (no type known up front) previews only when the bytes turn out to be a PDF.
         if (!isPdf(it) && !/pdf/i.test(b.type || '')) { stage.innerHTML = fileCard(it, 'Download it to open it in another app.'); return; }
+        if (!pdfInline()) return pdfPages(stage, want, b);
         dropPdf(); V.pdf = URL.createObjectURL(new Blob([b], { type: 'application/pdf' }));
         stage.innerHTML = `<iframe class="mv-pdf" src="${esc(V.pdf)}" allow="geolocation 'none'" title="${esc(it.name || 'PDF')}"></iframe>`;
       }).catch(() => { if (V.items[V.i] === want) stage.innerHTML = fileCard(it, 'Can’t preview this PDF here. Download it to open it.'); });
-    } else stage.innerHTML = fileCard(it, isPdf(it) ? 'Download it to open it in a PDF app.' : 'Download it to open it in another app.');
+    } else stage.innerHTML = fileCard(it, 'Download it to open it in another app.');
     paint();
   }
   /* A picture never opens on an empty black stage (ux#1509): the app's stand-in (`placeholder`, the copy its bubble
@@ -1629,14 +1633,118 @@
       const im = new Image(); im.src = x.url; return im;
     });
   }
+  // A file that is a picture the browser can show opens as a picture (wizard-messenger issue 768), not as a file card.
+  const IMAGE_FILE = /^image\/(png|jpe?g|gif|webp|avif|bmp)$/i;
   const isPdf = it => /pdf/i.test(it.mime || '') || /\.pdf$/i.test(it.name || '');
   // Browsers with a built-in PDF reader say so; the Android app's WebView has none and keeps the card + Download.
   const pdfInline = () => navigator.pdfViewerEnabled === true && !appDownloads();
-  function dropPdf() { if (V.pdf) { try { URL.revokeObjectURL(V.pdf); } catch (_) {} V.pdf = ''; } }
+  function dropPdf() {
+    if (V.pdf) { try { URL.revokeObjectURL(V.pdf); } catch (_) {} V.pdf = ''; }
+    const P = V.pages; V.pages = null; if (!P) return;
+    clearTimeout(P.redraw); P.seen?.disconnect?.(); for (const pg of P.list) try { pg.task?.cancel(); } catch (_) {}
+    try { P.doc.destroy(); } catch (_) {}
+  }
+  /* wizard-messenger issue 768: where the browser has no PDF reader (Android's WebView and Chrome), the viewer draws the
+   * PDF itself with Mozilla's PDF.js (web/vendor/pdfjs, Apache-2.0, unmodified, loaded on the first PDF): its pages in a column at
+   * the screen's width that scrolls, zooms with a pinch, Ctrl+wheel, the − / % / + buttons and + − 0 keys, and is redrawn
+   * sharp at the new size. Only pages near the screen hold a drawing, so a long PDF stays light. */
+  const pdfPagesOk = () => typeof IntersectionObserver === 'function' && !!KIT_SRC;
+  const pdfjsURL = f => new URL('../vendor/pdfjs/build/' + f, KIT_SRC).href;
+  let pdfjsLib = null;
+  function loadPdfjs() {
+    pdfjsLib ||= import(pdfjsURL('pdf.min.mjs')).then(m => { m.GlobalWorkerOptions.workerSrc = pdfjsURL('pdf.worker.min.mjs'); return m; });
+    pdfjsLib.catch(() => { pdfjsLib = null; }); // a failed load (offline) tries again on the next PDF
+    return pdfjsLib;
+  }
+  const PDF_MAX_PIXELS = 8e6; // per drawn page: about a 4K screen, safe for a phone's memory
+  async function pdfPages(stage, want, blob) {
+    const live = () => V.items[V.i] === want && viewer.isOpen();
+    if (!pdfPagesOk()) { stage.innerHTML = fileCard(want, 'Download it to open it in a PDF app.'); return; }
+    let doc = null, task = null;
+    try {
+      const lib = await loadPdfjs();
+      // cMapUrl: the Adobe character maps PDFs with CJK text encodings need (vendor/pdfjs/cmaps, read only by such PDFs).
+      task = lib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false, cMapUrl: pdfjsURL('../cmaps/'), cMapPacked: true });
+      doc = await task.promise;
+      if (!live()) return void doc.destroy();
+      const list = [];
+      for (let n = 1; n <= doc.numPages; n++) { const page = await doc.getPage(n), vp = page.getViewport({ scale: 1 }); list.push({ page, w: vp.width, h: vp.height }); }
+      if (!live()) return void doc.destroy();
+      dropPdf();
+      const box = document.createElement('div'), col = document.createElement('div');
+      box.className = 'mv-doc mv-pages'; box.tabIndex = 0; box.setAttribute('aria-label', (want.name || 'PDF') + `, ${list.length} page${list.length === 1 ? '' : 's'}`);
+      col.className = 'mv-pcol'; box.appendChild(col);
+      for (const [n, pg] of list.entries()) {
+        pg.el = document.createElement('div'); pg.el.className = 'mv-page'; pg.el.style.aspectRatio = `${pg.w} / ${pg.h}`;
+        pg.el.dataset.page = String(n + 1); pg.el.setAttribute('aria-label', `Page ${n + 1}`); col.appendChild(pg.el);
+      }
+      stage.innerHTML = ''; stage.appendChild(box);
+      const P = V.pages = { doc, list, box, col, redraw: 0, seen: null };
+      P.seen = new IntersectionObserver(seen => { for (const e of seen) { const pg = list.find(x => x.el === e.target); if (!pg) continue; pg.near = e.isIntersecting; if (pg.near) pdfDraw(P, pg); else pdfForget(pg); } }, { root: box, rootMargin: '100% 0px' });
+      for (const pg of list) P.seen.observe(pg.el);
+      pdfGestures(P);
+      V.s = 1; zoomBar();
+    } catch (e) {
+      try { (doc || task)?.destroy(); } catch (_) {} // a PDF that never opened still holds its loading task and worker
+      if (live()) stage.innerHTML = fileCard(want, e?.name === 'PasswordException' ? 'This PDF is locked with a password. Download it to open it.' : 'Can’t preview this PDF here. Download it to open it.');
+    }
+  }
+  function pdfDraw(P, pg) {
+    if (V.pages !== P) return;
+    const cssW = pg.el.clientWidth; if (!cssW) return;
+    const ratio = Math.min((cssW * (window.devicePixelRatio || 1)) / pg.w, Math.sqrt(PDF_MAX_PIXELS / (pg.w * pg.h)));
+    if (pg.drawn === ratio || pg.want === ratio) return;
+    try { pg.task?.cancel(); } catch (_) {}
+    const vp = pg.page.getViewport({ scale: ratio }), c = document.createElement('canvas');
+    c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+    pg.want = ratio;
+    const task = pg.task = pg.page.render({ canvasContext: c.getContext('2d'), viewport: vp });
+    task.promise.then(() => {
+      if (pg.task !== task || V.pages !== P) return;
+      pg.task = null; pg.want = 0; pg.drawn = ratio;
+      if (pg.near) { pg.el.innerHTML = ''; pg.el.appendChild(c); } else pdfForget(pg); // the old drawing stays until the sharper one is ready
+    }, () => { if (pg.task === task) { pg.task = null; pg.want = 0; } });
+  }
+  function pdfForget(pg) {
+    try { pg.task?.cancel(); } catch (_) {}
+    pg.task = null; pg.want = 0; pg.drawn = 0;
+    for (const c of pg.el.querySelectorAll('canvas')) { c.width = 0; c.height = 0; } // hands the memory back at once
+    pg.el.innerHTML = '';
+  }
+  // Zoom the pages to s (1 = the screen's width), keeping the point (ax, ay) inside the box where it is.
+  function pdfZoom(s, ax, ay) {
+    const P = V.pages; if (!P) return;
+    s = Math.max(1, Math.min(maxZoom(), s)); if (Math.abs(s - V.s) < .001) return;
+    const b = P.box, x = ax ?? b.clientWidth / 2, y = ay ?? b.clientHeight / 2;
+    const fx = (b.scrollLeft + x) / Math.max(1, b.scrollWidth), fy = (b.scrollTop + y) / Math.max(1, b.scrollHeight);
+    V.s = s; P.col.style.width = `${(s * 100).toFixed(2)}%`;
+    b.scrollLeft = fx * b.scrollWidth - x; b.scrollTop = fy * b.scrollHeight - y;
+    zoomBar();
+    clearTimeout(P.redraw); P.redraw = setTimeout(() => { for (const pg of P.list) if (pg.near) pdfDraw(P, pg); }, 180);
+  }
+  function pdfGestures(P) {
+    const b = P.box, at = e => { const r = b.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    let pinch = null;
+    const mid = t => { const r = b.getBoundingClientRect(); return { d: Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY) || 1, x: (t[0].clientX + t[1].clientX) / 2 - r.left, y: (t[0].clientY + t[1].clientY) / 2 - r.top }; };
+    b.addEventListener('touchstart', e => { if (e.touches.length === 2) pinch = { ...mid(e.touches), s0: V.s }; }, { passive: true });
+    b.addEventListener('touchmove', e => {
+      if (!pinch || e.touches.length !== 2) return;
+      if (e.cancelable) e.preventDefault(); // two fingers zoom, they don't scroll
+      const m = mid(e.touches); pdfZoom(pinch.s0 * m.d / pinch.d, m.x, m.y);
+    }, { passive: false });
+    const end = e => { if (e.touches.length < 2) pinch = null; };
+    b.addEventListener('touchend', end); b.addEventListener('touchcancel', end);
+    // Ctrl/⌘+wheel and a trackpad pinch (which browsers send as Ctrl+wheel) zoom at the pointer.
+    b.addEventListener('wheel', e => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      e.preventDefault(); const dy = Math.max(-50, Math.min(50, e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1)));
+      pdfZoom(V.s * Math.exp(-dy * .01), ...at(e));
+    }, { passive: false });
+  }
   const fileCard = (it, hint) => `<div class="mv-file"><span class="mv-ic">📄</span><b>${esc(it.name || 'File')}</b><small>${esc([it.mime, sizeLabel(it.bytes)].filter(Boolean).join(' · '))}</small><p>${esc(hint)}</p><button type="button" class="mv-dl" data-mv="save">⤓ Download</button></div>`;
   const viewer = {
     open(items, i = 0) {
-      items = (items || []).filter(x => x && x.url); if (!items.length) return false;
+      items = (items || []).filter(x => x && x.url).map(x => x.kind === 'file' && IMAGE_FILE.test(x.mime || '') ? { ...x, kind: 'image' } : x); if (!items.length) return false;
       V.items = items; V.i = Math.max(0, Math.min(items.length - 1, i));
       if (items.some(x => x.kind !== 'image')) window.WosShareSheet?.prime?.('file'); // its Share then knows who takes files
       const el = build(); if (el.hidden) V.focus = document.activeElement;

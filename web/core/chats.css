@@ -472,6 +472,11 @@ a.fchip { color: inherit; text-decoration: none; }
 .mv-file .mv-dl { margin-top: 8px; padding: 11px 20px; border-radius: 99px; font-size: var(--wz-text-md); font-weight: 700; color: var(--ink); background: var(--line); border: 1px solid var(--line-2); }
 /* PDFs render in the browser's own reader (chat-kit.js show): a white page area filling the stage. */
 .mv-stage iframe.mv-pdf { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: white; }
+/* wizard-messenger issue 768: a PDF's pages drawn by the viewer itself (chat-kit pdfPages), a column that scrolls and zooms */
+.mv-doc.mv-pages { padding: 8px; overscroll-behavior: contain; }
+.mv-pages .mv-pcol { width: 100%; margin: 0 auto; }
+.mv-pages .mv-page { width: 100%; margin: 0 0 8px; background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.mv-pages .mv-page canvas { display: block; width: 100%; height: 100%; }
 .mv-tx { max-height: 30vh; overflow: auto; text-align: left; color: var(--ink-2) !important; }
 .mv-doc { position: absolute; inset: 0; overflow: auto; padding: 8px 16px 24px; touch-action: pan-x pan-y; }
 .mv-doc pre { margin: 0; font-size: 12.5px; white-space: pre-wrap; word-break: break-word; color: var(--ink-2); }
