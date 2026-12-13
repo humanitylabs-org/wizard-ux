@@ -175,7 +175,8 @@
     const P = window.WizHomeScreenPolicy, reg = window.WizCore?.apps?.('mobile'), DL = window.WizCore?.deeplink;
     if (!P || !reg || !u || u.origin !== location.origin) return null;
     const ok = a => !!a && a.kind === 'wizard' && typeof a.url === 'string' && !!a.url && !P.isShell(a.url) && P.within(a.url, a.url);
-    if (P.isShell(u.href)) { const id = DL?.isOwn?.(u) ? DL.parse(u.href)?.open : ''; const a = id ? reg.APP?.[id] : null; return ok(a) ? { app: a, path: '' } : null; }
+    // &page= (wizard-social#24): the page inside that app the link names, else its own start.
+    if (P.isShell(u.href)) { const d = DL?.isOwn?.(u) ? DL.parse(u.href) : null, a = d?.open ? reg.APP?.[d.open] : null; return ok(a) ? { app: a, path: DL.pageOf?.(a, d.page) || '' } : null; }
     let best = null;
     for (const a of reg.APPS || []) if (ok(a) && P.within(u.href, a.url) && (!best || a.url.length > best.url.length)) best = a;
     return best ? { app: best, path: u.pathname + u.search + u.hash } : null;
