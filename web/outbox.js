@@ -361,10 +361,13 @@
     if (e.status >= 500) return `Wizard was unavailable (${e.status})`;
     return e.message || `Wizard refused it (${e.status})`;
   }
+  /* fn(signal, alive): alive() says the work is still moving (a voice job the box answered "still transcribing" for,
+   * wizard-agent-service#935), and the deadline starts again from then, so ms bounds a stall, not a long take. */
   async function bounded(fn, ms = 45000) {
-    const controller = new AbortController(); let timer;
-    try { return await Promise.race([Promise.resolve().then(() => fn(controller.signal)),
-      new Promise((_, reject) => { timer = setTimeout(() => { controller.abort(); reject(new HttpError(0, 'Request timed out · original kept')); }, ms); })]); }
+    const controller = new AbortController(); let timer, fail;
+    const arm = () => { clearTimeout(timer); timer = setTimeout(() => { controller.abort(); fail(new HttpError(0, 'Request timed out · original kept')); }, ms); };
+    const alive = () => { if (!controller.signal.aborted) arm(); };
+    try { return await Promise.race([new Promise((_, reject) => { fail = reject; arm(); }), Promise.resolve().then(() => fn(controller.signal, alive))]); }
     finally { clearTimeout(timer); }
   }
   /* A recording restored from device storage can lose its bytes: the browser still lists the Blob, but reading it
@@ -400,7 +403,7 @@
   }
   async function transcribe(it, serverCopy) {
     const audio = await readAudio(it, serverCopy);
-    try { return (await bounded(signal => window.WizConfig.transcribe(audio, { prompt: window.WizConfig.voicePrompt(), signal }), TRANSCRIBE_TIMEOUT_MS)).text; }
+    try { return (await bounded((signal, alive) => window.WizConfig.transcribe(audio, { prompt: window.WizConfig.voicePrompt(), signal, alive }), TRANSCRIBE_TIMEOUT_MS)).text; }
     catch (e) { throw Object.assign(new HttpError(e.status || 0, e.message), { stt: true }); }
   }
   /* A 5xx whose body names an error came from Wizard itself (the gateway answers a restart with no body, which

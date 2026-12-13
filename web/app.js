@@ -933,7 +933,7 @@
       // Its bounded failure retains the take; commands never become agent messages.
       for (const part of blobs) {   // more than one part only after the mic was interrupted mid-take
         // A flaky line can hang a request for a long time: past this bound the take goes to the outbox instead.
-        const jj = await OUTBOX.bounded(signal => window.WizConfig.transcribe(part, { prompt, language: 'en', signal }), OUTBOX.TRANSCRIBE_TIMEOUT_MS);
+        const jj = await OUTBOX.bounded((signal, alive) => window.WizConfig.transcribe(part, { prompt, language: 'en', signal, alive }), OUTBOX.TRANSCRIBE_TIMEOUT_MS);
         words.push((jj.text || '').trim()); j.ms += jj.ms || 0;
       }
       const text = words.filter(Boolean).join(' ').trim();

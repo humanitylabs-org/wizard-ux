@@ -97,7 +97,7 @@
     },
     has(cap) { return B.bootstrap ? !!B.capabilities?.[cap] : (cap === 'voice' || cap === 'router' || cap === 'files' || cap === 'approvals' || cap === 'steer'); },
     /* One audio take → text, through whichever transcription endpoint this box has. */
-    async transcribe(blob, { prompt = '', language = '', signal } = {}) {
+    async transcribe(blob, { prompt = '', language = '', signal, alive, rejoined = false } = {}) {
       let url = C.endpoint('transcribe');
       // A cached bootstrap may have caught a busy voice service. Recheck once before rejecting the take.
       if (!url) {
@@ -118,7 +118,10 @@
           catch { throw new Error('Recording could not be read from device storage'); }
           if (!body.byteLength && blob.size) throw new Error('Recording could not be read from device storage');
         }
-        send = () => fetch(url, { method: 'POST', signal, credentials: 'same-origin', headers: { 'Content-Type': type, 'X-Wizard-Filename': `voice.${ext}` }, body });
+        // Prefer: respond-async (wizard-agent-service#935): a long take is a job on the box. The box answers 202 with the
+        // job after ~20 s when it is still transcribing and this page follows it, so no request has to stay open for
+        // the whole transcript (an 18-minute take takes ~4 minutes) and a gateway's idle cut never loses it.
+        send = () => fetch(url, { method: 'POST', signal, credentials: 'same-origin', headers: { 'Content-Type': type, 'X-Wizard-Filename': `voice.${ext}`, Prefer: 'respond-async' }, body });
       } else {
         const fd = new FormData();
         const ext = blob.type.includes('mp4') ? 'm4a' : blob.type.includes('ogg') ? 'ogg' : 'webm';
@@ -153,7 +156,46 @@
           signal?.addEventListener?.('abort', done, { once: true });
         });
       }
+      if (r.status === 202 && j.job && typeof j.poll === 'string' && j.poll.startsWith(url + '/jobs/')) {
+        const done = await C.followVoiceJob(j.poll, { signal, alive });
+        // The box restarted and lost the job: send the take once more (a new job), never fail it for that.
+        if (!done) { if (rejoined) throw Object.assign(new Error('voice_job_lost'), { status: 503 }); return C.transcribe(blob, { prompt, language, signal, alive, rejoined: true }); }
+        j = done;
+      }
       return { text: String(j.text || '').trim(), ms: j.ms ?? Math.round(performance.now() - t0), model: j.model || '' };
+    },
+    /* Follows a voice job (wizard-agent-service#935) until it answers. Each poll waits up to ~20 s on the box; every
+     * "still transcribing" answer calls alive(), so a caller's no-progress deadline (WosOutbox.bounded) starts again.
+     * A blip (502/503/504 or no answer) is ridden out like a send's for TRANSCRIBE_RETRY_MS; a lost job (404) resolves
+     * null so the caller sends again; any other refusal fails as the send would. */
+    async followVoiceJob(poll, { signal, alive } = {}) {
+      // The outage budget starts at the first failed poll (a healthy long poll takes ~20 s itself) and resets on a 202.
+      let until = 0;
+      for (let wait = 1000; ;) {
+        let r, j, blip;
+        try {
+          r = await fetch(poll, { cache: 'no-store', credentials: 'same-origin', signal });
+          j = await r.json().catch(() => ({}));
+          if (r.status === 200) return j;
+          if (r.status === 404) return null;
+          if (r.status === 202) { try { alive?.(); } catch (_) {} until = 0; wait = 1000; }
+          else {
+            const named = typeof j.error === 'string' ? j.error : j.error?.message || j.error?.code || '';
+            const e = Object.assign(new Error(named || ('HTTP ' + r.status)), { status: r.status });
+            if (![502, 503, 504].includes(r.status)) throw e;
+            blip = e;
+          }
+        } catch (e) {
+          if (e.status || signal?.aborted || e?.name === 'AbortError') throw e;
+          blip = e;
+        }
+        if (blip) { until ||= Date.now() + C.TRANSCRIBE_RETRY_MS; if (Date.now() + wait > until) throw blip; wait = Math.min(wait + 1000, 4000); }
+        await new Promise((resolve, reject) => {
+          const done = () => { clearTimeout(t); reject(signal.reason || Object.assign(new Error('Aborted'), { name: 'AbortError' })); };
+          const t = setTimeout(() => { signal?.removeEventListener?.('abort', done); resolve(); }, blip ? wait : 250);
+          signal?.addEventListener?.('abort', done, { once: true });
+        });
+      }
     },
     /* Spoken names the transcriber should spell right: the agent, the owner, the apps, the owner's words. */
     voicePrompt(extra = []) {
