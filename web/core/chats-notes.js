@@ -70,8 +70,12 @@ window.WizCore.chatsParts.notes = function ({ ago, clip, esc, LIVE, stiKind, wit
    * sender line is an "Alert" chip (or "Reminder") and its real source (core/notif-bell.js WosBell.alertLabel), never
    * the agent's name. { word, source, html } or null (switch off, or not an alert: it keeps today's line). */
   function noteAlert(it) {
-    const B = window.WosBell, a = B?.alertLabelsOn?.() ? B.alertLabel?.(it) : null;
-    if (!a) return null;
+    const B = window.WosBell; if (!B?.alertLabelsOn?.()) return null;
+    // A group folds items by app, so scheduled-job results and agent notes can share one: it names a source only when
+    // every item in it has that source, else the neutral "Notifications".
+    const all = (it?.group && Array.isArray(it.items) ? it.items : [it]).map(i => B.alertLabel?.(i));
+    let a = all[0]; if (!a) return null;
+    if (all.some(l => !l || l.word !== a.word || l.source !== a.source)) a = { word: 'Alert', source: 'Notifications' };
     const chip = `<span class="ch-al-chip">${esc(a.word)}</span>`;
     return { ...a, chip, html: chip + (a.source ? esc(clip(a.source, 40)) : '') };
   }

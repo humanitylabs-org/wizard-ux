@@ -93,6 +93,9 @@ test('Inbox rows: off, exactly as origin/main draws them; on, an Alert chip and 
   const g = on(group);
   assert.equal(g.title, '2 alerts from Scheduled job'); assert.equal(g.from, '<span class="ch-al-chip">Alert</span>', 'a pile: the chip, its title names the source');
   assert.equal(on(N.dm).from, off(N.dm).from, 'a message app\'s row is unchanged');
+  // A group that folds a scheduled job's result with an agent note (both Notifications') never claims one source.
+  const mixed = on({ ...N.cron, group: 'notifications', items: [N.cron, N.agent] });
+  assert.equal(mixed.title, '2 alerts from Notifications'); assert.match(mixed.open, /Alert from Notifications: 2 waiting/);
 });
 
 test('the classic list row (chats-notes.js noteRow): off unchanged; on, the chip and the source on its sender line', () => {
@@ -152,6 +155,7 @@ test('Have <agent> handle all: the one chat quotes them as "From alert: <source>
   assert.equal(handleAll(true, N.cron, [N.cron, cron2]), 'From alert: Scheduled job · 2 alerts');
   assert.equal(handleAll(true, N.reminder, [N.reminder, rem2]), 'From reminder: 2 reminders');
   assert.equal(handleAll(false, N.cron, [N.cron, cron2]), '2 alerts from Archimedes');
+  assert.equal(handleAll(true, N.cron, [N.cron, N.agent]), 'From alert: Notifications · 2 alerts', 'mixed sources: no one source is claimed');
 });
 
 test('the main page tells the Android app the switch\'s state, once per change; app windows and old apps are left alone', () => {
@@ -177,4 +181,21 @@ test('the main page tells the Android app the switch\'s state, once per change; 
   f.set(false); f.experience(); assert.deepEqual(f.calls, [false, true, false]);
   const w = run({ session: 'wizard-health' }); w.set(true); w.experience(); w.settle(); assert.deepEqual(w.calls, []);
   assert.doesNotThrow(() => { const g = run({ native: false }); g.experience(); g.settle(); });
+});
+
+// Agent parity (main vs routed): alerts are Notifications items, shown in the main agent's Chats only; a window pinned to
+// a routed agent (host-profile, container, restricted) never opens one (the real notifOf refuses it), so no chip and
+// no From alert quote is drawn there by this feature. A chat started from an alert is a main-agent chat; its sent
+// message's quote card is the one shared renderer (chats-tracker.js replyCard), drawn the same for every kind.
+for (const kind of ['main', 'host-profile', 'container', 'restricted']) test(`parity (${kind}): alert threads open only in the main agent's window; the From alert card is drawn the same`, () => {
+  const drafts = read('core/chats-drafts.js'), tracker = read('core/chats-tracker.js');
+  const agent = kind === 'main' ? '' : `parity-${kind}`;
+  const ctx = { KIT: { drafts: { get: () => ({ reply: { key: 'notifications:n-cron' } }) } }, winAgent: w => w.agent,
+    window: { WosSkinHost: { inboxThreads: () => true }, WosBell: { item: id => Object.values(N).find(i => i.id === id) }, WizCanOpen: () => false } };
+  const notifOf = runRecording(`${between(drafts, '  const NOTIF_KEY = ', '\n')}\n${block(drafts, '  function notifOf(w) {')}\nthis.f = notifOf;`, ctx).f;
+  const n = notifOf({ thread: '__new__', agent });
+  if (kind === 'main') assert.equal(n?.id, 'n-cron'); else assert.equal(n, null, `${kind}: no alert thread`);
+  const card = runRecording(`${block(tracker, '  function replyCard(r) {')}\nthis.c = replyCard;`, { esc, clip, KIT: { reply: { preview: r => r.message } }, WosBell: { alertLabelsOn: () => true } }).c;
+  const doc = createDocument(); doc.body.innerHTML = card({ title: 'From alert: Scheduled job · Firecrawl credit watch', message: 'Credits low.' });
+  assert.equal(doc.querySelector('.ch-rq b .ch-al-chip')?.textContent, 'From alert', `${kind}: the same card`);
 });
