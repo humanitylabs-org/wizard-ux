@@ -102,6 +102,8 @@ platform :ios do
                                            version: version, initial_build_number: 0)
     UI.user_error!("TestFlight has no build of #{version}: only a build testers had goes to the App Store") if build.to_i < 1
     # The same build testers had, no new binary. Encryption is answered in Info.plist (ITSAppUsesNonExemptEncryption).
+    # No automatic_release: with skip_metadata deliver never applies it, so the version keeps the release setting it
+    # has in App Store Connect (App Store version › App Store Version Release).
     deliver(
       api_key: key,
       app_identifier: ENV.fetch("APP_IDENTIFIER"),
@@ -111,14 +113,13 @@ platform :ios do
       skip_metadata: true,
       skip_screenshots: true,
       submit_for_review: true,
-      automatic_release: true,
       force: true,
       run_precheck_before_submit: false,
       submission_information: { add_id_info_uses_idfa: false }
     )
     UI.success("Submitted #{version} (build #{build}) to App Store review")
     if ENV["GITHUB_STEP_SUMMARY"]
-      File.open(ENV["GITHUB_STEP_SUMMARY"], "a") { |f| f.puts("Submitted #{version} (build #{build}) to App Store review; it goes live once Apple approves it.") }
+      File.open(ENV["GITHUB_STEP_SUMMARY"], "a") { |f| f.puts("Submitted #{version} (build #{build}) to App Store review; after approval it is released as that version's App Store Connect release setting says.") }
     end
   end
 end

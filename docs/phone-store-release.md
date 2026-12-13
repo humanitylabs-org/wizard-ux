@@ -33,7 +33,8 @@ Actions → **Phone store release** → Run workflow on `main` (`.github/workflo
   rollout below 1 = staged). Google reviews it before owners get it. Actions → Play promote still works on its own.
 - **ios**: `fastlane store` (`ios/fastlane/Fastfile`) in the `ios-release` environment with only the App Store
   Connect key (`ASC_KEY_P8`, `ASC_KEY_ID`, `ASC_ISSUER_ID`). It submits the newest TestFlight build of the version
-  (empty = `MARKETING_VERSION` on main) to App Store review, with no new binary, and releases it once Apple approves.
+  (empty = `MARKETING_VERSION` on main) to App Store review, with no new binary. After Apple approves it, it is
+  released as the version's release setting in App Store Connect says (automatic unless someone changed it there).
   No TestFlight build of that version = it stops. The App Store Connect key needs a role that may submit for review
   (App Manager or Admin).
 

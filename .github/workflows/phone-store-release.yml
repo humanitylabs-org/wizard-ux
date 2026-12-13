@@ -6,7 +6,7 @@ name: Phone store release
 # docs/phone-store-release.md, ticks the box and presses Run workflow. Nothing here runs on its own.
 #   android - play-promote.yml's own job (no second Play client): the internal testing build goes to Play production.
 #   ios     - ios/fastlane `store`: the newest TestFlight build of the version is submitted to App Store review, no new
-#             binary, and goes live once Apple approves it (environment ios-release, the App Store Connect key only).
+#             binary; after approval App Store Connect's release setting applies (env ios-release, the ASC key only).
 on:
   workflow_dispatch:
     inputs:
