@@ -178,6 +178,7 @@ Phone: things only the Android app can do: Wizard Everywhere (floating orb), sid
 Settings › Try new features lists unfinished features A to Z, each 'by <author>'. Only on the For testers channel; on For everyone they stay hidden, off. The same switches are in the WizardOS Tracker app (Try it). Choices follow the owner to every device.
 
 - **Chat actions that fit the moment**: Archive for now while work runs.
+- **Cool glowing tag icons in AI chats**: Tag symbols, cool tints.
 - **Ignored offers stop asking**: Ignored offers lapse.
 - **Install button on apps your agent builds**: Install on build replies.
 - **Notifications like a Mac**: macOS cards top right; iOS banners.
@@ -203,8 +204,8 @@ No longer switches (owners and old chats may still name them):
 - **Bigger text and Text size**: on for all.
 - **Summary or full reply**: opt-in now.
 - **Calm offline card**: on for all.
-- **Now playing**: on for all: bars on a playing app's icon; tap pauses.
-- **One-tap Snooze**: on for all: Snooze parks a chat at the bottom of its list.
+- **Now playing**: on for all.
+- **One-tap Snooze**: on for all.
 - **One app frame**: on for all.
 - **App Store in Apps menu**: on for all.
 - **Search Try new features**: on for all: a search field at the top of that page.
