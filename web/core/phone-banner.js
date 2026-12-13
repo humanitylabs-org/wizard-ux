@@ -211,7 +211,9 @@
   }
   // The same three steps inside another surface (the chat onboarding's phone pane): the sheet's panel without its
   // scrim, title or close button. Pairing itself is unchanged (the same phone-connect component and Phone Setup API).
-  function mount(host) {
+  // another (Settings › Devices' Pair another phone, wizard-ux#2825): a phone is already paired, so step 3 opens on the
+  // same phone-connect's connect-another steps (its code for the next phone) instead of a list of ticked steps.
+  function mount(host, { another = false } = {}) {
     if (!pc || !host) return false;
     if (sheet) { if (mounted) unmount(); else closeSheet(); }
     bar?.remove(); bar = null;
@@ -229,7 +231,18 @@
     });
     pc.attach(ui.pcEl);
     sync(); pc.refresh();
+    if (another) openAnother();
     return true;
+  }
+  function openAnother() {
+    // Once the answer says a phone is paired: step 3 open, on the connect-another steps.
+    let tries = 0;
+    const go = () => {
+      if (!ui || !mounted) return;
+      if (phoneConnected()) { toggled[3] = true; sync(); pc.connectAnother(); return; }
+      if (++tries < 40) setTimeout(go, 250);
+    };
+    go();
   }
   function unmount() {
     if (!mounted) return;
@@ -271,7 +284,7 @@
         render();
       },
     });
-    if (PANE) { const host = document.querySelector('[data-phone-steps]'); if (host) mount(host); timer = setInterval(() => pc.refresh(), 5000); return; }
+    if (PANE) { const host = document.querySelector('[data-phone-steps]'); if (host) mount(host, { another: /[?&]another=1(&|$)/.test(location.search) }); timer = setInterval(() => pc.refresh(), 5000); return; }
     const tick = () => { if (!dismissed() && !sheet) pc.refresh(); };
     setTimeout(tick, 3000);
     timer = setInterval(tick, 60000);

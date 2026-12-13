@@ -4,6 +4,8 @@
  *   ?view=<name>[&section] open a screen: work | chats | apps | settings | files | help | tour
  *   ?video=<32 hex>        play a Wizard attachment in the in-app viewer (checked with HEAD: must be video/*)
  *   ?open=<app id>         open an app (the desktop already had this; the phone gets it too)
+ *     &page=<rel address>  ...at that page inside it, relative to the app's own address (e.g. `?start=service`);
+ *                          the shell knows where each app lives, the app linking to it doesn't (wizard-social#24)
  *   ?agent=<agent id>      open that agent's own Chats (Agents MVP)
  * A session is more specific than a view, so it wins when both are present (legacy deepLink.ts).
  * The params are removed from the address bar once used (history entry and its state are kept), so a
@@ -20,7 +22,9 @@
   const VIDEO_ID = /^[a-f0-9]{32}$/;
   const VIEWS = new Set(['home', 'work', 'chats', 'apps', 'store', 'install', 'agents', 'settings', 'files', 'usage', 'help', 'tour', 'skin']);
   const SECTIONS = new Set(['errors', 'working', 'ready', 'yesterday', 'pastWeek', 'deferred', 'archive', 'drafts']);
-  const KEYS = ['session', 'view', 'section', 'video', 'open', 'agent', 'iw'];
+  const KEYS = ['session', 'view', 'section', 'video', 'open', 'page', 'agent', 'iw'];
+  // &page= with ?open=: a relative address only (no scheme, no leading slash or backslash, no `..` step, no spaces).
+  const PAGE = /^(?![/\\])(?![a-z][a-z0-9+.-]*:)[^\s\\]{1,1024}$/i;
   let H = null;
   const log = s => { window.__deeplinkLog = (window.__deeplinkLog || []).concat(s).slice(-30); };
 
@@ -37,6 +41,8 @@
     // .inWizardPath), not a true outside link (a notification's Open): never ask the native bridge for the app's
     // own window either (Codex P1, wizard-ux#2778), even on a cold boot that looks the same as one.
     if (out.open && q.get('iw') === '1') out.fromIcon = true;
+    const page = q.get('page') || '';
+    if (out.open && !out.open.startsWith('agent:') && PAGE.test(page) && !/(^|\/)\.\.?(\/|[?#]|$)/.test(page)) out.page = page;
     // ?agent=<id>: that agent's own Chats (Agents MVP).
     const agent = (q.get('agent') || '').trim(); if (!out.session && !out.view && !out.open && /^[a-z0-9][a-z0-9-]{0,40}$/.test(agent)) out.agent = agent;
     return Object.keys(out).length ? out : null;
@@ -95,7 +101,7 @@
     if (d.session) { log('session:' + d.session); H.thread(d.session); }
     else if (d.view) { log('view:' + d.view); H.view(d.view, d.section || '', d.install || ''); }
     // fromIcon: the hand-off is a jump, not a navigation (wizard-ux issue 2791): the shell passes jump() what shows the app.
-    else if (d.open) { log('open:' + d.open); H.app?.(d.open, src || null, outside && !d.fromIcon, d.fromIcon ? jump : null); }
+    else if (d.open) { log('open:' + d.open); H.app?.(d.open, src || null, outside && !d.fromIcon, d.fromIcon ? jump : null, d.page || ''); }
     else if (d.agent) { log('agent:' + d.agent); H.agent?.(d.agent); }
     if (d.video) playVideo(d.video);
     return true;
@@ -106,8 +112,17 @@
     for (const k of KEYS) if (u.searchParams.has(k)) { u.searchParams.delete(k); had = true; }
     if (had) history.replaceState(history.state, '', u.pathname + (u.searchParams.toString() ? '?' + u.searchParams : '') + u.hash);
   }
+  /* `&page=` of an app link, resolved against that app's own address: its same-origin path (or the whole address for an
+   * app on another origin), or '' when there is none or it would leave the app (another origin, above its folder). */
+  function pageOf(app, page) {
+    if (!page || !app?.url) return '';
+    let base, u; try { base = new URL(app.url, location.href); u = new URL(page, base); } catch (e) { return ''; }
+    const dir = base.pathname.replace(/[^/]*$/, '');
+    if (u.origin !== base.origin || !u.pathname.startsWith(dir) || /%(?:2f|5c|2e)/i.test(u.pathname)) return '';
+    return u.origin === location.origin ? u.pathname + u.search + u.hash : u.href;
+  }
   C.deeplink = {
-    parse, isOwn,
+    parse, isOwn, pageOf,
     // Normal Store window creation/reuse stays with each shell. Deliver without reloading its previous view.
     installInFrame(frame, query) {
       if(!frame) return false;

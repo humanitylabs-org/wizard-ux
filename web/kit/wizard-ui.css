@@ -165,5 +165,13 @@ html[data-color-scheme="light"] .wz-pill.warn { color: var(--wz-warning-light, v
 .wz-icon-button.caption { display: inline-flex; flex-direction: column; justify-content: center; gap: var(--wz-space-1); white-space: nowrap; font-size: var(--wz-text-sm); }
 .wz-icon-button.caption :is(span, small) { font-size: var(--wz-text-sm); white-space: nowrap; }
 
+/* Busy (style/busy.js, wizard-ux#2879): a button that started work keeps its colours, spins a ring in its own text colour and takes no taps. */
+:is(.wz-button, .wz-icon-button)[aria-busy="true"] { gap: var(--wz-space-2); cursor: progress; pointer-events: none; }
+:is(.wz-button, .wz-icon-button)[aria-busy="true"]:disabled { opacity: .8; }
+:is(.wz-button, .wz-icon-button)[aria-busy="true"]::before { content: ""; flex: none; width: 1em; height: 1em; box-sizing: border-box; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: wz-busy-spin .8s linear infinite; }
+[aria-busy="true"]:is(.wz-icon-button) > svg { display: none; }
+.wz-busy-error { flex-basis: 100%; margin: var(--wz-space-1) 0 0; font-size: var(--wz-text-sm); color: var(--danger); }
+@keyframes wz-busy-spin { to { transform: rotate(360deg); } }
+
 /* Native hidden state must beat authored display rules on shared controls. */
 .wz-button[hidden], .wz-row[hidden], .wz-icon-button[hidden], .wz-input[hidden] { display: none !important; }

@@ -9,6 +9,7 @@ name: Play promote
 # it only moves a versionCode Play already holds from the internal track to production.
 # The service account needs "Release to production, exclude devices, and use Play App Signing" for WizardOS in
 # Play Console › Users and permissions, beside "Release apps to testing tracks".
+# phone-store-release.yml (ux#2666, the send-to-store button with the device checklist) calls this same job.
 on:
   workflow_dispatch:
     inputs:
@@ -17,6 +18,15 @@ on:
         required: false
       rollout:
         description: Share of owners who get it, 0.01 to 1 (1 = everyone at once; less = a staged rollout)
+        required: false
+        default: '1'
+  workflow_call:
+    inputs:
+      version_code:
+        type: string
+        required: false
+      rollout:
+        type: string
         required: false
         default: '1'
 permissions:
@@ -35,8 +45,8 @@ jobs:
       - name: Send the internal testing build to production
         env:
           SA: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-          VC: ${{ github.event.inputs.version_code }}
-          ROLLOUT: ${{ github.event.inputs.rollout }}
+          VC: ${{ inputs.version_code }}
+          ROLLOUT: ${{ inputs.rollout }}
         run: |
           set -euo pipefail
           umask 077

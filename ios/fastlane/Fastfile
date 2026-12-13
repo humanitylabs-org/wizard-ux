@@ -1,4 +1,4 @@
-# Wizard for iPhone (Capacitor). Run from ios/: `fastlane sim` or `fastlane beta`.
+# Wizard for iPhone (Capacitor). Run from ios/: `fastlane sim`, `fastlane beta` or `fastlane store`.
 # Settings come from ios/fastlane/.env (copy .env.example). The .p8 key file stays outside the repo.
 require 'shellwords'
 default_platform(:ios)
@@ -91,6 +91,35 @@ platform :ios do
     UI.success("Uploaded build #{build} to TestFlight")
     if ENV["GITHUB_STEP_SUMMARY"]
       File.open(ENV["GITHUB_STEP_SUMMARY"], "a") { |f| f.puts("Uploaded #{marketing_version} (build #{build}) to TestFlight; internal testers get it once Apple finishes processing.") }
+    end
+  end
+
+  desc "Submit a TestFlight build to App Store review (phone-store-release.yml, after the device checklist)"
+  lane :store do
+    key = asc_key
+    version = ENV["APP_VERSION"].to_s.empty? ? marketing_version : ENV["APP_VERSION"]
+    build = latest_testflight_build_number(api_key: key, app_identifier: ENV.fetch("APP_IDENTIFIER"),
+                                           version: version, initial_build_number: 0)
+    UI.user_error!("TestFlight has no build of #{version}: only a build testers had goes to the App Store") if build.to_i < 1
+    # The same build testers had, no new binary. Encryption is answered in Info.plist (ITSAppUsesNonExemptEncryption).
+    # automatic_release is left out on purpose (deliver skips it with skip_metadata): the version keeps the release
+    # setting it has in App Store Connect (App Store version › App Store Version Release).
+    deliver(
+      api_key: key,
+      app_identifier: ENV.fetch("APP_IDENTIFIER"),
+      app_version: version,
+      build_number: build.to_s,
+      skip_binary_upload: true,
+      skip_metadata: true,
+      skip_screenshots: true,
+      submit_for_review: true,
+      force: true,
+      run_precheck_before_submit: false,
+      submission_information: { add_id_info_uses_idfa: false }
+    )
+    UI.success("Submitted #{version} (build #{build}) to App Store review")
+    if ENV["GITHUB_STEP_SUMMARY"]
+      File.open(ENV["GITHUB_STEP_SUMMARY"], "a") { |f| f.puts("Submitted #{version} (build #{build}) to App Store review; after approval it is released as that version's App Store Connect release setting says.") }
     end
   end
 end
