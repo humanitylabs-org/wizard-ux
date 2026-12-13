@@ -79,3 +79,54 @@ test('own-page links: long-press offers your browser (native bridge) and Downloa
   old.w.WizLinks.follow(null, 'https://example.com/a', { browse: true });
   assert.deepEqual(old.calls, [['open', 'https://example.com/a']]);
 });
+
+test('ux#2849: the long-press that opens the menu selects nothing; plain text still selects once it is shut', () => {
+  const f = links();
+  // Android's long-press selection: a live selection the page can see and drop.
+  let picked = '';
+  const sel = { get rangeCount() { return picked ? 1 : 0; }, get isCollapsed() { return !picked; }, removeAllRanges() { picked = ''; } };
+  f.doc.getSelection = () => sel;
+  const fire = type => { for (const l of f.doc.listeners[type] || []) l.f({ type }); };
+  picked = 'link'; // the press already started selecting the link before the menu opened
+  const m = f.longPress('https://www.instagram.com/p/abc');
+  assert.ok(m.menu, 'the menu opens');
+  assert.equal(picked, '', 'opening the menu drops the selection the press started');
+  assert.match(m.menu.style.cssText, /(^|;)user-select:none/);
+  assert.match(m.menu.style.cssText, /-webkit-user-select:none/);
+  assert.match(m.menu.style.cssText, /-webkit-touch-callout:none/);
+  assert.ok(!/user-select/.test(m.menu.querySelector('.wl-host').style.cssText), 'the host line inherits it (no override back to selectable)');
+  // the same press lands its selection right after the menu opened: on the host line, the link or the message
+  picked = 'www.instagram.com';
+  fire('selectionchange');
+  assert.equal(picked, '', 'a selection while the menu is open is dropped');
+  const start = { type: 'selectstart', bubbles: true, cancelable: true };
+  m.menu.querySelector('.wl-host').dispatchEvent(start);
+  assert.equal(start.defaultPrevented, true, 'no selection can start while the menu is open');
+  // menu items still work
+  f.tap(m.menu.querySelector('[data-wl="mine"]'));
+  assert.deepEqual(f.calls, [['open', 'https://www.instagram.com/p/abc']]);
+  assert.equal(f.doc.querySelector('.wiz-linkmenu'), null);
+  // menu shut: a long-press on plain text selects as before
+  picked = 'plain words';
+  fire('selectionchange');
+  assert.equal(picked, 'plain words', 'plain-text selection is left alone once the menu is shut');
+  const plain = { type: 'selectstart', bubbles: true, cancelable: true };
+  f.chat.querySelector('.bub').dispatchEvent(plain);
+  assert.notEqual(plain.defaultPrevented, true);
+});
+
+test('ux#2849: one press opens one menu (the touch timer and contextmenu never open it twice under the finger)', () => {
+  const f = links();
+  const bub = f.chat.querySelector('.bub');
+  bub.innerHTML = '<a href="https://example.com/x">x</a>';
+  const a = bub.querySelector('a');
+  a.dispatchEvent({ type: 'touchstart', bubbles: true, touches: [{ clientX: 20, clientY: 30 }] });
+  const t = f.timers.at(-1); assert.equal(t.ms, 550);
+  t.f(); // the 550 ms timer opens the menu first
+  const first = f.doc.querySelector('.wiz-linkmenu'); assert.ok(first);
+  const e = { type: 'contextmenu', bubbles: true, clientX: 20, clientY: 30 };
+  a.dispatchEvent(e); // then Android's own long-press arrives for the same press
+  assert.equal(e.defaultPrevented, true, 'the browser\'s own menu stays away');
+  assert.equal(f.doc.querySelector('.wiz-linkmenu'), first, 'the same menu stays, not rebuilt under the finger');
+  assert.equal(f.doc.querySelectorAll('.wiz-linkmenu').length, 1);
+});
