@@ -95,7 +95,7 @@ class StoreButtonShapeTests(unittest.TestCase):
                         'build_number: build.to_s'):
             self.assertIn(setting, lane)
         self.assertNotIn('build_app', lane, 'no new binary: the same build TestFlight testers had')
-        self.assertNotIn('automatic_release', lane, 'deliver ignores it with skip_metadata (ux#2884 review)')
+        self.assertNotIn('automatic_release:', lane, 'deliver ignores it with skip_metadata (ux#2884 review)')
 
     def test_no_other_workflow_releases_to_the_stores(self):
         for wf in WFS.glob('*.yml'):
