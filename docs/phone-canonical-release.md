@@ -84,8 +84,10 @@ one BuildConfig with build type `play`, empty `ORIGIN`/`HOME_URL`/`PHOTOS_SERVER
 `play-release` environment, uploads it to the **internal testing** track with `PLAY_SERVICE_ACCOUNT_JSON` (Google's
 Android Publisher API over curl/openssl/jq, no checkout). Internal testers get it without review.
 
-**Production is a button** (Jan and James, 9 Dec 2026): after device testing, run Actions › Play promote on `main`
-(empty versionCode = the newest internal build; rollout below 1 = staged). It moves that same versionCode to production
+**Production is a button** (Jan and James, 9 Dec 2026): after the device checklist in
+[phone-store-release.md](phone-store-release.md), run Actions › Phone store release (`android`, box ticked) or Play
+promote on `main` (empty versionCode = the newest internal build; rollout below 1 = staged). A native version rises
+only with native code (Native version guard, same doc). It moves that same versionCode to production
 and Google reviews it. After 3 clean store releases in a row (device testing found nothing the automated checks
 missed), Play joins the 72h train instead.
 

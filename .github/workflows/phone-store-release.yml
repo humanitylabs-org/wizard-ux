@@ -1,0 +1,99 @@
+name: Phone store release
+# The send-to-store button for the phone apps (ux#2666; Jan and James, 9 Dec 2026: test channels automatic, store
+# release a button). Built on Jan's lanes: phone-release.yml puts every new Android version into Google Play internal
+# testing and ios-release.yml every new iOS MARKETING_VERSION into TestFlight. A team member installs that exact build
+# from Play internal testing or TestFlight on a real phone, goes through the device checklist in
+# docs/phone-store-release.md, ticks the box and presses Run workflow. Nothing here runs on its own.
+#   android - play-promote.yml's own job (no second Play client): the internal testing build goes to Play production.
+#   ios     - ios/fastlane `store`: the newest TestFlight build of the version is submitted to App Store review, no new
+#             binary, and goes live once Apple approves it (environment ios-release, the App Store Connect key only).
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Which store
+        type: choice
+        options: [android, ios]
+        required: true
+      device_checked:
+        description: I installed this exact build from Play internal testing / TestFlight on a real phone and every item of the device checklist in docs/phone-store-release.md worked
+        type: boolean
+        default: false
+      android_version_code:
+        description: 'Android: Play versionCode (empty = the newest build in internal testing)'
+        type: string
+        required: false
+      android_rollout:
+        description: 'Android: share of owners who get it, 0.01 to 1'
+        type: string
+        default: '1'
+      ios_version:
+        description: 'iPhone: version testers had (empty = MARKETING_VERSION on main)'
+        type: string
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: phone-store-release-${{ inputs.platform }}
+  cancel-in-progress: false
+jobs:
+  checklist:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Device checklist ticked, from main, plain inputs
+        env:
+          CHECKED: ${{ inputs.device_checked }}
+          PLATFORM: ${{ inputs.platform }}
+          IOS_VERSION: ${{ inputs.ios_version }}
+        run: |
+          set -euo pipefail
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::Store releases run only from main"; exit 1; }
+          [ "$CHECKED" = true ] || { echo "::error::Tick the device checklist box first (docs/phone-store-release.md)"; exit 1; }
+          [ -z "${IOS_VERSION:-}" ] || printf '%s' "$IOS_VERSION" | grep -Eq '^[0-9]+\.[0-9]+(\.[0-9]+)?$' || {
+            echo "::error::ios_version must look like 0.2.0"; exit 1; }
+          echo "Store release of $PLATFORM requested by $GITHUB_ACTOR after the device checklist." >> "$GITHUB_STEP_SUMMARY"
+
+  play:
+    needs: checklist
+    if: inputs.platform == 'android'
+    uses: ./.github/workflows/play-promote.yml
+    with:
+      version_code: ${{ inputs.android_version_code }}
+      rollout: ${{ inputs.android_rollout }}
+
+  app-store:
+    needs: checklist
+    if: inputs.platform == 'ios' && github.ref == 'refs/heads/main'
+    runs-on: macos-15
+    timeout-minutes: 30
+    environment: ios-release
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: App Store Connect key
+        env:
+          ASC_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          [ -n "$ASC_P8" ] || { echo "::error::ASC_KEY_P8 is missing from the ios-release environment (ios/README.md)"; exit 1; }
+          printf '%s' "$ASC_P8" | base64 --decode > "$RUNNER_TEMP/asc.p8"
+          echo "ASC_KEY_PATH=$RUNNER_TEMP/asc.p8" >> "$GITHUB_ENV"
+      - name: Submit the TestFlight build to App Store review
+        working-directory: ios
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APP_IDENTIFIER: ai.wizards.os
+          APP_VERSION: ${{ inputs.ios_version }}
+        run: |
+          command -v fastlane >/dev/null || brew install fastlane
+          fastlane store
+      - name: Remove the key file
+        if: always()
+        run: rm -f "$RUNNER_TEMP/asc.p8"
