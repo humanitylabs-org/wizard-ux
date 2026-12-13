@@ -4,7 +4,7 @@
   'use strict';
   if (window.WizAppServices) return;
   const VERSION = 1, ORIGIN = location.origin, frames = new Map();
-  const OPS = new Set(['ready', 'share.text', 'share.file', 'share.wizard', 'voice.transcribe', 'lookup.explain', 'share.receive', 'share.targets', 'share.pending', 'share.ack', 'capture.pending', 'capture.ack', 'update.hold', 'update.release', 'badge.set', 'titlebar.set', 'tabs.set', 'menu.set', 'chat.actions', 'orb.set', 'audio.duck', 'identity.info', 'identity.sign', 'identity.nip44_encrypt', 'identity.nip44_decrypt', 'shell.openCompanion', 'shell.closeCompanion', 'shell.postCompanion', 'shell.focusApp']);
+  const OPS = new Set(['ready', 'share.text', 'share.file', 'share.wizard', 'voice.transcribe', 'lookup.explain', 'share.receive', 'share.targets', 'share.pending', 'share.ack', 'capture.pending', 'capture.ack', 'update.hold', 'update.release', 'badge.set', 'titlebar.set', 'tabs.set', 'menu.set', 'chat.actions', 'orb.set', 'audio.duck', 'identity.info', 'identity.sign', 'identity.nip44_encrypt', 'identity.nip44_decrypt', 'shell.openCompanion', 'shell.closeCompanion', 'shell.postCompanion', 'shell.focusApp', 'access.allow']);
   let registry, available = null, serial = 0, rootArm = null;
   // Share receiving (docs/SHARE-SHEET.md): the share sheet hands its per-app ops here once, at shell load, before
   // any app frame exists; they are never on a global, so a frame reaches only its own app id's items.
@@ -333,6 +333,77 @@
     if (r.status === 404 && j?.error === 'app_not_found') return { access: { state: 'absent' } };
     if (!r.ok || !Array.isArray(j?.agents)) throw fault(typeof j?.error === 'string' && /^[a-z0-9_]{1,64}$/.test(j.error) ? j.error : 'request_failed');
     return { access: { state: 'ok', agents: j.agents } };
+  }
+  /* Allow, inside the asking app (wizard-social issue 11): an app that asked an account app for access (the Google
+   * app's per-operation requests) gets Wizard's own sheet over its window instead of a trip to that app and back.
+   * Wizard reads the requests and records the answer on that app's owner route (X-Wizard-App-Access, like Connected
+   * accounts' /api/panel/agent-access), always for the verified window's own app id, never one the page names. Only
+   * right after a real tap in that window, and the Allow tap is on Wizard's own sheet, out of the app's reach. The app
+   * only learns one word: allowed, not_now, nothing_waiting or unavailable. */
+  const ALLOW_FROM = { 'wizard-google': 'api/panel/requests' };
+  const allowEsc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let allowOpen = null;
+  async function allowAccess(st, args, tapped, alive = () => valid(st)) {
+    if (tapped !== true) throw fault('Allow needs a tap in the app');
+    if (document.hidden || st?.isVisible?.() !== true) throw fault('Open the app first');
+    const app = typeof args?.app === 'string' ? args.app : '';
+    const holder = ALLOW_FROM[app] && apps().find(a => a.id === app && a.kind !== 'native' && a.url);
+    if (!holder || allowOpen) return 'unavailable';
+    allowOpen = 'asking'; // one at a time from the first await on: a second call from the same tap gets 'unavailable'
+    try { return await allowAsk(st, app, holder, alive); } finally { if (allowOpen === 'asking') allowOpen = null; }
+  }
+  async function allowAsk(st, app, holder, alive) {
+    let route; try { route = new URL(ALLOW_FROM[app], new URL(String(holder.url).replace(/\/?$/, '/'), ORIGIN)); } catch (_) { return 'unavailable'; }
+    if (route.origin !== ORIGIN) return 'unavailable';
+    // Deciding needs the account app's own owner session and its CSRF token, as its own Approve does: Wizard opens one
+    // on that app's /api/session just before the decision (the app frame never sees it).
+    const session = async () => {
+      const r = await fetch(new URL('api/session', route.href.replace(/api\/panel\/requests$/, '')).href, { method: 'POST', cache: 'no-store', credentials: 'same-origin', redirect: 'error',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Wizard-Request': 'bootstrap' }, body: '{}' });
+      let j = null; try { j = await r.json(); } catch (_) {}
+      if (!r.ok || typeof j?.csrf !== 'string') throw fault('request_failed');
+      return j.csrf;
+    };
+    const call = async (url, body, csrf) => {
+      const headers = { Accept: 'application/json', 'X-Wizard-App-Access': '1', ...(body ? { 'Content-Type': 'application/json' } : {}), ...(csrf ? { 'X-CSRF-Token': csrf } : {}) };
+      const r = await fetch(url, { method: body ? 'POST' : 'GET', cache: 'no-store', credentials: 'same-origin', redirect: 'error', headers, ...(body ? { body: JSON.stringify(body) } : {}) });
+      let j = null; try { j = await r.json(); } catch (_) {}
+      if (!r.ok || !Array.isArray(j?.requests)) throw fault('request_failed');
+      return j;
+    };
+    let doc; try { doc = await call(route.href + '?app=' + encodeURIComponent(st.appId)); } catch (_) { return 'unavailable'; }
+    const req = doc.requests[0];
+    if (!req || typeof req.id !== 'string') return 'nothing_waiting';
+    const answer = await allowSheet(st, String(doc.name || holder.name || app), req, Array.isArray(doc.accounts) ? doc.accounts : []);
+    if (!answer || !alive()) return 'not_now'; // the same window still shows this app (boundary: boundaryLive)
+    await call(route.href + '/' + encodeURIComponent(req.id), { app: st.appId, approve: true, ...(answer.account ? { account: answer.account } : {}) }, await session());
+    return 'allowed';
+  }
+  // Wizard's own sheet over the app: what the app asks for in the account app's own words, which account, Allow or Not now.
+  function allowSheet(st, holderName, req, accounts) {
+    return new Promise(resolve => {
+      const d = document.createElement('dialog'), id = 'wos-allow-' + Math.random().toString(36).slice(2, 8);
+      d.className = 'wz-sheet wos-allow-sheet'; d.setAttribute('aria-labelledby', id);
+      const ops = (Array.isArray(req.operations) ? req.operations : []).slice(0, 12);
+      const choose = !req.account && accounts.length > 1;
+      d.innerHTML = `<h2 id="${id}">Allow ${allowEsc(appName(st))}?</h2><p>${allowEsc(appName(st))} asks ${allowEsc(holderName)} to:</p>`
+        + `<ul>${ops.map(o => `<li>${allowEsc(o.label || o.id)}</li>`).join('')}</ul>`
+        + (typeof req.reason === 'string' && req.reason ? `<p class="wos-allow-why">“${allowEsc(req.reason.slice(0, 200))}”</p>` : '')
+        + (choose ? `<fieldset class="wos-allow-accounts"><legend>Account</legend>${accounts.slice(0, 8).map((a, i) => `<label><input type="radio" name="wos-allow-account" value="${allowEsc(a.id)}"${i ? '' : ' checked'}> ${allowEsc(a.email || a.id)}</label>`).join('')}</fieldset>`
+          : accounts.length === 1 ? `<p class="wos-allow-why">${allowEsc(accounts[0].email || '')}</p>` : '')
+        + `<p class="wos-allow-why">You can take it back in ${allowEsc(holderName)} at any time.</p>`
+        + `<div class="wz-actions"><button type="button" class="wz-button quiet" data-allow-no>Not now</button><button type="button" class="wz-button" data-allow-yes>Allow</button></div>`;
+      document.body.appendChild(d);
+      let chose = null;
+      d.addEventListener('click', e => {
+        if (e.target.closest('[data-allow-yes]')) chose = { account: choose ? d.querySelector('input[name="wos-allow-account"]:checked')?.value : null };
+        else if (!e.target.closest('[data-allow-no]')) return;
+        d.close();
+      });
+      d.addEventListener('close', () => { if (allowOpen === d) allowOpen = null; d.remove(); resolve(chose); });
+      allowOpen = d;
+      if (window.WzSheet?.open) window.WzSheet.open(d); else d.showModal();
+    });
   }
   // App badge: an installed app's own unread count on its desk mark / bar badge (same slot Notifications uses).
   // Keyed by the verified frame's app id, so an app can only badge itself; shell-owned counts are not writable.
@@ -889,6 +960,8 @@
       orb: Object.freeze({ set(spec) { check(); return setOrb(st, spec); }, shown() { check(); return orbShown(st.frame); } }),
       // Lower Wizard Music while this app plays a short sound; duck(false) restores it. Resolves true when ducked.
       audio: Object.freeze({ duck(on) { check(); return window.WizBackgroundAudio?.duck ? window.WizBackgroundAudio.duck(st, !!on) : Promise.resolve(false); } }),
+      // Wizard's own Allow sheet for an access request this app made (allowAccess): only right after a tap in it.
+      access: Object.freeze({ allow(args) { check(); return allowAccess(st, args, source.navigator?.userActivation?.isActive === true); } }),
       tabs: Object.freeze({ set(list) { check(); return setTabs(st, list); } }),
       menu: Object.freeze({ set(list) { check(); return setMenu(st, list); } }),
       chat: Object.freeze({ setActions(list) { check(); return setChatActions(st, list); } }),
@@ -1143,6 +1216,7 @@
       if (d.op === 'menu.set') value = svc.menu.set(d.args?.items);
       if (d.op === 'chat.actions') value = svc.chat.setActions(d.args?.actions);
       if (d.op === 'audio.duck') value = await svc.audio.duck(d.args?.on === true);
+      if (d.op === 'access.allow') value = await svc.access.allow(d.args);
       if (d.op.startsWith('vault.')) { try { value = await svc.vault[d.op.slice(6)](d.op === 'vault.seal' ? d.args?.secret : d.args?.title, d.args?.title); } catch (err) { reply(null, 'vault:' + (err.code || 'failed')); return; } }
       if (d.op === 'titlebar.set') value = svc.titlebar.set(d.args?.tools);
       if (d.op === 'orb.set') value = svc.orb.set(d.args?.spec);
@@ -1432,6 +1506,8 @@
       // Lower Wizard Music while this app plays a short sound. The window owns the duck: a new document or closing the
       // window restores the music (onReset, reset).
       if (method === 'audio.duck') return window.WizBackgroundAudio?.duck ? window.WizBackgroundAudio.duck(st, args?.on === true) : false;
+      // Wizard's own Allow sheet (allowAccess); browser-boundary.js already required a real tap in this window.
+      if (method === 'access.allow') return allowAccess(st, args, ctx?.tapped, () => boundaryLive(st));
       if (method === 'vault.has' || method === 'vault.seal' || method === 'vault.open' || method === 'vault.forget') return boundaryVault(st, frame, method.slice(6), args);
       if (['identity.info', 'identity.sign', 'identity.nip44_encrypt', 'identity.nip44_decrypt'].includes(method)) return boundaryIdentity(st, frame, method.slice(9), args);
       if (method.startsWith('capture.')) return boundaryCapture(st, frame, method, args, ctx);

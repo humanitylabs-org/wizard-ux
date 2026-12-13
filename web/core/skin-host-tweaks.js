@@ -311,7 +311,10 @@ window.WizCore.skinHostParts.tweaks = function ({ fault, guard, inboxThreads, in
         const it = window.WosBell?.item?.(id); if (!it || typeof skinHostVars.shell?.contextDraft !== 'function') return false;
         // An app's item rides with its app name, so the agent knows where it came from (and which app tools to use).
         const app = it.app || it.from, name = it.appName || it.fromName || app;
-        const title = app ? `${name}: ${it.title || 'Item'}` : it.title;
+        // Alerts look like alerts (humanitylabs-org/wizard-ux#2867, switch wizard/alert-labels, off by default): the quoted
+        // item reads "From alert: <source> · <title>", so the chat it starts stays recognisable once the alert is done.
+        const B = window.WosBell, al = B?.alertLabelsOn?.() ? B.alertLabel?.(it) : null;
+        const title = al ? `From ${al.word.toLowerCase()}: ${al.source ? al.source + ' · ' : ''}${it.title || 'Item'}` : app ? `${name}: ${it.title || 'Item'}` : it.title;
         const message = app ? `${it.message}\n\n(From the ${name} app, ${app}; item ${it.key || it.id})` : it.message;
         return !!skinHostVars.shell.contextDraft('notifications:' + it.id, { title, message }, String(words || ''));
       },

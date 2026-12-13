@@ -103,7 +103,7 @@
   const VERSION = 1, TYPE = 'wizard:boundary', ASK_MS = 1200, SANDBOX = 'allow-scripts allow-forms allow-downloads';
   const sessions = new Map(), pending = new Map(), fieldListeners = new Set(), inputListeners = new Set(), orbListeners = new Set();
   const resetListeners = new Set(), SERVED = ['badge.set', 'titlebar.set', 'tabs.set', 'menu.set', 'chat.actions', 'share.text', 'share.file', 'share.wizard', 'voice.transcribe', 'lookup.explain', 'update.hold', 'update.release',
-    'share.receive', 'share.targets', 'share.pending', 'share.ack', 'audio.duck', 'vault.has', 'vault.seal', 'vault.open', 'vault.forget',
+    'share.receive', 'share.targets', 'share.pending', 'share.ack', 'audio.duck', 'access.allow', 'vault.has', 'vault.seal', 'vault.open', 'vault.forget',
     'identity.info', 'identity.sign', 'identity.nip44_encrypt', 'identity.nip44_decrypt',
     'capture.sync', 'capture.prepare', 'capture.release', 'capture.start', 'capture.call', 'capture.settle', 'capture.pending', 'capture.ack', 'capture.confirm',
     'storage.load', 'storage.save', 'idb.load', 'idb.commit', 'idb.drop', 'idb.list', 'net.fetch', 'net.abort', 'net.ack', 'ws.open', 'ws.send', 'ws.close', 'link.open',
@@ -114,7 +114,7 @@
   // with the tap it is handed (a fresh tap, or a recording this window prepared on one; a start on touch-down is held
   // until a tap confirms it, capture.confirm).
   // Opening a link (link.open: a new tab, another site, another app) needs the same tap, as a browser's own pop-up rule.
-  const TAPPED = ['share.text', 'share.file', 'share.wizard', 'capture.prepare', 'link.open'], INFLIGHT = 4;
+  const TAPPED = ['share.text', 'share.file', 'share.wizard', 'capture.prepare', 'link.open', 'access.allow'], INFLIGHT = 4;
   // An app's own backend calls (net.fetch): a separate budget, so a slow call never blocks Back or the other services.
   const NET_INFLIGHT = 8, NET_MAX = 32 * 1024 * 1024;
   // Owner routes on this origin: the same list as core/shell-token.js OWNER (a test keeps them identical). An app's

@@ -2,8 +2,8 @@
 // First-run touches (core/first-run-touches.js, Sent's running badge in core/chats-sent.js), team feedback 11 Dec 2026,
 // on the real desktop shell after the chat onboarding is over: the tips one at a time (orb, app rail, Sent once a chat
 // runs), each written once to ui-preferences; the Sent badge counting running chats live and hiding at 0; a run seen
-// going for 3+ minutes ending with the celebration line (Playwright's clock moves time on); none on a second one within
-// the hour. Usage: QA_PLAYWRIGHT=<module> QA_CHROMIUM=/usr/bin/chromium [QA_OUT=dir] node tests/qa-first-run-touches.cjs
+// going for 3+ minutes ending with the done note (Playwright's clock moves time on); no hourly limit.
+// Usage: QA_PLAYWRIGHT=<module> QA_CHROMIUM=/usr/bin/chromium [QA_OUT=dir] node tests/qa-first-run-touches.cjs
 // (The phone pane check this fixture started from: tests/qa-phone-pane.cjs.)
 //
 // The chat onboarding's phone pane (web/phone/, wizard-ux #2797) in a real browser on the real desktop shell, as a
@@ -138,8 +138,9 @@ async function run(browser, mode = 'one') {
     Object.assign(box.sessions[2], { status: 'completed', wizard_last_run_status: 'completed', message_count: 2 });
     Object.assign(box.sessions[1], { status: 'completed', wizard_last_run_status: 'completed', message_count: 2 });
     const cele = () => page.evaluate(() => document.querySelector('.wfr-cele span')?.textContent || '');
-    const line = await wait(cele, 'celebration');
-    assert.match(line, /^Done: about [4-6] min of work handled for you\. Keep on wizarding\.$/);
+    const line = await wait(cele, 'done note');
+    assert.match(line, /is done$/);
+    assert.ok(!/min of work handled|Keep on wizarding/.test(line));
     await nap(500); await shot('4-celebration');
     assert.equal(await wait(async () => (await badge()) === '' && 'gone', 'badge hidden at 0'), 'gone');
     assert.equal(await page.locator('.wfr-cele').count(), 1, 'one line for two runs ending together');

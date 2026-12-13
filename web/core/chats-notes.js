@@ -66,8 +66,21 @@ window.WizCore.chatsParts.notes = function ({ ago, clip, esc, LIVE, stiKind, wit
     return m === 'needs' ? '<span class="ch-act-ind"><i class="ch-chan-dot" role="img" aria-label="Needs you"></i></span>'
       : m === 'new' ? '<span class="ch-act-ind"><i class="ch-chan-dot new" role="img" aria-label="Unread"></i></span>' : '<span class="ch-act-ind" aria-hidden="true"></span>';
   }
+  /* Alerts look like alerts (humanitylabs-org/wizard-ux#2867, switch wizard/alert-labels, off by default): an alert's
+   * sender line is an "Alert" chip (or "Reminder") and its real source (core/notif-bell.js WosBell.alertLabel), never
+   * the agent's name. { word, source, html } or null (switch off, or not an alert: it keeps today's line). */
+  function noteAlert(it) {
+    const B = window.WosBell; if (!B?.alertLabelsOn?.()) return null;
+    // A group folds items by app, so scheduled-job results and agent notes can share one: it names a source only when
+    // every item in it has that source, else the neutral "Notifications".
+    const all = (it?.group && Array.isArray(it.items) ? it.items : [it]).map(i => B.alertLabel?.(i));
+    let a = all[0]; if (!a) return null;
+    if (all.some(l => !l || l.word !== a.word || l.source !== a.source)) a = { word: 'Alert', source: 'Notifications' };
+    const chip = `<span class="ch-al-chip">${esc(a.word)}</span>`;
+    return { ...a, chip, html: chip + (a.source ? esc(clip(a.source, 40)) : '') };
+  }
   function noteRow(it) {
-    const later = !!it.read, from = noteSrcName(it), n = it.group ? it.items.length : 0;
+    const later = !!it.read, al = noteAlert(it), from = al ? al.source || 'Reminders' : noteSrcName(it), n = it.group ? it.items.length : 0;
     // Alerts as equal cards (wizard-ux issue 2214): a group is "5 alerts from Oscar", newest title as its line.
     const pile = n > 0;
     const title = pile ? `${n} alerts from ${from}` : noteTitle(it);
@@ -79,8 +92,8 @@ window.WizCore.chatsParts.notes = function ({ ago, clip, esc, LIVE, stiKind, wit
     // Plain alert rows (wizard-ux issue 1941, on for everyone): a chat row like the threads around it (the same status
     // tile, the source where a thread names its channel), marked only by a small bell before the source name (Inbox
     // rows draw theirs in core/chats-inboxrows.js ibNoteRow). No amber card, pill, tile or time.
-    return `<div class="ch-row-wrap ch-al-wrap${later ? ' later' : ''}${pile ? ` ch-acard-pile${n > 2 ? ' is-deep' : ''}` : ''}" data-morph-key="${n ? `notifg:${esc(it.group)}:${later ? 'l' : 'a'}` : `notif:${esc(it.id)}`}"><button type="button" class="ch-row ch-notif-row ch-al-row${later ? ' deferred' : ' unread'}" data-chnotif="${esc(it.id)}"${it.app ? ` data-chnotif-app="${esc(it.app)}"` : ''}${n ? ` data-chnotif-group="${esc(it.group)}"` : ''} aria-label="${esc(clip('Alert from ' + lbl, 200))}" aria-haspopup="dialog" aria-keyshortcuts="Shift+F10" title="${n ? 'Open the newest · the rest are listed under it' : 'Open'} · hold or open the context menu for actions"><span class="emo sti ch-al-ic" aria-hidden="true">${noteIcon(it)}</span>
-      <span class="bd"><span class="tp"><b>${esc(clip(title, 160))}</b><time>${esc(ago(new Date(noteAt(it)).toISOString()))}</time></span>${pile ? `<span class="ch-chan-line ch-al-from">${NOTE_BELL}${esc(pv)}</span><span class="pv">${NOTE_BELL}${esc(pv)}${extra}</span>` : `<span class="ch-chan-line ch-al-from">${NOTE_BELL}${esc(clip(from, 40))}</span><span class="pv"><span class="ch-chan-tag ch-al-from">${NOTE_BELL}${esc(clip(from, 40))}</span> · ${esc(pv)}</span>`}</span>${noteInd(it)}</button></div>`;
+    return `<div class="ch-row-wrap ch-al-wrap${later ? ' later' : ''}${pile ? ` ch-acard-pile${n > 2 ? ' is-deep' : ''}` : ''}" data-morph-key="${n ? `notifg:${esc(it.group)}:${later ? 'l' : 'a'}` : `notif:${esc(it.id)}`}"><button type="button" class="ch-row ch-notif-row ch-al-row${later ? ' deferred' : ' unread'}" data-chnotif="${esc(it.id)}"${it.app ? ` data-chnotif-app="${esc(it.app)}"` : ''}${n ? ` data-chnotif-group="${esc(it.group)}"` : ''} aria-label="${esc(clip(`${al?.word || 'Alert'} from ` + lbl, 200))}" aria-haspopup="dialog" aria-keyshortcuts="Shift+F10" title="${n ? 'Open the newest · the rest are listed under it' : 'Open'} · hold or open the context menu for actions"><span class="emo sti ch-al-ic" aria-hidden="true">${noteIcon(it)}</span>
+      <span class="bd"><span class="tp"><b>${esc(clip(title, 160))}</b><time>${esc(ago(new Date(noteAt(it)).toISOString()))}</time></span>${pile ? `<span class="ch-chan-line ch-al-from">${al ? al.chip : NOTE_BELL}${esc(pv)}</span><span class="pv">${al ? al.chip : NOTE_BELL}${esc(pv)}${extra}</span>` : `<span class="ch-chan-line ch-al-from">${al ? al.html : NOTE_BELL + esc(clip(from, 40))}</span><span class="pv"><span class="ch-chan-tag ch-al-from">${al ? al.html : NOTE_BELL + esc(clip(from, 40))}</span> · ${esc(pv)}</span>`}</span>${noteInd(it)}</button></div>`;
   }
-  return { fold, noteAt, noteIcon, notePlain, noteRow, noteSiblings, noteSrcName, noteTitle, priorityGroups, sesRank, bindLate: v => { if ('snoozeLast' in v) snoozeLast = v.snoozeLast; } };
+  return { fold, noteAlert, noteAt, noteIcon, notePlain, noteRow, noteSiblings, noteSrcName, noteTitle, priorityGroups, sesRank, bindLate: v => { if ('snoozeLast' in v) snoozeLast = v.snoozeLast; } };
 };
