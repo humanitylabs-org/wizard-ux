@@ -184,7 +184,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Ignored offers stop asking**: Ignored offers lapse.
 - **Install button on apps your agent builds**: Install on build replies.
 - **Notifications like a Mac**: macOS cards top right; iOS banners.
-- **Resources looks like the folder menu**: Folder menu look.
 - **Sent's running count**: Running chats.
 - **Wizard switcher always at top left**: Phone.
 - **Working chats in Inbox**: At its bottom.
@@ -204,6 +203,7 @@ Switches that are ordinary settings or views, not tester switches:
 
 No longer switches (owners and old chats may still name them):
 - **Long-task done note**: on for all.
+- **Resources looks like the folder menu**: on for all.
 - **Messages tile opens the app's filters**: on for all.
 - **Muted-neon outline icons in AI chats**: on for all.
 - **App icons open in Wizard**: on for all.
