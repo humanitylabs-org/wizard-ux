@@ -46,7 +46,7 @@ body>.rs-backdrop{position:fixed}
 /* Resources looks like the AI chats tile menu (humanitylabs-org/wizard-ux#2863, Robert approved; shipped for everyone
  * 13 Dec 2026): the panel, header, tabs and AI accounts rows take the folder menu's look (phone-sections.css .ap-panel),
  * on the phone and the desktop, from the active skin's tokens. Devices and Health keep their content. */
-.rs-sheet.rs-menu {
+.rs-sheet.rs-sheet.rs-menu {
   --rm-ink: var(--wz-text, var(--ink)); --rm-ink-2: var(--wz-text-secondary, var(--ink-2)); --rm-ink-3: var(--wz-text-muted, var(--ink-3));
   --rm-line: var(--wz-border, var(--line-2)); --rm-rule: color-mix(in srgb, var(--rm-line) 60%, transparent);
   --rm-accent: var(--wz-accent, var(--violet-2)); --rm-hover: color-mix(in srgb, var(--rm-ink) 8%, transparent);
@@ -71,7 +71,7 @@ body>.rs-backdrop{position:fixed}
 }
 .rs-sheet.rs-menu .rs-tabs button > span { display: block; max-width: 100%; overflow: visible; white-space: nowrap; text-align: center; text-box: trim-both cap alphabetic; }
 .rs-sheet.rs-menu .rs-tabs button:active { background: var(--rm-hover); }
-.rs-sheet.rs-menu .rs-tabs .selected { background: color-mix(in srgb, var(--rm-accent) 16%, transparent); color: var(--rm-accent); font-weight: 600; }
+.rs-sheet.rs-menu .rs-tabs .selected { background: color-mix(in srgb, var(--rm-accent) 16%, transparent); color: var(--rm-accent); font-weight: 600; box-shadow: none; }
 .rs-detail-body{padding:6px 14px 18px;overflow:auto;min-height:0;flex:1;overscroll-behavior:contain}
 .rs-detail-body .st-group{margin:0;padding:0;background:transparent;border:0}
 .rs-sheet.rs-menu .st-usage h4 { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; padding: 0 0 0 4px; color: var(--rm-ink-3); font: 600 .78125rem/1.3 var(--wz-font-ui, var(--font, system-ui, sans-serif)); letter-spacing: 0; text-transform: none; }

@@ -100,3 +100,14 @@ test('the menu\'s panel, header, tabs and unboxed rows; Settings › AI usage ro
   const out = host.querySelector('.us-row');
   assert.match(styleOf(out, SHEETS, 'border'), /1px solid/); assert.equal(styleOf(out, SHEETS, 'border-radius'), '14px');
 });
+
+test('under the obsidian skin, the menu look still wins over the skin\'s own .rs-sheet / .rs-detail-head rules', async () => {
+  const b = boot(), sheet = await openAi(b);
+  b.doc.documentElement.setAttribute('data-skin', 'obsidian');
+  const withSkin = [...SHEETS, parseCss(read('web/skins/obsidian/skin.css'))];
+  assert.equal(styleOf(sheet, withSkin, 'border-radius'), '18px', 'the menu\'s corners beat the skin\'s plain sheet');
+  assert.match(styleOf(sheet, withSkin, 'background-image'), /linear-gradient\(var\(--wz-panel/, 'opaque panel fill beats the skin');
+  assert.equal(styleOf(sheet.querySelector('.rs-detail-head'), withSkin, 'min-height'), '60px', 'header geometry beats the skin\'s own .rs-detail-head rule');
+  const tab = sheet.querySelector('[data-res-tab="ai"]');
+  assert.equal(styleOf(tab, withSkin, 'color'), 'var(--rm-accent)', 'the selected tab stays the accent pill under the skin');
+});
