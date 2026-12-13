@@ -1,0 +1,16 @@
+{
+  "id": "wizard/alert-labels",
+  "name": "Alerts look like alerts",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2867"
+  ],
+  "filed_by": "James",
+  "description": "Off (the default), an alert in Chats is a row with a small bell and the agent's name, like a message from your agent, and a phone push says only Wizard. On, an alert row says Alert (or Reminder) in a small chip with where it came from (an app, Scheduled job, App updates, Notifications), the phone push says Alert · <source>, and a chat started from an alert keeps a From alert line above your message."
+}

@@ -244,4 +244,40 @@ public class AppNotifyPolicyTest {
         assertEquals("messenger", AppNotifyPolicy.phoneSource(item("m", 1, "x", 3, "app:messenger")));
         assertEquals("notifications", AppNotifyPolicy.phoneSource(item("n", 1, "x", 3)));
     }
+
+    /* Alerts look like alerts (humanitylabs-org/wizard-ux#2867, shell switch wizard/alert-labels, off by default): the
+     * push's sub-text names an alert and its source with the switch on; off, it is the channel's name as before. The
+     * shell's Inbox chip (web/core/notif-bell.js WosBell.alertLabel) follows the same table
+     * (tests/alert-labels.test.mjs). */
+    static String sub(JSONObject it, String channel, boolean on) throws Exception {
+        AppNotifyPolicy.Pass p = AppNotifyPolicy.pass(new JSONArray().put(it.put("time", 10)),
+                new JSONObject().put("system:wizard-updates", "chats").put("system:app-updates", "chats"), 1, new HashSet<>());
+        assertEquals(1, p.post.size());
+        return AppNotifyPolicy.subText(p.post.get(0), channel, on);
+    }
+
+    @Test
+    public void anAlertsPushNamesItAndItsSourceOnlyWithTheSwitchOn() throws Exception {
+        // Off: every push keeps its channel's name, exactly as before.
+        assertEquals("Notifications", sub(item("a", 0, "Credits low", 3, "cron"), "Notifications", false));
+        assertEquals("Mail", sub(item("m", 0, "Mail keeps crashing", 3, "app:wizard-mail"), "Mail", false));
+        // On: a scheduled job's result, an agent note, a System notice, an app's alert, a reminder.
+        assertEquals("Alert · Scheduled job", sub(item("a", 0, "Firecrawl credit watch", 3, "cron"), "Notifications", true));
+        assertEquals("Alert · Scheduled job", sub(item("s", 0, "Security Watch", 3).put("source", "cron"), "Notifications", true));
+        assertEquals("Alert · Notifications", sub(item("n", 0, "Disk almost full", 3), "Notifications", true));
+        assertEquals("Alert · App updates", sub(item("u", 0, "App updates need a look", 3), "Notifications", true));
+        assertEquals("Alert · Wizard updates", sub(item("w", 0, "Restart needed", 3, "wizard-system", "wizard-updates"), "Notifications", true));
+        assertEquals("Alert · Mail", sub(item("m", 0, "Mail keeps crashing", 3, "app:wizard-mail"), "Mail", true));
+        assertEquals("Reminder", sub(item("r", 0, "Call the bank", 3, "reminder"), "Notifications", true));
+        assertEquals("Reminder", sub(item("r2", 0, "Reminder: call the bank", 3), "Notifications", true));
+    }
+
+    @Test
+    public void chatRepliesAndMessagesKeepTheirSenderWithTheSwitchOn() throws Exception {
+        JSONObject reply = item("c", 0, "Archimedes", 3, "app:chats", "chat-reply").put("link", "/wizard-os-home/?session=abc");
+        assertEquals("Chats", sub(reply, "Chats", true));
+        assertEquals("Messenger", sub(item("dm", 0, "Carlos", 3, "app:messenger"), "Messenger", true));
+        assertEquals("Telegram", sub(item("tg", 0, "Ana", 3, "app:telegram"), "Telegram", true));
+        assertEquals(null, AppNotifyPolicy.alertKind(item("dm", 0, "Carlos", 3, "app:tg-style")));
+    }
 }

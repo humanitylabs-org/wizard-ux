@@ -220,7 +220,7 @@ window.WizCore.tagIcons = (() => {
   return Object.freeze({ icon, name, wosName, cool, draw, tint, danger, TINTS, emoji: Object.freeze(Object.keys(TI_EMOJI)), coolEmoji: Object.freeze(Object.keys(COOL_EMOJI)) });
 })();
 window.WizCore.chatsParts = window.WizCore.chatsParts || {};
-window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agentName, ago, attOf, chanAt, chanFace, chanStore, chatVars, ch, clip, closeRowSheet, draftTag, elOf, esc, inChannel, isWorking, LIVE, noteAt, notePlain, noteSrcName, PIN, renderChatList, rowAgent, sentTabsOn, sentWorkRows, spacesOf, toast, W, winAgent }) {
+window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agentName, ago, attOf, chanAt, chanFace, chanStore, chatVars, ch, clip, closeRowSheet, draftTag, elOf, esc, inChannel, isWorking, LIVE, noteAlert, noteAt, notePlain, noteSrcName, PIN, renderChatList, rowAgent, sentTabsOn, sentWorkRows, spacesOf, toast, W, winAgent }) {
   // Sent's thread rows (wizard-ux issues 1880, 1883) are the same rows (archive by swipe or hold, issue 2225).
   const ibModel = () => window.WizChatsListModel;
   const ibQuiet = s => !!LIVE.quietReply?.(s);
@@ -555,7 +555,10 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
   // (the alert's title as Chats' own alert rows read it: core/chats-notes.js noteTitle)
   const ibNoteTitle = it => notePlain(it.title) || notePlain(String(it.message || '').split('\n').find(l => notePlain(l))) || 'Notification';
   function ibNoteRow(it) {
-    const later = !!it.read, n = it.group ? it.items.length : 0, from = noteSrcName(it);
+    // Alerts look like alerts (humanitylabs-org/wizard-ux#2867, switch wizard/alert-labels, off by default): an "Alert"
+    // chip and the real source (core/chats-notes.js noteAlert) where the bell and the agent's name were; null when off.
+    const al = typeof noteAlert === 'function' ? noteAlert(it) : null;
+    const later = !!it.read, n = it.group ? it.items.length : 0, from = al ? al.source || 'Reminders' : noteSrcName(it);
     // Alerts as equal cards (wizard-ux issue 2214): a group reads "5 alerts from Oscar".
     // It looks like every other row and says each thing once (issue 2221): the title holds the count and the source,
     // so no count badge and no source name before the line; the line is the newest title (bell first), then, for 3+
@@ -565,7 +568,7 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
     const line = pile ? ibNoteTitle(it) : (it.source === 'cron' ? 'Scheduled job · ' : '') + clip(notePlain(it.message), 160);
     const chips = pile && n > 2 ? (globalThis.WizCore.alertCards.chips?.(it.items.slice(1).map(ibNoteTitle)) || []).filter(c => c.t !== line).slice(0, 3) : [];
     const extra = chips.length ? `<span class="ch-acard-chips">${chips.map(c => `<span class="ch-acard-chip">${esc(clip(c.t, 40))}${c.n > 1 ? `<i> ×${c.n}</i>` : ''}</span>`).join('')}</span>` : '';
-    const lbl = `Alert from ${n ? `${from}: ${n} waiting · newest ${ibNoteTitle(it)}` : `${from}: ${ibNoteTitle(it)}`}`;
+    const lbl = `${al?.word || 'Alert'} from ${n ? `${from}: ${n} waiting · newest ${ibNoteTitle(it)}` : `${from}: ${ibNoteTitle(it)}`}`;
     const needs = !later && window.WizChatsListModel?.notificationRow?.(it)?.rank === 1, m = later ? '' : needs ? 'needs' : 'new';
     // Tinted tag icons (issue 2324): an alert from the agent or a person (no app mark) shows a bell in a tinted
     // circle, so the small bell before the name goes; an app's alert keeps its sigil and the bell. A pile is unchanged.
@@ -574,7 +577,7 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
     const av = tiBell ? ibTiAv('🔔') : ibWosDisc(from, ibTopic(it.app, from) || '🔔');
     return ibRow({ key: n ? `notifg:${esc(it.group)}:${later ? 'l' : 'a'}` : `notif:${esc(it.id)}`, wrap: ` ch-al-wrap${later ? ' later' : ''}${pile ? ` ch-acard-pile${n > 2 ? ' is-deep' : ''}` : ''}`, cls: ` ch-notif-row${m === 'new' ? ' unread' : ''}${m === 'needs' ? ' needs' : ''}`,
       open: `data-chnotif="${esc(it.id)}"${it.app ? ` data-chnotif-app="${esc(it.app)}"` : ''}${n ? ` data-chnotif-group="${esc(it.group)}"` : ''} aria-label="${esc(clip(lbl, 200))}" aria-haspopup="dialog" aria-keyshortcuts="Shift+F10"`,
-      tip: `${n ? 'Open the newest · the rest are listed under it' : 'Open'} · hold or open the context menu for actions`, av, from: pile ? '' : `${tiBell ? '' : IB_BELL}${esc(clip(from, 40))}`, ti: tiBell ? ibTiCls(from) : '', time: esc(ago(new Date(noteAt(it)).toISOString())),
+      tip: `${n ? 'Open the newest · the rest are listed under it' : 'Open'} · hold or open the context menu for actions`, av, from: al ? (pile ? al.chip : al.html) : pile ? '' : `${tiBell ? '' : IB_BELL}${esc(clip(from, 40))}`, ti: tiBell ? ibTiCls(from) : '', time: esc(ago(new Date(noteAt(it)).toISOString())),
       title: esc(clip(title, 160)), mark: ibMark(m), line: pile ? `${IB_BELL}${esc(clip(line, 160))}${extra}` : esc(line) });
   }
   /* Working chats wait in Sent (wizard-ux issue 2123, on for everyone since James's yes, 9 Dec 2026; Miguel: "while the
