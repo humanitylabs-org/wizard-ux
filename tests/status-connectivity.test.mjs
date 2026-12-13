@@ -343,3 +343,14 @@ test('a full disk alone proves Wizard reachable and shows its own storage warnin
   old.success(); old.ctx.navigator.onLine = false; old.event('offline'); await turn(); await turn();
   assert.equal(old.state(), 'offline');
 });
+
+test('front: the chat in front for the long-task done note (ux#2866); the phone Inbox drawn over it hides it', () => {
+  const h = setup(), S = h.ctx.WizCore.status;
+  assert.equal(S.front, '', 'no shell answer: none');
+  let inbox = false;
+  S.attach({ current: () => 's1', inboxOpen: () => inbox });
+  assert.equal(S.front, 's1');
+  inbox = true; assert.equal(S.front, '', 'Inbox sheet over the thread');
+  S.attach({ inboxOpen: () => false, current: () => { throw new Error('gone'); } });
+  assert.equal(S.front, '', 'a shell that throws: none');
+});
