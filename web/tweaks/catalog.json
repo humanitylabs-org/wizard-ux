@@ -24,7 +24,8 @@
     "wizard/working-in-inbox",
     "wizard/cool-chat-icons",
     "wizard/long-task-done-note",
-    "wizard/resources-menu-look"
+    "wizard/resources-menu-look",
+    "wizard/alert-labels"
   ],
   "defaults": [],
   "promotedDefaults": [],
