@@ -116,3 +116,13 @@ test('with several accounts the owner picks one on the sheet', async () => {
   assert.equal(await answer, 'allowed');
   assert.deepEqual(JSON.parse(s.calls[2][3]), { app: 'wizard-social', approve: true, account: 'acc2' });
 });
+
+test('two asks from the same tap open one sheet; the second answers unavailable', async () => {
+  const s = shell();
+  const first = s.call({ app: 'wizard-google' }), second = s.call({ app: 'wizard-google' });
+  assert.equal(await second, 'unavailable');
+  await s.until(() => s.sheets.length);
+  s.sheets[0].tap('[data-allow-yes]');
+  assert.equal(await first, 'allowed');
+  assert.equal(s.sheets.length, 1);
+});

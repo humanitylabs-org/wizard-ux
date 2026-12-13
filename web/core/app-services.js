@@ -349,6 +349,10 @@
     const app = typeof args?.app === 'string' ? args.app : '';
     const holder = ALLOW_FROM[app] && apps().find(a => a.id === app && a.kind !== 'native' && a.url);
     if (!holder || allowOpen) return 'unavailable';
+    allowOpen = 'asking'; // one at a time from the first await on: a second call from the same tap gets 'unavailable'
+    try { return await allowAsk(st, app, holder, alive); } finally { if (allowOpen === 'asking') allowOpen = null; }
+  }
+  async function allowAsk(st, app, holder, alive) {
     let route; try { route = new URL(ALLOW_FROM[app], new URL(String(holder.url).replace(/\/?$/, '/'), ORIGIN)); } catch (_) { return 'unavailable'; }
     if (route.origin !== ORIGIN) return 'unavailable';
     // Deciding needs the account app's own owner session and its CSRF token, as its own Approve does: Wizard opens one
