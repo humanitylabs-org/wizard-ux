@@ -40,8 +40,8 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Offline shell | `web/sw.js` |
 | App reading place | `WizAppReadingPosition` (`web/core/app-reading-position.js`), automatic |
 | Motion/haptics | `WizardMotion` (`/wizard-os-home/motion/wizard-motion.js`) |
-| Canonical style admission | `check_style.py` (`wizard-os/style/`), mirrored in WAM |
-| App kit: rows/sections/empty/add | `WizardApp`: `web/kit/wizard-ui.css` + `--wz-*`, then core/package/My skin |
+| Canonical style admission | `check_style.py` (`wizard-os/style/`), in WAM too |
+| App kit: rows/sections/empty/add/busy | `WizardApp`: `web/kit/wizard-ui.css`+`--wz-*`, `WzBusy`; core/pkg/My skin |
 
 ## Shell (`web/core/`): both shells/all agents.
 

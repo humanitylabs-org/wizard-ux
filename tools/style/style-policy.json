@@ -3,11 +3,11 @@
   "assets": {
     "ui.css": {
       "source": "style/ui.css",
-      "sha256": "ba3ad8c73da43b0a2a25517168f9a021429e1087f5338d54fd8c8bc0425dc24d"
+      "sha256": "3cbd7a319cf752d0120ebbc44744a6bc3da06a0b75cbf4306f41b016cecddb5a"
     },
     "wizard-ui.css": {
       "source": "style/ui.css",
-      "sha256": "ba3ad8c73da43b0a2a25517168f9a021429e1087f5338d54fd8c8bc0425dc24d"
+      "sha256": "3cbd7a319cf752d0120ebbc44744a6bc3da06a0b75cbf4306f41b016cecddb5a"
     },
     "tokens.css": {
       "source": "style/tokens.css",
@@ -48,6 +48,14 @@
     "wizard-try-features.js": {
       "source": "style/try-features.js",
       "sha256": "85c8edc9e8bd884d18b6155f02425e3de69736f9ae0d95a1da00b002249542ab"
+    },
+    "busy.js": {
+      "source": "style/busy.js",
+      "sha256": "62890cb668d9de705640a48da365c3e35a48153db9c3ff941b239b8aecbbe3db"
+    },
+    "wizard-busy.js": {
+      "source": "style/busy.js",
+      "sha256": "62890cb668d9de705640a48da365c3e35a48153db9c3ff941b239b8aecbbe3db"
     }
   },
   "skin_layers": [
