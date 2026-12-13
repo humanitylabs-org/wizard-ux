@@ -102,8 +102,8 @@ platform :ios do
                                            version: version, initial_build_number: 0)
     UI.user_error!("TestFlight has no build of #{version}: only a build testers had goes to the App Store") if build.to_i < 1
     # The same build testers had, no new binary. Encryption is answered in Info.plist (ITSAppUsesNonExemptEncryption).
-    # automatic_release is left out on purpose (deliver skips it with skip_metadata), so the version keeps the release setting it
-    # has in App Store Connect (App Store version › App Store Version Release).
+    # automatic_release is left out on purpose (deliver skips it with skip_metadata): the version keeps the release
+    # setting it has in App Store Connect (App Store version › App Store Version Release).
     deliver(
       api_key: key,
       app_identifier: ENV.fetch("APP_IDENTIFIER"),
