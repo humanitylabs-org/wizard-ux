@@ -14,7 +14,7 @@ const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const ORIGIN = 'https://wizard.example';
 const APPS = [{ id: 'wizard-music', name: 'Music', kind: 'wizard', url: '/wizard-music/' }];
 
-function fixture({ session = 'wizard-music', path = '', native = null } = {}) {
+function fixture({ session = 'wizard-music', path = '', native = null, mac = false } = {}) {
   const replaced = [], handed = [], opened = [];
   let stopped = 0;
   const root = { dataset: {}, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } };
@@ -28,6 +28,8 @@ function fixture({ session = 'wizard-music', path = '', native = null } = {}) {
     localStorage: { getItem: () => null, setItem() {} },
     setInterval() {}, setTimeout() { return 0; }, clearTimeout() {}, addEventListener() {}, stop: () => { stopped++; } };
   c.window = c;
+  // The Mac app window's own document-start marker (try-wizard WizardAppWindow, read-only).
+  if (mac) Object.defineProperty(c, 'wizardMacAppWindow', { value: mac, writable: false, configurable: false });
   c.WizCore = { apps: () => ({ APPS, APP: Object.fromEntries(APPS.map(a => [a.id, a])) }) };
   if (native) {
     c.WizardOSNative = { openAppWindow: id => { opened.push(id); return true; } };
@@ -84,6 +86,19 @@ test('a link to a page of this app (its own window asked for a destination) keep
   assert.equal(native.P.handedOff, false);
   // A plain icon tap (no destination) still hands off as before.
   assert.equal(fixture({ path: '' }).P.handedOff, true);
+});
+
+test('in the Mac app window (its Dock icon, try-wizard#416): the one-app page stays, nothing is handed to the main Wizard', () => {
+  const f = fixture({ mac: true });
+  assert.deepEqual(f.replaced, [], 'the page is not moved to the shell\'s ?open= link');
+  assert.equal(f.stopped(), 0, 'the one-app page keeps loading');
+  assert.equal(f.P.appsInWizard(), false);
+  assert.equal(f.P.handedOff, false); assert.equal(f.P.mode, true, 'the one-app page mounts');
+  assert.equal(f.root.dataset.leaving, undefined, 'never marked as leaving');
+  assert.equal(f.root.attrs['data-app-session'], 'wizard-music');
+  // Only the exact read-only marker counts: anything else is a phone or a web app and still hands off.
+  for (const mac of ['1', 'true', 1]) assert.equal(fixture({ mac }).P.handedOff, true, String(mac));
+  assert.equal(fixture().P.handedOff, true, 'a browser / installed web app icon still opens the main Wizard');
 });
 
 test('a cold boot at the icon\'s own ?open=<id>&iw=1 link never asks the Android app for a separate window', () => {
