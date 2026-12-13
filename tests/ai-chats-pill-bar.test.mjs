@@ -9,6 +9,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { createDocument } from './fixtures/mini-dom.mjs';
+import { styleOf } from './fixtures/mini-css.mjs';
 
 const src = readFileSync(new URL('../web/core/chats-sent.js', import.meta.url), 'utf8');
 
@@ -50,6 +52,27 @@ test('on, the phone: Inbox and Sent as plain words in one bar, the view in front
     assert.doesNotMatch(html, /data-pbadge="inbox"/);
   }
   assert.equal(f.p.topTabs.pills('tags'), '', 'a tag or an agent feed has no bar');
+});
+
+// wizard-ux issue 2873: the running count sits optically centred in its 16 px badge. A plain 16 px line box left the
+// digits about 1 px high (it centres ascent + descent; digits have no descender), so where text-box works the line is
+// trimmed to the digits' cap height and baseline and equal padding centres exactly that; sized in em (16 px at the
+// badge's 11 px) so Text size grows the disc with its digits. Measured on the real shell by tests/qa-sent-badge-centre.cjs.
+test('Sent\'s running count: 16 px disc in em, its line trimmed to cap height and centred by equal padding, the word kept on its line', () => {
+  const doc = createDocument(); doc.body.innerHTML = part().p.topTabs.pills('inbox');
+  const b = doc.querySelector('.ch-pbadge'), css = readFileSync(new URL('../web/core/inbox-sent-tabs.css', import.meta.url), 'utf8');
+  assert.equal(b.textContent, '1');
+  const plain = p => styleOf(b, css, p), trimmed = p => styleOf(b, css, p, { media: m => /^@supports \(text-box: trim-both cap alphabetic\)/.test(m) });
+  assert.equal(plain('font'), '600 .6875rem / 1.4545 var(--wz-font-ui, inherit)', 'type unchanged (11 px, line 16 px)');
+  for (const k of ['height', 'min-width']) assert.equal(plain(k), 'calc(16em / 11)', k);
+  assert.equal(plain('border-radius'), 'calc(8em / 11)', 'round');
+  assert.equal(plain('padding'), '0 calc(4em / 11)');
+  assert.equal(plain('vertical-align'), 'middle', 'centred on the word Sent');
+  assert.equal(plain('margin'), 'calc(-8em / 11) 0 calc(-8em / 11) 6px', 'out of the line\'s height: Sent stays on Inbox\'s line');
+  assert.equal(plain('text-box'), '', 'no trim where text-box is unknown (the old look stays)');
+  assert.equal(trimmed('text-box'), 'trim-both cap alphabetic');
+  assert.equal(trimmed('line-height'), '1');
+  assert.equal(trimmed('padding-block'), 'calc((16em / 11 - 1cap) / 2)', 'equal space above the cap height and below the baseline');
 });
 
 test('a pill tap is the switcher step: Sent, Archived, back to Inbox; the one in front does nothing', () => {

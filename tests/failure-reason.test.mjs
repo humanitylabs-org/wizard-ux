@@ -56,6 +56,30 @@ test('expired subscription: plain reason, Choose another model before Retry', ()
   assert.match(M.runError(failed('provider_quota', { runError: { code: 'provider_quota', provider: 'claude-subscription' } })).line, /^Claude usage limit reached$/);
 });
 
+// wizard-agent-service#942: a safety-filter refusal is refused again on the same model, so it says so plainly in the
+// thread (in place of Hermes' generic row) and offers another model first.
+test('safety-filter refusal: names the filter and the agent, Choose another model before Retry', () => {
+  const M = models();
+  const s = failed('provider_refusal', { model: 'claude-opus-4-6', provider: 'anthropic',
+    runError: { code: 'provider_refusal', provider: 'anthropic', message: 'Cyber safeguards flagged this message.' } });
+  assert.equal(M.runError(s).line, 'Claude’s safety filter blocked this message');
+  const html = M.failureHtml({ s, busy: '', canRetry: true });
+  assert.match(html, /data-chreason="provider_refusal"/);
+  assert.match(html, /class="ch-fail reason model-first"/);
+  assert.match(html, /It never reached your agent\. Retry on the same model will be refused again/);
+  assert.match(html, /Cyber safeguards flagged this message\./);
+  assert.deepEqual(buttons(html), ['Choose another model', 'Retry', 'Dismiss']);
+  // Named after the thread's agent when the shell knows it.
+  const named = () => { const window = { WosAgents: { lock: () => '', get: id => id === 'scout' ? { id, label: 'Scout' } : null }, WizConfig: { agent: () => 'Archimedes' } };
+    const document = { documentElement: { dataset: { tweaks: '' } } };
+    vm.runInContext(read('web/core/chat-models.js'), modelContext({ window, document, localStorage: { getItem: () => null, setItem() {} }, fetch: async () => ({}), console }));
+    return window.WosModels; };
+  assert.match(named().runError(s).body, /never reached Archimedes\./);
+  assert.match(named().runError({ ...s, agent: 'scout' }).body, /never reached Scout\./);
+  // The shell keeps the new code from the box.
+  assert.equal(runErrorOf()({ code: 'provider_refusal', provider: 'anthropic', message: 'x' }).code, 'provider_refusal');
+});
+
 test('network failure: says the account is fine, Retry first', () => {
   const M = models();
   const html = M.failureHtml({ s: failed('network'), busy: '', canRetry: true });
@@ -141,4 +165,29 @@ test('main and routed threads (host-profile, container, restricted) carry and re
   // A compact row is data too: an unknown code is dropped, never rendered.
   assert.equal(normalize({ ...compactRow('container'), runError: { code: 'evil', message: '<b>x</b>' } }).runError, null);
   assert.equal(normalize({ ...detailRow('restricted'), wizard_last_run_error: { code: 'evil' } }).runError, null);
+});
+
+// wizard-agent-service#942: a safety-filter refusal survives detail and compact normalization on main and every routed
+// kind, renders the same model-first card, and names the thread's own agent.
+test('main and routed threads (host-profile, container, restricted) carry and render a safety-filter refusal', () => {
+  const normalize = normalizer();
+  const window = { WosAgents: { lock: () => '', get: id => ({ 'host-profile': { label: 'Host' }, container: { label: 'Boxed' }, restricted: { label: 'Locked' } })[id] || null },
+    WizConfig: { agent: () => 'Archimedes' } };
+  const document = { documentElement: { dataset: { tweaks: '' } } };
+  vm.runInContext(read('web/core/chat-models.js'), modelContext({ window, document, localStorage: { getItem: () => null, setItem() {} }, fetch: async () => ({}), console }));
+  const M = window.WosModels;
+  const REF = { code: 'provider_refusal', provider: 'anthropic', message: 'Cyber safeguards flagged this message.' };
+  const claude = { model: 'claude-opus-4-6', provider: 'anthropic' };
+  const render = s => { const r = M.runError(s); return { line: r?.line, body: r?.body, buttons: buttons(M.failureHtml({ s, busy: '', canRetry: true })) }; };
+  const want = who => ({ line: 'Claude’s safety filter blocked this message',
+    body: `It never reached ${who}. Retry on the same model will be refused again: choose another model, or reword it and send it again.`,
+    buttons: ['Choose another model', 'Retry', 'Dismiss'] });
+  assert.deepEqual(render(normalize({ ...detailRow(''), ...claude, wizard_last_run_error: REF })), want('Archimedes'));
+  for (const [kind, who] of [['host-profile', 'Host'], ['container', 'Boxed'], ['restricted', 'Locked']]) {
+    const d = normalize({ ...detailRow(kind), ...claude, wizard_last_run_error: REF }), c = normalize({ ...compactRow(kind), ...claude, runError: REF });
+    assert.deepEqual({ ...d.runError }, { ...REF }, `${kind} detail`);
+    assert.deepEqual({ ...c.runError }, { ...REF }, `${kind} compact`);
+    assert.deepEqual(render(d), want(who), `${kind} detail render`);
+    assert.deepEqual(render(c), want(who), `${kind} compact render`);
+  }
 });
