@@ -1,6 +1,6 @@
 /* Wizard UI kit · the one busy state for a button that starts work (wizard-ux#2879; James on wizard-social#17: "We need a
  * standard visual feedback when something is processing.").
- * Use: button.addEventListener('click', () => WzBusy.run(button, () => fetch('api/import', { method: 'POST' }), { label: 'Importing…' }));
+ * Use: button.addEventListener('click', () => WzBusy.run(button, () => importFollows(name), { label: 'Importing…' }));
  * In the same tap the button is disabled, gets aria-busy="true" (ui.css draws a spinner in its text colour) and shows
  * the short label. Taps while it works are ignored: run() hands back the same promise. When the work ends the button
  * comes back exactly as it was; when it fails it also shows the error message right under the button

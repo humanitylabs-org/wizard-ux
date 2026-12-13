@@ -51,11 +51,11 @@
     },
     "busy.js": {
       "source": "style/busy.js",
-      "sha256": "62890cb668d9de705640a48da365c3e35a48153db9c3ff941b239b8aecbbe3db"
+      "sha256": "81177e017c7b4f554c1902d7f49fdcc91a2471521d969c2135ed77cdc04cce38"
     },
     "wizard-busy.js": {
       "source": "style/busy.js",
-      "sha256": "62890cb668d9de705640a48da365c3e35a48153db9c3ff941b239b8aecbbe3db"
+      "sha256": "81177e017c7b4f554c1902d7f49fdcc91a2471521d969c2135ed77cdc04cce38"
     }
   },
   "skin_layers": [
