@@ -1,18 +1,14 @@
 name: Phone promote
-# Release lanes (wizard-os#720): the release train makes a tester build public; no person approves it (Miguel, 21 Nov
-# 2026). Every 6 hours, tools/phone_release.py promote takes the newest android-v<version> tester build (a GitHub
-# prerelease) published 72h or more ago that is newer than the latest release, the same soak as WizardOS For everyone,
-# and holds while any issue labelled release-blocker is open in the org. It downloads that tester build, checks its
-# bytes against its phone.json, re-audits the APK (one signer 3bf74d0b…d1fd, no owner origin), refuses a versionCode
-# that does not rise over the current public release, then makes it the latest release (what boxes mirror) and reads
-# that back. The same bytes, no rebuild.
+# One release line (Miguel, 8 Dec 2026; approved by James, ux#2591 / ux#2882): phone-release.yml publishes every
+# android-v<version> as the latest release at once, so there is no schedule and no soak here (SOAK_HOURS = 0). The only
+# prerelease left is one published while an org issue labelled release-blocker was open. Run workflow on main then runs
+# tools/phone_release.py promote: it takes the newest tester build (a GitHub prerelease) newer than the latest release,
+# holds while any release-blocker issue is open, checks its bytes against its phone.json, re-audits the APK (one signer
+# 3bf74d0b…d1fd, no owner origin), refuses a versionCode that does not rise over the current public release, then makes
+# it the latest release (what boxes mirror) and reads that back. The same bytes, no rebuild.
 #
 # Needs no secret and no environment: the APK was signed by phone-release.yml; this only changes release flags with
-# github.token. On for everyone (wizard-os#720 approved; no repository variable). Run workflow on main promotes right
-# away when one is due.
-#
-# One release line (Miguel, 8 Dec 2026): phone-release.yml now publishes every build as the latest release, so this no
-# longer runs on a schedule and has no soak (SOAK_HOURS = 0). Run workflow promotes a leftover tester prerelease now.
+# github.token.
 on:
   workflow_dispatch:
 permissions:
