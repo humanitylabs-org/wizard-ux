@@ -286,10 +286,9 @@ window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elO
   // Alerts as equal cards (issue 2214): no alert buttons in the header; the open card holds all of them in two rows,
   // the doing ones (Have <agent> handle it, Open <App>) first, then Later and Done, the same order on every card.
   function noteTactsHtml(NV) {
-    // One action row (wizard-ux issue 2925, switch wizard/alert-card-row, off by default): the Wizard hat on the main
-    // button; alert-cards.css lays the rows out as one. Same buttons in the same order, so focus and keys are unchanged.
-    let row1 = false; try { row1 = typeof document !== 'undefined' && String(document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/alert-card-row'); } catch (_) { row1 = false; }
-    const btn = a => { const A = noteQuietBtn(NV, a), icon = row1 && a === 'resolve' ? '<i class="sgi sg-hat" aria-hidden="true"></i>' : A.icon; return `<button type="button" class="ch-acard-b${a === 'resolve' ? ' is-pri' : ''}" data-chact="${a}" aria-label="${esc(A.hint)}" title="${esc(A.hint)}">${icon}<span>${esc(A.label)}</span></button>`; };
+    // One action row (wizard-ux issue 2925, on for everyone): the Wizard hat on the main button; alert-cards.css lays
+    // the rows out as one. Same buttons in the same order, so focus and keys are unchanged.
+    const btn = a => { const A = noteQuietBtn(NV, a), icon = a === 'resolve' ? '<i class="sgi sg-hat" aria-hidden="true"></i>' : A.icon; return `<button type="button" class="ch-acard-b${a === 'resolve' ? ' is-pri' : ''}" data-chact="${a}" aria-label="${esc(A.hint)}" title="${esc(A.hint)}">${icon}<span>${esc(A.label)}</span></button>`; };
     const r1 = ['resolve', 'app'].filter(a => NV.acts.includes(a)), r2 = ['snooze', 'done', 'restore'].filter(a => NV.acts.includes(a));
     return `<div class="ch-tacts ch-acard-acts" data-part="thread-actions">${[r1, r2].filter(r => r.length).map(r => `<div class="ch-acard-row">${r.map(btn).join('')}</div>`).join('')}</div>`;
   }

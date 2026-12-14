@@ -61,16 +61,16 @@ html:root .ch-acards .ch-acard-b.is-pri { color: var(--ac-y-ink) !important; bac
 html:root .ch-acards .ch-acard-b svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 html:root .ch-acards .ch-acard-b span { display: inline !important; }
 
-/* One action row (wizard-ux issue 2925, switch wizard/alert-card-row, off by default): the open card's ring is quieter,
- * its buttons start at the words' left edge in one row, the main action (and Open <App>) on the left, Later and Done as
- * one group at the right inset. Too narrow: the right group wraps as one piece, a long label wraps inside its button. */
-html:root[data-tweaks~="wizard/alert-card-row"] .ch-acard.is-open { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ac-y) 55%, var(--bg)); }
-html:root[data-tweaks~="wizard/alert-card-row"] .ch-acard-acts { flex-flow: row wrap; align-items: center; justify-content: space-between; margin: 19px 0 0 !important; width: 100%; }
-html:root[data-tweaks~="wizard/alert-card-row"] .ch-acard-row { min-width: 0; max-width: 100%; align-items: center; }
-html:root[data-tweaks~="wizard/alert-card-row"] .ch-acard-row + .ch-acard-row { flex-wrap: nowrap; margin-left: auto; }
-html:root[data-tweaks~="wizard/alert-card-row"] .ch-acards .ch-acard-acts .ch-acard-b { max-width: 100%; box-sizing: border-box; padding: 6px 11px !important; white-space: normal; text-align: left; line-height: 1.2; }
-html:root[data-tweaks~="wizard/alert-card-row"] .ch-acards .ch-acard-acts .ch-acard-row + .ch-acard-row .ch-acard-b { white-space: nowrap; }
-html:root[data-tweaks~="wizard/alert-card-row"] .ch-acards .ch-acard-b .sgi.sg-hat { flex: none; width: 16px; height: 16px; background: currentColor; filter: none; -webkit-mask-size: auto 88%; mask-size: auto 88%; }
+/* One action row (wizard-ux issue 2925, on for everyone): the open card's ring is quieter, its buttons start at the
+ * words' left edge in one row, the main action (and Open <App>) on the left, Later and Done as one group at the right
+ * inset. Too narrow: the right group wraps as one piece, a long label wraps inside its button. */
+html:root .ch-acard.is-open { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ac-y) 55%, var(--bg)); }
+html:root .ch-acard-acts { flex-flow: row wrap; align-items: center; justify-content: space-between; margin: 19px 0 0 !important; width: 100%; }
+html:root .ch-acard-row { min-width: 0; max-width: 100%; align-items: center; }
+html:root .ch-acard-row + .ch-acard-row { flex-wrap: nowrap; margin-left: auto; }
+html:root .ch-acards .ch-acard-acts .ch-acard-b { max-width: 100%; box-sizing: border-box; padding: 6px 11px !important; white-space: normal; text-align: left; line-height: 1.2; }
+html:root .ch-acards .ch-acard-acts .ch-acard-row + .ch-acard-row .ch-acard-b { white-space: nowrap; }
+html:root .ch-acards .ch-acard-b .sgi.sg-hat { flex: none; width: 16px; height: 16px; background: currentColor; filter: none; -webkit-mask-size: auto 88%; mask-size: auto 88%; }
 
 /* the one quiet line under the deck: where these alerts go */
 html:root .ch-acards + .ch-notif-route.is-quiet { display: block; position: relative; align-self: stretch; width: 100%; max-width: 720px; box-sizing: border-box; margin: 10px 0 0; padding: 0; border: 0; background: none; text-align: center; }
