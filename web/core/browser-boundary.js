@@ -105,7 +105,7 @@
   const resetListeners = new Set(), SERVED = ['badge.set', 'titlebar.set', 'tabs.set', 'menu.set', 'chat.actions', 'share.text', 'share.file', 'share.wizard', 'voice.transcribe', 'lookup.explain', 'update.hold', 'update.release',
     'share.receive', 'share.targets', 'share.pending', 'share.ack', 'audio.duck', 'access.allow', 'vault.has', 'vault.seal', 'vault.open', 'vault.forget',
     'identity.info', 'identity.sign', 'identity.nip44_encrypt', 'identity.nip44_decrypt',
-    'capture.sync', 'capture.prepare', 'capture.release', 'capture.start', 'capture.call', 'capture.settle', 'capture.pending', 'capture.ack', 'capture.confirm',
+    'capture.sync', 'capture.prepare', 'capture.release', 'capture.start', 'capture.call', 'capture.settle', 'capture.pending', 'capture.ack', 'capture.confirm', 'voice.call',
     'storage.load', 'storage.save', 'idb.load', 'idb.commit', 'idb.drop', 'idb.list', 'net.fetch', 'net.abort', 'net.ack', 'ws.open', 'ws.send', 'ws.close', 'link.open',
     'media.view', 'nav.back', 'nav.openThread', 'nav.openContextDraft', 'agents.read', 'agents.set'];
   // Sharing out and Share to Wizard open a shell sheet: only right after a real tap or key in that app window, never
@@ -139,6 +139,8 @@
     // Recording (capture.*): the shell's recorder's own data for this app (session info, takes with their audio, chunk
     // lists), as plain data and audio only.
     if (v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === 1 && 'capture' in v) return { capture: plain(v.capture) };
+    // A live voice call (voice.call): the call's id and SDP offer, or a step's plain result, as plain data only.
+    if (v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === 1 && 'voice' in v) return { voice: plain(v.voice) ?? null };
     // The app's own saved settings (storage.load): string keys and values only.
     if (v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === 1 && v.store instanceof Map) return { store: Object.fromEntries([...v.store].filter(([k, x]) => typeof k === 'string' && typeof x === 'string')) };
     // The app's own IndexedDB (idb.load, idb.list): what this app stored there, as it stored it (appIdb below).
@@ -947,6 +949,12 @@
         if (typeof data.id === 'string' && data.id.length <= 128) out.id = data.id;
         for (const k of ['value', 'info']) { const x = plain(data[k]); if (x !== undefined) out[k] = x; }
         send(st, 'notice', out); return true;
+      }
+      if (kind === 'voice') {
+        // A live voice call this document opened (core/voice-call.js): its state, or one data-channel event, plain data.
+        if (!['state', 'event'].includes(data?.event) || typeof data.id !== 'string' || data.id.length > 128) return false;
+        const value = plain(data.value); if (value === undefined) return false;
+        send(st, 'notice', { kind, id: data.id, event: data.event, value }); return true;
       }
       if (kind === 'net') {
         // A streamed answer of this document's own backend call (net.fetch with stream): a piece of its body (bytes

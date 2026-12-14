@@ -1,0 +1,20 @@
+{
+  "id": "wizard/voice-call",
+  "name": "Voice calls in apps",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "behind-the-scenes",
+  "issues": [
+    "humanitylabs-org/wizard-thai#4"
+  ],
+  "filed_by": "James",
+  "cloud": {
+    "sends": "your voice during a call you start in an app",
+    "to": "the voice model that app's server connects the call to (Thai Talk: your ChatGPT)"
+  },
+  "description": "Apps can hold a live voice call (WizardApp.voice.call): Wizard opens the microphone and the call only on your tap, plays the other side, stops it when you talk over it and shows a Mic on bar with Mute and End. First used by Thai's Talk tab."
+}

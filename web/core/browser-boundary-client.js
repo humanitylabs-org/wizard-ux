@@ -58,13 +58,13 @@
   const TYPE = 'wizard:boundary', VERSION = 1, METHODS = ['ready', 'badge.set', 'titlebar.set', 'share.text', 'share.file', 'share.wizard', 'voice.transcribe', 'lookup.explain', 'update.hold', 'update.release',
     'share.receive', 'share.targets', 'share.pending', 'share.ack', 'audio.duck', 'access.allow', 'vault.has', 'vault.seal', 'vault.open', 'vault.forget',
     'identity.info', 'identity.sign', 'identity.nip44_encrypt', 'identity.nip44_decrypt',
-    'capture.sync', 'capture.prepare', 'capture.release', 'capture.start', 'capture.call', 'capture.settle', 'capture.pending', 'capture.ack', 'capture.confirm',
+    'capture.sync', 'capture.prepare', 'capture.release', 'capture.start', 'capture.call', 'capture.settle', 'capture.pending', 'capture.ack', 'capture.confirm', 'voice.call',
     'storage.load', 'storage.save', 'idb.load', 'idb.commit', 'idb.drop', 'idb.list', 'net.fetch', 'net.abort', 'net.ack', 'ws.open', 'ws.send', 'ws.close', 'link.open',
     'media.view', 'nav.back', 'nav.openThread', 'nav.openContextDraft', 'agents.read', 'agents.set', 'tabs.set', 'menu.set', 'chat.actions'], STICKY = ['badge.set', 'titlebar.set', 'tabs.set', 'menu.set', 'chat.actions'];
   // The shell's origin: our URL's own origin (the frame was loaded from the shell's host; only the document is opaque).
   const SHELL = location.origin;
   // home: this window's own app path from the shell's hello (e.g. /notes/), so app-client.js knows which links leave it.
-  let home = '', channel = '', back = null, toHome = null, applyTheme = null, onTool = null, onUpdate = null, onRefresh = null, onShare = null, onCapture = null, onReady = null, onNet = null, onIdb = null, serial = 0, claimed = new Set();
+  let home = '', channel = '', back = null, toHome = null, applyTheme = null, onTool = null, onUpdate = null, onRefresh = null, onShare = null, onCapture = null, onVoice = null, onReady = null, onNet = null, onIdb = null, serial = 0, claimed = new Set();
   // App keys (data-wz-key): WizardApp's own live list and press (core/app-client.js keys), used only while the shell's
   // layout presses app keys (`app` in hello / keys).
   let appKeys = null, appPress = null, appOn = false, appSent = '', appQueued = false, appKeyNow = [];
@@ -341,6 +341,7 @@
       if (d.kind === 'capture' && CAPTURE_EVENTS.includes(d.event) && (d.id === undefined || (typeof d.id === 'string' && d.id.length <= 128))) {
         try { onCapture?.({ event: d.event, id: d.id, value: d.value, info: d.info && typeof d.info === 'object' ? d.info : undefined }); } catch (_) {}
       }
+      if (d.kind === 'voice' && ['state', 'event'].includes(d.event) && typeof d.id === 'string' && d.id.length <= 128) { try { onVoice?.({ id: d.id, event: d.event, value: d.value }); } catch (_) {} }
       if (d.kind === 'net' && typeof d.key === 'string' && d.key.length <= 64 && ['chunk', 'end', 'error'].includes(d.event)
         && (d.event !== 'chunk' || Object.prototype.toString.call(d.chunk) === '[object ArrayBuffer]')) {
         try { onNet?.({ key: d.key, event: d.event, chunk: d.event === 'chunk' ? d.chunk : undefined, message: typeof d.message === 'string' ? d.message.slice(0, 200) : '' }); } catch (_) {}
@@ -483,10 +484,10 @@
   }
   window.WizBoundaryClient = Object.freeze({
     // WizardApp hands over its own Back and theme functions; then we ask the shell for a hello on a fresh channel.
-    connect({ onBack, onHome, onTheme, onTool: tap, onUpdate: upd, onRefresh: fresh, onShare: shared, onCapture: recording, onReady: hello, onNet: net, onIdb: idb, keys: listKeys, press } = {}) {
+    connect({ onBack, onHome, onTheme, onTool: tap, onUpdate: upd, onRefresh: fresh, onShare: shared, onCapture: recording, onVoice: voice, onReady: hello, onNet: net, onIdb: idb, keys: listKeys, press } = {}) {
       onNet = typeof net === 'function' ? net : null; onIdb = typeof idb === 'function' ? idb : null;
       appKeys = typeof listKeys === 'function' ? listKeys : null; appPress = typeof press === 'function' ? press : null;
-      onCapture = typeof recording === 'function' ? recording : null; onReady = typeof hello === 'function' ? hello : null;
+      onCapture = typeof recording === 'function' ? recording : null; onVoice = typeof voice === 'function' ? voice : null; onReady = typeof hello === 'function' ? hello : null;
       back = typeof onBack === 'function' ? onBack : null; toHome = typeof onHome === 'function' ? onHome : null; applyTheme = typeof onTheme === 'function' ? onTheme : null;
       onTool = typeof tap === 'function' ? tap : null;
       onUpdate = typeof upd === 'function' ? upd : null; onRefresh = typeof fresh === 'function' ? fresh : null;
