@@ -1871,6 +1871,7 @@
     "core/chats-channels.js",
     "core/chats-chanread.js",
     "core/chats-chanui.js",
+    "core/chats-cool-icons.css",
     "core/chats-daily.js",
     "core/chats-done.js",
     "core/chats-drafts.js",
