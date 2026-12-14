@@ -245,6 +245,9 @@ window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelH
       const A = window.WizCore.appsPanel;
       if (A?.isOpen?.() && A.target?.() === 'slot') { A.close(); return; }
       if (secCurrent() === 'slot' && secSlotId()) { vib(6); secPickFor('slot'); return; }
+      // The ▾ on a tile with its app's menu (wizard-ux issue 2923, switch wizard/tile-menu-hint): one tap, the app and
+      // its menu.
+      if (secBar().chevTap?.(e) && secSlotId()) { vib(6); secSnap(() => secGo('slot')); secBar().menuSoon?.(secSlotId(), () => secCurrent() === 'slot', () => secPickFor('slot')); return; }
     }
     vib(6); secSnap(() => secGo(b.dataset.sec));
   });
@@ -346,6 +349,7 @@ window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelH
   /* ---- staying in step ---- */
   addEventListener('wizard:app-counts', () => sectionsPaint());
   addEventListener('wizard:apps', () => sectionsPaint());
+  addEventListener('wizard:app-menu', () => sectionsPaint()); // (the slot app's menu and its label: the tile's ▾, issue 2923)
   addEventListener('wos:prefs', () => { secPainted = ''; sectionsPaint(); });
   var secWas = secOn();
   new MutationObserver(() => {

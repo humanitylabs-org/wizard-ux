@@ -687,18 +687,29 @@
     }));
   }
   const menuChanged = st => { try { window.dispatchEvent(new CustomEvent('wizard:app-menu', { detail: { appId: st.appId } })); } catch (_) {} };
-  function setMenu(st, list) {
-    const next = cleanMenu(list);
-    if (JSON.stringify(next) !== JSON.stringify(st.menu || null)) { st.menu = next; menuChanged(st); }
+  // (issue 2923: `label` the app's short word for what is on, e.g. Messages' filter 'Unread'; drawn on the tile)
+  const menuLabel = v => typeof v === 'string' ? v.replace(/[\p{Cc}\p{Cf}]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 32) : '';
+  function setMenu(st, list, label) {
+    const next = cleanMenu(list), word = next ? menuLabel(label) : '';
+    if (JSON.stringify(next) !== JSON.stringify(st.menu || null) || word !== (st.menuLabel || '')) { st.menu = next; st.menuLabel = word; menuChanged(st); }
     return true;
   }
-  const dropMenu = st => { if (st.menu) { st.menu = null; menuChanged(st); } };
+  const dropMenu = st => { if (st.menu) { st.menu = null; st.menuLabel = ''; menuChanged(st); } };
   // The menu of `appId`'s window in front (the bar tile's app), or null: no menu, or no window of it showing.
   function menuOf(appId) {
     if (typeof appId !== 'string') return null;
     for (const st of frames.values()) {
       if (st.appId !== appId || !st.menu?.length || !(valid(st, st.doc) || boundaryLive(st)) || !inFront(st)) continue;
       return Object.freeze({ appId, name: apps().find(a => a.id === appId)?.name || appId, items: st.menu, pick: id => menuPick(st, id) });
+    }
+    return null;
+  }
+  /* Whether `appId` has a menu for its bar tile, front or not (wizard-ux issue 2923, switch wizard/tile-menu-hint: the
+   * tile shows ▾ and the app's label): { label } from its open window that handed one, else null. */
+  function menuTile(appId) {
+    if (typeof appId !== 'string') return null;
+    for (const st of frames.values()) {
+      if (st.appId === appId && st.menu?.length && (valid(st, st.doc) || boundaryLive(st))) return Object.freeze({ label: st.menuLabel || '' });
     }
     return null;
   }
@@ -963,7 +974,7 @@
       // Wizard's own Allow sheet for an access request this app made (allowAccess): only right after a tap in it.
       access: Object.freeze({ allow(args) { check(); return allowAccess(st, args, source.navigator?.userActivation?.isActive === true); } }),
       tabs: Object.freeze({ set(list) { check(); return setTabs(st, list); } }),
-      menu: Object.freeze({ set(list) { check(); return setMenu(st, list); } }),
+      menu: Object.freeze({ set(list, label) { check(); return setMenu(st, list, label); } }),
       chat: Object.freeze({ setActions(list) { check(); return setChatActions(st, list); } }),
       titlebar: Object.freeze({ set(list) { check(); return setTools(st, list); },
         shown() { check(); const b = barOf(st)?.querySelector(':scope > .wtools'); return !!b && b.getClientRects().length > 0 && b.offsetHeight > 0; } }),
@@ -1215,7 +1226,7 @@
       if (d.op === 'update.hold') { const h = svc.update.hold(d.args?.reason, typeof d.args?.keepId === 'string' ? {keep: () => keepMessage(st, d.args.keepId)} : {}), id = uid(); st.messageHolds ||= new Map(); st.messageHolds.set(id, h); value = id; }
       if (d.op === 'badge.set') value = svc.badge.set(d.args?.n, { more: d.args?.more === true });
       if (d.op === 'tabs.set') value = svc.tabs.set(d.args?.tabs);
-      if (d.op === 'menu.set') value = svc.menu.set(d.args?.items);
+      if (d.op === 'menu.set') value = svc.menu.set(d.args?.items, d.args?.label);
       if (d.op === 'chat.actions') value = svc.chat.setActions(d.args?.actions);
       if (d.op === 'audio.duck') value = await svc.audio.duck(d.args?.on === true);
       if (d.op === 'access.allow') value = await svc.access.allow(d.args);
@@ -1444,7 +1455,7 @@
       if (method === 'badge.set') { setBadge(st.appId, args?.n, args?.more === true); st.badged = true; return true; }
       if (method === 'agents.read' || method === 'agents.set') return agentAccess(st, method, args, ctx);
       if (method === 'tabs.set') return setTabs(st, args?.tabs);
-      if (method === 'menu.set') return setMenu(st, args?.items);
+      if (method === 'menu.set') return setMenu(st, args?.items, args?.label);
       if (method === 'chat.actions') return setChatActions(st, args?.actions);
       if (method === 'titlebar.set') {
         // The page's own address, only as the base for relative links (each link must still stay inside the app).
@@ -1587,7 +1598,7 @@
   const expectLoad = frame => { const st = frames.get(frame); if (st) st.navExpect = true; };
   window.WizAppServices = Object.freeze({ expectLoad, fresh: Object.freeze({ tick: freshTick, tool: freshTool, look: lookTick }), voiceCommand, runVoiceCommand, authorized: frame => { const st = frames.get(frame); return valid(st, st?.doc); }, version: VERSION, claimShare, attach, connect, back, home, guardBack, ownsThreadLink, appsClosed, trackOpenApps,
     titlebar: Object.freeze({ render: renderTools }),
-    menu: Object.freeze({ of: menuOf, onBar: menuOnBar }), // an app's own bar-tile menu (wizard-ux issues 2854, 2860)
+    menu: Object.freeze({ of: menuOf, onBar: menuOnBar, tile: menuTile }), // an app's own bar-tile menu (wizard-ux issues 2854, 2860)
     chatActions, // an app's quick actions for its new chats (wizard-ux issue 2629, on for everyone)
     frame: () => true, // the one app frame, on for everyone (wizard-ux issue 2544); core/appearance-host.js tells apps through it
     orb: Object.freeze({ of: orbOf, tap: orbTap, presenter(fn) { orbShown = typeof fn === 'function' ? fn : () => false; } }),

@@ -188,6 +188,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Ignored offers stop asking**: Ignored offers lapse.
 - **Inbox counts unread chats**: Unread only.
 - **Install button on apps your agent builds**: Install on build replies.
+- **Menu hint on the Messages tile**: Tile ▾.
 - **Notifications like a Mac**: macOS cards top right; iOS banners.
 - **Sent's running count**: Running chats.
 - **Settings gear in the Apps column**: Gear.
@@ -239,9 +240,9 @@ No longer switches (owners and old chats may still name them):
 - **Tidier Try new features**: on for all.
 - **Archive stays archived**: on for all.
 - **Tags tab once you add one**: on for all.
-- **Repair the agent's Wizard connection**: on for all: `wizard link` restores a stale token; `wizard doctor` checks it.
+- **Repair the agent's Wizard connection**: on for all: `wizard link` fixes a stale token.
 - **Bar: short names**: on for all.
-- **Hold cards within thumb reach**: on for all: Folders on top, Inbox/Sent at the bottom; a held card stays open.
+- **Hold cards within thumb reach**: on for all: Folders on top, Inbox/Sent below; a held card stays.
 - **Agent does Google setup**: on for all.
 - **Filled phone bar**: on for all.
 - **Send some answers**: on for all.
