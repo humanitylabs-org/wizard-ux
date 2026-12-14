@@ -394,6 +394,16 @@ export default function desktop(api) {
   /* Home, + and the cog's count; layouts/ai-apps/desktop-home.js. */
   const { appTile, goApp, goHome, metaOf, plus, settings, bindLate: homeLate } = homePart({ aadVars, api, appName, cancelBtn, closeMenu, closeWs, desks, el, FEED, feedOn, field, findBtn, loading, newBtn, panes, rFind, rNew, rSet, scroll, setBtn, setSearch, unpeek });
   let chatsFresh = false;
+  /* Settings gear in the Apps column (wizard-ux issue 2897, switch wizard/rail-settings-gear, off by default): a row right
+   * beneath Add an app, the cog and the word Settings (the strip shows the cog alone), running the same settings() as the
+   * name's menu and ⌥S. Off, it is not in the page at all; the narrower window's app bar leaves it out (its tweak.css). */
+  const GEAR = 'wizard/rail-settings-gear';
+  const gearOn = () => { try { return String(root.dataset.tweaks || '').split(' ').includes(GEAR); } catch (_) { return false; } };
+  const vtSet = el('button', 'aad-vset', { type: 'button', 'aria-label': 'Settings (⌥S)', title: 'Settings (⌥S)' });
+  { const ic = el('span', 'aad-vti'); ic.append(icon('cog', 'aad-ico aad-vset-i')); vtSet.append(ic, el('span', 'aad-vtn', { text: 'Settings' })); }
+  api.listen(vtSet, 'click', () => { closeMenu(); closeWs(); settings(); });
+  const gearCheck = () => { if (!gearOn()) { vtSet.remove(); return; } if (vtSet.parentNode !== vtFoot) vtFoot.insertBefore(vtSet, vtFoot.children[[...vtFoot.children].indexOf(vtAll) + 1] || null); };
+  gearCheck();
   /* App keys (Miguel, 4 Nov 2026: drive every app from the keyboard): the app picked by key (⌥1–⌥0, ⌥[ ]) or by click
    * takes the keyboard once it is the panel (its own typing, its own plain keys); its ⌥ keys (data-wz-key) the view
    * presses for it (App keys, at the key handler). */
@@ -673,7 +683,7 @@ export default function desktop(api) {
   function paintTidy() { const k = tidyKey(); tidyW.textContent = `Tidy: ${TIDY_SHORT[k]}`; tidyS.textContent = TIDY_MINI[k] || ''; tidyBtn.setAttribute('aria-label', `Tidy up: ${k === 'off' ? 'off' : `close apps you haven't used in ${TIDY_WORDS[k]}`}. Change`); tidyBtn.title = 'Tidy up: close apps you haven\'t used for a while (pinned apps always stay open) · ⌥T'; }
   function closeTidy() { if (!tidyPop) return; tidyPop.remove(); tidyPop = null; offTidyBack?.(); offTidyBack = null; tidyBtn.setAttribute('aria-expanded', 'false'); }
   /* The tidy sheet and Esc stepping back one layer; layouts/ai-apps/desktop-esc.js. */
-  const { openTidy, typing, bindLate: escLate } = escPart({ aadVars, api, chatBack, chatsEl, closeMenu, closeTidy, cTop, doc, el, feedBack, goApp, linkBack, listBack, one, oneApp, oneSplit, paintList, paintTidy, panes, pTop, side, tidyBtn, tidyKey, vtAll, vtFoot, windowMode });
+  const { openTidy, typing, bindLate: escLate } = escPart({ aadVars, api, chatBack, chatsEl, closeMenu, closeTidy, cTop, doc, el, feedBack, goApp, linkBack, listBack, one, oneApp, oneSplit, paintList, paintTidy, panes, pTop, side, tidyBtn, tidyKey, vtFoot, windowMode });
   /* round 18 item 3b (Miguel): ⌥↓ / ⌥↑ walk EXACTLY Ready as this sidebar draws it (grouped by status, the chosen order
    * inside; notifications in it), top to bottom, opening each one; from elsewhere the top; past the end back to the top
    * (stock stepReady's wrap and toast). Folded or not, it is the same list. */
@@ -741,7 +751,7 @@ export default function desktop(api) {
   let twoWas = twoSides(root);
   const twoCheck = () => { if (twoSides(root) === twoWas) return; twoWas = twoSides(root); paintVt(true); paintTop(); paintSwap(); applySizes(); retileSoon(); };
   api.listen(globalThis, 'wos:experience', twoCheck);
-  const swapMo = globalThis.MutationObserver ? new MutationObserver(() => { barCheck(); swapCheck(); twoCheck(); pillCheck(); }) : null; swapMo?.observe(root, { attributes: true, attributeFilter: ['data-tweaks'] });
+  const swapMo = globalThis.MutationObserver ? new MutationObserver(() => { barCheck(); swapCheck(); twoCheck(); pillCheck(); gearCheck(); }) : null; swapMo?.observe(root, { attributes: true, attributeFilter: ['data-tweaks'] });
   api.listen(globalThis, 'resize', paintSwap);
   paintSwap();
   globalThis.dispatchEvent?.(new Event('resize'));
