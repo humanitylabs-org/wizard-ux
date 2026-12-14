@@ -178,7 +178,6 @@ Phone: things only the Android app can do: Wizard Everywhere (floating orb), sid
 Settings › Try new features lists unfinished features A to Z, each 'by <author>'. Only on the For testers channel; on For everyone they stay hidden, off. The same switches are in the WizardOS Tracker app (Try it). Choices follow the owner to every device.
 
 - **Alerts look like alerts**: Labels alerts.
-- **Approved phone navigation**: Approved bar.
 - **Chat actions that fit the moment**: Archive for now while work runs.
 - **Cool glowing tag icons in AI chats**: Tag symbols, cool tints.
 - **Devices page in Settings**: Paired phones.
@@ -207,6 +206,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Inbox: the 3 things that matter now**: Hourly ping, urgent only between. Where: Settings › Chats & app screens › Inbox: the 3 things that matter now.
 
 No longer switches (owners and old chats may still name them):
+- **Approved phone navigation**: on for all.
 - **Long-task done note**: on for all.
 - **Resources looks like the folder menu**: on for all.
 - **Messages tile opens the app's filters**: on for all.

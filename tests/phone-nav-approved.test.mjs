@@ -1,8 +1,7 @@
-// Approved phone navigation (humanitylabs-org/wizard-ux#2901, switch wizard/phone-nav-approved, off by default):
-// core/phone-bar.js, run in node:vm against a fake page. With the switch off the bar's markup is exactly what it was; on,
-// the four tiles draw the approved flat shapes (data-pbf-nav) and the orb wears the same shape in white. The browser
-// run (sizes against the approved crop, the robot against its reference mask, the aura, taps) is
-// tests/qa-phone-nav-approved.cjs.
+// Approved phone navigation (humanitylabs-org/wizard-ux#2901, on for everyone since 14 Dec 2026): core/phone-bar.js,
+// run in node:vm against a fake page. The four tiles always draw the approved flat shapes (data-pbf-nav) and the orb
+// wears the same shape in white. The browser run (sizes against the approved crop, the robot against its reference
+// mask, the aura, taps) is tests/qa-phone-nav-approved.cjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -20,15 +19,8 @@ const CHATS_APP = { id: 'wizard', name: 'Chats' };
 const bar = PB => PB.html(PB.tiles({ CHATS_APP, slotApp: app('messenger', 'Messenger'), appsApp: app('wizard-mail', 'Mail'), badge: id => ({ wizard: '12', messenger: '3' })[id] || '' }), { here: 'apps' });
 const glyph = (m, n) => (m.left + m.right).match(new RegExp(`data-pbf="${n}"[^>]*>(.*?)</svg></span>`))[1];
 
-test('switch off: the bar draws exactly as without any switch', () => {
-  const off = bar(core().PB), other = bar(core('wizard/image-zoom').PB);
-  assert.equal(other.left + other.right, off.left + off.right);
-  assert.doesNotMatch(off.left + off.right, /data-pbf-nav/);
-  assert.match(glyph(off, 'chats'), /M8\.546 20\.852A9\.381/, 'the round AI Chats bubble');
-});
-
-test('switch on: robot AI Chats, double Messages, the hat in place, flat in the tile colour; names and badges kept', () => {
-  const m = bar(core('wizard/image-zoom wizard/phone-nav-approved').PB), all = m.left + m.right;
+test('robot AI Chats, double Messages, the hat in place, flat in the tile colour; names and badges kept', () => {
+  const m = bar(core('wizard/image-zoom').PB), all = m.left + m.right;
   assert.deepEqual([...all.matchAll(/data-pbf="(\w+)" data-pbf-nav=""/g)].map(x => x[1]), ['home', 'chats', 'slot']);
   for (const n of ['home', 'chats', 'slot']) {
     const g = glyph(m, n);
@@ -46,14 +38,9 @@ test('switch on: robot AI Chats, double Messages, the hat in place, flat in the 
   assert.match(m.right, /data-sec="apps" aria-label="Mail" aria-current="page"/);
 });
 
-test('the orb wears the lit tile\'s approved shape in white, and follows the switch both ways', () => {
-  const { PB, el } = core();
-  const before = PB.orbShape('chats');
-  el.dataset.tweaks = 'wizard/phone-nav-approved';
+test('the orb wears the lit tile\'s approved shape in white', () => {
+  const { PB } = core();
   const on = PB.orbShape('chats');
-  assert.notEqual(on, before);
   assert.match(on, /data-orb-glyph=""><g fill="white" stroke="none"><path d="M10\.337 1\.722/);
   assert.equal(PB.orbOf(PB.tiles({ CHATS_APP }).chats.icon), on, 'a tile\'s icon as the orb draws it');
-  el.dataset.tweaks = '';
-  assert.equal(PB.orbShape('chats'), before);
 });
