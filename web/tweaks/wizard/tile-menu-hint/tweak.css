@@ -1,0 +1,21 @@
+/* Menu hint on the Messages tile (humanitylabs-org/wizard-ux#2923). core/phone-bar.js draws a tile whose app has its own
+ * menu as .sec-nm.sec-hint: the name (.sec-nm-a), a dot and the app's label (.sec-dot, .sec-sub) and the ▾ (.sec-chev,
+ * always whole; its own tap opens the menu: app-sections.js, phone-bar.js desktop). On the phone and in the desktop's
+ * phone bar. A tile under 150 px (the phone's are about 80) has no room for "Messages · Unread ▾" on one line: it reads
+ * the same words on two, "Messages ·" over "Unread ▾", both whole (a long label cut with …, the ▾ kept); wider, one. */
+html[data-tweaks~="wizard/tile-menu-hint"]:root .sec-tile .sec-nm.sec-hint:not(#_):not(#_):not(#_) { display: flex; align-items: baseline; justify-content: center; max-width: 100%; min-width: 0; overflow: visible; text-overflow: clip; }
+html[data-tweaks~="wizard/tile-menu-hint"]:root .sec-tile .sec-hint > .sec-nm-a { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-tweaks~="wizard/tile-menu-hint"]:root .sec-tile .sec-hint > .sec-sub { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-tweaks~="wizard/tile-menu-hint"]:root .sec-tile .sec-hint > .sec-dot { flex: none; white-space: pre; }
+html[data-tweaks~="wizard/tile-menu-hint"]:root .sec-tile:has(.sec-sub) { container-type: inline-size; }
+@container (max-width: 149.98px) {
+  /* two lines: the name and its dot on the first, a full-width zero-height break, the label and the ▾ on the second */
+  html[data-tweaks~="wizard/tile-menu-hint"]:root .sec-tile .sec-nm.sec-hint:has(> .sec-sub):not(#_):not(#_):not(#_) { flex-wrap: wrap; line-height: 1.05; }
+  html[data-tweaks~="wizard/tile-menu-hint"]:root .sec-tile .sec-hint:has(> .sec-sub)::before { content: ""; order: 1; flex: 0 0 100%; height: 0; }
+  html[data-tweaks~="wizard/tile-menu-hint"]:root .sec-tile .sec-hint:has(> .sec-sub) > .sec-dot { white-space: pre; }
+  html[data-tweaks~="wizard/tile-menu-hint"]:root .sec-tile .sec-hint:has(> .sec-sub) > :is(.sec-sub, .sec-chev) { order: 2; }
+  html[data-tweaks~="wizard/tile-menu-hint"]:root .sec-tile .sec-hint:has(> .sec-sub) > .sec-sub { max-width: calc(100% - 1em); }
+}
+/* the ▾: a little apart from the words, and a finger-sized target reaching past it (the tile's lower half) */
+html[data-tweaks~="wizard/tile-menu-hint"]:root .sec-tile .sec-hint > .sec-chev { position: relative; flex: 0 0 auto; margin-left: 2px; font-size: .8em; line-height: 1; opacity: .85; }
+html[data-tweaks~="wizard/tile-menu-hint"]:root .sec-tile .sec-hint > .sec-chev::after { content: ""; position: absolute; inset: -14px -8px -8px -10px; }

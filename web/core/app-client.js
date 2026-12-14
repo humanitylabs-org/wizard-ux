@@ -2058,8 +2058,10 @@
      * a tap on the tile that holds this app opens them, and onPick({ id }) runs on a pick. Send it again whenever the
      * list or the chosen items change. Resolves true while Wizard offers it; null takes it away. An older Wizard
      * resolves false. While Wizard's bar tile carries this app's menu, html[data-wz-bar-menu] is set (the app can drop
-     * its own filter control there). */
-    menu: Object.freeze({ set: (items, onPick) => { menuHandler = typeof onPick === 'function' ? onPick : null; return service?.menu ? Promise.resolve().then(() => service.menu.set(items)).then(v => v === true, () => false) : transportReady ? request('menu.set', { items }).then(v => v === true, () => false) : Promise.resolve(false); } }),
+     * its own filter control there). Issue 2923: set(items, onPick, { label }) also names what is on (Messages: its
+     * filter, e.g. 'Unread'); with the switch wizard/tile-menu-hint on, the tile reads "Messages · Unread ▾". '' or no
+     * label: the app's name alone. An older Wizard ignores it. */
+    menu: Object.freeze({ set: (items, onPick, opts) => { menuHandler = typeof onPick === 'function' ? onPick : null; const label = typeof opts?.label === 'string' ? opts.label : ''; return service?.menu ? Promise.resolve().then(() => service.menu.set(items, label)).then(v => v === true, () => false) : transportReady ? request('menu.set', { items, label }).then(v => v === true, () => false) : Promise.resolve(false); } }),
     /* This app's quick actions on a new chat opened over it (wizard-ux issue 2629, on for everyone):
      * setActions([{ label, prompt }]), up to 4 in order; a tap sends the prompt as the owner's
      * first message in that chat. null or [] takes them away. Resolves true while Wizard draws them; an older Wizard

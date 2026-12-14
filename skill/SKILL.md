@@ -188,6 +188,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Ignored offers stop asking**: Ignored offers lapse.
 - **Inbox counts unread chats**: Unread only.
 - **Install button on apps your agent builds**: Install on build replies.
+- **Menu hint on the Messages tile**: Tile ▾.
 - **Notifications like a Mac**: macOS cards top right; iOS banners.
 - **Quiet app updates**: No inbox item for app updates that worked.
 - **Sent's running count**: Running chats.

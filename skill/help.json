@@ -441,6 +441,10 @@
       "help": "Approved bar.",
       "where": "Settings › Try new features › Approved phone navigation"
     },
+    "wizard/tile-menu-hint": {
+      "help": "Tile ▾.",
+      "where": "Settings › Try new features › Menu hint on the Messages tile"
+    },
     "wizard/onboarding-feedback": {
       "help": "Feedback setup step.",
       "where": "Settings › Try new features › Feedback step in the first chat"
