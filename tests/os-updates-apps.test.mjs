@@ -359,9 +359,9 @@ test('wizard-app-manager#1618: with wizard/quiet-app-updates on, the App Manager
   on.document.documentElement.dataset.tweaks = 'wizard/update-bug-reports wizard/quiet-app-updates';
   await on.U.loadApps();
   const h = on.U.html();
-  assert.match(h, /<span class="osu-lbl" data-osu-app-recent-lbl>Recently updated<\/span><div class="st-row static" data-osu-app-recent="wizard-messenger"><span class="st-tx"><b>Messenger<\/b><span>Updated to 0.2.0-unified.16.253<\/span><\/span><span class="st-val">2026-12-14 15:00 UTC<\/span><\/div>/);
-  assert.match(h, /data-osu-app-recent="cinequeue"><span class="st-tx"><b>Movies<\/b><span>Moved to its new release</);
-  assert.match(h, /data-osu-app-recent="wizard-notes"><span class="st-tx"><b>&lt;b&gt;<\/b><span>Updated<\/span>/);
+  assert.match(h, /<span class="osu-lbl" data-osu-app-recent-lbl>Recently updated<\/span><div class="st-row static" data-osu-app-recent="wizard-messenger"><span class="st-tx"><b>Messenger<\/b><span>Updated to 0.2.0-unified.16.253 · 2026-12-14 15:00 UTC<\/span><\/span><\/div>/);
+  assert.match(h, /data-osu-app-recent="cinequeue"><span class="st-tx"><b>Movies<\/b><span>Moved to its new release · 2026-12-14 14:00 UTC</);
+  assert.match(h, /data-osu-app-recent="wizard-notes"><span class="st-tx"><b>&lt;b&gt;<\/b><span>Updated · 2026-12-14 13:00 UTC<\/span>/);
   assert.deepEqual([...h.matchAll(/data-osu-app-recent="([^"]+)"/g)].map(m => m[1]), ['wizard-messenger', 'cinequeue', 'wizard-notes']);
   const none = await load({ mgr: () => [200, MGR] });
   none.document.documentElement.dataset.tweaks = 'wizard/quiet-app-updates';

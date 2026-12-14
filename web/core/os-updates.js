@@ -231,7 +231,7 @@
     const rows = au.history.filter(e => e && typeof e.id === 'string' && Number.isInteger(e.at) && e.at > 0).slice(0, 10).map(e => {
       const when = new Date(e.at * 1000).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
       const what = e.moved ? 'Moved to its new release' : typeof e.version === 'string' && e.version ? `Updated to ${e.version}` : 'Updated';
-      return `<div class="st-row static" data-osu-app-recent="${esc(e.id)}"><span class="st-tx"><b>${esc(typeof e.name === 'string' && e.name ? e.name : e.id)}</b><span>${esc(what)}</span></span><span class="st-val">${esc(when)}</span></div>`;
+      return `<div class="st-row static" data-osu-app-recent="${esc(e.id)}"><span class="st-tx"><b>${esc(typeof e.name === 'string' && e.name ? e.name : e.id)}</b><span>${esc(`${what} · ${when}`)}</span></span></div>`;
     }).join('');
     return rows ? `<span class="osu-lbl" data-osu-app-recent-lbl>Recently updated</span>${rows}` : '';
   }
