@@ -13,24 +13,19 @@ export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText
   let closeChat, here, hidePanel, markMedia, paintPhoneBar, paintTop, setWide; // late-bound: desktop.js declares these after the call, see bindLate
   // the tab in front: the panel's desk (or the app desk in front before its panel is placed)
   const frontDesk = () => aadVars.pane ? Number(aadVars.pane.desk) : here().app ? api.route().desk : null;
-  /* The phone's shapes in the Apps column (humanitylabs-org/wizard-ux#2936, switch wizard/desktop-nav-icons, off by
-   * default): AI Chats' robot bubble and Messages' two bubbles from core/phone-bar.js (navMask, one source) on the same
-   * tiles and colours, and the first-party Messages app named Messages where the box still calls it Messenger (an owner's
-   * own name for it stays). Its id, routing and Store ids stay messenger; another app (a third-party Messenger) is left
-   * as it is. Off: every row is drawn as before. */
-  const NAV_ICONS = 'wizard/desktop-nav-icons';
-  const navOn = () => { try { return String(root.dataset.tweaks || '').split(' ').includes(NAV_ICONS); } catch (_) { return false; } };
-  const navMask = n => (navOn() && globalThis.WizCore?.phoneBar?.navMask?.(n)) || '';
+  /* The phone's shapes in the Apps column, on for everyone (humanitylabs-org/wizard-ux#2936, Robert approved his
+   * own show-and-tell, 14 Dec 2026): AI Chats' robot bubble and Messages' two bubbles from core/phone-bar.js
+   * (navMask, one source) on the same tiles and colours, and the first-party Messages app named Messages where the
+   * box still calls it Messenger (an owner's own name for it stays). Its id, routing and Store ids stay messenger;
+   * another app (a third-party Messenger) is left as it is. */
+  const navMask = n => globalThis.WizCore?.phoneBar?.navMask?.(n) || '';
   const ownMessages = id => {
     if (id !== 'messenger') return false;
     const repo = api.apps.list().find(a => a && a.id === id)?.repo || '';
     return !repo || repo === 'humanitylabs-org/wizard-messenger';
   };
-  const navName = (id, name) => navOn() && ownMessages(id) && /^messenger$/i.test(String(name).trim()) ? 'Messages' : name;
+  const navName = (id, name) => ownMessages(id) && /^messenger$/i.test(String(name).trim()) ? 'Messages' : name;
   const chatsGlyph = g => { const m = navMask('chats'); if (m) g.style.setProperty('--sg', m); else g.style.removeProperty('--sg'); return g; };
-  // (the switch flipped: the column is drawn again at once, no reload)
-  let navWas = navOn();
-  api.listen(globalThis, 'wos:experience', () => { if (navOn() === navWas) return; navWas = navOn(); paintVt(true); });
   function vtTab(d, pinned) {
     const open = d.desk != null, on = open && frontDesk() === d.desk;
     const name = navName(d.id, d.name || appName(d.id) || d.id), n = d.id === CHATS ? '' : badgeText(d.id);
@@ -202,7 +197,7 @@ export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText
     if (typeof paintPhoneBar === 'function') paintPhoneBar(); // (the phone's bar instead, wizard-ux issue 2238: desktop-phonebar.js)
     const { pinned, others } = vtTabs();
     const inst = bar ? [] : installsShown(pinned, others);
-    const sig = JSON.stringify([mode, navOn(), Object.keys(globalThis.WizCore?.appPreviews?.() || {}).join(), frontDesk() ?? '', pinned.map(d => d.desk + d.id + d.name + badgeText(d.id) + (api.apps.list().some(a => a && a.id === d.id) ? '' : '~')), others.map(d => d.desk + d.id + d.name + badgeText(d.id)), inst.map(r => r.id + r.state + r.name)]);
+    const sig = JSON.stringify([mode, Object.keys(globalThis.WizCore?.appPreviews?.() || {}).join(), frontDesk() ?? '', pinned.map(d => d.desk + d.id + d.name + badgeText(d.id) + (api.apps.list().some(a => a && a.id === d.id) ? '' : '~')), others.map(d => d.desk + d.id + d.name + badgeText(d.id)), inst.map(r => r.id + r.state + r.name)]);
     if (!force && sig === aadVars.vtDrawn && vtList.childElementCount) return; aadVars.vtDrawn = sig;
     const out = pinned.map(d => vtTab(d, true));
     if (pinned.length && others.length) out.push(el('hr', 'aad-vtsep', { 'aria-hidden': 'true' }));

@@ -33,8 +33,8 @@
   };
   const shapeOf = n => SHAPES[n];
   /* A bar shape as a CSS mask (url(data:…)), for a `.sgi` glyph's --sg: the desktop's Apps column draws AI Chats and
-   * Messages with the phone's own shapes from here, one source (humanitylabs-org/wizard-ux#2936, switch
-   * wizard/desktop-nav-icons, off by default; layouts/ai-apps/desktop-tabs.js). '' for no such shape. */
+   * Messages with the phone's own shapes from here, one source (humanitylabs-org/wizard-ux#2936, on for everyone;
+   * layouts/ai-apps/desktop-tabs.js). '' for no such shape. */
   const navMask = n => !SHAPES[n] ? '' : `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${shapeOf(n)}</svg>`)}")`;
   /* A tile with a menu says so (humanitylabs-org/wizard-ux#2923; Miguel, 14 Dec 2026: the double tap on Messages "is
    * just not intuitive"; switch wizard/tile-menu-hint, off by default: with it off the tiles are drawn as before). The

@@ -433,10 +433,6 @@
       "help": "Tile ▾.",
       "where": "Settings › Try new features › Menu hint on the Messages tile"
     },
-    "wizard/desktop-nav-icons": {
-      "help": "Phone icons on desktop.",
-      "where": "Settings › Try new features › Phone icons for AI Chats and Messages on desktop"
-    },
     "wizard/onboarding-feedback": {
       "help": "Feedback setup step.",
       "where": "Settings › Try new features › Feedback step in the first chat"
@@ -671,6 +667,7 @@
     "Why would I want private AI?": "Claude and ChatGPT keep what you send on their servers; private AI runs in sealed hardware (Tinfoil) that nobody else, not even us, can see into. Settings › Privacy › Why it matters."
   },
   "retired": {
+    "Phone icons for AI Chats and Messages on desktop": "on for all.",
     "Inbox counts unread chats": "on for all.",
     "Alert cards in one row": "on for all.",
     "Approved phone navigation": "on for all.",
