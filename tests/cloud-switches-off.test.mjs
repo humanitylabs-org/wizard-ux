@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, existsSync } from 'node:fs';
 import { coreFeatures } from './fixtures/core-features.mjs';
 import { read } from './fixtures/tweaks.mjs';
+import { cloudProblems } from '../tools/cloud-switches.mjs';
 
 const catalog = JSON.parse(read('web/tweaks/catalog.json'));
 
@@ -22,22 +23,6 @@ function manifests() {
   return out;
 }
 
-// Every problem with the shell's cloud switches: a bad declaration, or one that is on for everyone by default.
-export function cloudProblems(cat, packages, core) {
-  const problems = [];
-  const on = new Set([...(cat?.defaults || []), ...(cat?.promotedDefaults || []),
-    ...Object.keys(core).filter(id => core[id]?.default === true)]);
-  for (const [id, m] of [...Object.entries(packages), ...Object.entries(core)]) {
-    if (!m || !Object.hasOwn(m, 'cloud')) continue;
-    const c = m.cloud;
-    const ok = c && typeof c === 'object' && !Array.isArray(c) && Object.keys(c).every(k => k === 'sends' || k === 'to')
-      && ['sends', 'to'].every(k => typeof c[k] === 'string' && c[k].trim());
-    if (!ok) problems.push(`${id}: cloud needs sends and to (one line each)`);
-    if (on.has(id)) problems.push(`${id}: sends personal data to a cloud, so it is never on by default (DECISIONS #118)`);
-  }
-  return problems;
-}
-
 test('no shipped cloud switch is on by default (DECISIONS #118)', () => {
   assert.deepEqual(cloudProblems(catalog, manifests(), coreFeatures), []);
 });
@@ -46,14 +31,14 @@ test('a cloud tweak in defaults, promotedDefaults or a default-on core feature f
   const cloud = { sends: 'the text of your chats', to: 'your AI provider' };
   const pkgs = { 'wizard/summaries': { id: 'wizard/summaries', cloud } };
   assert.deepEqual(cloudProblems({ defaults: [] }, pkgs, {}), []);
-  assert.match(cloudProblems({ defaults: ['wizard/summaries'] }, pkgs, {})[0], /never on by default/);
-  assert.match(cloudProblems({ promotedDefaults: ['wizard/summaries'] }, pkgs, {})[0], /never on by default/);
-  assert.match(cloudProblems({}, {}, { 'wizard/core-x': { id: 'wizard/core-x', default: true, cloud } })[0], /never on by default/);
+  assert.deepEqual(cloudProblems({ defaults: ['wizard/summaries'] }, pkgs, {}), ['wizard/summaries: sends personal data to a cloud, so it is never on by default (DECISIONS #118)']);
+  assert.deepEqual(cloudProblems({ promotedDefaults: ['wizard/summaries'] }, pkgs, {}), ['wizard/summaries: sends personal data to a cloud, so it is never on by default (DECISIONS #118)']);
+  assert.deepEqual(cloudProblems({}, {}, { 'wizard/core-x': { id: 'wizard/core-x', default: true, cloud } }), ['wizard/core-x: sends personal data to a cloud, so it is never on by default (DECISIONS #118)']);
   assert.deepEqual(cloudProblems({}, {}, { 'wizard/core-x': { id: 'wizard/core-x', default: false, cloud } }), []);
 });
 
 test('a cloud declaration says what it sends and where', () => {
   for (const cloud of [true, {}, { sends: 'x' }, { sends: 'x', to: ' ' }, { sends: 'x', to: 'y', extra: 1 }, ['x']]) {
-    assert.match(cloudProblems({}, { 'wizard/x': { cloud } }, {})[0] || '', /needs sends and to/, JSON.stringify(cloud));
+    assert.deepEqual(cloudProblems({}, { 'wizard/x': { cloud } }, {}), ['wizard/x: cloud needs sends and to (one line each)'], JSON.stringify(cloud));
   }
 });
