@@ -7,13 +7,13 @@
  * on the same variables, so every read and write is live. desktop.js's own imports are imported here again from the
  * same modules. The body below keeps desktop.js's indentation so `git log -L` and patches port over. */
 import { tidySentence } from './parts.js';
-export function escPart({ aadVars, api, chatBack, chatsEl, closeMenu, closeTidy, cTop, doc, el, feedBack, goApp, linkBack, listBack, one, oneApp, oneSplit, paintList, paintTidy, panes, pTop, side, tidyBtn, tidyKey, vtAll, vtFoot, windowMode }) {
+export function escPart({ aadVars, api, chatBack, chatsEl, closeMenu, closeTidy, cTop, doc, el, feedBack, goApp, linkBack, listBack, one, oneApp, oneSplit, paintList, paintTidy, panes, pTop, side, tidyBtn, tidyKey, vtFoot, windowMode }) {
   let paintTop; // late-bound: desktop.js declares these after the call, see bindLate
   function openTidy() {
     if (aadVars.tidyPop) { closeTidy(); return; } closeMenu();
     aadVars.tidyPop = el('div', 'aad-tidyx', { role: 'group', 'aria-label': 'Tidy up' });
     aadVars.tidyPop.append(tidySentence(doc, tidyKey(), k => { api.storage.set('tidy', k); paintTidy(); }, 'aad-tidys'));
-    vtFoot.replaceChildren(vtAll, aadVars.tidyPop, tidyBtn); aadVars.offTidyBack = api.back.push(closeTidy); tidyBtn.setAttribute('aria-expanded', 'true');
+    vtFoot.insertBefore(aadVars.tidyPop, tidyBtn); aadVars.offTidyBack = api.back.push(closeTidy); tidyBtn.setAttribute('aria-expanded', 'true');
     api.after(0, () => aadVars.tidyPop?.querySelector('select')?.focus?.({ preventScroll: true }));
   }
   api.listen(tidyBtn, 'click', openTidy);
