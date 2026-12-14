@@ -221,6 +221,20 @@
       if (document.hidden) pollApps(); else void loadApps(true);
     }, 5000);
   }
+  // Recently updated (wizard-app-manager#1618, switch wizard/quiet-app-updates): with it on, successful app updates no
+  // longer reach the Notifications inbox, so they are listed here from the App Manager's `history` (newest first, last
+  // 30 days). Off, or an App Manager without the history: nothing is shown.
+  const QUIET = 'wizard/quiet-app-updates';
+  function quietOn() { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(QUIET); } catch (_) { return false; } }
+  function recentHtml() {
+    if (!quietOn() || !Array.isArray(au?.history)) return '';
+    const rows = au.history.filter(e => e && typeof e.id === 'string' && Number.isInteger(e.at) && e.at > 0).slice(0, 10).map(e => {
+      const when = new Date(e.at * 1000).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+      const what = e.moved ? 'Moved to its new release' : typeof e.version === 'string' && e.version ? `Updated to ${e.version}` : 'Updated';
+      return `<div class="st-row static" data-osu-app-recent="${esc(e.id)}"><span class="st-tx"><b>${esc(typeof e.name === 'string' && e.name ? e.name : e.id)}</b><span>${esc(what)}</span></span><span class="st-val">${esc(when)}</span></div>`;
+    }).join('');
+    return rows ? `<span class="osu-lbl" data-osu-app-recent-lbl>Recently updated</span>${rows}` : '';
+  }
   function appsHtml() {
     // One read per minute at most, failed or not: a failed read must not refetch on every repaint.
     if (!appsAt || Date.now() - appsAt > FRESH) void loadApps(); else pollApps();
@@ -237,7 +251,7 @@
     // The app Automatic / Ask me switch (`wam app-updates --auto/--ask`): only with the App Manager's state.
     const mode = au ? `<span class="osu-lbl" data-osu-app-modes-lbl>App updates</span><div class="st-seg" role="radiogroup" aria-label="App updates" data-osu-app-modes>${[['auto', 'Automatic'], ['ask', 'Ask me']].map(([k, t]) => `<button type="button" data-osu="app-mode:${k}" role="radio" aria-checked="${au.app_mode === k}"${appAct ? ' disabled' : ''}>${esc(t)}</button>`).join('')}</div>` : '';
     const mgr = au ? `${mode}<p class="st-hint" data-osu-app-mode>App updates: ${au.app_mode === 'auto' ? 'Automatic, every hour' : 'Ask me'}${at ? ` · last run ${esc(at)}` : ' · not run yet'}</p>` : '';
-    return `<div class="osu-sec" data-osu-apps>${head}${note}${rows || '<p class="st-hint">No apps installed from the App Store yet.</p>'}${mgr}<p class="st-hint">Installed version and the App Store’s latest, from the App Manager.</p></div>`;
+    return `<div class="osu-sec" data-osu-apps>${head}${note}${rows || '<p class="st-hint">No apps installed from the App Store yet.</p>'}${recentHtml()}${mgr}<p class="st-hint">Installed version and the App Store’s latest, from the App Manager.</p></div>`;
   }
   // The buttons a row gets. None without the App Manager's state (an older App Manager has no route to send them to),
   // none for system apps (they move with the WizardOS release) or while Runtipi is already busy with the app.

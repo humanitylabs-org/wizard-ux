@@ -1,0 +1,16 @@
+{
+  "id": "wizard/quiet-app-updates",
+  "name": "Quiet app updates",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "behind-the-scenes",
+  "issues": [
+    "humanitylabs-org/wizard-app-manager#1618"
+  ],
+  "filed_by": "James",
+  "description": "App updates that worked no longer put an unread \"apps updated\" item in your Notifications inbox; they are listed under Settings › About & updates › Apps as Recently updated instead. Updates that failed, were rolled back or wait for you still notify as before. The App Manager (wam/app_updates.py) reads this switch."
+}
