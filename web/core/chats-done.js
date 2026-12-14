@@ -16,7 +16,7 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
   const MARK_DONE_SVG = '<svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
   const handledNow = s => !!s && !!LIVE.handled?.(s);
   // Offered while there is a marker to clear: not handled through its newest reply yet, or marked unread again since.
-  // Never while the work is still underway and owes a result (wizard-ux issue 2719, switch wizard/context-chat-actions):
+  // Never while the work is still underway and owes a result (wizard-ux issue 2719, on for everyone):
   // there the chat offers Archive for now instead (core/chats-threadacts.js WizCore.contextActions).
   const forNow = s => !!globalThis.WizCore?.contextActions?.underway?.(s);
   const canMarkDone = s => !!s && !!LIVE.markHandled && !isWorking(s) && !s.archived && (!handledNow(s) || !!LIVE.isNew?.(s)) && !forNow(s);

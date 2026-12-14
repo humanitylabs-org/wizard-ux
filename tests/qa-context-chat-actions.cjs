@@ -1,20 +1,19 @@
 'use strict';
-// wizard-ux issue 2719 in a real browser (switch wizard/context-chat-actions; QA_SWITCH=off draws today's shell):
+// wizard-ux issue 2719 in a real browser (on for everyone since Robert's own yes, 14 Dec 2026):
 //   bg   work still underway (a background helper runs) while the reply asks him something: no Mark done anywhere in
 //        the thread; the actions row is Snooze · Archive for now. Archive for now archives without telling the agent
 //        it is done (no thread-done event, no run, no stop), and the helper's result brings the chat back with it.
 //   fu   a follow-up watcher still owes a result: same, and the watcher is not stopped.
 //   q    a settled answer to a direct question he asked ("What time does the pharmacy close today?"): no Didn't need me.
 //   req  a settled reply to a plain request ("Book the table for 8"): Didn't need me is still offered.
-// Switch off: Mark done shows on bg and fu, Didn't need me on q (today's shell). Main and routed (host) threads.
-// Phone 412x915 and desktop 1440x900 (Classic). Synthetic transport only; writes in memory. QA_OUT=<dir> keeps shots.
+// Main and routed (host) threads. Phone 412x915 and desktop 1440x900 (Classic). Synthetic transport only; writes in
+// memory. QA_OUT=<dir> keeps shots.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://context-actions.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'context-actions-evidence');
-const ON = process.env.QA_SWITCH !== 'off', ID = 'wizard/context-chat-actions';
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
 const ASK = 'Pick a colour for the desk lamp';
@@ -41,12 +40,12 @@ const cases = (process.env.QA_CASES || 'phone,classic').split(',');
   const browser = await chromium.launch(), report = [];
   try {
     for (const shell of cases) for (const sid of (process.env.QA_THREADS || Object.keys(SCEN).join(',')).split(',')) {
-      const phone = shell === 'phone', kind = SCEN[sid], stem = `${ON ? 'on' : 'off'}-${shell}-${sid}`, entry = { stem, errors: [], writes: [], got: {} }; report.push(entry);
+      const phone = shell === 'phone', kind = SCEN[sid], stem = `${shell}-${sid}`, entry = { stem, errors: [], writes: [], got: {} }; report.push(entry);
       const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : { width: 1440, height: 900 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', reducedMotion: 'reduce',
         ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
       try {
         await context.routeWebSocket('**/*', w => w.close());
-        const mix = { 'wizard/desktop-chats': true, ...(ON ? { [ID]: true } : {}) };
+        const mix = { 'wizard/desktop-chats': true };
         await context.addInitScript(({ shell, mix }) => {
           if (window !== top) return;
           for (const [k, v] of Object.entries({ 'wos.shell': shell === 'phone' ? 'phone' : 'desktop', 'wos.desktop-view.v1': 'classic', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': 'nebula',
@@ -135,7 +134,7 @@ const cases = (process.env.QA_CASES || 'phone,classic').split(',');
           const menu = entry.got.menu = await page.evaluate(() => ({ markDone: [...document.querySelectorAll('.ch-sheet [data-rsmarkdone]')].filter(n => n.getClientRects().length).length,
             archive: [...document.querySelectorAll('.ch-sheet [data-rsact="done"]')].filter(n => n.getClientRects().length).map(n => n.textContent.trim()) }));
           await page.screenshot({ path: path.join(out, `${stem}-menu.png`), fullPage: false });
-          if (ON) { assert.equal(menu.markDone, 0, `${stem}: no Mark done in the row menu`); assert.deepEqual(menu.archive, ['Archive for now'], `${stem}: the menu archives for now`); }
+          assert.equal(menu.markDone, 0, `${stem}: no Mark done in the row menu`); assert.deepEqual(menu.archive, ['Archive for now'], `${stem}: the menu archives for now`);
           await page.keyboard.press('Escape'); await nap(300);
           if (await page.locator('.ch-sheet').filter({ visible: true }).count()) await page.mouse.click(5, 5);
           await nap(300); await find();
@@ -147,7 +146,6 @@ const cases = (process.env.QA_CASES || 'phone,classic').split(',');
         await page.screenshot({ path: path.join(out, `${stem}.png`), fullPage: false });
         const notDone = /Didn.t need me/;
         if (kind === 'bg' || kind === 'fu') {
-          if (!ON) { assert.ok(before.markDone > 0, `${stem}: today Mark done shows while work is underway (${JSON.stringify(before)})`); entry.ok = true; continue; }
           assert.equal(before.markDone, 0, `${stem}: no Mark done while work is underway (${JSON.stringify(before)})`);
           assert.ok(before.row.includes('Archive for now'), `${stem}: Archive for now on the row (${before.row})`);
           assert.ok(before.row.includes('Snooze'), `${stem}: Snooze stays (${before.row})`);
@@ -170,8 +168,7 @@ const cases = (process.env.QA_CASES || 'phone,classic').split(',');
           assert.ok(back.listed > 0, `${stem}: listed again`);
           assert.ok(!entry.writes.slice(from).some(w => /thread-done|follow-ups\/stop/.test(w)), `${stem}: never told done or stopped`);
         } else if (kind === 'q') {
-          if (!ON) assert.ok(before.vote.some(v => notDone.test(v)), `${stem}: today Didn't need me shows on an answer (${before.vote})`);
-          else assert.ok(!before.vote.some(v => notDone.test(v)), `${stem}: no Didn't need me on the answer to his question (${before.vote})`);
+          assert.ok(!before.vote.some(v => notDone.test(v)), `${stem}: no Didn't need me on the answer to his question (${before.vote})`);
         } else {
           assert.ok(before.vote.some(v => notDone.test(v)), `${stem}: Didn't need me still offered on a plain request (${before.vote})`);
         }
