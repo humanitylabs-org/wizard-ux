@@ -30,7 +30,8 @@
     "wizard/devices-page",
     "wizard/rail-settings-gear",
     "wizard/unread-inbox-count",
-    "wizard/phone-nav-approved"
+    "wizard/phone-nav-approved",
+    "wizard/apprail-follows-split"
   ],
   "defaults": [],
   "promotedDefaults": [],

@@ -182,12 +182,24 @@
   // (Chats left, Apps right, wizard-os issue 1341, switch wizard/two-sidebars: the AI apps view without the rail. Its
   // split, lock and AI chats side are left as they are, so the switch off brings them back; only the buttons go.)
   const resting = () => { try { return root.dataset.shell === 'desktop' && root.dataset.layout === 'ai-apps' && (root.dataset.tweaks || '').split(' ').includes('wizard/two-sidebars'); } catch (_) { return false; } };
+  /* The column follows the split (wizard-ux issue 2913, switch wizard/apprail-follows-split, off by default): while a
+   * split shows and a click in the column fills its right side (no lock, or Lock left), html[data-app-rail-at="split"]
+   * asks the view to put the column right before the right side (layouts/ai-apps/desktop-panes.js followSplit); with
+   * Lock right on a click fills the left side, so the column stays at the far left, as it does with no split. */
+  const FOLLOW = 'wizard/apprail-follows-split';
+  const follows = () => { try { return (root.dataset.tweaks || '').split(' ').includes(FOLLOW); } catch (_) { return false; } };
+  function setAt(want) {
+    if ((root.dataset.appRailAt || '') === want) return;
+    if (want) root.dataset.appRailAt = want; else delete root.dataset.appRailAt;
+    relayout();
+  }
   function paint() {
-    if (!on() && resting()) { for (const b of doc.querySelectorAll('[data-rail-lock], [data-rail-close]')) b.remove(); return; }
+    if (!on() && resting()) { for (const b of doc.querySelectorAll('[data-rail-lock], [data-rail-close]')) b.remove(); setAt(''); return; }
     if (!on()) { unmount(); return; }
     const sp = split(), keepNodes = new Set();
     // (AI chats was a side, its app has gone: AI chats alone again, the view's one app at a time)
     if (chatsSide() && !barNow() && !roleId('app') && Date.now() > settling) { setChats(null); keep({ alock: null }); }
+    setAt(follows() && sp && !barNow() && sp.next === 'right' ? 'split' : '');
     for (const [side, bar] of heads().filter(h => h[1])) {
       const locked = sp?.lock === side, word = `${locked ? 'Unlock' : 'Lock'} ${side}`;
       const hide = bar.querySelector(':scope > .aad-px'), at = hide || bar.querySelector(':scope > .aad-tog');
@@ -209,6 +221,7 @@
   }
   function unmount() {
     for (const b of doc.querySelectorAll('[data-rail-lock], [data-rail-close]')) b.remove();
+    setAt('');
     // a split made here goes when the AI apps view does (another view keeps one app panel)
     if (state.aad2) setSecond(null);
     if (state.alock) keep({ alock: null });

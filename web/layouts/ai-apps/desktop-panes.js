@@ -20,6 +20,11 @@ export function appsStrip(root) {
  * icon strip (it slides out over the content on hover; its header's pin keeps it open: html[data-aad-apps-pinned],
  * layouts/ai-apps/desktop-tabs.js). The narrower window's app bar and the phone are untouched. */
 export const TWO_SIDES = 'wizard/two-sidebars';
+/** The Apps column follows the split (wizard-ux issue 2913), off by default: see followSplit in panesPart. */
+export const FOLLOWS_SPLIT = 'wizard/apprail-follows-split';
+export function followsSplit(root) {
+  try { return (root.dataset.tweaks || '').split(' ').includes(FOLLOWS_SPLIT); } catch (_) { return false; }
+}
 export function twoSides(root) {
   try { return (root.dataset.tweaks || '').split(' ').includes(TWO_SIDES); } catch (_) { return false; }
 }
@@ -43,6 +48,24 @@ export function panesPart({ aadVars, api, COLS, doc, flip, one, oneBar = one, ON
    * side AI chats takes in a split (railChats); one app at a time and the narrower window keep it on the left. */
   const sideOf = m => !one() && m.side === 'end' ? 'end' : 'start';
   const swapped = () => sideOf(paneModel()) === 'end';
+  /* The Apps column follows the split (wizard-ux issue 2913, switch wizard/apprail-follows-split, off by default): while
+   * desktop/desktop-apprail.js marks html[data-app-rail-at="split"] (the switch on, a split showing, a click in the
+   * column filling its right side), the column leaves the far left and sits right before the right side: everything
+   * on the left side moves left by the column's width, the right side stays where it is. The boundary is where the
+   * right side starts: the app panel beside AI chats on the left; otherwise where the app panel ends (the second app,
+   * or AI chats on the right: its Home or chat and its sidebar together are that side). Returns that x (0: nothing
+   * moves). */
+  const shiftLeft = (b, at, w) => { const end = b.x + b.width; if (b.x >= at) return; b.x = Math.max(0, b.x - w); b.width = Math.max(0, (end <= at ? end - w : end) - b.x); };
+  function followSplit(g) {
+    if (root.dataset.appRailAt !== 'split' || !followsSplit(root) || two()) return 0;
+    const live = b => b && b.width > 0 && b.height > 0, cs = railChats(), p = g.panes, w = g.dock.width;
+    if (!w || !live(p.app) || (!cs && !live(p.app2))) return 0;
+    const at = cs === 'left' ? p.app.x : p.app.x + p.app.width;
+    if (at < g.dock.x + w + w || at >= g.dock.x + g.content.width + w) return 0;
+    for (const b of [g.sidebar, g.content, p.chats, p.app, p.app2]) if (b) shiftLeft(b, at, w);
+    g.dock.x = at - w;
+    return at;
+  }
   function placePanes(s) {
     const m = paneModel(), focus = root.hasAttribute('data-aad-focus');
     // Horizontal dock interaction is not admitted yet: keep the saved model but render at end. The narrower window's
@@ -57,6 +80,8 @@ export function panesPart({ aadVars, api, COLS, doc, flip, one, oneBar = one, ON
     aadVars.paneGeometry = panes.geometry({ ...m, side: sideOf(m), dock: { ...m.dock, edge } }, { width: vw(), height: globalThis.innerHeight || 900 }, {
       sideWidth, dockWidth, appWidth: s.app[0], chatOn: !!root.dataset.aadChat, appOn: !!root.dataset.aadSplit, wide: root.hasAttribute('data-aad-wide'), app2On: !!aadVars.secondEl,
     });
+    const at = !bar && !focus && edge === 'start' ? followSplit(aadVars.paneGeometry) : 0;
+    if (at) root.dataset.aadDockAt = 'split'; else delete root.dataset.aadDockAt;
     root.dataset.aadPaneSide = sideOf(m); root.dataset.aadDockEdge = edge;
     // (the side the app panel is on, as seen: with the sides swapped it sits at the start, next to the Apps column)
     root.dataset.aadAppSide = sideOf(m) === 'end' ? 'start' : 'end';
@@ -72,6 +97,7 @@ export function panesPart({ aadVars, api, COLS, doc, flip, one, oneBar = one, ON
     const held = panes.geometry({ ...m, side: sideOf(m), dock: { ...m.dock, edge } }, { width: vw(), height: globalThis.innerHeight || 900 }, {
       sideWidth: s.side[0], dockWidth: bar ? ONE.barH : appsStrip(root) ? COLS.tabsStrip : s.tabs[0], appWidth: s.app[0],
     }).content;
+    if (at) shiftLeft(held, at, aadVars.paneGeometry.dock.width);
     put('held-x', held.x); put('held-right', vw() - held.x - held.width);
     for (const [slot, n] of [['chats', aadVars.dockEl], ['app', aadVars.pane?.el], ['app2', aadVars.secondEl]]) if (n) {
       const b = aadVars.paneGeometry.panes[slot];

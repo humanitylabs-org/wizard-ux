@@ -1,0 +1,17 @@
+{
+  "id": "wizard/apprail-follows-split",
+  "name": "Apps column follows the split",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "desktop",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2913"
+  ],
+  "filed_by": "Miguel",
+  "description": "On the wide AI apps desktop, while a split view shows, the Apps column sits between the two sides, at the left edge of the side a click in it replaces. With Lock right on, or with no split, it stays at the far left.",
+  "setting": "appearance"
+}
