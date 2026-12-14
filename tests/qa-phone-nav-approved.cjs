@@ -1,8 +1,8 @@
 'use strict';
-// Approved phone navigation (humanitylabs-org/wizard-ux#2901, switch wizard/phone-nav-approved), in a real browser on a
-// disposable synthetic box (every write is refused or answered by the fixture). A phone with Messenger in the slot and
-// Mail open in Apps (QA_LONG=1: YouTube Music pinned into the slot, Troubleshooter in Apps), AI Chats and Messages
-// counts QA_CC / QA_MC (default 1 and 1; 0 hides a badge, 12 is two digits). With the switch on:
+// Approved phone navigation (humanitylabs-org/wizard-ux#2901, on for everyone since 14 Dec 2026), in a real browser on
+// a disposable synthetic box (every write is refused or answered by the fixture). A phone with Messenger in the slot
+// and Mail open in Apps (QA_LONG=1: YouTube Music pinned into the slot, Troubleshooter in Apps), AI Chats and Messages
+// counts QA_CC / QA_MC (default 1 and 1; 0 hides a badge, 12 is two digits):
 // 1. Home, AI Chats, orb, Messages, the current app; each icon is vector (an svg path, no picture), at the approved
 //    crop's size and place: the robot 19.95 x 23.94 px from 14.46 px under the bar's top, the double bubble 20.95 px
 //    square from 16.46 px, the hat 22.1 px tall with its base 36.1 px under the bar's top (all within 0.6 px), each on
@@ -12,21 +12,20 @@
 // 4. every name is on one line, whole (or at the 8 px floor), inside its tile; no tile overlaps the orb's disc;
 // 5. the orb's aura rises above the bar's top edge, fades smoothly (no step, no disc edge) and takes no tap: a press
 //    above the bar lands on what is under it, a press on the orb still reaches the orb; tiles still switch places.
-// QA_SWITCH=off: none of that; the bar's markup and geometry equal QA_OLD's (<main's web/ dir>) when given.
-// Usage: QA_PLAYWRIGHT=<module> [QA_SWITCH=on|off] [QA_W=393] [QA_DPR=3] [QA_SKIN=nebula] [QA_LONG=1] [QA_IOS=1]
-//        [QA_CC=1] [QA_MC=1] [QA_OLD=<web dir>] [QA_OUT=dir] node tests/qa-phone-nav-approved.cjs
+// Usage: QA_PLAYWRIGHT=<module> [QA_W=393] [QA_DPR=3] [QA_SKIN=nebula] [QA_LONG=1] [QA_IOS=1]
+//        [QA_CC=1] [QA_MC=1] [QA_OUT=dir] node tests/qa-phone-nav-approved.cjs
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://phone-nav-approved-2901.test', prefix = '/wizard-os-home/';
 const out = process.env.QA_OUT || path.join(repo, 'phone-nav-approved-evidence');
-const ON = process.env.QA_SWITCH !== 'off', SKIN = process.env.QA_SKIN || 'nebula', LONG = process.env.QA_LONG === '1', IOS = process.env.QA_IOS === '1';
+const SKIN = process.env.QA_SKIN || 'nebula', LONG = process.env.QA_LONG === '1', IOS = process.env.QA_IOS === '1';
 const W = +(process.env.QA_W || 393), H = 852, DPR = +(process.env.QA_DPR || 3), CC = +(process.env.QA_CC ?? 1), MC = +(process.env.QA_MC ?? 1);
 fs.mkdirSync(out, { recursive: true });
 const nap = ms => new Promise(r => setTimeout(r, ms));
-const tag = `${ON ? 'on' : 'off'}-${SKIN}-${W}-x${DPR}${LONG ? '-long' : ''}${IOS ? '-ios' : ''}-c${CC}-${MC}`;
-const report = { origin, on: ON, skin: SKIN, width: W, dpr: DPR, long: LONG, ios: IOS, counts: [CC, MC], steps: {} };
+const tag = `${SKIN}-${W}-x${DPR}${LONG ? '-long' : ''}${IOS ? '-ios' : ''}-c${CC}-${MC}`;
+const report = { origin, skin: SKIN, width: W, dpr: DPR, long: LONG, ios: IOS, counts: [CC, MC], steps: {} };
 const APPS = [['messenger', 'Messenger'], ['wizard-calendar', 'Calendar'], ['wizard-mail', 'Mail'], ['youtube-music', 'YouTube Music'], ['wizard-troubleshooter', 'Troubleshooter']];
 const SLOT = LONG ? 'youtube-music' : '', IN_APPS = LONG ? 'wizard-troubleshooter' : 'wizard-mail';
 const stub = name => `<!doctype html><meta name="viewport" content="width=device-width"><body style="margin:0;font:16px system-ui;background:#111;color:#eee"><p style="padding:16px">${name}</p></body>`;
@@ -35,13 +34,12 @@ let browser;
 async function run(web, name) {
   const context = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: DPR, isMobile: true, hasTouch: true, serviceWorkers: 'block', userAgent: IOS ? 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' : 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' });
   await context.routeWebSocket('**/*', w => w.close());
-  await context.addInitScript(({ skin, apps, slot, on }) => {
+  await context.addInitScript(({ skin, apps, slot }) => {
     if (window !== top) return;
     if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
     for (const [k, v] of Object.entries({ 'wos.shell': 'phone', 'wux.shell': 'phone', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': skin,
-      'wux.apps.v1': JSON.stringify(apps.map(([id, name]) => ({ id, name, url: `/${id}/`, source: 'apps.json', kind: 'wizard' }))), ...(slot ? { 'wos.phone.slot.v1': slot } : {}),
-      ...(on ? { 'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: { 'wizard/phone-nav-approved': true } }) } : {}) })) localStorage.setItem(k, v);
-  }, { skin: SKIN, apps: APPS, slot: SLOT, on: ON });
+      'wux.apps.v1': JSON.stringify(apps.map(([id, name]) => ({ id, name, url: `/${id}/`, source: 'apps.json', kind: 'wizard' }))), ...(slot ? { 'wos.phone.slot.v1': slot } : {}) })) localStorage.setItem(k, v);
+  }, { skin: SKIN, apps: APPS, slot: SLOT });
   await context.route('**/*', async r => {
     const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
     if (u.origin !== origin) { entry.refused.push({ method, url: q.url(), reason: 'external' }); return r.abort(); }
@@ -103,7 +101,7 @@ async function run(web, name) {
   // the supplied 60 x 72 reference mask (tests/fixtures/approved-ai-chats-mask-2901.png); Messages against the recipe in
   // the issue's first comment, built here independently from Lucide's own path (stroked 1.2, mirrored, 28 image px,
   // the front 8 px right and down, a 1 image px gap cut from the rear), in image px (591 = 393 CSS px).
-  if (ON) m.silhouette = await page.evaluate(async ({ mask, robot, slot }) => {
+  m.silhouette = await page.evaluate(async ({ mask, robot, slot }) => {
     const iou = (a, b) => { let i = 0, u = 0; for (let p = 3; p < a.length; p += 4) { const x = a[p] > 127, y = b[p] > 127; i += x && y; u += x || y; } return i / u; };
     const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c.getContext('2d', { willReadFrequently: true }); };
     const img = new Image(); img.src = 'data:image/png;base64,' + mask; await img.decode();
@@ -144,48 +142,43 @@ async function run(web, name) {
     assert.deepEqual(now.tiles.map(t => t.sec), ['home', 'chats', 'slot', 'apps'], 'four tiles either side of the orb');
     assert.deepEqual(now.taps, { home: 'home', chats: 'chats', slot: 'slot' }, '5. taps still switch places');
     assert.ok(now.onOrb, '5. a press on the orb reaches the orb');
-    if (ON) {
-      // 1. vector, approved shapes, at the crop's size and place
-      for (const s of ['home', 'chats', 'slot']) {
-        const t = T[s]; if (s === 'slot' && LONG) continue;
-        assert.ok(t.nav && t.paths === 1 && t.imgs === 0, `1. ${s} is one vector path ` + JSON.stringify(t));
-        const mid = (t.name.l + t.name.r) / 2, inkMid = (t.ink.l + t.ink.r) / 2;
-        assert.ok(Math.abs(inkMid - mid) < 1.2, `1. ${s} on its name's centre ${inkMid} ${mid}`);
-      }
-      const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a.toFixed(2)} vs ${b}`);
-      near(T.chats.ink.w, 19.95, .6, '1. robot width'); near(T.chats.ink.h, 23.94 + .13, .6, '1. robot height'); near(T.chats.ink.t - top, 14.46, .6, '1. robot top');
-      assert.equal((T.chats.d.match(/Z/g) || []).length, 6, '1. robot: antenna ball, stem, body, tail and two eye holes');
-      if (!LONG) { near(T.slot.ink.w, 20.95, .6, '1. Messages width'); near(T.slot.ink.h, 20.95, .6, '1. Messages height'); near(T.slot.ink.t - top, 16.46, .6, '1. Messages top');
-        assert.equal((T.slot.d.match(/Z/g) || []).length, 2, '1. Messages: two bubbles'); }
-      assert.ok(now.silhouette.robotIoU >= .95, '1. the robot matches its reference mask ' + JSON.stringify(now.silhouette));
-      if (!LONG) assert.ok(now.silhouette.slotIoU >= .97, '1. Messages matches the Lucide recipe ' + JSON.stringify(now.silhouette));
-      near(T.home.ink.h, 22.1, .6, '1. hat height'); near(T.home.ink.b - top, 36.1, .6, '1. hat base');
-      // 2. the place you are on: the text colour, no glow; the others quiet
-      const lit = now.tiles.find(t => t.on);
-      assert.ok(lit, '2. one place is lit');
-      assert.equal(lit.nameColor, now.text, '2. the lit name is the text colour');
-      if (lit.glyph) assert.equal(lit.glyph, now.text, '2. the lit app glyph is the text colour');
-      else assert.equal(lit.iconColor, now.text, '2. the lit shape is the text colour');
-      assert.equal(lit.iconFilter, 'none', '2. no coloured glow');
-      for (const t of now.tiles.filter(x => !x.on)) assert.ok(+t.nameOpacity < 1, `2. ${t.sec} stays quiet`);
-      // 5. the aura
-      assert.equal(now.halo.pe, 'none', '5. the aura takes no tap');
-      assert.ok(now.halo.t < top - 10, '5. the aura rises above the bar ' + JSON.stringify(now.halo));
-      assert.equal(now.overflowY, 'visible', '5. the bar does not clip it');
-      assert.match(now.halo.bg, /radial-gradient/, '5. a soft radial aura');
-      assert.equal(now.halo.anim, 'none', '5. no spinning disc');
-      assert.notEqual(now.above, 'orb', '5. a press just above the bar lands on what is under it');
-      // smooth: brighter toward the orb, no jump over 1.5% of white between neighbouring pixels (the bar's 1 px edge line excepted)
-      const col = now.column, edge = 40;
-      for (let y = 1; y < edge - 2; y++) {
-        assert.ok(col[y] >= col[y - 1] - 8, `5. the aura brightens toward the orb (${y}: ${col[y - 1]} -> ${col[y]})`);
-        assert.ok(Math.abs(col[y] - col[y - 1]) <= 12, `5. no step in the aura (${y}: ${col[y - 1]} -> ${col[y]})`);
-      }
-      assert.ok(col[edge - 3] > col[0] + 6, '5. the aura shows above the bar ' + JSON.stringify(col));
-    } else {
-      for (const t of now.tiles) assert.ok(!t.nav, `off: ${t.sec} draws as before`);
-      assert.notEqual(now.halo.anim, 'none', 'off: the halo as before');
+    // 1. vector, approved shapes, at the crop's size and place
+    for (const s of ['home', 'chats', 'slot']) {
+      const t = T[s]; if (s === 'slot' && LONG) continue;
+      assert.ok(t.nav && t.paths === 1 && t.imgs === 0, `1. ${s} is one vector path ` + JSON.stringify(t));
+      const mid = (t.name.l + t.name.r) / 2, inkMid = (t.ink.l + t.ink.r) / 2;
+      assert.ok(Math.abs(inkMid - mid) < 1.2, `1. ${s} on its name's centre ${inkMid} ${mid}`);
     }
+    const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a.toFixed(2)} vs ${b}`);
+    near(T.chats.ink.w, 19.95, .6, '1. robot width'); near(T.chats.ink.h, 23.94 + .13, .6, '1. robot height'); near(T.chats.ink.t - top, 14.46, .6, '1. robot top');
+    assert.equal((T.chats.d.match(/Z/g) || []).length, 6, '1. robot: antenna ball, stem, body, tail and two eye holes');
+    if (!LONG) { near(T.slot.ink.w, 20.95, .6, '1. Messages width'); near(T.slot.ink.h, 20.95, .6, '1. Messages height'); near(T.slot.ink.t - top, 16.46, .6, '1. Messages top');
+      assert.equal((T.slot.d.match(/Z/g) || []).length, 2, '1. Messages: two bubbles'); }
+    assert.ok(now.silhouette.robotIoU >= .95, '1. the robot matches its reference mask ' + JSON.stringify(now.silhouette));
+    if (!LONG) assert.ok(now.silhouette.slotIoU >= .97, '1. Messages matches the Lucide recipe ' + JSON.stringify(now.silhouette));
+    near(T.home.ink.h, 22.1, .6, '1. hat height'); near(T.home.ink.b - top, 36.1, .6, '1. hat base');
+    // 2. the place you are on: the text colour, no glow; the others quiet
+    const lit = now.tiles.find(t => t.on);
+    assert.ok(lit, '2. one place is lit');
+    assert.equal(lit.nameColor, now.text, '2. the lit name is the text colour');
+    if (lit.glyph) assert.equal(lit.glyph, now.text, '2. the lit app glyph is the text colour');
+    else assert.equal(lit.iconColor, now.text, '2. the lit shape is the text colour');
+    assert.equal(lit.iconFilter, 'none', '2. no coloured glow');
+    for (const t of now.tiles.filter(x => !x.on)) assert.ok(+t.nameOpacity < 1, `2. ${t.sec} stays quiet`);
+    // 5. the aura
+    assert.equal(now.halo.pe, 'none', '5. the aura takes no tap');
+    assert.ok(now.halo.t < top - 10, '5. the aura rises above the bar ' + JSON.stringify(now.halo));
+    assert.equal(now.overflowY, 'visible', '5. the bar does not clip it');
+    assert.match(now.halo.bg, /radial-gradient/, '5. a soft radial aura');
+    assert.equal(now.halo.anim, 'none', '5. no spinning disc');
+    assert.notEqual(now.above, 'orb', '5. a press just above the bar lands on what is under it');
+    // smooth: brighter toward the orb, no jump over 1.5% of white between neighbouring pixels (the bar's 1 px edge line excepted)
+    const col = now.column, edge = 40;
+    for (let y = 1; y < edge - 2; y++) {
+      assert.ok(col[y] >= col[y - 1] - 8, `5. the aura brightens toward the orb (${y}: ${col[y - 1]} -> ${col[y]})`);
+      assert.ok(Math.abs(col[y] - col[y - 1]) <= 12, `5. no step in the aura (${y}: ${col[y - 1]} -> ${col[y]})`);
+    }
+    assert.ok(col[edge - 3] > col[0] + 6, '5. the aura shows above the bar ' + JSON.stringify(col));
     // 3. badges
     const c = T.chats, s = T.slot, disc = { l: now.orb.l + now.orb.w / 2 - 24, r: now.orb.l + now.orb.w / 2 + 24 };
     assert.equal(!!c.badge, CC > 0, '3. the AI Chats badge only with a count'); assert.equal(!!s.badge, MC > 0 && !LONG, '3. the Messages badge only with a count');
@@ -198,13 +191,6 @@ async function run(web, name) {
       assert.ok(t.whole || t.font <= 8.01, `4. ${t.sec} name whole ` + JSON.stringify(t));
       assert.ok(t.name.l >= t.tile.l - .5 && t.name.r <= t.tile.r + .5 && t.name.b <= now.dock.b - now.safe + .5, `4. ${t.sec} name inside its tile`);
       assert.ok(t.tile.r <= disc.l + .5 || t.tile.l >= disc.r - .5, `4. ${t.sec} clear of the orb's disc`);
-    }
-    if (process.env.QA_OLD) {
-      const old = report.steps.old = await run(process.env.QA_OLD, 'old');
-      assert.equal(now.html, old.html, 'off: the bar markup as on main');
-      assert.deepEqual(now.tiles.map(t => [t.icon, t.name, t.badge, t.nameColor, t.iconColor]), old.tiles.map(t => [t.icon, t.name, t.badge, t.nameColor, t.iconColor]), 'off: the bar geometry and colours as on main');
-      const halo = h => [h.size, h.pe, h.anim, h.bg]; // (its box turns with its spin: compared unturned)
-      assert.deepEqual([now.orb, halo(now.halo), now.overflowY, now.orbMask], [old.orb, halo(old.halo), old.overflowY, old.orbMask], 'off: the orb and its halo as on main');
     }
     assert.deepEqual(entry.errors, [], 'no page errors');
     report.ok = true;
