@@ -137,8 +137,8 @@ void main(){
       return canvas.closest?.('#dock') ? 0 : 1;
     } catch (_) { return 1; }
   }
-  /* A calm orb (opts.calm / setCalm, wizard-ux issue 2938: the desktop orb behind wizard/desktop-fixed-orb): at rest no
-   * white top-left shine (spec + arc), no white core (c0) and no sparkles; the swirl and the soft aura stay, and a take
+  /* A calm orb (opts.calm / setCalm, wizard-ux issue 2938, on for everyone on the desktop): at rest no white top-left
+   * shine (spec + arc), no white core (c0) and no sparkles; the swirl and the soft aura stay, and a take
    * (any LIVE mode) shows the full orb as before. */
   let calm = !!opts.calm;
   const calmNow = () => calm && !LIVE[mode];

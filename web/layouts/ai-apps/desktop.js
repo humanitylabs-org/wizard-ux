@@ -546,7 +546,7 @@ export default function desktop(api) {
   /* The Wizard switcher menus and the orb: click talks, hold commands; layouts/ai-apps/desktop-voice.js. */
   // (the orb: in the narrower window's app bar; with the Apps column on the left, an app in front has no composer beside
   // it, so the orb floats at the bottom centre of the main area: wizard-ux issue 2297)
-  const { behindThread, chatsEl, fixedCheck, mainChats, offRws, placeOrb, ro, syncOrb, talkFromOrb, vtTabs, wsps } = voicePart({ aadVars, api, appName, chrome, closeFly, closeMenu, closeWs, cv, desks, doc, fb, homeComposer, host, lit, mainChatWindow, near, one: () => oneBar() || (railOne() && !!pane), openWs, orbAt, orbBox, orbBtn, paintFuel, paintWs, pinApps, placeHome, placementOf, placements, plus, rail, refreshPins, root, rWs, scene, wsBtn });
+  const { behindThread, chatsEl, mainChats, offRws, placeOrb, ro, syncOrb, talkFromOrb, vtTabs, wsps } = voicePart({ aadVars, api, appName, chrome, closeFly, closeMenu, closeWs, cv, desks, doc, fb, homeComposer, host, lit, mainChatWindow, near, one: () => oneBar() || (railOne() && !!pane), openWs, orbAt, orbBox, orbBtn, paintFuel, paintWs, pinApps, placeHome, placementOf, placements, plus, rail, refreshPins, root, rWs, scene, wsBtn });
   sizesLate({ syncOrb });
   homeLate({ mainChats });
   let manual = api.storage.get('vtManual') === true;
@@ -748,7 +748,7 @@ export default function desktop(api) {
   let twoWas = twoSides(root);
   const twoCheck = () => { if (twoSides(root) === twoWas) return; twoWas = twoSides(root); paintVt(true); paintTop(); paintSwap(); applySizes(); retileSoon(); };
   api.listen(globalThis, 'wos:experience', twoCheck);
-  const swapMo = globalThis.MutationObserver ? new MutationObserver(() => { barCheck(); swapCheck(); twoCheck(); pillCheck(); fixedCheck(); fitOrbGlyph(); }) : null; swapMo?.observe(root, { attributes: true, attributeFilter: ['data-tweaks'] });
+  const swapMo = globalThis.MutationObserver ? new MutationObserver(() => { barCheck(); swapCheck(); twoCheck(); pillCheck(); fitOrbGlyph(); }) : null; swapMo?.observe(root, { attributes: true, attributeFilter: ['data-tweaks'] });
   api.listen(globalThis, 'resize', paintSwap);
   paintSwap();
   globalThis.dispatchEvent?.(new Event('resize'));

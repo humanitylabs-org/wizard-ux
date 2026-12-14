@@ -13,7 +13,6 @@
     "wizard/update-bug-reports",
     "wizard/private-first-setup",
     "wizard/desktop-bottom-bar",
-    "wizard/desktop-fixed-orb",
     "wizard/two-sidebars",
     "wizard/try-feature-counts",
     "wizard/smart-inbox",

@@ -1031,7 +1031,7 @@ test('round 6: the composer\'s orb slot is read from the grid\'s real tracks (on
 
 test('round 6: a tidy composer: the model chip is a control on the right (never a centred label), the orb in the mic\'s slot, Snooze / Archive never clipped', () => {
   // each shell's real stylesheet on a Chats composer shaped like the one Chats draws (tests/fixtures/mini-css.mjs)
-  for (const [file, shell, slot] of [['web/layouts/ai-apps/layout.css', 'phone', '44px'], ['web/layouts/ai-apps/desktop.css', 'desktop', '40px']]) {
+  for (const [file, shell, slot] of [['web/layouts/ai-apps/layout.css', 'phone', '44px'], ['web/layouts/ai-apps/desktop.css', 'desktop', 'auto']]) {
     const css = read(file), doc = createDocument();
     doc.documentElement.setAttribute('data-shell', shell); doc.documentElement.setAttribute('data-layout', 'ai-apps');
     doc.body.innerHTML = '<div class="win app-chats"><div class="dchats"><div class="pane-main"><div class="ch-thread"><div class="ch-msgs"><div class="ch-tacts"></div></div><div class="ch-latest"></div>'
@@ -1065,7 +1065,7 @@ test('round 7 + 15 desktop: the app panel and the docked chat are back (Arc), ca
   assert.equal(H.aadSplit, 'on', 'the app panel'); assert.equal(p.appDesk.dataset.aadRole, 'app');
   assert.equal(w.q('.aad-ptop').hidden, false, 'its header'); assert.equal(w.q('.aad-ptop').parentNode, p.appDesk, 'riding on the app desk');
   assert.equal(style(w.html)('--aad-app-w'), 'var(--aad-pane-app-width)', 'the panel width feeds --aad-app-w');
-  assert.equal(orb(), 'calc(var(--aad-side) + var(--aad-chat-w, 0px) + (100vw - var(--aad-side) - var(--aad-chat-w, 0px) - var(--aad-app-w, 0px) - var(--aad-rs)) / 2 - 30px)', 'the orb stays in the middle of the room left between the panels');
+  assert.equal(orb(), 'calc(var(--aad-pane-app-x) + var(--aad-pane-app-width) / 2 - 30px)', 'the orb stays centred below the app panel (wizard-ux issue 2938, on for everyone)');
   assert.equal(w.q('.aad-pw'), null, 'no Wider ⤢ in the app panel\'s header (wizard-ux issue 1964, James: it did nothing beside Full / Half screen)');
   w.q('.aad-px').dispatchEvent(new FakePointerEvent('click')); w.run(); assert.equal(w.st.gone.at(-1), 1, '✕ hides the panel: back to the main Chats desk');
   // a thread docks beside the sidebar; another thread slides in from the left
