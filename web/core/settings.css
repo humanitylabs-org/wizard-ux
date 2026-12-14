@@ -227,13 +227,14 @@ html:root [data-settings-version="mac"] .st-val { white-space: normal; text-alig
 .st-nr-seg.wos-route [data-notify-to="badge"] .wos-route-ic { fill: currentColor; stroke: none; }
 /* The Morning Report's coffee cup is a filled glyph (512 grid), not a line icon. */
 .st-nr-seg.wos-route svg.wos-route-ic.wos-route-mr { fill: currentColor; stroke: none; width: 16px; height: 16px; }
-/* Narrow: words only, so the four choices stay whole on one row. Narrow means the page or the chat column, not only
+/* Narrow: words only, the name and its line on their own row above the full-width choices (issue 2898: a picker
+ * that just fits beside the name squeezed it to one letter a line), and a label may take two lines. Narrow means the page or the chat column, not only
  * the screen: Settings in a desktop window or a notification in a slim Chats column is narrow too. */
 [data-settings-feature="notification-routing"], .ch-notif-route { container-type: inline-size; }
-@container (max-width: 520px) { .st-nr { flex-wrap: wrap; } .st-nr-seg.wos-route { width: 100%; justify-content: stretch; } .st-nr-seg.wos-route button { padding: 6px 8px; } .st-nr-seg.wos-route .wos-route-ic { display: none; } }
+@container (max-width: 520px) { .st-nr { flex-wrap: wrap; } .st-nr .st-tx { flex-basis: 100%; } .st-nr .st-seg.st-nr-seg.wos-route { width: 100%; justify-content: stretch; } .st-nr .st-nr-seg.wos-route button span { white-space: normal; } .st-nr-seg.wos-route button { padding: 6px 8px; } .st-nr-seg.wos-route .wos-route-ic { display: none; } }
 /* Narrower than the four words (a slim desktop Settings window): two by two. */
 @container (max-width: 320px) { .st-seg.st-nr-seg.wos-route { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 520px) { .st-nr { flex-wrap: wrap; } .st-nr-seg.wos-route { width: 100%; justify-content: stretch; } .st-nr-seg.wos-route button { padding: 6px 8px; } .st-nr-seg.wos-route .wos-route-ic { display: none; } }
+@media (max-width: 520px) { .st-nr { flex-wrap: wrap; } .st-nr .st-tx { flex-basis: 100%; } .st-nr .st-seg.st-nr-seg.wos-route { width: 100%; justify-content: stretch; } .st-nr .st-nr-seg.wos-route button span { white-space: normal; } .st-nr-seg.wos-route button { padding: 6px 8px; } .st-nr-seg.wos-route .wos-route-ic { display: none; } }
 /* Settings › Notifications › System › Recent: notices about Wizard itself, newest first; unseen ones carry a dot. */
 .st-sys-list { list-style: none; margin: 0; padding: 0; }
 .st-sys-list li { display: flex; align-items: flex-start; gap: 10px; padding: 10px 4px; border-bottom: 1px solid var(--wz-border); }
