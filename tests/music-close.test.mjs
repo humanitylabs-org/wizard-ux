@@ -52,6 +52,16 @@ test('reload detach preserves playback and closed frames cannot restart it',asyn
   const close=f.c.WizBackgroundAudio.closeApp('wizard-music');f.frame.isConnected=false;f.answer();await close;
   const count=f.sent.length;f.message('play');assert.equal(f.sent.length,count);assert.equal(f.state.wantPlaying,false);
 });
+test('playingApp names the app the owner wants playing, by the player\'s last answer (ux#2914)',async()=>{
+  const f=fixture({known:false});f.state.playing=f.state.wantPlaying=false;
+  assert.equal(f.c.WizBackgroundAudio.playingApp(),'','nothing asked yet');
+  f.message('play',{sessionId:'session-one'});f.state.playing=f.state.wantPlaying=true;f.answer();
+  assert.equal(f.c.WizBackgroundAudio.playingApp(),'wizard-music');
+  f.state.playing=false;f.message('state');f.answer();
+  assert.equal(f.c.WizBackgroundAudio.playingApp(),'wizard-music','buffering music the owner wants playing counts');
+  f.message('pause');f.answer();
+  assert.equal(f.c.WizBackgroundAudio.playingApp(),'','paused');
+});
 test('explicit close errors and timeout are observable, without leaking requests',async()=>{
   const f=fixture();const close=f.c.WizBackgroundAudio.closeApp('wizard-music');f.answer(undefined,false);await assert.rejects(close,/Native refused/);assert.equal(f.timers.size,0);
   const timeout=fixture();const missing=timeout.c.WizBackgroundAudio.closeApp('wizard-music');for(const fn of timeout.timers.values())fn();await assert.rejects(missing,/timed out/);
