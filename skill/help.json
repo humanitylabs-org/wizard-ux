@@ -385,7 +385,7 @@
       "where": "Settings › About & updates › Updates › Tell the team about failed updates"
     },
     "wizard/unified-inbox": {
-      "help": "Alerts and app feeds as yellow threads.",
+      "help": "Alerts as yellow threads.",
       "where": "Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone)"
     },
     "miguel/ai-apps": {
@@ -414,7 +414,7 @@
       "where": "Settings › AI › Setup"
     },
     "wizard/smart-inbox": {
-      "help": "Inbox: only what blocks you.",
+      "help": "Only what blocks you.",
       "where": "Settings › Chats & app screens › Smart inbox: only what needs you"
     },
     "wizard/context-chat-actions": {
@@ -436,6 +436,10 @@
     "wizard/phone-nav-approved": {
       "help": "Approved bar.",
       "where": "Settings › Try new features › Approved phone navigation"
+    },
+    "wizard/model-guidance": {
+      "help": "Advice.",
+      "where": "Settings › Try new features › Best for lines in the model menu"
     },
     "wizard/working-clock": {
       "help": "Counting clock.",
@@ -474,7 +478,7 @@
       "where": "Settings › Privacy › Feature counts"
     },
     "wizard/attention-triage": {
-      "help": "Hourly ping, urgent only between.",
+      "help": "Hourly ping.",
       "where": "Settings › Chats & app screens › Inbox: the 3 things that matter now"
     },
     "wizard/apprail-follows-split": {

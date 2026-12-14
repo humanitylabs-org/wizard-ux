@@ -12,7 +12,7 @@ const src = readFileSync(new URL('../web/app-sections.js', import.meta.url), 'ut
 const barSrc = readFileSync(new URL('../web/core/phone-bar.js', import.meta.url), 'utf8');
 
 function harness({ shell = 'phone', tweaks = '', desks, W, idx = 0, apps = [], pin = '', installed = ['messenger', 'notes', 'music', 'calendar'], wins = [] } = {}) {
-  const store = new Map(), local = new Map(pin ? [['wos.phone.slot.v1', pin]] : []), calls = { goDesk: [], closeWin: [], sheet: [], toast: [], synced: 0, saved: 0, prefs: [] };
+  const store = new Map(), local = new Map(pin ? [['wos.phone.slot.v1', pin]] : []), calls = { goDesk: [], closeWin: [], closeKeep: [], sheet: [], toast: [], synced: 0, saved: 0, prefs: [] };
   if (apps.length) store.set('sections.v1', { apps });
   const listeners = {};
   const el = () => ({ listeners: {}, addEventListener(t, f) { (this.listeners[t] ||= []).push(f); }, classList: { add() {}, remove() {}, contains: () => false }, querySelectorAll: () => [], dataset: {}, before() {}, after() {}, id: '', className: '', innerHTML: '' });
@@ -35,7 +35,7 @@ function harness({ shell = 'phone', tweaks = '', desks, W, idx = 0, apps = [], p
   const deskOfWin = id => appVars.desks.findIndex(d => d.wins.includes(id));
   const api = ctx.window.WizCore.appParts.sections({
     $: s => ({ '#dock': dock, '#orbWrap': orbWrap })[s] ?? made.find(e => '#' + e.id === s) ?? null, APP, APPS: Object.values(APP), appVars, CHATS_APP: { id: 'wizard', name: 'Chats' },
-    closeSheets: () => { appVars.sheet = null; }, closeWin: (id, quiet) => { calls.closeWin.push(id); const i = deskOfWin(id); if (i < 0) return; const d = appVars.desks[i]; d.wins = d.wins.filter(x => x !== id); delete appVars.W[id]; if (!d.wins.length) { const cur = appVars.desks[appVars.idx]; appVars.desks = appVars.desks.filter(x => x !== d); appVars.idx = Math.max(0, appVars.desks.indexOf(cur)); } },
+    closeSheets: () => { appVars.sheet = null; }, closeWin: (id, quiet, keep) => { calls.closeWin.push(id); calls.closeKeep.push(!!keep); const i = deskOfWin(id); if (i < 0) return; const d = appVars.desks[i]; d.wins = d.wins.filter(x => x !== id); delete appVars.W[id]; if (!d.wins.length) { const cur = appVars.desks[appVars.idx]; appVars.desks = appVars.desks.filter(x => x !== d); appVars.idx = Math.max(0, appVars.desks.indexOf(cur)); } },
     esc: s => String(s), goDesk: (n, silent) => { calls.goDesk.push(n); const to = appVars.desks[n]; const k = api.sectionsArrange(to); appVars.idx = k >= 0 ? k : n; }, HOME: 0, launcher,
     LIVE: { setPhoneSlot: v => calls.prefs.push(v) }, mainChats: w => !!w && w.app === 'chats' && !w.agent,
     openApp: a => calls.sheet.push('open:' + a.id), openSheet: w => { appVars.sheet = w; calls.sheet.push(w); }, renderDots() {}, renderLauncher() {},
@@ -117,6 +117,37 @@ for (const [what, state] of [
   go(h, 'dm2');
   assert.ok(h.calls.closeWin.includes('n'), 'Notes closes once it no longer records');
   assert.deepEqual(h.P.sections(), { home: 'home', chats: 'dc', slot: 'dg', apps: 'dm2', prev: 'dp' });
+});
+
+// wizard-ux issue 2914: the same for an app playing audio. Music the phone's player plays (or the owner wants playing)
+// or a page playing its own audio stays loaded; dropping an app never pauses its music (only the owner's close does).
+for (const [what, setup] of [
+  ["the phone's player", (h, on) => { h.ctx.window.WizBackgroundAudio = { playingApp: () => on() ? 'notes' : '' }; }],
+  ['its own page (Media Session playing)', (h, on) => {
+    h.ctx.CSS = { escape: s => s };
+    h.ctx.document.querySelector = sel => sel === '.win[data-win="n"] iframe.appframe'
+      ? { contentWindow: { navigator: { mediaSession: { get playbackState() { return on() ? 'playing' : 'paused'; } } } }, contentDocument: { querySelectorAll: () => [] } } : null;
+  }],
+  ['an <audio> in its page', (h, on) => {
+    h.ctx.CSS = { escape: s => s };
+    h.ctx.document.querySelector = sel => sel === '.win[data-win="n"] iframe.appframe'
+      ? { contentWindow: { navigator: {} }, contentDocument: { querySelectorAll: () => [{ paused: !on(), ended: false }] } } : null;
+  }],
+]) test(`a third app does not close an app playing through ${what}; it closes once paused, never pausing it`, () => {
+  const { W, desks } = strip(), h = harness({ W, desks, idx: 1 });
+  let playing = true; setup(h, () => playing);
+  go(h, 'dn'); go(h, 'dm');
+  h.appVars.desks.push({ id: 'dk', wins: ['k'], focus: 'k' });
+  go(h, 'dk');
+  assert.deepEqual(h.calls.closeWin, [], 'Notes (playing) stays loaded');
+  W.p = frame('p', 'notes2'); h.appVars.desks.push({ id: 'dp', wins: ['p'], focus: 'p' });
+  go(h, 'dp');
+  assert.deepEqual(h.calls.closeWin, ['m'], 'the next-oldest app closes instead');
+  playing = false;
+  h.appVars.desks.push({ id: 'dm2', wins: ['m2'], focus: 'm2' }); W.m2 = frame('m2', 'music');
+  go(h, 'dm2');
+  assert.ok(h.calls.closeWin.includes('n'), 'Notes closes once paused');
+  assert.ok(h.calls.closeKeep.length && h.calls.closeKeep.every(Boolean), 'dropping an app never counts as the owner closing it');
 });
 
 test('a recording in another app does not keep the oldest app loaded', () => {

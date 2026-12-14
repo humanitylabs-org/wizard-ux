@@ -882,9 +882,10 @@ window.WosChatPower = function chatPower(A) {
     // keeps, issue 1561) or the Claude status note changed.
     // WosModels.options is the catalogue array (never a function): compare the fields the sheet shows.
     const rows = list => (Array.isArray(list) ? list : []).map(o => [o.agent, o.provider, o.value, o.name, o.description, !!o.isGlobalDefault]);
-    const key = () => JSON.stringify([rows(M.options), rows(M.privateOptions?.()), M.claudeNote?.(), ['claude', 'chatgpt', 'tinfoil'].map(id => !!M.connected?.(id))]);
+    // Model guidance (wizard-os#1629): a list that arrives after the menu opened repaints it too (guideAt; 0 while off).
+    const key = () => JSON.stringify([rows(M.options), rows(M.privateOptions?.()), M.claudeNote?.(), ['claude', 'chatgpt', 'tinfoil'].map(id => !!M.connected?.(id)), M.guideAt || 0]);
     const opened = sheet, before = key();
-    M.load(M.ready).then(() => {
+    Promise.all([M.load(M.ready), M.guideLoad?.()]).then(() => {
       if (sheet !== opened || sheet?.type !== 'model' || paneThread(pane) !== opened.sid) return;
       // A fresh default must agree with what Send will use. An explicit draft choice stays pinned.
       const cur = chan ? chanCur(pane) : mode === 'new' ? newModel(ch(wid), w) : threadModel(LIVE.session(opened.sid));

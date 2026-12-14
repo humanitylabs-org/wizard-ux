@@ -66,6 +66,29 @@
   /* Miguel's skins (Dark, Light, Landscapes) carry his model UX: the private Tinfoil slot, its setup row and the bottom
    * switch. James's skins keep the stock compact menu, so none of this shows there (team rule: taste lives in your skin). */
   const ours = () => typeof document !== 'undefined' && (document.documentElement.dataset.tweaks || '').split(' ').includes('miguel/model-pills');
+  /* Model guidance (wizard-os#1629, switch wizard/model-guidance, off by default): a short "Best for …" line and an optional
+   * tag under each model in both menus, from ONE list, web/core/model-guidance.json. The box's Store data adapter serves
+   * that file from wizard-ux main (tools/model-guidance-feed.mjs), so an edit reaches boxes with no release; the copy
+   * shipped with this shell is the fallback. Guidance only: it never picks, hides or reorders a model, and nothing is
+   * fetched while the switch is off. */
+  const GUIDE = 'wizard/model-guidance';
+  const guideOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(GUIDE); } catch (_) { return false; } };
+  const GUIDE_FEED = '/wizard-os-home/store-data/wizard/v1/model-guidance';
+  const GUIDE_SHIPPED = (() => { try { return new URL('model-guidance.json', document.currentScript?.src || location.href).href; } catch (_) { return ''; } })();
+  const GUIDE_MATCH = /^(?:private|[a-z]+:[a-z0-9-]{1,40})$/;
+  // The list's own words are only ever shown as text (esc), and every field is length-capped here.
+  function guideParse(doc) {
+    const d = obj(doc); if (d.schema !== 'wizard.model-guidance/1' || !Array.isArray(d.models)) return null;
+    const map = new Map();
+    for (const it of d.models.slice(0, 100).map(obj)) {
+      const match = str(it.match), line = str(it.best_for).replace(/\s+/g, ' ').trim(), tag = str(it.tag).trim();
+      if (!GUIDE_MATCH.test(match) || !line || line.length > 80 || map.has(match)) continue;
+      map.set(match, { line, tag: tag.length <= 12 && /^[\w -]+$/.test(tag) ? tag : '' });
+    }
+    return map.size ? map : null;
+  }
+  const guideHtml = g => g ? `<small class="mguide">${esc(g.line)}</small>` : '';
+  const guideTag = g => g?.tag ? ` <i class="mtag${g.tag === 'Private' ? ' priv' : ''}">${esc(g.tag)}</i>` : '';
   /* Failure reason (wizard-ux#166; on for everyone since issue 2050): when the Agent Service names why the last run
    * failed (wizard_last_run_error), the Errors row and the thread say it plainly instead of "Error: <your message>",
    * and the ways out are ordered by what can work. A sign-out with a connection app keeps its own Sign in panel
@@ -300,7 +323,35 @@
     FRESH_MS: 15e3,
     stale() { return !M.ready || Date.now() - M.at > M.FRESH_MS; },
     claudeNote() { return `${M.claudeDown ? '<p class="ch-sheet-n mwarn" role="status">Claude app not answering · Claude models may be missing</p>' : ''}${M.claudeLimit ? `<p class="ch-sheet-n mwarn" role="status">${esc(M.claudeLimit)}</p>` : ''}`; },
+    /* Model guidance (switch wizard/model-guidance): the list as a Map (match → { line, tag }), from the box's feed, else
+     * the shipped copy. Read at most once an hour (a failed read again after 5 min); never throws. */
+    guide: null, guideAt: 0, guideSrc: '', guideLoading: null,
+    guideLoad() {
+      if (!guideOn()) return Promise.resolve(M.guide);
+      if (M.guideLoading) return M.guideLoading;
+      if (Date.now() - M.guideAt < (M.guideSrc === 'feed' ? 60 : 5) * 60e3) return Promise.resolve(M.guide);
+      const read = url => url ? fetch(url, { cache: 'no-store', credentials: 'same-origin', signal: AbortSignal.timeout(4000) })
+        .then(r => r.ok ? r.json() : null).then(guideParse).catch(() => null) : Promise.resolve(null);
+      M.guideLoading = (async () => {
+        let map = await read(GUIDE_FEED), src = 'feed';
+        if (!map) { map = await read(GUIDE_SHIPPED); src = 'shipped'; }
+        if (map) { M.guide = map; M.guideSrc = src; }
+        M.guideAt = Date.now(); return M.guide;
+      })().finally(() => { M.guideLoading = null; });
+      return M.guideLoading;
+    },
+    // A model's guidance while the switch is on: its family's entry, else the private entry for a private route/agent.
+    guideFor(o, priv = false) {
+      if (!o || !M.guide || !guideOn()) return null;
+      // A routed agent names its provider its own way (e.g. custom): the model id alone still tells its family.
+      const v = String(o.value || ''), c = claudeFamily(v);
+      const f = family(v, o.provider) || (c ? `claude:${c}` : gptFamily(v, 'openai-codex'));
+      // A private route or private agent reads as private first (its own tinfoil:* entry when the list has one).
+      if (priv || o.private || isTinfoil(o.provider)) return M.guide.get(tinfoilFamily(v)) || M.guide.get('private') || null;
+      return (f && M.guide.get(f)) || null;
+    },
     load(force) {
+      M.guideLoad();
       if (M.loading) return M.loading;
       if (!force && M.ready && Date.now() - M.at < 5 * 60e3) return Promise.resolve(M.options);
       // The app owns the upstream key. Hermes' local bearer is not proof that a key is saved.
@@ -522,15 +573,16 @@
       const own = agent && !agent.missing ? window.WosAgents.modelOptions(agent) : null;
       const privList = !own && Array.isArray(priv) ? priv : [];
       const isCur = o => cur && o.value === cur.model && (!cur.provider || o.provider === cur.provider) && (cur.agent || '') === (o.agent || '');
+      const G = (o, p) => M.guideFor(o, p);
       const keep = mode !== 'new', catalogue = reachable(M.options, cur?.model || '', cur?.provider || '', keep);
       const main = own || (all ? catalogue : M.visible(cur?.model || '', cur?.provider || '', keep)).filter(o => keepMainOption(o, privList, isCur));
       const list = main.concat(privList);
       const head = mode === 'retry' ? 'Retry with another model' : mode === 'new' ? 'Model for this new chat' : 'Model for this thread';
       const note = own ? `${agent.label} can only use ${own.length === 1 ? 'this model' : 'these models'}.${agent.privacy === 'private' ? ' Private: no other provider, no fallback.' : ''}`
         : mode === 'retry' ? 'Sends your last request again on the model you pick.' : mode === 'new' ? 'New chats start on your Wizard’s default.' : 'Replies in this thread use this model from now on.';
-      const rows = own ? list.map((o, i) => `<button type="button" class="mrow${isCur(o) ? ' on' : ''}" data-mpick="${i}" aria-pressed="${isCur(o)}"><span class="mn"><b>${esc(o.name)}</b><small>${esc([o.description, o.isGlobalDefault ? 'Agent default' : ''].filter(Boolean).join(' · '))}</small></span>${isCur(o) ? '<i class="mck" aria-hidden="true">✓</i>' : ''}</button>`).join('')
+      const rows = own ? list.map((o, i) => `<button type="button" class="mrow${isCur(o) ? ' on' : ''}" data-mpick="${i}" aria-pressed="${isCur(o)}"><span class="mn"><b>${esc(o.name)}${guideTag(G(o, agent?.privacy === 'private'))}</b>${guideHtml(G(o, agent?.privacy === 'private'))}<small>${esc([o.description, o.isGlobalDefault ? 'Agent default' : ''].filter(Boolean).join(' · '))}</small></span>${isCur(o) ? '<i class="mck" aria-hidden="true">✓</i>' : ''}</button>`).join('')
         : !M.ready && !main.length ? `<p class="ch-sheet-n">${M.error ? esc(M.error) : 'Loading models…'}</p>`
-        : main.map((o, i) => `<button type="button" class="mrow${isTinfoil(o.provider) ? ' secure' : ''}${isCur(o) ? ' on' : ''}" data-mpick="${i}" aria-pressed="${isCur(o)}"><span class="mn"><b>${esc(o.name)}</b><small>${esc([o.description, o.isGlobalDefault ? 'Default' : ''].filter(Boolean).join(' · ') || o.value)}</small></span>${isCur(o) ? '<i class="mck" aria-hidden="true">✓</i>' : ''}</button>`).join('');
+        : main.map((o, i) => `<button type="button" class="mrow${isTinfoil(o.provider) ? ' secure' : ''}${isCur(o) ? ' on' : ''}" data-mpick="${i}" aria-pressed="${isCur(o)}"><span class="mn"><b>${esc(o.name)}${guideTag(G(o))}</b>${guideHtml(G(o))}<small>${esc([o.description, o.isGlobalDefault ? 'Default' : ''].filter(Boolean).join(' · ') || o.value)}</small></span>${isCur(o) ? '<i class="mck" aria-hidden="true">✓</i>' : ''}</button>`).join('');
       const lock = window.WosAgents?.lock?.() || '';
       const privNote = mode === 'thread' ? 'Starts a new private chat with this conversation quoted. This thread stays as it is.' : 'Runs on your private agent: its own history, no fallback.';
       // Private mode's setup (wizard-ux issue 1801, on for everyone): no private agent yet, so the Private
@@ -538,7 +590,7 @@
       const privSetup = !own && Array.isArray(priv) && !privList.length && !!window.WosPrivacy?.setupDue?.();
       const privRows = privSetup ? `<div class="msheet-grp priv" role="group" aria-label="Private models"><div class="msheet-gh">${lock}<span>Private</span></div>${SETUP_PRIVATE}</div>`
         : privList.length ? `<div class="msheet-grp priv" role="group" aria-label="Private models"><div class="msheet-gh">${lock}<span>Private</span></div>`
-        + privList.map((o, k) => { const i = main.length + k; return `<button type="button" class="mrow priv${isCur(o) ? ' on' : ''}" data-mpick="${i}" data-mprivate="${esc(o.agent)}" aria-pressed="${isCur(o)}"><span class="mn"><b>${lock}${esc(o.name)}</b><small>${esc([o.description, o.isGlobalDefault ? 'Default' : ''].filter(Boolean).join(' · '))}</small></span>${isCur(o) ? '<i class="mck" aria-hidden="true">✓</i>' : ''}</button>`; }).join('')
+        + privList.map((o, k) => { const i = main.length + k; return `<button type="button" class="mrow priv${isCur(o) ? ' on' : ''}" data-mpick="${i}" data-mprivate="${esc(o.agent)}" aria-pressed="${isCur(o)}"><span class="mn"><b>${lock}${esc(o.name)}${guideTag(G(o, true))}</b>${guideHtml(G(o, true))}<small>${esc([o.description, o.isGlobalDefault ? 'Default' : ''].filter(Boolean).join(' · '))}</small></span>${isCur(o) ? '<i class="mck" aria-hidden="true">✓</i>' : ''}</button>`; }).join('')
         + `<p class="msheet-gn">${esc(privNote)}</p></div>` : '';
       return { list, html: `<div class="ch-sheet ch-msheet" role="dialog" aria-label="${esc(head)}"><div class="ch-sheet-b"><div class="ch-sheet-t">${esc(title ? `${head} · ${title}` : head)}</div>
         <div class="msheet-list">${own ? '' : M.claudeNote()}${rows}${own ? '' : M.noConnectorHtml()}${!own && !privList.length && !privSetup && ours() && !M.options.some(o => isTinfoil(o.provider)) ? '<a class="mrow more" href="/wizard-tinfoil/" target="_blank" rel="noopener">Set up Tinfoil</a>' : ''}${!own && M.ready && !all && catalogue.length > main.length ? `<button type="button" class="mrow more" data-mall>More models · ${catalogue.length}</button>` : ''}${privRows}</div>
@@ -561,7 +613,8 @@
       const curated = o => up.includes(famOf(o)) && primaryFamilies().find(x => x.family === famOf(o))?.name;
       const label = (o, p) => own || p ? o.name : curated(o) || (isTinfoil(o.provider) ? M.short(o.value, o.provider) : PRIMARY.find(x => x.family === famOf(o))?.name || o.name || M.short(o.value, o.provider));
       const list = [], row = (o, cls = '') => { const i = list.push(o) - 1; const p = cls.includes('priv'); if (isTinfoil(o.provider)) cls += ' secure';
-        return `<button type="button" class="mrow${cls}${isCur(o) ? ' on' : ''}" data-mpick="${i}"${p ? ` data-mprivate="${esc(o.agent)}"` : ''} aria-pressed="${isCur(o)}"><span class="mn"><b>${p || isTinfoil(o.provider) || (own && agent?.privacy === 'private') ? lock : ''}${esc(label(o, p))}</b></span>${isCur(o) ? '<i class="mck" aria-hidden="true">✓</i>' : ''}</button>`; };
+        const g = M.guideFor(o, p || (own && agent?.privacy === 'private'));
+        return `<button type="button" class="mrow${cls}${isCur(o) ? ' on' : ''}" data-mpick="${i}"${p ? ` data-mprivate="${esc(o.agent)}"` : ''} aria-pressed="${isCur(o)}"><span class="mn"><b>${p || isTinfoil(o.provider) || (own && agent?.privacy === 'private') ? lock : ''}${esc(label(o, p))}${guideTag(g)}</b>${guideHtml(g)}</span>${isCur(o) ? '<i class="mck" aria-hidden="true">✓</i>' : ''}</button>`; };
       const sec = (label, rows, cls = '') => rows ? `<div class="mpop-sec${cls}" role="group" aria-label="${esc(label)}"><div class="msheet-gh">${cls.includes('priv') ? lock : ''}<span>${esc(label)}</span></div>${rows}</div>` : '';
       const setupRow = `<button type="button" class="mrow" disabled aria-disabled="true" title="Set up Tinfoil in its connection app"><span class="mn"><b>Tinfoil</b></span></button><a class="mrow more" href="/wizard-tinfoil/" target="_blank" rel="noopener">Set up Tinfoil</a>`;
       // A same-Hermes route, never a Private agent or a new history. No model id is guessed.

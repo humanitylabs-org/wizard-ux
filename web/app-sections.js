@@ -78,13 +78,25 @@ window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelH
   }
   const secCurrent = () => sectionOfDesk(secD()[appVars.idx]);
 
-  /* A desk whose app records (a meeting, a take, also while it lends its microphone to the orb) or has borrowed a
-   * meeting's microphone. Dropping it out of the two-app history is not the owner closing the app: closing its window
-   * would stop the recording ("closed means closed", core/app-services.js appsClosed), so it stays loaded. */
+  /* A desk whose app records (a meeting, a take, also while it lends its microphone to the orb), has borrowed a
+   * meeting's microphone, or plays audio (the phone's player plays it or the owner wants it playing, or its page plays
+   * audio or video). Dropping it out of the two-app history is not the owner closing the app: closing its window would
+   * stop the recording ("closed means closed", core/app-services.js appsClosed) or the music (wizard-ux#2914), so it
+   * stays loaded until that stops. */
+  function secPlaysMedia(wid) {
+    try {
+      // (the same test as an update's reload, core/app-versions.js safe: Music's player is no element in its page)
+      const f = document.querySelector(`.win[data-win="${CSS.escape(wid)}"] iframe.appframe`), doc = f?.contentDocument;
+      if (!doc) return false;
+      if (f.contentWindow.navigator.mediaSession?.playbackState === 'playing') return true;
+      return [...doc.querySelectorAll('audio,video')].some(m => !m.paused && !m.ended);
+    } catch (_) { return false; } // a frame under the browser boundary can't be read
+  }
   function secHoldsAudio(d) {
-    let st = null; try { st = window.WizAppCapture?.getState?.(); } catch (_) {}
-    const ids = new Set([st?.active || st?.recording ? st.appId : null, st?.appLoan?.appId].filter(Boolean));
-    return ids.size > 0 && d.wins.some(id => ids.has(secW()[id]?.appId));
+    let st = null, music = ''; try { st = window.WizAppCapture?.getState?.(); } catch (_) {}
+    try { music = window.WizBackgroundAudio?.playingApp?.() || ''; } catch (_) {}
+    const ids = new Set([st?.active || st?.recording ? st.appId : null, st?.appLoan?.appId, music].filter(Boolean));
+    return d.wins.some(id => ids.has(secW()[id]?.appId) || secPlaysMedia(id));
   }
 
   /* ---- keeping the strip in bar order ---- */
@@ -103,11 +115,12 @@ window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelH
       const live = new Set(secAppsDesks(s.chats, s.slot).map(d => d.id));
       secState.apps = secState.apps.filter(id => live.has(id));
       // Only the last two apps stay loaded: the third oldest closes (picking another app replaces the pinned one).
-      // An app that is recording stays loaded as an extra desk until it stops (wizard-ux#2855).
+      // An app that is recording or playing stays loaded as an extra desk until it stops (wizard-ux issues 2855 and 2914), and
+      // dropping one never pauses its music: only the owner closing it does.
       const keep = [];
       for (const id of secState.apps.splice(2)) {
         const d = secD().find(x => x.id === id); if (!d || d === to || secD()[appVars.idx] === d) continue;
-        if (secHoldsAudio(d)) keep.push(id); else [...d.wins].forEach(w => closeWin(w, true));
+        if (secHoldsAudio(d)) keep.push(id); else [...d.wins].forEach(w => closeWin(w, true, true));
       }
       secState.apps.push(...keep);
       secKeep(); s = secAll();
@@ -323,7 +336,7 @@ window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelH
     // (the app picked and the one it replaced are this device's two most recent apps, so the slot's menu offers the
     // old one back in Recent)
     { const now = secSlotId(), r = [now, before].filter(Boolean); store.set('recent', [...new Set([...r, ...store.get('recent', [])])].slice(0, 40)); }
-    if (old && old !== secAll().slot) [...old.wins].forEach(w => closeWin(w, true));
+    if (old && old !== secAll().slot) [...old.wins].forEach(w => closeWin(w, true, true)); // (replaced, not closed: music plays on)
     if (wasHere || go) secGo('slot');
     const name = APP[secSlotId()]?.name || 'Messages';
     if (!reset && secSlotId() === before) return; // (the app it already holds: just shown)

@@ -179,6 +179,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 
 - **Alerts look like alerts**: Labels alerts.
 - **Approved phone navigation**: Approved bar.
+- **Best for lines in the model menu**: Advice.
 - **Chat actions that fit the moment**: Archive for now while work runs.
 - **Cool glowing tag icons in AI chats**: Tag symbols, cool tints.
 - **Devices page in Settings**: Paired phones.
@@ -195,7 +196,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Working clock in chats**: Counting clock.
 
 Switches that are ordinary settings or views, not tester switches:
-- **Notifications in Chats**: Alerts and app feeds as yellow threads. Where: Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone).
+- **Notifications in Chats**: Alerts as yellow threads. Where: Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone).
 - **Different shell view - AI apps**: Chats left, chat centre, apps right. Where: desktop: Settings › Appearance › Shell view › AI apps (Desks is the other choice). (desktop only).
 - **Send and go**: On desktop, sending opens a fresh chat. Where: Settings › Appearance › Desktop.
 - **Short answer first**: One-line answer first; tap for all. Where: Settings › Chats & app screens › Replies.
@@ -204,8 +205,8 @@ Switches that are ordinary settings or views, not tester switches:
 - **Bottom app bar on desktop**: Any width. Where: Settings › Appearance › Bottom app bar on desktop.
 - **Chats left, Apps right**: Wide. Where: Settings › Appearance › Desktop.
 - **Share feature counts**: Shares tried switches. Where: Settings › Privacy › Feature counts.
-- **Smart inbox: only what needs you**: Inbox: only what blocks you. Where: Settings › Chats & app screens › Smart inbox: only what needs you.
-- **Inbox: the 3 things that matter now**: Hourly ping, urgent only between. Where: Settings › Chats & app screens › Inbox: the 3 things that matter now.
+- **Smart inbox: only what needs you**: Only what blocks you. Where: Settings › Chats & app screens › Smart inbox: only what needs you.
+- **Inbox: the 3 things that matter now**: Hourly ping. Where: Settings › Chats & app screens › Inbox: the 3 things that matter now.
 - **Apps column follows the split**: Apps in split. Where: Settings › Appearance › Desktop.
 
 No longer switches (owners and old chats may still name them):
