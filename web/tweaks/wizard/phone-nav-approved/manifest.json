@@ -1,0 +1,16 @@
+{
+  "id": "wizard/phone-nav-approved",
+  "name": "Approved phone navigation",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "phone",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2901"
+  ],
+  "filed_by": "Wizard team",
+  "description": "The phone bar as in Robert's approved 14 December mockup: AI Chats is a robot speech bubble, Messages two overlapping round bubbles, the hat sits where the mockup has it, the place you are on is bright white (the text colour on light skins) and the orb has a soft glow that rises above the bar instead of a cut-off disc. Off, the bar looks as before."
+}

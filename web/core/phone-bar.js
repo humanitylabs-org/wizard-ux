@@ -34,7 +34,25 @@
     slot: '<path d="M21.35 15.105A2.805 2.805 0 0 1 18.545 17.91H7.712L4.246 21.376A.935 .935 0 0 1 2.65 20.715V5.755A2.805 2.805 0 0 1 5.455 2.95H18.545A2.805 2.805 0 0 1 21.35 5.755Z"/>',
     apps: `<rect x="2" y="2.35" width="8.6" height="8.6" rx="2.4"/><rect x="2" y="13.75" width="8.6" height="8.6" rx="2.4"/><rect x="13.4" y="13.75" width="8.6" height="8.6" rx="2.4"/><path transform="translate(12.157 -.112) scale(.4619)" d="${HAT}"/>`,
   };
-  const filled = n => `<span class="dsg pbf-ic" data-pbf="${n}"><svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="pbf-${n}" gradientUnits="userSpaceOnUse" x1="6.65" y1="0" x2="17.35" y2="24">` +
+  /* Robert's approved phone navigation (humanitylabs-org/wizard-ux#2901, 14 Dec 2026; switch wizard/phone-nav-approved,
+   * off by default: with it off the shapes above are drawn as before). AI Chats is the squarish robot speech bubble
+   * (antenna, two eye cutouts, the tail at its lower left), traced from the supplied 60 x 72 reference mask (one CSS px is
+   * 3.0076 mask px, so it fills 19.95 x 23.94 px of the 24 px box, centred); Messages is two overlapping filled Lucide
+   * message-circles (M7.9 20A9 9 0 1 0 4 16.1L2 22Z), mirrored so the tail is on the right, each 28 image px with a 1.2
+   * stroke at the mockup's 591 image px = 393 CSS px, the front one 8 image px right of and below the rear one with a
+   * one image px gap cut out of the rear, the whole mark 2 CSS px lower; the hat is the same hat at 99% with its base
+   * where the approved crop has it. One path each, flat in the tile's colour (the switch's tweak.css colours them). */
+  const NAV = 'wizard/phone-nav-approved';
+  const navOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(NAV); } catch (_) { return false; } };
+  const NAV_SHAPES = {
+    home: `<path transform="translate(.12 -2.021) scale(.99)" d="${HAT}"/>`,
+    chats: '<path d="M10.337 1.722A1.662 1.662 0 1 1 13.662 1.722A1.662 1.662 0 1 1 10.337 1.722ZM11.069 2.72H12.732V6.71H11.069ZM5.949 6.244H18.051A3.923 3.923 0 0 1 21.975 10.168V15.421A3.923 3.923 0 0 1 18.051 19.345H5.949A3.923 3.923 0 0 1 2.025 15.421V10.168A3.923 3.923 0 0 1 5.949 6.244ZM6.348 18.68L10.67 18.68L6.348 24.133ZM6.713 12.861A1.712 1.712 0 1 0 10.138 12.861A1.712 1.712 0 1 0 6.713 12.861ZM13.945 12.861A1.712 1.712 0 1 0 17.37 12.861A1.712 1.712 0 1 0 13.945 12.861Z"/>',
+    slot: '<path d="M15.923 6.885A7.448 7.448 0 1 0 6.329 16.478A8.113 8.113 0 0 1 15.923 6.885ZM17.497 21.541A7.448 7.448 0 1 1 20.985 18.053L22.471 22.436A0.465 0.465 0 0 1 21.881 23.026Z"/>',
+    apps: SHAPES.apps,
+  };
+  const shapeOf = n => (navOn() ? NAV_SHAPES : SHAPES)[n];
+  const filled = n => navOn() ? `<span class="dsg pbf-ic" data-pbf="${n}" data-pbf-nav=""><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor" stroke="none">${shapeOf(n)}</g></svg></span>` :
+    `<span class="dsg pbf-ic" data-pbf="${n}"><svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="pbf-${n}" gradientUnits="userSpaceOnUse" x1="6.65" y1="0" x2="17.35" y2="24">` +
     '<stop offset="0" style="stop-color: color-mix(in srgb, currentColor 85%, white)"/><stop offset="1" style="stop-color: color-mix(in srgb, currentColor 91%, black)"/></linearGradient></defs>' +
     `<g fill="url(#pbf-${n})" stroke="none">${SHAPES[n]}</g></svg></span>`;
 
@@ -352,7 +370,7 @@
 
   /* A tile's own bar shape for the orb (wizard-ux issue 2642: Home's hat, AI chats' bubble at rest, on for
    * everyone): the same path the lit tile draws, in plain white (the orb's treatment, no gradient). */
-  const orbShape = n => !SHAPES[n] ? '' : `<span class="dsg pbf-ic" data-pbf="${n}"><svg viewBox="0 0 24 24" aria-hidden="true" data-orb-glyph=""><g fill="white" stroke="none">${SHAPES[n]}</g></svg></span>`;
+  const orbShape = n => !SHAPES[n] ? '' : `<span class="dsg pbf-ic" data-pbf="${n}"><svg viewBox="0 0 24 24" aria-hidden="true" data-orb-glyph=""><g fill="white" stroke="none">${shapeOf(n)}</g></svg></span>`;
   /* ---- a tile's double tap (AI chats -> Inbox, wizard-ux issues 2373 and 2564; Home -> Settings, wizard-ux issue 2647) ----
    * One timer per tile: `down(e)` on each finger-down, `double()` on its click is true for the second tap of a pair.
    * Taps are timed by their finger-down times (the event's own time stamp), so a phone busy painting what the first tap
