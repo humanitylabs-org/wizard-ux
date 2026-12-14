@@ -73,7 +73,7 @@
            if (!place()) return go();
            if (!ran) { const x = t.win.url ? window.WosSkinHost.routeOpen('link', { url: t.win.url, title: t.win.title || '', app: t.win.appId === 'link' ? '' : t.win.appId }, go) : window.WosSkinHost.routeOpen('app', { id: t.win.appId, path: '' }, go); if (!x && !ran) go(); }
          };
-         H.peek.show(wid, { key: sid + '|' + t.key, url: t.win.url || '', app: t.win.appId || '', appUrl: t.win.url ? '' : H.APP?.[t.win.appId]?.url || '', title: t.label || t.win.title || '', open, dismiss: () => { peekGone.add(pk); H.peek.hide(wid); } });
+         H.peek.show(wid, { key: sid + '|' + t.key, url: t.win.url || '', app: t.win.appId || '', appUrl: t.win.url ? '' : H.APP?.[t.win.appId]?.url || '', title: t.label || t.win.title || '', at: el, open, dismiss: () => { peekGone.add(pk); H.peek.hide(wid); } });
          peeked = true; return;
        }
        // the phone shell passes no peek hook: a link still opens the view beside the thread by itself there
@@ -90,15 +90,44 @@
   * icon(app) gives the app's sigil html (the shell's own), '' for a page no app owns. Hover or focus shows a small
   * still preview of the page (a scaled frame that takes no input), loaded on the first hover only. */
  function peekCard({ icon = () => '', appName = () => '', doc = globalThis.document } = {}) {
-   let card = null, cur = null;
+   let card = null, cur = null, sized = false, ro = null, watched = null;
    const esc = v => window.WizCore?.esc ? window.WizCore.esc(v) : String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+   /* Reply card at the top (wizard-ux issue 2927, switch wizard/reply-card-top, off by default): the card sits 12 px
+    * under the top of its chat's transcript, 16 px in from the chat's right edge, and the preview hangs under it at the
+    * card's width with the phone menus' pointer (core/link-peek.css). Measured on show, repaint, hover, focus and
+    * resize; with too little room down to the composer, or a chat too narrow to stay readable beside the card, the
+    * preview is skipped (data-nopv) and the card with its Open stays. Off: the card's place and preview are as before. */
+   const topOn = () => { try { return String(doc.documentElement?.dataset?.tweaks || '').split(' ').includes('wizard/reply-card-top'); } catch (_) { return false; } };
+   const seen = x => !!(x && x.isConnected && x.getClientRects().length);
+   function place() {
+     if (!card) return;
+     const st = card.style;
+     if (!topOn()) { if (card.lpkTop) { card.lpkTop = false; ['--lpk-top', '--lpk-right', '--lpk-pvh'].forEach(k => st.removeProperty(k)); card.removeAttribute('data-nopv'); } return; }
+     card.lpkTop = true;
+     const at = seen(cur?.p?.at) ? cur.p.at : doc, msgs = [...at.querySelectorAll('.ch-msgs')].find(seen);
+     if (!msgs) return;
+     // the chat settling or resizing (a window drag, the side list, the layout's header) moves the card with it
+     const win = doc.defaultView || globalThis;
+     if (watched !== msgs && win.ResizeObserver) { ro ||= new win.ResizeObserver(() => place()); ro.disconnect(); ro.observe(msgs); watched = msgs; }
+     const m = msgs.getBoundingClientRect();
+     st.setProperty('--lpk-top', Math.max(8, Math.round(m.top + 12)) + 'px');
+     st.setProperty('--lpk-right', Math.max(8, Math.round(win.innerWidth - m.right + 16)) + 'px');
+     const c = card.getBoundingClientRect(), box = msgs.parentElement || at;
+     const comp = [...box.querySelectorAll('.ch-compose')].find(seen);
+     const floor = Math.min(win.innerHeight, comp ? comp.getBoundingClientRect().top : win.innerHeight);
+     const room = Math.floor(floor - 8 - (c.bottom + 12));
+     const ok = room >= 120 && c.left - m.left >= 280;
+     card.toggleAttribute('data-nopv', !ok);
+     st.setProperty('--lpk-pvh', Math.max(0, Math.min(186, room)) + 'px');
+   }
    function hide(wid) {
      if (!card || (wid != null && cur?.wid !== wid)) return;
-     card.remove(); card = null; cur = null;
+     card.remove(); card = null; cur = null; ro?.disconnect(); watched = null;
    }
    function show(wid, p) {
-     if (cur && cur.wid === wid && cur.key === p.key) { cur.p = p; return; }
+     if (cur && cur.wid === wid && cur.key === p.key) { cur.p = p; place(); return; }
      hide();
+     if (!sized && doc.defaultView?.addEventListener) { sized = true; doc.defaultView.addEventListener('resize', () => place()); }
      const app = p.app && p.app !== 'link' ? p.app : '', name = p.title || appName(app) || 'Page';
      card = doc.createElement('aside'); card.className = 'wos-link-peek'; card.setAttribute('aria-label', 'Link from this reply');
      card.innerHTML = `<div class="lpk-row"><span class="lpk-ic" aria-hidden="true">${(app && icon(app)) || '<span class="lpk-glyph">↗</span>'}</span>`
@@ -110,14 +139,17 @@
      card.onclick = e => { const b = e.target.closest?.('[data-lpk]'); if (!b || cur !== mine) return; e.stopPropagation(); if (b.dataset.lpk === 'open') mine.p.open(); else mine.p.dismiss(); };
      const preview = () => {
        const box = card?.querySelector('.lpk-pv'), url = mine.p.url || mine.p.appUrl || '';
-       if (!box || !url || box.firstChild) return;
+       place();
+       if (!box || !url || box.firstChild || (card.lpkTop && card.hasAttribute('data-nopv'))) return;
+       // on the top card, a label strip in the panel's fill that the pointer grows out of (wizard-ux issue 2927)
+       if (topOn()) { const h = doc.createElement('b'); h.className = 'lpk-pvh'; h.textContent = appName(app) || 'Preview'; box.appendChild(h); }
        const f = doc.createElement('iframe'); f.src = url; f.tabIndex = -1; f.title = 'Preview'; // under the browser boundary an app's page never gets the shell's origin here either (no allow-same-origin)
        const B = window.WizBrowserBoundary, own = !B?.enabled || B.frameAttributes(url, app || undefined) === '';
        f.setAttribute('sandbox', own ? 'allow-same-origin allow-scripts' : 'allow-scripts'); f.setAttribute('allow', "geolocation 'none'; camera 'none'; microphone 'none'"); f.setAttribute('loading', 'lazy');
        box.appendChild(f);
      };
      card.onpointerenter = preview; card.onfocusin = preview;
-     doc.body.appendChild(card);
+     doc.body.appendChild(card); place();
    }
    return { show, hide, get current() { return cur ? { wid: cur.wid, key: cur.key } : null; } };
  }

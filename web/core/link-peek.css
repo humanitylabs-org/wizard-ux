@@ -28,3 +28,38 @@ html:root .wos-link-peek .lpk-pv {
 html:root .wos-link-peek .lpk-pv:empty { display: none; }
 html:root .wos-link-peek:hover .lpk-pv, html:root .wos-link-peek:focus-within .lpk-pv { opacity: 1; visibility: visible; }
 html:root .wos-link-peek .lpk-pv iframe { width: 1080px; height: 720px; border: 0; transform: scale(.3333); transform-origin: 0 0; pointer-events: none; }
+
+/* Reply card at the top (wizard-ux issue 2927, switch wizard/reply-card-top, off by default; Robert approved the
+ * mockup). core/bound-view.js peekCard sets --lpk-top / --lpk-right from the chat it belongs to (just under its header,
+ * 16 px in from its right edge) and --lpk-pvh from the room down to the composer. The preview hangs 12 px under the
+ * card, right-aligned and exactly as wide, opaque in the panel's own fill with a label strip, and carries the phone
+ * menus' pointer (core/phone-sections.css, wizard-ux issue 2272) turned up at the card's centre: the same 12x7
+ * triangle, ::after the fill laid over the preview's top border so preview and pointer are one shape, ::before its
+ * 1 px edge. Too little room (data-nopv): no preview, never one swung to the left. */
+html:root[data-tweaks~="wizard/reply-card-top"] .wos-link-peek { top: var(--lpk-top, 96px); right: var(--lpk-right, 16px); }
+html:root[data-tweaks~="wizard/reply-card-top"] .wos-link-peek .lpk-pv {
+  right: -1px; top: calc(100% + 12px); transform: none; width: calc(100% + 2px); height: var(--lpk-pvh, 186px); box-sizing: border-box;
+  display: flex; flex-direction: column; border-radius: 12px;
+  background-color: var(--bg, black); background-image: linear-gradient(var(--wz-panel, var(--wz-base, var(--bg, black))), var(--wz-panel, var(--wz-base, var(--bg, black))));
+}
+html:root[data-tweaks~="wizard/reply-card-top"] .wos-link-peek .lpk-pvh {
+  flex: none; padding: 6px 10px; font-size: 0.6875rem; font-weight: 600; opacity: .8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  border-bottom: 1px solid var(--wz-border, var(--line, color-mix(in srgb, white 14%, transparent)));
+}
+html:root[data-tweaks~="wizard/reply-card-top"] .wos-link-peek .lpk-pv iframe { flex: none; width: 1080px; height: 900px; background: white; transform: scale(.2278); }
+html:root[data-tweaks~="wizard/reply-card-top"] .wos-link-peek[data-nopv] .lpk-pv { display: none; }
+html:root[data-tweaks~="wizard/reply-card-top"] .wos-link-peek:not([data-nopv]):has(.lpk-pv:not(:empty))::before,
+html:root[data-tweaks~="wizard/reply-card-top"] .wos-link-peek:not([data-nopv]):has(.lpk-pv:not(:empty))::after {
+  content: ""; position: absolute; left: 50%; pointer-events: none; clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  opacity: 0; visibility: hidden; transition: opacity .15s;
+}
+html:root[data-tweaks~="wizard/reply-card-top"] .wos-link-peek:not([data-nopv]):has(.lpk-pv:not(:empty))::before {
+  top: calc(100% + 4.5px); width: 11.2px; height: 6.5px; margin-left: -5.6px;
+  background-color: var(--bg, black); background-image: linear-gradient(var(--wz-border, var(--line-2, gray)), var(--wz-border, var(--line-2, gray))), linear-gradient(var(--wz-panel, var(--wz-base, var(--bg, black))), var(--wz-panel, var(--wz-base, var(--bg, black))));
+}
+html:root[data-tweaks~="wizard/reply-card-top"] .wos-link-peek:not([data-nopv]):has(.lpk-pv:not(:empty))::after {
+  top: calc(100% + 6px); width: 12px; height: 7px; margin-left: -6px;
+  background-color: var(--bg, black); background-image: linear-gradient(var(--wz-panel, var(--wz-base, var(--bg, black))), var(--wz-panel, var(--wz-base, var(--bg, black))));
+}
+html:root[data-tweaks~="wizard/reply-card-top"] .wos-link-peek:not([data-nopv]):has(.lpk-pv:not(:empty)):is(:hover, :focus-within)::before,
+html:root[data-tweaks~="wizard/reply-card-top"] .wos-link-peek:not([data-nopv]):has(.lpk-pv:not(:empty)):is(:hover, :focus-within)::after { opacity: 1; visibility: visible; }
