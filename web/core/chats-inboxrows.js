@@ -525,10 +525,14 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
     let stays = false; try { stays = !sent && !att && !tag && isWorking(s) && !!window.WizCore?.chatStay?.(s); } catch (_) {}
     const m = sent?.working || stays ? smMark({ working: true, needs: smRunNeeds(s), unread: smRunUnread(s) }) : isWorking(s) ? smMark({ needs: smRunNeeds(s), unread: smRunUnread(s) }) : smMark({ needs: actNeeds(s), unread: actUnread(s) }), f0 = ibFace(s), unread = m === 'new' || m === 'working-new';
     const needsCls = m === 'needs' || m === 'working-needs';
+    // Unread chats count (humanitylabs-org/wizard-ux#2895, switch wizard/unread-inbox-count): `ch-ib-u` says the chat is
+    // unread whatever its mark, so the switch's CSS bolds the title on unread alone (a read Needs you chat keeps its dot).
+    let uOn = false; try { uOn = !!window.WizCore?.unreadInboxOn?.(); } catch (_) {}
+    const isU = uOn && (sent?.working || stays || isWorking(s) ? smRunUnread(s) : actUnread(s));
     // Tinted tag icons (issue 2324): a tag's own list names that tag, so its circle and colour are that tag's too.
     const ft = tag?.name ? ibTagFace(tag.name, rowAgent(s)) : null;
     const f = tag ? (ft?.ti ? { av: ft.av, from: tag.from || ft.from, ti: ft.ti } : { av: f0.av, from: tag.from || f0.from, ti: f0.ti }) : f0;
-    return ibRow({ key: `row:${esc(s.id)}`, wrap: `${pin ? ' pinned' : ''}${sent ? ' ch-st-wrap' : ''}${att ? ' ch-at-wrap' : ''}`, cls: `${unread ? ' unread' : ''}${needsCls ? ' needs' : ''}${sent ? ' ch-st-row' : ''}`, open: `data-chopen="${esc(s.id)}"${sent ? ` data-chsentthread="${esc(sent.key)}"` : ''} aria-haspopup="dialog" aria-keyshortcuts="Shift+F10"`, tip: 'Open thread · hold or open the context menu for actions',
+    return ibRow({ key: `row:${esc(s.id)}`, wrap: `${pin ? ' pinned' : ''}${sent ? ' ch-st-wrap' : ''}${att ? ' ch-at-wrap' : ''}`, cls: `${unread ? ' unread' : ''}${needsCls ? ' needs' : ''}${isU ? ' ch-ib-u' : ''}${sent ? ' ch-st-row' : ''}`, open: `data-chopen="${esc(s.id)}"${sent ? ` data-chsentthread="${esc(sent.key)}"` : ''} aria-haspopup="dialog" aria-keyshortcuts="Shift+F10"`, tip: 'Open thread · hold or open the context menu for actions',
       av: f.av, from: esc(f.from) + (tag?.word ? `<span class="ch-ib-st" data-tag-place="${esc(tag.word)}">${esc(tag.word)}</span>` : ''), pin, time: esc(ago(LIVE.cardAt(s))), title: (att ? `<span class="ch-at-rk" aria-label="Number ${att.rank}:">${att.rank}</span>` : '') + esc(s.title || 'New chat'), mark: ibMark(m),
       // A saved, unsent draft says "✎ Draft" ahead of the title (wizard-ux issues 1445, 1604), as every Chats row does.
       lead: typeof draftTag === 'function' ? draftTag(s) : '',
@@ -638,6 +642,12 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
    * started), then Inbox (pinned first, then threads, waiting tasks and Chats alerts in the one sort), then Snoozed and
    * Archived folded at the bottom as before. A run he started is in Sent › Working (issue 1829). */
   // `noArchive`: the Chats switcher is on (wizard-ux issue 1998): Archived is its own view there, so Inbox draws no fold.
+  // Distinct unread chats (Chats' unread rule) plus unread alerts among the Inbox's drawn items (wizard-ux#2895).
+  function ibUnreadN(items) {
+    const ids = new Set();
+    for (const x of items || []) { if (x.s && actUnread(x.s)) ids.add(x.s.id); else if (x.n && !x.n.read) ids.add(x.id); }
+    return ids.size;
+  }
   function inboxRowsBody(w, rows, nt, drafts = 0, { noArchive = false } = {}) {
     const L = ibModel(), c = ch(w.id), order = L.activitySortOf(chatVars.readyOrder), fx = ibFacts();
     ibDrawn = new Set();
@@ -663,7 +673,11 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
     // The title bar (wizard-ux issue 1836) names Inbox and carries its count, sort and search: no section row, no fold.
     const ibTitled = c.tbar === 'inbox';
     // Pin to top: a read thread that is here only because it is pinned is not counted (issue 1887).
-    const ibSkip = g.counted ? new Set(g.ready.filter(s => !g.counted.includes(s)).map(s => s.id)) : null, inboxN = att ? att.list.length : ibSkip ? inbox.filter(x => !ibSkip.has(x.id)).length : inbox.length;
+    const ibSkip = g.counted ? new Set(g.ready.filter(s => !g.counted.includes(s)).map(s => s.id)) : null;
+    // Unread chats count (humanitylabs-org/wizard-ux#2895, switch wizard/unread-inbox-count): the distinct unread chats
+    // the Inbox shows plus its unread alerts, the same number as the AI Chats badge (core/chats-ready.js activityReady).
+    let uOn = false; try { uOn = !!window.WizCore?.unreadInboxOn?.(); } catch (_) {}
+    const inboxN = uOn ? ibUnreadN(inbox) : att ? att.list.length : ibSkip ? inbox.filter(x => !ibSkip.has(x.id)).length : inbox.length;
     if (ibTitled) c.inboxN = inboxN;
     // Inbox once (wizard-ux issue 2121): the top tab names Inbox and its count, so no section row even under Working.
     const ibOnce = ibTitled && !!c.tbOnce;

@@ -26,7 +26,8 @@
     "wizard/alert-labels",
     "wizard/sent-running-count",
     "wizard/first-time-tips",
-    "wizard/devices-page"
+    "wizard/devices-page",
+    "wizard/unread-inbox-count"
   ],
   "defaults": [],
   "promotedDefaults": [],
