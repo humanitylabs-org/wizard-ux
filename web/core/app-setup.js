@@ -24,6 +24,9 @@
     const { need, target } = R.setupTarget(data, ctx);
     if (canContinue(data)) return `<footer class="was-actions"><button type="button" class="mc-btn was-primary" ${ctx.store ? `data-open="${esc(app)}"` : 'data-was-continue'}>Open ${esc(ctx.name || app)}</button></footer>`;
     const key = need?.slot || need?.feature || '';
+    // Waiting only on the owner's yes to its tested model: that approval is the one step (wizard-thai#4).
+    // The yes names what leaves the box and where (DECISIONS no. 118), so the Router's warning sits beside it.
+    if (R.ownOffer?.(need)) return `<footer class="was-actions">${need.offered.warning ? `<p class="mc-line was-note">${esc(need.offered.warning)}</p>` : ''}${R.approveTested(need, data, { ...ctx, esc: ctx.esc || esc }, 'mc-btn was-primary')}<button type="button" class="was-link" data-mc-another="${esc(key)}">Use another provider</button></footer>`;
     return `<footer class="was-actions">${target ? `<button type="button" class="mc-btn was-primary" data-mc-connect="${esc(target.id)}" data-mc-need="${esc(key)}" data-mc-installed="${target.installed ? 1 : 0}">Set up with ${esc(target.name)}</button>` : `<button type="button" class="mc-btn was-primary" data-mc-another="${esc(key)}">Choose a provider</button>`}${target ? `<button type="button" class="was-link" data-mc-another="${esc(key)}">Use another provider</button>` : ''}</footer>`;
   }
   // Providers from the Router are installed; Store listings need an explicit installed read.
