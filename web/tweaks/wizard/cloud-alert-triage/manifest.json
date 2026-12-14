@@ -1,6 +1,6 @@
 {
   "id": "wizard/cloud-alert-triage",
-  "name": "Tinfoil decides borderline alerts",
+  "name": "Tinfoil alerts",
   "version": "1.0.0",
   "author": "wizard",
   "apiVersion": 1,

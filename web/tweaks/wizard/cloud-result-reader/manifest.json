@@ -1,6 +1,6 @@
 {
   "id": "wizard/cloud-result-reader",
-  "name": "Tinfoil files finished background tasks",
+  "name": "Tinfoil task results",
   "version": "1.0.0",
   "author": "wizard",
   "apiVersion": 1,
