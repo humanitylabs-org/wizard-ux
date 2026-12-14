@@ -1,0 +1,16 @@
+{
+  "id": "wizard/onboarding-feedback",
+  "name": "Feedback step in the first chat",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2920"
+  ],
+  "filed_by": "Miguel",
+  "description": "Off (the default), the first chat's setup (Meet <name>) has three steps: the Importer, your phone and Messages. On, a fourth step comes after Messages: Help shape Wizard opens the Feedback app on the right of the chat (full screen on a phone), installing it first when it isn't there yet, so a new owner tells the team what's broken or what they'd like next from day one. It ticks once Feedback holds something you sent; Maybe later moves on to Finish. Only a box still in its first-chat setup sees it."
+}

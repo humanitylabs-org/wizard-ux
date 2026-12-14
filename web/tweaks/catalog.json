@@ -33,7 +33,8 @@
     "wizard/unread-inbox-count",
     "wizard/phone-nav-approved",
     "wizard/model-guidance",
-    "wizard/apprail-follows-split"
+    "wizard/apprail-follows-split",
+    "wizard/onboarding-feedback"
   ],
   "defaults": [],
   "promotedDefaults": [],

@@ -183,6 +183,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Chat actions that fit the moment**: Archive for now while work runs.
 - **Cool glowing tag icons in AI chats**: Tag symbols, cool tints.
 - **Devices page in Settings**: Paired phones.
+- **Feedback step in the first chat**: Feedback setup step.
 - **First-time tips**: Once-only tips.
 - **Ignored offers stop asking**: Ignored offers lapse.
 - **Inbox counts unread chats**: Unread only.
@@ -283,7 +284,7 @@ No longer switches (owners and old chats may still name them):
 - **Side button opens the Agent chat**: removed: the side button starts a new Wizard chat.
 - **Phone media player**: on for all: Music and Podcasts play through the phone's lock-screen player.
 - **Chat replies as Chats notifications**: on for all: Android chat replies come under Chats.
-- **New chat quick links**: on for all: a new chat shows Catch me up, What's waiting on me and Plan my day.
+- **New chat quick links**: on for all: quick links in a new chat.
 - **Phone Apps panel**: on for all: tap Apps for Pinned and Recent; hold, slide, let go to pick.
 - **Pin to top**: on for all: pins stay first in Inbox.
 - **Get set up list in Setup**: on for all: Setup lists optional accounts to connect.
@@ -301,7 +302,7 @@ No longer switches (owners and old chats may still name them):
 - **Working chats wait in Sent**: on for all: waits in Sent › Working with its spinner.
 - **Check for updates**: on for all.
 - **One quiet phone notification**: on for all: no Ready line, push is the Messenger Unread line.
-- **Stop write loops**: on for all: an identical save within 10 s is not resent; over 20 a minute pauses.
+- **Stop write loops**: on for all: repeated saves are held back.
 - **Apps in Updates**: on for all: Settings › About & updates › Apps.
 - **Shorter app updates**: on for all: an app update stops the app once, for seconds.
 - **Wizard for Mac in About & updates**: on for all: in Wizard for Mac, About & updates has a Wizard for Mac group.

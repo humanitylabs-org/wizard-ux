@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { installRelease } from '../web/store/store-install.js';
+import { installRelease, listedRelease } from '../web/store/store-install.js';
 import { resolveInstalled, releaseState } from '../web/store/store-status.js';
 import { wamMetadata } from '../tools/store-data-origin.mjs';
 const pin = c => c.repeat(40);
@@ -59,4 +59,16 @@ test('normalized Beta request rejects a receipt retaining the discovery source',
  globalThis.fetch=async()=>Response.json({state:'installed',selection:{source:'beta',repo:a.repo,commit:a.commit,operation:a.operation}});
  try { await assert.rejects(installRelease(a,{base}),/different release/); }
  finally { globalThis.fetch=original; }
+});
+
+test('listedRelease reads every App Index page and picks the newest non-conflicting listing (wizard-ux#2920)', async () => {
+ const pages = { 0: { apps: [{ id: 'feedback', version: '0.3.1', repo: 'a/old', commit: pin('a') }, { id: 'notes', version: '9.0.0' }], next_offset: 100 },
+  100: { apps: [{ id: 'feedback', version: '0.3.10', repo: 'a/new', commit: pin('b') }, { id: 'feedback', version: '9.9.9', conflict: true }], next_offset: null } };
+ const seen = [];
+ const fetchImpl = async url => { const u = new URL(url); seen.push(u.pathname + u.search); return Response.json(pages[u.searchParams.get('offset')]); };
+ const a = await listedRelease('feedback', { base, fetchImpl });
+ assert.equal(a.repo, 'a/new');
+ assert.deepEqual(seen, ['/wizard-os-home/store-data/wizard/v1/index/search?limit=100&offset=0', '/wizard-os-home/store-data/wizard/v1/index/search?limit=100&offset=100']);
+ await assert.rejects(listedRelease('missing', { base, fetchImpl }), /not in the App Store yet/);
+ await assert.rejects(listedRelease('feedback', { base, fetchImpl: async () => new Response('', { status: 502 }) }), /App Store is unavailable/);
 });
