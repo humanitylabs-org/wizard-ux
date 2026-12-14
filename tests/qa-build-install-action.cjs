@@ -1,18 +1,16 @@
 'use strict';
-// Install beside an agent's build handoff (humanitylabs-org/wizard-ux#2715, switch wizard/build-install-action) in a
-// real browser: the production shell (phone 412 px and desktop) renders a synthetic chat whose replies carry
-// `wam build-link` output. With the switch on, the reply with the newest link for the app gets one Install action
-// beside Copy · Share · Reply; an older link for the same app says Out of date; a user's message, a quoted line, another
-// origin, a bad hash or a link inside other words get nothing. Tapping Install opens the Store's own Install sheet and
-// sends no install request. Covered with the app running as this chat's preview and with the app already saved.
-// QA_SWITCH=off: the same chat with the switch off (no Install anywhere, the old screen).
+// Install beside an agent's build handoff (humanitylabs-org/wizard-ux#2715, on for everyone) in a real browser: the
+// production shell (phone 412 px and desktop) renders a synthetic chat whose replies carry `wam build-link` output.
+// The reply with the newest link for the app gets one Install action beside Copy · Share · Reply; an older link for
+// the same app says Out of date; a user's message, a quoted line, another origin, a bad hash or a link inside other
+// words get nothing. Tapping Install opens the Store's own Install sheet and sends no install request. Covered with
+// the app running as this chat's preview and with the app already saved.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://build-install.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'build-install-action-evidence');
-const ON = process.env.QA_SWITCH !== 'off', ID = 'wizard/build-install-action';
 fs.mkdirSync(out, { recursive: true });
 const OLD = 'ab'.repeat(32), H = 'cd'.repeat(32), now = Date.now();
 const link = (sha, id = 'galaxy-calc') => `/wizard-os-home/?view=install&build=${id}&sha256=${sha}`;
@@ -41,23 +39,22 @@ for (const [id, kind] of KINDS) AGENTS.push({ id, label: kind, kind, harness: 'h
 const AGENT_OF = { 'qa-build': '', 'qa-forged': '' };
 for (const [id, kind] of KINDS) { THREADS['qa-build-' + id] = [{ role: 'user', content: `Build me a calculator (${kind})` }, { role: 'assistant', content: `From the ${kind} agent: Galaxy Calc is ready.\n\n${link(H)}\nTap Install to add it to your Apps.` }]; AGENT_OF['qa-build-' + id] = id; }
 const row = (id, n) => ({ id, title: id === 'qa-build' ? 'Galaxy Calc' : 'Not install links', runtime: 'direct', status: 'completed', updated_at: new Date(now).toISOString(), updatedAt: new Date(now).toISOString(), message_count: n, messageCount: n, archived: false, preview: 'ok' });
-const report = { switch: ON ? 'on' : 'off', cases: [] };
+const report = { cases: [] };
 (async () => {
   const browser = await chromium.launch();
   try {
     for (const shell of ['phone', 'desktop']) for (const scene of ['preview', 'saved']) {
-      const phone = shell === 'phone', stem = `${ON ? 'on' : 'off'}-${shell}-${scene}`;
+      const phone = shell === 'phone', stem = `${shell}-${scene}`;
       const entry = { stem, errors: [], posts: [], writes: [] }; report.cases.push(entry);
       const context = await browser.newContext({ viewport: phone ? { width: 412, height: 892 } : { width: 1440, height: 960 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block' });
       try {
         await context.routeWebSocket('**/*', w => w.close());
-        await context.addInitScript(({ shell, on, id, saved }) => {
+        await context.addInitScript(({ shell, saved }) => {
           if (window !== top) return;
           for (const [k, v] of Object.entries({ 'wos.shell': shell, 'wos.desktop-view.v1': 'classic', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': 'nebula', 'wos.channel.v1': 'latest' })) localStorage.setItem(k, v);
-          if (on) localStorage.setItem('wos.skin-tweaks.v1', JSON.stringify({ version: 1, preset: 'none', off: {}, mix: { [id]: true } }));
           // Saved: the app is already in Apps (the shell's cached app list), so no preview starts.
           if (saved) localStorage.setItem('wux.apps.v1', JSON.stringify([{ id: 'galaxy-calc', name: 'Galaxy Calc', url: '/galaxy-calc/', sigil: { glyph: 'G' } }]));
-        }, { shell, on: ON, id: ID, saved: scene === 'saved' });
+        }, { shell, saved: scene === 'saved' });
         await context.route('**/*', async r => {
           const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
           if (u.origin !== origin) return r.abort();
@@ -89,7 +86,6 @@ const report = { switch: ON ? 'on' : 'off', cases: [] };
         const page = await context.newPage(); page.on('pageerror', e => entry.errors.push(e.message));
         await page.goto(origin + prefix + (phone ? 'index.html?phone' : 'desktop.html'));
         await page.waitForFunction(() => (window.__wux || window.__wos) && !window.WosWelcome?.active && window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy);
-        assert.equal(await page.evaluate(id => (document.documentElement.dataset.tweaks || '').split(' ').includes(id), ID), ON, 'switch state');
         const openThread = async id => {
           await page.evaluate(phone => phone ? __wos.openSheet('inbox') : __wux.openChatsList(), phone);
           const r = page.locator(`.ch-list [data-chopen="${id}"]`).filter({ visible: true }).first();
@@ -110,16 +106,13 @@ const report = { switch: ON ? 'on' : 'off', cases: [] };
         const msgs = await page.locator('.ch-thread .msg').filter({ visible: true }).evaluateAll(ms => ms.map(m => ({ who: m.classList.contains('u') ? 'u' : 'a', acts: [...m.querySelectorAll('.mmeta button')].map(b => [b.textContent.trim(), b.disabled]) })));
         entry.actions = msgs;
         const binst = msgs.map(m => m.acts.filter(a => /^(Install|Out of date)$/.test(a[0])));
-        if (!ON) assert.deepEqual(binst.flat(), [], 'switch off: no Install anywhere');
-        else {
-          assert.deepEqual(binst, [[], [['Out of date', true]], [], [['Install', false]]], JSON.stringify(msgs));
-          assert.equal(await inst().count(), 1, 'one Install action');
-          const ok = inst().first();
-          await ok.scrollIntoViewIfNeeded();
-          assert.deepEqual(await ok.evaluate(b => [...b.closest('.mmeta').querySelectorAll('button')].map(x => x.textContent.trim())), ['Copy', 'Share', 'Reply', 'Install'], 'Install sits beside the reply actions');
-        }
+        assert.deepEqual(binst, [[], [['Out of date', true]], [], [['Install', false]]], JSON.stringify(msgs));
+        assert.equal(await inst().count(), 1, 'one Install action');
+        const ok = inst().first();
+        await ok.scrollIntoViewIfNeeded();
+        assert.deepEqual(await ok.evaluate(b => [...b.closest('.mmeta').querySelectorAll('button')].map(x => x.textContent.trim())), ['Copy', 'Share', 'Reply', 'Install'], 'Install sits beside the reply actions');
         await page.screenshot({ path: path.join(out, stem + '.png') });
-        if (ON) {
+        {
           // 2. Tap Install: the Store's own Install sheet opens, nothing is installed.
           const before = entry.posts.length;
           await inst().first().click();
@@ -158,8 +151,8 @@ const report = { switch: ON ? 'on' : 'off', cases: [] };
         assert.deepEqual(entry.errors, [], 'browser errors');
         entry.pass = true;
       } catch (e) { entry.failure = e.stack; const pages = context.pages(); if (pages[0]) await pages[0].screenshot({ path: path.join(out, stem + '-failure.png') }).catch(() => {}); throw e; }
-      finally { fs.writeFileSync(path.join(out, `report-${ON ? 'on' : 'off'}.json`), JSON.stringify(report, null, 2)); await context.close(); }
+      finally { fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2)); await context.close(); }
     }
   } finally { await browser.close(); }
-  console.log(JSON.stringify({ switch: report.switch, cases: report.cases.length, passed: report.cases.filter(c => c.pass).length }));
+  console.log(JSON.stringify({ cases: report.cases.length, passed: report.cases.filter(c => c.pass).length }));
 })().catch(e => { console.error(e); process.exitCode = 1; });

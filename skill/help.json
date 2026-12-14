@@ -405,10 +405,6 @@
       "help": "Live voice calls in apps.",
       "where": "Settings › Try new features › Voice calls in apps"
     },
-    "wizard/build-install-action": {
-      "help": "Install on build replies.",
-      "where": "Settings › Try new features › Install button on apps your agent builds"
-    },
     "wizard/always-wizard-switcher": {
       "help": "Phone.",
       "where": "Settings › Try new features › Wizard switcher always at top left"
@@ -684,6 +680,7 @@
   },
   "retired": {
     "Rail Settings gear": "on for all.",
+    "Install on build replies": "on for all.",
     "Chat actions that fit the moment": "on for all.",
     "Long-task done note": "on for all.",
     "Resources looks like the folder menu": "on for all.",
