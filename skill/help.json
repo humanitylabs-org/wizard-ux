@@ -87,7 +87,7 @@
       }
     },
     "look": {
-      "help": "Skins: every color plus your own skins; + New skin makes your own (name, base skin, color), which the agent can change ('change my <name> skin so…'). A skin is a look only, never features. Some add Mode (Dark/Light) and Background.",
+      "help": "Skins: every color plus your own; + New skin makes one that the agent can change ('change my <name> skin so…'). Some add Mode (Dark/Light) and Background.",
       "controls": {
         "Skins": "every color and your own skins; + New skin adds one",
         "Shell view": "desktop only: how this desktop is laid out, chosen per device",
@@ -158,7 +158,7 @@
       }
     },
     "owner-settings-about": {
-      "help": "Tell the team about failed updates: when an app or WizardOS update fails, your Wizard files a bug for the team (or adds to the open one) with the versions and the error, and the notification says the team was told. Off by default.",
+      "help": "Tell the team about failed updates: a failed update files a bug for the team (versions, error). Off by default.",
       "controls": {
         "Updates": "Tell the team about failed updates, off by default"
       }
@@ -284,7 +284,7 @@
       }
     },
     "updates": {
-      "help": "WizardOS (server): version and status, and Check for updates (looks now). Updates: Automatic installs at night; Ask me waits. Channel: For everyone (tested 3 days) or For testers (every release). A ready update shows Install. Wizard for Mac: version, Check for updates, Update and restart.",
+      "help": "WizardOS (server): version, status, Check for updates. Updates: Automatic installs at night; Ask me waits. Channel: For everyone (tested 3 days) or For testers (every release). A ready update shows Install. Wizard for Mac: the same, plus Update and restart.",
       "controls": {
         "WizardOS (server) {version}": "the installed server version",
         "Check for updates": "looks right now instead of waiting for the ~10 min cache",
@@ -334,7 +334,7 @@
       }
     },
     "assistant": {
-      "help": "Assistant: Wizard Everywhere floats a Wizard button over other apps (tap to talk, drag to move; Android asks first); Voice typing & screenshots lets the orb type into any app; Side button: hold it to talk, even when locked.",
+      "help": "Assistant: Wizard Everywhere floats a Wizard button over other apps (tap to talk, drag to move); Voice typing & screenshots: the orb types into any app; Side button: hold to talk, even locked.",
       "when": "Android app",
       "controls": {
         "Assistant": null,
@@ -472,6 +472,22 @@
     "wizard/attention-triage": {
       "help": "Hourly ping, urgent only between.",
       "where": "Settings › Chats & app screens › Inbox: the 3 things that matter now"
+    },
+    "wizard/cloud-result-reader": {
+      "help": "Task replies.",
+      "where": "Settings › Chats"
+    },
+    "wizard/cloud-alert-triage": {
+      "help": "Unclear alerts.",
+      "where": "Settings › Chats"
+    },
+    "wizard/cloud-auto-tags": {
+      "help": "Untagged chats.",
+      "where": "Settings › Chats"
+    },
+    "wizard/cloud-typed-guess": {
+      "help": "What you type.",
+      "where": "Settings › Chats"
     }
   },
   "screenOrder": [

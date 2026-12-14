@@ -1,0 +1,22 @@
+{
+  "id": "wizard/cloud-alert-triage",
+  "name": "Tinfoil alerts",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-agent-service#949"
+  ],
+  "filed_by": "James",
+  "description": "Off (the default), an incoming app alert that no rule of yours decides waits for your next sweep, on your box. On, its title, sender and a short snippet (e.g. a new mail) go to your fast router model (Tinfoil today), which decides whether it is urgent enough to interrupt you.",
+  "cloud": {
+    "sends": "borderline incoming app alerts: title, sender and a short snippet (e.g. a new mail)",
+    "to": "the fast router model set in settings (Tinfoil today)"
+  },
+  "setting": "chats",
+  "settingGroup": "Tinfoil (off until you turn it on)"
+}
