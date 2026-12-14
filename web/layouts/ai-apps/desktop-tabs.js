@@ -13,13 +13,31 @@ export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText
   let closeChat, here, hidePanel, markMedia, paintPhoneBar, paintTop, setWide; // late-bound: desktop.js declares these after the call, see bindLate
   // the tab in front: the panel's desk (or the app desk in front before its panel is placed)
   const frontDesk = () => aadVars.pane ? Number(aadVars.pane.desk) : here().app ? api.route().desk : null;
+  /* The phone's shapes in the Apps column (humanitylabs-org/wizard-ux#2936, switch wizard/desktop-nav-icons, off by
+   * default): AI Chats' robot bubble and Messages' two bubbles from core/phone-bar.js (navMask, one source) on the same
+   * tiles and colours, and the first-party Messages app named Messages where the box still calls it Messenger (an owner's
+   * own name for it stays). Its id, routing and Store ids stay messenger; another app (a third-party Messenger) is left
+   * as it is. Off: every row is drawn as before. */
+  const NAV_ICONS = 'wizard/desktop-nav-icons';
+  const navOn = () => { try { return String(root.dataset.tweaks || '').split(' ').includes(NAV_ICONS); } catch (_) { return false; } };
+  const navMask = n => (navOn() && globalThis.WizCore?.phoneBar?.navMask?.(n)) || '';
+  const ownMessages = id => {
+    if (id !== 'messenger') return false;
+    const repo = api.apps.list().find(a => a && a.id === id)?.repo || '';
+    return !repo || repo === 'humanitylabs-org/wizard-messenger';
+  };
+  const navName = (id, name) => navOn() && ownMessages(id) && /^messenger$/i.test(String(name).trim()) ? 'Messages' : name;
+  const chatsGlyph = g => { const m = navMask('chats'); if (m) g.style.setProperty('--sg', m); else g.style.removeProperty('--sg'); return g; };
+  // (the switch flipped: the column is drawn again at once, no reload)
+  let navWas = navOn();
+  api.listen(globalThis, 'wos:experience', () => { if (navOn() === navWas) return; navWas = navOn(); paintVt(true); });
   function vtTab(d, pinned) {
     const open = d.desk != null, on = open && frontDesk() === d.desk;
-    const name = d.name || appName(d.id) || d.id, n = d.id === CHATS ? '' : badgeText(d.id);
+    const name = navName(d.id, d.name || appName(d.id) || d.id), n = d.id === CHATS ? '' : badgeText(d.id);
     const b = el('div', 'aad-vtab' + (on ? ' is-on' : '') + (pinned ? ' is-pinned' : '') + (pinned && open ? ' is-run' : '') + (open ? '' : ' is-closed'), { role: 'tab', tabindex: on ? '0' : '-1', 'aria-selected': String(on), ...(open ? { 'data-desk': String(d.desk) } : {}), 'data-app': d.id, title: name + (n ? ` · ${n} new` : '') + (open ? '' : ' · not open'), 'aria-label': name + (n ? `, ${n} new` : '') + (pinned ? ', pinned' : '') + (open ? '' : ', not open') });
     const ic = el('span', 'aad-vti');
     // (a second Chats desk: the chats glyph on the accent, as on the Desks view)
-    let t0; if (d.id === CHATS) { t0 = el('span', 'aad-tile is-vt', { 'aria-hidden': 'true' }); t0.style.setProperty('--c', 'var(--wz-accent)'); t0.append(el('i', 'sgi sg-chats', { 'aria-hidden': 'true' })); } else t0 = appTile(d.id, 'aad-tile is-vt');
+    let t0; if (d.id === CHATS) { t0 = el('span', 'aad-tile is-vt', { 'aria-hidden': 'true' }); t0.style.setProperty('--c', 'var(--wz-accent)'); t0.append(chatsGlyph(el('i', 'sgi sg-chats', { 'aria-hidden': 'true' }))); } else t0 = appTile(d.id, 'aad-tile is-vt', ownMessages(d.id) ? navMask('slot') : '');
     ic.append(t0);
     b.append(ic, el('span', 'aad-vtn', { text: name }));
     // A pin whose app is reinstalling or updating (no page right now): kept, and says so; a click waits for it.
@@ -184,7 +202,7 @@ export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText
     if (typeof paintPhoneBar === 'function') paintPhoneBar(); // (the phone's bar instead, wizard-ux issue 2238: desktop-phonebar.js)
     const { pinned, others } = vtTabs();
     const inst = bar ? [] : installsShown(pinned, others);
-    const sig = JSON.stringify([mode, Object.keys(globalThis.WizCore?.appPreviews?.() || {}).join(), frontDesk() ?? '', pinned.map(d => d.desk + d.id + d.name + badgeText(d.id) + (api.apps.list().some(a => a && a.id === d.id) ? '' : '~')), others.map(d => d.desk + d.id + d.name + badgeText(d.id)), inst.map(r => r.id + r.state + r.name)]);
+    const sig = JSON.stringify([mode, navOn(), Object.keys(globalThis.WizCore?.appPreviews?.() || {}).join(), frontDesk() ?? '', pinned.map(d => d.desk + d.id + d.name + badgeText(d.id) + (api.apps.list().some(a => a && a.id === d.id) ? '' : '~')), others.map(d => d.desk + d.id + d.name + badgeText(d.id)), inst.map(r => r.id + r.state + r.name)]);
     if (!force && sig === aadVars.vtDrawn && vtList.childElementCount) return; aadVars.vtDrawn = sig;
     const out = pinned.map(d => vtTab(d, true));
     if (pinned.length && others.length) out.push(el('hr', 'aad-vtsep', { 'aria-hidden': 'true' }));
@@ -245,6 +263,7 @@ export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText
     const word = rail ? 'AI Chats' : 'Chats', vn = vChats.querySelector?.('.aad-vtn');
     if (vn && vn.textContent !== word) vn.textContent = word;
     if (vChats.title !== word) vChats.title = word;
+    const g = vChats.querySelector?.('.sgi'); if (g && g.style.getPropertyValue('--sg') !== navMask('chats')) chatsGlyph(g);
     vChats.classList.toggle('is-on', front); vChats.setAttribute('aria-pressed', String(front));
     if (front) vChats.setAttribute('aria-current', 'page'); else vChats.removeAttribute('aria-current');
     if (vChatsN.textContent !== n) vChatsN.textContent = n; vChatsN.hidden = !n;

@@ -185,6 +185,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Ignored offers stop asking**: Ignored offers lapse.
 - **Menu hint on the Messages tile**: Tile ▾.
 - **Notifications like a Mac**: macOS cards top right; iOS banners.
+- **Phone icons for AI Chats and Messages on desktop**: Phone icons on desktop.
 - **Quiet app updates**: No inbox item for app updates that worked.
 - **Reply link card at the top**: Link card at chat top.
 - **Sent's running count**: Running chats.

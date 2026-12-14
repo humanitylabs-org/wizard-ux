@@ -32,6 +32,10 @@
     apps: `<rect x="2" y="2.35" width="8.6" height="8.6" rx="2.4"/><rect x="2" y="13.75" width="8.6" height="8.6" rx="2.4"/><rect x="13.4" y="13.75" width="8.6" height="8.6" rx="2.4"/><path transform="translate(12.157 -.112) scale(.4619)" d="${HAT}"/>`,
   };
   const shapeOf = n => SHAPES[n];
+  /* A bar shape as a CSS mask (url(data:…)), for a `.sgi` glyph's --sg: the desktop's Apps column draws AI Chats and
+   * Messages with the phone's own shapes from here, one source (humanitylabs-org/wizard-ux#2936, switch
+   * wizard/desktop-nav-icons, off by default; layouts/ai-apps/desktop-tabs.js). '' for no such shape. */
+  const navMask = n => !SHAPES[n] ? '' : `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${shapeOf(n)}</svg>`)}")`;
   /* A tile with a menu says so (humanitylabs-org/wizard-ux#2923; Miguel, 14 Dec 2026: the double tap on Messages "is
    * just not intuitive"; switch wizard/tile-menu-hint, off by default: with it off the tiles are drawn as before). The
    * Messenger slot's app that handed Wizard its own menu (WizardApp.menu, core/app-services.js menu.tile) gets a small ▾
@@ -400,5 +404,5 @@
       double() { if (pair || !near()) return false; pair = true; return true; },
     };
   }
-  window.WizCore.phoneBar = Object.freeze({ menuSoon, chevTap, SLOT_KEY, pinned, defaultSlot, slotId, slotApp, sigil, appIcon, orbIcon, orbOf, orbShape, tiles, html, put, desktop, point, thumb, order, doubleTap, DBL_MS });
+  window.WizCore.phoneBar = Object.freeze({ menuSoon, chevTap, SLOT_KEY, pinned, defaultSlot, slotId, slotApp, sigil, appIcon, orbIcon, orbOf, orbShape, navMask, tiles, html, put, desktop, point, thumb, order, doubleTap, DBL_MS });
 })();
