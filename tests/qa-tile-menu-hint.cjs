@@ -85,6 +85,8 @@ async function desktop(browser) {
     const t1 = await text();
     if (OFF) { ok(t1 === 'Messages', 'desktop, switch off: the tile reads Messages', t1); return; }
     ok(t1 === 'Messages▾', 'desktop: the tile reads "Messages ▾"', t1);
+    const cut = await p.evaluate(() => { const a = document.querySelector('.aad-vt .sec-tile[data-sec=slot] .sec-nm-a'); return !!a && a.scrollWidth > a.clientWidth + 1; });
+    ok(!cut, 'desktop: the name "Messages" is shown whole (not cut with …)', cut);
     await tile().click(); await nap(800);
     ok(await menu() === 'menu', 'desktop: one tap with Messages in front opens its menu', await menu());
     if (out) { fs.mkdirSync(out, { recursive: true }); await p.screenshot({ path: path.join(out, 'tile-menu-hint-desktop-800.png') }); }
@@ -132,7 +134,7 @@ async function desktop(browser) {
       const r = e => e ? (b => ({ x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height), r: Math.round(b.right) }))(e.getBoundingClientRect()) : null;
       const vis = nm ? (nm.children.length ? [...nm.children].filter(c => getComputedStyle(c).display !== 'none').map(c => c.textContent).join('') : nm.textContent) : '';
       return { text: vis, all: nm?.textContent || '', aria: t?.getAttribute('aria-label') || '', popup: t?.getAttribute('aria-haspopup') || '', tile: r(t), chev: r(ch), sub: r(sub),
-        subCut: !!sub && sub.scrollWidth > sub.clientWidth + 1, chevSeen: !!ch && getComputedStyle(ch).visibility !== 'hidden' && ch.getBoundingClientRect().width > 2,
+        subCut: !!sub && sub.scrollWidth > sub.clientWidth + 1, nameCut: (a => !!a && getComputedStyle(a).display !== 'none' && a.scrollWidth > a.clientWidth + 1)(t?.querySelector('.sec-nm-a')), chevSeen: !!ch && getComputedStyle(ch).visibility !== 'hidden' && ch.getBoundingClientRect().width > 2,
         others: [...document.querySelectorAll('#dock .sec-tile:not([data-sec=slot])')].map(b => b.querySelector('.sec-nm')?.outerHTML) };
     });
     const panel = () => p.evaluate(() => { const e = document.getElementById('appsPanel'); if (!e || e.hidden || !e.classList.contains('open')) return null; return { view: e.dataset.view, rows: [...e.querySelectorAll('[data-apmenu]')].map(b => b.querySelector('.ap-nm')?.textContent || b.getAttribute('aria-label') || '') }; });
@@ -158,6 +160,7 @@ async function desktop(browser) {
       // Ask 1: the ▾ after the name, whole and inside the tile; the other tiles as they were.
       ok(A.text === 'Messages▾' && A.chevSeen && !A.sub, 'the tile reads "Messages ▾"', A);
       ok(A.chev && A.chev.x >= A.tile.x && A.chev.r <= A.tile.r + 1, 'the ▾ is whole, inside the tile', { chev: A.chev, tile: A.tile });
+      ok(!A.nameCut, 'the name "Messages" is shown whole (not cut with …)', A);
       ok(A.popup === 'menu', 'the tile says it opens a menu (aria-haspopup)', A.popup);
       ok(JSON.stringify(A.others) === JSON.stringify(before.others), 'the other tiles unchanged', A.others);
       await shot(`tile-menu-hint-on-${W}.png`);

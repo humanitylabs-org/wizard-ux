@@ -3,8 +3,8 @@
  * always whole; its own tap opens the menu: app-sections.js, phone-bar.js desktop). On the phone and in the desktop's
  * phone bar. A tile under 150 px (the phone's are about 80) has no room for "Messages · Unread": the label alone shows
  * there ("Unread ▾"), so what is on stays readable; wider, both. */
-html[data-tweaks~="wizard/tile-menu-hint"]:root .sec-tile .sec-nm.sec-hint:not(#_):not(#_):not(#_) { display: flex; align-items: baseline; justify-content: center; max-width: 100%; min-width: 0; overflow: visible; }
-html[data-tweaks~="wizard/tile-menu-hint"]:root .sec-tile .sec-hint > .sec-nm-a { flex: 0 0 auto; max-width: calc(100% - 1em); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-tweaks~="wizard/tile-menu-hint"]:root .sec-tile .sec-nm.sec-hint:not(#_):not(#_):not(#_) { display: flex; align-items: baseline; justify-content: center; max-width: 100%; min-width: 0; overflow: visible; text-overflow: clip; }
+html[data-tweaks~="wizard/tile-menu-hint"]:root .sec-tile .sec-hint > .sec-nm-a { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 html[data-tweaks~="wizard/tile-menu-hint"]:root .sec-tile .sec-hint > .sec-sub { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 html[data-tweaks~="wizard/tile-menu-hint"]:root .sec-tile .sec-hint > .sec-dot { flex: none; white-space: pre; }
 html[data-tweaks~="wizard/tile-menu-hint"]:root .sec-tile:has(.sec-sub) { container-type: inline-size; }
