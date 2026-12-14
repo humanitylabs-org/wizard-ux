@@ -347,6 +347,9 @@ a.fchip { color: inherit; text-decoration: none; }
 .mmeta time { padding: 0 4px; }
 .mmeta button { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 99px; font-size: 11.5px; font-weight: 650; color: var(--ink-3); }
 .mmeta button:active { background: rgba(205, 190, 255, .1); color: var(--ink); }
+/* Install beside an agent's build handoff (wizard-ux#2715, on for everyone): the reply's Install reads as the action it is. */
+.mmeta button.ch-binst[data-binst] { color: var(--wz-accent); }
+.mmeta button.ch-binst[disabled] { opacity: .6; cursor: default; }
 .mmeta button svg, .code-h button svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .ch-day { align-self: center; margin: 6px 0 0; font-size: 11.5px; font-weight: 750; letter-spacing: .04em; color: var(--ink-3); }
 .ch-day span { display: inline-block; padding: 3px 10px; border-radius: 99px; background: rgba(205, 190, 255, .07); border: 1px solid var(--line); }

@@ -177,6 +177,7 @@ Phone: things only the Android app can do: Wizard Everywhere (floating orb), sid
 
 Settings › Try new features lists unfinished features A to Z, each 'by <author>'. Only on the For testers channel; on For everyone they stay hidden, off. The same switches are in the WizardOS Tracker app (Try it). Choices follow the owner to every device.
 
+- **Alert cards in one row**: Alert buttons in one row.
 - **Alerts look like alerts**: Labels alerts.
 - **Approved phone navigation**: Approved bar.
 - **Best for lines in the model menu**: Advice.
@@ -185,7 +186,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Feedback step in the first chat**: Feedback setup step.
 - **First-time tips**: Once-only tips.
 - **Ignored offers stop asking**: Ignored offers lapse.
-- **Install button on apps your agent builds**: Install on build replies.
 - **Menu hint on the Messages tile**: Tile ▾.
 - **Notifications like a Mac**: macOS cards top right; iOS banners.
 - **Quiet app updates**: No inbox item for app updates that worked.
@@ -212,6 +212,7 @@ Switches that are ordinary settings or views, not tester switches:
 
 No longer switches (owners and old chats may still name them):
 - **Inbox counts unread chats**: on for all.
+- **Install on build replies**: on for all.
 - **Chat actions that fit the moment**: on for all.
 - **Long-task done note**: on for all.
 - **Resources looks like the folder menu**: on for all.
