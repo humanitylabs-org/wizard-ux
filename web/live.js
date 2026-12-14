@@ -1397,8 +1397,8 @@
       if (!file && (saved?.synthetic || this._pendingNew?.(id))) this._archivedNew?.(id, true);
       // Issue 2063 (on for everyone): hold it archived here, and retry a refused write once after 1.2 s.
       const hold = !file && !!saved, was = saved?.archived; // (tests slice archive without it)
-      // Issue 2719 (switch wizard/context-chat-actions): archiving work still underway is always "for now" on every device
-      // with the switch, whichever surface archived it, so no device's hold re-archives the result.
+      // Issue 2719 (on for everyone): archiving work still underway is always "for now" on every device,
+      // whichever surface archived it, so no device's hold re-archives the result.
       if (hold) holdStart(saved, arguments[1]?.forNow === true || !!globalThis.WizCore?.contextActions?.underway?.(saved));
       const act = () => this._act(id, { archived: true, deferred: false }, async s => {
         const all = readRestored(); if (all[id]) { delete all[id]; writeRestored(all); }

@@ -20,7 +20,6 @@
     "wizard/attention-triage",
     "wizard/always-wizard-switcher",
     "wizard/build-install-action",
-    "wizard/context-chat-actions",
     "wizard/working-in-inbox",
     "wizard/working-clock",
     "wizard/cool-chat-icons",
