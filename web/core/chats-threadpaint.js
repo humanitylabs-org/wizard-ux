@@ -57,10 +57,17 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
   function pvSet(st) { PV.set(pvKey(st.thread, st.id), st); pvPaint(st.thread); }
   // Open (or bring back) the app beside the chat; a window already showing it reloads, so a page that opened before
   // the app's address was ready ({"error":"not_found"}) shows the app.
+  // On the wide AI apps desktop (one app at a time) a plain open would replace the chat, so the preview goes on the
+  // right of the split view with AI Chats on the left (wizard-ux issue 2906; James, 11 Dec 2026: "preview should open
+  // split screen ... reuse that functionality"), as the Importer does (desktop/desktop-importer.js place). Already a
+  // side of the split: only the reload. Elsewhere (phone, Desks: WosAppRail.state is null; the narrower window's app
+  // bar, html[data-aad-tabs="bar"], which shows one thing and no split) it opens as before.
   function pvOpen(id) {
     const mine = f => { try { return new URL(f.src, location.href).pathname.startsWith('/' + id + '/'); } catch (_) { return false; } };
     const open = [...document.querySelectorAll('iframe')].filter(mine);
-    window.WizCore?.deeplink?.route(location.pathname + '?open=' + encodeURIComponent(id));
+    const rail = window.WosAppRail, st = document.documentElement?.dataset?.aadTabs === 'bar' ? null : rail?.state, known = !!window.WizCore?.apps?.('desktop')?.APP?.[id];
+    const shown = !!st?.split && (st.left === id || st.right === id);
+    if (!(st && known && (shown || rail.openSplit(id)))) window.WizCore?.deeplink?.route(location.pathname + '?open=' + encodeURIComponent(id));
     for (const f of open) { try { f.contentWindow.location.reload(); } catch (_) { f.src = f.src; } }
   }
   // Installed is not reachable yet: the app's address reaches the window a few seconds after the install finishes.
