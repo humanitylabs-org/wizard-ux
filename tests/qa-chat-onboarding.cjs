@@ -12,7 +12,9 @@
 // POST, answered the way the Agent Service's seedUiPreferences merges it, must still name app id messenger "Messages"
 // in the rail, the pane header and the onboarding), feedback (switch wizard/onboarding-feedback on, wizard-ux#2920: after
 // Messages a fourth step installs the Feedback app through the Store's path, shows it alone on the right, ticks once its
-// api/feedback lists an item, Sent it, next goes to Finish; the fresh case is the same flow with the switch off).
+// api/feedback lists an item, Sent it, next goes to Finish; the fresh case is the same flow with the switch off),
+// feedback-later (phone size, a box at the Messages step: typed done -> Feedback installing; Maybe later meanwhile ->
+// Finish, and the finished install never takes over the screen).
 // Usage: QA_PLAYWRIGHT=<module> QA_CHROMIUM=/usr/bin/chromium [QA_OUT=dir] node tests/qa-chat-onboarding.cjs
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -20,7 +22,7 @@ const { MODEL_OPTIONS } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://chat-onboarding.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'chat-onboarding-evidence');
-const CASES = (process.env.QA_CASES || 'fresh,unseeded,existing,feedback').split(',');
+const CASES = (process.env.QA_CASES || 'fresh,unseeded,existing,feedback,feedback-later').split(',');
 // fresh: Let's start, Do this later on each step (Finish), the phone pane docked, typed done, the links reopen in the
 // one pane; unseeded: Just chat for now, Continue setup, typed skip/later/next (v2, Miguel's real-Mac test 11 Dec 2026).
 fs.mkdirSync(out, { recursive: true });
@@ -33,8 +35,11 @@ const report = { web, cases: [] };
 
 async function runCase(browser, name) {
   const entry = { name, errors: [], console: [], writes: [], steps: [] }; report.cases.push(entry);
-  const fresh = name !== 'existing', unseeded = name === 'unseeded', fb = name === 'feedback';
-  const onboarding = { chatOnboarding: { chat: MEET, startedAt: iso(now - 60e3).replace(/\.\d+Z$/, 'Z'), host: 'mac', at: 'welcome', log: [] } };
+  const fresh = name !== 'existing', unseeded = name === 'unseeded', fbLater = name === 'feedback-later', fb = name === 'feedback' || fbLater;
+  const t36 = t => Math.round(t).toString(36);
+  const onboarding = { chatOnboarding: fbLater
+    ? { chat: MEET, startedAt: iso(now - 60e3).replace(/\.\d+Z$/, 'Z'), host: 'mac', at: 'messenger', paused: false, steps: {}, log: [`bot:welcome:${t36(now - 50e3)}`, `me:welcome.start:${t36(now - 40e3)}`, `bot:messenger:${t36(now - 40e3)}`] }
+    : { chat: MEET, startedAt: iso(now - 60e3).replace(/\.\d+Z$/, 'Z'), host: 'mac', at: 'welcome', log: [] } };
   const box = {
     // unseeded: exactly what a new box holds when the shell first opens (wizard-setup wrote only chatOnboarding)
     prefs: unseeded ? { ...onboarding } : { migrations: { 'launcher-seed-v1': true }, ...(fresh ? onboarding : {}),
@@ -45,7 +50,7 @@ async function runCase(browser, name) {
     messages: fresh ? [] : [{ role: 'user', content: 'Hi', timestamp: now / 1000 - 3 * 864e2 }, { role: 'assistant', content: 'Hello!', timestamp: now / 1000 - 3 * 864e2 + 5 }],
   };
   entry.box = box;
-  const context = await browser.newContext({ viewport: { width: Number(process.env.QA_WIDTH) || 1440, height: Number(process.env.QA_HEIGHT) || 900 }, serviceWorkers: 'block' });
+  const context = await browser.newContext({ viewport: fbLater ? { width: 412, height: 915 } : { width: Number(process.env.QA_WIDTH) || 1440, height: Number(process.env.QA_HEIGHT) || 900 }, serviceWorkers: 'block' });
   try {
     await context.routeWebSocket('**/*', w => w.close());
     await context.addInitScript(fb => {
@@ -161,6 +166,24 @@ async function runCase(browser, name) {
       assert.ok(!entry.writes.some(w => w.p === '/wizard/v1/ui-preferences' && w.body.includes('chatOnboarding')), 'existing: nothing written for onboarding');
       assert.equal(box.tips.length, 0);
       assert.equal(v.appNames.messenger, 'Messenger', 'existing: an already seeded box keeps its own app names');
+      return entry;
+    }
+
+    if (fbLater) {
+      // phone size: typed done on Messages -> the Feedback step, Feedback installing (it opens full screen once installed)
+      await until(v => v.rows.includes('messenger'), 'the Messages step line');
+      const ta = page.locator('.ch-compose textarea').filter({ visible: true }).last(); await ta.click(); await ta.fill('done'); await ta.press('Enter');
+      await until(v => v.state?.at === 'feedback', 'typed done goes to Feedback');
+      await until(() => box.installs.length === 1, 'Feedback install started', 15000);
+      // Maybe later while it installs: on to Finish, and the install that finishes after never opens Feedback
+      await tap('Maybe later');
+      await until(v => v.state?.at === 'finish', 'Maybe later goes to Finish');
+      await until(() => box.apps.some(a => a.id === 'feedback'), 'the install finished', 20000);
+      await nap(4000);
+      const v = await view(); entry.final = v; await shot('10-later-while-installing');
+      assert.ok(!v.frames.some(f => f.app === 'feedback'), 'Feedback did not take over the screen after Maybe later');
+      assert.ok(v.log.some(l => l === 'open:cancelled:feedback'), 'the pending open was cancelled: ' + JSON.stringify(v.log));
+      assert.deepEqual(v.buttons, ['Send me tips', 'No thanks']);
       return entry;
     }
 

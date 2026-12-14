@@ -347,20 +347,24 @@
   const PANE_ID = { importer: 'importer', phone: PHONE_PANE, messenger: 'messenger', feedback: 'feedback' };
   const PANE_NAME = { importer: 'Importer', messenger: 'Messages', feedback: 'Feedback' };
   function closePanes(keep) {
+    opening++;   // a step still on its way (Feedback installing) never opens after the flow moved past it
     if (keep !== 'phone') closeDock();
     let closed = false;
     for (const k of ALL_STEPS) if (k !== keep) { try { closed = !!H?.closeBeside?.(PANE_ID[k]) || closed; } catch (e) {} }
     return closed;
   }
-  async function openStep(step) {
-    const id = PANE_ID[step];
+  // Each open is one generation: a newer open, Finish, or (for the flow's own opens) the flow leaving the step cancels it.
+  let opening = 0;
+  async function openStep(step, { tapped = false } = {}) {
+    const id = PANE_ID[step], gen = ++opening;
+    const gone = () => gen !== opening || (!tapped && (state?.at !== step || !!state?.paused));
     log('open:' + id);
     // The new step's app takes the one pane (the split keeps the chat beside it).
     // (the previous step's window is replaced in the split, not closed: closing a window the split no longer shows can
     // leave the split showing the new app alone)
-    try { return await placeStep(step, id); } catch (e) { log('open:error:' + id); return false; }
+    try { return await placeStep(step, id, gone); } catch (e) { log('open:error:' + id); return false; }
   }
-  async function placeStep(step, id) {
+  async function placeStep(step, id, gone = () => false) {
     if (step === 'phone') {
       // desktop: the phone steps are a docked pane like any app (the shell page web/phone/), never a floating sheet
       if (!narrow() && H?.beside) { if (await H.beside(id, 'Your phone', new URL('phone/', document.baseURI).pathname)) return true; }
@@ -372,7 +376,8 @@
       // (desktop-importer.js beside follows WizCore.installs); phone: it opens once installed.
       let job = null;
       try { job = await installApp(id, PANE_NAME[step]); } catch (e) { log('install:error:' + id + ':' + String(e?.message || e).slice(0, 80)); }
-      if (job && (narrow() || !H?.beside)) { if (!await job.done) return false; }
+      if (gone()) { log('open:cancelled:' + id); return false; }
+      if (job && (narrow() || !H?.beside)) { if (!await job.done) return false; if (gone()) { log('open:cancelled:' + id); return false; } }
     }
     if (!narrow() && H?.beside) { if (await H.beside(id, PANE_NAME[step])) return true; }
     if (H?.openApp) return H.openApp(id) !== false;
@@ -422,7 +427,7 @@
     const t = e.target.closest?.('[data-cob], [data-cob-open]');
     if (!t || !state) return;
     e.preventDefault(); e.stopPropagation();
-    if (t.dataset.cobOpen) { openStep(t.dataset.cobOpen); return; }
+    if (t.dataset.cobOpen) { openStep(t.dataset.cobOpen, { tapped: true }); return; }
     const [step, key] = t.dataset.cob.split('.');
     t.closest('.cob-btns')?.querySelectorAll('button').forEach(b => { b.disabled = true; });
     log('tap:' + step + '.' + key);

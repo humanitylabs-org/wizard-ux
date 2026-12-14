@@ -1,3 +1,4 @@
+import { mergeConflicts } from './store-status.js';
 /* Store's exact release install transaction, shared with the app setup checklist.
  * IDs select a server-authorized release; never accept arbitrary install URLs or refs. */
 // The owner-gated App Manager request every Store write uses: same origin, never cached, JSON with the Store marker.
@@ -26,22 +27,21 @@ export async function installRelease(a, { base = new URL('../', import.meta.url)
   if (!r.ok && r.status !== 202) throw new Error(j.error || `Install failed (${r.status}).`);
   return followInstall(endpoint, j, selection);
 }
-// The release the Store would install for an app id: the App Index listing (every page), the newest version when two
-// listings share the id, never one the Store asks the owner to choose (conflict). The chat onboarding's Feedback step
-// installs through it (wizard-ux#2920).
+// The release the Store would install for an app id: its App Index listing (every page), merged as the Store merges
+// them (store-status.js mergeConflicts): listings of one id from two repositories are a conflict the owner settles in
+// the Store, never picked here. The chat onboarding's Feedback step installs through it (wizard-ux#2920).
 export async function listedRelease(id, { base = new URL('../', import.meta.url), fetchImpl = fetch } = {}) {
   const apps = [];
   for (let offset = 0, i = 0; i < 20; i++) {
     const r = await fetchImpl(new URL(`store-data/wizard/v1/index/search?limit=100&offset=${offset}`, base).href, { credentials: 'same-origin', cache: 'no-store' });
     if (!r.ok) throw new Error('The App Store is unavailable right now. Try again in a moment.');
-    const j = await r.json(); apps.push(...(j.apps || []));
+    const j = await r.json(); apps.push(...(j.apps || []).filter(a => a?.id === id));
     if (!Number.isSafeInteger(j.next_offset) || j.next_offset <= offset) break;
     offset = j.next_offset;
   }
-  const ver = v => String(v || '0').split(/[.-]/).map(n => parseInt(n, 10) || 0);
-  const newer = (x, y) => { const a = ver(x.version), b = ver(y.version); for (let i = 0; i < Math.max(a.length, b.length); i++) if ((a[i] || 0) !== (b[i] || 0)) return (b[i] || 0) - (a[i] || 0); return 0; };
-  const all = apps.filter(a => a?.id === id), pick = all.filter(a => !a.conflict).sort(newer)[0];
-  if (!pick) throw new Error(all.length ? 'This app has two App Store listings right now. Install it from the Store.' : 'This app is not in the App Store yet.');
+  const pick = mergeConflicts(apps)[0];
+  if (!pick) throw new Error('This app is not in the App Store yet.');
+  if (pick.conflict) throw new Error('This app has two App Store listings right now. Install it from the Store.');
   return pick;
 }
 // Follows a running App Manager job to its end without posting again: a tap and a reload's resume share it (issue 1481).
