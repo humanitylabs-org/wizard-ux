@@ -105,7 +105,6 @@ async function ink(page) {
             if (on) localStorage.setItem('wos.skin-tweaks.v1', JSON.stringify({ version: 1, preset: 'none', off: {}, mix: { 'wizard/desktop-fixed-orb': true } }));
           }, { skin, on: ON });
           const page = await ctx.newPage(); page.setDefaultTimeout(15000);
-                    if (process.env.QA_DEBUG) page.on('console', m => console.error('console', m.type(), m.text().slice(0, 200)));
           page.on('pageerror', e => { if (!/serviceWorker|sandboxed/.test(e.message)) report.errors.push({ tag, error: e.message }); });
           await page.goto(origin + '/wizard-os-home/desktop.html', { waitUntil: 'domcontentloaded' });
           await page.waitForFunction(() => window.__wux && document.documentElement.dataset.aiApps === 'desktop' && !window.WosWelcome?.active && !window.WosExperience?.state.busy && document.querySelector('.ch-compose'), null, { timeout: 30000 });
@@ -137,7 +136,6 @@ async function ink(page) {
               // a take from the composer's own mic (a fake microphone): it records, the mic turns into the take's one send
               // arrow, no orb shows in or over the composer; its tap sends the take
               await page.locator('.win .dchats .pane-main .ch-compose .ch-mic').first().click(); await page.waitForTimeout(1200);
-              if (process.env.QA_DEBUG) console.error('voice', await page.evaluate(() => JSON.stringify({ toast: [...document.querySelectorAll('.aad-toast, .toast, [role=status]')].map(n => n.textContent).join('|').slice(0, 300), v: document.documentElement.dataset.aadVoice, m: document.querySelector('.aad-orb').dataset.mode, has: WizConfig.has('voice') })));
               const t = await comp('home-recording');
               const takeNow = () => page.evaluate(() => ['listen', 'paused', 'command'].includes(document.documentElement.dataset.aadVoice || ''));
               t.arrows = await page.evaluate(() => { const f = [...document.querySelectorAll('.win .dchats .pane-main .ch-compose')].find(x => x.getClientRects().length); return [...f.querySelectorAll('.ch-mic, .ch-send')].filter(n => getComputedStyle(n).display !== 'none' && (n.classList.contains('ch-send') || /M12 19V5/.test(getComputedStyle(n, '::before').maskImage || getComputedStyle(n, '::before').webkitMaskImage || ''))).length; });
