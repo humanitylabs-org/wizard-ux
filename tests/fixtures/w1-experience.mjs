@@ -8,7 +8,8 @@ import vm from 'node:vm';
 const read = p => readFileSync(new URL('../../' + p, import.meta.url), 'utf8');
 
 // mix: the device's own switches; preset: an author's published set the device wears (tweaks/<who>/profile.json).
-export function freshDevice({ channel = 'latest', mix = null, preset = null, shell = 'phone' } = {}) {
+// files: web/-relative paths served instead of the shipped file (a fixture catalog, manifest or profile).
+export function freshDevice({ channel = 'latest', mix = null, preset = null, shell = 'phone', files = {} } = {}) {
   const storage = new Map([['wos.skin', 'obsidian']]);
   if (mix || preset) storage.set('wos.skin-tweaks.v1', JSON.stringify({ version: 1, off: {}, preset: preset || 'none', mix: mix || {}, miguelLayoutMoved: true }));
   if (channel) storage.set('wos.channel.v1', channel);
@@ -19,7 +20,8 @@ export function freshDevice({ channel = 'latest', mix = null, preset = null, she
   vm.runInNewContext(read('web/core/experience.js'), { window, setTimeout, clearTimeout, Event, CustomEvent: class extends Event { constructor(t, o) { super(t); this.detail = o?.detail; } }, URL, AbortSignal,
     document: { baseURI: 'https://wizard.test/wizard-os-home/', addEventListener() {}, documentElement: { dataset: { shell } } },
     localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) },
-    fetch: async url => ({ ok: true, json: async () => JSON.parse(read('web/' + new URL(url).pathname.split('/wizard-os-home/')[1])) }) });
+    fetch: async url => { const p = new URL(url).pathname.split('/wizard-os-home/')[1];
+      return { ok: true, json: async () => Object.hasOwn(files, p) ? structuredClone(files[p]) : JSON.parse(read('web/' + p)) }; } });
   const E = window.WosExperience;
   return {
     E, storage, active: () => [...active],
