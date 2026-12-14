@@ -29,7 +29,13 @@ export function voicePart({ aadVars, api, appName, chrome, closeFly, closeMenu, 
   /* ---------- voice: the orb (click talks, hold commands, drag up = Home) ---------- */
   const MODES = ['idle', 'listen', 'command', 'think', 'paused', 'done', 'agent', 'typing'];
   let eng = null;
-  api.orb.ready().then(ok => { if (!ok || !scene.isConnected) return; eng = api.orb.create(cv, fb, { R: .64 }); eng?.setRestingMotion?.(false); mode(api.voice.state()); });
+  /* wizard-ux issue 2938 (switch wizard/desktop-fixed-orb, off by default): one fixed orb below the app, a calm one at rest
+   * (no white shine, core or sparkles), and the composer keeps its own flat Record mic; desktop-fixed-orb/tweak.css draws it */
+  const fixedOrb = () => { try { return String(root.dataset.tweaks || '').split(' ').includes('wizard/desktop-fixed-orb'); } catch (_) { return false; } };
+  api.orb.ready().then(ok => { if (!ok || !scene.isConnected) return; eng = api.orb.create(cv, fb, { R: .64, calm: fixedOrb() }); eng?.setRestingMotion?.(false); mode(api.voice.state()); });
+  // (the switch flipped: desktop.js's data-tweaks watcher calls this)
+  let fixedWas = fixedOrb();
+  function fixedCheck() { const on = fixedOrb(); if (on === fixedWas) return; fixedWas = on; eng?.setCalm?.(on); placeOrb(true); }
   function mode(v) {
     const m = !v || v.state === 'idle' ? (v?.command ? 'command' : 'idle') : v.command ? 'command' : MODES.includes(v.state) ? v.state : 'listen';
     orbBox.dataset.mode = m; eng?.setMode?.(m);
@@ -84,6 +90,15 @@ export function voicePart({ aadVars, api, appName, chrome, closeFly, closeMenu, 
   const tabbed = n => { try { return n.matches(':focus-visible'); } catch (_) { return false; } };
   api.listen(orbBtn, 'keydown', e => { if (e.key === 'Enter' || (e.key === ' ' && tabbed(orbBtn))) { e.preventDefault(); if (!e.repeat) talkFromOrb(); } });
   api.listen(orbBtn, 'contextmenu', e => e.preventDefault());
+  /* issue 2938 (switch on): the main composer's own mic stands in for the orb that sat in its slot and does exactly what
+   * a click on that orb did (talkFromOrb: a reply to the thread, a new voice chat on Home, again = send the take); its
+   * look follows the take (tweak.css, html[data-aad-voice]) */
+  api.listen(doc, 'click', e => {
+    if (!fixedWas) return;
+    const b = e.target?.closest?.('.ch-mic'), c = b && homeComposer();
+    if (!c || !c.contains(b)) return;
+    e.preventDefault(); e.stopPropagation(); talkFromOrb();
+  }, true);
   /* the composer (round 6, Miguel: the orb replaces the microphone): the orb sits INSIDE it, in the slot where the mic
    * was (desktop.css: the grid's 'orb' column, right, before the round Send that shows with words); off a chat, back to
    * its own spot at the bottom centre of the main area (or the end of an app's bottom row: skin-host via chrome) */
@@ -93,6 +108,8 @@ export function voicePart({ aadVars, api, appName, chrome, closeFly, closeMenu, 
   }
   function orbSlot() {
     if (one()) return null;   // (the narrower window's app bar holds the orb at its centre, for Chats too)
+    // (issue 2938, switch on: an app beside the chat keeps the orb at its own spot, centred below that app)
+    if (fixedWas && root.hasAttribute('data-aad-split')) return null;
     const c = orbComposer();
     const row = c?.querySelector('.ch-row2');
     return row ? gridSlot(row, 3) : null;
@@ -101,7 +118,14 @@ export function voicePart({ aadVars, api, appName, chrome, closeFly, closeMenu, 
   // while the slot can stay put; a same-slot call would keep a move measured mid-slide)
   // (round 11, Miguel: panels must open smoothly): only when the slot or the orb's own spot really moved. Every call
   // used to clear and re-set the orb's variables on <html>, a whole-page style recalc twice a call, ~20 calls an open.
+  // (issue 2938, switch on: the composer in front with no app beside it: no orb at all, its own mic talks; tweak.css)
+  function composerFront() {
+    if (!fixedWas || one() || root.hasAttribute('data-aad-split')) return false;
+    const row = orbComposer()?.querySelector('.ch-row2');
+    return !!row && row.getClientRects().length > 0;
+  }
   function placeOrb(force = false) {
+    const rest = composerFront(); if (root.hasAttribute('data-aad-orb-off') !== rest) root.toggleAttribute('data-aad-orb-off', rest);
     if (!force && Date.now() < aadVars.glideUntil) return;   // (mid-glide the boxes are moving: the settle places it)
     const s = orbSlot(), h = chrome.orbHome?.() || null;
     if (!force && orbAt.done && near(s, orbAt.slot) && near(h, orbAt.home)) return;
@@ -144,5 +168,5 @@ export function voicePart({ aadVars, api, appName, chrome, closeFly, closeMenu, 
     const L = appLayers(desks(), aadVars.pins, { main: mainChats()?.desk ?? null, lit, manual: aadVars.manual, names: Object.fromEntries(aadVars.pins.map(id => [id, pinApps().find(a => a.id === id)?.name || appName(id) || id])), chats: CHATS });
     return { pinned: L.pinned, others: L.open };
   }
-  return { behindThread, chatsEl, mainChats, offRws, placeOrb, ro, syncOrb, talkFromOrb, vtTabs, wsps };
+  return { behindThread, chatsEl, fixedCheck, mainChats, offRws, placeOrb, ro, syncOrb, talkFromOrb, vtTabs, wsps };
 }

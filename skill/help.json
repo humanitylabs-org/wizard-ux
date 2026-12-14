@@ -461,6 +461,10 @@
       "help": "Any width.",
       "where": "Settings › Appearance › Bottom app bar on desktop"
     },
+    "wizard/desktop-fixed-orb": {
+      "help": "Orb below app.",
+      "where": "Settings › Try new features › Fixed desktop orb"
+    },
     "wizard/two-sidebars": {
       "help": "Wide.",
       "where": "Settings › Appearance › Desktop"

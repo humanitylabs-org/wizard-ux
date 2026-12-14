@@ -70,8 +70,47 @@ export function columnPart({ api, desks, doc, el, feedBox, icon, shade, side, to
     if (a && S) micG.dataset.orbApp = a.id; else delete micG.dataset.orbApp;
     if (html === orbIdentityHtml) return;
     orbIdentityHtml = html; micG.innerHTML = html;
-    if (a && S) { S.orb(micG); for (const glyph of micG.children) { glyph.style.width = '40%'; glyph.style.height = '40%'; } }
+    if (a && S) { S.orb(micG); for (const glyph of micG.children) { glyph.style.width = '40%'; glyph.style.height = '40%'; } fitOrbGlyph(); }
   }
+  /* wizard-ux issue 2938 (switch wizard/desktop-fixed-orb): the app's white glyph sized by its painted ink, not its box,
+   * so every app's mark is the same 49% of the orb's painted body (the sphere: .64 of the shader canvas, 176% of the
+   * orb; the picture fallback's sphere fills 92%), its ink centred. tweak.css reads --fo-size / --fo-x / --fo-y. */
+  const inks = new Map();
+  function inkOf(src) {
+    if (!inks.has(src)) inks.set(src, new Promise(done => {
+      const im = new Image();
+      im.onload = () => {
+        try {
+          const N = 192, c = doc.createElement('canvas'); c.width = c.height = N;
+          const g = c.getContext('2d', { willReadFrequently: true }), iw = im.naturalWidth || N, ih = im.naturalHeight || N, k = Math.min(N / iw, N / ih);
+          g.drawImage(im, (N - iw * k) / 2, (N - ih * k) / 2, iw * k, ih * k);
+          const d = g.getImageData(0, 0, N, N).data; let x0 = N, y0 = N, x1 = -1, y1 = -1;
+          for (let i = 3; i < d.length; i += 4) if (d[i] > 127) { const p = (i - 3) / 4, x = p % N, y = (p - x) / N; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+          done(x1 < 0 ? null : { x: x0 / N, y: y0 / N, w: (x1 - x0 + 1) / N, h: (y1 - y0 + 1) / N });
+        } catch (_) { done(null); }
+      };
+      im.onerror = () => done(null); im.src = src;
+    }));
+    return inks.get(src);
+  }
+  const fixedOn = () => String(doc.documentElement.dataset.tweaks || '').split(' ').includes('wizard/desktop-fixed-orb');
+  function fitOrbGlyph() {
+    if (!fixedOn()) return;
+    for (const glyph of micG.querySelectorAll('[data-orb-glyph]')) {
+      const v = glyph.tagName === 'IMG' ? '' : String(doc.defaultView.getComputedStyle(glyph).getPropertyValue('--sg') || '').trim();
+      const raw = glyph.tagName === 'IMG' ? glyph.getAttribute('src') : v.startsWith('url(') && v.endsWith(')') ? v.slice(4, -1).trim().replace(/^['"]|['"]$/g, '') : '';
+      if (!raw) continue;
+      inkOf(raw).then(ink => {
+        if (!ink || !glyph.isConnected) return;
+        const body = fb.hidden ? .64 * 1.76 : .92, size = .49 * body / Math.max(ink.w, ink.h);
+        glyph.style.setProperty('--fo-size', (size * 100).toFixed(2) + '%');
+        glyph.style.setProperty('--fo-x', ((.5 - ink.x - ink.w / 2) * 100).toFixed(2) + '%');
+        glyph.style.setProperty('--fo-y', ((.5 - ink.y - ink.h / 2) * 100).toFixed(2) + '%');
+      });
+    }
+  }
+  // (a logo's white raster replaces its stand-in once decoded: fit that one too)
+  api.listen(micG, 'load', fitOrbGlyph, true);
   orbBox.append(cv, fb, micG, orbBtn);
 
 
@@ -90,5 +129,5 @@ export function columnPart({ api, desks, doc, el, feedBox, icon, shade, side, to
   const chrome = viewChrome(api, { openIds: () => desks().map(d => d.id), orb: orbSpot });
   const near = (a, b) => a === b || (!!a && !!b && Math.abs(a.x - b.x) < .5 && Math.abs(a.y - b.y) < .5 && Math.abs(a.d - b.d) < .5);
   const orbAt = { done: false, slot: null, home: null };   // where placeOrb last put the orb (round 11)
-  return { chrome, cv, fb, hBack, hMid, near, orbAt, orbBox, orbBtn, paintOrbIdentity, pLoad, pLoadT, scene, tidyBtn, tidyS, tidyW, toast, toastU, toastW, vChats, vChatsN, vOne, vtAll, vtFoot, vtList };
+  return { chrome, cv, fb, fitOrbGlyph, hBack, hMid, near, orbAt, orbBox, orbBtn, paintOrbIdentity, pLoad, pLoadT, scene, tidyBtn, tidyS, tidyW, toast, toastU, toastW, vChats, vChatsN, vOne, vtAll, vtFoot, vtList };
 }

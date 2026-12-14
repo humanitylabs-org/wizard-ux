@@ -119,6 +119,7 @@ void main(){
   // and of the white top-left shine (specular highlight) behind it, 29 Oct 2026.
   // Only the phone's main orb in James's five skins opts in; other skins/native orbs stay unchanged.
   function coreTarget() {
+    if (calmNow()) return 0;
     if (canvas.id !== 'orb' || !['nebula', 'grove', 'tide', 'ember', 'signal'].includes(document.documentElement.dataset.skin)) return 1;
     const icon = canvas.parentElement.querySelector('.orb-app');
     if (!icon || !icon.hasChildNodes()) return 1;
@@ -128,6 +129,7 @@ void main(){
   // Phone bar (wizard-ux issue 1533, on for everyone): the phone's own dock orb in James's five skins drops its
   // sparkles; the swirl stays. Every other orb (Everywhere, side button, other skins, desktop) keeps them (sparkle 1).
   function sparkleTarget() {
+    if (calmNow()) return 0;
     if (canvas.id !== 'orb') return 1;
     try {
       const d = document.documentElement.dataset || {};
@@ -135,6 +137,11 @@ void main(){
       return canvas.closest?.('#dock') ? 0 : 1;
     } catch (_) { return 1; }
   }
+  /* A calm orb (opts.calm / setCalm, wizard-ux issue 2938: the desktop orb behind wizard/desktop-fixed-orb): at rest no
+   * white top-left shine (spec + arc), no white core (c0) and no sparkles; the swirl and the soft aura stay, and a take
+   * (any LIVE mode) shows the full orb as before. */
+  let calm = !!opts.calm;
+  const calmNow = () => calm && !LIVE[mode];
   let coreMultiplier = 1;
   const t0 = performance.now();
   let last = t0, phase = 0;
@@ -280,6 +287,7 @@ void main(){
     },
     get mode() { return mode; },
     setRestingMotion(on) { restingMotion = !!on; wake(); },
+    setCalm(on) { calm = !!on; wake(); },
     setLevel(v) { const l = Math.max(0, Math.min(1, v)); if (l !== level) { level = l; if (!raf) schedule(performance.now()); } },
     press(on) { pressT = on ? 1 : 0; wake(); },
     /** Native hosts call sleep(true) when the orb's window is off screen or the display is off. */
