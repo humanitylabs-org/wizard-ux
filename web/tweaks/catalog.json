@@ -28,7 +28,8 @@
     "wizard/sent-running-count",
     "wizard/first-time-tips",
     "wizard/devices-page",
-    "wizard/rail-settings-gear"
+    "wizard/rail-settings-gear",
+    "wizard/unread-inbox-count"
   ],
   "defaults": [],
   "promotedDefaults": [],

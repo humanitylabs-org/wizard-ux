@@ -183,6 +183,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Devices page in Settings**: Paired phones.
 - **First-time tips**: Once-only tips.
 - **Ignored offers stop asking**: Ignored offers lapse.
+- **Inbox counts unread chats**: Unread only.
 - **Install button on apps your agent builds**: Install on build replies.
 - **Notifications like a Mac**: macOS cards top right; iOS banners.
 - **Sent's running count**: Running chats.
@@ -285,7 +286,7 @@ No longer switches (owners and old chats may still name them):
 - **Reply buttons**: on for all: a tap answers.
 - **Five-choice first chat**: on for all: a first chat opens with five choices to tap.
 - **Backup health in Resources**: on for all: Home › Resources › Health.
-- **Ask before sharing feature counts**: on for all: Share feature counts stays off until you tap Share on a prompt naming what is sent.
+- **Ask before sharing feature counts**: on for all: Share feature counts waits for your Share tap.
 - **Add an app: search the App Store too**: on for all: typing in Add an app on the AI apps desktop also lists App Store apps you lack.
 - **Result reader**: on for all: a private model files how each finished background task ended in the inbox.
 - **Install sheet recommends private AI**: on for all: installing a personal-data app with no private agent recommends private AI.

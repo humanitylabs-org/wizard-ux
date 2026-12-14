@@ -35,6 +35,10 @@ window.WizCore.chatsParts.ready = function ({ actNeeds, actUnread, CH, chanAt, e
   // Pin to top (issue 1887): a read thread that is in Inbox only because it is pinned is not counted (`counted`).
   function activityReady(live) {
     const g = activityReadyGroups(live); if (!g) return null;
+    // Unread chats count (humanitylabs-org/wizard-ux#2895, switch wizard/unread-inbox-count, off by default): the one
+    // number is the distinct Inbox chats that are unread (Chats' own unread rule: never a snoozed, working or read one,
+    // pinned or Needs you or not); waiting tasks and read rows stop counting. Chats alerts are added by the badge as before.
+    if (unreadCountOn()) return unreadInbox(live);
     // Attention triage (wizard-ux issue 2195): the badges count what the ranked Inbox holds (its threads plus the box's
     // ranked ones, less the quiet feed), so they agree with Inbox's own count.
     const T = window.WizCore.attentionTriage, L = live || LIVE;
@@ -46,6 +50,13 @@ window.WizCore.chatsParts.ready = function ({ actNeeds, actUnread, CH, chanAt, e
     }
     return (g.counted || g.ready).length + inboxExtra(live);
   }
+  const unreadCountOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/unread-inbox-count'); } catch (_) { return false; } };
+  function unreadInbox(live) {
+    const L = live || LIVE; let n = 0;
+    for (const id of inboxIds(L)) { const s = L?.session?.(id); if (s && !s.hidden && !s.archived && actUnread(s)) n++; }
+    return n;
+  }
+  window.WizCore.unreadInboxOn = unreadCountOn;
   function activityReadyRows(live) { return activityReadyGroups(live)?.ready || null; }
   function activityReadyGroups(live) {
     const L = live || LIVE, M = window.WizChatsListModel;

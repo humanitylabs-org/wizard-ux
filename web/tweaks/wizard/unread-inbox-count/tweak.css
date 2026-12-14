@@ -1,0 +1,6 @@
+/* Inbox counts unread chats (humanitylabs-org/wizard-ux#2895): a chat row's title is bold only while the chat is unread
+ * (core/chats-inboxrows.js adds ch-ib-u), so a read chat that still needs you keeps its orange dot without the bold. */
+html[data-tweaks~="wizard/unread-inbox-count"]:root .ch-list .ch-ib-row[data-chopen].needs:not(.ch-ib-u) .ch-ib-t,
+html[data-tweaks~="wizard/unread-inbox-count"]:root .ch-list .ch-ib-wrap.ch-ib-slim .ch-ib-row[data-chopen].needs:not(.ch-ib-u) .ch-ib-t { font-weight: 500; }
+html[data-tweaks~="wizard/unread-inbox-count"]:root .ch-list .ch-ib-row[data-chopen].ch-ib-u .ch-ib-t { font-weight: 700; }
+html[data-tweaks~="wizard/unread-inbox-count"]:root .ch-list .ch-ib-wrap.ch-ib-slim .ch-ib-row[data-chopen].ch-ib-u .ch-ib-t { font-weight: 650; }
