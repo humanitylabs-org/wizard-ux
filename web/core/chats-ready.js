@@ -32,7 +32,6 @@ window.WizCore.chatsParts.ready = function ({ actNeeds, actUnread, CH, chanAt, e
    * same rows and rule activityBody draws for the main list (needs you OR unread, never snoozed), so the badges can never
    * disagree with the list. Notifications set to Chats are added by the badge itself (WosBell.unreadCount). Null with
    * Channels off: the badges keep their unread tally there. */
-  // Pin to top (issue 1887): a read thread that is in Inbox only because it is pinned is not counted (`counted`).
   function activityReady(live) {
     const g = activityReadyGroups(live); if (!g) return null;
     // Unread chats count (humanitylabs-org/wizard-ux#2895, on for everyone): the one number is the distinct Inbox
@@ -118,11 +117,6 @@ window.WizCore.chatsParts.ready = function ({ actNeeds, actUnread, CH, chanAt, e
       for (const id of ranked) { const s = L?.session?.(id); if (s && !s.archived && !s.hidden) out.add(id); }
     }
     return out;
-  }
-  // The waiting background tasks the Inbox shows as rows of their own (issue 1779): they count as well.
-  function inboxExtra(live) {
-    const ib = window.WizCore.inboxRowsFacts?.(), L = live || LIVE; if (!ib?.extra || !L?.ok) return 0;
-    try { return ib.extra((L.sessionsFor ? L.sessionsFor('') : L.unified()).filter(s => !s.hidden)); } catch (_) { return 0; }
   }
   /* Home's "N need you" and its Needs you · Unread card (wizard-ux issue 1517): with Channels on, the same split as
    * Activity's Ready (amber = actNeeds, the rest green), so an amber thread already opened still counts as needing you.
