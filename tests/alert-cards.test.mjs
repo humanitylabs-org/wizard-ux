@@ -194,19 +194,11 @@ for (const kind of ['main', 'host-profile', 'container', 'restricted']) test(`is
   else assert.equal(n, null, `${kind}: no alert thread, so no deck`);
 });
 
-test('issue 2925: with wizard/alert-card-row on, the main button carries the Wizard hat; off, the buttons are unchanged', () => {
-  const run = tweaks => {
-    const doc = tweaks === null ? {} : { document: { documentElement: { dataset: { tweaks } } } };
-    const x = runRecording(`${deckCode}\nthis.f = { noteTactsHtml };`, { ...scope(FIVE), ...doc }).f;
-    return x.noteTactsHtml(nv(FIVE[0], ['app', 'resolve', 'snooze', 'done']));
-  };
-  const off = run(null), offTweaks = run('wizard/alert-labels'), on = run('wizard/alert-labels wizard/alert-card-row');
-  assert.equal(offTweaks, off, 'other switches on: the same buttons');
-  assert.match(off, /class="ch-acard-b is-pri" data-chact="resolve"[^>]*><svg viewBox/, 'off: the sparkles');
-  assert.ok(!off.includes('sg-hat'), 'off: no hat');
-  assert.match(on, /class="ch-acard-b is-pri" data-chact="resolve"[^>]*><i class="sgi sg-hat" aria-hidden="true"><\/i><span>Have Oscar handle it<\/span>/, 'on: the hat, same label');
-  assert.equal(on.replace('<i class="sgi sg-hat" aria-hidden="true"></i>', ''), off.replace(/(data-chact="resolve"[^>]*>)<svg.*?<\/svg>/, '$1'), 'on: only the main icon changes');
+test('issue 2925: the main button carries the Wizard hat, same label, same order (on for everyone)', () => {
+  const x = runRecording(`${deckCode}\nthis.f = { noteTactsHtml };`, scope(FIVE)).f;
+  const html = x.noteTactsHtml(nv(FIVE[0], ['app', 'resolve', 'snooze', 'done']));
+  assert.match(html, /class="ch-acard-b is-pri" data-chact="resolve"[^>]*><i class="sgi sg-hat" aria-hidden="true"><\/i><span>Have Oscar handle it<\/span>/, 'the hat, same label');
+  assert.doesNotMatch(html, /data-chact="resolve"[^>]*><svg/, 'no sparkles on the main button');
   const order = html => [...html.matchAll(/data-chact="(\w+)"/g)].map(m => m[1]).join(',');
-  assert.equal(order(on), 'app,resolve,snooze,done'.replace('app,resolve', 'resolve,app'), 'same buttons in the same order (focus order kept)');
-  assert.equal(order(on), order(off));
+  assert.equal(order(html), 'resolve,app,snooze,done', 'same buttons in the same order (focus order kept)');
 });

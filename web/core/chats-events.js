@@ -25,11 +25,6 @@ window.WizCore.chatsParts.events = function ({ attOf, ch, CH, deferredOf, H, hol
     let wasOnce = onceOn();
     new MutationObserver(() => { const on = onceOn(); if (on === wasOnce) return; wasOnce = on; for (const id of Object.keys(CH)) if (W[id] && !W[id].thread) renderChats(W[id]); })
       .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
-    // Alert cards in one action row (wizard-ux issue 2925, switch wizard/alert-card-row): an open alert redraws its hat.
-    const acrOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/alert-card-row'); } catch (_) { return false; } };
-    let wasAcr = acrOn();
-    new MutationObserver(() => { const on = acrOn(); if (on === wasAcr) return; wasAcr = on; for (const id of Object.keys(CH)) if (W[id]?.thread === '__new__') renderChats(W[id]); })
-      .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
     // Search behind a small icon (wizard-os issue 1113, switch wizard/search-icon): every list hides or shows its search
     // row at once.
     const spOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/search-icon'); } catch (_) { return false; } };

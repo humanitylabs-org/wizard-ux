@@ -421,10 +421,6 @@
       "help": "Labels alerts.",
       "where": "Settings › Try new features › Alerts look like alerts"
     },
-    "wizard/alert-card-row": {
-      "help": "Alert buttons in one row.",
-      "where": "Settings › Try new features › Alert cards in one row"
-    },
     "wizard/working-in-inbox": {
       "help": "At its bottom.",
       "where": "Settings › Try new features › Working chats in Inbox"
@@ -671,6 +667,7 @@
     "Why would I want private AI?": "Claude and ChatGPT keep what you send on their servers; private AI runs in sealed hardware (Tinfoil) that nobody else, not even us, can see into. Settings › Privacy › Why it matters."
   },
   "retired": {
+    "Alert cards in one row": "on for all.",
     "Approved phone navigation": "on for all.",
     "Rail Settings gear": "on for all.",
     "Cool glowing tag icons in AI chats": "on for all.",
