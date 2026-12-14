@@ -39,7 +39,7 @@ export function homePart({ aadVars, api, appName, cancelBtn, closeMenu, closeWs,
 
   /* ---------- an app's icon: its logo, else its sigil in its colour (the sheet's own tile) ---------- */
   const metaOf = id => api.apps.list().find(a => a.id === id) || { id, name: appName(id) || id };
-  // (`mask`: a glyph drawn from a bar shape instead of the app's own, no logo over it: core/phone-bar.js navMask, #2936)
+  // (`mask`: a glyph drawn from a bar shape instead of the app's own, no logo over it: core/phone-bar.js navMask, wizard-ux issue 2936)
   function appTile(id, cls = 'aad-tile', mask = '') {
     const a = metaOf(id), t = el('span', cls, { 'aria-hidden': 'true' });
     t.style.setProperty('--c', colourOf(a));
