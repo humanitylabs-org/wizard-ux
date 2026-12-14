@@ -73,7 +73,7 @@ test('every untagged row gets a subject avatar, same mapping as TG style, the wa
     assert.match(emo[id].inner, /data-icon="wand"/, id + ': nothing matched, the wand');
     assert.equal(emo[id].cls, 'ch-ib-subj', id + ': the subject disc, not the agent icon');
   }
-  assert.match(emo.tagged.inner, /data-icon="folder"/, 'a chat with its own tag emoji and no icon gets the folder outline (issue 2515)');
+  assert.match(emo.tagged.inner, /data-icon="footprints"/, 'a chat with its own tag emoji now has a wider symbol match too (issue 2852: 🏃 is a footprints outline)');
   assert.ok(new Set(Object.values(emo).filter(x => x.cls === 'ch-ib-subj').map(x => x.attrs)).size >= 4, 'not one colour for all');
   assert.doesNotMatch(Object.values(r).join(''), /ag-sig/, 'no agent icon left on any thread row');
 });

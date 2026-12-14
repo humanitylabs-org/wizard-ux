@@ -82,7 +82,7 @@ test('every row circle is a WizardOS outline (stroke 1.6, nothing filled), never
   assert.match(avOf(r.plain.body).inner, /data-icon="heart"/, 'a topic match still picks its icon');
   assert.match(avOf(r.lead.body).inner, /data-icon="wand"/, 'a title emoji the set has no drawing for: the wand, never the emoji');
   assert.match(avOf(r.launch.body).inner, /data-icon="rocket"/);
-  assert.match(avOf(r.idea.body).inner, /data-icon="folder"/, 'a tag with an unknown emoji keeps the tag folder outline');
+  assert.match(avOf(r.idea.body).inner, /data-icon="lightbulb"/, 'issue 2852: the tag\'s own word now gives it a symbol instead of the folder');
   assert.match(avOf(r.launch.body).inner, /data-icon="rocket"/, 'a tag picture from the same set');
   assert.match(avOf(r.n1.body).inner, /data-icon="bell"/, 'an agent alert: the bell');
   assert.match(avOf(r.n2.body).inner, /data-icon="calendar"/, 'an app alert: an outline for the app, not its sigil');
