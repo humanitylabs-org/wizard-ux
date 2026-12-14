@@ -17,13 +17,13 @@ function device() {
   const store = new Map();
   return {
     store,
-    load({ previews = {}, status = () => 200, hidden = false } = {}) {
+    load({ previews = {}, status = () => 200, hidden = false, rail = null, bar = false, apps = {} } = {}) {
       const routed = [], probes = [], listeners = [];
-      const win = { WizCore: { appPreviews: () => previews, appMetadata: () => null, refreshPreviews: async () => {}, refreshApps: async () => {},
+      const win = { WosAppRail: rail, WizCore: { apps: () => ({ APP: apps }), appPreviews: () => previews, appMetadata: () => null, refreshPreviews: async () => {}, refreshApps: async () => {},
         deeplink: { route: u => routed.push(u) } } };
       const storeInstall = { ownerRequest: async () => ({ ok: true, status: 200, json: async () => ({ ok: true }) }), followInstall: async () => {} };
       const ctx = { window: win, CSS: { escape: s => s }, URL, Map, Set, Date, Promise, console, String, Number,
-        document: { hidden, addEventListener: (type, fn) => listeners.push(fn), querySelectorAll: () => [] },
+        document: { hidden, documentElement: { dataset: bar ? { aadTabs: 'bar' } : {} }, addEventListener: (type, fn) => listeners.push(fn), querySelectorAll: () => [] },
         localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) },
         location: { href: 'https://wizard.example/', pathname: '/' },
         esc: s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'),
@@ -178,4 +178,71 @@ for (const [kind, agent] of Object.entries(KINDS)) test(`main versus routed: a $
   stopped.click(own + '\ngalactic-calculator'); await settle();
   assert.deepEqual(stopped.routed, [], `${kind}: Open on 403 routes nothing`);
   assert.match(stopped.P.pvBar(own), /This app can’t open in this window yet\.<\/em><\/span><button type="button" data-pv-retry=/, `${kind}: plain reason with Try again`);
+});
+
+// wizard-ux#2906 (James, 11 Dec 2026: "preview should open split screen ... reuse that functionality"): on the wide AI
+// apps desktop the preview goes on the right of the split view (WosAppRail.openSplit), AI Chats staying on the left;
+// already a side of the split it is only reloaded; the narrower window's app bar, the phone and Desks open it as before.
+function fakeRail(state) {
+  const r = { calls: [], get state() { return state; }, openSplit: id => { r.calls.push(id); state = { ...state, split: true, left: 'wizard', right: id }; return true; } };
+  return r;
+}
+const calc = { 'galactic-calculator': { id: 'galactic-calculator', name: 'Galactic Calculator' } };
+test('wide AI apps desktop: the automatic open and Open put the preview on the right of the split, the chat on the left', async () => {
+  const d = device(), rail = fakeRail({ view: 'ai-apps', split: false, left: null, right: null });
+  const page = d.load({ status: () => 200, rail, apps: calc });
+  page.P.previewFor({ thread: 't1' }, turns);
+  await settle();
+  assert.deepEqual(rail.calls, ['galactic-calculator'], 'the automatic open uses the split view');
+  assert.deepEqual(page.routed, [], 'no plain open (it would replace the chat)');
+  page.click('t1\ngalactic-calculator');
+  await settle();
+  assert.deepEqual(rail.calls, ['galactic-calculator'], 'Open while it is the right side: nothing moves (only the reload)');
+  assert.deepEqual(page.routed, []);
+});
+test('wide AI apps desktop: Open with another app on the right puts the preview there', async () => {
+  const d = device(); d.store.set(MARK, '1');
+  const rail = fakeRail({ view: 'ai-apps', split: true, left: 'wizard', right: 'notes' });
+  const page = d.load({ previews: running, status: () => 200, rail, apps: calc });
+  page.P.previewFor({ thread: 't1' }, turns);
+  await settle();
+  assert.deepEqual(rail.calls, [], 'opened once already: no automatic open');
+  page.click('t1\ngalactic-calculator');
+  await settle();
+  assert.deepEqual(rail.calls, ['galactic-calculator']);
+  assert.deepEqual(page.routed, []);
+});
+test('narrow window (app bar), phone or an app the registry does not know: opens as before', async () => {
+  for (const opts of [{ bar: true, apps: calc }, { rail: null, apps: calc }, { apps: {} }]) {
+    const d = device(), rail = fakeRail({ view: 'ai-apps', split: false, left: null, right: null });
+    const page = d.load({ status: () => 200, rail: 'rail' in opts ? opts.rail : rail, bar: !!opts.bar, apps: opts.apps });
+    page.P.previewFor({ thread: 't1' }, turns);
+    await settle();
+    assert.deepEqual(rail.calls, [], JSON.stringify(opts) + ': no split');
+    assert.deepEqual(page.routed, ['/?open=galactic-calculator'], JSON.stringify(opts) + ': the plain open');
+  }
+});
+// Agent chat parity for the split (wizard-ux#2906): a host-profile, container or restricted agent's chat puts its own
+// preview on the right of the split exactly like the main agent's (automatic open and Open), leaving the chat itself
+// untouched on the left; another kind's preview of a same-id chat is never put there from this chat.
+for (const [kind, agent] of Object.entries(KINDS)) test(`main versus routed: a ${kind} chat opens its preview in the split, its chat staying on the left`, async () => {
+  const d = device(), w = { thread: 'sid', agent }, own = agent ? `${agent}:sid` : 'sid';
+  const mine = { 'galactic-calculator': { session: own, sha256: SHA } };
+  const rail = fakeRail({ view: 'ai-apps', split: false, left: null, right: null });
+  const auto = d.load({ previews: mine, status: () => 200, rail, apps: calc });
+  auto.P.previewFor(w, turns, agent); await settle();
+  assert.deepEqual(rail.calls, ['galactic-calculator'], `${kind}: the automatic open uses the split`);
+  assert.deepEqual(auto.routed, [], `${kind}: no plain open replacing the chat`);
+  const rail2 = fakeRail({ view: 'ai-apps', split: true, left: 'wizard', right: 'notes' });
+  const open = d.load({ previews: mine, status: () => 200, rail: rail2, apps: calc });
+  open.P.previewFor(w, turns, agent); await settle();
+  open.click(own + '\ngalactic-calculator'); await settle();
+  assert.deepEqual(rail2.calls, ['galactic-calculator'], `${kind}: Open puts it on the right`);
+  assert.deepEqual(open.routed, []);
+  for (const [okind, oagent] of Object.entries(KINDS)) if (okind !== kind) {
+    const rail3 = fakeRail({ view: 'ai-apps', split: false, left: null, right: null });
+    const other = d.load({ previews: { 'galactic-calculator': { session: oagent ? `${oagent}:sid` : 'sid', sha256: SHA } }, status: () => 200, rail: rail3, apps: calc });
+    other.P.previewFor(w, turns, agent); await settle();
+    assert.deepEqual([rail3.calls, other.routed], [[], []], `${kind}: ${okind}'s preview is not put beside this chat`);
+  }
 });
