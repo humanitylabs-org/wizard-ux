@@ -181,3 +181,56 @@ test('box adapter route: GET /wizard-os-home/store-data/wizard/v1/model-guidance
   assert.equal(ok.status, 200); assert.equal(ok.body.schema, 'wizard.model-guidance/1');
   assert.equal((await call('/wizard-os-home/store-data/wizard/v1/model-guidance?x=1')).status, 400);
 });
+
+// Codex P1 on PR 2917: the real chat-power picker path, main vs routed threads. The menu opens before the list has
+// arrived; once it arrives the open menu repaints with the lines, and picking a row routes exactly as before.
+function powered(kind, { on = true } = {}) {
+  const document = { documentElement: { dataset: { skin: 'nebula', tweaks: on ? ID : '' } }, addEventListener() {}, currentScript: { src: 'https://box.test/core/chat-models.js' } };
+  const agent = kind === 'main' ? null : { id: `ag-${kind}`, label: `Agent ${kind}`, kind, model: { provider: 'custom', default: 'claude-sonnet-5' } };
+  const AG = { ready: true, lock: () => '', isOther: id => !!agent && id === agent.id, get: id => (agent && id === agent.id ? agent : null),
+    others: () => (agent ? [agent] : []), isPrivate: () => false, modelName: (_a, m) => m,
+    modelOptions: a => [{ value: 'claude-sonnet-5', provider: 'custom', name: 'Sonnet', agent: a.id, isGlobalDefault: true }],
+    route: (a, want) => ({ model: want || 'claude-sonnet-5', provider: a.model.provider, agent: a.id }), allows: () => true };
+  const state = {}, w = { id: 'win', thread: '__new__', ...(agent ? { agent: agent.id } : {}) };
+  let html = '', release;
+  const arrived = new Promise(r => { release = r; });
+  const asked = [];
+  const el = { querySelectorAll: () => [], querySelector: () => null, insertAdjacentHTML: (_p, h) => { html = h; }, classList: { add() {}, remove() {} }, style: { setProperty() {}, removeProperty() {} } };
+  const fetch = async url => { asked.push(String(url)); await arrived; return { ok: true, json: async () => JSON.parse(JSON.stringify(LIST)) }; };
+  const ctx = { setTimeout, clearTimeout, console, URL, AbortSignal, AbortController, document, addEventListener() {}, localStorage: { getItem: () => null, setItem() {} },
+    fetch, WizCore: { esc: String, clip: String }, WizConfig: { agent: () => 'Wizard' },
+    WizLive: { session: () => null, agentOf: () => '' }, WosAgents: AG, Event: class {},
+    ResizeObserver: class { observe() {} disconnect() {} }, requestAnimationFrame: () => 0, cancelAnimationFrame() {} };
+  ctx.window = ctx; vm.createContext(ctx);
+  vm.runInContext(read('web/core/chat-models.js'), ctx);
+  const M = ctx.WosModels;
+  const payload = { provider: 'anthropic', model: 'claude-opus-5-5', providers: [{ slug: 'anthropic', authenticated: true, models: ['claude-opus-5-5', 'claude-sonnet-5'] }] };
+  M.providers = payload.providers; M.claudeAccounts = { accounts: [{ id: 'a1', status: 'ready' }] };
+  M.options = M.normalize(payload); M.ready = true; M.at = Date.now(); M.load = async () => M.options;
+  vm.runInContext(read('web/core/chat-power.js'), ctx);
+  const api = ctx.WosChatPower({ ch: () => state, CH: { win: state }, H: { win: () => w, root: () => el, overlay() {} },
+    owner: id => id, winAgent: win => win.agent || '', elOf: () => el, closeRowSheet() {}, vib() {}, toast() {}, renderThreadNow() {} });
+  const tap = sel => api.click({ target: { closest: s => (s === sel ? { dataset: { mpick: '0' } } : s === '.ch-mlabel' ? {} : null) } }, 'win');
+  return { M, state, agent, asked, html: () => html, arrive: () => release(), open: () => tap('[data-chmodel]'), pick: () => tap('[data-mpick]') };
+}
+const settle = () => new Promise(r => setTimeout(r, 0));
+for (const kind of ['main', 'host-profile', 'container', 'restricted']) {
+  test(`picker path, ${kind}: the open menu gains its lines when the list arrives, and the pick routes as before`, async () => {
+    const h = powered(kind);
+    h.open();
+    assert.doesNotMatch(h.html(), /mguide/, 'opened before the list arrived: names only');
+    h.arrive(); await settle(); await settle(); await settle();
+    const got = rows(h.html());
+    if (kind === 'main') assert.deepEqual(got, [['Opus', 'Recommended', line('claude:opus')], ['Sonnet', '', line('claude:sonnet')]]);
+    else assert.deepEqual(got, [['Sonnet', '', line('claude:sonnet')]]);
+    h.pick();
+    if (kind === 'main') assert.deepEqual({ ...h.state.newModel }, { model: 'claude-opus-5-5', provider: 'anthropic' });
+    else assert.deepEqual({ ...h.state.newModel }, { model: 'claude-sonnet-5', provider: 'custom', agent: h.agent.id });
+  });
+  test(`picker path, ${kind}, switch off: no list read, no lines`, async () => {
+    const h = powered(kind, { on: false });
+    h.open(); h.arrive(); await settle(); await settle();
+    assert.equal(h.asked.length, 0);
+    assert.doesNotMatch(h.html(), /mguide|mtag/);
+  });
+}

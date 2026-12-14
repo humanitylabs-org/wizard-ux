@@ -343,8 +343,12 @@
     // A model's guidance while the switch is on: its family's entry, else the private entry for a private route/agent.
     guideFor(o, priv = false) {
       if (!o || !M.guide || !guideOn()) return null;
-      const f = family(o.value, o.provider);
-      return (f && M.guide.get(f)) || (priv || o.private || isTinfoil(o.provider) ? M.guide.get('private') || null : null);
+      // A routed agent names its provider its own way (e.g. custom): the model id alone still tells its family.
+      const v = String(o.value || ''), c = claudeFamily(v);
+      const f = family(v, o.provider) || (c ? `claude:${c}` : gptFamily(v, 'openai-codex'));
+      // A private route or private agent reads as private first (its own tinfoil:* entry when the list has one).
+      if (priv || o.private || isTinfoil(o.provider)) return M.guide.get(tinfoilFamily(v)) || M.guide.get('private') || null;
+      return (f && M.guide.get(f)) || null;
     },
     load(force) {
       M.guideLoad();
