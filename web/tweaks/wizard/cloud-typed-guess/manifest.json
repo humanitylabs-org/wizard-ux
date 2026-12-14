@@ -1,0 +1,20 @@
+{
+  "id": "wizard/cloud-typed-guess",
+  "name": "Tinfoil sorts what you type",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "behind-the-scenes",
+  "issues": [
+    "humanitylabs-org/wizard-agent-service#949"
+  ],
+  "filed_by": "James",
+  "description": "Off (the default), a first message you type in a new chat is sorted by your own words only, on your box. On, it also goes to your fast router model (Tinfoil today), which guesses whether it is a background task.",
+  "cloud": {
+    "sends": "each first message you type in a new chat",
+    "to": "the fast router model set in settings (Tinfoil today)"
+  }
+}

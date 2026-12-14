@@ -1,0 +1,20 @@
+{
+  "id": "wizard/cloud-result-reader",
+  "name": "Tinfoil files finished background tasks",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "behind-the-scenes",
+  "issues": [
+    "humanitylabs-org/wizard-agent-service#949"
+  ],
+  "filed_by": "James",
+  "description": "Off (the default), a finished background task is filed in Inbox from its own status line, on your box. On, the end of each finished background task's reply (it can quote mail, notes or meetings) and its run facts go to your fast router model (Tinfoil today) so it can decide whether the task needs you, finished, or is only an update.",
+  "cloud": {
+    "sends": "the end of every finished background task reply (it can quote mail, notes or meetings) and its run facts",
+    "to": "the fast router model set in settings (Tinfoil today)"
+  }
+}

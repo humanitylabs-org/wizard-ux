@@ -1,0 +1,20 @@
+{
+  "id": "wizard/cloud-auto-tags",
+  "name": "Tinfoil tags chats its words can't",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "behind-the-scenes",
+  "issues": [
+    "humanitylabs-org/wizard-agent-service#949"
+  ],
+  "filed_by": "James",
+  "description": "Off (the default), chats are tagged into channels from their words on your box, and the ones left over wait for your agent. On, the title and first message of those left-over chats go to your fast router model (Tinfoil today) to pick their tag.",
+  "cloud": {
+    "sends": "the title and first message of chats it could not tag by their words alone",
+    "to": "the fast router model set in settings (Tinfoil today)"
+  }
+}
