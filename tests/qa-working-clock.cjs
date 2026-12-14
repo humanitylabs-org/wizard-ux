@@ -67,7 +67,6 @@ const ok = (c, n, d = '') => { if (c) { pass++; console.log('PASS', n); } else {
     const tweaks = await page.evaluate(() => document.documentElement.dataset.tweaks || '');
     ok(ON ? tweaks.split(' ').includes('wizard/working-clock') : !tweaks.includes('wizard/working-clock'), `switch ${ON ? 'on' : 'off'} on the page`, tweaks);
     // A held run (the fixture's "hold" scenario: a few steps, one sentence, then silence while the run stays open).
-    // A held run (the fixture's "hold" scenario: a few steps, one sentence, then silence while the run stays open).
     await page.fill('.ch-thread .ch-compose textarea', 'Please hold while you write the long copy');
     await page.locator('.ch-thread .ch-compose .ch-send').first().click();
     const label = () => page.evaluate(() => { const d = document.querySelector('.ch-thread details.steps.live'); const l = d?.querySelector('.wk-l'); return d ? { text: l?.textContent || d.querySelector('summary')?.textContent || '', stalled: d.classList.contains('stalled'), clockShown: !!l && l.scrollWidth <= l.clientWidth + 1 } : null; });
@@ -98,6 +97,12 @@ const ok = (c, n, d = '') => { if (c) { pass++; console.log('PASS', n); } else {
     if (ON) ok(!!stalled && stalled.stalled && /^No new output for 3m \d\ds · may be stuck$/.test(stalled.text), 'stall warning after 3 minutes with no output', stalled);
     else ok(!!stalled && !stalled.stalled && !/stuck/i.test(stalled.text), 'switch off: never a stall warning', stalled);
     await page.screenshot({ path: path.join(OUT, `working-${ON ? 'on' : 'off'}-stalled.png`) });
+    // Leaving and reopening the thread replays the run's stream from its start: that is not new output (switch on).
+    await page.evaluate(() => window.__wos.goDesk(1, true)); await page.clock.runFor(1500);
+    await page.evaluate(id => window.__wos.openWizardThread(id), thread); await page.clock.runFor(3000); await sleep(300);
+    const reopened = await label();
+    console.log('live row after reopening the thread:', JSON.stringify(reopened));
+    if (ON) ok(!!reopened && reopened.stalled && /^No new output for 3m \d\ds · may be stuck$/.test(reopened.text), 'reopening the thread keeps the stall warning', reopened);
     // New output (the agent starts its next step) clears the warning at the next transcript read.
     const pageNow = await page.evaluate(() => Date.now());
     fixture.fixture.messages.get(thread).push({ id: 'assistant-late-step', role: 'assistant', content: '', tool_calls: [{ call_id: 'late-step-1', function: { name: 'write_file', arguments: '{}' } }], created_at: new Date(pageNow).toISOString() });

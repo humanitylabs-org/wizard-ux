@@ -113,3 +113,36 @@ for (const kind of ['main', 'host-profile', 'container', 'restricted']) {
     assert.match(api.workHtml(state, { u: { at: Date.now() - 65000 }, notes: [], work: [] }, true, null), /<span class="wk-l">Working… 1m 0[45]s<\/span>/);
   });
 }
+
+// The run stream (web/live-streams.js) says when the run last put out something: a frame's own box time when it has
+// one, so opening (or reopening) a thread replays old frames without making a stuck run look busy again; an untimed
+// frame counts only once the opening replay is over.
+test('the run stream dates output by the frame, never by the replay that opens it', () => {
+  const streams = readFileSync(new URL('../web/live-streams.js', import.meta.url), 'utf8');
+  let now = T0;
+  const sources = [], seen = [];
+  class ES { constructor(u) { this.url = u; this.l = {}; sources.push(this); } addEventListener(n, f) { (this.l[n] ||= []).push(f); } close() {} }
+  class FakeDate extends Date { static now() { return now; } }
+  const window = { EventSource: ES, dispatchEvent() {}, addEventListener() {}, document: { addEventListener() {}, removeEventListener() {} } };
+  const ctx = { window, Date: FakeDate, document: { readyState: 'complete', hidden: false }, CustomEvent: class { constructor(t, o) { this.type = t; this.detail = o?.detail; } }, setTimeout: () => 0, clearTimeout() {}, requestAnimationFrame: fn => { fn(); return null; }, cancelAnimationFrame() {} };
+  vm.runInNewContext(streams, ctx);
+  const L = {};
+  window.WizCore.liveParts.streams({ AG: {}, iso: x => x, L, otherAgent: () => false, PEND: new Map(), PEND_MAX: 1, RELEASED: new Set(), req: async () => ({ json: async () => ({}) }), syncPending() {}, unPend() {} });
+  assert.ok(L.openRunStream('s1', null, 'run1', r => seen.push({ outputAt: r.outputAt, text: r.text })));
+  const fire = (type, d) => { for (const f of sources[0].l[type] || []) f({ type, data: JSON.stringify({ session_id: 's1', run_id: 'run1', ...d }) }); };
+  // Opening: Hermes replays the run so far; its frames carry their own times (minutes ago).
+  fire('message.delta', { delta: 'Old words. ', timestamp: (T0 - 300000) / 1000, seq: 1 });
+  fire('tool.started', { tool: 'terminal', timestamp: (T0 - 240000) / 1000, seq: 2 });
+  assert.equal(seen.at(-1).outputAt, T0 - 240000, 'the replay keeps its own (old) time');
+  // An untimed replay frame right after opening never counts as new output.
+  fire('message.delta', { delta: 'More. ', seq: 3 });
+  assert.equal(seen.at(-1).outputAt, T0 - 240000);
+  // Later live frames: a timed one uses its time (never ahead of this device's clock), an untimed one counts as now.
+  now = T0 + 5000; fire('message.delta', { delta: 'New. ', timestamp: (T0 + 4000) / 1000, seq: 4 });
+  assert.equal(seen.at(-1).outputAt, T0 + 4000);
+  now = T0 + 9000; fire('message.delta', { delta: 'Ahead. ', timestamp: (T0 + 60000) / 1000, seq: 5 });
+  assert.equal(seen.at(-1).outputAt, T0 + 9000);
+  now = T0 + 20000; fire('message.delta', { delta: 'Untimed. ', seq: 6 });
+  assert.equal(seen.at(-1).outputAt, T0 + 20000);
+  assert.equal(seen.at(-1).text, 'Old words. More. New. Ahead. Untimed. ', 'the answer text is unchanged by the dating');
+});
