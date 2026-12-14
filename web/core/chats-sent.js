@@ -302,12 +302,13 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   function stGroups(st) { return stGroupsAll(st).filter(g => !onbHeld(g)); }
   /* A Sent row is Working whenever its chat says Working (wizard-ux#2904; Robert, 14 Dec 2026: "The mark should appear as
    * soon as the conversation shows Working"). A send whose own row isn't here (a routed agent's row not loaded yet, or
-   * a chat still on its way to the box) reads what the open chat reads: the thread's row (core/chats.js rowOf falls
-   * back to LIVE.session) and this device's sends still being delivered (core/chats-threadpaint.js PEND_ON, before the
-   * box has its turn). A send that already reached the box is the box's to report. */
-  const ST_LIVE_SENDS = ['preparing', 'queued', 'sending'];
+   * a chat still on its way to the box) reads what the open chat reads (core/chats-threadpaint.js renderThread): the
+   * thread's row (core/chats.js rowOf falls back to LIVE.session) when there is one, else this device's sends for it
+   * from the tap until the box lists its run (the same PEND_ON states). */
+  const ST_LIVE_SENDS = ['preparing', 'queued', 'sending', 'sent'];
   function stLive(id) {
-    try { const s = LIVE.session?.(id); if (s && !s.archived && window.WizChatsListModel?.isListWorking?.(s)) return true; } catch (_) {}
+    let s = null; try { s = LIVE.session?.(id) || null; } catch (_) {}
+    if (s) return !s.archived && !!window.WizChatsListModel?.isListWorking?.(s);
     try { return (window.WosOutbox?.forThread?.(id, '') || []).some(it => ST_LIVE_SENDS.includes(it.state)); } catch (_) { return false; }
   }
   function stGroupsAll(st) {

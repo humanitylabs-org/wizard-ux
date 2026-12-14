@@ -328,9 +328,16 @@ test('issue 2904: a send whose own row is not loaded is Working in Sent while it
   assert.match(rowOf('garden@scout'), arc, 'the chat the owner sees for it runs: the arc beside its time');
   assert.match(rowOf('hedge'), arc, 'its send is still being delivered: the arc');
   assert.match(s.body(), /data-sec="sentWorking"[\s\S]*garden@scout[\s\S]*data-sec="sentProcessed"/, 'under Working, not Processed');
-  // The run ends and the send is delivered: no arc (the box's unknown is all that is left).
-  threads.find(x => x.id === 'garden').status = 'completed'; OUTBOX[0].state = 'sent';
+  // Delivered, the box hasn't listed its run yet: the chat still says Working (PEND_ON), so does Sent.
+  OUTBOX[0].state = 'sent';
+  assert.match(rowOf('hedge'), arc, 'delivered, run not listed yet: still the arc');
+  // The run ends: no arc. The box lists the hedge chat, done: its row answers, not the send left in the outbox.
+  threads.find(x => x.id === 'garden').status = 'completed';
+  threads.push({ id: 'hedge', title: 'Trim the hedge', status: 'completed', at: NOW - 0.011 * H, messageCount: 2, preview: 'Trimmed.', previewRole: 'assistant' });
   assert.doesNotMatch(rowOf('garden@scout'), arc);
+  assert.doesNotMatch(rowOf('hedge'), arc);
+  // A send that failed or is held is not Working.
+  threads.pop(); OUTBOX[0].state = 'failed';
   assert.doesNotMatch(rowOf('hedge'), arc);
   // An archived row never makes it Working.
   Object.assign(threads.find(x => x.id === 'garden'), { status: 'running', archived: true });
