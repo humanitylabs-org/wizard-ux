@@ -222,3 +222,27 @@ test('narrow window (app bar), phone or an app the registry does not know: opens
     assert.deepEqual(page.routed, ['/?open=galactic-calculator'], JSON.stringify(opts) + ': the plain open');
   }
 });
+// Agent chat parity for the split (wizard-ux#2906): a host-profile, container or restricted agent's chat puts its own
+// preview on the right of the split exactly like the main agent's (automatic open and Open), leaving the chat itself
+// untouched on the left; another kind's preview of a same-id chat is never put there from this chat.
+for (const [kind, agent] of Object.entries(KINDS)) test(`main versus routed: a ${kind} chat opens its preview in the split, its chat staying on the left`, async () => {
+  const d = device(), w = { thread: 'sid', agent }, own = agent ? `${agent}:sid` : 'sid';
+  const mine = { 'galactic-calculator': { session: own, sha256: SHA } };
+  const rail = fakeRail({ view: 'ai-apps', split: false, left: null, right: null });
+  const auto = d.load({ previews: mine, status: () => 200, rail, apps: calc });
+  auto.P.previewFor(w, turns, agent); await settle();
+  assert.deepEqual(rail.calls, ['galactic-calculator'], `${kind}: the automatic open uses the split`);
+  assert.deepEqual(auto.routed, [], `${kind}: no plain open replacing the chat`);
+  const rail2 = fakeRail({ view: 'ai-apps', split: true, left: 'wizard', right: 'notes' });
+  const open = d.load({ previews: mine, status: () => 200, rail: rail2, apps: calc });
+  open.P.previewFor(w, turns, agent); await settle();
+  open.click(own + '\ngalactic-calculator'); await settle();
+  assert.deepEqual(rail2.calls, ['galactic-calculator'], `${kind}: Open puts it on the right`);
+  assert.deepEqual(open.routed, []);
+  for (const [okind, oagent] of Object.entries(KINDS)) if (okind !== kind) {
+    const rail3 = fakeRail({ view: 'ai-apps', split: false, left: null, right: null });
+    const other = d.load({ previews: { 'galactic-calculator': { session: oagent ? `${oagent}:sid` : 'sid', sha256: SHA } }, status: () => 200, rail: rail3, apps: calc });
+    other.P.previewFor(w, turns, agent); await settle();
+    assert.deepEqual([rail3.calls, other.routed], [[], []], `${kind}: ${okind}'s preview is not put beside this chat`);
+  }
+});
