@@ -102,3 +102,47 @@ test('hover preview: same-origin without the boundary; an app page under the bou
     assert.match(f.getAttribute('allow'), /geolocation 'none'/);
   }
 });
+
+// Reply card at the top (wizard-ux issue 2927, switch wizard/reply-card-top): placed from its chat, preview skipped
+// when there is too little room; off, nothing is measured or set.
+function topDoc({ on, msgs, compose, inner = { w: 1440, h: 900 }, cardH = 107 }) {
+  const rect = r => ({ left: r.l, top: r.t, right: r.r, bottom: r.b, width: r.r - r.l, height: r.b - r.t });
+  const el = (r, extra = {}) => ({ isConnected: true, getClientRects: () => [1], getBoundingClientRect: () => rect(r), ...extra });
+  const comp = el(compose), thread = { querySelectorAll: s => s === '.ch-compose' ? [comp] : [] };
+  const m = el(msgs, { parentElement: thread });
+  const at = el({ l: 0, t: 0, r: inner.w, b: inner.h }, { querySelectorAll: s => s === '.ch-msgs' ? [m] : [] });
+  const props = {}, attrs = {};
+  const card = { tag: 'aside', style: { setProperty: (k, v) => { props[k] = v; }, removeProperty: k => { delete props[k]; } }, attrs, children: [],
+    toggleAttribute: (k, v) => { if (v) attrs[k] = ''; else delete attrs[k]; }, removeAttribute: k => { delete attrs[k]; }, hasAttribute: k => k in attrs, setAttribute(k, v) { attrs[k] = v; },
+    getBoundingClientRect: () => { const right = inner.w - parseFloat(props['--lpk-right'] || 16), top = parseFloat(props['--lpk-top'] || 378); return rect({ l: right - 248, t: top, r: right, b: top + cardH }); },
+    remove() {} };
+  card.box = { children: [], firstChild: null, appendChild(c) { this.children.push(c); this.firstChild = this.children[0]; } };
+  card.querySelector = s => s === '.lpk-pv' ? card.box : null;
+  const node = tag => tag === 'aside' ? card : { tag, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, getAttribute(k) { return this.attrs[k]; } };
+  const doc = { documentElement: { dataset: { tweaks: on ? 'wizard/link-peek-x wizard/reply-card-top' : '' } }, body: { appendChild() {} }, createElement: node, defaultView: { innerWidth: inner.w, innerHeight: inner.h }, querySelectorAll: () => [] };
+  const ctx = { URL, location: { href: 'https://wizard.test/wizard-os-home/', origin: 'https://wizard.test' }, window: { WizCore: { deeplink: null, esc: v => String(v) } } };
+  vm.runInNewContext(src, ctx);
+  const P = ctx.window.WosBoundView.peekCard({ doc, appName: id => id === 'reports' ? 'Reports' : '' });
+  P.show('c1', { key: 'k', url: '/reports/x/', app: 'reports', title: 'R', at, open() {}, dismiss() {} });
+  return { card, props, attrs };
+}
+test('reply card at the top (on): 12 px under the transcript top, 16 px in from the chat edge; preview under it with a label', () => {
+  const { card, props, attrs } = topDoc({ on: true, msgs: { l: 460, t: 146, r: 1320, b: 823 }, compose: { l: 460, t: 823, r: 1320, b: 892 } });
+  assert.equal(props['--lpk-top'], '158px'); assert.equal(props['--lpk-right'], '136px'); assert.equal(props['--lpk-pvh'], '186px');
+  assert.ok(!('data-nopv' in attrs));
+  card.onpointerenter();
+  assert.deepEqual(card.box.children.map(c => c.tag), ['b', 'iframe']); assert.equal(card.box.children[0].textContent, 'Reports');
+});
+test('reply card at the top (on): a short or narrow chat skips the preview and loads nothing; the card stays', () => {
+  for (const [msgs, compose, inner] of [[{ l: 440, t: 48, r: 1440, b: 282 }, { l: 556, t: 282, r: 1324, b: 336 }, { w: 1440, h: 360 }],
+    [{ l: 440, t: 48, r: 900, b: 822 }, { l: 440, t: 822, r: 900, b: 876 }, { w: 900, h: 900 }]]) {
+    const { card, attrs } = topDoc({ on: true, msgs, compose, inner });
+    assert.ok('data-nopv' in attrs, JSON.stringify(msgs)); card.onfocusin();
+    assert.deepEqual(card.box.children, [], 'no preview loaded');
+  }
+});
+test('reply card at the top (off): nothing measured or set, the preview as before', () => {
+  const { card, props, attrs } = topDoc({ on: false, msgs: { l: 440, t: 48, r: 1440, b: 822 }, compose: { l: 556, t: 822, r: 1324, b: 876 }, inner: { w: 1440, h: 360 } });
+  assert.deepEqual(props, {}); assert.deepEqual(attrs, { 'aria-label': 'Link from this reply' });
+  card.onpointerenter(); assert.deepEqual(card.box.children.map(c => c.tag), ['iframe']);
+});

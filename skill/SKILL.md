@@ -191,6 +191,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Menu hint on the Messages tile**: Tile ▾.
 - **Notifications like a Mac**: macOS cards top right; iOS banners.
 - **Quiet app updates**: No inbox item for app updates that worked.
+- **Reply link card at the top**: Link card at chat top.
 - **Sent's running count**: Running chats.
 - **Settings gear in the Apps column**: Gear.
 - **Voice calls in apps**: Live voice calls in apps.
@@ -278,7 +279,7 @@ No longer switches (owners and old chats may still name them):
 - **Mark done finishes it**: on for all: archives when nothing else waits; tells the agent.
 - **Buttons that tick things off in apps**: on for all: a reply button can tick an app step.
 - **Apps borrow the meeting mic**: on for all: apps use the mic while a meeting records.
-- **Automatic chat tags**: on for all: chats tagged by topic; a channel's What goes here… edits it.
+- **Automatic chat tags**: on for all: chats tagged by topic.
 - **Slim chat rows**: on for all.
 - **Catch me up clears Sent**: on for all, any age.
 - **Open the holding app**: on for everyone: the update banner opens an app holding unsaved work.
@@ -288,7 +289,7 @@ No longer switches (owners and old chats may still name them):
 - **Phone media player**: on for all: Music and Podcasts use the lock-screen player.
 - **Chat replies as Chats notifications**: on for all: Android chat replies come under Chats.
 - **New chat quick links**: on for all: quick links in a new chat.
-- **Phone Apps panel**: on for all: tap Apps for Pinned and Recent; hold, slide, let go to pick.
+- **Phone Apps panel**: on for all: tap Apps for Pinned and Recent.
 - **Pin to top**: on for all: pins stay first in Inbox.
 - **Get set up list in Setup**: on for all: Setup lists optional accounts to connect.
 - **Reply buttons**: on for all: a tap answers.
