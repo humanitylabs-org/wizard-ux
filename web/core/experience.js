@@ -205,7 +205,7 @@
    * wizard-ux issue 2719: wizard/context-chat-actions retired, on for everyone (Robert approved, his own UX
    * change, 14 Dec 2026, humanitylabs-org/wizard-ux#2719).
    * wizard-ux issue 2715: wizard/build-install-action retired, on for everyone (Robert approved, his own UX
-   * change, 14 Dec 2026, humanitylabs-org/wizard-ux#2715). 
+   * change, 14 Dec 2026, humanitylabs-org/wizard-ux#2715).
    * wizard-ux issue 2901: wizard/phone-nav-approved retired, on for everyone (Robert approved, his own UX
    * change, 14 Dec 2026, humanitylabs-org/wizard-ux#2901).
    */
