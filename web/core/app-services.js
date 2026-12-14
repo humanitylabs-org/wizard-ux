@@ -137,7 +137,7 @@
   const live = (st, doc) => valid(st, doc) || boundaryLive(st);
   function from(source) { return [...frames.values()].find(st => st.frame.contentWindow === source); }
   const changed = () => window.dispatchEvent(new CustomEvent('wizard:app-holds'));
-  function reset(st) { window.WizBackgroundAudio?.duck?.(st, false); window.WizCompanionPane?.detach(st.frame); if (st.tools) setTools(st, null); if (st.tabs) setTabs(st, null); dropMenu(st); if (st.orb) setOrb(st, null); dropChatActions(st); for (const [token, pin] of conversationPins) if (pin.st === st) conversationPins.delete(token); for (const off of st.captureOffs || []) { try { off(); } catch (_) {} } st.captureOffs?.clear(); st.holds.clear(); st.drafts?.clear(); st.messageHolds?.clear(); st.requests?.clear(); wsCloseAll(st); mediaRevoke(st); st.client = null; st.doc = null; st.pendingBack = null; changed(); }
+  function reset(st) { window.WizBackgroundAudio?.duck?.(st, false); window.WizCompanionPane?.detach(st.frame); if (st.tools) setTools(st, null); if (st.tabs) setTabs(st, null); dropMenu(st); if (st.orb) setOrb(st, null); dropChatActions(st); for (const [token, pin] of conversationPins) if (pin.st === st) conversationPins.delete(token); for (const off of st.captureOffs || []) { try { off(); } catch (_) {} } st.captureOffs?.clear(); window.WizVoiceCall?.endFor?.(st.appId); st.holds.clear(); st.drafts?.clear(); st.messageHolds?.clear(); st.requests?.clear(); wsCloseAll(st); mediaRevoke(st); st.client = null; st.doc = null; st.pendingBack = null; changed(); }
   function reconcile() {
     for (const st of frames.values()) {
       if (st.tools && st.frame.isConnected && !barOf(st)?.querySelector(':scope > .wtools')) paintTools(st);
@@ -1015,7 +1015,9 @@
         if (!window.WizBackgroundAudio) return Promise.reject(fault('Background audio unavailable'));
         return window.WizBackgroundAudio.request(source, method, params);
       }}) }),
-      voice: Object.freeze({ stripAddress(text) { check(); return window.WizConfig.stripAddress(String(text || '')); }, async transcribe(file, opts) { check(); const result = await transcribeFile(file, opts); check(); return result; } }),
+      voice: Object.freeze({ stripAddress(text) { check(); return window.WizConfig.stripAddress(String(text || '')); },
+        // A live voice call (core/voice-call.js): the shell owns the mic, the call and its playback; events go to notify.
+        async call(op, args, notify) { check(); if (!window.WizVoiceCall) return op === 'available' ? { available: false } : Promise.reject(fault('Voice calls unavailable')); return window.WizVoiceCall.serve(st.appId, op, args, (event, value, id) => { try { check(); } catch (_) { window.WizVoiceCall.endFor(st.appId); return; } if (typeof notify === 'function') notify(event, value, id); }); }, async transcribe(file, opts) { check(); const result = await transcribeFile(file, opts); check(); return result; } }),
       lookup: Object.freeze({ async explain(q) { check(); const result = await lookupExplain(st.appId, q); check(); return result; } }),
       theme: Object.freeze({ get() { check(); return window.WizAppearance?.get(frameOf(st)) || null; } }),
       update: Object.freeze({ hold, available() { check(); return available; } }),
@@ -1421,6 +1423,20 @@
   }
   /* A sandboxed window's services (vault, Wizard ID, recording, net.fetch, streams, WebSockets): core/app-services-boundary.js. */
   const { boundaryCapture, boundaryIdentity, boundaryNet, boundaryVault, boundaryWsClose, boundaryWsOpen, boundaryWsSend, captureForget, holdFor, wsCloseAll } = window.WizCore.servicesParts.boundary({ apps, boundaryLive, changed, fault, frames, identityParams, inFront, ORIGIN, uid, vaultCall, whenInFront, within });
+  async function boundaryVoiceCall(st, frame, args, ctx) {
+    const V = window.WizVoiceCall, B = window.WizBrowserBoundary, op = String(args?.op || '');
+    if (!V) return { voice: op === 'available' ? { available: false } : null };
+    if (op === 'open' && !ctx?.tapped) throw fault('voice:needs_tap');
+    const gen = B.gen(frame), rest = { ...(args || {}) }; delete rest.op;
+    let value;
+    try {
+      value = await V.serve(st.appId, op, rest, (event, data, id) => {
+        if (!boundaryLive(st) || B.gen(frame) !== gen) { V.endFor(st.appId); return; }
+        B.notice(frame, 'voice', { id, event, value: data });
+      });
+    } catch (e) { throw fault('voice:' + (/^[a-z_]{1,32}$/.test(String(e?.code)) ? e.code : 'failed')); } // the code crosses (app-client)
+    return { voice: value };
+  }
   if (window.WizBrowserBoundary?.serve) {
     window.WizBrowserBoundary.serve((frame, method, args, ctx) => {
       const st = frames.get(frame);
@@ -1496,6 +1512,10 @@
         return transcribeFile(args?.file, { language: args?.language }).finally(take);
       }
       if (method === 'lookup.explain') return lookupExplain(st.appId, args);
+      // A live voice call (core/voice-call.js, switch wizard/voice-call): the shell opens the microphone and the call only
+      // right after a real tap in this window, plays the model and shows the mic indicator; the call's events go only to
+      // the document that opened it, and a new document in the window ends it.
+      if (method === 'voice.call') return boundaryVoiceCall(st, frame, args, ctx);
       // Receiving shares (docs/SHARE-SHEET.md): the same per-app ops a same-origin frame uses, always for this window's
       // installed app id (never one the page names). An item stays pending, claimed by this window, until the app acks
       // that it placed it; browser-boundary.js lets only the item's own share fields cross.

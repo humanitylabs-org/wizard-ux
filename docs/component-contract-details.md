@@ -140,6 +140,8 @@ Plumbing file notes (moved from COMPONENTS.md): `WosShareSheet` (`share-sheet.js
 Thread tracker (moved from COMPONENTS.md): stopped dots/rows via list model+repaint; green dwell/send-pinned versions; amber manual; Dismiss/Seen never archive.
 
 Thread tracker order (moved from COMPONENTS.md): oldest first (running, then acked fold, last).
+Thread tracker panel (moved from COMPONENTS.md): quote Reply; opaque panel; main agent only.
+Live voice call (`WizardApp.voice.call`, `core/voice-call.js`, switch wizard/voice-call): the shell owns mic, WebRTC, playback unlocked in the tap, barge-in and the mic bar; the app answers the offer (`offerUrl` POST `{sdp,session}` or `offer(sdp)`), gets every data-channel event (`onEvent`) and sends events back (`call.send`). `voice.callable()` says whether calls are on.
 
 Settings in both shells (moved from COMPONENTS.md): Look/New skin shell filter (keeps hidden defaults); reply tweak `tweakCard`; narrow Back.
 
