@@ -82,7 +82,8 @@ async function ink(page) {
     if (diff((y * A.width + x) * 4) >= top / 2) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   }
   const body = await page.evaluate(() => { const o = document.querySelector('.aad-orb'), cv = o.querySelector('.aad-orbc'), fb = o.querySelector('.aad-orbfb'); return fb.hidden ? cv.getBoundingClientRect().width * .64 : fb.getBoundingClientRect().width; });
-  return x1 < 0 ? null : { w: x1 - x0 + 1, h: y1 - y0 + 1, body: Math.round(body * 10) / 10 };
+  const px = A.width / box.width;   // device pixels per CSS pixel
+  return x1 < 0 ? null : { w: (x1 - x0 + 1) / px, h: (y1 - y0 + 1) / px, body: Math.round(body * 10) / 10 };
 }
 
 (async () => {
@@ -94,9 +95,9 @@ async function ink(page) {
   for (const gl of GL) {
     const browser = await chromium.launch({ headless: true, args: ['--no-sandbox', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', ...(gl === 'off' ? ['--disable-webgl', '--disable-3d-apis'] : [])] });
     try {
-      for (const skin of SKINS) for (const w of DESK_W) for (const layout of w >= 1100 ? ['full', 'split'] : ['full']) {   // (the narrower window shows one app at a time: no split)
+      for (const skin of SKINS) for (const w of DESK_W) for (const layout of w >= 1100 ? ['full', 'split', ...(ON ? ['take'] : [])] : ['full']) {   // (the narrower window shows one app at a time: no split)
         const tag = [gl === 'on' ? 'webgl' : 'picture', skin, w, layout].join('-');
-        const ctx = await browser.newContext({ viewport: { width: w, height: 900 }, deviceScaleFactor: 1, serviceWorkers: 'block' });
+        const ctx = await browser.newContext({ viewport: { width: w, height: 900 }, deviceScaleFactor: 2, serviceWorkers: 'block' });   // (a Mac's screen: the glyph measured to half a pixel)
         try {
           await ctx.route('**/*', r => new URL(r.request().url()).origin === origin ? r.continue() : r.abort());
           await ctx.addInitScript(({ skin, on }) => {
@@ -124,17 +125,9 @@ async function ink(page) {
             const o = await page.evaluate(orbNow); const row = { tag, step, ...c, orbShown: o.shown, vc: o.vc };
             await page.screenshot({ path: path.join(OUT, `${tag}-${step}.png`) }); report.cases.push(row); return row;
           };
-          if (layout === 'full' && w === 1440) {
-            const r = await comp('home-composer');
-            if (ON) { if (!r.mic || r.send || r.orbShown || r.micW < 40 || r.micH < 40) fail(r, 'empty composer: one flat 40 px mic, no Send, no orb'); }
-            else if (r.mic || !r.orbShown) fail(r, 'switch off: the orb in the composer, no mic (as before)');
-            if (ON) {
-              await page.locator('.win .dchats .pane-main .ch-compose textarea').first().fill('Synthetic draft');
-              await page.waitForTimeout(250);
-              const d = await comp('home-draft'); if (d.mic || !d.send || d.orbShown) fail(d, 'a draft: Send replaces the mic');
-              await page.locator('.win .dchats .pane-main .ch-compose textarea').first().fill(''); await page.waitForTimeout(250);
-              // a take from the composer's own mic (a fake microphone): it records, the mic turns into the take's one send
-              // arrow, no orb shows in or over the composer; its tap sends the take
+          // a take from the composer's own mic (a fake microphone), on a page of its own (the read-only fixture keeps the
+          // take on screen)
+          const take = async () => {
               await page.locator('.win .dchats .pane-main .ch-compose .ch-mic').first().click(); await page.waitForTimeout(1200);
               const t = await comp('home-recording');
               const takeNow = () => page.evaluate(() => ['listen', 'paused', 'command'].includes(document.documentElement.dataset.aadVoice || ''));
@@ -142,8 +135,21 @@ async function ink(page) {
               t.on = await takeNow();
               if (!t.on || t.arrows !== 1 || t.orbShown) fail(t, 'recording: the mic turns into the one send arrow, no orb');
               if (t.on) { await page.locator('.win .dchats .pane-main .ch-compose .ch-mic').first().click(); await page.waitForTimeout(1500); t.after = await takeNow(); if (t.after) fail(t, 'the take ends on its send tap');  await page.getByRole('button', { name: 'Discard' }).first().click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(300); }
+          };
+          // (the narrower window keeps its orb in the shared bar below everything; the wide one has none on Home)
+          const bare = w >= 1100;
+          if (layout === 'full') {
+            const r = await comp('home-composer');
+            if (ON) { if (!r.mic || r.send || (bare && r.orbShown) || r.micW < 40 || r.micH < 40) fail(r, 'empty composer: one flat 40 px mic, no Send, no orb'); }
+            else if (r.mic || !r.orbShown) fail(r, 'switch off: the orb in the composer or the bar, no mic (as before)');
+            if (ON) {
+              await page.locator('.win .dchats .pane-main .ch-compose textarea').first().fill('Synthetic draft');
+              await page.waitForTimeout(250);
+              const d = await comp('home-draft'); if (d.mic || !d.send || (bare && d.orbShown)) fail(d, 'a draft: Send replaces the mic');
+              await page.locator('.win .dchats .pane-main .ch-compose textarea').first().fill(''); await page.waitForTimeout(250);
             }
           }
+          if (layout === 'take') { await take(); continue; }
           // full: one app at a time, Calendar -> Mail -> Calendar; split: the wide window's split view (Calendar | Mail side
           // by side, layouts/ai-apps desktop-apprail), the focus going Calendar -> Mail -> Calendar
           if (layout === 'split') {
