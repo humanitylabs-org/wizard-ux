@@ -64,7 +64,7 @@ test('Inbox rows, no switch: an alert is the thread row (avatar, bell + source, 
   const a = wrapOf(html, 'n1');
   assert.match(a, /^<div class="ch-row-wrap ch-ib-wrap ch-ib-slim ch-al-wrap ch-ti ch-ti-\d"/, 'the thread row wrap in the source\'s tint (issue 2324), not the amber card');
   assert.doesNotMatch(html, /ch-notif-wrap|ch-notif-from|ch-notif-ic/, 'no amber card, pill or tile anywhere');
-  assert.match(a, /<button type="button" data-part="thread-row" class="ch-row ch-ib-row ch-notif-row needs" data-chnotif="n1"/, 'same row button, still an alert row (open, Alert actions)');
+  assert.match(a, /<button type="button" data-part="thread-row" class="ch-row ch-ib-row ch-notif-row unread needs" data-chnotif="n1"/, 'same row button, still an alert row (open, Alert actions); unread (humanitylabs-org/wizard-ux#2895) bolds it too');
   assert.match(a, /aria-haspopup="dialog" aria-keyshortcuts="Shift\+F10"/);
   // Tinted tag icons (wizard-ux issue 2324, on for everyone): an alert with no app mark shows the bell in its tinted
   // circle, so the label line has no second bell.

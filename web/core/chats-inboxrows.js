@@ -565,7 +565,10 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
     const tiBell = !pile && !(it.app || it.from);
     // An app's or a pile's circle is an outline too, for the app's name (wizard-ux issue 2835, on for everyone).
     const av = tiBell ? ibTiAv('🔔') : ibWosDisc(from, ibTopic(it.app, from) || '🔔');
-    return ibRow({ key: n ? `notifg:${esc(it.group)}:${later ? 'l' : 'a'}` : `notif:${esc(it.id)}`, wrap: ` ch-al-wrap${later ? ' later' : ''}${pile ? ` ch-acard-pile${n > 2 ? ' is-deep' : ''}` : ''}`, cls: ` ch-notif-row${m === 'new' ? ' unread' : ''}${m === 'needs' ? ' needs' : ''}`,
+    // Unread chats count (humanitylabs-org/wizard-ux#2895, on for everyone): a top-priority alert (m === 'needs')
+    // is still unread until it is read or snoozed (later), so it carries `unread` too, bolding it like any other
+    // unread row; its `needs` mark stays for the amber dot.
+    return ibRow({ key: n ? `notifg:${esc(it.group)}:${later ? 'l' : 'a'}` : `notif:${esc(it.id)}`, wrap: ` ch-al-wrap${later ? ' later' : ''}${pile ? ` ch-acard-pile${n > 2 ? ' is-deep' : ''}` : ''}`, cls: ` ch-notif-row${m !== '' ? ' unread' : ''}${m === 'needs' ? ' needs' : ''}`,
       open: `data-chnotif="${esc(it.id)}"${it.app ? ` data-chnotif-app="${esc(it.app)}"` : ''}${n ? ` data-chnotif-group="${esc(it.group)}"` : ''} aria-label="${esc(clip(lbl, 200))}" aria-haspopup="dialog" aria-keyshortcuts="Shift+F10"`,
       tip: `${n ? 'Open the newest · the rest are listed under it' : 'Open'} · hold or open the context menu for actions`, av, from: al ? (pile ? al.chip : al.html) : pile ? '' : `${tiBell ? '' : IB_BELL}${esc(clip(from, 40))}`, ti: tiBell ? ibTiCls(from) : '', time: esc(ago(new Date(noteAt(it)).toISOString())),
       title: esc(clip(title, 160)), mark: ibMark(m), line: pile ? `${IB_BELL}${esc(clip(line, 160))}${extra}` : esc(line) });
