@@ -1,14 +1,15 @@
 'use strict';
-// Cool glowing tag icons in AI chats (humanitylabs-org/wizard-ux#2852, switch wizard/cool-chat-icons, off by default) in
-// a real browser, disposable synthetic box only (no owner's chat titles or tag names). Phone 412x892 (QA_W x QA_H) on
-// Nebula (dark) and Obsidian Light, plus the desktop AI apps sidebar, QA_SWITCH=on (default) or off:
-//   1. on: a tag shows its symbol (🌙 Night owl a crescent, 🏡 Homestead a house, 🦄 Ideas a lightbulb from its word),
+// Cool glowing tag icons in AI chats (humanitylabs-org/wizard-ux#2852, on for everyone since Oscar's yes on Robert's
+// behalf, 14 Dec 2026; the switch wizard/cool-chat-icons is gone) in a real browser, disposable synthetic box only
+// (no owner's chat titles or tag names). Phone 412x892 (QA_W x QA_H) on Nebula (dark) and Obsidian Light, plus the
+// desktop AI apps sidebar:
+//   1. a tag shows its symbol (🌙 Night owl a crescent, 🏡 Homestead a house, 🦄 Ideas a lightbulb from its word),
 //      🐙 Octopus keeps the folder; the same symbol and colour in Inbox, Sent and the tag's own list, on phone and desktop;
-//   2. on, dark skin: every tint is one of the seven cool ones, the disc a dark deeper shade of it, the outline glows
+//   2. dark skin: every tint is one of the seven cool ones, the disc a dark deeper shade of it, the outline glows
 //      (a drop-shadow in its own tint), the folder name is the icon's colour; light skin: no glow, a light wash, and the
 //      name still reads (contrast >= 3:1);
-//   3. on: the Inbox count's baseline is the word Inbox's (within 1 px);
-//   4. on or off: the 48 px circle, the row height and the row's text keep their places (QA_GEOM_OUT writes them,
+//   3. the Inbox count's baseline is the word Inbox's (within 1 px);
+//   4. the 48 px circle, the row height and the row's text keep their places (QA_GEOM_OUT writes them,
 //      QA_GEOM_REF compares to another run's file).
 // Shots and report.json go to QA_OUT.
 const assert = require('node:assert/strict');
@@ -18,7 +19,7 @@ const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'https://cool-chat-icons-2852.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(process.env.TMPDIR || '/tmp', 'cool-chat-icons-2852');
 const SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(',').filter(Boolean);
-const ON = process.env.QA_SWITCH !== 'off', ALSO = [...(ON ? ['wizard/cool-chat-icons'] : []), ...(process.env.QA_ALSO || '').split(',').filter(Boolean)];
+const ALSO = (process.env.QA_ALSO || '').split(',').filter(Boolean);
 const DESKTOP = process.env.QA_DESKTOP !== '0', VW = Number(process.env.QA_W || 412), VH = Number(process.env.QA_H || 892);
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), sec = Math.floor(now / 1000), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3, D = 864e5;
@@ -178,8 +179,7 @@ function checkRows(R, where, A, dark) {
     A.ok(x.wos && !x.avText && !x.filled && x.stroke === '1.6px', `${where}: ${id} an outline, nothing filled ${JSON.stringify(x)}`);
     A.ok(x.avW === 48 && x.avH === 48, `${where}: ${id} keeps the 48 px circle`);
   }
-  for (const [id, icon] of Object.entries(WANT)) if (r[id]) A.equal(r[id].icon, ON ? icon : (['qa-d1'].includes(id) ? icon : 'folder'), `${where}: ${id} draws ${ON ? icon : 'today\'s icon'}`);
-  if (!ON) return;
+  for (const [id, icon] of Object.entries(WANT)) if (r[id]) A.equal(r[id].icon, icon, `${where}: ${id} draws ${icon}`);
   const n1 = need('qa-n1'), n2 = need('qa-n2');
   A.equal(n1.iconColor, n2.iconColor, `${where}: the same tag keeps its colour`);
   for (const id of Object.keys(WANT)) {
@@ -209,7 +209,7 @@ const geom = R => Object.fromEntries(Object.entries(R.rows).map(([id, x]) => [id
       const dark = !/light/.test(skin);
       const entry = { stem: `phone-${skin}`, errors: [], steps: {} }; report.cases.push(entry);
       const { context, page } = await boot(browser, skin, false, entry);
-      const shot = async name => { await page.evaluate(() => document.fonts.ready); await nap(250); await page.screenshot({ path: path.join(out, `${ON ? 'on' : 'off'}-${skin}-${name}.png`) }); };
+      const shot = async name => { await page.evaluate(() => document.fonts.ready); await nap(250); await page.screenshot({ path: path.join(out, `on-${skin}-${name}.png`) }); };
       try {
         const A = assert, S = entry.steps, rows = () => page.evaluate(ROWS_JS);
         const curView = () => page.evaluate(() => window.WizCore.chatsSwitcher?.view?.() || '');
@@ -224,7 +224,7 @@ const geom = R => Object.fromEntries(Object.entries(R.rows).map(([id, x]) => [id
         G[`${skin}-inbox`] = geom(S.inbox);
         const b = S.inbox.bar; A.ok(b, `${skin}: the Inbox title bar with its count`);
         S.baseline = b.count - b.word;
-        if (ON) A.ok(Math.abs(S.baseline) <= 1, `${skin}: the count sits on the word's baseline (${S.baseline.toFixed(2)} px)`);
+        A.ok(Math.abs(S.baseline) <= 1, `${skin}: the count sits on the word's baseline (${S.baseline.toFixed(2)} px)`);
         G[`${skin}-bar`] = { wordTop: Math.round(b.wordTop), barH: Math.round(b.barH), size: b.size, text: b.text };
         // Sent and the tag's own list: the same symbol and colour as Inbox.
         await view('sent'); await nap(800); S.sent = await rows(); await shot('sent');
@@ -233,7 +233,7 @@ const geom = R => Object.fromEntries(Object.entries(R.rows).map(([id, x]) => [id
         same(S.tag.rows['qa-n1'], S.inbox.rows['qa-n1'], `${skin}: the tag list's row = Inbox's`);
         await view('#home'); await nap(1000); S.tagHome = await rows();
         same(S.sent.rows['qa-sent'] || S.sent.rows['s:qa-sent'], S.tagHome.rows['qa-sent'], `${skin}: Sent's home row = the tag list's`);
-        if (ON) A.equal(S.tagHome.rows['qa-sent'].icon, 'house', `${skin}: Sent's home row is a house`);
+        A.equal(S.tagHome.rows['qa-sent'].icon, 'house', `${skin}: Sent's home row is a house`);
         // Agent parity: the routed agent's Night owl row draws the same symbol and colour.
         const rd = S.inbox.rows['qa-claude-n'];
         A.ok(rd && rd.icon === S.inbox.rows['qa-n1'].icon && rd.fromColor === S.inbox.rows['qa-n1'].fromColor && rd.avBg === S.inbox.rows['qa-n1'].avBg, 'routed: same symbol and colour ' + JSON.stringify(rd));
@@ -249,10 +249,10 @@ const geom = R => Object.fromEntries(Object.entries(R.rows).map(([id, x]) => [id
         await page.waitForFunction(() => document.querySelector('[data-chopen="qa-n1"] .ch-ib-av'), null, { timeout: 20000 }); await nap(1000);
         await page.mouse.move(900, 450); await nap(800); // (off the app rail: hovering it unfolds the names over the list)
         entry.steps.side = await page.evaluate(ROWS_JS);
-        await page.screenshot({ path: path.join(out, `${ON ? 'on' : 'off'}-desktop-ai-apps.png`) });
+        await page.screenshot({ path: path.join(out, 'on-desktop-ai-apps.png') });
         checkRows(entry.steps.side, 'desktop AI apps sidebar', assert, true);
         const db = entry.steps.side.bar; assert.ok(db, 'desktop: the Inbox title bar with its count'); entry.steps.baseline = db.count - db.word;
-        if (ON) assert.ok(Math.abs(entry.steps.baseline) <= 1, `desktop: the count sits on the word's baseline (${entry.steps.baseline.toFixed(2)} px)`);
+        assert.ok(Math.abs(entry.steps.baseline) <= 1, `desktop: the count sits on the word's baseline (${entry.steps.baseline.toFixed(2)} px)`);
         G['desktop'] = geom(entry.steps.side);
         assert.equal(entry.errors.length, 0, 'browser errors: ' + entry.errors.join('; '));
         entry.pass = true;
@@ -267,6 +267,6 @@ const geom = R => Object.fromEntries(Object.entries(R.rows).map(([id, x]) => [id
     }
   } finally { await browser.close(); fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2)); }
   const failed = report.cases.filter(c => !c.pass);
-  console.log(JSON.stringify({ switch: ON ? 'on' : 'off', cases: report.cases.length, passed: report.cases.length - failed.length, baseline: report.cases.map(c => c.steps?.baseline).filter(x => x !== undefined), failed: failed.map(c => c.stem + ': ' + String(c.failure).split('\n').slice(0, 2).join(' ')) }));
+  console.log(JSON.stringify({ cases: report.cases.length, passed: report.cases.length - failed.length, baseline: report.cases.map(c => c.steps?.baseline).filter(x => x !== undefined), failed: failed.map(c => c.stem + ': ' + String(c.failure).split('\n').slice(0, 2).join(' ')) }));
   if (failed.length || !report.cases.length) process.exitCode = 1;
 })().catch(e => { console.error(e); process.exitCode = 1; });

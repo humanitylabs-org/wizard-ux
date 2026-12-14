@@ -2,11 +2,12 @@
 // Filled phone bar (wizard-ux issue 2484, on for everyone since 6 Dec 2026), in a real browser on a disposable
 // synthetic box (every write is refused or answered by the fixture). A phone (393 x 852 by default) with 14 chats, 3
 // waiting on the main agent, Messenger installed (the third slot's default), the AI chats list in front. The AI chats
-// and Messages bubbles are drawn at their smaller, matched-to-the-app-icons size (wizard-ux issue 2633, on for
-// everyone since 9 Dec 2026; core/phone-sections.css scales the svg about its own ink centre). Measured:
+// and Messages bubbles are the approved robot/double-bubble shapes (wizard-ux#2901, on for everyone since 14 Dec
+// 2026; their exact ink size and shape against the mask are checked in tests/qa-phone-nav-approved.cjs). Measured:
 // 1. the bar is a 60 px row plus max(10 px, the safe area) below it (70 px with no inset, 60 + 34 with a 34 px one;
 //    QA_IOS=1: an iPhone in James's skins, the same), labels at most 6 px above the safe area / 16 px above the edge;
-// 2. the four icons are filled (no outline), one colour: resting #8F8CA3, the selected one #C4B5FD, the only lit one;
+// 2. the four icons are filled (no outline), one colour: resting a muted grey, the selected one the skin's text
+//    colour (bright white on the dark skins; Robert's approved navigation, wizard-ux#2901, on for everyone), the only lit one;
 // 3. the labels read Home, AI chats, Messages, Apps, none cut; the selected one is the only white label;
 // 4. the badge sits at the AI chats bubble's top right, a two-digit count touches neither the orb nor the label, 0 hides it;
 // 5. the pill bar and the + float above the bar, nothing overlaps it, keyboard open and closed;
@@ -111,10 +112,11 @@ const sessions = Array.from({ length: 14 }, (_, i) => ({ id: 'qa-s' + i, title: 
           badge: bg ? { ...q(bg), text: bg.textContent, ring: getComputedStyle(bg).boxShadow } : null };
       });
       const wrap = document.querySelector('#orbWrap');
+      const probe = document.createElement('i'); probe.style.color = 'var(--wz-text, var(--ink))'; dockEl.append(probe); const text = getComputedStyle(probe).color; probe.remove();
       const vis = el => !!el && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden';
       const pills = [...document.querySelectorAll('.ch-pbar')].filter(vis).map(q);
       const fab = [...document.querySelectorAll('.ch-fab')].filter(vis).map(q);
-      return { dock, safe, tiles, orb: q(wrap), pills, fab, vh: innerHeight };
+      return { dock, safe, tiles, orb: q(wrap), pills, fab, vh: innerHeight, text };
     });
     const orbMark = () => page.evaluate(() => { const a = document.querySelector('#orbApp'); if (!a) return null; const cs = getComputedStyle(a, '::after'), r = a.getBoundingClientRect(); return { shown: getComputedStyle(a).display !== 'none' && r.width > 0, after: cs.content, mask: /svg/.test(cs.maskImage || cs.webkitMaskImage || ''), bg: cs.backgroundColor, kids: [...a.children].filter(k => getComputedStyle(k).display !== 'none').length }; });
     const NAMES = ['Home', 'AI Chats', PIN ? 'Calendar' : 'Messages', 'Apps'];
@@ -136,14 +138,14 @@ const sessions = Array.from({ length: 14 }, (_, i) => ({ id: 'qa-s' + i, title: 
         const band = b.dock.b - b.safe - t.name.b;
         assert.ok(band >= 4 && band <= (b.safe >= 10 ? 6 : 16), `${where} 1. ${t.label}: ${band.toFixed(1)} px between the label and the safe area (no dead band)`);
         if (PIN && t.sec === 'slot') { assert.ok(t.sigil || !t.ink, `${where} 6. the pinned app keeps its own icon`); continue; }
-        // 2. filled, one colour
-        assert.ok(t.shapes.length && t.shapes.every(x => x.stroke === 'none' && /url\(/.test(x.fill)), `${where} 2. ${t.label} filled, no outline ` + JSON.stringify(t.shapes));
-        assert.equal(rgb(t.colour), t.on ? 'rgb(196, 181, 253)' : 'rgb(143, 140, 163)', `${where} 2. ${t.label} colour`);
+        // 2. flat, one colour (currentColor, resolved to the icon's own computed colour): no gradient, no outline
+        assert.ok(t.shapes.length && t.shapes.every(x => x.stroke === 'none' && rgb(x.fill) === rgb(t.colour)), `${where} 2. ${t.label} filled, no outline ` + JSON.stringify(t.shapes));
+        assert.equal(rgb(t.colour), t.on ? rgb(b.text) : 'rgb(127, 123, 140)', `${where} 2. ${t.label} colour`);
         assert.equal(t.iconOpacity, '1', `${where} 2. ${t.label} at full strength`);
       }
       // 2. the ink sizes and tops (the hat, the two bubbles, the grid)
       const ink = Object.fromEntries(b.tiles.filter(t => t.ink && !(PIN && t.sec === 'slot')).map(t => [t.sec, t]));
-      const want = { home: [17.3, 22.3, 16], apps: [20, 21.7, 15] };
+      const want = { home: [17.3, 22.3, 14.1], apps: [20, 21.7, 15] };
       for (const [k, [w, h, dy]] of Object.entries(want)) {
         if (!ink[k]) continue;
         assert.ok(near(ink[k].ink.w, w) && near(ink[k].ink.h, h), `${where} 2. ${k} ink ${w} x ${h}: ` + JSON.stringify(ink[k].ink));
@@ -151,21 +153,9 @@ const sessions = Array.from({ length: 14 }, (_, i) => ({ id: 'qa-s' + i, title: 
         const cx = (ink[k].tile.l + ink[k].tile.r) / 2 + (k === 'chats' ? 2 : 0);
         assert.ok(near(ink[k].ink.cx, cx, .8), `${where} 2. ${k} centred in its column${k === 'chats' ? ' + 2 px' : ''}: ${ink[k].ink.cx} vs ${cx}`);
       }
-      // the two bubbles (wizard-ux#2633, on for everyone): a straight scale of the icon's own box about its own ink
-      // centre, so expect them relative to the real measured icon box (the fixed 24 px one here; on the phone, up to
-      // the 36 px one wizard-os#1223 draws), never a fixed px size.
-      const BUBBLE = { chats: { ink: 19.7, cy: 12.8, scale: .78 }, slot: { ink: 18.7, cy: 12.3, scale: .84 } };
-      for (const [k, g] of Object.entries(BUBBLE)) {
-        if (!ink[k]) continue;
-        const box = ink[k].icon.w;
-        const wantW = box * g.ink / 24 * g.scale;
-        const topFrac = (g.cy - (g.ink / 2) * g.scale) / 24;
-        const wantTop = ink[k].icon.t + topFrac * box;
-        assert.ok(near(ink[k].ink.w, wantW, .6) && near(ink[k].ink.h, wantW, .6), `${where} 2. ${k} ink ${wantW.toFixed(2)} px (icon box ${box}, scaled ${g.scale}x): ` + JSON.stringify(ink[k].ink));
-        assert.ok(near(ink[k].ink.t, wantTop, .6), `${where} 2. ${k} ink top ${wantTop.toFixed(2)} px (icon box ${box}): ${ink[k].ink.t}`);
-        const cx = (ink[k].tile.l + ink[k].tile.r) / 2 + (k === 'chats' ? 2 : 0);
-        assert.ok(near(ink[k].ink.cx, cx, .8), `${where} 2. ${k} centred in its column${k === 'chats' ? ' + 2 px' : ''}: ${ink[k].ink.cx} vs ${cx}`);
-      }
+      // the robot AI Chats and double Messages bubbles are the approved shapes (wizard-ux#2901, on for everyone):
+      // their exact ink size, shape and centring are checked against the mask and the Lucide recipe in
+      // tests/qa-phone-nav-approved.cjs, not duplicated here.
       // 5. the selected place is the only lit icon and the only white label
       const lit = b.tiles.filter(t => t.on);
       assert.deepEqual(lit.map(t => t.sec), [here], `${where} 5. one selected place`);

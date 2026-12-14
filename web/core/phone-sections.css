@@ -344,24 +344,47 @@ html:root .sec-tile:not(.on) > .dsg.pbf-ic { opacity: 1; }
 html:root:not([data-shell="desktop"]) #dock .sec-tile:not(.on):not(#_) > .dsg.pbf-ic { opacity: 1; filter: none; color: color(srgb .5608 .549 .6392); }
 html:root:not([data-shell="desktop"]) #dock .sec-tile.on:not(#_) > .dsg.pbf-ic { color: color(srgb .7686 .7098 .9922); }
 html:root .sec-tile > .dsg.pbf-ic > svg { display: block; width: 24px; height: 24px; overflow: visible; stroke: none; }
-html:root .sec-tile > .dsg.pbf-ic[data-pbf="chats"] { translate: 2px 0; }
 html:root .sec-tile[data-sec="chats"]:has(> .pbf-ic) > .sec-bg { left: calc(50% + 8px); }
 
-/* Smaller chat bubbles (wizard-ux issue 2633, on for everyone since 9 Dec 2026: James said yes, session with Miguel,
- * https://github.com/humanitylabs-org/wizard-ux/issues/2633#issuecomment-7546946636, umbrella #2665). The chats and
- * Messages bubbles are wide, dense shapes (wizard-ux#2514), so at their full ink they read heavier than the tall,
- * narrow Home hat and an app's own icon. Both bubbles are scaled down about their own ink centre (chats .78,
- * Messages .84), expressed as a percentage of the svg's own box (not a fixed px point): the shape, column centre
- * (chats keeps its 2 px nudge) and vertical middle stay put; only the drawn svg is scaled, so the icon box, its
- * tile, tap area, label, the bar, the orb and the safe area keep their geometry. Home, Apps and every app-supplied
- * icon are not touched. The AI chats badge moves in with the bubble's shrinking right edge, a fixed -1.1px for the
- * fixed 24 px box (wizard-ux#2538's even badge height still applies). Both shells: the desktop's narrow AI apps
- * window draws the same bar. */
-html:root .sec-tile > .dsg.pbf-ic[data-pbf="chats"] > svg { scale: .78; transform-origin: 50% 53.333%; }
-html:root .sec-tile > .dsg.pbf-ic[data-pbf="slot"] > svg { scale: .84; transform-origin: 50% 51.25%; }
+/* (the AI chats badge sits in from the bubble's right edge, a fixed -1.1px for the fixed 24 px box; wizard-ux#2538's
+ * even badge height still applies) */
 html:root .sec-tile[data-sec="chats"]:has(> .pbf-ic) > .sec-bg { margin-left: -1.1px; }
 html:root:not([data-shell="desktop"]) #dock[data-sections] > .sec-side > .sec-tile[data-sec="chats"]:has(> .pbf-ic) > .sec-bg {
   margin-left: 0; translate: min(-1.1px, calc(100cqi + 2px - var(--orb, 44px) / 2 - 9px - 100%)) 0;
+}
+
+/* Robert's approved phone navigation (humanitylabs-org/wizard-ux#2901, 14 Dec 2026, on for everyone since 14 Dec 2026):
+ * core/phone-bar.js draws the robot AI Chats bubble, the double Messages bubble and the hat at the crop's place
+ * (data-pbf-nav, vector, in the 24 px icon box); this gives the bar the crop's look. Measured on the approved crop at
+ * 393 CSS px (one CSS px is 3.0076 crop px): tiles, names, badges and the orb already sat where the crop has them, so
+ * their geometry is kept.
+ * 1. The approved shapes draw at their own size and place (no scale, no nudge). Both shells (the desktop's narrow AI
+ *    apps window draws the same tiles).
+ * 2. The phone: the place you are on has its icon and name in the skin's text colour (bright white on the dark skins,
+ *    dark on the light ones), no coloured glow; an app's own glyph too (a full-colour logo keeps its colours). The
+ *    others stay quiet: the bar's shapes one muted grey, names a little stronger than before so they read on light skins.
+ * 3. An app's own icon on the bar is drawn at the crop's size (Mail's 20 px ink: 1.25 x its 22 px box, scaled, so the
+ *    tile, its name and tap area keep their geometry).
+ * 4. The orb: its galaxy art and centre icon are untouched. The spinning, blurred halo (a visible disc) becomes a soft
+ *    radial aura, measured from the crop: with the orb's own glow about a quarter strength at its edge, gone 30 px out. The bar no longer
+ *    clips it at its top edge, the orb's canvas fades out before its square edge, and neither takes a tap. */
+html:root:not([data-shell="desktop"]) #dock .sec-tile:not(.on):not(#_):not(#_) > .dsg.pbf-ic { color: color(srgb .498 .482 .549); filter: none; opacity: 1; }
+html:root:not([data-shell="desktop"]) #dock .sec-tile.on:not(#_):not(#_) > .dsg { color: var(--wz-text, var(--ink)); filter: none; opacity: 1; }
+html:root:not([data-shell="desktop"]) #dock .sec-tile.on:not(#_):not(#_) > .dsg .sgi:not(.sglogo):not(.sgimg) { background: var(--wz-text, var(--ink)); filter: none; }
+html:root:not([data-shell="desktop"]) #dock .sec-tile.on:not(#_):not(#_) > .sec-nm { color: var(--wz-text, var(--ink)); }
+html:root:not([data-shell="desktop"]) #dock .sec-tile:not(.on):not(#_):not(#_) > .sec-nm { opacity: .72; }
+html:root:not([data-shell="desktop"]) #dock[data-sections] > .sec-side > .sec-tile > .dsg:not(.pbf-ic):not(#_) { scale: 1.25; }
+
+html:root:not([data-shell="desktop"]) #device:not(.orb-corner) #dock:has(> #orbWrap):not(#_):not(#_) { overflow: visible; }
+html:root:not([data-shell="desktop"]) #device:not(.orb-corner) #dock > #orbWrap > .orb-halo:not(#_) {
+  inset: -22px; border-radius: 50%; pointer-events: none; animation: none; opacity: 1; filter: var(--sk-orb, none);
+  background: radial-gradient(closest-side,
+    color(srgb .569 .275 1 / .1) 0%, color(srgb .569 .275 1 / .1) 46.5%, color(srgb .569 .275 1 / .1) 55%,
+    color(srgb .569 .275 1 / .09) 65%, color(srgb .569 .275 1 / .065) 74%, color(srgb .569 .275 1 / .035) 83%,
+    color(srgb .569 .275 1 / .012) 91%, color(srgb .569 .275 1 / 0) 100%);
+}
+html:root:not([data-shell="desktop"]) #device:not(.orb-corner) #dock > #orbWrap > .orb:not(#_) {
+  -webkit-mask-image: radial-gradient(closest-side, black 52%, transparent 100%); mask-image: radial-gradient(closest-side, black 52%, transparent 100%);
 }
 
 /* Full screen with a visible Exit (wizard-ux issue 2300; James, AXM call 1 Dec 2026: "Oh, that's a full screen. I guess that

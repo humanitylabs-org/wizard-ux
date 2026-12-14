@@ -394,16 +394,13 @@ export default function desktop(api) {
   /* Home, + and the cog's count; layouts/ai-apps/desktop-home.js. */
   const { appTile, goApp, goHome, metaOf, plus, settings, bindLate: homeLate } = homePart({ aadVars, api, appName, cancelBtn, closeMenu, closeWs, desks, el, FEED, feedOn, field, findBtn, loading, newBtn, panes, rFind, rNew, rSet, scroll, setBtn, setSearch, unpeek });
   let chatsFresh = false;
-  /* Settings gear in the Apps column (wizard-ux issue 2897, switch wizard/rail-settings-gear, off by default): a row right
-   * beneath Add an app, the cog and the word Settings (the strip shows the cog alone), running the same settings() as the
-   * name's menu and ⌥S. Off, it is not in the page at all; the narrower window's app bar leaves it out (its tweak.css). */
-  const GEAR = 'wizard/rail-settings-gear';
-  const gearOn = () => { try { return String(root.dataset.tweaks || '').split(' ').includes(GEAR); } catch (_) { return false; } };
+  /* Settings gear in the Apps column (wizard-ux issue 2897): a row right beneath Add an app, the cog and the word
+   * Settings (the strip shows the cog alone), running the same settings() as the name's menu and ⌥S. The narrower
+   * window's app bar leaves it out (desktop.css). */
   const vtSet = el('button', 'aad-vset', { type: 'button', 'aria-label': 'Settings (⌥S)', title: 'Settings (⌥S)' });
   { const ic = el('span', 'aad-vti'); ic.append(icon('cog', 'aad-ico aad-vset-i')); vtSet.append(ic, el('span', 'aad-vtn', { text: 'Settings' })); }
   api.listen(vtSet, 'click', () => { closeMenu(); closeWs(); settings(); });
-  const gearCheck = () => { if (!gearOn()) { vtSet.remove(); return; } if (vtSet.parentNode !== vtFoot) vtFoot.insertBefore(vtSet, vtFoot.children[[...vtFoot.children].indexOf(vtAll) + 1] || null); };
-  gearCheck();
+  vtFoot.insertBefore(vtSet, vtFoot.children[[...vtFoot.children].indexOf(vtAll) + 1] || null);
   /* App keys (Miguel, 4 Nov 2026: drive every app from the keyboard): the app picked by key (⌥1–⌥0, ⌥[ ]) or by click
    * takes the keyboard once it is the panel (its own typing, its own plain keys); its ⌥ keys (data-wz-key) the view
    * presses for it (App keys, at the key handler). */
@@ -751,7 +748,7 @@ export default function desktop(api) {
   let twoWas = twoSides(root);
   const twoCheck = () => { if (twoSides(root) === twoWas) return; twoWas = twoSides(root); paintVt(true); paintTop(); paintSwap(); applySizes(); retileSoon(); };
   api.listen(globalThis, 'wos:experience', twoCheck);
-  const swapMo = globalThis.MutationObserver ? new MutationObserver(() => { barCheck(); swapCheck(); twoCheck(); pillCheck(); gearCheck(); }) : null; swapMo?.observe(root, { attributes: true, attributeFilter: ['data-tweaks'] });
+  const swapMo = globalThis.MutationObserver ? new MutationObserver(() => { barCheck(); swapCheck(); twoCheck(); pillCheck(); }) : null; swapMo?.observe(root, { attributes: true, attributeFilter: ['data-tweaks'] });
   api.listen(globalThis, 'resize', paintSwap);
   paintSwap();
   globalThis.dispatchEvent?.(new Event('resize'));
