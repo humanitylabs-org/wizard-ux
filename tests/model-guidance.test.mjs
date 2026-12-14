@@ -109,7 +109,7 @@ test('feed down: the shipped copy is used; a broken or hostile feed is never sho
   assert.doesNotMatch(none.M.popHtml({ mode: 'new', cur: null }).html, /mguide/, 'no list at all: menus as before');
 });
 
-test('main chats vs a routed agent\u2019s chats: the private agent\u2019s models read private; its own menu too', async () => {
+test('main chats vs routed agents (host-profile, container, restricted): private agents read private, others by model', async () => {
   const agent = { id: 'priv', label: 'Private', privacy: 'private', model: { provider: 'custom' } };
   const agents = {
     ready: true, lock: () => '<svg class="ag-lock"></svg>', others: () => [agent], isPrivate: a => a.privacy === 'private',
@@ -124,10 +124,17 @@ test('main chats vs a routed agent\u2019s chats: the private agent\u2019s models
   assert.deepEqual(rows(M.sheetHtml({ mode: 'thread', cur: null, agent }).html), [['GLM 5.3', 'Private', line('private')]]);
   assert.deepEqual(rows(M.popHtml({ mode: 'thread', cur: null, agent }).html), [['GLM 5.3', 'Private', line('private')]]);
   // A standard (non-private) agent on a Claude model gets that family's line, not the privacy one.
-  const std = { id: 'std', label: 'Helper', privacy: 'standard', model: { provider: 'anthropic' } };
-  const S = models({ agents: { ...agents, others: () => [std], modelOptions: () => [{ value: 'claude-opus-5-5', provider: 'anthropic', name: 'Claude Opus', description: '' }] } }).M;
-  await S.guideLoad();
-  assert.deepEqual(rows(S.popHtml({ mode: 'thread', cur: null, agent: std }).html), [['Claude Opus', 'Recommended', line('claude:opus')]]);
+  // Every routed runtime kind (host-profile, container, restricted) reads the same: the line follows the model and the
+  // agent's privacy, never its runtime.
+  for (const harness of ['host-profile', 'container', 'restricted']) {
+    const std = { id: `std-${harness}`, label: 'Helper', harness, privacy: 'standard', model: { provider: 'anthropic' } };
+    const priv = { ...agent, id: `priv-${harness}`, harness };
+    const kinds = { ...agents, others: () => [std, priv], modelOptions: a => a === std ? [{ value: 'claude-opus-5-5', provider: 'anthropic', name: 'Claude Opus', description: '' }] : agents.modelOptions(a) };
+    const S = models({ agents: kinds }).M;
+    await S.guideLoad();
+    assert.deepEqual(rows(S.popHtml({ mode: 'thread', cur: null, agent: std }).html), [['Claude Opus', 'Recommended', line('claude:opus')]], harness);
+    assert.deepEqual(rows(S.sheetHtml({ mode: 'thread', cur: null, agent: priv }).html), [['GLM 5.3', 'Private', line('private')]], harness);
+  }
 });
 
 test('the shipped list itself: valid, every line short, Miguel\u2019s calls kept', () => {
