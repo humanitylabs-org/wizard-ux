@@ -32,6 +32,42 @@
   };
   const cleanPlan = p => (Array.isArray(p) ? p : []).slice(0, 40).map((it, i) => ({ id: String(it?.id || `item-${i}`), content: String(it?.content || '').replace(/\s+/g, ' ').trim().slice(0, 160), status: STATUS.has(it?.status) ? it.status : 'pending' })).filter(it => it.content);
 
+  /* A counting clock on the live row (wizard-os issue 1614, switch wizard/working-clock, off by default). The row is
+   * otherwise drawn once per paint, so a long model turn with no events (Hermes sends none while the model writes a
+   * long tool argument) froze it at "Working · 1s" and looked like a hang. On: "Working… 1m 05s", "Writing… 4m 12s ·
+   * 1,240 characters" while answer text streams, ticked every second on the shell's shared timer, and only after
+   * QUIET_MS with no new output (stream event, step or transcript change) "No new output for 3m 05s · may be stuck". */
+  const CLOCK = 'wizard/working-clock', QUIET_MS = 180000;
+  const clockOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(CLOCK); } catch (_) { return false; } };
+  function clock(ms) {
+    const s = Math.max(0, Math.floor((fin(ms) ? ms : 0) / 1000)), m = Math.floor(s / 60), h = Math.floor(m / 60), ss = String(s % 60).padStart(2, '0');
+    return h ? `${h}h ${String(m % 60).padStart(2, '0')}m ${ss}s` : m ? `${m}m ${ss}s` : `${s}s`;
+  }
+  // c: { since, last, chars, base }: the turn's start, its newest output, streamed answer characters, the step text.
+  function clockLabel(c, now = Date.now()) {
+    const quiet = now - c.last, chars = Math.max(0, Number(c.chars) || 0);
+    // Short enough to fit one line on a phone; the step it was on stays one tap away in the open row.
+    if (quiet >= QUIET_MS) return { stalled: true, text: `No new output for ${clock(quiet)} · may be stuck` };
+    // Clock and count first, so a long step name is what gets cut on a narrow screen, never the clock.
+    return { stalled: false, text: [`${chars ? 'Writing…' : 'Working…'} ${clock(now - c.since)}`, chars ? `${chars.toLocaleString('en-US')} character${chars === 1 ? '' : 's'}` : '', c.base].filter(Boolean).join(' · ') };
+  }
+  let ticking = false;
+  function tickClocks() {
+    if (typeof document === 'undefined') return;
+    const now = Date.now();
+    for (const d of document.querySelectorAll('details.wk.live[data-wk-clock]')) {
+      const [since, last, chars] = String(d.dataset.wkClock).split(',').map(Number), l = d.querySelector('.wk-l');
+      if (!l || !fin(since) || !fin(last)) continue;
+      const r = clockLabel({ since, last, chars, base: d.dataset.wkBase || '' }, now);
+      if (l.textContent !== r.text) l.textContent = r.text;
+      d.classList.toggle('stalled', r.stalled);
+    }
+  }
+  function startTicking() {
+    if (ticking) return; ticking = true;
+    try { (window.WizCore?.tick?.every || ((ms, fn) => setInterval(fn, ms)))(1000, tickClocks); } catch (_) { ticking = false; }
+  }
+
   function analyse(tn, live, now = Date.now()) {
     const calls = new Map(), steps = []; let plan = null, question = null;
     const evs = tn.work || [];
@@ -56,7 +92,7 @@
     steps.forEach((st, i) => { if (!fin(st.end)) { const nx = steps[i + 1]?.start; st.end = fin(nx) ? nx : live ? NaN : end; st.running = live && !fin(nx); } });
     const done = plan ? plan.filter(p => p.status === 'completed').length : 0;
     const dropped = plan ? plan.filter(p => p.status === 'cancelled').length : 0;
-    return { start, end, plan, done, dropped, question, steps, count: steps.length || tn.steps || 0, worked: fin(start) && fin(end) ? end - start : NaN };
+    return { start, end, plan, done, dropped, question, steps, count: steps.length || tn.steps || 0, worked: fin(start) && fin(end) ? end - start : NaN, last: times.length ? Math.max(...times) : NaN };
   }
 
   function html(tn, o) {
@@ -77,9 +113,10 @@
     const cur = r.plan?.find(p => p.status === 'in_progress');
     const waiting = live && r.question?.state === 'waiting';
     const progress = r.plan ? `${r.done} of ${r.plan.length} done${r.dropped ? ` · ${r.dropped} dropped` : ''}` : '';
-    let label;
+    let label, doing = '';
     if (live) {
       const now = waiting ? 'Waiting on you' : cur ? cur.content : notes.length ? notes[notes.length - 1] : r.steps.length ? r.steps[r.steps.length - 1].label : 'Working';
+      doing = now === 'Working' ? '' : clip(now, 80);
       label = [r.plan ? `${r.done} of ${r.plan.length}` : '', clip(now, 80), dur(r.worked)].filter(Boolean).join(' · ');
     } else {
       label = [fin(r.worked) && r.worked >= 1000 ? `Worked for ${dur(r.worked)}` : 'Worked', progress, r.count ? `${r.count} step${r.count === 1 ? '' : 's'}` : '', r.question?.state === 'unanswered' ? 'question left open' : ''].filter(Boolean).join(' · ');
@@ -89,6 +126,14 @@
     // The box holds this message until another chat's turn finishes (wizard-os issue 1514): waiting, not failed.
     if (live && o.otherChat && !helper) label = ['Waiting for another chat to finish', dur(r.worked)].filter(Boolean).join(' · ');
     if (live && o.stopping) label = 'Stopping…'; // the owner's Stop was asked for (wizard-ux issue 1576)
+    let clockAttr = '', stalled = false;
+    if (live && !helper && !o.otherChat && !o.stopping && !waiting && (o.clock ?? clockOn())) {
+      const at = fin(o.now) ? o.now : Date.now(), since = fin(r.start) ? r.start : at;
+      const c = { since, last: Math.max(since, fin(r.last) ? r.last : 0, fin(o.lastOutput) ? o.lastOutput : 0), chars: Math.max(0, Number(o.chars) || 0), base: [r.plan ? `${r.done} of ${r.plan.length}` : '', doing].filter(Boolean).join(' · ') };
+      const cl = clockLabel(c, at);
+      label = cl.text; stalled = cl.stalled; clockAttr = ` data-wk-clock="${Math.round(c.since)},${Math.round(c.last)},${c.chars}" data-wk-base="${esc(c.base)}"`;
+      startTicking();
+    }
     const icon = live ? '<i class="dots"><b></b><b></b><b></b></i>' : '◇';
     let body = '';
     if (helper) {
@@ -109,7 +154,7 @@
       body += `<ul class="wk-steps">${r.steps.length > MAX ? `<li class="wk-more">${r.steps.length - MAX} earlier steps</li>` : ''}${shown.map(st => `<li${st.running ? ' class="run"' : ''}><span>${esc(st.label)}${st.preview ? `<small class="wk-preview">${esc(clip(String(st.preview).replace(/\s+/g, ' ').trim(), 90))}</small>` : ''}</span><time>${st.running ? '…' : st.streamDone ? (st.error ? '!' : '✓') : esc(dur(st.end - st.start))}</time></li>`).join('')}</ul>`;
     }
     if (notes.length) body += notes.map(x => `<div class="note-line">${md(x)}</div>`).join('');
-    return `<details class="steps wk${live ? ' live' : ''}${waiting ? ' asks' : ''}" data-wk="${esc(o.key)}"${open ? ' open' : ''}><summary>${icon} <span class="wk-l">${esc(label)}</span>${waiting ? '<em class="wk-dot" aria-hidden="true"></em>' : ''}</summary>${body}</details>`;
+    return `<details class="steps wk${live ? ' live' : ''}${waiting ? ' asks' : ''}${stalled ? ' stalled' : ''}" data-wk="${esc(o.key)}"${clockAttr}${open ? ' open' : ''}><summary>${icon} <span class="wk-l">${esc(label)}</span>${waiting ? '<em class="wk-dot" aria-hidden="true"></em>' : ''}</summary>${body}</details>`;
   }
   function helperLabel(h, now = Date.now()) {
     if (!h || !['running','integrating','waiting','stalled','held','uncertain','background'].includes(h.phase)) return '';
@@ -126,5 +171,5 @@
     if (h.phase === 'held') return 'Your existing decision stays in control. Helpers do not bypass it.';
     return 'The last receipt is too old to claim this work is still running.';
   }
-  window.WosWork = { analyse, html, dur, helperLabel, helperDetail };
+  window.WosWork = { analyse, html, dur, helperLabel, helperDetail, clock, clockLabel, tickClocks };
 })();

@@ -103,6 +103,7 @@ window.WizCore.chatsParts.stream = function ({ agentName, agentRec, ago, elOf, e
       st.handle = LIVE.openRunStream?.(sid, agent, rid, snapshot => {
         if (c.stream !== st || W[w.id] !== w || w.thread !== sid || !elOf(w.id)) { closeStream(c); return; }
         st.text = snapshot.text; st.steps = snapshot.steps || []; st.terminal = snapshot.terminal;
+        st.at = Date.now(); st.chars = streamAnswer(st.text).length; // the working clock's newest output (wizard-os issue 1614)
         renderThreadLive(w);
         if (st.terminal && !st.reconciling) {
           st.reconciling = true;
