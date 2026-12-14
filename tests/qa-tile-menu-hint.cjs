@@ -6,8 +6,8 @@
 // 1. the tile whose app has a menu shows a small ▾ after its name ("Messages ▾"), whole and inside the tile; the other
 //    tiles are unchanged;
 // 2. one tap opens the menu: on the tile with Messages in front, and on the ▾ from another section (Home);
-// 3. the app's label: Unread picked, the tile reads "Messages · Unread ▾"; where the tile is too narrow for both (the
-//    phone's, about 80 px) the label takes the name's place ("Unread ▾"), shown whole; the ▾ still whole.
+// 3. the app's label: Unread picked, the tile reads "Messages · Unread ▾"; where the tile is too narrow for one line (the
+//    phone's, about 80 px) the same words wrap to two, "Messages ·" over "Unread ▾", every word whole; the ▾ still whole.
 // Switch off (QA_OFF=1): no ▾, no label, a tap from Home only opens Messages, as before.
 // QA_DESKTOP=1 also runs the desktop's phone bar card (desktop.html, AI apps view at 800 px): the same asks there.
 // Usage: QA_PLAYWRIGHT=<module> QA_MESSENGER=<wizard-messenger checkout> [QA_W=412] [QA_WEB=<web dir>] [QA_OFF=1] [QA_DESKTOP=1]
@@ -91,7 +91,10 @@ async function desktop(browser) {
     ok(await menu() === 'menu', 'desktop: one tap with Messages in front opens its menu', await menu());
     if (out) { fs.mkdirSync(out, { recursive: true }); await p.screenshot({ path: path.join(out, 'tile-menu-hint-desktop-800.png') }); }
     await p.locator('#appsPanel [data-apmenu]', { hasText: 'Unread' }).first().click(); await nap(1500);
-    const t2 = await text(); ok(t2 === 'Unread▾' || t2 === 'Messages · Unread▾', 'desktop: Unread picked, the tile names it', t2);
+    const t2 = await text(); ok(t2 === 'Messages · Unread▾', 'desktop: Unread picked, the tile reads "Messages · Unread ▾"', t2);
+    const cut2 = await p.evaluate(() => [...document.querySelectorAll('.aad-vt .sec-tile[data-sec=slot] :is(.sec-nm-a, .sec-sub)')].map(a => getComputedStyle(a).display === 'none' || a.scrollWidth > a.clientWidth + 1));
+    ok(cut2.length === 2 && !cut2.includes(true), 'desktop: "Messages" and "Unread" both shown whole', cut2);
+    if (out) await p.screenshot({ path: path.join(out, 'tile-menu-hint-desktop-unread-800.png') });
     await p.locator('.aad-vt .sec-tile[data-sec=home]').first().click(); await nap(1000);
     await p.locator('.aad-vt .sec-tile[data-sec=slot] [data-sec-chev]').first().click(); await nap(1500);
     ok(await menu() === 'menu', 'desktop: one tap on the ▾ from Home opens Messages and its menu', await menu());
@@ -133,7 +136,8 @@ async function desktop(browser) {
       const t = document.querySelector('#dock .sec-tile[data-sec=slot]'), nm = t?.querySelector('.sec-nm'), ch = t?.querySelector('.sec-chev'), sub = t?.querySelector('.sec-sub');
       const r = e => e ? (b => ({ x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height), r: Math.round(b.right) }))(e.getBoundingClientRect()) : null;
       const vis = nm ? (nm.children.length ? [...nm.children].filter(c => getComputedStyle(c).display !== 'none').map(c => c.textContent).join('') : nm.textContent) : '';
-      return { text: vis, all: nm?.textContent || '', aria: t?.getAttribute('aria-label') || '', popup: t?.getAttribute('aria-haspopup') || '', tile: r(t), chev: r(ch), sub: r(sub),
+      return { text: vis, all: nm?.textContent || '', aria: t?.getAttribute('aria-label') || '', popup: t?.getAttribute('aria-haspopup') || '', tile: r(t), chev: r(ch), sub: r(sub), name: r(t?.querySelector('.sec-nm-a')), dock: r(document.getElementById('dock')), vh: innerHeight,
+        hit: sub ? (b => !!document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest?.('#dock .sec-tile[data-sec=slot]'))(sub.getBoundingClientRect()) : null,
         subCut: !!sub && sub.scrollWidth > sub.clientWidth + 1, nameCut: (a => !!a && getComputedStyle(a).display !== 'none' && a.scrollWidth > a.clientWidth + 1)(t?.querySelector('.sec-nm-a')), chevSeen: !!ch && getComputedStyle(ch).visibility !== 'hidden' && ch.getBoundingClientRect().width > 2,
         others: [...document.querySelectorAll('#dock .sec-tile:not([data-sec=slot])')].map(b => b.querySelector('.sec-nm')?.outerHTML) };
     });
@@ -170,8 +174,13 @@ async function desktop(browser) {
       // Ask 3: pick Unread: the tile reads "Messages · Unread ▾".
       await p.locator('#appsPanel [data-apmenu]', { hasText: 'Unread' }).first().click(); await nap(1500);
       const B = await look();
-      // (the phone's tile, about 80 px, has no room for "Messages · Unread": the label takes the name's place there)
-      ok(B.all === 'Messages · Unread▾' && B.text === (B.tile.w < 150 ? 'Unread▾' : 'Messages · Unread▾') && B.chevSeen, 'Unread picked: the tile shows "Unread ▾" (narrow) / "Messages · Unread ▾" (wide)', B);
+      // (the phone's tile, about 80 px, has no room for it on one line: "Messages ·" over "Unread ▾", every word whole)
+      ok(B.all === 'Messages · Unread▾' && B.text === 'Messages · Unread▾' && B.chevSeen, 'Unread picked: the tile reads "Messages · Unread ▾"', B);
+      ok(!B.nameCut && B.name && B.name.w > 20, 'with a label the name "Messages" is still shown whole', B);
+      const inside = (e, box) => !!e && !!box && e.x >= box.x - 1 && e.r <= box.r + 1 && e.y >= box.y - 1 && e.y + e.h <= box.y + box.h + 1;
+      // (the second line may run into the bar's bottom padding; it is still the tile's own text, so a tap on it is the tile's)
+      ok(inside(B.name, B.tile) && inside(B.sub, B.dock) && inside(B.chev, B.dock) && B.sub.x >= B.tile.x && B.chev.r <= B.tile.r + 1 && B.hit, 'name, label and ▾ all within the tile and the bar; a tap on the label is the tile\'s', B);
+      ok(B.sub && B.name && B.sub.y + B.sub.h <= B.vh && (B.tile.w >= 150 || B.sub.y >= B.name.y + B.name.h - 2), 'narrow: the label is on its own line under the name, on screen', B);
       ok(B.sub && !B.subCut, 'the label is shown whole, not cut', B);
       ok(B.chev && B.chev.r <= B.tile.r + 1 && B.chev.x >= B.tile.x, 'the ▾ stays whole inside the tile', { chev: B.chev, tile: B.tile, cut: B.subCut });
       ok(/Messages, Unread/.test(B.aria), 'screen readers hear "Messages, Unread"', B.aria);

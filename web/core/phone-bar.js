@@ -55,8 +55,8 @@
    * just not intuitive"; switch wizard/tile-menu-hint, off by default: with it off the tiles are drawn as before). The
    * Messenger slot's app that handed Wizard its own menu (WizardApp.menu, core/app-services.js menu.tile) gets a small ▾
    * after its name, and the app's short label for what is on after a dot ("Messages · Unread ▾"). Where the tile is too
-   * narrow for both (the phone's, about 80 px) the label takes the name's place ("Unread ▾", cut with … if long; the
-   * tile's bubble and its spoken name still say Messages), so what is on stays readable (tile-menu-hint/tweak.css). The
+   * narrow for one line (the phone's, about 80 px) the same words wrap to two, "Messages ·" over "Unread ▾" (a long
+   * label cut with …), so the name and what is on both stay readable (tile-menu-hint/tweak.css). The
    * ▾ is always one tap: it opens the menu also while another section is in front (the bar's
    * taps: app-sections.js and desktop below). */
   const HINT = 'wizard/tile-menu-hint';

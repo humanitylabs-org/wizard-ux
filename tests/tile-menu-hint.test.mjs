@@ -52,3 +52,24 @@ test('the tile name length (--nm-n) counts the name and the ▾, not the label t
   PB.put({ children: [tile], set innerHTML(v) {} }, m.right);
   assert.equal(props['--nm-n'], 10);
 });
+
+test('the ▾ is one tap: chevTap knows a tap on it (only with the switch on); menuSoon opens the menu once the app is in front', async () => {
+  const run = (tweaks, menus) => {
+    const el = { dataset: tweaks ? { tweaks } : {} };
+    const ctx = { window: { WizCore: {}, WizAppServices: { menu: { tile: () => null, of: id => menus[id] || null } } }, document: { documentElement: el }, localStorage: { getItem: () => null, setItem() {} }, JSON, Object, String, Date, setTimeout };
+    ctx.window.window = ctx.window; vm.createContext(ctx); vm.runInContext(barSrc, ctx);
+    return ctx.window;
+  };
+  const tap = chev => ({ target: { closest: s => (s === '[data-sec-chev]' ? (chev ? {} : null) : s === '.sec-tile' ? {} : null) } });
+  const on = run(ON, {}), off = run('wizard/image-zoom', {});
+  assert.equal(on.WizCore.phoneBar.chevTap(tap(true)), true, 'a tap on the ▾');
+  assert.equal(on.WizCore.phoneBar.chevTap(tap(false)), false, 'a tap on the name or icon');
+  assert.equal(off.WizCore.phoneBar.chevTap(tap(true)), false, 'switch off: never the ▾ path');
+  // the app comes to the front a little later and hands over its menu: the menu opens once, then stops looking
+  const menus = {}, w = run(ON, menus); let front = false, opened = 0;
+  w.WizCore.appsPanel = { isOpen: () => opened > 0 };
+  w.WizCore.phoneBar.menuSoon('messenger', () => front, () => { opened++; return true; });
+  await new Promise(r => setTimeout(r, 120)); assert.equal(opened, 0, 'not before the app is in front with its menu');
+  front = true; menus.messenger = { items: [] };
+  await new Promise(r => setTimeout(r, 200)); assert.equal(opened, 1, 'opened once');
+});
