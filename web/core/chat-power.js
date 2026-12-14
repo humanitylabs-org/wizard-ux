@@ -353,7 +353,7 @@ window.WosChatPower = function chatPower(A) {
     const key = turnKey(tn);
     // The working clock (wizard-os issue 1614) also counts this turn's open stream: its newest event and answer characters.
     const st = live && !c.stream?.landed ? c.stream : null;
-    return WK.html(tn, { live, stopping: live && !!c.stopping, otherChat: live && !!c.otherChat, helperStatus, streamSteps: live && !c.stream?.landed && !c.stream?.terminal ? c.stream?.steps : [], lastOutput: st?.at, chars: st?.chars || 0, open: !!c.wkOpen?.has(key), md: A.md, esc, clip, key });
+    return WK.html(tn, { live, stopping: live && !!c.stopping, otherChat: live && !!c.otherChat, helperStatus, streamSteps: live && !c.stream?.landed && !c.stream?.terminal ? c.stream?.steps : [], clock: { lastOutput: st?.at, chars: st?.chars || 0 }, open: !!c.wkOpen?.has(key), md: A.md, esc, clip, key });
   }
 
   /* ================= #11 models ================= */

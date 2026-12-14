@@ -30,12 +30,12 @@ function mount(html) {
   const cls = new Set(html.match(/<details class="([^"]*)"/)[1].split(' '));
   return { dataset: { wkClock: attr('data-wk-clock'), wkBase: attr('data-wk-base') }, querySelector: s => (s === '.wk-l' ? label : null), classList: { toggle: (c, v) => (v ? cls.add(c) : cls.delete(c)), contains: c => cls.has(c) }, label };
 }
-const opts = { live: true, open: false, key: 'turn', md: esc, esc, clip };
+const opts = { live: true, open: false, key: 'turn', md: esc, esc, clip, clock: {} };
 const turn = { u: { at: T0 }, notes: [], work: [{ at: T0 + 2000, calls: [{ id: 'a', label: 'Read a file' }] }, { at: T0 + 3000, role: 'tool', callId: 'a' }] };
 
 test('off: the live row is unchanged (no clock, no count, no stall state, no timer job)', () => {
   const off = page(false);
-  const html = off.W.html(turn, { ...opts, now: T0 + 400000, lastOutput: T0 + 3000, chars: 1240 });
+  const html = off.W.html(turn, { ...opts, now: T0 + 400000, clock: { lastOutput: T0 + 3000, chars: 1240 } });
   assert.match(html, /<span class="wk-l">Read a file · 6m 40s<\/span>/);
   assert.doesNotMatch(html, /data-wk-clock|stalled|Working…|Writing…|characters|stuck/);
   assert.equal(off.jobs.length, 0, 'no ticking job while the switch is off');
@@ -50,7 +50,7 @@ test('on: Working… with a counting clock, then Writing… with the streamed ch
   assert.match(quiet, /<span class="wk-l">Working… 1m 05s · Read a file<\/span>/);
   assert.match(quiet, / data-wk-clock="\d+,\d+,0"/);
   assert.equal(on.jobs.length, 1); assert.equal(on.jobs[0].ms, 1000);
-  const streaming = on.W.html(turn, { ...opts, now: T0 + 252000, lastOutput: T0 + 250000, chars: 1240 });
+  const streaming = on.W.html(turn, { ...opts, now: T0 + 252000, clock: { lastOutput: T0 + 250000, chars: 1240 } });
   assert.match(streaming, /<span class="wk-l">Writing… 4m 12s · 1,240 characters · Read a file<\/span>/);
   assert.doesNotMatch(streaming, /stalled/);
   on.W.html(turn, { ...opts, now: T0 + 1000 });
@@ -61,7 +61,7 @@ test('on: Working… with a counting clock, then Writing… with the streamed ch
 
 test('on: the tick keeps the clock counting with no new event, and warns only after 3 minutes of no output', () => {
   const on = page(true);
-  const el = mount(on.W.html(turn, { ...opts, now: T0 + 10000, lastOutput: T0 + 9000, chars: 12 }));
+  const el = mount(on.W.html(turn, { ...opts, now: T0 + 10000, clock: { lastOutput: T0 + 9000, chars: 12 } }));
   on.rows.push(el);
   const realNow = Date.now;
   try {
@@ -75,11 +75,11 @@ test('on: the tick keeps the clock counting with no new event, and warns only af
     assert.equal(el.classList.contains('stalled'), true);
   } finally { on.ctx.Date.now = realNow; }
   // New output (a newer stream event) clears the warning at the next paint.
-  const again = on.W.html(turn, { ...opts, now: T0 + 200000, lastOutput: T0 + 199000, chars: 30 });
+  const again = on.W.html(turn, { ...opts, now: T0 + 200000, clock: { lastOutput: T0 + 199000, chars: 30 } });
   assert.doesNotMatch(again, /stalled|stuck/);
   assert.match(again, /Writing… 3m 20s · 30 characters/);
   // A transcript step newer than the stream counts as output too.
-  const stepped = on.W.html({ ...turn, work: [...turn.work, { at: T0 + 300000, calls: [{ id: 'b', label: 'Wrote a file' }] }] }, { ...opts, now: T0 + 301000, lastOutput: T0 + 9000 });
+  const stepped = on.W.html({ ...turn, work: [...turn.work, { at: T0 + 300000, calls: [{ id: 'b', label: 'Wrote a file' }] }] }, { ...opts, now: T0 + 301000, clock: { lastOutput: T0 + 9000 } });
   assert.doesNotMatch(stepped, /stalled/); assert.match(stepped, /Working… 5m 01s · Wrote a file/);
 });
 
@@ -93,8 +93,12 @@ test('on: Stop, a helper, another chat and an open question keep their own words
   assert.match(q, /<span class="wk-l">Waiting on you · /); assert.doesNotMatch(q, /data-wk-clock|stuck/);
   assert.doesNotMatch(on.W.html(turn, { ...opts, live: false }), /data-wk-clock|Working…/, 'a finished turn keeps Worked for …');
   // Incognito's row has no start time and repaints on every delta: it keeps its old label, never a clock from 0s.
-  const inc = on.W.html({ work: [] }, { ...opts, now: T0 + 500000, lastOutput: T0 + 400000, chars: 50 });
+  const inc = on.W.html({ work: [] }, { ...opts, now: T0 + 500000, clock: { lastOutput: T0 + 400000, chars: 50 } });
   assert.match(inc, /<span class="wk-l">Working<\/span>/); assert.doesNotMatch(inc, /data-wk-clock|Working…|stuck/);
+  // A caller that hands over no run stream (incognito-chat.js passes no clock) never gets one, even with a start time.
+  const { clock: _c, ...plain } = opts;
+  const noClock = on.W.html(turn, { ...plain, now: T0 + 500000 });
+  assert.match(noClock, /<span class="wk-l">Read a file · 8m 20s<\/span>/); assert.doesNotMatch(noClock, /data-wk-clock|Working…|stuck|stalled/);
 });
 
 // chat-power's workHtml hands the open stream's newest event and characters to the row, the same for the main agent and

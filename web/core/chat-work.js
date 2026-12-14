@@ -127,10 +127,13 @@
     if (live && o.otherChat && !helper) label = ['Waiting for another chat to finish', dur(r.worked)].filter(Boolean).join(' · ');
     if (live && o.stopping) label = 'Stopping…'; // the owner's Stop was asked for (wizard-ux issue 1576)
     let clockAttr = '', stalled = false;
-    // A turn with no start time (incognito's row, redrawn on every delta) keeps its old label: no clock to count from.
-    if (live && fin(r.start) && !helper && !o.otherChat && !o.stopping && !waiting && clockOn()) {
+    // Only a caller that hands over its run's stream (o.clock: { lastOutput, chars }) gets the clock: today the thread's
+    // own live row (chat-power workHtml). Every other caller (incognito's row, redrawn on every delta) keeps its label.
+    // A turn with no start time has no clock to count from either.
+    const oc = o.clock;
+    if (live && oc && fin(r.start) && !helper && !o.otherChat && !o.stopping && !waiting && clockOn()) {
       const at = fin(o.now) ? o.now : Date.now(), since = r.start;
-      const c = { since, last: Math.max(since, fin(r.last) ? r.last : 0, fin(o.lastOutput) ? o.lastOutput : 0), chars: Math.max(0, Number(o.chars) || 0), base: [r.plan ? `${r.done} of ${r.plan.length}` : '', doing].filter(Boolean).join(' · ') };
+      const c = { since, last: Math.max(since, fin(r.last) ? r.last : 0, fin(oc.lastOutput) ? oc.lastOutput : 0), chars: Math.max(0, Number(oc.chars) || 0), base: [r.plan ? `${r.done} of ${r.plan.length}` : '', doing].filter(Boolean).join(' · ') };
       const cl = clockLabel(c, at);
       label = cl.text; stalled = cl.stalled; clockAttr = ` data-wk-clock="${Math.round(c.since)},${Math.round(c.last)},${c.chars}" data-wk-base="${esc(c.base)}"`;
       startTicking();
