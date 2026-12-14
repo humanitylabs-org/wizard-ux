@@ -368,7 +368,10 @@ html[data-shell="desktop"][data-layout="ai-apps"][data-vc-orb="aside"] .aad-orb:
   html[data-shell="desktop"][data-layout="ai-apps"] .aad-rw[data-kind="working"] .aad-st { animation-duration: 3s; }
 }
 
-html[data-shell="desktop"][data-layout="ai-apps"] #stage > .wsp[data-aad-anim="thread"] .win .dchats .pane-main .ch-thread { animation: aad-in-left 220ms cubic-bezier(.2, .8, .2, 1) both; }
+/* a chat picked: only its messages slide in; the header and the message bar are the same controls in the same place in
+ * every chat, so they stay put (wizard-ux issue 2910); Reduce motion: nothing slides */
+html[data-shell="desktop"][data-layout="ai-apps"] #stage > .wsp[data-aad-anim="thread"] .win .dchats .pane-main .ch-thread > .ch-msgs { animation: aad-in-left 220ms cubic-bezier(.2, .8, .2, 1) both; }
+@media (prefers-reduced-motion: reduce) { html[data-shell="desktop"][data-layout="ai-apps"] #stage > .wsp[data-aad-anim="thread"] .win .dchats .pane-main .ch-thread > .ch-msgs { animation: none; } }
 @keyframes aad-in-left { from { transform: translateX(-24px); opacity: 0; } }
 @keyframes aad-fade { from { opacity: 0; } }
 /* ---------- round 7 (Miguel, 2 Nov 2026) ---------- */
@@ -1143,7 +1146,8 @@ html[data-shell="desktop"][data-layout="ai-apps"][data-aad-pane-side="end"][data
  * folded rail's list from the right */
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-pane-side="end"][data-aad-app-side="start"] #stage > .wsp[data-aad-role="app"][data-aad-anim="app"] { animation-name: aad-swap-app-in; }
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-pane-side="end"][data-aad-app-side="start"] :is(#stage > .wsp[data-aad-role="chat"][data-aad-anim="dock"], .aad-ctop[data-aad-anim="dock"]) { animation-name: aad-swap-col-in; }
-html[data-shell="desktop"][data-layout="ai-apps"][data-aad-pane-side="end"] #stage > .wsp[data-aad-anim="thread"] .win .dchats .pane-main .ch-thread { animation-name: aad-swap-thread-in; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-pane-side="end"] #stage > .wsp[data-aad-anim="thread"] .win .dchats .pane-main .ch-thread > .ch-msgs { animation-name: aad-swap-thread-in; }
+@media (prefers-reduced-motion: reduce) { html[data-shell="desktop"][data-layout="ai-apps"][data-aad-pane-side="end"] #stage > .wsp[data-aad-anim="thread"] .win .dchats .pane-main .ch-thread > .ch-msgs { animation: none; } }
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-pane-side="end"] .aad-fly { animation-name: aad-swap-fly; }
 /* a Mac window's traffic lights sit over the left column: the Apps column's header steps below them, the chats on the
  * right no longer need to */

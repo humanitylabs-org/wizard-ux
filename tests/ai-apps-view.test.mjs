@@ -1074,7 +1074,16 @@ test('round 7 + 15 desktop: the app panel and the docked chat are back (Arc), ca
   assert.equal(w.q('.aad-ctop').hidden, false, 'its title row');
   w.st.route = { home: false, view: 'thread', thread: 'r2', desk: 1 }; w.emit('route', w.st.route);
   assert.equal(p.chatDesk.dataset.aadAnim, 'thread', 'the next thread animates in');
-  assert.match(style(p.thread)('animation'), /^aad-in-left 220ms /, 'a thread from the left, a calm 220 ms');
+  assert.match(style(p.msgs)('animation'), /^aad-in-left 220ms /, 'a thread\'s messages from the left, a calm 220 ms');
+  // wizard-ux issue 2910: only the messages slide; the header and the message bar (children of .ch-thread) stay put
+  const compose = node('form', 'ch-compose', p.thread);
+  for (const n of [p.thread, compose]) assert.equal(style(n)('animation'), '', `${n.className}: never slides on a chat switch`);
+  const reduce = { media: m => /prefers-reduced-motion: reduce/.test(m) };
+  assert.equal(style(p.msgs, reduce)('animation'), 'none', 'Reduce motion: nothing slides');
+  w.html.setAttribute('data-aad-pane-side', 'end');
+  assert.equal(style(p.msgs)('animation-name'), 'aad-swap-thread-in', 'chats sidebar on the right: the messages slide from that side');
+  assert.equal(style(p.thread)('animation-name'), '', 'mirrored: the thread itself still never slides');
+  assert.equal(style(p.msgs, reduce)('animation'), 'none', 'mirrored, Reduce motion: nothing slides');
 });
 /* Miguel, 2 Nov 2026: apps live on Home (Grid or the Orb scene); every desktop ⌥ key keeps working, with hold-⌥ hints. */
 test('Home apps: open first (badged first), then the rest installed, real apps only; app letters avoid the desktop\'s own ⌥ keys', async () => {
