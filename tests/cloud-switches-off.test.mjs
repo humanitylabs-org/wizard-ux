@@ -12,19 +12,22 @@ import { cloudProblems } from '../tools/cloud-switches.mjs';
 const catalog = JSON.parse(read('web/tweaks/catalog.json'));
 
 function manifests() {
-  const out = {};
+  const out = {}, profiles = {};
   for (const author of readdirSync(new URL('../web/tweaks/', import.meta.url), { withFileTypes: true })) {
     if (!author.isDirectory()) continue;
     for (const pkg of readdirSync(new URL(`../web/tweaks/${author.name}/`, import.meta.url), { withFileTypes: true })) {
       const rel = `web/tweaks/${author.name}/${pkg.name}/manifest.json`;
+      if (pkg.name === 'profile.json') profiles[author.name] = JSON.parse(read(`web/tweaks/${author.name}/profile.json`));
       if (pkg.isDirectory() && existsSync(new URL(`../${rel}`, import.meta.url))) out[`${author.name}/${pkg.name}`] = JSON.parse(read(rel));
     }
   }
-  return out;
+  return { packages: out, profiles };
 }
 
 test('no shipped cloud switch is on by default (DECISIONS #118)', () => {
-  assert.deepEqual(cloudProblems(catalog, manifests(), coreFeatures), []);
+  const { packages, profiles } = manifests();
+  assert.ok(Object.keys(profiles).length && Object.keys(packages).length);
+  assert.deepEqual(cloudProblems(catalog, packages, coreFeatures, profiles), []);
 });
 
 test('a cloud tweak in defaults, promotedDefaults or a default-on core feature fails', () => {
@@ -35,6 +38,9 @@ test('a cloud tweak in defaults, promotedDefaults or a default-on core feature f
   assert.deepEqual(cloudProblems({ promotedDefaults: ['wizard/summaries'] }, pkgs, {}), ['wizard/summaries: sends personal data to a cloud, so it is never on by default (DECISIONS #118)']);
   assert.deepEqual(cloudProblems({}, {}, { 'wizard/core-x': { id: 'wizard/core-x', default: true, cloud } }), ['wizard/core-x: sends personal data to a cloud, so it is never on by default (DECISIONS #118)']);
   assert.deepEqual(cloudProblems({}, {}, { 'wizard/core-x': { id: 'wizard/core-x', default: false, cloud } }), []);
+  assert.deepEqual(cloudProblems({}, pkgs, {}, { miguel: { id: 'miguel', tweaks: ['wizard/summaries'] } }), ['wizard/summaries: sends personal data to a cloud, so it is never on by default (DECISIONS #118)'],
+    'a skin profile preset turns it on, and the flatten migration keeps it on as the owner\'s own switch');
+  assert.deepEqual(cloudProblems({}, pkgs, {}, { miguel: { id: 'miguel', tweaks: ['wizard/summaries'], off: ['wizard/summaries'] } }), []);
 });
 
 test('a cloud declaration says what it sends and where', () => {
