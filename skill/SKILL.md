@@ -207,6 +207,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Share feature counts**: Shares tried switches. Where: Settings › Privacy › Feature counts.
 - **Smart inbox: only what needs you**: Only what blocks you. Where: Settings › Chats & app screens › Smart inbox: only what needs you.
 - **Inbox: the 3 things that matter now**: Hourly ping. Where: Settings › Chats & app screens › Inbox: the 3 things that matter now.
+- **Apps column follows the split**: Apps in split. Where: Settings › Appearance › Desktop.
 
 No longer switches (owners and old chats may still name them):
 - **Long-task done note**: on for all.
@@ -291,12 +292,12 @@ No longer switches (owners and old chats may still name them):
 - **Backup health in Resources**: on for all: Home › Resources › Health.
 - **Ask before sharing feature counts**: on for all: Share feature counts waits for your Share tap.
 - **Add an app: search the App Store too**: on for all: Add an app on the desktop also lists App Store apps.
-- **Result reader**: on for all: a private model files how each finished background task ended in the inbox.
-- **Install sheet recommends private AI**: on for all: installing a personal-data app with no private agent recommends private AI.
-- **Agent access under the browser boundary**: on for all: Connected accounts' Agent access sets which agents use each account app.
+- **Result reader**: on for all: a private model files how each background task ended.
+- **Install sheet recommends private AI**: on for all: a personal-data app with no private agent recommends it.
+- **Agent access under the browser boundary**: on for all: Agent access sets which agents use each account app.
 - **Channels in Chats**: on for all: Chats has Inbox, Tags and Sent; a tag shows chats as posts.
 - **Why a reply failed**: on for all: Chats › Errors and the thread say why a reply failed.
-- **Thread tracker**: retired: Needs you now shows on the reply that needs the owner (Mark done) and in Inbox.
+- **Thread tracker**: retired: Needs you shows on the reply that needs the owner and in Inbox.
 - **Working chats wait in Sent**: on for all: waits in Sent › Working with its spinner.
 - **Check for updates**: on for all.
 - **One quiet phone notification**: on for all: no Ready line, push is the Messenger Unread line.
@@ -305,7 +306,7 @@ No longer switches (owners and old chats may still name them):
 - **Shorter app updates**: on for all: an app update stops the app once, for seconds.
 - **Wizard for Mac in About & updates**: on for all: in Wizard for Mac, About & updates has a Wizard for Mac group.
 - **Reply to Telegram and Slack chats**: on for all: reply in Chats to a Telegram or Slack chat via that app.
-- **Models from your connectors**: removed: the model menu in Chats lists the models of every AI connection you connected.
+- **Models from your connectors**: removed: the model menu lists every connected AI's models.
 - **One UI icon count**: on for all.
 - **Instant home-screen apps**: on for all: Android home-screen icons open at once on their last screen.
 - **Instant phone notifications**: on for all: Android app notifications arrive within seconds, even locked.

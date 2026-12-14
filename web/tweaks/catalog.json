@@ -32,7 +32,8 @@
     "wizard/rail-settings-gear",
     "wizard/unread-inbox-count",
     "wizard/phone-nav-approved",
-    "wizard/model-guidance"
+    "wizard/model-guidance",
+    "wizard/apprail-follows-split"
   ],
   "defaults": [],
   "promotedDefaults": [],

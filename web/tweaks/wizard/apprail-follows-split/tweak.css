@@ -1,0 +1,24 @@
+/* The Apps column follows the split (wizard-ux issue 2913, switch wizard/apprail-follows-split, off by default).
+ * layouts/ai-apps/desktop-panes.js puts the column right before the split's right side and marks
+ * html[data-aad-dock-at="split"] while it is there; the column itself keeps its look, strip and hover slide-out.
+ * Here, no new look: on Wizard for Mac the window buttons' room goes to whatever now sits at the far left (AI chats'
+ * header, or the left app's header), not to the column, and AI chats' Home keeps its message box and orb clear of it. */
+html[data-shell="desktop"][data-layout="ai-apps"][data-shell][data-layout][data-aad-dock-edge="start"][data-aad-dock-at="split"][data-native-chrome="mac"][data-tweaks~="wizard/apprail-follows-split"] .aad-vth { margin-top: 0; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-shell][data-layout][data-aad-dock-edge="start"][data-aad-dock-at="split"][data-native-chrome="mac"][data-tweaks~="wizard/apprail-follows-split"] .aad-sh { margin-top: 0; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-shell][data-layout][data-aad-dock-edge="start"][data-aad-dock-at="split"][data-native-chrome="mac"][data-app-rail-chats="left"][data-tweaks~="wizard/apprail-follows-split"] .aad-sh { margin-top: var(--aad-mac-top); }
+html[data-shell="desktop"][data-layout="ai-apps"][data-shell][data-layout][data-aad-dock-edge="start"][data-aad-dock-at="split"][data-native-chrome="mac"][data-tweaks~="wizard/apprail-follows-split"]:not([data-app-rail-chats="left"]) #stage > .wsp[data-aad-role="app"] > .aad-ptop { padding-left: max(14px, var(--wz-chrome-left)); }
+/* (AI chats on the far left with its sidebar folded: the folded rail's first button, Open sidebar, steps below the window
+ * buttons too, as it does with no Apps column before it) */
+html[data-shell="desktop"][data-layout="ai-apps"][data-shell][data-layout][data-aad-dock-edge="start"][data-aad-dock-at="split"][data-native-chrome="mac"][data-app-rail-chats="left"][data-tweaks~="wizard/apprail-follows-split"] .aad-rail { padding-top: calc(8px + var(--aad-mac-top)); }
+/* AI chats beside an app with no chat open (its Home): the message box and the orb keep clear of the column as they
+ * keep clear of the app (layouts/ai-apps/desktop.css, the Home composer rules), on either side. */
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-dock-at="split"][data-tweaks~="wizard/apprail-follows-split"][data-aad-split]:not([data-aad-chat]):not([data-aad-wide]) #stage > .wsp[data-aad-role="chat"] .win .dchats .pane-main .ch-compose {
+  --aad-app-w2: calc(var(--aad-app-w) + var(--aad-pane-dock-width));
+  width: min(768px, calc(100% - var(--aad-app-w2) - 48px)); margin-left: max(24px, calc((100% - var(--aad-app-w2) - min(768px, calc(100% - var(--aad-app-w2) - 48px))) / 2)); margin-right: 0;
+}
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-dock-at="split"][data-tweaks~="wizard/apprail-follows-split"] .aad-orb { left: calc(var(--aad-side) + var(--aad-chat-w, 0px) + (100vw - var(--aad-side) - var(--aad-chat-w, 0px) - var(--aad-app-w, 0px) - var(--aad-pane-dock-width) - var(--aad-rs)) / 2 - 30px); }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-pane-side="end"][data-aad-app-side="start"][data-aad-dock-at="split"][data-tweaks~="wizard/apprail-follows-split"][data-aad-split]:not([data-aad-chat]):not([data-aad-wide]) #stage > .wsp[data-aad-role="chat"] .win .dchats .pane-main .ch-compose {
+  --aad-app-w2: calc(var(--aad-app-w) + var(--aad-pane-dock-width));
+  margin-left: max(calc(var(--aad-app-w2) + 24px), calc(var(--aad-app-w2) + (100% - var(--aad-app-w2) - min(768px, calc(100% - var(--aad-app-w2) - 48px))) / 2));
+}
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-pane-side="end"][data-aad-app-side="start"][data-aad-dock-at="split"][data-tweaks~="wizard/apprail-follows-split"] .aad-orb { left: calc(var(--aad-side) + var(--aad-app-w, 0px) + var(--aad-pane-dock-width) + var(--aad-chat-w, 0px) + (100vw - var(--aad-side) - var(--aad-chat-w, 0px) - var(--aad-app-w, 0px) - var(--aad-pane-dock-width) - var(--aad-rs)) / 2 - 30px); }
