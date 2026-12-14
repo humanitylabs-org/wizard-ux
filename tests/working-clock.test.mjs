@@ -92,6 +92,9 @@ test('on: Stop, a helper, another chat and an open question keep their own words
   const q = on.W.html(asks, { ...opts, now: T0 + 500000 });
   assert.match(q, /<span class="wk-l">Waiting on you · /); assert.doesNotMatch(q, /data-wk-clock|stuck/);
   assert.doesNotMatch(on.W.html(turn, { ...opts, live: false }), /data-wk-clock|Working…/, 'a finished turn keeps Worked for …');
+  // Incognito's row has no start time and repaints on every delta: it keeps its old label, never a clock from 0s.
+  const inc = on.W.html({ work: [] }, { ...opts, now: T0 + 500000, lastOutput: T0 + 400000, chars: 50 });
+  assert.match(inc, /<span class="wk-l">Working<\/span>/); assert.doesNotMatch(inc, /data-wk-clock|Working…|stuck/);
 });
 
 // chat-power's workHtml hands the open stream's newest event and characters to the row, the same for the main agent and
