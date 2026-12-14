@@ -358,15 +358,14 @@ window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draf
     const h = (typeof rb === 'string' ? rb.replace(/data-morph-key="rb:/g, 'data-morph-key="rbq:') : '') + pk;
     return h ? `<div class="ch-rquick" data-reply-quick>${h}</div>` : '';
   }
-  // Install beside an agent's build handoff (humanitylabs-org/wizard-ux#2715, switch wizard/build-install-action, off by
-  // default): a reply whose own line is this Wizard's build link (`wam build-link`: relative or this origin, exactly view,
-  // build and a 64-hex sha256; never quoted, in other words or from another origin) gets one Install in its action row.
-  // The tap opens the Store's own Install sheet (core/chats-bind.js), where the owner confirms; it never installs. An
-  // older link for an app the chat links again further down says Out of date. The preview row (chats-threadpaint.js)
-  // stays as it is. c.binTurns is the thread's turns (chats-threadpaint.js renderThread).
+  // Install beside an agent's build handoff (humanitylabs-org/wizard-ux#2715, on for everyone): a reply whose own line
+  // is this Wizard's build link (`wam build-link`: relative or this origin, exactly view, build and a 64-hex sha256;
+  // never quoted, in other words or from another origin) gets one Install in its action row. The tap opens the
+  // Store's own Install sheet (core/chats-bind.js), where the owner confirms; it never installs. An older link for an
+  // app the chat links again further down says Out of date. The preview row (chats-threadpaint.js) stays as it is.
+  // c.binTurns is the thread's turns (chats-threadpaint.js renderThread).
   function buildInstallHtml(c, a) {
-    let on = false; try { on = (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/build-install-action'); } catch (_) {}
-    const b = on && a?.text ? trustedBuild(a.text) : null;
+    const b = a?.text ? trustedBuild(a.text) : null;
     if (!b) return '';
     if (c.binFor !== c.binTurns) { c.binFor = c.binTurns; c.binNewest = new Map(); for (const t of c.binTurns || []) { const n = t.a?.text ? trustedBuild(t.a.text) : null; if (n) c.binNewest.set(n.id, n.sha); } }
     if ((c.binNewest?.get(b.id) ?? b.sha) !== b.sha) return '<button type="button" class="ch-binst" data-binst-stale disabled title="This app changed: the newer link is further down this chat">Out of date</button>';
