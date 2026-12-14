@@ -185,7 +185,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Ignored offers stop asking**: Ignored offers lapse.
 - **Menu hint on the Messages tile**: Tile ▾.
 - **Notifications like a Mac**: macOS cards top right; iOS banners.
-- **Phone icons for AI Chats and Messages on desktop**: Phone icons on desktop.
 - **Quiet app updates**: No inbox item for app updates that worked.
 - **Reply link card at the top**: Link card at chat top.
 - **Sent's running count**: Running chats.
@@ -209,6 +208,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Apps column follows the split**: Apps in split. Where: Settings › Appearance › Desktop.
 
 No longer switches (owners and old chats may still name them):
+- **Phone icons for AI Chats and Messages on desktop**: on for all.
 - **Inbox counts unread chats**: on for all.
 - **Alert cards in one row**: on for all.
 - **Approved phone navigation**: on for all.
