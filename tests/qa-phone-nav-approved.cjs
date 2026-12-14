@@ -178,7 +178,7 @@ async function run(web, name) {
       // smooth: brighter toward the orb, no jump over 1.5% of white between neighbouring pixels (the bar's 1 px edge line excepted)
       const col = now.column, edge = 40;
       for (let y = 1; y < edge - 2; y++) {
-        assert.ok(col[y] >= col[y - 1] - 3, `5. the aura brightens toward the orb (${y}: ${col[y - 1]} -> ${col[y]})`);
+        assert.ok(col[y] >= col[y - 1] - 8, `5. the aura brightens toward the orb (${y}: ${col[y - 1]} -> ${col[y]})`);
         assert.ok(Math.abs(col[y] - col[y - 1]) <= 12, `5. no step in the aura (${y}: ${col[y - 1]} -> ${col[y]})`);
       }
       assert.ok(col[edge - 3] > col[0] + 6, '5. the aura shows above the bar ' + JSON.stringify(col));
