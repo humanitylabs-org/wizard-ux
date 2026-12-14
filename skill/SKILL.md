@@ -181,7 +181,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Alerts look like alerts**: Labels alerts.
 - **Approved phone navigation**: Approved bar.
 - **Best for lines in the model menu**: Advice.
-- **Cool glowing tag icons in AI chats**: Tag symbols, cool tints.
 - **Devices page in Settings**: Paired phones.
 - **Feedback step in the first chat**: Feedback setup step.
 - **First-time tips**: Once-only tips.
@@ -212,6 +211,7 @@ Switches that are ordinary settings or views, not tester switches:
 
 No longer switches (owners and old chats may still name them):
 - **Inbox counts unread chats**: on for all.
+- **Cool glowing tag icons in AI chats**: on for all.
 - **Install on build replies**: on for all.
 - **Chat actions that fit the moment**: on for all.
 - **Long-task done note**: on for all.

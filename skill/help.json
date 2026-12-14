@@ -417,10 +417,6 @@
       "help": "Only what blocks you.",
       "where": "Settings › Chats & app screens › Smart inbox: only what needs you"
     },
-    "wizard/cool-chat-icons": {
-      "help": "Tag symbols, cool tints.",
-      "where": "Settings › Try new features › Cool glowing tag icons in AI chats"
-    },
     "wizard/alert-labels": {
       "help": "Labels alerts.",
       "where": "Settings › Try new features › Alerts look like alerts"
@@ -680,6 +676,7 @@
   },
   "retired": {
     "Inbox counts unread chats": "on for all.",
+    "Cool glowing tag icons in AI chats": "on for all.",
     "Install on build replies": "on for all.",
     "Chat actions that fit the moment": "on for all.",
     "Long-task done note": "on for all.",
