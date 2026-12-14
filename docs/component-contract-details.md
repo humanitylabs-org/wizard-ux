@@ -6,6 +6,8 @@ One owner per capability: [gate](app-reuse-gate.md).
 
 `WosSkinHost` boots AI apps (`wos.desktop-view.v1`, `html[data-layout]`, `data-chats-owner`, `chatsClaimed()`).
 
+Chats list model (`WizChatsListModel`): stalled waits Ready; `sentThreads` `live(thread)`: a Sent row with no row of its own is Working while its open chat is (wizard-ux#2904).
+
 App frame (wizard-ux#2544, on for everyone): `WizardApp.titlebar.set` tools land in two fixed places (Search, one action or More); `WizardApp.tabs.set([{ id, label, count?, on?, menu? }], onTab)` puts the app's tabs in Agents' bar (`.ch-pdock.wapp-tabs`); the app is told by `html[data-wz-frame]`.
 
 App chat actions (wizard-ux#2629, on for everyone): `WizardApp.chat.setActions([{ label, prompt }])` (up to 4; null or [] clears) hands Wizard an app's quick actions; a new chat over that app's window draws only them (`core/chats-status.js` `quickLinksHtml`, read via `WizAppServices.chatActions(appId)`), or no row, and a tap sends the prompt there.
