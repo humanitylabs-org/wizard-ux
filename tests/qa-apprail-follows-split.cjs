@@ -110,6 +110,15 @@ async function run(browser, on, mac) {
     }
     clear(a, 'AI chats left');
     await shot(page, `${tag}-4-chats-left`);
+    if (mac && on) {
+      // the sidebar folded to its rail: the rail's Open sidebar button clears the window buttons too (Codex, PR 2915)
+      await page.locator('.aad-side .aad-sh .aad-tog').click(); await nap(1200); await away(page);
+      const f = await page.evaluate(() => { const t = document.querySelector('.aad-rtog'), b = t?.getBoundingClientRect(); return { side: document.documentElement.dataset.aadSide, top: b ? Math.round(b.top) : null, x: b ? Math.round(b.x) : null }; });
+      f.inset = parseFloat(a.shTop) || 0;   // the window buttons' room, as the unfolded AI chats header took it above
+      r.folded = f; await shot(page, `${tag}-4b-chats-left-folded`);
+      assert.ok(f.side === 'rail' && f.x < 60 && f.inset > 0 && f.top >= f.inset, 'Mac, folded: Open sidebar sits below the window buttons: ' + JSON.stringify(f));
+      await page.locator('.aad-rtog').click(); await nap(1200); await away(page); a = await look(page);
+    }
     // 5. AI chats on the right: Calendar on the left (Open on left), the column before AI chats
     await rowMenu(page, 'calendar', 'Open on left'); a = await look(page); r.chatsRight = { vt: a.vt, side: a.side, chat: a.chat, app: a.app, compose: a.compose, orb: a.orb, vars: a.vars, chatAttr: a.chatAttr, state: a.state };
     assert.deepEqual([a.state.left, a.state.right], ['calendar', 'wizard'], 'Calendar | AI chats');
