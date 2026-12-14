@@ -1,11 +1,10 @@
 'use strict';
-// Alert cards in one row (wizard-ux issue 2925, switch wizard/alert-card-row) in a real browser, disposable synthetic box.
+// Alert cards in one row (wizard-ux issue 2925, on for everyone) in a real browser, disposable synthetic box.
 // For every shell (AI apps 1440, Classic 820 = a narrow desktop pane, phone 393 and 320) and skin (dark Nebula, light
-// Obsidian), a grouped alert and a single one with Open <App>: the open card's ring (quieter than --ac-y with the switch
-// on), where the buttons sit (main button's left edge = the words' left edge; Later and Done together at the card's right
-// inset; one baseline when they fit; nothing clipped or overflowing), the hat on the main button, the gap above the row,
-// the DOM order of the buttons, and that Later and Done still act. QA_SWITCH=off measures the classic two rows.
-// QA_AGENT=<long name> tries a long agent name. Shots in QA_OUT.
+// Obsidian), a grouped alert and a single one with Open <App>: the open card's ring (quieter than --ac-y), where the
+// buttons sit (main button's left edge = the words' left edge; Later and Done together at the card's right inset; one
+// baseline when they fit; nothing clipped or overflowing), the hat on the main button, the gap above the row, the DOM
+// order of the buttons, and that Later and Done still act. QA_AGENT=<long name> tries a long agent name. Shots in QA_OUT.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
@@ -13,7 +12,7 @@ const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'https://alert-card-row-2925.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'alert-card-row-evidence');
 const SHELLS = (process.env.QA_SHELLS || 'aiapps,classic-narrow,phone-393,phone-320').split(','), SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(',');
-const SWITCH = process.env.QA_SWITCH !== 'off', AGENT = process.env.QA_AGENT || '';
+const AGENT = process.env.QA_AGENT || '';
 const VIEW = { aiapps: [1440, 960], classic: [1440, 960], 'classic-narrow': [820, 900], phone: [412, 915], 'phone-393': [393, 852], 'phone-320': [320, 700] };
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), sec = Math.floor(now / 1000), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3;
@@ -45,7 +44,7 @@ const report = { origin, web, cases: [] };
       const context = await browser.newContext({ viewport: { width: VIEW[shell][0], height: VIEW[shell][1] }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
       try {
         await context.routeWebSocket('**/*', w => w.close());
-        const mix = { 'wizard/desktop-chats': true, ...(SWITCH ? { 'wizard/alert-card-row': true } : {}), ...Object.fromEntries((process.env.QA_MIX || '').split(',').filter(Boolean).map(t => [t, true])) };
+        const mix = { 'wizard/desktop-chats': true, ...Object.fromEntries((process.env.QA_MIX || '').split(',').filter(Boolean).map(t => [t, true])) };
         await context.addInitScript(({ shell, skin, mix }) => {
           if (window !== top) return;
           if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
@@ -119,7 +118,6 @@ const report = { origin, web, cases: [] };
           for (const b of m.btns) { assert.ok(!b.clip, name + ': label not clipped ' + b.label); assert.ok(b.x >= m.card.x - 0.5 && b.r <= m.card.r + 0.5, name + ': inside the card ' + b.label); assert.ok(b.h >= 36, name + ': touch target ' + b.label + ' ' + b.h); }
           assert.ok(!m.overflow, name + ': no overflow');
           assert.deepEqual(m.btns.map(b => b.a), app ? ['resolve', 'app', 'snooze', 'done'] : ['resolve', 'snooze', 'done'], name + ': DOM (focus) order');
-          if (!SWITCH) return { two: later.y > pri.y + 1 };
           assert.ok(Math.abs(pri.x - m.textX) <= 1, `${name}: main button starts at the text edge (${pri.x} vs ${m.textX})`);
           assert.ok(pri.hat && !pri.svg, name + ': hat, no sparkles'); assert.equal(pri.hatBg, pri.ink, name + ': hat in the button ink');
           assert.ok(Math.abs(later.y - done.y) < 1 && done.x > later.x && done.x - later.r < 12, name + ': Later then Done together');
@@ -150,7 +148,7 @@ const report = { origin, web, cases: [] };
         m = await card(); entry.single = m; results.single = check(m, 'single'); await shot('single');
         assert.ok(m.btns.some(b => b.a === 'app' && /^Open Mail$/.test(b.label)), 'Open <App> is there: ' + JSON.stringify(m.btns.map(b => b.label)));
         entry.results = results;
-        if (SWITCH) { assert.notEqual(m.ring, m.closed, 'ring differs from a closed card'); assert.ok(!m.ring.includes(m.yellow), 'ring is not the full yellow'); }
+        assert.notEqual(m.ring, m.closed, 'ring differs from a closed card'); assert.ok(!m.ring.includes(m.yellow), 'ring is not the full yellow');
         assert.equal(entry.errors.length, 0, 'browser errors: ' + entry.errors.join('; '));
         entry.pass = true;
       } catch (e) { entry.failure = e.stack; const pages = context.pages(); if (pages[0]) await pages[0].screenshot({ path: path.join(out, stem + '-failure.png') }).catch(() => {}); }

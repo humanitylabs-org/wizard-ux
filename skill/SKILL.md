@@ -177,7 +177,6 @@ Phone: things only the Android app can do: Wizard Everywhere (floating orb), sid
 
 Settings › Try new features lists unfinished features A to Z, each 'by <author>'. Only on the For testers channel; on For everyone they stay hidden, off. The same switches are in the WizardOS Tracker app (Try it). Choices follow the owner to every device.
 
-- **Alert cards in one row**: Alert buttons in one row.
 - **Alerts look like alerts**: Labels alerts.
 - **Best for lines in the model menu**: Advice.
 - **Devices page in Settings**: Paired phones.
@@ -209,6 +208,7 @@ Switches that are ordinary settings or views, not tester switches:
 
 No longer switches (owners and old chats may still name them):
 - **Inbox counts unread chats**: on for all.
+- **Alert cards in one row**: on for all.
 - **Approved phone navigation**: on for all.
 - **Rail Settings gear**: on for all.
 - **Cool glowing tag icons in AI chats**: on for all.
