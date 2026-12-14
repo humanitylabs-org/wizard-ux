@@ -25,7 +25,7 @@ function page(on) {
 }
 // The row as the browser would hold it after a paint: data-* attributes and the label span.
 function mount(html) {
-  const attr = n => { const m = html.match(new RegExp(` ${n}="([^"]*)"`)); return m ? m[1].replaceAll('&amp;', '&').replaceAll('&quot;', '"') : undefined; };
+  const attr = n => { const m = html.match(new RegExp(` ${n}="([^"]*)"`)); return m ? m[1].replaceAll('&quot;', '"').replaceAll('&amp;', '&') : undefined; };
   const label = { textContent: html.match(/<span class="wk-l">([^<]*)<\/span>/)[1] };
   const cls = new Set(html.match(/<details class="([^"]*)"/)[1].split(' '));
   return { dataset: { wkClock: attr('data-wk-clock'), wkBase: attr('data-wk-base') }, querySelector: s => (s === '.wk-l' ? label : null), classList: { toggle: (c, v) => (v ? cls.add(c) : cls.delete(c)), contains: c => cls.has(c) }, label };
