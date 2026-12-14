@@ -10,7 +10,11 @@
 // long ago: no onboarding, no Importer, the phone banner as before), unseeded (the fresh flow on a REAL new box: its
 // ui-preferences hold only setup's chatOnboarding, no launcher seed and no saved display names; the shell's own seed
 // POST, answered the way the Agent Service's seedUiPreferences merges it, must still name app id messenger "Messages"
-// in the rail, the pane header and the onboarding).
+// in the rail, the pane header and the onboarding), feedback (switch wizard/onboarding-feedback on, wizard-ux#2920: after
+// Messages a fourth step installs the Feedback app through the Store's path, shows it alone on the right, ticks once its
+// api/feedback lists an item, Sent it, next goes to Finish; the fresh case is the same flow with the switch off),
+// feedback-later (phone size, a box at the Messages step: typed done -> Feedback installing; Maybe later meanwhile ->
+// Finish, and the finished install never takes over the screen).
 // Usage: QA_PLAYWRIGHT=<module> QA_CHROMIUM=/usr/bin/chromium [QA_OUT=dir] node tests/qa-chat-onboarding.cjs
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -18,7 +22,7 @@ const { MODEL_OPTIONS } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://chat-onboarding.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'chat-onboarding-evidence');
-const CASES = (process.env.QA_CASES || 'fresh,unseeded,existing').split(',');
+const CASES = (process.env.QA_CASES || 'fresh,unseeded,existing,feedback,feedback-later').split(',');
 // fresh: Let's start, Do this later on each step (Finish), the phone pane docked, typed done, the links reopen in the
 // one pane; unseeded: Just chat for now, Continue setup, typed skip/later/next (v2, Miguel's real-Mac test 11 Dec 2026).
 fs.mkdirSync(out, { recursive: true });
@@ -31,22 +35,28 @@ const report = { web, cases: [] };
 
 async function runCase(browser, name) {
   const entry = { name, errors: [], console: [], writes: [], steps: [] }; report.cases.push(entry);
-  const fresh = name !== 'existing', unseeded = name === 'unseeded';
-  const onboarding = { chatOnboarding: { chat: MEET, startedAt: iso(now - 60e3).replace(/\.\d+Z$/, 'Z'), host: 'mac', at: 'welcome', log: [] } };
+  const fresh = name !== 'existing', unseeded = name === 'unseeded', fbLater = name === 'feedback-later', fb = name === 'feedback' || fbLater;
+  const t36 = t => Math.round(t).toString(36);
+  const onboarding = { chatOnboarding: fbLater
+    ? { chat: MEET, startedAt: iso(now - 60e3).replace(/\.\d+Z$/, 'Z'), host: 'mac', at: 'messenger', paused: false, steps: {}, log: [`bot:welcome:${t36(now - 50e3)}`, `me:welcome.start:${t36(now - 40e3)}`, `bot:messenger:${t36(now - 40e3)}`] }
+    : { chat: MEET, startedAt: iso(now - 60e3).replace(/\.\d+Z$/, 'Z'), host: 'mac', at: 'welcome', log: [] } };
   const box = {
     // unseeded: exactly what a new box holds when the shell first opens (wizard-setup wrote only chatOnboarding)
     prefs: unseeded ? { ...onboarding } : { migrations: { 'launcher-seed-v1': true }, ...(fresh ? onboarding : {}),
       launcher: { displayNames: fresh ? { 'wizard-signal': 'Signal', messenger: 'Messages' } : { 'wizard-signal': 'Signal' } } },
     seeds: [],
-    imports: [], accounts: [], phone: 'serving', tips: [], runs: [],
+    imports: [], accounts: [], phone: 'serving', tips: [], runs: [], apps: [...APPS], feedback: [], installs: [],
     sessions: fresh ? [row(MEET, 'Meet Wizard', { wizard_pending_first_send: true })] : [row(MEET, 'Meet Wizard', { message_count: 2, preview: 'Hello!' }), row('wizard_old_1', 'Older chat', { message_count: 4 })],
     messages: fresh ? [] : [{ role: 'user', content: 'Hi', timestamp: now / 1000 - 3 * 864e2 }, { role: 'assistant', content: 'Hello!', timestamp: now / 1000 - 3 * 864e2 + 5 }],
   };
   entry.box = box;
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
+  const context = await browser.newContext({ viewport: fbLater ? { width: 412, height: 915 } : { width: Number(process.env.QA_WIDTH) || 1440, height: Number(process.env.QA_HEIGHT) || 900 }, serviceWorkers: 'block' });
   try {
     await context.routeWebSocket('**/*', w => w.close());
-    await context.addInitScript(() => { if (window !== top) return; window.webkit = { messageHandlers: { wizardNative: { postMessage() {} } } }; });
+    await context.addInitScript(fb => {
+      if (window !== top) return; window.webkit = { messageHandlers: { wizardNative: { postMessage() {} } } };
+      if (fb) localStorage.setItem('wos.skin-tweaks.v1', JSON.stringify({ version: 1, preset: 'none', off: {}, mix: { 'wizard/onboarding-feedback': true } }));
+    }, fb);
     await context.route('**/*', async r => {
       const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
       if (u.origin !== origin) return r.abort();
@@ -68,9 +78,20 @@ async function runCase(browser, name) {
       if (p === '/wizard/v1/settings') return r.fulfill({ json: { settings: { agent: { name: 'Merlin' }, owner: { name: 'Ana' }, setup: { ...(box.phone === 'phone_seen' ? { phone_seen_at: iso(Date.now()) } : {}) } } } });
       if (p === '/importer/api/imports') return r.fulfill({ json: { imports: box.imports } });
       if (p === '/messenger/api/agent-levels') return r.fulfill({ json: { accounts: box.accounts } });
-      if (p.startsWith('/importer/') || p.startsWith('/messenger/') || p.startsWith('/wizard-calendar/')) {
-        const app = p.split('/')[1], title = app === 'messenger' ? 'Messages' : app === 'importer' ? 'Importer' : 'Calendar';
-        return r.fulfill({ contentType: 'text/html', body: `<!doctype html><title>${title}</title><body style="font:16px system-ui;background:#151225;color:#eee;padding:32px"><h1 id="app-${app}">${title}</h1><p>${app === 'importer' ? 'Bring over what ChatGPT, Claude, Claude Code or Hermes know about you.' : app === 'messenger' ? 'Connect WhatsApp, Telegram or Slack.' : 'Your week.'}</p></body>` });
+      // the Feedback app (Store id feedback): listed in the App Index, installed through store-install like a Store Get
+      if (p === prefix + 'store-data/wizard/v1/index/search') return r.fulfill({ json: { apps: [{ id: 'feedback', name: 'Feedback', version: '0.3.2', source: 'standard', repo: 'humanitylabs-org/wizardos-feedback', commit: 'f'.repeat(40) }], next_offset: null } });
+      if (p === prefix + 'store-install/feedback') {
+        const sel = { source: 'standard', repo: 'humanitylabs-org/wizardos-feedback', commit: 'f'.repeat(40), operation: 'install' };
+        if (method === 'POST') { box.installs.push({ body, at: Date.now() }); return r.fulfill({ status: 202, json: { state: 'installing', selection: sel } }); }
+        if (!box.installs.length) return r.fulfill({ status: 404, json: { error: 'no job' } });
+        if (Date.now() - box.installs[0].at < 4000) return r.fulfill({ json: { state: 'installing', selection: sel } });
+        if (!box.apps.some(a => a.id === 'feedback')) box.apps.push({ id: 'feedback', name: 'Feedback', source: 'apps.json', url: '/feedback/' });
+        return r.fulfill({ json: { state: 'installed', selection: sel } });
+      }
+      if (p === '/feedback/api/feedback') return r.fulfill({ json: { ok: true, source: 'local', signed_in: false, items: box.feedback } });
+      if (p.startsWith('/importer/') || p.startsWith('/messenger/') || p.startsWith('/wizard-calendar/') || (p.startsWith('/feedback/') && box.apps.some(a => a.id === 'feedback'))) {
+        const app = p.split('/')[1], title = app === 'messenger' ? 'Messages' : app === 'importer' ? 'Importer' : app === 'feedback' ? 'Feedback' : 'Calendar';
+        return r.fulfill({ contentType: 'text/html', body: `<!doctype html><title>${title}</title><body style="font:16px system-ui;background:#151225;color:#eee;padding:32px"><h1 id="app-${app}">${title}</h1><p>${app === 'importer' ? 'Bring over what ChatGPT, Claude, Claude Code or Hermes know about you.' : app === 'messenger' ? 'Connect WhatsApp, Telegram or Slack.' : app === 'feedback' ? 'Report a bug or ask for something new.' : 'Your week.'}</p></body>` });
       }
       if (method === 'POST' && p === '/wizard/hermes/api/sessions') { box.sessions.unshift(row(body?.id || 'wizard_new', 'New chat')); return r.fulfill({ json: { session: { id: body?.id } } }); }
       if (method === 'POST' && p === '/wizard/hermes/v1/runs') {
@@ -91,7 +112,7 @@ async function runCase(browser, name) {
         return r.fulfill({ status: 404, body: 'No synthetic static asset' });
       }
       if (p === '/wizard/v1/bootstrap') return r.fulfill({ json: { bootstrap: 1, settings: { agent: { name: 'Merlin' }, owner: { name: 'Ana' } }, capabilities: {}, endpoints: { apps: '/wizard/v1/apps' } } });
-      if (p === '/wizard/v1/apps') return r.fulfill({ json: { apps: APPS } });
+      if (p === '/wizard/v1/apps') return r.fulfill({ json: { apps: box.apps } });
       if (p === '/wizard/v1/setup') return r.fulfill({ json: { first_run: fresh, seen: !fresh } });
       if (p === '/wizard/hermes/api/model/options') return r.fulfill({ json: MODEL_OPTIONS });
       if (p === '/wizard/v1/pages/wizard-look/look.json') return r.fulfill({ status: 404, json: { error: 'not_here' } });
@@ -148,6 +169,24 @@ async function runCase(browser, name) {
       return entry;
     }
 
+    if (fbLater) {
+      // phone size: typed done on Messages -> the Feedback step, Feedback installing (it opens full screen once installed)
+      await until(v => v.rows.includes('messenger'), 'the Messages step line');
+      const ta = page.locator('.ch-compose textarea').filter({ visible: true }).last(); await ta.click(); await ta.fill('done'); await ta.press('Enter');
+      await until(v => v.state?.at === 'feedback', 'typed done goes to Feedback');
+      await until(() => box.installs.length === 1, 'Feedback install started', 15000);
+      // Maybe later while it installs: on to Finish, and the install that finishes after never opens Feedback
+      await tap('Maybe later');
+      await until(v => v.state?.at === 'finish', 'Maybe later goes to Finish');
+      await until(() => box.apps.some(a => a.id === 'feedback'), 'the install finished', 20000);
+      await nap(4000);
+      const v = await view(); entry.final = v; await shot('10-later-while-installing');
+      assert.ok(!v.frames.some(f => f.app === 'feedback'), 'Feedback did not take over the screen after Maybe later');
+      assert.ok(v.log.some(l => l === 'open:cancelled:feedback'), 'the pending open was cancelled: ' + JSON.stringify(v.log));
+      assert.deepEqual(v.buttons, ['Send me tips', 'No thanks']);
+      return entry;
+    }
+
     // what is in the one pane on the right: every visible app frame right of the chat, and the chat's own right edge
     const PHONE = 'wizard-phone-steps';
     const pane = async () => {
@@ -167,7 +206,7 @@ async function runCase(browser, name) {
     const listed = () => page.evaluate(id => { const n = [...document.querySelectorAll('[data-chopen]')].find(x => x.dataset.chopen === id); return !!n && n.getClientRects().length > 0; }, MEET);
 
     // 1 · Welcome + checklist on the Meet chat; Meet is in the chat list from the start (no message in it yet)
-    let v = await until(v => v.rows.includes('welcome') && v.check.length === 3, 'welcome');
+    let v = await until(v => v.rows.includes('welcome') && v.check.length === (fb ? 4 : 3), 'welcome');
     await nap(2500); v = await view();
     await shot('1-welcome');
     const fullWidth = v.chatX;
@@ -177,8 +216,12 @@ async function runCase(browser, name) {
     assert.deepEqual(v.checkNames, [
       ['Import memories from the AI you already use', 'Bring over what ChatGPT, Claude, Claude Code or Hermes know about you.'],
       ['Use Wizard on the go', 'Get the WizardOS app on your Android phone or iPhone.'],
-      ['Never miss a message again', 'Connect your messaging apps into one inbox in Messages.']]);
-    assert.equal(await listed(), true, 'the Meet chat is listed while the welcome shows');
+      ['Never miss a message again', 'Connect your messaging apps into one inbox in Messages.'],
+      ...(fb ? [['Help shape Wizard', 'Tell the team what\u2019s broken or what you\u2019d like next.']] : [])]);
+    assert.match(v.lastBot, fb ? /set up in four quick steps/ : /set up in three quick steps/);
+    assert.equal(await page.evaluate(() => document.querySelector('[data-cob-check] .cob-ch')?.textContent), fb ? 'Four quick steps0 of 4 done' : 'Three quick steps0 of 3 done');
+    // (QA_WIDTH under 720: the phone-size layout, whose chat list sits behind the open chat)
+    if (!(Number(process.env.QA_WIDTH) < 720)) assert.equal(await listed(), true, 'the Meet chat is listed while the welcome shows');
     assert.equal(v.banner, false, 'no phone banner'); assert.ok(!v.frames.some(f => f.app === 'importer'), 'no automatic Importer');
     if (unseeded) {
       assert.equal(box.seeds.length, 1, 'the shell seeds the new box once');
@@ -232,6 +275,38 @@ async function runCase(browser, name) {
       assert.ok(v.state.nudgeAt, 'steps left for later: one nudge the next day');
       assert.equal(box.runs.length, 0, 'nothing went to the AI');
       await shot('6-done');
+    } else if (fb) {
+      // Let's start; Do this later on the Importer and the phone; Connected, next on Messages -> the Feedback step
+      await tap('Let\u2019s start');
+      await until(v => v.state?.at === 'importer', 'importer step');
+      await tap('Do this later'); await until(v => v.state?.at === 'phone', 'phone step');
+      await tap('Do this later'); await until(v => v.state?.at === 'messenger', 'messages step');
+      await onePane('messenger', 'messages step');
+      assert.ok(!box.apps.some(a => a.id === 'feedback'), 'Feedback is not installed before its step');
+      await tap('Connected, next');
+      v = await until(v => v.state?.at === 'feedback', 'Connected, next on Messages goes to Feedback (not Finish)');
+      assert.equal(v.lastBot, 'Help shape Wizard. Feedback on the right sends anything broken or anything you wish it did straight to the team; tell us one thing you\u2019d change.');
+      assert.deepEqual(v.buttons, ['Sent it, next', 'Maybe later']);
+      await until(() => box.installs.length === 1, 'the step installs Feedback through the Store path', 15000);
+      assert.equal(box.installs[0].body?.repo, 'humanitylabs-org/wizardos-feedback');
+      await nap(600); await shot('7-feedback-installing');
+      v = await onePane('feedback', 'feedback step (getting ready, then the app)');
+      const fbText = await page.frameLocator('iframe[data-own-app="feedback"]').locator('#app-feedback').innerText({ timeout: 30000 });
+      assert.equal(fbText, 'Feedback', 'the Feedback app itself replaces the getting-ready page');
+      await nap(800); await shot('8-feedback');
+      assert.deepEqual(v.check, ['importer:later', 'phone:later', 'messenger:todo', 'feedback:now']);
+      assert.equal(box.installs.length, 1, 'installed once');
+      // sent feedback (a local relay row) ticks it; the owner still taps on
+      box.feedback.push({ id: 'local-1', title: 'Calendar is slow', created: new Date().toISOString(), status: 'sent' });
+      v = await until(v => v.state?.steps?.feedback === 'done', 'an item in api/feedback ticks the step', 20000);
+      v = await until(v => v.check.includes('feedback:done'), 'checklist shows it done', 10000);
+      assert.equal(await page.evaluate(() => document.querySelector('[data-cob-check] .cob-ch span')?.textContent), '1 of 4 done');
+      await shot('9-feedback-ticked');
+      await tap('Sent it, next');
+      v = await until(v => v.state?.at === 'finish', 'Sent it, next goes to Finish');
+      const end = Date.now() + 15000; let p; while (Date.now() < end) { p = await pane(); if (!p.apps.length) break; await nap(400); }
+      assert.deepEqual(p.apps, [], 'Finish closes the Feedback pane');
+      assert.equal(box.runs.length, 0, 'nothing went to the AI');
     } else {
       // pause: Just chat for now pauses; the pause line offers Continue setup, which stays in reach under new messages
       await tap('Just chat for now');

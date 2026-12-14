@@ -7,6 +7,9 @@
  *   phone    -> My phone is connected | Do this later   (the phone sheet's three steps in a pane, ticks on a real pairing)
  *   messenger-> Connected, next | Do this later         (Messages in the product, Store id messenger; the private AI
  *                                                        offer waits for this step: core/welcome.js)
+ *   feedback -> Sent it, next | Maybe later             (switch wizard/onboarding-feedback, off by default, wizard-ux#2920:
+ *                                                        the Feedback app, Store id feedback, installed by the step when
+ *                                                        missing; ticks once its api/feedback lists an item)
  *   finish   -> Send me tips | No thanks               (the Agent Service's five-day tips, POST /wizard/v1/tips)
  * Rules (v2 after Miguel's real-Mac test, 11 Dec 2026):
  *   - "Do this later" on a step leaves that step open for later and moves straight on to the next one (the last one to
@@ -32,33 +35,42 @@
   if (window.WosChatOnboarding || typeof document === 'undefined') return;
   const PREFS = '/wizard/v1/ui-preferences', TIPS = '/wizard/v1/tips';
   const STEPS = ['importer', 'phone', 'messenger'];
+  // Feedback as a fourth step (James wants feedback part of the product from day one; Miguel, wizard-ux#2920), behind
+  // the switch wizard/onboarding-feedback. A box whose flow already reached it keeps it if the switch goes off.
+  const ALL_STEPS = [...STEPS, 'feedback'], FEEDBACK_SWITCH = 'wizard/onboarding-feedback';
+  const feedbackOn = () => { try { return String(document.documentElement?.dataset?.tweaks || '').split(' ').includes(FEEDBACK_SWITCH); } catch (e) { return false; } };
+  const stepsOf = st => feedbackOn() || st?.at === 'feedback' || !!st?.steps?.feedback ? ALL_STEPS : STEPS;
   const PHONE_PANE = 'wizard-phone-steps';   // the phone steps' pane (web/phone/), a shell page, not an installed app
-  const FLOW = ['welcome', ...STEPS, 'finish', 'done'];
+  const FLOW = ['welcome', ...ALL_STEPS, 'finish', 'done'];
   const DAY_MS = 20 * 3600 * 1000;   // "the next day": a nudge 20 hours after the owner left steps for later
   const RESUME = /^\s*finish\s+(?:the\s+)?set\s*-?\s*up\s*[.!]?\s*$/i;
-  const nameOf = { importer: 'the Importer', phone: 'your phone', messenger: 'Messages' };
+  const nameOf = { importer: 'the Importer', phone: 'your phone', messenger: 'Messages', feedback: 'Feedback' };
   // Each step leads with its benefit, then one line on what it does (Jan, wizard-ux#2845): the checklist card shows
   // both; the step's chat line is the title plus its own sentence (lineText). Only sources the Importer takes.
   const CHECK = {
     importer: ['Import memories from the AI you already use', 'Bring over what ChatGPT, Claude, Claude Code or Hermes know about you.'],
     phone: ['Use Wizard on the go', 'Get the WizardOS app on your Android phone or iPhone.'],
     messenger: ['Never miss a message again', 'Connect your messaging apps into one inbox in Messages.'],
+    feedback: ['Help shape Wizard', 'Tell the team what\u2019s broken or what you\u2019d like next.'],
   };
+  const COUNT = ['no', 'one', 'two', 'three', 'four', 'five'];
 
   /* ---------- the script: exact words (Miguel's brief), {name} the owner, {wizard} the Wizard ---------- */
   function lineText(key, v) {
     const mac = v.host !== 'linux';
     switch (key) {
-      case 'welcome': return `Hi ${v.name || 'there'}, I'm ${v.wizard}, your Wizard. ${mac ? 'I live on this Mac, so what we talk about stays here.' : 'I live on your own computer, so what we talk about stays there.'} Let's get you set up in three quick steps, about five minutes. You can skip any of them and come back whenever you like.`;
+      case 'welcome': return `Hi ${v.name || 'there'}, I'm ${v.wizard}, your Wizard. ${mac ? 'I live on this Mac, so what we talk about stays here.' : 'I live on your own computer, so what we talk about stays there.'} Let's get you set up in ${COUNT[v.count || STEPS.length]} quick steps, about five minutes. You can skip any of them and come back whenever you like.`;
       case 'importer': return `${CHECK.importer[0]}. The Importer on the right brings over what ChatGPT, Claude, Claude Code or Hermes know about you, so we don't start from zero.`;
       case 'phone': return `${CHECK.phone[0]}. Scan the code on the right with your phone's camera to get the WizardOS app for Android or iPhone, then follow its three steps.`;
       case 'phone-ok': return 'Your phone is connected.';
       case 'messenger': return `${CHECK.messenger[0]}. Messages on the right puts the apps you already use, like WhatsApp, Telegram or Slack, in one inbox, so you always stay up to date.`;
+      case 'feedback': return `${CHECK.feedback[0]}. Feedback on the right sends anything broken or anything you wish it did straight to the team; tell us one thing you\u2019d change.`;
       case 'finish': return 'You\u2019re all set. Ask me anything, or try \u201cRemind me tomorrow at 9 to call Mom.\u201d Want one short tip a day for the next five days?';
       case 'later': return 'No problem. Tap Continue setup or say \u201cfinish setup\u201d anytime and I\u2019ll pick up where we left off.';
       case 'later-importer': return 'Sure, the Importer stays pinned on the left for later.';
       case 'later-phone': return 'Sure, you can put me on your phone later.';
       case 'later-messenger': return 'Sure, Messages stays pinned on the left for later.';
+      case 'later-feedback': return 'Sure, Feedback stays pinned on the left for later.';
       case 'tips-yes': return 'Great. Your first tip comes soon, then one a day for five days.';
       case 'nudge': return `One gentle nudge: ${listOf(v.open)} ${v.open.length > 1 ? 'are' : 'is'} still waiting from yesterday. Want to finish setup now? It only takes a few minutes.`;
       default: return '';
@@ -70,6 +82,7 @@
     importer: [['next', 'Done, next step'], ['skip', 'I don\u2019t use another AI'], ['later', 'Do this later']],
     phone: [['next', 'My phone is connected'], ['later', 'Do this later']],
     messenger: [['next', 'Connected, next'], ['later', 'Do this later']],
+    feedback: [['next', 'Sent it, next'], ['later', 'Maybe later']],
     finish: [['tips', 'Send me tips'], ['notips', 'No thanks']],
     nudge: [['resume', 'Finish setup'], ['notnow', 'Not now']],
     later: [['resume', 'Continue setup']],
@@ -85,9 +98,9 @@
   const isOpen = (st, k) => !st.steps?.[k];
   // Something actually came over, not a source the Importer only found (web/setup/get-set-up.js, same rule).
   const imported = i => !!i && typeof i === 'object' && ['imported', 'partly'].includes(i.state || ((i.imported_at || i.archived_at) ? 'imported' : 'scanned'));
-  const firstOpen = st => STEPS.find(k => isOpen(st, k)) || 'finish';
-  const nextOpen = (st, after) => STEPS.slice(STEPS.indexOf(after) + 1).find(k => isOpen(st, k)) || 'finish';
-  const openSteps = st => STEPS.filter(k => isOpen(st, k));   // neither done nor explicitly skipped
+  const firstOpen = st => stepsOf(st).find(k => isOpen(st, k)) || 'finish';
+  const nextOpen = (st, after) => { const S = stepsOf(st), i = S.indexOf(after); return i < 0 ? 'finish' : S.slice(i + 1).find(k => isOpen(st, k)) || 'finish'; };
+  const openSteps = st => stepsOf(st).filter(k => isOpen(st, k));   // neither done nor explicitly skipped
   // Left for later (Do this later on it): still open (resume and the nudge come back to it), drawn as Later.
   const leftLater = (st, k) => isOpen(st, k) && (st.log || []).some(e => { const p = parse(e); return p && p.who === 'me' && p.key.startsWith(k + '.later'); });
   /** Paused (Just chat for now) with steps still open: a Continue setup button stays in reach. */
@@ -118,7 +131,7 @@
       if (!(!st.log.length && (st.at || 'welcome') === 'welcome')) return { state: input, open, tips };
       go(st, 'welcome', now);
     } else if (a.type === 'facts') {
-      for (const k of STEPS) if (a.facts?.[k] === true && st.steps[k] !== 'done') {
+      for (const k of stepsOf(st)) if (a.facts?.[k] === true && st.steps[k] !== 'done') {
         st.steps[k] = 'done';
         // a phone that pairs while its step waits: ticked, said, and on to the next step
         if (k === 'phone' && st.at === 'phone' && !st.paused && st.log.length) { st.log.push(entry('bot', 'phone-ok', now)); open = go(st, nextOpen(st, 'phone'), now); }
@@ -160,7 +173,7 @@
       }
     } else return { state: input, open, tips };
     if (st.log.length > 80) st.log = st.log.slice(-80);
-    return { state: st, open: STEPS.includes(open) ? open : '', tips };
+    return { state: st, open: ALL_STEPS.includes(open) ? open : '', tips };
   }
 
   /* ---------- short typed replies (never sent to the AI) ---------- */
@@ -177,7 +190,7 @@
     const slug = w.replace(/ /g, '-'), p = prompt(st);
     const tap = (step, key) => ({ tap: [step, key], typed: slug });
     if (p === 'welcome') return tap('welcome', adv ? 'start' : 'chat');
-    if (STEPS.includes(p)) { if (['no', 'nope', 'no thanks'].includes(w)) return null; return tap(p, adv ? 'next' : 'later'); }
+    if (ALL_STEPS.includes(p)) { if (['no', 'nope', 'no thanks'].includes(w)) return null; return tap(p, adv ? 'next' : 'later'); }
     if (p === 'finish') return tap('finish', ['yes', 'yep', 'yeah', 'sure', 'ok', 'okay', 'k', 'go'].includes(w) ? 'tips' : 'notips');
     if (p === 'nudge') return tap('nudge', adv ? 'resume' : 'notnow');
     if (pausedOpen(st)) return adv ? tap('later', 'resume') : { type: 'noted', typed: slug };
@@ -186,17 +199,18 @@
 
   /* ---------- drawing (rows in the Meet chat) ---------- */
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const voice = st => ({ name: (window.WizConfig?.owner?.() || '').trim(), wizard: window.WizConfig?.agent?.() || 'Wizard', host: st.host || 'mac', open: openSteps(st) });
-  const OPEN_LABEL = { importer: 'Open the Importer', phone: 'Show the phone steps', messenger: 'Open Messages' };
+  const voice = st => ({ name: (window.WizConfig?.owner?.() || '').trim(), wizard: window.WizConfig?.agent?.() || 'Wizard', host: st.host || 'mac', open: openSteps(st), count: stepsOf(st).length });
+  const OPEN_LABEL = { importer: 'Open the Importer', phone: 'Show the phone steps', messenger: 'Open Messages', feedback: 'Open Feedback' };
   function checklistHtml(st) {
-    const rows = STEPS.map((k, i) => {
+    const S = stepsOf(st), cap = w => w.charAt(0).toUpperCase() + w.slice(1);
+    const rows = S.map((k, i) => {
       const s = st.steps?.[k], now = !st.paused && st.at === k;
       const mark = s === 'done' ? '\u2713' : String(i + 1), lat = !s && !now && leftLater(st, k);
       const note = s === 'done' ? 'Done' : s === 'skipped' ? 'Skipped' : now ? 'Now' : lat ? 'Later' : '';
       return `<li class="cob-item${s ? ' ' + s : ''}${now ? ' now' : ''}${lat ? ' later' : ''}" data-cob-step="${k}"><span class="cob-n" aria-hidden="true">${mark}</span><span class="cob-t">${esc(CHECK[k][0])}<span class="cob-d">${esc(CHECK[k][1])}</span></span>${note ? `<span class="cob-s">${note}</span>` : ''}</li>`;
     }).join('');
-    const n = STEPS.filter(k => st.steps?.[k] === 'done').length;
-    return `<div class="cob-check" role="group" aria-label="Setup checklist" data-cob-check><div class="cob-ch"><b>Three quick steps</b><span>${n} of 3 done</span></div><ol>${rows}</ol></div>`;
+    const n = S.filter(k => st.steps?.[k] === 'done').length;
+    return `<div class="cob-check" role="group" aria-label="Setup checklist" data-cob-check><div class="cob-ch"><b>${cap(COUNT[S.length] || String(S.length))} quick steps</b><span>${n} of ${S.length} done</span></div><ol>${rows}</ol></div>`;
   }
   function rowHtml(e, st, ask, v, lastBot) {
     if (e.who === 'me') {
@@ -207,7 +221,7 @@
     const text = lineText(e.key, v); if (!text) return '';
     const live = e === lastBot && ask === e.key;
     const btns = live ? `<div class="ch-choices cob-btns" role="group" aria-label="Pick a reply">${BUTTONS[ask].map(([k, t]) => `<button type="button" data-cob="${ask}.${k}">${esc(t)}</button>`).join('')}</div>` : '';
-    const reopen = STEPS.includes(e.key) && !(st.steps?.[e.key] === 'done' && e !== lastBot) ? `<button type="button" class="cob-open" data-cob-open="${e.key}">${OPEN_LABEL[e.key]}</button>` : '';
+    const reopen = ALL_STEPS.includes(e.key) && !(st.steps?.[e.key] === 'done' && e !== lastBot) ? `<button type="button" class="cob-open" data-cob-open="${e.key}">${OPEN_LABEL[e.key]}</button>` : '';
     return `<div class="msg a cob-bot" data-cob-row="${esc(e.key)}" data-morph-key="cob-${e.at}-${esc(e.key)}"><div class="bub"><p>${esc(text)}</p>${reopen}${btns}</div></div>`
       + (e.key === 'welcome' ? checklistHtml(st) : '');
   }
@@ -268,7 +282,7 @@
       await write(out.state);
       if (out.tips) tipsCall(out.tips);
       if (out.open) openStep(out.open);
-      else if (STEPS.includes(was) && ['finish', 'done'].includes(out.state.at)) {
+      else if (ALL_STEPS.includes(was) && ['finish', 'done'].includes(out.state.at)) {
         // Finish closes the pane; the Meet chat takes the whole width again (closing an app can take the split's chat
         // side with it, so the thread is opened again)
         if (closePanes('') && H?.openThread) { try { H.openThread(state.chat); } catch (e) {} }
@@ -298,9 +312,14 @@
       else { const j = await json('/wizard/v1/settings'); f.phone = !!j?.settings?.setup?.phone_seen_at; }
     }
     if (st.steps?.messenger !== 'done') { const u = appUrl('messenger'); if (u) { const j = await json(u + 'api/agent-levels'); f.messenger = Array.isArray(j?.accounts) && j.accounts.length > 0; } }
+    // Feedback sent (local relay rows count, no GitHub sign-in needed): every look while its step is current, else at
+    // most once a minute (a signed-in Feedback reads GitHub for its list).
+    if (stepsOf(st).includes('feedback') && st.steps?.feedback !== 'done' && (st.at === 'feedback' || Date.now() - feedbackLook > 60000)) {
+      const u = appUrl('feedback'); if (u) { feedbackLook = Date.now(); const j = await json(u + 'api/feedback'); f.feedback = Array.isArray(j?.items) && j.items.length > 0; }
+    }
     return f;
   }
-  let polling = false;
+  let polling = false, feedbackLook = 0;
   async function poll() {
     if (polling) return; polling = true;
     try {
@@ -309,7 +328,7 @@
         const nudgeDue = state && !state.nudged && state.nudgeAt;
         if (!state || (!live && !nudgeDue)) { await nap(60000); await read(); if (!state) continue; }
         if (document.visibilityState === 'visible' && state) {
-          if (live) { const f = await facts(); if (STEPS.some(k => f[k] === true && state.steps?.[k] !== 'done')) await act({ type: 'facts', facts: f }); }
+          if (live) { const f = await facts(); if (ALL_STEPS.some(k => f[k] === true && state.steps?.[k] !== 'done')) await act({ type: 'facts', facts: f }); }
           if (nudgeDue && Date.parse(state.nudgeAt) <= Date.now()) await act({ type: 'tick' });
         }
         await rest(state && !state.paused && state.at !== 'done' ? 5000 : 45000);
@@ -325,31 +344,63 @@
   /* ---------- each step's app: on the right (desktop) or full screen (phone, narrow) ---------- */
   const narrow = () => (H?.narrow ? H.narrow() : (innerWidth || 1024) < 720);
   // One pane on the right: a step's app replaces the previous step's (Miguel, 11 Dec 2026); Finish closes it.
-  const PANE_ID = { importer: 'importer', phone: PHONE_PANE, messenger: 'messenger' };
+  const PANE_ID = { importer: 'importer', phone: PHONE_PANE, messenger: 'messenger', feedback: 'feedback' };
+  const PANE_NAME = { importer: 'Importer', messenger: 'Messages', feedback: 'Feedback' };
   function closePanes(keep) {
+    opening++;   // a step still on its way (Feedback installing) never opens after the flow moved past it
     if (keep !== 'phone') closeDock();
     let closed = false;
-    for (const k of STEPS) if (k !== keep) { try { closed = !!H?.closeBeside?.(PANE_ID[k]) || closed; } catch (e) {} }
+    for (const k of ALL_STEPS) if (k !== keep) { try { closed = !!H?.closeBeside?.(PANE_ID[k]) || closed; } catch (e) {} }
     return closed;
   }
-  async function openStep(step) {
-    const id = PANE_ID[step];
+  // Each open is one generation: a newer open, Finish, or (for the flow's own opens) the flow leaving the step cancels it.
+  let opening = 0;
+  async function openStep(step, { tapped = false } = {}) {
+    const id = PANE_ID[step], gen = ++opening;
+    const gone = () => gen !== opening || (!tapped && (state?.at !== step || !!state?.paused));
     log('open:' + id);
     // The new step's app takes the one pane (the split keeps the chat beside it).
     // (the previous step's window is replaced in the split, not closed: closing a window the split no longer shows can
     // leave the split showing the new app alone)
-    try { return await placeStep(step, id); } catch (e) { log('open:error:' + id); return false; }
+    try { return await placeStep(step, id, gone); } catch (e) { log('open:error:' + id); return false; }
   }
-  async function placeStep(step, id) {
+  async function placeStep(step, id, gone = () => false) {
     if (step === 'phone') {
       // desktop: the phone steps are a docked pane like any app (the shell page web/phone/), never a floating sheet
       if (!narrow() && H?.beside) { if (await H.beside(id, 'Your phone', new URL('phone/', document.baseURI).pathname)) return true; }
       return openPhone();
     }
     closeDock();
-    if (!narrow() && H?.beside) { if (await H.beside(id, step === 'importer' ? 'Importer' : 'Messages')) return true; }
+    if (step === 'feedback') {
+      // Not a default app: installed first when missing. Desktop: the pane shows the getting-ready page meanwhile
+      // (desktop-importer.js beside follows WizCore.installs); phone: it opens once installed.
+      let job = null;
+      try { job = await installApp(id, PANE_NAME[step]); } catch (e) { log('install:error:' + id + ':' + String(e?.message || e).slice(0, 80)); }
+      if (gone()) { log('open:cancelled:' + id); return false; }
+      if (job && (narrow() || !H?.beside)) { if (!await job.done) return false; if (gone()) { log('open:cancelled:' + id); return false; } }
+    }
+    if (!narrow() && H?.beside) { if (await H.beside(id, PANE_NAME[step])) return true; }
     if (H?.openApp) return H.openApp(id) !== false;
     return false;
+  }
+  // An app a step opens that is not on the box yet: install it the way the Store does (the App Index listing's release,
+  // store/store-install.js) and show it installing like a Store Get (WizCore.installs). null: already installed.
+  let installing = null;
+  async function installApp(id, name) {
+    if (installing) return installing;
+    await Promise.resolve(window.WizCore?.refreshApps?.()).catch(() => {});
+    if (H?.app?.(id) || (window.WizCore?.backendApps?.() || []).some(a => a?.id === id)) return null;
+    const base = new URL('./', document.baseURI);
+    const m = await import(new URL('store/store-install.js', base).href);
+    const release = await m.listedRelease(id, { base });
+    log('install:' + id);
+    const done = m.installRelease({ ...release, operation: 'install' }, { base })
+      .then(async () => { await Promise.resolve(window.WizCore?.refreshApps?.()).catch(() => {}); return true; })
+      .catch(e => { log('install:error:' + id + ':' + String(e?.message || e).slice(0, 80)); return false; })
+      .finally(() => { installing = null; });
+    try { window.WizCore?.installs?.start?.({ id, job: id, name }); } catch (e) {}
+    installing = { done };
+    return installing;
   }
   let dock = null;
   function closeDock() { if (!dock) return; try { window.WizPhoneBanner?.unmount?.(); } catch (e) {} dock.remove(); dock = null; document.documentElement.classList.remove('cob-docked'); }
@@ -376,7 +427,7 @@
     const t = e.target.closest?.('[data-cob], [data-cob-open]');
     if (!t || !state) return;
     e.preventDefault(); e.stopPropagation();
-    if (t.dataset.cobOpen) { openStep(t.dataset.cobOpen); return; }
+    if (t.dataset.cobOpen) { openStep(t.dataset.cobOpen, { tapped: true }); return; }
     const [step, key] = t.dataset.cob.split('.');
     t.closest('.cob-btns')?.querySelectorAll('button').forEach(b => { b.disabled = true; });
     log('tap:' + step + '.' + key);
@@ -421,7 +472,7 @@
     } catch (e) { log('open:error:phone-pane'); return false; }
   }
   window.WosChatOnboarding = Object.freeze({
-    boot, begin, threadParts, reduce, prompt, lineText, BUTTONS, STEPS, openPhonePane,
+    boot, begin, threadParts, reduce, prompt, lineText, BUTTONS, STEPS, ALL_STEPS, openPhonePane,
     get state() { return state; }, get loaded() { return loaded; },
     /** The phone banner never shows on a box that has (or is still reading) the chat onboarding. */
     hidesPhoneBanner: () => booted && (!loaded || !!state),

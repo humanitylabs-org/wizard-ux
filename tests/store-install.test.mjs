@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { installRelease } from '../web/store/store-install.js';
+import { installRelease, listedRelease } from '../web/store/store-install.js';
 import { resolveInstalled, releaseState } from '../web/store/store-status.js';
 import { wamMetadata } from '../tools/store-data-origin.mjs';
 const pin = c => c.repeat(40);
@@ -59,4 +59,19 @@ test('normalized Beta request rejects a receipt retaining the discovery source',
  globalThis.fetch=async()=>Response.json({state:'installed',selection:{source:'beta',repo:a.repo,commit:a.commit,operation:a.operation}});
  try { await assert.rejects(installRelease(a,{base}),/different release/); }
  finally { globalThis.fetch=original; }
+});
+
+test('listedRelease reads every App Index page and refuses what the Store would call a conflict (wizard-ux#2920)', async () => {
+ const fb = { id: 'feedback', version: '0.3.2', repo: 'humanitylabs-org/wizardos-feedback', commit: pin('b'), source: 'standard' };
+ const pages = { 0: { apps: [{ id: 'notes', version: '9.0.0', repo: 'x/notes' }], next_offset: 100 }, 100: { apps: [fb], next_offset: null } };
+ const seen = [];
+ const fetchImpl = book => async url => { const u = new URL(url); seen.push(u.pathname + u.search); return Response.json(book[u.searchParams.get('offset')]); };
+ const a = await listedRelease('feedback', { base, fetchImpl: fetchImpl(pages) });
+ assert.equal(a.repo, fb.repo); assert.equal(a.commit, fb.commit);
+ assert.deepEqual(seen, ['/wizard-os-home/store-data/wizard/v1/index/search?limit=100&offset=0', '/wizard-os-home/store-data/wizard/v1/index/search?limit=100&offset=100']);
+ // the same id from another publisher's repository, neither flagged by the index: the Store's conflict, never picked
+ const two = { 0: { apps: [fb, { ...fb, repo: 'someone/feedback', version: '9.9.9', commit: pin('c') }], next_offset: null } };
+ await assert.rejects(listedRelease('feedback', { base, fetchImpl: fetchImpl(two) }), /two App Store listings/);
+ await assert.rejects(listedRelease('missing', { base, fetchImpl: fetchImpl(pages) }), /not in the App Store yet/);
+ await assert.rejects(listedRelease('feedback', { base, fetchImpl: async () => new Response('', { status: 502 }) }), /App Store is unavailable/);
 });

@@ -7,7 +7,9 @@ import vm from 'node:vm';
 // tests/qa-chat-onboarding.cjs.
 const src = readFileSync(new URL('../web/core/chat-onboarding.js', import.meta.url), 'utf8');
 const win = {};
-vm.runInContext(src, vm.createContext({ window: win, document: { addEventListener() {} }, addEventListener() {}, setTimeout, console }));
+// The switch wizard/onboarding-feedback (wizard-ux#2920) is read from <html data-tweaks>; tests flip it here.
+const doc = { addEventListener() {}, documentElement: { dataset: { tweaks: '' } } };
+vm.runInContext(src, vm.createContext({ window: win, document: doc, addEventListener() {}, setTimeout, console }));
 const { reduce, prompt, lineText } = win.WosChatOnboarding;
 const T = 1_800_000_000_000;
 const fresh = () => ({ chat: 'wizard_1_meet', startedAt: '2026-12-10T03:00:00Z', host: 'mac', at: 'welcome', log: [] });
@@ -73,4 +75,44 @@ test('short typed replies answer the current step; anything else goes to the AI'
   const p = reduce(reduce(fresh(), { type: 'show' }, T).state, { tap: ['welcome', 'chat'] }, T + 1).state;
   assert.equal(JSON.stringify(typedAction(p, 'continue')?.tap), '["later","resume"]');
   assert.equal(typedAction(p, 'later')?.type, 'noted');
+});
+
+test('Feedback step (wizard-ux#2920): switch off changes nothing; on, it comes after Messages, ticks from a fact, later moves to Finish', () => {
+  // off: three steps, Messages goes straight to Finish, the welcome says three
+  doc.documentElement.dataset.tweaks = '';
+  let st = reduce(reduce(fresh(), { type: 'show' }, T).state, { tap: ['welcome', 'start'] }, T + 1).state;
+  st = reduce(st, { tap: ['importer', 'later'] }, T + 2).state;
+  st = reduce(st, { tap: ['phone', 'later'] }, T + 3).state;
+  let r = reduce(st, { tap: ['messenger', 'next'] }, T + 4);
+  assert.equal(r.state.at, 'finish'); assert.equal(r.open, '');
+  assert.match(lineText('welcome', { host: 'mac', count: 3 }), /three quick steps/);
+  assert.deepEqual(reduce(r.state, { type: 'facts', facts: { feedback: true } }, T + 5).state, r.state, 'off: a feedback fact does nothing');
+  // on: importer -> phone -> messenger -> feedback -> finish
+  doc.documentElement.dataset.tweaks = 'wizard/devices-page wizard/onboarding-feedback';
+  r = reduce(st, { tap: ['messenger', 'next'] }, T + 4); let f = r.state;
+  assert.equal(r.open, 'feedback'); assert.equal(f.at, 'feedback'); assert.equal(prompt(f), 'feedback');
+  assert.deepEqual(keys(f).slice(-2), ['me:messenger.next', 'bot:feedback']);
+  assert.equal(lineText('feedback', {}), 'Help shape Wizard. Feedback on the right sends anything broken or anything you wish it did straight to the team; tell us one thing you\u2019d change.');
+  assert.match(lineText('welcome', { host: 'mac', count: 4 }), /four quick steps/);
+  assert.equal(win.WosChatOnboarding.BUTTONS.feedback.map(b => b[1]).join('|'), 'Sent it, next|Maybe later');
+  // a tap never ticks; a real item in Feedback's api/feedback does
+  const tapped = reduce(f, { tap: ['feedback', 'next'] }, T + 5).state;
+  assert.equal(tapped.at, 'finish'); assert.equal(tapped.steps.feedback, undefined);
+  const ticked = reduce(f, { type: 'facts', facts: { feedback: true } }, T + 5).state;
+  assert.equal(ticked.steps.feedback, 'done'); assert.equal(ticked.at, 'feedback', 'ticked, the owner still taps on');
+  // Maybe later: its later line, on to Finish, still open for the nudge
+  r = reduce(f, { tap: ['feedback', 'later'] }, T + 5);
+  assert.equal(r.state.at, 'finish'); assert.deepEqual(keys(r.state).slice(-3), ['me:feedback.later', 'bot:later-feedback', 'bot:finish']);
+  assert.equal(lineText('later-feedback', {}), 'Sure, Feedback stays pinned on the left for later.');
+  // typed replies answer it like any step
+  assert.equal(JSON.stringify(win.WosChatOnboarding.typedAction(f, 'done')?.tap), '["feedback","next"]');
+  assert.equal(JSON.stringify(win.WosChatOnboarding.typedAction(f, 'later')?.tap), '["feedback","later"]');
+  // a box mid-onboarding (at Messages, from before the switch) gains the step before Finish; resume finds it
+  const mid = reduce({ ...st, paused: true }, { type: 'resume' }, T + 6);
+  assert.equal(mid.open, 'importer');
+  // switch off again while at the Feedback step: the box keeps it (never stranded)
+  doc.documentElement.dataset.tweaks = '';
+  assert.equal(prompt(f), 'feedback');
+  r = reduce(f, { tap: ['feedback', 'next'] }, T + 7);
+  assert.equal(r.state.at, 'finish');
 });

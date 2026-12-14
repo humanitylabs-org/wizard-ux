@@ -437,6 +437,10 @@
       "help": "Approved bar.",
       "where": "Settings › Try new features › Approved phone navigation"
     },
+    "wizard/onboarding-feedback": {
+      "help": "Feedback setup step.",
+      "where": "Settings › Try new features › Feedback step in the first chat"
+    },
     "wizard/model-guidance": {
       "help": "Advice.",
       "where": "Settings › Try new features › Best for lines in the model menu"
@@ -748,7 +752,7 @@
     "Side button opens the Agent chat": "removed: the side button starts a new Wizard chat.",
     "Phone media player": "on for all: Music and Podcasts play through the phone's lock-screen player.",
     "Chat replies as Chats notifications": "on for all: Android chat replies come under Chats.",
-    "New chat quick links": "on for all: a new chat shows Catch me up, What's waiting on me and Plan my day.",
+    "New chat quick links": "on for all: quick links in a new chat.",
     "Phone Apps panel": "on for all: tap Apps for Pinned and Recent; hold, slide, let go to pick.",
     "Pin to top": "on for all: pins stay first in Inbox.",
     "Get set up list in Setup": "on for all: Setup lists optional accounts to connect.",
@@ -766,7 +770,7 @@
     "Working chats wait in Sent": "on for all: waits in Sent › Working with its spinner.",
     "Check for updates": "on for all.",
     "One quiet phone notification": "on for all: no Ready line, push is the Messenger Unread line.",
-    "Stop write loops": "on for all: an identical save within 10 s is not resent; over 20 a minute pauses.",
+    "Stop write loops": "on for all: repeated saves are held back.",
     "Apps in Updates": "on for all: Settings › About & updates › Apps.",
     "Shorter app updates": "on for all: an app update stops the app once, for seconds.",
     "Wizard for Mac in About & updates": "on for all: in Wizard for Mac, About & updates has a Wizard for Mac group.",

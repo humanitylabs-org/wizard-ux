@@ -1,0 +1,2 @@
+/* Feedback step in the first chat (wizard-ux#2920): the checklist's Feedback row keeps the other rows' look. */
+html[data-tweaks~="wizard/onboarding-feedback"] .cob-check .cob-item[data-cob-step="feedback"] { break-inside: avoid; }
