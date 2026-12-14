@@ -180,7 +180,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Alerts look like alerts**: Labels alerts.
 - **Approved phone navigation**: Approved bar.
 - **Best for lines in the model menu**: Advice.
-- **Chat actions that fit the moment**: Archive for now while work runs.
 - **Cool glowing tag icons in AI chats**: Tag symbols, cool tints.
 - **Devices page in Settings**: Paired phones.
 - **Feedback step in the first chat**: Feedback setup step.
@@ -213,6 +212,7 @@ Switches that are ordinary settings or views, not tester switches:
 
 No longer switches (owners and old chats may still name them):
 - **Install on build replies**: on for all.
+- **Chat actions that fit the moment**: on for all.
 - **Long-task done note**: on for all.
 - **Resources looks like the folder menu**: on for all.
 - **Messages tile opens the app's filters**: on for all.

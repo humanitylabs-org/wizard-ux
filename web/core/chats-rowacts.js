@@ -16,7 +16,7 @@ window.WizCore.chatsParts.rowacts = function ({ ACT, actRestore, actUndo, attOf,
     const s = rowOf(wid, sid); if (sid === '__new__') { notifAct(wid, a); return; } if (a === 'markdone') { markDone(wid, sid); return; } if (!s || !ACT[a]) return;
     // A 4th argument (read from arguments: tests pin this function's three-parameter head): { source, undo, sure }.
     const opt = arguments[3] && typeof arguments[3] === 'object' ? arguments[3] : {};
-    // Archive for now (wizard-ux issue 2719, switch wizard/context-chat-actions): work still underway owes a result that
+    // Archive for now (wizard-ux issue 2719, on for everyone): work still underway owes a result that
     // brings the chat back, so it archives without the "Archive anyway?" stop and never tells the agent it is done.
     const forNow = a === 'done' && !!globalThis.WizCore?.contextActions?.underway?.(s);
     if ((a === 'done' || a === 'file') && !opt.sure && !forNow && typeof opt.undo !== 'function' && openAsk(s) && askArchive(s, () => threadAct(wid, sid, a, { ...opt, sure: true }))) return;
