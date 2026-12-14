@@ -117,13 +117,13 @@ window.WizCore.tagIcons = (() => {
   };
   const WOS_EMOJI = { '🧙': 'wizard-hat' };
   const wosName = e => { const k = key(e); return k.trim() ? (Object.hasOwn(WOS_EMOJI, k) && WOS_EMOJI[k]) || name(e) : 'wand'; };
-  /* Cool glowing tag icons (humanitylabs-org/wizard-ux#2852, switch wizard/cool-chat-icons, off by default; Robert's
-   * approved reference, 13 Dec 2026): a tag shows the symbol that stands for it, not the generic folder, whenever one
+  /* Cool glowing tag icons (humanitylabs-org/wizard-ux#2852, on for everyone since Oscar's yes on Robert's approved
+   * reference, 14 Dec 2026): a tag shows the symbol that stands for it, not the generic folder, whenever one
    * fits. More outlines in the same 1.6 stroke (Lucide, ISC; nothing filled) for the emoji owners pick that had none
    * (every moon is a crescent, every house a house), then the tag's own words through the shell's keyword list
    * (WizCore.channelAutoEmoji, core/chats.js: "Home" -> house) plus a few of its own (night, sleep -> moon); the folder
    * only when nothing fits. Nothing is stored or renamed. `cool(emoji, words)` -> the icon name ('' for no emoji and no
-   * word match), `draw(name)` its svg. The cool tints and the glow are the switch's tweak.css. */
+   * word match), `draw(name)` its svg. The cool tints and the glow are in core/chats-cool-icons.css. */
   const COOL_SVG = {
     'moon': '<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/>',
     'sofa': '<path d="M20 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v3"/><path d="M2 16a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v1.5a.5.5 0 0 1-.5.5h-11a.5.5 0 0 1-.5-.5V11a2 2 0 0 0-4 0z"/><path d="M4 18v2"/><path d="M20 18v2"/><path d="M12 4v9"/>',
@@ -403,19 +403,15 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
   /* WizardOS outline icons in muted neon (wizard-ux issue 2835, on for everyone since James's yes, 11 Dec 2026): every
    * row circle draws from tagIcons' WizardOS set (icon(e)): subject and tag pictures, an agent's own row (the
    * wand, not its sigil) and alerts (an outline for the app's name, else a bell, not the app's sigil). The muted tints,
-   * fainter wash, two-thirds icon size and tinted sender line are in core/slim-chat-rows.css. */
-  // A disc from the WizardOS set: `key` picks the tint (the same hash as a subject avatar), `e` the icon ('' → the wand).
-  const ibWosDisc = (key, e) => `<span class="ch-ib-av ch-ib-subj" data-tint="${ibHash(key || '') % IB_AV_TINTS}" aria-hidden="true" data-chat-avatar>${ibCoolOn() ? ibCoolSubj(e) : window.WizCore.tagIcons.icon(e)}</span>`;
-  function ibSubjectAv(x) {
-    // An emoji the set has no drawing for is no match either: the wand, not the tag's folder outline.
-    const e = ibSubjectEmoji(x);
-    return ibWosDisc(x.id || x.title, window.WizCore.tagIcons.name(e) === 'folder' && !ibCoolOn() ? '' : e);
-  }
-  /* Cool glowing tag icons (humanitylabs-org/wizard-ux#2852, on for everyone since Oscar's yes on Robert's behalf,
-   * 14 Dec 2026): a tag's circle draws the symbol for the tag (tagIcons.cool: its emoji, else its words), the folder
-   * only when nothing fits; a subject disc gets the wider emoji set too (still the wand for no match). Its cool
+   * fainter wash, two-thirds icon size and tinted sender line are in core/slim-chat-rows.css.
+   * Cool glowing tag icons (humanitylabs-org/wizard-ux#2852, on for everyone since Oscar's yes on Robert's behalf,
+   * 14 Dec 2026): a subject disc gets the wider emoji set too (tagIcons.cool), still the wand for no match. Its cool
    * tints, dark discs, soft glow and the title bar's shared baseline are in core/chats-cool-icons.css. */
-  const ibCoolOn = () => true;
+  // A disc from the WizardOS set: `key` picks the tint (the same hash as a subject avatar), `e` the icon ('' → the wand).
+  const ibWosDisc = (key, e) => `<span class="ch-ib-av ch-ib-subj" data-tint="${ibHash(key || '') % IB_AV_TINTS}" aria-hidden="true" data-chat-avatar>${ibCoolSubj(e)}</span>`;
+  function ibSubjectAv(x) {
+    return ibWosDisc(x.id || x.title, ibSubjectEmoji(x));
+  }
   const ibCoolSubj = e => { const T = window.WizCore.tagIcons, n = String(e || '').trim() ? T.cool(e) : ''; return T.draw(n && n !== 'folder' ? n : 'wand'); };
   const ibSubjOf = s => s ? { id: s.id, title: s.title, subject: s.attention?.subject, preview: s.preview } : null;
   /* Outline icons for every tag (wizard-ux issue 2515, on for everyone since James's yes, 8 Dec 2026): a row's circle
@@ -426,12 +422,10 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
    * The colour rides on the row as `ch-ti ch-ti-<0..6>` (or `ch-ti-danger`), the tints are in core/slim-chat-rows.css. */
   // The row's colour class for a colour key (a tag's bare name, an alert's source), danger for a warning emoji.
   const ibTiCls = (k, e = '') => { const T = window.WizCore.tagIcons; return !T ? '' : T.danger(e) ? ' ch-ti ch-ti-danger' : ` ch-ti ch-ti-${T.tint(k)}`; };
-  // The tinted circle: always an outline icon (issue 2515: never a raw emoji), the wand for no match (issue 2835).
-  // `words` (switch wizard/cool-chat-icons, issue 2852): the tag's name, for the symbol its emoji alone doesn't give.
+  // The tinted circle: a tag's symbol (wizard-ux#2852: its emoji, else `words`, the tag's name), the wand for no match.
   const ibTiAv = (e, words = '') => {
-    const T = window.WizCore.tagIcons;
-    if (ibCoolOn()) { const n = T.cool(e, words) || T.wosName(e); return `<span class="ch-ib-av ch-ib-ti" aria-hidden="true" data-tag-icon="${esc(n)}">${T.draw(n)}</span>`; }
-    return `<span class="ch-ib-av ch-ib-ti" aria-hidden="true" data-tag-icon="${esc(T.wosName(e))}">${T.icon(e)}</span>`;
+    const T = window.WizCore.tagIcons, n = T.cool(e, words) || T.wosName(e);
+    return `<span class="ch-ib-av ch-ib-ti" aria-hidden="true" data-tag-icon="${esc(n)}">${T.draw(n)}</span>`;
   };
   // The avatar and sender line for a tag name, else the agent (Sent rows name their first tag the same way: issue 1814).
   // `subj`: the chat's subject avatar replaces the agent's icon.
@@ -439,8 +433,8 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
   function ibTagFace(name, ag = AGS()?.defaultId?.() || 'hermes', subj = null) {
     const f = name ? chanFace(name) : null;
     if (f && f.own) return { av: ibTiAv(f.emoji, f.label), from: f.label || name, ti: ibTiCls(f.label || name, f.emoji) };
-    // (issue 2852, switch on: a tag with no emoji whose words name a symbol, "Home", gets that tinted symbol too)
-    if (f && ibCoolOn() && window.WizCore.tagIcons.cool('', f.label || name)) return { av: ibTiAv('', f.label || name), from: f.label || name, ti: ibTiCls(f.label || name) };
+    // (wizard-ux#2852: a tag with no emoji whose words name a symbol, "Home", gets that tinted symbol too)
+    if (f && window.WizCore.tagIcons.cool('', f.label || name)) return { av: ibTiAv('', f.label || name), from: f.label || name, ti: ibTiCls(f.label || name) };
     return { av: subj ? ibSubjectAv(subj) : ibWosDisc(ag, ''), from: f ? (f.label || name) : ibAgentFrom(ag), ti: '' };
   }
   function ibFace(s) { return ibTagFace(ibTags(s)[0]?.name, rowAgent(s), ibSubjOf(s)); }
