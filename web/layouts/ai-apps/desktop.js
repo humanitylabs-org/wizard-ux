@@ -748,7 +748,7 @@ export default function desktop(api) {
   let twoWas = twoSides(root);
   const twoCheck = () => { if (twoSides(root) === twoWas) return; twoWas = twoSides(root); paintVt(true); paintTop(); paintSwap(); applySizes(); retileSoon(); };
   api.listen(globalThis, 'wos:experience', twoCheck);
-  const swapMo = globalThis.MutationObserver ? new MutationObserver(() => { barCheck(); swapCheck(); twoCheck(); pillCheck(); gearCheck(); }) : null; swapMo?.observe(root, { attributes: true, attributeFilter: ['data-tweaks'] });
+  const swapMo = globalThis.MutationObserver ? new MutationObserver(() => { barCheck(); swapCheck(); twoCheck(); pillCheck(); }) : null; swapMo?.observe(root, { attributes: true, attributeFilter: ['data-tweaks'] });
   api.listen(globalThis, 'resize', paintSwap);
   paintSwap();
   globalThis.dispatchEvent?.(new Event('resize'));
