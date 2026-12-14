@@ -96,14 +96,14 @@ test('title bar: once says "Chats" with no count on every tab (the switcher butt
 test('Inbox body: c.tbOnce drops the Inbox section row under Working; the rows and the count stay; without it today\'s row', () => {
   const today = draw({ tbar: 'inbox' }), once = draw({ tbar: 'inbox', tbOnce: true });
   assert.match(today, /data-sec="working"/);
-  assert.match(today, /<section class="ch-sec ch-act ch-ib open" data-sec="ready"><div class="ch-sec-hl"><button class="ch-sec-h" data-sectoggle="ready"[^>]*><span>Inbox<\/span><small>6<\/small>/, 'today: the section row under Working');
+  assert.match(today, /<section class="ch-sec ch-act ch-ib open" data-sec="ready"><div class="ch-sec-hl"><button class="ch-sec-h" data-sectoggle="ready"[^>]*><span>Inbox<\/span><small>1<\/small>/, 'today: the section row under Working, count = the one unread chat (new1)');
   assert.match(once, /^<section class="ch-sec ch-act open" data-sec="working"><button class="ch-sec-h" data-sectoggle="working"/, 'Working keeps its row');
   assert.match(once, /<section class="ch-sec ch-act ch-ib ch-tb-main open" data-sec="ready"><div class="ch-sec-b">/, 'Inbox: rows only');
   assert.doesNotMatch(once, /data-sectoggle="ready"|data-chactorder|<span>Inbox<\/span>/, 'no row, no sort select (it is in the filter sheet)');
   const ids = h => rowsOf(h).map(x => x.id);
   assert.deepEqual(ids(once), ids(today), 'the same rows in the same order');
   const ca = { tbar: 'inbox' }, cb = { tbar: 'inbox', tbOnce: true }; draw(ca); draw(cb);
-  assert.equal(cb.inboxN, ca.inboxN, 'the count the tab shows is unchanged'); assert.equal(ca.inboxN, 6);
+  assert.equal(cb.inboxN, ca.inboxN, 'the count the tab shows is unchanged'); assert.equal(ca.inboxN, 1);
   assert.equal(draw({ tbOnce: true }), draw({}), 'no title bar (a routed agent\'s list): tbOnce alone changes nothing');
 });
 

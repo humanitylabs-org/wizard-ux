@@ -100,7 +100,7 @@ function part({ tweaks = '', pins = [], pinsShown = true }) {
 }
 const order = html => [...html.matchAll(/<div class="ch-row-wrap ch-ib-wrap([^"]*)"[^>]*>[\s\S]*?data-chopen="([^"]+)"/g)].map(m => ({ id: m[2], pinned: / pinned/.test(m[1]) }));
 
-test('part: no switch, Pin to top rows first with the pin mark, the same row; the count leaves out a read one; menu word', () => {
+test('part: Pin to top rows first with the pin mark, the same row; the count is the distinct unread row; menu word', () => {
   const { api, rows } = part({ pins: ['m1'] });
   const html = api.inboxRowsBody({ id: 'w' }, rows, null);
   const r = order(html);
@@ -108,7 +108,7 @@ test('part: no switch, Pin to top rows first with the pin mark, the same row; th
   const first = html.slice(html.indexOf('data-morph-key="row:m1"'), html.indexOf('data-morph-key="row:d1"'));
   assert.match(first, /<span class="ch-ib-from"><span class="ch-ib-pin" aria-label="Pinned">📌<\/span>/);
   assert.match(first, /class="ch-ib-av/); assert.match(first, / aria-description="Reply of m1"/);
-  assert.match(html, /<span>Inbox<\/span><small>3<\/small>/, '4 rows, the read pinned Morning not counted');
+  assert.match(html, /<span>Inbox<\/span><small>1<\/small>/, '4 rows, only the unread one (new1) counted');
   assert.equal(r.length, 4);
   assert.equal(api.ibPinWord(false), 'Pin to top'); assert.equal(api.ibPinWord(true), 'Unpin');
   const fx = api.inboxRowsFacts();

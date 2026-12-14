@@ -184,7 +184,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **First-time tips**: Once-only tips.
 - **Fixed desktop orb**: Orb stays below app.
 - **Ignored offers stop asking**: Ignored offers lapse.
-- **Inbox counts unread chats**: Unread only.
 - **Menu hint on the Messages tile**: Tile ▾.
 - **Notifications like a Mac**: macOS cards top right; iOS banners.
 - **Quiet app updates**: No inbox item for app updates that worked.
@@ -210,6 +209,8 @@ Switches that are ordinary settings or views, not tester switches:
 - **Apps column follows the split**: Apps in split. Where: Settings › Appearance › Desktop.
 
 No longer switches (owners and old chats may still name them):
+- **Phone icons for AI Chats and Messages on desktop**: on for all.
+- **Inbox counts unread chats**: on for all.
 - **Alert cards in one row**: on for all.
 - **Approved phone navigation**: on for all.
 - **Rail Settings gear**: on for all.

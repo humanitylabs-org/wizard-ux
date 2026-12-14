@@ -32,31 +32,18 @@ window.WizCore.chatsParts.ready = function ({ actNeeds, actUnread, CH, chanAt, e
    * same rows and rule activityBody draws for the main list (needs you OR unread, never snoozed), so the badges can never
    * disagree with the list. Notifications set to Chats are added by the badge itself (WosBell.unreadCount). Null with
    * Channels off: the badges keep their unread tally there. */
-  // Pin to top (issue 1887): a read thread that is in Inbox only because it is pinned is not counted (`counted`).
   function activityReady(live) {
     const g = activityReadyGroups(live); if (!g) return null;
-    // Unread chats count (humanitylabs-org/wizard-ux#2895, switch wizard/unread-inbox-count, off by default): the one
-    // number is the distinct Inbox chats that are unread (Chats' own unread rule: never a snoozed, working or read one,
-    // pinned or Needs you or not); waiting tasks and read rows stop counting. Chats alerts are added by the badge as before.
-    if (unreadCountOn()) return unreadInbox(live);
-    // Attention triage (wizard-ux issue 2195): the badges count what the ranked Inbox holds (its threads plus the box's
-    // ranked ones, less the quiet feed), so they agree with Inbox's own count.
-    const T = window.WizCore.attentionTriage, L = live || LIVE;
-    if (T?.active?.()) {
-      const ids = new Set((g.counted || g.ready).map(s => s.id)), ranked = new Set(T.listedIds());
-      for (const id of T.feedIds()) if (!ranked.has(id)) ids.delete(id);
-      for (const id of ranked) { const s = L?.session?.(id); if (s && !s.archived && !s.hidden && !s.deferred && !window.WizChatsListModel?.isListWorking?.(s) && !['submitting', 'queued', 'accepted', 'launching', 'running', 'stopping'].includes(s.status)) ids.add(id); }
-      return ids.size + inboxExtra(live);
-    }
-    return (g.counted || g.ready).length + inboxExtra(live);
+    // Unread chats count (humanitylabs-org/wizard-ux#2895, on for everyone): the one number is the distinct Inbox
+    // chats that are unread (Chats' own unread rule: never a snoozed, working or read one, pinned or Needs you or
+    // not); waiting tasks and read rows don't count. Chats alerts are added by the badge as before.
+    return unreadInbox(live);
   }
-  const unreadCountOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/unread-inbox-count'); } catch (_) { return false; } };
   function unreadInbox(live) {
     const L = live || LIVE; let n = 0;
     for (const id of inboxIds(L)) { const s = L?.session?.(id); if (s && !s.hidden && !s.archived && actUnread(s)) n++; }
     return n;
   }
-  window.WizCore.unreadInboxOn = unreadCountOn;
   function activityReadyRows(live) { return activityReadyGroups(live)?.ready || null; }
   function activityReadyGroups(live) {
     const L = live || LIVE, M = window.WizChatsListModel;
@@ -130,11 +117,6 @@ window.WizCore.chatsParts.ready = function ({ actNeeds, actUnread, CH, chanAt, e
       for (const id of ranked) { const s = L?.session?.(id); if (s && !s.archived && !s.hidden) out.add(id); }
     }
     return out;
-  }
-  // The waiting background tasks the Inbox shows as rows of their own (issue 1779): they count as well.
-  function inboxExtra(live) {
-    const ib = window.WizCore.inboxRowsFacts?.(), L = live || LIVE; if (!ib?.extra || !L?.ok) return 0;
-    try { return ib.extra((L.sessionsFor ? L.sessionsFor('') : L.unified()).filter(s => !s.hidden)); } catch (_) { return 0; }
   }
   /* Home's "N need you" and its Needs you · Unread card (wizard-ux issue 1517): with Channels on, the same split as
    * Activity's Ready (amber = actNeeds, the rest green), so an amber thread already opened still counts as needing you.
