@@ -96,7 +96,11 @@
     unlock(call);
     try { call.mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
     catch (_) { finish(call, 'mic'); throw fault('mic', 'The microphone is not allowed'); }
-    if (call.state === 'ended') { for (const t of call.mic.getTracks()) t.stop(); throw fault('ended', 'The call ended'); }
+    if (call.state === 'ended' || !switchedOn()) { for (const t of call.mic.getTracks()) t.stop(); finish(call, 'off'); throw fault('ended', 'The call ended'); }
+    try { return await connect(call); }
+    catch (e) { finish(call, 'failed'); throw e?.code ? e : fault('failed', 'The call could not start'); } // never keep the mic
+  }
+  async function connect(call) {
     const pc = new RTCPeerConnection(); call.pc = pc;
     pc.ontrack = e => {
       const tracks = e.streams?.[0]?.getTracks?.() || (e.track ? [e.track] : []);
@@ -120,7 +124,7 @@
     await pc.setLocalDescription(offer);
     if (call.state === 'ended') throw fault('ended', 'The call ended');
     setState(call, 'connecting');
-    try { dispatchEvent(new CustomEvent('wizard-voice-call-state', { detail: { appId, state: 'connecting' } })); } catch (_) {}
+    try { dispatchEvent(new CustomEvent('wizard-voice-call-state', { detail: { appId: call.appId, state: 'connecting' } })); } catch (_) {}
     return { id: call.id, sdp: offer.sdp };
   }
   function sendNow(call, event) {
@@ -147,5 +151,8 @@
   }
   // A window that closes, reloads or navigates ends its app's call (app-services.js calls this on reset).
   function endFor(appId) { if (live && live.appId === appId) finish(live, 'closed'); }
+  // Turning the switch off ends a call at once, also one still waiting for the microphone (the tweak loader changes
+  // data-tweaks without a reload).
+  try { new MutationObserver(() => { if (live && !switchedOn()) finish(live, 'off'); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] }); } catch (_) {}
   window.WizVoiceCall = Object.freeze({ SWITCH, serve, endFor, available, current: () => (live ? { id: live.id, appId: live.appId, state: live.state, muted: live.muted } : null) });
 })();

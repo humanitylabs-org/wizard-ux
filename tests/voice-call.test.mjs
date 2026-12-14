@@ -7,7 +7,7 @@ import vm from 'node:vm';
 
 const SRC = fs.readFileSync(new URL('../web/core/voice-call.js', import.meta.url), 'utf8');
 
-function world({ on = true, mic = true } = {}) {
+function world({ on = true, mic = true, offerFails = false } = {}) {
   const log = { gum: 0, stopped: 0, sent: [], remote: null, played: 0 };
   class El {
     constructor(tag) { this.tag = tag; this.children = []; this.dataset = {}; this.attrs = {}; this.textContent = ''; this.className = ''; this.parent = null; this.classList = { set: new Set(), toggle: (c, v) => (v ? this.classList.set.add(c) : this.classList.set.delete(c)) }; }
@@ -25,17 +25,18 @@ function world({ on = true, mic = true } = {}) {
     constructor() { log.pc = this; this.connectionState = 'new'; }
     addTrack() {}
     createDataChannel() { this.dc = { readyState: 'connecting', send: t => log.sent.push(JSON.parse(t)), close() { this.readyState = 'closed'; } }; return this.dc; }
-    async createOffer() { return { type: 'offer', sdp: 'v=0 offer' }; }
+    async createOffer() { if (offerFails) throw new Error('no offer'); return { type: 'offer', sdp: 'v=0 offer' }; }
     async setLocalDescription() {}
     async setRemoteDescription(d) { log.remote = d; }
     close() { this.connectionState = 'closed'; }
   }
   const document = { documentElement: { dataset: { tweaks: on ? 'wizard/other wizard/voice-call' : 'wizard/other' } }, body, createElement: t => new El(t) };
   const ctx = { document, navigator: { mediaDevices: { getUserMedia: async () => { log.gum++; if (!mic) throw new Error('denied'); return micStream; } } },
+    MutationObserver: class { constructor(fn) { log.observe = fn; } observe() {} },
     RTCPeerConnection, MediaStream, CustomEvent: class { constructor(t, o) { this.type = t; this.detail = o?.detail; } }, dispatchEvent() {}, console };
   ctx.window = ctx;
   vm.runInNewContext(SRC, ctx);
-  return { V: ctx.WizVoiceCall, log, body, micStream };
+  return { V: ctx.WizVoiceCall, log, body, micStream, document };
 }
 const bar = body => body.children.find(c => c.className === 'wz-voice-call');
 
@@ -93,4 +94,20 @@ test('the mic bar End button, a closed window and a refused microphone all end t
   w = world({ mic: false });
   await assert.rejects(w.V.serve('thai', 'open', {}), e => e.code === 'mic');
   assert.equal(w.V.current(), null); assert.equal(bar(w.body), undefined);
+});
+
+test('turning the switch off ends a live call; a failed WebRTC setup never keeps the microphone', async () => {
+  let w = world();
+  const seen = [];
+  await w.V.serve('thai', 'open', {}, (event, value) => seen.push(JSON.parse(JSON.stringify(value))));
+  w.document.documentElement.dataset.tweaks = 'wizard/other';
+  w.log.observe();
+  assert.equal(w.V.current(), null);
+  assert.equal(seen.at(-1).reason, 'off');
+  assert.ok(w.log.stopped >= 1); assert.equal(bar(w.body), undefined);
+  w = world({ offerFails: true });
+  await assert.rejects(w.V.serve('thai', 'open', {}), e => e.code === 'failed');
+  assert.equal(w.V.current(), null);
+  assert.equal(w.log.stopped, 1, 'the microphone track is stopped');
+  assert.equal(w.body.children.length, 0, 'no player or mic bar left behind');
 });
