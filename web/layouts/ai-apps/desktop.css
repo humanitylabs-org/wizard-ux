@@ -1400,3 +1400,43 @@ html[data-shell="desktop"][data-layout="ai-apps"].key-hints-on .aad-np-b i { ani
   html[data-shell="desktop"][data-layout="ai-apps"] .aad-np { animation: none; }
   html[data-shell="desktop"][data-layout="ai-apps"] .aad-vtab[data-media="paused"] .aad-np { animation: np-gone 1ms linear 4s both; }
 }
+
+/* Fixed desktop orb (wizard-ux issue 2938, on for everyone, Robert's approved mockup revision 3). AI apps desktop only;
+ * the phone and every other view are untouched. layouts/ai-apps/desktop-voice.js makes the orb calm and keeps it out of
+ * the composer while an app shows beside the chat.
+ *
+ * 1. One orb the shell owns: the app window keeps a strip of its own at the bottom (its frame ends above it), and the
+ *    orb sits centred in it below the app. An app is never asked where the orb goes (skin-host only does that for an
+ *    orb over its frame), so Calendar and Mail can't move or shrink it. The narrower window keeps its bottom bar. */
+html[data-shell="desktop"][data-layout="ai-apps"]:not([data-aad-tabs="bar"]) #stage > .wsp:is([data-aad-role="app"], [data-aad-role="app2"]) > .win { padding-bottom: 76px !important; box-sizing: border-box; }
+html[data-shell="desktop"][data-layout="ai-apps"]:not([data-aad-tabs="bar"]):is([data-aad-one="app"], [data-aad-split]) .aad-orb { left: calc(var(--aad-pane-app-x) + var(--aad-pane-app-width) / 2 - 30px) !important; bottom: 10px !important; }
+/* the split view (two apps side by side): centred below both, so moving between them never moves it */
+html[data-shell="desktop"][data-layout="ai-apps"]:not([data-aad-tabs="bar"])[data-aad-split]:has(#stage > .wsp[data-aad-role="app2"]:not([data-aad-mode-hidden])) .aad-orb {
+  left: calc((min(var(--aad-pane-app-x), var(--aad-pane-app2-x)) + max(var(--aad-pane-app-x) + var(--aad-pane-app-width), var(--aad-pane-app2-x) + var(--aad-pane-app2-width))) / 2 - 30px) !important;
+}
+/* the composer in front (Home, a chat alone): no idle orb on the bare desktop; its own flat mic talks instead */
+html[data-shell="desktop"][data-layout="ai-apps"]:is([data-vc-orb="composer"], [data-aad-orb-off]) .aad-orb { opacity: 0 !important; visibility: hidden !important; }
+
+/* 2. The resting look: the app's white glyph sized by its painted ink to 49% of the orb's painted body, its ink centred
+ *    (desktop-column.js fitOrbGlyph sets the three variables), and lifted 1.5 px */
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-mic { translate: 0 -1.5px; }
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-mic > [data-orb-glyph] { width: var(--fo-size, 50%) !important; height: var(--fo-size, 50%) !important; translate: var(--fo-x, 0) var(--fo-y, 0); }
+
+/* 3. The Chats composer: its own mic button, flat #967FFF, where the orb was; a click does what the orb's did there
+ *    (desktop-voice.js). Words or files swap it for the Send arrow; while a take records it is that take's send (one
+ *    round arrow, the Send hidden) and Stop stays its own button. */
+html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-row2 { grid-template-columns: auto minmax(0, 1fr) auto auto auto auto !important; }
+html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-row2::after { display: none !important; }
+html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-compose:not(.has-text) .ch-row2 > .ch-mic,
+html[data-shell="desktop"][data-layout="ai-apps"]:is([data-aad-voice="listen"], [data-aad-voice="paused"], [data-aad-voice="command"]) .win .dchats .pane-main .ch-compose .ch-row2 > .ch-mic {
+  display: grid !important; grid-area: orb; place-items: center; position: relative; width: 40px; height: 40px; min-width: 40px; margin: 0; padding: 0;
+  border: 0 !important; border-radius: 50%; background: none !important; box-shadow: none !important; animation: none !important; color: color(srgb 150/255 127/255 255/255); cursor: pointer;
+}
+html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-compose .ch-row2 > .ch-mic svg { display: none !important; }
+html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-compose .ch-row2 > .ch-mic::before { content: ""; width: 24px; height: 24px; background: currentColor; -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect x='9' y='3' width='6' height='11' rx='3' fill='black'/><path d='M6 11a6 6 0 0 0 12 0M12 17v4' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'/></svg>") center / 24px 24px no-repeat; mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect x='9' y='3' width='6' height='11' rx='3' fill='black'/><path d='M6 11a6 6 0 0 0 12 0M12 17v4' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'/></svg>") center / 24px 24px no-repeat; }
+html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-compose .ch-row2 > .ch-mic:hover { color: color(srgb 169/255 150/255 255/255); }
+html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-compose .ch-row2 > .ch-mic:focus-visible { outline: 2px solid color(srgb 150/255 127/255 255/255); outline-offset: 1px; }
+/* a take recording: a round send arrow in the mic's purple (the composer's own Send look), one arrow only */
+html[data-shell="desktop"][data-layout="ai-apps"]:is([data-aad-voice="listen"], [data-aad-voice="paused"], [data-aad-voice="command"]) .win .dchats .pane-main .ch-compose .ch-row2 > .ch-mic { background: color(srgb 150/255 127/255 255/255) !important; color: white; }
+html[data-shell="desktop"][data-layout="ai-apps"]:is([data-aad-voice="listen"], [data-aad-voice="paused"], [data-aad-voice="command"]) .win .dchats .pane-main .ch-compose .ch-row2 > .ch-mic::before { width: 20px; height: 20px; -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 19V5M5 12l7-7 7 7' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/></svg>") center / 20px 20px no-repeat; mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 19V5M5 12l7-7 7 7' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/></svg>") center / 20px 20px no-repeat; }
+html[data-shell="desktop"][data-layout="ai-apps"]:is([data-aad-voice="listen"], [data-aad-voice="paused"], [data-aad-voice="command"]) .win .dchats .pane-main .ch-compose .ch-row2 > .ch-send { display: none !important; }

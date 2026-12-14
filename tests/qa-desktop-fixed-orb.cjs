@@ -1,15 +1,15 @@
 'use strict';
-// Fixed desktop orb (wizard-ux issue 2938, switch wizard/desktop-fixed-orb). Browser QA on a read-only synthetic origin:
-// the AI apps desktop at 1440 and 900 px, a dark and a light skin, WebGL and the picture fallback, the full app and the
-// chat + app split: Calendar -> Mail -> Calendar keeps the orb's spot and size, below the app's controls (both stay
-// clickable), with the app's white glyph at 48-50% of the orb's painted body; in Chats the composer has one flat mic
-// (no orb), a draft swaps it for Send, a recording take shows one arrow. QA_SWITCH=off checks nothing moves the old way.
-// QA_PLAYWRIGHT=<dir>/node_modules/playwright QA_OUT=<dir> [QA_SWITCH=on|off] [QA_SKINS=nebula,sepia] node tests/qa-desktop-fixed-orb.cjs
+// Fixed desktop orb (wizard-ux issue 2938, on for everyone). Browser QA on a read-only synthetic origin: the AI apps
+// desktop at 1440 and 900 px, a dark and a light skin, WebGL and the picture fallback, the full app and the chat + app
+// split: Calendar -> Mail -> Calendar keeps the orb's spot and size, below the app's controls (both stay clickable),
+// with the app's white glyph at 48-50% of the orb's painted body; in Chats the composer has one flat mic (no orb), a
+// draft swaps it for Send, a recording take shows one arrow.
+// QA_PLAYWRIGHT=<dir>/node_modules/playwright QA_OUT=<dir> [QA_SKINS=nebula,sepia] node tests/qa-desktop-fixed-orb.cjs
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { MODEL_OPTIONS } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http'), assert = require('node:assert/strict');
 const ROOT = path.resolve(__dirname, '..'), OUT = process.env.QA_OUT || path.join(require('node:os').tmpdir(), 'qa-orb-focused-app'), WEB = process.env.QA_WEB || path.join(ROOT, 'web');
-const SKINS = (process.env.QA_SKINS || 'nebula,sepia').split(','), ON = (process.env.QA_SWITCH || 'on') !== 'off';
+const SKINS = (process.env.QA_SKINS || 'nebula,sepia').split(',');
 // boxes run the browser boundary on (sealed app frames)
 const SEALED = (process.env.QA_SEALED || 'on') === 'on', DESK_W = (process.env.QA_DESK_W || '1440,900').split(',').map(Number);
 const GL = (process.env.QA_GL || 'on,off').split(',');
@@ -89,29 +89,27 @@ async function ink(page) {
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   await new Promise(r => server.listen(0, '127.0.0.1', r)); const origin = `http://127.0.0.1:${server.address().port}`;
-  const report = { on: ON, cases: [], errors: [], failures: [] };
+  const report = { cases: [], errors: [], failures: [] };
   const fail = (row, why) => { report.failures.push({ ...row, why }); };
   sealedNow = SEALED;
   for (const gl of GL) {
     const browser = await chromium.launch({ headless: true, args: ['--no-sandbox', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', ...(gl === 'off' ? ['--disable-webgl', '--disable-3d-apis'] : [])] });
     try {
-      for (const skin of SKINS) for (const w of DESK_W) for (const layout of w >= 1100 ? ['full', 'split', ...(ON ? ['take'] : [])] : ['full']) {   // (the narrower window shows one app at a time: no split)
+      for (const skin of SKINS) for (const w of DESK_W) for (const layout of w >= 1100 ? ['full', 'split', 'take'] : ['full']) {   // (the narrower window shows one app at a time: no split)
         const tag = [gl === 'on' ? 'webgl' : 'picture', skin, w, layout].join('-');
         const ctx = await browser.newContext({ viewport: { width: w, height: 900 }, deviceScaleFactor: 2, serviceWorkers: 'block' });   // (a Mac's screen: the glyph measured to half a pixel)
         try {
           await ctx.route('**/*', r => new URL(r.request().url()).origin === origin ? r.continue() : r.abort());
-          await ctx.addInitScript(({ skin, on }) => {
+          await ctx.addInitScript(({ skin }) => {
             if (window !== top) return;
             for (const [k, v] of Object.entries({ 'wux.shell': 'desktop', 'wos.shell': 'desktop', 'wos.desktop-view.v1': 'ai-apps', 'wos.skin': skin, 'wos.welcome.v1': 'done', 'wos.onboarded': '1', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1' })) localStorage.setItem(k, v);
-            if (on) localStorage.setItem('wos.skin-tweaks.v1', JSON.stringify({ version: 1, preset: 'none', off: {}, mix: { 'wizard/desktop-fixed-orb': true } }));
-          }, { skin, on: ON });
+          }, { skin });
           const page = await ctx.newPage(); page.setDefaultTimeout(15000);
           page.on('pageerror', e => { if (!/serviceWorker|sandboxed/.test(e.message)) report.errors.push({ tag, error: e.message }); });
           await page.goto(origin + '/wizard-os-home/desktop.html', { waitUntil: 'domcontentloaded' });
           await page.waitForFunction(() => window.__wux && document.documentElement.dataset.aiApps === 'desktop' && !window.WosWelcome?.active && !window.WosExperience?.state.busy && document.querySelector('.ch-compose'), null, { timeout: 30000 });
           await page.waitForFunction(() => window.WizConfig?.live && window.WizCore?.apps?.('desktop').APP?.['wizard-mail'] && window.WizSigil && window.WosSkin && window.__wux);
           await page.evaluate(() => window.WizCore.appsLoaded());
-                    if (ON) await page.waitForFunction(() => (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/desktop-fixed-orb'));
           await page.waitForTimeout(700); await page.mouse.move(w / 2, 300);
           // the composer in front: Home / the chat alone
           const comp = async step => {
@@ -140,14 +138,11 @@ async function ink(page) {
           const bare = w >= 1100;
           if (layout === 'full') {
             const r = await comp('home-composer');
-            if (ON) { if (!r.mic || r.send || (bare && r.orbShown) || r.micW < 40 || r.micH < 40) fail(r, 'empty composer: one flat 40 px mic, no Send, no orb'); }
-            else if (r.mic || !r.orbShown) fail(r, 'switch off: the orb in the composer or the bar, no mic (as before)');
-            if (ON) {
-              await page.locator('.win .dchats .pane-main .ch-compose textarea').first().fill('Synthetic draft');
-              await page.waitForTimeout(250);
-              const d = await comp('home-draft'); if (d.mic || !d.send || (bare && d.orbShown)) fail(d, 'a draft: Send replaces the mic');
-              await page.locator('.win .dchats .pane-main .ch-compose textarea').first().fill(''); await page.waitForTimeout(250);
-            }
+            if (!r.mic || r.send || (bare && r.orbShown) || r.micW < 40 || r.micH < 40) fail(r, 'empty composer: one flat 40 px mic, no Send, no orb');
+            await page.locator('.win .dchats .pane-main .ch-compose textarea').first().fill('Synthetic draft');
+            await page.waitForTimeout(250);
+            const d = await comp('home-draft'); if (d.mic || !d.send || (bare && d.orbShown)) fail(d, 'a draft: Send replaces the mic');
+            await page.locator('.win .dchats .pane-main .ch-compose textarea').first().fill(''); await page.waitForTimeout(250);
           }
           if (layout === 'take') { await take(); continue; }
           // full: one app at a time, Calendar -> Mail -> Calendar; split: the wide window's split view (Calendar | Mail side
@@ -177,23 +172,21 @@ async function ink(page) {
             const row = { tag, step: 'open-' + id, ...o, ink: g, ctrl };
             await page.mouse.move(w / 2, 300);
             await page.screenshot({ path: path.join(OUT, `${tag}-${id}.png`) }); report.cases.push(row);
-            if (ON) {
-              if (!o.shown || !o.orbHit) fail(row, 'the orb shows and takes a click');
-              if (layout === 'full' && o.app !== id) fail(row, 'the orb wears the app in front');
-              if (o.frame && o.y - o.d / 2 < o.frame.bottom - 0.5) fail(row, 'the orb sits below the app, not over it');
-              if (o.vc && o.vc !== '') fail(row, 'no app moved the orb');
-              if (!/^clicked /.test(ctrl || '')) fail(row, "the app's bottom control takes a click");
-              if (g && gl === 'on') { const k = (o.app === 'wizard-calendar' ? g.h : g.w) / g.body; row.k = Math.round(k * 1000) / 1000; if (k < .475 || k > .505) fail(row, 'glyph 48-50% of the painted body'); }
-            }
+            if (!o.shown || !o.orbHit) fail(row, 'the orb shows and takes a click');
+            if (layout === 'full' && o.app !== id) fail(row, 'the orb wears the app in front');
+            if (o.frame && o.y - o.d / 2 < o.frame.bottom - 0.5) fail(row, 'the orb sits below the app, not over it');
+            if (o.vc && o.vc !== '') fail(row, 'no app moved the orb');
+            if (!/^clicked /.test(ctrl || '')) fail(row, "the app's bottom control takes a click");
+            if (g && gl === 'on') { const k = (o.app === 'wizard-calendar' ? g.h : g.w) / g.body; row.k = Math.round(k * 1000) / 1000; if (k < .475 || k > .505) fail(row, 'glyph 48-50% of the painted body'); }
           }
           const seen = report.cases.filter(c => c.tag === tag && c.step?.startsWith('open-'));
-          if (ON && seen.some(c => c.x !== seen[0].x || c.y !== seen[0].y || c.d !== seen[0].d)) fail({ tag, spots: seen.map(c => [c.step, c.x, c.y, c.d]) }, 'Calendar -> Mail -> Calendar keeps the orb in one spot and size');
+          if (seen.some(c => c.x !== seen[0].x || c.y !== seen[0].y || c.d !== seen[0].d)) fail({ tag, spots: seen.map(c => [c.step, c.x, c.y, c.d]) }, 'Calendar -> Mail -> Calendar keeps the orb in one spot and size');
         } catch (e) { fail({ tag }, e.stack); } finally { await ctx.close(); }
       }
     } finally { await browser.close(); }
   }
   server.close();
   fs.writeFileSync(path.join(OUT, 'result.json'), JSON.stringify(report, null, 2));
-  console.log(JSON.stringify({ on: ON, cases: report.cases.map(c => `${c.tag}/${c.step}: ${c.x != null ? `orb ${c.x},${c.y} d${c.d} ${c.shown ? 'shown' : 'hidden'} app=${c.app} vc=${c.vc} frameBottom=${c.frame?.bottom} ctrl=${c.ctrl} ink=${c.ink ? c.ink.w + 'x' + c.ink.h + '/' + c.ink.body : '-'} k=${c.k ?? '-'}` : `mic=${c.mic} send=${c.send} stop=${c.stop} orb=${c.orbShown} ${c.micW}x${c.micH} ${c.icon || ''} ${c.arrows != null ? 'arrows=' + c.arrows : ''}`}`), errors: report.errors.slice(0, 5), failures: report.failures }, null, 1));
+  console.log(JSON.stringify({ cases: report.cases.map(c => `${c.tag}/${c.step}: ${c.x != null ? `orb ${c.x},${c.y} d${c.d} ${c.shown ? 'shown' : 'hidden'} app=${c.app} vc=${c.vc} frameBottom=${c.frame?.bottom} ctrl=${c.ctrl} ink=${c.ink ? c.ink.w + 'x' + c.ink.h + '/' + c.ink.body : '-'} k=${c.k ?? '-'}` : `mic=${c.mic} send=${c.send} stop=${c.stop} orb=${c.orbShown} ${c.micW}x${c.micH} ${c.icon || ''} ${c.arrows != null ? 'arrows=' + c.arrows : ''}`}`), errors: report.errors.slice(0, 5), failures: report.failures }, null, 1));
   if (report.failures.length) process.exitCode = 1;
 })();

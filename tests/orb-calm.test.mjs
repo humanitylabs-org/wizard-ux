@@ -1,6 +1,6 @@
-// wizard-ux issue 2938 (switch wizard/desktop-fixed-orb): a calm orb (opts.calm / setCalm) rests without the white
-// top-left shine (gloss: spec + arc), the white core (c0) and the sparkles, keeps its swirl, and shows the full orb
-// again while a take runs. Runs the real web/orb.js renderer loop on a recording fake WebGL context.
+// wizard-ux issue 2938, on for everyone: a calm orb (opts.calm / setCalm) rests without the white top-left shine
+// (gloss: spec + arc), the white core (c0) and the sparkles, keeps its swirl, and shows the full orb again while a
+// take runs. Runs the real web/orb.js renderer loop on a recording fake WebGL context.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -58,7 +58,7 @@ test('a calm orb rests without shine, core or sparkles and is whole again while 
   assert.ok(deskLast.gloss < .01 && deskLast.sparkle === 0, 'calm again at rest');
 });
 
-test('without calm (the switch off) the orb rests exactly as before; setCalm switches it live', () => {
+test('with calm off (orb.js default) the orb rests exactly as before; setCalm switches it live', () => {
   const { Orb, desk, fallback, deskLast, run } = setup();
   const o = Orb.create(desk, fallback, { R: .64 });
   o.setMode('idle'); run(4000);
