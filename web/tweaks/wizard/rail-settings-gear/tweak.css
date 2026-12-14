@@ -1,0 +1,11 @@
+/* Settings gear in the Apps column (wizard-ux issue 2897): layouts/ai-apps/desktop.js puts the row beneath Add an app
+ * only while this switch is on; it wears Add an app's row look, and the narrower window's app bar leaves it out. */
+html[data-tweaks~="wizard/rail-settings-gear"][data-shell="desktop"][data-layout="ai-apps"] .aad-vset {
+  display: flex; align-items: center; gap: 10px; width: 100%; height: 36px; margin: 0; padding: 0 6px 0 8px; border: 0; border-radius: 10px; box-sizing: border-box; cursor: pointer;
+  color: var(--aad-ink); background: none; text-align: left; transition: background 120ms ease;
+}
+html[data-tweaks~="wizard/rail-settings-gear"][data-shell="desktop"][data-layout="ai-apps"] .aad-vset:hover { background: var(--aad-hover); }
+html[data-tweaks~="wizard/rail-settings-gear"][data-shell="desktop"][data-layout="ai-apps"] .aad-vset:focus-visible { outline: 2px solid var(--wz-accent, var(--aad-ink)); outline-offset: -2px; }
+html[data-tweaks~="wizard/rail-settings-gear"][data-shell="desktop"][data-layout="ai-apps"] .aad-vset .aad-vti { border-radius: 7px; background: var(--aad-hover); box-shadow: inset 0 0 0 1px var(--aad-line); }
+html[data-tweaks~="wizard/rail-settings-gear"][data-shell="desktop"][data-layout="ai-apps"] .aad-vset-i { width: 16px; height: 16px; }
+html[data-tweaks~="wizard/rail-settings-gear"][data-shell="desktop"][data-layout="ai-apps"][data-aad-tabs="bar"] .aad-vset { display: none !important; }

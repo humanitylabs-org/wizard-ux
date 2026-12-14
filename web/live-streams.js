@@ -53,6 +53,13 @@ window.WizCore.liveParts.streams = function ({ AG, iso, L, otherAgent, PEND, PEN
         }
         const seq = Number.isInteger(d.seq) ? d.seq : /^\d+$/.test(e.lastEventId || '') ? Number(e.lastEventId) : null;
         if (seq != null) { if (seq <= lastSeq) return; lastSeq = seq; numbered = true; retries = 0; }
+        // When the run last put out something (the working clock, wizard-os issue 1614): the frame's own box time when it
+        // has one, so the replay a (re)opened stream starts with never counts as new output; an untimed frame counts
+        // only once the opening replay is over.
+        if (['message.delta', 'tool.started', 'tool.completed'].includes(type)) {
+          const t = Number(d.timestamp) * 1000, at = Number.isFinite(t) && t > 0 ? Math.min(t, Date.now()) : Date.now() - (r.openedAt || 0) > 2000 ? Date.now() : 0;
+          if (at > (r.outputAt || 0)) r.outputAt = at;
+        }
         if (type === 'message.delta' && typeof d.delta === 'string') { if (!r.gap) { r.text += d.delta; notify(); } }
         // Live steps, like the CLI: the tool that is running and the ones just finished.
         if (type === 'tool.started' && d.tool) { const id = d.tool_call_id || d.step_id || d.id; r.steps = [...r.steps, { ...(typeof id === 'string' && id ? { id } : {}), tool: String(d.tool), preview: typeof d.preview === 'string' ? d.preview : '', done: false }].slice(-4); notify(); }
@@ -72,7 +79,7 @@ window.WizCore.liveParts.streams = function ({ AG, iso, L, otherAgent, PEND, PEN
         if (r.stopped || r.terminal || r.source) return;
         if (!numbered) r.steps = []; // an unnumbered reconnect replays the run from its first event
         try {
-          r.seenAt = Date.now(); // a new read gets the full stall window to open, however slow the link
+          r.seenAt = r.openedAt = Date.now(); // a new read gets the full stall window to open, however slow the link
           r.source = new window.EventSource(base ? `${url}/events` : `/wizard/hermes/v1/runs/${encodeURIComponent(runId)}/events${agent ? '?agent=' + encodeURIComponent(agent) : ''}`);
           r.source.onmessage = event;
           for (const name of ['message.delta', 'tool.started', 'tool.completed', 'run.completed', 'run.failed', 'run.cancelled', 'run.interrupted', 'replay.truncated']) r.source.addEventListener(name, event);

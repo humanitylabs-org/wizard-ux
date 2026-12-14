@@ -1,0 +1,5 @@
+/* Working clock in chats (wizard-os#1614): core/chat-work.js draws and ticks the label; this only keeps its digits
+ * steady and paints the "may be stuck" state amber. */
+html[data-tweaks~="wizard/working-clock"] .steps.wk.live[data-wk-clock] .wk-l { font-variant-numeric: tabular-nums; }
+html[data-tweaks~="wizard/working-clock"] .steps.wk.live.stalled summary { color: var(--amber); }
+html[data-tweaks~="wizard/working-clock"] .steps.wk.live.stalled .dots b { animation: none; opacity: .6; }
