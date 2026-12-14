@@ -110,6 +110,12 @@
       "kind": "read",
       "note": "Not reached by qa-instant-ui-taps, qa-offline-popup or qa-search-archive-routed (panel, write, stream or other app is not opened). Refused and collected, never answered, if a flow reaches it."
     },
+    "/wizard-os-home/store-data/wizard/v1/model-guidance": {
+      "status": "not-exercised",
+      "source": "web/core/chat-models.js",
+      "kind": "read",
+      "note": "Read only while the wizard/model-guidance switch is on (wizard-os#1629); the three flows run with it off. Refused and collected, never answered, if a flow reaches it."
+    },
     "/wizard-os-home/store-data/wizard/v1/installed-apps": {
       "status": "catalogued",
       "source": "web/core/app-setup.js",
