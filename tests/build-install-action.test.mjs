@@ -1,17 +1,16 @@
-// Install beside an agent's build handoff (humanitylabs-org/wizard-ux#2715, switch wizard/build-install-action, off by
-// default). Runs the real code: core/chats-attach.js turnHtml with buildInstallHtml/trustedBuild (the reply's action
-// row) and the tap's line in core/chats-bind.js (it opens the Store's Install sheet through the shell's deep link and
-// sends nothing). Browser proof on phone and desktop: tests/qa-build-install-action.cjs.
+// Install beside an agent's build handoff (humanitylabs-org/wizard-ux#2715, on for everyone). Runs the real code:
+// core/chats-attach.js turnHtml with buildInstallHtml/trustedBuild (the reply's action row) and the tap's line in
+// core/chats-bind.js (it opens the Store's Install sheet through the shell's deep link and sends nothing). Browser
+// proof on phone and desktop: tests/qa-build-install-action.cjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { modelContext } from './fixtures/chats-list-model.mjs';
 import { withParts } from './fixtures/chats-parts.mjs';
-import { freshDevice } from './fixtures/w1-experience.mjs';
 
 const read = p => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
-const ID = 'wizard/build-install-action', ORIGIN = 'https://wizard.example';
+const ORIGIN = 'https://wizard.example';
 const OLD = 'a'.repeat(64), NEW = 'b'.repeat(64);
 const link = (sha, id = 'tally-counter', host = '') => `${host}/wizard-os-home/?view=install&build=${id}&sha256=${sha}`;
 
@@ -24,9 +23,9 @@ const line = start => { const a = chats.indexOf(start); assert.ok(a >= 0, start)
 const slice = (start, end) => { const a = chats.indexOf(start), b = chats.indexOf(end, a); assert.ok(a >= 0 && b > a, `${start} .. ${end}`); return chats.slice(a, b); };
 
 // The thread as the shell paints it: every turn through turnHtml, c.binTurns set as renderThread sets it.
-function thread(rows, { on = true } = {}) {
+function thread(rows) {
   const ctx = { getComputedStyle: () => ({ getPropertyValue: () => '' }), location: { origin: ORIGIN },
-    document: { documentElement: { dataset: { tweaks: on ? `wizard/desktop-chats ${ID}` : 'wizard/desktop-chats' } } }, window: { WizConfig: { agent: () => 'Fixture' } },
+    document: { documentElement: { dataset: { tweaks: 'wizard/desktop-chats' } } }, window: { WizConfig: { agent: () => 'Fixture' } },
     KIT: { time: { full: String, stamp: String }, tapsOf: KIT.tapsOf }, esc: KIT.esc, md: KIT.md, PW: null,
     WosActionCards: AC, replyCard: () => '', msgIds: () => '', quoteBtn: () => '', userMedia: () => '', mediaBlock: () => '', clip: s => s, CHECK_SVG: '', COPY_SVG: '', SHARE_SVG: '', noteHtml: () => '', runContextHtml: () => '' };
   modelContext(ctx);
@@ -44,7 +43,7 @@ const BUILD_CHAT = [
   { role: 'assistant', content: `Tally Counter now counts down.\n\n${link(NEW)}\nTap Install to add it to your Apps.` },
 ];
 
-test('switch on: the newest handoff gets one Install, the older one says Out of date, the owner\'s own message nothing', () => {
+test('the newest handoff gets one Install, the older one says Out of date, the owner\'s own message nothing', () => {
   const out = thread(BUILD_CHAT); // two turns: each the owner's message and the reply to it
   assert.deepEqual(out.map(acts), [[['Out of date', 'data-binst-stale disabled title="This app changed: the newer link is further down this chat"']],
     [['Install', `data-binst="tally-counter" data-binst-sha="${NEW}" aria-label="Install tally-counter" title="Install this app"`]]]);
@@ -53,13 +52,6 @@ test('switch on: the newest handoff gets one Install, the older one says Out of 
   const rep = out[1].slice(out[1].indexOf('<div class="msg a'));
   assert.match(rep, /<div class="mmeta">[\s\S]*data-mcopy="\d+"[\s\S]*data-mshare="\d+"[\s\S]*<button type="button" class="ch-binst" data-binst="tally-counter"/, 'Install sits in the reply\'s own action row, after Copy and Share');
   assert.ok(!rep.includes('view=install'), 'the link itself still never shows as text');
-});
-
-test('switch off: the same chat renders exactly as before (no Install anywhere)', () => {
-  const off = thread(BUILD_CHAT, { on: false });
-  assert.ok(off.every(h => !h.includes('ch-binst')));
-  // With the switch on only the Install/Out of date buttons are added; everything else is byte for byte the same.
-  assert.deepEqual(thread(BUILD_CHAT).map(h => h.replace(/<button type="button" class="ch-binst"[\s\S]*?<\/button>/g, '')), off);
 });
 
 test('this Wizard\'s own full address counts; another origin, a quote, a bad hash, words around it or extra fields never do', () => {
@@ -108,10 +100,4 @@ test('the tap opens the Store\'s Install sheet through the deep link and sends n
   assert.deepEqual(routed, [`${ORIGIN}/wizard-os-home/?view=install&build=tally-counter&sha256=${NEW}`]);
   assert.equal(click({ target: { closest: () => null } }), false, 'Out of date (no data-binst) does nothing');
   assert.deepEqual(fetches, [], 'no install request from the tap');
-});
-
-test('the switch is offered and off by default', async () => {
-  const d = freshDevice();
-  assert.ok((await d.E.tweakIds()).includes(ID), 'listed in Try new features');
-  assert.ok(!d.active().includes(ID), 'off on a fresh device');
 });
