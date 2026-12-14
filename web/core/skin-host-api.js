@@ -121,10 +121,11 @@ window.WizCore.skinHostParts.api = function ({ backClaims, builtins, claims, clo
         /* The dock orb's idle tap: fn() returns true to replace the shell's own talk. */
         onTap(fn) { const g = guard(a, 'orb.onTap', fn); a.taps.add(g); taps.add(g); return () => { a.taps.delete(g); taps.delete(g); }; },
         /* The microphone level the dock orb shows (0..1), for a layout drawing its own orb. */
-        /* Draw another of the shell's own orb (the Wizard Everywhere orb, orb.js) on a layout's canvas. */
+        /* Draw another of the shell's own orb (the Wizard Everywhere orb, orb.js) on a layout's canvas. opts.calm: no white
+         * shine, core or sparkles at rest (setCalm(on) on the orb changes it later; wizard-ux issue 2938). */
         create(canvas, fallback, opts) {
           if (!canvas || canvas.tagName !== 'CANVAS' || typeof window.Orb?.create !== 'function') return null;
-          const o = window.Orb.create(canvas, fallback || document.createElement('img'), { R: Number(opts?.R) || .64 });
+          const o = window.Orb.create(canvas, fallback || document.createElement('img'), { R: Number(opts?.R) || .64, calm: opts?.calm === true });
           a.orbs.add(o); return o;
         },
         onLevel(fn) { const g = guard(a, 'orb.onLevel', fn); a.levels.add(g); levels.add(g); return () => { a.levels.delete(g); levels.delete(g); }; },

@@ -182,6 +182,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Devices page in Settings**: Paired phones.
 - **Feedback step in the first chat**: Feedback setup step.
 - **First-time tips**: Once-only tips.
+- **Fixed desktop orb**: Orb stays below app.
 - **Ignored offers stop asking**: Ignored offers lapse.
 - **Inbox counts unread chats**: Unread only.
 - **Menu hint on the Messages tile**: Tile ▾.

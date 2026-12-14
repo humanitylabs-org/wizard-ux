@@ -1,0 +1,16 @@
+{
+  "id": "wizard/desktop-fixed-orb",
+  "name": "Fixed desktop orb",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "desktop",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2938"
+  ],
+  "filed_by": "Robert",
+  "description": "AI apps desktop only. Off (the default), the orb floats over the app in front and each app moves it (into its bottom row, above its controls, or out of sight), and in Chats the orb sits inside the message box. On, the orb keeps one spot: centred below the app, in a strip of its own under the app's controls (in the bottom bar on a narrower window), so switching between apps like Calendar and Mail only changes the white app icon in it. At rest it is calmer (no white shine or sparkles) and the app icon is a little larger. In Chats the message box gets a flat purple microphone instead of the orb; typing swaps it for the Send arrow."
+}
