@@ -3,7 +3,7 @@ html[data-tweaks~="wizard/voice-call"] .wz-voice-call {
   position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); z-index: 2147483000;
   display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 24px); padding: 6px 6px 6px 14px; border-radius: 999px;
   background: var(--wz-panel); color: var(--wz-text);
-  border: 1px solid var(--wz-border); font: inherit; font-size: var(--wz-text-md);
+  border: 1px solid var(--wz-border); font: inherit; font-family: var(--wz-font-ui, system-ui, sans-serif); font-size: var(--wz-text-md);
 }
 html[data-tweaks~="wizard/voice-call"] .wz-voice-call-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--wz-danger); animation: wz-voice-call-pulse 1.6s ease-in-out infinite; }
 html[data-tweaks~="wizard/voice-call"] .wz-voice-call.is-muted .wz-voice-call-dot { animation: none; opacity: .4; }
