@@ -7,7 +7,7 @@
   "capabilities": [
     "layout"
   ],
-  "area": "behind-the-scenes",
+  "area": "chats",
   "issues": [
     "humanitylabs-org/wizard-agent-service#949"
   ],
@@ -16,5 +16,7 @@
   "cloud": {
     "sends": "each first message you type in a new chat",
     "to": "the fast router model set in settings (Tinfoil today)"
-  }
+  },
+  "setting": "chats",
+  "settingGroup": "Tinfoil (off until you turn it on)"
 }

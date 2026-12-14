@@ -71,7 +71,7 @@ Storage & backups: disk space and backups, from their apps. (only when an instal
 
 ### Appearance
 Appearance: the skin (look), colors, mode, background, desktop view, window opacity, and Try new features.
-- Skins: every color plus your own skins; + New skin makes your own (name, base skin, color), which the agent can change ('change my <name> skin so…'). Some add Mode (Dark/Light) and Background.
+- Skins: every color plus your own; + New skin makes one that the agent can change ('change my <name> skin so…'). Some add Mode (Dark/Light) and Background.
   - Skins: every color and your own skins; + New skin adds one
   - Mode: Dark or Light, for skins that have both
   - Background: Plain, pictures, or (some skins) your own image with Choose image
@@ -147,7 +147,7 @@ Schedules: jobs the agent runs on a timer (e.g. a daily summary), with their nex
 
 ### About & updates
 About & updates: update WizardOS (Automatic or Ask me), the release channel (For everyone or For testers), versions, connection status, and Gestures & help.
-- WizardOS (server): version, status, Check for updates. Updates: Automatic installs at night; Ask me waits. Channel: For everyone (tested 3 days) or For testers (every release). A ready update shows Install. Wizard for Mac: version, Check for updates, Update and restart.
+- WizardOS (server): version, status, Check for updates. Updates: Automatic installs at night; Ask me waits. Channel: For everyone (tested 3 days) or For testers (every release). A ready update shows Install. Wizard for Mac: the same, plus Update and restart.
   - Apps: every installed app with its version and the newest, Update now, Retry, Hold, and Automatic / Ask me for app updates (Automatic checks and updates apps every hour)
   - WizardOS (server) {version}: the installed server version
   - Automatic: updates install overnight, never during a chat
@@ -155,7 +155,7 @@ About & updates: update WizardOS (Automatic or Ask me), the release channel (For
   - For testers: every new release as soon as it's out; shows Try new features
   - For everyone: releases testers have used for about 3 days
   - Check for updates: looks right now instead of waiting for the ~10 min cache
-- Tell the team about failed updates: a failed app or WizardOS update files a bug for the team (versions, error). Off by default.
+- Tell the team about failed updates: a failed update files a bug for the team (versions, error). Off by default.
   - Updates: Tell the team about failed updates, off by default
 - Wizard: this device's connection and address; interface and server update apart. Technical details: interface revision. Gestures & help: How Wizard works (phone), keys guide (desktop). Android adds Recording, Reply notifications, app version.
   - Connected: this device's connection to your Wizard
@@ -168,7 +168,7 @@ About & updates: update WizardOS (Automatic or Ask me), the release channel (For
 ### Phone
 Phone: things only the Android app can do: Wizard Everywhere (floating orb), side button, voice typing, Wizard ID, Downloads, the orb switcher. (Android app only).
 - Identity › Wizard ID: your Wizard ID, a signing key that stays on this phone, with its backup state; tap to set it up. (Android app).
-- Assistant: Wizard Everywhere floats a Wizard button over other apps (tap to talk, drag to move; Android asks); Voice typing & screenshots: the orb types into any app; Side button: hold to talk, even locked. (Android app).
+- Assistant: Wizard Everywhere floats a Wizard button over other apps (tap to talk, drag to move); Voice typing & screenshots: the orb types into any app; Side button: hold to talk, even locked. (Android app).
   - Voice typing & screenshots: shown when Wizard Everywhere is on
 - Orb switcher: choose what holding or swiping the orb offers on the phone. (phone).
 - Downloads: files you downloaded in Wizard apps, with their progress; reopens the Downloads sheet. (Android app).
@@ -189,10 +189,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Notifications like a Mac**: macOS cards top right; iOS banners.
 - **Sent's running count**: Running chats.
 - **Settings gear in the Apps column**: Gear.
-- **Tinfoil alerts**: Sends unclear alerts.
-- **Tinfoil tags**: Sends untagged chats.
-- **Tinfoil task results**: Sends task replies.
-- **Tinfoil typing**: Sends what you type.
 - **Wizard switcher always at top left**: Phone.
 - **Working chats in Inbox**: At its bottom.
 - **Working clock in chats**: Counting clock.
@@ -209,6 +205,10 @@ Switches that are ordinary settings or views, not tester switches:
 - **Share feature counts**: Shares tried switches. Where: Settings › Privacy › Feature counts.
 - **Smart inbox: only what needs you**: Inbox: only what blocks you. Where: Settings › Chats & app screens › Smart inbox: only what needs you.
 - **Inbox: the 3 things that matter now**: Hourly ping, urgent only between. Where: Settings › Chats & app screens › Inbox: the 3 things that matter now.
+- **Tinfoil task results**: Task replies. Where: Settings › Chats.
+- **Tinfoil alerts**: Unclear alerts. Where: Settings › Chats.
+- **Tinfoil tags**: Untagged chats. Where: Settings › Chats.
+- **Tinfoil typing**: What you type. Where: Settings › Chats.
 
 No longer switches (owners and old chats may still name them):
 - **Long-task done note**: on for all.

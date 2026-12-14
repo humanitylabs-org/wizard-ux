@@ -7,7 +7,7 @@
   "capabilities": [
     "layout"
   ],
-  "area": "behind-the-scenes",
+  "area": "chats",
   "issues": [
     "humanitylabs-org/wizard-agent-service#949"
   ],
@@ -16,5 +16,7 @@
   "cloud": {
     "sends": "the title and first message of chats it could not tag by their words alone",
     "to": "the fast router model set in settings (Tinfoil today)"
-  }
+  },
+  "setting": "chats",
+  "settingGroup": "Tinfoil (off until you turn it on)"
 }
