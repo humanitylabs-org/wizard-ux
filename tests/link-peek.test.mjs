@@ -105,7 +105,7 @@ test('hover preview: same-origin without the boundary; an app page under the bou
 
 // Reply card at the top (wizard-ux issue 2927, switch wizard/reply-card-top): placed from its chat, preview skipped
 // when there is too little room; off, nothing is measured or set.
-function topDoc({ on, msgs, compose, inner = { w: 1440, h: 900 }, cardH = 107 }) {
+function topDoc({ on, msgs, compose, inner = { w: 1440, h: 900 }, cardH = 107, drive = false }) {
   const rect = r => ({ left: r.l, top: r.t, right: r.r, bottom: r.b, width: r.r - r.l, height: r.b - r.t });
   const el = (r, extra = {}) => ({ isConnected: true, getClientRects: () => [1], getBoundingClientRect: () => rect(r), ...extra });
   const comp = el(compose), thread = { querySelectorAll: s => s === '.ch-compose' ? [comp] : [] };
@@ -123,6 +123,7 @@ function topDoc({ on, msgs, compose, inner = { w: 1440, h: 900 }, cardH = 107 })
   const ctx = { URL, location: { href: 'https://wizard.test/wizard-os-home/', origin: 'https://wizard.test' }, window: { WizCore: { deeplink: null, esc: v => String(v) } } };
   vm.runInNewContext(src, ctx);
   const P = ctx.window.WosBoundView.peekCard({ doc, appName: id => id === 'reports' ? 'Reports' : '' });
+  if (drive) return { P, ctx, at, card, props, attrs };
   P.show('c1', { key: 'k', url: '/reports/x/', app: 'reports', title: 'R', at, open() {}, dismiss() {} });
   return { card, props, attrs };
 }
@@ -145,4 +146,27 @@ test('reply card at the top (off): nothing measured or set, the preview as befor
   const { card, props, attrs } = topDoc({ on: false, msgs: { l: 440, t: 48, r: 1440, b: 822 }, compose: { l: 556, t: 822, r: 1324, b: 876 }, inner: { w: 1440, h: 360 } });
   assert.deepEqual(props, {}); assert.deepEqual(attrs, { 'aria-label': 'Link from this reply' });
   card.onpointerenter(); assert.deepEqual(card.box.children.map(c => c.tag), ['iframe']);
+});
+
+// Agent chat parity (AGENTS.md): the card is the same for the main agent's thread and a routed agent's (host-profile,
+// container, restricted): the real create() hands each thread to the real peek card, placed from that thread, and Open
+// and × behave the same; off, no thread is measured.
+test('reply card at the top: main and routed threads (host-profile, container, restricted) get the same card and place', () => {
+  for (const on of [true, false]) for (const agent of ['', 'hp-agent', 'ct-agent', 'rs-agent']) {
+    const t = topDoc({ on, drive: true, msgs: { l: 460, t: 146, r: 1320, b: 823 }, compose: { l: 460, t: 823, r: 1320, b: 892 } });
+    const a = () => ({ getAttribute: () => '/reports/weekly/index.html', hasAttribute: () => false, closest: () => null, textContent: 'Weekly report' });
+    const msg = { textContent: 'reply /reports/weekly/index.html', querySelectorAll: () => [a()] };
+    const q = t.at.querySelectorAll;
+    t.at.querySelectorAll = s => s === '.ch-msgs .msg.a' ? [msg] : q(s); t.at.querySelector = () => null;
+    const w = { id: 'c1', app: 'chats', thread: agent ? agent + ':s1' : 's1', agent }, opened = [];
+    let shown = null; const P = { show: (wid, p) => { shown = p; t.P.show(wid, p); }, hide: wid => t.P.hide(wid) };
+    const H = { windows: () => [w], win: () => w, findApp: () => null, APP: {}, appAt: () => null, linkTitle: () => 'index.html', title: () => 'Chat',
+      visible: () => true, close() {}, reload() {}, open: obj => opened.push([obj.url, obj.from.agent]), peek: P };
+    const B = t.ctx.window.WosBoundView.create(H); B.shown('c1', t.at);
+    const k = `${on ? 'on' : 'off'} ${agent || 'main'}`;
+    assert.ok(shown, k); assert.equal(shown.at, t.at, `${k}: the card gets its own thread`); assert.equal(shown.title, 'Weekly report');
+    if (on) { assert.equal(t.props['--lpk-top'], '158px', k); assert.equal(t.props['--lpk-right'], '136px', k); assert.ok(!('data-nopv' in t.attrs), k); }
+    else assert.deepEqual(t.props, {}, k);
+    shown.open(); assert.deepEqual(opened, [['/reports/weekly/index.html', agent]], `${k}: Open opens it for that thread`);
+  }
 });
