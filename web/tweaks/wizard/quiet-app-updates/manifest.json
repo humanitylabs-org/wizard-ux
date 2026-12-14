@@ -12,5 +12,5 @@
     "humanitylabs-org/wizard-app-manager#1618"
   ],
   "filed_by": "James",
-  "description": "App updates that worked no longer put an unread \"apps updated\" item in your Notifications inbox; they are listed under Settings › About & updates › Apps as Recently updated instead. Updates that failed, were rolled back or wait for you still notify as before. The App Manager (wam/app_updates.py) reads this switch."
+  "description": "App updates that worked stay out of your inbox and are listed in Settings as Recently updated; failures still notify."
 }
