@@ -28,6 +28,9 @@ export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText
   };
   const navName = (id, name) => navOn() && ownMessages(id) && /^messenger$/i.test(String(name).trim()) ? 'Messages' : name;
   const chatsGlyph = g => { const m = navMask('chats'); if (m) g.style.setProperty('--sg', m); else g.style.removeProperty('--sg'); return g; };
+  // (the switch flipped: the column is drawn again at once, no reload)
+  let navWas = navOn();
+  api.listen(globalThis, 'wos:experience', () => { if (navOn() === navWas) return; navWas = navOn(); paintVt(true); });
   function vtTab(d, pinned) {
     const open = d.desk != null, on = open && frontDesk() === d.desk;
     const name = navName(d.id, d.name || appName(d.id) || d.id), n = d.id === CHATS ? '' : badgeText(d.id);
@@ -323,8 +326,5 @@ export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText
   function paintTools() {
     pTools.hidden = !host?.renderTools(panelWindow()?.id, pTools);
   }
-  // (the switch flipped: the column is drawn again at once, no reload)
-  let navWas = navOn();
-  api.listen(globalThis, 'wos:experience', () => { if (navOn() === navWas) return; navWas = navOn(); paintVt(true); });
   return { closeDesk, dropTo, oneApp, paintOneChats, paintTools, paintVt, bindLate: v => { if ('closeChat' in v) closeChat = v.closeChat; if ('here' in v) here = v.here; if ('hidePanel' in v) hidePanel = v.hidePanel; if ('markMedia' in v) markMedia = v.markMedia; if ('paintPhoneBar' in v) paintPhoneBar = v.paintPhoneBar; if ('paintTop' in v) paintTop = v.paintTop; if ('setWide' in v) setWide = v.setWide; } };
 }
