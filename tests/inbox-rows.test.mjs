@@ -176,7 +176,7 @@ test('renderer: Signal rows: round avatar, sender line with the time and dot, ti
   assert.equal(shared.quiet({ quietReply: true }), true);
   assert.equal(shared.pin({ id: 'd1' }), 1);
   assert.equal(shared.extra(rows), 1, 'the waiting task counts once');
-  assert.match(html, /<section class="ch-sec ch-act ch-ib open" data-sec="ready">.*<span>Inbox<\/span><small>7<\/small>/s, 'the Inbox count is the Inbox row count (Working is not counted)');
+  assert.match(html, /<section class="ch-sec ch-act ch-ib open" data-sec="ready">.*<span>Inbox<\/span><small>1<\/small>/s, 'the Inbox count is the distinct unread chat (new1); Working is not counted');
   assert.match(html, /^<section class="ch-sec ch-act open" data-sec="working"><button class="ch-sec-h" data-sectoggle="working" aria-expanded="true"><span>Working<\/span><small>2<\/small>/, 'Working is the first section (issue 1810)');
   assert.doesNotMatch(by.w0, /ch-spin|ch-sm-arc/, 'a Working row never carries a spinner or arc (status marks, issue 2354): amber, green or none only');
   assert.doesNotMatch(html, /data-sec="recent"|T q1/, 'no Recent, no quiet reply');

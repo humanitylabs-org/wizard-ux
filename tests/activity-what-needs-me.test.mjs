@@ -173,7 +173,7 @@ test('phone Inbox: only the sections that hold a chat, with real counts (issue 1
   html = one([row('s1', 1, { deferred: true })]);
   assert.deepEqual(secs(html), [['Snoozed', '1', false]]); assert.doesNotMatch(html, /data-chactorder/);
   html = one([row('y1', 10 * 24, { attention: { state: 'needs_you', ask: 'Pick' } })]);
-  assert.deepEqual(secs(html), [['Inbox', '1', true]], 'no Recent and no Show older: a row stays until archived'); assert.doesNotMatch(html, /data-sec="recent"|data-chactolder/);
+  assert.deepEqual(secs(html), [['Inbox', '', true]], 'no Recent and no Show older: a row stays until archived; needs you alone (not unread) is not counted (humanitylabs-org/wizard-ux#2895, on for everyone)'); assert.doesNotMatch(html, /data-sec="recent"|data-chactolder/);
   html = phone({ open: { snoozed: true } }).activityBody({ id: 'w' }, [], { awake: [{ id: 'n1', time: (NOW - 0.5 * H) / 1000 }], later: [] });
   assert.deepEqual(secs(html), [['Inbox', '1', true]], 'an unread alert alone still shows Inbox');
 });

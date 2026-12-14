@@ -1,16 +1,15 @@
 'use strict';
-// Inbox count = unread chats (humanitylabs-org/wizard-ux#2895, switch wizard/unread-inbox-count, off by default).
+// Inbox count = unread chats (humanitylabs-org/wizard-ux#2895, on for everyone).
 // A real browser on a disposable synthetic box (no personal data), phone 412x915 and the standard desktop 1440x960.
 // Fixture: three unread chats (one also Needs you), one read chat, one read chat that still Needs you, one pinned read
-// chat and one snoozed chat. With QA_SWITCH=1 (the switch on) it asserts:
+// chat and one snoozed chat. Asserts:
 //   1. the Inbox count and the AI Chats badge both say 3 (distinct unread chats, never read / pinned / snoozed rows);
 //   2. exactly the unread titles are bold; the read Needs you chat is not bold and keeps its orange mark; the unread
 //      Needs you chat is bold and orange;
 //   3. opening the unread Needs you chat makes both counts 2, unbolds its title, keeps its orange mark, keeps it in Inbox;
 //   4. Mark unread brings it back to 3 and bold; a new reply on a read chat makes it 3 too;
 //   5. snoozing an unread chat drops it from the count (2), restoring it brings it back; archiving one drops it.
-// With QA_SWITCH=0 it only records today's numbers and shots (the switch off changes nothing).
-// Usage: QA_PLAYWRIGHT=<module> [QA_SWITCH=1] [QA_SHELLS=phone,desktop] [QA_WEB=<web dir>] [QA_OUT=dir]
+// Usage: QA_PLAYWRIGHT=<module> [QA_SHELLS=phone,desktop] [QA_WEB=<web dir>] [QA_OUT=dir]
 //        node tests/qa-inbox-unread-count.cjs
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -18,8 +17,7 @@ const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://inbox-unread-2895.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'inbox-unread-count-evidence');
-const SHELLS = (process.env.QA_SHELLS || 'phone,desktop').split(','), ON = process.env.QA_SWITCH !== '0';
-const SWITCH = 'wizard/unread-inbox-count';
+const SHELLS = (process.env.QA_SHELLS || 'phone,desktop').split(',');
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3;
 let THREADS, SEEN;
@@ -37,24 +35,23 @@ const raw = (sid, s) => ({ id: sid, title: s.title, runtime: 'direct', status: s
   ...(s.archived ? { archived: true } : {}) });
 const dispositions = () => Object.fromEntries(Object.entries(THREADS).filter(([, s]) => s.snoozed !== undefined).map(([id, s]) => ['direct:' + id, { deferred: !!s.snoozed, updatedAt: iso(now - 20 * M) }]));
 const seenFresh = () => ({ initializedAt: 1, threads: Object.fromEntries(Object.entries(THREADS).filter(([, s]) => s.read).map(([id, s]) => ['direct:' + id, { messageCount: s.msgs.length, status: s.status || 'completed', updatedAt: iso(lastAt(s)), assistantActivityAt: iso(lastAt(s)), seenAt: lastAt(s) + 60e3 }])) });
-const report = { origin, web, on: ON, cases: [] };
+const report = { origin, web, cases: [] };
 (async () => {
   const browser = await chromium.launch();
   try {
     for (const shell of SHELLS) {
-      const phone = shell === 'phone', stem = `${shell}-${ON ? 'on' : 'off'}`;
+      const phone = shell === 'phone', stem = shell;
       const entry = { stem, errors: [], refused: [], writes: [], steps: {} }; report.cases.push(entry);
       THREADS = fresh(); SEEN = seenFresh();
       const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : { width: 1440, height: 960 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
       let page;
       try {
         await context.routeWebSocket('**/*', w => w.close());
-        await context.addInitScript(({ phone, mix }) => {
+        await context.addInitScript(({ phone }) => {
           if (window !== top) return;
           if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
-          for (const [k, v] of Object.entries({ 'wos.shell': phone ? 'phone' : 'desktop', 'wux.shell': phone ? 'phone' : 'desktop', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': 'nebula', 'wos.chats.pinned.v2': JSON.stringify(['qa-p1']), 'wos.chats.pinned.migrated.v1': '1',
-            'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix }) })) localStorage.setItem(k, v);
-        }, { phone, mix: ON ? { [SWITCH]: true } : {} });
+          for (const [k, v] of Object.entries({ 'wos.shell': phone ? 'phone' : 'desktop', 'wux.shell': phone ? 'phone' : 'desktop', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': 'nebula', 'wos.chats.pinned.v2': JSON.stringify(['qa-p1']), 'wos.chats.pinned.migrated.v1': '1' })) localStorage.setItem(k, v);
+        }, { phone });
         await context.route('**/*', async r => {
           const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
           if (u.origin !== origin) { entry.refused.push({ method, url: q.url(), reason: 'external' }); return r.abort(); }
@@ -102,7 +99,6 @@ const report = { origin, web, on: ON, cases: [] };
         await page.goto(origin + prefix + (phone ? 'index.html?phone' : 'desktop.html'));
         await page.waitForFunction(() => (window.__wux || window.__wos) && !window.WosWelcome?.active && window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy);
         await page.addStyleTag({ content: '#wosWelcome{display:none!important}' });
-        entry.switchOn = await page.evaluate(s => (document.documentElement.dataset.tweaks || '').split(' ').includes(s), SWITCH);
         if (phone) await page.locator('#dock .sec-tile[data-sec="chats"]').click(); else await page.evaluate(() => __wux.openChatsList?.());
         await nap(1500);
         const shot = async name => { await page.evaluate(() => document.fonts.ready); await nap(300); await page.screenshot({ path: path.join(out, `${stem}-${name}.png`) }); };
@@ -126,9 +122,8 @@ const report = { origin, web, on: ON, cases: [] };
         await page.locator('.ch-thread').filter({ visible: true }).first().getByText('Shall I pay the 40 euro invoice?').waitFor({ timeout: 10000 });
         await nap(800); await back(); await nap(1200);
         entry.steps.opened = await look(); await shot('2-opened-needs');
-        if (ON) {
+        {
           const s = entry.steps.start, o = entry.steps.opened, row = (st, id) => st.rows.find(r => r.id === id) || {};
-          assert.ok(entry.switchOn, 'switch is on');
           assert.equal(s.head, '3', '1. Inbox count is 3 ' + JSON.stringify(s));
           assert.equal(String(s.model), '3', '1. AI Chats badge count is 3 ' + JSON.stringify(s));
           if (s.badge) assert.equal(s.badge, '3', '1. AI Chats badge shows 3');
@@ -141,7 +136,7 @@ const report = { origin, web, on: ON, cases: [] };
           assert.equal(row(o, 'qa-u3').bold, false, '3. opened chat is no longer bold');
           assert.equal(row(o, 'qa-u3').mark, 'needs', '3. opened chat keeps its orange mark');
         }
-        if (ON) {
+        {
           // Mark unread from the row's menu (the shell's own action), then a new reply on a read chat.
           await page.evaluate(() => window.WizLive.markUnread(['qa-u3']));
           await nap(1200); entry.steps.markUnread = await look();

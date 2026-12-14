@@ -55,7 +55,7 @@ function part({ tweaks = ID, withModule = true, fake = box(), rows = ROWS(), age
   const LIVE = { quietReply: () => false, cardAt: s => iso(s.at), workGroups: groups, session: id => byId.get(id) || null, chanDaily: { state: () => null }, sentLog: { state: () => ({ ok: true, rows: [] }) }, agentInbox: { needs: () => [] } };
   const c = {}, renders = [];
   const api = ctx.WizCore.chatsParts.inboxrows({
-    actMark: () => '', actNeeds: () => false, actUnread: () => false,
+    actMark: () => '', actNeeds: () => false, actUnread: s => !s.archived && s.status !== 'running',
     AGS: () => ({ sigil: a => `<span class="ag-sig">${a.id}</span>`, defaultId: () => 'hermes' }), agentName: id => id || 'Wizard', agentRec: id => ({ id }),
     ago: t => t ? 'ago' : '', attOf: s => s.attention || null, chanAt: s => s.at, chanFace: n => ({ emoji: '💬', label: n, own: false }),
     chanStore: () => ({ channels: [] }), chatVars: { readyOrder: 'newest', secOpen: {}, rowCur: '' }, ch: () => c, clip: (s, n) => String(s).slice(0, n), elOf: () => null, esc,

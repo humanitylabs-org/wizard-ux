@@ -31,7 +31,7 @@ function harness(rows, { bellUnread = 0 } = {}) {
   vm.runInContext(block(live, '  const DAY = 864e5;', '  // Agent Service owns box-wide preferences.') + block(live, '  const sectionTime =', '  async function fetchDispositions()') + '\nthis.group = groupWork;', c);
   c.input = rows;
   vm.runInContext(`this.LIVE = { deferred: {}, ok: true, sessionsFor: () => input, unified: () => input, seenOf: () => ({}), cardAt: s => s.updatedAt,
-    isNew: s => hasNew(s), handled: s => handledSet.has(s.id), workGroups(r) { return groupWork(r || input); },
+    isNew: s => hasNew(s), handled: s => handledSet.has(s.id), workGroups(r) { return groupWork(r || input); }, session: id => input.find(s => s.id === id) || null,
     ${block(live, "    groups(agent = '') {", '    async refresh() {')} ${line(live, '    visibleUnread(rows)')} };`, Object.assign(c, { handledSet: handled }));
   // Inbox rows (wizard-ux issue 1779, on for everyone): the shell's inbox facts; nothing here is quiet or pinned.
   const IB = { quiet: () => false, pin: () => 0 };
@@ -50,28 +50,28 @@ function harness(rows, { bellUnread = 0 } = {}) {
 const robert = () => [row('g1', 1, { fresh: true }), row('g2', 2, { fresh: true }), amber('y1', 3), amber('y2', 4), amber('y3', 30), { ...amber('y4', 5), fresh: true },
   row('done', 6), row('run', 0, { status: 'running' }), row('arch', 7, { archived: true })];
 
-test('issue 1504: with 2 green and 4 amber, the orb badge and Home count 6, the same as Activity Ready', () => {
+test('with the badge counting unread chats (humanitylabs-org/wizard-ux#2895, on for everyone), the orb badge and Home count 3, Activity\'s own unread chats', () => {
   const { c, activity, sidebar } = harness(robert());
   assert.deepEqual([...activity()].sort(), ['g1', 'g2', 'y1', 'y2', 'y3', 'y4']);
   assert.equal(c.LIVE.visibleUnread(c.LIVE.unified()).length, 3, 'the old unread tally: the 3 the reporter saw');
-  assert.equal(c.badge(c.LIVE), 6, 'orb badge / Home Ready card = Activity Ready');
-  assert.equal(sidebar(), 6, 'the AI apps sidebar Ready lists the same 6');
-  assert.equal(c.word(c.LIVE), 'ready', 'Home and the status bar call it ready, not unread (Codex P2)');
+  assert.equal(c.badge(c.LIVE), 3, 'orb badge / Home Ready card = the distinct unread chats (g1, g2, y4)');
+  assert.equal(sidebar(), 6, 'the AI apps sidebar Ready list (membership) still lists all 6');
+  assert.equal(c.word(c.LIVE), 'unread', 'Home and the status bar call it unread');
 });
 
-test('issue 1504: the badge follows Activity as threads are opened and marked done', () => {
+test('the badge follows the unread chats as threads are opened, replied to and marked done', () => {
   const h = harness(robert());
   h.open('g1'); h.open('y4');
   assert.equal(h.activity().length, 5, 'green g1 leaves Ready on open; amber y4 stays');
-  assert.equal(h.c.badge(h.c.LIVE), 5);
+  assert.equal(h.c.badge(h.c.LIVE), 1, 'only g2 is still unread');
   h.markDone('y1'); h.markDone('y2');
   assert.equal(h.activity().length, 3);
-  assert.equal(h.c.badge(h.c.LIVE), 3);
+  assert.equal(h.c.badge(h.c.LIVE), 1, 'g2 is still the only unread chat');
 });
 
-test('issue 1504: notifications set to Chats still add their unread items on top', () => {
+test('notifications set to Chats still add their unread items on top', () => {
   const { c } = harness(robert(), { bellUnread: 2 });
-  assert.equal(c.badge(c.LIVE), 8);
+  assert.equal(c.badge(c.LIVE), 5, '3 unread chats + 2 notification items');
 });
 
 // The shells' own Home, orb and bar code over this harness: WizCore is what chats.js exported, workspace-navigation's count.
@@ -86,13 +86,13 @@ test('issue 1504: the shells read the one count (orb badge, desk marks, phone Ho
   const h = harness(robert());
   const phone = shellCtx(h), ph = runRecording(block(appSrc, '  function renderHome() {', '  // The clock on the shell') + '\nglobalThis.home = renderHome;', phone.scope);
   const card = createDocument(); card.body.innerHTML = ph.home();
-  assert.equal(card.querySelector('[data-act="ready"]').getAttribute('aria-label'), 'Ready, 6 ready', 'phone Home Ready card = Activity Ready');
+  assert.equal(card.querySelector('[data-act="ready"]').getAttribute('aria-label'), 'Ready, 3 unread', 'phone Home Ready card = the distinct unread chats');
   const moons = runRecording(block(appSrc, '  function renderMoons() {', '  function paintOrbBadge()') + '\nglobalThis.moons = renderMoons;', { ...phone.scope, $: () => ({ offsetWidth: 44 }), paintOrbBadge: () => {} });
   moons.moons();
   assert.deepEqual(phone.refreshed.map(([l, id]) => [l === h.c.LIVE, id]), [[true, 'chats']], 'the orb badge and desk marks repaint from the same LIVE');
   const desk = shellCtx(h), d = runRecording(block(deskSrc, '  function homeHtml(i) {', '  stage.addEventListener(') + '\nglobalThis.home = homeHtml;', desk.scope);
   const line = createDocument(); line.body.innerHTML = d.home(0);
-  assert.match(line.querySelector('.home-line').textContent, /, 6 ready, /, 'desktop Home line = Activity Ready');
+  assert.match(line.querySelector('.home-line').textContent, /, 3 unread, /, 'desktop Home line = the distinct unread chats');
   const bar = runRecording(block(deskSrc, '  function paintBar() {', '  function tickClock()') + '\nglobalThis.bar = paintBar;', { ...desk.scope, homeOpen: false, $: () => ({ setAttribute() {} }) });
   try { bar.bar(); } catch (_) { /* the rest of the bar needs the shell's DOM */ }
   assert.deepEqual(desk.refreshed.map(([l, id]) => [l === h.c.LIVE, id]), [[true, 'wizard']], 'the desktop bar repaints the badges from LIVE');

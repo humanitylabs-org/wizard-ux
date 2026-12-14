@@ -512,10 +512,9 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
     let stays = false; try { stays = !sent && !att && !tag && isWorking(s) && !!window.WizCore?.chatStay?.(s); } catch (_) {}
     const m = sent?.working || stays ? smMark({ working: true, needs: smRunNeeds(s), unread: smRunUnread(s) }) : isWorking(s) ? smMark({ needs: smRunNeeds(s), unread: smRunUnread(s) }) : smMark({ needs: actNeeds(s), unread: actUnread(s) }), f0 = ibFace(s), unread = m === 'new' || m === 'working-new';
     const needsCls = m === 'needs' || m === 'working-needs';
-    // Unread chats count (humanitylabs-org/wizard-ux#2895, switch wizard/unread-inbox-count): `ch-ib-u` says the chat is
-    // unread whatever its mark, so the switch's CSS bolds the title on unread alone (a read Needs you chat keeps its dot).
-    let uOn = false; try { uOn = !!window.WizCore?.unreadInboxOn?.(); } catch (_) {}
-    const isU = uOn && (sent?.working || stays || isWorking(s) ? smRunUnread(s) : actUnread(s));
+    // Unread chats count (humanitylabs-org/wizard-ux#2895, on for everyone): `ch-ib-u` says the chat is unread
+    // whatever its mark, so the CSS bolds the title on unread alone (a read Needs you chat keeps its dot).
+    const isU = sent?.working || stays || isWorking(s) ? smRunUnread(s) : actUnread(s);
     // Tinted tag icons (issue 2324): a tag's own list names that tag, so its circle and colour are that tag's too.
     const ft = tag?.name ? ibTagFace(tag.name, rowAgent(s)) : null;
     const f = tag ? (ft?.ti ? { av: ft.av, from: tag.from || ft.from, ti: ft.ti } : { av: f0.av, from: tag.from || f0.from, ti: f0.ti }) : f0;
@@ -566,7 +565,10 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
     const tiBell = !pile && !(it.app || it.from);
     // An app's or a pile's circle is an outline too, for the app's name (wizard-ux issue 2835, on for everyone).
     const av = tiBell ? ibTiAv('🔔') : ibWosDisc(from, ibTopic(it.app, from) || '🔔');
-    return ibRow({ key: n ? `notifg:${esc(it.group)}:${later ? 'l' : 'a'}` : `notif:${esc(it.id)}`, wrap: ` ch-al-wrap${later ? ' later' : ''}${pile ? ` ch-acard-pile${n > 2 ? ' is-deep' : ''}` : ''}`, cls: ` ch-notif-row${m === 'new' ? ' unread' : ''}${m === 'needs' ? ' needs' : ''}`,
+    // Unread chats count (humanitylabs-org/wizard-ux#2895, on for everyone): a top-priority alert (m === 'needs')
+    // is still unread until it is read or snoozed (later), so it carries `unread` too, bolding it like any other
+    // unread row; its `needs` mark stays for the amber dot.
+    return ibRow({ key: n ? `notifg:${esc(it.group)}:${later ? 'l' : 'a'}` : `notif:${esc(it.id)}`, wrap: ` ch-al-wrap${later ? ' later' : ''}${pile ? ` ch-acard-pile${n > 2 ? ' is-deep' : ''}` : ''}`, cls: ` ch-notif-row${m !== '' ? ' unread' : ''}${m === 'needs' ? ' needs' : ''}`,
       open: `data-chnotif="${esc(it.id)}"${it.app ? ` data-chnotif-app="${esc(it.app)}"` : ''}${n ? ` data-chnotif-group="${esc(it.group)}"` : ''} aria-label="${esc(clip(lbl, 200))}" aria-haspopup="dialog" aria-keyshortcuts="Shift+F10"`,
       tip: `${n ? 'Open the newest · the rest are listed under it' : 'Open'} · hold or open the context menu for actions`, av, from: al ? (pile ? al.chip : al.html) : pile ? '' : `${tiBell ? '' : IB_BELL}${esc(clip(from, 40))}`, ti: tiBell ? ibTiCls(from) : '', time: esc(ago(new Date(noteAt(it)).toISOString())),
       title: esc(clip(title, 160)), mark: ibMark(m), line: pile ? `${IB_BELL}${esc(clip(line, 160))}${extra}` : esc(line) });
@@ -659,13 +661,10 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
     const SEC_PAGE = 50, page = (k, list) => { const shown = c.more?.[k] ? list : list.slice(0, SEC_PAGE); return shown.map(row).join('') + (list.length > shown.length ? `<button class="ch-more" data-secmore="${k}">Show all ${list.length}</button>` : ''); };
     // The title bar (wizard-ux issue 1836) names Inbox and carries its count, sort and search: no section row, no fold.
     const ibTitled = c.tbar === 'inbox';
-    // Pin to top: a read thread that is here only because it is pinned is not counted (issue 1887).
-    const ibSkip = g.counted ? new Set(g.ready.filter(s => !g.counted.includes(s)).map(s => s.id)) : null;
-    // Unread chats count (humanitylabs-org/wizard-ux#2895, switch wizard/unread-inbox-count): the distinct unread chats
-    // the Inbox shows plus its unread alerts (Attention triage: its ranked list, as drawn), the same number as the AI
-    // Chats badge (core/chats-ready.js activityReady).
-    let uOn = false; try { uOn = !!window.WizCore?.unreadInboxOn?.(); } catch (_) {}
-    const inboxN = uOn ? ibUnreadN(att ? att.list : inbox) : att ? att.list.length : ibSkip ? inbox.filter(x => !ibSkip.has(x.id)).length : inbox.length;
+    // Unread chats count (humanitylabs-org/wizard-ux#2895, on for everyone): the distinct unread chats the Inbox
+    // shows plus its unread alerts (Attention triage: its ranked list, as drawn), the same number as the AI Chats
+    // badge (core/chats-ready.js activityReady).
+    const inboxN = ibUnreadN(att ? att.list : inbox);
     if (ibTitled) c.inboxN = inboxN;
     // Inbox once (wizard-ux issue 2121): the top tab names Inbox and its count, so no section row even under Working.
     const ibOnce = ibTitled && !!c.tbOnce;
