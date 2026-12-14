@@ -32,7 +32,8 @@
     "wizard/apprail-follows-split",
     "wizard/onboarding-feedback",
     "wizard/quiet-app-updates",
-    "wizard/tile-menu-hint"
+    "wizard/tile-menu-hint",
+    "wizard/desktop-nav-icons"
   ],
   "defaults": [],
   "promotedDefaults": [],

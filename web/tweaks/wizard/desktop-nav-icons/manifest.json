@@ -1,0 +1,16 @@
+{
+  "id": "wizard/desktop-nav-icons",
+  "name": "Phone icons for AI Chats and Messages on desktop",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "desktop",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2936"
+  ],
+  "filed_by": "Robert",
+  "description": "In the desktop's Apps column, AI Chats and Messages show the same icons as the phone's bar (the robot chat bubble and the two message bubbles), on their usual tiles and colours, and the Messages app is named Messages there, not Messenger. Off, the column looks as before."
+}

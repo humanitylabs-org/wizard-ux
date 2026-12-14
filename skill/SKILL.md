@@ -187,6 +187,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Inbox counts unread chats**: Unread only.
 - **Menu hint on the Messages tile**: Tile ▾.
 - **Notifications like a Mac**: macOS cards top right; iOS banners.
+- **Phone icons for AI Chats and Messages on desktop**: Phone icons on desktop.
 - **Quiet app updates**: No inbox item for app updates that worked.
 - **Sent's running count**: Running chats.
 - **Voice calls in apps**: Live voice calls in apps.
