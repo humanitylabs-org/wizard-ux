@@ -23,25 +23,27 @@ const ROWS = () => [row('u1', 1, { fresh: true }), row('u2', 2, { fresh: true })
 const groups = rows => ({ working: [], ready: rows.filter(s => !s.archived && !s.deferred), deferred: rows.filter(s => s.deferred && !s.archived), archive: rows.filter(s => s.archived) });
 const PINS = ['p1'];
 
-function shell(tweaks, rows = ROWS()) {
+function shell(tweaks, rows = ROWS(), { agent = '', mainRows = null, triage = null } = {}) {
   const ctx = { console, Date, Map, Set, Promise, String, Number, Array, Object, JSON, setTimeout, structuredClone, document: { documentElement: { dataset: { tweaks, shell: 'phone' } }, addEventListener() {} }, localStorage: { getItem: () => null, setItem() {} } };
   ctx.window = ctx; ctx.globalThis = ctx; ctx.addEventListener = () => {}; ctx.WizCore = { chatsParts: {} };
   modelContext(ctx);
   ctx.WosChatPins = { ids: () => PINS.slice(), has: id => PINS.includes(id) };
+  if (triage) ctx.WizCore.attentionTriage = triage;
   vm.runInContext(read('web/core/chats-ready.js'), ctx);
   vm.runInContext(read('web/core/chats-inboxrows.js'), ctx);
-  const LIVE = { ok: true, sessionsFor: () => rows, unified: () => rows, session: id => rows.find(t => t.id === id) || null, ownerOf: () => '', quietReply: () => false,
+  const main = mainRows || rows;
+  const LIVE = { ok: true, sessionsFor: a => a ? rows.filter(t => t.agent === a) : main, unified: () => main, session: id => main.find(t => t.id === id) || null, sessionFor: (id, a) => (a ? rows : main).find(t => t.id === id && (t.agent || '') === (a || '')) || null, ownerOf: t => (t && t.agent) || '', quietReply: () => false,
     cardAt: t => iso(t.at), workGroups: r => groups(r || rows), onChange() {}, chanDaily: { state: () => ({ today: '' }) }, sentLog: { state: () => ({ ok: true, rows: [] }) }, agentInbox: { needs: () => [] } };
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const c = {};
   const ib = ctx.WizCore.chatsParts.inboxrows({
     actNeeds: needs, actUnread: unread, AGS: () => ({ sigil: a => `<span>${a.id}</span>`, defaultId: () => 'hermes' }), agentName: id => id || 'Wizard', ago: t => t ? 'ago' : '', attOf: () => null,
     chanAt: s => s.at, chanFace: n => ({ emoji: '💬', label: n, own: false }), chanStore: () => ({ channels: [] }), chatVars: { readyOrder: 'newest', secOpen: {} }, ch: () => c, clip: (s, n) => String(s).slice(0, n),
-    elOf: () => null, esc, isWorking: () => false, LIVE, noteAt: n => n.at, PIN: { on: () => true }, renderChatList: () => {}, rowAgent: r => r?.agent || 'hermes', spacesOf: () => [], toast: () => {}, W: {}, winAgent: () => '',
+    elOf: () => null, esc, isWorking: () => false, LIVE, noteAt: n => n.at, PIN: { on: () => true }, renderChatList: () => {}, rowAgent: r => r?.agent || 'hermes', spacesOf: () => [], toast: () => {}, W: {}, winAgent: w => (w && w.agent) || '',
   });
   ctx.WizCore.inboxRowsFacts = ib.inboxRowsFacts;
   ctx.WizCore.chatsParts.ready({ actNeeds: needs, actUnread: unread, CH: {}, chanAt: x => x.at, elOf: () => null, H: { root: () => ({ querySelectorAll: () => [] }) }, LIST_PLACE_KEY: 'k', LIST_PLACE_TTL: 1, listPlace: () => null, listSig: () => '', LIVE, W: {} });
-  const body = () => ib.inboxRowsBody({ id: 'w' }, rows, null);
+  const body = () => ib.inboxRowsBody({ id: 'w', agent }, agent ? rows.filter(t => t.agent === agent) : rows, null);
   return { C: ctx.WizCore, body, rows, LIVE };
 }
 const inboxN = html => (/<span>Inbox<\/span><small>(\d+)<\/small>/.exec(html) || [])[1] || '';
@@ -80,15 +82,34 @@ test('switch on: reading a chat lowers both numbers; a reply or Mark unread rais
   assert.equal(C.activityReady(), 3); assert.equal(inboxN(html), '3');
 });
 
-test('switch on: a routed agent\'s list (host-profile, container, restricted) counts and bolds by the same rule as main', () => {
-  const main = shell(SW).body();
+test('switch on: a routed agent\'s list (host-profile, container, restricted): its own Inbox counts its unread chats; opening and Mark unread move it; the main badge never counts it', () => {
   for (const [agent, kind] of [['scout', 'host-profile'], ['boxed', 'container'], ['locked', 'restricted']]) {
-    const rows = ROWS().map(r => ({ ...r, agent, agentKind: kind }));
-    const html = shell(SW, rows).body();
-    assert.equal(inboxN(html), inboxN(main), `${kind}: the same Inbox count as main`);
-    for (const id of ['u1', 'u2', 'u3']) assert.match(rowCls(html, id), /\bch-ib-u\b/, `${kind}: ${id} bold`);
-    for (const id of ['r1', 'r2', 'p1']) assert.doesNotMatch(rowCls(html, id), /\bch-ib-u\b/, `${kind}: ${id} not bold`);
+    const main = ROWS(), routed = ROWS().map(r => ({ ...r, agent, agentKind: kind }));
+    const all = main.concat(routed), sh = shell(SW, all, { agent, mainRows: main });
+    let html = sh.body();
+    assert.equal(inboxN(html), '3', `${kind}: its Inbox says its 3 unread chats`);
+    assert.equal(sh.C.activityReady(), 3, `${kind}: the main badge counts main's chats only`);
+    routed.find(s => s.id === 'u3').fresh = false;   // the routed chat opened: read, still Needs you
+    html = sh.body();
+    assert.equal(inboxN(html), '2', `${kind}: opened, its count drops`);
+    assert.doesNotMatch(rowCls(html, 'u3'), /\bch-ib-u\b/, `${kind}: opened, not bold`); assert.match(rowCls(html, 'u3'), /\bneeds\b/, `${kind}: still Needs you`);
+    assert.equal(sh.C.activityReady(), 3, `${kind}: main's badge did not move for the routed chat`);
+    routed.find(s => s.id === 'u3').fresh = true;   // Mark unread on the routed chat
+    html = sh.body();
+    assert.equal(inboxN(html), '3'); assert.match(rowCls(html, 'u3'), /\bch-ib-u\b/, `${kind}: Mark unread, bold again`);
+    main.find(s => s.id === 'u1').fresh = false;   // main's chat read: only main's badge moves
+    assert.equal(sh.C.activityReady(), 2); assert.equal(inboxN(sh.body()), '3', `${kind}: the routed Inbox is unchanged`);
   }
+});
+
+test('switch on with Attention triage: header and badge both count the triaged Inbox (a chat in the quiet feed is not counted)', () => {
+  const feed = new Set(['u2']);
+  const triage = { TOP: 3, on: () => true, active: () => true, listedIds: () => ['u1', 'u3', 'r1', 'r2', 'p1'], feedIds: () => [...feed],
+    plan: inbox => ({ list: inbox.filter(x => !feed.has(x.id)), feed: [{ thread: 'u2', line: 'Thursday 10:00 is free.', at: NOW }] }) };
+  const sh = shell(SW, ROWS(), { triage });
+  const html = sh.body();
+  assert.equal(inboxN(html), '2', 'u1 and u3: u2 waits in the quiet feed');
+  assert.equal(sh.C.activityReady(), 2, 'the badge agrees');
 });
 
 test('switch off: the numbers and rows are exactly today\'s', () => {

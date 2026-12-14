@@ -675,9 +675,10 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
     // Pin to top: a read thread that is here only because it is pinned is not counted (issue 1887).
     const ibSkip = g.counted ? new Set(g.ready.filter(s => !g.counted.includes(s)).map(s => s.id)) : null;
     // Unread chats count (humanitylabs-org/wizard-ux#2895, switch wizard/unread-inbox-count): the distinct unread chats
-    // the Inbox shows plus its unread alerts, the same number as the AI Chats badge (core/chats-ready.js activityReady).
+    // the Inbox shows plus its unread alerts (Attention triage: its ranked list, as drawn), the same number as the AI
+    // Chats badge (core/chats-ready.js activityReady).
     let uOn = false; try { uOn = !!window.WizCore?.unreadInboxOn?.(); } catch (_) {}
-    const inboxN = uOn ? ibUnreadN(inbox) : att ? att.list.length : ibSkip ? inbox.filter(x => !ibSkip.has(x.id)).length : inbox.length;
+    const inboxN = uOn ? ibUnreadN(att ? att.list : inbox) : att ? att.list.length : ibSkip ? inbox.filter(x => !ibSkip.has(x.id)).length : inbox.length;
     if (ibTitled) c.inboxN = inboxN;
     // Inbox once (wizard-ux issue 2121): the top tab names Inbox and its count, so no section row even under Working.
     const ibOnce = ibTitled && !!c.tbOnce;
