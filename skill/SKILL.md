@@ -190,6 +190,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Install button on apps your agent builds**: Install on build replies.
 - **Menu hint on the Messages tile**: Tile ▾.
 - **Notifications like a Mac**: macOS cards top right; iOS banners.
+- **Quiet app updates**: No inbox item for app updates that worked.
 - **Sent's running count**: Running chats.
 - **Settings gear in the Apps column**: Gear.
 - **Voice calls in apps**: Live voice calls in apps.
@@ -240,9 +241,9 @@ No longer switches (owners and old chats may still name them):
 - **Tidier Try new features**: on for all.
 - **Archive stays archived**: on for all.
 - **Tags tab once you add one**: on for all.
-- **Repair the agent's Wizard connection**: on for all: `wizard link` fixes a stale token.
+- **Repair the agent's Wizard connection**: on for all: `wizard link` restores a stale token.
 - **Bar: short names**: on for all.
-- **Hold cards within thumb reach**: on for all: Folders on top, Inbox/Sent below; a held card stays.
+- **Hold cards within thumb reach**: on for all: Folders on top, Inbox/Sent at the bottom.
 - **Agent does Google setup**: on for all.
 - **Filled phone bar**: on for all.
 - **Send some answers**: on for all.
@@ -283,7 +284,7 @@ No longer switches (owners and old chats may still name them):
 - **Archive on top**: removed: Archive is always the last Chats section.
 - **AI Chats**: removed: Chats keeps today's header, title and Inbox dropdown.
 - **Side button opens the Agent chat**: removed: the side button starts a new Wizard chat.
-- **Phone media player**: on for all: Music and Podcasts play through the phone's lock-screen player.
+- **Phone media player**: on for all: Music and Podcasts use the lock-screen player.
 - **Chat replies as Chats notifications**: on for all: Android chat replies come under Chats.
 - **New chat quick links**: on for all: quick links in a new chat.
 - **Phone Apps panel**: on for all: tap Apps for Pinned and Recent; hold, slide, let go to pick.
@@ -295,8 +296,8 @@ No longer switches (owners and old chats may still name them):
 - **Ask before sharing feature counts**: on for all: Share feature counts waits for your Share tap.
 - **Add an app: search the App Store too**: on for all: Add an app on the desktop also lists App Store apps.
 - **Result reader**: on for all: a private model files how each background task ended.
-- **Install sheet recommends private AI**: on for all: a personal-data app with no private agent recommends it.
-- **Agent access under the browser boundary**: on for all: Agent access sets which agents use each account app.
+- **Install sheet recommends private AI**: on for all: personal-data apps recommend a private agent.
+- **Agent access under the browser boundary**: on for all: Agent access picks agents per account app.
 - **Channels in Chats**: on for all: Chats has Inbox, Tags and Sent; a tag shows chats as posts.
 - **Why a reply failed**: on for all: Chats › Errors and the thread say why a reply failed.
 - **Thread tracker**: retired: Needs you shows on the reply that needs the owner and in Inbox.
@@ -306,12 +307,12 @@ No longer switches (owners and old chats may still name them):
 - **Stop write loops**: on for all: repeated saves are held back.
 - **Apps in Updates**: on for all: Settings › About & updates › Apps.
 - **Shorter app updates**: on for all: an app update stops the app once, for seconds.
-- **Wizard for Mac in About & updates**: on for all: in Wizard for Mac, About & updates has a Wizard for Mac group.
+- **Wizard for Mac in About & updates**: on for all: a Wizard for Mac group in About & updates.
 - **Reply to Telegram and Slack chats**: on for all: reply in Chats to a Telegram or Slack chat via that app.
 - **Models from your connectors**: removed: the model menu lists every connected AI's models.
 - **One UI icon count**: on for all.
-- **Instant home-screen apps**: on for all: Android home-screen icons open at once on their last screen.
-- **Instant phone notifications**: on for all: Android app notifications arrive within seconds, even locked.
+- **Instant home-screen apps**: on for all: Android home icons open on their last screen.
+- **Instant phone notifications**: on for all: Android notifications arrive in seconds.
 - **Phone recovery mode**: on for all: Android, after a frozen start.
 - **Plain plus on New chat**: on for all.
 - **Swipe pop-ups away**: on for all.

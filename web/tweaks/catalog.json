@@ -35,6 +35,7 @@
     "wizard/model-guidance",
     "wizard/apprail-follows-split",
     "wizard/onboarding-feedback",
+    "wizard/quiet-app-updates",
     "wizard/tile-menu-hint"
   ],
   "defaults": [],
