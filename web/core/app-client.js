@@ -1885,6 +1885,13 @@
     if (!framed && window.WizVoiceCall) return (op, args, notify) => window.WizVoiceCall.serve(standaloneId(), op, args, notify);
     return null;
   }
+  // A refusal keeps its code (`unavailable`, `unsupported`, `mic`, `needs_tap`, `ended`, `invalid`, `answer`); under the
+  // boundary it crosses as the message `voice:<code>`.
+  const VOICE_WORDS = { unavailable: 'Voice calls are off', unsupported: 'This device cannot make voice calls', mic: 'The microphone is not allowed', needs_tap: 'A voice call needs a tap in the app' };
+  function voiceError(e) {
+    const m = /^voice:([a-z_]{1,32})$/.exec(String(e?.message || '')), code = m ? m[1] : (typeof e?.code === 'string' ? e.code : 'refused');
+    return Object.assign(new Error(VOICE_WORDS[code] || (m ? 'The call failed' : String(e?.message || 'The call failed'))), { code });
+  }
   async function voiceCallable() { const step = voiceStep(); if (!step) return false; try { return (await step('available'))?.available === true; } catch (_) { return false; } }
   async function voiceCall(o = {}) {
     const step = voiceStep();
@@ -1900,7 +1907,7 @@
     };
     let opened;
     try { opened = await step('open', { bargeIn: o.bargeIn !== false, label: typeof o.label === 'string' ? o.label : '' }, notify); }
-    catch (e) { throw Object.assign(e instanceof Error ? e : new Error(String(e)), { code: e?.code || (/off|unavailable/i.test(String(e?.message)) ? 'unavailable' : 'refused') }); }
+    catch (e) { throw voiceError(e); }
     id = opened?.id;
     if (typeof id !== 'string' || typeof opened.sdp !== 'string') throw Object.assign(new Error('The call did not start'), { code: 'refused' });
     if (state !== 'ended') voiceCalls.set(id, notify);
@@ -1917,9 +1924,9 @@
       }
       if (answer && typeof answer === 'object') answer = answer.sdp;
       if (typeof answer !== 'string' || !answer.startsWith('v=')) throw Object.assign(new Error('No SDP answer'), { code: 'offer' });
-      await step('answer', { id, sdp: answer });
+      await Promise.resolve(step('answer', { id, sdp: answer })).catch(e => { throw voiceError(e); });
     } catch (e) { voiceCalls.delete(id); step('end', { id }).catch?.(() => {}); throw e; }
-    const act = (op, args) => Promise.resolve(step(op, { id, ...args }));
+    const act = (op, args) => Promise.resolve(step(op, { id, ...args })).catch(e => { throw voiceError(e); });
     return Object.freeze({ id, get state() { return state; },
       send: event => act('send', { event }).then(v => v?.sent === true),
       mute: on => act('mute', { on: on === true }).then(v => v?.muted === true),

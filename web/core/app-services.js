@@ -1426,12 +1426,15 @@
   async function boundaryVoiceCall(st, frame, args, ctx) {
     const V = window.WizVoiceCall, B = window.WizBrowserBoundary, op = String(args?.op || '');
     if (!V) return { voice: op === 'available' ? { available: false } : null };
-    if (op === 'open' && !ctx?.tapped) throw fault('A voice call needs a tap in the app');
+    if (op === 'open' && !ctx?.tapped) throw fault('voice:needs_tap');
     const gen = B.gen(frame), rest = { ...(args || {}) }; delete rest.op;
-    const value = await V.serve(st.appId, op, rest, (event, data, id) => {
-      if (!boundaryLive(st) || B.gen(frame) !== gen) { V.endFor(st.appId); return; }
-      B.notice(frame, 'voice', { id, event, value: data });
-    });
+    let value;
+    try {
+      value = await V.serve(st.appId, op, rest, (event, data, id) => {
+        if (!boundaryLive(st) || B.gen(frame) !== gen) { V.endFor(st.appId); return; }
+        B.notice(frame, 'voice', { id, event, value: data });
+      });
+    } catch (e) { throw fault('voice:' + (/^[a-z_]{1,32}$/.test(String(e?.code)) ? e.code : 'failed')); } // the code crosses (app-client)
     return { voice: value };
   }
   if (window.WizBrowserBoundary?.serve) {
