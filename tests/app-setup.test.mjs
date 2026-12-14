@@ -64,6 +64,8 @@ test('a need waiting only on the owner\'s yes to its tested cloud model shows th
   const footer = setup.controls('wizard-thai', data, { name: 'Thai' });
   assert.match(footer, /class="mc-btn was-primary" data-mc-approve="talk" data-mc-provider="wizard-chatgpt" data-mc-model="gpt-realtime"/);
   assert.doesNotMatch(footer, /data-mc-connect|Set up with/);
+  // The main button's yes is given beside what is sent and to whom, never only inside the collapsed row.
+  assert.ok(footer.indexOf('This sends the feature&#39;s data to ChatGPT, outside this box.') > -1 && footer.indexOf('This sends') < footer.indexOf('data-mc-approve'));
   // Approved (routed) or not offered: no approval button; a different model offered for a strict need stays unapprovable.
   assert.doesNotMatch(setup.html('wizard-thai', { ...data, models: [{ ...talk, status: 'ready', route: { provider: 'wizard-chatgpt', model: 'gpt-realtime' } }] }), /data-mc-approve/);
   assert.doesNotMatch(setup.html('wizard-thai', { ...data, models: [{ ...talk, offered: { ...talk.offered, model: 'gpt-5.5' } }] }), /data-mc-approve/);
