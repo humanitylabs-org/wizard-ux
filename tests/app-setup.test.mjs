@@ -51,6 +51,24 @@ test('model checklist shows a single named approval and never silently swaps str
   assert.match(html, /Approve swap to local-fast/); assert.doesNotMatch(html, /data-mc-connect/);
   html = setup.html('recorder', { models: [{ ...model, swap: 'never' }] }); assert.doesNotMatch(html, /data-mc-approve/);
 });
+test('a need waiting only on the owner\'s yes to its tested cloud model shows that approval, also when strict (wizard-thai#4)', async () => {
+  const setup = await harness({});
+  const chatgpt = { id: 'wizard-chatgpt', name: 'ChatGPT', status: 'connected', models: [{ id: 'gpt-5.5', label: 'GPT-5.5', tier: 'standard' }, { id: 'gpt-realtime', label: 'GPT Realtime (voice)', tier: 'standard' }] };
+  const talk = { feature: 'talk', tier: 'standard', tested_on: 'gpt-realtime', swap: 'never', owner_asks: true, status: 'needs_owner', route: null, fix_url: '/wizard-os-home/?open=wizard-connection-router',
+    offered: { provider: 'wizard-chatgpt', model: 'gpt-realtime', tier: 'standard', standing_in: false, warning: "This sends the feature's data to ChatGPT, outside this box." } };
+  const data = { app: 'wizard-thai', models: [talk], services: [], providers: [chatgpt] };
+  const html = setup.html('wizard-thai', data);
+  assert.match(html, /data-mc-approve="talk" data-mc-provider="wizard-chatgpt" data-mc-model="gpt-realtime">Approve GPT Realtime \(voice\) · ChatGPT</);
+  assert.match(html, /This sends the feature&#39;s data to ChatGPT, outside this box\./);
+  assert.doesNotMatch(html, /data-mc-connect/);
+  const footer = setup.controls('wizard-thai', data, { name: 'Thai' });
+  assert.match(footer, /class="mc-btn was-primary" data-mc-approve="talk" data-mc-provider="wizard-chatgpt" data-mc-model="gpt-realtime"/);
+  assert.doesNotMatch(footer, /data-mc-connect|Set up with/);
+  // Approved (routed) or not offered: no approval button; a different model offered for a strict need stays unapprovable.
+  assert.doesNotMatch(setup.html('wizard-thai', { ...data, models: [{ ...talk, status: 'ready', route: { provider: 'wizard-chatgpt', model: 'gpt-realtime' } }] }), /data-mc-approve/);
+  assert.doesNotMatch(setup.html('wizard-thai', { ...data, models: [{ ...talk, offered: { ...talk.offered, model: 'gpt-5.5' } }] }), /data-mc-approve/);
+  assert.doesNotMatch(setup.controls('wizard-thai', { ...data, models: [{ ...talk, offered: undefined, status: 'blocked' }] }, {}), /data-mc-approve/);
+});
 test('Router 404/501 and network failure do not block app opening', async () => {
   for (const result of [{ error: 'outdated', status: 501 }, { error: 'unavailable', status: 404 }, { error: 'unavailable' }]) {
     const setup = await harness(result); let opens = 0; setup.gate({ id: 'recorder' }, () => opens++); await new Promise(setImmediate); assert.equal(opens, 1);

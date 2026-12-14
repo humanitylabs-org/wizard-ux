@@ -73,6 +73,13 @@ function row(n, body, acts, ctx) {
     <summary class="mc-head"><span class="mc-icon">${icon(n)}</span><span class="mc-name">${esc(nice(key))}</span>${n.required === false ? '<small class="mc-optional">Optional</small>' : ''}<span class="mc-state ${ok ? 'ready' : 'off'}" aria-label="${ok ? 'Ready' : 'Not ready'}">${ok ? svg('<path d="m6 12 4 4 8-8"/>') : '<span class="mc-dot"></span>'}</span></summary>
     <div class="mc-detail">${n.purpose ? `<p class="mc-line">${esc(n.purpose)}</p>` : ''}${body}${acts.length ? `<div class="mc-acts">${acts.join('')}</div>` : ''}</div></details>`;
 }
+// A not-ready model need whose offer is its own tested model waits only for the owner's approval.
+export const ownOffer = f => !!(f && f.status !== 'ready' && !f.route && f.offered && f.offered.model && f.offered.model === f.tested_on);
+export function approveTested(f, data, ctx, cls) {
+  const esc = ctx.esc, m = f.offered.model;
+  const label = (data.providers || []).flatMap(p => p.models || []).find(x => x.id === m)?.label || m;
+  return `<button type="button" class="${cls}" data-mc-approve="${esc(f.feature)}" data-mc-provider="${esc(f.offered.provider)}" data-mc-model="${esc(m)}">Approve ${esc(label)} · ${esc(providerName(data, f.offered.provider, ctx.storeApps))}</button>`;
+}
 function featureRow(app, f, data, ctx) {
   const esc = ctx.esc, target = connectTarget(f, data, ctx.storeApps, ctx.isInstalled), acts = [];
   const model = f.route?.model || f.tested_on;
@@ -86,7 +93,12 @@ function featureRow(app, f, data, ctx) {
     else acts.push(connect(f, connectTarget({ ...f, route: null }, data, ctx.storeApps, ctx.isInstalled), esc));
   }
   if (f.status !== 'ready') {
-    if (!f.route && f.offered && f.swap !== 'never') {
+    if (ownOffer(f)) {
+      // The Router offers the tested model on a provider outside the box: only the owner's named yes routes it
+      // (DECISIONS no. 118). Not a swap, so a `swap: never` need gets it too (wizard-thai#4: Talk's realtime voice).
+      acts.push(approveTested(f, data, ctx, 'mc-btn alt'));
+      if (f.offered.warning) body += `<p class="mc-line">${esc(f.offered.warning)}</p>`;
+    } else if (!f.route && f.offered && f.swap !== 'never') {
       acts.push(`<button type="button" class="mc-btn alt" data-mc-approve="${esc(f.feature)}" data-mc-provider="${esc(f.offered.provider)}" data-mc-model="${esc(f.offered.model)}">Approve swap to ${esc(f.offered.model)}</button>`);
       body += `<p class="mc-line">${esc(providerName(data, f.offered.provider, ctx.storeApps))} offers this replacement. Results may differ.</p>`;
     } else acts.push(connect(f, target, esc));
