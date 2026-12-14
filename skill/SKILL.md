@@ -180,7 +180,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Alerts look like alerts**: Labels alerts.
 - **Chat actions that fit the moment**: Archive for now while work runs.
 - **Cool glowing tag icons in AI chats**: Tag symbols, cool tints.
-- **Devices page in Settings**: Phones, last seen, Unpair, Pair another.
+- **Devices page in Settings**: Paired phones.
 - **First-time tips**: Once-only tips.
 - **Ignored offers stop asking**: Ignored offers lapse.
 - **Install button on apps your agent builds**: Install on build replies.
@@ -188,6 +188,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Sent's running count**: Running chats.
 - **Wizard switcher always at top left**: Phone.
 - **Working chats in Inbox**: At its bottom.
+- **Working clock in chats**: Counting clock.
 
 Switches that are ordinary settings or views, not tester switches:
 - **Notifications in Chats**: Alerts and app feeds as yellow threads. Where: Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone).
@@ -198,7 +199,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Private first setup**: New installs start private with Tinfoil. Where: Settings › AI › Setup.
 - **Bottom app bar on desktop**: Any width. Where: Settings › Appearance › Bottom app bar on desktop.
 - **Chats left, Apps right**: Wide. Where: Settings › Appearance › Desktop.
-- **Share feature counts**: Shares tried switches, thumbs, an id. Where: Settings › Privacy › Feature counts.
+- **Share feature counts**: Shares tried switches. Where: Settings › Privacy › Feature counts.
 - **Smart inbox: only what needs you**: Inbox: only what blocks you. Where: Settings › Chats & app screens › Smart inbox: only what needs you.
 - **Inbox: the 3 things that matter now**: Hourly ping, urgent only between. Where: Settings › Chats & app screens › Inbox: the 3 things that matter now.
 
