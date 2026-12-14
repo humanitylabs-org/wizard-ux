@@ -1,0 +1,55 @@
+/* Cool glowing tag icons in AI chats (humanitylabs-org/wizard-ux#2852, on for everyone since Oscar's yes on Robert's
+ * approved reference crop, 14 Dec 2026; green dimmed a little; switch wizard/cool-chat-icons removed). The symbols
+ * themselves come from core/chats-inboxrows.js (tagIcons.cool); this sheet gives every row picture in Inbox, Sent,
+ * Archived and a tag's list, on the phone and the desktop:
+ * 1. seven cool tints instead of the muted-neon mix (no warm pink or amber): periwinkle, blue, violet, muted green,
+ *    teal, orchid and slate, on the same slots (a tag keeps its slot, so it keeps "its" colour, now a cool one);
+ * 2. a dark disc in a deeper shade of the tint on a dark skin (a light wash of it on a light skin, as before);
+ * 3. a restrained, soft glow around each outline on a dark skin only (light-dark: none on a light skin);
+ * 4. the sender / folder name in the icon's own colour (already so for tags; untagged rows follow their disc);
+ * 5. the Inbox count on the same baseline as the word Inbox (its size and number untouched).
+ * Warning tags keep the skin's danger colour. Sizes, layout and the 1.6 stroke are untouched. */
+html:root:root .ch-ti,
+html:root:root .ch-ti-0 { --ch-ti: color(srgb 0.6235 0.6902 0.9804); --ch-ti-disc: color(srgb 0.1098 0.1216 0.2392); }
+html:root:root .ch-ti-1 { --ch-ti: color(srgb 0.5843 0.7725 0.9843); --ch-ti-disc: color(srgb 0.1137 0.1529 0.2588); }
+html:root:root .ch-ti-2 { --ch-ti: color(srgb 0.7255 0.6549 0.9922); --ch-ti-disc: color(srgb 0.1569 0.1255 0.2863); }
+html:root:root .ch-ti-3 { --ch-ti: color(srgb 0.5451 0.6588 0.6118); --ch-ti-disc: color(srgb 0.1333 0.1804 0.1765); }
+html:root:root .ch-ti-4 { --ch-ti: color(srgb 0.5255 0.7490 0.7686); --ch-ti-disc: color(srgb 0.1059 0.1843 0.2000); }
+html:root:root .ch-ti-5 { --ch-ti: color(srgb 0.8118 0.6588 0.9176); --ch-ti-disc: color(srgb 0.1882 0.1333 0.2392); }
+html:root:root .ch-ti-6 { --ch-ti: color(srgb 0.6627 0.7216 0.8000); --ch-ti-disc: color(srgb 0.1373 0.1647 0.2078); }
+html:root:root .ch-ti-danger { --ch-ti: var(--wz-danger); --ch-ti-disc: color-mix(in srgb, var(--wz-danger) 16%, color(srgb 0.0471 0.0471 0.0941)); }
+html:root:root .ch-list .ch-ib-wrap.ch-ti .ch-ib-av.ch-ib-ti {
+  background: light-dark(color-mix(in srgb, var(--ch-ti) 18%, transparent), var(--ch-ti-disc));
+}
+/* Subject discs (untagged rows, agents, alerts): the same seven, by the same data-tint slot. */
+html:root .ch-ib-av.ch-ib-subj,
+html:root .ch-ib-av.ch-ib-subj[data-tint="0"] { --ch-ib-tint: color(srgb 0.6235 0.6902 0.9804); --ch-ib-disc: color(srgb 0.1098 0.1216 0.2392); }
+html:root .ch-ib-av.ch-ib-subj[data-tint="1"] { --ch-ib-tint: color(srgb 0.5843 0.7725 0.9843); --ch-ib-disc: color(srgb 0.1137 0.1529 0.2588); }
+html:root .ch-ib-av.ch-ib-subj[data-tint="2"] { --ch-ib-tint: color(srgb 0.7255 0.6549 0.9922); --ch-ib-disc: color(srgb 0.1569 0.1255 0.2863); }
+html:root .ch-ib-av.ch-ib-subj[data-tint="3"] { --ch-ib-tint: color(srgb 0.5451 0.6588 0.6118); --ch-ib-disc: color(srgb 0.1333 0.1804 0.1765); }
+html:root .ch-ib-av.ch-ib-subj[data-tint="4"] { --ch-ib-tint: color(srgb 0.5255 0.7490 0.7686); --ch-ib-disc: color(srgb 0.1059 0.1843 0.2000); }
+html:root .ch-ib-av.ch-ib-subj[data-tint="5"] { --ch-ib-tint: color(srgb 0.8118 0.6588 0.9176); --ch-ib-disc: color(srgb 0.1882 0.1333 0.2392); }
+html:root .ch-ib-av.ch-ib-subj[data-tint="6"] { --ch-ib-tint: color(srgb 0.6627 0.7216 0.8000); --ch-ib-disc: color(srgb 0.1373 0.1647 0.2078); }
+html:root:root .ch-ib-av.ch-ib-subj {
+  background: light-dark(color-mix(in srgb, var(--ch-ib-tint) 18%, transparent), var(--ch-ib-disc));
+}
+/* The glow: a tight halo and a wider, fainter mist of the icon's own tint; none on a light skin. */
+html:root:root .ch-list .ch-ib-wrap.ch-ti .ch-ib-av.ch-ib-ti > svg.ch-ti-ic {
+  filter: drop-shadow(0 0 1.5px light-dark(transparent, color-mix(in srgb, var(--ch-ti) 55%, transparent))) drop-shadow(0 0 6px light-dark(transparent, color-mix(in srgb, var(--ch-ti) 35%, transparent)));
+}
+html:root:root .ch-ib-av.ch-ib-subj > svg.ch-ti-ic {
+  filter: drop-shadow(0 0 1.5px light-dark(transparent, color-mix(in srgb, var(--ch-ib-tint) 55%, transparent))) drop-shadow(0 0 6px light-dark(transparent, color-mix(in srgb, var(--ch-ib-tint) 35%, transparent)));
+}
+/* An untagged row's sender line in its disc's (new) tint. */
+html:root .ch-ib-wrap:not(.ch-ti):has(.ch-ib-subj[data-tint="0"]) { --nci: color(srgb 0.6235 0.6902 0.9804); }
+html:root .ch-ib-wrap:not(.ch-ti):has(.ch-ib-subj[data-tint="1"]) { --nci: color(srgb 0.5843 0.7725 0.9843); }
+html:root .ch-ib-wrap:not(.ch-ti):has(.ch-ib-subj[data-tint="2"]) { --nci: color(srgb 0.7255 0.6549 0.9922); }
+html:root .ch-ib-wrap:not(.ch-ti):has(.ch-ib-subj[data-tint="3"]) { --nci: color(srgb 0.5451 0.6588 0.6118); }
+html:root .ch-ib-wrap:not(.ch-ti):has(.ch-ib-subj[data-tint="4"]) { --nci: color(srgb 0.5255 0.7490 0.7686); }
+html:root .ch-ib-wrap:not(.ch-ti):has(.ch-ib-subj[data-tint="5"]) { --nci: color(srgb 0.8118 0.6588 0.9176); }
+html:root .ch-ib-wrap:not(.ch-ti):has(.ch-ib-subj[data-tint="6"]) { --nci: color(srgb 0.6627 0.7216 0.8000); }
+/* The Inbox count on the word's baseline: the title (and the switcher button holding it) align their text by
+ * baseline; the ▾ stays centred, and the line stays centred in the 44 px button (align-content on a wrapping line). */
+html:root .ch-tbar-t:has(> .ch-tbar-n),
+html:root .ch-tbar-t .ch-tbar-pick:has(> .ch-tbar-n) { flex-wrap: wrap; align-content: center; align-items: baseline; }
+html:root .ch-tbar-t .ch-tbar-pick:has(> .ch-tbar-n) > :not(span, .ch-tbar-n) { align-self: center; }
