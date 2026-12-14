@@ -84,6 +84,12 @@
     const pause = state => send(appId,'pause',{sessionId:state.sessionId});
     return state?.sessionId ? pause(state) : send(appId,'state').then(pause);
   }
+  // The app whose audio the owner wants playing, by the player's last answer (buffering counts), or ''. The phone's
+  // Apps section keeps that app loaded: dropping it out of the recent apps is not the owner closing it (ux#2914).
+  function playingApp() {
+    const s = owner && (states.get(owner) || window.WizBackgroundAudio.lastState);
+    return s && (s.playing || s.wantPlaying) ? owner : '';
+  }
   // Shell-owned short-sound ducking (voice notes), independent of the provider app.
   // Serialize callers and restore the owner volume only after the last release.
   // Release restores only while the volume is still the one we set: a volume the owner chose meanwhile wins.
@@ -113,5 +119,5 @@
     });
     return duckChain.catch(() => false);
   }
-  window.WizBackgroundAudio = {init:(fn, grant) => {registry=fn;admit=grant;}, frameOk, request, canAttach:win => !!port() && frameOk(win), closeApp, duck, lastState:null};
+  window.WizBackgroundAudio = {init:(fn, grant) => {registry=fn;admit=grant;}, frameOk, request, canAttach:win => !!port() && frameOk(win), closeApp, playingApp, duck, lastState:null};
 })();
