@@ -189,6 +189,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Notifications like a Mac**: macOS cards top right; iOS banners.
 - **Sent's running count**: Running chats.
 - **Settings gear in the Apps column**: Gear.
+- **Voice calls in apps**: Live voice calls in apps.
 - **Wizard switcher always at top left**: Phone.
 - **Working chats in Inbox**: At its bottom.
 - **Working clock in chats**: Counting clock.
@@ -295,7 +296,7 @@ No longer switches (owners and old chats may still name them):
 - **Channels in Chats**: on for all: Chats has Inbox, Tags and Sent; a tag shows chats as posts.
 - **Why a reply failed**: on for all: Chats › Errors and the thread say why a reply failed.
 - **Thread tracker**: retired: Needs you now shows on the reply that needs the owner (Mark done) and in Inbox.
-- **Working chats wait in Sent**: on for all: it waits in Sent › Working with its spinner; Inbox has no Working section.
+- **Working chats wait in Sent**: on for all: waits in Sent › Working with its spinner.
 - **Check for updates**: on for all.
 - **One quiet phone notification**: on for all: no Ready line, push is the Messenger Unread line.
 - **Stop write loops**: on for all: an identical save within 10 s is not resent; over 20 a minute pauses.
@@ -310,7 +311,7 @@ No longer switches (owners and old chats may still name them):
 - **Phone recovery mode**: on for all: Android, after a frozen start.
 - **Plain plus on New chat**: on for all.
 - **Swipe pop-ups away**: on for all.
-- **Links wait for a tap**: on for all: desktop, a reply's link waits on a card at the right edge until you tap Open.
+- **Links wait for a tap**: on for all: desktop, a link waits on a card until you tap Open.
 
 ## How do I…
 

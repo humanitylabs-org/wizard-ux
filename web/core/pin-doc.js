@@ -44,7 +44,7 @@
     ['x', 'core/look-sync.js'], ['e', 'core/core.js'], ['e', 'core/swipe-away.js'], ['e', 'core/config.js'], ['e', 'core/write-guard.js'], ['x', 'core/reach.js'],
     ['x', 'core/status.js'], ['e', 'core/sigils.js'], ['x', 'core/workspace-navigation.js'], ['x', 'core/chats-view.js'],
     ['e', 'core/launcher-defaults.js'], ['e', 'core/launcher.js'], ['x', 'core/pages.js'], ['c', 'core/pages.css'],
-    ['e', 'core/apps.js'], ['e', 'core/app-kinds.js'], ['e', 'core/appearance-host.js'], ['e', 'core/app-capture.js'],
+    ['e', 'core/apps.js'], ['e', 'core/app-kinds.js'], ['e', 'core/appearance-host.js'], ['e', 'core/app-capture.js'], ['e', 'core/voice-call.js'],
     ['e', 'core/app-reading-position.js'], ['c', 'core/share-wizard.css'], ['e', 'core/sheetback.js'],
     ['e', 'core/share-wizard.js'], ['e', 'core/app-services-windows.js'], ['e', 'core/app-services-boundary.js'], ['e', 'core/app-services.js'], ['e', 'core/app-versions.js'], ['e', 'core/agents.js'],
     ['e', 'core/app-route.js'], ['e', 'core/app-setup.js'], ['c', 'core/app-setup.css'], ['a', 'core/chats-list-model.js'],

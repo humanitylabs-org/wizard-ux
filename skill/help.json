@@ -397,6 +397,10 @@
       "help": "Paired phones.",
       "where": "Settings › Try new features › Devices page in Settings"
     },
+    "wizard/voice-call": {
+      "help": "Live voice calls in apps.",
+      "where": "Settings › Try new features › Voice calls in apps"
+    },
     "wizard/build-install-action": {
       "help": "Install on build replies.",
       "where": "Settings › Try new features › Install button on apps your agent builds"
@@ -751,7 +755,7 @@
     "Channels in Chats": "on for all: Chats has Inbox, Tags and Sent; a tag shows chats as posts.",
     "Why a reply failed": "on for all: Chats › Errors and the thread say why a reply failed.",
     "Thread tracker": "retired: Needs you now shows on the reply that needs the owner (Mark done) and in Inbox.",
-    "Working chats wait in Sent": "on for all: it waits in Sent › Working with its spinner; Inbox has no Working section.",
+    "Working chats wait in Sent": "on for all: waits in Sent › Working with its spinner.",
     "Check for updates": "on for all.",
     "One quiet phone notification": "on for all: no Ready line, push is the Messenger Unread line.",
     "Stop write loops": "on for all: an identical save within 10 s is not resent; over 20 a minute pauses.",
@@ -766,6 +770,6 @@
     "Phone recovery mode": "on for all: Android, after a frozen start.",
     "Plain plus on New chat": "on for all.",
     "Swipe pop-ups away": "on for all.",
-    "Links wait for a tap": "on for all: desktop, a reply's link waits on a card at the right edge until you tap Open."
+    "Links wait for a tap": "on for all: desktop, a link waits on a card until you tap Open."
   }
 }

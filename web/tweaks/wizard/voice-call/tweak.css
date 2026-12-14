@@ -1,0 +1,16 @@
+/* Voice calls in apps (wizard-thai#4): the shell's mic bar while a call holds the microphone (core/voice-call.js). */
+html[data-tweaks~="wizard/voice-call"] .wz-voice-call {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); z-index: 2147483000;
+  display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 24px); padding: 6px 6px 6px 14px; border-radius: 999px;
+  background: var(--wz-panel); color: var(--wz-text);
+  border: 1px solid var(--wz-border); font: inherit; font-size: var(--wz-text-md);
+}
+html[data-tweaks~="wizard/voice-call"] .wz-voice-call-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--wz-danger); animation: wz-voice-call-pulse 1.6s ease-in-out infinite; }
+html[data-tweaks~="wizard/voice-call"] .wz-voice-call.is-muted .wz-voice-call-dot { animation: none; opacity: .4; }
+html[data-tweaks~="wizard/voice-call"] .wz-voice-call-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-tweaks~="wizard/voice-call"] .wz-voice-call button { flex: none; min-height: 36px; padding: 0 14px; border-radius: 999px; border: 0; font: inherit; cursor: pointer;
+  background: var(--wz-surface, transparent); color: inherit; }
+html[data-tweaks~="wizard/voice-call"] .wz-voice-call .wz-voice-call-end { background: var(--wz-danger); color: var(--wz-base); }
+html:not([data-tweaks~="wizard/voice-call"]) .wz-voice-call { display: none; }
+@keyframes wz-voice-call-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { html[data-tweaks~="wizard/voice-call"] .wz-voice-call-dot { animation: none; } }

@@ -1250,7 +1250,7 @@
   // What the boundary client hands back to WizardApp: Back, theme, title-bar taps, and the shell's update, fresh-data
   // and share-waiting notices (the same as wizard:app:update / wizard:app:refresh / wizard:app:share same-origin).
   const boundaryHooks = () => ({ onNet: d => netNotice(d), onIdb: n => idbNotice(n), onBack: back, onHome: home, onTheme: applyTheme, onTool: boundaryTool, onUpdate: v => { updateAvailable = v; notify(updates, v); }, onRefresh: r => refreshNow(r), onShare: () => pullShares(),
-    onCapture: d => boundaryCapture.notice(d), onReady: () => { boundaryCapture.hello(); if (boundaryStorage && window.WizBoundaryClient) boundaryStorage.ready(window.WizBoundaryClient); }, keys: () => keyList(document), press: key => keyPress(key) });
+    onCapture: d => boundaryCapture.notice(d), onVoice: d => voiceNotice(d), onReady: () => { boundaryCapture.hello(); if (boundaryStorage && window.WizBoundaryClient) boundaryStorage.ready(window.WizBoundaryClient); }, keys: () => keyList(document), press: key => keyPress(key) });
   // A title-bar tap under the boundary arrives through the boundary client, not as a wizard:app:tool message.
   function boundaryTool(d) { if (typeof d?.id !== 'string' || tabTool(d) || menuTool(d)) return; if (!toolHandler) return; try { toolHandler({ id: d.id, value: typeof d.value === 'string' ? d.value : undefined }); } catch (err) { console.warn('WizardApp tool', err); } }
   // A tap on one of the app's tabs in Wizard's frame (wizard-ux issue 2544): the tool `--tab`, the tab's id as its value.
@@ -1871,6 +1871,61 @@
       ack: async id => { await ask('capture.ack', { id }, 60000); },
     };
   })();
+  /* A live voice call (wizard-thai#4; the shell's core/voice-call.js, switch wizard/voice-call): Wizard opens the
+   * microphone and the WebRTC call, plays the other side (unlocked in this tap), handles barge-in and shows the mic
+   * indicator. The app only answers the offer: its own server (offerUrl, POST {sdp, session}, answers {sdp} or
+   * application/sdp) or its own offer(sdp) function. Every data-channel event reaches onEvent, also the model's
+   * function/tool calls; call.send(event) sends one back (function results, session.update, response.create). Start it
+   * from a tap. */
+  const voiceCalls = new Map();
+  function voiceNotice(d) { const fn = voiceCalls.get(d?.id); if (fn) fn(d.event, d.value); }
+  function voiceStep() {
+    if (service?.voice?.call) return (op, args, notify) => service.voice.call(op, args, notify);
+    if (opaque) return (op, args) => request('voice.call', { op, ...(args || {}) }, op === 'open' ? 60000 : 15000).then(v => (v && typeof v === 'object' && 'voice' in v ? v.voice : v));
+    if (!framed && window.WizVoiceCall) return (op, args, notify) => window.WizVoiceCall.serve(standaloneId(), op, args, notify);
+    return null;
+  }
+  async function voiceCallable() { const step = voiceStep(); if (!step) return false; try { return (await step('available'))?.available === true; } catch (_) { return false; } }
+  async function voiceCall(o = {}) {
+    const step = voiceStep();
+    if (!step) throw Object.assign(new Error('Voice calls are not available here'), { code: 'unavailable' });
+    if (typeof o.offer !== 'function' && typeof o.offerUrl !== 'string') throw new TypeError('voice.call needs offerUrl or offer(sdp)');
+    const subs = { event: new Set(), state: new Set() }, sub = (k, fn) => { if (typeof fn !== 'function') throw new TypeError('A listener is required'); subs[k].add(fn); return () => subs[k].delete(fn); };
+    if (typeof o.onEvent === 'function') subs.event.add(o.onEvent);
+    if (typeof o.onState === 'function') subs.state.add(o.onState);
+    let state = 'starting', id = null;
+    const notify = (event, value) => {
+      if (event === 'state' && value && typeof value.state === 'string') { state = value.state; if (state === 'ended') voiceCalls.delete(id); }
+      for (const fn of [...(subs[event] || [])]) { try { fn(value); } catch (e) { console.warn('WizardApp voice call listener', e); } }
+    };
+    let opened;
+    try { opened = await step('open', { bargeIn: o.bargeIn !== false, label: typeof o.label === 'string' ? o.label : '' }, notify); }
+    catch (e) { throw Object.assign(e instanceof Error ? e : new Error(String(e)), { code: e?.code || (/off|unavailable/i.test(String(e?.message)) ? 'unavailable' : 'refused') }); }
+    id = opened?.id;
+    if (typeof id !== 'string' || typeof opened.sdp !== 'string') throw Object.assign(new Error('The call did not start'), { code: 'refused' });
+    if (state !== 'ended') voiceCalls.set(id, notify);
+    if (state === 'starting') state = 'connecting';
+    try {
+      let answer;
+      if (typeof o.offer === 'function') answer = await o.offer(opened.sdp);
+      else {
+        const r = await fetch(o.offerUrl, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json, application/sdp' }, body: JSON.stringify({ sdp: opened.sdp, session: o.session ?? null }) });
+        const json = /json/i.test(r.headers.get('content-type') || '');
+        const body = json ? await r.json().catch(() => null) : await r.text();
+        if (!r.ok) throw Object.assign(new Error((json && (body?.detail || body?.error || body?.title)) || 'The call was refused'), { code: 'offer', status: r.status, body });
+        answer = json ? body?.sdp : body;
+      }
+      if (answer && typeof answer === 'object') answer = answer.sdp;
+      if (typeof answer !== 'string' || !answer.startsWith('v=')) throw Object.assign(new Error('No SDP answer'), { code: 'offer' });
+      await step('answer', { id, sdp: answer });
+    } catch (e) { voiceCalls.delete(id); step('end', { id }).catch?.(() => {}); throw e; }
+    const act = (op, args) => Promise.resolve(step(op, { id, ...args }));
+    return Object.freeze({ id, get state() { return state; },
+      send: event => act('send', { event }).then(v => v?.sent === true),
+      mute: on => act('mute', { on: on === true }).then(v => v?.muted === true),
+      end: () => act('end').then(v => v?.ended === true, () => false),
+      onEvent: fn => sub('event', fn), onState: fn => sub('state', fn) });
+  }
   function captureModule() { if (!window.WizAppCapture) throw new Error('Load shared app-capture.js before app-client.js for standalone capture'); return window.WizAppCapture; }
   // A fallback owner is generated, not a raw pathname (capture IDs cannot contain
   // slashes). Capture it once so ordinary in-app route changes do not change owner.
@@ -1974,7 +2029,7 @@
         return service.device.backgroundAudio.request(method, params);
       },
     }) }),
-    voice: Object.freeze({ commands, stripAddress: text => service ? service.voice.stripAddress(text) : String(text || ''), transcribe: (file, opts = {}) => service?.voice ? service.voice.transcribe(file, opts) : transportReady ? request('voice.transcribe', { file, language: opts.language }, 180000) : Promise.resolve({ unavailable: true }) }),
+    voice: Object.freeze({ commands, stripAddress: text => service ? service.voice.stripAddress(text) : String(text || ''), transcribe: (file, opts = {}) => service?.voice ? service.voice.transcribe(file, opts) : transportReady ? request('voice.transcribe', { file, language: opts.language }, 180000) : Promise.resolve({ unavailable: true }), call: voiceCall, callable: voiceCallable }),
     /* The system AI Look up (wizard-agent-service issue 885): explain({text, before, after}) → {text, model} or
      * {unavailable:true, reason}. The fast model of the owner's own subscription answers; only these strings cross. */
     lookup: Object.freeze({ explain: (q = {}) => { const args = { text: q.text, before: q.before, after: q.after }; return service?.lookup ? service.lookup.explain(args) : transportReady ? request('lookup.explain', args, 60000) : Promise.resolve({ unavailable: true, reason: 'Look up works when this app is open inside Wizard.' }); } }),
