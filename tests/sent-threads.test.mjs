@@ -312,3 +312,37 @@ test('James (issue 2298): a stray capture with no thread and no record leaves Se
   t.st.ahead = { after: sid('0'), rows: [], next: sid('0'), failed: true };
   assert.match(t.body(), /data-chsentmore/);
 });
+
+// owner-correction: humanitylabs-org/wizard-ux#2904 · 2026-12-14 · "The mark should appear as soon as the conversation shows Working."
+test('issue 2904: a send whose own row is not loaded is Working in Sent while its chat is (the row the chat reads, or a send still on its way)', () => {
+  const threads = [...THREADS(), { id: 'garden', title: 'Garden beds', status: 'running', at: NOW - 0.01 * H, messageCount: 1, preview: 'Plan the garden beds', previewRole: 'user' }];
+  // The box filed the new send under a routed agent whose list isn't loaded, before its turn was admitted (state unknown).
+  const sent = [sentRow({ id: sid('g'), at: NOW - 0.01 * H, state: 'unknown', thread: 'garden', agent: 'scout', text: 'Plan the garden beds' }),
+    // Another send still being delivered from this device: no row anywhere yet, the box doesn't know its turn.
+    sentRow({ id: sid('h'), at: NOW - 0.011 * H, state: 'unknown', thread: 'hedge', text: 'Trim the hedge' }), ...SENT()];
+  const s = shell({ threads, sent });
+  const OUTBOX = [{ id: 'o1', sessionId: 'hedge', kind: 'new', state: 'sending' }];
+  s.ctx.WosOutbox = { forThread: id => OUTBOX.filter(it => it.sessionId === id) };
+  const rowOf = key => rowsOf(s.body()).find(r => r.includes(`data-chsentthread="${key}"`)) || '';
+  const arc = /<i class="ch-sm-w"[^>]*><svg class="ch-sm-arc"/;
+  assert.match(rowOf('garden@scout'), arc, 'the chat the owner sees for it runs: the arc beside its time');
+  assert.match(rowOf('hedge'), arc, 'its send is still being delivered: the arc');
+  assert.match(s.body(), /data-sec="sentWorking"[\s\S]*garden@scout[\s\S]*data-sec="sentProcessed"/, 'under Working, not Processed');
+  // The run ends and the send is delivered: no arc (the box's unknown is all that is left).
+  threads.find(x => x.id === 'garden').status = 'completed'; OUTBOX[0].state = 'sent';
+  assert.doesNotMatch(rowOf('garden@scout'), arc);
+  assert.doesNotMatch(rowOf('hedge'), arc);
+  // An archived row never makes it Working.
+  Object.assign(threads.find(x => x.id === 'garden'), { status: 'running', archived: true });
+  assert.doesNotMatch(rowOf('garden@scout'), arc);
+});
+test('issue 2904 model: sentThreads asks `live` only for a thread with no row of its own', () => {
+  const M = modelContext({}).WizChatsListModel;
+  const asked = [];
+  const live = id => { asked.push(id); return id === 'a'; };
+  const g = M.sentThreads([sentRow({ id: 'x', at: 1, thread: 'a', state: 'unknown' }), sentRow({ id: 'y', at: 2, thread: 'b', state: 'unknown' }), sentRow({ id: 'z', at: 3, thread: 'c', state: 'unknown' })], new Set(),
+    { session: id => id === 'c' ? { id: 'c', status: 'completed' } : null, working: () => false, live, now: 4 });
+  assert.deepEqual(J(g.map(x => [x.thread, x.working])), [['c', false], ['b', false], ['a', true]]);
+  assert.deepEqual(asked.sort(), ['a', 'b'], 'a thread with its own row keeps that row\'s answer');
+  assert.equal(M.sentThreads([sentRow({ id: 'x', at: 1, thread: 'a', state: 'unknown' })], new Set(), { now: 2 })[0].working, false, 'no `live`: as before');
+});

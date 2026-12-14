@@ -300,6 +300,16 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
    * also where Sent otherwise keeps a thread Inbox shows (Smart inbox off without the Inbox · Sent bar). */
   const onbHeld = g => { try { return !!g?.thread && !g.agent && !!window.WosChatOnboarding?.listsChat?.(g.thread) && !(g.session && LIVE.ownerOf?.(g.session)); } catch (_) { return false; } };
   function stGroups(st) { return stGroupsAll(st).filter(g => !onbHeld(g)); }
+  /* A Sent row is Working whenever its chat says Working (wizard-ux#2904; Robert, 14 Dec 2026: "The mark should appear as
+   * soon as the conversation shows Working"). A send whose own row isn't here (a routed agent's row not loaded yet, or
+   * a chat still on its way to the box) reads what the open chat reads: the thread's row (core/chats.js rowOf falls
+   * back to LIVE.session) and this device's sends still being delivered (core/chats-threadpaint.js PEND_ON, before the
+   * box has its turn). A send that already reached the box is the box's to report. */
+  const ST_LIVE_SENDS = ['preparing', 'queued', 'sending'];
+  function stLive(id) {
+    try { const s = LIVE.session?.(id); if (s && !s.archived && window.WizChatsListModel?.isListWorking?.(s)) return true; } catch (_) {}
+    try { return (window.WosOutbox?.forThread?.(id, '') || []).some(it => ST_LIVE_SENDS.includes(it.state)); } catch (_) { return false; }
+  }
   function stGroupsAll(st) {
     const M = window.WizChatsListModel; if (!M?.sentThreads) return [];
     // Smart inbox off (wizard-ux issue 1962): nothing is routed out of Inbox, so Sent keeps every thread he sent into,
@@ -309,7 +319,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     // Working section, wizard-ux issue 2123, so its Working rows leave the Inbox ids here.)
     // (the open chat staying in Inbox, core/chats-ready.js chatStay, keeps its Inbox id: it is not here as well)
     if (ids && !smartOn()) ids = new Set([...ids].filter(id => { const s = LIVE.session?.(id); return !(s && M.isListWorking?.(s) && !window.WizCore?.chatStay?.(s)); }));
-    const facts = { session: (id, agent) => (agent ? LIVE.sessionFor?.(id, agent) : LIVE.session?.(id)) || null, working: s => !!M.isListWorking?.(s), at: s => Date.parse(LIVE.cardAt?.(s) || '') || 0, main: s => !LIVE.ownerOf?.(s), owner: s => LIVE.ownerOf?.(s) || '' };
+    const facts = { session: (id, agent) => (agent ? LIVE.sessionFor?.(id, agent) : LIVE.session?.(id)) || null, working: s => !!M.isListWorking?.(s), live: stLive, at: s => Date.parse(LIVE.cardAt?.(s) || '') || 0, main: s => !LIVE.ownerOf?.(s), owner: s => LIVE.ownerOf?.(s) || '' };
     const groups = M.sentThreads(st.rows, ids, facts);
     // Working chats wait in Sent (wizard-ux issue 2123, on for everyone): Inbox draws no Working section
     // (core/chats-inboxrows.js workInSent), so a running chat he didn't send into (no Sent row: one the agent started)

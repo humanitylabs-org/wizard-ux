@@ -513,7 +513,9 @@ const sentShown = (rows, inboxIds) => (rows || []).filter(r => !(r?.thread && in
  * threadArchived / threadHidden, issue 2187; a routed agent's thread too, issue 2254). `session(id, agent)` the shell's row for a thread (or null; agent '' main),
  * `working(s)` whether that thread runs, `at(s)` its list time in ms, `main(s)` whether a row is the main agent's, `owner(s)` the
  * agent that owns a row ('' main; a send's `agent` the same way). Each group: { key, thread, agent, record, sends (newest
- * first), session, at, working }. Pure. */
+ * first), session, at, working }. `live(thread)` (wizard-ux#2904): whether the chat the owner sees for a thread that has
+ * no row of its own here (a routed send's agent row not loaded yet, or a chat still on its way to the box) is Working
+ * right now, so its Sent row carries the working mark as soon as that chat says Working. Pure. */
 const SENT_RUNNING = new Set(['running', 'routing']);
 /** A Sent row's group key: its thread (a routed agent's as thread@agent, issue 2254), else its task record, else the send. */
 const sentKey = r => typeof r?.thread === 'string' && r.thread ? (typeof r.agent === 'string' && r.agent ? r.thread + '@' + r.agent : r.thread) : typeof r?.record === 'string' && r.record ? 'rec:' + r.record : 'send:' + r?.id;
@@ -524,7 +526,7 @@ const sentKey = r => typeof r?.thread === 'string' && r.thread ? (typeof r.agent
  * (".", "…"). `now` the clock in ms. Pure. */
 const SENT_STRAY_MS = 10 * 60e3;
 const sentStray = (g, now) => !g.thread && !g.record && (!/[\p{L}\p{N}]/u.test(String(g.sends[0]?.text || '')) || now - (Number(g.sends[0]?.at) || 0) > SENT_STRAY_MS);
-function sentThreads(rows, inboxIds, { session = () => null, working = () => false, at = () => 0, main = () => true, owner = null, now = Date.now() } = {}) {
+function sentThreads(rows, inboxIds, { session = () => null, working = () => false, live = () => false, at = () => 0, main = () => true, owner = null, now = Date.now() } = {}) {
   const by = new Map();
   for (const r of rows || []) {
     if (!r || typeof r.id !== 'string') continue;
@@ -551,7 +553,7 @@ function sentThreads(rows, inboxIds, { session = () => null, working = () => fal
     if ((own ? s.hidden : g.sends.some(r => r.threadHidden)) && !SENT_RUNNING.has(g.sends[0].state)) continue;
     g.session = s;
     g.at = Math.max(Number(g.sends[0].at) || 0, s ? Number(at(s)) || 0 : 0);
-    g.working = SENT_RUNNING.has(g.sends[0].state) || (!!s && !!working(s));
+    g.working = SENT_RUNNING.has(g.sends[0].state) || (s ? !!working(s) : !!g.thread && !!live(g.thread));
     out.push(g);
   }
   return out.sort((a, b) => b.at - a.at || (a.key < b.key ? -1 : 1));
