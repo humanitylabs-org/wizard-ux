@@ -283,7 +283,7 @@ window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elO
     if (a === 'snooze' || a === 'done') return { ...A, label: a === 'snooze' ? 'Later' : 'Done', hint: a === 'snooze' ? 'Later: it comes back as read' : 'Done: archive this alert' };
     return A;
   }
-  // Alerts as equal cards (issue 2214): no alert buttons in the header; the open card holds all of them in two rows,
+  // Alerts as equal cards (issue 2214): no alert buttons in the header; the open card holds all of them in one row,
   // the doing ones (Have <agent> handle it, Open <App>) first, then Later and Done, the same order on every card.
   function noteTactsHtml(NV) {
     // One action row (wizard-ux issue 2925, on for everyone): the Wizard hat on the main button; alert-cards.css lays
