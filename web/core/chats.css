@@ -1260,7 +1260,10 @@ html:root .ch-ib-wrap.pinned .ch-ib-pin { flex: none; }
 html:root .ch-list .ch-ib-l1 time { flex: none; font: 400 0.75rem / 1.3 var(--wz-font-ui, inherit); color: var(--wz-text-muted); }
 html:root .ch-list .ch-ib-row.unread .ch-ib-l1 time { color: var(--wz-accent); }
 html:root .ch-list .ch-ib-t { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 500 1rem / 1.3 var(--wz-font-ui, inherit); color: var(--wz-text); }
-html:root .ch-list .ch-ib-row.unread .ch-ib-t, html:root .ch-list .ch-ib-row.needs .ch-ib-t { font-weight: 700; }
+/* Inbox counts unread chats (humanitylabs-org/wizard-ux#2895, on for everyone): a chat row's title is bold only
+ * while the chat is unread (core/chats-inboxrows.js adds ch-ib-u), so a read chat that still needs you keeps its
+ * orange dot without the bold. */
+html:root .ch-list .ch-ib-row.unread .ch-ib-t, html:root .ch-list .ch-ib-row[data-chopen].ch-ib-u .ch-ib-t { font-weight: 700; }
 html:root .ch-list .ch-ib-mk { flex: none; display: inline-flex; align-items: center; }
 html:root .ch-list .ch-ib-mk .ch-chan-dot { width: 10px; height: 10px; }
 html:root .ch-list .ch-ib-mk .ch-spin { display: inline-block; width: 12px; height: 12px; box-sizing: border-box; }

@@ -186,7 +186,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Feedback step in the first chat**: Feedback setup step.
 - **First-time tips**: Once-only tips.
 - **Ignored offers stop asking**: Ignored offers lapse.
-- **Inbox counts unread chats**: Unread only.
 - **Install button on apps your agent builds**: Install on build replies.
 - **Menu hint on the Messages tile**: Tile ▾.
 - **Notifications like a Mac**: macOS cards top right; iOS banners.
@@ -213,6 +212,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Apps column follows the split**: Apps in split. Where: Settings › Appearance › Desktop.
 
 No longer switches (owners and old chats may still name them):
+- **Inbox counts unread chats**: on for all.
 - **Long-task done note**: on for all.
 - **Resources looks like the folder menu**: on for all.
 - **Messages tile opens the app's filters**: on for all.

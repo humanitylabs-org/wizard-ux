@@ -36,9 +36,9 @@
     const inbox = window.WosBell?.unreadCount?.() || 0;
     return threads + inbox;
   }
-  // What that number is called: Activity's Ready with Channels on (needs you + unread), else the unread tally.
-  // (Unread chats count, wizard-ux#2895: with its switch on the number is unread chats, so it says unread.)
-  const readyWord = live => live?.ok && typeof window.WizCore?.activityReady?.(live) === 'number' && !window.WizCore?.unreadInboxOn?.() ? 'ready' : 'unread';
+  // What that number is called (humanitylabs-org/wizard-ux#2895, on for everyone): the number is always unread chats,
+  // so it always says unread.
+  const readyWord = () => 'unread';
   function refreshChats(live, id = 'wizard') {
     setCount(id, chatsCount(live), !!window.WosBell?.unreadCount?.() && !!window.WosBell?.readyMore?.());
   }
