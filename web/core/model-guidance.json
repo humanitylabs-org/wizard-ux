@@ -1,0 +1,17 @@
+{
+  "schema": "wizard.model-guidance/1",
+  "updated": "2026-12-14",
+  "about": "The one list of model advice in the model menus (switch wizard/model-guidance, wizard-os#1629). Boxes read this file from wizard-ux main on GitHub through their Store data adapter (cached 1 h), so an edit merged here reaches every box with no release; this shipped copy is used when that read fails. match: a model family (claude:opus, gpt:astra, tinfoil:glm...) or private (every private route or private agent without its own entry). best_for: one plain line, at most 80 characters. tag: optional, at most 12 characters (Recommended, Fast, Private, New). Guidance only: it never picks a model.",
+  "models": [
+    { "match": "claude:opus", "best_for": "Best overall: careful thinking, long agent work and coding", "tag": "Recommended" },
+    { "match": "claude:fable", "best_for": "Best for writing" },
+    { "match": "gpt:astra", "best_for": "Best for drawing with code: good-looking pages and visuals" },
+    { "match": "claude:sonnet", "best_for": "Balanced speed and skill for everyday work" },
+    { "match": "claude:haiku", "best_for": "Fast and cheap for quick questions", "tag": "Fast" },
+    { "match": "gpt:sol", "best_for": "Everyday coding, writing and work across several sources" },
+    { "match": "gpt:terra", "best_for": "Fast and efficient for writing and reading images" },
+    { "match": "gpt:luna", "best_for": "Focused, repeatable tasks", "tag": "Fast" },
+    { "match": "gpt:codex-spark", "best_for": "Very fast small coding edits", "tag": "Fast" },
+    { "match": "private", "best_for": "Keeps your messages private, even from the provider", "tag": "Private" }
+  ]
+}
