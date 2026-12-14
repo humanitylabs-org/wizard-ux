@@ -181,7 +181,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Approved phone navigation**: Approved bar.
 - **Best for lines in the model menu**: Advice.
 - **Chat actions that fit the moment**: Archive for now while work runs.
-- **Cool glowing tag icons in AI chats**: Tag symbols, cool tints.
 - **Devices page in Settings**: Paired phones.
 - **Feedback step in the first chat**: Feedback setup step.
 - **First-time tips**: Once-only tips.
@@ -213,6 +212,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Apps column follows the split**: Apps in split. Where: Settings › Appearance › Desktop.
 
 No longer switches (owners and old chats may still name them):
+- **Cool glowing tag icons in AI chats**: on for all.
 - **Long-task done note**: on for all.
 - **Resources looks like the folder menu**: on for all.
 - **Messages tile opens the app's filters**: on for all.

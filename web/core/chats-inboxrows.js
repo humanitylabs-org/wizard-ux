@@ -411,18 +411,11 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
     const e = ibSubjectEmoji(x);
     return ibWosDisc(x.id || x.title, window.WizCore.tagIcons.name(e) === 'folder' && !ibCoolOn() ? '' : e);
   }
-  /* Cool glowing tag icons (humanitylabs-org/wizard-ux#2852, switch wizard/cool-chat-icons, off by default): a tag's
-   * circle draws the symbol for the tag (tagIcons.cool: its emoji, else its words), the folder only when nothing fits;
-   * a subject disc gets the wider emoji set too (still the wand for no match). Its cool tints, dark discs, soft glow and
-   * the title bar's shared baseline are the switch's tweak.css. Off: every row is drawn exactly as before. */
-  const IB_COOL = 'wizard/cool-chat-icons';
-  const ibCool = () => { try { return String(document.documentElement.dataset.tweaks || '').split(' ').includes(IB_COOL); } catch (_) { return false; } };
-  let ibCoolWas = null;
-  try {
-    // wos:experience fires once data-tweaks holds the new choice: repaint the lists when this switch flipped.
-    window.addEventListener?.('wos:experience', () => { const on = ibCool(); if (ibCoolWas !== null && on !== ibCoolWas) { ibCoolWas = on; ibRepaintAll(); } });
-  } catch (_) {}
-  const ibCoolOn = () => (ibCoolWas = ibCool());
+  /* Cool glowing tag icons (humanitylabs-org/wizard-ux#2852, on for everyone since Oscar's yes on Robert's behalf,
+   * 14 Dec 2026): a tag's circle draws the symbol for the tag (tagIcons.cool: its emoji, else its words), the folder
+   * only when nothing fits; a subject disc gets the wider emoji set too (still the wand for no match). Its cool
+   * tints, dark discs, soft glow and the title bar's shared baseline are in core/chats-cool-icons.css. */
+  const ibCoolOn = () => true;
   const ibCoolSubj = e => { const T = window.WizCore.tagIcons, n = String(e || '').trim() ? T.cool(e) : ''; return T.draw(n && n !== 'folder' ? n : 'wand'); };
   const ibSubjOf = s => s ? { id: s.id, title: s.title, subject: s.attention?.subject, preview: s.preview } : null;
   /* Outline icons for every tag (wizard-ux issue 2515, on for everyone since James's yes, 8 Dec 2026): a row's circle

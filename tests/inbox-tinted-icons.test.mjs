@@ -123,7 +123,7 @@ test('no switch: the rows show the tag icons, subject avatars for untagged chats
   const notes = [{ id: 'n1', title: 'App updates need a look', message: 'Two apps', time: NOW / 1000 - 60, priority: 3 }];
   const r = wraps(part('', { notes }).draw());
   assert.match(avOf(r.d1.body).inner, /data-icon="calendar"/); assert.match(avOf(r.launch.body).inner, /data-icon="rocket"/);
-  assert.match(avOf(r.idea.body).inner, /data-icon="folder"/); assert.match(avOf(r.plain.body).inner, /data-icon="heart"/, 'untagged WHOOP chat: the subject avatar (issue 2078, on for everyone)');
+  assert.match(avOf(r.idea.body).inner, /data-icon="lightbulb"/, 'issue 2852: the tag\'s own word now gives it a symbol too'); assert.match(avOf(r.plain.body).inner, /data-icon="heart"/, 'untagged WHOOP chat: the subject avatar (issue 2078, on for everyone)');
   assert.match(avOf(r.n1.body).inner, /data-icon="bell"/);
 });
 
@@ -140,7 +140,7 @@ test('a tag\'s line icon in its colour, the same colour for the same tag, danger
   assert.notEqual(tintOf(r.d1.cls), tintOf(r.launch.cls), 'Daily and WizardOS Launch differ');
   assert.equal(tintOf(r.launch.cls), tintOf(r.old.cls), 'the archived row has its tag\'s colour too');
   assert.equal(tintOf(r.alerts.cls), 'danger'); assert.equal(tintOf(r.siren.cls), 'danger');
-  assert.equal(ic('idea'), 'folder', 'an unmapped emoji gets the neutral folder outline, never the raw emoji'); assert.match(avOf(r.idea.body).attrs, /data-tag-icon="folder"/);
+  assert.equal(ic('idea'), 'lightbulb', 'issue 2852: the tag\'s own word gives it a symbol (the folder is only for a tag nothing fits)'); assert.match(avOf(r.idea.body).attrs, /data-tag-icon="lightbulb"/);
   assert.match(avOf(r.plain.body).inner, /data-icon="heart"/, 'an untagged chat gets its subject avatar (issue 2078, on for everyone)'); assert.doesNotMatch(r.plain.cls, /ch-ti/);
 });
 
@@ -191,7 +191,7 @@ test('agent parity: a routed agent\'s tagged rows (host-profile, container, rest
 test('issue 2515: HS globe, AXM skull, Mail envelope, a never-seen emoji the folder outline; colours and titles unchanged', () => {
   const on = drawMore(part(''));
   const ic = id => (/data-icon="([^"]+)"/.exec(avOf(on[id].body).inner) || [])[1];
-  assert.deepEqual(['hs', 'axm', 'mail', 'idea', 'octo', 'd1', 'alerts'].map(ic), ['globe', 'skull', 'mail', 'folder', 'folder', 'calendar', 'triangle-alert']);
+  assert.deepEqual(['hs', 'axm', 'mail', 'idea', 'octo', 'd1', 'alerts'].map(ic), ['globe', 'skull', 'mail', 'lightbulb', 'folder', 'calendar', 'triangle-alert']);
   for (const id of Object.keys(on)) assert.ok(!EMOJI.test(avOf(on[id].body).inner), `${id}: no emoji in the circle`);
   assert.equal(tintOf(on.alerts.cls), 'danger');
   assert.match(on.typed.body, /<b class="ch-ib-t">🐙 Octopus plans 🦄<\/b>/, 'emoji typed in a title stay');
