@@ -429,10 +429,6 @@
       "help": "At its bottom.",
       "where": "Settings › Try new features › Working chats in Inbox"
     },
-    "wizard/phone-nav-approved": {
-      "help": "Approved bar.",
-      "where": "Settings › Try new features › Approved phone navigation"
-    },
     "wizard/tile-menu-hint": {
       "help": "Tile ▾.",
       "where": "Settings › Try new features › Menu hint on the Messages tile"
@@ -672,6 +668,7 @@
   },
   "retired": {
     "Inbox counts unread chats": "on for all.",
+    "Approved phone navigation": "on for all.",
     "Rail Settings gear": "on for all.",
     "Cool glowing tag icons in AI chats": "on for all.",
     "Install on build replies": "on for all.",

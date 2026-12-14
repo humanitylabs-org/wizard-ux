@@ -15,42 +15,23 @@
   const SLOT_KEY = 'wos.phone.slot.v1';
   const CHATTY = /messeng|messag|chat|signal|telegram|whatsapp|imessage|sms/i;
   const escHtml = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  /* The filled bar (wizard-ux issue 2484, on for everyone since 6 Dec 2026; Robert picked the set on 2-6 Dec 2026):
-   * Home is the Wizard hat with its doorway, Agents a round speech bubble, Messages a square one, Apps three rounded
-   * squares with a small hat. Filled, no outline, in the tile's own colour (core/phone-sections.css sets it) with a
-   * light sheen: 15% lighter at the top, 9% darker at the bottom, about 24 degrees off horizontal. Each shape is drawn
-   * at its ink size in a 24 px box, the tops where the four read as one row (the hat's at 1.65, the bubbles' at 2.95,
-   * the grid's at .65). An app pinned into the Messenger slot, or one open in Apps, keeps its own icon and name.
-   * The two bubbles are Lucide's own silhouettes (wizard-ux issue 2514), not a body and a tail drawn apart: Agents is
-   * message-circle (M7.9 20A9 9 0 1 0 4 16.1L2 22Z), Messages message-square (M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1
-   * 2-2h14a2 2 0 0 1 2 2z), each filled plus its 2 px round stroke. That stroke is written into the outline (the circle's
-   * radius and the square's corners one px larger, the tail's tip rounded with a 1 px radius), so the bar stays fill
-   * only, and the whole is scaled to the ink it had: Agents by 19.7/21 to 19.7 px at 2.15,2.95, Messages by 18.7/20 to
-   * 18.7 px at 2.65,2.95 (tests/phone-bar-filled.test.mjs checks both against the stroked Lucide originals). */
+  /* Robert's approved phone navigation (humanitylabs-org/wizard-ux#2901, 14 Dec 2026, on for everyone since 14 Dec
+   * 2026). AI Chats is the squarish robot speech bubble (antenna, two eye cutouts, the tail at its lower left), traced
+   * from the supplied 60 x 72 reference mask (one CSS px is 3.0076 mask px, so it fills 19.95 x 23.94 px of the 24 px
+   * box, centred); Messages is two overlapping filled Lucide message-circles (M7.9 20A9 9 0 1 0 4 16.1L2 22Z), mirrored
+   * so the tail is on the right, each 28 image px with a 1.2 stroke at the mockup's 591 image px = 393 CSS px, the
+   * front one 8 image px right of and below the rear one with a one image px gap cut out of the rear, the whole mark 2
+   * CSS px lower; the hat is the same hat at 99% with its base where the approved crop has it; Apps keeps its three
+   * rounded squares with a small hat. Each shape is one path, flat in the tile's own colour (core/phone-sections.css
+   * sets it; the pbf-nav attribute lets that CSS reach it), no outline, no sheen. */
   const HAT = 'M3.35 23.95L9.18 8.54C10.05 6.4 10.18 3.55 8.93 2.36C8.69 2.08 8.86 1.65 9.43 1.65C11.54 1.77 13.28 4.5 15.02 8.31L20.65 23.95H14.15V20.19C14.15 19.36 13.03 19 12.09 18.46C11.14 19 10.05 19.36 10.05 20.19V23.95z';
   const SHAPES = {
-    home: `<path d="${HAT}"/>`,
-    chats: '<path d="M8.546 20.852A9.381 9.381 0 1 0 3.948 16.254L2.2 21.411A.938 .938 0 0 0 3.389 22.6Z"/>',
-    slot: '<path d="M21.35 15.105A2.805 2.805 0 0 1 18.545 17.91H7.712L4.246 21.376A.935 .935 0 0 1 2.65 20.715V5.755A2.805 2.805 0 0 1 5.455 2.95H18.545A2.805 2.805 0 0 1 21.35 5.755Z"/>',
-    apps: `<rect x="2" y="2.35" width="8.6" height="8.6" rx="2.4"/><rect x="2" y="13.75" width="8.6" height="8.6" rx="2.4"/><rect x="13.4" y="13.75" width="8.6" height="8.6" rx="2.4"/><path transform="translate(12.157 -.112) scale(.4619)" d="${HAT}"/>`,
-  };
-  /* Robert's approved phone navigation (humanitylabs-org/wizard-ux#2901, 14 Dec 2026; switch wizard/phone-nav-approved,
-   * off by default: with it off the shapes above are drawn as before). AI Chats is the squarish robot speech bubble
-   * (antenna, two eye cutouts, the tail at its lower left), traced from the supplied 60 x 72 reference mask (one CSS px is
-   * 3.0076 mask px, so it fills 19.95 x 23.94 px of the 24 px box, centred); Messages is two overlapping filled Lucide
-   * message-circles (M7.9 20A9 9 0 1 0 4 16.1L2 22Z), mirrored so the tail is on the right, each 28 image px with a 1.2
-   * stroke at the mockup's 591 image px = 393 CSS px, the front one 8 image px right of and below the rear one with a
-   * one image px gap cut out of the rear, the whole mark 2 CSS px lower; the hat is the same hat at 99% with its base
-   * where the approved crop has it. One path each, flat in the tile's colour (the switch's tweak.css colours them). */
-  const NAV = 'wizard/phone-nav-approved';
-  const navOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(NAV); } catch (_) { return false; } };
-  const NAV_SHAPES = {
     home: `<path transform="translate(.12 -2.021) scale(.99)" d="${HAT}"/>`,
     chats: '<path d="M10.337 1.722A1.662 1.662 0 1 1 13.662 1.722A1.662 1.662 0 1 1 10.337 1.722ZM11.069 2.72H12.732V6.71H11.069ZM5.949 6.244H18.051A3.923 3.923 0 0 1 21.975 10.168V15.421A3.923 3.923 0 0 1 18.051 19.345H5.949A3.923 3.923 0 0 1 2.025 15.421V10.168A3.923 3.923 0 0 1 5.949 6.244ZM6.348 18.68L10.67 18.68L6.348 24.133ZM6.713 12.861A1.712 1.712 0 1 0 10.138 12.861A1.712 1.712 0 1 0 6.713 12.861ZM13.945 12.861A1.712 1.712 0 1 0 17.37 12.861A1.712 1.712 0 1 0 13.945 12.861Z"/>',
     slot: '<path d="M15.923 6.885A7.448 7.448 0 1 0 6.329 16.478A8.113 8.113 0 0 1 15.923 6.885ZM17.497 21.541A7.448 7.448 0 1 1 20.985 18.053L22.471 22.436A0.465 0.465 0 0 1 21.881 23.026Z"/>',
-    apps: SHAPES.apps,
+    apps: `<rect x="2" y="2.35" width="8.6" height="8.6" rx="2.4"/><rect x="2" y="13.75" width="8.6" height="8.6" rx="2.4"/><rect x="13.4" y="13.75" width="8.6" height="8.6" rx="2.4"/><path transform="translate(12.157 -.112) scale(.4619)" d="${HAT}"/>`,
   };
-  const shapeOf = n => (navOn() ? NAV_SHAPES : SHAPES)[n];
+  const shapeOf = n => SHAPES[n];
   /* A tile with a menu says so (humanitylabs-org/wizard-ux#2923; Miguel, 14 Dec 2026: the double tap on Messages "is
    * just not intuitive"; switch wizard/tile-menu-hint, off by default: with it off the tiles are drawn as before). The
    * Messenger slot's app that handed Wizard its own menu (WizardApp.menu, core/app-services.js menu.tile) gets a small ▾
@@ -62,10 +43,7 @@
   const HINT = 'wizard/tile-menu-hint';
   const hintOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(HINT); } catch (_) { return false; } };
   const tileMenu = id => { try { return id && hintOn() ? window.WizAppServices?.menu?.tile?.(id) || null : null; } catch (_) { return null; } };
-  const filled = n => navOn() ? `<span class="dsg pbf-ic" data-pbf="${n}" data-pbf-nav=""><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor" stroke="none">${shapeOf(n)}</g></svg></span>` :
-    `<span class="dsg pbf-ic" data-pbf="${n}"><svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="pbf-${n}" gradientUnits="userSpaceOnUse" x1="6.65" y1="0" x2="17.35" y2="24">` +
-    '<stop offset="0" style="stop-color: color-mix(in srgb, currentColor 85%, white)"/><stop offset="1" style="stop-color: color-mix(in srgb, currentColor 91%, black)"/></linearGradient></defs>' +
-    `<g fill="url(#pbf-${n})" stroke="none">${SHAPES[n]}</g></svg></span>`;
+  const filled = n => `<span class="dsg pbf-ic" data-pbf="${n}" data-pbf-nav=""><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor" stroke="none">${shapeOf(n)}</g></svg></span>`;
 
   /* ---- the Messenger slot ---- */
   function pinned(APP) { try { const v = localStorage.getItem(SLOT_KEY) || ''; return APP[v] && APP[v].url ? APP[v].id : ''; } catch (_) { return ''; } }

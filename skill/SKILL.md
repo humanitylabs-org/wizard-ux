@@ -179,7 +179,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 
 - **Alert cards in one row**: Alert buttons in one row.
 - **Alerts look like alerts**: Labels alerts.
-- **Approved phone navigation**: Approved bar.
 - **Best for lines in the model menu**: Advice.
 - **Devices page in Settings**: Paired phones.
 - **Feedback step in the first chat**: Feedback setup step.
@@ -210,6 +209,7 @@ Switches that are ordinary settings or views, not tester switches:
 
 No longer switches (owners and old chats may still name them):
 - **Inbox counts unread chats**: on for all.
+- **Approved phone navigation**: on for all.
 - **Rail Settings gear**: on for all.
 - **Cool glowing tag icons in AI chats**: on for all.
 - **Install on build replies**: on for all.
