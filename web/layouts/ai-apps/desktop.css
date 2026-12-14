@@ -681,6 +681,16 @@ html[data-shell="desktop"][data-layout="ai-apps"] .aad-vall:focus-visible { outl
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-vall .aad-vti { border-radius: 7px; background: var(--aad-hover); box-shadow: inset 0 0 0 1px var(--aad-line); }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-vall-i { width: 16px; height: 16px; }
 
+/* Settings gear in the Apps column (wizard-ux issue 2897): wears Add an app's row look, right beneath it. */
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-vset {
+  display: flex; align-items: center; gap: 10px; width: 100%; height: 36px; margin: 0; padding: 0 6px 0 8px; border: 0; border-radius: 10px; box-sizing: border-box; cursor: pointer;
+  color: var(--aad-ink); background: none; text-align: left; transition: background 120ms ease;
+}
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-vset:hover { background: var(--aad-hover); }
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-vset:focus-visible { outline: 2px solid var(--wz-accent, var(--aad-ink)); outline-offset: -2px; }
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-vset .aad-vti { border-radius: 7px; background: var(--aad-hover); box-shadow: inset 0 0 0 1px var(--aad-line); }
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-vset-i { width: 16px; height: 16px; }
+
 /* round 16 item 5 (Miguel: pale pastel tiles, faint glyphs on the light skins): the phone's round 10 fix on the desktop.
  * On a light skin a sigil tile is the app's own colour at full strength with a white glyph (crisp, an iPhone icon), in
  * the right column (open and folded), the panel's header and the search; dark skins unchanged; a picture logo as is. */
@@ -1061,6 +1071,7 @@ html[data-shell="desktop"][data-layout="ai-apps"] :is(.aad-vtn-bar, .aad-vtorb, 
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-tabs="bar"] .aad-vt { flex-direction: row; align-items: center; justify-content: center; gap: 2px; padding: 0 8px; box-shadow: 0 -1px 0 var(--aad-line); }
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-tabs="bar"] :is(.aad-vone, .aad-vtl, .aad-vtf) { display: contents; }
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-tabs="bar"] :is(.aad-vth, .aad-tidy, .aad-tidyx, .aad-vtsep, .aad-vtnone, .aad-vtdrop, .aad-grip[data-grip="tabs"]) { display: none !important; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-tabs="bar"] .aad-vset { display: none !important; }
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-tabs="bar"] .aad-vall > .aad-vtn:not(.aad-vtn-bar) { display: none !important; }
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-tabs="bar"] .aad-vtx { display: none !important; }
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-tabs="bar"] :is(.aad-vchats, .aad-vtab, .aad-vall, .aad-vtfill) {

@@ -192,7 +192,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Notifications like a Mac**: macOS cards top right; iOS banners.
 - **Quiet app updates**: No inbox item for app updates that worked.
 - **Sent's running count**: Running chats.
-- **Settings gear in the Apps column**: Gear.
 - **Voice calls in apps**: Live voice calls in apps.
 - **Wizard switcher always at top left**: Phone.
 - **Working chats in Inbox**: At its bottom.
@@ -213,6 +212,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Apps column follows the split**: Apps in split. Where: Settings › Appearance › Desktop.
 
 No longer switches (owners and old chats may still name them):
+- **Rail Settings gear**: on for all.
 - **Long-task done note**: on for all.
 - **Resources looks like the folder menu**: on for all.
 - **Messages tile opens the app's filters**: on for all.
