@@ -124,10 +124,18 @@
   C.deeplink = {
     parse, isOwn, pageOf,
     // Normal Store window creation/reuse stays with each shell. Deliver without reloading its previous view.
+    // store.js awaits WosAppSetup.ready before it sets window.__store, so the frame's own 'load' event can fire
+    // first (wizard-ux#2715: about 1 in 3 taps opened the Store home with the link silently dropped); poll for
+    // __store too, so a late-ready Store still gets the link once it appears.
     installInFrame(frame, query) {
       if(!frame) return false;
-      const send=()=>frame.contentWindow?.__store?.openInstallLink(query);
-      if(frame.contentWindow?.__store) send(); else frame.addEventListener('load',send,{once:true});
+      let done=false;
+      const send=()=>{ if(done) return true; const s=frame.contentWindow?.__store; if(!s) return false; done=true; s.openInstallLink(query); return true; };
+      if(send()) return true;
+      const start=Date.now();
+      const poll=()=>{ if(send() || Date.now()-start>10000) return; setTimeout(poll,50); };
+      frame.addEventListener('load',send,{once:true});
+      poll();
       return true;
     },
     handle(h) { H = h; },
