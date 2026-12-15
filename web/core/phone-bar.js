@@ -370,12 +370,15 @@
    * second of a pair. */
   const DBL_MS = 450;
   const tapTime = e => Number(e && e.timeStamp) || (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  // `triple()` on a click (wizard-ux issue 2994, AI chats -> New chat): true once for a tap that came within the window
+  // of a pair's second tap; it ends the run, so the next tap starts afresh. Callers that never ask keep the pairs above.
   function doubleTap(ms = DBL_MS) {
-    let at = -1e9, gap = 1e9, pair = false;
+    let at = -1e9, gap = 1e9, pair = false, pairAt = null, third = false;
     const near = () => gap >= 0 && gap < ms;
     return {
-      down(e) { const t = tapTime(e); gap = pair ? 1e9 : t - at; at = t; pair = false; return near(); },
-      double() { if (pair || !near()) return false; pair = true; return true; },
+      down(e) { const t = tapTime(e); third = pair && pairAt !== null && t - pairAt >= 0 && t - pairAt < ms; gap = pair ? 1e9 : t - at; at = t; pair = false; pairAt = null; return near(); },
+      double() { if (pair || !near()) return false; pair = true; pairAt = at; return true; },
+      triple() { if (!third) return false; third = false; at = -1e9; gap = 1e9; return true; },
     };
   }
   window.WizCore.phoneBar = Object.freeze({ SLOT_KEY, pinned, defaultSlot, slotId, slotApp, sigil, appIcon, orbIcon, orbOf, orbShape, navMask, tiles, html, put, desktop, point, thumb, order, doubleTap, DBL_MS });
