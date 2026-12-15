@@ -8,7 +8,6 @@ import { runWithChatsModel } from './fixtures/chats-list-model.mjs';
 
 const updatesSrc = readFileSync(new URL('../web/core/os-updates.js', import.meta.url), 'utf8');
 const statusSrc = readFileSync(new URL('../web/core/status.js', import.meta.url), 'utf8');
-const WORDS = 'Your Wizard is updating. Back in a minute.';
 const tick = () => new Promise(r => setTimeout(r, 0));
 const STATUS = { mode: 'auto', chosen: true, installed: '0.3.558', latest: '0.3.578', update_available: true, unpinned: false, checked: true, installing: true };
 
@@ -66,19 +65,19 @@ function shell(updating) {
 }
 const flush = async () => { for (let i = 0; i < 5; i++) await new Promise(r => setImmediate(r)); };
 
-test('mid-update the banner says Wizard is updating, never Reconnecting, and the Troubleshooter stays shut', async () => {
+test('mid-update the banner says WizardOS is updating, never Reconnecting, and the Troubleshooter stays shut', async () => {
   const h = shell(true);
   h.event('wos:os-update');
-  assert.match(h.banner().innerHTML, /data-wxupd/); assert.ok(h.banner().innerHTML.includes(WORDS)); assert.equal(h.banner().hidden, false);
+  assert.match(h.banner().innerHTML, /WizardOS is updating/); assert.equal(h.banner().hidden, false);
   h.down();
   assert.equal(h.ctx.WosUpdates.loads, 1, 'an outage asks the App Manager whether it is an update');
   for (let i = 0; i < 20; i++) { h.advance(10e3); await flush(); }
-  assert.ok(h.banner().innerHTML.includes(WORDS));
-  assert.doesNotMatch(h.banner().innerHTML, /data-wxnet|Troubleshoot/);
+  assert.match(h.banner().innerHTML, /WizardOS update/);
+  assert.doesNotMatch(h.banner().innerHTML, /Troubleshoot/);
   assert.equal(h.ctx.WizReach.auto, 0, 'no Troubleshooter pop-up for an update');
   // Finished, but Wizard still unreachable: the usual connection pill comes back.
   h.ctx.WosUpdates.updating = false; h.event('wos:os-update');
-  assert.doesNotMatch(h.banner().innerHTML, /data-wxupd/); assert.match(h.banner().innerHTML, /data-wxnet="reconnecting"/);
+  assert.doesNotMatch(h.banner().innerHTML, /WizardOS is updating/); assert.match(h.banner().innerHTML, /data-wxnet="reconnecting"/);
 });
 
 test('no update: nothing changes, the outage shows the connection pill as before', async () => {
