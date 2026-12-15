@@ -384,10 +384,6 @@
       "help": "Files update bugs.",
       "where": "Settings › About & updates › Updates › Tell the team about failed updates"
     },
-    "wizard/quiet-app-updates": {
-      "help": "No inbox item for good updates.",
-      "where": "Settings › Try new features › Quiet app updates"
-    },
     "wizard/unified-inbox": {
       "help": "Alerts as threads.",
       "where": "Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone)"
@@ -644,6 +640,7 @@
   },
   "retired": {
     "Menu hint on the Messages tile": "dropped: James's no; the tile is plain again.",
+    "Quiet app updates": "on for all.",
     "Best for lines in the model menu": "on for all.",
     "Working clock in chats": "on for all.",
     "Wizard switcher always at top left": "on for all.",

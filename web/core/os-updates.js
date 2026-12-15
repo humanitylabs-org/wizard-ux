@@ -223,13 +223,11 @@
       if (document.hidden) pollApps(); else void loadApps(true);
     }, 5000);
   }
-  // Recently updated (wizard-app-manager#1618, switch wizard/quiet-app-updates): with it on, successful app updates no
-  // longer reach the Notifications inbox, so they are listed here from the App Manager's `history` (newest first, last
-  // 30 days). Off, or an App Manager without the history: nothing is shown.
-  const QUIET = 'wizard/quiet-app-updates';
-  function quietOn() { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(QUIET); } catch (_) { return false; } }
+  // Recently updated (wizard-app-manager#1618): successful app updates no longer reach the Notifications inbox, so
+  // they are listed here from the App Manager's `history` (newest first, last 30 days). An App Manager without the
+  // history: nothing is shown.
   function recentHtml() {
-    if (!quietOn() || !Array.isArray(au?.history)) return '';
+    if (!Array.isArray(au?.history)) return '';
     const rows = au.history.filter(e => e && typeof e.id === 'string' && Number.isInteger(e.at) && e.at > 0).slice(0, 10).map(e => {
       const when = new Date(e.at * 1000).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
       const what = e.moved ? 'Moved to its new release' : typeof e.version === 'string' && e.version ? `Updated to ${e.version}` : 'Updated';

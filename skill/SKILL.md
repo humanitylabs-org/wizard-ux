@@ -182,7 +182,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Clear restarts**: Restart reasons.
 - **Ignored offers stop asking**: Ignored offers lapse.
 - **Notifications like a Mac**: Mac-style cards.
-- **Quiet app updates**: No inbox item for good updates.
 - **Sent's running count**: Running chats.
 - **Voice calls in apps**: Voice calls.
 - **Working chats in Inbox**: At its bottom.
@@ -203,6 +202,7 @@ Switches that are ordinary settings or views, not tester switches:
 
 No longer switches (owners and old chats may still name them):
 - **Menu hint on the Messages tile**: dropped: James's no; the tile is plain again.
+- **Quiet app updates**: on for all.
 - **Best for lines in the model menu**: on for all.
 - **Working clock in chats**: on for all.
 - **Wizard switcher always at top left**: on for all.
