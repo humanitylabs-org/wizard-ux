@@ -1353,6 +1353,8 @@ html[data-shell="desktop"][data-layout="ai-apps"][data-aad-tabs="bar"][data-aad-
 html[data-shell="desktop"][data-layout="ai-apps"] .pb-layer { position: fixed; inset: 0; z-index: 60; pointer-events: none; }
 html[data-shell="desktop"][data-layout="ai-apps"] .pb-layer > :not([hidden]) { pointer-events: auto; }
 html[data-shell="desktop"][data-layout="ai-apps"] .pb-layer .ap-panel { right: var(--pb-right, 6px); width: min(320px, calc(100% - 12px)); }
+/* (the AI chats menu, wizard-ux issue 2957: the phone's, left with the bar's first tile, core/phone-bar.js --pb-left) */
+html[data-shell="desktop"][data-layout="ai-apps"] .pb-layer #chatsSwitch.cs-ap { left: var(--pb-left, 6px); right: auto; }
 html[data-shell="desktop"][data-layout="ai-apps"] .pb-layer .ap-panel button { cursor: pointer; }
 html[data-shell="desktop"][data-layout="ai-apps"] .pb-layer .ap-panel :is(button.ap-open:hover, .ap-ib:hover, .ap-tb:hover, .ap-add:hover) { background: var(--ap-hover); }
 /* (the dimmed backdrop stops at the bar, as the phone's dock stays above it: the tiles still toggle their menus) */

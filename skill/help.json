@@ -405,10 +405,6 @@
       "help": "Voice calls.",
       "where": "Settings › Try new features › Voice calls in apps"
     },
-    "wizard/always-wizard-switcher": {
-      "help": "Phone.",
-      "where": "Settings › Try new features › Wizard switcher always at top left"
-    },
     "wizard/private-first-setup": {
       "help": "New installs start private with Tinfoil.",
       "where": "Settings › AI › Setup"
@@ -660,6 +656,7 @@
   },
   "retired": {
     "Working clock in chats": "on for all.",
+    "Wizard switcher always at top left": "on for all.",
     "Feedback step in the first chat": "on for all.",
     "First-time tips": "on for all.",
     "Reply link card at the top": "on for all.",
