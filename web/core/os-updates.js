@@ -27,7 +27,9 @@
  *                              goes ahead anyway, from the wait Hermes announced; null when the App Manager can't tell;
  *                              App Managers from before this never send them),
  *                              follows_main ({ref, at} or null: on an unpinned box, whatever keeps it on main reported
- *                              in recently; older App Managers never send it, wizard-ux#2296)}
+ *                              in recently; older App Managers never send it, wizard-ux#2296),
+ *                              started_at (epoch seconds the running install began, null otherwise; the shell's
+ *                              update clock in core/status.js counts from it; older App Managers never send it)}
  *   An unpinned box shows no Automatic / Ask me, channel or Check for updates: the App Manager never moves it.
  *   POST {"mode":"auto"|"ask"} the owner's choice (kept across installer reruns)
  *   POST {"channel":"stable"|"latest"} release channel (DECISIONS #75): stable = "For everyone" (default),
@@ -853,7 +855,9 @@
     if (k && k !== store.get() && typeof setInterval === 'function') { popTimer = setInterval(popup, 1000); popTimer?.unref?.(); }
   }
   window.WosUpdates = { html, act, load, card, cardHtml, hermesCard, popup, popKey, ownsReload, homeInView, appRows, loadApps, post, changed, apply, applied,
-    get state() { return st; }, get issue() { return issue; }, get updating() { return updating(); }, set state(d) { if (valid(d)) { st = d; at = okAt = Date.now(); } } };
+    get state() { return st; }, get issue() { return issue; }, get updating() { return updating(); },
+    // Answered (or failed) at least once since this page loaded: until then `updating` is unknown (core/status.js).
+    get read() { return at > 0 || !!st; }, set state(d) { if (valid(d)) { st = d; at = okAt = Date.now(); } } };
   // Turning a switch on or off repaints Settings (wizard/os-update-waits and the other update switches).
   try { window.addEventListener?.('wos:tweak-choice', () => changed()); } catch (_) {}
   // The switches are applied after the first status read: look at Home again then (Hermes behind, wizard-os#1485).

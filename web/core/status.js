@@ -27,7 +27,8 @@
   const RN_ID = 'wizard/restart-notice', RN_KEY = 'wos.restart-notice.v1';
   const RN_OFFER_MS = 3 * 60e3, RN_LATE_MS = 2 * 60e3, RN_BACK_MS = 8000, RN_CHAT_MS = 3 * 60e3, RN_KEEP_MS = 30 * 60e3;
   const rnOn = () => { try { return String(document.documentElement?.dataset?.tweaks || '').split(/\s+/).includes(RN_ID); } catch (_) { return false; } };
-  let rn = null, rnBack = '', rnBackT = 0, rnDone = '', rnInChat = false;
+  let rn = null, rnBack = '', rnBackT = 0, rnDone = '', rnInChat = false, rnMiss = false;
+  const rnBoot = Date.now();
   let rnLoaded = false;
   function rnLoad() {
     if (rn || rnLoaded || !rnOn()) return;
@@ -52,8 +53,10 @@
     rnDone = rn.at; rn = null; rnSave(); rnWatch(false);
     if (!done.down && took < 5000) return; // a restart nobody could notice needs no line
     // Mid-sentence: "system update", but names keep their capitals ("Hermes update", "WizardOS update").
+    // A WizardOS update the agent stayed up through is not a restart (issue 2956).
     const why = done.reason ? (/^(System|App|Apps|Update|Security|Kernel|Planned|Scheduled)\b/.test(done.reason) ? done.reason.charAt(0).toLowerCase() + done.reason.slice(1) : done.reason) + ', ' : '';
-    const line = `Back after a restart (${why}${Math.max(1, Math.round(took / 60e3))} min)`;
+    const mins = Math.max(1, Math.round(took / 60e3));
+    const line = rnIsUpdate(done) && !done.down ? `WizardOS updated (${mins} min)` : `Back after a restart (${why}${mins} min)`;
     // One short line in the open chat (where the message box is), kept for a couple of minutes so it is still there
     // when the phone is picked up again; only when no chat or dock can show it, the top pill says it for a moment.
     rnInChat = false;
@@ -63,24 +66,39 @@
   }
   function rnHealth(n) {
     if (!rnOn()) return;
+    rnMiss = false;
     if (n && typeof n === 'object' && typeof n.at === 'string') rnSet(n.at, String(n.what || 'system'), typeof n.reason === 'string' ? n.reason.slice(0, 80) : '', n.expect_s);
     // The box answers with no notice: the restart is over. An update's own notice ends when the update does, also
-    // when this page was reloaded during it and never saw the update end.
-    else { rnLoad(); if (rn && (!rnIsUpdate(rn) || !osUpdating())) rnFinish(); }
+    // when this page was reloaded during it and never saw the update end. Right after a reload the updates status is
+    // not read yet (WosUpdates.updating is false until then): the update is still on, or its clock would restart at
+    // 0:00 on every reload (issue 2956).
+    else { rnLoad(); if (rn && (!rnIsUpdate(rn) || (osKnown() && !osUpdating()))) rnFinish(); }
   }
   // Each WizardOS update gets its own identity, so a second update in the same session is told too.
   const rnIsUpdate = n => String(n?.at || '').startsWith('os-update:');
+  // The App Manager's update status (core/os-updates.js): read once since this page loaded (an older os-updates.js
+  // without `read`, or none at all after a minute, counts as read), when the running install started (`started_at`,
+  // epoch seconds; older App Managers never send it) and whether it only swaps the interface image (`quick`).
+  const osKnown = () => { try { const U = window.WosUpdates; return U ? U.read !== false : Date.now() - rnBoot > 60e3; } catch (_) { return true; } };
+  const osStart = () => { try { const t = Number(window.WosUpdates?.state?.started_at) * 1000; return Number.isFinite(t) && t > 0 ? Math.min(t, Date.now()) : 0; } catch (_) { return 0; } };
+  // About how long: a quick update ~2 min, the full installer ~6 min (oscar-main, 15 Dec: 7 min; issue 2956).
+  const osExpect = () => { try { return window.WosUpdates?.state?.quick === true ? 120 : 360; } catch (_) { return 360; } };
   function rnOsUpdate() {
     if (!rnOn()) return;
     rnLoad();
-    if (osUpdating()) rnSet(rn ? rn.at : `os-update:${Date.now()}`, rn ? rn.what : 'wizardos', rn ? rn.reason : 'WizardOS update', rn ? rn.expect : 120);
-    else if (rnIsUpdate(rn)) rnFinish();
+    if (osUpdating()) {
+      const start = osStart();
+      rnSet(rn ? rn.at : `os-update:${start || Date.now()}`, rn ? rn.what : 'wizardos', rn ? rn.reason : 'WizardOS update', osExpect());
+      // The update's own start and length, also for a notice kept from before a reload or one this page started.
+      if (rnIsUpdate(rn)) { rn.expect = osExpect(); if (start) rn.since = start; rnSave(); }
+    }
+    else if (rnIsUpdate(rn) && osKnown()) rnFinish();
   }
   // While a restart is known, core/reach.js reads the box's health every 5 s (its restart cadence) instead of every
   // 30 s: an answer without the notice means it is back, also when no read of the shell failed in between (a Hermes
   // restart, a quiet phone screen); a read that fails means the box is gone.
   const rnWatch = on => { try { window.WizReach?.watchNotice?.(on); } catch (_) {} };
-  addEventListener('wos:health-miss', () => { if (rnOn() && rn && !rn.down) { rn.down = true; rnSave(); } });
+  addEventListener('wos:health-miss', () => { rnMiss = true; if (rnOn() && rn) { if (!rn.down) { rn.down = true; rnSave(); } render(); } });
   const rnClock = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   const rnLate = () => !!rn && Date.now() - rn.since > rn.expect * 1000 + RN_LATE_MS;
   const rnHhmm = t => { try { return new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); } catch (_) { return ''; } };
@@ -303,9 +321,10 @@
   const resSig = () => { const r = resource(); return r ? `${r.id}:${r.detail}` : ''; };
 
   /* ---------- render ---------- */
-  let lastHtml = '';
+  let lastHtml = '', lastSub = '';
   function render() {
     const parts = [];
+    let rnSub = '';
     // This is connection feedback, not a second outbox. A saved message may wait on
     // upload, device storage or admission while chat reads work. Chats keeps its
     // delivery card and Retry; only failed connection evidence raises this banner.
@@ -318,9 +337,11 @@
       if (net === 'offline' || net === 'reconnecting') autoTroubleshoot();
       rnWatch(true);
       const late = rnLate(), took = Date.now() - rn.since;
-      // Two lines, so a phone shows all of it: who and why, then how long.
-      const head = [`${agent()} is restarting`, rn.reason].filter(Boolean).join(' · ');
-      const sub = `${late ? 'Taking longer than usual' : `Usually back in about ${Math.max(1, Math.round(rn.expect / 60))} min`} · ${rnClock(took)}`;
+      // Two lines, so a phone shows all of it: who and why, then how long. A WizardOS update while the agent still
+      // answers is WizardOS updating, not the agent restarting (issue 2956).
+      const upd = rnIsUpdate(rn) && !rnMiss && net !== 'offline' && net !== 'reconnecting';
+      const head = upd ? 'WizardOS is updating' : [`${agent()} is restarting`, rn.reason].filter(Boolean).join(' · ');
+      const sub = rnSub = `${late ? 'Taking longer than usual' : `Usually ${upd ? 'done' : 'back'} in about ${Math.max(1, Math.round(rn.expect / 60))} min`} · ${rnClock(took)}`;
       parts.push(`<div class="wx-banner net reconnecting rn" role="status" aria-label="${esc(head + ' · ' + sub)}" data-wxnet="restarting"><span class="wx-row"><span class="wx-spin" aria-hidden="true"></span><span class="wx-s" data-wxrn>${esc(head)}</span>${late ? '<span class="wx-actions"><button type="button" data-wxtroubleshoot aria-label="Open the Troubleshooter">Troubleshoot</button></span>' : ''}</span><span class="wx-rn-sub">${esc(sub)}</span></div>`);
     }
     else if (updating) parts.push(`<div class="wx-banner upd" role="status" data-wxupd><span class="wx-spin" aria-hidden="true"></span><span class="wx-m">${esc(UPDATING)}</span></div>`);
@@ -362,7 +383,18 @@
     }
     const html = parts.join('');
     if (html === lastHtml && document.getElementById('wxBanners')) return;
-    lastHtml = html;
+    // Only the restart clock moved (every second): change its words in place, so the pill doesn't replay its
+    // entrance animation and its spinner every tick (issue 2956).
+    const cur = document.getElementById('wxBanners')?.querySelector?.('[data-wxnet="restarting"]');
+    if (cur && rnSub && lastSub && rnSub !== lastSub && html.split(esc(rnSub)).join('\u0000') === lastHtml.split(esc(lastSub)).join('\u0000')) {
+      const subEl = cur.querySelector?.('.wx-rn-sub');
+      if (subEl) {
+        subEl.textContent = rnSub;
+        cur.setAttribute('aria-label', String(cur.getAttribute('aria-label') || '').split(lastSub).join(rnSub));
+        lastHtml = html; lastSub = rnSub; return;
+      }
+    }
+    lastHtml = html; lastSub = rnSub;
     const el = box(); el.innerHTML = html; el.hidden = !html; unfold();
     // The unfolded diagnosis floats over the screen; only the one-line pill makes room.
     document.documentElement.style?.setProperty('--wx-banner-height', `${Math.ceil((el.getBoundingClientRect?.().height || 28) - (el.querySelector?.('.wx-banner.net.open .wx-m')?.getBoundingClientRect?.().height || 0)) + 10}px`);

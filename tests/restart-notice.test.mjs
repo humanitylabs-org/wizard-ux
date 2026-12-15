@@ -127,17 +127,83 @@ test('switch on: a restart the box stays up for (Hermes) ends when the box drops
   assert.match(h.text(), /Back after a restart \(Hermes update, 1 min\)/);
 });
 
-test('switch on: a WizardOS update reads as a restart too', () => {
+test('switch on: a WizardOS update is told as WizardOS updating while the agent answers (issue 2956)', () => {
   const h = setup();
   h.ctx.WosUpdates = { updating: true };
   h.event('wos:os-update');
-  assert.match(h.text(), /Oscar is restarting · WizardOS updateUsually back in about 2 min/);
+  assert.match(h.text(), /^WizardOS is updatingUsually done in about 6 min · 0:00$/);
   h.notice(null);
-  assert.match(h.text(), /Oscar is restarting · WizardOS update/, 'a health read without a notice does not end an update');
+  assert.match(h.text(), /WizardOS is updating/, 'a health read without a notice does not end an update');
+  // The agent's health read fails during the update: now it is the agent restarting.
+  h.event('wos:health-miss');
+  assert.match(h.text(), /Oscar is restarting · WizardOS updateUsually back in about 6 min/);
+  h.notice(null);
+  assert.match(h.text(), /^WizardOS is updating/, 'answering again');
   h.advance(70e3);
   h.ctx.WosUpdates = { updating: false };
   h.event('wos:os-update');
-  assert.match(h.text(), /Back after a restart \(WizardOS update, 1 min\)/);
+  assert.match(h.text(), /Back after a restart \(WizardOS update, 1 min\)/, 'the agent was gone for part of it');
+});
+
+test('switch on: an update the agent stayed up through ends as "WizardOS updated"; a quick one says about 2 min', () => {
+  const h = setup();
+  h.ctx.WosUpdates = { updating: true, read: true, state: { installing: true, quick: true } };
+  h.event('wos:os-update');
+  assert.match(h.text(), /^WizardOS is updatingUsually done in about 2 min · 0:00$/);
+  h.advance(70e3);
+  h.ctx.WosUpdates = { updating: false, read: true, state: { installing: false } };
+  h.event('wos:os-update');
+  assert.match(h.text(), /^✓WizardOS updated \(1 min\)$/);
+});
+
+test('switch on: the clock counts from the App Manager\'s started_at, on every device (issue 2956)', () => {
+  const clockAt = Date.UTC(2026, 11, 15, 6, 8, 0), started = Date.UTC(2026, 11, 15, 6, 5, 48) / 1000;
+  const h = setup({ clockAt });
+  h.ctx.WosUpdates = { updating: true, read: true, state: { installing: true, quick: false, started_at: started } };
+  h.event('wos:os-update');
+  assert.match(h.text(), /WizardOS is updatingUsually done in about 6 min · 2:12$/);
+  // Another device with nothing stored opens a minute later: the same clock.
+  const b = setup({ clockAt: clockAt + 60e3 });
+  b.ctx.WosUpdates = { updating: true, read: true, state: { installing: true, started_at: started } };
+  b.event('wos:os-update');
+  assert.match(b.text(), /· 3:12$/);
+  // A notice kept from before the App Manager said when it started moves to that start.
+  const store = new Map();
+  const c = setup({ store, clockAt });
+  c.ctx.WosUpdates = { updating: true, read: true, state: { installing: true } };
+  c.event('wos:os-update');
+  assert.match(c.text(), /· 0:00$/);
+  c.ctx.WosUpdates = { updating: false, read: false };
+  const d = setup({ store, clockAt: clockAt + 5e3 });
+  d.ctx.WosUpdates = { updating: true, read: true, state: { installing: true, started_at: started } };
+  d.event('wos:os-update');
+  assert.match(d.text(), /· 2:17$/);
+});
+
+test('switch on: a reload during an update keeps its clock when the health read beats the first updates read (issue 2956)', () => {
+  const store = new Map(), clockAt = Date.UTC(2026, 11, 15, 6, 6, 0);
+  const a = setup({ store, clockAt });
+  a.ctx.WosUpdates = { updating: true, read: true, state: { installing: true } };
+  a.event('wos:os-update'); a.advance(40e3);
+  assert.match(a.text(), /· 0:40$/);
+  const since = JSON.parse(store.get('wos.restart-notice.v1')).since;
+  // The page reloads: os-updates.js has not read the App Manager yet, and /wizard/health answers with no notice.
+  const r = setup({ store, clockAt: clockAt + 45e3 });
+  r.ctx.WosUpdates = { updating: false, read: false };
+  r.notice(null);
+  assert.match(r.text(), /^WizardOS is updatingUsually done in about 6 min · 0:45$/, 'not ended before the updates status is known');
+  assert.doesNotMatch(r.text(), /Back after a restart|WizardOS updated/);
+  r.advance(3e3);
+  r.ctx.WosUpdates = { updating: true, read: true, state: { installing: true } };
+  r.event('wos:os-update');
+  assert.match(r.text(), /· 0:48$/, 'the clock goes on from where it was');
+  assert.equal(JSON.parse(store.get('wos.restart-notice.v1')).since, since);
+  // With no os-updates.js at all, the stored update ends on a health read only after a minute.
+  const s = setup({ store, clockAt: clockAt + 50e3 });
+  s.notice(null);
+  assert.match(s.text(), /WizardOS is updating/);
+  s.advance(61e3); s.notice(null);
+  assert.match(s.text(), /WizardOS updated/);
 });
 
 test('switch off: a notice changes nothing, stores nothing, and the drop reads as before', async () => {
@@ -157,16 +223,16 @@ test('switch on: every WizardOS update is told, and one that ended during a relo
   h.ctx.WosUpdates = { updating: true };
   h.event('wos:os-update'); h.advance(70e3);
   h.ctx.WosUpdates = { updating: false }; h.event('wos:os-update');
-  assert.match(h.text(), /Back after a restart \(WizardOS update, 1 min\)/);
+  assert.match(h.text(), /WizardOS updated \(1 min\)/);
   h.advance(9000);
   h.ctx.WosUpdates = { updating: true }; h.event('wos:os-update');
-  assert.match(h.text(), /Oscar is restarting · WizardOS update/, 'a second update in the same session');
+  assert.match(h.text(), /WizardOS is updating/, 'a second update in the same session');
   // The page reloads mid-update; the update ends while it loads, so no update event reaches it.
   const r = setup({ store, clockAt: Date.UTC(2026, 11, 15, 9, 25, 0) });
-  r.ctx.WosUpdates = { updating: false };
-  assert.match(r.text(), /Oscar is restarting · WizardOS update/);
+  r.ctx.WosUpdates = { updating: false, read: true };
+  assert.match(r.text(), /WizardOS is updating/);
   r.notice(null);
-  assert.match(r.text(), /Back after a restart \(WizardOS update/);
+  assert.match(r.text(), /WizardOS updated/);
   assert.equal(store.has('wos.restart-notice.v1'), false);
 });
 
