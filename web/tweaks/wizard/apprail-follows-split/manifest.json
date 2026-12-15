@@ -3,6 +3,7 @@
   "name": "Apps column follows the split",
   "version": "1.0.0",
   "author": "wizard",
+  "reason": "preference",
   "apiVersion": 1,
   "capabilities": [
     "layout"

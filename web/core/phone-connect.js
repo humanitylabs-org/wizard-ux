@@ -11,7 +11,8 @@
  *
  * Usage:  const pc = WizPhoneConnect.create({ api, open, layout, active, onChange }); pc.attach(element)
  *   api(action)        action is 'status' | 'start' | 'reset'; resolves { kind: 'ok'|'denied'|'missing'|'neterr', data }.
- *                      WizPhoneConnect.serviceApi() talks to /wizard/v1/setup/phone directly (same origin).
+ *                      WizPhoneConnect.serviceApi() talks to /wizard/v1/setup/phone directly (same origin);
+ *                      the default, WizPhoneConnect.boxApi(), adds the Mac setup page's fallback (ux#2979).
  *   open(url, kind)    opens a Tailscale page outside Wizard; resolves true/false when the host knows, else null.
  *                      Default: an ordinary target=_blank anchor (the shell's frame guard hands it to the browser).
  *   layout             'desktop' shows QR codes; 'phone' shows the address to open instead.
@@ -100,6 +101,29 @@
       } catch (e) { return { kind: 'neterr' }; } finally { clearTimeout(timer); }
     };
   }
+  // A Mac Wizard's guest has no private-access helper, so before its Tailscale sign-in the Agent Service answers
+  // Phone Setup 'unavailable' (it only answers 'serving' once `wam links` published the shell). The Mac's setup page
+  // drives the guest's own Tailscale (off -> signin -> https -> serving, the same view) and the Mac window's door
+  // relays it here (try-wizard local-proxy.conf).
+  const MAC_SETUP_PHONE = '/wizard/mac-setup/phone';
+  /** This box's Phone Setup: the Agent Service's (at `base`), and the Mac setup page's when the Service can't start it
+   * on this box. Once the Mac one answered with a real step it is used for status and start (it relays the Service's
+   * own answer once that has one); reset is always the Service's. Every place that connects a phone uses this. */
+  function boxApi(base) {
+    const service = serviceApi(base), mac = serviceApi(MAC_SETUP_PHONE);
+    const usable = r => r && r.kind === 'ok' && !!norm(r.data) && r.data.step !== 'unavailable';
+    let useMac = false;
+    return async action => {
+      if (action === 'reset') return service(action);
+      if (useMac) { const r = await mac(action); if (r.kind !== 'missing') return r; useMac = false; }
+      const r = await service(action);
+      const cannot = r.kind === 'missing' || (r.kind === 'ok' && r.data?.step === 'unavailable');
+      if (!cannot) return r;
+      const m = await mac(action === 'start' ? 'start' : 'status');
+      if (usable(m)) { useMac = true; return m; }
+      return r;
+    };
+  }
   /** Draws `box`'s data-qr into its canvas, `size` CSS px wide, in whole device pixels per module (crisp edges). */
   function drawQr(box, size = 136) {
     const c = box.querySelector('canvas'); if (!c || typeof window.qrcode !== 'function' || !box.dataset.qr || box.dataset.drawn === box.dataset.qr) return false;
@@ -129,7 +153,7 @@
   }
 
   function create(options = {}) {
-    const o = { api: serviceApi(), open: openAnchor, layout: 'desktop', active: () => true, onChange() {}, offline: () => false, ...options };
+    const o = { api: boxApi(), open: openAnchor, layout: 'desktop', active: () => true, onChange() {}, offline: () => false, ...options };
     const S = { status: 'loading', view: null, banner: false, starting: false, startUntil: 0, opErr: '', opened: {}, openFailed: false, again: false, busy: false };
     let el = null, timer = 0, seq = 0, lastHtml = '', at = 0, inflight = false;
 
@@ -271,8 +295,8 @@
       const v = S.view;
       if (S.status === 'denied') return note('Only Wizard’s owner can connect a device.');
       if (S.status === 'missing' || v?.step === 'unavailable') {
-        if (o.brief) return `<div class="pc-wall">${note('Not on this Wizard yet. An update brings it.')}</div>`;
-        return `<div class="pc-wall">${note('Device access isn’t available on this Wizard yet. It comes with a Wizard update; there’s nothing you need to do now.')}</div>`;
+        if (o.brief) return `<div class="pc-wall">${note('Phone access can’t be set up here.')}</div>`;
+        return `<div class="pc-wall">${note('Phone access can’t be set up on this Wizard.')}</div>`;
       }
       if (!v) return S.status === 'neterr' ? note('Can’t check right now.') + `<div class="pc-act">${btn('retry', 'Try again', 'secondary')}</div>` : spin('Checking…');
       // The last answer is too old to show as current (e.g. "connected" on a device that was just removed).
@@ -388,5 +412,5 @@
     return api;
   }
 
-  window.WizPhoneConnect = { create, serviceApi, norm, connectPayload, tailscaleLink, drawQr, loadQr, version: 1 };
+  window.WizPhoneConnect = { create, serviceApi, boxApi, norm, connectPayload, tailscaleLink, drawQr, loadQr, version: 1 };
 })();

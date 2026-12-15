@@ -87,7 +87,7 @@
    * the page is visible. */
   let inView = false;
   const PC = window.WizPhoneConnect.create({
-    api: window.WizPhoneConnect.serviceApi(API + '/phone'),
+    api: window.WizPhoneConnect.boxApi(API + '/phone'),   // falls back to the Mac setup page (ux#2979)
     layout: phoneLayout ? 'phone' : 'desktop',
     active: () => S.screen === 'phone' && inView,
     onChange: () => renderBar(),
