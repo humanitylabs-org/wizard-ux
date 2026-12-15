@@ -28,7 +28,7 @@ const cases = [
  ...['sheet open','wmenu on','toast on','desk-label on','timer','transcript','pk-card','dv-sheet','ch-pill','ch-sheet-b','ch-fcard','rv-card','ov open','nd-search','wx-banner','wx-fcard','dv-update','app-upd','wos-burst','home-pin-sheet','boom-card','ar-card','selmenu on','wz-home-popup','tr-copy','tr-skip'].map(cls => ({group:'phone',name:cls.split(' ')[0],cls})),
  // The long-task "Done" toast, a first-run tip and the phone banner (wizard-ux#2840). Every stylesheet's floating
  // rules are also checked statically by tools/check-floating-panels.cjs, so a pop-up missing here still cannot ship see-through.
- ...['wfr-cele','wfr-tip','pb-banner'].map(cls=>({group:'phone',name:cls,cls})),
+ ...['wfr-cele','pb-banner'].map(cls=>({group:'phone',name:cls,cls})),
  {group:'phone',name:'floating-timer',cls:'timer',wrap:'device'},
  {group:'phone',name:'corner-timer',cls:'timer',wrap:'device orb-corner'},
  {group:'phone',name:'paused-timer',cls:'timer',wrap:'device',attrs:'data-voice="paused"'},
