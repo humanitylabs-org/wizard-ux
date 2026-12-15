@@ -370,30 +370,30 @@
   },
   "switches": {
     "wizard/mac-style-notifications": {
-      "help": "macOS cards top right; iOS banners.",
+      "help": "Mac-style cards.",
       "where": "Settings › Try new features › Notifications like a Mac"
     },
     "miguel/send-and-go": {
       "where": "Settings › Appearance › Desktop"
     },
     "miguel/reply-summary": {
-      "help": "One-line answer first; tap for all.",
+      "help": "One-line answer first.",
       "where": "Settings › Chats & app screens › Replies"
     },
     "wizard/update-bug-reports": {
-      "help": "A failed update files a bug.",
+      "help": "Files update bugs.",
       "where": "Settings › About & updates › Updates › Tell the team about failed updates"
     },
     "wizard/quiet-app-updates": {
-      "help": "No inbox item for app updates that worked.",
+      "help": "No inbox item for good updates.",
       "where": "Settings › Try new features › Quiet app updates"
     },
     "wizard/unified-inbox": {
-      "help": "Alerts as yellow threads.",
+      "help": "Alerts as threads.",
       "where": "Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone)"
     },
     "miguel/ai-apps": {
-      "help": "Chats left, chat centre, apps right.",
+      "help": "Three columns.",
       "where": "desktop: Settings › Appearance › Shell view › AI apps (Desks is the other choice)",
       "when": "desktop only"
     },
@@ -402,7 +402,7 @@
       "where": "Settings › Try new features › Devices page in Settings"
     },
     "wizard/voice-call": {
-      "help": "Live voice calls in apps.",
+      "help": "Voice calls.",
       "where": "Settings › Try new features › Voice calls in apps"
     },
     "wizard/always-wizard-switcher": {
@@ -430,7 +430,7 @@
       "where": "Settings › Try new features › Menu hint on the Messages tile"
     },
     "wizard/onboarding-feedback": {
-      "help": "Feedback setup step.",
+      "help": "Feedback step.",
       "where": "Settings › Try new features › Feedback step in the first chat"
     },
     "wizard/model-guidance": {
@@ -472,6 +472,10 @@
     "wizard/apprail-follows-split": {
       "help": "Apps in split.",
       "where": "Settings › Appearance › Desktop"
+    },
+    "wizard/restart-notice": {
+      "help": "Restart reasons.",
+      "where": "Settings › Try new features › Clear restarts"
     }
   },
   "screenOrder": [

@@ -407,6 +407,8 @@
         if (!response.ok || !body) throw new Error('health ' + response.status);
         const h = body.restart;
         restartSet(h && h.holding === true ? restartPick(h) : null, 0);
+        // A restart the box announced (humanitylabs-org/wizard-os#1650): core/status.js keeps it while the box is gone.
+        try { if (typeof CustomEvent === 'function') window.dispatchEvent?.(new CustomEvent('wos:restart-notice', { detail: body.restart_notice || null })); } catch (_) {}
       } catch (_) {
         // Down right after a hold: the restart itself. Without a hold seen first, a failing read is the ordinary
         // connection story (failure() below), never a restart.

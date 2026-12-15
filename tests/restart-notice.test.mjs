@@ -1,0 +1,149 @@
+// humanitylabs-org/wizard-os#1650 (switch wizard/restart-notice): a restart the box announced reads as a restart, not
+// as "Reconnecting…": who, why, about how long and the time so far; an unplanned drop says since when and offers the
+// Troubleshooter only after a few minutes; once back, one line says so. With the switch off nothing changes.
+import { runWithChatsModel } from './fixtures/chats-list-model.mjs';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const source = readFileSync(new URL('../web/core/status.js', import.meta.url), 'utf8');
+const SWITCH = 'wizard/restart-notice';
+
+function setup({ on = true, store = new Map(), shellWindows = true, clockAt = Date.UTC(2026, 11, 15, 9, 20, 0) } = {}) {
+  const events = {}, timers = new Map(), nodes = new Map();
+  let tid = 0, clock = clockAt;
+  const element = () => ({ classList: { toggle() {} }, dataset: {}, handlers: {}, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, addEventListener(name, fn) { this.handlers[name] = fn; }, appendChild(el) { nodes.set(el.id, el); } });
+  const L = { ok: true, at: 1, error: '', sessions: [], listeners: [], refresh() {}, onChange(fn) { this.listeners.push(fn); }, emit() { this.listeners.forEach(fn => fn()); } };
+  const root = element(); if (on) root.dataset.tweaks = `wizard/other ${SWITCH}`;
+  const ctx = {
+    navigator: { onLine: true },
+    document: { hidden: false, body: element(), documentElement: root, getElementById(id) { return nodes.get(id); }, createElement: element, addEventListener(name, fn) { (events['doc:' + name] ||= []).push(fn); } },
+    getComputedStyle: () => ({ getPropertyValue: () => '' }),
+    localStorage: { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) },
+    addEventListener(name, fn) { (events[name] ||= []).push(fn); },
+    setTimeout(fn, ms = 0) { timers.set(++tid, { fn, at: clock + ms }); return tid; }, clearTimeout(id) { timers.delete(id); }, setInterval() {}, clearInterval() {},
+    fetch: async () => { throw new Error('unreachable'); }, console,
+    Date: class extends Date { constructor(...a) { super(...(a.length ? a : [clock])); } static now() { return clock; } },
+    WizConfig: { agent: () => 'Oscar' },
+  };
+  ctx.window = ctx; ctx.WizLive = L;
+  ctx.WizReach = { opened: 0, auto: 0, failure: () => ({ message: 'Checking the connection to Wizard.', short: 'Reconnecting…' }), open(o) { this.opened++; if (o?.auto) this.auto++; }, async checks() { return null; } };
+  if (shellWindows) ctx.WizOpenApp = () => true;
+  runWithChatsModel(source, ctx); ctx.WizCore.status.attach({});
+  const h = {
+    ctx, L, store,
+    html: () => nodes.get('wxBanners')?.innerHTML || '',
+    text: () => h.html().replace(/<[^>]*>/g, ''),
+    event(name, detail) { (events[name] || []).forEach(fn => fn({ detail })); },
+    notice(n) { h.event('wos:restart-notice', n); },
+    advance(ms) {
+      const end = clock + ms;
+      for (;;) {
+        const due = [...timers.entries()].filter(([, t]) => t.at <= end).sort((a, b) => a[1].at - b[1].at)[0];
+        if (!due) break;
+        timers.delete(due[0]); clock = Math.max(clock, due[1].at); due[1].fn();
+      }
+      clock = end; ctx.WizCore.status.refresh();
+    },
+    down() { L.ok = false; L.error = 'offline'; L.errorAt = clock; L.emit(); },
+    up() { L.ok = true; L.error = ''; L.at = clock; L.emit(); },
+  };
+  return h;
+}
+const flush = async () => { for (let i = 0; i < 5; i++) await new Promise(r => setImmediate(r)); };
+const NOTICE = { what: 'system', reason: 'System update', expect_s: 120, at: '2026-12-15T09:20:00.000Z' };
+
+test('switch on: a planned restart says who, why and about how long, counts the time, and says when it is back', async () => {
+  const h = setup();
+  h.notice(NOTICE);
+  // Shown at once, while the box still answers: nothing waits for the connection grace.
+  assert.match(h.text(), /Oscar is restarting · System update · usually back in about 2 min · 0:00/);
+  assert.match(h.html(), /data-wxnet="restarting"/);
+  assert.doesNotMatch(h.text(), /Reconnecting/);
+  assert.ok(h.store.get('wos.restart-notice.v1'), 'kept on this device for while the box is gone');
+  h.down();
+  h.advance(45e3);
+  assert.match(h.text(), /Oscar is restarting · System update · usually back in about 2 min · 0:45/);
+  h.advance(30e3); await flush();
+  assert.match(h.text(), /1:15$/);
+  assert.doesNotMatch(h.html(), /data-wxtroubleshoot/, 'no Troubleshoot while the restart is on time');
+  assert.equal(h.ctx.WizReach.auto, 0, 'the Troubleshooter does not pop up for a planned restart');
+  h.advance(45e3); h.up();
+  assert.match(h.text(), /^✓Back after a restart \(system update, 2 min\)$/);
+  assert.equal(h.store.has('wos.restart-notice.v1'), false);
+  h.advance(8100);
+  assert.equal(h.html(), '', 'the line goes by itself');
+  // A late health read of the same notice does not start it again.
+  h.notice(NOTICE);
+  assert.equal(h.html(), '');
+});
+
+test('switch on: a restart that runs long says so and offers the Troubleshooter', async () => {
+  const h = setup();
+  h.notice({ ...NOTICE, expect_s: 60 });
+  h.down();
+  h.advance(150e3); await flush();
+  assert.doesNotMatch(h.html(), /data-wxtroubleshoot/);
+  h.advance(40e3); await flush(); h.advance(10); await flush();
+  assert.match(h.text(), /Oscar is restarting · System update · taking longer than usual · 3:10/);
+  assert.match(h.html(), /<button type="button" data-wxtroubleshoot[^>]*>Troubleshoot<\/button>/);
+  assert.equal(h.ctx.WizReach.auto, 1, 'now it may pop up');
+});
+
+test('switch on: an unplanned drop says since when and offers the Troubleshooter only after a few minutes', async () => {
+  const h = setup();
+  h.down();
+  h.advance(8100);
+  const since = new Date(Date.UTC(2026, 11, 15, 9, 20, 0)).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  assert.equal(h.text(), `Can’t reach your server since ${since} · retrying`);
+  assert.doesNotMatch(h.html(), /data-wxtroubleshoot/);
+  h.advance(90e3); await flush(); h.advance(10); await flush();
+  assert.equal(h.ctx.WizReach.auto, 0, 'no pop-up after one minute');
+  h.advance(90e3); await flush(); h.advance(10); await flush();
+  assert.match(h.html(), /data-wxtroubleshoot/, 'offered after three minutes');
+  assert.equal(h.ctx.WizReach.auto, 1);
+  h.up();
+  assert.match(h.text(), /Back online/, 'an unplanned drop comes back as before');
+});
+
+test('switch on: the notice survives a reload while the box is gone', () => {
+  const store = new Map();
+  const a = setup({ store });
+  a.notice(NOTICE); a.down(); a.advance(30e3);
+  const b = setup({ store, clockAt: Date.UTC(2026, 11, 15, 9, 21, 0) });
+  b.down(); b.advance(10);
+  assert.match(b.text(), /Oscar is restarting · System update · usually back in about 2 min · 1:00/);
+});
+
+test('switch on: a restart the box stays up for (Hermes) ends when the box drops the notice', () => {
+  const h = setup();
+  h.notice({ what: 'hermes', reason: 'Hermes update', expect_s: 60, at: '2026-12-15T09:30:00.000Z' });
+  assert.match(h.text(), /Oscar is restarting · Hermes update · usually back in about 1 min/);
+  h.advance(40e3);
+  h.notice(null);
+  assert.match(h.text(), /Back after a restart \(Hermes update, 1 min\)/);
+});
+
+test('switch on: a WizardOS update reads as a restart too', () => {
+  const h = setup();
+  h.ctx.WosUpdates = { updating: true };
+  h.event('wos:os-update');
+  assert.match(h.text(), /Oscar is restarting · WizardOS update · usually back in about 2 min/);
+  h.notice(null);
+  assert.match(h.text(), /Oscar is restarting · WizardOS update/, 'a health read without a notice does not end an update');
+  h.advance(70e3);
+  h.ctx.WosUpdates = { updating: false };
+  h.event('wos:os-update');
+  assert.match(h.text(), /Back after a restart \(WizardOS update, 1 min\)/);
+});
+
+test('switch off: a notice changes nothing, stores nothing, and the drop reads as before', async () => {
+  const h = setup({ on: false });
+  h.notice(NOTICE);
+  assert.equal(h.html(), '');
+  assert.equal(h.store.size, 0);
+  h.down(); h.advance(8100);
+  assert.match(h.text(), /^Reconnecting…Troubleshoot$/);
+  h.advance(60e3); await flush(); h.advance(10); await flush();
+  assert.equal(h.ctx.WizReach.auto, 1, 'the Troubleshooter pops up after a minute, as before');
+});

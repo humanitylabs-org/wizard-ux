@@ -1,0 +1,16 @@
+{
+  "id": "wizard/restart-notice",
+  "name": "Clear restarts",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-os#1650"
+  ],
+  "filed_by": "Miguel",
+  "description": "When your Wizard restarts (a system update, Hermes or an update), the top pill says who is restarting, why and about how long, with the time so far; an unexpected drop says since when; once back, one line says it is back."
+}

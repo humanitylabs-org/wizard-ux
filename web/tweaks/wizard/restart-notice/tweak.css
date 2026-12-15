@@ -1,0 +1,2 @@
+/* Clear restarts (humanitylabs-org/wizard-os#1650): the restarting pill's elapsed time keeps its width while it counts. */
+html[data-tweaks~="wizard/restart-notice"] .wx-banner.net.rn .wx-rn-t { font-variant-numeric: tabular-nums; }

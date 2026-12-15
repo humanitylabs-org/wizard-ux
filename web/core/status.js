@@ -17,6 +17,59 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const agent = () => { try { return window.WizConfig?.agent() || 'Wizard'; } catch (e) { return 'Wizard'; } };
   let netOpen = false;
+  /* Restart notice (humanitylabs-org/wizard-os#1650, switch wizard/restart-notice, off by default). Before a planned
+   * restart the box says what restarts, why and for how long (Agent Service /wizard/health `restart_notice`, read by
+   * core/reach.js and handed over as the 'wos:restart-notice' event; a WizardOS update counts too). The shell keeps it
+   * on this device while the box is gone, so the pill says "Oscar is restarting · System update · usually back in
+   * about 2 min · 0:45" instead of "Reconnecting…". With no notice it says "Can't reach your server since 9:20 ·
+   * retrying" and offers the Troubleshooter only after a few minutes. Once back: "Back after a restart (system update,
+   * 2 min)". With the switch off none of this runs and nothing is stored. */
+  const RN_ID = 'wizard/restart-notice', RN_KEY = 'wos.restart-notice.v1';
+  const RN_OFFER_MS = 3 * 60e3, RN_LATE_MS = 2 * 60e3, RN_BACK_MS = 8000, RN_KEEP_MS = 30 * 60e3;
+  const rnOn = () => { try { return String(document.documentElement?.dataset?.tweaks || '').split(/\s+/).includes(RN_ID); } catch (_) { return false; } };
+  let rn = null, rnBack = '', rnBackT = 0, rnDone = '';
+  function rnLoad() {
+    if (rn || !rnOn()) return;
+    try { const v = JSON.parse(localStorage.getItem(RN_KEY) || 'null'); if (v && Number.isFinite(v.since) && Date.now() - v.since < RN_KEEP_MS) rn = v; } catch (_) {}
+  }
+  function rnSave() { try { if (rn) localStorage.setItem(RN_KEY, JSON.stringify(rn)); else localStorage.removeItem(RN_KEY); } catch (_) {} }
+  function rnSet(at, what, reason, expect) {
+    if (!rnOn() || at === rnDone) return;
+    rnLoad();
+    if (rn && rn.at === at) return;
+    // A second notice for the same outage (the Agent Service's own stop after the computer's shutdown hook) keeps
+    // when it started and, when it gives none, the reason already known.
+    rn = { at, what, reason: reason || rn?.reason || '', expect: Math.max(1, Math.min(3600, Number(expect) || 120)), since: rn ? rn.since : Date.now(), down: !!rn?.down };
+    rnSave();
+  }
+  // The restart is over: say so once, in plain words, and forget it.
+  function rnFinish() {
+    rnLoad(); if (!rn) return;
+    const took = Date.now() - rn.since, done = rn;
+    rnDone = rn.at; rn = null; rnSave();
+    if (!done.down && took < 5000) return; // a restart nobody could notice needs no line
+    // Mid-sentence: "system update", but names keep their capitals ("Hermes update", "WizardOS update").
+    const why = done.reason ? (/^(System|App|Apps|Update|Security|Kernel|Planned|Scheduled)\b/.test(done.reason) ? done.reason.charAt(0).toLowerCase() + done.reason.slice(1) : done.reason) + ', ' : '';
+    rnBack = `Back after a restart (${why}${Math.max(1, Math.round(took / 60e3))} min)`;
+    clearTimeout(rnBackT); rnBackT = setTimeout(() => { rnBack = ''; render(); }, RN_BACK_MS);
+  }
+  function rnHealth(n) {
+    if (!rnOn()) return;
+    if (n && typeof n === 'object' && typeof n.at === 'string') rnSet(n.at, String(n.what || 'system'), typeof n.reason === 'string' ? n.reason.slice(0, 80) : '', n.expect_s);
+    else { rnLoad(); if (rn && rn.at !== 'os-update') rnFinish(); }
+  }
+  function rnOsUpdate() {
+    if (!rnOn()) return;
+    rnLoad();
+    if (osUpdating()) rnSet(rn ? rn.at : 'os-update', rn ? rn.what : 'wizardos', rn ? rn.reason : 'WizardOS update', rn ? rn.expect : 120);
+    else if (rn?.at === 'os-update') rnFinish();
+  }
+  const rnClock = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  const rnLate = () => !!rn && Date.now() - rn.since > rn.expect * 1000 + RN_LATE_MS;
+  const rnHhmm = t => { try { return new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); } catch (_) { return ''; } };
+  // When the Troubleshooter may be offered (and pop up): 1 minute as before; with the switch on, 3 minutes, or for a
+  // planned restart once it is 2 minutes past the time the box gave.
+  const tooSoon = () => (rnOn() ? (rn ? !rnLate() : downFor() < RN_OFFER_MS) : downFor() < AUTO_OPEN_MS);
   /* Connection trouble is a small pill at the top, after a grace so a momentary blip shows nothing. The checks open
    * only when the owner taps the pill, and a voice or capture starting tucks them away again (James, 1 Nov: no pop-up
    * for a short outage). After a minute of real outage the Troubleshooter itself pops up, once per outage (James,
@@ -46,7 +99,7 @@
   const AUTO_OPEN_MS = 60e3;
   let autoDone = false, autoAt = 0, autoProbe = null, autoProbeAt = 0;
   function autoTroubleshoot() {
-    if (autoDone || autoProbe || document.hidden || captureBusy() || fatalOpen || osUpdating() || downFor() < AUTO_OPEN_MS) return;
+    if (autoDone || autoProbe || document.hidden || captureBusy() || fatalOpen || (osUpdating() && !(rnOn() && rn)) || tooSoon()) return;
     if (autoAt && Date.now() - autoAt < AUTO_AGAIN_MS) { autoDone = true; return; }
     // Only as a window inside the shell: never leave the shell for the bare page by itself.
     if (typeof window.WizOpenApp !== 'function' || !window.WizReach?.open) return;
@@ -57,7 +110,7 @@
       autoProbe = null;
       if (okNow) { log('net:troubleshooter-skip'); return; }
       if (autoDone || since !== downSince || !(net === 'offline' || net === 'reconnecting')) return;
-      if (document.hidden || captureBusy() || fatalOpen || downFor() < AUTO_OPEN_MS) return;
+      if (document.hidden || captureBusy() || fatalOpen || tooSoon()) return;
       autoDone = true; autoAt = Date.now(); log('net:troubleshooter');
       try { window.WizReach.open({ auto: true }); } catch (_) {}
     });
@@ -149,7 +202,8 @@
   // and the Troubleshooter pop-up, which would read as "broken" (wizard-ux#2367).
   const UPDATING = 'Your Wizard is updating. Back in a minute.';
   const osUpdating = () => { try { return window.WosUpdates?.updating === true; } catch (_) { return false; } };
-  addEventListener('wos:os-update', () => render());
+  addEventListener('wos:os-update', () => { rnOsUpdate(); render(); });
+  addEventListener('wos:restart-notice', e => { rnHealth(e?.detail ?? null); render(); });
 
   /* ---------- connection state ---------- */
   function setNet(n) {
@@ -163,6 +217,7 @@
     }
     net = n; log('net:' + n);
     const down = n === 'offline' || n === 'reconnecting';
+    if (rnOn()) { rnLoad(); if (rn && down && !rn.down) { rn.down = true; rnSave(); } else if (rn && !down && (was === 'offline' || was === 'reconnecting')) rnFinish(); }
     if (down && !downSince) {
       downSince = Date.now(); downHidden = 0; armGrace();
       // An outage may be a WizardOS update this page hasn't heard about yet (Automatic, another device): ask now.
@@ -239,7 +294,16 @@
     // delivery card and Retry; only failed connection evidence raises this banner.
     if (!(net === 'offline' || net === 'reconnecting')) netOpen = false;
     const updating = osUpdating();
-    if (updating) parts.push(`<div class="wx-banner upd" role="status" data-wxupd><span class="wx-spin" aria-hidden="true"></span><span class="wx-m">${esc(UPDATING)}</span></div>`);
+    if (rnOn()) rnLoad();
+    const restarting = rnOn() && rn;
+    if (restarting) {
+      // The planned restart the box announced: what, why, about how long, and how long it has been.
+      if (net === 'offline' || net === 'reconnecting') autoTroubleshoot();
+      const late = rnLate(), took = Date.now() - rn.since;
+      const text = [`${agent()} is restarting`, rn.reason, late ? 'taking longer than usual' : `usually back in about ${Math.max(1, Math.round(rn.expect / 60))} min`].filter(Boolean).join(' · ');
+      parts.push(`<div class="wx-banner net reconnecting rn" role="status" title="${esc(text)}" data-wxnet="restarting"><span class="wx-row"><span class="wx-spin" aria-hidden="true"></span><span class="wx-s" data-wxrn>${esc(text)} · <span class="wx-rn-t">${rnClock(took)}</span></span>${late ? '<span class="wx-actions"><button type="button" data-wxtroubleshoot aria-label="Open the Troubleshooter">Troubleshoot</button></span>' : ''}</span></div>`);
+    }
+    else if (updating) parts.push(`<div class="wx-banner upd" role="status" data-wxupd><span class="wx-spin" aria-hidden="true"></span><span class="wx-m">${esc(UPDATING)}</span></div>`);
     else if ((net === 'offline' || net === 'reconnecting') && alerted()) {
       if (captureBusy()) captureChanged();
       autoTroubleshoot();
@@ -252,10 +316,15 @@
         const full = diagnosis?.message || 'Checking the connection to Wizard. Messages are kept on this device while we retry.';
         // The same request-neutral words every read surface uses (WizReach.label); a device that is simply offline
         // also says what still happens to what you write.
-        const short = String(window.WizReach?.label?.('read', { diagnosis }) || diagnosis?.short || 'Reconnecting…').replace(/ · retrying$/, '');
-        parts.push(`<div class="wx-banner net ${kind}" role="status" title="${esc(full)}" data-wxnet="${kind}"><span class="wx-row"><span class="wx-spin" aria-hidden="true"></span><button type="button" class="wx-s" data-wxoffopen aria-label="${esc(short)}. Show connection checks">${esc(short)}</button><span class="wx-actions"><button type="button" data-wxtroubleshoot aria-label="Open the Troubleshooter">Troubleshoot</button></span></span></div>`);
+        let short = String(window.WizReach?.label?.('read', { diagnosis }) || diagnosis?.short || 'Reconnecting…').replace(/ · retrying$/, '');
+        // Switch on: an unplanned drop says since when, and the Troubleshooter is offered after a few minutes.
+        const plain = rnOn() && kind === 'reconnecting' && /^Reconnecting/.test(short);
+        if (plain) short = `Can’t reach your server since ${rnHhmm(downSince)} · retrying`;
+        const offer = !rnOn() || !tooSoon();
+        parts.push(`<div class="wx-banner net ${kind}" role="status" title="${esc(full)}" data-wxnet="${kind}"><span class="wx-row"><span class="wx-spin" aria-hidden="true"></span><button type="button" class="wx-s" data-wxoffopen aria-label="${esc(short)}. Show connection checks">${esc(short)}</button>${offer ? '<span class="wx-actions"><button type="button" data-wxtroubleshoot aria-label="Open the Troubleshooter">Troubleshoot</button></span>' : ''}</span></div>`);
       }
     }
+    if (rnBack && !restarting && rnOn()) parts.push(`<div class="wx-banner net restored" role="status" data-wxnet="restored-restart"><span class="wx-i">✓</span><span class="wx-m">${esc(rnBack)}</span></div>`);
     else if (net === 'restored' && !offHappy) parts.push(`<div class="wx-banner net restored" role="status" data-wxnet="restored"><span class="wx-i">✓</span><span class="wx-m">Back online</span></div>`);
     const crit = criticals(), sig = crit.map(s => s.id).sort().join(',');
     if (crit.length && sig !== critHidden && !H.inboxOpen?.()) {
