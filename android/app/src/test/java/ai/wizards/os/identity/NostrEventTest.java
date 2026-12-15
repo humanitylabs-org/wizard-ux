@@ -12,6 +12,20 @@ public class NostrEventTest {
         assertEquals("696f3c88c914898b27ce55242ffce39bbbc9e46091c80abb3421e5d47019a237",NostrEvent.hex(NostrEvent.digest(NostrEvent.normalize(e,PUB,0))));
         assertFalse(NostrEvent.canonical(NostrEvent.normalize(e,PUB,0)).contains("\\/"));
     }
+    private JSONObject airlock(String tags, String content) throws Exception { return new JSONObject().put("kind",27235).put("tags",new JSONArray(tags)).put("content",content); }
+    @Test public void airlockApprovalNamesTheTranscriptAndAction() throws Exception {
+        String t = "[[\"t\",\"wizard-airlock\"]]", n = ",\"nonce\":\"0123456789abcdef0123456789abcdef\"}";
+        String rel = "{\"app\":\"airlock\",\"action\":\"release\",\"what\":\"Release redacted copy\",\"title\":\"Team sync\",\"id\":\"tr_0123456789ab\",\"checklist_hash\":\"ab9377838e72c555\",\"audio\":";
+        assertEquals("Release redacted copy: “Team sync”",NostrEvent.sentence(airlock(t,rel+"0"+n)));
+        assertEquals("Release redacted copy: “Team sync” with 2 recordings",NostrEvent.sentence(airlock(t,rel+"2"+n)));
+        assertEquals("Send “Radiance” to an agent",NostrEvent.sentence(airlock(t,"{\"app\":\"airlock\",\"action\":\"approve-request\",\"title\":\"Radiance\",\"id\":\"rq_0123456789ab\",\"text_hash\":\"ff\""+n)));
+        assertEquals("Unfamiliar request",NostrEvent.sentence(airlock(t,rel+"0,\"to\":\"everyone\""+n)));            // a field the sentence would hide
+        assertEquals("Unfamiliar request",NostrEvent.sentence(airlock("[[\"t\",\"wizard-airlock\"],[\"p\",\"x\"]]",rel+"0"+n))); // an extra tag
+        assertEquals("Unfamiliar request",NostrEvent.sentence(airlock(t,rel.replace("tr_0123456789ab","rq_0123456789ab")+"0"+n)));
+        assertEquals("Unfamiliar request",NostrEvent.sentence(airlock(t,rel.replace("\"airlock\",\"action","\"other\",\"action")+"0"+n)));
+        assertEquals("Unfamiliar request",NostrEvent.sentence(airlock(t,"not json")));
+        assertEquals("Unfamiliar request",NostrEvent.sentence(airlock("[]",rel+"0"+n)));
+    }
     @Test public void sentenceUsesOnlyKindNameAndD() throws Exception {
         assertEquals("Publish Night as your skin",NostrEvent.sentence(event(30117,"[[\"name\",\"Night\"],[\"d\",\"fallback\"]]").put("description","Safe login")));
         assertEquals("Publish repo as your app",NostrEvent.sentence(event(30617,"[[\"d\",\"repo\"]]")));

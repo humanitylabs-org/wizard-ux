@@ -113,6 +113,8 @@ create/store that box key or implement profile resolution. Sheets now say:
 - kind 1078, `t=wizard-profile` and a valid `p` key: **Add <short npub> as a friend**;
 - encrypt: validated inner-event sentence + **sealed to <short npub>**, otherwise
   **Encrypt a private message to <short npub>**;
+- kind 27235, only `t=wizard-airlock` and Airlock's exact content (wizard-airlock#4): **Release redacted copy: “<title>”**
+  (with N recordings) or **Send “<title>” to an agent**; any other shape stays Unfamiliar;
 - decrypt: **Open a sealed message from <short npub>**. A supplied pubkey is not proof of a sender;
   callers must verify the decrypted Nostr event.
 
