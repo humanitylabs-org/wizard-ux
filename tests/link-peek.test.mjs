@@ -81,11 +81,12 @@ test('the card hides when its thread has no link any more or is closed', () => {
 function cardDoc({ boundary } = {}) {
   const made = [];
   const node = tag => { const n = { tag, attrs: {}, children: [], firstChild: null, setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return this.attrs[k]; },
+    hasAttribute(k) { return k in this.attrs; },
     appendChild(c) { this.children.push(c); this.firstChild = this.children[0]; c.parent = this; }, remove() { this.removed = true; } };
     if (tag === 'aside') { n.box = node('div'); n.querySelector = sel => sel === '.lpk-pv' ? n.box : null; }
     made.push(n); return n; };
   const root = { dataset: {} };
-  const doc = { documentElement: root, body: node('body'), createElement: node, defaultView: {} };
+  const doc = { documentElement: root, body: node('body'), createElement: node, defaultView: {}, querySelectorAll: () => [] };
   const ctx = { URL, location: { href: 'https://wizard.test/wizard-os-home/', origin: 'https://wizard.test' }, setTimeout,
     MutationObserver: class { constructor() {} observe() {} }, document: doc,
     window: { WizCore: { deeplink: null, esc: v => String(v) }, ...(boundary ? { WizBrowserBoundary: { enabled: true, frameAttributes: (u) => u.startsWith('/wizard-os-home/') ? '' : 'sandbox="allow-scripts"' } } : {}) } };
@@ -97,15 +98,16 @@ test('hover preview: same-origin without the boundary; an app page under the bou
   for (const [boundary, url, want] of [[false, '/reports/x/', 'allow-same-origin allow-scripts'], [true, '/reports/x/', 'allow-scripts'], [true, '/wizard-os-home/views/a.html', 'allow-same-origin allow-scripts']]) {
     const d = cardDoc({ boundary }); d.P.show('c1', { key: 'k', url, app: 'reports', title: 'R', open() {}, dismiss() {} });
     const card = d.doc.body.children[0]; card.onpointerenter();
-    const f = card.box.children[0];
+    const f = card.box.children[1];
+    assert.equal(card.box.children[0].tag, 'b');
     assert.equal(f.tag, 'iframe'); assert.equal(f.src, url); assert.equal(f.getAttribute('sandbox'), want, `${boundary} ${url}`);
     assert.match(f.getAttribute('allow'), /geolocation 'none'/);
   }
 });
 
-// Reply card at the top (wizard-ux issue 2927, switch wizard/reply-card-top): placed from its chat, preview skipped
-// when there is too little room; off, nothing is measured or set.
-function topDoc({ on, msgs, compose, inner = { w: 1440, h: 900 }, cardH = 107, drive = false }) {
+// Reply card at the top (wizard-ux issue 2927; on for everyone): placed from its chat, preview skipped
+// when there is too little room.
+function topDoc({ msgs, compose, inner = { w: 1440, h: 900 }, cardH = 107, drive = false }) {
   const rect = r => ({ left: r.l, top: r.t, right: r.r, bottom: r.b, width: r.r - r.l, height: r.b - r.t });
   const el = (r, extra = {}) => ({ isConnected: true, getClientRects: () => [1], getBoundingClientRect: () => rect(r), ...extra });
   const comp = el(compose), thread = { querySelectorAll: s => s === '.ch-compose' ? [comp] : [] };
@@ -119,7 +121,7 @@ function topDoc({ on, msgs, compose, inner = { w: 1440, h: 900 }, cardH = 107, d
   card.box = { children: [], firstChild: null, appendChild(c) { this.children.push(c); this.firstChild = this.children[0]; } };
   card.querySelector = s => s === '.lpk-pv' ? card.box : null;
   const node = tag => tag === 'aside' ? card : { tag, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, getAttribute(k) { return this.attrs[k]; } };
-  const doc = { documentElement: { dataset: { tweaks: on ? 'wizard/link-peek-x wizard/reply-card-top' : '' } }, body: { appendChild() {} }, createElement: node, defaultView: { innerWidth: inner.w, innerHeight: inner.h }, querySelectorAll: () => [] };
+  const doc = { documentElement: { dataset: {} }, body: { appendChild() {} }, createElement: node, defaultView: { innerWidth: inner.w, innerHeight: inner.h }, querySelectorAll: () => [] };
   const ctx = { URL, location: { href: 'https://wizard.test/wizard-os-home/', origin: 'https://wizard.test' }, window: { WizCore: { deeplink: null, esc: v => String(v) } } };
   vm.runInNewContext(src, ctx);
   const P = ctx.window.WosBoundView.peekCard({ doc, appName: id => id === 'reports' ? 'Reports' : '' });
@@ -127,33 +129,28 @@ function topDoc({ on, msgs, compose, inner = { w: 1440, h: 900 }, cardH = 107, d
   P.show('c1', { key: 'k', url: '/reports/x/', app: 'reports', title: 'R', at, open() {}, dismiss() {} });
   return { card, props, attrs };
 }
-test('reply card at the top (on): 12 px under the transcript top, 16 px in from the chat edge; preview under it with a label', () => {
-  const { card, props, attrs } = topDoc({ on: true, msgs: { l: 460, t: 146, r: 1320, b: 823 }, compose: { l: 460, t: 823, r: 1320, b: 892 } });
+test('reply card at the top: 12 px under the transcript top, 16 px in from the chat edge; preview under it with a label', () => {
+  const { card, props, attrs } = topDoc({ msgs: { l: 460, t: 146, r: 1320, b: 823 }, compose: { l: 460, t: 823, r: 1320, b: 892 } });
   assert.equal(props['--lpk-top'], '158px'); assert.equal(props['--lpk-right'], '136px'); assert.equal(props['--lpk-pvh'], '186px');
   assert.ok(!('data-nopv' in attrs));
   card.onpointerenter();
   assert.deepEqual(card.box.children.map(c => c.tag), ['b', 'iframe']); assert.equal(card.box.children[0].textContent, 'Reports');
 });
-test('reply card at the top (on): a short or narrow chat skips the preview and loads nothing; the card stays', () => {
+test('reply card at the top: a short or narrow chat skips the preview and loads nothing; the card stays', () => {
   for (const [msgs, compose, inner] of [[{ l: 440, t: 48, r: 1440, b: 282 }, { l: 556, t: 282, r: 1324, b: 336 }, { w: 1440, h: 360 }],
     [{ l: 440, t: 48, r: 900, b: 822 }, { l: 440, t: 822, r: 900, b: 876 }, { w: 900, h: 900 }]]) {
-    const { card, attrs } = topDoc({ on: true, msgs, compose, inner });
+    const { card, attrs } = topDoc({ msgs, compose, inner });
     assert.ok('data-nopv' in attrs, JSON.stringify(msgs)); card.onfocusin();
     assert.deepEqual(card.box.children, [], 'no preview loaded');
   }
 });
-test('reply card at the top (off): nothing measured or set, the preview as before', () => {
-  const { card, props, attrs } = topDoc({ on: false, msgs: { l: 440, t: 48, r: 1440, b: 822 }, compose: { l: 556, t: 822, r: 1324, b: 876 }, inner: { w: 1440, h: 360 } });
-  assert.deepEqual(props, {}); assert.deepEqual(attrs, { 'aria-label': 'Link from this reply' });
-  card.onpointerenter(); assert.deepEqual(card.box.children.map(c => c.tag), ['iframe']);
-});
 
 // Agent chat parity (AGENTS.md): the card is the same for the main agent's thread and a routed agent's (host-profile,
 // container, restricted): the real create() hands each thread to the real peek card, placed from that thread, and Open
-// and × behave the same; off, no thread is measured.
+// and × behave the same.
 test('reply card at the top: main and routed threads (host-profile, container, restricted) get the same card and place', () => {
-  for (const on of [true, false]) for (const agent of ['', 'hp-agent', 'ct-agent', 'rs-agent']) {
-    const t = topDoc({ on, drive: true, msgs: { l: 460, t: 146, r: 1320, b: 823 }, compose: { l: 460, t: 823, r: 1320, b: 892 } });
+  for (const agent of ['', 'hp-agent', 'ct-agent', 'rs-agent']) {
+    const t = topDoc({ drive: true, msgs: { l: 460, t: 146, r: 1320, b: 823 }, compose: { l: 460, t: 823, r: 1320, b: 892 } });
     const a = () => ({ getAttribute: () => '/reports/weekly/index.html', hasAttribute: () => false, closest: () => null, textContent: 'Weekly report' });
     const msg = { textContent: 'reply /reports/weekly/index.html', querySelectorAll: () => [a()] };
     const q = t.at.querySelectorAll;
@@ -163,10 +160,9 @@ test('reply card at the top: main and routed threads (host-profile, container, r
     const H = { windows: () => [w], win: () => w, findApp: () => null, APP: {}, appAt: () => null, linkTitle: () => 'index.html', title: () => 'Chat',
       visible: () => true, close() {}, reload() {}, open: obj => opened.push([obj.url, obj.from.agent]), peek: P };
     const B = t.ctx.window.WosBoundView.create(H); B.shown('c1', t.at);
-    const k = `${on ? 'on' : 'off'} ${agent || 'main'}`;
+    const k = agent || 'main';
     assert.ok(shown, k); assert.equal(shown.at, t.at, `${k}: the card gets its own thread`); assert.equal(shown.title, 'Weekly report');
-    if (on) { assert.equal(t.props['--lpk-top'], '158px', k); assert.equal(t.props['--lpk-right'], '136px', k); assert.ok(!('data-nopv' in t.attrs), k); }
-    else assert.deepEqual(t.props, {}, k);
+    assert.equal(t.props['--lpk-top'], '158px', k); assert.equal(t.props['--lpk-right'], '136px', k); assert.ok(!('data-nopv' in t.attrs), k);
     shown.open(); assert.deepEqual(opened, [['/reports/weekly/index.html', agent]], `${k}: Open opens it for that thread`);
   }
 });

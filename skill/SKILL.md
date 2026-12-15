@@ -186,7 +186,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Menu hint on the Messages tile**: Tile ▾.
 - **Notifications like a Mac**: macOS cards top right; iOS banners.
 - **Quiet app updates**: No inbox item for app updates that worked.
-- **Reply link card at the top**: Link card at chat top.
 - **Sent's running count**: Running chats.
 - **Voice calls in apps**: Live voice calls in apps.
 - **Wizard switcher always at top left**: Phone.
@@ -208,6 +207,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Apps column follows the split**: Apps in split. Where: Settings › Appearance › Desktop.
 
 No longer switches (owners and old chats may still name them):
+- **Reply link card at the top**: on for all.
 - **Fixed desktop orb**: on for all.
 - **Phone icons for AI Chats and Messages on desktop**: on for all.
 - **Inbox counts unread chats**: on for all.

@@ -92,18 +92,15 @@
  function peekCard({ icon = () => '', appName = () => '', doc = globalThis.document } = {}) {
    let card = null, cur = null, sized = false, ro = null, watched = null;
    const esc = v => window.WizCore?.esc ? window.WizCore.esc(v) : String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-   /* Reply card at the top (wizard-ux issue 2927, switch wizard/reply-card-top, off by default): the card sits 12 px
-    * under the top of its chat's transcript, 16 px in from the chat's right edge, and the preview hangs under it at the
-    * card's width with the phone menus' pointer (core/link-peek.css). Measured on show, repaint, hover, focus and
-    * resize; with too little room down to the composer, or a chat too narrow to stay readable beside the card, the
-    * preview is skipped (data-nopv) and the card with its Open stays. Off: the card's place and preview are as before. */
-   const topOn = () => { try { return String(doc.documentElement?.dataset?.tweaks || '').split(' ').includes('wizard/reply-card-top'); } catch (_) { return false; } };
+   /* Reply card at the top (wizard-ux issue 2927; on for everyone): the card sits 12 px under the top of its chat's
+    * transcript, 16 px in from the chat's right edge, and the preview hangs under it at the card's width with the
+    * phone menus' pointer (core/link-peek.css). Measured on show, repaint, hover, focus and resize; with too little
+    * room down to the composer, or a chat too narrow to stay readable beside the card, the preview is skipped
+    * (data-nopv) and the card with its Open stays. */
    const seen = x => !!(x && x.isConnected && x.getClientRects().length);
    function place() {
      if (!card) return;
      const st = card.style;
-     if (!topOn()) { if (card.lpkTop) { card.lpkTop = false; ['--lpk-top', '--lpk-right', '--lpk-pvh'].forEach(k => st.removeProperty(k)); card.removeAttribute('data-nopv'); } return; }
-     card.lpkTop = true;
      const at = seen(cur?.p?.at) ? cur.p.at : doc, msgs = [...at.querySelectorAll('.ch-msgs')].find(seen);
      if (!msgs) return;
      // the chat settling or resizing (a window drag, the side list, the layout's header) moves the card with it
@@ -140,9 +137,9 @@
      const preview = () => {
        const box = card?.querySelector('.lpk-pv'), url = mine.p.url || mine.p.appUrl || '';
        place();
-       if (!box || !url || box.firstChild || (card.lpkTop && card.hasAttribute('data-nopv'))) return;
-       // on the top card, a label strip in the panel's fill that the pointer grows out of (wizard-ux issue 2927)
-       if (topOn()) { const h = doc.createElement('b'); h.className = 'lpk-pvh'; h.textContent = appName(app) || 'Preview'; box.appendChild(h); }
+       if (!box || !url || box.firstChild || card.hasAttribute('data-nopv')) return;
+       // a label strip in the panel's fill that the pointer grows out of (wizard-ux issue 2927)
+       const h = doc.createElement('b'); h.className = 'lpk-pvh'; h.textContent = appName(app) || 'Preview'; box.appendChild(h);
        const f = doc.createElement('iframe'); f.src = url; f.tabIndex = -1; f.title = 'Preview'; // under the browser boundary an app's page never gets the shell's origin here either (no allow-same-origin)
        const B = window.WizBrowserBoundary, own = !B?.enabled || B.frameAttributes(url, app || undefined) === '';
        f.setAttribute('sandbox', own ? 'allow-same-origin allow-scripts' : 'allow-scripts'); f.setAttribute('allow', "geolocation 'none'; camera 'none'; microphone 'none'"); f.setAttribute('loading', 'lazy');
