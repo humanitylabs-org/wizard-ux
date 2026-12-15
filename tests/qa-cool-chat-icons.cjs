@@ -20,6 +20,7 @@ const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'h
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(process.env.TMPDIR || '/tmp', 'cool-chat-icons-2852');
 const SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(',').filter(Boolean);
 const ALSO = (process.env.QA_ALSO || '').split(',').filter(Boolean);
+const NO_LIGHT_DARK = process.env.QA_NO_LIGHT_DARK === '1';
 const DESKTOP = process.env.QA_DESKTOP !== '0', VW = Number(process.env.QA_W || 412), VH = Number(process.env.QA_H || 892);
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), sec = Math.floor(now / 1000), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3, D = 864e5;
@@ -97,9 +98,9 @@ const lum = c => { const [r, g, b] = rgb(c).map(v => { v /= 255; return v <= 0.0
 const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
 const alphaOf = c => { const v = rgb(c); return v.length > 3 ? v[3] : 1; };
 
-async function boot(browser, skin, desktop, entry) {
+async function boot(browser, skin, desktop, entry, vp) {
   const threads = fresh(), notes = NOTES();
-  const context = await browser.newContext(desktop ? { viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' }
+  const context = await browser.newContext(desktop ? { viewport: vp || { width: 1440, height: 900 }, serviceWorkers: 'block' }
     : { viewport: { width: VW, height: VH }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block', userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' });
   await context.routeWebSocket('**/*', w => w.close());
   const mix = Object.fromEntries(ALSO.map(t => [t, true]));
@@ -127,6 +128,8 @@ async function boot(browser, skin, desktop, entry) {
     if (p.startsWith(prefix)) {
       const f = decodeURIComponent(p.slice(prefix.length) || 'index.html'), abs = path.resolve(web, f);
       if (!abs.startsWith(path.resolve(web) + path.sep)) return r.abort();
+      // QA_NO_LIGHT_DARK=1: an engine without CSS light-dark() (WebKit before Safari 17.5, wizard-ux issue 2989).
+      if (NO_LIGHT_DARK && abs.endsWith('.css') && fs.existsSync(abs)) return r.fulfill({ contentType: 'text/css', body: fs.readFileSync(abs, 'utf8').replace(/light-dark\(/g, 'no-light-dark(') });
       if (fs.existsSync(abs) && fs.statSync(abs).isFile()) return r.fulfill({ path: abs });
       return r.fulfill({ status: 404, body: 'No synthetic static asset' });
     }
@@ -201,7 +204,9 @@ function checkRows(R, where, A, dark) {
 }
 const geom = R => Object.fromEntries(Object.entries(R.rows).map(([id, x]) => [id, { rowH: x.rowH, avW: x.avW, avX: x.avX, textX: x.textX }]));
 
-(async () => {
+// Shared with tests/qa-desktop-chats-parity.cjs (wizard-ux issue 2989): the same synthetic box, run only when called.
+module.exports = { boot, ROWS_JS, rgb, contrast, COOL, DISC, nap };
+if (require.main === module) (async () => {
   const browser = await chromium.launch();
   const G = {};
   try {

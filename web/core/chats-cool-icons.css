@@ -53,3 +53,13 @@ html:root .ch-ib-wrap:not(.ch-ti):has(.ch-ib-subj[data-tint="6"]) { --nci: color
 html:root .ch-tbar-t:has(> .ch-tbar-n),
 html:root .ch-tbar-t .ch-tbar-pick:has(> .ch-tbar-n) { flex-wrap: wrap; align-content: center; align-items: baseline; }
 html:root .ch-tbar-t .ch-tbar-pick:has(> .ch-tbar-n) > :not(span, .ch-tbar-n) { align-self: center; }
+/* An engine without CSS light-dark() (WebKit before Safari 17.5, e.g. the Mac app on an older macOS; wizard-ux issue
+ * 2989): the tints, discs and names above are written as light-dark() inside var(), so there they computed to nothing
+ * and every glyph and name fell back to the white text colour on no disc. One mix that reads on dark and light skins. */
+@supports not (color: light-dark(white, black)) {
+  html:root:root .ch-ti:not(#_) { --ch-ti-ink: color-mix(in srgb, var(--ch-ti) 70%, var(--wz-text)); }
+  html:root:root .ch-list .ch-ib-wrap.ch-ti .ch-ib-av.ch-ib-ti:not(#_) { background: color-mix(in srgb, var(--ch-ti) 18%, transparent); }
+  html:root:root .ch-ib-av.ch-ib-subj:not(#_) { background: color-mix(in srgb, var(--ch-ib-tint) 18%, transparent); }
+  html:root:root .ch-ib-av.ch-ib-subj:has(> .ch-ti-ic):not(#_) { color: color-mix(in srgb, var(--ch-ib-tint) 70%, var(--wz-text)); }
+  html:root:root .ch-list .ch-ib-wrap:not(.ch-ti):has(.ch-ib-subj) .ch-ib-from:not(#_):not(#_) { color: color-mix(in srgb, var(--nci) 70%, var(--wz-text)); }
+}
