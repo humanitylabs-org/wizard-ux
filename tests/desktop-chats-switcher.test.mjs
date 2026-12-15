@@ -62,14 +62,16 @@ test('desktop.html: the file makes the desktop switcher itself, so Chats draws t
   assert.equal(desk({ shell: 'phone' }).S, undefined, 'the phone page makes its own (app.js), never the desktop one');
 });
 
-test('the title opens the same sheet under it, Inbox · Sent · Archived first, then tags and agents', () => {
+test('the title opens the phone\'s menu under it (issue 2957: the slot menu panel), Inbox · Sent · Archived first, then tags and agents', () => {
   const h = desk();
   assert.equal(h.S.open('title', { w: h.w, sw: h.sw, anchor: h.anchor }), true);
   assert.equal(h.S.isOpen(), true);
   const p = h.pop();
-  assert.equal(p.hidden, false); assert.match(p.className, /\bcs-pop\b/, 'the popover look');
+  assert.equal(p.hidden, false); assert.equal(p.className, 'ap-panel cs-ap', 'the slot menu panel, never the tile sheet'); assert.equal(p.dataset.at, 'title');
+  assert.doesNotMatch(p.innerHTML, /cs-tile|cs-big|cs-grid/, 'no tile grid');
+  assert.match(p.innerHTML, /class="ap-row ap-cur"><button type="button" class="ap-open"[^>]*data-csview="inbox"/, 'rows, the view showing marked');
   assert.deepEqual(p.items().map(x => x.dataset.csview), ['inbox', 'sent', 'archived', '#trip', '#@agent:claude']);
-  assert.match(p.innerHTML, /Inbox<\/span><b class="cs-n">7<\/b>/, 'Inbox with its count, as on the phone');
+  assert.match(p.innerHTML, /Inbox<\/span><b class="cs-apn">7<\/b>/, 'Inbox with its count, as on the phone');
   assert.equal(p.style.top, '148px', 'right under the title'); assert.equal(p.style.left, '130px');
   assert.equal(h.doc.activeElement?.dataset.csview, 'inbox', 'the view showing has the focus');
   assert.equal(h.anchorAttrs['aria-expanded'], 'true');
@@ -161,4 +163,21 @@ test('the ▾ on the main list opens the desktop popover for that window, and a 
   for (const f of h.pop().listeners.click) f({ target: { closest: () => ({ dataset: { csview: '#trip' } }) } });
   assert.deepEqual(calls.open, [['main', 'trip']]); assert.equal(sp.switcher.view(main), '#trip');
   assert.equal(h.win.WizCore.chatsSwitcher.isOpen(), false);
+});
+
+test('the desktop phone bar moves the menu into its layer over the AI chats tile: the phone\'s layout, pointing at the tile (issue 2957)', () => {
+  const h = desk(), pts = [];
+  h.win.WizCore.phoneBar = { point: (panel, tile) => pts.push([panel, tile]) };
+  h.S.open('title', { w: h.w, sw: h.sw, anchor: h.anchor });
+  const p = h.pop(), layer = { kids: [], append(n) { this.kids.push(n); n.parentNode = this; } };
+  const tile = { setAttribute() {}, getBoundingClientRect: () => ({ top: 700, bottom: 740, left: 280, right: 350 }) };
+  assert.equal(h.S.anchorTo(tile, layer), true);
+  assert.deepEqual(layer.kids, [p], 'in the bar\'s menu layer');
+  assert.equal(p.dataset.at, 'bar'); assert.equal(p.className, 'ap-panel cs-ap');
+  assert.deepEqual(p.items().map(x => x.dataset.csview), ['#trip', '#@agent:claude', 'inbox', 'sent', 'archived'], 'Folders and Agents on top, Inbox · Sent · Archived next to the tile');
+  assert.match(p.innerHTML, /data-csfoot/, 'the fixed block by the tile');
+  assert.equal(p.style.left, '', 'the layer places it'); assert.deepEqual(pts.at(-1), [p, tile], 'it points at the tile');
+  assert.equal(h.key('ArrowDown').prevented, true, 'the keys still move along it');
+  h.S.close(); h.S.open('title', { w: h.w, sw: h.sw, anchor: h.anchor });
+  assert.equal(p.dataset.at, 'title', 'the title opens it under the title again');
 });

@@ -20,9 +20,10 @@
  * Desktop (wizard-ux#2097; James, 29 Nov 2026: "I asked to have the same UX as mobile"): desktop.html loads this file
  * too, and the desktop part at the end (chatsswitchDesk) is its WizCore.chatsSwitcher. Every desktop Chats list (the
  * Classic Chats window, a full Chats window, the AI apps sidebar pane) then has the phone's title ▾ and no bottom
- * Inbox · Tags · Sent bar. Desktop has no four-section bar, so the title is the way in: a sheet (csSheetHtml) opens as
- * a popover under it, Inbox · Sent · Archived on top, then the tags and agents; a click outside or Esc closes
- * it, the arrow keys move along the views and Enter picks one. The tile gestures stay phone-only. */
+ * Inbox · Tags · Sent bar. The title is the way in: the phone's menu (csPanelHtml, the slot menu's panel; wizard-ux
+ * issue 2957) opens as a popover under it, Inbox · Sent · Archived on top, then the tags and agents; the desktop's phone
+ * bar moves that same menu over its AI chats tile. A click outside or Esc closes it, the arrow keys move along the
+ * views and Enter picks one. The tile gestures stay phone-only. */
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.appParts = window.WizCore.appParts || {};
@@ -31,19 +32,6 @@ const CS_SVG = {
   sent: '<path d="M4 12 20 4l-6 16-3-7z"/><path d="m11 13 9-9"/>',
   archived: '<path d="M4 5h16v4H4zM6 9v10h12V9M10 13h4"/>',
 };
-/* The desktop popover's markup: `S` Chats' switcher (views), `w` the Chats window, `n` the Inbox count's words, `top`
- * Inbox · Sent · Archived first (the popover drops from the title). */
-function csSheetHtml(S, w, esc, n, top = false) {
-  const v = S.views(w);
-  const cur = k => k === v.cur ? ' cur' : '';
-  const tile = t => `<button type="button" class="cs-tile${cur(t.key)}" role="menuitem" data-csview="${esc(t.key)}"${t.key === v.cur ? ' aria-current="true"' : ''} aria-label="${esc(t.label)}${t.unread ? ', unread' : ''}">`
-    + `<span class="cs-ic" aria-hidden="true">${t.kind === 'agent' ? t.sigil : esc(t.emoji || '#')}</span><span class="cs-nm">${esc(t.label)}</span>${t.unread ? '<i class="cs-dot" aria-hidden="true"></i>' : ''}</button>`;
-  const big = b => `<button type="button" class="cs-big${cur(b.key)}" role="menuitem" data-csview="${b.key}"${b.key === v.cur ? ' aria-current="true"' : ''} aria-label="${b.label}${b.key === 'inbox' && n ? `, ${esc(n)} waiting` : ''}">`
-    + `<svg viewBox="0 0 24 24" aria-hidden="true">${CS_SVG[b.key]}</svg><span>${b.label}</span>${b.key === 'inbox' && n ? `<b class="cs-n">${esc(n)}</b>` : ''}</button>`;
-  const grid = v.grid.length ? `<div class="cs-grid" role="group" aria-label="Folders and agents">${v.grid.map(tile).join('')}</div>` : '';
-  const base = `<div class="cs-base" role="group" aria-label="Inbox, Sent and Archived">${v.base.map(big).join('')}</div>`;
-  return top ? base + grid : grid + base;
-}
 /* The phone's Chats menu (wizard-ux issue 2232, one menu on the bar): the views in the Apps menu's panel (its rows,
  * header lines and look, core/phone-sections.css .ap-*): Folders and Agents on top (thumb() below), then Inbox ·
  * Sent · Archived as a fixed block, each a row with its icon and name. Tap waits, hold and let go picks. */
@@ -263,7 +251,8 @@ window.WizCore.appParts.chatsswitch = function ({ $, appVars, CHATS, CHATS_APP, 
 };
 
 /* ---- the desktop (wizard-ux#2097) ---- */
-// The same sheet as a popover under the title that was clicked. `open(how, { w, sw, anchor })`: chats-sent.js hands
+// The phone's menu (csPanelHtml in the slot menu's panel, .ap-panel.cs-ap; wizard-ux issue 2957) as a popover under the
+// title that was clicked (data-at="title"), or over the desktop phone bar's AI chats tile (data-at="bar", anchorTo). `open(how, { w, sw, anchor })`: chats-sent.js hands
 // over the Chats window, its switcher (views, go) and the title button, so every desktop Chats list (Classic window,
 // full window, the AI apps sidebar pane's id::side window) switches itself.
 // `on` (optional): when the popover applies; the desktop's by default. Chats on its own phone icon (wizard-os#1103,
@@ -273,12 +262,20 @@ window.WizCore.appParts.chatsswitchDesk = function ({ doc = document, win = wind
   let pop = null, st = { open: false, w: null, sw: null, anchor: null, closedAt: 0, closedFrom: null };
   const on = typeof isOn === 'function' ? () => !!isOn() : () => doc.documentElement?.dataset?.shell === 'desktop';
   const items = () => pop ? [...pop.querySelectorAll('[data-csview]')] : [];
-  function paint() { if (st.open && st.sw) pop.innerHTML = csSheetHtml(st.sw, st.w, esc, win.WizCore.workspaceNav?.label?.('wizard') || '', true); }
-  // Under the title, inside the screen; above it when there is no room below.
+  // Over the bar: Inbox · Sent · Archived last, next to the tile (the phone's thumb layout); under the title: first.
+  function paint() {
+    if (!st.open || !st.sw) return;
+    const g = pop.querySelector('.ap-body'), t = g?.scrollTop || 0;
+    pop.innerHTML = csPanelHtml(st.sw, st.w, esc, win.WizCore.workspaceNav?.label?.('wizard') || '', !!st.layer);
+    const b = pop.querySelector('.ap-body'); if (b) b.scrollTop = g ? t : st.layer && pop.querySelector('[data-csfoot]') ? b.scrollHeight : 0;
+  }
+  // Under the title, inside the screen; above it when there is no room below. Over the bar: the bar's menu layer
+  // places it (left with the bar's tiles, above them) and the pointer marks the tile.
   function place() {
+    if (st.layer) { pop.style.left = pop.style.top = pop.style.width = ''; win.WizCore.phoneBar?.point?.(pop, st.anchor); return; }
     const r = st.anchor?.getBoundingClientRect?.(); if (!r) return;
     const vw = doc.documentElement.clientWidth || win.innerWidth, vh = doc.documentElement.clientHeight || win.innerHeight;
-    const wd = Math.min(360, vw - 16), h = pop.offsetHeight || 0;
+    const wd = Math.min(320, vw - 16), h = pop.offsetHeight || 0;
     let top = r.bottom + 4; if (top + h > vh - 8 && r.top - h - 4 >= 8) top = r.top - h - 4;
     pop.style.width = wd + 'px'; pop.style.left = Math.round(Math.max(8, Math.min(r.left, vw - wd - 8))) + 'px'; pop.style.top = Math.round(Math.max(8, top)) + 'px';
   }
@@ -288,18 +285,22 @@ window.WizCore.appParts.chatsswitchDesk = function ({ doc = document, win = wind
     if (ctx.anchor && ctx.anchor === st.closedFrom && Date.now() - st.closedAt < 500) { st.closedFrom = null; return false; }
     if (st.open) close();
     if (!pop) {
-      pop = doc.createElement('section'); pop.className = 'cs-sheet cs-pop'; pop.id = 'chatsSwitch'; pop.hidden = true;
+      pop = doc.createElement('section'); pop.className = 'ap-panel cs-ap'; pop.id = 'chatsSwitch'; pop.hidden = true;
       pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Chats views');
       pop.addEventListener('click', e => { const b = e.target.closest?.('[data-csview]'); if (b) pick(b.dataset.csview); });
       doc.body.append(pop);
     }
-    st = { ...st, open: true, w: ctx.w, sw: ctx.sw, anchor: ctx.anchor || null, closedFrom: null };
+    st = { ...st, open: true, w: ctx.w, sw: ctx.sw, anchor: ctx.anchor || null, closedFrom: null, layer: null };
+    if (pop.parentNode !== doc.body) doc.body.append(pop); // (back from the bar's layer)
+    pop.dataset.at = 'title'; pop.removeAttribute?.('data-ptr');
     paint(); pop.dataset.how = how; pop.hidden = false; place();
     st.anchor?.setAttribute?.('aria-expanded', 'true');
     win.requestAnimationFrame(() => pop?.classList.add('open'));
-    (pop.querySelector('[aria-current="true"]') || items()[0])?.focus?.({ preventScroll: true });
+    focusCur();
     return true;
   }
+  // The keys start on the view showing.
+  function focusCur() { (pop.querySelector('[aria-current="true"]') || items()[0])?.focus?.({ preventScroll: true }); }
   function close(refocus = false) {
     if (!st.open) return false;
     st.open = false; st.closedAt = Date.now();
@@ -334,11 +335,14 @@ window.WizCore.appParts.chatsswitchDesk = function ({ doc = document, win = wind
   }, true);
   win.addEventListener('resize', () => close());
   addEventListener('wizard:app-counts', () => { if (st.open) { paint(); place(); } });
-  // The desktop's phone bar (core/phone-bar.js, wizard-ux issue 2238): the open popover moves over its AI chats tile.
-  function anchorTo(el) {
+  // The desktop's phone bar (core/phone-bar.js, wizard-ux issue 2238): the open menu moves over its AI chats tile. With
+  // the bar's menu layer (`layer`) it rises from the bar as the phone's does (the layer places it, it points at `el`).
+  function anchorTo(el, layer = null) {
     if (!st.open || !el?.getBoundingClientRect) return false;
     if (st.anchor !== el) st.anchor?.setAttribute?.('aria-expanded', 'false');
-    st.anchor = el; place(); el.setAttribute?.('aria-expanded', 'true'); return true;
+    st.anchor = el; el.setAttribute?.('aria-expanded', 'true');
+    if (layer && st.layer !== layer) { st.layer = layer; layer.append(pop); pop.dataset.at = 'bar'; paint(); focusCur(); } // (a move drops the focus)
+    place(); return true;
   }
   return Object.freeze({ on, open, close: () => close(), isOpen: () => st.open, view: () => (st.w && st.sw ? st.sw.view(st.w) : ''), pick, anchorTo });
 };
