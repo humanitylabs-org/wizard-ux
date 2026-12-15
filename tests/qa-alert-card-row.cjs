@@ -7,7 +7,8 @@
 // order of the buttons, and that Later and Done still act. QA_AGENT=<long name> tries a long agent name. Shots in QA_OUT.
 // Phone (wizard-ux issue 2993): rows stacked with at least 16px of empty space under the main button, tapping that gap
 // does nothing, Later/Done start at the words' edge, and the main button's hat and label sit about 18px from its edges
-// and 8px apart. A shell ending in '-larger' runs with Settings > Look > Text size: Larger.
+// and 8px apart (QA_SHELLS=phone-landscape: Open <App> still on its own row). A shell ending in '-larger' runs with
+// Settings > Look > Text size: Larger.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
@@ -16,7 +17,7 @@ const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'h
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'alert-card-row-evidence');
 const SHELLS = (process.env.QA_SHELLS || 'aiapps,classic-narrow,phone-393,phone-320').split(','), SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(',');
 const AGENT = process.env.QA_AGENT || '';
-const VIEW = { aiapps: [1440, 960], classic: [1440, 960], 'classic-narrow': [820, 900], phone: [412, 915], 'phone-393': [393, 852], 'phone-320': [320, 700] };
+const VIEW = { aiapps: [1440, 960], classic: [1440, 960], 'classic-narrow': [820, 900], phone: [412, 915], 'phone-393': [393, 852], 'phone-320': [320, 700], 'phone-landscape': [852, 393] };
 const HAT_INK = 14.08 * 1394 / 1876; // the hat's ink width: mask 88% of its 16px box tall, the artwork's 1394x1876 ratio
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), sec = Math.floor(now / 1000), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3;
