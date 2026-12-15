@@ -5,7 +5,8 @@
 // answers 'unavailable', the Mac setup page behind /wizard/mac-setup/phone answers 'off'; the row says Not set up and the
 // page is the onboarding's three steps: Sign in to Tailscale gives a login.tailscale.com link, then the companion app,
 // then the pairing QR; leaving and coming back keeps one panel; a phone seen turns it into the phone list),
-// phone-off (412 px, box answers off: today's page, the row says Not set up), nowhere (both answer unavailable/404:
+// mac-switch-off (the same Mac with wizard/devices-setup-steps off: today's page, row Off), phone-off (412 px, switch
+// on, box answers off: today's page, the row says Not set up), nowhere (both answer unavailable/404:
 // a plain note, no promised update), desktop (the page is "Devices": each phone with name and last seen, Unpair on each row,
 // "Pair another phone" opens the web/phone/ pane beside the chat with the connect QR), phone (412 px: the same
 // list; Pair another phone shows the same phone-connect's connect-another steps in place).
@@ -16,7 +17,7 @@ const { MODEL_OPTIONS } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://devices-page.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'devices-page-evidence');
-const CASES = (process.env.QA_CASES || 'mac,nowhere,desktop,phone,phone-off').split(',');
+const CASES = (process.env.QA_CASES || 'mac,mac-switch-off,nowhere,desktop,phone,phone-off').split(',');
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
 const SESSION = 'wizard_' + (now - 120e3) + '_aaaaaaaaaaaa';
@@ -36,19 +37,22 @@ async function runCase(browser, name) {
   const desktop = !name.startsWith('phone');   // mac and nowhere: a Wizard for Mac's desktop shell
   const entry = { name, errors: [], console: [], shots: [], outside: [] };
   phonesNow = PHONES;
-  mac = name === 'mac' ? { step: 'off', this_device: 'wizard', phones: [], error: null } : null;
-  service = ['mac', 'nowhere'].includes(name) ? { step: 'unavailable', error: null, phones: [] } : name === 'phone-off' ? { step: 'off', error: null, phones: [] } : null;
+  // wizard/devices-setup-steps (issue 2980) on for these; mac-switch-off is the same Mac with it off (today's page).
+  const steps = ['mac', 'phone-off'].includes(name);
+  mac = ['mac', 'mac-switch-off'].includes(name) ? { step: 'off', this_device: 'wizard', phones: [], error: null } : null;
+  service = ['mac', 'mac-switch-off', 'nowhere'].includes(name) ? { step: 'unavailable', error: null, phones: [] } : name === 'phone-off' ? { step: 'off', error: null, phones: [] } : null;
   const context = await browser.newContext(desktop ? { viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' }
     : { viewport: { width: 412, height: 900 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block',
       userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' });
   try {
     await context.routeWebSocket('**/*', w => w.close());
-    await context.addInitScript(({ desktop }) => {
+    await context.addInitScript(({ desktop, steps }) => {
       if (window !== top || sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
       for (const [k, v] of Object.entries({ 'wos.shell': desktop ? 'desktop' : 'phone', 'wux.shell': desktop ? 'desktop' : 'phone', 'wos.coached': 'true', 'wos.tour.v1': 'true',
         'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.channel.v1': 'latest', 'wizard.phone-banner.dismissed': '1' })) localStorage.setItem(k, v);
       if (desktop) localStorage.setItem('wos.desktop-view.v1', 'ai-apps');
-    }, { desktop });
+      if (steps) localStorage.setItem('wos.skin-tweaks.v1', JSON.stringify({ version: 1, preset: 'none', off: {}, mix: { 'wizard/devices-setup-steps': true } }));
+    }, { desktop, steps });
     const page = await context.newPage();
     await context.route('**/*', async r => {
       const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
@@ -155,6 +159,22 @@ async function runCase(browser, name) {
         await page.waitForFunction(() => { const f = document.querySelector('iframe[data-own-app="wizard-phone-steps"]'); return !!f?.contentDocument?.querySelector('.pb-inline'); }, null, { timeout: 20000 });
         entry.pane = true;
       }
+      return entry;
+    }
+    if (name === 'mac-switch-off') {
+      // Switch off: exactly today's page (ux#2979): the row says Off, one Sign in to Tailscale, no steps.
+      const v = await until(v => v.buttons.includes('Sign in to Tailscale') && v.row === 'Off', 'switch off: today\'s sign-in, row Off');
+      await nap(300); await shot('1-off');
+      entry.page = v;
+      assert.equal(v.panels, 0, 'no steps with the switch off');
+      assert.ok(/Your Wizard joins Tailscale/.test(v.page) && !/Phone access isn’t set up yet/.test(v.page), v.page);
+      // Turned on while the page is open (Try new features, the Tracker's Try it): the row and page change at once.
+      await page.evaluate(() => window.WosExperience.toggle('wizard/devices-setup-steps'));
+      const on = await until(v => v.row === 'Not set up' && v.panels === 1 && /^Phone access isn’t set up yet\./.test(v.page), 'switched on live: the steps');
+      await shot('2-on');
+      await page.evaluate(() => window.WosExperience.toggle('wizard/devices-setup-steps'));
+      await until(v => v.row === 'Off' && v.panels === 0 && v.buttons.includes('Sign in to Tailscale'), 'switched off live: today\'s page');
+      entry.live = on.row;
       return entry;
     }
     if (name === 'phone-off') {

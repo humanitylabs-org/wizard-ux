@@ -19,14 +19,14 @@ const PHONES = [
   { name: 'tab', os: 'android', online: false, last_seen: null },
 ];
 
-async function harness({ shell = 'desktop', pane = true, answer = null, banner = false } = {}) {
+async function harness({ shell = 'desktop', pane = true, answer = null, banner = false, tweaks = '' } = {}) {
   const calls = { pane: [], closed: 0 };
   class FixedDate extends Date { constructor(...a) { super(...(a.length ? a : [NOW])); } static now() { return NOW; } }
   const s = { console, Map, Set, Date: FixedDate, String, Promise, JSON, Math, Object, Array, AbortController, setTimeout, clearTimeout, setImmediate, CSS: { escape: String },
     navigator: { userAgent: 'Desktop' }, location: { host: 'example.test' },
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} } };
   s.window = s; s.self = s;
-  s.document = { activeElement: null, visibilityState: 'visible', documentElement: { dataset: { shell } },
+  s.document = { activeElement: null, visibilityState: 'visible', documentElement: { dataset: { shell, tweaks } },
     addEventListener() {}, createElement: () => ({ style: {} }), body: { appendChild() {} } };
   s.addEventListener = () => {};
   s.WizBrand = { html: 'W' };
@@ -104,12 +104,14 @@ test('phone-connect keeps each phone\'s last_seen from Phone Setup', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(v.phones.map(p => p.last_seen))), ['', '2026-12-13T09:00:00Z', '']);
 });
 
-// Before a phone opened this Wizard (wizard-ux issue 2980): the desktop page is the onboarding's three steps, and the
-// Settings list says Not set up / Setting up instead of Off. Browser proof: tests/qa-devices-page.cjs cases mac, phone-off.
+// Switch wizard/devices-setup-steps (wizard-ux issue 2980): before a phone opened this Wizard the desktop page is the
+// onboarding's three steps, and the Settings list says Not set up / Setting up instead of Off. Browser proof:
+// tests/qa-devices-page.cjs cases mac, mac-switch-off, phone-off.
+const ON = 'wizard/devices-setup-steps';
 const STEPS_HOST = /<p class="st-setup-note">Phone access isn’t set up yet\.<\/p><div class="st-steps" data-devices-steps><\/div>/;
 for (const [step, row] of [['off', 'Not set up'], ['signin', 'Setting up'], ['https', 'Setting up'], ['serving', 'Setting up']]) {
   test(`desktop, box at ${step}: the three steps, row ${row}`, async () => {
-    const h = await harness({ banner: true, answer: { step, phones: [], wizard_url: step === 'serving' ? 'https://wizard-5.example.ts.net/' : null } });
+    const h = await harness({ tweaks: ON, banner: true, answer: { step, phones: [], wizard_url: step === 'serving' ? 'https://wizard-5.example.ts.net/' : null } });
     assert.match(h.root.innerHTML, STEPS_HOST);
     assert.doesNotMatch(h.root.innerHTML, /Your phones|Connect a device/);
     assert.equal(h.s.WosSettings.pageSubtitle('phones'), row);
@@ -117,26 +119,35 @@ for (const [step, row] of [['off', 'Not set up'], ['signin', 'Setting up'], ['ht
 }
 
 test('desktop, serving with phones already listed: today\'s phone list stays (Unpair kept)', async () => {
-  const h = await harness({ banner: true, answer: { step: 'serving', phones: PHONES, wizard_url: 'https://wizard-5.example.ts.net/' } });
+  const h = await harness({ tweaks: ON, banner: true, answer: { step: 'serving', phones: PHONES, wizard_url: 'https://wizard-5.example.ts.net/' } });
   assert.doesNotMatch(h.root.innerHTML, /data-devices-steps/);
   assert.match(h.root.innerHTML, /Your phones/);
 });
 
 test('phone_seen: today\'s page, no steps host', async () => {
-  const h = await harness({ banner: true });
+  const h = await harness({ tweaks: ON, banner: true });
   assert.doesNotMatch(h.root.innerHTML, /data-devices-steps/);
   assert.equal(h.s.WosSettings.pageSubtitle('phones'), '3 devices');
 });
 
 test('phone shell, box at off: today\'s page, the row says Not set up (never Off)', async () => {
-  const h = await harness({ shell: 'phone', banner: true, answer: { step: 'off', phones: [] } });
+  const h = await harness({ tweaks: ON, shell: 'phone', banner: true, answer: { step: 'off', phones: [] } });
   assert.doesNotMatch(h.root.innerHTML, /data-devices-steps/);
   assert.match(h.root.innerHTML, /data-phone-connect/);
   assert.equal(h.s.WosSettings.pageSubtitle('phones'), 'Not set up');
 });
 
 test('no three-step panel here (a pinned app\'s frame): today\'s page', async () => {
-  const h = await harness({ answer: { step: 'off', phones: [] } });
+  const h = await harness({ tweaks: ON, answer: { step: 'off', phones: [] } });
   assert.doesNotMatch(h.root.innerHTML, /data-devices-steps/);
   assert.equal(h.s.WosSettings.pageSubtitle('phones'), 'Not set up');
 });
+
+for (const [step, row] of [['off', 'Off'], ['signin', 'Setting up'], ['serving', 'On']]) {
+  test(`switch off, box at ${step}: today's page and row (${row})`, async () => {
+    const h = await harness({ banner: true, answer: { step, phones: [], wizard_url: step === 'serving' ? 'https://wizard-5.example.ts.net/' : null } });
+    assert.doesNotMatch(h.root.innerHTML, /data-devices-steps|Phone access isn’t set up yet/);
+    assert.match(h.root.innerHTML, /<h4>Device access<\/h4><div class="st-pc" data-phone-connect>/);
+    assert.equal(h.s.WosSettings.pageSubtitle('phones'), row);
+  });
+}

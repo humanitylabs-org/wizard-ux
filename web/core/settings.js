@@ -80,7 +80,7 @@
   }
   // A quiet value on the right of a row, only where it tells you something at a glance; '' otherwise.
   function subtitle(id, ctx) {
-    if (id === 'phones') { const pc = phones(), v = pc?.view; if (!v) return ''; if (pc.lost) return 'Can’t check'; const n = v.phones.length; if (setupSteps(pc)) return v.step === 'off' ? 'Not set up' : 'Setting up'; return pc.on ? (n ? `${n} ${n === 1 ? 'device' : 'devices'}` : 'On') : pc.settingUp ? 'Setting up' : v.step === 'off' ? 'Not set up' : ''; }
+    if (id === 'phones') { const pc = phones(), v = pc?.view; if (!v) return ''; if (pc.lost) return 'Can’t check'; const n = v.phones.length; if (setupSteps(pc)) return v.step === 'off' ? 'Not set up' : 'Setting up'; return pc.on ? (n ? `${n} ${n === 1 ? 'device' : 'devices'}` : 'On') : pc.settingUp ? 'Setting up' : v.step === 'off' ? (stepsSwitch() ? 'Not set up' : 'Off') : ''; }
     if (id === 'appearance') return window.WosSkin ? (mySkinWorn() ? window.WosMySkin.active.name + ' · ' : '') + lookName(window.WosSkin, window.WosSkin.current) : '';
     if (id === 'phone') { if (shell()) return shellOrb()?.state.on ? 'Everywhere on' : ''; try { return JSON.parse(native()?.everywhere?.() || '{}').enabled ? 'Everywhere on' : ''; } catch (_) { return ''; } }
     if (id === 'recovery') { const n = new Set([...unsentAll(ctx), ...recovered()].map(x => x.id)).size; return n ? String(n) : ''; }
@@ -882,6 +882,12 @@
     // When the connection drops or comes back, re-check at once instead of showing the last answer as current.
     // The steps' own check saw a phone open this Wizard: check here at once, so the page turns into the phone list.
     try { addEventListener('wos:phone-paired', () => PH.pc?.refresh()); } catch (e) {}
+    // wizard/devices-setup-steps flipped (Try new features, the Tracker's Try it): redraw the row and the page at once.
+    try {
+      let was = stepsSwitch();
+      new MutationObserver(() => { const now = stepsSwitch(); if (now !== was) { was = now; for (const m of mounts) m.render(); } })
+        .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
+    } catch (e) {}
     try { window.WizLive?.onChange?.(() => { const off = !!window.WizLive.error && window.WizLive.error !== 'access'; if (off !== PH.off) { PH.off = off; PH.pc?.refresh(); } }); } catch (e) {}
     return PH.pc;
   }
@@ -900,15 +906,17 @@
     const a = p.last_seen ? window.WizCore?.ago?.(p.last_seen) : '';
     return !a ? 'Offline' : a === 'now' ? 'Last seen just now' : /^\d+[mh]$/.test(a) ? `Last seen ${a.replace(/m$/, ' min').replace(/h$/, a === '1h' ? ' hour' : ' hours')} ago` : `Last seen ${a}`;
   }
-  /* Before a phone opened this Wizard (wizard-ux issue 2980), the desktop page is the onboarding's own three steps
+  /* Switch wizard/devices-setup-steps (wizard-ux issue 2980, off by default): before a phone opened this Wizard, the
+   * Devices row says Not set up / Setting up and the desktop page is the onboarding's own three steps
    * (core/phone-banner.js mounted here: 1 · Sign in to Tailscale, 2 · Get the companion app, 3 · Pair your phone), the
    * same component and words as the chat onboarding's phone pane, so the one place to come back to after skipping that
    * step reads the same. Shown for off/signin/https, and for serving while no phone is on the list (a box already
    * listing phones keeps the list with Unpair). The phone shell, checking and unavailable keep the page below. */
   const STEPS_AT = new Set(['off', 'signin', 'https', 'serving']);
+  const stepsSwitch = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/devices-setup-steps'); } catch (e) { return false; } };
   function setupSteps(pc) {
     const v = pc?.view;
-    return phoneShell() === 'desktop' && !!window.WizPhoneBanner?.ready && !!v && !pc.lost && !pc.connecting
+    return stepsSwitch() && phoneShell() === 'desktop' && !!window.WizPhoneBanner?.ready && !!v && !pc.lost && !pc.connecting
       && pc.status === 'ok' && STEPS_AT.has(v.step) && !(v.step === 'serving' && v.phones?.length);
   }
   function devicesHtml(pc) {
