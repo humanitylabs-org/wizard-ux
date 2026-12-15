@@ -58,15 +58,13 @@ function boot({ native = false, items = [], devices = { this: { wizard: 'Local W
 }
 const remote = (id = 'other', extra = {}) => ({ id, name: 'Other Wizard', url: 'https://other.test', kind: 'remote', status: 'ready', ...extra });
 const managed = (extra = {}) => remote('managed', { kind: 'managed', role: 'technical-admin', org: 'Example group', ...extra });
-test('one Wizard: hidden stock control; two: icon only, for desktop and phone', async () => {
-  for (const shell of ['desktop', 'phone']) {
-    const b = boot({ shell }); const stop = b.start(); await b.w.list();
-    const control = (shell === 'desktop' ? b.slot : b.body).querySelector('button');
-    assert.equal(control.hidden, true);
-    await b.w.add({ name: 'Second', url: 'http://private-box:8923' });
-    assert.equal(control.hidden, false); assert.equal(control.textContent, ''); assert.equal(control.querySelectorAll('svg').length, 1);
-    assert.match(control.getAttribute('aria-label'), /Local Wizard/); stop();
-  }
+test('desktop: one Wizard hides the stock control; two: icon only', async () => {
+  const b = boot({ shell: 'desktop' }); const stop = b.start(); await b.w.list();
+  const control = b.slot.querySelector('button');
+  assert.equal(control.hidden, true);
+  await b.w.add({ name: 'Second', url: 'http://private-box:8923' });
+  assert.equal(control.hidden, false); assert.equal(control.textContent, ''); assert.equal(control.querySelectorAll('svg').length, 1);
+  assert.match(control.getAttribute('aria-label'), /Local Wizard/); stop();
 });
 test('native list renders active check, status, role and grouping', async () => {
   const b = boot({ native: true, items: [remote('mac', { name: 'My Mac', kind: 'this-mac' }), managed()] });
@@ -385,23 +383,21 @@ test('wizard-ux#1670: arriving from another Wizard marks it reached; managed and
   await assert.rejects(n.w.move('two', 'https://x.test'), /app that owns/);
 });
 
-// wizard-ux#2690 (switch wizard/always-wizard-switcher): the phone switcher shows with one Wizard as its name, opens a
-// bottom sheet, and a QR scanned from that sheet saves the Wizard and switches to it at once. Off: unchanged; desktop:
-// unchanged with the switch on.
-const ALWAYS = 'wizard/always-wizard-switcher';
+// wizard-ux#2690 (on for everyone): the phone switcher shows with one Wizard as its name, opens a
+// bottom sheet, and a QR scanned from that sheet saves the Wizard and switches to it at once. Desktop stays hidden.
 const words = n => n.querySelectorAll('b')[0]?.textContent ?? n.textContent;
-test('always switcher: phone shows the current Wizard with one, as a name; off and desktop stay hidden', async () => {
-  for (const [shell, tweaks, shown] of [['phone', ALWAYS, true], ['phone', '', false], ['desktop', ALWAYS, false]]) {
-    const b = boot({ shell, tweaks }); b.start(); await b.w.list();
+test('always switcher: phone shows the current Wizard with one, as a name; desktop stays hidden', async () => {
+  for (const [shell, shown] of [['phone', true], ['desktop', false]]) {
+    const b = boot({ shell }); b.start(); await b.w.list();
     const control = (shell === 'desktop' ? b.slot : b.body).querySelector('button');
-    assert.equal(control.hidden, !shown, `${shell} ${tweaks || 'off'}`);
+    assert.equal(control.hidden, !shown, shell);
     assert.equal(control.querySelector('.wz-workspaces-name')?.textContent ?? '', shown ? 'Local Wizard' : '');
     assert.equal(control.querySelector('.wz-workspaces-avatar')?.textContent ?? '', shown ? 'L' : '');
     assert.equal(control.getAttribute('aria-haspopup'), shown ? 'dialog' : 'menu');
   }
 });
 test('always switcher: one Wizard opens the bottom sheet; Add a Wizard scans and switches at once', async () => {
-  const b = boot({ shell: 'phone', tweaks: ALWAYS }); b.start(); await b.w.list();
+  const b = boot({ shell: 'phone' }); b.start(); await b.w.list();
   const scans = [], switched = [];
   b.win.WizardOSNative = { scanWizardQr: () => { scans.push(1); return 'started'; }, switchWizard: o => { switched.push(o); return 'started'; }, knownWizards: () => '[]' };
   b.body.querySelector('button').dispatchEvent(new Event('click'));
@@ -418,7 +414,7 @@ test('always switcher: one Wizard opens the bottom sheet; Add a Wizard scans and
   assert.equal(b.body.querySelector('.wz-workspaces-panel'), null, 'sheet closed');
 });
 test('always switcher: two Wizards list both with Manage; a tap switches; no camera keeps the typed Add sheet', async () => {
-  const b = boot({ shell: 'phone', tweaks: ALWAYS, local: [remote()] }); b.start(); await b.w.list();
+  const b = boot({ shell: 'phone', local: [remote()] }); b.start(); await b.w.list();
   b.body.querySelector('button').dispatchEvent(new Event('click'));
   const rows = b.body.querySelector('.wz-workspaces-panel').querySelectorAll('button');
   assert.deepEqual(rows.map(words), ['Local Wizard', 'Other Wizard', 'Add a Wizard', 'Manage Wizards']);
