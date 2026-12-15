@@ -1,7 +1,7 @@
 /* Skins and tweaks are separate choices (Miguel, 30 Oct 2026). A skin is only a look. A change ships on for everyone with
- * no tweak unless it needs one (wizard-os DECISIONS #119): a tweak exists only for a stated `reason` in its manifest,
- * experimental, preference or personal-data (tests/tweak-reasons.test.mjs). Every
- * tweak (web/tweaks/<author>/<id>) is one switch, off by default, labelled with its author; a quick
+ * no tweak unless it needs one (wizard-os DECISIONS 119): a tweak (web/tweaks/<author>/<id>) is a switch kept only for
+ * the `reason` its manifest states, experimental, preference or personal-data (tests/tweak-reasons.test.mjs); such a
+ * kept switch is off by default and labelled with its author; a quick
  * button per author turns all of theirs on (or off). Catalog `defaults` are built-in features, not experiments: on for
  * everyone, with an owner off-switch. Cached on each device as { mix } in wos.skin-tweaks.v1. A device from before keeps
  * exactly what it ran: the set its color used to bring (with its offs) is written into mix once, then never again.
