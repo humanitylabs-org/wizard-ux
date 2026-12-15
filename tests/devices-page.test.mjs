@@ -19,7 +19,7 @@ const PHONES = [
   { name: 'tab', os: 'android', online: false, last_seen: null },
 ];
 
-async function harness({ shell = 'desktop', pane = true } = {}) {
+async function harness({ shell = 'desktop', pane = true, answer = null, banner = false } = {}) {
   const calls = { pane: [], closed: 0 };
   class FixedDate extends Date { constructor(...a) { super(...(a.length ? a : [NOW])); } static now() { return NOW; } }
   const s = { console, Map, Set, Date: FixedDate, String, Promise, JSON, Math, Object, Array, AbortController, setTimeout, clearTimeout, setImmediate, CSS: { escape: String },
@@ -31,7 +31,9 @@ async function harness({ shell = 'desktop', pane = true } = {}) {
   s.addEventListener = () => {};
   s.WizBrand = { html: 'W' };
   s.fetch = async url => ({ ok: true, status: 200, json: async () => (String(url).includes('setup/phone')
-    ? { step: 'phone_seen', wizard_url: 'https://wizard-5.example.ts.net/', device_name: 'wizard-5.example.ts.net', phones: PHONES } : {}) });
+    ? (answer || { step: 'phone_seen', wizard_url: 'https://wizard-5.example.ts.net/', device_name: 'wizard-5.example.ts.net', phones: PHONES }) : {}) });
+  // The onboarding's three steps (core/phone-banner.js), ready on the desktop shell's top window.
+  if (banner) s.WizPhoneBanner = { ready: true, mount: () => true, unmount() {} };
   if (pane) s.WosChatOnboarding = { openPhonePane: async o => { calls.pane.push(o); return true; } };
   vm.runInNewContext(coreSource, s);
   s.WizCore.refreshApps = async () => {};
@@ -100,4 +102,41 @@ test('phone-connect keeps each phone\'s last_seen from Phone Setup', () => {
   vm.runInNewContext(connectSource, s);
   const v = s.WizPhoneConnect.norm({ step: 'phone_seen', wizard_url: 'https://w.example.ts.net/', phones: PHONES });
   assert.deepEqual(JSON.parse(JSON.stringify(v.phones.map(p => p.last_seen))), ['', '2026-12-13T09:00:00Z', '']);
+});
+
+// Before a phone opened this Wizard (wizard-ux issue 2980): the desktop page is the onboarding's three steps, and the
+// Settings list says Not set up / Setting up instead of Off. Browser proof: tests/qa-devices-page.cjs cases mac, phone-off.
+const STEPS_HOST = /<p class="st-setup-note">Phone access isn’t set up yet\.<\/p><div class="st-steps" data-devices-steps><\/div>/;
+for (const [step, row] of [['off', 'Not set up'], ['signin', 'Setting up'], ['https', 'Setting up'], ['serving', 'Setting up']]) {
+  test(`desktop, box at ${step}: the three steps, row ${row}`, async () => {
+    const h = await harness({ banner: true, answer: { step, phones: [], wizard_url: step === 'serving' ? 'https://wizard-5.example.ts.net/' : null } });
+    assert.match(h.root.innerHTML, STEPS_HOST);
+    assert.doesNotMatch(h.root.innerHTML, /Your phones|Connect a device/);
+    assert.equal(h.s.WosSettings.pageSubtitle('phones'), row);
+  });
+}
+
+test('desktop, serving with phones already listed: today\'s phone list stays (Unpair kept)', async () => {
+  const h = await harness({ banner: true, answer: { step: 'serving', phones: PHONES, wizard_url: 'https://wizard-5.example.ts.net/' } });
+  assert.doesNotMatch(h.root.innerHTML, /data-devices-steps/);
+  assert.match(h.root.innerHTML, /Your phones/);
+});
+
+test('phone_seen: today\'s page, no steps host', async () => {
+  const h = await harness({ banner: true });
+  assert.doesNotMatch(h.root.innerHTML, /data-devices-steps/);
+  assert.equal(h.s.WosSettings.pageSubtitle('phones'), '3 devices');
+});
+
+test('phone shell, box at off: today\'s page, the row says Not set up (never Off)', async () => {
+  const h = await harness({ shell: 'phone', banner: true, answer: { step: 'off', phones: [] } });
+  assert.doesNotMatch(h.root.innerHTML, /data-devices-steps/);
+  assert.match(h.root.innerHTML, /data-phone-connect/);
+  assert.equal(h.s.WosSettings.pageSubtitle('phones'), 'Not set up');
+});
+
+test('no three-step panel here (a pinned app\'s frame): today\'s page', async () => {
+  const h = await harness({ answer: { step: 'off', phones: [] } });
+  assert.doesNotMatch(h.root.innerHTML, /data-devices-steps/);
+  assert.equal(h.s.WosSettings.pageSubtitle('phones'), 'Not set up');
 });

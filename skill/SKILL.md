@@ -120,7 +120,7 @@ Voice & typing: speech-to-text, which microphone the phone uses, the text select
 - Microphone: which mic the phone records with: Phone mic only, Any connected mic, or a specific Bluetooth/USB/headset mic when it is connected. (Android app).
 
 ### Devices
-Devices: a phone over Tailscale (QR code), each paired phone with when it was last seen, Unpair, Pair another phone. (owner only).
+Devices: Not set up until a phone is paired, with onboarding's 3 steps (Sign in to Tailscale, companion app, pair). Then phones, last seen, Unpair. (owner only).
 - Device access: connect a phone (scan the QR). Your phones: each with last seen and Unpair (removes it on Tailscale). Pair another phone shows the code again. Turn off device access leaves Tailscale (asks; chats stay).
   - Pair another phone: opens the pairing pane again
   - Turn off device access: asks to confirm, then every device loses access until you connect one again

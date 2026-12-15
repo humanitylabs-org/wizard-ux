@@ -17,7 +17,7 @@ function el(doc, tag = 'div') {
     tagName: tag.toUpperCase(), className: '', innerHTML: '', dataset: {}, style: {}, isConnected: true, attrs: {}, kids: {}, children: [], parentNode: null,
     listeners: [], hidden: false, disabled: false,
     classList: { add(c) { if (!n.className.split(' ').includes(c)) n.className = (n.className + ' ' + c).trim() }, toggle(c, on) { const has = n.className.split(' ').includes(c); if (on === undefined) on = !has; n.className = n.className.split(' ').filter(x => x && x !== c).concat(on ? [c] : []).join(' ') }, contains(c) { return n.className.split(' ').includes(c) } },
-    setAttribute(k, v) { n.attrs[k] = v }, getAttribute(k) { return n.attrs[k] ?? null },
+    setAttribute(k, v) { n.attrs[k] = v }, getAttribute(k) { return n.attrs[k] ?? null }, removeAttribute(k) { delete n.attrs[k] },
     addEventListener(type, fn) { n.listeners.push(fn) }, removeEventListener() {},
     appendChild(c) { if (c.parentNode) c.parentNode.children = c.parentNode.children.filter(x => x !== c); c.parentNode = n; n.children.push(c); c.isConnected = true; return c },
     contains(c) { return c === n || n.children.some(k => k.contains(c)) },
@@ -331,4 +331,25 @@ test('the banner sits below a WizardOS update pill at the top, never under it', 
   const plain = page({ step: 'off' })
   await plain.wait()
   assert.equal(plain.bar.style.top, '48px', 'just under the top bar without a pill')
+})
+
+// Settings › Devices (wizard-ux issue 2980) mounts the same panel and repaints its page: mounting into a new host moves
+// the one panel there (a reopened step stays open), never a second panel; unmount takes it away.
+test('mounting again into a new host moves the same panel, never a second one', async () => {
+  const p = page({ step: 'serving' })
+  await p.wait()
+  assert.equal(p.s.WizPhoneBanner.ready, true)
+  const a = el(p.doc), b = el(p.doc)
+  assert.equal(p.s.WizPhoneBanner.mount(a), true); await settle()
+  const panel = a.children[0]
+  assert.ok(panel && find(panel, 'pb-step'), 'the three steps in the first host')
+  panel.click('toggle', { step: '1' })
+  assert.equal(findAll(panel, 'pb-step')[0].dataset.state, 'open', 'the owner reopened step 1')
+  assert.equal(p.s.WizPhoneBanner.mount(b), true)
+  assert.equal(b.children[0], panel, 'the same panel moved')
+  assert.equal(a.children.length, 0, 'not left behind')
+  assert.equal(findAll(panel, 'pb-step')[0].dataset.state, 'open', 'its state carried over')
+  p.s.WizPhoneBanner.unmount()
+  assert.equal(panel.isConnected, false, 'unmounted')
+  assert.equal(p.s.WizPhoneBanner.isOpen, false)
 })

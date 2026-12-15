@@ -53,7 +53,7 @@
       "help": "Voice & typing: speech-to-text, which microphone the phone uses, the text selection menu, and the desktop's voice buttons."
     },
     "phones": {
-      "help": "Devices: a phone over Tailscale (QR code), each paired phone with when it was last seen, Unpair, Pair another phone.",
+      "help": "Devices: Not set up until a phone is paired, with onboarding's 3 steps (Sign in to Tailscale, companion app, pair). Then phones, last seen, Unpair.",
       "when": "owner only"
     },
     "phone": {

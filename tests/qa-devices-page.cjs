@@ -1,9 +1,11 @@
 'use strict';
 // Settings › Devices (wizard-ux #2825) in a real browser on the real shells, past onboarding, with a fake box
 // whose Phone Setup has two paired phones (one online, one last seen 3 hours ago).
-// Cases (QA_CASES=a,b): mac (ux#2979: a fresh Wizard for Mac before its Tailscale sign-in: the Agent Service answers
-// 'unavailable', the Mac setup page behind /wizard/mac-setup/phone answers 'off'; the page offers Sign in to Tailscale,
-// which gives a login.tailscale.com link and, once signed in, the pairing QR), nowhere (both answer unavailable/404:
+// Cases (QA_CASES=a,b): mac (ux#2979, ux#2980: a fresh Wizard for Mac before its Tailscale sign-in: the Agent Service
+// answers 'unavailable', the Mac setup page behind /wizard/mac-setup/phone answers 'off'; the row says Not set up and the
+// page is the onboarding's three steps: Sign in to Tailscale gives a login.tailscale.com link, then the companion app,
+// then the pairing QR; leaving and coming back keeps one panel; a phone seen turns it into the phone list),
+// phone-off (412 px, box answers off: today's page, the row says Not set up), nowhere (both answer unavailable/404:
 // a plain note, no promised update), desktop (the page is "Devices": each phone with name and last seen, Unpair on each row,
 // "Pair another phone" opens the web/phone/ pane beside the chat with the connect QR), phone (412 px: the same
 // list; Pair another phone shows the same phone-connect's connect-another steps in place).
@@ -14,7 +16,7 @@ const { MODEL_OPTIONS } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://devices-page.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'devices-page-evidence');
-const CASES = (process.env.QA_CASES || 'mac,nowhere,desktop,phone').split(',');
+const CASES = (process.env.QA_CASES || 'mac,nowhere,desktop,phone,phone-off').split(',');
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
 const SESSION = 'wizard_' + (now - 120e3) + '_aaaaaaaaaaaa';
@@ -31,11 +33,11 @@ const view = () => ({ step: 'phone_seen', wizard_url: 'https://wizard-5.example.
   install_url: 'https://tailscale.com/download', error: null });
 
 async function runCase(browser, name) {
-  const desktop = name !== 'phone';   // mac and nowhere: a Wizard for Mac's desktop shell
+  const desktop = !name.startsWith('phone');   // mac and nowhere: a Wizard for Mac's desktop shell
   const entry = { name, errors: [], console: [], shots: [], outside: [] };
   phonesNow = PHONES;
   mac = name === 'mac' ? { step: 'off', this_device: 'wizard', phones: [], error: null } : null;
-  service = ['mac', 'nowhere'].includes(name) ? { step: 'unavailable', error: null, phones: [] } : null;
+  service = ['mac', 'nowhere'].includes(name) ? { step: 'unavailable', error: null, phones: [] } : name === 'phone-off' ? { step: 'off', error: null, phones: [] } : null;
   const context = await browser.newContext(desktop ? { viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' }
     : { viewport: { width: 412, height: 900 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block',
       userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' });
@@ -87,12 +89,16 @@ async function runCase(browser, name) {
     await page.evaluate(() => (window.__wux?.openSettings || window.__wos?.openSettings)('phones'));
     const state = () => page.evaluate(() => {
       const vis = n => !!n && n.getClientRects().length > 0;
-      const sec = [...document.querySelectorAll('[data-st-page="phones"], .st-sec, section')].find(s => vis(s) && /Device access|Your phones|Pair another phone/.test(s.textContent)) || document.body;
+      const sec = [...document.querySelectorAll('[data-st-page="phones"], .st-sec, section')].find(s => vis(s) && /Device access|Your phones|Pair another phone|Phone access isn’t set up yet/.test(s.textContent)) || document.body;
       return {
         title: [...document.querySelectorAll('h1, h2, h3, .st-title, .st-head b')].filter(vis).map(n => n.textContent.trim()).filter(Boolean),
         rows: [...sec.querySelectorAll('[data-device-row], .st-row')].filter(vis).map(n => n.textContent.replace(/\s+/g, ' ').trim()),
         buttons: [...sec.querySelectorAll('button, a')].filter(vis).map(b => b.textContent.trim()).filter(Boolean),
         text: sec.innerText.replace(/\s+/g, ' ').slice(0, 900),
+        // The Settings list's Devices row value and the three-step panels inside Settings (issue 2980).
+        row: (document.querySelector('[data-st-subtitle="phones"]')?.textContent || '').trim(),
+        panels: document.querySelectorAll('.st-inner .pb-inline').length,
+        page: (document.querySelector('.st-inner [data-settings-feature="phones"]')?.innerText || '').replace(/\s+/g, ' ').slice(0, 900),
       };
     });
     const until = async (fn, what, ms = 20000) => { const end = Date.now() + ms; let v; while (Date.now() < end) { try { v = await state(); if (await fn(v)) return v; } catch (_) {} await nap(300); } await shot('fail-' + what.replace(/\W+/g, '-')); throw new Error('timed out: ' + what + ' ' + JSON.stringify(v)); };
@@ -106,13 +112,16 @@ async function runCase(browser, name) {
       return entry;
     }
     if (name === 'mac') {
-      let v = await until(v => v.buttons.includes('Sign in to Tailscale'), 'Sign in to Tailscale offered');
+      // Not set up (issue 2980): the row says Not set up; the page is the onboarding's three steps, no Connect a device.
+      let v = await until(v => v.buttons.includes('Sign in to Tailscale') && v.panels === 1 && v.row === 'Not set up', 'Not set up: the three steps with Sign in to Tailscale');
       await nap(300); await shot('1-sign-in');
       entry.page = v;
-      const pageText = v.text.slice(v.text.lastIndexOf('Device access'));   // the page, not the Settings list beside it
-      assert.ok(!/update|isn’t available|can’t be set up/i.test(pageText), 'no unavailable note: ' + pageText);
-      await page.locator('[data-pc="start"]').filter({ visible: true }).click();
-      v = await until(v => /Sign in to Tailscale/.test(v.text) && /login\.tailscale\.com\/a\/qa2979/.test(v.text + v.buttons.join(' ')), 'the Tailscale sign-in link');
+      assert.ok(/^Phone access isn’t set up yet\./.test(v.page), 'the line first: ' + v.page);
+      for (const t of ['Sign in to Tailscale', 'Get the companion app', 'Pair your phone']) assert.ok(v.page.includes(t), t + ': ' + v.page);
+      assert.ok(!/Connect a device|update|isn’t available|can’t be set up|Your Wizard joins/i.test(v.page), 'no old off-state paragraph or button: ' + v.page);
+      await page.locator('[data-settings-feature="phones"] [data-pc="start"]').filter({ visible: true }).click();
+      v = await until(v => /login\.tailscale\.com\/a\/qa2979/.test(v.text + v.buttons.join(' ')) && v.row === 'Setting up', 'signin: the Tailscale sign-in link, row Setting up');
+      assert.equal(v.panels, 1, 'one panel after the repaint');
       await nap(300); await shot('2-signin');
       // Its Sign in to Tailscale button opens the sign-in page.
       await page.locator('[data-pc="open"][data-kind="signin"]').filter({ visible: true }).click();
@@ -120,11 +129,40 @@ async function runCase(browser, name) {
       while (!entry.outside.some(u => u.startsWith('https://login.tailscale.com/a/qa2979')) && Date.now() < end) await nap(200);
       entry.signin = entry.outside.filter(u => /login\.tailscale\.com/.test(u));
       assert.ok(entry.signin.length, 'Sign in to Tailscale opens login.tailscale.com: ' + JSON.stringify(entry.outside));
-      // Signed in: the Mac setup page relays the served address; the page reaches the pairing QR.
+      // Signed in: step 1 ticks, step 2 (the companion app) opens; I already have it leads to the pairing QR.
       mac = { ...mac, step: 'serving', signin_url: null, wizard_url: 'https://wizard-5.example.ts.net/', device_name: 'wizard-5.example.ts.net' };
-      v = await until(async () => page.evaluate(() => [...document.querySelectorAll('.pc-qr[data-qr^="wizard://connect?origin="]')].some(n => n.getClientRects().length > 0)), 'the pairing QR', 30000);
-      await nap(800); await shot('3-qr');
+      v = await until(async v => v.row === 'Setting up' && v.panels === 1 && await page.locator('[data-settings-feature="phones"] [data-pb="have-app"]').filter({ visible: true }).count() > 0, 'serving: step 2 open', 30000);
+      await shot('3-app');
+      await page.locator('[data-settings-feature="phones"] [data-pb="have-app"]').filter({ visible: true }).click();
+      v = await until(async () => page.evaluate(() => [...document.querySelectorAll('[data-settings-feature="phones"] .pc-qr[data-qr^="wizard://connect?origin="]')].some(n => n.getClientRects().length > 0)), 'the pairing QR', 30000);
+      await nap(800); await shot('4-qr');
       entry.qr = true;
+      // Leaving and coming back: one panel, never two.
+      await page.evaluate(() => window.__wux.openSettings('ai'));
+      await until(v => v.panels === 0, 'steps unmounted on leaving the page');
+      await page.evaluate(() => window.__wux.openSettings('phones'));
+      v = await until(v => v.panels === 1 && /Pair your phone/.test(v.page), 'back on Devices: one panel');
+      // A phone opened the Wizard: today's page (Your phones, Pair another phone, Turn off), steps unmounted.
+      phonesNow = PHONES; mac = { ...mac, step: 'phone_seen', phones: PHONES };
+      v = await until(v => /anas-pixel/.test(v.page) && v.panels === 0 && v.row === '2 devices', 'phone_seen: the phone list, row 2 devices', 30000);
+      assert.ok(/Your phones/.test(v.page) && /Pair another phone/.test(v.page) && /Turn off device access/.test(v.page), v.page);
+      assert.equal(v.buttons.filter(b => b === 'Unpair').length, 2, 'Unpair on each phone row');
+      await nap(300); await shot('5-paired');
+      // The onboarding's phone pane still opens and shows the steps.
+      await page.evaluate(() => window.__wux.openSettings('ai'));
+      const ok = await page.evaluate(() => window.WosChatOnboarding?.openPhonePane?.({}));
+      if (ok !== undefined) {
+        await page.waitForFunction(() => { const f = document.querySelector('iframe[data-own-app="wizard-phone-steps"]'); return !!f?.contentDocument?.querySelector('.pb-inline'); }, null, { timeout: 20000 });
+        entry.pane = true;
+      }
+      return entry;
+    }
+    if (name === 'phone-off') {
+      // The phone shell keeps today's page (issue 2980): no steps, the row still says Not set up.
+      const v = await until(v => v.row === 'Not set up' && /Device access/.test(v.page), 'phone shell: today\'s page, row Not set up');
+      await nap(300); await shot('1-off');
+      entry.page = v;
+      assert.equal(v.panels, 0, 'no steps on the phone shell');
       return entry;
     }
     let v = await until(v => /anas-pixel/.test(v.text), 'the paired phones listed');
