@@ -14,6 +14,7 @@ html[data-shell="desktop"][data-layout="ai-apps"] {
   --aad-ink-2: var(--wz-text-secondary, var(--ink-2, var(--wz-text, var(--ink))));
   --aad-canvas: var(--wz-base, var(--bg));
   --aad-main: var(--sk-win, var(--aad-canvas));
+  --aad-panel-lift: color-mix(in srgb, var(--aad-ink) 4%, transparent);   /* what the sidebar pane adds over the window */
   --aad-panel: color-mix(in srgb, var(--aad-ink) 4%, var(--aad-main));
   --aad-surface: color-mix(in srgb, var(--aad-ink) 6%, var(--aad-canvas));   /* the composer: white with a ring on light (ChatGPT), a lifted grey on dark */
   --aad-line: color-mix(in srgb, var(--aad-ink) 10%, transparent);
@@ -1267,15 +1268,17 @@ html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-pil
 }
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-pbar > .ch-ppill {
   flex: 0 1 auto; min-width: 0; height: 48px; min-height: 0; margin: 0; padding: 0 18px; border: 0; border-radius: 24px;
-  background: none; color: var(--wz-text-secondary, color-mix(in srgb, white 66%, black)); font: 600 .9375rem/1 var(--wz-font-ui, inherit); letter-spacing: 0;
+  background: none; color: var(--wz-text-secondary, color-mix(in srgb, white 66%, black)); font: 500 .9375rem/1 var(--wz-font-ui, inherit); letter-spacing: 0;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
   transition: background-color .16s ease-out, color .16s ease-out;
 }
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-pbar > .ch-ppill:not(.on):hover { color: var(--wz-text, var(--aad-ink, white)); }
+/* The selected and the unselected pill wear the phone's ink and fill (core/phone-sections.css; wizard-ux issue 2989:
+ * accent words on an accent-tinted pill read at 3.8:1): the text colour at 600 on a light tint of it, the others the
+ * secondary text at 500. Only the bar's place and size are the desktop's own. */
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-pbar > .ch-ppill.on {
-  color: var(--wz-accent, color-mix(in srgb, white 60%, blueviolet));
-  background-color: color-mix(in srgb, var(--wz-accent, color-mix(in srgb, white 60%, blueviolet)) 22%, var(--wz-surface-raised, var(--wz-panel, color-mix(in srgb, white 9%, black))));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wz-accent, color-mix(in srgb, white 60%, blueviolet)) 40%, transparent);
+  color: var(--wz-text, white); font-weight: 600;
+  background-color: color-mix(in srgb, var(--wz-text, white) 12%, var(--wz-surface-raised, var(--wz-panel, color-mix(in srgb, white 9%, black))));
 }
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-pbar > .ch-ppill:focus-visible { outline: 2px solid var(--wz-accent, color-mix(in srgb, white 60%, blueviolet)); outline-offset: -2px; }
 /* Inbox and Sent (wizard-ux issues 2483 and 2725): the phone's two equal tabs in its 224 px bar (core/inbox-sent-tabs.css),
@@ -1285,6 +1288,10 @@ html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-ist
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-pills > .ch-pdock { container-type: inline-size; }
 @container (max-width: 359px) { html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-pbar > .ch-ppill { padding: 0 11px; font-size: .875rem; } }
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-pills > .ch-scroll { padding-bottom: 88px; }
+/* The Inbox group stands off its pane as on the phone (wizard-ux issue 2989). The phone's group (the surface over the
+ * canvas) sits on the window colour; this pane is the window colour plus a lift, so the group gets the same lift on
+ * top. Without it the group was darker than this pane, a dark patch on a dark skin. */
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list .ch-sec.ch-ib > .ch-sec-b { background: linear-gradient(var(--aad-panel-lift), var(--aad-panel-lift)), linear-gradient(var(--wz-surface), var(--wz-surface)), var(--wz-canvas); }
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-pills > .ch-pill { bottom: 76px; left: 16px; transform: none; }
 /* No strip at the foot: the + alone, at the pane's bottom right, centred on the bar's row; the rows clear it. */
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-panel > .aad-foot { position: absolute; right: 16px; bottom: 16px; z-index: 6; padding: 0; gap: 0; pointer-events: none; }
