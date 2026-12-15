@@ -25,9 +25,9 @@
    * retrying" and offers the Troubleshooter only after a few minutes. Once back: "Back after a restart (system update,
    * 2 min)". With the switch off none of this runs and nothing is stored. */
   const RN_ID = 'wizard/restart-notice', RN_KEY = 'wos.restart-notice.v1';
-  const RN_OFFER_MS = 3 * 60e3, RN_LATE_MS = 2 * 60e3, RN_BACK_MS = 8000, RN_KEEP_MS = 30 * 60e3;
+  const RN_OFFER_MS = 3 * 60e3, RN_LATE_MS = 2 * 60e3, RN_BACK_MS = 8000, RN_CHAT_MS = 3 * 60e3, RN_KEEP_MS = 30 * 60e3;
   const rnOn = () => { try { return String(document.documentElement?.dataset?.tweaks || '').split(/\s+/).includes(RN_ID); } catch (_) { return false; } };
-  let rn = null, rnBack = '', rnBackT = 0, rnDone = '';
+  let rn = null, rnBack = '', rnBackT = 0, rnDone = '', rnInChat = false;
   let rnLoaded = false;
   function rnLoad() {
     if (rn || rnLoaded || !rnOn()) return;
@@ -41,6 +41,7 @@
     if (rn && rn.at === at) return;
     // A second notice for the same outage (the Agent Service's own stop after the computer's shutdown hook) keeps
     // when it started and, when it gives none, the reason already known.
+    try { window.WizReach?.noteBack?.(''); } catch (_) {} // a new restart replaces the last one's back line
     rn = { at, what, reason: reason || rn?.reason || '', expect: Math.max(1, Math.min(3600, Number(expect) || 120)), since: rn ? rn.since : Date.now(), down: !!rn?.down };
     rnSave();
   }
@@ -52,7 +53,12 @@
     if (!done.down && took < 5000) return; // a restart nobody could notice needs no line
     // Mid-sentence: "system update", but names keep their capitals ("Hermes update", "WizardOS update").
     const why = done.reason ? (/^(System|App|Apps|Update|Security|Kernel|Planned|Scheduled)\b/.test(done.reason) ? done.reason.charAt(0).toLowerCase() + done.reason.slice(1) : done.reason) + ', ' : '';
-    rnBack = `Back after a restart (${why}${Math.max(1, Math.round(took / 60e3))} min)`;
+    const line = `Back after a restart (${why}${Math.max(1, Math.round(took / 60e3))} min)`;
+    // One short line in the open chat (where the message box is), kept for a couple of minutes so it is still there
+    // when the phone is picked up again; only when no chat or dock can show it, the top pill says it for a moment.
+    rnInChat = false;
+    try { rnInChat = window.WizReach?.noteBack?.(line, RN_CHAT_MS) === true; } catch (_) {}
+    rnBack = line;
     clearTimeout(rnBackT); rnBackT = setTimeout(() => { rnBack = ''; render(); }, RN_BACK_MS);
   }
   function rnHealth(n) {
@@ -339,7 +345,8 @@
       }
     }
     // The old chain stays as it was: "Back online" never shows beside the WizardOS update banner or a down pill.
-    if (rnBack && !restarting && !updating && rnOn()) parts.push(`<div class="wx-banner net restored" role="status" data-wxnet="restored-restart"><span class="wx-row"><span class="wx-i" aria-hidden="true">✓</span><span class="wx-s">${esc(rnBack)}</span></span></div>`);
+    // Shown in the chat already: the pill stays quiet (no "Back online" either) for those few seconds.
+    if (rnBack && !restarting && !updating && rnOn()) { if (!rnInChat) parts.push(`<div class="wx-banner net restored" role="status" data-wxnet="restored-restart"><span class="wx-row"><span class="wx-i" aria-hidden="true">✓</span><span class="wx-s">${esc(rnBack)}</span></span></div>`); }
     else if (!restarting && !updating && net === 'restored' && !offHappy) parts.push(`<div class="wx-banner net restored" role="status" data-wxnet="restored"><span class="wx-i">✓</span><span class="wx-m">Back online</span></div>`);
     const crit = criticals(), sig = crit.map(s => s.id).sort().join(',');
     if (crit.length && sig !== critHidden && !H.inboxOpen?.()) {

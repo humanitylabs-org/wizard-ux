@@ -361,6 +361,17 @@
     const was = noticeWatch; noticeWatch = !!on;
     if (noticeWatch && !was && globalThis.document && !document.hidden) { clearTimeout(restartTimer); restartTimer = setTimeout(restartPoll, 5000); }
   }
+  // Once the box is back, status.js hands over one short line ("Back after a restart (system update, 2 min)") that sits
+  // in the open chat, where the restart note sat, for a couple of minutes (wizard-os#1650). Returns whether a chat or
+  // the voice dock showed it, so status.js can fall back to its top pill.
+  let backLine = '', backTimer = 0;
+  function noteBack(text, ms) {
+    backLine = String(text || ''); clearTimeout(backTimer); backTimer = 0;
+    if (backLine && ms > 0) backTimer = setTimeout(() => noteBack(''), ms);
+    restartChanged();
+    return !!backLine && [...(document.querySelectorAll?.('[data-restart-notice]') || [])].some(n => n.getClientRects?.().length);
+  }
+  const noteShown = () => !!(restartState() || backLine);
   let restart = null, restartDownAt = 0, restartTimer = 0, restartAsk = '', restartPolledAt = 0;
   const restartPick = h => ({ phase: ['waiting', 'ready', 'overdue'].includes(h.phase) ? h.phase : 'waiting',
     active: Number.isFinite(h.active) ? h.active : null, held: Number(h.held) || 0, oldest: Number(h.oldest_active_s) || 0,
@@ -391,11 +402,11 @@
     return false;
   }
   function restartKeepWatch() {
-    if (!restartState() || typeof MutationObserver !== 'function' || document.body?.nodeType !== 1) { restartKeep?.disconnect(); restartKeep = null; return; }
+    if (!noteShown() || typeof MutationObserver !== 'function' || document.body?.nodeType !== 1) { restartKeep?.disconnect(); restartKeep = null; return; }
     if (restartKeep) return;
     // Observer callbacks run as a microtask after the repaint, before the page is drawn: no frame without the note.
     restartKeep = new MutationObserver(() => {
-      if (restartKeepBusy || !restartState() || !restartKeepMissing()) return;
+      if (restartKeepBusy || !noteShown() || !restartKeepMissing()) return;
       restartKeepBusy = true;
       try { window.WosOutbox?.paintNotice?.(); } catch (_) {} finally { restartKeepBusy = false; }
     });
@@ -479,7 +490,7 @@
   }
   function restartNoticeHtml() {
     const st = restartState();
-    if (!st) return '';
+    if (!st) return backLine ? `<span data-restart-back>✓ ${esc(backLine)}</span>` : '';
     const n = st.held;
     const saved = n ? ` · ${n === 1 ? '1 message' : n + ' messages'} saved, sent after the restart` : ' · new messages are saved and sent after the restart';
     if (st.phase === 'restarting') return `<b>Wizard is restarting</b><span>Messages are saved and send by themselves.</span>`;
@@ -527,6 +538,7 @@
     directUrl,
     restart: restartState,
     watchNotice,
+    noteBack,
     restartHeld,
     restartChoose,
     paintRestart,

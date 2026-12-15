@@ -5,6 +5,8 @@ import { runWithChatsModel } from './fixtures/chats-list-model.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import { withWebParts } from './fixtures/web-parts.mjs';
 
 const source = readFileSync(new URL('../web/core/status.js', import.meta.url), 'utf8');
 const SWITCH = 'wizard/restart-notice';
@@ -175,4 +177,41 @@ test('switch off: "Back online" still never shows beside the WizardOS update ban
   h.up();
   assert.match(h.html(), /data-wxupd/);
   assert.doesNotMatch(h.html(), /Back online/);
+});
+
+test('switch on: once back, the line sits in the open chat (not the top pill) when a chat or the dock can show it', () => {
+  const h = setup();
+  const lines = [];
+  h.ctx.WizReach.noteBack = (text, ms) => { lines.push([text, ms]); return !!text; };
+  h.notice(NOTICE);
+  assert.deepEqual(lines, [['', undefined]], 'a new restart clears the last one\'s back line');
+  h.down(); h.advance(90e3); h.up();
+  assert.deepEqual(lines.at(-1), ['Back after a restart (system update, 2 min)', 180e3]);
+  assert.doesNotMatch(h.text(), /Back after a restart/, 'no second copy in the top pill');
+  assert.equal(h.html(), '');
+});
+
+// core/reach.js owns the note beside the message box (the graceful restart note's place): the back line uses it too.
+test('reach.js noteBack: the back line is painted where the restart note sits and leaves by itself', () => {
+  const reachSource = withWebParts(readFileSync(new URL('../web/core/reach.js', import.meta.url), 'utf8'));
+  const kids = [], timers = [];
+  const host = { children: kids, appendChild(c) { c.parentElement = host; kids.push(c); return c; }, querySelector: sel => (sel === '[data-restart-notice]' ? kids.find(c => 'restartNotice' in c.dataset) || null : null) };
+  const el = () => ({ dataset: {}, classList: { toggle() {} }, innerHTML: '', setAttribute() {}, addEventListener() {}, remove() { kids.splice(kids.indexOf(this), 1); } });
+  const document = { hidden: true, documentElement: { dataset: {} }, body: {}, createElement: el, addEventListener() {},
+    querySelectorAll: sel => (sel === '[data-restart-notice]' ? kids.filter(c => 'restartNotice' in c.dataset) : []) };
+  const ctx = { document, navigator: { onLine: true }, location: { hostname: 'wizard.example.com' }, Event, AbortController, console,
+    Date: { now: () => 0 }, dispatchEvent() {}, addEventListener() {}, fetch: async () => ({ ok: false, status: 503, json: async () => ({}) }),
+    setTimeout(fn, ms) { timers.push([fn, ms]); return timers.length; }, clearTimeout() {} };
+  ctx.window = ctx; ctx.globalThis = ctx; vm.runInNewContext(reachSource, ctx);
+  const api = ctx.WizReach;
+  api.paintRestart([host]);
+  assert.equal(kids.length, 0, 'nothing without a restart or a back line');
+  api.noteBack('Back after a restart (system update, 2 min)', 180e3);
+  api.paintRestart([host]);
+  assert.equal(kids.length, 1);
+  assert.match(kids[0].innerHTML, /data-restart-back>✓ Back after a restart \(system update, 2 min\)</);
+  const [clear, ms] = timers.at(-1);
+  assert.equal(ms, 180e3);
+  clear(); api.paintRestart([host]);
+  assert.equal(kids.length, 0, 'gone after a few minutes');
 });
