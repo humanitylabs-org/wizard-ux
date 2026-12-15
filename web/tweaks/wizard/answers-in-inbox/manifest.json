@@ -1,0 +1,16 @@
+{
+  "id": "wizard/answers-in-inbox",
+  "name": "Answers to your questions in Inbox",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-agent-service#962"
+  ],
+  "filed_by": "James",
+  "description": "Off (the default), an answer that arrives later to a question you asked can wait in Sent when Smart inbox guesses from your words that it needs nothing from you. On, your agent marks the answer to a question you asked it and that answer lands in Inbox once, its one-line verdict as the line you read (\"... Read the answer\"); progress notes and updates the agent started itself stay out. Only changes anything with Smart inbox on."
+}

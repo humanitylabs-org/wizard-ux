@@ -20,6 +20,7 @@
     "wizard/attention-triage",
     "wizard/always-wizard-switcher",
     "wizard/working-in-inbox",
+    "wizard/answers-in-inbox",
     "wizard/working-clock",
     "wizard/alert-labels",
     "wizard/sent-running-count",
