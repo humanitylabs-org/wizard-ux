@@ -33,7 +33,8 @@ function setup({ on = true, store = new Map(), shellWindows = true, clockAt = Da
   const h = {
     ctx, L, store,
     html: () => nodes.get('wxBanners')?.innerHTML || '',
-    text: () => h.html().replace(/<[^>]*>/g, ''),
+    // The visible text: every character outside a tag (a plain scan, not a sanitiser).
+    text: () => { let out = '', inTag = false; for (const ch of h.html()) { if (ch === '<') inTag = true; else if (ch === '>') inTag = false; else if (!inTag) out += ch; } return out; },
     event(name, detail) { (events[name] || []).forEach(fn => fn({ detail })); },
     notice(n) { h.event('wos:restart-notice', n); },
     advance(ms) {
