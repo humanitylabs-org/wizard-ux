@@ -23,7 +23,6 @@
     "wizard/sent-running-count",
     "wizard/voice-call",
     "wizard/apprail-follows-split",
-    "wizard/quiet-app-updates",
     "wizard/restart-notice",
     "wizard/tile-menu-hint"
   ],

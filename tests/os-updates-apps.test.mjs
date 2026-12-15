@@ -348,15 +348,11 @@ test('wizard-app-manager#764: an update asked for while another runs is queued; 
   assert.match(rowOf(ha, 'wizard-notes'), /<span class="st-val">Up to date<\/span>/);
 });
 
-test('wizard-app-manager#1618: with wizard/quiet-app-updates on, the App Manager history lists Recently updated; off, nothing', async () => {
+test('wizard-app-manager#1618: the App Manager history lists Recently updated; without it, nothing', async () => {
   const history = [{ id: 'wizard-messenger', name: 'Messenger', from: 252, to: 253, version: '0.2.0-unified.16.253', at: 1797260400 },
     { id: 'cinequeue', name: 'Movies', moved: true, at: 1797256800 }, { id: 'wizard-notes', name: '<b>', at: 1797253200 },
     { id: 'bad', at: 'x' }, 'junk', null];
-  const off = await load({ mgr: () => [200, { ...MGR, history }] });
-  await off.U.loadApps();
-  assert.doesNotMatch(off.U.html(), /Recently updated|data-osu-app-recent/, 'switch off: Settings as before');
   const on = await load({ mgr: () => [200, { ...MGR, history }] });
-  on.document.documentElement.dataset.tweaks = 'wizard/update-bug-reports wizard/quiet-app-updates';
   await on.U.loadApps();
   const h = on.U.html();
   assert.match(h, /<span class="osu-lbl" data-osu-app-recent-lbl>Recently updated<\/span><div class="st-row static" data-osu-app-recent="wizard-messenger"><span class="st-tx"><b>Messenger<\/b><span>Updated to 0.2.0-unified.16.253 · 2026-12-14 15:00 UTC<\/span><\/span><\/div>/);
@@ -364,7 +360,6 @@ test('wizard-app-manager#1618: with wizard/quiet-app-updates on, the App Manager
   assert.match(h, /data-osu-app-recent="wizard-notes"><span class="st-tx"><b>&lt;b&gt;<\/b><span>Updated · 2026-12-14 13:00 UTC<\/span>/);
   assert.deepEqual([...h.matchAll(/data-osu-app-recent="([^"]+)"/g)].map(m => m[1]), ['wizard-messenger', 'cinequeue', 'wizard-notes']);
   const none = await load({ mgr: () => [200, MGR] });
-  none.document.documentElement.dataset.tweaks = 'wizard/quiet-app-updates';
   await none.U.loadApps();
   assert.doesNotMatch(none.U.html(), /Recently updated/, 'an App Manager without history: nothing');
 });
