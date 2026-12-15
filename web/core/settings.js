@@ -900,9 +900,11 @@
     const v = pc.view;
     // The component shows while it has something to do (sign in, the first pairing, the connect-another steps); under
     // the list it stays attached but hidden, so it keeps checking and a phone removed in Tailscale leaves the list.
-    const quiet = pc.on && !pc.connecting && v.step === 'phone_seen';
+    // Kept mounted even before the first view arrives (or on an older Wizard with no answer at all), so the
+    // component can draw its own unavailable/retry state and keep polling.
+    const quiet = !!v && pc.on && !pc.connecting && v.step === 'phone_seen';
     let h = `<div class="st-group"${quiet ? ' hidden' : ''}><h4>Device access</h4><div class="st-pc" data-phone-connect></div></div>`;
-    if (pc.on && !pc.connecting) {
+    if (v && pc.on && !pc.connecting) {
       h += '<div class="st-group st-devices"><h4>Your phones</h4>';
       h += v.phones.length ? v.phones.map(p => `<div class="st-row wz-row static st-device" data-device-row="${esc(p.name)}"><span class="st-tx wz-main"><b>${esc(p.name)}</b><small>${esc(osName(p.os))} · ${esc(lastSeenText(p))}</small></span><button type="button" class="wz-button quiet small" data-st="device-unpair" data-device="${esc(p.name)}" aria-label="Unpair ${esc(p.name)}">Unpair</button></div>`).join('')
         : '<div class="st-empty">No phone paired yet.</div>';
@@ -921,8 +923,7 @@
   }
   register({ id: 'phones', page: 'phones', aliases: ['phones', 'devices', 'phone-access'], available: phonesAvailable, html() {
     const pc = phones(); if (!pc) return '';
-    if (pc.view) return devicesHtml(pc);
-    return phonesOffHtml(pc);
+    return devicesHtml(pc);
   }, painted(ctx, section) {
     const host = section?.querySelector('[data-phone-connect]'); if (host) phones()?.attach(host);
   }, deferRefresh: () => PH.confirm || !!PH.unpair,
