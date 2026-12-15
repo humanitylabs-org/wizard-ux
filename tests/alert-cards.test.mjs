@@ -86,6 +86,25 @@ test('issue 2993: on the phone the rendered buttons stack with 16px clear and th
   assert.deepEqual(desk, { dir: '', gap: '16px 8px', rowGap: '16px 8px', pairLeft: 'auto', pad: '6px 11px', hatGap: '6px', laterPad: '6px 11px' });
 });
 
+test('issue 2993: a tap that lands between the button rows does nothing, a tap on a button still acts', () => {
+  const bindSwipe = runRecording(`${block(drafts, '  function bindSwipe(root, done) {')}\nthis.b = bindSwipe;`, { SEL: '.ch-acard[data-acard]' }).b;
+  const on = {}, root = { addEventListener: (t, f, cap) => { if (cap) (on[t] = on[t] || []).push(f); } };
+  bindSwipe(root, () => {});
+  const later = { getBoundingClientRect: () => ({ left: 58, right: 145, top: 330, bottom: 366 }), closest: q => (q === '.ch-acard-acts button' ? later : q === '.ch-acard-acts' ? {} : null) };
+  const gap = { closest: q => (q === '.ch-acard-acts' ? {} : null) };
+  const tap = (downOn, x, y, clicked = later) => {
+    for (const f of on.pointerdown) f({ pointerType: 'touch', target: downOn, clientX: x, clientY: y });
+    const e = { target: clicked, stopped: false, stopPropagation() { this.stopped = true; }, preventDefault() {} };
+    for (const f of on.click) f(e);
+    return e.stopped ? 'dropped' : 'acts';
+  };
+  assert.equal(tap(gap, 100, 322), 'dropped', 'finger in the gap, touch adjustment clicked Later');
+  assert.equal(tap(later, 100, 340), 'acts', 'finger on Later');
+  const keyboard = { target: later, stopped: false, stopPropagation() { this.stopped = true; }, preventDefault() {} };
+  for (const f of on.click) f(keyboard);
+  assert.equal(keyboard.stopped, false, 'Enter on a focused button (no finger) still acts');
+});
+
 // notifAct: Done / Later on one card of several moves to the next card (below, else above) on the phone too
 function acting(items, curId, phone = true) {
   const w = { id: 'chat', thread: '__new__' }, state = { draft: '', trail: ['x'] }, calls = [], toasts = [], flips = [];

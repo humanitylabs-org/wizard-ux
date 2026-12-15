@@ -165,6 +165,9 @@ const report = { origin, web, cases: [] };
           const tx = pri.x + Math.min(pri.w, 150) / 2, ty = (pri.b + next) / 2;
           entry.gapHit = await page.evaluate(([x, y]) => { const n = document.elementFromPoint(x, y); return n ? (n.closest('button') ? 'button:' + n.closest('button').dataset.chact : n.className || n.tagName) : ''; }, [tx, ty]);
           assert.ok(/ch-acard-acts|ch-acard-row/.test(entry.gapHit), 'the gap is the empty action area, no button: ' + entry.gapHit);
+          // a finger tap (Chromium's touch adjustment would hand it to the nearest button) on every 2px row of the gap
+          entry.gapTaps = [];
+          for (let y = pri.b + 1; y < next - 0.5; y += 2) { await page.touchscreen.tap(tx, y); entry.gapTaps.push(Math.round(y - pri.b)); await nap(250); }
           await page.mouse.click(tx, ty); await nap(700);
           assert.equal(entry.marks.length, marks0, 'tapping the gap marks nothing'); assert.equal(entry.sends.length, sends0, 'tapping the gap sends nothing');
           assert.equal(await page.evaluate(() => [...document.querySelectorAll('textarea')].map(t => t.value).join('|')), draft0, 'tapping the gap fills no composer');
@@ -172,9 +175,9 @@ const report = { origin, web, cases: [] };
         }
         // Later on the open card, then Done on the next: they still act
         const before = entry.marks.length;
-        await vis('.ch-acard.is-open [data-chact="snooze"]').click(); await nap(900);
+        await vis('.ch-acard.is-open [data-chact="snooze"]')[phone ? 'tap' : 'click'](); await nap(900);
         assert.ok(entry.marks.slice(before).some(x => x.read && x.ids.includes('qa-o1')), 'Later marks it read');
-        await vis('.ch-acard.is-open [data-chact="done"]').click(); await nap(900);
+        await vis('.ch-acard.is-open [data-chact="done"]')[phone ? 'tap' : 'click'](); await nap(900);
         assert.ok(entry.marks.slice(before).some(x => x.archived && x.ids.includes('qa-o2')), 'Done archives it');
         // keyboard: Enter on the focused main button asks the agent (the composer gets the alert), as before
         await page.evaluate(() => [...document.querySelectorAll('.ch-acard.is-open [data-chact="resolve"]')].find(n => n.getClientRects().length).focus());
