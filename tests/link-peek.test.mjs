@@ -111,7 +111,8 @@ function topDoc({ msgs, compose, inner = { w: 1440, h: 900 }, cardH = 107, drive
   const rect = r => ({ left: r.l, top: r.t, right: r.r, bottom: r.b, width: r.r - r.l, height: r.b - r.t });
   const el = (r, extra = {}) => ({ isConnected: true, getClientRects: () => [1], getBoundingClientRect: () => rect(r), ...extra });
   const comp = el(compose), thread = { querySelectorAll: s => s === '.ch-compose' ? [comp] : [] };
-  const m = el(msgs, { parentElement: thread });
+  const ms = {}, m = el(msgs, { parentElement: thread, clientWidth: msgs.r - msgs.l, clientHeight: msgs.b - msgs.t, scrollTop: 0, scrollHeight: msgs.b - msgs.t,
+    pad: { l: msgs.pl ?? 56, r: msgs.pr ?? 56 }, style: { setProperty: (k, v, imp) => { ms[k] = [v, imp]; }, removeProperty: k => { delete ms[k]; }, getPropertyValue: k => ms[k]?.[0] || '' } });
   const at = el({ l: 0, t: 0, r: inner.w, b: inner.h }, { querySelectorAll: s => s === '.ch-msgs' ? [m] : [] });
   const props = {}, attrs = {};
   const card = { tag: 'aside', style: { setProperty: (k, v) => { props[k] = v; }, removeProperty: k => { delete props[k]; } }, attrs, children: [],
@@ -121,13 +122,13 @@ function topDoc({ msgs, compose, inner = { w: 1440, h: 900 }, cardH = 107, drive
   card.box = { children: [], firstChild: null, appendChild(c) { this.children.push(c); this.firstChild = this.children[0]; } };
   card.querySelector = s => s === '.lpk-pv' ? card.box : null;
   const node = tag => tag === 'aside' ? card : { tag, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, getAttribute(k) { return this.attrs[k]; } };
-  const doc = { documentElement: { dataset: {} }, body: { appendChild() {} }, createElement: node, defaultView: { innerWidth: inner.w, innerHeight: inner.h }, querySelectorAll: () => [] };
+  const doc = { documentElement: { dataset: {} }, body: { appendChild() {} }, createElement: node, defaultView: { innerWidth: inner.w, innerHeight: inner.h, getComputedStyle: x => ({ paddingLeft: x.pad.l + 'px', paddingRight: x.pad.r + 'px' }) }, querySelectorAll: () => [] };
   const ctx = { URL, location: { href: 'https://wizard.test/wizard-os-home/', origin: 'https://wizard.test' }, window: { WizCore: { deeplink: null, esc: v => String(v) } } };
   vm.runInNewContext(src, ctx);
   const P = ctx.window.WosBoundView.peekCard({ doc, appName: id => id === 'reports' ? 'Reports' : '' });
-  if (drive) return { P, ctx, at, card, props, attrs };
+  if (drive) return { P, ctx, at, card, props, attrs, ms };
   P.show('c1', { key: 'k', url: '/reports/x/', app: 'reports', title: 'R', at, open() {}, dismiss() {} });
-  return { card, props, attrs };
+  return { P, card, props, attrs, ms };
 }
 test('reply card at the top: 12 px under the transcript top, 16 px in from the chat edge; preview under it with a label', () => {
   const { card, props, attrs } = topDoc({ msgs: { l: 460, t: 146, r: 1320, b: 823 }, compose: { l: 460, t: 823, r: 1320, b: 892 } });
@@ -143,6 +144,23 @@ test('reply card at the top: a short or narrow chat skips the preview and loads 
     assert.ok('data-nopv' in attrs, JSON.stringify(msgs)); card.onfocusin();
     assert.deepEqual(card.box.children, [], 'no preview loaded');
   }
+});
+
+// A clear right margin (wizard-ux issue 2946): while the card shows, the transcript's right padding reaches 24 px left
+// of the card (and so of the preview under it); hover changes nothing; hide gives the padding back; a chat too narrow
+// for a readable column keeps its padding and gets no preview.
+test('reply card: the transcript keeps a clear right margin for the card and preview, set before hover, given back on hide', () => {
+  const t = topDoc({ msgs: { l: 440, t: 48, r: 1440, b: 822, pl: 116, pr: 116 }, compose: { l: 556, t: 822, r: 1324, b: 876 } });
+  // card 1176-1424: content ends at 1176 - 24 = 1152, 288 px in from the transcript's right edge
+  assert.deepEqual(t.ms['padding-right'], ['288px', 'important']); assert.ok(!('data-nopv' in t.attrs));
+  t.card.onpointerenter(); assert.deepEqual(t.ms['padding-right'], ['288px', 'important'], 'hover keeps the same margin');
+  t.P.hide(); assert.equal(t.ms['padding-right'], undefined, 'hide gives the padding back');
+  // a column already ending left of the card keeps its own padding
+  const w = topDoc({ msgs: { l: 0, t: 48, r: 1440, b: 822, pl: 400, pr: 400 }, compose: { l: 400, t: 822, r: 1040, b: 876 } });
+  assert.equal(w.ms['padding-right'], undefined);
+  // too narrow for a readable column beside the card: no margin, no preview, the card stays
+  const n = topDoc({ msgs: { l: 320, t: 48, r: 760, b: 822, pl: 24, pr: 24 }, compose: { l: 320, t: 822, r: 760, b: 876 }, inner: { w: 760, h: 900 } });
+  assert.equal(n.ms['padding-right'], undefined); assert.ok('data-nopv' in n.attrs);
 });
 
 // Agent chat parity (AGENTS.md): the card is the same for the main agent's thread and a routed agent's (host-profile,
