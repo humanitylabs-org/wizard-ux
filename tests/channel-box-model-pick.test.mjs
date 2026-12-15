@@ -152,14 +152,14 @@ test('a take keeps the box it started in: modelRoute by box key, whatever channe
 // The real sendChat (core/chats-send.js, as tests/app-share-wizard.test.mjs runs it) with a window's New chat pick.
 async function send({ space, route, fail = false }) {
   const start = chats.indexOf('  async function sendChat('), end = chats.indexOf('  const picker =', start);
-  const c = { draft: '', files: [], newModel: { model: 'claude-sonnet', provider: 'anthropic' } }, enqueued = [];
+  const c = { draft: '', files: [], newModel: { model: 'claude-sonnet', provider: 'anthropic' } }, enqueued = [], during = [];
   const sandbox = { window: {}, INC: null, W: { w1: { id: 'w1', app: 'chats', thread: '__new__' } }, ch: () => c, joinWords: (a, b) => [a, b].filter(Boolean).join('\n\n'), focusOf: () => null,
     PW: { newModel: x => x.newModel, follow() {} }, winAgent: () => '', AGS: () => null, KIT: { drafts: { get: () => ({}), clear() {}, set() {}, setReply() {} } }, LIVE: {}, setDraft() {}, toast() {},
-    OUTBOX: { async enqueue(it) { if (fail) throw new Error('disk full'); enqueued.push(it); return { durable: true, sessionId: 'wizard_n1' }; } }, spaceMember() {}, openChat() {},
+    OUTBOX: { async enqueue(it) { during.push(c.newModel?.model || null); if (fail) throw new Error('disk full'); enqueued.push(it); return { durable: true, sessionId: 'wizard_n1' }; } }, spaceMember() {}, openChat() {},
     viewContext: () => '', isWorking: () => false, pendRef: f => f, renderChats() {}, applyLayout() {}, deskOf: () => 0, leaveAfterSend: () => false };
   vm.runInNewContext(chats.slice(start, end) + ';this.sendChat=sendChat;', sandbox);
   await sandbox.sendChat('w1', 'Ship it', 'typing', null, { sid: '__new__', away: true, ...(space !== undefined ? { space } : {}), ...(route ? { route } : {}) }).catch(() => null);
-  return { c, enqueued };
+  return { c, enqueued, during };
 }
 
 test('a typed channel post leaves the window\'s New chat pick alone (review)', async () => {
@@ -169,11 +169,13 @@ test('a typed channel post leaves the window\'s New chat pick alone (review)', a
   assert.equal(post.c.newModel?.model, 'claude-sonnet', 'the window\'s New chat pick is kept');
   const failed = await send({ space: 'launch', route: opus, fail: true });
   assert.equal(failed.c.newModel?.model, 'claude-sonnet', 'a failed post never puts the box pick on the window');
-  // A plain New chat send uses the window's pick once (cleared), and gets it back if the save fails.
+  // A plain New chat send uses the window's pick once (cleared once saved), and keeps it if the save fails: the pick is
+  // never taken off the New chat before the save (wizard-ux issue 2950: the chip painted the default meanwhile).
   const plain = await send({ route: opus });
   assert.equal(plain.c.newModel, null);
+  assert.deepEqual(plain.during, ['claude-sonnet'], 'the New chat still shows its pick while the outbox saves the message');
   const plainFail = await send({ route: opus, fail: true });
-  assert.equal(plainFail.c.newModel?.model, 'claude-opus');
+  assert.equal(plainFail.c.newModel?.model, 'claude-sonnet');
 });
 
 // The real channel block with channelSend (core/chats-chanbox.js) and the shell's modelRoute (the createChats export).

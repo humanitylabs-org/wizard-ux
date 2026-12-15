@@ -209,7 +209,9 @@ window.WizCore.chatsParts.send = function ({ AGS, applyLayout, ch, chanDraftKey,
     if (here && !voice) { KIT.drafts.clear(dkey); c.draft = ''; c.files = []; }
     if (here) PW?.follow(wid, true, sid);
     const chanPost = isNew && typeof opts.space === 'string'; // a channel's post: its box keeps its own pick (issue 1309)
-    if (nm && !chanPost) c.newModel = null;
+    // The pick stays on this New chat until the message is saved (wizard-ux issue 2950): cleared before the save, the
+    // window painted the default (Opus) for a frame while the outbox wrote it, then the new thread took the pick.
+    const heldPick = nm && !chanPost ? c.newModel : undefined;
     const carried = carryText ? c.carry : null;
     if (carried) c.carry = null;
     // Send and go: on the phone a reply steps back one level; a new thread
@@ -243,6 +245,7 @@ window.WizCore.chatsParts.send = function ({ AGS, applyLayout, ch, chanDraftKey,
         instructions, files: files.map(f => ({ id: f.id, name: f.name, mime: f.mime, bytes: f.bytes })), ...(reply ? { reply } : {}), wid: here ? wid : '', how, source: 'chat', space: false, ...(nm ? { model: nm.model, provider: nm.provider } : {}), ...(AGID ? { agent: AGID } : {}),
         ...(typedDump ? { dump: true, typedDump: true } : {}) });
       picks?.settle(true);
+      if (heldPick !== undefined && c.newModel === heldPick) c.newModel = null;
       trackerSeen?.commit(); // synchronize Seen only once the message/steer has durable custody
       if (!isNew && reply && typeof needsReplied === 'function') needsReplied(wid, sid, reply); // Reply on the Needs you message clears it (issue 1331)
     } catch (e) {
@@ -251,7 +254,6 @@ window.WizCore.chatsParts.send = function ({ AGS, applyLayout, ch, chanDraftKey,
       // Not saved anywhere: the words (and files) go back into that thread's composer, and James back into the
       // thread if the window is still on the list he was sent to.
       if (hold) LIVE.releaseSend?.(hold);
-      if (nm && !chanPost) c.newModel = nm;
       if (carried) c.carry = carried;
       if (sealed) sealed.putBack(); else if (here && !voice) { KIT.drafts.set(dkey, text, tray); if (reply) KIT.drafts.setReply(dkey, reply); }
       if (left) left.restore();

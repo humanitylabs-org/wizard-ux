@@ -493,7 +493,7 @@
       for (const s of sessions) {
         const selected = M.selections.get(s.id); if (!selected) continue;
         if ((s.model === selected.model && s.provider === selected.provider) ||
-            (selected.version > 0 && s.modelLockAt >= selected.version)) M.selections.delete(s.id);
+            (selected.version > 0 && s.modelLockAt >= selected.version) || (selected.sent && s.model)) M.selections.delete(s.id);
       }
     },
     /* The provider a thread's box has saved for it (its model lock), for a send in that thread when the phone's model
@@ -689,4 +689,12 @@
     },
   };
   window.WosModels = M;
+  /* A new chat shows the model it was sent with (wizard-ux issue 2950): the box lists a new thread without its model
+   * until the run's model lock lands, and the chip fell back to the default (Opus) meanwhile, on every send path (quick
+   * link, typed, voice). The outbox item's own route holds the thread's chip until the box's row names a model
+   * (reconcile above drops it then: the box's word wins). */
+  window.WosOutbox?.onNew?.(it => {
+    if (it?.kind === 'new' && it.sessionId && it.model && it.provider && !M.selections.has(it.sessionId))
+      M.selections.set(it.sessionId, { model: it.model, provider: it.provider, version: 0, sent: true });
+  });
 })();
