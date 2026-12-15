@@ -89,7 +89,7 @@ for (const calm of [false, true]) for (const kind of ['offline', 'reconnecting']
     h.advance(8100); await flush();
     assert.equal(h.ctx.WizReach.opened, 0, 'a blip shorter than the grace opens nothing');
     h.advance(OFFER_MS); await flush();
-    assert.equal(h.ctx.WizReach.auto, 1, 'past three minutes of outage the Troubleshooter opens by itself');
+    assert.equal(h.ctx.WizReach.auto, 1, 'past the grace the Troubleshooter opens by itself');
     assert.equal(h.nodes.get('wxOffline'), undefined, 'the real Troubleshooter, not the checks card');
     // Closed by the owner, it stays closed for the rest of the outage; the pill's button still reopens it.
     h.advance(60000); await flush(); h.advance(60000); await flush();
