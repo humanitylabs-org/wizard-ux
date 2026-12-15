@@ -461,7 +461,7 @@
     poll();
     return true;
   }
-  // Settings › Devices' Pair another phone (wizard-ux#2825, switch wizard/devices-page): the same phone pane as the
+  // Settings › Devices' Pair another phone (wizard-ux#2825): the same phone pane as the
   // phone step, also after onboarding, opened on the connect-another steps.
   async function openPhonePane({ another = false } = {}) {
     try {

@@ -29,8 +29,8 @@
     { id: 'voice', title: 'Voice & typing' },
     // Phones over Tailscale (Phone Setup). Hidden on a Wizard without Phone Setup or for a non-owner.
     // Hidden only for a non-owner; a Wizard without phone access shows the shared "not available yet" note.
-    // Switch wizard/devices-page (wizard-ux#2825, James chose a Settings page called Devices): the same page, named Devices.
-    { id: 'phones', get title() { return devicesPage() ? 'Devices' : 'Phones & devices'; }, available: phonesAvailable },
+    // Devices (wizard-ux#2825, James chose a Settings page called Devices, on for everyone 15 Dec 2026).
+    { id: 'phones', title: 'Devices', available: phonesAvailable },
     { id: 'phone', title: 'Phone', available: () => shell() ? !!shellOrb() : android() },
     // Connections: the App Manager's own view (agents, what each may use, app-to-app links), only where its owner
     // listener answers. System pieces that come with every box live in Settings, not the launcher (wizard-os issue 324).
@@ -884,13 +884,12 @@
   function phonesAvailable() { const pc = phones(); if (!pc) return false; pc.refresh(15000); return pc.status !== 'denied'; }
   const osName = os => ({ ios: 'iPhone', android: 'Android', ipados: 'iPad' })[String(os || '').toLowerCase()] || 'Device';
   function closePhonesSheet(ctx) { PH.confirm = false; PH.error = ''; ctx.render(); ctx.root.querySelector('[data-st="phones-off"]')?.focus(); }
-  /* Devices (wizard-ux#2825, switch wizard/devices-page, off by default; James chose a Settings page, 14 Dec 2026): the
-   * same page, named Devices. Each paired phone is a row with its name, kind and when it was last seen (the Agent
+  /* Devices (wizard-ux#2825, on for everyone since 15 Dec 2026; James chose a Settings page, 14 Dec 2026): a
+   * page named Devices. Each paired phone is a row with its name, kind and when it was last seen (the Agent
    * Service's phones[].last_seen), with Unpair on the row; Pair another phone opens the chat onboarding's phone pane
    * (web/phone/, beside the chat) on the desktop, or the same phone-connect's connect-another steps here on a phone.
    * Unpair: a phone is a device on the owner's Tailscale account and only Tailscale can take it off, so Unpair names it
    * and opens that device on Tailscale; once removed it drops off this list on the next check. */
-  function devicesPage() { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/devices-page'); } catch (e) { return false; } }
   const TS_MACHINES = 'https://login.tailscale.com/admin/machines';
   function lastSeenText(p) {
     if (p.online) return 'Online now';
@@ -901,9 +900,11 @@
     const v = pc.view;
     // The component shows while it has something to do (sign in, the first pairing, the connect-another steps); under
     // the list it stays attached but hidden, so it keeps checking and a phone removed in Tailscale leaves the list.
-    const quiet = pc.on && !pc.connecting && v.step === 'phone_seen';
+    // Kept mounted even before the first view arrives (or on an older Wizard with no answer at all), so the
+    // component can draw its own unavailable/retry state and keep polling.
+    const quiet = !!v && pc.on && !pc.connecting && v.step === 'phone_seen';
     let h = `<div class="st-group"${quiet ? ' hidden' : ''}><h4>Device access</h4><div class="st-pc" data-phone-connect></div></div>`;
-    if (pc.on && !pc.connecting) {
+    if (v && pc.on && !pc.connecting) {
       h += '<div class="st-group st-devices"><h4>Your phones</h4>';
       h += v.phones.length ? v.phones.map(p => `<div class="st-row wz-row static st-device" data-device-row="${esc(p.name)}"><span class="st-tx wz-main"><b>${esc(p.name)}</b><small>${esc(osName(p.os))} · ${esc(lastSeenText(p))}</small></span><button type="button" class="wz-button quiet small" data-st="device-unpair" data-device="${esc(p.name)}" aria-label="Unpair ${esc(p.name)}">Unpair</button></div>`).join('')
         : '<div class="st-empty">No phone paired yet.</div>';
@@ -922,18 +923,7 @@
   }
   register({ id: 'phones', page: 'phones', aliases: ['phones', 'devices', 'phone-access'], available: phonesAvailable, html() {
     const pc = phones(); if (!pc) return '';
-    if (devicesPage() && pc.view) return devicesHtml(pc);
-    const v = pc.view, busy = pc.busy;
-    let h = '<div class="st-group"><h4>Device access</h4><div class="st-pc" data-phone-connect></div></div>';
-    if (pc.on && !pc.connecting) {
-      h += '<div class="st-group"><h4>Your devices</h4>';
-      h += v.phones.length ? v.phones.map(p => `<div class="st-row wz-row static"><span class="st-tx wz-main"><b>${esc(p.name)}</b><small>${esc(osName(p.os))} · ${p.online ? 'Online' : 'Offline'}</small></span></div>`).join('')
-        : '<div class="st-empty">No device on your Tailscale account yet.</div>';
-      h += '<a class="st-row" data-st="phones-manage" href="https://login.tailscale.com/admin/machines" target="_blank" rel="noopener noreferrer"><span class="st-tx"><b>Remove a device</b><small>Devices are listed on your Tailscale account. Remove one there and it can’t reach Wizard any more.</small></span><span class="st-go">↗</span></a>';
-      h += '</div>';
-    }
-    h += phonesOffHtml(pc);
-    return h;
+    return devicesHtml(pc);
   }, painted(ctx, section) {
     const host = section?.querySelector('[data-phone-connect]'); if (host) phones()?.attach(host);
   }, deferRefresh: () => PH.confirm || !!PH.unpair,
@@ -949,7 +939,6 @@
   }
   function phonesAct(ctx, el) {
     const st = el.closest('[data-st]')?.dataset.st;
-    if (st === 'phones-manage') return false; // the link leaves on its own
     if (st === 'device-pair' && PH.pc) { pairAnother(ctx, PH.pc); return true; }
     if (st === 'device-unpair') { PH.unpair = el.closest('[data-device]')?.dataset.device || ''; ctx.render(); ctx.root.querySelector('[data-st="device-unpair-cancel"]')?.focus(); return true; }
     if (st === 'device-unpair-cancel') { PH.unpair = ''; ctx.render(); return true; }
