@@ -179,25 +179,26 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 
 - **Alerts look like alerts**: Labels alerts.
 - **Best for lines in the model menu**: Advice.
+- **Clear restarts**: Restart reasons.
 - **Devices page in Settings**: Paired phones.
-- **Feedback step in the first chat**: Feedback setup step.
+- **Feedback step in the first chat**: Feedback step.
 - **First-time tips**: Once-only tips.
 - **Ignored offers stop asking**: Ignored offers lapse.
 - **Menu hint on the Messages tile**: Tile ▾.
-- **Notifications like a Mac**: macOS cards top right; iOS banners.
-- **Quiet app updates**: No inbox item for app updates that worked.
+- **Notifications like a Mac**: Mac-style cards.
+- **Quiet app updates**: No inbox item for good updates.
 - **Sent's running count**: Running chats.
-- **Voice calls in apps**: Live voice calls in apps.
+- **Voice calls in apps**: Voice calls.
 - **Wizard switcher always at top left**: Phone.
 - **Working chats in Inbox**: At its bottom.
 - **Working clock in chats**: Counting clock.
 
 Switches that are ordinary settings or views, not tester switches:
-- **Notifications in Chats**: Alerts as yellow threads. Where: Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone).
-- **Different shell view - AI apps**: Chats left, chat centre, apps right. Where: desktop: Settings › Appearance › Shell view › AI apps (Desks is the other choice). (desktop only).
+- **Notifications in Chats**: Alerts as threads. Where: Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone).
+- **Different shell view - AI apps**: Three columns. Where: desktop: Settings › Appearance › Shell view › AI apps (Desks is the other choice). (desktop only).
 - **Send and go**: On desktop, sending opens a fresh chat. Where: Settings › Appearance › Desktop.
-- **Short answer first**: One-line answer first; tap for all. Where: Settings › Chats & app screens › Replies.
-- **Tell the team about failed updates**: A failed update files a bug. Where: Settings › About & updates › Updates › Tell the team about failed updates.
+- **Short answer first**: One-line answer first. Where: Settings › Chats & app screens › Replies.
+- **Tell the team about failed updates**: Files update bugs. Where: Settings › About & updates › Updates › Tell the team about failed updates.
 - **Private first setup**: New installs start private with Tinfoil. Where: Settings › AI › Setup.
 - **Bottom app bar on desktop**: Any width. Where: Settings › Appearance › Bottom app bar on desktop.
 - **Chats left, Apps right**: Wide. Where: Settings › Appearance › Desktop.

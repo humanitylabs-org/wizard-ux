@@ -354,6 +354,24 @@
    * never renews the restarter's lease (GET /wizard/v1/restart would), so a crashed restarter still loses its hold.
    * The owner's choice when it is overdue goes back as POST /wizard/v1/restart: wait_s (wait longer) or now. */
   const RESTART_GRACE = 3 * 60000;
+  // While core/status.js holds a restart notice (switch wizard/restart-notice, wizard-os#1650) this read runs every 5 s,
+  // as during a restart hold, so the shell sees the box come back; status.js turns it on and off (watchNotice).
+  let noticeWatch = false;
+  function watchNotice(on) {
+    const was = noticeWatch; noticeWatch = !!on;
+    if (noticeWatch && !was && globalThis.document && !document.hidden) { clearTimeout(restartTimer); restartTimer = setTimeout(restartPoll, 5000); }
+  }
+  // Once the box is back, status.js hands over one short line ("Back after a restart (system update, 2 min)") that sits
+  // in the open chat, where the restart note sat, for a couple of minutes (wizard-os#1650). Returns whether a chat or
+  // the voice dock showed it, so status.js can fall back to its top pill.
+  let backLine = '', backTimer = 0;
+  function noteBack(text, ms) {
+    backLine = String(text || ''); clearTimeout(backTimer); backTimer = 0;
+    if (backLine && ms > 0) backTimer = setTimeout(() => noteBack(''), ms);
+    restartChanged();
+    return !!backLine && [...(document.querySelectorAll?.('[data-restart-notice]') || [])].some(n => n.getClientRects?.().length);
+  }
+  const noteShown = () => !!(restartState() || backLine);
   let restart = null, restartDownAt = 0, restartTimer = 0, restartAsk = '', restartPolledAt = 0;
   const restartPick = h => ({ phase: ['waiting', 'ready', 'overdue'].includes(h.phase) ? h.phase : 'waiting',
     active: Number.isFinite(h.active) ? h.active : null, held: Number(h.held) || 0, oldest: Number(h.oldest_active_s) || 0,
@@ -384,11 +402,11 @@
     return false;
   }
   function restartKeepWatch() {
-    if (!restartState() || typeof MutationObserver !== 'function' || document.body?.nodeType !== 1) { restartKeep?.disconnect(); restartKeep = null; return; }
+    if (!noteShown() || typeof MutationObserver !== 'function' || document.body?.nodeType !== 1) { restartKeep?.disconnect(); restartKeep = null; return; }
     if (restartKeep) return;
     // Observer callbacks run as a microtask after the repaint, before the page is drawn: no frame without the note.
     restartKeep = new MutationObserver(() => {
-      if (restartKeepBusy || !restartState() || !restartKeepMissing()) return;
+      if (restartKeepBusy || !noteShown() || !restartKeepMissing()) return;
       restartKeepBusy = true;
       try { window.WosOutbox?.paintNotice?.(); } catch (_) {} finally { restartKeepBusy = false; }
     });
@@ -407,10 +425,14 @@
         if (!response.ok || !body) throw new Error('health ' + response.status);
         const h = body.restart;
         restartSet(h && h.holding === true ? restartPick(h) : null, 0);
+        // A restart the box announced (humanitylabs-org/wizard-os#1650): core/status.js keeps it while the box is gone.
+        try { if (typeof CustomEvent === 'function') window.dispatchEvent?.(new CustomEvent('wos:restart-notice', { detail: body.restart_notice || null })); } catch (_) {}
       } catch (_) {
         // Down right after a hold: the restart itself. Without a hold seen first, a failing read is the ordinary
         // connection story (failure() below), never a restart.
         if (restart && !restartDownAt) restartSet(restart, Date.now());
+        // A restart the box announced (wizard-os#1650): core/status.js notes the box went away.
+        try { window.dispatchEvent?.(new Event('wos:health-miss')); } catch (_) {}
       }
     }
     // Windows and composers open and close between polls: repaint the note where it belongs now.
@@ -421,7 +443,7 @@
     // part, below). While a restart waits, every 5 s as before.
     if (globalThis.document?.hidden) return;
     let next = 5000;
-    if (!restart) {
+    if (!restart && !noticeWatch) {
       const every = globalThis.WosPoll?.changes?.live?.() ? 120e3 : 30e3, until = globalThis.WosPoll?.until?.(every);
       next = typeof until === 'number' ? (until < 5000 ? until + every : until) : every;
     }
@@ -468,7 +490,7 @@
   }
   function restartNoticeHtml() {
     const st = restartState();
-    if (!st) return '';
+    if (!st) return backLine ? `<span data-restart-back>✓ ${esc(backLine)}</span>` : '';
     const n = st.held;
     const saved = n ? ` · ${n === 1 ? '1 message' : n + ' messages'} saved, sent after the restart` : ' · new messages are saved and sent after the restart';
     if (st.phase === 'restarting') return `<b>Wizard is restarting</b><span>Messages are saved and send by themselves.</span>`;
@@ -515,6 +537,8 @@
     label,
     directUrl,
     restart: restartState,
+    watchNotice,
+    noteBack,
     restartHeld,
     restartChoose,
     paintRestart,

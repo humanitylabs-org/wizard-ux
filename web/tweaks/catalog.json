@@ -30,6 +30,7 @@
     "wizard/apprail-follows-split",
     "wizard/onboarding-feedback",
     "wizard/quiet-app-updates",
+    "wizard/restart-notice",
     "wizard/tile-menu-hint"
   ],
   "defaults": [],
