@@ -1,0 +1,17 @@
+{
+  "id": "wizard/chats-triple-tap-new",
+  "name": "Triple tap AI chats for a New chat",
+  "version": "1.0.0",
+  "author": "wizard",
+  "reason": "preference",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2994"
+  ],
+  "filed_by": "Wizard team",
+  "description": "On a phone, three quick taps on the AI chats icon in the bottom bar open a blank New chat with the message field focused and the keyboard up, from Home, another app or any Chats list. One tap and the double tap to Inbox work as before, and the + button stays. Off (the default), a third quick tap does what a single tap does."
+}

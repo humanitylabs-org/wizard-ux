@@ -191,6 +191,7 @@ window.WizCore.appParts.chatsswitch = function ({ $, appVars, CHATS, CHATS_APP, 
   $('#dock').addEventListener('click', e => {
     const b = csTile(e); if (!b || !csOn()) return;
     if (Date.now() < csQuiet) { e.stopPropagation(); return; }
+    if (csTripleOn() && csTriple()) { e.stopPropagation(); csNewChat(); return; } // a third quick tap (wizard-ux issue 2994)
     if (csDouble()) { e.stopPropagation(); csInbox(); return; } // the second tap of a double tap (wizard-ux issue 2373)
     if (csState.open || Date.now() - csState.closedAt < 400) { e.stopPropagation(); csClose(); return; }
     if (P()?.current?.() === 'chats') { e.stopPropagation(); csOpen('tap'); }
@@ -221,6 +222,29 @@ window.WizCore.appParts.chatsswitch = function ({ $, appVars, CHATS, CHATS_APP, 
     const at = `.win[data-win="${String(w.id).replace(/["\\]/g, '\\$&')}"]`;
     const up = () => { const sc = document.querySelector(`${at} .ch-list > .ch-scroll`) || document.querySelector(`${at} .ch-scroll`); if (sc && sc.scrollTop) sc.scrollTop = 0; };
     up(); requestAnimationFrame(up); // (and once more after a repaint that would put the old place back)
+    vib(8); return true;
+  }
+
+  /* ---- triple-tap Chats: New chat, ready to type (wizard-ux issue 2994, switch wizard/chats-triple-tap-new, off by
+   * default) ----
+   * A third tap within the double-tap window of the pair's second tap (WizCore.phoneBar.doubleTap's triple()): the pair
+   * already showed Inbox, so this tap opens the list's New chat (CHATS.openNewDraft, as its + does: a New chat holding
+   * words is kept as a saved draft) and focuses its field in the same handler, so a phone raises its keyboard. Nothing
+   * is sent or created. A chat that would not close for the pair (e.g. Incognito asking first) stays as it is. */
+  const csTripleOn = () => { try { return String(document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/chats-triple-tap-new'); } catch (_) { return false; } };
+  function csTriple() { return !!csTapper()?.triple?.(); }
+  function csNewChat() {
+    csClose();
+    if (P()?.current?.() !== 'chats') P()?.go?.('chats');
+    const w = csWin(); if (!w || typeof CHATS.openNewDraft !== 'function') return false;
+    if (w.thread && w.thread !== '__new__') return false; // (the chat asked before leaving: not bypassed)
+    if (CHATS.incognitoActive?.(w.id)) return false; // (an Incognito New chat whose leave was refused: left as it is)
+    const c = CHATS.ch?.(w.id); if (c) { c.q = ''; c.focus = false; } window.WizCore.chatSearch?.cancel?.(w.id);
+    CHATS.openNewDraft(w.id, '');
+    if (w.thread !== '__new__') return false;
+    const at = `.win[data-win="${String(w.id).replace(/["\\]/g, '\\$&')}"] .ch-compose textarea`;
+    const type = () => { const ta = document.querySelector(at); if (!ta || document.activeElement === ta) return !!ta; ta.focus(); return true; };
+    if (!type()) requestAnimationFrame(type); setTimeout(type, 60); // (and again after a repaint that drew a new field)
     vib(8); return true;
   }
 
