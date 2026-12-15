@@ -67,7 +67,7 @@ window.WizCore.chatsParts.tracker = function ({ agentName, agentRec, AGS, byStat
   function replyBubble(r) {
     if (!r) return '';
     const pv = KIT.reply.preview(r, 180);
-    // Alerts look like alerts (humanitylabs-org/wizard-ux#2867, switch wizard/alert-labels, off by default): a quoted alert
+    // Alerts look like alerts (humanitylabs-org/wizard-ux#2867, on for everyone): a quoted alert
     // titled "From alert: <source> · <title>" (skin-host-tweaks.js inbox.reply) shows "From alert" as the alert chip.
     const t = r.title || pv || 'Notification', fa = globalThis.WosBell?.alertLabelsOn?.() && /^From (alert|reminder): /.exec(t);
     if (r.quote) return `<div class="ch-reply ch-reply-q" data-chreply role="group" aria-label="Replying to a message"><span class="ch-reply-t"><b>${esc(clip(r.title || 'Message', 60))}</b>${pv ? `<span>${esc(pv)}</span>` : ''}</span><button type="button" class="ch-reply-x" data-chreplyx aria-label="Remove quoted message from this reply" title="Remove">×</button></div>`;
@@ -77,7 +77,7 @@ window.WizCore.chatsParts.tracker = function ({ agentName, agentRec, AGS, byStat
   function replyCard(r) {
     if (!r) return '';
     const pv = KIT.reply.preview(r, 180);
-    // (the same From alert chip as replyBubble, switch wizard/alert-labels)
+    // (the same From alert chip as replyBubble, on for everyone)
     const t = r.title || pv || 'Notification', fa = globalThis.WosBell?.alertLabelsOn?.() && /^From (alert|reminder): /.exec(t);
     if (r.quote) return `<div class="ch-rq ch-rq-q" role="button" tabindex="0" data-ttjump="${esc(r.quote.message_id || '')}" data-ttjump-at="${r.quote.at || ''}" aria-label="Go to the quoted message"><b>${esc(clip(r.title || 'Message', 60))}</b>${pv ? `<span>${esc(pv)}</span>` : ''}</div>`;
     return `<div class="ch-rq" role="note" aria-label="Reply to a quoted item"><b>${fa ? `<span class="ch-al-chip">From ${fa[1]}</span>${esc(clip(t.slice(fa[0].length), 120))}` : esc(clip(t, 120))}</b>${r.title && pv ? `<span>${esc(pv)}</span>` : ''}</div>`;

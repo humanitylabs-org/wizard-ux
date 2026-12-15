@@ -665,13 +665,13 @@
   const routing = Object.freeze({ version: PART.version, replace: replaceRouting, get owner() { return PART.live?.owner || null; } });
   /** The label of where this source goes now (its picker's choice: Chats, Badge, Morning report, Off). */
   function routeLabel(id) { id = String(id || ''); const now = route(id), got = P.choices(id, nameOf(id)), list = Array.isArray(got) ? got : STOCK.choices(id, nameOf(id)); const c = list.find(x => x && String(x.to) === now); return c ? String(c.label || now).slice(0, 40) : ''; }
-  /* Alerts look like alerts (humanitylabs-org/wizard-ux#2867, switch wizard/alert-labels, off by default): what an
+  /* Alerts look like alerts (humanitylabs-org/wizard-ux#2867, on for everyone since James's yes, 15 Dec 2026): what an
    * alert says it is and where it came from, so it never reads as the agent writing. { word: 'Alert' | 'Reminder',
    * source } or null when the item is not an alert (a chat reply, a message app's item: they keep their sender).
    * Source: the app's name, "Scheduled job" for a cron result, the System kind's name, else "Notifications"; never the
-   * agent's name. Same rules as android AppNotifyPolicy.alertKind (the push's sub-text). */
-  const ALERT_SWITCH = 'wizard/alert-labels';
-  const alertLabelsOn = () => String(document.documentElement?.dataset?.tweaks || '').split(' ').includes(ALERT_SWITCH);
+   * agent's name. Same rules as android AppNotifyPolicy.alertKind (the push's sub-text).
+   * alertLabelsOn(): always true now; kept for pages that still ask (the switch wizard/alert-labels is gone). */
+  const alertLabelsOn = () => true;
   function alertLabel(it) {
     if (!it || typeof it !== 'object') return null;
     const tags = Array.isArray(it.tags) ? it.tags.map(String) : [], app = String(it.app || it.from || '');

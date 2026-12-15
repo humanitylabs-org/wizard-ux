@@ -130,14 +130,13 @@ final class FrontPauseScenario {
             box.tell("i-back");
             box.await("the app note pushed in the background arrives", () -> appNote(nm, "i-back") != null, 10000);
             Log.i(TAG, "pushed app note posted after " + (SystemClock.uptimeMillis() - sent) + " ms");
-            // Alerts look like alerts (humanitylabs-org/wizard-ux#2867, switch wizard/alert-labels, off by default): off,
-            // the sub-text is the app's channel name as before; on (the page's AppNotify.alertLabels), "Alert · <source>".
-            assertEquals("switch off: the channel's name", "Calendar", subText(appNote(nm, "i-back")));
-            AppNotify.alertLabels(c, true);
+            // Alerts look like alerts (humanitylabs-org/wizard-ux#2867, on for everyone): the sub-text says what it
+            // is and where it came from (AppNotifyPolicy.subText), "Alert · <source>".
+            assertEquals("alert pushes show what they are", "Alert · Calendar", subText(appNote(nm, "i-back")));
             box.addItem("i-alert", "Alert while away");
             box.tell("i-alert");
-            box.await("the alert pushed with the switch on arrives", () -> appNote(nm, "i-alert") != null, 10000);
-            assertEquals("switch on: the alert and its source", "Alert · Calendar", subText(appNote(nm, "i-alert")));
+            box.await("the alert pushed while away arrives", () -> appNote(nm, "i-alert") != null, 10000);
+            assertEquals("alert pushes show what they are", "Alert · Calendar", subText(appNote(nm, "i-alert")));
             box.unread = 6;
             UnreadBadges.hold(c, later, true); // a holder starting in the background reads at once
             box.await("the badge updates in the background", () -> UnreadBadges.storedCount(c, UnreadBadges.APP_ID) == 6, 10000);
@@ -145,7 +144,6 @@ final class FrontPauseScenario {
             assertTrue("the line asks the box for a 240 s ping: " + box.inboxQueries, box.inboxQueries.contains("ping=240"));
             Log.i(TAG, "ok: " + box.paths);
         } finally {
-            AppNotify.alertLabels(c, false);
             UnreadBadges.hold(c, everywhere, false);
             UnreadBadges.hold(c, later, false);
             AppState.setFront(activity, false);

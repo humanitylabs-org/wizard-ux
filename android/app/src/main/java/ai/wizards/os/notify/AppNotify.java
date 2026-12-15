@@ -79,15 +79,12 @@ public final class AppNotify {
         if (p.contains("phone-choice")) p.edit().remove("phone-choice").apply();
     }
 
-    /** Alerts look like alerts (humanitylabs-org/wizard-ux#2867): the main page's copy of the shell switch
-     *  wizard/alert-labels (off by default). On, an alert's push says "Alert · <source>" in its sub-text
-     *  ({@link AppNotifyPolicy#subText}); off, nothing changes. */
-    public static void alertLabels(Context c, boolean on) {
+    /** Alerts look like alerts (humanitylabs-org/wizard-ux#2867, on for everyone). Pages still call this for phone
+     *  apps from before the switch wizard/alert-labels went, which kept a copy of it; here it only drops that copy. */
+    public static void alertLabels(Context c) {
         SharedPreferences p = prefs(c);
-        if (p.getBoolean("alert-labels", false) != on) p.edit().putBoolean("alert-labels", on).apply();
+        if (p.contains("alert-labels")) p.edit().remove("alert-labels").apply();
     }
-
-    static boolean alertLabelsOn(Context c) { return prefs(c).getBoolean("alert-labels", false); }
 
     /** True once: the page may ask Android for permission to post, never again. */
     public static boolean askOnce(Context c) {
@@ -239,7 +236,7 @@ public final class AppNotify {
         Notification.Builder b = new Notification.Builder(c, ch)
                 .setSmallIcon(android.R.drawable.stat_notify_chat)
                 .setContentTitle(title)
-                .setSubText(AppNotifyPolicy.subText(n, name, alertLabelsOn(c)))
+                .setSubText(AppNotifyPolicy.subText(n, name))
                 .setContentIntent(pi)
                 .setAutoCancel(true)
                 .setGroup(ch)

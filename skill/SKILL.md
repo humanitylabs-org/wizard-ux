@@ -177,7 +177,6 @@ Phone: things only the Android app can do: Wizard Everywhere (floating orb), sid
 
 Settings › Try new features lists unfinished features A to Z, each 'by <author>'. Only on the For testers channel; on For everyone they stay hidden, off. The same switches are in the WizardOS Tracker app (Try it). Choices follow the owner to every device.
 
-- **Alerts look like alerts**: Labels alerts.
 - **Answers to your questions in Inbox**: Once, with the verdict.
 - **Best for lines in the model menu**: Advice.
 - **Clear restarts**: Restart reasons.
@@ -221,6 +220,7 @@ No longer switches (owners and old chats may still name them):
 - **Chat actions that fit the moment**: on for all.
 - **Long-task done note**: on for all.
 - **Resources looks like the folder menu**: on for all.
+- **Alerts look like alerts**: on for all.
 - **Messages tile opens the app's filters**: on for all.
 - **Muted-neon outline icons in AI chats**: on for all.
 - **App icons open in Wizard**: on for all.
