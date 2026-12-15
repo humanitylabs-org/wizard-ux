@@ -28,8 +28,10 @@
   const RN_OFFER_MS = 3 * 60e3, RN_LATE_MS = 2 * 60e3, RN_BACK_MS = 8000, RN_KEEP_MS = 30 * 60e3;
   const rnOn = () => { try { return String(document.documentElement?.dataset?.tweaks || '').split(/\s+/).includes(RN_ID); } catch (_) { return false; } };
   let rn = null, rnBack = '', rnBackT = 0, rnDone = '';
+  let rnLoaded = false;
   function rnLoad() {
-    if (rn || !rnOn()) return;
+    if (rn || rnLoaded || !rnOn()) return;
+    rnLoaded = true; // read once; after that this page's own copy is the truth
     try { const v = JSON.parse(localStorage.getItem(RN_KEY) || 'null'); if (v && Number.isFinite(v.since) && Date.now() - v.since < RN_KEEP_MS) rn = v; } catch (_) {}
   }
   function rnSave() { try { if (rn) localStorage.setItem(RN_KEY, JSON.stringify(rn)); else localStorage.removeItem(RN_KEY); } catch (_) {} }
@@ -46,7 +48,7 @@
   function rnFinish() {
     rnLoad(); if (!rn) return;
     const took = Date.now() - rn.since, done = rn;
-    rnDone = rn.at; rn = null; rnSave();
+    rnDone = rn.at; rn = null; rnSave(); rnWatch(false);
     if (!done.down && took < 5000) return; // a restart nobody could notice needs no line
     // Mid-sentence: "system update", but names keep their capitals ("Hermes update", "WizardOS update").
     const why = done.reason ? (/^(System|App|Apps|Update|Security|Kernel|Planned|Scheduled)\b/.test(done.reason) ? done.reason.charAt(0).toLowerCase() + done.reason.slice(1) : done.reason) + ', ' : '';
@@ -68,29 +70,11 @@
     if (osUpdating()) rnSet(rn ? rn.at : `os-update:${Date.now()}`, rn ? rn.what : 'wizardos', rn ? rn.reason : 'WizardOS update', rn ? rn.expect : 120);
     else if (rnIsUpdate(rn)) rnFinish();
   }
-  // While a restart is known, read the box's health every 5 s (and only then): an answer without the notice means it
-  // is back, also when no read of the shell failed in between (a Hermes restart, a quiet phone screen).
-  let rnWatchT = 0, rnWatchBusy = false;
-  function rnWatch() {
-    clearTimeout(rnWatchT); rnWatchT = 0;
-    if (!rnOn() || !rn) return;
-    rnWatchT = setTimeout(async () => {
-      rnWatchT = 0;
-      if (!rn || !rnOn()) return;
-      if (!document.hidden && !rnWatchBusy) {
-        rnWatchBusy = true;
-        const ctl = typeof AbortController === 'function' ? new AbortController() : null;
-        const timer = ctl ? setTimeout(() => ctl.abort(), 4000) : 0;
-        let body = null;
-        try { const r = await fetch('/wizard/health', { cache: 'no-store', credentials: 'same-origin', signal: ctl?.signal }); body = r.ok ? await r.json() : null; } catch (_) {}
-        finally { if (timer) clearTimeout(timer); rnWatchBusy = false; }
-        if (body && typeof body === 'object') rnHealth(body.restart_notice || null);
-        else if (rn && !rn.down) { rn.down = true; rnSave(); }
-        render();
-      }
-      rnWatch();
-    }, 5000);
-  }
+  // While a restart is known, core/reach.js reads the box's health every 5 s (its restart cadence) instead of every
+  // 30 s: an answer without the notice means it is back, also when no read of the shell failed in between (a Hermes
+  // restart, a quiet phone screen); a read that fails means the box is gone.
+  const rnWatch = on => { try { window.WizReach?.watchNotice?.(on); } catch (_) {} };
+  addEventListener('wos:health-miss', () => { if (rnOn() && rn && !rn.down) { rn.down = true; rnSave(); } });
   const rnClock = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   const rnLate = () => !!rn && Date.now() - rn.since > rn.expect * 1000 + RN_LATE_MS;
   const rnHhmm = t => { try { return new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); } catch (_) { return ''; } };
@@ -326,7 +310,7 @@
     if (restarting) {
       // The planned restart the box announced: what, why, about how long, and how long it has been.
       if (net === 'offline' || net === 'reconnecting') autoTroubleshoot();
-      if (!rnWatchT) rnWatch();
+      rnWatch(true);
       const late = rnLate(), took = Date.now() - rn.since;
       // Two lines, so a phone shows all of it: who and why, then how long.
       const head = [`${agent()} is restarting`, rn.reason].filter(Boolean).join(' · ');

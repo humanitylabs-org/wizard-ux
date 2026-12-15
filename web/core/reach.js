@@ -354,6 +354,13 @@
    * never renews the restarter's lease (GET /wizard/v1/restart would), so a crashed restarter still loses its hold.
    * The owner's choice when it is overdue goes back as POST /wizard/v1/restart: wait_s (wait longer) or now. */
   const RESTART_GRACE = 3 * 60000;
+  // While core/status.js holds a restart notice (switch wizard/restart-notice, wizard-os#1650) this read runs every 5 s,
+  // as during a restart hold, so the shell sees the box come back; status.js turns it on and off (watchNotice).
+  let noticeWatch = false;
+  function watchNotice(on) {
+    const was = noticeWatch; noticeWatch = !!on;
+    if (noticeWatch && !was && globalThis.document && !document.hidden) { clearTimeout(restartTimer); restartTimer = setTimeout(restartPoll, 5000); }
+  }
   let restart = null, restartDownAt = 0, restartTimer = 0, restartAsk = '', restartPolledAt = 0;
   const restartPick = h => ({ phase: ['waiting', 'ready', 'overdue'].includes(h.phase) ? h.phase : 'waiting',
     active: Number.isFinite(h.active) ? h.active : null, held: Number(h.held) || 0, oldest: Number(h.oldest_active_s) || 0,
@@ -413,6 +420,8 @@
         // Down right after a hold: the restart itself. Without a hold seen first, a failing read is the ordinary
         // connection story (failure() below), never a restart.
         if (restart && !restartDownAt) restartSet(restart, Date.now());
+        // A restart the box announced (wizard-os#1650): core/status.js notes the box went away.
+        try { window.dispatchEvent?.(new Event('wos:health-miss')); } catch (_) {}
       }
     }
     // Windows and composers open and close between polls: repaint the note where it belongs now.
@@ -423,7 +432,7 @@
     // part, below). While a restart waits, every 5 s as before.
     if (globalThis.document?.hidden) return;
     let next = 5000;
-    if (!restart) {
+    if (!restart && !noticeWatch) {
       const every = globalThis.WosPoll?.changes?.live?.() ? 120e3 : 30e3, until = globalThis.WosPoll?.until?.(every);
       next = typeof until === 'number' ? (until < 5000 ? until + every : until) : every;
     }
@@ -517,6 +526,7 @@
     label,
     directUrl,
     restart: restartState,
+    watchNotice,
     restartHeld,
     restartChoose,
     paintRestart,
