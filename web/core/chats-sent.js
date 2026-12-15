@@ -181,7 +181,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   topTabs.running = () => {
     try { const st = LIVE.sentLog?.state?.(); if (!st?.ok || st.gone) return 0; return stGroups(st).filter(g => g.working).length; } catch (_) { return 0; }
   };
-  // (on for everyone: its switch wizard/sent-running-count went, DECISIONS #119, humanitylabs-org/wizard-os#1663)
+  // (on for everyone: its switch wizard/sent-running-count went, DECISIONS 119, humanitylabs-org/wizard-os#1663)
   // (the first-time tips' Sent tip waits for a running chat: core/first-run-touches.js reads the count here, badge or not)
   window.WizCore.sentRunning = topTabs.running;
   /* Inbox and Sent (wizard-ux issue 2483, on for everyone since its switch wizard/inbox-sent-tabs went; the main AI
