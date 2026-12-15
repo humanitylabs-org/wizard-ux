@@ -1,0 +1,61 @@
+// wizard-ux issue 3000: inside the resting phone orb, Home's hat, AI Chats' robot and the Messages bubbles (the bar's
+// own shapes, core/phone-bar.js orbShape) are drawn smaller so they sit at the optical size of the app glyphs beside
+// them. Only those three orb marks change: never Apps, an app sigil, the bar's own tiles or the desktop. Runs the real
+// core/phone-bar.js (node:vm) for the markup and the real web/phone-bar-filled-extras.css through mini-css. The browser
+// check measuring the painted ink at 320/393/412 px in a dark and a light skin is tests/qa-orb-glyph-scale.cjs.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import { createDocument } from './fixtures/mini-dom.mjs';
+import { cascade } from './fixtures/mini-css.mjs';
+
+const barJs = readFileSync(new URL('../web/core/phone-bar.js', import.meta.url), 'utf8');
+const extrasCss = readFileSync(new URL('../web/phone-bar-filled-extras.css', import.meta.url), 'utf8');
+function bar() {
+  const ctx = { window: { WizCore: {}, WizSigil: { of: () => ({ color: '#123' }), html: () => '<i class="sgi sg-coffee"></i>' } }, document: { documentElement: { dataset: {} } },
+    localStorage: { getItem: () => null, setItem() {} }, JSON, Object, String };
+  ctx.window.window = ctx.window; vm.createContext(ctx); vm.runInContext(barJs, ctx);
+  return ctx.window.WizCore.phoneBar;
+}
+// the phone shell's dock with the orb wearing `orbHtml` and a bar tile wearing `tileHtml`
+function dock(orbHtml, tileHtml = '', { shell = 'phone', layout = 'classic' } = {}) {
+  const doc = createDocument(); const html = doc.documentElement;
+  html.setAttribute('data-shell', shell); html.setAttribute('data-layout', layout); html.setAttribute('data-skin', 'nebula');
+  doc.body.innerHTML = `<div class="device" id="device"><div class="dock" id="dock"><div class="sec-side"><button class="sec-tile on">${tileHtml}</button></div>` +
+    `<div class="orb-wrap" id="orbWrap"><span id="orbApp" class="orb-app">${orbHtml}</span></div></div></div>`;
+  return { orbSvg: doc.querySelector('#orbApp svg'), orbGlyph: doc.querySelector('#orbApp .sgi'), tileSvg: doc.querySelector('.sec-tile svg') };
+}
+const scaleOf = el => Number(cascade(el, extrasCss).scale?.value || 1);
+
+test('the orb draws Home, AI Chats and Messages smaller, each by its own amount', () => {
+  const PB = bar(), by = {};
+  for (const n of ['home', 'chats', 'slot']) {
+    const { orbSvg } = dock(PB.orbOf(PB.tiles({ CHATS_APP: { id: 'wizard', name: 'Chats' } })[n]?.icon || '') || '');
+    assert.ok(orbSvg, `${n}: the orb wears the bar's shape`);
+    by[n] = scaleOf(orbSvg);
+  }
+  for (const [n, k] of Object.entries(by)) assert.ok(k >= .8 && k < 1, `${n} scale ${k}`);
+  // AI Chats' robot is the tallest mark, so it gives up the most; Messages (the densest) ends a little below Home
+  assert.ok(by.chats < by.slot && by.slot < by.home, JSON.stringify(by));
+});
+
+test('Messenger in front gets the same Messages bubbles at the same size as at rest', () => {
+  const PB = bar(), app = { id: 'messenger', name: 'Messenger', url: '/m/', kind: 'wizard' };
+  const front = PB.appIcon(app, { slotApp: app, isPinned: false, white: true }), rest = PB.orbOf(PB.appIcon(app, { slotApp: app }));
+  assert.equal(scaleOf(dock(front).orbSvg), scaleOf(dock(rest).orbSvg));
+  assert.ok(scaleOf(dock(front).orbSvg) < 1);
+});
+
+test('nothing else changes: Apps, app sigils, the bar tiles, the desktop and the two-orb layout', () => {
+  const PB = bar();
+  const appsOrb = PB.orbOf(PB.tiles({ CHATS_APP: { id: 'wizard', name: 'Chats' } }).apps?.icon || '');
+  assert.ok(dock(appsOrb).orbSvg, 'the orb wears the Apps grid');
+  assert.equal(scaleOf(dock(appsOrb).orbSvg), 1, 'Apps grid in the orb');
+  const sigil = dock('<span class="dsg"><i class="sgi sg-coffee"></i></span>');
+  assert.equal(scaleOf(sigil.orbGlyph), 1, 'an app sigil in the orb');
+  const home = PB.tiles({ CHATS_APP: { id: 'wizard', name: 'Chats' } }).home.icon;
+  assert.equal(scaleOf(dock('', home).tileSvg), 1, 'the bar tile');
+  assert.equal(scaleOf(dock(PB.orbOf(home), '', { shell: 'desktop' }).orbSvg), 1, 'desktop');
+  assert.equal(scaleOf(dock(PB.orbOf(home), '', { layout: 'two-orb' }).orbSvg), 1, 'two-orb layout');
+});
