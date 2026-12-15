@@ -52,12 +52,12 @@ public final class AppNotifyPolicy {
         }
     }
 
-    /* Alerts look like alerts (humanitylabs-org/wizard-ux#2867, shell switch wizard/alert-labels, off by default; the main
-     * page tells this app the switch's state: AppNotify.alertLabels). With it on, an alert's push says what it is and where
-     * it came from in its sub-text, "Alert · <source>" (or "Reminder"), instead of only the channel's name, so a burst of
-     * alerts never reads as the agent writing. Same rules as the shell's Inbox chip (web/core/notif-bell.js
-     * WosBell.alertLabel): a chat reply and a message app's item are not alerts (they keep their sender); the source is
-     * the app's own name, "Scheduled job" for a cron result, the System kind's name, else "Notifications". */
+    /* Alerts look like alerts (humanitylabs-org/wizard-ux#2867, on for everyone). With it, an alert's push says what it
+     * is and where it came from in its sub-text, "Alert · <source>" (or "Reminder"), instead of only the channel's
+     * name, so a burst of alerts never reads as the agent writing. Same rules as the shell's Inbox chip
+     * (web/core/notif-bell.js WosBell.alertLabel): a chat reply and a message app's item are not alerts (they keep
+     * their sender); the source is the app's own name, "Scheduled job" for a cron result, the System kind's name, else
+     * "Notifications". */
     public static final String ALERT_REMINDER = "reminder", ALERT_APP = "app";
     private static final Pattern REMINDER_TITLE = Pattern.compile("^reminder\\b", Pattern.CASE_INSENSITIVE);
 
@@ -76,9 +76,9 @@ public final class AppNotifyPolicy {
         return "Notifications";
     }
 
-    /** The push's sub-text: the channel's name, or with the switch on and an alert, "Alert · <source>" / "Reminder". */
-    public static String subText(Note n, String channelName, boolean alertLabels) {
-        if (!alertLabels || n == null || n.alert == null) return channelName;
+    /** The push's sub-text: with an alert, "Alert · <source>" / "Reminder"; else the channel's name. */
+    public static String subText(Note n, String channelName) {
+        if (n == null || n.alert == null) return channelName;
         if (ALERT_REMINDER.equals(n.alert)) return "Reminder";
         return "Alert · " + clip(ALERT_APP.equals(n.alert) ? channelName : n.alert, 40);
     }

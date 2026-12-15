@@ -405,10 +405,6 @@
       "help": "Only what blocks you.",
       "where": "Settings › Chats & app screens › Smart inbox: only what needs you"
     },
-    "wizard/alert-labels": {
-      "help": "Labels alerts.",
-      "where": "Settings › Try new features › Alerts look like alerts"
-    },
     "wizard/working-in-inbox": {
       "help": "At its bottom.",
       "where": "Settings › Try new features › Working chats in Inbox"
@@ -653,6 +649,7 @@
     "Chat actions that fit the moment": "on for all.",
     "Long-task done note": "on for all.",
     "Resources looks like the folder menu": "on for all.",
+    "Alerts look like alerts": "on for all.",
     "Messages tile opens the app's filters": "on for all.",
     "Muted-neon outline icons in AI chats": "on for all.",
     "App icons open in Wizard": "on for all.",

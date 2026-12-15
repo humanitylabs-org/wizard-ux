@@ -20,7 +20,6 @@
     "wizard/attention-triage",
     "wizard/working-in-inbox",
     "wizard/answers-in-inbox",
-    "wizard/alert-labels",
     "wizard/voice-call",
     "wizard/apprail-follows-split"
   ],

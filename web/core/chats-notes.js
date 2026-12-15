@@ -66,9 +66,9 @@ window.WizCore.chatsParts.notes = function ({ ago, clip, esc, LIVE, stiKind, wit
     return m === 'needs' ? '<span class="ch-act-ind"><i class="ch-chan-dot" role="img" aria-label="Needs you"></i></span>'
       : m === 'new' ? '<span class="ch-act-ind"><i class="ch-chan-dot new" role="img" aria-label="Unread"></i></span>' : '<span class="ch-act-ind" aria-hidden="true"></span>';
   }
-  /* Alerts look like alerts (humanitylabs-org/wizard-ux#2867, switch wizard/alert-labels, off by default): an alert's
+  /* Alerts look like alerts (humanitylabs-org/wizard-ux#2867, on for everyone): an alert's
    * sender line is an "Alert" chip (or "Reminder") and its real source (core/notif-bell.js WosBell.alertLabel), never
-   * the agent's name. { word, source, html } or null (switch off, or not an alert: it keeps today's line). */
+   * the agent's name. { word, source, html } or null (not an alert: it keeps today's line). */
   function noteAlert(it) {
     const B = window.WosBell; if (!B?.alertLabelsOn?.()) return null;
     // A group folds items by app, so scheduled-job results and agent notes can share one: it names a source only when

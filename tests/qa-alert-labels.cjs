@@ -1,15 +1,15 @@
 'use strict';
-// Alerts look like alerts (humanitylabs-org/wizard-ux#2867, switch wizard/alert-labels, off by default) in a real browser,
-// disposable synthetic box only (every write is answered locally, nothing leaves). Phone 412x892 (QA_W x QA_H; Android) on
-// Nebula and the Light skin. Four alerts in Notifications (an agent note, a scheduled job's result, a System notice, an
-// app's alert) beside plain chats from the agent:
-//   off: every alert row reads exactly as before (the agent's note's sender line is the agent's name, "Wizard");
-//   on:  1. each alert row's sender line is an "Alert" chip plus its real source (Notifications, Scheduled job,
-//           App updates, Mail), never the agent's name; plain chat rows are unchanged; the chip reads on the skin
-//           (contrast >= 3:1) and keeps the row's height;
-//        2. opening the agent's alert and tapping Have Wizard handle it starts a chat whose message quotes it as
-//           "From alert" (chip) + "Notifications · Disk almost full".
-// QA_STAGE=baseline (QA_WEB=<origin/main's web>): the same walk and shots with no assertions.
+// Alerts look like alerts (humanitylabs-org/wizard-ux#2867, on for everyone since James's yes at show-and-tell,
+// 15 Dec 2026; switch wizard/alert-labels removed) in a real browser, disposable synthetic box only (every write is
+// answered locally, nothing leaves). Phone 412x892 (QA_W x QA_H; Android) on Nebula and the Light skin. Four alerts
+// in Notifications (an agent note, a scheduled job's result, a System notice, an app's alert) beside plain chats
+// from the agent:
+//   1. each alert row's sender line is an "Alert" chip plus its real source (Notifications, Scheduled job,
+//      App updates, Mail), never the agent's name; plain chat rows are unchanged; the chip reads on the skin
+//      (contrast >= 3:1) and keeps the row's height;
+//   2. opening the agent's alert and tapping Have Wizard handle it starts a chat whose message quotes it as
+//      "From alert" (chip) + "Notifications · Disk almost full".
+// QA_STAGE=baseline (QA_WEB=<a pre-feature web tree>): the same walk and shots with no assertions.
 // Shots and report.json go to QA_OUT. Run: QA_PLAYWRIGHT=<playwright> node tests/qa-alert-labels.cjs
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -19,8 +19,6 @@ const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'h
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'alert-labels-evidence');
 const SW = process.env.QA_STAGE !== 'baseline';
 const SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(',').filter(Boolean);
-const MODES = (process.env.QA_MODES || 'off,on').split(',').filter(Boolean);
-let ALSO = [];
 const DESKTOP = false, VW = Number(process.env.QA_W || 412), VH = Number(process.env.QA_H || 892);
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), sec = Math.floor(now / 1000), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3, D = 864e5;
@@ -69,13 +67,12 @@ async function boot(browser, skin, desktop, entry) {
   const context = await browser.newContext(desktop ? { viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' }
     : { viewport: { width: VW, height: VH }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block', userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' });
   await context.routeWebSocket('**/*', w => w.close());
-  const mix = Object.fromEntries(ALSO.map(t => [t, true]));
-  await context.addInitScript(({ skin, mix, desktop }) => {
+  await context.addInitScript(({ skin, desktop }) => {
     if (window !== top || sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
     for (const [k, v] of Object.entries({ 'wos.shell': desktop ? 'desktop' : 'phone', 'wux.shell': desktop ? 'desktop' : 'phone', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': skin,
-      'wos.channel.v1': 'latest', 'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix }) })) localStorage.setItem(k, v);
+      'wos.channel.v1': 'latest' })) localStorage.setItem(k, v);
     if (desktop) localStorage.setItem('wos.desktop-view.v1', 'ai-apps');
-  }, { skin, mix, desktop });
+  }, { skin, desktop });
   await context.route('**/*', async r => {
     const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
     if (u.origin !== origin) return r.abort();
@@ -140,12 +137,10 @@ async function boot(browser, skin, desktop, entry) {
 (async () => {
   const browser = await chromium.launch();
   try {
-    for (const skin of SKINS) for (const mode of MODES) {
-      ALSO = mode === 'on' ? ['wizard/alert-labels'] : [];
-      const on = SW && mode === 'on';
-      const entry = { stem: `phone-${skin}-${mode}`, errors: [], steps: {} }; report.cases.push(entry);
+    for (const skin of SKINS) {
+      const entry = { stem: `phone-${skin}`, errors: [], steps: {} }; report.cases.push(entry);
       const { context, page } = await boot(browser, skin, false, entry);
-      const shot = async name => { await page.evaluate(() => document.fonts.ready); await nap(250); await page.screenshot({ path: path.join(out, `${SW ? 'candidate' : 'baseline'}-${skin}-${mode}-${name}.png`) }); };
+      const shot = async name => { await page.evaluate(() => document.fonts.ready); await nap(250); await page.screenshot({ path: path.join(out, `${SW ? 'candidate' : 'baseline'}-${skin}-${name}.png`) }); };
       try {
         const A = assert, S = entry.steps;
         const tapAt = async sel => { await page.evaluate(s => document.querySelector(s)?.scrollIntoView?.({ block: 'nearest' }), sel); const b = await page.evaluate(s => { const r = [...document.querySelectorAll(s)].find(n => n.getClientRects().length).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, sel); await page.touchscreen.tap(b.x, b.y); await nap(800); };
@@ -153,30 +148,22 @@ async function boot(browser, skin, desktop, entry) {
         await tapAt('.sec-tile[data-sec="chats"]'); await nap(900);
         await page.waitForFunction(() => document.querySelector('.ch-list [data-chopen="qa-plain"]') && document.querySelector('.ch-list [data-chnotif="qa-n-agent"]'), null, { timeout: 20000 });
         await nap(600);
-        S.switchOn = await page.evaluate(() => (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/alert-labels'));
         S.rows = await page.evaluate(ROWS_JS); await shot('inbox');
         const r = S.rows;
-        if (SW) {
-          A.equal(S.switchOn, mode === 'on', 'the switch is ' + mode);
-          A.equal(r['qa-plain']?.chip, '', 'a plain chat has no chip');
-        }
-        if (on) {
-          const want = { 'n:qa-n-agent': 'Notifications', 'n:qa-n-cron': 'Scheduled job', 'n:qa-n-sys': 'App updates', 'n:qa-n-mail': 'Mail' };
-          for (const [id, src] of Object.entries(want)) {
-            const x = r[id]; A.ok(x, `row ${id} drawn ` + JSON.stringify(Object.keys(r)));
-            A.equal(x.chip, 'Alert', `${id}: the Alert chip`);
-            A.equal(x.from, 'Alert' + src, `${id}: the source after the chip (${x.from})`);
-            A.ok(!x.from.includes('Wizard'), `${id}: never the agent's name`);
-            A.ok(!x.bell, `${id}: the chip replaces the small bell`);
-            A.ok(x.label.startsWith('Alert from ' + src), `${id}: read aloud as an alert from ${src} (${x.label})`);
-            const cr = contrast(x.chipColor, x.rowBg);
-            A.ok(cr >= 3, `${id}: the chip reads on ${skin} (${x.chipColor} on ${x.rowBg}: ${cr.toFixed(2)})`);
-            A.ok(x.chipH <= x.fromH + 2, `${id}: the chip fits the sender line (${x.chipH} vs ${x.fromH})`);
-            A.equal(x.rowH, r['qa-plain'].rowH, `${id}: same row height as a chat row`);
-          }
-        } else if (SW) {
-          A.equal(r['n:qa-n-agent']?.from, 'Wizard', 'off: the agent note reads Wizard as before');
-          for (const id of ['n:qa-n-agent', 'n:qa-n-cron', 'n:qa-n-sys', 'n:qa-n-mail']) A.equal(r[id]?.chip, '', `off: ${id} has no chip`);
+        if (SW) A.equal(r['qa-plain']?.chip, '', 'a plain chat has no chip');
+        const want = { 'n:qa-n-agent': 'Notifications', 'n:qa-n-cron': 'Scheduled job', 'n:qa-n-sys': 'App updates', 'n:qa-n-mail': 'Mail' };
+        for (const [id, src] of Object.entries(want)) {
+          const x = r[id]; A.ok(x, `row ${id} drawn ` + JSON.stringify(Object.keys(r)));
+          if (!SW) continue;
+          A.equal(x.chip, 'Alert', `${id}: the Alert chip`);
+          A.equal(x.from, 'Alert' + src, `${id}: the source after the chip (${x.from})`);
+          A.ok(!x.from.includes('Wizard'), `${id}: never the agent's name`);
+          A.ok(!x.bell, `${id}: the chip replaces the small bell`);
+          A.ok(x.label.startsWith('Alert from ' + src), `${id}: read aloud as an alert from ${src} (${x.label})`);
+          const cr = contrast(x.chipColor, x.rowBg);
+          A.ok(cr >= 3, `${id}: the chip reads on ${skin} (${x.chipColor} on ${x.rowBg}: ${cr.toFixed(2)})`);
+          A.ok(x.chipH <= x.fromH + 2, `${id}: the chip fits the sender line (${x.chipH} vs ${x.fromH})`);
+          A.equal(x.rowH, r['qa-plain'].rowH, `${id}: same row height as a chat row`);
         }
         // 2. Have Wizard handle it on the agent's alert: the quote above the composer.
         await tapAt('.ch-list [data-chnotif="qa-n-agent"]'); await nap(900);
@@ -184,10 +171,10 @@ async function boot(browser, skin, desktop, entry) {
         await tapAt('[data-chact="resolve"]'); await nap(900);
         S.quote = await page.evaluate(() => { const b = [...document.querySelectorAll('.msg.u .ch-rq b, .ch-reply .ch-reply-t b')].find(n => n.getClientRects().length); return { title: b?.textContent.trim() || '', chip: b?.querySelector('.ch-al-chip')?.textContent.trim() || '' }; });
         await shot('handle-it');
-        if (on) {
+        if (SW) {
           A.equal(S.quote.chip, 'From alert', 'the quote starts with the From alert chip ' + JSON.stringify(S.quote));
           A.equal(S.quote.title, 'From alertNotifications · Disk almost full');
-        } else if (SW) A.equal(S.quote.title, 'Disk almost full', 'off: the quote is the alert title as before ' + JSON.stringify(S.quote));
+        }
         A.equal(entry.errors.length, 0, 'browser errors: ' + entry.errors.join('; '));
         entry.pass = true;
       } catch (e) { entry.failure = e.stack; await page.screenshot({ path: path.join(out, entry.stem + '-failure.png') }).catch(() => {}); }

@@ -122,17 +122,12 @@
    * levels (saved on the box). Phone 0.10.94 to 0.10.102 still keep a copy of the old switch
    * wizard/phone-notify-choice, so the main page tells it the choice is on; newer ones only drop that copy. */
   try { const n = window.WizardOSNative; if (n && typeof n.phoneChoiceSwitch === 'function' && !window.WizHomeScreenPolicy?.mode) n.phoneChoiceSwitch(true); } catch (_) {}
-  /* Alerts look like alerts (humanitylabs-org/wizard-ux#2867, switch wizard/alert-labels, off by default): the Android
-   * app labels an alert's push "Alert · <source>" only while the switch is on, so the main page tells it the switch's
-   * state on every change (android AppNotify.alertLabels). Android apps without the call ignore it. */
-  let alertWas = null;
-  function alertSync() {
-    const n = window.WizardOSNative; if (!n || typeof n.alertLabelsSwitch !== 'function' || window.WizHomeScreenPolicy?.mode) return;
-    const on = !!window.WosBell?.alertLabelsOn?.(); if (on === alertWas) return;
-    alertWas = on; try { n.alertLabelsSwitch(on); } catch (_) {}
-  }
-  window.addEventListener('wos:experience', () => { notifySync(); alertSync(); });
-  setTimeout(() => { switchesSettled = true; notifySync(); alertSync(); }, 5000);
+  /* Alerts look like alerts (humanitylabs-org/wizard-ux#2867, on for everyone; switch wizard/alert-labels removed).
+   * The Android app labels an alert's push "Alert · <source>". Phone apps from before the switch went still keep a
+   * copy of it, so the main page tells them it is on, once; newer ones have no switch and ignore the call. */
+  try { const n = window.WizardOSNative; if (n && typeof n.alertLabelsSwitch === 'function' && !window.WizHomeScreenPolicy?.mode) n.alertLabelsSwitch(true); } catch (_) {}
+  window.addEventListener('wos:experience', () => { notifySync(); });
+  setTimeout(() => { switchesSettled = true; notifySync(); }, 5000);
   notifySync();
   /* Box-to-phone push (wizard-ux issue 1618, on for everyone). On top of the reader above, the Android app keeps one
    * line to this Wizard's Notifications app open (over Tailscale, no Google) and reads each new item at once, also while

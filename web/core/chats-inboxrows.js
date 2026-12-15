@@ -545,8 +545,8 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
   // (the alert's title as Chats' own alert rows read it: core/chats-notes.js noteTitle)
   const ibNoteTitle = it => notePlain(it.title) || notePlain(String(it.message || '').split('\n').find(l => notePlain(l))) || 'Notification';
   function ibNoteRow(it) {
-    // Alerts look like alerts (humanitylabs-org/wizard-ux#2867, switch wizard/alert-labels, off by default): an "Alert"
-    // chip and the real source (core/chats-notes.js noteAlert) where the bell and the agent's name were; null when off.
+    // Alerts look like alerts (humanitylabs-org/wizard-ux#2867, on for everyone): an "Alert"
+    // chip and the real source (core/chats-notes.js noteAlert) where the bell and the agent's name were.
     const al = typeof noteAlert === 'function' ? noteAlert(it) : null;
     const later = !!it.read, n = it.group ? it.items.length : 0, from = al ? al.source || 'Reminders' : noteSrcName(it);
     // Alerts as equal cards (wizard-ux issue 2214): a group reads "5 alerts from Oscar".
