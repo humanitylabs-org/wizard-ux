@@ -61,6 +61,16 @@ window.WizCore.alertCards = window.WizCore.alertCards || (() => {
     root.addEventListener('pointerup', end, true); root.addEventListener('pointercancel', end, true);
     // a swipe is not a tap: the click that ends it never opens the card
     root.addEventListener('click', e => { if (Date.now() - (root._acSwiped || 0) < 500 && e.target.closest?.(SEL)) { e.stopPropagation(); e.preventDefault(); } }, true);
+    // The empty space between a card's button rows is no button (wizard-ux issue 2993): a phone's touch adjustment hands
+    // a tap there to the nearest button, so a button click whose finger came down outside that button is dropped.
+    let down = null;
+    root.addEventListener('pointerdown', e => { down = e.target.closest?.('.ch-acard-acts') ? { x: e.clientX, y: e.clientY, at: Date.now() } : null; }, true);
+    root.addEventListener('click', e => {
+      const d = down, b = e.target.closest?.('.ch-acard-acts button'); down = null;
+      if (!b || !d || Date.now() - d.at > 800) return;
+      const r = b.getBoundingClientRect();
+      if (d.x < r.left || d.x > r.right || d.y < r.top || d.y > r.bottom) { e.stopPropagation(); e.preventDefault(); }
+    }, true);
   }
   // A group row's chips: the titles in order, each once, with how many times it came ("Twin chat headers ×3").
   function chips(titles) {

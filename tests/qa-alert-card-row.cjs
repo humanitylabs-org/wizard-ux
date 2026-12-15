@@ -5,6 +5,10 @@
 // buttons sit (main button's left edge = the words' left edge; Later and Done together at the card's right inset; one
 // baseline when they fit; nothing clipped or overflowing), the hat on the main button, the gap above the row, the DOM
 // order of the buttons, and that Later and Done still act. QA_AGENT=<long name> tries a long agent name. Shots in QA_OUT.
+// Phone (wizard-ux issue 2993): rows stacked with at least 16px of empty space under the main button, tapping that gap
+// does nothing, Later/Done start at the words' edge, and the main button's hat and label sit about 18px from its edges
+// and 8px apart (QA_SHELLS=phone-landscape: Open <App> still on its own row). A shell ending in '-larger' runs with
+// Settings > Look > Text size: Larger.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
@@ -13,7 +17,8 @@ const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'h
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'alert-card-row-evidence');
 const SHELLS = (process.env.QA_SHELLS || 'aiapps,classic-narrow,phone-393,phone-320').split(','), SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(',');
 const AGENT = process.env.QA_AGENT || '';
-const VIEW = { aiapps: [1440, 960], classic: [1440, 960], 'classic-narrow': [820, 900], phone: [412, 915], 'phone-393': [393, 852], 'phone-320': [320, 700] };
+const VIEW = { aiapps: [1440, 960], classic: [1440, 960], 'classic-narrow': [820, 900], phone: [412, 915], 'phone-393': [393, 852], 'phone-320': [320, 700], 'phone-landscape': [852, 393] };
+const HAT_INK = 14.08 * 1394 / 1876; // the hat's ink width: mask 88% of its 16px box tall, the artwork's 1394x1876 ratio
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), sec = Math.floor(now / 1000), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3;
 const THREADS = {
@@ -38,19 +43,21 @@ const report = { origin, web, cases: [] };
   const browser = await chromium.launch();
   try {
     for (const shell of SHELLS) for (const skin of SKINS) {
+      const larger = shell.endsWith('-larger'), view = VIEW[shell.replace(/-larger$/, '')];
       const phone = shell.startsWith('phone'), stem = `${shell}-${skin}`;
       const entry = { stem, errors: [], refused: [], marks: [], sends: [] }; report.cases.push(entry);
       NOTES = notesFresh();
-      const context = await browser.newContext({ viewport: { width: VIEW[shell][0], height: VIEW[shell][1] }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
+      const context = await browser.newContext({ viewport: { width: view[0], height: view[1] }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
       try {
         await context.routeWebSocket('**/*', w => w.close());
         const mix = { 'wizard/desktop-chats': true, ...Object.fromEntries((process.env.QA_MIX || '').split(',').filter(Boolean).map(t => [t, true])) };
-        await context.addInitScript(({ shell, skin, mix }) => {
+        await context.addInitScript(({ shell, skin, mix, larger }) => {
           if (window !== top) return;
           if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
           for (const [k, v] of Object.entries({ 'wos.shell': shell.startsWith('phone') ? 'phone' : 'desktop', 'wux.shell': shell.startsWith('phone') ? 'phone' : 'desktop', 'wos.desktop-view.v1': shell.startsWith('aiapps') ? 'ai-apps' : 'classic', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': skin,
             'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix }) })) localStorage.setItem(k, v);
-        }, { shell, skin, mix });
+          if (larger) localStorage.setItem('wos.text-size.v1', 'larger');
+        }, { shell, skin, mix, larger });
         await context.route('**/*', async r => {
           const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
           if (u.origin !== origin) { entry.refused.push({ method, url: q.url(), reason: 'external' }); return r.abort(); }
@@ -106,7 +113,9 @@ const report = { origin, web, cases: [] };
           const c = [...document.querySelectorAll('.ch-acard.is-open')].find(n => n.getClientRects().length); if (!c) return null;
           const R = n => { const r = n.getBoundingClientRect(); return { x: Math.round(r.x * 10) / 10, y: Math.round(r.y * 10) / 10, r: Math.round(r.right * 10) / 10, b: Math.round(r.bottom * 10) / 10, w: Math.round(r.width), h: Math.round(r.height) }; };
           const text = c.querySelector('.ch-acard-body .bub'), range = document.createRange(); range.selectNodeContents(text); const tr = range.getClientRects()[0];
-          const btns = [...c.querySelectorAll('.ch-acard-acts button')].map(b => { const s = b.querySelector('span'); return { a: b.dataset.chact, label: b.textContent.trim(), ...R(b), clip: b.scrollWidth > b.clientWidth + 1 || (s && s.scrollWidth > s.clientWidth + 1), hat: !!b.querySelector('.sgi.sg-hat'), svg: !!b.querySelector('svg'), hatBg: b.querySelector('.sgi.sg-hat') ? getComputedStyle(b.querySelector('.sgi.sg-hat')).backgroundColor : '', ink: getComputedStyle(b).color, bg: getComputedStyle(b).backgroundColor }; });
+          const geo = b => { const s = b.querySelector('span'), h = b.querySelector('.sgi.sg-hat'); if (!s || !h) return null; const rr = document.createRange(); rr.selectNodeContents(s); const lines = [...rr.getClientRects()], hr = h.getBoundingClientRect();
+            return { hatX: hr.x, hatR: hr.right, hatW: hr.width, labelX: Math.min(...lines.map(l => l.x)), labelR: Math.max(...lines.map(l => l.right)), lines: new Set(lines.map(l => Math.round(l.y))).size }; };
+          const btns = [...c.querySelectorAll('.ch-acard-acts button')].map(b => { const s = b.querySelector('span'); return { a: b.dataset.chact, label: b.textContent.trim(), ...R(b), geo: geo(b), fs: getComputedStyle(s || b).fontSize, clip: b.scrollWidth > b.clientWidth + 1 || (s && s.scrollWidth > s.clientWidth + 1), hat: !!b.querySelector('.sgi.sg-hat'), svg: !!b.querySelector('svg'), hatBg: b.querySelector('.sgi.sg-hat') ? getComputedStyle(b.querySelector('.sgi.sg-hat')).backgroundColor : '', ink: getComputedStyle(b).color, bg: getComputedStyle(b).backgroundColor }; });
           const cs = getComputedStyle(c);
           return { card: R(c), ring: cs.boxShadow, bg: cs.backgroundColor, textX: Math.round(tr.x * 10) / 10, textBottom: Math.round(text.getBoundingClientRect().bottom * 10) / 10, btns, overflow: c.scrollWidth > c.clientWidth + 1,
             yellow: getComputedStyle(document.documentElement).getPropertyValue('--ac-y').trim(), badge: getComputedStyle(c.querySelector('.ch-acard-n')).backgroundColor, time: getComputedStyle(c.querySelector('.ch-acard-h time')).color,
@@ -121,20 +130,55 @@ const report = { origin, web, cases: [] };
           assert.ok(Math.abs(pri.x - m.textX) <= 1, `${name}: main button starts at the text edge (${pri.x} vs ${m.textX})`);
           assert.ok(pri.hat && !pri.svg, name + ': hat, no sparkles'); assert.equal(pri.hatBg, pri.ink, name + ': hat in the button ink');
           assert.ok(Math.abs(later.y - done.y) < 1 && done.x > later.x && done.x - later.r < 12, name + ': Later then Done together');
-          assert.ok(Math.abs((m.card.r - done.r) - 14) <= 1, `${name}: Done at the right inset (${m.card.r - done.r})`);
           const oneRow = Math.abs(later.y - pri.y) < 1 && (!app || Math.abs(app.y - pri.y) < 1);
+          const below = m.btns.filter(b => b !== pri && b.y > pri.y + 1), clear = below.length ? Math.round((Math.min(...below.map(b => b.y)) - pri.b) * 10) / 10 : null;
+          if (phone) {
+            // issue 2993: main button alone on its row, 16px+ of nothing under it, the pair at the words' edge
+            assert.ok(!oneRow && below.length === m.btns.length - 1, name + ': main button alone on its row');
+            assert.ok(clear >= 16, `${name}: at least 16px under the main button (${clear})`);
+            if (app) assert.ok(later.y - app.b >= 16 && Math.abs(app.x - m.textX) <= 1, `${name}: Open App on its own row, 16px above Later/Done (${later.y - app.b})`);
+            assert.ok(Math.abs(later.x - m.textX) <= 1, `${name}: Later starts at the text edge (${later.x} vs ${m.textX})`);
+            assert.ok(Math.abs(done.x - later.r - 8) <= 1, `${name}: Later/Done keep their 8px (${done.x - later.r})`);
+            const k = pri.geo, hatL = k.hatX + (k.hatW - HAT_INK) / 2, hatR = k.hatR - (k.hatW - HAT_INK) / 2;
+            const ins = { left: Math.round((hatL - pri.x) * 10) / 10, gap: Math.round((k.labelX - hatR) * 10) / 10, right: Math.round((pri.r - k.labelR) * 10) / 10 };
+            assert.ok(Math.abs(ins.left - 18) <= 1.5 && Math.abs(ins.gap - 8) <= 1.5, `${name}: hat 18px in, 8px from the label ${JSON.stringify(ins)}`);
+            if (k.lines === 1) assert.ok(Math.abs(ins.right - 18) <= 1.5, `${name}: label 18px from the right edge ${JSON.stringify(ins)}`);
+            else assert.ok(ins.right >= 16.5, `${name}: a wrapped label keeps its right inset ${JSON.stringify(ins)}`);
+            assert.ok(pri.h >= 40, `${name}: roomier main button (${pri.h})`);
+            assert.equal(k.hatW, 16, name + ': hat not resized');
+            return { oneRow, clear, ins, priH: pri.h, gap: Math.round((pri.y - m.textBottom) * 10) / 10 };
+          }
+          assert.ok(Math.abs((m.card.r - done.r) - 14) <= 1, `${name}: Done at the right inset (${m.card.r - done.r})`);
+          if (!oneRow) assert.ok(clear >= 16, `${name}: a wrapped desktop row keeps 16px under the main button (${clear})`);
           if (oneRow) assert.ok(Math.abs((pri.y + pri.h / 2) - (later.y + later.h / 2)) < 1, name + ': one baseline');
-          return { oneRow, gap: Math.round((pri.y - m.textBottom) * 10) / 10 };
+          return { oneRow, clear, gap: Math.round((pri.y - m.textBottom) * 10) / 10 };
         };
         const results = {};
         // the grouped deck
         await vis('.ch-list [data-chnotif-group]').click(); await vis('.ch-notif-thread .ch-acards').waitFor({ timeout: 10000 }); await nap(800);
         let m = await card(); entry.group = m; results.group = check(m, 'group'); await shot('group');
+        if (phone) {
+          // issue 2993: a tap in the gap under the main button does neither action (nothing sent, marked or opened)
+          await page.evaluate(() => [...document.querySelectorAll('.ch-acard.is-open [data-chact="resolve"]')].find(n => n.getClientRects().length).scrollIntoView({ block: 'center' })); await nap(300);
+          m = await card();
+          const pri = m.btns.find(b => b.a === 'resolve'), next = Math.min(...m.btns.filter(b => b.y > pri.y + 1).map(b => b.y));
+          const marks0 = entry.marks.length, sends0 = entry.sends.length, draft0 = await page.evaluate(() => [...document.querySelectorAll('textarea')].map(t => t.value).join('|'));
+          const tx = pri.x + Math.min(pri.w, 150) / 2, ty = (pri.b + next) / 2;
+          entry.gapHit = await page.evaluate(([x, y]) => { const n = document.elementFromPoint(x, y); return n ? (n.closest('button') ? 'button:' + n.closest('button').dataset.chact : n.className || n.tagName) : ''; }, [tx, ty]);
+          assert.ok(/ch-acard-acts|ch-acard-row/.test(entry.gapHit), 'the gap is the empty action area, no button: ' + entry.gapHit);
+          // a finger tap (Chromium's touch adjustment would hand it to the nearest button) on every 2px row of the gap
+          entry.gapTaps = [];
+          for (let y = pri.b + 1; y < next - 0.5; y += 2) { await page.touchscreen.tap(tx, y); entry.gapTaps.push(Math.round(y - pri.b)); await nap(250); }
+          await page.mouse.click(tx, ty); await nap(700);
+          assert.equal(entry.marks.length, marks0, 'tapping the gap marks nothing'); assert.equal(entry.sends.length, sends0, 'tapping the gap sends nothing');
+          assert.equal(await page.evaluate(() => [...document.querySelectorAll('textarea')].map(t => t.value).join('|')), draft0, 'tapping the gap fills no composer');
+          const still = await card(); assert.ok(still && Math.abs(still.card.y - m.card.y) < 1, 'the same card stays open');
+        }
         // Later on the open card, then Done on the next: they still act
         const before = entry.marks.length;
-        await vis('.ch-acard.is-open [data-chact="snooze"]').click(); await nap(900);
+        await vis('.ch-acard.is-open [data-chact="snooze"]')[phone ? 'tap' : 'click'](); await nap(900);
         assert.ok(entry.marks.slice(before).some(x => x.read && x.ids.includes('qa-o1')), 'Later marks it read');
-        await vis('.ch-acard.is-open [data-chact="done"]').click(); await nap(900);
+        await vis('.ch-acard.is-open [data-chact="done"]')[phone ? 'tap' : 'click'](); await nap(900);
         assert.ok(entry.marks.slice(before).some(x => x.archived && x.ids.includes('qa-o2')), 'Done archives it');
         // keyboard: Enter on the focused main button asks the agent (the composer gets the alert), as before
         await page.evaluate(() => [...document.querySelectorAll('.ch-acard.is-open [data-chact="resolve"]')].find(n => n.getClientRects().length).focus());

@@ -53,8 +53,8 @@ html:root .ch-acard-body { display: block; margin: 0; padding: 0 14px 14px 46px;
 html:root .ch-acard-body::before { content: none !important; display: none !important; }
 html:root .ch-acard-body .bub { display: block; max-width: none; margin: 0; padding: 0 !important; background: none !important; box-shadow: none !important; border: 0 !important; border-radius: 0; color: var(--ink); font-size: 0.9375rem; line-height: 1.45; }
 html:root .ch-acard-body .ch-notif-details { margin: 10px 0 0; }
-html:root .ch-acard-acts { display: flex !important; flex-flow: row wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 19px 0 0 !important; padding: 0 !important; width: 100%; box-sizing: border-box; }
-html:root .ch-acard-row { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; max-width: 100%; align-items: center; }
+html:root .ch-acard-acts { display: flex !important; flex-flow: row wrap; align-items: center; justify-content: space-between; gap: 16px 8px; margin: 19px 0 0 !important; padding: 0 !important; width: 100%; box-sizing: border-box; }
+html:root .ch-acard-row { display: flex; flex-wrap: wrap; gap: 16px 8px; min-width: 0; max-width: 100%; align-items: center; }
 
 /* every button of the deck: words, an icon, one size */
 html:root .ch-acards .ch-acard-b { display: inline-flex !important; align-items: center; gap: 6px; min-height: 36px; margin: 0; padding: 0 11px !important; border-radius: 12px !important; font: inherit; font-size: 0.875rem; font-weight: 650; line-height: 1; white-space: nowrap; color: var(--ink) !important; background: var(--ac-card-2) !important; border: 1px solid var(--ac-line) !important; cursor: pointer; width: auto; height: auto; }
@@ -66,6 +66,17 @@ html:root .ch-acards .ch-acard-b span { display: inline !important; }
 html:root .ch-acard-row + .ch-acard-row { flex-wrap: nowrap; margin-left: auto; }
 html:root .ch-acards .ch-acard-acts .ch-acard-b { max-width: 100%; box-sizing: border-box; padding: 6px 11px !important; white-space: normal; text-align: left; line-height: 1.2; }
 html:root .ch-acards .ch-acard-acts .ch-acard-row + .ch-acard-row .ch-acard-b { white-space: nowrap; }
+/* Phone (wizard-ux issue 2993, Robert's approved mockup): the main button alone on its row (Open <App> too, even when
+ * it would fit beside it), at least 16px of empty space before the next row, and the Later/Done pair starting at the
+ * words' left edge, so a thumb aimed at the main button lands on nothing else (bindSwipe in chats-drafts.js keeps the
+ * gap dead to touch adjustment). The main button gets even insets: its padding minus the hat's own empty margin (16px
+ * box, about 10.5px of ink, centred) reads as 18px from hat and label, 8px between them.
+ * The desktop keeps the one row above (issue 2925), Later/Done at the right; when a narrow window wraps it, the rows
+ * get the same 16px between them (the row gaps above). */
+html:root[data-shell="phone"] .ch-acards .ch-acard-acts,
+html:root[data-shell="phone"] .ch-acards .ch-acard-acts > .ch-acard-row:first-child { flex-direction: column; align-items: flex-start; justify-content: flex-start; }
+html:root[data-shell="phone"] .ch-acards .ch-acard-acts > .ch-acard-row + .ch-acard-row { flex-wrap: wrap; margin-left: 0; }
+html:root[data-shell="phone"] .ch-acards .ch-acard-acts .ch-acard-b.is-pri { gap: 5px; padding: 12px 17px 12px 14px !important; }
 html:root .ch-acards .ch-acard-b .sgi.sg-hat { flex: none; width: 16px; height: 16px; background: currentColor; filter: none; -webkit-mask-size: auto 88%; mask-size: auto 88%; }
 
 /* the one quiet line under the deck: where these alerts go */

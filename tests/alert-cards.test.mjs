@@ -70,6 +70,41 @@ test('issue 2214: a single alert is the same card alone, "1 alert · 3h ago", sa
   assert.deepEqual([...doc.querySelectorAll('.ch-acard-row')].map(r => [...r.querySelectorAll('button')].map(b => b.textContent)), [['Have Oscar handle it', 'Open Mail'], ['Later', 'Done']]);
 });
 
+test('issue 2993: on the phone the rendered buttons stack with 16px clear and the pair at the left; desktop keeps the 2925 row', async () => {
+  const { cascade, parseCss } = await import('./fixtures/mini-css.mjs');
+  const mail = { id: 'm1', title: 'Mail keeps crashing', message: 'Restarting.', time: 5, app: 'wizard-mail', appName: 'Mail' };
+  const x = runRecording(`${deckCode}\nthis.f = { noteTactsHtml, noteCardsHtml };`, scope([mail], { noteSrcName: () => 'Mail' })).f, NV = nv(mail, ['app', 'resolve', 'snooze', 'done']);
+  const sheet = [parseCss(read('core/alert-cards.css'))];
+  const look = shell => {
+    const doc = createDocument(); doc.documentElement.setAttribute('data-shell', shell);
+    doc.body.innerHTML = x.noteCardsHtml(NV, '<div class="bub">Restarting.</div>', x.noteTactsHtml(NV));
+    const v = (n, k) => cascade(n, sheet)[k]?.value ?? '', acts = doc.querySelector('.ch-acard-acts'), [r1, r2] = doc.querySelectorAll('.ch-acard-row'), pri = doc.querySelector('.ch-acard-b.is-pri');
+    return { dir: v(acts, 'flex-direction'), dir1: v(r1, 'flex-direction'), gap: v(acts, 'gap'), rowGap: v(r1, 'gap'), pairLeft: v(r2, 'margin-left'), pad: v(pri, 'padding'), hatGap: v(pri, 'gap'), laterPad: v(r2.querySelector('button'), 'padding') };
+  };
+  const phone = look('phone'), desk = look('desktop');
+  assert.deepEqual(phone, { dir: 'column', dir1: 'column', gap: '16px 8px', rowGap: '16px 8px', pairLeft: '0', pad: '12px 17px 12px 14px', hatGap: '5px', laterPad: '6px 11px' });
+  assert.deepEqual(desk, { dir: '', dir1: '', gap: '16px 8px', rowGap: '16px 8px', pairLeft: 'auto', pad: '6px 11px', hatGap: '6px', laterPad: '6px 11px' });
+});
+
+test('issue 2993: a tap that lands between the button rows does nothing, a tap on a button still acts', () => {
+  const bindSwipe = runRecording(`${block(drafts, '  function bindSwipe(root, done) {')}\nthis.b = bindSwipe;`, { SEL: '.ch-acard[data-acard]' }).b;
+  const on = {}, root = { addEventListener: (t, f, cap) => { if (cap) (on[t] = on[t] || []).push(f); } };
+  bindSwipe(root, () => {});
+  const later = { getBoundingClientRect: () => ({ left: 58, right: 145, top: 330, bottom: 366 }), closest: q => (q === '.ch-acard-acts button' ? later : q === '.ch-acard-acts' ? {} : null) };
+  const gap = { closest: q => (q === '.ch-acard-acts' ? {} : null) };
+  const tap = (downOn, x, y, clicked = later) => {
+    for (const f of on.pointerdown) f({ pointerType: 'touch', target: downOn, clientX: x, clientY: y });
+    const e = { target: clicked, stopped: false, stopPropagation() { this.stopped = true; }, preventDefault() {} };
+    for (const f of on.click) f(e);
+    return e.stopped ? 'dropped' : 'acts';
+  };
+  assert.equal(tap(gap, 100, 322), 'dropped', 'finger in the gap, touch adjustment clicked Later');
+  assert.equal(tap(later, 100, 340), 'acts', 'finger on Later');
+  const keyboard = { target: later, stopped: false, stopPropagation() { this.stopped = true; }, preventDefault() {} };
+  for (const f of on.click) f(keyboard);
+  assert.equal(keyboard.stopped, false, 'Enter on a focused button (no finger) still acts');
+});
+
 // notifAct: Done / Later on one card of several moves to the next card (below, else above) on the phone too
 function acting(items, curId, phone = true) {
   const w = { id: 'chat', thread: '__new__' }, state = { draft: '', trail: ['x'] }, calls = [], toasts = [], flips = [];
