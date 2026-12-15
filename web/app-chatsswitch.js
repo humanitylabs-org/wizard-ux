@@ -238,6 +238,7 @@ window.WizCore.appParts.chatsswitch = function ({ $, appVars, CHATS, CHATS_APP, 
     if (P()?.current?.() !== 'chats') P()?.go?.('chats');
     const w = csWin(); if (!w || typeof CHATS.openNewDraft !== 'function') return false;
     if (w.thread && w.thread !== '__new__') return false; // (the chat asked before leaving: not bypassed)
+    if (CHATS.incognitoActive?.(w.id)) return false; // (an Incognito New chat whose leave was refused: left as it is)
     const c = CHATS.ch?.(w.id); if (c) { c.q = ''; c.focus = false; } window.WizCore.chatSearch?.cancel?.(w.id);
     CHATS.openNewDraft(w.id, '');
     if (w.thread !== '__new__') return false;

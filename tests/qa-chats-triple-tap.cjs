@@ -1,7 +1,7 @@
 'use strict';
 // Triple-tap the AI chats tile for a New chat ready to type (wizard-ux issue 2994, switch wizard/chats-triple-tap-new)
 // in a real browser, disposable synthetic box only. Phone 390x844 (Android, QA_WIDTH for others), Nebula. Switch on:
-//   three quick taps from Home, from the Sent list, from the Chats menu and from an open chat (its typed reply kept)
+//   three quick taps from Home, the Sent list, the Chats menu, an open chat and a routed agent's chat (typed reply kept)
 //   each open one blank New chat with its field focused, no menu, nothing sent or created; a New chat holding words is
 //   kept as a saved draft (as the list's + does); a single tap still opens the menu, a double tap still lands on Inbox,
 //   three spaced taps never open a draft, the + still opens New chat. Switch off (QA_SWITCH=off runs only that): three
@@ -191,6 +191,18 @@ const FILL = () => Object.fromEntries(Array.from({ length: 30 }, (_, i) => ['qa-
           await toList(); await tapAt('.ch-list [data-chopen="qa-read"]'); await nap(900);
           S.threadBack = await look(); assert.equal(S.threadBack.field, 'Also some herbs', 'the reply typed in that chat is still there');
           await page.fill('.ch-compose textarea', ''); await nap(300); await toList();
+          // 4b. A routed agent's chat (Claude, its own list): the same, its typed reply kept, the New chat the main agent's.
+          S.claudeKey = await page.evaluate(() => WizCore.chatsSwitcher.order().find(k => /claude/.test(k)) || '');
+          assert.ok(S.claudeKey, 'Claude is in the Chats menu ' + S.claudeKey); await pick(S.claudeKey);
+          await page.waitForSelector('[data-chopen="qa-claude"]', { timeout: 10000 }); await tapAt('[data-chopen="qa-claude"]'); await nap(900);
+          S.routed = await look(); assert.equal(S.routed.thread, 'qa-claude', 'the routed chat is open');
+          await page.fill('.ch-compose textarea', 'Make it shorter'); await nap(400); await shot('4b-routed-chat-typed');
+          S.fromRouted = await taps(3, 200); isNew(S.fromRouted, 'from a routed chat');
+          S.routedNewAgent = await page.evaluate(() => { const w = Object.values(window.__wos?.wins || {}).find(x => x.app === 'chats' && x.thread === '__new__'); return w ? (window.__wos.chats.winAgent?.(w) || '') : null; });
+          assert.equal(S.routedNewAgent, '', 'the New chat is the main agent\'s');
+          await toList(); await pick(S.claudeKey); await page.waitForSelector('[data-chopen="qa-claude"]'); await tapAt('[data-chopen="qa-claude"]'); await nap(900);
+          S.routedBack = await look(); assert.equal(S.routedBack.field, 'Make it shorter', 'the reply typed in the routed chat is still there');
+          await page.fill('.ch-compose textarea', ''); await nap(300); await toList(); await pick('inbox');
           // 5. With the Chats menu open: three taps.
           await tapAt(tile); S.menuUp = await look(); assert.ok(S.menuUp.menu, 'the menu is up');
           S.fromMenu = await taps(3, 200); isNew(S.fromMenu, 'with the menu open'); await toList();
@@ -207,7 +219,16 @@ const FILL = () => Object.fromEntries(Array.from({ length: 30 }, (_, i) => ['qa-
           assert.ok(S.held.thread !== '__new__' && S.swiped.thread !== '__new__', 'a hold or a swipe opens no draft');
           // 9. The + in the list still opens New chat.
           await toList(); await pick('inbox'); await tapAt('.ch-list [data-chnew]'); S.plus = await look();
-          assert.equal(S.plus.thread, '__new__', 'the + still opens New chat'); await toList();
+          assert.equal(S.plus.thread, '__new__', 'the + still opens New chat');
+          // 10. An Incognito New chat whose leave the owner refused (its confirm said Cancel; stood in for here, as the
+          // synthetic box has no Incognito): the third tap leaves it as it is, words and all.
+          await page.fill('.ch-compose textarea', 'Only between us'); await nap(400);
+          S.incStub = await page.evaluate(() => { const C = window.__wos.chats; window.__incWas = [C.incognitoActive, C.chatsBack]; C.incognitoActive = () => true; C.chatsBack = () => {}; return C.incognitoActive() === true; });
+          assert.ok(S.incStub, 'Incognito stood in');
+          S.incognito = await taps(3, 200);
+          await page.evaluate(() => { const C = window.__wos.chats; [C.incognitoActive, C.chatsBack] = window.__incWas; });
+          assert.ok(S.incognito.after.thread === '__new__' && S.incognito.after.field === 'Only between us' && !S.incognito.after.drafts.some(d => /Only between us/.test(d) && !/^new=/.test(d)), 'a refused Incognito leave is not bypassed ' + JSON.stringify(S.incognito.after));
+          await page.fill('.ch-compose textarea', ''); await nap(300); await toList();
         }
         // Nothing sent, no conversation made.
         assert.equal(entry.sends.length, 0, 'nothing sent ' + JSON.stringify(entry.sends));
