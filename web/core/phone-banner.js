@@ -20,11 +20,6 @@
   // the one pane beside the chat; no banner there.
   const PANE = document.documentElement?.dataset?.phonePane === '1';
   const QR_SCRIPT = PANE ? '../setup/vendor/qrcode.js' : 'setup/vendor/qrcode.js';
-  // A Mac Wizard's guest has no private-access helper, so before its Tailscale sign-in the Agent Service answers
-  // Phone Setup 'unavailable' (it only answers 'serving' once `wam links` published the shell). The Mac's setup page
-  // drives the guest's own Tailscale (off -> signin -> https -> serving, the same view) and the Mac window's door
-  // relays it here (try-wizard local-proxy.conf). Fresh Mac, 8 Dec: no banner because of that 'unavailable'.
-  const MAC_SETUP_PHONE = '/wizard/mac-setup/phone';
   const stored = (k, v) => { try { return localStorage.getItem(k) === v; } catch (e) { return false; } };
   const store = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   const dismissed = () => stored(KEY, '1');
@@ -55,25 +50,6 @@
       out.steps[n] = done[n] ? (toggled[n] ? 'open' : 'done') : n === current ? 'open' : 'todo';
     }
     return out;
-  }
-
-  // The Agent Service's Phone Setup, and the Mac setup page's when the Service can't start it on this box. Once the Mac
-  // one answered with a real step it is used for status and start (it relays the Service's own answer once that has
-  // one); reset is always the Service's.
-  function phoneApi(WPC) {
-    const service = WPC.serviceApi(), mac = WPC.serviceApi(MAC_SETUP_PHONE);
-    const usable = r => r && r.kind === 'ok' && !!WPC.norm(r.data) && r.data.step !== 'unavailable';
-    let useMac = false;
-    return async action => {
-      if (action === 'reset') return service(action);
-      if (useMac) { const r = await mac(action); if (r.kind !== 'missing') return r; useMac = false; }
-      const r = await service(action);
-      const cannot = r.kind === 'missing' || (r.kind === 'ok' && r.data?.step === 'unavailable');
-      if (!cannot) return r;
-      const m = await mac(action === 'start' ? 'start' : 'status');
-      if (usable(m)) { useMac = true; return m; }
-      return r;
-    };
   }
 
   // Below the top bar and below a WizardOS update pill/banner at the top (.dv-update on the phone-width shell, an app
@@ -274,7 +250,7 @@
     if (document.documentElement.dataset.shell === 'phone') { setTimeout(markPhoneSeen, 4000); return; }
     if (typeof window.WizPhoneConnect?.create !== 'function') return;
     pc = window.WizPhoneConnect.create({
-      api: phoneApi(window.WizPhoneConnect),
+      api: window.WizPhoneConnect.boxApi(),   // the Service, or the Mac setup page before the Mac's sign-in
       layout: 'desktop', brief: true, qrScript: QR_SCRIPT, startLabel: 'Sign in to Tailscale',
       active: () => !!sheet && document.visibilityState === 'visible',
       onChange: () => {
