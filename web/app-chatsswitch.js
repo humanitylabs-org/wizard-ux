@@ -272,7 +272,7 @@ window.WizCore.appParts.chatsswitchDesk = function ({ doc = document, win = wind
   // Under the title, inside the screen; above it when there is no room below. Over the bar: the bar's menu layer
   // places it (left with the bar's tiles, above them) and the pointer marks the tile.
   function place() {
-    if (st.layer) { pop.style.left = pop.style.top = pop.style.width = ''; win.WizCore.phoneBar?.point?.(pop, st.anchor); return; }
+    if (st.layer) { pop.style.left = pop.style.top = pop.style.width = pop.style.maxHeight = ''; win.WizCore.phoneBar?.point?.(pop, st.anchor); return; }
     const r = st.anchor?.getBoundingClientRect?.(); if (!r) return;
     const vw = doc.documentElement.clientWidth || win.innerWidth, vh = doc.documentElement.clientHeight || win.innerHeight;
     pop.style.maxHeight = ''; // (measured whole first)

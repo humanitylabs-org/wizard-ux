@@ -190,4 +190,7 @@ test('a list too long for the room under the title ends at the screen\'s foot an
   h.S.close(); p.offsetHeight = 1200;
   h.S.open('title', { w: h.w, sw: h.sw, anchor: h.anchor });
   assert.equal(p.style.top, '148px'); assert.equal(p.style.maxHeight, '804px', '960 - 8 - 148');
+  // the phone bar opens it from the title, then moves it over its tile: the title's cap goes with the title's place
+  h.S.anchorTo({ setAttribute() {}, getBoundingClientRect: () => ({ top: 700, bottom: 740, left: 280, right: 350 }) }, { append(n) { n.parentNode = this; } });
+  assert.equal(p.style.maxHeight, '', 'over the bar the panel\'s own max-height applies');
 });
