@@ -112,3 +112,37 @@ test('Feedback step (wizard-ux#2920): on for every new setup (no switch), after 
   doc.documentElement.dataset.tweaks = '';
   assert.equal(reduce(st, { tap: ['messenger', 'next'] }, T + 4).open, 'feedback');
 });
+
+test('a tap on a checklist row goes to that step (wizard-ux#2973): from the welcome, from a pause, on a skipped step; never a done one', () => {
+  const shown = reduce(fresh(), { type: 'show' }, T).state;
+  // from the welcome, instead of Let's start: the owner's line (the step's title), then the step with its buttons
+  let r = reduce(shown, { type: 'goto', step: 'phone' }, T + 1), st = r.state;
+  assert.equal(r.open, 'phone'); assert.equal(st.at, 'phone'); assert.equal(prompt(st), 'phone');
+  assert.deepEqual(keys(st), ['bot:welcome', 'me:phone.goto', 'bot:phone']);
+  assert.equal(JSON.stringify(st.steps), '{}', 'a tap never ticks a step');
+  // the flow then goes on as today: Do this later moves to the next open step
+  r = reduce(st, { tap: ['phone', 'later'] }, T + 2);
+  assert.equal(r.open, 'messenger');
+  // the step that is now: nothing to write (the shell opens its app again)
+  assert.equal(reduce(st, { type: 'goto', step: 'phone' }, T + 3).state, st);
+  // from the pause (Just chat for now): unpaused, at that step
+  const p = reduce(shown, { tap: ['welcome', 'chat'] }, T + 1).state;
+  r = reduce(p, { type: 'goto', step: 'messenger' }, T + 2);
+  assert.equal(r.open, 'messenger'); assert.equal(r.state.paused, false); assert.equal(prompt(r.state), 'messenger');
+  // a skipped step is open again once the owner goes back to it this way
+  let s = reduce(reduce(shown, { tap: ['welcome', 'start'] }, T + 1).state, { tap: ['importer', 'skip'] }, T + 2).state;
+  assert.equal(s.steps.importer, 'skipped'); assert.equal(s.at, 'phone');
+  r = reduce(s, { type: 'goto', step: 'importer' }, T + 3);
+  assert.equal(r.open, 'importer'); assert.equal(r.state.steps.importer, undefined); assert.equal(prompt(r.state), 'importer');
+  // after Finish too
+  const done = reduce(reduce(s, { tap: ['phone', 'later'] }, T + 4).state, { type: 'goto', step: 'feedback' }, T + 5);
+  assert.equal(done.open, 'feedback');
+  // ignored: a done step, an unknown step, no chat, nothing shown yet
+  const ticked = reduce(st, { type: 'facts', facts: { importer: true } }, T + 4).state;
+  assert.equal(reduce(ticked, { type: 'goto', step: 'importer' }, T + 5).state, ticked, 'a done step is never gone to (its row opens its app)');
+  assert.equal(reduce(st, { type: 'goto', step: 'nope' }, T + 5).state, st);
+  const noChat = { ...shown, chat: '' };
+  assert.equal(reduce(noChat, { type: 'goto', step: 'phone' }, T + 5).state, noChat);
+  const unshown = fresh();
+  assert.equal(reduce(unshown, { type: 'goto', step: 'phone' }, T + 5).state, unshown);
+});

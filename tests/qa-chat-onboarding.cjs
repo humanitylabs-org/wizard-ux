@@ -15,6 +15,8 @@
 // api/feedback lists an item, Sent it, next goes to Finish; the fresh case is the same flow with the switch off),
 // feedback-later (phone size, a box at the Messages step: typed done -> Feedback installing; Maybe later meanwhile ->
 // Finish, and the finished install never takes over the screen).
+// rows / rows-phone (wizard-ux#2973): the checklist rows are buttons that go to their step (mouse, Tab+Enter, Space at phone
+// size), and the current or a done row opens its app again with no new chat line.
 // Usage: QA_PLAYWRIGHT=<module> QA_CHROMIUM=/usr/bin/chromium [QA_OUT=dir] node tests/qa-chat-onboarding.cjs
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -22,7 +24,7 @@ const { MODEL_OPTIONS } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://chat-onboarding.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'chat-onboarding-evidence');
-const CASES = (process.env.QA_CASES || 'fresh,unseeded,existing,feedback,feedback-later').split(',');
+const CASES = (process.env.QA_CASES || 'fresh,unseeded,existing,feedback,feedback-later,rows,rows-phone').split(',');
 // fresh: Let's start, Do this later on each step (Finish), the phone pane docked, typed done, the links reopen in the
 // one pane; unseeded: Just chat for now, Continue setup, typed skip/later/next (v2, Miguel's real-Mac test 11 Dec 2026).
 fs.mkdirSync(out, { recursive: true });
@@ -50,7 +52,7 @@ async function runCase(browser, name) {
     messages: fresh ? [] : [{ role: 'user', content: 'Hi', timestamp: now / 1000 - 3 * 864e2 }, { role: 'assistant', content: 'Hello!', timestamp: now / 1000 - 3 * 864e2 + 5 }],
   };
   entry.box = box;
-  const context = await browser.newContext({ viewport: fbLater ? { width: 412, height: 915 } : { width: Number(process.env.QA_WIDTH) || 1440, height: Number(process.env.QA_HEIGHT) || 900 }, serviceWorkers: 'block' });
+  const context = await browser.newContext({ viewport: fbLater || name === 'rows-phone' ? { width: 412, height: 915 } : { width: Number(process.env.QA_WIDTH) || 1440, height: Number(process.env.QA_HEIGHT) || 900 }, serviceWorkers: 'block' });
   try {
     await context.routeWebSocket('**/*', w => w.close());
     await context.addInitScript(fb => {
@@ -220,7 +222,7 @@ async function runCase(browser, name) {
     assert.match(v.lastBot, /set up in four quick steps/);
     assert.equal(await page.evaluate(() => document.querySelector('[data-cob-check] .cob-ch')?.textContent), 'Four quick steps0 of 4 done');
     // (QA_WIDTH under 720: the phone-size layout, whose chat list sits behind the open chat)
-    if (!(Number(process.env.QA_WIDTH) < 720)) assert.equal(await listed(), true, 'the Meet chat is listed while the welcome shows');
+    if (!(Number(process.env.QA_WIDTH) < 720) && name !== 'rows-phone') assert.equal(await listed(), true, 'the Meet chat is listed while the welcome shows');
     assert.equal(v.banner, false, 'no phone banner'); assert.ok(!v.frames.some(f => f.app === 'importer'), 'no automatic Importer');
     if (unseeded) {
       assert.equal(box.seeds.length, 1, 'the shell seeds the new box once');
@@ -276,6 +278,56 @@ async function runCase(browser, name) {
       assert.ok(v.state.nudgeAt, 'steps left for later: one nudge the next day');
       assert.equal(box.runs.length, 0, 'nothing went to the AI');
       await shot('6-done');
+    } else if (name === 'rows') {
+      // wizard-ux#2973: every checklist row is a button; a tap on an open row goes to that step, on now/done reopens it
+      const row = k => page.locator(`[data-cob-go="${k}"]`).filter({ visible: true }).last();
+      assert.equal(await row('phone').evaluate(n => n.tagName), 'BUTTON', 'a checklist row is a button');
+      assert.equal(await row('phone').evaluate(n => getComputedStyle(n).cursor), 'pointer');
+      await row('phone').click();
+      v = await until(v => v.state?.at === 'phone' && v.rows.includes('phone.goto') && v.rows.at(-1) === 'phone', 'a tap on step 2 from the welcome: the owner\'s line, then the phone step');
+      v = await onePane(PHONE, 'phone step from its row'); await nap(1200); await shot('11-row-phone');
+      assert.deepEqual(v.buttons, ['My phone is connected', 'Do this later']);
+      assert.ok(v.userBubbles.length === 0 && (await page.locator('.cob-me').filter({ visible: true }).last().innerText()).trim() === 'Use Wizard on the go', 'the me row says the step\'s title');
+      await tap('Do this later');
+      v = await until(v => v.state?.at === 'messenger', 'Do this later on the phone moves to step 3');
+      await onePane('messenger', 'messages after later');
+      // a tap on the step that is now: its app again, no new chat line
+      const n = v.state.log.length;
+      await row('phone').click(); await onePane(PHONE, 'a later row opens its step');
+      v = await until(v => v.state?.at === 'phone', 'a later step taken again');
+      await tap('Do this later'); await until(v => v.state?.at === 'messenger', 'back on Messages');
+      const n2 = (await view()).state.log.length;
+      await row('messenger').click(); await nap(1500);
+      v = await view(); assert.equal(v.state.log.length, n2, 'a tap on the step that is now adds no chat line'); assert.ok(n2 > n);
+      // a done step: ticked by real state, a tap reopens its app; count, ticks and chat stay
+      box.imports.push({ source: 'chatgpt', state: 'imported', imported_at: iso(Date.now()) });
+      v = await until(v => v.state?.steps?.importer === 'done' && v.check.includes('importer:done'), 'an import ticks the Importer', 20000);
+      const n3 = v.state.log.length, count = await page.evaluate(() => document.querySelector('[data-cob-check] .cob-ch span')?.textContent);
+      await row('importer').click(); v = await onePane('importer', 'a done row reopens its app'); await nap(800);
+      assert.equal(v.state.log.length, n3, 'a done row adds no chat line'); assert.equal(v.state.at, 'messenger', 'the flow stays where it was');
+      assert.equal(await page.evaluate(() => document.querySelector('[data-cob-check] .cob-ch span')?.textContent), count);
+      // keyboard: Tab reaches a row, the focus ring shows, Enter opens it
+      await row('feedback').focus(); await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab');
+      assert.equal(await page.evaluate(() => document.activeElement?.dataset?.cobGo), 'feedback', 'Tab reaches the rows');
+      assert.equal(await page.evaluate(() => document.activeElement.matches(':focus-visible') && getComputedStyle(document.activeElement).outlineStyle !== 'none'), true, 'the focus ring shows');
+      await shot('12-row-focus');
+      await page.keyboard.press('Enter');
+      v = await until(v => v.state?.at === 'feedback' && v.rows.at(-1) === 'feedback', 'Enter on a row goes to that step');
+      assert.equal(box.runs.length, 0, 'nothing went to the AI');
+    } else if (name === 'rows-phone') {
+      // phone size: Just chat for now, then a tap on step 2 (Space on the focused row): the phone steps full screen
+      await tap('Just chat for now');
+      v = await until(v => v.state?.paused && v.rows.at(-1) === 'later', 'paused');
+      const r2 = page.locator('[data-cob-go="phone"]').filter({ visible: true }).last();
+      const box2 = await r2.boundingBox(); assert.ok(box2 && box2.height >= 40, 'a row is a big enough target on a phone: ' + JSON.stringify(box2));
+      await r2.focus(); await page.keyboard.press('Space');
+      v = await until(v => v.state?.at === 'phone' && !v.state.paused && v.rows.at(-1) === 'phone' && !!v.dock, 'a tap on step 2 while paused: the phone step, its steps full screen');
+      await nap(800); await shot('13-row-phone-size');
+      await page.locator('.cob-dock [data-cob-dock="close"]').filter({ visible: true }).first().click();
+      v = await until(v => !v.dock && v.buttons.includes('Do this later'), 'back to the chat, the phone step\'s buttons');
+      await tap('Do this later');
+      v = await until(v => v.state?.at === 'messenger', 'Do this later moves on to step 3');
+      assert.equal(box.runs.length, 0, 'nothing went to the AI');
     } else if (fb) {
       // Let's start; Do this later on the Importer and the phone; Connected, next on Messages -> the Feedback step
       await tap('Let\u2019s start');
