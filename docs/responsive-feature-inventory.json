@@ -1953,6 +1953,7 @@
     "core/lookup-pop.js",
     "core/media-watch.js",
     "core/mic.js",
+    "core/model-guidance.css",
     "core/my-skin.js",
     "core/notif-bell.js",
     "core/notify.css",

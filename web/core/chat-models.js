@@ -66,13 +66,10 @@
   /* Miguel's skins (Dark, Light, Landscapes) carry his model UX: the private Tinfoil slot, its setup row and the bottom
    * switch. James's skins keep the stock compact menu, so none of this shows there (team rule: taste lives in your skin). */
   const ours = () => typeof document !== 'undefined' && (document.documentElement.dataset.tweaks || '').split(' ').includes('miguel/model-pills');
-  /* Model guidance (wizard-os#1629, switch wizard/model-guidance, off by default): a short "Best for …" line and an optional
-   * tag under each model in both menus, from ONE list, web/core/model-guidance.json. The box's Store data adapter serves
-   * that file from wizard-ux main (tools/model-guidance-feed.mjs), so an edit reaches boxes with no release; the copy
-   * shipped with this shell is the fallback. Guidance only: it never picks, hides or reorders a model, and nothing is
-   * fetched while the switch is off. */
-  const GUIDE = 'wizard/model-guidance';
-  const guideOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(GUIDE); } catch (_) { return false; } };
+  /* Model guidance (wizard-os#1629, on for everyone): a short "Best for …" line and an optional tag under each
+   * model in both menus, from ONE list, web/core/model-guidance.json. The box's Store data adapter serves that
+   * file from wizard-ux main (tools/model-guidance-feed.mjs), so an edit reaches boxes with no release; the copy
+   * shipped with this shell is the fallback. Guidance only: it never picks, hides or reorders a model. */
   const GUIDE_FEED = '/wizard-os-home/store-data/wizard/v1/model-guidance';
   const GUIDE_SHIPPED = (() => { try { return new URL('model-guidance.json', document.currentScript?.src || location.href).href; } catch (_) { return ''; } })();
   const GUIDE_MATCH = /^(?:private|[a-z]+:[a-z0-9-]{1,40})$/;
@@ -323,11 +320,10 @@
     FRESH_MS: 15e3,
     stale() { return !M.ready || Date.now() - M.at > M.FRESH_MS; },
     claudeNote() { return `${M.claudeDown ? '<p class="ch-sheet-n mwarn" role="status">Claude app not answering · Claude models may be missing</p>' : ''}${M.claudeLimit ? `<p class="ch-sheet-n mwarn" role="status">${esc(M.claudeLimit)}</p>` : ''}`; },
-    /* Model guidance (switch wizard/model-guidance): the list as a Map (match → { line, tag }), from the box's feed, else
+    /* Model guidance (on for everyone): the list as a Map (match → { line, tag }), from the box's feed, else
      * the shipped copy. Read at most once an hour (a failed read again after 5 min); never throws. */
     guide: null, guideAt: 0, guideSrc: '', guideLoading: null,
     guideLoad() {
-      if (!guideOn()) return Promise.resolve(M.guide);
       if (M.guideLoading) return M.guideLoading;
       if (Date.now() - M.guideAt < (M.guideSrc === 'feed' ? 60 : 5) * 60e3) return Promise.resolve(M.guide);
       const read = url => url ? fetch(url, { cache: 'no-store', credentials: 'same-origin', signal: AbortSignal.timeout(4000) })
@@ -340,9 +336,9 @@
       })().finally(() => { M.guideLoading = null; });
       return M.guideLoading;
     },
-    // A model's guidance while the switch is on: its family's entry, else the private entry for a private route/agent.
+    // A model's guidance: its family's entry, else the private entry for a private route/agent.
     guideFor(o, priv = false) {
-      if (!o || !M.guide || !guideOn()) return null;
+      if (!o || !M.guide) return null;
       // A routed agent names its provider its own way (e.g. custom): the model id alone still tells its family.
       const v = String(o.value || ''), c = claudeFamily(v);
       const f = family(v, o.provider) || (c ? `claude:${c}` : gptFamily(v, 'openai-codex'));

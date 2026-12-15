@@ -30,6 +30,7 @@ function fixture() {
     setTimeout(fn, ms) { const t = setTimeout(fn, ms); t.unref(); timers.add(t); return t; },
     WizLive: { session: id => id === session.id ? session : null, agentOf: () => '' },
     async fetch(url, init = {}) {
+      if (/\/wizard\/v1\/model-guidance$|model-guidance\.json$/.test(String(url))) throw Error('Synthetic: no guidance feed in this fixture');
       calls.push({ url, method: init.method || 'GET', body: init.body, key: init.headers?.['Idempotency-Key'] });
       if (!url.endsWith('/v1/runs')) throw Error('Unexpected network: ' + url);
       return { ok: !rejecting, status: rejecting ? 400 : 202, json: async () => rejecting ? { error: 'Synthetic pre-admission rejection' } : { run_id: 'synthetic-run', status: 'queued' } };
