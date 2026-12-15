@@ -1,11 +1,10 @@
 'use strict';
-// wizard-ux issue 2927 in a real browser (switch wizard/reply-card-top ON; tests/qa-link-peek.cjs covers it off): a
-// reply's link card sits just under the chat's header at the chat's right edge in Classic and AI apps, light
-// (obsidian-light) and dark (nebula). Hover and keyboard focus show the preview right under the card, right-aligned,
-// no wider than it, above the composer, with the pointer centred on the card; nothing moves (column, scroll). A short
-// window (1440x360) and a narrow one (AI apps at 760 px) show no preview, never one to the left; Open and × still
-// work. Phone: no card. QA_CASES=<stem,...>, QA_OUT=<dir> keeps the shots (QA_SHOTS=1 adds 412 px crops),
-// QA_SWITCH=off runs the same scenes with the switch off (for Before shots; asserts skipped).
+// wizard-ux issue 2927 in a real browser (on for everyone): a reply's link card sits just under the chat's header at
+// the chat's right edge in Classic and AI apps, light (obsidian-light) and dark (nebula). Hover and keyboard focus
+// show the preview right under the card, right-aligned, no wider than it, above the composer, with the pointer
+// centred on the card; nothing moves (column, scroll). A short window (1440x360) and a narrow one (AI apps at 760 px)
+// show no preview, never one to the left; Open and × still work. Phone: no card. QA_CASES=<stem,...>, QA_OUT=<dir>
+// keeps the shots (QA_SHOTS=1 adds 412 px crops).
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
@@ -13,7 +12,7 @@ const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://reply-card-top.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'reply-card-top-evidence');
 fs.mkdirSync(out, { recursive: true });
-const ON = process.env.QA_SWITCH !== 'off', SHOTS = process.env.QA_SHOTS === '1';
+const SHOTS = process.env.QA_SHOTS === '1';
 const ALL = [
   { stem: 'classic-dark', view: 'classic', skin: 'nebula', w: 1440, h: 900 },
   { stem: 'classic-light', view: 'classic', skin: 'obsidian-light', w: 1440, h: 900 },
@@ -41,10 +40,10 @@ const report = [];
       const context = await browser.newContext({ viewport: { width: cs.w, height: cs.h }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block' });
       try {
         await context.routeWebSocket('**/*', w => w.close());
-        await context.addInitScript(({ view, phone, skin, on }) => {
+        await context.addInitScript(({ view, phone, skin }) => {
           if (window !== top) return;
-          for (const [k, v] of Object.entries({ 'wos.shell': phone ? 'phone' : 'desktop', ...(phone ? {} : { 'wos.desktop-view.v1': view }), 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': skin, 'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: on ? { 'wizard/reply-card-top': true } : {} }) })) localStorage.setItem(k, v);
-        }, { view, phone, skin: cs.skin, on: ON });
+          for (const [k, v] of Object.entries({ 'wos.shell': phone ? 'phone' : 'desktop', ...(phone ? {} : { 'wos.desktop-view.v1': view }), 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': skin })) localStorage.setItem(k, v);
+        }, { view, phone, skin: cs.skin });
         await context.route('**/*', async r => {
           const q = r.request(), u = new URL(q.url()), p = u.pathname;
           if (u.origin !== origin) return r.abort();
@@ -71,8 +70,6 @@ const report = [];
         await page.waitForFunction(() => (window.__wux || window.__wos) && !window.WosWelcome?.active && window.WosExperience?.state.tweaks.length && !WosExperience.state.busy, null, { timeout: 30000 });
         await page.addStyleTag({ content: '#wosWelcome{display:none!important}' });
         await nap(600);
-        entry.switchOn = await page.evaluate(() => (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/reply-card-top'));
-        if (!phone) assert.equal(entry.switchOn, ON, `${stem}: switch state`);
         const vis = sel => page.locator(sel).filter({ visible: true }).first();
         const openThread = async id => {
           await page.evaluate(phone => phone ? __wos.openSheet('inbox') : __wux.openChatsList?.(), phone); await nap(500);
@@ -101,12 +98,10 @@ const report = [];
         if (phone) { assert.equal(g0.card, null, 'phone: no card'); assert.deepEqual(entry.errors, []); continue; }
         assert.deepEqual(await frames(), [], `${stem}: nothing opens by itself`);
         assert.ok(g0.card && g0.open, `${stem}: the card with its Open`);
-        if (ON) {
-          // just below the chat header, at the chat's right edge
-          assert.ok(g0.card.t >= g0.msgs.t && g0.card.t <= g0.msgs.t + 16, `${stem}: card just under the header (card ${g0.card.t}, transcript ${g0.msgs.t})`);
-          if (g0.head) assert.ok(g0.card.t >= g0.head.b, `${stem}: card under the header bar`);
-          assert.ok(Math.abs(g0.msgs.r - 16 - g0.card.r) <= 1, `${stem}: card 16 px in from the chat's right edge (${g0.card.r} vs ${g0.msgs.r})`);
-        }
+        // just below the chat header, at the chat's right edge
+        assert.ok(g0.card.t >= g0.msgs.t && g0.card.t <= g0.msgs.t + 16, `${stem}: card just under the header (card ${g0.card.t}, transcript ${g0.msgs.t})`);
+        if (g0.head) assert.ok(g0.card.t >= g0.head.b, `${stem}: card under the header bar`);
+        assert.ok(Math.abs(g0.msgs.r - 16 - g0.card.r) <= 1, `${stem}: card 16 px in from the chat's right edge (${g0.card.r} vs ${g0.msgs.r})`);
         // hover
         await vis('.wos-link-peek .lpk-t').hover(); await nap(900);
         const g1 = entry.hover = await geo();
@@ -114,10 +109,10 @@ const report = [];
         if (SHOTS) { const x = Math.max(0, Math.min(cs.w - 412, (g1.card?.r || cs.w) + 24 - 412)); await page.screenshot({ path: path.join(out, `${stem}-2-hover-412.png`), clip: { x, y: 0, width: 412, height: Math.min(cs.h, 560) } }); }
         assert.deepEqual({ l: g1.msgs.l, w: g1.msgs.w, scroll: g1.scroll, compose: g1.compose }, { l: g0.msgs.l, w: g0.msgs.w, scroll: g0.scroll, compose: g0.compose }, `${stem}: hovering moves nothing`);
         assert.deepEqual(await frames(), [], `${stem}: hovering opens nothing`);
-        if (ON && cs.none) {
+        if (cs.none) {
           assert.equal(g1.pv, null, `${stem}: too little room: no preview`); assert.equal(g1.ptr, null, `${stem}: no pointer`); assert.ok(g1.nopv);
           assert.equal(g1.frame, null, `${stem}: no preview loaded`);
-        } else if (ON) {
+        } else {
           const { card: c, pv, ptr } = g1;
           assert.ok(pv, `${stem}: hover shows the preview`); assert.equal(g1.frame, '/reports/weekly/index.html');
           assert.ok(pv.t > c.b && pv.t - c.b <= 14, `${stem}: preview directly under the card (${c.b} -> ${pv.t})`);
@@ -134,7 +129,7 @@ const report = [];
         await page.mouse.move(5, cs.h - 5); await nap(400);
         await vis('.wos-link-peek [data-lpk="dismiss"]').focus(); await page.keyboard.press('Tab'); await nap(700);
         const g2 = entry.focus = await geo();
-        if (ON) { assert.equal(g2.focus, 'open', `${stem}: Tab reaches Open`); assert.deepEqual(g2.pv, g1.pv, `${stem}: focus shows what hover shows`); assert.equal(!!g2.ptr, !!g1.ptr); }
+        assert.equal(g2.focus, 'open', `${stem}: Tab reaches Open`); assert.deepEqual(g2.pv, g1.pv, `${stem}: focus shows what hover shows`); assert.equal(!!g2.ptr, !!g1.ptr);
         await page.screenshot({ path: path.join(out, `${stem}-3-focus.png`) });
         // × hides it for that reply
         await vis('.wos-link-peek [data-lpk="dismiss"]').click(); await nap(600);
@@ -155,6 +150,6 @@ const report = [];
     }
   } finally {
     await browser.close(); fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2));
-    for (const e of report) console.log(e.stem, JSON.stringify({ on: e.switchOn, card: e.atOpen?.card, msgs: e.atOpen?.msgs, pv: e.hover?.pv, nopv: e.hover?.nopv, ptr: e.hover?.ptr && { w: e.hover.ptr.w, left: e.hover.ptr.left }, raw: e.hover?.ptrRaw, focus: e.focus?.focus, opened: e.opened, errors: e.errors }));
+    for (const e of report) console.log(e.stem, JSON.stringify({ card: e.atOpen?.card, msgs: e.atOpen?.msgs, pv: e.hover?.pv, nopv: e.hover?.nopv, ptr: e.hover?.ptr && { w: e.hover.ptr.w, left: e.hover.ptr.left }, raw: e.hover?.ptrRaw, focus: e.focus?.focus, opened: e.opened, errors: e.errors }));
   }
 })().catch(e => { console.error(e); process.exit(1); });

@@ -1,10 +1,10 @@
 'use strict';
 // wizard-ux issue 2131 in a real browser (desktop 1440x900, Classic and AI apps, Nebula; on for everyone): a reply
-// that links to a page on the box. Nothing opens by itself and the chat column never moves; a card at the right edge
-// names the link (its words, "From this reply", Open, ×); hover shows a still preview of the page; Open opens it the
-// way it opened before (Classic: beside the thread with Review; AI apps: the right panel, as a tap does); × hides it
-// for that reply, also after the thread is opened again; a newer reply with another link replaces the card. Phone:
-// no card (its shell passes no peek hook).
+// that links to a page on the box. Nothing opens by itself and the chat column never moves; a card names the link
+// (its words, "From this reply", Open, x); hover shows a still preview of the page; Open opens it the way it opened
+// before (Classic: beside the thread with Review; AI apps: the right panel, as a tap does); x hides it for that
+// reply, also after the thread is opened again; a newer reply with another link replaces the card. Phone: no card
+// (its shell passes no peek hook). Exact placement (wizard-ux issue 2927) is tests/qa-reply-card-top.cjs's job.
 // Synthetic origin, every write answered locally. QA_VIEWS=classic,ai-apps, QA_WEB=<main>/web runs another build,
 // QA_OUT=<dir> keeps the screenshots, QA_SHOTS=1 adds 412 px crops.
 const assert = require('node:assert/strict');
@@ -85,11 +85,11 @@ const report = [];
         assert.deepEqual(entry.columnAfter, entry.columnAtOpen, `${stem}: the chat column never moves`);
         assert.ok(entry.card, `${stem}: a card names the link`);
         assert.equal(entry.card.title, 'Weekly report'); assert.equal(entry.card.line, 'From this reply'); assert.equal(entry.card.position, 'fixed');
-        assert.ok(entry.card.right <= 24, `${stem}: the card sits at the right edge (${entry.card.right}px)`);
+        // exact placement (just under the chat header) and the preview's pointer are tests/qa-reply-card-top.cjs's job
         // hover: a still preview of the page, the column still put
         await vis('.wos-link-peek').hover(); await nap(900);
-        entry.preview = await page.evaluate(() => { const f = document.querySelector('.wos-link-peek .lpk-pv iframe'), b = document.querySelector('.wos-link-peek .lpk-pv'); return f ? { src: f.getAttribute('src'), shown: getComputedStyle(b).visibility === 'visible', w: Math.round(b.getBoundingClientRect().width) } : null; });
-        assert.deepEqual(entry.preview, { src: '/reports/weekly/index.html', shown: true, w: 360 }, `${stem}: hover shows the preview`);
+        entry.preview = await page.evaluate(() => { const f = document.querySelector('.wos-link-peek .lpk-pv iframe'), b = document.querySelector('.wos-link-peek .lpk-pv'); return f ? { src: f.getAttribute('src'), shown: getComputedStyle(b).visibility === 'visible' } : null; });
+        assert.deepEqual({ src: entry.preview?.src, shown: entry.preview?.shown }, { src: '/reports/weekly/index.html', shown: true }, `${stem}: hover shows the preview`);
         assert.deepEqual(await column(), entry.columnAtOpen, `${stem}: hovering moves nothing`);
         assert.deepEqual(await frames(), [], `${stem}: hovering opens nothing`);
         await page.screenshot({ path: path.join(out, `${stem}-2-hover.png`) });
