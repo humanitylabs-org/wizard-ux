@@ -148,3 +148,22 @@ test('switch off: a notice changes nothing, stores nothing, and the drop reads a
   h.advance(60e3); await flush(); h.advance(10); await flush();
   assert.equal(h.ctx.WizReach.auto, 1, 'the Troubleshooter pops up after a minute, as before');
 });
+
+test('switch on: every WizardOS update is told, and one that ended during a reload does not stay', () => {
+  const store = new Map();
+  const h = setup({ store });
+  h.ctx.WosUpdates = { updating: true };
+  h.event('wos:os-update'); h.advance(70e3);
+  h.ctx.WosUpdates = { updating: false }; h.event('wos:os-update');
+  assert.match(h.text(), /Back after a restart \(WizardOS update, 1 min\)/);
+  h.advance(9000);
+  h.ctx.WosUpdates = { updating: true }; h.event('wos:os-update');
+  assert.match(h.text(), /Oscar is restarting · WizardOS update/, 'a second update in the same session');
+  // The page reloads mid-update; the update ends while it loads, so no update event reaches it.
+  const r = setup({ store, clockAt: Date.UTC(2026, 11, 15, 9, 25, 0) });
+  r.ctx.WosUpdates = { updating: false };
+  assert.match(r.text(), /Oscar is restarting · WizardOS update/);
+  r.notice(null);
+  assert.match(r.text(), /Back after a restart \(WizardOS update/);
+  assert.equal(store.has('wos.restart-notice.v1'), false);
+});

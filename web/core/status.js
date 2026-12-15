@@ -56,13 +56,17 @@
   function rnHealth(n) {
     if (!rnOn()) return;
     if (n && typeof n === 'object' && typeof n.at === 'string') rnSet(n.at, String(n.what || 'system'), typeof n.reason === 'string' ? n.reason.slice(0, 80) : '', n.expect_s);
-    else { rnLoad(); if (rn && rn.at !== 'os-update') rnFinish(); }
+    // The box answers with no notice: the restart is over. An update's own notice ends when the update does, also
+    // when this page was reloaded during it and never saw the update end.
+    else { rnLoad(); if (rn && (!rnIsUpdate(rn) || !osUpdating())) rnFinish(); }
   }
+  // Each WizardOS update gets its own identity, so a second update in the same session is told too.
+  const rnIsUpdate = n => String(n?.at || '').startsWith('os-update:');
   function rnOsUpdate() {
     if (!rnOn()) return;
     rnLoad();
-    if (osUpdating()) rnSet(rn ? rn.at : 'os-update', rn ? rn.what : 'wizardos', rn ? rn.reason : 'WizardOS update', rn ? rn.expect : 120);
-    else if (rn?.at === 'os-update') rnFinish();
+    if (osUpdating()) rnSet(rn ? rn.at : `os-update:${Date.now()}`, rn ? rn.what : 'wizardos', rn ? rn.reason : 'WizardOS update', rn ? rn.expect : 120);
+    else if (rnIsUpdate(rn)) rnFinish();
   }
   // While a restart is known, read the box's health every 5 s (and only then): an answer without the notice means it
   // is back, also when no read of the shell failed in between (a Hermes restart, a quiet phone screen).
