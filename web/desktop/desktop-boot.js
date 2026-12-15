@@ -106,6 +106,8 @@ window.WizCore.desktopParts.boot = function ({ $$, APP, appAt, appOf, APPS, ask,
   };
   /* Skin packages (core/skin-host.js) on desktop: the same narrow adapter the phone shell hands over, so a skin
    * declared when: 'always' runs its script here too. James's skins declare no package and load nothing. */
+  // A window laid out with a size (no element known: as before, it counts).
+  const laidOut = id => { const el = winEl(id); if (!el) return true; const b = el.getBoundingClientRect(); return b.width > 0 && b.height > 0; };
   const skinChatsWin = () => { const f = focused(); return f && f.app === 'chats' ? f : ((globalThis.WosSkinHost?.panelMode ? panelWins() : desktopVars.ws[desktopVars.cur].wins.map(id => desktopVars.W[id])).find(x => x && x.app === 'chats') || null); };
   function skinShowChats() {
     const on = () => desktopVars.ws[desktopVars.cur].wins.map(id => desktopVars.W[id]).find(mainChats) || null;
@@ -147,7 +149,9 @@ window.WizCore.desktopParts.boot = function ({ $$, APP, appAt, appOf, APPS, ask,
     // Only an open Chats thread changes the ordinary orb's idle action: talk() pins
     // its reply target before capture. Lists, New chat, Home and other apps retain
     // the general new-chat action; an in-flight take retains its stop-only action.
-    talk: () => { if (VOICE.state !== 'idle') return talk('send'); const f = focused(); return (f?.app === 'chats' || CHATS.isHosted(f?.id)) && f?.thread && f.thread !== '__new__' ? talk() : talkNew('Click the orb'); },
+    // A thread counts only while its window is on screen: the AI apps view's narrow Chats list covers the chat by
+    // folding its window to no width, and the take from that list is a new chat (wizard-ux issue 2953).
+    talk: () => { if (VOICE.state !== 'idle') return talk('send'); const f = focused(); return (f?.app === 'chats' || CHATS.isHosted(f?.id)) && f?.thread && f.thread !== '__new__' && laidOut(f.id) ? talk() : talkNew('Click the orb'); },
     voiceTap: () => talk('send'),
     voiceCancel: () => desktopVars.vMode === 'dictate' ? dictate('cancel') : talk('cancel'),
     command: () => commandVoice(),

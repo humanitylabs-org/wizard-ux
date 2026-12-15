@@ -23,8 +23,10 @@ const cases = [
   ['no foreground window', null, false, 'new'],
   ['other app with thread-like metadata', { id: 'app', app: 'frame', thread: 'original', from: { sid: 'original' } }, false, 'new'],
   ['voice-input app', { id: 'app', app: 'frame', appId: 'fixture-capture', receives_voice_input: true }, false, 'new'],
+  // wizard-ux issue 2953: the AI apps view's narrow Chats list in front, the chat folded to no width behind it
+  ['Chats thread folded behind its list', { id: 'chat', app: 'chats', thread: 'original' }, false, 'new', false],
 ];
-for (const [label, foreground, hosted, action] of cases) {
+for (const [label, foreground, hosted, action, shown = true] of cases) {
   test(`idle orb preserves scope: ${label} -> ${action}`, () => {
     const calls = [], original = structuredClone(foreground);
     const talk = vm.runInNewContext(`(${expression})`, {
@@ -32,6 +34,7 @@ for (const [label, foreground, hosted, action] of cases) {
       CHATS: { isHosted: id => !!id && hosted },
       talk: (...args) => calls.push(['context', ...args]),
       talkNew: (...args) => calls.push(['new', ...args]),
+      laidOut: id => { assert.equal(id, foreground?.id); return shown; },
     });
     talk();
     assert.deepEqual(calls, action === 'context' ? [['context']] : [['new', 'Click the orb']]);
