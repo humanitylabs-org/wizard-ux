@@ -86,6 +86,37 @@ test('(phone): an app hands its tabs to the shell, drawn in Agents\' tab bar, an
   assert.equal(f.service.tabs.set(null), false); assert.equal(f.win.children.some(c => c.className === 'ch-pdock wapp-tabs'), false);
   assert.throws(() => f.service.tabs.set([{ id: 'Bad Id', label: 'x' }]));
 });
+// wizard-messenger issue 818: a `hold: true` tab reports a long-press, right-click or Menu key as --tab-hold; the click
+// that ends a long-press is dropped; a tap stays --tab; a tab without `hold` never sends --tab-hold.
+test('(phone): a hold on a hold tab goes back as --tab-hold, never as a tap', async () => {
+  const f = fixture(); assert.equal(f.service.tabs.set([{ id: 'all', label: 'All', on: true }, { id: 'unread', label: 'Unread', count: 2, hold: true }]), true);
+  const bar = f.win.children.find(c => c.className === 'ch-pdock wapp-tabs').firstChild, [all, unread] = bar.children;
+  assert.equal('hold' in unread.dataset, true); assert.equal('hold' in all.dataset, false);
+  const ev = (b, more = {}) => ({ stopPropagation() {}, preventDefault() { this.prevented = true; }, target: { closest: s => s.includes('[data-hold]') ? ('hold' in b.dataset ? b : null) : b }, ...more });
+  const fire = (type, e) => { for (const fn of bar.listeners[type] || []) fn(e); return e; };
+  const sent = () => f.posted.filter(m => m.type === 'wizard:app:tool').map(m => m.id + ' ' + m.value);
+  // A finger held still: --tab-hold, and the click that ends it is dropped.
+  fire('pointerdown', ev(unread, { button: 0, pointerType: 'touch', clientX: 10, clientY: 10 }));
+  await new Promise(r => setTimeout(r, 520));
+  fire('pointerup', ev(unread)); fire('click', ev(unread));
+  assert.deepEqual(sent(), ['--tab-hold unread']);
+  // A short tap: --tab, as before.
+  fire('pointerdown', ev(unread, { button: 0, pointerType: 'touch', clientX: 10, clientY: 10 })); fire('pointerup', ev(unread)); fire('click', ev(unread));
+  await new Promise(r => setTimeout(r, 520));
+  assert.deepEqual(sent(), ['--tab-hold unread', '--tab unread']);
+  // A finger that moves away cancels the hold.
+  fire('pointerdown', ev(unread, { button: 0, pointerType: 'touch', clientX: 10, clientY: 10 })); fire('pointermove', ev(unread, { clientX: 40, clientY: 10 }));
+  await new Promise(r => setTimeout(r, 520)); assert.equal(sent().length, 2);
+  // Right-click and the Menu key / Shift+F10.
+  assert.equal(fire('contextmenu', ev(unread)).prevented, true);
+  fire('keydown', ev(unread, { key: 'ContextMenu' })); fire('keydown', ev(unread, { key: 'F10', shiftKey: true })); fire('keydown', ev(unread, { key: 'F10' }));
+  assert.deepEqual(sent().slice(2), ['--tab-hold unread', '--tab-hold unread', '--tab-hold unread']);
+  // A tab without hold: right-click is left alone, nothing is sent.
+  assert.equal(fire('contextmenu', ev(all)).prevented, undefined); fire('keydown', ev(all, { key: 'ContextMenu' }));
+  assert.equal(sent().length, 5);
+  // An app can never use the reserved tool id as its own.
+  assert.throws(() => f.service.titlebar.set([{ id: '--tab-hold', kind: 'button', icon: 'search', label: 'x' }]));
+});
 test('tabs stay the app\'s own on the desktop', () => {
   const f = fixture({ shell: 'desktop' }); assert.equal(f.service.tabs.set(TABS), false); assert.equal(f.win.children.some(c => c.className === 'ch-pdock wapp-tabs'), false);
 });

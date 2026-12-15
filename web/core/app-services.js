@@ -429,7 +429,7 @@
     if (!Array.isArray(list) || list.length > 6) throw fault('Use up to 6 title-bar tools');
     const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
     return list.map(x => {
-      if (!x || !/^[a-z0-9-]{1,32}$/.test(x.id || '') || x.id === TAB_TOOL || x.id === MENU_TOOL || !['button', 'select', 'link'].includes(x.kind)) throw fault('Invalid title-bar tool');
+      if (!x || !/^[a-z0-9-]{1,32}$/.test(x.id || '') || x.id === TAB_TOOL || x.id === TAB_HOLD_TOOL || x.id === MENU_TOOL || !['button', 'select', 'link'].includes(x.kind)) throw fault('Invalid title-bar tool');
       const o = { id: x.id, kind: x.kind, label: str(x.label, 60) || x.id, text: str(x.text, 16), icon: TOOL_ICONS[x.icon] ? x.icon : '', disabled: x.disabled === true, dot: x.dot === true };
       if (x.kind === 'select') {
         if (!Array.isArray(x.options) || x.options.length > 500) throw fault('Invalid picker options');
@@ -607,8 +607,11 @@
    * (core/phone-sections.css .ch-pdock/.ch-pbar: the same 36 px bar, the same place above the phone bar, worked out
    * once by the shell, never by the app). A tap comes back on the title-bar channel as the tool `--tab` with the tab's id
    * as its value (app-client.js hands it to the tabs callback; cleanTools refuses `--tab` as an app's own tool id). Resolves true while Wizard shows them: on the phone, in a
-   * window or on the app's own icon; otherwise false and the app keeps its own. null takes them away. */
-  const TAB_TOOL = '--tab';
+   * window or on the app's own icon; otherwise false and the app keeps its own. null takes them away.
+   * wizard-messenger issue 818: a tab with `hold: true` also reports a hold (a touch long-press, a right-click, or the
+   * Menu key / Shift+F10 on the focused tab) as the tool `--tab-hold` with the tab's id, so the app can open that tab's
+   * own menu; the hold never counts as a tap. Tabs without it behave exactly as before. */
+  const TAB_TOOL = '--tab', TAB_HOLD_TOOL = '--tab-hold', TAB_HOLD_MS = 450;
   function cleanTabs(list) {
     if (list == null) return null;
     if (!Array.isArray(list) || list.length > 5) throw fault('Use up to 5 tabs');
@@ -616,7 +619,7 @@
       if (!x || !/^[a-z0-9-]{1,24}$/.test(x.id || '')) throw fault('Invalid tab');
       const label = typeof x.label === 'string' ? x.label.replace(/[\x00-\x1f]/g, '').slice(0, 24) : '';
       const n = Number.isSafeInteger(x.count) && x.count >= 0 ? Math.min(x.count, 9999) : null;
-      return { id: x.id, label: label || x.id, count: n, on: x.on === true, menu: x.menu === true };
+      return { id: x.id, label: label || x.id, count: n, on: x.on === true, menu: x.menu === true, hold: x.hold === true };
     });
   }
   const phoneFrame = () => document.documentElement.dataset.shell !== 'desktop';
@@ -627,7 +630,8 @@
     if (!dock) {
       dock = document.createElement('div'); dock.className = 'ch-pdock wapp-tabs';
       const bar = document.createElement('nav'); bar.className = 'ch-pbar'; bar.setAttribute('role', 'tablist'); dock.append(bar);
-      bar.addEventListener('click', e => { e.stopPropagation(); const b = e.target.closest('button[data-tab]'); const cur = frames.get(st.frame) === st ? st : null; if (b && cur) tabTap(cur, b.dataset.tab); });
+      bar.addEventListener('click', e => { e.stopPropagation(); const b = e.target.closest('button[data-tab]'); if (b?.dataset.held) { delete b.dataset.held; return; } const cur = frames.get(st.frame) === st ? st : null; if (b && cur) tabTap(cur, b.dataset.tab); });
+      bindTabHold(bar, () => frames.get(st.frame) === st ? st : null);
       win.append(dock);
     }
     const bar = dock.firstChild; bar.setAttribute('aria-label', `${apps().find(a => a.id === st.appId)?.name || st.appId} tabs`);
@@ -636,6 +640,7 @@
       b.setAttribute('role', t.menu ? 'button' : 'tab'); if (!t.menu) b.setAttribute('aria-selected', String(t.on)); else b.setAttribute('aria-haspopup', 'menu');
       const w = document.createElement('span'); w.className = 'wapp-tab-t'; w.textContent = t.label; b.append(w);
       if (t.count != null) { const c = document.createElement('span'); c.className = 'wapp-tab-n'; c.textContent = String(t.count); b.append(c); }
+      if (t.hold) b.dataset.hold = '';
       if (t.menu) { b.insertAdjacentHTML('beforeend', '<svg class="wapp-tab-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 14 5-5 5 5"/></svg>'); }
       return b;
     }));
@@ -647,10 +652,29 @@
   // which also places it again whenever the bar or its words change size.
   const placeTabs = dock => window.WizCore?.pillBar?.placeLike?.(dock);
   addEventListener('resize', () => { for (const d of document.querySelectorAll('.win > .wapp-tabs')) placeTabs(d); });
-  function tabTap(st, id) {
-    if (!st.tabs?.some(t => t.id === id)) return false;
-    if (!valid(st, st.doc)) return window.WizBrowserBoundary?.tool?.(st.frame, TAB_TOOL, id);
-    try { st.frame.contentWindow.postMessage({ type: 'wizard:app:tool', version: VERSION, id: TAB_TOOL, value: id }, ORIGIN); return true; } catch (_) { return false; }
+  function tabTap(st, id, tool = TAB_TOOL) {
+    if (!st.tabs?.some(t => t.id === id && (tool === TAB_TOOL || t.hold))) return false;
+    if (!valid(st, st.doc)) return window.WizBrowserBoundary?.tool?.(st.frame, tool, id);
+    try { st.frame.contentWindow.postMessage({ type: 'wizard:app:tool', version: VERSION, id: tool, value: id }, ORIGIN); return true; } catch (_) { return false; }
+  }
+  // wizard-messenger issue 818: the hold on a `hold: true` tab. A finger held still for TAB_HOLD_MS (a move of more than
+  // 8 px, a lift or a cancel first: nothing), a right-click, or the Menu key / Shift+F10 sends `--tab-hold`; the click
+  // that ends a long-press is dropped, so it never also picks the tab. A mouse only holds by right-click.
+  function bindTabHold(bar, current) {
+    let timer = null, x0 = 0, y0 = 0;
+    const cancel = () => { if (timer) { clearTimeout(timer); timer = null; } };
+    const fire = b => { const cur = current(); if (cur) tabTap(cur, b.dataset.tab, TAB_HOLD_TOOL); };
+    const held = e => e.target?.closest?.('button[data-tab][data-hold]');
+    bar.addEventListener('pointerdown', e => {
+      const b = held(e); cancel(); if (!b) return; delete b.dataset.held;
+      if (e.button > 0 || e.pointerType === 'mouse') return;
+      x0 = e.clientX; y0 = e.clientY;
+      timer = setTimeout(() => { timer = null; b.dataset.held = '1'; navigator.vibrate?.(10); fire(b); }, TAB_HOLD_MS);
+    });
+    bar.addEventListener('pointermove', e => { if (timer && Math.hypot(e.clientX - x0, e.clientY - y0) > 8) cancel(); });
+    for (const k of ['pointerup', 'pointercancel', 'pointerleave']) bar.addEventListener(k, cancel);
+    bar.addEventListener('contextmenu', e => { const b = held(e); if (!b) return; e.preventDefault(); if (b.dataset.held) return; cancel(); fire(b); });
+    bar.addEventListener('keydown', e => { const b = held(e); if (!b || !(e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey))) return; e.preventDefault(); fire(b); });
   }
   function setTabs(st, list) {
     st.tabs = cleanTabs(list);
