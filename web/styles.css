@@ -220,10 +220,12 @@ body {
 .hold-hint { position: absolute; left: 50%; top: -30px; transform: translateX(-50%) scale(.8); opacity: 0; transition: opacity 200ms, transform 300ms var(--spring); font-size: 11px; font-weight: 850; letter-spacing: .16em; text-transform: uppercase; color: var(--cyan); text-shadow: 0 0 12px rgba(63, 224, 255, .8); pointer-events: none; white-space: nowrap; }
 .device[data-voice="command"] .hold-hint { opacity: 1; transform: translateX(-50%) scale(1); }
 
-/* direction nudge while dragging the orb */
-.orb-wrap::after { content: attr(data-dir); position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); white-space: nowrap; pointer-events: none;
+/* direction nudge while dragging the orb: drawn above the orb and its rings, never on it, so the app icon the orb
+ * wears never covers it (wizard-ux issue 2948). The bar sits over the sliding Apps panel, so it stays readable. */
+.orb-wrap::after { content: attr(data-dir); position: absolute; left: 50%; bottom: calc(100% + 22px); transform: translateX(-50%); white-space: nowrap; pointer-events: none;
   font-size: 11px; font-weight: 850; letter-spacing: .14em; text-transform: uppercase; color: #fff; opacity: 0; transition: opacity 150ms; text-shadow: 0 1px 8px rgba(0,0,0,.9); }
-.orb-wrap[data-dir]:not([data-dir=""])::after { opacity: 1; }
+/* shown, on a small backing so it reads over the Apps panel's tiles as it slides up under the bar */
+.orb-wrap[data-dir]:not([data-dir=""])::after { opacity: 1; padding: 5px 10px; border-radius: 99px; background: color-mix(in srgb, var(--wz-base) 72%, transparent); color: var(--wz-text); text-shadow: none; }
 
 /* ---------- Voice arc ---------- */
 .voice { position: absolute; inset: 0; z-index: 55; pointer-events: none; }
