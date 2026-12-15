@@ -150,6 +150,6 @@
  "web/styles.css | .toast | background",
  "web/styles.css | .transcript | background",
  "web/styles.css | .wmenu | background",
- "web/tweaks/wizard/always-wizard-switcher/tweak.css | html[data-tweaks~=\"wizard/always-wizard-switcher\"] .wz-workspaces-layer.is-picker | background",
+ "web/core/workspaces.css | .wz-workspaces-layer.is-picker | background",
  "web/tweaks/wizard/two-sidebars/tweak.css | html[data-tweaks~=\"wizard/two-sidebars\"][data-shell=\"desktop\"][data-layout=\"ai-apps\"][data-aad-dock-edge=\"end\"][data-aad-tabs=\"open\"]:not([data-aad-apps-pinned]) .aad-vt | background"
 ]
