@@ -13,10 +13,6 @@
   const REACH = 'wos.workspaces.reach.v1', DAY = 864e5, STALE = 30 * DAY;
   const text = (v, n = 120) => typeof v === 'string' ? v.trim().slice(0, n) : '';
   const native = () => window.wizardUX?.native?.workspaces === true;
-  // Phone switch wizard/always-wizard-switcher (wizard-ux#2690): the switcher shows with one Wizard too, as the current
-  // Wizard's name, and opens a bottom sheet whose Add a Wizard goes straight to the Android app's camera.
-  const ALWAYS = 'wizard/always-wizard-switcher';
-  const alwaysOn = () => { try { return String(document.documentElement.dataset.tweaks || '').split(' ').includes(ALWAYS); } catch (_) { return false; } };
   function address(value) {
     try {
       const u = new URL(text(value, 2048));
@@ -386,7 +382,7 @@
     }
     panel.querySelector('button')?.focus({ preventScroll: true });
   }
-  // The phone switcher sheet (switch wizard/always-wizard-switcher, wizard-ux#2690): rises from the bottom, every Wizard
+  // The phone switcher sheet (wizard-ux#2690, on for everyone): rises from the bottom, every Wizard
   // with a check on the current one (a tap switches, as in the menu), then Add a Wizard: in the Android app it opens
   // the camera at once and a scanned Wizard opens straight away; elsewhere it is the usual Add a Wizard sheet.
   const initial = name => (text(name).match(/[\p{L}\p{N}]/u)?.[0] || 'W').toUpperCase();
@@ -610,8 +606,9 @@
     for (const d of ['M12 3 3 7.5l9 4.5 9-4.5L12 3Z', 'm3 12 9 4.5 9-4.5', 'm3 16.5 9 4.5 9-4.5']) { const p = document.createElementNS(svg.namespaceURI, 'path'); p.setAttribute('d', d); svg.append(p); } button.append(svg);
     const desktop = host.env.shell === 'desktop';
     if (desktop) document.querySelector('[data-slot="bar-start"]')?.append(button); else host.mount(button);
-    // wizard/always-wizard-switcher (phone only): the button is the current Wizard's initial and name, shown with one too.
-    const always = () => !desktop && alwaysOn();
+    // On the phone shell, the button is the current Wizard's initial and name, shown with one too
+    // (wizard-ux#2690, on for everyone). Desktop keeps the stacked-layers icon and the anchored menu.
+    const always = () => !desktop;
     let face = null;
     const paintFace = (on, name) => {
       if (!on) { if (face) { face.avatar.remove(); face.name.remove(); face = null; svg.removeAttribute('hidden'); button.classList.toggle('has-face', false); } return; }
@@ -641,11 +638,8 @@
     };
     const off = subscribe(paint); host.listen(button, 'click', () => always() ? openPicker(button) : openMenu(button));
     host.on('route', paint); host.on('home', paint); host.on('render', paint);
-    // The switch can arrive or flip after the first paint (the tweak loader paints data-tweaks later).
-    const flips = typeof MutationObserver === 'function' ? new MutationObserver(paint) : null;
-    flips?.observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
     void list().catch(e => toast(e.message));
-    return () => { off(); flips?.disconnect(); close(); button.remove(); api = null; document.documentElement.removeAttribute('data-workspace-control'); };
+    return () => { off(); close(); button.remove(); api = null; document.documentElement.removeAttribute('data-workspace-control'); };
   }, { when: 'always', label: 'Wizard switcher', capabilities: ['layout'] });
   window.WosSettings?.register({ id: 'saved-wizards', page: 'connections', order: 90, aliases: ['saved-wizards', 'wizards'],
     html: settingsHtml, act: (_ctx, el) => settingsAct(el) });
