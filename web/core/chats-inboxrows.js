@@ -486,14 +486,12 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
   // (a walk, not a regex: no < or > ever reaches the attribute, so it can never carry markup)
   const ibPlain = h => { let o = '', tag = false; for (const c of String(h || '')) { if (c === '<') tag = true; else if (c === '>') tag = false; else if (!tag) o += c === '"' ? '&quot;' : c; } return o.replace(/\s+/g, ' ').trim(); };
   // `lead`: what the title starts with on its line (a saved, unsent draft's "✎ Draft", issues 1445, 1604).
-  // `sub`: a short visible line under the title (the "Back: <agent> wrote" tag, issue 2063); shown on the
-  // plain slim row, unlike `line` which is only used as the tooltip/aria-description.
   // `ti`: the tag's colour classes (tinted tag icons, issue 2324; '' for an untagged row).
-  function ibRow({ key, wrap = '', cls = '', open, tip, av, from, pin = 0, time, title, mark, line, cur = false, lead = '', ti = '', sub = '' }) {
+  function ibRow({ key, wrap = '', cls = '', open, tip, av, from, pin = 0, time, title, mark, line, cur = false, lead = '', ti = '' }) {
     const solo = from === '', desc = ibPlain(line), meta = `<span class="ch-ib-meta"><time>${time}</time>${mark}</span>`;
     return `<div class="ch-row-wrap ch-ib-wrap ch-ib-slim${wrap}${ti}${solo ? ' ch-ib-solo' : ''}${cur ? ' cur' : ''}" data-morph-key="${key}"><button type="button" data-part="thread-row" class="ch-row ch-ib-row${cls}" ${open}${cur ? ' aria-current="page"' : ''} title="${desc ? `${desc} · ` : ''}${tip}"${desc ? ` aria-description="${desc}"` : ''}>${av}`
       + `<span class="ch-ib-bd">${solo ? '' : `<span class="ch-ib-l1"><span class="ch-ib-from">${pin ? IB_PIN_MARK : ''}${from}</span>${meta}</span>`}`
-      + `<span class="ch-ib-l2">${solo && pin ? IB_PIN_MARK : ''}${lead ? `<span class="ch-ib-lead">${lead}</span>` : ''}<b class="ch-ib-t">${title}</b>${solo ? meta : ''}</span>${sub ? `<span class="ch-ib-sub">${sub}</span>` : ''}</span></button></div>`;
+      + `<span class="ch-ib-l2">${solo && pin ? IB_PIN_MARK : ''}${lead ? `<span class="ch-ib-lead">${lead}</span>` : ''}<b class="ch-ib-t">${title}</b>${solo ? meta : ''}</span></span></button></div>`;
   }
   // `sent`: the row as Sent draws it (wizard-ux issue 1880): the same row, with its Sent key
   // for the actions sheet's sends and the spinner while it runs.
@@ -522,10 +520,6 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
       av: f.av, from: esc(f.from) + (tag?.word ? `<span class="ch-ib-st" data-tag-place="${esc(tag.word)}">${esc(tag.word)}</span>` : ''), pin, time: esc(ago(LIVE.cardAt(s))), title: (att ? `<span class="ch-at-rk" aria-label="Number ${att.rank}:">${att.rank}</span>` : '') + esc(s.title || 'New chat'), mark: ibMark(m),
       // A saved, unsent draft says "✎ Draft" ahead of the title (wizard-ux issues 1445, 1604), as every Chats row does.
       lead: typeof draftTag === 'function' ? draftTag(s) : '',
-      // Archive like TG style (wizard-ux issue 2063, on for everyone): a chat the agent brought back from the
-      // archive by writing in it says so until he opens it. `sub`: a visible line (not only the tooltip), so it
-      // still shows on the plain slim row (wizard-ux issue 2225 made slim rows the only row, on for everyone).
-      sub: LIVE.archiveBack?.(s) ? `<em class="ch-ib-back" data-archive-back>Back: ${esc(f.from || agentName(rowAgent(s) === (AGS()?.defaultId?.() || 'hermes') ? '' : rowAgent(s)) || 'Wizard')} wrote</em>` : '',
       line: esc(clip((att?.why) || ibLine(s), 160)),
       cur: !!chatVars.rowCur && chatVars.rowCur === s.id, ti: f.ti || '' });
   }

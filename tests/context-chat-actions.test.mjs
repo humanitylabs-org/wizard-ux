@@ -126,16 +126,16 @@ test('Archive for now: the result of the work that was going brings the chat bac
       PEND: new Map(), WORKING: new Set(['submitting', 'queued', 'running', 'stopping']), inWorking: () => false,
       needsApproval: () => false, titleScope: s => `${s.agent || 'hermes'}:${s.id}`, DAY: 864e5, J: {}, aq: () => '',
       req: (url, init) => { writes.push(JSON.parse(init.body)); return Promise.resolve({ ok: true }); }, setTimeout: fn => fn(), isFinite, JSON, Math, Object, Map });
-    vm.runInContext(cut(live, '  const HOLD_KEY =', '  const STOPPING = new Map();') + '\nthis.H = { holdStart, holdApply, BACK };', ctx);
+    vm.runInContext(cut(live, '  const HOLD_KEY =', '  const STOPPING = new Map();') + '\nthis.H = { holdStart, holdApply };', ctx);
     ctx.H.holdStart({ id: 's1', status: 'running', runId: 'run-w1' }, forNow);
     clock.now += 120e3;
     // The run ends; the Agent Service re-opens the thread with its result.
     const s = { id: 's1', status: 'completed', runId: 'run-w1', archived: false, lastUserAt: new Date(clock.now - 300e3).toISOString(), lastAssistantAt: new Date(clock.now - 1000).toISOString() };
     ctx.H.holdApply(s);
-    return { archived: s.archived, back: !!ctx.H.BACK['hermes:s1'], writes };
+    return { archived: s.archived, writes };
   };
-  assert.deepEqual(run(true), { archived: false, back: true, writes: [] }, 'Archive for now: back with the result, tagged');
-  assert.deepEqual(run(false), { archived: true, back: false, writes: [{ archived: true }] }, 'plain Archive: held');
+  assert.deepEqual(run(true), { archived: false, writes: [] }, 'Archive for now: back with the result');
+  assert.deepEqual(run(false), { archived: true, writes: [{ archived: true }] }, 'plain Archive: held');
 });
 
 test('any archive of work still underway is "for now" on every surface, every device', async () => {

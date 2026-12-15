@@ -305,25 +305,23 @@
    * Archive holds the chat archived on this device for 60 s whatever the box's list says (it answers with the old state
    * for ~15 s), and remembers the run that was still going. After that, when the box shows the chat un-archived: his own
    * send (or an approval wait) lets it back quietly; the reply of the run that was going keeps it archived and writes
-   * archived again, so his other devices follow; new agent words from another run let it back with a "Back: <agent>
-   * wrote" tag (archiveBack) until he opens it; nothing new at all (a Restore on another device) lets it back quietly.
-   * Restore here ends it. */
-  const HOLD_KEY = 'wos.archive-hold.v1', BACK_KEY = 'wos.archive-back.v1', HOLD_MS = 60000, HOLD_DAYS = 14;
+   * archived again, so his other devices follow; new agent words from another run let it back like any other row with
+   * something new (no extra line: James dropped the "Back: <agent> wrote" tag, wizard-ux issue 2982); nothing new at
+   * all (a Restore on another device) lets it back quietly. Restore here ends it. */
+  const HOLD_KEY = 'wos.archive-hold.v1', HOLD_MS = 60000, HOLD_DAYS = 14;
   const holdRead = k => { try { const v = JSON.parse(localStorage.getItem(k) || '{}'); return v && typeof v === 'object' ? v : {}; } catch (_) { return {}; } };
   const holdWrite = (k, v) => { try { const keys = Object.keys(v); for (const x of keys.slice(0, Math.max(0, keys.length - 300))) delete v[x]; localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
-  const HOLD = holdRead(HOLD_KEY), BACK = holdRead(BACK_KEY), REARCHIVED = new Map();
+  const HOLD = holdRead(HOLD_KEY), REARCHIVED = new Map();
+  try { localStorage.removeItem('wos.archive-back.v1'); } catch (_) {} // the dropped tag's old store (issue 2982)
   const holdMs = v => { const t = typeof v === 'number' ? v : Date.parse(v ?? ''); return isFinite(t) ? t : 0; };
   // forNow (wizard-ux issue 2719, Archive for now): remember no run, so the result of the work still going brings it back.
   function holdStart(s, forNow = false) {
     if (!s) return;
-    const k = titleScope(s); delete BACK[k];
+    const k = titleScope(s);
     HOLD[k] = { at: Date.now(), run: !forNow && (WORKING.has(s.status) || inWorking(s)) ? s.runId || '*' : '' };
-    holdWrite(HOLD_KEY, HOLD); holdWrite(BACK_KEY, BACK);
+    holdWrite(HOLD_KEY, HOLD);
   }
-  function holdEnd(k, back = false) {
-    delete HOLD[k]; holdWrite(HOLD_KEY, HOLD);
-    if (back) { BACK[k] = Date.now(); holdWrite(BACK_KEY, BACK); }
-  }
+  function holdEnd(k) { delete HOLD[k]; holdWrite(HOLD_KEY, HOLD); }
   function holdApply(s) {
     if (!s) return;
     const k = titleScope(s), h = HOLD[k]; if (!h) return;
@@ -344,7 +342,7 @@
         setTimeout(() => { req(`/wizard/hermes/api/sessions/${encodeURIComponent(id)}${aq(id)}`, { method: 'PATCH', headers: { ...J, 'X-Wizard-Archive-Source': 'archive-hold' }, body: JSON.stringify({ archived: true }) }).catch(() => {}); }, 0); }
       return;
     }
-    holdEnd(k, true); // the agent started something new here itself
+    holdEnd(k); // the agent started something new here itself
   }
   /* Mark done finishes it (wizard-ux issue 2166, on for everyone): the owner's done event goes to the
    * Agent Service (POST /wizard/v1/thread-done), which tells the agent on the thread's next turn and takes that ask off
@@ -1001,8 +999,6 @@
       const list = all;
       if (!list.length) return;
       const records = list.map(s => [seenKeyOf(s), s]);
-      // Issue 2063: opening a chat that came back takes its "Back: <agent> wrote" tag away.
-      if (typeof BACK !== 'undefined') for (const s of list) if (BACK[titleScope(s)]) { delete BACK[titleScope(s)]; holdWrite(BACK_KEY, BACK); }
       let state = merge(readLocal(), this.seen) || { initializedAt: ts, threads: {} };
       const threads = { ...state.threads };
       for (const [k, s] of records) threads[k] = seenRecord(threads[k], s, ts);
@@ -1361,9 +1357,6 @@
     _archivedNew(id, on) { if (!on) { ARCHIVED_NEW.delete(id); return; } for (const k of ARCHIVED_NEW) if (PEND.get(k)?.kind !== 'new') ARCHIVED_NEW.delete(k); ARCHIVED_NEW.add(id); if (ARCHIVED_NEW.size > 50) ARCHIVED_NEW.delete(ARCHIVED_NEW.values().next().value); },
     /* ---- thread actions ---- */
     busy(id) { const o = OVER.get(id); return !!o && !o.settled; },
-    // Archive like TG style (wizard-ux issue 2063, on for everyone): whether this chat came back because the
-    // agent wrote in it.
-    archiveBack(s) { return !!s && !s.archived && !!BACK[titleScope(s)]; },
     async _act(id, patch, write, capMs = 60000) {
       const s = this.session(id); if (!s || this.busy(id)) return false;
       // A hidden worker thread is never in the list, so the next list read would drop the row this action patches and
