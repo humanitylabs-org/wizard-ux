@@ -275,9 +275,13 @@ window.WizCore.appParts.chatsswitchDesk = function ({ doc = document, win = wind
     if (st.layer) { pop.style.left = pop.style.top = pop.style.width = ''; win.WizCore.phoneBar?.point?.(pop, st.anchor); return; }
     const r = st.anchor?.getBoundingClientRect?.(); if (!r) return;
     const vw = doc.documentElement.clientWidth || win.innerWidth, vh = doc.documentElement.clientHeight || win.innerHeight;
+    pop.style.maxHeight = ''; // (measured whole first)
     const wd = Math.min(320, vw - 16), h = pop.offsetHeight || 0;
     let top = r.bottom + 4; if (top + h > vh - 8 && r.top - h - 4 >= 8) top = r.top - h - 4;
-    pop.style.width = wd + 'px'; pop.style.left = Math.round(Math.max(8, Math.min(r.left, vw - wd - 8))) + 'px'; pop.style.top = Math.round(Math.max(8, top)) + 'px';
+    top = Math.round(Math.max(8, top));
+    pop.style.width = wd + 'px'; pop.style.left = Math.round(Math.max(8, Math.min(r.left, vw - wd - 8))) + 'px'; pop.style.top = top + 'px';
+    // A long list that fits neither below nor above: it ends at the screen's foot and its rows scroll.
+    if (top + h > vh - 8) pop.style.maxHeight = Math.max(120, vh - 8 - top) + 'px';
   }
   function open(how = 'title', ctx = {}) {
     if (!on() || !ctx.sw || !ctx.w) return false;

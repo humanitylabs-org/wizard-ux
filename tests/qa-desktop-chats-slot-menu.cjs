@@ -140,6 +140,16 @@ else (async () => {
           assert.equal(await page.evaluate(() => WizCore.chatsSwitcher.isOpen()), false);
           return { cls: m.cls, box: m.box };
         });
+        await step('1440 x 300: a menu taller than the room under the title ends on screen and its last row scrolls into reach', async () => {
+          await page.setViewportSize({ width: 1440, height: 300 }); await nap(600);
+          await page.locator('[data-chswitch]:visible').first().click(); await nap(400);
+          const got = await page.evaluate(() => { const p = document.querySelector('#chatsSwitch'), b = p.querySelector('.ap-body'); b.scrollTop = b.scrollHeight;
+            const rows = [...p.querySelectorAll('[data-csview]')], last = rows.at(-1).getBoundingClientRect(), r = p.getBoundingClientRect();
+            return { bottom: Math.round(r.bottom), vh: innerHeight, lastBottom: Math.round(last.bottom), scrolls: b.scrollHeight > b.clientHeight }; });
+          assert.ok(got.bottom <= got.vh, 'on screen ' + JSON.stringify(got)); assert.ok(got.lastBottom <= got.bottom, 'last row in reach ' + JSON.stringify(got));
+          await page.keyboard.press('Escape'); await nap(200);
+          return got;
+        });
         c.errors = errors; c.writes = writes;
         assert.deepEqual(errors, [], 'no page errors');
       } finally { await context.close(); }

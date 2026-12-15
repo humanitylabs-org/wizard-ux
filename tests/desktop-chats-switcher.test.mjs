@@ -181,3 +181,13 @@ test('the desktop phone bar moves the menu into its layer over the AI chats tile
   h.S.close(); h.S.open('title', { w: h.w, sw: h.sw, anchor: h.anchor });
   assert.equal(p.dataset.at, 'title', 'the title opens it under the title again');
 });
+
+test('a list too long for the room under the title ends at the screen\'s foot and scrolls, never off screen', () => {
+  const h = desk();
+  h.S.open('title', { w: h.w, sw: h.sw, anchor: h.anchor });
+  const p = h.pop();
+  assert.equal(p.style.maxHeight, '', 'a short list keeps its own height');
+  h.S.close(); p.offsetHeight = 1200;
+  h.S.open('title', { w: h.w, sw: h.sw, anchor: h.anchor });
+  assert.equal(p.style.top, '148px'); assert.equal(p.style.maxHeight, '804px', '960 - 8 - 148');
+});
