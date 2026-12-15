@@ -762,7 +762,7 @@ window.WosChatPower = function chatPower(A) {
     // A take pinned to a channel with its route: that route's agent ('' = the main agent), never the agent this window
     // shows by the time it is saved (wizard-ux issue 1312).
     const chanAgent = typeof pinned === 'string' && route ? route.agent || '' : nm?.agent || A.winAgent(w);
-    if (isNew && !chanTake) c.newModel = null;
+    const heldPick = isNew && !chanTake ? c.newModel : undefined; // cleared once saved (wizard-ux issue 2950, chats-send.js)
     follow(wid, true, sid);
     const instructions = H.viewContext(wid, 'a voice reply recorded in this thread');
     // Send and go: a voice reply steps back one level like a typed send (chats.js), on
@@ -778,11 +778,11 @@ window.WosChatPower = function chatPower(A) {
         wid: isNew ? wid : (wasHere ? wid : ''), how: 'voice reply in this thread', source: 'chat', ...(typeof pinned === 'string' ? { space: false } : {}), ...(nm ? { model: nm.model, provider: nm.provider } : {}), ...(isNew && chanAgent ? { agent: chanAgent } : {}) });
     } catch (e) { // not saved anywhere: the words and attachments go back, and so does James if he is still on the list
       if (hold) LIVE.releaseSend?.(hold);
-      if (isNew && nm && !chanTake) c.newModel = nm;
       sealed.putBack();
       if (left) left.restore();
       throw e;
     }
+    if (heldPick !== undefined && c.newModel === heldPick) c.newModel = null;
     sealed.done(it);
     if (pinned && it?.sessionId) A.spaceMember?.(pinned, it.sessionId, true);
     // The channel box's own mic (General too): the feed brings the owner's post into view (wizard-ux issue 1291).
