@@ -417,10 +417,6 @@
       "help": "Once, with the verdict.",
       "where": "Settings › Try new features › Answers to your questions in Inbox"
     },
-    "wizard/tile-menu-hint": {
-      "help": "Tile ▾.",
-      "where": "Settings › Try new features › Menu hint on the Messages tile"
-    },
     "wizard/sent-running-count": {
       "help": "Running chats.",
       "where": "Settings › Try new features › Sent's running count"
@@ -643,6 +639,7 @@
     "Why would I want private AI?": "Claude and ChatGPT keep what you send on their servers; private AI runs in sealed hardware (Tinfoil) that nobody else, not even us, can see into. Settings › Privacy › Why it matters."
   },
   "retired": {
+    "Menu hint on the Messages tile": "dropped: James's no; the tile is plain again.",
     "Quiet app updates": "on for all.",
     "Best for lines in the model menu": "on for all.",
     "Working clock in chats": "on for all.",
