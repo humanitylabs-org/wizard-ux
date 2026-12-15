@@ -140,7 +140,7 @@
     document.body.appendChild(el); placeTip(el, n, t.side);
     tipOpen = { t, el, n };
   }
-  const tipsOn = () => { try { return String(document.documentElement.dataset.tweaks || '').split(' ').includes(TIPS_ID); } catch (_) { return false; } };
+  const tipsOn = () => true;   // on for everyone: onboarding never ships behind a switch (Miguel, 15 Dec 2026)
   function tick() {
     if (tipOpen) {
       if (!tipsOn() || onboarding() !== 'over' || !tipOpen.n.isConnected) { tipOpen.el.remove(); tipOpen = null; }

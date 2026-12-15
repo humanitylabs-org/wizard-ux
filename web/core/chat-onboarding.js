@@ -7,7 +7,7 @@
  *   phone    -> My phone is connected | Do this later   (the phone sheet's three steps in a pane, ticks on a real pairing)
  *   messenger-> Connected, next | Do this later         (Messages in the product, Store id messenger; the private AI
  *                                                        offer waits for this step: core/welcome.js)
- *   feedback -> Sent it, next | Maybe later             (switch wizard/onboarding-feedback, off by default, wizard-ux#2920:
+ *   feedback -> Sent it, next | Maybe later             (on for every new setup, no switch, wizard-ux#2920:
  *                                                        the Feedback app, Store id feedback, installed by the step when
  *                                                        missing; ticks once its api/feedback lists an item)
  *   finish   -> Send me tips | No thanks               (the Agent Service's five-day tips, POST /wizard/v1/tips)
@@ -36,10 +36,10 @@
   const PREFS = '/wizard/v1/ui-preferences', TIPS = '/wizard/v1/tips';
   const STEPS = ['importer', 'phone', 'messenger'];
   // Feedback as a fourth step (James wants feedback part of the product from day one; Miguel, wizard-ux#2920), behind
-  // the switch wizard/onboarding-feedback. A box whose flow already reached it keeps it if the switch goes off.
-  const ALL_STEPS = [...STEPS, 'feedback'], FEEDBACK_SWITCH = 'wizard/onboarding-feedback';
-  const feedbackOn = () => { try { return String(document.documentElement?.dataset?.tweaks || '').split(' ').includes(FEEDBACK_SWITCH); } catch (e) { return false; } };
-  const stepsOf = st => feedbackOn() || st?.at === 'feedback' || !!st?.steps?.feedback ? ALL_STEPS : STEPS;
+  // on for every new setup (onboarding never ships behind a switch, wizard-os#1656).
+  const ALL_STEPS = [...STEPS, 'feedback'];
+  // Onboarding ships with no switch (Miguel, 15 Dec 2026: a fresh install can't flip one): Feedback is always step four.
+  const stepsOf = () => ALL_STEPS;
   const PHONE_PANE = 'wizard-phone-steps';   // the phone steps' pane (web/phone/), a shell page, not an installed app
   const FLOW = ['welcome', ...ALL_STEPS, 'finish', 'done'];
   const DAY_MS = 20 * 3600 * 1000;   // "the next day": a nudge 20 hours after the owner left steps for later

@@ -62,7 +62,7 @@ test('done note: Settings calls it "Long-task done note", on by default, a devic
   assert.match(h, /aria-checked="true"/, 'on by default, a device setting');
 });
 
-test('tips are off by default (switch wizard/first-time-tips, humanitylabs-org/wizard-ux#2824): nothing read, claimed or shown', async () => {
+test('tips are on for everyone with no switch (onboarding never ships behind one, wizard-os#1656)', async () => {
   const boot = tweaks => {
     const ticks = [], fetched = [], added = [];
     const window = { addEventListener() {}, WizCore: { sentRunning: () => 1 }, WosChatOnboarding: { loaded: true, state: { at: 'done' } } };
@@ -75,10 +75,7 @@ test('tips are off by default (switch wizard/first-time-tips, humanitylabs-org/w
       localStorage: { getItem: () => null, setItem() {} }, location: { search: '' } });
     return { tick: async () => { for (let i = 0; i < 3; i++) { ticks[0](); await new Promise(r => setImmediate(r)); } }, fetched, added };
   };
-  const off = boot(''); await off.tick();
-  assert.deepEqual(off.fetched, [], 'off: no box read, no tip claimed');
-  assert.equal(off.added.length, 0, 'off: no tip on screen');
-  const on = boot('wizard/first-time-tips'); await on.tick();
+  const on = boot(''); await on.tick();
   assert.ok(on.fetched.includes('/wizard/v1/ui-preferences/seed'), 'on: the orb tip is claimed');
   assert.equal(on.added.length, 1, 'on: the orb tip shows');
   assert.equal(on.added[0].dataset.tip, 'orb');
