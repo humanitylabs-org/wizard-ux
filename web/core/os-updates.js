@@ -27,7 +27,9 @@
  *                              goes ahead anyway, from the wait Hermes announced; null when the App Manager can't tell;
  *                              App Managers from before this never send them),
  *                              follows_main ({ref, at} or null: on an unpinned box, whatever keeps it on main reported
- *                              in recently; older App Managers never send it, wizard-ux#2296)}
+ *                              in recently; older App Managers never send it, wizard-ux#2296),
+ *                              started_at (epoch seconds the running install began, null otherwise; the shell's
+ *                              update clock in core/status.js counts from it; older App Managers never send it)}
  *   An unpinned box shows no Automatic / Ask me, channel or Check for updates: the App Manager never moves it.
  *   POST {"mode":"auto"|"ask"} the owner's choice (kept across installer reruns)
  *   POST {"channel":"stable"|"latest"} release channel (DECISIONS #75): stable = "For everyone" (default),
