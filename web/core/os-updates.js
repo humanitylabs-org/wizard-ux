@@ -853,7 +853,9 @@
     if (k && k !== store.get() && typeof setInterval === 'function') { popTimer = setInterval(popup, 1000); popTimer?.unref?.(); }
   }
   window.WosUpdates = { html, act, load, card, cardHtml, hermesCard, popup, popKey, ownsReload, homeInView, appRows, loadApps, post, changed, apply, applied,
-    get state() { return st; }, get issue() { return issue; }, get updating() { return updating(); }, set state(d) { if (valid(d)) { st = d; at = okAt = Date.now(); } } };
+    get state() { return st; }, get issue() { return issue; }, get updating() { return updating(); },
+    // Answered (or failed) at least once since this page loaded: until then `updating` is unknown (core/status.js).
+    get read() { return at > 0 || !!st; }, set state(d) { if (valid(d)) { st = d; at = okAt = Date.now(); } } };
   // Turning a switch on or off repaints Settings (wizard/os-update-waits and the other update switches).
   try { window.addEventListener?.('wos:tweak-choice', () => changed()); } catch (_) {}
   // The switches are applied after the first status read: look at Home again then (Hermes behind, wizard-os#1485).
