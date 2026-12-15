@@ -41,7 +41,7 @@ const fail = [], ok = (c, m, d) => { if (!c) fail.push(m); console.log((c ? 'ok 
     : { viewport: { width: W, height: H }, isMobile: BROWSER === 'chromium', hasTouch: true, deviceScaleFactor: +(process.env.DSF || 4), serviceWorkers: 'block', ...(BROWSER === 'chromium' ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
   try {
     await ctx.routeWebSocket('**/*', w => w.close());
-    const mix = { 'wizard/sent-running-count': true }; // the count is off by default (wizard-ux#2824)
+    const mix = {}; // the count is on for everyone (DECISIONS #119, wizard-os#1663)
     await ctx.addInitScript(({ mix, skin, desk }) => {
       if (window !== top || sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
       const kv = { 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': skin, 'wos.channel.v1': 'latest',

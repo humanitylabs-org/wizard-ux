@@ -3,6 +3,7 @@
   "name": "Short answer first",
   "version": "1.2.0",
   "author": "miguel",
+  "reason": "preference",
   "apiVersion": 1,
   "capabilities": [
     "layout",

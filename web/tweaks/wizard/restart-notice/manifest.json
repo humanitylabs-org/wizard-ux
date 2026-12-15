@@ -3,6 +3,7 @@
   "name": "Clear restarts",
   "version": "1.0.0",
   "author": "wizard",
+  "reason": "experimental",
   "apiVersion": 1,
   "capabilities": [
     "layout"
