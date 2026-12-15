@@ -58,6 +58,7 @@ New cross-platform UX belongs in `web/core/`. Register it once, and both shells 
   - agent scope;
   - the real styling of hosted apps.
 - **Claiming parity:** an import test alone never proves universal parity. Whether a feature is reachable, whether its actions work, and native-specific limits all need runtime evidence. A screenshot-only or mocked-API-only pass does not count.
+- **Trying a UI change (wizard-os#1668; the rule is "Desktop and phone are one UI" in wizard-os AGENTS.md):** the builder before the tester, and the tester, open every change to something the owner sees in three windows: phone 390x844, desktop 1440x900, and desktop 900x800 (below `ONE.from`, 1100 px in `web/layouts/ai-apps/desktop.js`, where the desktop shows the phone's bar). Keep a screenshot of each. An issue that names only the phone still covers the desktop: a desktop on the old look, a desktop path that draws its own copy of the changed control, or "the desktop was left as it was" is a fail unless the issue puts the desktop out of scope in James's words.
 - **Concurrent work:** when integrating, preserve voice-custody work that is in flight on other branches.
 
 ### Tweaks / experiences (James, 24 Oct 2026; wizard-os #186)
