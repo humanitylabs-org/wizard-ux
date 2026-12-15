@@ -88,8 +88,9 @@
     later: [['resume', 'Continue setup']],
   };
   // A me row: the button's words, or what the owner typed (entry key step.key.t-<word>, e.g. importer.next.t-done).
+  // A tap on a checklist row (step.goto, wizard-ux issue 2973): the step's own title.
   const label = (step, key, typed) => typed && /^t-[a-z-]{1,20}$/.test(typed) ? typed.slice(2).replace(/-/g, ' ')
-    : key === 'typed' ? 'finish setup' : (BUTTONS[step] || []).find(b => b[0] === key)?.[1] || '';
+    : key === 'typed' ? 'finish setup' : key === 'goto' ? CHECK[step]?.[0] || '' : (BUTTONS[step] || []).find(b => b[0] === key)?.[1] || '';
 
   /* ---------- the state machine (pure; tests/chat-onboarding.test.mjs) ---------- */
   const t36 = ms => Math.max(0, Math.round(ms)).toString(36);
@@ -118,7 +119,9 @@
   /**
    * reduce(state, action, now) -> { state, open, tips } (state copied; the input never changes).
    * action: { tap: [step, key] } | { type: 'show' } (first paint: the welcome line) | { type: 'resume', typed }
-   *       | { type: 'facts', facts: { importer, phone, messenger } } | { type: 'tick' } (nudge time).
+   *       | { type: 'facts', facts: { importer, phone, messenger } } | { type: 'tick' } (nudge time)
+   *       | { type: 'goto', step } (a tap on that step's checklist row: from the welcome, a pause, another step or after
+   *         Finish; a skipped step is open again; never for a done step or the step that is now).
    * open: the step whose app this device opens now; tips: 'start' | 'stop' for the Agent Service's tips.
    */
   function reduce(input, action, now = Date.now()) {
@@ -145,6 +148,12 @@
       if (!pausedOpen(st)) return { state: input, open, tips };
       st.log.push(entry('me', 'later.wait.t-' + (/^[a-z]+(?:-[a-z]+)*$/.test(a.typed || '') && a.typed.length <= 20 ? a.typed : 'later'), now));
       st.log.push(entry('bot', 'later', now));
+    } else if (a.type === 'goto') {
+      const k = a.step;
+      if (!st.log.length || !stepsOf(st).includes(k) || st.steps[k] === 'done' || (st.at === k && !st.paused)) return { state: input, open, tips };
+      st.log.push(entry('me', k + '.goto', now));
+      if (st.steps[k] === 'skipped') delete st.steps[k];
+      open = go(st, k, now);
     } else if (a.type === 'tick') {
       if (!st.nudged && st.nudgeAt && Date.parse(st.nudgeAt) <= now && (st.paused || st.at === 'done') && openSteps(st).length) {
         st.nudged = true; st.log.push(entry('bot', 'nudge', now));
@@ -207,7 +216,8 @@
       const s = st.steps?.[k], now = !st.paused && st.at === k;
       const mark = s === 'done' ? '\u2713' : String(i + 1), lat = !s && !now && leftLater(st, k);
       const note = s === 'done' ? 'Done' : s === 'skipped' ? 'Skipped' : now ? 'Now' : lat ? 'Later' : '';
-      return `<li class="cob-item${s ? ' ' + s : ''}${now ? ' now' : ''}${lat ? ' later' : ''}" data-cob-step="${k}"><span class="cob-n" aria-hidden="true">${mark}</span><span class="cob-t">${esc(CHECK[k][0])}<span class="cob-d">${esc(CHECK[k][1])}</span></span>${note ? `<span class="cob-s">${note}</span>` : ''}</li>`;
+      // each row is a button (wizard-ux issue 2973): an open row goes to its step, the current or a done one opens its app
+      return `<li class="cob-item${s ? ' ' + s : ''}${now ? ' now' : ''}${lat ? ' later' : ''}" data-cob-step="${k}"><button type="button" class="cob-go" data-cob-go="${k}"><span class="cob-n" aria-hidden="true">${mark}</span><span class="cob-t">${esc(CHECK[k][0])}<span class="cob-d">${esc(CHECK[k][1])}</span></span>${note ? `<span class="cob-s">${note}</span>` : ''}${s === 'done' ? '' : '<span class="cob-gt" aria-hidden="true">\u203a</span>'}</button></li>`;
     }).join('');
     const n = S.filter(k => st.steps?.[k] === 'done').length;
     return `<div class="cob-check" role="group" aria-label="Setup checklist" data-cob-check><div class="cob-ch"><b>${cap(COUNT[S.length] || String(S.length))} quick steps</b><span>${n} of ${S.length} done</span></div><ol>${rows}</ol></div>`;
@@ -424,10 +434,18 @@
 
   /* ---------- wiring ---------- */
   document.addEventListener('click', e => {
-    const t = e.target.closest?.('[data-cob], [data-cob-open]');
+    const t = e.target.closest?.('[data-cob], [data-cob-open], [data-cob-go]');
     if (!t || !state) return;
     e.preventDefault(); e.stopPropagation();
     if (t.dataset.cobOpen) { openStep(t.dataset.cobOpen, { tapped: true }); return; }
+    if (t.dataset.cobGo) {
+      // a checklist row: the step that is now, or a done one, opens its app again; any other goes to that step
+      const k = t.dataset.cobGo; if (!ALL_STEPS.includes(k)) return;
+      log('row:' + k);
+      if (state.steps?.[k] === 'done' || (state.at === k && !state.paused)) openStep(k, { tapped: true });
+      else act({ type: 'goto', step: k });
+      return;
+    }
     const [step, key] = t.dataset.cob.split('.');
     t.closest('.cob-btns')?.querySelectorAll('button').forEach(b => { b.disabled = true; });
     log('tap:' + step + '.' + key);

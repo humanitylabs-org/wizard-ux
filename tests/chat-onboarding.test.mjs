@@ -112,3 +112,75 @@ test('Feedback step (wizard-ux#2920): on for every new setup (no switch), after 
   doc.documentElement.dataset.tweaks = '';
   assert.equal(reduce(st, { tap: ['messenger', 'next'] }, T + 4).open, 'feedback');
 });
+
+test('a tap on a checklist row goes to that step (wizard-ux#2973): from the welcome, from a pause, on a skipped step; never a done one', () => {
+  const shown = reduce(fresh(), { type: 'show' }, T).state;
+  // from the welcome, instead of Let's start: the owner's line (the step's title), then the step with its buttons
+  let r = reduce(shown, { type: 'goto', step: 'phone' }, T + 1), st = r.state;
+  assert.equal(r.open, 'phone'); assert.equal(st.at, 'phone'); assert.equal(prompt(st), 'phone');
+  assert.deepEqual(keys(st), ['bot:welcome', 'me:phone.goto', 'bot:phone']);
+  assert.equal(JSON.stringify(st.steps), '{}', 'a tap never ticks a step');
+  // the flow then goes on as today: Do this later moves to the next open step
+  r = reduce(st, { tap: ['phone', 'later'] }, T + 2);
+  assert.equal(r.open, 'messenger');
+  // the step that is now: nothing to write (the shell opens its app again)
+  assert.equal(reduce(st, { type: 'goto', step: 'phone' }, T + 3).state, st);
+  // from the pause (Just chat for now): unpaused, at that step
+  const p = reduce(shown, { tap: ['welcome', 'chat'] }, T + 1).state;
+  r = reduce(p, { type: 'goto', step: 'messenger' }, T + 2);
+  assert.equal(r.open, 'messenger'); assert.equal(r.state.paused, false); assert.equal(prompt(r.state), 'messenger');
+  // a skipped step is open again once the owner goes back to it this way
+  let s = reduce(reduce(shown, { tap: ['welcome', 'start'] }, T + 1).state, { tap: ['importer', 'skip'] }, T + 2).state;
+  assert.equal(s.steps.importer, 'skipped'); assert.equal(s.at, 'phone');
+  r = reduce(s, { type: 'goto', step: 'importer' }, T + 3);
+  assert.equal(r.open, 'importer'); assert.equal(r.state.steps.importer, undefined); assert.equal(prompt(r.state), 'importer');
+  // after Finish too
+  const done = reduce(reduce(s, { tap: ['phone', 'later'] }, T + 4).state, { type: 'goto', step: 'feedback' }, T + 5);
+  assert.equal(done.open, 'feedback');
+  // ignored: a done step, an unknown step, no chat, nothing shown yet
+  const ticked = reduce(st, { type: 'facts', facts: { importer: true } }, T + 4).state;
+  assert.equal(reduce(ticked, { type: 'goto', step: 'importer' }, T + 5).state, ticked, 'a done step is never gone to (its row opens its app)');
+  assert.equal(reduce(st, { type: 'goto', step: 'nope' }, T + 5).state, st);
+  const noChat = { ...shown, chat: '' };
+  assert.equal(reduce(noChat, { type: 'goto', step: 'phone' }, T + 5).state, noChat);
+  const unshown = fresh();
+  assert.equal(reduce(unshown, { type: 'goto', step: 'phone' }, T + 5).state, unshown);
+});
+
+test('checklist row taps across two devices on one box (wizard-ux#2973): the box merge keeps every line and done step', async () => {
+  const { mergeChatOnboarding } = await import('./fixtures/chat-onboarding-merge.mjs');
+  // one fake box (its PUT merges like the Agent Service), two devices that each act on the copy they last read
+  const box = { st: null };
+  const put = next => (box.st = box.st ? mergeChatOnboarding(box.st, next) : next);
+  const device = () => { const d = { st: null, read() { d.st = JSON.parse(JSON.stringify(box.st)); return d; }, act(a, now) { const r = reduce(d.st, a, now); if (r.state !== d.st) d.st = put(r.state); return r; } }; return d; };
+  // both at the phone step with the Importer skipped
+  let s = reduce(fresh(), { type: 'show' }, T).state;
+  s = reduce(reduce(s, { tap: ['welcome', 'start'] }, T + 1).state, { tap: ['importer', 'skip'] }, T + 2).state;
+  put(s);
+  // 1 · A reopens the skipped Importer from its row; B reads before acting (the shell's act() always does): B sees it
+  let A = device().read(), B = device().read();
+  A.act({ type: 'goto', step: 'importer' }, T + 10);
+  assert.equal(box.st.at, 'importer'); assert.equal(box.st.steps?.importer, undefined, 'the skipped step is open again on the box');
+  B.read(); assert.equal(prompt(B.st), 'importer', 'the other device shows the Importer step with its buttons');
+  B.act({ type: 'facts', facts: { importer: true } }, T + 11);
+  assert.equal(box.st.steps.importer, 'done', 'a real import there ticks it');
+  // 2 · a stale device finishes another step while A reopens the skipped one: both survive
+  box.st = JSON.parse(JSON.stringify(s)); A = device().read(); B = device().read();
+  B.act({ type: 'facts', facts: { phone: true } }, T + 20);   // a phone pairs on B: phone done, on to Messages
+  A.act({ type: 'goto', step: 'importer' }, T + 21);          // A never saw that, taps the skipped Importer row
+  assert.equal(box.st.steps.phone, 'done', 'the other device\'s done step is never lost');
+  assert.equal(box.st.steps.importer, undefined); assert.equal(box.st.at, 'importer', 'the newer tap wins the current step');
+  assert.ok(box.st.log.includes(`me:importer.goto:${(T + 21).toString(36)}`) && box.st.log.includes(`bot:phone-ok:${(T + 20).toString(36)}`), 'both devices\' lines are kept');
+  // 3 · a stale device's step tap after A's row tap: the newest action sets the step, every line is kept
+  box.st = JSON.parse(JSON.stringify(s)); A = device().read(); B = device().read();
+  A.act({ type: 'goto', step: 'importer' }, T + 30);
+  B.act({ tap: ['phone', 'later'] }, T + 31);
+  assert.equal(box.st.at, 'messenger', 'the newest action (Do this later on the other device) leads');
+  assert.ok(['me:importer.goto', 'bot:importer', 'me:phone.later', 'bot:later-phone', 'bot:messenger'].every(k => keys(box.st).includes(k)));
+  A.read(); assert.equal(prompt(A.st), 'messenger', 'the tapping device follows the box on its next read');
+  // 4 · a step done on another device is never reopened by a stale row tap
+  box.st = JSON.parse(JSON.stringify(s)); A = device().read(); B = device().read();
+  B.act({ type: 'facts', facts: { importer: true } }, T + 40);
+  A.act({ type: 'goto', step: 'importer' }, T + 41);
+  assert.equal(box.st.steps.importer, 'done'); assert.equal(box.st.at, 'phone', 'the flow stays on the open step the box holds');
+});

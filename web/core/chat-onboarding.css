@@ -7,8 +7,16 @@
 .cob-ch b { font-size: var(--wz-text-md, 0.9375rem); }
 .cob-ch span { font-size: var(--wz-text-sm, 0.8125rem); color: var(--wz-text-secondary, var(--ink-2)); }
 .cob-check ol { list-style: none; margin: 0; padding: 0; }
-.cob-item { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--wz-border, var(--line-2)); font-size: var(--wz-text-md, 0.875rem); }
+.cob-item { border-top: 1px solid var(--wz-border, var(--line-2)); font-size: var(--wz-text-md, 0.875rem); }
 .cob-item:first-child { border-top: 0; }
+/* Each row is a button (wizard-ux issue 2973): an open step goes there, the current or a done one opens its app. */
+.cob-go { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0; padding: 7px 6px; border: 0; border-radius: 10px; background: none;
+  color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background 140ms; }
+.cob-check ol { margin: 0 -6px; }
+@media (hover: hover) { .cob-go:hover { background: color-mix(in srgb, var(--wz-text, currentColor) 7%, transparent); } }
+.cob-go:active { background: color-mix(in srgb, var(--wz-text, currentColor) 10%, transparent); }
+.cob-go:focus-visible { outline: 2px solid var(--wz-accent, var(--violet-2)); outline-offset: -2px; }
+.cob-gt { flex: none; font-size: var(--wz-text-lg, 1.125rem); line-height: 1; color: var(--wz-text-muted, var(--ink-3)); }
 .cob-n { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: var(--wz-text-sm, 0.75rem); font-weight: 700;
   background: color-mix(in srgb, var(--wz-text-secondary, var(--ink-2)) 12%, transparent); color: var(--wz-text-secondary, var(--ink-2)); }
 .cob-item.now .cob-n { background: color-mix(in srgb, var(--wz-accent) 22%, transparent); color: var(--wz-accent); }
