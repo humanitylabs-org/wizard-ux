@@ -1,8 +1,10 @@
 /* WizardOS · AI Look up popover (ported from the reading app's Look up → "AI explanation").
  *
  * Select words in a chat message, tap Look up in the selection menu (core/sel-menu.js): a compact opaque popover opens
- * under the words (above them when there is no room) and a fast model streams a 1-2 sentence plain explanation of the
- * words as used in that message. Only the selected words and ≤800 characters of the same message either side go to
+ * under the words (above them when there is no room) and a fast model streams a 1-3 sentence plain explanation of the
+ * words as used in that message. Anything from one word to about a paragraph (MAX_CHARS / MAX_WORDS, the server's own
+ * limits, issue 2991) is explained whole; a longer selection is cut to its first paragraph-sized part (the rest of it
+ * becomes context) and the small line says so. Only the selected words and ≤800 characters of the same message either side go to
  * POST /wizard/v1/lookup/stream (wizard-agent-service docs/lookup.md); never the thread. Private threads never reach it.
  *
  *   WosLookup.open({ text, before, after, frame, agent, session, range })  → paints "Explaining…" NOW, then streams
@@ -20,10 +22,10 @@
   const URL_ = '/wizard/v1/lookup/stream';
   const MODEL = 'claude-haiku-4-5'; // the usual fast model: its name is not repeated under the answer
   const MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
-  const SIDE = 800, MAX_CHARS = 128, MAX_WORDS = 8, DEADLINE = 45000, CACHE_MAX = 60;
+  const SIDE = 800, MAX_CHARS = 1200, MAX_WORDS = 200, DEADLINE = 45000, CACHE_MAX = 60;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const host = () => window.__wos || window.__wux;
-  let el = null, serial = 0, ctl = null, req = null, status = 'closed', term = '', shown = '', model = '', range = null, box = null, raf = 0;
+  let el = null, serial = 0, ctl = null, req = null, status = 'closed', term = '', shown = '', model = '', range = null, box = null, raf = 0, cut = false;
   const cache = new Map();
   const sel = () => { try { return window.getSelection(); } catch (e) { return null; } };
   const inside = n => !!(el && n && el.contains(n.nodeType === 1 ? n : n.parentNode));
@@ -50,7 +52,19 @@
     return { text, before: (before + (m ? m[1] : '')).slice(-SIDE), after: ((m ? m[3] : '') + after).slice(0, SIDE) };
   }
   const sameRange = r => !range || (r.startContainer === range.startContainer && r.startOffset === range.startOffset && r.endContainer === range.endContainer && r.endOffset === range.endOffset);
-  const tooBig = t => t.length > MAX_CHARS || t.split(/\s+/).length > MAX_WORDS;
+  /* A selection past the limits keeps its first MAX_CHARS / MAX_WORDS, ending on a sentence when one ends in the last
+   * part of it, else on a word; what is cut off leads the after-context (still at most SIDE characters). */
+  function fit(n) {
+    const words = n.text.split(/\s+/);
+    if (n.text.length <= MAX_CHARS && words.length <= MAX_WORDS) return { ...n, cut: false };
+    let head = words.slice(0, MAX_WORDS).join(' ').slice(0, MAX_CHARS + 1);
+    const space = head.lastIndexOf(' ');
+    if (head.length > MAX_CHARS) head = space > 0 ? head.slice(0, space) : head.slice(0, MAX_CHARS);
+    const stop = Math.max(head.lastIndexOf('. '), head.lastIndexOf('! '), head.lastIndexOf('? '));
+    if (!/[.!?]$/.test(head) && stop > head.length * 0.6) head = head.slice(0, stop + 1);
+    head = head.trim();
+    return { text: head, before: n.before, after: (n.text.slice(head.length) + n.after).slice(0, SIDE), cut: true };
+  }
 
   /* ---- popover ---- */
   function mount() {
@@ -65,7 +79,7 @@
   function paint(body, kind) {
     const p = mount(); status = kind; shown = body;
     p.dataset.state = kind;
-    p.innerHTML = `<div class="lk-term" lang="">${esc(term)}</div><p class="lk-body">${esc(body)}${kind === 'error' && req ? ` <button type="button" class="lk-retry" data-lk-retry>Retry</button>` : ''}</p><small>AI explanation${model && model !== MODEL ? ' · ' + esc(model) : ''}</small>`;
+    p.innerHTML = `<div class="lk-term" lang="">${esc(term)}</div><p class="lk-body">${esc(body)}${kind === 'error' && req ? ` <button type="button" class="lk-retry" data-lk-retry>Retry</button>` : ''}</p><small>AI explanation${cut ? ' · first part only' : ''}${model && model !== MODEL ? ' · ' + esc(model) : ''}</small>`;
     p.hidden = false; place();
   }
   function rectOf() {
@@ -138,8 +152,8 @@
    * answer and no popover. Only the words and their passage cross; an app never names an agent or a thread. Resolves
    * {text, model} or {unavailable:true, reason} (the server's plain reason: what is missing); bad input rejects. */
   async function explain(o, signal) {
-    const n = normalise(String(o?.text ?? ''), typeof o?.before === 'string' ? flat(o.before).slice(-SIDE) : '', typeof o?.after === 'string' ? flat(o.after).slice(0, SIDE) : '');
-    if (!n.text || tooBig(n.text)) throw Object.assign(new Error('Select a word or short phrase to explain.'), { status: 400 });
+    const n = fit(normalise(String(o?.text ?? ''), typeof o?.before === 'string' ? flat(o.before).slice(-SIDE) : '', typeof o?.after === 'string' ? flat(o.after).slice(0, SIDE) : ''));
+    if (!n.text) throw Object.assign(new Error('Select a word or short phrase to explain.'), { status: 400 });
     const c = new AbortController(), timer = setTimeout(() => c.abort(), DEADLINE), stop = () => c.abort();
     signal?.addEventListener?.('abort', stop, { once: true });
     try {
@@ -158,9 +172,9 @@
     abort(); // a newer lookup supersedes the last one
     range = o.range || null; box = null; if (range) { try { range = range.cloneRange(); } catch (e) { range = null; } }
     term = text; model = '';
-    const n = normalise(text, o.before || '', o.after || '');
+    const n = fit(normalise(text, o.before || '', o.after || '')); cut = n.cut;
     req = { text: n.text, before: n.before, after: n.after, ...(o.frame ? { frame: String(o.frame).slice(0, 80) } : {}), ...(o.agent ? { agent: o.agent } : {}), ...(o.session ? { session: o.session } : {}) };
-    if (!n.text || tooBig(n.text)) { req = null; paint('Select a word or short phrase to explain.', 'error'); return true; }
+    if (!n.text) { req = null; paint('Select a word or short phrase to explain.', 'error'); return true; }
     paint('Explaining…', 'loading'); // same frame as the tap, before any request
     status = 'loading';
     void run();
@@ -168,7 +182,7 @@
   }
   function close(opts) {
     if (status === 'closed' && (!el || el.hidden)) return false;
-    abort(); status = 'closed'; req = null; range = null; box = null;
+    abort(); status = 'closed'; req = null; range = null; box = null; cut = false;
     if (el) { if (selectionInside()) { try { sel().removeAllRanges(); } catch (e) {} } el.hidden = true; el.innerHTML = ''; }
     // Back leaves the words selected, so their menu comes back (one layer at a time); an outside tap ends the selection itself.
     if (opts?.menu) { const s = sel(); if (s && !s.isCollapsed) window.WosSelMenu?.show?.(); }
@@ -198,5 +212,5 @@
 
   window.WosLookup = { open, close, back, retry, explain, contextOf, normalise, MODEL, clearCache: () => cache.clear(), holds: n => inside(n),
     get isOpen() { return status !== 'closed' && !!el && !el.hidden; },
-    get state() { return { open: status !== 'closed' && !!el && !el.hidden, status, term, text: shown, model, request: req ? { ...req } : null, selectable: !!el && getComputedStyle(el).userSelect !== 'none' }; } };
+    get state() { return { open: status !== 'closed' && !!el && !el.hidden, status, term, text: shown, model, cut, request: req ? { ...req } : null, selectable: !!el && getComputedStyle(el).userSelect !== 'none' }; } };
 })();
