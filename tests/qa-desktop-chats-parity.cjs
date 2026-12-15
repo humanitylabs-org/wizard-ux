@@ -3,8 +3,9 @@
 // (the same fixture as tests/qa-cool-chat-icons.cjs: no owner's chat titles or tag names). For Nebula and Obsidian
 // Light, on the phone (412x892), the desktop AI apps pane in a wide window (1440x900) and a narrow one (900x800),
 // with Inbox and then Sent selected:
-//   1. the Inbox group is lifted off its own pane by the same small step on desktop as on the phone (sampled pixels,
-//      never a darker patch): its luminance step over the pane matches the phone's within QA_LIFT_TOL (0.012);
+//   1. the Inbox group sits off its own pane the same way on desktop as on the phone (sampled pixels): lighter on a
+//      dark skin, darker on a light one, never a dark patch; the group/pane contrast within QA_LIFT_TOL (0.08) of the
+//      phone's and at most 1.25:1 (subtle);
 //   2. tagged, untagged and alert rows draw the same icon tint and disc on desktop as on the phone, and the tints
 //      differ between rows (no all-white fallback);
 //   3. the selected and the unselected pill use the phone's ink and fill: text colour equal to the phone's, each label
@@ -16,7 +17,7 @@ const fs = require('node:fs'), path = require('node:path'), zlib = require('node
 const { boot, ROWS_JS, rgb, contrast, nap } = require('./qa-cool-chat-icons.cjs');
 const out = process.env.QA_OUT || path.join(process.env.TMPDIR || '/tmp', 'desktop-chats-parity-2989');
 const SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(',').filter(Boolean);
-const ENGINE = process.env.QA_ENGINE || 'chromium', LIFT_TOL = Number(process.env.QA_LIFT_TOL || 0.012);
+const ENGINE = process.env.QA_ENGINE || 'chromium', LIFT_TOL = Number(process.env.QA_LIFT_TOL || 0.08);
 const LAYOUTS = (process.env.QA_LAYOUTS || 'phone,wide,narrow').split(',').filter(Boolean);
 const VP = { wide: { width: 1440, height: 900 }, narrow: { width: 900, height: 800 } };
 fs.mkdirSync(out, { recursive: true });
@@ -108,7 +109,8 @@ async function measure(page, name, desktop) {
             entry[tab] = { lift: { phone: [p.group, p.pane, +step(p).toFixed(4)], desktop: [d.group, d.pane, +step(d).toFixed(4)] }, pills: d.pills.map(x => ({ text: x.text, on: x.on, ink: x.ink, bg: x.bgAt, cr: +contrast(x.ink, x.bgAt).toFixed(2) })) };
             // 1. The lift: the same direction and about the same step as the phone's.
             assert.ok(Math.sign(step(d)) === Math.sign(step(p)) || Math.abs(step(p)) < 0.002, `${where}: the group is ${step(p) > 0 ? 'lighter' : 'darker'} than its pane, as on the phone ${JSON.stringify(entry[tab].lift)}`);
-            assert.ok(Math.abs(step(d) - step(p)) <= LIFT_TOL, `${where}: the same small step as the phone ${JSON.stringify(entry[tab].lift)}`);
+            const sep = x => contrast(x.group, x.pane);
+            assert.ok(Math.abs(sep(d) - sep(p)) <= LIFT_TOL && sep(d) <= 1.25, `${where}: the same subtle separation as the phone (${sep(p).toFixed(3)}:1 phone, ${sep(d).toFixed(3)}:1 desktop) ${JSON.stringify(entry[tab].lift)}`);
             // 3. Pills: the phone's ink for the selected and the unselected one, each readable.
             for (const on of [true, false]) {
               const dp = d.pills.find(x => x.on === on), pp = p.pills.find(x => x.on === on);

@@ -14,6 +14,7 @@ html[data-shell="desktop"][data-layout="ai-apps"] {
   --aad-ink-2: var(--wz-text-secondary, var(--ink-2, var(--wz-text, var(--ink))));
   --aad-canvas: var(--wz-base, var(--bg));
   --aad-main: var(--sk-win, var(--aad-canvas));
+  --aad-panel-lift: color-mix(in srgb, var(--aad-ink) 4%, transparent);   /* what the sidebar pane adds over the window */
   --aad-panel: color-mix(in srgb, var(--aad-ink) 4%, var(--aad-main));
   --aad-surface: color-mix(in srgb, var(--aad-ink) 6%, var(--aad-canvas));   /* the composer: white with a ring on light (ChatGPT), a lifted grey on dark */
   --aad-line: color-mix(in srgb, var(--aad-ink) 10%, transparent);
@@ -1287,9 +1288,10 @@ html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-ist
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-pills > .ch-pdock { container-type: inline-size; }
 @container (max-width: 359px) { html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-pbar > .ch-ppill { padding: 0 11px; font-size: .875rem; } }
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-pills > .ch-scroll { padding-bottom: 88px; }
-/* The Inbox group is lifted off its own pane, as on the phone (wizard-ux issue 2989): the same surface token, laid over
- * this pane's colour instead of the skin's canvas (the canvas is darker than this pane, so it made a dark patch). */
-html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list .ch-sec.ch-ib > .ch-sec-b { background: linear-gradient(var(--wz-surface), var(--wz-surface)), var(--aad-panel); }
+/* The Inbox group stands off its pane as on the phone (wizard-ux issue 2989). The phone's group (the surface over the
+ * canvas) sits on the window colour; this pane is the window colour plus a lift, so the group gets the same lift on
+ * top. Without it the group was darker than this pane, a dark patch on a dark skin. */
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list .ch-sec.ch-ib > .ch-sec-b { background: linear-gradient(var(--aad-panel-lift), var(--aad-panel-lift)), linear-gradient(var(--wz-surface), var(--wz-surface)), var(--wz-canvas); }
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-pills > .ch-pill { bottom: 76px; left: 16px; transform: none; }
 /* No strip at the foot: the + alone, at the pane's bottom right, centred on the bar's row; the rows clear it. */
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-panel > .aad-foot { position: absolute; right: 16px; bottom: 16px; z-index: 6; padding: 0; gap: 0; pointer-events: none; }
