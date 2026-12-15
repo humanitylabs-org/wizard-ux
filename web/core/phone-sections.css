@@ -157,73 +157,74 @@ html:root .ap-panel .ap-spin { width: 22px; height: 22px; box-sizing: border-box
  * An app's icon hand-off jumps the same way (wizard-ux issue 2791: html[data-icon-jump], core/deeplink.js). */
 :is(.device.tab-snap, html[data-icon-jump] .device) :is(.track, #settings, .scrim, .desk, .desk > *, .nebula) { transition: none !important; }
 /* One menu on the bar (wizard-ux issue 2232, James, 1 Dec 2026; on for everyone, the switch wizard/slot-menus is gone).
- * The phone only (the desktop shell has its own bar).
+ * The phone, and the desktop's Chats menu (wizard-ux issue 2957: the same panel under the title and over its phone bar).
  * The Messenger slot, the Apps slot and AI chats open one kind of menu: the Apps menu's panel (core/phone-sections.css
  * .ap-panel, Robert's right-hand apps menu). The Chats menu (app-chatsswitch.js, #chatsSwitch.cs-ap) is that panel
  * placed over the Chats side; its rows are the panel's rows with a small icon tile. The row a held finger is on is lit,
  * the app (or view) the slot holds now is marked, and the tile whose menu is open is the lit tile (app-sections.js
  * gives it .on and .sec-menu). Colours are the skin's --wz-* tokens, so a live skin change repaints; the panels stay
  * opaque. */
-html:root:not([data-shell="desktop"]) #chatsSwitch.cs-ap {
+html:root #chatsSwitch.cs-ap {
   left: max(6px, env(safe-area-inset-left, 0px)); right: auto; transform-origin: 0 100%;
 }
-html:root:not([data-shell="desktop"]) #chatsSwitch.cs-ap > .ap-body { padding-top: 6px; }
+html:root #chatsSwitch.cs-ap > .ap-body { padding-top: 6px; }
 /* A held finger's row (or button) is lit; a pressed one too. */
-html:root:not([data-shell="desktop"]) .ap-panel :is(button, [data-apdrag]).hot {
+html:root:not([data-shell="desktop"]) .ap-panel :is(button, [data-apdrag]).hot, html:root #chatsSwitch button.hot {
   background: color-mix(in srgb, var(--wz-accent, var(--violet-2)) 20%, transparent);
 }
 /* What the slot holds now (or the Chats view showing): the accent name and a dot at the row's end. */
-html:root:not([data-shell="desktop"]) .ap-panel .ap-row.ap-cur > .ap-open .ap-nm { color: var(--wz-accent, var(--violet-2)); font-weight: 600; }
-html:root:not([data-shell="desktop"]) .ap-panel .ap-row.ap-cur > .ap-open::after {
+html:root:not([data-shell="desktop"]) .ap-panel .ap-row.ap-cur > .ap-open .ap-nm, html:root #chatsSwitch .ap-row.ap-cur > .ap-open .ap-nm { color: var(--wz-accent, var(--violet-2)); font-weight: 600; }
+html:root:not([data-shell="desktop"]) .ap-panel .ap-row.ap-cur > .ap-open::after, html:root #chatsSwitch .ap-row.ap-cur > .ap-open::after {
   content: ""; flex: none; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%; background: var(--wz-accent, var(--violet-2));
 }
 /* The Chats menu's icon tiles: the same 24 px tile as an app's, from the skin's panel and text colours. */
-html:root:not([data-shell="desktop"]) #chatsSwitch .cs-api {
+html:root #chatsSwitch .cs-api {
   flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 7px; box-sizing: border-box; font-size: .8125rem; line-height: 1;
   background: color-mix(in srgb, var(--wz-text, var(--ink)) 8%, var(--wz-panel, var(--bg))); border: 1px solid var(--wz-border, var(--line-2)); color: var(--wz-text-secondary, var(--ink-2));
 }
-html:root:not([data-shell="desktop"]) #chatsSwitch .cs-api svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-html:root:not([data-shell="desktop"]) #chatsSwitch .cs-api > :not(svg) { max-width: 20px; max-height: 20px; }
-html:root:not([data-shell="desktop"]) #chatsSwitch .cs-apn {
+html:root #chatsSwitch .cs-api svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+html:root #chatsSwitch .cs-api > :not(svg) { max-width: 20px; max-height: 20px; }
+html:root #chatsSwitch .cs-apn {
   flex: none; min-width: 20px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; display: grid; place-items: center;
   color: color-mix(in srgb, black 88%, var(--amber)); background: var(--amber); font: 700 .6875rem/1 var(--wz-font-ui, var(--font, system-ui, sans-serif)); font-variant-numeric: tabular-nums;
 }
-html:root:not([data-shell="desktop"]) #chatsSwitch .cs-apdot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--amber); }
+html:root #chatsSwitch .cs-apdot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--amber); }
 /* The tile whose menu is open: lit like the tile in front (its .on look), and room above it for a pointer. */
 html:root:not([data-shell="desktop"]) #dock .sec-tile.sec-menu { z-index: 1; }
 /* Menu points at its slot (wizard-ux issue 2272, on for everyone since the switch wizard/menu-pointer went; Robert and
- * James, 30 Nov 2026: "a little chat bubble point to the icon that it came from"). The phone only. A slot's open menu
+ * James, 30 Nov 2026: "a little chat bubble point to the icon that it came from"). The phone and the desktop's phone bar
+ * (wizard-ux issue 2957). A slot's open menu
  * (.ap-panel: the Apps menu of the Messenger and Apps slots, and the Chats menu #chatsSwitch.cs-ap) carries data-ptr and
  * --menu-ptr-x, the slot icon's centre from its left edge (core/phone-bar.js point()). A 12 px triangle hangs from its
  * bottom edge there, in the panel's own fill and border (--wz-* tokens, so a live skin change repaints it), opaque:
  * ::after is the fill, laid over the panel's bottom border so menu and pointer are one shape with no seam; ::before,
  * just under the border, is the pointer's own 1 px edge. The panel keeps its place; only its clipping moves to its
  * scrolling body (the rounded corners stay clean) so the pointer can stand outside the box. */
-html:root:not([data-shell="desktop"]) .ap-panel[data-ptr] { overflow: visible; }
-html:root:not([data-shell="desktop"]) .ap-panel[data-ptr] > .ap-body { border-radius: 0 0 17px 17px; }
-html:root:not([data-shell="desktop"]) .ap-panel[data-ptr] > .ap-body:first-child { border-radius: 17px; }
-html:root:not([data-shell="desktop"]) .ap-panel[data-ptr]::before,
-html:root:not([data-shell="desktop"]) .ap-panel[data-ptr]::after {
+html:root .ap-panel[data-ptr] { overflow: visible; }
+html:root .ap-panel[data-ptr] > .ap-body { border-radius: 0 0 17px 17px; }
+html:root .ap-panel[data-ptr] > .ap-body:first-child { border-radius: 17px; }
+html:root .ap-panel[data-ptr]::before,
+html:root .ap-panel[data-ptr]::after {
   content: ""; position: absolute; pointer-events: none; top: 100%;
   clip-path: polygon(0 0, 100% 0, 50% 100%);
 }
-html:root:not([data-shell="desktop"]) .ap-panel[data-ptr]::before {
+html:root .ap-panel[data-ptr]::before {
   left: calc(var(--menu-ptr-x, 50%) - 5.6px); width: 11.2px; height: 6.5px; margin-top: 1px;
   background-color: var(--bg); background-image: linear-gradient(var(--wz-border, var(--line-2)), var(--wz-border, var(--line-2))), linear-gradient(var(--wz-panel, var(--wz-base, var(--bg))), var(--wz-panel, var(--wz-base, var(--bg))));
 }
-html:root:not([data-shell="desktop"]) .ap-panel[data-ptr]::after {
+html:root .ap-panel[data-ptr]::after {
   left: calc(var(--menu-ptr-x, 50%) - 6px); width: 12px; height: 7px; margin-top: -1px;
   background-color: var(--bg); background-image: linear-gradient(var(--wz-panel, var(--wz-base, var(--bg))), var(--wz-panel, var(--wz-base, var(--bg))));
 }
 
 /* Hold cards within thumb reach (wizard-ux issue 2630, on for everyone): the AI chats card's Inbox · Sent · Archived
  * block sits under its scrolling Folders list (app-chatsswitch.js draws .cs-foot only when there are Folders or
- * Agents to put above it), divided like the card's own section headers. The phone only. */
-html:root:not([data-shell="desktop"]) #chatsSwitch > .cs-foot {
+ * Agents to put above it), divided like the card's own section headers. The phone and the desktop's phone bar. */
+html:root #chatsSwitch > .cs-foot {
   flex: none; padding: 2px 6px 6px; border-top: 1px solid color-mix(in srgb, var(--ap-line) 60%, transparent);
 }
-html:root:not([data-shell="desktop"]) #chatsSwitch > .ap-body:not(:last-child) { padding-bottom: 2px; }
-html:root:not([data-shell="desktop"]) #chatsSwitch[data-ptr] > .ap-body:first-child:not(:last-child) { border-radius: 17px 17px 0 0; }
+html:root #chatsSwitch > .ap-body:not(:last-child) { padding-bottom: 2px; }
+html:root #chatsSwitch[data-ptr] > .ap-body:first-child:not(:last-child) { border-radius: 17px 17px 0 0; }
 
 /* AI chats pill bar (wizard-ux issue 2235, James, 1 Dec 2026). The phone.
  * 1. Inbox · Sent · Archived float at the bottom on the new-chat button's row (vertically centred on it: the button is

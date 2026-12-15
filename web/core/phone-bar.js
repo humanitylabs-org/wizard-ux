@@ -248,7 +248,12 @@
       const t = o.chatsTitle?.(); if (!t) return false;
       t.click(); // (the list's own title ▾: the switcher opens for that list)
       if (!chatsOpen()) return false;
-      window.WizCore.chatsSwitcher.anchorTo?.(tile);
+      // (the phone's menu, wizard-ux issue 2957: in the menus' layer, left with the bar's first tile, above the tiles
+      // and the orb, pointing at AI chats)
+      const lb = layer.getBoundingClientRect(), f = L.firstElementChild?.getBoundingClientRect?.(), ob = o.orb?.getBoundingClientRect?.(), tb = tile.getBoundingClientRect();
+      if (f?.width) layer.style.setProperty('--pb-left', Math.max(6, Math.round(f.left - lb.left)) + 'px');
+      layer.style.setProperty('--ap-above', Math.round(lb.bottom - (ob?.height ? Math.min(tb.top, ob.top) : tb.top) + 4) + 'px');
+      window.WizCore.chatsSwitcher.anchorTo?.(tile, layer);
       sections.menu('chats', true); watchChats();
       return true;
     }
@@ -356,15 +361,16 @@
    * Robert and James, 30 Nov 2026: "a little chat bubble point to the icon that it came from". A slot's menu (the Apps
    * menu for the Messenger and Apps slots, the Chats menu) keeps its place; `point(panel, tile)` tells it where the
    * tile's icon is: `--menu-ptr-x` (px from the panel's left edge, kept off its rounded corners) and `data-ptr`.
-   * core/phone-sections.css draws the triangle from those. The desktop, or no tile: the panel is left as it was. */
-  function pointerOn() {
-    try { return document.documentElement.dataset.shell !== 'desktop'; } catch (_) { return false; }
+   * core/phone-sections.css draws the triangle from those. The desktop's phone bar too (its menus' layer, .pb-layer:
+   * wizard-ux issue 2957); elsewhere on the desktop, or no tile: the panel is left as it was. */
+  function pointerOn(panel) {
+    try { return document.documentElement.dataset.shell !== 'desktop' || !!panel.closest?.('.pb-layer'); } catch (_) { return false; }
   }
   function point(panel, tile) {
     if (!panel) return false;
     const clear = () => { if (panel.hasAttribute('data-ptr')) { panel.removeAttribute('data-ptr'); panel.style.removeProperty('--menu-ptr-x'); } return false; };
     const ic = tile ? tile.querySelector('.dsg') || tile : null, host = panel.offsetParent;
-    if (!pointerOn() || !ic || !host || panel.hidden) return clear();
+    if (!pointerOn(panel) || !ic || !host || panel.hidden) return clear();
     const r = ic.getBoundingClientRect(), h = host.getBoundingClientRect(), w = panel.clientWidth || panel.offsetWidth;
     if (!r.width || !w) return clear();
     // (offsetLeft: the panel's resting place, not the scaled box it opens from; clientLeft: inside its border, where the
