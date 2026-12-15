@@ -354,7 +354,7 @@
    * never renews the restarter's lease (GET /wizard/v1/restart would), so a crashed restarter still loses its hold.
    * The owner's choice when it is overdue goes back as POST /wizard/v1/restart: wait_s (wait longer) or now. */
   const RESTART_GRACE = 3 * 60000;
-  // While core/status.js holds a restart notice (switch wizard/restart-notice, wizard-os#1650) this read runs every 5 s,
+  // While core/status.js holds a restart notice (on for everyone, wizard-os#1650) this read runs every 5 s,
   // as during a restart hold, so the shell sees the box come back; status.js turns it on and off (watchNotice).
   let noticeWatch = false;
   function watchNotice(on) {

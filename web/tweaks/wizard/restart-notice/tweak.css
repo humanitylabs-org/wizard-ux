@@ -1,5 +1,0 @@
-/* Clear restarts (humanitylabs-org/wizard-os#1650): the restarting pill takes two lines, so a phone shows who and why
- * on the first and how long on the second (core/status.js). Only drawn with this switch on. */
-html[data-tweaks~="wizard/restart-notice"] .wx-banner.net.rn { height: auto; min-height: 0; flex-direction: column; align-items: stretch; gap: 0; padding: 1px 10px 5px; border-radius: 14px; }
-html[data-tweaks~="wizard/restart-notice"] .wx-banner.net.rn:has(.wx-actions) { padding-right: 3px; }
-html[data-tweaks~="wizard/restart-notice"] .wx-banner.net.rn .wx-rn-sub { display: block; padding-left: 22px; font-size: 12px; font-weight: 500; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; opacity: .85; }
