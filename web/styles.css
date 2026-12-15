@@ -224,9 +224,8 @@ body {
  * wears never covers it (wizard-ux issue 2948). The bar sits over the sliding Apps panel, so it stays readable. */
 .orb-wrap::after { content: attr(data-dir); position: absolute; left: 50%; bottom: calc(100% + 22px); transform: translateX(-50%); white-space: nowrap; pointer-events: none;
   font-size: 11px; font-weight: 850; letter-spacing: .14em; text-transform: uppercase; color: #fff; opacity: 0; transition: opacity 150ms; text-shadow: 0 1px 8px rgba(0,0,0,.9); }
-/* a small backing so the hint reads over the Apps panel's tiles as it slides up under the bar */
-.orb-wrap::after { padding: 5px 10px; border-radius: 99px; background: color-mix(in srgb, var(--wz-base) 72%, transparent); color: var(--wz-text); text-shadow: none; }
-.orb-wrap[data-dir]:not([data-dir=""])::after { opacity: 1; }
+/* shown, on a small backing so it reads over the Apps panel's tiles as it slides up under the bar */
+.orb-wrap[data-dir]:not([data-dir=""])::after { opacity: 1; padding: 5px 10px; border-radius: 99px; background: color-mix(in srgb, var(--wz-base) 72%, transparent); color: var(--wz-text); text-shadow: none; }
 
 /* ---------- Voice arc ---------- */
 .voice { position: absolute; inset: 0; z-index: 55; pointer-events: none; }
