@@ -179,7 +179,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 
 - **Alerts look like alerts**: Labels alerts.
 - **Answers to your questions in Inbox**: Once, with the verdict.
-- **Best for lines in the model menu**: Advice.
 - **Clear restarts**: Restart reasons.
 - **Ignored offers stop asking**: Ignored offers lapse.
 - **Notifications like a Mac**: Mac-style cards.
@@ -203,7 +202,8 @@ Switches that are ordinary settings or views, not tester switches:
 - **Apps column follows the split**: Apps in split. Where: Settings › Appearance › Desktop.
 
 No longer switches (owners and old chats may still name them):
-- **Menu hint on the Messages tile**: dropped: James's no at show-and-tell; the tile is plain again.
+- **Menu hint on the Messages tile**: dropped: James's no; the tile is plain again.
+- **Best for lines in the model menu**: on for all.
 - **Working clock in chats**: on for all.
 - **Wizard switcher always at top left**: on for all.
 - **Feedback step in the first chat**: on for all.
