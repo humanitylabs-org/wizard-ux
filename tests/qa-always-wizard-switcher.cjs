@@ -1,27 +1,24 @@
 'use strict';
-// wizard-ux#2690 (switch wizard/always-wizard-switcher): on the phone, Home and AI Chats always show the current
+// wizard-ux#2690 (on for everyone): on the phone, Home and AI Chats always show the current
 // Wizard's name at the top left, also with one Wizard; a tap opens a sheet from the bottom (56 px rows) with every
 // Wizard (check on the current one), Add a Wizard (in the Android app: the camera at once; a scanned Wizard opens
 // straight away), Enter an address instead, and Manage Wizards with two or more. Real phone and desktop shells on a
 // synthetic origin; the Android bridge is a fake WizardOSNative whose scanWizardQr answers like the app does.
-// QA_SWITCH=off: the switch stays off and the script checks today's behaviour (hidden with one Wizard, icon + menu
-// with two); with QA_WEB=<git archive origin/main>/web the same run proves switch-off is unchanged.
 // QA_OUT=<dir> keeps phone screenshots.
 const {chromium}=require('../tools/qa-playwright.cjs');
 const {ownerRead}=require('../tools/qa-settings-fixture.cjs');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(process.env.QA_WEB||path.join(__dirname,'../web')),origin='https://studio.test',prefix='/wizard-os-home/';
 const out=process.env.QA_OUT||'';if(out)fs.mkdirSync(out,{recursive:true});
-const ON=process.env.QA_SWITCH!=='off',ID='wizard/always-wizard-switcher',MAC='https://mac.example.ts.net';
+const MAC='https://mac.example.ts.net';
 const type=f=>f.endsWith('.js')||f.endsWith('.mjs')?'text/javascript':f.endsWith('.css')?'text/css':f.endsWith('.html')?'text/html':f.endsWith('.json')?'application/json':f.endsWith('.svg')?'image/svg+xml':'application/octet-stream';
-async function open(browser,{shell='phone',app=true,two=false,on=ON}){
+async function open(browser,{shell='phone',app=true,two=false}){
  const phone=shell==='phone';
  const ctx=await browser.newContext({viewport:phone?{width:412,height:915}:{width:1280,height:800},isMobile:phone,hasTouch:phone,serviceWorkers:'block'});
  await ctx.routeWebSocket('**/*',ws=>ws.close());
- await ctx.addInitScript(({shell,app,on,ID,MAC})=>{
+ await ctx.addInitScript(({shell,app,MAC})=>{
   if(window!==window.top)return;
   for(const[k,val]of Object.entries({'wos.shell':shell,'wos.coached':'true','wos.tour.v1':'true','wos.tour.done':'1','wos.welcome.v1':'done','wos.skin':'nebula','wos.desktop-view.v1':'classic'}))localStorage.setItem(k,val);
-  if(on)localStorage.setItem('wos.skin-tweaks.v1',JSON.stringify({version:1,preset:'none',off:{},mix:{[ID]:true}}));
   window.__scan={next:'wizard://connect?origin='+encodeURIComponent(MAC),started:0,switched:[]};
   if(!app)return;
   const parse=t=>{try{let s=t;const m=/^wizard:\/\/connect\?origin=([^&]+)$/.exec(s);if(m)s=decodeURIComponent(m[1]);const u=new URL(s);return u.protocol==='https:'&&!u.username&&(u.pathname==='/'||u.pathname==='/wizard-os-home/')&&!u.search&&!u.hash?u.origin:null;}catch(_){return null;}};
@@ -29,7 +26,7 @@ async function open(browser,{shell='phone',app=true,two=false,on=ON}){
    switchWizard:o=>{window.__scan.switched.push(o);return 'started';},
    scanWizardQr:()=>{window.__scan.started++;const t=window.__scan.next,o=t==null?null:parse(t);
     setTimeout(()=>window.dispatchEvent(new CustomEvent('wos-wizard-scan',{detail:t==null?{ok:false,why:'cancelled'}:o?{ok:true,origin:o}:{ok:false,why:'not-wizard'}})),50);return 'started';}};
- },{shell,app,on,ID,MAC});
+ },{shell,app,MAC});
  const errors=[],box={savedWizards:two?[{id:'remote-mac',name:'Studio Mac',url:MAC+'/'}]:[],launcher:{},migrations:{'launcher-seed-v1':'2026-11-01T00:00:00Z'}};
  await ctx.route('**/*',async r=>{
   const q=r.request(),u=new URL(q.url()),p=u.pathname;
@@ -49,7 +46,6 @@ async function open(browser,{shell='phone',app=true,two=false,on=ON}){
  await pg.goto(origin+prefix+(phone?'':'desktop.html'));
  await pg.waitForFunction(()=>window.WizWorkspaces);
  await pg.evaluate(()=>document.getElementById('wosWelcome')?.remove());
- if(on)await pg.waitForFunction(id=>(document.documentElement.dataset.tweaks||'').split(' ').includes(id),ID);
  await pg.waitForTimeout(1200);
  return {ctx,pg,errors,box};
 }
@@ -65,20 +61,6 @@ const tap=(pg,sel)=>pg.locator(sel).first().tap();
  const browser=await chromium.launch({headless:true});
  const report=[];
  try{
-  if(!ON){
-   // Switch off: one Wizard hides the switcher on Home and in AI Chats; two show the bare icon and its menu.
-   let {ctx,pg,errors}=await open(browser,{});
-   let c=await control(pg);report.push({step:'off-one-home',c});assert.equal(c.shown,false,'one Wizard: hidden on Home');await shot(pg,'off-one-home.png');
-   await toChats(pg);c=await control(pg);report.push({step:'off-one-chats',c});assert.equal(c.shown,false,'one Wizard: hidden in AI Chats');await shot(pg,'off-one-chats.png');
-   assert.deepEqual(errors,[]);await ctx.close();
-   ({ctx,pg,errors}=await open(browser,{two:true}));await toChats(pg);
-   c=await control(pg);report.push({step:'off-two-chats',c});assert.equal(c.shown,true);assert.equal(c.icon,true);assert.equal(c.name,'');
-   await tap(pg,'.wz-workspaces-control');await pg.waitForSelector('.wz-workspaces-panel');
-   report.push({step:'off-two-menu',menu:await pg.evaluate(()=>{const p=document.querySelector('.wz-workspaces-panel');return {sheet:p.classList.contains('is-sheet'),role:p.getAttribute('role'),rows:[...p.querySelectorAll('button')].map(b=>b.querySelector('b')?.textContent||b.textContent.trim())};})});
-   assert.equal(await pg.$('.wz-workspaces-panel.is-picker'),null,'switch off: the anchored menu, no bottom sheet');
-   await shot(pg,'off-two-menu.png');assert.deepEqual(errors,[]);await ctx.close();
-   console.log(JSON.stringify(report,null,1));console.log('qa-always-wizard-switcher (off): ok');return;
-  }
   // 1. One Wizard: name at the top left on Home and in AI Chats.
   let {ctx,pg,errors,box}=await open(browser,{});
   let c=await control(pg);report.push({step:'home',c:{...c,html:undefined}});
@@ -87,7 +69,7 @@ const tap=(pg,sel)=>pg.locator(sel).first().tap();
   await toChats(pg);c=await control(pg);report.push({step:'chats',c:{...c,html:undefined}});
   assert.equal(c.shown,true,'AI Chats shows the switcher with one Wizard');assert.equal(c.name,'Studio');assert.ok(c.x<=20&&c.y<=20,'top left in AI Chats');
   await shot(pg,'on-one-chats.png');
-  // Another app open (Settings): the switcher hides, as with the switch off.
+  // Another app open (Settings): the switcher hides.
   await pg.evaluate(()=>window.__wos.openApp(WizCore.apps('mobile').APPS.find(a=>a.id==='settings')));await pg.waitForTimeout(700);
   c=await control(pg);report.push({step:'other-app',shown:c.shown,hiddenAttr:await pg.evaluate(()=>document.querySelector('.wz-workspaces-control').hidden)});
   assert.equal(c.shown,false,'hidden while another app is open');
@@ -135,7 +117,7 @@ const tap=(pg,sel)=>pg.locator(sel).first().tap();
   await tap(pg,'[data-workspaces-pick-add]');await pg.waitForSelector('.wz-workspaces-panel.is-sheet input[name=url]');
   assert.equal(await pg.evaluate(()=>document.querySelector('.wz-workspaces-panel h2')?.textContent),'Add a Wizard');
   assert.deepEqual(errors,[],'page errors (browser)');await ctx.close();
-  // Desktop with the switch on: untouched (one Wizard, no switcher).
+  // Desktop: untouched (one Wizard, no switcher; the stock icon + menu with two).
   ({ctx,pg,errors}=await open(browser,{shell:'desktop',app:false}));
   c=await control(pg);report.push({step:'desktop',c:{shown:c?.shown,name:c?.name}});assert.ok(!c||!c.shown,'desktop: no switcher with one Wizard');
   assert.deepEqual(errors,[],'page errors (desktop)');await ctx.close();
