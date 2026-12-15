@@ -13,7 +13,7 @@
 // in the rail, the pane header and the onboarding), feedback (switch wizard/onboarding-feedback on, wizard-ux#2920: after
 // Messages a fourth step installs the Feedback app through the Store's path, shows it alone on the right, ticks once its
 // api/feedback lists an item, Sent it, next goes to Finish; the fresh case is the same flow with the switch off),
-// feedback-later (phone size, a box at the Messages step: typed done -> Feedback installing; Maybe later meanwhile ->
+// feedback-later (phone size, a box at the Messages step: typed done -> Feedback installing; Do this later meanwhile ->
 // Finish, and the finished install never takes over the screen).
 // rows / rows-phone (wizard-ux#2973): the checklist rows are buttons that go to their step (mouse, Tab+Enter, Space at phone
 // size), and the current or a done row opens its app again with no new chat line.
@@ -24,6 +24,10 @@ const { MODEL_OPTIONS } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://chat-onboarding.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'chat-onboarding-evidence');
+// The fake Feedback page reads its own backend the way the real one does (app-client.js fetch, under the browser
+// boundary a sandboxed window): "Load failed" on a fresh Mac (Miguel, 15 Dec 2026) was this read failing after the
+// window moved from the getting-ready page to the app without its services.
+const FB_PROBE = '<p id="fb-load">Loading\u2026</p><script src="/wizard-os-home/core/app-client.js"></script><script>fetch("api/feedback",{cache:"no-store"}).then(r=>r.json()).then(j=>{document.getElementById("fb-load").textContent="Loaded "+(j.items||[]).length},e=>{document.getElementById("fb-load").textContent="Error: "+e.message})</script>';
 const CASES = (process.env.QA_CASES || 'fresh,unseeded,existing,feedback,feedback-later,rows,rows-phone').split(',');
 // fresh: Let's start, Do this later on each step (Finish), the phone pane docked, typed done, the links reopen in the
 // one pane; unseeded: Just chat for now, Continue setup, typed skip/later/next (v2, Miguel's real-Mac test 11 Dec 2026).
@@ -89,10 +93,14 @@ async function runCase(browser, name) {
         if (!box.apps.some(a => a.id === 'feedback')) box.apps.push({ id: 'feedback', name: 'Feedback', source: 'apps.json', url: '/feedback/' });
         return r.fulfill({ json: { state: 'installed', selection: sel } });
       }
-      if (p === '/feedback/api/feedback') return r.fulfill({ json: { ok: true, source: 'local', signed_in: false, items: box.feedback } });
+      if (p === '/feedback/api/feedback') {
+        // a sandboxed window's own fetch (no shell channel) arrives with Origin: null; the real box answers no CORS
+        if (q.headers().origin === 'null') { box.nativeFeedbackRead = true; return r.fulfill({ status: 200, json: {} , headers: {} }).catch(() => {}); }
+        return r.fulfill({ json: { ok: true, source: 'local', signed_in: false, items: box.feedback } });
+      }
       if (p.startsWith('/importer/') || p.startsWith('/messenger/') || p.startsWith('/wizard-calendar/') || (p.startsWith('/feedback/') && box.apps.some(a => a.id === 'feedback'))) {
         const app = p.split('/')[1], title = app === 'messenger' ? 'Messages' : app === 'importer' ? 'Importer' : app === 'feedback' ? 'Feedback' : 'Calendar';
-        return r.fulfill({ contentType: 'text/html', body: `<!doctype html><title>${title}</title><body style="font:16px system-ui;background:#151225;color:#eee;padding:32px"><h1 id="app-${app}">${title}</h1><p>${app === 'importer' ? 'Bring over what ChatGPT, Claude, Claude Code or Hermes know about you.' : app === 'messenger' ? 'Connect WhatsApp, Telegram or Slack.' : app === 'feedback' ? 'Report a bug or ask for something new.' : 'Your week.'}</p></body>` });
+        return r.fulfill({ contentType: 'text/html', body: `<!doctype html><title>${title}</title><body style="font:16px system-ui;background:#151225;color:#eee;padding:32px"><h1 id="app-${app}">${title}</h1><p>${app === 'importer' ? 'Bring over what ChatGPT, Claude, Claude Code or Hermes know about you.' : app === 'messenger' ? 'Connect WhatsApp, Telegram or Slack.' : app === 'feedback' ? 'Report a bug or ask for something new.' : 'Your week.'}</p>${app === 'feedback' ? FB_PROBE : ''}</body>` });
       }
       if (method === 'POST' && p === '/wizard/hermes/api/sessions') { box.sessions.unshift(row(body?.id || 'wizard_new', 'New chat')); return r.fulfill({ json: { session: { id: body?.id } } }); }
       if (method === 'POST' && p === '/wizard/hermes/v1/runs') {
@@ -109,7 +117,15 @@ async function runCase(browser, name) {
       if (p === prefix || p.startsWith(prefix)) {
         const f = decodeURIComponent(p.slice(prefix.length) || 'index.html').replace(/(^|\/)$/, '$1index.html'), abs = path.resolve(web, f);
         if (!abs.startsWith(path.resolve(web) + path.sep)) return r.abort();
-        if (fs.existsSync(abs) && fs.statSync(abs).isFile()) return r.fulfill({ path: abs });
+        if (fs.existsSync(abs) && fs.statSync(abs).isFile()) {
+          // The feedback cases run as a fresh Mac does: browser owner boundary ON (wizard-os#133), the shell token only
+          // in a real top-level page load (packaging/entrypoint.sh), so every app window is an opaque sandbox.
+          if (fb && abs.endsWith('.html')) {
+            const top = q.isNavigationRequest() && q.frame() === q.frame().page().mainFrame();
+            return r.fulfill({ contentType: 'text/html', body: fs.readFileSync(abs, 'utf8').replace('<meta name="wizard-shell-token" content="off">', `<meta name="wizard-shell-token" content="${top ? 'a'.repeat(64) : ''}">`) });
+          }
+          return r.fulfill({ path: abs });
+        }
         return r.fulfill({ status: 404, body: 'No synthetic static asset' });
       }
       if (p === '/wizard/v1/bootstrap') return r.fulfill({ json: { bootstrap: 1, settings: { agent: { name: 'Merlin' }, owner: { name: 'Ana' } }, capabilities: {}, endpoints: { apps: '/wizard/v1/apps' } } });
@@ -176,13 +192,13 @@ async function runCase(browser, name) {
       const ta = page.locator('.ch-compose textarea').filter({ visible: true }).last(); await ta.click(); await ta.fill('done'); await ta.press('Enter');
       await until(v => v.state?.at === 'feedback', 'typed done goes to Feedback');
       await until(() => box.installs.length === 1, 'Feedback install started', 15000);
-      // Maybe later while it installs: on to Finish, and the install that finishes after never opens Feedback
-      await tap('Maybe later');
-      await until(v => v.state?.at === 'finish', 'Maybe later goes to Finish');
+      // Do this later while it installs: on to Finish, and the install that finishes after never opens Feedback
+      await tap('Do this later');
+      await until(v => v.state?.at === 'finish', 'Do this later goes to Finish');
       await until(() => box.apps.some(a => a.id === 'feedback'), 'the install finished', 20000);
       await nap(4000);
       const v = await view(); entry.final = v; await shot('10-later-while-installing');
-      assert.ok(!v.frames.some(f => f.app === 'feedback'), 'Feedback did not take over the screen after Maybe later');
+      assert.ok(!v.frames.some(f => f.app === 'feedback'), 'Feedback did not take over the screen after Do this later');
       assert.ok(v.log.some(l => l === 'open:cancelled:feedback'), 'the pending open was cancelled: ' + JSON.stringify(v.log));
       assert.deepEqual(v.buttons, ['Send me tips', 'No thanks']);
       return entry;
@@ -264,10 +280,11 @@ async function runCase(browser, name) {
       // 5 · Do this later on the last step goes to Finish; the pane closes, the chat gets its full width back
       await tap('Do this later');
       v = await until(v => v.state?.at === 'feedback', 'later on Messages goes to the Feedback step (on for every new setup, no switch)');
-      await tap('Maybe later');
+      await tap('Do this later');
       v = await until(v => v.state?.at === 'finish', 'later on the last step goes to Finish');
       const end = Date.now() + 15000; let p; while (Date.now() < end) { p = await pane(); if (!p.apps.length) break; await nap(400); }
       assert.deepEqual(p.apps, [], 'Finish closes the pane'); v = p.v;
+      if (Math.abs(v.chatX - fullWidth) > 4) { await shot('debug-width'); entry.dbgWidth = await page.evaluate(() => { const ta = [...document.querySelectorAll('.ch-compose textarea')].find(n => n.getClientRects().length); const row = ta?.closest('.ch-compose'); return { row: row?.getBoundingClientRect().toJSON(), kids: [...(row?.querySelectorAll('*') || [])].filter(n => n.getClientRects().length && n.getBoundingClientRect().width > 20).slice(0, 25).map(n => n.className + ':' + Math.round(n.getBoundingClientRect().x) + '+' + Math.round(n.getBoundingClientRect().width)), wins: [...document.querySelectorAll('.win')].map(w => w.dataset.win + ':' + Math.round(w.getBoundingClientRect().x) + '+' + Math.round(w.getBoundingClientRect().width)) }; }); }
       assert.ok(Math.abs(v.chatX - fullWidth) <= 4, `the chat has its full width back (${v.chatX} vs ${fullWidth})`);
       await shot('5-finish');
       v = await until(v => v.buttons.length === 2, 'Finish buttons', 10000);
@@ -337,15 +354,28 @@ async function runCase(browser, name) {
       await onePane('messenger', 'messages step');
       assert.ok(!box.apps.some(a => a.id === 'feedback'), 'Feedback is not installed before its step');
       await tap('Connected, next');
-      v = await until(v => v.state?.at === 'feedback', 'Connected, next on Messages goes to Feedback (not Finish)');
-      assert.equal(v.lastBot, 'Help shape Wizard. Feedback on the right sends anything broken or anything you wish it did straight to the team; tell us one thing you\u2019d change.');
-      assert.deepEqual(v.buttons, ['Sent it, next', 'Maybe later']);
+      // (the state flips before the thread repaints: wait for the line itself)
+      v = await until(v => v.state?.at === 'feedback' && /^Help shape Wizard/.test(v.lastBot || ''), 'Connected, next on Messages goes to Feedback (not Finish)');
+      assert.equal(v.lastBot, 'Help shape Wizard. Feedback on the right sends what\u2019s broken, or what you\u2019d like next, straight to the team. No sign-in needed.');
+      assert.deepEqual(v.buttons, ['Sent it, next', 'Do this later']);
       await until(() => box.installs.length === 1, 'the step installs Feedback through the Store path', 15000);
       assert.equal(box.installs[0].body?.repo, 'humanitylabs-org/wizardos-feedback');
       await nap(600); await shot('7-feedback-installing');
       v = await onePane('feedback', 'feedback step (getting ready, then the app)');
       const fbText = await page.frameLocator('iframe[data-own-app="feedback"]').locator('#app-feedback').innerText({ timeout: 30000 });
       assert.equal(fbText, 'Feedback', 'the Feedback app itself replaces the getting-ready page');
+      const fbLoad = await page.frameLocator('iframe[data-own-app="feedback"]').locator('#fb-load').filter({ hasText: /^(Loaded|Error)/ }).innerText({ timeout: 30000 });
+      assert.match(fbLoad, /^Loaded/, 'the Feedback page reads its own backend (no "Load failed"): ' + fbLoad);
+      // ...through the shell's boundary channel (the real Mac answers an opaque window's own fetch with a CORS failure)
+      const fbOwn = await page.evaluate(() => [...document.querySelectorAll('iframe[data-own-app]')].map(f => [f.dataset.ownApp, f.getAttribute('sandbox') !== null, !!window.WizBrowserBoundary?.owns?.(f), typeof f._appDetach]));
+      entry.fbOwn = fbOwn;
+      // pinned on the left like the other onboarding apps (Miguel, 15 Dec 2026: onboarding walks through the pinned apps)
+      const rail = () => page.evaluate(() => [...document.querySelectorAll('.aad-vtl [data-app].is-pinned')].filter(n => n.getClientRects().length).map(n => n.dataset.app));
+      let pins = []; for (let i = 0; i < 40 && !pins.includes('feedback'); i++) { await nap(500); pins = await rail(); }
+      entry.pins = pins;
+      assert.ok(['importer', 'messenger', 'feedback'].every(id => pins.includes(id)), 'Importer, Messages and Feedback pinned on the rail: ' + JSON.stringify(pins));
+      assert.ok(fbOwn.some(([id, sb, own]) => id === 'feedback' && (!sb || own)), 'the Feedback window has its app services (boundary channel) after getting ready: ' + JSON.stringify(fbOwn));
+      assert.ok(!box.nativeFeedbackRead, 'the Feedback page never fell back to its own sandboxed fetch');
       await nap(800); await shot('8-feedback');
       assert.deepEqual(v.check, ['importer:later', 'phone:later', 'messenger:todo', 'feedback:now']);
       assert.equal(box.installs.length, 1, 'installed once');

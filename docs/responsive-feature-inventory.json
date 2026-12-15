@@ -423,7 +423,7 @@
         "desktop"
       ],
       "classification": "shared",
-      "note": "Long-task celebration (setting, default on) and up to three once-per-box first-time tips after the chat onboarding"
+      "note": "Long-task done note (setting, default on); the first-time tips live in the chat onboarding's Finish line"
     },
     "core/incognito-chat.js": {
       "loadedBy": [

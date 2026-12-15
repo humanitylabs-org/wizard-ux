@@ -64,8 +64,11 @@
       case 'phone': return `${CHECK.phone[0]}. Scan the code on the right with your phone's camera to get the WizardOS app for Android or iPhone, then follow its three steps.`;
       case 'phone-ok': return 'Your phone is connected.';
       case 'messenger': return `${CHECK.messenger[0]}. Messages on the right puts the apps you already use, like WhatsApp, Telegram or Slack, in one inbox, so you always stay up to date.`;
-      case 'feedback': return `${CHECK.feedback[0]}. Feedback on the right sends anything broken or anything you wish it did straight to the team; tell us one thing you\u2019d change.`;
-      case 'finish': return 'You\u2019re all set. Ask me anything, or try \u201cRemind me tomorrow at 9 to call Mom.\u201d Want one short tip a day for the next five days?';
+      case 'feedback': return `${CHECK.feedback[0]}. Feedback on the right sends what\u2019s broken, or what you\u2019d like next, straight to the team. No sign-in needed.`;
+      // Finish carries the first-time tips (Miguel, 15 Dec 2026: one onboarding, not a second tips system after it;
+      // core/first-run-touches.js no longer shows its orb / app rail / Sent bubbles): where to talk, where the apps
+      // live, where running chats wait, then the daily tips question.
+      case 'finish': return `You\u2019re all set. Three things to know: tap the mic to talk to me; the apps we just set up are pinned on the left; and chats I\u2019m still working on wait in Sent. Ask me anything, or try \u201cRemind me tomorrow at 9 to call Mom.\u201d Want one short tip a day for the next five days?`;
       case 'later': return 'No problem. Tap Continue setup or say \u201cfinish setup\u201d anytime and I\u2019ll pick up where we left off.';
       case 'later-importer': return 'Sure, the Importer stays pinned on the left for later.';
       case 'later-phone': return 'Sure, you can put me on your phone later.';
@@ -82,7 +85,7 @@
     importer: [['next', 'Done, next step'], ['skip', 'I don\u2019t use another AI'], ['later', 'Do this later']],
     phone: [['next', 'My phone is connected'], ['later', 'Do this later']],
     messenger: [['next', 'Connected, next'], ['later', 'Do this later']],
-    feedback: [['next', 'Sent it, next'], ['later', 'Maybe later']],
+    feedback: [['next', 'Sent it, next'], ['later', 'Do this later']],
     finish: [['tips', 'Send me tips'], ['notips', 'No thanks']],
     nudge: [['resume', 'Finish setup'], ['notnow', 'Not now']],
     later: [['resume', 'Continue setup']],

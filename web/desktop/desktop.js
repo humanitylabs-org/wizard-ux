@@ -215,7 +215,14 @@
     }); boundManager.shown(wid,el);
   }
   /* The Importer once beside the first chat (wizard-ux issue 2656); desktop/desktop-importer.js. */
-  const BESIDE = window.WizCore.desktopParts.importer({ APP, C, closeWin: (...a) => closeWin(...a), desktopVars, focusWin: (...a) => focusWin(...a), LIVE, newWin: (...a) => newWin(...a), save, winEl: id => winEl(id), wsOf });
+  const BESIDE = window.WizCore.desktopParts.importer({ APP, C, closeWin: (...a) => closeWin(...a), desktopVars, focusWin: (...a) => focusWin(...a), LIVE, newWin: (...a) => newWin(...a), remount: id => remountWin(id), save, winEl: id => winEl(id), wsOf });
+  // A window built again in place (its frame, sandbox and app services anew), e.g. once an app it waited for is ready.
+  function remountWin(id) {
+    const w = W[id], el = winEl(id); if (!w || !el?.parentNode) return false;
+    el.querySelector('iframe')?._appDetach?.();
+    const host = el.parentNode, next = el.nextSibling, fresh = mountWin(w, host); host.insertBefore(fresh, next); el.remove(); render();
+    return true;
+  }
 
   /* ---------------- windows ---------------- */
   // App icons are sigils (core/sigils.js): one silhouette, one bite, one colour per app.
