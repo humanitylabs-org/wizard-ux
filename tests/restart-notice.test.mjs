@@ -167,3 +167,12 @@ test('switch on: every WizardOS update is told, and one that ended during a relo
   assert.match(r.text(), /Back after a restart \(WizardOS update/);
   assert.equal(store.has('wos.restart-notice.v1'), false);
 });
+
+test('switch off: "Back online" still never shows beside the WizardOS update banner', () => {
+  const h = setup({ on: false });
+  h.down(); h.advance(8100);
+  h.ctx.WosUpdates = { updating: true }; h.event('wos:os-update');
+  h.up();
+  assert.match(h.html(), /data-wxupd/);
+  assert.doesNotMatch(h.html(), /Back online/);
+});

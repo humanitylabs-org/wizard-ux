@@ -354,8 +354,9 @@
         parts.push(`<div class="wx-banner net ${kind}" role="status" title="${esc(full)}" data-wxnet="${kind}"><span class="wx-row"><span class="wx-spin" aria-hidden="true"></span><button type="button" class="wx-s" data-wxoffopen aria-label="${esc(short)}. Show connection checks">${esc(short)}</button>${offer ? '<span class="wx-actions"><button type="button" data-wxtroubleshoot aria-label="Open the Troubleshooter">Troubleshoot</button></span>' : ''}</span></div>`);
       }
     }
-    if (rnBack && !restarting && rnOn()) parts.push(`<div class="wx-banner net restored" role="status" data-wxnet="restored-restart"><span class="wx-row"><span class="wx-i" aria-hidden="true">✓</span><span class="wx-s">${esc(rnBack)}</span></span></div>`);
-    else if (net === 'restored' && !offHappy) parts.push(`<div class="wx-banner net restored" role="status" data-wxnet="restored"><span class="wx-i">✓</span><span class="wx-m">Back online</span></div>`);
+    // The old chain stays as it was: "Back online" never shows beside the WizardOS update banner or a down pill.
+    if (rnBack && !restarting && !updating && rnOn()) parts.push(`<div class="wx-banner net restored" role="status" data-wxnet="restored-restart"><span class="wx-row"><span class="wx-i" aria-hidden="true">✓</span><span class="wx-s">${esc(rnBack)}</span></span></div>`);
+    else if (!restarting && !updating && net === 'restored' && !offHappy) parts.push(`<div class="wx-banner net restored" role="status" data-wxnet="restored"><span class="wx-i">✓</span><span class="wx-m">Back online</span></div>`);
     const crit = criticals(), sig = crit.map(s => s.id).sort().join(',');
     if (crit.length && sig !== critHidden && !H.inboxOpen?.()) {
       const n = crit.length;
