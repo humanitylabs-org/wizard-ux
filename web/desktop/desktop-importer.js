@@ -28,7 +28,7 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.desktopParts = window.WizCore.desktopParts || {};
-window.WizCore.desktopParts.importer = function ({ APP, C, closeWin, desktopVars, focusWin, LIVE, newWin, save, winEl, wsOf }) {
+window.WizCore.desktopParts.importer = function ({ APP, C, closeWin, desktopVars, focusWin, LIVE, newWin, remount, save, winEl, wsOf }) {
   const ID = 'importer', MARKER = 'importer-beside-once', READY = 'core/app-getting-ready.html';
   const PREFS = '/wizard/v1/ui-preferences', SEED = PREFS + '/seed';
   // Chats the box makes by itself (agent-service: scheduler wizard_schedule_, onboarding wizard_tips_, app and agent
@@ -93,6 +93,11 @@ window.WizCore.desktopParts.importer = function ({ APP, C, closeWin, desktopVars
         if (page && !isReady(page) && await answers(page)) {
           const f = winEl(w.id)?.querySelector('iframe');
           delete w.url; save();
+          // The window is built again for the app's own page, not just pointed at it: its frame and app services were
+          // made for the getting-ready page (another path, and under the browser boundary its own sandbox channel), so a
+          // bare src swap left the app's own reads refused as outside its path, falling back to a sandboxed fetch the
+          // box can't answer ("Load failed" in Feedback's step on a fresh Mac, Miguel, 15 Dec 2026).
+          if (APP[id]?.url && remount?.(w.id)) { log('ready:' + id + ':remount'); return; }
           if (f) f.src = page;
           log('ready:' + id); return;
         }

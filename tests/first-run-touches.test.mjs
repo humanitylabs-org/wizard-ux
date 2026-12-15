@@ -15,18 +15,11 @@ function load() {
 const F = load();
 const MIN = 60e3;
 
-test('tips: none during or without the chat onboarding; one at a time in order; each once; Sent only while running', () => {
-  const all = () => true;
-  const f = over => ({ onboarding: 'over', seen: new Set(), visible: all, running: 0, ...over });
-  assert.equal(F.nextTip(f({ onboarding: 'on' })), null, 'never over the onboarding');
-  assert.equal(F.nextTip(f({ onboarding: 'none' })), null, 'a box set up before it: none');
-  assert.equal(F.nextTip(f()).id, 'orb');
-  assert.equal(F.nextTip(f({ seen: new Set(['tip-orb-v1']) })).id, 'rail');
-  assert.equal(F.nextTip(f({ seen: new Set(['tip-orb-v1', 'tip-rail-v1']) })), null, 'Sent waits for a running chat');
-  assert.equal(F.nextTip(f({ seen: new Set(['tip-orb-v1', 'tip-rail-v1']), running: 2 })).id, 'sent');
-  assert.equal(F.nextTip(f({ visible: t => t.id !== 'orb' })).id, 'rail', 'an orb not on screen is skipped for now');
-  assert.ok(F.TIPS.length <= 3);
-  for (const t of F.TIPS) assert.match(t.marker, /^[a-z0-9][a-z0-9._-]{0,79}$/, 'a valid ui-preferences migrations marker');
+test('the first-time tips are folded into the chat onboarding\'s Finish (Miguel, 15 Dec 2026): no second tips system', () => {
+  assert.equal(F.nextTip, undefined); assert.equal(F.TIPS, undefined);
+  assert.ok(!/wfr-tip|tip-orb-v1|ui-preferences\/seed/.test(SRC), 'nothing here floats a tip or claims a tip marker');
+  const CO = readFileSync(new URL('../web/core/chat-onboarding.js', import.meta.url), 'utf8');
+  assert.match(CO, /tap the mic to talk to me; the apps we just set up are pinned on the left; and chats I\\u2019m still working on wait in Sent/);
 });
 
 test('done note (ux#2866): the chat title and "is done", long titles cut, no minutes', () => {
@@ -60,24 +53,4 @@ test('done note: Settings calls it "Long-task done note", on by default, a devic
   const h = html();
   assert.match(h, /<b>Long-task done note<\/b>/); assert.ok(!/once an hour|Celebrate/.test(h));
   assert.match(h, /aria-checked="true"/, 'on by default, a device setting');
-});
-
-test('tips are on for everyone with no switch (onboarding never ships behind one, wizard-os#1656)', async () => {
-  const boot = tweaks => {
-    const ticks = [], fetched = [], added = [];
-    const window = { addEventListener() {}, WizCore: { sentRunning: () => 1 }, WosChatOnboarding: { loaded: true, state: { at: 'done' } } };
-    const node = { getClientRects: () => [1], getBoundingClientRect: () => ({ width: 40, height: 40, top: 100, bottom: 140, left: 100, right: 140 }), isConnected: true };
-    const el = () => ({ dataset: {}, style: {}, setAttribute() {}, querySelector: () => ({}), remove() {}, offsetWidth: 80, offsetHeight: 30 });
-    const document = { readyState: 'complete', querySelector: q => (q === '.aad-orbbtn' ? node : null), createElement: el,
-      body: { appendChild: n => added.push(n) }, documentElement: { dataset: { tweaks } } };
-    const fetch = async (u, o) => { fetched.push(u); return { ok: true, json: async () => (o?.method === 'POST' ? { seeded: true } : { migrations: {} }) }; };
-    vm.runInNewContext(SRC, { window, document, fetch, innerWidth: 400, innerHeight: 800, addEventListener() {}, setTimeout: f => f(), setInterval: f => ticks.push(f),
-      localStorage: { getItem: () => null, setItem() {} }, location: { search: '' } });
-    return { tick: async () => { for (let i = 0; i < 3; i++) { ticks[0](); await new Promise(r => setImmediate(r)); } }, fetched, added };
-  };
-  const on = boot(''); await on.tick();
-  assert.ok(on.fetched.includes('/wizard/v1/ui-preferences/seed'), 'on: the orb tip is claimed');
-  assert.equal(on.added.length, 1, 'on: the orb tip shows');
-  assert.equal(on.added[0].dataset.tip, 'orb');
-  assert.equal(F.TIPS_ID, 'wizard/first-time-tips');
 });

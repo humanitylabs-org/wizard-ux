@@ -9,6 +9,9 @@ test('the Importer is a default pin in the Apps column (it left onboarding), whe
   const parts = await import('../web/layouts/ai-apps/parts.js');
   assert.deepEqual(parts.pinsFrom(null, ['importer', 'wizard-calendar']), ['wizard-calendar', 'importer']);
   assert.deepEqual(parts.pinsFrom(null, ['wizard-calendar']), ['wizard-calendar']);
+  // Feedback, the onboarding's fourth app, is pinned like the others once its step installs it (Miguel, 15 Dec 2026)
+  assert.deepEqual(parts.pinsFrom(null, ['importer', 'feedback', 'messenger']), ['messenger', 'importer', 'feedback']);
+  assert.deepEqual(parts.seedPins(['files'], ['messenger', 'calendar', 'importer'], ['files', 'feedback']), { pins: ['files', 'feedback'], seeded: ['messenger', 'calendar', 'importer', 'feedback'] });
 });
 
 // once() no longer runs by itself (the chat onboarding opens the Importer in its step 2, tests/qa-chat-onboarding.cjs); its placement rules stay tested here.

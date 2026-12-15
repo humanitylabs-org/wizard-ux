@@ -90,15 +90,15 @@ test('Feedback step (wizard-ux#2920): on for every new setup (no switch), after 
   r = reduce(st, { tap: ['messenger', 'next'] }, T + 4); let f = r.state;
   assert.equal(r.open, 'feedback'); assert.equal(f.at, 'feedback'); assert.equal(prompt(f), 'feedback');
   assert.deepEqual(keys(f).slice(-2), ['me:messenger.next', 'bot:feedback']);
-  assert.equal(lineText('feedback', {}), 'Help shape Wizard. Feedback on the right sends anything broken or anything you wish it did straight to the team; tell us one thing you\u2019d change.');
+  assert.equal(lineText('feedback', {}), 'Help shape Wizard. Feedback on the right sends what\u2019s broken, or what you\u2019d like next, straight to the team. No sign-in needed.');
   assert.match(lineText('welcome', { host: 'mac', count: 4 }), /four quick steps/);
-  assert.equal(win.WosChatOnboarding.BUTTONS.feedback.map(b => b[1]).join('|'), 'Sent it, next|Maybe later');
+  assert.equal(win.WosChatOnboarding.BUTTONS.feedback.map(b => b[1]).join('|'), 'Sent it, next|Do this later');
   // a tap never ticks; a real item in Feedback's api/feedback does
   const tapped = reduce(f, { tap: ['feedback', 'next'] }, T + 5).state;
   assert.equal(tapped.at, 'finish'); assert.equal(tapped.steps.feedback, undefined);
   const ticked = reduce(f, { type: 'facts', facts: { feedback: true } }, T + 5).state;
   assert.equal(ticked.steps.feedback, 'done'); assert.equal(ticked.at, 'feedback', 'ticked, the owner still taps on');
-  // Maybe later: its later line, on to Finish, still open for the nudge
+  // Do this later (the same words as every step): its later line, on to Finish, still open for the nudge
   r = reduce(f, { tap: ['feedback', 'later'] }, T + 5);
   assert.equal(r.state.at, 'finish'); assert.deepEqual(keys(r.state).slice(-3), ['me:feedback.later', 'bot:later-feedback', 'bot:finish']);
   assert.equal(lineText('later-feedback', {}), 'Sure, Feedback stays pinned on the left for later.');

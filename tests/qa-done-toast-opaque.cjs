@@ -65,7 +65,7 @@ async function boot(browser, skin) {
 // Show one panel over the visible chat list and compare its inside with and without the list behind it.
 async function compare(page, skin, name, show) {
   await page.evaluate(show);
-  const sel = { toast: '.wfr-cele', tip: '.wfr-tip', banner: '.pb-banner' }[name];
+  const sel = { toast: '.wfr-cele', banner: '.pb-banner' }[name];
   const panel = page.locator(sel).first(); await panel.waitFor({ state: 'visible' });
   // Park the panel over the middle of the chat rows so list text is right behind it (position only, never its fill).
   await panel.evaluate(e => { e.style.top = '300px'; e.style.left = '50%'; e.style.right = 'auto'; e.style.bottom = 'auto'; e.style.willChange = 'transform'; });
@@ -95,7 +95,6 @@ async function compare(page, skin, name, show) {
         await page.getByText('AI Chats', { exact: true }).filter({ visible: true }).first().tap();
         await page.waitForFunction(ON_SCREEN_ROWS, null, { timeout: 15000 });
         results.push(await compare(page, skin, 'toast', () => window.WosFirstRun._noteDone('qa-p0', 'Philosophy of mind reading list')));
-        results.push(await compare(page, skin, 'tip', () => { const t = document.createElement('div'); t.className = 'wfr-tip'; t.innerHTML = '<span>Tap a chat to keep talking. Long-press for more.</span><button class="wfr-ok">Got it</button>'; document.body.appendChild(t); }));
         results.push(await compare(page, skin, 'banner', () => { const t = document.createElement('div'); t.className = 'pb-banner'; t.innerHTML = '<button class="pb-open">Wizard on your phone · get the app</button><button class="pb-x">×</button>'; document.body.appendChild(t); }));
       } finally { await context.close(); }
     }

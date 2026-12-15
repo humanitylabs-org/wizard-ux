@@ -175,7 +175,8 @@ export function gridSlot(row, col) {
 /* ---------- round 15 (Miguel, 3 Nov 2026: Arc-style desktop): pinned apps and auto-tidy ---------- */
 /** The pinned row's first pins (only the ones installed), in this order; afterwards the owner's own order. */
 // The Importer is pinned from the start (Miguel, 9 Dec 2026): it left onboarding, so the rail is its way in.
-export const DEFAULT_PINS = Object.freeze(['music', 'mail', 'messenger', 'calendar', 'importer', 'money']);
+// Feedback too (Miguel, 15 Dec 2026): onboarding walks you through exactly the apps that are pinned.
+export const DEFAULT_PINS = Object.freeze(['music', 'mail', 'messenger', 'calendar', 'importer', 'feedback', 'money']);
 /** The pins to show: the owner's stored list (kept order, unknown or uninstalled ids dropped, no repeats), else the
  * defaults that are installed. `waiting`: apps the box still lists but that have no page right now (reinstalling,
  * updating, or reported stopped for a moment: James walkthrough, 9 Dec 2026, Messenger dropped out of the rail and
@@ -189,7 +190,8 @@ export function pinsFrom(stored, installed, waiting = []) {
 /** Apps every new Wizard pins as they arrive (James walkthrough, 9 Dec 2026: Messenger and Calendar pinned on a fresh
  * Mac, also when they install after the owner already changed the row). Each is added once, the first time it is
  * installed here; unpinned after that, it stays unpinned (`seeded` remembers it). Returns null when nothing changes. */
-export const SEED_PINS = Object.freeze(['messenger', 'calendar', 'importer']);
+// Feedback joins once it is installed (the onboarding's Feedback step installs it), like the other onboarding apps.
+export const SEED_PINS = Object.freeze(['messenger', 'calendar', 'importer', 'feedback']);
 export function seedPins(stored, seeded, installed) {
   const have = new Set(installed || []), done = new Set(Array.isArray(seeded) ? seeded : []);
   const fresh = SEED_PINS.map(n => have.has(n) ? n : have.has('wizard-' + n) ? 'wizard-' + n : '').filter(id => id && !done.has(id));

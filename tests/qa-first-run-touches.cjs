@@ -1,8 +1,7 @@
 'use strict';
 // First-run touches (core/first-run-touches.js, Sent's running badge in core/chats-sent.js), team feedback 11 Dec 2026,
-// both on for everyone with no switch (first-time tips: wizard-os#1656; Sent's running count: wizard-os#1663, DECISIONS
-// #119): on the real desktop shell after the chat onboarding is over: the tips one at a time (orb, app rail, Sent once a chat
-// runs), each written once to ui-preferences; the Sent badge counting running chats live and hiding at 0; a run seen
+// on for everyone with no switch (Sent's running count: wizard-os#1663, DECISIONS #119): on the real desktop shell after
+// the chat onboarding is over: no floating first-time tip (folded into the onboarding's Finish, 15 Dec 2026); the Sent badge counting running chats live and hiding at 0; a run seen
 // going for 3+ minutes ending with the done note (Playwright's clock moves time on); no hourly limit.
 // Usage: QA_PLAYWRIGHT=<module> QA_CHROMIUM=/usr/bin/chromium [QA_OUT=dir] node tests/qa-first-run-touches.cjs
 // (The phone pane check this fixture started from: tests/qa-phone-pane.cjs.)
@@ -98,34 +97,15 @@ async function run(browser, mode = 'one') {
     const shot = async n => { const f = path.join(out, (mode === 'two' ? 'two-' : '') + n + '.png'); await page.screenshot({ path: f }); entry.shots.push(f); };
     const tipNow = () => page.evaluate(() => document.querySelector('.wfr-tip')?.dataset.tip || '');
     const wait = async (fn, what, ms = 30000) => { const end = Date.now() + ms; while (Date.now() < end) { const v = await fn(); if (v) return v; await page.clock.runFor(1000); await nap(150); } await shot('fail-' + what.replace(/\W+/g, '-')); throw new Error('timed out: ' + what); };
-    if (mode === 'two') {
-      // Two windows of one box load together (two devices, or a stale one): each tip shows in one of them only.
-      const page2 = await context.newPage();
-      await Promise.all([page.goto(origin + prefix), page2.goto(origin + prefix)]);
-      for (const p of [page, page2]) await p.waitForFunction(() => !!window.__wux, null, { timeout: 30000 });
-      const tips = () => Promise.all([page, page2].map(p => p.evaluate(() => document.querySelector('.wfr-tip')?.dataset.tip || '')));
-      await wait(async () => box.seeds.includes('tip-orb-v1') && (await tips()).includes('orb'), 'orb tip in one window');
-      await page.clock.runFor(8000); await nap(300);
-      const t = await tips();
-      assert.equal(t.filter(x => x === 'orb').length, 1, 'the orb tip in exactly one window: ' + t);
-      assert.equal(box.seeds.filter(x => x === 'tip-orb-v1').length, 1, 'claimed once');
-      assert.equal(new Set(t.filter(Boolean)).size, t.filter(Boolean).length, 'never the same tip twice');
-      entry.two = t; return entry;
-    }
     await page.goto(origin + prefix);
     await page.waitForFunction(() => !!window.__wux && document.documentElement.dataset.shell === 'desktop', null, { timeout: 30000 });
     const badge = () => page.evaluate(() => document.querySelector('[data-pbadge="sent"]')?.textContent || '');
     // 1. Sent's badge: one chat running
     assert.equal(await wait(badge, 'Sent badge 1'), '1');
-    // 2. tips, in order, one at a time
-    assert.equal(await wait(tipNow, 'first tip'), 'orb'); await nap(300); await shot('1-tip-orb');
-    assert.equal(await page.locator('.wfr-tip').count(), 1, 'one at a time');
-    await page.locator('.wfr-tip .wfr-ok').click();
-    assert.equal(await wait(tipNow, 'second tip'), 'rail'); await nap(300); await shot('2-tip-rail');
-    await page.locator('.wfr-tip .wfr-ok').click();
-    assert.equal(await wait(tipNow, 'third tip'), 'sent'); await nap(300); await shot('3-tip-sent-badge');
-    await page.locator('.wfr-tip .wfr-ok').click();
-    assert.deepEqual(box.seeds, ['tip-orb-v1', 'tip-rail-v1', 'tip-sent-v1'], 'each tip written once, box-wide');
+    // 2. no tip bubbles after onboarding: their words are in the chat onboarding's Finish (Miguel, 15 Dec 2026)
+    await page.clock.runFor(12000); await nap(500);
+    assert.equal(await tipNow(), '', 'no floating tip after the onboarding'); await shot('1-no-tips');
+    assert.deepEqual(box.seeds.filter(m => /^tip-/.test(m)), [], 'no tip marker claimed');
     // 3. two more chats start and run 4 minutes: badge 3. One is interrupted (no note: only completed work), then one
     // completes (the note), then the first: back to 0
     box.sessions.push(row('wizard_r2_bbbbbbbbbbbb', 'Sort my receipts', { status: 'running', wizard_run_id: 'r2', wizard_last_run_status: 'running', updated_at: iso(now) }));
@@ -156,7 +136,7 @@ async function run(browser, mode = 'one') {
 (async () => {
   const browser = await chromium.launch({ ...(process.env.QA_CHROMIUM ? { executablePath: process.env.QA_CHROMIUM } : {}) });
   let code = 0;
-  for (const mode of ['one', 'two']) {
+  for (const mode of ['one']) {
     try { const e = await run(browser, mode); console.log('PASS', mode, JSON.stringify(e)); } catch (e) { code = 1; console.log('FAIL', mode, e.message.slice(0, 1500)); }
   }
   await browser.close(); process.exit(code);
