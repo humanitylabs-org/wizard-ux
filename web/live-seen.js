@@ -78,7 +78,9 @@ window.WizCore.liveParts.seen = function ({  }) {
     const items = Array.isArray(v.items) ? v.items.filter(i => i && typeof i === 'object' && (i.state ?? 'needs_you') === 'needs_you' && /^[a-z0-9][a-z0-9-]{0,39}$/.test(String(i.id || ''))).slice(0, 8)
       .map(i => ({ id: i.id, title: String(i.title || '').replace(/\s+/g, ' ').trim().slice(0, 40), ...(i.ask ? { ask: String(i.ask).replace(/\s+/g, ' ').trim().slice(0, 280) } : {}) })) : [];
     // wizard-ux issue 2377: the producer's stamp on an automatic transcription result (Smart inbox brings it to Inbox).
-    return { state: v.state, ask, subject: String(v.subject || '').replace(/\s+/g, ' ').trim().slice(0, 40), ...(items.length ? { items } : {}), ...(v.origin === 'transcription' ? { origin: 'transcription' } : {}) };
+    return { state: v.state, ask, subject: String(v.subject || '').replace(/\s+/g, ' ').trim().slice(0, 40), ...(items.length ? { items } : {}), ...(v.origin === 'transcription' ? { origin: 'transcription' } : {}),
+      // wizard-agent-service issue 962: the agent marked a done / fyi reply as the answer to his own question.
+      ...(v.answer === true && (v.state === 'done' || v.state === 'fyi') ? { answer: true } : {}) };
   }
   function followUpOf(v) {
     if (!v || typeof v !== 'object' || v.active !== true || !Number.isSafeInteger(v.count) || v.count < 1) return null;

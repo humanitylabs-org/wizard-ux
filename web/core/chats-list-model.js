@@ -278,6 +278,12 @@ function inboxWants(s, { needs = () => false, unread = () => false, quiet = () =
  * decides. */
 const SMART_INBOX = 'wizard/smart-inbox';
 const smartInboxOn = tweaks => String(tweaks || '').split(' ').includes(SMART_INBOX);
+/* Answers in Inbox (humanitylabs-org/wizard-agent-service#962, switch wizard/answers-in-inbox, off by default; with Smart
+ * inbox on): the agent marks the answer to a question he asked himself ("answer": true on a done / fyi status line,
+ * attention.answer on the row), so it is Inbox however his words were routed or worded. */
+const ANSWERS_INBOX = 'wizard/answers-in-inbox';
+const answersInboxOn = tweaks => String(tweaks || '').split(' ').includes(ANSWERS_INBOX);
+const askedAnswer = s => s?.attention?.answer === true && readableReply(s);
 // His words asked for an answer: his correction says so, else the box's reply rules (a wants-reply phrase, a short
 // question; never a no-reply phrase), a voice reply with no words yet, a question mark or an ask-to-be-told phrase.
 const ASK_WORDS = /\b(?:answer me|tell me|let me know|get back to me|ping me|update me|keep me posted|what do you think)\b/i;
@@ -460,7 +466,7 @@ const progressNote = s => s?.attention?.state === 'fyi' && replyForm(s.attention
 const otherAgentRow = s => typeof s?.agent === 'string' && !!s.agent && s.agent !== 'hermes';
 const transcriptionRow = s => s?.origin === TRANSCRIPTION || s?.attention?.origin === TRANSCRIPTION || String(s?.attention?.subject || '').trim() === 'Meetings';
 const wantedResult = s => otherAgentRow(s) || transcriptionRow(s);
-function smartPlace(s, rows, { needs, working, pinned = () => false, vote = () => '', learned = () => '', kept = () => '' }) {
+function smartPlace(s, rows, { needs, working, pinned = () => false, vote = () => '', learned = () => '', kept = () => '', answers = false }) {
   if (inboxFailed(s) || ['waiting_for_approval', 'unknown'].includes(s?.status)) return 'inbox';
   if (working(s) && !helperAsk(s, needs)) return 'sent';
   const voted = vote(s); if (voted === 'inbox' || voted === 'sent') return voted;
@@ -475,6 +481,9 @@ function smartPlace(s, rows, { needs, working, pinned = () => false, vote = () =
   // Issue 1977: a check ask waits on his judgment: Inbox (green, not amber; still in catch me up).
   if (s?.attention?.state === 'check' && !silentReply(s)) return 'inbox';
   if (last?.state === 'failed') return 'inbox';
+  // wizard-agent-service issue 962: the answer to his own question (the agent marked it) is Inbox, before the learning
+  // and the guesses from his words; his own vote on this thread (kept, above) still wins.
+  if (answers === true && askedAnswer(s)) return 'inbox';
   // Issue 2377: a result he wants (a routed agent's reply, a transcription result) is Inbox, whether or not a Sent row
   // names its thread. Before the learning, so votes on other threads never move it out.
   if (readableReply(s) && wantedResult(s)) return 'inbox';
@@ -493,8 +502,8 @@ function smartPlace(s, rows, { needs, working, pinned = () => false, vote = () =
   // a new tab", issue 1977) stays Inbox, and so does what he asked or requested (sentAsked, above).
   return progressNote(s) ? 'sent' : 'inbox';
 }
-function placeOf(s, rows, { needs = () => false, working = () => false, smart = false, pinned = () => false, vote = () => '', learned = () => '', kept = () => '' } = {}) {
-  if (smart) return smartPlace(s, rows, { needs, working, pinned, vote, learned, kept });
+function placeOf(s, rows, { needs = () => false, working = () => false, smart = false, pinned = () => false, vote = () => '', learned = () => '', kept = () => '', answers = false } = {}) {
+  if (smart) return smartPlace(s, rows, { needs, working, pinned, vote, learned, kept, answers });
   return 'inbox'; // issue 1962: no triage with Smart inbox off
 }
 /** Sent rows by the thread they ran in: Map thread id → rows. Pure. */
@@ -586,7 +595,7 @@ function activityGroups(groups, { needs, unread, at: at0 }, { order = 'newest', 
   // Inbox or Sent (issue 1829): a thread placeOf puts in Sent is not in Inbox (a run he started is in Sent › Working).
   // place = { sent: sentIndex(Sent rows), quiet(s), held(s) }, from the shell; without it no thread has a Sent row.
   const workIds = new Set((groups.working || []).map(s => s?.id));
-  const placeFacts = { needs, quiet: s => !!(place?.quiet || inbox?.quiet)?.(s), working: s => workIds.has(s?.id), smart: !!place?.smart, pinned: s => !!place?.pinned?.(s), vote: s => place?.vote?.(s) || '', learned: (s, last) => place?.learned?.(s, last) || '', kept: s => place?.kept?.(s) || '' }; // smart: issue 1883; pinned: 1927; vote: 2182; learned: 2340; kept: 2377
+  const placeFacts = { needs, quiet: s => !!(place?.quiet || inbox?.quiet)?.(s), working: s => workIds.has(s?.id), smart: !!place?.smart, answers: place?.answers === true, pinned: s => !!place?.pinned?.(s), vote: s => place?.vote?.(s) || '', learned: (s, last) => place?.learned?.(s, last) || '', kept: s => place?.kept?.(s) || '' }; // smart: issue 1883; pinned: 1927; vote: 2182; learned: 2340; kept: 2377
   const inInbox = s => placeOf(s, place?.sent?.get?.(s.id), placeFacts) === 'inbox';
   const held = s => !!place?.held?.(s);
   // Working on top, then Inbox (issue 1810): a running thread placeOf keeps out of Sent (no Sent row names it: one the
@@ -661,5 +670,5 @@ const unreadThreads = (rows, isNew, notes) => new Set((rows || []).filter(s => i
 const unreadCount = rows => new Set((rows || []).filter(r => r.unread).map(r => r.id)).size;
 root.WizChatsListModel = Object.freeze({ STATES, stateOf, stateGroups, WORKING_SORTS, workingOrderOf, workingAt, workingSort, READY_SORTS, sortOf, PRIORITY_TIP, rankOf, readySort, executionStatus, isListWorking, isRunWorking, followUpWorking,
   readyGroups, NOTES_PROJECT, NO_PROJECT, projectOf, titleInProject, projectGroups, GROUP_MODES, groupMode, readyFlat,
-  readyStep, visibleIds, inboxWants, inboxReplied, placeOf, wantedResult, progressNote, replyForm, learnWords, learnKind, sameKind, learnedPlace, SMART_INBOX, smartInboxOn, sentAsked, sentRequested, sentIndex, sentShown, sentKey, sentThreads, sentRest, stayAt, ACTIVITY_SORTS, activitySortOf, activityMark, activitySort, activityGroups, activityList, unreadCount, unreadThreads, compareTime, deferred, sessionRow, sessionList, sessionRank, orderSessions, notificationRow, sortNotes, mixedRows, subjectGroups, priorityGroups });
+  readyStep, visibleIds, inboxWants, inboxReplied, placeOf, wantedResult, progressNote, replyForm, learnWords, learnKind, sameKind, learnedPlace, SMART_INBOX, smartInboxOn, ANSWERS_INBOX, answersInboxOn, sentAsked, sentRequested, sentIndex, sentShown, sentKey, sentThreads, sentRest, stayAt, ACTIVITY_SORTS, activitySortOf, activityMark, activitySort, activityGroups, activityList, unreadCount, unreadThreads, compareTime, deferred, sessionRow, sessionList, sessionRank, orderSessions, notificationRow, sortNotes, mixedRows, subjectGroups, priorityGroups });
 })(globalThis);

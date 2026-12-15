@@ -132,7 +132,7 @@ window.WizCore.attentionVotes = (() => {
       if (!p?.smart) return 'inbox';
       if (W.inboxIds?.()?.has(s.id)) return 'inbox';
       // Archived or snoozed threads are in no tab: the rule itself says where it would be.
-      if ((s.archived || s.deferred) && M?.placeOf) return M.placeOf(s, p.sent?.get?.(s.id), { needs: x => x?.attention?.state === 'needs_you', smart: true, pinned: p.pinned, vote: p.vote, learned: p.learned, kept: p.kept }) === 'inbox' ? 'inbox' : 'sent';
+      if ((s.archived || s.deferred) && M?.placeOf) return M.placeOf(s, p.sent?.get?.(s.id), { needs: x => x?.attention?.state === 'needs_you', smart: true, answers: p.answers === true, pinned: p.pinned, vote: p.vote, learned: p.learned, kept: p.kept }) === 'inbox' ? 'inbox' : 'sent';
       return 'sent';
     } catch (_) { return 'inbox'; }
   }
