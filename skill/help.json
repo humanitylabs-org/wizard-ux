@@ -464,10 +464,6 @@
     "wizard/apprail-follows-split": {
       "help": "Apps in split.",
       "where": "Settings › Appearance › Desktop"
-    },
-    "wizard/restart-notice": {
-      "help": "Restart reasons.",
-      "where": "Settings › Try new features › Clear restarts"
     }
   },
   "screenOrder": [
@@ -660,6 +656,7 @@
   },
   "retired": {
     "Wizard switcher always at top left": "on for all.",
+    "Clear restarts": "on for all.",
     "Feedback step in the first chat": "on for all.",
     "First-time tips": "on for all.",
     "Reply link card at the top": "on for all.",

@@ -180,7 +180,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Alerts look like alerts**: Labels alerts.
 - **Answers to your questions in Inbox**: Once, with the verdict.
 - **Best for lines in the model menu**: Advice.
-- **Clear restarts**: Restart reasons.
 - **Devices page in Settings**: Paired phones.
 - **Ignored offers stop asking**: Ignored offers lapse.
 - **Menu hint on the Messages tile**: Tile ▾.
@@ -207,6 +206,7 @@ Switches that are ordinary settings or views, not tester switches:
 
 No longer switches (owners and old chats may still name them):
 - **Wizard switcher always at top left**: on for all.
+- **Clear restarts**: on for all.
 - **Feedback step in the first chat**: on for all.
 - **First-time tips**: on for all.
 - **Reply link card at the top**: on for all.
