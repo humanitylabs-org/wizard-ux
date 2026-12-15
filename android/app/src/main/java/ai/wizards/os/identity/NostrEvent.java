@@ -82,8 +82,39 @@ public final class NostrEvent {
                 return "Unfamiliar request";
             case 30117: return "Publish " + name(e) + " as your skin";
             case 30617: return "Publish " + name(e) + " as your app";
+            case 27235: {
+                String airlock = airlockSentence(e);
+                return airlock.isEmpty() ? "Unfamiliar request" : airlock;
+            }
             default: return "Unfamiliar request";
         }
+    }
+    /** Airlock's owner approval (wizard-airlock#4): one exact release or request approval, checked by Airlock and never
+     *  published. Only an event shaped exactly like that gets a sentence; anything else stays Unfamiliar. */
+    private static String airlockSentence(JSONObject e) throws JSONException {
+        JSONArray tags = e.getJSONArray("tags");
+        if (tags.length() != 1) return "";
+        JSONArray t = tags.getJSONArray(0);
+        if (t.length() != 2 || !"t".equals(t.optString(0)) || !"wizard-airlock".equals(t.optString(1))) return "";
+        JSONObject c;
+        try { c = new JSONObject(e.getString("content")); } catch (JSONException bad) { return ""; }
+        String action = c.optString("action");
+        boolean release = "release".equals(action), approve = "approve-request".equals(action);
+        if (!"airlock".equals(c.optString("app")) || !(release || approve)) return "";
+        if (!c.optString("id").matches((release ? "tr" : "rq") + "_[0-9a-f]{12}") || !c.optString("nonce").matches("[0-9a-f]{32,64}")) return "";
+        java.util.Iterator<String> keys = c.keys();
+        while (keys.hasNext()) {
+            String k = keys.next();
+            boolean known = k.equals("app") || k.equals("action") || k.equals("what") || k.equals("title") || k.equals("id") || k.equals("nonce")
+                    || (release && (k.equals("checklist_hash") || k.equals("audio"))) || (approve && k.equals("text_hash"));
+            if (!known) return "";
+        }
+        String title = c.optString("title").replaceAll("[\\p{Cc}\\p{Cf}]", " ").trim();
+        if (title.isEmpty()) title = "Untitled";
+        else if (title.length() > 120) title = title.substring(0, 120) + "…";
+        if (approve) return "Send “" + title + "” to an agent";
+        int audio = Math.max(0, c.optInt("audio", 0));
+        return "Release redacted copy: “" + title + "”" + (audio == 0 ? "" : " with " + audio + (audio == 1 ? " recording" : " recordings"));
     }
     private static final String KEY = "[0-9a-f]{64}";
     /** A friendly label hides the raw event, so every tag must be one the label describes (partial matches stay Unfamiliar). */
