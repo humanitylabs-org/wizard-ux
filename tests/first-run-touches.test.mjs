@@ -15,11 +15,21 @@ function load() {
 const F = load();
 const MIN = 60e3;
 
-test('the first-time tips are folded into the chat onboarding\'s Finish (Miguel, 15 Dec 2026): no second tips system', () => {
+test('the first-time tips are folded into the chat onboarding\'s Finish (Miguel, 15 Dec 2026): no second tips system', async () => {
   assert.equal(F.nextTip, undefined); assert.equal(F.TIPS, undefined);
-  assert.ok(!/wfr-tip|tip-orb-v1|ui-preferences\/seed/.test(SRC), 'nothing here floats a tip or claims a tip marker');
-  const CO = readFileSync(new URL('../web/core/chat-onboarding.js', import.meta.url), 'utf8');
-  assert.match(CO, /tap the mic to talk to me; the apps we just set up are pinned on the left; and chats I\\u2019m still working on wait in Sent/);
+  // run it after a finished onboarding, with the orb on screen and a chat running: nothing floats, nothing is claimed
+  const ticks = [], fetched = [], added = [];
+  const node = { getClientRects: () => [1], getBoundingClientRect: () => ({ width: 40, height: 40, top: 100, bottom: 140, left: 100, right: 140 }), isConnected: true };
+  const window = { addEventListener() {}, WizCore: { sentRunning: () => 1 }, WosChatOnboarding: { loaded: true, state: { at: 'done' } } };
+  const document = { readyState: 'complete', querySelector: () => node, createElement: () => ({ dataset: {}, style: {}, setAttribute() {}, querySelector: () => ({}), remove() {} }),
+    body: { appendChild: n => added.push(n) }, documentElement: { dataset: {} } };
+  const fetch = async u => { fetched.push(u); return { ok: true, json: async () => ({ migrations: {}, seeded: true }) }; };
+  vm.runInNewContext(SRC, { window, document, fetch, innerWidth: 400, innerHeight: 800, addEventListener() {}, setTimeout: f => f(), setInterval: f => ticks.push(f),
+    localStorage: { getItem: () => null, setItem() {} }, location: { search: '' } });
+  for (const t of ticks) t();
+  await new Promise(r => setImmediate(r));
+  assert.deepEqual(added, [], 'no tip bubble');
+  assert.deepEqual(fetched, [], 'no tip marker read or claimed');
 });
 
 test('done note (ux#2866): the chat title and "is done", long titles cut, no minutes', () => {
