@@ -183,7 +183,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Ignored offers stop asking**: Ignored offers lapse.
 - **Menu hint on the Messages tile**: Tile ▾.
 - **Notifications like a Mac**: Mac-style cards.
-- **Quiet app updates**: No inbox item for good updates.
 - **Sent's running count**: Running chats.
 - **Voice calls in apps**: Voice calls.
 - **Working chats in Inbox**: At its bottom.
@@ -203,6 +202,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Apps column follows the split**: Apps in split. Where: Settings › Appearance › Desktop.
 
 No longer switches (owners and old chats may still name them):
+- **Quiet app updates**: on for all.
 - **Best for lines in the model menu**: on for all.
 - **Working clock in chats**: on for all.
 - **Wizard switcher always at top left**: on for all.
