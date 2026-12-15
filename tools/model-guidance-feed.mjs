@@ -1,4 +1,4 @@
-// Model guidance feed (wizard-os#1629, switch wizard/model-guidance): GET /wizard-os-home/store-data/wizard/v1/model-guidance.
+// Model guidance feed (wizard-os#1629, on for everyone): GET /wizard-os-home/store-data/wizard/v1/model-guidance.
 //
 // The model menus' "Best for ..." lines come from ONE list, web/core/model-guidance.json. This read-only route serves that
 // file as it stands on wizard-ux main on GitHub, so an edit merged there reaches every box within the hour with no

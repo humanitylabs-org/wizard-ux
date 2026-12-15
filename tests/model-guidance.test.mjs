@@ -1,7 +1,6 @@
-// wizard-os#1629 (switch wizard/model-guidance, off by default): every model in the model menus gets a short "Best for"
-// line and some a small tag, from one maintained list (web/core/model-guidance.json). The box's Store data adapter serves
-// that list from wizard-ux main (tools/model-guidance-feed.mjs) so it changes with no release; the shipped copy is the
-// fallback. Off, the menus are byte-for-byte what they were and nothing is fetched.
+// wizard-os#1629 (on for everyone): every model in the model menus gets a short "Best for" line and some a small
+// tag, from one maintained list (web/core/model-guidance.json). The box's Store data adapter serves that list from
+// wizard-ux main (tools/model-guidance-feed.mjs) so it changes with no release; the shipped copy is the fallback.
 // Run: node --test tests/model-guidance.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,13 +10,12 @@ import { createModelGuidanceFeed, MODEL_GUIDANCE_URL } from '../tools/model-guid
 import { createStoreDataRoutes } from '../tools/store-data-origin.mjs';
 const read = p => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const LIST = JSON.parse(read('web/core/model-guidance.json'));
-const ID = 'wizard/model-guidance';
 const SHIPPED = 'https://box.test/core/model-guidance.json';
 
 // The real chat-models.js with Claude, ChatGPT and Tinfoil connected. feed: what the box's adapter answers (null = down).
-function models({ on = true, feed = LIST, shipped = LIST, agents } = {}) {
+function models({ feed = LIST, shipped = LIST, agents } = {}) {
   const asked = [];
-  const document = { documentElement: { dataset: { skin: 'nebula', tweaks: on ? `wizard/other ${ID}` : 'wizard/other' } }, currentScript: { src: 'https://box.test/core/chat-models.js' } };
+  const document = { documentElement: { dataset: { skin: 'nebula', tweaks: 'wizard/other' } }, currentScript: { src: 'https://box.test/core/chat-models.js' } };
   const answer = body => body ? { ok: true, json: async () => JSON.parse(JSON.stringify(body)) } : { ok: false, json: async () => ({}) };
   const fetch = async url => { asked.push(String(url)); return String(url) === SHIPPED ? answer(shipped) : String(url).endsWith('/wizard/v1/model-guidance') ? answer(feed) : answer(null); };
   const window = { WosAgents: agents || { lock: () => '<svg class="ag-lock"></svg>' } };
@@ -40,7 +38,7 @@ function models({ on = true, feed = LIST, shipped = LIST, agents } = {}) {
 const rows = html => [...html.matchAll(/<button type="button" class="mrow[^"]*" data-mpick[^>]*><span class="mn"><b>(?:<svg[^>]*><\/svg>)?([^<]+)(?: <i class="mtag[^"]*">([^<]+)<\/i>)?<\/b>(?:<small class="mguide">([^<]+)<\/small>)?/g)].map(m => [m[1], m[2] || '', m[3] || '']);
 const line = match => LIST.models.find(m => m.match === match).best_for;
 
-test('on: the compact menu shows a Best for line under every model, Opus tagged Recommended, private models by privacy', async () => {
+test('the compact menu shows a Best for line under every model, Opus tagged Recommended, private models by privacy', async () => {
   const { M, asked } = models();
   await M.guideLoad();
   assert.equal(M.guideSrc, 'feed');
@@ -57,7 +55,7 @@ test('on: the compact menu shows a Best for line under every model, Opus tagged 
   assert.equal(got.filter(r => r[1] === 'Recommended').length, 1, 'one recommendation only');
 });
 
-test('on: the full model sheet shows the same line, above the account line it already had', async () => {
+test('the full model sheet shows the same line, above the account line it already had', async () => {
   const { M } = models();
   await M.guideLoad();
   const html = M.sheetHtml({ mode: 'thread', cur: { model: 'claude-opus-5-5', provider: 'claude-subscription-directsdk-experimental' } }).html;
@@ -65,20 +63,6 @@ test('on: the full model sheet shows the same line, above the account line it al
   assert.deepEqual(got['Claude Opus'], ['Claude Opus', 'Recommended', line('claude:opus')]);
   assert.match(html, /<small class="mguide">Best overall[^<]*<\/small><small>Claude subscription · Default<\/small>/);
   assert.equal(got['GPT 6.3 Astra'][2], line('gpt:astra'));
-});
-
-test('off: both menus are exactly what main draws, and nothing is fetched', async () => {
-  const a = models({ on: false });
-  await a.M.guideLoad(); await a.M.load().catch(() => {});
-  assert.equal(a.asked.some(u => /model-guidance/.test(u)), false, 'no guidance read while off');
-  const pop = a.M.popHtml({ mode: 'new', cur: null }).html, sheet = a.M.sheetHtml({ mode: 'new', cur: null }).html;
-  assert.doesNotMatch(pop + sheet, /mguide|mtag/);
-  // The same list loaded earlier (switch turned off later) still shows nothing.
-  const b = models({ on: true });
-  await b.M.guideLoad();
-  b.document.documentElement.dataset.tweaks = 'wizard/other';
-  assert.equal(b.M.popHtml({ mode: 'new', cur: null }).html, pop);
-  assert.equal(b.M.sheetHtml({ mode: 'new', cur: null }).html, sheet);
 });
 
 test('feed down: the shipped copy is used; a broken or hostile feed is never shown as HTML', async () => {
@@ -184,8 +168,8 @@ test('box adapter route: GET /wizard-os-home/store-data/wizard/v1/model-guidance
 
 // Codex P1 on PR 2917: the real chat-power picker path, main vs routed threads. The menu opens before the list has
 // arrived; once it arrives the open menu repaints with the lines, and picking a row routes exactly as before.
-function powered(kind, { on = true } = {}) {
-  const document = { documentElement: { dataset: { skin: 'nebula', tweaks: on ? ID : '' } }, addEventListener() {}, currentScript: { src: 'https://box.test/core/chat-models.js' } };
+function powered(kind) {
+  const document = { documentElement: { dataset: { skin: 'nebula', tweaks: '' } }, addEventListener() {}, currentScript: { src: 'https://box.test/core/chat-models.js' } };
   const agent = kind === 'main' ? null : { id: `ag-${kind}`, label: `Agent ${kind}`, kind, model: { provider: 'custom', default: 'claude-sonnet-5' } };
   const AG = { ready: true, lock: () => '', isOther: id => !!agent && id === agent.id, get: id => (agent && id === agent.id ? agent : null),
     others: () => (agent ? [agent] : []), isPrivate: () => false, modelName: (_a, m) => m,
@@ -226,11 +210,5 @@ for (const kind of ['main', 'host-profile', 'container', 'restricted']) {
     h.pick();
     if (kind === 'main') assert.deepEqual({ ...h.state.newModel }, { model: 'claude-opus-5-5', provider: 'anthropic' });
     else assert.deepEqual({ ...h.state.newModel }, { model: 'claude-sonnet-5', provider: 'custom', agent: h.agent.id });
-  });
-  test(`picker path, ${kind}, switch off: no list read, no lines`, async () => {
-    const h = powered(kind, { on: false });
-    h.open(); h.arrive(); await settle(); await settle();
-    assert.equal(h.asked.length, 0);
-    assert.doesNotMatch(h.html(), /mguide|mtag/);
   });
 }
