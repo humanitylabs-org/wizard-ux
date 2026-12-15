@@ -7,7 +7,7 @@ import vm from 'node:vm';
 // tests/qa-chat-onboarding.cjs.
 const src = readFileSync(new URL('../web/core/chat-onboarding.js', import.meta.url), 'utf8');
 const win = {};
-// The switch wizard/onboarding-feedback (wizard-ux#2920) is read from <html data-tweaks>; tests flip it here.
+// Onboarding has no switches (wizard-os#1656); data-tweaks stays empty like a fresh install.
 const doc = { addEventListener() {}, documentElement: { dataset: { tweaks: '' } } };
 vm.runInContext(src, vm.createContext({ window: win, document: doc, addEventListener() {}, setTimeout, console }));
 const { reduce, prompt, lineText } = win.WosChatOnboarding;
@@ -27,10 +27,12 @@ test('welcome once, then each step in order; taps never tick a step, the explici
   r = reduce(st, { type: 'facts', facts: { phone: true } }, T + 5); st = r.state;
   assert.equal(st.steps.phone, 'done'); assert.equal(r.open, 'messenger', 'a real pairing ticks and moves on');
   r = reduce(st, { tap: ['messenger', 'next'] }, T + 6); st = r.state;
+  assert.equal(st.at, 'feedback'); assert.equal(r.open, 'feedback');
+  r = reduce(st, { tap: ['feedback', 'next'] }, T + 6); st = r.state;
   assert.equal(st.at, 'finish');
   r = reduce(st, { tap: ['finish', 'tips'] }, T + 7); st = r.state;
   assert.equal(r.tips, 'start'); assert.equal(st.at, 'done'); assert.equal(st.tips, 'yes');
-  assert.deepEqual(keys(st), ['bot:welcome', 'me:welcome.start', 'bot:importer', 'me:importer.next', 'bot:phone', 'bot:phone-ok', 'bot:messenger', 'me:messenger.next', 'bot:finish', 'me:finish.tips', 'bot:tips-yes']);
+  assert.deepEqual(keys(st), ['bot:welcome', 'me:welcome.start', 'bot:importer', 'me:importer.next', 'bot:phone', 'bot:phone-ok', 'bot:messenger', 'me:messenger.next', 'bot:feedback', 'me:feedback.next', 'bot:finish', 'me:finish.tips', 'bot:tips-yes']);
   assert.ok(st.nudgeAt, 'importer and messenger still open: one nudge the next day');
   assert.equal(reduce(st, { type: 'tick' }, T + 8).state, st, 'not before its time');
   st = reduce(st, { type: 'tick' }, T + 21 * 3600e3).state;
@@ -46,6 +48,8 @@ test('Do this later moves on to the next step (the last to Finish); only Just ch
   let r = reduce(st, { tap: ['phone', 'later'] }, T + 3); st = r.state;
   assert.equal(st.paused, false); assert.equal(r.open, 'messenger'); assert.equal(keys(st).slice(-2).join(), 'bot:later-phone,bot:messenger');
   r = reduce(st, { tap: ['messenger', 'later'] }, T + 4); st = r.state;
+  assert.equal(st.at, 'feedback');
+  r = reduce(st, { tap: ['feedback', 'later'] }, T + 4); st = r.state;
   assert.equal(st.at, 'finish'); assert.equal(prompt(st), 'finish');
   // the pause: Just chat for now on the welcome; its line carries Continue setup
   let p = reduce(reduce(fresh(), { type: 'show' }, T).state, { tap: ['welcome', 'chat'] }, T + 1).state;
@@ -77,18 +81,12 @@ test('short typed replies answer the current step; anything else goes to the AI'
   assert.equal(typedAction(p, 'later')?.type, 'noted');
 });
 
-test('Feedback step (wizard-ux#2920): switch off changes nothing; on, it comes after Messages, ticks from a fact, later moves to Finish', () => {
-  // off: three steps, Messages goes straight to Finish, the welcome says three
-  doc.documentElement.dataset.tweaks = '';
+test('Feedback step (wizard-ux#2920): on for every new setup (no switch), after Messages, ticks from a fact, later moves to Finish', () => {
   let st = reduce(reduce(fresh(), { type: 'show' }, T).state, { tap: ['welcome', 'start'] }, T + 1).state;
   st = reduce(st, { tap: ['importer', 'later'] }, T + 2).state;
   st = reduce(st, { tap: ['phone', 'later'] }, T + 3).state;
-  let r = reduce(st, { tap: ['messenger', 'next'] }, T + 4);
-  assert.equal(r.state.at, 'finish'); assert.equal(r.open, '');
-  assert.match(lineText('welcome', { host: 'mac', count: 3 }), /three quick steps/);
-  assert.deepEqual(reduce(r.state, { type: 'facts', facts: { feedback: true } }, T + 5).state, r.state, 'off: a feedback fact does nothing');
+  let r;
   // on: importer -> phone -> messenger -> feedback -> finish
-  doc.documentElement.dataset.tweaks = 'wizard/devices-page wizard/onboarding-feedback';
   r = reduce(st, { tap: ['messenger', 'next'] }, T + 4); let f = r.state;
   assert.equal(r.open, 'feedback'); assert.equal(f.at, 'feedback'); assert.equal(prompt(f), 'feedback');
   assert.deepEqual(keys(f).slice(-2), ['me:messenger.next', 'bot:feedback']);
@@ -110,9 +108,7 @@ test('Feedback step (wizard-ux#2920): switch off changes nothing; on, it comes a
   // a box mid-onboarding (at Messages, from before the switch) gains the step before Finish; resume finds it
   const mid = reduce({ ...st, paused: true }, { type: 'resume' }, T + 6);
   assert.equal(mid.open, 'importer');
-  // switch off again while at the Feedback step: the box keeps it (never stranded)
+  // with no switch at all (a fresh install), Feedback is still step four
   doc.documentElement.dataset.tweaks = '';
-  assert.equal(prompt(f), 'feedback');
-  r = reduce(f, { tap: ['feedback', 'next'] }, T + 7);
-  assert.equal(r.state.at, 'finish');
+  assert.equal(reduce(st, { tap: ['messenger', 'next'] }, T + 4).open, 'feedback');
 });
