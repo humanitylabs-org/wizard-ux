@@ -384,10 +384,6 @@
       "help": "Files update bugs.",
       "where": "Settings › About & updates › Updates › Tell the team about failed updates"
     },
-    "wizard/quiet-app-updates": {
-      "help": "No inbox item for good updates.",
-      "where": "Settings › Try new features › Quiet app updates"
-    },
     "wizard/unified-inbox": {
       "help": "Alerts as threads.",
       "where": "Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone)"
@@ -663,6 +659,7 @@
     "Why would I want private AI?": "Claude and ChatGPT keep what you send on their servers; private AI runs in sealed hardware (Tinfoil) that nobody else, not even us, can see into. Settings › Privacy › Why it matters."
   },
   "retired": {
+    "Quiet app updates": "on for all.",
     "Feedback step in the first chat": "on for all.",
     "First-time tips": "on for all.",
     "Reply link card at the top": "on for all.",

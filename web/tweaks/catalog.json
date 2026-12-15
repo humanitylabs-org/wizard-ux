@@ -28,7 +28,6 @@
     "wizard/voice-call",
     "wizard/model-guidance",
     "wizard/apprail-follows-split",
-    "wizard/quiet-app-updates",
     "wizard/restart-notice",
     "wizard/tile-menu-hint"
   ],
