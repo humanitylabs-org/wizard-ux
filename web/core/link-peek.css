@@ -40,7 +40,7 @@ html:root .wos-link-peek .lpk-pvh {
   flex: none; padding: 6px 10px; font-size: 0.6875rem; font-weight: 600; opacity: .8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   border-bottom: 1px solid var(--wz-border, var(--line, color-mix(in srgb, white 14%, transparent)));
 }
-html:root .wos-link-peek .lpk-pv iframe { flex: none; width: 1080px; height: 900px; background: white; transform: scale(.2278); }
+html:root .wos-link-peek .lpk-pv iframe { flex: none; width: 1080px; height: 900px; border: 0; background: white; transform: scale(.2278); transform-origin: 0 0; pointer-events: none; }
 html:root .wos-link-peek[data-nopv] .lpk-pv { display: none; }
 html:root .wos-link-peek:not([data-nopv]):has(.lpk-pv:not(:empty))::before,
 html:root .wos-link-peek:not([data-nopv]):has(.lpk-pv:not(:empty))::after {
