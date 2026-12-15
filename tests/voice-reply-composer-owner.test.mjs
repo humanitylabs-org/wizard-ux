@@ -12,10 +12,10 @@ const start=layout.indexOf('  function up(run) {'), end=layout.indexOf("  api.li
 assert.ok(start>=0&&end>start);
 const adapter=desktop.slice(desktop.indexOf('mountHost: () => stage,')).match(/^\s*talk: (.+),$/m)?.[1];
 assert.ok(adapter);
-function fixture({thread='original',composer=true,state='idle',kind='chats',focusedChat=false}={}) {
+function fixture({thread='original',composer=true,state='idle',kind='chats',focusedChat=false,folded=false}={}) {
  const calls=[], foreground=focusedChat?{id:'chat',app:'chats',thread}:{id:'app',app:'frame',thread:'app-metadata'};
  const voice={state:()=>({state}),reply:(...args)=>calls.push(['reply',...args])};
- const sandbox={VOICE:{state},focused:()=>foreground,CHATS:{isHosted:()=>false},talk:(...args)=>calls.push(['context',...args]),talkNew:(...args)=>calls.push(['new',...args])};
+ const sandbox={VOICE:{state},focused:()=>foreground,CHATS:{isHosted:()=>false},talk:(...args)=>calls.push(['context',...args]),talkNew:(...args)=>calls.push(['new',...args]),laidOut:()=>!folded};
  voice.talk=vm.runInNewContext(`(${adapter})`,sandbox);
  const orbBtn={},target={classList:{remove(){}}};
  const ctx={api:{voice},press:{cancel(){},target},orbBtn,eng:null,host:{windows:()=>[{id:'chat',thread,kind}]},orbComposer:()=>composer?{closest:()=>({dataset:{chats:'chat'}})}:null};
@@ -29,13 +29,15 @@ test('true new-chat remains new with companion focus',()=>assert.deepEqual(fixtu
 test('Home and app-only orb do not share stale hidden Chats context',()=>assert.deepEqual(fixture({composer:false}),[['new','Click the orb']]));
 test('app metadata is never admitted as a composer reply',()=>assert.deepEqual(fixture({kind:'frame'}),[['new','Click the orb']]));
 test('ordinary focused Chats still routes as reply',()=>assert.deepEqual(fixture({composer:false,focusedChat:true}),[['context']]));
+// wizard-ux issue 2953: the narrow window's Chats list in front folds the chat behind it to no width: a new chat.
+test('the orb over the narrow Chats list starts a new chat, not a reply behind it',()=>assert.deepEqual(fixture({composer:false,focusedChat:true,folded:true}),[['new','Click the orb']]));
 
 // wizard-ux issue 1547: Wizard for Mac's orb and Right ⌘ arrive as wizard:orb, not as the orb's click. The layout's
 // onTap claims a new take only for the thread whose message box holds the orb; the shell keeps everything else.
-function tapFixture({thread='original',composer=true,state='idle',kind='chats'}={}) {
+function tapFixture({thread='original',composer=true,state='idle',kind='chats',side='open'}={}) {
  const calls=[]; let tap=null;
  const voice={state:()=>({state}),reply:(...args)=>{calls.push(['reply',...args]);return 'recording';},talk:()=>calls.push(['talk']),onTap:fn=>{tap=fn;}};
- const ctx={api:{voice},orbBtn:{},eng:null,host:{windows:()=>[{id:'chat',thread,kind}]},orbComposer:()=>composer?{closest:()=>({dataset:{chats:'chat'}})}:null};
+ const ctx={api:{voice},orbBtn:{},eng:null,root:{dataset:{aadSide:side}},host:{windows:()=>[{id:'chat',thread,kind}]},orbComposer:()=>composer?{closest:()=>({dataset:{chats:'chat'}})}:null};
  vm.runInNewContext(layout.slice(start,end),ctx);
  assert.equal(typeof tap,'function','the layout registers its orb tap');
  return {out:tap(),calls};
@@ -43,6 +45,9 @@ function tapFixture({thread='original',composer=true,state='idle',kind='chats'}=
 test('Mac orb with an app focused replies in the thread holding the orb',()=>assert.deepEqual(tapFixture(),{out:'recording',calls:[['reply','chat','original']]}));
 test('Mac orb on New chat, Home or an app alone keeps the shell action',()=>{
  for(const o of [{thread:'__new__'},{thread:null},{composer:false},{kind:'frame'}]) assert.deepEqual(tapFixture(o),{out:undefined,calls:[]});
+});
+test('Mac orb and Right ⌘ over the narrow Chats list do the orb\'s own action (a new chat), never a reply behind it',()=>{
+ for(const o of [{composer:false,side:'full'},{thread:'__new__',side:'full'}]) assert.deepEqual(tapFixture(o),{out:1,calls:[['talk']]});
 });
 test('Mac orb during a take leaves send/stop to the shell',()=>assert.deepEqual(tapFixture({state:'listen'}),{out:undefined,calls:[]}));
 const tapFn=desktop.slice(desktop.indexOf('  async function orbTap('),desktop.indexOf('  async function talk('));

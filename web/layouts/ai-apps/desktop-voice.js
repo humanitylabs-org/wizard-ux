@@ -75,7 +75,9 @@ export function voicePart({ aadVars, api, appName, chrome, closeFly, closeMenu, 
   }
   // Wizard for Mac's orb and Right ⌘ (wizard:orb) start the same reply while an app beside the thread has keyboard focus
   // (wizard-ux issue 1547); with no thread holding the orb they keep the shell's own action (undefined).
-  api.voice.onTap?.(() => { const w = idle() ? orbThread() : null; return w ? api.voice.reply(w.id, w.thread) : undefined; });
+  // The narrow window's Chats list in front (data-aad-side="full", the chat folded away behind it): they do what the
+  // orb does there, a new chat, never a reply into the thread last open behind the list (wizard-ux issue 2953).
+  api.voice.onTap?.(() => { if (!idle()) return undefined; const w = orbThread(); return w ? api.voice.reply(w.id, w.thread) : root.dataset.aadSide === 'full' ? api.voice.talk() : undefined; });
   api.listen(orbBtn, 'pointerdown', e => { if (!e.button) down(e, orbBtn, { drag: true }); });
   api.listen(orbBtn, 'pointermove', move);
   api.listen(orbBtn, 'pointerup', () => up(true)); api.listen(orbBtn, 'pointercancel', () => up(false));
