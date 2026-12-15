@@ -152,7 +152,7 @@ test('look up: the system Look up answers a verified sandboxed app with only the
   const f = fixture({ win: { WosLookup: { explain: async q => { asked.push(q); return { text: 'The divine word or reason.', model: 'gpt-5.4-mini' }; } } } });
   assert.deepEqual({ ...(await f.call('lookup.explain', { text: 'logos', before: 'In the beginning was the', after: '.', agent: 'main', session: 's' })) }, { text: 'The divine word or reason.', model: 'gpt-5.4-mini' });
   assert.deepEqual(Object.keys(asked[0]), ['text', 'before', 'after']);
-  await assert.rejects(f.call('lookup.explain', { text: 'x'.repeat(513) }), /Invalid Look up text/);
+  await assert.rejects(f.call('lookup.explain', { text: 'x'.repeat(4001) }), /Invalid Look up text/);
   const off = fixture({ ready: false, win: { WosLookup: { explain: async () => ({}) } } });
   assert.throws(() => off.call('lookup.explain', { text: 'logos' }), /not verified/);
 });

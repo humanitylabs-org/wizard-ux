@@ -4,7 +4,8 @@
  * Covers: menu offers Look up (Copy · Share · Quote · Look up · Select all); the tap paints the popover with its loading
  * state in the same task (backend held 5 s); context is the message only (≤800 chars each side); streaming then validated
  * final; abort on close / newer selection / newer lookup; Back and outside tap close it one layer; retry after an error;
- * text inside is selectable + copyable; opaque panel; private threads get no Look up; works on James's own messages. */
+ * text inside is selectable + copyable; opaque panel; private threads get no Look up; works on James's own messages; a sentence, a paragraph and the first part of a longer
+ * selection are explained (issue 2991). */
 const { chromium } = require('../tools/qa-playwright.cjs');
 const fs = require('fs'), path = require('path'), http = require('http'), assert = require('assert/strict');
 const root = path.resolve(__dirname, '..');
@@ -156,10 +157,23 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `lookup-fallback-${W}.png`) });
     await cleanup();
 
-    // 11. Long selections are explained locally, no request; James's own messages work too
+    // 11. A whole sentence and a whole paragraph are explained (issue 2991); past ~a paragraph the first part is, and the
+    //     small line says so; James's own messages work too
     mode = 'good'; calls = [];
-    await select('m1', 'The demiurge appears in Plato\'s Timaeus as a craftsman'); await menu(); await look();
-    assert.equal((await pop()).text, 'Select a word or short phrase to explain.'); assert.equal(await page.locator('[data-lk-retry]').count(), 0, 'no retry for a local notice'); assert.equal(calls.length, 0); await cleanup();
+    await select('m1', 'The demiurge appears in Plato\'s Timaeus as a craftsman who shapes the world from a model.'); await menu(); await look(); await waitState('done');
+    assert.equal(calls[0].text, 'The demiurge appears in Plato\'s Timaeus as a craftsman who shapes the world from a model'); assert.equal((await pop()).text, ANSWER); assert.equal((await pop()).label, 'AI explanation');
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `lookup-sentence-${W}.png`) });
+    await cleanup();
+    const para = LONG.slice(0, LONG.indexOf('Filler', 1000)).trim();
+    await select('m1', para); await menu(); await look(); await waitState('done');
+    assert.ok(para.length > 1000 && para.length <= 1200); assert.equal(calls[1].text, para.replace(/[.]$/, '')); assert.equal((await pop()).label, 'AI explanation');
+    await cleanup();
+    await select('m1', LONG.trim()); assert.ok((await menu()).includes('lookup'), 'a selection longer than a paragraph still offers Look up'); await look(); await waitState('done');
+    assert.ok(calls[2].text.length <= 1200 && calls[2].text.length > 900 && calls[2].text.split(/\s+/).length <= 200 && LONG.startsWith(calls[2].text), 'its first paragraph-sized part');
+    assert.ok(calls[2].after.length <= 800 && calls[2].before === '', 'context stays within the message, ≤800');
+    const cutPop = await pop(); assert.equal(cutPop.text, ANSWER); assert.equal(cutPop.label, 'AI explanation · first part only');
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `lookup-paragraph-${W}.png`) });
+    await cleanup(); calls = [];
     await select('m2', 'Gnostic emanations'); await menu(); await look(); await waitState('done'); assert.equal(calls[0].text, 'Gnostic emanations'); assert.ok(calls[0].before.includes('SECOND-MESSAGE-MUST-NOT-LEAK')); await cleanup();
 
     // 12a. A chat selection whose thread scope cannot be resolved fails closed

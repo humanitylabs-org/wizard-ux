@@ -28,7 +28,7 @@
   const lookupUse = new Map();
   async function lookupExplain(appId, args) {
     const q = args && typeof args === 'object' ? args : {};
-    for (const k of ['text', 'before', 'after']) if (q[k] != null && (typeof q[k] !== 'string' || q[k].length > (k === 'text' ? 512 : 4000))) throw fault('Invalid Look up text');
+    for (const k of ['text', 'before', 'after']) if (q[k] != null && (typeof q[k] !== 'string' || q[k].length > 4000)) throw fault('Invalid Look up text');
     if (!window.WosLookup?.explain) return { unavailable: true, reason: 'Look up is not available in this Wizard yet.' };
     const running = lookupUse.get(appId) || 0;
     if (running >= 2) return { unavailable: true, reason: 'Look up is busy with other questions. Tap Look up again in a moment.' };
