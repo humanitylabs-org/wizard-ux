@@ -1,0 +1,17 @@
+{
+  "id": "wizard/devices-setup-steps",
+  "name": "Phone steps in Devices",
+  "version": "1.0.0",
+  "author": "wizard",
+  "reason": "experimental",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "settings",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2980"
+  ],
+  "filed_by": "Jan",
+  "description": "Until a phone has opened this Wizard, Settings › Devices shows the same three steps as onboarding (Sign in to Tailscale, Get the companion app, Pair your phone) at the step you are on, and the Devices row says Not set up instead of Off. Once a phone is paired the page lists your phones as before. Desktop only."
+}

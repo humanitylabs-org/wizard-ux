@@ -53,7 +53,7 @@
       "help": "Voice & typing: speech-to-text, which microphone the phone uses, the text selection menu, and the desktop's voice buttons."
     },
     "phones": {
-      "help": "Devices: a phone over Tailscale (QR code), each paired phone with when it was last seen, Unpair, Pair another phone.",
+      "help": "Devices: phone access over Tailscale (QR), each paired phone with last seen, Unpair, Pair another.",
       "when": "owner only"
     },
     "phone": {
@@ -436,6 +436,10 @@
     "wizard/apprail-follows-split": {
       "help": "Apps in split.",
       "where": "Settings › Appearance › Desktop"
+    },
+    "wizard/devices-setup-steps": {
+      "help": "Not set up: Tailscale, app, pair.",
+      "where": "Settings › Try new features › Phone steps in Devices"
     }
   },
   "screenOrder": [

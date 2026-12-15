@@ -191,6 +191,12 @@
   // same phone-connect's connect-another steps (its code for the next phone) instead of a list of ticked steps.
   function mount(host, { another = false } = {}) {
     if (!pc || !host) return false;
+    // Already mounted (a host that repainted, e.g. Settings › Devices, wizard-ux issue 2980): move the same panel, so
+    // its state (a reopened step, the QR) carries over and it is never there twice.
+    if (mounted && ui && !another) {
+      if (ui.panel.parentNode !== host) host.appendChild(ui.panel);
+      mounted = host; sync(); return true;
+    }
     if (sheet) { if (mounted) unmount(); else closeSheet(); }
     bar?.remove(); bar = null;
     toggled = {}; wasDone = {};
@@ -269,7 +275,7 @@
   }
   // Escape / Back (the shared owner list in escape-back.js): first the component's connect-another flow, then the sheet.
   window.WizPhoneBanner = { open: () => { if (pc) openSheet(); }, get shown() { return !!bar; }, get isOpen() { return !!sheet && !mounted; },
-    mount, unmount, get paired() { return phoneConnected(); }, refresh: () => render(),
+    mount, unmount, /** The steps can be mounted here (desktop shell, top window). */ get ready() { return !!pc; }, get paired() { return phoneConnected(); }, refresh: () => render(),
     back() { if (!sheet || mounted) return false; if (!pc.back()) closeSheet(); return true; },
     /** The three steps' state for the given facts (pure; tests). */
     stepState,

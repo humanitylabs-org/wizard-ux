@@ -21,7 +21,8 @@
     "wizard/working-in-inbox",
     "wizard/answers-in-inbox",
     "wizard/voice-call",
-    "wizard/apprail-follows-split"
+    "wizard/apprail-follows-split",
+    "wizard/devices-setup-steps"
   ],
   "defaults": [],
   "promotedDefaults": [],

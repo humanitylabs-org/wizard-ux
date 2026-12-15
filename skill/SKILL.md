@@ -120,7 +120,7 @@ Voice & typing: speech-to-text, which microphone the phone uses, the text select
 - Microphone: which mic the phone records with: Phone mic only, Any connected mic, or a specific Bluetooth/USB/headset mic when it is connected. (Android app).
 
 ### Devices
-Devices: a phone over Tailscale (QR code), each paired phone with when it was last seen, Unpair, Pair another phone. (owner only).
+Devices: phone access over Tailscale (QR), each paired phone with last seen, Unpair, Pair another. (owner only).
 - Device access: connect a phone (scan the QR). Your phones: each with last seen and Unpair (removes it on Tailscale). Pair another phone shows the code again. Turn off device access leaves Tailscale (asks; chats stay).
   - Pair another phone: opens the pairing pane again
   - Turn off device access: asks to confirm, then every device loses access until you connect one again
@@ -180,6 +180,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Answers to your questions in Inbox**: Once, with the verdict.
 - **Ignored offers stop asking**: Ignored offers lapse.
 - **Notifications like a Mac**: Mac-style cards.
+- **Phone steps in Devices**: Not set up: Tailscale, app, pair.
 - **Voice calls in apps**: Voice calls.
 - **Working chats in Inbox**: At its bottom.
 

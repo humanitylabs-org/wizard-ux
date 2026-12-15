@@ -1,0 +1,3 @@
+/* Phone setup steps in Settings › Devices (wizard-ux#2980): the line above the onboarding's three steps. */
+html[data-tweaks~="wizard/devices-setup-steps"] .st-setup-note { margin: 4px 4px 12px; color: var(--wz-text-secondary); line-height: 1.5; }
+html[data-tweaks~="wizard/devices-setup-steps"] .st-steps { padding: 0 4px 12px; border-bottom: 1px solid var(--wz-border); }

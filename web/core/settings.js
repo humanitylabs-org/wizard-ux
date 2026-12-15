@@ -80,7 +80,7 @@
   }
   // A quiet value on the right of a row, only where it tells you something at a glance; '' otherwise.
   function subtitle(id, ctx) {
-    if (id === 'phones') { const pc = phones(), v = pc?.view; if (!v) return ''; if (pc.lost) return 'Can’t check'; const n = v.phones.length; return pc.on ? (n ? `${n} ${n === 1 ? 'device' : 'devices'}` : 'On') : pc.settingUp ? 'Setting up' : v.step === 'off' ? 'Off' : ''; }
+    if (id === 'phones') { const pc = phones(), v = pc?.view; if (!v) return ''; if (pc.lost) return 'Can’t check'; const n = v.phones.length; if (setupSteps(pc)) return v.step === 'off' ? 'Not set up' : 'Setting up'; return pc.on ? (n ? `${n} ${n === 1 ? 'device' : 'devices'}` : 'On') : pc.settingUp ? 'Setting up' : v.step === 'off' ? (stepsSwitch() ? 'Not set up' : 'Off') : ''; }
     if (id === 'appearance') return window.WosSkin ? (mySkinWorn() ? window.WosMySkin.active.name + ' · ' : '') + lookName(window.WosSkin, window.WosSkin.current) : '';
     if (id === 'phone') { if (shell()) return shellOrb()?.state.on ? 'Everywhere on' : ''; try { return JSON.parse(native()?.everywhere?.() || '{}').enabled ? 'Everywhere on' : ''; } catch (_) { return ''; } }
     if (id === 'recovery') { const n = new Set([...unsentAll(ctx), ...recovered()].map(x => x.id)).size; return n ? String(n) : ''; }
@@ -861,7 +861,7 @@
    * this Wizard can't do device access yet. Below it: the phones on the owner's tailnet and turning device access off
    * (the same reset as Setup's Disconnect, behind a confirmation sheet). A phone is a device on the owner's Tailscale
    * account, so removing one happens in Tailscale's admin; the page links there. Hidden only for a non-owner. */
-  const PH = { pc: null, wanted: false, confirm: false, error: '', summary: '', unpair: '' };
+  const PH = { pc: null, wanted: false, confirm: false, error: '', summary: '', unpair: '', steps: null };
   const phoneShell = () => document.documentElement.dataset.shell === 'phone' ? 'phone' : 'desktop';
   function phones() {
     if (PH.pc || typeof window.WizPhoneConnect?.create !== 'function' || typeof fetch !== 'function') return PH.pc;
@@ -880,6 +880,14 @@
       },
     });
     // When the connection drops or comes back, re-check at once instead of showing the last answer as current.
+    // The steps' own check saw a phone open this Wizard: check here at once, so the page turns into the phone list.
+    try { addEventListener('wos:phone-paired', () => PH.pc?.refresh()); } catch (e) {}
+    // wizard/devices-setup-steps flipped (Try new features, the Tracker's Try it): redraw the row and the page at once.
+    try {
+      let was = stepsSwitch();
+      new MutationObserver(() => { const now = stepsSwitch(); if (now !== was) { was = now; for (const m of mounts) m.render(); } })
+        .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
+    } catch (e) {}
     try { window.WizLive?.onChange?.(() => { const off = !!window.WizLive.error && window.WizLive.error !== 'access'; if (off !== PH.off) { PH.off = off; PH.pc?.refresh(); } }); } catch (e) {}
     return PH.pc;
   }
@@ -898,8 +906,27 @@
     const a = p.last_seen ? window.WizCore?.ago?.(p.last_seen) : '';
     return !a ? 'Offline' : a === 'now' ? 'Last seen just now' : /^\d+[mh]$/.test(a) ? `Last seen ${a.replace(/m$/, ' min').replace(/h$/, a === '1h' ? ' hour' : ' hours')} ago` : `Last seen ${a}`;
   }
+  /* Switch wizard/devices-setup-steps (wizard-ux issue 2980, off by default): before a phone opened this Wizard, the
+   * Devices row says Not set up / Setting up and the desktop page is the onboarding's own three steps
+   * (core/phone-banner.js mounted here: 1 · Sign in to Tailscale, 2 · Get the companion app, 3 · Pair your phone), the
+   * same component and words as the chat onboarding's phone pane, so the one place to come back to after skipping that
+   * step reads the same. Shown for off/signin/https, and for serving while no phone is on the list (a box already
+   * listing phones keeps the list with Unpair). The phone shell, checking and unavailable keep the page below. */
+  const STEPS_AT = new Set(['off', 'signin', 'https', 'serving']);
+  const stepsSwitch = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/devices-setup-steps'); } catch (e) { return false; } };
+  function setupSteps(pc) {
+    const v = pc?.view;
+    return stepsSwitch() && phoneShell() === 'desktop' && !!window.WizPhoneBanner?.ready && !!v && !pc.lost && !pc.connecting
+      && pc.status === 'ok' && STEPS_AT.has(v.step) && !(v.step === 'serving' && v.phones?.length);
+  }
   function devicesHtml(pc) {
     const v = pc.view;
+    if (setupSteps(pc)) {
+      // Settings' own phone-connect stays attached (hidden) so it keeps checking and the page turns into the phone
+      // list the moment a phone is seen; the steps drive the sign-in and pairing themselves.
+      return '<div class="st-group st-setup"><p class="st-setup-note">Phone access isn’t set up yet.</p><div class="st-steps" data-devices-steps></div></div>'
+        + '<div class="st-group" hidden><div class="st-pc" data-phone-connect></div></div>' + phonesOffHtml(pc);
+    }
     // The component shows while it has something to do (sign in, the first pairing, the connect-another steps); under
     // the list it stays attached but hidden, so it keeps checking and a phone removed in Tailscale leaves the list.
     // Kept mounted even before the first view arrives (or on an older Wizard with no answer at all), so the
@@ -928,9 +955,14 @@
     return devicesHtml(pc);
   }, painted(ctx, section) {
     const host = section?.querySelector('[data-phone-connect]'); if (host) phones()?.attach(host);
+    // The three steps: mounted once, then moved into each repaint's new host (so a step the owner opened stays open);
+    // unmounted once the page no longer shows them (a phone seen, the shell or the answer changed).
+    const steps = section?.querySelector('[data-devices-steps]'), B = window.WizPhoneBanner;
+    if (steps) PH.steps = B?.mount?.(steps) ? steps : null;
+    else if (PH.steps) { PH.steps = null; B?.unmount?.(); }
   }, deferRefresh: () => PH.confirm || !!PH.unpair,
   enter() { PH.wanted = true; },
-  leave() { PH.wanted = false; PH.unpair = ''; if (!PH.pc?.busy) { PH.confirm = false; PH.error = ''; } },
+  leave() { PH.wanted = false; PH.unpair = ''; if (PH.steps) { PH.steps = null; window.WizPhoneBanner?.unmount?.(); } if (!PH.pc?.busy) { PH.confirm = false; PH.error = ''; } },
   back(ctx) { if (PH.pc?.back()) return true; if (PH.unpair) { PH.unpair = ''; ctx.render(); return true; } if (!PH.confirm) return false; if (!PH.pc?.busy) closePhonesSheet(ctx); return true; },
   act: phonesAct });
   function phonesOffHtml(pc) {
