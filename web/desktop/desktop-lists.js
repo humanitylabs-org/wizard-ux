@@ -74,6 +74,10 @@ window.WizCore.desktopParts.lists = function ({ $$, APP, CHATS, desktopVars, fee
   }
   function syncChatsPane(id) {
     const base = String(id).replace(/::list$/, ''); const w = desktopVars.W[base]; if (!w || w.app !== 'chats') return;
+    // A thread opened or closed in place (core chatsBack: Back, the orb's list, a card's chip put back) is a route change:
+    // tell the layout in this task, or AI apps keeps the bare list's blank pane with no New chat composer (issue 2954).
+    // The host only emits when the route really changed.
+    queueMicrotask(() => globalThis.WosSkinHost?.changed?.());
     if (globalThis.WosSkinHost?.panelMode && desktopVars.panelDocked) { const sid = w.thread; if (sid && desktopVars.panelList?.id === base) queueMicrotask(() => panelForward(base, sid)); else if (sid && desktopVars.panel?.id === base) desktopVars.panel.held = true; else if (!sid && desktopVars.panel?.id === base && desktopVars.panel.held) queueMicrotask(() => panelThreadLeft(base)); }
     const el = winEl(base); if (!el) return;
     for (const n of el.querySelectorAll('.pane-list, .pane-split, .pane-empty')) { n.hidden = desktopVars.ownsChatList; n.style.display = desktopVars.ownsChatList ? 'none' : ''; }
