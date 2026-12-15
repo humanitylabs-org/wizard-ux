@@ -182,8 +182,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Best for lines in the model menu**: Advice.
 - **Clear restarts**: Restart reasons.
 - **Devices page in Settings**: Paired phones.
-- **Feedback step in the first chat**: Feedback step.
-- **First-time tips**: Once-only tips.
 - **Ignored offers stop asking**: Ignored offers lapse.
 - **Menu hint on the Messages tile**: Tile ▾.
 - **Notifications like a Mac**: Mac-style cards.
@@ -192,7 +190,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Voice calls in apps**: Voice calls.
 - **Wizard switcher always at top left**: Phone.
 - **Working chats in Inbox**: At its bottom.
-- **Working clock in chats**: Counting clock.
 
 Switches that are ordinary settings or views, not tester switches:
 - **Notifications in Chats**: Alerts as threads. Where: Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone).
@@ -209,6 +206,9 @@ Switches that are ordinary settings or views, not tester switches:
 - **Apps column follows the split**: Apps in split. Where: Settings › Appearance › Desktop.
 
 No longer switches (owners and old chats may still name them):
+- **Working clock in chats**: on for all.
+- **Feedback step in the first chat**: on for all.
+- **First-time tips**: on for all.
 - **Reply link card at the top**: on for all.
 - **Fixed desktop orb**: on for all.
 - **Phone icons for AI Chats and Messages on desktop**: on for all.
