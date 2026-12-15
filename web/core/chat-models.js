@@ -41,6 +41,14 @@
     ['ready', 'ok', 'connected', 'exhausted', 'rate_limited'].includes(a.status));
   // Issue 2838: an exhausted or limited native account can't answer; with none usable, its route never wins a family.
   const nativeUsable = connection => nativeClaudeAccounts(connection).some(a => ['ready', 'ok', 'connected'].includes(a.status) && !accountAtLimit(a));
+  /* The subscription route (SUB) runs the official Claude Code program, so it answers only with a Claude Code login.
+   * A fresh Mac signs Claude in during setup as Hermes' own Anthropic sign-in (wizard-setup hermes_brain.py
+   * claudetoken), never as a Claude Code login: the Claude app then reports legacyStatus not_connected and no
+   * legacy-claude-code row. Moving Opus onto SUB there (issue 2838) made every first Opus chat fail after three
+   * "Not logged in" attempts while Fable and Sonnet, left on the native route, answered. Only an explicit
+   * not_connected counts: an unknown or older Claude app keeps the 2838 behaviour. */
+  const subscriptionSignedOut = connection => { const c = obj(connection);
+    return c.legacyStatus === 'not_connected' && !arr(c.accounts).some(a => a && (a.id === 'legacy-claude-code' || a.source === 'legacy-claude-code')); };
   const accountAtLimit = a => {
     if (!a || !['ready', 'ok', 'connected', 'exhausted', 'rate_limited'].includes(a.status)) return false;
     if (['exhausted', 'rate_limited'].includes(a.status)) return true;
@@ -142,7 +150,10 @@
     const e = s.runError, make = e && REASONS[e.code];
     if (!make) return null;
     // Issue 1799: a sign-in failure whose subscription reads signed in again is a plain failed send (Retry).
-    if (e.code === 'provider_auth' && (s.reconnect || window.WosUsage?.signedIn?.({ Claude: 'claude', ChatGPT: 'chatgpt' }[providerName(e.provider || s.provider)]) === true)) return null;
+    // A subscription-route failure while Claude Code has no login keeps its reason: "Claude reads signed in" is the
+    // native sign-in there, which says nothing about this route (the fresh-Mac Opus card read only "didn’t finish").
+    const subNoLogin = M.subOut && (e.provider === SUB || s.provider === SUB);
+    if (e.code === 'provider_auth' && !subNoLogin && (s.reconnect || window.WosUsage?.signedIn?.({ Claude: 'claude', ChatGPT: 'chatgpt' }[providerName(e.provider || s.provider)]) === true)) return null;
     const P = providerName(e.provider || s.provider);
     return { code: e.code, message: e.message || '', ...(EXTRA_USAGE.test(e.message || '') ? extraUsage(P) : make(P, agentLabel(s))) };
   }
@@ -238,7 +249,7 @@
   const longTwin = m => /-900k$/i.test(m);
 
   /* normalizers.ts normalizeModels (direct routes only; Wizard UX has no private operator runtime). */
-  function normalize(payload, nativeClaude = false, nativeOut = false) {
+  function normalize(payload, nativeClaude = false, nativeOut = false, subOut = false) {
     const root = obj(payload);
     const providers = arr(root.providers).map(obj);
     const curProvider = str(root.provider), curModel = str(root.model);
@@ -254,7 +265,7 @@
         return arr(vp.models).map(v => {
           const it = obj(v), model = typeof v === 'string' ? v : str(it.value, it.id, it.model);
           if (!model) return null;
-          return { value: model, provider: route, ...(nativeClaude && slug === 'anthropic' ? { nativeClaude: true, ...(nativeOut ? { nativeOut: true } : {}) } : {}), isGlobalDefault: model === curModel && (slug === defProvider || route === defProvider),
+          return { value: model, provider: route, ...(nativeClaude && slug === 'anthropic' ? { nativeClaude: true, ...(nativeOut ? { nativeOut: true } : {}) } : {}), ...(subOut && slug === SUB ? { subOut: true } : {}), isGlobalDefault: model === curModel && (slug === defProvider || route === defProvider),
             name: claudeName(model, slug) || str(it.name, it.display_name, it.label) || friendly(model),
             description: nativeClaude && slug === 'anthropic' ? EXTRA_LABEL : routeLabel(slug) || str(it.description) || name };
         }).filter(Boolean);
@@ -265,7 +276,8 @@
         unique.unshift({ value: curModel, provider: currentSlug, isGlobalDefault: true, name: claudeName(curModel, pslug) || friendly(curModel), description: pname });
       // Issue 2838: a default on the native Hermes route (extra usage) moves to the subscription route's same model,
       // so new chats run on the plan and don't fail once extra usage is used up. Explicit thread picks stay.
-      const pooled = nativeClaude && unique.find(o => o.isGlobalDefault && o.nativeClaude && o.provider === 'anthropic' && claudeFamily(o.value, 'anthropic'));
+      // Never onto a subscription route with no Claude Code login (subscriptionSignedOut above).
+      const pooled = nativeClaude && !subOut && unique.find(o => o.isGlobalDefault && o.nativeClaude && o.provider === 'anthropic' && claudeFamily(o.value, 'anthropic'));
       const plan = pooled && unique.find(o => o.provider === SUB && versionKey(o.value) === versionKey(pooled.value));
       if (plan) { pooled.isGlobalDefault = false; plan.isGlobalDefault = true; }
       return curModel ? unique.sort((a, b) => Number(!!b.isGlobalDefault) - Number(!!a.isGlobalDefault)) : unique;
@@ -290,6 +302,7 @@
       // never while no native account can answer. Explicit selected routes and the global default above stay authoritative.
       if ((m.nativeClaude || prior.nativeClaude) && CLAUDE_PROVIDERS.has(m.provider) && CLAUDE_PROVIDERS.has(prior.provider) && m.provider !== prior.provider) {
         const n = m.provider === 'anthropic' ? m : prior, plan = n === m ? prior : m;
+        if (plan.subOut && !n.nativeOut) return m === n;
         return m === (!n.nativeOut && versionKey(n.value).localeCompare(versionKey(plan.value), 'en', { numeric: true }) > 0 ? n : plan);
       }
       const v = versionKey(m.value).localeCompare(versionKey(prior.value), 'en', { numeric: true });
@@ -360,7 +373,7 @@
         .catch(e => { M.claudeDown = /abort|timeout/i.test(String(e?.name || '')) || e instanceof TypeError; return null; });
       M.loading = fetch('/wizard/hermes/api/model/options', { cache: 'no-store', credentials: 'same-origin' })
         .then(r => { if (!r.ok) throw new Error(`Models unavailable (${r.status})`); return r.json(); })
-        .then(async j => { M.tinfoil = await connection; const accounts = await claude; M.claudeAccounts = accounts; M.claudeLimit = claudeLimitNote(accounts); M.providers = arr(obj(j).providers); M.options = normalize(j, hasNativeClaude(accounts), !nativeUsable(accounts)).filter(o => !isTinfoil(o.provider) || M.tinfoilReady()); M.ready = true; M.error = ''; M.at = Date.now(); M.recheckPlaceholder(); return M.options; })
+        .then(async j => { M.tinfoil = await connection; const accounts = await claude; M.claudeAccounts = accounts; M.claudeLimit = claudeLimitNote(accounts); M.providers = arr(obj(j).providers); M.subOut = subscriptionSignedOut(accounts); M.options = normalize(j, hasNativeClaude(accounts), !nativeUsable(accounts), M.subOut).filter(o => !isTinfoil(o.provider) || M.tinfoilReady()); M.ready = true; M.error = ''; M.at = Date.now(); M.recheckPlaceholder(); return M.options; })
         .catch(e => { M.error = String(e.message || e); return M.options; })
         .finally(() => { M.loading = null; });
       return M.loading;
