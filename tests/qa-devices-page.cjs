@@ -1,7 +1,10 @@
 'use strict';
 // Settings › Devices (wizard-ux #2825) in a real browser on the real shells, past onboarding, with a fake box
 // whose Phone Setup has two paired phones (one online, one last seen 3 hours ago).
-// Cases (QA_CASES=a,b): desktop (the page is "Devices": each phone with name and last seen, Unpair on each row,
+// Cases (QA_CASES=a,b): mac (ux#2979: a fresh Wizard for Mac before its Tailscale sign-in: the Agent Service answers
+// 'unavailable', the Mac setup page behind /wizard/mac-setup/phone answers 'off'; the page offers Sign in to Tailscale,
+// which gives a login.tailscale.com link and, once signed in, the pairing QR), nowhere (both answer unavailable/404:
+// a plain note, no promised update), desktop (the page is "Devices": each phone with name and last seen, Unpair on each row,
 // "Pair another phone" opens the web/phone/ pane beside the chat with the connect QR), phone (412 px: the same
 // list; Pair another phone shows the same phone-connect's connect-another steps in place).
 // Usage: QA_PLAYWRIGHT=<module> [QA_CHROMIUM=/usr/bin/chromium] [QA_OUT=dir] [QA_WEB=web dir] node tests/qa-devices-page.cjs
@@ -11,7 +14,7 @@ const { MODEL_OPTIONS } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://devices-page.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'devices-page-evidence');
-const CASES = (process.env.QA_CASES || 'desktop,phone').split(',');
+const CASES = (process.env.QA_CASES || 'mac,nowhere,desktop,phone').split(',');
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
 const SESSION = 'wizard_' + (now - 120e3) + '_aaaaaaaaaaaa';
@@ -22,13 +25,17 @@ const PHONES = [
   { name: 'old-iphone', os: 'iOS', online: false, last_seen: iso(now - 3 * 3600e3) },
 ];
 let phonesNow = PHONES;
+// The Mac setup page's own Phone Setup (relayed by the Mac window's door); null: no such door (404).
+let mac = null, service = null;
 const view = () => ({ step: 'phone_seen', wizard_url: 'https://wizard-5.example.ts.net/', device_name: 'wizard-5.example.ts.net', phones: phonesNow,
   install_url: 'https://tailscale.com/download', error: null });
 
 async function runCase(browser, name) {
-  const desktop = name === 'desktop';
-  const entry = { name, errors: [], console: [], shots: [] };
+  const desktop = name !== 'phone';   // mac and nowhere: a Wizard for Mac's desktop shell
+  const entry = { name, errors: [], console: [], shots: [], outside: [] };
   phonesNow = PHONES;
+  mac = name === 'mac' ? { step: 'off', this_device: 'wizard', phones: [], error: null } : null;
+  service = ['mac', 'nowhere'].includes(name) ? { step: 'unavailable', error: null, phones: [] } : null;
   const context = await browser.newContext(desktop ? { viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' }
     : { viewport: { width: 412, height: 900 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block',
       userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' });
@@ -43,11 +50,15 @@ async function runCase(browser, name) {
     const page = await context.newPage();
     await context.route('**/*', async r => {
       const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
-      if (u.origin !== origin) return r.abort();
+      if (u.origin !== origin) { entry.outside.push(u.href); return r.abort(); }
       if (p === '/wizard/v1/ui-preferences') return r.fulfill({ json: { migrations: { 'launcher-seed-v1': true } } });
       if (p === '/wizard/v1/ui-preferences/seed') return r.fulfill({ json: { seeded: false, preferences: {} } });
-      if (p === '/wizard/v1/setup/phone') return r.fulfill({ json: view() });
-      if (p === '/wizard/mac-setup/phone') return r.fulfill({ status: 404, json: { error: 'not_found' } });
+      if (p === '/wizard/v1/setup/phone') return r.fulfill({ json: service || view() });
+      if (p === '/wizard/mac-setup/phone' || p === '/wizard/mac-setup/phone/start') {
+        if (!mac) return r.fulfill({ status: 404, json: { error: 'not_found' } });
+        if (method === 'POST' && mac.step === 'off') mac = { ...mac, step: 'signin', signin_url: 'https://login.tailscale.com/a/qa2979', device: 'wizard' };
+        return r.fulfill({ json: { ...mac } });
+      }
       if (p === '/wizard/v1/settings') return r.fulfill({ json: { settings: { agent: { name: 'Merlin' }, owner: { name: 'Ana' }, setup: { phone_seen_at: iso(now - 86400e3) } } } });
       if (!['GET', 'HEAD'].includes(method)) return r.fulfill({ json: { ok: true } });
       if (p === prefix + 'installed-apps.json') return r.fulfill({ json: { apps: [] } });
@@ -84,7 +95,38 @@ async function runCase(browser, name) {
         text: sec.innerText.replace(/\s+/g, ' ').slice(0, 900),
       };
     });
-    const until = async (fn, what, ms = 20000) => { const end = Date.now() + ms; let v; while (Date.now() < end) { try { v = await state(); if (fn(v)) return v; } catch (_) {} await nap(300); } await shot('fail-' + what.replace(/\W+/g, '-')); throw new Error('timed out: ' + what + ' ' + JSON.stringify(v)); };
+    const until = async (fn, what, ms = 20000) => { const end = Date.now() + ms; let v; while (Date.now() < end) { try { v = await state(); if (await fn(v)) return v; } catch (_) {} await nap(300); } await shot('fail-' + what.replace(/\W+/g, '-')); throw new Error('timed out: ' + what + ' ' + JSON.stringify(v)); };
+    if (name === 'nowhere') {
+      const v = await until(v => /can’t be set up/.test(v.text), 'the unavailable note');
+      await nap(300); await shot('1-unavailable');
+      entry.page = v;
+      assert.ok(/Phone access can’t be set up on this Wizard\./.test(v.text), v.text);
+      const pageText = v.text.slice(v.text.lastIndexOf('Device access'));   // the page, not the Settings list beside it
+      assert.ok(!/update|nothing you need to do/i.test(pageText), 'no promised update: ' + pageText);
+      return entry;
+    }
+    if (name === 'mac') {
+      let v = await until(v => v.buttons.includes('Sign in to Tailscale'), 'Sign in to Tailscale offered');
+      await nap(300); await shot('1-sign-in');
+      entry.page = v;
+      const pageText = v.text.slice(v.text.lastIndexOf('Device access'));   // the page, not the Settings list beside it
+      assert.ok(!/update|isn’t available|can’t be set up/i.test(pageText), 'no unavailable note: ' + pageText);
+      await page.locator('[data-pc="start"]').filter({ visible: true }).click();
+      v = await until(v => /Sign in to Tailscale/.test(v.text) && /login\.tailscale\.com\/a\/qa2979/.test(v.text + v.buttons.join(' ')), 'the Tailscale sign-in link');
+      await nap(300); await shot('2-signin');
+      // Its Sign in to Tailscale button opens the sign-in page.
+      await page.locator('[data-pc="open"][data-kind="signin"]').filter({ visible: true }).click();
+      const end = Date.now() + 10000;
+      while (!entry.outside.some(u => u.startsWith('https://login.tailscale.com/a/qa2979')) && Date.now() < end) await nap(200);
+      entry.signin = entry.outside.filter(u => /login\.tailscale\.com/.test(u));
+      assert.ok(entry.signin.length, 'Sign in to Tailscale opens login.tailscale.com: ' + JSON.stringify(entry.outside));
+      // Signed in: the Mac setup page relays the served address; the page reaches the pairing QR.
+      mac = { ...mac, step: 'serving', signin_url: null, wizard_url: 'https://wizard-5.example.ts.net/', device_name: 'wizard-5.example.ts.net' };
+      v = await until(async () => page.evaluate(() => [...document.querySelectorAll('.pc-qr[data-qr^="wizard://connect?origin="]')].some(n => n.getClientRects().length > 0)), 'the pairing QR', 30000);
+      await nap(800); await shot('3-qr');
+      entry.qr = true;
+      return entry;
+    }
     let v = await until(v => /anas-pixel/.test(v.text), 'the paired phones listed');
     await nap(500); await shot('1-page');
     entry.page = v;

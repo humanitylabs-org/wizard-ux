@@ -80,5 +80,8 @@ test('without brief the wording is unchanged', async () => {
   assert.doesNotMatch(await render(PC, STATES.off), /pc-more/);
   assert.match(await render(PC, STATES.serving), /Open the companion app on your device, tap <b>Scan QR code<\/b>/);
   assert.match(await render(PC, STATES.phone_seen), /Open the companion app on your device any time\./);
-  assert.match(await render(PC, STATES.unavailable), /Device access isn’t available on this Wizard yet/);
+  // ux#2979: no promised update; it says plainly that phone access can't be set up here.
+  assert.match(await render(PC, STATES.unavailable), /Phone access can’t be set up on this Wizard\./);
+  assert.match(await render(PC, STATES.unavailable, { brief: true }), /Phone access can’t be set up here\./);
+  assert.doesNotMatch(source, /update brings|Wizard update|nothing you need to do/i);
 });

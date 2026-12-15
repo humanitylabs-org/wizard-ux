@@ -866,7 +866,9 @@
   function phones() {
     if (PH.pc || typeof window.WizPhoneConnect?.create !== 'function' || typeof fetch !== 'function') return PH.pc;
     PH.pc = window.WizPhoneConnect.create({
-      layout: phoneShell(), qrScript: 'setup/vendor/qrcode.js',
+      // The default API is the box's (WizPhoneConnect.boxApi): on a Mac before its Tailscale sign-in that is the Mac
+      // setup page, so the page offers the sign-in like the onboarding pane (ux#2979).
+      layout: phoneShell(), qrScript: 'setup/vendor/qrcode.js', startLabel: 'Sign in to Tailscale',
       active: () => PH.wanted && document.visibilityState === 'visible',
       // The connection pill's evidence: Wizard's live reads are failing from this device (not a missing permission).
       offline: () => { const L = window.WizLive; return !!L && !!L.error && L.error !== 'access'; },
