@@ -57,13 +57,13 @@ test('switch on: a planned restart says who, why and about how long, counts the 
   const h = setup();
   h.notice(NOTICE);
   // Shown at once, while the box still answers: nothing waits for the connection grace.
-  assert.match(h.text(), /Oscar is restarting · System update · usually back in about 2 min · 0:00/);
+  assert.match(h.text(), /Oscar is restarting · System updateUsually back in about 2 min · 0:00/);
   assert.match(h.html(), /data-wxnet="restarting"/);
   assert.doesNotMatch(h.text(), /Reconnecting/);
   assert.ok(h.store.get('wos.restart-notice.v1'), 'kept on this device for while the box is gone');
   h.down();
   h.advance(45e3);
-  assert.match(h.text(), /Oscar is restarting · System update · usually back in about 2 min · 0:45/);
+  assert.match(h.text(), /Oscar is restarting · System updateUsually back in about 2 min · 0:45/);
   h.advance(30e3); await flush();
   assert.match(h.text(), /1:15$/);
   assert.doesNotMatch(h.html(), /data-wxtroubleshoot/, 'no Troubleshoot while the restart is on time');
@@ -85,7 +85,7 @@ test('switch on: a restart that runs long says so and offers the Troubleshooter'
   h.advance(150e3); await flush();
   assert.doesNotMatch(h.html(), /data-wxtroubleshoot/);
   h.advance(40e3); await flush(); h.advance(10); await flush();
-  assert.match(h.text(), /Oscar is restarting · System update · taking longer than usual · 3:10/);
+  assert.match(h.text(), /Oscar is restarting · System update.*Taking longer than usual · 3:10/);
   assert.match(h.html(), /<button type="button" data-wxtroubleshoot[^>]*>Troubleshoot<\/button>/);
   assert.equal(h.ctx.WizReach.auto, 1, 'now it may pop up');
 });
@@ -112,13 +112,13 @@ test('switch on: the notice survives a reload while the box is gone', () => {
   a.notice(NOTICE); a.down(); a.advance(30e3);
   const b = setup({ store, clockAt: Date.UTC(2026, 11, 15, 9, 21, 0) });
   b.down(); b.advance(10);
-  assert.match(b.text(), /Oscar is restarting · System update · usually back in about 2 min · 1:00/);
+  assert.match(b.text(), /Oscar is restarting · System updateUsually back in about 2 min · 1:00/);
 });
 
 test('switch on: a restart the box stays up for (Hermes) ends when the box drops the notice', () => {
   const h = setup();
   h.notice({ what: 'hermes', reason: 'Hermes update', expect_s: 60, at: '2026-12-15T09:30:00.000Z' });
-  assert.match(h.text(), /Oscar is restarting · Hermes update · usually back in about 1 min/);
+  assert.match(h.text(), /Oscar is restarting · Hermes updateUsually back in about 1 min/);
   h.advance(40e3);
   h.notice(null);
   assert.match(h.text(), /Back after a restart \(Hermes update, 1 min\)/);
@@ -128,7 +128,7 @@ test('switch on: a WizardOS update reads as a restart too', () => {
   const h = setup();
   h.ctx.WosUpdates = { updating: true };
   h.event('wos:os-update');
-  assert.match(h.text(), /Oscar is restarting · WizardOS update · usually back in about 2 min/);
+  assert.match(h.text(), /Oscar is restarting · WizardOS updateUsually back in about 2 min/);
   h.notice(null);
   assert.match(h.text(), /Oscar is restarting · WizardOS update/, 'a health read without a notice does not end an update');
   h.advance(70e3);

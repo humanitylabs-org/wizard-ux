@@ -64,6 +64,29 @@
     if (osUpdating()) rnSet(rn ? rn.at : 'os-update', rn ? rn.what : 'wizardos', rn ? rn.reason : 'WizardOS update', rn ? rn.expect : 120);
     else if (rn?.at === 'os-update') rnFinish();
   }
+  // While a restart is known, read the box's health every 5 s (and only then): an answer without the notice means it
+  // is back, also when no read of the shell failed in between (a Hermes restart, a quiet phone screen).
+  let rnWatchT = 0, rnWatchBusy = false;
+  function rnWatch() {
+    clearTimeout(rnWatchT); rnWatchT = 0;
+    if (!rnOn() || !rn) return;
+    rnWatchT = setTimeout(async () => {
+      rnWatchT = 0;
+      if (!rn || !rnOn()) return;
+      if (!document.hidden && !rnWatchBusy) {
+        rnWatchBusy = true;
+        const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+        const timer = ctl ? setTimeout(() => ctl.abort(), 4000) : 0;
+        let body = null;
+        try { const r = await fetch('/wizard/health', { cache: 'no-store', credentials: 'same-origin', signal: ctl?.signal }); body = r.ok ? await r.json() : null; } catch (_) {}
+        finally { if (timer) clearTimeout(timer); rnWatchBusy = false; }
+        if (body && typeof body === 'object') rnHealth(body.restart_notice || null);
+        else if (rn && !rn.down) { rn.down = true; rnSave(); }
+        render();
+      }
+      rnWatch();
+    }, 5000);
+  }
   const rnClock = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   const rnLate = () => !!rn && Date.now() - rn.since > rn.expect * 1000 + RN_LATE_MS;
   const rnHhmm = t => { try { return new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); } catch (_) { return ''; } };
@@ -299,9 +322,12 @@
     if (restarting) {
       // The planned restart the box announced: what, why, about how long, and how long it has been.
       if (net === 'offline' || net === 'reconnecting') autoTroubleshoot();
+      if (!rnWatchT) rnWatch();
       const late = rnLate(), took = Date.now() - rn.since;
-      const text = [`${agent()} is restarting`, rn.reason, late ? 'taking longer than usual' : `usually back in about ${Math.max(1, Math.round(rn.expect / 60))} min`].filter(Boolean).join(' · ');
-      parts.push(`<div class="wx-banner net reconnecting rn" role="status" title="${esc(text)}" data-wxnet="restarting"><span class="wx-row"><span class="wx-spin" aria-hidden="true"></span><span class="wx-s" data-wxrn>${esc(text)} · <span class="wx-rn-t">${rnClock(took)}</span></span>${late ? '<span class="wx-actions"><button type="button" data-wxtroubleshoot aria-label="Open the Troubleshooter">Troubleshoot</button></span>' : ''}</span></div>`);
+      // Two lines, so a phone shows all of it: who and why, then how long.
+      const head = [`${agent()} is restarting`, rn.reason].filter(Boolean).join(' · ');
+      const sub = `${late ? 'Taking longer than usual' : `Usually back in about ${Math.max(1, Math.round(rn.expect / 60))} min`} · ${rnClock(took)}`;
+      parts.push(`<div class="wx-banner net reconnecting rn" role="status" aria-label="${esc(head + ' · ' + sub)}" data-wxnet="restarting"><span class="wx-row"><span class="wx-spin" aria-hidden="true"></span><span class="wx-s" data-wxrn>${esc(head)}</span>${late ? '<span class="wx-actions"><button type="button" data-wxtroubleshoot aria-label="Open the Troubleshooter">Troubleshoot</button></span>' : ''}</span><span class="wx-rn-sub">${esc(sub)}</span></div>`);
     }
     else if (updating) parts.push(`<div class="wx-banner upd" role="status" data-wxupd><span class="wx-spin" aria-hidden="true"></span><span class="wx-m">${esc(UPDATING)}</span></div>`);
     else if ((net === 'offline' || net === 'reconnecting') && alerted()) {
@@ -318,13 +344,13 @@
         // also says what still happens to what you write.
         let short = String(window.WizReach?.label?.('read', { diagnosis }) || diagnosis?.short || 'Reconnecting…').replace(/ · retrying$/, '');
         // Switch on: an unplanned drop says since when, and the Troubleshooter is offered after a few minutes.
-        const plain = rnOn() && kind === 'reconnecting' && /^Reconnecting/.test(short);
+        const plain = rnOn() && kind === 'reconnecting' && /^(Reconnecting|Can’t reach Wizard)/.test(short);
         if (plain) short = `Can’t reach your server since ${rnHhmm(downSince)} · retrying`;
         const offer = !rnOn() || !tooSoon();
         parts.push(`<div class="wx-banner net ${kind}" role="status" title="${esc(full)}" data-wxnet="${kind}"><span class="wx-row"><span class="wx-spin" aria-hidden="true"></span><button type="button" class="wx-s" data-wxoffopen aria-label="${esc(short)}. Show connection checks">${esc(short)}</button>${offer ? '<span class="wx-actions"><button type="button" data-wxtroubleshoot aria-label="Open the Troubleshooter">Troubleshoot</button></span>' : ''}</span></div>`);
       }
     }
-    if (rnBack && !restarting && rnOn()) parts.push(`<div class="wx-banner net restored" role="status" data-wxnet="restored-restart"><span class="wx-i">✓</span><span class="wx-m">${esc(rnBack)}</span></div>`);
+    if (rnBack && !restarting && rnOn()) parts.push(`<div class="wx-banner net restored" role="status" data-wxnet="restored-restart"><span class="wx-row"><span class="wx-i" aria-hidden="true">✓</span><span class="wx-s">${esc(rnBack)}</span></span></div>`);
     else if (net === 'restored' && !offHappy) parts.push(`<div class="wx-banner net restored" role="status" data-wxnet="restored"><span class="wx-i">✓</span><span class="wx-m">Back online</span></div>`);
     const crit = criticals(), sig = crit.map(s => s.id).sort().join(',');
     if (crit.length && sig !== critHidden && !H.inboxOpen?.()) {
