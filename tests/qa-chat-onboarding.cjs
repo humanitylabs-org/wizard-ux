@@ -55,7 +55,6 @@ async function runCase(browser, name) {
     await context.routeWebSocket('**/*', w => w.close());
     await context.addInitScript(fb => {
       if (window !== top) return; window.webkit = { messageHandlers: { wizardNative: { postMessage() {} } } };
-      if (fb) localStorage.setItem('wos.skin-tweaks.v1', JSON.stringify({ version: 1, preset: 'none', off: {}, mix: { 'wizard/onboarding-feedback': true } }));
     }, fb);
     await context.route('**/*', async r => {
       const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
@@ -206,7 +205,7 @@ async function runCase(browser, name) {
     const listed = () => page.evaluate(id => { const n = [...document.querySelectorAll('[data-chopen]')].find(x => x.dataset.chopen === id); return !!n && n.getClientRects().length > 0; }, MEET);
 
     // 1 · Welcome + checklist on the Meet chat; Meet is in the chat list from the start (no message in it yet)
-    let v = await until(v => v.rows.includes('welcome') && v.check.length === (fb ? 4 : 3), 'welcome');
+    let v = await until(v => v.rows.includes('welcome') && v.check.length === 4, 'welcome');
     await nap(2500); v = await view();
     await shot('1-welcome');
     const fullWidth = v.chatX;
@@ -217,9 +216,9 @@ async function runCase(browser, name) {
       ['Import memories from the AI you already use', 'Bring over what ChatGPT, Claude, Claude Code or Hermes know about you.'],
       ['Use Wizard on the go', 'Get the WizardOS app on your Android phone or iPhone.'],
       ['Never miss a message again', 'Connect your messaging apps into one inbox in Messages.'],
-      ...(fb ? [['Help shape Wizard', 'Tell the team what\u2019s broken or what you\u2019d like next.']] : [])]);
-    assert.match(v.lastBot, fb ? /set up in four quick steps/ : /set up in three quick steps/);
-    assert.equal(await page.evaluate(() => document.querySelector('[data-cob-check] .cob-ch')?.textContent), fb ? 'Four quick steps0 of 4 done' : 'Three quick steps0 of 3 done');
+      ['Help shape Wizard', 'Tell the team what\u2019s broken or what you\u2019d like next.']]);
+    assert.match(v.lastBot, /set up in four quick steps/);
+    assert.equal(await page.evaluate(() => document.querySelector('[data-cob-check] .cob-ch')?.textContent), 'Four quick steps0 of 4 done');
     // (QA_WIDTH under 720: the phone-size layout, whose chat list sits behind the open chat)
     if (!(Number(process.env.QA_WIDTH) < 720)) assert.equal(await listed(), true, 'the Meet chat is listed while the welcome shows');
     assert.equal(v.banner, false, 'no phone banner'); assert.ok(!v.frames.some(f => f.app === 'importer'), 'no automatic Importer');
@@ -246,7 +245,7 @@ async function runCase(browser, name) {
       assert.match(phoneText, /Sign in to Tailscale|Get the companion app|Pair your phone/, 'the phone sheet\'s three steps in the pane');
       assert.deepEqual(v.buttons, ['My phone is connected', 'Do this later']);
       assert.match(v.lastBot, /^Use Wizard on the go\. Scan the code on the right with your phone's camera to get the WizardOS app for Android or iPhone, then follow its three steps\.$/);
-      assert.deepEqual(v.check, ['importer:later', 'phone:now', 'messenger:todo']);
+      assert.deepEqual(v.check, ['importer:later', 'phone:now', 'messenger:todo', 'feedback:todo']);
       // "Open the Importer" reopens that step's app in the same pane (it replaces the phone pane)
       await page.locator('[data-cob-open="importer"]').filter({ visible: true }).last().click();
       await onePane('importer', 'Open the Importer link');
@@ -262,6 +261,8 @@ async function runCase(browser, name) {
       assert.ok(!/Messenger/.test(v.lastBot + v.checkNames.flat().join(' ')), 'the step line and the card say Messages, never Messenger');
       // 5 · Do this later on the last step goes to Finish; the pane closes, the chat gets its full width back
       await tap('Do this later');
+      v = await until(v => v.state?.at === 'feedback', 'later on Messages goes to the Feedback step (on for every new setup, no switch)');
+      await tap('Maybe later');
       v = await until(v => v.state?.at === 'finish', 'later on the last step goes to Finish');
       const end = Date.now() + 15000; let p; while (Date.now() < end) { p = await pane(); if (!p.apps.length) break; await nap(400); }
       assert.deepEqual(p.apps, [], 'Finish closes the pane'); v = p.v;
@@ -269,7 +270,7 @@ async function runCase(browser, name) {
       await shot('5-finish');
       v = await until(v => v.buttons.length === 2, 'Finish buttons', 10000);
       assert.deepEqual(v.buttons, ['Send me tips', 'No thanks']);
-      assert.deepEqual(v.check, ['importer:later', 'phone:todo', 'messenger:later'], 'done/next never tick a step; Do this later marks it Later');
+      assert.deepEqual(v.check, ['importer:later', 'phone:todo', 'messenger:later', 'feedback:later'], 'done/next never tick a step; Do this later marks it Later');
       await tap('No thanks');
       v = await until(v => v.state?.at === 'done', 'done');
       assert.ok(v.state.nudgeAt, 'steps left for later: one nudge the next day');
@@ -330,7 +331,9 @@ async function runCase(browser, name) {
       v = await until(v => v.state?.at === 'messenger', 'typed later moves on');
       await onePane('messenger', 'messages after typed later');
       await say('next');
-      v = await until(v => v.state?.at === 'finish', 'typed next on the last step: Finish');
+      v = await until(v => v.state?.at === 'feedback', 'typed next on Messages: the Feedback step');
+      await say('later');
+      v = await until(v => v.state?.at === 'finish', 'typed later on the last step: Finish');
       assert.equal(box.runs.length, 1, 'only the real question reached the AI');
       await shot('4-typed-finish');
     }
