@@ -50,7 +50,14 @@ test('no usable subscription: the server\'s plain reason comes back, never a gen
   const { L } = popWith(() => ({ status: 503, json: { error: 'lookup_no_provider', detail: 'Look up needs a connected Claude, ChatGPT or Tinfoil subscription. Connect one in its app, then tap Retry.' } }));
   const r = await L.explain({ text: 'logos' });
   assert.equal(r.unavailable, true); assert.match(r.reason, /needs a connected Claude, ChatGPT or Tinfoil subscription/);
-  await assert.rejects(L.explain({ text: 'one two three four five six seven eight nine' }), /short phrase/);
+  await assert.rejects(L.explain({ text: ' “ ” ' }), /short phrase/);
+  // Issue 2991: a sentence goes whole; longer than a paragraph is cut to its first part, never refused.
+  const whole = popWith(() => ({ status: 200, lines: [{ type: 'done', text: 'It says the maker copies a perfect model.', model: 'claude-haiku-4-5' }] }));
+  const sentence = 'The demiurge shapes the world from an eternal model that never changes';
+  assert.equal((await whole.L.explain({ text: sentence })).text, 'It says the maker copies a perfect model.');
+  assert.equal(whole.sent[0].body.text, sentence);
+  await whole.L.explain({ text: 'word '.repeat(400) });
+  assert.equal(whole.sent[1].body.text.split(/\s+/).length, 200);
   const bad = popWith(() => ({ status: 200, lines: [{ type: 'done', text: '- a\n- b', model: '' }] }));
   assert.equal((await bad.L.explain({ text: 'logos' })).unavailable, true, 'an invalid answer is not shown');
 });

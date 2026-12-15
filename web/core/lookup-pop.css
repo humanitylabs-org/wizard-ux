@@ -15,7 +15,7 @@
 .wos-lookup .lk-term { font-family: var(--wz-font-ui); font-size: var(--wz-text-md); font-weight: 650; line-height: 1.3; color: var(--wz-text); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .wos-lookup .lk-body { margin: var(--wz-space-2) 0 0; font-family: var(--wz-font-reading, var(--wz-font-ui)); font-size: var(--wz-text-lg); line-height: 1.45; color: var(--wz-text); overflow-wrap: anywhere; }
 .wos-lookup[data-state="loading"] .lk-body, .wos-lookup[data-state="streaming"] .lk-body, .wos-lookup[data-state="error"] .lk-body { color: var(--wz-text-secondary); }
-.wos-lookup small { display: block; margin-top: var(--wz-space-3); color: var(--wz-text-muted); font-family: var(--wz-font-ui); font-size: 0.66rem; font-weight: 700; line-height: 1; letter-spacing: .12em; text-transform: uppercase; }
+.wos-lookup small { display: block; margin-top: var(--wz-space-3); color: var(--wz-text-muted); font-family: var(--wz-font-ui); font-size: 0.66rem; font-weight: 700; line-height: 1.35; letter-spacing: .12em; text-transform: uppercase; }
 .wos-lookup .lk-retry {
   display: inline-flex; align-items: center; min-height: 32px; margin-left: var(--wz-space-1); padding: 0 var(--wz-space-3); border-radius: var(--wz-radius-pill);
   border: 1px solid var(--wz-border); background: var(--wz-accent-soft); color: var(--wz-accent);

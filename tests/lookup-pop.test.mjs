@@ -142,13 +142,47 @@ test('popover contract: Wisdom endpoint shape, server-picked fast model, abort f
   newer.answer([{ type: 'done', model: 'claude-haiku-4-5', text: 'An Athenian lawmaker.' }]); await settleAll();
   older.answer([{ type: 'done', model: 'claude-haiku-4-5', text: 'A lost island.' }]); await settleAll();
   assert.equal(body(), 'An Athenian lawmaker.');
-  // closing aborts too; a selection over 8 words or 128 characters is never sent
+  // closing aborts too; an empty selection is never sent
   p.L.open({ text: 'Critias' }); const open = g.calls.at(-1); p.L.close(); assert.equal(open.aborted, true);
   const n = g.calls.length;
-  p.L.open({ text: 'one two three four five six seven eight nine' }); p.L.open({ text: 'x'.repeat(129) });
-  assert.equal(g.calls.length, n, 'too long: nothing asked');
+  p.L.open({ text: ' “ ” ' });
+  assert.equal(g.calls.length, n, 'nothing to explain: nothing asked');
   assert.equal(body(), 'Select a word or short phrase to explain.');
   assert.deepEqual(touched, [], 'nothing stored in the browser');
+});
+
+// Issue 2991 (James: "I just want a way to highlight something and have the AI explain it to me briefly"): one word, one
+// sentence and a full paragraph are each sent whole; past the server's limits the first paragraph-sized part is explained,
+// the rest leads the after-context, and the small line says so.
+const SENTENCE = "The demiurge appears in Plato's Timaeus as a craftsman who shapes the world from an eternal model.";
+const PARAGRAPH = `${SENTENCE} ${'He looks to the unchanging forms and makes the visible cosmos as good a likeness of them as matter allows. '.repeat(8)}`.trim();
+test('Look up explains a word, a sentence or a whole paragraph, and the first part of anything longer', async () => {
+  assert.ok(PARAGRAPH.length > 900 && PARAGRAPH.length <= 1200 && PARAGRAPH.split(/\s+/).length <= 200);
+  const g = wisdom(), p = popDom({ fetch: g.fetch });
+  const small = () => p.doc.querySelector('.wos-lookup small').textContent;
+  for (const text of ['demiurge', SENTENCE, PARAGRAPH]) {
+    p.L.open({ text, before: 'Earlier words. ', after: ' Later words.' });
+    const call = g.calls.at(-1);
+    assert.equal(call.body.text, text.replace(/[.]$/, ''), `${text.length} characters sent whole`);
+    assert.equal(p.L.state.cut, false); assert.equal(small(), 'AI explanation');
+    call.answer([{ type: 'done', model: 'claude-haiku-4-5', text: 'The craftsman god shapes the world after a perfect pattern.' }]); await settleAll();
+    assert.equal(p.doc.querySelector('.wos-lookup .lk-body').textContent, 'The craftsman god shapes the world after a perfect pattern.');
+  }
+  // Two paragraphs: still offered, never refused; the first ≤1,200 characters / ≤200 words, ending on a sentence.
+  const long = `${PARAGRAPH} ${PARAGRAPH}`;
+  p.L.open({ text: long, before: 'Earlier words. ', after: ' Later words.' });
+  const call = g.calls.at(-1);
+  assert.ok(call.body.text.length <= 1200 && call.body.text.split(/\s+/).length <= 200, 'within the server limits');
+  assert.ok(call.body.text.length > 900, 'about a paragraph, not a phrase');
+  assert.ok(long.startsWith(call.body.text) && /[.]$/.test(call.body.text), 'the first part, ending on a sentence');
+  assert.ok(call.body.after.length <= 800 && long.slice(call.body.text.length).trim().startsWith(call.body.after.trim().slice(0, 40)), 'the rest leads the after-context, ≤800');
+  assert.equal(call.body.before, 'Earlier words. ');
+  assert.equal(p.L.state.cut, true); assert.equal(small(), 'AI explanation · first part only');
+  call.answer([{ type: 'done', model: 'claude-haiku-4-5', text: 'The craftsman god shapes the world after a perfect pattern.' }]); await settleAll();
+  assert.equal(small(), 'AI explanation · first part only', 'the answer keeps saying so');
+  // One endless word is cut at the character limit.
+  p.L.open({ text: 'x'.repeat(1500) }); assert.equal(g.calls.at(-1).body.text.length, 1200);
+  p.L.close(); p.L.open({ text: 'logos' }); assert.equal(p.L.state.cut, false, 'a newer short lookup is whole again');
 });
 
 // Issue 885, chat parity: a lookup from a main, host-profile, container or restricted thread carries that thread's agent and

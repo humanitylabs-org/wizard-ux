@@ -188,6 +188,9 @@ test('the thread header no longer carries the model; a draft keeps the label out
   assert.equal(fitWorld().row, false, 'empty, short placeholder: the label stays in the corner');
   assert.equal(fitWorld({ value: 'hi' }).row, true, 'a draft: the label gets its own strip');
   assert.equal(fitWorld({ lines: 3 }).row, true, 'a three-line placeholder');
+  // wizard-ux issue 2992: a two-line placeholder with a short last line still collides (the first line runs through
+  // the label's 40px tap target).
+  assert.equal(fitWorld({ lines: 2, lastEnd: 40 }).row, true, 'a two-line placeholder, short last line');
   assert.equal(fitWorld({ lastEnd: 280 }).row, true, 'the last line would run under the label');
   assert.equal(fitWorld({ scrollHeight: 90 }).row, true, 'a scrolling box');
   assert.equal(fitWorld({ value: 'hi' }).ta.style.paddingRight, '14px');
