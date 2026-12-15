@@ -90,14 +90,39 @@
   * icon(app) gives the app's sigil html (the shell's own), '' for a page no app owns. Hover or focus shows a small
   * still preview of the page (a scaled frame that takes no input), loaded on the first hover only. */
  function peekCard({ icon = () => '', appName = () => '', doc = globalThis.document } = {}) {
-   let card = null, cur = null, sized = false, ro = null, watched = null;
+   let card = null, cur = null, sized = false, ro = null, watched = null, kept = null;
    const esc = v => window.WizCore?.esc ? window.WizCore.esc(v) : String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
    /* Reply card at the top (wizard-ux issue 2927; on for everyone): the card sits 12 px under the top of its chat's
     * transcript, 16 px in from the chat's right edge, and the preview hangs under it at the card's width with the
     * phone menus' pointer (core/link-peek.css). Measured on show, repaint, hover, focus and resize; with too little
     * room down to the composer, or a chat too narrow to stay readable beside the card, the preview is skipped
-    * (data-nopv) and the card with its Open stays. */
+    * (data-nopv) and the card with its Open stays.
+    * A clear right margin (wizard-ux issue 2946): while the card shows, the transcript's own right padding grows so its
+    * content (owner bubbles, wide replies, tables, code) ends 24 px left of the card and the preview under it, on the
+    * same background. Set when the card shows (hover and focus find it already there, so the preview re-wraps and moves
+    * nothing), kept through scroll and resize, given back on hide. A chat too narrow to keep a readable column beside
+    * the card gets no margin and no preview (the card and its Open stay). */
    const seen = x => !!(x && x.isConnected && x.getClientRects().length);
+   const unkeep = () => { kept?.el.style.removeProperty('padding-right'); kept = null; };
+   function margin(win, msgs, m, c) {
+     if (kept && kept.el !== msgs) unkeep();
+     // the transcript's own padding, measured without the margin again only when its width changes (padding never
+     // changes clientWidth); the scroll position is put back if that brief measure moved it
+     if (!kept || kept.w !== msgs.clientWidth) {
+       const top = msgs.scrollTop; msgs.style.removeProperty('padding-right');
+       const cs = win.getComputedStyle(msgs);
+       kept = { el: msgs, w: msgs.clientWidth, l: parseFloat(cs.paddingLeft) || 0, r: parseFloat(cs.paddingRight) || 0, set: null };
+       if (msgs.scrollTop !== top) msgs.scrollTop = top;
+     }
+     const wide = c.left - 24 - (m.left + kept.l) >= 280, need = Math.ceil(m.right - c.left) + 24, pad = wide && need > kept.r ? need : null;
+     if (pad !== kept.set || (pad != null && !msgs.style.getPropertyValue('padding-right'))) {
+       const bottom = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 4;
+       if (pad == null) msgs.style.removeProperty('padding-right'); else msgs.style.setProperty('padding-right', pad + 'px', 'important');
+       kept.set = pad;
+       if (bottom) msgs.scrollTop = msgs.scrollHeight;
+     }
+     return wide;
+   }
    function place() {
      if (!card) return;
      const st = card.style;
@@ -113,13 +138,13 @@
      const comp = [...box.querySelectorAll('.ch-compose')].find(seen);
      const floor = Math.min(win.innerHeight, comp ? comp.getBoundingClientRect().top : win.innerHeight);
      const room = Math.floor(floor - 8 - (c.bottom + 12));
-     const ok = room >= 120 && c.left - m.left >= 280;
+     const ok = margin(win, msgs, m, c) && room >= 120 && c.left - m.left >= 280;
      card.toggleAttribute('data-nopv', !ok);
      st.setProperty('--lpk-pvh', Math.max(0, Math.min(186, room)) + 'px');
    }
    function hide(wid) {
      if (!card || (wid != null && cur?.wid !== wid)) return;
-     card.remove(); card = null; cur = null; ro?.disconnect(); watched = null;
+     card.remove(); card = null; cur = null; ro?.disconnect(); watched = null; unkeep();
    }
    function show(wid, p) {
      if (cur && cur.wid === wid && cur.key === p.key) { cur.p = p; place(); return; }

@@ -20,8 +20,8 @@ const ALL = [
   { stem: 'ai-apps-light', view: 'ai-apps', skin: 'obsidian-light', w: 1440, h: 900 },
   { stem: 'ai-apps-short', view: 'ai-apps', skin: 'nebula', w: 1440, h: 360, none: true },
   { stem: 'classic-short', view: 'classic', skin: 'nebula', w: 1440, h: 400, none: true },
-  { stem: 'ai-apps-narrow', view: 'ai-apps', skin: 'nebula', w: 760, h: 900, none: true },
-  { stem: 'phone', view: 'phone', skin: 'nebula', w: 412, h: 915 },
+  { stem: 'ai-apps-narrow', view: 'ai-apps', skin: 'nebula', w: 760, h: 900, none: true, narrow: true },
+  { stem: 'phone', view: 'phone', skin: 'nebula', w: 412, h: 915, narrow: true },
 ];
 const CASES = process.env.QA_CASES ? ALL.filter(c => process.env.QA_CASES.split(',').includes(c.stem)) : ALL;
 const nap = ms => new Promise(r => setTimeout(r, ms)), iso = t => new Date(t).toISOString();
@@ -33,7 +33,14 @@ const report = [];
     for (const cs of CASES) {
       const { view, stem } = cs, phone = view === 'phone', entry = { stem, errors: [] }; report.push(entry);
       const now = Date.now();
-      const msgs = [{ role: 'user', content: 'Make the weekly report', timestamp: now / 1000 - 400 },
+      // wizard-ux issue 2946: long right-aligned owner messages and a wide reply (table, code) around the preview's height
+      const LONG = 'Please pull together everything from this week, including the numbers from the shop, the two supplier emails, the notes from Tuesday and anything still waiting on me, and keep it short enough to read on the train.';
+      const WIDE = 'Here is what came in:\n\n| Day | Orders | Revenue | Returns | Note |\n|---|---|---|---|---|\n| Monday | 41 | 1,240 | 2 | quiet start to the week |\n| Tuesday | 57 | 1,810 | 1 | supplier call moved |\n\n```\nweekly-total orders=98 revenue=3050 returns=3 suppliers=2 waiting=1 shipped=95 pending=3\n```';
+      const msgs = [{ role: 'user', content: LONG, timestamp: now / 1000 - 480 },
+        { role: 'assistant', content: WIDE, timestamp: now / 1000 - 470 },
+        { role: 'user', content: LONG + ' Thanks!', timestamp: now / 1000 - 460 },
+        { role: 'assistant', content: WIDE, timestamp: now / 1000 - 450 },
+        { role: 'user', content: 'Make the weekly report. ' + LONG, timestamp: now / 1000 - 400 },
         { role: 'assistant', content: `Here is the weekly report, ready to read: [Weekly report](${origin}/reports/weekly/index.html).`, timestamp: now / 1000 - 390 }];
       const row = { id: 'qa-a', title: 'Weekly report', runtime: 'direct', status: 'completed', updated_at: iso(now - 4e5), updatedAt: iso(now - 4e5), last_active: now / 1000 - 390, message_count: 2, messageCount: 2, archived: false, preview: 'Here is the weekly report' };
       const other = { ...row, id: 'qa-b', title: 'Groceries', preview: 'Milk and eggs', updated_at: iso(now - 9e5), updatedAt: iso(now - 9e5), last_active: now / 1000 - 900 };
@@ -90,6 +97,22 @@ const report = [];
             ptrRaw: ptr && [ptr.content, ptr.visibility, ptr.opacity, ptr.left, ptr.width], ptr: ptr && ptr.content !== 'none' && ptr.visibility === 'visible' && +ptr.opacity > 0.5 ? { w: parseFloat(ptr.width), h: parseFloat(ptr.height), left: parseFloat(ptr.left) + parseFloat(ptr.marginLeft), top: parseFloat(ptr.top), clip: ptr.clipPath, fill: ptr.backgroundImage, pvFill: pv && getComputedStyle(pv).backgroundImage, edge: edge.backgroundImage } : null,
             open: !!c?.querySelector('[data-lpk="open"]'), focus: document.activeElement?.dataset?.lpk || null };
         });
+        // wizard-ux issue 2946: message content (bubbles and everything in them) visible in the transcript that the card
+        // or the open preview covers; [] = the card and preview sit in a clear right margin
+        const covered = () => page.evaluate(() => {
+          const m = [...document.querySelectorAll('.ch-msgs')].find(x => x.getClientRects().length && x.querySelector('.msg.a'));
+          const c = document.querySelector('.wos-link-peek'), pv = c?.querySelector('.lpk-pv'); if (!m || !c) return [];
+          const v = m.getBoundingClientRect(), boxes = [c.getBoundingClientRect()];
+          if (pv && pv.getClientRects().length && getComputedStyle(pv).visibility === 'visible') boxes.push(pv.getBoundingClientRect());
+          const hit = [];
+          for (const el of m.querySelectorAll('.msg .bub, .msg .bub *')) for (const r of el.getClientRects()) {
+            const t = Math.max(r.top, v.top), b = Math.min(r.bottom, v.bottom); if (b - t < 1 || r.width < 1) continue;
+            for (const k of boxes) if (r.left < k.right - 0.5 && r.right > k.left + 0.5 && t < k.bottom - 0.5 && b > k.top + 0.5) hit.push(`${el.tagName.toLowerCase()}.${el.className || ''} ${Math.round(r.left)}-${Math.round(r.right)} x ${Math.round(t)}-${Math.round(b)} under ${Math.round(k.left)}-${Math.round(k.right)}`);
+          }
+          return [...new Set(hit)].slice(0, 6);
+        });
+        // one line of wrapping per bubble: hovering must not re-wrap anything
+        const wraps = () => page.evaluate(() => [...document.querySelectorAll('.ch-msgs .msg .bub')].filter(b => b.getClientRects().length).map(b => Math.round(b.getBoundingClientRect().height) + 'x' + Math.round(b.getBoundingClientRect().width)).join(','));
         await openThread('qa-a');
         await page.waitForFunction(() => [...document.querySelectorAll('.ch-msgs .bub a')].some(a => a.getClientRects().length && /Weekly report/.test(a.textContent)), null, { timeout: 15000 });
         await nap(3000);
@@ -105,6 +128,21 @@ const report = [];
         // hover
         await vis('.wos-link-peek .lpk-t').hover(); await nap(900);
         const g1 = entry.hover = await geo();
+        if (!cs.narrow) {
+          entry.covered = await covered();
+          assert.deepEqual(entry.covered, [], `${stem}: the card and its preview cover no message (issue 2946)`);
+          await page.mouse.move(5, cs.h - 5); await nap(400); const w0 = await wraps();
+          await vis('.wos-link-peek .lpk-t').hover(); await nap(600);
+          assert.equal(await wraps(), w0, `${stem}: hovering re-wraps nothing`);
+          // scrolled up, and after a resize, the margin holds
+          await page.evaluate(() => { const m = [...document.querySelectorAll('.ch-msgs')].find(x => x.getClientRects().length && x.querySelector('.msg.a')); m.scrollTop = Math.max(0, m.scrollTop - 260); }); await nap(400);
+          assert.deepEqual(await covered(), [], `${stem}: after scrolling up, nothing covered`);
+          await page.setViewportSize({ width: cs.w - 120, height: cs.h }); await nap(900);
+          await vis('.wos-link-peek .lpk-t').hover(); await nap(600);
+          assert.deepEqual(await covered(), [], `${stem}: after a resize, nothing covered`);
+          await page.setViewportSize({ width: cs.w, height: cs.h }); await nap(900);
+          await vis('.wos-link-peek .lpk-t').hover(); await nap(600);
+        }
         await page.screenshot({ path: path.join(out, `${stem}-2-hover.png`) });
         if (SHOTS) { const x = Math.max(0, Math.min(cs.w - 412, (g1.card?.r || cs.w) + 24 - 412)); await page.screenshot({ path: path.join(out, `${stem}-2-hover-412.png`), clip: { x, y: 0, width: 412, height: Math.min(cs.h, 560) } }); }
         assert.deepEqual({ l: g1.msgs.l, w: g1.msgs.w, scroll: g1.scroll, compose: g1.compose }, { l: g0.msgs.l, w: g0.msgs.w, scroll: g0.scroll, compose: g0.compose }, `${stem}: hovering moves nothing`);
