@@ -321,9 +321,10 @@
   const resSig = () => { const r = resource(); return r ? `${r.id}:${r.detail}` : ''; };
 
   /* ---------- render ---------- */
-  let lastHtml = '';
+  let lastHtml = '', lastSub = '';
   function render() {
     const parts = [];
+    let rnSub = '';
     // This is connection feedback, not a second outbox. A saved message may wait on
     // upload, device storage or admission while chat reads work. Chats keeps its
     // delivery card and Retry; only failed connection evidence raises this banner.
@@ -340,7 +341,7 @@
       // answers is WizardOS updating, not the agent restarting (issue 2956).
       const upd = rnIsUpdate(rn) && !rnMiss && net !== 'offline' && net !== 'reconnecting';
       const head = upd ? 'WizardOS is updating' : [`${agent()} is restarting`, rn.reason].filter(Boolean).join(' · ');
-      const sub = `${late ? 'Taking longer than usual' : `Usually ${upd ? 'done' : 'back'} in about ${Math.max(1, Math.round(rn.expect / 60))} min`} · ${rnClock(took)}`;
+      const sub = rnSub = `${late ? 'Taking longer than usual' : `Usually ${upd ? 'done' : 'back'} in about ${Math.max(1, Math.round(rn.expect / 60))} min`} · ${rnClock(took)}`;
       parts.push(`<div class="wx-banner net reconnecting rn" role="status" aria-label="${esc(head + ' · ' + sub)}" data-wxnet="restarting"><span class="wx-row"><span class="wx-spin" aria-hidden="true"></span><span class="wx-s" data-wxrn>${esc(head)}</span>${late ? '<span class="wx-actions"><button type="button" data-wxtroubleshoot aria-label="Open the Troubleshooter">Troubleshoot</button></span>' : ''}</span><span class="wx-rn-sub">${esc(sub)}</span></div>`);
     }
     else if (updating) parts.push(`<div class="wx-banner upd" role="status" data-wxupd><span class="wx-spin" aria-hidden="true"></span><span class="wx-m">${esc(UPDATING)}</span></div>`);
@@ -382,7 +383,18 @@
     }
     const html = parts.join('');
     if (html === lastHtml && document.getElementById('wxBanners')) return;
-    lastHtml = html;
+    // Only the restart clock moved (every second): change its words in place, so the pill doesn't replay its
+    // entrance animation and its spinner every tick (issue 2956).
+    const cur = document.getElementById('wxBanners')?.querySelector?.('[data-wxnet="restarting"]');
+    if (cur && rnSub && lastSub && rnSub !== lastSub && html.split(esc(rnSub)).join('\u0000') === lastHtml.split(esc(lastSub)).join('\u0000')) {
+      const subEl = cur.querySelector?.('.wx-rn-sub');
+      if (subEl) {
+        subEl.textContent = rnSub;
+        cur.setAttribute('aria-label', String(cur.getAttribute('aria-label') || '').split(lastSub).join(rnSub));
+        lastHtml = html; lastSub = rnSub; return;
+      }
+    }
+    lastHtml = html; lastSub = rnSub;
     const el = box(); el.innerHTML = html; el.hidden = !html; unfold();
     // The unfolded diagnosis floats over the screen; only the one-line pill makes room.
     document.documentElement.style?.setProperty('--wx-banner-height', `${Math.ceil((el.getBoundingClientRect?.().height || 28) - (el.querySelector?.('.wx-banner.net.open .wx-m')?.getBoundingClientRect?.().height || 0)) + 10}px`);

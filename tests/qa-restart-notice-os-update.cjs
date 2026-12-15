@@ -7,7 +7,8 @@
 //      `started_at`, epoch seconds); QA_STARTED=none leaves it out (an older App Manager): it counts from when this
 //      device first saw the update;
 //   2. the page is reloaded twice: the clock never goes back to 0:00 and never says "Back after a restart";
-//   3. the update ends: one "WizardOS updated" line.
+//   3. the pill stays on screen the whole time (it replayed its fade-in on every clock tick);
+//   4. the update ends: one "WizardOS updated" line.
 // QA_EXPECT=broken flips the asserts for main before the fix. Shots and report.json go to QA_OUT.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -71,7 +72,9 @@ const clockOf = s => { const m = /(\d+):(\d\d)\s*$/.exec(s || ''); return m ? +m
       const end = Date.now() + ms;
       while (Date.now() < end) {
         const t = await pill();
-        report.samples.push({ label, at: Math.round((Date.now() - opened) / 1000), text: t });
+        // Shown for real: on screen, not hidden or faded out.
+        const shown = await page.evaluate(() => { const b = document.querySelector('#wxBanners .wx-banner'); if (!b) return false; const r = b.getBoundingClientRect(), cs = getComputedStyle(b), box = getComputedStyle(document.getElementById('wxBanners')); return r.height > 0 && r.bottom > 0 && cs.visibility !== 'hidden' && +cs.opacity > 0.5 && box.display !== 'none' && +box.opacity > 0.5; }).catch(() => false);
+        report.samples.push({ label, at: Math.round((Date.now() - opened) / 1000), text: t, shown });
         await nap(200);
       }
     };
@@ -111,6 +114,8 @@ const clockOf = s => { const m = /(\d+):(\d\d)\s*$/.exec(s || ''); return m ? +m
     }
     assert.deepEqual(resets, [], 'no reload brings the clock back to 0:00');
     assert.deepEqual(stray, [], 'no "Back after a restart" while the update still runs');
+    // The pill stays on screen while its clock ticks (it used to replay its fade-in every second).
+    assert.deepEqual(report.samples.filter(s => s.text && s.shown === false), [], 'the pill never blinks out');
     assert.match(report.first, /^WizardOS is updating/);
     assert.match(report.first, /Usually done in about 6 min/);
     const c1 = clockOf(report.first), c2 = clockOf(report.reload2);
