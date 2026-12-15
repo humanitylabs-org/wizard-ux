@@ -17,27 +17,26 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const agent = () => { try { return window.WizConfig?.agent() || 'Wizard'; } catch (e) { return 'Wizard'; } };
   let netOpen = false;
-  /* Restart notice (humanitylabs-org/wizard-os#1650, switch wizard/restart-notice, off by default). Before a planned
-   * restart the box says what restarts, why and for how long (Agent Service /wizard/health `restart_notice`, read by
-   * core/reach.js and handed over as the 'wos:restart-notice' event; a WizardOS update counts too). The shell keeps it
-   * on this device while the box is gone, so the pill says "Oscar is restarting · System update · usually back in
-   * about 2 min · 0:45" instead of "Reconnecting…". With no notice it says "Can't reach your server since 9:20 ·
-   * retrying" and offers the Troubleshooter only after a few minutes. Once back: "Back after a restart (system update,
-   * 2 min)". With the switch off none of this runs and nothing is stored. */
-  const RN_ID = 'wizard/restart-notice', RN_KEY = 'wos.restart-notice.v1';
+  /* Restart notice (on for everyone, humanitylabs-org/wizard-os#1650; the switch wizard/restart-notice is gone).
+   * Before a planned restart the box says what restarts, why and for how long (Agent Service /wizard/health
+   * `restart_notice`, read by core/reach.js and handed over as the 'wos:restart-notice' event; a WizardOS update
+   * counts too). The shell keeps it on this device while the box is gone, so the pill says "Oscar is restarting ·
+   * System update · usually back in about 2 min · 0:45" instead of "Reconnecting…". With no notice it says "Can't
+   * reach your server since 9:20 · retrying" and offers the Troubleshooter only after a few minutes. Once back:
+   * "Back after a restart (system update, 2 min)". */
+  const RN_KEY = 'wos.restart-notice.v1';
   const RN_OFFER_MS = 3 * 60e3, RN_LATE_MS = 2 * 60e3, RN_BACK_MS = 8000, RN_CHAT_MS = 3 * 60e3, RN_KEEP_MS = 30 * 60e3;
-  const rnOn = () => { try { return String(document.documentElement?.dataset?.tweaks || '').split(/\s+/).includes(RN_ID); } catch (_) { return false; } };
   let rn = null, rnBack = '', rnBackT = 0, rnDone = '', rnInChat = false, rnMiss = false;
   const rnBoot = Date.now();
   let rnLoaded = false;
   function rnLoad() {
-    if (rn || rnLoaded || !rnOn()) return;
+    if (rn || rnLoaded) return;
     rnLoaded = true; // read once; after that this page's own copy is the truth
     try { const v = JSON.parse(localStorage.getItem(RN_KEY) || 'null'); if (v && Number.isFinite(v.since) && Date.now() - v.since < RN_KEEP_MS) rn = v; } catch (_) {}
   }
   function rnSave() { try { if (rn) localStorage.setItem(RN_KEY, JSON.stringify(rn)); else localStorage.removeItem(RN_KEY); } catch (_) {} }
   function rnSet(at, what, reason, expect) {
-    if (!rnOn() || at === rnDone) return;
+    if (at === rnDone) return;
     rnLoad();
     if (rn && rn.at === at) return;
     // A second notice for the same outage (the Agent Service's own stop after the computer's shutdown hook) keeps
@@ -65,7 +64,6 @@
     clearTimeout(rnBackT); rnBackT = setTimeout(() => { rnBack = ''; render(); }, RN_BACK_MS);
   }
   function rnHealth(n) {
-    if (!rnOn()) return;
     rnMiss = false;
     if (n && typeof n === 'object' && typeof n.at === 'string') rnSet(n.at, String(n.what || 'system'), typeof n.reason === 'string' ? n.reason.slice(0, 80) : '', n.expect_s);
     // The box answers with no notice: the restart is over. An update's own notice ends when the update does, also
@@ -84,7 +82,6 @@
   // About how long: a quick update ~2 min, the full installer ~6 min (oscar-main, 15 Dec: 7 min; issue 2956).
   const osExpect = () => { try { return window.WosUpdates?.state?.quick === true ? 120 : 360; } catch (_) { return 360; } };
   function rnOsUpdate() {
-    if (!rnOn()) return;
     rnLoad();
     if (osUpdating()) {
       const start = osStart();
@@ -98,19 +95,19 @@
   // 30 s: an answer without the notice means it is back, also when no read of the shell failed in between (a Hermes
   // restart, a quiet phone screen); a read that fails means the box is gone.
   const rnWatch = on => { try { window.WizReach?.watchNotice?.(on); } catch (_) {} };
-  addEventListener('wos:health-miss', () => { rnMiss = true; if (rnOn() && rn) { if (!rn.down) { rn.down = true; rnSave(); } render(); } });
+  addEventListener('wos:health-miss', () => { rnMiss = true; if (rn) { if (!rn.down) { rn.down = true; rnSave(); } render(); } });
   const rnClock = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   const rnLate = () => !!rn && Date.now() - rn.since > rn.expect * 1000 + RN_LATE_MS;
   const rnHhmm = t => { try { return new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); } catch (_) { return ''; } };
-  // When the Troubleshooter may be offered (and pop up): 1 minute as before; with the switch on, 3 minutes, or for a
-  // planned restart once it is 2 minutes past the time the box gave.
-  const tooSoon = () => (rnOn() ? (rn ? !rnLate() : downFor() < RN_OFFER_MS) : downFor() < AUTO_OPEN_MS);
+  // When the Troubleshooter may be offered (and pop up): 3 minutes, or for a planned restart once it is 2 minutes
+  // past the time the box gave.
+  const tooSoon = () => (rn ? !rnLate() : downFor() < RN_OFFER_MS);
   /* Connection trouble is a small pill at the top, after a grace so a momentary blip shows nothing. The checks open
    * only when the owner taps the pill, and a voice or capture starting tucks them away again (James, 1 Nov: no pop-up
-   * for a short outage). After a minute of real outage the Troubleshooter itself pops up, once per outage (James,
+   * for a short outage). After the offer time the Troubleshooter itself pops up, once per outage (James,
    * 15 Nov, issue 1472: "It should pop up"); closed, it stays closed, and Troubleshoot on the pill opens it again.
-   * A routine Agent Service deploy (~25-50 s) never pops it (issue 1828): it waits AUTO_OPEN_MS of failure the owner
-   * could see (hidden time is not counted) and is skipped while the Troubleshooter's own status says ok. */
+   * An unplanned drop offers it after RN_OFFER_MS (3 minutes, hidden time not counted); a planned restart only once
+   * it runs RN_LATE_MS past the time the box gave, and is skipped while the Troubleshooter's own status says ok. */
   function captureBusy() {
     const shared = window.WizAppCapture?.getState?.();
     const voice = window.__wos?.voice || window.__wux?.voice;
@@ -130,11 +127,9 @@
   let netAlerted = false; // An online hint cannot retract feedback already shown in this outage.
   // Once per outage, and not again for 10 minutes even if Wizard flaps, so a closed Troubleshooter stays closed.
   const AUTO_AGAIN_MS = 10 * 60e3;
-  // A deploy restarts the Agent Service for ~20 s plus a slow first read: only a failure past a minute is an outage.
-  const AUTO_OPEN_MS = 60e3;
   let autoDone = false, autoAt = 0, autoProbe = null, autoProbeAt = 0;
   function autoTroubleshoot() {
-    if (autoDone || autoProbe || document.hidden || captureBusy() || fatalOpen || (osUpdating() && !(rnOn() && rn)) || tooSoon()) return;
+    if (autoDone || autoProbe || document.hidden || captureBusy() || fatalOpen || (osUpdating() && !rn) || tooSoon()) return;
     if (autoAt && Date.now() - autoAt < AUTO_AGAIN_MS) { autoDone = true; return; }
     // Only as a window inside the shell: never leave the shell for the bare page by itself.
     if (typeof window.WizOpenApp !== 'function' || !window.WizReach?.open) return;
@@ -252,7 +247,7 @@
     }
     net = n; log('net:' + n);
     const down = n === 'offline' || n === 'reconnecting';
-    if (rnOn()) { rnLoad(); if (rn && down && !rn.down) { rn.down = true; rnSave(); } else if (rn && !down && (was === 'offline' || was === 'reconnecting')) rnFinish(); }
+    rnLoad(); if (rn && down && !rn.down) { rn.down = true; rnSave(); } else if (rn && !down && (was === 'offline' || was === 'reconnecting')) rnFinish();
     if (down && !downSince) {
       downSince = Date.now(); downHidden = 0; armGrace();
       // An outage may be a WizardOS update this page hasn't heard about yet (Automatic, another device): ask now.
@@ -330,8 +325,8 @@
     // delivery card and Retry; only failed connection evidence raises this banner.
     if (!(net === 'offline' || net === 'reconnecting')) netOpen = false;
     const updating = osUpdating();
-    if (rnOn()) rnLoad();
-    const restarting = rnOn() && rn;
+    rnLoad();
+    const restarting = !!rn;
     if (restarting) {
       // The planned restart the box announced: what, why, about how long, and how long it has been.
       if (net === 'offline' || net === 'reconnecting') autoTroubleshoot();
@@ -358,16 +353,16 @@
         // The same request-neutral words every read surface uses (WizReach.label); a device that is simply offline
         // also says what still happens to what you write.
         let short = String(window.WizReach?.label?.('read', { diagnosis }) || diagnosis?.short || 'Reconnecting…').replace(/ · retrying$/, '');
-        // Switch on: an unplanned drop says since when, and the Troubleshooter is offered after a few minutes.
-        const plain = rnOn() && kind === 'reconnecting' && /^(Reconnecting|Can’t reach Wizard)/.test(short);
+        // An unplanned drop says since when, and the Troubleshooter is offered after a few minutes.
+        const plain = kind === 'reconnecting' && /^(Reconnecting|Can’t reach Wizard)/.test(short);
         if (plain) short = `Can’t reach your server since ${rnHhmm(downSince)} · retrying`;
-        const offer = !rnOn() || !tooSoon();
+        const offer = !tooSoon();
         parts.push(`<div class="wx-banner net ${kind}" role="status" title="${esc(full)}" data-wxnet="${kind}"><span class="wx-row"><span class="wx-spin" aria-hidden="true"></span><button type="button" class="wx-s" data-wxoffopen aria-label="${esc(short)}. Show connection checks">${esc(short)}</button>${offer ? '<span class="wx-actions"><button type="button" data-wxtroubleshoot aria-label="Open the Troubleshooter">Troubleshoot</button></span>' : ''}</span></div>`);
       }
     }
     // The old chain stays as it was: "Back online" never shows beside the WizardOS update banner or a down pill.
     // Shown in the chat already: the pill stays quiet (no "Back online" either) for those few seconds.
-    if (rnBack && !restarting && !updating && rnOn()) { if (!rnInChat) parts.push(`<div class="wx-banner net restored" role="status" data-wxnet="restored-restart"><span class="wx-row"><span class="wx-i" aria-hidden="true">✓</span><span class="wx-s">${esc(rnBack)}</span></span></div>`); }
+    if (rnBack && !restarting && !updating) { if (!rnInChat) parts.push(`<div class="wx-banner net restored" role="status" data-wxnet="restored-restart"><span class="wx-row"><span class="wx-i" aria-hidden="true">✓</span><span class="wx-s">${esc(rnBack)}</span></span></div>`); }
     else if (!restarting && !updating && net === 'restored' && !offHappy) parts.push(`<div class="wx-banner net restored" role="status" data-wxnet="restored"><span class="wx-i">✓</span><span class="wx-m">Back online</span></div>`);
     const crit = criticals(), sig = crit.map(s => s.id).sort().join(',');
     if (crit.length && sig !== critHidden && !H.inboxOpen?.()) {
