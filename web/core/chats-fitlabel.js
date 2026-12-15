@@ -44,7 +44,10 @@ window.WizCore.chatsParts.fitlabel = function ({ addFiles, chatVars, picker, W }
     const scrolls = ta.scrollHeight > ta.clientHeight + 2;
     const hasDraft = ta.value.length > 0;
     ta.style.paddingBottom = '';
-    ta._fitKey = key; ta._fitRow = hasDraft || lineCount >= 3 || lastEnd > room || scrolls;
+    // A wrapped placeholder (wizard-ux issue 2992: the alert's "Message Wizard about the open alert…"): every line but the
+    // last runs to the right edge, and the label's 40px tap target reaches up into the line above the last, so a short
+    // last line proves nothing. Two lines or more always get the strip; a one-line placeholder keeps the corner.
+    ta._fitKey = key; ta._fitRow = hasDraft || lineCount >= 2 || lastEnd > room || scrolls;
     ta.parentElement.classList.toggle('lab-row', ta._fitRow);
   }
   return { fitLabel };
