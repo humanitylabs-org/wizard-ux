@@ -23,8 +23,7 @@
     "wizard/sent-running-count",
     "wizard/voice-call",
     "wizard/apprail-follows-split",
-    "wizard/restart-notice",
-    "wizard/tile-menu-hint"
+    "wizard/restart-notice"
   ],
   "defaults": [],
   "promotedDefaults": [],
