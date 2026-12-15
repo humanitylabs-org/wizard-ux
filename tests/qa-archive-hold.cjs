@@ -2,8 +2,10 @@
 // Chats Archive works like TG style (wizard-ux issue 2063, on for everyone).
 // One click archives a settled and a working chat; both stay archived while the box's list still answers with the old
 // state (~15 s), 60 s later and after the working run finishes (the Agent Service un-archives it with its reply). A
-// chat comes back only when the owner sends in it (no tag) or the agent starts a new message there itself (a
-// "Back: <agent> wrote" tag on the row until he opens it).
+// chat comes back only when the owner sends in it or the agent starts a new message there itself, in both cases as a
+// plain two-line row (James dropped the "Back: <agent> wrote" line, wizard-ux issue 2982).
+// QA_FOCUS=back runs only that: archive a settled chat, the agent writes there after the hold, the row comes back with
+// no third line (~90 s; the full run waits on Inbox rows for working chats, which now sit in Sent).
 // Synthetic origin only: every owner endpoint is a fixture, nothing leaves this browser.
 // Usage: QA_PLAYWRIGHT=<module> [QA_TREE=<checkout>] [QA_STAGE=baseline] [QA_ONLY=phone|desktop] [QA_OUT=dir]
 //        [QA_LAG=15000] [QA_HOLD_CHECK=62000] node tests/qa-archive-hold.cjs
@@ -13,7 +15,7 @@ const fs = require('node:fs'), path = require('node:path');
 const { chromium } = require(process.env.QA_PLAYWRIGHT || '../tools/qa-playwright.cjs');
 const TREE = path.resolve(process.env.QA_TREE || path.join(__dirname, '..'));
 const OUT = process.env.QA_OUT || path.join(process.env.TMPDIR || '/tmp', 'archive-hold-2063');
-const BASELINE = process.env.QA_STAGE === 'baseline';
+const BASELINE = process.env.QA_STAGE === 'baseline', FOCUS = process.env.QA_FOCUS === 'back';
 const LAG = Number(process.env.QA_LAG || 15000), HOLD_CHECK = Number(process.env.QA_HOLD_CHECK || 62000);
 const origin = 'https://archive-hold-2063.test', prefix = '/wizard-os-home/';
 fs.mkdirSync(OUT, { recursive: true });
@@ -93,12 +95,17 @@ async function open(browser, desktop) {
 }
 // A row the owner sees in his list (not inside a collapsed Archive section).
 const shown = (page, sid) => page.evaluate(s => window.__rows(s).filter(n => !n.closest('details:not([open])')).length, sid);
-const tagOf = (page, sid) => page.evaluate(s => window.__rows(s).map(n => (n.closest('.ch-row-wrap, .aad-rw') || n).querySelector('[data-archive-back]')?.textContent || '').find(Boolean) || '', sid);
+// Anything under the title besides the row's own two lines (the dropped "Back: <agent> wrote" line, issue 2982).
+const tagOf = (page, sid) => page.evaluate(s => window.__rows(s).map(n => { const w = n.closest('.ch-row-wrap, .aad-rw') || n;
+  return [...w.querySelectorAll('[data-archive-back], .ch-ib-back, .ch-ib-sub')].map(x => x.textContent).join(' ') || (/\bBack: .* wrote\b/.exec(w.textContent) || [''])[0]; }).find(Boolean) || '', sid);
+// The agent starts a new message in the archived settled chat itself (a watch, a schedule).
+const agentWrites = server => { const r = server.get(SETTLED); Object.assign(r, { wizard_run_id: 'run-agent-2', preview: 'Your package shipped', preview_role: 'assistant', wizard_last_assistant_at: Date.now() / 1000, last_active: Date.now() / 1000, message_count: 4 }); server.set(SETTLED, false); };
 const refresh = page => page.evaluate(() => window.WizLive.refresh()).catch(() => {});
 
 // The row's menu's Archive (slim rows, issue 2225: no Archive button on the row).
 async function archiveByMenu(page, desktop, sid) {
-  if (desktop) {
+  // The desktop AI Chats app now draws the same Chats rows as the phone; the older .aad-rw list is kept as a fallback.
+  if (desktop && await page.locator(`.aad-rw[data-sid="${sid}"]`).count()) {
     await page.locator(`.aad-rw[data-sid="${sid}"] .aad-row`).first().dispatchEvent('contextmenu');
     await page.locator('[role="menuitem"]').filter({ hasText: /^\s*Archive/ }).first().click();
   } else {
@@ -111,8 +118,21 @@ async function scenario(browser, desktop) {
   const shell = desktop ? 'desktop' : 'phone', label = shell, shot = n => page.screenshot({ path: path.join(OUT, `${shell}-${n}.png`) });
   const { ctx, page, server } = await open(browser, desktop);
   try {
-    await page.waitForFunction(ids => ids.every(id => window.__rows(id).length), [SETTLED, WORKING, LONG], { timeout: 20000 });
+    await page.waitForFunction(ids => ids.every(id => window.__rows(id).length), FOCUS ? [SETTLED] : [SETTLED, WORKING, LONG], { timeout: 20000 });
     await sleep(500); await shot('0-before');
+    if (FOCUS) {
+      const t0 = Date.now();
+      await archiveByMenu(page, desktop, SETTLED); await sleep(250);
+      check(await shown(page, SETTLED) === 0, `${label}: settled chat leaves the list at once (one click)`);
+      while (Date.now() - t0 < HOLD_CHECK) { await refresh(page); await sleep(3000); }
+      check(await shown(page, SETTLED) === 0, `${label}: still archived after the hold`);
+      agentWrites(server); await sleep(LAG + 1000); await refresh(page); await sleep(1500);
+      await shot('3-agent-back');
+      check(await shown(page, SETTLED) === 1, `${label}: an agent-started message brings the chat back`);
+      check(await tagOf(page, SETTLED) === '', `${label}: it comes back with no "Back: … wrote" line`, await tagOf(page, SETTLED));
+      check(server.errors.length === 0, `${label}: no page errors`, server.errors);
+      return;
+    }
     check(await shown(page, SETTLED) && await shown(page, WORKING), `${label}: both chats on screen before`);
     // --- one click each ---
     const t0 = Date.now();
@@ -157,20 +177,12 @@ async function scenario(browser, desktop) {
     check(await shown(page, SENDS) === 1, `${label}: the owner's own send brings his chat back`);
     check(await tagOf(page, SENDS) === '', `${label}: no tag when he sent in it himself`, await tagOf(page, SENDS));
     // --- the agent starts a new message in the archived settled chat itself (a watch, a schedule) ---
-    const sRow = server.get(SETTLED); Object.assign(sRow, { wizard_run_id: 'run-agent-2', preview: 'Your package shipped', preview_role: 'assistant', wizard_last_assistant_at: Date.now() / 1000, last_active: Date.now() / 1000, message_count: 4 }); server.set(SETTLED, false);
+    agentWrites(server);
     await sleep(LAG + 1000); await refresh(page); await sleep(1500);
     await shot('3-agent-back');
     const tag = await tagOf(page, SETTLED);
     check(await shown(page, SETTLED) === 1, `${label}: an agent-started message brings the chat back`);
-    check(/^Back: .+ wrote$/.test(tag), `${label}: its row says "Back: <agent> wrote"`, tag);
-    {
-      await page.evaluate(sid => { const a = window.__wux || window.__wos; a.openThread ? a.openThread(sid) : a.openWizardThread(sid); }, SETTLED);
-      await sleep(1200);
-      await page.evaluate(() => { const a = window.__wux || window.__wos; if (a.onBack) a.onBack(); else a.escStep?.(); }); await sleep(800);
-      if (!desktop) await page.evaluate(() => window.__wos.openSheet('inbox'));
-      await sleep(800);
-      check(await tagOf(page, SETTLED) === '', `${label}: the tag goes once he opened the chat`, await tagOf(page, SETTLED));
-    }
+    check(tag === '', `${label}: it comes back with no "Back: … wrote" line (issue 2982)`, tag);
     check(server.errors.length === 0, `${label}: no page errors`, server.errors);
   } catch (e) { check(false, `${label}: harness`, String(e.stack || e).split('\n').slice(0, 4).join(' | ')); try { await shot('error'); } catch {} }
   finally { await ctx.close(); }
