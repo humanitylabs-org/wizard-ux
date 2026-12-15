@@ -1,11 +1,12 @@
 'use strict';
-// Triple-tap the AI chats tile for a New chat ready to type (wizard-ux issue 2994, switch wizard/chats-triple-tap-new)
-// in a real browser, disposable synthetic box only. Phone 390x844 (Android, QA_WIDTH for others), Nebula. Switch on:
+// Triple-tap the AI chats tile opens a New chat ready to type (humanitylabs-org/wizard-ux#2994, on for everyone
+// since Robert's own show-and-tell yes, 15 Dec 2026; switch wizard/chats-triple-tap-new removed) in a real browser,
+// disposable synthetic box only. Phone 390x844 (Android, QA_WIDTH for others), Nebula:
 //   three quick taps from Home, the Sent list, the Chats menu, an open chat and a routed agent's chat (typed reply kept)
 //   each open one blank New chat with its field focused, no menu, nothing sent or created; a New chat holding words is
 //   kept as a saved draft (as the list's + does); a single tap still opens the menu, a double tap still lands on Inbox,
-//   three spaced taps never open a draft, the + still opens New chat. Switch off (QA_SWITCH=off runs only that): three
-//   quick taps do what they do today (no New chat). Taps carry a phone's own times (CDP timestamps); QA_CPU=6 slows it.
+//   three spaced taps never open a draft, the + still opens New chat. Taps carry a phone's own times (CDP timestamps);
+//   QA_CPU=6 slows it. QA_STAGE=baseline (QA_WEB=<a pre-feature web tree>): the same walk and shots with no assertions.
 // Shots and report.json go to QA_OUT.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -13,6 +14,7 @@ const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'https://chats-triple-tap-2994.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'chats-triple-tap-evidence');
+const SW = process.env.QA_STAGE !== 'baseline';
 const SKINS = (process.env.QA_SKINS || 'nebula').split(',');
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3, D = 864e5;
@@ -41,28 +43,27 @@ const raw = (sid, s) => ({ id: sid, title: s.title, runtime: 'direct', status: s
   ...(s.channel ? { channel: s.channel, tags: [s.channel] } : { tags: [] }) });
 const CLAUDE = { title: 'Claude essay', at: now - 40 * M, msgs: [['user', 'Draft an essay', 0], ['assistant', 'Here is a draft.', 60]] };
 const SENT = () => ({ rows: [{ id: 'sent_' + 'c'.repeat(24), at: now - 5 * D, source: 'orb', text: 'Plan the garden beds', route: 'agent', decided_by: 'model', state: 'done', thread_id: 'qa-read', tags: [] }], next: null, check: null });
-const report = { origin, web, cases: [] };
+const report = { origin, web, stage: SW ? 'candidate' : 'baseline', cases: [] };
 // A long Inbox, so it scrolls.
 const FILL = () => Object.fromEntries(Array.from({ length: 30 }, (_, i) => ['qa-fill' + i, { title: 'Filler chat ' + (i + 1), at: now - (3 + i) * 36e5 - 3 * D, msgs: [['user', 'Question ' + (i + 1), 0], ['assistant', 'Answer ' + (i + 1), 60]] }]));
 
 (async () => {
   const browser = await chromium.launch();
   try {
-    for (const [skin, sw] of SKINS.flatMap(s => (process.env.QA_SWITCH ? [process.env.QA_SWITCH] : ['on', 'off']).map(w => [s, w]))) {
-      const stem = `${sw}-${skin}`, entry = { stem, errors: [], refused: [], writes: [], sends: [], steps: {} }; report.cases.push(entry);
+    for (const skin of SKINS) {
+      const stem = `${skin}`, entry = { stem, errors: [], refused: [], writes: [], sends: [], steps: {} }; report.cases.push(entry);
       const threads = { ...fresh(), ...FILL() };
       const context = await browser.newContext({ viewport: { width: Number(process.env.QA_WIDTH || 390), height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block', userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' });
       try {
         await context.routeWebSocket('**/*', w => w.close());
-        await context.addInitScript(({ skin, sw }) => {
+        await context.addInitScript(({ skin }) => {
           if (window !== top) return;
           if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
-          for (const [k, v] of Object.entries({ 'wos.shell': 'phone', 'wux.shell': 'phone', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': skin,
-            'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: sw === 'on' ? { 'wizard/chats-triple-tap-new': true } : {} }) })) localStorage.setItem(k, v);
+          for (const [k, v] of Object.entries({ 'wos.shell': 'phone', 'wux.shell': 'phone', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': skin })) localStorage.setItem(k, v);
           window.__vib = []; try { navigator.vibrate = ms => { window.__vib.push(ms); return true; }; } catch (_) {}
           // (which event the composer's focus came in: inside the tap's click, a phone raises its keyboard; iOS only then)
           const fo = HTMLElement.prototype.focus; HTMLElement.prototype.focus = function (...x) { if (this.matches?.('.ch-compose textarea')) (window.__focusIn = window.__focusIn || []).push(window.event?.type || ''); return fo.apply(this, x); };
-        }, { skin, sw });
+        }, { skin });
         await context.route('**/*', async r => {
           const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
           if (u.origin !== origin) { entry.refused.push({ method, url: q.url(), reason: 'external' }); return r.abort(); }
@@ -159,15 +160,10 @@ const FILL = () => Object.fromEntries(Array.from({ length: 30 }, (_, i) => ['qa-
         await tapAt(tile); await nap(900);
         await page.waitForFunction(() => document.querySelector('.ch-list [data-chopen="qa-new"]'), null, { timeout: 15000 });
         await nap(600);
-        S.inbox = await look(); assert.equal(S.inbox.view, 'inbox'); assert.equal(S.inbox.section, 'chats'); await shot('0-inbox');
-        if (sw === 'off') {
-          // Off: three quick taps are a double tap and a single tap, as today: no New chat.
-          S.offTriple = await taps(3, 200); await shot('1-off-three-taps');
-          assert.ok(S.offTriple.after.thread !== '__new__', 'switch off: no New chat ' + JSON.stringify(S.offTriple.after));
-          await tapAt('.sec-tile[data-sec="home"]'); S.offHome = await taps(3, 200);
-          assert.ok(S.offHome.after.thread !== '__new__', 'switch off, from Home: no New chat ' + JSON.stringify(S.offHome.after));
-          S.offDbl = await taps(2, 200); if (S.offDbl.after.menu) await tapAt(tile);
-          assert.ok(S.offDbl.after.view === 'inbox' && S.offDbl.after.thread === null, 'switch off: a double tap still lands on Inbox');
+        S.inbox = await look(); if (SW) { assert.equal(S.inbox.view, 'inbox'); assert.equal(S.inbox.section, 'chats'); } await shot('0-inbox');
+        if (!SW) {
+          // Baseline (a pre-feature web tree): just the before shots, no assertions.
+          S.baselineTriple = await taps(3, 200); await shot('1-baseline-three-taps');
         } else {
           // 1. From Home: the third tap opens New chat, focused, in the frame of the tap.
           await tapAt('.sec-tile[data-sec="home"]'); S.home = await look(); assert.equal(S.home.section, 'home'); await shot('1-home');
@@ -231,16 +227,18 @@ const FILL = () => Object.fromEntries(Array.from({ length: 30 }, (_, i) => ['qa-
           await page.fill('.ch-compose textarea', ''); await nap(300); await toList();
         }
         // Nothing sent, no conversation made.
-        assert.equal(entry.sends.length, 0, 'nothing sent ' + JSON.stringify(entry.sends));
-        assert.equal(entry.writes.filter(x => /sessions|runs|chat/.test(x.path) && x.method === 'POST').length, 0, 'no chat created ' + JSON.stringify(entry.writes));
-        assert.equal(entry.errors.length, 0, 'browser errors: ' + entry.errors.join('; '));
-        assert.equal(entry.refused.filter(x => x.reason === 'unexpected-write').length, 0, 'unexpected writes: ' + JSON.stringify(entry.refused));
+        if (SW) {
+          assert.equal(entry.sends.length, 0, 'nothing sent ' + JSON.stringify(entry.sends));
+          assert.equal(entry.writes.filter(x => /sessions|runs|chat/.test(x.path) && x.method === 'POST').length, 0, 'no chat created ' + JSON.stringify(entry.writes));
+          assert.equal(entry.errors.length, 0, 'browser errors: ' + entry.errors.join('; '));
+          assert.equal(entry.refused.filter(x => x.reason === 'unexpected-write').length, 0, 'unexpected writes: ' + JSON.stringify(entry.refused));
+        }
         entry.pass = true;
       } catch (e) { entry.failure = e.stack; const pages = context.pages(); if (pages[0]) await pages[0].screenshot({ path: path.join(out, stem + '-failure.png') }).catch(() => {}); }
       finally { fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2)); await context.close(); }
     }
   } finally { await browser.close(); }
   const failed = report.cases.filter(c => !c.pass);
-  console.log(JSON.stringify({ cases: report.cases.length, passed: report.cases.length - failed.length, failed: failed.map(c => c.stem + ': ' + String(c.failure).split('\n').slice(0, 2).join(' ')), screenshots: fs.readdirSync(out).filter(f => f.endsWith('.png')).length }));
+  console.log(JSON.stringify({ stage: report.stage, cases: report.cases.length, passed: report.cases.length - failed.length, failed: failed.map(c => c.stem + ': ' + String(c.failure).split('\n').slice(0, 2).join(' ')), screenshots: fs.readdirSync(out).filter(f => f.endsWith('.png')).length }));
   if (failed.length || !report.cases.length) process.exitCode = 1;
 })().catch(e => { console.error(e); process.exitCode = 1; });

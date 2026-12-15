@@ -22,8 +22,7 @@
     "wizard/answers-in-inbox",
     "wizard/voice-call",
     "wizard/apprail-follows-split",
-    "wizard/devices-setup-steps",
-    "wizard/chats-triple-tap-new"
+    "wizard/devices-setup-steps"
   ],
   "defaults": [],
   "promotedDefaults": [],
