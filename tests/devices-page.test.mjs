@@ -1,4 +1,4 @@
-// Settings › Devices (humanitylabs-org/wizard-ux#2825, switch wizard/devices-page, off by default). James chose a
+// Settings › Devices (humanitylabs-org/wizard-ux#2825, on for everyone since 15 Dec 2026). James chose a
 // Settings page called Devices: paired phones with name and last seen, Unpair on each phone, Pair another phone
 // opening the web/phone/ pane. Runs the real settings.js and phone-connect.js against a fake Phone Setup answer.
 // Browser proof on both shells: tests/qa-devices-page.cjs.
@@ -19,14 +19,14 @@ const PHONES = [
   { name: 'tab', os: 'android', online: false, last_seen: null },
 ];
 
-async function harness({ on = true, shell = 'desktop', pane = true } = {}) {
+async function harness({ shell = 'desktop', pane = true } = {}) {
   const calls = { pane: [], closed: 0 };
   class FixedDate extends Date { constructor(...a) { super(...(a.length ? a : [NOW])); } static now() { return NOW; } }
   const s = { console, Map, Set, Date: FixedDate, String, Promise, JSON, Math, Object, Array, AbortController, setTimeout, clearTimeout, setImmediate, CSS: { escape: String },
     navigator: { userAgent: 'Desktop' }, location: { host: 'example.test' },
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} } };
   s.window = s; s.self = s;
-  s.document = { activeElement: null, visibilityState: 'visible', documentElement: { dataset: { shell, tweaks: on ? 'wizard/devices-page' : '' } },
+  s.document = { activeElement: null, visibilityState: 'visible', documentElement: { dataset: { shell } },
     addEventListener() {}, createElement: () => ({ style: {} }), body: { appendChild() {} } };
   s.addEventListener = () => {};
   s.WizBrand = { html: 'W' };
@@ -47,15 +47,7 @@ async function harness({ on = true, shell = 'desktop', pane = true } = {}) {
   return { s, root, view, act, calls };
 }
 
-test('switch off: the page is Phones & devices exactly as before (no Unpair, no Pair another phone)', async () => {
-  const h = await harness({ on: false });
-  assert.match(h.root.innerHTML, /Phones &amp; devices|Phones & devices/);
-  assert.match(h.root.innerHTML, /Remove a device/);
-  assert.match(h.root.innerHTML, /Android · Online</);
-  assert.doesNotMatch(h.root.innerHTML, /Unpair|Pair another phone|Last seen|data-device-row/);
-});
-
-test('switch on: the page is Devices, one row per phone with name, kind and last seen, Unpair on each', async () => {
+test('the page is Devices, one row per phone with name, kind and last seen, Unpair on each', async () => {
   const h = await harness();
   const html = h.root.innerHTML;
   assert.match(html, /<h2[^>]*>Devices<|>Devices</);
