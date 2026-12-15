@@ -187,7 +187,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Sent's running count**: Running chats.
 - **Voice calls in apps**: Voice calls.
 - **Working chats in Inbox**: At its bottom.
-- **Working clock in chats**: Counting clock.
 
 Switches that are ordinary settings or views, not tester switches:
 - **Notifications in Chats**: Alerts as threads. Where: Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone).
@@ -205,6 +204,7 @@ Switches that are ordinary settings or views, not tester switches:
 
 No longer switches (owners and old chats may still name them):
 - **Best for lines in the model menu**: on for all.
+- **Working clock in chats**: on for all.
 - **Wizard switcher always at top left**: on for all.
 - **Feedback step in the first chat**: on for all.
 - **First-time tips**: on for all.

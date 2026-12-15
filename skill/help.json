@@ -425,10 +425,6 @@
       "help": "Tile ▾.",
       "where": "Settings › Try new features › Menu hint on the Messages tile"
     },
-    "wizard/working-clock": {
-      "help": "Counting clock.",
-      "where": "Settings › Try new features › Working clock in chats"
-    },
     "wizard/sent-running-count": {
       "help": "Running chats.",
       "where": "Settings › Try new features › Sent's running count"
@@ -652,6 +648,7 @@
   },
   "retired": {
     "Best for lines in the model menu": "on for all.",
+    "Working clock in chats": "on for all.",
     "Wizard switcher always at top left": "on for all.",
     "Feedback step in the first chat": "on for all.",
     "First-time tips": "on for all.",
