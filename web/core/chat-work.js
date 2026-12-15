@@ -32,13 +32,13 @@
   };
   const cleanPlan = p => (Array.isArray(p) ? p : []).slice(0, 40).map((it, i) => ({ id: String(it?.id || `item-${i}`), content: String(it?.content || '').replace(/\s+/g, ' ').trim().slice(0, 160), status: STATUS.has(it?.status) ? it.status : 'pending' })).filter(it => it.content);
 
-  /* A counting clock on the live row (wizard-os issue 1614, switch wizard/working-clock, off by default). The row is
-   * otherwise drawn once per paint, so a long model turn with no events (Hermes sends none while the model writes a
-   * long tool argument) froze it at "Working · 1s" and looked like a hang. On: "Working… 1m 05s", "Writing… 4m 12s ·
-   * 1,240 characters" while answer text streams, ticked every second on the shell's shared timer, and only after
-   * QUIET_MS with no new output (stream event, step or transcript change) "No new output for 3m 05s · may be stuck". */
-  const CLOCK = 'wizard/working-clock', QUIET_MS = 180000;
-  const clockOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(CLOCK); } catch (_) { return false; } };
+  /* A counting clock on the live row (wizard-os issue 1614; retired as a switch, on for everyone, 15 Dec 2026). The
+   * row is otherwise drawn once per paint, so a long model turn with no events (Hermes sends none while the model
+   * writes a long tool argument) froze it at "Working · 1s" and looked like a hang. Now it keeps a clock that counts
+   * every second, ticked on the shell's shared timer: "Working… 1m 05s", "Writing… 4m 12s · 1,240 characters" while
+   * answer text streams, and only after QUIET_MS with no new output (stream event, step or transcript change) "No new
+   * output for 3m 05s · may be stuck". */
+  const QUIET_MS = 180000;
   function clock(ms) {
     const s = Math.max(0, Math.floor((fin(ms) ? ms : 0) / 1000)), m = Math.floor(s / 60), h = Math.floor(m / 60), ss = String(s % 60).padStart(2, '0');
     return h ? `${h}h ${String(m % 60).padStart(2, '0')}m ${ss}s` : m ? `${m}m ${ss}s` : `${s}s`;
@@ -131,7 +131,7 @@
     // own live row (chat-power workHtml). Every other caller (incognito's row, redrawn on every delta) keeps its label.
     // A turn with no start time has no clock to count from either.
     const oc = o.clock;
-    if (live && oc && fin(r.start) && !helper && !o.otherChat && !o.stopping && !waiting && clockOn()) {
+    if (live && oc && fin(r.start) && !helper && !o.otherChat && !o.stopping && !waiting) {
       const at = fin(o.now) ? o.now : Date.now(), since = r.start;
       const c = { since, last: Math.max(since, fin(r.last) ? r.last : 0, fin(oc.lastOutput) ? oc.lastOutput : 0), chars: Math.max(0, Number(oc.chars) || 0), base: [r.plan ? `${r.done} of ${r.plan.length}` : '', doing].filter(Boolean).join(' · ') };
       const cl = clockLabel(c, at);
