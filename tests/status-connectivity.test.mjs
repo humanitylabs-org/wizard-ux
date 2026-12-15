@@ -35,7 +35,7 @@ test('idle background outage lasting 20 seconds shows only the existing pill', (
   h.advance(20000); h.L.emit(); h.ctx.WizCore.status.refresh();
   assert.equal(h.pop(), undefined); assert.equal(h.ctx.WizReach.checked, 0);
   assert.equal(h.ctx.WizCore.status.state.offline, 'pill');
-  assert.match(h.banner().innerHTML, /Reconnecting…/); assert.match(h.banner().innerHTML, /data-wxoffopen/);
+  assert.match(h.banner().innerHTML, /Can.t reach your server since/); assert.match(h.banner().innerHTML, /data-wxoffopen/);
   h.success(); assert.equal(h.state(), 'restored'); assert.match(h.banner().innerHTML, /Back online/);
 });
 test('capture, recording, mic holds and shell voice keep the pill from opening the checks, with no deferred reopening', () => {

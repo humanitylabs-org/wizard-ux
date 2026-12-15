@@ -130,7 +130,8 @@ for (const [state, short] of [['outage', 'Reconnecting…'], ['unreachable', 'Ca
     }
     const reads = await readSurfaces(api);
     assert.ok(reads['chat list read failure'].includes(short));
-    assert.equal(reads['global connection banner'], short.replace(/ · retrying$/, ''));
+    // The global connection banner now says since when it can't reach the server, not the plain short diagnosis.
+    assert.match(reads['global connection banner'], /Can.t reach your server since/);
     for (const [surface, html] of Object.entries(reads)) assert.doesNotMatch(html, /not sent|deliver/i, surface);
   });
 }

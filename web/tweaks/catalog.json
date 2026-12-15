@@ -22,8 +22,7 @@
     "wizard/answers-in-inbox",
     "wizard/alert-labels",
     "wizard/voice-call",
-    "wizard/apprail-follows-split",
-    "wizard/restart-notice"
+    "wizard/apprail-follows-split"
   ],
   "defaults": [],
   "promotedDefaults": [],
