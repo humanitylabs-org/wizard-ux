@@ -9,6 +9,7 @@
 import { CHATS } from '../apps/chrome.js';
 import { relMoves, vtMove } from './parts.js';
 import { twoSides } from './desktop-panes.js';
+import { navMask, ownMessages } from './desktop-home.js';
 export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText, behindThread, closeAll, closeMenu, desks, el, FEED, flip, focusLeave, goApp, goHome, host, icon, metaOf, one, oneBar = one, oneBack, oneSplit, openAppMenu, orbBox, paneFrame, panelWindow, pTools, retileSoon, railWide = () => !oneBar(), root, setPins, shownDesks, top, vChats, vChatsN, vOne, vtList, vtTabs }) {
   let closeChat, here, hidePanel, markMedia, paintPhoneBar, paintTop, setWide; // late-bound: desktop.js declares these after the call, see bindLate
   // the tab in front: the panel's desk (or the app desk in front before its panel is placed)
@@ -18,13 +19,7 @@ export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText
    * (navMask, one source) on the same tiles and colours, and the first-party Messages app named Messages where the
    * box still calls it Messenger (an owner's own name for it stays). Its id, routing and Store ids stay messenger;
    * another app (a third-party Messenger) is left as it is. */
-  const navMask = n => globalThis.WizCore?.phoneBar?.navMask?.(n) || '';
-  const ownMessages = id => {
-    if (id !== 'messenger') return false;
-    const repo = api.apps.list().find(a => a && a.id === id)?.repo || '';
-    return !repo || repo === 'humanitylabs-org/wizard-messenger';
-  };
-  const navName = (id, name) => ownMessages(id) && /^messenger$/i.test(String(name).trim()) ? 'Messages' : name;
+  const navName = (id, name) => ownMessages(api, id) && /^messenger$/i.test(String(name).trim()) ? 'Messages' : name;
   const chatsGlyph = g => { const m = navMask('chats'); if (m) g.style.setProperty('--sg', m); else g.style.removeProperty('--sg'); return g; };
   function vtTab(d, pinned) {
     const open = d.desk != null, on = open && frontDesk() === d.desk;
@@ -32,7 +27,7 @@ export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText
     const b = el('div', 'aad-vtab' + (on ? ' is-on' : '') + (pinned ? ' is-pinned' : '') + (pinned && open ? ' is-run' : '') + (open ? '' : ' is-closed'), { role: 'tab', tabindex: on ? '0' : '-1', 'aria-selected': String(on), ...(open ? { 'data-desk': String(d.desk) } : {}), 'data-app': d.id, title: name + (n ? ` · ${n} new` : '') + (open ? '' : ' · not open'), 'aria-label': name + (n ? `, ${n} new` : '') + (pinned ? ', pinned' : '') + (open ? '' : ', not open') });
     const ic = el('span', 'aad-vti');
     // (a second Chats desk: the chats glyph on the accent, as on the Desks view)
-    let t0; if (d.id === CHATS) { t0 = el('span', 'aad-tile is-vt', { 'aria-hidden': 'true' }); t0.style.setProperty('--c', 'var(--wz-accent)'); t0.append(chatsGlyph(el('i', 'sgi sg-chats', { 'aria-hidden': 'true' }))); } else t0 = appTile(d.id, 'aad-tile is-vt', ownMessages(d.id) ? navMask('slot') : '');
+    let t0; if (d.id === CHATS) { t0 = el('span', 'aad-tile is-vt', { 'aria-hidden': 'true' }); t0.style.setProperty('--c', 'var(--wz-accent)'); t0.append(chatsGlyph(el('i', 'sgi sg-chats', { 'aria-hidden': 'true' }))); } else t0 = appTile(d.id, 'aad-tile is-vt');
     ic.append(t0);
     b.append(ic, el('span', 'aad-vtn', { text: name }));
     // A pin whose app is reinstalling or updating (no page right now): kept, and says so; a click waits for it.
