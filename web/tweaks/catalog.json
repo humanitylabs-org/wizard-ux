@@ -24,12 +24,10 @@
     "wizard/working-clock",
     "wizard/alert-labels",
     "wizard/sent-running-count",
-    "wizard/first-time-tips",
     "wizard/devices-page",
     "wizard/voice-call",
     "wizard/model-guidance",
     "wizard/apprail-follows-split",
-    "wizard/onboarding-feedback",
     "wizard/quiet-app-updates",
     "wizard/restart-notice",
     "wizard/tile-menu-hint"
