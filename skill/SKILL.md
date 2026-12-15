@@ -180,7 +180,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Answers to your questions in Inbox**: Once, with the verdict.
 - **Ignored offers stop asking**: Ignored offers lapse.
 - **Notifications like a Mac**: Mac-style cards.
-- **Sent's running count**: Running chats.
 - **Voice calls in apps**: Voice calls.
 - **Working chats in Inbox**: At its bottom.
 
@@ -199,6 +198,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Apps column follows the split**: Apps in split. Where: Settings › Appearance › Desktop.
 
 No longer switches (owners and old chats may still name them):
+- **Sent's running count**: on for all.
 - **Menu hint on the Messages tile**: dropped: James's no; the tile is plain again.
 - **Quiet app updates**: on for all.
 - **Best for lines in the model menu**: on for all.
