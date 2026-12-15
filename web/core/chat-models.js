@@ -152,7 +152,9 @@
     // Issue 1799: a sign-in failure whose subscription reads signed in again is a plain failed send (Retry).
     // A subscription-route failure while Claude Code has no login keeps its reason: "Claude reads signed in" is the
     // native sign-in there, which says nothing about this route (the fresh-Mac Opus card read only "didn’t finish").
-    const subNoLogin = M.subOut && (e.provider === SUB || s.provider === SUB);
+    // M.subOut describes the main engine's Claude Code; a routed agent's own engine has its own login.
+    const owner = (() => { try { return String(window.WizLive?.ownerOf?.(s) || s.agent || ''); } catch (_) { return ''; } })();
+    const subNoLogin = M.subOut && !(owner && window.WosAgents?.isOther?.(owner)) && (e.provider === SUB || s.provider === SUB);
     if (e.code === 'provider_auth' && !subNoLogin && (s.reconnect || window.WosUsage?.signedIn?.({ Claude: 'claude', ChatGPT: 'chatgpt' }[providerName(e.provider || s.provider)]) === true)) return null;
     const P = providerName(e.provider || s.provider);
     return { code: e.code, message: e.message || '', ...(EXTRA_USAGE.test(e.message || '') ? extraUsage(P) : make(P, agentLabel(s))) };

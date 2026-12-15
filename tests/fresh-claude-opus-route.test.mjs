@@ -17,8 +17,8 @@ const payload = { model: 'claude-opus-5-5', provider: 'anthropic', providers: [
 // Claude app (wizard-claude 0.2.26) on a fresh Mac: the native pool row is the setup sign-in; Claude Code is signed out.
 const fresh = { accounts: [{ id: '6e18e13819cc1323bc9dee2a', status: 'ready', credentials: [{ name: 'ANTHROPIC_TOKEN', managed: false }] }],
   legacyStatus: 'not_connected', legacySignin: false, alongside: false };
-function harness(accounts, signedIn = null) {
-  const window = signedIn === null ? {} : { WosUsage: { signedIn: () => signedIn } };
+function harness(accounts, signedIn = null, extra = {}) {
+  const window = { ...(signedIn === null ? {} : { WosUsage: { signedIn: () => signedIn } }), ...extra };
   const fetch = async url => url.includes('wizard-claude') ? { ok: true, status: 200, json: async () => accounts }
     : url.includes('model/options') ? { ok: true, status: 200, json: async () => payload } : { ok: false, status: 404, json: async () => null };
   vm.runInNewContext(source, { window, fetch, AbortSignal, console, document: { documentElement: { dataset: {} } }, location: { href: 'http://x/' } });
@@ -57,4 +57,28 @@ test('a signed-out subscription-route failure keeps its reason even while native
   // Native route signed back in (issue 1799) still reads as a plain failed send.
   const M2 = harness({ ...fresh, legacyStatus: 'connected' }, true); await M2.load();
   assert.doesNotMatch(M2.failureHtml({ s: run, busy: '', canRetry: true }), /data-chreason=/);
+});
+
+test('main versus routed threads: routed agents keep their own Claude route and their own sign-in reading', async () => {
+  const kinds = ['host-profile', 'container', 'restricted'];
+  const agents = Object.fromEntries(kinds.map(k => [k, { id: k, kind: k, label: k, model: { provider: SUB, model: 'claude-opus-5-5[1m]', allowed_models: ['claude-opus-5-5[1m]'] } }]));
+  const allows = (a, m) => a.model.allowed_models.includes(m);
+  const WosAgents = { isOther: id => id in agents, get: id => agents[id] || null, allows,
+    route: (a, m) => ({ model: m && allows(a, m) ? m : a.model.model, provider: a.model.provider, agent: a.id }) };
+  const WizLive = { session: () => null, agentOf: sid => sid.replace(/^thread-/, ''), ownerOf: s => s.agent || '' };
+  const M = harness(fresh, true, { WosAgents, WizLive }); await M.load();
+  // Main agent: the fresh-box fix keeps Opus on the signed-in native route.
+  assert.deepEqual({ ...M.snapshot('') }, { model: 'claude-opus-5-5', provider: 'anthropic' });
+  assert.equal((await M.resolveRoute(M.snapshot(''))).provider, 'anthropic');
+  const failed = agent => ({ id: `thread-${agent || 'main'}`, status: 'failed', model: 'claude-opus-5-5[1m]', provider: SUB, ...(agent ? { agent } : {}),
+    runError: { code: 'provider_auth', provider: 'claude', message: 'Claude Code is installed but has no usable login in the environment Hermes runs it in.' } });
+  assert.match(M.failureHtml({ s: failed(''), busy: '', canRetry: true }), /data-chreason="provider_auth"/);
+  for (const k of kinds) {
+    // Routed agents run their own engine: their pinned subscription route is untouched...
+    assert.deepEqual({ ...M.snapshot('', null, k) }, { model: 'claude-opus-5-5[1m]', provider: SUB, agent: k }, `new ${k} chat`);
+    assert.deepEqual({ ...M.snapshot(`thread-${k}`) }, { model: 'claude-opus-5-5[1m]', provider: SUB, agent: k }, `routed ${k} thread`);
+    assert.equal((await M.resolveRoute(M.snapshot('', null, k))).provider, SUB);
+    // ...and the main engine's missing Claude Code login says nothing about theirs (issue 1799 behaviour stays).
+    assert.doesNotMatch(M.failureHtml({ s: failed(k), busy: '', canRetry: true }), /data-chreason=/, `${k} failure`);
+  }
 });
