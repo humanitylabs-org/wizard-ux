@@ -134,18 +134,6 @@ test('app menu with no wizard/messages-filters switch: offered (the switch is re
   assert.equal(f.service.menu.set(MENU), true);
   assert.equal(f.window.WizAppServices.menu.of('messenger').items.length, 4);
 });
-test('app menu label (issue 2923): kept short and plain beside the menu, told to the bar tile front or not, gone with the menu', () => {
-  const f = fixture(), n = () => f.events.filter(e => e.type === 'wizard:app-menu').length;
-  assert.equal(f.service.menu.set(MENU, 'Unread\u0007  now'), true);
-  assert.deepEqual({ ...f.window.WizAppServices.menu.tile('messenger') }, { label: 'Unread now' });
-  const before = n(); assert.equal(f.service.menu.set(MENU, 'Unread\u0007  now'), true); assert.equal(n(), before, 'the same menu and label: no repaint');
-  assert.equal(f.service.menu.set(MENU, 'W'.repeat(80)), true); assert.equal(n(), before + 1, 'a new label alone repaints the tile');
-  assert.equal(f.window.WizAppServices.menu.tile('messenger').label.length, 32);
-  assert.equal(f.service.menu.set(MENU), true); assert.equal(f.window.WizAppServices.menu.tile('messenger').label, '', 'no label: the name alone');
-  assert.equal(f.service.menu.set(MENU, { x: 1 }), true); assert.equal(f.window.WizAppServices.menu.tile('messenger').label, '');
-  assert.equal(f.window.WizAppServices.menu.tile('notes'), null, 'an app with no menu: no hint');
-  assert.equal(f.service.menu.set(null, 'Unread'), true); assert.equal(f.window.WizAppServices.menu.tile('messenger'), null, 'menu gone: no hint');
-});
 test('app menu icon rows (issue 2860): a safe data image and toggle are kept; anything else is dropped', () => {
   const f = fixture();
   const bad = ['javascript:alert(1)', 'https://example.com/x.png', 'data:text/html;base64,PHNjcmlwdD4=', 'data:image/svg+xml,<svg onload=alert(1)>', IMG.slice(0, 30) + '"><b', 'data:image/png;base64,' + 'A'.repeat(13000)];

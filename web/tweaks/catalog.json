@@ -23,8 +23,7 @@
     "wizard/alert-labels",
     "wizard/sent-running-count",
     "wizard/voice-call",
-    "wizard/apprail-follows-split",
-    "wizard/tile-menu-hint"
+    "wizard/apprail-follows-split"
   ],
   "defaults": [],
   "promotedDefaults": [],

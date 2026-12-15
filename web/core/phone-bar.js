@@ -36,17 +36,6 @@
    * Messages with the phone's own shapes from here, one source (humanitylabs-org/wizard-ux#2936, on for everyone;
    * layouts/ai-apps/desktop-tabs.js). '' for no such shape. */
   const navMask = n => !SHAPES[n] ? '' : `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${shapeOf(n)}</svg>`)}")`;
-  /* A tile with a menu says so (humanitylabs-org/wizard-ux#2923; Miguel, 14 Dec 2026: the double tap on Messages "is
-   * just not intuitive"; switch wizard/tile-menu-hint, off by default: with it off the tiles are drawn as before). The
-   * Messenger slot's app that handed Wizard its own menu (WizardApp.menu, core/app-services.js menu.tile) gets a small ▾
-   * after its name, and the app's short label for what is on after a dot ("Messages · Unread ▾"). Where the tile is too
-   * narrow for one line (the phone's, about 80 px) the same words wrap to two, "Messages ·" over "Unread ▾" (a long
-   * label cut with …), so the name and what is on both stay readable (tile-menu-hint/tweak.css). The
-   * ▾ is always one tap: it opens the menu also while another section is in front (the bar's
-   * taps: app-sections.js and desktop below). */
-  const HINT = 'wizard/tile-menu-hint';
-  const hintOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(HINT); } catch (_) { return false; } };
-  const tileMenu = id => { try { return id && hintOn() ? window.WizAppServices?.menu?.tile?.(id) || null : null; } catch (_) { return null; } };
   const filled = n => `<span class="dsg pbf-ic" data-pbf="${n}" data-pbf-nav=""><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor" stroke="none">${shapeOf(n)}</g></svg></span>`;
 
   /* ---- the Messenger slot ---- */
@@ -97,18 +86,18 @@
    * (tools/owner-corrections.mjs) that call it directly with `named: true`; dropping it would drop their assertions,
    * which needs a `owner-approved-change` label linking @jdefleur's own approval (the guard's hard-coded APPROVERS),
    * not obtained here. Removing it is a small, safe follow-up once that sign-off exists. */
-  function tiles({ CHATS_APP, slotApp = null, isPinned = false, appsApp = null, badge = () => '', named = false, menu = tileMenu }) {
+  function tiles({ CHATS_APP, slotApp = null, isPinned = false, appsApp = null, badge = () => '', named = false }) {
     // An app the owner pinned into the Messenger slot, or has open in Apps, keeps its own icon and name. A window in Apps
     // that is no app (a link page or preview opened from a chat: the phone's winApp gives it only the page's title, no
     // id) leaves the tile Apps (wizard-ux issue 2723: the tile read "WizardOS · Importer: bring your AI · mockup").
     if (!appsApp?.id) appsApp = null;
-    const own = slotApp && isPinned, sm = slotApp ? menu(slotApp.id) : null; // (sm: the slot app's menu, issue 2923)
+    const own = slotApp && isPinned;
     return {
       home: { label: 'Home', icon: filled('home'), badge: '' },
       chats: { label: 'AI Chats', icon: filled('chats'), badge: badge(CHATS_APP.id) || '' },
       // (the tile's words: its short name where the app has one; `full` is still what it is called)
-      slot: { ...(!own ? { label: 'Messages', full: 'Messages', icon: filled('slot'), badge: slotApp ? badge(slotApp.id) || '' : '' }
-        : { label: tight(slotApp), full: slotApp.name, icon: appIcon(slotApp, { slotApp, isPinned }), badge: '' }), ...(sm ? { menu: sm } : {}) },
+      slot: !own ? { label: 'Messages', full: 'Messages', icon: filled('slot'), badge: slotApp ? badge(slotApp.id) || '' : '' }
+        : { label: tight(slotApp), full: slotApp.name, icon: appIcon(slotApp, { slotApp, isPinned }), badge: '' },
       apps: { label: appsApp ? tight(appsApp) : 'Apps', full: appsApp ? appsApp.name : 'Apps', icon: appsApp ? appIcon(appsApp, { slotApp, isPinned }) : filled('apps'), badge: '' },
       ...(named ? { bar: { chats: ['AI', 'AI Chats'], ...(isPinned ? {} : { slot: ['Humans', 'Human Chats'] }) } } : {}),
     };
@@ -118,11 +107,9 @@
   function html(t, { here = '', menu = '', esc = escHtml } = {}) {
     const named = t.bar || {}, lit = menu || here;
     // (AI / Humans: the long words shown instead where the bar is wide; aria names the long one)
-    // (a tile with its app's menu, issue 2923: its name, the app's label after a dot, and the ▾ that opens the menu)
-    const hint = m => `<span class="sec-nm sec-hint"><span class="sec-nm-a">${esc(m.name)}</span>${m.label ? `<span class="sec-dot"> · </span><span class="sec-sub">${esc(m.label)}</span>` : ''}<span class="sec-chev" data-sec-chev="" aria-hidden="true">▾</span></span>`;
-    const nm = n => named[n] ? `<span class="sec-nm sec-two"><span class="sec-short">${esc(named[n][0])}</span><span class="sec-long">${esc(named[n][1])}</span></span>` : t[n].menu ? hint({ name: t[n].label, label: t[n].menu.label }) : `<span class="sec-nm">${esc(t[n].label)}</span>`;
-    const aria = n => `${esc(named[n] ? named[n][1] : t[n].full || t[n].label)}${t[n].menu?.label ? `, ${esc(t[n].menu.label)}` : ''}${t[n].badge ? `, ${esc(t[n].badge)} waiting` : ''}`;
-    const tile = n => `<button class="sec-tile${n === lit ? ' on' : ''}${n === menu ? ' sec-menu' : ''}" type="button" data-sec="${n}" aria-label="${aria(n)}"${t[n].menu ? ' aria-haspopup="menu"' : ''}${menu && n !== 'home' ? ` aria-expanded="${n === menu}"` : ''}${n === here ? ' aria-current="page"' : ''}>${t[n].icon}${nm(n)}${t[n].badge ? `<b class="sec-bg">${esc(t[n].badge)}</b>` : ''}</button>`;
+    const nm = n => named[n] ? `<span class="sec-nm sec-two"><span class="sec-short">${esc(named[n][0])}</span><span class="sec-long">${esc(named[n][1])}</span></span>` : `<span class="sec-nm">${esc(t[n].label)}</span>`;
+    const aria = n => `${esc(named[n] ? named[n][1] : t[n].full || t[n].label)}${t[n].badge ? `, ${esc(t[n].badge)} waiting` : ''}`;
+    const tile = n => `<button class="sec-tile${n === lit ? ' on' : ''}${n === menu ? ' sec-menu' : ''}" type="button" data-sec="${n}" aria-label="${aria(n)}"${menu && n !== 'home' ? ` aria-expanded="${n === menu}"` : ''}${n === here ? ' aria-current="page"' : ''}>${t[n].icon}${nm(n)}${t[n].badge ? `<b class="sec-bg">${esc(t[n].badge)}</b>` : ''}</button>`;
     const [a, b, c, d] = order();
     return { left: tile(a) + tile(b), right: tile(c) + tile(d) };
   }
@@ -132,8 +119,7 @@
     fill(box, markup, morph);
     // each tile's name length (--nm-n): the phone's big bar sizes a long name's type from it, so the name stays whole on
     // one line (wizard-ux issue 2723; core/phone-sections.css)
-    // (a tile with a menu, issue 2923: its name and the ▾; the app's label after it is the part cut with …)
-    for (const b of box.children || []) { const nm = b.querySelector?.('.sec-nm-a') || b.querySelector?.('.sec-nm'); if (nm && b.style) b.style.setProperty('--nm-n', [...nm.textContent].length + (nm.classList?.contains?.('sec-nm-a') ? 2 : 0)); }
+    for (const b of box.children || []) { const nm = b.querySelector?.('.sec-nm'); if (nm && b.style) b.style.setProperty('--nm-n', [...nm.textContent].length); }
   }
   function fill(box, markup, morph) {
     if (!morph || !box.children) { box.innerHTML = markup; return; }
@@ -152,23 +138,6 @@
   // swipes, the bar scrub's stops, the desks' order: app-sections.js), so a swipe lands on the tile next to this one.
   const BAR_ORDER = ['home', 'chats', 'slot', 'apps'];
   const order = () => BAR_ORDER;
-
-  /* The ▾ tapped while the slot's app was not in front (issue 2923): the tap brought it to the front, and its menu opens
-   * as soon as the app's window is in front with its menu (looked for every 40 ms; given up after 2.5 s). */
-  // Whether a tap on a tile was on its ▾: the bar captures the finger on its tile (setPointerCapture), so the click lands
-  // on the tile itself; where the finger went down tells.
-  let chevDown = null;
-  try { document.addEventListener('pointerdown', e => { const c = e.target?.closest?.('[data-sec-chev]'); chevDown = c ? { t: Date.now(), tile: c.closest('.sec-tile') } : null; }, true); } catch (_) {}
-  const chevTap = e => hintOn() && (!!e.target?.closest?.('[data-sec-chev]') || (!!chevDown && Date.now() - chevDown.t < 1500 && chevDown.tile === e.target?.closest?.('.sec-tile')));
-  function menuSoon(id, here, open = () => window.WizCore.appsPanel?.openFor?.('slot', 'tap')) {
-    const until = Date.now() + 2500;
-    const tryOpen = () => {
-      if (window.WizCore.appsPanel?.isOpen?.()) return;
-      if (here() && window.WizAppServices?.menu?.of?.(id) && open()) return;
-      if (Date.now() < until) setTimeout(tryOpen, 40);
-    };
-    setTimeout(tryOpen, 0);
-  }
 
   /* ---- the desktop: the same bar in the AI apps view's narrower window ----
    * `o` (layouts/ai-apps/desktop-phonebar.js): bar (the app bar's element), gap (the orb's spot in it), orb, on() (the
@@ -301,7 +270,6 @@
         if (A?.isOpen?.() && A.target?.() === 'slot') { A.close(); return; }
         if (!sid() || current() === 'slot') { A?.openFor?.('slot', 'tap'); return; }
         o.app(sid());
-        if (chevTap(e)) menuSoon(sid(), () => current() === 'slot'); // (the ▾, issue 2923: one tap, the app and its menu)
         return;
       }
       if (n === 'apps') {
@@ -410,5 +378,5 @@
       double() { if (pair || !near()) return false; pair = true; return true; },
     };
   }
-  window.WizCore.phoneBar = Object.freeze({ menuSoon, chevTap, SLOT_KEY, pinned, defaultSlot, slotId, slotApp, sigil, appIcon, orbIcon, orbOf, orbShape, navMask, tiles, html, put, desktop, point, thumb, order, doubleTap, DBL_MS });
+  window.WizCore.phoneBar = Object.freeze({ SLOT_KEY, pinned, defaultSlot, slotId, slotApp, sigil, appIcon, orbIcon, orbOf, orbShape, navMask, tiles, html, put, desktop, point, thumb, order, doubleTap, DBL_MS });
 })();
