@@ -3,6 +3,7 @@
   "name": "Tell the team about failed updates",
   "version": "1.0.0",
   "author": "wizard",
+  "reason": "preference",
   "apiVersion": 1,
   "capabilities": [
     "layout"
