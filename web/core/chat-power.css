@@ -66,6 +66,12 @@
 .steps.wk .wk-l { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .steps.wk.asks summary { color: var(--amber); }
 .wk-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 6px var(--amber); }
+/* Working clock (wizard-os issue 1614; on for everyone, 15 Dec 2026 — folded in from the removed
+ * wizard/working-clock tweak): steady digits on the live row's ticking clock, and the amber "may be stuck" look
+ * once chat-work.js marks the row .stalled. */
+.steps.wk.live[data-wk-clock] .wk-l { font-variant-numeric: tabular-nums; }
+.steps.wk.live.stalled summary { color: var(--amber); }
+.steps.wk.live.stalled .dots b { animation: none; opacity: .6; }
 .wk-q { margin: 8px 0 6px 16px; padding: 8px 10px; border-radius: 10px; background: rgba(255, 196, 90, .08); border: 1px solid rgba(255, 196, 90, .25); }
 .wk-q b { font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--amber); }
 .wk-q.answered { background: rgba(205, 190, 255, .05); border-color: var(--line); }
