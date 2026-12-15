@@ -1255,8 +1255,9 @@
   function boundaryTool(d) { if (typeof d?.id !== 'string' || tabTool(d) || menuTool(d)) return; if (!toolHandler) return; try { toolHandler({ id: d.id, value: typeof d.value === 'string' ? d.value : undefined }); } catch (err) { console.warn('WizardApp tool', err); } }
   // A tap on one of the app's tabs in Wizard's frame (wizard-ux issue 2544): the tool `--tab`, the tab's id as its value.
   function tabTool(d) {
-    if (d.id !== '--tab') return false;
-    if (tabHandler && typeof d.value === 'string') { try { tabHandler({ id: d.value }); } catch (err) { console.warn('WizardApp tab', err); } }
+    if (d.id !== '--tab' && d.id !== '--tab-hold') return false;
+    // wizard-messenger issue 818: `--tab-hold` is a hold on a tab the app set with `hold: true`.
+    if (tabHandler && typeof d.value === 'string') { try { tabHandler(d.id === '--tab-hold' ? { id: d.value, hold: true } : { id: d.value }); } catch (err) { console.warn('WizardApp tab', err); } }
     return true;
   }
   // A pick in the app's menu on Wizard's bar tile (wizard-ux issue 2854): the tool `--menu`, the item's id as its value.
@@ -2047,7 +2048,7 @@
     /* The app's own tabs in Wizard's frame (wizard-ux issue 2544, on for everyone): set([{ id, label,
      * count?, on?, menu? }], onTab) resolves true while Wizard draws them in its one tab bar above the phone bar (the app
      * then hides its own); onTab({ id }) on a tap. null takes them away. An older Wizard resolves false. */
-    tabs: Object.freeze({ set: (tabs, onTab) => { tabHandler = typeof onTab === 'function' ? onTab : null; return service?.tabs ? Promise.resolve(service.tabs.set(tabs)).then(v => v === true, () => false) : transportReady ? request('tabs.set', { tabs }).then(v => v === true, () => false) : Promise.resolve(false); } }),
+    tabs: Object.freeze({ hold: true, set: (tabs, onTab) => { tabHandler = typeof onTab === 'function' ? onTab : null; return service?.tabs ? Promise.resolve(service.tabs.set(tabs)).then(v => v === true, () => false) : transportReady ? request('tabs.set', { tabs }).then(v => v === true, () => false) : Promise.resolve(false); } }),
     /* The app's own menu on Wizard's bar tile (wizard-ux issue 2854, on for everyone since issue 2860):
      * set([{ id, label, group?, icon?, img?, tint?, toggle?, on?, count? }], onPick) hands Wizard the app's choices (up
      * to 80; icon one of all, unread, label, network, priority, low, person, group, merged, settings; img a small

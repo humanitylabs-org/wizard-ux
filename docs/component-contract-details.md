@@ -8,7 +8,7 @@ One owner per capability: [gate](app-reuse-gate.md).
 
 Chats list model (`WizChatsListModel`): stalled waits Ready; `sentThreads` `live(thread)`: a Sent row with no row of its own is Working while its open chat is (wizard-ux#2904).
 
-App frame (wizard-ux#2544, on for everyone): `WizardApp.titlebar.set` tools land in two fixed places (Search, one action or More); `WizardApp.tabs.set([{ id, label, count?, on?, menu? }], onTab)` puts the app's tabs in Agents' bar (`.ch-pdock.wapp-tabs`); the app is told by `html[data-wz-frame]`.
+App frame (wizard-ux#2544, on for everyone): `WizardApp.titlebar.set` tools land in two fixed places (Search, one action or More); `WizardApp.tabs.set([{ id, label, count?, on?, menu?, hold? }], onTab)` puts the app's tabs in Agents' bar (`.ch-pdock.wapp-tabs`); a `hold` tab also reports a long-press, right-click or Menu key as `onTab({ id, hold: true })` (`WizardApp.tabs.hold` says this Wizard supports it, wizard-messenger#818); the app is told by `html[data-wz-frame]`.
 
 App chat actions (wizard-ux#2629, on for everyone): `WizardApp.chat.setActions([{ label, prompt }])` (up to 4; null or [] clears) hands Wizard an app's quick actions; a new chat over that app's window draws only them (`core/chats-status.js` `quickLinksHtml`, read via `WizAppServices.chatActions(appId)`), or no row, and a tap sends the prompt there.
 
