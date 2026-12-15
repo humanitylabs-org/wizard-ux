@@ -26,7 +26,6 @@
     "wizard/sent-running-count",
     "wizard/devices-page",
     "wizard/voice-call",
-    "wizard/model-guidance",
     "wizard/apprail-follows-split",
     "wizard/quiet-app-updates",
     "wizard/restart-notice",

@@ -1,0 +1,7 @@
+/* Best for lines in the model menu (wizard-os#1629, on for everyone): core/chat-models.js writes the line and the
+ * tag; this lets the line wrap to two lines (the compact menu is narrow) and draws the tag as a small pill beside
+ * the name. */
+html:root .mrow .mn small.mguide { color: var(--ink-2); font-weight: 500; white-space: normal; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.3; margin-top: 1px; }
+html:root .ch-mpop .mrow .mn small.mguide { font-size: 0.71875rem; }
+html:root .mrow .mn b .mtag { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 999px; font-style: normal; font-size: 0.625rem; font-weight: 650; letter-spacing: .02em; line-height: 1.5; vertical-align: 2px; color: var(--violet-2); border: 1px solid var(--line-2); }
+html:root .mrow .mn b .mtag.priv { color: var(--ch-priv); }

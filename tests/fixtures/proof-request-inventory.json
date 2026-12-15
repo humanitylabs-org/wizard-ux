@@ -114,7 +114,7 @@
       "status": "not-exercised",
       "source": "web/core/chat-models.js",
       "kind": "read",
-      "note": "Read only while the wizard/model-guidance switch is on (wizard-os#1629); the three flows run with it off. Refused and collected, never answered, if a flow reaches it."
+      "note": "Read for the model guidance lines (wizard-os#1629, on for everyone); the three flows that drive this fixture never open a model menu. Refused and collected, never answered, if a flow reaches it."
     },
     "/wizard-os-home/store-data/wizard/v1/installed-apps": {
       "status": "catalogued",
