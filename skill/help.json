@@ -53,7 +53,7 @@
       "help": "Voice & typing: speech-to-text, which microphone the phone uses, the text selection menu, and the desktop's voice buttons."
     },
     "phones": {
-      "help": "Phones & devices (Devices with its switch): connect a phone over Tailscale (QR code), see devices that reach it, turn access off.",
+      "help": "Devices: a phone over Tailscale (QR code), each paired phone with when it was last seen, Unpair, Pair another phone.",
       "when": "owner only"
     },
     "phone": {
@@ -242,12 +242,12 @@
       }
     },
     "phones": {
-      "help": "Device access: connect a phone or other device (scan the Wizard app's QR). Your devices: those on your Tailscale account (remove them on Tailscale's site). Turn off device access leaves Tailscale (asks; chats stay).",
+      "help": "Device access: connect a phone (scan the QR). Your phones: each with last seen and Unpair (removes it on Tailscale). Pair another phone shows the code again. Turn off device access leaves Tailscale (asks; chats stay).",
       "controls": {
         "Device access": null,
-        "Your devices": null,
+        "Your phones": null,
+        "Pair another phone": "opens the pairing pane again",
         "Turn off": null,
-        "Remove a device": "opens Tailscale's device list in the browser",
         "Turn off device access": "asks to confirm, then every device loses access until you connect one again"
       }
     },
@@ -396,10 +396,6 @@
       "help": "Three columns.",
       "where": "desktop: Settings › Appearance › Shell view › AI apps (Desks is the other choice)",
       "when": "desktop only"
-    },
-    "wizard/devices-page": {
-      "help": "Paired phones.",
-      "where": "Settings › Try new features › Devices page in Settings"
     },
     "wizard/voice-call": {
       "help": "Voice calls.",
@@ -664,6 +660,7 @@
     "Phone icons for AI Chats and Messages on desktop": "on for all.",
     "Inbox counts unread chats": "on for all.",
     "Alert cards in one row": "on for all.",
+    "Devices page in Settings": "on for all.",
     "Approved phone navigation": "on for all.",
     "Rail Settings gear": "on for all.",
     "Cool glowing tag icons in AI chats": "on for all.",

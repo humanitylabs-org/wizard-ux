@@ -1,10 +1,9 @@
 'use strict';
-// Settings › Devices (wizard-ux #2825, switch wizard/devices-page) in a real browser on the real shells, past
-// onboarding, with a fake box whose Phone Setup has two paired phones (one online, one last seen 3 hours ago).
-// Cases (QA_CASES=a,b): off-desktop (switch off: the page is "Phones & devices" exactly as before), on-desktop (the
-// page is "Devices": each phone with name and last seen, Unpair on each row, "Pair another phone" opens the web/phone/
-// pane beside the chat with the connect QR), on-phone (412 px: the same list; Pair another phone shows the same
-// phone-connect's connect-another steps in place), off-phone.
+// Settings › Devices (wizard-ux #2825) in a real browser on the real shells, past onboarding, with a fake box
+// whose Phone Setup has two paired phones (one online, one last seen 3 hours ago).
+// Cases (QA_CASES=a,b): desktop (the page is "Devices": each phone with name and last seen, Unpair on each row,
+// "Pair another phone" opens the web/phone/ pane beside the chat with the connect QR), phone (412 px: the same
+// list; Pair another phone shows the same phone-connect's connect-another steps in place).
 // Usage: QA_PLAYWRIGHT=<module> [QA_CHROMIUM=/usr/bin/chromium] [QA_OUT=dir] [QA_WEB=web dir] node tests/qa-devices-page.cjs
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -12,8 +11,7 @@ const { MODEL_OPTIONS } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://devices-page.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'devices-page-evidence');
-const CASES = (process.env.QA_CASES || 'off-desktop,on-desktop,on-phone,off-phone').split(',');
-const SWITCH = 'wizard/devices-page';
+const CASES = (process.env.QA_CASES || 'desktop,phone').split(',');
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
 const SESSION = 'wizard_' + (now - 120e3) + '_aaaaaaaaaaaa';
@@ -28,7 +26,7 @@ const view = () => ({ step: 'phone_seen', wizard_url: 'https://wizard-5.example.
   install_url: 'https://tailscale.com/download', error: null });
 
 async function runCase(browser, name) {
-  const on = name.startsWith('on-'), desktop = name.endsWith('desktop');
+  const desktop = name === 'desktop';
   const entry = { name, errors: [], console: [], shots: [] };
   phonesNow = PHONES;
   const context = await browser.newContext(desktop ? { viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' }
@@ -36,14 +34,12 @@ async function runCase(browser, name) {
       userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' });
   try {
     await context.routeWebSocket('**/*', w => w.close());
-    const mix = on ? { [SWITCH]: true } : {};
-    await context.addInitScript(({ mix, desktop }) => {
+    await context.addInitScript(({ desktop }) => {
       if (window !== top || sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
       for (const [k, v] of Object.entries({ 'wos.shell': desktop ? 'desktop' : 'phone', 'wux.shell': desktop ? 'desktop' : 'phone', 'wos.coached': 'true', 'wos.tour.v1': 'true',
-        'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.channel.v1': 'latest', 'wizard.phone-banner.dismissed': '1',
-        'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix }) })) localStorage.setItem(k, v);
+        'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.channel.v1': 'latest', 'wizard.phone-banner.dismissed': '1' })) localStorage.setItem(k, v);
       if (desktop) localStorage.setItem('wos.desktop-view.v1', 'ai-apps');
-    }, { mix, desktop });
+    }, { desktop });
     const page = await context.newPage();
     await context.route('**/*', async r => {
       const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
@@ -77,13 +73,10 @@ async function runCase(browser, name) {
     const shot = async n => { const f = path.join(out, `${name}-${n}.png`); await page.screenshot({ path: f }); entry.shots.push(f); };
     await page.goto(origin + prefix + (desktop ? '?session=' + SESSION : ''));
     await page.waitForFunction(d => (d ? !!window.__wux : !!window.__wos) && !!window.WosSettings && !!window.WosExperience?.state && !window.WosExperience.state.busy, desktop, { timeout: 30000 });
-    if (on) await page.waitForFunction(id => (document.documentElement.dataset.tweaks || '').split(' ').includes(id), SWITCH, { timeout: 15000 });
-    entry.switchOn = await page.evaluate(id => (document.documentElement.dataset.tweaks || '').split(' ').includes(id), SWITCH);
-    assert.equal(entry.switchOn, on);
     await page.evaluate(() => (window.__wux?.openSettings || window.__wos?.openSettings)('phones'));
     const state = () => page.evaluate(() => {
       const vis = n => !!n && n.getClientRects().length > 0;
-      const sec = [...document.querySelectorAll('[data-st-page="phones"], .st-sec, section')].find(s => vis(s) && /Device access|Your devices|Pair another phone/.test(s.textContent)) || document.body;
+      const sec = [...document.querySelectorAll('[data-st-page="phones"], .st-sec, section')].find(s => vis(s) && /Device access|Your phones|Pair another phone/.test(s.textContent)) || document.body;
       return {
         title: [...document.querySelectorAll('h1, h2, h3, .st-title, .st-head b')].filter(vis).map(n => n.textContent.trim()).filter(Boolean),
         rows: [...sec.querySelectorAll('[data-device-row], .st-row')].filter(vis).map(n => n.textContent.replace(/\s+/g, ' ').trim()),
@@ -95,12 +88,6 @@ async function runCase(browser, name) {
     let v = await until(v => /anas-pixel/.test(v.text), 'the paired phones listed');
     await nap(500); await shot('1-page');
     entry.page = v;
-    if (!on) {
-      assert.ok(v.title.some(t => t === 'Phones & devices'), 'switch off: still Phones & devices ' + JSON.stringify(v.title));
-      assert.ok(!v.buttons.includes('Unpair') && !v.buttons.some(b => /Pair another phone/.test(b)), 'switch off: no Unpair, no Pair another phone');
-      assert.ok(/Remove a device/.test(v.text), 'switch off: the old Remove a device row');
-      return entry;
-    }
     assert.ok(v.title.some(t => t === 'Devices'), 'the page is called Devices ' + JSON.stringify(v.title));
     assert.ok(/anas-pixel.*Online now/.test(v.text), 'the online phone says Online now: ' + v.text);
     assert.ok(/old-iphone.*Last seen 3 hours ago/.test(v.text), 'the offline phone says Last seen 3 hours ago: ' + v.text);

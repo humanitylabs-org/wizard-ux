@@ -119,10 +119,10 @@ Voice & typing: speech-to-text, which microphone the phone uses, the text select
 - Top bar › Show every voice button: New voice chat, Dictate and Tell the computer next to the desktop mic. Off: in the mic's menu (right-click or hold), ⌥V, ⌥D, ⌥C. (desktop).
 - Microphone: which mic the phone records with: Phone mic only, Any connected mic, or a specific Bluetooth/USB/headset mic when it is connected. (Android app).
 
-### Phones & devices
-Phones & devices (Devices with its switch): connect a phone over Tailscale (QR code), see devices that reach it, turn access off. (owner only).
-- Device access: connect a phone or other device (scan the Wizard app's QR). Your devices: those on your Tailscale account (remove them on Tailscale's site). Turn off device access leaves Tailscale (asks; chats stay).
-  - Remove a device: opens Tailscale's device list in the browser
+### Devices
+Devices: a phone over Tailscale (QR code), each paired phone with when it was last seen, Unpair, Pair another phone. (owner only).
+- Device access: connect a phone (scan the QR). Your phones: each with last seen and Unpair (removes it on Tailscale). Pair another phone shows the code again. Turn off device access leaves Tailscale (asks; chats stay).
+  - Pair another phone: opens the pairing pane again
   - Turn off device access: asks to confirm, then every device loses access until you connect one again
 
 ### Connections
@@ -180,7 +180,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Alerts look like alerts**: Labels alerts.
 - **Answers to your questions in Inbox**: Once, with the verdict.
 - **Clear restarts**: Restart reasons.
-- **Devices page in Settings**: Paired phones.
 - **Ignored offers stop asking**: Ignored offers lapse.
 - **Menu hint on the Messages tile**: Tile ▾.
 - **Notifications like a Mac**: Mac-style cards.
@@ -214,6 +213,7 @@ No longer switches (owners and old chats may still name them):
 - **Phone icons for AI Chats and Messages on desktop**: on for all.
 - **Inbox counts unread chats**: on for all.
 - **Alert cards in one row**: on for all.
+- **Devices page in Settings**: on for all.
 - **Approved phone navigation**: on for all.
 - **Rail Settings gear**: on for all.
 - **Cool glowing tag icons in AI chats**: on for all.

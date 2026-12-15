@@ -122,6 +122,10 @@ html:root [data-settings-version="mac"] .st-val { white-space: normal; text-alig
 .st-confirm { width: min(420px, 100%); padding: 20px; border-radius: 20px; border: 1px solid var(--wz-border); background: linear-gradient(var(--wz-overlay), var(--wz-overlay)), var(--wz-base); }
 .st-confirm h3 { font-size:var(--wz-text-heading); margin: 0 0 12px; }
 .st-confirm p { color: var(--wz-text-secondary); font-size:var(--wz-text-md); }
+/* Devices (wizard-ux#2825): Unpair sits at the end of each phone's row. */
+html:root .st-devices .st-device { display: flex; align-items: center; gap: 12px; }
+html:root .st-devices .st-device .st-tx { flex: 1; min-width: 0; }
+html:root .st-devices .st-device [data-st="device-unpair"] { flex: none; }
 /* Share feature counts? (wizard-ux issue 1817): above app windows and sheets. */
 .fc-ask-scrim { z-index: 9100; }
 .fc-ask { max-height: calc(100dvh - 40px); overflow-y: auto; }

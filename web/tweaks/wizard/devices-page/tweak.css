@@ -1,4 +1,0 @@
-/* Devices page in Settings (wizard-ux#2825): Unpair sits at the end of each phone's row. */
-html[data-tweaks~="wizard/devices-page"] .st-devices .st-device { display: flex; align-items: center; gap: 12px; }
-html[data-tweaks~="wizard/devices-page"] .st-devices .st-device .st-tx { flex: 1; min-width: 0; }
-html[data-tweaks~="wizard/devices-page"] .st-devices .st-device [data-st="device-unpair"] { flex: none; }
