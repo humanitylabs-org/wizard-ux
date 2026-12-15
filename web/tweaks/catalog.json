@@ -23,7 +23,6 @@
     "wizard/alert-labels",
     "wizard/sent-running-count",
     "wizard/voice-call",
-    "wizard/model-guidance",
     "wizard/apprail-follows-split",
     "wizard/quiet-app-updates",
     "wizard/tile-menu-hint"
