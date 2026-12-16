@@ -35,3 +35,18 @@ test('public partial and failed pagination does not replace last valid snapshot'
  assert.equal((await proxy('/search',new URLSearchParams())).body.apps[0].id,'kept');broken=true;t=70000;
  const r=await proxy('/search',new URLSearchParams());assert.equal(r.body.apps[0].id,'kept');assert.equal(r.body.sources[0].stale,true);
 });
+// wizard-social#41: an app published after the Store opened showed up only after a Refresh and a wait.
+test('an app published after the first read is found by fresh=1 and by Refresh, through the real index proxy',async()=>{
+ const {createIndexProxy}=await import('../tools/store-index-views.mjs');
+ const apps=[{id:'notes',name:'Notes',repo:'example/notes'}];let reads=0;
+ const fetchImpl=async()=>{reads++;return new Response(JSON.stringify({apps:[...apps],next_offset:null}),{status:200});};
+ let t=1;const proxy=withPrivateCatalog(createIndexProxy({base:'https://index.test/v1',fetchImpl,now:()=>t}),()=>[],{...opts,now:()=>t});
+ const ids=async q=>(await proxy('/search',new URLSearchParams(q))).body.apps.map(a=>a.id);
+ assert.deepEqual(await ids({}),['notes']);
+ apps.push({id:'social',name:'Social',repo:'example/social'});t=5000;
+ assert.deepEqual(await ids({q:'social'}),[],'a plain search may use the 60 s copy');
+ assert.deepEqual(await ids({q:'social',fresh:'1'}),['social'],'fresh=1 reaches the index');
+ apps.push({id:'later',name:'Later',repo:'example/later'});t=6000;
+ assert.ok((await ids({refresh:'1'})).includes('later'),'Refresh reaches the index, not the proxy copy');
+ assert.equal(reads,3);
+});

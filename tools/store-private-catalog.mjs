@@ -57,7 +57,8 @@ export function withPrivateCatalog(upstream,read=privateApps,{home=stateDir(),so
       try {
         for(let page=0;page<100;page++) {
           // No client parameters, IDs, names or private paths are forwarded.
-          const r=await upstream('/search',new URLSearchParams({limit:'100',offset:String(offset)}));
+          // A forced read skips the proxy's own 60 s copy too, or Refresh would show a list up to a minute old.
+          const r=await upstream('/search',new URLSearchParams({limit:'100',offset:String(offset)}),{fresh:force});
           if(r.status!==200 || !Array.isArray(r.body?.apps)) throw Error('index_unavailable');
           rows.push(...r.body.apps); if(r.stale) throw Error('index_stale');
           const next=r.body.next_offset;
@@ -75,7 +76,8 @@ export function withPrivateCatalog(upstream,read=privateApps,{home=stateDir(),so
     // Opening uses LKG immediately; forced Refresh awaits only a read-only catalog fetch.
     if(source && !sourceFlight) sourceFlight=refreshSource().catch(()=>null).finally(()=>{sourceFlight=null;});
     if(q.get('refresh')==='1' && source) { if(sourceFlight) await sourceFlight; await refresh(home,{force:true}).catch(()=>null); source=sourceRead(); }
-    await publicSnapshot(q.get('refresh')==='1');
+    // fresh=1 (the Store's search, wizard-social#41) re-reads only the public index; refresh=1 also re-reads Alpha and Beta.
+    await publicSnapshot(q.get('refresh')==='1' || q.get('fresh')==='1');
     try {legacy=read();legacyError=false;} catch {legacyError=true;}
     let installed={}; try {if(existsSync(join(home,'installed.json'))) installed=readJSON(join(home,'installed.json'));} catch {}
     const alpha=(source?.snapshot?.apps || []).map(a=>({...a,source:source.snapshot.source.id,source_name:source.snapshot.source.name,channel:'alpha',private:true,type:a.type || 'view',category:a.category || 'app',tags:['alpha'],publisher:source.snapshot.source.name,url:`https://github.com/${a.repo}/tree/${a.commit}`}));

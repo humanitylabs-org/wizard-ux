@@ -179,6 +179,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 
 - **Answers to your questions in Inbox**: Once, with the verdict.
 - **Ignored offers stop asking**: Ignored offers lapse.
+- **Link card inside the reply**: Desktop: in the reply.
 - **Links open in your Wizard apps**: Links open in the app that handles them.
 - **Notifications like a Mac**: Mac-style cards.
 - **Phone steps in Devices**: Not set up: Tailscale, app, pair.

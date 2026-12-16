@@ -441,6 +441,10 @@
       "help": "Not set up: Tailscale, app, pair.",
       "where": "Settings › Try new features › Phone steps in Devices"
     },
+    "wizard/reply-card-inline": {
+      "help": "Desktop: in the reply.",
+      "where": "Settings › Try new features › Link card inside the reply"
+    },
     "wizard/app-links": {
       "help": "Links open in the app that handles them.",
       "where": "Settings › Try new features › Links open in your Wizard apps"

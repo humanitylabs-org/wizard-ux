@@ -15,7 +15,8 @@
   // What the latest reply in this painted thread points at: { key, app } or { key, url, title }, else null.
   function target(el, { findApp, APP, linkTitle, appAt }) {
     const all = el.querySelectorAll('.ch-msgs .msg.a'), last = all[all.length - 1]; if (!last) return null;
-    const rk = all.length + ':' + last.textContent.length; // which reply this is (a new reply reloads the same view)
+    // which reply this is (a new reply reloads the same view); the card inside the reply (wizard-ux issue 3036) is not it
+    const rk = all.length + ':' + (last.textContent.length - (last.querySelector?.('.wos-link-peek')?.textContent.length || 0));
     for (const a of last.querySelectorAll('.bub a[href]')) {
       if (a.hasAttribute('data-session') || a.hasAttribute('data-mlink') || a.closest('[data-mi]')) continue;
       const u = boundAbs(a.getAttribute('href')); if (!u || !/^https?:$/.test(u.protocol) || u.origin !== location.origin) continue;
@@ -102,6 +103,14 @@
     * same background. Set when the card shows (hover and focus find it already there, so the preview re-wraps and moves
     * nothing), kept through scroll and resize, given back on hide. A chat too narrow to keep a readable column beside
     * the card gets no margin and no preview (the card and its Open stay). */
+   /* The card inside the reply (wizard-ux issue 3036; switch wizard/reply-card-inline, off): the card renders in the
+    * latest reply (.msg.a) after its text and above its time/Copy/Share row, one row (sigil, the link's words, "Opens
+    * beside this chat", Open, ×), and scrolls with it. No transcript margin: the reply wraps as wide as without a card.
+    * Hover or focus shows the preview as a popover above the card (below it when there is too little room above inside
+    * the transcript, none when neither fits), at the card's width, with the pointer aimed at the card; it reserves no
+    * room and moves nothing. Off: the card at the top right with its margin, as before. */
+   const INLINE = 'wizard/reply-card-inline';
+   const inlineOn = () => { try { return String(doc.documentElement?.dataset?.tweaks || '').split(' ').includes(INLINE); } catch (_) { return false; } };
    const seen = x => !!(x && x.isConnected && x.getClientRects().length);
    const unkeep = () => { kept?.el.style.removeProperty('padding-right'); kept = null; };
    function margin(win, msgs, m, c) {
@@ -123,8 +132,35 @@
      }
      return wide;
    }
+   function placeInline() {
+     const st = card.style, at = seen(cur?.p?.at) ? cur.p.at : null, msgs = at && [...at.querySelectorAll('.ch-msgs')].find(seen);
+     if (!msgs) return;
+     const win = doc.defaultView || globalThis;
+     if (watched !== msgs && win.ResizeObserver) { ro ||= new win.ResizeObserver(() => place()); ro.disconnect(); ro.observe(msgs); watched = msgs; }
+     const all = msgs.querySelectorAll('.msg.a'), last = all[all.length - 1];
+     if (!last) return;
+     const meta = [...last.children].find(n => n !== card && n.classList.contains('mmeta')) || null;
+     if (card.parentElement !== last || card.nextElementSibling !== meta) {
+       // a transcript read at its end stays at its end with the card in it
+       const bottom = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 4;
+       last.insertBefore(card, meta);
+       if (bottom) msgs.scrollTop = msgs.scrollHeight;
+     }
+     // the preview's room inside the transcript: above the card, else below it (down to the composer), else none
+     const m = msgs.getBoundingClientRect(), c = card.getBoundingClientRect();
+     const comp = [...(msgs.parentElement || at).querySelectorAll('.ch-compose')].find(seen);
+     const floor = Math.min(m.bottom, win.innerHeight, comp ? comp.getBoundingClientRect().top : Infinity), ceil = Math.max(0, m.top);
+     const up = Math.floor(c.top - 12 - (ceil + 8)), down = Math.floor(floor - 8 - (c.bottom + 12));
+     const dir = up >= 160 ? 'up' : down >= 160 ? 'down' : '';
+     card.toggleAttribute('data-nopv', !dir);
+     if (dir) card.dataset.pv = dir; else delete card.dataset.pv;
+     st.setProperty('--lpk-pvh', Math.max(0, Math.min(186, dir === 'up' ? up : down)) + 'px');
+     st.setProperty('--lpk-scale', String(Math.round((c.width + 2) / 1080 * 1e4) / 1e4));
+   }
    function place() {
      if (!card) return;
+     if (cur.inl !== inlineOn()) { const p = cur; hide(); show(p.wid, p.p); return; } // the switch flipped: redraw the card
+     if (cur.inl) return placeInline();
      const st = card.style;
      const at = seen(cur?.p?.at) ? cur.p.at : doc, msgs = [...at.querySelectorAll('.ch-msgs')].find(seen);
      if (!msgs) return;
@@ -147,16 +183,26 @@
      card.remove(); card = null; cur = null; ro?.disconnect(); watched = null; unkeep();
    }
    function show(wid, p) {
-     if (cur && cur.wid === wid && cur.key === p.key) { cur.p = p; place(); return; }
+     const inl = inlineOn();
+     if (cur && cur.wid === wid && cur.key === p.key && cur.inl === inl) { cur.p = p; place(); return; }
      hide();
-     if (!sized && doc.defaultView?.addEventListener) { sized = true; doc.defaultView.addEventListener('resize', () => place()); }
+     if (!sized && doc.defaultView?.addEventListener) {
+       sized = true; doc.defaultView.addEventListener('resize', () => place());
+       // the switch turned on or off while a card shows: draw it the other way at once
+       const MO = doc.defaultView.MutationObserver;
+       if (MO && doc.documentElement) new MO(() => { if (cur && cur.inl !== inlineOn()) place(); }).observe(doc.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
+     }
      const app = p.app && p.app !== 'link' ? p.app : '', name = p.title || appName(app) || 'Page';
+     const ic = `<span class="lpk-ic" aria-hidden="true">${(app && icon(app)) || '<span class="lpk-glyph">↗</span>'}</span>`;
+     const x = `<button type="button" class="lpk-x" data-lpk="dismiss" title="Dismiss" aria-label="Dismiss">×</button>`;
      card = doc.createElement('aside'); card.className = 'wos-link-peek'; card.setAttribute('aria-label', 'Link from this reply');
-     card.innerHTML = `<div class="lpk-row"><span class="lpk-ic" aria-hidden="true">${(app && icon(app)) || '<span class="lpk-glyph">↗</span>'}</span>`
-       + `<span class="lpk-t"><b>${esc(name)}</b><small>From this reply</small></span>`
-       + `<button type="button" class="lpk-x" data-lpk="dismiss" title="Dismiss" aria-label="Dismiss">×</button></div>`
+     if (inl) {
+       card.setAttribute('data-inline', '');
+       card.innerHTML = `<div class="lpk-row">${ic}<span class="lpk-t"><b>${esc(name)}</b><small>Opens beside this chat</small></span>`
+         + `<button type="button" class="lpk-open" data-lpk="open">Open</button>${x}</div><div class="lpk-pv" aria-hidden="true"></div>`;
+     } else card.innerHTML = `<div class="lpk-row">${ic}<span class="lpk-t"><b>${esc(name)}</b><small>From this reply</small></span>${x}</div>`
        + `<button type="button" class="lpk-open" data-lpk="open">Open</button><div class="lpk-pv" aria-hidden="true"></div>`;
-     cur = { wid, key: p.key, p };
+     cur = { wid, key: p.key, p, inl };
      const mine = cur;
      card.onclick = e => { const b = e.target.closest?.('[data-lpk]'); if (!b || cur !== mine) return; e.stopPropagation(); if (b.dataset.lpk === 'open') mine.p.open(); else mine.p.dismiss(); };
      const preview = () => {
@@ -171,7 +217,8 @@
        box.appendChild(f);
      };
      card.onpointerenter = preview; card.onfocusin = preview;
-     doc.body.appendChild(card); place();
+     if (!inl) doc.body.appendChild(card);
+     place();
    }
    return { show, hide, get current() { return cur ? { wid: cur.wid, key: cur.key } : null; } };
  }
