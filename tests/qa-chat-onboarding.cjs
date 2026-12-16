@@ -28,7 +28,7 @@ const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_O
 // boundary a sandboxed window): "Load failed" on a fresh Mac (Miguel, 15 Dec 2026) was this read failing after the
 // window moved from the getting-ready page to the app without its services.
 const FB_PROBE = '<p id="fb-load">Loading\u2026</p><script src="/wizard-os-home/core/app-client.js"></script><script>fetch("api/feedback",{cache:"no-store"}).then(r=>r.json()).then(j=>{document.getElementById("fb-load").textContent="Loaded "+(j.items||[]).length},e=>{document.getElementById("fb-load").textContent="Error: "+e.message})</script>';
-const CASES = (process.env.QA_CASES || 'fresh,unseeded,existing,feedback-bg,feedback-legacy,rows,rows-phone').split(',');
+const CASES = (process.env.QA_CASES || 'fresh,unseeded,existing,feedback-bg,feedback-legacy,feedback-phone,rows,rows-phone').split(',');
 // fresh: Let's start, Do this later on each step (Finish), the phone pane docked, typed done, the links reopen in the
 // one pane; unseeded: Just chat for now, Continue setup, typed skip/later/next (v2, Miguel's real-Mac test 11 Dec 2026).
 fs.mkdirSync(out, { recursive: true });
@@ -41,7 +41,7 @@ const report = { web, cases: [] };
 
 async function runCase(browser, name) {
   const entry = { name, errors: [], console: [], writes: [], steps: [] }; report.cases.push(entry);
-  const fresh = name !== 'existing', unseeded = name === 'unseeded', fbLegacy = name === 'feedback-legacy', fb = name === 'feedback-bg' || fbLegacy;
+  const fresh = name !== 'existing', unseeded = name === 'unseeded', fbPhone = name === 'feedback-phone', fbLegacy = name === 'feedback-legacy' || fbPhone, fb = name === 'feedback-bg' || fbLegacy;
   const t36 = t => Math.round(t).toString(36);
   const onboarding = { chatOnboarding: fbLegacy
     ? { chat: MEET, startedAt: iso(now - 60e3).replace(/\.\d+Z$/, 'Z'), host: 'mac', at: 'feedback', paused: false, steps: {}, log: [`bot:welcome:${t36(now - 50e3)}`, `me:welcome.start:${t36(now - 40e3)}`, `bot:messenger:${t36(now - 40e3)}`, `me:messenger.next:${t36(now - 30e3)}`, `bot:feedback:${t36(now - 30e3)}`] }
@@ -56,7 +56,7 @@ async function runCase(browser, name) {
     messages: fresh ? [] : [{ role: 'user', content: 'Hi', timestamp: now / 1000 - 3 * 864e2 }, { role: 'assistant', content: 'Hello!', timestamp: now / 1000 - 3 * 864e2 + 5 }],
   };
   entry.box = box;
-  const context = await browser.newContext({ viewport: name === 'rows-phone' ? { width: 412, height: 915 } : { width: Number(process.env.QA_WIDTH) || 1440, height: Number(process.env.QA_HEIGHT) || 900 }, serviceWorkers: 'block' });
+  const context = await browser.newContext({ viewport: name === 'rows-phone' || fbPhone ? { width: 412, height: 915 } : { width: Number(process.env.QA_WIDTH) || 1440, height: Number(process.env.QA_HEIGHT) || 900 }, serviceWorkers: 'block' });
   try {
     await context.routeWebSocket('**/*', w => w.close());
     await context.addInitScript(fb => {
@@ -195,6 +195,16 @@ async function runCase(browser, name) {
       assert.ok(!v.frames.some(f => f.app === 'feedback'), 'Feedback never opens in the pane');
       assert.match(v.lastBot, /If you hit a bug or want a feature, just tell me here\. Your feedback makes WizardOS better\./);
       assert.deepEqual(v.check, ['importer:todo', 'phone:todo', 'messenger:todo'], 'three steps on the card');
+      if (fbPhone) {
+        // phone size hides the rail: the tip points at the bar's Apps tile, where Feedback lives (review on #3030)
+        const tip = page.locator('.wfr-tip[data-tip="feedback"]');
+        await tip.waitFor({ state: 'visible', timeout: 20000 });
+        assert.equal((await tip.locator('span').innerText()).trim(), 'Check the status of your feedback in Apps \u203a Feedback');
+        const geo = await page.evaluate(() => { const t = document.querySelector('.wfr-tip').getBoundingClientRect(), a = [...document.querySelectorAll('.sec-tile[data-sec="apps"]')].find(n => n.getClientRects().length)?.getBoundingClientRect(); return a && { tipBottom: t.bottom, appsTop: a.top, tipL: t.left, tipR: t.right, ax: a.left + a.width / 2, vw: innerWidth }; });
+        assert.ok(geo && geo.tipBottom <= geo.appsTop && geo.tipL >= 0 && geo.tipR <= geo.vw, 'the tip sits above the Apps tile, on screen: ' + JSON.stringify(geo));
+        await nap(400); await shot('11-phone-feedback-tip');
+        assert.ok(!(await view()).frames.some(f => f.app === 'feedback'), 'the tip does not open Feedback');
+      }
       return entry;
     }
 
