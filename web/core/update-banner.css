@@ -183,9 +183,6 @@ dialog.wz-sheet.osu-sheet::backdrop { background: color-mix(in srgb, var(--wz-ba
 .osu-sheet-act { flex-wrap: wrap; }
 /* The third answer (Update anyway / Stop reminding me) sits apart on the left and reads as the quieter choice. */
 .osu-sheet-act .wz-button.osu-alt { margin-right: auto; background: none; border-color: transparent; color: var(--wz-text-secondary, var(--ink-3)); }
-/* Action pairs (issue 3012, the kit's .wz-actions rule): beside the filled answer, Cancel / Not now are quiet text too. */
-.osu-sheet-act:has(> .wz-button:not(.secondary, .quiet)) > .wz-button:is(.secondary, .quiet) { background: none; border-color: transparent; color: var(--wz-text-secondary, var(--ink-3)); }
-.osu-sheet-act:has(> .wz-button:not(.secondary, .quiet)) > .wz-button:is(.secondary, .quiet):is(:hover, :active) { background: var(--wz-surface); color: var(--wz-text); }
 .osu-sheet-work { margin: 0 0 12px; padding: 10px 12px; list-style: none; border-radius: 12px; background: var(--wz-surface); }
 .osu-sheet-work li { line-height: 1.4; overflow-wrap: anywhere; }
 .osu-sheet-work li + li { margin-top: 4px; }

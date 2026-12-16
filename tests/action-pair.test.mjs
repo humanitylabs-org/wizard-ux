@@ -1,5 +1,6 @@
-// Issue 3012: in a pair of actions side by side, the second choice is quiet text beside the filled main action.
-// Runs the real kit and shell stylesheets through the small cascade on the markup apps and the shell render.
+// Issue 3012: a confirm pair gives the forward answer the one filled button and marks the backing-out answer
+// `.wz-button.dismiss` (readable text, no fill, full target, focus ring). Roles come from the markup, never guessed.
+// Runs the real kit, shell and Agents stylesheets through the small cascade on the markup those surfaces render.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -7,36 +8,46 @@ import { createDocument } from './fixtures/mini-dom.mjs';
 import { cascade, parseCss } from './fixtures/mini-css.mjs';
 
 const css = f => parseCss(readFileSync(new URL(`../web/${f}`, import.meta.url), 'utf8'));
-const look = (sheets, html, states) => {
+const looker = (sheets, html) => {
   const doc = createDocument(); doc.body.innerHTML = html;
-  const v = (el, k) => cascade(el, sheets, states ? { states } : undefined)[k]?.value ?? '';
-  return id => { const el = doc.getElementById(id); return { bg: v(el, 'background'), border: v(el, 'border-color') || v(el, 'border'), color: v(el, 'color'), h: v(el, 'min-height') }; };
+  return (id, states = []) => {
+    const el = doc.getElementById(id), c = cascade(el, sheets, { states }), v = k => c[k]?.value ?? '';
+    return { bg: v('background'), border: v('border-color') || v('border'), color: v('color'), h: v('min-height'), outline: v('outline') };
+  };
 };
 
-for (const [name, files, quietInk, fill] of [
-  ['app kit (wizard-ui.css)', ['kit/wizard-ui.css'], 'var(--ink-2)', 'var(--fill)'],
-  ['shell controls (controls.css)', ['kit/controls.css'], 'var(--wz-text-secondary)', 'var(--wz-surface)'],
+for (const [name, file, ink, fill, accent] of [
+  ['app kit (wizard-ui.css)', 'kit/wizard-ui.css', 'var(--ink-2)', 'var(--fill)', 'var(--accent)'],
+  ['shell controls (controls.css)', 'kit/controls.css', 'var(--wz-text-secondary)', 'var(--wz-surface)', 'var(--wz-accent)'],
 ]) {
-  test(`issue 3012: ${name}: Discard beside Save is quiet, Save stays filled, a lone secondary stays boxed`, () => {
-    const sheets = files.map(css);
-    const html = '<div class="wz-actions"><button class="wz-button secondary" id="no">Discard</button><button class="wz-button" id="yes">Save</button></div>'
-      + '<div class="wz-actions"><button class="wz-button quiet" id="qno">Not now</button><button class="wz-button destructive" id="del">Delete</button></div>'
-      + '<div class="wz-actions"><button class="wz-button secondary" id="lone">Check for updates</button><button class="wz-button secondary" id="lone2">Restart</button></div>';
-    const at = look(sheets, html);
-    assert.deepEqual(at('no'), { bg: 'none', border: 'transparent', color: quietInk, h: '44px' });
-    assert.deepEqual(at('qno'), { bg: 'none', border: 'transparent', color: quietInk, h: '44px' });
-    assert.notEqual(at('yes').bg, 'none');
-    assert.equal(at('lone').bg, fill, 'no filled main action beside it: still a boxed button');
-    assert.match(at('lone').border, /^1px solid/);
-    assert.equal(look(sheets, html, [':hover'])('no').bg, fill, 'hover/press shows a faint fill');
+  test(`issue 3012: ${name}: .dismiss is quiet readable text beside the one filled action; others keep their look`, () => {
+    const at = looker([css(file)], '<div class="wz-actions"><button class="wz-button dismiss" id="no">Discard</button><button class="wz-button" id="yes">Save</button></div>'
+      + '<div class="wz-actions"><button class="wz-button secondary" id="eq1">Week</button><button class="wz-button secondary" id="eq2">Month</button></div>'
+      + '<div class="wz-actions"><button class="wz-button secondary" id="other">See your feed</button><button class="wz-button" id="go">Import</button></div>'
+      + '<div class="wz-actions"><button class="wz-button secondary" id="keep">Cancel</button><button class="wz-button destructive" id="del">Delete</button></div>');
+    const no = at('no');
+    assert.deepEqual({ bg: no.bg, color: no.color, h: no.h }, { bg: 'none', color: ink, h: '44px' }, 'quiet text, full 44 px target');
+    assert.equal(at('no', [':focus-visible']).outline, `2px solid ${accent}`, 'visible keyboard focus');
+    assert.equal(at('no', [':hover']).bg, fill, 'a faint fill on hover / press shows it is a button');
+    assert.equal(at('yes').bg, accent, 'Save is the one filled button');
+    for (const id of ['eq1', 'eq2', 'other', 'keep']) assert.equal(at(id).bg, fill, `${id}: equal / unrelated / destructive-pair buttons are not guessed into the quiet role`);
+    assert.match(at('del').bg, /color-mix\(in srgb, var\(--wz-danger\)/, 'a destructive confirmation keeps its own treatment');
   });
 }
 
-test('issue 3012: the shell confirm sheet (Cancel + Archive anyway) draws Cancel quiet, the update sheet keeps its left alt', () => {
-  const sheets = ['core/update-banner.css', 'kit/controls.css'].map(css);
-  const at = look(sheets, '<div class="osu-sheet-act"><button class="wz-button quiet osu-alt" id="alt">Stop reminding me</button>'
-    + '<button class="wz-button secondary" id="no">Cancel</button><button class="wz-button" id="yes">Archive anyway</button></div>');
-  assert.equal(at('no').bg, 'none'); assert.equal(at('no').color, 'var(--wz-text-secondary, var(--ink-3))');
-  assert.equal(at('alt').bg, 'none');
-  assert.equal(at('yes').bg, 'var(--wz-accent)');
+test('issue 3012: the shell rename sheet (Cancel + Save) draws Cancel quiet and Save filled, not the chat sheet row look', () => {
+  const at = looker(['core/chats.css', 'kit/controls.css'].map(css), '<div class="ch-sheet-b"><div class="ch-rename-b"><button type="button" class="wz-button dismiss" id="no" data-rncancel>Cancel</button>'
+    + '<button type="submit" class="go wz-button" id="yes">Save</button></div><button id="row">Rename</button></div>');
+  const no = at('no'), yes = at('yes'), row = at('row');
+  assert.equal(no.bg, 'none'); assert.equal(no.color, 'var(--wz-text-secondary)'); assert.equal(no.h, '44px');
+  assert.equal(yes.bg, 'var(--wz-accent)'); assert.equal(yes.color, 'var(--wz-on-accent)', 'Save text in the on-accent colour, not the sheet row ink');
+  assert.equal(row.color, 'var(--ink)', 'ordinary sheet rows keep their look');
+});
+
+test('issue 3012: the Agents rename sheet marks Cancel as the quiet answer beside the filled Save', () => {
+  const at = looker([css('agents/agents.css')], '<div class="acts"><button class="ag-btn dismiss" id="no">Cancel</button><button class="ag-btn" id="yes">Save</button><button class="ag-btn ghost" id="close">Close</button></div>');
+  assert.equal(at('no').bg, 'none'); assert.equal(at('no').color, 'var(--c-text-2)');
+  assert.equal(at('no', [':focus-visible']).outline, '2px solid var(--c-accent)');
+  assert.equal(at('yes').bg, 'var(--c-accent)');
+  assert.equal(at('close').bg, 'var(--c-accent-soft)', 'a lone Close keeps its ghost look');
 });
