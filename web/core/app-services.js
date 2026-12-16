@@ -392,7 +392,7 @@
         + (choose ? `<fieldset class="wos-allow-accounts"><legend>Account</legend>${accounts.slice(0, 8).map((a, i) => `<label><input type="radio" name="wos-allow-account" value="${allowEsc(a.id)}"${i ? '' : ' checked'}> ${allowEsc(a.email || a.id)}</label>`).join('')}</fieldset>`
           : accounts.length === 1 ? `<p class="wos-allow-why">${allowEsc(accounts[0].email || '')}</p>` : '')
         + `<p class="wos-allow-why">You can take it back in ${allowEsc(holderName)} at any time.</p>`
-        + `<div class="wz-actions"><button type="button" class="wz-button quiet" data-allow-no>Not now</button><button type="button" class="wz-button" data-allow-yes>Allow</button></div>`;
+        + `<div class="wz-actions"><button type="button" class="wz-button dismiss" data-allow-no>Not now</button><button type="button" class="wz-button" data-allow-yes>Allow</button></div>`;
       document.body.appendChild(d);
       let chose = null;
       d.addEventListener('click', e => {

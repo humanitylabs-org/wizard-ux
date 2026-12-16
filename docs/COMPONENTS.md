@@ -41,7 +41,7 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | App reading place | `WizAppReadingPosition` (`web/core/app-reading-position.js`), automatic |
 | Motion/haptics | `WizardMotion` (`/wizard-os-home/motion/wizard-motion.js`) |
 | Canonical style admission | `check_style.py` (`wizard-os/style/`), in WAM too |
-| App kit: rows/sections/empty/add/busy | `WizardApp`: `web/kit/wizard-ui.css`+`--wz-*`, `WzBusy`; core/pkg/My skin |
+| App kit: rows/sections/add/busy/pairs | `WizardApp`: `web/kit/wizard-ui.css`+`--wz-*`, `WzBusy`; core/pkg/My skin |
 
 ## Shell (`web/core/`): both shells/all agents.
 
