@@ -1,6 +1,6 @@
 {
   "source": "https://github.com/humanitylabs-org/wizard-os",
-  "revision": "449654d6c4b20a825b910c0ba3a7d5cb9f984c08",
+  "revision": "be0f435dacce2f31bc70653523b3845f5c3418a9",
   "files": {
     "check_style.py": "061cb2918666c98d88464d0a1a8fa076d016dabb6ebff12544244dc4b305f267",
     "style-policy.json": "2e378b5f51b4981015d9f7b83e639b13c8adf374d6b3eeafceb0e384ccf9c474"
