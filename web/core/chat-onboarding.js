@@ -64,7 +64,9 @@
       case 'phone': return `${CHECK.phone[0]}. Scan the code on the right with your phone's camera to get the WizardOS app for Android or iPhone, then follow its three steps.`;
       case 'phone-ok': return 'Your phone is connected.';
       case 'messenger': return `${CHECK.messenger[0]}. Messages on the right puts the apps you already use, like WhatsApp, Telegram or Slack, in one inbox, so you always stay up to date.`;
-      case 'feedback': return `${CHECK.feedback[0]}. Feedback on the right sends what\u2019s broken, or what you\u2019d like next, straight to the team. No sign-in needed.`;
+      // "No sign-in needed" only while the installed Feedback can really send signed out (its api/status can_send): an
+      // older Feedback that still asks for GitHub (Miguel's fresh Mac, 16 Dec 2026) must not be contradicted here.
+      case 'feedback': return `${CHECK.feedback[0]}. Feedback on the right sends what\u2019s broken, or what you\u2019d like next, straight to the team.${v.feedbackSend === false ? '' : ' No sign-in needed.'}`;
       // Finish carries the first-time tips (Miguel, 15 Dec 2026: one onboarding, not a second tips system after it;
       // core/first-run-touches.js no longer shows its orb / app rail / Sent bubbles): where to talk, where the apps
       // live, where running chats wait, then the daily tips question.
@@ -211,7 +213,8 @@
 
   /* ---------- drawing (rows in the Meet chat) ---------- */
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const voice = st => ({ name: (window.WizConfig?.owner?.() || '').trim(), wizard: window.WizConfig?.agent?.() || 'Wizard', host: st.host || 'mac', open: openSteps(st), count: stepsOf(st).length });
+  let feedbackSend = null;   // the installed Feedback's api/status can_send; null: not known yet
+  const voice = st => ({ name: (window.WizConfig?.owner?.() || '').trim(), wizard: window.WizConfig?.agent?.() || 'Wizard', host: st.host || 'mac', open: openSteps(st), count: stepsOf(st).length, feedbackSend });
   const OPEN_LABEL = { importer: 'Open the Importer', phone: 'Show the phone steps', messenger: 'Open Messages', feedback: 'Open Feedback' };
   function checklistHtml(st) {
     const S = stepsOf(st), cap = w => w.charAt(0).toUpperCase() + w.slice(1);
@@ -244,11 +247,11 @@
     if (!state?.chat || thread !== state.chat || !Array.isArray(state.log) || !state.log.length) return null;
     const rows = state.log.map(parse).filter(Boolean), ask = prompt(state), v = voice(state);
     const lastBot = [...rows].reverse().find(r => r.who === 'bot');
-    let i = 0, realAfter = false;
+    let i = 0;
     const take = at => { let h = ''; while (i < rows.length && !(isFinite(at) && rows[i].at > at)) h += rowHtml(rows[i++], state, ask, v, lastBot); return h; };
-    // Paused and unfinished with real turns after the pause line: one more Continue setup under the newest message.
-    const resume = () => realAfter && pausedOpen(state) ? '<div class="ch-choices cob-btns cob-resume" role="group" aria-label="Setup"><button type="button" data-cob="later.resume">Continue setup</button></div>' : '';
-    return { before: at => { if (!isFinite(at)) return ''; if (i >= rows.length) realAfter = true; const h = take(at); if (i >= rows.length) realAfter = true; return h; }, rest: () => take(Infinity) + resume() };
+    // Continue setup lives only on the pause line itself (its button stays live while paused). No second copy under
+    // later replies: it sat outside any bubble, so it showed as stray plain text (Miguel's fresh Mac, 16 Dec 2026).
+    return { before: at => isFinite(at) ? take(at) : '', rest: () => take(Infinity) };
   }
 
   /* ---------- the box: state, facts, taps ---------- */
@@ -328,7 +331,11 @@
     // Feedback sent (local relay rows count, no GitHub sign-in needed): every look while its step is current, else at
     // most once a minute (a signed-in Feedback reads GitHub for its list).
     if (stepsOf(st).includes('feedback') && st.steps?.feedback !== 'done' && (st.at === 'feedback' || Date.now() - feedbackLook > 60000)) {
-      const u = appUrl('feedback'); if (u) { feedbackLook = Date.now(); const j = await json(u + 'api/feedback'); f.feedback = Array.isArray(j?.items) && j.items.length > 0; }
+      const u = appUrl('feedback'); if (u) {
+        feedbackLook = Date.now(); const j = await json(u + 'api/feedback'); f.feedback = Array.isArray(j?.items) && j.items.length > 0;
+        const s = await json(u + 'api/status'), can = typeof s?.can_send === 'boolean' ? s.can_send : null;
+        if (can !== feedbackSend) { feedbackSend = can; repaint(); }
+      }
     }
     return f;
   }
