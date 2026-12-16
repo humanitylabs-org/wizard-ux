@@ -149,7 +149,7 @@
     d.className = 'wz-sheet osu-sheet';
     const id = 'osu-' + Math.random().toString(36).slice(2, 8);
     d.setAttribute('aria-labelledby', id);
-    d.innerHTML = `<h2 id="${id}">${esc(title)}</h2>${body}<div class="osu-sheet-act">${alt ? `<button type="button" class="wz-button quiet osu-alt" data-osu-alt>${esc(alt)}</button>` : ''}<button type="button" class="wz-button secondary" data-osu-no>${esc(no)}</button><button type="button" class="wz-button" data-osu-yes>${esc(yes)}</button></div>`;
+    d.innerHTML = `<h2 id="${id}">${esc(title)}</h2>${body}<div class="osu-sheet-act">${alt ? `<button type="button" class="wz-button quiet osu-alt" data-osu-alt>${esc(alt)}</button>` : ''}<button type="button" class="wz-button dismiss" data-osu-no>${esc(no)}</button><button type="button" class="wz-button" data-osu-yes>${esc(yes)}</button></div>`;
     document.body.appendChild(d);
     let chose = '';
     d.addEventListener('click', e => {

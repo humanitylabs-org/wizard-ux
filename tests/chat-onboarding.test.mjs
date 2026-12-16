@@ -63,6 +63,9 @@ test('Do this later moves on to the next step (the last to Finish); only Just ch
   assert.match(lineText('importer', { host: 'mac' }), /^Import memories from the AI you already use\. [^.]*ChatGPT, Claude, Claude Code or Hermes[^.]*\.$/);
   assert.match(lineText('phone', { host: 'mac' }), /^Use Wizard on the go\. [^.]*Android or iPhone[^.]*\.$/);
   assert.match(lineText('messenger', {}), /^Never miss a message again\. Messages on the right [^.]*\.$/);
+  // the phone line as history (the pane moved on or closed): no "on the right" pointing at nothing
+  assert.match(lineText('phone', { host: 'mac' }), /Scan the code on the right/);
+  assert.equal(lineText('phone', { host: 'mac', past: true }), 'Use Wizard on the go. Scan the code in the phone steps with your phone\'s camera to get the WizardOS app for Android or iPhone, then follow its three steps.');
   for (const k of ['importer', 'phone', 'messenger']) assert.doesNotMatch(lineText(k, { host: 'mac' }), /Messenger|Gemini/);
   assert.match(lineText('welcome', { name: 'Ana', wizard: 'Merlin', host: 'mac' }), /^Hi Ana, I'm Merlin, your Wizard\. I live on this Mac/);
   assert.doesNotMatch(lineText('importer', { host: 'linux' }), /this Mac/);

@@ -21,7 +21,7 @@ window.WizCore.chatsParts.sheets = function ({ CH, chatVars, closeRowSheet, esc,
       <div class="ch-sheet-t">Rename thread</div>
       <input type="text" name="t" maxlength="60" value="${esc(s.title)}" autocomplete="off" enterkeyhint="done" aria-label="Thread name">
       <p class="ch-sheet-n">Use a short project name, such as Messenger. Your name sticks; ${esc(window.WizConfig.agent())} won’t rename it.</p>
-      <div class="ch-rename-b"><button type="button" data-rncancel>Cancel</button><button type="submit" class="go">Save</button></div></form></div>`);
+      <div class="ch-rename-b"><button type="button" class="wz-button dismiss" data-rncancel>Cancel</button><button type="submit" class="go wz-button">Save</button></div></form></div>`);
     chatVars.rowSheet = { wid, sid, rename: true };
     const inp = el.querySelector('.ch-rename input'); if (inp) { inp.focus(); inp.select(); }
   }
