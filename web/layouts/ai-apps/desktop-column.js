@@ -73,7 +73,7 @@ export function columnPart({ api, desks, doc, el, feedBox, icon, shade, side, to
     if (a && S) { S.orb(micG); for (const glyph of micG.children) { glyph.style.width = '40%'; glyph.style.height = '40%'; } fitOrbGlyph(); }
   }
   /* wizard-ux issue 2938, on for everyone: the app's white glyph sized by its painted ink, not its box, so every app's
-   * mark is the same 49% of the orb's painted body (the sphere: .64 of the shader canvas, 176% of the orb; the picture
+   * mark is the same 49% of the orb's painted body (the sphere: .64 of the shader canvas, 156.25% of the orb since issue 3038, desktop.css .aad-orbc; the picture
    * fallback's sphere fills 92%), its ink centred. desktop.css reads --fo-size / --fo-x / --fo-y. */
   const inks = new Map();
   function inkOf(src) {
@@ -100,7 +100,7 @@ export function columnPart({ api, desks, doc, el, feedBox, icon, shade, side, to
       if (!raw) continue;
       inkOf(raw).then(ink => {
         if (!ink || !glyph.isConnected) return;
-        const body = fb.hidden ? .64 * 1.76 : .92, size = .49 * body / Math.max(ink.w, ink.h);
+        const body = fb.hidden ? .64 * 1.5625 : .92, size = .49 * body / Math.max(ink.w, ink.h);
         glyph.style.setProperty('--fo-size', (size * 100).toFixed(2) + '%');
         glyph.style.setProperty('--fo-x', ((.5 - ink.x - ink.w / 2) * 100).toFixed(2) + '%');
         glyph.style.setProperty('--fo-y', ((.5 - ink.y - ink.h / 2) * 100).toFixed(2) + '%');

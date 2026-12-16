@@ -2,8 +2,8 @@
 // Fixed desktop orb (wizard-ux issue 2938, on for everyone). Browser QA on a read-only synthetic origin: the AI apps
 // desktop at 1440 and 900 px, a dark and a light skin, WebGL and the picture fallback, the full app and the chat + app
 // split: Calendar -> Mail -> Calendar keeps the orb's spot and size, below the app's controls (both stay clickable),
-// with the app's white glyph at 48-50% of the orb's painted body; in Chats the composer has one flat mic (no orb), a
-// draft swaps it for Send, a recording take shows one arrow.
+// with the app's white glyph at 48-50% of the orb's painted body; in Chats the composer has one flat mic (and the small
+// corner orb since issue 3038), a draft swaps it for Send, a recording take shows one arrow.
 // QA_PLAYWRIGHT=<dir>/node_modules/playwright QA_OUT=<dir> [QA_SKINS=nebula,sepia] node tests/qa-desktop-fixed-orb.cjs
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { MODEL_OPTIONS } = require('../tools/qa-desktop-frame-fixture.cjs');
@@ -131,17 +131,16 @@ async function ink(page) {
               const takeNow = () => page.evaluate(() => ['listen', 'paused', 'command'].includes(document.documentElement.dataset.aadVoice || ''));
               t.arrows = await page.evaluate(() => { const f = [...document.querySelectorAll('.win .dchats .pane-main .ch-compose')].find(x => x.getClientRects().length); return [...f.querySelectorAll('.ch-mic, .ch-send')].filter(n => getComputedStyle(n).display !== 'none' && (n.classList.contains('ch-send') || /M12 19V5/.test(getComputedStyle(n, '::before').maskImage || getComputedStyle(n, '::before').webkitMaskImage || ''))).length; });
               t.on = await takeNow();
-              if (!t.on || t.arrows !== 1 || t.orbShown) fail(t, 'recording: the mic turns into the one send arrow, no orb');
+              if (!t.on || t.arrows !== 1 || !t.orbShown) fail(t, 'recording: the mic turns into the one send arrow, the corner orb stays (issue 3038)');
               if (t.on) { await page.locator('.win .dchats .pane-main .ch-compose .ch-mic').first().click(); await page.waitForTimeout(1500); t.after = await takeNow(); if (t.after) fail(t, 'the take ends on its send tap');  await page.getByRole('button', { name: 'Discard' }).first().click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(300); }
           };
-          // (the narrower window keeps its orb in the shared bar below everything; the wide one has none on Home)
-          const bare = w >= 1100;
+          // (issue 3038: the small corner orb shows on Home at every width)
           if (layout === 'full') {
             const r = await comp('home-composer');
-            if (!r.mic || r.send || (bare && r.orbShown) || r.micW < 40 || r.micH < 40) fail(r, 'empty composer: one flat 40 px mic, no Send, no orb');
+            if (!r.mic || r.send || !r.orbShown || r.micW < 40 || r.micH < 40) fail(r, 'empty composer: one flat 40 px mic, no Send, the small corner orb (issue 3038)');
             await page.locator('.win .dchats .pane-main .ch-compose textarea').first().fill('Synthetic draft');
             await page.waitForTimeout(250);
-            const d = await comp('home-draft'); if (d.mic || !d.send || (bare && d.orbShown)) fail(d, 'a draft: Send replaces the mic');
+            const d = await comp('home-draft'); if (d.mic || !d.send || !d.orbShown) fail(d, 'a draft: Send replaces the mic');
             await page.locator('.win .dchats .pane-main .ch-compose textarea').first().fill(''); await page.waitForTimeout(250);
           }
           if (layout === 'take') { await take(); continue; }

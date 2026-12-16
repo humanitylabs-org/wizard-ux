@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
+import { modelContext } from './fixtures/chats-list-model.mjs'; // the fold rule lives in the list model (wizard-ux#3046)
 import { withParts } from './fixtures/chats-parts.mjs'; // chats.js parts moved out verbatim (issue 1665)
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const src = withParts(read('web/core/chats.js'));
@@ -34,7 +35,7 @@ async function harness({ read = false, fail = false, nid = 'sample-alert', kind 
     esc: String, notePlain: String, vib() {}, toast() {}, idOf: () => 'w', ownerSwipe: () => true,
     closeSwipe() {}, swipeTray() {}, swipeA11y() {}, topicOn: () => false, followUpActive: () => false, owner: x => x, openChat: () => assert.fail('not a chat thread'),
   };
-  ctx.window = ctx; vm.createContext(ctx); vm.runInContext(readFileSync(new URL('../web/core/notif-bell.js', import.meta.url), 'utf8'), ctx);
+  ctx.window = ctx; modelContext(ctx); vm.runInContext(readFileSync(new URL('../web/core/notif-bell.js', import.meta.url), 'utf8'), ctx);
   ctx.WosBell.watch(() => {}); await flush();
   const pointerStart = src.indexOf("    root.addEventListener('pointerdown',", src.indexOf('// Speed: pointing'));
   const pointerEnd = src.indexOf('    // Paste, drag/drop', pointerStart);

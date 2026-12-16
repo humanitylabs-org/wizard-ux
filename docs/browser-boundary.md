@@ -130,7 +130,11 @@ On:
   it gets only the frame element and accepts it when the element is still the registered app window, its `src` is
   inside that installed app's path, the document in it is one the shell loaded (a page that navigated its own frame,
   e.g. a link to another app, is refused until the shell loads the window again, since `src` keeps the old URL) and
-  the frame answered `ready` on its current channel. Relative title-bar links resolve against the page's own address
+  the frame answered `ready` on its current channel. Such a page's `ready` carries the address it says it has; when that
+  address is inside the window's own app path, the shell loads it itself, once (wizard-ux issue 3047: Claude's sign-in
+  moves its window to `claude-code/?connect=1`), so an app's own page change keeps its services. The address is only a
+  claim: a page elsewhere naming the app's path just gets the app's real page loaded. Proof:
+  `tests/qa-browser-boundary-self-nav.cjs`. Relative title-bar links resolve against the page's own address
   (sent by its client) and must still stay inside the app. The app id is the window's,
   never the page's word; tools are the same validated data as before. A tap goes back as `tool` on the current
   channel (`WizBrowserBoundary.tool`). Every load clears that window's tools (`onReset`), and the app's client sends its

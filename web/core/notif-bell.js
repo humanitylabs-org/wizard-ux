@@ -444,8 +444,13 @@
   // Chats shows "50+" when an app routed here lists only its newest items (Mail: the newest 50 unread).
   const readyMore = () => !!window.WosSkinHost?.inboxList && Object.keys(FD.more).some(id => FD.more[id] && inChats(id));
   const readyCount = () => window.WosSkinHost?.inboxList ? IN.items.filter(i => !i.archived).length : 0;
-  // Badge only: keep Ready's full inventory and all other app routing/count policies unchanged.
-  const unreadCount = () => window.WosSkinHost?.inboxList ? IN.items.filter(i => !i.archived && !i.read).length : 0;
+  // Badge only: keep Ready's full inventory and all other app routing/count policies unchanged. It counts the unread
+  // alert rows Inbox draws, a folded group once (humanitylabs-org/wizard-ux#3046), never more than Inbox shows.
+  const unreadCount = () => {
+    if (!window.WosSkinHost?.inboxList) return 0;
+    const M = window.WizChatsListModel;
+    return M?.unreadNoteRows ? M.unreadNoteRows(IN.items) : IN.items.filter(i => !i.archived && !i.read).length;
+  };
   async function mark(ids, marks) {
     ids = (ids || []).map(String).filter(Boolean); if (!ids.length) return false;
     const appIds = ids.filter(id => IN.items.some(i => i.id === id && i.app));

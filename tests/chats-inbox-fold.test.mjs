@@ -1,10 +1,11 @@
 // Chats is the notification inbox (Miguel, 3 Nov 2026): every app's notifications arrive in Chats beside his threads,
 // read unlike a chat at a glance (app mark, app name, one line of what happened) and a noisy app is ONE row, not 50.
-// The Chats badge still counts every item (badge == items), so folding is only how rows are drawn.
+// Ready's inventory still counts every item; the Chats badge counts rows, a fold once (humanitylabs-org/wizard-ux#3046).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
+import { modelContext } from './fixtures/chats-list-model.mjs'; // the fold rule lives in the list model (wizard-ux#3046)
 import { withParts } from './fixtures/chats-parts.mjs'; // chats.js parts moved out verbatim (issue 1665)
 import { between as slice, block, runRecording } from './fixtures/source-slice.mjs';
 
@@ -18,7 +19,7 @@ function load(items = []) {
     esc: s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]),
     clip: (s, n) => String(s).slice(0, n), ago: () => '2m',
   };
-  vm.createContext(ctx);
+  modelContext(ctx);
   vm.runInContext(`const noteAt = it => (Number(it.time) || 0) * 1000;
     ${between('  const noteSrc = it =>', '  const noteAt = ')}
     ${between('  const notePlain = t =>', '  // The snoozed tail is one')}
