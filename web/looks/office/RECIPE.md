@@ -1,0 +1,34 @@
+# Office: recipe
+
+A whole-window Look for Wizard (Look API `wizard.look/1`, see LOOKS.md): a pixel-art office where each of the owner's
+chats is a worker at a desk. Files: `look.json`, `index.html`, `look.css`, `look.js`, `preview.png`, and `look-api.js`
+(the shell's client: `../look-api.js` for a built-in Look, a copy in the folder for an owner's Look).
+
+## look.json
+`{ "look": 1, "id": "office", "api": "wizard.look/1", "entry": "index.html", "preview": "preview.png",
+"shells": ["desktop", "phone"], "permissions": ["chats.list", "chats.watch", "chats.open", "apps.list", "apps.open",
+"voice.start"] }` plus name, author, description and one option `lights` (choice: day, night; default day).
+
+## Scene
+- Monospace type. The floor is a 32 px checkerboard of two browns (night: two dark purples).
+- A sticky back wall at the top (beige, a darker skirting stripe; night: slate), 64 px in on the left for the shell's
+  corner button: "OFFICE" in caps, then a row of doors, one per app from `apps.list`: a brown door with the app's
+  icon, its name in 9 px and a red badge when `badge` is set. Tap a door: `apps.open(id)`.
+- The desks fill a grid (columns of at least 104 px). Each desk is a 32 x 32 canvas scaled to 96 px with
+  `image-rendering: pixelated`, and the chat title on a dark label underneath (blue when unread, red when it needs you).
+- A yellow "Talk" button bottom centre: `voice.start()`.
+- No chats: "The office is empty. Say something and someone gets to work."
+
+## Workers (32 x 32, redrawn every 420 ms)
+- A chair back, the worker (shirt, skin and hair colours picked from the chat id's hash, so each keeps its look), a
+  wooden desk with legs, a monitor on the left.
+- `working`: the monitor glows and flickers cyan, both arms type alternately.
+- `needs-you`: one hand up, waving, and a red "!" top right.
+- `ready`, read: leaning back, feet up on the desk, a white mug.
+- `ready`, unread: a white paper on the desk, hands on it.
+- `snoozed`: head down, eyes closed, a "z" floating.
+- Tap a desk: `chats.open(id)`; Wizard opens the real thread over the Look. At most 40 desks, newest first.
+
+## Start
+Load `options.get` (and `options.watch`), `chats.list`, `apps.list`; paint; call `ready()` within 5 s; then
+`chats.watch` keeps the desks current.

@@ -107,6 +107,29 @@ window.WizCore.skinHostParts.host = function ({ backClaims, BOOT_GUESS_MS, bootG
     get builtinState() { return [...builtins.keys()]; },
     /* core/experience.js: the shell is attached (no own-skin script runs: skins are look only, wizard-ux#1190). */
     get personalState() { return { ready: !!skinHostVars.shell }; },
+    /* core/looks.js (wizard-ux issue 3044): the shell's own paths a Look may ask for and nothing else (open a thread,
+     * the app list, open an app, a new chat or an unsent draft, the orb's talk path, Settings). Null until attached. */
+    get looksShell() {
+      const s = skinHostVars.shell; if (!s) return null;
+      return Object.freeze({
+        openThread: id => s.openThread(id),
+        apps: () => { const l = s.apps?.(); return Array.isArray(l) ? l : []; },
+        openApp: id => !!s.openApp?.(id),
+        newChat: () => !!s.newChat?.(),
+        draft: (look, text) => typeof s.contextDraft === 'function' ? !!s.contextDraft('look:' + look.id, { title: look.name, message: '' }, '', text) : false,
+        talk: () => (typeof s.command === 'function' ? s.command() : window.__wos?.startVoice?.('auto')),
+        settings: page => s.openSettings?.(page),
+        // The Look's corner menu joins the shell's Back order like a package overlay (api.back.push): returns release.
+        back: close => {
+          if (typeof close !== 'function') return () => {};
+          const entry = { close: () => { off(); return close(); } };
+          overlays.push(entry);
+          const offEscape = s.escapeOverlay?.(entry.close);
+          const off = () => { offEscape?.(); const i = overlays.indexOf(entry); if (i >= 0) overlays.splice(i, 1); };
+          return off;
+        },
+      });
+    },
     /* app.js backStep / desktop.js escStep: close the newest package overlay. True when one closed. */
     back() { const e = overlays.pop(); if (!e) return false; e.close(); return true; },
     /* app.js / desktop.js: repaint a Home. Nodes a tweak mounted at the home-main slot move to the new markup

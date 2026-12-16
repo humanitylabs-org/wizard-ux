@@ -1,0 +1,39 @@
+{
+ "look": 1,
+ "id": "pasture",
+ "name": "Pasture",
+ "author": "Wizard",
+ "description": "Your chats as a flock on a hillside: working ones wander, ones that need you jump, finished ones sleep. Tap a sheep to open its chat.",
+ "api": "wizard.look/1",
+ "entry": "index.html",
+ "preview": "preview.png",
+ "shells": [
+  "desktop",
+  "phone"
+ ],
+ "permissions": [
+  "chats.list",
+  "chats.watch",
+  "chats.open",
+  "compose.open"
+ ],
+ "options": [
+  {
+   "id": "sky",
+   "label": "Sky",
+   "type": "choice",
+   "values": [
+    "day",
+    "dusk",
+    "night"
+   ],
+   "default": "day"
+  },
+  {
+   "id": "names",
+   "label": "Names under sheep",
+   "type": "toggle",
+   "default": true
+  }
+ ]
+}

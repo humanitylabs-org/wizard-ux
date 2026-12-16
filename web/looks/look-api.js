@@ -1,0 +1,45 @@
+/* Wizard Look API client, wizard.look/1 (wizard-ux issue 3044). A Look's index.html loads this with a relative
+ * <script src>, then calls WizardLook.ready() once it has drawn. Everything goes through postMessage to the Wizard
+ * shell, which checks each call against the Look's look.json permissions. Uncaught errors are reported for you.
+ *   WizardLook.ready() · .chats.list() · .chats.watch(fn) · .chats.open(id) · .compose.open(text) · .apps.list()
+ *   .apps.open(id) · .voice.start() · .options.get() · .options.watch(fn) · .theme.get() · .exit() · .call(op, args)
+ * Every call returns a Promise; a refused call rejects with an Error whose .code is the shell's reason
+ * ('permission', 'unknown-op', 'not-ready', 'not-found', 'bad-args', 'failed', 'timeout'). */
+(() => {
+  'use strict';
+  const API = 'wizard.look/1', host = window.parent;
+  let seq = 0;
+  const wait = new Map(), on = { chats: new Set(), options: new Set(), theme: new Set() };
+  function call(op, args) {
+    return new Promise((resolve, reject) => {
+      const id = 'c' + (++seq);
+      const t = setTimeout(() => { if (wait.delete(id)) reject(Object.assign(new Error('timeout'), { code: 'timeout' })); }, 15000);
+      wait.set(id, { resolve, reject, t });
+      host.postMessage({ api: API, id, op, args: args === undefined ? null : args }, '*');
+    });
+  }
+  window.addEventListener('message', e => {
+    if (e.source !== host) return;
+    const m = e.data;
+    if (!m || typeof m !== 'object' || m.api !== API) return;
+    if (m.id != null && wait.has(m.id)) {
+      const w = wait.get(m.id); wait.delete(m.id); clearTimeout(w.t);
+      if (m.ok) w.resolve(m.result); else w.reject(Object.assign(new Error(m.error || 'failed'), { code: m.error || 'failed', permission: m.permission }));
+    } else if (typeof m.event === 'string' && on[m.event]) for (const fn of on[m.event]) { try { fn(m.data); } catch (err) { report(err); } }
+  });
+  function report(err) { call('error', { message: String((err && err.message) || err || 'error').slice(0, 300) }).catch(() => {}); }
+  window.addEventListener('error', e => report(e.error || e.message));
+  window.addEventListener('unhandledrejection', e => report(e.reason));
+  const sub = (kind, fn) => { on[kind].add(fn); return () => on[kind].delete(fn); };
+  window.WizardLook = Object.freeze({
+    api: API, call,
+    ready: () => call('ready'),
+    chats: Object.freeze({ list: () => call('chats.list'), watch: fn => { const off = sub('chats', fn); return call('chats.watch').then(() => off); }, open: id => call('chats.open', { id }) }),
+    compose: Object.freeze({ open: text => call('compose.open', text ? { text } : null) }),
+    apps: Object.freeze({ list: () => call('apps.list'), open: id => call('apps.open', { id }) }),
+    voice: Object.freeze({ start: () => call('voice.start') }),
+    options: Object.freeze({ get: () => call('options.get'), watch: fn => sub('options', fn) }),
+    theme: Object.freeze({ get: () => call('theme.get') }),
+    exit: () => call('look.exit'),
+  });
+})();

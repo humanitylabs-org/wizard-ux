@@ -862,6 +862,13 @@
       ],
       "note": "Direct entrypoint import"
     },
+    "core/looks.js": {
+      "loadedBy": [
+        "phone",
+        "desktop"
+      ],
+      "note": "Direct entrypoint import"
+    },
     "core/mic.js": {
       "loadedBy": [
         "phone",
@@ -1949,6 +1956,8 @@
     "core/links.css",
     "core/links.js",
     "core/look-sync.js",
+    "core/looks.css",
+    "core/looks.js",
     "core/lookup-pop.css",
     "core/lookup-pop.js",
     "core/media-watch.js",
