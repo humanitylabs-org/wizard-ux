@@ -135,6 +135,20 @@
     try { return within(new URL(st.frame.src), st.url); } catch (_) { return false; }
   }
   const live = (st, doc) => valid(st, doc) || boundaryLive(st);
+  // wizard-ux issue 3047: a page that moves its own window to another page of its app (Claude's sign-in does
+  // location.replace('claude-code/?connect=1')) got a document the shell did not load, so every service, its own
+  // backend included, refused it and the page stayed blank. When such a document answers and says an address inside
+  // the window's own app path, the shell loads that address itself, once, and the page it loaded is verified as usual.
+  // The address is only a claim: a page elsewhere that names this app's path just gets this app's real page loaded.
+  function reloadOwn(st) {
+    if (!st?.boundaryNav || st.navOk !== false || frames.get(st.frame) !== st || !st.frame.isConnected || !registered(st) || st.frame.hasAttribute('srcdoc')) return false;
+    const B = window.WizBrowserBoundary;
+    let u; try { u = new URL(B?.said?.(st.frame) || '', ORIGIN); } catch (_) { return false; }
+    if (u.origin !== ORIGIN || !/^https?:$/.test(u.protocol) || u.username || u.password || !within(u, st.url) || B.ownerRoute?.(u.href)) return false;
+    st.navExpect = true;
+    try { st.frame.contentWindow.location.replace(u.href); } catch (_) { st.frame.src = u.href; }
+    return true;
+  }
   function from(source) { return [...frames.values()].find(st => st.frame.contentWindow === source); }
   const changed = () => window.dispatchEvent(new CustomEvent('wizard:app-holds'));
   function reset(st) { window.WizBackgroundAudio?.duck?.(st, false); window.WizCompanionPane?.detach(st.frame); if (st.tools) setTools(st, null); if (st.tabs) setTabs(st, null); dropMenu(st); if (st.orb) setOrb(st, null); dropChatActions(st); for (const [token, pin] of conversationPins) if (pin.st === st) conversationPins.delete(token); for (const off of st.captureOffs || []) { try { off(); } catch (_) {} } st.captureOffs?.clear(); window.WizVoiceCall?.endFor?.(st.appId); st.holds.clear(); st.drafts?.clear(); st.messageHolds?.clear(); st.requests?.clear(); wsCloseAll(st); mediaRevoke(st); st.client = null; st.doc = null; st.pendingBack = null; changed(); }
@@ -175,7 +189,7 @@
     const detachBoundary = window.WizBrowserBoundary?.enabled ? window.WizBrowserBoundary.attach(frame, { home: appHome(url) }) : null;
     const stopNav = detachBoundary ? (st.boundaryNav = true, trackNav(st)) : null;
     // A sandboxed document that answers on a new channel learns a pending shell update, as a connecting one does.
-    const onBoundaryReady = () => { if (available && boundaryLive(st)) window.WizBrowserBoundary.notice(frame, 'update', { available }); };
+    const onBoundaryReady = () => { if (available && boundaryLive(st)) window.WizBrowserBoundary.notice(frame, 'update', { available }); reloadOwn(st); };
     if (detachBoundary) frame.addEventListener('wizard:boundary-ready', onBoundaryReady);
     const detachServices = st.detach;
     st.detach = () => { detachReading?.(); stopNav?.(); detachBoundary?.(); if (detachBoundary) frame.removeEventListener('wizard:boundary-ready', onBoundaryReady); detachServices(); queueSweep(); };

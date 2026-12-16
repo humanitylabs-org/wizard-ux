@@ -281,7 +281,7 @@
   }
   function revoke(st) {
     for (const [id, wait] of pending) if (wait.st === st) { clearTimeout(wait.timer); pending.delete(id); wait.resolve({ status: 'stale' }); }
-    st.channel = newChannel(); st.ready = false; st.backPending = false; st.inflight = 0; st.netInflight = 0; st.appKeys = [];
+    st.channel = newChannel(); st.ready = false; st.href = ''; st.backPending = false; st.inflight = 0; st.netInflight = 0; st.appKeys = [];
     // A new document: whatever field it had focused is gone, and old dictation seals no longer match (gen).
     st.gen = (st.gen || 0) + 1; if (st.field) { st.field = false; fieldChanged(); }
     if (st.orbLift || st.orbAside) { st.orbLift = 0; st.orbAside = false; orbChanged(st.frame); } // a new document says it again
@@ -418,6 +418,9 @@
     if (d.channel !== st.channel) return;
     if (d.op === 'ready') {
       st.ready = true;
+      // The address the page says it has (wizard-ux issue 3047). Never trusted as an identity: core/app-services.js only
+      // uses it to load that address itself, inside the window's own app path.
+      st.href = typeof d.href === 'string' && d.href.length <= 2048 ? d.href : '';
       // The shell's own proof that an app document answered on this load (the Troubleshooter window waits on it,
       // core/reach.js). Only this frame's own window, on the current channel, can raise it.
       try { st.frame.dispatchEvent(new Event('wizard:boundary-ready')); } catch (_) {}
@@ -833,6 +836,8 @@
     owns: frame => sessions.has(frame),
     // Whether the app document now in this frame answered on its current channel (`wizard:boundary-ready` fires then).
     ready: frame => { const st = sessions.get(frame); return !!(connected(st) && st.ready); },
+    // The address the ready document says it has ('' when none): a claim, not a proof (see app-services.js reloadOwn).
+    said: frame => { const st = sessions.get(frame); return connected(st) && st.ready && typeof st.href === 'string' ? st.href : ''; },
     // Which document is in the frame now (it changes on every load): a long request checks it is still the same one.
     gen: frame => { const st = sessions.get(frame); return connected(st) ? st.gen : null; },
     attach,
