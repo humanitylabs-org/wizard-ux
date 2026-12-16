@@ -57,3 +57,26 @@ html:root .wos-link-peek:not([data-nopv]):has(.lpk-pv:not(:empty))::after {
 }
 html:root .wos-link-peek:not([data-nopv]):has(.lpk-pv:not(:empty)):is(:hover, :focus-within)::before,
 html:root .wos-link-peek:not([data-nopv]):has(.lpk-pv:not(:empty)):is(:hover, :focus-within)::after { opacity: 1; visibility: visible; }
+
+/* The card inside the reply (wizard-ux issue 3036; switch wizard/reply-card-inline, off; core/bound-view.js sets
+ * data-inline only while it is on). The card sits in the latest reply after its text, above its time/Copy/Share row,
+ * left-aligned with the text, at most 380 px wide, in one row (sigil, the link's words, a filled Open, ×), and scrolls
+ * with the reply. Opaque in both skins. Hover or focus shows the preview as a popover above the card (data-pv="up";
+ * "down" when there is too little room above), exactly as wide, with the pointer aimed at the card; it is not drawn
+ * at all otherwise, so it never adds scroll room or moves anything. */
+html:root .wos-link-peek[data-inline] {
+  position: relative; right: auto; top: auto; z-index: 3; width: min(380px, 100%); margin: 8px 0 2px; padding: 8px 8px 8px 10px; gap: 0;
+  border-radius: 12px; background-color: var(--bg, black); background-image: linear-gradient(var(--wz-panel, var(--wz-base, var(--bg, black))), var(--wz-panel, var(--wz-base, var(--bg, black))));
+  box-shadow: none; backdrop-filter: none;
+}
+html:root .wos-link-peek[data-inline] .lpk-open { flex: none; background: var(--wz-accent, var(--violet-2, mediumpurple)); border-color: transparent; color: var(--wz-on-accent, var(--wz-text, white)); }
+html:root .wos-link-peek[data-inline] .lpk-open:hover { filter: brightness(1.08); }
+html:root .wos-link-peek[data-inline] .lpk-pv { display: none; }
+html:root .wos-link-peek[data-inline][data-pv]:is(:hover, :focus-within) .lpk-pv:not(:empty) { display: flex; }
+html:root .wos-link-peek[data-inline][data-pv="up"] .lpk-pv { top: auto; bottom: calc(100% + 12px); }
+html:root .wos-link-peek[data-inline] .lpk-pv iframe { transform: scale(var(--lpk-scale, .2278)); }
+html:root .wos-link-peek[data-inline][data-pv="up"]:not([data-nopv]):has(.lpk-pv:not(:empty))::before,
+html:root .wos-link-peek[data-inline][data-pv="up"]:not([data-nopv]):has(.lpk-pv:not(:empty))::after { top: auto; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+html:root .wos-link-peek[data-inline][data-pv="up"]:not([data-nopv]):has(.lpk-pv:not(:empty))::before { bottom: calc(100% + 4.5px); }
+html:root .wos-link-peek[data-inline][data-pv="up"]:not([data-nopv]):has(.lpk-pv:not(:empty))::after { bottom: calc(100% + 6px); }
+html:root .wos-link-peek[data-inline]:not([data-pv])::before, html:root .wos-link-peek[data-inline]:not([data-pv])::after { display: none; }

@@ -72,3 +72,19 @@ test('issue 1287: a post that loses its words block on repaint drops it; one tha
   M.morph(live, feed('4m'));
   assert.equal(live.qsa('ch-post-tb').length, 2);
 });
+
+test('issue 3036: opts.stay keeps a node the page put in after painting (the reply link card) where it is', () => {
+  const M = load(), root = new Node(1, '#root'); root.root = true;
+  const msg = t => `<div class="ch-thread" data-part="thread"><div class="msg a"><div class="bub"><p>Reply</p></div><div class="mmeta"><time>${t}</time></div></div></div>`;
+  const live = parse(msg('1m')).firstElementChild; root.appendChild(live);
+  const reply = live.qsa('msg')[0], card = new Node(1, 'ASIDE'); card.setAttribute('class', 'wos-link-peek');
+  reply.insertBefore(card, live.qsa('mmeta')[0]);
+  const stay = n => (n.getAttribute('class') || '').split(' ').includes('wos-link-peek');
+  assert.equal(M.morph(live, msg('2m'), { stay }), true);
+  assert.deepEqual(reply.childNodes.map(n => n.getAttribute('class')), ['bub', 'wos-link-peek', 'mmeta'], 'the card stays between the text and the row');
+  assert.equal(live.qsa('wos-link-peek')[0], card, 'the same node');
+  assert.equal(live.qsa('mmeta')[0].childNodes[0].childNodes[0].nodeValue, '2m', 'the reply around it still updates');
+  // without stay (every other repaint) an unknown node is removed as before
+  M.morph(live, msg('3m'));
+  assert.equal(live.qsa('wos-link-peek').length, 0);
+});

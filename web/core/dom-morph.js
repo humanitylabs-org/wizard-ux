@@ -10,6 +10,8 @@
  *   html's first element must be the same tag and data-part as oldRoot.
  *   opts.keep(node, fresh) -> true leaves that live node and its subtree exactly as is (e.g. a focused composer field).
  *   opts.own(node, attr) -> true keeps a live attribute the markup leaves out (one the page sets after painting).
+ *   opts.stay(node) -> true keeps a live node the markup leaves out where it is (one the page puts in after painting,
+ *     e.g. the reply's link card, wizard-ux issue 3036); fresh children are matched around it.
  * Keys: data-chopen, data-sec, data-morph-key, id. Keyed children are matched by key (rows can reorder);
  * unkeyed ones by position and tag. Form fields keep their live value. Every agent kind's Chats uses the same path.
  */
@@ -40,8 +42,10 @@
     // first node per key left the second one unmatched, so a copy was inserted beside it on every repaint.
     const byKey = new Map();
     for (let c = op.firstChild; c; c = c.nextSibling) { const k = keyOf(c); if (k) { const l = byKey.get(k); if (l) l.push(c); else byKey.set(k, [c]); } }
+    const stay = n => !!(opts.stay && n.nodeType === 1 && opts.stay(n));
     let cur = op.firstChild;
     for (let f = fp.firstChild; f; f = f.nextSibling) {
+      while (cur && stay(cur)) cur = cur.nextSibling;
       const k = keyOf(f);
       let m = null;
       if (k) { const l = byKey.get(k), i = l ? l.findIndex(c => c.nodeName === f.nodeName) : -1; if (i >= 0) m = l.splice(i, 1)[0]; }
@@ -50,14 +54,14 @@
         // A removed unkeyed node (a day divider, a sync bar) must not shift every later node onto the wrong partner.
         let n = cur && cur.nextSibling, i = 0;
         while (n && i < 4 && !keyOf(n)) { if (alike(n, f)) { m = n; break; } n = n.nextSibling; i++; }
-        if (m) while (cur !== m) { const nx = cur.nextSibling; if (!keyOf(cur)) cur.remove(); cur = nx; }
+        if (m) while (cur !== m) { const nx = cur.nextSibling; if (!keyOf(cur) && !stay(cur)) cur.remove(); cur = nx; }
       }
       if (m) {
         if (m === cur) cur = cur.nextSibling; else op.insertBefore(m, cur);
         patch(m, f, opts);
       } else op.insertBefore(document.importNode(f, true), cur); // inert template node -> live (only new nodes load media)
     }
-    while (cur) { const nx = cur.nextSibling; cur.remove(); cur = nx; }
+    while (cur) { const nx = cur.nextSibling; if (!stay(cur)) cur.remove(); cur = nx; }
     // A keyed node no fresh child claimed is gone, wherever it sits: the unkeyed look-ahead above steps over keyed
     // nodes, so one can be left before cur (a stale row kept beside its replacement, out of order; 23 Oct 2026).
     for (const l of byKey.values()) for (const c of l) if (c.parentNode === op) c.remove();

@@ -22,7 +22,8 @@
     "wizard/answers-in-inbox",
     "wizard/voice-call",
     "wizard/apprail-follows-split",
-    "wizard/devices-setup-steps"
+    "wizard/devices-setup-steps",
+    "wizard/reply-card-inline"
   ],
   "defaults": [],
   "promotedDefaults": [],
