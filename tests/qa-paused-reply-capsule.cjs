@@ -9,7 +9,7 @@
 //           message bar); Cancel, Resume, Attach on a quarter arc (radius ~168, 48/51/48 px, labels under them, opaque);
 //           a tap on Mark done under the scrim only closes the fan; Back closes only the fan; Attach opens the picker
 //           and keeps the take paused; Resume carries on; Cancel ends it and sends nothing; the orb sends (closed + open).
-// Cases: Nebula and obsidian-light at 393 and 320 px, larger type, with and without the Snooze / Mark done row, a long
+// Cases: a host-profile, container and restricted agent's thread next to the main one; Nebula and obsidian-light at 393 and 320 px, larger type, with and without the Snooze / Mark done row, a long
 // timer. QA_SWITCH=off records the off look (QA_WEB=<origin/main web> gives main's; the two files must match).
 // QA_PLAYWRIGHT=<playwright> node tests/qa-paused-reply-capsule.cjs; QA_OUT=<dir> keeps the screenshots.
 const assert = require('node:assert/strict');
@@ -22,14 +22,18 @@ const SWITCH = 'wizard/paused-reply-capsule', OFF = process.env.QA_SWITCH === 'o
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
 const AGENTS = [{ id: 'hermes', label: 'Archimedes', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'a', hue: 260 }, model: { provider: 'anthropic', model: 'claude-opus-4' } }];
+for (const [id, label] of [['host', 'Host ops'], ['container', 'Box'], ['restricted', 'Locked']]) AGENTS.push({ id, label, harness: 'hermes', privacy: 'standard', status: 'running', appearance: { glyph: id[0], hue: 120 }, model: { provider: 'anthropic', model: 'claude-opus-4' } });
 const ASK = 'Pick a colour for the desk lamp';
 const row = (id, title, ask) => ({ id, title, runtime: 'direct', status: 'completed', updated_at: iso(now - 3e5), updatedAt: iso(now - 3e5), last_assistant_at: iso(now - 3e5), last_active: (now - 3e5) / 1000,
   message_count: 2, messageCount: 2, archived: false, preview: ask || 'Done.', ...(ask ? { wizard_attention: { state: 'needs_you', ask } } : {}) });
 const ROWS = [row('qa-acts', 'Desk lamp', ASK), { ...row('qa-plain', 'Sofa notes', ''), status: 'unknown' }]; // unknown status: no Snooze / Archive row
+// Routed agents' threads (host profile, container, restricted): the same thread renderer and the same orb take.
+const ROUTED = { host: [row('qa-h1', 'Host lamp', ASK)], container: [row('qa-k1', 'Box lamp', ASK)], restricted: [row('qa-x1', 'Locked lamp', ASK)] };
+const ALL = () => [...ROWS, ...Object.values(ROUTED).flat()];
 const t0 = now / 1000 - 400;
-const msgs = (id, long) => [{ id: 11, role: 'user', content: 'Can you sort out the room?', timestamp: t0 },
-  { id: 12, role: 'assistant', content: 'Here is where we are, with the long version of every step. '.repeat(long ? 40 : 2) + '\n\n' + (id === 'qa-acts' ? ASK : 'All done.'), ...(id === 'qa-acts' ? { wizard_ask: ASK, wizard_state: 'needs_you' } : {}), timestamp: t0 + 10 }];
-const cases = (process.env.QA_CASES || 'nebula:393:acts:long,nebula:320:acts:long,obsidian-light:393:acts:long,obsidian-light:320:plain:long,nebula:393:acts:short,nebula:320:acts:larger,nebula:393:plain:long').split(',');
+const msgs = (id, long) => (id = id === 'qa-plain' ? id : 'qa-acts', [{ id: 11, role: 'user', content: 'Can you sort out the room?', timestamp: t0 },
+  { id: 12, role: 'assistant', content: 'Here is where we are, with the long version of every step. '.repeat(long ? 40 : 2) + '\n\n' + (id === 'qa-acts' ? ASK : 'All done.'), ...(id === 'qa-acts' ? { wizard_ask: ASK, wizard_state: 'needs_you' } : {}), timestamp: t0 + 10 }]);
+const cases = (process.env.QA_CASES || 'nebula:393:acts:long:host,nebula:393:acts:long:container,nebula:320:acts:long:restricted,nebula:393:acts:long,nebula:320:acts:long,obsidian-light:393:acts:long,obsidian-light:320:plain:long,nebula:393:acts:short,nebula:320:acts:larger,nebula:393:plain:long').split(',');
 const ratioOk = c => { const m = /rgba?\(([^)]+)\)/.exec(c) || /color\(srgb ([^)]+)\)/.exec(c); if (!m) return false; const p = m[1].split(/[ ,/]+/).filter(Boolean); return p.length < 4 || Number(p[3]) >= 0.99; };
 
 (async () => {
@@ -38,7 +42,7 @@ const ratioOk = c => { const m = /rgba?\(([^)]+)\)/.exec(c) || /color\(srgb ([^)
   let failed = 0;
   try {
     for (const c of cases) {
-      const [skin, w, rows, type] = c.split(':'), W = Number(w), sid = rows === 'acts' ? 'qa-acts' : 'qa-plain', entry = { case: c, writes: [], errors: [], checks: [] };
+      const [skin, w, rows, type, agent = ''] = c.split(':'), W = Number(w), sid = agent ? ROUTED[agent][0].id : rows === 'acts' ? 'qa-acts' : 'qa-plain', entry = { case: c, writes: [], errors: [], checks: [] };
       report.push(entry);
       const ok = (cond, name, extra) => { entry.checks.push((cond ? 'PASS ' : 'FAIL ') + name + (cond || extra === undefined ? '' : ' ' + JSON.stringify(extra))); if (!cond) failed++; };
       const context = await browser.newContext({ viewport: { width: W, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block', permissions: ['microphone'], reducedMotion: 'reduce',
@@ -72,9 +76,9 @@ const ratioOk = c => { const m = /rgba?\(([^)]+)\)/.exec(c) || /color\(srgb ([^)
           if (p === '/wizard/v1/ui-preferences') return r.fulfill({ json: { migrations: { 'launcher-seed-v1': true } } });
           if (p === '/wizard/v1/agents') return r.fulfill({ json: { agents: AGENTS } });
           // (model options: the fixture's own answer)
-          if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: ROWS, has_more: false } });
+          if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: ROUTED[u.searchParams.get('agent')] || ROWS, has_more: false } });
           const mm = /^\/wizard\/hermes\/api\/sessions\/([^/]+)(\/messages)?$/.exec(p);
-          if (mm) { const s = ROWS.find(x => x.id === decodeURIComponent(mm[1])); if (!s) return r.fulfill({ status: 404, json: {} }); return r.fulfill({ json: mm[2] ? { messages: msgs(s.id, type !== 'short') } : { session: s } }); }
+          if (mm) { const s = ALL().find(x => x.id === decodeURIComponent(mm[1])); if (!s) return r.fulfill({ status: 404, json: {} }); return r.fulfill({ json: mm[2] ? { messages: msgs(s.id, type !== 'short') } : { session: s } }); }
           return r.fulfill({ json: ownerRead(p) });
         });
         const page = await context.newPage(); page.on('pageerror', e => entry.errors.push(e.message));
@@ -108,6 +112,7 @@ const ratioOk = c => { const m = /rgba?\(([^)]+)\)/.exec(c) || /color\(srgb ([^)
           await page.evaluate(() => document.getElementById('arcPause').click()); await nap(800);
         };
         const before = await look(); await shot('0-thread');
+        if (agent) ok(await page.evaluate(id => !!document.querySelector('.win.full .ch-thread .ch-msgs') && [...document.querySelectorAll('.win.full .ch-head')].some(h => /lamp/i.test(h.textContent)) && __wos.wins[__wos.desks[__wos.idx].focus]?.thread === id, sid), `the ${agent} agent's thread is open full screen`);
         await startPaused();
         const P = await look(); await shot('1-paused');
         ok(P.voice === 'paused', 'the take is paused', P.voice);
@@ -177,6 +182,16 @@ const ratioOk = c => { const m = /rgba?\(([^)]+)\)/.exec(c) || /color\(srgb ([^)
         if (B.arcs[1]) { await tap(B.arcs[1]); await nap(1300); B = await look(); ok(B.voice === 'listen' && !B.cap, 'Resume carries on recording', B.voice); }
         await page.evaluate(() => document.getElementById('arcPause').click()); await nap(700); B = await look();
         ok(B.voice === 'paused' && !!B.cap && B.cap.text >= P.cap.text, 'pausing again shows the capsule with the time carried on', [B.cap?.text, P.cap.text]);
+        // A multi-line draft grows the message bar: the capsule moves up with the rows and never covers the bar.
+        const ta = page.locator('.win.full .ch-compose textarea').first();
+        if (await ta.count()) {
+          await ta.evaluate(t => { t.value = 'one\ntwo\nthree\nfour'; t.dispatchEvent(new Event('input', { bubbles: true })); }); await nap(700);
+          const G = await look();
+          ok(G.compose.h > P.compose.h && G.cap && G.cap.b <= G.compose.t - 8, 'a taller message bar moves the capsule up, never over the bar', [P.compose, G.compose, G.cap]);
+          await ta.evaluate(t => { t.value = ''; t.dispatchEvent(new Event('input', { bubbles: true })); t.blur(); }); await nap(700);
+          const H = await look();
+          ok(H.cap && Math.abs(H.cap.t - P.cap.t) <= 3 && H.voice === 'paused', 'clearing it brings the capsule back (the bar keeps a pixel or two after a draft, as on main)', [P.cap, H.cap]);
+        }
         // A long take: the capsule widens and the Reply row still stays clear.
         await page.evaluate(() => { const t = document.getElementById('timer'), d = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent'); Object.defineProperty(t, 'textContent', { configurable: true, get() { return d.get.call(this); }, set() { d.set.call(this, '12:34'); } }); t.textContent = ''; }); await nap(600); B = await look(); await shot('3-long-timer');
         ok(B.cap.text === '12:34' && B.metaBtns.every(b => !overlap(b, B.cap)) && B.cap.l > 0, 'a long timer fits and nothing overlaps', [B.cap, B.metaBtns, await page.evaluate(() => { const m = [...document.querySelectorAll('.win.full .ch-msgs .msg .mmeta')].pop(); return [document.getElementById('device').style.cssText, m && getComputedStyle(m).paddingRight, m && getComputedStyle(m).display, m && m.getBoundingClientRect().right]; })]);

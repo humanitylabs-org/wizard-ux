@@ -64,7 +64,7 @@ function pausedCapsule($, V) {
   const CAP_SWITCH = 'wizard/paused-reply-capsule';
   const device = $('#device'), timer = $('#timer');
   if (!device || !timer || typeof MutationObserver === 'undefined') return;
-  let cap = null, scrim = null, sizeRO = null;
+  let cap = null, scrim = null, sizeRO = null, watched = [];
   const timeMO = new MutationObserver(() => paintTime()); // the shell rewrites #timer every frame of a take
   const on = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(CAP_SWITCH); } catch (e) { return false; } };
   const set = (k, v) => { if (device.style.getPropertyValue(k) !== v) device.style.setProperty(k, v); };
@@ -132,12 +132,15 @@ function pausedCapsule($, V) {
       return;
     }
     paintTime(); place();
-    if (!sizeRO && typeof ResizeObserver !== 'undefined') {
-      sizeRO = new ResizeObserver(() => { if (device.classList.contains('rec-cap')) place(); });
-      sizeRO.observe(device); sizeRO.observe(cap);
-      timeMO.observe(timer, { childList: true, characterData: true, subtree: true });
-      const th = device.querySelector('.win.full .ch-thread'); if (th) sizeRO.observe(th);
-    }
+    // The thread, its message list and the message bar (a multi-line draft grows it): any of them moves the capsule.
+    // A repainted thread brings new nodes, so the watch follows them.
+    const th = device.querySelector('.win.full .ch-thread'), parts = [device, cap, th, th?.querySelector('.ch-msgs'), th?.querySelector('.ch-compose')];
+    if (typeof ResizeObserver === 'undefined' || (sizeRO && parts.every((n, i) => n === watched[i]))) return;
+    if (sizeRO) sizeRO.disconnect();
+    sizeRO = new ResizeObserver(() => { if (device.classList.contains('rec-cap')) sync(); });
+    for (const n of parts) if (n) sizeRO.observe(n);
+    watched = parts;
+    timeMO.observe(timer, { childList: true, characterData: true, subtree: true });
   }
   new MutationObserver(sync).observe(device, { attributes: true, attributeFilter: ['class', 'data-voice'] });
   new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
