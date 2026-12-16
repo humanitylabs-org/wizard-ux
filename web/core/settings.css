@@ -204,6 +204,11 @@ html:root .st-devices .st-device [data-st="device-unpair"] { flex: none; }
 .osu-card[data-osu-stack] { flex-direction: column; align-items: stretch; gap: 12px; padding: 16px 18px; }
 .osu-card[data-osu-stack] .osu-tx b { text-wrap: pretty; }
 .st-root[data-settings-root] .osu-card[data-osu-stack] button.osu-go { width: 100%; min-height: 44px; min-width: 0; padding: 8px 16px; font-size: var(--wz-font-size); }
+/* Ask me's three answers (wizard-os#1672): Install now, Tonight, Later in one row under the words. */
+.osu-card .osu-acts { display: flex; gap: 8px; }
+.st-root[data-settings-root] .osu-card[data-osu-stack] .osu-acts button.osu-go { flex: 1 1 0; width: auto; padding: 8px 10px; white-space: nowrap; }
+.st-root[data-settings-root] .osu-card[data-osu-stack] .osu-acts button.osu-go:first-child { flex-grow: 1.4; }
+.st-root[data-settings-root] .osu-card button.osu-go.osu-alt { background: transparent; color: var(--wz-accent); box-shadow: inset 0 0 0 1.5px var(--wz-accent); }
 .st-root .osu-card button:focus:not(:focus-visible) { outline: none; }
 .st-root .osu-card button:focus-visible { outline: 2px solid color-mix(in srgb, var(--wz-accent) 70%, transparent); outline-offset: 2px; }
 .st-card-wrap { display: block; }

@@ -1,0 +1,95 @@
+// wizard-os#1672 on a Wizard for Mac: with an App Manager that sends `night`, the Mac's own update banner
+// (core/os-update-flow.js) asks Ask me's owner Update now · Tonight · Later; Tonight is saved on the box, so the banner
+// then says it installs tonight with only Update now, and Later (saved on the box too) hides it until the morning.
+// For testers no longer says "installs soon" there. Runs the real os-updates.js + os-update-flow.js in a vm.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+
+const read = f => readFileSync(new URL(`../web/core/${f}`, import.meta.url), 'utf8');
+const tick = () => new Promise(r => setTimeout(r, 0));
+const NIGHT = { from: 1, to: 5, zone: 'Europe/Lisbon', zone_source: 'box', tonight: false, later: false };
+const MAC = { mode: 'ask', chosen: true, channel: 'latest', installed: '0.3.840', latest: '0.3.843', update_available: true, unpinned: false,
+  checked: true, installing: false, by_host: true, auto_installs: 'host', night: NIGHT };
+
+function el(tag = 'div') {
+  const e = { tagName: tag, id: '', className: '', innerHTML: '', dataset: {}, style: {}, attrs: {}, handlers: {}, children: [],
+    classList: { toggle() {}, add() {}, remove() {}, contains: () => false },
+    setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; },
+    addEventListener(n, f) { this.handlers[n] = f; }, appendChild(c) { this.children.push(c); nodes.set(c.id, c); },
+    prepend(c) { this.appendChild(c); }, remove() { nodes.delete(this.id); }, querySelector: () => null, querySelectorAll: () => [] };
+  return e;
+}
+let nodes;
+async function mac(reply) {
+  nodes = new Map();
+  const posts = [], toasts = [], store = new Map();
+  const ctx = {
+    console, URL, JSON, Promise, Date, Math, setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {},
+    localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) },
+    location: { href: 'https://box.ts.net/wizard-os-home/' },
+    fetch: async (url, o = {}) => {
+      const body = o.body ? JSON.parse(o.body) : null; if (body) posts.push(body);
+      return { ok: true, status: 200, json: async () => reply(o.method || 'GET', body) };
+    },
+  };
+  ctx.document = { hidden: false, body: el('body'), documentElement: el('html'), currentScript: { src: 'https://box.ts.net/wizard-os-home/core/os-updates.js' },
+    getElementById: id => nodes.get(id) || null, createElement: el, querySelector: () => null, querySelectorAll: () => [], addEventListener() {} };
+  ctx.window = ctx;
+  ctx.__wos = { toast: (...a) => toasts.push(a) };
+  ctx.WosSettings = { register() {}, refresh() {} };
+  ctx.dispatchEvent = () => {}; ctx.addEventListener = () => {};
+  vm.createContext(ctx);
+  vm.runInContext(read('os-updates.js'), ctx);
+  vm.runInContext(read('os-update-flow.js'), ctx);
+  await tick(); await tick();
+  const banner = () => { ctx.WosUpdateFlow.render?.(); const b = nodes.get('dvOsu'); return b ? { text: /<span class="dv-um">([^<]*)</.exec(b.innerHTML)?.[1], buttons: [...b.innerHTML.matchAll(/data-osuf="([a-z]+)">([^<]+)</g)].map(m => [m[1], m[2]]), el: b } : null; };
+  const tap = a => nodes.get('dvOsu').handlers.click({ target: { closest: () => ({ dataset: { osuf: a } }) } });
+  return { U: ctx.WosUpdates, F: ctx.WosUpdateFlow, banner, tap, posts, toasts };
+}
+
+test('Mac Ask me banner: Later · Tonight · Update now; Tonight is saved on the box and stops the asking', async () => {
+  let st = MAC;
+  const h = await mac((m, body) => {
+    if (body?.action === 'tonight') st = { ...st, night: { ...NIGHT, tonight: true } };
+    return st;
+  });
+  assert.ok(h.F, 'the Mac flow loaded');
+  await h.U.load(true); await tick();
+  const b = h.banner();
+  assert.equal(b.text, 'WizardOS 0.3.843 is ready');
+  assert.deepEqual(b.buttons, [['later', 'Later'], ['tonight', 'Tonight'], ['confirm', 'Update now']]);
+  h.tap('tonight'); await tick(); await tick(); await tick();
+  assert.deepEqual(h.posts, [{ action: 'tonight' }]);
+  const t = h.banner();
+  assert.equal(t.text, 'WizardOS 0.3.843 installs tonight');
+  assert.deepEqual(t.buttons, [['confirm', 'Update now']]);
+  const card = h.F.card();
+  assert.equal(card.line, '0.3.843 · installs tonight');
+  assert.equal(card.more, undefined);
+});
+
+test('Mac Ask me: Later is saved on the box and hides the banner; the Settings card keeps all three answers', async () => {
+  let st = MAC;
+  const h = await mac((m, body) => {
+    if (body?.action === 'later') st = { ...st, night: { ...NIGHT, later: true } };
+    return st;
+  });
+  await h.U.load(true); await tick();
+  assert.deepEqual(JSON.parse(JSON.stringify(h.F.card().more)), [['tonight', 'Tonight'], ['later', 'Later']]);
+  assert.equal(h.banner().text, 'WizardOS 0.3.843 is ready');
+  h.tap('later'); await tick(); await tick(); await tick();
+  assert.deepEqual(h.posts, [{ action: 'later' }]);
+  assert.equal(h.banner(), null);
+});
+
+test('Mac For testers on Automatic says tonight, never soon, once the App Manager sends `night`', async () => {
+  const h = await mac(() => ({ ...MAC, mode: 'auto' }));
+  await h.U.load(true); await tick();
+  assert.equal(h.banner().text, 'WizardOS 0.3.843 installs tonight');
+  assert.match(h.U.html(), /Install overnight \(about 1–5 a\.m\. your time\) when you’re not using your Mac, after a 5-minute heads-up you can stop\./);
+  const old = await mac(() => ({ ...MAC, mode: 'auto', night: undefined }));   // an older App Manager: as before
+  await old.U.load(true); await tick();
+  assert.equal(old.banner().text, 'WizardOS 0.3.843 installs soon');
+});
