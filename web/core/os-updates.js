@@ -441,6 +441,7 @@
   // A valid App Manager answer becomes the status (load, and Check for updates).
   function accept(d) {
     st = d; off = false; issue = ''; okAt = Date.now();
+    sendZone();
     // core/experience.js: For everyone keeps feature switches off; tell it the channel this box is on.
     // Persist first: experience.js is deferred and reads wos.channel.v1 when it starts, so the channel holds even
     // if this answer lands before its wos:channel listener exists.
@@ -655,6 +656,29 @@
   }
   // Automatic installs within the hour (For testers on a Linux App Manager with the hourly tester timer), not tonight.
   function soon() { return st?.auto_installs === 'soon' && st?.channel === 'latest'; }
+  // Overnight in the owner's time, and Ask me's Tonight / Later answers (wizard-os#1672): an App Manager that sends
+  // `night` {from, to, zone, zone_source, tonight, later} installs only then, on every channel. Older ones never send it.
+  const night = () => (st?.night && typeof st.night === 'object' && !mac() ? st.night : null);
+  const hours = n => `about ${n.from}–${n.to} a.m. your time`;
+  // The owner's own zone is in settings.json; until then the App Manager uses this device's zone (sent once).
+  let zoneSent = '';
+  function sendZone() {
+    const n = night(); let z = '';
+    try { z = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (_) {}
+    if (!n || n.zone_source === 'owner' || !z || z === n.zone || z === zoneSent) return;
+    zoneSent = z; post({ timezone: z }).catch(() => {});
+  }
+  // Tonight / Later: the App Manager keeps the answer for every device; Later quiets the prompt until the morning.
+  function answer(what, ctx) {
+    busy = what; ctx?.render?.(); ctx?.haptic?.(8);
+    post({ action: what }).then(d => {
+      st = valid(d) ? d : st;
+      ctx?.toast?.('✓', what === 'tonight' ? 'Installs tonight when Wizard is quiet' : 'Asks again tomorrow', 2200);
+      at = Date.now();
+    }).catch(e => ctx?.toast?.('!', e.message || 'Couldn’t reach the App Manager', 2600))
+      .finally(() => { busy = ''; changed(); });
+    return true;
+  }
   // The one card. Same shape for every state; null when there is nothing to do.
   function card() {
     // The interface: already on the box, a tap away. Plain words (wizard-ux#2283), never "Interface" or "Reload".
@@ -679,13 +703,24 @@
     // For testers on an App Manager with the hourly tester timer (auto_installs "soon", wizard-app-manager#1247).
     const when = soon() ? 'soon' : 'tonight';
     if (st.interrupted) return { state: 'failed', title: `${OS()} update didn’t finish`, line: auto ? `Tries again ${when}` : takes, action: 'apply', label: start || 'Try again', disabled: !!busy };
+    const n = night();
+    if (n && !auto) {
+      const title = st.latest ? `Update available: ${st.latest}` : `${OS()} update`;
+      // Tonight: one answer covers every release until the night, which installs the newest; no more prompts.
+      if (n.tonight) return { state: 'tonight', title, line: `Installs tonight (${hours(n)})`, action: 'apply', label: start || 'Install now', disabled: !!busy };
+      return { state: 'behind', title, line: takes, action: 'apply', label: start || 'Install now', disabled: !!busy, more: [['tonight', 'Tonight'], ['later', 'Later']] };
+    }
     if (st.latest) return { state: 'behind', title: `Update available: ${st.latest}`, line: auto ? `Installs ${when} when it’s quiet` : takes, action: 'apply', label: start || 'Update now', disabled: !!busy };
     return { state: 'behind', title: `${OS()} update`, line: auto ? `Installs ${when} when it’s quiet` : takes, action: 'apply', label: start || (auto ? 'Install now' : 'Install'), disabled: !!busy };
   }
   function cardHtml() { return cardMarkup(card()) + cardMarkup(hermesCard()); }
   function cardMarkup(c) {
     if (!c) return '';
-    return `<div class="osu-card" data-osu-card="${c.state}"${mac() ? ' data-osu-stack' : ''} role="status"><div class="osu-tx"><b data-osu-title>${esc(c.title)}</b><span>${esc(c.line)}</span></div>${c.action ? `<button type="button" class="osu-go" data-osu="${c.action}" ${c.disabled ? 'disabled' : ''}>${esc(c.label)}</button>` : ''}${c.state === 'reload' ? window.WizWebUpdate?.rescueHtml?.('osu') || '' : ''}</div>`;
+    return `<div class="osu-card" data-osu-card="${c.state}"${mac() || c.more ? ' data-osu-stack' : ''} role="status"><div class="osu-tx"><b data-osu-title>${esc(c.title)}</b><span>${esc(c.line)}</span></div>${c.action ? (c.more ? `<div class="osu-acts">${moreHtml(c, 'osu-go')}</div>` : `<button type="button" class="osu-go" data-osu="${c.action}" ${c.disabled ? 'disabled' : ''}>${esc(c.label)}</button>`) : ''}${c.state === 'reload' ? window.WizWebUpdate?.rescueHtml?.('osu') || '' : ''}</div>`;
+  }
+  // Ask me's three answers (wizard-os#1672): Install now first, then Tonight and Later.
+  function moreHtml(c, cls) {
+    return [[c.action, c.label], ...c.more].map(([k, t], i) => `<button type="button" class="${cls}${i ? ' osu-alt' : ''}" data-osu="${k}" ${c.disabled ? 'disabled' : ''}>${esc(t)}</button>`).join('');
   }
   const seg = (name, items) => `<div class="st-seg" role="radiogroup" aria-label="${esc(name)}">${items.map(([key, text, on]) => `<button type="button" data-osu="${key}" role="radio" aria-checked="${on}" ${busy ? 'disabled' : ''}>${esc(text)}</button>`).join('')}</div>`;
   // Always retain the installed server version, including when an update card is present.
@@ -717,7 +752,9 @@
     // Automatic / Ask me (wizard-app-manager#483). The 0.3.107 App Manager (always_auto) would not keep Ask me: no choice there.
     const choice = st.always_auto === true ? '' : seg('Updates', [['auto', 'Automatic', auto], ['ask', 'Ask me', !auto]]);
     // Mac + Automatic: For testers installs at any hour once Wizard is free (try-wizard OSUpdates.swift), For everyone at night.
-    const install = `<div class="osu-sec" data-osu-auto><span class="osu-lbl">Updates</span>${choice}<p class="st-hint">${mac() ? (auto ? `Install by themselves ${st.channel === 'latest' ? 'as soon as Wizard is free' : 'at night (1–5 am)'}, after a 5-minute heads-up you can stop. Never during a chat.` : 'Nothing installs until you tap Update now. You’ll see when an update is ready.') : auto ? (soon() ? 'Install by themselves soon after they come out, never during a chat.' : 'Install by themselves overnight, never during a chat.') : `Nothing installs until you tap Update now.`}</p></div>`;
+    const n = night();
+    const words = n ? (auto ? `Install overnight (${hours(n)}) when you’re not using Wizard. Never during a chat.` : 'Asks first when an update is ready: Install now, Tonight or Later.') : '';
+    const install = `<div class="osu-sec" data-osu-auto><span class="osu-lbl">Updates</span>${choice}<p class="st-hint">${words ? esc(words) : mac() ? (auto ? `Install by themselves ${st.channel === 'latest' ? 'as soon as Wizard is free' : 'at night (1–5 am)'}, after a 5-minute heads-up you can stop. Never during a chat.` : 'Nothing installs until you tap Update now. You’ll see when an update is ready.') : auto ? (soon() ? 'Install by themselves soon after they come out, never during a chat.' : 'Install by themselves overnight, never during a chat.') : `Nothing installs until you tap Update now.`}</p></div>`;
     return `<div class="st-group" data-osu-group>${cardHtml()}${quietHead()}${checkHtml()}${install}${channel}${appsHtml()}</div>`;
   }
   function pick(chan, ctx) {
@@ -758,6 +795,7 @@
     if (what === 'apply' && card()?.disabled) return true;
     if (what === 'apply' && mac() && window.WosUpdateFlow) { window.WosUpdateFlow.confirm(); return true; }
     if (what === 'waitopts') { window.WosUpdateFlow?.options?.(); return true; }
+    if (what === 'tonight' || what === 'later') return answer(what, ctx);
     if (what === 'apply') { apply({}, ctx); return true; }
     busy = what; ctx?.render?.(); ctx?.haptic?.(8);
     post({ mode: what }).then(d => {
@@ -795,6 +833,7 @@
   // One key per state worth telling: a new release or a new web build each count as new.
   function popKey(c) {
     if (!c || !POP_STATES.includes(c.state)) return '';
+    if (c.more && night()?.later) return '';   // Later: asks again tomorrow (wizard-os#1672)
     if (c.state === 'reload') return 'reload:' + (window.WizWebUpdate?.version || 'web');
     if (c.state === 'hermes') return c.disabled && st?.hermes?.updating === true ? '' : 'hermes:' + (st?.hermes?.move_to?.tag || '');
     return c.state + ':' + (st?.latest || '');
@@ -842,7 +881,8 @@
         if (!window.WosNotify?.place?.(popEl, document.body, { moved: place })) document.body.appendChild(popEl);
       }
       const armed = c.state === 'reload' && window.WizWebUpdate?.armed;
-      const html = `<div class="osu-pop-tx"><b>${esc(c.title)}</b><span>${esc(c.line)}</span></div>${c.action ? `<button type="button" class="osu-pop-go" data-osu="${c.action}" ${c.disabled ? 'disabled' : ''}>${esc(c.label)}</button>` : ''}<button type="button" class="osu-pop-x" data-osu-dismiss aria-label="Dismiss">×</button>${c.state === 'reload' ? window.WizWebUpdate?.rescueHtml?.('osu') || '' : ''}`;
+      const go = c.more ? `<div class="osu-pop-acts">${moreHtml(c, 'osu-pop-go')}</div>` : `<button type="button" class="osu-pop-go" data-osu="${c.action}" ${c.disabled ? 'disabled' : ''}>${esc(c.label)}</button>`;
+      const html = `<div class="osu-pop-tx"><b>${esc(c.title)}</b><span>${esc(c.line)}</span></div>${c.action ? go : ''}<button type="button" class="osu-pop-x" data-osu-dismiss aria-label="Dismiss">×</button>${c.state === 'reload' ? window.WizWebUpdate?.rescueHtml?.('osu') || '' : ''}`;
       if (popEl.dataset.key !== k || popEl.dataset.html !== html) { popEl.innerHTML = html; popEl.dataset.key = k; popEl.dataset.html = html; popEl.dataset.state = c.state; }
       place();
     }

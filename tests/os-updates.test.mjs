@@ -283,3 +283,69 @@ test('Linux boxes keep the overnight hint on both channels; Ask me keeps its wor
     assert.match(U.html(), /Nothing installs until you tap Update now\./);
   }
 });
+
+// wizard-os#1672: overnight in the owner's time on every channel; Ask me offers Install now, Tonight and Later.
+const NIGHT = { from: 1, to: 5, zone: 'America/New_York', zone_source: 'owner', tonight: false, later: false };
+const ASK = { ...STATUS, always_auto: undefined, mode: 'ask', chosen: true, channel: 'latest', auto_installs: 'tonight', night: NIGHT };
+
+test('Automatic says overnight in your time on every channel, For testers too (wizard-os#1672)', async () => {
+  for (const channel of ['latest', 'stable']) {
+    const { U } = await load(() => [200, { ...ASK, mode: 'auto', channel }]);
+    assert.match(U.html(), /<p class="st-hint">Install overnight \(about 1–5 a\.m\. your time\) when you’re not using Wizard\. Never during a chat\.<\/p>/);
+    assert.match(U.cardHtml(), /Installs tonight when it’s quiet[^]*>Update now<\/button>/);
+    assert.doesNotMatch(U.html() + U.cardHtml(), /Installs soon|soon after/);
+  }
+});
+
+test('Ask me offers Install now, Tonight and Later, in Settings and on Home (wizard-os#1672)', async () => {
+  const { U } = await load(() => [200, ASK]);
+  assert.match(U.html(), /<p class="st-hint">Asks first when an update is ready: Install now, Tonight or Later\.<\/p>/);
+  const h = U.cardHtml();
+  assert.match(h, /<b data-osu-title>Update available: 0\.3\.16<\/b><span>Takes 10–20 minutes<\/span>/);
+  assert.deepEqual([...h.matchAll(/data-osu="([a-z]+)"[^>]*>([^<]+)</g)].map(m => [m[1], m[2]]),
+    [['apply', 'Install now'], ['tonight', 'Tonight'], ['later', 'Later']]);
+  assert.equal(U.popKey(U.card()), 'behind:0.3.16', 'the Home pop-up shows the same three answers');
+});
+
+test('Tonight is saved on the box, covers later releases and stops the prompt; Install now stays (wizard-os#1672)', async () => {
+  let st = ASK;
+  const { U, calls } = await load((method, body) => {
+    if (method === 'POST' && body?.action === 'tonight') st = { ...st, night: { ...NIGHT, tonight: true } };
+    if (method === 'POST' && body?.action === 'later') st = { ...st, night: { ...NIGHT, later: true } };
+    return [200, st];
+  });
+  const c = ctx();
+  assert.equal(U.act(btn('tonight'), c), true);
+  await tick(); await tick();
+  assert.deepEqual(calls.filter(x => x.method === 'POST').map(x => x.body), [{ action: 'tonight' }]);
+  assert.deepEqual(c.t[0].slice(0, 2), ['✓', 'Installs tonight when Wizard is quiet']);
+  assert.match(U.cardHtml(), /<span>Installs tonight \(about 1–5 a\.m\. your time\)<\/span><\/div><button type="button" class="osu-go" data-osu="apply" >Install now<\/button>/);
+  assert.equal(U.popKey(U.card()), '', 'no Home prompt while Tonight stands, whatever release comes next');
+  st = { ...st, latest: '0.3.17' }; await U.load(true);
+  assert.equal(U.popKey(U.card()), '');
+  assert.match(U.cardHtml(), /Update available: 0\.3\.17[^]*Install now/);
+});
+
+test('Later quiets the Home prompt until the App Manager says the morning came (wizard-os#1672)', async () => {
+  let st = ASK;
+  const { U } = await load((method, body) => {
+    if (method === 'POST' && body?.action === 'later') st = { ...st, night: { ...NIGHT, later: true } };
+    return [200, st];
+  });
+  U.act(btn('later'), ctx()); await tick(); await tick();
+  assert.equal(U.popKey(U.card()), '');
+  assert.match(U.cardHtml(), />Install now<\/button>/, 'Settings still offers the update');
+  st = { ...st, night: NIGHT }; await U.load(true);
+  assert.equal(U.popKey(U.card()), 'behind:0.3.16');
+});
+
+test('sends this device’s timezone only while the owner has none on the box (wizard-os#1672)', async () => {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const other = zone === 'Asia/Tokyo' ? 'Europe/Paris' : 'Asia/Tokyo';
+  const owner = await load(() => [200, { ...ASK, night: { ...NIGHT, zone: other } }]);
+  assert.equal(owner.calls.filter(x => x.method === 'POST').length, 0);
+  const box = await load(() => [200, { ...ASK, night: { ...NIGHT, zone: other, zone_source: 'box' } }]);
+  assert.deepEqual(box.calls.filter(x => x.method === 'POST').map(x => x.body), [{ timezone: zone }]);
+  await box.U.load(true);
+  assert.equal(box.calls.filter(x => x.method === 'POST').length, 1, 'once');
+});

@@ -131,6 +131,11 @@
 .osu-pop button { flex: none; border: 0; font: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .osu-pop .osu-pop-go { min-height: 38px; padding: 0 16px; border-radius: 99px; background: var(--wz-accent); color: var(--wz-base); font-size: 14px; font-weight: 700; }
 .osu-pop .osu-pop-go:disabled { opacity: .5; cursor: default; }
+/* Ask me's prompt (wizard-os#1672): Install now · Tonight · Later on their own row under the words, × stays top right. */
+.osu-pop:has(.osu-pop-acts) { flex-wrap: wrap; padding-bottom: 12px; }
+.osu-pop .osu-pop-acts { order: 3; flex: 1 0 100%; display: flex; gap: 8px; padding-right: 10px; }
+.osu-pop .osu-pop-acts .osu-pop-go { flex: 1 1 0; padding: 0 10px; }
+.osu-pop .osu-pop-go.osu-alt { background: transparent; color: var(--wz-accent); box-shadow: inset 0 0 0 1.5px var(--wz-accent); }
 .osu-pop .osu-pop-x { width: 38px; height: 38px; border-radius: 50%; background: transparent; color: var(--wz-text-secondary); font-size: 22px; line-height: 1; }
 .osu-pop button:focus:not(:focus-visible) { outline: none; }
 .osu-pop button:focus-visible { outline: 2px solid var(--wz-accent); outline-offset: 2px; }

@@ -284,13 +284,13 @@
       }
     },
     "updates": {
-      "help": "WizardOS (server): version and status, and Check for updates (looks now). Updates: Automatic installs at night; Ask me waits. Channel: For everyone (tested 3 days) or For testers (every release). A ready update shows Install. Wizard for Mac: version, Check for updates, Update and restart.",
+      "help": "WizardOS (server): version and status, and Check for updates (looks now). Updates: Automatic installs at night; Ask me asks. Channel: For everyone (tested 3 days) or For testers (every release). A ready update shows Install. Wizard for Mac: version, Check for updates, Update and restart.",
       "controls": {
         "WizardOS (server) {version}": "the installed server version",
         "Check for updates": "looks right now instead of waiting for the ~10 min cache",
         "Updates": null,
-        "Automatic": "updates install overnight, never during a chat",
-        "Ask me": "nothing installs until you tap Install",
+        "Automatic": "installs 1–5 a.m. your time, when Wizard is quiet",
+        "Ask me": "asks: Install now, Tonight or Later",
         "Channel": null,
         "For testers": "every new release as soon as it's out; shows Try new features",
         "For everyone": "releases testers have used for about 3 days",
