@@ -36,7 +36,8 @@ test("AI chats' own dock and both bars are as before", () => {
   const bar = { ...cascade(doc.querySelector('.wapp-tabs > .ch-pbar'), phone), ...cascade(doc.querySelector('.wapp-tabs > .ch-pbar'), frame) };
   assert.equal(bar['background-color']?.value, 'var(--wz-base, black)');
   assert.equal(bar.bottom?.value, '25px');
-  assert.equal(bar['min-width']?.value, '224px');
+  assert.equal(bar['min-width']?.value, 'min(288px, calc(100% - 32px))');
+  assert.equal(bar['max-width']?.value, 'calc(100% - 32px)');
 });
 
 test('the desktop shell is untouched', () => {
