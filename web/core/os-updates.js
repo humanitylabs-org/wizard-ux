@@ -31,7 +31,9 @@
  *                              started_at (epoch seconds the running install began, null otherwise; the shell's
  *                              update clock in core/status.js counts from it; older App Managers never send it)}
  *   An unpinned box shows no Automatic / Ask me, channel or Check for updates: the App Manager never moves it.
- *   POST {"mode":"auto"|"ask"} the owner's choice (kept across installer reruns)
+ *   POST {"mode":"auto"|"ask"|"off"} the owner's choice (kept across installer reruns; "off" only on an App Manager
+ *                              whose `night` has quiet_minutes, wizard-os#1672: never checks or asks)
+ *   POST {"action":"tonight"|"skip", "version"?} Ask me's answers (older App Managers: "later" instead of "skip")
  *   POST {"channel":"stable"|"latest"} release channel (DECISIONS #75): stable = "For everyone" (default),
  *                              latest = "For testers". GET then also returns {channel, stable};
  *                              `latest` is this box's channel release, and what Automatic installs (#458).
@@ -84,7 +86,7 @@
 
   // Product name: WizardOS, always one word (James, 8 Nov 2026; wizard-os#436).
   const OS = () => 'WizardOS';
-  const valid = d => d && typeof d === 'object' && ['auto', 'ask'].includes(d.mode) && 'update_available' in d;
+  const valid = d => d && typeof d === 'object' && ['auto', 'ask', 'off'].includes(d.mode) && 'update_available' in d;
   // Updates install by themselves on Automatic, and always on the one App Manager (0.3.107) that says always_auto.
   const isAuto = () => st?.always_auto === true || st?.mode === 'auto';
   const mac = () => st?.by_host === true;
@@ -656,10 +658,15 @@
   }
   // Automatic installs within the hour (For testers on a Linux App Manager with the hourly tester timer), not tonight.
   function soon() { return st?.auto_installs === 'soon' && st?.channel === 'latest'; }
-  // Overnight in the owner's time, and Ask me's Tonight / Later answers (wizard-os#1672): an App Manager that sends
-  // `night` {from, to, zone, zone_source, tonight, later} installs only then, on every channel. Older ones never send it.
+  // Overnight in the owner's time, and Ask me's Tonight / Skip answers (wizard-os#1672): an App Manager that sends
+  // `night` {from, to, zone, zone_source, quiet_minutes, tonight, skip, asked_today} installs only then, on every
+  // channel. Older ones never send it. One that sends `quiet_minutes` also keeps Off and Skip and says in `prompt`
+  // {show, version} whether Ask me asks now (at most once a day, the newest release).
   const night = () => (st?.night && typeof st.night === 'object' ? st.night : null);
-  const hours = n => `about ${n.from}–${n.to} a.m. your time`;
+  const hours = n => `${n.from}–${n.to} a.m. your time`;
+  const offOk = () => Number.isFinite(night()?.quiet_minutes);   // this App Manager keeps Off, Skip and `prompt`
+  const isOff = () => st?.mode === 'off';
+  const asks = () => (st?.prompt && typeof st.prompt === 'object' ? st.prompt.show === true : !night()?.later);
   // The owner's own zone is in settings.json; until then the App Manager uses this device's zone (sent once).
   let zoneSent = '';
   function sendZone() {
@@ -668,12 +675,15 @@
     if (!n || mac() || n.zone_source === 'owner' || !z || z === n.zone || z === zoneSent) return;   // a Mac uses its own clock
     zoneSent = z; post({ timezone: z }).catch(() => { if (zoneSent === z) zoneSent = ''; });   // a failed write tries again on the next read
   }
-  // Tonight / Later: the App Manager keeps the answer for every device; Later quiets the prompt until the morning.
+  // Tonight / Skip: the App Manager keeps the answer for every device. Skip skips this release (the next one asks
+  // again); an older App Manager without Skip gets Later (quiet until the morning).
   function answer(what, ctx) {
     busy = what; ctx?.render?.(); ctx?.haptic?.(8);
-    post({ action: what }).then(d => {
+    const v = st?.latest;
+    const body = what === 'skip' ? (offOk() ? { action: 'skip', ...(v ? { version: v } : {}) } : { action: 'later' }) : { action: what };
+    post(body).then(d => {
       st = valid(d) ? d : st;
-      ctx?.toast?.('✓', what === 'tonight' ? 'Installs tonight when Wizard is quiet' : 'Asks again tomorrow', 2200);
+      ctx?.toast?.('✓', what === 'tonight' ? 'Installs tonight when Wizard is quiet' : what === 'skip' ? `Skipped${v ? ' ' + v : ''} · the next update asks again` : 'Asks again tomorrow', 2200);
       at = Date.now();
     }).catch(e => ctx?.toast?.('!', e.message || 'Couldn’t reach the App Manager', 2600))
       .finally(() => { busy = ''; changed(); });
@@ -706,9 +716,13 @@
     const n = night();
     if (n && !auto) {
       const title = st.latest ? `Update available: ${st.latest}` : `${OS()} update`;
+      // Off: found by Check for updates; installs only by hand, never Tonight or Skip (those are Ask me's).
+      if (isOff()) return { state: 'checked', title, line: takes, action: 'apply', label: start || 'Install now', disabled: !!busy };
       // Tonight: one answer covers every release until the night, which installs the newest; no more prompts.
       if (n.tonight) return { state: 'tonight', title, line: `Installs tonight (${hours(n)})`, action: 'apply', label: start || 'Install now', disabled: !!busy };
-      return { state: 'behind', title, line: takes, action: 'apply', label: start || 'Install now', disabled: !!busy, more: [['tonight', 'Tonight'], ['later', 'Later']] };
+      // Skipped this release, or already answered today: no new question; Install now stays.
+      if (offOk() && st.latest && n.skip === st.latest) return { state: 'skipped', title, line: 'Skipped · the next update asks again', action: 'apply', label: start || 'Install now', disabled: !!busy };
+      return { state: 'behind', title, line: takes, action: 'apply', label: start || 'Install now', disabled: !!busy, more: [['tonight', 'Tonight'], [offOk() ? 'skip' : 'later', offOk() ? 'Skip' : 'Later']] };
     }
     if (st.latest) return { state: 'behind', title: `Update available: ${st.latest}`, line: auto ? `Installs ${when} when it’s quiet` : takes, action: 'apply', label: start || 'Update now', disabled: !!busy };
     return { state: 'behind', title: `${OS()} update`, line: auto ? `Installs ${when} when it’s quiet` : takes, action: 'apply', label: start || (auto ? 'Install now' : 'Install'), disabled: !!busy };
@@ -718,7 +732,7 @@
     if (!c) return '';
     return `<div class="osu-card" data-osu-card="${c.state}"${mac() || c.more ? ' data-osu-stack' : ''} role="status"><div class="osu-tx"><b data-osu-title>${esc(c.title)}</b><span>${esc(c.line)}</span></div>${c.action ? (c.more ? `<div class="osu-acts">${moreHtml(c, 'osu-go')}</div>` : `<button type="button" class="osu-go" data-osu="${c.action}" ${c.disabled ? 'disabled' : ''}>${esc(c.label)}</button>`) : ''}${c.state === 'reload' ? window.WizWebUpdate?.rescueHtml?.('osu') || '' : ''}</div>`;
   }
-  // Ask me's three answers (wizard-os#1672): Install now first, then Tonight and Later.
+  // Ask me's three answers (wizard-os#1672): Install now first, then Tonight and Skip.
   function moreHtml(c, cls) {
     return [[c.action, c.label], ...c.more].map(([k, t], i) => `<button type="button" class="${cls}${i ? ' osu-alt' : ''}" data-osu="${k}" ${c.disabled ? 'disabled' : ''}>${esc(t)}</button>`).join('');
   }
@@ -750,10 +764,14 @@
     const ch = ['stable', 'latest'].includes(st.channel) ? st.channel : '';
     const channel = ch ? `<div class="osu-sec"><span class="osu-lbl">Channel</span>${seg('Release channel', [['ch-latest', CHANNEL_NAME.latest, ch === 'latest'], ['ch-stable', CHANNEL_NAME.stable, ch === 'stable']])}<p class="st-hint">${ch === 'stable' ? 'Releases testers have used for about 3 days.' : `Every new release as soon as it’s out. Try new features in Appearance.`}</p></div>` : '';
     // Automatic / Ask me (wizard-app-manager#483). The 0.3.107 App Manager (always_auto) would not keep Ask me: no choice there.
-    const choice = st.always_auto === true ? '' : seg('Updates', [['auto', 'Automatic', auto], ['ask', 'Ask me', !auto]]);
-    // Mac + Automatic: For testers installs at any hour once Wizard is free (try-wizard OSUpdates.swift), For everyone at night.
+    // Automatic / Ask me / Off (wizard-os#1672: Off only on an App Manager that keeps it; only here, never in a prompt).
+    const choice = st.always_auto === true ? '' : seg('Updates', [['auto', 'Automatic', auto], ['ask', 'Ask me', !auto && !isOff()], ...(offOk() ? [['off', 'Off', isOff()]] : [])]);
+    // Each mode in plain words (Miguel's captions on wizard-os#1672); the Mac's own heads-up is added there.
     const n = night();
-    const words = n ? (auto ? (mac() ? `Install overnight (${hours(n)}) when you’re not using your Mac, after a 5-minute heads-up you can stop. Never during a chat.` : `Install overnight (${hours(n)}) when you’re not using Wizard. Never during a chat.`) : 'Asks first when an update is ready: Install now, Tonight or Later.') : '';
+    const quietWords = q => `Installs between ${n.from} and ${n.to} a.m. your time, once Wizard has been quiet for ${q} minutes.`;
+    const words = n ? (isOff() ? 'Never checks or asks. Use Check for updates when you want one.'
+      : auto ? (mac() ? `Installs between ${n.from} and ${n.to} a.m. your time, when you’re not using your Mac, after a 5-minute heads-up you can stop.` : offOk() ? quietWords(n.quiet_minutes) : `Install overnight (${hours(n)}) when you’re not using Wizard. Never during a chat.`)
+      : offOk() ? 'Nothing installs until you tap Install.' : 'Asks first when an update is ready: Install now, Tonight or Later.') : '';
     const install = `<div class="osu-sec" data-osu-auto><span class="osu-lbl">Updates</span>${choice}<p class="st-hint">${words ? esc(words) : mac() ? (auto ? `Install by themselves ${st.channel === 'latest' ? 'as soon as Wizard is free' : 'at night (1–5 am)'}, after a 5-minute heads-up you can stop. Never during a chat.` : 'Nothing installs until you tap Update now. You’ll see when an update is ready.') : auto ? (soon() ? 'Install by themselves soon after they come out, never during a chat.' : 'Install by themselves overnight, never during a chat.') : `Nothing installs until you tap Update now.`}</p></div>`;
     return `<div class="st-group" data-osu-group>${cardHtml()}${quietHead()}${checkHtml()}${install}${channel}${appsHtml()}</div>`;
   }
@@ -787,20 +805,21 @@
     if (what.startsWith('app-')) return appTap(what, ctx);   // the Apps list works even without the server controls
     if (what === 'check') { void checkNow(ctx); return true; }
     if (busy || !st || issue) return true;
-    if (unpinned() && (what.startsWith('ch-') || what === 'auto' || what === 'ask')) return true;   // nothing to change there
+    if (unpinned() && (what.startsWith('ch-') || what === 'auto' || what === 'ask' || what === 'off')) return true;   // nothing to change there
     if (what.startsWith('ch-')) return pick(what.slice(3), ctx);
     if (what === 'ask' && st.always_auto === true) return true;   // that App Manager would answer Automatic anyway
-    if ((what === 'auto' || what === 'ask') && what === (isAuto() ? 'auto' : 'ask') && (st.chosen || st.always_auto === true)) return true;
+    if ((what === 'auto' || what === 'ask' || what === 'off') && what === (isAuto() ? 'auto' : isOff() ? 'off' : 'ask') && (st.chosen || st.always_auto === true)) return true;
+    if (what === 'off' && !offOk()) return true;   // an App Manager without Off would refuse it
     if (what === 'hermes') { hermesGo(ctx); return true; }
     if (what === 'apply' && card()?.disabled) return true;
     if (what === 'apply' && mac() && window.WosUpdateFlow) { window.WosUpdateFlow.confirm(); return true; }
     if (what === 'waitopts') { window.WosUpdateFlow?.options?.(); return true; }
-    if (what === 'tonight' || what === 'later') return answer(what, ctx);
+    if (what === 'tonight' || what === 'later' || what === 'skip') return answer(what, ctx);
     if (what === 'apply') { apply({}, ctx); return true; }
     busy = what; ctx?.render?.(); ctx?.haptic?.(8);
     post({ mode: what }).then(d => {
       st = valid(d) ? d : { ...st, mode: what, chosen: true };
-      ctx?.toast?.('✓', st.mode === 'ask' ? 'Updates: Ask me' : 'Updates: Automatic', 1800);
+      ctx?.toast?.('✓', st.mode === 'ask' ? 'Updates: Ask me' : st.mode === 'off' ? 'Updates: Off' : 'Updates: Automatic', 1800);
       at = Date.now();
     }).catch(e => ctx?.toast?.('!', e.message || 'Couldn’t reach the App Manager', 2600))
       .finally(() => { busy = ''; changed(); });
@@ -833,7 +852,8 @@
   // One key per state worth telling: a new release or a new web build each count as new.
   function popKey(c) {
     if (!c || !POP_STATES.includes(c.state)) return '';
-    if (c.more && night()?.later) return '';   // Later: asks again tomorrow (wizard-os#1672)
+    if (c.more && !asks()) return '';   // Ask me asks at most once a day, the newest release (wizard-os#1672)
+    if (isOff() && c.state !== 'reload') return '';   // Off never asks: Settings shows what Check for updates found
     if (c.state === 'reload') return 'reload:' + (window.WizWebUpdate?.version || 'web');
     if (c.state === 'hermes') return c.disabled && st?.hermes?.updating === true ? '' : 'hermes:' + (st?.hermes?.move_to?.tag || '');
     return c.state + ':' + (st?.latest || '');
