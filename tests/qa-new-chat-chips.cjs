@@ -5,6 +5,10 @@
 // that already has messages never shows them, and a device that saved the old switch as off shows them too. Checked on the phone (412 px) and
 // the AI apps desktop, in two skins. Synthetic transport only (no box is reached; writes are answered in memory).
 // Issue 2150: each tap looks pressed while held, marks the tapped chip as the one sent, and shows Working within 300 ms.
+// Issue 3005: the three sit on one row, tops aligned and inside the pane, at 320 and 393 px phones (phone-320, phone-393)
+// and a narrow desktop pane (desktop-900), with no clipped words and no smaller type; the second reads What needs me?
+// only where the full label can't fit (the wide desktop keeps every full label), and a pane resized narrow then wide
+// switches the label back and forth. QA_TEXT=larger runs at the Larger text size: every chip stays whole in the pane.
 // QA_EXPECT=broken (with QA_WEB=<main>/web) asserts the baseline instead: no chips in a new chat.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -13,7 +17,9 @@ const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://new-chat-chips.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'new-chat-chips-evidence');
 const broken = process.env.QA_EXPECT === 'broken', SKINS = (process.env.QA_SKINS || 'nebula,grove').split(',');
-const SHELLS = (process.env.QA_SHELLS || 'phone,desktop').split(',');
+const SHELLS = (process.env.QA_SHELLS || 'phone-320,phone-393,phone,desktop,desktop-900').split(',');
+const VIEW = { phone: [412, 915], 'phone-320': [320, 700], 'phone-393': [393, 852], desktop: [1440, 900], 'desktop-900': [900, 800] };
+const TEXT = process.env.QA_TEXT || 'default', SHORT = 'What needs me?';
 const WORKING_MS = +(process.env.QA_WORKING_MS || 300); // the issue's target; raise only on a host already under heavy load
 const OLD_SWITCH = 'wizard/new-chat-chips'; // removed; a saved choice for it must change nothing
 const CHIPS = [['Catch me up', 'catch me up'], ['What’s waiting on me', "What's waiting on me?"], ['Plan my day', 'Plan my day']];
@@ -22,10 +28,11 @@ const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Pr
 const ROWS = [{ id: 'qa-old', title: 'Weekend plans', at: now - 6e5 }].map(s => ({ id: s.id, title: s.title, runtime: 'direct', status: 'completed', updated_at: iso(s.at), updatedAt: iso(s.at), last_active: s.at / 1000, message_count: 2, messageCount: 2, preview: 'Done.' }));
 const report = [];
 
-async function setup(browser, skin, phone, staleOff) {
+async function setup(browser, skin, shell, staleOff) {
+  const phone = shell.startsWith('phone'), [width, height] = VIEW[shell];
   const context = await browser.newContext(phone
-    ? { viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true, serviceWorkers: 'block', userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' }
-    : { viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
+    ? { viewport: { width, height }, isMobile: true, hasTouch: true, serviceWorkers: 'block', userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' }
+    : { viewport: { width, height }, serviceWorkers: 'block' });
   await context.routeWebSocket('**/*', w => w.close());
   await context.addInitScript(({ skin, phone, mix }) => {
     if (window !== top) return;
@@ -64,6 +71,7 @@ async function setup(browser, skin, phone, staleOff) {
   await page.goto(origin + prefix + (phone ? 'index.html?phone' : 'desktop.html'));
   await page.waitForFunction(() => (window.__wos || window.__wux) && !window.WosWelcome?.active && window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy);
   await page.addStyleTag({ content: '#wosWelcome{display:none!important}' });
+  if (TEXT !== 'default') await page.evaluate(t => window.WosSkin.setTextSize(t), TEXT);
   await nap(800);
   return { context, page, errors, posts };
 }
@@ -82,7 +90,13 @@ const chips = page => page.evaluate(() => {
   const box = [...document.querySelectorAll('.ch-compose')].find(f => shown(f) && !f.closest('.ch-chan-compose'));
   if (!row) return { n: 0, labels: [] };
   const r = row.getBoundingClientRect(), b = box?.getBoundingClientRect();
-  return { n: row.querySelectorAll('button').length, labels: [...row.querySelectorAll('button')].map(x => x.textContent.trim()), prompts: [...row.querySelectorAll('button')].map(x => x.dataset.chquick),
+  const bs = [...row.querySelectorAll('button')], pane = (row.closest('.ch-thread') || row.parentElement).getBoundingClientRect();
+  const rs = bs.map(x => x.getBoundingClientRect());
+  return { n: bs.length, labels: bs.map(x => x.innerText.replace(/\s+/g, ' ').trim()), fit: row.dataset.fit,
+    tops: rs.map(x => Math.round(x.top)), oneRow: Math.max(...rs.map(x => x.top)) - Math.min(...rs.map(x => x.top)) <= 1,
+    inPane: rs.every(x => x.left >= pane.left - 0.5 && x.right <= pane.right + 0.5 && x.left >= -0.5 && x.right <= innerWidth + 0.5),
+    whole: row.scrollWidth <= row.clientWidth + 1 && bs.every(x => x.scrollWidth <= x.clientWidth + 1),
+    font: bs.map(x => getComputedStyle(x).fontSize), rootFont: getComputedStyle(document.documentElement).fontSize, prompts: [...row.querySelectorAll('button')].map(x => x.dataset.chquick),
     aboveBox: !!b && r.bottom <= b.top + 1 && b.top - r.bottom < 40, minH: Math.min(...[...row.querySelectorAll('button')].map(x => x.getBoundingClientRect().height)) };
 });
 // A tap with a held press (wizard-ux issue 2150): its pressed look against a resting chip, whether the tapped chip is marked
@@ -112,29 +126,54 @@ async function tapTimed(page, sel) {
   await page.mouse.up(); await nap(400);
   return { ...(await page.evaluate(() => window.__qaTap)), pressed: held !== rest };
 }
+// Issue 3005: the row as drawn, against the asks (one row, whole, in the pane, same type, full words where they fit).
+function oneRow(stem, c, { wide } = {}) {
+  assert.ok(c.inPane && c.whole, `${stem}: every chip whole and inside the pane (${JSON.stringify(c)})`);
+  assert.ok(c.font.every(f => Math.abs(parseFloat(f) - parseFloat(c.rootFont) * 0.84375) < 0.05), `${stem}: chips keep their type size (${JSON.stringify(c)})`);
+  if (TEXT !== 'default') return; // larger text: reachable is the ask, the row may wrap
+  assert.ok(c.oneRow, `${stem}: three chips on one row, tops aligned (${JSON.stringify(c)})`);
+  assert.deepEqual([c.labels[0], c.labels[2]], [CHIPS[0][0], CHIPS[2][0]], `${stem}: first and last keep their labels`);
+  assert.ok([CHIPS[1][0], SHORT].includes(c.labels[1]), `${stem}: second reads the full or short label (${c.labels[1]})`);
+  if (wide) assert.deepEqual(c.labels, CHIPS.map(x => x[0]), `${stem}: wide pane keeps every full label`);
+}
 const sends = posts => posts.filter(x => x.body && typeof x.body === 'object' && JSON.stringify(x.body).match(/catch me up|waiting on me|Plan my day/i));
 
 (async () => {
   const browser = await chromium.launch();
   try {
-    for (const skin of SKINS) for (const phone of SHELLS.map(s => s === 'phone')) for (const staleOff of broken ? [false] : [false, true]) {
-      const stem = `${phone ? 'phone' : 'ai-apps'}-${skin}${staleOff ? '-saved-off' : ''}${broken ? '-before' : ''}`, entry = { stem }; report.push(entry);
-      const { context, page, errors, posts } = await setup(browser, skin, phone, staleOff);
+    for (const skin of SKINS) for (const shell of SHELLS) for (const staleOff of broken ? [false] : [false, true]) {
+      const phone = shell.startsWith('phone');
+      const stem = `${phone ? shell : shell.replace('desktop', 'ai-apps')}-${skin}${TEXT !== 'default' ? '-' + TEXT : ''}${staleOff ? '-saved-off' : ''}${broken ? '-before' : ''}`, entry = { stem }; report.push(entry);
+      const { context, page, errors, posts } = await setup(browser, skin, shell, staleOff);
       try {
         await openNew(page, phone);
         entry.empty = await chips(page);
         await page.screenshot({ path: path.join(out, stem + '-1-new-chat.png') });
         if (broken) { assert.equal(entry.empty.n, 0, `${stem}: no chips`); entry.pass = true; continue; }
-        assert.deepEqual(entry.empty.labels, CHIPS.map(c => c[0]), `${stem}: three chips in order`);
+        assert.equal(entry.empty.n, 3, `${stem}: three chips`);
+        oneRow(stem, entry.empty, { wide: shell === 'desktop' });
+        // The label follows the pane's room, not the device (issue 3005): the AI apps pane made narrow, then wide again.
+        if (shell === 'desktop' && !staleOff) {
+          entry.resized = [];
+          // 700 px leaves the thread pane about 330 px: too narrow for the full second label in any font.
+          for (const [w, h, wide] of [[700, 900, false], [1440, 900, true]]) {
+            await page.setViewportSize({ width: w, height: h }); await nap(500);
+            const c = await chips(page); entry.resized.push({ w, labels: c.labels, fit: c.fit }); oneRow(`${stem} at ${w} px`, c, { wide });
+            if (!wide && TEXT === 'default') assert.equal(c.labels[1], SHORT, `${stem} at ${w} px: the narrow pane shows the short label`);
+          }
+          assert.ok(entry.resized.length === 2, `${stem}: resized twice`);
+        }
         assert.ok(entry.empty.aboveBox, `${stem}: chips sit right above the message box`);
-        if (phone) assert.ok(entry.empty.minH >= 36, `${stem}: chips are big enough to tap`);
+        assert.ok(entry.empty.minH >= 36, `${stem}: chips are big enough to tap`);
         // Typing hides them (a tap would send the chip, not the words); clearing brings them back.
         const ta = vis(page, '.ch-compose textarea');
         await ta.fill('half a thought'); await ta.dispatchEvent('input'); await nap(200);
         entry.typing = (await chips(page)).n;
         assert.equal(entry.typing, 0, `${stem}: hidden while the box has words`);
         await ta.fill(''); await ta.dispatchEvent('input'); await nap(200);
-        assert.equal((await chips(page)).n, 3, `${stem}: back once the box is empty`);
+        const back = await chips(page);
+        assert.equal(back.n, 3, `${stem}: back once the box is empty`);
+        oneRow(`${stem} back`, back, { wide: shell === 'desktop' });
         // Each chip in its own new chat: one tap sends its prompt as the owner's message, nothing left in the box.
         entry.taps = [];
         for (const [i, [label, prompt]] of CHIPS.entries()) {

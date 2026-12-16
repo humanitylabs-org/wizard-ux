@@ -1298,6 +1298,14 @@ html:root .ch-quick button:disabled { opacity: .6; cursor: default; }
 html:root .ch-quick button:not(:disabled):active { background: color-mix(in srgb, var(--wz-accent, var(--violet-2)) 22%, transparent); border-color: var(--wz-accent, var(--violet-2)); transform: scale(.96); }
 html:root .ch-quick button[aria-busy="true"]:disabled { opacity: 1; background: color-mix(in srgb, var(--wz-accent, var(--violet-2)) 22%, transparent); border-color: var(--wz-accent, var(--violet-2)); }
 html:root .ch-quick button:focus-visible { outline: 2px solid var(--wz-accent, var(--violet-2)); outline-offset: 2px; }
+/* The main quick links on one row (wizard-ux issue 3005): core/chats-status.js fitQuick sets data-fit to the first step
+ * that fits the pane: full labels; the short second label (put in the chip's text by fitQuick); tighter padding and gaps (same height, same press look);
+ * labels broken inside their chips, still one row; the row wraps only when even that can't fit (very large text). */
+html:root .ch-quick-main[data-fit] { flex-wrap: nowrap; }
+html:root .ch-quick-main[data-fit~="tight"] { gap: 4px; padding-left: 6px; padding-right: 6px; }
+html:root .ch-quick-main[data-fit~="tight"] button { padding-left: 9px; padding-right: 9px; }
+html:root .ch-quick-main[data-fit~="lines"] button { flex: 0 1 auto; white-space: normal; text-align: center; }
+html:root .ch-quick-main[data-fit~="wrap"] { flex-wrap: wrap; }
 /* Words in the box: the chips step aside (a tap would send the chip, not the words), back once it is empty. */
 html:root .ch-quick:has(+ .ch-compose.has-text) { display: none; }
 /* The filter menu's Archived chats entry (AI chats, wizard-ux issue 2146): the archive box in front, like the sort's chips.
