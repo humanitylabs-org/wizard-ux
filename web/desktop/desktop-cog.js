@@ -43,6 +43,35 @@ window.WizCore.desktopParts.cog = function ({ $, C, closeSettings, openSettings,
     });
     bar.addEventListener('pointerleave', hide); bar.addEventListener('pointerdown', hide);
   })();
+  /* Apps column hover tips: the same tip, beside the hovered row, never over the Mac window buttons. The column's rows
+   * only had native titles, and Wizard for Mac (full-size content) drew those at the window's top-left corner, right on
+   * the red/yellow/green buttons (Miguel's fresh Mac, 16 Dec 2026: "Feedback" over them). So a row's title moves to
+   * data-tip while hovered (no native tip) and this one shows right of the row, its top kept below --wz-chrome-top
+   * whenever it would reach into the buttons' corner (core/base.css). Guard: tests/qa-rail-tip-chrome.cjs. */
+  (() => {
+    const tip = document.createElement('div'); tip.className = 'bar-tip rail-tip'; tip.setAttribute('role', 'tooltip'); tip.hidden = true; document.body.appendChild(tip);
+    let on = null;
+    const px = n => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(n)) || 0;
+    // a repaint that sets the hovered row's title again (desktop-tabs.js) must not bring the native tip back
+    const mo = new MutationObserver(() => { if (on?.title) { on.dataset.tip = on.title; tip.textContent = on.title; on.removeAttribute('title'); } });
+    const hide = () => { mo.disconnect(); if (on?.dataset.tip != null) { if (!on.title) on.title = on.dataset.tip; delete on.dataset.tip; } on = null; tip.hidden = true; };
+    document.addEventListener('pointerover', e => {
+      const el = e.target?.closest?.('.aad-vt [title], .aad-vt [data-tip]');
+      if (el === on) return; hide(); if (!el) return;
+      const text = el.title || el.dataset.tip; if (!text) return;
+      on = el; if (el.title) { el.dataset.tip = el.title; el.removeAttribute('title'); }
+      mo.observe(el, { attributes: true, attributeFilter: ['title'] });
+      tip.textContent = text; tip.hidden = false;
+      const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+      const cl = px('--wz-chrome-left'), ct = px('--wz-chrome-top');
+      const left = Math.max(8, Math.min(innerWidth - w - 8, r.right + 8));
+      let top = Math.max(8, Math.min(innerHeight - h - 8, r.top + r.height / 2 - h / 2));
+      if (left < cl && top < ct + 4) top = ct + 4;
+      tip.style.left = left + 'px'; tip.style.top = top + 'px';
+    });
+    document.addEventListener('pointerdown', hide, true);
+    document.documentElement.addEventListener('pointerleave', hide);
+  })();
   /* ---------------- keys sheet ---------------- */
   // Grouped by what you want to do: speak/ask first, then switch what you see, then arrange.
   // The keys guide is the hold-⌥ overlay (keyHints below); ⌥/ and the bar's ⌥/ button pin it open.
