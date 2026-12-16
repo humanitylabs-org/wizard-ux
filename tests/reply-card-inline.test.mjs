@@ -105,3 +105,26 @@ test('which reply this is ignores the card inside it (a bound view is not reload
   assert.ok(before && t.last().querySelector('.wos-link-peek'));
   assert.deepEqual([after.key, after.rk], [before.key, before.rk]);
 });
+
+// Agent chat parity (AGENTS.md): the real create() hands the main agent's thread and each routed agent's thread
+// (host-profile, container, restricted; synthetic records) to the real card, which sits in that thread's own latest
+// reply with no margin; Open opens the link for that thread's agent and × keeps it gone for that reply.
+test('switch on: main and routed threads (host-profile, container, restricted) get the same card in their own reply', () => {
+  for (const agent of ['', 'hp-agent', 'ct-agent', 'rs-agent']) {
+    const t = chat(), k = agent || 'main';
+    const w = { id: 'c1', app: 'chats', thread: agent ? agent + ':s1' : 's1', agent }, opened = [];
+    const H = { windows: () => [w], win: () => w, findApp: () => null, APP: {}, appAt: () => null, linkTitle: () => 'index.html', title: () => 'Chat',
+      visible: () => true, close() {}, reload() {}, open: obj => opened.push([obj.url, obj.from.agent]), peek: t.P };
+    const B = t.ctx.window.WosBoundView.create(H); B.shown('c1', t.at);
+    const card = t.doc.querySelector('.wos-link-peek');
+    assert.ok(card, k); assert.equal(card.parentElement, t.last(), `${k}: in that thread's latest reply`);
+    assert.ok(card.nextElementSibling.classList.contains('mmeta'), k);
+    assert.equal(t.box.style.getPropertyValue('padding-right'), '', `${k}: no margin`);
+    assert.equal(card.querySelector('.lpk-t b').textContent, 'Weekly report', k);
+    B.shown('c1', t.at); assert.equal(t.doc.querySelectorAll('.wos-link-peek').length, 1, `${k}: a repaint keeps one card`);
+    card.onclick({ target: card.querySelector('[data-lpk="open"]'), stopPropagation() {} });
+    assert.deepEqual(opened, [['/reports/weekly/index.html', agent]], `${k}: Open opens it for that thread`);
+    assert.equal(t.doc.querySelector('.wos-link-peek'), null, `${k}: Open takes the card away`);
+    B.shown('c1', t.at); assert.equal(t.doc.querySelector('.wos-link-peek'), null, `${k}: and it stays gone for that reply`);
+  }
+});
