@@ -440,6 +440,10 @@
     "wizard/devices-setup-steps": {
       "help": "Not set up: Tailscale, app, pair.",
       "where": "Settings › Try new features › Phone steps in Devices"
+    },
+    "wizard/app-links": {
+      "help": "X posts in Social.",
+      "where": "Settings › Try new features › Links open in apps"
     }
   },
   "screenOrder": [
@@ -756,6 +760,6 @@
     "Plain plus on New chat": "on for all.",
     "Swipe pop-ups away": "on for all.",
     "Links wait for a tap": "on for all: desktop, a link waits on a card until you tap Open.",
-    "Link card inside the reply": "on for all: desktop, in the reply."
+    "Link card inside the reply": "on for all."
   }
 }

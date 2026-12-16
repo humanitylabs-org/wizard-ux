@@ -179,6 +179,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 
 - **Answers to your questions in Inbox**: Once, with the verdict.
 - **Ignored offers stop asking**: Ignored offers lapse.
+- **Links open in apps**: X posts in Social.
 - **Notifications like a Mac**: Mac-style cards.
 - **Phone steps in Devices**: Not set up: Tailscale, app, pair.
 - **Voice calls in apps**: Voice calls.
@@ -324,7 +325,7 @@ No longer switches (owners and old chats may still name them):
 - **Plain plus on New chat**: on for all.
 - **Swipe pop-ups away**: on for all.
 - **Links wait for a tap**: on for all: desktop, a link waits on a card until you tap Open.
-- **Link card inside the reply**: on for all: desktop, in the reply.
+- **Link card inside the reply**: on for all.
 
 ## How do I…
 

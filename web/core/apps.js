@@ -111,6 +111,9 @@
     // Device powers the app declared it needs (wizard.md permissions; today only geolocation, wizard-ux issue 1629). Like
     // provides, only the box's own list counts: a device cache never grants one.
     permissions: trusted === true && Array.isArray(a.permissions) ? a.permissions.filter(n => n === 'geolocation') : [],
+    // Other sites' links the installed app opens itself (wizard.md opens_links, wizard-ux issue 3037; core/links.js
+    // checks each pattern). Only the box's own list counts, like permissions: a device cache never routes a link.
+    opensLinks: trusted === true && Array.isArray(a.opens_links) ? a.opens_links.filter(l => typeof l?.match === 'string' && typeof l?.open === 'string').slice(0, 16).map(l => ({ match: l.match, open: l.open })) : [],
     // Declared kind (wizard.md type) and store shelf, as the Agent Service projects them from apps.json. Not sensitive,
     // so backend-only tiles carry them too; app-kinds.js sorts Connectors by type === 'external'.
     ...(APP_TYPES.has(a.type) ? { type: a.type } : {}),

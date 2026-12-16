@@ -1,0 +1,2 @@
+/* Links open in your Wizard apps (wizard-ux#3037): the sheet's "x.com ↗" button that opens the original site. */
+html[data-tweaks~="wizard/app-links"] .ls-bar .ls-out.ls-orig { font-size: var(--wz-text-sm); white-space: nowrap; }
