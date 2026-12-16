@@ -1,7 +1,8 @@
 'use strict';
-// humanitylabs-org/wizard-ux#3055 in a real browser: the paused reply capsule (switch wizard/paused-reply-capsule, off by
-// default). The phone shell (index.html?phone, fake microphone) on a made-up box (synthetic routes, every write kept in
-// memory): a full-screen thread, scrolled to its end, a take started on the corner orb and paused.
+// humanitylabs-org/wizard-ux#3055 in a real browser: the paused reply capsule (on for everyone since show-and-tell
+// 16 Dec 2026; switch wizard/paused-reply-capsule removed). The phone shell (index.html?phone, fake microphone) on a
+// made-up box (synthetic routes, every write kept in memory): a full-screen thread, scrolled to its end, a take
+// started on the corner orb and paused.
 //   closed  one capsule (pause glyph, the take's time, the real orb in its right end); no timer bubble, tip or fan;
 //           right edge with Mark done, 16 px above its row (or centred on the last Reply row without one); 44 px
 //           targets; Copy / Share / Reply, Snooze / Mark done and the message bar stay where they were and clear of it.
@@ -10,7 +11,7 @@
 //           a tap on Mark done under the scrim only closes the fan; Back closes only the fan; Attach opens the picker
 //           and keeps the take paused; Resume carries on; Cancel ends it and sends nothing; the orb sends (closed + open).
 // Cases: a host-profile, container and restricted agent's thread next to the main one; Nebula and obsidian-light at 393 and 320 px, larger type, with and without the Snooze / Mark done row, a long
-// timer. QA_SWITCH=off records the off look (QA_WEB=<origin/main web> gives main's; the two files must match).
+// timer.
 // QA_PLAYWRIGHT=<playwright> node tests/qa-paused-reply-capsule.cjs; QA_OUT=<dir> keeps the screenshots.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -18,7 +19,6 @@ const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://paused-capsule-3055.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'paused-capsule-evidence');
-const SWITCH = 'wizard/paused-reply-capsule', OFF = process.env.QA_SWITCH === 'off';
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
 const AGENTS = [{ id: 'hermes', label: 'Archimedes', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'a', hue: 260 }, model: { provider: 'anthropic', model: 'claude-opus-4' } }];
@@ -38,7 +38,7 @@ const ratioOk = c => { const m = /rgba?\(([^)]+)\)/.exec(c) || /color\(srgb ([^)
 
 (async () => {
   const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
-  const report = [], offLook = {};
+  const report = [];
   let failed = 0;
   try {
     for (const c of cases) {
@@ -55,7 +55,7 @@ const ratioOk = c => { const m = /rgba?\(([^)]+)\)/.exec(c) || /color\(srgb ([^)
             'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix }) })) localStorage.setItem(k, v);
           window.__qaPick = 0; const click = HTMLInputElement.prototype.click;
           HTMLInputElement.prototype.click = function () { if (this.type === 'file') { window.__qaPick++; return; } return click.call(this); };
-        }, { skin, mix: OFF ? {} : { [SWITCH]: true }, type });
+        }, { skin, mix: {}, type });
         await context.route('**/*', async r => {
           const q = r.request(), u = new URL(q.url()), p = u.pathname, m = q.method();
           if (u.origin !== origin) return r.abort();
@@ -88,7 +88,7 @@ const ratioOk = c => { const m = /rgba?\(([^)]+)\)/.exec(c) || /color\(srgb ([^)
         await page.evaluate(id => __wos.openWizardThread(id), sid); await nap(1200);
         await page.evaluate(() => __wos.setFull(__wos.desks[__wos.idx].focus, true)); await nap(1200);
         await page.evaluate(() => { const s = document.querySelector('.win.full .ch-msgs'); if (s) s.scrollTop = 1e6; }); await nap(500);
-        const shot = name => page.screenshot({ path: path.join(out, `${OFF ? 'off-' : ''}${c.replace(/:/g, '-')}-${name}.png`) });
+        const shot = name => page.screenshot({ path: path.join(out, `${c.replace(/:/g, '-')}-${name}.png`) });
         const look = () => page.evaluate(() => {
           const shown = n => !!n && n.getClientRects().length > 0 && getComputedStyle(n).visibility !== 'hidden' && Number(getComputedStyle(n).opacity) > 0.05;
           const box = n => { if (!n) return null; const b = n.getBoundingClientRect(); return { l: Math.round(b.left * 10) / 10, t: Math.round(b.top * 10) / 10, r: Math.round(b.right * 10) / 10, b: Math.round(b.bottom * 10) / 10, w: Math.round(b.width * 10) / 10, h: Math.round(b.height * 10) / 10 }; };
@@ -116,11 +116,6 @@ const ratioOk = c => { const m = /rgba?\(([^)]+)\)/.exec(c) || /color\(srgb ([^)
         await startPaused();
         const P = await look(); await shot('1-paused');
         ok(P.voice === 'paused', 'the take is paused', P.voice);
-        if (OFF) {
-          ok(!P.cap && !/rec-cap/.test(P.cls), 'switch off: no capsule', P.cls);
-          offLook[c] = { orb: P.orb, timerShown: P.timerShown, tipShown: P.tipShown, arcs: P.arcs.map(a => a && { l: a.l, t: a.t, w: a.w, label: a.label }), markDone: P.markDone, compose: P.compose, reply: P.reply };
-          continue;
-        }
         // Closed.
         ok(!!P.cap, 'one capsule shows', P.cls);
         if (!P.cap) continue;
@@ -214,7 +209,7 @@ const ratioOk = c => { const m = /rgba?\(([^)]+)\)/.exec(c) || /color\(srgb ([^)
     }
   } finally { await browser.close(); }
   for (const e of report) { console.log(`== ${e.case}`); for (const x of e.checks) console.log('  ' + x); }
-  fs.writeFileSync(path.join(out, OFF ? 'off-look.json' : 'report.json'), JSON.stringify(OFF ? offLook : report, null, 1));
+  fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1));
   console.log(failed ? `${failed} FAILED` : 'ALL PASS');
   assert.equal(failed, 0);
 })().catch(e => { console.error(e); process.exit(1); });

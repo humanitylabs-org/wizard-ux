@@ -1,7 +1,8 @@
-// humanitylabs-org/wizard-ux#3055: the paused reply capsule (switch wizard/paused-reply-capsule, off by default) runs
-// the real web/app-arc.js in node:vm over a small fake DOM: it appears only for a paused take in a full-screen phone
-// Chats thread with the switch on, sits 16 px above the Snooze / Mark done row with Mark done's right edge, keeps the
-// last Copy / Share / Reply row clear of it, and its fan opens and closes without touching the take.
+// humanitylabs-org/wizard-ux#3055: the paused reply capsule (on for everyone since show-and-tell 16 Dec 2026; switch
+// wizard/paused-reply-capsule removed) runs the real web/app-arc.js in node:vm over a small fake DOM: it appears only
+// for a paused take in a full-screen phone Chats thread, sits 16 px above the Snooze / Mark done row with Mark done's
+// right edge, keeps the last Copy / Share / Reply row clear of it, and its fan opens and closes without touching the
+// take.
 // The real browser run (layout, taps, Back, Attach, Resume, Cancel, the orb) is tests/qa-paused-reply-capsule.cjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -29,7 +30,7 @@ function el(tag, { id = '', cls = '', rect = null, parent = null } = {}) {
 }
 const box = (l, t, w, h) => ({ left: l, top: t, right: l + w, bottom: t + h, width: w, height: h });
 
-function shell({ tweaks = '', acts = true, metaLeft = 16 } = {}) {
+function shell({ acts = true, metaLeft = 16 } = {}) {
   const device = el('div', { id: 'device', cls: 'device', rect: box(0, 0, 393, 852) });
   const win = el('div', { cls: 'win full' }), th = el('div', { cls: 'ch-thread' }), sc = el('div', { cls: 'ch-msgs', rect: box(0, 100, 393, 680) });
   const msg = el('div', { cls: 'msg a' }), meta = el('div', { cls: 'mmeta', rect: box(metaLeft, 703 + 300, 377 - metaLeft, 24) });
@@ -44,7 +45,7 @@ function shell({ tweaks = '', acts = true, metaLeft = 16 } = {}) {
   const ids = { '#device': device, '#timer': Object.assign(el('span', { id: 'timer' }), { textContent: '0:07' }) };
   for (const id of ['#voice', '#arcCancel', '#arcPause', '#arcAttach']) ids[id] = el('button', { id: id.slice(1) });
   const $ = s => ids[s] || null, made = [];
-  const document = { documentElement: { dataset: { tweaks } }, createElement: t => { const n = el(t); made.push(n); return n; } };
+  const document = { documentElement: { dataset: {} }, createElement: t => { const n = el(t); made.push(n); return n; } };
   const window = { WizCore: {}, addEventListener() {} };
   const c = { window, document, MutationObserver: class { observe() {} disconnect() {} }, ResizeObserver: class { observe() {} disconnect() {} }, requestAnimationFrame: f => f(), console };
   vm.createContext(c); vm.runInContext(src, c);
@@ -55,16 +56,8 @@ function shell({ tweaks = '', acts = true, metaLeft = 16 } = {}) {
   return { device, document, made, api, V, paused, cap: () => made.find(n => n.id === 'recCap'), scrim: () => made.find(n => n.className === 'rec-scrim'), ids, meta };
 }
 
-test('switch off: a paused take in a full-screen thread makes no capsule and writes nothing', () => {
+test('one capsule, 16 px above Snooze / Mark done where the row rests, right edge with Mark done', () => {
   const s = shell();
-  s.paused();
-  assert.equal(s.made.length, 0);
-  assert.equal(s.device.classList.contains('rec-cap'), false);
-  assert.deepEqual({ ...s.device.style.props }, {});
-});
-
-test('switch on: one capsule, 16 px above Snooze / Mark done where the row rests, right edge with Mark done', () => {
-  const s = shell({ tweaks: 'wizard/x wizard/paused-reply-capsule' });
   s.paused();
   assert.equal(s.device.classList.contains('rec-cap'), true);
   assert.equal(s.cap().hidden, false);
@@ -81,7 +74,7 @@ test('switch on: one capsule, 16 px above Snooze / Mark done where the row rests
 });
 
 test('no action row: the capsule centres on the last Copy / Share / Reply row', () => {
-  const s = shell({ tweaks: 'wizard/paused-reply-capsule', acts: false });
+  const s = shell({ acts: false });
   s.paused();
   // the row rests at 703..727 (centre 715); the 34 px capsule's bottom 732 is 120 px above the device's bottom
   assert.equal(s.device.style.props['--cap-b'], '120px');
@@ -89,7 +82,7 @@ test('no action row: the capsule centres on the last Copy / Share / Reply row', 
 });
 
 test('only a paused reply take: listening, dictation or a thread that is not full screen show no capsule', () => {
-  const s = shell({ tweaks: 'wizard/paused-reply-capsule' });
+  const s = shell();
   s.paused(false);
   assert.equal(s.device.classList.contains('rec-cap'), false);
   s.V.kind = 'dictation'; s.paused();
@@ -99,7 +92,7 @@ test('only a paused reply take: listening, dictation or a thread that is not ful
 });
 
 test('the fan opens and closes without touching the take; leaving the paused state folds everything away', () => {
-  const s = shell({ tweaks: 'wizard/paused-reply-capsule' });
+  const s = shell();
   s.paused();
   s.cap().fire('click');
   assert.equal(s.api.open, true);
@@ -121,14 +114,4 @@ test('the fan opens and closes without touching the take; leaving the paused sta
   assert.equal(s.cap().hidden, true);
   s.cap().fire('click'); // a stale click on the hidden capsule opens nothing
   assert.equal(s.api.open, false);
-});
-
-test('switching it off mid-take folds the capsule away', () => {
-  const s = shell({ tweaks: 'wizard/paused-reply-capsule' });
-  s.paused(); s.cap().fire('click');
-  s.document.documentElement.dataset.tweaks = ''; s.api.sync();
-  assert.equal(s.device.classList.contains('rec-cap'), false);
-  assert.equal(s.device.classList.contains('rec-fan'), false);
-  assert.equal(s.cap().hidden, true);
-  assert.equal(s.scrim().hidden, true);
 });

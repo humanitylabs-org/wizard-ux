@@ -55,18 +55,17 @@ window.WizCore.appParts.arc = function ({ $, appVars, cancelVoice, DEV, openRec,
   pausedCapsule($, V);
   return {  };
 };
-/* Paused reply capsule (wizard-ux issue 3055, switch wizard/paused-reply-capsule, off by default). In a full-screen
- * phone Chats thread a paused take folds into one capsule right-aligned with Mark done, 16 px above its row: pause
- * glyph, the take's own timer, the real orb shrunk into its right end (tweak.css). Tapping the capsule opens the
- * existing Cancel / Resume / Attach buttons on a quarter arc over a scrim; the scrim, the capsule again or Back closes
- * only the fan. The buttons keep their handlers above; the orb keeps its gesture (a tap sends). Off: nothing is made. */
+/* Paused reply capsule (humanitylabs-org/wizard-ux#3055, on for everyone since show-and-tell 16 Dec 2026; Robert's
+ * own UX change, switch wizard/paused-reply-capsule removed). In a full-screen phone Chats thread a paused take folds
+ * into one capsule right-aligned with Mark done, 16 px above its row: pause glyph, the take's own timer, the real
+ * orb shrunk into its right end (core/paused-reply-capsule.css). Tapping the capsule opens the existing Cancel /
+ * Resume / Attach buttons on a quarter arc over a scrim; the scrim, the capsule again or Back closes only the fan.
+ * The buttons keep their handlers above; the orb keeps its gesture (a tap sends). */
 function pausedCapsule($, V) {
-  const CAP_SWITCH = 'wizard/paused-reply-capsule';
   const device = $('#device'), timer = $('#timer');
   if (!device || !timer || typeof MutationObserver === 'undefined') return;
   let cap = null, scrim = null, sizeRO = null, watched = [];
   const timeMO = new MutationObserver(() => paintTime()); // the shell rewrites #timer every frame of a take
-  const on = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(CAP_SWITCH); } catch (e) { return false; } };
   const set = (k, v) => { if (device.style.getPropertyValue(k) !== v) device.style.setProperty(k, v); };
   function make() {
     cap = document.createElement('button');
@@ -121,7 +120,7 @@ function pausedCapsule($, V) {
     if (cap.getAttribute('aria-label') !== label) cap.setAttribute('aria-label', label);
   }
   function sync() {
-    const live = on() && device.dataset.voice === 'paused' && V.kind !== 'dictation'
+    const live = device.dataset.voice === 'paused' && V.kind !== 'dictation'
       && device.classList.contains('orb-corner') && device.classList.contains('orb-lift') && !device.classList.contains('dictation-recording');
     if (live && !cap) make();
     if (live !== device.classList.contains('rec-cap')) device.classList.toggle('rec-cap', live);
@@ -143,6 +142,5 @@ function pausedCapsule($, V) {
     timeMO.observe(timer, { childList: true, characterData: true, subtree: true });
   }
   new MutationObserver(sync).observe(device, { attributes: true, attributeFilter: ['class', 'data-voice'] });
-  new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
   window.WizCore.recCapsule = Object.freeze({ get open() { return device.classList.contains('rec-fan'); }, close: () => fan(false), sync });
 }
