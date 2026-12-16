@@ -146,6 +146,62 @@
     return p.replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
   }
 
+  /* Links an installed app opens itself (wizard-ux issue 3037, switch wizard/app-links, off by default). An app
+   * declares other sites' links in its wizard.md `opens_links: [{match, open}]` (the box's app list carries it,
+   * core/apps.js opensLinks): `match` is http(s)://<one exact host>/<path>, each `*` one path segment, the link's
+   * query and #hash ignored; `open` is an address in the app's own view, `{url}` = the tapped link, encoded. A tapped
+   * link that matches a running app opens that app's page in the shell's sheet (phone) or pane (desktop), whose ↗
+   * opens the original site. No match, a stopped app or a page that does not answer: the link opens as before. */
+  const APP_LINKS = 'wizard/app-links';
+  const appLinksOn = () => { try { return (document.documentElement?.dataset?.tweaks || '').split(' ').includes(APP_LINKS); } catch (_) { return false; } };
+  const LINK_MATCH = /^(https?):\/\/((?:[a-z0-9-]+\.)*[a-z0-9-]+(?::[0-9]{1,5})?)(\/[A-Za-z0-9\-._~%!$&'()*+,;=:@/]*)$/;
+  const patterns = new Map();
+  function linkPattern(match) {
+    if (patterns.has(match)) return patterns.get(match);
+    const m = typeof match === 'string' && match.length <= 200 ? LINK_MATCH.exec(match) : null;
+    const quote = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = m ? new RegExp(`^${m[1] === 'https' ? 'https?' : 'http'}://${quote(m[2])}${m[3].split('*').map(quote).join('[^/]+')}/?$`) : null;
+    if (patterns.size > 256) patterns.clear();
+    patterns.set(match, re); return re;
+  }
+  const appDir = a => { const t = abs(a?.url); if (!t || !inApp(t)) return ''; const d = t.pathname.endsWith('/') ? t.pathname : t.pathname.slice(0, t.pathname.lastIndexOf('/') + 1); return d === '/' ? '' : d; };
+  // The app page a tapped link opens in, or null. `from`: the page the link was tapped in; an app's own links (its
+  // "Open in X") never come back to itself.
+  function appForLink(u, from) {
+    if (!u || inApp(u) || !/^https?:$/.test(u.protocol) || !appLinksOn()) return null;
+    const bare = `${u.protocol}//${u.host}${u.pathname}`, at = from ? abs(from) : null;
+    let best = null;
+    for (const kind of ['mobile', 'desktop']) {
+      let list = []; try { list = window.WizCore?.apps?.(kind)?.APPS || []; } catch (_) { list = []; }
+      for (const a of list) {
+        if (!a || a.kind === 'native' || !a.id || !Array.isArray(a.opensLinks) || !a.opensLinks.length) continue;
+        if (a.status && a.status !== 'running') continue; // installed and running only
+        const dir = appDir(a); if (!dir) continue;
+        if (at && inApp(at) && at.pathname.startsWith(dir)) continue;
+        for (const l of a.opensLinks) {
+          const re = linkPattern(l?.match);
+          if (!re || !re.test(bare) || typeof l.open !== 'string' || l.open.length > 200 || !/^\/(?!\/)[^\s\\]*$/.test(l.open)) continue;
+          if (l.open.split(/[?#]/)[0].split('/').includes('..')) continue;
+          const t = abs(dir + l.open.slice(1).split('{url}').join(encodeURIComponent(u.href)));
+          if (!t || !inApp(t) || !t.pathname.startsWith(dir)) continue;
+          if (!best || l.match.length > best.weight) best = { app: a, href: t.pathname + t.search + t.hash, weight: l.match.length };
+        }
+      }
+    }
+    return best;
+  }
+  // The app's page answers (a stopped app's address answers 503, a gone one 404/502) within 2.5 s.
+  async function answers(href) {
+    let timer = 0;
+    try {
+      const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+      if (ctl) timer = setTimeout(() => ctl.abort(), 2500);
+      const r = await fetch(href, { credentials: 'same-origin', cache: 'no-store', ...(ctl ? { signal: ctl.signal } : {}) });
+      try { r.body?.cancel?.(); } catch (_) {}
+      return !!r.ok;
+    } catch (_) { return false; } finally { clearTimeout(timer); }
+  }
+
   function mount({ parent, mode = 'sheet', onKeep, onChange, allowURL = () => true, asWindow = null, readerApp = () => null, readerOpen = null } = {}) {
     // Only a mount that names its Reader (the shell's) owns the identity; auxiliary mounts (App Setup) must not replace it.
     if (arguments[0]?.readerApp) readerHome = () => { const app = readerApp(), t = app?.url ? abs(app.url) : null; return t && inApp(t) ? t.pathname.replace(/[^/]*$/, '') : ''; };
@@ -175,6 +231,8 @@
       el.querySelector('.ls-title b').textContent = c.title || (u ? nice(u) : 'Link');
       el.querySelector('.ls-title small').textContent = u ? u.host + u.pathname : '';
       el.querySelector('.ls-back').hidden = stack.length < 2;
+      const out = el.querySelector('.ls-out'), o = c.original ? abs(c.original) : null;
+      if (out) { const site = o ? o.hostname.replace(/^www\./, '') : '', say = o ? `Open on ${site}` : 'Open in browser'; out.textContent = o ? `${site} ↗` : '↗'; out.setAttribute('aria-label', say); out.title = say; out.classList.toggle('ls-orig', !!o); }
     }
     function load(url) {
       if (!allowURL(abs(url))) { close(); return; }
@@ -195,21 +253,20 @@
       onChange && onChange(false);
       return true;
     }
-    function go(href, base, doc) {
+    // `from`: the page the link was tapped in, when it is not `doc` (an app frame the shell guards).
+    function go(href, base, doc, from) {
       const u = abs(href, base); if (!u) return false;
       if (!allowURL(u)) return true; // consumed, never navigate a forbidden shell/task
       if (inApp(u) && isImage(u) && viewImage(u, doc)) return true;
       if (isFile(u)) return download(u, doc);
       if (!inApp(u)) {
-        if (!readerLinks() || wizardHost(u) || direct(u)) { outside(u); return true; }
-        const app = readerApp(), target = app?.url ? abs(app.url) : null;
-        if (target && inApp(target)) {
-          target.searchParams.set('url', u.href);
-          const path = target.pathname + target.search + target.hash;
-          if (readerOpen?.(path)) return true;
-          return go(path);
+        // An installed app that opens this link (switch wizard/app-links): its page here, else the usual route.
+        let by = null; try { by = appForLink(u, from || doc?.location?.href); } catch (_) { by = null; }
+        if (by) {
+          answers(by.href).then(ok => { if (!(ok && popup(by.href, by.app, { original: u.href }))) away(u); });
+          return true;
         }
-        outside(u); return true;
+        return away(u);
       }
       // Desktop: a page preview is a normal window (wizard-os#265 rule 7), not a side pane. Images and files stay above.
       if (asWindow && asWindow(u.pathname + u.search + u.hash, nice(u))) return true;
@@ -217,12 +274,25 @@
       stack.push({ url: u.href, title: '' }); paint(); show(); load(u.href);
       return true;
     }
+    // Another site's link, the way it opens without an app for it: Browser Reader when on, else the owner's browser.
+    function away(u) {
+      if (!readerLinks() || wizardHost(u) || direct(u)) { outside(u); return true; }
+      const app = readerApp(), target = app?.url ? abs(app.url) : null;
+      if (target && inApp(target)) {
+        target.searchParams.set('url', u.href);
+        const path = target.pathname + target.search + target.hash;
+        if (readerOpen?.(path)) return true;
+        return go(path);
+      }
+      outside(u); return true;
+    }
     // An installed app's page as a pop-up over the current screen (wizard-os#796): it skips the shell's own route for
     // app links (the app's desk, window or Android window), so the page it was tapped in stays exactly as it was.
     // The app keeps its services here (theme, Back, the browser boundary channel) until the sheet closes.
     let popDetach = null;
     function unpop() { const d = popDetach; popDetach = null; try { d?.(); } catch (_) {} }
-    function popup(href, app, { shell = false } = {}) {
+    // original: the other site's link this page stands in for (wizard-ux issue 3037): ↗ opens that site.
+    function popup(href, app, { shell = false, original = '' } = {}) {
       const u = abs(href); if (!u || !inApp(u) || !app?.id || !app?.url || !allowURL(u)) return false;
       unpop();
       // A fresh frame that starts at the app's page: the shell's app services check a window by its frame's own src
@@ -237,7 +307,8 @@
       fresh.src = u.href;
       frame.removeEventListener('load', onLoad); fresh.addEventListener('load', onLoad);
       frame.replaceWith(fresh); frame = fresh;
-      stack.push({ url: u.href, title: String(app.name || '') }); paint(); show(); el.classList.add('loading');
+      const orig = original ? abs(original) : null;
+      stack.push({ url: u.href, title: String(app.name || ''), ...(orig && !inApp(orig) && /^https?:$/.test(orig.protocol) ? { original: orig.href } : {}) }); paint(); show(); el.classList.add('loading');
       const off = window.WizAppServices?.attach?.(frame, { appId: app.id, path: app.url, isFront: () => open, isVisible: () => open, back: () => back() }) || null;
       // Under the browser boundary the page is sandboxed: its Esc only comes across as a message (no window owns
       // this frame, so nobody else steps back for it).
@@ -321,6 +392,7 @@
       if (k === 'full') { const peek = !el.classList.contains('peek'); el.classList.toggle('peek', peek); b.textContent = peek ? '⤢' : '⤡'; b.setAttribute('aria-label', peek ? 'Full screen' : 'Smaller'); b.title = b.getAttribute('aria-label'); return; }
       if (k === 'close') { if (b.classList.contains('ls-scrim')) back(); else close(); }
       else if (k === 'back') back();
+      else if (k === 'out' && c && c.original) browse(abs(c.original));
       else if (k === 'out' && c) { let url = c.url; try { url = frame.contentWindow.location.href; } catch (e) {} browse(abs(url)); }
       else if (k === 'keep' && c) {
         let url = c.url; try { url = frame.contentWindow.location.href; } catch (e) {}
@@ -395,7 +467,7 @@
     if (isFile(u)) return download(u);
     const sheet = primary;
     if (!sheet) { if (inApp(u)) return false; outside(u); return true; }
-    if (!inApp(u)) return sheet.open(u.href) !== false;
+    if (!inApp(u)) { let from = ''; try { from = frame?.getAttribute?.('src') || ''; } catch (_) {} return sheet.open(u.href, null, null, from) !== false; }
     if (window.WizAndroidRelay?.appLink?.(u.href)) return true; // a Wizard app's own Android window (wizard-os issue 650)
     const DL = window.WizCore && window.WizCore.deeplink;
     if (DL && DL.route(u.href, frame)) return true;
@@ -522,7 +594,7 @@
     const leaves = (u, tgt) => u.origin !== ORIGIN || /^_(blank|top|parent)$/i.test(tgt || '') || (home !== '/' && !u.pathname.startsWith(home));
     const go = u => {
       if (isFile(u)) return download(u, doc);
-      if (u.origin !== ORIGIN) return sheet.open(u.href);
+      if (u.origin !== ORIGIN) { let from = ''; try { from = win.location.href; } catch (_) {} return sheet.open(u.href, null, null, from); }
       let fe = null; try { fe = win.frameElement; } catch (e) {}
       if (window.WizAndroidRelay?.appLink?.(u.href)) return; // another app: its own Android window (wizard-os issue 650)
       // Hosted apps use the same canonical thread/app navigation as chat links.

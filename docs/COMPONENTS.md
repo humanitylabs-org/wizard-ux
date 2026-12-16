@@ -82,7 +82,7 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Launcher | `WizLauncher`, `WizLauncherDefaults`; 1s boot; `renderLauncher`: unique ids; `WizCore`: native path gate, `whenOpenable`, `installs` |
 | App tiles | `WosAppKinds` |
 | Brand hat | `WizBrand` |
-| Links: outside→panel (Android; `links.panel:false`)/browser/`links.reader`; sheet/win/hold; `data-wizard-browse`=original | `WizLinks` (`links.js`; `openIn*`/`follow`/`popup` shell) |
+| Links: `opens_links`→app; else panel (Android `links.panel:false`)/browser/`links.reader`; sheet/win/hold; `data-wizard-browse`=original | `WizLinks` (`links.js`; `openIn*`/`follow`/`popup`) |
 | Downloads banner+sheet; Android photo Save→Gallery | `WosDownloads` (`downloads.js`); `GallerySave` (Android) |
 | Swipe a pop-up away (Undo, toast, notice, Downloads) | `WizCore.swipeAway` (`swipe-away.js`) |
 | Notices (top-right cards, phone banners) | `WosNotify` (`notify.js`) |

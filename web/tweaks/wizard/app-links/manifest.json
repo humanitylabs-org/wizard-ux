@@ -1,0 +1,17 @@
+{
+  "id": "wizard/app-links",
+  "name": "Links open in your Wizard apps",
+  "version": "1.0.0",
+  "author": "wizard",
+  "reason": "preference",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-ux#3037"
+  ],
+  "filed_by": "James",
+  "description": "A link you tap anywhere in Wizard (a chat reply, Messenger, Mail, Notes, an app) opens in the installed Wizard app that says it handles that kind of link, beside the chat, instead of the outside site. First: X post links open in Wizard Social. The view's top bar has a button to open the original site. With no such app installed or running, links open exactly as before."
+}
