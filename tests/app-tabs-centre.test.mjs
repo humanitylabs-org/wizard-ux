@@ -1,6 +1,6 @@
 // An app's own tabs in the phone's app frame (WizardApp.tabs, core/app-services.js paintTabs) sit centred in the app's
 // window (wizard-ux issue 3004: Messages' bar was centred between the left edge and AI chats' + it doesn't have), and
-// only the widest tab is shortened when the words can't all fit. Runs WizCore.pillBar.placeLike (core/chats-sent.js)
+// only the widest tabs are shortened when the words can't all fit. Runs WizCore.pillBar.placeLike (core/chats-sent.js)
 // on a dock whose sizes the browser would measure; tests/qa-app-tabs-centre.cjs measures the real shell.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -55,6 +55,17 @@ test('words that cannot fit: only the widest tab is shortened, by exactly the ov
   assert.deepEqual(t.tabs.map(x => x.style.maxWidth), ['', '', '140px']);
   const wide = dock(393, [40, 108, 213]); P.placeLike(wide.d); // room for every word: nothing shortened
   assert.ok(wide.tabs.every(x => !x.style.maxWidth));
+});
+
+test('five long tabs (the most an app may hand over): the widest share one cap, short ones stay whole, nothing spills', () => {
+  const t = dock(320, [150, 150, 150, 150, 150]);
+  pillBar().placeLike(t.d);
+  assert.deepEqual(t.tabs.map(x => x.style.maxWidth), Array(5).fill('57px'));
+  assert.ok(t.bar.scrollWidth <= t.bar.clientWidth, `${t.bar.scrollWidth} > ${t.bar.clientWidth}`);
+  const m = dock(320, [40, 60, 150, 200, 120]);
+  pillBar().placeLike(m.d);
+  assert.deepEqual(m.tabs.map(x => x.style.maxWidth), ['', '', '62px', '62px', '62px']);
+  assert.ok(m.bar.scrollWidth <= m.bar.clientWidth);
 });
 
 test('the desktop shell places nothing (it draws no app tabs)', () => {

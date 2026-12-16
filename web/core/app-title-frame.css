@@ -54,7 +54,7 @@ html:root:root[data-app-session] #singleApp:has(> .wapp-head) > iframe:not(#_) {
  *    draws the bar for both), centred in the app's window by WizCore.pillBar.placeLike (issue 3004: no + beside it), at
  *    least 288 px wide (less only when the window is narrower) and at most the window less 16 px each side. Each tab keeps
  *    its words' width and they share any room left over: a count after the word, a small chevron on a tab that opens a
- *    menu. Words that can't fit at all: placeLike shortens only the widest tab's words, which end in an ellipsis. */
+ *    menu. Words that can't fit at all: placeLike shortens only the widest tabs' words, which end in an ellipsis. */
 html:root:root:not([data-shell="desktop"]) .win > .ch-pdock.wapp-tabs { z-index: 6; }
 html:root:root:not([data-shell="desktop"]) .win > .ch-pdock.wapp-tabs > .ch-pbar {
   right: var(--ch-pbar-right, 16px); min-width: min(288px, calc(100% - 32px)); max-width: calc(100% - 32px);
