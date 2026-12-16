@@ -15,21 +15,41 @@ function load() {
 const F = load();
 const MIN = 60e3;
 
-test('the first-time tips are folded into the chat onboarding\'s Finish (Miguel, 15 Dec 2026): no second tips system', async () => {
+test('the first-time tips are folded into the chat onboarding\'s Finish (Miguel, 15 Dec 2026): no orb / rail / Sent bubbles', async () => {
   assert.equal(F.nextTip, undefined); assert.equal(F.TIPS, undefined);
   // run it after a finished onboarding, with the orb on screen and a chat running: nothing floats, nothing is claimed
   const ticks = [], fetched = [], added = [];
-  const node = { getClientRects: () => [1], getBoundingClientRect: () => ({ width: 40, height: 40, top: 100, bottom: 140, left: 100, right: 140 }), isConnected: true };
+  const node = { getClientRects: () => [1], getBoundingClientRect: () => ({ width: 40, height: 40, top: 100, bottom: 140, left: 100, right: 140 }), isConnected: true, addEventListener() {} };
   const window = { addEventListener() {}, WizCore: { sentRunning: () => 1 }, WosChatOnboarding: { loaded: true, state: { at: 'done' } } };
-  const document = { readyState: 'complete', querySelector: () => node, createElement: () => ({ dataset: {}, style: {}, setAttribute() {}, querySelector: () => ({}), remove() {} }),
+  const document = { readyState: 'complete', querySelector: () => node, querySelectorAll: () => [node], createElement: () => ({ dataset: {}, style: {}, setAttribute() {}, querySelector: () => ({}), remove() {} }),
     body: { appendChild: n => added.push(n) }, documentElement: { dataset: {} } };
   const fetch = async u => { fetched.push(u); return { ok: true, json: async () => ({ migrations: {}, seeded: true }) }; };
   vm.runInNewContext(SRC, { window, document, fetch, innerWidth: 400, innerHeight: 800, addEventListener() {}, setTimeout: f => f(), setInterval: f => ticks.push(f),
     localStorage: { getItem: () => null, setItem() {} }, location: { search: '' } });
   for (const t of ticks) t();
   await new Promise(r => setImmediate(r));
-  assert.deepEqual(added, [], 'no tip bubble');
-  assert.deepEqual(fetched, [], 'no tip marker read or claimed');
+  for (const t of ticks) t();
+  await new Promise(r => setImmediate(r));
+  // the orb, app rail and Sent bubbles are gone; the one tip left is Feedback's on the rail (Miguel, 16 Dec 2026)
+  assert.deepEqual(added.map(n => n.dataset.tip), ['feedback'], 'only the Feedback rail tip');
+  assert.ok(fetched.every(u => /ui-preferences/.test(u)), 'only its own once-per-box marker: ' + JSON.stringify(fetched));
+});
+
+test('Feedback rail tip (Miguel, 16 Dec 2026): "Check the status of your feedback here", only once the onboarding reached Finish', () => {
+  assert.equal(F.FEEDBACK_TIP.text, 'Check the status of your feedback here');
+  assert.match(F.FEEDBACK_TIP.at, /\[data-app="feedback"\]/, 'beside Feedback on the left rail');
+  // phone and the phone bar hide the rail: the tip points at the bar's Apps tile and says where Feedback is
+  assert.match(F.FEEDBACK_TIP.phoneAt, /data-sec="apps"/);
+  assert.equal(F.FEEDBACK_TIP.phoneText, 'Check the status of your feedback in Apps \u203a Feedback');
+  const seen = new Set();
+  const due = (at, extra = {}) => F.feedbackTipDue({ onboarding: at ? { at, ...extra } : null, seen, onRail: true });
+  assert.equal(due(null), false, 'a box that never had the chat onboarding');
+  for (const at of ['welcome', 'importer', 'phone', 'messenger']) assert.equal(due(at), false, 'never during a step: ' + at);
+  assert.equal(due('finish', { paused: true }), false);
+  assert.equal(due('finish'), true); assert.equal(due('done'), true);
+  assert.equal(F.feedbackTipDue({ onboarding: { at: 'done' }, seen, onRail: false }), false, 'Feedback not on the rail yet');
+  seen.add(F.FEEDBACK_TIP.marker);
+  assert.equal(due('done'), false, 'once per box');
 });
 
 test('done note (ux#2866): the chat title and "is done", long titles cut, no minutes', () => {

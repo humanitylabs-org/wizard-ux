@@ -207,7 +207,6 @@ No longer switches (owners and old chats may still name them):
 - **Working clock in chats**: on for all.
 - **Wizard switcher always at top left**: on for all.
 - **Clear restarts**: on for all.
-- **Feedback step in the first chat**: on for all.
 - **First-time tips**: on for all.
 - **Reply link card at the top**: on for all.
 - **Fixed desktop orb**: on for all.

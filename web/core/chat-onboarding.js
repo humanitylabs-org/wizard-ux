@@ -2,15 +2,18 @@
  * improvised first answer, the phone banner, the Importer popping open, the private AI offer). Now the first chat
  * ("Meet <name>") walks a new owner through three steps with scripted lines and tap buttons, each step's app opening on
  * the right of the chat (desktop) or full screen (phone, narrow window):
- *   welcome  -> Let's start | Just chat for now   (with a checklist card of the three steps)
+ *   welcome  -> Let's start | Just chat for now   (the checklist card of the three steps first, then the buttons
+ *                                                  under it: Miguel, 16 Dec 2026)
  *   importer -> Done, next step | I don't use another AI | Do this later
  *   phone    -> My phone is connected | Do this later   (the phone sheet's three steps in a pane, ticks on a real pairing)
  *   messenger-> Connected, next | Do this later         (Messages in the product, Store id messenger; the private AI
  *                                                        offer waits for this step: core/welcome.js)
- *   feedback -> Sent it, next | Maybe later             (on for every new setup, no switch, wizard-ux#2920:
- *                                                        the Feedback app, Store id feedback, installed by the step when
- *                                                        missing; ticks once its api/feedback lists an item)
  *   finish   -> Send me tips | No thanks               (the Agent Service's five-day tips, POST /wizard/v1/tips)
+ * Feedback is no longer a step (Miguel, 16 Dec 2026: too much for a first run). Feedback is where the owner sees how
+ * what he sent is doing, not where he writes it: he tells the agent, which files it through the Feedback app's tools.
+ * Finish says so, and core/first-run-touches.js points one small tip at Feedback on the rail. The flow installs the
+ * Feedback app quietly in the background when it is missing (installFeedback), so it is pinned for every new owner
+ * (layouts/ai-apps/parts.js SEED_PINS); it never opens in the pane.
  * Rules (v2 after Miguel's real-Mac test, 11 Dec 2026):
  *   - "Do this later" on a step leaves that step open for later and moves straight on to the next one (the last one to
  *     Finish). Only "Just chat for now" on the welcome pauses the flow; that pause line keeps a "Continue setup" button,
@@ -35,13 +38,13 @@
   if (window.WosChatOnboarding || typeof document === 'undefined') return;
   const PREFS = '/wizard/v1/ui-preferences', TIPS = '/wizard/v1/tips';
   const STEPS = ['importer', 'phone', 'messenger'];
-  // Feedback as a fourth step (James wants feedback part of the product from day one; Miguel, wizard-ux#2920), behind
-  // on for every new setup (onboarding never ships behind a switch, wizard-os#1656).
-  const ALL_STEPS = [...STEPS, 'feedback'];
-  // Onboarding ships with no switch (Miguel, 15 Dec 2026: a fresh install can't flip one): Feedback is always step four.
+  // Three steps, no switch (onboarding never ships behind one: a fresh install can't flip it, wizard-os#1656). The
+  // Feedback step (wizard-ux#2920) is gone (Miguel, 16 Dec 2026); a box mid-way at it moves on to Finish (show).
+  const ALL_STEPS = STEPS;
   const stepsOf = () => ALL_STEPS;
+  const LEGACY = 'feedback';   // a step only older boxes still hold (their log lines stay drawn as history)
   const PHONE_PANE = 'wizard-phone-steps';   // the phone steps' pane (web/phone/), a shell page, not an installed app
-  const FLOW = ['welcome', ...ALL_STEPS, 'finish', 'done'];
+  const FLOW = ['welcome', ...ALL_STEPS, LEGACY, 'finish', 'done'];
   const DAY_MS = 20 * 3600 * 1000;   // "the next day": a nudge 20 hours after the owner left steps for later
   const RESUME = /^\s*finish\s+(?:the\s+)?set\s*-?\s*up\s*[.!]?\s*$/i;
   const nameOf = { importer: 'the Importer', phone: 'your phone', messenger: 'Messages', feedback: 'Feedback' };
@@ -51,7 +54,6 @@
     importer: ['Import memories from the AI you already use', 'Bring over what ChatGPT, Claude, Claude Code or Hermes know about you.'],
     phone: ['Use Wizard on the go', 'Get the WizardOS app on your Android phone or iPhone.'],
     messenger: ['Never miss a message again', 'Connect your messaging apps into one inbox in Messages.'],
-    feedback: ['Help shape Wizard', 'Tell the team what\u2019s broken or what you\u2019d like next.'],
   };
   const COUNT = ['no', 'one', 'two', 'three', 'four', 'five'];
 
@@ -66,18 +68,17 @@
       case 'phone': return `${CHECK.phone[0]}. Scan the code ${v.past ? 'in the phone steps' : 'on the right'} with your phone's camera to get the WizardOS app for Android or iPhone, then follow its three steps.`;
       case 'phone-ok': return 'Your phone is connected.';
       case 'messenger': return `${CHECK.messenger[0]}. Messages on the right puts the apps you already use, like WhatsApp, Telegram or Slack, in one inbox, so you always stay up to date.`;
-      // "No sign-in needed" only while the installed Feedback can really send signed out (its api/status can_send): an
-      // older Feedback that still asks for GitHub (Miguel's fresh Mac, 16 Dec 2026) must not be contradicted here.
-      case 'feedback': return `${CHECK.feedback[0]}. Feedback on the right sends what\u2019s broken, or what you\u2019d like next, straight to the team.${v.feedbackSend === false ? '' : ' No sign-in needed.'}`;
-      // Finish carries the first-time tips (Miguel, 15 Dec 2026: one onboarding, not a second tips system after it;
-      // core/first-run-touches.js no longer shows its orb / app rail / Sent bubbles): where to talk, where the apps
-      // live, where running chats wait, then the daily tips question.
-      case 'finish': return `You\u2019re all set. Three things to know: tap the mic to talk to me; the apps we just set up are pinned on the left; and chats I\u2019m still working on wait in Sent. Ask me anything, or try \u201cRemind me tomorrow at 9 to call Mom.\u201d Want one short tip a day for the next five days?`;
+      // (history only: the Feedback step's line on a box that showed it before the step was dropped)
+      case 'feedback': return 'Help shape Wizard. Feedback sends what\u2019s broken, or what you\u2019d like next, straight to the team.';
+      // Finish carries the first-time tips (Miguel, 15 Dec 2026: one onboarding, not a second tips system after it):
+      // where to talk, where the apps live, where running chats wait; then feedback goes through the agent (Miguel,
+      // 16 Dec 2026: just tell me here; core/first-run-touches.js points at Feedback on the rail for its status), then
+      // the daily tips question.
+      case 'finish': return `You\u2019re all set. Three things to know: tap the mic to talk to me; the apps we just set up are pinned on the left; and chats I\u2019m still working on wait in Sent. If you hit a bug or want a feature, just tell me here. Your feedback makes WizardOS better. Ask me anything, or try \u201cRemind me tomorrow at 9 to call Mom.\u201d Want one short tip a day for the next five days?`;
       case 'later': return 'No problem. Tap Continue setup or say \u201cfinish setup\u201d anytime and I\u2019ll pick up where we left off.';
       case 'later-importer': return 'Sure, the Importer stays pinned on the left for later.';
       case 'later-phone': return 'Sure, you can put me on your phone later.';
       case 'later-messenger': return 'Sure, Messages stays pinned on the left for later.';
-      case 'later-feedback': return 'Sure, Feedback stays pinned on the left for later.';
       case 'tips-yes': return 'Great. Your first tip comes soon, then one a day for five days.';
       case 'nudge': return `One gentle nudge: ${listOf(v.open)} ${v.open.length > 1 ? 'are' : 'is'} still waiting from yesterday. Want to finish setup now? It only takes a few minutes.`;
       default: return '';
@@ -89,15 +90,16 @@
     importer: [['next', 'Done, next step'], ['skip', 'I don\u2019t use another AI'], ['later', 'Do this later']],
     phone: [['next', 'My phone is connected'], ['later', 'Do this later']],
     messenger: [['next', 'Connected, next'], ['later', 'Do this later']],
-    feedback: [['next', 'Sent it, next'], ['later', 'Do this later']],
     finish: [['tips', 'Send me tips'], ['notips', 'No thanks']],
     nudge: [['resume', 'Finish setup'], ['notnow', 'Not now']],
     later: [['resume', 'Continue setup']],
   };
   // A me row: the button's words, or what the owner typed (entry key step.key.t-<word>, e.g. importer.next.t-done).
   // A tap on a checklist row (step.goto, wizard-ux issue 2973): the step's own title.
+  // (the dropped Feedback step's buttons, for its me rows on a box that showed it)
+  const OLD_BUTTONS = { feedback: [['next', 'Sent it, next'], ['later', 'Do this later']] };
   const label = (step, key, typed) => typed && /^t-[a-z-]{1,20}$/.test(typed) ? typed.slice(2).replace(/-/g, ' ')
-    : key === 'typed' ? 'finish setup' : key === 'goto' ? CHECK[step]?.[0] || '' : (BUTTONS[step] || []).find(b => b[0] === key)?.[1] || '';
+    : key === 'typed' ? 'finish setup' : key === 'goto' ? CHECK[step]?.[0] || '' : (BUTTONS[step] || OLD_BUTTONS[step] || []).find(b => b[0] === key)?.[1] || '';
 
   /* ---------- the state machine (pure; tests/chat-onboarding.test.mjs) ---------- */
   const t36 = ms => Math.max(0, Math.round(ms)).toString(36);
@@ -138,8 +140,10 @@
     const a = action || {};
     if (!st.chat) return { state: input, open, tips };
     if (a.type === 'show') {
-      if (!(!st.log.length && (st.at || 'welcome') === 'welcome')) return { state: input, open, tips };
-      go(st, 'welcome', now);
+      // a box left at the dropped Feedback step: on to Finish (its line and buttons), once
+      if (st.at === LEGACY && st.log.length) go(st, 'finish', now);
+      else if (!(!st.log.length && (st.at || 'welcome') === 'welcome')) return { state: input, open, tips };
+      else go(st, 'welcome', now);
     } else if (a.type === 'facts') {
       for (const k of stepsOf(st)) if (a.facts?.[k] === true && st.steps[k] !== 'done') {
         st.steps[k] = 'done';
@@ -215,9 +219,8 @@
 
   /* ---------- drawing (rows in the Meet chat) ---------- */
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  let feedbackSend = null;   // the installed Feedback's api/status can_send; null: not known yet
-  const voice = st => ({ name: (window.WizConfig?.owner?.() || '').trim(), wizard: window.WizConfig?.agent?.() || 'Wizard', host: st.host || 'mac', open: openSteps(st), count: stepsOf(st).length, feedbackSend });
-  const OPEN_LABEL = { importer: 'Open the Importer', phone: 'Show the phone steps', messenger: 'Open Messages', feedback: 'Open Feedback' };
+  const voice = st => ({ name: (window.WizConfig?.owner?.() || '').trim(), wizard: window.WizConfig?.agent?.() || 'Wizard', host: st.host || 'mac', open: openSteps(st), count: stepsOf(st).length });
+  const OPEN_LABEL = { importer: 'Open the Importer', phone: 'Show the phone steps', messenger: 'Open Messages' };
   function checklistHtml(st) {
     const S = stepsOf(st), cap = w => w.charAt(0).toUpperCase() + w.slice(1);
     const rows = S.map((k, i) => {
@@ -242,8 +245,9 @@
     const live = e === lastBot && ask === e.key;
     const btns = live ? `<div class="ch-choices cob-btns" role="group" aria-label="Pick a reply">${BUTTONS[ask].map(([k, t]) => `<button type="button" data-cob="${ask}.${k}">${esc(t)}</button>`).join('')}</div>` : '';
     const reopen = ALL_STEPS.includes(e.key) && !(st.steps?.[e.key] === 'done' && e !== lastBot) ? `<button type="button" class="cob-open" data-cob-open="${e.key}">${OPEN_LABEL[e.key]}</button>` : '';
-    return `<div class="msg a cob-bot" data-cob-row="${esc(e.key)}" data-morph-key="cob-${e.at}-${esc(e.key)}"><div class="bub"><p>${esc(text)}</p>${reopen}${btns}</div></div>`
-      + (e.key === 'welcome' ? checklistHtml(st) : '');
+    // the welcome: its line, the checklist of the steps, then Let's start / Just chat for now under the list (Miguel,
+    // 16 Dec 2026: the list comes first, the buttons follow)
+    return `<div class="msg a cob-bot" data-cob-row="${esc(e.key)}" data-morph-key="cob-${e.at}-${esc(e.key)}"><div class="bub"><p>${esc(text)}</p>${reopen}${e.key === 'welcome' ? checklistHtml(st) : ''}${btns}</div></div>`;
   }
   /** For core/chats-threadpaint.js: null unless `thread` is the onboarding chat; else before(at) gives the scripted
    * rows up to that time (drawn before the real turn at `at`), rest() the ones after the last real turn. */
@@ -332,18 +336,9 @@
       else { const j = await json('/wizard/v1/settings'); f.phone = !!j?.settings?.setup?.phone_seen_at; }
     }
     if (st.steps?.messenger !== 'done') { const u = appUrl('messenger'); if (u) { const j = await json(u + 'api/agent-levels'); f.messenger = Array.isArray(j?.accounts) && j.accounts.length > 0; } }
-    // Feedback sent (local relay rows count, no GitHub sign-in needed): every look while its step is current, else at
-    // most once a minute (a signed-in Feedback reads GitHub for its list).
-    if (stepsOf(st).includes('feedback') && st.steps?.feedback !== 'done' && (st.at === 'feedback' || Date.now() - feedbackLook > 60000)) {
-      const u = appUrl('feedback'); if (u) {
-        feedbackLook = Date.now(); const j = await json(u + 'api/feedback'); f.feedback = Array.isArray(j?.items) && j.items.length > 0;
-        const s = await json(u + 'api/status'), can = typeof s?.can_send === 'boolean' ? s.can_send : null;
-        if (can !== feedbackSend) { feedbackSend = can; repaint(); }
-      }
-    }
     return f;
   }
-  let polling = false, feedbackLook = 0;
+  let polling = false;
   async function poll() {
     if (polling) return; polling = true;
     try {
@@ -351,6 +346,7 @@
         const live = state && state.at !== 'done';
         const nudgeDue = state && !state.nudged && state.nudgeAt;
         if (!state || (!live && !nudgeDue)) { await nap(60000); await read(); if (!state) continue; }
+        if (live && !feedbackInstall) installFeedback();   // (a flow that appeared after boot: Mac setup wrote it late)
         if (document.visibilityState === 'visible' && state) {
           if (live) { const f = await facts(); if (ALL_STEPS.some(k => f[k] === true && state.steps?.[k] !== 'done')) await act({ type: 'facts', facts: f }); }
           if (nudgeDue && Date.parse(state.nudgeAt) <= Date.now()) await act({ type: 'tick' });
@@ -368,10 +364,10 @@
   /* ---------- each step's app: on the right (desktop) or full screen (phone, narrow) ---------- */
   const narrow = () => (H?.narrow ? H.narrow() : (innerWidth || 1024) < 720);
   // One pane on the right: a step's app replaces the previous step's (Miguel, 11 Dec 2026); Finish closes it.
-  const PANE_ID = { importer: 'importer', phone: PHONE_PANE, messenger: 'messenger', feedback: 'feedback' };
-  const PANE_NAME = { importer: 'Importer', messenger: 'Messages', feedback: 'Feedback' };
+  const PANE_ID = { importer: 'importer', phone: PHONE_PANE, messenger: 'messenger' };
+  const PANE_NAME = { importer: 'Importer', messenger: 'Messages' };
   function closePanes(keep) {
-    opening++;   // a step still on its way (Feedback installing) never opens after the flow moved past it
+    opening++;   // a step still on its way never opens after the flow moved past it
     if (keep !== 'phone') closeDock();
     let closed = false;
     for (const k of ALL_STEPS) if (k !== keep) { try { closed = !!H?.closeBeside?.(PANE_ID[k]) || closed; } catch (e) {} }
@@ -395,36 +391,32 @@
       return openPhone();
     }
     closeDock();
-    if (step === 'feedback') {
-      // Not a default app: installed first when missing. Desktop: the pane shows the getting-ready page meanwhile
-      // (desktop-importer.js beside follows WizCore.installs); phone: it opens once installed.
-      let job = null;
-      try { job = await installApp(id, PANE_NAME[step]); } catch (e) { log('install:error:' + id + ':' + String(e?.message || e).slice(0, 80)); }
-      if (gone()) { log('open:cancelled:' + id); return false; }
-      if (job && (narrow() || !H?.beside)) { if (!await job.done) return false; if (gone()) { log('open:cancelled:' + id); return false; } }
-    }
+    if (gone()) { log('open:cancelled:' + id); return false; }
     if (!narrow() && H?.beside) { if (await H.beside(id, PANE_NAME[step])) return true; }
     if (H?.openApp) return H.openApp(id) !== false;
     return false;
   }
-  // An app a step opens that is not on the box yet: install it the way the Store does (the App Index listing's release,
-  // store/store-install.js) and show it installing like a Store Get (WizCore.installs). null: already installed.
-  let installing = null;
-  async function installApp(id, name) {
-    if (installing) return installing;
-    await Promise.resolve(window.WizCore?.refreshApps?.()).catch(() => {});
-    if (H?.app?.(id) || (window.WizCore?.backendApps?.() || []).some(a => a?.id === id)) return null;
-    const base = new URL('./', document.baseURI);
-    const m = await import(new URL('store/store-install.js', base).href);
-    const release = await m.listedRelease(id, { base });
-    log('install:' + id);
-    const done = m.installRelease({ ...release, operation: 'install' }, { base })
-      .then(async () => { await Promise.resolve(window.WizCore?.refreshApps?.()).catch(() => {}); return true; })
-      .catch(e => { log('install:error:' + id + ':' + String(e?.message || e).slice(0, 80)); return false; })
-      .finally(() => { installing = null; });
-    try { window.WizCore?.installs?.start?.({ id, job: id, name }); } catch (e) {}
-    installing = { done };
-    return installing;
+  // Feedback on every new owner's rail with no step (Miguel, 16 Dec 2026): while the flow is unfinished, a box without
+  // the Feedback app installs it quietly the way the Store does (the App Index listing's release,
+  // store/store-install.js); the rail pins it once it is there (layouts/ai-apps/parts.js SEED_PINS). It never opens in
+  // the pane and nothing in the chat waits on it. Once per page; a failure is only logged.
+  const FEEDBACK = 'feedback';
+  let feedbackInstall = null;
+  function installFeedback() {
+    if (feedbackInstall || !state || state.at === 'done') return feedbackInstall;
+    feedbackInstall = (async () => {
+      await Promise.resolve(window.WizCore?.refreshApps?.()).catch(() => {});
+      if (H?.app?.(FEEDBACK) || (window.WizCore?.backendApps?.() || []).some(a => a?.id === FEEDBACK)) return 'present';
+      const base = new URL('./', document.baseURI);
+      const m = await import(new URL('store/store-install.js', base).href);
+      const release = await m.listedRelease(FEEDBACK, { base });
+      log('install:' + FEEDBACK);
+      await m.installRelease({ ...release, operation: 'install' }, { base });
+      await Promise.resolve(window.WizCore?.refreshApps?.()).catch(() => {});
+      log('installed:' + FEEDBACK);
+      return 'installed';
+    })().catch(e => { log('install:error:' + FEEDBACK + ':' + String(e?.message || e).slice(0, 80)); return 'failed'; });
+    return feedbackInstall;
   }
   let dock = null;
   function closeDock() { if (!dock) return; try { window.WizPhoneBanner?.unmount?.(); } catch (e) {} dock.remove(); dock = null; document.documentElement.classList.remove('cob-docked'); }
@@ -479,7 +471,8 @@
     if (!state.log?.length) {
       await act({ type: 'show' });
       if (!shown && H.openThread) { shown = true; try { H.openThread(state.chat); } catch (e) {} }
-    }
+    } else if (state.at === LEGACY) await act({ type: 'show' });
+    installFeedback();
     poll();
   }
   /** core/welcome.js on a new Linux box (no Mac setup): its Say hello made the first chat, which now gets the flow. */
@@ -490,6 +483,7 @@
     const now = Date.now();
     const st = { chat, startedAt: new Date(now).toISOString().replace(/\.\d{3}Z$/, 'Z'), host, at: 'welcome', log: [] };
     await write(reduce(st, { type: 'show' }, now + 1500).state);   // just after the hello's own reply begins
+    installFeedback();
     poll();
     return true;
   }
@@ -505,6 +499,8 @@
   }
   window.WosChatOnboarding = Object.freeze({
     boot, begin, threadParts, reduce, prompt, lineText, BUTTONS, STEPS, ALL_STEPS, openPhonePane,
+    /** The quiet Feedback install (null until the flow asked for it): resolves 'present' | 'installed' | 'failed'. */
+    get feedbackInstall() { return feedbackInstall; },
     get state() { return state; }, get loaded() { return loaded; },
     /** The phone banner never shows on a box that has (or is still reading) the chat onboarding. */
     hidesPhoneBanner: () => booted && (!loaded || !!state),
