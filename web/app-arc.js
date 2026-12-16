@@ -52,5 +52,94 @@ window.WizCore.appParts.arc = function ({ $, appVars, cancelVoice, DEV, openRec,
     if (window.WosContextMenu?.attach) window.WosContextMenu.attach(voicePicker, $('#arcAttach'), { label: 'Attach to this take' });
     else voicePicker.click();
   });
+  pausedCapsule($, V);
   return {  };
 };
+/* Paused reply capsule (wizard-ux issue 3055, switch wizard/paused-reply-capsule, off by default). In a full-screen
+ * phone Chats thread a paused take folds into one capsule right-aligned with Mark done, 16 px above its row: pause
+ * glyph, the take's own timer, the real orb shrunk into its right end (tweak.css). Tapping the capsule opens the
+ * existing Cancel / Resume / Attach buttons on a quarter arc over a scrim; the scrim, the capsule again or Back closes
+ * only the fan. The buttons keep their handlers above; the orb keeps its gesture (a tap sends). Off: nothing is made. */
+function pausedCapsule($, V) {
+  const CAP_SWITCH = 'wizard/paused-reply-capsule';
+  const device = $('#device'), timer = $('#timer');
+  if (!device || !timer || typeof MutationObserver === 'undefined') return;
+  let cap = null, scrim = null, sizeRO = null;
+  const timeMO = new MutationObserver(() => paintTime()); // the shell rewrites #timer every frame of a take
+  const on = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(CAP_SWITCH); } catch (e) { return false; } };
+  const set = (k, v) => { if (device.style.getPropertyValue(k) !== v) device.style.setProperty(k, v); };
+  function make() {
+    cap = document.createElement('button');
+    cap.type = 'button'; cap.id = 'recCap'; cap.className = 'rec-cap'; cap.setAttribute('aria-expanded', 'false');
+    cap.innerHTML = '<svg viewBox="6 3 12 18" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg><span class="rec-cap-t"></span>';
+    scrim = document.createElement('div'); scrim.className = 'rec-scrim'; scrim.setAttribute('aria-hidden', 'true');
+    cap.addEventListener('click', () => fan(!device.classList.contains('rec-fan'), true));
+    // The scrim takes the whole tap, so nothing under it (Mark done, a link) is pressed; it closes only the fan.
+    scrim.addEventListener('pointerdown', e => e.preventDefault());
+    scrim.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); fan(false); });
+    cap.hidden = scrim.hidden = true; // drawn only by the switch's tweak.css while a take is paused
+    device.append(scrim, cap);
+  }
+  function fan(open, focus) {
+    if (!cap) return;
+    open = !!open && device.classList.contains('rec-cap');
+    device.classList.toggle('rec-fan', open);
+    if (scrim.hidden === open) scrim.hidden = !open;
+    cap.setAttribute('aria-expanded', String(open));
+    if (open && focus && cap.matches(':focus-visible')) requestAnimationFrame(() => $('#arcPause')?.focus());
+  }
+  // Where the capsule sits: its bottom 16 px above the thread's Snooze / Mark done row (or centred on the last message's
+  // Copy / Share / Reply row when there is none), measured where the rows rest with the thread scrolled to its end.
+  function place() {
+    const dr = device.getBoundingClientRect(), th = device.querySelector('.win.full .ch-thread');
+    const sc = th?.querySelector('.ch-msgs'), comp = th?.querySelector('.ch-compose'), shown = n => n.getClientRects().length > 0;
+    const compTop = comp && shown(comp) ? comp.getBoundingClientRect().top : dr.bottom - 80;
+    const acts = sc ? [...sc.querySelectorAll('.ch-tacts')].filter(shown).pop() : null, meta = sc ? [...sc.querySelectorAll('.msg .mmeta')].filter(shown).pop() : null;
+    const rest = sc ? Math.max(0, sc.scrollHeight - sc.clientHeight - sc.scrollTop) : 0;
+    let y = compTop - 16, capR = 12;
+    if (acts) {
+      y = acts.getBoundingClientRect().top - rest - 16;
+      // Right edge with the row's last button (Mark done); skins inset that row differently.
+      const right = Math.max(0, ...[...acts.querySelectorAll('button')].filter(shown).map(b => b.getBoundingClientRect().right));
+      if (right > dr.right - 48 && right <= dr.right) capR = dr.right - right;
+    } else if (meta) { const r = meta.getBoundingClientRect(); y = r.top - rest + r.height / 2 + cap.offsetHeight / 2; }
+    y = Math.max(dr.top + 140, Math.min(y, compTop - 8));
+    // A pixel of rounding never nudges it (opening the fan re-measures): it moves only when the rows really do.
+    const b = Math.round(dr.bottom - y), was = parseFloat(device.style.getPropertyValue('--cap-b'));
+    if (!(Math.abs(b - was) < 2)) set('--cap-b', b + 'px');
+    set('--cap-r', Math.round(capR) + 'px');
+    // The last message's time / Copy / Share / Reply row ends 4 px before the capsule (it wraps when narrow). A width
+    // from the row's own left edge, so the bubble can't just grow under the capsule and wrapping can't undo it.
+    set('--cap-meta-w', meta ? Math.max(96, Math.round(dr.right - capR - cap.offsetWidth - 4 - meta.getBoundingClientRect().left)) + 'px' : '');
+    set('--cap-scrim-b', Math.round(Math.max(0, dr.bottom - compTop)) + 'px');
+  }
+  function paintTime() {
+    if (!cap) return;
+    const t = timer.textContent.trim(), el = cap.querySelector('.rec-cap-t');
+    if (el.textContent !== t) el.textContent = t;
+    const label = `Recording paused at ${t}. Show Cancel, Resume and Attach`;
+    if (cap.getAttribute('aria-label') !== label) cap.setAttribute('aria-label', label);
+  }
+  function sync() {
+    const live = on() && device.dataset.voice === 'paused' && V.kind !== 'dictation'
+      && device.classList.contains('orb-corner') && device.classList.contains('orb-lift') && !device.classList.contains('dictation-recording');
+    if (live && !cap) make();
+    if (live !== device.classList.contains('rec-cap')) device.classList.toggle('rec-cap', live);
+    if (cap && cap.hidden === live) cap.hidden = !live;
+    if (!live) {
+      if (device.classList.contains('rec-fan')) fan(false);
+      if (sizeRO) { sizeRO.disconnect(); sizeRO = null; timeMO.disconnect(); }
+      return;
+    }
+    paintTime(); place();
+    if (!sizeRO && typeof ResizeObserver !== 'undefined') {
+      sizeRO = new ResizeObserver(() => { if (device.classList.contains('rec-cap')) place(); });
+      sizeRO.observe(device); sizeRO.observe(cap);
+      timeMO.observe(timer, { childList: true, characterData: true, subtree: true });
+      const th = device.querySelector('.win.full .ch-thread'); if (th) sizeRO.observe(th);
+    }
+  }
+  new MutationObserver(sync).observe(device, { attributes: true, attributeFilter: ['class', 'data-voice'] });
+  new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
+  window.WizCore.recCapsule = Object.freeze({ get open() { return device.classList.contains('rec-fan'); }, close: () => fan(false), sync });
+}

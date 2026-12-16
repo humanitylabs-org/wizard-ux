@@ -182,6 +182,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Lighter desktop Chats**: Desktop Chats look.
 - **Links open in apps**: X posts in Social.
 - **Notifications like a Mac**: Mac-style cards.
+- **Paused reply capsule**: Paused take.
 - **Phone steps in Devices**: Not set up: Tailscale, app, pair.
 - **Voice calls in apps**: Voice calls.
 - **Working chats in Inbox**: At its bottom.
@@ -203,7 +204,7 @@ Switches that are ordinary settings or views, not tester switches:
 No longer switches (owners and old chats may still name them):
 - **Triple tap AI chats for a New chat**: on for all.
 - **Sent's running count**: on for all.
-- **Menu hint on the Messages tile**: dropped: James's no; the tile is plain again.
+- **Menu hint on the Messages tile**: dropped.
 - **Quiet app updates**: on for all.
 - **Best for lines in the model menu**: on for all.
 - **Working clock in chats**: on for all.
