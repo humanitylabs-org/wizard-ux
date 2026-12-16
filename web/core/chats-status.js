@@ -66,10 +66,13 @@ window.WizCore.chatsParts.status = function ({ agentName, agentRec, AGS, esc, H,
    * Agent Service tells every agent how to answer the other two. Add a chip here. */
   const QUICK_LINKS = [
     { label: 'Catch me up', prompt: 'catch me up' },
-    { label: 'What’s waiting on me', prompt: "What's waiting on me?" },
+    { label: 'What’s waiting on me', short: 'What needs me?', prompt: "What's waiting on me?" },
     { label: 'Plan my day', prompt: 'Plan my day' },
   ];
-  const quickRow = (list, label) => list.length ? `<div class="ch-quick" role="group" aria-label="${label}">${list.map(q => `<button type="button" data-chquick="${esc(q.prompt)}">${esc(q.label)}</button>`).join('')}</div>` : '';
+  // The main row (wizard-ux issue 3005) is .ch-quick-main: one row, fitted to its pane by fitQuick below. A link with a
+  // `short` label carries both; the fit shows one (the hidden one is display:none, so it is never read out).
+  const chipText = q => q.short ? `<span class="q-full">${esc(q.label)}</span><span class="q-short">${esc(q.short)}</span>` : esc(q.label);
+  const quickRow = (list, label, main) => list.length ? `<div class="ch-quick${main ? ' ch-quick-main' : ''}" role="group" aria-label="${label}">${list.map(q => `<button type="button" data-chquick="${esc(q.prompt)}">${chipText(q)}</button>`).join('')}</div>` : '';
   /* An app's own quick actions (wizard-ux issue 2629, on for everyone): a new chat opened
    * over an app's window (its chats list's New chat, its orb, its home-screen icon) draws only the actions that app
    * declared (WizardApp.chat.setActions, core/app-services.js chatActions), in its order, or no row at all; never the
@@ -77,8 +80,33 @@ window.WizCore.chatsParts.status = function ({ agentName, agentRec, AGS, esc, H,
   function quickLinksHtml(w, TAG) {
     if (TAG) return '';
     const app = w && isHosted?.(w.id) ? w.appId : '';
-    return app ? quickRow(window.WizAppServices?.chatActions?.(app) || [], 'Quick actions') : quickRow(QUICK_LINKS, 'Quick links');
+    return app ? quickRow(window.WizAppServices?.chatActions?.(app) || [], 'Quick actions') : quickRow(QUICK_LINKS, 'Quick links', true);
   }
+  /* The main quick links on one row (wizard-ux issue 3005): measured on the drawn row after each paint and again whenever
+   * the row changes size (a pane resized, a phone turned, the text size changed, fonts in), it takes the first step that
+   * fits its pane: full labels; the short second label; tighter padding and gaps; labels broken onto two lines inside
+   * their chips (still one row). Only when even that overflows (very large text) does the row wrap as before. */
+  const FIT = ['full', 'short', 'short tight', 'short tight lines', 'short tight lines wrap'];
+  const fitRO = typeof ResizeObserver === 'function' ? new ResizeObserver(es => { for (const e of es) fitQuickRow(e.target); }) : null;
+  const fitSeen = typeof WeakSet === 'function' ? new WeakSet() : null;
+  const fitRoom = new WeakMap(), room = row => `${row.clientWidth}/${getComputedStyle(row).fontSize}/${row.offsetHeight}`;
+  function fitQuickRow(row) {
+    if (!row?.isConnected || !row.clientWidth) return;
+    if (row.dataset.fit && fitRoom.get(row) === room(row)) return; // the size change was our own step: nothing to redo
+    let step = FIT[FIT.length - 1];
+    for (const f of FIT) {
+      if (row.dataset.fit !== f) row.dataset.fit = f;
+      if (row.scrollWidth <= row.clientWidth + 1) { step = f; break; }
+    }
+    if (row.dataset.fit !== step) row.dataset.fit = step;
+    fitRoom.set(row, room(row));
+  }
+  function fitQuick(root) {
+    let rows = []; try { rows = [...(root || document).querySelectorAll('.ch-quick-main')]; } catch (_) { return; }
+    for (const row of rows) { fitRoom.delete(row); fitQuickRow(row); if (fitRO && fitSeen && !fitSeen.has(row)) { fitSeen.add(row); fitRO.observe(row); } }
+  }
+  try { document.fonts?.ready?.then(() => fitQuick(document)); document.fonts?.addEventListener?.('loadingdone', () => fitQuick(document)); } catch (_) {}
+  window.WizCore.quickLinks = { fit: fitQuick };
   function skelThread() {
     return `<div class="ch-skel thread" role="status" aria-label="Loading thread…"><i class="ch-sk bub u" style="width:52%"></i><span class="ch-skel-a"><i class="ch-sk" style="width:92%"></i><i class="ch-sk" style="width:84%"></i><i class="ch-sk" style="width:58%"></i></span><i class="ch-sk bub u" style="width:36%"></i><span class="ch-skel-a"><i class="ch-sk" style="width:88%"></i><i class="ch-sk" style="width:64%"></i></span></div>`;
   }

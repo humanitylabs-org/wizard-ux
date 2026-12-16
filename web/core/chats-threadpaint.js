@@ -367,6 +367,7 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     syncDocumentThread();
     const nb = el.querySelector('.ch-msgs');
     PW?.position(w, el, nb, { turns, working, notification: NV?.id, notificationScroll });
+    globalThis.WizCore?.quickLinks?.fit?.(el); // the new chat's quick links stay on one row (issue 3005)
     globalThis.WizCore?.attentionVotes?.fit?.(el); // the vote chip drops its icon before its words would clip (issue 2183)
     globalThis.WizCore?.attentionTriage?.shown?.(w.thread, el); // the chat open in front, for the ranked Inbox (issue 2195)
     watchTracker(w, nb);

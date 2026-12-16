@@ -10,7 +10,8 @@ import vm from 'node:vm';
 import { withServicesParts } from './fixtures/app-services-parts.mjs';
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const chips = html => [...html.matchAll(/<button type="button" data-chquick="([^"]*)">([^<]*)<\/button>/g)].map(m => [m[2], m[1].replace(/&#39;/g, "'")]);
+// A chip's label is its full words (the main row's second chip also carries a short label, wizard-ux issue 3005).
+const chips = html => [...html.matchAll(/<button type="button" data-chquick="([^"]*)">(?:<span class="q-full">)?([^<]*)/g)].map(m => [m[2], m[1].replace(/&#39;/g, "'")]);
 const GENERIC = [['Catch me up', 'catch me up'], ['What’s waiting on me', "What's waiting on me?"], ['Plan my day', 'Plan my day']];
 
 // core/chats-status.js with given hosted windows and declared actions per app.
