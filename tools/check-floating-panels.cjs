@@ -29,6 +29,7 @@ const ALLOW = {
   '.wl-overlay': 'dims the shell behind the welcome card (.wl-card)',
   'html[data-shell="desktop"][data-layout="ai-apps"] .aad-shade': 'AI apps sidebar dimmer',
   'html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list .ch-ib-wrap + .ch-ib-wrap.ch-ib-slim:not(#_)::before': 'the 1 px hairline between desktop chat rows (wizard-ux issue 3040), no text',
+  'html[data-tweaks~="wizard/paused-reply-capsule"] #device > .rec-scrim:not([hidden])': 'dims and softens the phone thread behind the paused take\'s Cancel / Resume / Attach fan (no text; the fan is opaque)'
 };
 
 // Floating rules that were already see-through when this guard went in (wizard-ux#2840), as "file | selector |

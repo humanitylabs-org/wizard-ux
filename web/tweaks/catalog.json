@@ -23,7 +23,8 @@
     "wizard/voice-call",
     "wizard/apprail-follows-split",
     "wizard/devices-setup-steps",
-    "wizard/app-links"
+    "wizard/app-links",
+    "wizard/paused-reply-capsule"
   ],
   "defaults": [],
   "promotedDefaults": [],

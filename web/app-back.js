@@ -20,6 +20,8 @@ window.WizCore.appParts.back = function ({ $, $$, agentWin, appVars, CHATS, clos
   phoneBack.watch(() => appVars.ovEl?.classList.contains('open'), closeOverview, 'overview');
   phoneBack.watch(() => appVars.rvCoach, closeReviewCoach, 'review-coach');
   phoneBack.watch(() => appVars.menuFor, closeMenu, 'menu');
+  // The paused reply capsule's fan (issue 3055): Back closes only the fan; the take stays paused.
+  phoneBack.watch(() => window.WizCore.recCapsule?.open, () => { window.WizCore.recCapsule.close(); return 'rec-fan'; }, 'rec-fan');
   phoneBack.watch(() => appVars.sheet, ({ outside }) => { if (appVars.sheet === 'settings' && !outside && appVars.settingsView?.back()) return 'settings-page'; closeSheets(); return 'sheet'; }, 'sheet');
   window.WosBack = Object.freeze({ names: phoneBack.names, escape(e) { e.preventDefault?.(); e.stopImmediatePropagation?.(); if (!e.repeat && !e.isComposing) return onBack(); } });
   function hostedBack(f) {
