@@ -75,7 +75,7 @@
       "when": "only when this Wizard supports schedules"
     },
     "about": {
-      "help": "About & updates: update WizardOS (Automatic or Ask me), the release channel (For everyone or For testers), versions, connection status, and Gestures & help."
+      "help": "About & updates: update WizardOS (Automatic, Ask me or Off), the release channel (For everyone or For testers), versions, connection status, and Gestures & help."
     }
   },
   "sections": {
@@ -284,13 +284,13 @@
       }
     },
     "updates": {
-      "help": "WizardOS (server): version and status, and Check for updates (looks now). Updates: Automatic installs at night; Ask me asks. Channel: For everyone (tested 3 days) or For testers (every release). A ready update shows Install. Wizard for Mac: version, Check for updates, Update and restart.",
+      "help": "WizardOS (server): version and status, and Check for updates (looks now). Updates: Automatic at night when quiet; Ask me asks; Off never checks. Channel: For everyone (tested 3 days) or For testers (every release). A ready update shows Install. Wizard for Mac: version, Check for updates, Update and restart.",
       "controls": {
         "WizardOS (server) {version}": "the installed server version",
         "Check for updates": "looks right now instead of waiting for the ~10 min cache",
         "Updates": null,
         "Automatic": "installs 1–5 a.m. your time, when Wizard is quiet",
-        "Ask me": "asks: Install now, Tonight or Later",
+        "Ask me": "once a day: Install now, Tonight or Skip",
         "Channel": null,
         "For testers": "every new release as soon as it's out; shows Try new features",
         "For everyone": "releases testers have used for about 3 days",
@@ -681,9 +681,9 @@
     "Tidier Try new features": "on for all.",
     "Archive stays archived": "on for all.",
     "Tags tab once you add one": "on for all.",
-    "Repair the agent's Wizard connection": "on for all: `wizard link` restores a stale token.",
+    "Repair the agent's Wizard connection": "on for all.",
     "Bar: short names": "on for all.",
-    "Hold cards within thumb reach": "on for all: Folders on top, Inbox/Sent at the bottom.",
+    "Hold cards within thumb reach": "on for all.",
     "Agent does Google setup": "on for all.",
     "Filled phone bar": "on for all.",
     "Send some answers": "on for all.",

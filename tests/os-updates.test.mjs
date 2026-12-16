@@ -291,7 +291,7 @@ const ASK = { ...STATUS, always_auto: undefined, mode: 'ask', chosen: true, chan
 test('Automatic says overnight in your time on every channel, For testers too (wizard-os#1672)', async () => {
   for (const channel of ['latest', 'stable']) {
     const { U } = await load(() => [200, { ...ASK, mode: 'auto', channel }]);
-    assert.match(U.html(), /<p class="st-hint">Install overnight \(about 1–5 a\.m\. your time\) when you’re not using Wizard\. Never during a chat\.<\/p>/);
+    assert.match(U.html(), /<p class="st-hint">Install overnight \(1–5 a\.m\. your time\) when you’re not using Wizard\. Never during a chat\.<\/p>/);
     assert.match(U.cardHtml(), /Installs tonight when it’s quiet[^]*>Update now<\/button>/);
     assert.doesNotMatch(U.html() + U.cardHtml(), /Installs soon|soon after/);
   }
@@ -319,7 +319,7 @@ test('Tonight is saved on the box, covers later releases and stops the prompt; I
   await tick(); await tick();
   assert.deepEqual(calls.filter(x => x.method === 'POST').map(x => x.body), [{ action: 'tonight' }]);
   assert.deepEqual(c.t[0].slice(0, 2), ['✓', 'Installs tonight when Wizard is quiet']);
-  assert.match(U.cardHtml(), /<span>Installs tonight \(about 1–5 a\.m\. your time\)<\/span><\/div><button type="button" class="osu-go" data-osu="apply" >Install now<\/button>/);
+  assert.match(U.cardHtml(), /<span>Installs tonight \(1–5 a\.m\. your time\)<\/span><\/div><button type="button" class="osu-go" data-osu="apply" >Install now<\/button>/);
   assert.equal(U.popKey(U.card()), '', 'no Home prompt while Tonight stands, whatever release comes next');
   st = { ...st, latest: '0.3.17' }; await U.load(true);
   assert.equal(U.popKey(U.card()), '');
@@ -409,4 +409,74 @@ test('two devices: Tonight and Later at the same moment both land on the box; bo
     assert.equal(d.card().state, 'tonight', 'Tonight wins on every device: the night installs it');
     assert.equal(d.popKey(d.card()), '');
   }
+});
+
+// Miguel's refinements on wizard-os#1672: the captions word for word, Skip instead of Later, at most one prompt a day
+// for the newest release, and Off (only in Settings). An App Manager that sends night.quiet_minutes keeps all of it.
+const NIGHT2 = { ...NIGHT, quiet_minutes: 30, check_minutes: 30, skip: null, asked_today: false };
+const ASK2 = { ...ASK, night: NIGHT2, prompt: { show: true, version: '0.3.16' } };
+const hintOf = U => U.html().match(/data-osu-auto>[^]*?<p class="st-hint">([^<]*)<\/p>/)[1];
+
+test('the three modes say exactly what they do: Automatic, Ask me and Off (wizard-os#1672)', async () => {
+  let st = ASK2;
+  const { U, calls } = await load((method, body) => {
+    if (method === 'POST' && body?.mode) st = { ...st, mode: body.mode, chosen: true, prompt: { show: body.mode === 'ask', version: '0.3.16' } };
+    return [200, st];
+  });
+  assert.deepEqual([...U.html().matchAll(/data-osu="(auto|ask|off)" role="radio" aria-checked="(true|false)"[^>]*>([^<]+)</g)].map(m => [m[1], m[2], m[3]]),
+    [['auto', 'false', 'Automatic'], ['ask', 'true', 'Ask me'], ['off', 'false', 'Off']]);
+  assert.equal(hintOf(U), 'Nothing installs until you tap Install.');
+  U.act(btn('auto'), ctx()); await tick(); await tick();
+  assert.equal(hintOf(U), 'Installs between 1 and 5 a.m. your time, once Wizard has been quiet for 30 minutes.');
+  const c = ctx();
+  U.act(btn('off'), c); await tick(); await tick();
+  assert.deepEqual(calls.filter(x => x.method === 'POST').map(x => x.body), [{ mode: 'auto' }, { mode: 'off' }]);
+  assert.deepEqual(c.t[0].slice(0, 2), ['✓', 'Updates: Off']);
+  assert.equal(hintOf(U), 'Never checks or asks. Use Check for updates when you want one.');
+});
+
+test('Off: no prompt anywhere; what Check for updates found offers only Install now (wizard-os#1672)', async () => {
+  const { U, calls } = await load(() => [200, { ...ASK2, mode: 'off', prompt: { show: false, version: '0.3.16' } }]);
+  const h = U.cardHtml();
+  assert.deepEqual([...h.matchAll(/data-osu="([a-z]+)"[^>]*>([^<]+)</g)].map(m => [m[1], m[2]]), [['apply', 'Install now']]);
+  assert.equal(U.popKey(U.card()), '', 'Off never asks on Home');
+  U.act(btn('apply'), ctx()); await tick(); await tick();
+  assert.deepEqual(calls.filter(x => x.method === 'POST').map(x => x.body), [{ action: 'apply' }]);
+  const idle = await load(() => [200, { ...ASK2, mode: 'off', update_available: false, latest: null, prompt: { show: false, version: null } }]);
+  assert.match(idle.U.html(), /data-osu="check"[^>]*>Check for updates</, 'nothing found yet: Check for updates is there');
+});
+
+test('an App Manager without Off keeps two modes and the Later answer (wizard-os#1672)', async () => {
+  const { U } = await load(() => [200, ASK]);
+  assert.doesNotMatch(U.html(), /data-osu="off"/);
+  assert.equal(U.act(btn('off'), ctx()), true);
+});
+
+test('Ask me offers Install now, Tonight and Skip; Skip names the release and the next one asks again (wizard-os#1672)', async () => {
+  let st = ASK2;
+  const { U, calls } = await load((method, body) => {
+    if (method === 'POST' && body?.action === 'skip') st = { ...st, night: { ...NIGHT2, skip: body.version, asked_today: true }, prompt: { show: false, version: '0.3.16' } };
+    return [200, st];
+  });
+  const h = U.cardHtml();
+  assert.deepEqual([...h.matchAll(/data-osu="([a-z]+)"[^>]*>([^<]+)</g)].map(m => [m[1], m[2]]),
+    [['apply', 'Install now'], ['tonight', 'Tonight'], ['skip', 'Skip']]);
+  assert.equal(U.popKey(U.card()), 'behind:0.3.16');
+  const c = ctx();
+  U.act(btn('skip'), c); await tick(); await tick();
+  assert.deepEqual(calls.filter(x => x.method === 'POST').map(x => x.body), [{ action: 'skip', version: '0.3.16' }]);
+  assert.deepEqual(c.t[0].slice(0, 2), ['✓', 'Skipped 0.3.16 · the next update asks again']);
+  assert.equal(U.popKey(U.card()), '');
+  assert.match(U.cardHtml(), /Skipped · the next update asks again<\/span><\/div><button type="button" class="osu-go" data-osu="apply" >Install now<\/button>/);
+  st = { ...st, latest: '0.3.17', prompt: { show: true, version: '0.3.17' } }; await U.load(true);   // the next release
+  assert.equal(U.popKey(U.card()), 'behind:0.3.17');
+});
+
+test('Ask me asks at most once a day, for the newest release (wizard-os#1672)', async () => {
+  let st = { ...ASK2, prompt: { show: false, version: '0.3.18' }, latest: '0.3.18', night: { ...NIGHT2, asked_today: true } };
+  const { U } = await load(() => [200, st]);
+  assert.equal(U.popKey(U.card()), '', 'answered earlier today: ten releases, one prompt');
+  assert.match(U.cardHtml(), /Update available: 0\.3\.18[^]*>Install now</, 'Settings still offers it');
+  st = { ...st, prompt: { show: true, version: '0.3.18' }, night: NIGHT2 }; await U.load(true);   // the next day
+  assert.equal(U.popKey(U.card()), 'behind:0.3.18');
 });
