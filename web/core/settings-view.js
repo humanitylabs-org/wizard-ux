@@ -75,6 +75,8 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
       // Owner settings about updates (owner-settings-about, wizard-ux issue 2051) sit right under the update card.
       const lead = f => f.id === 'updates' ? 3 : f.id === 'owner-settings-about' ? 2 : f.id === 'mac-app-updates' ? 1 : f.id === 'try-features' ? -1 : 0;
       if (selected === 'about') fs.sort((x, y) => lead(y) - lead(x));
+      // Looks (core/looks.js, switch wizard/looks; wizard-ux issue 3044) sit first on Look, above the skins.
+      if (selected === 'appearance') fs.sort((x, y) => (y.id === 'looks') - (x.id === 'looks'));
       // One feature that fails to build leaves its own place empty, never the whole of Settings (wizard-ux issue 2311).
       const built = f => { try { return f.html(ctx); } catch (e) { console.error(e); return ''; } };
       const content = fs.map(f => `<section data-settings-feature="${esc(f.id)}">${built(f)}</section>`).join('');

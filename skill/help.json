@@ -158,7 +158,7 @@
       }
     },
     "owner-settings-about": {
-      "help": "Tell the team about failed updates: when an app or WizardOS update fails, your Wizard files a bug for the team (or adds to the open one) with the versions and the error, and the notification says the team was told. Off by default.",
+      "help": "Tell the team about failed updates: when an app or WizardOS update fails, your Wizard files a bug for the team (or adds to the open one) with the versions and the error; the notification says so. Off by default.",
       "controls": {
         "Updates": "Tell the team about failed updates, off by default"
       }
@@ -284,7 +284,7 @@
       }
     },
     "updates": {
-      "help": "WizardOS (server): version and status, and Check for updates (looks now). Updates: Automatic at night when quiet; Ask me asks; Off never checks. Channel: For everyone (tested 3 days) or For testers (every release). A ready update shows Install. Wizard for Mac: version, Check for updates, Update and restart.",
+      "help": "WizardOS (server): version and status, and Check for updates. Updates: Automatic at night when quiet; Ask me asks; Off never checks. Channel: For everyone (tested 3 days) or For testers (every release). A ready update shows Install. Wizard for Mac: version, Check for updates, Update and restart.",
       "controls": {
         "WizardOS (server) {version}": "the installed server version",
         "Check for updates": "looks right now instead of waiting for the ~10 min cache",
@@ -448,6 +448,10 @@
     "wizard/app-links": {
       "help": "X posts in Social.",
       "where": "Settings › Try new features › Links open in apps"
+    },
+    "wizard/looks": {
+      "help": "Whole-window Looks.",
+      "where": "Settings › Try new features › Looks"
     }
   },
   "screenOrder": [
@@ -528,7 +532,7 @@
     },
     "view:apps": {
       "name": "Apps",
-      "help": "Every installed app, with search; each opens on its own desk (desktop AI apps view: as a panel beside the chat).",
+      "help": "Every installed app, with search; each opens on its own desk (desktop AI apps view: a panel beside the chat).",
       "desktop": "AI apps view: the Apps column on the right (pinned apps, then open ones; + Add an app lists the rest and Get more; Tidy closes apps unused for 24 h, with Undo); any view: search (⌥Space)",
       "phone": "swipe the orb up"
     },

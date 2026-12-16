@@ -1,0 +1,17 @@
+{
+  "id": "wizard/looks",
+  "name": "Looks",
+  "version": "1.0.0",
+  "author": "wizard",
+  "reason": "experimental",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "settings",
+  "issues": [
+    "humanitylabs-org/wizard-ux#3044"
+  ],
+  "filed_by": "Miguel",
+  "description": "Settings › Look gets a Looks grid: pick Classic or a whole-window Look (Pasture, Office, or one you or your agent made). A Look runs walled off in its own frame and only asks Wizard for what its manifest lists; a corner button always takes you back to Classic."
+}

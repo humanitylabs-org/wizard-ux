@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; connect-src 'none'; frame-src 'none'">
+<title>Pasture</title>
+<link rel="stylesheet" href="look.css">
+</head>
+<body data-sky="day">
+<div class="sky"><div class="sun"></div><div class="cloud c1"></div><div class="cloud c2"></div></div>
+<div class="hill far"></div>
+<div class="hill near"></div>
+<main id="field" aria-label="Your chats"></main>
+<header class="top"><h1>Pasture</h1><p id="count"></p></header>
+<p id="empty" hidden>No chats yet. Start one and a lamb appears.</p>
+<button id="new" type="button">+ New chat</button>
+<script src="../look-api.js"></script>
+<script src="look.js"></script>
+</body>
+</html>

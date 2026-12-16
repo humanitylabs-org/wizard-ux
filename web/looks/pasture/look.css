@@ -1,0 +1,44 @@
+/* Pasture (built-in Look, wizard-ux issue 3044): original art, drawn in CSS and inline SVG. */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-tap-highlight-color: transparent; user-select: none; }
+body { --sky1: #8fd3ff; --sky2: #dff4ff; --far: #7cc26b; --near: #5aa84c; --ink: #22361d; --sun: #ffe680; background: var(--near); color: var(--ink); }
+body[data-sky="dusk"] { --sky1: #ff9e7a; --sky2: #ffd7a8; --far: #6c9f58; --near: #4f8a40; --sun: #ff7a59; }
+body[data-sky="night"] { --sky1: #0f1b3d; --sky2: #2b3d6b; --far: #2f5a3a; --near: #24492e; --ink: #e6f0ff; --sun: #f3f0d8; }
+.sky { position: fixed; inset: 0 0 45% 0; background: linear-gradient(var(--sky1), var(--sky2)); }
+.sun { position: absolute; top: 12%; right: 12%; width: 64px; height: 64px; border-radius: 50%; background: var(--sun); box-shadow: 0 0 40px var(--sun); }
+.cloud { position: absolute; height: 26px; border-radius: 20px; background: #fff; opacity: .85; animation: drift 60s linear infinite; }
+.cloud::before { content: ""; position: absolute; left: 18px; top: -14px; width: 40px; height: 34px; border-radius: 50%; background: inherit; }
+.c1 { top: 18%; width: 110px; left: -120px; }
+.c2 { top: 30%; width: 80px; left: -90px; animation-delay: -30s; animation-duration: 80s; }
+body[data-sky="night"] .cloud { opacity: .2; }
+@keyframes drift { to { transform: translateX(calc(100vw + 240px)); } }
+.hill { position: fixed; left: -20%; right: -20%; border-radius: 50% 50% 0 0; }
+.far { top: 42%; bottom: 0; background: var(--far); }
+.near { top: 55%; bottom: 0; background: var(--near); border-radius: 60% 40% 0 0; }
+.top { position: fixed; top: max(12px, env(safe-area-inset-top)); left: 64px; right: 16px; text-align: left; }
+.top h1 { margin: 0; font-size: 20px; letter-spacing: .02em; color: var(--ink); }
+.top p { margin: 2px 0 0; font-size: 13px; opacity: .8; }
+#field { position: fixed; inset: 48% 0 64px 0; }
+.sheep { position: absolute; width: 76px; margin-left: -38px; padding: 0; border: 0; background: none; cursor: pointer; text-align: center; color: var(--ink); font: inherit; transition: left 2.6s ease-in-out, top 2.6s ease-in-out; }
+.sheep svg { display: block; width: 76px; height: 56px; overflow: visible; }
+.sheep .name { display: block; max-width: 96px; margin: 2px -10px 0; font-size: 11px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body[data-names="false"] .sheep .name { display: none; }
+.sheep[data-status="needs-you"] svg { animation: hop .7s ease-in-out infinite; }
+.sheep[data-status="needs-you"] .bang { display: block; }
+.sheep .bang, .sheep .zz { display: none; }
+.sheep[data-status="sleeping"] .body { transform: translateY(6px) scaleY(.86); transform-origin: 50% 100%; }
+.sheep[data-status="sleeping"] .legs { display: none; }
+.sheep[data-status="sleeping"] .eye { transform: scaleY(.15); transform-box: fill-box; transform-origin: center; }
+.sheep[data-status="sleeping"] .zz { display: block; animation: zz 2.4s ease-in-out infinite; }
+.sheep[data-status="working"] .legs { animation: trot .4s steps(2) infinite; }
+.sheep[data-status="grazing"] .head { transform: rotate(22deg); transform-origin: 20px 26px; }
+.sheep[data-unread="true"] .name { font-weight: 700; }
+.sheep[data-flip="true"] svg { transform: scaleX(-1); }
+.sheep[data-flip="true"][data-status="needs-you"] svg { animation-name: hop-flip; }
+@keyframes hop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-18px); } }
+@keyframes hop-flip { 0%, 100% { transform: scaleX(-1) translateY(0); } 50% { transform: scaleX(-1) translateY(-18px); } }
+@keyframes trot { 50% { transform: translateY(-2px); } }
+@keyframes zz { 0% { opacity: 0; transform: translate(0, 4px); } 50% { opacity: 1; } 100% { opacity: 0; transform: translate(8px, -10px); } }
+#empty { position: fixed; top: 62%; left: 0; right: 0; text-align: center; font-size: 15px; }
+#new { position: fixed; bottom: max(14px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); padding: 12px 22px; border: 0; border-radius: 24px; background: #fffbe8; color: #22361d; font: inherit; font-size: 15px; font-weight: 600; box-shadow: 0 4px 14px #0003; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .sheep, .cloud, .sheep svg, .legs, .zz { animation: none !important; transition: none !important; } }

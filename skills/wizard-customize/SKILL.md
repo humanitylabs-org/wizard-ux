@@ -31,8 +31,11 @@ the shell. Everything here survives a shell update, because none of it lives in 
 4. Look changes apply to the owner's **own skin** (Settings › Look › My skin). Layout preferences do
    not need one. If a look change finds none worn, the helper stops with that message; ask the owner to wear their own skin (any base is fine) and retry.
    Do not switch skins for them.
-5. Never approve a script. `skin.js` always starts off; only the owner's tap on **Turn on** in
-   Settings › Look runs it.
+5. Skins are look only (wizard-ux#1190): a `skin.js` in a skin folder never runs, and there is no script to
+   approve. Behaviour or a whole new screen is a **Look** (wizard-ux#3044, switch `wizard/looks`): a folder in
+   Files `Look/looks/<id>/` built to the shell's `LOOKS.md` (Look API `wizard.look/1`, sandboxed, permissions in
+   `look.json`). Copy a built-in one (Pasture, Office) to start. Never turn a Look on for the owner: his own tap on
+   **Turn on** in Settings › Look runs it on each device.
 6. Use the colour tokens below, never hard-coded colours on shell classes, so the change works on
    every base skin. Check it on two skins when you can (the owner's base and one other).
 
@@ -46,7 +49,7 @@ the shell. Everything here survives a shell update, because none of it lives in 
 | "Hide the Day view" / group chats by status | UI preference `chatLayout` (`day` = Ready/Yesterday/Past week, `status` = Working/Ready/Archive) | `change --pref chatLayout='"status"'` |
 | Ready order | UI preference `readyOrder` (`newest`, `oldest`, `priority`, `subject`) | `change --pref readyOrder='"priority"'` |
 | Auto-archive age | UI preference `archiveAfterDays` (0, 1, 3, 7, 14, 30) | `change --pref archiveAfterDays=14` |
-| Behaviour (hooks, extra controls) | Own skin `skin.js` with the skin hook API; off until the owner taps Turn on | `change --script FILE` |
+| A different whole screen ("make Wizard look like a farm") | A Look in Files `Look/looks/<id>/` (see the shell's `LOOKS.md`); the owner picks it in Settings › Look | not this helper |
 | Chat Spaces / folders | Not this skill | use `wizard-spaces` |
 | Pick a different built-in skin | Owner's tap in Settings › Look | tell the owner where it is |
 

@@ -629,6 +629,12 @@
       ],
       "note": "Launcher seed. Synthetic in-memory answer; nothing forwarded, nothing persisted."
     },
+    "/wizard/v1/looks": {
+      "status": "not-exercised",
+      "source": "web/core/looks.js",
+      "kind": "read",
+      "note": "Looks (wizard-ux#3044, switch wizard/looks, off by default): the owner's own Looks in Files Look/looks/. Read only while the switch is on; a box without the route answers 404 and only the built-in Looks show."
+    },
     "/wizard/v1/my-skin": {
       "status": "catalogued",
       "source": "web/core/my-skin.js",

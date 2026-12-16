@@ -39,6 +39,7 @@ export const NOT_RENDERED = {
   // skin-host.js's parts (wizard-ux issue 1665 split), same registrations.
   'core/skin-host-shellapi.js': 'part of core/skin-host.js: the options a tweak or desktop view adds for itself',
   'core/skin-host-tweaks.js': 'part of core/skin-host.js: the options a tweak or desktop view adds for itself',
+  'core/looks.js': 'the Looks grid shows only while the wizard/looks switch is on; documented with that switch',
 };
 
 const read = (root, p) => fs.readFileSync(path.join(root, p), 'utf8');

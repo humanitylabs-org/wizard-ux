@@ -115,6 +115,15 @@ http {
       add_header Service-Worker-Allowed /wizard-ux/ always;
       include /tmp/wizard-static.conf;
     }
+    # Looks (wizard-ux issue 3044): built-in Looks are served with the Look CSP (packaging/look-static.conf).
+    location ^~ /wizard-os-home/looks/ {
+      location ~ /\. { return 404; }
+      alias /usr/share/nginx/wizard-ux/looks/; include /etc/wizard-shell/look-static.conf;
+    }
+    location ^~ /wizard-ux/looks/ {
+      location ~ /\. { return 404; }
+      alias /usr/share/nginx/wizard-ux/looks/; include /etc/wizard-shell/look-static.conf;
+    }
     location /wizard-os-home/ {
       location ~ /\. { return 404; }
       alias /usr/share/nginx/wizard-ux/; include /tmp/wizard-static.conf;
