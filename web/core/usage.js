@@ -45,6 +45,36 @@
     }).filter(Boolean);
     return { fetchedAt: iso(j?.fetchedAt), providers, accountCounts };
   }
+  /* Issue 3006: Home's summary counts accounts, not saved sign-ins. A sign-in with no verified identity (no email) and
+     no reading is not a subscription of its own while the family has a usable reading or an identified account: Home
+     leaves it out of the count and the rows. With neither, the family gets one provider-level row and no count (never an
+     invented number). Identity is never inferred from names or labels; quotas are never merged. The details sheet
+     (html()) and the connection apps keep every sign-in. → { providers, counts: [{ id, name, count|null }] } */
+  function homeAccounts(s) {
+    const all = s?.providers || [], fams = new Map();
+    for (const c of s?.accountCounts || []) fams.set(c.id, { id: c.id, name: c.name, list: [] });
+    for (const p of all) { const k = p.provider || p.id, f = fams.get(k) || { id: k, name: p.providerName, list: [] }; f.list.push(p); fams.set(k, f); }
+    const useful = p => !p.signedOut && p.status !== 'unavailable' && p.limits.length > 0;
+    const keep = new Set(), stand = new Map(), counts = [];
+    for (const f of fams.values()) {
+      const real = f.list.filter(p => useful(p) || p.email);
+      if (!f.list.length) counts.push({ id: f.id, name: f.name, count: (s.accountCounts || []).find(x => x.id === f.id)?.count ?? 0 });
+      else if (real.length) { real.forEach(p => keep.add(p)); counts.push({ id: f.id, name: f.name, count: real.length }); }
+      else {
+        // One provider-level row stands in for every sign-in of the family; signed out only when all of them are.
+        const [first] = f.list;
+        stand.set(f.id, f.list.length === 1 ? first : { ...first, id: f.id, name: first.providerName, email: '', plan: '', status: 'unavailable', limits: [], paid: null, fetchedAt: null, error: '', signedOut: f.list.every(p => p.signedOut) });
+        counts.push({ id: f.id, name: f.name, count: null });
+      }
+    }
+    const providers = [];
+    for (const p of all) {
+      const k = p.provider || p.id;
+      if (keep.has(p)) providers.push(p);
+      else if (stand.has(k)) { providers.push(stand.get(k)); stand.delete(k); }
+    }
+    return { providers, counts };
+  }
   const tone = rem => (rem <= 10 ? 'alert' : rem <= 25 ? 'warning' : 'normal');
   const zone = () => (window.WizConfig?.timeZone?.() || undefined);
   const clock = ms => { try { return new Intl.DateTimeFormat('en-GB', { timeZone: zone(), hour: '2-digit', minute: '2-digit', hour12: false }).format(ms); } catch (e) { return ''; } };
@@ -118,7 +148,7 @@
         .finally(() => { U.loading = null; });
       return U.loading;
     },
-    normalize, tone, resetLine, rowLabel,
+    normalize, homeAccounts, tone, resetLine, rowLabel,
     html(now = Date.now()) {
       const s = U.snap;
       const head = `<h4>AI usage <button type="button" class="st-mini" data-usage-refresh aria-label="Refresh AI usage">${U.loading ? '…' : '↻'}</button></h4>`;

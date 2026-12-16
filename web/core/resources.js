@@ -37,17 +37,19 @@
     if(p?.status==='ok'&&(p.paid?.enabled===false||!p.paid)){if(m[id]){delete m[id];memo.put(m);}return null;}
     const k=m[id];if(k&&String(p.provider||p.id||'').split(':')[0]==='claude'&&!k.credits)return {enabled:true,credits:true,left:null,limit:null,pct:null,exp:k.exp??2,cur:k.cur||'USD',stale:true};return k&&(number(k.limit)>0||k.enabled===true&&k.limit==null)?{...k,stale:true}:null;}
   function extraCell(p,x) {const label=`${p.name} extra`,old=x.stale||staleAI(p),known=x.pct!=null,note=extraNote(x),money=x.credits&&x.left!=null?cash(x.left,x.exp,x.cur)+' left':null;return `<span class="rs-account rs-extra ${old?'rs-stale':''}" data-res-account="${esc(p.id)}:extra" title="Extra usage: ${esc(money|| (known?cash(x.left,x.exp,x.cur)+' left of '+cash(x.limit,x.exp,x.cur):'Enabled · '+note))}${old?' (last known reading)':''}"><span class="rs-account-line"><span>${esc(label)}</span><b class="${known&&x.pct>=85?'rs-warning':''}">${money?esc(money):known?x.pct+'%':'Enabled'}</b></span>${known?bar(x.pct,'server'):`<small>${esc(note)}</small>`}${old?'<small>Last known reading</small>':''}</span>`;}
-  // Every subscription remains visible; do not silently rank accounts out of Home.
+  // Every subscription remains visible; do not silently rank accounts out of Home. Saved sign-ins with no identity and
+  // no reading are not subscriptions (issue 3006: WosUsage.homeAccounts); the details sheet keeps them.
+  const homeAI=()=>window.WosUsage?.homeAccounts?window.WosUsage.homeAccounts(S.ai):{providers:S.ai?.providers||[],counts:S.ai?.accountCounts||[]};
   /* One column per provider: its heading, then each of its subscriptions underneath. */
-  function homeCells(providers) {
+  function homeCells() {
     const kind=p=>String(p.provider||p.id||'').split(':')[0];
-    const counts=S.ai?.accountCounts||[];
+    const {providers,counts}=homeAI();
     const ids=[...counts.map(c=>c.id),...providers.map(kind)].filter((v,i,a)=>v&&a.indexOf(v)===i);
     return ids.map(id=>{
       const c=counts.find(x=>x.id===id),mine=providers.filter(p=>kind(p)===id);
-      const name=c?.name||mine[0]?.providerName||id.charAt(0).toUpperCase()+id.slice(1),n=c?.count??mine.length;
+      const name=c?.name||mine[0]?.providerName||id.charAt(0).toUpperCase()+id.slice(1),n=c?c.count:mine.length;
       const rows=mine.map(p=>{const x=extraFor(p);return account(p)+(x?extraCell(p,x):'');}).join('');
-      return `<span class="rs-provider" data-provider-count="${esc(id)}"><span class="rs-provider-h">${esc(name)} <i>${n}</i></span>${rows}</span>`;
+      return `<span class="rs-provider" data-provider-count="${esc(id)}"><span class="rs-provider-h">${esc(name)}${n==null?'':` <i>${n}</i>`}</span>${rows}</span>`;
     }).join('');
   }
   // Devices (wizard-os spec/DEVICES.md): this box first, then every machine the Wizard was given access to,
@@ -127,7 +129,7 @@
     const list=[...healthChecks()].sort((a,b)=>HRANK[a.status]-HRANK[b.status]),n=h.counts||{},bad=(n.error||0)+(n.warn||0);
     const when=h.checkedAt?(h.stale?'Last check '+ago(h.checkedAt):'Checked '+ago(h.checkedAt)):'Never checked';
     return `<p class="rs-health-sum ${h.stale||(S.healthError&&!h.own)?'rs-warning':''}">${esc(`${list.length} check${list.length===1?'':'s'} · ${bad?`${bad} need${bad===1?'s':''} attention`:'all healthy'} · ${when}`)}${S.healthError&&!h.own?' · showing last reading':''}</p><ul class="rs-health ${h.stale?'rs-stale':''}">${list.map(c=>`<li class="rs-h-${esc(c.status)}" data-health="${esc(c.key)}"><div class="rs-health-line"><i class="rs-dot" title="${esc(HSTAT[c.status])}"></i><b>${esc(c.label)}</b><span>${esc(c.value||HSTAT[c.status])}</span></div>${c.detail?`<p>${esc(c.detail)}</p>`:''}${HABOUT[c.key]?`<small>${esc(HABOUT[c.key])}</small>`:''}${bhAct(c)}</li>`).join('')}</ul>`;}
-  function html() {if(ours())return homeBarsHtml();const j=S.server||{},ss=staleServer(),providers=S.ai?.providers||[],ts=providers.filter(p=>p.fetchedAt&&p.status!=='unavailable').map(p=>Date.parse(p.fetchedAt)).filter(Number.isFinite),at=ts.length?Math.min(...ts):0;return `<section class="rs-widget wz-home-widget" aria-label="Server and AI resources"><button class="rs-zone ${ss?'rs-stale':''}" data-res-open="server"><span class="rs-heading"><span>Server <i>· used</i> <em>›</em></span><small class="${ss?'rs-warning':''}">${esc(freshness(S.serverAt,S.serverError,ss))}</small></span><span class="rs-meters">${serverCells()}</span>${(()=>{const notes=[...(j.disk>=90?[`Disk ${j.disk}% full`]:[]),...deviceAlerts()];return notes.length?`<span class="rs-warning-note">${esc(notes.join(' · '))}</span>`:'';})()}</button>${healthAlert()}<button class="rs-zone" data-res-open="ai"><span class="rs-heading"><span>AI <i>· week used</i> <em>›</em></span><small>${esc(freshness(at||S.aiAt,S.aiError,!!S.aiError||providers.some(staleAI)))}</small></span><span class="rs-accounts">${providers.length||(S.ai?.accountCounts||[]).length?homeCells(providers):`<span class="rs-unavailable">${S.aiError?'AI usage unavailable':'Connecting to AI accounts…'}</span>`}</span></button>${reconnectRow()}</section>`;}
+  function html() {if(ours())return homeBarsHtml();const j=S.server||{},ss=staleServer(),providers=homeAI().providers,ts=providers.filter(p=>p.fetchedAt&&p.status!=='unavailable').map(p=>Date.parse(p.fetchedAt)).filter(Number.isFinite),at=ts.length?Math.min(...ts):0;return `<section class="rs-widget wz-home-widget" aria-label="Server and AI resources"><button class="rs-zone ${ss?'rs-stale':''}" data-res-open="server"><span class="rs-heading"><span>Server <i>· used</i> <em>›</em></span><small class="${ss?'rs-warning':''}">${esc(freshness(S.serverAt,S.serverError,ss))}</small></span><span class="rs-meters">${serverCells()}</span>${(()=>{const notes=[...(j.disk>=90?[`Disk ${j.disk}% full`]:[]),...deviceAlerts()];return notes.length?`<span class="rs-warning-note">${esc(notes.join(' · '))}</span>`:'';})()}</button>${healthAlert()}<button class="rs-zone" data-res-open="ai"><span class="rs-heading"><span>AI <i>· week used</i> <em>›</em></span><small>${esc(freshness(at||S.aiAt,S.aiError,!!S.aiError||providers.some(staleAI)))}</small></span><span class="rs-accounts">${providers.length||(S.ai?.accountCounts||[]).length?homeCells():`<span class="rs-unavailable">${S.aiError?'AI usage unavailable':'Connecting to AI accounts…'}</span>`}</span></button>${reconnectRow()}</section>`;}
   /* Issue 1487: a signed-out subscription gets a Reconnect button beside the AI zone (a button can't sit inside it). */
   function reconnectRow(){const U=window.WosUsage,out=S.ai&&U?.signedOutApps?U.signedOutApps():[];return out.length?`<span class="rs-reconnect">${out.map(U.reconnectBtn).join('')}</span>`:'';}
   /* Miguel's skins (Dark, Light, Landscapes): Home shows one quiet row of ring dials per zone, every dial in the same
@@ -154,7 +156,7 @@
     /* Every dial is a fuel gauge of what is LEFT (Miguel, 23 Oct): free CPU / memory / disk, weekly quota remaining. Low = trouble. */
     const left=v=>v==null?null:Math.max(0,Math.min(100,100-v));
     const out=[['CPU',j.cpu],['Memory',j.memory],['Disk',j.disk]].map(([k,v])=>({k,label:k,v:left(v),fuel:true,attrs:'data-res-open="server"',row:'s',off:!S.server&&!!S.serverError}));
-    if(S.ai){const providers=S.ai.providers||[],per={},seen={};for(const p of providers)per[kind(p)]=(per[kind(p)]||0)+1;
+    if(S.ai){const providers=homeAI().providers,per={},seen={};for(const p of providers)per[kind(p)]=(per[kind(p)]||0)+1;
       const ai=providers.flatMap(p=>{const id=kind(p),n=per[id]>1?(seen[id]=(seen[id]||0)+1):0;
         const full=p.providerName||(p.name&&!p.email?p.name:'')||id.charAt(0).toUpperCase()+id.slice(1),label=(full==='ChatGPT'?'GPT':full)+(n?' '+n:'');
         const q=weekly(p),bad=p.status==='unavailable',v=bad||q?.remainingPercent==null?null:Math.max(0,Math.min(100,Math.round(q.remainingPercent)));
