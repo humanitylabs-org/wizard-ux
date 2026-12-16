@@ -101,6 +101,10 @@ const server=http.createServer((req,res)=>{
       // The selection stayed still past the drag (the finger lifted): a handle drag past the word later is the owner's.
       await page.waitForTimeout(3300);await dragStep(words[5].i,to.j);await tick(300);
       check((await sel())===await page.evaluate(([a,b])=>__n('m1').data.slice(a,b),[words[5].i,to.j]),'a handle drag after the drag was still is left alone',await sel());}
+    // The drag passing back over the word itself: left as Chrome steps it while it moves, the whole word once it stops.
+    {const w=words[4];await reset();await touch('touchStart',w);await page.waitForTimeout(250);await chromeSelects(w);await page.waitForTimeout(650);await touch('touchCancel');await tick();
+      await dragStep(w.j,w.i+2);await tick(80);const moving=await sel();await extend(w.i+1);await tick(80);const moving2=await sel();await tick(400);
+      check(moving==='st'&&moving2==='est'&&(await sel())==='test','a drag passing back over the word is left alone while it moves and is the whole word once still',{moving,moving2,s:await sel()});}
     // A new touch ends it: a selection made after it is left alone.
     {const w=words[4];await reset();await touch('touchStart',w);await page.waitForTimeout(250);await chromeSelects(w);await page.waitForTimeout(650);await touch('touchCancel');await tick();
       const m2=await W('m2',2);await touch('touchStart',m2);await tick(80);await touch('touchEnd');await tick();

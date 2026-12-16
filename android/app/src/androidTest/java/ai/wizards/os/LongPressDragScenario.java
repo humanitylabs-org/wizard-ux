@@ -65,7 +65,7 @@ final class LongPressDragScenario {
                 for (String word : new String[] { "test", "it", "behaviour" }) {
                     for (String move : new String[] { "forward", "backward", "wobble-forward", "wobble-backward" }) {
                         String got = gesture(ins, a, word, move);
-                        boolean keeps = got.contains(word) && got.trim().length() > word.length();
+                        boolean keeps = java.util.Arrays.asList(got.split("[^A-Za-z]+")).contains(word);
                         String line = (withShell ? "shell" : "chrome-only") + " " + word + " " + move + ": \"" + got + "\"" + (keeps ? "" : "  <- pressed word dropped");
                         Log.i(TAG, line);
                         report.add(line);
@@ -74,7 +74,9 @@ final class LongPressDragScenario {
                 }
             }
         } finally {
-            ins.runOnMainSync(main::finish);
+            // Destroyed, not just left behind: a later scenario ends the page process on purpose (HungShellScenario), and a
+            // live WebView without a renderer-gone handler would take the app down with it.
+            ins.runOnMainSync(() -> { a.destroy(); main.finish(); });
         }
         assertTrue("a long-press drag dropped the pressed word:\n" + String.join("\n", failed) + "\nall:\n" + String.join("\n", report), failed.isEmpty());
     }

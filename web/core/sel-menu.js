@@ -552,8 +552,10 @@
     let set = null;
     if (e0 > 0 && (cmp(...S, ...WE) <= 0 || noWords(...WE, ...S))) set = [...WS, ...E]; // dragged on past it: from its start
     else if (s0 < 0 && (cmp(...E, ...WS) >= 0 || noWords(...E, ...WS))) set = [...WE, ...S]; // dragged back past it: from its end
-    else if (s0 >= 0 && e0 <= 0) set = [...WS, ...WE]; // a part of the word: the whole word
     if (set) s.setBaseAndExtent(...set);
+    // A part of the word: the drag is passing back over it, and Chrome steps on from where it is, so it is left alone
+    // while it moves; still there once the finger stopped (or lifted on it), it becomes the whole word.
+    else if (s0 >= 0 && e0 <= 0) { const snap = selSnap(); clearTimeout(k.part); k.part = setTimeout(() => { if (keep === k && selSnap() === snap) try { s.setBaseAndExtent(...WS, ...WE); } catch (e) {} }, 300); }
   }
   function lpEnd(show) {
     const g = lp; lp = null; if (!g) return;
