@@ -440,6 +440,10 @@
     "wizard/devices-setup-steps": {
       "help": "Not set up: Tailscale, app, pair.",
       "where": "Settings › Try new features › Phone steps in Devices"
+    },
+    "wizard/reply-card-inline": {
+      "help": "Desktop: in the reply.",
+      "where": "Settings › Try new features › Link card inside the reply"
     }
   },
   "screenOrder": [

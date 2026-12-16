@@ -351,6 +351,8 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
       // repaint leaves them, instead of removing them for the next step to put back (wizard-ux issue 2331).
       // A back swipe in the Android app's document-scrolled chat moves each of the thread's pieces (core/thread-swipe-back.js,
       // wizard-ux issue 2522): a repaint while the finger rests keeps them where the finger put them.
+      // the reply's link card (core/bound-view.js, wizard-ux issue 3036) is put in after painting: a repaint leaves it
+      stay: n => n.classList.contains('wos-link-peek'),
       own: (n, a) => (a === 'style' && (n.classList.contains('ch-thread') || (!!n.style?.translate && !!n.parentElement?.classList.contains('ch-thread')))) || ((a === 'style' || a === 'data-sig') && n.matches('[data-chjump], [data-chlatest]')),
     });
     if (!morphed) {
