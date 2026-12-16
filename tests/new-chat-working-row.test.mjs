@@ -63,3 +63,29 @@ test('main and routed threads (host-profile, container, restricted) paint the sa
     assert.deepEqual(row(thread({ pend: [{ ...sending, agent }], isNew: true })), ['Working · 1s'], agent || 'main');
   }
 });
+// wizard-ux issue 3034: a ~4-minute orb voice note in a new chat read "No new output for 4m 22s · may be stuck" while
+// still Sending…: the row counted from createdAt, which for an orb take is when recording began.
+test('a long orb recording: no clock while it is on its way, then the clock counts from the send', () => {
+  const sentAt = 2e12, rec = { id: 'orb', text: '', audio: {}, source: 'orb', createdAt: sentAt - 5 * 60e3 };
+  const at = (pend, now, extra = {}) => {
+    const ctx = vm.createContext({ window: {}, Date, Math, Number, approvalHtml: () => '', STI: { held: '' }, pendingHtml: () => '' });
+    vm.runInContext(work, ctx); const WK = ctx.window.WosWork;
+    ctx.PW = { workHtml: (c, tn, live, helperStatus) => WK.html(tn, { live, helperStatus, md: String, esc: String, clip: t => t, key: 'k', now, clock: { lastOutput: undefined, chars: 0 } }) };
+    Object.assign(ctx, { c: { media: [] }, pend, s: null, working: false, held: false, isNew: true, shown: [], tapWait: '', ...extra });
+    vm.runInContext(fn, ctx);
+    return row(vm.runInContext(`${flag}; '' ${tail}`, ctx));
+  };
+  for (const state of ['preparing', 'queued', 'sending']) {
+    const r = at([{ ...rec, state }], sentAt);
+    assert.deepEqual(r, ['Sending voice note'], state);
+    assert.doesNotMatch(r.join(), /Working|stuck|\d+s/, state);
+  }
+  assert.deepEqual(at([{ ...rec, audio: null, audioType: 'audio/webm', state: 'sending' }], sentAt), ['Sending voice note'], 'restored from storage');
+  // Accepted by the box: the clock starts at the send; answered within a minute it never says "may be stuck".
+  for (const s of [1e3, 59e3]) {
+    const r = at([{ ...rec, state: 'sent', sentAt }], sentAt + s, { s: { status: 'running' }, working: true, isNew: false });
+    assert.deepEqual(r, [`Working… ${s / 1e3}s`]);
+  }
+  // A typed message on its way still counts from the tap (issue 2150), voice note or not beside it.
+  assert.deepEqual(at([{ ...sending, createdAt: sentAt - 2e3 }, { ...rec, state: 'sending' }], sentAt), ['Working… 2s']);
+});

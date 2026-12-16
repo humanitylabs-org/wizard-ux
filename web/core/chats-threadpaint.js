@@ -15,8 +15,14 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
   // The live work row for sends the transcript doesn't show yet: WosWork's own row (dots, Working, the timer from the send).
   // A send counts from the tap until the box lists its run (sent, no row yet); never a failed or held one.
   const PEND_ON = ['preparing', 'queued', 'sending', 'sent'];
+  // Issue 3034: the clock counts from when the box took the send (sentAt), never from createdAt, which for an orb take
+  // is when recording began. A voice note still uploading or being transcribed has no agent turn yet: no clock.
+  const voiceOnWay = p => !!(p.audio || p.audioFile || p.audioType) && p.state !== 'sent';
   function pendWorkHtml(c, pend, s) {
-    const live = pend.filter(p => PEND_ON.includes(p.state)), at = Math.min(...(live.length ? live : pend).map(p => Number(p.createdAt) || Date.now()));
+    const live = pend.filter(p => PEND_ON.includes(p.state)), sent = live.filter(p => p.state === 'sent');
+    const from = sent.length ? sent : (live.length ? live : pend).filter(p => !voiceOnWay(p));
+    if (!from.length) return `<details class="steps live"><summary><i class="dots"><b></b><b></b><b></b></i> ${c.stopping ? 'Stopping…' : 'Sending voice note'}</summary></details>`;
+    const at = Math.min(...from.map(p => Number(p.state === 'sent' && p.sentAt) || Number(p.createdAt) || Date.now()));
     const wk = PW?.workHtml?.(c, { u: { at }, notes: [], steps: 0, work: [], media: [] }, true, s?.helperStatus);
     return wk != null && wk !== '' ? wk : `<details class="steps live"><summary><i class="dots"><b></b><b></b><b></b></i> ${c.stopping ? 'Stopping…' : 'Working'}</summary></details>`;
   }
