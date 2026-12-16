@@ -50,7 +50,7 @@ Every screen, Settings page and feature switch of the Wizard interface (the phon
 
 ## Settings
 
-Open Settings: desktop, the cog at the bottom left under the chats list (Desks view: the top-bar gear, ⌥,); phone, the gear at the top right of Home, or hold the orb and say 'settings'. Settings is a list of pages; empty pages hide. Phone and desktop show the same pages.
+Open Settings: desktop, the cog at the bottom left under the chats list (Desks view: the top-bar gear, ⌥,); phone, the gear at the top right of Home, or hold the orb and say 'settings'. Phone and desktop show the same pages; empty ones hide.
 Search settings: the box at the top of the Settings list. Typing keeps only the pages that mention the words and marks them on the open page, scrolled to the first; Esc clears it, Enter opens the first page.
 
 ### System › Your network
@@ -147,7 +147,7 @@ Schedules: jobs the agent runs on a timer (e.g. a daily summary), with their nex
 
 ### About & updates
 About & updates: update WizardOS (Automatic, Ask me or Off), the release channel (For everyone or For testers), versions, connection status, and Gestures & help.
-- WizardOS (server): version and status, and Check for updates. Updates: Automatic at night when quiet; Ask me asks; Off never checks. Channel: For everyone (tested 3 days) or For testers (every release). A ready update shows Install. Wizard for Mac: version, Check for updates, Update and restart.
+- WizardOS (server): version and status, and Check for updates. Updates: Automatic (quiet nights), Ask me, or Off. Channel: For everyone (tested 3 days) or For testers (every release). A ready update shows Install. Wizard for Mac: version, Check for updates, Update and restart.
   - Apps: every installed app with its version and the newest, Update now, Retry, Hold, and Automatic / Ask me for app updates (Automatic checks and updates apps every hour)
   - WizardOS (server) {version}: the installed server version
   - Automatic: installs 1–5 a.m. your time, when Wizard is quiet
@@ -179,6 +179,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 
 - **Answers to your questions in Inbox**: Once, with the verdict.
 - **Ignored offers stop asking**: Ignored offers lapse.
+- **Lighter desktop Chats**: Desktop Chats look.
 - **Links open in apps**: X posts in Social.
 - **Looks**: Whole-window Looks.
 - **Notifications like a Mac**: Mac-style cards.
