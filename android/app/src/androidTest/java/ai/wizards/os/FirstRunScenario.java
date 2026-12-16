@@ -61,10 +61,9 @@ final class FirstRunScenario {
             assertTrue("the welcome leaves when the form opens", device.wait(Until.gone(By.text("Welcome to Wizard")), 5000));
             assertTrue("keyboard up on the address form", waitKeyboard(device, true));
             shot(device, c, "address");
+            QaAnr.clearOthers(device, c.getPackageName()); // Back must reach WizardOS, not another app's dialog
             device.pressBack();
-            // Back closes the keyboard first, then the form. A Back the keyboard's own Back handler swallowed (seen on
-            // CI emulators, issue 3021) is pressed again; Back on the welcome stays there, so an extra one is harmless.
-            for (int i = 0; i < 3 && device.wait(Until.findObject(By.text("Welcome to Wizard")), 4000) == null; i++) device.pressBack();
+            if (device.hasObject(By.text("Enter your Wizard's address")) && !device.hasObject(By.text("Welcome to Wizard"))) device.pressBack();
             visible(device, "Welcome to Wizard", 15000);
 
             // 4. Get Wizard on your Mac; kept across rotation; Back; landscape buttons side by side.
@@ -146,6 +145,9 @@ final class FirstRunScenario {
             if (hit != null) return hit;
             UiObject2 wait = device.findObject(By.res("android:id/aerr_wait")); // CI's "isn't responding" over the app
             if (wait != null) wait.click();
+            // Another app's (the launcher's) dialog: it has the focus, so a Back pressed meanwhile never reached WizardOS.
+            if (QaAnr.clearOthers(device, InstrumentationRegistry.getInstrumentation().getTargetContext().getPackageName())
+                    && text.equals("Welcome to Wizard") && device.hasObject(By.text("Enter your Wizard's address"))) device.pressBack();
         }
         fail(text + " not visible; top=" + device.getCurrentPackageName());
         return null;
