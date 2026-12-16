@@ -269,8 +269,11 @@ test('badge and title bar: served by the one registered server; taps come back; 
   assert.equal(sh.B.tool(f.el, 'older'), true);
   assert.equal(sh.B.tool(f.el, 'date', 'b'), true);
   assert.equal(sh.B.tool(f.el, 'Not An Id'), false);
+  // wizard-messenger issue 828: a tab hold carries the held tab's rect (numbers only; anything else is left out).
+  assert.equal(sh.B.tool(f.el, '--tab-hold', 'unread', { x: 176, y: 712, width: 164, height: 36, extra: 'no' }), true);
+  assert.equal(sh.B.tool(f.el, '--tab-hold', 'unread', { x: 'a', y: 1, width: 2, height: 3 }), true);
   await tick();
-  assert.deepEqual(taps, [{ id: 'older' }, { id: 'date', value: 'b' }]);
+  assert.deepEqual(taps, [{ id: 'older' }, { id: 'date', value: 'b' }, { id: '--tab-hold', value: 'unread', rect: { x: 176, y: 712, width: 164, height: 36 } }, { id: '--tab-hold', value: 'unread' }]);
   // A reload: the shell clears that window's tools (reset) and the app sends its last badge and title bar again.
   calls.length = 0; resets.length = 0;
   f.load();

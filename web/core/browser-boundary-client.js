@@ -331,7 +331,7 @@
     }
     if (d.op === 'tool') {
       if (typeof d.tool !== 'string' || d.tool.length > 32 || (d.value !== undefined && typeof d.value !== 'string')) return;
-      try { onTool?.({ id: d.tool, value: d.value }); } catch (_) {}
+      try { onTool?.({ id: d.tool, value: d.value, ...(d.rect && typeof d.rect === 'object' ? { rect: d.rect } : {}) }); } catch (_) {}
       return;
     }
     if (d.op === 'notice') {

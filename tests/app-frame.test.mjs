@@ -117,6 +117,20 @@ test('(phone): a hold on a hold tab goes back as --tab-hold, never as a tap', as
   // An app can never use the reserved tool id as its own.
   assert.throws(() => f.service.titlebar.set([{ id: '--tab-hold', kind: 'button', icon: 'search', label: 'x' }]));
 });
+// wizard-messenger issue 828: the hold also says where the held pill is, in the app frame's own CSS pixels, so the app
+// opens its menu right above it (the pill floats over the frame; the app can't measure it). A tap carries no rect.
+test('(phone): a hold on a hold tab carries the held pill\'s rect in the frame\'s pixels', () => {
+  const f = fixture(); f.service.tabs.set([{ id: 'all', label: 'All', on: true }, { id: 'unread', label: 'Unread', count: 2, hold: true }]);
+  const bar = f.win.children.find(c => c.className === 'ch-pdock wapp-tabs').firstChild, unread = bar.children[1];
+  unread.getBoundingClientRect = () => ({ left: 176.04, top: 760, width: 164, height: 36 });
+  f.frame.getBoundingClientRect = () => ({ left: 0, top: 48 }); f.frame.clientLeft = 0; f.frame.clientTop = 0;
+  const ev = { stopPropagation() {}, preventDefault() {}, target: { closest: () => unread } };
+  for (const fn of bar.listeners.contextmenu) fn(ev);
+  const last = () => JSON.parse(JSON.stringify(f.posted.at(-1)));
+  assert.deepEqual(last(), { type: 'wizard:app:tool', version: 1, id: '--tab-hold', value: 'unread', rect: { x: 176, y: 712, width: 164, height: 36 } });
+  for (const fn of bar.listeners.click) fn(ev);
+  assert.deepEqual(last(), { type: 'wizard:app:tool', version: 1, id: '--tab', value: 'unread' });
+});
 test('tabs stay the app\'s own on the desktop', () => {
   const f = fixture({ shell: 'desktop' }); assert.equal(f.service.tabs.set(TABS), false); assert.equal(f.win.children.some(c => c.className === 'ch-pdock wapp-tabs'), false);
 });
