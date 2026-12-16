@@ -79,19 +79,20 @@ final class HungShellScenario {
             c.startActivity(new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
             assertTrue("the shell is asked for", box.waitFor("GET /wizard-os-home/ ", 20000));
             UiObject2 safe = null;
-            boolean cantReach = false;
-            while (safe == null && SystemClock.uptimeMillis() - t0 < LIMIT_MS + 10_000) {
+            boolean cantReach = false, safeShown = false;
+            while (!safeShown && SystemClock.uptimeMillis() - t0 < LIMIT_MS + 10_000) {
                 if (device.findObject(By.textStartsWith("Can't reach your Wizard")) != null
                         || device.findObject(By.text("You're offline")) != null
                         || device.findObject(By.textStartsWith("Can’t reach your Wizard")) != null
                         || device.findObject(By.textContains("isn’t answering")) != null) cantReach = true;
                 safe = device.wait(Until.findObject(By.text("Safe shell")), 500);
+                safeShown = safe != null || pageShows("Safe shell") != null;
                 UiObject2 wait = device.findObject(By.res("android:id/aerr_wait"));
                 if (wait != null) wait.click();
             }
             long took = SystemClock.uptimeMillis() - t0;
             Log.i(TAG, "safe shell on screen after " + took + " ms; the box saw " + box.seen);
-            if (safe == null) {
+            if (!safeShown) {
                 ByteArrayOutputStream tree = new ByteArrayOutputStream();
                 device.dumpWindowHierarchy(tree);
                 String t = tree.toString("UTF-8").replaceAll("\\s+", " ");
@@ -116,16 +117,16 @@ final class HungShellScenario {
             StartGuard.forgetProcessForQa();
             c.getSharedPreferences("start-guard", Context.MODE_PRIVATE).edit().clear().commit();
             c.startActivity(new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
-            UiObject2 tapShell = null;
+            android.graphics.Rect at = null;
             long p0 = SystemClock.uptimeMillis();
-            while (tapShell == null && SystemClock.uptimeMillis() - p0 < 30_000) {
-                tapShell = device.wait(Until.findObject(By.text("Tap shell")), 500);
+            while (at == null && SystemClock.uptimeMillis() - p0 < 30_000) {
+                UiObject2 tapShell = device.wait(Until.findObject(By.text("Tap shell")), 500);
+                at = tapShell != null ? tapShell.getVisibleBounds() : pageShows("Tap shell");
                 UiObject2 wait = device.findObject(By.res("android:id/aerr_wait"));
                 if (wait != null) wait.click();
             }
-            assertNotNull("the tap shell paints; the box saw " + box.seen, tapShell);
+            assertNotNull("the tap shell paints; the box saw " + box.seen, at);
             assertTrue("the tap shell runs its script", box.waitFor("GET /wizard-os-home/ran", 10_000));
-            android.graphics.Rect at = tapShell.getVisibleBounds();
             long f0 = SystemClock.uptimeMillis();
             device.click(at.centerX(), at.centerY());   // the tap that freezes the page
             boolean tapCantReach = false, rebuilt = false;
@@ -146,7 +147,8 @@ final class HungShellScenario {
             Log.i(TAG, "page frozen by a tap was reloaded after " + frozeFor + " ms; the box saw " + box.seen);
             assertTrue("the page frozen by a tap is ended and the shell loaded again; the box saw " + box.seen, rebuilt);
             assertTrue("the shell paints again", device.wait(Until.hasObject(By.text("Tap shell")), 20_000)
-                    || device.wait(Until.hasObject(By.text("Safe shell")), 1_000));
+                    || device.wait(Until.hasObject(By.text("Safe shell")), 1_000)
+                    || pageShows("Tap shell") != null || pageShows("Safe shell") != null);
             screen(device, c, "after-tap-freeze");
             assertFalse("the box answers: never the can't-reach screen after a tap freeze", tapCantReach);
             assertTrue("recovered within " + TAP_LIMIT_MS + " ms of the tap (took " + frozeFor + ")", frozeFor <= TAP_LIMIT_MS);
@@ -159,6 +161,35 @@ final class HungShellScenario {
             StartGuard.forgetProcessForQa();
             device.pressHome();
         }
+    }
+
+    /**
+     * Where the main window shows its page when that page has {@code text}, or null. Android 16's WebView sometimes
+     * leaves its accessibility tree empty after the page process was replaced (UiAutomator then sees a WebView with no
+     * text while the page is on screen), so this asks the page itself, in the resumed main window, on screen.
+     */
+    private static android.graphics.Rect pageShows(String text) throws InterruptedException {
+        android.graphics.Rect[] at = { null };
+        android.webkit.WebView[] web = { null };
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            for (android.app.Activity a : androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                    .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED)) {
+                if (!(a instanceof MainActivity) || a instanceof AppSessionActivity) continue;
+                android.webkit.WebView w = ((MainActivity) a).webForQa();
+                if (w == null || !w.isShown()) continue;
+                android.graphics.Rect r = new android.graphics.Rect();
+                if (w.getGlobalVisibleRect(r)) { web[0] = w; at[0] = r; }
+            }
+        });
+        if (web[0] == null) return null;
+        String[] out = { null };
+        java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            try { web[0].evaluateJavascript("document.body ? document.body.innerText : ''", v -> { out[0] = v; done.countDown(); }); }
+            catch (RuntimeException gone) { done.countDown(); }
+        });
+        done.await(1, java.util.concurrent.TimeUnit.SECONDS);
+        return out[0] != null && out[0].contains(text) ? at[0] : null;
     }
 
     private static void shell(String cmd) {
