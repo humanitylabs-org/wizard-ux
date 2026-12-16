@@ -36,7 +36,7 @@ import static org.junit.Assert.*;
 final class LongPressDragScenario {
     private LongPressDragScenario() { }
     private static final String TAG = "LongPressDrag";
-    private static String lastLog = "";
+    private static String lastLog = "", dragLog = "";
     private static final String TEXT = "So it is a test of selection behaviour today and the pressed word stays in what gets selected";
     private static final List<String> TEXT_WORDS = java.util.Arrays.asList(TEXT.split(" "));
     private static final java.util.Map<String, Boolean> chromeReach = new java.util.HashMap<>();
@@ -83,16 +83,16 @@ final class LongPressDragScenario {
                 }
                 // The owner then drags the start handle one word on, off the pressed word, soon after lifting: that is
                 // the owner's choice and must stay (Chrome alone shows where the handle lands).
-                for (int after : new int[] { 400, 1200 }) {
-                    String got = handleDrag(ins, a, "selection", after);
-                    boolean dropped = !java.util.Arrays.asList(got.trim().split("[^A-Za-z]+")).contains("selection");
-                    String key = "handle " + after;
+                for (String word : new String[] { "selection", "behaviour" }) for (int after : new int[] { 400, 1200 }) {
+                    String got = handleDrag(ins, a, word, after);
+                    boolean dropped = !java.util.Arrays.asList(got.trim().split("[^A-Za-z]+")).contains(word);
+                    String key = "handle " + word + " " + after;
                     if (!withShell) chromeReach.put(key, dropped);
                     boolean ok = !withShell || dropped || !Boolean.TRUE.equals(chromeReach.get(key));
-                    String line = (withShell ? "shell" : "chrome-only") + " start handle off 'selection' " + after + " ms after lift: \"" + got + "\"" + (ok ? "" : "  <- the handle was snapped back onto the pressed word");
-                    Log.i(TAG, line + "  " + lastLog);
+                    String line = (withShell ? "shell" : "chrome-only") + " start handle off '" + word + "' " + after + " ms after lift: \"" + got + "\"" + (ok ? "" : "  <- the handle was snapped back onto the pressed word");
+                    Log.i(TAG, line + "  before: " + dragLog + "  handle: " + lastLog);
                     report.add(line);
-                    if (!ok) failed.add(line + "\n    " + lastLog);
+                    if (!ok) failed.add(line + "\n    before: " + dragLog + "\n    handle: " + lastLog);
                 }
             }
         } finally {
@@ -154,7 +154,7 @@ final class LongPressDragScenario {
 
     /** Long-press the word, drag forward and lift; after a pause drag the start handle to the next word; returns the selection. */
     private static String handleDrag(Instrumentation ins, WebView a, String word, int after) throws Exception {
-        gesture(ins, a, word, "forward");
+        dragLog = "\"" + gesture(ins, a, word, "forward") + "\" " + lastLog;
         SystemClock.sleep(Math.max(0, after - 700)); // gesture() already waited 700 ms after the lift
         String j = eval(a, "(()=>{const s=getSelection();if(!s.rangeCount)return '';const r=s.getRangeAt(0).cloneRange();r.collapse(true);"
                 + "const q=r.getClientRects()[0]||r.getBoundingClientRect(),n=document.getElementById('t').firstChild,ws=[...n.data.matchAll(/[A-Za-z]+/g)];"

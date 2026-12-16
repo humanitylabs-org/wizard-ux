@@ -528,7 +528,7 @@
    * is the owner's choice, so it ends the mending (on a mended selection Chrome re-sets its own base, so there the
    * handle also has to be the moving end, base at the far end). Also ends at the next touch, when the selection goes,
    * or once the selection has been still for KEEP_MS. A mouse never starts it, nor a quick selection (a double tap). */
-  const KEEP_MS = 3000, PRESS_MS = 3000, PRESS_MIN = 200, KEEP_STILL = 120; // KEEP_STILL under settle()'s 160 ms: the menu shows on the mended words
+  const KEEP_MS = 3000, PRESS_MS = 3000, PRESS_MIN = 200, KEEP_STILL = 450; // longer than Chrome's steps between words in a drag: a change mid-drag stops it following the finger
   let press = null, keep = null; // press: this touch's point; keep: { r: the pressed word's range, t: its last change, last, mended }
   const ptAt = (n, o) => { const x = document.createRange(); x.setStart(n, o); return x; };
   const cmp = (n1, o1, n2, o2) => -ptAt(n1, o1).comparePoint(n2, o2); // -1 before, 0 same, 1 after
