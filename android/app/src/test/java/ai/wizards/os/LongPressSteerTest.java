@@ -8,73 +8,93 @@ import org.junit.Test;
 public class LongPressSteerTest {
     private static final float SLOP = 20f; // px
     private static final long LP = 400;
+    private static final float STEP = LongPressSteer.LINE_AT * SLOP;
 
     private static LongPressSteer pressed() {
         LongPressSteer s = new LongPressSteer(SLOP, LP);
         s.down(500, 300, 1000);
-        assertEquals(LongPressSteer.PASS, s.move(502, 300, 1100, 1, false)); // before the long-press: as is
+        assertEquals(LongPressSteer.PASS, s.move(502, 300, 1100, 1, false, false)); // before the long-press: as is
+        assertEquals(LongPressSteer.HOLD, s.move(500, 300, 1500, 1, true, true));
         return s;
     }
 
-    @Test public void aWobbleTheOtherWayIsHeldBackAndChromeIsShownTheRealDirection() {
-        LongPressSteer s = pressed();
-        assertEquals(LongPressSteer.HOLD, s.move(500, 300, 1500, 1, true));
-        assertEquals(LongPressSteer.HOLD, s.move(470, 296, 1520, 1, true)); // rolls 30 px left first
-        assertEquals(LongPressSteer.HOLD, s.move(540, 298, 1600, 1, true));
-        assertEquals(LongPressSteer.STEER, s.move(570, 296, 1620, 1, true)); // then clearly right
-        float[] p = s.points();
-        assertArrayEquals(new float[] { 500, 300, 500 + LongPressSteer.LINE_AT * SLOP, 300 }, p, 0.01f); // anchor on the word, then straight right
-        assertEquals(LongPressSteer.PASS, s.move(600, 296, 1640, 1, true)); // the rest of the drag as is
+    /** Chrome's drag position for a finger at (x, y): shifted finger + (moved end - steering move), as Chrome's offset. */
+    private static float[] dragged(LongPressSteer s, float x, float y) {
+        float[] p = s.points(), d = s.shift();
+        return new float[] { x + d[0] - p[2], y + d[1] - p[3] };
     }
 
-    @Test public void backwardWithAnUpwardDriftIsSteeredStraightLeft() {
+    @Test public void aWobbleTheOtherWayIsHeldBackAndChromeIsToldForwardByAStraightDownMove() {
         LongPressSteer s = pressed();
-        s.move(500, 300, 1500, 1, true);
-        assertEquals(LongPressSteer.STEER, s.move(442, 283, 1600, 1, true));
-        float[] p = s.points();
-        assertEquals(500 - LongPressSteer.LINE_AT * SLOP, p[2], 0.01f);
-        assertEquals(300, p[3], 0.01f); // no up/down component: Chrome moves the start, not by the drift
-        assertTrue(p[2] < p[0] - SLOP);
+        assertEquals(LongPressSteer.HOLD, s.move(470, 296, 1520, 1, true, true)); // rolls 30 px left first
+        assertEquals(LongPressSteer.HOLD, s.move(540, 298, 1600, 1, true, true));
+        assertEquals(LongPressSteer.STEER, s.move(570, 298, 1620, 1, true, true)); // then clearly right
+        assertArrayEquals(new float[] { 500, 300, 500, 300 + STEP }, s.points(), 0.01f);
+        // The moved end then follows the finger as Chrome's own straight drag would (first move just past its slop).
+        assertArrayEquals(new float[] { 600 - (500 + STEP), 298 - 300 }, dragged(s, 600, 298), 0.01f);
+        assertEquals(LongPressSteer.PASS, s.move(600, 298, 1640, 1, true, true)); // the rest of the drag is handed on
     }
 
-    @Test public void downToTheNextLineIsSteeredStraightDownEvenWhenGoingLeft() {
+    @Test public void backwardWithAnUpwardDriftIsToldBackwardByAStraightUpMove() {
         LongPressSteer s = pressed();
-        s.move(500, 300, 1500, 1, true);
-        assertEquals(LongPressSteer.STEER, s.move(450, 335, 1600, 1, true));
-        float[] p = s.points();
-        assertEquals(500, p[2], 0.01f);
-        assertEquals(300 + LongPressSteer.LINE_AT * SLOP, p[3], 0.01f);
+        assertEquals(LongPressSteer.STEER, s.move(438, 290, 1600, 1, true, true));
+        assertArrayEquals(new float[] { 500, 300, 500, 300 - STEP }, s.points(), 0.01f);
+        assertArrayEquals(new float[] { 400 - (500 - STEP), 290 - 300 }, dragged(s, 400, 290), 0.01f);
     }
 
-    @Test public void theSteeringMoveIsAlwaysPastChromesTapSlop() {
+    @Test public void downLeftToTheNextLineWaitsForTheLineChangeAndGoesForward() {
         LongPressSteer s = pressed();
-        s.move(500, 300, 1500, 1, true);
-        assertEquals(LongPressSteer.STEER, s.move(520, 240, 1600, 1, true)); // up, a little right
-        float[] p = s.points();
-        assertEquals(500, p[2], 0.01f);
-        assertEquals(300 - LongPressSteer.LINE_AT * SLOP, p[3], 0.01f);
+        assertEquals(LongPressSteer.HOLD, s.move(440, 310, 1600, 1, true, true)); // left and a little down: unclear
+        assertEquals(LongPressSteer.HOLD, s.move(380, 322, 1620, 1, true, true));
+        assertEquals(LongPressSteer.STEER, s.move(340, 331, 1640, 1, true, true)); // left the line: forward
+        assertArrayEquals(new float[] { 500, 300, 500, 300 + STEP }, s.points(), 0.01f);
+        assertArrayEquals(new float[] { 0, 0 }, s.shift(), 0.01f); // straight down is what Chrome's own drag would do
+    }
+
+    @Test public void anUpRightDriftThatStaysOnTheLineIsForwardOnceItRunsOn() {
+        LongPressSteer s = pressed();
+        assertEquals(LongPressSteer.HOLD, s.move(560, 285, 1600, 1, true, true)); // right, a little up: unclear
+        assertEquals(LongPressSteer.STEER, s.move(700, 290, 1640, 1, true, true)); // runs on along the line
+        assertArrayEquals(new float[] { 500, 300, 500, 300 + STEP }, s.points(), 0.01f);
+    }
+
+    @Test public void aShortDragLiftedWhileUnclearStillLands() {
+        LongPressSteer s = pressed();
+        assertEquals(LongPressSteer.HOLD, s.move(530, 296, 1600, 1, true, true));
+        assertEquals(LongPressSteer.STEER, s.lift(530, 296, true, true));
+        assertArrayEquals(new float[] { 500, 300, 500, 300 + STEP }, s.points(), 0.01f);
+        s = pressed();
+        assertEquals(LongPressSteer.PASS, s.lift(505, 300, true, true)); // lifted on the word: the word stays
+    }
+
+    @Test public void aSelectionThePageMadeIsSteeredAlongTheWayWithNoShift() {
+        LongPressSteer s = pressed();
+        assertEquals(LongPressSteer.STEER, s.move(430, 300, 1600, 1, true, false));
+        assertArrayEquals(new float[] { 500, 300, 500 - STEP, 300 }, s.points(), 0.01f);
+        assertArrayEquals(new float[] { 0, 0 }, s.shift(), 0.01f);
     }
 
     @Test public void aPressThatSelectedNothingIsLetGo() {
-        LongPressSteer s = pressed();
-        assertEquals(LongPressSteer.HOLD, s.move(500, 300, 1450, 1, false));
-        assertEquals(LongPressSteer.PASS, s.move(505, 300, 1450 + LongPressSteer.NO_SELECTION_MS, 1, false));
-        assertEquals(LongPressSteer.PASS, s.move(600, 300, 1900, 1, true));
+        LongPressSteer s = new LongPressSteer(SLOP, LP);
+        s.down(500, 300, 1000);
+        assertEquals(LongPressSteer.HOLD, s.move(500, 300, 1450, 1, false, false));
+        assertEquals(LongPressSteer.PASS, s.move(505, 300, 1450 + LongPressSteer.NO_SELECTION_MS, 1, false, false));
+        assertEquals(LongPressSteer.PASS, s.move(600, 300, 1900, 1, true, true));
+        assertArrayEquals(new float[] { 0, 0 }, s.shift(), 0.01f);
     }
 
     @Test public void tapsScrollsAndSecondFingersPassUntouched() {
         LongPressSteer s = new LongPressSteer(SLOP, LP);
         s.down(500, 300, 1000);
-        assertEquals(LongPressSteer.PASS, s.move(500, 340, 1100, 1, true)); // a scroll before the long-press
-        assertEquals(LongPressSteer.PASS, s.move(500, 300, 1600, 1, true)); // stays a scroll
+        assertEquals(LongPressSteer.PASS, s.move(500, 340, 1100, 1, true, true)); // a scroll before the long-press
+        assertEquals(LongPressSteer.PASS, s.move(500, 300, 1600, 1, true, true)); // stays a scroll
+        assertEquals(LongPressSteer.PASS, s.lift(600, 300, true, true));
         s = pressed();
-        s.move(500, 300, 1500, 1, true);
-        assertEquals(LongPressSteer.PASS, s.move(500, 300, 1520, 2, true)); // pinch
-        assertEquals(LongPressSteer.PASS, s.move(600, 300, 1540, 1, true));
+        assertEquals(LongPressSteer.PASS, s.move(500, 300, 1520, 2, true, true)); // pinch
+        assertEquals(LongPressSteer.PASS, s.move(600, 300, 1540, 1, true, true));
         s = pressed();
-        s.move(500, 300, 1500, 1, true);
-        s.end(); // lifted on the word: nothing to steer
+        s.end(); // lifted: nothing more to steer
         assertFalse(s.holding());
-        assertEquals(LongPressSteer.PASS, s.move(600, 300, 1540, 1, true));
+        assertEquals(LongPressSteer.PASS, s.move(600, 300, 1540, 1, true, true));
     }
 }

@@ -77,7 +77,7 @@ final class LongPressDragScenario {
                         if (!withShell) chromeReach.put(key, reach);
                         boolean keeps = ws.contains(word) && (!withShell || reach || !Boolean.TRUE.equals(chromeReach.get(key)));
                         String line = (withShell ? "fixed" : "chrome-only") + " " + word + " " + move + ": \"" + got + "\"" + (keeps ? "" : "  <- pressed word dropped or the drag stopped short");
-                        Log.i(TAG, line);
+                        Log.i(TAG, line + "  steered: " + SelectionWebView.lastSteer);
                         report.add(line);
                         if (withShell && !keeps) failed.add(line + "\n    " + lastLog);
                     }
@@ -123,6 +123,7 @@ final class LongPressDragScenario {
     /** Long-press the word, hold, drag three words on (or back) without lifting, lift; returns the selected text. */
     private static String gesture(Instrumentation ins, WebView a, String word, String move) throws Exception {
         eval(a, "getSelection().removeAllRanges();__log=[]");
+        SelectionWebView.lastSteer = "-";
         SystemClock.sleep(400);
         String j = eval(a, "(()=>{const n=document.getElementById('t').firstChild,ws=[...n.data.matchAll(/[A-Za-z]+/g)];"
                 + "const box=k=>{const m=ws[k],r=document.createRange();r.setStart(n,m.index);r.setEnd(n,m.index+m[0].length);const q=r.getBoundingClientRect();return [q.left+q.width/2,q.top+q.height/2,q.width];};"

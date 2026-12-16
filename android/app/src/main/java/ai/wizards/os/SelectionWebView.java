@@ -26,6 +26,8 @@ public class SelectionWebView extends WebView {
     private volatile long selAt, modeAt;
     /** Keeps the long-pressed word in a long-press drag (wizard-ux issue 3018); off only for the before/after test. */
     static volatile boolean steerLongPress = true;
+    /** The way the last long-press drag was steered (for the emulator test's log). */
+    static volatile String lastSteer = "";
     private final LongPressSteer steer;
 
     public SelectionWebView(Context c) {
@@ -60,33 +62,50 @@ public class SelectionWebView extends WebView {
     @Override
     public boolean dispatchTouchEvent(MotionEvent e) {
         if (!steerLongPress) return super.dispatchTouchEvent(e);
+        long down = e.getDownTime();
+        boolean chrome = modeAt >= down, selected = !downEditable && (chrome || selAt >= down);
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 steer.down(e.getX(), e.getY(), e.getEventTime());
-                break;
+                return super.dispatchTouchEvent(e);
             case MotionEvent.ACTION_MOVE: {
-                long down = e.getDownTime();
-                boolean selected = !downEditable && (selAt >= down || modeAt >= down);
-                int r = steer.move(e.getX(), e.getY(), e.getEventTime(), e.getPointerCount(), selected);
+                int r = steer.move(e.getX(), e.getY(), e.getEventTime(), e.getPointerCount(), selected, chrome);
                 if (r == LongPressSteer.HOLD) return true;
-                if (r == LongPressSteer.STEER) {
-                    float[] p = steer.points();
-                    moveTo(e, p[0], p[1], 2);
-                    moveTo(e, p[2], p[3], 1);
-                }
-                break;
+                if (r == LongPressSteer.STEER) steerFirst(e);
+                return shifted(e);
             }
             case MotionEvent.ACTION_POINTER_DOWN:
                 steer.off();
-                break;
+                return shifted(e);
             case MotionEvent.ACTION_UP:
-            case MotionEvent.ACTION_CANCEL:
-                steer.end();
-                break;
+            case MotionEvent.ACTION_CANCEL: {
+                if (e.getActionMasked() == MotionEvent.ACTION_UP && steer.lift(e.getX(), e.getY(), selected, chrome) == LongPressSteer.STEER) {
+                    steerFirst(e);
+                    float[] d = steer.shift();
+                    moveTo(e, e.getX() + d[0], e.getY() + d[1], 0); // the drag lands where the finger lifted
+                }
+                try { return shifted(e); } finally { steer.end(); }
+            }
             default:
-                break;
+                return shifted(e);
         }
-        return super.dispatchTouchEvent(e);
+    }
+
+    /** The anchor and the steering move Chrome sees before e (LongPressSteer). */
+    private void steerFirst(MotionEvent e) {
+        float[] p = steer.points();
+        moveTo(e, p[0], p[1], 2);
+        moveTo(e, p[2], p[3], 1);
+        lastSteer = (p[3] != p[1] ? (p[3] > p[1] ? "down" : "up") : (p[2] > p[0] ? "right" : "left"));
+    }
+
+    /** e handed on, moved by the steering shift of this touch (none when nothing was steered). */
+    private boolean shifted(MotionEvent e) {
+        float[] d = steer.shift();
+        if (d[0] == 0f && d[1] == 0f) return super.dispatchTouchEvent(e);
+        MotionEvent m = MotionEvent.obtain(e);
+        m.offsetLocation(d[0], d[1]);
+        try { return super.dispatchTouchEvent(m); } finally { m.recycle(); }
     }
 
     /** One move of the only finger to (x, y), just before e. */
