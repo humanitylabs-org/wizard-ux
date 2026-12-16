@@ -42,7 +42,9 @@ import static org.junit.Assert.*;
  */
 final class CommRouteScenario {
     private static final String TAG = "WizardCommRoute";
-    private static final Pattern CLIENT = Pattern.compile("(?i)pid[:=]?\\s*(\\d+)");
+    /** A route client names its app by pid (Android 12-15: `pid: 4863 device: ...`) or by uid (Android 16:
+     *  `CommunicationRouteClient: mAttributionSource: AttributionSource { uid = 10216, ... }`, no pid). */
+    private static final Pattern CLIENT = Pattern.compile("(?i)\\b(pid|uid)\\s*[:=]?\\s*(\\d+)");
 
     private CommRouteScenario() { }
 
@@ -106,9 +108,13 @@ final class CommRouteScenario {
         assertNotNull("the emulator lists a communication device", dev);
         final AudioDeviceInfo pick = dev;
         AtomicReference<Boolean> set = new AtomicReference<>(false);
+        int checks = CommRouteGuard.clearedCount();
         inst.runOnMainSync(() -> set.set(am.setCommunicationDevice(pick)));
         assertTrue("Android took the request", set.get());
-        assertTrue("the request shows in dumpsys", waitOurs(inst, pid, true, 2000));
+        // Android 16 tells the guard about the new device at once, so it may take the request back before the first
+        // dumpsys; either the request shows, or the guard already answered it.
+        boolean shown = waitOurs(inst, pid, true, 2000);
+        assertTrue("the request shows in dumpsys, or the guard already took it back", shown || CommRouteGuard.clearedCount() > checks);
         String rec = record(1200);
         assertFalse("outside a call the request is taken back once a recording starts (" + rec + ") " + clients(inst), waitOurs(inst, pid, false, 3000));
         CommRouteGuard.callWindow(true);
@@ -178,7 +184,10 @@ final class CommRouteScenario {
         List<String> cl = clients(inst);
         for (String line : cl) {
             java.util.regex.Matcher m = CLIENT.matcher(line);
-            while (m.find()) if (m.group(1).equals(String.valueOf(pid))) return true;
+            while (m.find()) {
+                String who = m.group(1).toLowerCase(java.util.Locale.ROOT);
+                if (m.group(2).equals(String.valueOf("pid".equals(who) ? pid : android.os.Process.myUid()))) return true;
+            }
         }
         return false;
     }
