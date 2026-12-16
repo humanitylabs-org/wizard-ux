@@ -349,3 +349,64 @@ test('sends this device’s timezone only while the owner has none on the box (w
   await box.U.load(true);
   assert.equal(box.calls.filter(x => x.method === 'POST').length, 1, 'once');
 });
+
+test('a failed timezone write is tried again on the next read (wizard-os#1672)', async () => {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  let fail = true, sent = 0;
+  const { U } = await load((method, body) => {
+    if (body?.timezone) { sent++; if (fail) return [503, { error: 'restarting' }]; }
+    return [200, { ...ASK, night: { ...NIGHT, zone: zone === 'Asia/Tokyo' ? 'Europe/Paris' : 'Asia/Tokyo', zone_source: 'box' } }];
+  });
+  await tick(); assert.equal(sent, 1);
+  fail = false; await U.load(true); await tick();
+  assert.equal(sent, 2);
+});
+
+// Two devices, one box (AGENTS.md "Synced across devices"): Tonight and Later live on the App Manager, never on a device.
+function sharedUpdatesBox() {
+  const box = { st: ASK, held: 0, waiters: [] };
+  box.reply = async (method, body) => {
+    if (method === 'POST' && box.held > 0) { box.held--; await new Promise(r => { box.waiters.push(r); if (box.held === 0) box.waiters.splice(0).forEach(f => f()); }); }
+    if (body?.action === 'tonight' || body?.action === 'later') box.st = { ...box.st, night: { ...box.st.night, [body.action]: true } };
+    return [200, box.st];
+  };
+  return box;
+}
+async function device(box) {
+  const calls = [];
+  const fetch = async (url, opts = {}) => {
+    const body = opts.body && JSON.parse(opts.body); calls.push(body);
+    const [status, b] = await box.reply(opts.method || 'GET', body);
+    return { ok: status < 300, status, json: async () => JSON.parse(JSON.stringify(b)) };
+  };
+  const window = { WosSettings: { register() {}, refresh() {} } };
+  const document = { currentScript: { src: 'https://box.ts.net/wizard-os-home/core/os-updates.js' } };
+  new Function('window', 'document', 'fetch', 'location', src)(window, document, fetch, { href: 'https://box.ts.net/wizard-os-home/' });
+  await tick(); await tick();
+  return window.WosUpdates;
+}
+
+test('two devices: a stale phone sees the Tonight answered on the laptop and stops asking (wizard-os#1672)', async () => {
+  const box = sharedUpdatesBox();
+  const laptop = await device(box), phone = await device(box);
+  assert.equal(phone.popKey(phone.card()), 'behind:0.3.16');
+  laptop.act(btn('tonight'), ctx()); await tick(); await tick();
+  assert.equal(phone.popKey(phone.card()), 'behind:0.3.16', 'stale until it reads the box');
+  await phone.load(true);
+  assert.equal(phone.card().state, 'tonight');
+  assert.equal(phone.popKey(phone.card()), '');
+});
+
+test('two devices: Tonight and Later at the same moment both land on the box; both devices show its answer (wizard-os#1672)', async () => {
+  const box = sharedUpdatesBox();
+  const a = await device(box), b = await device(box);
+  box.held = 2;   // both answers reach the box before either is answered
+  a.act(btn('tonight'), ctx()); b.act(btn('later'), ctx());
+  for (let i = 0; i < 6; i++) await tick();
+  assert.deepEqual({ tonight: box.st.night.tonight, later: box.st.night.later }, { tonight: true, later: true });
+  await a.load(true); await b.load(true);
+  for (const d of [a, b]) {
+    assert.equal(d.card().state, 'tonight', 'Tonight wins on every device: the night installs it');
+    assert.equal(d.popKey(d.card()), '');
+  }
+});

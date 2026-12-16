@@ -666,7 +666,7 @@
     const n = night(); let z = '';
     try { z = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (_) {}
     if (!n || mac() || n.zone_source === 'owner' || !z || z === n.zone || z === zoneSent) return;   // a Mac uses its own clock
-    zoneSent = z; post({ timezone: z }).catch(() => {});
+    zoneSent = z; post({ timezone: z }).catch(() => { if (zoneSent === z) zoneSent = ''; });   // a failed write tries again on the next read
   }
   // Tonight / Later: the App Manager keeps the answer for every device; Later quiets the prompt until the morning.
   function answer(what, ctx) {
