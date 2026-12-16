@@ -1,10 +1,14 @@
-/* Links wait for a tap (wizard-ux issue 2131; on for everyone): the card a reply's link waits on. */
+/* Links wait for a tap (wizard-ux issue 2131; on for everyone): the card a reply's link waits on. core/bound-view.js
+ * peekCard draws it inside the latest reply (wizard-ux issue 3036; James approved, on for everyone, the switch
+ * wizard/reply-card-inline removed), after its text and above its time/Copy/Share row, left-aligned with the text,
+ * at most 380 px wide, in one row (sigil, the link's words, a filled Open, ×), and it scrolls with the reply.
+ * Opaque in both skins; nothing is position: fixed and the transcript gets no right margin. */
 html:root .wos-link-peek {
-  position: fixed; right: var(--lpk-right, 16px); top: var(--lpk-top, 96px); z-index: 60; width: 248px; box-sizing: border-box; padding: 12px;
-  display: grid; gap: 10px; border-radius: 14px; color: var(--wz-text, var(--ink, white));
-  background: color-mix(in srgb, var(--wz-panel, var(--wz-base, var(--bg, black))) 92%, transparent);
+  position: relative; z-index: 3; width: min(380px, 100%); box-sizing: border-box; padding: 8px 8px 8px 10px; margin: 8px 0 2px;
+  display: grid; gap: 0; border-radius: 12px; color: var(--wz-text, var(--ink, white));
+  background-color: var(--bg, black); background-image: linear-gradient(var(--wz-panel, var(--wz-base, var(--bg, black))), var(--wz-panel, var(--wz-base, var(--bg, black))));
   border: 1px solid var(--wz-border, var(--line, color-mix(in srgb, white 14%, transparent)));
-  box-shadow: 0 10px 30px color-mix(in srgb, black 35%, transparent); backdrop-filter: blur(10px); font-size: 0.8125rem;
+  font-size: 0.8125rem;
 }
 html:root .wos-link-peek .lpk-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
 html:root .wos-link-peek .lpk-ic { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 9px; overflow: hidden; }
@@ -16,31 +20,28 @@ html:root .wos-link-peek .lpk-t small { opacity: .65; font-size: 0.75rem; }
 html:root .wos-link-peek button { font: inherit; color: inherit; cursor: pointer; }
 html:root .wos-link-peek .lpk-x { flex: none; width: 26px; height: 26px; border: 0; border-radius: 8px; background: transparent; opacity: .7; font-size: 1rem; line-height: 1; }
 html:root .wos-link-peek .lpk-x:hover { opacity: 1; background: var(--wz-surface, var(--chip, color-mix(in srgb, white 8%, transparent))); }
-html:root .wos-link-peek .lpk-open { padding: 7px 12px; border-radius: 10px; border: 1px solid var(--wz-border, var(--line, color-mix(in srgb, white 18%, transparent))); background: var(--wz-surface, var(--chip, color-mix(in srgb, white 8%, transparent))); font-weight: 600; }
-html:root .wos-link-peek .lpk-open:hover { background: var(--wz-accent, var(--violet-2, mediumpurple)); border-color: transparent; color: white; }
+html:root .wos-link-peek .lpk-open { flex: none; padding: 7px 12px; border-radius: 10px; border: 1px solid transparent; background: var(--wz-accent, var(--violet-2, mediumpurple)); font-weight: 600; color: var(--wz-on-accent, var(--wz-text, white)); }
+html:root .wos-link-peek .lpk-open:hover { filter: brightness(1.08); }
 
-/* Reply card at the top (wizard-ux issue 2927; Robert approved the mockup; on for everyone). core/bound-view.js
- * peekCard sets --lpk-top / --lpk-right from the chat it belongs to (just under its header, 16 px in from its right
- * edge) and --lpk-pvh from the room down to the composer. The preview hangs 12 px under the card, right-aligned and
- * exactly as wide, opaque in the panel's own fill with a label strip, and carries the phone menus' pointer
- * (core/phone-sections.css, wizard-ux issue 2272) turned up at the card's centre: the same 12x7 triangle, ::after the
- * fill laid over the preview's top border so preview and pointer are one shape, ::before its 1 px edge. Too little
- * room (data-nopv): no preview, never one swung to the left. */
+/* The preview popover (core/bound-view.js peekCard's place() sets --lpk-pvh / --lpk-scale and data-pv="up"/"down" on
+ * hover or focus; data-nopv when neither direction has room inside the transcript). It hangs above or below the
+ * card, exactly as wide, opaque with a label strip, and carries the phone menus' pointer (core/phone-sections.css,
+ * wizard-ux issue 2272) aimed at the card; it reserves no room and moves nothing, so with data-nopv it is skipped
+ * and the card with its Open stays. */
 html:root .wos-link-peek .lpk-pv {
   position: absolute; right: -1px; top: calc(100% + 12px); width: calc(100% + 2px); height: var(--lpk-pvh, 186px); box-sizing: border-box; overflow: hidden;
-  display: flex; flex-direction: column; border-radius: 12px;
+  display: none; flex-direction: column; border-radius: 12px;
   border: 1px solid var(--wz-border, var(--line, color-mix(in srgb, white 14%, transparent)));
   background-color: var(--bg, black); background-image: linear-gradient(var(--wz-panel, var(--wz-base, var(--bg, black))), var(--wz-panel, var(--wz-base, var(--bg, black))));
   box-shadow: 0 10px 30px color-mix(in srgb, black 35%, transparent);
-  opacity: 0; visibility: hidden; transition: opacity .15s; pointer-events: none;
 }
-html:root .wos-link-peek .lpk-pv:empty { display: none; }
-html:root .wos-link-peek:hover .lpk-pv, html:root .wos-link-peek:focus-within .lpk-pv { opacity: 1; visibility: visible; }
+html:root .wos-link-peek[data-pv]:is(:hover, :focus-within) .lpk-pv:not(:empty) { display: flex; }
+html:root .wos-link-peek[data-pv="up"] .lpk-pv { top: auto; bottom: calc(100% + 12px); }
 html:root .wos-link-peek .lpk-pvh {
   flex: none; padding: 6px 10px; font-size: 0.6875rem; font-weight: 600; opacity: .8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   border-bottom: 1px solid var(--wz-border, var(--line, color-mix(in srgb, white 14%, transparent)));
 }
-html:root .wos-link-peek .lpk-pv iframe { flex: none; width: 1080px; height: 900px; border: 0; background: white; transform: scale(.2278); transform-origin: 0 0; pointer-events: none; }
+html:root .wos-link-peek .lpk-pv iframe { flex: none; width: 1080px; height: 900px; border: 0; background: white; transform: scale(var(--lpk-scale, .2278)); transform-origin: 0 0; pointer-events: none; }
 html:root .wos-link-peek[data-nopv] .lpk-pv { display: none; }
 html:root .wos-link-peek:not([data-nopv]):has(.lpk-pv:not(:empty))::before,
 html:root .wos-link-peek:not([data-nopv]):has(.lpk-pv:not(:empty))::after {
@@ -57,26 +58,8 @@ html:root .wos-link-peek:not([data-nopv]):has(.lpk-pv:not(:empty))::after {
 }
 html:root .wos-link-peek:not([data-nopv]):has(.lpk-pv:not(:empty)):is(:hover, :focus-within)::before,
 html:root .wos-link-peek:not([data-nopv]):has(.lpk-pv:not(:empty)):is(:hover, :focus-within)::after { opacity: 1; visibility: visible; }
-
-/* The card inside the reply (wizard-ux issue 3036; switch wizard/reply-card-inline, off; core/bound-view.js sets
- * data-inline only while it is on). The card sits in the latest reply after its text, above its time/Copy/Share row,
- * left-aligned with the text, at most 380 px wide, in one row (sigil, the link's words, a filled Open, ×), and scrolls
- * with the reply. Opaque in both skins. Hover or focus shows the preview as a popover above the card (data-pv="up";
- * "down" when there is too little room above), exactly as wide, with the pointer aimed at the card; it is not drawn
- * at all otherwise, so it never adds scroll room or moves anything. */
-html:root .wos-link-peek[data-inline] {
-  position: relative; right: auto; top: auto; z-index: 3; width: min(380px, 100%); margin: 8px 0 2px; padding: 8px 8px 8px 10px; gap: 0;
-  border-radius: 12px; background-color: var(--bg, black); background-image: linear-gradient(var(--wz-panel, var(--wz-base, var(--bg, black))), var(--wz-panel, var(--wz-base, var(--bg, black))));
-  box-shadow: none; backdrop-filter: none;
-}
-html:root .wos-link-peek[data-inline] .lpk-open { flex: none; background: var(--wz-accent, var(--violet-2, mediumpurple)); border-color: transparent; color: var(--wz-on-accent, var(--wz-text, white)); }
-html:root .wos-link-peek[data-inline] .lpk-open:hover { filter: brightness(1.08); }
-html:root .wos-link-peek[data-inline] .lpk-pv { display: none; }
-html:root .wos-link-peek[data-inline][data-pv]:is(:hover, :focus-within) .lpk-pv:not(:empty) { display: flex; }
-html:root .wos-link-peek[data-inline][data-pv="up"] .lpk-pv { top: auto; bottom: calc(100% + 12px); }
-html:root .wos-link-peek[data-inline] .lpk-pv iframe { transform: scale(var(--lpk-scale, .2278)); }
-html:root .wos-link-peek[data-inline][data-pv="up"]:not([data-nopv]):has(.lpk-pv:not(:empty))::before,
-html:root .wos-link-peek[data-inline][data-pv="up"]:not([data-nopv]):has(.lpk-pv:not(:empty))::after { top: auto; clip-path: polygon(0 0, 100% 0, 50% 100%); }
-html:root .wos-link-peek[data-inline][data-pv="up"]:not([data-nopv]):has(.lpk-pv:not(:empty))::before { bottom: calc(100% + 4.5px); }
-html:root .wos-link-peek[data-inline][data-pv="up"]:not([data-nopv]):has(.lpk-pv:not(:empty))::after { bottom: calc(100% + 6px); }
-html:root .wos-link-peek[data-inline]:not([data-pv])::before, html:root .wos-link-peek[data-inline]:not([data-pv])::after { display: none; }
+html:root .wos-link-peek[data-pv="up"]:not([data-nopv]):has(.lpk-pv:not(:empty))::before,
+html:root .wos-link-peek[data-pv="up"]:not([data-nopv]):has(.lpk-pv:not(:empty))::after { top: auto; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+html:root .wos-link-peek[data-pv="up"]:not([data-nopv]):has(.lpk-pv:not(:empty))::before { bottom: calc(100% + 4.5px); }
+html:root .wos-link-peek[data-pv="up"]:not([data-nopv]):has(.lpk-pv:not(:empty))::after { bottom: calc(100% + 6px); }
+html:root .wos-link-peek:not([data-pv])::before, html:root .wos-link-peek:not([data-pv])::after { display: none; }
