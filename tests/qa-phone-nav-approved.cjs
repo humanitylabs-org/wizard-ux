@@ -97,11 +97,10 @@ async function run(web, name) {
       orb: q(wrap), halo: { ...q(halo), size: halo.offsetWidth, pe: hs.pointerEvents, anim: hs.animationName, bg: hs.backgroundImage.slice(0, 40) }, orbMask: getComputedStyle(orb).maskImage || getComputedStyle(orb).webkitMaskImage || 'none',
       above: above ? (above.closest('#orbWrap') ? 'orb' : above.id || above.className || above.tagName) : '', onOrb: !!onOrb?.closest('#orbWrap'), cx };
   });
-  // the silhouettes against their originals, drawn by the browser's own path filler (Path2D, nonzero): the robot against
-  // the supplied 60 x 72 reference mask (tests/fixtures/approved-ai-chats-mask-2901.png); Messages against the recipe in
-  // the issue's first comment, built here independently from Lucide's own path (stroked 1.2, mirrored, 28 image px,
-  // the front 8 px right and down, a 1 image px gap cut from the rear), in image px (591 = 393 CSS px).
-  m.silhouette = await page.evaluate(async ({ mask, robot, slot }) => {
+  // the robot's silhouette against its original, drawn by the browser's own path filler (Path2D, nonzero): the supplied
+  // 60 x 72 reference mask (tests/fixtures/approved-ai-chats-mask-2901.png). Messages is Robert's approved vector from
+  // wizard-ux issue 3024 (a short rear tail, a wider gap), checked as that exact path below.
+  m.silhouette = await page.evaluate(async ({ mask, robot }) => {
     const iou = (a, b) => { let i = 0, u = 0; for (let p = 3; p < a.length; p += 4) { const x = a[p] > 127, y = b[p] > 127; i += x && y; u += x || y; } return i / u; };
     const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c.getContext('2d', { willReadFrequently: true }); };
     const img = new Image(); img.src = 'data:image/png;base64,' + mask; await img.decode();
@@ -110,14 +109,8 @@ async function run(web, name) {
     big.setTransform(R / m, 0, 0, R / m, -R * ox / m, -R * oy / m); big.fill(new Path2D(robot));
     const mine = cv(60, 72); mine.imageSmoothingQuality = 'high'; mine.drawImage(big.canvas, 0, 0, 60, 72);
     const robotIoU = iou(mine.getImageData(0, 0, 60, 72).data, ref.getImageData(0, 0, 60, 72).data);
-    const px = 591 / 393, S = 8, size = Math.ceil(24 * px * S), s = 28 / 24, fx = -0.3574 * px, fy = 0.1981 * px, lucide = new Path2D('M7.9 20A9 9 0 1 0 4 16.1L2 22Z');
-    const want = cv(size, size); want.lineJoin = want.lineCap = 'round';
-    const bubble = (dx, dy, extra = 0) => { want.setTransform(-s * S, 0, 0, s * S, S * (fx + dx + 24 * s), S * (fy + dy)); want.fill(lucide); want.lineWidth = 1.2 + extra; want.stroke(lucide); };
-    bubble(0, 0); want.globalCompositeOperation = 'destination-out'; bubble(8, 8, 2 / s); want.globalCompositeOperation = 'source-over'; bubble(8, 8);
-    const got = cv(size, size); got.setTransform(px * S, 0, 0, px * S, 0, 0); got.fill(new Path2D(slot));
-    const slotIoU = iou(got.getImageData(0, 0, size, size).data, want.getImageData(0, 0, size, size).data);
-    return { robotIoU, slotIoU };
-  }, { mask: fs.readFileSync(path.join(__dirname, 'fixtures/approved-ai-chats-mask-2901.png')).toString('base64'), robot: m.tiles[1].d, slot: m.tiles[2].d });
+    return { robotIoU };
+  }, { mask: fs.readFileSync(path.join(__dirname, 'fixtures/approved-ai-chats-mask-2901.png')).toString('base64'), robot: m.tiles[1].d });
   const shotPath = path.join(out, `${tag}-${name}-bar.png`);
   await page.screenshot({ path: shotPath, clip: { x: 0, y: Math.max(0, m.dock.t - 40), width: W, height: m.dock.h + 40 } });
   // the aura's light straight above the orb's centre, from 40 px over the bar to its edge (read back from the shot)
@@ -153,9 +146,9 @@ async function run(web, name) {
     near(T.chats.ink.w, 19.95, .6, '1. robot width'); near(T.chats.ink.h, 23.94 + .13, .6, '1. robot height'); near(T.chats.ink.t - top, 14.46, .6, '1. robot top');
     assert.equal((T.chats.d.match(/Z/g) || []).length, 6, '1. robot: antenna ball, stem, body, tail and two eye holes');
     if (!LONG) { near(T.slot.ink.w, 20.95, .6, '1. Messages width'); near(T.slot.ink.h, 20.95, .6, '1. Messages height'); near(T.slot.ink.t - top, 16.46, .6, '1. Messages top');
-      assert.equal((T.slot.d.match(/Z/g) || []).length, 2, '1. Messages: two bubbles'); }
+      assert.equal((T.slot.d.match(/Z/g) || []).length, 3, '1. Messages: the rear tail (issue 3024) and two bubbles'); }
     assert.ok(now.silhouette.robotIoU >= .95, '1. the robot matches its reference mask ' + JSON.stringify(now.silhouette));
-    if (!LONG) assert.ok(now.silhouette.slotIoU >= .97, '1. Messages matches the Lucide recipe ' + JSON.stringify(now.silhouette));
+    if (!LONG) assert.equal(T.slot.d, 'M3.12 13.27C3.18 14.17 2.36 15.69 1.94 17.13Q1.75 17.71 2.35 17.50C3.64 17.08 4.70 16.64 6.04 15.86ZM15.7648851 6.4979629A7.448 7.448 0 1 0 5.9419794 16.3198447A8.463 8.463 0 0 1 15.7648851 6.4979629ZM17.497 21.541A7.448 7.448 0 1 1 20.985 18.053L22.471 22.436A0.465 0.465 0 0 1 21.881 23.026Z', '1. Messages is the approved issue 3024 vector');
     near(T.home.ink.h, 22.1, .6, '1. hat height'); near(T.home.ink.b - top, 36.1, .6, '1. hat base');
     // 2. the place you are on: the text colour, no glow; the others quiet
     const lit = now.tiles.find(t => t.on);
