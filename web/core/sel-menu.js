@@ -504,7 +504,6 @@
     g.on = true; g.a = w; selectionPress = null; // our selection must survive the lift
     window.addEventListener('touchmove', lpDrag, { capture: true, passive: false });
     lpSelect([w.node, w.i, w.node, w.j]); tell(3);
-    const r = document.createRange(); r.setStart(w.node, w.i); r.setEnd(w.node, w.j); keepWord(r);
   }
   function lpDrag(e) {
     const g = lp; if (!g?.on) return;
@@ -518,70 +517,6 @@
     const set = before ? [a.node, a.j, w.node, w.i] : [a.node, a.i, w.node, w.j];
     if (!sameSel(set)) lpSelect(set);
   }
-  /* The pressed word stays in a long-press drag (issue 3018). Chrome's own long-press drag keeps one end of the word
-   * (its base) and moves the other; a finger that goes the other way past it (a wobble as the drag starts, a change of
-   * direction) leaves the selection running from the word's far edge, so the pressed word drops out. Android sends the
-   * page a touchcancel once its selection starts, so the hold above stops seeing the finger: the word the long-press
-   * selected is remembered, and while that drag goes on a selection that leaves it out right beside it is set back to
-   * run from it (inclusive) to where the drag put the other end, once the drag holds still. A selection handle the
-   * owner drags afterwards moves only the end beside the word and keeps the far end (the drag's end) where it was: that
-   * is the owner's choice, so it ends the mending (on a mended selection Chrome re-sets its own base, so there the
-   * handle also has to be the moving end, base at the far end). Also ends at the next touch, when the selection goes,
-   * or once the selection has been still for KEEP_MS. A mouse never starts it, nor a quick selection (a double tap). */
-  const KEEP_MS = 3000, PRESS_MS = 3000, PRESS_MIN = 200, KEEP_STILL = 450; // longer than Chrome's steps between words in a drag: a change mid-drag stops it following the finger
-  let press = null, keep = null; // press: this touch's point; keep: { r: the pressed word's range, t: its last change, last, mended }
-  const ptAt = (n, o) => { const x = document.createRange(); x.setStart(n, o); return x; };
-  const cmp = (n1, o1, n2, o2) => -ptAt(n1, o1).comparePoint(n2, o2); // -1 before, 0 same, 1 after
-  const noWords = (n1, o1, n2, o2) => { const x = ptAt(n1, o1); x.setEnd(n2, o2); const s = String(x); return s.length < 40 && !/[\p{L}\p{N}]/u.test(s); };
-  const ends = s => { const r = s.getRangeAt(0); return { S: [r.startContainer, r.startOffset], E: [r.endContainer, r.endOffset], A: [s.anchorNode, s.anchorOffset] }; };
-  const same = (a, b) => a[0] === b[0] && a[1] === b[1];
-  function keepWord(r) { keep = { r, t: Date.now(), last: null, mended: null }; if (press) press.done = true; }
-  // The first selection this press made, under the finger, after a long hold: the word Chrome's long-press picked.
-  function pressedWord(s) {
-    const p = press; if (!p || p.done || Date.now() - p.at > PRESS_MS || selSnap() === p.snap) return;
-    const r = s.getRangeAt(0), near = q => p.x >= q.left - 24 && p.x <= q.right + 24 && p.y >= q.top - 24 && p.y <= q.bottom + 24;
-    if (Date.now() - p.at >= PRESS_MIN && [...r.getClientRects()].some(near) && readable(elOfNode(r.startContainer))) keepWord(r.cloneRange());
-    else p.done = true;
-  }
-  function keepPressed() { try { keepIn(); } catch (e) { keep = null; } }
-  function keepIn() {
-    const s = window.getSelection?.();
-    if (!s || s.isCollapsed || !s.rangeCount) { keep = null; return; }
-    if (!keep) { pressedWord(s); return; }
-    const k = keep, w = k.r;
-    if (Date.now() - k.t > KEEP_MS || !w.startContainer.isConnected || w.collapsed) { keep = null; return; }
-    k.t = Date.now();
-    const now = ends(s), prev = k.last, d = drop(now, w); k.last = now;
-    if (d && !d.part && prev && same(now[d.far], prev[d.far]) && !same(now[d.adj], prev[d.adj])) {
-      // Only the end beside the word moved: a handle the owner dragged off the word. On a selection we mended Chrome
-      // re-sets its own base the same way, so there it is a handle only when that end is the moving one.
-      const ours = k.mended && same(prev.S, k.mended.S) && same(prev.E, k.mended.E);
-      if (!ours || same(now.A, now[d.far])) { keep = null; return; }
-    }
-    // Only once the drag holds still (lifted, or paused): mid-drag Chrome steps on from the selection it made, and a
-    // change under it while it crosses the word stops it following the finger (seen on an Android emulator).
-    clearTimeout(k.still); const snap = selSnap();
-    k.still = setTimeout(() => { if (keep === k && selSnap() === snap) try { mend(s, k); } catch (e) {} }, KEEP_STILL);
-  }
-  // How a selection leaves the pressed word out: the selection to set instead (from the word, inclusive, to where the
-  // drag put the other end), and which of its ends is beside the word (adj) and which the drag's (far); part: a piece of it.
-  function drop(x, w) {
-    const { S, E } = x, WS = [w.startContainer, w.startOffset], WE = [w.endContainer, w.endOffset];
-    const s0 = cmp(...S, ...WS), e0 = cmp(...E, ...WE);
-    if (s0 <= 0 && e0 >= 0) return null; // the word is in it
-    if (e0 > 0 && (cmp(...S, ...WE) <= 0 || noWords(...WE, ...S))) return { set: [...WS, ...E], adj: 'S', far: 'E' }; // dragged on past it: from its start
-    if (s0 < 0 && (cmp(...E, ...WS) >= 0 || noWords(...E, ...WS))) return { set: [...WE, ...S], adj: 'E', far: 'S' }; // dragged back past it: from its end
-    if (s0 >= 0 && e0 <= 0) { // a part of the word: the whole word, its far edge in the way the drag is going
-      if (same(x.A, WS)) return { set: [...WE, ...WS], part: true };
-      if (same(x.A, WE)) return { set: [...WS, ...WE], part: true };
-    }
-    return null;
-  }
-  function mend(s, k) {
-    if (s.isCollapsed || !s.rangeCount) return;
-    const d = drop(ends(s), k.r); if (!d) return;
-    s.setBaseAndExtent(...d.set); k.mended = ends(s);
-  }
   function lpEnd(show) {
     const g = lp; lp = null; if (!g) return;
     clearTimeout(g.t); window.removeEventListener('touchmove', lpDrag, true);
@@ -589,12 +524,11 @@
   }
   function bindHold() {
     document.addEventListener('touchstart', e => {
-      lpEnd(false); press = keep = null; // a new touch: the last drag is over
+      lpEnd(false);
       if (e.touches.length !== 1 || !own()) return;
       const t = e.touches[0], tg = e.target?.nodeType === 1 ? e.target : e.target?.parentElement;
       if (!tg || tg.closest(NOT_TEXT)) return;
-      press = { x: t.clientX, y: t.clientY, at: Date.now(), snap: selSnap(), done: false };
-      lp = { id: t.identifier, x: t.clientX, y: t.clientY, snap: press.snap, on: false, a: null, set: null };
+      lp = { id: t.identifier, x: t.clientX, y: t.clientY, snap: selSnap(), on: false, a: null, set: null };
       lp.t = setTimeout(lpFire, LP_MS);
     }, { capture: true, passive: true });
     document.addEventListener('touchmove', e => {
@@ -606,10 +540,7 @@
     document.addEventListener('touchcancel', () => lpEnd(true), true);
     document.addEventListener('scroll', () => { if (lp && !lp.on) lpEnd(false); }, true);
     // Chrome took the selection over (its own long-press arrived late): stop steering it.
-    document.addEventListener('selectionchange', () => {
-      if (lp?.on && lp.set && !sameSel(lp.set)) { window.removeEventListener('touchmove', lpDrag, true); lp.on = false; }
-      keepPressed(); // the pressed word stays in a long-press drag (issue 3018)
-    });
+    document.addEventListener('selectionchange', () => { if (lp?.on && lp.set && !sameSel(lp.set)) { window.removeEventListener('touchmove', lpDrag, true); lp.on = false; } });
   }
 
   function bind() {

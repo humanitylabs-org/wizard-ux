@@ -6,7 +6,9 @@ import android.os.SystemClock;
 import android.view.ActionMode;
 import android.view.Menu;
 import android.view.MenuItem;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.webkit.WebView;
 
 /**
@@ -20,6 +22,11 @@ public class SelectionWebView extends WebView {
     // Set from the JS bridge thread, read on the UI thread.
     private volatile long downAt;
     private volatile boolean downEditable, selOurs;
+    /** When the page last said its text got selected, and when Android last started a selection toolbar here. */
+    private volatile long selAt, modeAt;
+    /** Keeps the long-pressed word in a long-press drag (wizard-ux issue 3018); off only for the before/after test. */
+    static volatile boolean steerLongPress = true;
+    private final LongPressSteer steer;
 
     public SelectionWebView(Context c) {
         super(c);
@@ -31,12 +38,13 @@ public class SelectionWebView extends WebView {
         // Lists inside the page keep the scroll bars the page draws for them; the page itself still scrolls.
         setVerticalScrollBarEnabled(false);
         setHorizontalScrollBarEnabled(false);
+        steer = new LongPressSteer(ViewConfiguration.get(c).getScaledTouchSlop(), ViewConfiguration.getLongPressTimeout());
     }
 
     /** 1 finger down on page text · 2 finger down in a text field · 3 selection is the page's own · 0 selection gone. */
     public void selectionState(int s) {
         if (s == 1 || s == 2) { downAt = SystemClock.uptimeMillis(); downEditable = s == 2; if (s == 2) selOurs = false; }
-        else if (s == 3) selOurs = true;
+        else if (s == 3) { selOurs = true; selAt = SystemClock.uptimeMillis(); }
         else if (s == 0) selOurs = false;
     }
 
@@ -44,13 +52,60 @@ public class SelectionWebView extends WebView {
         return SelectionPolicy.ours(selOurs, downEditable, SystemClock.uptimeMillis() - downAt);
     }
 
+    /**
+     * A long-press then a drag keeps the pressed word in the selection (wizard-ux issue 3018): Chrome picks the end of
+     * the word it moves from the first few pixels of the drag, so those are held back and Chrome is shown the way the
+     * finger really goes (LongPressSteer). Taps, scrolls, handle drags and text fields pass untouched.
+     */
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent e) {
+        if (!steerLongPress) return super.dispatchTouchEvent(e);
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                steer.down(e.getX(), e.getY(), e.getEventTime());
+                break;
+            case MotionEvent.ACTION_MOVE: {
+                long down = e.getDownTime();
+                boolean selected = !downEditable && (selAt >= down || modeAt >= down);
+                int r = steer.move(e.getX(), e.getY(), e.getEventTime(), e.getPointerCount(), selected);
+                if (r == LongPressSteer.HOLD) return true;
+                if (r == LongPressSteer.STEER) {
+                    float[] p = steer.points();
+                    moveTo(e, p[0], p[1], 2);
+                    moveTo(e, p[2], p[3], 1);
+                }
+                break;
+            }
+            case MotionEvent.ACTION_POINTER_DOWN:
+                steer.off();
+                break;
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                steer.end();
+                break;
+            default:
+                break;
+        }
+        return super.dispatchTouchEvent(e);
+    }
+
+    /** One move of the only finger to (x, y), just before e. */
+    private void moveTo(MotionEvent e, float x, float y, long before) {
+        long t = Math.max(e.getDownTime(), e.getEventTime() - before);
+        MotionEvent m = MotionEvent.obtain(e.getDownTime(), t, MotionEvent.ACTION_MOVE, x, y, e.getMetaState());
+        m.setSource(e.getSource());
+        try { super.dispatchTouchEvent(m); } finally { m.recycle(); }
+    }
+
     @Override
     public ActionMode startActionMode(ActionMode.Callback cb, int type) {
+        modeAt = SystemClock.uptimeMillis();
         return super.startActionMode(type == ActionMode.TYPE_FLOATING && ours() ? new Quiet(cb) : cb, type);
     }
 
     @Override
     public ActionMode startActionMode(ActionMode.Callback cb) {
+        modeAt = SystemClock.uptimeMillis();
         return super.startActionMode(ours() ? new Quiet(cb) : cb);
     }
 

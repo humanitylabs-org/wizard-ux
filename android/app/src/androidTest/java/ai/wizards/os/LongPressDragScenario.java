@@ -30,8 +30,8 @@ import static org.junit.Assert.*;
  * wizard-ux issue 3018: a long-press on a word then a drag must keep the pressed word in the selection, forwards and
  * backwards, also when the finger first wobbles the other way, and still reach the finger wherever Chrome alone does. Real Android WebView (the app's SelectionWebView in the main window) with
  * the shell's own web/core/sel-menu.js, real touch input injected into the window: a hold, then a drag without lifting.
- * The same gestures run once on the page without sel-menu.js too, and both results are logged (tag LongPressDrag), so
- * Chrome's own behaviour on this WebView is on record next to the shell's. Run by {@link DeviceBridgeE2eTest}.
+ * The same gestures run once with the app's steering off (SelectionWebView.steerLongPress) too, and both results are
+ * logged (tag LongPressDrag), so Chrome's own behaviour on this WebView is on record next to the fixed one. Run by {@link DeviceBridgeE2eTest}.
  */
 final class LongPressDragScenario {
     private LongPressDragScenario() { }
@@ -63,9 +63,10 @@ final class LongPressDragScenario {
         List<String> report = new ArrayList<>(), failed = new ArrayList<>();
         try {
             for (boolean withShell : new boolean[] { false, true }) {
-                load(a, withShell ? shell : "");
+                SelectionWebView.steerLongPress = withShell;
+                load(a, shell);
                 for (String word : new String[] { "test", "it", "behaviour" }) {
-                    for (String move : new String[] { "forward", "backward", "wobble-forward", "wobble-backward" }) {
+                    for (String move : new String[] { "forward", "backward", "wobble-forward", "wobble-backward", "drift-forward", "drift-backward" }) {
                         String got = gesture(ins, a, word, move);
                         List<String> ws = java.util.Arrays.asList(got.trim().split("[^A-Za-z]+"));
                         int at = TEXT_WORDS.indexOf(word);
@@ -75,7 +76,7 @@ final class LongPressDragScenario {
                         String key = word + " " + move;
                         if (!withShell) chromeReach.put(key, reach);
                         boolean keeps = ws.contains(word) && (!withShell || reach || !Boolean.TRUE.equals(chromeReach.get(key)));
-                        String line = (withShell ? "shell" : "chrome-only") + " " + word + " " + move + ": \"" + got + "\"" + (keeps ? "" : "  <- pressed word dropped or the drag stopped short");
+                        String line = (withShell ? "fixed" : "chrome-only") + " " + word + " " + move + ": \"" + got + "\"" + (keeps ? "" : "  <- pressed word dropped or the drag stopped short");
                         Log.i(TAG, line);
                         report.add(line);
                         if (withShell && !keeps) failed.add(line + "\n    " + lastLog);
@@ -89,7 +90,7 @@ final class LongPressDragScenario {
                     String key = "handle " + word + " " + after;
                     if (!withShell) chromeReach.put(key, dropped);
                     boolean ok = !withShell || dropped || !Boolean.TRUE.equals(chromeReach.get(key));
-                    String line = (withShell ? "shell" : "chrome-only") + " start handle off '" + word + "' " + after + " ms after lift: \"" + got + "\"" + (ok ? "" : "  <- the handle was snapped back onto the pressed word");
+                    String line = (withShell ? "fixed" : "chrome-only") + " start handle off '" + word + "' " + after + " ms after lift: \"" + got + "\"" + (ok ? "" : "  <- the handle was snapped back onto the pressed word");
                     Log.i(TAG, line + "  before: " + dragLog + "  handle: " + lastLog);
                     report.add(line);
                     if (!ok) failed.add(line + "\n    before: " + dragLog + "\n    handle: " + lastLog);
@@ -98,6 +99,7 @@ final class LongPressDragScenario {
         } finally {
             // Destroyed, not just left behind: a later scenario ends the page process on purpose (HungShellScenario), and a
             // live WebView without a renderer-gone handler would take the app down with it.
+            SelectionWebView.steerLongPress = true;
             ins.runOnMainSync(() -> { a.destroy(); main.finish(); });
         }
         assertTrue("a long-press drag dropped the pressed word:\n" + String.join("\n", failed) + "\nall:\n" + String.join("\n", report), failed.isEmpty());
@@ -141,6 +143,10 @@ final class LongPressDragScenario {
             float dx = (fwd ? -1 : 1) * 12 * dpr;
             for (int s = 1; s <= 4; s++) { SystemClock.sleep(16); send(ins, down, MotionEvent.ACTION_MOVE, wx + dx * s / 4f, wy - 3 * dpr * s / 4f); }
             x = wx + dx; y = wy - 3 * dpr;
+        } else if (move.startsWith("drift")) { // the finger first slides a little up (forward) or down (backward)
+            float dx = (fwd ? 1 : -1) * 6 * dpr, dy = (fwd ? -9 : 9) * dpr;
+            for (int s = 1; s <= 4; s++) { SystemClock.sleep(16); send(ins, down, MotionEvent.ACTION_MOVE, wx + dx * s / 4f, wy + dy * s / 4f); }
+            x = wx + dx; y = wy + dy;
         }
         for (int s = 1; s <= 24; s++) { SystemClock.sleep(16); send(ins, down, MotionEvent.ACTION_MOVE, x + (tx - x) * s / 24f, y + (ty - y) * s / 24f); }
         SystemClock.sleep(150);
