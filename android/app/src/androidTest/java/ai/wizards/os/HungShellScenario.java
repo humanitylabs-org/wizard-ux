@@ -52,9 +52,7 @@ final class HungShellScenario {
             // CI turns Wi-Fi off, and with no network the app rightly says "You're offline" at once: this is about a phone
             // whose network and box are fine.
             shell("svc wifi enable");
-            long n0 = SystemClock.uptimeMillis();
-            while (SystemClock.uptimeMillis() - n0 < 30_000 && PinInstant.network(c).isEmpty()) SystemClock.sleep(500);
-            assertFalse("the emulator has a network", PinInstant.network(c).isEmpty());
+            QaNet.waitForWifi(c, TAG);
             c.getSharedPreferences("start-guard", Context.MODE_PRIVATE).edit().clear().commit(); // a normal start, no recovery card
             StartGuard.forgetProcessForQa();
             // 1. A healthy shell that is only slow (its page takes 7 s to come) is waited for: no recovery, no safe mode.
