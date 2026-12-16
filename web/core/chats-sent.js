@@ -50,8 +50,9 @@ window.WizCore.pillBar = window.WizCore.pillBar || (() => {
   }
   /* An app's own tabs in the one app frame (wizard-ux issue 2544): the same bar, centred in the app's window (issue 3004:
    * no + sits beside it, so no room is kept for one), placed again whenever it or its words change size. The tabs keep
-   * their words' width (app-title-frame.css); when they can't all fit, only the widest are shortened, to one shared cap
-   * (an ellipsis on their words, the full name still in the button); shorter tabs stay whole. */
+   * their words' width (app-title-frame.css); when they can't all fit, only the widest is shortened (an ellipsis on its
+   * words, the full name still in the button), or, when that alone can't make room, the widest share one cap. */
+  const MIN_TAB = 64;
   function placeLike(dock) {
     const bar = dock?.querySelector?.(':scope > .ch-pbar');
     // (data-shell: as in place, the desktop places its bars in CSS)
@@ -61,14 +62,16 @@ window.WizCore.pillBar = window.WizCore.pillBar || (() => {
     dock.style.removeProperty('--ch-pbar-right');
     for (const t of tabs) if (t.style.maxWidth) t.style.removeProperty('max-width');
     if (bar.scrollWidth > bar.clientWidth && tabs.length) {
-      // the widest tabs share one cap, as high as the bar allows; tabs under it stay whole (five long tabs: all capped)
+      // the widest tab alone gives up the overflow while it keeps MIN_TAB (a few letters, its chevron); otherwise the
+      // widest tabs share one cap, as high as the bar allows, and tabs under it stay whole (five long tabs: all capped)
       const ws = tabs.map(t => t.offsetWidth), by = [...ws].sort((a, b) => b - a), room = bar.clientWidth;
-      let cap = 0;
-      for (let k = 1, rest = ws.reduce((n, w) => n + w, 0); k <= by.length; k++) {
+      let cap = by[0] - (bar.scrollWidth - room);
+      const one = cap >= MIN_TAB ? ws.indexOf(by[0]) : -1;
+      if (one < 0) for (let k = 1, rest = ws.reduce((n, w) => n + w, 0); k <= by.length; k++) {
         rest -= by[k - 1]; cap = (room - rest) / k;
         if (k === by.length || cap >= by[k]) break;
       }
-      tabs.forEach((t, i) => { if (ws[i] > cap) t.style.maxWidth = Math.max(0, Math.floor(cap)) + 'px'; });
+      tabs.forEach((t, i) => { if (one >= 0 ? i === one : ws[i] > cap) t.style.maxWidth = Math.max(0, Math.floor(cap)) + 'px'; });
     }
     return fit(dock, bar, 0, [dock, bar], () => { if (dock.isConnected) placeLike(dock); });
   }
