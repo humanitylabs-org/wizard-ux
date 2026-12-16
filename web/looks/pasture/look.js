@@ -10,17 +10,31 @@
   const spots = new Map(); // id -> { x, y } in % of the field, kept so a sheep doesn't jump around on every update
   const rnd = (a, b) => a + Math.random() * (b - a);
   const shown = row => row.status === 'working' ? 'working' : row.status === 'needs-you' ? 'needs-you' : row.status === 'snoozed' || !row.unread ? 'sleeping' : 'grazing';
-  // A loose grid with a little jitter, so sheep rarely stand on each other; each keeps its spot for the session.
-  function place(id) {
-    if (!spots.has(id)) {
-      const i = spots.size, cols = Math.max(3, Math.floor(field.clientWidth / 96)), row = Math.floor(i / cols), rows = Math.max(3, Math.floor(field.clientHeight / 84));
-      spots.set(id, { x: Math.min(86, Math.max(14, ((i % cols) + 0.5 + (row % 2 ? 0.25 : -0.15)) / cols * 100 + rnd(-3, 3))), y: (row % rows) / rows * 82 + rnd(0, 6) });
-    }
-    return spots.get(id);
+  // The flock spreads over the whole hillside: one cell per sheep in a grid shaped like the field (at least 110 x 90 px
+  // per cell, so two sheep never share a tap target), a small fixed nudge per chat so it doesn't look ruled.
+  const order = []; // ids in first-seen order, so a sheep keeps its cell while others come and go
+  const jit = (id, k) => { let h = 7 + k * 131; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return (h % 1000) / 1000 - 0.5; };
+  let cell = { w: 0, h: 0, cols: 1, rows: 1 };
+  function layout(list) {
+    for (const r of list) if (!order.includes(r.id)) order.push(r.id);
+    const ids = order.filter(id => list.some(r => r.id === id));
+    const W = field.clientWidth || innerWidth, H = field.clientHeight || innerHeight * 0.4, n = Math.max(1, ids.length);
+    const maxCols = Math.max(1, Math.floor(W / 110)), maxRows = Math.max(1, Math.floor(H / 90));
+    let cols = Math.min(maxCols, Math.max(1, Math.ceil(Math.sqrt(n * W / Math.max(1, H)))));
+    if (Math.ceil(n / cols) > maxRows) cols = maxCols;
+    const rows = Math.max(1, Math.ceil(n / cols));
+    cell = { w: 100 / cols, h: 86 / rows, cols, rows };
+    ids.forEach((id, i) => {
+      const c = i % cols, r = Math.floor(i / cols);
+      spots.set(id, { hx: (c + 0.5 + jit(id, 0) * 0.3) * cell.w, hy: (r + 0.1 + jit(id, 1) * 0.2) * cell.h });
+      const p = spots.get(id); p.x = p.hx; p.y = p.hy;
+    });
   }
+  function place(id) { return spots.get(id) || { x: 50, y: 40 }; }
   let rows = [];
   function paint() {
     const list = rows.slice(0, 30), keep = new Set(list.map(r => r.id));
+    layout(list);
     for (const el of [...field.children]) if (!keep.has(el.dataset.id)) el.remove();
     for (const r of list) {
       let el = [...field.children].find(n => n.dataset.id === r.id);
@@ -39,11 +53,13 @@
   setInterval(() => {
     for (const el of field.children) {
       if (el.dataset.status !== 'working') continue;
-      const p = place(el.dataset.id), nx = Math.min(94, Math.max(6, p.x + rnd(-14, 14)));
-      el.dataset.flip = String(nx > p.x); p.x = nx; p.y = Math.min(80, Math.max(2, p.y + rnd(-8, 8)));
+      // A working sheep wanders, but only inside its own cell, so taps always find the right one.
+      const p = place(el.dataset.id), nx = p.hx + rnd(-0.25, 0.25) * cell.w;
+      el.dataset.flip = String(nx > p.x); p.x = nx; p.y = p.hy + rnd(0, 0.25) * cell.h;
       el.style.left = p.x + '%'; el.style.top = p.y + '%'; el.style.zIndex = String(Math.round(p.y));
     }
   }, 2800);
+  window.addEventListener('resize', () => paint());
   field.addEventListener('click', e => { const s = e.target.closest('.sheep'); if (s) L.chats.open(s.dataset.id).catch(() => {}); });
   document.getElementById('new').addEventListener('click', () => L.compose.open().catch(() => {}));
   const opts = o => { document.body.dataset.sky = o.sky || 'day'; document.body.dataset.names = String(o.names !== false); };

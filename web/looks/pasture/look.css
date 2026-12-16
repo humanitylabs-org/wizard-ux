@@ -21,7 +21,7 @@ body[data-sky="night"] .cloud { opacity: .2; }
 #field { position: fixed; inset: 48% 0 64px 0; }
 .sheep { position: absolute; width: 76px; margin-left: -38px; padding: 0; border: 0; background: none; cursor: pointer; text-align: center; color: var(--ink); font: inherit; transition: left 2.6s ease-in-out, top 2.6s ease-in-out; }
 .sheep svg { display: block; width: 76px; height: 56px; overflow: visible; }
-.sheep .name { display: block; max-width: 96px; margin: 2px -10px 0; font-size: 11px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sheep .name { display: block; max-width: 100px; margin: 2px -12px 0; font-size: 11px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 body[data-names="false"] .sheep .name { display: none; }
 .sheep[data-status="needs-you"] svg { animation: hop .7s ease-in-out infinite; }
 .sheep[data-status="needs-you"] .bang { display: block; }

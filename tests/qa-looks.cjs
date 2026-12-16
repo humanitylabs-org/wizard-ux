@@ -168,6 +168,9 @@ const shot = async (page, name) => { if (out) await page.screenshot({ path: path
         assert.deepEqual(r.inside.keys, ['id', 'status', 'time', 'title', 'unread']);
         assert.equal(r.inside.text, false, 'no message text without chats.read');
         assert.equal(r.inside.refused, 'permission', 'an op not in look.json is refused');
+        // Every sheep is its own tap target (no sheep under another one's name or body), on every window size.
+        r.tapTargets = await inside.evaluate(() => [...document.querySelectorAll('.sheep')].map(el => { const b = el.querySelector('svg').getBoundingClientRect(); return document.elementFromPoint(b.left + b.width / 2, b.top + b.height * 0.6)?.closest('.sheep') === el; }));
+        assert.ok(r.tapTargets.every(Boolean), `${name}: each sheep can be tapped ${JSON.stringify(r.tapTargets)}`);
         assert.equal(r.inside.origin, 'null'); assert.equal(r.inside.storage, 'blocked'); assert.equal(r.inside.parentDom, 'blocked'); assert.equal(r.inside.net, 'blocked');
         await nap(5500);
         assert.equal(await s.page.locator('.wos-look-frame').count(), 1, `${name}: a ready Look stays past 5 s`);
