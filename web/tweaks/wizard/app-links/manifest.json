@@ -1,6 +1,6 @@
 {
   "id": "wizard/app-links",
-  "name": "Links open in your Wizard apps",
+  "name": "Links open in apps",
   "version": "1.0.0",
   "author": "wizard",
   "reason": "preference",
