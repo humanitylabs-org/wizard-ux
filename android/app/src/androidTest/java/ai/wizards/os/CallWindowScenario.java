@@ -52,6 +52,7 @@ final class CallWindowScenario {
             assertNotNull("Element Call's host hook never got the outputs; the page was asked " + page.served + " times", outs);
             String text = outs.getText();
             android.util.Log.i("CallWindowScenario", text);
+            QaShot.log(device, c, "CallWindowShot", "call-window");
             // CI's emulator runs without audio (-noaudio): a granted mic may still fail to start (NotReadableError or
             // NotFoundError). What must never happen is the call page being refused it.
             UiObject2 mic = pastSystemDialogs(device, By.text(java.util.regex.Pattern.compile("Mic (granted|[A-Z][A-Za-z]+Error)")), 20000);
