@@ -7,6 +7,14 @@ import android.os.SystemClock;
 import android.util.Log;
 import android.view.InputDevice;
 import android.view.MotionEvent;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebView;
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry;
+import androidx.test.runner.lifecycle.Stage;
+import androidx.test.uiautomator.By;
+import androidx.test.uiautomator.UiDevice;
+import androidx.test.uiautomator.UiObject2;
+import java.util.Collection;
 import androidx.test.platform.app.InstrumentationRegistry;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -20,7 +28,7 @@ import static org.junit.Assert.*;
 
 /**
  * wizard-ux issue 3018: a long-press on a word then a drag must keep the pressed word in the selection, forwards and
- * backwards, also when the finger first wobbles the other way. Real Android WebView (the app's SelectionWebView) with
+ * backwards, also when the finger first wobbles the other way. Real Android WebView (the app's SelectionWebView in the main window) with
  * the shell's own web/core/sel-menu.js, real touch input injected into the window: a hold, then a drag without lifting.
  * The same gestures run once on the page without sel-menu.js too, and both results are logged (tag LongPressDrag), so
  * Chrome's own behaviour on this WebView is on record next to the shell's. Run by {@link DeviceBridgeE2eTest}.
@@ -33,13 +41,21 @@ final class LongPressDragScenario {
     static void run() throws Exception {
         Instrumentation ins = InstrumentationRegistry.getInstrumentation();
         Context c = ins.getTargetContext();
-        Intent i = new Intent(c, SelectionDragTarget.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-        SelectionDragTarget.last = null;
-        c.startActivity(i);
-        long end = SystemClock.uptimeMillis() + 20_000;
-        while (SelectionDragTarget.last == null && SystemClock.uptimeMillis() < end) SystemClock.sleep(200);
-        SelectionDragTarget a = SelectionDragTarget.last;
-        assertNotNull("the selection window never came up", a);
+        c.startActivity(new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        MainActivity main = waitMain(30_000);
+        assertNotNull("the main window never came up", main);
+        // The app's own SelectionWebView with the page's WizardOSNative.selection bridge, alone in the main window.
+        SelectionWebView[] made = new SelectionWebView[1];
+        ins.runOnMainSync(() -> {
+            SelectionWebView w = new SelectionWebView(main);
+            w.getSettings().setJavaScriptEnabled(true);
+            w.addJavascriptInterface(new Object() {
+                @JavascriptInterface public void selection(int s) { w.selectionState(s); }
+            }, "WizardOSNative");
+            main.setContentView(w);
+            made[0] = w;
+        });
+        final WebView a = made[0];
         String shell = read(ins.getContext().getAssets().open("sel-menu.js"));
         List<String> report = new ArrayList<>(), failed = new ArrayList<>();
         try {
@@ -57,24 +73,24 @@ final class LongPressDragScenario {
                 }
             }
         } finally {
-            ins.runOnMainSync(a::finish);
+            ins.runOnMainSync(main::finish);
         }
         assertTrue("a long-press drag dropped the pressed word:\n" + String.join("\n", failed) + "\nall:\n" + String.join("\n", report), failed.isEmpty());
     }
 
-    private static void load(SelectionDragTarget a, String js) throws Exception {
+    private static void load(WebView a, String js) throws Exception {
         String html = "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
                 + "<style>body{margin:0;padding:120px 24px;font:22px/1.5 sans-serif}p{user-select:text;-webkit-user-select:text}.selmenu{display:none}</style>"
                 + (js.isEmpty() ? "" : "<script>" + js + "</script>")
                 + "</head><body><p id='t'>" + TEXT + "</p></body></html>";
-        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> a.webForQa().loadDataWithBaseURL("https://wizard.invalid/", html, "text/html", "utf-8", null));
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> a.loadDataWithBaseURL("https://wizard.invalid/", html, "text/html", "utf-8", null));
         long end = SystemClock.uptimeMillis() + 15_000;
         while (SystemClock.uptimeMillis() < end && !"\"ok\"".equals(eval(a, "document.readyState==='complete'&&document.getElementById('t')?'ok':''"))) SystemClock.sleep(200);
         SystemClock.sleep(500);
     }
 
     /** Long-press the word, hold, drag three words on (or back) without lifting, lift; returns the selected text. */
-    private static String gesture(Instrumentation ins, SelectionDragTarget a, String word, String move) throws Exception {
+    private static String gesture(Instrumentation ins, WebView a, String word, String move) throws Exception {
         eval(a, "getSelection().removeAllRanges()");
         SystemClock.sleep(400);
         String j = eval(a, "(()=>{const n=document.getElementById('t').firstChild,ws=[...n.data.matchAll(/[A-Za-z]+/g)];"
@@ -83,7 +99,7 @@ final class LongPressDragScenario {
         JSONObject o = new JSONObject(new JSONObject("{\"v\":" + j + "}").getString("v"));
         float dpr = (float) o.getDouble("dpr");
         int[] at = new int[2];
-        ins.runOnMainSync(() -> a.webForQa().getLocationOnScreen(at));
+        ins.runOnMainSync(() -> a.getLocationOnScreen(at));
         float wx = at[0] + (float) o.getJSONArray("w").getDouble(0) * dpr, wy = at[1] + (float) o.getJSONArray("w").getDouble(1) * dpr;
         boolean fwd = move.endsWith("forward");
         String to = fwd ? "f" : "b";
@@ -111,12 +127,29 @@ final class LongPressDragScenario {
         try { ins.sendPointerSync(e); } finally { e.recycle(); }
     }
 
-    private static String eval(SelectionDragTarget a, String js) throws Exception {
+    private static String eval(WebView a, String js) throws Exception {
         CountDownLatch done = new CountDownLatch(1);
         String[] out = { "null" };
-        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> a.webForQa().evaluateJavascript(js, v -> { out[0] = v; done.countDown(); }));
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> a.evaluateJavascript(js, v -> { out[0] = v; done.countDown(); }));
         done.await(10, TimeUnit.SECONDS);
         return out[0];
+    }
+
+    /** The resumed main window; taps Wait on CI's "isn't responding" dialogs (as RootScrollBarScenario). */
+    private static MainActivity waitMain(long ms) {
+        long end = SystemClock.uptimeMillis() + ms;
+        while (SystemClock.uptimeMillis() < end) {
+            MainActivity[] hit = new MainActivity[1];
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+                Collection<android.app.Activity> r = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED);
+                for (android.app.Activity x : r) if (x instanceof MainActivity && !(x instanceof AppSessionActivity)) hit[0] = (MainActivity) x;
+            });
+            if (hit[0] != null && hit[0].webForQa() != null) return hit[0];
+            UiObject2 wait = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).findObject(By.res("android:id/aerr_wait"));
+            if (wait != null) wait.click();
+            SystemClock.sleep(500);
+        }
+        return null;
     }
 
     private static String read(InputStream in) throws Exception {
