@@ -68,10 +68,12 @@ public final class LongPressSteer {
         st = OFF;
         float step = LINE_AT * slop;
         pts[0] = x0; pts[1] = y0;
+        // Just past Chrome's tap slop, as its own first move would be: Chrome keeps the end it moves this far ahead of
+        // the finger, so the drag reaches as far as it does without steering.
         if (Math.abs(dy) >= step) { // heading to another line: straight up or down from the press
-            pts[2] = x0; pts[3] = dy > 0 ? Math.max(y, y0 + step) : Math.min(y, y0 - step);
+            pts[2] = x0; pts[3] = y0 + (dy > 0 ? step : -step);
         } else { // along the line: straight left or right from the press
-            pts[2] = dx > 0 ? Math.max(x, x0 + step) : Math.min(x, x0 - step); pts[3] = y0;
+            pts[2] = x0 + (dx > 0 ? step : -step); pts[3] = y0;
         }
         return STEER;
     }
