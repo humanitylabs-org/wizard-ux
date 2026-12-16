@@ -208,8 +208,6 @@ public final class OrbVisibleScenario {
         assertTrue(what + ": the orb is visibly drawn (" + differ + "/" + n + " pixels differ from the screen without it)", n > 0 && differ * 2 > n);
     }
 
-    /** Issue 2351: the orb's look on screen, over its middle (the sphere): mean red, green, blue and the share of
-     *  white pixels (the mic). The old glossy picture is near black there with no white; the live orb is violet. */
     /** The two screen pictures look alike around (cx, cy): at least 9 in 10 sampled pixels within 30 of each other. */
     private static boolean same(Bitmap a, Bitmap b, int cx, int cy, int r) {
         if (a == null || b == null) return false;
@@ -226,6 +224,8 @@ public final class OrbVisibleScenario {
         return n > 0 && close * 10 >= n * 9;
     }
 
+    /** Issue 2351: the orb's look on screen, over its middle (the sphere): mean red, green, blue and the share of
+     *  white pixels (the mic). The old glossy picture is near black there with no white; the live orb is violet. */
     private static double[] look(Instrumentation inst, EverywhereService s, String what) {
         int[] box = onMain(inst, () -> {
             View w = s.qaWindow();
