@@ -6,7 +6,9 @@ import android.os.SystemClock;
 import android.view.ActionMode;
 import android.view.Menu;
 import android.view.MenuItem;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.webkit.WebView;
 
 /**
@@ -20,6 +22,14 @@ public class SelectionWebView extends WebView {
     // Set from the JS bridge thread, read on the UI thread.
     private volatile long downAt;
     private volatile boolean downEditable, selOurs;
+    /** When the page last said its text got selected, and when Android last started a selection toolbar here. */
+    private volatile long selAt, modeAt;
+    /** Keeps the long-pressed word in a long-press drag (wizard-ux issue 3018); off only for the before/after test. */
+    static volatile boolean steerLongPress = true;
+    /** The way the last long-press drag was steered (for the emulator test's log). */
+    static volatile String lastSteer = "", lastLines = "";
+    private long steerDown;
+    private final LongPressSteer steer;
 
     public SelectionWebView(Context c) {
         super(c);
@@ -31,12 +41,13 @@ public class SelectionWebView extends WebView {
         // Lists inside the page keep the scroll bars the page draws for them; the page itself still scrolls.
         setVerticalScrollBarEnabled(false);
         setHorizontalScrollBarEnabled(false);
+        steer = new LongPressSteer(ViewConfiguration.get(c).getScaledTouchSlop(), ViewConfiguration.getLongPressTimeout());
     }
 
     /** 1 finger down on page text · 2 finger down in a text field · 3 selection is the page's own · 0 selection gone. */
     public void selectionState(int s) {
         if (s == 1 || s == 2) { downAt = SystemClock.uptimeMillis(); downEditable = s == 2; if (s == 2) selOurs = false; }
-        else if (s == 3) selOurs = true;
+        else if (s == 3) { selOurs = true; selAt = SystemClock.uptimeMillis(); }
         else if (s == 0) selOurs = false;
     }
 
@@ -44,13 +55,101 @@ public class SelectionWebView extends WebView {
         return SelectionPolicy.ours(selOurs, downEditable, SystemClock.uptimeMillis() - downAt);
     }
 
+    /**
+     * A long-press then a drag keeps the pressed word in the selection (wizard-ux issue 3018): Chrome picks the end of
+     * the word it moves from the first few pixels of the drag, so those are held back and Chrome is shown the way the
+     * finger really goes (LongPressSteer). Taps, scrolls, handle drags and text fields pass untouched.
+     */
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent e) {
+        if (!steerLongPress) return super.dispatchTouchEvent(e);
+        long down = e.getDownTime();
+        boolean chrome = modeAt >= down, selected = !downEditable && (chrome || selAt >= down);
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                steer.down(e.getX(), e.getY(), e.getEventTime());
+                steerDown = down;
+                return super.dispatchTouchEvent(e);
+            case MotionEvent.ACTION_MOVE: {
+                if (downEditable) steer.off(); // a text field keeps Android's own selection drag, untouched
+                int r = steer.move(e.getX(), e.getY(), e.getEventTime(), e.getPointerCount(), selected, chrome);
+                if (r == LongPressSteer.HOLD) {
+                    if (selected && steer.wantsLines()) askLines();
+                    return true;
+                }
+                if (r == LongPressSteer.STEER) steerFirst(e);
+                return shifted(e);
+            }
+            case MotionEvent.ACTION_POINTER_DOWN:
+                steer.off();
+                return shifted(e);
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL: {
+                if (e.getActionMasked() == MotionEvent.ACTION_UP && steer.lift(e.getX(), e.getY(), selected, chrome) == LongPressSteer.STEER) {
+                    steerFirst(e);
+                    float[] d = steer.shift();
+                    moveTo(e, e.getX() + d[0], e.getY() + d[1], 0); // the drag lands where the finger lifted
+                }
+                try { return shifted(e); } finally { steer.end(); }
+            }
+            default:
+                return shifted(e);
+        }
+    }
+
+    /** Whether the selected word is the first and/or the last on its line (LongPressSteer.lines). */
+    private static final String LINES_JS = "(()=>{try{const s=getSelection();if(!s.rangeCount||s.isCollapsed)return '';"
+            + "const r=s.getRangeAt(0),q=r.getClientRects();if(!q.length)return '';const f=q[0],l=q[q.length-1];"
+            + "const at=(n,i)=>{const x=document.createRange();x.setStart(n,i);x.setEnd(n,i+1);return x.getBoundingClientRect();};"
+            + "let a='',b='';const en=r.endContainer,sn=r.startContainer;"
+            + "if(en.nodeType===3)for(let i=r.endOffset;i<en.data.length;i++)if(/\\S/.test(en.data[i])){if(at(en,i).top>l.top+l.height/2)b='e';break;}"
+            + "if(sn.nodeType===3)for(let i=r.startOffset-1;i>=0;i--)if(/\\S/.test(sn.data[i])){if(at(sn,i).bottom<f.bottom-f.height/2)a='s';break;}"
+            + "return a+b;}catch(_){return ''}})()";
+
+    private void askLines() {
+        final long down = steerDown;
+        steer.asking();
+        evaluateJavascript(LINES_JS, v -> {
+            if (v == null || down != steerDown) return;
+            steer.lines(v.contains("s"), v.contains("e"));
+            lastLines = v;
+        });
+    }
+
+    /** The anchor and the steering move Chrome sees before e (LongPressSteer). */
+    private void steerFirst(MotionEvent e) {
+        float[] p = steer.points();
+        moveTo(e, p[0], p[1], 2);
+        moveTo(e, p[2], p[3], 1);
+        lastSteer = (p[3] != p[1] ? (p[3] > p[1] ? "down" : "up") : (p[2] > p[0] ? "right" : "left"));
+    }
+
+    /** e handed on, moved by the steering shift of this touch (none when nothing was steered). */
+    private boolean shifted(MotionEvent e) {
+        float[] d = steer.shift();
+        if (d[0] == 0f && d[1] == 0f) return super.dispatchTouchEvent(e);
+        MotionEvent m = MotionEvent.obtain(e);
+        m.offsetLocation(d[0], d[1]);
+        try { return super.dispatchTouchEvent(m); } finally { m.recycle(); }
+    }
+
+    /** One move of the only finger to (x, y), just before e. */
+    private void moveTo(MotionEvent e, float x, float y, long before) {
+        long t = Math.max(e.getDownTime(), e.getEventTime() - before);
+        MotionEvent m = MotionEvent.obtain(e.getDownTime(), t, MotionEvent.ACTION_MOVE, x, y, e.getMetaState());
+        m.setSource(e.getSource());
+        try { super.dispatchTouchEvent(m); } finally { m.recycle(); }
+    }
+
     @Override
     public ActionMode startActionMode(ActionMode.Callback cb, int type) {
+        modeAt = SystemClock.uptimeMillis();
         return super.startActionMode(type == ActionMode.TYPE_FLOATING && ours() ? new Quiet(cb) : cb, type);
     }
 
     @Override
     public ActionMode startActionMode(ActionMode.Callback cb) {
+        modeAt = SystemClock.uptimeMillis();
         return super.startActionMode(ours() ? new Quiet(cb) : cb);
     }
 

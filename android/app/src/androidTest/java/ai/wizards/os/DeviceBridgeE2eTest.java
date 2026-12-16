@@ -59,6 +59,11 @@ public class DeviceBridgeE2eTest {
         CommRouteScenario.run();
     }
 
+    /** wizard-ux#3018: a long-press then a drag keeps the pressed word, forwards, backwards and after a wobble. */
+    @Test public void longPressDragKeepsThePressedWord() throws Exception {
+        LongPressDragScenario.run();
+    }
+
     /** wizard-ux#2862: the main window draws no scroll bar of its own over the composer and dock; the page still scrolls. */
     @Test public void mainWindowDrawsNoScrollBarOverTheDockAndThePageStillScrolls() throws Exception {
         RootScrollBarScenario.run();
