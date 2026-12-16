@@ -1973,6 +1973,7 @@
     "core/own-views.js",
     "core/pages.css",
     "core/pages.js",
+    "core/paused-reply-capsule.css",
     "core/phone-banner.css",
     "core/phone-banner.js",
     "core/phone-bar.js",
