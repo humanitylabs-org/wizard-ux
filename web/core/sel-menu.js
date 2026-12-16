@@ -523,9 +523,9 @@
    * leaves the selection running from the word's far edge, so the pressed word drops out. Android sends the page a
    * touchcancel once its selection starts, so the hold above stops seeing the finger: the word the long-press selected
    * is remembered, and while that drag goes on a selection that leaves it out right beside it is set back to run from
-   * it (inclusive) to where the drag put the other end. Ends at the next touch, when the selection goes, or once the
+   * it (inclusive) to where the drag put the other end, once the drag holds still. Ends at the next touch, when the selection goes, or once the
    * selection has been still for KEEP_MS (a handle drag after that is the owner's own). A mouse never starts it. */
-  const KEEP_MS = 3000, PRESS_MS = 3000;
+  const KEEP_MS = 3000, PRESS_MS = 3000, KEEP_STILL = 120; // KEEP_STILL under settle()'s 160 ms: the menu shows on the mended words
   let press = null, keep = null; // press: this touch's point; keep: { r: the pressed word's range, t: its last change }
   const ptAt = (n, o) => { const x = document.createRange(); x.setStart(n, o); return x; };
   const cmp = (n1, o1, n2, o2) => -ptAt(n1, o1).comparePoint(n2, o2); // -1 before, 0 same, 1 after
@@ -546,16 +546,22 @@
     const k = keep, w = k.r;
     if (Date.now() - k.t > KEEP_MS || !w.startContainer.isConnected || w.collapsed) { keep = null; return; }
     k.t = Date.now();
+    // Only once the drag holds still (lifted, or paused): mid-drag Chrome steps on from the selection it made, and a
+    // change under it while it crosses the word stops it following the finger (seen on an Android emulator).
+    clearTimeout(k.still); const snap = selSnap();
+    k.still = setTimeout(() => { if (keep === k && selSnap() === snap) try { mend(s, w); } catch (e) {} }, KEEP_STILL);
+  }
+  // The selection without the pressed word: from it (inclusive) to where the drag put the other end.
+  function mend(s, w) {
+    if (s.isCollapsed || !s.rangeCount) return;
     const r = s.getRangeAt(0), S = [r.startContainer, r.startOffset], E = [r.endContainer, r.endOffset], WS = [w.startContainer, w.startOffset], WE = [w.endContainer, w.endOffset];
     const s0 = cmp(...S, ...WS), e0 = cmp(...E, ...WE);
     if (s0 <= 0 && e0 >= 0) return; // the word is in it
     let set = null;
     if (e0 > 0 && (cmp(...S, ...WE) <= 0 || noWords(...WE, ...S))) set = [...WS, ...E]; // dragged on past it: from its start
     else if (s0 < 0 && (cmp(...E, ...WS) >= 0 || noWords(...E, ...WS))) set = [...WE, ...S]; // dragged back past it: from its end
+    else if (s0 >= 0 && e0 <= 0) set = [...WS, ...WE]; // a part of the word (lifted on it): the whole word
     if (set) s.setBaseAndExtent(...set);
-    // A part of the word: the drag is passing back over it, and Chrome steps on from where it is, so it is left alone
-    // while it moves; still there once the finger stopped (or lifted on it), it becomes the whole word.
-    else if (s0 >= 0 && e0 <= 0) { const snap = selSnap(); clearTimeout(k.part); k.part = setTimeout(() => { if (keep === k && selSnap() === snap) try { s.setBaseAndExtent(...WS, ...WE); } catch (e) {} }, 300); }
   }
   function lpEnd(show) {
     const g = lp; lp = null; if (!g) return;
