@@ -54,7 +54,8 @@ final class QuietPushScenario {
             // 1. Something unread: one line, the Unread one, held by the service.
             UnreadBadges.applyCount(c, 0);
             UnreadBadges.applyCount(c, 3);
-            List<StatusBarNotification> on = waitFor(nm, "3 unread: only the Unread line", s -> ids(s).equals(List.of(QuietPushPolicy.UNREAD_ID)) && fgs(s.get(0)));
+            List<StatusBarNotification> on = waitFor(nm, "3 unread: only the Unread line", s -> ids(s).equals(List.of(QuietPushPolicy.UNREAD_ID)) && fgs(s.get(0)) && "3 unread".equals(text(s.get(0))));
+            // (the count of 0 just before posts the bare line first: wait for the 3 to replace it, not for any line)
             StatusBarNotification one = on.get(0);
             assertEquals("Messenger", title(one));
             assertEquals("3 unread", text(one));
