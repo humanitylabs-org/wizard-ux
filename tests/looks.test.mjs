@@ -14,7 +14,7 @@ const CSP = "default-src 'self' data: blob:; connect-src 'none'; frame-src 'none
 const json = v => JSON.parse(JSON.stringify(v));
 
 // One shell page: `on` = the switch, `stored` = this device's choice, `own` = the Agent Service's owner Looks.
-function shellPage({ on = true, stored = null, search = '', own = [], consent = null } = {}) {
+function shellPage({ on = true, stored = null, search = '', own = [], consent = null, pathname = '/wizard-os-home/' } = {}) {
   const document = createDocument({ url: 'https://box.test/wizard-os-home/' });
   if (on) document.documentElement.setAttribute('data-tweaks', 'wizard/looks');
   const store = new Map();
@@ -33,7 +33,7 @@ function shellPage({ on = true, stored = null, search = '', own = [], consent = 
     return { ok: !!body, status: body ? 200 : 404, json: async () => { if (!body) throw new Error('404'); return body; } };
   };
   const ctx = {
-    document, location: { search, pathname: '/wizard-os-home/', origin: 'https://box.test', href: 'https://box.test/wizard-os-home/' + search },
+    document, location: { search, pathname, origin: 'https://box.test', href: 'https://box.test/wizard-os-home/' + search },
     localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) },
     fetch, URL, URLSearchParams, console, JSON, Date, Math, Promise,
     setTimeout: (f, ms) => { timers.push({ f, ms }); return timers.length; }, clearTimeout: id => { if (timers[id - 1]) timers[id - 1].f = null; },
@@ -146,6 +146,21 @@ test('?look=classic always loads Classic', async () => {
   const p = shellPage({ stored: { id: 'pasture', at: 1, options: {} }, search: '?look=classic' });
   await p.settle();
   assert.equal(p.frame(), null);
+});
+
+test('a pinned app session never wears a Look, even when another device picks one (look-sync adopt)', async () => {
+  for (const o of [{ search: '?app-session=notes' }, { pathname: '/wizard-os-home/app-session.html' }]) {
+    const p = shellPage({ stored: { id: 'pasture', at: 1, options: {} }, ...o });
+    await p.settle();
+    assert.equal(p.frame(), null, 'no Look at load');
+    p.L.adopt({ id: 'office', at: 2, options: {} });
+    await p.settle();
+    assert.equal(p.frame(), null, 'no Look after another device picked one');
+    assert.equal(p.L.chosen.id, 'office', 'the choice is still kept for the full shell');
+    p.L.choose('pasture');
+    await p.settle();
+    assert.equal(p.frame(), null, 'no Look after a choice either');
+  }
 });
 
 test('with the switch off nothing mounts, registers in Settings or fetches, even with a stored choice', async () => {

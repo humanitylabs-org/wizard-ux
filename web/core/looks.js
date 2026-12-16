@@ -329,7 +329,7 @@
   /* What this load should wear: the chosen Look when the switch is on, it is installed, allowed here and consented. */
   let settling = false;
   async function settle() {
-    if (!on()) { unmount(); return; }
+    if (!on() || pinnedSession()) { unmount(); return; }
     const id = state.chosen.id;
     if (id === CLASSIC || state.skipped) { unmount(); return; }
     if (settling) return; settling = true;
@@ -387,8 +387,12 @@
   window.WosLooks = { API, SWITCH, CLASSIC, OPS, PERMS, words, manifest, optionsOf, chatRows, handle,
     get on() { return on(); }, get chosen() { return { ...state.chosen }; }, get active() { return state.active; }, get state() { return { chosen: { ...state.chosen }, active: state.active, skipped: state.skipped, notice: state.notice, looks: state.looks?.map(l => l.id) || null }; },
     list, choose, adopt, consent, settle, setOption, subscribe: fn => { subs.add(fn); return () => subs.delete(fn); } };
-  // A pinned app session (core/pin-doc.js) is one app, never a Look.
-  if (!isDoc || window.WizPinDoc?.active === true || /[?&]app-session=/.test(location.search || '') || /app-session\.html$/.test(location.pathname || '')) return;
+  // A pinned app session (core/pin-doc.js) is one app, never a Look: no boot here, and settle() (also reached through
+  // look-sync's adopt() or a choose()) never mounts one.
+  function pinnedSession() {
+    return window.WizPinDoc?.active === true || /[?&]app-session=/.test(location.search || '') || /app-session\.html$/.test(location.pathname || '');
+  }
+  if (!isDoc || pinnedSession()) return;
   // The switch lives on <html data-tweaks> (core/skin-host.js): settle whenever it changes, and once the page is up.
   const boot = () => { register(); void settle(); };
   try { new MutationObserver(() => { register(); void settle(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] }); } catch (_) {}
