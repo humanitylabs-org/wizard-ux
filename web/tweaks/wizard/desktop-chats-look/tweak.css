@@ -1,0 +1,70 @@
+/* Lighter desktop Chats (humanitylabs-org/wizard-ux#3040, switch wizard/desktop-chats-look, off by default; Robert's
+ * approved desktop mockup). The AI apps desktop's chats pane only (.aad-chan under data-shell="desktop"): the phone and
+ * the Classic desktop never match. Same rows, markup and actions (core/chats-inboxrows.js rows, core/chats-drafts.js
+ * draft row, WizCore.pillBar in core/chats-sent.js); only their drawing changes, in Inbox and Sent alike:
+ * 1. Row pictures: the tag / subject / agent circle 48 -> 40 px (0.83x), its glyph scaling with it (66.667 %, core/
+ *    slim-chat-rows.css), a finer 1.3 stroke, a lighter wash of the row's own tint (--ch-ti, --ch-ib-tint: the
+ *    per-tag and alert colours of chats-cool-icons.css) and only the tight glow. Row height stays 60 px (its
+ *    min-height); the text and the hairline start 8 px further left together (12 + 40 + 12 = 64).
+ * 2. The Inbox / Sent group on a subtly raised plum (the accent over the pane's own lift) instead of the grey cast;
+ *    one quiet hairline from the text column, none around a selected or draft row.
+ * 3. A selected row: a restrained violet wash with round corners. A saved new-chat draft (Drafts): the same row
+ *    shape on a visibly richer purple, its pencil in a 40 px circle on the text column; label and behaviour as before.
+ * 4. The Inbox / Sent bar: centred in the room before the sidebar's + (right 16 px, 48 px wide: layouts/ai-apps/
+ *    desktop.css), at least 12 px each side; the active tab a violet fill with the skin's text ink, the other tab
+ *    the secondary ink on a faint plum. Both tab states keep >= 4.5:1 (tests/qa-desktop-chats-look.cjs).
+ * Colours come from skin roles (--wz-accent, --wz-text, --wz-text-secondary, --wz-surface-raised, --aad-panel-lift),
+ * so a light skin reads too. */
+html[data-tweaks~="wizard/desktop-chats-look"][data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan {
+  --dcl-accent: var(--wz-accent, var(--violet-2));
+  --dcl-plum: color-mix(in srgb, var(--dcl-accent) 7%, transparent);
+  --dcl-line: color-mix(in srgb, var(--wz-text) 8%, transparent);
+  --dcl-sel: color-mix(in srgb, var(--dcl-accent) 13%, transparent);
+  --dcl-draft: color-mix(in srgb, var(--dcl-accent) 30%, transparent);
+  --dcl-bar: color-mix(in srgb, var(--dcl-accent) 8%, var(--wz-surface-raised, var(--wz-panel)));
+  --dcl-on: color-mix(in srgb, var(--dcl-accent) 40%, var(--wz-surface-raised, var(--wz-panel)));
+}
+
+/* 1. the circles */
+html[data-tweaks~="wizard/desktop-chats-look"][data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list .ch-ib-wrap.ch-ib-slim .ch-ib-av:not(#_) { width: 40px; height: 40px; font-size: 1.25rem; }
+html[data-tweaks~="wizard/desktop-chats-look"][data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list .ch-ib-wrap.ch-ib-slim .ch-ib-av > :is(svg, .ag-sig):not(.ch-ti-ic):not(#_) { width: 25px; height: 25px; font-size: 0.625rem; }
+html[data-tweaks~="wizard/desktop-chats-look"][data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list .ch-ib-av > svg.ch-ti-ic:not(#_):not(#_) { stroke-width: 1.3; }
+html[data-tweaks~="wizard/desktop-chats-look"][data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list .ch-ib-wrap.ch-ti .ch-ib-av.ch-ib-ti:not(#_):not(#_) {
+  background: color-mix(in srgb, var(--ch-ti) 15%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ch-ti) 14%, transparent);
+}
+html[data-tweaks~="wizard/desktop-chats-look"][data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list .ch-ib-av.ch-ib-subj:not(#_):not(#_) {
+  background: color-mix(in srgb, var(--ch-ib-tint) 15%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ch-ib-tint) 14%, transparent);
+}
+html[data-tweaks~="wizard/desktop-chats-look"][data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list .ch-ib-wrap.ch-ti .ch-ib-av.ch-ib-ti > svg.ch-ti-ic:not(#_) {
+  filter: drop-shadow(0 0 1px light-dark(transparent, color-mix(in srgb, var(--ch-ti) 40%, transparent)));
+}
+html[data-tweaks~="wizard/desktop-chats-look"][data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list .ch-ib-av.ch-ib-subj > svg.ch-ti-ic:not(#_) {
+  filter: drop-shadow(0 0 1px light-dark(transparent, color-mix(in srgb, var(--ch-ib-tint) 40%, transparent)));
+}
+/* 2. the plum group and its hairlines (from the text column, 12 + 40 + 12) */
+html[data-tweaks~="wizard/desktop-chats-look"][data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list .ch-sec.ch-ib > .ch-sec-b:not(#_) {
+  background: linear-gradient(var(--dcl-plum), var(--dcl-plum)), linear-gradient(var(--aad-panel-lift), var(--aad-panel-lift)), linear-gradient(var(--wz-surface), var(--wz-surface)), var(--wz-canvas);
+}
+html[data-tweaks~="wizard/desktop-chats-look"][data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list .ch-ib-wrap + .ch-ib-wrap.ch-ib-slim:not(#_)::before { left: 64px; right: 12px; background: var(--dcl-line); }
+html[data-tweaks~="wizard/desktop-chats-look"][data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list :is(.ch-ib-wrap.cur, .ch-ib-wrap.cur + .ch-ib-wrap).ch-ib-slim:not(#_)::before { content: none; }
+/* 3. selected and draft */
+html[data-tweaks~="wizard/desktop-chats-look"][data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list .ch-ib-wrap.cur > .ch-row.ch-ib-row:not(#_) { background: var(--dcl-sel); border-radius: 12px; }
+html[data-tweaks~="wizard/desktop-chats-look"][data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list .ch-draft > .ch-row.draft:not(#_) {
+  min-height: 60px; align-items: center; gap: 12px; padding: 6px 40px 6px 12px; border-radius: 12px; background: var(--dcl-draft);
+}
+html[data-tweaks~="wizard/desktop-chats-look"][data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list .ch-draft > .ch-row.draft:is(:hover, :active):not(#_) { background: color-mix(in srgb, var(--dcl-accent) 36%, transparent); }
+html[data-tweaks~="wizard/desktop-chats-look"][data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list .ch-draft > .ch-row.draft > .emo:not(#_) {
+  flex: none; width: 40px; height: 40px; margin: 0; border-radius: 50%; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--dcl-accent) 22%, transparent); color: var(--wz-text); font-size: 1.125rem;
+}
+html[data-tweaks~="wizard/desktop-chats-look"][data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list .ch-draft > .ch-draft-x:not(#_) { top: 50%; transform: translateY(-50%); }
+/* 4. the Inbox / Sent bar */
+html[data-tweaks~="wizard/desktop-chats-look"][data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-pills > .ch-pdock > .ch-pbar:not(#_) {
+  left: 0; right: 64px; margin-inline: auto; max-width: calc(100% - 88px);
+  background-image: linear-gradient(var(--dcl-bar), var(--dcl-bar));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dcl-accent) 16%, transparent), 0 6px 20px color-mix(in srgb, black 32%, transparent);
+}
+html[data-tweaks~="wizard/desktop-chats-look"][data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-ist > .ch-pdock > .ch-pbar:not(#_) { width: 224px; }
+html[data-tweaks~="wizard/desktop-chats-look"][data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-pbar > .ch-ppill.on:not(#_) { background-color: var(--dcl-on); color: var(--wz-text, white); }
