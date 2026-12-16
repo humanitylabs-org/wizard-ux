@@ -79,6 +79,7 @@ test('a chosen Look mounts one sandboxed frame, allow-scripts only, served with 
 test('the Look CSP is on every built-in Look file the shell serves', () => {
   const conf = read('packaging/look-static.conf');
   assert.ok(conf.includes(`Content-Security-Policy "${CSP}`), 'look-static.conf sends the Look CSP');
+  assert.ok(/sandbox allow-scripts" always;/.test(conf), 'a Look page opened directly is still sandboxed');
   const tpl = read('packaging/nginx.conf.template');
   for (const at of ['/wizard-os-home/looks/', '/wizard-ux/looks/']) {
     const i = tpl.indexOf(`location ^~ ${at} {`);

@@ -18,7 +18,7 @@ const repo = path.resolve(__dirname, '..'), origin = 'https://looks.test', prefi
 const web = path.resolve(process.env.QA_WEB || path.join(repo, 'web')), out = process.env.QA_OUT || '';
 const real = process.env.QA_ORIGIN || '';
 if (out) fs.mkdirSync(out, { recursive: true });
-const LOOK_CSP = "default-src 'self' data: blob:; connect-src 'none'; frame-src 'none'";
+const LOOK_CSP = "default-src 'self' data: blob:; connect-src 'none'; frame-src 'none'; sandbox allow-scripts";
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
 const shape = s => ({ id: s.id, title: s.title, runtime: 'direct', status: s.status || 'completed', updated_at: iso(s.at), updatedAt: iso(s.at), last_active: s.at / 1000, message_count: 2, messageCount: 2,
   archived: false, preview: s.preview || 'SECRET reply text', ...(s.attention ? { wizard_attention: s.attention } : {}), ...(s.status === 'running' ? { wizard_run_id: 'run-' + s.id, wizard_assigned_at: iso(s.at) } : {}) });
