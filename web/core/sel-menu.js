@@ -560,7 +560,10 @@
     let set = null;
     if (e0 > 0 && (cmp(...S, ...WE) <= 0 || noWords(...WE, ...S))) set = [...WS, ...E]; // dragged on past it: from its start
     else if (s0 < 0 && (cmp(...E, ...WS) >= 0 || noWords(...E, ...WS))) set = [...WE, ...S]; // dragged back past it: from its end
-    else if (s0 >= 0 && e0 <= 0) set = [...WS, ...WE]; // a part of the word (lifted on it): the whole word
+    else if (s0 >= 0 && e0 <= 0) { // a part of the word: the whole word, its far edge in the way the drag is going
+      const A = [s.anchorNode, s.anchorOffset];
+      if (!cmp(...A, ...WS)) set = [...WE, ...WS]; else if (!cmp(...A, ...WE)) set = [...WS, ...WE];
+    }
     if (set) s.setBaseAndExtent(...set);
   }
   function lpEnd(show) {

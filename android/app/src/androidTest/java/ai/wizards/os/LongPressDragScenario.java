@@ -28,7 +28,7 @@ import static org.junit.Assert.*;
 
 /**
  * wizard-ux issue 3018: a long-press on a word then a drag must keep the pressed word in the selection, forwards and
- * backwards, also when the finger first wobbles the other way. Real Android WebView (the app's SelectionWebView in the main window) with
+ * backwards, also when the finger first wobbles the other way, and still reach the finger wherever Chrome alone does. Real Android WebView (the app's SelectionWebView in the main window) with
  * the shell's own web/core/sel-menu.js, real touch input injected into the window: a hold, then a drag without lifting.
  * The same gestures run once on the page without sel-menu.js too, and both results are logged (tag LongPressDrag), so
  * Chrome's own behaviour on this WebView is on record next to the shell's. Run by {@link DeviceBridgeE2eTest}.
@@ -37,6 +37,8 @@ final class LongPressDragScenario {
     private LongPressDragScenario() { }
     private static final String TAG = "LongPressDrag";
     private static String lastLog = "";
+    private static final List<String> TEXT_WORDS = java.util.Arrays.asList(TEXT.split(" "));
+    private static final java.util.Map<String, Boolean> chromeReach = new java.util.HashMap<>();
     private static final String TEXT = "So it is a test of selection behaviour today and the pressed word stays in what gets selected";
 
     static void run() throws Exception {
@@ -65,8 +67,15 @@ final class LongPressDragScenario {
                 for (String word : new String[] { "test", "it", "behaviour" }) {
                     for (String move : new String[] { "forward", "backward", "wobble-forward", "wobble-backward" }) {
                         String got = gesture(ins, a, word, move);
-                        boolean keeps = java.util.Arrays.asList(got.split("[^A-Za-z]+")).contains(word);
-                        String line = (withShell ? "shell" : "chrome-only") + " " + word + " " + move + ": \"" + got + "\"" + (keeps ? "" : "  <- pressed word dropped");
+                        List<String> ws = java.util.Arrays.asList(got.trim().split("[^A-Za-z]+"));
+                        int at = TEXT_WORDS.indexOf(word);
+                        // Reach: a word past the pressed one in the drag's direction (the finger's end), when Chrome alone got one.
+                        boolean reach = false;
+                        for (String x : ws) { int k = TEXT_WORDS.indexOf(x); if (k >= 0 && (move.endsWith("forward") ? k > at : k < at)) reach = true; }
+                        String key = word + " " + move;
+                        if (!withShell) chromeReach.put(key, reach);
+                        boolean keeps = ws.contains(word) && (!withShell || reach || !Boolean.TRUE.equals(chromeReach.get(key)));
+                        String line = (withShell ? "shell" : "chrome-only") + " " + word + " " + move + ": \"" + got + "\"" + (keeps ? "" : "  <- pressed word dropped or the drag stopped short");
                         Log.i(TAG, line);
                         report.add(line);
                         if (withShell && !keeps) failed.add(line + "\n    " + lastLog);

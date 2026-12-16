@@ -105,6 +105,12 @@ const server=http.createServer((req,res)=>{
     {const w=words[4];await reset();await touch('touchStart',w);await page.waitForTimeout(250);await chromeSelects(w);await page.waitForTimeout(650);await touch('touchCancel');await tick();
       await dragStep(w.j,w.i+2);await tick(80);const moving=await sel();await extend(w.i+1);await tick(80);const moving2=await sel();await tick(400);
       check(moving==='st'&&moving2==='est'&&(await sel())==='test','a drag passing back over the word is left alone while it moves and is the whole word once still',{moving,moving2,s:await sel()});}
+    // Paused on the word on the way back (base at its start, the finger going left): the whole word, its start the moving
+    // end, so the drag carries on to the left from there.
+    {const w=words[4];await reset();await touch('touchStart',w);await page.waitForTimeout(250);await chromeSelects(w);await page.waitForTimeout(650);await touch('touchCancel');await tick();
+      await dragStep(w.i,w.i+2);await tick(300);const o=await page.evaluate(()=>{const s=getSelection();return [String(s),s.anchorOffset,s.focusOffset];});
+      await extend(words[2].i);await tick(300);
+      check(o[0]==='test'&&o[1]===w.j&&o[2]===w.i&&(await sel())==='is a test','a pause on the word on the way back keeps the drag going back from it',{o,s:await sel()});}
     // A new touch ends it: a selection made after it is left alone.
     {const w=words[4];await reset();await touch('touchStart',w);await page.waitForTimeout(250);await chromeSelects(w);await page.waitForTimeout(650);await touch('touchCancel');await tick();
       const m2=await W('m2',2);await touch('touchStart',m2);await tick(80);await touch('touchEnd');await tick();
