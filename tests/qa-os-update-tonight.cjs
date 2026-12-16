@@ -1,18 +1,19 @@
 'use strict';
-// WizardOS updates overnight + Ask me's Install now / Tonight / Later (humanitylabs-org/wizard-os#1672).
+// WizardOS updates overnight + Ask me's Install now / Tonight / Skip + Off (humanitylabs-org/wizard-os#1672).
 // The real shell (phone 412 px, desktop 1440x900 and 900x800) on a synthetic origin; the App Manager is a fake answering
 // like wam updates.status() on an Ask me, For testers box, or, with QA_WAM_URL=<url>, a server running the real wam
-// code (GET and POST forwarded). Checks: Settings words for both modes, the card's three answers, Tonight sends
-// {"action":"tonight"} and the card then says "Installs tonight" with Install now and no Home prompt; Later hides the
-// Home prompt; the Home prompt shows the same three answers. QA_OUT=<dir> saves shots.
+// code (GET and POST forwarded). Checks: Settings words for the three modes, the card's three answers, Tonight sends
+// {"action":"tonight"} and the card then says "Installs tonight" with Install now and no Home prompt; Off says it never
+// checks; Skip hides the Home prompt; the Home prompt shows the same three answers. QA_OUT=<dir> saves shots.
 const {chromium}=require('../tools/qa-playwright.cjs');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(process.env.QA_WEB||path.join(__dirname,'../web')),origin='https://os-update-tonight.test',prefix='/wizard-os-home/';
 const wamUrl=process.env.QA_WAM_URL||'';
 const out=process.env.QA_OUT||'';if(out)fs.mkdirSync(out,{recursive:true});
 const type=f=>f.endsWith('.js')||f.endsWith('.mjs')?'text/javascript':f.endsWith('.css')?'text/css':f.endsWith('.html')?'text/html':f.endsWith('.json')?'application/json':f.endsWith('.svg')?'image/svg+xml':'application/octet-stream';
-const NIGHT={from:1,to:5,zone:'America/New_York',zone_source:'owner',tonight:false,later:false};
-const ASK={mode:'ask',chosen:true,channel:'latest',installed:'0.3.840',latest:'0.3.843',stable:'0.3.840',update_available:true,unpinned:false,checked:true,installing:false,interrupted:false,auto_installs:'tonight',night:NIGHT};
+const NIGHT={from:1,to:5,zone:'America/New_York',zone_source:'owner',quiet_minutes:30,check_minutes:30,tonight:false,skip:null,asked_today:false,later:false};
+const ASK={mode:'ask',chosen:true,channel:'latest',installed:'0.3.840',latest:'0.3.843',stable:'0.3.840',update_available:true,unpinned:false,checked:true,installing:false,interrupted:false,auto_installs:'tonight',night:NIGHT,prompt:{show:true,version:'0.3.843'}};
+const CAP={auto:'Installs between 1 and 5 a.m. your time, once Wizard has been quiet for 30 minutes.',ask:'Nothing installs until you tap Install.',off:'Never checks or asks. Use Check for updates when you want one.'};
 async function boot(browser,{shell='phone',w=412,h=915}={}){
  const phone=shell==='phone';
  const ctx=await browser.newContext({viewport:{width:w,height:h},isMobile:phone,hasTouch:phone,serviceWorkers:'block',...(process.env.QA_TZ?{timezoneId:process.env.QA_TZ}:{})});
@@ -33,8 +34,10 @@ async function boot(browser,{shell='phone',w=412,h=915}={}){
   if(p===prefix+'store-install/_updates'){
    if(q.method()==='GET')return r.fulfill({json:box.status});
    const body=JSON.parse(q.postData()||'{}');box.posts.push(body);
-   if(body.mode)box.status={...box.status,mode:body.mode};
-   if(body.action==='tonight'||body.action==='later')box.status={...box.status,night:{...box.status.night,[body.action]:true}};
+   const P=(show)=>({show,version:box.status.latest});
+   if(body.mode)box.status={...box.status,mode:body.mode,prompt:P(body.mode==='ask'&&!box.status.night.tonight&&!box.status.night.asked_today)};
+   if(body.action==='tonight')box.status={...box.status,night:{...box.status.night,tonight:true,asked_today:true,later:true},prompt:P(false)};
+   if(body.action==='skip')box.status={...box.status,night:{...box.status.night,skip:body.version,asked_today:true,later:true},prompt:P(false)};
    return r.fulfill({json:box.status});
   }
   if(!['GET','HEAD'].includes(q.method()))return r.fulfill({status:405,json:{error:'refused by test'}});
@@ -81,23 +84,30 @@ const LAYOUTS=[{name:'phone',shell:'phone',w:412,h:915},{name:'desktop-wide',she
    // Ask me: three answers in Settings; Tonight is saved and the card says so.
    const {ctx,pg,errors,box}=await boot(browser,L);await settings(pg,L.shell==='phone');
    const g=await group(pg);
-   assert.deepEqual(g.buttons,['Install now','Tonight','Later'],L.name+': '+JSON.stringify(g));
+   assert.deepEqual(g.buttons,['Install now','Tonight','Skip'],L.name+': '+JSON.stringify(g));
    assert.ok(g.inside&&!g.clipped,L.name+': buttons fit the card');
-   assert.match(g.hint,/Asks first when an update is ready: Install now, Tonight or Later\./);
+   assert.equal(g.hint,CAP.ask);
+   assert.deepEqual(await pg.evaluate(()=>[...document.querySelectorAll('[data-settings-feature="updates"] [data-osu-auto] [role=radio]')].filter(b=>b.getClientRects().length).map(b=>b.innerText.trim())),['Automatic','Ask me','Off']);
    await shot(pg,`ask-${L.name}.png`);
    await pg.locator('[data-osu-group] .osu-card [data-osu="tonight"]:visible').first().click();
    await pg.waitForFunction(()=>/Installs tonight/.test(document.querySelector('[data-settings-feature="updates"] .osu-card')?.innerText||''),null,{timeout:10000});
    const t=await group(pg);
-   assert.deepEqual(t.buttons,['Install now']);assert.match(t.card,/Installs tonight \(about 1–5 a\.m\. your time\)/);
+   assert.deepEqual(t.buttons,['Install now']);assert.match(t.card,/Installs tonight \(1–5 a\.m\. your time\)/);
    assert.deepEqual(box.posts.filter(b=>b.action),[{action:'tonight'}]);
    await shot(pg,`tonight-${L.name}.png`);
    // Automatic: the overnight words.
    await pg.locator('[data-osu-group] [data-osu="auto"]:visible').first().click();
-   await pg.waitForFunction(()=>/Install overnight/.test(document.querySelector('[data-settings-feature="updates"] [data-osu-auto] .st-hint')?.innerText||''),null,{timeout:10000});
+   await pg.waitForFunction(()=>/Installs between/.test(document.querySelector('[data-settings-feature="updates"] [data-osu-auto] .st-hint')?.innerText||''),null,{timeout:10000});
    const a=await group(pg);
-   assert.equal(a.hint,'Install overnight (about 1–5 a.m. your time) when you’re not using Wizard. Never during a chat.');
+   assert.equal(a.hint,CAP.auto);
    await shot(pg,`auto-${L.name}.png`);
-   assert.deepEqual(errors,[]);results.push({layout:L.name,ask:g,tonight:t.card,auto:a.hint,posts:box.posts});await ctx.close();
+   // Off: only in Settings; never checks or asks.
+   await pg.locator('[data-osu-group] [data-osu="off"]:visible').first().click();
+   await pg.waitForFunction(()=>/Never checks/.test(document.querySelector('[data-settings-feature="updates"] [data-osu-auto] .st-hint')?.innerText||''),null,{timeout:10000});
+   const o=await group(pg);
+   assert.equal(o.hint,CAP.off);assert.deepEqual(o.buttons,['Install now']);
+   await shot(pg,`off-${L.name}.png`);
+   assert.deepEqual(errors,[]);results.push({layout:L.name,ask:g,tonight:t.card,auto:a.hint,off:o.hint,posts:box.posts});await ctx.close();
   }
   // Home prompt (phone): the same three answers; Later hides it.
   if(!process.env.QA_LAYOUTS||process.env.QA_HOME){
@@ -106,12 +116,12 @@ const LAYOUTS=[{name:'phone',shell:'phone',w:412,h:915},{name:'desktop-wide',she
    await pg.evaluate(()=>document.getElementById('wosWelcome')?.remove());
    await pg.waitForFunction(()=>document.querySelector('.osu-pop')?.innerText.includes('Update available'),null,{timeout:15000});
    const pop=await pg.evaluate(()=>{const p=document.querySelector('.osu-pop'),r=p.getBoundingClientRect();return {text:p.innerText.replace(/\s+/g,' ').trim(),buttons:[...p.querySelectorAll('[data-osu]')].map(b=>b.innerText.trim()),inside:[...p.querySelectorAll('button')].every(b=>{const q=b.getBoundingClientRect();return q.left>=r.left-0.5&&q.right<=r.right+0.5&&q.bottom<=r.bottom+0.5;})};});
-   assert.deepEqual(pop.buttons,['Install now','Tonight','Later']);assert.ok(pop.inside,'pop-up buttons inside');
+   assert.deepEqual(pop.buttons,['Install now','Tonight','Skip']);assert.ok(pop.inside,'pop-up buttons inside');
    if(out)await pg.screenshot({path:path.join(out,'home-prompt-phone.png')});
-   await pg.locator('.osu-pop [data-osu="later"]').click();
+   await pg.locator('.osu-pop [data-osu="skip"]').click();
    await pg.waitForFunction(()=>!document.querySelector('.osu-pop'),null,{timeout:10000});
-   assert.deepEqual(box.posts.filter(b=>b.action),[{action:'later'}]);
-   assert.deepEqual(errors,[]);results.push({check:'Home prompt',pop,later:'hidden'});await ctx.close();
+   assert.deepEqual(box.posts.filter(b=>b.action),[{action:'skip',version:'0.3.843'}]);
+   assert.deepEqual(errors,[]);results.push({check:'Home prompt',pop,skip:'hidden'});await ctx.close();
   }
   console.log(JSON.stringify(results,null,1));
  }finally{await browser.close();}

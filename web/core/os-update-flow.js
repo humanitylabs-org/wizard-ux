@@ -6,7 +6,8 @@
  * heads-up. Built from the shell's existing pieces (APP-DESIGN-RULES rule 4: one pop-up, the sheet):
  *
  *   ready     the update banner (.dv-update, like "Wizard update ready"): top bar on desktop, under the status bar on
- *             the phone. "WizardOS 0.3.x is ready" · Later / Update now. Later hides it for that release.
+ *             the phone. "WizardOS 0.3.x is ready" · Later / Update now. Later hides it for that release. Ask me on an
+ *             App Manager that sends `night` (wizard-os#1672): Skip · Tonight · Update now, at most once a day; Off: none.
  *   confirm   a sheet (.wz-sheet + kit/wizard-sheet.js): "Update WizardOS to 0.3.x?" · Cancel / Update now.
  *             Closing it any of the five ways is Cancel.
  *   heads-up  Automatic: a sheet "WizardOS updates in 5 minutes" · Not tonight / Update now, and the banner counts down
@@ -279,10 +280,12 @@
       return { key: 'wi' + w.requested_at, text: `${OS} updates when Wizard finishes`, go: 'Options', act: 'waitopts' };
     if (!s?.update_available || s.unpinned || !s.latest || s.installing || ls.get(LATER) === s.latest) return null;
     const n = night();
-    if (n && s.mode !== 'auto') {   // Ask me: Update now · Tonight · Later; Tonight stops the asking, Later until morning
-      if (n.later) return null;
+    if (s.mode === 'off') return null;   // Off never asks (wizard-os#1672): Settings shows what Check for updates found
+    if (n && s.mode !== 'auto') {   // Ask me: Update now · Tonight · Skip; at most once a day, the newest release
       if (n.tonight) return { key: 'tn' + s.latest, text: `${OS} ${s.latest} installs tonight`, go: 'Update now', act: 'confirm' };
-      return { key: 'rd' + s.latest, text: `${OS} ${s.latest} is ready`, later: 'Later', laterAct: 'later', mid: 'Tonight', midAct: 'tonight', go: 'Update now', act: 'confirm' };
+      if (s.prompt && typeof s.prompt === 'object' ? s.prompt.show !== true : n.later) return null;
+      const skip = Number.isFinite(n.quiet_minutes);   // an App Manager with Skip; older ones keep Later
+      return { key: 'rd' + s.latest, text: `${OS} ${s.latest} is ready`, later: skip ? 'Skip' : 'Later', laterAct: skip ? 'skip' : 'later', mid: 'Tonight', midAct: 'tonight', go: 'Update now', act: 'confirm' };
     }
     return { key: 'rd' + s.latest, text: s.mode === 'auto' ? `${OS} ${s.latest} ${autoWhen()}` : `${OS} ${s.latest} is ready`,
       later: 'Later', laterAct: 'later', go: 'Update now', act: 'confirm' };
@@ -317,7 +320,7 @@
     if (u && minimized(u)) { minimize(u, false); render(); document.querySelector('#wosUpdating .osu-min')?.focus(); return; }
     const a = e.target.closest('[data-osuf]')?.dataset.osuf; if (!a) return;
     const s = st(), r = result();
-    if (a === 'later' && night() && s?.mode !== 'auto') U().answer('later', { toast });
+    if ((a === 'later' || a === 'skip') && night() && s?.mode !== 'auto') U().answer(a, { toast });
     else if (a === 'later') { ls.set(LATER, s?.latest || ''); toast('✓', 'Later · You can update any time in Settings'); }
     else if (a === 'tonight') U().answer('tonight', { toast });
     else if (a === 'confirm') confirm();
@@ -455,9 +458,9 @@
       // Settings is narrow: a short title, the version on its own line, no duration (the confirm sheet says it).
       if (updating()) { const u = updating(); return { state: 'building', title: `Updating ${OS}`, line: u.target, action: '' }; }
       if (!s.update_available || s.unpinned || !s.latest) return null;
-      const n = night(), ask = n && s.mode !== 'auto';
-      return { state: 'behind', title: `${OS} update ready`, line: s.mode === 'auto' || ask && n.tonight ? `${s.latest} · ${autoWhen()}` : s.latest, action: 'apply', label: 'Update now', disabled: false,
-        ...(ask && !n.tonight ? { more: [['tonight', 'Tonight'], ['later', 'Later']] } : {}) };
+      const n = night(), ask = n && s.mode === 'ask', skip = Number.isFinite(n?.quiet_minutes);
+      return { state: 'behind', title: `${OS} update ready`, line: s.mode === 'auto' || ask && n.tonight ? `${s.latest} · ${autoWhen()}` : ask && skip && n.skip === s.latest ? `${s.latest} · skipped` : s.latest, action: 'apply', label: 'Update now', disabled: false,
+        ...(ask && !n.tonight && !(skip && n.skip === s.latest) ? { more: [['tonight', 'Tonight'], skip ? ['skip', 'Skip'] : ['later', 'Later']] } : {}) };
     },
   };
   (window.WizCore?.tick?.every || ((ms, fn) => setInterval(fn, ms)))(1000, render); // the shared 1 s tick, visible only (wizard-ux issue 2331); visibilitychange repaints on return

@@ -88,8 +88,27 @@ test('Mac For testers on Automatic says tonight, never soon, once the App Manage
   const h = await mac(() => ({ ...MAC, mode: 'auto' }));
   await h.U.load(true); await tick();
   assert.equal(h.banner().text, 'WizardOS 0.3.843 installs tonight');
-  assert.match(h.U.html(), /Install overnight \(about 1–5 a\.m\. your time\) when you’re not using your Mac, after a 5-minute heads-up you can stop\./);
+  assert.match(h.U.html(), /Installs between 1 and 5 a\.m\. your time, when you’re not using your Mac, after a 5-minute heads-up you can stop\./);
   const old = await mac(() => ({ ...MAC, mode: 'auto', night: undefined }));   // an older App Manager: as before
   await old.U.load(true); await tick();
   assert.equal(old.banner().text, 'WizardOS 0.3.843 installs soon');
+});
+
+test('Mac banner with an App Manager that keeps Skip and Off: Skip · Tonight · Update now, once a day; Off never asks (wizard-os#1672)', async () => {
+  const N2 = { ...NIGHT, quiet_minutes: 30, check_minutes: 30, skip: null, asked_today: false };
+  let st = { ...MAC, night: N2, prompt: { show: true, version: '0.3.843' } };
+  const h = await mac((method, body) => {
+    if (body?.action === 'skip') st = { ...st, night: { ...N2, skip: body.version, asked_today: true }, prompt: { show: false, version: '0.3.843' } };
+    return st;
+  });
+  await h.U.load(true); await tick();
+  assert.deepEqual(h.banner().buttons, [['skip', 'Skip'], ['tonight', 'Tonight'], ['confirm', 'Update now']]);
+  assert.deepEqual(JSON.parse(JSON.stringify(h.F.card().more)), [['tonight', 'Tonight'], ['skip', 'Skip']]);
+  h.tap('skip'); await tick(); await tick(); await tick();
+  assert.deepEqual(h.posts, [{ action: 'skip', version: '0.3.843' }]);
+  assert.equal(h.banner(), null);
+  assert.equal(h.F.card().line, '0.3.843 · skipped');
+  const off = await mac(() => ({ ...MAC, mode: 'off', night: N2, prompt: { show: false, version: '0.3.843' } }));
+  await off.U.load(true); await tick();
+  assert.equal(off.banner(), null, 'Off never asks');
 });
