@@ -61,7 +61,7 @@ final class FirstRunScenario {
             assertTrue("the welcome leaves when the form opens", device.wait(Until.gone(By.text("Welcome to Wizard")), 5000));
             assertTrue("keyboard up on the address form", waitKeyboard(device, true));
             shot(device, c, "address");
-            QaAnr.clearOthers(device, c.getPackageName()); // Back must reach WizardOS, not another app's dialog
+            QaAnr.clearLauncher(device); // Back must reach WizardOS, not another app's dialog
             device.pressBack();
             if (device.hasObject(By.text("Enter your Wizard's address")) && !device.hasObject(By.text("Welcome to Wizard"))) device.pressBack();
             visible(device, "Welcome to Wizard", 15000);
@@ -145,9 +145,8 @@ final class FirstRunScenario {
             if (hit != null) return hit;
             UiObject2 wait = device.findObject(By.res("android:id/aerr_wait")); // CI's "isn't responding" over the app
             if (wait != null) wait.click();
-            // Another app's (the launcher's) dialog: it has the focus, so a Back pressed meanwhile never reached WizardOS.
-            if (QaAnr.clearOthers(device, InstrumentationRegistry.getInstrumentation().getTargetContext().getPackageName())
-                    && text.equals("Welcome to Wizard") && device.hasObject(By.text("Enter your Wizard's address"))) device.pressBack();
+            // The launcher's dialog: it has the focus, so a Back pressed meanwhile never reached WizardOS.
+            if (QaAnr.clearLauncher(device) && text.equals("Welcome to Wizard") && device.hasObject(By.text("Enter your Wizard's address"))) device.pressBack();
         }
         fail(text + " not visible; top=" + device.getCurrentPackageName());
         return null;
