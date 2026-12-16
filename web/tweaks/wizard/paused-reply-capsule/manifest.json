@@ -1,0 +1,17 @@
+{
+  "id": "wizard/paused-reply-capsule",
+  "name": "Paused reply capsule",
+  "version": "1.0.0",
+  "author": "wizard",
+  "reason": "preference",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-ux#3055"
+  ],
+  "filed_by": "Wizard team",
+  "description": "In a full-screen phone chat, a paused voice reply folds into one small capsule beside Reply (pause sign, time, orb) instead of a timer bubble, a tip and the open fan. Tap it for Cancel, Resume and Attach on an arc; tap outside or Back to fold it again."
+}
