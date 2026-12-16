@@ -52,6 +52,8 @@ final class CallWindowScenario {
             assertNotNull("Element Call's host hook never got the outputs; the page was asked " + page.served + " times", outs);
             String text = outs.getText();
             android.util.Log.i("CallWindowScenario", text);
+            QaShot.log(device, c, "CallWindowShot", "call-window");
+            clearOfTheBars(inst);
             // CI's emulator runs without audio (-noaudio): a granted mic may still fail to start (NotReadableError or
             // NotFoundError). What must never happen is the call page being refused it.
             UiObject2 mic = pastSystemDialogs(device, By.text(java.util.regex.Pattern.compile("Mic (granted|[A-Z][A-Za-z]+Error)")), 20000);
@@ -76,6 +78,48 @@ final class CallWindowScenario {
         } finally {
             c.getSharedPreferences("wizard_server", Context.MODE_PRIVATE).edit().clear().commit();
         }
+    }
+
+    /**
+     * wizard-ux issue 3021: Android 15 and 16 draw an app targeting SDK 35 edge to edge, so the call page must start
+     * below the status bar and end above the navigation bar, or Element Call's header and hang-up row sit under them.
+     */
+    private static void clearOfTheBars(Instrumentation inst) {
+        int[] got = new int[6];
+        inst.runOnMainSync(() -> {
+            for (android.app.Activity a : androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                    .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED)) {
+                if (!(a instanceof CallActivity)) continue;
+                android.view.View decor = a.getWindow().getDecorView();
+                android.webkit.WebView web = findWeb(decor);
+                android.view.WindowInsets in = decor.getRootWindowInsets();
+                if (web == null || in == null) continue;
+                int[] at = new int[2];
+                web.getLocationInWindow(at);
+                got[0] = 1;
+                got[1] = at[1];
+                got[2] = at[1] + web.getHeight();
+                got[3] = decor.getHeight();
+                got[4] = in.getSystemWindowInsetTop();
+                got[5] = in.getSystemWindowInsetBottom();
+            }
+        });
+        assertEquals("the call window is in front with its page", 1, got[0]);
+        android.util.Log.i("CallWindowScenario", "page " + got[1] + ".." + got[2] + " of " + got[3] + ", bars top " + got[4] + " bottom " + got[5]);
+        assertTrue("the call page starts below the status bar (" + got[1] + " < " + got[4] + ")", got[1] >= got[4]);
+        assertTrue("the call page ends above the navigation bar (" + got[2] + " > " + (got[3] - got[5]) + ")", got[2] <= got[3] - got[5]);
+    }
+
+    private static android.webkit.WebView findWeb(android.view.View v) {
+        if (v instanceof android.webkit.WebView) return (android.webkit.WebView) v;
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                android.webkit.WebView w = findWeb(g.getChildAt(i));
+                if (w != null) return w;
+            }
+        }
+        return null;
     }
 
     /** CI emulators raise "Pixel Launcher isn't responding" over the call window; tap Wait and keep looking. */

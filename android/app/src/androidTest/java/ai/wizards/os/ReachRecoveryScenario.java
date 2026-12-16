@@ -52,9 +52,7 @@ final class ReachRecoveryScenario {
         try (Box box = new Box()) {
             Files.write(home.toPath(), box.origin().getBytes(StandardCharsets.UTF_8));
             shell("svc wifi enable"); // a phone with a network: this is about a box or a shell that doesn't come
-            long n0 = SystemClock.uptimeMillis();
-            while (SystemClock.uptimeMillis() - n0 < 30_000 && PinInstant.network(c).isEmpty()) SystemClock.sleep(500);
-            assertFalse("the emulator has a network", PinInstant.network(c).isEmpty());
+            QaNet.waitForWifi(c, TAG);
             // The app sees it too, steadily (Wi-Fi was just switched on: a flap would read as "You're offline").
             long s0 = SystemClock.uptimeMillis(), steady = 0;
             while (SystemClock.uptimeMillis() - s0 < 30_000 && steady < 3_000) {

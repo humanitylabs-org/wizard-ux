@@ -99,8 +99,7 @@ public class DeviceBridgeE2eTest {
             c.startActivity(new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
             pastFirstRunChoices(c, device);
             assertNotNull("Connect screen's address field never appeared", waitPastSystemDialogs(device, By.desc("Wizard address"), 30000));
-            device.findObject(By.desc("Wizard address")).setText(fixture.origin());
-            device.findObject(By.text("Connect")).click();
+            connectTo(device, fixture.origin());
             assertNotNull("Real WebView generic request/reply or legacy compatibility failed", waitPastSystemDialogs(device, By.text("Device bridge verified"), 45000));
             assertEquals(c.getPackageName(), device.getCurrentPackageName());
             device.findObject(By.text("Check wrong path")).click();
@@ -146,8 +145,7 @@ public class DeviceBridgeE2eTest {
             c.startActivity(new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
             pastFirstRunChoices(c, device);
             assertNotNull("Connect screen's address field never appeared", waitPastSystemDialogs(device, By.desc("Wizard address"), 30000));
-            device.findObject(By.desc("Wizard address")).setText(fixture.origin());
-            device.findObject(By.text("Connect")).click();
+            connectTo(device, fixture.origin());
             androidx.test.uiautomator.UiObject2 ok = waitPastSystemDialogs(device, By.textStartsWith("Boundary verified"), 45000);
             if (ok == null) {
                 androidx.test.uiautomator.UiObject2 failed = device.findObject(By.textStartsWith("FAILED"));
@@ -210,6 +208,27 @@ public class DeviceBridgeE2eTest {
         waitPastSystemDialogs(device, By.text("Enter your Wizard's address"), 15000);
         device.wait(Until.gone(By.text("Welcome to Wizard")), 5000);
         Thread.sleep(800);
+    }
+
+    /**
+     * Types the Wizard's address into Connect and taps Connect. The form can be laid out again while the test types (the
+     * first run's choices leaving, a slow CI emulator), so a missing or stale field is looked up again; once the address
+     * is in, Connect may already be on its way (the button gone), which the caller's wait for the result covers.
+     */
+    private static void connectTo(UiDevice device, String origin) {
+        long end = System.currentTimeMillis() + 10000;
+        RuntimeException last = null;
+        while (System.currentTimeMillis() < end) {
+            androidx.test.uiautomator.UiObject2 field = device.wait(Until.findObject(By.desc("Wizard address")), 1500);
+            if (field == null) continue;
+            try { field.setText(origin); }
+            catch (androidx.test.uiautomator.StaleObjectException e) { last = e; continue; }
+            androidx.test.uiautomator.UiObject2 connect = device.findObject(By.text("Connect"));
+            try { if (connect != null) connect.click(); }
+            catch (androidx.test.uiautomator.StaleObjectException gone) { /* the form already moved on */ }
+            return;
+        }
+        throw new AssertionError("Connect's address field could not be typed into", last);
     }
 
     private static androidx.test.uiautomator.UiObject2 waitPastSystemDialogs(UiDevice device, androidx.test.uiautomator.BySelector target, long ms) {
@@ -308,8 +327,7 @@ public class DeviceBridgeE2eTest {
             c.startActivity(new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
             pastFirstRunChoices(c, device);
             assertNotNull("Connect screen's address field never appeared", waitPastSystemDialogs(device, By.desc("Wizard address"), 30000));
-            device.findObject(By.desc("Wizard address")).setText(fixture.origin());
-            device.findObject(By.text("Connect")).click();
+            connectTo(device, fixture.origin());
 
             // First load (bridges in every frame, no gate): the page and a same-origin frame try to set a token, then the
             // shell turns the boundary on and the app reloads with the gate.

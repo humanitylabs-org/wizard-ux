@@ -59,9 +59,7 @@ final class DeafShellScenario {
         try (Box box = new Box()) {
             Files.write(home.toPath(), box.origin().getBytes(StandardCharsets.UTF_8));
             shell("svc wifi enable");
-            long n0 = SystemClock.uptimeMillis();
-            while (SystemClock.uptimeMillis() - n0 < 30_000 && PinInstant.network(c).isEmpty()) SystemClock.sleep(500);
-            assertFalse("the emulator has a network", PinInstant.network(c).isEmpty());
+            QaNet.waitForWifi(c, TAG);
             deaf(c, device, box, "see-through layer", false);
             deaf(c, device, box, "native layer", true);
         } finally {

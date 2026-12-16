@@ -358,10 +358,7 @@ final class PinInstantScenario {
     }
 
     private static void waitForNetwork(Context c) {
-        long end = SystemClock.uptimeMillis() + 30000;
-        while (SystemClock.uptimeMillis() < end && PinInstant.network(c).isEmpty()) SystemClock.sleep(500);
-        Log.i(TAG, "network " + PinInstant.network(c));
-        assertFalse("the emulator has a network", PinInstant.network(c).isEmpty());
+        QaNet.waitForWifi(c, TAG);
     }
 
     private static boolean waitFile(File f, long ms) {
