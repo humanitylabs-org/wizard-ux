@@ -12,9 +12,7 @@ import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.UiObject2;
 import androidx.test.uiautomator.Until;
 
-import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
 
 import static org.junit.Assert.*;
 
@@ -162,13 +160,7 @@ final class FirstRunScenario {
 
     /** The emulator's real screen, logged (tag FirstRunShot, base64 PNG in chunks) for the pull request. */
     private static void shot(UiDevice device, Context c, String name) throws IOException {
-        File f = new File(c.getCacheDir(), "first-run-" + name + ".png");
-        if (!device.takeScreenshot(f, 0.4f, 90)) return;
-        String all = android.util.Base64.encodeToString(Files.readAllBytes(f.toPath()), android.util.Base64.NO_WRAP);
-        int count = (all.length() + 2999) / 3000;
-        for (int i = 0; i < count; i++) Log.i("FirstRunShot", name + " " + i + "/" + count + " " + all.substring(i * 3000, Math.min(all.length(), (i + 1) * 3000)));
-        //noinspection ResultOfMethodCallIgnored
-        f.delete();
+        QaShot.log(device, c, "FirstRunShot", name);
     }
 
     private FirstRunScenario() {}
