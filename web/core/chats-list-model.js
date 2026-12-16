@@ -192,6 +192,24 @@ function sessionRank(s, { approval = ['waiting_for_approval', 'unknown'].include
 function orderSessions(list, order, { at, rank, state } = {}) {
   return readySort((list || []).map(s => ({ id: s.id, title: sessionTitle(s), at: at(s), rank: rank(s), state: state?.(s), value: s })), order).map(r => r.value);
 }
+/* Alerts fold in Inbox: everything below Needs you (priority under 4) from one place is one row with its count, the
+ * newest on top; a Needs you alert or an already folded group stays its own row. The Inbox list draws these rows and
+ * the AI Chats badge counts them, one per row (humanitylabs-org/wizard-ux#3046: five routine alerts from one app were
+ * one row in Inbox but 5 on the badge). `at(it)` orders a group (default: its time). */
+const noteFolds = it => !!it && !it.group && (Number(it.priority) || 3) < 4;
+const noteSource = it => it.app || it.from || 'notifications';
+function foldNotes(list, at = it => Number(it.time) || 0) {
+  const by = new Map(), out = [];
+  for (const it of list || []) { if (!noteFolds(it)) { out.push(it); continue; } const k = noteSource(it); if (!by.has(k)) by.set(k, []); by.get(k).push(it); }
+  for (const [k, l] of by) {
+    if (l.length < 2) { out.push(l[0]); continue; }
+    const items = l.slice().sort((a, b) => at(b) - at(a)), top = items[0];
+    out.push(Object.freeze({ ...top, group: k, items, time: top.time, priority: Math.max(...items.map(i => Number(i.priority) || 3)), read: items.every(i => i.read) }));
+  }
+  return out;
+}
+// The unread alert rows Inbox draws for these items (unread ones fold among themselves, read ones wait in Snoozed).
+const unreadNoteRows = items => foldNotes((items || []).filter(i => i && i.id && !i.archived && !i.read)).length;
 const sortNotes = (items, order) => readySort(items.map(n => notificationRow(n)), order).map(r => r.value);
 function notificationRow(it, items = it.items || []) {
   const priority = items.length > 1 ? Math.max(...items.map(i => Number(i.priority) || 3)) : Number(it.priority);
@@ -670,5 +688,5 @@ const unreadThreads = (rows, isNew, notes) => new Set((rows || []).filter(s => i
 const unreadCount = rows => new Set((rows || []).filter(r => r.unread).map(r => r.id)).size;
 root.WizChatsListModel = Object.freeze({ STATES, stateOf, stateGroups, WORKING_SORTS, workingOrderOf, workingAt, workingSort, READY_SORTS, sortOf, PRIORITY_TIP, rankOf, readySort, executionStatus, isListWorking, isRunWorking, followUpWorking,
   readyGroups, NOTES_PROJECT, NO_PROJECT, projectOf, titleInProject, projectGroups, GROUP_MODES, groupMode, readyFlat,
-  readyStep, visibleIds, inboxWants, inboxReplied, placeOf, wantedResult, progressNote, replyForm, learnWords, learnKind, sameKind, learnedPlace, SMART_INBOX, smartInboxOn, ANSWERS_INBOX, answersInboxOn, sentAsked, sentRequested, sentIndex, sentShown, sentKey, sentThreads, sentRest, stayAt, ACTIVITY_SORTS, activitySortOf, activityMark, activitySort, activityGroups, activityList, unreadCount, unreadThreads, compareTime, deferred, sessionRow, sessionList, sessionRank, orderSessions, notificationRow, sortNotes, mixedRows, subjectGroups, priorityGroups });
+  readyStep, visibleIds, inboxWants, inboxReplied, placeOf, wantedResult, progressNote, replyForm, learnWords, learnKind, sameKind, learnedPlace, SMART_INBOX, smartInboxOn, ANSWERS_INBOX, answersInboxOn, sentAsked, sentRequested, sentIndex, sentShown, sentKey, sentThreads, sentRest, stayAt, ACTIVITY_SORTS, activitySortOf, activityMark, activitySort, activityGroups, activityList, unreadCount, unreadThreads, noteFolds, noteSource, foldNotes, unreadNoteRows, compareTime, deferred, sessionRow, sessionList, sessionRank, orderSessions, notificationRow, sortNotes, mixedRows, subjectGroups, priorityGroups });
 })(globalThis);

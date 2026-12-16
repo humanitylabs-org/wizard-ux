@@ -44,7 +44,7 @@ async function load(shell, { mode = true, unread = 2, liveOK = true } = {}) {
     CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init?.detail; } },
     setTimeout() {}, setInterval() {}, queueMicrotask() {},
     fetch: async url => { requests.push(url); return { ok: true, json: async () => url.includes('/items')
-      ? { items: [{ id: 'unread-a' }, { id: 'unread-b' }, { id: 'quiet', read: true }, { id: 'done', archived: true, read: true }] }
+      ? { items: [{ id: 'unread-a', priority: 4 }, { id: 'unread-b', priority: 4 }, { id: 'quiet', read: true }, { id: 'done', archived: true, read: true }] }
       : { unread, needs: 0 } }; },
     $, $$: () => [],
     CHATS_APP: { id: 'wizard' }, APP: { wizard: { id: 'wizard' } },
