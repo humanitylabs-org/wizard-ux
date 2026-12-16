@@ -1449,3 +1449,31 @@ html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-co
 html[data-shell="desktop"][data-layout="ai-apps"]:is([data-aad-voice="listen"], [data-aad-voice="paused"], [data-aad-voice="command"]) .win .dchats .pane-main .ch-compose .ch-row2 > .ch-mic { background: color(srgb 0.5882 0.498 1) !important; color: white; }
 html[data-shell="desktop"][data-layout="ai-apps"]:is([data-aad-voice="listen"], [data-aad-voice="paused"], [data-aad-voice="command"]) .win .dchats .pane-main .ch-compose .ch-row2 > .ch-mic::before { width: 20px; height: 20px; -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 19V5M5 12l7-7 7 7' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/></svg>") center / 20px 20px no-repeat; mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 19V5M5 12l7-7 7 7' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/></svg>") center / 20px 20px no-repeat; }
 html[data-shell="desktop"][data-layout="ai-apps"]:is([data-aad-voice="listen"], [data-aad-voice="paused"], [data-aad-voice="command"]) .win .dchats .pane-main .ch-compose .ch-row2 > .ch-send { display: none !important; }
+
+/* Small corner orb (wizard-ux issue 3038, James, 17 Dec 2026: "this huge orb on desktop is obnoxious", picked a small
+ * corner button; on for everyone). The same orb, its spot only: a 44 px round button in the bottom-right corner, 16 px
+ * in, on Home, in Chats and inside an app, at every width (the phone and Wizard for Mac's native orb untouched). Its
+ * sphere fills the button (the shader canvas 156.25% of it: .64 of that is the button; desktop-column.js fitOrbGlyph
+ * uses the same 1.5625) and its glow stops 4 px out, 52 px
+ * at most, like the in-app .wapp-orb. It never covers anything: an app window keeps its 76 px strip below the frame
+ * (16 + 44 + 16, section 1 above), the narrower window's bar keeps the corner free, and the composer is narrowed to end
+ * before it. Click talks, hold commands, the app's icon in its centre: desktop-voice.js, unchanged. */
+html[data-shell="desktop"][data-layout="ai-apps"] { --aad-corner-orb: 44px; --aad-corner-in: 16px; --aad-corner-room: calc(var(--aad-corner-orb) + 2 * var(--aad-corner-in)); }
+html[data-shell="desktop"][data-layout="ai-apps"][data-shell][data-layout] .aad-orb:not(#_) {
+  left: auto !important; top: auto !important; right: var(--aad-corner-in) !important; bottom: var(--aad-corner-in) !important;
+  width: var(--aad-corner-orb) !important; height: var(--aad-corner-orb) !important; translate: none !important; scale: none !important; z-index: 6;
+}
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-orb > .aad-orbc:not(#_) { inset: -28.125%; width: 156.25%; height: 156.25%;
+  -webkit-mask-image: radial-gradient(closest-side, currentColor 64%, transparent 75.6%); mask-image: radial-gradient(closest-side, currentColor 64%, transparent 75.6%); }
+/* Home and a chat alone (the composer in front) show it too: the one spot never comes and goes; the composer's own mic
+ * stays. This undoes only the composer hide (section 1 above); a sheet, the feed, the stock list, the full-width Chats
+ * list and an app control under it (aside) still hide it as before. */
+html[data-shell="desktop"][data-layout="ai-apps"][data-shell][data-layout]:is([data-vc-orb="composer"], [data-aad-orb-off]):not([data-vc-sheet], [data-aad-feed], [data-ai-front="list"], [data-aad-side="full"], [data-vc-orb="aside"]) .aad-orb:not(#_) { opacity: 1 !important; visibility: visible !important; }
+/* the composer (and the chips above it) end before the corner: still centred, at most the pane less the corner's room
+ * on both sides (also beside an app, whichever side the chat is on), so its mic is never under the orb */
+html[data-shell="desktop"][data-layout="ai-apps"]:not([data-aad-tabs="bar"]) .win .dchats .pane-main :is(.ch-compose, .ch-swrow):not(#_) { max-width: calc(100% - 2 * var(--aad-corner-room)); }
+/* the narrower window's bar: no gap in its middle any more, its tiles centred clear of the corner */
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-tabs="bar"] .aad-vt > .aad-vtorb:not(#_) { display: none; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-tabs="bar"] .aad-vt:not(#_) { padding-left: var(--aad-corner-room); padding-right: var(--aad-corner-room); box-sizing: border-box; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-tabs="bar"] .aad-vt > .sec-side.left > .sec-tile:last-child:not(#_) { margin-right: 0; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-tabs="bar"] .aad-vt > .sec-side.right > .sec-tile:first-child:not(#_) { margin-left: 0; }

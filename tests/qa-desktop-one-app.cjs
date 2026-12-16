@@ -90,9 +90,10 @@ const BACK = '.aad-cback:not([hidden]), .aad-oneback:not([hidden])';
         assert.ok(d && d.x === 0 && d.w === W && d.y + d.h === 760 && d.h < 90, stem + ': the bar along the bottom ' + JSON.stringify(d));
         assert.ok(a && a.x <= 1 && a.x + a.w >= W - 1 && a.y + a.h <= d.y + 1, stem + ': the app fills the main area above the bar ' + JSON.stringify(entry.app));
         assert.ok(entry.app.chats && entry.app.all && entry.app.chats.x < entry.app.all.x, stem + ': Chats first, the Apps slot last');
-        const o = entry.app.orb; assert.ok(o && Math.abs(o.x + o.w / 2 - W / 2) <= 2 && o.y >= d.y - 2, stem + ': the orb at the bar\'s centre ' + JSON.stringify(o));
+        // (wizard-ux issue 3038, on for everyone: the orb is the small button in the bar's bottom-right corner, 16 px in)
+        const o = entry.app.orb; assert.ok(o && Math.abs(W - (o.x + o.w) - 16) <= 2 && Math.abs(d.y + d.h - (o.y + o.h) - 16) <= 2, stem + ': the orb in the bottom-right corner ' + JSON.stringify(o));
         // ux#1552: sized to the bar (its drawn glow ~1.3x the box stays inside the bar), not the wide window's 60 px
-        assert.ok(o.w <= 46 && o.w >= 40 && o.y + o.h <= d.y + d.h && o.w * 1.3 <= d.h, stem + ': the orb fits the bar ' + JSON.stringify({ o, d }));
+        assert.ok(o.w <= 46 && o.w >= 40 && o.y >= d.y && o.y + o.h <= d.y + d.h, stem + ': the orb fits the bar ' + JSON.stringify({ o, d }));
         // ux#2238: the phone's four tiles around the orb, and no row of open apps
         assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.aad-vt .sec-tile')].filter(t => t.getBoundingClientRect().width > 20).map(t => t.dataset.sec)), ['home', 'chats', 'slot', 'apps'], stem + ': the phone\'s bar');
         assert.ok(await page.evaluate(() => [...document.querySelectorAll('.aad-vt .aad-vtab, .aad-vt .aad-vchats, .aad-vt .aad-vall')].every(t => !t.getClientRects().length)), stem + ': no app rows in the bar');
