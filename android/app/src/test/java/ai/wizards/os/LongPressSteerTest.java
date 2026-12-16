@@ -125,4 +125,15 @@ public class LongPressSteerTest {
         assertEquals(LongPressSteer.STEER, s.move(640, 270, 1620, 1, true, true)); // up to the line above: backward
         assertArrayEquals(new float[] { 500, 300, 500, 300 - STEP }, s.points(), 0.01f);
     }
+
+    /** A text field (SelectionWebView turns steering off for it): every move passes the moment it comes. */
+    @Test public void aPressTurnedOffPassesEveryMove() {
+        LongPressSteer s = new LongPressSteer(SLOP, LP);
+        s.down(500, 300, 1000);
+        s.off();
+        assertEquals(LongPressSteer.PASS, s.move(500, 300, 1500, 1, true, true));
+        assertEquals(LongPressSteer.PASS, s.move(520, 300, 1520, 1, true, true));
+        assertEquals(LongPressSteer.PASS, s.lift(520, 300, true, true));
+        assertArrayEquals(new float[] { 0, 0 }, s.shift(), 0.01f);
+    }
 }
