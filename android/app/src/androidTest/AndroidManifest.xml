@@ -11,5 +11,7 @@
                 <data android:scheme="https" android:host="applink-1948.wizard.test" />
             </intent-filter>
         </activity>
+        <!-- LongPressDragScenario (wizard-ux issue 3018): the app's SelectionWebView alone, for real touch selection. -->
+        <activity android:name="ai.wizards.os.SelectionDragTarget" android:exported="false" android:label="Selection drag" />
     </application>
 </manifest>
