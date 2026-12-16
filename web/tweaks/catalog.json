@@ -24,8 +24,7 @@
     "wizard/apprail-follows-split",
     "wizard/devices-setup-steps",
     "wizard/app-links",
-    "wizard/looks",
-    "wizard/paused-reply-capsule"
+    "wizard/looks"
   ],
   "defaults": [],
   "promotedDefaults": [],

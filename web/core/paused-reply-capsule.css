@@ -1,20 +1,21 @@
-/* Paused reply capsule (humanitylabs-org/wizard-ux#3055). Only while a take is paused in a full-screen phone Chats
- * thread: app-arc.js puts .rec-cap on #device (and .rec-fan while the actions are open) and measures --cap-b (device
- * bottom to the capsule's bottom edge, 16 px above Snooze / Mark done), --cap-r (right inset, Mark done's), --cap-meta-w
- * (how wide the last Copy / Share / Reply row may be) and --cap-scrim-b (the
- * composer's height, which the scrim leaves as it is). The real orb shrinks into the capsule's right end; the existing
- * Cancel / Resume / Attach buttons move onto a quarter arc above and left of it. */
-html[data-tweaks~="wizard/paused-reply-capsule"] {
+/* Paused reply capsule (humanitylabs-org/wizard-ux#3055; Robert's approved mockup, on for everyone since
+ * show-and-tell 16 Dec 2026, switch wizard/paused-reply-capsule removed). Only while a take is paused in a
+ * full-screen phone Chats thread: app-arc.js puts .rec-cap on #device (and .rec-fan while the actions are open) and
+ * measures --cap-b (device bottom to the capsule's bottom edge, 16 px above Snooze / Mark done), --cap-r (right
+ * inset, Mark done's), --cap-meta-w (how wide the last Copy / Share / Reply row may be) and --cap-scrim-b (the
+ * composer's height, which the scrim leaves as it is). The real orb shrinks into the capsule's right end; the
+ * existing Cancel / Resume / Attach buttons move onto a quarter arc above and left of it. */
+html:root {
   --rec-orb: 28px;
   --rec-orb-c: calc(var(--rec-orb) / 2 + 3px); /* the orb's centre, from the capsule's right and bottom edges */
 }
 
 /* Closed: one capsule. Pause glyph, the take's time, then the orb's room. Opaque, with a soft glow. */
-html[data-tweaks~="wizard/paused-reply-capsule"] #device > #recCap:not([hidden]) {
+html:root #device > #recCap:not([hidden]) {
   position: absolute; z-index: 49; right: var(--cap-r, var(--corner-r, 12px)); bottom: var(--cap-b, 140px);
   display: flex; align-items: center; gap: 7px; box-sizing: border-box; min-width: 108px; height: 34px;
   padding: 0 calc(var(--rec-orb) + 13px) 0 12px; margin: 0; border-radius: 17px; cursor: pointer;
-  font-family: inherit; font-size: 1rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap;
+  font-family: var(--wz-font-ui, inherit); font-size: 1rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap;
   color: var(--wz-text, var(--ink)); -webkit-tap-highlight-color: transparent;
   background: color-mix(in srgb, var(--violet) 12%, var(--wz-panel, var(--bg)));
   border: 1px solid color-mix(in srgb, var(--violet) 34%, var(--line-2));
@@ -23,37 +24,37 @@ html[data-tweaks~="wizard/paused-reply-capsule"] #device > #recCap:not([hidden])
 }
 @keyframes recCapIn { from { opacity: 0; transform: scale(.92); } }
 /* 44 px touch target from a 34 px capsule; it stays clear of Mark done 16 px below. */
-html[data-tweaks~="wizard/paused-reply-capsule"] #device > #recCap::before { content: ""; position: absolute; inset: -6px -1px; }
-html[data-tweaks~="wizard/paused-reply-capsule"] #device > #recCap svg {
+html:root #device > #recCap::before { content: ""; position: absolute; inset: -6px -1px; }
+html:root #device > #recCap svg {
   flex: 0 0 auto; width: 10px; height: 14px; fill: none; stroke: var(--violet-2, var(--wz-accent)); stroke-width: 3.4; stroke-linecap: round;
 }
-html[data-tweaks~="wizard/paused-reply-capsule"] #device > #recCap:focus-visible { outline: 2px solid var(--wz-accent, var(--violet-2)); outline-offset: 2px; }
+html:root #device > #recCap:focus-visible { outline: 2px solid var(--wz-accent, var(--violet-2)); outline-offset: 2px; }
 
 /* The real orb, smaller, in the capsule's right end. The dock keeps its 44 px box; the orb's hit area grows back to 44. */
-html[data-tweaks~="wizard/paused-reply-capsule"] .device.rec-cap .dock {
+html:root .device.rec-cap .dock {
   right: calc(var(--cap-r, var(--corner-r, 12px)) + var(--rec-orb-c) - var(--corner-orb, 44px) / 2);
   bottom: calc(var(--cap-b, 140px) + var(--rec-orb-c) - var(--corner-orb, 44px) / 2);
 }
-html[data-tweaks~="wizard/paused-reply-capsule"] .device.rec-cap .orb-wrap { transform: scale(calc(28 / 44)); }
-html[data-tweaks~="wizard/paused-reply-capsule"] .device.rec-cap .orb-wrap::before { content: ""; position: absolute; inset: -11px; border-radius: 50%; }
+html:root .device.rec-cap .orb-wrap { transform: scale(calc(28 / 44)); }
+html:root .device.rec-cap .orb-wrap::before { content: ""; position: absolute; inset: -11px; border-radius: 50%; }
 
 /* One status only: no timer bubble, destination tip or hint beside it (still read out by the orb's own label). */
-html[data-tweaks~="wizard/paused-reply-capsule"] .device.rec-cap .timer,
-html[data-tweaks~="wizard/paused-reply-capsule"] .device.rec-cap .hold-hint,
-html[data-tweaks~="wizard/paused-reply-capsule"] #device.rec-cap > #voiceDestination { opacity: 0; pointer-events: none; }
+html:root .device.rec-cap .timer,
+html:root .device.rec-cap .hold-hint,
+html:root #device.rec-cap > #voiceDestination { opacity: 0; pointer-events: none; }
 
 /* The last message's Copy / Share / Reply row keeps clear of the capsule (it wraps on a narrow screen or larger type). */
-html[data-tweaks~="wizard/paused-reply-capsule"] .device.rec-cap .win.full .ch-msgs .msg:not(:has(~ .msg)) .mmeta {
+html:root .device.rec-cap .win.full .ch-msgs .msg:not(:has(~ .msg)) .mmeta {
   max-width: var(--cap-meta-w, none); box-sizing: border-box; flex-wrap: wrap; row-gap: 4px;
 }
 
 /* Closed: the fan is folded away. */
-html[data-tweaks~="wizard/paused-reply-capsule"] .device.rec-cap:not(.rec-fan) .voice .arc {
+html:root .device.rec-cap:not(.rec-fan) .voice .arc {
   opacity: 0; visibility: hidden; pointer-events: none; transform: scale(.3);
 }
 
 /* Open: a scrim dims and softens the thread (never the message bar) and takes every tap outside the actions. */
-html[data-tweaks~="wizard/paused-reply-capsule"] #device > .rec-scrim:not([hidden]) {
+html:root #device > .rec-scrim:not([hidden]) {
   position: absolute; z-index: 48; left: 0; right: 0; top: 0; bottom: var(--cap-scrim-b, 0px);
   background: color-mix(in srgb, var(--bg, var(--wz-base)) 64%, transparent);
   -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px);
@@ -62,24 +63,24 @@ html[data-tweaks~="wizard/paused-reply-capsule"] #device > .rec-scrim:not([hidde
 @keyframes recScrimIn { from { opacity: 0; } }
 
 /* Open: Cancel, Resume, Attach evenly on a quarter arc (radius ~168 px, 33 degrees apart) around the orb's centre. */
-html[data-tweaks~="wizard/paused-reply-capsule"] .device.rec-fan .voice .arc {
+html:root .device.rec-fan .voice .arc {
   right: calc(var(--cap-r, var(--corner-r, 12px)) + var(--rec-orb-c)); bottom: calc(var(--cap-b, 140px) + var(--rec-orb-c));
   width: 48px; height: 48px; margin: 0 -24px -24px 0; opacity: 1; visibility: visible; pointer-events: auto;
   background: color-mix(in srgb, var(--violet) 9%, var(--wz-panel, var(--bg))); border: 1px solid var(--line-2);
 }
-html[data-tweaks~="wizard/paused-reply-capsule"] .device.rec-fan .voice .arc-left { transform: translate(-159px, -58px); }
-html[data-tweaks~="wizard/paused-reply-capsule"] .device.rec-fan .voice .arc-mid {
+html:root .device.rec-fan .voice .arc-left { transform: translate(-159px, -58px); }
+html:root .device.rec-fan .voice .arc-mid {
   width: 51px; height: 51px; margin: 0 -25.5px -25.5px 0; transform: translate(-102px, -135px);
   background: linear-gradient(180deg, color-mix(in srgb, var(--wz-accent, var(--violet-2)) 78%, var(--wz-text, var(--ink))), var(--wz-accent, var(--violet-2)));
   border-color: transparent; color: var(--wz-on-accent, var(--bg));
 }
-html[data-tweaks~="wizard/paused-reply-capsule"] .device.rec-fan .voice .arc-mid svg { fill: currentColor; width: 22px; height: 22px; }
-html[data-tweaks~="wizard/paused-reply-capsule"] .device.rec-fan .voice .arc-right { transform: translate(-12px, -167px); color: var(--wz-text, var(--ink)); }
-html[data-tweaks~="wizard/paused-reply-capsule"] .device.rec-fan .voice .arc small {
+html:root .device.rec-fan .voice .arc-mid svg { fill: currentColor; width: 22px; height: 22px; }
+html:root .device.rec-fan .voice .arc-right { transform: translate(-12px, -167px); color: var(--wz-text, var(--ink)); }
+html:root .device.rec-fan .voice .arc small {
   display: block; left: 50%; transform: translateX(-50%); margin-top: 8px; font-size: .875rem; font-weight: 600;
   letter-spacing: 0; text-transform: none; color: var(--wz-text, var(--ink));
 }
 /* The full-screen capsule at the top sits above the scrim's layer: folded away while the fan is open, so a tap there
  * only closes the fan too (the scrim under it takes the tap). */
-html[data-tweaks~="wizard/paused-reply-capsule"] .device.rec-fan .imm-pill,
-html[data-tweaks~="wizard/paused-reply-capsule"] .device.rec-fan .imm-hint { opacity: 0; visibility: hidden; pointer-events: none; }
+html:root .device.rec-fan .imm-pill,
+html:root .device.rec-fan .imm-hint { opacity: 0; visibility: hidden; pointer-events: none; }
