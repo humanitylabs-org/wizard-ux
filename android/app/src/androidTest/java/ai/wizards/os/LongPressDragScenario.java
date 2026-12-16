@@ -36,6 +36,7 @@ import static org.junit.Assert.*;
 final class LongPressDragScenario {
     private LongPressDragScenario() { }
     private static final String TAG = "LongPressDrag";
+    private static String lastLog = "";
     private static final String TEXT = "So it is a test of selection behaviour today and the pressed word stays in what gets selected";
 
     static void run() throws Exception {
@@ -68,7 +69,7 @@ final class LongPressDragScenario {
                         String line = (withShell ? "shell" : "chrome-only") + " " + word + " " + move + ": \"" + got + "\"" + (keeps ? "" : "  <- pressed word dropped");
                         Log.i(TAG, line);
                         report.add(line);
-                        if (withShell && !keeps) failed.add(line);
+                        if (withShell && !keeps) failed.add(line + "\n    " + lastLog);
                     }
                 }
             }
@@ -81,6 +82,10 @@ final class LongPressDragScenario {
     private static void load(WebView a, String js) throws Exception {
         String html = "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
                 + "<style>body{margin:0;padding:120px 24px;font:22px/1.5 sans-serif}p{user-select:text;-webkit-user-select:text}.selmenu{display:none}</style>"
+                + "<script>window.__log=[];const t0=()=>Math.round(performance.now()%100000);let mv=0;"
+                + "document.addEventListener('selectionchange',()=>{const s=getSelection();__log.push(t0()+' sel '+(s.rangeCount?s.anchorOffset+'>'+s.focusOffset:'-'));});"
+                + "for(const e of ['touchstart','touchend','touchcancel','pointercancel'])document.addEventListener(e,()=>__log.push(t0()+' '+e+(e==='touchend'||e==='touchcancel'?' mv'+mv:'')),true);"
+                + "document.addEventListener('touchmove',()=>mv++,true);</script>"
                 + (js.isEmpty() ? "" : "<script>" + js + "</script>")
                 + "</head><body><p id='t'>" + TEXT + "</p></body></html>";
         InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> a.loadDataWithBaseURL("https://wizard.invalid/", html, "text/html", "utf-8", null));
@@ -91,7 +96,7 @@ final class LongPressDragScenario {
 
     /** Long-press the word, hold, drag three words on (or back) without lifting, lift; returns the selected text. */
     private static String gesture(Instrumentation ins, WebView a, String word, String move) throws Exception {
-        eval(a, "getSelection().removeAllRanges()");
+        eval(a, "getSelection().removeAllRanges();__log=[]");
         SystemClock.sleep(400);
         String j = eval(a, "(()=>{const n=document.getElementById('t').firstChild,ws=[...n.data.matchAll(/[A-Za-z]+/g)];"
                 + "const box=k=>{const m=ws[k],r=document.createRange();r.setStart(n,m.index);r.setEnd(n,m.index+m[0].length);const q=r.getBoundingClientRect();return [q.left+q.width/2,q.top+q.height/2,q.width];};"
@@ -117,8 +122,10 @@ final class LongPressDragScenario {
         SystemClock.sleep(150);
         send(ins, down, MotionEvent.ACTION_UP, tx, ty);
         SystemClock.sleep(700);
-        String got = eval(a, "String(getSelection())");
-        return new JSONObject("{\"v\":" + got + "}").optString("v", "");
+        String got = eval(a, "JSON.stringify([String(getSelection()),__log.join(', ').slice(-700)])");
+        org.json.JSONArray r = new org.json.JSONArray(new JSONObject("{\"v\":" + got + "}").getString("v"));
+        lastLog = r.optString(1, "");
+        return r.optString(0, "");
     }
 
     private static void send(Instrumentation ins, long down, int action, float x, float y) {
