@@ -61,7 +61,9 @@
     switch (key) {
       case 'welcome': return `Hi ${v.name || 'there'}, I'm ${v.wizard}, your Wizard. ${mac ? 'I live on this Mac, so what we talk about stays here.' : 'I live on your own computer, so what we talk about stays there.'} Let's get you set up in ${COUNT[v.count || STEPS.length]} quick steps, about five minutes. You can skip any of them and come back whenever you like.`;
       case 'importer': return `${CHECK.importer[0]}. The Importer on the right brings over what ChatGPT, Claude, Claude Code or Hermes know about you, so we don't start from zero.`;
-      case 'phone': return `${CHECK.phone[0]}. Scan the code on the right with your phone's camera to get the WizardOS app for Android or iPhone, then follow its three steps.`;
+      // "on the right" only while the phone steps are the step on screen: once the pane has moved on or closed, the same
+      // row stays in the chat as history and must not point at a pane that is gone (Miguel's fresh Mac, 16 Dec 2026).
+      case 'phone': return `${CHECK.phone[0]}. Scan the code ${v.past ? 'in the phone steps' : 'on the right'} with your phone's camera to get the WizardOS app for Android or iPhone, then follow its three steps.`;
       case 'phone-ok': return 'Your phone is connected.';
       case 'messenger': return `${CHECK.messenger[0]}. Messages on the right puts the apps you already use, like WhatsApp, Telegram or Slack, in one inbox, so you always stay up to date.`;
       // "No sign-in needed" only while the installed Feedback can really send signed out (its api/status can_send): an
@@ -234,7 +236,9 @@
       const words = label(step, key, typed); if (!words) return '';
       return `<div class="msg u cob-me" data-cob-row="${esc(e.key)}" data-morph-key="cob-${e.at}-${esc(e.key)}"><div class="bub"><p>${esc(words)}</p></div></div>`;
     }
-    const text = lineText(e.key, v); if (!text) return '';
+    // past: a step's line once the flow has moved on from it (a later scripted line, or the step is no longer current)
+    const past = e !== lastBot || st.at !== e.key;
+    const text = lineText(e.key, past ? { ...v, past: true } : v); if (!text) return '';
     const live = e === lastBot && ask === e.key;
     const btns = live ? `<div class="ch-choices cob-btns" role="group" aria-label="Pick a reply">${BUTTONS[ask].map(([k, t]) => `<button type="button" data-cob="${ask}.${k}">${esc(t)}</button>`).join('')}</div>` : '';
     const reopen = ALL_STEPS.includes(e.key) && !(st.steps?.[e.key] === 'done' && e !== lastBot) ? `<button type="button" class="cob-open" data-cob-open="${e.key}">${OPEN_LABEL[e.key]}</button>` : '';

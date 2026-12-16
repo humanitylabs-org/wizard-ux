@@ -89,7 +89,7 @@ window.WizCore.chatsParts.rowacts = function ({ ACT, actRestore, actUndo, attOf,
     const d = document.createElement('dialog');
     d.className = 'wz-sheet osu-sheet ch-archask';
     d.setAttribute('aria-label', 'Archive this chat?');
-    d.innerHTML = '<h2>This is waiting on you. Archive anyway?</h2><p class="osu-sheet-p"></p><div class="osu-sheet-act"><button type="button" class="wz-button secondary" data-archask="no">Cancel</button><button type="button" class="wz-button" data-archask="yes">Archive anyway</button></div>';
+    d.innerHTML = '<h2>This is waiting on you. Archive anyway?</h2><p class="osu-sheet-p"></p><div class="osu-sheet-act"><button type="button" class="wz-button dismiss" data-archask="no">Cancel</button><button type="button" class="wz-button" data-archask="yes">Archive anyway</button></div>';
     d.querySelector('.osu-sheet-p').textContent = String(s.title || 'This chat');
     let chose = '';
     d.addEventListener('click', e => { const b = e.target.closest?.('[data-archask]'); if (!b) return; chose = b.dataset.archask; d.close(); });
