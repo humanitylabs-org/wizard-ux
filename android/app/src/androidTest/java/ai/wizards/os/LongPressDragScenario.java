@@ -81,6 +81,19 @@ final class LongPressDragScenario {
                         if (withShell && !keeps) failed.add(line + "\n    " + lastLog);
                     }
                 }
+                // The owner then drags the start handle one word on, off the pressed word, soon after lifting: that is
+                // the owner's choice and must stay (Chrome alone shows where the handle lands).
+                for (int after : new int[] { 400, 1200 }) {
+                    String got = handleDrag(ins, a, "selection", after);
+                    boolean dropped = !java.util.Arrays.asList(got.trim().split("[^A-Za-z]+")).contains("selection");
+                    String key = "handle " + after;
+                    if (!withShell) chromeReach.put(key, dropped);
+                    boolean ok = !withShell || dropped || !Boolean.TRUE.equals(chromeReach.get(key));
+                    String line = (withShell ? "shell" : "chrome-only") + " start handle off 'selection' " + after + " ms after lift: \"" + got + "\"" + (ok ? "" : "  <- the handle was snapped back onto the pressed word");
+                    Log.i(TAG, line + "  " + lastLog);
+                    report.add(line);
+                    if (!ok) failed.add(line + "\n    " + lastLog);
+                }
             }
         } finally {
             // Destroyed, not just left behind: a later scenario ends the page process on purpose (HungShellScenario), and a
@@ -134,6 +147,36 @@ final class LongPressDragScenario {
         send(ins, down, MotionEvent.ACTION_UP, tx, ty);
         SystemClock.sleep(700);
         String got = eval(a, "JSON.stringify([String(getSelection()),__log.join(', ').slice(-700)])");
+        org.json.JSONArray r = new org.json.JSONArray(new JSONObject("{\"v\":" + got + "}").getString("v"));
+        lastLog = r.optString(1, "");
+        return r.optString(0, "");
+    }
+
+    /** Long-press the word, drag forward and lift; after a pause drag the start handle to the next word; returns the selection. */
+    private static String handleDrag(Instrumentation ins, WebView a, String word, int after) throws Exception {
+        gesture(ins, a, word, "forward");
+        SystemClock.sleep(Math.max(0, after - 700)); // gesture() already waited 700 ms after the lift
+        String j = eval(a, "(()=>{const s=getSelection();if(!s.rangeCount)return '';const r=s.getRangeAt(0).cloneRange();r.collapse(true);"
+                + "const q=r.getClientRects()[0]||r.getBoundingClientRect(),n=document.getElementById('t').firstChild,ws=[...n.data.matchAll(/[A-Za-z]+/g)];"
+                + "const k=ws.findIndex(m=>m[0]==='" + word + "'),m=ws[k+1],x=document.createRange();x.setStart(n,m.index);x.setEnd(n,m.index+1);const t=x.getBoundingClientRect();"
+                + "return JSON.stringify({x:q.left,b:q.bottom,h:q.height,to:t.left+1,dpr:devicePixelRatio});})()");
+        JSONObject o;
+        try { o = new JSONObject(new JSONObject("{\"v\":" + j + "}").getString("v")); } catch (Exception e) { return "(no selection to drag)"; }
+        float dpr = (float) o.getDouble("dpr");
+        int[] at = new int[2];
+        ins.runOnMainSync(() -> a.getLocationOnScreen(at));
+        // Chrome's start handle hangs below the line, left of the selection's start.
+        float hx = at[0] + ((float) o.getDouble("x") - 10) * dpr, hy = at[1] + ((float) o.getDouble("b") + 10) * dpr;
+        float dx = ((float) o.getDouble("to") - (float) o.getDouble("x")) * dpr;
+        eval(a, "__log=[]");
+        long down = SystemClock.uptimeMillis();
+        send(ins, down, MotionEvent.ACTION_DOWN, hx, hy);
+        SystemClock.sleep(80);
+        for (int s = 1; s <= 20; s++) { SystemClock.sleep(16); send(ins, down, MotionEvent.ACTION_MOVE, hx + dx * s / 20f, hy); }
+        SystemClock.sleep(150);
+        send(ins, down, MotionEvent.ACTION_UP, hx + dx, hy);
+        SystemClock.sleep(900);
+        String got = eval(a, "JSON.stringify([String(getSelection()),__log.join(', ').slice(-500)])");
         org.json.JSONArray r = new org.json.JSONArray(new JSONObject("{\"v\":" + got + "}").getString("v"));
         lastLog = r.optString(1, "");
         return r.optString(0, "");

@@ -101,6 +101,32 @@ const server=http.createServer((req,res)=>{
       // The selection stayed still past the drag (the finger lifted): a handle drag past the word later is the owner's.
       await page.waitForTimeout(3300);await dragStep(words[5].i,to.j);await tick(300);
       check((await sel())===await page.evaluate(([a,b])=>__n('m1').data.slice(a,b),[words[5].i,to.j]),'a handle drag after the drag was still is left alone',await sel());}
+    // A handle the owner drags off the pressed word soon after lifting is the owner's choice (the tester's case): Chrome
+    // keeps the other handle as the base and moves the dragged one; also replayed in plain document order.
+    const slice=(a,b)=>page.evaluate(([a,b])=>__n('m1').data.slice(a,b),[a,b]);
+    const lpWord=async w=>{await reset();await tick(30);await touch('touchStart',w);await page.waitForTimeout(250);await chromeSelects(w);await page.waitForTimeout(650);await touch('touchCancel');await tick();};
+    for(const after of [400,1200]){
+      for(const order of ['handle','doc']){
+        {const w=words[4],to=words[6];await lpWord(w);await dragStep(w.i,to.i);await tick();await extend(to.j);await tick(after);
+          const nw=words[5];if(order==='handle')await dragStep(to.j,nw.i);else await dragStep(nw.i,to.j);await tick(400);
+          check((await sel())===await slice(nw.i,to.j),`start handle moved off the word ${after} ms after a forward drag (${order}) stays`,await sel());}
+        {const w=words[6],to=words[3];await lpWord(w);await dragStep(w.j,to.j);await tick();await extend(to.i);await tick(after);
+          const nw=words[5];if(order==='handle')await dragStep(to.i,nw.j);else await dragStep(to.i,nw.j);await tick(400);
+          check((await sel())===await slice(to.i,nw.j),`end handle pulled back off the word ${after} ms after a backward drag (${order}) stays`,await sel());}
+      }
+      // After a drag that was mended (the word put back), the start handle dragged off it is left where the owner put it.
+      {const w=words[4],to=words[7];await lpWord(w);await dragStep(w.j,to.i);await tick();await extend(to.j);await tick(300);
+        const mended=await sel();await tick(after);await dragStep(to.j,w.j);await tick(400);
+        check(mended===await slice(w.i,to.j)&&(await sel())===await slice(w.j,to.j),`start handle moved off the word ${after} ms after a mended drag stays`,{mended,s:await sel()});}
+    }
+    // Chrome re-setting its own base on a mended drag (its next step from the word's far edge) is mended again.
+    {const w=words[4],to=words[7];await lpWord(w);await dragStep(w.j,to.i);await tick();await extend(to.j);await tick(300);
+      await dragStep(w.j,to.j);await tick(300);
+      check((await sel())===await slice(w.i,to.j),'Chrome re-setting its base after a mend is mended again',await sel());}
+    // A double tap selecting a word quickly is not a long-press: a later selection beside it is left alone.
+    {const w=words[4];await reset();await touch('touchStart',w);await tick(80);await chromeSelects(w);await touch('touchEnd');await tick();
+      await dragStep(w.j,words[7].j);await tick(300);
+      check((await sel())===await slice(w.j,words[7].j),'a quick (double-tap) word selection is not mended',await sel());}
     // The drag passing back over the word itself: left as Chrome steps it while it moves, the whole word once it stops.
     {const w=words[4];await reset();await touch('touchStart',w);await page.waitForTimeout(250);await chromeSelects(w);await page.waitForTimeout(650);await touch('touchCancel');await tick();
       await dragStep(w.j,w.i+2);await tick(80);const moving=await sel();await extend(w.i+1);await tick(80);const moving2=await sel();await tick(400);
