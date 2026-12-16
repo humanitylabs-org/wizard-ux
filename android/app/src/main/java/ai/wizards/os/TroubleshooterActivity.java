@@ -71,6 +71,14 @@ public final class TroubleshooterActivity extends Activity {
                 if (req.isForMainFrame()) outside(req.getUrl());
                 return true;
             }
+
+            /** The shared page process ended (the shell behind recovering, issue 3021): open the Troubleshooter again. */
+            @Override
+            public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail d) {
+                RendererGone.drop("WizardOSTroubleshooter", view, d);
+                if (view == web) { web = null; if (!isFinishing() && !isDestroyed()) recreate(); }
+                return true;
+            }
         });
         if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                 android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);

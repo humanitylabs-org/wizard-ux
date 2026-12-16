@@ -105,14 +105,24 @@ final class ReachRecoveryScenario {
             screen(device, c, "connecting-box-up");
             int shellLoads = box.count("GET /wizard-os-home/");
             tap(device, ReachPolicy.TROUBLESHOOT, 5_000);
-            assertNotNull("the Troubleshooter opens in its own window; the box saw " + box.seen + "\n" + tree(device),
-                    waitText(device, "Troubleshooter page", 15_000));
+            assertTrue("the Troubleshooter opens in its own window; the box saw " + box.seen + "\n" + tree(device),
+                    troubleshooterShows(device, 15_000));
             assertTrue("it is the box's /troubleshoot/", box.count("GET /troubleshoot/") >= 1);
             assertEquals("never through the shell", shellLoads, box.count("GET /wizard-os-home/"));
             assertEquals("the owner never left the app", c.getPackageName(), device.getCurrentPackageName());
             screen(device, c, "troubleshooter");
+            // The shell behind it ends its stuck page process to recover (issue 2312), and every WebView in the app
+            // shares that process: the Troubleshooter answers for its own page and opens again, the app lives on
+            // (wizard-ux issue 3021: Android killed the whole app, mid-repair).
+            int troubleLoads = box.count("GET /troubleshoot/");
+            assertTrue("the shared page process was ended", endSharedPageProcess());
+            long g0 = SystemClock.uptimeMillis();
+            while (box.count("GET /troubleshoot/") == troubleLoads && SystemClock.uptimeMillis() - g0 < 15_000) SystemClock.sleep(250);
+            assertTrue("the Troubleshooter opens again after its page process ended; the box saw " + box.seen + "\n" + tree(device),
+                    troubleshooterShows(device, 15_000));
+            assertEquals("the app outlived the page process", c.getPackageName(), device.getCurrentPackageName());
             device.pressBack();
-            assertNotNull("Back returns to Wizard", waitText(device, ReachPolicy.RESTART, 10_000));
+            assertNotNull("Back returns to Wizard", waitText(device, ReachPolicy.RESTART, 30_000));
             assertEquals(c.getPackageName(), device.getCurrentPackageName());
 
             // 4. Send a report while the box can't take it: kept, then sent on the next connect.
@@ -239,6 +249,28 @@ final class ReachRecoveryScenario {
             SystemClock.sleep(200);
         }
         return false;
+    }
+
+    /** The Troubleshooter window shows its page: UiAutomator sees it, or (Android 16, an empty WebView tree) the page says so. */
+    private static boolean troubleshooterShows(UiDevice device, long ms) throws InterruptedException {
+        long t0 = SystemClock.uptimeMillis();
+        while (SystemClock.uptimeMillis() - t0 < ms) {
+            if (waitText(device, "Troubleshooter page", 500) != null) return true;
+            if (QaPage.shows(a -> a instanceof TroubleshooterActivity, "Troubleshooter page") != null) return true;
+        }
+        return false;
+    }
+
+    /** Ends the page process the Troubleshooter's WebView uses (the app's one, as the shell's recovery does). */
+    private static boolean endSharedPageProcess() {
+        if (android.os.Build.VERSION.SDK_INT < 29) return false;
+        boolean[] ended = { false };
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            android.webkit.WebView w = QaPage.shown(a -> a instanceof TroubleshooterActivity);
+            android.webkit.WebViewRenderProcess p = w == null ? null : w.getWebViewRenderProcess();
+            ended[0] = p != null && p.terminate();
+        });
+        return ended[0];
     }
 
     /** Waits for `text`, answering Android's "isn't responding" dialog with Wait (a hung page can raise it on CI). */
