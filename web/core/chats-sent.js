@@ -139,7 +139,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   function topTabsOn() { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(TOP_TABS); } catch (_) { return false; } }
   function topCounts(w, inboxN) {
     const cur = sentTab(w), n = { inbox: 0, sent: 0, tags: 0 };
-    try { n.inbox = cur === 'inbox' ? inboxN || 0 : window.WizCore?.activityReady?.(LIVE) || 0; } catch (_) {}
+    try { n.inbox = cur === 'inbox' ? inboxN || 0 : window.WizCore?.workspaceNav?.chatsCount?.(LIVE) || 0; } catch (_) {} // the badge's number, alerts included (wizard-ux#3046)
     try { const st = LIVE.sentLog?.state?.(); if (st?.ok && !st.gone) n.sent = stGroups(st).filter(g => g.working).length; } catch (_) {}
     try { n.tags = csViews(w).grid.filter(x => x.kind === 'tag' && x.unread).length; } catch (_) {}
     return n;

@@ -12,21 +12,13 @@ window.WizCore.chatsParts.notes = function ({ ago, clip, esc, LIVE, stiKind, wit
   /* One row per app (Miguel, 3 Nov 2026: a noisy app is one row in Chats, not 50). Two or more waiting items from the
    * same place (an app, or Wizard's own alerts) fold into one row: its mark, its name, how many, the newest first.
    * Opening it opens the newest, with the rest listed under it and Done all. Anything that needs you (priority 4+)
-   * keeps its own row, so it is never buried in a fold. The Chats badge still counts every item (badge == items). */
+   * keeps its own row, so it is never buried in a fold. The Chats badge counts rows, a fold once (wizard-ux#3046). */
   // A Notifications item about an app (tagged app:<id>, WosBell's `from`) is that app's, not the agent's.
-  const noteSrc = it => it.app || it.from || 'notifications';
+  const noteSrc = it => window.WizChatsListModel.noteSource(it);
   const noteSrcName = it => it.app ? (it.appName || it.app) : it.from ? (it.fromName || it.from) : (window.WizConfig?.agent?.() || 'Wizard');
-  const noteFolds = it => !it.group && (Number(it.priority) || 3) < 4;
-  function fold(list) {
-    const by = new Map(), out = [];
-    for (const it of list) { if (!noteFolds(it)) { out.push(it); continue; } const k = noteSrc(it); if (!by.has(k)) by.set(k, []); by.get(k).push(it); }
-    for (const [k, l] of by) {
-      if (l.length < 2) { out.push(l[0]); continue; }
-      const items = l.slice().sort((a, b) => noteAt(b) - noteAt(a)), top = items[0];
-      out.push(Object.freeze({ ...top, group: k, items, time: top.time, priority: Math.max(...items.map(i => Number(i.priority) || 3)), read: items.every(i => i.read) }));
-    }
-    return out;
-  }
+  // One fold rule for the rows and the AI Chats badge (WizChatsListModel.foldNotes, humanitylabs-org/wizard-ux#3046).
+  const noteFolds = it => window.WizChatsListModel.noteFolds(it);
+  const fold = list => window.WizChatsListModel.foldNotes(list);
   // The open item's place: everything else waiting from the same app (what Done all clears with it).
   function noteSiblings(it) {
     if (!it || !noteFolds(it)) return [];

@@ -19,7 +19,7 @@ function part({ tweaks = '', rows = [], ready = 4, tags = [], side = false, else
   const state = { ok: true, gone: false, rows, next: null };
   const sessions = rows.filter(r => r.thread).map(r => ({ id: r.thread, title: 'T ' + r.thread, status: r.state === 'running' ? 'running' : 'completed', channel: r.tags[0] || '' }));
   const LIVE = { sentLog: { state: () => state, fresh() {}, read: async () => state }, onChange() {}, session: id => sessions.find(s => s.id === id) || null, sessionsFor: () => sessions, cardAt: () => '' };
-  const ctx = { document: { documentElement: { dataset: { tweaks } } }, window: { WizCore: { activityReady: () => ready }, addEventListener() {} }, localStorage: { setItem() {} }, console };
+  const ctx = { document: { documentElement: { dataset: { tweaks } } }, window: { WizCore: { activityReady: () => ready, workspaceNav: { chatsCount: () => ready } }, addEventListener() {} }, localStorage: { setItem() {} }, console };
   ctx.window.window = ctx.window;
   vm.createContext(ctx);
   vm.runInContext(readFileSync(new URL('../web/core/chats-list-model.js', import.meta.url), 'utf8'), ctx);
