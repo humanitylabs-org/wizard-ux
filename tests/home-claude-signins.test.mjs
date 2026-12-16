@@ -71,3 +71,12 @@ test('an explicit empty inventory keeps its zero count', () => {
   assert.equal(count(h, 'chatgpt'), 0);
   assert.equal(h.providers.length, 0);
 });
+
+test('a sign-in whose last-known reading Home still holds (extra-usage memo) keeps its own row in an outage', () => {
+  const outage = { ...ready, id: 'claude:credits' };
+  const { h } = home([claude([outage, expired('old')])]);
+  assert.equal(count(h, 'claude'), null, 'without a held reading: one fallback row');
+  const s = U.normalize({ providers: [claude([outage, expired('old')])] }), kept = U.homeAccounts(s, p => p.id === 'claude:credits');
+  assert.equal(count(kept, 'claude'), 1);
+  assert.deepEqual(ids(kept, 'claude'), ['claude:credits'], 'same account id, so its cached credit balance still shows');
+});

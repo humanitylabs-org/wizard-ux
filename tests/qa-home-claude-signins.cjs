@@ -1,5 +1,5 @@
 'use strict';
-// wizard-ux issue 3006 in a real browser: Home's AI zone (phone 412x915 and desktop 1440x900, plus the same summary
+// wizard-ux issue 3006 in a real browser: Home's AI zone (phone 412x915 and 390x844, desktop 1440x900 and 900x800, plus the same summary
 // as bars in Settings › Resources, WosResources.bars) for one Claude account with extra saved sign-ins that have no verified identity and no reading.
 // Fixtures use the Agent Service /wizard/ai-usage account shape (server/ai-usage.mjs connectionRow). Synthetic only.
 //   one:   one identified Claude account with a weekly reading + one ready sign-in (no identity, no usage) + one expired
@@ -32,8 +32,10 @@ const FIX = {
   out: [claude([expired('x1'), expired('x2')]), chatgpt],
 };
 const VIEWS = [
-  { name: 'phone', phone: true, skin: 'nebula' },
-  { name: 'desktop', phone: false, skin: 'nebula' },
+  { name: 'phone', phone: true, skin: 'nebula', w: 412, h: 915 },
+  { name: 'phone390', phone: true, skin: 'nebula', w: 390, h: 844 },
+  { name: 'desktop', phone: false, skin: 'nebula', w: 1440, h: 900 },
+  { name: 'desktop900', phone: false, skin: 'nebula', w: 900, h: 800 },
 ];
 const only = (process.env.QA_FIX || '').split(',').filter(Boolean);
 (async () => {
@@ -42,8 +44,8 @@ const only = (process.env.QA_FIX || '').split(',').filter(Boolean);
     for (const view of VIEWS) for (const fix of Object.keys(FIX).filter(f => !only.length || only.includes(f))) {
       const name = `${view.name}-${fix}`;
       const context = await browser.newContext(view.phone
-        ? { viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true, serviceWorkers: 'block', userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' }
-        : { viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
+        ? { viewport: { width: view.w, height: view.h }, isMobile: true, hasTouch: true, serviceWorkers: 'block', userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' }
+        : { viewport: { width: view.w, height: view.h }, serviceWorkers: 'block' });
       const errors = [];
       try {
         await context.routeWebSocket('**/*', w => w.close());

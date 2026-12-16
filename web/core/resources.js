@@ -39,7 +39,7 @@
   function extraCell(p,x) {const label=`${p.name} extra`,old=x.stale||staleAI(p),known=x.pct!=null,note=extraNote(x),money=x.credits&&x.left!=null?cash(x.left,x.exp,x.cur)+' left':null;return `<span class="rs-account rs-extra ${old?'rs-stale':''}" data-res-account="${esc(p.id)}:extra" title="Extra usage: ${esc(money|| (known?cash(x.left,x.exp,x.cur)+' left of '+cash(x.limit,x.exp,x.cur):'Enabled · '+note))}${old?' (last known reading)':''}"><span class="rs-account-line"><span>${esc(label)}</span><b class="${known&&x.pct>=85?'rs-warning':''}">${money?esc(money):known?x.pct+'%':'Enabled'}</b></span>${known?bar(x.pct,'server'):`<small>${esc(note)}</small>`}${old?'<small>Last known reading</small>':''}</span>`;}
   // Every subscription remains visible; do not silently rank accounts out of Home. Saved sign-ins with no identity and
   // no reading are not subscriptions (issue 3006: WosUsage.homeAccounts); the details sheet keeps them.
-  const homeAI=()=>window.WosUsage?.homeAccounts?window.WosUsage.homeAccounts(S.ai):{providers:S.ai?.providers||[],counts:S.ai?.accountCounts||[]};
+  const homeAI=()=>window.WosUsage?.homeAccounts?window.WosUsage.homeAccounts(S.ai,(m=>p=>!!m[p.id])(memo.get())):{providers:S.ai?.providers||[],counts:S.ai?.accountCounts||[]};
   /* One column per provider: its heading, then each of its subscriptions underneath. */
   function homeCells() {
     const kind=p=>String(p.provider||p.id||'').split(':')[0];
