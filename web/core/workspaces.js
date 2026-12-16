@@ -75,12 +75,43 @@
   const op = (o, item) => ({ op: o, key: 'savedWizards', item });
   const boxEntry = v => ({ id: v.id, name: v.name, url: v.url });
   // One-time upload of this device's saved Wizards. Adding is a no-op on the box for an id or address it already has,
-  // so two devices uploading the same Wizard keep one entry.
+  // so two devices uploading the same Wizard keep one entry. Marked done only once the box took it (wizard-ux issue
+  // 3043); until then the device list keeps showing next to the box's. Tried once per page load.
+  let moving = false;
   function moveLocal() {
-    if (moved() || boxSaved() === null) return;
-    const items = saved();
-    try { localStorage.setItem(MOVED, '1'); } catch (_) { return; }
-    if (items.length) void live().prefOps(items.map(v => op('add', boxEntry(v)))).catch(() => {});
+    if (moving || moved() || boxSaved() === null) return;
+    const items = saved(); moving = true;
+    const done = () => { try { localStorage.setItem(MOVED, '1'); } catch (_) {} };
+    if (!items.length) { done(); return; }
+    void Promise.resolve(live().prefOps(items.map(v => op('add', boxEntry(v))))).then(ok => { if (ok) done(); }, () => {});
+  }
+  // Wizards removed on this device (by origin): a Wizard the Android app knows stays out of the switcher once removed,
+  // until it is added again (wizard-ux issue 3043).
+  const FORGOT = 'wos.workspaces.forgot.v1';
+  function forgotten() {
+    try { const v = JSON.parse(localStorage.getItem(FORGOT) || '[]'); return Array.isArray(v) ? v.filter(x => typeof x === 'string') : []; } catch (_) { return []; }
+  }
+  function forget(url, on = true) {
+    const at = origin(url); if (!at) return;
+    const now = forgotten().filter(x => x !== at); if (on) now.push(at);
+    try { localStorage.setItem(FORGOT, JSON.stringify(now.slice(-MAX))); } catch (_) {}
+  }
+  // The Wizards the Android app has been connected to (wizard-ux issue 3043): read live on every list and every open,
+  // so the way back to the Wizard you came from never depends on a save to this box having landed. The app answers []
+  // while its WebView is not on the shell (Welcome, a moment mid-load): the last list it gave is used then.
+  const APP = 'wos.workspaces.app.v1', appId = url => 'from-' + new URL(url).host.replace(/[^a-z0-9.-]/gi, '-').slice(0, 60);
+  function appKnown() {
+    const app = droid(); if (native() || typeof app?.knownWizards !== 'function') return [];
+    let raw = null; try { raw = JSON.parse(app.knownWizards() || '[]'); } catch (_) {}
+    let list = (Array.isArray(raw) ? raw : []).slice(0, 20).flatMap(k => {
+      const url = address(k?.url); if (!url || origin(url) === location.origin) return [];
+      return [{ url, name: text(k?.name, 60) || new URL(url).hostname.split('.')[0] || 'Wizard' }];
+    });
+    try {
+      if (list.length) localStorage.setItem(APP, JSON.stringify(list));
+      else { const v = JSON.parse(localStorage.getItem(APP) || '[]'); list = (Array.isArray(v) ? v : []).flatMap(k => { const url = address(k?.url); return url && origin(url) !== location.origin ? [{ url, name: text(k?.name, 60) || 'Wizard' }] : []; }); }
+    } catch (_) {}
+    return list;
   }
   function persist(items) {
     localStorage.setItem(KEY, JSON.stringify(items.map(({ id, name, url }) => ({ id, name, url, kind: 'remote' }))));
@@ -92,7 +123,10 @@
     const urls = new Set(entries.filter(v => v.url).map(v => v.url));
     const origins = new Set(entries.filter(v => v.url).map(v => new URL(v.url).origin));
     const box = boxSaved();
-    for (const v of box === null ? saved() : moved() ? box : [...box, ...saved()]) if (!entries.some(i => i.id === v.id) && !urls.has(v.url) && !origins.has(new URL(v.url).origin) && entries.length < MAX) { entries.push(v); urls.add(v.url); origins.add(new URL(v.url).origin); }
+    // Then every Wizard the Android app knows and this device hasn't removed, whatever the box's list holds.
+    const gone = new Set(forgotten()), app = appKnown().filter(k => !gone.has(origin(k.url))).reverse()
+      .map(k => ({ id: appId(k.url), name: k.name, url: k.url, kind: 'remote', status: 'unknown', source: 'app' }));
+    for (const v of [...(box === null ? saved() : moved() ? box : [...box, ...saved()]), ...app]) if (!entries.some(i => i.id === v.id) && !urls.has(v.url) && !origins.has(new URL(v.url).origin) && entries.length < MAX) { entries.push(v); urls.add(v.url); origins.add(new URL(v.url).origin); }
     accept({ active: 'this', items: entries });
   }
   function ingest(devices) { if (!native() && devices && typeof devices === 'object') { registry = devices; nameForApp(); if (!pending) { merge(); publish(); } } }
@@ -164,28 +198,33 @@
     url = address(url); name = text(name, 60) || 'Wizard';
     if (!url || origin(url) === location.origin) return false;
     const box = boxSaved(), mine = box === null ? saved() : [...box, ...(moved() ? [] : saved())];
-    if (mine.some(v => origin(v.url) === origin(url)) || state.items.some(v => v.url && origin(v.url) === origin(url))) return false;
-    const id = 'from-' + new URL(url).host.replace(/[^a-z0-9.-]/gi, '-').slice(0, 60);
-    if (box === null) persist([...saved(), { id, name, url, kind: 'remote' }].slice(-MAX));
-    else void live().prefOps([op('add', { id, name, url })]).catch(() => {});
-    return true;
+    // Wizards shown only because the Android app knows them still go into the saved list.
+    if (mine.some(v => origin(v.url) === origin(url)) || state.items.some(v => v.source !== 'app' && v.url && origin(v.url) === origin(url))) return false;
+    const id = appId(url);
+    if (box === null) { persist([...saved(), { id, name, url, kind: 'remote' }].slice(-MAX)); return true; }
+    return Promise.resolve(live().prefOps([op('add', { id, name, url })])).catch(() => false);
   }
   let arrived = null;
   adoptReturn();
   // The Android app remembers the Wizards it was connected to through Change Wizard (address and name). Each one is
   // added once per device; a Wizard the owner forgets afterwards stays forgotten.
   const droid = () => window.WizardOSNative;
+  // Each is saved to the list once; marked done only when it is there (wizard-ux issue 3043), tried once per page load.
+  const trying = new Set();
   function fromApp() {
-    const app = droid(); if (native() || typeof app?.knownWizards !== 'function') return;
-    let known = [], done = [];
-    try { known = JSON.parse(app.knownWizards() || '[]'); } catch (_) { return; }
+    if (native()) return;
+    let done = [];
     try { done = JSON.parse(localStorage.getItem(AUTO) || '[]'); if (!Array.isArray(done)) done = []; } catch (_) { done = []; }
-    const before = done.length;
-    for (const k of Array.isArray(known) ? known.slice(0, 20) : []) {
-      const url = address(k?.url), at = origin(url); if (!url || at === location.origin || done.includes(at)) continue;
-      remember(url, text(k?.name, 60) || new URL(url).hostname.split('.')[0]); done.push(at);
+    const gone = new Set(forgotten()), mark = at => {
+      try { const now = JSON.parse(localStorage.getItem(AUTO) || '[]'); const list = Array.isArray(now) ? now : []; if (!list.includes(at)) localStorage.setItem(AUTO, JSON.stringify([...list, at].slice(-MAX))); } catch (_) {}
+    };
+    for (const k of appKnown()) {
+      const at = origin(k.url); if (done.includes(at) || gone.has(at) || trying.has(at)) continue;
+      trying.add(at);
+      const r = remember(k.url, k.name);
+      if (r && typeof r.then === 'function') void r.then(ok => { if (ok) mark(at); });
+      else mark(at);
     }
-    if (done.length !== before) try { localStorage.setItem(AUTO, JSON.stringify(done.slice(-MAX))); } catch (_) {}
   }
   // Tell the app this Wizard's name, so another Wizard can list it by name after a Change Wizard.
   function nameForApp() {
@@ -196,7 +235,7 @@
   let settling = false;
   function settle() {
     if (settling) return; settling = true;
-    try { moveLocal(); if (arrived) { remember(arrived.url, arrived.name); arrived = null; } fromApp(); } finally { settling = false; }
+    try { moveLocal(); if (arrived) { forget(arrived.url, false); remember(arrived.url, arrived.name); arrived = null; } fromApp(); } finally { settling = false; }
   }
   const toast = message => api?.toast(message);
   // The Android app could not switch (it says why itself): show the Wizard that is still open as the active one.
@@ -246,7 +285,7 @@
   function restorable(params, list) {
     const url = address(params.url), name = text(params.name) || 'Wizard', id = text(params.id);
     if (!url || !id) throw new Error('Couldn’t put that Wizard back.');
-    if (list.some(v => v.id === id) || state.items.some(v => v.url && origin(v.url) === origin(url))) return null;
+    if (list.some(v => v.id === id) || state.items.some(v => v.source !== 'app' && v.url && origin(v.url) === origin(url))) return null;
     return { id, name, url };
   }
   async function mutate(action, params) {
@@ -257,6 +296,20 @@
       if (result?.ok !== true) throw new Error('Couldn’t save that change.');
       await list(); return result;
     }
+    // A Wizard shown only because the Android app knows it (wizard-ux issue 3043): Remove hides it on this device;
+    // Rename and Change address save it to the list with the change.
+    const appOnly = state.items.find(v => v.id === params?.id && v.source === 'app');
+    if (appOnly && action === 'remove') { forget(appOnly.url); merge(); publish(); return { ok: true }; }
+    if (appOnly && (action === 'rename' || action === 'address')) {
+      const name = action === 'rename' ? text(params.name) : appOnly.name, url = action === 'address' ? moveTo(params) : appOnly.url;
+      if (!name) throw new Error('Give this Wizard a name.');
+      if (url !== appOnly.url) forget(appOnly.url);
+      return mutate('restore', { id: appOnly.id, name, url });
+    }
+    const was = state.items.find(v => v.id === params?.id);
+    if (action === 'remove' && was?.url) forget(was.url);
+    if (action === 'address' && was?.url && origin(was.url) !== origin(params.url)) forget(was.url);
+    if (action === 'add' || action === 'restore' || action === 'address') forget(params?.url, false);
     const box = boxSaved();
     if (box !== null) {
       moveLocal();
@@ -345,8 +398,11 @@
     }, { signal: abort.signal });
     return panel;
   }
+  // Every open reads the Android app's Wizards again (wizard-ux issue 3043), so the one you came from is always there.
+  function fresh() { if (native() || pending) return; settle(); merge(); for (const fn of subscribers) { try { fn(snapshot()); } catch (_) {} } }
   function openMenu(anchor, refresh = false) {
     if (!refresh && overlay?.anchor === anchor) { close(); return; }
+    if (!refresh) fresh();
     const panel = layer(anchor, 'Wizards'); overlay.menu = true; overlay.signature = JSON.stringify(state);
     for (const group of groups()) {
       if (group.label) panel.append(el('h3', 'wz-workspaces-heading', group.label));
@@ -388,6 +444,7 @@
   const initial = name => (text(name).match(/[\p{L}\p{N}]/u)?.[0] || 'W').toUpperCase();
   function openPicker(anchor, refresh = false) {
     if (!refresh && overlay?.anchor === anchor) { close(); return; }
+    if (!refresh) fresh();
     const panel = layer(anchor, 'Wizards', true); overlay.picker = true; overlay.signature = JSON.stringify(state);
     overlay.root.classList.add('is-picker'); panel.classList.add('is-picker');
     panel.append(el('h2', 'wz-workspaces-title', 'Wizards'));
@@ -542,7 +599,7 @@
     setTimeout(() => { if (undoEl === bar) dropUndo(); }, 6000);
     undo.focus?.({ preventScroll: true });
   }
-  const editable = v => v.id !== 'this' && v.id !== state.active && (native() ? v.kind !== 'managed' : v.source === 'box' || v.source === 'local');
+  const editable = v => v.id !== 'this' && v.id !== state.active && (native() ? v.kind !== 'managed' : ['box', 'local', 'app'].includes(v.source));
   function when(t) {
     const days = Math.floor((Date.now() - t) / DAY);
     return days < 1 ? 'today' : days < 2 ? 'yesterday' : days < 30 ? `${days} days ago` : new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
