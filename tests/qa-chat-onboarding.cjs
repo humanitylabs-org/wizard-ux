@@ -409,7 +409,11 @@ async function runCase(browser, name) {
       await until(() => box.runs.length === 1, 'question sent to the AI', 15000);
       v = await until(v => v.userBubbles.some(t => /Importer actually copy/.test(t)) && v.buttons.includes('Continue setup'), 'question shows, Continue setup still there');
       await nap(800); await shot('3-paused-after-question');
-      await page.locator('.cob-resume [data-cob]').filter({ visible: true }).last().click();
+      // Continue setup only on the pause line itself, never again (as a stray line) under later replies
+      const resumes = await page.locator('[data-cob="later.resume"]').filter({ visible: true }).evaluateAll(els => els.map(e => !!e.closest('.cob-bot[data-cob-row="later"] .bub')));
+      assert.deepEqual(resumes, [true], 'one Continue setup, inside the pause line: ' + JSON.stringify(resumes));
+      assert.equal(await page.locator('.cob-resume').count(), 0, 'no trailing Continue setup under later replies');
+      await page.locator('[data-cob="later.resume"]').filter({ visible: true }).last().click();
       v = await until(v => v.state?.at === 'importer' && !v.state.paused, 'Continue setup resumes at the Importer');
       await onePane('importer', 'resumed importer');
       // typed skip / later / next answer each step; none reaches the AI

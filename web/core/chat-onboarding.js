@@ -247,11 +247,11 @@
     if (!state?.chat || thread !== state.chat || !Array.isArray(state.log) || !state.log.length) return null;
     const rows = state.log.map(parse).filter(Boolean), ask = prompt(state), v = voice(state);
     const lastBot = [...rows].reverse().find(r => r.who === 'bot');
-    let i = 0, realAfter = false;
+    let i = 0;
     const take = at => { let h = ''; while (i < rows.length && !(isFinite(at) && rows[i].at > at)) h += rowHtml(rows[i++], state, ask, v, lastBot); return h; };
-    // Paused and unfinished with real turns after the pause line: one more Continue setup under the newest message.
-    const resume = () => realAfter && pausedOpen(state) ? '<div class="ch-choices cob-btns cob-resume" role="group" aria-label="Setup"><button type="button" data-cob="later.resume">Continue setup</button></div>' : '';
-    return { before: at => { if (!isFinite(at)) return ''; if (i >= rows.length) realAfter = true; const h = take(at); if (i >= rows.length) realAfter = true; return h; }, rest: () => take(Infinity) + resume() };
+    // Continue setup lives only on the pause line itself (its button stays live while paused). No second copy under
+    // later replies: it sat outside any bubble, so it showed as stray plain text (Miguel's fresh Mac, 16 Dec 2026).
+    return { before: at => isFinite(at) ? take(at) : '', rest: () => take(Infinity) };
   }
 
   /* ---------- the box: state, facts, taps ---------- */
