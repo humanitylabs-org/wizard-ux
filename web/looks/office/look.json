@@ -1,0 +1,34 @@
+{
+ "look": 1,
+ "id": "office",
+ "name": "Office",
+ "author": "Wizard",
+ "description": "A pixel-art office where each chat is a worker at a desk: typing while working, hand up when it needs you, feet up when done. Your apps are the doors along the back wall.",
+ "api": "wizard.look/1",
+ "entry": "index.html",
+ "preview": "preview.png",
+ "shells": [
+  "desktop",
+  "phone"
+ ],
+ "permissions": [
+  "chats.list",
+  "chats.watch",
+  "chats.open",
+  "apps.list",
+  "apps.open",
+  "voice.start"
+ ],
+ "options": [
+  {
+   "id": "lights",
+   "label": "Lights",
+   "type": "choice",
+   "values": [
+    "day",
+    "night"
+   ],
+   "default": "day"
+  }
+ ]
+}

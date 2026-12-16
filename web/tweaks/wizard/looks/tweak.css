@@ -1,0 +1,2 @@
+/* Looks (wizard-ux#3044): the frame, door and grid are core/looks.css; nothing extra while the switch is on. */
+html[data-tweaks~="wizard/looks"] .lk-looks { display: block; }

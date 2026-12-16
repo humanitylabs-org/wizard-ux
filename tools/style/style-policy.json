@@ -60,7 +60,8 @@
   },
   "skin_layers": [
     "web/skins/",
-    "web/tweaks/"
+    "web/tweaks/",
+    "web/looks/"
   ],
   "generated_vendor": [
     "web/vendor/"
