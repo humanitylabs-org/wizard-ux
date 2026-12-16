@@ -2,7 +2,8 @@
 # Android emulator smoke (CI): install the debug APK, launch MainActivity, prove it runs without crashing and that
 # a native first screen takes over. CI builds carry no owner origin, so MainActivity hands off to Connect
 # (first run: the welcome, "I have a Wizard" / "I don't have one yet"). A build with an origin that does not
-# resolve shows the native reach screen instead; both are accepted.
+# resolve shows the native reach screen instead; both are accepted. Then one Back press must leave WizardOS on its
+# screen (Back is always a step inside WizardOS, never an exit; ux#3015 checks this on Android 16 too).
 # Usage: tools/android_emulator_smoke.sh <apk> <out-dir>
 set -euo pipefail
 APK="$1"; OUT="$2"
@@ -57,6 +58,15 @@ for _ in 1 2 3; do
 done
 adb exec-out screencap -p > "$OUT/screen.png" || true
 
+back_stays() {
+  adb shell input keyevent 4
+  sleep 3
+  adb shell dumpsys activity activities | grep -E 'topResumedActivity' | tee "$OUT/resumed-after-back.txt"
+  grep -q "$PKG/" "$OUT/resumed-after-back.txt" || fail "Back left WizardOS (see resumed-after-back.txt)"
+  adb shell pidof "$PKG" >/dev/null || fail "$PKG process is not running after Back"
+  echo "Back stays inside WizardOS"
+}
+
 echo "== assertions"
 if grep -q "Process: ai\.wizards\.os" "$OUT/logcat-crash.txt"; then
   grep -A30 'FATAL EXCEPTION' "$OUT/logcat-crash.txt" | head -60
@@ -76,7 +86,9 @@ if [ "$state" = connect ]; then
   grep -q 'I have a Wizard' "$OUT/ui.xml" || fail "First-run welcome has no I have a Wizard button"
   grep -q "I don't have one yet" "$OUT/ui.xml" || grep -q "I don&apos;t have one yet" "$OUT/ui.xml" || fail "First-run welcome has no I don't have one yet button"
   echo "native Connect screen is showing"
-  echo "SMOKE OK: installed, launched, alive, no crash; no origin -> Connect" | tee "$OUT/result.txt"
+  back_stays
+  grep -q "$PKG/ai.wizards.os.ConnectActivity" "$OUT/resumed-after-back.txt" || fail "Back moved off Connect"
+  echo "SMOKE OK: installed, launched, alive, no crash; no origin -> Connect; Back stays" | tee "$OUT/result.txt"
   exit 0
 fi
 grep -q "$PKG/ai.wizards.os.MainActivity" "$OUT/resumed.txt" || fail "MainActivity is not the resumed activity"
@@ -87,4 +99,5 @@ if echo "$state" | grep -q offline; then
   grep -q 'Try again' "$OUT/ui.xml" || fail "reach screen has no Try again button on screen"
   echo "native reach screen is showing"
 fi
-echo "SMOKE OK: installed, launched, alive, no crash; $state" | tee "$OUT/result.txt"
+back_stays
+echo "SMOKE OK: installed, launched, alive, no crash; $state; Back stays" | tee "$OUT/result.txt"
