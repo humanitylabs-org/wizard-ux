@@ -253,12 +253,7 @@ final class ReachRecoveryScenario {
 
     /** The Troubleshooter window shows its page: UiAutomator sees it, or (Android 16, an empty WebView tree) the page says so. */
     private static boolean troubleshooterShows(UiDevice device, long ms) throws InterruptedException {
-        long t0 = SystemClock.uptimeMillis();
-        while (SystemClock.uptimeMillis() - t0 < ms) {
-            if (waitText(device, "Troubleshooter page", 500) != null) return true;
-            if (QaPage.shows(a -> a instanceof TroubleshooterActivity, "Troubleshooter page") != null) return true;
-        }
-        return false;
+        return QaPage.waitText(device, a -> a instanceof TroubleshooterActivity, "Troubleshooter page", ms);
     }
 
     /** Ends the page process the Troubleshooter's WebView uses (the app's one, as the shell's recovery does). */

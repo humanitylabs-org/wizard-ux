@@ -6,9 +6,14 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.WebView;
 
+import android.os.SystemClock;
+
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry;
 import androidx.test.runner.lifecycle.Stage;
+import androidx.test.uiautomator.By;
+import androidx.test.uiautomator.UiDevice;
+import androidx.test.uiautomator.Until;
 
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -50,6 +55,16 @@ final class QaPage {
         });
         done.await(1, TimeUnit.SECONDS);
         return out[0] != null && out[0].contains(text) ? at[0] : null;
+    }
+
+    /** Waits (`ms` at most) until the text is on screen: UiAutomator sees it, or the window's page says it has it. */
+    static boolean waitText(UiDevice device, Predicate<Activity> which, String text, long ms) throws InterruptedException {
+        long t0 = SystemClock.uptimeMillis();
+        while (SystemClock.uptimeMillis() - t0 < ms) {
+            if (device.wait(Until.findObject(By.text(text)), 500) != null) return true;
+            if (shows(which, text) != null) return true;
+        }
+        return false;
     }
 
     private static WebView find(View v) {

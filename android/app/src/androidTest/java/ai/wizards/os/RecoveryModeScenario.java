@@ -97,7 +97,9 @@ final class RecoveryModeScenario {
             StartGuard.forgetProcessForQa();
             c.startActivity(new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
             assertTrue("the shell loads again", box.waitFor("GET /wizard-os-home/", 20000));
-            assertNotNull("a settled start: the shell is on screen", find(device, By.text("Shell"), 20000));
+            // Android 16's WebView can leave its accessibility tree empty: the page is asked too (QaPage, issue 3021).
+            assertTrue("a settled start: the shell is on screen",
+                    QaPage.waitText(device, a -> a instanceof MainActivity && !(a instanceof AppSessionActivity), "Shell", 20000));
             assertNull("a settled start: no card", device.findObject(By.text("Recovery mode")));
             assertFalse("a settled start: nothing paused", StartGuard.paused());
             Log.i(TAG, "recovery mode scenario passed");
