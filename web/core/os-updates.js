@@ -658,14 +658,14 @@
   function soon() { return st?.auto_installs === 'soon' && st?.channel === 'latest'; }
   // Overnight in the owner's time, and Ask me's Tonight / Later answers (wizard-os#1672): an App Manager that sends
   // `night` {from, to, zone, zone_source, tonight, later} installs only then, on every channel. Older ones never send it.
-  const night = () => (st?.night && typeof st.night === 'object' && !mac() ? st.night : null);
+  const night = () => (st?.night && typeof st.night === 'object' ? st.night : null);
   const hours = n => `about ${n.from}–${n.to} a.m. your time`;
   // The owner's own zone is in settings.json; until then the App Manager uses this device's zone (sent once).
   let zoneSent = '';
   function sendZone() {
     const n = night(); let z = '';
     try { z = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (_) {}
-    if (!n || n.zone_source === 'owner' || !z || z === n.zone || z === zoneSent) return;
+    if (!n || mac() || n.zone_source === 'owner' || !z || z === n.zone || z === zoneSent) return;   // a Mac uses its own clock
     zoneSent = z; post({ timezone: z }).catch(() => {});
   }
   // Tonight / Later: the App Manager keeps the answer for every device; Later quiets the prompt until the morning.
@@ -753,7 +753,7 @@
     const choice = st.always_auto === true ? '' : seg('Updates', [['auto', 'Automatic', auto], ['ask', 'Ask me', !auto]]);
     // Mac + Automatic: For testers installs at any hour once Wizard is free (try-wizard OSUpdates.swift), For everyone at night.
     const n = night();
-    const words = n ? (auto ? `Install overnight (${hours(n)}) when you’re not using Wizard. Never during a chat.` : 'Asks first when an update is ready: Install now, Tonight or Later.') : '';
+    const words = n ? (auto ? (mac() ? `Install overnight (${hours(n)}) when you’re not using your Mac, after a 5-minute heads-up you can stop. Never during a chat.` : `Install overnight (${hours(n)}) when you’re not using Wizard. Never during a chat.`) : 'Asks first when an update is ready: Install now, Tonight or Later.') : '';
     const install = `<div class="osu-sec" data-osu-auto><span class="osu-lbl">Updates</span>${choice}<p class="st-hint">${words ? esc(words) : mac() ? (auto ? `Install by themselves ${st.channel === 'latest' ? 'as soon as Wizard is free' : 'at night (1–5 am)'}, after a 5-minute heads-up you can stop. Never during a chat.` : 'Nothing installs until you tap Update now. You’ll see when an update is ready.') : auto ? (soon() ? 'Install by themselves soon after they come out, never during a chat.' : 'Install by themselves overnight, never during a chat.') : `Nothing installs until you tap Update now.`}</p></div>`;
     return `<div class="st-group" data-osu-group>${cardHtml()}${quietHead()}${checkHtml()}${install}${channel}${appsHtml()}</div>`;
   }
@@ -892,7 +892,7 @@
     clearInterval(popTimer); popTimer = 0;
     if (k && k !== store.get() && typeof setInterval === 'function') { popTimer = setInterval(popup, 1000); popTimer?.unref?.(); }
   }
-  window.WosUpdates = { html, act, load, card, cardHtml, hermesCard, popup, popKey, ownsReload, homeInView, appRows, loadApps, post, changed, apply, applied,
+  window.WosUpdates = { html, act, load, card, cardHtml, hermesCard, popup, popKey, ownsReload, homeInView, appRows, loadApps, post, changed, apply, applied, answer,
     get state() { return st; }, get issue() { return issue; }, get updating() { return updating(); },
     // Answered (or failed) at least once since this page loaded: until then `updating` is unknown (core/status.js).
     get read() { return at > 0 || !!st; }, set state(d) { if (valid(d)) { st = d; at = okAt = Date.now(); } } };
