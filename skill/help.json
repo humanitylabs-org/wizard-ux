@@ -441,10 +441,6 @@
       "help": "Not set up: Tailscale, app, pair.",
       "where": "Settings › Try new features › Phone steps in Devices"
     },
-    "wizard/reply-card-inline": {
-      "help": "Desktop: in the reply.",
-      "where": "Settings › Try new features › Link card inside the reply"
-    },
     "wizard/desktop-chats-look": {
       "help": "Desktop Chats look.",
       "where": "Settings › Try new features › Lighter desktop Chats"
@@ -767,6 +763,7 @@
     "Phone recovery mode": "on for all: Android, after a frozen start.",
     "Plain plus on New chat": "on for all.",
     "Swipe pop-ups away": "on for all.",
-    "Links wait for a tap": "on for all: desktop, a link waits on a card until you tap Open."
+    "Links wait for a tap": "on for all: desktop, a link waits on a card until you tap Open.",
+    "Link card inside the reply": "on for all."
   }
 }

@@ -1,9 +1,11 @@
-// Links wait for a tap (wizard-ux issue 2131; on for everyone): the view a reply links to waits on a card at the
-// right edge instead of opening beside the thread by itself. Runs the real web/core/bound-view.js in a vm.
+// Links wait for a tap (wizard-ux issue 2131; on for everyone): the view a reply links to waits on a card inside the
+// reply instead of opening beside the thread by itself (wizard-ux issue 3036 moved it there; James approved, on for
+// everyone, the switch wizard/reply-card-inline removed). Runs the real web/core/bound-view.js in a vm.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
+import { createDocument } from './fixtures/mini-dom.mjs';
 
 const src = readFileSync(new URL('../web/core/bound-view.js', import.meta.url), 'utf8');
 function setup({ holder, peek = true, href = '/reports/weekly/index.html', words = 'Weekly report', appAt = () => null } = {}) {
@@ -77,110 +79,123 @@ test('the card hides when its thread has no link any more or is closed', () => {
   t.B.shown('c1', null); assert.deepEqual(t.hidden, ['c1']);
 });
 
-// The card itself (peekCard) on a tiny fake document: the hover preview keeps the browser boundary.
-function cardDoc({ boundary } = {}) {
-  const made = [];
-  const node = tag => { const n = { tag, attrs: {}, children: [], firstChild: null, setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return this.attrs[k]; },
-    hasAttribute(k) { return k in this.attrs; },
-    appendChild(c) { this.children.push(c); this.firstChild = this.children[0]; c.parent = this; }, remove() { this.removed = true; } };
-    if (tag === 'aside') { n.box = node('div'); n.querySelector = sel => sel === '.lpk-pv' ? n.box : null; }
-    made.push(n); return n; };
-  const root = { dataset: {} };
-  const doc = { documentElement: root, body: node('body'), createElement: node, defaultView: {}, querySelectorAll: () => [] };
-  const ctx = { URL, location: { href: 'https://wizard.test/wizard-os-home/', origin: 'https://wizard.test' }, setTimeout,
-    MutationObserver: class { constructor() {} observe() {} }, document: doc,
-    window: { WizCore: { deeplink: null, esc: v => String(v) }, ...(boundary ? { WizBrowserBoundary: { enabled: true, frameAttributes: (u) => u.startsWith('/wizard-os-home/') ? '' : 'sandbox="allow-scripts"' } } : {}) } };
+// The card itself (peekCard) inside the latest reply (wizard-ux issue 3036; on for everyone): runs the real
+// web/core/bound-view.js peekCard on tests/fixtures/mini-dom.mjs. The card sits in the latest reply between its text
+// and its time/Copy/Share row, in one row, with no transcript margin; the preview goes above it, below it, or
+// nowhere by the room inside the transcript; one card at a time. The thread's live repaint (web/core/dom-morph.js
+// `stay`) keeps the card where it is.
+function chat({ msgs = { top: 100, bottom: 800 }, cardTop = 600, replies = 2 } = {}) {
+  const doc = createDocument();
+  const rects = new Map(), observers = [];
+  const win = { innerWidth: 1440, innerHeight: 900, addEventListener() {}, getComputedStyle: () => ({ paddingLeft: '56px', paddingRight: '56px' }),
+    MutationObserver: class { constructor(f) { observers.push(f); } observe() {} } };
+  doc.defaultView = win;
+  const at = doc.createElement('div'); doc.body.appendChild(at);
+  const reply = (n, link) => `<div class="msg a"><div class="bub"><p>Reply ${n}${link ? ` <a href="${link}">Weekly report</a>` : ''}</p></div><div class="mmeta"><time>17:3${n}</time><button>Copy</button></div></div>`;
+  at.innerHTML = `<div class="ch-thread"><div class="ch-msgs"><div class="msg u"><div class="bub">Make it</div></div>${Array.from({ length: replies }, (_, i) => reply(i + 1, i === replies - 1 ? '/reports/weekly/index.html' : '')).join('')}</div><div class="ch-compose"><textarea></textarea></div></div>`;
+  const box = at.querySelector('.ch-msgs'), comp = at.querySelector('.ch-compose');
+  const proto = Object.getPrototypeOf(box);
+  proto.getClientRects = function () { return this.isConnected ? [1] : []; };
+  proto.getBoundingClientRect = function () {
+    if (this.classList.contains('wos-link-peek')) return { top: cardTop, bottom: cardTop + 56, left: 482, right: 862, width: 380, height: 56 };
+    const r = rects.get(this) || { top: 0, bottom: 0, left: 0, right: 0 }; return { ...r, width: r.right - r.left, height: r.bottom - r.top };
+  };
+  Object.assign(box, { clientWidth: 860, clientHeight: msgs.bottom - msgs.top, scrollTop: 0, scrollHeight: 2000 });
+  rects.set(box, { ...msgs, left: 460, right: 1320 }); rects.set(comp, { top: msgs.bottom, bottom: msgs.bottom + 60, left: 460, right: 1320 });
+  const ctx = { URL, location: { href: 'https://wizard.test/wizard-os-home/', origin: 'https://wizard.test' }, document: doc, window: { WizCore: { deeplink: null, esc: v => String(v) } } };
   vm.runInNewContext(src, ctx);
   const P = ctx.window.WosBoundView.peekCard({ doc });
-  return { P, doc, root, made };
+  const calls = [];
+  const show = (key = 'k1', title = 'Weekly report') => P.show('c1', { key, url: '/reports/weekly/index.html', app: '', title, at, open: () => calls.push('open'), dismiss: () => calls.push('dismiss') });
+  const last = () => [...box.querySelectorAll('.msg.a')].at(-1);
+  return { doc, at, box, P, show, last, calls, ctx, observers, reply };
 }
+
+test('the card sits in the latest reply, after its text and above its time/Copy row, with no transcript margin', () => {
+  const t = chat(); t.show();
+  const card = t.doc.querySelector('.wos-link-peek');
+  assert.equal(card.parentElement, t.last(), 'inside the latest reply');
+  assert.ok(card.previousElementSibling.classList.contains('bub'), 'after the reply text');
+  assert.ok(card.nextElementSibling.classList.contains('mmeta'), 'before the time/Copy/Share row');
+  assert.equal(t.box.style.getPropertyValue('padding-right'), '', 'the transcript gets no margin');
+  // one row: sigil, words, "Opens beside this chat", Open, ×
+  const row = card.querySelector('.lpk-row');
+  assert.deepEqual(row.children.map(c => c.getAttribute('data-lpk') || c.className), ['lpk-ic', 'lpk-t', 'open', 'dismiss']);
+  assert.equal(card.querySelector('.lpk-t b').textContent, 'Weekly report');
+  assert.equal(card.querySelector('.lpk-t small').textContent, 'Opens beside this chat');
+  // Open and × run the same open()/dismiss() the card had before
+  card.onclick({ target: card.querySelector('[data-lpk="open"]'), stopPropagation() {} });
+  card.onclick({ target: card.querySelector('[data-lpk="dismiss"]'), stopPropagation() {} });
+  assert.deepEqual(t.calls, ['open', 'dismiss']);
+  t.P.hide('c1'); assert.equal(t.doc.querySelector('.wos-link-peek'), null, 'hide takes it out of the reply');
+});
+
+test('the preview goes above the card, below it with too little room above, nowhere when neither fits', () => {
+  for (const [msgs, cardTop, want] of [[{ top: 100, bottom: 800 }, 600, 'up'], [{ top: 100, bottom: 800 }, 200, 'down'], [{ top: 100, bottom: 330 }, 150, '']]) {
+    const t = chat({ msgs, cardTop }); t.show();
+    const card = t.doc.querySelector('.wos-link-peek');
+    assert.equal(card.getAttribute('data-pv') || '', want, JSON.stringify([msgs, cardTop]));
+    assert.equal(card.hasAttribute('data-nopv'), !want);
+    if (want) assert.equal(card.style.getPropertyValue('--lpk-pvh'), '186px');
+    card.onpointerenter();
+    const pv = card.querySelector('.lpk-pv');
+    assert.equal(pv.querySelectorAll('iframe').length, want ? 1 : 0, 'the preview loads only when it has room');
+    if (want) assert.equal(card.style.getPropertyValue('--lpk-scale'), String(Math.round(382 / 1080 * 1e4) / 1e4), 'scaled to the card width');
+  }
+});
+
+test('one card at a time, and a newer reply with another link gets its own card', () => {
+  const t = chat(); t.show('k1');
+  t.box.insertAdjacentHTML('beforeend', t.reply(3, '/reports/budget/index.html'));
+  t.show('k2', 'Budget');
+  const cards = t.doc.querySelectorAll('.wos-link-peek');
+  assert.equal(cards.length, 1);
+  assert.equal(cards[0].parentElement, t.last()); assert.equal(cards[0].querySelector('.lpk-t b').textContent, 'Budget');
+  // the same link in a repaint: the same card node, moved to the newest reply when it is not there
+  const same = cards[0]; t.box.insertAdjacentHTML('beforeend', t.reply(4, '/reports/budget/index.html')); t.show('k2', 'Budget');
+  assert.equal(t.doc.querySelector('.wos-link-peek'), same); assert.equal(same.parentElement, t.last());
+});
+
+test('which reply this is ignores the card inside it (a bound view is not reloaded by the card)', () => {
+  const t = chat(); const H = { findApp: () => null, APP: {}, appAt: () => null, linkTitle: () => 'index.html' };
+  const before = t.ctx.window.WosBoundView.target(t.at, H); t.show();
+  const after = t.ctx.window.WosBoundView.target(t.at, H);
+  assert.ok(before && t.last().querySelector('.wos-link-peek'));
+  assert.deepEqual([after.key, after.rk], [before.key, before.rk]);
+});
+
+// hover preview keeps the browser boundary, inside a real reply.
 test('hover preview: same-origin without the boundary; an app page under the boundary never gets the shell origin', () => {
   for (const [boundary, url, want] of [[false, '/reports/x/', 'allow-same-origin allow-scripts'], [true, '/reports/x/', 'allow-scripts'], [true, '/wizard-os-home/views/a.html', 'allow-same-origin allow-scripts']]) {
-    const d = cardDoc({ boundary }); d.P.show('c1', { key: 'k', url, app: 'reports', title: 'R', open() {}, dismiss() {} });
-    const card = d.doc.body.children[0]; card.onpointerenter();
-    const f = card.box.children[1];
-    assert.equal(card.box.children[0].tag, 'b');
-    assert.equal(f.tag, 'iframe'); assert.equal(f.src, url); assert.equal(f.getAttribute('sandbox'), want, `${boundary} ${url}`);
+    const t = chat();
+    t.ctx.window.WizBrowserBoundary = boundary ? { enabled: true, frameAttributes: u => u.startsWith('/wizard-os-home/') ? '' : 'sandbox="allow-scripts"' } : undefined;
+    t.P.show('c1', { key: 'k', url, app: 'reports', title: 'R', at: t.at, open() {}, dismiss() {} });
+    const card = t.doc.querySelector('.wos-link-peek'); card.onpointerenter();
+    const f = card.querySelector('.lpk-pv iframe');
+    assert.equal(f.getAttribute('sandbox'), want, `${boundary} ${url}`);
     assert.match(f.getAttribute('allow'), /geolocation 'none'/);
   }
 });
 
-// Reply card at the top (wizard-ux issue 2927; on for everyone): placed from its chat, preview skipped
-// when there is too little room.
-function topDoc({ msgs, compose, inner = { w: 1440, h: 900 }, cardH = 107, drive = false }) {
-  const rect = r => ({ left: r.l, top: r.t, right: r.r, bottom: r.b, width: r.r - r.l, height: r.b - r.t });
-  const el = (r, extra = {}) => ({ isConnected: true, getClientRects: () => [1], getBoundingClientRect: () => rect(r), ...extra });
-  const comp = el(compose), thread = { querySelectorAll: s => s === '.ch-compose' ? [comp] : [] };
-  const ms = {}, m = el(msgs, { parentElement: thread, clientWidth: msgs.r - msgs.l, clientHeight: msgs.b - msgs.t, scrollTop: 0, scrollHeight: msgs.b - msgs.t,
-    pad: { l: msgs.pl ?? 56, r: msgs.pr ?? 56 }, style: { setProperty: (k, v, imp) => { ms[k] = [v, imp]; }, removeProperty: k => { delete ms[k]; }, getPropertyValue: k => ms[k]?.[0] || '' } });
-  const at = el({ l: 0, t: 0, r: inner.w, b: inner.h }, { querySelectorAll: s => s === '.ch-msgs' ? [m] : [] });
-  const props = {}, attrs = {};
-  const card = { tag: 'aside', style: { setProperty: (k, v) => { props[k] = v; }, removeProperty: k => { delete props[k]; } }, attrs, children: [],
-    toggleAttribute: (k, v) => { if (v) attrs[k] = ''; else delete attrs[k]; }, removeAttribute: k => { delete attrs[k]; }, hasAttribute: k => k in attrs, setAttribute(k, v) { attrs[k] = v; },
-    getBoundingClientRect: () => { const right = inner.w - parseFloat(props['--lpk-right'] || 16), top = parseFloat(props['--lpk-top'] || 378); return rect({ l: right - 248, t: top, r: right, b: top + cardH }); },
-    remove() {} };
-  card.box = { children: [], firstChild: null, appendChild(c) { this.children.push(c); this.firstChild = this.children[0]; } };
-  card.querySelector = s => s === '.lpk-pv' ? card.box : null;
-  const node = tag => tag === 'aside' ? card : { tag, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, getAttribute(k) { return this.attrs[k]; } };
-  const doc = { documentElement: { dataset: {} }, body: { appendChild() {} }, createElement: node, defaultView: { innerWidth: inner.w, innerHeight: inner.h, getComputedStyle: x => ({ paddingLeft: x.pad.l + 'px', paddingRight: x.pad.r + 'px' }) }, querySelectorAll: () => [] };
-  const ctx = { URL, location: { href: 'https://wizard.test/wizard-os-home/', origin: 'https://wizard.test' }, window: { WizCore: { deeplink: null, esc: v => String(v) } } };
-  vm.runInNewContext(src, ctx);
-  const P = ctx.window.WosBoundView.peekCard({ doc, appName: id => id === 'reports' ? 'Reports' : '' });
-  if (drive) return { P, ctx, at, card, props, attrs, ms };
-  P.show('c1', { key: 'k', url: '/reports/x/', app: 'reports', title: 'R', at, open() {}, dismiss() {} });
-  return { P, card, props, attrs, ms };
-}
-test('reply card at the top: 12 px under the transcript top, 16 px in from the chat edge; preview under it with a label', () => {
-  const { card, props, attrs } = topDoc({ msgs: { l: 460, t: 146, r: 1320, b: 823 }, compose: { l: 460, t: 823, r: 1320, b: 892 } });
-  assert.equal(props['--lpk-top'], '158px'); assert.equal(props['--lpk-right'], '136px'); assert.equal(props['--lpk-pvh'], '186px');
-  assert.ok(!('data-nopv' in attrs));
-  card.onpointerenter();
-  assert.deepEqual(card.box.children.map(c => c.tag), ['b', 'iframe']); assert.equal(card.box.children[0].textContent, 'Reports');
-});
-test('reply card at the top: a short or narrow chat skips the preview and loads nothing; the card stays', () => {
-  for (const [msgs, compose, inner] of [[{ l: 440, t: 48, r: 1440, b: 282 }, { l: 556, t: 282, r: 1324, b: 336 }, { w: 1440, h: 360 }],
-    [{ l: 440, t: 48, r: 900, b: 822 }, { l: 440, t: 822, r: 900, b: 876 }, { w: 900, h: 900 }]]) {
-    const { card, attrs } = topDoc({ msgs, compose, inner });
-    assert.ok('data-nopv' in attrs, JSON.stringify(msgs)); card.onfocusin();
-    assert.deepEqual(card.box.children, [], 'no preview loaded');
-  }
-});
-
-// A clear right margin (wizard-ux issue 2946): while the card shows, the transcript's right padding reaches 24 px left
-// of the card (and so of the preview under it); hover changes nothing; hide gives the padding back; a chat too narrow
-// for a readable column keeps its padding and gets no preview.
-test('reply card: the transcript keeps a clear right margin for the card and preview, set before hover, given back on hide', () => {
-  const t = topDoc({ msgs: { l: 440, t: 48, r: 1440, b: 822, pl: 116, pr: 116 }, compose: { l: 556, t: 822, r: 1324, b: 876 } });
-  // card 1176-1424: content ends at 1176 - 24 = 1152, 288 px in from the transcript's right edge
-  assert.deepEqual(t.ms['padding-right'], ['288px', 'important']); assert.ok(!('data-nopv' in t.attrs));
-  t.card.onpointerenter(); assert.deepEqual(t.ms['padding-right'], ['288px', 'important'], 'hover keeps the same margin');
-  t.P.hide(); assert.equal(t.ms['padding-right'], undefined, 'hide gives the padding back');
-  // a column already ending left of the card keeps its own padding
-  const w = topDoc({ msgs: { l: 0, t: 48, r: 1440, b: 822, pl: 400, pr: 400 }, compose: { l: 400, t: 822, r: 1040, b: 876 } });
-  assert.equal(w.ms['padding-right'], undefined);
-  // too narrow for a readable column beside the card: no margin, no preview, the card stays
-  const n = topDoc({ msgs: { l: 320, t: 48, r: 760, b: 822, pl: 24, pr: 24 }, compose: { l: 320, t: 822, r: 760, b: 876 }, inner: { w: 760, h: 900 } });
-  assert.equal(n.ms['padding-right'], undefined); assert.ok('data-nopv' in n.attrs);
-});
-
-// Agent chat parity (AGENTS.md): the card is the same for the main agent's thread and a routed agent's (host-profile,
-// container, restricted): the real create() hands each thread to the real peek card, placed from that thread, and Open
-// and × behave the same.
-test('reply card at the top: main and routed threads (host-profile, container, restricted) get the same card and place', () => {
+// Agent chat parity (AGENTS.md): the real create() hands the main agent's thread and each routed agent's thread
+// (host-profile, container, restricted; synthetic records) to the real card, which sits in that thread's own latest
+// reply with no margin; Open opens the link for that thread's agent and × keeps it gone for that reply.
+test('main and routed threads (host-profile, container, restricted) get the same card in their own reply', () => {
   for (const agent of ['', 'hp-agent', 'ct-agent', 'rs-agent']) {
-    const t = topDoc({ drive: true, msgs: { l: 460, t: 146, r: 1320, b: 823 }, compose: { l: 460, t: 823, r: 1320, b: 892 } });
-    const a = () => ({ getAttribute: () => '/reports/weekly/index.html', hasAttribute: () => false, closest: () => null, textContent: 'Weekly report' });
-    const msg = { textContent: 'reply /reports/weekly/index.html', querySelectorAll: () => [a()] };
-    const q = t.at.querySelectorAll;
-    t.at.querySelectorAll = s => s === '.ch-msgs .msg.a' ? [msg] : q(s); t.at.querySelector = () => null;
+    const t = chat(), k = agent || 'main';
     const w = { id: 'c1', app: 'chats', thread: agent ? agent + ':s1' : 's1', agent }, opened = [];
-    let shown = null; const P = { show: (wid, p) => { shown = p; t.P.show(wid, p); }, hide: wid => t.P.hide(wid) };
     const H = { windows: () => [w], win: () => w, findApp: () => null, APP: {}, appAt: () => null, linkTitle: () => 'index.html', title: () => 'Chat',
-      visible: () => true, close() {}, reload() {}, open: obj => opened.push([obj.url, obj.from.agent]), peek: P };
+      visible: () => true, close() {}, reload() {}, open: obj => opened.push([obj.url, obj.from.agent]), peek: t.P };
     const B = t.ctx.window.WosBoundView.create(H); B.shown('c1', t.at);
-    const k = agent || 'main';
-    assert.ok(shown, k); assert.equal(shown.at, t.at, `${k}: the card gets its own thread`); assert.equal(shown.title, 'Weekly report');
-    assert.equal(t.props['--lpk-top'], '158px', k); assert.equal(t.props['--lpk-right'], '136px', k); assert.ok(!('data-nopv' in t.attrs), k);
-    shown.open(); assert.deepEqual(opened, [['/reports/weekly/index.html', agent]], `${k}: Open opens it for that thread`);
+    const card = t.doc.querySelector('.wos-link-peek');
+    assert.ok(card, k); assert.equal(card.parentElement, t.last(), `${k}: in that thread's latest reply`);
+    assert.ok(card.nextElementSibling.classList.contains('mmeta'), k);
+    assert.equal(t.box.style.getPropertyValue('padding-right'), '', `${k}: no margin`);
+    assert.equal(card.querySelector('.lpk-t b').textContent, 'Weekly report', k);
+    B.shown('c1', t.at); assert.equal(t.doc.querySelectorAll('.wos-link-peek').length, 1, `${k}: a repaint keeps one card`);
+    card.onclick({ target: card.querySelector('[data-lpk="open"]'), stopPropagation() {} });
+    assert.deepEqual(opened, [['/reports/weekly/index.html', agent]], `${k}: Open opens it for that thread`);
+    assert.equal(t.doc.querySelector('.wos-link-peek'), null, `${k}: Open takes the card away`);
+    B.shown('c1', t.at); assert.equal(t.doc.querySelector('.wos-link-peek'), null, `${k}: and it stays gone for that reply`);
   }
 });

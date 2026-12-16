@@ -1,4 +1,4 @@
-import { runWithChatsModel } from './fixtures/chats-list-model.mjs';
+import { modelContext, runWithChatsModel } from './fixtures/chats-list-model.mjs';
 // Notifications about an app are that app's (Miguel, 4 Nov 2026: the agent's "Oscar" group held Sniper scans, backup
 // checks and Marketplace sales). A sender tags an item `app:<id>` (the Notifications cron relay's CRON_JOB_APPS, the
 // notify tool's `app`); core lists it under that app (name, mark, fold) and routes it by that app's own choice: in
@@ -128,7 +128,7 @@ test('chats.js lists them under the app: its name, its mark, one fold per app', 
   const between = (a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i + a.length); return src.slice(i, j); };
   const ctx = { window: { WizConfig: { agent: () => 'Oscar' }, WosBell: { items: () => [], icon: '<svg class="bell"></svg>' }, WizSigil: { html: m => `<i data-sigil="${m.name}"></i>` }, WizCore: { appMetadata: () => null } },
     esc: s => String(s), clip: (s, n) => String(s).slice(0, n), ago: () => '2m' };
-  vm.createContext(ctx);
+  modelContext(ctx);
   vm.runInContext(`const noteAt = it => (Number(it.time) || 0) * 1000;
     ${between('  const noteSrc = it =>', '  const noteAt = ')}
     ${between('  function noteIcon(it)', '  const noteTitle')}

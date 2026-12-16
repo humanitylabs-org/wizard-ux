@@ -72,6 +72,53 @@ test('the Android app\'s remembered Wizards are added once with their names, no 
   assert.deepEqual(plain(box.state.savedWizards).map(w => w.name), ['quiet'], 'a Wizard the owner forgot is not added back')
 })
 
+// wizard-ux issue 3043: the Wizard you came from shows whatever the box's saved list holds or answers.
+const mainApp = (answers = null) => { let n = 0; return { knownWizards: () => { n++; return answers && n <= answers ? '[]' : JSON.stringify([{ url: 'https://archimedes.test', name: 'Archimedes' }]) }, nameThisWizard() {} } }
+test('a box that refuses the save still lists the Wizard the Android app came from, and tries again next load', async () => {
+  const box = sharedBox({ savedWizards: [] }), real = box.req
+  box.req = async (url, init = {}) => init.method === 'PATCH' || init.method === 'PUT' ? { ok: false, status: 400, json: async () => ({ error: 'invalid' }) } : real(url, init)
+  const phone = device(box, {}, { app: mainApp() }); await phone.settle(); await phone.settle()
+  assert.deepEqual(box.state.savedWizards, [], 'the box never took it')
+  assert.deepEqual(phone.names(), ['Archimedes']); assert.equal(phone.W.visible, true)
+  assert.equal(phone.store.get('wos.workspaces.moved.v1'), undefined, 'not marked uploaded, so the next load tries again')
+  box.req = real
+  const again = device(box, Object.fromEntries(phone.store), { app: mainApp() }); await again.settle()
+  assert.deepEqual(plain(box.state.savedWizards).map(w => w.name), ['Archimedes'], 'saved once the box takes it')
+  assert.deepEqual(again.names(), ['Archimedes'], 'listed once, not twice')
+})
+
+test('an address that hosted an earlier box (old saved/uploaded flags) still lists the Wizard you came from', async () => {
+  const box = sharedBox({ savedWizards: [] })
+  const phone = device(box, { 'wos.workspaces.auto.v1': JSON.stringify(['https://archimedes.test']), 'wos.workspaces.moved.v1': '1', 'wos.workspaces.box.v1': '[]' }, { app: mainApp() })
+  await phone.settle()
+  assert.deepEqual(phone.names(), ['Archimedes'])
+  const s = phone.W.snapshot().items.find(v => v.name === 'Archimedes'); assert.equal(s.url, 'https://archimedes.test/')
+})
+
+test('while the app answers [] (Welcome showing) the last Wizards it gave are listed; removing one sticks until added again', async () => {
+  const box = sharedBox({ savedWizards: [] })
+  const phone = device(box, { 'wos.workspaces.auto.v1': JSON.stringify(['https://archimedes.test']), 'wos.workspaces.moved.v1': '1' }, { app: mainApp() }); await phone.settle()
+  const welcome = device(box, Object.fromEntries(phone.store), { app: mainApp(100) }); await welcome.settle()
+  assert.deepEqual(welcome.names(), ['Archimedes'])
+  const id = welcome.W.snapshot().items.find(v => v.name === 'Archimedes').id
+  await welcome.W.remove(id); await welcome.settle()
+  assert.deepEqual(welcome.names(), [], 'removed on this device')
+  const reopened = device(box, Object.fromEntries(welcome.store), { app: mainApp() }); await reopened.settle()
+  assert.deepEqual(reopened.names(), [], 'stays removed'); assert.deepEqual(box.state.savedWizards, [])
+  await reopened.W.add({ url: 'https://archimedes.test', name: 'Main' }); await reopened.settle()
+  assert.deepEqual(reopened.names(), ['Main'])
+})
+
+test('while this device\'s older list is not uploaded yet, Remove and Rename change it too', async () => {
+  const box = sharedBox({ savedWizards: [] }), real = box.req
+  box.req = async (url, init = {}) => (init.method === 'PATCH' || init.method === 'PUT') && /"add"|savedWizards":\[\{/.test(init.body || '') ? { ok: false, status: 400, json: async () => ({ error: 'invalid' }) } : real(url, init)
+  const desk = device(box, { 'wos.workspaces.v1': JSON.stringify([{ ...archie, kind: 'remote' }, { id: 'remote-b', name: 'Bee', url: 'https://bee.test/', kind: 'remote' }]) }); await desk.settle()
+  assert.equal(desk.store.get('wos.workspaces.moved.v1'), undefined); assert.deepEqual(desk.names(), ['Archimedes', 'Bee'])
+  await desk.W.remove('remote-a'); await desk.settle()
+  await desk.W.rename('remote-b', 'Bumble'); await desk.settle()
+  assert.deepEqual(desk.names(), ['Bumble'])
+})
+
 test('an older Agent Service without savedWizards keeps the list on this device, as before', async () => {
   const box = sharedBox({ compact: false })
   const desktop = device(box); await desktop.settle()

@@ -1,2 +1,0 @@
-/* Link card inside the reply (wizard-ux#3036): a core switch. web/core/bound-view.js draws the card in the reply and
- * web/core/link-peek.css ([data-inline]) styles it, so it looks right from the first paint. */
