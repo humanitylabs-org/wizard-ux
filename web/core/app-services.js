@@ -610,7 +610,8 @@
    * window or on the app's own icon; otherwise false and the app keeps its own. null takes them away.
    * wizard-messenger issue 818: a tab with `hold: true` also reports a hold (a touch long-press, a right-click, or the
    * Menu key / Shift+F10 on the focused tab) as the tool `--tab-hold` with the tab's id, so the app can open that tab's
-   * own menu; the hold never counts as a tap. Tabs without it behave exactly as before. */
+   * own menu; the hold never counts as a tap. Tabs without it behave exactly as before. wizard-messenger issue 828:
+   * the hold also carries `rect` ({ x, y, width, height }: the held pill in the frame's CSS pixels). */
   const TAB_TOOL = '--tab', TAB_HOLD_TOOL = '--tab-hold', TAB_HOLD_MS = 450;
   function cleanTabs(list) {
     if (list == null) return null;
@@ -652,10 +653,19 @@
   // which also places it again whenever the bar or its words change size.
   const placeTabs = dock => window.WizCore?.pillBar?.placeLike?.(dock);
   addEventListener('resize', () => { for (const d of document.querySelectorAll('.win > .wapp-tabs')) placeTabs(d); });
-  function tabTap(st, id, tool = TAB_TOOL) {
+  function tabTap(st, id, tool = TAB_TOOL, rect) {
     if (!st.tabs?.some(t => t.id === id && (tool === TAB_TOOL || t.hold))) return false;
-    if (!valid(st, st.doc)) return window.WizBrowserBoundary?.tool?.(st.frame, tool, id);
-    try { st.frame.contentWindow.postMessage({ type: 'wizard:app:tool', version: VERSION, id: tool, value: id }, ORIGIN); return true; } catch (_) { return false; }
+    if (!valid(st, st.doc)) return window.WizBrowserBoundary?.tool?.(st.frame, tool, id, rect);
+    try { st.frame.contentWindow.postMessage({ type: 'wizard:app:tool', version: VERSION, id: tool, value: id, ...(rect ? { rect } : {}) }, ORIGIN); return true; } catch (_) { return false; }
+  }
+  // wizard-messenger issue 828: where the held tab is, in the app frame's own CSS pixels (the pill floats over the
+  // frame, so the app can't measure it), so the app's menu opens right above it with its pointer on the tab.
+  function tabRect(st, b) {
+    let r, f; try { r = b.getBoundingClientRect(); f = st.frame.getBoundingClientRect(); } catch (_) { return undefined; }
+    if (!r || !f) return undefined;
+    const x = r.left - f.left - (st.frame.clientLeft || 0), y = r.top - f.top - (st.frame.clientTop || 0);
+    const v = [x, y, r.width, r.height].map(n => Math.round(n * 10) / 10);
+    return v.every(Number.isFinite) && v[2] > 0 && v[3] > 0 ? { x: v[0], y: v[1], width: v[2], height: v[3] } : undefined;
   }
   // wizard-messenger issue 818: the hold on a `hold: true` tab. A finger held still for TAB_HOLD_MS (a move of more than
   // 8 px, a lift or a cancel first: nothing), a right-click, or the Menu key / Shift+F10 sends `--tab-hold`; the click
@@ -663,7 +673,7 @@
   function bindTabHold(bar, current) {
     let timer = null, x0 = 0, y0 = 0;
     const cancel = () => { if (timer) { clearTimeout(timer); timer = null; } };
-    const fire = b => { const cur = current(); if (cur) tabTap(cur, b.dataset.tab, TAB_HOLD_TOOL); };
+    const fire = b => { const cur = current(); if (cur) tabTap(cur, b.dataset.tab, TAB_HOLD_TOOL, tabRect(cur, b)); };
     const held = e => e.target?.closest?.('button[data-tab][data-hold]');
     bar.addEventListener('pointerdown', e => {
       const b = held(e); cancel(); if (!b) return; delete b.dataset.held;

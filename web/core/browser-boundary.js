@@ -925,11 +925,13 @@
     serve(fn) { if (server || typeof fn !== 'function') return false; server = fn; return true; },
     onReset(fn) { if (typeof fn !== 'function') return () => {}; resetListeners.add(fn); return () => resetListeners.delete(fn); },
     // A tap on one of the app's own title-bar tools, back to that frame on its current channel.
-    tool(frame, id, value) {
+    // wizard-messenger issue 828: a tab hold also carries the held tab's rect ({ x, y, width, height }, numbers).
+    tool(frame, id, value, rect) {
       const st = sessions.get(frame);
       if (!connected(st) || !st.ready || typeof id !== 'string' || !/^[a-z0-9-]{1,32}$/.test(id)) return false;
       if (value !== undefined && (typeof value !== 'string' || value.length > 64)) return false;
-      send(st, 'tool', value === undefined ? { tool: id } : { tool: id, value });
+      const at = rect && ['x', 'y', 'width', 'height'].every(k => Number.isFinite(rect[k])) ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null;
+      send(st, 'tool', { tool: id, ...(value === undefined ? {} : { value }), ...(at ? { rect: at } : {}) });
       return true;
     },
     // Shell -> app notices (see the header): protocol data only, to the document that answered on the current channel.
