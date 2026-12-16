@@ -62,7 +62,9 @@ final class FirstRunScenario {
             assertTrue("keyboard up on the address form", waitKeyboard(device, true));
             shot(device, c, "address");
             device.pressBack();
-            if (device.hasObject(By.text("Enter your Wizard's address")) && !device.hasObject(By.text("Welcome to Wizard"))) device.pressBack();
+            // Back closes the keyboard first, then the form. A Back the keyboard's own Back handler swallowed (seen on
+            // CI emulators, issue 3021) is pressed again; Back on the welcome stays there, so an extra one is harmless.
+            for (int i = 0; i < 3 && device.wait(Until.findObject(By.text("Welcome to Wizard")), 4000) == null; i++) device.pressBack();
             visible(device, "Welcome to Wizard", 15000);
 
             // 4. Get Wizard on your Mac; kept across rotation; Back; landscape buttons side by side.

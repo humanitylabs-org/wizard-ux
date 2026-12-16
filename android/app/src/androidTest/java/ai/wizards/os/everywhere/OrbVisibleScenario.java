@@ -186,10 +186,13 @@ public final class OrbVisibleScenario {
         SystemClock.sleep(400);
         Bitmap off = inst.getUiAutomation().takeScreenshot();
         inst.runOnMainSync(() -> s.qaWindow().setVisibility(View.VISIBLE));
-        SystemClock.sleep(200);
         assertNotNull(what + ": screenshot", on);
         assertNotNull(what + ": screenshot", off);
         int cx = box[0] + box[2] / 2, cy = box[1] + box[3] / 2, r = Math.round(box[2] * 0.2f);
+        // Shown again: wait (3 s at most) until the screen is back to the picture with the window on, so the next
+        // look never reads the screen before Android has drawn it again (Android 16 emulators take longer, issue 3021).
+        long back0 = SystemClock.uptimeMillis();
+        do { SystemClock.sleep(200); } while (SystemClock.uptimeMillis() - back0 < 3000 && !same(on, inst.getUiAutomation().takeScreenshot(), cx, cy, r));
         int n = 0, differ = 0;
         for (int y = cy - r; y < cy + r; y += 2) {
             for (int x = cx - r; x < cx + r; x += 2) {
@@ -207,6 +210,22 @@ public final class OrbVisibleScenario {
 
     /** Issue 2351: the orb's look on screen, over its middle (the sphere): mean red, green, blue and the share of
      *  white pixels (the mic). The old glossy picture is near black there with no white; the live orb is violet. */
+    /** The two screen pictures look alike around (cx, cy): at least 9 in 10 sampled pixels within 30 of each other. */
+    private static boolean same(Bitmap a, Bitmap b, int cx, int cy, int r) {
+        if (a == null || b == null) return false;
+        int n = 0, close = 0;
+        for (int y = cy - r; y < cy + r; y += 4) {
+            for (int x = cx - r; x < cx + r; x += 4) {
+                if (x < 0 || y < 0 || x >= a.getWidth() || y >= a.getHeight() || x >= b.getWidth() || y >= b.getHeight()) continue;
+                int p = a.getPixel(x, y), q = b.getPixel(x, y);
+                int d = Math.abs(((p >> 16) & 255) - ((q >> 16) & 255)) + Math.abs(((p >> 8) & 255) - ((q >> 8) & 255)) + Math.abs((p & 255) - (q & 255));
+                n++;
+                if (d <= 30) close++;
+            }
+        }
+        return n > 0 && close * 10 >= n * 9;
+    }
+
     private static double[] look(Instrumentation inst, EverywhereService s, String what) {
         int[] box = onMain(inst, () -> {
             View w = s.qaWindow();
