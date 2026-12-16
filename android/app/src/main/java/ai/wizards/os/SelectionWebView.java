@@ -71,6 +71,7 @@ public class SelectionWebView extends WebView {
                 steerDown = down;
                 return super.dispatchTouchEvent(e);
             case MotionEvent.ACTION_MOVE: {
+                if (downEditable) steer.off(); // a text field keeps Android's own selection drag, untouched
                 int r = steer.move(e.getX(), e.getY(), e.getEventTime(), e.getPointerCount(), selected, chrome);
                 if (r == LongPressSteer.HOLD) {
                     if (selected && steer.wantsLines()) askLines();
