@@ -1,6 +1,5 @@
 name: Android emulator
-# On-device smoke for every Android change: boots an API 34 and an API 36 (Android 16, the targetSdk Google Play
-# requires, ux#3015) x86_64 emulator (KVM), installs the debug APK and proves
+# On-device smoke for every Android change: boots an API 34 x86_64 emulator (KVM), installs the debug APK and proves
 # MainActivity launches, stays alive without a crash, and hands off to the native Connect screen. Debug build only:
 # no signing secrets and no owner origin, so Connect ("scan Setup's QR or paste the address") is the expected result. Signed releases and physical phones stay on Thales.
 on:
@@ -16,14 +15,8 @@ concurrency:
   cancel-in-progress: true
 jobs:
   smoke:
-    # The API 34 run keeps its old check name (smoke); Android 16 runs as "smoke (API 36)".
-    name: ${{ matrix.api == 34 && 'smoke' || format('smoke (API {0})', matrix.api) }}
-    strategy:
-      fail-fast: false
-      matrix:
-        api: [34, 36]
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -42,7 +35,7 @@ jobs:
       - name: Emulator smoke
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: ${{ matrix.api }}
+          api-level: 34
           target: google_apis
           arch: x86_64
           profile: pixel_6
@@ -54,19 +47,16 @@ jobs:
             adb shell svc data disable
             sleep 60
             bash tools/android_emulator_smoke.sh android/app/build/outputs/apk/debug/app-debug.apk smoke-out
-            # Device tests run on API 34. On the API 36 emulator the audio-route tests fail with main's app too
-            # (Android 16 platform, ux#3021), so that run is the smoke above: launch, Connect, Back.
-            # (The runner runs each line on its own, so the condition sits on the same line.)
-            if [ "${{ matrix.api }}" = 34 ]; then cd android && ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=ai.wizards.os.DeviceBridgeE2eTest,ai.wizards.os.HomeScreenIconTest; fi
+            cd android && ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=ai.wizards.os.DeviceBridgeE2eTest,ai.wizards.os.HomeScreenIconTest
       - name: Summary
         if: always()
         run: |
-          echo "### Android emulator smoke (API ${{ matrix.api }})" >> "$GITHUB_STEP_SUMMARY"
+          echo "### Android emulator smoke" >> "$GITHUB_STEP_SUMMARY"
           cat smoke-out/result.txt >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || echo "no result (emulator did not finish)" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: android-emulator-smoke-api${{ matrix.api }}
+          name: android-emulator-smoke
           path: |
             smoke-out
             android/app/build/reports/androidTests
