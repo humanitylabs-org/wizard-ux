@@ -1453,7 +1453,8 @@ html[data-shell="desktop"][data-layout="ai-apps"]:is([data-aad-voice="listen"], 
 /* Small corner orb (wizard-ux issue 3038, James, 17 Dec 2026: "this huge orb on desktop is obnoxious", picked a small
  * corner button; on for everyone). The same orb, its spot only: a 44 px round button in the bottom-right corner, 16 px
  * in, on Home, in Chats and inside an app, at every width (the phone and Wizard for Mac's native orb untouched). Its
- * sphere fills the button (the shader canvas 156% of it: .64 of that is the button) and its glow stops 4 px out, 52 px
+ * sphere fills the button (the shader canvas 156.25% of it: .64 of that is the button; desktop-column.js fitOrbGlyph
+ * uses the same 1.5625) and its glow stops 4 px out, 52 px
  * at most, like the in-app .wapp-orb. It never covers anything: an app window keeps its 76 px strip below the frame
  * (16 + 44 + 16, section 1 above), the narrower window's bar keeps the corner free, and the composer is narrowed to end
  * before it. Click talks, hold commands, the app's icon in its centre: desktop-voice.js, unchanged. */
@@ -1464,8 +1465,10 @@ html[data-shell="desktop"][data-layout="ai-apps"][data-shell][data-layout] .aad-
 }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-orb > .aad-orbc:not(#_) { inset: -28.125%; width: 156.25%; height: 156.25%;
   -webkit-mask-image: radial-gradient(closest-side, currentColor 64%, transparent 75.6%); mask-image: radial-gradient(closest-side, currentColor 64%, transparent 75.6%); }
-/* Home and a chat alone (the composer in front) show it too: the one spot never comes and goes; the composer's own mic stays */
-html[data-shell="desktop"][data-layout="ai-apps"][data-shell][data-layout]:is([data-vc-orb="composer"], [data-aad-orb-off]):not([data-vc-sheet]) .aad-orb:not(#_) { opacity: 1 !important; visibility: visible !important; }
+/* Home and a chat alone (the composer in front) show it too: the one spot never comes and goes; the composer's own mic
+ * stays. This undoes only the composer hide (section 1 above); a sheet, the feed, the stock list, the full-width Chats
+ * list and an app control under it (aside) still hide it as before. */
+html[data-shell="desktop"][data-layout="ai-apps"][data-shell][data-layout]:is([data-vc-orb="composer"], [data-aad-orb-off]):not([data-vc-sheet], [data-aad-feed], [data-ai-front="list"], [data-aad-side="full"], [data-vc-orb="aside"]) .aad-orb:not(#_) { opacity: 1 !important; visibility: visible !important; }
 /* the composer (and the chips above it) end before the corner: still centred, at most the pane less the corner's room
  * on both sides (also beside an app, whichever side the chat is on), so its mic is never under the orb */
 html[data-shell="desktop"][data-layout="ai-apps"]:not([data-aad-tabs="bar"]) .win .dchats .pane-main :is(.ch-compose, .ch-swrow):not(#_) { max-width: calc(100% - 2 * var(--aad-corner-room)); }

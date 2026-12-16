@@ -1068,6 +1068,12 @@ test('round 7 + 15 desktop: the app panel and the docked chat are back (Arc), ca
   assert.equal(style(w.html)('--aad-app-w'), 'var(--aad-pane-app-width)', 'the panel width feeds --aad-app-w');
   assert.equal(orb(), 'auto', 'no centring: the orb is in the corner (wizard-ux issue 3038, on for everyone)');
   assert.deepEqual(['right', 'bottom', 'width'].map(style(w.q('.aad-orb'))), ['var(--aad-corner-in)', 'var(--aad-corner-in)', 'var(--aad-corner-orb)'], 'a 44 px button 16 px in from the bottom-right corner');
+  // the composer in front (Home, a chat alone) shows the corner orb too; the feed and a sheet still hide it
+  const seen = () => style(w.q('.aad-orb'))('visibility');
+  w.html.setAttribute('data-aad-orb-off', ''); assert.equal(seen(), 'visible', 'the composer in front keeps the corner orb');
+  w.html.setAttribute('data-aad-feed', ''); assert.equal(seen(), 'hidden', 'the feed still hides it');
+  w.html.removeAttribute('data-aad-feed'); w.html.setAttribute('data-vc-sheet', ''); assert.equal(seen(), 'hidden', 'a sheet still hides it');
+  w.html.removeAttribute('data-vc-sheet'); w.html.removeAttribute('data-aad-orb-off');
   assert.equal(w.q('.aad-pw'), null, 'no Wider ⤢ in the app panel\'s header (wizard-ux issue 1964, James: it did nothing beside Full / Half screen)');
   w.q('.aad-px').dispatchEvent(new FakePointerEvent('click')); w.run(); assert.equal(w.st.gone.at(-1), 1, '✕ hides the panel: back to the main Chats desk');
   // a thread docks beside the sidebar; another thread slides in from the left

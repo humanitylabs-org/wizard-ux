@@ -115,7 +115,8 @@ export function voicePart({ aadVars, api, appName, chrome, closeFly, closeMenu, 
   // while the slot can stay put; a same-slot call would keep a move measured mid-slide)
   // (round 11, Miguel: panels must open smoothly): only when the slot or the orb's own spot really moved. Every call
   // used to clear and re-set the orb's variables on <html>, a whole-page style recalc twice a call, ~20 calls an open.
-  // (issue 2938, on for everyone: the composer in front with no app beside it: no orb at all, its own mic talks; desktop.css)
+  // (issue 2938, on for everyone: the composer in front with no app beside it: its own mic talks; since issue 3038 the
+  // small corner orb still shows there, desktop.css; data-aad-orb-off only marks the state)
   function composerFront() {
     if (one() || root.hasAttribute('data-aad-split')) return false;
     const row = orbComposer()?.querySelector('.ch-row2');

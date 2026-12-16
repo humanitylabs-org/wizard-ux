@@ -73,7 +73,7 @@ export function columnPart({ api, desks, doc, el, feedBox, icon, shade, side, to
     if (a && S) { S.orb(micG); for (const glyph of micG.children) { glyph.style.width = '40%'; glyph.style.height = '40%'; } fitOrbGlyph(); }
   }
   /* wizard-ux issue 2938, on for everyone: the app's white glyph sized by its painted ink, not its box, so every app's
-   * mark is the same 49% of the orb's painted body (the sphere: .64 of the shader canvas, 156% of the orb since issue 3038; the picture
+   * mark is the same 49% of the orb's painted body (the sphere: .64 of the shader canvas, 156.25% of the orb since issue 3038, desktop.css .aad-orbc; the picture
    * fallback's sphere fills 92%), its ink centred. desktop.css reads --fo-size / --fo-x / --fo-y. */
   const inks = new Map();
   function inkOf(src) {
