@@ -37,6 +37,7 @@ document.getElementById('out').href = u;
 </script></body>`;
 const MESSENGER_PAGE = `<!doctype html><meta charset="utf-8"><title>Messages</title><body style="font:16px system-ui;margin:0;padding:20px;background:#101418;color:#eee">
 <h2>Anna</h2><p class="msg">Look at this: <a id="xpost" href="${POST}" target="_blank" rel="noopener noreferrer" style="color:#7cc4ff">${POST}</a></p></body>`;
+const REAL = (process.env.QA_SOCIAL || '').replace(/\/$/, '');
 const nap = ms => new Promise(r => setTimeout(r, ms)), iso = t => new Date(t).toISOString();
 const report = [];
 
@@ -61,6 +62,8 @@ async function run(browser, caseName, layout) {
       if (!['GET', 'HEAD'].includes(q.method())) return r.fulfill({ json: p === '/wizard/v1/ui-preferences' ? { migrations: { 'launcher-seed-v1': true } } : { ok: true } });
       if (p.startsWith(SOCIAL.url)) {
         if (caseName === 'stopped') return r.fulfill({ status: 503, contentType: 'text/html', body: '<p>Wizard Social is stopped</p>' });
+        // QA_SOCIAL=http://127.0.0.1:<port>: the real Wizard Social (SOCIAL_BASE='' as installed) answers instead.
+        if (REAL) return r.fulfill({ response: await r.fetch({ url: REAL + p.slice(SOCIAL.url.length - 1) + u.search }) });
         return p === SOCIAL.url ? r.fulfill({ contentType: 'text/html', body: SOCIAL_PAGE }) : r.fulfill({ json: {} });
       }
       if (p.startsWith(MESSENGER.url)) return p === MESSENGER.url ? r.fulfill({ contentType: 'text/html', body: MESSENGER_PAGE }) : r.fulfill({ json: {} });
@@ -91,7 +94,7 @@ async function run(browser, caseName, layout) {
     // The Social page shown in the shell, its top bar's original-site button, and what went to the browser.
     const state = () => page.evaluate(() => {
       const f = [...document.querySelectorAll('iframe')].find(x => x.getClientRects().length && /^\/wizard-social\//.test((() => { try { return x.contentWindow.location.pathname; } catch (_) { return ''; } })()));
-      let who = '', search = ''; try { who = f?.contentDocument?.getElementById('who')?.textContent || ''; search = f?.contentWindow.location.search || ''; } catch (_) {}
+      let who = '', search = ''; try { who = f?.contentDocument?.getElementById('who')?.textContent || f?.contentDocument?.body?.innerText?.slice(0, 400) || ''; search = f?.contentWindow.location.search || ''; } catch (_) {}
       const sheet = f?.closest('.linksheet'), out = sheet?.querySelector('.ls-out');
       const r = f?.getBoundingClientRect();
       return { social: f ? { who, search, mode: sheet ? (sheet.classList.contains('pane') ? 'pane' : 'sheet') : 'other', left: Math.round(r.left), width: Math.round(r.width) } : null,
@@ -119,7 +122,7 @@ async function run(browser, caseName, layout) {
       assert.deepEqual((await state()).opened, [POST], 'x.com ↗ opens the post on X');
       await page.evaluate(() => { window.__opened.length = 0; });
       // Social's own "Open in X" (a plain target=_blank link in its page) goes to X, never back into Social.
-      await page.frameLocator('.linksheet iframe >> visible=true').locator('#out').click(); await nap(400);
+      await page.frameLocator('.linksheet iframe >> visible=true').getByText('Open in X').first().click(); await nap(400);
       assert.deepEqual((await state()).opened, [POST], 'Social\'s own Open in X goes to X');
       await page.evaluate(() => { window.__opened.length = 0; });
       await closeSheet(); await nap(500);
