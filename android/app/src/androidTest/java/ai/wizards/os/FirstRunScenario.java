@@ -71,7 +71,7 @@ final class FirstRunScenario {
             visible(device, "I don't have one yet", 5000).click();
             visible(device, "Get Wizard on your Mac", 15000); visible(device, "aiwizards.com/downloads", 5000);
             visible(device, "Send the link to myself", 5000);
-            visible(device, "Copy", 5000).click(); visible(device, "Copied ✓", 5000);
+            visible(device, "Copy", 5000).click(); copiedShows();
             Thread.sleep(400); shot(device, c, "mac");
             device.setOrientationLeft(); Thread.sleep(1500);
             visible(device, "Get Wizard on your Mac", 15000);
@@ -101,6 +101,42 @@ final class FirstRunScenario {
             device.setOrientationNatural();
             device.unfreezeRotation();
         }
+    }
+
+    /**
+     * Copy says "Copied ✓" for 1.8 s. Android 13+ also puts its own clipboard preview over the screen, and on Android 16
+     * UiAutomator waits for that preview to settle (3 s on CI) before it reads the screen, past the label. So the label
+     * is read from the app's own window (no idle wait), and the clipboard must hold the link.
+     */
+    private static void copiedShows() {
+        Instrumentation inst = InstrumentationRegistry.getInstrumentation();
+        long end = android.os.SystemClock.uptimeMillis() + 1500;
+        boolean[] seen = {false};
+        while (!seen[0] && android.os.SystemClock.uptimeMillis() < end) {
+            inst.runOnMainSync(() -> {
+                for (Activity a : androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                        .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED))
+                    if (hasText(a.getWindow().getDecorView(), "Copied ✓")) seen[0] = true;
+            });
+            if (!seen[0]) android.os.SystemClock.sleep(50);
+        }
+        assertTrue("Copied ✓ shows after Copy", seen[0]);
+        String[] clip = {null};
+        inst.runOnMainSync(() -> {
+            android.content.ClipboardManager cb = inst.getTargetContext().getSystemService(android.content.ClipboardManager.class);
+            android.content.ClipData d = cb == null ? null : cb.getPrimaryClip();
+            if (d != null && d.getItemCount() > 0) clip[0] = String.valueOf(d.getItemAt(0).getText());
+        });
+        assertEquals("Copy puts the download link on the clipboard", "https://" + FirstRunView.DOWNLOADS, clip[0]);
+    }
+
+    private static boolean hasText(android.view.View v, String text) {
+        if (v instanceof android.widget.TextView && text.contentEquals(((android.widget.TextView) v).getText())) return v.isShown();
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) if (hasText(g.getChildAt(i), text)) return true;
+        }
+        return false;
     }
 
     private static UiObject2 visible(UiDevice device, String text, long ms) {
