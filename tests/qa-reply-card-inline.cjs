@@ -1,13 +1,12 @@
 'use strict';
-// wizard-ux issue 3036 in a real browser (switch wizard/reply-card-inline): the reply's link card sits inside the
+// wizard-ux issue 3036 in a real browser (James approved, on for everyone): the reply's link card sits inside the
 // latest reply (after its text, above its time/Copy/Share row, left-aligned, at most 380 px), in one row (sigil, the
 // link's words, "Opens beside this chat", Open, ×), and scrolls with the reply. No transcript margin: the reply wraps
 // as wide as with no card (±1 px). Hover and keyboard focus show the preview above the card (below when there is no
 // room above) and move nothing (scrollTop, scrollHeight, every message's place); it stays inside the transcript (never
 // over the header or the composer). A live repaint keeps the same card node. × holds after reopening the thread; a
 // newer reply with another link shows its card in that reply; Open opens the view as before. Phone: no card.
-// QA_SWITCH=off checks the off path is today's card (fixed, top right, "From this reply"). QA_CASES=<stem,...>,
-// QA_OUT=<dir> keeps the shots, QA_WEB=<dir> runs another build.
+// QA_CASES=<stem,...>, QA_OUT=<dir> keeps the shots, QA_WEB=<dir> runs another build.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
@@ -15,7 +14,6 @@ const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://reply-card-inline.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'reply-card-inline-evidence');
 fs.mkdirSync(out, { recursive: true });
-const ON = process.env.QA_SWITCH !== 'off', ID = 'wizard/reply-card-inline';
 const ALL = [
   { stem: 'classic-dark', view: 'classic', skin: 'nebula', w: 1440, h: 900 },
   { stem: 'classic-light', view: 'classic', skin: 'obsidian-light', w: 1440, h: 900 },
@@ -36,7 +34,7 @@ const report = [];
   const browser = await chromium.launch();
   try {
     for (const cs of CASES) {
-      const { view, stem } = cs, phone = view === 'phone', entry = { stem, switch: ON ? 'on' : 'off', errors: [] }; report.push(entry);
+      const { view, stem } = cs, phone = view === 'phone', entry = { stem, errors: [] }; report.push(entry);
       const now = Date.now(), t = s => now / 1000 - s;
       const msgs = [];
       for (let i = 0; i < 4; i++) msgs.push({ role: 'user', content: LONG, timestamp: t(600 - i * 20) }, { role: 'assistant', content: 'Noted. ' + LONG, timestamp: t(590 - i * 20) });
@@ -46,11 +44,10 @@ const report = [];
       const context = await browser.newContext({ viewport: { width: cs.w, height: cs.h }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block' });
       try {
         await context.routeWebSocket('**/*', w => w.close());
-        await context.addInitScript(({ view, phone, skin, on, id }) => {
+        await context.addInitScript(({ view, phone, skin }) => {
           if (window !== top) return;
           for (const [k, v] of Object.entries({ 'wos.shell': phone ? 'phone' : 'desktop', ...(phone ? {} : { 'wos.desktop-view.v1': view }), 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': skin, 'wos.channel.v1': 'latest' })) localStorage.setItem(k, v);
-          if (on) localStorage.setItem('wos.skin-tweaks.v1', JSON.stringify({ version: 1, preset: 'none', off: {}, mix: { [id]: true } }));
-        }, { view, phone, skin: cs.skin, on: ON, id: ID });
+        }, { view, phone, skin: cs.skin });
         await context.route('**/*', async r => {
           const q = r.request(), u = new URL(q.url()), p = u.pathname;
           if (u.origin !== origin) return r.abort();
@@ -77,8 +74,6 @@ const report = [];
         await page.waitForFunction(() => (window.__wux || window.__wos) && !window.WosWelcome?.active && window.WosExperience?.state.tweaks.length && !WosExperience.state.busy, null, { timeout: 30000 });
         await page.addStyleTag({ content: '#wosWelcome{display:none!important}' });
         await nap(600);
-        entry.switchOn = await page.evaluate(id => (document.documentElement.dataset.tweaks || '').split(' ').includes(id), ID);
-        assert.equal(entry.switchOn, ON, `${stem}: the switch is ${ON ? 'on' : 'off'}`);
         const vis = sel => page.locator(sel).filter({ visible: true }).first();
         const openThread = async id => {
           await page.evaluate(phone => phone ? __wos.openSheet('inbox') : __wux.openChatsList?.(), phone); await nap(500);
@@ -108,14 +103,10 @@ const report = [];
         await nap(2500);
         entry.frames = await frames(); const s0 = await state(); entry.opened = s0;
         await page.mouse.move(cs.w / 2, cs.h - 4);
-        await page.screenshot({ path: path.join(out, `${stem}-${entry.switch}-1-opened.png`) });
+        await page.screenshot({ path: path.join(out, `${stem}-1-opened.png`) });
         if (phone) { assert.equal(s0.card, null, 'phone: no card'); assert.equal(s0.padInline, '', 'phone: no margin'); continue; }
         assert.deepEqual(entry.frames, [], `${stem}: nothing opens by itself`);
         assert.ok(s0.card, `${stem}: a card names the link`);
-        if (!ON) {
-          assert.equal(s0.card.position, 'fixed'); assert.equal(s0.card.line, 'From this reply'); assert.equal(s0.card.inLast, false, 'off: the card is not in the reply');
-          continue;
-        }
         // 1. inside the latest reply, after its text, above its time/Copy/Share row, left-aligned, at most 380 px
         assert.deepEqual([s0.card.inLast, s0.card.afterBub, s0.card.beforeMeta], [true, true, true], `${stem}: card in the latest reply between text and actions`);
         assert.notEqual(s0.card.position, 'fixed', `${stem}: not position: fixed`);
@@ -151,7 +142,7 @@ const report = [];
           assert.ok(s3.pv.top >= s3.msgs.top && s3.pv.bottom <= s3.msgs.bottom, `${stem}: preview inside the transcript (not over header or composer)`);
           if (s3.comp) assert.ok(s3.pv.bottom <= s3.comp.top, `${stem}: preview above the composer`);
         }
-        await page.screenshot({ path: path.join(out, `${stem}-on-2-hover.png`) });
+        await page.screenshot({ path: path.join(out, `${stem}-2-hover.png`) });
         // keyboard focus shows it too
         await page.mouse.move(cs.w / 2, cs.h - 4); await nap(300);
         await page.evaluate(() => document.querySelector('.wos-link-peek [data-lpk="open"]').focus()); await nap(500);
@@ -185,6 +176,6 @@ const report = [];
     }
   } finally {
     await browser.close(); fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2));
-    for (const e of report) console.log(e.stem, e.switch, JSON.stringify({ card: e.opened?.card && { w: e.opened.card.width, left: e.opened.card.left, pos: e.opened.card.position, line: e.opened.card.line }, pad: e.opened?.padInline, width: e.width, scroll: e.scroll, repaintKept: e.repaintKept, hover: e.hover && { dir: e.hover.dir, pv: e.hover.pv }, focus: e.focusPreview, newCard: e.newCard, opened: e.openedView, errors: e.errors }));
+    for (const e of report) console.log(e.stem, JSON.stringify({ card: e.opened?.card && { w: e.opened.card.width, left: e.opened.card.left, pos: e.opened.card.position, line: e.opened.card.line }, pad: e.opened?.padInline, width: e.width, scroll: e.scroll, repaintKept: e.repaintKept, hover: e.hover && { dir: e.hover.dir, pv: e.hover.pv }, focus: e.focusPreview, newCard: e.newCard, opened: e.openedView, errors: e.errors }));
   }
 })().catch(e => { console.error(e); process.exit(1); });
