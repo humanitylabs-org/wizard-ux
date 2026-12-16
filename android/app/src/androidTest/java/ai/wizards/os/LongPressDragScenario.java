@@ -83,7 +83,7 @@ final class LongPressDragScenario {
                 }
                 // The owner then drags the start handle one word on, off the pressed word, soon after lifting: that is
                 // the owner's choice and must stay (Chrome alone shows where the handle lands).
-                for (String word : new String[] { "selection", "behaviour" }) for (int after : new int[] { 400, 1200 }) {
+                for (String word : new String[] { "test", "selection" }) for (int after : new int[] { 400, 1200 }) {
                     String got = handleDrag(ins, a, word, after);
                     boolean dropped = !java.util.Arrays.asList(got.trim().split("[^A-Za-z]+")).contains(word);
                     String key = "handle " + word + " " + after;
