@@ -80,7 +80,10 @@ test('the Look CSP is on every built-in Look file the shell serves', () => {
   const conf = read('packaging/look-static.conf');
   assert.ok(conf.includes(`Content-Security-Policy "${CSP}`), 'look-static.conf sends the Look CSP');
   const tpl = read('packaging/nginx.conf.template');
-  for (const at of ['/wizard-os-home/looks/', '/wizard-ux/looks/']) assert.match(tpl, new RegExp(`location \\^~ ${at.replace(/\//g, '\\/')} \\{[^}]*\\}[^}]*include /etc/wizard-shell/look-static.conf;`));
+  for (const at of ['/wizard-os-home/looks/', '/wizard-ux/looks/']) {
+    const i = tpl.indexOf(`location ^~ ${at} {`);
+    assert.ok(i > 0 && tpl.slice(i, i + 220).includes('include /etc/wizard-shell/look-static.conf;'), `${at} is served with look-static.conf`);
+  }
   assert.ok(read('Dockerfile').includes('packaging/look-static.conf'));
   for (const id of ['pasture', 'office']) assert.ok(read(`web/looks/${id}/index.html`).includes(`content="${CSP}"`), `${id} carries the Look CSP`);
 });
