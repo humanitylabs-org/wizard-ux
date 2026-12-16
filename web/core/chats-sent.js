@@ -24,7 +24,7 @@ window.WizCore.pillBar = window.WizCore.pillBar || (() => {
    * gaps differ by at most 1 px). Too wide to centre: today's place, 8 px left of the +. Measured from layout offsets (a
    * pressed +'s scale doesn't count), after each paint and whenever the +, the bar or the list changes size; written only
    * when it changes. */
-  let ro = null, lastEnd = null;
+  let ro = null;
   const seen = new WeakSet(), owners = new WeakMap();
   // The one placement both bars use: `end` is the + spot's distance from the dock's right edge. Re-placed whenever a
   // watched node changes size (`again` says how).
@@ -46,18 +46,34 @@ window.WizCore.pillBar = window.WizCore.pillBar || (() => {
     // (data-shell: the desktop pane's bar sits at a fixed 16 px beside the sidebar's own +, not the list's: desktop.css)
     if (!dock || !bar || document.documentElement.dataset.shell === 'desktop') return null;
     if (!fab || !fab.offsetWidth || !dock.offsetWidth || fab.offsetParent !== dock.offsetParent) { if (dock.style.getPropertyValue('--ch-pbar-right')) dock.style.removeProperty('--ch-pbar-right'); return null; }
-    lastEnd = dock.offsetLeft + dock.offsetWidth - fab.offsetLeft;
-    return fit(dock, bar, lastEnd, [fab, bar, list], () => { if (list.isConnected) place(list); });
+    return fit(dock, bar, dock.offsetLeft + dock.offsetWidth - fab.offsetLeft, [fab, bar, list], () => { if (list.isConnected) place(list); });
   }
-  /* Another window's bar in the same rectangle (an app's own tabs in the one app frame, wizard-ux issue 2544): placed
-   * against the + spot Agents' list measured last, else where the phone's + sits (16 px in, 52 px wide:
-   * core/desktop-chats.css), and placed again whenever it or its words change size. */
-  const PHONE_FAB_END = 16 + 52;
+  /* An app's own tabs in the one app frame (wizard-ux issue 2544): the same bar, centred in the app's window (issue 3004:
+   * no + sits beside it, so no room is kept for one), placed again whenever it or its words change size. The tabs keep
+   * their words' width (app-title-frame.css); when they can't all fit, only the widest is shortened (an ellipsis on its
+   * words, the full name still in the button), or, when that alone can't make room, the widest share one cap. */
+  const MIN_TAB = 64;
   function placeLike(dock) {
     const bar = dock?.querySelector?.(':scope > .ch-pbar');
     // (data-shell: as in place, the desktop places its bars in CSS)
     if (!bar || !dock.isConnected || document.documentElement.dataset.shell === 'desktop') return null;
-    return fit(dock, bar, lastEnd ?? PHONE_FAB_END, [dock, bar], () => { if (dock.isConnected) placeLike(dock); });
+    // measured from the widest place (16 px in, app-title-frame.css), so a bar placed narrower before can grow again
+    const tabs = [...bar.children];
+    dock.style.removeProperty('--ch-pbar-right');
+    for (const t of tabs) if (t.style.maxWidth) t.style.removeProperty('max-width');
+    if (bar.scrollWidth > bar.clientWidth && tabs.length) {
+      // the widest tab alone gives up the overflow while it keeps MIN_TAB (a few letters, its chevron); otherwise the
+      // widest tabs share one cap, as high as the bar allows, and tabs under it stay whole (five long tabs: all capped)
+      const ws = tabs.map(t => t.offsetWidth), by = [...ws].sort((a, b) => b - a), room = bar.clientWidth;
+      let cap = by[0] - (bar.scrollWidth - room);
+      const one = cap >= MIN_TAB ? ws.indexOf(by[0]) : -1;
+      if (one < 0) for (let k = 1, rest = ws.reduce((n, w) => n + w, 0); k <= by.length; k++) {
+        rest -= by[k - 1]; cap = (room - rest) / k;
+        if (k === by.length || cap >= by[k]) break;
+      }
+      tabs.forEach((t, i) => { if (one >= 0 ? i === one : ws[i] > cap) t.style.maxWidth = Math.max(0, Math.floor(cap)) + 'px'; });
+    }
+    return fit(dock, bar, 0, [dock, bar], () => { if (dock.isConnected) placeLike(dock); });
   }
   return Object.freeze({ html, place, placeLike });
 })();
