@@ -93,6 +93,7 @@ async function runCase(browser, name) {
         if (!box.apps.some(a => a.id === 'feedback')) box.apps.push({ id: 'feedback', name: 'Feedback', source: 'apps.json', url: '/feedback/' });
         return r.fulfill({ json: { state: 'installed', selection: sel } });
       }
+      if (p === '/feedback/api/status') return r.fulfill({ json: { ok: true, signed_in: false, can_send: box.fbCanSend !== false, send_via: box.fbCanSend !== false ? 'relay' : '' } });
       if (p === '/feedback/api/feedback') {
         // a sandboxed window's own fetch (no shell channel) arrives with Origin: null; the real box answers no CORS
         if (q.headers().origin === 'null') { box.nativeFeedbackRead = true; return r.fulfill({ status: 200, json: {} , headers: {} }).catch(() => {}); }
@@ -376,6 +377,12 @@ async function runCase(browser, name) {
       assert.ok(['importer', 'messenger', 'feedback'].every(id => pins.includes(id)), 'Importer, Messages and Feedback pinned on the rail: ' + JSON.stringify(pins));
       assert.ok(fbOwn.some(([id, sb, own]) => id === 'feedback' && (!sb || own)), 'the Feedback window has its app services (boundary channel) after getting ready: ' + JSON.stringify(fbOwn));
       assert.ok(!box.nativeFeedbackRead, 'the Feedback page never fell back to its own sandboxed fetch');
+      // an installed Feedback that can't send signed out (0.3.2 asked for GitHub): the line drops "No sign-in needed"
+      box.fbCanSend = false;
+      v = await until(v => v.state?.at === 'feedback' && !/No sign-in needed/.test(v.lastBot || ''), 'the line never claims no sign-in when Feedback cannot send', 20000);
+      assert.equal(v.lastBot, 'Help shape Wizard. Feedback on the right sends what\u2019s broken, or what you\u2019d like next, straight to the team.');
+      box.fbCanSend = true;
+      await until(v => /No sign-in needed\.$/.test(v.lastBot || ''), 'and says it again once Feedback can send', 20000);
       await nap(800); await shot('8-feedback');
       assert.deepEqual(v.check, ['importer:later', 'phone:later', 'messenger:todo', 'feedback:now']);
       assert.equal(box.installs.length, 1, 'installed once');
