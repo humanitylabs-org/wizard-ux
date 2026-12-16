@@ -119,11 +119,12 @@ final class WizardSession extends VoiceInteractionSession implements VoiceCaptur
                 if (p != null) p.run();
             }
 
-            /** The shared page process ended (wizard-ux issue 3021): close the orb (a take is kept), never crash. */
+            /** The shared page process ended (wizard-ux issue 3021): the orb is dismissed as by Back or Home (a take
+             *  is sent or kept, onHide), then this session ends (onHide); never a crash. */
             @Override
             public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail d) {
                 ai.wizards.os.RendererGone.drop(TAG, view, d);
-                if (view == web) { web = null; pageReady = false; finish(); }
+                if (view == web) { web = null; pageReady = false; hide(); }
                 return true;
             }
         });
@@ -205,6 +206,7 @@ final class WizardSession extends VoiceInteractionSession implements VoiceCaptur
         syncAwake();
         if (pageReady) js("W.reset&&W.reset()");
         Log.i(TAG, "corner hidden");
+        if (web == null) finish(); // its page process ended (issue 3021): the next press builds a new session
     }
 
     /**
