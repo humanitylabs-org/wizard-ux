@@ -14,6 +14,8 @@
 .wz-button { display: inline-flex; align-items: center; justify-content: center; border: 0; font: inherit; text-decoration: none; cursor: pointer; box-sizing: border-box; min-height: 44px; padding: 8px 16px; border-radius: var(--wz-radius-tile, 13px); background: var(--wz-accent); color: var(--wz-on-accent); font-weight: 600; }
 .wz-button.secondary, .wz-button.quiet { background: var(--wz-surface); color: var(--wz-text); border: 1px solid var(--wz-border); }
 .wz-button:disabled { opacity: .45; cursor: default; }
+.wz-actions:has(> .wz-button:not(.secondary, .quiet)) > .wz-button:is(.secondary, .quiet) { background: none; border-color: transparent; color: var(--wz-text-secondary); }
+.wz-actions:has(> .wz-button:not(.secondary, .quiet)) > .wz-button:is(.secondary, .quiet):is(:hover, :active) { background: var(--wz-surface); color: var(--wz-text); }
 .wz-pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: var(--r-pill); font-size: 13px; font-weight: 650; color: var(--wz-text-secondary); background: var(--wz-surface); white-space: nowrap; }
 .wz-pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .wz-pill.ok { color: var(--wz-success, var(--wz-accent)); }
