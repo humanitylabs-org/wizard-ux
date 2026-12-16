@@ -5,7 +5,8 @@
 //                                and skill paths stay on the box.
 //   GET /wizard/v1/index/*       a same-origin proxy of the public App Index (https://apps.aiwizards.com/v1), so the
 //                                shell's CSP keeps connect-src 'self'. Only /search, /tags and /apps/<owner>/<repo>;
-//                                every other method or path is refused. Answers are cached for 60 s.
+//                                every other method or path is refused. Answers are cached for 60 s; a caller that
+//                                asks for a fresh read ({ fresh: true }) always reaches the index (wizard-social#41).
 //
 // Credit: the views and the data contract are Oscar's (humanitylabs-org/wizard-app-manager wizard-views/, 10 Oct 2026).
 import { existsSync, readFileSync, statSync } from 'node:fs'
@@ -73,13 +74,13 @@ export async function readCapped(r, limit) {
 /** Builds the index proxy with a small cache. fetchImpl and now are injectable for tests. */
 export function createIndexProxy({ base = APP_INDEX_URL, fetchImpl = fetch, now = Date.now, timeoutMs = 8000 } = {}) {
   const cache = new Map()
-  return async function proxy(subpath, searchParams) {
+  return async function proxy(subpath, searchParams, { fresh = false } = {}) {
     if (!INDEX_PATH.test(subpath)) return { status: 404, body: { error: 'not_found' } }
     const q = new URLSearchParams()
     for (const [k, v] of searchParams) if (INDEX_QUERY.has(k) && v.length <= 200) q.set(k, v)
     const target = `${base.replace(/\/$/u, '')}${subpath}${q.size ? `?${q}` : ''}`
     const hit = cache.get(target)
-    if (hit && now() - hit.at < TTL_MS) return { status: 200, body: hit.body, cached: true }
+    if (!fresh && hit && now() - hit.at < TTL_MS) return { status: 200, body: hit.body, cached: true }
     try {
       const r = await fetchImpl(target, { headers: { Accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(timeoutMs) })
       let raw

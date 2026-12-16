@@ -72,7 +72,7 @@ import {nudgeDue, nudgeHtml, nudgeStatus, personalApp, providerWord, withStandar
   async function allApps(force) {
     const apps=[], seen=new Set(); let offset=0, sources=[];
     for (let page=0;page<100;page++) {
-      const d=await get(`wizard/v1/index/search?limit=100&offset=${offset}${force && page===0 ? '&refresh=1' : ''}`);
+      const d=await get(`wizard/v1/index/search?limit=100&offset=${offset}${page===0 ? (force==='fresh' ? '&fresh=1' : force ? '&refresh=1' : '') : ''}`);
       apps.push(...(d.apps || [])); sources=d.sources || [];
       if(d.next_offset == null) return {apps,sources};
       if(!Number.isSafeInteger(d.next_offset) || d.next_offset<=offset || seen.has(d.next_offset)) throw Error('pagination');
@@ -139,6 +139,7 @@ import {nudgeDue, nudgeHtml, nudgeStatus, personalApp, providerWord, withStandar
     finally { checking(false); S.checkingAgain = false; }
     sawUpdate(upd.status === 'fulfilled' ? upd.value : null);
     // Keep the raw catalog: merged rows drop per-repository details, so an outage must reuse the last raw read.
+    if(force && idx.status==='fulfilled') S.freshAt=Date.now();
     const catalog=idx.status==='fulfilled'?(S.catalog=idx.value):(S.catalog||{apps:S.apps,sources:S.sources});
     S.error=idx.status==='fulfilled'?'':'The App Index isn’t reachable right now.'; S.sources=catalog.sources;
     S.apps = (Array.isArray(catalog.apps) ? catalog.apps : []).map(clean).filter(Boolean).filter(isUserApp).sort(compareApps);
@@ -608,7 +609,7 @@ import {nudgeDue, nudgeHtml, nudgeStatus, personalApp, providerWord, withStandar
     try {
       await Setup.action(btn, { app, data, ...rctx(),
         recheck: async () => { const r = await routerNeeds(app); S.router.set(app, { ...r, at: Date.now() }); refresh(); },
-        openStore: slot => { $('q').value = slot; search(slot); },
+        openStore: slot => { $('q').value = slot; typed(slot); },
         installProvider: a => install(selected(a), { setup: true }),
         openProvider: id => { if (framed) parent.postMessage({ type: 'wizard:open-app', id }, location.origin); else toast('<b>Open this provider from Apps, then return here.</b>'); }
       });
@@ -793,7 +794,17 @@ import {nudgeDue, nudgeHtml, nudgeStatus, personalApp, providerWord, withStandar
     if (e.key === 'Enter' && e.target.matches?.('[role="button"]')) { e.target.click(); return; }
     if (e.key === 'Escape' && pop()) { e.preventDefault(); e.stopPropagation(); }
   });
-  $('q').addEventListener('input', () => search($('q').value));
+  /* Search asks the App Index itself (wizard-social#41): the list the window read when it opened can be minutes old, so
+   * an app published since then was missing until a Refresh. When the list wasn't read fresh in the last 15 s, read the
+   * public index again (fresh=1: not the GitHub-backed Alpha/Beta) and the results update in place. */
+  const FRESH_MS = 15e3;
+  function typed(q) { search(q); clearTimeout(S.freshT); S.freshT = setTimeout(freshSearch, 300); }
+  function freshSearch() {
+    if (!S.loaded || S.freshing || !S.q || Date.now() - (S.freshAt || 0) < FRESH_MS) return;
+    S.freshing = true; S.freshAt = Date.now();
+    load('fresh').finally(() => { S.freshing = false; });
+  }
+  $('q').addEventListener('input', () => typed($('q').value));
   $('refresh').addEventListener('click',()=>load(true,true));
   $('sources').addEventListener('click',openSources);
   const shellChanged=()=>{
