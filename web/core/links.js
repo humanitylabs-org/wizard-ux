@@ -222,7 +222,7 @@
     // Browser owner boundary (wizard-os#133, box switch): every page in the sheet runs sandboxed (opaque origin), so an
     // app page or upload opened here cannot reach the shell. The sheet then treats it like any other-site page.
     if (window.WizBrowserBoundary?.enabled) frame.setAttribute('sandbox', window.WizBrowserBoundary.sandbox);
-    let stack = [], open = false, popping = false, hideT = 0;
+    let stack = [], open = false, popping = false, hideT = 0, probing = 0;
 
     const cur = () => stack[stack.length - 1] || null;
     function paint() {
@@ -247,7 +247,7 @@
       onChange && onChange(true);
     }
     function close() {
-      if (!open) return false; open = false; unpop(); el.classList.remove('peek', 'ls-store'); { const fb = el.querySelector('[data-ls="full"]'); if (fb) { fb.textContent = '⤡'; fb.setAttribute('aria-label', 'Smaller'); fb.title = 'Smaller'; } }
+      probing++; if (!open) return false; open = false; unpop(); el.classList.remove('peek', 'ls-store'); { const fb = el.querySelector('[data-ls="full"]'); if (fb) { fb.textContent = '⤡'; fb.setAttribute('aria-label', 'Smaller'); fb.title = 'Smaller'; } }
       el.classList.remove('open'); panel.style.transform = '';
       hideT = setTimeout(() => { if (!open) { el.hidden = true; stack = []; try { frame.contentWindow.location.replace('about:blank'); } catch (e) {} } }, 260);
       onChange && onChange(false);
@@ -256,6 +256,7 @@
     // `from`: the page the link was tapped in, when it is not `doc` (an app frame the shell guards).
     function go(href, base, doc, from) {
       const u = abs(href, base); if (!u) return false;
+      const ticket = ++probing; // a later link, Back or close drops a pending app check (below)
       if (!allowURL(u)) return true; // consumed, never navigate a forbidden shell/task
       if (inApp(u) && isImage(u) && viewImage(u, doc)) return true;
       if (isFile(u)) return download(u, doc);
@@ -263,7 +264,7 @@
         // An installed app that opens this link (switch wizard/app-links): its page here, else the usual route.
         let by = null; try { by = appForLink(u, from || doc?.location?.href); } catch (_) { by = null; }
         if (by) {
-          answers(by.href).then(ok => { if (!(ok && popup(by.href, by.app, { original: u.href }))) away(u); });
+          answers(by.href).then(ok => { if (ticket === probing && !(ok && popup(by.href, by.app, { original: u.href }))) away(u); });
           return true;
         }
         return away(u);
@@ -319,7 +320,7 @@
       return true;
     }
     function back() {
-      if (!open) return false;
+      probing++; if (!open) return false;
       if (stack.length > 1) { stack.pop(); popping = true; paint(); load(cur().url); return true; }
       return close();
     }
@@ -374,7 +375,7 @@
         if (t && t !== '_self') f.setAttribute('target', '_self');
       }, true);
       try {
-        win.open = (href) => { const u = abs(href, doc.baseURI); if (u) go(u.href); return null; };
+        win.open = (href) => { const u = abs(href, doc.baseURI); if (u) go(u.href, null, doc); return null; };
         const h = win.history, rep = h.replaceState.bind(h), push = h.pushState.bind(h);
         const sync = () => { const c = cur(); if (c) { try { c.url = win.location.href; c.title = (doc.title || '').trim() || c.title; } catch (e) {} paint(); } };
         // Single-page navigation updates the current entry; it never pads the shell's Back stack.

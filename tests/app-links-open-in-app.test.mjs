@@ -108,3 +108,20 @@ test('when two apps claim a link, the more specific pattern wins', async () => {
   await tap('https://x.com/jack/status/20');
   assert.equal(calls[0][1], post('https://x.com/jack/status/20'));
 });
+
+test('Back or close while the app is being checked drops that link: nothing opens afterwards', async () => {
+  for (const step of ['back', 'close']) {
+    const { L, calls } = world();
+    L.open('https://x.com/jack/status/20'); L[step]();
+    await new Promise(r => setTimeout(r, 5));
+    assert.deepEqual(calls, [['fetch', post('https://x.com/jack/status/20')]], step);
+    assert.equal(L.isOpen(), false, step);
+  }
+});
+
+test('a newer link wins over one still being checked', async () => {
+  const { calls, L } = world();
+  L.open('https://x.com/jack/status/20'); L.open('https://example.com/a');
+  await new Promise(r => setTimeout(r, 5));
+  assert.deepEqual(calls.filter(c => c[0] !== 'fetch'), [['browser', 'https://example.com/a']]);
+});
