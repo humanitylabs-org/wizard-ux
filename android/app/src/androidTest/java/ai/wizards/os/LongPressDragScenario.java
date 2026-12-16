@@ -37,9 +37,9 @@ final class LongPressDragScenario {
     private LongPressDragScenario() { }
     private static final String TAG = "LongPressDrag";
     private static String lastLog = "";
+    private static final String TEXT = "So it is a test of selection behaviour today and the pressed word stays in what gets selected";
     private static final List<String> TEXT_WORDS = java.util.Arrays.asList(TEXT.split(" "));
     private static final java.util.Map<String, Boolean> chromeReach = new java.util.HashMap<>();
-    private static final String TEXT = "So it is a test of selection behaviour today and the pressed word stays in what gets selected";
 
     static void run() throws Exception {
         Instrumentation ins = InstrumentationRegistry.getInstrumentation();
