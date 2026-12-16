@@ -12,17 +12,19 @@
  *    shape on a visibly richer purple, its pencil in a 40 px circle on the text column; label and behaviour as before.
  * 4. The Inbox / Sent bar: centred in the room before the sidebar's + (right 16 px, 48 px wide: layouts/ai-apps/
  *    desktop.css), at least 12 px each side; the active tab a violet fill with the skin's text ink, the other tab
- *    the secondary ink on a faint plum. Both tab states keep >= 4.5:1 (tests/qa-desktop-chats-look.cjs).
+ *    the secondary ink on a faint plum. Fills that carry words (the active tab, the Draft) mix the accent into the
+ *    skin's opaque base, never into --wz-surface-raised (see-through in Tide, Dark, Sepia...), so both tab states
+ *    keep >= 4.5:1 in every skin (tests/qa-desktop-chats-look.cjs).
  * Colours come from skin roles (--wz-accent, --wz-text, --wz-text-secondary, --wz-surface-raised, --aad-panel-lift),
  * so a light skin reads too. */
 html[data-tweaks~="wizard/desktop-chats-look"][data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan {
   --dcl-accent: var(--wz-accent, var(--violet-2));
   --dcl-plum: color-mix(in srgb, var(--dcl-accent) 7%, transparent);
   --dcl-line: color-mix(in srgb, var(--wz-text) 8%, transparent);
-  --dcl-sel: color-mix(in srgb, var(--dcl-accent) 13%, transparent);
-  --dcl-draft: color-mix(in srgb, var(--dcl-accent) 30%, transparent);
+  --dcl-sel: color-mix(in srgb, var(--dcl-accent) 11%, transparent);
+  --dcl-draft: color-mix(in srgb, var(--dcl-accent) 38%, var(--wz-base, var(--bg)));
   --dcl-bar: color-mix(in srgb, var(--dcl-accent) 8%, var(--wz-surface-raised, var(--wz-panel)));
-  --dcl-on: color-mix(in srgb, var(--dcl-accent) 40%, var(--wz-surface-raised, var(--wz-panel)));
+  --dcl-on: color-mix(in srgb, var(--dcl-accent) 32%, var(--wz-base, var(--bg)));
 }
 
 /* 1. the circles */
@@ -54,8 +56,8 @@ html[data-tweaks~="wizard/desktop-chats-look"][data-shell="desktop"][data-layout
 html[data-tweaks~="wizard/desktop-chats-look"][data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list .ch-draft > .ch-row.draft:not(#_) {
   min-height: 60px; align-items: center; gap: 12px; padding: 6px 40px 6px 12px; border-radius: 12px; background: var(--dcl-draft);
 }
-html[data-tweaks~="wizard/desktop-chats-look"][data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list .ch-draft > .ch-row.draft:is(:hover, :active):not(#_) { background: color-mix(in srgb, var(--dcl-accent) 36%, transparent); }
-html[data-tweaks~="wizard/desktop-chats-look"][data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list .ch-draft > .ch-row.draft > .emo:not(#_) {
+html[data-tweaks~="wizard/desktop-chats-look"][data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list .ch-draft > .ch-row.draft:is(:hover, :active):not(#_) { background: color-mix(in srgb, var(--dcl-accent) 44%, var(--wz-base, var(--bg))); }
+html[data-tweaks~="wizard/desktop-chats-look"][data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list .ch-draft > .ch-row.draft > :is(.emo, .ch-topic-mark):not(#_) {
   flex: none; width: 40px; height: 40px; margin: 0; border-radius: 50%; display: grid; place-items: center;
   background: color-mix(in srgb, var(--dcl-accent) 22%, transparent); color: var(--wz-text); font-size: 1.125rem;
 }

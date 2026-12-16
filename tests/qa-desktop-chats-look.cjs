@@ -1,7 +1,7 @@
 'use strict';
 // humanitylabs-org/wizard-ux#3040 in a real browser: Lighter desktop Chats (switch wizard/desktop-chats-look, off by
-// default). The AI apps desktop (desktop.html) at 1440x900, 1120x800 and 900x800 (below ONE.from), Nebula and Light
-// (obsidian-light), switch off and on, on disposable synthetic chats (no box is reached): unread, read, selected and a
+// default). The AI apps desktop (desktop.html) at 1440x900, 1120x800 and 900x800 (below ONE.from) in Nebula and Light
+// (obsidian-light), and every other skin at 1440x900 (QA_SKINS=a,b picks some), switch off and on, on disposable synthetic chats (no box is reached): unread, read, selected and a
 // saved Draft row in Inbox, a running send in Sent (so Sent shows its count). With the switch on:
 //   circles ~0.82x (0.78..0.86) of the off run, row height the same, a finer glyph stroke, glyph shape the same;
 //   the hairline starts at the text column; the Draft fill differs from a selected row's and from a plain row's;
@@ -94,19 +94,24 @@ async function pixels(page, pts) {
 const rgb = (page, color) => page.evaluate(color => { const c = document.createElement('canvas').getContext('2d'); c.fillStyle = color; c.fillRect(0, 0, 1, 1); return Array.from(c.getImageData(0, 0, 1, 1).data.slice(0, 3)); }, color);
 // the desktop pane, measured
 const measure = page => page.evaluate(() => {
-  const pane = document.querySelector('.aad-chan'), q = s => pane.querySelector(s), box = n => { const r = n.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, r: r.right, b: r.bottom }; };
-  const wrap = q('.ch-ib-wrap.ch-ib-slim:not(.cur) + .ch-ib-wrap.ch-ib-slim:not(.cur)'), row = wrap.querySelector('.ch-ib-row'), av = row.querySelector('.ch-ib-av'), svg = av.querySelector('svg');
+  const pane = document.querySelector('.aad-chan'), q = s => pane.querySelector(s), box = (n, what = '') => { if (!n) throw new Error('missing ' + what); const r = n.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, r: r.right, b: r.bottom }; };
+  const wrap = q('.ch-ib-wrap.ch-ib-slim:not(.cur) + .ch-ib-wrap.ch-ib-slim.ch-ti:not(.cur)'), row = wrap.querySelector('.ch-ib-row'), av = row.querySelector('.ch-ib-av'), svg = av.querySelector('svg');
   const bar = q('.ch-pbar'), fab = [...document.querySelectorAll('.aad-foot .aad-new, .aad-foot button')].find(n => n.getClientRects().length && /new/i.test(n.getAttribute('aria-label') || n.title || n.className));
   const draft = q('.ch-draft > .ch-row'), cur = q('.ch-ib-wrap.cur > .ch-ib-row');
-  return { pane: box(pane), row: box(row), av: box(av), wrap: box(wrap), bd: box(row.querySelector('.ch-ib-bd')), line: getComputedStyle(wrap, '::before').left,
-    stroke: getComputedStyle(svg).strokeWidth, glyph: svg.innerHTML, bar: box(bar), fab: fab && box(fab), draft: draft && box(draft), draftEmo: draft && box(draft.querySelector('.emo')), cur: cur && box(cur),
+  return { pane: box(pane, 'pane'), row: box(row, 'row'), av: box(av, 'av'), wrap: box(wrap, 'wrap'), bd: box(row.querySelector('.ch-ib-bd'), 'bd'), line: getComputedStyle(wrap, '::before').left,
+    stroke: getComputedStyle(svg).strokeWidth, glyph: svg.innerHTML, bar: box(bar, 'bar'), fab: fab && box(fab), draft: draft && box(draft), draftEmo: draft && box(draft.querySelector(':scope > :is(.emo, .ch-topic-mark)'), 'draft picture'), cur: cur && box(cur),
     pills: [...bar.querySelectorAll('.ch-ppill')].map(p => ({ k: p.dataset.chpill, on: p.classList.contains('on'), box: box(p), color: getComputedStyle(p).color, badge: !!p.querySelector('.ch-pbadge') })) };
 });
 
 (async () => {
   const browser = await chromium.launch(), report = [];
   try {
-    for (const [W, H] of [[1440, 900], [1120, 800], [900, 800]]) for (const skin of ['nebula', 'obsidian-light']) {
+    const CASES = (process.env.QA_SKINS || '').split(',').filter(Boolean).map(k => [1440, 900, k]);
+    if (!CASES.length) {
+      for (const [W, H] of [[1440, 900], [1120, 800], [900, 800]]) for (const skin of ['nebula', 'obsidian-light']) CASES.push([W, H, skin]);
+      for (const skin of ['grove', 'tide', 'ember', 'signal', 'novairecito', 'sepia', 'obsidian', 'landscapes', 'landscapes-light']) CASES.push([1440, 900, skin]);
+    }
+    for (const [W, H, skin] of CASES) {
       const entry = { stem: `desktop-${W}-${skin}`, errors: [] }; report.push(entry);
       try {
         const m = {};
