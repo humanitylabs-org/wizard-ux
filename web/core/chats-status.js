@@ -70,9 +70,9 @@ window.WizCore.chatsParts.status = function ({ agentName, agentRec, AGS, esc, H,
     { label: 'Plan my day', prompt: 'Plan my day' },
   ];
   // The main row (wizard-ux issue 3005) is .ch-quick-main: one row, fitted to its pane by fitQuick below. A link with a
-  // `short` label carries both; the fit shows one (the hidden one is display:none, so it is never read out).
-  const chipText = q => q.short ? `<span class="q-full">${esc(q.label)}</span><span class="q-short">${esc(q.short)}</span>` : esc(q.label);
-  const quickRow = (list, label, main) => list.length ? `<div class="ch-quick${main ? ' ch-quick-main' : ''}" role="group" aria-label="${label}">${list.map(q => `<button type="button" data-chquick="${esc(q.prompt)}">${chipText(q)}</button>`).join('')}</div>` : '';
+  // `short` label is drawn with its full words and keeps both in data-chfull/data-chshort; the fit puts one in its text.
+  const chipAttrs = q => q.short ? ` data-chfull="${esc(q.label)}" data-chshort="${esc(q.short)}"` : '';
+  const quickRow = (list, label, main) => list.length ? `<div class="ch-quick${main ? ' ch-quick-main' : ''}" role="group" aria-label="${label}">${list.map(q => `<button type="button" data-chquick="${esc(q.prompt)}"${chipAttrs(q)}>${esc(q.label)}</button>`).join('')}</div>` : '';
   /* An app's own quick actions (wizard-ux issue 2629, on for everyone): a new chat opened
    * over an app's window (its chats list's New chat, its orb, its home-screen icon) draws only the actions that app
    * declared (WizardApp.chat.setActions, core/app-services.js chatActions), in its order, or no row at all; never the
@@ -93,12 +93,12 @@ window.WizCore.chatsParts.status = function ({ agentName, agentRec, AGS, esc, H,
   function fitQuickRow(row) {
     if (!row?.isConnected || !row.clientWidth) return;
     if (row.dataset.fit && fitRoom.get(row) === room(row)) return; // the size change was our own step: nothing to redo
-    let step = FIT[FIT.length - 1];
+    const words = short => { for (const b of row.querySelectorAll('[data-chshort]')) { const t = short ? b.dataset.chshort : b.dataset.chfull; if (b.textContent !== t) b.textContent = t; } };
     for (const f of FIT) {
       if (row.dataset.fit !== f) row.dataset.fit = f;
-      if (row.scrollWidth <= row.clientWidth + 1) { step = f; break; }
+      words(f !== 'full');
+      if (row.scrollWidth <= row.clientWidth + 1) break; // else the last step: the row may wrap
     }
-    if (row.dataset.fit !== step) row.dataset.fit = step;
     fitRoom.set(row, room(row));
   }
   function fitQuick(root) {
