@@ -69,7 +69,7 @@ the helper then reports the block as not served.
 ```
 node scripts/wizard-customize.mjs status            # worn own skin, its blocks, current preferences, last change
 node scripts/wizard-customize.mjs change [--label TEXT] [--accent COLOUR] [--css-block NAME=FILE|-]...
-                                         [--remove-block NAME]... [--pref KEY=JSON]... [--script FILE | --remove-script]
+                                         [--remove-block NAME]... [--pref KEY=JSON]...
 node scripts/wizard-customize.mjs undo [--force]    # one step back
 node scripts/wizard-customize.mjs history
 ```
@@ -98,9 +98,11 @@ node scripts/wizard-customize.mjs history
 
 - Broken look: open Wizard with `?myskin=off` (for example `https://<wizard>/wizard-os-home/?myskin=off`)
   to show the base skin for that load, then `undo` or `change --remove-block NAME`.
-- Broken `skin.js`: the shell switches it off on the first error, names the file (`Skins/<skin>/skin.js`)
-  and the reason in a notice and in Settings › Look, and it stays off after reload. Fix or `undo` the file;
-  the owner turns the new version on.
+- A `skin.js` in a skin folder never runs (skins are look only, wizard-ux#1190), so there is nothing to switch on;
+  behaviour belongs in a Look (rule 5).
+- Broken Look: Wizard shows Classic by itself when a Look doesn't start in 5 seconds or keeps failing, and says
+  which one. `?look=classic` (for example `https://<wizard>/wizard-os-home/?look=classic`) or a long press on the
+  corner Wizard button shows Classic for that load. Fix the files in `Look/looks/<id>/`; the owner taps Turn on again.
 - Nothing else in the shell needs repair: removing the blocks (or emptying `skin.css`) restores the base
   skin exactly.
 

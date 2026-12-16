@@ -118,7 +118,8 @@
       return { ok: true, result: list.filter(a => isObj(a) && typeof a.id === 'string').slice(0, 200).map(a => ({ id: a.id, name: String(globalThis.WizCore?.listName?.(a) || a.name || a.id).slice(0, 60), icon: appIcon(a), badge: label(a.id).slice(0, 8) })) };
     }
     if ((op === 'chats.open' || op === 'apps.open') && !id) return { ok: false, error: 'bad-args' };
-    if (op === 'chats.open' && !(ctx.live?.()?.sessions || []).some(s => s?.id === id && !s.hidden)) return { ok: false, error: 'not-found' };
+    // Only a chat chats.list could have named (not hidden or archived).
+    if (op === 'chats.open' && !(ctx.live?.()?.sessions || []).some(s => s?.id === id && !s.hidden && !s.archived)) return { ok: false, error: 'not-found' };
     ctx.away?.();
     let done = false;
     try {

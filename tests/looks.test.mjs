@@ -109,6 +109,10 @@ test('chats.list never carries message text without chats.read; with it, rows ca
     { id: 's2', title: 'Pick a date', status: 'needs-you', unread: true, time: Date.parse('2026-12-16T09:00:00Z') },
   ]);
   assert.ok(!JSON.stringify(rows).includes('SECRET'));
+  // chats.open only for a chat chats.list could name (s3 is archived): refused before the shell is asked.
+  const pp = shellPage({ stored: { id: 'pasture', at: 1, options: {} } });
+  await pp.settle(); pp.attach();
+  assert.equal((await pp.send('chats.open', { id: 's3' })).error, 'not-found');
   const withRead = p.L.chatRows(p.ctx.WizLive.sessions, p.ctx.WizLive, ['chats.list', 'chats.read']);
   assert.equal(withRead[0].last, 'SECRET draft');
 });
