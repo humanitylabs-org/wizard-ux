@@ -13,6 +13,10 @@
 .cob-go { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0; padding: 7px 6px; border: 0; border-radius: 10px; background: none;
   color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background 140ms; }
 .cob-check ol { margin: 0 -6px; }
+/* The card sits inside the welcome bubble, above Let's start / Just chat for now (Miguel, 16 Dec 2026); the desktop's
+ * selectable-bubble rule (desktop.css .dchats .bub *) must not turn its rows into text. */
+.msg .bub .cob-check { margin: 12px 0 4px; }
+.dchats .msg .bub .cob-check :is(.cob-go, .cob-go *) { cursor: pointer; user-select: none; -webkit-user-select: none; }
 @media (hover: hover) { .cob-go:hover { background: color-mix(in srgb, var(--wz-text, currentColor) 7%, transparent); } }
 .cob-go:active { background: color-mix(in srgb, var(--wz-text, currentColor) 10%, transparent); }
 .cob-go:focus-visible { outline: 2px solid var(--wz-accent, var(--violet-2)); outline-offset: -2px; }

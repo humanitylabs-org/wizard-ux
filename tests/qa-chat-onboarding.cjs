@@ -10,11 +10,11 @@
 // long ago: no onboarding, no Importer, the phone banner as before), unseeded (the fresh flow on a REAL new box: its
 // ui-preferences hold only setup's chatOnboarding, no launcher seed and no saved display names; the shell's own seed
 // POST, answered the way the Agent Service's seedUiPreferences merges it, must still name app id messenger "Messages"
-// in the rail, the pane header and the onboarding), feedback (switch wizard/onboarding-feedback on, wizard-ux#2920: after
-// Messages a fourth step installs the Feedback app through the Store's path, shows it alone on the right, ticks once its
-// api/feedback lists an item, Sent it, next goes to Finish; the fresh case is the same flow with the switch off),
-// feedback-later (phone size, a box at the Messages step: typed done -> Feedback installing; Do this later meanwhile ->
-// Finish, and the finished install never takes over the screen).
+// in the rail, the pane header and the onboarding), feedback-bg (Miguel, 16 Dec 2026: three steps, no Feedback step;
+// with the browser boundary ON the flow installs the Feedback app quietly through the Store's path, it is pinned on the
+// rail and never opens in the pane; Finish says to tell the agent about bugs and features, and one tip beside Feedback
+// on the rail says "Check the status of your feedback here", once per box), feedback-legacy (a box left at the old
+// Feedback step moves on to Finish with no Feedback pane).
 // rows / rows-phone (wizard-ux#2973): the checklist rows are buttons that go to their step (mouse, Tab+Enter, Space at phone
 // size), and the current or a done row opens its app again with no new chat line.
 // Usage: QA_PLAYWRIGHT=<module> QA_CHROMIUM=/usr/bin/chromium [QA_OUT=dir] node tests/qa-chat-onboarding.cjs
@@ -28,7 +28,7 @@ const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_O
 // boundary a sandboxed window): "Load failed" on a fresh Mac (Miguel, 15 Dec 2026) was this read failing after the
 // window moved from the getting-ready page to the app without its services.
 const FB_PROBE = '<p id="fb-load">Loading\u2026</p><script src="/wizard-os-home/core/app-client.js"></script><script>fetch("api/feedback",{cache:"no-store"}).then(r=>r.json()).then(j=>{document.getElementById("fb-load").textContent="Loaded "+(j.items||[]).length},e=>{document.getElementById("fb-load").textContent="Error: "+e.message})</script>';
-const CASES = (process.env.QA_CASES || 'fresh,unseeded,existing,feedback,feedback-later,rows,rows-phone').split(',');
+const CASES = (process.env.QA_CASES || 'fresh,unseeded,existing,feedback-bg,feedback-legacy,rows,rows-phone').split(',');
 // fresh: Let's start, Do this later on each step (Finish), the phone pane docked, typed done, the links reopen in the
 // one pane; unseeded: Just chat for now, Continue setup, typed skip/later/next (v2, Miguel's real-Mac test 11 Dec 2026).
 fs.mkdirSync(out, { recursive: true });
@@ -41,10 +41,10 @@ const report = { web, cases: [] };
 
 async function runCase(browser, name) {
   const entry = { name, errors: [], console: [], writes: [], steps: [] }; report.cases.push(entry);
-  const fresh = name !== 'existing', unseeded = name === 'unseeded', fbLater = name === 'feedback-later', fb = name === 'feedback' || fbLater;
+  const fresh = name !== 'existing', unseeded = name === 'unseeded', fbLegacy = name === 'feedback-legacy', fb = name === 'feedback-bg' || fbLegacy;
   const t36 = t => Math.round(t).toString(36);
-  const onboarding = { chatOnboarding: fbLater
-    ? { chat: MEET, startedAt: iso(now - 60e3).replace(/\.\d+Z$/, 'Z'), host: 'mac', at: 'messenger', paused: false, steps: {}, log: [`bot:welcome:${t36(now - 50e3)}`, `me:welcome.start:${t36(now - 40e3)}`, `bot:messenger:${t36(now - 40e3)}`] }
+  const onboarding = { chatOnboarding: fbLegacy
+    ? { chat: MEET, startedAt: iso(now - 60e3).replace(/\.\d+Z$/, 'Z'), host: 'mac', at: 'feedback', paused: false, steps: {}, log: [`bot:welcome:${t36(now - 50e3)}`, `me:welcome.start:${t36(now - 40e3)}`, `bot:messenger:${t36(now - 40e3)}`, `me:messenger.next:${t36(now - 30e3)}`, `bot:feedback:${t36(now - 30e3)}`] }
     : { chat: MEET, startedAt: iso(now - 60e3).replace(/\.\d+Z$/, 'Z'), host: 'mac', at: 'welcome', log: [] } };
   const box = {
     // unseeded: exactly what a new box holds when the shell first opens (wizard-setup wrote only chatOnboarding)
@@ -56,7 +56,7 @@ async function runCase(browser, name) {
     messages: fresh ? [] : [{ role: 'user', content: 'Hi', timestamp: now / 1000 - 3 * 864e2 }, { role: 'assistant', content: 'Hello!', timestamp: now / 1000 - 3 * 864e2 + 5 }],
   };
   entry.box = box;
-  const context = await browser.newContext({ viewport: fbLater || name === 'rows-phone' ? { width: 412, height: 915 } : { width: Number(process.env.QA_WIDTH) || 1440, height: Number(process.env.QA_HEIGHT) || 900 }, serviceWorkers: 'block' });
+  const context = await browser.newContext({ viewport: name === 'rows-phone' ? { width: 412, height: 915 } : { width: Number(process.env.QA_WIDTH) || 1440, height: Number(process.env.QA_HEIGHT) || 900 }, serviceWorkers: 'block' });
   try {
     await context.routeWebSocket('**/*', w => w.close());
     await context.addInitScript(fb => {
@@ -187,21 +187,14 @@ async function runCase(browser, name) {
       return entry;
     }
 
-    if (fbLater) {
-      // phone size: typed done on Messages -> the Feedback step, Feedback installing (it opens full screen once installed)
-      await until(v => v.rows.includes('messenger'), 'the Messages step line');
-      const ta = page.locator('.ch-compose textarea').filter({ visible: true }).last(); await ta.click(); await ta.fill('done'); await ta.press('Enter');
-      await until(v => v.state?.at === 'feedback', 'typed done goes to Feedback');
-      await until(() => box.installs.length === 1, 'Feedback install started', 15000);
-      // Do this later while it installs: on to Finish, and the install that finishes after never opens Feedback
-      await tap('Do this later');
-      await until(v => v.state?.at === 'finish', 'Do this later goes to Finish');
-      await until(() => box.apps.some(a => a.id === 'feedback'), 'the install finished', 20000);
-      await nap(4000);
-      const v = await view(); entry.final = v; await shot('10-later-while-installing');
-      assert.ok(!v.frames.some(f => f.app === 'feedback'), 'Feedback did not take over the screen after Do this later');
-      assert.ok(v.log.some(l => l === 'open:cancelled:feedback'), 'the pending open was cancelled: ' + JSON.stringify(v.log));
-      assert.deepEqual(v.buttons, ['Send me tips', 'No thanks']);
+    if (fbLegacy) {
+      // a box that stopped at the old fourth step (Feedback) before it was dropped: on to Finish, no Feedback pane
+      await until(v => v.state?.at === 'finish' && v.buttons.join() === 'Send me tips,No thanks', 'a box at the old Feedback step moves on to Finish');
+      await nap(3000);
+      const v = await view(); entry.final = v; await shot('10-legacy-finish');
+      assert.ok(!v.frames.some(f => f.app === 'feedback'), 'Feedback never opens in the pane');
+      assert.match(v.lastBot, /If you hit a bug or want a feature, just tell me here\. Your feedback makes WizardOS better\./);
+      assert.deepEqual(v.check, ['importer:todo', 'phone:todo', 'messenger:todo'], 'three steps on the card');
       return entry;
     }
 
@@ -224,7 +217,7 @@ async function runCase(browser, name) {
     const listed = () => page.evaluate(id => { const n = [...document.querySelectorAll('[data-chopen]')].find(x => x.dataset.chopen === id); return !!n && n.getClientRects().length > 0; }, MEET);
 
     // 1 · Welcome + checklist on the Meet chat; Meet is in the chat list from the start (no message in it yet)
-    let v = await until(v => v.rows.includes('welcome') && v.check.length === 4, 'welcome');
+    let v = await until(v => v.rows.includes('welcome') && v.check.length === 3, 'welcome');
     await nap(2500); v = await view();
     await shot('1-welcome');
     const fullWidth = v.chatX;
@@ -234,10 +227,12 @@ async function runCase(browser, name) {
     assert.deepEqual(v.checkNames, [
       ['Import memories from the AI you already use', 'Bring over what ChatGPT, Claude, Claude Code or Hermes know about you.'],
       ['Use Wizard on the go', 'Get the WizardOS app on your Android phone or iPhone.'],
-      ['Never miss a message again', 'Connect your messaging apps into one inbox in Messages.'],
-      ['Help shape Wizard', 'Tell the team what\u2019s broken or what you\u2019d like next.']]);
-    assert.match(v.lastBot, /set up in four quick steps/);
-    assert.equal(await page.evaluate(() => document.querySelector('[data-cob-check] .cob-ch')?.textContent), 'Four quick steps0 of 4 done');
+      ['Never miss a message again', 'Connect your messaging apps into one inbox in Messages.']]);
+    assert.match(v.lastBot, /set up in three quick steps/);
+    assert.equal(await page.evaluate(() => document.querySelector('[data-cob-check] .cob-ch')?.textContent), 'Three quick steps0 of 3 done');
+    // the list first, then the buttons under it, inside the welcome bubble (Miguel, 16 Dec 2026)
+    const order = await page.evaluate(() => { const b = [...document.querySelectorAll('.cob-bot[data-cob-row="welcome"]')].filter(n => n.getClientRects().length).at(-1); const c = b?.querySelector('[data-cob-check]'), k = b?.querySelector('.cob-btns'); return c && k ? { inBubble: !!c.closest('.bub') && !!k.closest('.bub'), listTop: c.getBoundingClientRect().bottom, btnTop: k.getBoundingClientRect().top, follows: !!(c.compareDocumentPosition(k) & Node.DOCUMENT_POSITION_FOLLOWING) } : null; });
+    assert.ok(order && order.inBubble && order.follows && order.btnTop >= order.listTop - 1, 'Let\u2019s start / Just chat for now sit under the steps list: ' + JSON.stringify(order));
     // (QA_WIDTH under 720: the phone-size layout, whose chat list sits behind the open chat)
     if (!(Number(process.env.QA_WIDTH) < 720) && name !== 'rows-phone') assert.equal(await listed(), true, 'the Meet chat is listed while the welcome shows');
     assert.equal(v.banner, false, 'no phone banner'); assert.ok(!v.frames.some(f => f.app === 'importer'), 'no automatic Importer');
@@ -264,7 +259,7 @@ async function runCase(browser, name) {
       assert.match(phoneText, /Sign in to Tailscale|Get the companion app|Pair your phone/, 'the phone sheet\'s three steps in the pane');
       assert.deepEqual(v.buttons, ['My phone is connected', 'Do this later']);
       assert.match(v.lastBot, /^Use Wizard on the go\. Scan the code on the right with your phone's camera to get the WizardOS app for Android or iPhone, then follow its three steps\.$/);
-      assert.deepEqual(v.check, ['importer:later', 'phone:now', 'messenger:todo', 'feedback:todo']);
+      assert.deepEqual(v.check, ['importer:later', 'phone:now', 'messenger:todo']);
       // "Open the Importer" reopens that step's app in the same pane (it replaces the phone pane)
       await page.locator('[data-cob-open="importer"]').filter({ visible: true }).last().click();
       await onePane('importer', 'Open the Importer link');
@@ -284,9 +279,7 @@ async function runCase(browser, name) {
       assert.ok(!/Messenger/.test(v.lastBot + v.checkNames.flat().join(' ')), 'the step line and the card say Messages, never Messenger');
       // 5 · Do this later on the last step goes to Finish; the pane closes, the chat gets its full width back
       await tap('Do this later');
-      v = await until(v => v.state?.at === 'feedback', 'later on Messages goes to the Feedback step (on for every new setup, no switch)');
-      await tap('Do this later');
-      v = await until(v => v.state?.at === 'finish', 'later on the last step goes to Finish');
+      v = await until(v => v.state?.at === 'finish', 'later on Messages, the last step, goes to Finish (no Feedback step)');
       const end = Date.now() + 15000; let p; while (Date.now() < end) { p = await pane(); if (!p.apps.length) break; await nap(400); }
       assert.deepEqual(p.apps, [], 'Finish closes the pane'); v = p.v;
       if (Math.abs(v.chatX - fullWidth) > 4) { await shot('debug-width'); entry.dbgWidth = await page.evaluate(() => { const ta = [...document.querySelectorAll('.ch-compose textarea')].find(n => n.getClientRects().length); const row = ta?.closest('.ch-compose'); return { row: row?.getBoundingClientRect().toJSON(), kids: [...(row?.querySelectorAll('*') || [])].filter(n => n.getClientRects().length && n.getBoundingClientRect().width > 20).slice(0, 25).map(n => n.className + ':' + Math.round(n.getBoundingClientRect().x) + '+' + Math.round(n.getBoundingClientRect().width)), wins: [...document.querySelectorAll('.win')].map(w => w.dataset.win + ':' + Math.round(w.getBoundingClientRect().x) + '+' + Math.round(w.getBoundingClientRect().width)) }; }); }
@@ -294,7 +287,7 @@ async function runCase(browser, name) {
       await shot('5-finish');
       v = await until(v => v.buttons.length === 2, 'Finish buttons', 10000);
       assert.deepEqual(v.buttons, ['Send me tips', 'No thanks']);
-      assert.deepEqual(v.check, ['importer:later', 'phone:todo', 'messenger:later', 'feedback:later'], 'done/next never tick a step; Do this later marks it Later');
+      assert.deepEqual(v.check, ['importer:later', 'phone:todo', 'messenger:later'], 'done/next never tick a step; Do this later marks it Later');
       await tap('No thanks');
       v = await until(v => v.state?.at === 'done', 'done');
       assert.ok(v.state.nudgeAt, 'steps left for later: one nudge the next day');
@@ -329,12 +322,12 @@ async function runCase(browser, name) {
       assert.equal(v.state.log.length, n3, 'a done row adds no chat line'); assert.equal(v.state.at, 'messenger', 'the flow stays where it was');
       assert.equal(await page.evaluate(() => document.querySelector('[data-cob-check] .cob-ch span')?.textContent), count);
       // keyboard: Tab reaches a row, the focus ring shows, Enter opens it
-      await row('feedback').focus(); await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab');
-      assert.equal(await page.evaluate(() => document.activeElement?.dataset?.cobGo), 'feedback', 'Tab reaches the rows');
+      await row('phone').focus(); await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab');
+      assert.equal(await page.evaluate(() => document.activeElement?.dataset?.cobGo), 'phone', 'Tab reaches the rows');
       assert.equal(await page.evaluate(() => document.activeElement.matches(':focus-visible') && getComputedStyle(document.activeElement).outlineStyle !== 'none'), true, 'the focus ring shows');
       await shot('12-row-focus');
       await page.keyboard.press('Enter');
-      v = await until(v => v.state?.at === 'feedback' && v.rows.at(-1) === 'feedback', 'Enter on a row goes to that step');
+      v = await until(v => v.state?.at === 'phone' && v.rows.at(-1) === 'phone', 'Enter on a row goes to that step');
       assert.equal(box.runs.length, 0, 'nothing went to the AI');
     } else if (name === 'rows-phone') {
       // phone size: Just chat for now, then a tap on step 2 (Space on the focused row): the phone steps full screen
@@ -351,55 +344,41 @@ async function runCase(browser, name) {
       v = await until(v => v.state?.at === 'messenger', 'Do this later moves on to step 3');
       assert.equal(box.runs.length, 0, 'nothing went to the AI');
     } else if (fb) {
-      // Let's start; Do this later on the Importer and the phone; Connected, next on Messages -> the Feedback step
-      await tap('Let\u2019s start');
-      await until(v => v.state?.at === 'importer', 'importer step');
+      // feedback-bg: no Feedback step; the flow installs Feedback quietly (Store path), pinned, never in the pane
+      await until(() => box.installs.length === 1, 'the flow installs Feedback in the background', 15000);
+      assert.equal(box.installs[0].body?.repo, 'humanitylabs-org/wizardos-feedback');
+      v = await view();
+      assert.equal(v.state.at, 'welcome', 'the install shows no step and moves nothing');
+      assert.ok(!v.frames.some(f => f.app === 'feedback'), 'Feedback is not opened beside the chat');
+      const rail = () => page.evaluate(() => [...document.querySelectorAll('.aad-vtl [data-app].is-pinned')].filter(n => n.getClientRects().length).map(n => n.dataset.app));
+      let pins = []; for (let i = 0; i < 60 && !pins.includes('feedback'); i++) { await nap(500); pins = await rail(); }
+      entry.pins = pins;
+      assert.ok(['importer', 'messenger', 'feedback'].every(id => pins.includes(id)), 'Importer, Messages and Feedback pinned on the rail: ' + JSON.stringify(pins));
+      await shot('7-feedback-pinned-welcome');
+      // the three steps; no tip and no Feedback pane while a step is on
+      await tap('Let\u2019s start'); await until(v => v.state?.at === 'importer', 'importer step');
       await tap('Do this later'); await until(v => v.state?.at === 'phone', 'phone step');
       await tap('Do this later'); await until(v => v.state?.at === 'messenger', 'messages step');
       await onePane('messenger', 'messages step');
-      assert.ok(!box.apps.some(a => a.id === 'feedback'), 'Feedback is not installed before its step');
+      assert.equal(await page.locator('.wfr-tip').count(), 0, 'no tip during a step');
       await tap('Connected, next');
-      // (the state flips before the thread repaints: wait for the line itself)
-      v = await until(v => v.state?.at === 'feedback' && /^Help shape Wizard/.test(v.lastBot || ''), 'Connected, next on Messages goes to Feedback (not Finish)');
-      assert.equal(v.lastBot, 'Help shape Wizard. Feedback on the right sends what\u2019s broken, or what you\u2019d like next, straight to the team. No sign-in needed.');
-      assert.deepEqual(v.buttons, ['Sent it, next', 'Do this later']);
-      await until(() => box.installs.length === 1, 'the step installs Feedback through the Store path', 15000);
-      assert.equal(box.installs[0].body?.repo, 'humanitylabs-org/wizardos-feedback');
-      await nap(600); await shot('7-feedback-installing');
-      v = await onePane('feedback', 'feedback step (getting ready, then the app)');
-      const fbText = await page.frameLocator('iframe[data-own-app="feedback"]').locator('#app-feedback').innerText({ timeout: 30000 });
-      assert.equal(fbText, 'Feedback', 'the Feedback app itself replaces the getting-ready page');
-      const fbLoad = await page.frameLocator('iframe[data-own-app="feedback"]').locator('#fb-load').filter({ hasText: /^(Loaded|Error)/ }).innerText({ timeout: 30000 });
-      assert.match(fbLoad, /^Loaded/, 'the Feedback page reads its own backend (no "Load failed"): ' + fbLoad);
-      // ...through the shell's boundary channel (the real Mac answers an opaque window's own fetch with a CORS failure)
-      const fbOwn = await page.evaluate(() => [...document.querySelectorAll('iframe[data-own-app]')].map(f => [f.dataset.ownApp, f.getAttribute('sandbox') !== null, !!window.WizBrowserBoundary?.owns?.(f), typeof f._appDetach]));
-      entry.fbOwn = fbOwn;
-      // pinned on the left like the other onboarding apps (Miguel, 15 Dec 2026: onboarding walks through the pinned apps)
-      const rail = () => page.evaluate(() => [...document.querySelectorAll('.aad-vtl [data-app].is-pinned')].filter(n => n.getClientRects().length).map(n => n.dataset.app));
-      let pins = []; for (let i = 0; i < 40 && !pins.includes('feedback'); i++) { await nap(500); pins = await rail(); }
-      entry.pins = pins;
-      assert.ok(['importer', 'messenger', 'feedback'].every(id => pins.includes(id)), 'Importer, Messages and Feedback pinned on the rail: ' + JSON.stringify(pins));
-      assert.ok(fbOwn.some(([id, sb, own]) => id === 'feedback' && (!sb || own)), 'the Feedback window has its app services (boundary channel) after getting ready: ' + JSON.stringify(fbOwn));
-      assert.ok(!box.nativeFeedbackRead, 'the Feedback page never fell back to its own sandboxed fetch');
-      // an installed Feedback that can't send signed out (0.3.2 asked for GitHub): the line drops "No sign-in needed"
-      box.fbCanSend = false;
-      v = await until(v => v.state?.at === 'feedback' && !/No sign-in needed/.test(v.lastBot || ''), 'the line never claims no sign-in when Feedback cannot send', 20000);
-      assert.equal(v.lastBot, 'Help shape Wizard. Feedback on the right sends what\u2019s broken, or what you\u2019d like next, straight to the team.');
-      box.fbCanSend = true;
-      await until(v => /No sign-in needed\.$/.test(v.lastBot || ''), 'and says it again once Feedback can send', 20000);
-      await nap(800); await shot('8-feedback');
-      assert.deepEqual(v.check, ['importer:later', 'phone:later', 'messenger:todo', 'feedback:now']);
-      assert.equal(box.installs.length, 1, 'installed once');
-      // sent feedback (a local relay row) ticks it; the owner still taps on
-      box.feedback.push({ id: 'local-1', title: 'Calendar is slow', created: new Date().toISOString(), status: 'sent' });
-      v = await until(v => v.state?.steps?.feedback === 'done', 'an item in api/feedback ticks the step', 20000);
-      v = await until(v => v.check.includes('feedback:done'), 'checklist shows it done', 10000);
-      assert.equal(await page.evaluate(() => document.querySelector('[data-cob-check] .cob-ch span')?.textContent), '1 of 4 done');
-      await shot('9-feedback-ticked');
-      await tap('Sent it, next');
-      v = await until(v => v.state?.at === 'finish', 'Sent it, next goes to Finish');
+      v = await until(v => v.state?.at === 'finish' && /You\u2019re all set/.test(v.lastBot || ''), 'Connected, next on Messages goes to Finish (no Feedback step)');
+      assert.match(v.lastBot, /If you hit a bug or want a feature, just tell me here\. Your feedback makes WizardOS better\./);
       const end = Date.now() + 15000; let p; while (Date.now() < end) { p = await pane(); if (!p.apps.length) break; await nap(400); }
-      assert.deepEqual(p.apps, [], 'Finish closes the Feedback pane');
+      assert.deepEqual(p.apps, [], 'Finish closes the pane; Feedback never opens');
+      // the one tip beside Feedback on the rail, once per box
+      const tip = page.locator('.wfr-tip[data-tip="feedback"]');
+      await tip.waitFor({ state: 'visible', timeout: 20000 });
+      assert.equal((await tip.locator('span').innerText()).trim(), 'Check the status of your feedback here');
+      const geo = await page.evaluate(() => { const t = document.querySelector('.wfr-tip').getBoundingClientRect(), f = document.querySelector('.aad-vtl [data-app="feedback"]').getBoundingClientRect(); return { tipX: t.x, railRight: f.right, dy: Math.abs((t.top + t.height / 2) - (f.top + f.height / 2)) }; });
+      assert.ok(geo.tipX >= geo.railRight && geo.dy < 24, 'the tip sits beside Feedback on the rail: ' + JSON.stringify(geo));
+      assert.ok(Object.hasOwn(box.prefs.migrations || {}, 'tip-feedback-status-v1'), 'claimed once per box before it showed');
+      await nap(500); await shot('8-finish-feedback-tip');
+      assert.ok(!(await view()).frames.some(f => f.app === 'feedback'), 'the tip does not open Feedback');
+      await tip.locator('.wfr-ok').click();
+      await nap(3500);
+      assert.equal(await page.locator('.wfr-tip').count(), 0, 'Got it closes it and it does not come back');
+      assert.equal(box.installs.length, 1, 'installed once');
       assert.equal(box.runs.length, 0, 'nothing went to the AI');
     } else {
       // pause: Just chat for now pauses; the pause line offers Continue setup, which stays in reach under new messages
@@ -427,10 +406,8 @@ async function runCase(browser, name) {
       await say('later');
       v = await until(v => v.state?.at === 'messenger', 'typed later moves on');
       await onePane('messenger', 'messages after typed later');
-      await say('next');
-      v = await until(v => v.state?.at === 'feedback', 'typed next on Messages: the Feedback step');
       await say('later');
-      v = await until(v => v.state?.at === 'finish', 'typed later on the last step: Finish');
+      v = await until(v => v.state?.at === 'finish', 'typed later on Messages, the last step: Finish');
       assert.equal(box.runs.length, 1, 'only the real question reached the AI');
       await shot('4-typed-finish');
     }
