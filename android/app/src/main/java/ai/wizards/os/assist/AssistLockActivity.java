@@ -117,6 +117,14 @@ public class AssistLockActivity extends Activity implements VoiceCapture.View {
                     begin();
                 }
             }
+
+            /** The shared page process ended (wizard-ux issue 3021): close this surface (a take is kept), never crash. */
+            @Override
+            public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail d) {
+                ai.wizards.os.RendererGone.drop(TAG, view, d);
+                if (view == web) { web = null; pageReady = false; if (!isFinishing()) finish(); }
+                return true;
+            }
         });
         web.setWebChromeClient(new WebChromeClient() {
             @Override

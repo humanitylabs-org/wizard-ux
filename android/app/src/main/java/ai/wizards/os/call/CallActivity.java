@@ -125,6 +125,14 @@ public final class CallActivity extends Activity {
                 pushes = 0;
                 pushDevices();
             }
+
+            /** The shared page process ended (wizard-ux issue 3021): rejoin the call in a fresh window, never crash. */
+            @Override
+            public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail d) {
+                ai.wizards.os.RendererGone.drop("WizardCall", view, d);
+                if (view == web) { web = null; if (!isFinishing() && !isDestroyed()) recreate(); }
+                return true;
+            }
         });
         web.setWebChromeClient(new WebChromeClient() {
             @Override

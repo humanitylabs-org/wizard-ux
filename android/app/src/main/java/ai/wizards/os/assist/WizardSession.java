@@ -55,6 +55,7 @@ final class WizardSession extends VoiceInteractionSession implements VoiceCaptur
     private final KeyguardManager keyguard;
     private FrameLayout root;
     private WebView web;
+    private boolean showing; // between onShow and onHide (a gone page process: hide() only reaches a shown session)
     private boolean pageReady;
     private Runnable pending;
     private boolean wide;
@@ -118,6 +119,15 @@ final class WizardSession extends VoiceInteractionSession implements VoiceCaptur
                 pending = null;
                 if (p != null) p.run();
             }
+
+            /** The shared page process ended (wizard-ux issue 3021): the orb is dismissed as by Back or Home (a take
+             *  is sent or kept, onHide), then this session ends; a hidden one ends at once. Never a crash. */
+            @Override
+            public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail d) {
+                ai.wizards.os.RendererGone.drop(TAG, view, d);
+                if (view == web) { web = null; pageReady = false; if (showing) hide(); else finish(); }
+                return true;
+            }
         });
         web.setWebChromeClient(new WebChromeClient() {
             @Override
@@ -140,6 +150,7 @@ final class WizardSession extends VoiceInteractionSession implements VoiceCaptur
     @Override
     public void onShow(Bundle args, int showFlags) {
         super.onShow(args, showFlags);
+        showing = true;
         boolean handoff = args != null && args.getBoolean(ARG_HANDOFF, false);
         if (keyguard.isKeyguardLocked() && !handoff) {
             // Locked: the full lock-screen surface owns this moment. The keyguard stays underneath.
@@ -184,6 +195,7 @@ final class WizardSession extends VoiceInteractionSession implements VoiceCaptur
     @Override
     public void onHide() {
         super.onHide();
+        showing = false;
         // Dismissed (Back, Home, screen off, another app): what was said is never lost. A take with speech in it
         // is sent exactly as if the pause had ended it, and a message already sending keeps going and toasts
         // when it lands. Only Cancel throws a take away.
@@ -197,6 +209,7 @@ final class WizardSession extends VoiceInteractionSession implements VoiceCaptur
         syncAwake();
         if (pageReady) js("W.reset&&W.reset()");
         Log.i(TAG, "corner hidden");
+        if (web == null) finish(); // its page process ended (issue 3021): the next press builds a new session
     }
 
     /**
