@@ -276,6 +276,10 @@ async function runCase(browser, name) {
       assert.equal(box.runs.length, 0, '"done" never reached the AI');
       v = await onePane('messenger', 'messages step'); await nap(1200); await shot('4-messages');
       assert.ok(!/Messenger/.test(v.heads), 'no "Messenger" in the rail or pane headers');
+      // the phone line stays in the chat as history: once its pane has moved on it no longer points "on the right"
+      const phoneLine = await page.evaluate(() => [...document.querySelectorAll('.cob-bot[data-cob-row="phone"] .bub p')].filter(n => n.getClientRects().length).at(-1)?.textContent || '');
+      assert.match(phoneLine, /^Use Wizard on the go\. Scan the code in the phone steps with your phone's camera/, 'the past phone line: ' + phoneLine);
+      assert.doesNotMatch(phoneLine, /on the right/, 'a past step line never points at the pane on the right');
       assert.match(v.lastBot, /^Never miss a message again\. Messages on the right puts the apps you already use, like WhatsApp, Telegram or Slack, in one inbox, so you always stay up to date\.$/);
       assert.ok(!/Messenger/.test(v.lastBot + v.checkNames.flat().join(' ')), 'the step line and the card say Messages, never Messenger');
       // 5 · Do this later on the last step goes to Finish; the pane closes, the chat gets its full width back
