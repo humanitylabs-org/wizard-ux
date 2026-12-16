@@ -35,15 +35,15 @@ def deepLinkHost = (project.findProperty('wizardDeepLinkHost') ?: (originUri ? o
 
 android {
     namespace 'ai.wizards.os'
-    compileSdk 35
+    compileSdk 36
 
     defaultConfig {
         applicationId 'ai.wizards.os'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         minSdk 28
-        targetSdk 35
-        versionCode 196
-        versionName '0.10.132'
+        targetSdk 36 // Google Play only takes apps targeting Android 16 (API 36) since 31 Aug 2026 (ux#3015)
+        versionCode 197
+        versionName '0.10.133'
         // Empty default leaves backup unconfigured; the native Photos screen can connect a server.
         buildConfigField 'String', 'PHOTOS_SERVER', javaString(photosServer)
         buildConfigField 'String', 'HOME_URL', javaString(defaultOrigin ? defaultOrigin + '/wizard-os-home/' : '')

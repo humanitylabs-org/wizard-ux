@@ -39,7 +39,7 @@ public final class TroubleshooterActivity extends Activity {
         if (start == null) { finish(); return; }
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.rgb(5, 3, 12));
-        // targetSdk 35 draws edge to edge: keep the page clear of the status and navigation bars.
+        // targetSdk 35+ (now 36) draws edge to edge: keep the page clear of the status and navigation bars.
         root.setOnApplyWindowInsetsListener((v, in) -> {
             if (Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets bars = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
