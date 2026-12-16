@@ -119,6 +119,15 @@ window.WizCore.skinHostParts.host = function ({ backClaims, BOOT_GUESS_MS, bootG
         draft: (look, text) => typeof s.contextDraft === 'function' ? !!s.contextDraft('look:' + look.id, { title: look.name, message: '' }, '', text) : false,
         talk: () => (typeof s.command === 'function' ? s.command() : window.__wos?.startVoice?.('auto')),
         settings: page => s.openSettings?.(page),
+        // The Look's corner menu joins the shell's Back order like a package overlay (api.back.push): returns release.
+        back: close => {
+          if (typeof close !== 'function') return () => {};
+          const entry = { close: () => { off(); return close(); } };
+          overlays.push(entry);
+          const offEscape = s.escapeOverlay?.(entry.close);
+          const off = () => { offEscape?.(); const i = overlays.indexOf(entry); if (i >= 0) overlays.splice(i, 1); };
+          return off;
+        },
       });
     },
     /* app.js backStep / desktop.js escStep: close the newest package overlay. True when one closed. */

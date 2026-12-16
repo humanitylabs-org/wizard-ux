@@ -115,7 +115,7 @@
     if (op === 'apps.list') {
       const label = x => { try { return String(globalThis.WizCore?.workspaceNav?.label?.(x) || ''); } catch (_) { return ''; } };
       const list = (() => { try { return sh.apps() || []; } catch (_) { return []; } })();
-      return { ok: true, result: list.filter(a => isObj(a) && typeof a.id === 'string').slice(0, 200).map(a => ({ id: a.id, name: String(globalThis.WizCore?.listName?.(a) || a.name || a.id).slice(0, 60), icon: iconUrl(a.icon), badge: label(a.id).slice(0, 8) })) };
+      return { ok: true, result: list.filter(a => isObj(a) && typeof a.id === 'string').slice(0, 200).map(a => ({ id: a.id, name: String(globalThis.WizCore?.listName?.(a) || a.name || a.id).slice(0, 60), icon: appIcon(a), badge: label(a.id).slice(0, 8) })) };
     }
     if ((op === 'chats.open' || op === 'apps.open') && !id) return { ok: false, error: 'bad-args' };
     if (op === 'chats.open' && !(ctx.live?.()?.sessions || []).some(s => s?.id === id && !s.hidden)) return { ok: false, error: 'not-found' };
@@ -129,6 +129,21 @@
     } catch (_) { done = false; }
     if (!done) ctx.back?.();
     return done ? { ok: true, result: true } : { ok: false, error: 'failed' };
+  }
+  /* An app's picture as an image URL a Look's <img> may load: its logo or own icon file on this Wizard, else its sigil's
+   * mask as a data: SVG (the shell's own rows carry icon markup, never a URL). '' when there is none. */
+  function appIcon(a) {
+    try {
+      const s = globalThis.WizSigil?.of?.({ id: a.id, name: a.name }) || {};
+      if (s.logo || s.img) return iconUrl(s.logo || s.img);
+      if (s.glyph && isDoc && /^[a-z0-9-]{1,40}$/.test(s.glyph)) {
+        const i = document.createElement('i'); i.className = 'sgi sg-' + s.glyph; i.hidden = true; document.body.append(i);
+        const v = getComputedStyle(i).getPropertyValue('--sg'); i.remove();
+        const m = /url\(\s*['"]?(data:image\/svg\+xml[^'")]+)['"]?\s*\)/.exec(v || '');
+        return m ? m[1] : '';
+      }
+    } catch (_) {}
+    return '';
   }
   // App icons are files on this Wizard: an absolute URL the Look's img may load ('self'); anything else is dropped.
   function iconUrl(v) {
@@ -234,7 +249,7 @@
   }
   function away() { if (!cur) return; cur.away = true; cur.root.dataset.away = 'true'; paintDoor(); }
   function back() { if (!cur) return; cur.away = false; delete cur.root.dataset.away; closeMenu(); paintDoor(); try { cur.frame.focus(); } catch (_) {} }
-  function closeMenu() { cur?.root.querySelector('.wos-look-menu')?.remove(); }
+  function closeMenu() { cur?.root.querySelector('.wos-look-menu')?.remove(); const off = cur?.menuOff; if (cur) cur.menuOff = null; off?.(); }
   function paintDoor() {
     const d = cur?.root.querySelector('.wos-look-door'); if (!d) return;
     d.querySelector('.wos-look-back').textContent = cur.away ? `‹ ${cur.look.name}` : '';
@@ -251,6 +266,8 @@
       else { away(); try { shellAdapter()?.settings('appearance'); } catch (_) {} }
     });
     cur.root.append(m); m.querySelector('button')?.focus();
+    // Phone/browser Back and desktop Esc close the menu first (the shell's shared overlay order).
+    try { cur.menuOff = shellAdapter()?.back?.(() => { closeMenu(); return true; }) || null; } catch (_) {}
   }
   function mount(look) {
     if (!isDoc || cur?.look.id === look.id) return;

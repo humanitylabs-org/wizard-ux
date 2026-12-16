@@ -182,6 +182,11 @@ const shot = async (page, name) => { if (out) await page.screenshot({ path: path
         await shot(s.page, `looks-${name}-thread-over.png`);
         await s.page.locator('.wos-look-door').click();
         await s.page.waitForFunction(() => document.querySelector('.wos-look') && !document.querySelector('.wos-look').dataset.away, null, { timeout: 3000 });
+        // Door menu: Back (the shell's shared overlay order, what phone Back and desktop Esc run) closes it first.
+        await s.page.locator('.wos-look-door').click();
+        await s.page.waitForSelector('.wos-look-menu', { timeout: 3000 });
+        r.backClosedMenu = await s.page.evaluate(() => window.WosSkinHost.back() && !document.querySelector('.wos-look-menu') && !!document.querySelector('.wos-look-frame'));
+        assert.ok(r.backClosedMenu, `${name}: Back closes the Look menu and keeps the Look`);
         // Door menu: Back to Classic.
         await s.page.locator('.wos-look-door').click();
         await s.page.locator('[data-look-menu="classic"]').click();
@@ -214,6 +219,9 @@ const shot = async (page, name) => { if (out) await page.screenshot({ path: path
         await fr.locator('.desk').first().waitFor({ timeout: 8000 });
         r.desks = await fr.locator('.desk').count();
         assert.equal(r.desks, ROWS.length);
+        await fr.locator('.door').first().waitFor({ timeout: 5000 });
+        r.doorIcons = await fr.locator('.door img').evaluateAll(n => n.map(i => ({ src: (i.getAttribute('src') || '').slice(0, 30), ok: i.complete && i.naturalWidth > 0 })));
+        assert.ok(r.doorIcons.some(i => i.ok) && r.doorIcons.every(i => !i.src || i.ok), `${name}: app doors show real icon images (never markup) ${JSON.stringify(r.doorIcons)}`);
         await nap(600); await shot(s.page, `looks-${name}-office.png`);
         await s.context.close();
       }

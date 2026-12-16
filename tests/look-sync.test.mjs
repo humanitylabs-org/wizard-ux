@@ -115,7 +115,7 @@ function device(box, { mix = {}, skin = null, views = [], meta = null, clock, kn
     has: id => ['nebula', 'obsidian', 'obsidian-light', 'landscapes'].includes(id),
     set(id) { d.skin = id; sync.skinChoice(id); }, // the real WosSkin.set raises wos:skin, which reaches skinChoice
   };
-  sync = L.create({ req: box.req, store: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }, exp, skin: S,
+  sync = L.create({ req: box.req, store: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }, exp, skin: S, look: { adopt: v => { d.look = clone(v); } },
     now: clock || (() => Date.now()), later: (f, ms) => { const t = { f, ms }; timers.push(t); return t; }, cancel: t => { const i = timers.indexOf(t); if (i >= 0) timers.splice(i, 1); },
     pace: null }); // merge cases flush timers without moving a clock; the write pace has its own test (look-sync-pace.test.mjs)
   d.pickBackdrop = bg => { d.backdrop = clone(bg); sync.backdropChoice(bg); };
@@ -726,4 +726,37 @@ test('issue 2117: the owner\'s shared offs go along to the experience, once', as
   await sync.sync();
   assert.equal(adopted.length, 2);
   assert.deepEqual(chosenOff, []);
+});
+
+// Looks (wizard-ux issue 3044): the picked Look and its options ride in the same file, newest wins, per owner.
+test('Look choice: two devices editing at once keep both changes; a stale device never undoes a newer Look', async () => {
+  const box = pagesBox({ version: 1, skin: null, tweaks: { 'miguel/layout': { on: true, at: 0 } } });
+  let t = 100; const clock = () => ++t;
+  const a = device(box, { clock }), b = device(box, { clock });
+  await a.sync.sync(); await b.sync.sync();
+  // Simultaneous: A picks Pasture (with an option) while B switches a tweak; both read before either writes.
+  a.sync.lookChoice({ id: 'pasture', options: { sky: 'dusk' } }); b.toggle('miguel/send-and-go', true);
+  box.race(2);
+  await Promise.all([a.flush(), b.flush()]);
+  assert.deepEqual(clone(box.doc().look), { id: 'pasture', at: box.doc().look.at, options: { sky: 'dusk' } });
+  assert.deepEqual(on(box.doc()), ['miguel/layout', 'miguel/send-and-go'], 'the other device\'s change stays');
+  await b.sync.sync();
+  assert.equal(b.look.id, 'pasture', 'the other device wears the Look');
+  assert.deepEqual(b.look.options, { sky: 'dusk' });
+  // Stale: B goes offline and picks Office; A later picks Classic. B's older pick loses everywhere.
+  box.down = true; b.sync.lookChoice({ id: 'office', options: {} }); await b.timers.shift()?.f(); b.timers.length = 0;
+  box.down = false; a.sync.lookChoice({ id: 'classic', options: {} }); await a.flush();
+  await b.sync.sync(); await b.flush();
+  assert.equal(box.doc().look.id, 'classic', 'the newer pick stays on the box');
+  assert.equal(b.look.id, 'classic', 'the stale device follows the box');
+  await a.sync.sync();
+  assert.equal(a.look?.id ?? 'classic', 'classic');
+});
+
+test('Look choice: a box file without one is never given one by a device that did not pick', async () => {
+  const box = pagesBox({ version: 1, skin: { id: 'nebula', at: 3 }, tweaks: {} });
+  const a = device(box, { skin: 'nebula' });
+  await a.sync.sync(); await a.flush();
+  assert.equal('look' in box.doc(), false);
+  assert.equal(box.puts, 0);
 });
