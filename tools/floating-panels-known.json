@@ -21,8 +21,6 @@
  "web/core/home-screen-apps.css | html:root[data-app-session] #singleApp > .wapp-orb | background",
  "web/core/home-screen-apps.css | html:root[data-app-session] #singleApp > .wapp-rec | background",
  "web/core/inbox-sent-tabs.css | html:root:root .ch-list.ch-ist > .ch-pdock | background",
- "web/core/link-peek.css | html:root .wos-link-peek | backdrop-filter",
- "web/core/link-peek.css | html:root .wos-link-peek | background",
  "web/core/pages.css | .pg-confirm | background",
  "web/core/phone-sections.css | html:root:not([data-shell=\"desktop\"]) .ch-list.ch-pills > .ch-pdock | background",
  "web/core/phone-sections.css | html:root:not([data-shell=\"desktop\"]) .win > .ch-pdock.wapp-tabs | background",
