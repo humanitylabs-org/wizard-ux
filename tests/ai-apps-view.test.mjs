@@ -991,9 +991,10 @@ test('round 6: the orb moves to the spot it is given (an app\'s row) and back; i
   const { w: d } = await panelDesk({ before: ({ w }) => { w.api.apps.inset = (px, orb, pl) => { dplace = pl; return () => {}; }; } });
   assert.equal(typeof dplace, 'function');
   const dmoved = () => { const c = cascade(d.q('.aad-orb'), DESK_CSS); return [c.translate?.value, c.scale?.value]; };
-  assert.deepEqual(dmoved(), [undefined, undefined]);
+  // (wizard-ux issue 3038, on for everyone: the desktop orb is a small button in the bottom-right corner, never moved)
+  assert.deepEqual(dmoved(), ['none', 'none']);
   dplace({ x: 900, y: 700, d: 40 }); assert.equal(d.html.dataset.vcOrb, 'row');
-  assert.deepEqual(dmoved(), MOVE, 'the desktop orb moves the same way');
+  assert.deepEqual(dmoved(), ['none', 'none'], 'the desktop corner orb stays in its corner');
   // a sealed app's end-of-list control under it (wizard-ux issue 2536): it steps aside where it rests, not while it records
   const dseen = () => { const c = cascade(d.q('.aad-orb'), DESK_CSS); return [c.opacity?.value, c.visibility?.value]; };
   assert.deepEqual(dseen(), [undefined, undefined]);
@@ -1065,7 +1066,8 @@ test('round 7 + 15 desktop: the app panel and the docked chat are back (Arc), ca
   assert.equal(H.aadSplit, 'on', 'the app panel'); assert.equal(p.appDesk.dataset.aadRole, 'app');
   assert.equal(w.q('.aad-ptop').hidden, false, 'its header'); assert.equal(w.q('.aad-ptop').parentNode, p.appDesk, 'riding on the app desk');
   assert.equal(style(w.html)('--aad-app-w'), 'var(--aad-pane-app-width)', 'the panel width feeds --aad-app-w');
-  assert.equal(orb(), 'calc(var(--aad-pane-app-x) + var(--aad-pane-app-width) / 2 - 30px)', 'the orb stays centred below the app panel (wizard-ux issue 2938, on for everyone)');
+  assert.equal(orb(), 'auto', 'no centring: the orb is in the corner (wizard-ux issue 3038, on for everyone)');
+  assert.deepEqual(['right', 'bottom', 'width'].map(style(w.q('.aad-orb'))), ['var(--aad-corner-in)', 'var(--aad-corner-in)', 'var(--aad-corner-orb)'], 'a 44 px button 16 px in from the bottom-right corner');
   assert.equal(w.q('.aad-pw'), null, 'no Wider ⤢ in the app panel\'s header (wizard-ux issue 1964, James: it did nothing beside Full / Half screen)');
   w.q('.aad-px').dispatchEvent(new FakePointerEvent('click')); w.run(); assert.equal(w.st.gone.at(-1), 1, '✕ hides the panel: back to the main Chats desk');
   // a thread docks beside the sidebar; another thread slides in from the left
@@ -3394,8 +3396,9 @@ test('desktop one app at a time: 1440 unchanged; 900 the bottom app bar, Chats f
     assert.equal(resolveVars(bar(orbEl, 'width'), vars), '44px', 'the bar orb is 44 px'); assert.equal(resolveVars(bar(orbEl, 'height'), vars), '44px');
     const dx = parseFloat(w.html.style.getPropertyValue('--aad-pane-dock-x')), dwid = parseFloat(w.html.style.getPropertyValue('--aad-pane-dock-width'));
     assert.ok(Number.isFinite(dx) && dwid > 0, 'the pane geometry gives the dock box');
-    const orbLeft = resolveVars(bar(orbEl, 'left'), vars).match(/^calc\(([\d.]+)px \+ ([\d.]+)px \/ 2 - ([\d.]+)px \/ 2\)$/);
-    assert.ok(orbLeft, 'left: ' + resolveVars(bar(orbEl, 'left'), vars)); assert.equal(+orbLeft[1] + orbLeft[2] / 2 - orbLeft[3] / 2, dx + dwid / 2 - 22, 'the orb at the bar\'s centre');
+    // (wizard-ux issue 3038, on for everyone: the bar's orb is the corner button, 16 px in, no gap left in the bar)
+    assert.deepEqual(['left', 'right', 'bottom'].map(k => resolveVars(bar(orbEl, k), vars)), ['auto', '16px', '16px'], 'the orb in the bottom-right corner');
+    assert.equal(bar(w.q('.aad-vtorb'), 'display'), 'none', 'no orb gap in the middle of the bar');
     // 720: Chats with its list beside the chat
     const m = await run(720);
     assert.equal(m.chat.one, 'chats'); assert.equal(m.chat.side, 'open', '720: the list beside the chat'); assert.ok(!m.chat.back || m.chat.back.hidden, 'no Back: the list is beside it');

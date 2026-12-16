@@ -100,9 +100,9 @@ const opaque = c => { const m = /rgba?\(([^)]+)\)/.exec(c); if (!m) return false
           assert.deepEqual(b.tiles.map(t => t.sec), SECS);
           assert.deepEqual(b.tiles.map(t => t.label), NAMES);
           assert.ok(b.tiles.every(t => t.labelShown && t.w >= 44 && t.h >= 44), 'labels on screen, 44 px targets ' + JSON.stringify(b.tiles));
-          assert.ok(b.tiles[1].x < b.orbX && b.orbX < b.tiles[2].x, 'the orb between the second tile and Messages');
-          const pitch = b.tiles.map((t, i, a) => i ? t.x - a[i - 1].x : null).slice(1); assert.ok(Math.abs(pitch[0] - pitch[2]) <= 1, 'even pitch ' + pitch);
-          assert.ok(Math.abs((b.tiles[1].x + b.tiles[2].x) / 2 - b.orbX) <= 2, 'mirrored around the orb');
+          // (wizard-ux issue 3038, on for everyone: the orb is the small corner button, right of every tile; no gap for it)
+          assert.ok(b.tiles.every(t => t.x < b.orbX - 44), 'the orb in the corner, right of the tiles');
+          const pitch = b.tiles.map((t, i, a) => i ? t.x - a[i - 1].x : null).slice(1); assert.ok(Math.abs(pitch[0] - pitch[2]) <= 1 && Math.abs(pitch[0] - pitch[1]) <= 1, 'even pitch ' + pitch);
           assert.equal(b.rows, 0, 'no app rows, Chats row or All apps'); assert.equal(lit(b), 'home');
           assert.deepEqual(await covered(page), [], 'nothing over the tiles');
           await shot('2-800-home'); return b;
