@@ -163,33 +163,9 @@ final class HungShellScenario {
         }
     }
 
-    /**
-     * Where the main window shows its page when that page has {@code text}, or null. Android 16's WebView sometimes
-     * leaves its accessibility tree empty after the page process was replaced (UiAutomator then sees a WebView with no
-     * text while the page is on screen), so this asks the page itself, in the resumed main window, on screen.
-     */
+    /** Where the main window (not a pinned app's) shows its page when that page has {@code text}, or null (QaPage). */
     private static android.graphics.Rect pageShows(String text) throws InterruptedException {
-        android.graphics.Rect[] at = { null };
-        android.webkit.WebView[] web = { null };
-        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
-            for (android.app.Activity a : androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
-                    .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED)) {
-                if (!(a instanceof MainActivity) || a instanceof AppSessionActivity) continue;
-                android.webkit.WebView w = ((MainActivity) a).webForQa();
-                if (w == null || !w.isShown()) continue;
-                android.graphics.Rect r = new android.graphics.Rect();
-                if (w.getGlobalVisibleRect(r)) { web[0] = w; at[0] = r; }
-            }
-        });
-        if (web[0] == null) return null;
-        String[] out = { null };
-        java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
-        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
-            try { web[0].evaluateJavascript("document.body ? document.body.innerText : ''", v -> { out[0] = v; done.countDown(); }); }
-            catch (RuntimeException gone) { done.countDown(); }
-        });
-        done.await(1, java.util.concurrent.TimeUnit.SECONDS);
-        return out[0] != null && out[0].contains(text) ? at[0] : null;
+        return QaPage.shows(a -> a instanceof MainActivity && !(a instanceof AppSessionActivity), text);
     }
 
     private static void shell(String cmd) {

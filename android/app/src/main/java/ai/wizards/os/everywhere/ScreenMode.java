@@ -139,6 +139,16 @@ final class ScreenMode {
 
             @Override
             public void onPageFinished(WebView v, String url) { pageReady = true; sendOpen(); }
+
+            /** The shared page process ended (wizard-ux issue 3021): close screen mode, never crash the app. */
+            @Override
+            public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) {
+                if (v != page) return true; // already closed and freed
+                ai.wizards.os.RendererGone.drop(TAG, v, d);
+                page = null;
+                close();
+                return true;
+            }
         });
         root.addView(page, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
@@ -247,6 +257,17 @@ final class ScreenMode {
                     Uri u = r.getUrl();
                     if (isSearchUrl(u)) return false;
                     openExternal(u);
+                    return true;
+                }
+
+                /** The shared page process ended (wizard-ux issue 3021): the sheet goes; the next search opens a new one. */
+                @Override
+                public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) {
+                    if (v != search) return true; // already freed with the closed screen mode
+                    ai.wizards.os.RendererGone.drop(TAG, v, d);
+                    search = null;
+                    searchFrac = 0;
+                    js("S.searchHidden()");
                     return true;
                 }
             });

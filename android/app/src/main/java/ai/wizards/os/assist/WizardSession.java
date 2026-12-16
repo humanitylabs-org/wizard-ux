@@ -118,6 +118,14 @@ final class WizardSession extends VoiceInteractionSession implements VoiceCaptur
                 pending = null;
                 if (p != null) p.run();
             }
+
+            /** The shared page process ended (wizard-ux issue 3021): close the orb (a take is kept), never crash. */
+            @Override
+            public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail d) {
+                ai.wizards.os.RendererGone.drop(TAG, view, d);
+                if (view == web) { web = null; pageReady = false; finish(); }
+                return true;
+            }
         });
         web.setWebChromeClient(new WebChromeClient() {
             @Override
