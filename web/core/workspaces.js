@@ -336,6 +336,16 @@
       }
       // Shown at once from the cached list; the box applies the same operation (queued while offline).
       void live().prefOps(ops).catch(() => {});
+      // Until this device's older list is uploaded it still shows next to the box's: edit it the same way.
+      if (!moved() && action !== 'add' && action !== 'restore') {
+        const items = saved(), i = items.findIndex(v => v.id === params.id);
+        if (i >= 0) {
+          if (action === 'remove') items.splice(i, 1);
+          else if (action === 'rename') items[i].name = text(params.name);
+          else if (action === 'address') items[i].url = address(params.url);
+          persist(items);
+        }
+      }
       merge(); publish(); return { ok: true };
     }
     const items = saved();

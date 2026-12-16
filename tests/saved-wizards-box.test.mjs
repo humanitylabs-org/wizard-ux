@@ -109,6 +109,16 @@ test('while the app answers [] (Welcome showing) the last Wizards it gave are li
   assert.deepEqual(reopened.names(), ['Main'])
 })
 
+test('while this device\'s older list is not uploaded yet, Remove and Rename change it too', async () => {
+  const box = sharedBox({ savedWizards: [] }), real = box.req
+  box.req = async (url, init = {}) => (init.method === 'PATCH' || init.method === 'PUT') && /"add"|savedWizards":\[\{/.test(init.body || '') ? { ok: false, status: 400, json: async () => ({ error: 'invalid' }) } : real(url, init)
+  const desk = device(box, { 'wos.workspaces.v1': JSON.stringify([{ ...archie, kind: 'remote' }, { id: 'remote-b', name: 'Bee', url: 'https://bee.test/', kind: 'remote' }]) }); await desk.settle()
+  assert.equal(desk.store.get('wos.workspaces.moved.v1'), undefined); assert.deepEqual(desk.names(), ['Archimedes', 'Bee'])
+  await desk.W.remove('remote-a'); await desk.settle()
+  await desk.W.rename('remote-b', 'Bumble'); await desk.settle()
+  assert.deepEqual(desk.names(), ['Bumble'])
+})
+
 test('an older Agent Service without savedWizards keeps the list on this device, as before', async () => {
   const box = sharedBox({ compact: false })
   const desktop = device(box); await desktop.settle()
