@@ -149,7 +149,7 @@
     d.className = 'wz-sheet osu-sheet';
     const id = 'osu-' + Math.random().toString(36).slice(2, 8);
     d.setAttribute('aria-labelledby', id);
-    d.innerHTML = `<h2 id="${id}">${esc(title)}</h2>${body}<div class="osu-sheet-act">${alt ? `<button type="button" class="wz-button quiet osu-alt" data-osu-alt>${esc(alt)}</button>` : ''}<button type="button" class="wz-button secondary" data-osu-no>${esc(no)}</button><button type="button" class="wz-button" data-osu-yes>${esc(yes)}</button></div>`;
+    d.innerHTML = `<h2 id="${id}">${esc(title)}</h2>${body}<div class="osu-sheet-act">${alt ? `<button type="button" class="wz-button quiet osu-alt" data-osu-alt>${esc(alt)}</button>` : ''}<button type="button" class="wz-button dismiss" data-osu-no>${esc(no)}</button><button type="button" class="wz-button" data-osu-yes>${esc(yes)}</button></div>`;
     document.body.appendChild(d);
     let chose = '';
     d.addEventListener('click', e => {
@@ -233,8 +233,10 @@
     } catch (e) { ls.set(FLOW, null); toast('!', e?.message || 'Couldn’t reach the App Manager'); }
     render(); fastPoll();
   }
-  // For testers the Mac updates at any hour (OSUpdates.swift testerPostpone): Not now waits 3 hours, not the night.
-  const testers = () => st()?.channel === 'latest';
+  // For testers on an older App Manager (no `night`) the Mac updates at any hour: Not now waits 3 hours. With `night`
+  // every channel waits for the night (wizard-os#1672), and Ask me can answer Tonight (saved on the box for every device).
+  const night = () => (st()?.night && typeof st().night === 'object' ? st().night : null);
+  const testers = () => !night() && st()?.channel === 'latest';
   const notNow = () => testers() ? 'Not now' : 'Not tonight';
   const autoWhen = () => testers() ? 'installs soon' : 'installs tonight';
   function postpone() {
@@ -276,6 +278,12 @@
     if (w && s?.update_available && !s.installing)
       return { key: 'wi' + w.requested_at, text: `${OS} updates when Wizard finishes`, go: 'Options', act: 'waitopts' };
     if (!s?.update_available || s.unpinned || !s.latest || s.installing || ls.get(LATER) === s.latest) return null;
+    const n = night();
+    if (n && s.mode !== 'auto') {   // Ask me: Update now · Tonight · Later; Tonight stops the asking, Later until morning
+      if (n.later) return null;
+      if (n.tonight) return { key: 'tn' + s.latest, text: `${OS} ${s.latest} installs tonight`, go: 'Update now', act: 'confirm' };
+      return { key: 'rd' + s.latest, text: `${OS} ${s.latest} is ready`, later: 'Later', laterAct: 'later', mid: 'Tonight', midAct: 'tonight', go: 'Update now', act: 'confirm' };
+    }
     return { key: 'rd' + s.latest, text: s.mode === 'auto' ? `${OS} ${s.latest} ${autoWhen()}` : `${OS} ${s.latest} is ready`,
       later: 'Later', laterAct: 'later', go: 'Update now', act: 'confirm' };
   }
@@ -299,6 +307,7 @@
     else { el.setAttribute('role', 'status'); el.removeAttribute('tabindex'); el.removeAttribute('title'); }
     const html = (b.busy ? '<i class="osu-ring" aria-hidden="true"></i>' : '') + `<span class="dv-um">${esc(b.text)}</span>` + bar
       + (b.later ? `<button type="button" class="later" data-osuf="${b.laterAct}">${esc(b.later)}</button>` : '')
+      + (b.mid ? `<button type="button" class="later" data-osuf="${b.midAct}">${esc(b.mid)}</button>` : '')
       + (b.go ? `<button type="button" data-osuf="${b.act}">${esc(b.go)}</button>` : '')
       + (b.x ? `<button type="button" class="later" data-osuf="x" aria-label="Dismiss">×</button>` : '');
     if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
@@ -308,7 +317,9 @@
     if (u && minimized(u)) { minimize(u, false); render(); document.querySelector('#wosUpdating .osu-min')?.focus(); return; }
     const a = e.target.closest('[data-osuf]')?.dataset.osuf; if (!a) return;
     const s = st(), r = result();
-    if (a === 'later') { ls.set(LATER, s?.latest || ''); toast('✓', 'Later · You can update any time in Settings'); }
+    if (a === 'later' && night() && s?.mode !== 'auto') U().answer('later', { toast });
+    else if (a === 'later') { ls.set(LATER, s?.latest || ''); toast('✓', 'Later · You can update any time in Settings'); }
+    else if (a === 'tonight') U().answer('tonight', { toast });
     else if (a === 'confirm') confirm();
     else if (a === 'now') { const h = headsUp(); if (h) start(h.target || s?.latest); }
     else if (a === 'postpone') postpone();
@@ -444,7 +455,9 @@
       // Settings is narrow: a short title, the version on its own line, no duration (the confirm sheet says it).
       if (updating()) { const u = updating(); return { state: 'building', title: `Updating ${OS}`, line: u.target, action: '' }; }
       if (!s.update_available || s.unpinned || !s.latest) return null;
-      return { state: 'behind', title: `${OS} update ready`, line: s.mode === 'auto' ? `${s.latest} · ${autoWhen()}` : s.latest, action: 'apply', label: 'Update now', disabled: false };
+      const n = night(), ask = n && s.mode !== 'auto';
+      return { state: 'behind', title: `${OS} update ready`, line: s.mode === 'auto' || ask && n.tonight ? `${s.latest} · ${autoWhen()}` : s.latest, action: 'apply', label: 'Update now', disabled: false,
+        ...(ask && !n.tonight ? { more: [['tonight', 'Tonight'], ['later', 'Later']] } : {}) };
     },
   };
   (window.WizCore?.tick?.every || ((ms, fn) => setInterval(fn, ms)))(1000, render); // the shared 1 s tick, visible only (wizard-ux issue 2331); visibilitychange repaints on return

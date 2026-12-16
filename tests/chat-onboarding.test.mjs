@@ -27,12 +27,10 @@ test('welcome once, then each step in order; taps never tick a step, the explici
   r = reduce(st, { type: 'facts', facts: { phone: true } }, T + 5); st = r.state;
   assert.equal(st.steps.phone, 'done'); assert.equal(r.open, 'messenger', 'a real pairing ticks and moves on');
   r = reduce(st, { tap: ['messenger', 'next'] }, T + 6); st = r.state;
-  assert.equal(st.at, 'feedback'); assert.equal(r.open, 'feedback');
-  r = reduce(st, { tap: ['feedback', 'next'] }, T + 6); st = r.state;
-  assert.equal(st.at, 'finish');
+  assert.equal(st.at, 'finish', 'three steps: Messages is the last'); assert.equal(r.open, '');
   r = reduce(st, { tap: ['finish', 'tips'] }, T + 7); st = r.state;
   assert.equal(r.tips, 'start'); assert.equal(st.at, 'done'); assert.equal(st.tips, 'yes');
-  assert.deepEqual(keys(st), ['bot:welcome', 'me:welcome.start', 'bot:importer', 'me:importer.next', 'bot:phone', 'bot:phone-ok', 'bot:messenger', 'me:messenger.next', 'bot:feedback', 'me:feedback.next', 'bot:finish', 'me:finish.tips', 'bot:tips-yes']);
+  assert.deepEqual(keys(st), ['bot:welcome', 'me:welcome.start', 'bot:importer', 'me:importer.next', 'bot:phone', 'bot:phone-ok', 'bot:messenger', 'me:messenger.next', 'bot:finish', 'me:finish.tips', 'bot:tips-yes']);
   assert.ok(st.nudgeAt, 'importer and messenger still open: one nudge the next day');
   assert.equal(reduce(st, { type: 'tick' }, T + 8).state, st, 'not before its time');
   st = reduce(st, { type: 'tick' }, T + 21 * 3600e3).state;
@@ -48,8 +46,6 @@ test('Do this later moves on to the next step (the last to Finish); only Just ch
   let r = reduce(st, { tap: ['phone', 'later'] }, T + 3); st = r.state;
   assert.equal(st.paused, false); assert.equal(r.open, 'messenger'); assert.equal(keys(st).slice(-2).join(), 'bot:later-phone,bot:messenger');
   r = reduce(st, { tap: ['messenger', 'later'] }, T + 4); st = r.state;
-  assert.equal(st.at, 'feedback');
-  r = reduce(st, { tap: ['feedback', 'later'] }, T + 4); st = r.state;
   assert.equal(st.at, 'finish'); assert.equal(prompt(st), 'finish');
   // the pause: Just chat for now on the welcome; its line carries Continue setup
   let p = reduce(reduce(fresh(), { type: 'show' }, T).state, { tap: ['welcome', 'chat'] }, T + 1).state;
@@ -63,6 +59,9 @@ test('Do this later moves on to the next step (the last to Finish); only Just ch
   assert.match(lineText('importer', { host: 'mac' }), /^Import memories from the AI you already use\. [^.]*ChatGPT, Claude, Claude Code or Hermes[^.]*\.$/);
   assert.match(lineText('phone', { host: 'mac' }), /^Use Wizard on the go\. [^.]*Android or iPhone[^.]*\.$/);
   assert.match(lineText('messenger', {}), /^Never miss a message again\. Messages on the right [^.]*\.$/);
+  // the phone line as history (the pane moved on or closed): no "on the right" pointing at nothing
+  assert.match(lineText('phone', { host: 'mac' }), /Scan the code on the right/);
+  assert.equal(lineText('phone', { host: 'mac', past: true }), 'Use Wizard on the go. Scan the code in the phone steps with your phone\'s camera to get the WizardOS app for Android or iPhone, then follow its three steps.');
   for (const k of ['importer', 'phone', 'messenger']) assert.doesNotMatch(lineText(k, { host: 'mac' }), /Messenger|Gemini/);
   assert.match(lineText('welcome', { name: 'Ana', wizard: 'Merlin', host: 'mac' }), /^Hi Ana, I'm Merlin, your Wizard\. I live on this Mac/);
   assert.doesNotMatch(lineText('importer', { host: 'linux' }), /this Mac/);
@@ -81,38 +80,36 @@ test('short typed replies answer the current step; anything else goes to the AI'
   assert.equal(typedAction(p, 'later')?.type, 'noted');
 });
 
-test('Feedback step (wizard-ux#2920): on for every new setup (no switch), after Messages, ticks from a fact, later moves to Finish', () => {
+test('three steps, no Feedback step (Miguel, 16 Dec 2026): feedback goes through the agent, Finish says so', () => {
+  const O = win.WosChatOnboarding;
+  assert.deepEqual([...O.ALL_STEPS], ['importer', 'phone', 'messenger']);
+  assert.equal(O.BUTTONS.feedback, undefined, 'no Feedback step buttons');
+  assert.match(lineText('welcome', { host: 'mac', count: 3 }), /set up in three quick steps/);
+  assert.match(lineText('welcome', { host: 'mac' }), /three quick steps/, 'three by default');
+  // Finish: where to talk, where the apps live, Sent; then feedback through the agent; then the daily-tips question
+  assert.equal(lineText('finish', {}), 'You\u2019re all set. Three things to know: tap the mic to talk to me; the apps we just set up are pinned on the left; and chats I\u2019m still working on wait in Sent. If you hit a bug or want a feature, just tell me here. Your feedback makes WizardOS better. Ask me anything, or try \u201cRemind me tomorrow at 9 to call Mom.\u201d Want one short tip a day for the next five days?');
+  assert.equal(lineText('later-feedback', {}), '');
   let st = reduce(reduce(fresh(), { type: 'show' }, T).state, { tap: ['welcome', 'start'] }, T + 1).state;
   st = reduce(st, { tap: ['importer', 'later'] }, T + 2).state;
   st = reduce(st, { tap: ['phone', 'later'] }, T + 3).state;
-  let r;
-  // on: importer -> phone -> messenger -> feedback -> finish
-  r = reduce(st, { tap: ['messenger', 'next'] }, T + 4); let f = r.state;
-  assert.equal(r.open, 'feedback'); assert.equal(f.at, 'feedback'); assert.equal(prompt(f), 'feedback');
-  assert.deepEqual(keys(f).slice(-2), ['me:messenger.next', 'bot:feedback']);
-  assert.equal(lineText('feedback', {}), 'Help shape Wizard. Feedback on the right sends what\u2019s broken, or what you\u2019d like next, straight to the team. No sign-in needed.');
-  assert.match(lineText('welcome', { host: 'mac', count: 4 }), /four quick steps/);
-  assert.equal(win.WosChatOnboarding.BUTTONS.feedback.map(b => b[1]).join('|'), 'Sent it, next|Do this later');
-  // Finish carries the first-time tips (core/first-run-touches.js no longer floats them), then the daily-tips question
-  assert.equal(lineText('finish', {}), 'You\u2019re all set. Three things to know: tap the mic to talk to me; the apps we just set up are pinned on the left; and chats I\u2019m still working on wait in Sent. Ask me anything, or try \u201cRemind me tomorrow at 9 to call Mom.\u201d Want one short tip a day for the next five days?');
-  // a tap never ticks; a real item in Feedback's api/feedback does
-  const tapped = reduce(f, { tap: ['feedback', 'next'] }, T + 5).state;
-  assert.equal(tapped.at, 'finish'); assert.equal(tapped.steps.feedback, undefined);
-  const ticked = reduce(f, { type: 'facts', facts: { feedback: true } }, T + 5).state;
-  assert.equal(ticked.steps.feedback, 'done'); assert.equal(ticked.at, 'feedback', 'ticked, the owner still taps on');
-  // Do this later (the same words as every step): its later line, on to Finish, still open for the nudge
-  r = reduce(f, { tap: ['feedback', 'later'] }, T + 5);
-  assert.equal(r.state.at, 'finish'); assert.deepEqual(keys(r.state).slice(-3), ['me:feedback.later', 'bot:later-feedback', 'bot:finish']);
-  assert.equal(lineText('later-feedback', {}), 'Sure, Feedback stays pinned on the left for later.');
-  // typed replies answer it like any step
-  assert.equal(JSON.stringify(win.WosChatOnboarding.typedAction(f, 'done')?.tap), '["feedback","next"]');
-  assert.equal(JSON.stringify(win.WosChatOnboarding.typedAction(f, 'later')?.tap), '["feedback","later"]');
-  // a box mid-onboarding (at Messages, from before the switch) gains the step before Finish; resume finds it
+  // Do this later and typed replies on Messages, the last step: Finish, never a Feedback step or pane
+  let r = reduce(st, { tap: ['messenger', 'later'] }, T + 4);
+  assert.equal(r.state.at, 'finish'); assert.equal(r.open, ''); assert.deepEqual(keys(r.state).slice(-3), ['me:messenger.later', 'bot:later-messenger', 'bot:finish']);
+  assert.equal(JSON.stringify(O.typedAction(st, 'done')?.tap), '["messenger","next"]');
+  assert.equal(reduce(st, O.typedAction(st, 'done'), T + 4).state.at, 'finish');
+  // a feedback fact (an old shell's poll) and a goto to the old step do nothing
+  assert.deepEqual(reduce(st, { type: 'facts', facts: { feedback: true } }, T + 5).state, st);
+  assert.equal(reduce(st, { type: 'goto', step: 'feedback' }, T + 5).state, st);
+  // a box left at the old Feedback step (before this change): the next paint moves it on to Finish, once
+  const old = { ...st, at: 'feedback', log: [...st.log, `me:messenger.next:${(T + 5).toString(36)}`, `bot:feedback:${(T + 5).toString(36)}`] };
+  r = reduce(old, { type: 'show' }, T + 6);
+  assert.equal(r.state.at, 'finish'); assert.equal(prompt(r.state), 'finish'); assert.equal(keys(r.state).at(-1), 'bot:finish');
+  assert.equal(reduce(r.state, { type: 'show' }, T + 7).state, r.state, 'only once');
+  // its old line still draws as history (no "on the right")
+  assert.doesNotMatch(lineText('feedback', {}), /on the right/);
+  // resume finds the first open step; Feedback is never one
   const mid = reduce({ ...st, paused: true }, { type: 'resume' }, T + 6);
   assert.equal(mid.open, 'importer');
-  // with no switch at all (a fresh install), Feedback is still step four
-  doc.documentElement.dataset.tweaks = '';
-  assert.equal(reduce(st, { tap: ['messenger', 'next'] }, T + 4).open, 'feedback');
 });
 
 test('a tap on a checklist row goes to that step (wizard-ux#2973): from the welcome, from a pause, on a skipped step; never a done one', () => {
@@ -137,8 +134,10 @@ test('a tap on a checklist row goes to that step (wizard-ux#2973): from the welc
   r = reduce(s, { type: 'goto', step: 'importer' }, T + 3);
   assert.equal(r.open, 'importer'); assert.equal(r.state.steps.importer, undefined); assert.equal(prompt(r.state), 'importer');
   // after Finish too
-  const done = reduce(reduce(s, { tap: ['phone', 'later'] }, T + 4).state, { type: 'goto', step: 'feedback' }, T + 5);
-  assert.equal(done.open, 'feedback');
+  const fin = reduce(reduce(s, { tap: ['phone', 'later'] }, T + 4).state, { tap: ['messenger', 'later'] }, T + 5).state;
+  assert.equal(fin.at, 'finish');
+  const done = reduce(fin, { type: 'goto', step: 'messenger' }, T + 6);
+  assert.equal(done.open, 'messenger');
   // ignored: a done step, an unknown step, no chat, nothing shown yet
   const ticked = reduce(st, { type: 'facts', facts: { importer: true } }, T + 4).state;
   assert.equal(reduce(ticked, { type: 'goto', step: 'importer' }, T + 5).state, ticked, 'a done step is never gone to (its row opens its app)');

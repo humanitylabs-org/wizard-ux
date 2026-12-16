@@ -31,7 +31,7 @@ test('robot AI Chats, double Messages, the hat in place, flat in the tile colour
   assert.equal(d('chats').split('Z').length - 1, 6, 'robot: antenna ball, stem, body, tail, two eye holes');
   // the eye holes are drawn the other way round (sweep 0), so the nonzero fill leaves them open
   assert.equal([...d('chats').matchAll(/A[\d.]+ [\d.]+ 0 1 0 /g)].length, 4);
-  assert.equal(d('slot').split('Z').length - 1, 2, 'Messages: the rear bubble and the front one');
+  assert.equal(d('slot').split('Z').length - 1, 3, 'Messages: the rear bubble\'s short tail (wizard-ux issue 3024), the rear bubble and the front one');
   assert.match(glyph(m, 'home'), /transform="translate\(\.12 -2\.021\) scale\(\.99\)"/);
   assert.deepEqual([...all.matchAll(/<span class="sec-nm">([^<]+)</g)].map(x => x[1]), ['Home', 'AI Chats', 'Messages', 'Mail']);
   assert.match(m.left, /<b class="sec-bg">12<\/b>/); assert.match(m.right, /<b class="sec-bg">3<\/b>/);

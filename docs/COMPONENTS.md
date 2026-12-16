@@ -41,7 +41,7 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | App reading place | `WizAppReadingPosition` (`web/core/app-reading-position.js`), automatic |
 | Motion/haptics | `WizardMotion` (`/wizard-os-home/motion/wizard-motion.js`) |
 | Canonical style admission | `check_style.py` (`wizard-os/style/`), in WAM too |
-| App kit: rows/sections/empty/add/busy | `WizardApp`: `web/kit/wizard-ui.css`+`--wz-*`, `WzBusy`; core/pkg/My skin |
+| App kit: rows/sections/add/busy/pairs | `WizardApp`: `web/kit/wizard-ui.css`+`--wz-*`, `WzBusy`; core/pkg/My skin |
 
 ## Shell (`web/core/`): both shells/all agents.
 
@@ -117,7 +117,7 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Motion | `WizardMotion` (`web/motion/wizard-motion.js`) |
 | Tour/help, responsive Done, skip/exit; desktop `WosTour.desk` | `WosTour` (`tour.js`) |
 | Install prompt; `hold(on, owner?)` during tours/overlays | `WizardPwaInstall` (`web/pwa-install.js`) |
-| First run (Welcome,Setup) | `WosWelcome` (`welcome.js`); `WosSetupLaunch`;`setup/setup.js`; phone: `WizPhoneConnect` (`phone-connect.js`+boxApi), `WizPhoneBanner` (`phone-banner.js`); `WosChatOnboarding` (`chat-onboarding.js`,`phone/`,`openPhonePane`,feedback,goto); `WosFirstRun` (`first-run-touches.js`)|
+| First run (Welcome,Setup) | `WosWelcome` (`welcome.js`); `WosSetupLaunch`;`setup/setup.js`; phone: `WizPhoneConnect` (`phone-connect.js`+boxApi), `WizPhoneBanner` (`phone-banner.js`); `WosChatOnboarding` (`chat-onboarding.js`,`phone/`,`openPhonePane`,goto); `WosFirstRun` (`first-run-touches.js`)|
 
 ## App voice/audio
 

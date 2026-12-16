@@ -147,11 +147,11 @@ Schedules: jobs the agent runs on a timer (e.g. a daily summary), with their nex
 
 ### About & updates
 About & updates: update WizardOS (Automatic or Ask me), the release channel (For everyone or For testers), versions, connection status, and Gestures & help.
-- WizardOS (server): version and status, and Check for updates (looks now). Updates: Automatic installs at night; Ask me waits. Channel: For everyone (tested 3 days) or For testers (every release). A ready update shows Install. Wizard for Mac: version, Check for updates, Update and restart.
+- WizardOS (server): version and status, and Check for updates (looks now). Updates: Automatic installs at night; Ask me asks. Channel: For everyone (tested 3 days) or For testers (every release). A ready update shows Install. Wizard for Mac: version, Check for updates, Update and restart.
   - Apps: every installed app with its version and the newest, Update now, Retry, Hold, and Automatic / Ask me for app updates (Automatic checks and updates apps every hour)
   - WizardOS (server) {version}: the installed server version
-  - Automatic: updates install overnight, never during a chat
-  - Ask me: nothing installs until you tap Install
+  - Automatic: installs 1–5 a.m. your time, when Wizard is quiet
+  - Ask me: asks: Install now, Tonight or Later
   - For testers: every new release as soon as it's out; shows Try new features
   - For everyone: releases testers have used for about 3 days
   - Check for updates: looks right now instead of waiting for the ~10 min cache
@@ -207,7 +207,6 @@ No longer switches (owners and old chats may still name them):
 - **Working clock in chats**: on for all.
 - **Wizard switcher always at top left**: on for all.
 - **Clear restarts**: on for all.
-- **Feedback step in the first chat**: on for all.
 - **First-time tips**: on for all.
 - **Reply link card at the top**: on for all.
 - **Fixed desktop orb**: on for all.

@@ -20,15 +20,16 @@
    * from the supplied 60 x 72 reference mask (one CSS px is 3.0076 mask px, so it fills 19.95 x 23.94 px of the 24 px
    * box, centred); Messages is two overlapping filled Lucide message-circles (M7.9 20A9 9 0 1 0 4 16.1L2 22Z), mirrored
    * so the tail is on the right, each 28 image px with a 1.2 stroke at the mockup's 591 image px = 393 CSS px, the
-   * front one 8 image px right of and below the rear one with a one image px gap cut out of the rear, the whole mark 2
-   * CSS px lower; the hat is the same hat at 99% with its base where the approved crop has it; Apps keeps its three
+   * front one 8 image px right of and below the rear one with a gap cut out of the rear (about one unit at 24 px), the
+   * rear with a short lower-left tail smaller than the front's (Robert's approved art, wizard-ux issue 3024), the whole
+   * mark 2 CSS px lower; the hat is the same hat at 99% with its base where the approved crop has it; Apps keeps its three
    * rounded squares with a small hat. Each shape is one path, flat in the tile's own colour (core/phone-sections.css
    * sets it; the pbf-nav attribute lets that CSS reach it), no outline, no sheen. */
   const HAT = 'M3.35 23.95L9.18 8.54C10.05 6.4 10.18 3.55 8.93 2.36C8.69 2.08 8.86 1.65 9.43 1.65C11.54 1.77 13.28 4.5 15.02 8.31L20.65 23.95H14.15V20.19C14.15 19.36 13.03 19 12.09 18.46C11.14 19 10.05 19.36 10.05 20.19V23.95z';
   const SHAPES = {
     home: `<path transform="translate(.12 -2.021) scale(.99)" d="${HAT}"/>`,
     chats: '<path d="M10.337 1.722A1.662 1.662 0 1 1 13.662 1.722A1.662 1.662 0 1 1 10.337 1.722ZM11.069 2.72H12.732V6.71H11.069ZM5.949 6.244H18.051A3.923 3.923 0 0 1 21.975 10.168V15.421A3.923 3.923 0 0 1 18.051 19.345H5.949A3.923 3.923 0 0 1 2.025 15.421V10.168A3.923 3.923 0 0 1 5.949 6.244ZM6.348 18.68L10.67 18.68L6.348 24.133ZM6.713 12.861A1.712 1.712 0 1 0 10.138 12.861A1.712 1.712 0 1 0 6.713 12.861ZM13.945 12.861A1.712 1.712 0 1 0 17.37 12.861A1.712 1.712 0 1 0 13.945 12.861Z"/>',
-    slot: '<path d="M15.923 6.885A7.448 7.448 0 1 0 6.329 16.478A8.113 8.113 0 0 1 15.923 6.885ZM17.497 21.541A7.448 7.448 0 1 1 20.985 18.053L22.471 22.436A0.465 0.465 0 0 1 21.881 23.026Z"/>',
+    slot: '<path d="M3.12 13.27C3.18 14.17 2.36 15.69 1.94 17.13Q1.75 17.71 2.35 17.50C3.64 17.08 4.70 16.64 6.04 15.86ZM15.7648851 6.4979629A7.448 7.448 0 1 0 5.9419794 16.3198447A8.463 8.463 0 0 1 15.7648851 6.4979629ZM17.497 21.541A7.448 7.448 0 1 1 20.985 18.053L22.471 22.436A0.465 0.465 0 0 1 21.881 23.026Z"/>',
     apps: `<rect x="2" y="2.35" width="8.6" height="8.6" rx="2.4"/><rect x="2" y="13.75" width="8.6" height="8.6" rx="2.4"/><rect x="13.4" y="13.75" width="8.6" height="8.6" rx="2.4"/><path transform="translate(12.157 -.112) scale(.4619)" d="${HAT}"/>`,
   };
   const shapeOf = n => SHAPES[n];

@@ -99,3 +99,16 @@ test('a chat hosted over the app in front: the take goes to that chat, so the or
   d.ctx.appVars.W.w1 = { app: 'frame', appId: 'notes' }; d.ctx.CHATS.isHosted = () => true; d.render();
   assert.equal(d.els.orbApp.innerHTML, '');
 });
+
+// wizard-ux issue 3024: Robert's approved Messages art (a short lower-left tail on the rear bubble, a wider gap) is the
+// one vector the bar tile, the orb and the desktop's Apps column mask all draw.
+test('Messages: the approved short-tail, wider-gap vector reaches the bar, the orb and the desktop mask', () => {
+  const APPROVED = 'M3.12 13.27C3.18 14.17 2.36 15.69 1.94 17.13Q1.75 17.71 2.35 17.50C3.64 17.08 4.70 16.64 6.04 15.86ZM15.7648851 6.4979629A7.448 7.448 0 1 0 5.9419794 16.3198447A8.463 8.463 0 0 1 15.7648851 6.4979629ZM17.497 21.541A7.448 7.448 0 1 1 20.985 18.053L22.471 22.436A0.465 0.465 0 0 1 21.881 23.026Z';
+  const PB = bar();
+  assert.deepEqual(paths(PB.tiles({ CHATS_APP, slotApp: APP.messenger }).slot.icon), [APPROVED], 'the bar tile');
+  assert.deepEqual(paths(orb(PB, 'messenger')), [APPROVED], 'the resting orb');
+  assert.deepEqual(paths(PB.orbShape('slot')), [APPROVED], 'orbShape');
+  const mask = decodeURIComponent(/^url\("data:image\/svg\+xml,(.*)"\)$/.exec(PB.navMask('slot'))[1]);
+  assert.match(mask, /viewBox="0 0 24 24"/);
+  assert.deepEqual(paths(mask), [APPROVED], 'the desktop Apps column mask');
+});

@@ -1256,9 +1256,15 @@
   // A tap on one of the app's tabs in Wizard's frame (wizard-ux issue 2544): the tool `--tab`, the tab's id as its value.
   function tabTool(d) {
     if (d.id !== '--tab' && d.id !== '--tab-hold') return false;
-    // wizard-messenger issue 818: `--tab-hold` is a hold on a tab the app set with `hold: true`.
-    if (tabHandler && typeof d.value === 'string') { try { tabHandler(d.id === '--tab-hold' ? { id: d.value, hold: true } : { id: d.value }); } catch (err) { console.warn('WizardApp tab', err); } }
+    // wizard-messenger issue 818: `--tab-hold` is a hold on a tab the app set with `hold: true`; issue 828: with the
+    // held tab's `rect` in this document's CSS pixels when the shell sends one (an older shell: none).
+    if (tabHandler && typeof d.value === 'string') { try { const rect = d.id === '--tab-hold' ? tabRect(d.rect) : null; tabHandler(d.id === '--tab-hold' ? { id: d.value, hold: true, ...(rect ? { rect } : {}) } : { id: d.value }); } catch (err) { console.warn('WizardApp tab', err); } }
     return true;
+  }
+  function tabRect(r) {
+    if (!r || typeof r !== 'object') return null;
+    const v = { x: r.x, y: r.y, width: r.width, height: r.height };
+    return Object.values(v).every(n => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) < 1e5) && v.width > 0 && v.height > 0 ? Object.freeze(v) : null;
   }
   // A pick in the app's menu on Wizard's bar tile (wizard-ux issue 2854): the tool `--menu`, the item's id as its value.
   function menuTool(d) {

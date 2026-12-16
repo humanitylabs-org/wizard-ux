@@ -33,6 +33,9 @@ window.WizCore.appParts.search = function ({ APP, appAt, appVars, blank, CHATS, 
   function openSearch(query, tab) {
     const url = searchUrl(query, tab); if (!url) return false;
     closeSheets(true); mountLinks(); if (!appVars.LINKS) return false;
+    // The sheet's verified app pop-up (wizard-ux issue 3025): Search keeps its app services there, so its mic can
+    // record and run the spoken query; a plain sheet page had none ("Shared capture needs the verified … connection").
+    if (appVars.LINKS.popup?.(url, APP['wizard-search']) === true) return true;
     appVars.LINKS.open(url); return true;
   }
   /* opening: moved to app-opening.js (wizard-ux issue 1665), called once here */

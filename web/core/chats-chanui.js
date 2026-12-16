@@ -74,7 +74,7 @@ window.WizCore.chatsParts.chanui = function ({ agentName, agentRec, ago, AGS, ch
     el.insertAdjacentHTML('beforeend', `<div class="ch-sheet" role="dialog" aria-label="Rename channel"><form class="ch-sheet-b ch-rename" data-chrnform>
       <div class="ch-sheet-t">Rename channel</div>
       <input type="text" name="t" maxlength="60" value="${esc(sp.name)}" autocomplete="off" enterkeyhint="done" aria-label="Channel name">${chanEmojiPick(sp.name)}
-      <div class="ch-rename-b"><button type="button" data-rncancel>Cancel</button><button type="submit" class="go">Save</button></div></form></div>`);
+      <div class="ch-rename-b"><button type="button" class="wz-button dismiss" data-rncancel>Cancel</button><button type="submit" class="go wz-button">Save</button></div></form></div>`);
     chatVars.rowSheet = { wid, chan: cid, rename: true };
     const inp = el.querySelector('.ch-rename input'); if (inp) { inp.focus(); inp.select(); }
   }
@@ -89,7 +89,7 @@ window.WizCore.chatsParts.chanui = function ({ agentName, agentRec, ago, AGS, ch
       <div class="ch-sheet-t">What goes in ${esc(chanTitle(sp.name))}</div>
       <p class="ch-covers-help">Chats about any of these go into this folder by themselves. One per line; <code>kind: report</code> matches questions, lookups and reports.</p>
       <textarea name="covers" rows="7" aria-label="What this channel covers" placeholder="Loading…" disabled></textarea>
-      <div class="ch-rename-b"><button type="button" data-rncancel>Cancel</button><button type="button" class="go" data-chcvsave disabled>Save</button></div></div></div>`);
+      <div class="ch-rename-b"><button type="button" class="wz-button dismiss" data-rncancel>Cancel</button><button type="button" class="go wz-button" data-chcvsave disabled>Save</button></div></div></div>`);
     chatVars.rowSheet = { wid, chan: cid, covers: [] };
     LIVE.chanStore.covers(cid).then(d => {
       const ta = el.querySelector('.ch-covers textarea'), go = el.querySelector('[data-chcvsave]'); if (!ta || chatVars.rowSheet?.chan !== cid) return;

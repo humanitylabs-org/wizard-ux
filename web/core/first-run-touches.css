@@ -1,5 +1,6 @@
-/* core/first-run-touches.js: the long-task done note (bottom, clear of the header and composer) and the first-time
- * tips' old bubble is gone (its words are in the chat onboarding's Finish). Calm: small, theme colours, no motion with reduced motion. */
+/* core/first-run-touches.js: the long-task done note (bottom, clear of the header and composer) and the one Feedback
+ * tip beside the left rail (the other first-time tips are words in the chat onboarding's Finish). Calm: small, theme
+ * colours, no motion with reduced motion. */
 .wfr-cele {
   position: fixed; left: 50%; z-index: 2147482000; transform: translateX(-50%);
   display: flex; align-items: center; gap: 4px; box-sizing: border-box;
@@ -18,7 +19,15 @@ html[data-shell="desktop"] .wfr-cele { bottom: 8.5rem; }
 .wfr-x { width: 28px; height: 28px; border-radius: 14px; font-size: 1.1rem; line-height: 1; }
 .wfr-x:hover { color: var(--wz-text, white); }
 @keyframes wfr-in { from { opacity: 0; translate: 0 -6px; } to { opacity: 1; translate: 0 0; } }
-@media (prefers-reduced-motion: reduce) { .wfr-cele { animation: none; } }
+.wfr-tip {
+  position: fixed; z-index: 2147482000; display: flex; align-items: center; gap: 10px; max-width: 260px; padding: 8px 8px 8px 12px;
+  border-radius: 12px; background: var(--wz-accent, var(--violet-2)); color: var(--wz-on-accent, var(--wz-base, black));
+  box-shadow: 0 6px 20px color-mix(in srgb, black 35%, transparent); font: 600 .8125rem/1.3 var(--wz-font-ui, inherit); animation: wfr-in .25s ease-out both;
+}
+.wfr-tip::before { content: ''; position: absolute; left: -5px; top: calc(50% - 5px); width: 10px; height: 10px; rotate: 45deg; background: inherit; }
+.wfr-tip.wfr-up::before { left: var(--wfr-arrow-x, calc(50% - 5px)); top: auto; bottom: -5px; }
+.wfr-tip .wfr-ok { flex: 0 0 auto; padding: 4px 8px; border: 0; border-radius: 8px; color: inherit; background: color-mix(in srgb, black 12%, transparent); font: inherit; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .wfr-cele, .wfr-tip { animation: none; } }
 .wfr-open { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 14px; border: 0; border-radius: 10px;
   background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 .wfr-open > span { flex: 1 1 auto; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }

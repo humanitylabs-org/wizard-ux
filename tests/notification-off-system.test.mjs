@@ -181,7 +181,7 @@ function deskCog(at) {
   const doc = createDocument(), listeners = {};
   doc.body.innerHTML = '<div id="bar"><button id="settingsBtn" aria-label="Settings"></button></div><div id="keys"></div><div id="settings"></div>';
   const bell = { at };
-  const s = { document: doc, WosBell: { attention: () => bell.at }, addEventListener: (t, f) => (listeners[t] ||= []).push(f) };
+  const s = { document: doc, WosBell: { attention: () => bell.at }, addEventListener: (t, f) => (listeners[t] ||= []).push(f), MutationObserver: class { observe() {} disconnect() {} } };
   s.window = s; vm.runInNewContext(read('web/desktop/desktop-cog.js'), s);
   s.WizCore.desktopParts.cog({ $: q => doc.querySelector(q), C: {}, closeSettings() {}, openSettings() {}, OUTBOX: null, renderSettings() {}, setEl: doc.getElementById('settings') });
   const btn = doc.getElementById('settingsBtn');

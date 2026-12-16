@@ -326,7 +326,7 @@
         <div class="acts"><button type="button" class="ag-btn ghost" data-sheetclose>Keep off</button><button type="button" class="ag-btn danger" data-toolyes="${esc(sh.tool)}">Turn on</button></div>`;
     } else if (sh.type === 'rename') {
       inner = `<h2>Rename</h2><input id="agRename" class="ag-input" maxlength="40" value="${esc(sh.value)}" style="margin-top:10px">
-        <div class="acts"><button type="button" class="ag-btn ghost" data-sheetclose>Cancel</button><button type="button" class="ag-btn" data-renameok>Save</button></div>`;
+        <div class="acts"><button type="button" class="ag-btn dismiss" data-sheetclose>Cancel</button><button type="button" class="ag-btn" data-renameok>Save</button></div>`;
     } else if (sh.type === 'route') {
       const b = AG.binding(sh.app);
       const busy = S.saving.has('route:' + sh.app);
