@@ -287,7 +287,7 @@
       // again on the new channel. Only a new document (pagehide) drops them.
       for (const id of [...seals.keys()]) release(id);
       home = typeof d.home === 'string' && d.home.length <= 512 && /^\/(?:(?!\.\.?\/)[^/?#\\]+\/)+$/.test(d.home) && !/%(?:2f|5c|2e|25)/i.test(d.home) ? d.home : '';
-      channel = d.channel; appSent = ''; orbSent = ''; send({ op: 'ready' }); setKeys(d.keys, d.app); reportField(true);
+      channel = d.channel; appSent = ''; orbSent = ''; send({ op: 'ready', href: String(location.href || '').slice(0, 2048) }); setKeys(d.keys, d.app); reportField(true);
       // The backend calls the shell had taken on the old channel and not answered yet (`took`, ids only).
       const took = Array.isArray(d.took) ? new Set(d.took.slice(0, 256).filter(x => typeof x === 'string')) : null;
       for (const [id, wait] of requests) {

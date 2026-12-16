@@ -36,6 +36,7 @@ function fixture({ id = 'morning-report', src, ready = true, boundary = true, wi
     onReset(fn) { this.resets.add(fn); return () => this.resets.delete(fn); },
     ready: f => f === frame && B.readyNow,
     tool: (f, tid, value) => { taps.push({ f, tid, value }); return true; },
+    said: f => (f === frame && B.readyNow ? B.saidNow || '' : ''),
     attach: () => () => {}, enabled: true, ownerRoute: u => /^\/(?:wizard|api|v1)\//.test(new URL(u).pathname), genNow: 1, gen: f => (f === frame ? B.genNow : null),
     notice: (f, kind, data) => { if (f !== frame || !B.readyNow) return false; notices.push({ kind, ...data }); return true; } };
   const shared = [], heard = [], sheets = [];
@@ -119,6 +120,28 @@ test('a page that navigated its own frame (src still says the app) gets nothing 
   f.load(); assert.throws(() => f.call('badge.set', { n: 3 }), /not verified/);
   f.services.expectLoad(f.frame); f.load(); // the shell's own location.replace (route change)
   assert.equal(f.call('badge.set', { n: 3 }), true);
+});
+
+test('a page that moved its window to another page of its app is loaded there by the shell, once (wizard-ux issue 3047)', () => {
+  const f = fixture({ id: 'wizard-claude', src: 'https://wizard.example/wizard-claude/?connect=1' });
+  f.load(); // the Welcome's own load
+  f.B.saidNow = 'https://wizard.example/wizard-claude/?connect=1';
+  f.fire('wizard:boundary-ready'); // the page the shell loaded: nothing to do
+  assert.equal(f.frame.src, 'https://wizard.example/wizard-claude/?connect=1');
+  f.load(); // the page did location.replace('claude-code/?connect=1') itself
+  assert.throws(() => f.call('badge.set', { n: 1 }), /not verified/);
+  // It says an address outside its app, an owner route, or another site: the shell leaves the window as it is.
+  for (const said of ['https://wizard.example/other/', 'https://evil.example/wizard-claude/', 'https://wizard.example/wizard/v1/chats', 'https://u:p@wizard.example/wizard-claude/x', 'not a url', '']) {
+    f.B.saidNow = said; f.fire('wizard:boundary-ready');
+    assert.equal(f.frame.src, 'https://wizard.example/wizard-claude/?connect=1', said);
+  }
+  f.B.saidNow = 'https://wizard.example/wizard-claude/claude-code/?connect=1';
+  f.fire('wizard:boundary-ready');
+  assert.equal(f.frame.src, 'https://wizard.example/wizard-claude/claude-code/?connect=1'); // the shell loads it itself
+  f.setSrc(); f.load(); // that load is the shell's
+  assert.equal(f.call('badge.set', { n: 2 }), true);
+  f.frame.src = 'unchanged'; f.fire('wizard:boundary-ready'); // the page the shell loaded answers: no second load
+  assert.equal(f.frame.src, 'unchanged');
 });
 
 test('relative title-bar links resolve against the page\'s own address and still stay inside the app', () => {
