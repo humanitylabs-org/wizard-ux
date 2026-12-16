@@ -122,7 +122,7 @@ public class AssistLockActivity extends Activity implements VoiceCapture.View {
             @Override
             public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail d) {
                 ai.wizards.os.RendererGone.drop(TAG, view, d);
-                if (view == web) { web = null; if (!isFinishing()) finish(); }
+                if (view == web) { web = null; pageReady = false; if (!isFinishing()) finish(); }
                 return true;
             }
         });
