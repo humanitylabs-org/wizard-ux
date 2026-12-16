@@ -7,7 +7,9 @@ A Look replaces the whole Wizard window with something of its own: a flock of sh
 
 ## Where Looks live
 - Built in (read-only): `web/looks/<id>/` in the shell, e.g. Pasture and Office. To change one, copy its folder into
-  Files and change the copy (give it a new `id`).
+  Files and change the copy (give it a new `id`). Built-ins load the shared client as `../look-api.js`: in the copy,
+  put `web/looks/look-api.js` inside the folder and change that line to `<script src="look-api.js">`, or the copy
+  never says ready and Wizard drops back to Classic.
 - The owner's and his agent's: Files `Look/looks/<id>/`, one folder per Look. The folder name is the Look's `id`.
 
 ## The folder
