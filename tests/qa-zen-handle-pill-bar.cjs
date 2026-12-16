@@ -4,13 +4,11 @@
 // With 0 px and 34 px bottom safe areas, at rest and during the hide tip: the handle's line and its gesture strip never
 // cover or take a touch meant for Inbox, Sent (and its count) or the new-chat +; both tabs and + still answer a real tap;
 // a swipe up from the handle brings the navigation back; the normal phone layout keeps the bar and + where they were.
-// Env: QA_PLAYWRIGHT or NODE_PATH (playwright), QA_WEB (web/ folder, default ./web), W, H, SAFE (comma list, default
+// Env: playwright via tools/qa-playwright.cjs (QA_PLAYWRIGHT, PLAYWRIGHT_PATH, ...), QA_WEB (web/ folder, default ./web), W, H, SAFE (comma list, default
 // 0,34), OUT (screenshots dir).
-const { createRequire } = require('node:module');
 const path = require('node:path'), fs = require('node:fs');
 const SRC = path.resolve(__dirname, '..');
-const pw = process.env.QA_PLAYWRIGHT || path.join(path.resolve(process.env.NODE_PATH || 'node_modules'), 'playwright');
-const { chromium } = createRequire(__filename)(pw);
+const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require(path.join(SRC, 'tools/qa-desktop-frame-fixture.cjs'));
 const MODE = 'on', W = +(process.env.W || 390), H = +(process.env.H || 844), SKIN = process.env.SKIN || 'nebula';
 const OUT = process.env.OUT || ''; if (OUT) fs.mkdirSync(OUT, { recursive: true });
