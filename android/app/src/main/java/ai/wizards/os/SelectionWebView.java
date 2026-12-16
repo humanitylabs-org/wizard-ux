@@ -27,7 +27,8 @@ public class SelectionWebView extends WebView {
     /** Keeps the long-pressed word in a long-press drag (wizard-ux issue 3018); off only for the before/after test. */
     static volatile boolean steerLongPress = true;
     /** The way the last long-press drag was steered (for the emulator test's log). */
-    static volatile String lastSteer = "";
+    static volatile String lastSteer = "", lastLines = "";
+    private long steerDown;
     private final LongPressSteer steer;
 
     public SelectionWebView(Context c) {
@@ -67,10 +68,14 @@ public class SelectionWebView extends WebView {
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 steer.down(e.getX(), e.getY(), e.getEventTime());
+                steerDown = down;
                 return super.dispatchTouchEvent(e);
             case MotionEvent.ACTION_MOVE: {
                 int r = steer.move(e.getX(), e.getY(), e.getEventTime(), e.getPointerCount(), selected, chrome);
-                if (r == LongPressSteer.HOLD) return true;
+                if (r == LongPressSteer.HOLD) {
+                    if (selected && steer.wantsLines()) askLines();
+                    return true;
+                }
                 if (r == LongPressSteer.STEER) steerFirst(e);
                 return shifted(e);
             }
@@ -89,6 +94,25 @@ public class SelectionWebView extends WebView {
             default:
                 return shifted(e);
         }
+    }
+
+    /** Whether the selected word is the first and/or the last on its line (LongPressSteer.lines). */
+    private static final String LINES_JS = "(()=>{try{const s=getSelection();if(!s.rangeCount||s.isCollapsed)return '';"
+            + "const r=s.getRangeAt(0),q=r.getClientRects();if(!q.length)return '';const f=q[0],l=q[q.length-1];"
+            + "const at=(n,i)=>{const x=document.createRange();x.setStart(n,i);x.setEnd(n,i+1);return x.getBoundingClientRect();};"
+            + "let a='',b='';const en=r.endContainer,sn=r.startContainer;"
+            + "if(en.nodeType===3)for(let i=r.endOffset;i<en.data.length;i++)if(/\\S/.test(en.data[i])){if(at(en,i).top>l.top+l.height/2)b='e';break;}"
+            + "if(sn.nodeType===3)for(let i=r.startOffset-1;i>=0;i--)if(/\\S/.test(sn.data[i])){if(at(sn,i).bottom<f.bottom-f.height/2)a='s';break;}"
+            + "return a+b;}catch(_){return ''}})()";
+
+    private void askLines() {
+        final long down = steerDown;
+        steer.asking();
+        evaluateJavascript(LINES_JS, v -> {
+            if (v == null || down != steerDown) return;
+            steer.lines(v.contains("s"), v.contains("e"));
+            lastLines = v;
+        });
     }
 
     /** The anchor and the steering move Chrome sees before e (LongPressSteer). */

@@ -73,11 +73,13 @@ final class LongPressDragScenario {
                         // Reach: a word past the pressed one in the drag's direction (the finger's end), when Chrome alone got one.
                         boolean reach = false;
                         for (String x : ws) { int k = TEXT_WORDS.indexOf(x); if (k >= 0 && (move.endsWith("forward") ? k > at : k < at)) reach = true; }
-                        String key = word + " " + move;
-                        if (!withShell) chromeReach.put(key, reach);
+                        // Reach is held to Chrome's own straight drag the same way (a wobbled drag that dropped the word may
+                        // have reached further only because it moved the wrong end).
+                        String key = word + " " + (move.endsWith("forward") ? "forward" : "backward");
+                        if (!withShell && !move.contains("-")) chromeReach.put(key, reach);
                         boolean keeps = ws.contains(word) && (!withShell || reach || !Boolean.TRUE.equals(chromeReach.get(key)));
                         String line = (withShell ? "fixed" : "chrome-only") + " " + word + " " + move + ": \"" + got + "\"" + (keeps ? "" : "  <- pressed word dropped or the drag stopped short");
-                        Log.i(TAG, line + "  steered: " + SelectionWebView.lastSteer);
+                        Log.i(TAG, line + "  steered: " + SelectionWebView.lastSteer + " lines: " + SelectionWebView.lastLines);
                         report.add(line);
                         if (withShell && !keeps) failed.add(line + "\n    " + lastLog);
                     }
@@ -124,6 +126,7 @@ final class LongPressDragScenario {
     private static String gesture(Instrumentation ins, WebView a, String word, String move) throws Exception {
         eval(a, "getSelection().removeAllRanges();__log=[]");
         SelectionWebView.lastSteer = "-";
+        SelectionWebView.lastLines = "-";
         SystemClock.sleep(400);
         String j = eval(a, "(()=>{const n=document.getElementById('t').firstChild,ws=[...n.data.matchAll(/[A-Za-z]+/g)];"
                 + "const box=k=>{const m=ws[k],r=document.createRange();r.setStart(n,m.index);r.setEnd(n,m.index+m[0].length);const q=r.getBoundingClientRect();return [q.left+q.width/2,q.top+q.height/2,q.width];};"

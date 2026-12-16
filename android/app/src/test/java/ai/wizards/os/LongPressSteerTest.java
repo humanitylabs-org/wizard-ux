@@ -11,6 +11,12 @@ public class LongPressSteerTest {
     private static final float STEP = LongPressSteer.LINE_AT * SLOP;
 
     private static LongPressSteer pressed() {
+        LongPressSteer s = held();
+        s.lines(false, false); // a word in mid-line
+        return s;
+    }
+
+    private static LongPressSteer held() {
         LongPressSteer s = new LongPressSteer(SLOP, LP);
         s.down(500, 300, 1000);
         assertEquals(LongPressSteer.PASS, s.move(502, 300, 1100, 1, false, false)); // before the long-press: as is
@@ -96,5 +102,27 @@ public class LongPressSteerTest {
         s.end(); // lifted: nothing more to steer
         assertFalse(s.holding());
         assertEquals(LongPressSteer.PASS, s.move(600, 300, 1540, 1, true, true));
+    }
+
+    @Test public void leftFromTheLastWordOnALineWaitsForTheLineChange() {
+        LongPressSteer s = held();
+        assertTrue(s.wantsLines());
+        s.asking();
+        assertFalse(s.wantsLines());
+        assertEquals(LongPressSteer.HOLD, s.move(430, 296, 1560, 1, true, true)); // the page is still measuring
+        s.lines(false, true);
+        assertEquals(LongPressSteer.HOLD, s.move(430, 296, 1580, 1, true, true)); // left and a little up: may be the next line
+        assertEquals(LongPressSteer.STEER, s.move(400, 332, 1600, 1, true, true)); // down to the next line: forward
+        assertArrayEquals(new float[] { 500, 300, 500, 300 + STEP }, s.points(), 0.01f);
+        s = held();
+        s.lines(false, true);
+        assertEquals(LongPressSteer.HOLD, s.move(300, 300, 1600, 1, true, true));
+        assertEquals(LongPressSteer.STEER, s.move(190, 302, 1620, 1, true, true)); // ran on along the line: backward
+        assertArrayEquals(new float[] { 500, 300, 500, 300 - STEP }, s.points(), 0.01f);
+        s = held();
+        s.lines(true, false);
+        assertEquals(LongPressSteer.HOLD, s.move(570, 300, 1600, 1, true, true)); // right from a line's first word
+        assertEquals(LongPressSteer.STEER, s.move(640, 270, 1620, 1, true, true)); // up to the line above: backward
+        assertArrayEquals(new float[] { 500, 300, 500, 300 - STEP }, s.points(), 0.01f);
     }
 }

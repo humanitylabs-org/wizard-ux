@@ -37,6 +37,7 @@ public final class LongPressSteer {
     private final long longPressMs;
     private int st = IDLE;
     private float x0, y0, sx, sy;
+    private boolean linesAsked, linesKnown, lineStart, lineEnd;
     private long t0, heldAt;
     private final float[] pts = new float[4];
 
@@ -45,7 +46,20 @@ public final class LongPressSteer {
         this.longPressMs = longPressMs;
     }
 
-    public void down(float x, float y, long t) { st = PRESS; x0 = x; y0 = y; t0 = t; sx = 0; sy = 0; }
+    public void down(float x, float y, long t) { st = PRESS; x0 = x; y0 = y; t0 = t; sx = 0; sy = 0; linesAsked = linesKnown = lineStart = lineEnd = false; }
+
+    /**
+     * Where the selected word sits in its line, as the page measured it: first on its line (the text before it ends the
+     * line above) or last (the text after it starts the next line). A drag right from a line's first word may be heading
+     * up to the line above, and a drag left from a line's last word down to the next one, so those wait for the line.
+     */
+    public void lines(boolean first, boolean last) { linesKnown = true; lineStart = first; lineEnd = last; }
+
+    /** Whether the page should be asked where the selected word sits in its line (once per touch). */
+    public boolean wantsLines() { return st == HELD && !linesAsked && !linesKnown; }
+
+    /** The page has been asked; until it answers, held moves wait (up to NO_SELECTION_MS into the hold). */
+    public void asking() { linesAsked = true; }
 
     /** A lift or a cancel has been handed on: nothing more to steer in this touch. */
     public void end() { st = IDLE; sx = 0; sy = 0; }
@@ -77,9 +91,11 @@ public final class LongPressSteer {
             return HOLD;
         }
         if (d < STEER_AT * slop) return HOLD;
+        if (chrome && !linesKnown && t - heldAt < NO_SELECTION_MS) return HOLD; // the page is still measuring the line
         float step = LINE_AT * slop;
-        boolean slant = Math.abs(dy) < step && dx * dy < 0 && Math.abs(dy) > SLANT * Math.abs(dx);
-        if (slant && Math.abs(dx) < SIDEWAYS_AT * slop) return HOLD;
+        boolean slant = dx * dy < 0 && Math.abs(dy) > SLANT * Math.abs(dx);
+        boolean lineTurn = (lineEnd && dx < 0) || (lineStart && dx > 0);
+        if ((slant || lineTurn) && Math.abs(dy) < step && Math.abs(dx) < SIDEWAYS_AT * slop) return HOLD;
         return steer(dx, dy, chrome);
     }
 
