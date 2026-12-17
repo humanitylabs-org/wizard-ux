@@ -448,10 +448,6 @@
     "wizard/looks": {
       "help": "Whole-window Looks.",
       "where": "Settings › Try new features › Looks"
-    },
-    "wizard/lookup-research": {
-      "help": "Thread + web search.",
-      "where": "Settings › Try new features › Look up research"
     }
   },
   "screenOrder": [

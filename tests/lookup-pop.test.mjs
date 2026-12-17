@@ -257,9 +257,9 @@ test('term normalisation hands trimmed punctuation back to the context and bound
   assert.equal(big.before.length, 800); assert.equal(big.after.length, 800);
 });
 
-// wizard-agent-service issue 988 (switch wizard/lookup-research): an answer that used a web search carries one source,
-// shown as a link to its host in the small line; anything but an http(s) URL shows no link; the cache follows the switch.
-test('an answer with a source shows one link to it; a bad source shows none; the switch flip is not served from cache', async () => {
+// wizard-agent-service issue 988: an answer that used a web search carries one source, shown as a link to its host
+// in the small line; anything but an http(s) URL shows no link.
+test('an answer with a source shows one link to it; a bad source shows none; the same words are cached', async () => {
   const g = wisdom();
   const p = popDom({ fetch: g.fetch }); p.ctx.URL = URL;
   const pop = () => p.doc.querySelector('.wos-lookup');
@@ -278,11 +278,8 @@ test('an answer with a source shows one link to it; a bad source shows none; the
     assert.equal(pop().querySelector('a.lk-src'), null, JSON.stringify(source));
     assert.equal(p.L.state.source, null);
   }
-  // the same words again come from the cache; after the owner turns the switch on they are asked again
+  // the same words again come from the cache, not a new request
   const before = g.calls.length;
   p.L.open({ text: 'Quillmark' }); await settleAll();
   assert.equal(g.calls.length, before, 'cached');
-  p.doc.documentElement.dataset.tweaks = 'wizard/lookup-research';
-  p.L.open({ text: 'Quillmark' }); await settleAll();
-  assert.equal(g.calls.length, before + 1, 'asked again with the switch on');
 });
