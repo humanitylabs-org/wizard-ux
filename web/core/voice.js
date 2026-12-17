@@ -112,7 +112,7 @@
         const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'].find(m => MediaRecorder.isTypeSupported(m)) || '';
         V.rec = new MediaRecorder(mono || V.stream, mime ? { mimeType: mime } : undefined);
         const captureId = V.captureId, chunks = V.chunks;
-        V.rec.ondataavailable = e => { if (e.data && e.data.size) { chunks.push(e.data); window.WosOutbox?.capture(new Blob(chunks, { type: V.rec?.mimeType || 'audio/webm' }), captureId); } };
+        V.rec.ondataavailable = e => { if (e.data && e.data.size) { chunks.push(e.data); window.WosOutbox?.capture(new Blob(chunks, { type: V.rec?.mimeType || 'audio/webm' }), captureId); V.lateChunk?.(); } };
         V.rec.start(250); V.raf = requestAnimationFrame(tick);
         return true;
       } catch (e) { stop(); set('idle'); throw e; }
@@ -140,10 +140,13 @@
       const ms = performance.now() - V.t0 - (V.pausedMs || 0) - (V.pauseAt ? performance.now() - V.pauseAt : 0);
       set('think');
       return new Promise(resolve => {
+        let fin = false;
         const done = async () => {
+          if (fin) return; fin = true; V.lateChunk = null;
           const blob = new Blob(V.chunks, { type: V.rec?.mimeType || 'audio/webm' });
           V.rec = null; stop();
-          if (ms < 450 || blob.size < 1200) { set('idle'); return resolve({ text: '', blob: null, ms, error: 'Didn’t catch that' }); }
+          // A take of a second or more that recorded almost nothing: the microphone gave no sound (ux#3072).
+          if (ms < 450 || blob.size < 1200) { set('idle'); return resolve({ text: '', blob: null, ms, error: ms >= 1000 ? 'The microphone gave no sound, so nothing was sent. Try again.' : 'Didn’t catch that' }); }
           // The durable outbox transcribes and keeps the recording itself: hand it the audio as is.
           if (o.transcribe === false) { set('idle'); return resolve({ text: '', blob, ms, captureId: V.captureId }); }
           try {
@@ -152,7 +155,10 @@
           } catch (e) { set('idle'); resolve({ text: '', blob, ms, error: String(e.message || e) }); }
         };
         if (!V.rec || V.rec.state === 'inactive') return done();
-        V.rec.onstop = done; try { V.rec.stop(); } catch (e) { done(); }
+        // WebKit can hand over the last chunk after the stop event (ux#3072): wait briefly for it, so a short word is kept.
+        const n0 = V.chunks.length;
+        V.rec.onstop = () => { if (V.chunks.length > n0) return done(); const t = setTimeout(done, 600); V.lateChunk = () => { clearTimeout(t); done(); }; };
+        try { V.rec.stop(); } catch (e) { done(); }
       });
     }
     function pause() { if (V.state !== 'listen' || V.rec?.state !== 'recording') return false; if (!window.WosCaptureTools.setPaused(V.rec,true)) return false; V.pauseAt = performance.now(); set('paused'); return true; }
