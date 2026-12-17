@@ -476,7 +476,11 @@
       if (sid && M.pending.has(sid)) throw new Error('Model change is still saving · send after it finishes');
       const ag = M.agentFor(sid, agent || choice?.agent || '');
       if (ag?.missing) throw new Error('Agent unavailable · open Agents and check it is running');
-      return M.currentRoute(sid, choice, agent || choice?.agent || '');
+      const route = M.currentRoute(sid, choice, agent || choice?.agent || '');
+      // A model picked for this agent that it can't use fails the send, never a quiet swap to its default (issue 3060).
+      const picked = choice?.agent ? choice.model || choice.value || '' : '';
+      if (picked && route?.agent === choice.agent && route.model !== picked) throw new Error(`${ag?.label || 'That agent'} can’t use that model · pick one of its models`);
+      return route;
     },
     keepVoiceRoute(id, route) {
       const all = JSON.parse(localStorage.getItem('wos.voice-model-routes.v1') || '{}');

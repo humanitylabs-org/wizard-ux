@@ -1110,7 +1110,7 @@
       const M = window.WosModels;
       if (!M) throw new Error('Model selector unavailable · reload Wizard');
       const agent = opts.agent && otherAgent(opts.agent) ? opts.agent : '';
-      const route = await M.resolveRoute(M.snapshot('', opts.model ? { model: opts.model, provider: opts.provider } : null, agent));
+      const route = await M.resolveRoute(M.snapshot('', opts.model ? { model: opts.model, provider: opts.provider, ...(opts.pickedFor ? { agent: opts.pickedFor } : {}) } : null, agent));
       const id = `wizard_${Date.now()}_${crypto.randomUUID().replaceAll('-', '').slice(0, 12)}`;
       if (agent) AGENT_OF.set(id, agent);
       await req('/wizard/hermes/api/sessions' + aq(id), { method: 'POST', headers: J, body: JSON.stringify({ source: 'wizard-mobile', id, ...(agent ? { agent } : {}) }) });
@@ -1129,7 +1129,7 @@
     async reply(id, input, opts = {}) {
       const M = window.WosModels;
       if (!M) throw new Error('Model selector unavailable · reload Wizard');
-      const resolved = await M.resolveRoute(M.snapshot(id, opts.model ? { model: opts.model, provider: opts.provider } : null), { thread: id });
+      const resolved = await M.resolveRoute(M.snapshot(id, opts.model ? { model: opts.model, provider: opts.provider, ...(opts.pickedFor ? { agent: opts.pickedFor } : {}) } : null), { thread: id });
       // The thread's saved route (wizard-ux issue 1973): no model or provider on the wire, the box runs its model lock.
       const route = resolved.savedRoute ? {} : resolved;
       const s = this.session(id);

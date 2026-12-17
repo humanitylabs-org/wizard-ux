@@ -263,7 +263,7 @@ window.WizCore.appParts.routing = function ({ $, APP, appAt, appByName, APPS, ap
       return sendChat(opts.snap.newChatWid, text, 'new voice chat', opts.audio || opts.snap.audio || null, { custodyId: opts.snap.custodyId, sid: '__new__', route: opts.snap.route, seal: false, files: opts.files || [], instructions: 'Explicit new voice chat. No foreground app or private thread context shared.' });
     }
     // Saved before it is sent: a dropped connection can delay this, never lose it.
-    const item = await OUTBOX.enqueue({ sealKey: opts.snap?.seal?.key, custodyId: opts.snap?.custodyId, kind: 'new', text, typed: opts.typed || '', ...(opts.snap?.route || {}), instructions: ctx, audio: opts.audio || opts.snap?.audio || null, source: opts.source || 'orb', files: opts.files || [], ...(opts.reply ? { reply: opts.reply } : {}), ...(opts.snap?.routed ? { dump: true, routed: opts.snap.routed } : opts.snap?.dumpAsked ? { dump: false } : {}) });
+    const item = await OUTBOX.enqueue({ sealKey: opts.snap?.seal?.key, custodyId: opts.snap?.custodyId, kind: 'new', text, typed: opts.typed || '', ...(opts.snap?.route || {}), pickedFor: opts.snap?.route?.agent || '', instructions: ctx, audio: opts.audio || opts.snap?.audio || null, source: opts.source || 'orb', files: opts.files || [], ...(opts.reply ? { reply: opts.reply } : {}), ...(opts.snap?.routed ? { dump: true, routed: opts.snap.routed } : opts.snap?.dumpAsked ? { dump: false } : {}) });
     if (opts.snap?.appChat && item?.kind === 'new') window.WosAppChats?.tag(item.sessionId, opts.snap.appChat); // an app's chat (issue 2273)
     renderMoons(); refreshHome(); renderDots();
     return item;

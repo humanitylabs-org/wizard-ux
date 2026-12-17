@@ -1149,7 +1149,9 @@
       const M = window.WosModels, AG = window.WosAgents;
       const agent0 = o.kind === 'reply' ? (o.agent || window.WizLive?.agentOf?.(o.sessionId) || '') : String(o.agent || '');
       const agent = agent0 && AG?.isOther(agent0) ? agent0 : '';
-      let snapshot = o.model ? { model: o.model, provider: o.provider || '' } : null, routeError;
+      // pickedFor: the agent the model was picked for (its picker, the Private group, a route resolved for it). Only then
+      // is the model that agent's choice; a main-agent route riding along still gets the agent's default (issue 3060).
+      let snapshot = o.model ? { model: o.model, provider: o.provider || '', ...(o.pickedFor ? { agent: String(o.pickedFor) } : {}) } : null, routeError;
       try { if (!snapshot && o.nativeId) throw new Error('Saved recording model route unavailable · original kept'); snapshot = M?.snapshot(o.kind === 'reply' ? o.sessionId : '', snapshot, agent) || snapshot; }
       catch (e) { routeError = e; }
       await load();

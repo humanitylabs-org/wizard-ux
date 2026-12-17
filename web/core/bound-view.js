@@ -86,7 +86,7 @@
  }
  function feedback(outbox, take, text, audio, files = []) {
    if (!take?.thread || take.thread === '__new__' || !take.route) return false;
-   return outbox.enqueue({ kind: 'reply', sessionId: take.thread, text, audio, files, ...take.route, custodyId: take.custodyId, source: 'view-feedback', instructions: take.context || `Feedback on ${take.url || 'the bound page'}.` });
+   return outbox.enqueue({ kind: 'reply', sessionId: take.thread, text, audio, files, ...take.route, pickedFor: take.route.agent || '', custodyId: take.custodyId, source: 'view-feedback', instructions: take.context || `Feedback on ${take.url || 'the bound page'}.` });
  }
  /* The card itself (wizard-ux issue 2131; moved inside the reply by wizard-ux issue 3036, James approved, on for
   * everyone): one at a time, inside the latest reply (.msg.a) after its text and above its time/Copy/Share row, one
