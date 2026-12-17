@@ -1,0 +1,17 @@
+{
+  "id": "wizard/chat-tab",
+  "name": "Chat beside Inbox and Sent",
+  "version": "1.0.0",
+  "author": "wizard",
+  "reason": "preference",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-ux#3087"
+  ],
+  "filed_by": "James",
+  "description": "Off (the default), AI Chats switches between Inbox and Sent, and today's Daily thread is pinned first in Inbox. On, a third view, Chat, opens your agent's one ongoing chat (its Daily thread) for quick, throwaway asks: one tap from the list, the newest message in view, and scrolling up runs on into the days before. The Daily thread then lives only there: it is no longer a row in Inbox or Sent and never adds to Inbox's count."
+}

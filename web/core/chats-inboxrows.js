@@ -307,9 +307,11 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
   const ibRecWaits = r => ibRecPlace(r) === 'inbox';
   // The box's waiting background tasks for this list's agent whose thread is not a row already (`place` 'sent': the
   // ones a vote moved to Sent instead).
+  // The Chat view (humanitylabs-org/wizard-ux#3087, core/chats-sent.js): while its switch is on, null when off.
+  const ibChat = () => { try { const c = window.WizCore?.chatTab; return c?.on?.() ? c : null; } catch (_) { return null; } };
   function ibRecs(w, rows, place = 'inbox') {
-    const listed = new Set((rows || []).filter(s => !s.hidden).map(s => s.id));
-    return (LIVE.agentInbox?.needs?.(winAgent(w) || 'hermes') || []).filter(r => !listed.has(r.thread) && ibRecPlace(r) === place);
+    const listed = new Set((rows || []).filter(s => !s.hidden).map(s => s.id)), chat = ibChat();
+    return (LIVE.agentInbox?.needs?.(winAgent(w) || 'hermes') || []).filter(r => !listed.has(r.thread) && !(chat && chat.hides(r.thread)) && ibRecPlace(r) === place);
   }
   /* A task row whose thread was just archived or snoozed (from inside it, another device, the agent) leaves every drawn
    * Inbox at once, as the row's own Archive does. The row tapped to open the thread may still hold focus in a list that
@@ -637,6 +639,7 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
     return ids.size;
   }
   function inboxRowsBody(w, rows, nt, drafts = 0, { noArchive = false } = {}) {
+    const chat = ibChat(); if (chat) rows = (rows || []).filter(s => !chat.hides(s)); // (the Chat view holds the Daily threads)
     const L = ibModel(), c = ch(w.id), order = L.activitySortOf(chatVars.readyOrder), fx = ibFacts();
     ibDrawn = new Set();
     // The open chat stays put (core/chats-ready.js chatStay): in Inbox, at the place it had when he opened it.

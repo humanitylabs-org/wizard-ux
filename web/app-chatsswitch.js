@@ -31,6 +31,7 @@ const CS_SVG = {
   inbox: '<path d="M4 13h4l2 3h4l2-3h4M5 13l2-8h10l2 8v6H5z"/>',
   sent: '<path d="M4 12 20 4l-6 16-3-7z"/><path d="m11 13 9-9"/>',
   archived: '<path d="M4 5h16v4H4zM6 9v10h12V9M10 13h4"/>',
+  chat: '<path d="M4 5h16v11H8l-4 4z"/>', // the Chat view (humanitylabs-org/wizard-ux#3087, switch wizard/chat-tab)
 };
 /* The phone's Chats menu (wizard-ux issue 2232, one menu on the bar): the views in the Apps menu's panel (its rows,
  * header lines and look, core/phone-sections.css .ap-*): Folders and Agents on top (thumb() below), then Inbox ·

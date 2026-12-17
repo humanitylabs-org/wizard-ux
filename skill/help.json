@@ -409,6 +409,10 @@
       "help": "At its bottom.",
       "where": "Settings › Try new features › Working chats in Inbox"
     },
+    "wizard/chat-tab": {
+      "help": "Daily as one chat.",
+      "where": "Settings › Try new features › Chat beside Inbox and Sent"
+    },
     "wizard/answers-in-inbox": {
       "help": "Once, with the verdict.",
       "where": "Settings › Try new features › Answers to your questions in Inbox"

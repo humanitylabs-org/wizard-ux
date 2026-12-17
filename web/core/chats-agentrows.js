@@ -21,7 +21,7 @@ window.WizCore.chatsParts.agentrows = function ({ agentName, AGS, ch, CH, chanEl
       const w = W[wid]; if (!w || !dailyOn(w) || w.daily.id !== id || w.thread !== sid) continue;
       const ta = elOf(wid)?.querySelector?.('.ch-compose textarea'); if (ta) ch(wid).draft = ta.value;
       saveDraft(wid);
-      chatVars.dailyNext = { sid: head, daily: { id, agent: w.daily.agent }, at: Date.now(), from: draftKey(w) };
+      chatVars.dailyNext = { sid: head, daily: { id, agent: w.daily.agent, ...(w.daily.chat ? { chat: true } : {}) }, at: Date.now(), from: draftKey(w) };
       openChat(wid, head);
     }
   }
@@ -33,7 +33,7 @@ window.WizCore.chatsParts.agentrows = function ({ agentName, AGS, ch, CH, chanEl
       // A Chats list window (the AI apps sidebar's id::side) sets its base window's thread: that window takes the view.
       const lw = /::(list|side)$/.test(String(w.id)) && W[String(w.id).replace(/::(list|side)$/, '')];
       if (lw && lw !== w && lw.thread === sid) w = lw;
-      chatVars.dailyNext = null; w.daily = { id: n.daily.id, agent: n.daily.agent, sid };
+      chatVars.dailyNext = null; w.daily = { id: n.daily.id, agent: n.daily.agent, sid, ...(n.daily.chat ? { chat: true } : {}) };
       const last = dailyLast(n.daily.id), from = n.from || (last && last !== sid ? 'direct:' + last : '');
       const to = sid === '__new__' ? '' : 'direct:' + sid;
       if (from && to && from !== to) {
