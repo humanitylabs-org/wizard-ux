@@ -65,8 +65,8 @@ public final class WizardReach {
             con.setInstanceFollowRedirects(false);
             con.setConnectTimeout(PinInstantPolicy.HEALTH_TIMEOUT_MS); con.setReadTimeout(PinInstantPolicy.HEALTH_TIMEOUT_MS);
             con.setUseCaches(false);
-            int code = con.getResponseCode();
-            return code >= 200 && code < 300;
+            // Any answer below 500 is a Wizard that is up (an owner edge may answer an unsigned check with 302/401/403).
+            return ReachPolicy.boxAnswers(con.getResponseCode());
         } catch (java.io.IOException | RuntimeException none) { return false; }
         finally { if (con != null) con.disconnect(); }
     }

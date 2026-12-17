@@ -169,7 +169,9 @@ window.WizCore.liveParts.work = function ({ J, req }) {
         if (item.ok) e.ok = Math.max(cur.ok || 0, item.at); else e.fail = Math.max(cur.fail || 0, item.at);
         const after = [cur.down, item.ok ? 0 : item.at, e.fail].filter(t => t > (e.ok || 0));
         if (after.length) e.down = Math.min(...after); else delete e.down;
-        all[item.origin] = e; next.wizardReach = all;
+        all[item.origin] = e;
+        // At most 200, the oldest checks go, as the Agent Service keeps them.
+        next.wizardReach = Object.fromEntries(Object.entries(all).sort((x, y) => Math.max(y[1].ok || 0, y[1].fail || 0) - Math.max(x[1].ok || 0, x[1].fail || 0)).slice(0, 200));
       }
       // The phone Apps panel's lists (wizard-ux#2047): add / remove one app id. Favorites also move one: it goes before the
       // first of `items` (the apps that followed it on that device) still listed, else right after the first of `after`
