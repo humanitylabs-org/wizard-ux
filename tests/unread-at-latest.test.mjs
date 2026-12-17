@@ -23,7 +23,8 @@ function harness({ shell = 'desktop', on = true, unread = true } = {}) {
   const ctx = { console, Date, setTimeout: () => 1, clearTimeout() {}, addEventListener() {},
     document: { addEventListener() {}, documentElement: { dataset: { shell, tweaks: on ? 'miguel/send-and-go wizard/unread-at-latest' : 'miguel/send-and-go' } } },
     localStorage: { getItem: k => storage[k], setItem: (k, v) => { storage[k] = v; } }, WizCore: { esc: String }, WosModels: {},
-    WizLive: { session: id => ({ id, status: 'completed' }), isNew: () => live.unread, agentOf: () => '' } };
+    // A routed agent's own row (s.routed) can share its id with the main thread: its unread state is its own (live.routed).
+    WizLive: { session: id => ({ id, status: 'completed' }), isNew: s => s?.routed ? live.routed : live.unread, agentOf: () => '' } };
   ctx.window = ctx; vm.createContext(ctx); vm.runInContext(source, ctx);
   const api = ctx.WosChatPower({ ch: () => state, owner: id => id, CH: { win: state }, H: { win: () => w }, threadOnScreen: () => true, scrollBox: () => nb, isWorking: () => false });
   const turnsOf = (n, at) => Array.from({ length: n }, (_, i) => ({ u: { text: 'q' + i }, a: { text: 'a' + i, at: at + i } }));
@@ -31,13 +32,13 @@ function harness({ shell = 'desktop', on = true, unread = true } = {}) {
   return { api, nb, w, live, turnsOf, paint, top: () => top, setTop: n => { top = n; }, scrollBy: n => { hooks.get('wheel')?.(); top = n; } };
 }
 // He read the thread half way (1700), left it, and opens it again: unread (a new reply landed) or read.
-function reopen(opts, back = false) {
+function reopen(opts, back = false, row = undefined) {
   const h = harness(opts), A = h.turnsOf(5, 1000);
   h.live.unread = false; h.api.opened('win', 'thread-a'); h.paint(A);
   h.scrollBy(1700); h.api.capture(h.nb);
   assert.equal(h.api.RP.read('thread-a').scrollTop, 1700);
   h.w.thread = 'thread-b'; h.api.opened('win', 'thread-b'); h.setTop(0); h.paint(h.turnsOf(1, 9000));
-  h.live.unread = opts.unread !== false; h.w.thread = 'thread-a'; h.api.opened('win', 'thread-a', back);
+  h.live.unread = opts.unread !== false; h.w.thread = 'thread-a'; h.api.opened('win', 'thread-a', back, row && row(h));
   h.setTop(0); h.paint(h.turnsOf(6, 1000));
   return h;
 }
@@ -45,9 +46,20 @@ test('on, desktop: an unread chat opens at its bottom, not at the place he left'
   const h = reopen({});
   assert.equal(h.top(), 3200, 'the end of the thread (scrollHeight - clientHeight)');
   assert.equal(h.api.RP.read('thread-a').atBottom, true, 'the opening place is the bottom');
-  assert.equal(h.api.keptPlace('win'), '', 'no kept place, so nothing holds him off the newest reply');
 });
 test('off: the unread chat opens at his place (issue 1882 unchanged)', () => assert.equal(reopen({ on: false }).top(), 1700));
 test('on, phone: the unread chat opens at his place (phone unchanged)', () => assert.equal(reopen({ shell: 'phone' }).top(), 1700));
 test('on, desktop: a read chat keeps its reading place', () => assert.equal(reopen({ unread: false }).top(), 1700));
 test('on, desktop: Back into an unread thread keeps its reading place', () => assert.equal(reopen({}, true).top(), 1700));
+test('on, desktop: the Needs you landing leaves the latest opening alone (keptPlace names the thread)', () => {
+  assert.equal(reopen({}).api.keptPlace('win'), 'thread-a');
+  assert.equal(reopen({ on: false }).api.keptPlace('win'), 'thread-a', 'off: the kept reading place, as before');
+});
+// The window's own row decides (chats.js passes chanSeenRow): a routed chat that shares its id with a main one.
+test('on, desktop: unread is read from the window row, not the id-only main row', () => {
+  const routed = unread => h => { h.live.routed = unread; return { id: 'thread-a', routed: true }; };
+  let h = reopen({ unread: false }, false, routed(true));
+  assert.equal(h.top(), 3200, 'the routed row is unread: opens at the bottom although the main row is read');
+  h = reopen({}, false, routed(false));
+  assert.equal(h.top(), 1700, 'the routed row is read: keeps its place although the main row is unread');
+});
