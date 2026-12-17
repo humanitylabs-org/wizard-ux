@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+import re
 import unittest
 
 import native_version_guard as guard
@@ -123,7 +124,9 @@ class NativeVersionGuardTests(unittest.TestCase):
         ios = guard.versions('ios', (root / guard.IOS_VERSION_FILE).read_text())
         self.assertRegex(android[0], r'^\d+$')
         self.assertRegex(android[1], r'^\d+\.\d+\.\d+$')
-        self.assertEqual(len(ios), 4)
+        self.assertEqual(len(ios), 8)   # App and NotificationService (issue 3063): Debug and Release, both numbers each
+        marketing = re.findall(r'MARKETING_VERSION = ([^;]*);', (root / guard.IOS_VERSION_FILE).read_text())
+        self.assertEqual(len(set(marketing)), 1, 'the extension ships with the app version (App Store rule): %s' % marketing)
         self.assertRegex(ios[0], r'^\d+\.\d+(\.\d+)?$')
 
 
