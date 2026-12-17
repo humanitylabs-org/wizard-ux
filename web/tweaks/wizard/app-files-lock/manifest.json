@@ -1,0 +1,17 @@
+{
+  "id": "wizard/app-files-lock",
+  "name": "Installed app files lock",
+  "version": "1.0.0",
+  "author": "wizard",
+  "reason": "experimental",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "settings",
+  "issues": [
+    "humanitylabs-org/wizard-os#799"
+  ],
+  "filed_by": "Miguel",
+  "description": "Settings › Privacy shows Installed app files: Locked when this Wizard's agent runs in its own container and can only read your apps' files and skills, or Not locked (with why) when Hermes runs directly on this computer as you."
+}
