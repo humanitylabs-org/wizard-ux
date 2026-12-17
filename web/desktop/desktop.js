@@ -281,7 +281,7 @@
   }
   function mountWin(w, host) {
     const el = document.createElement('section');
-    el.className = 'win'; el.dataset.win = w.id; el.tabIndex = -1; el.setAttribute('aria-label', winTitle(w));
+    el.className = 'win'; el.dataset.win = w.id; if (w.appId) el.dataset.winApp = w.appId; el.tabIndex = -1; el.setAttribute('aria-label', winTitle(w));
     el.innerHTML = winHtml(w);
     // A frame not yet wanted leaves the window before it is placed, so it never starts loading.
     const lazy = !['chats', 'pages', 'feature', 'settings'].includes(w.app) && w.appId !== 'troubleshooter' && !frameWanted(w) && el.querySelector('.wbody iframe');

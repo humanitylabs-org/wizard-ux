@@ -9,7 +9,7 @@
 import { CHATS } from '../apps/chrome.js';
 import { relMoves, vtMove } from './parts.js';
 import { twoSides } from './desktop-panes.js';
-import { navMask, ownMessages } from './desktop-home.js';
+import { navMask, ownMessages } from './parts.js';
 export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText, behindThread, closeAll, closeMenu, desks, el, FEED, flip, focusLeave, goApp, goHome, host, icon, metaOf, one, oneBar = one, oneBack, oneSplit, openAppMenu, orbBox, paneFrame, panelWindow, pTools, retileSoon, railWide = () => !oneBar(), root, setPins, shownDesks, top, vChats, vChatsN, vOne, vtList, vtTabs }) {
   let closeChat, here, hidePanel, markMedia, paintPhoneBar, paintTop, setWide; // late-bound: desktop.js declares these after the call, see bindLate
   // the tab in front: the panel's desk (or the app desk in front before its panel is placed)

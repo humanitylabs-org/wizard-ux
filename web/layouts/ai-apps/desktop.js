@@ -77,6 +77,7 @@ import { ACTS, svgIcon, initial, KINDS, EMPTY, sectionsOpen, gridSlot, STATES, s
 import { homeView } from './home.js';
 import { appmenuPart } from './desktop-appmenu.js';
 import { barkeepPart } from './desktop-barkeep.js';
+import { winIconsPart } from './desktop-winicons.js';
 import { closingPart } from './desktop-closing.js';
 import { columnPart } from './desktop-column.js';
 import { escPart } from './desktop-esc.js';
@@ -373,6 +374,7 @@ export default function desktop(api) {
   const headFit = headfitPart({ api, doc, el, icon, head, wsBtn, wsName, fuel, setBtn, scene });
   // the top row's chat title and app name keep their room from the stock bar's notices (wizard-ux issue 2614)
   const barKeep = barkeepPart({ api, doc, rows: [top, pTop, sTop, oneBack], root });
+  const winIcons = winIconsPart({ api, doc });   // (a window's own bar: the same icon as its Apps column row, wizard-ux issue 2962)
   const { applySizes, grip, retileSoon, setSize, SIZE_VARS, sizes, vw, bindLate: sizesLate } = sizesPart({ aadVars, api, COLS, el, FLIP_MS, host, paneWins, placePanes, RAIL, root, scene, SIDE, sideDefault: () => PILL_SIDE, sideMin: () => PILL_MIN, SIZE_LIMITS });
   panesLate({ vw });
 
@@ -758,7 +760,7 @@ export default function desktop(api) {
   return () => {
     offAppKeys?.();
     offFrameKeys?.();
-    headFit.off(); barKeep.off(); delete wsBtn.wizMenuMore;
+    headFit.off(); barKeep.off(); winIcons.off(); delete wsBtn.wizMenuMore;
     offPanes(); for (const v of paneVars) root.style.removeProperty(v);
     for (const k of ['aadPaneSide', 'aadDockEdge', 'aadPaneTiled', 'aadMode', 'aadAppSide']) delete root.dataset[k];
     swapMo?.disconnect();

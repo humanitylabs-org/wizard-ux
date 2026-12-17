@@ -89,13 +89,19 @@ const server = http.createServer((req, res) => {
       const got = await page.evaluate(id => {
         const m = t => { if (!t) return null; const g = t.querySelector('.sgi'), im = t.querySelector('img'); return { logo: im ? new URL(im.src).pathname : '', cls: g ? g.className : '', sg: g ? g.style.getPropertyValue('--sg') : '' }; };
         const pti = document.querySelector('.aad-ptop .aad-pti .aad-tile'), b = pti.getBoundingClientRect(), hit = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
-        return { seen: pti.contains(hit), row: m(document.querySelector(`.aad-vtab[data-app="${id}"] .aad-tile`)), bar: m(document.querySelector('.aad-ptop .aad-pti .aad-tile')), title: document.querySelector('.aad-ptop .aad-ptn').textContent };
+        const wic = document.querySelector(`.win[data-win-app="${id}"] > .wbar .sgt`), wg = wic?.querySelector('.sgi'), wl = wic?.querySelector('.sglogo');
+        // the window's own bar (desktop-resize.js .wbar, seen when a desk holds two windows): same glyph and mask, or the same logo
+        const win = wic ? { logo: wl ? new URL(wl.style.getPropertyValue('--logo').replace(/^url\(['"]?|['"]?\)$/g, ''), location.href).pathname : '', cls: wg ? wg.className : '', sg: wg ? wg.style.getPropertyValue('--sg') : '' } : null;
+        return { win, seen: pti.contains(hit), row: m(document.querySelector(`.aad-vtab[data-app="${id}"] .aad-tile`)), bar: m(document.querySelector('.aad-ptop .aad-pti .aad-tile')), title: document.querySelector('.aad-ptop .aad-ptn').textContent };
       }, id);
       const r = await page.locator('.aad-ptop').boundingBox(), v = await page.locator(`.aad-vtab[data-app="${id}"]`).boundingBox();
       await page.screenshot({ path: path.join(OUT, `${id}.png`), clip: { x: 0, y: 0, width: Math.min(640, r.x + r.width), height: Math.max(v.y + v.height, r.y + r.height) + 16 } });
       assert.ok(got.seen, `${id}: the bar's icon is in sight`);
       const same = JSON.stringify(got.row) === JSON.stringify(got.bar);
       report.cases.push({ id, ...got, same });
+      const winSame = !!got.win && got.win.logo === (got.row.logo || '') && got.win.cls === got.row.cls && got.win.sg === got.row.sg;
+      report.cases[report.cases.length - 1].winSame = winSame;
+      if (EXPECT === 'fixed') assert.ok(winSame, `${id}: the window bar ${JSON.stringify(got.win)} matches the row ${JSON.stringify(got.row)}`);
       if (EXPECT === 'fixed') assert.ok(same, `${id}: the bar ${JSON.stringify(got.bar)} matches the row ${JSON.stringify(got.row)}`);
     }
     if (EXPECT !== 'fixed') assert.equal(report.cases[0].same, false, 'broken baseline: Messages bar and row disagree');

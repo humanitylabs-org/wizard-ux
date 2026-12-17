@@ -8,16 +8,7 @@
  * same modules. The body below keeps desktop.js's indentation so `git log -L` and patches port over. */
 import { colourOf, glyphOf } from '../orb/shared.js';
 import { CHATS } from '../apps/chrome.js';
-/* The first-party Messages app wears the phone bar's Messages shape (core/phone-bar.js navMask, one source; wizard-ux
- * issue 2936) wherever the desktop draws its icon: the Apps column, the open app's top bar, its loading tile and its
- * install row are all appTile below, so none of them can disagree (wizard-ux issue 2962: the bar kept the old mark).
- * Its id, routing and Store ids stay messenger; another app called Messenger (another repo) is left as it is. */
-export const navMask = n => globalThis.WizCore?.phoneBar?.navMask?.(n) || '';
-export function ownMessages(api, id) {
-  if (id !== 'messenger') return false;
-  const repo = api.apps.list().find(a => a && a.id === id)?.repo || '';
-  return !repo || repo === 'humanitylabs-org/wizard-messenger';
-}
+import { appMask } from './parts.js';
 export function homePart({ aadVars, api, appName, cancelBtn, closeMenu, closeWs, desks, el, FEED, feedOn, field, findBtn, loading, newBtn, panes, rFind, rNew, rSet, scroll, setBtn, setSearch, unpeek }) {
   let closeAll, hidePanel, mainChats, NOTE, paintList, wantAppFocus; // late-bound: desktop.js declares these after the call, see bindLate
   api.listen(findBtn, 'click', () => setSearch(true)); api.listen(rFind, 'click', () => setSearch(true));
@@ -50,8 +41,9 @@ export function homePart({ aadVars, api, appName, cancelBtn, closeMenu, closeWs,
   /* ---------- an app's icon: its logo, else its sigil in its colour (the sheet's own tile) ---------- */
   const metaOf = id => api.apps.list().find(a => a.id === id) || { id, name: appName(id) || id };
   // (`mask`: a glyph drawn from a bar shape instead of the app's own, no logo over it: core/phone-bar.js navMask, wizard-ux
-  // issue 2936; the first-party Messages app gets its bar shape by default, see ownMessages above)
-  function appTile(id, cls = 'aad-tile', mask = ownMessages(api, id) ? navMask('slot') : '') {
+  // issue 2936; left out, the app's own desktop mask: the first-party Messages app's bar shape, parts.js appMask)
+  function appTile(id, cls = 'aad-tile', mask) {
+    if (mask === undefined) mask = appMask(api, id);
     const a = metaOf(id), t = el('span', cls, { 'aria-hidden': 'true' });
     t.style.setProperty('--c', colourOf(a));
     const g = el('i', `sgi sg-${glyphOf(a)}`, { 'aria-hidden': 'true' }); if (mask) g.style.setProperty('--sg', mask);
