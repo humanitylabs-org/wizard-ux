@@ -16,12 +16,23 @@ window.WizCore.appParts.voicefiles = function ({ $, CHATS, device, FIELDS, keepA
     reportVoice(s);
     keepAwake(s === 'listen' || s === 'paused' || s === 'command' || s === 'think');
     Orb.setMode({ idle: 'idle', listen: 'listen', command: 'command', paused: 'paused', think: 'think', done: 'done', agent: 'agent' }[s] || 'idle');
+    if (s === 'listen' || s === 'paused' || s === 'command') placeTimer();
     voiceEl.classList.toggle('on', s === 'listen' || s === 'paused' || s === 'command');
     voiceEl.classList.toggle('cmd', V.kind === 'command' && s !== 'idle' && s !== 'listen' && s !== 'paused' && s !== 'command');
     voiceEl.setAttribute('aria-hidden', String(s === 'idle'));
     if (s === 'idle') FIELDS.refresh(); else paintFieldOrb();
     paintVoiceDestination();
   }
+  // wizard-ux issue 3084: the timer sits 28.5 px below the orb's centre (styles.css), unless the screen ends sooner (a phone with
+  // no bottom inset): then it rises just enough to stay whole, 2 px above the screen's edge. Never below the pill's twin.
+  function placeTimer() {
+    const w = $('#orbWrap'), t = $('#timer'); if (!w || !t) return;
+    const r = w.getBoundingClientRect(), d = device.getBoundingClientRect();
+    if (!r.height || !d.height) return;
+    const room = d.bottom - (r.top + r.height / 2) - (t.offsetHeight || 18) - 2;
+    if (room < 28.5) w.style.setProperty('--orb-timer-y', Math.max(0, room) + 'px'); else w.style.removeProperty('--orb-timer-y');
+  }
+  addEventListener('resize', () => { if (V.state === 'listen' || V.state === 'paused' || V.state === 'command') placeTimer(); });
   // The Auto/Agent toggle is gone: the router always decides (commands run, the rest goes to Archimedes).
   V.route = 'auto';
   // Third arc button: attach a photo or file to this take. It rides along with what you say.
@@ -119,7 +130,7 @@ window.WizCore.appParts.voicefiles = function ({ $, CHATS, device, FIELDS, keepA
     tx.className = 'transcript brief ' + (cls || '');
     window.WizBrand.paint($('#txRouteIcon'), icon || '✦');
     $('#txRouteText').textContent = label || '';
-    tx.dataset.detail = detail || '';
+    tx.dataset.detail = detail || ''; delete tx.dataset.take; // a new label: no earlier take's receipt may repaint it (wizard-ux issue 3084)
     $('#txChips').innerHTML = '';
     voiceEl.classList.add('tx');
   }

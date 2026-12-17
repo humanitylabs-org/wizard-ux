@@ -916,6 +916,30 @@ html.wos-doc-scroll .device.orb-corner .wos-doc-thread .ch-compose { padding-rig
 .device:not(.orb-corner) .transcript.brief:not(.tip) .tx-route b { width: 12px; height: 12px; font-size: 8px; background: none !important; }
 /* While that label shows, the voice destination label (same spot) steps aside. */
 .device:has(.voice.tx .transcript.brief:not(.tip)) > #voiceDestination { visibility: hidden; }
+/* wizard-ux issue 3084: Sending… and Sent are text alone in that slot (no hat), and every label there shares one upper text
+ * baseline, its ink 1 px lower than the line box centre (the approved optical alignment); the rims never move. */
+.device:not(.orb-corner) .voice .transcript.brief.plain:not(.tip) { padding: 0 6px; }
+.device:not(.orb-corner) .transcript.brief.plain:not(.tip) .tx-route b { display: none; }
+.device:not(.orb-corner) .transcript.brief:not(.tip) #txRouteText { position: relative; top: 1px; }
+#device:not(.orb-corner) > #voiceDestination { padding-top: 1px; }
+/* Its words take the skin's ink like the Listening label: the fixed pale violet vanished on a light skin's white pill. */
+html:root:not([data-shell="desktop"]) .device:not(.orb-corner) .transcript.brief:not(.tip) .tx-route { color: var(--ink); }
+/* The recording timer is that pill's twin under the orb: same fill, skin-aware outline, radius and height, centred, its
+ * top edge as far below the orb's centre as the pill's bottom edge is above it (28.5 px), so both just graze the outer
+ * ring and neither covers the inner one. --orb-timer-y (app-voicefiles.js) pulls it up only as far as a phone with no
+ * bottom inset needs to keep it whole on screen. Digits sit 1.5 px and the dot 1 px below the plain capsule's centre so
+ * the dot reads level with the digits: its centre sits half a cap height above the baseline, whatever font the skin uses. */
+html:root:not([data-shell="desktop"]) #device:not(.orb-corner) #dock #orbWrap .timer {
+  top: calc(50% + var(--orb-timer-y, 28.5px)); bottom: auto; height: 18px; min-width: 0; box-sizing: border-box; padding: 1.5px 6px 0;
+  border: 1px solid var(--line-2); border-radius: 9px; background: var(--bg); color: var(--ink); font-size: .625rem; line-height: 16px; }
+html:root:not([data-shell="desktop"]) #device:not(.orb-corner) #dock #orbWrap .timer::before { width: 4px; height: 4px; margin-right: 4px; vertical-align: 1.5px; vertical-align: calc(.5cap - 2px); }
+/* While recording, the four voice buttons beside the orb sit where James's skins put them (core/phone-nav.css) in every
+ * skin: in a light skin they clipped the Listening pill's ends. */
+html:root:not([data-shell="desktop"]) #device:not(.orb-corner) .voice.on .arc-left { transform: translate(-134px, 0) scale(1); }
+html:root:not([data-shell="desktop"]) #device:not(.orb-corner) .voice.on .arc-mid { transform: translate(-76px, 0) scale(1); }
+html:root:not([data-shell="desktop"]) #device:not(.orb-corner) .voice.on .arc-screen { transform: translate(76px, 0) scale(1); }
+html:root:not([data-shell="desktop"]) #device:not(.orb-corner) .voice.on .arc-right { transform: translate(134px, 0) scale(1); }
+html:root:not([data-shell="desktop"]) #device:not(.orb-corner) .voice .arc { bottom: calc(var(--safe-b) + var(--dock-h) - 28px); }
 
 /* Title-bar tools (WizardApp.titlebar.set): an app's own few controls ride its window bar so the app keeps the
  * screen. Neutral, token-only styling; every skin inherits it. */
