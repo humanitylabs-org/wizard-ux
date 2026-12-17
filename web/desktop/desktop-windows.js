@@ -75,6 +75,7 @@ window.WizCore.desktopParts.windows = function ({ agentApp, agentWin, appOf, C, 
   }
   function closeWin(id, internal = false) {
     if (!internal && !canLeave(id)) return;
+    globalThis.WosSkinHost?.closed?.('window');
     if (desktopVars.hud?.id === id) { hudClose(); return; }
     if (globalThis.WosSkinHost?.panelMode && panelHas(id)) { panelClose({ id }); return; }
     if (globalThis.WosSkinHost?.panelMode && panelDeskApp(desktopVars.W[id])) { panelDeskClose(id); save(); render(); return; } // an app's desk out of sight

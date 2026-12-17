@@ -11,6 +11,11 @@
   "desktop",
   "phone"
  ],
+ "theme": {
+  "bg": "#13261a",
+  "ink": "#eef6e4",
+  "accent": "#7cc35c"
+ },
  "permissions": [
   "chats.list",
   "chats.watch",

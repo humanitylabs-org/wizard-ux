@@ -11,8 +11,14 @@ window.WizCore = window.WizCore || {};
 window.WizCore.skinHostParts = window.WizCore.skinHostParts || {};
 window.WizCore.skinHostParts.host = function ({ backClaims, BOOT_GUESS_MS, bootGiveUp, booting, builtinDefs, builtins, chatArchiveOrders, chatListBesides, chatListOwners, chatsClaimed, claims, clock, commandUis, cssLinks, disabled, dispose, emit, emitBeside, emitRoute, emptyHomes, ensureCss, env, escapeSurfaces, EXPECT_KEY, expected, homeHtml, inboxThreads, interceptors, isDoc, keyGuides, keyHandlers, layers, LAYOUT_KEY, layoutOf, LAYOUTS, levels, load, loadLayout, loadTweaks, NOTE_ID, openRoutes, orbSwipeHolders, orbTaps, overlays, paintLayout, paintTweaks, panelHolders, preCss, release, REPLY_LENGTHS, replySummary, requested, safeTweakId, scriptProblem, setLayout, skinHostVars, startBoot, startBuiltin, taps, tweakCss, tweaks, unload }) {
 
+  // core/looks.js (wizard-ux issue 3095): who hears that the owner closed something (a Back or Esc step, a window's ×,
+  // Settings, a chat's ‹), so a Look that stepped aside comes back the moment what it opened is gone.
+  const closeWatchers = new Set();
   const host = {
     loadTweaks, emit,
+    /* app-back.js onBack, desktop-keys.js desktopBack, closeWin, closeSettings, chats.js chatsBack: the owner closed
+     * something (how: 'back' | 'window' | 'settings' | 'thread' | 'voice'). Listeners run once the shell has repainted. */
+    closed(how) { if (!closeWatchers.size) return; const h = String(how || ''); setTimeout(() => { for (const fn of [...closeWatchers]) try { fn(h); } catch (_) {} }, 0); },
     get tweakState() { return [...tweaks.keys()]; },
     /* live.js / chats.js: Snooze = lowest priority, bottom of the list (on for everyone, humanitylabs-org/wizard-ux#2665). */
     get snoozeOrder() { return 'last'; },
@@ -100,7 +106,7 @@ window.WizCore.skinHostParts.host = function ({ backClaims, BOOT_GUESS_MS, bootG
     orbTap() { for (const fn of [...taps]) { if (fn() === true) return true; } return false; },
     level(v) { if (levels.size) for (const fn of [...levels]) fn(v); },
     /* app.js: the orb's voice state changed. */
-    voice(state) { if (layers().length) emit('voice', Object.freeze({ ...(skinHostVars.shell?.voiceState ? skinHostVars.shell.voiceState() : { state }) })); },
+    voice(state) { if (state === 'idle') host.closed('voice'); if (layers().length) emit('voice', Object.freeze({ ...(skinHostVars.shell?.voiceState ? skinHostVars.shell.voiceState() : { state }) })); },
     scriptProblem,
     /* core/*.js: a gesture every skin wears. `when: 'touch'` skips desktop pointers. */
     builtin(name, setup, { when = 'touch', label = name, capabilities } = {}) { if (typeof setup !== 'function' || builtinDefs.has(name)) return false; builtinDefs.set(name, { setup, when, label, capabilities }); return startBuiltin(name) || !skinHostVars.shell; },
@@ -108,7 +114,8 @@ window.WizCore.skinHostParts.host = function ({ backClaims, BOOT_GUESS_MS, bootG
     /* core/experience.js: the shell is attached (no own-skin script runs: skins are look only, wizard-ux#1190). */
     get personalState() { return { ready: !!skinHostVars.shell }; },
     /* core/looks.js (wizard-ux issue 3044): the shell's own paths a Look may ask for and nothing else (open a thread,
-     * the app list, open an app, a new chat or an unsent draft, the orb's talk path, Settings). Null until attached. */
+     * the app list, open an app, a new chat or an unsent draft, the orb's talk path, Settings), and what is in front.
+     * Null until attached. */
     get looksShell() {
       const s = skinHostVars.shell; if (!s) return null;
       return Object.freeze({
@@ -119,15 +126,14 @@ window.WizCore.skinHostParts.host = function ({ backClaims, BOOT_GUESS_MS, bootG
         draft: (look, text) => typeof s.contextDraft === 'function' ? !!s.contextDraft('look:' + look.id, { title: look.name, message: '' }, '', text) : false,
         talk: () => (typeof s.command === 'function' ? s.command() : window.__wos?.startVoice?.('auto')),
         settings: page => s.openSettings?.(page),
-        // The Look's corner menu joins the shell's Back order like a package overlay (api.back.push): returns release.
-        back: close => {
-          if (typeof close !== 'function') return () => {};
-          const entry = { close: () => { off(); return close(); } };
-          overlays.push(entry);
-          const offEscape = s.escapeOverlay?.(entry.close);
-          const off = () => { offEscape?.(); const i = overlays.indexOf(entry); if (i >= 0) overlays.splice(i, 1); };
-          return off;
-        },
+        // What is in front, so a Look that stepped aside comes back once it is closed (wizard-ux issue 3095).
+        route: () => s.route?.() || {},
+        settingsOpen: () => !!s.settingsOpen?.(),
+        closeSettings: () => s.closeSettings?.(),
+        armBack: () => s.armBack?.(),
+        // The owner closed something in the shell (host.closed): returns a release.
+        onClosed: fn => { if (typeof fn !== 'function') return () => {}; closeWatchers.add(fn); return () => closeWatchers.delete(fn); },
+        voice: () => { try { return String(s.voiceState?.()?.state || ''); } catch (_) { return ''; } },
       });
     },
     /* app.js backStep / desktop.js escStep: close the newest package overlay. True when one closed. */

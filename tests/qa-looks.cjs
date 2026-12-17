@@ -1,14 +1,20 @@
 'use strict';
-// Looks (wizard-ux issue 3044, switch wizard/looks) in the real phone and desktop shells on a synthetic box. Every write
-// except thread-seen is answered and recorded, never sent anywhere. Checks, per window (phone 412x892, desktop 1440x900
-// and 900x800):
-//  off: Settings › Look is the skins page as before (no Looks section), no Look frame, no Look file or /wizard/v1/looks read.
-//  on:  the Looks grid sits first (Classic, Pasture, Office, the owner's Garden); picking Pasture mounts ONE
-//       <iframe sandbox="allow-scripts"> (no allow-same-origin) served with the Look CSP; it draws one sheep per chat,
-//       its chats.list rows carry no message text; apps.list (not in its permissions) is refused; tapping a sheep opens the
-//       real thread in the shell with the Look stepped aside and the door saying "‹ Pasture"; the door brings it back;
-//       the owner's Garden waits for Turn on and then runs; a Look that never says ready falls back to Classic with a
-//       notice after 5 s; ?look=classic loads Classic; the door's Back to Classic puts Classic back.
+// Looks (wizard-ux issues 3044 and 3095, switch wizard/looks) in the real phone and desktop shells on a synthetic box.
+// Every write except thread-seen is answered and recorded, never sent anywhere. Checks, per window (phone 390x844,
+// desktop 1440x900 classic and AI apps, narrow 900x800):
+//  off: Settings › Appearance is the skins page as before (no Looks section), no Look frame, no Look file or
+//       /wizard/v1/looks read.
+//  on:  the page is titled Look and holds only the Looks gallery (Classic, Pasture, Office, the owner's Garden); Text
+//       size and Classic's skins moved to Display. Picking Pasture closes Settings and mounts ONE <iframe sandbox="allow-scripts"> (no
+//       allow-same-origin) served with the Look CSP; the shell's Settings cog sits over it in exactly the place of the
+//       shell's own cog (no corner door); it draws one sheep per chat, its chats.list rows carry no message text;
+//       apps.list (not in its permissions) is refused; tapping a sheep puts exactly that thread on screen in the Look's
+//       colours, and closing it (phone Back / desktop Esc) brings the Look back; the cog opens Settings › Look and
+//       closing Settings brings the Look back; the Look stays after a reload; picking Classic in Settings › Look ends it.
+//       The owner's Garden waits for Turn on and then runs; a Look that never says ready falls back to Classic with a
+//       notice after 5 s; ?look=classic loads Classic. Every built-in Look draws and keeps the cog at every size.
+//       From a fresh load with the Look on, each way of closing a tapped chat (phone Back, Android Back, browser Back,
+//       the chat's ‹; desktop Esc, browser Back, the chat's ×) brings the Look back, three times each (QA_WAYS picks).
 // QA_WEB=<dir>/web serves another build, QA_OUT=<dir> keeps screenshots, QA_CASES=phone,desktop,narrow picks windows,
 // QA_ORIGIN=http://127.0.0.1:<port> takes the shell's own files (and their headers) from a running wizard-ux image.
 const assert = require('node:assert/strict');
@@ -40,8 +46,8 @@ const OWN = {
   broken: { files: { 'index.html': '<!doctype html><meta charset="utf-8"><p>Never ready</p>' },
     look: { look: 1, id: 'broken', name: 'Broken', author: 'test', api: 'wizard.look/1', entry: 'index.html', permissions: [], shells: ['desktop', 'phone'], hash: 'sha256-broken-1' } },
 };
-const VARIANTS = { phone: { w: 412, h: 892, phone: true }, desktop: { w: 1440, h: 900 }, narrow: { w: 900, h: 800 } };
-const cases = (process.env.QA_CASES || 'phone,desktop,narrow').split(',');
+const VARIANTS = { phone: { w: 390, h: 844, phone: true }, desktop: { w: 1440, h: 900 }, apps: { w: 1440, h: 900, view: 'ai-apps' }, narrow: { w: 900, h: 800 }, appsnarrow: { w: 900, h: 800, view: 'ai-apps', noCog: true } }; // AI apps below 1100 px: the phone's bar, no cog in Classic (the Look draws its own top right)
+const cases = (process.env.QA_CASES || 'phone,desktop,apps,narrow,appsnarrow').split(',');
 const type = f => f.endsWith('.js') ? 'text/javascript' : f.endsWith('.css') ? 'text/css' : f.endsWith('.html') ? 'text/html' : f.endsWith('.json') ? 'application/json' : f.endsWith('.png') ? 'image/png' : f.endsWith('.svg') ? 'image/svg+xml' : 'application/octet-stream';
 
 async function shell(browser, name, { on, look = null, consent = null, query = '' }) {
@@ -49,13 +55,13 @@ async function shell(browser, name, { on, look = null, consent = null, query = '
   const context = await browser.newContext({ viewport: { width: v.w, height: v.h }, isMobile: phone, hasTouch: phone, deviceScaleFactor: phone ? 2 : 1, serviceWorkers: 'block' });
   await context.routeWebSocket('**/*', w => w.close());
   const mix = on ? { 'wizard/looks': true } : {};
-  await context.addInitScript(({ phone, mix, look, consent }) => {
+  await context.addInitScript(({ phone, mix, look, consent, view }) => {
     if (window !== top || sessionStorage.getItem('qa.boot')) return; sessionStorage.setItem('qa.boot', '1');
-    for (const [k, v] of Object.entries({ 'wos.shell': phone ? 'phone' : 'desktop', 'wos.desktop-view.v1': 'classic', 'wos.channel.v1': 'latest', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done',
+    for (const [k, v] of Object.entries({ 'wos.shell': phone ? 'phone' : 'desktop', 'wos.desktop-view.v1': view, 'wos.channel.v1': 'latest', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done',
       'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix }) })) localStorage.setItem(k, v);
     if (look) localStorage.setItem('wos.look.v1', JSON.stringify({ id: look, at: 1, options: {} }));
     if (consent) localStorage.setItem('wos.look.consent.v1', JSON.stringify(consent));
-  }, { phone, mix, look, consent });
+  }, { phone, mix, look, consent, view: v.view || 'classic' });
   const log = { reads: [], writes: [], errors: [], frameErrors: [] };
   const prefs = { migrations: { 'launcher-seed-v1': true } };
   await context.route('**/*', async r => {
@@ -103,11 +109,38 @@ async function shell(browser, name, { on, look = null, consent = null, query = '
 }
 async function openLook(page) {
   await page.evaluate(() => (window.__wos?.openSettings || window.__wux?.openSettings)('appearance'));
-  await page.waitForFunction(() => [...document.querySelectorAll('[data-settings-feature="look"]')].some(n => n.getClientRects().length), null, { timeout: 15000 });
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-settings-feature="look"], [data-settings-feature="looks"]')].some(n => n.getClientRects().length), null, { timeout: 15000 });
   await nap(700);
 }
-const sectionIds = page => page.evaluate(() => { const box = [...document.querySelectorAll('.st-page, .st-inner')].find(n => n.querySelector('[data-settings-feature="look"]') && n.getClientRects().length) || document; return [...box.querySelectorAll('[data-settings-feature]')].filter(n => n.getClientRects().length).map(n => n.dataset.settingsFeature); });
+const sectionIds = page => page.evaluate(() => { const box = [...document.querySelectorAll('.st-page, .st-inner')].find(n => n.querySelector('[data-settings-feature="look"], [data-settings-feature="looks"]') && n.getClientRects().length) || document; return [...box.querySelectorAll('[data-settings-feature]')].filter(n => n.getClientRects().length).map(n => n.dataset.settingsFeature); });
 const shot = async (page, name) => { if (out) await page.screenshot({ path: path.join(out, name) }); };
+// The shell's own Settings button (under a Look, or in Classic) and the Look's cog, as rects.
+const shellCog = page => page.evaluate(() => { const b = [...document.querySelectorAll('button[aria-label^="Settings"], #settingsBtn')].find(x => !x.closest('.wos-look, .st-root, [hidden], [inert]') && x.getBoundingClientRect().width >= 12 && getComputedStyle(x).visibility !== 'hidden'); if (!b) return null; const r = b.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; });
+const lookCog = page => page.evaluate(() => { const c = document.querySelector('.wos-look-cog'); if (!c || c.hidden) return null; const r = c.getBoundingClientRect(); const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), onTop: top === c || c.contains(top), label: c.getAttribute('aria-label') }; });
+// Desktop ways to close the app a door opened: Esc, browser Back, the focused window's × (Classic) or the panel's hide (AI apps).
+const DESK_WAYS = ['esc', 'browser', 'x'];
+async function deskClose(page, way) {
+  if (way === 'esc') return page.keyboard.press('Escape');
+  if (way === 'browser') return page.goBack({ timeout: 3000 }).catch(() => {});
+  return page.evaluate(() => { const b = [...document.querySelectorAll('.win.focus .wbar [data-wact="close"], .aad-px')].find(x => x.getClientRects().length && !x.closest('[hidden]')); b?.click(); return !!b; });
+}
+const front = page => page.evaluate(() => { const sh = window.WosSkinHost.looksShell, el = document.querySelector('.wos-look'); return { look: el?.dataset.look || '', away: el?.dataset.away === 'true', settings: sh.settingsOpen(), route: sh.route() }; });
+// Close what is in front the way a person does: phone Back, desktop Esc (each press is one step back).
+async function closeFront(page) {
+  const back = t => page.waitForFunction(() => document.querySelector('.wos-look') && document.querySelector('.wos-look').dataset.away !== 'true', null, { timeout: t }).then(() => true, () => false);
+  for (let i = 0; i < 4; i++) {
+    if (await back(50)) return true;
+    // Phone: Back. Desktop: the Esc key, then the window's × when Esc has nothing left to step back.
+    if (await page.evaluate(() => !!window.__wos)) await page.evaluate(() => window.__wos.onBack());
+    else if (i < 2) await page.keyboard.press('Escape');
+    else {
+      const x = page.locator('button[aria-label^="Close"]:visible').first();
+      if (await x.count()) await x.click(); else await page.evaluate(() => window.__wux.closeCurrent());
+    }
+    if (await back(2000)) return true;
+  }
+  return back(2000);
+}
 
 (async () => {
   const browser = await chromium.launch({ headless: true }), report = [];
@@ -118,9 +151,14 @@ const shot = async (page, name) => { if (out) await page.screenshot({ path: path
       {
         const s = await shell(browser, name, { on: false, look: 'pasture' });
         await nap(800); await shot(s.page, `looks-${name}-off-home.png`);
+        r.offCog = await shellCog(s.page);
+        if (!VARIANTS[name].noCog) assert.ok(r.offCog, `${name} off: the shell has its Settings cog`);
         await openLook(s.page);
         r.offSections = await sectionIds(s.page);
         assert.ok(!r.offSections.includes('looks'), `${name} off: no Looks section ${r.offSections}`);
+        assert.ok(r.offSections.includes('look'), `${name} off: the skins are on the page as before ${r.offSections}`);
+        r.offTitle = await s.page.locator('.st-page-head h3:visible').innerText();
+        assert.equal(r.offTitle, 'Appearance');
         assert.equal(await s.page.locator('.wos-look').count(), 0, `${name} off: no Look frame even with a stored Pasture choice`);
         await nap(1500);
         r.offLookReads = s.log.reads.filter(x => /wizard-os-home\/looks\/|\/wizard\/v1\/looks/.test(x));
@@ -129,27 +167,39 @@ const shot = async (page, name) => { if (out) await page.screenshot({ path: path
         await shot(s.page, `looks-${name}-off-settings.png`);
         r.offErrors = s.log.errors; await s.context.close();
       }
-      // ---- switch on: the grid, Pasture, a thread, the door ----
+      // ---- switch on: the gallery, Pasture, the cog, a thread, Settings, a reload, Classic ----
       {
         const s = await shell(browser, name, { on: true });
         await openLook(s.page);
         await s.page.waitForFunction(() => document.querySelectorAll('[data-look-pick]').length >= 4, null, { timeout: 15000 });
         r.onSections = await sectionIds(s.page);
-        assert.equal(r.onSections[0], 'looks', `${name} on: Looks first ${r.onSections}`);
-        assert.ok(r.onSections.includes('look'), `${name} on: skins stay below`);
+        assert.deepEqual(r.onSections, ['looks'], `${name} on: the Look page is the gallery alone ${r.onSections}`);
+        r.onTitle = await s.page.locator('.st-page-head h3:visible').innerText();
+        assert.equal(r.onTitle, 'Look');
         r.cards = await s.page.evaluate(() => [...document.querySelectorAll('[data-look-pick]')].filter(n => n.getClientRects().length).map(n => n.dataset.lookPick));
         assert.deepEqual(r.cards, ['classic', 'pasture', 'office', 'garden', 'broken'], `${name} cards`);
         assert.equal(await s.page.locator('[data-look-pick="classic"][aria-pressed="true"]:visible').count(), 1);
         await shot(s.page, `looks-${name}-on-settings.png`);
-        // Pick Pasture.
+        // Text size is not a Look: it moved to Display, not deleted.
+        r.display = await s.page.evaluate(() => { (window.__wos?.openSettings || window.__wux?.openSettings)('display'); return new Promise(res => setTimeout(() => res([...document.querySelectorAll('[data-settings-feature]')].filter(n => n.getClientRects().length).map(n => n.dataset.settingsFeature)), 700)); });
+        assert.ok(r.display.includes('text-size'), `${name}: Text size is on Display ${r.display}`);
+        assert.ok(r.display.includes('look'), `${name}: Classic's skins and colours are on Display, not hidden ${r.display}`);
+        await openLook(s.page);
+        // Pick Pasture: Settings closes and the Look is what is on screen.
         await s.page.locator('[data-look-pick="pasture"]:visible').click();
         await s.page.waitForSelector('.wos-look iframe.wos-look-frame', { timeout: 5000 });
+        await s.page.waitForFunction(() => !window.WosSkinHost.looksShell.settingsOpen(), null, { timeout: 5000 });
         r.frame = await s.page.evaluate(() => { const f = document.querySelector('.wos-look-frame'); return { n: document.querySelectorAll('.wos-look-frame').length, sandbox: f.getAttribute('sandbox'), src: f.getAttribute('src'), rect: f.getBoundingClientRect().toJSON(), vw: innerWidth, vh: innerHeight }; });
         assert.equal(r.frame.n, 1); assert.equal(r.frame.sandbox, 'allow-scripts', 'sandbox is exactly allow-scripts (no allow-same-origin)');
         assert.ok(r.frame.rect.width >= r.frame.vw - 1 && r.frame.rect.height >= r.frame.vh - 1, `${name}: the Look fills the window ${JSON.stringify(r.frame)}`);
-        const res = await s.page.request.get(origin + new URL(r.frame.src, origin).pathname).catch(() => null);
         const fr = s.page.frameLocator('.wos-look-frame');
         await fr.locator('.sheep').first().waitFor({ timeout: 6000 });
+        await nap(600);
+        // The cog: the shell's own, in exactly its place, on top; no corner door.
+        assert.equal(await s.page.locator('.wos-look-door, .wos-look-menu').count(), 0, `${name}: no corner door`);
+        r.cog = await lookCog(s.page);
+        assert.ok(r.cog && r.cog.onTop && r.cog.label === 'Settings', `${name}: the cog is over the Look ${JSON.stringify(r.cog)}`);
+        if (r.offCog) for (const k of ['x', 'y', 'w', 'h']) assert.ok(Math.abs(r.cog[k] - r.offCog[k]) <= 1, `${name}: the cog is where the shell keeps it (${k}) ${JSON.stringify([r.cog, r.offCog])}`);
         r.sheep = await fr.locator('.sheep').count();
         assert.equal(r.sheep, ROWS.length, `${name}: one sheep per chat`);
         r.states = await fr.locator('.sheep').evaluateAll(n => n.map(x => x.dataset.status).sort());
@@ -172,33 +222,157 @@ const shot = async (page, name) => { if (out) await page.screenshot({ path: path
         r.tapTargets = await inside.evaluate(() => [...document.querySelectorAll('.sheep')].map(el => { const b = el.querySelector('svg').getBoundingClientRect(); return document.elementFromPoint(b.left + b.width / 2, b.top + b.height * 0.6)?.closest('.sheep') === el; }));
         assert.ok(r.tapTargets.every(Boolean), `${name}: each sheep can be tapped ${JSON.stringify(r.tapTargets)}`);
         assert.equal(r.inside.origin, 'null'); assert.equal(r.inside.storage, 'blocked'); assert.equal(r.inside.parentDom, 'blocked'); assert.equal(r.inside.net, 'blocked');
-        await nap(5500);
+        await nap(5000);
         assert.equal(await s.page.locator('.wos-look-frame').count(), 1, `${name}: a ready Look stays past 5 s`);
         await shot(s.page, `looks-${name}-pasture.png`);
-        // Tap the sheep that needs you: the shell opens the real thread over the Look.
+        // Tap the sheep that needs you: exactly that thread is in front, in the Look's colours, Settings is not open.
         await fr.locator('.sheep[data-id="qa-n1"]').dispatchEvent('click'); // it hops: a person taps it mid-air
         await s.page.waitForFunction(() => document.querySelector('.wos-look')?.dataset.away === 'true', null, { timeout: 4000 });
-        r.door = await s.page.locator('.wos-look-door').innerText();
-        assert.match(r.door, /Pasture/);
-        r.thread = await s.page.waitForFunction(() => [...document.querySelectorAll('.win, .dw, [data-win]')].some(w => w.getClientRects().length && /Pick a launch date/.test(w.textContent || '')), null, { timeout: 8000 }).then(() => true, () => false);
-        assert.ok(r.thread, `${name}: the real thread is on screen`);
+        r.thread = await s.page.waitForFunction(() => window.WosSkinHost.looksShell.route().thread === 'qa-n1' && [...document.querySelectorAll('.ch-head, .ch-thread')].some(w => w.getClientRects().length && /Pick a launch date/.test(w.textContent || '')), null, { timeout: 8000 }).then(() => true, () => false);
+        assert.ok(r.thread, `${name}: the tapped thread is the one on screen`);
+        r.afterSheep = await front(s.page);
+        assert.equal(r.afterSheep.settings, false, `${name}: no Settings left open with the thread`);
+        r.themeBg = await s.page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
+        assert.equal(r.themeBg, '#13261a', `${name}: the thread wears Pasture's colours`);
         await shot(s.page, `looks-${name}-thread-over.png`);
-        await s.page.locator('.wos-look-door').click();
-        await s.page.waitForFunction(() => document.querySelector('.wos-look') && !document.querySelector('.wos-look').dataset.away, null, { timeout: 3000 });
-        // Door menu: Back (the shell's shared overlay order, what phone Back and desktop Esc run) closes it first.
-        await s.page.locator('.wos-look-door').click();
-        await s.page.waitForSelector('.wos-look-menu', { timeout: 3000 });
-        r.backClosedMenu = await s.page.evaluate(() => window.WosSkinHost.back() && !document.querySelector('.wos-look-menu') && !!document.querySelector('.wos-look-frame'));
-        assert.ok(r.backClosedMenu, `${name}: Back closes the Look menu and keeps the Look`);
-        // Door menu: Back to Classic.
-        await s.page.locator('.wos-look-door').click();
-        await s.page.locator('[data-look-menu="classic"]').click();
+        r.threadClosed = await closeFront(s.page);
+        assert.ok(r.threadClosed, `${name}: closing the thread brings Pasture back ${JSON.stringify(await front(s.page))}`);
+        assert.ok(await lookCog(s.page), `${name}: the cog is back over the Look`);
+        // The cog opens real Settings on Look; closing Settings brings the Look back.
+        await s.page.locator('.wos-look-cog').click();
+        await s.page.waitForFunction(() => window.WosSkinHost.looksShell.settingsOpen() && [...document.querySelectorAll('.st-page-head h3')].some(h => h.getClientRects().length && h.textContent === 'Look'), null, { timeout: 5000 });
+        r.cogSettings = await sectionIds(s.page);
+        await shot(s.page, `looks-${name}-cog-settings.png`);
+        r.settingsClosed = await closeFront(s.page);
+        assert.ok(r.settingsClosed, `${name}: closing Settings brings Pasture back ${JSON.stringify(await front(s.page))}`);
+        // A reload keeps the Look.
+        await s.page.reload();
+        await s.page.waitForFunction(() => window.WosSettings && window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy, null, { timeout: 30000 });
+        await s.page.addStyleTag({ content: '#wosWelcome{display:none!important}' });
+        await s.page.waitForSelector('.wos-look iframe.wos-look-frame', { timeout: 15000 });
+        await fr.locator('.sheep').first().waitFor({ timeout: 8000 });
+        r.afterReload = (await front(s.page)).look;
+        assert.equal(r.afterReload, 'pasture', `${name}: the Look stays after a reload`);
+        // Classic first in Settings › Look ends it.
+        await s.page.locator('.wos-look-cog').click();
+        await s.page.waitForSelector('[data-look-pick="classic"]:visible', { timeout: 8000 });
+        await s.page.locator('[data-look-pick="classic"]:visible').click();
         await s.page.waitForFunction(() => !document.querySelector('.wos-look'), null, { timeout: 3000 });
         r.choiceAfterExit = await s.page.evaluate(() => WosLooks.chosen.id);
         assert.equal(r.choiceAfterExit, 'classic');
+        r.classicBg = await s.page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
+        assert.notEqual(r.classicBg, '#13261a', `${name}: Classic wears the skin's colours again`);
         r.syncWrites = s.log.writes.filter(w => w.includes('wizard-look/look.json')).length;
         assert.ok(r.syncWrites >= 1, `${name}: the pick syncs through look.json`);
         r.onErrors = s.log.errors; await s.context.close();
+      }
+      // ---- phone, fresh load with the Look already on: a real tap on a sheep, then the browser's Back stays in Wizard ----
+      if (VARIANTS[name].phone) {
+        const s = await shell(browser, name, { on: true, look: 'pasture' });
+        const fr = s.page.frameLocator('.wos-look-frame');
+        await fr.locator('.sheep').first().waitFor({ timeout: 8000 }); await nap(1200);
+        await fr.locator('.sheep[data-id="qa-r1"] svg').tap({ force: true });
+        await s.page.waitForFunction(() => window.WosSkinHost.looksShell.route().thread === 'qa-r1', null, { timeout: 5000 });
+        await nap(600);
+        const at = s.page.url();
+        await s.page.goBack().catch(() => null); await nap(1500);
+        r.browserBack = { url: s.page.url() === at, look: await s.page.evaluate(() => document.querySelector('.wos-look')?.dataset.away !== 'true').catch(() => false) };
+        assert.deepEqual(r.browserBack, { url: true, look: true }, `${name}: browser Back from a chat a Look opened returns to the Look`);
+        await s.context.close();
+      }
+      // ---- fresh load with the Look on: every way a person closes a chat it opened brings the Look back, every time
+      // (phone: Back, Android Back, browser Back, the chat's ‹; desktop and AI apps: Esc, browser Back, the chat's ×) ----
+      {
+        const s = await shell(browser, name, { on: true, look: 'pasture' });
+        const fr = s.page.frameLocator('.wos-look-frame');
+        await fr.locator('.sheep').first().waitFor({ timeout: 8000 }); await nap(1200);
+        // The synthetic box has no AI signed in, so the first-run Welcome comes back once live data loads (hidden here):
+        // close it, or it takes the first Back/Esc as Classic's would.
+        await s.page.evaluate(() => { if (window.WosWelcome?.active) window.WosWelcome.close(); });
+        assert.equal(await s.page.evaluate(() => !!window.WosWelcome?.active), false, `${name}: no Welcome left to take a Back`);
+        const ways = VARIANTS[name].phone ? ['back', 'native', 'browser', 'x'] : ['escape', 'browser', 'x'];
+        const ids = ['qa-r1', 'qa-r2', 'qa-r3'];
+        r.closeWays = {};
+        for (const way of (process.env.QA_WAYS ? process.env.QA_WAYS.split(',') : ways)) {
+          const got = [];
+          for (const id of ids) {
+            await fr.locator(`.sheep[data-id="${id}"]`).dispatchEvent('click');
+            const open = await s.page.waitForFunction(i => window.WosSkinHost.looksShell.route().thread === i && document.querySelector('.wos-look')?.dataset.away === 'true', id, { timeout: 5000 }).then(() => true, () => false);
+            await nap(500);
+            const act = await s.page.evaluate(() => { const a = document.activeElement; return a ? a.tagName + '.' + String(a.className || '').slice(0, 40) : ''; });
+            if (way === 'back') await s.page.evaluate(() => window.__wos.onBack());
+            else if (way === 'native') await s.page.evaluate(() => window.__wosNativeBack());
+            else if (way === 'escape') await s.page.keyboard.press('Escape');
+            else if (way === 'browser') await s.page.goBack().catch(() => null);
+            else {
+              const x = s.page.locator('button[aria-label="Close the chat (Esc)"]:visible, .ch-back:visible, button[aria-label^="Back"]:visible, button[aria-label^="Close"]:visible').first();
+              await x.click();
+            }
+            const back = await s.page.waitForFunction(() => document.querySelector('.wos-look') && document.querySelector('.wos-look').dataset.away !== 'true', null, { timeout: 2500 }).then(() => true, () => false);
+            const inWizard = /looks\.test/.test(s.page.url());
+            const wlog = await s.page.evaluate(() => (window.__wuxLog || window.__backLog || []).slice(-2).join(' ')).catch(() => '');
+            got.push(open && back && inWizard ? 'ok' : `fail(act=${act},log=${wlog},open=${open},back=${back},wizard=${inWizard},${JSON.stringify((await front(s.page).catch(() => ({}))).route || {})})`);
+            if (!inWizard) break;
+            if (!back) { await shot(s.page, `looks-${name}-fail-${way}.png`); await s.page.evaluate(() => { const sh = window.WosSkinHost.looksShell; if (document.querySelector('.wos-look')?.dataset.away === 'true') window.__wux?.closeCurrent?.(); }); await nap(1500); }
+          }
+          r.closeWays[way] = got;
+        }
+        assert.ok(Object.values(r.closeWays).every(g => g.every(x => x === 'ok')), `${name}: every close way returns to the Look ${JSON.stringify(r.closeWays)}`);
+        r.closeWaysErrors = s.log.errors; await s.context.close();
+      }
+      // ---- every built-in Look draws at this size, keeps the cog, and opens what it is asked to ----
+      for (const id of ['pasture', 'office']) {
+        const s = await shell(browser, name, { on: true, look: id });
+        await s.page.waitForSelector('.wos-look iframe.wos-look-frame', { timeout: 15000 });
+        const fr = s.page.frameLocator('.wos-look-frame');
+        await fr.locator(id === 'pasture' ? '.sheep' : '.desk').first().waitFor({ timeout: 8000 });
+        await nap(900);
+        const cog = await lookCog(s.page);
+        assert.ok(cog && cog.onTop, `${name} ${id}: the cog is over the Look`);
+        r[id + 'Fits'] = await s.page.frameLocator('.wos-look-frame').locator('body').evaluate(b => ({ w: innerWidth, h: innerHeight, sw: document.documentElement.scrollWidth }));
+        assert.ok(r[id + 'Fits'].sw <= r[id + 'Fits'].w + 1, `${name} ${id}: no sideways scroll ${JSON.stringify(r[id + 'Fits'])}`);
+        await shot(s.page, `looks-${name}-${id}.png`);
+        if (id === 'office') {
+          r.desks = await fr.locator('.desk').count();
+          assert.equal(r.desks, ROWS.length);
+          await fr.locator('.door').first().waitFor({ timeout: 5000 });
+          r.doorIcons = await fr.locator('.door img').evaluateAll(n => n.map(i => ({ src: (i.getAttribute('src') || '').slice(0, 30), ok: i.complete && i.naturalWidth > 0 })));
+          assert.ok(r.doorIcons.some(i => i.ok) && r.doorIcons.every(i => !i.src || i.ok), `${name}: app doors show real icon images (never markup) ${JSON.stringify(r.doorIcons)}`);
+          // An app door opens that app; closing it brings the Office back.
+          const door = fr.locator('.door:not([data-app="wizard"])').first(), app = await door.getAttribute('data-app');
+          await door.dispatchEvent('click');
+          r.appOpen = await s.page.waitForFunction(a => { const x = window.WosSkinHost.looksShell.route(); return (x.app === a || x.panelApp === a) && document.querySelector('.wos-look')?.dataset.away === 'true'; }, app, { timeout: 6000 }).then(() => true, () => false);
+          await nap(3500); // still in front after the Look's grace time
+          r.appStays = await s.page.evaluate(a => { const x = window.WosSkinHost.looksShell.route(); return (x.app === a || x.panelApp === a) && document.querySelector('.wos-look')?.dataset.away === 'true'; }, app);
+          assert.ok(r.appStays, `${name}: the app (${app}) stays in front until it is closed`);
+          assert.ok(r.appOpen, `${name}: the tapped app (${app}) is in front`);
+          r.appBg = await s.page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
+          assert.equal(r.appBg, '#241a12', `${name}: the app wears Office's colours`);
+          await shot(s.page, `looks-${name}-office-app.png`);
+          r.appClosed = await closeFront(s.page);
+          assert.ok(r.appClosed, `${name}: closing the app brings the Office back ${JSON.stringify(await front(s.page))}`);
+          // Phone: every app door, closed with Android Back and with the Home tab, lands on the Office (never bare Home).
+          // Desktop: Esc, browser Back and the window's own × / hide, and the Home tab where the phone's bar shows (900 px).
+          const homeTab = await s.page.locator('.sec-tile[data-sec="home"]:visible').count();
+          {
+            const apps = (await fr.locator('.door:not([data-app="wizard"])').evaluateAll(n => n.map(d => d.dataset.app))).slice(0, 4);
+            r.doorWays = {};
+            for (const way of VARIANTS[name].phone ? ['native', 'home'] : [...(homeTab ? ['home'] : []), ...DESK_WAYS]) for (const a of apps) {
+              await nap(400);
+              await fr.locator(`.door[data-app="${a}"]`).dispatchEvent('click');
+              const open = await s.page.waitForFunction(() => document.querySelector('.wos-look')?.dataset.away === 'true', null, { timeout: 4000 }).then(() => true, () => false);
+              await nap(1200);
+              if (way === 'native') await s.page.evaluate(() => window.__wosNativeBack());
+              else if (way !== 'home') await deskClose(s.page, way);
+              else await s.page.locator('.sec-tile[data-sec="home"]:visible').first().click();
+              const back = await s.page.waitForFunction(() => document.querySelector('.wos-look') && document.querySelector('.wos-look').dataset.away !== 'true', null, { timeout: 2500 }).then(() => true, () => false);
+              r.doorWays[way + ':' + a] = open && back ? 'ok' : `fail(open=${open},back=${back},${JSON.stringify((await front(s.page)).route)})`;
+              if (!back) { await shot(s.page, `looks-${name}-fail-door-${way}-${a}.png`); await s.page.evaluate(() => window.__wos?.onBack ? window.__wos.onBack() : window.__wux?.escStep?.()); await nap(1000); }
+            }
+            assert.ok(Object.values(r.doorWays).every(x => x === 'ok'), `${name}: every Office door closes back to the Office ${JSON.stringify(r.doorWays)}`);
+          }
+        }
+        await s.context.close();
       }
       // ---- the owner's Look waits for Turn on; Office; a broken Look; ?look=classic ----
       {
@@ -214,18 +388,6 @@ const shot = async (page, name) => { if (out) await page.screenshot({ path: path
         await s.page.frameLocator('.wos-look-frame').locator('li').first().waitFor({ timeout: 6000 });
         r.garden = await s.page.frameLocator('.wos-look-frame').locator('li').count();
         assert.equal(r.garden, ROWS.length);
-        await s.context.close();
-      }
-      {
-        const s = await shell(browser, name, { on: true, look: 'office' });
-        const fr = s.page.frameLocator('.wos-look-frame');
-        await fr.locator('.desk').first().waitFor({ timeout: 8000 });
-        r.desks = await fr.locator('.desk').count();
-        assert.equal(r.desks, ROWS.length);
-        await fr.locator('.door').first().waitFor({ timeout: 5000 });
-        r.doorIcons = await fr.locator('.door img').evaluateAll(n => n.map(i => ({ src: (i.getAttribute('src') || '').slice(0, 30), ok: i.complete && i.naturalWidth > 0 })));
-        assert.ok(r.doorIcons.some(i => i.ok) && r.doorIcons.every(i => !i.src || i.ok), `${name}: app doors show real icon images (never markup) ${JSON.stringify(r.doorIcons)}`);
-        await nap(600); await shot(s.page, `looks-${name}-office.png`);
         await s.context.close();
       }
       {

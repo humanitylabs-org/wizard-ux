@@ -39,6 +39,7 @@ window.WizCore.desktopParts.settings = function ({ $, C, closePalette, closeWin,
     else if (!e.shiftKey && (!inside || at === f[f.length - 1])) { e.preventDefault(); f[0].focus(); }
   }, true);
   function closeSettings() {
+    globalThis.WosSkinHost?.closed?.('settings');
     if (desktopVars.settingsModal) {
       desktopVars.settingsModal = false; setEl.classList.remove('is-modal', 'is-rehosted'); setEl.removeAttribute('aria-modal'); setEl.setAttribute('role', 'region');
       scrim.hidden = true; setEl.hidden = true;

@@ -8,12 +8,16 @@
  * { api: 'wizard.look/1', id, op, args }; the shell answers { api, id, ok, result | error } and pushes { api, event, data }.
  * Every op is checked against the Look's look.json `permissions` (OPS below is the one table: the gate, the plain words
  * Settings shows before an owner's own Look runs, and docs/LOOKS.md, written by tools/build-looks-doc.mjs).
- * Opening a chat, an app, the composer or voice is the shell's own path: the Look steps aside (the shell shows the real
- * thread or app over it) and the corner door brings it back. The Look never sees message text without chats.read.
+ * Opening a chat, an app, the composer, voice or Settings is the shell's own path: the Look steps aside (the shell shows
+ * the real thread, app or Settings, in the Look's own `theme` colours) and comes back by itself once that is closed
+ * (×, Back, Esc, swipe: whatever closes it). The Look never sees message text without chats.read.
  *
- * Way out: the corner door (Settings, Back to Classic) is always over a Look; a long press on it, or ?look=classic,
- * shows Classic for this load. No `ready` within 5 s, 3 errors in 60 s, or the frame navigating away: Classic for this
- * load with a one-line notice naming the Look; the choice is kept, so a fixed Look comes back on the next load.
+ * Way out (wizard-ux issue 3095): the shell draws its own Settings cog over every Look, in exactly the place Classic
+ * has it (the same button, measured from the shell under the Look); Settings › Look lists Classic first. A long press
+ * on the cog, or ?look=classic, shows Classic for this load. A Look must run on both the phone and the desktop
+ * (look.json `shells` lists both) or it is not listed. No `ready` within 5 s, 3 errors in 60 s, or the frame navigating
+ * away: Classic for this load with a one-line notice naming the Look; the choice is kept, so a fixed Look comes back
+ * on the next load.
  * The choice (and the Look's options) syncs per owner through core/look-sync.js (`look` in Pages/wizard-look/look.json).
  * Built-in Looks need no tap. An owner's Look needs one Turn on tap per device for its exact folder hash.
  *
@@ -24,7 +28,8 @@
   'use strict';
   const API = 'wizard.look/1', SWITCH = 'wizard/looks', CLASSIC = 'classic';
   const STORE = 'wos.look.v1', CONSENT = 'wos.look.consent.v1', OWN_URL = '/wizard/v1/looks';
-  const READY_MS = 5000, ERRORS = 3, ERROR_WINDOW = 60000, LONG_PRESS = 650;
+  const READY_MS = 5000, ERRORS = 3, ERROR_WINDOW = 60000, LONG_PRESS = 650, CLOSE_SETTLE_MS = 120;
+  const COLOR = /^(#[0-9a-fA-F]{3,8}|rgba?\([0-9., %]{5,40}\))$/;
   const LOOK_ID = /^[a-z0-9][a-z0-9-]{0,47}$/, OPT_ID = /^[a-z0-9][a-z0-9-]{0,31}$/;
   const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
   const isDoc = typeof document !== 'undefined';
@@ -66,10 +71,15 @@
     const text = (v, n) => typeof v === 'string' ? v.trim().slice(0, n) : '';
     const options = (Array.isArray(j.options) ? j.options : []).filter(o => isObj(o) && OPT_ID.test(o.id || '') && (o.type === 'toggle' || (o.type === 'choice' && Array.isArray(o.values) && o.values.length && o.values.every(v => typeof v === 'string' && v.length <= 64)))).slice(0, 24)
       .map(o => Object.freeze({ id: o.id, label: text(o.label, 60) || o.id, type: o.type, ...(o.type === 'choice' ? { values: o.values.slice(0, 12) } : {}), default: o.type === 'toggle' ? o.default === true : (o.values.includes(o.default) ? o.default : o.values[0]) }));
-    const shells = (Array.isArray(j.shells) ? j.shells : ['desktop', 'phone']).filter(s => s === 'desktop' || s === 'phone');
+    // Every Look works on every screen size (wizard-ux issue 3095): a phone-only or desktop-only Look is no Look.
+    const shells = (Array.isArray(j.shells) ? j.shells : []).filter(s => s === 'desktop' || s === 'phone');
+    if (!shells.includes('desktop') || !shells.includes('phone')) return null;
+    // The colours the shell's own windows wear while one is open from this Look (bg, ink, accent; all three or none).
+    const t = isObj(j.theme) ? j.theme : null;
+    const theme = t && ['bg', 'ink', 'accent'].every(k => typeof t[k] === 'string' && COLOR.test(t[k].trim())) ? Object.freeze({ bg: t.bg.trim(), ink: t.ink.trim(), accent: t.accent.trim() }) : null;
     return Object.freeze({ id: j.id, name: text(j.name, 40) || j.id, author: text(j.author, 40), description: text(j.description, 300), own, hash: String(hash || '').slice(0, 128),
       permissions: Object.freeze([...new Set((Array.isArray(j.permissions) ? j.permissions : []).filter(p => Object.hasOwn(PERMS, p)))]),
-      options: Object.freeze(options), shells: Object.freeze(shells), entry: base + entry, preview: j.preview ? base + j.preview : '' });
+      options: Object.freeze(options), shells: Object.freeze(shells), theme, entry: base + entry, preview: j.preview ? base + j.preview : '' });
   }
   const optionsOf = (look, saved = {}) => Object.fromEntries((look?.options || []).map(o => {
     const v = saved?.[o.id];
@@ -95,7 +105,9 @@
     return rows.sort((a, b) => b.time - a.time).slice(0, 200);
   }
 
-  /* One op, answered for one Look. ctx: { look, options, shell, live, theme, away(), exit(), watch() }. */
+  /* One op, answered for one Look. ctx: { look, options, shell, live, theme, away(kind, id), opened(), back(), exit(), watch() }.
+   * away(kind, id): the Look steps aside for what the shell opens; opened(): it is open now; the Look comes back when the
+   * shell reports it closed. */
   async function handle(op, args, ctx) {
     const def = OPS.find(o => o.op === op);
     if (!def) return { ok: false, error: 'unknown-op' };
@@ -120,7 +132,7 @@
       const list = (() => { try { return sh.apps() || []; } catch (_) { return []; } })();
       return { ok: true, result: list.filter(a => isObj(a) && typeof a.id === 'string').slice(0, 200).map(a => ({ id: a.id, name: String(globalThis.WizCore?.listName?.(a) || a.name || a.id).slice(0, 60), icon: appIcon(a), badge: label(a.id).slice(0, 8) })) };
     }
-    ctx.away?.();
+    ctx.away?.(op === 'chats.open' ? 'thread' : op === 'apps.open' ? 'app' : op === 'compose.open' ? 'compose' : 'voice', id);
     let done = false;
     try {
       if (op === 'chats.open') { sh.openThread(id); done = true; }
@@ -128,7 +140,7 @@
       else if (op === 'compose.open') { const text = isObj(args) && typeof args.text === 'string' ? args.text.slice(0, 2000) : ''; done = text ? !!sh.draft(ctx.look, text) : !!sh.newChat(); }
       else if (op === 'voice.start') { sh.talk(); done = true; }
     } catch (_) { done = false; }
-    if (!done) ctx.back?.();
+    if (!done) ctx.back?.(); else ctx.opened?.();
     return done ? { ok: true, result: true } : { ok: false, error: 'failed' };
   }
   /* An app's picture as an image URL a Look's <img> may load: its logo or own icon file on this Wizard, else its sigil's
@@ -248,27 +260,157 @@
     state.skipped = 'failed';
     notice(`${look.name} ${why}, so Wizard is showing Classic for now.`);
   }
-  function away() { if (!cur) return; cur.away = true; cur.root.dataset.away = 'true'; paintDoor(); }
-  function back() { if (!cur) return; cur.away = false; delete cur.root.dataset.away; closeMenu(); paintDoor(); try { cur.frame.focus(); } catch (_) {} }
-  function closeMenu() { cur?.root.querySelector('.wos-look-menu')?.remove(); const off = cur?.menuOff; if (cur) cur.menuOff = null; off?.(); }
-  function paintDoor() {
-    const d = cur?.root.querySelector('.wos-look-door'); if (!d) return;
-    d.querySelector('.wos-look-back').textContent = cur.away ? `‹ ${cur.look.name}` : '';
-    d.setAttribute('aria-label', cur.away ? `Back to ${cur.look.name}` : 'Wizard: Settings or Back to Classic');
+  /* ---- stepping aside: what the shell opened from the Look, and the way back once it is closed ----
+   * No guessing from the outside: every way the shell closes something (phone Back, Android Back, browser Back, Esc,
+   * a window's ×, Settings closing, a chat's ‹; WosSkinHost.closed) tells the Look, and only then the Look asks whether
+   * what it opened is still in front. Nothing polls to find out what closed. */
+  const appOf = x => x?.app || x?.panelApp || null;
+  const realThread = r => !!r.thread && r.thread !== '__new__';
+  // A new chat with words in it (a draft the Look or Settings opened, or one he is writing): still something open.
+  const draftUp = r => {
+    if (r.thread !== '__new__' || !isDoc) return false;
+    try { const el = document.activeElement; return !!el && !el.closest?.('.wos-look') && !!el.matches?.('textarea, input:not([type]), input[type="text"], [contenteditable="true"]') && String(el.value ?? el.textContent ?? '').trim() !== ''; } catch (_) { return false; }
+  };
+  // Is what the Look opened (w) still in front? The AI apps desktop rests on an empty new-chat composer and the phone on
+  // its list or Home: neither is something the Look opened.
+  function inFront(w, sh) {
+    let r = {}; try { r = sh?.route?.() || {}; } catch (_) {}
+    let st = false; try { st = !!sh?.settingsOpen?.(); } catch (_) {}
+    const before = w.before || {};
+    // Settings, or where an action in it went (a chat, an app or a draft it opened, e.g. Privacy's Ask my Wizard).
+    if (w.kind === 'settings') return st || (realThread(r) && r.thread !== before.thread) || draftUp(r) || (r.thread === '__new__' && before.thread !== '__new__') || (!!appOf(r) && appOf(r) !== 'settings' && appOf(r) !== appOf(before));
+    if (st) return true; // Settings opened on top of what the Look opened: still away
+    if (r.home) return false; // Home (the phone's Home tab, Back to Home, the desktop's Home): the Look is Home
+    // The tapped chat, or another one he went on to from it; not the chat that was already open behind the Look.
+    if (w.kind === 'thread') return (!!w.id && r.thread === w.id) || (realThread(r) && r.thread !== before.thread) || draftUp(r);
+    if (w.kind === 'compose') return (realThread(r) && r.thread !== before.thread) || draftUp(r);
+    // An app: the app that was in front once it opened (an app that is a chats window has no app id: its thread).
+    if (w.kind === 'app') { const S = w.snap || {}; return appOf(S) ? appOf(r) === appOf(S) : (!!appOf(r) || realThread(r) || r.view === 'list'); }
+    let v = ''; try { v = String(sh?.voice?.() || ''); } catch (_) {}
+    return (!!v && v !== 'idle') || realThread(r) || draftUp(r);
   }
-  function openMenu() {
-    if (!cur || cur.root.querySelector('.wos-look-menu')) return closeMenu();
-    const m = document.createElement('div'); m.className = 'wos-look-menu'; m.setAttribute('role', 'menu');
-    m.innerHTML = '<button type="button" role="menuitem" data-look-menu="settings">Settings</button><button type="button" role="menuitem" data-look-menu="classic">Back to Classic</button>';
-    m.addEventListener('click', e => {
-      const b = e.target.closest('[data-look-menu]'); if (!b) return;
-      closeMenu();
-      if (b.dataset.lookMenu === 'classic') choose(CLASSIC);
-      else { away(); try { shellAdapter()?.settings('appearance'); } catch (_) {} }
-    });
-    cur.root.append(m); m.querySelector('button')?.focus();
-    // Phone/browser Back and desktop Esc close the menu first (the shell's shared overlay order).
-    try { cur.menuOff = shellAdapter()?.back?.(() => { closeMenu(); return true; }) || null; } catch (_) {}
+  // The shell closed something: after its repaint, the Look comes back when what it opened is gone.
+  // The owner is done with what the Look opened: a Back or Esc step the shell had nothing left for ('back:' + its step:
+  // '' or 'root'; 'mono' only leaves full screen), or his own tap on a window's × or hide ('window:x', whichever window:
+  // the windows behind a Look are Classic's). The Look comes back; an app keeps running behind it, as Classic leaves it.
+  // Any other report (a step inside it, the shell closing something) asks what is in front. Settings closes by itself,
+  // and a new chat he is writing stays.
+  // A layout's own Back ('back:surface') that changed nothing in front, with no step inside the app ('back:handled'),
+  // is a Back at the app's root too.
+  const DONE = new Set(['back:', 'back:root', 'back:mono', 'window:x']), INNER = new Set(['back:handled', 'back:hosted']);
+  const same = (a = {}, b = {}) => appOf(a) === appOf(b) && a.thread === b.thread && a.desk === b.desk && a.view === b.view;
+  function onShellClosed(how) {
+    const mine = cur, w = mine?.aside; if (!w) return;
+    clearTimeout(w.t);
+    const h = String(how || '');
+    if (w.kind !== 'settings' && DONE.has(h)) w.done = true; // a report right after it (closeWin's) keeps it
+    if (INNER.has(h)) w.inner = true;
+    if (h === 'back:surface' && w.kind === 'app') w.surface = true;
+    w.t = setTimeout(() => {
+      if (cur !== mine || mine.aside !== w) return;
+      const sh = shellAdapter();
+      let st = false, r = {}; try { st = !!sh?.settingsOpen?.(); r = sh?.route?.() || {}; } catch (_) {}
+      const done = w.done || (w.surface && !w.inner && !!w.snap && same(r, w.snap));
+      if ((done && !st && !draftUp(r)) || !inFront(w, sh)) back();
+      w.done = w.inner = w.surface = false;
+    }, CLOSE_SETTLE_MS);
+  }
+  function away(kind = 'voice', id = '') {
+    if (!cur) return;
+    cur.away = true; cur.root.dataset.away = 'true'; if (isDoc) document.documentElement.dataset.lookAway = 'true';
+    // The tap in the Look's frame was the owner's gesture: the phone's Back guard is armed now, so Back from what opens
+    // comes back here instead of leaving Wizard.
+    try { shellAdapter()?.armBack?.(); } catch (_) {}
+    // Keys go to the shell now (Esc closes what opened), not to the hidden Look frame the tap came from.
+    try { if (document.activeElement === cur.frame) cur.frame.blur(); } catch (_) {}
+    clearTimeout(cur.aside?.t);
+    const sh = shellAdapter();
+    let before = {}; try { before = sh?.route?.() || {}; } catch (_) {}
+    const w = { kind, id, before, snap: null, t: 0 };
+    cur.aside = w;
+    if (!cur.offClosed) { try { cur.offClosed = sh?.onClosed?.(onShellClosed) || null; } catch (_) { cur.offClosed = null; } }
+    paintCog();
+  }
+  // The shell has opened what the Look asked for: what is in front now is what closing must take away.
+  function opened() {
+    const w = cur?.aside; if (!w) return;
+    try { w.snap = shellAdapter()?.route?.() || {}; } catch (_) { w.snap = {}; }
+  }
+  function back() {
+    if (!cur) return;
+    clearTimeout(cur.aside?.t); cur.aside = null;
+    cur.away = false; delete cur.root.dataset.away; if (isDoc) delete document.documentElement.dataset.lookAway;
+    // Nothing the shell opened stays in front of (or behind) the Look: Settings left open closes.
+    try { const sh = shellAdapter(); if (sh?.settingsOpen?.()) sh.closeSettings?.(); } catch (_) {}
+    paintCog(); try { cur.frame.focus(); } catch (_) {}
+  }
+  /* The Settings cog: the shell's own button, drawn over the Look in exactly the place Classic has it (wizard-ux issue
+   * 3095). It is measured from the shell under the Look (phone: top right of Home; desktop: where the worn layout keeps
+   * it), so it never moves whatever the Look draws; a Look cannot reach it (it is outside the sandboxed frame). */
+  const COG_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
+  // What the copy keeps of the shell's button and each part inside it (its icon, label and count), as drawn now.
+  const BOX = ['padding', 'gap', 'justifyContent', 'alignItems', 'flexDirection', 'fontFamily', 'fontSize', 'fontWeight', 'letterSpacing', 'lineHeight', 'color', 'borderRadius', 'textAlign'];
+  const PART = ['display', 'width', 'height', 'margin', 'color', 'fill', 'stroke', 'strokeWidth', 'opacity', 'fontSize', 'fontWeight', 'backgroundColor', 'borderRadius', 'maskImage', 'webkitMaskImage', 'maskSize', 'webkitMaskSize', 'maskPosition', 'webkitMaskPosition', 'maskRepeat', 'webkitMaskRepeat'];
+  const cogAt = {};
+  function shellCog() {
+    if (!isDoc) return null;
+    try {
+      for (const b of document.querySelectorAll('button[aria-label^="Settings"], #settingsBtn')) {
+        if (b.closest('.wos-look, .st-root, [hidden], [inert]')) continue;
+        const r = b.getBoundingClientRect?.(); if (!r || r.width < 12 || r.height < 12 || r.right <= 0 || r.bottom <= 0 || r.left >= innerWidth || r.top >= innerHeight) continue;
+        const cs = getComputedStyle(b); if (cs.visibility === 'hidden' || cs.display === 'none' || +cs.opacity === 0) continue;
+        return { b, r, cs };
+      }
+    } catch (_) {}
+    return null;
+  }
+  function placeCog() {
+    const c = cur?.root.querySelector('.wos-look-cog'); if (!c) return;
+    const type = shellType(), found = shellCog();
+    if (found) {
+      const { b, r, cs } = found, key = `${b.innerHTML}|${r.left}|${r.top}|${r.width}|${r.height}|${cs.color}|${cs.fontSize}`;
+      if (cogAt[type]?.key !== key) {
+        const parts = [...b.querySelectorAll('*')].map(n => { const s = getComputedStyle(n); return Object.fromEntries(PART.map(k => [k, s[k] || ''])); });
+        cogAt[type] = { key, left: r.left, top: r.top, width: r.width, height: r.height, html: b.innerHTML, box: Object.fromEntries(BOX.map(k => [k, cs[k] || ''])), parts };
+      }
+    }
+    // Before the shell has drawn its cog once: Classic's own spots (phone top right of Home, desktop top bar).
+    const vw = globalThis.innerWidth || 0;
+    const at = cogAt[type] || (type === 'phone' ? { left: vw - 56, top: 8, width: 44, height: 44, html: COG_SVG } : { left: vw - 72, top: 4, width: 30, height: 26, html: COG_SVG });
+    if (c.__key !== (at.key || at.html)) {
+      c.__key = at.key || at.html;
+      c.innerHTML = at.html;
+      for (const n of c.querySelectorAll('[id]')) n.removeAttribute('id');
+      // The same button as the shell's: its own drawing, label and paint, part by part (a skin may draw it filled,
+      // as a line, as a mask, with a word beside it).
+      if (at.parts) [...c.querySelectorAll('*')].forEach((n, i) => { const s = at.parts[i]; if (s) for (const [k, v] of Object.entries(s)) if (v) n.style[k] = v; });
+      c.classList.toggle('wos-look-cog-plain', !at.parts);
+    }
+    if (at.box) for (const [k, v] of Object.entries(at.box)) if (v) c.style[k] = v;
+    Object.assign(c.style, { left: at.left + 'px', top: at.top + 'px', width: at.width + 'px', height: at.height + 'px' });
+    if (!at.box?.borderRadius || at.box.borderRadius === '0px') c.style.borderRadius = Math.min(at.width, at.height) >= at.width - 2 ? '50%' : '10px';
+  }
+  function paintCog() {
+    const c = cur?.root.querySelector('.wos-look-cog'); if (!c) return;
+    c.hidden = !!cur.away; // stepped aside: the shell's own screen (and its own cog) is in front
+    if (!cur.away) placeCog();
+  }
+  function openSettings() {
+    away('settings');
+    try { shellAdapter()?.settings('appearance'); } catch (_) { back(); }
+  }
+  // While a Look is worn, the shell's own windows wear its colours (look.json `theme`): one rule that beats the skin's.
+  function paintTheme(look) {
+    if (!isDoc) return;
+    let el = document.getElementById('wos-look-theme');
+    const t = look?.theme;
+    if (!t) { el?.remove(); return; }
+    if (!el) { el = document.createElement('style'); el.id = 'wos-look-theme'; document.head.append(el); }
+    const { bg, ink, accent } = t, mix = (a, p, b) => `color-mix(in srgb, ${a} ${p}%, ${b})`;
+    const vars = { bg, ink, 'ink-2': mix(ink, 74, bg), 'ink-3': mix(ink, 52, bg), line: mix(ink, 14, 'transparent'), 'line-2': mix(ink, 24, 'transparent'),
+      violet: accent, 'violet-2': mix(accent, 72, ink), glass: mix(bg, 80, 'transparent'), 'glass-2': mix(bg, 90, ink), 'sk-win': mix(bg, 94, 'transparent'),
+      'sk-dock': mix(bg, 96, 'black'), 'sk-dock-line': mix(ink, 10, 'transparent'), 'sk-dim': mix(bg, 75, 'transparent'), 'sk-space': '0', 'wz-base': bg, 'wz-panel': bg };
+    el.textContent = `html[data-look="${look.id}"]{${Object.entries(vars).map(([k, v]) => `--${k}:${v} !important`).join(';')}}`;
   }
   function mount(look) {
     if (!isDoc || cur?.look.id === look.id) return;
@@ -280,30 +422,33 @@
     frame.setAttribute('referrerpolicy', 'no-referrer');
     frame.setAttribute('allow', "geolocation 'none'; camera 'none'; microphone 'none'");
     frame.title = look.name;
-    const door = document.createElement('button');
-    door.type = 'button'; door.className = 'wos-look-door';
-    door.innerHTML = '<span class="wos-look-mark" aria-hidden="true"></span><span class="wos-look-back"></span>';
+    const cog = document.createElement('button');
+    cog.type = 'button'; cog.className = 'wos-look-cog'; cog.setAttribute('aria-label', 'Settings'); cog.title = 'Settings';
     let press = 0, long = false;
-    door.addEventListener('pointerdown', () => { long = false; clearTimeout(press); press = setTimeout(() => { long = true; state.skipped = 'door'; unmount(); notice(`Classic for now. ${look.name} comes back next time.`); }, LONG_PRESS); });
-    for (const t of ['pointerup', 'pointercancel', 'pointerleave']) door.addEventListener(t, () => clearTimeout(press));
-    door.addEventListener('click', () => { if (long) return; if (cur?.away) back(); else openMenu(); });
-    door.addEventListener('contextmenu', e => e.preventDefault());
-    root.append(frame, door);
-    cur = { look, root, frame, ready: false, errors: [], loads: 0, away: false, timer: 0 };
+    cog.addEventListener('pointerdown', () => { long = false; clearTimeout(press); press = setTimeout(() => { long = true; state.skipped = 'door'; unmount(); notice(`Classic for now. ${look.name} comes back next time.`); }, LONG_PRESS); });
+    for (const t of ['pointerup', 'pointercancel', 'pointerleave']) cog.addEventListener(t, () => clearTimeout(press));
+    cog.addEventListener('click', () => { if (!long) openSettings(); });
+    cog.addEventListener('contextmenu', e => e.preventDefault());
+    root.append(frame, cog);
+    cur = { look, root, frame, ready: false, errors: [], loads: 0, away: false, aside: null, timer: 0, offClosed: null };
     const mine = cur;
     frame.addEventListener('load', () => { if (++mine.loads > 1 && cur === mine) fail(look, 'tried to leave its page'); });
     mine.timer = setTimeout(() => { if (cur === mine && !mine.ready) fail(look, 'did not start'); }, READY_MS);
     frame.src = look.entry;
     document.body.append(root);
     document.documentElement.dataset.look = look.id;
-    paintDoor();
+    paintTheme(look);
+    // The cog follows the shell's own one (a layout repaint, a resize, the phone turning).
+    mine.cogTick = setInterval(() => { if (cur === mine && !mine.away && !document.hidden) placeCog(); }, 1500);
+    paintCog();
     state.active = look.id; emit();
   }
   function unmount() {
     if (!cur) return;
-    clearTimeout(cur.timer); cur.root.remove(); cur = null; watching = false; lastRows = '';
+    clearTimeout(cur.timer); clearInterval(cur.cogTick); clearTimeout(cur.aside?.t); try { cur.offClosed?.(); } catch (_) {} cur.root.remove(); cur = null; watching = false; lastRows = '';
     if (liveOff) { try { liveOff(); } catch (_) {} liveOff = null; }
-    if (isDoc) delete document.documentElement.dataset.look;
+    if (isDoc) { delete document.documentElement.dataset.look; delete document.documentElement.dataset.lookAway; }
+    paintTheme(null);
     state.active = null; emit();
   }
   function watch() {
@@ -313,6 +458,7 @@
     const push = () => { if (!cur || !watching) return; const rows = chatRows(L.sessions, L, cur.look.permissions), key = JSON.stringify(rows); if (key === lastRows) return; lastRows = key; post({ event: 'chats', data: rows }); };
     liveOff = L.onChange(() => { clearTimeout(t); t = setTimeout(push, 400); });
   }
+  if (isDoc) window.addEventListener('resize', () => { if (cur && !cur.away) placeCog(); });
   if (isDoc) window.addEventListener('message', async e => {
     const c = cur; if (!c || e.source !== c.frame.contentWindow) return;
     const m = e.data; if (!isObj(m) || m.api !== API || typeof m.op !== 'string') return;
@@ -322,7 +468,7 @@
       const now = Date.now(); c.errors = c.errors.filter(t => now - t < ERROR_WINDOW); c.errors.push(now);
       if (c.errors.length >= ERRORS) return fail(c.look, 'kept failing');
     }
-    const r = await handle(m.op, m.args, { look: c.look, shellType: shellType(), options: () => optionsOf(c.look, state.chosen.options), shell: shellAdapter, live: () => window.WizLive, theme, away, back, exit: () => choose(CLASSIC), watch });
+    const r = await handle(m.op, m.args, { look: c.look, shellType: shellType(), options: () => optionsOf(c.look, state.chosen.options), shell: shellAdapter, live: () => window.WizLive, theme, away, opened, back, exit: () => choose(CLASSIC), watch });
     if (cur === c && msgId !== null) post({ id: msgId, ...r });
   });
 
@@ -364,7 +510,19 @@
         : `<label class="st-row wz-row"><span class="st-tx"><b>${esc(o.label)}</b></span><select data-look-option="${esc(o.id)}" aria-label="${esc(o.label)}">${o.values.map(v => `<option value="${esc(v)}"${v === vals[o.id] ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></label>`).join('')}</div>`;
     }
     if (state.skipped === 'failed' && state.notice) below += `<p class="st-note lk-notice">${esc(state.notice)}</p>`;
-    return `<div class="lk-looks"><h4>Looks</h4><div class="skp lk-grid" role="group" aria-label="Looks">${cards}</div>${below}<p class="st-note lk-foot">Skins and colours below change Classic.</p></div>`;
+    return `<div class="lk-looks"><h4>Looks</h4><div class="skp lk-grid" role="group" aria-label="Looks">${cards}</div>${below}</div>`;
+  }
+  // After a pick: once the Look is on screen, Settings closes (it never stays open under or over the Look).
+  function closeSettingsFor(id) {
+    const sh = shellAdapter();
+    let n = 0;
+    const t = setInterval(() => {
+      if (++n > 40 || state.chosen.id !== id) return clearInterval(t);
+      if (cur?.look.id !== id) return; // still loading the list or the frame
+      clearInterval(t);
+      try { if (sh?.settingsOpen?.()) sh.closeSettings?.(); } catch (_) {}
+      if (cur.away) back();
+    }, 100);
   }
   // Registered only while the switch is on, so with it off Settings is exactly as it was (no entry, no search words).
   let unregister = null;
@@ -375,7 +533,8 @@
       html: () => settingsHtml(),
       enter() { void list(true).then(emit); },
       act(ctx, el) {
-        const pick = el.closest('[data-look-pick]'); if (pick) { choose(pick.dataset.lookPick); return true; }
+        // Picking a Look closes Settings and shows the Look (wizard-ux issue 3095); Classic keeps Settings where it is.
+        const pick = el.closest('[data-look-pick]'); if (pick) { const id = pick.dataset.lookPick; choose(id); if (id !== CLASSIC) closeSettingsFor(id); return true; }
         const go = el.closest('[data-look-consent-go]'); if (go) { consent(state.looks?.find(l => l.id === go.dataset.lookConsentGo)); return true; }
         const t = el.closest('[data-look-toggle]'); if (t) { setOption(t.dataset.lookToggle, t.getAttribute('aria-checked') !== 'true'); return true; }
         return false;
@@ -385,7 +544,8 @@
   }
 
   window.WosLooks = { API, SWITCH, CLASSIC, OPS, PERMS, words, manifest, optionsOf, chatRows, handle,
-    get on() { return on(); }, get chosen() { return { ...state.chosen }; }, get active() { return state.active; }, get state() { return { chosen: { ...state.chosen }, active: state.active, skipped: state.skipped, notice: state.notice, looks: state.looks?.map(l => l.id) || null }; },
+    get on() { return on(); }, get chosen() { return { ...state.chosen }; },
+    get chosenName() { return state.chosen.id === CLASSIC ? 'Classic' : state.looks?.find(l => l.id === state.chosen.id)?.name || ''; }, get active() { return state.active; }, get state() { return { chosen: { ...state.chosen }, active: state.active, skipped: state.skipped, notice: state.notice, looks: state.looks?.map(l => l.id) || null }; },
     list, choose, adopt, consent, settle, setOption, subscribe: fn => { subs.add(fn); return () => subs.delete(fn); } };
   // A pinned app session (core/pin-doc.js) is one app, never a Look: no boot here, and settle() (also reached through
   // look-sync's adopt() or a choose()) never mounts one.

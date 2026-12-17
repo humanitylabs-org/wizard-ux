@@ -14,13 +14,17 @@
   // Rows are plain lines split by hairlines: no boxes, no icon tiles; a second line only when it says something.
   const row = (id, title, sub) => `<button class="st-row wz-row" data-st="${esc(id)}"><span class="st-tx"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="st-go">›</span></button>`;
   // System pages are filled by packages (WosSettings.register with page = one of these); a page with nothing on it hides.
+  const looksOn = () => !!window.WosLooks?.on;
   const filled = id => () => [...features.values()].some(f => f.page === id && (!f.available || f.available()));
   const PAGES = [
     { id: 'overview', title: 'Your network', group: 'System', available: filled('overview') },
     { id: 'ai', title: 'AI', group: 'System', available: filled('ai') },
     { id: 'network', title: 'Network & security', group: 'System', available: filled('network') },
     { id: 'storage', title: 'Storage & backups', group: 'System', available: filled('storage') },
-    { id: 'appearance', title: 'Appearance', group: 'Preferences' },
+    // With Looks on (switch wizard/looks, wizard-ux issue 3095) this page is Look: only the Looks gallery (Classic first);
+    // the rest of Appearance (Classic's skin and colours, text size, the desktop's layout switches) moves to Display.
+    { id: 'appearance', get title() { return looksOn() ? 'Look' : 'Appearance'; }, group: 'Preferences' },
+    { id: 'display', title: 'Display', group: 'Preferences', available: () => looksOn() && [...features.values()].some(f => pageOf(f) === 'display' && (!f.available || f.available())) },
     // Skins are look only (wizard-ux issue 1190): feature switches have their own page; Appearance is looks only.
     { id: 'try-features', title: 'Try new features', available: () => !!tweakRows(window.WosSkin, 'try') },
     { id: 'chats', title: 'Chats & app screens' },
@@ -46,7 +50,10 @@
     { id: 'about', title: 'About & updates' },
   ];
   const featurePages = { look: 'appearance', 'window-glass': 'appearance', 'skin-frame': 'appearance', 'chats-default': 'chats', 'own-views': 'chats', voice: 'voice', microphone: 'voice', selection: 'voice', assistant: 'phone', unsent: 'recovery', cancelled: 'recovery', usage: 'usage' };
-  const pageOf = f => f?.page != null ? PAGES.some(p => p.id === f.page) ? f.page : 'about' : featurePages[f?.id] || 'about';
+  const basePage = f => f?.page != null ? PAGES.some(p => p.id === f.page) ? f.page : 'about' : featurePages[f?.id] || 'about';
+  // Looks on: Look holds the Looks gallery alone; everything else that was on Appearance (Classic's skin and colours,
+  // window glass, skin frame and import, text size, the desktop's layout switches) moves to Display, never hidden.
+  const pageOf = f => { const p = basePage(f); return p === 'appearance' && f?.id !== 'looks' && looksOn() ? 'display' : p; };
   /* Connections is served by the App Manager behind its owner channel, on this origin; the page hosts it as is, so
    * its owner-only actions (Disconnect, Reconnect, agent access, Restore defaults) stay the App Manager's own. The tab
    * shows only once that listener answers this device (a non-owner, or a box without it, never sees an empty tab). */
@@ -81,6 +88,7 @@
   // A quiet value on the right of a row, only where it tells you something at a glance; '' otherwise.
   function subtitle(id, ctx) {
     if (id === 'phones') { const pc = phones(), v = pc?.view; if (!v) return ''; if (pc.lost) return 'Can’t check'; const n = v.phones.length; if (setupSteps(pc)) return v.step === 'off' ? 'Not set up' : 'Setting up'; return pc.on ? (n ? `${n} ${n === 1 ? 'device' : 'devices'}` : 'On') : pc.settingUp ? 'Setting up' : v.step === 'off' ? (stepsSwitch() ? 'Not set up' : 'Off') : ''; }
+    if (id === 'appearance' && looksOn()) return window.WosLooks.chosenName || '';
     if (id === 'appearance') return window.WosSkin ? (mySkinWorn() ? window.WosMySkin.active.name + ' · ' : '') + lookName(window.WosSkin, window.WosSkin.current) : '';
     if (id === 'phone') { if (shell()) return shellOrb()?.state.on ? 'Everywhere on' : ''; try { return JSON.parse(native()?.everywhere?.() || '{}').enabled ? 'Everywhere on' : ''; } catch (_) { return ''; } }
     if (id === 'recovery') { const n = new Set([...unsentAll(ctx), ...recovered()].map(x => x.id)).size; return n ? String(n) : ''; }
