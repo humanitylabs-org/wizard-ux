@@ -124,6 +124,7 @@ window.WizCore.skinHostParts.host = function ({ backClaims, BOOT_GUESS_MS, bootG
         route: () => s.route?.() || {},
         settingsOpen: () => !!s.settingsOpen?.(),
         closeSettings: () => s.closeSettings?.(),
+        armBack: () => s.armBack?.(),
         voice: () => { try { return String(s.voiceState?.()?.state || ''); } catch (_) { return ''; } },
       });
     },

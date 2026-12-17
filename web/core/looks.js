@@ -287,6 +287,9 @@
   function away(kind = 'voice', id = '') {
     if (!cur) return;
     cur.away = true; cur.root.dataset.away = 'true'; if (isDoc) document.documentElement.dataset.lookAway = 'true';
+    // The tap in the Look's frame was the owner's gesture: the phone's Back guard is armed now, so Back from what opens
+    // comes back here instead of leaving Wizard.
+    try { shellAdapter()?.armBack?.(); } catch (_) {}
     // Keys go to the shell now (Esc closes what opened), not to the hidden Look frame the tap came from.
     try { if (document.activeElement === cur.frame) cur.frame.blur(); } catch (_) {}
     clearInterval(cur.aside?.t);
@@ -406,7 +409,7 @@
     document.documentElement.dataset.look = look.id;
     paintTheme(look);
     // The cog follows the shell's own one (a layout repaint, a resize, the phone turning).
-    mine.cogTick = setInterval(() => { if (cur === mine && !mine.away) placeCog(); }, 1500);
+    mine.cogTick = setInterval(() => { if (cur === mine && !mine.away && !document.hidden) placeCog(); }, 1500);
     paintCog();
     state.active = look.id; emit();
   }

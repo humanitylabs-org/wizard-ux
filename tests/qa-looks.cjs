@@ -256,6 +256,20 @@ async function closeFront(page) {
         assert.ok(r.syncWrites >= 1, `${name}: the pick syncs through look.json`);
         r.onErrors = s.log.errors; await s.context.close();
       }
+      // ---- phone, fresh load with the Look already on: a real tap on a sheep, then the browser's Back stays in Wizard ----
+      if (VARIANTS[name].phone) {
+        const s = await shell(browser, name, { on: true, look: 'pasture' });
+        const fr = s.page.frameLocator('.wos-look-frame');
+        await fr.locator('.sheep').first().waitFor({ timeout: 8000 }); await nap(1200);
+        await fr.locator('.sheep[data-id="qa-r1"] svg').tap({ force: true });
+        await s.page.waitForFunction(() => window.WosSkinHost.looksShell.route().thread === 'qa-r1', null, { timeout: 5000 });
+        await nap(600);
+        const at = s.page.url();
+        await s.page.goBack().catch(() => null); await nap(1500);
+        r.browserBack = { url: s.page.url() === at, look: await s.page.evaluate(() => document.querySelector('.wos-look')?.dataset.away !== 'true').catch(() => false) };
+        assert.deepEqual(r.browserBack, { url: true, look: true }, `${name}: browser Back from a chat a Look opened returns to the Look`);
+        await s.context.close();
+      }
       // ---- every built-in Look draws at this size, keeps the cog, and opens what it is asked to ----
       for (const id of ['pasture', 'office']) {
         const s = await shell(browser, name, { on: true, look: id });

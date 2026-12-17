@@ -9,7 +9,7 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.appParts = window.WizCore.appParts || {};
-window.WizCore.appParts.agentorb = function ({ $, agentInfo, APP, appAt, APPS, appVars, backStep, cancelVoice, CHATS, CHATS_APP, closeDesk, closeSheets, closeWin, deskOf, device, esc, FIELDS, framePage, goDesk, HOME, ico, LIVE, mainChats, openAgentChats, openApp, openChatsFiltered, openChatsList, openSettings, openWin, openWizardThread, orbTapBusy, orbWrap, overviewAdapter, phoneBack, secOf, showChats, startVoice, syncImmersive, toast, track, V, winApp, windowRefreshAdapter }) {
+window.WizCore.appParts.agentorb = function ({ $, agentInfo, APP, appAt, APPS, appVars, armBack, backStep, cancelVoice, CHATS, CHATS_APP, closeDesk, closeSheets, closeWin, deskOf, device, esc, FIELDS, framePage, goDesk, HOME, ico, LIVE, mainChats, openAgentChats, openApp, openChatsFiltered, openChatsList, openSettings, openWin, openWizardThread, orbTapBusy, orbWrap, overviewAdapter, phoneBack, secOf, showChats, startVoice, syncImmersive, toast, track, V, winApp, windowRefreshAdapter }) {
   /* Who the agent orb sends to, from what is in front: an agent's Chats, a thread that belongs to an agent,
    * an app bound to an agent (Agents › app bindings), else the main agent. */
   function agentHere() {
@@ -51,6 +51,8 @@ window.WizCore.appParts.agentorb = function ({ $, agentInfo, APP, appAt, APPS, a
     // core/looks.js (wizard-ux issue 3095): a Look that stepped aside for Settings comes back once it is closed.
     settingsOpen: () => appVars.sheet === 'settings',
     closeSettings: () => { if (appVars.sheet === 'settings') closeSheets(); },
+    // A tap inside a Look's frame is the owner's gesture too: arm the Back guard so Back from what it opened stays here.
+    armBack: () => armBack(),
     // Inbox tweak: answer a notification in this Chats window (the Notifications Reply path); words send it at once.
     contextDraft: (key, item, words, draft) => { let w = skinChatsWin(); if (!w) { openChatsList(); w = skinChatsWin(); } if (!w) return false; CHATS.openContextDraft(w.id, key, item, draft); CHATS.renderChats(w); if (words) CHATS.sendChat(w.id, words, 'tapping Resolve this on a notification in Chats'); return true; },
     models: () => { const w = skinChatsWin(); return w ? CHATS.tweakModels(w.id) : []; },
