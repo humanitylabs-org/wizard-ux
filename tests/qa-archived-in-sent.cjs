@@ -1,18 +1,17 @@
 'use strict';
-// Archived expands inside Sent (humanitylabs-org/wizard-ux#3112, switch wizard/archived-in-sent, off by default), in a
-// real browser on a disposable synthetic box (nothing reaches a box). Phone 412x915, the desktop's AI apps view wide
-// (1440x960) and narrow (900x800). The box has three Sent chats and two archived ones.
-//   off (QA_SWITCH=off): a tap on Sent's last row "Archived 2" opens the Archived list, as on main.
-//   on: the tap keeps the Sent tab selected, Sent's title and its rows in place, and the two archived chats show right
-//   under the Archived row (newest first); a second tap folds them away; a tap on an archived row opens that chat.
-// Screens: <stem>-*.png in QA_OUT. QA_WEB=<another web/> runs the same steps on other code (main: QA_SWITCH=off).
+// Archived expands inside Sent (humanitylabs-org/wizard-ux#3112, on for everyone since show-and-tell 17 Dec 2026;
+// switch wizard/archived-in-sent removed), in a real browser on a disposable synthetic box (nothing reaches a box).
+// Phone 412x915, the desktop's AI apps view wide (1440x960) and narrow (900x800). The box has three Sent chats and
+// two archived ones. A tap on Sent's last row "Archived 2" keeps the Sent tab selected, Sent's title and its rows in
+// place, and the two archived chats show right under the Archived row (newest first); a second tap folds them away;
+// a tap on an archived row opens that chat.
+// Screens: <stem>-*.png in QA_OUT. QA_WEB=<another web/> runs the same steps on other code.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'https://archived-in-sent-3112.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'archived-in-sent-evidence');
-const ON = process.env.QA_SWITCH !== 'off';
 const SHELLS = (process.env.QA_SHELLS || 'phone,ai-apps,ai-narrow').split(','), SKINS = (process.env.QA_SKINS || 'nebula').split(',');
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
@@ -36,18 +35,18 @@ const raw = (sid, s) => ({ id: sid, title: s.title, runtime: 'direct', status: '
 // Read: every thread but qa-new.
 const SEEN = () => ({ state: { initializedAt: 1, threads: Object.fromEntries(Object.entries(THREADS).filter(([k]) => k !== 'qa-new').map(([k, s]) => [`direct:${k}`, { updatedAt: iso(s.at), assistantActivityAt: iso(s.at), seenAt: s.at + 60e3 }])) } });
 const sentRow = (c, thread, at, text) => ({ id: 'sent_' + c.repeat(24), at, source: 'typed', text, route: 'thread', decided_by: 'owner_words', state: 'done', thread_id: thread, urgent: false, tags: [], wants_reply: false, quiet: true });
-const report = { origin, web, switch: ON ? 'on' : 'off', cases: [] };
+const report = { origin, web, cases: [] };
 (async () => {
   const browser = await chromium.launch();
   try {
     for (const shell of SHELLS) for (const skin of SKINS) {
-      const phone = shell === 'phone', narrow = shell === 'ai-narrow', stem = `${ON ? 'on' : 'off'}-${shell}-${skin}`;
+      const phone = shell === 'phone', narrow = shell === 'ai-narrow', stem = `${shell}-${skin}`;
       const entry = { stem, errors: [], refused: [], runs: [], today: 0 }; report.cases.push(entry);
       THREADS = fresh(); BOX = { sent: [sentRow('e', 'qa-arch1', now - 2 * D, 'What was the tax deadline?')] };
       const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : narrow ? { width: 900, height: 800 } : { width: 1440, height: 960 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
       try {
         await context.routeWebSocket('**/*', w => w.close());
-        const mix = { 'wizard/desktop-chats': true, 'wizard/smart-inbox': true, ...(ON ? { 'wizard/archived-in-sent': true } : {}) };
+        const mix = { 'wizard/desktop-chats': true, 'wizard/smart-inbox': true };
         await context.addInitScript(({ phone, skin, mix }) => {
           if (window !== top) return;
           if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
@@ -136,12 +135,6 @@ const report = { origin, web, switch: ON ? 'on' : 'off', cases: [] };
         assert.ok(!ARCH.some(id => entry.sent.ids.includes(id)), 'no archived row before the tap ' + JSON.stringify(entry.sent));
         await vis('[data-sec="sentArchived"] .ch-sec-h').click(); await nap(900);
         entry.open = await view(); await shot('2-archived');
-        if (!ON) {
-          assert.ok(entry.open.archivedList, 'off: the tap opens the Archived list ' + JSON.stringify(entry.open));
-          assert.notEqual(entry.open.sel, 'sent', 'off: Sent is no longer the selected tab ' + JSON.stringify(entry.open));
-          entry.pass = entry.errors.length === 0; if (!entry.pass) entry.failure = entry.errors.join('; ');
-          continue;
-        }
         assert.equal(entry.open.sel, 'sent', 'Sent stays the selected tab ' + JSON.stringify(entry.open));
         assert.ok(!entry.open.archivedList, 'no Archived list opened ' + JSON.stringify(entry.open));
         assert.equal(entry.open.title, entry.sent.title, 'the title stays ' + JSON.stringify([entry.sent.title, entry.open.title]));
@@ -162,10 +155,10 @@ const report = { origin, web, switch: ON ? 'on' : 'off', cases: [] };
         assert.equal(entry.refused.filter(x => x.reason === 'unexpected-write').length, 0, 'unexpected writes: ' + JSON.stringify(entry.refused));
         entry.pass = true;
       } catch (e) { entry.failure = e.stack; const pages = context.pages(); if (pages[0]) { entry.body = (await pages[0].locator('body').innerText().catch(() => '')).slice(0, 1200); await pages[0].screenshot({ path: path.join(out, stem + '-failure.png') }).catch(() => {}); } }
-      finally { fs.writeFileSync(path.join(out, `report-${ON ? 'on' : 'off'}.json`), JSON.stringify(report, null, 2)); await context.close(); }
+      finally { fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2)); await context.close(); }
     }
   } finally { await browser.close(); }
   const failed = report.cases.filter(c => !c.pass);
-  console.log(JSON.stringify({ switch: report.switch, cases: report.cases.length, passed: report.cases.length - failed.length, failed: failed.map(c => c.stem + ': ' + String(c.failure).split('\n')[0]) }));
+  console.log(JSON.stringify({ cases: report.cases.length, passed: report.cases.length - failed.length, failed: failed.map(c => c.stem + ': ' + String(c.failure).split('\n')[0]) }));
   if (failed.length || !report.cases.length) process.exitCode = 1;
 })().catch(e => { console.error(e); process.exitCode = 1; });

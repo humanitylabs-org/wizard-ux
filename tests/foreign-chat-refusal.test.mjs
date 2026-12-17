@@ -121,11 +121,13 @@ test('the thread shows the clear card at once, with Dismiss and without Retry; t
   assert.deepEqual(run({ ...OWN, retryRunId: 'q1' }), { refused: false, retryRunId: 'q1' }, 'a WizardOS chat keeps its Retry');
   // The card itself: the refusal words and Dismiss; refused wins over the generic Reply not sent card.
   const cardSrc = paint.slice(paint.indexOf('(refused ? `'), paint.indexOf('\n        + approvalHtml(c, s)'));
-  const card = (s, refused) => runRecording(`this.out = ${cardSrc};`, { window: { WosModels: M }, esc: String, s, refused, runErr: false, signedOut: false }).out;
+  const card = (s, refused, failGone = false) => runRecording(`this.out = ${cardSrc};`, { window: { WosModels: M }, esc: String, s, refused, runErr: false, signedOut: false, failGone }).out;
   const shown = card(TG, true);
   assert.equal(shown, `<div class="appr" role="status" data-chrefused><b>Reply not sent</b><p>${M.refusal(TG)}</p><div class="appr-b"><button type="button" class="no" data-chdismiss>Dismiss</button></div></div>`);
   assert.doesNotMatch(shown, /data-chretry|Choose another model|such as Telegram/, 'no second, generic Reply not sent card beside it');
   assert.match(card({ ...OWN, safeError: 'Generic words' }, false), /<b>Reply not sent<\/b><p>Generic words<\/p>/);
+  // Issue 3119: while the failed card shows (or after it was dismissed) its words are in the card, not a second notice.
+  assert.equal(card({ ...OWN, safeError: 'Generic words' }, false, true), '');
   // The reply box says it up front.
   const ph = expression(paint, '${!isNew && window.WosModels?.foreignApp?.(s)');
   const place = (s, isNew = false) => runRecording(`this.out = \`${ph}\`;`, { window: { WosModels: M }, esc: String, s, isNew }).out;

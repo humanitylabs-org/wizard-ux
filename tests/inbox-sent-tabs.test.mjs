@@ -54,13 +54,13 @@ test('Sent is one flat list, working chats first, then one folded Archived row w
   assert.equal((html.match(/<section /g) || []).length, 2, 'one card and the Archived row');
   assert.deepEqual([...html.matchAll(/data-k="([a-z0-9]+)"/g)].map(m => m[1]), ['run1', 'run2', 'done1', 'done2'], 'working first, newest order kept within each');
   // The Archived row: 3 archived chats (a live row that says archived, two from the title index; hidden ones never count).
-  assert.match(html, /<button type="button" class="ch-sec-h" data-chtgarch data-chfold="archived" aria-label="Archived, 3 chats"><span>Archived<\/span><small>3<\/small>/);
+  assert.match(html, /<button type="button" class="ch-sec-h" data-sectoggle="sentArchived" aria-expanded="false" aria-label="Archived, 3 chats"><span>Archived<\/span><small>3<\/small>/);
   assert.ok(html.endsWith('</section>'), 'the Archived row is the last thing in Sent');
   assert.doesNotMatch(html, /Archived chats aren’t listed here/, 'no Open Archived line');
   // Nothing archived: no row. An empty Sent keeps its note and the row.
-  assert.doesNotMatch(part({ rows: [{ id: 'x', archived: false }] }).stBody({ ok: true, rows: [{}], groups: GROUPS }), /data-chfold/);
+  assert.doesNotMatch(part({ rows: [{ id: 'x', archived: false }] }).stBody({ ok: true, rows: [{}], groups: GROUPS }), /data-sectoggle="sentArchived"/);
   const empty = part({ rows: ROWS }).stBody({ ok: true, rows: [{}], groups: [] });
-  assert.match(empty, /^<div class="ch-empty">Nothing here now/); assert.match(empty, /data-chfold="archived"/);
+  assert.match(empty, /^<div class="ch-empty">Nothing here now/); assert.match(empty, /data-sectoggle="sentArchived"/);
 });
 
 test('the urgent alert strip: only while an alert waits for the main agent; it names the newest and how many', () => {

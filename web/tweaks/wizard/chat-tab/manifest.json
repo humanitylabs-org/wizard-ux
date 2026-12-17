@@ -10,8 +10,9 @@
   ],
   "area": "chats",
   "issues": [
-    "humanitylabs-org/wizard-ux#3087"
+    "humanitylabs-org/wizard-ux#3087",
+    "humanitylabs-org/wizard-ux#3113"
   ],
   "filed_by": "James",
-  "description": "Off (the default), AI Chats switches between Inbox and Sent, and today's Daily thread is pinned first in Inbox. On, a third view, Chat, opens your agent's one ongoing chat (its Daily thread) for quick, throwaway asks: one tap from the list, the newest message in view, and scrolling up runs on into the days before. The Daily thread then lives only there: it is no longer a row in Inbox or Sent and never adds to Inbox's count."
+  "description": "Off (the default), AI Chats switches between Inbox and Sent. On, a third view, Chat, opens a chat with your agent like the Claude or ChatGPT apps: your messages on the right, its replies on the left, the box at the bottom, none of a thread's controls. Chat threads are never rows in Inbox, Sent or Archive and never add to a count. New chat in its header starts a fresh one; Earlier chats lists the ones before. Daily stays where it is."
 }

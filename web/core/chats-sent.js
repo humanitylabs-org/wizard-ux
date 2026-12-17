@@ -77,7 +77,7 @@ window.WizCore.pillBar = window.WizCore.pillBar || (() => {
   }
   return Object.freeze({ html, place, placeLike });
 })();
-window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, CH, CHAN_AGENT, CHAN_VIEW_KEY, chanAgentsList, chanAt, chanElsewhere, chanFace, chanNeeds, channelsFor, chanOpen, chanSide, chanUnreadN, chatsBack, chatVars, clip, closeRowSheet, elOf, esc, H, ibMark, ibRecRow, ibRow, ibTagFace, ibThreadRow, inChannel, LIVE, openChannel, openChat, openDaily, owner, renderChatList, rerenderList, rowAgent, setFocus, toast, W, winAgent }) {
+window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, CH, CHAN_AGENT, CHAN_VIEW_KEY, chanAgentsList, chanAt, chanElsewhere, chanFace, chanNeeds, channelsFor, chanOpen, chanSide, chanUnreadN, chatsBack, chatVars, clip, closeRowSheet, elOf, esc, H, ibMark, ibRecRow, ibRow, ibTagFace, ibThreadRow, inChannel, LIVE, openChannel, openChat, owner, renderChatList, rerenderList, rowAgent, setFocus, toast, W, winAgent }) {
   /* The main agent's Chats list gets three tabs at the bottom: Inbox, Tags (the Channels view) and Sent. Sent lists the
    * threads the owner sent into, one row per thread (Sent as threads below), from the box's Sent log (LIVE.sentLog:
    * GET /wizard/v1/sent). A tap opens the thread; the row's actions sheet holds his sends and the two routing
@@ -210,51 +210,39 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   const PILLS_IST = [['inbox', 'Inbox'], ['sent', 'Sent']];
   // (Chats left, Apps right keeps its own four-pill bar while it is switched on: topTabs.two)
   topTabs.ist = () => topTabs.pillOn() && !topTabs.two();
-  /* The Chat view (humanitylabs-org/wizard-ux#3087, switch wizard/chat-tab, off by default; James, 17 Dec 2026: "we could
-   * do inbox, sent, and chat ... one ongoing chat with your agent ... for lots of quick things, throwaway things where I
-   * don't necessarily need a thread cluttering my inbox"). Inbox · Sent · Chat: Chat opens the list's agent's Daily
-   * (today's thread, a send goes to today's, made on the day's first send) through the Daily view (core/chats.js
-   * openDaily, with `chat`: earlier days unfold as he scrolls up to them, core/chats-daily.js). While it is on, the Daily
-   * threads are not Inbox or Sent rows and never count (chatHides: core/chats-ready.js, core/chats-inboxrows.js, Sent's
-   * groups here). Off: nothing here draws or hides anything. */
-  const CHAT_TAB = 'wizard/chat-tab';
-  const chatTabOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(CHAT_TAB); } catch (_) { return false; } };
-  const dailyChans = () => { try { return (LIVE.chanStore?.state?.()?.channels || []).filter(c => c && c.kind === 'daily' && !c.archived); } catch (_) { return []; } };
-  // The Daily channel that is this list's Chat: an agent's list its agent's own, the main list the main agent's.
-  function chatChan(w) {
-    const ag = agentOpen(w)?.agent || '', cs = dailyChans(), mine = c => c.agent || 'hermes';
-    if (ag) return cs.find(c => mine(c) === ag) || null;
-    let main = 'hermes'; try { main = AGS?.()?.defaultId?.() || 'hermes'; } catch (_) {}
-    return cs.find(c => mine(c) === main) || cs.find(c => mine(c) === 'hermes') || null;
+  /* The Chat view (switch wizard/chat-tab, off by default; humanitylabs-org/wizard-ux#3087, a real chat since #3113;
+   * James, 18 Dec 2026: "like Claude, Grok, ChatGPT ... a chat-like experience with the agent"). Inbox · Sent · Chat:
+   * Chat opens this list's agent's own chat thread (the newest, LIVE.chatIds in live.js), or a fresh one that
+   * becomes it on the first send (core/chats-send.js). Chat threads are never rows or counts (live.js unified /
+   * sessionsFor; Sent's groups and the agent inbox here and in core/chats-inboxrows.js through hidesThread) and draw as a
+   * chat (core/chats-threadpaint.js). New chat starts another; Earlier chats lists the ones before. Daily stays as it is.
+   * Off: nothing here draws or hides anything. */
+  const chatStore = () => { const c = LIVE.chatIds; return c?.on?.() ? c : null; };
+  const chatTabOn = () => !!chatStore();
+  const chatAgentOf = w => (typeof winAgent === 'function' && winAgent(w)) || 'hermes';
+  // Chat is offered: the switch is on, on the main agent's tabbed list or an agent's list.
+  function chatTab(w) { return chatTabOn() && !!w && sentTabsOn(w); }
+  // `fresh`: New chat; `id`: an earlier chat from the list.
+  function chatGo(w, { fresh = false, id = '' } = {}) {
+    const c = chatStore(); if (!c || !w) return false;
+    const ag = (w.thread === '__new__' && w.chat?.agent) || c.agentFor(w.thread) || chatAgentOf(w), sid = id || (fresh ? '' : c.list(ag)[0] || '');
+    // (a list beside the thread, the AI apps sidebar: its thread opens in the window it belongs to, as a link's does)
+    openChat(owner(w.id), sid || '__new__', sid ? {} : { chat: { agent: ag } });
+    return true;
   }
-  // Chat is offered: the switch is on, the main agent's tabbed list (or an agent's list), and its agent has a Daily.
-  function chatTab(w) { return chatTabOn() && !!w && sentTabsOn(w) && typeof openDaily === 'function' && !!chatChan(w); }
-  function chatGo(w) {
-    const c = chatChan(w);
-    if (!c) { toast('·', 'No Daily chat for this agent yet', 2400); return false; }
-    return !!openDaily(w, c.id, { chat: true });
+  // The open thread is a chat: its agent ('hermes' = the main one), else ''.
+  function chatOf(w) {
+    const c = chatStore(); if (!c || !w || !w.thread) return '';
+    if (w.thread === '__new__') return w.chat?.agent || '';
+    return c.agentFor(w.thread);
   }
-  // A Daily thread (any agent's: each one's Chat holds it) while the switch is on; `x` a row or a thread id, `agent` the
-  // thread's agent when `x` is an id ('' the main one). Only that agent's Daily counts: a routed agent's thread may share
-  // its id with a main one (LIVE.sessionFor / ownerOf).
-  function chatHides(x, agent = '') {
-    if (!x || !chatTabOn()) return false;
-    const row = typeof x === 'object' ? x : null, id = row ? row.id : x; if (typeof id !== 'string' || !id) return false;
-    let main = 'hermes'; try { main = AGS?.()?.defaultId?.() || 'hermes'; } catch (_) {}
-    let own = agent; if (row) { try { own = LIVE.ownerOf?.(row) || row.agent || ''; } catch (_) { own = row.agent || ''; } }
-    const mine = c => { const a = c.agent || 'hermes'; return own && own !== main ? a === own : a === main || a === 'hermes'; };
-    for (const c of dailyChans()) {
-      if (!mine(c)) continue;
-      if (row && row.channel === c.id) return true;
-      let st = null; try { st = LIVE.chanDaily?.state?.(c.id); } catch (_) {}
-      if (st && (st.today === id || (st.days || []).some(d => d.sessionId === id))) return true;
-    }
-    return false;
-  }
-  // A Sent group's or a task record's thread, with its row when this device has it (its channel names an older day).
-  const chatHidesThread = (thread, agent = '') => { if (!thread || !chatTabOn()) return false; let s = null; try { s = (agent ? LIVE.sessionFor?.(thread, agent) : LIVE.session?.(thread)) || null; } catch (_) {} return chatHides(s && s.id === thread ? s : thread, agent); };
+  // A chat thread (a row or an id) while the switch is on. The agent's id is not needed: a chat id is minted here.
+  const chatHides = x => { const c = chatStore(), id = x && typeof x === 'object' ? x.id : x; return !!c && typeof id === 'string' && c.is(id); };
+  const chatHidesThread = thread => chatHides(thread);
   topTabs.chat = chatTab;
-  try { window.WizCore.chatTab = Object.freeze({ on: chatTabOn, hides: chatHides, hidesThread: chatHidesThread }); } catch (_) {}
+  try { window.WizCore.chatTab = Object.freeze({ on: chatTabOn, hides: chatHides, hidesThread: chatHidesThread, of: chatOf, go: chatGo, list: ag => chatStore()?.list(ag) || [],
+    // a window resting on a fresh chat (the AI apps view docks it as a chat, not Home: layouts/ai-apps/desktop-keys.js)
+    fresh: wid => { const w = H.win?.(wid); return !!w && w.thread === '__new__' && !!chatOf(w); } }); } catch (_) {}
   // The main list's archived chats: the box's title index (every row, its archived mark) under the live rows.
   // (an agent's Sent, humanitylabs-org/wizard-ux#2786: that agent's archived chats only)
   function istArchived() {
@@ -265,27 +253,20 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     } catch (_) {}
     return [...m.values()];
   }
-  /* Archived expands inside Sent (humanitylabs-org/wizard-ux#3112, switch wizard/archived-in-sent, off by default): the
-   * row below is a fold like Inbox's Snoozed, so Sent's title, its selected tab and its rows stay where they are and the
-   * archived chats open right under it, newest first, as the Archived view’s own rows on the same card as Sent’s; a second tap folds them away
-   * (the shared section toggle, chatVars.secOpen.sentArchived). The title's menus still open the Archived view. Off: the
-   * row opens the Archived view as before. */
-  const ARCH_IN_SENT = 'wizard/archived-in-sent';
-  const archInSentOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(ARCH_IN_SENT); } catch (_) { return false; } };
-  // Sent's last row: "Archived N", drawn like Inbox's Snoozed fold; a tap opens the Archived list (sentClick
-  // [data-chtgarch]), or with the switch on unfolds it in place. None at zero.
+  /* Archived expands inside Sent (humanitylabs-org/wizard-ux#3112, on for everyone since show-and-tell 17 Dec 2026,
+   * switch wizard/archived-in-sent removed): the row below is a fold like Inbox's Snoozed, so Sent's title, its
+   * selected tab and its rows stay where they are and the archived chats open right under it, newest first, as the
+   * Archived view's own rows on the same card as Sent's; a second tap folds them away (the shared section toggle,
+   * chatVars.secOpen.sentArchived). The title's menus still open the Archived view. */
+  // Sent's last row: "Archived N", a fold like Inbox's Snoozed. None at zero.
   function istArchFold() {
-    const on = archInSentOn() && typeof ibThreadRow === 'function';
     // (an app's chats list, wizard-ux issue 2584: unfolded in its Sent, that app's archived chats only, like its Sent)
-    const app = on && typeof stApp !== 'undefined' && stApp, list = istArchived().filter(s => !app || window.WosAppChats?.appOf(s.id) === app);
+    const app = typeof stApp !== 'undefined' && stApp, list = istArchived().filter(s => !app || window.WosAppChats?.appOf(s.id) === app);
     const n = list.length; if (!n) return '';
     const label = `Archived, ${n} ${n === 1 ? 'chat' : 'chats'}`;
-    if (on) {
-      const open = !!chatVars.secOpen?.sentArchived;
-      const rows = open ? list.sort((a, b) => (chanAt(b) || 0) - (chanAt(a) || 0)).map(s => ibThreadRow(s, 0)).join('') : '';
-      return `<section class="ch-sec ch-act ch-ib ch-ist-fold${open ? ' open' : ''}" data-sec="sentArchived"><button type="button" class="ch-sec-h" data-sectoggle="sentArchived" aria-expanded="${open}" aria-label="${label}"><span>Archived</span><small>${n}</small><i aria-hidden="true"></i></button>${open ? `<div class="ch-sec-b">${rows}</div>` : ''}</section>`;
-    }
-    return `<section class="ch-sec ch-act ch-ist-fold" data-sec="sentArchived"><button type="button" class="ch-sec-h" data-chtgarch data-chfold="archived" aria-label="${label}"><span>Archived</span><small>${n}</small><i aria-hidden="true"></i></button></section>`;
+    const open = !!chatVars.secOpen?.sentArchived;
+    const rows = open ? list.sort((a, b) => (chanAt(b) || 0) - (chanAt(a) || 0)).map(s => ibThreadRow(s, 0)).join('') : '';
+    return `<section class="ch-sec ch-act ch-ib ch-ist-fold${open ? ' open' : ''}" data-sec="sentArchived"><button type="button" class="ch-sec-h" data-sectoggle="sentArchived" aria-expanded="${open}" aria-label="${label}"><span>Archived</span><small>${n}</small><i aria-hidden="true"></i></button>${open ? `<div class="ch-sec-b">${rows}</div>` : ''}</section>`;
   }
   /* The urgent alert strip: the box's alert records still waiting for the main agent (LIVE.agentInbox.alerts, the same
    * ones the Alerts tag's "Alerts now" card lists), newest first; a tap opens the Alerts tag (sentClick
@@ -706,7 +687,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   // Show a view in the main list; false when it is gone (a tag deleted on another device).
   function csGo(w, key) {
     if (!w || typeof key !== 'string') return false;
-    if (key === 'chat') return chatTab(w) && chatGo(w); // (the Chat view, humanitylabs-org/wizard-ux#3087: the list stays as it was, so Back is that view)
+    if (key === 'chat') return chatTab(w) && chatGo(w); // (the Chat view, humanitylabs-org/wizard-ux#3113: the list stays as it was, so Back is that view)
     const o = W[owner(w.id)] || w; ch(w.id).agentArch = '';
     if (w.thread && typeof chatsBack === 'function') chatsBack(w);
     // (Tags and Working: the pills of Chats left, Apps right, wizard-os issue 1341)

@@ -139,6 +139,9 @@ window.WizCore.liveParts.seen = function ({  }) {
       reconnect: reconnectOf(item.wizard_reconnect),
       runError: runErrorOf(item.wizard_last_run_error),
       archived: !!item.archived, hidden: !!item.hidden,
+      // A Chat view thread (humanitylabs-org/wizard-ux#3113): the box's own mark, so every device knows it
+      // (wizard-agent-service#1000 keeps the `wizard_chat` its runs carry on the session).
+      ...(item.wizard_chat === true ? { chat: true } : {}),
       messageCount: Number.isSafeInteger(item.message_count) ? item.message_count : undefined,
       lastUserAt, lastAssistantAt,
       updatedAt: lastUserAt ?? iso(item.wizard_started_at ?? item.updated_at ?? item.last_active ?? item.started_at),
