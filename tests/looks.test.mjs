@@ -334,6 +334,21 @@ test('an app opened from a Look stays in front until it is closed, then the Look
   assert.equal(root.dataset.away, undefined);
 });
 
+test('the phone: Home (the Home tab, or Back to Home) after an app the Look opened brings the Look back', async () => {
+  const sh = fakeShell();
+  sh.openApp = id => { sh.calls.push('app:' + id); return true; }; // the app's window comes up after the open returns
+  const p = shellPage({ stored: { id: 'office', at: 1, options: {} }, shell: sh });
+  await p.settle(); p.attach();
+  assert.equal((await p.send('apps.open', { id: 'app-store' })).ok, true);
+  const root = p.document.querySelector('.wos-look');
+  sh.front = { view: 'list', thread: null, app: 'app-store', home: false };
+  closed(p, sh, 'back'); // a step inside the store
+  assert.equal(root.dataset.away, 'true', 'the store is still in front');
+  sh.front = { view: 'list', thread: null, app: null, home: true }; // Android Back / the Home tab
+  closed(p, sh, 'home');
+  assert.equal(root.dataset.away, undefined, 'never bare Classic Home: the Look is back');
+});
+
 test('the cog opens Settings with the Look aside; closing Settings brings it back; picking a Look closes Settings', async () => {
   const sh = fakeShell();
   const p = shellPage({ stored: { id: 'pasture', at: 1, options: {} }, shell: sh });

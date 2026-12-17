@@ -280,11 +280,12 @@
     // Settings, or where an action in it went (a chat, an app or a draft it opened, e.g. Privacy's Ask my Wizard).
     if (w.kind === 'settings') return st || (realThread(r) && r.thread !== before.thread) || draftUp(r) || (r.thread === '__new__' && before.thread !== '__new__') || (!!appOf(r) && appOf(r) !== 'settings' && appOf(r) !== appOf(before));
     if (st) return true; // Settings opened on top of what the Look opened: still away
+    if (r.home) return false; // Home (the phone's Home tab, Back to Home, the desktop's Home): the Look is Home
     // The tapped chat, or another one he went on to from it; not the chat that was already open behind the Look.
     if (w.kind === 'thread') return (!!w.id && r.thread === w.id) || (realThread(r) && r.thread !== before.thread) || draftUp(r);
     if (w.kind === 'compose') return (realThread(r) && r.thread !== before.thread) || draftUp(r);
     // An app: the app that was in front once it opened (an app that is a chats window has no app id: its thread).
-    if (w.kind === 'app') { const S = w.snap || {}; return appOf(S) ? appOf(r) === appOf(S) : (realThread(r) || r.view === 'list'); }
+    if (w.kind === 'app') { const S = w.snap || {}; return appOf(S) ? appOf(r) === appOf(S) : (!!appOf(r) || realThread(r) || r.view === 'list'); }
     let v = ''; try { v = String(sh?.voice?.() || ''); } catch (_) {}
     return (!!v && v !== 'idle') || realThread(r) || draftUp(r);
   }

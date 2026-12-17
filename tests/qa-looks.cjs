@@ -344,6 +344,23 @@ async function closeFront(page) {
           await shot(s.page, `looks-${name}-office-app.png`);
           r.appClosed = await closeFront(s.page);
           assert.ok(r.appClosed, `${name}: closing the app brings the Office back ${JSON.stringify(await front(s.page))}`);
+          // Phone: every app door, closed with Android Back and with the Home tab, lands on the Office (never bare Home).
+          if (VARIANTS[name].phone) {
+            const apps = (await fr.locator('.door:not([data-app="wizard"])').evaluateAll(n => n.map(d => d.dataset.app))).slice(0, 4);
+            r.doorWays = {};
+            for (const way of ['native', 'home']) for (const a of apps) {
+              await nap(400);
+              await fr.locator(`.door[data-app="${a}"]`).dispatchEvent('click');
+              const open = await s.page.waitForFunction(() => document.querySelector('.wos-look')?.dataset.away === 'true', null, { timeout: 4000 }).then(() => true, () => false);
+              await nap(1200);
+              if (way === 'native') await s.page.evaluate(() => window.__wosNativeBack());
+              else await s.page.locator('.sec-tile[data-sec="home"]:visible').first().click();
+              const back = await s.page.waitForFunction(() => document.querySelector('.wos-look') && document.querySelector('.wos-look').dataset.away !== 'true', null, { timeout: 2500 }).then(() => true, () => false);
+              r.doorWays[way + ':' + a] = open && back ? 'ok' : `fail(open=${open},back=${back},${JSON.stringify((await front(s.page)).route)})`;
+              if (!back) { await shot(s.page, `looks-${name}-fail-door-${way}-${a}.png`); await s.page.evaluate(() => window.__wos.onBack()); await nap(1000); }
+            }
+            assert.ok(Object.values(r.doorWays).every(x => x === 'ok'), `${name}: every Office door closes back to the Office ${JSON.stringify(r.doorWays)}`);
+          }
         }
         await s.context.close();
       }
