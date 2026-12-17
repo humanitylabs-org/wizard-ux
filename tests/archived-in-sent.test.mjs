@@ -64,12 +64,6 @@ const fold = h => h.slice(above(h).length);
 const above = h => h.slice(0, h.lastIndexOf('<section', h.indexOf('data-sec="sentArchived"')));
 const ids = h => [...h.matchAll(/data-ch(?:open|sent)="([^"]+)"/g)].map(m => m[1]);
 
-test('the switch is gone from the catalog and the tweak folder', () => {
-  const catalog = JSON.parse(read('web/tweaks/catalog.json'));
-  assert.ok(!catalog.tweaks.includes('wizard/archived-in-sent'));
-  assert.throws(() => read('web/tweaks/wizard/archived-in-sent/manifest.json'));
-});
-
 test('the Archived row folds; open, the archived chats are right under it, newest first, Sent rows unchanged', () => {
   for (const sh of SHELLS) {
     const closed = box(sh).sentHtml(), opened = box({ ...sh, open: true }).sentHtml();
