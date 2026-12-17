@@ -180,9 +180,10 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Answers to your questions in Inbox**: Once, with the verdict.
 - **Ignored offers stop asking**: Ignored offers lapse.
 - **Links open in apps**: X posts in Social.
+- **Look up in notes**: Notes, chats.
 - **Looks**: Whole-window Looks.
 - **Notifications like a Mac**: Mac-style cards.
-- **Phone steps in Devices**: Not set up: Tailscale, app, pair.
+- **Phone steps in Devices**: Tailscale, app, pair.
 - **Voice calls in apps**: Voice calls.
 - **Working chats in Inbox**: At its bottom.
 
@@ -192,7 +193,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Send and go**: On desktop, sending opens a fresh chat. Where: Settings › Appearance › Desktop.
 - **Short answer first**: One-line answer first. Where: Settings › Chats & app screens › Replies.
 - **Tell the team about failed updates**: Files update bugs. Where: Settings › About & updates › Updates › Tell the team about failed updates.
-- **Private first setup**: New installs start private with Tinfoil. Where: Settings › AI › Setup.
+- **Private first setup**: New installs start on Tinfoil. Where: Settings › AI › Setup.
 - **Bottom app bar on desktop**: Any width. Where: Settings › Appearance › Bottom app bar on desktop.
 - **Chats left, Apps right**: Wide. Where: Settings › Appearance › Desktop.
 - **Share feature counts**: Shares tried switches. Where: Settings › Privacy › Feature counts.
