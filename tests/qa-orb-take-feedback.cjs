@@ -23,11 +23,11 @@ fs.mkdirSync(out, { recursive: true });
 const nap = ms => new Promise(r => setTimeout(r, ms));
 const fails = [], ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!cond) fails.push(msg); };
 
-async function boot(browser, { width, height, skin, shell = 'phone' }) {
+async function boot(browser, { width, height, skin, shell = 'phone', mix = null }) {
   const context = await browser.newContext({ viewport: { width, height }, isMobile: shell === 'phone', hasTouch: true, serviceWorkers: 'block', userAgent: shell === 'phone' ? ANDROID : undefined });
   const held = { list: [], mode: 'empty' };
   await context.routeWebSocket('**/*', w => w.close());
-  await context.addInitScript(({ skin, APPS, shell }) => {
+  await context.addInitScript(({ skin, APPS, shell, mix }) => {
     if (window !== top) return;
     const seed = { 'wux.apps.v1': JSON.stringify(APPS), 'wos.shell': shell, 'wux.shell': shell, 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.onboarded': '1', 'wos.voiceTipSeen': 'true', 'wos.skin': skin };
     for (const [k, v] of Object.entries(seed)) localStorage.setItem(k, v);
@@ -35,7 +35,8 @@ async function boot(browser, { width, height, skin, shell = 'phone' }) {
       const ac = new AudioContext(), o = ac.createOscillator(), dst = ac.createMediaStreamDestination(); o.connect(dst); o.start();
       return dst.stream;
     };
-  }, { skin, APPS, shell });
+    if (mix) localStorage.setItem('wos.skin-tweaks.v1', JSON.stringify({ version: 1, preset: 'none', off: {}, mix }));
+  }, { skin, APPS, shell, mix });
   await context.route('**/*', async r => {
     const q = r.request(), u = new URL(q.url()), p = u.pathname, method = q.method();
     if (u.origin !== origin) return r.abort();
@@ -105,8 +106,8 @@ async function shortTake(page) {
   await page.waitForFunction(() => __wos.voice === 'listen', null, { timeout: 8000, polling: 10 });
   // The take ends now and counts as too short whatever the machine's speed (the 450 ms rule in onRecStop).
   await page.evaluate(() => { __wos.V.t0 = performance.now(); __wos.finishVoice(); });
-  await page.waitForFunction(() => document.getElementById('toast').classList.contains('show'), null, { timeout: 8000 });
-  await nap(320); // its fade-in (260 ms); it stays 2.2 s
+  // Shown and done fading/sliding in (it stays 2.2 s).
+  await page.waitForFunction(() => { const t = document.getElementById('toast'); return t.classList.contains('show') && getComputedStyle(t).opacity === '1' && !t.getAnimations().length; }, null, { timeout: 8000, polling: 20 });
 }
 
 function placeChecks(tag, a, what) {
@@ -129,8 +130,7 @@ async function chatCase(browser, width, skin, where) {
     await page.screenshot({ path: path.join(out, `${width}-${skin}-${where}-listening.png`) });
     // Processing: the Sending pill beside the orb while the transcription is held.
     held.mode = 'hold'; await tapOrb(page);
-    await page.waitForFunction(() => document.querySelector('.voice.tx .transcript.brief'), null, { timeout: 8000 }).catch(() => {});
-    await nap(500);
+    await page.waitForFunction(() => { const b = document.querySelector('.voice.tx .transcript.brief'); return b && getComputedStyle(b).opacity === '1' && !b.getAnimations().length; }, null, { timeout: 8000, polling: 20 }).catch(() => {});
     const p = await look(page);
     await page.screenshot({ path: path.join(out, `${width}-${skin}-${where}-processing.png`) });
     ok(!!p.brief && p.brief.b <= p.orb.t + 24 && p.brief.t >= p.orb.t - 80 && !p.said.some(x => x.endsWith('@top')), `${tag}: processing beside the orb, nothing at the top ${JSON.stringify({ brief: p.brief, said: p.said })}`);
@@ -180,6 +180,17 @@ async function cornerCase(browser, width) {
   } finally { await context.close(); }
 }
 
+// With the Mac-style notifications switch on (its phone toast is a full-width card at the top), a take note still sits
+// beside the orb.
+async function macStyleCase(browser) {
+  const { context, page } = await boot(browser, { width: 412, height: 915, skin: 'nebula', mix: { 'wizard/mac-style-notifications': true } });
+  try {
+    await openWhere(page, 'thread'); await watchToast(page); await shortTake(page);
+    const a = await look(page);
+    placeChecks('412 nebula mac-style notifications', a, '"Didn’t catch that"');
+  } finally { await context.close(); }
+}
+
 async function genericCase(browser) {
   const { context, page } = await boot(browser, { width: 412, height: 915, skin: 'nebula' });
   try {
@@ -212,6 +223,7 @@ async function fitCase(browser) {
     for (const width of CASES) for (const skin of SKINS) for (const where of ['new', 'thread']) await chatCase(browser, width, skin, where);
     for (const width of CASES) await cornerCase(browser, width);
     await genericCase(browser);
+    await macStyleCase(browser);
     await fitCase(browser);
   } finally { await browser.close(); }
   console.log(`\n${fails.length ? 'FAILED ' + fails.length : 'ALL PASSED'} · shots in ${out}`);
