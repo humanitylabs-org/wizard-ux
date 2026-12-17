@@ -83,6 +83,24 @@ test('a waiting or failed send shows Waiting to send, never Sent', () => {
   }
 });
 
+test('a reply waiting its turn behind a running answer keeps Sending… (healthy), then Sent; a long wait says so', () => {
+  const r = rig();
+  r.ctx.awaitSent(take(r), 'x');
+  Object.assign(r.items.get('take-1'), { state: 'waiting', steerWaitSince: 1, steerWaits: 1 }); r.change();
+  assert.equal(r.painted.at(-1).label, 'Sending…', 'no Waiting to send flash for a healthy steer wait');
+  r.items.get('take-1').state = 'sent'; r.receipt(r.items.get('take-1'));
+  assert.equal(r.painted.at(-1).label, 'Sent');
+  const s = rig();
+  s.ctx.awaitSent(take(s), 'x');
+  Object.assign(s.items.get('take-1'), { state: 'waiting', steerWaitSince: 1, steerWaits: 1 }); s.change();
+  s.elapse();
+  assert.equal(s.painted.at(-1).label, 'Waiting to send', 'the slow bound still reports a long wait');
+  const t = rig();
+  t.ctx.awaitSent(take(t), 'x');
+  Object.assign(t.items.get('take-1'), { state: 'waiting', steerWaitSince: 1, steerWaits: 3 }); t.change();
+  assert.equal(t.painted.at(-1).label, 'Waiting to send', 'a stalled steer says so at once');
+});
+
 test('a slow send gives way to Waiting to send, and its late receipt paints nothing', () => {
   const r = rig();
   r.ctx.awaitSent(take(r), 'x');

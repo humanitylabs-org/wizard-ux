@@ -232,6 +232,9 @@ window.WizCore.appParts.routing = function ({ $, APP, appAt, appByName, APPS, ap
     const check = () => {
       const it = OUTBOX.get(id); if (!it) return;
       if (it.state === 'sent') { if (it.withdrawn || it.compact || it.localCompleted || it.completion === 'local') end('quiet'); }
+      // A reply into a thread whose agent is mid-answer waits its turn for a moment (outbox steer wait): that is a
+      // healthy send, so Sending… stays; the slow bound below still says Waiting to send if it lasts.
+      else if (it.state === 'waiting' && it.steerWaitSince && (it.steerWaits || 0) < 3) return;
       else if (NOT_SENT.includes(it.state)) end('late');
     };
     offs.push(OUTBOX.onSent(it => { if (it?.id === id) end(it.dumped ? 'quiet' : 'sent'); }));
