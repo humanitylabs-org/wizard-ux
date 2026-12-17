@@ -62,8 +62,12 @@ window.WizCore.appParts.search = function ({ APP, appAt, appVars, blank, CHATS, 
     let u; try { u = new URL(path, location.href); } catch (_) { return false; }
     const rel = u.pathname + u.search + u.hash;
     if (u.origin !== location.origin || appAt(rel)?.id !== id) return false;
-    // An explicit repair action is an app workflow, not a page sent for review.
-    const go = () => !!openWin({ app: 'frame', appId: id, url: rel, from: { ...fromOf(appVars.desks[appVars.idx].focus), sid: '' }, workflow: true });
+    // An app that owns a tab of the phone's bar (the Messages slot) opens at that page in its own tab, its one window
+    // reused, never as a page inside the tab in front (wizard-ux issue 3104: the Sent bar's Open chat landed in AI Chats).
+    const S = window.WizCore?.phoneSections, ownTab = !!S?.on?.() && S.slotId?.() === id;
+    // Any other app: an explicit repair action is an app workflow, not a page sent for review.
+    const go = ownTab ? () => openApp(x, { path: rel }) !== false
+      : () => !!openWin({ app: 'frame', appId: id, url: rel, from: { ...fromOf(appVars.desks[appVars.idx].focus), sid: '' }, workflow: true });
     // a layout placing the shell's opens (apps.routeOpens): the app where it shows apps, at that page
     return window.WosSkinHost?.routeOpen?.('app', { id, path: rel }, go) ? true : go();
   };
