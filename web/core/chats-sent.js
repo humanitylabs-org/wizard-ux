@@ -275,9 +275,12 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   // Sent's last row: "Archived N", drawn like Inbox's Snoozed fold; a tap opens the Archived list (sentClick
   // [data-chtgarch]), or with the switch on unfolds it in place. None at zero.
   function istArchFold() {
-    const list = istArchived(), n = list.length; if (!n) return '';
+    const on = archInSentOn() && typeof ibThreadRow === 'function';
+    // (an app's chats list, wizard-ux issue 2584: unfolded in its Sent, that app's archived chats only, like its Sent)
+    const app = on && typeof stApp !== 'undefined' && stApp, list = istArchived().filter(s => !app || window.WosAppChats?.appOf(s.id) === app);
+    const n = list.length; if (!n) return '';
     const label = `Archived, ${n} ${n === 1 ? 'chat' : 'chats'}`;
-    if (archInSentOn() && typeof ibThreadRow === 'function') {
+    if (on) {
       const open = !!chatVars.secOpen?.sentArchived;
       const rows = open ? list.sort((a, b) => (chanAt(b) || 0) - (chanAt(a) || 0)).map(s => ibThreadRow(s, 0)).join('') : '';
       return `<section class="ch-sec ch-act ch-ib ch-ist-fold${open ? ' open' : ''}" data-sec="sentArchived"><button type="button" class="ch-sec-h" data-sectoggle="sentArchived" aria-expanded="${open}" aria-label="${label}"><span>Archived</span><small>${n}</small><i aria-hidden="true"></i></button>${open ? `<div class="ch-sec-b">${rows}</div>` : ''}</section>`;

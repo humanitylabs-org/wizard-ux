@@ -31,7 +31,7 @@ const sentRows = () => ['d1', 'read'].map((t, i) => ({ id: 'sent_' + String(i).r
 const groups = rows => ({ working: [], ready: rows.filter(s => !s.archived), deferred: [], archive: rows.filter(s => s.archived) });
 const mainSrc = p => { try { return execFileSync('git', ['show', 'origin/main:' + p], { cwd: new URL('..', import.meta.url), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch (_) { return null; } };
 
-function box({ shell = 'phone', layout = '', on = false, src = read, channels = CHANNELS, open = false } = {}) {
+function box({ shell = 'phone', layout = '', on = false, src = read, channels = CHANNELS, open = false, app = '' } = {}) {
   const rows = sessions(), st = { ok: true, gone: false, rows: sentRows(), next: null };
   const LIVE = { workGroups: groups, cardAt: s => iso(s.at), quietReply: () => false, sentLog: { state: () => st, fresh() {}, read: async () => st },
     agentInbox: { needs: () => [], records: () => [] }, onChange() {}, session: id => rows.find(s => s.id === id) || null, sessionsFor: () => rows, isNew: s => !!s.fresh,
@@ -40,10 +40,11 @@ function box({ shell = 'phone', layout = '', on = false, src = read, channels = 
   ctx.window = ctx; ctx.globalThis = ctx;
   ctx.document = { documentElement: { dataset: { shell, ...(layout ? { layout } : {}), tweaks: on ? 'miguel/send-and-go ' + SWITCH : 'miguel/send-and-go' } } };
   ctx.localStorage = { setItem() {} };
+  ctx.WosAppChats = { appOf: id => id === 'x-new' || id === 'read' ? 'notes' : '' }; // (an app's chats list)
   ctx.WizChatsListModel = M; ctx.WizCore = { chatsParts: {}, activityReady: () => 0, inboxIds: () => new Set(rows.filter(s => s.id !== 'read' && s.id !== 'd1').map(s => s.id)) }; // (read and d1: in Sent)
   vm.runInContext(src('web/core/chats-sent.js'), ctx); // (defines WizCore.pillBar)
   vm.runInContext(src('web/core/chats-inboxrows.js'), ctx);
-  const CH = { main: {} }, chatVars = { readyOrder: 'newest', secOpen: { snoozed: false, ...(open ? { sentArchived: true } : {}) }, chanView: 'activity' };
+  const CH = { main: app ? { appList: app } : {} }, chatVars = { readyOrder: 'newest', secOpen: { snoozed: false, ...(open ? { sentArchived: true } : {}) }, chanView: 'activity' };
   const W = { main: { id: 'main', thread: null } };
   const feed = null;
   const ib = ctx.WizCore.chatsParts.inboxrows({
@@ -97,5 +98,13 @@ test('on: the Archived row folds; open, the archived chats are right under it, n
     assert.match(fo, /aria-label="Archived, 2 chats"/);
     assert.deepEqual(ids(fo), ['x-new', 'x-old'], 'open: the archived chats, newest first');
     assert.ok(!ids(before).some(id => id.startsWith('x-')), 'archived chats stay out of Sent itself');
+  }
+});
+
+test('on, in an app’s chats list: the unfolded Archived holds that app’s archived chats only, like its Sent', () => {
+  for (const sh of SHELLS) {
+    const f = fold(box({ ...sh, on: true, open: true, app: 'notes' }).sentHtml());
+    assert.deepEqual(ids(f), ['x-new'], sh.shell);
+    assert.match(f, /aria-label="Archived, 1 chat"/);
   }
 });
