@@ -17,9 +17,9 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Owner signatures | `WizardApp.identity.*`→`wizardDevicePort` |
 | Agent chat | `WizardApp.nav.openThread(sessionId, {reply})`, `nav.openContextDraft` |
 | App identity/root | `WizardAppIdentity` (`web/core/app-identity.js`), SDK-loaded |
-| Composer input | `WizardApp.composer.bind`; `WizComposerInput.appendText` (`web/core/composer-input.js`) |
+| Composer input | `WizardApp.composer.bind`; `WizComposerInput.appendText`, `.showEnd` (`web/core/composer-input.js`) |
 | File chip before send | `WizardApp.attachChip.node` (Chats' tray, `core/attach-chip.js`) |
-| Photo/video/PDF viewer | `WizardApp.media.view(items, i)`=`WosChat.viewer` (zoom, on); Mac: `.wz-clear-chrome` |
+| Photo/video/PDF viewer | `WizardApp.media.view(items, i)`=`WosChat.viewer` (zoom, Copy image→PNG, on); Mac: `.wz-clear-chrome` |
 | Same-app companion | `WizardApp.shell.openCompanion`→`WizCompanionPane` (`web/core/companion-pane.js`); [API](shared-app-services-host.md) |
 | Back in app; leave on dismiss | `WizardApp.back.register/push`, `nav.back/onHome`; `WizOpenApp(id,path)` checks repair URL+origin |
 | Skin/tokens/mode | `WizardApp.theme.get/onChange`, `--wz-*` (`--wz-owner-message`); popup `--wz-panel`; fresh `view.onRefresh` |
@@ -53,7 +53,7 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Chats | `WizCore`(`chats.js`); desktop `keepThreadOpen`; Archive/Snooze→`archiveOrder`/`listBeside`→`leaveFinishedThread`; `WizLive.messages`/`firstMessages`/`readyRank`; `setFocus`/`migrateChatsFocus`; Esc→`CHATS.clearFilter(id::list)`; `inboxIds`/`attentionTriage`; Stop `chats-threadacts`; Tags hide/added;alerts 1-row;`tagIcons`.cool (on for all) |
 | Chats list model | `WizChatsListModel` (`chats-list-model.js`): `executionStatus`/`isListWorking`; `workingSort`; `background`, failed helper,`followUpWorking`: Working; `WizLive.workingOrder`; `activityList`,`placeOf`/`learnedPlace`/`wantedResult`; Ready's `orderBar`; `sentThreads` (`live`) |
 | Pane placement | `WizCore.panes` (`pane-layout.js`): Classic split/cols; tiled/centre/pair/full geometry/focus/ratios/dock (<1100px bar); AI keys/Back |
-| Phone bar | `WizCore.phoneBar` (`phone-bar.js`): `doubleTap`/triple,`point`,`thumb`(phone),`slotApp`,labels,bubbles/robot; orb `orbIcon`/`orbOf` |
+| Phone bar | `WizCore.phoneBar` (`phone-bar.js`): `doubleTap`/triple/`tapWait`,`point`,`thumb`(phone),`slotApp`,labels,bubbles/robot; orb `orbIcon`/`orbOf` |
 | Desktop lifecycle | `WizDesktop.host` (`core/desktop-host.js`): snapshots, retained frames/readiness/tools, open/focus/close, onChange, panes; chats(id), settings, placements() |
 | Chat time | `WizCore.ago` (`core.js`): hours <24h, then owner day |
 | Chat state | `WizLive`: `cardAt`, rename/read fence, `chanStore`/`chanDaily`/`agentInbox`/`peekSession`, `listOverrides` (414); `WizCore.chats` dispose |

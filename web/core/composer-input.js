@@ -52,7 +52,25 @@
     field.setRangeText(text, at, v.length, 'end');
     const n = field.value.length; try { field.setSelectionRange(n, n); } catch (_) {}
     field.dispatchEvent(new ((field.ownerDocument || document).defaultView || window).InputEvent('input', { bubbles: true, inputType: 'insertFromPaste', data: text }));
+    showEnd(field);
     return { at, text, removed };
+  }
+
+  // Text added at the end (a quote, a reply shortcut, a shared item): show the bottom of the box, where the caret and
+  // the line to type on are (wizard-ux#3085). The box's own autosize keeps the old scroll on purpose, so this runs
+  // after it (the input event), and keeps the bottom in view for the next ~40 frames while the box settles (a width
+  // change a moment later re-wraps the text one line taller), until the person scrolls or types.
+  function showEnd(field) {
+    if (!field) return;
+    const win = (field.ownerDocument || document).defaultView || window, raf = win.requestAnimationFrame, value = field.value;
+    let at = null, frames = 0;
+    const pin = () => {
+      if (field.isConnected === false || field.value !== value) return; // gone, or typed into: the browser shows the caret
+      if (at !== null && field.scrollTop !== at) return; // the person scrolled
+      field.scrollTop = field.scrollHeight; at = field.scrollTop;
+      if (typeof raf === 'function' && ++frames < 40) raf.call(win, pin);
+    };
+    pin();
   }
 
   // A Ctrl/Cmd+Enter or hardware-keyboard Enter that should send.
@@ -110,5 +128,5 @@
     return () => { for (const [t, fn] of on) root.removeEventListener(t, fn); };
   }
 
-  window.WizComposerInput = Object.freeze({ bind, insertText, appendText, isSendKey, emptyPasteNotice: EMPTY_PASTE });
+  window.WizComposerInput = Object.freeze({ bind, insertText, appendText, showEnd, isSendKey, emptyPasteNotice: EMPTY_PASTE });
 })();

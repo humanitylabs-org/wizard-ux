@@ -186,6 +186,18 @@ window.WizCore.desktopParts.boot = function ({ $$, APP, appAt, appOf, APPS, ask,
     // a New chat in it.
     showChats: () => !!skinShowChats(),
     newChat: () => { const w = skinShowChats(); if (!w) return false; newChat(); return true; },
+    // The narrow window's AI chats double tap (wizard-ux issue 3082; the phone's csInbox, app-chatsswitch.js): the
+    // sidebar list on Inbox, a search or filter cleared, at the top.
+    chatsInbox: () => {
+      const w = sideMain(); if (!w) return false;
+      const pane = listWin(w.id, 'side'), c = CHATS.ch?.(pane.id), sw = CHATS.switcher;
+      if (c && (c.q || c.filter || c.tsearch || c.sheet)) { c.tsearch = false; c.sheet = false; CHATS.clearAll?.(pane); }
+      if (sw && sw.view(pane) !== 'inbox') sw.go(pane, 'inbox');
+      syncChatsPane(w.id);
+      const top = () => { const sc = desktopVars.sideHost?.querySelector?.('.ch-scroll'); if (sc && sc.scrollTop) sc.scrollTop = 0; };
+      top(); requestAnimationFrame(top);
+      return true;
+    },
     /* The AI apps sidebar's Channels pane (wizard-ux issue 1256): the main Chats window's own list
      * drawn into the layout's node as id::side (tabs, channels, a feed and its box; empty with the switch off). Its
      * clicks go through Chats' own handler; a post opens in the main Chats window like a sidebar row. */

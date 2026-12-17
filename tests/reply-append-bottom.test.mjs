@@ -58,3 +58,33 @@ test('an empty box (or only blank lines) gets the block with no blank lines abov
   for (const v of ['', '\n\n', '   ']) { const f = field(v, 0); C.appendText(f, BLOCK); assert.equal(f.value, BLOCK, JSON.stringify(v)); }
   assert.equal(C.appendText(field('x', 0), ''), null, 'nothing to add: nothing changes');
 });
+
+// wizard-ux#3085: a block taller than the reply box leaves the box showing its bottom (the caret line), also when the
+// box's autosize (the input event) put the old scroll back, and while the box settles in the next frames.
+function tall(C) {
+  const frames = [], f = field('Draft\nwith\nlines', 0);
+  f.scrollTop = 0; f.scrollHeight = 0; f.isConnected = true;
+  f.dispatchEvent = function (e) { this.events.push(e); this.scrollHeight = 600; this.scrollTop = 0; return true; }; // autosize keeps the old scroll
+  f.ownerDocument = { defaultView: { InputEvent: class { constructor(type, o) { this.type = type; Object.assign(this, o); } }, requestAnimationFrame: fn => frames.push(fn) } };
+  C.appendText(f, BLOCK);
+  return { f, next: () => { const fn = frames.shift(); if (fn) fn(); return !!fn; } };
+}
+test('after the block the reply box is scrolled to its bottom, and kept there while it re-wraps', () => {
+  const { f, next } = tall(load());
+  assert.equal(f.scrollTop, 600, 'scrolled to the bottom right after the insert');
+  f.scrollHeight = 620; // a moment later the box is a little narrower: one more line
+  assert.ok(next()); assert.equal(f.scrollTop, 620, 'still the bottom in the next frame');
+  let n = 0; while (next()) n++;
+  assert.ok(n > 10 && n < 40, `it stops after a short while (${n} more frames)`);
+});
+test('the person scrolling or typing ends the keeping, and nothing to scroll does not throw', () => {
+  const C = load();
+  let { f, next } = tall(C);
+  f.scrollTop = 100; f.scrollHeight = 640; next();
+  assert.equal(f.scrollTop, 100, 'scrolled up by hand: left where the person put it');
+  assert.equal(next(), false, 'and no more frames');
+  ({ f, next } = tall(C));
+  f.value += 'typed'; f.scrollHeight = 640; next();
+  assert.equal(f.scrollTop, 600, 'typed into: the browser keeps the caret in view itself');
+  C.showEnd(null);
+});

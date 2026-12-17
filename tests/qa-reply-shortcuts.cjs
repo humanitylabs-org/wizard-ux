@@ -63,7 +63,7 @@ function makeBox({ saver = true } = {}) {
   return box;
 }
 
-async function device(browser, box, { shell, skin, entry, w, h }) {
+async function device(browser, box, { shell, skin, entry, w, h, msgs = MSGS }) {
   const phone = shell === 'phone';
   const context = await browser.newContext({ viewport: { width: w, height: h }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', reducedMotion: 'reduce',
     permissions: ['clipboard-read', 'clipboard-write'],
@@ -112,7 +112,7 @@ async function device(browser, box, { shell, skin, entry, w, h }) {
     if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: ROUTED[u.searchParams.get('agent')] || ROWS, has_more: false } });
     const m = /^\/wizard\/hermes\/api\/sessions\/([^/]+)(\/messages)?$/.exec(p);
     if (m) { const s = ALL.find(x => x.id === decodeURIComponent(m[1])); if (!s) return r.fulfill({ status: 404, json: {} });
-      return r.fulfill({ json: m[2] ? { messages: MSGS } : { session: s } }); }
+      return r.fulfill({ json: m[2] ? { messages: msgs } : { session: s } }); }
     return r.fulfill({ json: ownerRead(p) });
   });
   const page = await context.newPage(); page.on('pageerror', e => entry.errors.push(e.message));
@@ -181,7 +181,9 @@ const H = {
   chipList: page => page.evaluate(() => [...document.querySelectorAll('[data-selchips] [data-chiprow] .st-tx b')].map(b => b.textContent.trim())),
 };
 
-(async () => {
+// tests/qa-reply-append-scroll.cjs drives the same box and thread (wizard-ux#3085).
+module.exports = { device, H, makeBox, nap };
+if (require.main === module) (async () => {
   const browser = await chromium.launch(), report = [];
   const shared = makeBox();
   try {

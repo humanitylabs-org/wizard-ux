@@ -149,7 +149,7 @@
    * narrower window), front() (the app in front, '' for none), chatsFront() (a chat or the chats list
    * in front: true; Home's new chat: false; null where the list sits beside Home), home(), chats(), chatsList() (a view
    * was picked), app(id), store() (the App Store), chatsTitle() (the chats list's title ▾, the Chats switcher's
-   * button), badge(id), toast(text). */
+   * button), chatsInbox() / chatsNew() (AI chats' double / triple tap, wizard-ux issue 3082), badge(id), toast(text). */
   function desktop(o) {
     const { APP, APPS } = window.WizCore.apps('desktop');
     const CHATS_APP = APP.wizard || { id: 'wizard', name: 'Chats' };
@@ -257,8 +257,14 @@
     /* ---- taps and holds (the phone's: app-sections.js and app-chatsswitch.js) ---- */
     let quiet = 0, finger = null;
     const tileOf = e => e.target.closest?.('.sec-tile');
+    // AI chats' taps as the phone's (wizard-ux issue 3082): the menu and the double tap's Inbox wait out the window
+    const chatsTap = tapWait();
     // (before the Chats switcher's own outside-press close, so a tap on AI chats with its menu up only closes it)
-    on(window, 'pointerdown', e => { if (chatsOpen() && tileOf(e)?.dataset.sec === 'chats' && o.bar.contains(e.target)) chatsClosedAt = Date.now(); }, true);
+    on(window, 'pointerdown', e => {
+      const mine = tileOf(e)?.dataset.sec === 'chats' && o.bar.contains(e.target);
+      if (!mine) chatsTap.cancel(); // (a press anywhere else drops a tap still waiting)
+      if (chatsOpen() && mine) chatsClosedAt = Date.now();
+    }, true);
     on(o.bar, 'click', e => {
       const b = tileOf(e); if (!b || !live()) return;
       e.stopPropagation();
@@ -266,8 +272,14 @@
       const n = b.dataset.sec, A = window.WizCore.appsPanel;
       if (n === 'home') { asked = 'home'; o.home(); paint(); return; }
       if (n === 'chats') {
-        if (chatsOpen() || Date.now() - chatsClosedAt < 400) { window.WizCore.chatsSwitcher?.close?.(); return; }
-        if (current() === 'chats') { openChats(b); return; }
+        const S = window.WizCore.chatsSwitcher;
+        if (chatsTap.triple()) { chatsTap.cancel(); S?.close?.(); o.chatsNew?.(); paint(); return; }
+        if (chatsTap.double()) { S?.close?.(); if (o.chatsInbox) chatsTap.later(e, () => { if (live()) { o.chatsInbox(); paint(); } }); return; }
+        if (chatsOpen() || Date.now() - chatsClosedAt < 400) { S?.close?.(); return; }
+        if (current() === 'chats') {
+          chatsTap.later(e, () => { if (live() && !chatsOpen() && current() === 'chats') openChats(o.bar.querySelector('.sec-tile[data-sec="chats"]') || b); });
+          return;
+        }
         asked = 'chats'; o.chats(); paint();
         return;
       }
@@ -288,6 +300,7 @@
       const n = b.dataset.sec; if (n === 'home') return;
       try { b.setPointerCapture(e.pointerId); } catch (_) {}
       if (n === 'chats') {
+        chatsTap.down(e);
         finger = { id: e.pointerId, x: e.clientX, y: e.clientY, sec: n, held: false, t: setTimeout(() => { if (!finger) return; finger.held = true; quiet = Date.now() + 900; if (!chatsOpen()) openChats(b); }, 350) };
         return;
       }
@@ -386,5 +399,23 @@
       triple() { if (!third) return false; third = false; at = -1e9; gap = 1e9; return true; },
     };
   }
-  window.WizCore.phoneBar = Object.freeze({ SLOT_KEY, pinned, defaultSlot, slotId, slotApp, sigil, appIcon, orbIcon, orbOf, orbShape, navMask, tiles, html, put, desktop, point, thumb, order, doubleTap, DBL_MS });
+  /* A tile whose taps mean more than one thing (AI chats: menu, Inbox, New chat; wizard-ux issue 3082, James, 17 Dec
+   * 2026: "the single tap should wait however many milliseconds to confirm it's not a double tap or a triple tap"):
+   * doubleTap's pairs plus `later(e, f)`, which runs f once the window since this tap's finger-down has passed (by the
+   * events' own time stamps; at once when a busy phone got the click that late). The next finger-down (`down`) or
+   * `cancel()` drops it, so a double tap never shows what a single would and a triple never shows the double's. */
+  function tapWait(ms = DBL_MS) {
+    const pair = doubleTap(ms); let downAt = null, t = null;
+    const cancel = () => { if (t === null) return false; clearTimeout(t); t = null; return true; };
+    return {
+      down(e) { cancel(); downAt = tapTime(e); return pair.down(e); },
+      double: () => pair.double(), triple: () => pair.triple(), cancel, pending: () => t !== null,
+      later(e, f) {
+        cancel();
+        const left = downAt === null ? ms : Math.max(0, Math.min(ms, downAt + ms - tapTime(e)));
+        t = setTimeout(() => { t = null; f(); }, left);
+      },
+    };
+  }
+  window.WizCore.phoneBar = Object.freeze({ SLOT_KEY, pinned, defaultSlot, slotId, slotApp, sigil, appIcon, orbIcon, orbOf, orbShape, navMask, tiles, html, put, desktop, point, thumb, order, doubleTap, tapWait, DBL_MS });
 })();
