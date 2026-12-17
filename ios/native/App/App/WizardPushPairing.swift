@@ -17,7 +17,13 @@ enum WizardPushPairing {
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.httpBody = Data(#"{"name": "iPhone"}"#.utf8)
         URLSession.shared.dataTask(with: req) { data, response, _ in
-            defer { DispatchQueue.main.async { running = false } }
+            defer {
+                DispatchQueue.main.async {
+                    running = false
+                    // Another Wizard was saved while this one was asked: pair with that one now, not at the next start.
+                    if WizardAddress.current != origin { ensure() }
+                }
+            }
             guard (response as? HTTPURLResponse)?.statusCode == 200, let data = data,
                   let keys = WizardPushSeal.keys(fromPairAnswer: data, origin: origin.absoluteString) else { return }
             WizardPushKeychain.save(keys)
