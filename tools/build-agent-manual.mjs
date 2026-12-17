@@ -283,7 +283,10 @@ export function render(data, help) {
   if (h.retired && Object.keys(h.retired).length) {
     // Switches that were removed (on for everyone, or dropped): owners and old chats still name them.
     o.push('', 'No longer switches (owners and old chats may still name them):');
-    for (const [name, t] of Object.entries(h.retired)) o.push(`- **${name}**: ${t}`);
+    // The plain "on for all." ones share one line (every name kept), so the manual stays under SIZE_BUDGET as switches retire.
+    const plain = Object.entries(h.retired).filter(([, t]) => t === 'on for all.').map(([name]) => name);
+    if (plain.length) o.push(`- On for all: ${plain.join('; ')}.`);
+    for (const [name, t] of Object.entries(h.retired)) if (t !== 'on for all.') o.push(`- **${name}**: ${t}`);
   }
   o.push('', '## How do I…', '');
   for (const [q, a] of Object.entries(h.howTo || {})) o.push(`- **${q}** ${a}`);

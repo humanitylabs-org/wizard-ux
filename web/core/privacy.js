@@ -251,12 +251,43 @@
     if (t.dataset.pmAgents != null) { const id = P.st?.standard_agent || 'hermes'; close(); window.WosAppRoute?.openAgents?.(id); return; }
     if (t.dataset.pmAsk != null) ask();
   }
+  /* Installed app files (humanitylabs-org/wizard-os#799, switch wizard/app-files-lock, off by default): whether this
+   * Wizard's agent can change installed apps' files and skills. A fresh Wizard runs its agent in its own container,
+   * which sees app skills only through a read-only folder (locked). A Wizard installed alongside an existing Hermes
+   * runs that Hermes directly on the computer as the owner (the Agent Service's /wizard/v1/setup says
+   * launch_mode: alongside), so no file permission can stop it (not locked). Read when Settings › Privacy draws it. */
+  const LOCK = 'wizard/app-files-lock', SETUP = '/wizard/v1/setup';
+  const L = { mode: '', at: 0, reading: null, tries: 0 };
+  const lockOn = () => { try { const r = document.documentElement; return String(r.dataset?.tweaks ?? r.getAttribute?.('data-tweaks') ?? '').split(' ').includes(LOCK); } catch (e) { return false; } };
+  function readLock() {
+    // Asked again after 30 s, or 3 s when the last ask got no answer (a box still starting).
+    if (L.reading || (L.at && Date.now() - L.at < (L.mode === 'unknown' ? 3000 : 30000))) return;
+    L.reading = getJson(SETUP).catch(() => null).then(j => { L.mode = !j ? 'unknown' : j.launch_mode === 'alongside' ? 'open' : 'locked'; })
+      .finally(() => {
+        L.at = Date.now(); L.reading = null; L.tries = L.mode === 'unknown' ? (L.tries || 0) + 1 : 0; repaint();
+        // No answer: the page asks again by itself a few times (each repaint of an open Privacy page reads again).
+        if (L.mode === 'unknown' && L.tries < 5) setTimeout(() => { if (lockOn()) repaint(); }, 3100);
+      });
+  }
+  function lockHtml() {
+    readLock();
+    const [state, why] = {
+      locked: ['Locked', 'Your agent runs in its own container and can only read your apps’ files and skills. Only app updates and the Builder change them.'],
+      open: ['Not locked', 'Your agent (Hermes) runs directly on this computer as you, with the same access you have, so it could change your apps’ files and skills. A new Wizard keeps its agent in its own container, where it can’t.'],
+      unknown: ['Couldn’t check', 'This Wizard didn’t say how its agent runs. Try again in a moment.'],
+    }[L.mode] || ['Checking…', ''];
+    return `<div class="st-group" data-app-files-lock="${esc(L.mode || 'checking')}"><h4>Installed app files</h4><div class="st-row wz-row" role="status"><span class="st-tx"><b>${esc(state)}</b>${why ? `<small>${esc(why)}</small>` : ''}</span></div></div>`;
+  }
   try {
     window.WosSettings?.register?.({ id: 'private-mode', page: 'privacy', aliases: ['private-mode', 'privacy-check', 'private-ai'], html: pageHtml, act: () => false });
     // Share feature counts with the team, below Private AI (wizard-ux issue 2053, on for everyone since 9 Dec 2026;
     // row, state and prompt are core/settings.js countsPrivacy).
     const fc = window.WosSettings?.countsPrivacy;
     if (fc) window.WosSettings?.register?.({ id: 'feature-counts', page: 'privacy', aliases: ['feature-counts', 'share-feature-counts'], html: fc.html, act: fc.act });
+  } catch (e) { console.error(e); }
+  // Below Private AI and Feature counts, only while wizard/app-files-lock is on (with it off Privacy is unchanged).
+  try {
+    window.WosSettings?.register?.({ id: 'app-files-lock', page: 'privacy', aliases: ['app-files-lock', 'installed-app-files', 'sealed-apps'], available: lockOn, html: lockHtml, act: () => false });
   } catch (e) { console.error(e); }
   window.WosPrivacy = {
     on, open, close, back: () => close() ? 'privacy' : '', read,

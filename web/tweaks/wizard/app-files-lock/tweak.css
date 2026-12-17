@@ -1,0 +1,2 @@
+/* Installed app files lock (wizard-os#799): the reason under Locked / Not locked wraps instead of being cut off. */
+html[data-tweaks~="wizard/app-files-lock"] [data-app-files-lock] .st-tx small { white-space: normal; line-height: 1.45; }
