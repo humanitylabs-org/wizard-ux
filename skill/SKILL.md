@@ -85,9 +85,9 @@ Appearance: the skin (look), colors, mode, background, desktop view, window opac
 - Text size: Small to Larger, this device.
 
 ### Try new features
-Try new features: the feature switches (see below). (only on the For testers channel, when there are switches).
+Try new features: see Feature switches. (only on the For testers channel, when there are switches).
 - Try new features: unfinished features to try, A to Z.
-  - Try new features: the feature switches, see Feature switches below
+  - Try new features: see Feature switches below
 
 ### Chats & app screens
 Chats & app screens: how Chats behaves and looks, which Chats app is the default, and app screens.
@@ -180,6 +180,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Answers to your questions in Inbox**: Once, with the verdict.
 - **Ignored offers stop asking**: Ignored offers lapse.
 - **Links open in apps**: X posts in Social.
+- **Look up research**: Thread + web search.
 - **Looks**: Whole-window Looks.
 - **Notifications like a Mac**: Mac-style cards.
 - **Phone steps in Devices**: Not set up: Tailscale, app, pair.
