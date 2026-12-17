@@ -204,8 +204,7 @@ window.WosChatPower = function chatPower(A) {
     if (b && onScreen(nb) && b.hidden !== hidden) b.hidden = hidden;
     A.paintJump?.(el, nb); // the jump-to-Needs-you pills (wizard-ux issue 1359) follow every scroll and repaint
   }
-  const unreadAtLatest = () => { const d = document.documentElement?.dataset || {};
-    return d.shell === 'desktop' && (d.tweaks || '').split(' ').includes('wizard/unread-at-latest'); };
+  const unreadAtLatest = () => (document.documentElement?.dataset || {}).shell === 'desktop';
   function position(w, el, nb, o) {
     const c = ch(w.id), sid = w.thread;
     // The options name the turns of ONE thread (issue 1581): a resume after a link or Back must never place the next
@@ -236,10 +235,11 @@ window.WosChatPower = function chatPower(A) {
       // position in every thread"). It is anchored on the message he was reading, so the new reply below cannot move it
       // (↓ Latest shows it). A place at the bottom keeps the rules below: an unread thread or a newer reply opens at its
       // newest reply, as does a thread with no place from the last hour.
-      // Switch wizard/unread-at-latest (humanitylabs-org/wizard-ux#3115, off by default): on the desktop a chat that was
-      // unread when he opened it from the list opens at its bottom, newest reply in view, over that kept place. The
-      // opening place is chosen again when the newest reply lands after the first paint (posCached below), until he
-      // scrolls. Back into a thread, read chats and the phone keep the rule above.
+      // wizard-ux issue 3115 (on for everyone since show-and-tell 17 Dec 2026, switch wizard/unread-at-latest
+      // removed): on the desktop a chat that was unread when he opened it from the list opens at its bottom, newest
+      // reply in view, over that kept place. The opening place is chosen again when the newest reply lands after the
+      // first paint (posCached below), until he scrolls. Back into a thread, read chats and the phone keep the rule
+      // above.
       // Unread is read from the window's own row (c.unreadLatest, set by opened()): a routed agent's thread can share its
       // id with a main one.
       const latest = c.unreadLatest === sid && c.backTo !== sid && unreadAtLatest();
@@ -249,8 +249,8 @@ window.WosChatPower = function chatPower(A) {
       // That kept place also wins over the Needs you landing (needsLand asks keptPlace): Archive or Snooze in a linked
       // thread, Back, or a reopen returns to the message he was reading, not the top of the newest reply that asks him
       // something (James, 29 Nov 2026, issue 2092); the amber jump pill and ↓ Latest still lead to it.
-      // An unread chat opened at its latest (switch wizard/unread-at-latest) counts as kept too, so the Needs you landing
-      // never moves him off the newest reply to an older ask.
+      // An unread chat opened at its latest (desktop) counts as kept too, so the Needs you landing never moves him
+      // off the newest reply to an older ask.
       c.keptFor = reading || latest ? sid : '';
       const reply = lastReply(nb), last = o.turns[o.turns.length - 1];
       let place = saved;
