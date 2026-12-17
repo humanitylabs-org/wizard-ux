@@ -8,6 +8,9 @@
  * POST /wizard/v1/lookup/stream (wizard-agent-service docs/lookup.md); never the thread. Private threads never reach it.
  * The box itself reads the thread and may search the Search app for the name (wizard-agent-service issue 988, on for
  * everyone); an answer that used a search carries `source` {url, title, host}, shown as one link.
+ * With the owner switch wizard/lookup-own-context on (wizard-agent-service issue 996) the box also reads the thread's
+ * agent's notes and its recent chats; `source.kind` then says which one the answer leaned on: a note (tap opens it in
+ * Notes), an earlier thread (tap opens it here) or the web (its host, as before).
  *
  *   WosLookup.open({ text, before, after, frame, agent, session, range })  → paints "Explaining…" NOW, then streams
  *   WosLookup.close(opts)   → aborts the fetch, hides it            WosLookup.back() → 'lookup' when Back closed it
@@ -74,14 +77,22 @@
     el = document.createElement('div'); el.className = 'wos-lookup'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'AI explanation'); el.hidden = true;
     // The selection under it must survive a tap on it (a press never moves focus), but its own words stay selectable.
     for (const t of ['pointerdown', 'mousedown']) el.addEventListener(t, e => { e.stopPropagation(); if (e.target.closest('[data-lk-retry]') && e.cancelable) e.preventDefault(); });
-    el.addEventListener('click', e => { if (e.target.closest('[data-lk-retry]')) { e.preventDefault(); e.stopPropagation(); retry(); } });
+    el.addEventListener('click', e => {
+      if (e.target.closest('[data-lk-retry]')) { e.preventDefault(); e.stopPropagation(); retry(); return; }
+      // A note or an earlier thread opens inside Wizard (core/deeplink.js), never as a reload (issue 996).
+      const own = e.target.closest('a[data-lk-own]');
+      // The chat the words were selected in is the source, so Back from Notes or the thread returns to it.
+      if (!own) return;
+      let from = null; try { const n = range && range.startContainer; from = n ? (n.nodeType === 1 ? n : n.parentNode) : null; } catch (err) { from = null; }
+      if (window.WizCore?.deeplink?.route?.(own.getAttribute('href'), from && from.isConnected ? from : own)) { e.preventDefault(); close(); }
+    });
     document.body.appendChild(el);
     return el;
   }
   function paint(body, kind) {
     const p = mount(); status = kind; shown = body;
     p.dataset.state = kind;
-    const src = kind === 'done' && source ? ` · <a class="lk-src" href="${esc(source.url)}" target="_blank" rel="noopener noreferrer" title="${esc(source.title)}">${esc(source.host)}</a>` : '';
+    const src = kind === 'done' && source ? ` · ${sourceHtml(source)}` : '';
     p.innerHTML = `<div class="lk-term" lang="">${esc(term)}</div><p class="lk-body">${esc(body)}${kind === 'error' && req ? ` <button type="button" class="lk-retry" data-lk-retry>Retry</button>` : ''}</p><small>AI explanation${cut ? ' · first part only' : ''}${model && model !== MODEL ? ' · ' + esc(model) : ''}${src}</small>`;
     p.hidden = false; place();
   }
@@ -123,11 +134,33 @@
   }
   // The one source link of an answer that used a web search (issue 988): an http(s) URL and its host, else none.
   const sourceOf = r => {
-    const v = r && r.source; if (!v || typeof v.url !== 'string' || v.url.length > 500) return null;
+    const v = r && r.source; if (v && (v.kind === 'note' || v.kind === 'thread')) return ownSourceOf(v);
+    if (!v || typeof v.url !== 'string' || v.url.length > 500) return null;
     let u; try { u = new URL(v.url); } catch (e) { return null; }
     if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
     return { url: u.href, host: String(v.host || u.hostname).replace(/^www\./, '').slice(0, 80), title: String(v.title || '').slice(0, 120) };
   };
+  // A source from the agent's own notes or chats (issue 996): a note {agent, path, title} or an earlier thread
+  // {session, title, date}, each checked like a deep link; anything else is a web source or none.
+  const AGENT_ID = /^[a-z][a-z0-9-]{0,30}$/, SESSION = /^(?!\.{1,2}$)[A-Za-z0-9._:-]{1,180}$/, DAY = /^\d{4}-\d{2}-\d{2}$/;
+  const ownSourceOf = v => {
+    if (v.kind === 'note' && AGENT_ID.test(v.agent || '') && typeof v.path === 'string' && v.path.length <= 500 && /\.(md|txt)$/i.test(v.path) && !/(^|\/)\.\.?(\/|$)/.test(v.path)) {
+      return { kind: 'note', agent: v.agent, path: v.path, title: String(v.title || v.path.split('/').pop()).slice(0, 120) };
+    }
+    if (v.kind === 'thread' && SESSION.test(v.session || '')) return { kind: 'thread', session: v.session, title: String(v.title || 'Earlier chat').slice(0, 120), date: DAY.test(v.date || '') ? v.date : '' };
+    return null;
+  };
+  const sourceHtml = s => {
+    const here = (typeof location !== 'undefined' && location.pathname || '/').replace(/[^/]*$/, '');
+    if (s.kind === 'note') {
+      const page = `?source=${encodeURIComponent(s.agent)}&note=${encodeURIComponent(s.path)}`;
+      return `<a class="lk-src" data-lk-own="note" href="${esc(`${here}?open=wizard-notes&page=${encodeURIComponent(page)}`)}" title="Open this note">${esc(s.title)}</a>`;
+    }
+    if (s.kind === 'thread') return `<a class="lk-src" data-lk-own="thread" href="${esc(`${here}?session=${encodeURIComponent(s.session)}`)}" title="Open this chat">${esc(s.title)}${s.date ? ` · ${esc(s.date)}` : ''}</a>`;
+    return `<a class="lk-src" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" title="${esc(s.title)}">${esc(s.host)}</a>`;
+  };
+  // The own-context switch changes what the box answers, so a cached answer from before the flip is not reused.
+  const ownOn = () => { try { return ` ${document.documentElement.dataset.tweaks || ''} `.includes(' wizard/lookup-own-context '); } catch (e) { return false; } };
   const valid = r => r && typeof r.model === 'string' && MODEL_ID.test(r.model) && typeof r.text === 'string' && r.text.trim() && r.text.length <= 700 && r.text.trim().split(/\s+/).length <= 70;
 
   function abort() { serial++; if (ctl) { ctl.abort(); ctl = null; } if (raf) { cancelAnimationFrame(raf); raf = 0; } }
@@ -135,7 +168,7 @@
     const q = req; if (!q) return;
     abort(); const mine = serial;
     const current = () => mine === serial && status !== 'closed';
-    const key = JSON.stringify(q), hit = cache.get(key);
+    const key = JSON.stringify([q, ownOn()]), hit = cache.get(key);
     if (hit) { model = hit.model; source = hit.source; paint(hit.text, 'done'); return; }
     model = ''; source = null; paint('Explaining…', 'loading');
     const c = new AbortController(), timer = setTimeout(() => c.abort(), DEADLINE); ctl = c;

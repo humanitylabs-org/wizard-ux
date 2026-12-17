@@ -1,0 +1,2 @@
+/* Look up checks the agent's own notes and chats (wizard-agent-service issue 996): a box-side switch read by the Agent
+ * Service (server/lookup-own-context.mjs). The note and thread source links under an answer are core (core/lookup-pop.js). */

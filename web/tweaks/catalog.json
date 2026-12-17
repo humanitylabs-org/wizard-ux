@@ -25,7 +25,8 @@
     "wizard/devices-setup-steps",
     "wizard/app-files-lock",
     "wizard/app-links",
-    "wizard/looks"
+    "wizard/looks",
+    "wizard/lookup-own-context"
   ],
   "defaults": [],
   "promotedDefaults": [],

@@ -283,3 +283,55 @@ test('an answer with a source shows one link to it; a bad source shows none; the
   p.L.open({ text: 'Quillmark' }); await settleAll();
   assert.equal(g.calls.length, before, 'cached');
 });
+
+// wizard-agent-service issue 996 (switch wizard/lookup-own-context): an answer that leaned on the agent's own note or an
+// earlier chat names it; a note opens in Notes at that page, a thread opens here; a bad one shows nothing; the flip of
+// the switch is not served from the cache.
+test('a note or earlier-thread source shows as a link that opens it inside Wizard; a bad one shows none', async () => {
+  const g = wisdom();
+  const p = popDom({ fetch: g.fetch }); p.ctx.URL = URL; p.ctx.location = { pathname: '/wizard-os-home/', href: 'https://box.example/wizard-os-home/' };
+  const pop = () => p.doc.querySelector('.wos-lookup');
+  p.doc.documentElement.dataset.tweaks = 'wizard/lookup-own-context';
+  p.L.open({ text: "Shaheed's", agent: 'philosopher', session: 's1' });
+  g.calls.at(-1).answer([{ type: 'done', model: 'claude-haiku-4-5', text: 'Ahmed Shaheed, the former UN Special Rapporteur on freedom of belief, in your sovereignty-of-mind notes.', source: { kind: 'note', agent: 'philosopher', path: 'ideas/sovereignty-of-mind-thesis.md', title: 'Sovereignty of mind thesis' } }]); await settleAll();
+  let a = pop().querySelector('a.lk-src');
+  assert.equal(a.textContent, 'Sovereignty of mind thesis');
+  assert.equal(a.getAttribute('data-lk-own'), 'note');
+  assert.equal(a.getAttribute('href'), '/wizard-os-home/?open=wizard-notes&page=' + encodeURIComponent('?source=philosopher&note=' + encodeURIComponent('ideas/sovereignty-of-mind-thesis.md')));
+  assert.equal(a.getAttribute('target'), null, 'opens inside Wizard');
+  p.L.open({ text: 'Quillmark', agent: 'philosopher', session: 's1' });
+  g.calls.at(-1).answer([{ type: 'done', model: 'claude-haiku-4-5', text: 'The vendor you picked in an earlier chat.', source: { kind: 'thread', session: 'sess_16', title: 'Sovereignty of mind', date: '2026-12-16' } }]); await settleAll();
+  a = pop().querySelector('a.lk-src');
+  assert.equal(a.textContent, 'Sovereignty of mind · 2026-12-16');
+  assert.equal(a.getAttribute('href'), '/wizard-os-home/?session=sess_16');
+  assert.deepEqual({ ...p.L.state.source }, { kind: 'thread', session: 'sess_16', title: 'Sovereignty of mind', date: '2026-12-16' });
+  for (const source of [{ kind: 'note', agent: 'Bad Agent', path: 'a.md' }, { kind: 'note', agent: 'philosopher', path: '../secret.md' }, { kind: 'note', agent: 'philosopher', path: 'x.sh' }, { kind: 'thread', session: '../x' }]) {
+    p.L.open({ text: 'Zephyrine' });
+    g.calls.at(-1).answer([{ type: 'done', model: 'claude-haiku-4-5', text: 'A synthetic name from the thread.', source }]); await settleAll();
+    assert.equal(pop().querySelector('a.lk-src'), null, JSON.stringify(source));
+  }
+  // the same words come from the cache while the switch stays; after the flip they are asked again
+  const before = g.calls.length;
+  p.L.open({ text: 'Zephyrine' }); await settleAll();
+  assert.equal(g.calls.length, before, 'cached');
+  p.doc.documentElement.dataset.tweaks = '';
+  p.L.open({ text: 'Zephyrine' }); await settleAll();
+  assert.equal(g.calls.length, before + 1, 'asked again after the switch flip');
+});
+
+// Codex review on wizard-ux#3102: the tap goes through the shell's deep links with the chat the words came from, so
+// Back from Notes (or the earlier thread) returns to that chat, and the popover closes.
+test('tapping a note source routes inside Wizard from the chat the words were selected in', async () => {
+  const g = wisdom();
+  const p = popDom({ fetch: g.fetch }); p.ctx.URL = URL; p.ctx.location = { pathname: '/wizard-os-home/', href: 'https://box.example/wizard-os-home/' };
+  const win = p.doc.createElement('div'); win.className = 'win'; const msg = p.doc.createElement('p'); msg.textContent = "Shaheed's own line"; win.appendChild(msg); p.doc.body.appendChild(win);
+  const routed = []; p.w.WizCore = { deeplink: { route: (href, from) => { routed.push({ href, from }); return true; } } };
+  const range = { startContainer: msg.childNodes[0], commonAncestorContainer: msg, getClientRects: () => [], cloneRange() { return this; } };
+  p.L.open({ text: "Shaheed's", agent: 'philosopher', session: 's1', range });
+  g.calls.at(-1).answer([{ type: 'done', model: 'claude-haiku-4-5', text: 'Ahmed Shaheed, the former UN Special Rapporteur on freedom of belief.', source: { kind: 'note', agent: 'philosopher', path: 'ideas/a.md', title: 'A' } }]); await settleAll();
+  p.doc.querySelector('.wos-lookup a.lk-src').click();
+  assert.equal(routed.length, 1);
+  assert.match(routed[0].href, /^\/wizard-os-home\/\?open=wizard-notes&page=/);
+  assert.equal(routed[0].from.closest('.win'), win, 'the originating chat window rides the route');
+  assert.equal(p.L.state.open, false, 'the popover closed');
+});
