@@ -251,7 +251,11 @@ async function closeFront(page) {
         await shot(s.page, `looks-${name}-thread-over.png`);
         r.threadClosed = await closeFront(s.page);
         assert.ok(r.threadClosed, `${name}: closing the thread brings Pasture back ${JSON.stringify(await front(s.page))}`);
-        assert.ok(await lookCog(s.page), `${name}: the cog is back over the Look`);
+        { // the cog is back in Classic's spot and on top (never left where a sliding or scrolled-aside tab had it)
+          let c = null;
+          for (let t = 0; t < 30 && !c?.onTop; t++) { c = await lookCog(s.page); if (!c?.onTop) await nap(150); }
+          assert.ok(c?.onTop, `${name}: the cog is back over the Look ${JSON.stringify(c)}`);
+        }
         // The cog opens real Settings on Look; closing Settings brings the Look back.
         await s.page.locator('.wos-look-cog').click();
         await s.page.waitForFunction(() => window.WosSkinHost.looksShell.settingsOpen() && [...document.querySelectorAll('.st-page-head h3')].some(h => h.getClientRects().length && h.textContent === 'Look'), null, { timeout: 5000 });
@@ -355,7 +359,7 @@ async function closeFront(page) {
           r[id].focus = await fr.locator('body').evaluate(async (b, sel) => {
             const L = window.WizardLook, rows = await L.chats.list(), push = data => window.dispatchEvent(new MessageEvent('message', { source: window.parent, data: { api: L.api, event: 'chats', data } }));
             const on = () => document.activeElement?.dataset?.id || '';
-            document.querySelector(`${sel}[data-id="qa-w1"]`).focus(); const start = on();
+            document.querySelector(`${sel}[data-id="qa-w1"]`).focus({ preventScroll: true }); const start = on();
             push(rows.map(x => x.id === 'qa-w2' ? { ...x, title: x.title + ' (2)' } : x)); await new Promise(f => setTimeout(f, 50)); const other = on();
             push(rows.map(x => x.id === 'qa-w1' ? { ...x, status: 'needs-you' } : x)); await new Promise(f => setTimeout(f, 50)); const moved = on();
             push(rows); await new Promise(f => setTimeout(f, 50)); document.activeElement?.blur();
