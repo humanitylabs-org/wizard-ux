@@ -4,7 +4,7 @@ const { chromium } = require('playwright'); const fs=require('fs'); const path=r
 const ROOT=path.join(__dirname,'..','..'), WEB=path.join(ROOT,'web');
 const mark='data:image/png;base64,'+fs.readFileSync(path.join(WEB,'brand','wizard-mark-white.png')).toString('base64');
 const html=`<html><body style="margin:0;background:transparent"><canvas id=c></canvas><script>
-const UV='#7A5CFF', VOID='#0B0A10', ETCH='#1D1A24';
+const UV='#7A5CFF', VOID='#0B0A10', ETCH='#1D1A24', HAT_WIDEN=1.12;
 function rr(x,a,b,w,h,r){x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath();}
 window.draw=async(S,opts)=>{const im=new Image();im.src='${mark}';await im.decode();
  const c=document.getElementById('c');c.width=c.height=S;const x=c.getContext('2d');x.clearRect(0,0,S,S);
@@ -20,7 +20,9 @@ window.draw=async(S,opts)=>{const im=new Image();im.src='${mark}';await im.decod
  }
  // mark: UV->white gradient, scaled into safe zone
  if(opts.layer!=='background') {
- const mh=S*(opts.small?0.74:0.56), mw=mh*im.width/im.height, mx=(S-mw)/2, my=(S-mh)/2+S*0.01;
+ // The approved hat is 12% wider than the supplied raster at the same height (as web/core/sigils.css draws it in-app);
+ // widen once here, centred, and never in the source file.
+ const mh=S*(opts.small?0.74:0.56), mw=mh*im.width/im.height*HAT_WIDEN, mx=(S-mw)/2, my=(S-mh)/2+S*0.01;
  const o=document.createElement('canvas');o.width=o.height=S;const ox=o.getContext('2d');ox.drawImage(im,mx,my,mw,mh);ox.globalCompositeOperation='source-in';
  const lg=ox.createLinearGradient(0,my,0,my+mh);lg.addColorStop(0,'#FFFFFF');lg.addColorStop(1,UV);ox.fillStyle=opts.layer==='monochrome'?'#FFFFFF':opts.small?UV:lg;ox.fillRect(0,0,S,S);
  x.drawImage(o,0,0);
