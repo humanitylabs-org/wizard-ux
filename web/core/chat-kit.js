@@ -1449,6 +1449,8 @@
   });
   const imageOf = url => new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = () => reject(new Error('not a picture')); i.src = url; });
   async function imagePng(it) {
+    // The picture on screen at the tap: the owner may swipe to the next photo while the bytes are read.
+    const shown = V.items[V.i] === it ? V.el?.querySelector('.mv-stage img') : null;
     let blob = null;
     let t; // a box that never answers must not hold the copy: after 8 s the picture on screen is copied instead
     try { blob = (await Promise.race([fetchMedia(String(it.url || '')), new Promise((_, no) => { t = setTimeout(no, 8000); })])).blob; } catch (_) { /* the bytes can't be read: the picture on screen below */ } finally { clearTimeout(t); }
@@ -1457,7 +1459,6 @@
       const u = URL.createObjectURL(blob);
       try { return await pngOf(await imageOf(u)); } catch (_) { /* not decodable here: the picture on screen */ } finally { URL.revokeObjectURL(u); }
     }
-    const shown = V.el?.querySelector('.mv-stage img');
     if (!shown?.complete) throw new Error('no picture');
     return pngOf(shown);
   }

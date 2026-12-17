@@ -11,8 +11,10 @@ const source = fs.readFileSync(new URL('../web/core/chat-kit.js', import.meta.ur
 const start = source.indexOf('  /* Copy image (wizard-ux issue 3077)');
 const part = source.slice(start, source.indexOf('  const save = it => once(', start));
 
-function load({ clipboard = 'ok', fetched = { type: 'image/png' }, supports, noItem = false, shown = { complete: true, naturalWidth: 40, naturalHeight: 20 } } = {}) {
+function load({ swipe = false, clipboard = 'ok', fetched = { type: 'image/png' }, supports, noItem = false, shown = { complete: true, naturalWidth: 40, naturalHeight: 20 } } = {}) {
   const log = [];
+  let current = shown;
+  const V_shown = () => current;
   class ClipboardItem { constructor(parts) { this.parts = parts; } }
   if (supports) ClipboardItem.supports = supports;
   class Image { set src(u) { this.u = u; this.naturalWidth = 64; this.naturalHeight = 40; queueMicrotask(() => this.onload()); } }
@@ -20,13 +22,14 @@ function load({ clipboard = 'ok', fetched = { type: 'image/png' }, supports, noI
     log, Promise, URL: { createObjectURL: () => 'blob:x', revokeObjectURL: u => log.push(['revoke', u]) }, Image, setTimeout, clearTimeout,
     ClipboardItem: noItem ? undefined : ClipboardItem,
     navigator: { clipboard: { write: async items => { log.push(['write', Object.keys(items[0].parts)]); const blob = await items[0].parts['image/png']; log.push(['bytes', blob]); if (clipboard !== 'ok') throw new Error('NotAllowedError'); } } },
-    fetchMedia: async url => { log.push(['fetch', url]); if (!fetched) throw new Error('HTTP 403'); return { blob: fetched, name: '' }; },
+    fetchMedia: async url => { log.push(['fetch', url]); if (swipe) current = { complete: true, naturalWidth: 99, naturalHeight: 99, u: 'next photo' }; if (!fetched) throw new Error('HTTP 403'); return { blob: fetched, name: '' }; },
     document: { createElement: () => ({ getContext: () => ({ drawImage: (src, x, y, w, h) => log.push(['draw', src.u || 'shown', w, h]) }), toBlob(cb, type) { cb({ type, from: 'canvas', w: this.width, h: this.height }); } }) },
-    V: { el: { querySelector: sel => sel === '.mv-stage img' ? shown : null } },
+    V: { i: 0, items: [], el: { querySelector: sel => sel === '.mv-stage img' ? V_shown() : null } },
     K: { notify: (icon, text) => log.push(['notify', text]) },
   });
   vm.runInContext(part + '\nglobalThis.api = { canCopyImage, copyImage };', ctx);
-  return { api: ctx.api, log };
+  const copy = it => { ctx.V.items = [it]; ctx.V.i = 0; return ctx.api.copyImage(it); };
+  return { api: { ...ctx.api, copyImage: copy }, log };
 }
 
 test('a PNG goes on the clipboard as it is, as image/png, and says Copied', async () => {
@@ -56,6 +59,12 @@ test('when the box refuses the read, the picture already on screen is copied', a
   await api.copyImage({ url: '/x', kind: 'image' });
   assert.deepEqual([...log.find(l => l[0] === 'draw')], ['draw', 'shown', 40, 20]);
   assert.deepEqual([...log.at(-1)], ['notify', 'Copied']);
+});
+
+test('a photo swiped away while its bytes are read: the tapped picture is copied, never the next one', async () => {
+  const { api, log } = load({ fetched: null, swipe: true });
+  await api.copyImage({ url: '/x', kind: 'image' });
+  assert.deepEqual([...log.find(l => l[0] === 'draw')], ['draw', 'shown', 40, 20]);
 });
 
 test('a clipboard that refuses says Couldn’t copy and nothing throws', async () => {
