@@ -530,11 +530,14 @@ window.WosChatPower = function chatPower(A) {
   // id-only route lookup can read another agent's thread when a routed id equals a main one (Codex P1).
   const failedRoute = s => (s.model || s.provider ? { model: s.model || '', provider: s.provider || '' } : threadModel(s));
   const signedOutFail = (s, busy = '') => (s && M?.signedOutFail ? M.signedOutFail({ ...s, ...failedRoute(s) }, busy || (retrying.has(s.id) ? 'retry' : '')) : null);
+  // Issue 3119: the thread draws this failed card (not the background card, not another app's refusal), so the card is
+  // the thread's only error: Hermes' generic failed-turn bubble and the "Reply not sent" notice stay out.
+  const failCard = s => !!M && failedShown(s) && !M.foreignApp?.(s) && !(s?.backgroundResult && mainThread(s));
   function failureHtml(w, s) {
     // Main agent only: the Service's discovery and Continue routes are scoped to it (agent_id hermes).
     if (s?.backgroundResult && mainThread(s)) return backgroundHtml(w, s);
     // Issue 1235: another app owns this chat, so no retry can ever deliver; the thread shows the clear card instead.
-    if (!M || !failedShown(s) || M.foreignApp?.(s)) return '';
+    if (!failCard(s)) return '';
     const busy = retrying.has(s.id) ? 'retry' : E?.busy.get(s.id) || '';
     const req = requestOf(w, s);
     return M.failureHtml({ s: { ...s, ...threadModel(s) }, busy, retryLabel: retrying.get(s.id), canRetry: !!req });
@@ -1012,6 +1015,6 @@ window.WosChatPower = function chatPower(A) {
     await pickModel(m, { wid, sid, alive: sameTarget, mode: sid ? 'thread' : 'new' });
     return sameTarget() ? tweakModel(wid) : null;
   }
-  return { tweakModels, tweakModel, position, capture, resume, reflow, follow, restore, anchorOf, landAt, latestBtn, filesBtn, workHtml, modelChip, modelLabel, modelSwitch: (w, s) => M?.ours?.() ? modelSwitch(w, s) : '', ensureModels, failureHtml, signedOutFail, errorsFilter, errorRow, errorsExtra, micBtn, sendVoiceTo, paintMic,
+  return { tweakModels, tweakModel, position, capture, resume, reflow, follow, restore, anchorOf, landAt, latestBtn, filesBtn, workHtml, modelChip, modelLabel, modelSwitch: (w, s) => M?.ours?.() ? modelSwitch(w, s) : '', ensureModels, failureHtml, failCard, signedOutFail, errorsFilter, errorRow, errorsExtra, micBtn, sendVoiceTo, paintMic,
     paint, closeSheet, sheetOpen: () => !!sheet, click, bind, opened, holds, keptPlace, openFiles, openModels, retryThread, FOLDER_SVG, RP, newModel: c => c.newModel || null };
 };

@@ -226,6 +226,10 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
       // A named failure reason (core/chat-models.js runError) is a notice in the failed panel, not a Wizard reply:
       // it hides Hermes' generic failed_turn bubble and the duplicate "Reply not sent" line.
       const runErr = !working && !!window.WosModels?.runError?.(s);
+      // Issue 3119: a failed thread's card says why, once. While it shows, Hermes' generic failed_turn bubble goes; the
+      // "Reply not sent" notice goes while it shows or after it was dismissed (the error is cleared, not moved).
+      const failCard = !working && !!shown.length && !!PW?.failCard?.(s);
+      const failGone = failCard || (['failed', 'interrupted'].includes(s?.status) && !!globalThis.WosErrors?.dismissed?.(s));
       // Reply-button taps on their way (core/action-cards.js, issue 2149): their pending Tapped line is the thread's sign of
       // work while the tap holds it under Working, so the last reply gets no live Working line timed from an older turn.
       const tapWait = globalThis.WosActionCards?.replyWaitHtml?.(isNew ? '' : w.thread, pend) || '';
@@ -256,12 +260,12 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
           const at = turnAt(tn), dk = KIT.time.dayKey(at);
           const div = dk && dk !== day ? `<div class="ch-day"><span>${esc(KIT.time.day(at))}</span></div>` : '';
           if (dk) day = dk;
-          return (typeof COB !== 'undefined' && COB ? COB.before(at) : '') + rnBefore(at) + div + turnHtml(c, tn, k === arr.length - 1, working && !(tapWait && s?.status === 'submitting'), s?.helperStatus, s?.reconnect || !!runErr || signedOut, !!globalThis.WosThreadTracker?.onFor?.(TAG) || (typeof replyStd === 'function' && replyStd(TAG)), k === need.k ? need.html : '');
+          return (typeof COB !== 'undefined' && COB ? COB.before(at) : '') + rnBefore(at) + div + turnHtml(c, tn, k === arr.length - 1, working && !(tapWait && s?.status === 'submitting'), s?.helperStatus, s?.reconnect || !!runErr || signedOut || failCard, !!globalThis.WosThreadTracker?.onFor?.(TAG) || (typeof replyStd === 'function' && replyStd(TAG)), k === need.k ? need.html : '');
         }).join('')
         + rns.splice(0).map(rnHtml).join('')
         + (typeof COB !== 'undefined' && COB ? COB.rest() : '')
         + (refused ? `<div class="appr" role="status" data-chrefused><b>Reply not sent</b><p>${esc(window.WosModels.refusal(s))}</p>${['failed', 'interrupted'].includes(s?.status) ? '<div class="appr-b"><button type="button" class="no" data-chdismiss>Dismiss</button></div>' : ''}</div>`
-          : (!runErr && !signedOut && s?.safeError && !s?.reconnect && s?.queueReason !== 'provider_access' ? `<div class="appr" role="status"><b>Reply not sent</b><p>${esc(s.safeError)}</p></div>` : ''))
+          : (!runErr && !signedOut && !failGone && s?.safeError && !s?.reconnect && s?.queueReason !== 'provider_access' ? `<div class="appr" role="status"><b>Reply not sent</b><p>${esc(s.safeError)}</p></div>` : ''))
         + approvalHtml(c, s)
         + pend.map(p => pendingHtml(p, c, s)).join('')
         // A send a graceful restart holds: one quiet saved line, never a Working timer (wizard-ux issue 1362).

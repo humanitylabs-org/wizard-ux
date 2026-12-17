@@ -135,6 +135,12 @@
   /* Issue 2838: Claude's native Hermes route bills the account's extra usage, not the plan. Once that credit is used
    * up every send fails at once (HTTP 400 "out of extra usage"), so Retry can't work: say so, model first. */
   const EXTRA_USAGE = /\bout of extra usage\b/i;
+  /* Issue 3119: a request the provider rejected as such (HTTP 400/404/413/422, an invalid request, too long for the model,
+   * not supported) is rejected again on the same model, so Choose another model comes first. Network faults, overloads
+   * and an unnamed failure keep Retry first. */
+  const SAME_MODEL_FAILS = /\b(?:HTTP|Error code:?|status(?: code)?:?)\s*(?:400|404|413|422)\b|\binvalid[_ ]request|\bcontext[_ ](?:length|window)|\btoo (?:long|large)\b|\bnot supported\b|\bmodel[_ ]not[_ ]found\b/i;
+  const rejected = (P, who) => ({ line: `${P || 'The AI provider'} rejected this request`, modelFirst: true,
+    body: `It never reached ${who || 'your agent'}. Retry on the same model will be rejected again: choose another model, or start a new chat.` });
   const extraUsage = P => ({ line: `${P || 'Claude'} extra usage used up`, modelFirst: true,
     body: `This model ran on extra usage billed beyond your ${P || 'Claude'} plan, and that credit is used up, so Retry will fail again. Choose another model (your ${P || 'Claude'} subscription models still work), or add extra usage and tap Retry.` });
   // The thread's agent by name ("it never reached Archimedes"): a routed agent's label, else the main agent's name.
@@ -157,7 +163,8 @@
     const subNoLogin = M.subOut && !(owner && window.WosAgents?.isOther?.(owner)) && (e.provider === SUB || s.provider === SUB);
     if (e.code === 'provider_auth' && !subNoLogin && (s.reconnect || window.WosUsage?.signedIn?.({ Claude: 'claude', ChatGPT: 'chatgpt' }[providerName(e.provider || s.provider)]) === true)) return null;
     const P = providerName(e.provider || s.provider);
-    return { code: e.code, message: e.message || '', ...(EXTRA_USAGE.test(e.message || '') ? extraUsage(P) : make(P, agentLabel(s))) };
+    const said = e.message || '';
+    return { code: e.code, message: said, ...(EXTRA_USAGE.test(said) ? extraUsage(P) : e.code === 'unknown' && SAME_MODEL_FAILS.test(said) ? rejected(P, agentLabel(s)) : make(P, agentLabel(s))) };
   }
   /* Smart inbox (wizard-ux issue 1883, switch wizard/smart-inbox): a failed thread in Inbox says why in one line, the
    * named reason when the box gives one, else that it didn't finish. Null with the switch off or for any other thread. */
@@ -724,10 +731,18 @@
         <div class="ch-fail-b">${re.modelFirst ? modelB + retryB : retryB + modelB}<button type="button" class="ghost" data-chdismiss ${busy ? 'disabled' : ''}>${busy === 'dismiss' ? 'Dismissing…' : 'Dismiss'}</button></div></section>`;
       }
       const waiting = s.status === 'queued' && s.queueReason === 'provider_access';
-      const what = waiting ? s.safeError || 'The selected AI provider could not start this request.' : s.status === 'interrupted' ? 'The last request was interrupted before it finished.' : 'The last request didn’t finish.';
-      return `<section class="ch-fail" role="alert" aria-busy="${!!busy}" data-chfail="${esc(s.id)}"><span class="lb">${s.status === 'interrupted' ? 'Interrupted' : 'Needs retry'}${model ? ` · ${esc(model)}` : ''}</span>
-        <p${busy === 'retry' ? ' role="status"' : ''}>${busy === 'retry' ? esc(retryLabel || 'Retrying…') : `${esc(what)} ${waiting ? 'Your original message and files are saved. You can choose another model and retry now, or wait: it will retry automatically on the same provider when access returns. ' : ''}Retry sends it again${model ? ' on the same model' : ''}, or pick another model. Dismiss clears the error and keeps the thread.`}</p>
-        <div class="ch-fail-b">${waiting && rc ? `<button type="button" data-chreconnect="${esc(rc.appId)}" data-recovery-run="${esc(rc.runId || '')}" ${busy ? 'disabled' : ''}>Sign in to ${esc(rc.name)}</button>` : ''}<button type="button" data-chretry ${busy || !canRetry ? 'disabled' : ''}>${busy === 'retry' ? 'Retrying…' : 'Retry'}</button><button type="button" data-chretrymodel ${busy || !canRetry ? 'disabled' : ''}>Choose another model</button><button type="button" class="ghost" data-chdismiss ${busy ? 'disabled' : ''}>${busy === 'dismiss' ? 'Dismissing…' : 'Dismiss'}</button></div></section>`;
+      // Issue 3119: the box's own words for a failure it has no reason code for ("Stopped with this error: “…”", a turn
+      // Hermes ended early) are this card's reason; they used to sit in a separate "Reply not sent" notice above it.
+      const said = !waiting && busy !== 'retry' ? String(s.safeError || '').replace(/\s*Your (?:original )?message (?:and files )?(?:is|are) saved\b[\s\S]*$/u, '').trim() : '';
+      const modelFirst = !!said && SAME_MODEL_FAILS.test(said);
+      const what = waiting ? s.safeError || 'The selected AI provider could not start this request.' : said ? said.replace(/([^.!?…”])$/u, '$1.') : s.status === 'interrupted' ? 'The last request was interrupted before it finished.' : 'The last request didn’t finish.';
+      const ways = said ? `Your message is saved. ${modelFirst ? `Retry on the same model will fail again: choose another model, or start a new chat.` : `Retry sends it again${model ? ' on the same model' : ''}, or pick another model.`}`
+        : `${waiting ? 'Your original message and files are saved. You can choose another model and retry now, or wait: it will retry automatically on the same provider when access returns. ' : ''}Retry sends it again${model ? ' on the same model' : ''}, or pick another model. Dismiss clears the error and keeps the thread.`;
+      const retryB = `<button type="button" data-chretry ${busy || !canRetry ? 'disabled' : ''}>${busy === 'retry' ? 'Retrying…' : 'Retry'}</button>`;
+      const modelB = `<button type="button" data-chretrymodel ${busy || !canRetry ? 'disabled' : ''}>Choose another model</button>`;
+      return `<section class="ch-fail${said ? ' reason' : ''}${modelFirst ? ' model-first' : ''}" role="alert" aria-busy="${!!busy}" data-chfail="${esc(s.id)}"><span class="lb">${said ? 'Reply not sent' : s.status === 'interrupted' ? 'Interrupted' : 'Needs retry'}${model ? ` · ${esc(model)}` : ''}</span>
+        <p${busy === 'retry' ? ' role="status"' : ''}>${busy === 'retry' ? esc(retryLabel || 'Retrying…') : `${esc(what)} ${ways}`}</p>
+        <div class="ch-fail-b">${waiting && rc ? `<button type="button" data-chreconnect="${esc(rc.appId)}" data-recovery-run="${esc(rc.runId || '')}" ${busy ? 'disabled' : ''}>Sign in to ${esc(rc.name)}</button>` : ''}${modelFirst ? modelB + retryB : retryB + modelB}<button type="button" class="ghost" data-chdismiss ${busy ? 'disabled' : ''}>${busy === 'dismiss' ? 'Dismissing…' : 'Dismiss'}</button></div></section>`;
     },
   };
   window.WosModels = M;
