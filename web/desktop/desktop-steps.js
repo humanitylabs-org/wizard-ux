@@ -259,6 +259,7 @@ window.WizCore.desktopParts.steps = function ({ $, $$, ago, APP, appOf, APPS, C,
     if (globalThis.WosSkinHost?.panelMode && (desktopVars.panel || desktopVars.panelApp)) { panelClose({ paint: false }); panelClose({ paint: false }); } // Home (⌥`) with no desks: the chat and the app slide away (a docked list stays)
     desktopVars.homeOpen = true; store.set('homeOpen', true); render();
     if (!unparkSettings?.()) $('#desktopHome').focus({ preventScroll: true }); // the Home Settings panel left open here comes back (issue 2307)
+    globalThis.WosSkinHost?.closed?.('home'); // a Look that opened what was in front comes back (issue 3095)
   }
   /* Home: moved verbatim to desktop/desktop-home.js (issue 1665). */
   const { homeHtml, paintHome } = window.WizCore.desktopParts.home({ ago, APP, APPS, C, emoOf, esc, ico, LIVE, MOD, OUTBOX });

@@ -46,8 +46,8 @@ const OWN = {
   broken: { files: { 'index.html': '<!doctype html><meta charset="utf-8"><p>Never ready</p>' },
     look: { look: 1, id: 'broken', name: 'Broken', author: 'test', api: 'wizard.look/1', entry: 'index.html', permissions: [], shells: ['desktop', 'phone'], hash: 'sha256-broken-1' } },
 };
-const VARIANTS = { phone: { w: 390, h: 844, phone: true }, desktop: { w: 1440, h: 900 }, apps: { w: 1440, h: 900, view: 'ai-apps' }, narrow: { w: 900, h: 800 } };
-const cases = (process.env.QA_CASES || 'phone,desktop,apps,narrow').split(',');
+const VARIANTS = { phone: { w: 390, h: 844, phone: true }, desktop: { w: 1440, h: 900 }, apps: { w: 1440, h: 900, view: 'ai-apps' }, narrow: { w: 900, h: 800 }, appsnarrow: { w: 900, h: 800, view: 'ai-apps', noCog: true } }; // AI apps below 1100 px: the phone's bar, no cog in Classic (the Look draws its own top right)
+const cases = (process.env.QA_CASES || 'phone,desktop,apps,narrow,appsnarrow').split(',');
 const type = f => f.endsWith('.js') ? 'text/javascript' : f.endsWith('.css') ? 'text/css' : f.endsWith('.html') ? 'text/html' : f.endsWith('.json') ? 'application/json' : f.endsWith('.png') ? 'image/png' : f.endsWith('.svg') ? 'image/svg+xml' : 'application/octet-stream';
 
 async function shell(browser, name, { on, look = null, consent = null, query = '' }) {
@@ -145,7 +145,7 @@ async function closeFront(page) {
         const s = await shell(browser, name, { on: false, look: 'pasture' });
         await nap(800); await shot(s.page, `looks-${name}-off-home.png`);
         r.offCog = await shellCog(s.page);
-        assert.ok(r.offCog, `${name} off: the shell has its Settings cog`);
+        if (!VARIANTS[name].noCog) assert.ok(r.offCog, `${name} off: the shell has its Settings cog`);
         await openLook(s.page);
         r.offSections = await sectionIds(s.page);
         assert.ok(!r.offSections.includes('looks'), `${name} off: no Looks section ${r.offSections}`);
@@ -192,7 +192,7 @@ async function closeFront(page) {
         assert.equal(await s.page.locator('.wos-look-door, .wos-look-menu').count(), 0, `${name}: no corner door`);
         r.cog = await lookCog(s.page);
         assert.ok(r.cog && r.cog.onTop && r.cog.label === 'Settings', `${name}: the cog is over the Look ${JSON.stringify(r.cog)}`);
-        for (const k of ['x', 'y', 'w', 'h']) assert.ok(Math.abs(r.cog[k] - r.offCog[k]) <= 1, `${name}: the cog is where the shell keeps it (${k}) ${JSON.stringify([r.cog, r.offCog])}`);
+        if (r.offCog) for (const k of ['x', 'y', 'w', 'h']) assert.ok(Math.abs(r.cog[k] - r.offCog[k]) <= 1, `${name}: the cog is where the shell keeps it (${k}) ${JSON.stringify([r.cog, r.offCog])}`);
         r.sheep = await fr.locator('.sheep').count();
         assert.equal(r.sheep, ROWS.length, `${name}: one sheep per chat`);
         r.states = await fr.locator('.sheep').evaluateAll(n => n.map(x => x.dataset.status).sort());
@@ -345,10 +345,12 @@ async function closeFront(page) {
           r.appClosed = await closeFront(s.page);
           assert.ok(r.appClosed, `${name}: closing the app brings the Office back ${JSON.stringify(await front(s.page))}`);
           // Phone: every app door, closed with Android Back and with the Home tab, lands on the Office (never bare Home).
-          if (VARIANTS[name].phone) {
+          // A desktop that shows the phone's bar (900 px): its Home tab does the same.
+          const homeTab = await s.page.locator('.sec-tile[data-sec="home"]:visible').count();
+          if (VARIANTS[name].phone || homeTab) {
             const apps = (await fr.locator('.door:not([data-app="wizard"])').evaluateAll(n => n.map(d => d.dataset.app))).slice(0, 4);
             r.doorWays = {};
-            for (const way of ['native', 'home']) for (const a of apps) {
+            for (const way of VARIANTS[name].phone ? ['native', 'home'] : ['home']) for (const a of apps) {
               await nap(400);
               await fr.locator(`.door[data-app="${a}"]`).dispatchEvent('click');
               const open = await s.page.waitForFunction(() => document.querySelector('.wos-look')?.dataset.away === 'true', null, { timeout: 4000 }).then(() => true, () => false);
@@ -357,7 +359,7 @@ async function closeFront(page) {
               else await s.page.locator('.sec-tile[data-sec="home"]:visible').first().click();
               const back = await s.page.waitForFunction(() => document.querySelector('.wos-look') && document.querySelector('.wos-look').dataset.away !== 'true', null, { timeout: 2500 }).then(() => true, () => false);
               r.doorWays[way + ':' + a] = open && back ? 'ok' : `fail(open=${open},back=${back},${JSON.stringify((await front(s.page)).route)})`;
-              if (!back) { await shot(s.page, `looks-${name}-fail-door-${way}-${a}.png`); await s.page.evaluate(() => window.__wos.onBack()); await nap(1000); }
+              if (!back) { await shot(s.page, `looks-${name}-fail-door-${way}-${a}.png`); await s.page.evaluate(() => window.__wos?.onBack ? window.__wos.onBack() : window.__wux?.escStep?.()); await nap(1000); }
             }
             assert.ok(Object.values(r.doorWays).every(x => x === 'ok'), `${name}: every Office door closes back to the Office ${JSON.stringify(r.doorWays)}`);
           }
