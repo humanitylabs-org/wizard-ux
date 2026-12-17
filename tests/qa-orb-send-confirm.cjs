@@ -180,6 +180,8 @@ async function sendCase(browser, width, skin, where) {
     await page.screenshot({ path: path.join(out, `${width}-${skin}-${where}-sending.png`) });
     ok(Math.abs(sending.b - slot.b) <= 0.6 && Math.abs(sending.t - slot.t) <= 0.6 && Math.abs(sending.cx - (slot.l + slot.r) / 2) <= 0.6, `${tag}: Sending… sits in the Listening slot ${JSON.stringify({ sending, slot })}`);
     ok(sending.orb === 'think', `${tag}: the orb keeps its fast blue spin while sending ${JSON.stringify(sending)}`);
+    const ink = await page.evaluate(() => { const lum = c => { const [r, g, b] = c.match(/[\d.]+/g).map(Number); return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; }; const t = getComputedStyle(document.getElementById('txRouteText')).color, p = getComputedStyle(document.getElementById('voiceDestination')).color; return { t, p, d: Math.abs(lum(t) - lum(p)) }; });
+    ok(ink.d < 0.1, `${tag}: Sending… is written in the Listening label's ink, readable on the skin's pill ${JSON.stringify(ink)}`);
     await nap(1500); // the box still hasn't answered
     const before = await pillLog(page);
     ok(net.heldRuns.length === 1, `${tag}: the send is waiting on the box ${net.heldRuns.length}`);

@@ -922,6 +922,8 @@ html.wos-doc-scroll .device.orb-corner .wos-doc-thread .ch-compose { padding-rig
 .device:not(.orb-corner) .transcript.brief.plain:not(.tip) .tx-route b { display: none; }
 .device:not(.orb-corner) .transcript.brief:not(.tip) #txRouteText { position: relative; top: 1px; }
 #device:not(.orb-corner) > #voiceDestination { padding-top: 1px; }
+/* Its words take the skin's ink like the Listening label: the fixed pale violet vanished on a light skin's white pill. */
+html:root:not([data-shell="desktop"]) .device:not(.orb-corner) .transcript.brief:not(.tip) .tx-route { color: var(--ink); }
 /* The recording timer is that pill's twin under the orb: same fill, skin-aware outline, radius and height, centred, its
  * top edge as far below the orb's centre as the pill's bottom edge is above it (28.5 px), so both just graze the outer
  * ring and neither covers the inner one. --orb-timer-y (app-voicefiles.js) pulls it up only as far as a phone with no
