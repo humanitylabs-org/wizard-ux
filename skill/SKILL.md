@@ -180,7 +180,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Answers to your questions in Inbox**: Once, with the verdict.
 - **Ignored offers stop asking**: Ignored offers lapse.
 - **Links open in apps**: X posts in Social.
-- **Look up research**: Thread + web search.
 - **Looks**: Whole-window Looks.
 - **Notifications like a Mac**: Mac-style cards.
 - **Phone steps in Devices**: Not set up: Tailscale, app, pair.

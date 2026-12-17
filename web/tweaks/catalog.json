@@ -24,8 +24,7 @@
     "wizard/apprail-follows-split",
     "wizard/devices-setup-steps",
     "wizard/app-links",
-    "wizard/looks",
-    "wizard/lookup-research"
+    "wizard/looks"
   ],
   "defaults": [],
   "promotedDefaults": [],

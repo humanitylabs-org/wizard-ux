@@ -6,8 +6,8 @@
  * limits, issue 2991) is explained whole; a longer selection is cut to its first paragraph-sized part (the rest of it
  * becomes context) and the small line says so. Only the selected words and ≤800 characters of the same message either side go to
  * POST /wizard/v1/lookup/stream (wizard-agent-service docs/lookup.md); never the thread. Private threads never reach it.
- * With the owner switch wizard/lookup-research on (wizard-agent-service issue 988) the box itself reads the thread and may
- * search the Search app for the name; an answer that used a search carries `source` {url, title, host}, shown as one link.
+ * The box itself reads the thread and may search the Search app for the name (wizard-agent-service issue 988, on for
+ * everyone); an answer that used a search carries `source` {url, title, host}, shown as one link.
  *
  *   WosLookup.open({ text, before, after, frame, agent, session, range })  → paints "Explaining…" NOW, then streams
  *   WosLookup.close(opts)   → aborts the fetch, hides it            WosLookup.back() → 'lookup' when Back closed it
@@ -128,8 +128,6 @@
     if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
     return { url: u.href, host: String(v.host || u.hostname).replace(/^www\./, '').slice(0, 80), title: String(v.title || '').slice(0, 120) };
   };
-  // The research switch changes what the box answers, so a cached answer from before the flip is not reused.
-  const researchOn = () => { try { return ` ${document.documentElement.dataset.tweaks || ''} `.includes(' wizard/lookup-research '); } catch (e) { return false; } };
   const valid = r => r && typeof r.model === 'string' && MODEL_ID.test(r.model) && typeof r.text === 'string' && r.text.trim() && r.text.length <= 700 && r.text.trim().split(/\s+/).length <= 70;
 
   function abort() { serial++; if (ctl) { ctl.abort(); ctl = null; } if (raf) { cancelAnimationFrame(raf); raf = 0; } }
@@ -137,7 +135,7 @@
     const q = req; if (!q) return;
     abort(); const mine = serial;
     const current = () => mine === serial && status !== 'closed';
-    const key = JSON.stringify([q, researchOn()]), hit = cache.get(key);
+    const key = JSON.stringify(q), hit = cache.get(key);
     if (hit) { model = hit.model; source = hit.source; paint(hit.text, 'done'); return; }
     model = ''; source = null; paint('Explaining…', 'loading');
     const c = new AbortController(), timer = setTimeout(() => c.abort(), DEADLINE); ctl = c;
