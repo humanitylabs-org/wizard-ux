@@ -28,6 +28,7 @@ enum WizardAddress {
     /// Only an address that passed the shell check is saved (WizardProbe; Android CONNECT.md).
     static func save(origin: String) {
         UserDefaults.standard.set(origin + "/", forKey: key)
+        WizardPushPairing.ensure()   // a new Wizard: pair with it for sealed push previews (issue 3063)
     }
 
     // A Setup QR code or `wizard://connect` link waiting on the connect screen, and whether that screen should show

@@ -82,5 +82,8 @@
 	</array>
 	<key>WizardOrigin</key>
 	<string>$(WIZARD_ORIGIN)</string>
+	<!-- Sealed push previews (wizard-ux issue 3063): the Keychain group shared with NotificationService. -->
+	<key>WizardKeychainGroup</key>
+	<string>$(AppIdentifierPrefix)ai.wizards.os.push</string>
 </dict>
 </plist>

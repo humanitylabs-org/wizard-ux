@@ -72,7 +72,13 @@ platform :ios do
     # profile first), and it is what CI does with the distribution .p12.
     get_provisioning_profile(api_key: key, app_identifier: app_id, team_id: team, output_path: "build")
     profile = lane_context[SharedValues::SIGH_NAME]
-    with_app_store_signing(profile, team) do
+    # The Notification Service Extension (sealed push previews, wizard-ux issue 3063) is signed with its own App Store
+    # profile; its App ID is registered through the same API key the first time.
+    ext_id = "#{app_id}.NotificationService"
+    ensure_bundle_id(ext_id, "Wizard Notifications")
+    get_provisioning_profile(api_key: key, app_identifier: ext_id, team_id: team, output_path: "build")
+    ext_profile = lane_context[SharedValues::SIGH_NAME]
+    with_app_store_signing(profile, ext_profile, team) do
       build_app(
         project: PROJECT,
         scheme: SCHEME,
@@ -83,7 +89,8 @@ platform :ios do
         # target (IONCameraLib, Capacitor…), so the IPA would hold duplicate bundle ids. The project already uses
         # ai.wizards.os; APP_IDENTIFIER only picks the profile and the App Store Connect app.
         xcargs: "CURRENT_PROJECT_VERSION=#{build}#{origin_arg}",
-        export_options: { signingStyle: "manual", teamID: team, provisioningProfiles: { app_id => profile } }
+        export_options: { signingStyle: "manual", teamID: team,
+                          provisioningProfiles: { app_id => profile, ext_id => ext_profile } }
       )
     end
     upload_to_testflight(
@@ -97,10 +104,17 @@ platform :ios do
     end
   end
 
-  # Manual App Store signing for the App target's Release build only, while the block runs; the project file and the
-  # entitlements in git are put back afterwards (also on failure). The build uses a copy of App.entitlements with
-  # aps-environment "production", which the App Store profile requires.
-  def with_app_store_signing(profile, team)
+  # The App ID for an identifier, registered on the developer portal when it isn't yet (needs the API key set by asc_key).
+  def ensure_bundle_id(identifier, name)
+    return if Spaceship::ConnectAPI::BundleId.find(identifier)
+    Spaceship::ConnectAPI::BundleId.create(name: name, platform: "IOS", identifier: identifier)
+    UI.success("Registered the App ID #{identifier}")
+  end
+
+  # Manual App Store signing for the Release build of the App target and its Notification Service Extension, while the
+  # block runs; the project file and the entitlements in git are put back afterwards (also on failure). The app uses a
+  # copy of App.entitlements with aps-environment "production", which the App Store profile requires.
+  def with_app_store_signing(profile, ext_profile, team)
     pbx = File.join(IOS_ROOT, PROJECT, "project.pbxproj")
     ent = File.read(File.join(IOS_ROOT, "native/App/App/App.entitlements"))
     prod = ent.sub(%r{(<key>aps-environment</key>\s*<string>)development(</string>)}, '\\1production\\2')
@@ -111,6 +125,9 @@ platform :ios do
     update_code_signing_settings(path: PROJECT, targets: ["App"], build_configurations: ["Release"],
                                  use_automatic_signing: false, team_id: team, code_sign_identity: "Apple Distribution",
                                  profile_name: profile, entitlements_file_path: "../../build/App.appstore.entitlements")
+    update_code_signing_settings(path: PROJECT, targets: ["NotificationService"], build_configurations: ["Release"],
+                                 use_automatic_signing: false, team_id: team, code_sign_identity: "Apple Distribution",
+                                 profile_name: ext_profile)
     yield
   ensure
     File.write(pbx, saved) if saved
