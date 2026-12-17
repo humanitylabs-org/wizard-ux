@@ -430,11 +430,16 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
   // The avatar and sender line for a tag name, else the agent (Sent rows name their first tag the same way: issue 1814).
   // `subj`: the chat's subject avatar replaces the agent's icon.
   // `ti`: the row's colour class for a tag ('' for the agent).
+  /* The WizardOS folder's own ink (humanitylabs-org/wizard-ux#3075, Robert's approved mockup, on for everyone): a tag
+   * whose own name is WizardOS (case and spaces ignored, any emoji) adds `ch-ti-wos` to its colour classes, so its name
+   * and outline take one stronger violet, a 700 name and a 1.85 stroke (core/chats-cool-icons.css) instead of its hash
+   * slot's tint. Only the name decides: a folder sharing its slot or a bolt keeps its look; nothing is stored. */
+  const ibWosCls = (label, ti) => ti && !/danger/.test(ti) && /^wizard\s*os$/i.test(String(label || '').trim()) ? `${ti} ch-ti-wos` : ti;
   function ibTagFace(name, ag = AGS()?.defaultId?.() || 'hermes', subj = null) {
     const f = name ? chanFace(name) : null;
-    if (f && f.own) return { av: ibTiAv(f.emoji, f.label), from: f.label || name, ti: ibTiCls(f.label || name, f.emoji) };
+    if (f && f.own) return { av: ibTiAv(f.emoji, f.label), from: f.label || name, ti: ibWosCls(f.label, ibTiCls(f.label || name, f.emoji)) };
     // (wizard-ux#2852: a tag with no emoji whose words name a symbol, "Home", gets that tinted symbol too)
-    if (f && window.WizCore.tagIcons.cool('', f.label || name)) return { av: ibTiAv('', f.label || name), from: f.label || name, ti: ibTiCls(f.label || name) };
+    if (f && window.WizCore.tagIcons.cool('', f.label || name)) return { av: ibTiAv('', f.label || name), from: f.label || name, ti: ibWosCls(f.label || name, ibTiCls(f.label || name)) };
     return { av: subj ? ibSubjectAv(subj) : ibWosDisc(ag, ''), from: f ? (f.label || name) : ibAgentFrom(ag), ti: '' };
   }
   function ibFace(s) { return ibTagFace(ibTags(s)[0]?.name, rowAgent(s), ibSubjOf(s)); }

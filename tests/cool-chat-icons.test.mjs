@@ -94,3 +94,32 @@ test('agent parity: routed rows (host-profile, container, restricted) draw the s
     for (const id of Object.keys(main)) assert.equal(iconOf(routed[id].body), iconOf(main[id].body), `${agent} ${id}`);
   }
 });
+
+// The WizardOS folder's own ink (humanitylabs-org/wizard-ux#3075): only a tag whose own name is WizardOS gets
+// `ch-ti-wos` (its violet, 700 name and 1.85 stroke are in core/chats-cool-icons.css, measured by
+// tests/qa-wizardos-folder-ink.cjs); a folder in the same hash slot and another folder with the bolt keep their look.
+test('the WizardOS folder alone gets its own ink class, in Inbox and in its own list; its peers keep theirs', () => {
+  Object.assign(TAGS, { wos: '⚡ WizardOS', wos2: '🧙 wizardOS ', peer: '📚 Reading', bolt: '⚡ Power', warn: '⚠️ WizardOS' });
+  try {
+    const p = part(), r = draw(p, [row('wos', 'Phone layout review'), row('wos2', 'Hat folder'), row('peer', 'Chapter two'), row('bolt', 'Solar panels'), row('warn', 'Disk'), row('lunch', 'Lunch')]);
+    const T = p.ctx.WizCore.tagIcons;
+    assert.equal(T.tint('WizardOS'), T.tint('Reading'), 'the peer shares the WizardOS hash slot');
+    assert.match(r.wos.cls, new RegExp(`\\bch-ti ch-ti-${T.tint('WizardOS')} ch-ti-wos\\b`), 'its slot stays, the ink class is added');
+    assert.equal(iconOf(r.wos.body), 'zap', 'the same bolt outline');
+    assert.match(r.wos2.cls, /\bch-ti-wos\b/, 'case and trailing spaces in the name are ignored, any emoji');
+    for (const id of ['peer', 'bolt', 'warn', 'lunch']) assert.doesNotMatch(r[id].cls, /ch-ti-wos/, id);
+    assert.equal(iconOf(r.bolt.body), 'zap', 'another folder with the bolt keeps its bolt and slot');
+    assert.match(r.warn.cls, /ch-ti-danger/, 'a warning tag keeps its danger colour');
+    const list = wraps(p.api.tagRowsBody({ id: 'w' }, { name: TAGS.wos }, [row('wos', 'Phone layout review')]));
+    assert.match(list.wos.cls, /\bch-ti-wos\b/, 'the folder\'s own list draws the same row');
+    assert.match(list.wos.body, /class="ch-ib-from">WizardOS</, 'the name itself is unchanged');
+    // Agent parity: a routed agent's rows (host-profile, container, restricted) get the same classes and picture.
+    const mine = [row('wos', 'Phone layout review'), row('peer', 'Chapter two'), row('bolt', 'Solar panels')];
+    for (const agent of ['host-profile', 'container', 'restricted']) {
+      const routed = draw(p, mine.map(s => ({ ...s, agent })));
+      for (const id of ['wos', 'peer', 'bolt']) { assert.equal(routed[id].cls, r[id].cls, `${agent} ${id} classes`); assert.equal(iconOf(routed[id].body), iconOf(r[id].body), `${agent} ${id} icon`); }
+      const rl = wraps(p.api.tagRowsBody({ id: 'w' }, { name: TAGS.wos }, [{ ...row('wos', 'Phone layout review'), agent }]));
+      assert.match(rl.wos.cls, /\bch-ti-wos\b/, `${agent}: the folder's own list`);
+    }
+  } finally { for (const k of ['wos', 'wos2', 'peer', 'bolt', 'warn']) delete TAGS[k]; }
+});
