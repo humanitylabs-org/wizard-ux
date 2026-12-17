@@ -140,6 +140,9 @@ window.WizCore.skinHostParts.shellapi = function ({ appLogo, chatArchiveOrders, 
         // The Chats window as it is (its thread kept), and a New chat in it: the AI apps view's main screen.
         chats: () => live() ? !!skinHostVars.shell.showChats?.() : false,
         newChat: () => live() ? !!skinHostVars.shell.newChat?.() : false,
+        // The Chats list beside (the sidebar's) on Inbox, a search or filter cleared, at the top: AI chats' double tap on
+        // the narrow window's phone bar (wizard-ux issue 3082, the phone's).
+        inbox: () => live() ? !!skinHostVars.shell.chatsInbox?.() : false,
         /* Channels (wizard-ux issue 1256): Chats' own Channels pane for the main Chats window,
          * painted into node (one of this layout's mounted nodes): the Activity / Channels tabs, the channel list, a
          * channel's feed and its message box. Call it again to repaint; true while it shows anything (switch on). */
