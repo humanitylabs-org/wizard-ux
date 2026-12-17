@@ -92,8 +92,9 @@ test('on: Inbox · Sent · Chat, no Daily thread in Inbox or Sent, Chat opens th
     assert.deepEqual(b.pills('inbox'), ['inbox', 'sent', 'chat'], sh.shell);
     assert.deepEqual(b.pills('sent'), ['inbox', 'sent', 'chat']);
     const ib = b.inboxIds();
-    assert.ok(!ib.includes('d0') && !ib.includes('d1') && !ib.includes('a0'), 'no Daily day (any agent’s) in Inbox ' + ib);
-    assert.ok(ib.includes('new') && ib.includes('read'), 'other chats stay ' + ib);
+    assert.ok(!ib.includes('d0') && !ib.includes('d1'), 'no Daily day in Inbox ' + ib);
+    // (a0 is the routed agent's Daily id, but this row is a main thread with the same id: it stays)
+    assert.ok(ib.includes('new') && ib.includes('read') && ib.includes('a0'), 'other chats stay ' + ib);
     const se = b.sentIds();
     assert.ok(!se.includes('d1'), 'no Daily day in Sent ' + se);
     assert.ok(se.includes('read'), 'his other sends stay in Sent ' + se);
@@ -101,6 +102,16 @@ test('on: Inbox · Sent · Chat, no Daily thread in Inbox or Sent, Chat opens th
     assert.equal(b.sent.switcher.go(b.W.main, 'chat'), true);
     assert.deepEqual(b.opened, [{ w: 'main', id: 'daily', chat: true }]);
   }
+});
+
+test('on: a Daily thread is matched with its own agent (main and routed threads may share an id)', () => {
+  const b = box({ on: true }), C = b.ctx.WizCore.chatTab;
+  assert.equal(C.hides({ id: 'a0', agent: 'host-profile' }), true, 'the routed agent’s Daily');
+  assert.equal(C.hides({ id: 'a0' }), false, 'a main thread with that id');
+  assert.equal(C.hides({ id: 'd0', agent: 'host-profile' }), false, 'a routed thread with the main Daily’s id');
+  assert.equal(C.hides({ id: 'old', channel: 'daily' }), true, 'an older main day, by its channel');
+  assert.equal(C.hides({ id: 'old', channel: 'daily', agent: 'host-profile' }), false);
+  assert.equal(C.hidesThread('a0', 'host-profile'), true); assert.equal(C.hidesThread('a0'), false); assert.equal(C.hidesThread('d1'), true);
 });
 
 test('on: each agent’s list opens its own Daily; no Daily, no Chat pill', () => {

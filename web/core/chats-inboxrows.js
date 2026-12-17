@@ -311,7 +311,7 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
   const ibChat = () => { try { const c = window.WizCore?.chatTab; return c?.on?.() ? c : null; } catch (_) { return null; } };
   function ibRecs(w, rows, place = 'inbox') {
     const listed = new Set((rows || []).filter(s => !s.hidden).map(s => s.id)), chat = ibChat();
-    return (LIVE.agentInbox?.needs?.(winAgent(w) || 'hermes') || []).filter(r => !listed.has(r.thread) && !(chat && chat.hides(r.thread)) && ibRecPlace(r) === place);
+    return (LIVE.agentInbox?.needs?.(winAgent(w) || 'hermes') || []).filter(r => !listed.has(r.thread) && !(chat && chat.hidesThread(r.thread, (r.agent || 'hermes') === 'hermes' ? '' : r.agent)) && ibRecPlace(r) === place);
   }
   /* A task row whose thread was just archived or snoozed (from inside it, another device, the agent) leaves every drawn
    * Inbox at once, as the row's own Archive does. The row tapped to open the thread may still hold focus in a list that

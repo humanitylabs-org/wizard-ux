@@ -234,19 +234,27 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     if (!c) { toast('·', 'No Daily chat for this agent yet', 2400); return false; }
     return !!openDaily(w, c.id, { chat: true });
   }
-  // A Daily thread (any agent's: each one's Chat holds it) while the switch is on; `x` a row or a thread id.
-  function chatHides(x) {
+  // A Daily thread (any agent's: each one's Chat holds it) while the switch is on; `x` a row or a thread id, `agent` the
+  // thread's agent when `x` is an id ('' the main one). Only that agent's Daily counts: a routed agent's thread may share
+  // its id with a main one (LIVE.sessionFor / ownerOf).
+  function chatHides(x, agent = '') {
     if (!x || !chatTabOn()) return false;
-    const id = typeof x === 'string' ? x : x.id; if (typeof id !== 'string' || !id) return false;
+    const row = typeof x === 'object' ? x : null, id = row ? row.id : x; if (typeof id !== 'string' || !id) return false;
+    let main = 'hermes'; try { main = AGS?.()?.defaultId?.() || 'hermes'; } catch (_) {}
+    let own = agent; if (row) { try { own = LIVE.ownerOf?.(row) || row.agent || ''; } catch (_) { own = row.agent || ''; } }
+    const mine = c => { const a = c.agent || 'hermes'; return own && own !== main ? a === own : a === main || a === 'hermes'; };
     for (const c of dailyChans()) {
-      if (typeof x === 'object' && x.channel === c.id) return true;
+      if (!mine(c)) continue;
+      if (row && row.channel === c.id) return true;
       let st = null; try { st = LIVE.chanDaily?.state?.(c.id); } catch (_) {}
       if (st && (st.today === id || (st.days || []).some(d => d.sessionId === id))) return true;
     }
     return false;
   }
+  // A Sent group's or a task record's thread, with its row when this device has it (its channel names an older day).
+  const chatHidesThread = (thread, agent = '') => { if (!thread || !chatTabOn()) return false; let s = null; try { s = (agent ? LIVE.sessionFor?.(thread, agent) : LIVE.session?.(thread)) || null; } catch (_) {} return chatHides(s && s.id === thread ? s : thread, agent); };
   topTabs.chat = chatTab;
-  try { window.WizCore.chatTab = Object.freeze({ on: chatTabOn, hides: chatHides }); } catch (_) {}
+  try { window.WizCore.chatTab = Object.freeze({ on: chatTabOn, hides: chatHides, hidesThread: chatHidesThread }); } catch (_) {}
   // How many of the main list's chats are archived: the box's title index (every row, its archived mark) under the live rows.
   // (an agent's Sent, humanitylabs-org/wizard-ux#2786: that agent's archived chats only)
   function istArchivedN() {
@@ -351,7 +359,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
    * humanitylabs-org/wizard-ux#2823): Sent never lists it, nor counts it as running, in any Smart inbox mode or layout,
    * also where Sent otherwise keeps a thread Inbox shows (Smart inbox off without the Inbox · Sent bar). */
   const onbHeld = g => { try { return !!g?.thread && !g.agent && !!window.WosChatOnboarding?.listsChat?.(g.thread) && !(g.session && LIVE.ownerOf?.(g.session)); } catch (_) { return false; } };
-  function stGroups(st) { return stGroupsAll(st).filter(g => !onbHeld(g) && !chatHides(g.thread)); }
+  function stGroups(st) { return stGroupsAll(st).filter(g => !onbHeld(g) && !chatHidesThread(g.thread, g.agent || '')); }
   /* A Sent row is Working whenever its chat says Working (wizard-ux#2904; Robert, 14 Dec 2026: "The mark should appear as
    * soon as the conversation shows Working"). A send whose own row isn't here (a routed agent's row not loaded yet, or
    * a chat still on its way to the box) reads what the open chat reads (core/chats-threadpaint.js renderThread): the
