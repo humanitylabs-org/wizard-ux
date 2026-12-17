@@ -18,6 +18,7 @@ function device(box, local = {}, { app = null } = {}) {
   dev.ctx.window.dispatchEvent = e => { dev.events.push(e.type); win.dispatchEvent(new Event(e.type)) }
   win.WizLive = { prefOps: dev.prefOps }
   win.WosResources = { state: { devices: { this: { wizard: 'Phone box' }, managed: [] } } }
+  win.WosSettings = { register: f => { win.settings = f } }
   if (app) win.WizardOSNative = app
   const ctx = { window: win, localStorage: dev.ctx.localStorage, URL, CustomEvent: class extends Event { constructor(k, o) { super(k); this.detail = o?.detail } },
     location: { origin: 'https://here.test', hostname: 'here.test', pathname: '/wizard-os-home/', search: '', hash: '' }, history: { state: null, replaceState() {} },
@@ -185,3 +186,94 @@ for (const patch of [true, false]) for (const [name, run] of [['stale device', s
     assert.deepEqual(plain(box.state.savedWizards).map(w => [w.name, w.url]).sort(), [['Archimedes', 'https://archie-new.test/'], ['Bea', 'https://bee.test/']])
   })
 }
+
+// wizard-ux issue 3118: a removal lives on the box (ui-preferences forgottenWizards). The owner's agent removes a dead
+// Wizard with one op; every device leaves it out whatever remembered it, and the Android app forgets it too.
+const deadKnown = [['https://wizard-1.test', 'wizard-1'], ['https://forum.test', 'forum'], ['https://wizard-james-private-1.test', 'wizard-james-private-1'], ['https://wizard-james-private.test', 'wizard-james-private']]
+function phoneApp() {
+  let known = deadKnown.map(([url, name]) => ({ url, name }))
+  const told = []
+  return { told, knownWizards: () => JSON.stringify(known), nameThisWizard() {},
+    forgetWizards: j => { const gone = JSON.parse(j); told.push(gone); known = known.filter(k => !gone.includes(new URL(k.url).origin)); return 'ok' } }
+}
+test('issue 3118: the agent forgets dead Wizards on the box; the phone, its app and the desktop all drop them', async () => {
+  const box = sharedBox({ savedWizards: [], forgottenWizards: [] }), app = phoneApp()
+  const phone = device(box, {}, { app }); await phone.settle()
+  assert.deepEqual(phone.names(), ['wizard-1', 'forum', 'wizard-james-private-1', 'wizard-james-private'])
+  const desktop = device(box); await desktop.settle()
+  assert.equal(desktop.names().length, 4, 'the phone copied them to the box list')
+  // The owner's agent: one op per dead Wizard, straight on the box (as PATCH /wizard/v1/ui-preferences would).
+  box.state = box.apply(box.state, ['https://forum.test', 'https://wizard-james-private-1.test', 'https://wizard-james-private.test'].map(item => ({ op: 'add', key: 'forgottenWizards', item })))
+  assert.deepEqual(plain(box.state.savedWizards).map(w => w.name), ['wizard-1'], 'forgetting drops the saved entry too')
+  await phone.dev.pullPrefs(); await tick(); await desktop.dev.pullPrefs(); await tick()
+  assert.deepEqual(phone.names(), ['wizard-1']); assert.deepEqual(desktop.names(), ['wizard-1'])
+  assert.deepEqual(app.told.at(-1), ['https://forum.test', 'https://wizard-james-private-1.test', 'https://wizard-james-private.test'], 'the app is told')
+  // A fresh load of the phone (any of its Wizards' shells) never brings them back.
+  const again = device(box, {}, { app }); await again.settle()
+  assert.deepEqual(again.names(), ['wizard-1']); assert.deepEqual(plain(box.state.savedWizards).map(w => w.name), ['wizard-1'])
+})
+test('issue 3118: Remove on one device reaches every device and the box list; adding it again clears it', async () => {
+  const box = sharedBox({ savedWizards: [], forgottenWizards: [] }), app = phoneApp()
+  const phone = device(box, {}, { app }); await phone.settle()
+  const laptop = device(box); await laptop.settle()
+  const forum = phone.W.snapshot().items.find(v => v.name === 'forum')
+  await phone.W.remove(forum.id); await phone.settle()
+  assert.deepEqual(plain(box.state.forgottenWizards), ['https://forum.test'])
+  await laptop.dev.pullPrefs(); await tick()
+  assert.ok(!laptop.names().includes('forum'), 'gone on the laptop too')
+  // An app-only entry removed on a second phone Wizard's shell (another origin, own localStorage) stays removed there.
+  const other = device(box, {}, { app: phoneApp() }); await other.settle()
+  assert.ok(!other.names().includes('forum'))
+  await laptop.W.add({ url: 'https://forum.test', name: 'Forum back' }); await laptop.settle()
+  assert.deepEqual(plain(box.state.forgottenWizards), [], 'added again: no longer forgotten')
+  await phone.dev.pullPrefs(); await tick()
+  assert.ok(phone.names().includes('Forum back'))
+})
+test('issue 3118: a managed entry the box forgot is left out too; a box without the field keeps the device list', async () => {
+  const box = sharedBox({ savedWizards: [], forgottenWizards: ['https://gone-managed.test'] })
+  const d = device(box); d.win.WosResources.state.devices.managed = [{ id: 'gm', name: 'Old managed', url: 'https://gone-managed.test/' }, { id: 'ok', name: 'Kept', url: 'https://kept.test/' }]
+  await d.settle(); await d.W.list()
+  assert.deepEqual(d.names(), ['Kept'])
+  const older = sharedBox({ savedWizards: [] }), dev = device(older, {}, { app: phoneApp() }); await dev.settle()
+  const forum = dev.W.snapshot().items.find(v => v.name === 'forum')
+  await dev.W.remove(forum.id); await dev.settle()
+  assert.equal(older.state.forgottenWizards, undefined, 'no op the older box can\'t take')
+  assert.ok(!dev.names().includes('forum'), 'still removed on this device')
+})
+// The tester's first receipt (issue 3118): with an app that checks, dead Wizards never land on the box's list, and the
+// desktop (whose page can't check) still sees which ones are dead through the box's wizardReach.
+test('issue 3118: only Wizards that answered from the phone are saved to the box; the desktop reads the phone\'s checks', async () => {
+  const box = sharedBox({ savedWizards: [], forgottenWizards: [], wizardReach: {} }), app = phoneApp(), asked = []
+  app.checkWizards = j => { asked.push(JSON.parse(j)); return 'started' }
+  deadKnown.push(['https://studio.test', 'Studio'])
+  try {
+    const phone = device(box, {}, { app: { ...app, knownWizards: () => JSON.stringify(deadKnown.map(([url, name]) => ({ url, name }))) } }); await phone.settle()
+    assert.deepEqual(box.state.savedWizards, [], 'nothing copied before a check')
+    // The app's answer: only Studio answers.
+    const e = new Event('wos-wizard-reach'); e.detail = { results: Object.fromEntries(deadKnown.map(([u]) => [u, u === 'https://studio.test'])) }
+    phone.win.dispatchEvent(e); await phone.settle()
+    assert.deepEqual(plain(box.state.savedWizards).map(w => w.name), ['Studio'], 'only the one that answered is shared')
+    assert.equal(Object.keys(box.state.wizardReach).length, 5, 'every result reaches the box')
+    const desktop = device(box); await desktop.settle()
+    assert.deepEqual(desktop.names(), ['Studio'])
+    // A Wizard saved on the box that the phone finds dead folds on the desktop too.
+    box.state = box.apply(box.state, [{ op: 'add', key: 'savedWizards', item: { id: 'remote-x', name: 'Old box', url: 'https://old-box.test/' } }])
+    await phone.dev.pullPrefs(); await tick()
+    const again = new Event('wos-wizard-reach'); again.detail = { results: { 'https://old-box.test': false } }
+    phone.win.dispatchEvent(again); await phone.settle()
+    await desktop.dev.pullPrefs(); await tick()
+    assert.match(desktop.win.settings.html(), /old-box\.test · Not reachable/)
+  } finally { deadKnown.pop() }
+})
+
+test('issue 3118: a refused address change forgets nothing (the Wizard stays on every device)', async () => {
+  const box = sharedBox({ savedWizards: [{ id: 'remote-f', name: 'Forum', url: 'https://forum.test/' }, archie], forgottenWizards: [] })
+  const phone = device(box); await phone.settle()
+  await assert.rejects(phone.W.move('remote-f', 'https://archimedes.test'), /already/)
+  await assert.rejects(phone.W.move('remote-f', 'ftp://nope.test'), /http/)
+  await phone.settle()
+  assert.deepEqual(plain(box.state.forgottenWizards), []); assert.deepEqual(plain(box.state.savedWizards).map(w => w.id), ['remote-f', 'remote-a'])
+  await phone.W.move('remote-f', 'https://forum-new.test'); await phone.settle()
+  assert.deepEqual(plain(box.state.forgottenWizards), ['https://forum.test'], 'the old address is forgotten once the move is taken')
+  assert.equal(box.state.savedWizards.find(w => w.id === 'remote-f').url, 'https://forum-new.test/')
+})

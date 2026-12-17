@@ -61,6 +61,17 @@ public final class KnownWizards {
         return out.toString();
     }
 
+    /** Drops every remembered origin in gone (the owner removed those Wizards, wizard-ux issue 3118). */
+    public static String forget(String json, java.util.Collection<String> gone) {
+        JSONArray in = read(json), out = new JSONArray();
+        for (int i = 0; i < in.length(); i++) {
+            JSONObject o = in.optJSONObject(i);
+            if (o == null || o.optString("url").isEmpty() || (gone != null && gone.contains(o.optString("url")))) continue;
+            out.put(o);
+        }
+        return out.toString();
+    }
+
     /** Every remembered Wizard except the current one, as [{url, name}] for the shell. */
     public static String others(String json, String current) {
         JSONArray in = read(json), out = new JSONArray();

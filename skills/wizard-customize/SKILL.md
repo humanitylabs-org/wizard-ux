@@ -50,6 +50,7 @@ the shell. Everything here survives a shell update, because none of it lives in 
 | Ready order | UI preference `readyOrder` (`newest`, `oldest`, `priority`, `subject`) | `change --pref readyOrder='"priority"'` |
 | Auto-archive age | UI preference `archiveAfterDays` (0, 1, 3, 7, 14, 30) | `change --pref archiveAfterDays=14` |
 | A different whole screen ("make Wizard look like a farm") | A Look in Files `Look/looks/<id>/` (see the shell's `LOOKS.md`); the owner picks it in Settings › Look | not this helper |
+| "Remove that dead Wizard from my switcher" (every device, the phone app too) | Box-wide list `forgottenWizards` (origins, wizard-ux issue 3118); adding the Wizard again clears it | `PATCH /wizard/v1/ui-preferences` `{"ops":[{"op":"add","key":"forgottenWizards","item":"https://host"}]}` |
 | Chat Spaces / folders | Not this skill | use `wizard-spaces` |
 | Pick a different built-in skin | Owner's tap in Settings › Look | tell the owner where it is |
 

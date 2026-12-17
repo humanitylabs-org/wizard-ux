@@ -2448,6 +2448,32 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
             return ServerSettings.known(MainActivity.this);
         }
         /**
+         * The owner removed these Wizards (the box's forgottenWizards, wizard-ux issue 3118): a JSON array of origins. The
+         * app forgets them too, so a removed Wizard never comes back from this phone's own list. Answers "ok" or "refused".
+         */
+        @JavascriptInterface
+        public String forgetWizards(String origins) {
+            if (MainActivity.this instanceof AppSessionActivity || !onShell()) return "refused";
+            ServerSettings.forget(MainActivity.this, WizardReach.origins(String.valueOf(origins), BuildConfig.DEBUG));
+            return "ok";
+        }
+        /**
+         * The switcher's background check (wizard-ux issue 3118): a JSON array of the origins it lists. The app asks each
+         * one it could switch to whether it answers (WizardReach) and tells the page with a wos-wizard-reach event.
+         * Answers "started" or "refused" (nothing to check, or not this Wizard's own shell).
+         */
+        @JavascriptInterface
+        public String checkWizards(String origins) {
+            if (MainActivity.this instanceof AppSessionActivity || !onShell()) return "refused";
+            final java.util.List<String> targets = WizardReach.targets(ai.wizards.os.device.AppState.primaryOrigin(MainActivity.this), String.valueOf(origins), BuildConfig.DEBUG);
+            if (targets.isEmpty()) return "refused";
+            new Thread(() -> {
+                final String script = WizardReach.script(WizardReach.check(targets));
+                runOnUiThread(() -> { if (web != null && !isFinishing() && !isDestroyed()) web.evaluateJavascript(script, null); });
+            }, "wizard-reach").start();
+            return "started";
+        }
+        /**
          * Add a Wizard › Scan QR code (wizard-ux#2599): the same scanner Connect uses (ScanActivity), from the shell, without
          * leaving the current Wizard. Answers "started" (the page gets a wos-wizard-scan event, WizardScan) or "refused".
          */

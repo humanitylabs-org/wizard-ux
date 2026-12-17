@@ -362,10 +362,10 @@ test('wizard-ux#1670: a failed switch in the Android app marks that Wizard unrea
   await b.w.switch('gone'); b.w.switchFailed();
   let html = b.win.settings.html();
   assert.match(html, /class="st-row static wz-saved is-stale" data-saved-wizard="gone"/);
-  assert.match(html, /Unreachable · couldn’t reach it today/);
+  assert.match(html, /gone\.test · Not reachable</);
   await b.w.switch('up'); b.win.dispatchEvent(new Event('pagehide'));
   html = b.win.settings.html();
-  assert.match(html, /data-saved-wizard="up"><span class="st-tx"><b>Up<\/b><small>up\.test · Last reached today/);
+  assert.match(html, /data-saved-wizard="up"><span class="st-tx"><b>Up<\/b><small>up\.test · Online/);
   assert.ok(Object.hasOwn(JSON.parse(b.data.get('wos.workspaces.reach.v1')), 'https://up.test'));
 });
 test('wizard-ux#1670: arriving from another Wizard marks it reached; managed and native entries keep their own rules', async () => {
@@ -427,4 +427,48 @@ test('always switcher: two Wizards list both with Manage; a tap switches; no cam
   b.body.querySelector('.wz-workspaces-panel').querySelectorAll('button')[1].dispatchEvent(new Event('click'));
   await new Promise(r => setImmediate(r));
   assert.equal(b.nav.length, 1, 'a browser opens the other Wizard'); assert.match(b.nav[0], /^https:\/\/other\.test\//);
+});
+// wizard-ux issue 3118: the Android app checks the listed Wizards in the background; one that never answered (or not
+// for 7 days) folds under "Not reachable (N)", and comes back when it answers. Every row shows its host and status.
+for (const shell of ['phone', 'desktop']) test(`issue 3118, ${shell}: dead Wizards fold under Not reachable, each row shows host and status`, async () => {
+  const day = 864e5, now = Date.now();
+  const b = boot({ shell, local: [remote('forum', { name: 'forum', url: 'https://forum.test' }), remote('w1', { name: 'wizard-1', url: 'https://wizard-1.test' }), remote('up', { name: 'Up', url: 'https://up.test' }), remote('old', { name: 'Old', url: 'https://old.test' })],
+    devices: { this: { wizard: 'Archimedes' }, managed: [managed({ id: 'm', name: 'Forum', url: 'https://wizard-james-privacy.test', org: '' })] },
+    reach: { 'https://old.test': { ok: now - 9 * day, fail: now - 8 * day, down: now - 8 * day } } });
+  b.start(); await b.w.list();
+  const checked = [];
+  b.win.WizardOSNative = { checkWizards: j => { checked.push(JSON.parse(j)); return 'started'; }, knownWizards: () => '[]', switchWizard: () => 'started' };
+  const open = () => shell === 'phone' ? b.body.querySelector('button').dispatchEvent(new Event('click')) : b.w.openMenu(b.slot.querySelector('button'));
+  open();
+  assert.deepEqual(checked, [['https://forum.test', 'https://wizard-1.test', 'https://up.test', 'https://old.test']], 'the app is asked once, saved Wizards only');
+  let panel = b.body.querySelector('.wz-workspaces-panel');
+  assert.equal(panel.querySelector('.wz-workspaces-fold')?.textContent, 'Not reachable (1)', 'silent for 8 days, last answered 9 days ago');
+  // The app answers: forum and wizard-1 never answered, Up did.
+  b.win.dispatchEvent(Object.assign(new Event('wos-wizard-reach'), { detail: { results: { 'https://forum.test': false, 'https://wizard-1.test': false, 'https://up.test': true, 'https://evil.test': true } } }));
+  panel = b.body.querySelector('.wz-workspaces-panel');
+  const fold = panel.querySelector('.wz-workspaces-fold'), gone = panel.querySelector('.wz-workspaces-gone');
+  assert.equal(fold.textContent, 'Not reachable (3)'); assert.equal(fold.getAttribute('aria-expanded'), 'false'); assert.equal(gone.hidden, true);
+  assert.deepEqual(gone.querySelectorAll('.wz-workspaces-item').map(n => n.dataset.workspaceId), ['forum', 'w1', 'old']);
+  const shown = panel.children.filter(n => n.className.includes('wz-workspaces-item')).map(n => n.dataset.workspaceId);
+  assert.deepEqual(shown.filter(id => id !== 'this'), shell === 'phone' ? ['m', 'up'] : ['up', 'm']);
+  const line = id => panel.querySelectorAll('.wz-workspaces-item').find(n => n.dataset.workspaceId === id).querySelector('small').textContent;
+  assert.equal(line('up'), 'up.test · Online');
+  assert.equal(line('forum'), 'forum.test · Not reachable', 'host tells forum from the managed Forum');
+  assert.match(line('m'), /^wizard-james-privacy\.test/);
+  assert.match(line('old'), /^old\.test · Not reachable · last reached /);
+  fold.dispatchEvent(new Event('click')); assert.equal(gone.hidden, false); assert.equal(fold.getAttribute('aria-expanded'), 'true');
+  assert.ok(!JSON.parse(b.data.get('wos.workspaces.reach.v1'))['https://evil.test'], 'only listed Wizards are recorded');
+  // forum answers again: it comes back.
+  b.win.dispatchEvent(Object.assign(new Event('wos-wizard-reach'), { detail: { results: { 'https://forum.test': true } } }));
+  panel = b.body.querySelector('.wz-workspaces-panel');
+  assert.equal(panel.querySelector('.wz-workspaces-fold').textContent, 'Not reachable (2)');
+  assert.ok(panel.children.some(n => n.dataset?.workspaceId === 'forum'));
+  // A failure after answering is Offline since, not folded yet.
+  b.win.dispatchEvent(Object.assign(new Event('wos-wizard-reach'), { detail: { results: { 'https://up.test': false } } }));
+  assert.match(b.win.settings.html(), /up\.test · Offline since today/);
+});
+test('issue 3118: same host under the same name is one row; another name on that host stays its own', async () => {
+  const b = boot({ local: [remote('a', { name: 'Forum', url: 'https://forum.test' }), remote('b', { name: 'forum', url: 'https://forum.test:8443' }), remote('c', { name: 'Lab', url: 'https://forum.test:9000' })] });
+  const state = await b.w.list();
+  assert.deepEqual(plain(state.items.map(v => v.id)), ['this', 'a', 'c']);
 });

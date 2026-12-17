@@ -71,3 +71,9 @@ html[data-shell="phone"] .wz-workspaces-control.has-face.in-chats { flex:0 1 aut
 .wz-workspaces-panel.is-picker .wz-workspaces-error { margin:8px 12px 0; }
 @keyframes wzPickerUp { from { transform:translateY(100%); } }
 @media (prefers-reduced-motion: reduce) { .wz-workspaces-panel.is-sheet.is-picker { animation:none; } }
+/* Wizards that don't answer (wizard-ux issue 3118): folded under "Not reachable (N)" at the end of the switcher. */
+.wz-workspaces-fold { color:var(--wz-text-secondary) !important; }
+.wz-workspaces-fold::after { content:"▸"; margin-left:auto; color:var(--wz-text-muted); }
+.wz-workspaces-fold[aria-expanded="true"]::after { content:"▾"; }
+.wz-workspaces-gone[hidden] { display:none; }
+.wz-workspaces-gone .wz-workspaces-item { color:var(--wz-text-muted); }

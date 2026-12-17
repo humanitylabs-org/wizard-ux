@@ -38,4 +38,13 @@ public class KnownWizardsTest {
         assertEquals(named, KnownWizards.withPrevious(named, "https://old.example"));
         assertEquals("[]", KnownWizards.withPrevious(null, null));
     }
+    // wizard-ux issue 3118: the owner removed dead Wizards on the box; the app forgets them so they never come back.
+    @Test public void forgetsTheRemovedOnes() throws Exception {
+        String j = KnownWizards.add(KnownWizards.add(KnownWizards.add(null, "https://forum.example"), "https://keep.example"), "https://old.example");
+        JSONArray left = new JSONArray(KnownWizards.forget(j, java.util.Arrays.asList("https://forum.example", "https://old.example", "https://never.example")));
+        assertEquals(1, left.length());
+        assertEquals("https://keep.example", left.getJSONObject(0).getString("url"));
+        assertEquals(j, KnownWizards.forget(j, java.util.Collections.emptyList()));
+        assertEquals("[]", KnownWizards.forget("not json", java.util.Arrays.asList("https://x.example")));
+    }
 }

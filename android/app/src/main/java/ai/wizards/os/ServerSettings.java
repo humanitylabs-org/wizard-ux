@@ -43,6 +43,24 @@ public final class ServerSettings {
         SharedPreferences p = context.getSharedPreferences("wizard_server", Context.MODE_PRIVATE);
         return KnownWizards.others(KnownWizards.withPrevious(p.getString("known", null), previous(context)), origin(context));
     }
+    /**
+     * The owner removed these Wizards (the box's forgottenWizards, wizard-ux issue 3118): drop them from the remembered
+     * list and as the previous Wizard, so they never come back. The current Wizard is never forgotten. True when it changed.
+     */
+    public static synchronized boolean forget(Context context, java.util.List<String> gone) {
+        java.util.List<String> drop = new java.util.ArrayList<>(gone);
+        drop.remove(origin(context));
+        if (drop.isEmpty()) return false;
+        SharedPreferences p = context.getSharedPreferences("wizard_server", Context.MODE_PRIVATE);
+        String before = p.getString("known", null), after = KnownWizards.forget(before, drop);
+        SharedPreferences.Editor e = p.edit();
+        boolean changed = !after.equals(KnownWizards.forget(before, java.util.Collections.emptyList()));
+        if (changed) e.putString("known", after);
+        String prev = previous(context);
+        if (prev != null && drop.contains(prev)) { e.remove("previous"); changed = true; }
+        if (changed) e.apply();
+        return changed;
+    }
     /** The current Wizard's own shell tells us its name, so another Wizard can list it by name. */
     public static synchronized void nameCurrent(Context context, String name) {
         String here = origin(context);
