@@ -694,14 +694,15 @@
     return { live: items.filter(v => !gone(v)), gone: items.filter(gone) };
   }
   // The Android app checks the listed Wizards in the background (WizardOSNative.checkWizards, wizard-ux issue 3118): this
-  // page can't reach another Wizard itself (its CSP). At most once a minute, when the switcher or the list opens.
-  let checkedAt = 0;
+  // page can't reach another Wizard itself (its CSP). Each one at most once a minute, when the switcher or the list opens.
+  const checkedAt = new Map();
   function check() {
-    const app = droid();
-    if (native() || typeof app?.checkWizards !== 'function' || Date.now() - checkedAt < 60e3) return;
-    const list = state.items.filter(v => v.id !== 'this' && v.source !== 'registry' && v.url).map(v => origin(v.url));
+    const app = droid(), now = Date.now();
+    if (native() || typeof app?.checkWizards !== 'function') return;
+    const list = state.items.filter(v => v.id !== 'this' && v.source !== 'registry' && v.url).map(v => origin(v.url)).filter(at => !(now - (checkedAt.get(at) || 0) < 60e3));
     if (!list.length) return;
-    checkedAt = Date.now(); try { app.checkWizards(JSON.stringify(list)); } catch (_) {}
+    for (const at of list) checkedAt.set(at, now);
+    try { app.checkWizards(JSON.stringify(list)); } catch (_) {}
   }
   window.addEventListener('wos-wizard-reach', e => {
     const results = e?.detail?.results; if (!results || typeof results !== 'object') return;
