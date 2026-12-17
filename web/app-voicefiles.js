@@ -23,7 +23,7 @@ window.WizCore.appParts.voicefiles = function ({ $, CHATS, device, FIELDS, keepA
     if (s === 'idle') FIELDS.refresh(); else paintFieldOrb();
     paintVoiceDestination();
   }
-  // wizard-ux#3084: the timer sits 28.5 px below the orb's centre (styles.css), unless the screen ends sooner (a phone with
+  // wizard-ux issue 3084: the timer sits 28.5 px below the orb's centre (styles.css), unless the screen ends sooner (a phone with
   // no bottom inset): then it rises just enough to stay whole, 2 px above the screen's edge. Never below the pill's twin.
   function placeTimer() {
     const w = $('#orbWrap'), t = $('#timer'); if (!w || !t) return;
@@ -129,7 +129,7 @@ window.WizCore.appParts.voicefiles = function ({ $, CHATS, device, FIELDS, keepA
     tx.className = 'transcript brief ' + (cls || '');
     window.WizBrand.paint($('#txRouteIcon'), icon || '✦');
     $('#txRouteText').textContent = label || '';
-    tx.dataset.detail = detail || ''; delete tx.dataset.take; // a new label: no earlier take's receipt may repaint it (#3084)
+    tx.dataset.detail = detail || ''; delete tx.dataset.take; // a new label: no earlier take's receipt may repaint it (wizard-ux issue 3084)
     $('#txChips').innerHTML = '';
     voiceEl.classList.add('tx');
   }

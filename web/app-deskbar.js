@@ -142,7 +142,7 @@ window.WizCore.appParts.deskbar = function ({ $, $$, ago, APP, applyLayout, appV
     device.classList.toggle('dictation-recording', dictating);
     const status = dictating && V.state === 'think' ? 'Transcribing…' : '', ds = $('#dictationStatus');
     if (ds.textContent !== status) ds.textContent = status;
-    if (V.state === 'idle') Orb.setMode(V.sendSpin ? 'think' : field ? 'type' : 'idle'); // sendSpin: a take still sending (#3084)
+    if (V.state === 'idle') Orb.setMode(V.sendSpin ? 'think' : field ? 'type' : 'idle'); // sendSpin: a take still sending (wizard-ux issue 3084)
     else if (dictating && V.state === 'listen') Orb.setMode('typing');
     const orbLabel = dictating ? 'Stop dictation and insert text' : field ? 'Dictate into focused text field' : 'Talk to Wizard';
     if ($('#orbWrap').getAttribute?.('aria-label') !== orbLabel) $('#orbWrap').setAttribute('aria-label', orbLabel);

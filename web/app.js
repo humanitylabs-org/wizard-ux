@@ -977,7 +977,7 @@
       // A held command that can't be heard is dropped with a note, never queued for the agent as a message.
       if (kind === 'command') { await OUTBOX.transition(snap.custodyId, 'held', 'Command not heard · recording kept; nothing sent'); releaseNative(); unhold(); setVoice('idle'); txPill('⚡', 'Command not heard · nothing sent', 'command', String(err?.message || err)); txHide(2400); return; }
       // Never lose a recording: it goes to the outbox, which transcribes and sends it when Wizard is back.
-      setVoice('idle'); snap.retrying = true; // its pill says Waiting to send (below), not Sending… → Sent (#3084)
+      setVoice('idle'); snap.retrying = true; // its pill says Waiting to send (below), not Sending… → Sent (wizard-ux issue 3084)
       const aim = aimAt, sv = snap.view;
       const files = takeFiles();
       const queued = (snap.custodyId ? [snap.audio] : blobs.length ? blobs : [blob]).map((part, i) => {

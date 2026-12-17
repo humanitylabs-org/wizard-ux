@@ -134,7 +134,7 @@ async function chatCase(browser, width, skin, where) {
     const p = await look(page);
     await page.screenshot({ path: path.join(out, `${width}-${skin}-${where}-processing.png`) });
     ok(!!p.brief && p.brief.b <= p.orb.t + 24 && p.brief.t >= p.orb.t - 80 && !p.said.some(x => x.endsWith('@top')), `${tag}: processing beside the orb, nothing at the top ${JSON.stringify({ brief: p.brief, said: p.said })}`);
-    // wizard-ux#3084: the Sending pill keeps the Listening label's own slot (same edges as the label it replaces), so it
+    // wizard-ux issue 3084: the Sending pill keeps the Listening label's own slot (same edges as the label it replaces), so it
     // covers nothing the Listening label didn't; it still covers no bar label, badge or recording control.
     if (p.brief) { const over = p.others.filter(o => hit(p.brief, o) && !/^ch-(field|mic|attach|stop|send)/.test(o.name)); ok(!over.length && !!l.dest && Math.abs(p.brief.b - l.dest.b) <= 0.6, `${tag}: processing sits in the Listening slot and covers no bar label, badge or recording control ${JSON.stringify({ brief: p.brief, dest: l.dest, over })}`); }
     held.list.splice(0).forEach(f => f()); await page.waitForFunction(() => __wos.voice === 'idle', null, { timeout: 10000 }).catch(() => {}); await nap(2600);

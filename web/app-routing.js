@@ -201,7 +201,7 @@ window.WizCore.appParts.routing = function ({ $, APP, appAt, appByName, APPS, ap
     if (long) clearTimeout(appVars.txHideT); else txHide(NOMATCH_MS); // James (11 Oct): 9 s lingered far too long; × closes it at once
     return long ? { outcome: 'held-message' } : false;
   }
-  /* wizard-ux#3084: a tapped message take's pill above the orb says plain "Sending…" (no hat; the orb keeps its fast
+  /* wizard-ux issue 3084: a tapped message take's pill above the orb says plain "Sending…" (no hat; the orb keeps its fast
    * blue spin) until the outbox's own send receipt for that very take (onSent, never transcription, staging or
    * enqueue), then plain "Sent" for a moment while the orb eases back to rest. A take that waits, fails or is slow
    * gets the usual "Waiting to send" instead, never a false Sent, and a newer take wins over a late receipt.

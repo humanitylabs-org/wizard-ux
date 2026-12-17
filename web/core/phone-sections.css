@@ -14,7 +14,7 @@ html:root:not([data-shell="desktop"]) #device:not(.orb-corner):has(> #dock[data-
 /* What a take says after it ("Didn't catch that"…) sits 4 px lower, so it starts under a thread's composer field and
  * still ends above every tile's icon, label and badge (wizard-ux#3073). */
 html:root:not([data-shell="desktop"]) #device:not(.orb-corner):has(> #dock[data-sections]) > #toast.at-orb { bottom: calc(var(--safe-b) + var(--dock-h) - 8px); }
-/* The Sending… / Sent pill keeps the Listening label's own slot, so the three states never jump (wizard-ux#3084). */
+/* The Sending… / Sent pill keeps the Listening label's own slot, so the three states never jump (wizard-ux issue 3084). */
 html:root:not([data-shell="desktop"]) #device:not(.orb-corner):has(> #dock[data-sections]) > .voice .transcript.brief:not(.tip) { bottom: calc(var(--safe-b) + var(--dock-h) - 4px); }
 /* Even spacing (wizard-ux#1946): the bar is five equal columns, Home · Chats · orb · Messenger · Apps, so every icon sits one
  * pitch from the next, measured centre to centre, mirrored around the orb. The pitch is a fifth of the bar (at most 84 px):

@@ -916,7 +916,7 @@ html.wos-doc-scroll .device.orb-corner .wos-doc-thread .ch-compose { padding-rig
 .device:not(.orb-corner) .transcript.brief:not(.tip) .tx-route b { width: 12px; height: 12px; font-size: 8px; background: none !important; }
 /* While that label shows, the voice destination label (same spot) steps aside. */
 .device:has(.voice.tx .transcript.brief:not(.tip)) > #voiceDestination { visibility: hidden; }
-/* wizard-ux#3084: Sending… and Sent are text alone in that slot (no hat), and every label there shares one upper text
+/* wizard-ux issue 3084: Sending… and Sent are text alone in that slot (no hat), and every label there shares one upper text
  * baseline, its ink 1 px lower than the line box centre (the approved optical alignment); the rims never move. */
 .device:not(.orb-corner) .voice .transcript.brief.plain:not(.tip) { padding: 0 6px; }
 .device:not(.orb-corner) .transcript.brief.plain:not(.tip) .tx-route b { display: none; }
