@@ -2,7 +2,7 @@
 # Looks: whole-window looks for Wizard (Look API `wizard.look/1`)
 
 A Look replaces the whole Wizard window with something of its own: a flock of sheep, a pixel office, anything. Classic
-(Wizard's own screen) is always there underneath and one tap away. Owners pick a Look in Settings › Look (while the
+(Wizard's own screen) is always one tap away in Settings › Look. Owners pick a Look in Settings › Look (while the
 `wizard/looks` switch is on).
 
 ## Where Looks live
@@ -14,7 +14,9 @@ A Look replaces the whole Wizard window with something of its own: a flock of sh
 
 ## The folder
 - `look.json`:
-  `{ "look": 1, "id", "name", "author", "description", "api": "wizard.look/1", "entry": "index.html", "preview": "preview.png", "shells": ["desktop", "phone"], "permissions": [...], "options": [{ "id", "label", "type": "choice" | "toggle", "values"?, "default" }] }`
+  `{ "look": 1, "id", "name", "author", "description", "api": "wizard.look/1", "entry": "index.html", "preview": "preview.png", "shells": ["desktop", "phone"], "theme": { "bg", "ink", "accent" }, "permissions": [...], "options": [{ "id", "label", "type": "choice" | "toggle", "values"?, "default" }] }`
+- `theme`: three colours (`#rgb`, `#rrggbb` or `rgb()`): the background, the text and the accent Wizard's own
+  windows wear while this Look is on (a chat, an app or Settings opened from it), so they feel part of the Look.
 - `index.html` and its own js, css and images, linked with relative paths only. Scripts and styles must be files
   (no inline `<script>` or `style=""`); set styles from JavaScript or in the css file.
 - `look-api.js`: copy the shell's client (`web/looks/look-api.js`) into the folder and load it first
@@ -29,9 +31,23 @@ storage, and no access to Wizard's page, its app frames or the agent. Its files 
 files and nothing from the network. It talks to Wizard only through the messages below. If it navigates away from its
 page, Wizard drops it.
 
-## Way out and failures
-- A small Wizard button in the top-left corner is always over a Look: Settings and Back to Classic. A long press on
-  it, or `?look=classic` in the address, shows Classic for this load. Leave the top-left 56 x 56 px free.
+## Rules every Look meets
+A Look that breaks one of these is not listed in Settings › Look or the gallery; Wizard enforces them, not the Look.
+1. **The Settings cog never moves.** Wizard draws its own Settings cog over every Look, in exactly the place Classic
+   has it (phone: top right of Home; desktop: where the owner's desktop keeps it, e.g. the bottom of the app panel or
+   the top bar), same size and icon. A Look cannot hide, cover or restyle it. Keep that place free: on a phone the top
+   right 64 x 64 px; on a desktop the top-right corner and the bottom-left 200 x 64 px. Tapping it opens Settings;
+   Settings › Look always lists Classic first. A long press on it, or `?look=classic` in the address, shows Classic
+   for this load.
+2. **Every screen size.** A Look draws and works on a phone (390 px wide), a narrow desktop window (900 px) and a wide
+   one (1440 px) and everything in between, and the phone and desktop versions are clearly the same Look (same world,
+   characters and colours). `shells` must list both `desktop` and `phone`; a Look that lists only one is refused.
+3. **The whole experience.** Picking a Look closes Settings and shows the Look. A chat, app or draft the Look opens is
+   the one on screen, in the Look's `theme` colours, and closing it (×, Back, Esc, swipe) brings the Look back, never
+   bare Classic. The Look stays on after a reload, after Settings and on the owner's other devices until he picks
+   Classic in Settings › Look.
+
+## Failures
 - No `ready` within 5 seconds, 3 errors in a minute, or leaving the page: Wizard shows Classic for this load with a
   one-line notice naming the Look. The owner's choice is kept, so a fixed Look comes back on the next load.
 - An owner's Look runs only after the owner taps Turn on in Settings › Look on that device, for that exact folder:

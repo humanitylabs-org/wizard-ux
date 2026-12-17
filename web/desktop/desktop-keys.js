@@ -26,10 +26,12 @@ window.WizCore.desktopParts.keys = function ({ $, $$, C, CHATS, closedWins, clos
   }
   function desktopBack(event) {
     window.WosSettings?.cancelWait?.();
-    return escapeBack.run({ event,
+    const did = escapeBack.run({ event,
       recording: () => { if (VOICE.state === 'idle') return false; desktopVars.vMode === 'dictate' ? dictate('cancel') : talk('cancel'); return true; },
       surface: () => window.WosSkinHost?.escapeSurface?.(), fallback: () => escStep(),
     });
+    globalThis.WosSkinHost?.closed?.('back:' + (typeof did === 'string' ? did : did ? 'step' : ''));
+    return did;
   }
   // Navigation only. ALL transient owners live in the shared phone Back registry.
   function escStep() {
@@ -57,7 +59,7 @@ window.WizCore.desktopParts.keys = function ({ $, $$, C, CHATS, closedWins, clos
     if (f && f.app !== 'chats') { if (desktopVars.ws[desktopVars.cur].mono) { toggleMono(); return 'mono'; } }
     if (f?.app === 'frame') {
       // A sandboxed app (browser boundary) answers later; at its root its workflow/preview closes then.
-      const result = window.WizAppServices?.back(winEl(f.id)?.querySelector('iframe'), () => { if (!(f.workflow && closeWorkflow(f)) && f.preview) closeWin(f.id); });
+      const result = window.WizAppServices?.back(winEl(f.id)?.querySelector('iframe'), () => { if (!(f.workflow && closeWorkflow(f)) && f.preview) closeWin(f.id); globalThis.WosSkinHost?.closed?.('back:root'); });
       if (['handled', 'pending', 'stay'].includes(result)) return 'hosted';
       // Shell-owned previews and sign-in workflows return to their opener;
       // ordinary installed apps at root stay mounted.

@@ -10,8 +10,9 @@
   ],
   "area": "settings",
   "issues": [
-    "humanitylabs-org/wizard-ux#3044"
+    "humanitylabs-org/wizard-ux#3044",
+    "humanitylabs-org/wizard-ux#3095"
   ],
   "filed_by": "Miguel",
-  "description": "Settings › Look gets a Looks grid: pick Classic or a whole-window Look (Pasture, Office, or one you or your agent made). A Look runs walled off in its own frame and only asks Wizard for what its manifest lists; a corner button always takes you back to Classic."
+  "description": "Settings › Appearance becomes Settings › Look: Classic first, then each whole-window Look (Pasture, Office, or one you or your agent made). A Look is the whole screen on phone and desktop: chats and apps it opens wear its colours and close back to it, and Wizard's own Settings cog always stays in its usual place."
 }

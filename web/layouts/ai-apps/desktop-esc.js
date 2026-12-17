@@ -61,7 +61,8 @@ export function escPart({ aadVars, api, chatBack, chatsEl, closeMenu, closeTidy,
     // Do not consume its Back: the shell's focused-window fallback owns that app.
     if (a?.tagName === 'IFRAME' && !aadVars.pane?.el?.contains(a)) return false;
     const appFocused = !!aadVars.pane && (aadVars.pane.el.contains(a) || pTop.contains(a) || (lastSurface === 'app' && !chatsEl()?.contains(a)));
-    if (appFocused) api.apps.back?.(aadVars.pane.id);
+    // (an app with nothing to step back in: a Look that opened it comes back, issue 3095; the app stays open)
+    if (appFocused) { if (!api.apps.back?.(aadVars.pane.id)) globalThis.WosSkinHost?.closed?.('back:root'); }
     // one app at a time, the chat alone (narrower than ONE.split): one level up is the list it came from (a post from a
     // channel's feed has its own "‹ # channel" first); at the list (the root) Back goes to the app that was in front
     // before Chats, while it is open (wizard-ux issues 1314, 1452), else it stays put: never out of Wizard

@@ -15,10 +15,10 @@ body[data-sky="night"] .cloud { opacity: .2; }
 .hill { position: fixed; left: -20%; right: -20%; border-radius: 50% 50% 0 0; }
 .far { top: 42%; bottom: 0; background: var(--far); }
 .near { top: 55%; bottom: 0; background: var(--near); border-radius: 60% 40% 0 0; }
-.brand { position: fixed; top: max(12px, env(safe-area-inset-top)); left: 64px; right: 16px; text-align: left; }
+.brand { position: fixed; top: max(12px, env(safe-area-inset-top)); left: 16px; right: 64px; text-align: left; }
 .brand h1 { margin: 0; font-size: 20px; letter-spacing: .02em; color: var(--ink); }
 .brand p { margin: 2px 0 0; font-size: 13px; opacity: .8; }
-#field { position: fixed; inset: 48% 0 64px 0; }
+#field { position: fixed; inset: 48% 0 80px 0; }
 .sheep { position: absolute; width: 76px; margin-left: -38px; padding: 0; border: 0; background: none; cursor: pointer; text-align: center; color: var(--ink); font: inherit; transition: left 2.6s ease-in-out, top 2.6s ease-in-out; }
 .sheep svg { display: block; width: 76px; height: 56px; overflow: visible; }
 .sheep .name { display: block; max-width: 100px; margin: 2px -12px 0; font-size: 11px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

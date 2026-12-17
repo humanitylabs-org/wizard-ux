@@ -28,6 +28,7 @@ window.WizCore.appParts.desks = function ({ $, appVars, CHATS, deskName, esc, HO
     // Phone sections (wizard-ux#1929): the strip keeps the section desks first, in bar order.
     if (typeof sectionsArrange === 'function') { const k = sectionsArrange(to); if (k >= 0) n = k; }
     const moved = from !== to;
+    if (moved && to?.home) globalThis.WosSkinHost?.closed?.('home'); // a Look that opened what was in front comes back (issue 3095)
     if (moved && (window.WizCore?.secTapping || Date.now() < (window.WizCore?.secTapUntil || 0))) snapMove(); // a bar tile tap: no slide (wizard-ux issue 2336)
     if (moved && appVars.sheet === 'settings' && !keepSettings) liftSettings(from && from.id); // explicit navigation parks Settings on the desk you leave
     appVars.idx = n;
