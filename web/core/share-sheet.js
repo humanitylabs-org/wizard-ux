@@ -445,7 +445,11 @@
     // Messenger says which network this chat is on and exactly what goes out; it sends nothing (no request id).
     void callSend({ chat_id: st.target, text: st.text, preview: true, ...(st.as ? { as_agent: st.as } : {}) }, 8000).then(r => {
       if (layer !== me) return;
-      if (noRoute(r)) { remember(SEND_APP + '|' + st.target, SEND_APP); handoff(share, payload, st.target); return; } // an older Messenger
+      if (noRoute(r)) { // an older Messenger: today's handoff, with any words the owner already edited here
+        const head = /^From [^\n]{1,80}:\n\n/.exec(String(payload.text || ''))?.[0] || '', words = typed(me);
+        remember(SEND_APP + '|' + st.target, SEND_APP);
+        handoff(share, words && words !== st.text ? { text: head + words, ...(payload.title ? { title: payload.title } : {}) } : payload, st.target); return;
+      }
       if (r.ok && r.j.state === 'preview' && typeof r.j.text === 'string') {
         const out = r.j.text.replace(/\r\n?/g, '\n');
         st.pre = out.endsWith(st.text) ? out.slice(0, out.length - st.text.length) : ''; st.told = true; // Messenger adds it
@@ -461,8 +465,9 @@
     const net = q('[data-shsn-net]'); if (net) net.textContent = st.net;
     const b = q('[data-shsn-send]'); if (b) b.disabled = !st.ready;
   }
+  const typed = l => String(l?.el?.querySelector?.('[data-shsn-text]')?.value ?? l?.st?.text ?? '').replace(/\r\n?/g, '\n').trim();
   function send(st, share) {
-    const words = String(layer?.el?.querySelector?.('[data-shsn-text]')?.value ?? st.text).replace(/\r\n?/g, '\n').trim();
+    const words = typed(layer);
     if (!words) return;
     st.text = words;
     dropLayer(); if (share && open === share) close('shared'); // the owner stays on his chat

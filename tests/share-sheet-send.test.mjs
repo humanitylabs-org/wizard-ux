@@ -26,7 +26,7 @@ function boot({ on = true, answer = () => ({ status: 200, body: {} }) } = {}) {
     WizAppServices: { claimShare: o => { window.ops = o; return true; } }, WizConfig: { owner: () => 'James' },
     WosAgents: { get: id => (id === 'archimedes' ? { label: 'Archimedes' } : null) },
     WizOpenApp: (id, p) => { opened.push(p ? id + ' ' + p : id); return true; }, dispatchEvent() {},
-    fetch: async (url, o = {}) => { const body = JSON.parse(o.body || '{}'); if (String(url).endsWith('/api/agent-send')) calls.push({ url, body, headers: o.headers }); const a = String(url).endsWith('/api/agent-send') ? answer(body) : { status: 404, body: {} }; return { status: a.status, ok: a.status < 300, json: async () => a.body }; },
+    fetch: async (url, o = {}) => { const body = JSON.parse(o.body || '{}'); if (String(url).endsWith('/api/agent-send')) calls.push({ url, body, headers: o.headers }); const a = String(url).endsWith('/api/agent-send') ? await answer(body) : { status: 404, body: {} }; return { status: a.status, ok: a.status < 300, json: async () => a.body }; },
   };
   const document = { documentElement: { dataset: on ? { tweaks: 'wizard/share-send' } : {} }, body: { appendChild() {} }, createElement: mk, querySelector: () => null };
   vm.runInNewContext(source, { window, document, location: { href: 'http://box.test/wizard-os-home/', origin: 'http://box.test' }, innerHeight: 900,
@@ -106,4 +106,15 @@ test('a Messenger with no preview (wizard-messenger#878): the From line shown is
     if (person === 'wa-miguel') { assert.equal(sent[0].body.text, 'From Archimedes\n\nLunch at 1'); assert.equal(sent[0].body.as_agent, undefined); }
     else { assert.equal(sent[0].body.text, 'Lunch at 1'); assert.equal(sent[0].body.as_agent.name, 'Archimedes'); }
   }
+});
+
+test('an older Messenger answering the preview late: the handoff keeps the words the owner already edited', async () => {
+  let release; const late = new Promise(r => { release = r; });
+  const b = boot({ answer: () => late.then(() => ({ status: 404, body: { error: 'not found' } })) });
+  const r = b.S.show({ text: 'From Archimedes:\n\noriginal' }, () => 'unsupported'); b.tapPerson('wa-miguel'); await b.flush();
+  b.els[1].querySelector('[data-shsn-text]').value = 'edited words';
+  release(); await b.flush(); await b.flush();
+  assert.equal(await r, 'shared'); assert.deepEqual(b.opened, ['messenger']);
+  const item = b.window.ops.pending('messenger')[0];
+  assert.equal(item.target, 'wa-miguel'); assert.equal(item.text, 'From Archimedes:\n\nedited words');
 });

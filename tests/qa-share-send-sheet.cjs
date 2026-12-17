@@ -11,6 +11,12 @@ const { chromium } = require('../tools/qa-playwright.cjs');
 const WEB = process.env.QA_WEB ? path.resolve(process.env.QA_WEB) : path.join(__dirname, '..', 'web');
 const SHOTS = process.env.QA_SHOTS || '', SWITCH = process.env.QA_SWITCH !== 'off', PREVIEW = process.env.QA_PREVIEW === '1';
 const REPLY = 'Lunch moved to 1 pm at Lola. I booked a table for four.';
+// Main versus routed threads (AGENTS.md: main, host-profile, container, restricted): the share starts in each kind's own
+// chat window; the agent the owner sends as is the one that thread belongs to, never a fixed name.
+const ROUTES = [{ kind: 'main', wid: 'w1', thread: 't1', routed: '', agent: 'archimedes', label: 'Archimedes' },
+  { kind: 'host-profile', wid: 'w2', thread: 't2', routed: 'oscar', agent: 'oscar', label: 'Oscar' },
+  { kind: 'container', wid: 'w3', thread: 't3', routed: 'nova', agent: 'nova', label: 'Nova' },
+  { kind: 'restricted', wid: 'w4', thread: 't4', routed: 'private', agent: 'private', label: 'Private' }];
 const PEOPLE = [{ id: 'wa-miguel', name: 'Miguel', detail: 'WhatsApp', net: 'whatsapp' }, { id: 'wz-ana', name: 'Ana Ruiz', detail: 'Messenger', net: 'messenger' }, { id: 'tg-ben', name: 'Ben Okafor', detail: 'Telegram', net: 'telegram' }];
 const page = () => `<!doctype html><html${SWITCH ? ' data-tweaks="wizard/share-send"' : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <link rel="stylesheet" href="/wizard-os-home/core/base.css"><link rel="stylesheet" href="/wizard-os-home/core/chats.css"><link rel="stylesheet" href="/wizard-os-home/core/share-sheet.css">
@@ -18,15 +24,18 @@ const page = () => `<!doctype html><html${SWITCH ? ' data-tweaks="wizard/share-s
 <div data-chats="w1" style="position:fixed;inset:0;display:flex;flex-direction:column"><div style="flex:1;padding:16px"><div class="msg a"><p>${REPLY}</p>
 <button id="share-agent">Share reply</button> <button id="share-own">Share my words</button></div></div>
 <div class="ch-compose" style="height:64px;border-top:1px solid #444"><textarea style="width:90%"></textarea></div></div>
+${ROUTES.slice(1).map(r => `<div data-chats="${r.wid}" style="position:fixed;left:16px;top:${100 + 40 * ROUTES.indexOf(r)}px;z-index:5"><button id="share-${r.wid}">Share ${r.kind} reply</button></div>`).join('')}
 <script>window.WizCore = { apps: () => ({ APP: { messenger: { id: 'messenger', name: 'Messenger', kind: 'wizard', url: '/messenger/' } } }) };
 window.WizConfig = { owner: () => 'James', agent: () => 'Wizard' };
-window.WosAgents = { get: id => id === 'archimedes' ? { id, label: 'Archimedes' } : null, visible: () => [], isPrivate: () => false, defaultId: () => 'archimedes' };
-window.__wos = { wins: { w1: { id: 'w1', app: 'chats', thread: 't1' } }, live: { agentOf: () => 'archimedes' }, chats: {} };
+const ROUTES = ${JSON.stringify(ROUTES)};
+window.WosAgents = { get: id => { const r = ROUTES.find(x => x.agent === id); return r ? { id, label: r.label, kind: r.kind } : null; }, visible: () => [], isPrivate: a => a?.kind === 'restricted', defaultId: () => 'archimedes' };
+window.__wos = { wins: Object.fromEntries(ROUTES.map(r => [r.wid, { id: r.wid, app: 'chats', thread: r.thread }])), live: { agentOf: t => ROUTES.find(r => r.thread === t)?.routed || '' }, chats: {} };
 window.__opened = []; window.WizOpenApp = (id, p) => { window.__opened.push(p ? id + ' ' + p : id); return true; };
 window.WizAppServices = { claimShare: o => { window.__ops = o; return true; } };
 localStorage.setItem('wos.share.receivers.v1', JSON.stringify({ messenger: { accepts: ['text', 'url', 'image'], targets: ${JSON.stringify(PEOPLE.map(({ id, name, detail }) => ({ id, name, detail })))} } }));</script>
 <script src="/wizard-os-home/core/chat-kit.js"></script><script src="/wizard-os-home/core/share-sheet.js"></script>
 <script>document.getElementById('share-agent').onclick = () => { window.__r = WosChat.shareAssistantText(${JSON.stringify(REPLY)}); };
+for (const r of ROUTES.slice(1)) document.getElementById('share-' + r.wid).onclick = () => { window.__r = WosChat.shareAssistantText('Routed ' + r.kind + ' reply'); };
 document.getElementById('share-own').onclick = () => { window.__r = WosChat.shareText('See you at 1, my treat'); };</script>
 </body></html>`;
 function serve() {
@@ -159,7 +168,17 @@ async function run(browser, layout) {
     ok(s.send && s.pre === 'From Archimedes' && s.net === 'Telegram', `${tag}: picking Ben opens the send sheet (${JSON.stringify([s.pre, s.net])})`);
     if (SHOTS && layout.desktop) await p.screenshot({ path: path.join(SHOTS, layout.name + '-sheet.png') });
     await p.evaluate(() => window.WosShareSheet.back()); await p.evaluate(() => window.WosShareSheet.back()); await settle(p);
-    // 8. An older Messenger without the route: today's handoff.
+    // 8. Main versus routed threads: each sends as its own agent (Wizard contact: the agent field; WhatsApp: the From line).
+    for (const r of ROUTES.slice(1)) {
+      for (const who of ['wz-ana', 'wa-miguel']) {
+        await openTo(p, '#share-' + r.wid, who); s = await state(p);
+        ok(s.send && s.as === `Sends as ${r.label} · James’s agent` && (who === 'wz-ana' ? s.pre === '' : s.pre === 'From ' + r.label), `${tag}: ${r.kind} thread to ${who}: sends as ${r.label} (${JSON.stringify([s.as, s.pre])})`);
+        await p.click('.wos-share-send [data-shsn-send]'); await p.waitForTimeout(500);
+        const got = [...box.sent.values()].at(-1), words = 'Routed ' + r.kind + ' reply';
+        ok(who === 'wz-ana' ? got.as?.name === r.label && got.text === words : got.text === `From ${r.label}\n\n${words}`, `${tag}: ${r.kind} thread: Messenger got ${r.label}'s identity (${JSON.stringify(got)})`);
+      }
+    }
+    // 9. An older Messenger without the route: today's handoff.
     box.mode = 'none'; const opened = (await state(p)).opened.length;
     await openTo(p, '#share-agent', 'wa-miguel'); await p.waitForTimeout(400); s = await state(p);
     const pend2 = await p.evaluate(() => window.__ops.pending('messenger').map(x => x.target));
