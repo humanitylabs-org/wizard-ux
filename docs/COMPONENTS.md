@@ -62,7 +62,7 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | List pill bar | `WizCore.pillBar` (`chats-sent.js`): opaque word pills, phone+desktop; place() centres it, placeLike() an app's tabs |
 | Bound-view handle (3 intro glows) | `WosSkinHost` built-in (`edge-peek.js`), host storage |
 | Repaint changed nodes without flicker | `WosMorph.morph` (`own`,`stay`) |
-| Mic,retry,model,place | `WosChatPower` (`chat-power.js`;`chanOwnPost`/`chanModel`/`landAt`/`paintJump`/`jumpBand`); `voice.reply/onTap`→`recordReply`; `WosModels` (`foreignApp`,`reconnect`,`guide`); `WosErrors`;`WosWork`; `WizCore` (`chats.js` `fitLabel`,`.css` `lab-row`) |
+| Mic,retry,model,place | `WosChatPower` (`chat-power.js`;`chanOwnPost`/`chanModel`/`landAt`/`paintJump`/`jumpBand`); `voice.reply/onTap`→`recordReply`; `WosModels` (`foreignApp`,`reconnect`,`guide`,`signinHtml`: Sign in with Claude/ChatGPT + Add a provider or model); `WosErrors`;`WosWork`; `WizCore` (`chats.js` `fitLabel`,`.css` `lab-row`) |
 | Text/media | `WosChat` (`chat-kit.js`: `helm`,`tweakIds`,`actionIds`/`buttonGroups`(`act`)→`WosActionCards`(form; on),`md`(+paths)/`noteMedia`,`copyRich`(+md)/`selectionParts`,`saveFile`,`drafts.keys`) |
 | Spaces / Focus | `WizLive.prefOps` (`spaces`), `WizLive.spaceSessions(ids)` ([details](component-contract-details.md)) |
 | Pins: menu / opt-in row buttons | `WosChatPins` (`chat-pins.js`) |
