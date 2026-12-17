@@ -32,6 +32,7 @@ window.WizCore.appParts.voicefiles = function ({ $, CHATS, device, FIELDS, keepA
     const room = d.bottom - (r.top + r.height / 2) - (t.offsetHeight || 18) - 2;
     if (room < 28.5) w.style.setProperty('--orb-timer-y', Math.max(0, room) + 'px'); else w.style.removeProperty('--orb-timer-y');
   }
+  addEventListener('resize', () => { if (V.state === 'listen' || V.state === 'paused' || V.state === 'command') placeTimer(); });
   // The Auto/Agent toggle is gone: the router always decides (commands run, the rest goes to Archimedes).
   V.route = 'auto';
   // Third arc button: attach a photo or file to this take. It rides along with what you say.

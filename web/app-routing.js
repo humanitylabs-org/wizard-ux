@@ -225,7 +225,13 @@ window.WizCore.appParts.routing = function ({ $, APP, appAt, appByName, APPS, ap
       else { txPill('✦', 'Waiting to send', 'agent', label); txHide(1400); }
       setVoice('idle'); // the orb eases back to rest (or to the dictation look over a focused field)
     };
-    const check = () => { const it = OUTBOX.get(id); if (!it) return; if (it.state === 'sent') end(it.dumped ? 'quiet' : 'sent'); else if (NOT_SENT.includes(it.state)) end('late'); };
+    // Only onSent (the box's receipt) paints Sent. A 'sent' state without it is a withdrawn, discarded or locally completed
+    // take (outbox del()/completeLocal markers): nothing was delivered, so the pill just goes.
+    const check = () => {
+      const it = OUTBOX.get(id); if (!it) return;
+      if (it.state === 'sent') { if (it.withdrawn || it.compact || it.localCompleted || it.completion === 'local') end('quiet'); }
+      else if (NOT_SENT.includes(it.state)) end('late');
+    };
     offs.push(OUTBOX.onSent(it => { if (it?.id === id) end(it.dumped ? 'quiet' : 'sent'); }));
     if (OUTBOX.onChange) offs.push(OUTBOX.onChange(check));
     offs.push(setTimeout(() => end('late'), SEND_SLOW_MS));

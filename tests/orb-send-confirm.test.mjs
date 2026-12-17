@@ -118,3 +118,39 @@ test('a take the box kept as a background task ends quietly (its own "Got it" sa
   assert.equal(r.painted.length, 1);
   assert.equal(r.hides.at(-1), 0);
 });
+
+test('a take withdrawn, discarded or completed on the phone shows no Sent (only the receipt does)', () => {
+  for (const extra of [{ withdrawn: true }, { compact: true }, { completion: 'local', compact: true }, { localCompleted: true }]) {
+    const r = rig();
+    r.ctx.awaitSent(take(r), 'x');
+    Object.assign(r.items.get('take-1'), { state: 'sent' }, extra); r.change();
+    assert.ok(!r.painted.some(p => p.label === 'Sent'), JSON.stringify(extra));
+    assert.equal(r.hides.at(-1), 0, 'the pill just goes');
+  }
+  // A delivered take's own put() may say 'sent' before the receipt hooks run: that alone paints nothing yet.
+  const r = rig();
+  r.ctx.awaitSent(take(r), 'x');
+  Object.assign(r.items.get('take-1'), { state: 'sent', runId: 'r1' }); r.change();
+  assert.equal(r.painted.length, 1);
+  r.receipt(r.items.get('take-1'));
+  assert.equal(r.painted.at(-1).label, 'Sent');
+});
+
+// The timer's place under the orb (web/app-voicefiles.js placeTimer): 28.5 px below the orb's centre (the CSS default),
+// unless the screen ends sooner; then just high enough to stay whole, 2 px above the edge.
+const voicefiles = readFileSync(new URL('../web/app-voicefiles.js', import.meta.url), 'utf8');
+const place = between(voicefiles, '  function placeTimer()', '  addEventListener(');
+function placeAt(orbTop, orbH, screenBottom) {
+  const props = new Map();
+  const wrap = { getBoundingClientRect: () => ({ top: orbTop, height: orbH }), style: { setProperty: (k, v) => props.set(k, v), removeProperty: k => props.delete(k) } };
+  const ctx = { $: sel => sel === '#orbWrap' ? wrap : { offsetHeight: 18 }, device: { getBoundingClientRect: () => ({ bottom: screenBottom, height: screenBottom }) } };
+  vm.runInNewContext(place + '\nplaceTimer();', ctx);
+  return props.get('--orb-timer-y');
+}
+test('the timer keeps 28.5 px below the orb centre with a bottom inset, and rises only as far as a zero inset needs', () => {
+  assert.equal(placeAt(754.5, 72, 852), undefined, '393 px, 34 px inset: the CSS default (28.5 px)');
+  assert.equal(placeAt(545.5, 66, 640), undefined, '320 px, 34 px inset');
+  assert.equal(placeAt(778.5, 72, 852), '17.5px', '393 px, no inset: bottom edge 2 px above the screen edge');
+  assert.equal(placeAt(569.5, 66, 640), '17.5px', '320 px, no inset');
+  assert.equal(placeAt(830, 72, 852), '0px', 'never above the orb centre');
+});
