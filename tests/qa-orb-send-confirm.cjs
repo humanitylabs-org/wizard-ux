@@ -35,7 +35,7 @@ async function boot(browser, { width, height, skin, inset = 34 }) {
       return dst.stream;
     };
     // The phone's bottom safe inset (a home-indicator phone vs. none).
-    document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = `:root{--qa-inset:${inset}px}`; document.head.append(s); document.documentElement.style.setProperty('--safe-b', inset + 'px'); });
+    document.addEventListener('DOMContentLoaded', () => document.documentElement.style.setProperty('--safe-b', inset + 'px'));
   }, { skin, APPS, inset });
   await context.route('**/*', async r => {
     const q = r.request(), u = new URL(q.url()), p = u.pathname, method = q.method();
@@ -72,7 +72,6 @@ async function boot(browser, { width, height, skin, inset = 34 }) {
   });
   const page = await context.newPage(), errors = []; page.setDefaultTimeout(15000);
   page.on('pageerror', e => errors.push(e.message));
-  if (process.env.QA_PROBE) { page.on('requestfinished', async q => { if (q.method() !== 'GET') { const r = await q.response(); console.log('REQ', q.method(), new URL(q.url()).pathname, r && r.status()); } }); page.on('console', m => m.type() === 'error' && console.log('CONSOLE', m.text().slice(0, 200))); }
   await page.goto(origin + prefix + 'index.html?phone');
   await page.waitForFunction(() => window.__wos && !window.WosWelcome?.active && window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy);
   await nap(900);
@@ -114,7 +113,6 @@ async function timerInk(page) {
   await nap(80);
   const b = await page.locator('#timer').boundingBox();
   const png = await page.screenshot({ clip: { x: b.x, y: b.y, width: b.width, height: b.height } });
-  if (process.env.QA_INK) fs.writeFileSync(path.join(out, 'ink-' + Date.now() + '.png'), png);
   return page.evaluate(async ({ src, w, h }) => {
     const img = new Image(); img.src = src; await img.decode();
     const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0);
@@ -246,13 +244,6 @@ async function troubleCase(browser, what) {
 (async () => {
   const browser = await chromium.launch();
   try {
-    if (process.env.QA_GEO) for (const [w, i] of [[393, 34], [393, 0], [320, 34], [320, 0]]) {
-      const { context, page } = await boot(browser, { width: w, height: w === 320 ? 640 : 852, skin: 'nebula', inset: i });
-      await openWhere(page, 'thread'); await tapOrb(page); await page.waitForFunction(() => __wos.voice === 'listen'); await nap(800);
-      console.log(w, i, JSON.stringify(await geo(page)));
-      await page.screenshot({ path: path.join(out, `geo-${w}-${i}.png`) });
-      await context.close();
-    }
     const only = process.env.QA_ONLY || 'listen,send,trouble';
     if (only.includes('listen')) for (const width of CASES) for (const skin of SKINS) for (const inset of INSETS) await listenCase(browser, width, skin, inset);
     if (only.includes('send')) for (const width of CASES) for (const skin of SKINS) for (const where of ['new', 'thread', 'home']) await sendCase(browser, width, skin, where);
