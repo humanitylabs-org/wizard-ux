@@ -493,7 +493,7 @@
   cardsLate({ openSheet });
   function closeSheets(quiet) {
     if (!sheet && quiet) return;
-    const was = sheet; sheet = null; if (was) tourEv('sheet-closed', { which: was }); device.classList.remove('sheet-open'); delete device.dataset.sheet;
+    const was = sheet; sheet = null; if (was) { tourEv('sheet-closed', { which: was }); globalThis.WosSkinHost?.closed?.(was === 'settings' ? 'settings' : 'sheet'); } device.classList.remove('sheet-open'); delete device.dataset.sheet;
     launcher.classList.remove('open'); inboxEl.classList.remove('open'); if (!stDesk) settingsEl.classList.remove('open');
     [launcher, inboxEl, settingsEl].forEach(el => { if (el === settingsEl && stDesk) return; el.style.transform = ''; el.style.opacity = ''; });
     if (was === 'settings') settingsEl.style.transition = '';
@@ -1126,5 +1126,5 @@
     return { id: a.id, label, colour: AG ? AG.colour(a) : '#b99bff', private: a.privacy === 'private', main: !!a.is_default, status: a.status || '' };
   }
   /* Who the agent orb talks to, and the app window in front; app-agentorb.js. */
-  window.WizCore.appParts.agentorb({ $, agentInfo, APP, appAt, APPS, appVars, backStep, cancelVoice, CHATS, CHATS_APP, closeDesk, closeWin, deskOf, device, esc, FIELDS, framePage, goDesk, HOME, ico, LIVE, mainChats, openAgentChats, openApp, openChatsFiltered, openChatsList, openSettings, openWin, openWizardThread, orbTapBusy, orbWrap, overviewAdapter, phoneBack, secOf, showChats, startVoice, syncImmersive, toast, track, V, winApp, windowRefreshAdapter });
+  window.WizCore.appParts.agentorb({ $, agentInfo, APP, appAt, APPS, appVars, armBack, backStep, cancelVoice, CHATS, CHATS_APP, closeDesk, closeSheets, closeWin, deskOf, device, esc, FIELDS, framePage, goDesk, HOME, ico, LIVE, mainChats, openAgentChats, openApp, openChatsFiltered, openChatsList, openSettings, openWin, openWizardThread, orbTapBusy, orbWrap, overviewAdapter, phoneBack, secOf, showChats, startVoice, syncImmersive, toast, track, V, winApp, windowRefreshAdapter });
 })();

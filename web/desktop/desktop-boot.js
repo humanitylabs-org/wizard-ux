@@ -301,7 +301,10 @@ window.WizCore.desktopParts.boot = function ({ $$, APP, appAt, appOf, APPS, ask,
     appBack(id) {
       const w = Object.values(desktopVars.W).find(w => w.app === 'frame' && w.appId === id && winEl(w.id)?.getClientRects().length);
       if (!w) return false;
-      window.WizAppServices?.back(winEl(w.id)?.querySelector('iframe'));
+      // At its root (now, or when a sandboxed app answers later) a Look that opened it comes back (issue 3095).
+      const atRoot = () => globalThis.WosSkinHost?.closed?.('back:root');
+      const r = window.WizAppServices?.back(winEl(w.id)?.querySelector('iframe'), atRoot);
+      if (r === 'handled') globalThis.WosSkinHost?.closed?.('back:handled'); else if (r !== 'pending') atRoot();
       return true; // atRoot/notReady never means close the app
     },
     layoutRecovery(on) {
@@ -339,6 +342,9 @@ window.WizCore.desktopParts.boot = function ({ $$, APP, appAt, appOf, APPS, ask,
     openSessions: kind => { openApp(APP.wizard); const w = (globalThis.WosSkinHost?.panelMode ? panelWins() : desktopVars.ws[desktopVars.cur].wins.map(id => desktopVars.W[id])).find(x => x?.app === 'chats' && !x.agent); if (w) { if (kind === 'working') CHATS.setFilter(w, 'working'); else { if (w.thread) { CHATS.chatsBack(w); syncChatsPane(w.id); } CHATS.setFilter(w, ''); } } },  // Ready = the whole list, out of any open thread
     newThread: () => { const w = skinChatsWin(); if (w) CHATS.openChat(w.id, '__new__'); },
     openSettings: page => openSettings(page),
+    // core/looks.js (wizard-ux issue 3095): a Look that stepped aside for Settings comes back once it is closed.
+    settingsOpen: () => !!(desktopVars.settingsModal && !setEl.hidden) || Object.values(desktopVars.W).some(w => w?.app === 'settings'),
+    closeSettings: () => closeSettings(),
     // Inbox tweak: answer a notification in this Chats window (the Notifications Reply path); words send it at once.
     // Resolve this on the notification this window already shows sends in place: re-opening it hopped the window through
     // its list, and the AI apps layout then laid the chat out full width under the app panel (James, 6 Nov 2026).

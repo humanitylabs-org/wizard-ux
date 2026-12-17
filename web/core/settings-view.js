@@ -259,7 +259,7 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
       for (const f of features.values()) if (pageOf(f) === openPage()) f.leave?.(ctx);
       const f = features.get(id) || [...features.values()].find(f => f.aliases?.includes(id));
       wanted = ''; searchPage = '';
-      page = f ? pageOf(f) : featurePages[id] || (id === 'updates' ? 'about' : PAGES.some(p => p.id === id) ? id : '');
+      page = (f && pageOf(f)) || featurePages[id] || (id === 'updates' ? 'about' : PAGES.some(p => p.id === id) ? id : '');
       for (const f of features.values()) if (pageOf(f) === openPage()) f.enter?.(ctx);
       confirm = null; render(); root.scrollTop = 0;
       const pane = root.querySelector('.st-page'); if (pane) pane.scrollTop = 0;

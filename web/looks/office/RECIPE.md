@@ -6,13 +6,13 @@ chats is a worker at a desk. Files: `look.json`, `index.html`, `look.css`, `look
 
 ## look.json
 `{ "look": 1, "id": "office", "api": "wizard.look/1", "entry": "index.html", "preview": "preview.png",
-"shells": ["desktop", "phone"], "permissions": ["chats.list", "chats.watch", "chats.open", "apps.list", "apps.open",
+"shells": ["desktop", "phone"], "theme": { "bg": "#241a12", "ink": "#f6ead6", "accent": "#e3a44c" }, "permissions": ["chats.list", "chats.watch", "chats.open", "apps.list", "apps.open",
 "voice.start"] }` plus name, author, description and one option `lights` (choice: day, night; default day).
 
 ## Scene
 - Monospace type. The floor is a 32 px checkerboard of two browns (night: two dark purples).
-- A sticky back wall at the top (beige, a darker skirting stripe; night: slate), 64 px in on the left for the shell's
-  corner button: "OFFICE" in caps, then a row of doors, one per app from `apps.list`: a brown door with the app's
+- A sticky back wall at the top (beige, a darker skirting stripe; night: slate), 64 px in on the right for the shell's
+  Settings cog: "OFFICE" in caps, then a row of doors, one per app from `apps.list`: a brown door with the app's
   icon, its name in 9 px and a red badge when `badge` is set. Tap a door: `apps.open(id)`.
 - The desks fill a grid (columns of at least 104 px). Each desk is a 32 x 32 canvas scaled to 96 px with
   `image-rendering: pixelated`, and the chat title on a dark label underneath (blue when unread, red when it needs you).

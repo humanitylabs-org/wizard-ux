@@ -20,7 +20,7 @@ export function homePart({ aadVars, api, appName, cancelBtn, closeMenu, closeWs,
   const newChat = () => { aadVars.draftWant = false; if (aadVars.chatThread === NOTE) aadVars.chatThread = null; if (aadVars.chatThread === FEED || feedOn()) { aadVars.chatThread = null; api.sessions.channelBack?.(); } unpeek(); if (aadVars.q) setSearch(false); closeMenu(); closeWs(); closeAll(); aadVars.noteWant = false; aadVars.oneList = false; api.sessions.newChat(); };
   /* round 15 (Miguel): Home = nothing open in front: the app panel hides (its app keeps running), a docked chat goes, the
    * new chat's composer at the bottom centre (the sidebar's ⌂, ⌥`) */
-  const goHome = () => { if (aadVars.pane) hidePanel({ home: false }); aadVars.chatThread = null; newChat(); };
+  const goHome = () => { if (aadVars.pane) hidePanel({ home: false }); aadVars.chatThread = null; newChat(); globalThis.WosSkinHost?.closed?.('home'); }; // a Look that opened what was in front comes back (issue 3095)
   const settings = () => { unpeek(); api.desk.settings(); };
   // + with a channel's feed in front posts in that channel: its own box (wizard-ux issue 1291). ⌂ still goes Home.
   // The sidebar's tab decides (wizard-ux issues 1308, 1310): Activity, a blank new chat (a feed left in the column closes);

@@ -235,6 +235,7 @@ window.WizCore.appParts.overview = function ({ $, announce, APP, applyLayout, ap
   }
   function closeWin(id, quiet, preservePlayback = false) {
     if (appVars.W[id]?.app === 'pages' && !window.WosPages.canClose(winEl(id)?.querySelector('.pg-host'))) return;
+    globalThis.WosSkinHost?.closed?.('window');
     const i = deskOf(id); if (i < 0) return;
     const w = appVars.W[id], d = appVars.desks[i], name = winTitle(w);
     if (!CHATS.beforeLeave(id)) return;
