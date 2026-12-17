@@ -8,6 +8,7 @@
 //          newest reply's own card never turns into Needs you.
 //   card   the same, with a long newest reply that opens as a reply card (Done): the card keeps Done.
 //   fresh  the newest reply raised the ask itself: title and ask, no "earlier reply".
+//   freshcard  the same as a long reply's card: the card names both items.
 // Phone 412x915 and desktop 1440x900 + 900x800. Synthetic transport only; writes in memory. QA_OUT=<dir> keeps shots.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -24,10 +25,12 @@ const AGENTS = [{ id: 'hermes', label: 'Archimedes', harness: 'hermes', privacy:
 const att = sid => sid === 'qa-fresh' ? { state: 'needs_you', ask: FRESH.ask, items: FRESH.items } : { state: 'needs_you', ask: ASK, items: ITEMS };
 const shape = (id, title, at) => ({ id, title, runtime: 'direct', status: 'completed', updated_at: iso(at), updatedAt: iso(at), last_assistant_at: iso(at), last_active: at / 1000, message_count: 16, messageCount: 16,
   archived: false, preview: 'Nothing needed from you.', wizard_attention: att(id) });
-const ROWS = [shape('qa-stale', 'Language apps architecture', now - 300e3), shape('qa-card', 'Language apps cards', now - 200e3), shape('qa-fresh', 'Desk lamp', now - 100e3)];
+const ROWS = [shape('qa-stale', 'Language apps architecture', now - 300e3), shape('qa-card', 'Language apps cards', now - 200e3), shape('qa-fresh', 'Desk lamp', now - 100e3), shape('qa-freshcard', 'Language repos', now - 50e3)];
 const OLD = now / 1000 - 10 * 3600, NEW = now / 1000 - 600;
 const LONG = Array.from({ length: 14 }, (_, i) => `Step ${i + 1}: the Thai deck search now matches tone marks and partial words, checked on the full deck.`).join('\n\n');
-const msgs = sid => sid === 'qa-fresh'
+const msgs = sid => sid === 'qa-freshcard'
+  ? [{ id: 51, role: 'user', content: 'Set up the Korean and Thai repos', timestamp: NEW - 60 }, { id: 52, role: 'assistant', content: `Both repos exist and I invited you to each.\n\n${LONG}\n\n${ASK}`, wizard_ask: ASK, wizard_state: 'needs_you', timestamp: NEW }]
+  : sid === 'qa-fresh'
   ? [{ id: 31, role: 'user', content: 'Sort out the lamp?', timestamp: NEW - 60 }, { id: 32, role: 'assistant', content: `Two options are in.\n\n${FRESH.ask}`, wizard_ask: FRESH.ask, wizard_state: 'needs_you', timestamp: NEW }]
   : [{ id: 21, role: 'user', content: 'Set up the Korean and Thai repos', timestamp: OLD - 60 },
     { id: 22, role: 'assistant', content: `Both repos exist and I invited you to each.\n\n${ASK}`, wizard_ask: ASK, wizard_state: 'needs_you', timestamp: OLD },
@@ -39,7 +42,7 @@ const msgs = sid => sid === 'qa-fresh'
       ...(sid === 'qa-card' ? { wizard_ask: 'Thai deck search is fixed; nothing needed from you' } : {}), wizard_state: 'done', timestamp: NEW }];
 const WINDOWS = { phone: { width: 412, height: 915 }, desktop: { width: 1440, height: 900 }, narrow: { width: 900, height: 800 } };
 const cases = (process.env.QA_CASES || 'phone,desktop,narrow').split(',');
-const THREADS = (process.env.QA_THREADS || 'qa-stale,qa-card,qa-fresh').split(',');
+const THREADS = (process.env.QA_THREADS || 'qa-stale,qa-card,qa-fresh,qa-freshcard').split(',');
 (async () => {
   const browser = await chromium.launch(), report = [];
   try {
@@ -50,7 +53,7 @@ const THREADS = (process.env.QA_THREADS || 'qa-stale,qa-card,qa-fresh').split(',
       try {
         await context.routeWebSocket('**/*', w => w.close());
         // The card comes only with Short answer first on (miguel/reply-summary).
-        const mix = { 'wizard/desktop-chats': true, ...(sid === 'qa-card' ? { 'miguel/reply-summary': true } : {}) };
+        const mix = { 'wizard/desktop-chats': true, ...(['qa-card', 'qa-freshcard'].includes(sid) ? { 'miguel/reply-summary': true } : {}) };
         await context.addInitScript(({ phone, mix }) => {
           if (window !== top) return;
           for (const [k, v] of Object.entries({ 'wos.shell': phone ? 'phone' : 'desktop', 'wos.desktop-view.v1': 'classic', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done',
@@ -110,7 +113,13 @@ const THREADS = (process.env.QA_THREADS || 'qa-stale,qa-card,qa-fresh').split(',
         });
         const got = await look(); entry.got.before = got;
         await page.screenshot({ path: path.join(out, `${stem}.png`), fullPage: false });
-        if (sid === 'qa-fresh') {
+        if (sid === 'qa-freshcard') {
+          // A long newest reply that raised it opens as one card: the card names both items.
+          const cardTi = await page.evaluate(() => [...document.querySelectorAll('.ch-rcard[data-needs-line] .ch-needs-ti')].filter(n => n.getClientRects().length).map(n => n.textContent.trim()));
+          entry.got.cardTi = cardTi;
+          assert.deepEqual(cardTi, ITEMS.map(i => i.title), `${stem}: the card names each item (${JSON.stringify(cardTi)})`);
+          assert.deepEqual(got.from, [], `${stem}: no "earlier reply"`);
+        } else if (sid === 'qa-fresh') {
           assert.deepEqual(got.titles, ['Desk lamp colour'], `${stem}: the item's title is on the line`);
           assert.deepEqual(got.from, [], `${stem}: the newest reply raised it, so no "earlier reply"`);
         } else {
@@ -134,7 +143,7 @@ const THREADS = (process.env.QA_THREADS || 'qa-stale,qa-card,qa-fresh').split(',
           await page.screenshot({ path: path.join(out, `${stem}-jumped.png`), fullPage: false });
           assert.ok(at && at.bottom > 0 && at.top < at.h, `${stem}: the raising reply is on screen after the tap (${JSON.stringify(at)})`);
         }
-        assert.ok(got.fits, `${stem}: the line fits the window`);
+        if (sid !== 'qa-freshcard') assert.ok(got.fits, `${stem}: the line fits the window`);
         entry.ok = true;
         assert.deepEqual(entry.errors, []);
       } catch (e) { entry.error = e.message; throw e; } finally { await context.close(); }
