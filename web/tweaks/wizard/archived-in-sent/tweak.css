@@ -1,0 +1,2 @@
+/* Archived opens inside Sent (wizard-ux issue 3112): the Archived row is a fold like Inbox's Snoozed and its rows are the
+ * Archived view's own thread rows (core/chats-sent.js istArchFold), so nothing in the look changes here. */
