@@ -714,7 +714,7 @@ window.WizCore.chats = function createChats(H) {
       td.push(typeof dailyOn === 'function' && dailyOn(w) ? { sid: w.thread, id: w.daily.id, agent: w.daily.agent } : null);
       c.trail = t.concat(w.thread).slice(-20); c.trailDaily = td.slice(-20);
     } else if (!opts.keepTrail) c.trail = [];
-    PW?.opened(wid, sid, !!opts.back);
+    PW?.opened(wid, sid, !!opts.back, typeof chanSeenRow === 'function' && sid !== '__new__' ? chanSeenRow(wid, sid) : null);
     if (sid === '__new__' && w.thread !== '__new__') c.newAt = Date.now(); // a fresh new chat: nothing older shows in it
     try { window.WizCore.chatStayOpen?.(wid, sid, winAgent(W[owner(wid)]) || ''); } catch (_) {}   // the open chat stays put in Inbox (core/chats-ready.js)
     w.thread = sid; save(); loadDraft(w);

@@ -204,6 +204,8 @@ window.WosChatPower = function chatPower(A) {
     if (b && onScreen(nb) && b.hidden !== hidden) b.hidden = hidden;
     A.paintJump?.(el, nb); // the jump-to-Needs-you pills (wizard-ux issue 1359) follow every scroll and repaint
   }
+  const unreadAtLatest = () => { const d = document.documentElement?.dataset || {};
+    return d.shell === 'desktop' && (d.tweaks || '').split(' ').includes('wizard/unread-at-latest'); };
   function position(w, el, nb, o) {
     const c = ch(w.id), sid = w.thread;
     // The options name the turns of ONE thread (issue 1581): a resume after a link or Back must never place the next
@@ -234,13 +236,22 @@ window.WosChatPower = function chatPower(A) {
       // position in every thread"). It is anchored on the message he was reading, so the new reply below cannot move it
       // (↓ Latest shows it). A place at the bottom keeps the rules below: an unread thread or a newer reply opens at its
       // newest reply, as does a thread with no place from the last hour.
-      const kept = RP.read(sid);
+      // Switch wizard/unread-at-latest (humanitylabs-org/wizard-ux#3115, off by default): on the desktop a chat that was
+      // unread when he opened it from the list opens at its bottom, newest reply in view, over that kept place. The
+      // opening place is chosen again when the newest reply lands after the first paint (posCached below), until he
+      // scrolls. Back into a thread, read chats and the phone keep the rule above.
+      // Unread is read from the window's own row (c.unreadLatest, set by opened()): a routed agent's thread can share its
+      // id with a main one.
+      const latest = c.unreadLatest === sid && c.backTo !== sid && unreadAtLatest();
+      const kept = latest ? null : RP.read(sid);
       const reading = !!kept?.anchor && !kept.atBottom;
       const saved = kept && (reading || (c.unreadOpen !== sid && !(kept.atBottom && kept.working) && kept.messageId === c.lid)) ? kept : null;
       // That kept place also wins over the Needs you landing (needsLand asks keptPlace): Archive or Snooze in a linked
       // thread, Back, or a reopen returns to the message he was reading, not the top of the newest reply that asks him
       // something (James, 29 Nov 2026, issue 2092); the amber jump pill and ↓ Latest still lead to it.
-      c.keptFor = reading ? sid : '';
+      // An unread chat opened at its latest (switch wizard/unread-at-latest) counts as kept too, so the Needs you landing
+      // never moves him off the newest reply to an older ask.
+      c.keptFor = reading || latest ? sid : '';
       const reply = lastReply(nb), last = o.turns[o.turns.length - 1];
       let place = saved;
       if (!place) {
@@ -248,7 +259,7 @@ window.WosChatPower = function chatPower(A) {
         const key = reply?.dataset.morphKey;
         const nth = reply ? [...nb.querySelectorAll('[data-morph-key]')].filter(e => e.dataset.morphKey === key).indexOf(reply) : 0;
         place = { sessionId: sid, messageId: c.lid, shown: c.show, scrollTop: 0, savedAt: Date.now(),
-          atBottom: waiting || !reply, working: o.working,
+          atBottom: latest || waiting || !reply, working: o.working,
           anchor: reply ? { key, nth, off: 8 } : null };
         if (saved == null && !place.atBottom) c.atStart = sid;
         RP.save(place);
@@ -257,11 +268,11 @@ window.WosChatPower = function chatPower(A) {
       restore(nb, place);
       c.seenH = contentH(nb);
       settle(c, nb, () => settleTo(c, nb, sid));
-      if (!c.posCached) c.unreadOpen = '';
+      if (!c.posCached) c.unreadOpen = c.unreadLatest = '';
     } else {
       if (c.posCached && c.loadedFor === sid && c.loadedNav === c.readNav) {
         c.posCached = false;
-        if (c.lid === c.posLid || c.readerMoved) c.unreadOpen = '';
+        if (c.lid === c.posLid || c.readerMoved) c.unreadOpen = c.unreadLatest = '';
         if (c.lid !== c.posLid && !c.readerMoved) { endSettle(c); c.posFor = null; return position(w, el, nb, o); }
       }
       if (settling(c)) { const s = c.settle; settle(c, nb, () => settleTo(c, nb, sid), s.until); settleTo(c, nb, sid); }
@@ -292,7 +303,7 @@ window.WosChatPower = function chatPower(A) {
     if (nth < 0) return false;
     RP.save(c.eyeRec = { sessionId: w.thread, messageId: c.lid || '', anchor: { key, nth, off: relTop(nb, m) }, shown: c.show,
       scrollTop: scrollBox(nb).scrollTop, savedAt: Date.now(), atBottom: false, landed: true, working: !!A.isWorking?.(LIVE.session?.(w.thread)) });
-    c.unreadOpen = ''; c.pinUntil = 0; c.seenH = contentH(nb);
+    c.unreadOpen = c.unreadLatest = ''; c.pinUntil = 0; c.seenH = contentH(nb);
     return true;
   }
   // Opening settles onto its place while images/history arrive, but a reply streaming in during those first seconds
@@ -985,10 +996,11 @@ window.WosChatPower = function chatPower(A) {
     });
   }
   // back: the open steps back into a thread he left (threadBack), so its reading place wins (issue 1653).
+  // row: the window's own row for sid (chanSeenRow), when it is not the id-only LIVE.session(sid) one (issue 3115).
   // A Chats list pane (the desktop's id::list, the AI apps id::side) opens its thread in the window it belongs to, so the
   // open resets that window's placement (issue 1882: a reopen from the list pane kept the old placement, and the fresh box
   // at the top was saved over his place).
-  const opened = (wid, sid, back = false) => { wid = A.owner ? A.owner(wid) : wid; const c = ch(wid), s = sid && sid !== '__new__' ? LIVE.session(sid) : null; c.unreadOpen = s && LIVE.isNew(s) ? sid : ''; c.posFor = ''; c.backTo = back && sid !== '__new__' ? sid : ''; if (sid !== '__new__') c.newModel = null; if (sheet && A.owner(sheet.pane) === wid && sheet.type === 'model') closeSheet(); };
+  const opened = (wid, sid, back = false, row = null) => { wid = A.owner ? A.owner(wid) : wid; const c = ch(wid), s = sid && sid !== '__new__' ? LIVE.session(sid) : null; c.unreadOpen = s && LIVE.isNew(s) ? sid : ''; const own = row && typeof row === 'object' ? row : s; c.unreadLatest = own && LIVE.isNew(own) ? sid : ''; c.posFor = ''; c.backTo = back && sid !== '__new__' ? sid : ''; if (sid !== '__new__') c.newModel = null; if (sheet && A.owner(sheet.pane) === wid && sheet.type === 'model') closeSheet(); };
   const holds = id => !!sheet && sheet.pane === id;
   // The thread this window reopened at a kept mid-thread reading place (position), so no landing may move him off it.
   const keptPlace = wid => { const w = H.win(wid), c = w && ch(wid); return c && w.thread && c.keptFor === w.thread && c.posFor === w.thread ? w.thread : ''; };
