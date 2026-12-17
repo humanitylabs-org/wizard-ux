@@ -692,8 +692,6 @@ body > .mviewer { position: fixed; z-index: 200; }
 /* Agent-owned Spaces: same Focus rows, a single local picker above the strip. */
 .ch-focus-caret { flex: none; font-style: normal; font-size: 12px; opacity: .65; }
 .ch-focus-tab > span { max-width: 18ch; }
-.ch-space-nested { padding: 8px 0 0 20px; }
-.ch-focus-group { margin-top: 12px; }
 .ch-space-shade { position: fixed; z-index: 1900; inset: 0; background: color-mix(in srgb, var(--wz-base, #080610) 48%, transparent); }
 .ch-space-picker { position: absolute; left: 8px; right: 8px; max-height: min(55vh, 440px); display: flex; flex-direction: column; border: 1px solid var(--wz-line, var(--line-2)); border-radius: 18px; background: linear-gradient(var(--wz-overlay, #120b26), var(--wz-overlay, #120b26)), var(--wz-base, var(--bg, #080610)); color: var(--wz-ink, var(--ink, #f4edff)); box-shadow: 0 12px 48px #0007; padding: 8px; overflow: hidden; }
 .ch-space-grab { width: 36px; height: 4px; border-radius: 4px; background: var(--wz-line, var(--line-2)); align-self: center; margin: 0 0 4px; flex: none; }
@@ -1112,6 +1110,10 @@ html:root .ch-rcard-needs { display: flex; flex-direction: column; gap: 4px; mar
 /* In the card's column the line's full-width basis would be a height (issue 3093: rows overlapped the summary): rows take their own height. */
 html:root .ch-rcard-needs .ch-needs-also { flex: none; }
 html:root button.ch-needs-from { cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+/* Open items fold after two rows (wizard-os issue 1688): one quiet tap line shows the rest, so the reply stays on screen. */
+html:root .ch-needs-more { flex: 1 0 100%; align-self: flex-start; min-height: 28px; padding: 0; border: 0; background: none; color: var(--ink-3); font: inherit; font-size: 0.75rem; text-align: left; cursor: pointer; }
+html:root .ch-rcard-needs .ch-needs-more { flex: none; }
+html:root .ch-needs-more:focus-visible { outline: 2px solid var(--violet-2); outline-offset: 2px; }
 html:root .ch-needs-done, html:root .ch-tacts button.ch-tact-md { display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 99px; background: var(--wz-accent); color: var(--wz-base); font-weight: 700; cursor: pointer; }
 html:root .ch-needs-done { flex: none; min-height: 30px; padding: 0 12px; font-size: 0.8125rem; }
 html:root .ch-needs-done svg, html:root .ch-tacts button.ch-tact-md svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }

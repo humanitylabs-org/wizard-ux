@@ -1023,6 +1023,25 @@
       el.textContent = text;
     }
   }
+  /* How a take's send ended, told once (wizard-ux issue 3084; the phone orb's pill and the desktop's toast both use it):
+   * 'sent' only on the box's own receipt for that take (onSent); 'quiet' for a take the box kept as a background task,
+   * or one settled with nothing delivered (withdrawn, discarded, completed on the phone); 'late' on a real delay or
+   * failure, or once `ms` passes. A reply waiting its turn behind a running answer (a short steer wait) is healthy,
+   * not a delay. Returns stop(). */
+  const NOT_SENT = ['failed', 'unconfirmed', 'held', 'empty', 'missing', 'waiting'];
+  const watchSentOn = box => (id, done, ms = 5000) => {
+    const offs = [];
+    const stop = () => offs.splice(0).forEach(f => { try { typeof f === 'function' ? f() : clearTimeout(f); } catch (e) {} });
+    const end = how => { if (!offs.length) return; stop(); done(how); };
+    const check = () => {
+      const it = box.get(id); if (!it) return;
+      if (it.state === 'sent') { if (it.withdrawn || it.compact || it.localCompleted || it.completion === 'local') end('quiet'); }
+      else if (it.state === 'waiting' && it.steerWaitSince && (it.steerWaits || 0) < 3) return;
+      else if (NOT_SENT.includes(it.state)) end('late');
+    };
+    offs.push(box.onSent(it => { if (it?.id === id) end(it.dumped ? 'quiet' : 'sent'); }), box.onChange(check), setTimeout(() => end('late'), ms));
+    return stop;
+  }; // end watchSentOn
   const api = {
     async sendConversation(o) {
       await load();
@@ -1319,6 +1338,7 @@
     removeError(id) { return removeErrors.get(id) || ''; },
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     onSent(fn) { sentHooks.add(fn); return () => sentHooks.delete(fn); },
+    watchSent(id, done, ms) { return watchSentOn(api)(id, done, ms); },
     // fn(item, request) after a new-thread message is saved; request.space === false: file it nowhere.
     onNew(fn) { newHooks.add(fn); return () => newHooks.delete(fn); },
     // fn(item) once the box took an orb take as a background task (item.dumped: title, record_id, thread_id).

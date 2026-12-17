@@ -107,7 +107,8 @@ window.WizCore.appParts.routing = function ({ $, APP, appAt, appByName, APPS, ap
     if (v?.agent && target == null) {
       if (kind === 'command' && !typed) { const lc = await LOCAL_COMMANDS.confirm(localParse(text, snap, kind), text, snap, kind); if (lc) { showRouted('command', `Command · on-device${sttNote}`); return finishCmd(lc, text, opts); } return holdNoMatch(text, opts); }
       const files = typed ? [] : takeFiles(), seal = typed ? null : snap.seal || null;
-      setVoice('idle'); txPill('✦', `To ${v.agentLabel}${v.thread && v.thread !== '__new__' ? ' · this thread' : ' · new chat'}${sttNote}`, 'agent'); txHide(1400);
+      const toLabel = `To ${v.agentLabel}${v.thread && v.thread !== '__new__' ? ' · this thread' : ' · new chat'}${sttNote}`;
+      if (!awaitSent(snap, toLabel)) { setVoice('idle'); txPill('✦', toLabel, 'agent'); txHide(1400); }
       return sendChat(v.id, text, `voice, in ${v.agentLabel}’s chats`, snap.audio || null, { custodyId: snap.custodyId, sid: v.thread || '__new__', route: snap.route, files, seal: seal || false, ...pinSpace(v), instructions: viewContext(v.id, `voice, in ${v.agentLabel}’s chats`, snap) });
     }
     // Attached files mean "look at this": skip command routing and send words + files together. So do words,
@@ -117,8 +118,8 @@ window.WizCore.appParts.routing = function ({ $, APP, appAt, appByName, APPS, ap
     if (files.length || seal) {
       const nf = files.length + (seal ? seal.files.length : 0);
       const with_ = [seal?.text.trim() ? 'your text' : '', nf ? (nf === 1 ? '1 file' : `${nf} files`) : '', seal?.reply ? 'the notification' : ''].filter(Boolean).join(' + ');
-      if (target == null && v?.review) { setVoice('idle'); txPill('✦', 'Feedback waiting to send with ' + (files.length === 1 ? '1 file' : `${files.length} files`), 'agent'); txHide(1400); return sendReview(v, text, snap.audio || null, files, snap.route, snap.custodyId); }
-      if (target == null && v?.kind === 'chat thread' && appVars.W[v.id]) { setVoice('idle'); txPill('✦', 'Waiting to send with ' + with_, 'agent'); txHide(1400); return sendChat(v.id, text, 'voice, aimed at this thread', snap.audio || null, { custodyId: snap.custodyId, sid: v.thread, route: snap.route, files, seal: seal || false, ...pinSpace(v), instructions: viewContext(v.id, 'voice, aimed at this thread', snap) }); }
+      if (target == null && v?.review) { if (!awaitSent(snap, 'Feedback with ' + with_)) { setVoice('idle'); txPill('✦', 'Feedback waiting to send with ' + (files.length === 1 ? '1 file' : `${files.length} files`), 'agent'); txHide(1400); } return sendReview(v, text, snap.audio || null, files, snap.route, snap.custodyId); }
+      if (target == null && v?.kind === 'chat thread' && appVars.W[v.id]) { if (!awaitSent(snap, 'To this thread with ' + with_)) { setVoice('idle'); txPill('✦', 'Waiting to send with ' + with_, 'agent'); txHide(1400); } return sendChat(v.id, text, 'voice, aimed at this thread', snap.audio || null, { custodyId: snap.custodyId, sid: v.thread, route: snap.route, files, seal: seal || false, ...pinSpace(v), instructions: viewContext(v.id, 'voice, aimed at this thread', snap) }); }
       const all = withSealFiles(files, seal);
       return toAgent(CHATS.joinWords(seal?.text, text), `To ${window.WizConfig.agent()} · with ${with_}` + sttNote, { ...opts, files: all, reply: seal?.reply || null }).then(item => { seal?.done(item); return item; });
     }
@@ -200,6 +201,36 @@ window.WizCore.appParts.routing = function ({ $, APP, appAt, appByName, APPS, ap
     if (long) clearTimeout(appVars.txHideT); else txHide(NOMATCH_MS); // James (11 Oct): 9 s lingered far too long; × closes it at once
     return long ? { outcome: 'held-message' } : false;
   }
+  /* wizard-ux issue 3084: a tapped message take's pill above the orb says plain "Sending…" (no hat; the orb keeps its fast
+   * blue spin) until the outbox's own send receipt for that very take (onSent, never transcription, staging or
+   * enqueue), then plain "Sent" for a moment while the orb eases back to rest. A take that waits, fails or is slow
+   * gets the usual "Waiting to send" instead, never a false Sent, and a newer take wins over a late receipt.
+   * Returns false when it does not own the pill (no take in custody, a typed send, the full card, a retry). */
+  const SEND_SLOW_MS = 5000;
+  let sendWait = null;
+  function awaitSent(snap, label) {
+    const id = snap?.custodyId;
+    if (!id || snap.retrying || !isPill() || !OUTBOX?.watchSent || !OUTBOX.get || OUTBOX.get(id)?.state === 'sent') return false;
+    sendWait?.stop();
+    V.sendSpin = id; setVoice('idle'); // the take is the outbox's now: the orb takes a new take at once, still spinning
+    txPill('', 'Sending…', 'agent plain', label); tx.dataset.take = id;
+    let unwatch = null;
+    const w = { stop() { unwatch?.(); unwatch = null; if (sendWait === w) sendWait = null; if (V.sendSpin === id) V.sendSpin = null; } };
+    sendWait = w;
+    const mine = () => sendWait === w && tx.dataset.take === id && isPill() && tx.parentElement?.classList.contains('tx') && V.state === 'idle';
+    const end = how => {
+      const live = mine(), spun = V.sendSpin === id; w.stop();
+      // Another notice took the pill meanwhile: no Sent over it, but the orb still stops spinning (unless a new take runs).
+      if (!live) { if (spun && V.state === 'idle') setVoice('idle'); return; }
+      if (how === 'sent') { txPill('', 'Sent', 'agent plain sent', label); txHide(1200); }
+      else if (how === 'quiet') txHide(0);
+      else { txPill('✦', 'Waiting to send', 'agent', label); txHide(1400); }
+      setVoice('idle'); // the orb eases back to rest (or to the dictation look over a focused field)
+    };
+    // Only the outbox's receipt paints Sent (WosOutbox.watchSent: never transcription, staging or enqueue).
+    unwatch = OUTBOX.watchSent(id, end, SEND_SLOW_MS);
+    return true;
+  }
   function showRouted(kind, label) {
     if (isPill()) {
       const short = kind === 'agent' ? 'Waiting to send'
@@ -222,12 +253,13 @@ window.WizCore.appParts.routing = function ({ $, APP, appAt, appByName, APPS, ap
     return { outcome: ok ? (window.WosCommands.completedLocally(c, ok) ? 'local' : 'local-pending') : 'unhandled', done: ok ? done : null };
   }
   async function toView(v, text, label, snap) {
-    showRouted('view', label); setVoice('done'); vib([8, 40, 8]);
+    const held = awaitSent(snap, label);
+    if (!held) { showRouted('view', label); setVoice('done'); }
+    vib([8, 40, 8]);
     const ok = await deliverToView(v, text, snap);
     if (!ok) return toAgent(text, `${v.name} didn’t take it · sent to ${window.WizConfig.agent()}`, { snap });
     if (!v.thread || appVars.W[v.id]?.thread === v.thread) focusWin(v.id); // never pull James back from where he went since
-    setTimeout(() => { if (V.state === 'done') setVoice('idle'); }, 900);
-    txHide(isPill() ? 1200 : 1500);
+    if (!held) { setTimeout(() => { if (V.state === 'done') setVoice('idle'); }, 900); txHide(isPill() ? 1200 : 1500); }
     return ok === true ? { outcome: 'local-pending' } : ok;
   }
   function execute(c, text, opts = {}) {
@@ -254,9 +286,12 @@ window.WizCore.appParts.routing = function ({ $, APP, appAt, appByName, APPS, ap
    * Working and the Inbox like any other, and he opens it when he chooses. */
   async function toAgent(text, label, opts = {}) {
     tourEv('sent', { text });
-    showRouted('agent', label); setVoice('agent'); vib(10);
-    setTimeout(() => { setVoice('idle'); }, 1200);
-    txHide(isPill() ? 1400 : 2600);
+    if (awaitSent(opts.snap, label)) vib(10);
+    else {
+      showRouted('agent', label); setVoice('agent'); vib(10);
+      setTimeout(() => { setVoice('idle'); }, 1200);
+      txHide(isPill() ? 1400 : 2600);
+    }
     const ctx = viewContext(appVars.desks[appVars.idx].focus, opts.how || 'voice', opts.snap);
     // Chats new-voice uses the shared draft path, including Space membership, but no composer or screen context.
     if (opts.snap?.newChatWid && appVars.W[opts.snap.newChatWid]?.app === 'chats') {
@@ -319,5 +354,5 @@ window.WizCore.appParts.routing = function ({ $, APP, appAt, appByName, APPS, ap
     const id = snap?.route?.agent, a = id && window.WosAgents?.get(id);
     return a ? a.label : window.WizConfig.agent();
   }
-  return { dumpTake, execute, generalTarget, handleText, localParse, NOMATCH_MS, orbWrap, pinSpace, sendReview, snapAgentName, toAgent, viewContext, voiceDestination };
+  return { awaitSent, dumpTake, execute, generalTarget, handleText, localParse, NOMATCH_MS, orbWrap, pinSpace, sendReview, snapAgentName, toAgent, viewContext, voiceDestination };
 };

@@ -351,10 +351,12 @@
     if (payload.url && !text.includes(payload.url)) text = [text.trim(), payload.url].filter(Boolean).join('\n');
     return { text: text.trim(), as };
   }
-  // When Messenger can't say (no preview, locked, offline): every chat but a Wizard (Messenger) one gets the From line,
-  // and the sheet then sends exactly those words as the owner's text, so what the owner saw is what arrives.
-  const nets = detail => String(detail || '').toLowerCase().split(/\s*·\s*/).filter(Boolean);
-  const guessPre = (detail, as) => (as && !(nets(detail).length && nets(detail).every(n => ['messenger', 'wizard', 'marmot'].includes(n))) ? `From ${as.name}\n\n` : '');
+  // When Messenger can't say (no preview, locked, offline): the guess follows the network the chat replies on, the
+  // first one in its detail (a merged contact "Wizard · Telegram · Slack" replies on Wizard, issue 3099). Every chat
+  // but a Wizard (Messenger) one gets the From line, and the sheet then sends exactly those words as the owner's text,
+  // so what the owner saw is what arrives; a Wizard chat gets the agent field instead.
+  const replyNet = detail => String(detail || '').toLowerCase().split(/\s*·\s*/).find(Boolean) || '';
+  const guessPre = (detail, as) => (as && !['messenger', 'wizard', 'marmot', 'private'].includes(replyNet(detail)) ? `From ${as.name}\n\n` : '');
   async function callSend(body, ms) {
     const ac = typeof AbortController === 'function' ? new AbortController() : null, timer = setTimeout(() => ac?.abort(), ms);
     try {
@@ -444,6 +446,13 @@
     if (document.documentElement?.dataset?.shell === 'desktop') el.querySelector?.('[data-shsn-text]')?.focus({ preventScroll: true });
     // Messenger says which network this chat is on and exactly what goes out; it sends nothing (no request id).
     void callSend({ chat_id: st.target, text: st.text, preview: true, ...(st.as ? { as_agent: st.as } : {}) }, 8000).then(r => {
+      // A Messenger that ignored `preview` (wizard-messenger#889) has already sent it: say Sent, never send a second
+      // copy (even after Cancel: it went). Any other answer but a preview leaves the sheet's own guess, below.
+      if (r.ok && (r.j.state === 'sent' || r.j.state === 'queued')) {
+        try { console.warn('[share] Messenger sent on the preview call (it ignored preview); not sending again'); } catch (_) {}
+        if (layer === me) { dropLayer(); if (share && open === share) close('shared'); }
+        showBar(st, 'sent'); return;
+      }
       if (layer !== me) return;
       if (noRoute(r)) { // an older Messenger: today's handoff, with any words the owner already edited here
         const head = /^From [^\n]{1,80}:\n\n/.exec(String(payload.text || ''))?.[0] || '', words = typed(me);

@@ -178,12 +178,14 @@ Phone: things only the Android app can do: Wizard Everywhere (floating orb), sid
 Settings › Try new features lists unfinished features A to Z, each 'by <author>'. Only on the For testers channel; on For everyone they stay hidden, off. The same switches are in the WizardOS Tracker app (Try it). Choices follow the owner to every device.
 
 - **Answers to your questions in Inbox**: Once, with the verdict.
+- **Chat beside Inbox and Sent**: Daily as one chat.
 - **Ignored offers stop asking**: Ignored offers lapse.
 - **Installed app files lock**: Can the agent edit app files. Where: Settings › Privacy.
 - **Links open in apps**: X posts in Social.
+- **Look up in notes**: Notes, chats.
 - **Looks**: Whole-window Looks.
 - **Notifications like a Mac**: Mac-style cards.
-- **Phone steps in Devices**: Not set up: Tailscale, app, pair.
+- **Phone steps in Devices**: Tailscale, app, pair.
 - **Voice calls in apps**: Voice calls.
 - **Working chats in Inbox**: At its bottom.
 
@@ -193,7 +195,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Send and go**: On desktop, sending opens a fresh chat. Where: Settings › Appearance › Desktop.
 - **Short answer first**: One-line answer first. Where: Settings › Chats & app screens › Replies.
 - **Tell the team about failed updates**: Files update bugs. Where: Settings › About & updates › Updates › Tell the team about failed updates.
-- **Private first setup**: New installs start private with Tinfoil. Where: Settings › AI › Setup.
+- **Private first setup**: New installs start on Tinfoil. Where: Settings › AI › Setup.
 - **Bottom app bar on desktop**: Any width. Where: Settings › Appearance › Bottom app bar on desktop.
 - **Chats left, Apps right**: Wide. Where: Settings › Appearance › Desktop.
 - **Share feature counts**: Shares tried switches. Where: Settings › Privacy › Feature counts.

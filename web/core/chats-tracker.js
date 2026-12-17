@@ -8,7 +8,7 @@
  * chats.js by both shells. The body below keeps chats.js's indentation so `git log -L` and patches port over. */
 window.WizCore = window.WizCore || {};
 window.WizCore.chatsParts = window.WizCore.chatsParts || {};
-window.WizCore.chatsParts.tracker = function ({ agentName, agentRec, AGS, byStatus, ch, CH, chanArchived, chanOpen, clip, draftKey, elOf, esc, focusAgents, focusedAgent, focusOf, focusUseful, holdList, KIT, LIVE, matchesFocus, notifOf, owner, pinsOn, refreshReply, rememberedFocus, renderChatList, renderThread, renderThreadLive, renderThreadNow, saveDraft, scrollBox, spaceAgent, spaces, statusEntries, syncDocumentThread, threadViewportTop, toast, toTurns, track, visibleSpaces, W }) {
+window.WizCore.chatsParts.tracker = function ({ agentName, agentRec, AGS, byStatus, ch, CH, chanArchived, chanOpen, clip, draftKey, elOf, esc, focusAgents, focusedAgent, focusOf, holdList, KIT, LIVE, matchesFocus, notifOf, owner, pinsOn, refreshReply, rememberedFocus, renderChatList, renderThread, renderThreadLive, renderThreadNow, saveDraft, scrollBox, spaceAgent, spaces, statusEntries, syncDocumentThread, threadViewportTop, toast, toTurns, track, visibleSpaces, W }) {
   let PAGE, PW; // late-bound: chats.js declares these after the call, see bindLate
   /* Thread tracker: Reply on a message, and going to a message (a tracker row, or the header of a quote). */
   function quoteMessage(w, node) {
@@ -143,7 +143,6 @@ window.WizCore.chatsParts.tracker = function ({ agentName, agentRec, AGS, byStat
     const opt = (k, key, label, on) => `<button type="button" class="ch-fopt${on ? ' on' : ''}" data-chfopt="${k}:${esc(key)}"><i class="ch-fdot ${k === 'status' ? key : 'subject'}"></i>${esc(label)}${on ? '<b>✓</b>' : ''}</button>`;
     return `<div class="ch-fsheet" data-chfsheet><div class="ch-fcard" role="dialog" aria-label="Filter chats"><div class="ch-fh"><b>Filter</b>${c.filter ? '<button type="button" data-chfclear>Clear</button>' : ''}</div>
       ${top}<h5>Status</h5><div class="ch-fopts">${statusEntries().map(([k, f]) => opt('status', k, f.label, c.filter === k)).join('')}</div>
-      ${focusSection(w)}
       <h5>View</h5><div class="ch-fopts"><button type="button" class="ch-fopt${compactOn() ? ' on' : ''}" data-chcompact>Compact · titles only${compactOn() ? '<b>✓</b>' : ''}</button><button type="button" class="ch-fopt${pinsOn() ? ' on' : ''}" data-chpins>Pins${pinsOn() ? '<b>✓</b>' : ''}</button></div>
       </div></div>`;
   }
@@ -153,7 +152,8 @@ window.WizCore.chatsParts.tracker = function ({ agentName, agentRec, AGS, byStat
     const o = W[owner(w.id)] || w;
     AGS()?.setTitlebarLabel(track.querySelector(`[data-win="${o.id}"] [data-agent-titlebar]`), !o.thread ? listTitle(o) : '');
   }
-  // One stable option order for strip and Filter; the strip shows the level with a choice.
+  // One stable option order for the strip and the desktop's agent pills (Filter has no Focus: the Inbox ▾ menu picks
+  // channels and agents, humanitylabs-org/wizard-ux#3088).
   function focusOptions() {
     const all = LIVE.unified().filter(s => !s.hidden);
     const stats = (kind, key, label, badge = '') => {
@@ -174,11 +174,6 @@ window.WizCore.chatsParts.tracker = function ({ agentName, agentRec, AGS, byStat
     const label = o.label;
     const caret = strip && on && o.kind === 'agent' ? '<i class="ch-focus-caret" aria-hidden="true">⌄</i>' : '';
     return `<button type="button" class="${strip ? 'ch-focus-tab' : 'ch-fopt'}${on ? ' on' : ''}" data-chfocusopt="${o.kind}:${esc(o.key)}" aria-pressed="${on}"${strip && o.kind === 'agent' ? ' aria-haspopup="dialog" aria-expanded="false"' : ''}${strip && o.kind === 'agent' ? ` style="--ch-agent-colour:${AGS()?.colour(agentRec(o.key)) || ''}"` : ''}${strip ? ` aria-label="${esc(label !== o.label ? o.label + ' · ' + label : o.label)}${o.unread ? ` · ${o.unread} unread` : ''}"` : ''}>${o.badge}<span>${esc(label)}</span>${caret}${strip ? o.unread ? '<i class="ch-focus-dot" aria-hidden="true"></i>' : '' : `<small>${o.unread || ''}</small>${on ? '<b>✓</b>' : ''}`}</button>`;
-  }
-  function focusSection(w) {
-    if (!focusUseful()) return '';
-    const opts = focusOptions();
-    return `<h5>Focus</h5><div class="ch-fopts">${focusOption(w, opts[0])}</div>${opts.filter(o => o.kind === 'agent').map(a => `<div class="ch-focus-group"><div class="ch-fopts">${focusOption(w, a)}</div><div class="ch-fopts ch-space-nested">${opts.filter(o => o.kind === 'space' && spaceAgent(spaces().find(s => s.id === o.key)) === a.key).map(o => focusOption(w, o)).join('')}</div></div>`).join('')}`;
   }
   return { CHEV_SVG, COG_SVG, COMPACT_KEY, compactOn, discardDraft, filterSheet, focusLabel, focusOption, focusOptions, jumpToMessage, leadText, listTitle, quoteMessage, regenOn, replyBubble, replyCard, setSummaryOpen, snoozeLast, summaryOf, summaryStartsOpen, syncListTitle, bindLate: v => { if ('PAGE' in v) PAGE = v.PAGE; if ('PW' in v) PW = v.PW; } };
 };

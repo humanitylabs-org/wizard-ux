@@ -759,13 +759,13 @@
     if (!quickTake(V.kind, V.snap, V.replyTo, V.target, V.acc + (V.state !== 'paused' ? performance.now() - V.t0 : 0))) leaveOnSend(V.snap);
     if (V.native) {
       if (V.state !== 'paused') V.acc += performance.now() - V.t0;
-      setVoice('think'); txPill(V.kind === 'command' ? '⚡' : '✦', 'Sending…', V.kind === 'command' ? 'command' : 'agent', 'Transcribing · Wizard Voice Core');
+      setVoice('think'); txPill(V.kind === 'command' ? '⚡' : '', 'Sending…', V.kind === 'command' ? 'command' : 'agent plain', 'Transcribing · Wizard Voice Core');
       return nativeFinish(V.native, V.nativeStopped === V.native); // Android already closed an interrupted take (device.js keepInterrupted)
     }
-    if (!V.rec && V.parts.length) { setVoice('think'); txPill(V.kind === 'command' ? '⚡' : '✦', 'Sending…', V.kind === 'command' ? 'command' : 'agent', 'Transcribing · Wizard Voice Core'); onRecStop(); return; }
+    if (!V.rec && V.parts.length) { setVoice('think'); txPill(V.kind === 'command' ? '⚡' : '', 'Sending…', V.kind === 'command' ? 'command' : 'agent plain', 'Transcribing · Wizard Voice Core'); onRecStop(); return; }
     if (!V.rec) { V.stopAsked = true; return; }
     if (V.state !== 'paused') V.acc += performance.now() - V.t0;
-    setVoice('think'); txPill(V.kind === 'command' ? '⚡' : '✦', 'Sending…', V.kind === 'command' ? 'command' : 'agent', 'Transcribing · Wizard Voice Core');
+    setVoice('think'); txPill(V.kind === 'command' ? '⚡' : '', 'Sending…', V.kind === 'command' ? 'command' : 'agent plain', 'Transcribing · Wizard Voice Core');
     try { V.rec.state !== 'inactive' && V.rec.stop(); } catch (e) { onRecStop(); }
   }
   async function cancelVoice(quiet) {
@@ -923,7 +923,7 @@
     const releaseNative = () => { const held = OUTBOX.get(snap.custodyId); if (held?.durable || held?.state === 'sent') recDone(nid); };
     if (rt) {
       const files = takeFiles(); V.replyTo = null;
-      setVoice('idle'); txPill('✦', 'Voice reply · waiting to send', 'agent'); txHide(1800);
+      if (!awaitSent(snap, 'Voice reply')) { setVoice('idle'); txPill('✦', 'Voice reply · waiting to send', 'agent'); txHide(1800); }
       try { await CHATS.sendVoiceTo(rt.wid, rt.sid, audio, files, snap.seal || false, snap.route, snap.custodyId, null, undefined, '', rt.space); }
       catch (e) { await OUTBOX.transition(snap.custodyId, 'failed', String(e.message || e)); }
       finally { releaseNative(); unhold(); }
@@ -977,7 +977,7 @@
       // A held command that can't be heard is dropped with a note, never queued for the agent as a message.
       if (kind === 'command') { await OUTBOX.transition(snap.custodyId, 'held', 'Command not heard · recording kept; nothing sent'); releaseNative(); unhold(); setVoice('idle'); txPill('⚡', 'Command not heard · nothing sent', 'command', String(err?.message || err)); txHide(2400); return; }
       // Never lose a recording: it goes to the outbox, which transcribes and sends it when Wizard is back.
-      setVoice('idle');
+      setVoice('idle'); snap.retrying = true; // its pill says Waiting to send (below), not Sending… → Sent (wizard-ux issue 3084)
       const aim = aimAt, sv = snap.view;
       const files = takeFiles();
       const queued = (snap.custodyId ? [snap.audio] : blobs.length ? blobs : [blob]).map((part, i) => {
@@ -1033,7 +1033,7 @@
     return { id: fid, desk: idx, view, screen, conversation, others: d.wins.filter(x => x !== fid).map(nameOf), ...(appChat ? { appChat } : {}) };
   }
   /* Where a take goes: review mode, the view in front, commands and new requests; app-routing.js. */
-  const { dumpTake, execute, generalTarget, handleText, localParse, NOMATCH_MS, orbWrap, pinSpace, sendReview, snapAgentName, toAgent, viewContext, voiceDestination } = window.WizCore.appParts.routing({ $, APP, appAt, appByName, APPS, appVars, CHATS, clearDesk, clip, closeSheets, closeWin, device, esc, findApp, finishVoice, focusWin, goDesk, HOME, hostedOpenable, isPill, LIVE, loadThread, mainChats, moveWin, openApp, openSearch, openSettings, openSheet, OUTBOX, quickSearch, refreshHome, renderDots, renderMoons, searchUrl, sendChat, sendSnap, setFull, setVoice, startVoice, takeFiles, toast, tourEv, tx, txHide, txPill, txShow, V, vib, winEl, withSealFiles });
+  const { awaitSent, dumpTake, execute, generalTarget, handleText, localParse, NOMATCH_MS, orbWrap, pinSpace, sendReview, snapAgentName, toAgent, viewContext, voiceDestination } = window.WizCore.appParts.routing({ $, APP, appAt, appByName, APPS, appVars, CHATS, clearDesk, clip, closeSheets, closeWin, device, esc, findApp, finishVoice, focusWin, goDesk, HOME, hostedOpenable, isPill, LIVE, loadThread, mainChats, moveWin, openApp, openSearch, openSettings, openSheet, OUTBOX, quickSearch, refreshHome, renderDots, renderMoons, searchUrl, sendChat, sendSnap, setFull, setVoice, startVoice, takeFiles, toast, tourEv, tx, txHide, txPill, txShow, V, vib, winEl, withSealFiles });
   modelLate({ viewContext });
   function generalVoiceSnap() {
     // An explicit general take contains no private/app screen, composer or thread context.

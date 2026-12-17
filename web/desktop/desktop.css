@@ -277,6 +277,8 @@ html:is([data-skin^="obsidian"], [data-skin^="landscapes"]) .pal-app.pal-sys.sel
 .toast { position: fixed; left: 50%; top: 3px; z-index: 300; transform: translate(-50%, -12px); opacity: 0; pointer-events: none; display: flex; align-items: center; gap: 8px;
   padding: 8px 14px; border-radius: 99px; background: linear-gradient(rgba(22, 14, 46, .96), rgba(22, 14, 46, .96)), var(--wz-panel, var(--wz-base, var(--bg, #05030c))); border: 1px solid var(--line-2); font-size: 13px; color: var(--ink); transition: opacity 160ms, transform 160ms var(--ease); }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
+/* A plain notice (Sending…, Sent; wizard-ux issue 3084) has no icon: no empty gap before its words. */
+.toast > span:first-child:empty { display: none; }
 /* A toast with an action (Undo) takes taps while it shows. */
 .toast.on:has(button) { pointer-events: auto; }
 .toast button { margin-left: 2px; padding: 0; border: 0; background: none; font: inherit; font-weight: 800; color: var(--violet-2, var(--wz-accent)); cursor: pointer; }

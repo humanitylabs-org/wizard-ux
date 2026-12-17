@@ -398,8 +398,12 @@
       "where": "Settings › Try new features › Voice calls in apps"
     },
     "wizard/private-first-setup": {
-      "help": "New installs start private with Tinfoil.",
+      "help": "New installs start on Tinfoil.",
       "where": "Settings › AI › Setup"
+    },
+    "wizard/lookup-own-context": {
+      "help": "Notes, chats.",
+      "where": "Settings › Try new features › Look up in notes"
     },
     "wizard/smart-inbox": {
       "help": "Only what blocks you.",
@@ -408,6 +412,10 @@
     "wizard/working-in-inbox": {
       "help": "At its bottom.",
       "where": "Settings › Try new features › Working chats in Inbox"
+    },
+    "wizard/chat-tab": {
+      "help": "Daily as one chat.",
+      "where": "Settings › Try new features › Chat beside Inbox and Sent"
     },
     "wizard/answers-in-inbox": {
       "help": "Once, with the verdict.",
@@ -438,7 +446,7 @@
       "where": "Settings › Appearance › Desktop"
     },
     "wizard/devices-setup-steps": {
-      "help": "Not set up: Tailscale, app, pair.",
+      "help": "Tailscale, app, pair.",
       "where": "Settings › Try new features › Phone steps in Devices"
     },
     "wizard/app-files-lock": {

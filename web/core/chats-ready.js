@@ -48,7 +48,9 @@ window.WizCore.chatsParts.ready = function ({ actNeeds, actUnread, CH, chanAt, e
   function activityReadyGroups(live) {
     const L = live || LIVE, M = window.WizChatsListModel;
     if (!L?.ok || !M?.activityGroups) return null;
-    const rows = (L.sessionsFor ? L.sessionsFor('') : L.unified()).filter(s => !s.hidden);
+    // (the Chat view, humanitylabs-org/wizard-ux#3087: with its switch on the Daily threads live in Chat, not Inbox)
+    const chat = window.WizCore.chatTab?.on?.() ? window.WizCore.chatTab : null;
+    const rows = (L.sessionsFor ? L.sessionsFor('') : L.unified()).filter(s => !s.hidden && !(chat && chat.hides(s)));
     // Inbox rows (wizard-ux issue 1779): the Inbox's own rule, plus the waiting background tasks.
     const ib = window.WizCore.inboxRowsFacts?.() || null;
     return M.activityGroups(L.workGroups(rows), { needs: actNeeds, unread: actUnread, at: chanAt }, { inbox: ib, place: inboxPlace(L), stay: chatStay });

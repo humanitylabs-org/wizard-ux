@@ -189,6 +189,15 @@ test('every shell entry point asks the layout first, with the stock path as its 
     assert.equal(r.of('openApp').length, n, `WizOpenApp ${mode}: the stock open only when stock runs`);
     assert.deepEqual(r.of('openWin'), n ? [[{ app: 'frame', appId: 'files', url: '/files/b', from: { desk: 'd1', win: 'w1', sid: '' }, workflow: true }]] : []);
   }
+  // The app in the phone bar's Messages tab (issue 3104: the Sent bar's Open chat): opened like a tap on its tab, at
+  // that page (its own window, its tab lit), never a page inside the tab in front. Other apps and the desktop: as before.
+  for (const [mode, n] of [['none', 1], ['take', 1], ['keep', 0]]) for (const on of [true, false]) {
+    const r = run(mode, wiz, calls => ({ ...wizCtx(calls), window: { WizCore: { phoneSections: { on: () => on, slotId: () => 'files' } } } }));
+    assert.equal(r.c.window.WizOpenApp('files', '/files/#chat=c1'), true);
+    assert.deepEqual(r.h.asked, [['app', { id: 'files', path: '/files/#chat=c1' }]], `WizOpenApp slot ${mode}: asks first`);
+    assert.deepEqual(r.of('openApp'), on && n ? [[{ id: 'files' }, { path: '/files/#chat=c1' }]] : [], `WizOpenApp slot ${mode} ${on}: its own tab`);
+    assert.equal(r.of('openWin').length, on ? 0 : n, `WizOpenApp slot ${mode} ${on}: no workflow copy on the phone`);
+  }
   // a chat's app button (H.openApp)
   const hOpen = `globalThis.ad = {\n${model.split('\n').find(l => /^\s+openApp: \(id, srcEl\) =>/.test(l))}\n};`;
   for (const [mode, n] of [['none', 1], ['take', 1], ['keep', 0]]) {

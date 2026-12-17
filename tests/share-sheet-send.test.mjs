@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 const source = readFileSync(new URL('../web/core/share-sheet.js', import.meta.url), 'utf8');
-const PEOPLE = [{ id: 'wa-miguel', name: 'Miguel', detail: 'WhatsApp' }, { id: 'wz-ana', name: 'Ana', detail: 'Wizard' }];
+const PEOPLE = [{ id: 'wa-miguel', name: 'Miguel', detail: 'WhatsApp' }, { id: 'wz-ana', name: 'Ana', detail: 'Wizard' },
+  { id: 'mg-miguel', name: 'Miguel M', detail: 'Wizard · Telegram · Slack' }, { id: 'mg-ben', name: 'Ben', detail: 'Telegram · Wizard' }];
 const unesc = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 function boot({ answer = () => ({ status: 200, body: {} }) } = {}) {
   const els = [], calls = [], opened = [], map = new Map();
@@ -31,7 +32,7 @@ function boot({ answer = () => ({ status: 200, body: {} }) } = {}) {
   const document = { documentElement: { dataset: {} }, body: { appendChild() {} }, createElement: mk, querySelector: () => null };
   vm.runInNewContext(source, { window, document, location: { href: 'http://box.test/wizard-os-home/', origin: 'http://box.test' }, innerHeight: 900,
     localStorage: { getItem: k => map.get(k), setItem: (k, v) => map.set(k, v) }, File, Blob, URL, AbortController, CustomEvent: class {},
-    requestAnimationFrame: f => f(), setTimeout: () => 0, clearTimeout: () => {} });
+    requestAnimationFrame: f => f(), setTimeout: () => 0, clearTimeout: () => {}, console });
   const S = window.WosShareSheet;
   const tapPerson = id => els[0].handlers.click({ detail: 0, target: { closest: s => (s === '.shs-b' ? {} : s === '[data-shs-app]' ? { dataset: { shsApp: 'messenger', shsTarget: id } } : null) } });
   const tap = (el, attr, extra = {}) => el.handlers.click({ detail: 0, isTrusted: true, ...extra, target: { closest: s => (s === '.shs-b' ? {} : s === attr ? { disabled: false } : null) } });
@@ -111,4 +112,34 @@ test('an older Messenger answering the preview late: the handoff keeps the words
   assert.equal(await r, 'shared'); assert.deepEqual(b.opened, ['messenger']);
   const item = b.window.ops.pending('messenger')[0];
   assert.equal(item.target, 'wa-miguel'); assert.equal(item.text, 'From Archimedes:\n\nedited words');
+});
+
+test('issue 3099: a merged contact replying on Wizard gets no From line and the agent field when Messenger cannot preview', async () => {
+  const refuse = b => (b.request_id ? { status: 200, body: { state: 'sent', message_id: 'm1' } } : { status: 400, body: { ok: false, state: 'failed', error: 'invalid' } });
+  for (const [person, wiz] of [['mg-miguel', true], ['mg-ben', false]]) {
+    const b = boot({ answer: refuse });
+    b.S.show({ text: 'From Archimedes:\n\nLunch at 1' }, () => 'unsupported'); b.tapPerson(person); await b.flush();
+    const sheet = b.els[1];
+    assert.equal(/data-shsn-pre hidden/.test(sheet.innerHTML), wiz, `${person}: the From line is ${wiz ? 'hidden' : 'shown'}`);
+    b.tap(sheet, '[data-shsn-send]'); await b.flush(); await b.flush();
+    const sent = b.calls.filter(c => c.body.request_id);
+    assert.equal(sent.length, 1);
+    if (wiz) { assert.equal(sent[0].body.text, 'Lunch at 1'); assert.equal(sent[0].body.as_agent.name, 'Archimedes'); }
+    else { assert.equal(sent[0].body.text, 'From Archimedes\n\nLunch at 1'); assert.equal(sent[0].body.as_agent, undefined); }
+  }
+});
+
+test('issue 3099: a Messenger that sends on the preview call: exactly one message, the bar says Sent, logged', async () => {
+  const warns = [], warn = console.warn; console.warn = (...a) => warns.push(a.join(' '));
+  try {
+    const b = boot({ answer: () => ({ status: 200, body: { ok: true, state: 'sent', message_id: 'm1' } }) });
+    const r = b.S.show({ text: 'From Archimedes:\n\nLunch at 1' }, () => 'unsupported'); b.tapPerson('mg-miguel'); await b.flush(); await b.flush();
+    assert.equal(b.S._layer(), '', 'no send sheet is left to send a second copy');
+    assert.equal(await r, 'shared');
+    assert.equal(b.calls.length, 1, 'only the one call Messenger already sent on');
+    assert.match(b.els.at(-1).innerHTML, /Sent to Miguel M/);
+    assert.ok(warns.some(w => /preview/.test(w)), 'logged');
+    b.tap(b.els[1], '[data-shsn-send]'); await b.flush();
+    assert.equal(b.calls.length, 1, 'a late tap on the closed sheet sends nothing');
+  } finally { console.warn = warn; }
 });
