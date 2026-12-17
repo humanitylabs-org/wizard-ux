@@ -6,6 +6,8 @@
  * limits, issue 2991) is explained whole; a longer selection is cut to its first paragraph-sized part (the rest of it
  * becomes context) and the small line says so. Only the selected words and ≤800 characters of the same message either side go to
  * POST /wizard/v1/lookup/stream (wizard-agent-service docs/lookup.md); never the thread. Private threads never reach it.
+ * With the owner switch wizard/lookup-research on (wizard-agent-service issue 988) the box itself reads the thread and may
+ * search the Search app for the name; an answer that used a search carries `source` {url, title, host}, shown as one link.
  *
  *   WosLookup.open({ text, before, after, frame, agent, session, range })  → paints "Explaining…" NOW, then streams
  *   WosLookup.close(opts)   → aborts the fetch, hides it            WosLookup.back() → 'lookup' when Back closed it
@@ -25,7 +27,7 @@
   const SIDE = 800, MAX_CHARS = 1200, MAX_WORDS = 200, DEADLINE = 45000, CACHE_MAX = 60;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const host = () => window.__wos || window.__wux;
-  let el = null, serial = 0, ctl = null, req = null, status = 'closed', term = '', shown = '', model = '', range = null, box = null, raf = 0, cut = false;
+  let el = null, serial = 0, ctl = null, req = null, status = 'closed', term = '', shown = '', model = '', source = null, range = null, box = null, raf = 0, cut = false;
   const cache = new Map();
   const sel = () => { try { return window.getSelection(); } catch (e) { return null; } };
   const inside = n => !!(el && n && el.contains(n.nodeType === 1 ? n : n.parentNode));
@@ -79,7 +81,8 @@
   function paint(body, kind) {
     const p = mount(); status = kind; shown = body;
     p.dataset.state = kind;
-    p.innerHTML = `<div class="lk-term" lang="">${esc(term)}</div><p class="lk-body">${esc(body)}${kind === 'error' && req ? ` <button type="button" class="lk-retry" data-lk-retry>Retry</button>` : ''}</p><small>AI explanation${cut ? ' · first part only' : ''}${model && model !== MODEL ? ' · ' + esc(model) : ''}</small>`;
+    const src = kind === 'done' && source ? ` · <a class="lk-src" href="${esc(source.url)}" target="_blank" rel="noopener noreferrer" title="${esc(source.title)}">${esc(source.host)}</a>` : '';
+    p.innerHTML = `<div class="lk-term" lang="">${esc(term)}</div><p class="lk-body">${esc(body)}${kind === 'error' && req ? ` <button type="button" class="lk-retry" data-lk-retry>Retry</button>` : ''}</p><small>AI explanation${cut ? ' · first part only' : ''}${model && model !== MODEL ? ' · ' + esc(model) : ''}${src}</small>`;
     p.hidden = false; place();
   }
   function rectOf() {
@@ -118,6 +121,15 @@
     }
     throw new Error('Incomplete explanation');
   }
+  // The one source link of an answer that used a web search (issue 988): an http(s) URL and its host, else none.
+  const sourceOf = r => {
+    const v = r && r.source; if (!v || typeof v.url !== 'string' || v.url.length > 500) return null;
+    let u; try { u = new URL(v.url); } catch (e) { return null; }
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+    return { url: u.href, host: String(v.host || u.hostname).replace(/^www\./, '').slice(0, 80), title: String(v.title || '').slice(0, 120) };
+  };
+  // The research switch changes what the box answers, so a cached answer from before the flip is not reused.
+  const researchOn = () => { try { return ` ${document.documentElement.dataset.tweaks || ''} `.includes(' wizard/lookup-research '); } catch (e) { return false; } };
   const valid = r => r && typeof r.model === 'string' && MODEL_ID.test(r.model) && typeof r.text === 'string' && r.text.trim() && r.text.length <= 700 && r.text.trim().split(/\s+/).length <= 70;
 
   function abort() { serial++; if (ctl) { ctl.abort(); ctl = null; } if (raf) { cancelAnimationFrame(raf); raf = 0; } }
@@ -125,9 +137,9 @@
     const q = req; if (!q) return;
     abort(); const mine = serial;
     const current = () => mine === serial && status !== 'closed';
-    const key = JSON.stringify(q), hit = cache.get(key);
-    if (hit) { model = hit.model; paint(hit.text, 'done'); return; }
-    model = ''; paint('Explaining…', 'loading');
+    const key = JSON.stringify([q, researchOn()]), hit = cache.get(key);
+    if (hit) { model = hit.model; source = hit.source; paint(hit.text, 'done'); return; }
+    model = ''; source = null; paint('Explaining…', 'loading');
     const c = new AbortController(), timer = setTimeout(() => c.abort(), DEADLINE); ctl = c;
     let partial = '';
     const draw = () => { raf = 0; if (current() && partial.trim()) paint(partial.trim() + ' …', 'streaming'); };
@@ -136,8 +148,8 @@
         () => { if (!current()) return; partial = ''; if (raf) { cancelAnimationFrame(raf); raf = 0; } paint('Explaining…', 'loading'); });
       if (raf) { cancelAnimationFrame(raf); raf = 0; }
       if (!valid(done)) throw new Error('Invalid explanation');
-      cache.set(key, { text: done.text.trim(), model: done.model }); if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
-      if (current()) { model = done.model; paint(done.text.trim(), 'done'); }
+      cache.set(key, { text: done.text.trim(), model: done.model, source: sourceOf(done) }); if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
+      if (current()) { model = done.model; source = sourceOf(done); paint(done.text.trim(), 'done'); }
     } catch (err) {
       if (raf) { cancelAnimationFrame(raf); raf = 0; }
       // The server says what is missing ("Look up needs a connected Claude or ChatGPT subscription…"); a plain network
@@ -171,7 +183,7 @@
     const text = String(o?.text || '').trim(); if (!text) return false;
     abort(); // a newer lookup supersedes the last one
     range = o.range || null; box = null; if (range) { try { range = range.cloneRange(); } catch (e) { range = null; } }
-    term = text; model = '';
+    term = text; model = ''; source = null;
     const n = fit(normalise(text, o.before || '', o.after || '')); cut = n.cut;
     req = { text: n.text, before: n.before, after: n.after, ...(o.frame ? { frame: String(o.frame).slice(0, 80) } : {}), ...(o.agent ? { agent: o.agent } : {}), ...(o.session ? { session: o.session } : {}) };
     if (!n.text) { req = null; paint('Select a word or short phrase to explain.', 'error'); return true; }
@@ -212,5 +224,5 @@
 
   window.WosLookup = { open, close, back, retry, explain, contextOf, normalise, MODEL, clearCache: () => cache.clear(), holds: n => inside(n),
     get isOpen() { return status !== 'closed' && !!el && !el.hidden; },
-    get state() { return { open: status !== 'closed' && !!el && !el.hidden, status, term, text: shown, model, cut, request: req ? { ...req } : null, selectable: !!el && getComputedStyle(el).userSelect !== 'none' }; } };
+    get state() { return { open: status !== 'closed' && !!el && !el.hidden, status, term, text: shown, model, source: source ? { ...source } : null, cut, request: req ? { ...req } : null, selectable: !!el && getComputedStyle(el).userSelect !== 'none' }; } };
 })();

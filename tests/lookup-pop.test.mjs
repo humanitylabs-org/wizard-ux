@@ -256,3 +256,33 @@ test('term normalisation hands trimmed punctuation back to the context and bound
   const big = L.normalise('term', 'a'.repeat(2000), 'b'.repeat(2000));
   assert.equal(big.before.length, 800); assert.equal(big.after.length, 800);
 });
+
+// wizard-agent-service issue 988 (switch wizard/lookup-research): an answer that used a web search carries one source,
+// shown as a link to its host in the small line; anything but an http(s) URL shows no link; the cache follows the switch.
+test('an answer with a source shows one link to it; a bad source shows none; the switch flip is not served from cache', async () => {
+  const g = wisdom();
+  const p = popDom({ fetch: g.fetch }); p.ctx.URL = URL;
+  const pop = () => p.doc.querySelector('.wos-lookup');
+  p.L.open({ text: 'ex-Sierra', before: "she's " });
+  g.calls.at(-1).answer([{ type: 'done', model: 'claude-haiku-4-5', provider: 'claude', text: 'She used to work at Sierra, the conversational AI company.', source: { url: 'https://sierra.ai/', title: 'Sierra', host: 'sierra.ai' } }]); await settleAll();
+  const a = pop().querySelector('a.lk-src');
+  assert.ok(a, 'the source link is shown');
+  assert.equal(a.getAttribute('href'), 'https://sierra.ai/');
+  assert.equal(a.textContent, 'sierra.ai');
+  assert.equal(a.getAttribute('rel'), 'noopener noreferrer');
+  assert.equal(a.getAttribute('target'), '_blank');
+  assert.deepEqual({ ...p.L.state.source }, { url: 'https://sierra.ai/', host: 'sierra.ai', title: 'Sierra' });
+  for (const source of [{ url: 'javascript:alert(1)', host: 'x' }, { url: 'not a url' }, null]) {
+    p.L.open({ text: 'Quillmark' });
+    g.calls.at(-1).answer([{ type: 'done', model: 'claude-haiku-4-5', text: 'A synthetic vendor named earlier in the thread.', ...(source ? { source } : {}) }]); await settleAll();
+    assert.equal(pop().querySelector('a.lk-src'), null, JSON.stringify(source));
+    assert.equal(p.L.state.source, null);
+  }
+  // the same words again come from the cache; after the owner turns the switch on they are asked again
+  const before = g.calls.length;
+  p.L.open({ text: 'Quillmark' }); await settleAll();
+  assert.equal(g.calls.length, before, 'cached');
+  p.doc.documentElement.dataset.tweaks = 'wizard/lookup-research';
+  p.L.open({ text: 'Quillmark' }); await settleAll();
+  assert.equal(g.calls.length, before + 1, 'asked again with the switch on');
+});
