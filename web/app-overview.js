@@ -234,6 +234,7 @@ window.WizCore.appParts.overview = function ({ $, announce, APP, applyLayout, ap
     window.WizBackgroundAudio?.closeApp(w?.appId)?.catch(() => toast('♫', 'Audio could not stop. Pause it from the media controls.'));
   }
   function closeWin(id, quiet, preservePlayback = false) {
+    globalThis.WosSkinHost?.closed?.('window');
     if (appVars.W[id]?.app === 'pages' && !window.WosPages.canClose(winEl(id)?.querySelector('.pg-host'))) return;
     const i = deskOf(id); if (i < 0) return;
     const w = appVars.W[id], d = appVars.desks[i], name = winTitle(w);

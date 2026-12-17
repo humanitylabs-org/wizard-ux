@@ -30,6 +30,7 @@ export function closingPart({ aadVars, anim, api, cX, doneLoading, DRAFT, FEED, 
   // the chat column goes: Home (a new chat); the app panel (if any) stays
   function closeChat() {
     if (!aadVars.docked) return false;
+    globalThis.WosSkinHost?.closed?.('thread'); // a Look that opened this chat comes back (core/looks.js, wizard-ux issue 3095)
     // Closing never changes the owner's view (wizard-ux issues 1330, 1325; James: "going back shouldn't change the
     // user's selected view"): a post's thread back to its feed, the feed closed and a plain chat closed all leave 50/50,
     // centred or full as they were; the new chat takes the chat slot.

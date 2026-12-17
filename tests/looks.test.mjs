@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { createDocument } from './fixtures/mini-dom.mjs';
 import { render, OUT } from '../tools/build-looks-doc.mjs';
+import { recorder, runRecording } from './fixtures/source-slice.mjs';
 
 const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const LOOKS = read('web/core/looks.js');
@@ -247,34 +248,54 @@ test("a Look's theme: three colours or none, and the shell wears them only while
   assert.equal(p.document.getElementById('wos-look-theme'), null, 'Classic wears the skin again');
 });
 
-// A fake shell adapter (WosSkinHost.looksShell): what is in front (route), whether Settings is open, and what the Look
-// asked it to open.
+// A fake shell adapter (WosSkinHost.looksShell): what is in front (route), whether Settings is open, what the Look
+// asked it to open, and the shell's close report (onClosed; WosSkinHost.closed in the real shells).
 function fakeShell() {
-  const sh = { calls: [], front: { view: 'desk', thread: null, app: null }, open: false,
+  const sh = { calls: [], front: { view: 'desk', thread: null, app: null }, open: false, closers: new Set(),
     route: () => ({ ...sh.front }), settingsOpen: () => sh.open, closeSettings() { sh.calls.push('closeSettings'); sh.open = false; },
     settings(page) { sh.calls.push('settings:' + page); sh.open = true; }, apps: () => [{ id: 'notes', name: 'Notes' }], voice: () => 'idle',
     openThread(id) { sh.calls.push('thread:' + id); sh.front = { view: 'thread', thread: id, app: null }; },
     openApp(id) { sh.calls.push('app:' + id); sh.front = { view: 'desk', thread: null, app: id }; return true; },
-    newChat: () => true, draft: () => true, talk() {} };
+    newChat() { sh.front = { view: 'thread', thread: '__new__', app: null }; return true; }, draft: () => true, talk() {}, armBack() { sh.calls.push('armBack'); },
+    onClosed: fn => { sh.closers.add(fn); return () => sh.closers.delete(fn); } };
   return sh;
 }
+// The shell reports a close (Back, Esc, ×, Settings closed), then the Look's check after the repaint runs.
+const closed = (p, sh, how = 'back') => { for (const fn of [...sh.closers]) fn(how); p.runTimers(1000); };
 
 test('a sheep tap opens exactly that thread with the Look aside; closing the thread brings the Look back', async () => {
   const sh = fakeShell();
   const p = shellPage({ stored: { id: 'pasture', at: 1, options: {} }, shell: sh });
   await p.settle(); p.attach();
   assert.equal((await p.send('chats.open', { id: 's1' })).ok, true);
-  assert.deepEqual(sh.calls, ['thread:s1']);
+  assert.deepEqual(sh.calls, ['armBack', 'thread:s1']);
   const root = p.document.querySelector('.wos-look');
   assert.equal(root.dataset.away, 'true', 'the Look steps aside for the thread');
   assert.equal(p.document.querySelector('.wos-look-cog').hidden, true, 'the shell\'s own screen is in front');
   p.beat(4);
+  closed(p, sh, 'window'); // a close that left the thread in front (an overlay over it)
   assert.equal(root.dataset.away, 'true', 'it stays aside while the thread is open');
   sh.front = { view: 'list', thread: null, app: null }; // Back / Esc / ×
-  p.beat(2);
+  p.beat(10);
+  assert.equal(root.dataset.away, 'true', 'nothing polls: only a close report brings it back');
+  closed(p, sh);
   assert.equal(root.dataset.away, undefined, 'the Look is back');
   assert.equal(p.document.querySelector('.wos-look-cog').hidden, false);
   assert.ok(p.frame(), 'still the same Look');
+});
+
+test('the AI apps desktop: Esc from a tapped chat rests on an empty new chat, and the Look is back', async () => {
+  const sh = fakeShell(); sh.front = { view: 'thread', thread: '__new__', app: null }; // its resting view
+  const p = shellPage({ stored: { id: 'pasture', at: 1, options: {} }, shell: sh });
+  await p.settle(); p.attach();
+  const root = p.document.querySelector('.wos-look');
+  const composer = p.document.createElement('textarea'); p.document.body.append(composer);
+  Object.defineProperty(p.document, 'activeElement', { value: composer, configurable: true }); // the empty composer has the keyboard
+  await p.send('chats.open', { id: 's2' });
+  assert.equal(root.dataset.away, 'true');
+  sh.front = { view: 'thread', thread: '__new__', app: null }; // Esc / browser Back / the chat's ×
+  closed(p, sh);
+  assert.equal(root.dataset.away, undefined, 'never bare Classic: the Look is back');
 });
 
 test('a new chat someone is writing in keeps the Look aside: from a thread (Alt+N) and from Settings (Ask my Wizard)', async () => {
@@ -284,19 +305,19 @@ test('a new chat someone is writing in keeps the Look aside: from a thread (Alt+
   const root = p.document.querySelector('.wos-look');
   const composer = p.document.createElement('textarea'); p.document.body.append(composer);
   const focus = el => Object.defineProperty(p.document, 'activeElement', { value: el, configurable: true });
-  await p.send('chats.open', { id: 's1' }); p.beat(2);
-  sh.front = { view: 'thread', thread: '__new__', app: null }; focus(composer); // New chat, typing
-  p.beat(4);
-  assert.equal(root.dataset.away, 'true', 'the composer stays in front');
-  focus(null); p.beat(2);
-  assert.equal(root.dataset.away, undefined, 'an empty composer nobody uses is the resting view: the Look is back');
+  await p.send('chats.open', { id: 's1' });
+  sh.front = { view: 'thread', thread: '__new__', app: null }; composer.value = 'Hello'; focus(composer); // New chat, typing
+  closed(p, sh, 'window');
+  assert.equal(root.dataset.away, 'true', 'the composer he writes in stays in front');
+  composer.value = ''; closed(p, sh);
+  assert.equal(root.dataset.away, undefined, 'an empty composer is the resting view: the Look is back');
   // The cog's Settings, then an action in it that closes Settings and opens a draft.
+  focus(null);
   p.document.querySelector('.wos-look-cog').dispatchEvent({ type: 'click' });
-  p.beat(2);
-  sh.open = false; sh.front = { view: 'thread', thread: '__new__', app: null }; focus(composer);
-  p.beat(4);
+  sh.open = false; sh.front = { view: 'thread', thread: '__new__', app: null }; composer.value = 'Is my data private?'; focus(composer);
+  closed(p, sh, 'settings');
   assert.equal(root.dataset.away, 'true', 'the draft Settings opened stays in front');
-  focus(null); sh.front = { view: 'list', thread: null, app: null }; p.beat(2);
+  focus(null); sh.front = { view: 'list', thread: null, app: null }; closed(p, sh, 'thread');
   assert.equal(root.dataset.away, undefined);
 });
 
@@ -306,11 +327,10 @@ test('an app opened from a Look stays in front until it is closed, then the Look
   await p.settle(); p.attach();
   assert.equal((await p.send('apps.open', { id: 'notes' })).ok, true);
   const root = p.document.querySelector('.wos-look');
-  // What is in front is taken once the app has had 700 ms to open: let that time pass, then it stays aside.
-  const realNow = Date.now; p.ctx.Date = { now: () => realNow() + 1000 }; p.beat(4); p.ctx.Date = Date;
+  closed(p, sh, 'back'); // a step inside the app
   assert.equal(root.dataset.away, 'true');
   sh.front = { view: 'desk', thread: null, app: null }; // the app's window closed
-  p.beat(2);
+  closed(p, sh, 'window');
   assert.equal(root.dataset.away, undefined);
 });
 
@@ -320,11 +340,11 @@ test('the cog opens Settings with the Look aside; closing Settings brings it bac
   await p.settle();
   const root = p.document.querySelector('.wos-look'), cog = p.document.querySelector('.wos-look-cog');
   cog.dispatchEvent({ type: 'click' });
-  assert.deepEqual(sh.calls, ['settings:appearance']);
+  assert.deepEqual(sh.calls, ['armBack', 'settings:appearance']);
   assert.equal(root.dataset.away, 'true');
-  p.beat(3);
+  closed(p, sh, 'back'); // Back from a Settings page to its list
   assert.equal(root.dataset.away, 'true', 'aside while Settings is open');
-  sh.open = false; p.beat(2);
+  sh.open = false; closed(p, sh, 'settings');
   assert.equal(root.dataset.away, undefined, 'back once Settings is closed');
   // Settings › Look: picking Office closes Settings once it is on screen.
   sh.open = true;
@@ -334,6 +354,26 @@ test('the cog opens Settings with the Look aside; closing Settings brings it bac
   assert.equal(p.L.state.active, 'office');
   assert.ok(sh.calls.includes('closeSettings'), 'Settings closed after the pick');
   assert.equal(sh.open, false);
+});
+
+test("the shell's close report (WosSkinHost.closed) reaches looksShell.onClosed after the repaint, until released", () => {
+  const timers = [];
+  // The real host part, run in node:vm; every name the test does not hand over is a recorder.
+  const ctx = { setTimeout: f => timers.push(f), window: { WizCore: {}, addEventListener() {}, removeEventListener() {}, dispatchEvent() {} } };
+  runRecording(read('web/core/skin-host-host.js'), ctx);
+  const given = { skinHostVars: { shell: { route: () => ({}) } }, isDoc: false, layers: () => [] };
+  ctx.window.WizCore.skinHostParts.host(new Proxy(given, { get: (t, k) => (k in t ? t[k] : recorder(String(k), ctx.calls)), has: () => true }));
+  const host = ctx.window.WosSkinHost, heard = [];
+  timers.length = 0; // the host's own boot timers
+  host.closed('back');
+  assert.equal(timers.length, 0, 'nobody listening: nothing scheduled');
+  const off = host.looksShell.onClosed(how => heard.push(how));
+  host.closed('window'); host.voice('idle');
+  assert.deepEqual(heard, [], 'listeners run after the shell has repainted, not inside its close');
+  for (const f of timers.splice(0)) f();
+  assert.deepEqual(heard, ['window', 'voice']);
+  off(); host.closed('settings'); for (const f of timers.splice(0)) f();
+  assert.deepEqual(heard, ['window', 'voice'], 'released');
 });
 
 test('docs/LOOKS.md (and the served copy) are generated from the op table', () => {

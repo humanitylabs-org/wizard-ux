@@ -13,6 +13,8 @@
 //       closing Settings brings the Look back; the Look stays after a reload; picking Classic in Settings › Look ends it.
 //       The owner's Garden waits for Turn on and then runs; a Look that never says ready falls back to Classic with a
 //       notice after 5 s; ?look=classic loads Classic. Every built-in Look draws and keeps the cog at every size.
+//       From a fresh load with the Look on, each way of closing a tapped chat (phone Back, Android Back, browser Back,
+//       the chat's ‹; desktop Esc, browser Back, the chat's ×) brings the Look back, three times each (QA_WAYS picks).
 // QA_WEB=<dir>/web serves another build, QA_OUT=<dir> keeps screenshots, QA_CASES=phone,desktop,narrow picks windows,
 // QA_ORIGIN=http://127.0.0.1:<port> takes the shell's own files (and their headers) from a running wizard-ux image.
 const assert = require('node:assert/strict');
@@ -269,6 +271,46 @@ async function closeFront(page) {
         r.browserBack = { url: s.page.url() === at, look: await s.page.evaluate(() => document.querySelector('.wos-look')?.dataset.away !== 'true').catch(() => false) };
         assert.deepEqual(r.browserBack, { url: true, look: true }, `${name}: browser Back from a chat a Look opened returns to the Look`);
         await s.context.close();
+      }
+      // ---- fresh load with the Look on: every way a person closes a chat it opened brings the Look back, every time
+      // (phone: Back, Android Back, browser Back, the chat's ‹; desktop and AI apps: Esc, browser Back, the chat's ×) ----
+      {
+        const s = await shell(browser, name, { on: true, look: 'pasture' });
+        const fr = s.page.frameLocator('.wos-look-frame');
+        await fr.locator('.sheep').first().waitFor({ timeout: 8000 }); await nap(1200);
+        // The synthetic box has no AI signed in, so the first-run Welcome comes back once live data loads (hidden here):
+        // close it, or it takes the first Back/Esc as Classic's would.
+        await s.page.evaluate(() => { if (window.WosWelcome?.active) window.WosWelcome.close(); });
+        assert.equal(await s.page.evaluate(() => !!window.WosWelcome?.active), false, `${name}: no Welcome left to take a Back`);
+        const ways = VARIANTS[name].phone ? ['back', 'native', 'browser', 'x'] : ['escape', 'browser', 'x'];
+        const ids = ['qa-r1', 'qa-r2', 'qa-r3'];
+        r.closeWays = {};
+        for (const way of (process.env.QA_WAYS ? process.env.QA_WAYS.split(',') : ways)) {
+          const got = [];
+          for (const id of ids) {
+            await fr.locator(`.sheep[data-id="${id}"]`).dispatchEvent('click');
+            const open = await s.page.waitForFunction(i => window.WosSkinHost.looksShell.route().thread === i && document.querySelector('.wos-look')?.dataset.away === 'true', id, { timeout: 5000 }).then(() => true, () => false);
+            await nap(500);
+            const act = await s.page.evaluate(() => { const a = document.activeElement; return a ? a.tagName + '.' + String(a.className || '').slice(0, 40) : ''; });
+            if (way === 'back') await s.page.evaluate(() => window.__wos.onBack());
+            else if (way === 'native') await s.page.evaluate(() => window.__wosNativeBack());
+            else if (way === 'escape') await s.page.keyboard.press('Escape');
+            else if (way === 'browser') await s.page.goBack().catch(() => null);
+            else {
+              const x = s.page.locator('button[aria-label="Close the chat (Esc)"]:visible, .ch-back:visible, button[aria-label^="Back"]:visible, button[aria-label^="Close"]:visible').first();
+              await x.click();
+            }
+            const back = await s.page.waitForFunction(() => document.querySelector('.wos-look') && document.querySelector('.wos-look').dataset.away !== 'true', null, { timeout: 2500 }).then(() => true, () => false);
+            const inWizard = /looks\.test/.test(s.page.url());
+            const wlog = await s.page.evaluate(() => (window.__wuxLog || window.__backLog || []).slice(-2).join(' ')).catch(() => '');
+            got.push(open && back && inWizard ? 'ok' : `fail(act=${act},log=${wlog},open=${open},back=${back},wizard=${inWizard},${JSON.stringify((await front(s.page).catch(() => ({}))).route || {})})`);
+            if (!inWizard) break;
+            if (!back) { await shot(s.page, `looks-${name}-fail-${way}.png`); await s.page.evaluate(() => { const sh = window.WosSkinHost.looksShell; if (document.querySelector('.wos-look')?.dataset.away === 'true') window.__wux?.closeCurrent?.(); }); await nap(1500); }
+          }
+          r.closeWays[way] = got;
+        }
+        assert.ok(Object.values(r.closeWays).every(g => g.every(x => x === 'ok')), `${name}: every close way returns to the Look ${JSON.stringify(r.closeWays)}`);
+        r.closeWaysErrors = s.log.errors; await s.context.close();
       }
       // ---- every built-in Look draws at this size, keeps the cog, and opens what it is asked to ----
       for (const id of ['pasture', 'office']) {

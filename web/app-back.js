@@ -98,6 +98,7 @@ window.WizCore.appParts.back = function ({ $, $$, agentWin, appVars, CHATS, clos
     const did = backStep();
     window.__backLog = (window.__backLog || []).concat(did || 'root').slice(-30);
     if (!did) toast('⌂', "You're home", 1200);
+    globalThis.WosSkinHost?.closed?.('back');
     return did || 'root';
   }
   function makeWatcher(win, rearm) {

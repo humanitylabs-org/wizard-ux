@@ -282,6 +282,7 @@ window.WizCore.desktopParts.tiling = function ({ $, $$, barHtml, C, canLeave, CH
   // Closing: the content panel in front (Esc, ✕, a finished thread: the chat first, then the app), or the window asked
   // for. The docked list never closes.
   function panelClose({ paint = true, id = '', quit = false } = {}) {
+    globalThis.WosSkinHost?.closed?.('window');
     const f = panelWin(), front = f && panelSlot(f.id) ? f : panelChat() || panelAppW();
     const w = id ? (panelSlot(id) ? desktopVars.W[id] : null) : front;
     if (!w) { if (!panelChat()) desktopVars.panel = null; if (!panelAppW()) desktopVars.panelApp = null; return false; }

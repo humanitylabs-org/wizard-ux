@@ -28,7 +28,7 @@
   'use strict';
   const API = 'wizard.look/1', SWITCH = 'wizard/looks', CLASSIC = 'classic';
   const STORE = 'wos.look.v1', CONSENT = 'wos.look.consent.v1', OWN_URL = '/wizard/v1/looks';
-  const READY_MS = 5000, ERRORS = 3, ERROR_WINDOW = 60000, LONG_PRESS = 650, WATCH_MS = 350, SHOW_GRACE = 3000;
+  const READY_MS = 5000, ERRORS = 3, ERROR_WINDOW = 60000, LONG_PRESS = 650, CLOSE_SETTLE_MS = 120;
   const COLOR = /^(#[0-9a-fA-F]{3,8}|rgba?\([0-9., %]{5,40}\))$/;
   const LOOK_ID = /^[a-z0-9][a-z0-9-]{0,47}$/, OPT_ID = /^[a-z0-9][a-z0-9-]{0,31}$/;
   const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -105,8 +105,9 @@
     return rows.sort((a, b) => b.time - a.time).slice(0, 200);
   }
 
-  /* One op, answered for one Look. ctx: { look, options, shell, live, theme, away(kind, id), back(), exit(), watch() }.
-   * away(kind, id): the Look steps aside for what the shell opens, and comes back when that is closed. */
+  /* One op, answered for one Look. ctx: { look, options, shell, live, theme, away(kind, id), opened(), back(), exit(), watch() }.
+   * away(kind, id): the Look steps aside for what the shell opens; opened(): it is open now; the Look comes back when the
+   * shell reports it closed. */
   async function handle(op, args, ctx) {
     const def = OPS.find(o => o.op === op);
     if (!def) return { ok: false, error: 'unknown-op' };
@@ -139,7 +140,7 @@
       else if (op === 'compose.open') { const text = isObj(args) && typeof args.text === 'string' ? args.text.slice(0, 2000) : ''; done = text ? !!sh.draft(ctx.look, text) : !!sh.newChat(); }
       else if (op === 'voice.start') { sh.talk(); done = true; }
     } catch (_) { done = false; }
-    if (!done) ctx.back?.();
+    if (!done) ctx.back?.(); else ctx.opened?.();
     return done ? { ok: true, result: true } : { ok: false, error: 'failed' };
   }
   /* An app's picture as an image URL a Look's <img> may load: its logo or own icon file on this Wizard, else its sigil's
@@ -259,31 +260,43 @@
     state.skipped = 'failed';
     notice(`${look.name} ${why}, so Wizard is showing Classic for now.`);
   }
-  /* ---- stepping aside: what the shell opened from the Look, and the way back once it is closed ---- */
-  // Someone is writing in the shell (a new chat's composer has the focus and he did not just close something with Esc,
-  // Back or ×, after which the AI apps desktop rests on an empty composer): never cover that with the Look.
-  let closedAt = 0;
-  if (isDoc) {
-    addEventListener('keydown', e => { if (e.key === 'Escape') closedAt = Date.now(); }, true);
-    addEventListener('pointerdown', e => { if (e.target?.closest?.('[aria-label^="Close"], [aria-label^="Back"], .ch-back')) closedAt = Date.now(); }, true);
-  }
-  const writing = () => { try { const el = document.activeElement; return Date.now() - closedAt > 1500 && !!el && !el.closest('.wos-look') && !!el.matches?.('textarea, input:not([type]), input[type="text"], [contenteditable="true"]'); } catch (_) { return false; } };
-  // A chat is in front: a thread, or a new chat's composer someone is using (an empty one is the AI apps' resting view).
-  const threadUp = r => r.view === 'thread' && !!r.thread && (r.thread !== '__new__' || writing());
+  /* ---- stepping aside: what the shell opened from the Look, and the way back once it is closed ----
+   * No guessing from the outside: every way the shell closes something (phone Back, Android Back, browser Back, Esc,
+   * a window's ×, Settings closing, a chat's ‹; WosSkinHost.closed) tells the Look, and only then the Look asks whether
+   * what it opened is still in front. Nothing polls while the Look is aside. */
   const appOf = x => x?.app || x?.panelApp || null;
-  const shown = sh => {
-    const w = cur?.aside; if (!w || !sh) return false;
-    let r = {}; try { r = sh.route?.() || {}; } catch (_) {}
-    let st = false; try { st = !!sh.settingsOpen?.(); } catch (_) {}
-    // Settings, or where an action in it went (a chat or an app it opened, e.g. Privacy's Ask my Wizard).
-    if (w.kind === 'settings') return st || (threadUp(r) && (r.thread !== w.before?.thread || writing())) || (!!appOf(r) && appOf(r) !== 'settings' && appOf(r) !== appOf(w.before));
-    if (st) return true; // Settings opened on top of what the Look opened: still away
-    if (w.kind === 'thread' || w.kind === 'compose') return threadUp(r);
-    // An app: what was in front once it opened (an app that is a chats window has no app id: then until it closes).
-    if (w.kind === 'app') { const S = w.snap; return !S || (appOf(S) ? appOf(r) === appOf(S) : r.view !== 'desk'); }
-    let v = ''; try { v = String(sh.voice?.() || ''); } catch (_) {}
-    return (!!v && v !== 'idle') || threadUp(r) || !!appOf(r);
+  const realThread = r => !!r.thread && r.thread !== '__new__';
+  // A new chat with words in it (a draft the Look or Settings opened, or one he is writing): still something open.
+  const draftUp = r => {
+    if (r.thread !== '__new__' || !isDoc) return false;
+    try { const el = document.activeElement; return !!el && !el.closest?.('.wos-look') && !!el.matches?.('textarea, input:not([type]), input[type="text"], [contenteditable="true"]') && String(el.value ?? el.textContent ?? '').trim() !== ''; } catch (_) { return false; }
   };
+  // Is what the Look opened (w) still in front? The AI apps desktop rests on an empty new-chat composer and the phone on
+  // its list or Home: neither is something the Look opened.
+  function inFront(w, sh) {
+    let r = {}; try { r = sh?.route?.() || {}; } catch (_) {}
+    let st = false; try { st = !!sh?.settingsOpen?.(); } catch (_) {}
+    const before = w.before || {};
+    // Settings, or where an action in it went (a chat, an app or a draft it opened, e.g. Privacy's Ask my Wizard).
+    if (w.kind === 'settings') return st || (realThread(r) && r.thread !== before.thread) || draftUp(r) || (r.thread === '__new__' && before.thread !== '__new__') || (!!appOf(r) && appOf(r) !== 'settings' && appOf(r) !== appOf(before));
+    if (st) return true; // Settings opened on top of what the Look opened: still away
+    // The tapped chat, or another one he went on to from it; not the chat that was already open behind the Look.
+    if (w.kind === 'thread') return (!!w.id && r.thread === w.id) || (realThread(r) && r.thread !== before.thread) || draftUp(r);
+    if (w.kind === 'compose') return (realThread(r) && r.thread !== before.thread) || draftUp(r);
+    // An app: the app that was in front once it opened (an app that is a chats window has no app id: its thread).
+    if (w.kind === 'app') { const S = w.snap || {}; return appOf(S) ? appOf(r) === appOf(S) : (realThread(r) || r.view === 'list'); }
+    let v = ''; try { v = String(sh?.voice?.() || ''); } catch (_) {}
+    return (!!v && v !== 'idle') || realThread(r) || draftUp(r);
+  }
+  // The shell closed something: after its repaint, the Look comes back when what it opened is gone.
+  function onShellClosed() {
+    const mine = cur, w = mine?.aside; if (!w) return;
+    clearTimeout(w.t);
+    w.t = setTimeout(() => {
+      if (cur !== mine || mine.aside !== w) return;
+      if (!inFront(w, shellAdapter())) back();
+    }, CLOSE_SETTLE_MS);
+  }
   function away(kind = 'voice', id = '') {
     if (!cur) return;
     cur.away = true; cur.root.dataset.away = 'true'; if (isDoc) document.documentElement.dataset.lookAway = 'true';
@@ -292,23 +305,22 @@
     try { shellAdapter()?.armBack?.(); } catch (_) {}
     // Keys go to the shell now (Esc closes what opened), not to the hidden Look frame the tap came from.
     try { if (document.activeElement === cur.frame) cur.frame.blur(); } catch (_) {}
-    clearInterval(cur.aside?.t);
-    let before = {}; try { before = shellAdapter()?.route?.() || {}; } catch (_) {}
-    const mine = cur, w = { kind, id, seen: false, misses: 0, at: Date.now(), t: 0, snap: null, before };
+    clearTimeout(cur.aside?.t);
+    const sh = shellAdapter();
+    let before = {}; try { before = sh?.route?.() || {}; } catch (_) {}
+    const w = { kind, id, before, snap: null, t: 0 };
     cur.aside = w;
-    w.t = setInterval(() => {
-      if (cur !== mine || mine.aside !== w) return clearInterval(w.t);
-      const sh = shellAdapter();
-      if (!w.snap && Date.now() - w.at >= 700) { try { w.snap = sh?.route?.() || {}; } catch (_) { w.snap = {}; } }
-      if (shown(sh)) { w.seen = true; w.misses = 0; return; }
-      if (!w.seen && Date.now() - w.at < SHOW_GRACE) return;
-      if (++w.misses >= 2) back();
-    }, WATCH_MS);
+    if (!cur.offClosed) { try { cur.offClosed = sh?.onClosed?.(onShellClosed) || null; } catch (_) { cur.offClosed = null; } }
     paintCog();
+  }
+  // The shell has opened what the Look asked for: what is in front now is what closing must take away.
+  function opened() {
+    const w = cur?.aside; if (!w) return;
+    try { w.snap = shellAdapter()?.route?.() || {}; } catch (_) { w.snap = {}; }
   }
   function back() {
     if (!cur) return;
-    clearInterval(cur.aside?.t); cur.aside = null;
+    clearTimeout(cur.aside?.t); cur.aside = null;
     cur.away = false; delete cur.root.dataset.away; if (isDoc) delete document.documentElement.dataset.lookAway;
     // Nothing the shell opened stays in front of (or behind) the Look: Settings left open closes.
     try { const sh = shellAdapter(); if (sh?.settingsOpen?.()) sh.closeSettings?.(); } catch (_) {}
@@ -400,7 +412,7 @@
     cog.addEventListener('click', () => { if (!long) openSettings(); });
     cog.addEventListener('contextmenu', e => e.preventDefault());
     root.append(frame, cog);
-    cur = { look, root, frame, ready: false, errors: [], loads: 0, away: false, aside: null, timer: 0 };
+    cur = { look, root, frame, ready: false, errors: [], loads: 0, away: false, aside: null, timer: 0, offClosed: null };
     const mine = cur;
     frame.addEventListener('load', () => { if (++mine.loads > 1 && cur === mine) fail(look, 'tried to leave its page'); });
     mine.timer = setTimeout(() => { if (cur === mine && !mine.ready) fail(look, 'did not start'); }, READY_MS);
@@ -415,7 +427,7 @@
   }
   function unmount() {
     if (!cur) return;
-    clearTimeout(cur.timer); clearInterval(cur.cogTick); clearInterval(cur.aside?.t); cur.root.remove(); cur = null; watching = false; lastRows = '';
+    clearTimeout(cur.timer); clearInterval(cur.cogTick); clearTimeout(cur.aside?.t); try { cur.offClosed?.(); } catch (_) {} cur.root.remove(); cur = null; watching = false; lastRows = '';
     if (liveOff) { try { liveOff(); } catch (_) {} liveOff = null; }
     if (isDoc) { delete document.documentElement.dataset.look; delete document.documentElement.dataset.lookAway; }
     paintTheme(null);
@@ -438,7 +450,7 @@
       const now = Date.now(); c.errors = c.errors.filter(t => now - t < ERROR_WINDOW); c.errors.push(now);
       if (c.errors.length >= ERRORS) return fail(c.look, 'kept failing');
     }
-    const r = await handle(m.op, m.args, { look: c.look, shellType: shellType(), options: () => optionsOf(c.look, state.chosen.options), shell: shellAdapter, live: () => window.WizLive, theme, away, back, exit: () => choose(CLASSIC), watch });
+    const r = await handle(m.op, m.args, { look: c.look, shellType: shellType(), options: () => optionsOf(c.look, state.chosen.options), shell: shellAdapter, live: () => window.WizLive, theme, away, opened, back, exit: () => choose(CLASSIC), watch });
     if (cur === c && msgId !== null) post({ id: msgId, ...r });
   });
 

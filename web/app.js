@@ -493,7 +493,7 @@
   cardsLate({ openSheet });
   function closeSheets(quiet) {
     if (!sheet && quiet) return;
-    const was = sheet; sheet = null; if (was) tourEv('sheet-closed', { which: was }); device.classList.remove('sheet-open'); delete device.dataset.sheet;
+    const was = sheet; sheet = null; if (was) { tourEv('sheet-closed', { which: was }); globalThis.WosSkinHost?.closed?.(was === 'settings' ? 'settings' : 'sheet'); } device.classList.remove('sheet-open'); delete device.dataset.sheet;
     launcher.classList.remove('open'); inboxEl.classList.remove('open'); if (!stDesk) settingsEl.classList.remove('open');
     [launcher, inboxEl, settingsEl].forEach(el => { if (el === settingsEl && stDesk) return; el.style.transform = ''; el.style.opacity = ''; });
     if (was === 'settings') settingsEl.style.transition = '';
