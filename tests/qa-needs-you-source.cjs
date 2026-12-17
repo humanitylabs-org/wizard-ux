@@ -22,7 +22,10 @@ const ASK = 'Accept the GitHub invite to open the repo';
 const ITEMS = [{ id: 'korean-repo-access', title: 'Accept Korean Tutor repo invite', ask: ASK }, { id: 'astra-repo-access', title: 'Accept Thai (Astra) repo invite', ask: ASK }];
 const FRESH = { ask: 'Pick a colour for the desk lamp', items: [{ id: 'lamp-colour', title: 'Desk lamp colour', ask: 'Pick a colour for the desk lamp' }] };
 const AGENTS = [{ id: 'hermes', label: 'Archimedes', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'a', hue: 260 }, model: { provider: 'anthropic', model: 'claude-opus-4' } }];
-const att = sid => sid === 'qa-fresh' ? { state: 'needs_you', ask: FRESH.ask, items: FRESH.items } : { state: 'needs_you', ask: ASK, items: ITEMS };
+// owner-correction: humanitylabs-org/wizard-ux#3093 · 2026-12-17 · "just make the summary panel work how it did before."
+// Issue 3093: a fresh reply card with three open items (a third with its own ask) stacks the rows above the summary.
+const ITEMS3 = [...ITEMS, { id: 'chatgpt-default', title: 'Best ChatGPT model as default', ask: 'Pick the ChatGPT model new chats start with' }];
+const att = sid => sid === 'qa-fresh' ? { state: 'needs_you', ask: FRESH.ask, items: FRESH.items } : { state: 'needs_you', ask: ASK, items: sid === 'qa-freshcard' ? ITEMS3 : ITEMS };
 const shape = (id, title, at) => ({ id, title, runtime: 'direct', status: 'completed', updated_at: iso(at), updatedAt: iso(at), last_assistant_at: iso(at), last_active: at / 1000, message_count: 16, messageCount: 16,
   archived: false, preview: 'Nothing needed from you.', wizard_attention: att(id) });
 const ROWS = [shape('qa-stale', 'Language apps architecture', now - 300e3), shape('qa-card', 'Language apps cards', now - 200e3), shape('qa-fresh', 'Desk lamp', now - 100e3), shape('qa-freshcard', 'Language repos', now - 50e3)];
@@ -117,7 +120,25 @@ const THREADS = (process.env.QA_THREADS || 'qa-stale,qa-card,qa-fresh,qa-freshca
           // A long newest reply that raised it opens as one card: the card names both items.
           const cardTi = await page.evaluate(() => [...document.querySelectorAll('.ch-rcard[data-needs-line] .ch-needs-ti')].filter(n => n.getClientRects().length).map(n => n.textContent.trim()));
           entry.got.cardTi = cardTi;
-          assert.deepEqual(cardTi, ITEMS.map(i => i.title), `${stem}: the card names each item (${JSON.stringify(cardTi)})`);
+          assert.deepEqual(cardTi, ITEMS3.map(i => i.title), `${stem}: the card names each item (${JSON.stringify(cardTi)})`);
+          // Issue 3093: each item row holds its own text, the rows sit above the summary and the summary above Mark done
+          // (no blank gap, no overlap).
+          const box = await page.evaluate(() => {
+            const card = [...document.querySelectorAll('.ch-rcard[data-needs-line]')].find(n => n.getClientRects().length);
+            const r = n => { const b = n.getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom), h: Math.round(b.height) }; };
+            const also = [...card.querySelectorAll('.ch-needs-also')], first = card.querySelector('.ch-rcard-needs > .ch-needs-ti');
+            return { also: also.map(n => ({ ...r(n), text: (l => Math.round(Math.max(...l.map(x => x.bottom)) - Math.min(...l.map(x => x.top))))([...n.querySelectorAll('.ch-needs-ti, .ch-needs-oask')].map(x => x.getBoundingClientRect())), over: n.scrollHeight > n.clientHeight + 1 })),
+              first: r(first), needs: r(card.querySelector('.ch-rcard-needs')), sum: r(card.querySelector('.ch-rcard-sum')), acts: r(card.querySelector('.ch-rcard-acts')), card: r(card) };
+          });
+          entry.got.box = box;
+          assert.equal(box.also.length, 2, `${stem}: two other items on the card`);
+          for (const a of box.also) {
+            assert.ok(!a.over, `${stem}: an item row holds its own text (${JSON.stringify(a)})`);
+            assert.ok(a.h <= a.text + 12, `${stem}: an item row is no taller than its text (${JSON.stringify(a)})`);
+          }
+          assert.ok(box.also[0].top - box.first.bottom <= 12, `${stem}: no blank gap under the first item (${JSON.stringify(box)})`);
+          assert.ok(box.needs.bottom >= box.also.at(-1).bottom && box.sum.top >= box.also.at(-1).bottom, `${stem}: the summary starts below the last item (${JSON.stringify(box)})`);
+          assert.ok(box.acts.top >= box.sum.bottom && box.acts.bottom <= box.card.bottom + 1, `${stem}: Mark done row below the summary, inside the card (${JSON.stringify(box)})`);
           assert.deepEqual(got.from, [], `${stem}: no "earlier reply"`);
         } else if (sid === 'qa-fresh') {
           assert.deepEqual(got.titles, ['Desk lamp colour'], `${stem}: the item's title is on the line`);
