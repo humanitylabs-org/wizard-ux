@@ -357,6 +357,13 @@ async function runCase(browser, name) {
       assert.equal(await page.evaluate(() => [...document.querySelectorAll('[data-cob-check] .cob-ch span')].filter(n => n.getClientRects().length).at(-1)?.textContent), '0 of 3 done');
       assert.equal(await page.locator('.cob-glow').count(), 0, 'no glow while the walk runs');
       await shot('20-walk-mid-import');
+      // hello (the Importer's last screen with everything put off) only asks: nothing ticks, nothing moves
+      await imp().evaluate(() => window.__walk('hello'));
+      await page.waitForFunction(() => [...document.querySelectorAll('iframe')].some(f => { try { return f.contentDocument?.body?.dataset.onb; } catch (e) { return false; } }), null, { timeout: 10000 });
+      await nap(1500); v = await view();
+      assert.equal(v.state.at, 'importer', 'hello does not move on'); assert.equal(v.state.steps?.importer, undefined, 'hello ticks nothing');
+      assert.ok(!v.rows.includes('importer.next'), 'hello taps nothing');
+      assert.match(await imp().evaluate(() => document.body.dataset.onb || ''), /"live":true/, 'hello is answered');
       // the walk's done screen: the step ticks, Done, next step glows; the flow stays on the Importer
       await imp().evaluate(() => window.__walk('walk-done'));
       v = await until(v => v.state?.steps?.importer === 'done' && v.check.includes('importer:done'), 'the walk end ticks the Importer');

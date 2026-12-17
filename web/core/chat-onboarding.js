@@ -498,7 +498,7 @@
     // (an opaque sandbox can only be answered with '*'; the answer is one boolean)
     try { e.source.postMessage({ source: 'wizard-onboarding', step: 'importer', live }, e.origin === 'null' ? '*' : e.origin); } catch (err) {}
     if (d.event === 'walk-done') act({ type: 'walked' });
-    else if (live) act({ tap: ['importer', 'next'] });
+    else if (d.event === 'continue' && live) act({ tap: ['importer', 'next'] });
   });
   addEventListener('wos:phone-paired', () => { if (state && state.steps?.phone !== 'done') act({ type: 'facts', facts: { phone: true } }); });
   addEventListener('focus', () => { if (loaded) read(); });
