@@ -253,6 +253,7 @@
       const had = ta.value.replace(/\s+$/, '');
       ta.setSelectionRange(ta.value.length, ta.value.length);
       if (!C.insertText(wid, (had ? (ta.value.endsWith('\n\n') ? '' : ta.value.endsWith('\n') ? '\n' : '\n\n') : '') + quote)) return false;
+      window.WizComposerInput?.showEnd?.(ta); // the quote's last line and the caret in view, not its top (wizard-ux#3085)
     }
     if (isBlob(payload.file)) { C.addFiles(wid, [payload.file]); ta.focus({ preventScroll: true }); }
     return true;
