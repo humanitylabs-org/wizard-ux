@@ -2067,6 +2067,43 @@ test('issue 3058: the Needs you line names each item and the earlier reply it ca
   }
 });
 
+// wizard-os issue 1688 (Miguel, 17 Dec 2026): eight open items filled the phone above the reply. At most two other items
+// show; the rest fold behind one "+N more open items" tap that the window remembers across repaints. A title the Agent
+// Service cut at 40 characters gives way to the item's own full ask. Main and routed threads alike.
+test('issue 1688: the Needs you line and card fold open items after two rows', () => {
+  for (const [kind, agent] of KINDS_1331) {
+    const items = Array.from({ length: 8 }, (_, i) => ({ id: `item-${i}`, title: `Item ${i} title`, ask: `Do thing ${i}` }));
+    items[3].title = 'Picker: sign in with Claude and add pro…';
+    const s = askRow('b', { attention: { state: 'needs_you', ask: 'Do thing 0', items }, ...(agent ? { owner: agent } : {}) }), f = needsFixture({ sessions: { b: s } });
+    const turns = [{ u: null, a: { id: 9, text: 'Do thing 0, then the rest', ask: 'Do thing 0', state: 'needs_you', at: NOW - 600e3 } }];
+    const c = () => vm.runInContext('ch', f.env)('w');
+    const rows = h => (h.match(/class="ch-needs-also"/g) || []).length;
+    const m = f.mark('b', s, turns), nc = c().needsCard;
+    for (const h of [m.html, nc.what]) {
+      assert.equal(rows(h), 2, kind + ': two other items show');
+      assert.match(h, /<button type="button" class="ch-needs-more" data-needs-more aria-expanded="false">\+5 more open items<\/button>/, kind + ': the rest fold behind one tap');
+      assert.doesNotMatch(h, /Item 3 title|Do thing 3/, kind + ': a folded item is not drawn');
+    }
+    c().needsMore = 'b';
+    const open = f.mark('b', s, turns);
+    assert.equal(rows(open.html), 7, kind + ': opened, every other item shows');
+    assert.match(open.html, /aria-expanded="true">Show fewer</, kind);
+    assert.doesNotMatch(open.html, /add pro…/, kind + ': a cut title gives way to the full ask');
+    assert.match(open.html, /<span class="ch-needs-also"><span class="ch-needs-oask">Do thing 3<\/span><\/span>/, kind);
+    assert.equal(rows(c().needsCard.what), 7, kind + ': the card opens too');
+    c().needsMore = 'other';
+    assert.equal(rows(f.mark('b', s, turns).html), 2, kind + ': another thread\'s open list does not open this one');
+    // Cut titles of two other items that share one ask are all that tells them apart: they stay (Codex on PR 3108).
+    const twins = askRow('b', { attention: { state: 'needs_you', ask: 'Pick the boot logo', items: [{ id: 'logo', title: 'Boot logo', ask: 'Pick the boot logo' },
+      { id: 'ko', title: 'Accept Korean Tutor repo invite for th…', ask: 'Accept the GitHub invite' }, { id: 'th', title: 'Accept Thai (Astra) repo invite for th…', ask: 'Accept the GitHub invite' }] } });
+    const th = needsFixture({ sessions: { b: twins } }).line(twins);
+    assert.match(th, /Accept Korean Tutor repo invite for th…/, kind); assert.match(th, /Accept Thai \(Astra\) repo invite for th…/, kind);
+    // Two other items or fewer: no fold, no button.
+    const three = askRow('b', { attention: { state: 'needs_you', ask: 'Do thing 0', items: items.slice(0, 3) } });
+    assert.doesNotMatch(needsFixture({ sessions: { b: three } }).line(three), /data-needs-more/, kind);
+  }
+});
+
 test('issue 1331: the line sits on the agent\'s newest reply; Mark done there clears it in the thread, feed, Activity and channel line (main and routed)', async () => {
   for (const [kind, agent, cid, sid] of KINDS_1331) {
     const s = askRow(sid, agent ? { owner: agent } : {}), rows = [s, row('a', 3, { messageCount: 2 })];
