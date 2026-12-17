@@ -204,6 +204,8 @@ window.WosChatPower = function chatPower(A) {
     if (b && onScreen(nb) && b.hidden !== hidden) b.hidden = hidden;
     A.paintJump?.(el, nb); // the jump-to-Needs-you pills (wizard-ux issue 1359) follow every scroll and repaint
   }
+  const unreadAtLatest = () => { const d = document.documentElement?.dataset || {};
+    return d.shell === 'desktop' && (d.tweaks || '').split(' ').includes('wizard/unread-at-latest'); };
   function position(w, el, nb, o) {
     const c = ch(w.id), sid = w.thread;
     // The options name the turns of ONE thread (issue 1581): a resume after a link or Back must never place the next
@@ -234,7 +236,12 @@ window.WosChatPower = function chatPower(A) {
       // position in every thread"). It is anchored on the message he was reading, so the new reply below cannot move it
       // (↓ Latest shows it). A place at the bottom keeps the rules below: an unread thread or a newer reply opens at its
       // newest reply, as does a thread with no place from the last hour.
-      const kept = RP.read(sid);
+      // Switch wizard/unread-at-latest (humanitylabs-org/wizard-ux#3115, off by default): on the desktop a chat that was
+      // unread when he opened it from the list opens at its bottom, newest reply in view, over that kept place. The
+      // opening place is chosen again when the newest reply lands after the first paint (posCached below), until he
+      // scrolls. Back into a thread, read chats and the phone keep the rule above.
+      const latest = c.unreadOpen === sid && c.backTo !== sid && unreadAtLatest();
+      const kept = latest ? null : RP.read(sid);
       const reading = !!kept?.anchor && !kept.atBottom;
       const saved = kept && (reading || (c.unreadOpen !== sid && !(kept.atBottom && kept.working) && kept.messageId === c.lid)) ? kept : null;
       // That kept place also wins over the Needs you landing (needsLand asks keptPlace): Archive or Snooze in a linked
@@ -248,7 +255,7 @@ window.WosChatPower = function chatPower(A) {
         const key = reply?.dataset.morphKey;
         const nth = reply ? [...nb.querySelectorAll('[data-morph-key]')].filter(e => e.dataset.morphKey === key).indexOf(reply) : 0;
         place = { sessionId: sid, messageId: c.lid, shown: c.show, scrollTop: 0, savedAt: Date.now(),
-          atBottom: waiting || !reply, working: o.working,
+          atBottom: latest || waiting || !reply, working: o.working,
           anchor: reply ? { key, nth, off: 8 } : null };
         if (saved == null && !place.atBottom) c.atStart = sid;
         RP.save(place);

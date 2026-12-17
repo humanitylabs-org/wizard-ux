@@ -27,7 +27,8 @@
     "wizard/app-files-lock",
     "wizard/app-links",
     "wizard/looks",
-    "wizard/lookup-own-context"
+    "wizard/lookup-own-context",
+    "wizard/unread-at-latest"
   ],
   "defaults": [],
   "promotedDefaults": [],

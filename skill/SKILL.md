@@ -186,6 +186,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Looks**: Whole-window Looks.
 - **Notifications like a Mac**: Mac-style cards.
 - **Phone steps in Devices**: Tailscale, app, pair.
+- **Unread chats open at the latest reply**: Desktop, newest reply.
 - **Voice calls in apps**: Voice calls.
 - **Working chats in Inbox**: At its bottom.
 
