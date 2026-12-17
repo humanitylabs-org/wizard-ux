@@ -22,7 +22,7 @@ test('welcome once, then each step in order; taps never tick a step, the explici
   let r = reduce(st, { tap: ['welcome', 'start'] }, T + 2); st = r.state;
   assert.equal(r.open, 'importer'); assert.equal(st.at, 'importer');
   r = reduce(st, { tap: ['importer', 'next'] }, T + 3); st = r.state;
-  assert.equal(r.open, 'phone'); assert.equal(JSON.stringify(st.steps), '{}', 'Done, next step is not an import');
+  assert.equal(r.open, 'phone'); assert.equal(JSON.stringify(st.steps), '{"importer":"done"}', 'Done, next step on the Importer: the owner is through with it (Miguel, 17 Dec 2026)');
   assert.equal(reduce(st, { tap: ['importer', 'next'] }, T + 4).state, st, 'a stale tap does nothing');
   r = reduce(st, { type: 'facts', facts: { phone: true } }, T + 5); st = r.state;
   assert.equal(st.steps.phone, 'done'); assert.equal(r.open, 'messenger', 'a real pairing ticks and moves on');
@@ -31,7 +31,7 @@ test('welcome once, then each step in order; taps never tick a step, the explici
   r = reduce(st, { tap: ['finish', 'tips'] }, T + 7); st = r.state;
   assert.equal(r.tips, 'start'); assert.equal(st.at, 'done'); assert.equal(st.tips, 'yes');
   assert.deepEqual(keys(st), ['bot:welcome', 'me:welcome.start', 'bot:importer', 'me:importer.next', 'bot:phone', 'bot:phone-ok', 'bot:messenger', 'me:messenger.next', 'bot:finish', 'me:finish.tips', 'bot:tips-yes']);
-  assert.ok(st.nudgeAt, 'importer and messenger still open: one nudge the next day');
+  assert.ok(st.nudgeAt, 'messenger still open: one nudge the next day');
   assert.equal(reduce(st, { type: 'tick' }, T + 8).state, st, 'not before its time');
   st = reduce(st, { type: 'tick' }, T + 21 * 3600e3).state;
   assert.equal(st.nudged, true); assert.equal(prompt(st), 'nudge');
@@ -87,7 +87,14 @@ test('three steps, no Feedback step (Miguel, 16 Dec 2026): feedback goes through
   assert.match(lineText('welcome', { host: 'mac', count: 3 }), /set up in three quick steps/);
   assert.match(lineText('welcome', { host: 'mac' }), /three quick steps/, 'three by default');
   // Finish: where to talk, where the apps live, Sent; then feedback through the agent; then the daily-tips question
-  assert.equal(lineText('finish', {}), 'You\u2019re all set. Three things to know: tap the mic to talk to me; the apps we just set up are pinned on the left; and chats I\u2019m still working on wait in Sent. If you hit a bug or want a feature, just tell me here. Your feedback makes WizardOS better. Ask me anything, or try \u201cRemind me tomorrow at 9 to call Mom.\u201d Want one short tip a day for the next five days?');
+  // (Miguel, 17 Dec 2026: one idea per line, key words bold, the same content and the tips question last)
+  const fin = lineText('finish', {}), finLines = fin.split('\n').filter(Boolean);
+  assert.equal(finLines[0], 'You\u2019re all set. Three things to know:');
+  for (const b of ['**Tap the mic**', '**pinned on the left**', '**Sent**', '**just tell me here**']) assert.ok(fin.includes(b), 'bold: ' + b);
+  assert.match(fin, /If you hit a bug or want a feature, \*\*just tell me here\*\*\. Your feedback makes WizardOS better\./);
+  assert.match(fin, /Ask me anything, or try \u201cRemind me tomorrow at 9 to call Mom\.\u201d/);
+  assert.equal(finLines.at(-1), 'Want one short tip a day for the next five days?');
+  assert.ok(finLines.length >= 7 && finLines.every(l => l.length <= 100), 'short lines: ' + JSON.stringify(finLines));
   assert.equal(lineText('later-feedback', {}), '');
   let st = reduce(reduce(fresh(), { type: 'show' }, T).state, { tap: ['welcome', 'start'] }, T + 1).state;
   st = reduce(st, { tap: ['importer', 'later'] }, T + 2).state;
@@ -163,8 +170,8 @@ test('checklist row taps across two devices on one box (wizard-ux#2973): the box
   A.act({ type: 'goto', step: 'importer' }, T + 10);
   assert.equal(box.st.at, 'importer'); assert.equal(box.st.steps?.importer, undefined, 'the skipped step is open again on the box');
   B.read(); assert.equal(prompt(B.st), 'importer', 'the other device shows the Importer step with its buttons');
-  B.act({ type: 'facts', facts: { importer: true } }, T + 11);
-  assert.equal(box.st.steps.importer, 'done', 'a real import there ticks it');
+  B.act({ type: 'walked' }, T + 11);
+  assert.equal(box.st.steps.importer, 'done', 'the Importer walk ending there ticks it');
   // 2 · a stale device finishes another step while A reopens the skipped one: both survive
   box.st = JSON.parse(JSON.stringify(s)); A = device().read(); B = device().read();
   B.act({ type: 'facts', facts: { phone: true } }, T + 20);   // a phone pairs on B: phone done, on to Messages
@@ -185,3 +192,63 @@ test('checklist row taps across two devices on one box (wizard-ux#2973): the box
   A.act({ type: 'goto', step: 'importer' }, T + 41);
   assert.equal(box.st.steps.importer, 'done'); assert.equal(box.st.at, 'phone', 'the flow stays on the open step the box holds');
 });
+
+
+test('the Importer step ticks when its walk ends or on Done, next step, never on the first import (Miguel, 17 Dec 2026)', () => {
+  let st = reduce(reduce(fresh(), { type: 'show' }, T).state, { tap: ['welcome', 'start'] }, T + 1).state;
+  assert.equal(st.at, 'importer');
+  // Hermes came in, the walk is now on "Claude Code · Step 2 of 3": the step on screen stays open
+  assert.equal(reduce(st, { type: 'facts', facts: { importer: true } }, T + 2).state, st, 'one finished import while the Importer step is on: nothing ticks');
+  // the walk's done screen: the step ticks, the flow stays on it (the owner taps Done, next step, which glows)
+  let r = reduce(st, { type: 'walked' }, T + 3);
+  assert.equal(r.state.steps.importer, 'done'); assert.equal(r.state.at, 'importer'); assert.equal(r.open, ''); assert.equal(prompt(r.state), 'importer');
+  assert.equal(reduce(r.state, { type: 'walked' }, T + 4).state, r.state, 'once');
+  r = reduce(r.state, { tap: ['importer', 'next'] }, T + 5);
+  assert.equal(r.state.at, 'phone'); assert.equal(r.open, 'phone'); assert.equal(r.state.steps.importer, 'done');
+  // Done, next step alone (no walk end seen, e.g. an older Importer): done too
+  r = reduce(st, { tap: ['importer', 'next'] }, T + 6);
+  assert.equal(r.state.steps.importer, 'done');
+  // I don't use another AI stays a skip; Do this later stays open
+  assert.equal(reduce(st, { tap: ['importer', 'skip'] }, T + 7).state.steps.importer, 'skipped');
+  assert.equal(reduce(st, { tap: ['importer', 'later'] }, T + 7).state.steps.importer, undefined);
+  // an import while another step is on (the owner left the Importer for later): real state still ticks it
+  const later = reduce(st, { tap: ['importer', 'later'] }, T + 8).state;
+  assert.equal(reduce(later, { type: 'facts', facts: { importer: true } }, T + 9).state.steps.importer, 'done');
+  // paused at the Importer: the same
+  const paused = { ...JSON.parse(JSON.stringify(st)), paused: true };
+  assert.equal(reduce(paused, { type: 'facts', facts: { importer: true } }, T + 9).state.steps.importer, 'done');
+  // no onboarding log yet: a walk end changes nothing
+  const blank = fresh(); assert.equal(reduce(blank, { type: 'walked' }, T).state, blank);
+});
+
+test('Done, next step glows only once the Importer walk ended, and the Finish line is skimmable markdown', () => {
+  let st = reduce(reduce(fresh(), { type: 'show' }, T).state, { tap: ['welcome', 'start'] }, T + 1).state;
+  // rowHtml is internal: render through threadParts with the state boot() reads (a fetch stub). Its poll loop waits on
+  // timers that never fire here, so node is not held open.
+  const render = async (s) => {
+    const w = {}, ctx = vm.createContext({ window: w, document: { ...doc, visibilityState: 'hidden' }, addEventListener() {}, setTimeout: () => 0, clearTimeout() {}, console, Event: class {}, dispatchEvent() {},
+      fetch: async () => ({ ok: true, status: 200, json: async () => ({ chatOnboarding: s }) }) });
+    w.WosChat = { md: t => t.split(/\n{2,}/).map(p => '<p>' + p.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>') + '</p>').join('') };
+    vm.runInContext(src, ctx);
+    await w.WosChatOnboarding.boot({});
+    return w.WosChatOnboarding.threadParts(s.chat).rest();
+  };
+  return (async () => {
+    let h = await render(st);
+    assert.ok(h.includes('data-cob="importer.next"') && !h.includes('cob-glow'), 'no glow while the walk runs');
+    const walked = reduce(st, { type: 'walked' }, T + 2).state;
+    h = await render(walked);
+    assert.match(h, /<button type="button" data-cob="importer.next" class="cob-glow">Done, next step<\/button>/, 'Done, next step glows');
+    assert.equal((h.match(/cob-glow/g) || []).length, 1, 'only that button');
+    const fin = reduce(walked, { tap: ['importer', 'next'] }, T + 3).state;
+    h = await render(fin);
+    assert.ok(!h.includes('cob-glow'), 'the glow ends once tapped');
+    // Finish: drawn by the chat's markdown renderer, bold key words, line breaks
+    let f = reduce(fin, { tap: ['phone', 'later'] }, T + 4).state; f = reduce(f, { tap: ['messenger', 'later'] }, T + 5).state;
+    h = await render(f);
+    for (const b of ['Tap the mic', 'pinned on the left', 'Sent', 'just tell me here']) assert.ok(h.includes('<strong>' + b + '</strong>'), 'bold ' + b);
+    assert.ok((h.match(/<br>/g) || []).length >= 4, 'one idea per line');
+    assert.ok(!/\*\*/.test(h), 'no raw markdown stars');
+  })();
+});
+

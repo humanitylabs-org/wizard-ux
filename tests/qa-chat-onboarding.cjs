@@ -28,7 +28,11 @@ const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_O
 // boundary a sandboxed window): "Load failed" on a fresh Mac (Miguel, 15 Dec 2026) was this read failing after the
 // window moved from the getting-ready page to the app without its services.
 const FB_PROBE = '<p id="fb-load">Loading\u2026</p><script src="/wizard-os-home/core/app-client.js"></script><script>fetch("api/feedback",{cache:"no-store"}).then(r=>r.json()).then(j=>{document.getElementById("fb-load").textContent="Loaded "+(j.items||[]).length},e=>{document.getElementById("fb-load").textContent="Error: "+e.message})</script>';
-const CASES = (process.env.QA_CASES || 'fresh,unseeded,existing,feedback-bg,feedback-legacy,feedback-phone,rows,rows-phone').split(',');
+// walk (Miguel, 17 Dec 2026): a first import while the Importer walk is still going ticks nothing; the walk's done
+// screen (the Importer's walk-done message) ticks the step and makes Done, next step glow (calm, still under reduced
+// motion); the Importer's own Continue setup (continue message) moves on like the chip; Finish is short bold lines.
+const IMP_PROBE = '<script>addEventListener("message",e=>{if(e.data&&e.data.source==="wizard-onboarding")document.body.dataset.onb=JSON.stringify(e.data)});window.__walk=ev=>parent.postMessage({source:"wizard-importer",event:ev},"*")</script>';
+const CASES = (process.env.QA_CASES || 'fresh,unseeded,existing,feedback-bg,feedback-legacy,feedback-phone,rows,rows-phone,walk').split(',');
 // fresh: Let's start, Do this later on each step (Finish), the phone pane docked, typed done, the links reopen in the
 // one pane; unseeded: Just chat for now, Continue setup, typed skip/later/next (v2, Miguel's real-Mac test 11 Dec 2026).
 fs.mkdirSync(out, { recursive: true });
@@ -101,7 +105,7 @@ async function runCase(browser, name) {
       }
       if (p.startsWith('/importer/') || p.startsWith('/messenger/') || p.startsWith('/wizard-calendar/') || (p.startsWith('/feedback/') && box.apps.some(a => a.id === 'feedback'))) {
         const app = p.split('/')[1], title = app === 'messenger' ? 'Messages' : app === 'importer' ? 'Importer' : app === 'feedback' ? 'Feedback' : 'Calendar';
-        return r.fulfill({ contentType: 'text/html', body: `<!doctype html><title>${title}</title><body style="font:16px system-ui;background:#151225;color:#eee;padding:32px"><h1 id="app-${app}">${title}</h1><p>${app === 'importer' ? 'Bring over what ChatGPT, Claude, Claude Code or Hermes know about you.' : app === 'messenger' ? 'Connect WhatsApp, Telegram or Slack.' : app === 'feedback' ? 'Report a bug or ask for something new.' : 'Your week.'}</p>${app === 'feedback' ? FB_PROBE : ''}</body>` });
+        return r.fulfill({ contentType: 'text/html', body: `<!doctype html><title>${title}</title><body style="font:16px system-ui;background:#151225;color:#eee;padding:32px"><h1 id="app-${app}">${title}</h1><p>${app === 'importer' ? 'Bring over what ChatGPT, Claude, Claude Code or Hermes know about you.' : app === 'messenger' ? 'Connect WhatsApp, Telegram or Slack.' : app === 'feedback' ? 'Report a bug or ask for something new.' : 'Your week.'}</p>${app === 'feedback' ? FB_PROBE : app === 'importer' ? IMP_PROBE : ''}</body>` });
       }
       if (method === 'POST' && p === '/wizard/hermes/api/sessions') { box.sessions.unshift(row(body?.id || 'wizard_new', 'New chat')); return r.fulfill({ json: { session: { id: body?.id } } }); }
       if (method === 'POST' && p === '/wizard/hermes/v1/runs') {
@@ -155,7 +159,8 @@ async function runCase(browser, name) {
       const heads = [...document.querySelectorAll('.aad-stop, .aad-ptop, .aad-sh, .rail, [data-rail], .aad-col')].filter(vis).map(n => n.textContent.replace(/\s+/g, ' ').trim()).join(' | ');
       return {
         rows: [...document.querySelectorAll('[data-cob-row]')].filter(vis).map(n => n.dataset.cobRow),
-        lastBot: [...document.querySelectorAll('.cob-bot')].filter(vis).at(-1)?.querySelector('.bub p')?.textContent || '',
+        // (a line drawn as markdown has several paragraphs: Finish, Miguel 17 Dec 2026)
+        lastBot: [...([...document.querySelectorAll('.cob-bot')].filter(vis).at(-1)?.querySelectorAll('.bub > p') || [])].map(p => p.textContent).join(' '),
         buttons: [...document.querySelectorAll('[data-cob]')].filter(vis).map(b => b.textContent),
         check: [...document.querySelectorAll('[data-cob-check] .cob-item')].filter(vis).map(li => li.dataset.cobStep + ':' + (li.classList.contains('done') ? 'done' : li.classList.contains('skipped') ? 'skipped' : li.classList.contains('later') ? 'later' : li.classList.contains('now') ? 'now' : 'todo')),
         checkNames: [...document.querySelectorAll('[data-cob-check] .cob-t')].filter(vis).map(n => [n.firstChild?.textContent || '', n.querySelector('.cob-d')?.textContent || '']),
@@ -338,6 +343,51 @@ async function runCase(browser, name) {
       await shot('12-row-focus');
       await page.keyboard.press('Enter');
       v = await until(v => v.state?.at === 'phone' && v.rows.at(-1) === 'phone', 'Enter on a row goes to that step');
+      assert.equal(box.runs.length, 0, 'nothing went to the AI');
+    } else if (name === 'walk') {
+      await tap('Let\u2019s start');
+      v = await until(v => v.state?.at === 'importer', 'importer step');
+      await onePane('importer', 'importer step');
+      const imp = () => page.frames().find(f => /\/importer\/$/.test(new URL(f.url()).pathname));
+      // Hermes came in; the walk is still on Claude Code (step 2 of 3): the step stays open over several polls
+      box.imports.push({ kind: 'hermes', source: 'Inbox/Hermes Agent on this Mac.zip', state: 'imported', imported_at: Date.now() / 1000 });
+      await nap(12000); v = await view();
+      assert.equal(v.state.steps?.importer, undefined, 'one finished import mid-walk ticks nothing');
+      assert.deepEqual(v.check, ['importer:now', 'phone:todo', 'messenger:todo']);
+      assert.equal(await page.evaluate(() => [...document.querySelectorAll('[data-cob-check] .cob-ch span')].filter(n => n.getClientRects().length).at(-1)?.textContent), '0 of 3 done');
+      assert.equal(await page.locator('.cob-glow').count(), 0, 'no glow while the walk runs');
+      await shot('20-walk-mid-import');
+      // the walk's done screen: the step ticks, Done, next step glows; the flow stays on the Importer
+      await imp().evaluate(() => window.__walk('walk-done'));
+      v = await until(v => v.state?.steps?.importer === 'done' && v.check.includes('importer:done'), 'the walk end ticks the Importer');
+      assert.equal(v.state.at, 'importer', 'the flow waits for the owner');
+      const glow = page.locator('[data-cob="importer.next"].cob-glow').filter({ visible: true });
+      await glow.waitFor({ state: 'visible', timeout: 10000 });
+      const g = await glow.evaluate(b => { const s = getComputedStyle(b); return { anim: s.animationName, shadow: s.boxShadow, border: s.borderColor }; });
+      assert.equal(g.anim, 'cob-glow', 'it pulses'); assert.notEqual(g.shadow, 'none', 'it glows');
+      assert.equal(await page.locator('.cob-glow').count(), 1, 'only Done, next step');
+      assert.match(await imp().evaluate(() => document.body.dataset.onb || ''), /"live":true/, 'the Importer is told it is the onboarding step');
+      await nap(1200); await shot('21-walk-done-glow');
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      const calm = await glow.evaluate(b => ({ anim: getComputedStyle(b).animationName, shadow: getComputedStyle(b).boxShadow }));
+      assert.equal(calm.anim, 'none', 'reduced motion: no pulse'); assert.notEqual(calm.shadow, 'none', 'reduced motion: the still ring stays');
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      // the Importer's own Continue setup: the same as tapping Done, next step
+      await imp().evaluate(() => window.__walk('continue'));
+      v = await until(v => v.state?.at === 'phone' && v.rows.includes('importer.next'), 'the Importer\'s Continue setup moves on to the phone step');
+      await onePane(PHONE, 'phone after the Importer\'s Continue setup');
+      assert.equal(await page.locator('.cob-glow').count(), 0, 'the glow ends once it moved on');
+      assert.equal((await view()).state.steps.importer, 'done');
+      // Finish: skimmable lines with the key words bold
+      await tap('Do this later'); await until(v => v.state?.at === 'messenger', 'messages');
+      await tap('Do this later'); v = await until(v => v.state?.at === 'finish' && v.buttons.length === 2, 'finish');
+      await page.locator('.cob-bot[data-cob-row="finish"] .bub').filter({ visible: true }).last().waitFor({ state: 'visible', timeout: 10000 });
+      const fin = await page.evaluate(() => { const b = [...document.querySelectorAll('.cob-bot[data-cob-row="finish"] .bub')].filter(n => n.getClientRects().length).at(-1); if (!b) return null; return { strong: [...b.querySelectorAll('strong')].map(s => s.textContent), br: b.querySelectorAll('br').length, ps: b.querySelectorAll('p').length, text: b.innerText }; });
+      assert.ok(fin, 'the Finish line is on screen');
+      assert.deepEqual(fin.strong, ['Tap the mic', 'pinned on the left', 'Sent', 'just tell me here']);
+      assert.ok(fin.br + fin.ps >= 6 && !/\*\*/.test(fin.text), 'one idea per line, no raw stars: ' + JSON.stringify(fin));
+      assert.match(fin.text, /Want one short tip a day for the next five days\?/);
+      await nap(600); await shot('22-finish-skimmable');
       assert.equal(box.runs.length, 0, 'nothing went to the AI');
     } else if (name === 'rows-phone') {
       // phone size: Just chat for now, then a tap on step 2 (Space on the focused row): the phone steps full screen

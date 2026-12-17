@@ -52,3 +52,9 @@
 .cob-db { flex: 1; overflow: auto; padding: 14px 18px 18px; }
 .cob-dnote { margin: 0; font-size: var(--wz-text-md, 0.9375rem); line-height: 1.5; }
 .pb-sheet.pb-inline { width: auto; max-height: none; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
+/* The Importer's walk ended (its done screen): Done, next step glows in the accent until tapped, calmly, to bring the
+ * owner's eyes back to the chat (Miguel, 17 Dec 2026). A still ring, no motion, with reduced motion. */
+html:root .msg.a .ch-choices button.cob-glow { border-color: var(--wz-accent); background: color-mix(in srgb, var(--wz-accent) 26%, var(--wz-surface-raised, var(--wz-surface, transparent)));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--wz-accent) 40%, transparent), 0 0 14px color-mix(in srgb, var(--wz-accent) 30%, transparent); animation: cob-glow 2.4s ease-in-out infinite; }
+@keyframes cob-glow { 50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--wz-accent) 14%, transparent), 0 0 24px color-mix(in srgb, var(--wz-accent) 50%, transparent); } }
+@media (prefers-reduced-motion: reduce) { html:root .msg.a .ch-choices button.cob-glow { animation: none; } }

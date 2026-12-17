@@ -74,7 +74,9 @@
       // where to talk, where the apps live, where running chats wait; then feedback goes through the agent (Miguel,
       // 16 Dec 2026: just tell me here; core/first-run-touches.js points at Feedback on the rail for its status), then
       // the daily tips question.
-      case 'finish': return `You\u2019re all set. Three things to know: tap the mic to talk to me; the apps we just set up are pinned on the left; and chats I\u2019m still working on wait in Sent. If you hit a bug or want a feature, just tell me here. Your feedback makes WizardOS better. Ask me anything, or try \u201cRemind me tomorrow at 9 to call Mom.\u201d Want one short tip a day for the next five days?`;
+      // One idea per line, the key words bold (Miguel, 17 Dec 2026: the one dense paragraph was hard to skim); drawn as
+      // markdown (rowHtml, MD_LINES).
+      case 'finish': return 'You\u2019re all set. Three things to know:\n**Tap the mic** to talk to me.\nThe apps we just set up are **pinned on the left**.\nChats I\u2019m still working on wait in **Sent**.\n\nIf you hit a bug or want a feature, **just tell me here**. Your feedback makes WizardOS better.\n\nAsk me anything, or try \u201cRemind me tomorrow at 9 to call Mom.\u201d\nWant one short tip a day for the next five days?';
       case 'later': return 'No problem. Tap Continue setup or say \u201cfinish setup\u201d anytime and I\u2019ll pick up where we left off.';
       case 'later-importer': return 'Sure, the Importer stays pinned on the left for later.';
       case 'later-phone': return 'Sure, you can put me on your phone later.';
@@ -129,6 +131,8 @@
    * reduce(state, action, now) -> { state, open, tips } (state copied; the input never changes).
    * action: { tap: [step, key] } | { type: 'show' } (first paint: the welcome line) | { type: 'resume', typed }
    *       | { type: 'facts', facts: { importer, phone, messenger } } | { type: 'tick' } (nudge time)
+   *       | { type: 'walked' } (the Importer's walk reached its last screen: the Importer step is done, the flow stays
+   *         on it until Done, next step, which glows)
    *       | { type: 'goto', step } (a tap on that step's checklist row: from the welcome, a pause, another step or after
    *         Finish; a skipped step is open again; never for a done step or the step that is now).
    * open: the step whose app this device opens now; tips: 'start' | 'stop' for the Agent Service's tips.
@@ -145,11 +149,17 @@
       else if (!(!st.log.length && (st.at || 'welcome') === 'welcome')) return { state: input, open, tips };
       else go(st, 'welcome', now);
     } else if (a.type === 'facts') {
+      const was = JSON.stringify(st.steps);
       for (const k of stepsOf(st)) if (a.facts?.[k] === true && st.steps[k] !== 'done') {
+        // While the Importer step is the one on screen, one finished import is not the step: the owner may have ticked
+        // several sources and still be walking through them (Miguel, 17 Dec 2026: "1 of 3 done" while the Importer was
+        // on "Claude Code · Step 2 of 3"). It ticks when the walk ends (walked) or on Done, next step.
+        if (k === 'importer' && st.at === 'importer' && !st.paused) continue;
         st.steps[k] = 'done';
         // a phone that pairs while its step waits: ticked, said, and on to the next step
         if (k === 'phone' && st.at === 'phone' && !st.paused && st.log.length) { st.log.push(entry('bot', 'phone-ok', now)); open = go(st, nextOpen(st, 'phone'), now); }
       }
+      if (JSON.stringify(st.steps) === was) return { state: input, open, tips };
     } else if (a.type === 'resume') {
       if (st.at === 'done' && !openSteps(st).length && st.tips) return { state: input, open, tips };
       st.log.push(entry('me', (prompt(st) === 'nudge' ? 'nudge' : st.at || 'welcome') + '.' + (a.typed ? 'typed' : 'resume'), now));
@@ -159,6 +169,9 @@
       if (!pausedOpen(st)) return { state: input, open, tips };
       st.log.push(entry('me', 'later.wait.t-' + (/^[a-z]+(?:-[a-z]+)*$/.test(a.typed || '') && a.typed.length <= 20 ? a.typed : 'later'), now));
       st.log.push(entry('bot', 'later', now));
+    } else if (a.type === 'walked') {
+      if (!st.log.length || st.steps.importer === 'done') return { state: input, open, tips };
+      st.steps.importer = 'done';
     } else if (a.type === 'goto') {
       const k = a.step;
       if (!st.log.length || !stepsOf(st).includes(k) || st.steps[k] === 'done' || (st.at === k && !st.paused)) return { state: input, open, tips };
@@ -189,6 +202,8 @@
         open = go(st, nextOpen(st, step), now);
       } else {
         if (key === 'skip') st.steps[step] = 'skipped';
+        // Done, next step on the Importer: the owner says he is through with it (Miguel, 17 Dec 2026)
+        if (step === 'importer' && key === 'next') st.steps.importer = 'done';
         open = go(st, nextOpen(st, step), now);
       }
     } else return { state: input, open, tips };
@@ -221,6 +236,13 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const voice = st => ({ name: (window.WizConfig?.owner?.() || '').trim(), wizard: window.WizConfig?.agent?.() || 'Wizard', host: st.host || 'mac', open: openSteps(st), count: stepsOf(st).length });
   const OPEN_LABEL = { importer: 'Open the Importer', phone: 'Show the phone steps', messenger: 'Open Messages' };
+  // Lines written as short markdown (bold key words, one idea per line): drawn by the chat's own renderer
+  // (core/chat-kit.js WosChat.md: blank line = new paragraph, line break = <br>); a tiny stand-in if it is missing.
+  const MD_LINES = new Set(['finish']);
+  const mdLines = text => {
+    try { if (typeof window.WosChat?.md === 'function') return window.WosChat.md(text); } catch (e) {}
+    return text.split(/\n{2,}/).map(p => `<p>${esc(p).replace(/\*\*(\S[^*]*?\S|\S)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>')}</p>`).join('');
+  };
   function checklistHtml(st) {
     const S = stepsOf(st), cap = w => w.charAt(0).toUpperCase() + w.slice(1);
     const rows = S.map((k, i) => {
@@ -243,11 +265,14 @@
     const past = e !== lastBot || st.at !== e.key;
     const text = lineText(e.key, past ? { ...v, past: true } : v); if (!text) return '';
     const live = e === lastBot && ask === e.key;
-    const btns = live ? `<div class="ch-choices cob-btns" role="group" aria-label="Pick a reply">${BUTTONS[ask].map(([k, t]) => `<button type="button" data-cob="${ask}.${k}">${esc(t)}</button>`).join('')}</div>` : '';
+    // The Importer's walk ended (its done screen): Done, next step glows until tapped, to bring the eyes back here
+    const glow = k => ask === 'importer' && k === 'next' && st.steps?.importer === 'done';
+    const btns = live ? `<div class="ch-choices cob-btns" role="group" aria-label="Pick a reply">${BUTTONS[ask].map(([k, t]) => `<button type="button" data-cob="${ask}.${k}"${glow(k) ? ' class="cob-glow"' : ''}>${esc(t)}</button>`).join('')}</div>` : '';
     const reopen = ALL_STEPS.includes(e.key) && !(st.steps?.[e.key] === 'done' && e !== lastBot) ? `<button type="button" class="cob-open" data-cob-open="${e.key}">${OPEN_LABEL[e.key]}</button>` : '';
     // the welcome: its line, the checklist of the steps, then Let's start / Just chat for now under the list (Miguel,
     // 16 Dec 2026: the list comes first, the buttons follow)
-    return `<div class="msg a cob-bot" data-cob-row="${esc(e.key)}" data-morph-key="cob-${e.at}-${esc(e.key)}"><div class="bub"><p>${esc(text)}</p>${reopen}${e.key === 'welcome' ? checklistHtml(st) : ''}${btns}</div></div>`;
+    const body = MD_LINES.has(e.key) ? mdLines(text) : `<p>${esc(text)}</p>`;
+    return `<div class="msg a cob-bot" data-cob-row="${esc(e.key)}" data-morph-key="cob-${e.at}-${esc(e.key)}"><div class="bub">${body}${reopen}${e.key === 'welcome' ? checklistHtml(st) : ''}${btns}</div></div>`;
   }
   /** For core/chats-threadpaint.js: null unless `thread` is the onboarding chat; else before(at) gives the scripted
    * rows up to that time (drawn before the real turn at `at`), rest() the ones after the last real turn. */
@@ -348,7 +373,7 @@
         if (!state || (!live && !nudgeDue)) { await nap(60000); await read(); if (!state) continue; }
         if (live && !feedbackInstall) installFeedback();   // (a flow that appeared after boot: Mac setup wrote it late)
         if (document.visibilityState === 'visible' && state) {
-          if (live) { const f = await facts(); if (ALL_STEPS.some(k => f[k] === true && state.steps?.[k] !== 'done')) await act({ type: 'facts', facts: f }); }
+          if (live) { const f = await facts(); if (ALL_STEPS.some(k => f[k] === true && state.steps?.[k] !== 'done' && !(k === 'importer' && state.at === 'importer' && !state.paused))) await act({ type: 'facts', facts: f }); }
           if (nudgeDue && Date.parse(state.nudgeAt) <= Date.now()) await act({ type: 'tick' });
         }
         await rest(state && !state.paused && state.at !== 'done' ? 5000 : 45000);
@@ -457,6 +482,24 @@
     log('tap:' + step + '.' + key);
     act({ tap: [step, key] });
   }, true);
+  // The Importer's own window (core/app-frame.js iframe[data-own-app="importer"]; an opaque sandbox under the browser
+  // boundary, so origin "null" from that exact frame) tells the shell where its walk is (wizard-importer web/app.js
+  // tellShell): walk-done = its last screen after something came in or was asked for (the step ticks, Done, next step
+  // glows); hello = its last screen with everything put off (only the answer); continue = its Continue setup button,
+  // the same as tapping Done, next step. Answered with whether the Importer step is the one on screen, so the
+  // Importer shows Continue setup only inside the onboarding. Nothing else crosses.
+  const importerFrame = src => [...document.querySelectorAll('iframe[data-own-app="importer"]')].some(f => f.contentWindow === src);
+  addEventListener('message', e => {
+    const d = e.data;
+    if (!d || typeof d !== 'object' || d.source !== 'wizard-importer' || !['walk-done', 'continue', 'hello'].includes(d.event)) return;
+    if ((e.origin !== location.origin && e.origin !== 'null') || !e.source || !importerFrame(e.source) || !state) return;
+    const live = state.at === 'importer' && !state.paused;
+    log('importer:' + d.event);
+    // (an opaque sandbox can only be answered with '*'; the answer is one boolean)
+    try { e.source.postMessage({ source: 'wizard-onboarding', step: 'importer', live }, e.origin === 'null' ? '*' : e.origin); } catch (err) {}
+    if (d.event === 'walk-done') act({ type: 'walked' });
+    else if (live) act({ tap: ['importer', 'next'] });
+  });
   addEventListener('wos:phone-paired', () => { if (state && state.steps?.phone !== 'done') act({ type: 'facts', facts: { phone: true } }); });
   addEventListener('focus', () => { if (loaded) read(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && loaded) read(); });
