@@ -357,7 +357,9 @@
     try {
       for (const b of document.querySelectorAll('button[aria-label^="Settings"], #settingsBtn')) {
         if (b.closest('.wos-look, .st-root, [hidden], [inert]')) continue;
-        const r = b.getBoundingClientRect?.(); if (!r || r.width < 12 || r.height < 12 || r.right <= 0 || r.bottom <= 0 || r.left >= innerWidth || r.top >= innerHeight) continue;
+        // Wholly on screen only: a cog on a phone tab that is sliding or scrolled aside (Home while Messages is in
+        // front) is not Classic's spot, so the last good spot (or Classic's own) is kept instead.
+        const r = b.getBoundingClientRect?.(); if (!r || r.width < 12 || r.height < 12 || r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) continue;
         const cs = getComputedStyle(b); if (cs.visibility === 'hidden' || cs.display === 'none' || +cs.opacity === 0) continue;
         return { b, r, cs };
       }

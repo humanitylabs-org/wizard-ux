@@ -243,21 +243,37 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   try { window.WizCore.chatTab = Object.freeze({ on: chatTabOn, hides: chatHides, hidesThread: chatHidesThread, of: chatOf, go: chatGo, list: ag => chatStore()?.list(ag) || [],
     // a window resting on a fresh chat (the AI apps view docks it as a chat, not Home: layouts/ai-apps/desktop-keys.js)
     fresh: wid => { const w = H.win?.(wid); return !!w && w.thread === '__new__' && !!chatOf(w); } }); } catch (_) {}
-  // How many of the main list's chats are archived: the box's title index (every row, its archived mark) under the live rows.
+  // The main list's archived chats: the box's title index (every row, its archived mark) under the live rows.
   // (an agent's Sent, humanitylabs-org/wizard-ux#2786: that agent's archived chats only)
-  function istArchivedN() {
+  function istArchived() {
     const m = new Map(), ag = typeof stAgent !== 'undefined' && stAgent, mine = s => !ag || rowAgent(s) === ag;
     try {
-      for (const s of (LIVE.searchRows ? LIVE.searchRows('') : []) || []) if (s && !s.hidden && s.archived && mine(s)) m.set(s.id, 1);
-      for (const s of (LIVE.sessionsFor ? LIVE.sessionsFor('') : LIVE.sessions) || []) if (s && !s.hidden && mine(s)) { if (s.archived) m.set(s.id, 1); else m.delete(s.id); }
+      for (const s of (LIVE.searchRows ? LIVE.searchRows('') : []) || []) if (s && !s.hidden && s.archived && mine(s)) m.set(s.id, s);
+      for (const s of (LIVE.sessionsFor ? LIVE.sessionsFor('') : LIVE.sessions) || []) if (s && !s.hidden && mine(s)) { if (s.archived) m.set(s.id, s); else m.delete(s.id); }
     } catch (_) {}
-    return m.size;
+    return [...m.values()];
   }
+  /* Archived expands inside Sent (humanitylabs-org/wizard-ux#3112, switch wizard/archived-in-sent, off by default): the
+   * row below is a fold like Inbox's Snoozed, so Sent's title, its selected tab and its rows stay where they are and the
+   * archived chats open right under it, newest first, as the Archived view’s own rows on the same card as Sent’s; a second tap folds them away
+   * (the shared section toggle, chatVars.secOpen.sentArchived). The title's menus still open the Archived view. Off: the
+   * row opens the Archived view as before. */
+  const ARCH_IN_SENT = 'wizard/archived-in-sent';
+  const archInSentOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(ARCH_IN_SENT); } catch (_) { return false; } };
   // Sent's last row: "Archived N", drawn like Inbox's Snoozed fold; a tap opens the Archived list (sentClick
-  // [data-chtgarch]). None at zero.
+  // [data-chtgarch]), or with the switch on unfolds it in place. None at zero.
   function istArchFold() {
-    const n = istArchivedN(); if (!n) return '';
-    return `<section class="ch-sec ch-act ch-ist-fold" data-sec="sentArchived"><button type="button" class="ch-sec-h" data-chtgarch data-chfold="archived" aria-label="Archived, ${n} ${n === 1 ? 'chat' : 'chats'}"><span>Archived</span><small>${n}</small><i aria-hidden="true"></i></button></section>`;
+    const on = archInSentOn() && typeof ibThreadRow === 'function';
+    // (an app's chats list, wizard-ux issue 2584: unfolded in its Sent, that app's archived chats only, like its Sent)
+    const app = on && typeof stApp !== 'undefined' && stApp, list = istArchived().filter(s => !app || window.WosAppChats?.appOf(s.id) === app);
+    const n = list.length; if (!n) return '';
+    const label = `Archived, ${n} ${n === 1 ? 'chat' : 'chats'}`;
+    if (on) {
+      const open = !!chatVars.secOpen?.sentArchived;
+      const rows = open ? list.sort((a, b) => (chanAt(b) || 0) - (chanAt(a) || 0)).map(s => ibThreadRow(s, 0)).join('') : '';
+      return `<section class="ch-sec ch-act ch-ib ch-ist-fold${open ? ' open' : ''}" data-sec="sentArchived"><button type="button" class="ch-sec-h" data-sectoggle="sentArchived" aria-expanded="${open}" aria-label="${label}"><span>Archived</span><small>${n}</small><i aria-hidden="true"></i></button>${open ? `<div class="ch-sec-b">${rows}</div>` : ''}</section>`;
+    }
+    return `<section class="ch-sec ch-act ch-ist-fold" data-sec="sentArchived"><button type="button" class="ch-sec-h" data-chtgarch data-chfold="archived" aria-label="${label}"><span>Archived</span><small>${n}</small><i aria-hidden="true"></i></button></section>`;
   }
   /* The urgent alert strip: the box's alert records still waiting for the main agent (LIVE.agentInbox.alerts, the same
    * ones the Alerts tag's "Alerts now" card lists), newest first; a tap opens the Alerts tag (sentClick

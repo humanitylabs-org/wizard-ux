@@ -1,0 +1,39 @@
+{
+ "look": 1,
+ "id": "starship",
+ "name": "Starship",
+ "author": "Wizard",
+ "description": "The bridge of a starship: each chat is a ship on the star map. Working ones fly with blinking lights, ones that need you hail the bridge, finished ones sit docked at the station. Your apps are the consoles along the front.",
+ "api": "wizard.look/1",
+ "entry": "index.html",
+ "preview": "preview.png",
+ "shells": [
+  "desktop",
+  "phone"
+ ],
+ "theme": {
+  "bg": "#070b18",
+  "ink": "#d9ecff",
+  "accent": "#38e1c6"
+ },
+ "permissions": [
+  "chats.list",
+  "chats.watch",
+  "chats.open",
+  "apps.list",
+  "apps.open",
+  "compose.open"
+ ],
+ "options": [
+  {
+   "id": "alert",
+   "label": "Lights",
+   "type": "choice",
+   "values": [
+    "cruise",
+    "red-alert"
+   ],
+   "default": "cruise"
+  }
+ ]
+}

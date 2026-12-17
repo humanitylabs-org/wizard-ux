@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; connect-src 'none'; frame-src 'none'">
+<title>Starship</title>
+<link rel="stylesheet" href="look.css">
+</head>
+<body data-alert="cruise">
+<div class="stars" aria-hidden="true"></div>
+<header class="bridge">
+  <h1>Bridge</h1>
+  <p id="count"></p>
+  <nav id="consoles" aria-label="Your apps"></nav>
+</header>
+<main id="map">
+  <section class="sector hail" aria-labelledby="s-hail"><h2 id="s-hail">Hailing</h2><p class="hint">Needs you</p><div class="fleet" id="f-hail"></div></section>
+  <section class="sector flight" aria-labelledby="s-flight"><h2 id="s-flight">In flight</h2><p class="hint">Working</p><div class="fleet" id="f-flight"></div></section>
+  <section class="sector dock" aria-labelledby="s-dock"><h2 id="s-dock">Docked</h2><p class="hint">Done</p><div class="fleet" id="f-dock"></div></section>
+</main>
+<p id="empty" hidden>No ships out yet. Open a channel and launch one.</p>
+<button id="channel" type="button">Open channel</button>
+<script src="../look-api.js"></script>
+<script src="look.js"></script>
+</body>
+</html>

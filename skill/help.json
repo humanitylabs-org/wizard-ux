@@ -417,6 +417,10 @@
       "help": "A chat with your agent beside Inbox and Sent.",
       "where": "Settings › Try new features › Chat beside Inbox and Sent"
     },
+    "wizard/archived-in-sent": {
+      "help": "Unfolds under Sent.",
+      "where": "Settings › Try new features › Archived opens inside Sent"
+    },
     "wizard/answers-in-inbox": {
       "help": "Once, with the verdict.",
       "where": "Settings › Try new features › Answers to your questions in Inbox"

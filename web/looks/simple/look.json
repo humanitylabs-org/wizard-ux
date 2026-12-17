@@ -1,0 +1,45 @@
+{
+ "look": 1,
+ "id": "simple",
+ "name": "Simple",
+ "author": "Wizard",
+ "description": "Calm and easy for anyone: your chats as big, readable cards in three groups (Needs you, Working, Done), your apps in one plain row and one box to write in. No characters and almost no motion.",
+ "api": "wizard.look/1",
+ "entry": "index.html",
+ "preview": "preview.png",
+ "shells": [
+  "desktop",
+  "phone"
+ ],
+ "theme": {
+  "bg": "#f6f5f1",
+  "ink": "#1d1d1b",
+  "accent": "#2f6fd6"
+ },
+ "permissions": [
+  "chats.list",
+  "chats.watch",
+  "chats.open",
+  "apps.list",
+  "apps.open",
+  "compose.open"
+ ],
+ "options": [
+  {
+   "id": "text",
+   "label": "Text size",
+   "type": "choice",
+   "values": [
+    "large",
+    "larger"
+   ],
+   "default": "large"
+  },
+  {
+   "id": "dark",
+   "label": "Dark",
+   "type": "toggle",
+   "default": false
+  }
+ ]
+}
