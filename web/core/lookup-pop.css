@@ -22,3 +22,5 @@
   font-family: var(--wz-font-ui); font-size: var(--wz-text-sm); font-weight: 650; line-height: 1; -webkit-tap-highlight-color: transparent;
 }
 .wos-lookup .lk-retry:active { background: var(--wz-border); }
+/* The one source link of an answer that used a web search (wizard-agent-service issue 988): the host, in the small line. */
+.wos-lookup .lk-src { color: var(--wz-accent); text-decoration: underline; text-underline-offset: 2px; text-transform: none; letter-spacing: .02em; overflow-wrap: anywhere; }
