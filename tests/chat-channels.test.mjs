@@ -2093,6 +2093,11 @@ test('issue 1688: the Needs you line and card fold open items after two rows', (
     assert.equal(rows(c().needsCard.what), 7, kind + ': the card opens too');
     c().needsMore = 'other';
     assert.equal(rows(f.mark('b', s, turns).html), 2, kind + ': another thread\'s open list does not open this one');
+    // Cut titles of two other items that share one ask are all that tells them apart: they stay (Codex on PR 3108).
+    const twins = askRow('b', { attention: { state: 'needs_you', ask: 'Pick the boot logo', items: [{ id: 'logo', title: 'Boot logo', ask: 'Pick the boot logo' },
+      { id: 'ko', title: 'Accept Korean Tutor repo invite for th…', ask: 'Accept the GitHub invite' }, { id: 'th', title: 'Accept Thai (Astra) repo invite for th…', ask: 'Accept the GitHub invite' }] } });
+    const th = needsFixture({ sessions: { b: twins } }).line(twins);
+    assert.match(th, /Accept Korean Tutor repo invite for th…/, kind); assert.match(th, /Accept Thai \(Astra\) repo invite for th…/, kind);
     // Two other items or fewer: no fold, no button.
     const three = askRow('b', { attention: { state: 'needs_you', ask: 'Do thing 0', items: items.slice(0, 3) } });
     assert.doesNotMatch(needsFixture({ sessions: { b: three } }).line(three), /data-needs-more/, kind);

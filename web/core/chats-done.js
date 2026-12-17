@@ -124,7 +124,7 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
   function needsItems(a, more = false) {
     const { mine, next } = askParts(a), rest = next?.items || [];
     const rows = rest.map(i => { let t = titleFor(i, i.ask || i.title); const same = !!t && sameAsk(i.ask || '', a.ask);
-      if (t && !same && cutTitle(t) && i.ask) t = '';
+      if (t && !same && cutTitle(t) && i.ask && !rest.some(o => o !== i && sameAsk(o.ask || '', i.ask))) t = '';
       return `<span class="ch-needs-also">${same ? `<span class="ch-needs-what"><span class="ch-needs-ti">${esc(t)}</span></span>` : whatHtml(t, i.ask || i.title, 'ch-needs-oask')}</span>`; });
     const hid = rows.length - NEEDS_ROWS;
     const also = hid > 0 ? rows.slice(0, NEEDS_ROWS).join('') + (more ? rows.slice(NEEDS_ROWS).join('') : '')
