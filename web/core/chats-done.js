@@ -116,17 +116,27 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
   const whatHtml = (title, ask, askCls) => title ? `<span class="ch-needs-what"><span class="ch-needs-ti">${esc(title)}</span><span class="${askCls}">${esc(ask)}</span></span>` : `<span class="${askCls}">${esc(ask)}</span>`;
   // The ask's own item title, and every other open item on its own row. Another item with the very same ask shows only
   // its title (the ask is right above it).
-  function needsItems(a) {
+  // Compact (wizard-os issue 1688, Miguel 17 Dec 2026: eight rows filled the phone and pushed the reply off screen): at
+  // most NEEDS_ROWS other items show; the rest fold behind one "+N more open items" tap (data-needs-more, per window:
+  // c.needsMore holds the thread whose list is open, so a live repaint keeps it). A title the Agent Service cut at its
+  // 40 characters ("…") gives way to the item's own full ask, unless that title is the only thing telling two items apart.
+  const NEEDS_ROWS = 2, cutTitle = t => /…$/.test(t);
+  function needsItems(a, more = false) {
     const { mine, next } = askParts(a), rest = next?.items || [];
-    const also = rest.map(i => { const t = titleFor(i, i.ask || i.title), same = !!t && sameAsk(i.ask || '', a.ask);
-      return `<span class="ch-needs-also">${same ? `<span class="ch-needs-what"><span class="ch-needs-ti">${esc(t)}</span></span>` : whatHtml(t, i.ask || i.title, 'ch-needs-oask')}</span>`; }).join('');
-    return { title: titleFor(mine, a.ask), also };
+    const rows = rest.map(i => { let t = titleFor(i, i.ask || i.title); const same = !!t && sameAsk(i.ask || '', a.ask);
+      if (t && !same && cutTitle(t) && i.ask) t = '';
+      return `<span class="ch-needs-also">${same ? `<span class="ch-needs-what"><span class="ch-needs-ti">${esc(t)}</span></span>` : whatHtml(t, i.ask || i.title, 'ch-needs-oask')}</span>`; });
+    const hid = rows.length - NEEDS_ROWS;
+    const also = hid > 0 ? rows.slice(0, NEEDS_ROWS).join('') + (more ? rows.slice(NEEDS_ROWS).join('') : '')
+      + `<button type="button" class="ch-needs-more" data-needs-more aria-expanded="${more}">${more ? 'Show fewer' : `+${hid} more open item${hid === 1 ? '' : 's'}`}</button>` : rows.join('');
+    const title = titleFor(mine, a.ask);
+    return { title: cutTitle(title) ? '' : title, also };
   }
-  function needsLineHtml(s, from = null) {
+  function needsLineHtml(s, from = null, more = false) {
     const a = needsShown(s); if (!a) return '';
     // A saved-result Needs you with its own reason panel (wizard-agent-service issue 469) is not drawn twice.
     if (s.backgroundResult) return '';
-    const { title, also } = needsItems(a);
+    const { title, also } = needsItems(a, more);
     const age = from && isFinite(from.at) ? window.WizCore?.ago?.(from.at) || '' : '';
     const src = !from ? '' : from.at != null && isFinite(from.at)
       ? `<button type="button" class="ch-needs-from" data-ttjump="${esc(from.id ?? '')}" data-ttjump-at="${from.at}" aria-label="Go to the reply that asked this">From an earlier reply${age ? ` · ${esc(/^\d+[mh]$/.test(age) ? `${age} ago` : age)}` : ''}</button>`
@@ -153,11 +163,12 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
     const pool = Array.isArray(c.binTurns) && turns.every(t => c.binTurns.includes(t)) ? c.binTurns : turns;
     const src = k >= 0 ? needsSource(a, pool) : -1, raised = src >= 0 ? pool[src] : null, own = turns[k]?.a?.state;
     const earlier = k >= 0 && (raised ? raised !== turns[k] : !!own && !['needs_you', 'check'].includes(own));
-    const html = k >= 0 ? needsLineHtml(s, earlier ? (raised ? { id: raised.a.id, at: raised.a.at } : {}) : null) : '';
+    const more = c.needsMore === sid;
+    const html = k >= 0 ? needsLineHtml(s, earlier ? (raised ? { id: raised.a.id, at: raised.a.at } : {}) : null, more) : '';
     if (k >= 0) { c.needsFor = sid; c.needsAt = turns[k].a.at; } else if (c.needsFor === sid) { c.needsFor = ''; c.needsAt = NaN; }
     // The one reply card (wizard-ux issue 2064) draws this line's state and Mark done itself (chats-attach.js turnHtml).
     // The card shows the reply's own ask as its summary; the item titles and other open items go in it too (issue 3058).
-    const items = k >= 0 && !earlier ? needsItems(a) : null, what = items && (items.title || items.also) ? `<div class="ch-rcard-needs">${items.title ? `<span class="ch-needs-ti">${esc(items.title)}</span>` : ''}${items.also}</div>` : '';
+    const items = k >= 0 && !earlier ? needsItems(a, more) : null, what = items && (items.title || items.also) ? `<div class="ch-rcard-needs">${items.title ? `<span class="ch-needs-ti">${esc(items.title)}</span>` : ''}${items.also}</div>` : '';
     c.needsCard = k >= 0 ? (earlier ? null : { state: a.state, what, done: LIVE.markHandled && !forNow(s) ? `<button type="button" class="ch-needs-done" data-chmarkdone>${MARK_DONE_SVG}Mark done</button>` : '' }) : null;
     return { k, html };
   }
