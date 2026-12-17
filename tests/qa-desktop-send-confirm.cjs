@@ -3,7 +3,8 @@
 // orb shows plain "Sending…" until the outbox's own send receipt for that take, then plain "Sent"; never "Waiting to
 // send" on a healthy send, never a false Sent. Classic desktop 1440x900 and the narrow 900x800 window, Nebula + Light.
 // The fake box holds /v1/runs until the check releases it (QA_FAIL=1: the run is refused, so no Sent may show).
-//   QA_PLAYWRIGHT=<playwright> node tests/qa-desktop-send-confirm.cjs   (QA_WEB=<main web/> for the old look)
+//   QA_PLAYWRIGHT=<playwright> node tests/qa-desktop-send-confirm.cjs   (QA_MODE=mic: an open chat's composer mic;
+//   QA_WEB=<main web/> for the old look)
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
@@ -11,7 +12,7 @@ const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'https://desk-send-confirm.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'desk-send-confirm-evidence');
 const ROUTER_MS = +(process.env.QA_ROUTER_MS || 400);
-const SHELLS = (process.env.QA_SHELLS || 'wide,narrow').split(','), SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(','), FAIL = process.env.QA_FAIL === '1';
+const SHELLS = (process.env.QA_SHELLS || 'wide,narrow').split(','), SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(','), FAIL = process.env.QA_FAIL === '1', MIC = process.env.QA_MODE === 'mic';
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
 const SAID = 'Research flights to Lisbon for next Friday';
@@ -22,7 +23,7 @@ const report = { origin, web, routerMs: ROUTER_MS, cases: [] };
   const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
   try {
     for (const shell of SHELLS) for (const skin of SKINS) {
-      const phone = false, stem = `${shell}-${skin}`;
+      const phone = false, stem = `${shell}-${skin}${MIC ? '-mic' : ''}`;
       const entry = { stem, errors: [], refused: [], writes: [], routes: [] }; report.cases.push(entry);
       const context = await browser.newContext({ viewport: shell === 'narrow' ? { width: 900, height: 800 } : { width: 1440, height: 900 }, ...(phone ? { isMobile: true, hasTouch: true, deviceScaleFactor: 2, userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}), serviceWorkers: 'block', permissions: ['microphone'] });
       try {
@@ -71,7 +72,9 @@ const report = { origin, web, routerMs: ROUTER_MS, cases: [] };
         await page.addStyleTag({ content: '#wosWelcome{display:none!important}' });
         await nap(1200);
         // The orb: tap to talk, about 1.6 s of the fake microphone, tap to send.
-        const orb = async () => { if (phone) await page.locator('#orbWrap').tap(); else await page.keyboard.press('Alt+KeyV'); };
+        // QA_MODE=mic: a voice reply from an open chat's own composer microphone instead of the orb.
+        if (MIC) { await page.getByText('Weekend plans').first().click(); await page.locator('.ch-mic').first().waitFor({ state: 'visible', timeout: 8000 }); }
+        const orb = async () => { if (MIC) await page.locator('.ch-mic').first().click(); else await page.keyboard.press('Alt+KeyV'); };
         await orb();
         await page.waitForFunction(() => { const v = window.__wos?.voiceState?.() ?? null; return v === 'listen' || document.documentElement.classList.contains('voice-on') || !!document.querySelector('#voice.on, .listening, #voicePill.on, #voicePill:not([hidden])'); }, null, { timeout: 8000 }).catch(() => {});
         await nap(1600);

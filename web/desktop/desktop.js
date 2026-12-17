@@ -544,7 +544,7 @@
     if (!r || !r.blob) { toast('🎙', r?.error || 'Didn’t catch that', 1600); return 'none'; }
     // Files still uploading go as pending placeholders the outbox completes behind the message (never a wait gate).
     const extraFiles = (vFiles?.files || []).map(f=>window.WizUploads?.pending?.ref(f) || (f.id && !f.uploading ? {id:f.id,name:f.name,mime:f.mime,bytes:f.bytes} : null)).filter(f=>f&&f.id);
-    if (vFeedback) { const staged=await OUTBOX.stage({kind:'reply',sessionId:vFeedback.thread,...vRoute,audio:r.blob,captureId:r.captureId,files:extraFiles}); const item=await window.WosBoundView.feedback(OUTBOX,{...vFeedback,route:vRoute,custodyId:staged.id},'',r.blob,extraFiles); if(!item){await OUTBOX.transition(staged.id,'held','Feedback unavailable · original kept');toast('!','Feedback kept for its original thread',2600);return 'retained';} toast('✦','Feedback kept · waiting to send',1800);return 'sent'; }
+    if (vFeedback) { const staged=await OUTBOX.stage({kind:'reply',sessionId:vFeedback.thread,...vRoute,audio:r.blob,captureId:r.captureId,files:extraFiles}); const item=await window.WosBoundView.feedback(OUTBOX,{...vFeedback,route:vRoute,custodyId:staged.id},'',r.blob,extraFiles); if(!item){await OUTBOX.transition(staged.id,'held','Feedback unavailable · original kept');toast('!','Feedback kept for its original thread',2600);return 'retained';} sendToast(staged.id,'Feedback kept · waiting to send');return 'sent'; }
     // Orb dump (issue 1588): an idle take (no thread in front, or a new voice chat over a Chats list
     // that is no channel) may become a background task; it then goes through the outbox, never opened in a window.
     const dumpIt = !sealed && !extraFiles.length && (aimSid === '' || (aimSid === '__new__' && vNewChat && typeof vSpace !== 'string')) && typeof dumpTake === 'function' && dumpTake('', rp);
@@ -559,7 +559,7 @@
       }
     }
     const w = vTarget && W[vTarget];
-    if (rp) { CHATS.sendVoiceTo(rp.wid, rp.sid, r.blob, extraFiles, sealed, modelRoute, stagedId, stagedId ? null : r.captureId, rp.steerRunId, transcript, rp.space); sendToast(stagedId, 'Voice reply · waiting to send'); syncChatsPane(rp.wid); return 'sent'; }
+    if (rp) { sentTake = CHATS.sendVoiceTo(rp.wid, rp.sid, r.blob, extraFiles, sealed, modelRoute, stagedId, stagedId ? null : r.captureId, rp.steerRunId, transcript, rp.space); sendToast(stagedId || sentTake, 'Voice reply · waiting to send'); syncChatsPane(rp.wid); return 'sent'; }
     // A dump candidate is a new main-agent take through the outbox, never opened in a window (it may never be a thread).
     if (dumpIt) { const item = await OUTBOX.enqueue({ ...modelRoute, pickedFor: modelRoute?.agent || '', dump: true, custodyId: stagedId, captureId: stagedId ? null : r.captureId, kind: 'new', sessionId: '', audio: r.blob, text: transcript, instructions: vContext, how: 'voice, aimed at this thread', source: 'orb' }); sendToast(stagedId || item?.id || null, 'Recording kept · waiting to send'); return 'sent'; }
     if (w && aimSid) sentTake = CHATS.sendChat(w.id, transcript, 'voice, aimed at this thread', r.blob, { custodyId: stagedId, captureId: stagedId ? null : r.captureId, sid: aimSid, seal: sealed, route: modelRoute, files: extraFiles, ...(aimSid === '__new__' && !rp && typeof vSpace === 'string' ? { space: vSpace } : {}) });

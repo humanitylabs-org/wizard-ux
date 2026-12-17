@@ -41,7 +41,7 @@ function fixture({ viewport = 1920, count = 2, mono = false, sid = '__new__', na
   return { w, desk, width, get attr() { return attr; },
     text() { context.leaveAfterSend('qa', sid, sid === '__new__'); attr = w.thread || ''; },
     voice() {
-      const line = source.split('\n').find(x => x.includes('if (rp) { CHATS.sendVoiceTo(') || x.includes('if (rp) { const stayOnList'));
+      const line = source.split('\n').find(x => x.includes('if (rp) { sentTake = CHATS.sendVoiceTo(') || x.includes('if (rp) { const stayOnList'));
       assert.ok(line, 'actual composer-mic handoff branch found');
       vm.runInContext(`(function () { ${line} })()`, context);
     },
