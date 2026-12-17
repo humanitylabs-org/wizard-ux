@@ -140,8 +140,10 @@ const report = { origin, web, switch: ON ? 'on' : 'off', cases: [] };
         entry.inbox = await lay();
         await shot('1-inbox');
         assert.equal(entry.inbox.ids[0], 'qa-d0', 'Daily is the first Inbox row ' + JSON.stringify(entry.inbox.ids));
-        assert.equal(entry.inbox.badge, 2, 'Daily counts (two unread) ' + entry.inbox.badge);
+        // (off, the other device's chat is an ordinary unread thread: three)
+        assert.equal(entry.inbox.badge, ON ? 2 : 3, 'Daily counts ' + entry.inbox.badge);
         if (!ON) {
+          assert.ok(entry.inbox.ids.includes(OTHER), 'off: nothing is hidden ' + JSON.stringify(entry.inbox.ids));
           assert.deepEqual(entry.inbox.pills, ['Inbox', 'Sent'], 'off: the bar is Inbox · Sent ' + JSON.stringify(entry.inbox.pills));
           entry.pass = entry.errors.length === 0; if (!entry.pass) entry.failure = entry.errors.join('; ');
           continue;
