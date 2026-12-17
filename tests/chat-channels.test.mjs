@@ -732,7 +732,7 @@ test('voice: the orb and the box mic in front of a channel start a new chat ther
   assert.deepEqual(plain(deskTake(false, 'w1', () => null)), { vSpace: null });
   assert.deepEqual(plain(deskTake(true, 'w1', () => 'launch')), { vSpace: null }, 'a forced new chat is not a channel take');
   // The desktop's aimed send carries that Space on a new chat only (the real statement in desktop.js).
-  const aimed = stmt(desk, 'if (w && aimSid) CHATS.sendChat(');
+  const aimed = stmt(desk, 'if (w && aimSid) sentTake = CHATS.sendChat(');
   const deskSend = (aimSid, rp, vSpace) => { const out = []; runRecording(aimed, { w: { id: 'w1' }, aimSid, rp, vSpace, r: {}, CHATS: { sendChat: (...a) => out.push(a) } }); return out[0]?.[4].space; };
   assert.equal(deskSend('__new__', null, 'launch'), 'launch'); assert.equal(deskSend('__new__', null, ''), '', 'General');
   assert.equal(deskSend('sid1', null, 'launch'), undefined, 'a reply to a thread'); assert.equal(deskSend('__new__', { id: 'q' }, 'launch'), undefined, 'a quoted reply');

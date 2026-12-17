@@ -10,6 +10,9 @@ import { between } from './fixtures/source-slice.mjs';
 
 const routing = readFileSync(new URL('../web/app-routing.js', import.meta.url), 'utf8');
 const code = between(routing, '  const SEND_SLOW_MS', '  function showRouted(');
+// The receipt watcher the phone pill and the desktop toast share (WosOutbox.watchSent in web/outbox.js).
+const outbox = readFileSync(new URL('../web/outbox.js', import.meta.url), 'utf8');
+const watch = between(outbox, '  const NOT_SENT', '  }; // end watchSentOn') + '  };\n';
 
 function rig() {
   const items = new Map(), sent = new Set(), changes = new Set(), timers = [];
@@ -30,7 +33,7 @@ function rig() {
     setTimeout(fn, ms) { const t = { fn, ms, on: true }; timers.push(t); return t; },
     clearTimeout(t) { if (t) t.on = false; },
   };
-  vm.runInNewContext(code + '\nthis.awaitSent = awaitSent;', ctx);
+  vm.runInNewContext(watch + 'OUTBOX.watchSent = watchSentOn(OUTBOX);\n' + code + '\nthis.awaitSent = awaitSent;', ctx);
   return {
     ctx, items, painted, hides, voices, voice,
     receipt(it) { for (const fn of [...sent]) fn(it, { runId: 'r1' }); },
@@ -182,4 +185,48 @@ test('when another notice took the pill, the receipt paints no Sent but the orb 
   assert.equal(r.ctx.V.sendSpin, null);
   assert.equal(r.voices.at(-1), 'idle', 'the orb is repainted at rest');
   assert.equal(r.voices.length, 2);
+});
+
+// The desktop says the same through its toast (wizard-os#1668: one UI): the real sendToast() from web/desktop/desktop.js.
+const desk = readFileSync(new URL('../web/desktop/desktop.js', import.meta.url), 'utf8');
+const deskCode = between(desk, '  let sendToastN = 0;', '  // Composer mic:');
+function deskRig(items = new Map()) {
+  const shown = [], watches = [];
+  const t = { dataset: {}, classList: { on: false, contains() { return this.on; }, remove() { this.on = false; } } };
+  const ctx = {
+    shown, watches, t, items,
+    $: () => t,
+    toast(icon, text) { delete t.dataset.take; t.classList.on = true; shown.push({ icon, text }); },
+    toastT: { clear() {} },
+    OUTBOX: { get: id => items.get(id), watchSent(id, done) { watches.push({ id, done }); return () => {}; } },
+  };
+  vm.runInNewContext(deskCode + '\nthis.sendToast = sendToast;', ctx);
+  return ctx;
+}
+const flush = () => new Promise(r => setTimeout(r, 0));
+
+test('desktop: Sending… until that take\'s receipt, then Sent; a late or failed send keeps the old note', async () => {
+  const d = deskRig(new Map([['a', { id: 'a', state: 'sending' }]]));
+  d.sendToast('a', 'Recording kept · waiting to send'); await flush();
+  assert.deepEqual(d.shown.at(-1), { icon: '', text: 'Sending…' });
+  d.watches[0].done('sent');
+  assert.deepEqual(d.shown.at(-1), { icon: '', text: 'Sent' });
+  const l = deskRig(new Map([['a', { id: 'a', state: 'sending' }]]));
+  l.sendToast('a', 'Voice reply · waiting to send'); await flush();
+  l.watches[0].done('late');
+  assert.deepEqual(l.shown.at(-1), { icon: '✦', text: 'Voice reply · waiting to send' });
+});
+
+test('desktop: a newer toast wins over a late receipt; no take or no item keeps the old note', async () => {
+  const d = deskRig(new Map([['a', { id: 'a', state: 'sending' }]]));
+  d.sendToast(Promise.resolve({ id: 'a' }), 'late note'); await flush();
+  d.toast('!', 'Something else');
+  d.watches[0].done('sent');
+  assert.equal(d.shown.at(-1).text, 'Something else', 'no stale Sent over a newer notice');
+  const n = deskRig();
+  n.sendToast(null, 'late note');
+  assert.deepEqual(n.shown, [{ icon: '✦', text: 'late note' }]);
+  n.sendToast(Promise.resolve(null), 'late note'); await flush();
+  assert.equal(n.shown.at(-1).text, 'late note', 'a send that made no outbox item');
+  assert.ok(!n.shown.some(s => s.text === 'Sent'));
 });

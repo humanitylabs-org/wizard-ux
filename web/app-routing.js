@@ -206,16 +206,16 @@ window.WizCore.appParts.routing = function ({ $, APP, appAt, appByName, APPS, ap
    * enqueue), then plain "Sent" for a moment while the orb eases back to rest. A take that waits, fails or is slow
    * gets the usual "Waiting to send" instead, never a false Sent, and a newer take wins over a late receipt.
    * Returns false when it does not own the pill (no take in custody, a typed send, the full card, a retry). */
-  const SEND_SLOW_MS = 5000, NOT_SENT = ['failed', 'unconfirmed', 'held', 'empty', 'missing', 'waiting'];
+  const SEND_SLOW_MS = 5000;
   let sendWait = null;
   function awaitSent(snap, label) {
     const id = snap?.custodyId;
-    if (!id || snap.retrying || !isPill() || !OUTBOX?.onSent || !OUTBOX.get || OUTBOX.get(id)?.state === 'sent') return false;
+    if (!id || snap.retrying || !isPill() || !OUTBOX?.watchSent || !OUTBOX.get || OUTBOX.get(id)?.state === 'sent') return false;
     sendWait?.stop();
     V.sendSpin = id; setVoice('idle'); // the take is the outbox's now: the orb takes a new take at once, still spinning
     txPill('', 'Sending…', 'agent plain', label); tx.dataset.take = id;
-    const offs = [];
-    const w = { stop() { offs.splice(0).forEach(f => { try { typeof f === 'function' ? f() : clearTimeout(f); } catch (e) {} }); if (sendWait === w) sendWait = null; if (V.sendSpin === id) V.sendSpin = null; } };
+    let unwatch = null;
+    const w = { stop() { unwatch?.(); unwatch = null; if (sendWait === w) sendWait = null; if (V.sendSpin === id) V.sendSpin = null; } };
     sendWait = w;
     const mine = () => sendWait === w && tx.dataset.take === id && isPill() && tx.parentElement?.classList.contains('tx') && V.state === 'idle';
     const end = how => {
@@ -227,19 +227,8 @@ window.WizCore.appParts.routing = function ({ $, APP, appAt, appByName, APPS, ap
       else { txPill('✦', 'Waiting to send', 'agent', label); txHide(1400); }
       setVoice('idle'); // the orb eases back to rest (or to the dictation look over a focused field)
     };
-    // Only onSent (the box's receipt) paints Sent. A 'sent' state without it is a withdrawn, discarded or locally completed
-    // take (outbox del()/completeLocal markers): nothing was delivered, so the pill just goes.
-    const check = () => {
-      const it = OUTBOX.get(id); if (!it) return;
-      if (it.state === 'sent') { if (it.withdrawn || it.compact || it.localCompleted || it.completion === 'local') end('quiet'); }
-      // A reply into a thread whose agent is mid-answer waits its turn for a moment (outbox steer wait): that is a
-      // healthy send, so Sending… stays; the slow bound below still says Waiting to send if it lasts.
-      else if (it.state === 'waiting' && it.steerWaitSince && (it.steerWaits || 0) < 3) return;
-      else if (NOT_SENT.includes(it.state)) end('late');
-    };
-    offs.push(OUTBOX.onSent(it => { if (it?.id === id) end(it.dumped ? 'quiet' : 'sent'); }));
-    if (OUTBOX.onChange) offs.push(OUTBOX.onChange(check));
-    offs.push(setTimeout(() => end('late'), SEND_SLOW_MS));
+    // Only the outbox's receipt paints Sent (WosOutbox.watchSent: never transcription, staging or enqueue).
+    unwatch = OUTBOX.watchSent(id, end, SEND_SLOW_MS);
     return true;
   }
   function showRouted(kind, label) {
