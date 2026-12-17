@@ -327,7 +327,7 @@
    * (POST <messenger>/api/agent-send, wizard-messenger#877), which sends in the background, and a slim bar says
    * Sent / Couldn't send / Messenger is locked. Only the owner's own tap on Send (a trusted click) sends: the preview
    * call carries no request id, so it can never send. A Messenger without the route (404) gets today's handoff.
-   * Photos and files keep today's path. Same sheet and code path in every layout. */
+   * Pictures and files keep today's path. Same sheet and code path in every layout. */
   const SEND_TWEAK = 'wizard/share-send', SEND_APP = 'messenger', SENT_MS = 6000;
   const sendOn = () => { try { return String(document.documentElement?.dataset?.tweaks || '').split(/\s+/).includes(SEND_TWEAK); } catch (_) { return false; } };
   const canSend = (appId, kind) => appId === SEND_APP && (kind === 'text' || kind === 'url') && sendOn() && typeof window.fetch === 'function';

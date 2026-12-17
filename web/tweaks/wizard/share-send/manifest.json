@@ -13,5 +13,5 @@
     "humanitylabs-org/wizard-ux#3074"
   ],
   "filed_by": "James",
-  "description": "Share a reply to a Messenger person and a send sheet opens right in the chat: edit the words and tap Send, Messenger sends it in the background and a slim bar says Sent to <name> with Open chat and Dismiss. An agent's reply goes out as the agent's (a From line on WhatsApp, Telegram and other bridged chats). Photos and files go to Messenger as before."
+  "description": "Share a reply to a Messenger person and a send sheet opens right in the chat: edit the words and tap Send, Messenger sends it in the background and a slim bar says Sent to <name> with Open chat and Dismiss. An agent's reply goes out as the agent's (a From line on WhatsApp, Telegram and other bridged chats). Pictures and files go to Messenger as before."
 }
