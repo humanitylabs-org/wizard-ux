@@ -94,3 +94,33 @@ test('agent parity: routed rows (host-profile, container, restricted) draw the s
     for (const id of Object.keys(main)) assert.equal(iconOf(routed[id].body), iconOf(main[id].body), `${agent} ${id}`);
   }
 });
+
+// The WizardOS folder's own ink (humanitylabs-org/wizard-ux#3075): only a tag whose own name is WizardOS gets
+// `ch-ti-wos` (its violet, 700 name and 1.85 stroke are in core/chats-cool-icons.css, measured by
+// tests/qa-wizardos-folder-ink.cjs); a folder in the same hash slot and another folder with the bolt keep their look.
+test('the WizardOS folder alone gets its own ink class, in Inbox and in its own list; its peers keep theirs', () => {
+  Object.assign(TAGS, { wos: '⚡ WizardOS', wos2: '🧙 wizard os', peer: '📚 Reading', bolt: '⚡ Power', warn: '⚠️ WizardOS' });
+  try {
+    const p = part(), r = draw(p, [row('wos', 'Phone layout review'), row('wos2', 'Hat folder'), row('peer', 'Chapter two'), row('bolt', 'Solar panels'), row('warn', 'Disk'), row('lunch', 'Lunch')]);
+    const T = p.ctx.WizCore.tagIcons;
+    assert.equal(T.tint('WizardOS'), T.tint('Reading'), 'the peer shares the WizardOS hash slot');
+    assert.match(r.wos.cls, new RegExp(`\\bch-ti ch-ti-${T.tint('WizardOS')} ch-ti-wos\\b`), 'its slot stays, the ink class is added');
+    assert.equal(iconOf(r.wos.body), 'zap', 'the same bolt outline');
+    assert.match(r.wos2.cls, /\bch-ti-wos\b/, 'case and spaces in the name are ignored, any emoji');
+    for (const id of ['peer', 'bolt', 'warn', 'lunch']) assert.doesNotMatch(r[id].cls, /ch-ti-wos/, id);
+    assert.equal(iconOf(r.bolt.body), 'zap', 'another folder with the bolt keeps its bolt and slot');
+    assert.match(r.warn.cls, /ch-ti-danger/, 'a warning tag keeps its danger colour');
+    const list = wraps(p.api.tagRowsBody({ id: 'w' }, { name: TAGS.wos }, [row('wos', 'Phone layout review')]));
+    assert.match(list.wos.cls, /\bch-ti-wos\b/, 'the folder\'s own list draws the same row');
+    assert.match(list.wos.body, /class="ch-ib-from">WizardOS</, 'the name itself is unchanged');
+  } finally { for (const k of ['wos', 'wos2', 'peer', 'bolt', 'warn']) delete TAGS[k]; }
+});
+
+test('the WizardOS ink: the issue\'s two colours, a heavier name and stroke, scoped to ch-ti-wos', () => {
+  const css = read('web/core/chats-cool-icons.css');
+  assert.match(css, /\.ch-ti\.ch-ti-wos \{ --ch-ti-ink: light-dark\(color\(srgb 0\.3216 0\.1882 0\.7922\), color\(srgb 0\.6078 0\.5137 1\)\); \}/);
+  assert.match(css, /\.ch-ti-wos \.ch-ib-from \{ font-weight: 700; \}/);
+  assert.match(css, /\.ch-ti-wos \.ch-ib-av\.ch-ib-ti > svg\.ch-ti-ic:not\(#_\):not\(#_\) \{ stroke-width: 1\.85; \}/);
+  const hex = h => [1, 3, 5].map(i => (parseInt(h.slice(i, i + 2), 16) / 255).toFixed(4).replace(/0+$/, '').replace(/\.$/, ''));
+  assert.deepEqual(hex('#5230CA'), ['0.3216', '0.1882', '0.7922']); assert.deepEqual(hex('#9B83FF'), ['0.6078', '0.5137', '1']);
+});

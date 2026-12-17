@@ -48,6 +48,13 @@ html:root .ch-ib-wrap:not(.ch-ti):has(.ch-ib-subj[data-tint="3"]) { --nci: color
 html:root .ch-ib-wrap:not(.ch-ti):has(.ch-ib-subj[data-tint="4"]) { --nci: color(srgb 0.5255 0.7490 0.7686); }
 html:root .ch-ib-wrap:not(.ch-ti):has(.ch-ib-subj[data-tint="5"]) { --nci: color(srgb 0.8118 0.6588 0.9176); }
 html:root .ch-ib-wrap:not(.ch-ti):has(.ch-ib-subj[data-tint="6"]) { --nci: color(srgb 0.6627 0.7216 0.8000); }
+/* The WizardOS folder (humanitylabs-org/wizard-ux#3075, Robert's approved mockup, on for everyone): its name and outline
+ * in one stronger violet (#9B83FF on a dark skin, #5230CA on a light one), the name at 700 and the outline's stroke at
+ * 1.85 on the 24 grid. Only `ch-ti-wos` (a tag named WizardOS, core/chats-inboxrows.js ibTagFace) gets it; the disc,
+ * the glow (still its slot's tint), sizes and layout stay as every tag row has them. */
+html:root:root .ch-list .ch-ib-wrap.ch-ti.ch-ti-wos { --ch-ti-ink: light-dark(color(srgb 0.3216 0.1882 0.7922), color(srgb 0.6078 0.5137 1)); }
+html:root:root .ch-list .ch-ib-wrap.ch-ib-slim.ch-ti.ch-ti-wos .ch-ib-from { font-weight: 700; }
+html:root:root .ch-list .ch-ib-wrap.ch-ti.ch-ti-wos .ch-ib-av.ch-ib-ti > svg.ch-ti-ic:not(#_):not(#_) { stroke-width: 1.85; }
 /* The Inbox count on the word's baseline: the title (and the switcher button holding it) align their text by
  * baseline; the ▾ stays centred, and the line stays centred in the 44 px button (align-content on a wrapping line). */
 html:root .ch-tbar-t:has(> .ch-tbar-n),
@@ -58,6 +65,7 @@ html:root .ch-tbar-t .ch-tbar-pick:has(> .ch-tbar-n) > :not(span, .ch-tbar-n) { 
  * and every glyph and name fell back to the white text colour on no disc. One mix that reads on dark and light skins. */
 @supports not (color: light-dark(white, black)) {
   html:root:root .ch-ti:not(#_) { --ch-ti-ink: color-mix(in srgb, var(--ch-ti) 70%, var(--wz-text)); }
+  html:root:root .ch-list .ch-ib-wrap.ch-ti.ch-ti-wos:not(#_) { --ch-ti-ink: color-mix(in srgb, color(srgb 0.6078 0.5137 1) 70%, var(--wz-text)); }
   html:root:root .ch-list .ch-ib-wrap.ch-ti .ch-ib-av.ch-ib-ti:not(#_) { background: color-mix(in srgb, var(--ch-ti) 18%, transparent); }
   html:root:root .ch-ib-av.ch-ib-subj:not(#_) { background: color-mix(in srgb, var(--ch-ib-tint) 18%, transparent); }
   html:root:root .ch-ib-av.ch-ib-subj:has(> .ch-ti-ic):not(#_) { color: color-mix(in srgb, var(--ch-ib-tint) 70%, var(--wz-text)); }
