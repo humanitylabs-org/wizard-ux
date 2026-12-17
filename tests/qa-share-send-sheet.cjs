@@ -4,13 +4,14 @@
 // POST /messenger/api/agent-send (wizard-messenger#877: `preview: true` without a request id sends nothing).
 //   QA_PLAYWRIGHT=<path to playwright> node tests/qa-share-send-sheet.cjs
 //   QA_WEB=<an older web/> QA_EXPECT=broken: the checks must fail there.   QA_SWITCH=off: the switch stays off.
+//   QA_PREVIEW=1: Messenger answers `preview: true` (default: it refuses a send without a request id, like wizard-messenger#878).
 //   QA_SHOTS=<dir>: phone-size (412 px) shots: sheet.png (send sheet), bar.png (Sent bar); desktop-sheet.png.
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const WEB = process.env.QA_WEB ? path.resolve(process.env.QA_WEB) : path.join(__dirname, '..', 'web');
-const SHOTS = process.env.QA_SHOTS || '', SWITCH = process.env.QA_SWITCH !== 'off';
+const SHOTS = process.env.QA_SHOTS || '', SWITCH = process.env.QA_SWITCH !== 'off', PREVIEW = process.env.QA_PREVIEW === '1';
 const REPLY = 'Lunch moved to 1 pm at Lola. I booked a table for four.';
-const PEOPLE = [{ id: 'wa-miguel', name: 'Miguel', detail: 'WhatsApp', net: 'whatsapp' }, { id: 'wz-ana', name: 'Ana Ruiz', detail: 'Wizard', net: 'wizard' }, { id: 'tg-ben', name: 'Ben Okafor', detail: 'Telegram', net: 'telegram' }];
+const PEOPLE = [{ id: 'wa-miguel', name: 'Miguel', detail: 'WhatsApp', net: 'whatsapp' }, { id: 'wz-ana', name: 'Ana Ruiz', detail: 'Messenger', net: 'messenger' }, { id: 'tg-ben', name: 'Ben Okafor', detail: 'Telegram', net: 'telegram' }];
 const page = () => `<!doctype html><html${SWITCH ? ' data-tweaks="wizard/share-send"' : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <link rel="stylesheet" href="/wizard-os-home/core/base.css"><link rel="stylesheet" href="/wizard-os-home/core/chats.css"><link rel="stylesheet" href="/wizard-os-home/core/share-sheet.css">
 </head><body style="margin:0;background:#111;color:#eee;font:15px system-ui"><div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -38,12 +39,12 @@ function serve() {
         const body = JSON.parse(b || '{}'); box.calls.push({ ...body, headers: { send: req.headers['x-wizard-send'], type: req.headers['content-type'] } });
         if (box.mode === 'none') return json(404, { error: 'not found' });
         if (req.headers['x-wizard-send'] !== '1') return json(403, { code: 'send_header_required' });
-        if (box.mode === 'locked') return json(403, { code: 'owner_unlock_required', error: 'Unlock Messages first' });
+        if (box.mode === 'locked') return json(403, { ok: false, state: 'failed', error: 'locked', code: 'vault_locked' });
         const p = PEOPLE.find(x => x.id === body.chat_id); if (!p) return json(404, { code: 'unknown_chat' });
-        const out = (body.as_agent && p.net !== 'wizard' ? `From ${body.as_agent.name}\n\n` : '') + body.text;
-        if (body.preview === true && !body.request_id) return json(200, { state: 'preview', network: p.net, network_label: p.detail, text: out });
-        if (!/^[A-Za-z0-9_-]{8,64}$/.test(body.request_id || '')) return json(400, { code: 'invalid_request_id' });
-        if (box.mode === 'fail') return json(502, { code: 'network_error', error: 'WhatsApp is not reachable' });
+        const out = (body.as_agent && p.net !== 'messenger' ? `From ${body.as_agent.name}\n\n` : '') + body.text;
+        if (PREVIEW && body.preview === true && !body.request_id) return json(200, { state: 'preview', network: p.net, network_label: p.detail, text: out });
+        if (!/^[A-Za-z0-9_-]{8,64}$/.test(body.request_id || '')) return json(400, { ok: false, state: 'failed', error: 'invalid', code: 'invalid_client_id' });
+        if (box.mode === 'fail') return json(502, { ok: false, state: 'failed', error: 'network_error', code: 'bridge_down' });
         if (!box.sent.has(body.request_id)) box.sent.set(body.request_id, { chat: p.id, text: out, as: body.as_agent || null });
         return json(200, { state: 'sent', message_id: 'm-' + box.sent.size });
       });
@@ -96,7 +97,7 @@ async function run(browser, layout) {
     ok(!s.send && !s.share, `${tag}: Send closes both sheets at once`);
     const sent = [...box.sent.values()];
     ok(sent.length === 1 && sent[0].chat === 'wa-miguel' && sent[0].text === 'From Archimedes\n\n' + REPLY.replace('four', 'five'), `${tag}: Messenger got it once, with the edit and the From line (${JSON.stringify(sent)})`);
-    ok(sent[0]?.as?.name === 'Archimedes' && sent[0]?.as?.owner === 'James', `${tag}: as the agent (${JSON.stringify(sent[0]?.as)})`);
+    ok(PREVIEW ? sent[0]?.as?.name === 'Archimedes' && sent[0]?.as?.owner === 'James' : sent[0]?.as === null, `${tag}: ${PREVIEW ? 'as the agent (Messenger adds the line)' : 'the shown From line is part of the words'} (${JSON.stringify(sent[0]?.as)})`);
     ok(/^Sent to Miguel/.test(s.bar) && /Open chat/.test(s.bar) && /Dismiss/.test(s.bar), `${tag}: the bar says Sent to Miguel · Open chat · Dismiss (${s.bar})`);
     const geo = await p.evaluate(() => { const b = document.querySelector('.wos-sent-bar').getBoundingClientRect(), c = document.querySelector('.ch-compose').getBoundingClientRect(); return { bar: b.bottom, comp: c.top, h: b.height, under: document.elementFromPoint(20, 30)?.closest('.wos-share, .wos-sent-bar') ? 'covered' : 'chat' }; });
     ok(geo.bar <= geo.comp && geo.h < 64, `${tag}: a slim bar above the composer (${JSON.stringify(geo)})`);
@@ -111,7 +112,7 @@ async function run(browser, layout) {
     // 2. A Wizard (Marmot) contact: no From line; the agent label is Messenger's.
     const before = box.sent.size;
     await openTo(p, '#share-agent', 'wz-ana'); s = await state(p);
-    ok(s.send && s.pre === '' && /Sends as Archimedes/.test(s.as) && s.net === 'Wizard', `${tag}: Wizard contact: no From line, sends as Archimedes (${JSON.stringify([s.pre, s.as, s.net])})`);
+    ok(s.send && s.pre === '' && /Sends as Archimedes/.test(s.as) && s.net === 'Messenger', `${tag}: Wizard contact: no From line, sends as Archimedes (${JSON.stringify([s.pre, s.as, s.net])})`);
     await p.click('.wos-share-send [data-shsn-send]'); await p.waitForTimeout(600);
     const ana = [...box.sent.values()].at(-1); ok(box.sent.size === before + 1 && ana.text === REPLY && ana.as?.name === 'Archimedes', `${tag}: Wizard contact gets the plain text with the agent field (${JSON.stringify(ana)})`);
     // 3. James's own words: no label, no From line.

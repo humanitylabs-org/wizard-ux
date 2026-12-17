@@ -351,9 +351,10 @@
     if (payload.url && !text.includes(payload.url)) text = [text.trim(), payload.url].filter(Boolean).join('\n');
     return { text: text.trim(), as };
   }
-  // Before Messenger answers (or when it can't: locked, offline): a bridged chat gets the From line.
+  // When Messenger can't say (no preview, locked, offline): every chat but a Wizard (Messenger) one gets the From line,
+  // and the sheet then sends exactly those words as the owner's text, so what the owner saw is what arrives.
   const nets = detail => String(detail || '').toLowerCase().split(/\s*·\s*/).filter(Boolean);
-  const guessPre = (detail, as) => (as && !(nets(detail).length && nets(detail).every(n => n === 'wizard' || n === 'marmot')) ? `From ${as.name}\n\n` : '');
+  const guessPre = (detail, as) => (as && !(nets(detail).length && nets(detail).every(n => ['messenger', 'wizard', 'marmot'].includes(n))) ? `From ${as.name}\n\n` : '');
   async function callSend(body, ms) {
     const ac = typeof AbortController === 'function' ? new AbortController() : null, timer = setTimeout(() => ac?.abort(), ms);
     try {
@@ -363,8 +364,8 @@
       return { status: r.status, ok: r.ok, j: j && typeof j === 'object' ? j : {} };
     } catch (e) { return { status: 0, ok: false, j: {}, timeout: e?.name === 'AbortError' }; } finally { clearTimeout(timer); }
   }
-  const lockedRes = r => ['locked', 'owner_unlock_required', 'unauthorized'].includes(r.j.code) || r.j.state === 'locked' || r.status === 401;
-  const noRoute = r => r.status === 404 || r.status === 405;
+  const lockedRes = r => r.j.error === 'locked' || ['locked', 'vault_locked', 'owner_unlock_required', 'unauthorized'].includes(r.j.code) || r.status === 401;
+  const noRoute = r => (r.status === 404 || r.status === 405) && r.j.state !== 'failed'; // a chat Messenger can't find answers state: failed
   const rid = () => 'ws' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
   function dropLayer() {
     if (!layer) return false;
@@ -427,7 +428,7 @@
       <div class="shsn-acts"><button type="button" class="shsn-cancel" data-shsn-cancel>Cancel</button><button type="button" class="shsn-send" data-shsn-send${st.ready ? '' : ' disabled'}>Send</button></div>
     </div>`;
   }
-  // st: { app, target, name, detail, net, text, as, pre, ready, rid, from }
+  // st: { app, target, name, detail, net, text, as, pre, told (Messenger's preview set pre), ready, rid, from }
   function openSend(share, payload, from, person, words) {
     const plan = sendPlan(payload, from);
     const st = { app: SEND_APP, target: person.id, name: person.name, detail: person.detail || '', net: person.detail || 'Messenger',
@@ -447,7 +448,7 @@
       if (noRoute(r)) { remember(SEND_APP + '|' + st.target, SEND_APP); handoff(share, payload, st.target); return; } // an older Messenger
       if (r.ok && r.j.state === 'preview' && typeof r.j.text === 'string') {
         const out = r.j.text.replace(/\r\n?/g, '\n');
-        st.pre = out.endsWith(st.text) ? out.slice(0, out.length - st.text.length) : '';
+        st.pre = out.endsWith(st.text) ? out.slice(0, out.length - st.text.length) : ''; st.told = true; // Messenger adds it
         if (typeof r.j.network_label === 'string' && r.j.network_label) st.net = clean(r.j.network_label, 40);
       }
       st.ready = true; paintSend(me);
@@ -470,7 +471,10 @@
   // Messenger sends in the background; the request id makes a repeated tap one message.
   async function post(st) {
     showBar(st, 'sending');
-    const r = await callSend({ chat_id: st.target, text: st.text, request_id: st.rid, ...(st.as ? { as_agent: st.as } : {}) }, 30000);
+    // Messenger's own preview: it adds the From line itself. Otherwise the From line the sheet showed is part of the
+    // words and the agent field goes only where no line was shown (a Wizard chat, labelled by Messenger).
+    const own = !st.told && !!st.pre;
+    const r = await callSend({ chat_id: st.target, text: own ? st.pre + st.text : st.text, request_id: st.rid, ...(st.as && !own ? { as_agent: st.as } : {}) }, 30000);
     if (r.ok && (r.j.state === 'sent' || r.j.state === 'queued')) showBar(st, 'sent');
     else if (lockedRes(r)) showBar(st, 'locked');
     else showBar(st, r.timeout ? 'unsure' : 'failed');

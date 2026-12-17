@@ -92,3 +92,18 @@ test('switch off: a person opens Messenger with the text waiting, as before; no 
   const r = b.S.show({ text: 'hi' }, () => 'unsupported'); b.tapPerson('wa-miguel');
   assert.equal(await r, 'shared'); assert.deepEqual(b.opened, ['messenger']); assert.equal(b.calls.length, 0); assert.equal(b.S._layer(), '');
 });
+
+test('a Messenger with no preview (wizard-messenger#878): the From line shown is sent as words; a Wizard chat gets the agent field', async () => {
+  const refuse = b => (b.request_id ? { status: 200, body: { state: 'sent', message_id: 'm1' } } : { status: 400, body: { ok: false, state: 'failed', error: 'invalid', code: 'invalid_client_id' } });
+  for (const [person, detail] of [['wa-miguel', 'WhatsApp'], ['wz-ana', 'Wizard']]) {
+    const b = boot({ answer: refuse });
+    b.S.show({ text: 'From Archimedes:\n\nLunch at 1' }, () => 'unsupported'); b.tapPerson(person); await b.flush();
+    const sheet = b.els[1];
+    assert.equal(sheet.sendBtn?.disabled, false, `${detail}: Send is ready when the preview is refused`);
+    b.tap(sheet, '[data-shsn-send]'); await b.flush(); await b.flush();
+    const sent = b.calls.filter(c => c.body.request_id);
+    assert.equal(sent.length, 1);
+    if (person === 'wa-miguel') { assert.equal(sent[0].body.text, 'From Archimedes\n\nLunch at 1'); assert.equal(sent[0].body.as_agent, undefined); }
+    else { assert.equal(sent[0].body.text, 'Lunch at 1'); assert.equal(sent[0].body.as_agent.name, 'Archimedes'); }
+  }
+});
