@@ -78,7 +78,7 @@ const shot=(pg,n)=>out?pg.screenshot({path:path.join(out,n)}):null;
   assert.equal(r.fold,'Not reachable (4)');assert.equal(r.foldShown,true);
   assert.deepEqual(r.rows.filter(x=>x.shown).map(x=>x.name),['Archimedes','Forum','Studio'],'only Wizards that answer (or the registry ones) show');
   assert.equal(r.rows.find(x=>x.name==='Studio').line,'studio'+T+' · Online');
-  assert.match(r.rows.find(x=>x.name==='Forum').line,new RegExp('^wizard-james-privacy'+T.replace(/\./g,'\\.')));
+  assert.ok(r.rows.find(x=>x.name==='Forum').line.startsWith('wizard-james-privacy'+T+' · '),'managed Forum shows its host');
   assert.equal(r.rows.find(x=>x.name==='forum').line,'forum'+T+' · Not reachable','the dead forum says where and that it is dead');
   await pg.locator('.wz-workspaces-fold').tap();await pg.waitForTimeout(200);
   r=await rows(pg);assert.equal(r.rows.filter(x=>x.shown).length,7,'the fold opens');await shot(pg,'phone-fold-open.png');
@@ -102,7 +102,7 @@ const shot=(pg,n)=>out?pg.screenshot({path:path.join(out,n)}):null;
    await pg.evaluate(()=>WizWorkspaces.openMenu(document.querySelector('.wz-workspaces-control')));await pg.waitForTimeout(400);
    r=await rows(pg);report.push({step:name,r});
    assert.deepEqual(r.rows.map(x=>x.name),['Archimedes','Studio','Forum'],name+': only living Wizards');
-   assert.match(r.rows.find(x=>x.name==='Studio').line,new RegExp('^studio'+T.replace(/\./g,'\\.')+' · '));
+   assert.ok(r.rows.find(x=>x.name==='Studio').line.startsWith('studio'+T+' · '),name+': host on the row');
    await shot(pg,name+'-menu.png');
    assert.deepEqual(errors,[],'page errors ('+name+')');await ctx.close();
   }
