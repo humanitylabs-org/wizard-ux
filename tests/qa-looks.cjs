@@ -4,7 +4,7 @@
 // desktop 1440x900 classic and AI apps, narrow 900x800):
 //  off: Settings › Appearance is the skins page as before (no Looks section), no Look frame, no Look file or
 //       /wizard/v1/looks read.
-//  on:  the page is titled Look and holds only the Looks gallery (Classic, Pasture, Office, the owner's Garden); Text
+//  on:  the page is titled Look and holds only the Looks gallery (Classic, the built-ins, the owner's Garden); Text
 //       size and Classic's skins moved to Display. Picking Pasture closes Settings and mounts ONE <iframe sandbox="allow-scripts"> (no
 //       allow-same-origin) served with the Look CSP; the shell's Settings cog sits over it in exactly the place of the
 //       shell's own cog (no corner door); it draws one sheep per chat, its chats.list rows carry no message text;
@@ -15,6 +15,9 @@
 //       notice after 5 s; ?look=classic loads Classic. Every built-in Look draws and keeps the cog at every size.
 //       From a fresh load with the Look on, each way of closing a tapped chat (phone Back, Android Back, browser Back,
 //       the chat's ‹; desktop Esc, browser Back, the chat's ×) brings the Look back, three times each (QA_WAYS picks).
+//       Guild Hall, Simple and Starship (issue 3096) put each chat in its Needs you / Working / Done group, a real tap
+//       opens exactly that thread in the Look's colours and closing it returns, an app opens and returns, Simple's box
+//       opens the composer.
 // QA_WEB=<dir>/web serves another build, QA_OUT=<dir> keeps screenshots, QA_CASES=phone,desktop,narrow picks windows,
 // QA_ORIGIN=http://127.0.0.1:<port> takes the shell's own files (and their headers) from a running wizard-ux image.
 const assert = require('node:assert/strict');
@@ -46,6 +49,17 @@ const OWN = {
   broken: { files: { 'index.html': '<!doctype html><meta charset="utf-8"><p>Never ready</p>' },
     look: { look: 1, id: 'broken', name: 'Broken', author: 'test', api: 'wizard.look/1', entry: 'index.html', permissions: [], shells: ['desktop', 'phone'], hash: 'sha256-broken-1' } },
 };
+// The built-in Looks (web/looks/index.json order): what one chat is drawn as, the app row, and for the issue 3096
+// Looks the Needs you / Working / Done groups, and Simple's writing box.
+const theme = id => JSON.parse(fs.readFileSync(path.join(web, 'looks', id, 'look.json'), 'utf8')).theme.bg;
+const BUILTIN = {
+  pasture: { item: '.sheep' },
+  office: { item: '.desk', app: '.door' },
+  'guild-hall': { item: '.hero', app: '.stall', groups: { needs: '#z-needs', working: '#z-working', done: '#z-done' } },
+  simple: { item: '.card', app: '.app', groups: { needs: '[data-group="needs"]', working: '[data-group="working"]', done: '[data-group="done"]' }, write: '#write' },
+  starship: { item: '.ship', app: '.console', groups: { needs: '#f-hail', working: '#f-flight', done: '#f-dock' } },
+};
+for (const id of Object.keys(BUILTIN)) BUILTIN[id].bg = theme(id);
 const VARIANTS = { phone: { w: 390, h: 844, phone: true }, desktop: { w: 1440, h: 900 }, apps: { w: 1440, h: 900, view: 'ai-apps' }, narrow: { w: 900, h: 800 }, appsnarrow: { w: 900, h: 800, view: 'ai-apps', noCog: true } }; // AI apps below 1100 px: the phone's bar, no cog in Classic (the Look draws its own top right)
 const cases = (process.env.QA_CASES || 'phone,desktop,apps,narrow,appsnarrow').split(',');
 const type = f => f.endsWith('.js') ? 'text/javascript' : f.endsWith('.css') ? 'text/css' : f.endsWith('.html') ? 'text/html' : f.endsWith('.json') ? 'application/json' : f.endsWith('.png') ? 'image/png' : f.endsWith('.svg') ? 'image/svg+xml' : 'application/octet-stream';
@@ -177,7 +191,7 @@ async function closeFront(page) {
         r.onTitle = await s.page.locator('.st-page-head h3:visible').innerText();
         assert.equal(r.onTitle, 'Look');
         r.cards = await s.page.evaluate(() => [...document.querySelectorAll('[data-look-pick]')].filter(n => n.getClientRects().length).map(n => n.dataset.lookPick));
-        assert.deepEqual(r.cards, ['classic', 'pasture', 'office', 'garden', 'broken'], `${name} cards`);
+        assert.deepEqual(r.cards, ['classic', ...Object.keys(BUILTIN), 'garden', 'broken'], `${name} cards`);
         assert.equal(await s.page.locator('[data-look-pick="classic"][aria-pressed="true"]:visible').count(), 1);
         await shot(s.page, `looks-${name}-on-settings.png`);
         // Text size is not a Look: it moved to Display, not deleted.
@@ -321,45 +335,69 @@ async function closeFront(page) {
         r.closeWaysErrors = s.log.errors; await s.context.close();
       }
       // ---- every built-in Look draws at this size, keeps the cog, and opens what it is asked to ----
-      for (const id of ['pasture', 'office']) {
-        const s = await shell(browser, name, { on: true, look: id });
+      for (const id of Object.keys(BUILTIN)) {
+        const B = BUILTIN[id], s = await shell(browser, name, { on: true, look: id });
         await s.page.waitForSelector('.wos-look iframe.wos-look-frame', { timeout: 15000 });
         const fr = s.page.frameLocator('.wos-look-frame');
-        await fr.locator(id === 'pasture' ? '.sheep' : '.desk').first().waitFor({ timeout: 8000 });
+        await fr.locator(B.item).first().waitFor({ timeout: 8000 });
         await nap(900);
         const cog = await lookCog(s.page);
         assert.ok(cog && cog.onTop, `${name} ${id}: the cog is over the Look`);
         r[id + 'Fits'] = await s.page.frameLocator('.wos-look-frame').locator('body').evaluate(b => ({ w: innerWidth, h: innerHeight, sw: document.documentElement.scrollWidth }));
         assert.ok(r[id + 'Fits'].sw <= r[id + 'Fits'].w + 1, `${name} ${id}: no sideways scroll ${JSON.stringify(r[id + 'Fits'])}`);
         await shot(s.page, `looks-${name}-${id}.png`);
-        if (id === 'office') {
-          r.desks = await fr.locator('.desk').count();
-          assert.equal(r.desks, ROWS.length);
-          await fr.locator('.door').first().waitFor({ timeout: 5000 });
-          r.doorIcons = await fr.locator('.door img').evaluateAll(n => n.map(i => ({ src: (i.getAttribute('src') || '').slice(0, 30), ok: i.complete && i.naturalWidth > 0 })));
-          assert.ok(r.doorIcons.some(i => i.ok) && r.doorIcons.every(i => !i.src || i.ok), `${name}: app doors show real icon images (never markup) ${JSON.stringify(r.doorIcons)}`);
-          // An app door opens that app; closing it brings the Office back.
-          const door = fr.locator('.door:not([data-app="wizard"])').first(), app = await door.getAttribute('data-app');
+        if (B.groups) { // issue 3096: one item per chat, each in its state's group; a real tap opens exactly that chat
+          r[id] = { items: await fr.locator(B.item).count() };
+          assert.equal(r[id].items, ROWS.length, `${name} ${id}: one item per chat`);
+          for (const [g, sel] of Object.entries(B.groups)) r[id][g] = await fr.locator(`${sel} ${B.item}`).evaluateAll(n => n.map(x => x.dataset.id));
+          assert.deepEqual([r[id].needs, r[id].working, r[id].done], [['qa-n1'], ['qa-w1', 'qa-w2'], ['qa-r1', 'qa-r2', 'qa-r3']], `${name} ${id}: chats sit in Needs you / Working / Done`);
+          await fr.locator(`${B.item}[data-id="qa-r2"]`).click();
+          r[id].thread = await s.page.waitForFunction(() => window.WosSkinHost.looksShell.route().thread === 'qa-r2' && document.querySelector('.wos-look')?.dataset.away === 'true', null, { timeout: 6000 }).then(() => true, () => false);
+          assert.ok(r[id].thread, `${name} ${id}: tapping a chat puts exactly that thread in front ${JSON.stringify(await front(s.page))}`);
+          r[id].threadBg = await s.page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
+          assert.equal(r[id].threadBg, B.bg, `${name} ${id}: the thread wears the Look's colours`);
+          await shot(s.page, `looks-${name}-${id}-thread.png`);
+          r[id].threadClosed = await closeFront(s.page);
+          assert.ok(r[id].threadClosed, `${name} ${id}: closing the thread brings the Look back ${JSON.stringify(await front(s.page))}`);
+          assert.ok((await lookCog(s.page))?.onTop, `${name} ${id}: the cog is back over the Look`);
+          if (B.write) { // Simple's one writing box opens Wizard's own composer, which stays until it is closed
+            await fr.locator(B.write).click();
+            const composing = () => document.querySelector('.wos-look')?.dataset.away === 'true' && window.WosSkinHost.looksShell.route().thread === '__new__';
+            r[id].compose = await s.page.waitForFunction(composing, null, { timeout: 6000 }).then(() => true, () => false);
+            await nap(3500); r[id].composeStays = await s.page.evaluate(composing);
+            assert.ok(r[id].compose && r[id].composeStays, `${name} ${id}: the writing box opens the composer and it stays ${JSON.stringify(await front(s.page))}`);
+            await shot(s.page, `looks-${name}-${id}-compose.png`);
+            r[id].composeClosed = await closeFront(s.page);
+            assert.ok(r[id].composeClosed, `${name} ${id}: closing the composer brings the Look back ${JSON.stringify(await front(s.page))}`);
+          }
+        }
+        if (B.app) {
+          if (id === 'office') { r.desks = await fr.locator('.desk').count(); assert.equal(r.desks, ROWS.length); }
+          await fr.locator(B.app).first().waitFor({ timeout: 5000 });
+          r[id + 'Icons'] = await fr.locator(`${B.app} img`).evaluateAll(n => n.map(i => ({ src: (i.getAttribute('src') || '').slice(0, 30), ok: i.complete && i.naturalWidth > 0 })));
+          assert.ok(r[id + 'Icons'].some(i => i.ok) && r[id + 'Icons'].every(i => !i.src || i.ok), `${name} ${id}: apps show real icon images (never markup) ${JSON.stringify(r[id + 'Icons'])}`);
+          // An app opens that app; closing it brings the Look back.
+          const door = fr.locator(`${B.app}:not([data-app="wizard"])`).first(), app = await door.getAttribute('data-app');
           await door.dispatchEvent('click');
           r.appOpen = await s.page.waitForFunction(a => { const x = window.WosSkinHost.looksShell.route(); return (x.app === a || x.panelApp === a) && document.querySelector('.wos-look')?.dataset.away === 'true'; }, app, { timeout: 6000 }).then(() => true, () => false);
           await nap(3500); // still in front after the Look's grace time
           r.appStays = await s.page.evaluate(a => { const x = window.WosSkinHost.looksShell.route(); return (x.app === a || x.panelApp === a) && document.querySelector('.wos-look')?.dataset.away === 'true'; }, app);
-          assert.ok(r.appStays, `${name}: the app (${app}) stays in front until it is closed`);
-          assert.ok(r.appOpen, `${name}: the tapped app (${app}) is in front`);
+          assert.ok(r.appStays, `${name} ${id}: the app (${app}) stays in front until it is closed`);
+          assert.ok(r.appOpen, `${name} ${id}: the tapped app (${app}) is in front`);
           r.appBg = await s.page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
-          assert.equal(r.appBg, '#241a12', `${name}: the app wears Office's colours`);
-          await shot(s.page, `looks-${name}-office-app.png`);
+          assert.equal(r.appBg, B.bg, `${name} ${id}: the app wears the Look's colours`);
+          await shot(s.page, `looks-${name}-${id}-app.png`);
           r.appClosed = await closeFront(s.page);
-          assert.ok(r.appClosed, `${name}: closing the app brings the Office back ${JSON.stringify(await front(s.page))}`);
-          // Phone: every app door, closed with Android Back and with the Home tab, lands on the Office (never bare Home).
+          assert.ok(r.appClosed, `${name} ${id}: closing the app brings the Look back ${JSON.stringify(await front(s.page))}`);
+          // Phone: every app (door, stall, console), closed with Android Back and with the Home tab, lands on the Look (never bare Home).
           // Desktop: Esc, browser Back and the window's own × / hide, and the Home tab where the phone's bar shows (900 px).
           const homeTab = await s.page.locator('.sec-tile[data-sec="home"]:visible').count();
           {
-            const apps = (await fr.locator('.door:not([data-app="wizard"])').evaluateAll(n => n.map(d => d.dataset.app))).slice(0, 4);
+            const apps = (await fr.locator(`${B.app}:not([data-app="wizard"])`).evaluateAll(n => n.map(d => d.dataset.app))).slice(0, 4);
             r.doorWays = {};
             for (const way of VARIANTS[name].phone ? ['native', 'home'] : [...(homeTab ? ['home'] : []), ...DESK_WAYS]) for (const a of apps) {
               await nap(400);
-              await fr.locator(`.door[data-app="${a}"]`).dispatchEvent('click');
+              await fr.locator(`${B.app}[data-app="${a}"]`).dispatchEvent('click');
               const open = await s.page.waitForFunction(() => document.querySelector('.wos-look')?.dataset.away === 'true', null, { timeout: 4000 }).then(() => true, () => false);
               await nap(1200);
               if (way === 'native') await s.page.evaluate(() => window.__wosNativeBack());
@@ -367,9 +405,9 @@ async function closeFront(page) {
               else await s.page.locator('.sec-tile[data-sec="home"]:visible').first().click();
               const back = await s.page.waitForFunction(() => document.querySelector('.wos-look') && document.querySelector('.wos-look').dataset.away !== 'true', null, { timeout: 2500 }).then(() => true, () => false);
               r.doorWays[way + ':' + a] = open && back ? 'ok' : `fail(open=${open},back=${back},${JSON.stringify((await front(s.page)).route)})`;
-              if (!back) { await shot(s.page, `looks-${name}-fail-door-${way}-${a}.png`); await s.page.evaluate(() => window.__wos?.onBack ? window.__wos.onBack() : window.__wux?.escStep?.()); await nap(1000); }
+              if (!back) { await shot(s.page, `looks-${name}-${id}-fail-door-${way}-${a}.png`); await s.page.evaluate(() => window.__wos?.onBack ? window.__wos.onBack() : window.__wux?.escStep?.()); await nap(1000); }
             }
-            assert.ok(Object.values(r.doorWays).every(x => x === 'ok'), `${name}: every Office door closes back to the Office ${JSON.stringify(r.doorWays)}`);
+            assert.ok(Object.values(r.doorWays).every(x => x === 'ok'), `${name} ${id}: every app closes back to the Look ${JSON.stringify(r.doorWays)}`);
           }
         }
         await s.context.close();

@@ -1,0 +1,44 @@
+/* Starship (built-in Look, wizard-ux issue 3096): an original sci-fi bridge and star map, drawn in CSS and canvases. */
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; -webkit-tap-highlight-color: transparent; user-select: none; }
+body { --space: #070b18; --hull: #121a33; --line: #2b3d6e; --ink: #d9ecff; --teal: #38e1c6; --amber: #ffb547; --hail: #ff5c7a; overflow: hidden auto; color: var(--ink);
+  background: radial-gradient(ellipse at 70% 30%, #1b2a5a55, #0000 60%), radial-gradient(ellipse at 15% 80%, #3a1b5a44, #0000 55%), var(--space); }
+body[data-alert="red-alert"] { --teal: #ff7a6b; --line: #6e2b3a; --hull: #241225; }
+.stars { position: fixed; inset: 0; z-index: -1; opacity: .9;
+  background-image: radial-gradient(1px 1px at 20px 30px, #fff, #0000), radial-gradient(1px 1px at 120px 80px, #cfe3ff, #0000), radial-gradient(1.5px 1.5px at 200px 150px, #fff, #0000), radial-gradient(1px 1px at 60px 190px, #ffe9c6, #0000), radial-gradient(1px 1px at 170px 230px, #fff, #0000);
+  background-size: 240px 260px; animation: drift 120s linear infinite; }
+@keyframes drift { to { background-position: -240px 0; } }
+.bridge { position: sticky; top: 0; z-index: 2; padding: max(12px, env(safe-area-inset-top)) 64px 8px 14px; background: linear-gradient(var(--hull), #0b1226); border-bottom: 2px solid var(--teal); box-shadow: 0 4px 18px #000a; }
+.bridge h1 { margin: 0; font-size: 18px; letter-spacing: .3em; text-transform: uppercase; color: var(--teal); }
+#count { margin: 2px 0 8px; font-size: 12px; opacity: .8; }
+#consoles { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 4px; scrollbar-width: none; }
+.console { position: relative; flex: none; width: 66px; padding: 6px 3px 4px; border: 1px solid var(--line); border-top: 3px solid var(--teal); border-radius: 3px 3px 10px 10px; background: linear-gradient(#18244a, #0d1530); color: var(--ink); font: inherit; font-size: 9px; cursor: pointer; }
+.console img { display: block; width: 28px; height: 28px; margin: 0 auto 4px; border-radius: 6px; background: #0b1226; box-shadow: 0 0 8px #38e1c655; }
+.console span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.console b { position: absolute; top: 2px; right: 3px; min-width: 16px; padding: 0 4px; border-radius: 8px; background: var(--hail); color: #fff; font-size: 9px; }
+#map { display: grid; grid-template-columns: 1fr; gap: 12px; padding: 14px 12px 96px; }
+.sector { position: relative; min-height: 140px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: #0b1226cc;
+  background-image: linear-gradient(#2b3d6e33 1px, #0000 1px), linear-gradient(90deg, #2b3d6e33 1px, #0000 1px); background-size: 28px 28px; }
+.sector h2 { margin: 0; font-size: 13px; letter-spacing: .2em; text-transform: uppercase; color: var(--teal); }
+.hail h2 { color: var(--hail); }
+.dock h2 { color: var(--amber); }
+.hint { margin: 0 0 8px; font-size: 10px; opacity: .6; }
+.dock::after { content: ""; position: absolute; right: 12px; top: 10px; width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--amber); box-shadow: inset 0 0 0 6px #0b1226, inset 0 0 0 9px #ffb54766; }
+.fleet { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px 6px; }
+.ship { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 4px 0 0; border: 0; background: none; color: var(--ink); font: inherit; cursor: pointer; }
+.ship canvas { width: 72px; height: 72px; image-rendering: pixelated; }
+.ship .nm { width: 100%; padding: 2px 4px; border: 1px solid var(--line); border-radius: 3px; background: #0b1226; font-size: 10px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+.ship .ring { position: absolute; top: 8px; left: 50%; width: 64px; height: 64px; margin-left: -32px; border-radius: 50%; border: 2px solid var(--hail); opacity: 0; display: none; }
+.ship[data-status="needs-you"] .ring { display: block; animation: hail 1.4s ease-out infinite; }
+.ship[data-status="needs-you"] .nm { border-color: var(--hail); color: #ffd0da; }
+.ship[data-status="needs-you"]::before { content: "HAIL"; position: absolute; top: -6px; right: 4px; padding: 0 3px; border-radius: 2px; background: var(--hail); color: #fff; font-size: 9px; letter-spacing: .1em; }
+.ship[data-unread="true"] .nm { border-color: var(--teal); }
+.ship[data-status="working"] canvas { animation: bob 2.2s ease-in-out infinite; }
+@keyframes hail { 0% { transform: scale(.6); opacity: .9; } 100% { transform: scale(1.3); opacity: 0; } }
+@keyframes bob { 50% { transform: translate(3px, -3px); } }
+.sector .none { margin: 6px 0; font-size: 11px; opacity: .55; }
+#empty { margin: 0; padding: 0 20px 110px; text-align: center; opacity: .8; }
+#channel { position: fixed; bottom: max(14px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); padding: 11px 22px; border: 2px solid var(--teal); border-radius: 22px; background: #0b1226; color: var(--teal); font: inherit; font-size: 14px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; box-shadow: 0 0 16px #38e1c655; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }
+@media (min-width: 760px) { #map { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; padding: 18px 18px 96px; } .sector { min-height: 58vh; } }
+@media (min-width: 1100px) { .ship canvas { width: 96px; height: 96px; } .ship .ring { top: 12px; width: 84px; height: 84px; margin-left: -42px; } .fleet { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); } }

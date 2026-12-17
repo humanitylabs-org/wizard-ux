@@ -1,0 +1,36 @@
+# Simple: recipe
+
+A whole-window Look for Wizard (Look API `wizard.look/1`, see LOOKS.md): calm, minimal and easy for anyone, the
+opposite end from Pasture. No characters, no animation. Files: `look.json`, `index.html`, `look.css`, `look.js`,
+`preview.png`, and `look-api.js` (the shell's client: `../look-api.js` for a built-in Look, a copy in the folder for
+an owner's Look).
+
+## look.json
+`{ "look": 1, "id": "simple", "api": "wizard.look/1", "entry": "index.html", "preview": "preview.png",
+"shells": ["desktop", "phone"], "theme": { "bg": "#f6f5f1", "ink": "#1d1d1b", "accent": "#2f6fd6" }, "permissions":
+["chats.list", "chats.watch", "chats.open", "apps.list", "apps.open", "compose.open"] }` plus name, author, description
+and two options: `text` (choice: large, larger; default large: 18 px or 21 px base type) and `dark` (toggle, default
+off: a near-black page with light text).
+
+## Page
+- System sans-serif type, 18 px base, warm off-white page (#f6f5f1), white cards with a light grey 1 px edge and
+  16 px corners. One centred column, at most 760 px wide, 16 px side padding, 52 px clear on the right of the title for
+  the shell's Settings cog.
+- "Your chats" as the page title.
+- One writing box under it: a full-width white box (64 px tall, 2 px grey edge) reading "Write to Wizard…" in grey
+  with a blue "Start" chip on its right. Tapping anywhere on it calls `compose.open()`, so Wizard's own composer opens,
+  ready to type in (the Look never sends anything itself).
+- One plain row of apps from `apps.list`: 76 px white tiles with the icon (36 px), the name and a red badge when
+  `badge` is set; it scrolls sideways when it overflows. Tap: `apps.open(id)`.
+- Three groups with small grey uppercase headings and a count: "Needs you · 1" (`needs-you`), "Working · 2"
+  (`working`), "Done · 3" (`ready` and `snoozed`). An empty group is hidden. Phone: one card per row; 760 px and
+  wider: two cards per row.
+- Each card: a 12 px dot (red for needs you, blue for working, dark when unread, grey otherwise), the title in
+  semibold (extra bold when unread) and one grey line: "Waiting for your answer", "Working on it", "New reply",
+  "Snoozed" or "Done", then " · 5 min ago". Needs-you cards get a 2 px red edge on a pale warm background. Tap a card:
+  `chats.open(id)`. At most 60 cards, newest first. The page repaints once a minute so the times stay right.
+- No chats: "No chats yet. Write above to start one."
+
+## Start
+Load `options.get` (and `options.watch`), `chats.list`, `apps.list`; paint; call `ready()` within 5 s; then
+`chats.watch` keeps the cards current.
