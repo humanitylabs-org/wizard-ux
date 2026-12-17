@@ -93,10 +93,16 @@ def spark(cx, cy, r, k=0.12):
 
 # ---------- glyphs ----------
 G = {}
-def glyph(name, desc, scale=1.0, dy=0):
+def glyph(name, desc, scale=1.0, dy=0, framed=False):
+    """framed: an approved drawing already placed on the 512 frame; the build keeps its size and position."""
     def deco(fn):
-        G[name] = dict(fn=fn, desc=desc, scale=scale, dy=dy); return fn
+        G[name] = dict(fn=fn, desc=desc, scale=scale, dy=dy, framed=framed); return fn
     return deco
+
+def evenodd(d):
+    """A path whose openings are drawn even-odd, as one shape the masks' nonzero fill paints the same way."""
+    p = P(d); p.fillType = pathops.FillType.EVEN_ODD
+    return pathops.simplify(p, fix_winding=True)
 
 @glyph('pages', 'A page with its corner folded over and one line of writing: what your agent makes.')
 def g_pages():
@@ -285,12 +291,16 @@ def g_bell():
     clapper = P("M212 412 H300 A44 44 0 0 1 212 412 Z")
     return U(body, knob, clapper)
 
-@glyph('coffee', 'A coffee cup with two curls of steam rising: your morning briefing.')
+@glyph('coffee', 'A rounded mug with a high loop handle and two report lines cut out: your morning briefing.', framed=True)
 def g_coffee():
-    cup = P("M104 228 H364 V292 C364 362 310 412 234 412 C158 412 104 362 104 292 Z")
-    handle = stroke(circle(372, 290, 46), 30)
-    rise = lambda x: taper(bez((x, 200), (x - 26, 168), (x + 24, 142), (x, 96)), [18, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5])
-    return U(cup, handle, rise(196), rise(276))   # Robert, 30 Oct 2026: no rim band; steam tapers like Mail's line
+    # Robert's approved steam-free mug (wizard-ux issue 3117), drawn on the 512 frame with even-odd openings (handle
+    # and two lines); kept where it is drawn (framed) and rewound so the mask's nonzero fill keeps every opening.
+    return evenodd("M66 101H320Q333 101 333 114V145C351 133 364 126 381 126C413 126 432 149 432 182C432 231 402 274 355 313"
+                   "C340.670553 324.890392 313.875964 341.303115 304.62975 352.818125C283.0725 379.665 251.2 396 216 396H170"
+                   "C106 396 53 342 53 269V114Q53 101 66 101Z"
+                   "M333 178C347 162 360 153 377 153C393 153 401 166 401 185C401 220 373 251 349 279C340.43 289 333 292 333 284Z"
+                   "M134 201H250A16 16 0 0 1 250 233H134A16 16 0 0 1 134 201Z"
+                   "M134 259H207A16 16 0 0 1 207 291H134A16 16 0 0 1 134 259Z")
 
 @glyph('globe', 'A globe with its meridian and latitudes cut out: the shared browser.')
 def g_globe():
@@ -566,7 +576,7 @@ def build():
     for name, g in G.items():
         p = g['fn']()
         p = pathops.simplify(p)
-        p = normalise(p, g['scale'], g['dy'])
+        if not g['framed']: p = normalise(p, g['scale'], g['dy'])
         out[name] = dict(d=fmt(p), desc=g['desc'])
     return out
 

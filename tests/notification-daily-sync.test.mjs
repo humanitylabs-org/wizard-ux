@@ -84,12 +84,12 @@ test('offline: the choice holds on this device and is sent once Notifications an
   assert.deepEqual(server.routes, { 'system:app-updates': 'off' });
 });
 
-test('the fourth choice is called Morning report and wears its coffee cup', () => {
+test('the fourth choice is called Morning report and wears its mug', () => {
   const h = boot().WosBell.picker('notifications');
-  assert.match(h, /data-notify-to="daily"[^>]*><svg class="wos-route-ic wos-route-mr" viewBox="0 0 512 512" aria-hidden="true"><path d="M95 233H349[^]*?<span>Morning report<\/span>/);
+  assert.match(h, /data-notify-to="daily"[^>]*><svg class="wos-route-ic wos-route-mr" viewBox="0 0 512 512" aria-hidden="true"><path d="M66 101H320[^]*?<span>Morning report<\/span>/);
 });
 
-test('the coffee cup is the Morning Report sigil from sigils.css', () => {
+test('the mug is the Morning Report sigil from sigils.css', () => {
   // The cup the real picker draws on its Morning report choice ...
   const doc = createDocument();
   doc.body.innerHTML = boot().WosBell.picker('notifications');
