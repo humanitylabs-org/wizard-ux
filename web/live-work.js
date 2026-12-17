@@ -163,13 +163,13 @@ window.WizCore.liveParts.work = function ({ J, req }) {
         next.forgottenWizards = op === 'add' ? list.filter(x => x !== item).concat(item).slice(-200) : list.filter(x => x !== item);
         if (op === 'add' && Array.isArray(next.savedWizards)) next.savedWizards = next.savedWizards.filter(w => originOf(w.url) !== item);
       }
-      // One check's result (wizard-ux issue 3118), as the Agent Service merges it: an older one changes nothing.
+      // One check's result (wizard-ux issue 3118), merged in any order as the Agent Service does (mergeReach).
       else if (key === 'wizardReach') {
         const all = next.wizardReach && typeof next.wizardReach === 'object' && !Array.isArray(next.wizardReach) ? { ...next.wizardReach } : {}, cur = all[item.origin] || {}, e = { ...cur };
-        if (item.at > (item.ok ? cur.ok || 0 : cur.fail || 0)) {
-          if (item.ok) { e.ok = item.at; if (e.ok >= (e.fail || 0)) delete e.down; } else { e.fail = item.at; if (!e.down || (e.ok || 0) > (cur.fail || 0)) e.down = item.at; }
-          all[item.origin] = e; next.wizardReach = all;
-        }
+        if (item.ok) e.ok = Math.max(cur.ok || 0, item.at); else e.fail = Math.max(cur.fail || 0, item.at);
+        const after = [cur.down, item.ok ? 0 : item.at, e.fail].filter(t => t > (e.ok || 0));
+        if (after.length) e.down = Math.min(...after); else delete e.down;
+        all[item.origin] = e; next.wizardReach = all;
       }
       // The phone Apps panel's lists (wizard-ux#2047): add / remove one app id. Favorites also move one: it goes before the
       // first of `items` (the apps that followed it on that device) still listed, else right after the first of `after`

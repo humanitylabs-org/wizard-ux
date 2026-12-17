@@ -382,6 +382,8 @@
     }
     // Read before forgetting: on the box, forgetting a Wizard also drops its saved entry (wizard-ux issue 3118).
     const was = state.items.find(v => v.id === params?.id), box = boxSaved();
+    // A new address is checked before the old one is forgotten: a refused edit must leave the Wizard where it was.
+    if (action === 'address') moveTo(params);
     if (action === 'remove' && was?.url) forget(was.url);
     if (action === 'address' && was?.url && origin(was.url) !== origin(params.url)) forget(was.url);
     if (action === 'add' || action === 'restore' || action === 'address') forget(params?.url, false);

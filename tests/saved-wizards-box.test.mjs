@@ -265,3 +265,15 @@ test('issue 3118: only Wizards that answered from the phone are saved to the box
     assert.match(desktop.win.settings.html(), /old-box\.test · Not reachable/)
   } finally { deadKnown.pop() }
 })
+
+test('issue 3118: a refused address change forgets nothing (the Wizard stays on every device)', async () => {
+  const box = sharedBox({ savedWizards: [{ id: 'remote-f', name: 'Forum', url: 'https://forum.test/' }, archie], forgottenWizards: [] })
+  const phone = device(box); await phone.settle()
+  await assert.rejects(phone.W.move('remote-f', 'https://archimedes.test'), /already/)
+  await assert.rejects(phone.W.move('remote-f', 'ftp://nope.test'), /http/)
+  await phone.settle()
+  assert.deepEqual(plain(box.state.forgottenWizards), []); assert.deepEqual(plain(box.state.savedWizards).map(w => w.id), ['remote-f', 'remote-a'])
+  await phone.W.move('remote-f', 'https://forum-new.test'); await phone.settle()
+  assert.deepEqual(plain(box.state.forgottenWizards), ['https://forum.test'], 'the old address is forgotten once the move is taken')
+  assert.equal(box.state.savedWizards.find(w => w.id === 'remote-f').url, 'https://forum-new.test/')
+})
