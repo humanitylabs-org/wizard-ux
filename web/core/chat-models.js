@@ -195,6 +195,15 @@
   const refusal = s => { const app = foreignApp(s); return app ? `This chat was started in ${app}, so WizardOS can’t add to it. Your message is saved. Reply in ${app}, or start a new chat.` : ''; };
   const connectorOf = o => CLAUDE_PROVIDERS.has(o.provider) ? 'claude' : o.provider === 'openai-codex' ? 'chatgpt' : isTinfoil(o.provider) ? 'tinfoil' : '';
   const CONNECT_AI = '<a class="mrow more" href="/wizard-os-home/store/index.html?kind=connections" target="_blank" rel="noopener">Connect an AI</a>';
+  /* Sign-in rows (Miguel, 17 Dec 2026): a provider that isn't signed in shows no models, only its own sign-in row,
+   * which opens its connection app at its sign-in steps (?connect=1, the same page Welcome's Connect your AI opens).
+   * Add a provider or model opens Connections in the App Store, where AI providers are added (Settings' AI page has
+   * no provider list of its own). */
+  const SIGNIN = [{ id: 'claude', app: 'wizard-claude', name: 'Claude' }, { id: 'chatgpt', app: 'wizard-chatgpt', name: 'ChatGPT' }];
+  const signinRow = s => `<button type="button" class="mrow more signin" data-msignin="${s.app}">Sign in with ${s.name}</button>`;
+  const ADD_PROVIDER = '<a class="mrow more" data-maddprovider href="/wizard-os-home/store/index.html?kind=connections" target="_blank" rel="noopener">Add a provider or model</a>';
+  // Text meant for whoever runs the box (shell commands, env vars), never for an owner's error card.
+  const CLI_HINT = /`|\b(?:claude|hermes|codex) (?:auth|login|setup-token|model)\b|CLAUDE_CODE_OAUTH_TOKEN|ANTHROPIC_[A-Z_]+|\.env\b/;
   const SETUP_PRIVATE = '<button type="button" class="mrow more" data-mprivsetup>Set up private AI</button>';
   const primaryFamilies = () => CONNECTORS.filter(c => M.connected(c.id)).flatMap(c => c.models.map(([family, name]) => ({ family, name })));
   // A disconnected connector's models leave the menu. Only an existing thread keeps its current one (keep); a new chat
@@ -410,11 +419,19 @@
       if (id !== 'claude') return false;
       const accounts = obj(M.claudeAccounts).accounts;
       // The legacy Claude Code login lives in Hermes, not the Claude app: while it is signed in its route still works.
-      return Array.isArray(accounts) ? accounts.some(a => a && ['ready', 'ok', 'connected', 'exhausted', 'rate_limited'].includes(a.status)) || signedIn([SUB]) : signedIn([...CLAUDE_PROVIDERS]);
+      // Hermes lists the subscription route as signed in whenever its plugin is installed, login or not: with the
+      // Claude app reporting no Claude Code login (legacyStatus not_connected), that route is signed out.
+      return Array.isArray(accounts) ? accounts.some(a => a && ['ready', 'ok', 'connected', 'exhausted', 'rate_limited'].includes(a.status)) || (signedIn([SUB]) && !subscriptionSignedOut(M.claudeAccounts)) : signedIn([...CLAUDE_PROVIDERS]);
     },
+    /* The sign-in rows for the providers that aren't signed in (only once the lists are read), then Add a provider. */
+    signinHtml() {
+      if (!M.ready) return '';
+      return SIGNIN.filter(s => !M.connected(s.id)).map(signinRow).join('') + ADD_PROVIDER;
+    },
+    signinApp: id => SIGNIN.find(s => s.id === id)?.app || '',
     // Connector models with nothing connected: say so and point to Connectors in the App Store.
     noConnectorHtml() {
-      return M.ready && !CONNECTORS.some(c => M.connected(c.id)) ? '<p class="ch-sheet-n" role="status" data-mnone>No AI connected yet</p>' + CONNECT_AI : '';
+      return M.ready && !CONNECTORS.some(c => M.connected(c.id)) ? '<p class="ch-sheet-n" role="status" data-mnone>No AI connected yet</p>' : '';
     },
     tinfoilReady() { return M.tinfoil?.provider === 'tinfoil' && M.tinfoil?.credentialStored === true; },
     defaultOption() { return M.options.find(o => o.isGlobalDefault) || null; },
@@ -608,7 +625,7 @@
         + privList.map((o, k) => { const i = main.length + k; return `<button type="button" class="mrow priv${isCur(o) ? ' on' : ''}" data-mpick="${i}" data-mprivate="${esc(o.agent)}" aria-pressed="${isCur(o)}"><span class="mn"><b>${lock}${esc(o.name)}${guideTag(G(o, true))}</b>${guideHtml(G(o, true))}<small>${esc([o.description, o.isGlobalDefault ? 'Default' : ''].filter(Boolean).join(' · '))}</small></span>${isCur(o) ? '<i class="mck" aria-hidden="true">✓</i>' : ''}</button>`; }).join('')
         + `<p class="msheet-gn">${esc(privNote)}</p></div>` : '';
       return { list, html: `<div class="ch-sheet ch-msheet" role="dialog" aria-label="${esc(head)}"><div class="ch-sheet-b"><div class="ch-sheet-t">${esc(title ? `${head} · ${title}` : head)}</div>
-        <div class="msheet-list">${own ? '' : M.claudeNote()}${rows}${own ? '' : M.noConnectorHtml()}${!own && !privList.length && !privSetup && ours() && !M.options.some(o => isTinfoil(o.provider)) ? '<a class="mrow more" href="/wizard-tinfoil/" target="_blank" rel="noopener">Set up Tinfoil</a>' : ''}${!own && M.ready && !all && catalogue.length > main.length ? `<button type="button" class="mrow more" data-mall>More models · ${catalogue.length}</button>` : ''}${privRows}</div>
+        <div class="msheet-list">${own ? '' : M.claudeNote()}${rows}${own ? '' : M.noConnectorHtml() + M.signinHtml()}${!own && !privList.length && !privSetup && ours() && !M.options.some(o => isTinfoil(o.provider)) ? '<a class="mrow more" href="/wizard-tinfoil/" target="_blank" rel="noopener">Set up Tinfoil</a>' : ''}${!own && M.ready && !all && catalogue.length > main.length ? `<button type="button" class="mrow more" data-mall>More models · ${catalogue.length}</button>` : ''}${privRows}</div>
         <p class="ch-sheet-n">${esc(note)}</p></div></div>` };
     },
     /* The compact model menu opened from the label in the message box: a small card over the right side.
@@ -633,13 +650,14 @@
       const sec = (label, rows, cls = '') => rows ? `<div class="mpop-sec${cls}" role="group" aria-label="${esc(label)}"><div class="msheet-gh">${cls.includes('priv') ? lock : ''}<span>${esc(label)}</span></div>${rows}</div>` : '';
       const setupRow = `<button type="button" class="mrow" disabled aria-disabled="true" title="Set up Tinfoil in its connection app"><span class="mn"><b>Tinfoil</b></span></button><a class="mrow more" href="/wizard-tinfoil/" target="_blank" rel="noopener">Set up Tinfoil</a>`;
       // A same-Hermes route, never a Private agent or a new history. No model id is guessed.
-      let mainRows = primary.map(o => !own && isTinfoil(o.provider) && !M.tinfoilReady() ? setupRow : row(o)).join('')
-        + (own ? '' : M.noConnectorHtml());
-      // Never an empty menu (issue 1561): with nothing to list, show the current model and a way to connect an AI.
-      if (!own && M.ready && !mainRows && !privList.length && !vis.length) {
+      let mainRows = primary.map(o => !own && isTinfoil(o.provider) && !M.tinfoilReady() ? setupRow : row(o)).join('');
+      // Never an empty menu (issue 1561): with no model to list, show the current model (the sign-in rows follow).
+      // (Not with nothing connected: a disconnected default never comes back next to "No AI connected yet".)
+      if (!own && M.ready && !mainRows && !M.noConnectorHtml() && !privList.length && !vis.length) {
         const curO = cur?.model ? M.find(cur.model, cur.provider) : null;
-        mainRows = (curO ? row(curO) : '') + CONNECT_AI;
+        mainRows = curO ? row(curO) : '';
       }
+      mainRows += own ? '' : M.noConnectorHtml() + M.signinHtml();
       const privRows = privList.map(o => row(o, ' priv')).join('') || (!own && Array.isArray(priv) && window.WosPrivacy?.setupDue?.() ? SETUP_PRIVATE : '');
       const moreRows = rest.map(o => row(o)).join('');
       const moreBtn = !own && M.ready && !all && vis.some(o => !primary.includes(o)) ? `<button type="button" class="mrow more" data-mall>More models</button>` : '';
@@ -690,10 +708,14 @@
       }
       const re = s.queueReason !== 'provider_access' && busy !== 'retry' ? runError(s) : null;
       if (re) {
-        const retryB = `<button type="button" data-chretry ${busy || !canRetry ? 'disabled' : ''}>Retry</button>`;
+        // A signed-out provider: its own Sign in action, never the box's raw CLI advice (claude auth login…).
+        const P = providerName((s.runError || {}).provider || s.provider), app = re.code === 'provider_auth' ? M.signinApp({ Claude: 'claude', ChatGPT: 'chatgpt' }[P]) : '';
+        const why = re.message && !app && !CLI_HINT.test(re.message) ? re.message : '';
+        const body = app ? `Wizard couldn’t use your ${P} account. Sign in with ${P}, or choose another model now.` : re.body;
+        const retryB = app ? `<button type="button" data-chreconnect="${esc(app)}" data-recovery-run="">Sign in with ${esc(P)}</button>` : `<button type="button" data-chretry ${busy || !canRetry ? 'disabled' : ''}>Retry</button>`;
         const modelB = `<button type="button" data-chretrymodel ${busy || !canRetry ? 'disabled' : ''}>Choose another model</button>`;
         return `<section class="ch-fail reason${re.modelFirst ? ' model-first' : ''}" role="alert" aria-busy="${!!busy}" data-chfail="${esc(s.id)}" data-chreason="${esc(re.code)}"><span class="lb">${esc(re.line)}</span>
-        <p>${esc(re.body)} Your message is saved.${model ? ` It was sent to ${esc(model)}.` : ''}</p>${re.message ? `<p class="ch-fail-why">${esc(re.message)}</p>` : ''}
+        <p>${esc(body)} Your message is saved.${model ? ` It was sent to ${esc(model)}.` : ''}</p>${why ? `<p class="ch-fail-why">${esc(why)}</p>` : ''}
         <div class="ch-fail-b">${re.modelFirst ? modelB + retryB : retryB + modelB}<button type="button" class="ghost" data-chdismiss ${busy ? 'disabled' : ''}>${busy === 'dismiss' ? 'Dismissing…' : 'Dismiss'}</button></div></section>`;
       }
       const waiting = s.status === 'queued' && s.queueReason === 'provider_access';

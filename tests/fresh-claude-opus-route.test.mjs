@@ -52,7 +52,9 @@ test('a signed-out subscription-route failure keeps its reason even while native
   const M = harness(fresh, true); await M.load();
   const html = M.failureHtml({ s: run, busy: '', canRetry: true });
   assert.match(html, /data-chreason="provider_auth"/);
-  assert.match(html, /no usable login/);
+  // Miguel, 17 Dec 2026: the owner gets Sign in with Claude, never the box's raw login advice.
+  assert.match(html, /data-chreconnect="wizard-claude"[^>]*>Sign in with Claude</);
+  assert.doesNotMatch(html, /no usable login|claude auth login|CLAUDE_CODE_OAUTH_TOKEN/);
   assert.doesNotMatch(html, /The last request didn’t finish/);
   // Native route signed back in (issue 1799) still reads as a plain failed send.
   const M2 = harness({ ...fresh, legacyStatus: 'connected' }, true); await M2.load();

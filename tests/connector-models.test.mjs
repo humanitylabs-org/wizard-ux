@@ -205,16 +205,18 @@ test('fresh install, Tinfoil the only AI and the Hermes default: the chip menu l
   assert.ok(list.length === 2 && list.every(o => /tinfoil/.test(o.provider)));
 });
 
-test('the menu is never empty: nothing listable still shows the current model and Connect an AI', () => {
+// Miguel, 17 Dec 2026: the way to connect is now each signed-out provider's Sign in row plus Add a provider or model.
+test('the menu is never empty: nothing listable still shows the current model and a way to add an AI', () => {
   const M = models({ claude: true });
   M.options = []; // e.g. the catalogue answered with no routes for the connected account
   const { html } = M.popHtml({ mode: 'new', cur: null, all: false });
-  assert.match(html, /Connect an AI/);
+  assert.match(html, /Add a provider or model/);
   const M2 = models({ claude: true });
   M2.options = M2.options.filter(o => o.value === 'claude-opus-5-5');
   M2.claudeAccounts = { accounts: [] }; M2.providers = M2.providers.map(p => ({ ...p, authenticated: false }));
   M2.tinfoil = { provider: 'tinfoil', credentialStored: true }; // connected, but no Tinfoil route in the catalogue
   const thread = M2.popHtml({ mode: 'new', cur: { model: 'claude-opus-5-5', provider: 'anthropic' }, all: false }).html;
-  assert.match(thread, /Connect an AI/);
+  assert.match(thread, /Sign in with Claude/);
+  assert.match(thread, /Add a provider or model/);
   assert.match(thread, /Opus/);
 });
