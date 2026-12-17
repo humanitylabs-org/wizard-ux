@@ -335,7 +335,8 @@ window.WizCore.chats = function createChats(H) {
   // The box is asked again on every tap (another device may have started today's thread): a quick answer picks the
   // thread, a slow one lets the kept copy open at once and moves the view on when it lands (dailyFollow).
   const DAILY_WAIT = 800;
-  function openDaily(w, id) {
+  // `chat`: opened as the Chat view (humanitylabs-org/wizard-ux#3087, core/chats-sent.js): w.daily.chat unfolds earlier days.
+  function openDaily(w, id, { chat = false } = {}) {
     const c0 = dailyChan(id); if (!c0 || !LIVE.chanDaily || !w) return false;
     let done = false; const start = w.thread;
     const go = () => {
@@ -344,7 +345,7 @@ window.WizCore.chats = function createChats(H) {
       const st = LIVE.chanDaily.state(id);
       if (!st.ok && !st.days.length) return openChannel(w, id, true); // never read and unreachable: the plain feed
       const sid = dailyHead(st); st.days.forEach(d => dailyPin(d.sessionId, c0.agent));
-      dailyNext = { sid, daily: { id, agent: c0.agent }, at: Date.now() };
+      dailyNext = { sid, daily: { id, agent: c0.agent, ...(chat ? { chat: true } : {}) }, at: Date.now() };
       openChat(w.id, sid);
       if (fresh) fresh.then(() => dailyFollow(id, sid));
       return true;
@@ -397,7 +398,7 @@ window.WizCore.chats = function createChats(H) {
   /* A thread row in a list; core/chats-rows.js. */
   const { alertFeedback, chatRow, INBOX_SVG, inboxCanSend, inboxHeadHtml, inboxMove, READY_ORDER_KEY, READY_ORDER_LABEL, READY_ORDERS, runningBack, runningBody, runningGo, runningHead, runningOn, runningOpen, runningRow, runningSideGo, sweepAnswer, sweepHtml, sweepLater, sweepYesToAll, bindLate: rowsLate } = window.WizCore.chatsParts.rows({ actRowMark, actUndo, undoPlace, agentLabelOf, ago, AGS: (...a) => AGS(...a), ATT, attOf, BOOM, ch, CH, chanName, channelsLate, chanStore, chanTitle, chatVars, clip, deferredOf, draftTag, esc, feedLate, H, isWorking, KIT, LIVE, paintListsNow, PIN, PIN_SVG, renderThreadNow, rerenderList, STI, STI_LAB, STI_TIP, stiKind, storeAgent, subjectOf, toast, TOPIC, topicOn, W, winAgent });
   /* The Sent tab and the bottom tabs Inbox · Tags · Sent (wizard-ux issue 1778); core/chats-sent.js. */
-  const { sentBack, sentBar, sentBody, sentClick, sentOpen, sentSends, sentSheet, sentTabsOn, sentWorkRows, switcher, titleBar, titleBarTab, topTabs } = window.WizCore.chatsParts.sent({ agentName: (...a) => agentName(...a), agentRec, ago, AGS: (...a) => AGS(...a), ch, CH, CHAN_AGENT, CHAN_VIEW_KEY, chanAgentsList, chanAt, chanElsewhere, chanFace, chanNeeds, channelsFor, chanOpen, chanSide, chanUnreadN, chatsBack, chatVars, clip, closeRowSheet, elOf: (...a) => elOf(...a), esc, H, ibMark: (...a) => ibMark(...a), ibRecRow: (...a) => ibRecRow(...a), ibRow: (...a) => ibRow(...a), ibTagFace: (...a) => ibTagFace(...a), ibThreadRow: (...a) => ibThreadRow(...a), inChannel, LIVE, openChannel, openChat, owner: (...a) => owner(...a), renderChatList: (...a) => renderChatList(...a), rerenderList, rowAgent, setFocus, toast, W, winAgent });
+  const { sentBack, sentBar, sentBody, sentClick, sentOpen, sentSends, sentSheet, sentTabsOn, sentWorkRows, switcher, titleBar, titleBarTab, topTabs } = window.WizCore.chatsParts.sent({ agentName: (...a) => agentName(...a), agentRec, ago, AGS: (...a) => AGS(...a), ch, CH, CHAN_AGENT, CHAN_VIEW_KEY, chanAgentsList, chanAt, chanElsewhere, chanFace, chanNeeds, channelsFor, chanOpen, chanSide, chanUnreadN, chatsBack, chatVars, clip, closeRowSheet, elOf: (...a) => elOf(...a), esc, H, ibMark: (...a) => ibMark(...a), ibRecRow: (...a) => ibRecRow(...a), ibRow: (...a) => ibRow(...a), ibTagFace: (...a) => ibTagFace(...a), ibThreadRow: (...a) => ibThreadRow(...a), inChannel, LIVE, openChannel, openChat, openDaily, owner: (...a) => owner(...a), renderChatList: (...a) => renderChatList(...a), rerenderList, rowAgent, setFocus, toast, W, winAgent });
   channelsLate({ sentBack });
   let readyOrder = (() => {
     try {
