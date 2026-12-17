@@ -157,4 +157,8 @@ test('on: Chat opens a fresh chat before the first, then the same thread; New ch
   W.thread = 'read';
   assert.equal(C.of(W), '', 'a thread a link opens is drawn as a thread');
   assert.equal(JSON.parse(b.lv.storage.get('wos.chat-threads.v1')).hermes.length, 2, 'kept on this device');
+  // a fresh chat left unsent for another agent: the list's own agent's Chat opens, not that one's (Codex review)
+  W.thread = null; W.chat = { agent: 'host-profile' };
+  C.go(W);
+  assert.deepEqual(b.opened.at(-1), { wid: 'main', sid: CHAT2 }, 'the list’s agent’s chat, not a stale fresh one');
 });

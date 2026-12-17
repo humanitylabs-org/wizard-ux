@@ -225,7 +225,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   // `fresh`: New chat; `id`: an earlier chat from the list.
   function chatGo(w, { fresh = false, id = '' } = {}) {
     const c = chatStore(); if (!c || !w) return false;
-    const ag = (w.chat && w.chat.agent) || c.agentFor(w.thread) || chatAgentOf(w), sid = id || (fresh ? '' : c.list(ag)[0] || '');
+    const ag = (w.thread === '__new__' && w.chat?.agent) || c.agentFor(w.thread) || chatAgentOf(w), sid = id || (fresh ? '' : c.list(ag)[0] || '');
     // (a list beside the thread, the AI apps sidebar: its thread opens in the window it belongs to, as a link's does)
     openChat(owner(w.id), sid || '__new__', sid ? {} : { chat: { agent: ag } });
     return true;
