@@ -259,7 +259,8 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
       const rns = (s?.renames || []).map(r => ({ ...r, ms: r.at * 1000 })).filter(r => from === 0 || !(r.ms < firstAt)).sort((a, b) => a.ms - b.ms);
       const rnHtml = r => `<div class="ch-renamed"><span>${r.by === 'you' ? 'You renamed this from' : 'Renamed from'} “${esc(r.from)}”</span></div>`;
       const rnBefore = at => { let out = ''; while (rns.length && isFinite(at) && rns[0].ms <= at) out += rnHtml(rns.shift()); return out; };
-      const need = typeof needsMark === 'function' && !isNew && s ? needsMark(w.id, w.thread, s, shown) : { k: -1, html: '' }; // issue 1331
+      // (a Chat view thread draws no Needs you line: a chat has no attention state, humanitylabs-org/wizard-ux#3113)
+      const need = typeof needsMark === 'function' && !isNew && !CHAT && s ? needsMark(w.id, w.thread, s, shown) : { k: -1, html: '' }; // issue 1331
       c.cardDone = false; // turnHtml: a reply card drew the one Mark done (wizard-ux issue 2064)
       c.restartHeld = held; // turnHtml: a held send's last turn is not live (wizard-ux issue 1362)
       c.stopping = s?.status === 'stopping'; // turnHtml: the live work line says Stopping… from the tap (issue 1576)

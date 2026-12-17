@@ -73,7 +73,8 @@ const report = { origin, web, switch: ON ? 'on' : 'off', cases: [] };
             if (method === 'POST' && p === '/wizard/v1/channels/daily/today') return r.fulfill({ json: { channel: 'daily', agent: 'hermes', day: T, sessionId: 'qa-d0', created: false } });
             if (method === 'POST' && p === '/wizard/hermes/api/sessions') {
               const id = (q.postDataJSON() || {}).id; entry.sessions.push(id);
-              if (id && !THREADS[id]) THREADS[id] = { title: 'Chat', at: Date.now(), msgs: [], chat: true };
+              // (the box flags a reply that asks something as needing him: a chat still draws no Needs you line)
+              if (id && !THREADS[id]) THREADS[id] = { title: 'Chat', at: Date.now(), msgs: [], chat: true, attention: { state: 'needs_you', ask: 'Anything else?' } };
               return r.fulfill({ json: { session: { id } } });
             }
             const steer = /^\/wizard\/hermes\/v1\/runs\/(run-qa-\d+)\/steer$/.exec(p); // (the shell still shows the run working: a second message steers it)
@@ -182,6 +183,7 @@ const report = { origin, web, switch: ON ? 'on' : 'off', cases: [] };
         entry.chat = await chatLook();
         assert.ok(entry.chat.chat, 'still in the chat after the send ' + JSON.stringify(entry.chat));
         assert.ok(!Object.values(entry.chat.chrome).some(Boolean), 'no thread controls ' + JSON.stringify(entry.chat.chrome));
+        assert.ok(!(await thread().evaluate(t => /Needs you/.test(t.innerText))), 'no Needs you line in a chat');
         const mine = entry.chat.bubs.find(b => /Peru/.test(b.text)), his = entry.chat.bubs.find(b => /Lima/.test(b.text));
         assert.ok(mine && his && mine.right < mine.left && his.left < his.right, 'his words right, the reply left ' + JSON.stringify(entry.chat.bubs));
         assert.ok(entry.chat.composerBottom >= 0 && entry.chat.composerBottom < (phone || narrow ? 140 : 60), 'the composer stays at the bottom ' + entry.chat.composerBottom);
