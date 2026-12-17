@@ -27,21 +27,24 @@ const CHANNELS = [
   { id: 'daily', agent: 'hermes', name: 'Daily', order: -2, createdAt: iso(now - 9e8), archived: false, pinned: true, pinOrder: 0, kind: 'daily', dayStartsAt: '05:00' },
   { id: 'alerts', agent: 'hermes', name: 'Alerts', order: -1, createdAt: iso(now - 9e8), archived: false, pinned: true, pinOrder: 1, kind: 'alerts' },
 ];
+const OTHER = `wizard_${now - 2 * D}_0123456789ab`;
 const fresh = () => ({
   'qa-d0': { day: T, at: now - 20 * M, channel: 'daily', opener: 'Signal: today', msgs: [['assistant', 'Signal: today. Two things wait on you.', 0]] },
   'qa-d1': { day: Y, at: now - D, channel: 'daily', opener: 'Signal: three things for Monday', msgs: [['assistant', 'Signal: three things for Monday.', 0]] },
   'qa-new': { title: 'Weather tomorrow', at: now - 30 * M, msgs: [['user', 'Tell me the weather tomorrow', 0], ['assistant', 'Sunny, 18 °C, light wind.', 30]] },
   'qa-read': { title: 'Garden plan', at: now - 3 * D, msgs: [['user', 'Plan the garden beds', 0], ['assistant', 'Tomatoes by the wall, herbs near the door.', 60]] },
+  // a chat started on another device: only the box's mark (wizard_chat, wizard-agent-service#1000) says it is one
+  [OTHER]: { title: 'Weather in Porto', at: now - 2 * D, boxChat: true, msgs: [['user', 'Weather in Porto?', 0], ['assistant', 'Rain, 14 degrees.', 5]] },
   'qa-sent': { title: 'Book the train', at: now - 2 * 3600e3, quiet: true, attention: { state: 'done', ask: 'Booked.' }, msgs: [['user', 'Book the 9:10 train to Porto', 0], ['assistant', 'Booked.', 30]] },
 });
 const ANSWER = { 'capital of Peru': 'Lima.', garden: 'Here it is: [Garden plan](/wizard-os-home/?session=qa-read)', second: 'Hi again, what can I do?' };
 let THREADS, BOX;
 const raw = (sid, s) => ({ id: sid, title: s.title || 'Daily · ' + s.day, runtime: 'direct', status: 'completed', updated_at: iso(s.at), updatedAt: iso(s.at), last_active: s.at / 1000, message_count: s.msgs.length, messageCount: s.msgs.length,
   preview: s.msgs.at(-1)?.[1] || '', latest_message: { role: s.msgs.at(-1)?.[0], content: s.msgs.at(-1)?.[1], timestamp: s.at / 1000 }, last_assistant_at: iso(s.at),
-  ...(s.attention ? { wizard_attention: s.attention } : {}), ...(s.quiet ? { wizard_quiet_reply: true } : {}), ...(s.channel ? { channel: s.channel } : {}) });
+  ...(s.attention ? { wizard_attention: s.attention } : {}), ...(s.quiet ? { wizard_quiet_reply: true } : {}), ...(s.channel ? { channel: s.channel } : {}), ...(s.boxChat ? { wizard_chat: true } : {}) });
 const dayRow = id => ({ day: THREADS[id].day, sessionId: id, title: 'Daily · ' + THREADS[id].day, opener: THREADS[id].opener, count: THREADS[id].msgs.length, lastAt: iso(THREADS[id].at) });
 // Read: every thread but today's Daily, qa-new and the chat threads (all unread).
-const SEEN = () => ({ state: { initializedAt: 1, threads: Object.fromEntries(Object.entries(THREADS).filter(([k, s]) => k !== 'qa-new' && k !== 'qa-d0' && !s.chat).map(([k, s]) => [`direct:${k}`, { updatedAt: iso(s.at), assistantActivityAt: iso(s.at), seenAt: s.at + 60e3 }])) } });
+const SEEN = () => ({ state: { initializedAt: 1, threads: Object.fromEntries(Object.entries(THREADS).filter(([k, s]) => k !== 'qa-new' && k !== 'qa-d0' && !s.chat && !s.boxChat).map(([k, s]) => [`direct:${k}`, { updatedAt: iso(s.at), assistantActivityAt: iso(s.at), seenAt: s.at + 60e3 }])) } });
 const sentRow = (c, thread, at, text) => ({ id: 'sent_' + c.padStart(24, '0').slice(-24), at, source: 'typed', text, route: 'agent', decided_by: 'owner_words', state: 'done', thread_id: thread, urgent: false, tags: [] });
 const report = { origin, web, switch: ON ? 'on' : 'off', cases: [] };
 (async () => {
@@ -144,6 +147,7 @@ const report = { origin, web, switch: ON ? 'on' : 'off', cases: [] };
           continue;
         }
         assert.deepEqual(entry.inbox.pills, ['Inbox', 'Sent', 'Chat'], 'the bar is Inbox · Sent · Chat ' + JSON.stringify(entry.inbox.pills));
+        assert.ok(!entry.inbox.ids.includes(OTHER), 'the other device’s chat is no Inbox row (the box marks it) ' + JSON.stringify(entry.inbox.ids));
         const thread = () => page.locator('.ch-thread').filter({ visible: true }).first();
         const chatLook = () => thread().evaluate(t => {
           const box = t.getBoundingClientRect(), ta = t.querySelector('.ch-compose textarea')?.getBoundingClientRect();
@@ -153,9 +157,13 @@ const report = { origin, web, switch: ON ? 'on' : 'off', cases: [] };
             chrome: { markDone: seen('[data-chmarkdone]'), acts: seen('.ch-tacts'), snooze: seen('[data-chact]'), rename: seen('[data-chrename]'), quick: seen('.ch-quick, [data-quick]') },
             composerBottom: ta ? Math.round(innerHeight - ta.bottom) : -1, bubs, threadBg: getComputedStyle(t).backgroundColor };
         });
-        // 1. Chat: an empty chat, the agent's name and New chat in the header, no thread controls, composer at the bottom.
+        // 1. Chat: the newest chat, here the one started on another device; New chat: an empty chat, the agent's name and
+        // New chat in the header, no thread controls, composer at the bottom.
         await vis('.ch-pbar [data-chpill="chat"]').click();
-        await page.waitForFunction(() => [...document.querySelectorAll('.ch-thread.ch-chatmode')].some(t => t.getClientRects().length), null, { timeout: 8000 });
+        await thread().getByText('Rain, 14 degrees.').waitFor({ timeout: 8000 });
+        assert.ok((await chatLook()).chat, 'the other device’s chat opens as a chat');
+        await thread().locator('[data-chatnew]').click();
+        await page.waitForFunction(() => [...document.querySelectorAll('.ch-thread.ch-chatmode')].some(t => t.getClientRects().length && !t.querySelector('.ch-msgs .bub')), null, { timeout: 8000 });
         await nap(600);
         entry.empty = await chatLook();
         assert.ok(entry.empty.newChat && entry.empty.earlier, 'New chat and Earlier chats in the header ' + JSON.stringify(entry.empty));
@@ -216,7 +224,7 @@ const report = { origin, web, switch: ON ? 'on' : 'off', cases: [] };
         await thread().getByText('Hi again, what can I do?').waitFor({ timeout: 8000 });
         await thread().locator('[data-chatearlier]').click(); await nap(400);
         entry.list = await thread().locator('[data-chatpick]').evaluateAll(b => b.map(x => x.dataset.chatpick));
-        assert.deepEqual(entry.list, [chat2, chat1], 'Earlier chats lists both, newest first');
+        assert.deepEqual(entry.list, [chat2, chat1, OTHER], 'Earlier chats lists all three, newest first');
         await shot('6-earlier');
         await thread().locator(`[data-chatpick="${chat1}"]`).click();
         await thread().getByText('Lima.').waitFor({ timeout: 8000 });

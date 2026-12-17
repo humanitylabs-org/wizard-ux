@@ -27,13 +27,13 @@
    * rises to page 1. The between-walk poll used to re-read ~6 pages (~1 MB) every 15 s;
    * one page carries the same news. The full walk still catches edits that don't bump activity. */
   const LIST_SUPPORT = new Map(), DETAIL = new Map();
-  /* The Chat view's own threads (humanitylabs-org/wizard-ux#3113, switch wizard/chat-tab, off by default): each
-   * agent's chat threads on this device, newest first. While the switch is on they are never a list row or a count
-   * (unified / sessionsFor leave them out, so Inbox, Archive, channels, Focus and the badges never see them); the
-   * Chat view opens them (core/chats-sent.js) and draws them as a chat (core/chats-threadpaint.js). Off: nothing reads
-   * or hides anything. Every run sent into one says `wizard_chat: true` (web/outbox.js), the mark the Agent Service
-   * reads (wizard-agent-service#1000). */
-  const CHAT_THREADS_KEY = 'wos.chat-threads.v1', CHAT_THREADS_MAX = 40;
+  /* The Chat view's own threads (humanitylabs-org/wizard-ux#3113, switch wizard/chat-tab, off by default). A chat
+   * thread is one the box marks (a row's `chat`, from the `wizard_chat` its runs carry: wizard-agent-service#1000) or
+   * one this device started (kept here at once, before the box has read a run, newest last). While the switch is on
+   * they are never a list row or a count (unified / sessionsFor / searchRows leave them out, so Inbox, Sent, Archive,
+   * channels, Focus and the badges never see them); the Chat view opens them (core/chats-sent.js) and draws them as a
+   * chat (core/chats-threadpaint.js). Off: nothing reads or hides anything. */
+  const CHAT_THREADS_KEY = 'wos.chat-threads.v1', CHAT_THREADS_MAX = 300;
   const chatIds = {
     on() { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/chat-tab'); } catch (_) { return false; } },
     kept: null, // the parsed copy (read on every list paint); another tab's change drops it (storage event below)
@@ -42,15 +42,27 @@
       let v = {}; try { v = JSON.parse(localStorage.getItem(CHAT_THREADS_KEY) || '{}'); } catch (_) {}
       return (this.kept = v && typeof v === 'object' && !Array.isArray(v) ? v : {});
     },
-    list(agent = 'hermes') { const v = this.read()[agent || 'hermes']; return Array.isArray(v) ? v.filter(id => typeof id === 'string' && id) : []; },
-    is(id) { return typeof id === 'string' && !!id && Object.values(this.read()).some(v => Array.isArray(v) && v.includes(id)); },
-    agentFor(id) { const e = Object.entries(this.read()).find(([, v]) => Array.isArray(v) && v.includes(id)); return e ? e[0] : ''; },
+    // that agent's chats ('hermes' = the main one), this device's and the box's marked ones, newest started first (a
+    // chat's id carries when it was started: wizard_<ms>_…)
+    list(agent = 'hermes') {
+      const a = agent || 'hermes', mine = Array.isArray(this.read()[a]) ? this.read()[a].filter(id => typeof id === 'string' && id) : [];
+      const ids = [...new Set(mine.concat((a === 'hermes' ? L.sessions : L.agentSessions[a] || []).filter(s => s?.chat).map(s => s.id)))];
+      const at = id => Number(/^wizard_(\d{13})_/.exec(id)?.[1]) || 0;
+      return ids.map((id, i) => [id, at(id), i]).sort((x, y) => y[1] - x[1] || x[2] - y[2]).map(x => x[0]);
+    },
+    marked(id) { return [L.sessions, ...Object.values(L.agentSessions)].some(list => list.some(s => s.id === id && s.chat)); },
+    is(id) { return typeof id === 'string' && !!id && (Object.values(this.read()).some(v => Array.isArray(v) && v.includes(id)) || this.marked(id)); },
+    agentFor(id) {
+      const e = Object.entries(this.read()).find(([, v]) => Array.isArray(v) && v.includes(id)); if (e) return e[0];
+      if (L.sessions.some(s => s.id === id && s.chat)) return 'hermes';
+      return Object.entries(L.agentSessions).find(([, list]) => list.some(s => s.id === id && s.chat))?.[0] || '';
+    },
     add(agent, id) {
       if (typeof id !== 'string' || !id) return;
-      const v = this.read(), a = agent || 'hermes'; v[a] = [id].concat(this.list(a).filter(x => x !== id)).slice(0, CHAT_THREADS_MAX);
+      const v = this.read(), a = agent || 'hermes'; v[a] = [id].concat((Array.isArray(v[a]) ? v[a] : []).filter(x => x !== id)).slice(0, CHAT_THREADS_MAX);
       this.kept = v; try { localStorage.setItem(CHAT_THREADS_KEY, JSON.stringify(v)); } catch (_) {}
     },
-    drop(rows) { const v = new Set(Object.values(this.read()).flat()); return v.size ? rows.filter(s => !v.has(s?.id)) : rows; },
+    drop(rows) { const v = new Set(Object.values(this.read()).flat()); return rows.filter(s => !s?.chat && !v.has(s?.id)); },
   };
   try { addEventListener('storage', e => { if (e.key === CHAT_THREADS_KEY) chatIds.kept = null; }); } catch (_) {}
   const chatOut = rows => chatIds.on() ? chatIds.drop(rows) : rows;
@@ -1298,7 +1310,7 @@
         for(const s of TITLE_INDEX.get(scope)?.rows||[]) rows.set(`${scope}:${s.id}`,s);
         for(const s of (scope?this.agentSessions[scope]||[]:this.sessions)) rows.set(`${scope}:${s.id}`,s);
       }
-      return [...rows.values()].map(s=>applyTitle(s));
+      return chatOut([...rows.values()]).map(s=>applyTitle(s)); // (no Chat view thread: humanitylabs-org/wizard-ux#3113)
     },
     rememberSearch(s) { if(s?.id) { if(otherAgent(s.agent)) AGENT_OF.set(s.id,s.agent); DETAIL.set(s.id,s); while(DETAIL.size>300) DETAIL.delete(DETAIL.keys().next().value); } },
     async sessionInfo(id) {

@@ -17,6 +17,7 @@ import { withWebParts } from './fixtures/web-parts.mjs';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const SWITCH = 'wizard/chat-tab', CHAT = 'wizard_1797000000000_0123456789ab', CHAT2 = 'wizard_1797000100000_ba9876543210';
+const BOXCHAT = 'wizard_1797000200000_00000000beef'; // a chat started on another device: only the box's mark says so
 const M = modelContext({}).WizChatsListModel;
 const H = 3600e3, NOW = Date.now(), iso = t => new Date(t).toISOString();
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -25,24 +26,24 @@ const CHANNELS = [{ id: 'daily', kind: 'daily', agent: 'hermes', name: 'Daily' }
 const DAYS = { daily: { ok: true, today: 'd0', days: [{ day: '2026-12-17', sessionId: 'd0' }] } };
 
 // web/live.js as a box loads it: its store, unified() / sessionsFor() and the Chats count.
-function live({ on = false, chats = {} } = {}) {
+function live({ on = false, chats = {}, boxChat = true } = {}) {
   const src = f => withWebParts(fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8'));
   const storage = new Map([['wos.chat-threads.v1', JSON.stringify(chats)]]);
   const c = { console, AbortSignal, document: { documentElement: { dataset: { tweaks: on ? 'miguel/send-and-go ' + SWITCH : 'miguel/send-and-go' } }, readyState: 'loading', hidden: false, addEventListener() {} }, navigator: {},
     localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) },
     setInterval() {}, setTimeout() {}, addEventListener() {}, dispatchEvent() {}, CustomEvent: class { constructor(type, o) { this.type = type; this.detail = o?.detail; } },
-    WizConfig: { dayStart: n => n - n % 864e5 }, WosAgents: { isOther: id => id !== 'hermes', get: id => ({ id, privacy: 'standard' }) },
+    WizConfig: { dayStart: n => n - n % 864e5 }, WosAgents: { isOther: id => id !== 'hermes', get: id => ({ id, privacy: 'standard' }), others: () => [] },
     fetch: async () => ({ ok: true, json: async () => ({}) }), WosBell: { unreadCount: () => 0, readyMore: () => false, inChats: () => false, isOff: () => false } };
   c.window = c; modelContext(c); vm.runInContext(withLiveParts(src('web/live.js')), c); vm.runInContext(src('web/core/workspace-navigation.js'), c);
   const L = c.WizLive; L.ok = true; L.seen = { initializedAt: 1, threads: {} };
   const row = (id, extra = {}) => ({ id, title: id, updatedAt: iso(NOW - 6e4), status: 'completed', previewRole: 'assistant', preview: 'Synthetic reply', previewAt: iso(NOW - 6e4), lastAssistantAt: iso(NOW - 6e4), messageCount: 2, ...extra });
-  L.sessions = [row('d0', { channel: 'daily' }), row('new'), row(CHAT)];
+  L.sessions = [row('d0', { channel: 'daily' }), row('new'), row(CHAT), ...(boxChat ? [row(BOXCHAT, { chat: true })] : [])];
   L.agentSessions = { 'host-profile': [row(CHAT2, { agent: 'host-profile' }), row('ops', { agent: 'host-profile' })] };
   return { L, count: () => c.WizCore.workspaceNav.chatsCount(L), storage };
 }
 
-function box({ shell = 'phone', layout = '', on = false, src = read, chats = { hermes: [CHAT] } } = {}) {
-  const lv = live({ on, chats });
+function box({ shell = 'phone', layout = '', on = false, src = read, chats = { hermes: [CHAT] }, boxChat = true } = {}) {
+  const lv = live({ on, chats, boxChat });
   const rows = [
     { id: 'd0', status: 'completed', at: NOW - 0.5 * H, fresh: true, channel: 'daily' },
     { id: 'new', status: 'completed', at: NOW - 1 * H, fresh: true },
@@ -106,8 +107,8 @@ test('off: Inbox · Sent, Daily first, nothing hidden, exactly what origin/main 
   }
   // live.js: every thread listed and counted while off
   const lv = live({ chats: { hermes: [CHAT], 'host-profile': [CHAT2] } });
-  assert.deepEqual(lv.L.unified().map(s => s.id), ['d0', 'new', CHAT, CHAT2, 'ops']);
-  assert.equal(lv.L.visibleUnread(lv.L.unified()).length, 5);
+  assert.deepEqual(lv.L.unified().map(s => s.id), ['d0', 'new', CHAT, BOXCHAT, CHAT2, 'ops']);
+  assert.equal(lv.L.visibleUnread(lv.L.unified()).length, 6);
 });
 
 test('on: Inbox · Sent · Chat, Daily stays first, the chat thread is in no list and no count', () => {
@@ -124,15 +125,21 @@ test('on: Inbox · Sent · Chat, Daily stays first, the chat thread is in no lis
   }
   // live.js: unified() and sessionsFor() (Inbox, Archive, channels, Focus, the badge) leave every agent's chat threads out
   const lv = live({ on: true, chats: { hermes: [CHAT], 'host-profile': [CHAT2] } });
-  assert.deepEqual(lv.L.unified().map(s => s.id), ['d0', 'new', 'ops']);
+  assert.deepEqual(lv.L.unified().map(s => s.id), ['d0', 'new', 'ops'], 'this device’s chats and the box’s marked one');
   assert.deepEqual(lv.L.sessionsFor('host-profile').map(s => s.id), ['ops']);
   assert.equal(lv.L.visibleUnread(lv.L.unified()).length, 3, 'the unread chats add nothing');
   assert.equal(lv.count(), 3, 'nor to the Chats badge');
   assert.equal(lv.L.session(CHAT)?.id, CHAT, 'the chat itself still opens');
+  assert.ok(lv.L.searchRows('').every(s => ![CHAT, BOXCHAT].includes(s.id)), 'nor in Archive / search rows');
+  // another device: nothing kept there, the box's mark alone hides it, and Chat opens it
+  const other = live({ on: true });
+  assert.deepEqual(other.L.unified().map(s => s.id), ['d0', 'new', CHAT, CHAT2, 'ops'], 'only the box-marked chat is known there');
+  assert.deepEqual([...other.L.chatIds.list('hermes')], [BOXCHAT]);
+  assert.equal(other.L.chatIds.agentFor(BOXCHAT), 'hermes');
 });
 
 test('on: Chat opens a fresh chat before the first, then the same thread; New chat and an earlier one', () => {
-  const b = box({ on: true, chats: {} }), C = b.ctx.WizCore.chatTab, W = b.W.main;
+  const b = box({ on: true, chats: {}, boxChat: false }), C = b.ctx.WizCore.chatTab, W = b.W.main;
   assert.equal(b.sent.switcher.go(W, 'chat'), true);
   assert.deepEqual(b.opened.at(-1), { wid: 'main', sid: '__new__', chat: { agent: 'hermes' } }, 'a fresh chat for the main agent');
   assert.equal(C.of(W), 'hermes', 'drawn as a chat');
