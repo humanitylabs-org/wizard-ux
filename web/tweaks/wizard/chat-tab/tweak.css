@@ -2,6 +2,8 @@
  * Chat view opens wears .ch-chatmode (core/chats-threadpaint.js), and this file loads only while the switch is on. */
 /* the header: Back, the agent's name, Earlier chats, New chat on one line */
 html:root .ch-thread.ch-chatmode > .ch-head:not(#_) { flex-wrap: nowrap; align-items: center; }
+/* the thread's own header (title, rename, status mark, model chip) is drawn for every thread: a chat shows its own */
+html:root .ch-thread.ch-chatmode > .ch-head:not(.ch-chat-head):not(#_) { display: none !important; }
 html:root .ch-thread.ch-chatmode .ch-chat-hb:not(#_) {
   flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; min-width: 36px; margin: 0; padding: 0 12px 0 10px;
   border: 0; border-radius: 18px; background: color-mix(in srgb, var(--wz-text, var(--ink)) 9%, var(--wz-base, var(--bg))); color: var(--wz-text, var(--ink));
@@ -33,5 +35,5 @@ html:root .ch-thread.ch-chatmode .ch-msgs .msg.a > .bub:not(#_) {
 html:root .ch-thread.ch-chatmode .ch-msgs .msg.u > .bub:not(#_) { max-width: min(85%, 640px); border-radius: 18px 18px 6px 18px; }
 /* the desktop's AI apps view hides a docked thread's own header under its title bar (layouts/ai-apps/desktop.css): a
  * chat keeps a slim row with Earlier chats and New chat, right-aligned under that bar */
-html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-thread.ch-chatmode > .ch-head:not(#_) { display: flex !important; justify-content: flex-end; min-height: 48px; }
-html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-thread.ch-chatmode > .ch-head > :is(.ch-back, .ti):not(#_) { display: none; }
+html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-thread.ch-chatmode > .ch-chat-head:not(#_) { display: flex !important; justify-content: flex-end; min-height: 48px; }
+html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-thread.ch-chatmode > .ch-chat-head > :is(.ch-back, .ti):not(#_) { display: none; }
