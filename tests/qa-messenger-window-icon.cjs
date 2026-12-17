@@ -13,6 +13,7 @@ const ROOT = path.resolve(__dirname, '..');
 const WEB = path.resolve(process.env.QA_WEB || path.join(ROOT, 'web'));
 const OUT = process.env.QA_OUT || path.join(ROOT, 'qa', 'messenger-window-icon');
 const EXPECT = process.env.QA_EXPECT || 'fixed';
+const [VW, VH] = (process.env.QA_VIEWPORT || '1440x900').split('x').map(Number), VIEW = { width: VW, height: VH };   // QA_VIEWPORT=900x800: the narrow window
 fs.mkdirSync(OUT, { recursive: true });
 const mime = { '.js': 'application/javascript', '.mjs': 'application/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json' };
 
@@ -60,7 +61,7 @@ const server = http.createServer((req, res) => {
   const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
   const report = { expect: EXPECT, web: WEB, cases: [], pageErrors: [] };
   try {
-    const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2, serviceWorkers: 'block' });
+    const context = await browser.newContext({ viewport: VIEW, deviceScaleFactor: 2, serviceWorkers: 'block' });
     await context.route('**/*', r => new URL(r.request().url()).origin === origin ? r.continue() : r.abort());
     await context.addInitScript(() => { localStorage.setItem('wos.skin', 'obsidian'); localStorage.setItem('wos.welcome.v1', 'done'); localStorage.setItem('wos.onboarded', '1'); localStorage.setItem('wos.skin.layout:ai-apps.pins', JSON.stringify(['messenger', 'jetlog', 'calendar'])); });
     const page = await context.newPage(); page.setDefaultTimeout(15000);
@@ -68,6 +69,18 @@ const server = http.createServer((req, res) => {
     await page.goto(origin + '/wizard-os-home/desktop.html?shell=desktop', { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => document.documentElement.dataset.layout === 'ai-apps' && window.WizCore?.appLogo?.('messenger') && document.querySelector('.aad-vtab[data-app="messenger"]'));
     await page.waitForTimeout(1200); await page.keyboard.press('Escape');
+    if (VW < 1100) {   // the narrow window: no Apps column; the phone bar's Messages button opens it, its header wears the bar's shape
+      await page.getByText('Messages', { exact: true }).last().click();
+      await page.waitForFunction(() => !document.querySelector('.aad-ptop')?.hidden && document.querySelector('.aad-ptop .aad-ptn')?.textContent === 'Messages');
+      await page.waitForTimeout(1500);
+      const got = await page.evaluate(() => ({ bar: document.querySelector('.aad-ptop .aad-pti .sgi')?.style.getPropertyValue('--sg') || '', slot: window.WizCore.phoneBar.navMask('slot'), logo: !!document.querySelector('.aad-ptop .aad-pti img') }));
+      await page.screenshot({ path: path.join(OUT, 'narrow.png') });
+      report.cases.push({ id: 'messenger-narrow', ...got, same: got.bar === `url("${got.slot}")` || got.bar === got.slot });
+      if (EXPECT === 'fixed') assert.ok(report.cases[0].same && !got.logo, 'narrow: the Messages header draws the bar\'s Messages shape');
+      assert.deepEqual(report.pageErrors, [], 'no page errors');
+      fs.writeFileSync(path.join(OUT, 'report.json'), JSON.stringify(report, null, 2));
+      console.log('PASS', EXPECT, 'narrow', report.cases[0].same); return;
+    }
     for (const id of ['messenger', 'jetlog', 'calendar']) {
       await page.locator(`.aad-vtab[data-app="${id}"]`).click();
       await page.waitForFunction(id => !document.querySelector('.aad-ptop')?.hidden && document.querySelector('.aad-ptop .aad-ptn')?.textContent && document.querySelector('.aad-vtab.is-on')?.dataset.app === id, id);
