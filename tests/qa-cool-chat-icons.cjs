@@ -24,12 +24,16 @@ const NO_LIGHT_DARK = process.env.QA_NO_LIGHT_DARK === '1';
 const DESKTOP = process.env.QA_DESKTOP !== '0', VW = Number(process.env.QA_W || 412), VH = Number(process.env.QA_H || 892);
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), sec = Math.floor(now / 1000), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3, D = 864e5;
+const WOS = process.env.QA_WOS === '1';
 const CHANNELS = [
   { id: 'daily', agent: 'hermes', name: '📅 Daily', order: 0 }, { id: 'night', agent: 'hermes', name: '🌙 Night owl', order: 1 },
   { id: 'home', agent: 'hermes', name: '🏡 Homestead', order: 2 }, { id: 'ideas', agent: 'hermes', name: '🦄 Ideas', order: 3 },
   { id: 'octo', agent: 'hermes', name: '🐙 Octopus', order: 4 }, { id: 'launch', agent: 'hermes', name: '🚀 WizardOS Launch', order: 5 },
   // A routed agent's own tag (agent parity: its list draws the same rows).
   { id: 'claude-night', agent: 'claude', name: '🌙 Night owl', order: 6 },
+  // QA_WOS=1 (tests/qa-wizardos-folder-ink.cjs, wizard-ux#3075): the WizardOS folder, a folder in its hash slot and
+  // another folder with the bolt.
+  ...(WOS ? [{ id: 'wos', agent: 'hermes', name: '⚡ WizardOS', order: 7 }, { id: 'peer', agent: 'hermes', name: '📚 Reading', order: 8 }, { id: 'bolt', agent: 'hermes', name: '⚡ Power', order: 9 }] : []),
 ].map(c => ({ ...c, createdAt: iso(now - 8e8), archived: false, pinned: false }));
 const AGENTS = [{ id: 'hermes', label: 'Wizard', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'a', hue: 260 } },
   { id: 'claude', label: 'Claude', harness: 'claude', privacy: 'standard', status: 'running', appearance: { glyph: 'c', hue: 20 } }];
@@ -45,13 +49,17 @@ const fresh = () => ({
   'qa-lunch': { title: 'Random question about lunch', at: now - 21 * M, msgs: [['user', 'Lunch?', 0], ['assistant', 'Noodles.', 30]] },
   'qa-old': { title: 'Old night notes', at: now - 6 * D, archived: true, channel: 'night', msgs: [['user', 'Old notes', 0], ['assistant', 'Old answer', 60]] },
   'qa-sent': { title: 'Book the cabin', at: now - 2 * 3600e3, channel: 'home', msgs: [['user', 'Book the cabin', 0]] },
+  ...(WOS ? { 'qa-wos': { title: 'Phone layout review', at: now - 2 * M, channel: 'wos', msgs: [['user', 'Review the phone layout', 0], ['assistant', 'Two fixes.', 30]] },
+    'qa-peer': { title: 'Chapter two', at: now - 3 * M, channel: 'peer', msgs: [['user', 'Chapter two', 0], ['assistant', 'Read.', 30]] },
+    'qa-bolt': { title: 'Solar panels', at: now - 4 * M, channel: 'bolt', msgs: [['user', 'Panels?', 0], ['assistant', 'Six kW.', 30]] },
+    'qa-wos-sent': { title: 'Ship the folder ink', at: now - 3600e3, channel: 'wos', msgs: [['user', 'Ship the folder ink', 0]] } } : {}),
 });
 const ROUTED = { 'qa-claude-n': { title: 'Claude late thoughts', at: now - 11 * M, channel: 'claude-night', msgs: [['user', 'Thoughts', 0], ['assistant', 'Two things.', 30]] },
   'qa-claude-plain': { title: 'Claude essay', at: now - 40 * M, msgs: [['user', 'Draft an essay', 0], ['assistant', 'Here is a draft.', 60]] } };
 const raw = (sid, s) => ({ id: sid, title: s.title, runtime: 'direct', status: 'completed', updated_at: iso(s.at), updatedAt: iso(s.at), last_active: s.at / 1000, message_count: s.msgs.length, messageCount: s.msgs.length,
   preview: s.msgs.at(-1)?.[1] || '', latest_message: { role: s.msgs.at(-1)?.[0], content: s.msgs.at(-1)?.[1], timestamp: s.at / 1000 }, startedAt: iso(s.at - 6e5), archived: !!s.archived,
   ...(s.msgs.some(m => m[0] === 'assistant') ? { last_assistant_at: iso(s.at) } : {}), ...(s.channel ? { channel: s.channel, tags: [s.channel] } : { tags: [] }) });
-const SENT = () => ({ rows: [{ id: 'sent_' + 'e'.repeat(24), at: now - 2 * 3600e3, source: 'orb', text: 'Book the cabin', route: 'agent', decided_by: 'model', state: 'done', thread_id: 'qa-sent', tags: ['home'] }], next: null, check: null });
+const SENT = () => ({ rows: [{ id: 'sent_' + 'e'.repeat(24), at: now - 2 * 3600e3, source: 'orb', text: 'Book the cabin', route: 'agent', decided_by: 'model', state: 'done', thread_id: 'qa-sent', tags: ['home'] }, ...(WOS ? [{ id: 'sent_' + 'f'.repeat(24), at: now - 3600e3, source: 'orb', text: 'Ship the folder ink', route: 'agent', decided_by: 'model', state: 'done', thread_id: 'qa-wos-sent', tags: ['wos'] }] : [])], next: null, check: null });
 const NOTES = () => [
   { id: 'qa-n-agent', title: 'App updates need a look', message: 'Two apps have updates waiting for your OK.', time: sec - 25 * 60, source: 'agent', priority: 3, read: false, archived: false },
   { id: 'qa-n-mail', title: 'wizard-mail keeps crashing', message: 'wizard-mail keeps restarting.', time: sec - 30 * 60, source: 'agent', tags: ['app:wizard-mail'], from: 'wizard-mail', fromName: 'Mail', priority: 3, read: false, archived: false },
@@ -101,7 +109,7 @@ const alphaOf = c => { const v = rgb(c); return v.length > 3 ? v[3] : 1; };
 async function boot(browser, skin, desktop, entry, vp) {
   const threads = fresh(), notes = NOTES();
   const context = await browser.newContext(desktop ? { viewport: vp || { width: 1440, height: 900 }, serviceWorkers: 'block' }
-    : { viewport: { width: VW, height: VH }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block', userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' });
+    : { viewport: vp || { width: VW, height: VH }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block', userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' });
   await context.routeWebSocket('**/*', w => w.close());
   const mix = Object.fromEntries(ALSO.map(t => [t, true]));
   await context.addInitScript(({ skin, mix, desktop }) => {
@@ -139,7 +147,7 @@ async function boot(browser, skin, desktop, entry, vp) {
     if (p === '/wizard/v1/agents') return r.fulfill({ json: { agents: AGENTS } });
     if (p === '/wizard/v1/sent') return r.fulfill({ json: SENT() });
     if (p === '/wizard/v1/agent-inbox') return r.fulfill({ json: { records: [], check: null, stay: [] } });
-    if (p === '/wizard/thread-seen') return r.fulfill({ json: { state: { initializedAt: 1, threads: Object.fromEntries(Object.entries(threads).map(([k, s]) => [`direct:${k}`, k === 'qa-sent' ? { updatedAt: iso(s.at), messageCount: s.msgs.length, status: 'completed', seenAt: s.at + 60e3 } : { updatedAt: iso(s.at), assistantActivityAt: iso(s.at), seenAt: k === 'qa-d1' ? 0 : s.at + 60e3 }])) } } });
+    if (p === '/wizard/thread-seen') return r.fulfill({ json: { state: { initializedAt: 1, threads: Object.fromEntries(Object.entries(threads).map(([k, s]) => [`direct:${k}`, /^qa-(wos-)?sent$/.test(k) ? { updatedAt: iso(s.at), messageCount: s.msgs.length, status: 'completed', seenAt: s.at + 60e3 } : { updatedAt: iso(s.at), assistantActivityAt: iso(s.at), seenAt: k === 'qa-d1' ? 0 : s.at + 60e3 }])) } } });
     if (p === '/wizard/v1/pages/wizard-look/look.json') return r.fulfill({ status: 404, json: { error: 'not_here' } });
     if (p === '/wizard/v1/ui-preferences') return r.fulfill({ json: { migrations: { 'launcher-seed-v1': true, 'launcher.v1': true }, spaces: [], pinnedChats: [] } });
     if (p === '/wizard/v1/setup') return r.fulfill({ json: { first_run: false, seen: true } });

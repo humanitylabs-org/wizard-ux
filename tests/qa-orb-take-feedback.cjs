@@ -202,7 +202,7 @@ async function genericCase(browser) {
 }
 
 // Every note a take puts beside the orb fits its one-line pill uncut on the narrowest phone (360 px).
-const NOTES = ['Didn’t catch that', 'Hold, speak, release', 'Save failed · recording retained here', 'Audio not joined · originals kept · retry Send',
+const NOTES = ['Didn’t catch that', 'Hold, speak, release', 'The microphone gave no sound · nothing sent', 'Save failed · recording retained here', 'Audio not joined · originals kept · retry Send',
   'Manager recording kept in Recordings', 'Save failed · original kept here · meeting still paused', 'No speech heard · nothing sent',
   'No speech detected · kept in Unsent', 'The microphone didn’t start · allow it, tap the orb', 'The microphone didn’t start · tap the orb again',
   'Mic interrupted · your recording is kept', 'The mic stopped · tap the orb to send what you have', 'The mic is busy · tap the orb to send what you have', 'No speech detected · nothing inserted',

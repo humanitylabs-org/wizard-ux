@@ -54,3 +54,47 @@ html[data-shell="desktop"] .wos-share .shs-b { border-radius: 18px; border: 1px 
 }
 .wos-share .shs-badge { position: absolute; right: -4px; bottom: -4px; }
 .wos-share .shs-badge .shs-ic { width: 22px; height: 22px; border-radius: 7px; box-shadow: 0 0 0 2px var(--wz-surface); }
+/* Send sheet and Messenger people list over the share sheet (wizard-ux#3074, switch wizard/share-send, off by default).
+ * The same opaque sheet; the words stay selectable and editable, the box scrolls and Send stays above the keyboard. */
+.wos-share.wos-share-send, .wos-share.wos-share-pick { background: color-mix(in srgb, var(--wz-scrim, var(--bg)) 28%, transparent); transition: opacity 150ms ease, bottom 120ms ease; }
+.wos-share-send .shs-b, .wos-share-pick .shs-b { display: flex; flex-direction: column; max-height: min(80vh, calc(100% - 16px)); }
+.wos-share-send .shsn-net { margin: 0 6px; font-size: var(--wz-text-sm, .75rem); color: var(--wz-text-muted); }
+.wos-share-send .shsn-as { margin: 6px 6px 0; font-size: var(--wz-text-sm, .8125rem); font-weight: 650; color: var(--wz-accent); }
+.wos-share-send .shsn-msg {
+  display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; margin: 10px 4px 4px; padding: 10px 12px; border-radius: 14px;
+  background: var(--wz-surface-raised); border: 1px solid var(--wz-border); user-select: text; -webkit-user-select: text;
+}
+.wos-share-send .shsn-pre { margin-bottom: 1.35em; font-size: var(--wz-font-size, .9375rem); line-height: 1.35; color: var(--wz-text-secondary); white-space: pre-wrap; }
+.wos-share-send .shsn-pre[hidden] { display: none; }
+.wos-share-send .shsn-text {
+  flex: 1 1 auto; width: 100%; min-height: 96px; max-height: 42vh; box-sizing: border-box; resize: none; border: 0; outline: none; padding: 0;
+  background: transparent; color: var(--wz-text); font: inherit; font-size: var(--wz-font-size, .9375rem); line-height: 1.35; overflow-y: auto;
+}
+.wos-share-send .shsn-acts { display: flex; justify-content: flex-end; gap: 8px; padding: 8px 4px 0; }
+.wos-share-send .shsn-acts button { min-height: 44px; padding: 0 18px; border-radius: 22px; font-size: var(--wz-font-size, .9375rem); font-weight: 700; }
+.wos-share-send .shsn-cancel { color: var(--wz-text-secondary); }
+.wos-share-send .shsn-send { background: var(--wz-accent); color: var(--wz-surface); }
+.wos-share-send .shsn-send:disabled { opacity: .5; cursor: default; }
+.wos-share-send .shsn-acts button:focus-visible { outline: 2px solid var(--wz-accent); outline-offset: 2px; }
+.wos-share-pick .shsn-list { overflow-y: auto; min-height: 0; }
+.wos-share-pick .shsn-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px; border-radius: 14px; text-align: left; }
+.wos-share-pick .shsn-row:active, .wos-share-pick .shsn-row:focus-visible { background: var(--wz-accent-soft); outline: none; }
+@media (hover: hover) { .wos-share-pick .shsn-row:hover { background: var(--wz-accent-soft); } }
+.wos-share-pick .shsn-av { flex: 0 0 auto; width: 40px; height: 40px; font-size: var(--wz-font-size, .9375rem); }
+.wos-share-pick .shsn-who { display: flex; flex-direction: column; min-width: 0; }
+.wos-share-pick .shsn-nm { font-size: var(--wz-font-size, .9375rem); font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wos-share-pick .shsn-dt { font-size: var(--wz-text-sm, .75rem); color: var(--wz-text-muted); }
+.wos-share-pick .shsn-more { margin-top: 4px; border-top: 1px solid var(--wz-border); border-radius: 0 0 14px 14px; font-weight: 650; }
+/* The slim Sent bar: no scrim, never blocks the chat; above the composer (set inline), else the bottom of the screen. */
+.wos-sent-bar {
+  position: fixed; left: 50%; bottom: calc(16px + var(--safe-b, 0px)); z-index: 245; translate: -50% 8px; opacity: 0;
+  display: flex; align-items: center; gap: 4px; width: max-content; max-width: min(520px, calc(100vw - 24px)); box-sizing: border-box; padding: 4px 4px 4px 14px;
+  border-radius: 16px; background: var(--wz-panel-raised, var(--wz-panel)); color: var(--wz-text, var(--ink)); border: 1px solid var(--wz-border, var(--line-2));
+  box-shadow: var(--wz-shadow, none); font-size: var(--wz-text-md, .875rem); transition: opacity 150ms ease, translate 150ms ease;
+}
+.wos-sent-bar.on { opacity: 1; translate: -50% 0; }
+.wos-sent-bar .wsb-t { flex: 1 1 auto; min-width: 0; padding: 8px 6px 8px 0; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wos-sent-bar .wsb-b { flex: 0 0 auto; min-height: 36px; padding: 0 10px; border: 0; border-radius: 12px; background: none; color: var(--wz-accent, var(--violet-2)); font: inherit; font-weight: 700; cursor: pointer; }
+.wos-sent-bar .wsb-x { color: var(--wz-text-secondary, var(--ink-2)); font-weight: 600; }
+.wos-sent-bar .wsb-b:focus-visible { outline: 2px solid var(--wz-accent, var(--violet-2)); outline-offset: 1px; }
+@media (hover: hover) { .wos-sent-bar .wsb-b:hover { background: color-mix(in srgb, var(--wz-accent, var(--violet-2)) 16%, transparent); } }

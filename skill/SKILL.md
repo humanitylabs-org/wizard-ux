@@ -183,6 +183,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Looks**: Whole-window Looks.
 - **Notifications like a Mac**: Mac-style cards.
 - **Phone steps in Devices**: Not set up: Tailscale, app, pair.
+- **Send from the share sheet**: In-chat send.
 - **Voice calls in apps**: Voice calls.
 - **Working chats in Inbox**: At its bottom.
 

@@ -197,7 +197,7 @@
     const agent = (thread && h?.live?.agentOf?.(thread)) || (w && C?.winAgent?.(w)) || '';
     const incognito = !!(box?.querySelector?.('[data-incog-thread]') || C?.incognitoActive?.(wid));
     const priv = incognito || !!(agent && AG?.isPrivate?.(AG.get(agent)));
-    return { chat: true, agent: agent || AG?.defaultId?.() || '', private: priv, incognito };
+    return { chat: true, agent: agent || AG?.defaultId?.() || '', private: priv, incognito, wid: String(wid || '') };
   }
   function origin() {
     const h = host(), nodes = [];
@@ -296,6 +296,7 @@
   function dismiss(o) { if (o.thumbnail) { URL.revokeObjectURL(o.thumbnail); o.el.querySelector('.shs-thumb')?.removeAttribute('src'); } o.el.classList.remove('on'); o.el.style.pointerEvents = 'none'; setTimeout(() => o.el.remove(), 160); }
   function close(outcome) {
     if (!open) return false;
+    dropLayer();
     const o = open; open = null; dismiss(o);
     o.resolve(outcome); return true;
   }
@@ -319,14 +320,220 @@
     </div>`;
     return el;
   }
+  /* ---- Send from the share sheet (wizard-ux#3074, switch wizard/share-send, off by default) ----
+   * Text and links shared to a Messenger person open a send sheet over the share sheet instead of leaving for
+   * Messenger: the person and network, the exact text that goes out (Messenger's `From <agent>` line for a bridged
+   * chat shown above the editable words), Cancel and Send. Send hands it to Messenger's owner route
+   * (POST <messenger>/api/agent-send, wizard-messenger#877), which sends in the background, and a slim bar says
+   * Sent / Couldn't send / Messenger is locked. Only the owner's own tap on Send (a trusted click) sends: the preview
+   * call carries no request id, so it can never send. A Messenger without the route (404) gets today's handoff.
+   * Pictures and files keep today's path. Same sheet and code path in every layout. */
+  const SEND_TWEAK = 'wizard/share-send', SEND_APP = 'messenger', SENT_MS = 6000;
+  const sendOn = () => { try { return String(document.documentElement?.dataset?.tweaks || '').split(/\s+/).includes(SEND_TWEAK); } catch (_) { return false; } };
+  const canSend = (appId, kind) => appId === SEND_APP && (kind === 'text' || kind === 'url') && sendOn() && typeof window.fetch === 'function';
+  let layer = null; // { el, kind: 'send' | 'pick', st? }: above the share sheet, or alone when the Sent bar reopens it
+  let bar = null; // { el, timer }
+  function appBase(appId) {
+    const u = appMeta(appId)?.url, raw = typeof u === 'string' && u && !u.includes('app-getting-ready') ? u : `/${appId}/`;
+    try { const x = new URL(raw, location.href); return x.origin === location.origin ? x.pathname.replace(/\/?$/, '/') : `/${appId}/`; } catch (_) { return `/${appId}/`; }
+  }
+  // The words to send and who they go out as. An agent's reply arrives as "From <name>:\n\n<text>"
+  // (WosChat.shareAssistantText); the agent is the one whose chat it came from, else that line's name.
+  function sendPlan(payload, from) {
+    let text = String(payload.text || '').replace(/\r\n?/g, '\n'), as = null;
+    const m = /^From ([^\n]{1,80}):\n\n/.exec(text);
+    if (m) {
+      text = text.slice(m[0].length);
+      let label = ''; try { label = from?.agent ? window.WosAgents?.get?.(from.agent)?.label || '' : ''; } catch (_) {}
+      let owner = ''; try { owner = window.WizConfig?.owner?.() || ''; } catch (_) {}
+      as = { name: clean(label, 80) || clean(m[1], 80), owner: clean(owner, 80) };
+    }
+    if (payload.url && !text.includes(payload.url)) text = [text.trim(), payload.url].filter(Boolean).join('\n');
+    return { text: text.trim(), as };
+  }
+  // When Messenger can't say (no preview, locked, offline): every chat but a Wizard (Messenger) one gets the From line,
+  // and the sheet then sends exactly those words as the owner's text, so what the owner saw is what arrives.
+  const nets = detail => String(detail || '').toLowerCase().split(/\s*·\s*/).filter(Boolean);
+  const guessPre = (detail, as) => (as && !(nets(detail).length && nets(detail).every(n => ['messenger', 'wizard', 'marmot'].includes(n))) ? `From ${as.name}\n\n` : '');
+  async function callSend(body, ms) {
+    const ac = typeof AbortController === 'function' ? new AbortController() : null, timer = setTimeout(() => ac?.abort(), ms);
+    try {
+      const r = await window.fetch(appBase(SEND_APP) + 'api/agent-send', { method: 'POST', credentials: 'same-origin', cache: 'no-store',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Wizard-Send': '1' }, body: JSON.stringify(body), ...(ac ? { signal: ac.signal } : {}) });
+      const j = await r.json().catch(() => null);
+      return { status: r.status, ok: r.ok, j: j && typeof j === 'object' ? j : {} };
+    } catch (e) { return { status: 0, ok: false, j: {}, timeout: e?.name === 'AbortError' }; } finally { clearTimeout(timer); }
+  }
+  const lockedRes = r => r.j.error === 'locked' || ['locked', 'vault_locked', 'owner_unlock_required', 'unauthorized'].includes(r.j.code) || r.status === 401;
+  const noRoute = r => (r.status === 404 || r.status === 405) && r.j.state !== 'failed'; // a chat Messenger can't find answers state: failed
+  const rid = () => 'ws' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+  function dropLayer() {
+    if (!layer) return false;
+    const l = layer; layer = null; l.stop?.(); dismiss({ el: l.el }); return true;
+  }
+  // A layer acts only on a fresh press, like the share sheet (a quick tap's release never hits the new layer).
+  function layerEl(cls, label, html, onClick) {
+    const el = document.createElement('div');
+    el.className = 'wos-share ' + cls; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', label);
+    el.innerHTML = html;
+    let armed = false;
+    el.addEventListener('pointerdown', () => { armed = true; });
+    el.addEventListener('pointercancel', () => { armed = false; });
+    el.addEventListener('click', e => {
+      if (layer?.el !== el || (!armed && e.detail !== 0)) return;
+      armed = false;
+      if (!e.target.closest('.shs-b')) { dropLayer(); return; } // outside: back to the share sheet, nothing sent
+      onClick(e);
+    });
+    document.body.appendChild(el);
+    requestAnimationFrame(() => el.classList.add('on'));
+    return el;
+  }
+  // The phone keyboard: the sheet's bottom follows the visual viewport, so Send stays above the keys.
+  function keyboardSafe(el) {
+    const vv = window.visualViewport; if (!vv?.addEventListener) return () => {};
+    const fit = () => { el.style.bottom = Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) + 'px'; };
+    vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit();
+    return () => { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); };
+  }
+  function avatar(name) { return `<span class="shs-av shsn-av" style="--h:${hue(name)}">${esc(initials(name))}</span>`; }
+  // Messenger in the Apps row: its people here (the same list the People row draws from), or Messenger's own picker.
+  function openPick(share, payload, from) {
+    const ppl = targetsOf(SEND_APP, { ...DEFAULTS[SEND_APP], ...receivers[SEND_APP] });
+    if (!ppl.length) return false;
+    dropLayer();
+    const html = `<div class="shs-b"><div class="shs-t">Send to…</div><div class="shsn-list">${ppl.map(p => `<button type="button" class="shsn-row" data-shsn-pick="${esc(p.id)}">${avatar(p.name)}<span class="shsn-who"><span class="shsn-nm">${esc(p.name)}</span>${p.detail ? `<span class="shsn-dt">${esc(p.detail)}</span>` : ''}</span></button>`).join('')}
+      <button type="button" class="shsn-row shsn-more" data-shsn-more>Another chat in Messenger…</button></div></div>`;
+    const el = layerEl('wos-share-pick', 'Send to', html, e => {
+      if (e.target.closest('[data-shsn-more]')) { remember(SEND_APP); handoff(share, payload, null); return; }
+      const b = e.target.closest('[data-shsn-pick]'); if (!b) return;
+      const p = ppl.find(x => x.id === b.dataset.shsnPick); if (!p) return;
+      remember(SEND_APP + '|' + p.id, SEND_APP);
+      openSend(share, payload, from, p);
+    });
+    layer = { el, kind: 'pick' };
+    return true;
+  }
+  // Today's path: Messenger opens with the item waiting for that chat (or its own picker).
+  function handoff(share, payload, target) {
+    const ok = deliver(SEND_APP, payload, target);
+    dropLayer(); if (share && open === share) close(ok ? 'shared' : 'unsupported');
+  }
+  function sendHtml(st) {
+    return `<div class="shs-b">
+      <div class="shs-t">Send to ${esc(st.name)}</div>
+      <div class="shsn-net" data-shsn-net>${esc(st.net)}</div>
+      ${st.as ? `<div class="shsn-as" data-shsn-as>Sends as ${esc(st.as.name)} · ${esc(st.as.owner ? st.as.owner + '’s agent' : 'your agent')}</div>` : ''}
+      <div class="shsn-msg"><div class="shsn-pre" data-shsn-pre${st.pre ? '' : ' hidden'}>${esc(st.pre.trim())}</div><textarea class="shsn-text" data-shsn-text rows="6" aria-label="${esc('Message to ' + st.name)}">${esc(st.text)}</textarea></div>
+      <div class="shsn-acts"><button type="button" class="shsn-cancel" data-shsn-cancel>Cancel</button><button type="button" class="shsn-send" data-shsn-send${st.ready ? '' : ' disabled'}>Send</button></div>
+    </div>`;
+  }
+  // st: { app, target, name, detail, net, text, as, pre, told (Messenger's preview set pre), ready, rid, from }
+  function openSend(share, payload, from, person, words) {
+    const plan = sendPlan(payload, from);
+    const st = { app: SEND_APP, target: person.id, name: person.name, detail: person.detail || '', net: person.detail || 'Messenger',
+      text: words ?? plan.text, as: plan.as, pre: guessPre(person.detail, plan.as), ready: false, rid: rid(), from, payload };
+    if (!st.text) return false;
+    dropLayer();
+    const el = layerEl('wos-share-send', 'Send to ' + st.name, sendHtml(st), e => {
+      if (e.target.closest('[data-shsn-cancel]')) { dropLayer(); return; }
+      const b = e.target.closest('[data-shsn-send]');
+      if (b && !b.disabled && e.isTrusted) send(st, share); // only the owner's own tap: never a script's click
+    });
+    const me = layer = { el, kind: 'send', st, stop: keyboardSafe(el) };
+    if (document.documentElement?.dataset?.shell === 'desktop') el.querySelector?.('[data-shsn-text]')?.focus({ preventScroll: true });
+    // Messenger says which network this chat is on and exactly what goes out; it sends nothing (no request id).
+    void callSend({ chat_id: st.target, text: st.text, preview: true, ...(st.as ? { as_agent: st.as } : {}) }, 8000).then(r => {
+      if (layer !== me) return;
+      if (noRoute(r)) { // an older Messenger: today's handoff, with any words the owner already edited here
+        const head = /^From [^\n]{1,80}:\n\n/.exec(String(payload.text || ''))?.[0] || '', words = typed(me);
+        remember(SEND_APP + '|' + st.target, SEND_APP);
+        handoff(share, words && words !== st.text ? { text: head + words, ...(payload.title ? { title: payload.title } : {}) } : payload, st.target); return;
+      }
+      if (r.ok && r.j.state === 'preview' && typeof r.j.text === 'string') {
+        const out = r.j.text.replace(/\r\n?/g, '\n');
+        st.pre = out.endsWith(st.text) ? out.slice(0, out.length - st.text.length) : ''; st.told = true; // Messenger adds it
+        if (typeof r.j.network_label === 'string' && r.j.network_label) st.net = clean(r.j.network_label, 40);
+      }
+      st.ready = true; paintSend(me);
+    });
+    return true;
+  }
+  function paintSend(l) {
+    const st = l.st, q = s => l.el.querySelector?.(s);
+    const pre = q('[data-shsn-pre]'); if (pre) { pre.textContent = st.pre.trim(); pre.hidden = !st.pre; }
+    const net = q('[data-shsn-net]'); if (net) net.textContent = st.net;
+    const b = q('[data-shsn-send]'); if (b) b.disabled = !st.ready;
+  }
+  const typed = l => String(l?.el?.querySelector?.('[data-shsn-text]')?.value ?? l?.st?.text ?? '').replace(/\r\n?/g, '\n').trim();
+  function send(st, share) {
+    const words = typed(layer);
+    if (!words) return;
+    st.text = words;
+    dropLayer(); if (share && open === share) close('shared'); // the owner stays on his chat
+    void post(st);
+  }
+  // Messenger sends in the background; the request id makes a repeated tap one message.
+  async function post(st) {
+    showBar(st, 'sending');
+    // Messenger's own preview: it adds the From line itself. Otherwise the From line the sheet showed is part of the
+    // words and the agent field goes only where no line was shown (a Wizard chat, labelled by Messenger).
+    const own = !st.told && !!st.pre;
+    const r = await callSend({ chat_id: st.target, text: own ? st.pre + st.text : st.text, request_id: st.rid, ...(st.as && !own ? { as_agent: st.as } : {}) }, 30000);
+    if (r.ok && (r.j.state === 'sent' || r.j.state === 'queued')) showBar(st, 'sent');
+    else if (lockedRes(r)) showBar(st, 'locked');
+    else showBar(st, r.timeout ? 'unsure' : 'failed');
+  }
+  const BAR = {
+    sending: n => [`Sending to ${n}…`, []],
+    sent: n => [`Sent to ${n}`, [['open', 'Open chat'], ['dismiss', 'Dismiss']]],
+    failed: n => [`Couldn’t send to ${n}`, [['stage', 'Open chat'], ['dismiss', 'Dismiss']]],
+    unsure: n => [`Couldn’t confirm it reached ${n}`, [['open', 'Open chat'], ['dismiss', 'Dismiss']]],
+    locked: () => ['Messenger is locked', [['unlock', 'Unlock'], ['dismiss', 'Dismiss']]],
+    unlocked: n => [`Unlocked Messenger? Send to ${n}`, [['again', 'Send'], ['dismiss', 'Dismiss']]],
+  };
+  function dropBar() { if (!bar) return; const b = bar; bar = null; b.timer?.clear?.(); clearTimeout(b.t); b.el.classList.remove('on'); setTimeout(() => b.el.remove(), 160); }
+  function chatPath(st) { return appBase(st.app) + (/^[A-Za-z0-9_-]{1,64}$/.test(st.target) ? '#chat=' + st.target : ''); }
+  function showBar(st, state) {
+    dropBar();
+    const [msg, acts] = BAR[state](esc(st.name));
+    const el = document.createElement('div');
+    el.className = 'wos-sent-bar'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite'); el.dataset.state = state;
+    el.innerHTML = `<span class="wsb-t">${msg}</span>${acts.map(([a, t]) => `<button type="button" class="wsb-b${a === 'dismiss' ? ' wsb-x' : ''}" data-wsb="${a}">${t}</button>`).join('')}`;
+    // Above the chat's composer when one shows, else the bottom of the screen; no scrim, nothing else is blocked.
+    try {
+      const box = st.from?.wid ? document.querySelector(`[data-chats="${CSS.escape(st.from.wid)}"] .ch-compose`) : null, r = box?.getBoundingClientRect?.();
+      if (r && r.height > 0 && r.top > 80) el.style.bottom = Math.round(innerHeight - r.top + 8) + 'px';
+    } catch (_) {}
+    const me = bar = { el };
+    let drag = null;
+    el.addEventListener('click', e => {
+      const b = e.target.closest?.('[data-wsb]'); if (!b || bar !== me || drag?.()) return;
+      const a = b.dataset.wsb;
+      if (a === 'dismiss') return dropBar();
+      if (a === 'open') { dropBar(); if (!window.WizOpenApp?.(st.app, chatPath(st))) window.WizOpenApp?.(st.app); return; }
+      if (a === 'stage') { dropBar(); deliver(st.app, { text: st.pre + st.text }, st.target); return; } // nothing lost: in that chat's composer
+      if (a === 'unlock') { window.WizOpenApp?.(st.app); showBar(st, 'unlocked'); return; }
+      if (a === 'again' && e.isTrusted) void post(st); // after unlocking: his one more tap of Send, same approved words
+    });
+    document.body.appendChild(el);
+    const swipe = window.WizCore?.swipeAway;
+    if (typeof swipe === 'function') drag = swipe(el, { y: 'down', onDismiss: dropBar, onHold: on => me.timer?.hold?.(on) });
+    if (state === 'sent') {
+      if (typeof swipe?.timer === 'function') { me.timer = swipe.timer(); me.timer.set(() => bar === me && dropBar(), SENT_MS); }
+      else me.t = setTimeout(() => bar === me && dropBar(), SENT_MS);
+    }
+    requestAnimationFrame(() => el.classList.add('on'));
+  }
   // Resolves with the receipt contract: shared | copied | cancelled | unsupported.
   function show(payload, native) {
     payload = itemPayload(payload);
     if (!payload) return Promise.resolve('unsupported');
     prime(payload.kind);
-    const kind = payload.kind, agents = agentsFor(kind, origin());
+    const kind = payload.kind, from = origin(), agents = agentsFor(kind, from);
     if (!wants(kind) && !agents.length) return native();
     if (open) close('cancelled');
+    dropLayer();
     return new Promise(resolve => {
       const thumbnail = kind === 'image' ? URL.createObjectURL(payload.file) : null;
       const el = render(payload, kind, thumbnail, agents);
@@ -351,6 +558,11 @@
         }
         const b = e.target.closest('[data-shs-app]'); if (!b) return;
         const appId = b.dataset.shsApp, target = b.dataset.shsTarget || null;
+        // Switch wizard/share-send: text and links to a Messenger person go through the send sheet, over this one.
+        if (canSend(appId, kind)) {
+          const person = target && people(kind).find(p => p.appId === appId && p.id === target);
+          if (person ? openSend(me, payload, from, person) : !target && openPick(me, payload, from)) return;
+        }
         remember(...(target ? [appId + '|' + target] : []), appId);
         close(deliver(appId, payload, target) ? 'shared' : 'unsupported');
       });
@@ -360,11 +572,13 @@
     });
   }
   // Back / Escape: the sheet sits above everything it was opened from.
-  const back = () => (close('cancelled') ? 'share-sheet' : null);
+  // The send sheet unwinds first (one layer per Back), then the share sheet.
+  const back = () => (dropLayer() ? 'share-send' : close('cancelled') ? 'share-sheet' : null);
   const claimed = !!window.WizAppServices?.claimShare?.(Object.freeze({ register, setTargets, pending, ack, deliver }));
   if (!claimed) console.warn('WosShareSheet: app services already claimed; apps cannot receive shares');
-  window.WosShareSheet = Object.freeze({ show, wants: kind => wants(kind), prime: kind => { prime(kind); }, back, isOpen: () => !!open, handoffs: () => handoffs,
+  window.WosShareSheet = Object.freeze({ show, wants: kind => wants(kind), prime: kind => { prime(kind); }, back, isOpen: () => !!open || !!layer, handoffs: () => handoffs,
     _state: () => ({ receivers, recent, pending: pendingItems.map(x => ({ id: x.id, appId: x.appId, target: x.target })) }),
     _people: kind => people(kind).map(p => p.id),
-    _agents: (kind, from) => agentsFor(kind, { chat: false, agent: '', private: false, incognito: false, ...(from || {}) }).map(a => a.id), _quote: p => quoteOf(p) });
+    _agents: (kind, from) => agentsFor(kind, { chat: false, agent: '', private: false, incognito: false, ...(from || {}) }).map(a => a.id), _quote: p => quoteOf(p),
+    _sendPlan: (p, from) => sendPlan(p, from), _layer: () => layer?.kind || '' });
 })();
