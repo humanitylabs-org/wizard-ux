@@ -113,5 +113,13 @@ test('the WizardOS folder alone gets its own ink class, in Inbox and in its own 
     const list = wraps(p.api.tagRowsBody({ id: 'w' }, { name: TAGS.wos }, [row('wos', 'Phone layout review')]));
     assert.match(list.wos.cls, /\bch-ti-wos\b/, 'the folder\'s own list draws the same row');
     assert.match(list.wos.body, /class="ch-ib-from">WizardOS</, 'the name itself is unchanged');
+    // Agent parity: a routed agent's rows (host-profile, container, restricted) get the same classes and picture.
+    const mine = [row('wos', 'Phone layout review'), row('peer', 'Chapter two'), row('bolt', 'Solar panels')];
+    for (const agent of ['host-profile', 'container', 'restricted']) {
+      const routed = draw(p, mine.map(s => ({ ...s, agent })));
+      for (const id of ['wos', 'peer', 'bolt']) { assert.equal(routed[id].cls, r[id].cls, `${agent} ${id} classes`); assert.equal(iconOf(routed[id].body), iconOf(r[id].body), `${agent} ${id} icon`); }
+      const rl = wraps(p.api.tagRowsBody({ id: 'w' }, { name: TAGS.wos }, [{ ...row('wos', 'Phone layout review'), agent }]));
+      assert.match(rl.wos.cls, /\bch-ti-wos\b/, `${agent}: the folder's own list`);
+    }
   } finally { for (const k of ['wos', 'wos2', 'peer', 'bolt', 'warn']) delete TAGS[k]; }
 });
