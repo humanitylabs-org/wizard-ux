@@ -22,7 +22,7 @@
     { id: 'network', title: 'Network & security', group: 'System', available: filled('network') },
     { id: 'storage', title: 'Storage & backups', group: 'System', available: filled('storage') },
     // With Looks on (switch wizard/looks, wizard-ux issue 3095) this page is Look: only the Looks gallery (Classic first);
-    // text size and the desktop's layout switches move to Display, skins and colours leave (Classic is one of the Looks).
+    // the rest of Appearance (Classic's skin and colours, text size, the desktop's layout switches) moves to Display.
     { id: 'appearance', get title() { return looksOn() ? 'Look' : 'Appearance'; }, group: 'Preferences' },
     { id: 'display', title: 'Display', group: 'Preferences', available: () => looksOn() && [...features.values()].some(f => pageOf(f) === 'display' && (!f.available || f.available())) },
     // Skins are look only (wizard-ux issue 1190): feature switches have their own page; Appearance is looks only.
@@ -51,9 +51,9 @@
   ];
   const featurePages = { look: 'appearance', 'window-glass': 'appearance', 'skin-frame': 'appearance', 'chats-default': 'chats', 'own-views': 'chats', voice: 'voice', microphone: 'voice', selection: 'voice', assistant: 'phone', unsent: 'recovery', cancelled: 'recovery', usage: 'usage' };
   const basePage = f => f?.page != null ? PAGES.some(p => p.id === f.page) ? f.page : 'about' : featurePages[f?.id] || 'about';
-  // Looks on: Look holds the Looks gallery alone; what is not a Look moves to Display, the skin parts are not shown.
-  const LOOKS_MOVED = new Set(['text-size', 'owner-settings-appearance']);
-  const pageOf = f => { const p = basePage(f); return p === 'appearance' && f?.id !== 'looks' && looksOn() ? (LOOKS_MOVED.has(f?.id) ? 'display' : '') : p; };
+  // Looks on: Look holds the Looks gallery alone; everything else that was on Appearance (Classic's skin and colours,
+  // window glass, skin frame and import, text size, the desktop's layout switches) moves to Display, never hidden.
+  const pageOf = f => { const p = basePage(f); return p === 'appearance' && f?.id !== 'looks' && looksOn() ? 'display' : p; };
   /* Connections is served by the App Manager behind its owner channel, on this origin; the page hosts it as is, so
    * its owner-only actions (Disconnect, Reconnect, agent access, Restore defaults) stay the App Manager's own. The tab
    * shows only once that listener answers this device (a non-owner, or a box without it, never sees an empty tab). */

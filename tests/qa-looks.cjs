@@ -5,7 +5,7 @@
 //  off: Settings › Appearance is the skins page as before (no Looks section), no Look frame, no Look file or
 //       /wizard/v1/looks read.
 //  on:  the page is titled Look and holds only the Looks gallery (Classic, Pasture, Office, the owner's Garden); Text
-//       size moved to Display. Picking Pasture closes Settings and mounts ONE <iframe sandbox="allow-scripts"> (no
+//       size and Classic's skins moved to Display. Picking Pasture closes Settings and mounts ONE <iframe sandbox="allow-scripts"> (no
 //       allow-same-origin) served with the Look CSP; the shell's Settings cog sits over it in exactly the place of the
 //       shell's own cog (no corner door); it draws one sheep per chat, its chats.list rows carry no message text;
 //       apps.list (not in its permissions) is refused; tapping a sheep puts exactly that thread on screen in the Look's
@@ -176,6 +176,7 @@ async function closeFront(page) {
         // Text size is not a Look: it moved to Display, not deleted.
         r.display = await s.page.evaluate(() => { (window.__wos?.openSettings || window.__wux?.openSettings)('display'); return new Promise(res => setTimeout(() => res([...document.querySelectorAll('[data-settings-feature]')].filter(n => n.getClientRects().length).map(n => n.dataset.settingsFeature)), 700)); });
         assert.ok(r.display.includes('text-size'), `${name}: Text size is on Display ${r.display}`);
+        assert.ok(r.display.includes('look'), `${name}: Classic's skins and colours are on Display, not hidden ${r.display}`);
         await openLook(s.page);
         // Pick Pasture: Settings closes and the Look is what is on screen.
         await s.page.locator('[data-look-pick="pasture"]:visible').click();

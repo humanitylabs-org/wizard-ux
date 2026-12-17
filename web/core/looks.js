@@ -263,7 +263,7 @@
   /* ---- stepping aside: what the shell opened from the Look, and the way back once it is closed ----
    * No guessing from the outside: every way the shell closes something (phone Back, Android Back, browser Back, Esc,
    * a window's ×, Settings closing, a chat's ‹; WosSkinHost.closed) tells the Look, and only then the Look asks whether
-   * what it opened is still in front. Nothing polls while the Look is aside. */
+   * what it opened is still in front. Nothing polls to find out what closed. */
   const appOf = x => x?.app || x?.panelApp || null;
   const realThread = r => !!r.thread && r.thread !== '__new__';
   // A new chat with words in it (a draft the Look or Settings opened, or one he is writing): still something open.

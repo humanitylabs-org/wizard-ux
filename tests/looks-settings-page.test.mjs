@@ -1,6 +1,6 @@
 // Settings › Look with Looks on (switch wizard/looks, wizard-ux issue 3095): the Appearance page is titled Look and holds
-// the Looks gallery alone (skins, colours, window glass and skin import leave it); Text size and the desktop's layout
-// switches move to Display instead of disappearing. With the switch off the page is Appearance exactly as before.
+// the Looks gallery alone; Classic's skins and colours, window glass, skin import, Text size and the desktop's layout
+// switches move to Display instead of disappearing (an owner on Classic can still change his skin). With the switch off the page is Appearance exactly as before.
 // Runs the real Settings renderer (web/core/settings.js with its parts).
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -38,17 +38,20 @@ for (const shell of ['phone', 'desktop']) test(`${shell}: Looks on, the Appearan
   const html = h.root.innerHTML;
   assert.equal(heading(html), 'Look');
   assert.deepEqual(sections(html), ['looks']);
-  assert.doesNotMatch(html, /data-skinpick|data-skinimport|wg-range/, 'skins, colours, glass and skin import leave it');
+  assert.doesNotMatch(html, /data-skinpick|data-skinimport|wg-range/, 'skins, colours, glass and skin import leave the Look page');
   assert.match(html, /data-st-page="appearance"[^]*?<b>Look<\/b>[^]*?Pasture/, 'the Settings list says Look and names the worn Look');
   assert.match(html, /data-st-page="display"/, 'Display is listed');
-  // A deep link to the old skins section lands on Look, not on an empty page.
+  // A deep link to the skins section lands where the skins are now: Display.
   h.view.focus('look');
-  assert.equal(heading(h.root.innerHTML), 'Look');
-  // Text size and the desktop's layout switches moved to Display.
+  assert.equal(heading(h.root.innerHTML), 'Display');
+  // Skins and colours, Text size and the desktop's layout switches moved to Display, nothing deleted.
   h.view.focus('display');
   const display = h.root.innerHTML;
   assert.equal(heading(display), 'Display');
-  assert.deepEqual(sections(display).sort(), ['owner-settings-appearance', 'text-size']);
+  const off = harness({ looks: false, shell }); off.view.focus('appearance');
+  assert.deepEqual(sections(display).sort(), sections(off.root.innerHTML).sort(), 'Display holds every section Appearance had');
+  off.view.destroy();
+  assert.match(display, /data-skinpick/, 'an owner on Classic can still pick his skin');
   assert.match(display, /data-tweak-toggle="wizard\/bottom-bar"/);
   h.view.destroy();
 });
