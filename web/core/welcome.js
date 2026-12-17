@@ -238,6 +238,10 @@
     if (!isInstalled(id)) throw pageless(id) ? noPage(id) : Error('Installed. It is still starting; try again in a moment.');
   }
   const signinUrl = u => { try { const x = new URL(u, location.href); x.searchParams.set('connect', '1'); return x.href; } catch (e) { return u; } };
+  // A Wizard window shows pages on this Wizard's own address only (the shell's frame-src). An app the box left on a port
+  // of its own (wizard-app-manager#1683: its Wizard path taken by another Tailscale Serve route) would show a browser
+  // error page in the frame, so the step says why instead.
+  const elsewhere = u => { try { const x = new URL(u, location.href); return x.origin !== location.origin ? x.host : ''; } catch (e) { return ''; } };
   const agent = () => { try { return window.WizConfig?.agent?.() || 'Wizard'; } catch (e) { return 'Wizard'; } };
   // Browser owner boundary (wizard-os#133, box switch): the provider sign-in is an app page, so they run
   // sandboxed (opaque origin) like any app window; the attribute must be in the markup so the first load is sandboxed.
@@ -289,10 +293,11 @@
       ${installError ? `<p class="wl-status err" role="alert">${esc(installError)}</p>` : ''}`;
   }
   function paintSignin() {
-    const p = PROVIDERS.find(x => x.app === provider), a = H.app(provider);
+    const p = PROVIDERS.find(x => x.app === provider), a = H.app(provider), away = elsewhere(a.url);
     return `${brand()}${dots()}<header class="wl-head wl-row"><button type="button" class="wl-back" data-wl="back" aria-label="Back">‹</button><h2 tabindex="-1">Sign in to ${esc(p.name)}</h2></header>
-      <div class="wl-frame"><iframe src="${esc(signinUrl(a.url))}"${sbx(signinUrl(a.url), provider)} allow="geolocation 'none'" title="${esc(p.name)} sign-in"></iframe></div>
-      <p class="wl-status${connected ? ' ok' : ''}" role="status">${connected ? `${esc(p.name)} is connected.` : `${privateFirst() && reconnect && p.app !== PRIVATE ? esc(extraNote(p)) + ' ' : ''}This continues by itself once you are signed in.`}</p>`;
+      ${away ? `<p class="wl-status err" role="alert">${esc(p.name)}\u2019s page can\u2019t open here: this Wizard put it on an address of its own (${esc(away)}) instead of this Wizard\u2019s address, and a Wizard window can only show this Wizard\u2019s address. Run <code>wam doctor</code> on the box to see what is in the way.</p>`
+        : `<div class="wl-frame"><iframe src="${esc(signinUrl(a.url))}"${sbx(signinUrl(a.url), provider)} allow="geolocation 'none'" title="${esc(p.name)} sign-in"></iframe></div>`}
+      ${away && !connected ? '' : `<p class="wl-status${connected ? ' ok' : ''}" role="status">${connected ? `${esc(p.name)} is connected.` : `${privateFirst() && reconnect && p.app !== PRIVATE ? esc(extraNote(p)) + ' ' : ''}This continues by itself once you are signed in.`}</p>`}`;
   }
 
   // Standard first's Connect your AI: Claude and ChatGPT on the standard agent; Skip for now (no model yet) is allowed.
