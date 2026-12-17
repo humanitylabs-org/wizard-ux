@@ -709,7 +709,12 @@
       const re = s.queueReason !== 'provider_access' && busy !== 'retry' ? runError(s) : null;
       if (re) {
         // A signed-out provider: its own Sign in action, never the box's raw CLI advice (claude auth login…).
-        const P = providerName((s.runError || {}).provider || s.provider), app = re.code === 'provider_auth' ? M.signinApp({ Claude: 'claude', ChatGPT: 'chatgpt' }[P]) : '';
+        // Only a route a connection app signs in: the subscriptions, and Anthropic while the Claude app holds its sign-in
+        // (a fresh Mac's setup sign-in). An API key is fixed elsewhere, so it keeps Retry (same rule as signedOutFor).
+        const route = String(s.provider || (s.runError || {}).provider || '');
+        const P = providerName((s.runError || {}).provider || s.provider);
+        const appRoute = route === SUB || route === 'openai-codex' || (route === 'anthropic' && hasNativeClaude(M.claudeAccounts)) || (!route && ['claude', 'chatgpt'].includes(String((s.runError || {}).provider)));
+        const app = re.code === 'provider_auth' && appRoute ? M.signinApp({ Claude: 'claude', ChatGPT: 'chatgpt' }[P]) : '';
         const why = re.message && !app && !CLI_HINT.test(re.message) ? re.message : '';
         const body = app ? `Wizard couldn’t use your ${P} account. Sign in with ${P}, or choose another model now.` : re.body;
         const retryB = app ? `<button type="button" data-chreconnect="${esc(app)}" data-recovery-run="">Sign in with ${esc(P)}</button>` : `<button type="button" data-chretry ${busy || !canRetry ? 'disabled' : ''}>Retry</button>`;

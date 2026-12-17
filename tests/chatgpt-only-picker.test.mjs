@@ -78,6 +78,20 @@ test('Fable on a signed-out Claude: plain Sign in with Claude, no CLI text', asy
   assert.doesNotMatch(html, /claude auth login|CLAUDE_CODE_OAUTH_TOKEN|setup-token|\.env|no usable login|tap Retry/);
 });
 
+test('an API-key route signed out keeps Retry, never a subscription sign-in', async () => {
+  const M = harness(chatgptOnly(), noClaude); await M.load();
+  for (const provider of ['anthropic', 'openai', 'openrouter']) {
+    const s = { id: 'k', status: 'failed', model: 'claude-opus-5-5', provider, runError: { code: 'provider_auth', provider, message: 'Invalid API key' } };
+    const html = M.failureHtml({ s, busy: '', canRetry: true });
+    assert.doesNotMatch(html, /data-chreconnect|Sign in with/, provider);
+    assert.match(html, /data-chretry/, provider);
+  }
+  // Anthropic signed in through the Claude app (a fresh Mac's setup sign-in): the Claude app is the way back in.
+  const N = harness(chatgptOnly(), { accounts: [{ id: 'n1', status: 'ready' }], legacyStatus: 'not_connected' }); await N.load();
+  const s = { id: 'n', status: 'failed', model: 'claude-opus-5-5', provider: 'anthropic', runError: { code: 'provider_auth', provider: 'anthropic', message: 'x' } };
+  assert.match(N.failureHtml({ s, busy: '', canRetry: true }), /data-chreconnect="wizard-claude"[^>]*>Sign in with Claude</);
+});
+
 test('other failures keep their message, except raw CLI advice', async () => {
   const M = harness(chatgptOnly(), noClaude); await M.load();
   const net = { id: 't2', status: 'failed', model: 'gpt-6.3-astra', provider: 'openai-codex', runError: { code: 'network', provider: 'openai-codex', message: 'Connection reset by peer' } };
