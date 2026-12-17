@@ -34,7 +34,7 @@ the shell. Everything here survives a shell update, because none of it lives in 
 5. Skins are look only (wizard-ux#1190): a `skin.js` in a skin folder never runs, and there is no script to
    approve. Behaviour or a whole new screen is a **Look** (wizard-ux#3044, switch `wizard/looks`): a folder in
    Files `Look/looks/<id>/` built to the shell's `LOOKS.md` (Look API `wizard.look/1`, sandboxed, permissions in
-   `look.json`). Copy a built-in one (Pasture, Office) to start. Never turn a Look on for the owner: his own tap on
+   `look.json`). Copy a built-in one (Pasture, Office, Guild Hall, Simple, Starship) to start. Never turn a Look on for the owner: his own tap on
    **Turn on** in Settings › Look runs it on each device.
 6. Use the colour tokens below, never hard-coded colours on shell classes, so the change works on
    every base skin. Check it on two skins when you can (the owner's base and one other).

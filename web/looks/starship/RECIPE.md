@@ -1,0 +1,43 @@
+# Starship: recipe
+
+A whole-window Look for Wizard (Look API `wizard.look/1`, see LOOKS.md): an original sci-fi bridge where each of the
+owner's chats is a ship on the star map. All art is drawn here (CSS and 24 x 24 canvases); no film or game names.
+Files: `look.json`, `index.html`, `look.css`, `look.js`, `preview.png`, and `look-api.js` (the shell's client:
+`../look-api.js` for a built-in Look, a copy in the folder for an owner's Look).
+
+## look.json
+`{ "look": 1, "id": "starship", "api": "wizard.look/1", "entry": "index.html", "preview": "preview.png",
+"shells": ["desktop", "phone"], "theme": { "bg": "#070b18", "ink": "#d9ecff", "accent": "#38e1c6" }, "permissions":
+["chats.list", "chats.watch", "chats.open", "apps.list", "apps.open", "compose.open"] }` plus name, author, description
+and one option `alert` labelled Lights (choice: cruise, red-alert; default cruise; red alert turns the teal accents
+coral and the panels wine red).
+
+## Scene
+- Monospace type. Deep navy space with two faint nebula glows and a tiled starfield that drifts left over 120 s.
+- A sticky bridge bar at the top (navy gradient, a 2 px teal line under it), 64 px clear on the right for the shell's
+  Settings cog: "BRIDGE" in wide-spaced teal caps, one count line ("6 ships · 2 in flight · 1 hailing"), then a row of
+  consoles, one per app from `apps.list`: a dark panel with a teal top edge, the app's icon (28 px, a soft teal glow),
+  its name in 9 px and a pink badge when `badge` is set. Tap a console: `apps.open(id)`.
+- The star map is three sectors with a faint 28 px grid: "Hailing" (pink heading, hint "Needs you"), "In flight"
+  (teal, "Working") and "Docked" (amber, "Done", with a ring-shaped station top right). Phone (below 760 px): the
+  sectors stack and scroll vertically; 760 px and wider: side by side. Empty lines: "No hails. All quiet.", "No ships
+  in flight.", "The dock is empty."
+- A round-ended "OPEN CHANNEL" button bottom centre (teal outline and glow): `compose.open()`.
+- No chats at all: "No ships out yet. Open a channel and launch one."
+- `prefers-reduced-motion`: no animation.
+
+## Ships (24 x 24 canvas shown at 64 px, `image-rendering: pixelated`, redrawn every 450 ms)
+- Nose to the right: a hull (one of five pale colours from the chat id's hash), a coloured stripe (one of five), a
+  dark cockpit with a light glint, two swept wings, a grey engine; the hash also picks a slim or a wide hull.
+- Sector by `status`: `needs-you` Hailing, `working` In flight, `ready` and `snoozed` Docked.
+- `working`: an amber engine trail that flickers in length, red and green wing-tip lights blinking, the ship drifting
+  gently up and down.
+- `needs-you`: nose lights flashing red and white, pink rings pulsing out from the ship, and a small "HAIL" tag.
+- `ready`: amber docking clamps top and bottom; while `unread`, a teal light on the cockpit and a teal name edge.
+- `snoozed`: docked and dimmed.
+- The chat title sits in a small dark label under each ship. Tap: `chats.open(id)`; Wizard opens the real thread over
+  the Look. At most 48 ships, newest first.
+
+## Start
+Load `options.get` (and `options.watch`), `chats.list`, `apps.list`; paint; call `ready()` within 5 s; then
+`chats.watch` keeps the map current.

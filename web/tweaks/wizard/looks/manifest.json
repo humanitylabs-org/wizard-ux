@@ -11,8 +11,9 @@
   "area": "settings",
   "issues": [
     "humanitylabs-org/wizard-ux#3044",
-    "humanitylabs-org/wizard-ux#3095"
+    "humanitylabs-org/wizard-ux#3095",
+    "humanitylabs-org/wizard-ux#3096"
   ],
   "filed_by": "Miguel",
-  "description": "Settings › Appearance becomes Settings › Look: Classic first, then each whole-window Look (Pasture, Office, or one you or your agent made). A Look is the whole screen on phone and desktop: chats and apps it opens wear its colours and close back to it, and Wizard's own Settings cog always stays in its usual place."
+  "description": "Settings › Appearance becomes Settings › Look: Classic first, then each whole-window Look (Pasture, Office, Guild Hall, Simple, Starship, or one you or your agent made). A Look is the whole screen on phone and desktop: chats and apps it opens wear its colours and close back to it, and Wizard's own Settings cog always stays in its usual place."
 }

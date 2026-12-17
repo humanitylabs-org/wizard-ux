@@ -15,6 +15,8 @@ const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const LOOKS = read('web/core/looks.js');
 const CSP = "default-src 'self' data: blob:; connect-src 'none'; frame-src 'none'";
 const json = v => JSON.parse(JSON.stringify(v));
+// The built-in Looks, in web/looks/index.json order (issue 3096 added Guild Hall, Simple and Starship).
+const BUILT_IN = ['pasture', 'office', 'guild-hall', 'simple', 'starship'];
 
 // One shell page: `on` = the switch, `stored` = this device's choice, `own` = the Agent Service's owner Looks.
 function shellPage({ on = true, stored = null, search = '', own = [], consent = null, pathname = '/wizard-os-home/', shell = null } = {}) {
@@ -96,7 +98,7 @@ test('the Look CSP is on every built-in Look file the shell serves', () => {
     assert.ok(i > 0 && tpl.slice(i, i + 220).includes('include /etc/wizard-shell/look-static.conf;'), `${at} is served with look-static.conf`);
   }
   assert.ok(read('Dockerfile').includes('packaging/look-static.conf'));
-  for (const id of ['pasture', 'office']) assert.ok(read(`web/looks/${id}/index.html`).includes(`content="${CSP}"`), `${id} carries the Look CSP`);
+  for (const id of BUILT_IN) assert.ok(read(`web/looks/${id}/index.html`).includes(`content="${CSP}"`), `${id} carries the Look CSP`);
 });
 
 test('an op the Look did not ask for in look.json answers a permission error', async () => {
@@ -223,6 +225,12 @@ test('look.json files of the built-in Looks are valid, listed, and ship a previe
     assert.ok(m, `${id}/look.json is a valid Look`);
     for (const f of ['index.html', 'preview.png', 'RECIPE.md']) assert.ok(fs.existsSync(new URL(`../web/looks/${id}/${f}`, import.meta.url)), `${id}/${f}`);
   }
+  // Issue 3096: Guild Hall, Simple and Starship are built in, and ask only for what they use (tests/qa-looks.cjs runs each one).
+  assert.deepEqual(idx, BUILT_IN);
+  for (const id of BUILT_IN.slice(2)) {
+    const data = JSON.parse(read(`web/looks/${id}/look.json`));
+    assert.deepEqual([...ctx.manifest(data, { id, base: '' }).permissions], ['chats.list', 'chats.watch', 'chats.open', 'apps.list', 'apps.open', 'compose.open'], `${id} permissions`);
+  }
   assert.equal(ctx.manifest({ look: 1, id: 'x', api: 'wizard.look/1', entry: '../escape.html' }, { base: '' }), null, 'no path out of the folder');
   assert.equal(ctx.manifest({ look: 1, id: 'classic', api: 'wizard.look/1', shells: ['desktop', 'phone'] }, { base: '' }), null, 'Classic is not a Look');
 });
@@ -231,8 +239,8 @@ test('a Look must run on the phone and the desktop: one shell only (or none name
   const L = shellPage({ on: false }).L, base = { look: 1, id: 'x', api: 'wizard.look/1' };
   assert.ok(L.manifest({ ...base, shells: ['desktop', 'phone'] }, { base: '' }));
   for (const shells of [['phone'], ['desktop'], [], undefined, ['desktop', 'tv']]) assert.equal(L.manifest({ ...base, shells }, { base: '' }), null, JSON.stringify(shells));
-  // Both built-ins carry the rule and a theme.
-  for (const id of ['pasture', 'office']) assert.ok(L.manifest(JSON.parse(read(`web/looks/${id}/look.json`)), { id, base: '' }).theme, `${id} has a theme`);
+  // Every built-in carries the rule and a theme.
+  for (const id of BUILT_IN) assert.ok(L.manifest(JSON.parse(read(`web/looks/${id}/look.json`)), { id, base: '' }).theme, `${id} has a theme`);
 });
 
 test("a Look's theme: three colours or none, and the shell wears them only while the Look is on", async () => {

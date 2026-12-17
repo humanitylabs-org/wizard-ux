@@ -1,0 +1,39 @@
+{
+ "look": 1,
+ "id": "guild-hall",
+ "name": "Guild Hall",
+ "author": "Wizard",
+ "description": "A fantasy guild hall where each chat is an adventurer: out on a quest while it works, at the quest board with a yellow \"!\" when it needs you, resting by the fire when it's done. Your apps are the market stalls.",
+ "api": "wizard.look/1",
+ "entry": "index.html",
+ "preview": "preview.png",
+ "shells": [
+  "desktop",
+  "phone"
+ ],
+ "theme": {
+  "bg": "#1f1510",
+  "ink": "#f3e6c8",
+  "accent": "#f2c14e"
+ },
+ "permissions": [
+  "chats.list",
+  "chats.watch",
+  "chats.open",
+  "apps.list",
+  "apps.open",
+  "compose.open"
+ ],
+ "options": [
+  {
+   "id": "hour",
+   "label": "Hour",
+   "type": "choice",
+   "values": [
+    "evening",
+    "midnight"
+   ],
+   "default": "evening"
+  }
+ ]
+}
