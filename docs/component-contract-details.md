@@ -166,3 +166,7 @@ Anchored pointer (WizardOS brand affordance; wizard-ux#2272 phone slot menus, #2
 Owner Look sync (moved from COMPONENTS.md): `WosLookSync` (`look-sync.js`): skin/tweaks/defaults/backdrop/views/look; legacy seeds; ordered equality-group causal base + pending ACK overlay; refresh; paced writes; switches+own offs.
 
 Spaces / Focus (moved from COMPONENTS.md): `WizCore` Chats (`chats.js`), `WizLive.prefOps` (`spaces`; add = move, one Space per chat); `WizLive.spaceSessions(ids)`; `winAgent`/`modelRoute`; `WosOutbox.onNew`; hidden routes; AI apps pills (`.aad-agents`): `focusRows`, `agents.focus`; `WosAgents.colour`/`distinctHues` + `--ch-agent-hue`.
+
+Home screen policy (moved from COMPONENTS.md): `WizHomeScreenPolicy` and `WizPinDoc` live in `home-screen-policy.js`.
+
+Bound view peek (moved from COMPONENTS.md): `WosBoundView` also draws the peek (#2946).
