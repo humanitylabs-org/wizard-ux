@@ -67,14 +67,14 @@ window.WizCore.appParts.dictation = function ({ $, cancelVoice, CHATS, FIELDS, f
   window.__wosVoiceRecovery = () => { try { return Object.values(JSON.parse(localStorage.getItem(VOICE_RECOVERY_KEY) || '{}')); } catch (_) { return []; } };
   const nativeFetching = new Set();
   function nativeFinish(id, stopped) {
-    if (nativeTakeAppOwned(id)) { setVoice('paused'); toast('🎙', 'This recording belongs to another app'); return; }
+    if (nativeTakeAppOwned(id)) { setVoice('paused'); toast('🎙', 'This recording belongs to another app', 2200, { orb: true }); return; }
     // The shell recorder stops and reads asynchronously: fetch both first, then finish exactly as below.
     const shell = DEV();
     if (shell?.fetch && !shell.fetched(id)) {
       if (nativeFetching.has(id)) return;
       nativeFetching.add(id);
       shell.fetch(id).then(() => { nativeFetching.delete(id); nativeFinish(id, stopped); }, () => {
-        nativeFetching.delete(id); V.native = null; setVoice('idle'); txHide(); toast('!', 'Could not read recording · original kept on this phone');
+        nativeFetching.delete(id); V.native = null; setVoice('idle'); txHide(); toast('!', 'Could not read recording · original kept on phone', 2200, { orb: true });
       });
       return;
     }
@@ -84,10 +84,10 @@ window.WizCore.appParts.dictation = function ({ $, cancelVoice, CHATS, FIELDS, f
       const dev = DEV(); let meta;
       // Preserve a reload-visible exact-ID recovery owner BEFORE a destructive native claim.
       try { dictationRecovery(id, { ms: V.acc, state: 'retained' }); }
-      catch (_) { pauseNativeTake(true); setVoice(stopped ? 'idle' : 'paused'); toast('!', 'Storage unavailable · dictation remains on the device'); return; }
+      catch (_) { pauseNativeTake(true); setVoice(stopped ? 'idle' : 'paused'); toast('!', 'Storage unavailable · dictation kept on the device', 2200, { orb: true }); return; }
       try { meta = stopped ? (JSON.parse(dev.recPending() || '[]').find(t => t.id === id) || window.__wosDictationRecovery().find(t => t.id === id)) : JSON.parse(dev.recStop(id)); } catch (_) {}
       V.native = null; V.kind = 'dictation';
-      if (!meta) { setVoice('idle'); txHide(); toast('!', 'Dictation retained · could not read recording'); return; }
+      if (!meta) { setVoice('idle'); txHide(); toast('!', 'Dictation retained · could not read recording', 2200, { orb: true }); return; }
       V.acc = Math.max(V.acc, Number(meta.ms) || 0);
       try { dictationRecovery(id, meta); } catch (_) { /* the exact-ID marker above remains durable */ }
       V.nativeMeta = { id, via: meta.via, ms: meta.ms };
@@ -128,20 +128,20 @@ window.WizCore.appParts.dictation = function ({ $, cancelVoice, CHATS, FIELDS, f
     // recStop in shipped shells implicitly claims. Journal a reload-visible owner before
     // that bridge call; already-stopped takes are read without recClaim.
     try { voiceRecovery(id, { kind: V.kind, ms: V.acc }); }
-    catch (_) { pauseNativeTake(true); setVoice(stopped ? 'idle' : 'paused'); toast('!', 'Storage unavailable · recording remains on device'); return; }
+    catch (_) { pauseNativeTake(true); setVoice(stopped ? 'idle' : 'paused'); toast('!', 'Storage unavailable · recording remains on device', 2200, { orb: true }); return; }
     try {
       meta = stopped ? (JSON.parse(dev.recPending() || '[]').find(t => t.id === id) || window.__wosVoiceRecovery().find(t => t.id === id)) : JSON.parse(dev.recStop(id));
       if (meta?.id === id) voiceRecovery(id, meta);
     } catch (e) { meta = null; }
     V.native = null;
-    if (!meta || meta.id !== id) { dropHold(); unseal(); setVoice('idle'); txHide(); toast('!', 'Could not read recording · original kept on device'); return; }
+    if (!meta || meta.id !== id) { dropHold(); unseal(); setVoice('idle'); txHide(); toast('!', 'Could not read recording · original kept on device', 2200, { orb: true }); return; }
     // A shipped kind-less recActive bridge reveals the original mode only after an explicit stop.
     // Preserve command routing even when its older take had no page-side provenance at recovery.
     if (!snap.general && ['auto', 'command', 'dictation'].includes(meta.kind)) V.kind = meta.kind;
     V.acc = Math.max(V.acc, (V.nativeSegmentBase||0)+(Number(meta.ms) || 0));
     V.nativeMeta = { id, via: meta.via, ms: meta.ms }; // how Android's recorder ended the take, for its upload's name (wizard-ux issue 2175)
     try { return onRecStop(nativeBlob(id, Number(meta.bytes)), id); }
-    catch (e) { dropHold(); unseal(); setVoice('idle'); txHide(); toast('!', String(e.message || 'Recording retained · could not read audio'), 4000); }
+    catch (e) { dropHold(); unseal(); setVoice('idle'); txHide(); toast('!', String(e.message || 'Recording retained · could not read audio'), 4000, { orb: true }); }
   }
   const releasedTakes = new Set();
   const recDone = id => {

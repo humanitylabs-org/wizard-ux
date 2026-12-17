@@ -109,7 +109,7 @@ window.WizCore.appParts.deskbar = function ({ $, $$, ago, APP, applyLayout, appV
   // opt.orb: what a voice take says about itself (nothing heard, mic failed, kept, sent) sits beside the orb that took
   // it, at the "Listening · tap to send" spot, not at the top of the screen (wizard-ux#3073). Only while the phone shell
   // shows that orb (the bar, or the corner orb in full screen); otherwise it is an ordinary toast.
-  const orbShown = () => !device.classList.contains('capturing-screen') && (!device.classList.contains('immersive') || device.classList.contains('orb-corner'));
+  const orbShown = () => document.documentElement.dataset.shell !== 'desktop' && !device.classList.contains('capturing-screen') && (!device.classList.contains('immersive') || device.classList.contains('orb-corner'));
   function toast(icon, text, ms = 2200, opt) {
     const t = $('#toast'); delete t.dataset.opening; t.classList.remove('got-it'); t.innerHTML = `<span class="ti">${window.WizBrand.icon(icon)}</span><span>${text}</span>`;
     t.classList.toggle('at-orb', !!opt?.orb && orbShown()); t.title = t.classList.contains('at-orb') ? t.textContent : ''; t.classList.add('show');

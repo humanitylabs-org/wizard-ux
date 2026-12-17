@@ -106,7 +106,7 @@ async function shortTake(page) {
   // The take ends now and counts as too short whatever the machine's speed (the 450 ms rule in onRecStop).
   await page.evaluate(() => { __wos.V.t0 = performance.now(); __wos.finishVoice(); });
   await page.waitForFunction(() => document.getElementById('toast').classList.contains('show'), null, { timeout: 8000 });
-  await nap(450);
+  await nap(320); // its fade-in (260 ms); it stays 2.2 s
 }
 
 function placeChecks(tag, a, what) {
@@ -194,7 +194,9 @@ async function genericCase(browser) {
 const NOTES = ['Didn’t catch that', 'Hold, speak, release', 'Save failed · recording retained here', 'Audio not joined · originals kept · retry Send',
   'Manager recording kept in Recordings', 'Save failed · original kept here · meeting still paused', 'No speech heard · nothing sent',
   'No speech detected · kept in Unsent', 'The microphone didn’t start · allow it, tap the orb', 'The microphone didn’t start · tap the orb again',
-  'Mic interrupted · your recording is kept', 'The mic stopped · tap the orb to send what you have', 'The mic is busy · tap the orb to send what you have', 'No speech detected · nothing inserted'];
+  'Mic interrupted · your recording is kept', 'The mic stopped · tap the orb to send what you have', 'The mic is busy · tap the orb to send what you have', 'No speech detected · nothing inserted',
+  'This recording belongs to another app', 'Could not read recording · original kept on phone', 'Storage unavailable · dictation kept on the device',
+  'Dictation retained · could not read recording', 'Storage unavailable · recording remains on device', 'Could not read recording · original kept on device', 'Recording retained · could not read audio'];
 async function fitCase(browser) {
   const { context, page } = await boot(browser, { width: 360, height: 780, skin: 'nebula' });
   try {

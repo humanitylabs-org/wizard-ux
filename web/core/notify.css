@@ -71,13 +71,13 @@ html[data-shell="desktop"][data-tweaks~="wizard/mac-style-notifications"] #toast
 html[data-shell="desktop"][data-tweaks~="wizard/mac-style-notifications"] #toast.toast.on { transform: none; }
 html[data-shell="desktop"][data-tweaks~="wizard/mac-style-notifications"]:has(.wz-notify > :not([hidden])) #toast.toast { top: auto; bottom: 18px; }
 
-html:not([data-shell="desktop"]):not([data-app-session])[data-tweaks~="wizard/mac-style-notifications"] #device:not(:has(> #settings.open)) > #toast.toast {
+html:not([data-shell="desktop"]):not([data-app-session])[data-tweaks~="wizard/mac-style-notifications"] #device:not(:has(> #settings.open)) > #toast.toast:not(.at-orb) {
   left: 8px; right: 8px; width: auto; max-width: none; top: calc(var(--safe-t, 0px) + 8px); transform: translateY(calc(-100% - 24px));
   justify-content: flex-start; padding: 12px 14px; border-radius: 22px;
   background: var(--wz-nx-bg); border: .5px solid var(--wz-nx-line); box-shadow: var(--wz-nx-shadow);
   -webkit-backdrop-filter: blur(28px) saturate(170%); backdrop-filter: blur(28px) saturate(170%); color: var(--wz-nx-ink); font-size: var(--wz-text-md, .875rem); z-index: 75;
   transition: opacity 200ms, transform 300ms cubic-bezier(.2, .8, .2, 1); }
-html:not([data-shell="desktop"]):not([data-app-session])[data-tweaks~="wizard/mac-style-notifications"] #device:not(:has(> #settings.open)) > #toast.toast.show { transform: none; }
+html:not([data-shell="desktop"]):not([data-app-session])[data-tweaks~="wizard/mac-style-notifications"] #device:not(:has(> #settings.open)) > #toast.toast.show:not(.at-orb) { transform: none; }
 
 /* ---------- switch on: the shell's update banners, docked in the stack (core/notify.js `dock`) ----------
  * Their own rules place them in the top bar (desktop) or under the status bar (phone) by id and data-shell. In the
