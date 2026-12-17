@@ -219,6 +219,7 @@ window.WizCore.appParts.cards = function ({ $, $$, APP, applyLayout, APPS, appTi
     try { win.addEventListener('popstate', e => {
       if (!f.isConnected || !appVars.W[id] || f.contentWindow !== win) return; // a removed preview owns no shell navigation
       if (win.WizardApp?.hosted && e.state?.__wizardApp?.version === 1) { takeSelfPop(win); return; }
+      if (win.__wosShellNav && Date.now() - win.__wosShellNav < 2000) { win.__wosShellNav = 0; try { win.__wosHref = win.location.href; } catch (x) {} return; } // the shell took the app to a page (framePage)
       if (Date.now() < appVars.dropUntil) { e.stopImmediatePropagation(); appVars.ignorePop = 0; appVars.dropUntil = 0; return; } // the shell's guard drop landed here
       // The app (or the shell on its behalf) stepped back through the app's own entry: the app's step.
       if (takeSelfPop(win)) { try { win.__wosHref = win.location.href; } catch (x) {} return; }
