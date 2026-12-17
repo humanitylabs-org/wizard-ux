@@ -6,7 +6,7 @@
 .wos-look[data-away] { inset: auto; width: 0; height: 0; }
 .wos-look[data-away] .wos-look-frame { visibility: hidden; pointer-events: none; }
 .wos-look-cog { position: fixed; z-index: 2147482001; display: flex; align-items: center; justify-content: center; box-sizing: border-box; padding: 0; margin: 0; border: 0;
-  background: color-mix(in srgb, var(--wz-panel) 86%, transparent); color: var(--ink); cursor: pointer; -webkit-touch-callout: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  background: var(--wz-panel); color: var(--ink); cursor: pointer; -webkit-touch-callout: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 .wos-look-cog[hidden] { display: none; }
 .wos-look-cog * { pointer-events: none; }
 .wos-look-cog-plain svg { width: 60%; height: 60%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
