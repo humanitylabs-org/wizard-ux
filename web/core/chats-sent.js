@@ -225,7 +225,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   // `fresh`: New chat; `id`: an earlier chat from the list.
   function chatGo(w, { fresh = false, id = '' } = {}) {
     const c = chatStore(); if (!c || !w) return false;
-    const ag = (w.chat && w.chat.agent) || c.agentOf(w.thread) || chatAgentOf(w), sid = id || (fresh ? '' : c.list(ag)[0] || '');
+    const ag = (w.chat && w.chat.agent) || c.agentFor(w.thread) || chatAgentOf(w), sid = id || (fresh ? '' : c.list(ag)[0] || '');
     // (a list beside the thread, the AI apps sidebar: its thread opens in the window it belongs to, as a link's does)
     openChat(owner(w.id), sid || '__new__', sid ? {} : { chat: { agent: ag } });
     return true;
@@ -234,7 +234,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   function chatOf(w) {
     const c = chatStore(); if (!c || !w || !w.thread) return '';
     if (w.thread === '__new__') return w.chat?.agent || '';
-    return c.agentOf(w.thread);
+    return c.agentFor(w.thread);
   }
   // A chat thread (a row or an id) while the switch is on. The agent's id is not needed: a chat id is minted here.
   const chatHides = x => { const c = chatStore(), id = x && typeof x === 'object' ? x.id : x; return !!c && typeof id === 'string' && c.is(id); };

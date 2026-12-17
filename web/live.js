@@ -44,7 +44,7 @@
     },
     list(agent = 'hermes') { const v = this.read()[agent || 'hermes']; return Array.isArray(v) ? v.filter(id => typeof id === 'string' && id) : []; },
     is(id) { return typeof id === 'string' && !!id && Object.values(this.read()).some(v => Array.isArray(v) && v.includes(id)); },
-    agentOf(id) { const e = Object.entries(this.read()).find(([, v]) => Array.isArray(v) && v.includes(id)); return e ? e[0] : ''; },
+    agentFor(id) { const e = Object.entries(this.read()).find(([, v]) => Array.isArray(v) && v.includes(id)); return e ? e[0] : ''; },
     add(agent, id) {
       if (typeof id !== 'string' || !id) return;
       const v = this.read(), a = agent || 'hermes'; v[a] = [id].concat(this.list(a).filter(x => x !== id)).slice(0, CHAT_THREADS_MAX);
