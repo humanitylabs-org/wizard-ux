@@ -1,16 +1,17 @@
 'use strict';
-// humanitylabs-org/wizard-ux#3115 in a real browser (switch wizard/unread-at-latest). He reads a long reply half way,
-// leaves the chat, a new reply lands there (the row turns unread) and he opens it again from the list.
-//   newreply   On, desktop: it opens at the bottom with the newest reply in view. Off, or the phone: at his place.
+// humanitylabs-org/wizard-ux#3115 in a real browser (on for everyone since show-and-tell 17 Dec 2026, switch
+// wizard/unread-at-latest removed). He reads a long reply half way, leaves the chat, a new reply lands there (the
+// row turns unread) and he opens it again from the list.
+//   newreply   On the desktop it opens at the bottom with the newest reply in view. On the phone: at his place.
 //   late       the same, but the thread's messages still come without the new reply when it first paints; the reply
-//              lands a moment later: on, desktop: it ends at the bottom with that reply in view.
+//              lands a moment later: on the desktop it ends at the bottom with that reply in view.
 //   late-scroll  like late, but he scrolls up before the reply arrives: nothing pulls him down.
-//   read       no new reply (a read chat): his place, switch on or off.
-//   back       he opens a link in the reply, the new reply lands, Back (Esc / header Back): his place, on or off.
-//   needs      like newreply, and the chat has an open Needs you ask: on, desktop, the newest reply still wins.
+//   read       no new reply (a read chat): his place.
+//   back       he opens a link in the reply, the new reply lands, Back (Esc / header Back): his place.
+//   needs      like newreply, and the chat has an open Needs you ask: on the desktop, the newest reply still wins.
 //   routed     like newreply, but the chats are a routed Claude agent's (Channels on): the same as newreply.
 // Shells: desktop (classic, 1440x900), narrow (classic, 900x800), aiapps (AI apps, 1440x900), phone (412x915).
-// QA_CASES, QA_KINDS, QA_MODES (on,off), QA_OUT=<dir> keeps the screenshots. QA_WEB=<main>/web runs another tree.
+// QA_CASES, QA_KINDS, QA_OUT=<dir> keeps the screenshots. QA_WEB=<main>/web runs another tree.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
@@ -18,7 +19,6 @@ const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://chat-activity.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'unread-at-latest-evidence');
 fs.mkdirSync(out, { recursive: true });
-const SWITCH = 'wizard/unread-at-latest';
 const AGENTS = [
   { id: 'hermes', label: 'Archimedes', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'a', hue: 260 }, model: { provider: 'anthropic', model: 'claude-opus-4' } },
   { id: 'claude', label: 'Claude', harness: 'claude', privacy: 'standard', status: 'running', appearance: { glyph: 'c', hue: 20 }, model: { provider: 'anthropic', model: 'claude-opus-4' } },
@@ -30,12 +30,11 @@ const SIZES = { desktop: { width: 1440, height: 900 }, narrow: { width: 900, hei
 const shape = s => ({ id: s.id, title: s.title, runtime: 'direct', status: 'completed', updated_at: iso(s.at), updatedAt: iso(s.at), last_active: s.at / 1000,
   message_count: s.count || 2, messageCount: s.count || 2, archived: false, preview: s.preview || 'Done.', ...(s.attention ? { wizard_attention: s.attention } : {}) });
 const cases = (process.env.QA_CASES || 'desktop,narrow,aiapps,phone').split(','), kinds = (process.env.QA_KINDS || 'newreply,late,late-scroll,read,back').split(',');
-const modes = (process.env.QA_MODES || 'on,off').split(',');
 (async () => {
   const browser = await chromium.launch(), report = [];
   try {
-    for (const shell of cases) for (const kind of kinds) for (const mode of modes) {
-      const phone = shell === 'phone', on = mode === 'on', stem = `${shell}-${kind}-${mode}`, entry = { stem, errors: [] }; report.push(entry);
+    for (const shell of cases) for (const kind of kinds) {
+      const phone = shell === 'phone', stem = `${shell}-${kind}`, entry = { stem, errors: [] }; report.push(entry);
       const routed = kind === 'routed', needs = kind === 'needs';
       if (kind === 'back' && shell === 'aiapps') { entry.skipped = 'AI apps has no Back into a linked thread by key'; continue; }
       const msgsA = [];
@@ -55,12 +54,12 @@ const modes = (process.env.QA_MODES || 'on,off').split(',');
       const context = await browser.newContext({ viewport: SIZES[shell], isMobile: phone, hasTouch: phone, serviceWorkers: 'block' });
       try {
         await context.routeWebSocket('**/*', w => w.close());
-        await context.addInitScript(({ shell, on, SWITCH, routed }) => {
+        await context.addInitScript(({ shell, routed }) => {
           if (window !== top) return;
           for (const [k, v] of Object.entries({ 'wos.shell': shell === 'phone' ? 'phone' : 'desktop', 'wux.shell': shell === 'phone' ? 'phone' : 'desktop', 'wos.desktop-view.v1': shell === 'aiapps' ? 'ai-apps' : 'classic',
             'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': 'nebula',
-            'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: { 'wizard/desktop-chats': true, ...(routed ? { 'wizard/chat-channels': true } : {}), ...(on ? { [SWITCH]: true } : {}) } }) })) localStorage.setItem(k, v);
-        }, { shell, on, SWITCH, routed });
+            'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: { 'wizard/desktop-chats': true, ...(routed ? { 'wizard/chat-channels': true } : {}) } }) })) localStorage.setItem(k, v);
+        }, { shell, routed });
         const prefs = { migrations: { 'launcher-seed-v1': true } };
         await context.route('**/*', async r => {
           const q = r.request(), u = new URL(q.url()), p = u.pathname, method = q.method();
@@ -99,8 +98,7 @@ const modes = (process.env.QA_MODES || 'on,off').split(',');
         if (shell === 'aiapps') { await page.mouse.move(900, 500); await page.waitForFunction(() => document.documentElement.dataset.layout === 'ai-apps', null, { timeout: 15000 }); await nap(2500); }
         else await page.evaluate(phone => phone ? __wos.openSheet('inbox') : __wux.openChatsList(), phone);
         await page.evaluate(() => document.fonts.ready); await nap(600);
-        entry.tweakOn = await page.evaluate(id => (document.documentElement.dataset.tweaks || '').split(' ').includes(id), SWITCH);
-        assert.equal(entry.tweakOn, on, `${stem}: switch state`);
+        entry.tweakOn = await page.evaluate(() => document.documentElement.dataset.shell === 'desktop');
         const vis = sel => page.locator(sel).filter({ visible: true }).first();
         if (routed) await page.waitForFunction(() => WizLive.agentOf?.('qa-a') === 'claude', null, { timeout: 15000 });
         const H = SIZES[shell].height, mid = H / 2, X = phone ? 206 : shell === 'narrow' ? 600 : 900;
@@ -164,8 +162,8 @@ const modes = (process.env.QA_MODES || 'on,off').split(',');
         const atPlace = last && last.link != null && Math.abs(last.link - entry.before) <= 24;
         if (kind === 'read') entry.ok = atPlace;
         else if (kind === 'back') entry.ok = atPlace && entry.unreadAtOpen;
-        else if (kind === 'late-scroll') entry.ok = on && desk ? !atBottom && last.link != null && Math.abs(last.link - entry.scrolledTo) <= 24 && entry.paintedBefore : atPlace || (last.link != null && Math.abs(last.link - entry.scrolledTo) <= 24);
-        else entry.ok = entry.unreadAtOpen && (on && desk ? atBottom : atPlace);
+        else if (kind === 'late-scroll') entry.ok = desk ? !atBottom && last.link != null && Math.abs(last.link - entry.scrolledTo) <= 24 && entry.paintedBefore : atPlace || (last.link != null && Math.abs(last.link - entry.scrolledTo) <= 24);
+        else entry.ok = entry.unreadAtOpen && (desk ? atBottom : atPlace);
         if (kind === 'late' || kind === 'late-scroll') entry.ok = entry.ok && entry.oldServed > 0 && entry.paintedBefore && !entry.neverArrived;
         if (entry.errors.length) entry.ok = false;
       } catch (e) { entry.ok = false; entry.errors.push(String(e.message || e)); } finally { await context.close(); }
