@@ -29,7 +29,7 @@ function fixture({ viewport = 1920, count = 2, mono = false, sid = '__new__', na
     mainChats: x => x?.app === 'chats' && !x.agent, focused: () => w, hud: null, homeOpen: false,
     document: { activeElement: null, documentElement: {} }, getComputedStyle: () => ({getPropertyValue: () => optIn ? 'on' : ''}), setTimeout: (fn, ms) => timers.push({ fn, ms }),
     CHATS: { sendVoiceTo: () => { context.leaveAfterSend('qa', sid, sid === '__new__'); } },
-    syncChatsPane() { attr = w.thread || ''; }, focusInside() {}, log() {}, toast() {},
+    syncChatsPane() { attr = w.thread || ''; }, focusInside() {}, log() {}, toast() {}, sendToast() {},
     rp: { wid: 'qa', sid }, r: { blob: {} }, extraFiles: [], sealed: false,
     modelRoute: {}, stagedId: null, transcript: '',
   });
