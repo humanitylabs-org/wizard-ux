@@ -7,8 +7,13 @@
 // hidden, black behind it) and its painted ink measured (height, width). Also: the shapes' paths are the bar's own
 // (canonical artwork), Messenger in front gets the bubbles at the rest size, and a recording
 // hides the glyph and gives back the right one afterwards.
+// wizard-ux issue 3067 (Robert's final approved crop): the resting AI Chats robot sits 1 px higher in the orb, and the
+// bar's own Home hat (not the orb's) has its painted base 2 px lower and is 1 px taller (about 23 px), still centred; its
+// tile, label and the orb do not move. The hat is shot alone too ("dock-hat"). With QA_BASE every mark and box must
+// measure as on main; QA_NUDGE=1 says QA_BASE is from before issue 3067, so those three offsets are expected instead.
 // QA_PLAYWRIGHT=<dir>/node_modules/playwright QA_OUT=<dir> [QA_WEB=<web dir>] [QA_SKINS=nebula,obsidian-light]
-//   [QA_WIDTHS=320,393,412] [QA_BASE=<result.json of a run on main with QA_LIMITS=0>] node tests/qa-orb-glyph-scale.cjs
+//   [QA_WIDTHS=320,393,412] [QA_BASE=<result.json of a run on main with QA_LIMITS=0>] [QA_NUDGE=1]
+//   node tests/qa-orb-glyph-scale.cjs
 const { chromium } = require('../tools/qa-playwright.cjs');
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http');
 const ROOT = path.resolve(__dirname, '..'), OUT = process.env.QA_OUT || path.join(require('node:os').tmpdir(), 'qa-orb-glyph-scale'), WEB = process.env.QA_WEB || path.join(ROOT, 'web');
@@ -89,6 +94,24 @@ const inkOf = async ([b64, k]) => {
         const open = id => page.evaluate(id => window.__wos.openApp(window.WizCore.apps('mobile').APP[id]), id);
         const barD = n => page.evaluate(n => [...document.querySelectorAll(`#dock .sec-tile[data-sec="${n}"] [data-pbf] path, #dock .sec-tile[data-sec="${n}"] [data-pbf] rect`)].map(x => x.getAttribute('d') || x.outerHTML).join('|'), n);
         await tap('home'); const home = await measure('home');
+        await page.waitForTimeout(300);
+        { // the bar's Home hat alone (white on black), in page px; its tile, its label and the orb's box beside it
+          const info = await page.evaluate(() => {
+            const t = [...document.querySelectorAll('#dock .sec-tile[data-sec="home"]')].find(n => n.getClientRects().length), q = n => n ? (r => ({ x: +r.left.toFixed(2), y: +r.top.toFixed(2), w: +r.width.toFixed(2), h: +r.height.toFixed(2) }))(n.getBoundingClientRect()) : null;
+            const svg = t?.querySelector('[data-pbf="home"] svg'); if (svg) svg.id = 'qa-hat';
+            return { svg: q(svg), tile: q(t), label: q(t?.querySelector('.sec-nm')), orb: q(document.getElementById('orbWrap') || document.getElementById('orbApp')) };
+          });
+          const clip = { x: Math.floor(info.svg.x) - 6, y: Math.floor(info.svg.y) - 6, width: Math.ceil(info.svg.w) + 12, height: Math.ceil(info.svg.h) + 12 };
+          await page.addStyleTag({ content: 'html,body{background:#000!important}body *{visibility:hidden!important}#qa-hat,#qa-hat *{visibility:visible!important}#qa-hat{color:#fff!important;filter:none!important;opacity:1!important}#qa-hat *{fill:#fff!important}' }).then(h => h.evaluate(n => n.id = 'qa-iso'));
+          await page.waitForTimeout(150);
+          const png = await page.screenshot({ clip }); fs.writeFileSync(path.join(OUT, `${tag}-dock-hat.png`), png);
+          await page.evaluate(() => document.getElementById('qa-iso')?.remove());
+          const ink = await page.evaluate(inkOf, [png.toString('base64'), K]);
+          const row = { tag, step: 'dock-hat', pbf: 'home', h: ink.h, w: ink.w, ink: ink.ink, cx: +(clip.x + ink.cx).toFixed(1), cy: +(clip.y + ink.cy).toFixed(1), bottom: +(clip.y + ink.cy + ink.h / 2 - info.svg.y).toFixed(1), tile: info.tile, label: info.label, orbBox: info.orb };
+          report.rows.push(row);
+          // the approved hat: about 23 px tall, its painted base 23.7 px down its 24 px icon box (main: 22 px, 21.7)
+          if (process.env.QA_LIMITS !== '0' && (Math.abs(ink.h - 23.1) > .5 || Math.abs(row.bottom - 23.7) > .5)) report.failures.push({ ...row, why: 'dock hat not the approved size or base' });
+        }
         await tap('chats'); const chats = await measure('ai-chats');
         await tap('slot'); const msgs = await measure('messages');
         for (const [n, m] of [['home', home], ['chats', chats], ['slot', msgs]]) { const bd = await barD(n); if (bd && bd !== m.dFull) report.failures.push({ tag, step: n, why: 'orb path differs from the bar tile' }); }
@@ -99,17 +122,31 @@ const inkOf = async ([b64, k]) => {
         await open('messenger'); const front = await measure('messenger-front');
         if (front.pbf !== 'slot' || Math.abs(front.w - msgs.w) > .7 || Math.abs(front.h - msgs.h) > .7) report.failures.push({ tag, step: 'messenger-front', why: 'not the Messages bubbles at the rest size', front: [front.w, front.h], rest: [msgs.w, msgs.h] });
         // sizes (QA_LIMITS=0 to just print, e.g. on main), relative to the app glyphs beside them, since each skin sizes
-        // its orb its own way: each bar shape's larger side at most 1.37x the largest app glyph's (on main they were
+        // its orb its own way: each bar shape's larger side at most 1.37x the largest app glyph's, plus one 1/3 px shot pixel
+        // (issue 3067's 1 px lift of the robot lands its ink edge on the next pixel in Obsidian: 23 vs 22.7 px) (on main they were
         // 1.40-1.57x), at least 1.15x (still the bar's bold marks), and Messages no larger than AI Chats. With
         // QA_BASE=<main's result.json> the app glyphs must also measure as they did on main (+-0.5 px).
         if (process.env.QA_LIMITS !== '0') {
           const rows = Object.fromEntries(report.rows.filter(r => r.tag === tag).map(r => [r.step, r])), big = r => Math.max(r?.h || 0, r?.w || 0);
           const ref = Math.max(...['morning-report', 'tasks', 'calendar'].map(s => big(rows[s])));
-          for (const step of ['home', 'ai-chats', 'messages']) { const k = big(rows[step]) / ref; if (!(k >= 1.15 && k <= 1.37)) report.failures.push({ tag, step, why: 'size off', ratio: +k.toFixed(2) }); }
+          for (const step of ['home', 'ai-chats', 'messages']) { const k = big(rows[step]) / ref; if (!(k >= 1.15 && k <= 1.385)) report.failures.push({ tag, step, why: 'size off', ratio: +k.toFixed(2) }); }
           if (big(rows.messages) > big(rows['ai-chats']) + .4) report.failures.push({ tag, step: 'messages', why: 'Messages larger than AI Chats' });
           if (process.env.QA_BASE) {
             const base = JSON.parse(fs.readFileSync(process.env.QA_BASE, 'utf8')).rows.filter(r => r.tag === tag);
             for (const b of base) if (['morning-report', 'tasks', 'calendar'].includes(b.step)) { const r = rows[b.step]; if (!r || Math.abs(r.h - b.h) > .5 || Math.abs(r.w - b.w) > .5 || Math.abs(r.cx - b.cx) > .5 || Math.abs(r.cy - b.cy) > .5) report.failures.push({ tag, step: b.step, why: 'app glyph changed', was: [b.w, b.h, b.cx, b.cy], now: r && [r.w, r.h, r.cx, r.cy] }); }
+          }
+          if (process.env.QA_BASE) { // issue 3067: only the robot and the bar's hat move, by exactly the approved offsets
+            const base = Object.fromEntries(JSON.parse(fs.readFileSync(process.env.QA_BASE, 'utf8')).rows.filter(r => r.tag === tag).map(r => [r.step, r])), nudge = process.env.QA_NUDGE === '1';
+            const want = { 'ai-chats': { cy: nudge ? -1 : 0 }, 'dock-hat': { bottom: nudge ? 2 : 0, h: nudge ? 1 : 0 } };
+            for (const step of ['home', 'ai-chats', 'messages', 'dock-hat']) {
+              const r = rows[step], b = base[step]; if (!r || !b) { report.failures.push({ tag, step, why: 'missing from this run or QA_BASE' }); continue; }
+              for (const k of step === 'dock-hat' ? ['h', 'cx', 'bottom'] : ['h', 'w', 'cx', 'cy']) {
+                const d = r[k] - b[k], e = (want[step] || {})[k] || 0;
+                if (Math.abs(d - e) > .5) report.failures.push({ tag, step, why: `${k} moved ${d.toFixed(1)} px, expected ${e}` });
+              }
+              if (step === 'dock-hat' && nudge && !(r.w > b.w)) report.failures.push({ tag, step, why: 'hat not wider in proportion', w: [b.w, r.w] });
+              if (step === 'dock-hat') for (const k of ['tile', 'label', 'orbBox']) if (JSON.stringify(r[k]) !== JSON.stringify(b[k])) report.failures.push({ tag, step, why: `${k} moved`, now: r[k], was: b[k] });
+            }
           }
           // centred: the ink's middle within 1.5 px of the orb's middle across, 2.5 px up or down (the hat's peak)
           for (const step of ['home', 'ai-chats', 'messages']) { const r = rows[step]; if (r && (Math.abs(r.cx - r.W / 2) > 1.5 || Math.abs(r.cy - r.H / 2) > 2.5)) report.failures.push({ tag, step, why: 'not centred', cx: r.cx, cy: r.cy }); }
@@ -128,7 +165,7 @@ const inkOf = async ([b64, k]) => {
     }
   } catch (e) { report.failures.push({ error: e.stack }); }
   finally { fs.writeFileSync(path.join(OUT, 'result.json'), JSON.stringify(report, null, 2)); await browser.close(); server.close(); }
-  for (const r of report.rows) console.log(r.step === 'voice' ? `${r.tag} voice: opacity ${r.hiddenOpacity} then ${r.back}` : `${r.tag} ${r.step.padEnd(15)} ${(r.pbf || r.sigil).padEnd(12)} orb ${r.orb} ink h ${r.h} w ${r.w} area ${r.ink} centre ${r.cx},${r.cy} of ${r.W}x${r.H}`);
+  for (const r of report.rows) console.log(r.step === 'dock-hat' ? `${r.tag} dock-hat ink h ${r.h} w ${r.w} centre ${r.cx},${r.cy} base ${r.bottom} of its 24 px box; tile ${JSON.stringify(r.tile)} label ${JSON.stringify(r.label)}` : r.step === 'voice' ? `${r.tag} voice: opacity ${r.hiddenOpacity} then ${r.back}` : `${r.tag} ${r.step.padEnd(15)} ${(r.pbf || r.sigil).padEnd(12)} orb ${r.orb} ink h ${r.h} w ${r.w} area ${r.ink} centre ${r.cx},${r.cy} of ${r.W}x${r.H}`);
   console.log(JSON.stringify({ errors: report.errors.slice(0, 5), failures: report.failures }, null, 1));
   if (report.failures.length) process.exitCode = 1;
 })();

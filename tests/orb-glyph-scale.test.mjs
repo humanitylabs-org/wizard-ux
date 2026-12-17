@@ -27,6 +27,7 @@ function dock(orbHtml, tileHtml = '', { shell = 'phone', layout = 'classic' } = 
   return { orbSvg: doc.querySelector('#orbApp svg'), orbGlyph: doc.querySelector('#orbApp .sgi'), tileSvg: doc.querySelector('.sec-tile svg') };
 }
 const scaleOf = el => Number(cascade(el, extrasCss).scale?.value || 1);
+const liftOf = el => cascade(el, extrasCss).translate?.value || '';
 
 test('the orb draws Home, AI Chats and Messages smaller, each by its own amount', () => {
   const PB = bar(), by = {};
@@ -38,6 +39,18 @@ test('the orb draws Home, AI Chats and Messages smaller, each by its own amount'
   for (const [n, k] of Object.entries(by)) assert.ok(k >= .8 && k < 1, `${n} scale ${k}`);
   // AI Chats' robot is the tallest mark, so it gives up the most; Messages (the densest) ends a little below Home
   assert.ok(by.chats < by.slot && by.slot < by.home, JSON.stringify(by));
+});
+
+// wizard-ux issue 3067 (Robert's final approved crop): the resting AI Chats robot sits 1 px higher in the orb, at its
+// scale from issue 3000; Home and Messages in the orb, the bar's own robot, the desktop and the two-orb layout stay put.
+test('the resting orb robot alone sits 1 px higher', () => {
+  const PB = bar(), t = PB.tiles({ CHATS_APP: { id: 'wizard', name: 'Chats' } });
+  const robot = dock(PB.orbOf(t.chats.icon)).orbSvg;
+  assert.equal(liftOf(robot), '0 -1px'); assert.equal(scaleOf(robot), .85, 'its issue 3000 scale is kept');
+  for (const n of ['home', 'slot']) assert.equal(liftOf(dock(PB.orbOf(t[n].icon)).orbSvg), '', n + ' in the orb');
+  assert.equal(liftOf(dock('', t.chats.icon).tileSvg), '', 'the bar\'s AI Chats tile');
+  assert.equal(liftOf(dock(PB.orbOf(t.chats.icon), '', { shell: 'desktop' }).orbSvg), '', 'desktop');
+  assert.equal(liftOf(dock(PB.orbOf(t.chats.icon), '', { layout: 'two-orb' }).orbSvg), '', 'two-orb layout');
 });
 
 test('Messenger in front gets the same Messages bubbles at the same size as at rest', () => {

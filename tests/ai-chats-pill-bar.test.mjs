@@ -75,6 +75,10 @@ test('Sent\'s running count: 16 px disc in em, its line trimmed to cap height an
   assert.equal(trimmed('text-box'), 'trim-both cap alphabetic');
   assert.equal(trimmed('line-height'), '1');
   assert.equal(trimmed('padding-block'), 'calc((16em / 11 - 1cap) / 2)', 'equal space above the cap height and below the baseline');
+  // wizard-ux issue 3067 (Robert's final approved crop): the whole disc, number and circle, painted 1 px higher. A
+  // translate moves only the paint, so the line, the tab and its hit area stay where they are.
+  assert.equal(plain('translate'), '0 -1px', 'the disc 1 px higher');
+  assert.equal(trimmed('translate'), '0 -1px', 'also where text-box trims the line');
 });
 
 test('a pill tap is the switcher step: Sent, Archived, back to Inbox; the one in front does nothing', () => {

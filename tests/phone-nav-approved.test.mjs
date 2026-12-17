@@ -32,7 +32,15 @@ test('robot AI Chats, double Messages, the hat in place, flat in the tile colour
   // the eye holes are drawn the other way round (sweep 0), so the nonzero fill leaves them open
   assert.equal([...d('chats').matchAll(/A[\d.]+ [\d.]+ 0 1 0 /g)].length, 4);
   assert.equal(d('slot').split('Z').length - 1, 3, 'Messages: the rear bubble\'s short tail (wizard-ux issue 3024), the rear bubble and the front one');
-  assert.match(glyph(m, 'home'), /transform="translate\(\.12 -2\.021\) scale\(\.99\)"/);
+  // wizard-ux issue 3067: the bar's hat has its painted base 2 px lower and is 1 px taller (about 23 px), centred; the
+  // orb's Home mark keeps the hat as it was. The hat's outline spans x 3.35-20.65 and y 1.65-23.95 of the 24-unit box.
+  const hat = html => { const [, tx, ty, k] = html.match(/transform="translate\(([-\d.]+) ([-\d.]+)\) scale\(([\d.]+)\)"/).map(Number);
+    return { top: 1.65 * k + ty, base: 23.95 * k + ty, mid: (3.35 + 20.65) / 2 * k + tx }; };
+  const was = { top: 1.65 * .99 - 2.021, base: 23.95 * .99 - 2.021 }, tile = hat(glyph(m, 'home')), { PB } = core('wizard/image-zoom'), orb = hat(PB.orbOf(PB.tiles({ CHATS_APP }).home.icon));
+  assert.ok(Math.abs(tile.base - was.base - 2) < .01, 'bar hat: base 2 px lower ' + JSON.stringify(tile));
+  assert.ok(Math.abs(tile.base - tile.top - (was.base - was.top) - 1) < .01, 'bar hat: 1 px taller');
+  assert.ok(Math.abs(tile.mid - 12) < .01, 'bar hat: centred');
+  assert.deepEqual([orb.top, orb.base].map(v => +v.toFixed(3)), [was.top, was.base].map(v => +v.toFixed(3)), 'the orb\'s Home hat is unchanged');
   assert.deepEqual([...all.matchAll(/<span class="sec-nm">([^<]+)</g)].map(x => x[1]), ['Home', 'AI Chats', 'Messages', 'Mail']);
   assert.match(m.left, /<b class="sec-bg">12<\/b>/); assert.match(m.right, /<b class="sec-bg">3<\/b>/);
   assert.match(m.right, /data-sec="apps" aria-label="Mail" aria-current="page"/);
