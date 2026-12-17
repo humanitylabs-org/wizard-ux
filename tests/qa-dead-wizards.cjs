@@ -15,11 +15,13 @@ const root=path.resolve(process.env.QA_WEB||path.join(__dirname,'../web')),origi
 const out=process.env.QA_OUT||'';if(out)fs.mkdirSync(out,{recursive:true});
 const T='.tail1.ts.net',DEAD=['wizard-1','forum','wizard-james-private-1','wizard-james-private'].map(n=>'https://'+n+T),LIVE='https://studio'+T,MANAGED='https://wizard-james-privacy'+T;
 const type=f=>f.endsWith('.js')||f.endsWith('.mjs')?'text/javascript':f.endsWith('.css')?'text/css':f.endsWith('.html')?'text/html':f.endsWith('.json')?'application/json':f.endsWith('.svg')?'image/svg+xml':'application/octet-stream';
-const box={savedWizards:[{id:'remote-studio',name:'Studio',url:LIVE+'/'}],forgottenWizards:[],launcher:{},migrations:{'launcher-seed-v1':'2026-11-01T00:00:00Z'}};
+const OLDBOX='https://old-box'+T;
+const box={savedWizards:[{id:'remote-studio',name:'Studio',url:LIVE+'/'},{id:'remote-old',name:'Old box',url:OLDBOX+'/'}],forgottenWizards:[],wizardReach:{},launcher:{},migrations:{'launcher-seed-v1':'2026-11-01T00:00:00Z'}};
 const host=u=>new URL(u).origin;
 function apply(ops){for(const o of ops){
  if(o.key==='savedWizards'&&o.op==='add'&&!box.savedWizards.some(w=>w.id===o.item.id||host(w.url)===host(o.item.url)))box.savedWizards.push(o.item);
  else if(o.key==='savedWizards'&&o.op==='remove')box.savedWizards=box.savedWizards.filter(w=>w.id!==o.item);
+ else if(o.key==='wizardReach'){const e={...(box.wizardReach[o.item.origin]||{})};if(o.item.ok){e.ok=o.item.at;delete e.down;}else{e.fail=o.item.at;e.down=e.down||o.item.at;}box.wizardReach[o.item.origin]=e;}
  else if(o.key==='forgottenWizards'){box.forgottenWizards=box.forgottenWizards.filter(x=>x!==o.item);if(o.op==='add'){box.forgottenWizards.push(o.item);box.savedWizards=box.savedWizards.filter(w=>host(w.url)!==o.item);}}
 }}
 async function open(browser,{shell='phone',viewport}){
@@ -73,21 +75,23 @@ const shot=(pg,n)=>out?pg.screenshot({path:path.join(out,n)}):null;
   let {ctx,pg,errors}=await open(browser,{});
   await pg.locator('.wz-workspaces-control').first().tap();await pg.waitForSelector('.wz-workspaces-panel.is-picker');await pg.waitForTimeout(600);
   let r=await rows(pg),app=await pg.evaluate(()=>window.__app);report.push({step:'phone-sheet',r,app});await shot(pg,'phone-sheet.png');
-  assert.deepEqual([...new Set(app.checked.flat())].sort(),[LIVE,...DEAD].sort(),'every saved Wizard is checked');
-  assert.equal(app.checked.flat().length,5,'each one once');
-  assert.equal(r.fold,'Not reachable (4)');assert.equal(r.foldShown,true);
+  assert.deepEqual([...new Set(app.checked.flat())].sort(),[LIVE,OLDBOX,...DEAD].sort(),'every listed Wizard is checked');
+  assert.equal(app.checked.flat().length,6,'each one once');
+  assert.equal(r.fold,'Not reachable (5)');assert.equal(r.foldShown,true);
+  assert.deepEqual(box.savedWizards.map(w=>w.name),['Studio','Old box'],'dead Wizards the app knows never land on the box list');
+  assert.equal(Object.keys(box.wizardReach).length,6,'every check reaches the box');
   assert.deepEqual(r.rows.filter(x=>x.shown).map(x=>x.name),['Archimedes','Forum','Studio'],'only Wizards that answer (or the registry ones) show');
   assert.equal(r.rows.find(x=>x.name==='Studio').line,'studio'+T+' · Online');
   assert.ok(r.rows.find(x=>x.name==='Forum').line.startsWith('wizard-james-privacy'+T+' · '),'managed Forum shows its host');
   assert.equal(r.rows.find(x=>x.name==='forum').line,'forum'+T+' · Not reachable','the dead forum says where and that it is dead');
   await pg.locator('.wz-workspaces-fold').tap();await pg.waitForTimeout(200);
-  r=await rows(pg);assert.equal(r.rows.filter(x=>x.shown).length,7,'the fold opens');await shot(pg,'phone-fold-open.png');
+  r=await rows(pg);assert.equal(r.rows.filter(x=>x.shown).length,8,'the fold opens');await shot(pg,'phone-fold-open.png');
   // 2. The owner's agent forgets three on the box (one op each); the phone pulls (comes to the front) and drops them.
   apply(DEAD.slice(1).map(item=>({op:'add',key:'forgottenWizards',item})));
   await pg.evaluate(()=>window.dispatchEvent(new Event('focus')));await pg.waitForTimeout(800);
   r=await rows(pg);app=await pg.evaluate(()=>window.__app);report.push({step:'agent-forgot',r,told:app.told});
   assert.deepEqual(r.rows.map(x=>x.name).filter(n=>n.startsWith('wizard-james-private')||n==='forum'),[],'gone from the sheet');
-  assert.equal(r.fold,'Not reachable (1)');
+  assert.equal(r.fold,'Not reachable (2)');
   assert.deepEqual(app.told.at(-1),DEAD.slice(1),'the app is told to forget them');
   // 3. Remove wizard-1 in Manage Wizards: it goes on the box list.
   await pg.evaluate(()=>WizWorkspaces.close());
@@ -101,7 +105,10 @@ const shot=(pg,n)=>out?pg.screenshot({path:path.join(out,n)}):null;
    ({ctx,pg,errors}=await open(browser,{shell:'desktop',viewport}));
    await pg.evaluate(()=>WizWorkspaces.openMenu(document.querySelector('.wz-workspaces-control')));await pg.waitForTimeout(400);
    r=await rows(pg);report.push({step:name,r});
-   assert.deepEqual(r.rows.map(x=>x.name),['Archimedes','Studio','Forum'],name+': only living Wizards');
+   assert.deepEqual(r.rows.map(x=>x.name),['Archimedes','Studio','Forum','Old box'],name+': no forgotten Wizard');
+   assert.equal(r.fold,'Not reachable (1)',name+': the phone\'s check folds Old box here too');
+   assert.deepEqual(r.rows.filter(x=>x.shown).map(x=>x.name),['Archimedes','Studio','Forum']);
+   assert.equal(r.rows.find(x=>x.name==='Old box').line,'old-box'+T+' · Not reachable');
    assert.ok(r.rows.find(x=>x.name==='Studio').line.startsWith('studio'+T+' · '),name+': host on the row');
    await shot(pg,name+'-menu.png');
    assert.deepEqual(errors,[],'page errors ('+name+')');await ctx.close();

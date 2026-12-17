@@ -66,6 +66,38 @@
     try { localStorage.setItem(REACH, JSON.stringify(Object.fromEntries(keep))); } catch (_) {}
   }
   const live = () => typeof window.WizLive?.prefOps === 'function' ? window.WizLive : null;
+  // The box's copy of the checks (ui-preferences wizardReach, wizard-ux issue 3118): the Android app checks the Wizards
+  // and shares each result there, so a desktop (whose page can't check another Wizard) folds a dead one too. null until
+  // this box has answered with it.
+  const BOXREACH = 'wos.workspaces.boxreach.v1';
+  function boxReach() {
+    if (native() || !live()) return null;
+    try { const raw = localStorage.getItem(BOXREACH); if (raw == null) return null; const v = JSON.parse(raw); return v && typeof v === 'object' && !Array.isArray(v) ? v : null; } catch (_) { return null; }
+  }
+  // What is known about reaching an origin: this device's own record and the box's, the newest of each.
+  function reachOf(at) {
+    const mine = reaches()[at] || {}, box = boxReach()?.[at] || {}, n = v => Number(v) || 0;
+    const ok = Math.max(n(mine.ok), n(box.ok)), fail = Math.max(n(mine.fail), n(box.fail));
+    const downs = [n(mine.down), n(box.down)].filter(d => d > ok);
+    return { ok, fail, down: fail > ok ? (downs.length ? Math.min(...downs) : fail) : 0 };
+  }
+  // A check's result goes to the box when it says something new: another answer, or the last one shared is 6 h old.
+  // A check that came back before the box answered is shared once it has (shareMine, on every settle).
+  function share(at, ok, when) {
+    const box = boxReach(); if (box === null || !(when > 0)) return;
+    const r = box[at] || {}, last = Number(ok ? r.ok : r.fail) || 0, other = Number(ok ? r.fail : r.ok) || 0;
+    if (last >= when || (last > other && when - last < 6 * 36e5)) return;
+    void Promise.resolve(live().prefOps([{ op: 'set', key: 'wizardReach', item: { origin: at, ok, at: when } }])).catch(() => {});
+  }
+  function shareMine() {
+    if (boxReach() === null) return;
+    const all = reaches();
+    for (const v of state.items) {
+      const at = v.url && v.id !== 'this' ? origin(v.url) : '', r = all[at]; if (!r) continue;
+      const ok = Number(r.ok) || 0, fail = Number(r.fail) || 0;
+      share(at, ok >= fail, Math.max(ok, fail));
+    }
+  }
   // null until this box has answered with a savedWizards list (an older Agent Service never does).
   function boxSaved() {
     if (native() || !live()) return null;
@@ -257,8 +289,11 @@
     const gone = new Set(forgotten()), mark = at => {
       try { const now = JSON.parse(localStorage.getItem(AUTO) || '[]'); const list = Array.isArray(now) ? now : []; if (!list.includes(at)) localStorage.setItem(AUTO, JSON.stringify([...list, at].slice(-MAX))); } catch (_) {}
     };
+    // An app that checks its Wizards (wizard-ux issue 3118): only one that answered from this phone is saved to the
+    // shared list, so a dead one never lands on every device's switcher. An older app saves each, as before.
+    const checks = typeof droid()?.checkWizards === 'function';
     for (const k of appKnown()) {
-      const at = origin(k.url); if (done.includes(at) || gone.has(at) || trying.has(at)) continue;
+      const at = origin(k.url); if (done.includes(at) || gone.has(at) || trying.has(at) || (checks && !reachOf(at).ok)) continue;
       trying.add(at);
       const r = remember(k.url, k.name);
       if (r && typeof r.then === 'function') void r.then(ok => { if (ok) mark(at); });
@@ -274,7 +309,7 @@
   let settling = false;
   function settle() {
     if (settling) return; settling = true;
-    try { moveLocal(); if (arrived) { forget(arrived.url, false); remember(arrived.url, arrived.name); arrived = null; } moveGone(); fromApp(); tellApp(); } finally { settling = false; }
+    try { moveLocal(); if (arrived) { forget(arrived.url, false); remember(arrived.url, arrived.name); arrived = null; } moveGone(); fromApp(); tellApp(); shareMine(); } finally { settling = false; }
   }
   const toast = message => api?.toast(message);
   // The Android app could not switch (it says why itself): show the Wizard that is still open as the active one.
@@ -680,7 +715,7 @@
     if (v.id === 'this') return { text: 'You’re on this Wizard', stale: false };
     if (!native() && !v.url) return { text: 'Not connected', stale: true };
     if (v.source === 'registry' || native()) return { text: v.status === 'unknown' ? '' : v.status === 'ready' ? 'Online' : v.status === 'offline' ? 'Offline' : 'Starting', stale: v.status === 'offline' };
-    const r = reaches()[origin(v.url)] || {}, ok = Number(r.ok) || 0, fail = Number(r.fail) || 0, now = Date.now();
+    const r = reachOf(origin(v.url)), ok = r.ok, fail = r.fail, now = Date.now();
     if (fail > ok && (!ok || now - ok >= GONE)) return { text: `Not reachable${ok ? ` · last reached ${when(ok)}` : ''}`, stale: true, gone: true };
     if (fail > ok) return { text: `Offline since ${when(Number(r.down) || fail)}`, stale: true };
     if (ok && now - ok > STALE) return { text: `Unreachable for a long time · last reached ${when(ok)}`, stale: true, gone: true };
@@ -706,7 +741,10 @@
   }
   window.addEventListener('wos-wizard-reach', e => {
     const results = e?.detail?.results; if (!results || typeof results !== 'object') return;
-    for (const [at, ok] of Object.entries(results)) if (typeof ok === 'boolean' && state.items.some(v => v.url && origin(v.url) === at)) stamp(at, ok);
+    const now = Date.now();
+    for (const [at, ok] of Object.entries(results)) if (typeof ok === 'boolean' && state.items.some(v => v.url && origin(v.url) === at)) { stamp(at, ok); share(at, ok, now); }
+    // A Wizard the app knows goes into the saved list only once it answered (fromApp).
+    if (!pending) { settle(); merge(); }
     reachChanged();
   });
   function reachChanged() {

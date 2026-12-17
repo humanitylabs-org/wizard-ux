@@ -18,6 +18,7 @@ function device(box, local = {}, { app = null } = {}) {
   dev.ctx.window.dispatchEvent = e => { dev.events.push(e.type); win.dispatchEvent(new Event(e.type)) }
   win.WizLive = { prefOps: dev.prefOps }
   win.WosResources = { state: { devices: { this: { wizard: 'Phone box' }, managed: [] } } }
+  win.WosSettings = { register: f => { win.settings = f } }
   if (app) win.WizardOSNative = app
   const ctx = { window: win, localStorage: dev.ctx.localStorage, URL, CustomEvent: class extends Event { constructor(k, o) { super(k); this.detail = o?.detail } },
     location: { origin: 'https://here.test', hostname: 'here.test', pathname: '/wizard-os-home/', search: '', hash: '' }, history: { state: null, replaceState() {} },
@@ -238,4 +239,29 @@ test('issue 3118: a managed entry the box forgot is left out too; a box without 
   await dev.W.remove(forum.id); await dev.settle()
   assert.equal(older.state.forgottenWizards, undefined, 'no op the older box can\'t take')
   assert.ok(!dev.names().includes('forum'), 'still removed on this device')
+})
+// The tester's first receipt (issue 3118): with an app that checks, dead Wizards never land on the box's list, and the
+// desktop (whose page can't check) still sees which ones are dead through the box's wizardReach.
+test('issue 3118: only Wizards that answered from the phone are saved to the box; the desktop reads the phone\'s checks', async () => {
+  const box = sharedBox({ savedWizards: [], forgottenWizards: [], wizardReach: {} }), app = phoneApp(), asked = []
+  app.checkWizards = j => { asked.push(JSON.parse(j)); return 'started' }
+  deadKnown.push(['https://studio.test', 'Studio'])
+  try {
+    const phone = device(box, {}, { app: { ...app, knownWizards: () => JSON.stringify(deadKnown.map(([url, name]) => ({ url, name }))) } }); await phone.settle()
+    assert.deepEqual(box.state.savedWizards, [], 'nothing copied before a check')
+    // The app's answer: only Studio answers.
+    const e = new Event('wos-wizard-reach'); e.detail = { results: Object.fromEntries(deadKnown.map(([u]) => [u, u === 'https://studio.test'])) }
+    phone.win.dispatchEvent(e); await phone.settle()
+    assert.deepEqual(plain(box.state.savedWizards).map(w => w.name), ['Studio'], 'only the one that answered is shared')
+    assert.equal(Object.keys(box.state.wizardReach).length, 5, 'every result reaches the box')
+    const desktop = device(box); await desktop.settle()
+    assert.deepEqual(desktop.names(), ['Studio'])
+    // A Wizard saved on the box that the phone finds dead folds on the desktop too.
+    box.state = box.apply(box.state, [{ op: 'add', key: 'savedWizards', item: { id: 'remote-x', name: 'Old box', url: 'https://old-box.test/' } }])
+    await phone.dev.pullPrefs(); await tick()
+    const again = new Event('wos-wizard-reach'); again.detail = { results: { 'https://old-box.test': false } }
+    phone.win.dispatchEvent(again); await phone.settle()
+    await desktop.dev.pullPrefs(); await tick()
+    assert.match(desktop.win.settings.html(), /old-box\.test · Not reachable/)
+  } finally { deadKnown.pop() }
 })

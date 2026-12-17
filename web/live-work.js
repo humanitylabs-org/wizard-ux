@@ -79,6 +79,8 @@ window.WizCore.liveParts.work = function ({ J, req }) {
     savedWizards: ['wos.workspaces.box.v1', v => Array.isArray(v), JSON.stringify],
     // The Wizards the owner removed (wizard-ux issue 3118), by origin: left out of every device's switcher.
     forgottenWizards: ['wos.workspaces.boxforgot.v1', v => Array.isArray(v) && v.every(x => typeof x === 'string'), JSON.stringify],
+    // Whether each of those Wizards answered when a device (the Android app) last checked it (wizard-ux issue 3118).
+    wizardReach: ['wos.workspaces.boxreach.v1', v => !!v && typeof v === 'object' && !Array.isArray(v), JSON.stringify],
     // The phone bar's pinned slot (app-sections.js, wizard-ux#1929): an app id, '' = Messenger.
     phoneSlot: ['wos.phone.slot.v1', v => typeof v === 'string' && /^[A-Za-z0-9._-]{0,80}$/.test(v), String],
     // The phone Apps panel (app-appspanel.js, wizard-ux#1955): Favorites in order, and the apps taken off Recent.
@@ -108,7 +110,7 @@ window.WizCore.liveParts.work = function ({ J, req }) {
     if (!only) window.WizLauncher?.accept(j);
     const v = applyPrefOps(j, queuedOps());
     let changed = false;
-    for (const [name, [key, valid, encode]] of Object.entries(prefsFields)) if ((!only || only.has(name)) && (name === 'savedWizards' || name === 'forgottenWizards') && !Array.isArray(j?.[name])) {
+    for (const [name, [key, valid, encode]] of Object.entries(prefsFields)) if ((!only || only.has(name)) && ['savedWizards', 'forgottenWizards', 'wizardReach'].includes(name) && !(name === 'wizardReach' ? !!j?.wizardReach && typeof j.wizardReach === 'object' && !Array.isArray(j.wizardReach) : Array.isArray(j?.[name]))) {
       // A box without saved Wizards (an older or rolled-back Agent Service): drop the cache, so the switcher keeps
       // this device's own list instead of showing edits the box never stored.
       if (localStorage.getItem(key) != null) { localStorage.removeItem(key); changed = true; }
@@ -160,6 +162,14 @@ window.WizCore.liveParts.work = function ({ J, req }) {
       else if (key === 'forgottenWizards') {
         next.forgottenWizards = op === 'add' ? list.filter(x => x !== item).concat(item).slice(-200) : list.filter(x => x !== item);
         if (op === 'add' && Array.isArray(next.savedWizards)) next.savedWizards = next.savedWizards.filter(w => originOf(w.url) !== item);
+      }
+      // One check's result (wizard-ux issue 3118), as the Agent Service merges it: an older one changes nothing.
+      else if (key === 'wizardReach') {
+        const all = next.wizardReach && typeof next.wizardReach === 'object' && !Array.isArray(next.wizardReach) ? { ...next.wizardReach } : {}, cur = all[item.origin] || {}, e = { ...cur };
+        if (item.at > (item.ok ? cur.ok || 0 : cur.fail || 0)) {
+          if (item.ok) { e.ok = item.at; if (e.ok >= (e.fail || 0)) delete e.down; } else { e.fail = item.at; if (!e.down || (e.ok || 0) > (cur.fail || 0)) e.down = item.at; }
+          all[item.origin] = e; next.wizardReach = all;
+        }
       }
       // The phone Apps panel's lists (wizard-ux#2047): add / remove one app id. Favorites also move one: it goes before the
       // first of `items` (the apps that followed it on that device) still listed, else right after the first of `after`
