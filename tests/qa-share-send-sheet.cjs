@@ -1,15 +1,15 @@
-// Browser QA for wizard-ux issue 3074 (switch wizard/share-send): share an agent's reply to a Messenger person from a
+// Browser QA for wizard-ux issue 3074 (on for everyone): share an agent's reply to a Messenger person from a
 // Wizard chat, edit it in the send sheet, tap Send; Messenger sends in the background and a slim bar says Sent.
 // Real Chromium, the real chat-kit.js + share-sheet.js (+ css), a fake box answering Messenger's owner route
 // POST /messenger/api/agent-send (wizard-messenger#877: `preview: true` without a request id sends nothing).
 //   QA_PLAYWRIGHT=<path to playwright> node tests/qa-share-send-sheet.cjs
-//   QA_WEB=<an older web/> QA_EXPECT=broken: the checks must fail there.   QA_SWITCH=off: the switch stays off.
+//   QA_WEB=<an older web/ before this landed> QA_STAGE=baseline: assertion-free, just confirms the old handoff still runs.
 //   QA_PREVIEW=1: Messenger answers `preview: true` (default: it refuses a send without a request id, like wizard-messenger#878).
 //   QA_SHOTS=<dir>: phone-size (412 px) shots: sheet.png (send sheet), bar.png (Sent bar); desktop-sheet.png.
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const WEB = process.env.QA_WEB ? path.resolve(process.env.QA_WEB) : path.join(__dirname, '..', 'web');
-const SHOTS = process.env.QA_SHOTS || '', SWITCH = process.env.QA_SWITCH !== 'off', PREVIEW = process.env.QA_PREVIEW === '1';
+const SHOTS = process.env.QA_SHOTS || '', BASELINE = process.env.QA_STAGE === 'baseline', PREVIEW = process.env.QA_PREVIEW === '1';
 const REPLY = 'Lunch moved to 1 pm at Lola. I booked a table for four.';
 // Main versus routed threads (AGENTS.md: main, host-profile, container, restricted): the share starts in each kind's own
 // chat window; the agent the owner sends as is the one that thread belongs to, never a fixed name.
@@ -18,7 +18,7 @@ const ROUTES = [{ kind: 'main', wid: 'w1', thread: 't1', routed: '', agent: 'arc
   { kind: 'container', wid: 'w3', thread: 't3', routed: 'nova', agent: 'nova', label: 'Nova' },
   { kind: 'restricted', wid: 'w4', thread: 't4', routed: 'private', agent: 'private', label: 'Private' }];
 const PEOPLE = [{ id: 'wa-miguel', name: 'Miguel', detail: 'WhatsApp', net: 'whatsapp' }, { id: 'wz-ana', name: 'Ana Ruiz', detail: 'Messenger', net: 'messenger' }, { id: 'tg-ben', name: 'Ben Okafor', detail: 'Telegram', net: 'telegram' }];
-const page = () => `<!doctype html><html${SWITCH ? ' data-tweaks="wizard/share-send"' : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+const page = () => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <link rel="stylesheet" href="/wizard-os-home/core/base.css"><link rel="stylesheet" href="/wizard-os-home/core/chats.css"><link rel="stylesheet" href="/wizard-os-home/core/share-sheet.css">
 </head><body style="margin:0;background:#111;color:#eee;font:15px system-ui"><div id="toast" class="toast" role="status" aria-live="polite"></div>
 <div data-chats="w1" style="position:fixed;inset:0;display:flex;flex-direction:column"><div style="flex:1;padding:16px"><div class="msg a"><p>${REPLY}</p>
@@ -89,7 +89,7 @@ async function run(browser, layout) {
     if (layout.desktop) await p.evaluate(() => { document.documentElement.dataset.shell = 'desktop'; });
     // 1. An agent's reply to a WhatsApp person: the send sheet over the share sheet, with the From line.
     await openTo(p, '#share-agent', 'wa-miguel'); let s = await state(p);
-    if (!SWITCH) { ok(!s.send && s.opened.includes('messenger'), `${tag}: switch off: picking Miguel opens Messenger as before (${JSON.stringify(s)})`); return; }
+    if (BASELINE) { ok(!s.send && s.opened.includes('messenger'), `${tag}: baseline (old web): picking Miguel opens Messenger as before (${JSON.stringify(s)})`); return; }
     ok(s.send && s.share, `${tag}: picking Miguel opens the send sheet over the share sheet, the chat is not left (${JSON.stringify({ send: s.send, share: s.share, opened: s.opened })})`);
     ok(s.opened.length === 0, `${tag}: Messenger is not opened`);
     ok(s.pre === 'From Archimedes' && s.text === REPLY, `${tag}: the sheet shows "From Archimedes" then the reply (${JSON.stringify([s.pre, s.text])})`);
@@ -194,7 +194,6 @@ async function run(browser, layout) {
       try { await run(browser, layout); } catch (e) { ok(false, `${layout.name}: the run stopped: ${String(e.message || e).split('\n')[0]}`); }
     }
   } finally { await browser.close(); }
-  const broken = process.env.QA_EXPECT === 'broken';
   console.log(fails.length ? `${fails.length} check(s) failed` : 'all checks passed');
-  process.exit(broken ? (fails.length ? 0 : 1) : (fails.length ? 1 : 0));
+  process.exit(fails.length ? 1 : 0);
 })();

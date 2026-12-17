@@ -183,7 +183,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Looks**: Whole-window Looks.
 - **Notifications like a Mac**: Mac-style cards.
 - **Phone steps in Devices**: Not set up: Tailscale, app, pair.
-- **Send from the share sheet**: In-chat send.
 - **Voice calls in apps**: Voice calls.
 - **Working chats in Inbox**: At its bottom.
 
@@ -202,6 +201,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Apps column follows the split**: Apps in split. Where: Settings › Appearance › Desktop.
 
 No longer switches (owners and old chats may still name them):
+- **In-chat send**: on for all.
 - **Paused reply capsule**: on for all.
 - **Lighter desktop Chats**: on for all.
 - **Triple tap AI chats for a New chat**: on for all.
