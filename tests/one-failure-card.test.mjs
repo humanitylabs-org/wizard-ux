@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { modelContext } from './fixtures/chats-list-model.mjs';
+import { withLiveParts } from './fixtures/live-parts.mjs';
 import { withParts } from './fixtures/chats-parts.mjs';
 import { between, runRecording } from './fixtures/source-slice.mjs';
 
@@ -61,4 +62,35 @@ test('while the card shows, the thread draws no generic bubble and no Reply not 
   // A thread that isn't failed keeps the notice for words the box sends with it.
   const idle = threadMsgs({ ...s, status: 'idle' }, { card: false });
   assert.match(idle.html, /Reply not sent/); assert.deepEqual(idle.quiet, [false]);
+});
+
+// Agent chat parity (AGENTS.md): the same unnamed failure on the main agent and on a routed host-profile, container and
+// restricted agent normalizes through the real live.js normalize() (detail and compact list rows) and draws the same
+// one card: the same reason, the same buttons in the same order.
+function normalizer() {
+  const live = withLiveParts(read('web/live.js')), a = live.indexOf('  const READY_OR_ATTENTION'), b = live.indexOf('  /* ---- thread-seen');
+  const context = modelContext({}); vm.runInContext(`${live.slice(a, b)}\nthis.normalize = normalize;`, context);
+  return context.normalize;
+}
+const detailRow = agent => ({ id: `s-${agent || 'main'}`, title: 'Plan my week', status: 'failed', wizard_last_run_status: 'failed', model: 'claude-opus-4-6', provider: 'anthropic',
+  last_user_message: { role: 'user', content: 'Plan my week' }, wizard_safe_error: UNNAMED, ...(agent ? { agent } : {}) });
+const compactRow = agent => ({ listVersion: 1, id: `s-${agent || 'main'}`, title: 'Plan my week', status: 'failed', runId: '', lastRunStatus: 'failed', model: 'claude-opus-4-6', provider: 'anthropic',
+  preview: 'Plan my week', agent: agent || '', safeError: UNNAMED });
+
+test('main and routed threads (host-profile, container, restricted) draw the same one card', () => {
+  const normalize = normalizer(), M = models();
+  const render = s => { const html = M.failureHtml({ s, busy: '', canRetry: true }); return { reason: /tool_use ids must be unique/.test(html), saved: (html.match(/Your message is saved/g) || []).length, buttons: buttons(html) }; };
+  const want = { reason: true, saved: 1, buttons: ['Choose another model', 'Retry', 'Dismiss'] };
+  assert.deepEqual(render(normalize(detailRow(''))), want, 'main detail');
+  assert.deepEqual(render(normalize(compactRow(''))), want, 'main compact');
+  for (const kind of ['host-profile', 'container', 'restricted']) {
+    const d = normalize(detailRow(kind)), c = normalize(compactRow(kind));
+    assert.equal(d.agent, kind); assert.equal(c.agent, kind);
+    assert.equal(d.safeError, UNNAMED, `${kind} detail keeps the box's words`); assert.equal(c.safeError, UNNAMED, `${kind} compact keeps the box's words`);
+    assert.deepEqual(render(d), want, `${kind} detail render`);
+    assert.deepEqual(render(c), want, `${kind} compact render`);
+    // The thread draws only that card for a routed agent too.
+    const t = threadMsgs(d, { card: true });
+    assert.deepEqual(t.quiet, [true], `${kind}: no generic bubble`); assert.doesNotMatch(t.html, /Reply not sent/, `${kind}: no second notice`);
+  }
 });
