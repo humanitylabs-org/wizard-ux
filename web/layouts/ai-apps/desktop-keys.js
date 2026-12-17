@@ -214,7 +214,8 @@ export function keysPart({ aadVars, allOpenNow, anim, api, appKeyOf, applySizes,
     const app = id && id !== CHATS && !(r.view === 'thread' || r.view === 'list') ? id : '';
     const note = !app && !r.home && r.view === 'thread' && r.thread === '__new__' && (aadVars.noteWant || noteOn());
     // round 21: an app's Reply (a new chat holding its item) is a chat in the column, never Home's composer
-    const draft = !app && !note && !r.home && r.view === 'thread' && r.thread === '__new__' && aadVars.draftWant && onMainChats(r);
+    // (a fresh chat in the Chat view, humanitylabs-org/wizard-ux#3113, switch wizard/chat-tab: a chat in the column too)
+    const draft = !app && !note && !r.home && r.view === 'thread' && r.thread === '__new__' && (aadVars.draftWant || chatWindows().some(w => globalThis.WizCore?.chatTab?.fresh?.(w.id))) && onMainChats(r);
     return { app, thread: r.thread && r.thread !== '__new__' ? r.thread : null, note, draft, r };
   }
   let pending = false;

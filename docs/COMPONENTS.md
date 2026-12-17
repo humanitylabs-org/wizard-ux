@@ -55,8 +55,8 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Pane placement | `WizCore.panes` (`pane-layout.js`): Classic split/cols; tiled/centre/pair/full geometry/focus/ratios/dock (<1100px bar); AI keys/Back |
 | Phone bar | `WizCore.phoneBar` (`phone-bar.js`): `doubleTap`/triple/`tapWait`,`point`,`thumb`(phone),`slotApp`,labels,bubbles/robot; orb `orbIcon`/`orbOf` |
 | Desktop lifecycle | `WizDesktop.host` (`core/desktop-host.js`): snapshots, retained frames/readiness/tools, open/focus/close, onChange, panes; chats(id), settings, placements() |
-| Chat time | `WizCore.ago` (`core.js`): hours <24h, then owner day |
-| Chat state | `WizLive`: `cardAt`, rename/read fence, `chanStore`/`chanDaily`/`agentInbox`/`peekSession`, `listOverrides` (414); `WizCore.chats` dispose |
+| Chat time | `WizCore.ago` (`core.js`): hours <24h, then day |
+| Chat state | `WizLive`: `cardAt`, rename/read fence,`chanStore`/`chanDaily`/`agentInbox`/`peekSession`/chatIds,`listOverrides` (414); `WizCore.chats` dispose |
 | Group by day | `WizCore.chats`/`WizLive.groups`: `--wos-chats-group-switch` hook; Pins/compact independent |
 | Chats/Ready | `WizChatsHost`/`WizAppExtensions` (`chats-view.js`): surface/(views.)mount, placement, `replyRecorder`, draft admission; host `keepNewOpen(id)` keeps docked New open on send (`WosSkinHost.routeShows`); pills: `workspaceNav.chatsCount/refreshChats`; subgroups: `WizChatsListModel.unreadCount`; counts: `.unreadThreads` |
 | List pill bar | `WizCore.pillBar` (`chats-sent.js`): opaque pills, phone+desk; place() centres, placeLike() app tabs; Sent Archived fold |

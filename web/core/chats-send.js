@@ -182,6 +182,13 @@ window.WizCore.chatsParts.send = function ({ AGS, applyLayout, ch, chanDraftKey,
     if (carryText) { if (later) typed = joinWords(typed, carryText); else if (text || files.length) text = `${text}\n\n${carryText}`.trim(); }
     if (!text && !files.length && !audio) { sealed?.putBack(); return; }
     const isNew = sid === '__new__';
+    // The Chat view (humanitylabs-org/wizard-ux#3113, switch wizard/chat-tab): a new chat there gets its thread id now,
+    // kept as that agent's chat before it is saved (so it is never a list row, not even for a frame); every send into a
+    // chat thread is marked for the box and stays in the chat.
+    const CT = LIVE.chatIds?.on?.() ? LIVE.chatIds : null;
+    const chatNew = !!CT && isNew && !opts.away && !!w.chat && w.thread === sid;
+    const chatSid = chatNew && typeof OUTBOX.newSessionId === 'function' ? OUTBOX.newSessionId() : '';
+    const inChat = !!CT && (chatNew || (!isNew && CT.is(sid)));
     // "finish setup" typed in the chat onboarding's chat resumes its steps (core/chat-onboarding.js); never sent to the AI.
     if (!isNew && !later && !files.length && globalThis.WosChatOnboarding?.intercept?.(sid, text)) {
       if (here) { try { setDraft?.(wid, ''); } catch (e) {} const ta = elOf?.(wid)?.querySelector?.('textarea'); if (ta) { ta.value = ''; ta.dispatchEvent(new Event('input', { bubbles: true })); } }
@@ -233,17 +240,19 @@ window.WizCore.chatsParts.send = function ({ AGS, applyLayout, ch, chanDraftKey,
     // like an orb dump ("Got it", Sent › Working). A reply phrase, a question or anything unclear is today's visible
     // thread, opened again once it exists when he would have stayed on it. Files, a picked model, another agent, a
     // channel post, a send from elsewhere or a Reply never ask.
-    const typedDump = isNew && here && !opts.away && !voice && !audio && !files.length && !reply && !carryText && !spaceKey && !chanPost
+    const typedDump = !inChat && isNew && here && !opts.away && !voice && !audio && !files.length && !reply && !carryText && !spaceKey && !chanPost
       && (!nm || nm.isDefault === true) && (!AGID || AGID === 'hermes') && typedQuietOn();
     const stayAfter = typedDump && !leaveAfterSendWould(wid, sid, isNew, how);
-    const left = opts.away ? false : leaveAfterSend(wid, sid, isNew, how, typedDump);
+    const left = opts.away || inChat ? false : leaveAfterSend(wid, sid, isNew, how, typedDump);
+    if (chatSid) CT.add(w.chat.agent, chatSid);
     if (left) { renderChats(W[wid]); applyLayout(deskOf(wid)); }
     // Saved on the phone; the outbox delivers it (and retries) from here.
     let it;
     try {
-      it = await OUTBOX.enqueue({ captureId: opts.captureId, custodyId: opts.custodyId, sealKey: sealed?.key, kind: isNew ? 'new' : 'reply', sessionId: isNew ? '' : sid, steerRunId, text: sendText, audio, typed: later ? typed : '',
+      it = await OUTBOX.enqueue({ captureId: opts.captureId, custodyId: opts.custodyId, sealKey: sealed?.key, kind: isNew ? 'new' : 'reply', sessionId: isNew ? chatSid : sid, steerRunId, text: sendText, audio, typed: later ? typed : '',
         instructions, files: files.map(f => ({ id: f.id, name: f.name, mime: f.mime, bytes: f.bytes })), ...(reply ? { reply } : {}), wid: here ? wid : '', how, source: 'chat', space: false, ...(nm ? { model: nm.model, provider: nm.provider, pickedFor: nm.agent || '' } : {}), ...(AGID ? { agent: AGID } : {}),
-        ...(typedDump ? { dump: true, typedDump: true } : {}) });
+        ...(typedDump ? { dump: true, typedDump: true } : {}), ...(inChat ? { chat: true } : {}) });
+      if (chatNew && it?.sessionId && it.sessionId !== chatSid) CT.add(w.chat.agent, it.sessionId); // (a held voice take keeps its own id)
       picks?.settle(true);
       if (heldPick !== undefined && c.newModel === heldPick) c.newModel = null;
       trackerSeen?.commit(); // synchronize Seen only once the message/steer has durable custody

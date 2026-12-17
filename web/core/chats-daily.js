@@ -25,12 +25,6 @@ window.WizCore.chatsParts.daily = function ({ agentName, AGS, CH, chanElsewhere,
     const st = dailyState(w); if (!st) return null;
     const open = DAILY_OPEN.get(w.id) || new Set(), at = st.days.findIndex(d => d.sessionId === w.thread);
     const earlier = (at >= 0 ? st.days.slice(at + 1) : st.days.filter(d => d.sessionId !== w.thread)).slice().reverse();
-    // The Chat view (humanitylabs-org/wizard-ux#3087): one ongoing chat, so the day before is open from the start and
-    // each earlier one opens as he scrolls up to it (chatWatch); a tap on a day's header still folds it.
-    if (w.daily?.chat && earlier.length && !CHAT_SEEN.has(w.id + '\n' + w.thread)) {
-      CHAT_SEEN.add(w.id + '\n' + w.thread);
-      const d = earlier[earlier.length - 1]; open.add(d.day); DAILY_OPEN.set(w.id, open); dailyPin(d.sessionId, w.daily.agent); dailyLoad(w.id, d.sessionId);
-    }
     const more = st.next ? `<button type="button" class="ch-dday-more" data-chddaymore data-morph-key="dday:more"${st.more ? ' disabled' : ''}>${st.more ? 'Loading earlier days…' : 'Earlier days'}</button>` : '';
     const fold = list => list.map(d => {
       const on = open.has(d.day), h = on ? DAILY_HIST.get(d.sessionId) : null;
@@ -69,28 +63,7 @@ window.WizCore.chatsParts.daily = function ({ agentName, AGS, CH, chanElsewhere,
   // The top of the Daily view reads older days once Earlier days scrolls into view. Watched against what really scrolls
   // (issue 1882): the thread box, or the page itself in the Android app's document scrolling, where the box never scrolls
   // and a box root saw the button "in view" on every open and re-read the days above the reader.
-  const CHAT_SEEN = new Set();
-  // The Chat view's scroll up (humanitylabs-org/wizard-ux#3087): the folded day right above the earliest open one opens
-  // (and reads its messages) once its header scrolls into view, after the day below it has loaded; one day at a time.
-  function chatWatch(w, el) {
-    if (el._chatIo) { el._chatIo.disconnect(); el._chatIo = null; }
-    if (!w.daily?.chat || typeof IntersectionObserver !== 'function') return;
-    const st = dailyState(w), open = DAILY_OPEN.get(w.id); if (!st || !open) return;
-    const secs = [...el.querySelectorAll('.ch-dday')], first = secs.findIndex(n => n.classList.contains('open'));
-    const next = first > 0 ? secs[first - 1] : null, below = first >= 0 ? secs[first].querySelector('[data-chdday]')?.dataset.chdday : '';
-    const bd = st.days.find(x => x.day === below);
-    if (!next || next.classList.contains('open') || !bd || !DAILY_HIST.get(bd.sessionId)?.turns) return;
-    const day = next.querySelector('[data-chdday]')?.dataset.chdday, d = st.days.find(x => x.day === day); if (!d) return;
-    const nb = el.querySelector('.ch-msgs'), oy = nb && typeof getComputedStyle === 'function' ? getComputedStyle(nb).overflowY : '';
-    el._chatIo = new IntersectionObserver(es => {
-      if (!es.some(x => x.isIntersecting) || W[w.id] !== w || !dailyOn(w)) return;
-      el._chatIo.disconnect(); el._chatIo = null;
-      open.add(d.day); dailyPin(d.sessionId, w.daily.agent); dailyLoad(w.id, d.sessionId); renderThread(w, el, true);
-    }, { root: /auto|scroll/.test(oy) ? nb : null });
-    el._chatIo.observe(next);
-  }
   function dailyWatch(w, el) {
-    chatWatch(w, el);
     const b = el?.querySelector?.('[data-chddaymore]:not([disabled])'); if (!b || typeof IntersectionObserver !== 'function') return;
     if (el._dailyIo) el._dailyIo.disconnect();
     const nb = el.querySelector('.ch-msgs'), oy = nb && typeof getComputedStyle === 'function' ? getComputedStyle(nb).overflowY : '';

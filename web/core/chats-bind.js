@@ -180,6 +180,14 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
     const o = e.target.closest('[data-chopen]'); if (o && !e.target.closest('.ch-post-t a[href]')) { openChat(id, o.dataset.chopen); return true; }
     if (typeof dailyClick === 'function' && dailyClick(e, id, w)) return true;
     if (e.target.closest('[data-chback]')) { threadBack(w); return true; }
+    // The Chat view's header (humanitylabs-org/wizard-ux#3113, core/chats-threadpaint.js chatHead): New chat, Earlier chats
+    // and one of them.
+    if (window.WizCore.chatTab?.of?.(w)) {
+      const C = window.WizCore.chatTab, pk = e.target.closest('[data-chatpick]');
+      if (e.target.closest('[data-chatnew]')) { ch(id).chatList = false; C.go(w, { fresh: true }); return true; }
+      if (e.target.closest('[data-chatearlier]')) { ch(id).chatList = !ch(id).chatList; renderThreadNow(w); return true; }
+      if (pk) { ch(id).chatList = false; C.go(w, { id: pk.dataset.chatpick }); return true; }
+    }
     if (e.target.closest('[data-chretry]')) { const c = ch(id); clearTimeout(c.retryT); c.failN = 1; renderThreadLive(w); loadThread(w, true); return true; }
     if (e.target.closest('[data-chcarryx]')) { ch(id).carry = null; renderThreadNow(w); return true; }
     if (e.target.closest('[data-chreplyx]')) { saveDraft(id); KIT.drafts.setReply(draftKey(w), null); refreshReply(id); elOf(id)?.querySelector('.ch-compose textarea')?.focus({ preventScroll: true }); return true; }

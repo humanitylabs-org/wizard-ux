@@ -714,7 +714,7 @@
           // Persist the handoff BEFORE admission; a lost receipt now replays only
           // this byte-identical, idempotent new turn, never the rejected steer.
           it.body = JSON.stringify({ ...frozen, session_id: it.sessionId,
-            ...(it.instructions ? { instructions: String(it.instructions).slice(0, 2000) } : {}) });
+            ...(it.instructions ? { instructions: String(it.instructions).slice(0, 2000) } : {}), ...(it.chat ? { wizard_chat: true } : {}) });
           it.rejectedSteerRunId = it.steerTarget; delete it.steerWaitSince; delete it.steerWaits;
           it.steerRunId = ''; delete it.steerBody; delete it.steerTarget;
           await put(it);
@@ -746,6 +746,7 @@
       if (fileIds.length) body.wizard_file_ids = fileIds;
       Object.assign(body, onSaved ? { require_model_lock: true } : { model: it.model, provider: it.provider, require_model_lock: true });
       if (it.agent) body.agent = it.agent;
+      if (it.chat) body.wizard_chat = true; // the Chat view's thread (wizard-agent-service#1000 reads it)
       it.body = JSON.stringify(body); await put(it);
     }
     halt(it); // the last point where a Stop withdraws the send: after this the run may exist on Wizard
@@ -998,7 +999,9 @@
       // A typed new chat the box may run in the background (wizard-agent-service issue 669, Smart inbox).
       ...(o.dump === true && o.typedDump === true ? { typedDump: true } : {}),
       // A Notifications Reply: the item, framed after his words only in the message that is delivered (deliver()).
-      ...(replyOf(o) ? { reply: replyOf(o) } : {}) };
+      ...(replyOf(o) ? { reply: replyOf(o) } : {}),
+      // A send in the Chat view's thread (humanitylabs-org/wizard-ux#3113): its run says `wizard_chat: true`.
+      ...(o.chat === true ? { chat: true } : {}) };
   }
   function notice() {
     const troubled = [...items.values()].filter(it => !quarantine.has(it.id) && it.state !== 'sent' && (it.storageError || !it.durable));
@@ -1186,6 +1189,7 @@
         // The orb's dump mark (issue 1588): given at Send (desktop), or taken back once the phone's quick router call answered.
         if (o.dump === true && it.kind === 'new') it.dump = true; else if (o.dump === false) delete it.dump;
         if (o.dump === true && it.kind === 'new' && o.routed?.cmd) it.routed = { cmd: o.routed.cmd, sent_id: o.routed.sent_id || '' };
+        if (o.chat === true) it.chat = true; // (the Chat view's thread, humanitylabs-org/wizard-ux#3113)
         // Preserve the original route/destination/id. Routing is allowed to choose a local command;
         // message delivery always retains the send-time thread and selected provider.
         Object.assign(it, { text: String(o.text || '').trim(), typed: o.typed || it.typed, files: [...(it.files || []), ...(o.files || [])].filter((f, i, all) => all.findIndex(x => x.id === f.id) === i), instructions: o.instructions || it.instructions, wid: o.wid || it.wid, ...(replyOf(o) || it.reply ? { reply: replyOf(o) || it.reply } : {}),
@@ -1362,6 +1366,7 @@
     Promise.all(held.map(it => put(it).catch(() => {}))).then(() => { emit(); pump(); });
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
+  api.newSessionId = newSessionId; // (a thread id minted before its first send: the Chat view's, core/chats-send.js)
   window.WosOutbox = api;
   load().then(() => { holdSend(); schedule(0); });
 })();
