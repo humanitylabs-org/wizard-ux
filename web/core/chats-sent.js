@@ -265,27 +265,20 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     } catch (_) {}
     return [...m.values()];
   }
-  /* Archived expands inside Sent (humanitylabs-org/wizard-ux#3112, switch wizard/archived-in-sent, off by default): the
-   * row below is a fold like Inbox's Snoozed, so Sent's title, its selected tab and its rows stay where they are and the
-   * archived chats open right under it, newest first, as the Archived view’s own rows on the same card as Sent’s; a second tap folds them away
-   * (the shared section toggle, chatVars.secOpen.sentArchived). The title's menus still open the Archived view. Off: the
-   * row opens the Archived view as before. */
-  const ARCH_IN_SENT = 'wizard/archived-in-sent';
-  const archInSentOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(ARCH_IN_SENT); } catch (_) { return false; } };
-  // Sent's last row: "Archived N", drawn like Inbox's Snoozed fold; a tap opens the Archived list (sentClick
-  // [data-chtgarch]), or with the switch on unfolds it in place. None at zero.
+  /* Archived expands inside Sent (humanitylabs-org/wizard-ux#3112, on for everyone since show-and-tell 17 Dec 2026,
+   * switch wizard/archived-in-sent removed): the row below is a fold like Inbox's Snoozed, so Sent's title, its
+   * selected tab and its rows stay where they are and the archived chats open right under it, newest first, as the
+   * Archived view's own rows on the same card as Sent's; a second tap folds them away (the shared section toggle,
+   * chatVars.secOpen.sentArchived). The title's menus still open the Archived view. */
+  // Sent's last row: "Archived N", a fold like Inbox's Snoozed. None at zero.
   function istArchFold() {
-    const on = archInSentOn() && typeof ibThreadRow === 'function';
     // (an app's chats list, wizard-ux issue 2584: unfolded in its Sent, that app's archived chats only, like its Sent)
-    const app = on && typeof stApp !== 'undefined' && stApp, list = istArchived().filter(s => !app || window.WosAppChats?.appOf(s.id) === app);
+    const app = typeof stApp !== 'undefined' && stApp, list = istArchived().filter(s => !app || window.WosAppChats?.appOf(s.id) === app);
     const n = list.length; if (!n) return '';
     const label = `Archived, ${n} ${n === 1 ? 'chat' : 'chats'}`;
-    if (on) {
-      const open = !!chatVars.secOpen?.sentArchived;
-      const rows = open ? list.sort((a, b) => (chanAt(b) || 0) - (chanAt(a) || 0)).map(s => ibThreadRow(s, 0)).join('') : '';
-      return `<section class="ch-sec ch-act ch-ib ch-ist-fold${open ? ' open' : ''}" data-sec="sentArchived"><button type="button" class="ch-sec-h" data-sectoggle="sentArchived" aria-expanded="${open}" aria-label="${label}"><span>Archived</span><small>${n}</small><i aria-hidden="true"></i></button>${open ? `<div class="ch-sec-b">${rows}</div>` : ''}</section>`;
-    }
-    return `<section class="ch-sec ch-act ch-ist-fold" data-sec="sentArchived"><button type="button" class="ch-sec-h" data-chtgarch data-chfold="archived" aria-label="${label}"><span>Archived</span><small>${n}</small><i aria-hidden="true"></i></button></section>`;
+    const open = !!chatVars.secOpen?.sentArchived;
+    const rows = open ? list.sort((a, b) => (chanAt(b) || 0) - (chanAt(a) || 0)).map(s => ibThreadRow(s, 0)).join('') : '';
+    return `<section class="ch-sec ch-act ch-ib ch-ist-fold${open ? ' open' : ''}" data-sec="sentArchived"><button type="button" class="ch-sec-h" data-sectoggle="sentArchived" aria-expanded="${open}" aria-label="${label}"><span>Archived</span><small>${n}</small><i aria-hidden="true"></i></button>${open ? `<div class="ch-sec-b">${rows}</div>` : ''}</section>`;
   }
   /* The urgent alert strip: the box's alert records still waiting for the main agent (LIVE.agentInbox.alerts, the same
    * ones the Alerts tag's "Alerts now" card lists), newest first; a tap opens the Alerts tag (sentClick
