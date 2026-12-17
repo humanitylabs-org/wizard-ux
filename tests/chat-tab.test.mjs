@@ -54,7 +54,7 @@ function box({ shell = 'phone', layout = '', on = false, src = read, chats = { h
   const groups = r => ({ working: [], ready: r.filter(s => !s.archived), deferred: [], archive: r.filter(s => s.archived) });
   const LIVE = { workGroups: groups, cardAt: s => iso(s.at), quietReply: () => false, sentLog: { state: () => st, fresh() {}, read: async () => st },
     agentInbox: { needs: () => [], records: () => [] }, onChange() {}, session: id => rows.find(s => s.id === id) || null, sessionsFor: () => rows, isNew: s => !!s.fresh,
-    chanStore: { state: () => ({ channels: CHANNELS }) }, chanDaily: { state: id => DAYS[id] || null }, chatThreads: lv.L.chatThreads };
+    chanStore: { state: () => ({ channels: CHANNELS }) }, chanDaily: { state: id => DAYS[id] || null }, chatIds: lv.L.chatIds };
   const ctx = vm.createContext({ console, Date, Promise, String, Number, Set, Map, Array, Object, JSON, setTimeout });
   ctx.window = ctx; ctx.globalThis = ctx;
   ctx.document = { documentElement: { dataset: { shell, ...(layout ? { layout } : {}), tweaks: on ? 'miguel/send-and-go ' + SWITCH : 'miguel/send-and-go' } } };
@@ -77,7 +77,7 @@ function box({ shell = 'phone', layout = '', on = false, src = read, chats = { h
     channelsFor: () => [], chanFace: c => ({ emoji: '#', label: c.name }), inChannel: () => false, chanAt: s => s.at, chanOpen: () => null, chanAgentsList: () => [],
     ibMark: ib.ibMark, ibRow: ib.ibRow, ibTagFace: ib.ibTagFace, ibThreadRow: ib.ibThreadRow, owner: id => id, LIVE, renderChatList() {}, rerenderList() {}, W, winAgent: () => '',
     openChat: (wid, sid, o = {}) => { opened.push(JSON.parse(JSON.stringify({ wid, sid, ...o }))); W[wid].thread = sid; if (o.chat) W[wid].chat = o.chat; else delete W[wid].chat; }, toast() {} });
-  const inboxIds = () => [...ib.inboxRowsBody(W.main, lv.L.chatThreads.on() ? lv.L.chatThreads.drop(rows) : rows, { awake: [], later: [] }).matchAll(/data-chopen="([^"]+)"/g)].map(m => m[1]);
+  const inboxIds = () => [...ib.inboxRowsBody(W.main, lv.L.chatIds.on() ? lv.L.chatIds.drop(rows) : rows, { awake: [], later: [] }).matchAll(/data-chopen="([^"]+)"/g)].map(m => m[1]);
   const sentIds = () => { CH.main.sent = true; const h = sent.sentBody(W.main); CH.main.sent = false; return [...h.matchAll(/data-ch(?:open|sent)="([^"]+)"/g)].map(m => m[1]); };
   const pills = view => [...sent.topTabs.pills(view, W.main).matchAll(/data-chpill="([^"]+)"/g)].map(m => m[1]);
   return { W, ctx, sent, lv, inboxIds, sentIds, pills, opened, rawInbox: () => ib.inboxRowsBody(W.main, rows, { awake: [], later: [] }) };
@@ -136,14 +136,14 @@ test('on: Chat opens a fresh chat before the first, then the same thread; New ch
   assert.equal(b.sent.switcher.go(W, 'chat'), true);
   assert.deepEqual(b.opened.at(-1), { wid: 'main', sid: '__new__', chat: { agent: 'hermes' } }, 'a fresh chat for the main agent');
   assert.equal(C.of(W), 'hermes', 'drawn as a chat');
-  b.lv.L.chatThreads.add('hermes', CHAT); W.thread = CHAT; delete W.chat; // (its first send keeps its id, core/chats-send.js)
+  b.lv.L.chatIds.add('hermes', CHAT); W.thread = CHAT; delete W.chat; // (its first send keeps its id, core/chats-send.js)
   assert.equal(C.of(W), 'hermes', 'the sent chat is still a chat');
   W.thread = null;
   b.sent.switcher.go(W, 'chat');
   assert.deepEqual(b.opened.at(-1), { wid: 'main', sid: CHAT }, 'Chat again: the same thread');
   C.go(W, { fresh: true });
   assert.deepEqual(b.opened.at(-1), { wid: 'main', sid: '__new__', chat: { agent: 'hermes' } }, 'New chat: a fresh one');
-  b.lv.L.chatThreads.add('hermes', CHAT2);
+  b.lv.L.chatIds.add('hermes', CHAT2);
   assert.deepEqual([...C.list('hermes')], [CHAT2, CHAT], 'Earlier chats: newest first');
   C.go(W, { id: CHAT });
   assert.deepEqual(b.opened.at(-1), { wid: 'main', sid: CHAT }, 'an earlier chat');

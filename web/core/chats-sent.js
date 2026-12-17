@@ -212,12 +212,12 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   topTabs.ist = () => topTabs.pillOn() && !topTabs.two();
   /* The Chat view (switch wizard/chat-tab, off by default; humanitylabs-org/wizard-ux#3087, a real chat since #3113;
    * James, 18 Dec 2026: "like Claude, Grok, ChatGPT ... a chat-like experience with the agent"). Inbox · Sent · Chat:
-   * Chat opens this list's agent's own chat thread (the newest, LIVE.chatThreads in live.js), or a fresh one that
+   * Chat opens this list's agent's own chat thread (the newest, LIVE.chatIds in live.js), or a fresh one that
    * becomes it on the first send (core/chats-send.js). Chat threads are never rows or counts (live.js unified /
    * sessionsFor; Sent's groups and the agent inbox here and in core/chats-inboxrows.js through hidesThread) and draw as a
    * chat (core/chats-threadpaint.js). New chat starts another; Earlier chats lists the ones before. Daily stays as it is.
    * Off: nothing here draws or hides anything. */
-  const chatStore = () => { const c = LIVE.chatThreads; return c?.on?.() ? c : null; };
+  const chatStore = () => { const c = LIVE.chatIds; return c?.on?.() ? c : null; };
   const chatTabOn = () => !!chatStore();
   const chatAgentOf = w => (typeof winAgent === 'function' && winAgent(w)) || 'hermes';
   // Chat is offered: the switch is on, on the main agent's tabbed list or an agent's list.

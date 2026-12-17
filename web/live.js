@@ -34,7 +34,7 @@
    * or hides anything. Every run sent into one says `wizard_chat: true` (web/outbox.js), the mark the Agent Service
    * reads (wizard-agent-service#1000). */
   const CHAT_THREADS_KEY = 'wos.chat-threads.v1', CHAT_THREADS_MAX = 40;
-  const chatThreads = {
+  const chatIds = {
     on() { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/chat-tab'); } catch (_) { return false; } },
     kept: null, // the parsed copy (read on every list paint); another tab's change drops it (storage event below)
     read() {
@@ -52,8 +52,8 @@
     },
     drop(rows) { const v = new Set(Object.values(this.read()).flat()); return v.size ? rows.filter(s => !v.has(s?.id)) : rows; },
   };
-  try { addEventListener('storage', e => { if (e.key === CHAT_THREADS_KEY) chatThreads.kept = null; }); } catch (_) {}
-  const chatOut = rows => chatThreads.on() ? chatThreads.drop(rows) : rows;
+  try { addEventListener('storage', e => { if (e.key === CHAT_THREADS_KEY) chatIds.kept = null; }); } catch (_) {}
+  const chatOut = rows => chatIds.on() ? chatIds.drop(rows) : rows;
   const SEARCH_CLIENT=globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : Math.random().toString(36).slice(2);
   const LIST_DEADLINE = 30000;
   const listSignal = () => typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? { signal: AbortSignal.timeout(LIST_DEADLINE) } : {};
@@ -971,7 +971,7 @@
       for (const [, list] of extra) for (const s of list) if (!seen.has(s.id)) { seen.add(s.id); out.push(s); }
       return chatOut(out);
     },
-    chatThreads,
+    chatIds,
     // peek: badges/strip read loaded + already-hydrated rows only; never start reads.
     // agent: the Space's owner. A routed agent's Space member beyond its list window has no
     // AGENT_OF yet; the owner-made Space scopes its read (the proxy still enforces that agent).

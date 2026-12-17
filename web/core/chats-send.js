@@ -185,7 +185,7 @@ window.WizCore.chatsParts.send = function ({ AGS, applyLayout, ch, chanDraftKey,
     // The Chat view (humanitylabs-org/wizard-ux#3113, switch wizard/chat-tab): a new chat there gets its thread id now,
     // kept as that agent's chat before it is saved (so it is never a list row, not even for a frame); every send into a
     // chat thread is marked for the box and stays in the chat.
-    const CT = LIVE.chatThreads?.on?.() ? LIVE.chatThreads : null;
+    const CT = LIVE.chatIds?.on?.() ? LIVE.chatIds : null;
     const chatNew = !!CT && isNew && !opts.away && !!w.chat && w.thread === sid;
     const chatSid = chatNew && typeof OUTBOX.newSessionId === 'function' ? OUTBOX.newSessionId() : '';
     const inChat = !!CT && (chatNew || (!isNew && CT.is(sid)));
