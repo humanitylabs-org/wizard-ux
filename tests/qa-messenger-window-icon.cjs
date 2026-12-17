@@ -89,7 +89,7 @@ const server = http.createServer((req, res) => {
       const got = await page.evaluate(id => {
         const m = t => { if (!t) return null; const g = t.querySelector('.sgi'), im = t.querySelector('img'); return { logo: im ? new URL(im.src).pathname : '', cls: g ? g.className : '', sg: g ? g.style.getPropertyValue('--sg') : '' }; };
         const pti = document.querySelector('.aad-ptop .aad-pti .aad-tile'), b = pti.getBoundingClientRect(), hit = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
-        const wic = document.querySelector(`.win[data-win-app="${id}"] > .wbar .sgt`), wg = wic?.querySelector('.sgi'), wl = wic?.querySelector('.sglogo');
+        const name = document.querySelector('.aad-ptop .aad-ptn').textContent, wic = [...document.querySelectorAll('#stage .win > .wbar')].find(b => b.querySelector(':scope > .t')?.textContent === name)?.querySelector(':scope > .sgt'), wg = wic?.querySelector('.sgi'), wl = wic?.querySelector('.sglogo');
         // the window's own bar (desktop-resize.js .wbar, seen when a desk holds two windows): same glyph and mask, or the same logo
         const win = wic ? { logo: wl ? new URL(wl.style.getPropertyValue('--logo').replace(/^url\(['"]?|['"]?\)$/g, ''), location.href).pathname : '', cls: wg ? wg.className : '', sg: wg ? wg.style.getPropertyValue('--sg') : '' } : null;
         return { win, seen: pti.contains(hit), row: m(document.querySelector(`.aad-vtab[data-app="${id}"] .aad-tile`)), bar: m(document.querySelector('.aad-ptop .aad-pti .aad-tile')), title: document.querySelector('.aad-ptop .aad-ptn').textContent };

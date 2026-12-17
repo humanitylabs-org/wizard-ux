@@ -8,18 +8,15 @@ export { STATES, stateOf, stateGroups, READY_SORTS, sortOf, PRIORITY_TIP, rankOf
  * drawer on the phone and the sidebar on the desktop draw and say the same things. 24-unit outline paths, drawn with
  * currentColor by the caller's CSS. No DOM at import time. */
 export const SVG = 'http://www.w3.org/2000/svg';
-/* The first-party Messages app wears the phone bar's Messages shape (core/phone-bar.js navMask, one source; wizard-ux
- * issue 2936) wherever the desktop draws its icon: the Apps column, the open app's top bar, its loading tile, its
- * install row (desktop-home.js appTile) and a window's own bar (desktop-winicons.js), so none can disagree (wizard-ux
- * issue 2962). Its id, routing and Store ids stay messenger; another app called Messenger (another repo) is left as is. */
+/* The first-party Messages app wears the phone bar's Messages shape wherever the desktop draws its icon (the rule is
+ * core/phone-bar.js ownMessages/appMask, one source; wizard-ux issues 2936 and 2962): the Apps column, the open app's
+ * top bar, its loading tile, its install row (desktop-home.js appTile) and a window's own bar (desktop/desktop.js
+ * winIco). Its id, routing and Store ids stay messenger. */
 export const navMask = n => globalThis.WizCore?.phoneBar?.navMask?.(n) || '';
-export function ownMessages(api, id) {
-  if (id !== 'messenger') return false;
-  const repo = api.apps.list().find(a => a && a.id === id)?.repo || '';
-  return !repo || repo === 'humanitylabs-org/wizard-messenger';
-}
+const appRec = (api, id) => api.apps.list().find(a => a && a.id === id) || { id };
+export const ownMessages = (api, id) => !!globalThis.WizCore?.phoneBar?.ownMessages?.(appRec(api, id));
 // The bar shape an app's icon wears on the desktop instead of its own glyph ('' = its own logo or sigil).
-export const appMask = (api, id) => ownMessages(api, id) ? navMask('slot') : '';
+export const appMask = (api, id) => globalThis.WizCore?.phoneBar?.appMask?.(appRec(api, id)) || '';
 export const ICON = {
   menu: ['M4 8.5h16', 'M4 15.5h10'],
   // a bell: a notification among the chats (round 5)

@@ -227,6 +227,13 @@
   /* ---------------- windows ---------------- */
   // App icons are sigils (core/sigils.js): one silhouette, one bite, one colour per app.
   const ico = (tag, cls, a, extra) => window.WizSigil ? window.WizSigil.box(tag, cls, a, extra) : `<${tag} class="${cls}" style="--g1:${a.g?.[0]};--g2:${a.g?.[1]}">${a.icon || '◇'}${extra || ''}</${tag}>`;
+  /* A window's own bar icon (desktop-resize.js barHtml, desktop-tiling.js panelBar). In the AI apps view the first-party
+   * Messages app wears the phone bar's Messages shape there too, as its Apps column row and top bar do (core/phone-bar.js
+   * appMask, wizard-ux issue 2962), so the bar a desk shows with two windows never disagrees with them. */
+  const winIco = a => {
+    const m = document.documentElement.dataset.layout === 'ai-apps' && window.WizCore.phoneBar?.appMask?.(a);
+    return ico('span', 'ic', m ? { ...a, sgh: `<i class="sgi sg-${esc(window.WizSigil?.of(a).glyph || 'chats')}" aria-hidden="true" style="--sg:${esc(m)}"></i>` } : a);
+  };
   /* Agents MVP: a Chats window pinned to a non-default agent (w.agent) wears that agent's sigil and name. */
   const agentWin = w => !!(w && w.app === 'chats' && w.agent);
   const mainChats = w => !!(w && w.app === 'chats' && !w.agent && (typeof mainStd === 'function' && mainStd() ? w === sideMainWin() : CHATS.views.providerFor(w) === CHATS.views.defaultId()));
@@ -252,7 +259,7 @@
   /* ⌥Z: back to where you were just before (window, desk or Home); again flips back. Like Omarchy's last workspace. */
   let spotNow = null, spotPrev = null, spotQ = false;
   /* Resizing and splitting windows, spots on a desk and the light/dark flip; desktop/desktop-resize.js. */
-  const { barHtml, closePreview, closeWorkflow, desktopHost, editUnsent, findWin, flipLight, focusInside, focusWin, framePage, hostedOpenable, jumpBack, listWins, moveWin, newChat, noteSpot, openAgentChats, openApp, openAppLink, openChatsList, openThread, resizable, resizeFocused, sidePanes, splitOf, spotLive, swapWin, threadFromApp, toggleMono, winEl, winHtml, wsEl, bindLate: resizeLate } = window.WizCore.desktopParts.resize({ APP, appAt, appOf, C, CHATS, closeWin, desktopVars, esc, focused, hudHasFocus, ico, IS_MAC, LIVE, mainChats, MOD, newWin, OUTBOX, panelHas, panelWins, render, save, shownBeside, stage, store, toast, winTitle, wsOf});
+  const { barHtml, closePreview, closeWorkflow, desktopHost, editUnsent, findWin, flipLight, focusInside, focusWin, framePage, hostedOpenable, jumpBack, listWins, moveWin, newChat, noteSpot, openAgentChats, openApp, openAppLink, openChatsList, openThread, resizable, resizeFocused, sidePanes, splitOf, spotLive, swapWin, threadFromApp, toggleMono, winEl, winHtml, wsEl, bindLate: resizeLate } = window.WizCore.desktopParts.resize({ APP, appAt, appOf, C, CHATS, closeWin, desktopVars, esc, focused, hudHasFocus, ico, winIco, IS_MAC, LIVE, mainChats, MOD, newWin, OUTBOX, panelHas, panelWins, render, save, shownBeside, stage, store, toast, winTitle, wsOf});
   sideviewLate({ editUnsent, hostedOpenable, moveWin, openApp, openAppLink, openChatsList, openThread, toggleMono });
   windowsLate({ focusWin, winEl });
   let sideHost = null, feedHost = null; // the layout's Channels pane (chatChannels) and channel feed (chatFeed), repainted with the lists on live changes
@@ -281,7 +288,7 @@
   }
   function mountWin(w, host) {
     const el = document.createElement('section');
-    el.className = 'win'; el.dataset.win = w.id; if (w.appId) el.dataset.winApp = w.appId; el.tabIndex = -1; el.setAttribute('aria-label', winTitle(w));
+    el.className = 'win'; el.dataset.win = w.id; el.tabIndex = -1; el.setAttribute('aria-label', winTitle(w));
     el.innerHTML = winHtml(w);
     // A frame not yet wanted leaves the window before it is placed, so it never starts loading.
     const lazy = !['chats', 'pages', 'feature', 'settings'].includes(w.app) && w.appId !== 'troubleshooter' && !frameWanted(w) && el.querySelector('.wbody iframe');
@@ -334,7 +341,7 @@
   }
   let afterRender = null; // Settings' window hosts the one Settings panel (set below, once it exists)
   /* Tiling windows, full screen and the floating panel; desktop/desktop-tiling.js. */
-  const { clampN, hudBack, hudBar, hudClose, hudDock, hudFocus, hudKey, hudMount, hudOn, hudPaint, layout, paintFocus, PANEL_BACK, panelBack, panelBar, panelClose, panelDeskClose, panelDock, panelEsc, panelForward, panelKind, panelLayerEl, panelMode, panelMount, panelOpen, panelQuit, panelRunning, panelSnap, panelThreadLeft, bindLate: tilingLate } = window.WizCore.desktopParts.tiling({ $, $$, barHtml, C, canLeave, CHATS, desktopVars, esc, findWin, focused, focusInside, freshDesk, HUD_DEF, HUD_GAP, HUD_MIN, hudHasFocus, hudLayerEl, ico, listWin, mainChats, MOD, mountWin, newWin, noteSpot, panelAppW, panelChat, panelDeskApp, panelDeskRep, panelHas, panelListW, panelParkedW, panelReps, panelSlot, panelWin, panelWins, rememberClosed, removeWin, render, save, splitOf, stage, store, syncChatsPane, threadShown, toast, toggleMono, uid, winEl, winTitle, wsEl, wsOf });
+  const { clampN, hudBack, hudBar, hudClose, hudDock, hudFocus, hudKey, hudMount, hudOn, hudPaint, layout, paintFocus, PANEL_BACK, panelBack, panelBar, panelClose, panelDeskClose, panelDock, panelEsc, panelForward, panelKind, panelLayerEl, panelMode, panelMount, panelOpen, panelQuit, panelRunning, panelSnap, panelThreadLeft, bindLate: tilingLate } = window.WizCore.desktopParts.tiling({ $, $$, barHtml, C, canLeave, CHATS, desktopVars, esc, findWin, focused, focusInside, freshDesk, HUD_DEF, HUD_GAP, HUD_MIN, hudHasFocus, hudLayerEl, ico, winIco, listWin, mainChats, MOD, mountWin, newWin, noteSpot, panelAppW, panelChat, panelDeskApp, panelDeskRep, panelHas, panelListW, panelParkedW, panelReps, panelSlot, panelWin, panelWins, rememberClosed, removeWin, render, save, splitOf, stage, store, syncChatsPane, threadShown, toast, toggleMono, uid, winEl, winTitle, wsEl, wsOf });
   windowsLate({ hudClose, panelClose, panelDeskClose, panelOpen });
   resizeLate({ clampN, hudBar, hudFocus, layout, paintFocus, PANEL_BACK, panelBar, panelSnap });
   listsLate({ panelForward, panelThreadLeft });

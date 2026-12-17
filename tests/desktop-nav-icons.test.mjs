@@ -118,31 +118,14 @@ test('the open app\'s top bar wears the same icon as its Apps column row', async
   } finally { mail.done(); }
 });
 
-// wizard-ux issue 2962, the window's own bar: when a desk holds two windows the stock window bar shows (desktop.js
-// mountWin marks each window with the app it holds, data-win-app); its icon wears the same shape as the Apps column
-// row (layouts/ai-apps/desktop-winicons.js), only for the first-party Messages app, and the view going takes it off.
-test('a window\'s own bar wears the same shape as its Apps column row', async () => {
-  const { winIconsPart } = await import('../web/layouts/ai-apps/desktop-winicons.js');
-  const had = globalThis.WizCore?.phoneBar;
-  globalThis.WizCore ||= {}; globalThis.WizCore.phoneBar = PB;
-  try {
-    const stage = new El('div'); stage.id = 'stage';
-    const win = (app, cls = 'sgi sg-chats') => {
-      const w = new El('section'); w.className = 'win'; if (app) w.dataset.winApp = app;
-      const bar = new El('div'); bar.className = 'wbar'; const t = new El('span'); t.className = 'ic sgt'; const g = new El('i'); g.className = cls;
-      t.append(g); bar.append(t); w.append(bar); stage.append(w); return g;
-    };
-    const msg = win('messenger'), mail = win('mail', 'sgi sg-mail'), chats = win('', 'sgi sg-hat');
-    const api = { apps: { list: () => [{ id: 'messenger', repo: 'humanitylabs-org/wizard-messenger' }, { id: 'mail' }] }, frame: fn => fn(), after: (_, fn) => fn() };
-    const part = winIconsPart({ api, doc: { getElementById: id => id === 'stage' ? stage : null } });
-    assert.equal(sg(msg), PB.navMask('slot'), 'Messages\' window bar draws the row\'s two bubbles');
-    assert.equal(sg(mail), '', 'Mail keeps its own icon');
-    assert.equal(sg(chats), '', 'a chats window is left alone');
-    part.off();
-    assert.equal(sg(msg), '', 'the view going takes the shape off again');
-    const other = { ...api, apps: { list: () => [{ id: 'messenger', repo: 'someone/facebook-messenger' }] } };
-    const stage2 = new El('div'); stage2.id = 'stage'; stage2.append(msg.parentNode.parentNode.parentNode);
-    winIconsPart({ api: other, doc: { getElementById: () => stage2 } });
-    assert.equal(sg(msg), '', 'another app called Messenger keeps its own icon');
-  } finally { if (had) globalThis.WizCore.phoneBar = had; }
+// wizard-ux issue 2962, one rule: core/phone-bar.js appMask says which app wears a bar shape on the desktop (the Apps
+// column, the open app's top bar, and the stock window bar a desk shows with two windows, desktop/desktop.js winIco).
+test('one rule for the Messages shape: the first-party Messages app only', () => {
+  const slot = PB.navMask('slot');
+  assert.ok(slot.startsWith('url('), 'the bar has a Messages shape');
+  assert.equal(PB.appMask({ id: 'messenger', repo: 'humanitylabs-org/wizard-messenger' }), slot);
+  assert.equal(PB.appMask({ id: 'messenger' }), slot, 'no repo known yet: still the first-party app');
+  assert.equal(PB.appMask({ id: 'messenger', repo: 'someone/facebook-messenger' }), '', 'another app called Messenger keeps its icon');
+  assert.equal(PB.appMask({ id: 'mail' }), '', 'every other app keeps its icon');
+  assert.equal(PB.appMask(null), '');
 });
