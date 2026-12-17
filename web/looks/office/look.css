@@ -3,7 +3,7 @@
 html, body { margin: 0; height: 100%; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; -webkit-tap-highlight-color: transparent; user-select: none; }
 body { --wall: #c9b48f; --wall2: #b39c75; --floor: #8a6a4a; --tile: #7d5f41; --ink: #2a2118; overflow: hidden auto; background: repeating-conic-gradient(var(--floor) 0 25%, var(--tile) 0 50%) 0 0 / 32px 32px; color: var(--ink); }
 body[data-lights="night"] { --wall: #3d3a52; --wall2: #2f2c40; --floor: #3a3040; --tile: #322937; --ink: #f1e6c8; }
-.wall { position: sticky; top: 0; z-index: 2; padding: max(12px, env(safe-area-inset-top)) 12px 10px 64px; background: linear-gradient(var(--wall) 0 85%, var(--wall2) 85%); border-bottom: 4px solid #0004; }
+.wall { position: sticky; top: 0; z-index: 2; padding: max(12px, env(safe-area-inset-top)) 64px 10px 12px; background: linear-gradient(var(--wall) 0 85%, var(--wall2) 85%); border-bottom: 4px solid #0004; }
 .wall h1 { margin: 0 0 8px; font-size: 18px; letter-spacing: .08em; text-transform: uppercase; }
 #doors { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
 .door { flex: none; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 54px; padding: 6px 2px 4px; border: 3px solid #5b4330; border-bottom: 0; border-radius: 4px 4px 0 0; background: #8c5a36; color: #fbeed3; font: inherit; font-size: 9px; cursor: pointer; image-rendering: pixelated; }

@@ -1,6 +1,8 @@
 // Looks (wizard-ux issue 3044, switch wizard/looks): the real web/core/looks.js run in a small DOM. The sandbox and the
 // Look CSP, the permission gate, no message text without chats.read, the 5 s / 3-errors fallback to Classic, ?look=classic,
 // the switch off changing nothing, the owner's Turn on per folder hash, and the `look` choice in core/look-sync.js.
+// Issue 3095: the shell's Settings cog over a Look (no corner door), phone-and-desktop Looks only, the Look's theme, and
+// the Look stepping aside for what it opens and coming back once that is closed.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -14,13 +16,13 @@ const CSP = "default-src 'self' data: blob:; connect-src 'none'; frame-src 'none
 const json = v => JSON.parse(JSON.stringify(v));
 
 // One shell page: `on` = the switch, `stored` = this device's choice, `own` = the Agent Service's owner Looks.
-function shellPage({ on = true, stored = null, search = '', own = [], consent = null, pathname = '/wizard-os-home/' } = {}) {
+function shellPage({ on = true, stored = null, search = '', own = [], consent = null, pathname = '/wizard-os-home/', shell = null } = {}) {
   const document = createDocument({ url: 'https://box.test/wizard-os-home/' });
   if (on) document.documentElement.setAttribute('data-tweaks', 'wizard/looks');
   const store = new Map();
   if (stored) store.set('wos.look.v1', JSON.stringify(stored));
   if (consent) store.set('wos.look.consent.v1', JSON.stringify(consent));
-  const fetches = [], timers = [], listeners = {}, events = [], settings = [];
+  const fetches = [], timers = [], intervals = [], listeners = {}, events = [], settings = [];
   const files = {
     'https://box.test/wizard-os-home/looks/index.json': { looks: ['pasture', 'office'] },
     'https://box.test/wizard-os-home/looks/pasture/look.json': JSON.parse(read('web/looks/pasture/look.json')),
@@ -37,6 +39,8 @@ function shellPage({ on = true, stored = null, search = '', own = [], consent = 
     localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) },
     fetch, URL, URLSearchParams, console, JSON, Date, Math, Promise,
     setTimeout: (f, ms) => { timers.push({ f, ms }); return timers.length; }, clearTimeout: id => { if (timers[id - 1]) timers[id - 1].f = null; },
+    setInterval: (f, ms) => { intervals.push({ f, ms }); return intervals.length; }, clearInterval: id => { if (intervals[id - 1]) intervals[id - 1].f = null; },
+    ...(shell ? { WosSkinHost: { looksShell: shell } } : {}),
     CustomEvent: class { constructor(type, o) { this.type = type; this.detail = o?.detail; } },
     getComputedStyle: () => ({ getPropertyValue: n => ({ '--bg': '#101', '--ink': '#eee', '--violet': '#a7f', '--line': '#333' })[n] || '' }),
     addEventListener: (t, f) => (listeners[t] ||= []).push(f), dispatchEvent: e => { events.push(e); return true; },
@@ -59,7 +63,9 @@ function shellPage({ on = true, stored = null, search = '', own = [], consent = 
   const attach = () => { frame().contentWindow = look; };
   const send = async (op, args, id = op) => { for (const f of listeners.message || []) await f({ source: look, data: { api: 'wizard.look/1', id, op, args } }); return look.got.find(m => m.id === id); };
   const runTimers = ms => { for (const t of timers.splice(0)) if (t.f && t.ms <= ms) t.f(); };
-  return { L, ctx, document, store, fetches, settle, frame, attach, send, runTimers, events, settings, timers };
+  // One beat of every running interval (the Look's watch on what is in front, the cog following the shell's).
+  const beat = (n = 1) => { for (let i = 0; i < n; i++) for (const t of intervals) if (t.f) t.f(); };
+  return { L, ctx, document, store, fetches, settle, frame, attach, send, runTimers, beat, events, settings, timers };
 }
 
 test('a chosen Look mounts one sandboxed frame, allow-scripts only, served with the Look CSP', async () => {
@@ -71,7 +77,10 @@ test('a chosen Look mounts one sandboxed frame, allow-scripts only, served with 
   assert.ok(!/allow-same-origin/.test(f.getAttribute('sandbox')));
   assert.equal(f.getAttribute('src') || f.src, 'https://box.test/wizard-os-home/looks/pasture/index.html');
   assert.equal(p.document.querySelectorAll('iframe').length, 1);
-  assert.ok(p.document.querySelector('.wos-look-door'), 'the way out is over the Look');
+  const cog = p.document.querySelector('.wos-look-cog');
+  assert.ok(cog, 'the shell\'s Settings cog is over the Look');
+  assert.equal(cog.getAttribute('aria-label'), 'Settings');
+  assert.equal(p.document.querySelector('.wos-look-door'), null, 'no corner door');
   assert.equal(f.getAttribute('allow'), "geolocation 'none'; camera 'none'; microphone 'none'");
 });
 
@@ -189,7 +198,7 @@ test('switch on: Settings › Look gets the Looks grid (Classic first); picking 
 });
 
 test("an owner's Look needs one Turn on per device for its exact folder hash, showing its permissions in plain words", async () => {
-  const own = [{ look: 1, id: 'garden', name: 'Garden', author: 'Agent', api: 'wizard.look/1', entry: 'index.html', permissions: ['chats.list', 'chats.read'], hash: 'h1' }];
+  const own = [{ look: 1, id: 'garden', name: 'Garden', author: 'Agent', api: 'wizard.look/1', entry: 'index.html', shells: ['desktop', 'phone'], permissions: ['chats.list', 'chats.read'], hash: 'h1' }];
   const p = shellPage({ stored: { id: 'garden', at: 1, options: {} }, own });
   await p.settle();
   assert.equal(p.frame(), null, 'not before Turn on');
@@ -214,7 +223,94 @@ test('look.json files of the built-in Looks are valid, listed, and ship a previe
     for (const f of ['index.html', 'preview.png', 'RECIPE.md']) assert.ok(fs.existsSync(new URL(`../web/looks/${id}/${f}`, import.meta.url)), `${id}/${f}`);
   }
   assert.equal(ctx.manifest({ look: 1, id: 'x', api: 'wizard.look/1', entry: '../escape.html' }, { base: '' }), null, 'no path out of the folder');
-  assert.equal(ctx.manifest({ look: 1, id: 'classic', api: 'wizard.look/1' }, { base: '' }), null, 'Classic is not a Look');
+  assert.equal(ctx.manifest({ look: 1, id: 'classic', api: 'wizard.look/1', shells: ['desktop', 'phone'] }, { base: '' }), null, 'Classic is not a Look');
+});
+
+test('a Look must run on the phone and the desktop: one shell only (or none named) is no Look', () => {
+  const L = shellPage({ on: false }).L, base = { look: 1, id: 'x', api: 'wizard.look/1' };
+  assert.ok(L.manifest({ ...base, shells: ['desktop', 'phone'] }, { base: '' }));
+  for (const shells of [['phone'], ['desktop'], [], undefined, ['desktop', 'tv']]) assert.equal(L.manifest({ ...base, shells }, { base: '' }), null, JSON.stringify(shells));
+  // Both built-ins carry the rule and a theme.
+  for (const id of ['pasture', 'office']) assert.ok(L.manifest(JSON.parse(read(`web/looks/${id}/look.json`)), { id, base: '' }).theme, `${id} has a theme`);
+});
+
+test("a Look's theme: three colours or none, and the shell wears them only while the Look is on", async () => {
+  const L = shellPage({ on: false }).L, base = { look: 1, id: 'x', api: 'wizard.look/1', shells: ['desktop', 'phone'] };
+  assert.deepEqual(json(L.manifest({ ...base, theme: { bg: '#102030', ink: '#fff', accent: 'rgb(1, 2, 3)' } }, { base: '' }).theme), { bg: '#102030', ink: '#fff', accent: 'rgb(1, 2, 3)' });
+  for (const theme of [{ bg: '#102030', ink: '#fff' }, { bg: 'red;}html{x', ink: '#fff', accent: '#000' }, { bg: 'url(x)', ink: '#fff', accent: '#000' }, 'dark']) assert.equal(L.manifest({ ...base, theme }, { base: '' }).theme, null, JSON.stringify(theme));
+  const p = shellPage({ stored: { id: 'pasture', at: 1, options: {} } });
+  await p.settle();
+  const css = p.document.getElementById('wos-look-theme')?.textContent || '';
+  assert.match(css, /^html\[data-look="pasture"\]\{--bg:#13261a !important;--ink:#eef6e4 !important;/);
+  assert.match(css, /--violet:#7cc35c !important/);
+  p.L.choose('classic'); await p.settle();
+  assert.equal(p.document.getElementById('wos-look-theme'), null, 'Classic wears the skin again');
+});
+
+// A fake shell adapter (WosSkinHost.looksShell): what is in front (route), whether Settings is open, and what the Look
+// asked it to open.
+function fakeShell() {
+  const sh = { calls: [], front: { view: 'desk', thread: null, app: null }, open: false,
+    route: () => ({ ...sh.front }), settingsOpen: () => sh.open, closeSettings() { sh.calls.push('closeSettings'); sh.open = false; },
+    settings(page) { sh.calls.push('settings:' + page); sh.open = true; }, apps: () => [{ id: 'notes', name: 'Notes' }], voice: () => 'idle',
+    openThread(id) { sh.calls.push('thread:' + id); sh.front = { view: 'thread', thread: id, app: null }; },
+    openApp(id) { sh.calls.push('app:' + id); sh.front = { view: 'desk', thread: null, app: id }; return true; },
+    newChat: () => true, draft: () => true, talk() {} };
+  return sh;
+}
+
+test('a sheep tap opens exactly that thread with the Look aside; closing the thread brings the Look back', async () => {
+  const sh = fakeShell();
+  const p = shellPage({ stored: { id: 'pasture', at: 1, options: {} }, shell: sh });
+  await p.settle(); p.attach();
+  assert.equal((await p.send('chats.open', { id: 's1' })).ok, true);
+  assert.deepEqual(sh.calls, ['thread:s1']);
+  const root = p.document.querySelector('.wos-look');
+  assert.equal(root.dataset.away, 'true', 'the Look steps aside for the thread');
+  assert.equal(p.document.querySelector('.wos-look-cog').hidden, true, 'the shell\'s own screen is in front');
+  p.beat(4);
+  assert.equal(root.dataset.away, 'true', 'it stays aside while the thread is open');
+  sh.front = { view: 'list', thread: null, app: null }; // Back / Esc / ×
+  p.beat(2);
+  assert.equal(root.dataset.away, undefined, 'the Look is back');
+  assert.equal(p.document.querySelector('.wos-look-cog').hidden, false);
+  assert.ok(p.frame(), 'still the same Look');
+});
+
+test('an app opened from a Look stays in front until it is closed, then the Look is back', async () => {
+  const sh = fakeShell();
+  const p = shellPage({ stored: { id: 'office', at: 1, options: {} }, shell: sh });
+  await p.settle(); p.attach();
+  assert.equal((await p.send('apps.open', { id: 'notes' })).ok, true);
+  const root = p.document.querySelector('.wos-look');
+  // What is in front is taken once the app has had 700 ms to open: let that time pass, then it stays aside.
+  const realNow = Date.now; p.ctx.Date = { now: () => realNow() + 1000 }; p.beat(4); p.ctx.Date = Date;
+  assert.equal(root.dataset.away, 'true');
+  sh.front = { view: 'desk', thread: null, app: null }; // the app's window closed
+  p.beat(2);
+  assert.equal(root.dataset.away, undefined);
+});
+
+test('the cog opens Settings with the Look aside; closing Settings brings it back; picking a Look closes Settings', async () => {
+  const sh = fakeShell();
+  const p = shellPage({ stored: { id: 'pasture', at: 1, options: {} }, shell: sh });
+  await p.settle();
+  const root = p.document.querySelector('.wos-look'), cog = p.document.querySelector('.wos-look-cog');
+  cog.dispatchEvent({ type: 'click' });
+  assert.deepEqual(sh.calls, ['settings:appearance']);
+  assert.equal(root.dataset.away, 'true');
+  p.beat(3);
+  assert.equal(root.dataset.away, 'true', 'aside while Settings is open');
+  sh.open = false; p.beat(2);
+  assert.equal(root.dataset.away, undefined, 'back once Settings is closed');
+  // Settings › Look: picking Office closes Settings once it is on screen.
+  sh.open = true;
+  const f = p.settings[0];
+  assert.equal(f.act({}, { closest: sel => sel === '[data-look-pick]' ? { dataset: { lookPick: 'office' } } : null }), true);
+  await p.settle(); p.beat(1);
+  assert.equal(p.L.state.active, 'office');
+  assert.ok(sh.calls.includes('closeSettings'), 'Settings closed after the pick');
+  assert.equal(sh.open, false);
 });
 
 test('docs/LOOKS.md (and the served copy) are generated from the op table', () => {

@@ -1,17 +1,16 @@
-/* Looks (core/looks.js, switch wizard/looks; wizard-ux issue 3044): the Look's frame over the whole window, the corner
- * door that is always over it, the one-line notice, and the Looks grid on Settings › Look (the skin cards' own grid). */
+/* Looks (core/looks.js, switch wizard/looks; wizard-ux issues 3044, 3095): the Look's frame over the whole window, the
+ * shell's Settings cog that is always over it (placed by looks.js where Classic has it), the one-line notice, and the
+ * Looks grid on Settings › Look (the skin cards' own grid). */
 .wos-look { position: fixed; inset: 0; z-index: 2147482000; background: var(--bg); }
 .wos-look-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: transparent; }
 .wos-look[data-away] { inset: auto; width: 0; height: 0; }
 .wos-look[data-away] .wos-look-frame { visibility: hidden; pointer-events: none; }
-.wos-look-door { position: fixed; z-index: 2147482001; top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); display: flex; align-items: center; gap: 6px; min-width: 40px; height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: 20px;
-  background: var(--wz-panel); color: var(--ink); font: inherit; font-size: var(--wz-text-sm); cursor: pointer; -webkit-touch-callout: none; user-select: none; -webkit-tap-highlight-color: transparent; }
-.wos-look-mark { width: 18px; height: 18px; flex: none; background: url(../brand/wizard-mark-white.png) center / contain no-repeat; }
-.wos-look-back:empty { display: none; }
-.wos-look-menu { position: fixed; z-index: 2147482002; top: calc(max(10px, env(safe-area-inset-top)) + 46px); left: max(10px, env(safe-area-inset-left)); display: flex; flex-direction: column; min-width: 180px; padding: 6px; border: 1px solid var(--line); border-radius: 14px;
-  background: var(--wz-panel); }
-.wos-look-menu button { padding: 10px 12px; border: 0; border-radius: 10px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
-.wos-look-menu button:hover, .wos-look-menu button:focus-visible { background: var(--wz-surface-raised); }
+.wos-look-cog { position: fixed; z-index: 2147482001; display: flex; align-items: center; justify-content: center; box-sizing: border-box; padding: 0; margin: 0; border: 0;
+  background: color-mix(in srgb, var(--wz-panel) 86%, transparent); color: var(--ink); cursor: pointer; -webkit-touch-callout: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.wos-look-cog[hidden] { display: none; }
+.wos-look-cog * { pointer-events: none; }
+.wos-look-cog-plain svg { width: 60%; height: 60%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.wos-look-cog:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
 .wos-look-notice { position: fixed; z-index: 2147482003; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); max-width: min(92vw, 520px); padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px;
   background: var(--wz-panel); color: var(--ink); font-size: var(--wz-text-sm); }
 .wos-look-notice[hidden] { display: none; }
@@ -21,4 +20,3 @@
 .st-root .lk-classic { position: absolute; inset: 0; background: var(--bg); }
 .st-root .lk-by { display: block; margin-top: -6px; text-align: center; color: var(--ink-3); font-size: var(--wz-text-sm); overflow-wrap: anywhere; }
 .st-root .lk-can { margin: 6px 0 10px; padding-left: 20px; color: var(--ink-2); }
-.st-root .lk-foot { margin-top: 10px; }
