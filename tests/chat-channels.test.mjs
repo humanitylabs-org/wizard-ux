@@ -2046,6 +2046,11 @@ test('issue 3058: the Needs you line names each item and the earlier reply it ca
   // The raising reply is not in the loaded history but the newest one is done: said, with nothing to tap.
   const gone = f.mark('b', s, turns.slice(2));
   assert.match(gone.html, /<span class="ch-needs-from">From an earlier reply<\/span>/);
+  // The raising reply is loaded but above the shown page (Load earlier messages): still found, with its age and tap.
+  vm.runInContext('ch', f.env)('w').binTurns = turns;
+  const paged = f.mark('b', s, turns.slice(2));
+  assert.match(paged.html, new RegExp(`data-ttjump="22" data-ttjump-at="${raised}"`), 'found in the whole loaded history');
+  vm.runInContext('ch', f.env)('w').binTurns = null;
   // Different asks keep their own words on their own rows.
   const two = askRow('b', { attention: { state: 'needs_you', ask: 'Pick the boot logo', items: [{ id: 'logo', title: 'Boot logo', ask: 'Pick the boot logo' }, { id: 'sofa', title: 'Sofa fabric', ask: 'Choose the sofa fabric' }] } });
   const h2 = f.line(two);

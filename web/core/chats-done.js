@@ -142,9 +142,11 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
   function needsMark(wid, sid, s, turns) {
     const c = ch(wid), a = sid && sid !== '__new__' ? needsShown(s) : null;
     const k = a && !s.backgroundResult ? turns.map(tn => !!tn.a && isFinite(tn.a.at)).lastIndexOf(true) : -1;
-    const src = k >= 0 ? needsSource(a, turns) : -1, own = turns[k]?.a?.state;
-    const earlier = k >= 0 && (src >= 0 ? src !== k : !!own && !['needs_you', 'check'].includes(own));
-    const html = k >= 0 ? needsLineHtml(s, earlier ? (src >= 0 ? { id: turns[src].a.id, at: turns[src].a.at } : {}) : null) : '';
+    // The whole loaded history (renderThread's c.binTurns), not only the shown page: the tap loads the page it is on.
+    const pool = Array.isArray(c.binTurns) && turns.every(t => c.binTurns.includes(t)) ? c.binTurns : turns;
+    const src = k >= 0 ? needsSource(a, pool) : -1, raised = src >= 0 ? pool[src] : null, own = turns[k]?.a?.state;
+    const earlier = k >= 0 && (raised ? raised !== turns[k] : !!own && !['needs_you', 'check'].includes(own));
+    const html = k >= 0 ? needsLineHtml(s, earlier ? (raised ? { id: raised.a.id, at: raised.a.at } : {}) : null) : '';
     if (k >= 0) { c.needsFor = sid; c.needsAt = turns[k].a.at; } else if (c.needsFor === sid) { c.needsFor = ''; c.needsAt = NaN; }
     // The one reply card (wizard-ux issue 2064) draws this line's state and Mark done itself (chats-attach.js turnHtml).
     c.needsCard = k >= 0 ? (earlier ? null : { state: a.state, done: LIVE.markHandled && !forNow(s) ? `<button type="button" class="ch-needs-done" data-chmarkdone>${MARK_DONE_SVG}Mark done</button>` : '' }) : null;
