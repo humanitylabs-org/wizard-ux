@@ -260,24 +260,38 @@
     notice(`${look.name} ${why}, so Wizard is showing Classic for now.`);
   }
   /* ---- stepping aside: what the shell opened from the Look, and the way back once it is closed ---- */
+  // Someone is writing in the shell (a new chat's composer has the focus and he did not just close something with Esc,
+  // Back or ×, after which the AI apps desktop rests on an empty composer): never cover that with the Look.
+  let closedAt = 0;
+  if (isDoc) {
+    addEventListener('keydown', e => { if (e.key === 'Escape') closedAt = Date.now(); }, true);
+    addEventListener('pointerdown', e => { if (e.target?.closest?.('[aria-label^="Close"], [aria-label^="Back"], .ch-back')) closedAt = Date.now(); }, true);
+  }
+  const writing = () => { try { const el = document.activeElement; return Date.now() - closedAt > 1500 && !!el && !el.closest('.wos-look') && !!el.matches?.('textarea, input:not([type]), input[type="text"], [contenteditable="true"]'); } catch (_) { return false; } };
+  // A chat is in front: a thread, or a new chat's composer someone is using (an empty one is the AI apps' resting view).
+  const threadUp = r => r.view === 'thread' && !!r.thread && (r.thread !== '__new__' || writing());
+  const appOf = x => x?.app || x?.panelApp || null;
   const shown = sh => {
     const w = cur?.aside; if (!w || !sh) return false;
     let r = {}; try { r = sh.route?.() || {}; } catch (_) {}
     let st = false; try { st = !!sh.settingsOpen?.(); } catch (_) {}
-    if (w.kind === 'settings') return st;
+    // Settings, or where an action in it went (a chat or an app it opened, e.g. Privacy's Ask my Wizard).
+    if (w.kind === 'settings') return st || (threadUp(r) && (r.thread !== w.before?.thread || writing())) || (!!appOf(r) && appOf(r) !== 'settings' && appOf(r) !== appOf(w.before));
     if (st) return true; // Settings opened on top of what the Look opened: still away
-    if (w.kind === 'thread') return !!r.thread && r.thread !== '__new__' && r.view === 'thread';
+    if (w.kind === 'thread' || w.kind === 'compose') return threadUp(r);
     // An app: what was in front once it opened (an app that is a chats window has no app id: then until it closes).
-    if (w.kind === 'app') { const S = w.snap, app = x => x?.app || x?.panelApp || null; return !S || (app(S) ? app(r) === app(S) : r.view !== 'desk'); }
-    if (w.kind === 'compose') return r.view === 'thread';
+    if (w.kind === 'app') { const S = w.snap; return !S || (appOf(S) ? appOf(r) === appOf(S) : r.view !== 'desk'); }
     let v = ''; try { v = String(sh.voice?.() || ''); } catch (_) {}
-    return (!!v && v !== 'idle') || r.view === 'thread' || !!r.app;
+    return (!!v && v !== 'idle') || threadUp(r) || !!appOf(r);
   };
   function away(kind = 'voice', id = '') {
     if (!cur) return;
     cur.away = true; cur.root.dataset.away = 'true'; if (isDoc) document.documentElement.dataset.lookAway = 'true';
+    // Keys go to the shell now (Esc closes what opened), not to the hidden Look frame the tap came from.
+    try { if (document.activeElement === cur.frame) cur.frame.blur(); } catch (_) {}
     clearInterval(cur.aside?.t);
-    const mine = cur, w = { kind, id, seen: false, misses: 0, at: Date.now(), t: 0, snap: null };
+    let before = {}; try { before = shellAdapter()?.route?.() || {}; } catch (_) {}
+    const mine = cur, w = { kind, id, seen: false, misses: 0, at: Date.now(), t: 0, snap: null, before };
     cur.aside = w;
     w.t = setInterval(() => {
       if (cur !== mine || mine.aside !== w) return clearInterval(w.t);

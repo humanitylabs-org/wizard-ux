@@ -118,13 +118,19 @@ const lookCog = page => page.evaluate(() => { const c = document.querySelector('
 const front = page => page.evaluate(() => { const sh = window.WosSkinHost.looksShell, el = document.querySelector('.wos-look'); return { look: el?.dataset.look || '', away: el?.dataset.away === 'true', settings: sh.settingsOpen(), route: sh.route() }; });
 // Close what is in front the way a person does: phone Back, desktop Esc (each press is one step back).
 async function closeFront(page) {
+  const back = t => page.waitForFunction(() => document.querySelector('.wos-look') && document.querySelector('.wos-look').dataset.away !== 'true', null, { timeout: t }).then(() => true, () => false);
   for (let i = 0; i < 4; i++) {
-    if (!(await page.evaluate(() => document.querySelector('.wos-look')?.dataset.away === 'true'))) return true;
-    // Desktop: Esc, and when Esc has nothing left to step back, the window's × (closeCurrent).
-    await page.evaluate(late => window.__wos ? window.__wos.onBack() : (late ? window.__wux.closeCurrent() : window.__wux.escStep() || window.__wux.closeCurrent()), i >= 2);
-    await nap(800);
+    if (await back(50)) return true;
+    // Phone: Back. Desktop: the Esc key, then the window's × when Esc has nothing left to step back.
+    if (await page.evaluate(() => !!window.__wos)) await page.evaluate(() => window.__wos.onBack());
+    else if (i < 2) await page.keyboard.press('Escape');
+    else {
+      const x = page.locator('button[aria-label^="Close"]:visible').first();
+      if (await x.count()) await x.click(); else await page.evaluate(() => window.__wux.closeCurrent());
+    }
+    if (await back(2000)) return true;
   }
-  return page.waitForFunction(() => document.querySelector('.wos-look') && document.querySelector('.wos-look').dataset.away !== 'true', null, { timeout: 2000 }).then(() => true, () => false);
+  return back(2000);
 }
 
 (async () => {

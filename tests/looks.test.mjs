@@ -277,6 +277,29 @@ test('a sheep tap opens exactly that thread with the Look aside; closing the thr
   assert.ok(p.frame(), 'still the same Look');
 });
 
+test('a new chat someone is writing in keeps the Look aside: from a thread (Alt+N) and from Settings (Ask my Wizard)', async () => {
+  const sh = fakeShell();
+  const p = shellPage({ stored: { id: 'pasture', at: 1, options: {} }, shell: sh });
+  await p.settle(); p.attach();
+  const root = p.document.querySelector('.wos-look');
+  const composer = p.document.createElement('textarea'); p.document.body.append(composer);
+  const focus = el => Object.defineProperty(p.document, 'activeElement', { value: el, configurable: true });
+  await p.send('chats.open', { id: 's1' }); p.beat(2);
+  sh.front = { view: 'thread', thread: '__new__', app: null }; focus(composer); // New chat, typing
+  p.beat(4);
+  assert.equal(root.dataset.away, 'true', 'the composer stays in front');
+  focus(null); p.beat(2);
+  assert.equal(root.dataset.away, undefined, 'an empty composer nobody uses is the resting view: the Look is back');
+  // The cog's Settings, then an action in it that closes Settings and opens a draft.
+  p.document.querySelector('.wos-look-cog').dispatchEvent({ type: 'click' });
+  p.beat(2);
+  sh.open = false; sh.front = { view: 'thread', thread: '__new__', app: null }; focus(composer);
+  p.beat(4);
+  assert.equal(root.dataset.away, 'true', 'the draft Settings opened stays in front');
+  focus(null); sh.front = { view: 'list', thread: null, app: null }; p.beat(2);
+  assert.equal(root.dataset.away, undefined);
+});
+
 test('an app opened from a Look stays in front until it is closed, then the Look is back', async () => {
   const sh = fakeShell();
   const p = shellPage({ stored: { id: 'office', at: 1, options: {} }, shell: sh });
