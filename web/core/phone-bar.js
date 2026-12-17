@@ -41,6 +41,11 @@
    * Messages with the phone's own shapes from here, one source (humanitylabs-org/wizard-ux#2936, on for everyone;
    * layouts/ai-apps/desktop-tabs.js). '' for no such shape. */
   const navMask = n => !SHAPES[n] ? '' : `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${shapeOf(n)}</svg>`)}")`;
+  /* The first-party Messages app (wizard-messenger; an app with no repo known yet counts as it) wears the bar's Messages
+   * shape wherever the desktop's AI apps view draws its icon: the Apps column, the open app's top bar and a window's
+   * own bar (wizard-ux issues 2936 and 2962), so none can disagree. Another app called Messenger keeps its own icon. */
+  const ownMessages = a => !!a && a.id === 'messenger' && (!a.repo || a.repo === 'humanitylabs-org/wizard-messenger');
+  const appMask = a => ownMessages(a) ? navMask('slot') : '';
   const filled = n => `<span class="dsg pbf-ic" data-pbf="${n}" data-pbf-nav=""><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor" stroke="none">${TILE[n] || shapeOf(n)}</g></svg></span>`;
 
   /* ---- the Messenger slot ---- */
@@ -417,5 +422,5 @@
       },
     };
   }
-  window.WizCore.phoneBar = Object.freeze({ SLOT_KEY, pinned, defaultSlot, slotId, slotApp, sigil, appIcon, orbIcon, orbOf, orbShape, navMask, tiles, html, put, desktop, point, thumb, order, doubleTap, tapWait, DBL_MS });
+  window.WizCore.phoneBar = Object.freeze({ SLOT_KEY, pinned, defaultSlot, slotId, slotApp, sigil, appIcon, orbIcon, orbOf, orbShape, navMask, ownMessages, appMask, tiles, html, put, desktop, point, thumb, order, doubleTap, tapWait, DBL_MS });
 })();

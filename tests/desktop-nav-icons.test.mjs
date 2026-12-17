@@ -92,3 +92,40 @@ test('an owner\'s own name stays, and another repo\'s Messenger is neither renam
     assert.equal(sg(fb.glyph(fb.row('messenger'))), '');
   } finally { fb.done(); }
 });
+
+// wizard-ux issue 2962 ("the header in the messenger has a different icon"): the open app's top bar (.aad-ptop) draws
+// the very icon its Apps column row draws, so Messages' bar shows the two bubbles, not the old house mark; any other
+// app's bar keeps its own icon (no shape).
+test('the open app\'s top bar wears the same icon as its Apps column row', async () => {
+  for (const [repo, want] of [['humanitylabs-org/wizard-messenger', PB.navMask('slot')], ['someone/facebook-messenger', '']]) {
+    const c = await column({ repo, open: true });
+    try {
+      const { w } = c;
+      const appDesk = new El('div'); appDesk.className = 'wsp'; w.html.querySelector('#stage').append(appDesk);
+      const win = new El('div'); win.className = 'win'; win.dataset.win = 'messenger-0'; appDesk.append(win);
+      w.st.route = { home: false, thread: null, view: 'desk', desk: 9 }; w.emit('route', w.st.route); w.run();
+      const bar = w.html.querySelector('.aad-ptop .aad-pti .aad-tile .sgi');
+      assert.ok(bar, 'the open app\'s bar has an icon');
+      assert.equal(sg(bar), want, repo + ': the bar draws the row\'s shape');
+      assert.equal(sg(bar), sg(c.glyph(c.row('messenger'))), repo + ': bar and row agree');
+      assert.equal(bar.className, c.glyph(c.row('messenger')).className);
+    } finally { c.done(); }
+  }
+  const mail = await column();
+  try {
+    const t = mail.w.html.querySelector('.aad-vt .aad-vtab[data-app="mail"] .aad-tile .sgi');
+    assert.equal(sg(t), '', 'Mail keeps its own icon');
+  } finally { mail.done(); }
+});
+
+// wizard-ux issue 2962, one rule: core/phone-bar.js appMask says which app wears a bar shape on the desktop (the Apps
+// column, the open app's top bar, and the stock window bar a desk shows with two windows, desktop/desktop.js winIco).
+test('one rule for the Messages shape: the first-party Messages app only', () => {
+  const slot = PB.navMask('slot');
+  assert.ok(slot.startsWith('url('), 'the bar has a Messages shape');
+  assert.equal(PB.appMask({ id: 'messenger', repo: 'humanitylabs-org/wizard-messenger' }), slot);
+  assert.equal(PB.appMask({ id: 'messenger' }), slot, 'no repo known yet: still the first-party app');
+  assert.equal(PB.appMask({ id: 'messenger', repo: 'someone/facebook-messenger' }), '', 'another app called Messenger keeps its icon');
+  assert.equal(PB.appMask({ id: 'mail' }), '', 'every other app keeps its icon');
+  assert.equal(PB.appMask(null), '');
+});
