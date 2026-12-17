@@ -33,11 +33,15 @@
     apps: `<rect x="2" y="2.35" width="8.6" height="8.6" rx="2.4"/><rect x="2" y="13.75" width="8.6" height="8.6" rx="2.4"/><rect x="13.4" y="13.75" width="8.6" height="8.6" rx="2.4"/><path transform="translate(12.157 -.112) scale(.4619)" d="${HAT}"/>`,
   };
   const shapeOf = n => SHAPES[n];
+  /* The bar tiles' own Home hat (wizard-ux issue 3067, Robert's final approved crop): the same hat, its painted base 2 CSS
+   * px lower than SHAPES.home's and grown up from that base to 1 px taller (about 23 px, was 22), still centred across
+   * (the hat's middle is x 12). Only the bar tile; the orb's Home mark and every mask keep SHAPES.home. */
+  const TILE = { home: `<path transform="translate(-.4181 -1.0942) scale(1.034841)" d="${HAT}"/>` };
   /* A bar shape as a CSS mask (url(data:…)), for a `.sgi` glyph's --sg: the desktop's Apps column draws AI Chats and
    * Messages with the phone's own shapes from here, one source (humanitylabs-org/wizard-ux#2936, on for everyone;
    * layouts/ai-apps/desktop-tabs.js). '' for no such shape. */
   const navMask = n => !SHAPES[n] ? '' : `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${shapeOf(n)}</svg>`)}")`;
-  const filled = n => `<span class="dsg pbf-ic" data-pbf="${n}" data-pbf-nav=""><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor" stroke="none">${shapeOf(n)}</g></svg></span>`;
+  const filled = n => `<span class="dsg pbf-ic" data-pbf="${n}" data-pbf-nav=""><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor" stroke="none">${TILE[n] || shapeOf(n)}</g></svg></span>`;
 
   /* ---- the Messenger slot ---- */
   function pinned(APP) { try { const v = localStorage.getItem(SLOT_KEY) || ''; return APP[v] && APP[v].url ? APP[v].id : ''; } catch (_) { return ''; } }

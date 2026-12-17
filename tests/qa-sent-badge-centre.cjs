@@ -4,7 +4,8 @@
 // 1, 4, 8, 12 and 99+ at every Text size it measures, at 4x, the digits' ink against the badge's own disc: the ink's
 // mid-point sits within TOL px (0.5) of the disc's vertically and TOL + 0.25 across ("1" only vertically: its tabular glyph is
 // lopsided), the badge is 16 px high at Default and grows with Text size, it is centred on the Sent pill, and the word Sent
-// stays on the same line as Inbox (the badge never pushes it down).
+// stays on the same line as Inbox (the badge never pushes it down). wizard-ux issue 3067: the whole disc sits 1 px above
+// the pill's middle (Robert's final approved crop), painted only: the Sent pill keeps Inbox's top and height.
 // Env: QA_PLAYWRIGHT (playwright, via tools/qa-playwright.cjs), BROWSER (chromium|webkit; QA_WEBKIT: its pw_run.sh), QA_WEB (web/ folder, default ./web),
 // MODE=phone|desk, SKIN, W, H, DSF (device pixel ratio, 4), TOL, OUT (a crop of the bar with "4" per skin).
 const path = require('node:path'), fs = require('node:fs');
@@ -101,7 +102,8 @@ const fail = [], ok = (c, m, d) => { if (!c) fail.push(m); console.log((c ? 'ok 
         const r = b.getBoundingClientRect(), cs = getComputedStyle(b), p = b.closest('.ch-ppill').getBoundingClientRect();
         // the words' own line: the bottom of "Sent" next to the badge against "Inbox" (no badge) in the same bar
         const word = k => { const n = b.closest('.ch-pbar').querySelector(`[data-chpill="${k}"]`).firstChild, g = document.createRange(); g.selectNodeContents(n); return g.getBoundingClientRect(); };
-        return { x: r.left, y: r.top, w: r.width, h: r.height, off: (r.top + r.bottom) / 2 - (p.top + p.bottom) / 2, sentDrop: word('sent').bottom - word('inbox').bottom,
+        const ip = b.closest('.ch-pbar').querySelector('[data-chpill="inbox"]').closest('.ch-ppill').getBoundingClientRect();
+        return { x: r.left, y: r.top, w: r.width, h: r.height, off: (r.top + r.bottom) / 2 - (p.top + p.bottom) / 2, sentDrop: word('sent').bottom - word('inbox').bottom, pill: [p.top - ip.top, p.height - ip.height],
           font: cs.fontFamily.slice(0, 40), size: cs.fontSize, disp: cs.display };
       }, [text, scale]);
       await nap(200);
@@ -127,9 +129,9 @@ const fail = [], ok = (c, m, d) => { if (!c) fail.push(m); console.log((c ? 'ok 
       }, [a, z, e].map(x => x.toString('base64')));
       const k = box.W / clip.width;
       const dy = (box.ink.y - box.disc.y) / k, dx = (box.ink.x - box.disc.x) / k, ink = { h: box.ink.h };
-      return { text, scale: scale || 'default', off: +info.off.toFixed(2), sentDrop: +info.sentDrop.toFixed(2), w: +info.w.toFixed(2), h: +info.h.toFixed(2), dx: +dx.toFixed(2), dy: +dy.toFixed(2), inkH: +(ink.h / k).toFixed(2), font: info.font, size: info.size, disp: info.disp };
+      return { text, scale: scale || 'default', off: +info.off.toFixed(2), pill: info.pill.map(v => +v.toFixed(2)), sentDrop: +info.sentDrop.toFixed(2), w: +info.w.toFixed(2), h: +info.h.toFixed(2), dx: +dx.toFixed(2), dy: +dy.toFixed(2), inkH: +(ink.h / k).toFixed(2), font: info.font, size: info.size, disp: info.disp };
     };
-    const TOL = +(process.env.TOL || 0.5);
+    const TOL = +(process.env.TOL || 0.5), LIFT = +(process.env.LIFT ?? 1);
     const EM = { small: .9, '': 1, large: 1.15, larger: 1.3 };
     for (const scale of ['', 'small', 'large', 'larger']) for (const text of ['1', '4', '8', '12', '99+']) {
       let m = await measure(text, scale);
@@ -138,9 +140,11 @@ const fail = [], ok = (c, m, d) => { if (!c) fail.push(m); console.log((c ? 'ok 
       ok(Math.abs(m.dy) <= TOL, `"${text}" at ${scale || 'default'} text: vertically centred in the badge (within ${TOL} px)`, m);
       ok(text === '1' || Math.abs(m.dx) <= TOL + .25, `"${text}" at ${scale || 'default'} text: horizontally centred (within ${TOL + .25} px: a glyph's own side bearings)`, m);
       ok(Math.abs(m.h - 16 * EM[scale]) <= 0.5 && m.w >= m.h - 0.5, `"${text}" at ${scale || 'default'} text: badge 16 px high at Default, scaled with Text size`, m);
-      // Default: on the pill's middle. Other Text sizes grow the words (phone) and the disc around the word's middle, so
-      // allow 1.5 px (main: up to 1 px off at Larger, with digits overflowing the 16 px disc).
-      ok(Math.abs(m.off) <= (scale ? 1.5 : 1), `"${text}" at ${scale || 'default'} text: badge centred on the Sent pill`, m);
+      // Default: 1 px above the pill's middle (issue 3067; main before it: -0.06 px). Other Text sizes grow the words
+      // (phone) and the disc around the word's middle, so allow 1.5 px (up to 1 px more at Larger, digits overflowing 16 px).
+      // The desktop list sat 0.39 px low before it, hence half a pixel at Default.
+      ok(Math.abs(m.off + LIFT) <= (scale ? 1.5 : .5), `"${text}" at ${scale || 'default'} text: badge ${LIFT} px above the Sent pill's middle`, m);
+      ok(Math.abs(m.pill[0]) <= .25 && Math.abs(m.pill[1]) <= .25, `"${text}" at ${scale || 'default'} text: the Sent tab keeps Inbox's top and height (layout and hit area unmoved)`, m);
       ok(Math.abs(m.sentDrop) <= .25, `"${text}" at ${scale || 'default'} text: the word Sent stays on Inbox's line (the badge does not push it down)`, m);
     }
     if (OUT) { await page.evaluate(() => { delete document.documentElement.dataset.textSize; const b = [...document.querySelectorAll('.ch-pbar [data-pbadge="sent"]')].find(n => n.getClientRects().length); b.textContent = '4'; });

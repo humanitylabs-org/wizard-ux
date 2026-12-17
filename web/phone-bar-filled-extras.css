@@ -22,9 +22,10 @@ html:root:not([data-shell="desktop"]):not([data-layout="two-orb"]) .device:not(.
 /* 3. inside the orb, the bar's own Home hat, AI Chats robot and Messages bubbles (core/phone-bar.js orbShape, the only
  *    orb marks carrying data-pbf besides Apps) fill their 24-unit box edge to edge, while app sigils leave padding, so
  *    they read a size bigger than Morning Report, Tasks or Calendar beside them (wizard-ux issue 3000). Each is drawn
- *    smaller about its centre, by its painted ink: the same paths, nothing else in the orb or the bar changes. */
+ *    smaller about its centre, by its painted ink: the same paths, nothing else in the orb or the bar changes. The
+ *    robot also sits 1 CSS px higher, where Robert's final approved crop has it (wizard-ux issue 3067). */
 html:root:not([data-shell="desktop"]):not([data-layout="two-orb"]) .device:not(.orb-corner) .dock .orb-app .dsg[data-pbf="home"] > svg { scale: .93; }
-html:root:not([data-shell="desktop"]):not([data-layout="two-orb"]) .device:not(.orb-corner) .dock .orb-app .dsg[data-pbf="chats"] > svg { scale: .85; }
+html:root:not([data-shell="desktop"]):not([data-layout="two-orb"]) .device:not(.orb-corner) .dock .orb-app .dsg[data-pbf="chats"] > svg { scale: .85; translate: 0 -1px; }
 html:root:not([data-shell="desktop"]):not([data-layout="two-orb"]) .device:not(.orb-corner) .dock .orb-app .dsg[data-pbf="slot"] > svg { scale: .89; }
 html:root:not([data-shell="desktop"]):not([data-layout="two-orb"]) .device:not(.orb-corner) .dock .orb-app:empty::after {
   content: ""; width: 38%; aspect-ratio: 1; background: white; filter: drop-shadow(0 0 3px color(srgb .0784 .0392 .1569 / .55)) drop-shadow(0 1px 1.5px color(srgb 0 0 0 / .45));
