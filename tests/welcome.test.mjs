@@ -141,6 +141,19 @@ test('Welcome: a provider that is installed opens its own page straight into sig
   assert.ok(d.card.cls.has('wide'));
 });
 
+test('Welcome: a provider left on a port of its own says why instead of framing a page the shell refuses (wizard-app-manager#1683)', async () => {
+  const d = device(fakeBox(), { apps: { 'wizard-claude': { url: 'https://box.test:8800/' }, 'wizard-chatgpt': { url: '/wizard-chatgpt/' } } });
+  await d.boot();
+  d.press('provider', { app: 'wizard-claude' });
+  assert.equal(title(d), 'Sign in to Claude');
+  assert.equal(d.nodes.iframe, null);
+  assert.match(d.html(), /Claude\u2019s page can\u2019t open here: .*\(box\.test:8800\).*wam doctor/);
+  assert.doesNotMatch(d.html(), /continues by itself/);
+  d.press('back');
+  d.press('provider', { app: 'wizard-chatgpt' });
+  assert.equal(d.nodes.iframe.attrs.src, 'https://box.test/wizard-chatgpt/?connect=1');   // its own Wizard path still frames
+});
+
 test('Welcome: a provider that is not installed installs through the Store install path, then signs in', async () => {
   const apps = { 'wizard-claude': { url: '/wizard-claude/' } }, box = fakeBox(), base = box.fetch;
   box.fetch = async (u, i = {}) => {
