@@ -5,5 +5,10 @@
 	<!-- Push notifications. Xcode/fastlane switch this to "production" for TestFlight and App Store builds. -->
 	<key>aps-environment</key>
 	<string>development</string>
+	<!-- Sealed push previews (wizard-ux issue 3063): the pairing keys, shared with NotificationService. -->
+	<key>keychain-access-groups</key>
+	<array>
+		<string>$(AppIdentifierPrefix)ai.wizards.os.push</string>
+	</array>
 </dict>
 </plist>

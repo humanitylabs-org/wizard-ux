@@ -30,3 +30,7 @@ description = "Historical notification routing localStorage key, not an API cred
 condition = "AND"
 paths = ['''^web/core/notif-bell\.js$''']
 regexes = ['''^wos\.notify\.route\.v1$''']
+
+[[allowlists]]
+description = "Sealed push preview fixture (wizard-ux#3063): throwaway keys made for this test payload, used by no Wizard"
+paths = ['''^ios/tests/push/box-payload\.json$''']

@@ -22,7 +22,38 @@
 		A1D0C0DE0000000000001664 /* WizardAudioPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE0000000000001663 /* WizardAudioPolicy.swift */; };
 		A1D0C0DE0000000000001666 /* WizardAudioPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE0000000000001665 /* WizardAudioPlayer.swift */; };
 		A1D0C0DE0000000000000004 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE0000000000000003 /* PrivacyInfo.xcprivacy */; };
+		A1D0C0DE0000000000003002 /* WizardPushSeal.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE0000000000003001 /* WizardPushSeal.swift */; };
+		A1D0C0DE0000000000003004 /* WizardPushCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE0000000000003003 /* WizardPushCrypto.swift */; };
+		A1D0C0DE0000000000003006 /* WizardPushPairing.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE0000000000003005 /* WizardPushPairing.swift */; };
+		A1D0C0DE0000000000003012 /* NotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE0000000000003011 /* NotificationService.swift */; };
+		A1D0C0DE0000000000003013 /* WizardPushSeal.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE0000000000003001 /* WizardPushSeal.swift */; };
+		A1D0C0DE0000000000003014 /* WizardPushCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE0000000000003003 /* WizardPushCrypto.swift */; };
+		A1D0C0DE0000000000003021 /* NotificationService.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A1D0C0DE0000000000003020 /* NotificationService.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		A1D0C0DE0000000000003031 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A1D0C0DE0000000000003040;
+			remoteInfo = NotificationService;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		A1D0C0DE0000000000003022 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				A1D0C0DE0000000000003021 /* NotificationService.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
@@ -43,6 +74,13 @@
 		A1D0C0DE0000000000001665 /* WizardAudioPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WizardAudioPlayer.swift; sourceTree = "<group>"; };
 		A1D0C0DE0000000000000003 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		A1D0C0DE0000000000000005 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
+		A1D0C0DE0000000000003001 /* WizardPushSeal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WizardPushSeal.swift; sourceTree = "<group>"; };
+		A1D0C0DE0000000000003003 /* WizardPushCrypto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WizardPushCrypto.swift; sourceTree = "<group>"; };
+		A1D0C0DE0000000000003005 /* WizardPushPairing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WizardPushPairing.swift; sourceTree = "<group>"; };
+		A1D0C0DE0000000000003011 /* NotificationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationService.swift; sourceTree = "<group>"; };
+		A1D0C0DE0000000000003015 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A1D0C0DE0000000000003016 /* NotificationService.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = NotificationService.entitlements; sourceTree = "<group>"; };
+		A1D0C0DE0000000000003020 /* NotificationService.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = NotificationService.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -54,6 +92,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A1D0C0DE0000000000003042 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -62,6 +107,7 @@
 			children = (
 				958DCC722DB07C7200EA8C5F /* debug.xcconfig */,
 				504EC3061FED79650016851F /* App */,
+				A1D0C0DE0000000000003010 /* NotificationService */,
 				504EC3051FED79650016851F /* Products */,
 			);
 			sourceTree = "<group>";
@@ -70,6 +116,7 @@
 			isa = PBXGroup;
 			children = (
 				504EC3041FED79650016851F /* App.app */,
+				A1D0C0DE0000000000003020 /* NotificationService.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -85,6 +132,9 @@
 				A1D0C0DE0000000000000013 /* QRScannerViewController.swift */,
 				A1D0C0DE0000000000001663 /* WizardAudioPolicy.swift */,
 				A1D0C0DE0000000000001665 /* WizardAudioPlayer.swift */,
+				A1D0C0DE0000000000003001 /* WizardPushSeal.swift */,
+				A1D0C0DE0000000000003003 /* WizardPushCrypto.swift */,
+				A1D0C0DE0000000000003005 /* WizardPushPairing.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
@@ -97,6 +147,16 @@
 			path = App;
 			sourceTree = "<group>";
 		};
+		A1D0C0DE0000000000003010 /* NotificationService */ = {
+			isa = PBXGroup;
+			children = (
+				A1D0C0DE0000000000003011 /* NotificationService.swift */,
+				A1D0C0DE0000000000003015 /* Info.plist */,
+				A1D0C0DE0000000000003016 /* NotificationService.entitlements */,
+			);
+			path = NotificationService;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -107,10 +167,12 @@
 				504EC3001FED79650016851F /* Sources */,
 				504EC3011FED79650016851F /* Frameworks */,
 				504EC3021FED79650016851F /* Resources */,
+				A1D0C0DE0000000000003022 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				A1D0C0DE0000000000003032 /* PBXTargetDependency */,
 			);
 			name = App;
 			packageProductDependencies = (
@@ -119,6 +181,23 @@
 			productName = App;
 			productReference = 504EC3041FED79650016851F /* App.app */;
 			productType = "com.apple.product-type.application";
+		};
+		A1D0C0DE0000000000003040 /* NotificationService */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A1D0C0DE0000000000003050 /* Build configuration list for PBXNativeTarget "NotificationService" */;
+			buildPhases = (
+				A1D0C0DE0000000000003041 /* Sources */,
+				A1D0C0DE0000000000003042 /* Frameworks */,
+				A1D0C0DE0000000000003043 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = NotificationService;
+			productName = NotificationService;
+			productReference = A1D0C0DE0000000000003020 /* NotificationService.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -132,6 +211,10 @@
 					504EC3031FED79650016851F = {
 						CreatedOnToolsVersion = 9.2;
 						LastSwiftMigration = 1100;
+						ProvisioningStyle = Automatic;
+					};
+					A1D0C0DE0000000000003040 = {
+						CreatedOnToolsVersion = 16.0;
 						ProvisioningStyle = Automatic;
 					};
 				};
@@ -153,6 +236,7 @@
 			projectRoot = "";
 			targets = (
 				504EC3031FED79650016851F /* App */,
+				A1D0C0DE0000000000003040 /* NotificationService */,
 			);
 		};
 /* End PBXProject section */
@@ -172,6 +256,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A1D0C0DE0000000000003043 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -186,10 +277,31 @@
 				A1D0C0DE0000000000000014 /* QRScannerViewController.swift in Sources */,
 				A1D0C0DE0000000000001664 /* WizardAudioPolicy.swift in Sources */,
 				A1D0C0DE0000000000001666 /* WizardAudioPlayer.swift in Sources */,
+				A1D0C0DE0000000000003002 /* WizardPushSeal.swift in Sources */,
+				A1D0C0DE0000000000003004 /* WizardPushCrypto.swift in Sources */,
+				A1D0C0DE0000000000003006 /* WizardPushPairing.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1D0C0DE0000000000003041 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A1D0C0DE0000000000003012 /* NotificationService.swift in Sources */,
+				A1D0C0DE0000000000003013 /* WizardPushSeal.swift in Sources */,
+				A1D0C0DE0000000000003014 /* WizardPushCrypto.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A1D0C0DE0000000000003032 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A1D0C0DE0000000000003040 /* NotificationService */;
+			targetProxy = A1D0C0DE0000000000003031 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
 		504EC30B1FED79650016851F /* Main.storyboard */ = {
@@ -368,6 +480,54 @@
 			};
 			name = Release;
 		};
+		A1D0C0DE0000000000003051 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = NotificationService/NotificationService.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = NotificationService/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = ai.wizards.os.NotificationService;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		A1D0C0DE0000000000003052 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = NotificationService/NotificationService.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = NotificationService/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = ai.wizards.os.NotificationService;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -385,6 +545,15 @@
 			buildConfigurations = (
 				504EC3171FED79650016851F /* Debug */,
 				504EC3181FED79650016851F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A1D0C0DE0000000000003050 /* Build configuration list for PBXNativeTarget "NotificationService" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A1D0C0DE0000000000003051 /* Debug */,
+				A1D0C0DE0000000000003052 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

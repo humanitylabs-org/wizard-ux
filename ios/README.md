@@ -100,8 +100,13 @@ Secrets in the `ios-release` environment: `IOS_DIST_P12` (base64 .p12 of "Apple 
 ## Not done yet
 
 - Push notifications: the plugin and the `aps-environment` entitlement are in, but nothing sends pushes yet. Needs an
-  APNs key and a device-token endpoint plus sender in the Agent Service. A free (personal) Apple team can't sign the
-  push entitlement; remove `CODE_SIGN_ENTITLEMENTS` to test on such a team.
+  APNs key and a device-token endpoint plus sender on the box. A free (personal) Apple team can't sign the
+  push entitlement; remove `CODE_SIGN_ENTITLEMENTS` to test on such a team. The previews are sealed already (wizard-ux
+  issue 3063): the app pairs with the box's Notifications app once per Wizard (`WizardPushPairing`, keys in the
+  Keychain group `ai.wizards.os.push`), every outside push is built on the box by `outside_push_payload` (generic
+  "New message" + an AES-256-GCM blob, humanitylabs-org/notifications PHONE.md), and the Notification Service Extension
+  (`NotificationService/`, App ID `ai.wizards.os.NotificationService`, registered by `fastlane beta` on first use)
+  opens it before it shows (`WizardPushSeal`, `WizardPushCrypto`). Checks: `bash ios/tests/push/run.sh`.
 - Receiving shares from other apps (iOS Share Extension), home-screen Quick Actions.
 - Wizard UX doesn't use the plugins yet (e.g. `Share` instead of `navigator.share`, haptics); that's a `web/` change.
 - Sign-in redirects through other sites would open in Safari; add those hosts to `allowedNavigationHostnames` if a

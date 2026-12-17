@@ -14,6 +14,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window?.backgroundColor = UIColor(red: 0x05 / 255, green: 0x03 / 255, blue: 0x0c / 255, alpha: 1)
         window?.rootViewController = WizardViewController()
         window?.makeKeyAndVisible()
+        WizardPushPairing.ensure()   // keys for sealed push previews, once per Wizard (issue 3063)
 
         SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)
     }
