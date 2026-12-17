@@ -2020,6 +2020,38 @@ test('issue 1331: the Needs you line shows on an open ask, and brings Mark done 
   assert.match(f.line({ ...s, attention: { state: 'needs_you', ask: '<b>x</b>' } }), /&lt;b>x&lt;\/b>/, 'the ask is text');
 });
 
+// wizard-ux issue 3058 (James, 17 Dec 2026: "no idea what this is talking about"): the line names what the ask is about
+// (each open item's own title, also when two items share one ask) and, when an earlier reply raised it, says so with a
+// tap to that reply; the newest reply's own card then keeps its own state.
+test('issue 3058: the Needs you line names each item and the earlier reply it came from', () => {
+  const ASK = 'Accept the GitHub invite to open the repo';
+  const items = [{ id: 'korean-repo-access', title: 'Accept Korean Tutor repo invite', ask: ASK }, { id: 'astra-repo-access', title: 'Accept Thai (Astra) repo invite', ask: ASK }];
+  const s = askRow('b', { attention: { state: 'needs_you', ask: ASK, items } }), f = needsFixture({ sessions: { b: s } });
+  const raised = NOW - 10 * H, newest = NOW - 600e3;
+  const turns = [{ u: { text: 'set up the repos', at: raised - 60e3 }, a: null }, { u: null, a: { id: 22, text: 'invited you', ask: ASK, state: 'needs_you', at: raised } },
+    { u: { text: 'fix thai search', at: newest - 60e3 }, a: null }, { u: null, a: { id: 24, text: 'Nothing needed from you', state: 'done', at: newest } }];
+  const m = f.mark('b', s, turns);
+  assert.equal(m.k, 3, 'still on the newest reply, where Mark done is wanted');
+  const titles = [...m.html.matchAll(/class="ch-needs-ti">([^<]*)</g)].map(x => x[1]);
+  assert.deepEqual(titles, ['Accept Korean Tutor repo invite', 'Accept Thai (Astra) repo invite'], 'each open item with its own title');
+  assert.equal(m.html.match(/class="ch-needs-ask"/g).length, 1, 'the shared ask once');
+  assert.match(m.html, new RegExp(`class="ch-needs-from" data-ttjump="22" data-ttjump-at="${raised}"[^>]*>From an earlier reply`), 'a tap goes to the reply that raised it');
+  assert.equal(m.html.match(/data-chmarkdone/g).length, 1, 'one Mark done');
+  assert.equal(vm.runInContext('ch', f.env)('w').needsCard, null, 'the newest reply\'s card keeps its own state (Done)');
+  // The newest reply raised it itself: title and ask, nothing about an earlier reply, the card draws it as before.
+  const own = [{ u: null, a: { id: 22, text: 'invited you', ask: ASK, state: 'needs_you', at: raised } }];
+  const m2 = f.mark('b', s, own);
+  assert.doesNotMatch(m2.html, /ch-needs-from/); assert.match(m2.html, /Accept Korean Tutor repo invite/);
+  assert.equal(vm.runInContext('ch', f.env)('w').needsCard.state, 'needs_you');
+  // The raising reply is not in the loaded history but the newest one is done: said, with nothing to tap.
+  const gone = f.mark('b', s, turns.slice(2));
+  assert.match(gone.html, /<span class="ch-needs-from">From an earlier reply<\/span>/);
+  // Different asks keep their own words on their own rows.
+  const two = askRow('b', { attention: { state: 'needs_you', ask: 'Pick the boot logo', items: [{ id: 'logo', title: 'Boot logo', ask: 'Pick the boot logo' }, { id: 'sofa', title: 'Sofa fabric', ask: 'Choose the sofa fabric' }] } });
+  const h2 = f.line(two);
+  assert.match(h2, /<span class="ch-needs-also"><span class="ch-needs-what"><span class="ch-needs-ti">Sofa fabric<\/span><span class="ch-needs-oask">Choose the sofa fabric<\/span>/);
+});
+
 test('issue 1331: the line sits on the agent\'s newest reply; Mark done there clears it in the thread, feed, Activity and channel line (main and routed)', async () => {
   for (const [kind, agent, cid, sid] of KINDS_1331) {
     const s = askRow(sid, agent ? { owner: agent } : {}), rows = [s, row('a', 3, { messageCount: 2 })];

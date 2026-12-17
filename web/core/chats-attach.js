@@ -305,7 +305,7 @@ window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draf
       // Summary or full reply (telegram issue 80, on for everyone): opened, the card hides and the full reply ends in Show less.
       const card = lead ? replyCardHtml(c, tn.a, lead, rk, open, needs, quick) : '';
       const cardEnd = card ? replyCardEndHtml(c, tn.a, rk, needs) : '';
-      if (card && needs) { needs = ''; c.cardDone = !!c.needsCard?.done; } // the card is this reply's Needs you line
+      if (card && needs && c.needsCard) { needs = ''; c.cardDone = !!c.needsCard.done; } // the card is this reply's Needs you line (not an earlier reply's: issue 3058)
       // With the card, the full reply and everything under it (tweak, media, action, picks) fold in one .rdet, closed after picks.
       const shown = card ? `${card}<div class="rdet" data-reply-details="${rk}"${open ? '' : ' hidden'}>${body}` : body;
       // A tweak the reply carries (WIZARD_TWEAK_V1): Settings' own switch row, live state (core/settings.js tweakCard).

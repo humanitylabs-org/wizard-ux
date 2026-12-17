@@ -108,21 +108,47 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
   const needsShown = s => { const a = needsAsk(s); return a && !(a.state === 'check' && smartOn()) ? a : null; };
   // Reply on any message (the quote above the composer) is standard for the main agent's threads with this switch.
   const replyStd = agent => (!agent || agent === 'hermes');
-  function needsLineHtml(s) {
+  /* What the line names (wizard-ux issue 3058, James 17 Dec 2026: "no idea what this is talking about"): the ask's own
+   * item title beside the ask ("Accept Korean Tutor repo invite · Accept the GitHub invite to open the repo"), every
+   * other open item on its own row with its own title (two items can share one ask), and, when an earlier reply raised
+   * it, "From an earlier reply · <age>", a tap that goes to that reply (the quote's jump, chats-tracker.js). */
+  const titleFor = (i, ask) => { const t = String(i?.title || '').trim(); return t && askNorm(t) !== askNorm(ask) ? t : ''; };
+  const whatHtml = (title, ask, askCls) => title ? `<span class="ch-needs-what"><span class="ch-needs-ti">${esc(title)}</span><span class="${askCls}">${esc(ask)}</span></span>` : `<span class="${askCls}">${esc(ask)}</span>`;
+  function needsLineHtml(s, from = null) {
     const a = needsShown(s); if (!a) return '';
     // A saved-result Needs you with its own reason panel (wizard-agent-service issue 469) is not drawn twice.
     if (s.backgroundResult) return '';
-    return `<div class="ch-needs-line" data-needs-line role="status"><span class="ch-post-st needs"><i class="ch-chan-dot" aria-hidden="true"></i>${a.state === 'check' ? 'Your call' : 'Needs you'}</span><span class="ch-needs-ask">${esc(a.ask)}</span>${LIVE.markHandled && !forNow(s) ? `<button type="button" class="ch-needs-done" data-chmarkdone>${MARK_DONE_SVG}Mark done</button>` : ''}</div>`;
+    const { mine, next } = askParts(a), rest = next?.items || [];
+    const age = from && isFinite(from.at) ? window.WizCore?.ago?.(from.at) || '' : '';
+    const src = !from ? '' : from.at != null && isFinite(from.at)
+      ? `<button type="button" class="ch-needs-from" data-ttjump="${esc(from.id ?? '')}" data-ttjump-at="${from.at}" aria-label="Go to the reply that asked this">From an earlier reply${age ? ` · ${esc(/^\d+[mh]$/.test(age) ? `${age} ago` : age)}` : ''}</button>`
+      : '<span class="ch-needs-from">From an earlier reply</span>';
+    // Another item with the very same ask shows only its title (the ask is right above it).
+    const also = rest.map(i => { const t = titleFor(i, i.ask || i.title), same = !!t && sameAsk(i.ask || '', a.ask);
+      return `<span class="ch-needs-also">${same ? `<span class="ch-needs-what"><span class="ch-needs-ti">${esc(t)}</span></span>` : whatHtml(t, i.ask || i.title, 'ch-needs-oask')}</span>`; }).join('');
+    return `<div class="ch-needs-line${src ? ' from-earlier' : ''}" data-needs-line role="status"><span class="ch-post-st needs"><i class="ch-chan-dot" aria-hidden="true"></i>${a.state === 'check' ? 'Your call' : 'Needs you'}</span>${whatHtml(titleFor(mine, a.ask), a.ask, 'ch-needs-ask')}${LIVE.markHandled && !forNow(s) ? `<button type="button" class="ch-needs-done" data-chmarkdone>${MARK_DONE_SVG}Mark done</button>` : ''}${also}${src}</div>`;
+  }
+  // The reply that raised the ask (issue 3058): the newest one whose own status is needs_you / check with this ask (or
+  // one of its items' asks). -1 when it is not in the loaded history.
+  function needsSource(a, turns) {
+    const asks = [a.ask, ...(Array.isArray(a.items) ? a.items.map(i => i?.ask) : [])].filter(Boolean);
+    for (let k = turns.length - 1; k >= 0; k--) { const r = turns[k].a; if (r && ['needs_you', 'check'].includes(r.state) && asks.some(x => sameAsk(r.ask, x))) return k; }
+    return -1;
   }
   // Which reply carries the line: the agent's newest reply in the thread (its status line is the row's attention).
   // Remembered per window so Reply on that message (needsReplied) and the opening place (needsLand) find it.
+  // Issue 3058: an ask an earlier reply raised stays on the newest reply (where Mark done is wanted) but says so, and the
+  // newest reply's own card keeps its own state instead of turning into Needs you.
   function needsMark(wid, sid, s, turns) {
-    const c = ch(wid), html = sid && sid !== '__new__' ? needsLineHtml(s) : '';
-    const k = html ? turns.map(tn => !!tn.a && isFinite(tn.a.at)).lastIndexOf(true) : -1;
+    const c = ch(wid), a = sid && sid !== '__new__' ? needsShown(s) : null;
+    const k = a && !s.backgroundResult ? turns.map(tn => !!tn.a && isFinite(tn.a.at)).lastIndexOf(true) : -1;
+    const src = k >= 0 ? needsSource(a, turns) : -1, own = turns[k]?.a?.state;
+    const earlier = k >= 0 && (src >= 0 ? src !== k : !!own && !['needs_you', 'check'].includes(own));
+    const html = k >= 0 ? needsLineHtml(s, earlier ? (src >= 0 ? { id: turns[src].a.id, at: turns[src].a.at } : {}) : null) : '';
     if (k >= 0) { c.needsFor = sid; c.needsAt = turns[k].a.at; } else if (c.needsFor === sid) { c.needsFor = ''; c.needsAt = NaN; }
     // The one reply card (wizard-ux issue 2064) draws this line's state and Mark done itself (chats-attach.js turnHtml).
-    c.needsCard = k >= 0 ? { state: needsShown(s).state, done: LIVE.markHandled && !forNow(s) ? `<button type="button" class="ch-needs-done" data-chmarkdone>${MARK_DONE_SVG}Mark done</button>` : '' } : null;
-    return { k, html: k >= 0 ? html : '' };
+    c.needsCard = k >= 0 ? (earlier ? null : { state: a.state, done: LIVE.markHandled && !forNow(s) ? `<button type="button" class="ch-needs-done" data-chmarkdone>${MARK_DONE_SVG}Mark done</button>` : '' }) : null;
+    return { k, html };
   }
   // Reply on the needs-you message (3a): handled through the reply it shows, once the owner's message is saved.
   function needsReplied(wid, sid, reply) {
