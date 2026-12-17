@@ -683,9 +683,9 @@
     const r = reaches()[origin(v.url)] || {}, ok = Number(r.ok) || 0, fail = Number(r.fail) || 0, now = Date.now();
     if (fail > ok && (!ok || now - ok >= GONE)) return { text: `Not reachable${ok ? ` · last reached ${when(ok)}` : ''}`, stale: true, gone: true };
     if (fail > ok) return { text: `Offline since ${when(Number(r.down) || fail)}`, stale: true };
-    if (ok && now - ok > STALE) return { text: `Not reachable for a long time · last reached ${when(ok)}`, stale: true, gone: true };
+    if (ok && now - ok > STALE) return { text: `Unreachable for a long time · last reached ${when(ok)}`, stale: true, gone: true };
     if (ok) return { text: now - ok < DAY ? 'Online' : `Last reached ${when(ok)}`, stale: false };
-    return { text: 'Not checked from this device yet', stale: false };
+    return { text: 'Not reached from this device yet', stale: false };
   }
   // The switcher's rows: the ones that answer (or haven't been checked), then the folded Not reachable ones. The Wizard
   // you're on is never folded.

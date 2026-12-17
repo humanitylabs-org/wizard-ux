@@ -310,8 +310,8 @@ test('wizard-ux#1670: Settings lists every saved Wizard; Rename, Change address 
   for (const v of ['Local Wizard', 'Forum', 'forum-old.test', 'Gone', 'gone.test', 'Add a Wizard']) assert.ok(html.includes(v), v);
   assert.match(html, /data-saved-wizard="dead"[^>]*|is-stale[^>]*data-saved-wizard="dead"/);
   assert.match(html, /class="st-row static wz-saved is-stale" data-saved-wizard="dead"/, 'a Wizard not reached for a long time is marked plainly');
-  assert.match(html, /Not reachable for a long time · last reached/);
-  assert.match(html, /Not checked from this device yet/, 'never reached from here says so');
+  assert.match(html, /Unreachable for a long time · last reached/);
+  assert.match(html, /Not reached from this device yet/, 'never reached from here says so');
   for (const id of ['old', 'dead']) for (const a of ['rename', 'address', 'remove']) assert.ok(html.includes(`data-wizard-${a}="${id}"`), a + ' ' + id);
   assert.ok(!html.includes('data-wizard-remove="this"'), 'the Wizard you are on has no Remove');
   // Rename
