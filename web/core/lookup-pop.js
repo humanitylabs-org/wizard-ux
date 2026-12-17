@@ -81,7 +81,10 @@
       if (e.target.closest('[data-lk-retry]')) { e.preventDefault(); e.stopPropagation(); retry(); return; }
       // A note or an earlier thread opens inside Wizard (core/deeplink.js), never as a reload (issue 996).
       const own = e.target.closest('a[data-lk-own]');
-      if (own && window.WizCore?.deeplink?.route?.(own.href, 'lookup')) { e.preventDefault(); close(); }
+      // The chat the words were selected in is the source, so Back from Notes or the thread returns to it.
+      if (!own) return;
+      let from = null; try { const n = range && range.startContainer; from = n ? (n.nodeType === 1 ? n : n.parentNode) : null; } catch (err) { from = null; }
+      if (window.WizCore?.deeplink?.route?.(own.getAttribute('href'), from && from.isConnected ? from : own)) { e.preventDefault(); close(); }
     });
     document.body.appendChild(el);
     return el;

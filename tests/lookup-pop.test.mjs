@@ -318,3 +318,20 @@ test('a note or earlier-thread source shows as a link that opens it inside Wizar
   p.L.open({ text: 'Zephyrine' }); await settleAll();
   assert.equal(g.calls.length, before + 1, 'asked again after the switch flip');
 });
+
+// Codex review on wizard-ux#3102: the tap goes through the shell's deep links with the chat the words came from, so
+// Back from Notes (or the earlier thread) returns to that chat, and the popover closes.
+test('tapping a note source routes inside Wizard from the chat the words were selected in', async () => {
+  const g = wisdom();
+  const p = popDom({ fetch: g.fetch }); p.ctx.URL = URL; p.ctx.location = { pathname: '/wizard-os-home/', href: 'https://box.example/wizard-os-home/' };
+  const win = p.doc.createElement('div'); win.className = 'win'; const msg = p.doc.createElement('p'); msg.textContent = "Shaheed's own line"; win.appendChild(msg); p.doc.body.appendChild(win);
+  const routed = []; p.w.WizCore = { deeplink: { route: (href, from) => { routed.push({ href, from }); return true; } } };
+  const range = { startContainer: msg.childNodes[0], commonAncestorContainer: msg, getClientRects: () => [], cloneRange() { return this; } };
+  p.L.open({ text: "Shaheed's", agent: 'philosopher', session: 's1', range });
+  g.calls.at(-1).answer([{ type: 'done', model: 'claude-haiku-4-5', text: 'Ahmed Shaheed, the former UN Special Rapporteur on freedom of belief.', source: { kind: 'note', agent: 'philosopher', path: 'ideas/a.md', title: 'A' } }]); await settleAll();
+  p.doc.querySelector('.wos-lookup a.lk-src').click();
+  assert.equal(routed.length, 1);
+  assert.match(routed[0].href, /^\/wizard-os-home\/\?open=wizard-notes&page=/);
+  assert.equal(routed[0].from.closest('.win'), win, 'the originating chat window rides the route');
+  assert.equal(p.L.state.open, false, 'the popover closed');
+});
