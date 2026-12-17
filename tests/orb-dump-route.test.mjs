@@ -218,7 +218,7 @@ test('phone and desktop mark the staged take and say Got it; the list never show
   assert.equal(dumpIt({ aimSid: '__new__', vNewChat: true }), true, 'a forced New chat');
   assert.equal(dumpIt({ aimSid: '__new__', vNewChat: true, vSpace: 'launch' }), false, 'a channel take');
   // (real desktop.js): a dump candidate goes through the outbox and stops there, never opened in a window
-  const dumpSend = between(raw('web/desktop/desktop.js'), '    if (dumpIt) { await OUTBOX.enqueue(', '\n');
+  const dumpSend = between(raw('web/desktop/desktop.js'), '    if (dumpIt) { const item = await OUTBOX.enqueue(', '\n');
   const send = async on => { const queued = []; const r = runRecording(`this.run = async () => {\n${dumpSend}\nreturn 'on to a window'; };`, { dumpIt: on, modelRoute: { model: 'm' }, stagedId: 's1', r: { blob: 'B', captureId: 'x' }, transcript: 't', vContext: '', OUTBOX: { enqueue: async o => queued.push(o) } }); return { out: await r.run(), queued: JSON.parse(JSON.stringify(queued)) }; };
   const dumped = await send(true);
   assert.equal(dumped.out, 'sent'); assert.equal(dumped.queued.length, 1);

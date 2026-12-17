@@ -544,11 +544,11 @@
     if (!r || !r.blob) { toast('🎙', r?.error || 'Didn’t catch that', 1600); return 'none'; }
     // Files still uploading go as pending placeholders the outbox completes behind the message (never a wait gate).
     const extraFiles = (vFiles?.files || []).map(f=>window.WizUploads?.pending?.ref(f) || (f.id && !f.uploading ? {id:f.id,name:f.name,mime:f.mime,bytes:f.bytes} : null)).filter(f=>f&&f.id);
-    if (vFeedback) { const staged=await OUTBOX.stage({kind:'reply',sessionId:vFeedback.thread,...vRoute,audio:r.blob,captureId:r.captureId,files:extraFiles}); const item=await window.WosBoundView.feedback(OUTBOX,{...vFeedback,route:vRoute,custodyId:staged.id},'',r.blob,extraFiles); if(!item){await OUTBOX.transition(staged.id,'held','Feedback unavailable · original kept');toast('!','Feedback kept for its original thread',2600);return 'retained';} toast('✦','Feedback kept · waiting to send',1800);return 'sent'; }
+    if (vFeedback) { const staged=await OUTBOX.stage({kind:'reply',sessionId:vFeedback.thread,...vRoute,audio:r.blob,captureId:r.captureId,files:extraFiles}); const item=await window.WosBoundView.feedback(OUTBOX,{...vFeedback,route:vRoute,custodyId:staged.id},'',r.blob,extraFiles); if(!item){await OUTBOX.transition(staged.id,'held','Feedback unavailable · original kept');toast('!','Feedback kept for its original thread',2600);return 'retained';} sendToast(staged.id,'Feedback kept · waiting to send');return 'sent'; }
     // Orb dump (issue 1588): an idle take (no thread in front, or a new voice chat over a Chats list
     // that is no channel) may become a background task; it then goes through the outbox, never opened in a window.
     const dumpIt = !sealed && !extraFiles.length && (aimSid === '' || (aimSid === '__new__' && vNewChat && typeof vSpace !== 'string')) && typeof dumpTake === 'function' && dumpTake('', rp);
-    let stagedId = null, transcript = '';
+    let stagedId = null, transcript = '', sentTake = null;
     if (!strictReply && !forceNew && !vNewChat && !sealed?.text && !sealed?.files?.length && !sealed?.reply && !extraFiles.length) {
       // The microphone journal remains until staging owns the final chunk and the frozen destination.
       {
@@ -559,19 +559,36 @@
       }
     }
     const w = vTarget && W[vTarget];
-    if (rp) { CHATS.sendVoiceTo(rp.wid, rp.sid, r.blob, extraFiles, sealed, modelRoute, stagedId, stagedId ? null : r.captureId, rp.steerRunId, transcript, rp.space); toast('✦', 'Voice reply · waiting to send', 1400); syncChatsPane(rp.wid); return 'sent'; }
+    if (rp) { sentTake = CHATS.sendVoiceTo(rp.wid, rp.sid, r.blob, extraFiles, sealed, modelRoute, stagedId, stagedId ? null : r.captureId, rp.steerRunId, transcript, rp.space); sendToast(stagedId || sentTake, 'Voice reply · waiting to send'); syncChatsPane(rp.wid); return 'sent'; }
     // A dump candidate is a new main-agent take through the outbox, never opened in a window (it may never be a thread).
-    if (dumpIt) { await OUTBOX.enqueue({ ...modelRoute, pickedFor: modelRoute?.agent || '', dump: true, custodyId: stagedId, captureId: stagedId ? null : r.captureId, kind: 'new', sessionId: '', audio: r.blob, text: transcript, instructions: vContext, how: 'voice, aimed at this thread', source: 'orb' }); toast('✦', 'Recording kept · waiting to send', 1400); return 'sent'; }
-    if (w && aimSid) CHATS.sendChat(w.id, transcript, 'voice, aimed at this thread', r.blob, { custodyId: stagedId, captureId: stagedId ? null : r.captureId, sid: aimSid, seal: sealed, route: modelRoute, files: extraFiles, ...(aimSid === '__new__' && !rp && typeof vSpace === 'string' ? { space: vSpace } : {}) });
+    if (dumpIt) { const item = await OUTBOX.enqueue({ ...modelRoute, pickedFor: modelRoute?.agent || '', dump: true, custodyId: stagedId, captureId: stagedId ? null : r.captureId, kind: 'new', sessionId: '', audio: r.blob, text: transcript, instructions: vContext, how: 'voice, aimed at this thread', source: 'orb' }); sendToast(stagedId || item?.id || null, 'Recording kept · waiting to send'); return 'sent'; }
+    if (w && aimSid) sentTake = CHATS.sendChat(w.id, transcript, 'voice, aimed at this thread', r.blob, { custodyId: stagedId, captureId: stagedId ? null : r.captureId, sid: aimSid, seal: sealed, route: modelRoute, files: extraFiles, ...(aimSid === '__new__' && !rp && typeof vSpace === 'string' ? { space: vSpace } : {}) });
     else {
       const item = await OUTBOX.enqueue({ ...modelRoute, pickedFor: modelRoute?.agent || '', custodyId: stagedId, captureId: stagedId ? null : r.captureId, sealKey: sealed?.key, typed: sealed?.text || '', ...(sealed?.reply ? { reply: sealed.reply } : {}), files: [...(sealed?.files || []), ...extraFiles], kind: aimSid && aimSid !== '__new__' ? 'reply' : 'new', sessionId: aimSid && aimSid !== '__new__' ? aimSid : '', audio: r.blob, text: transcript, instructions: vContext, how: 'voice, aimed at this thread', source: 'orb' });
       sealed?.done?.(item);
+      sentTake = item?.id || null;
     }
-    toast('✦', 'Recording kept · waiting to send', 1400);
+    sendToast(stagedId || sentTake, 'Recording kept · waiting to send');
     return 'sent';
     } finally { dictationFinishing = false; }
   }
 
+  /* wizard-ux issue 3084, as on the phone: a take in the outbox's custody says plain "Sending…" until the box's own receipt
+   * for it (WosOutbox.watchSent), then plain "Sent"; a real delay or failure gets the old note (`late`), never a false
+   * Sent. `take` is the custody id, or the send's promise of its outbox item. A newer toast wins. */
+  let sendToastN = 0;
+  function sendToast(take, late) {
+    if (!take || !OUTBOX?.watchSent) return toast('✦', late, 1400);
+    toast('', 'Sending…', 8000); const t = $('#toast'), mark = t.dataset.take = 'take-' + (++sendToastN);
+    const mine = () => t.dataset.take === mark && t.classList.contains('on');
+    const show = how => { if (!mine()) return; if (how === 'sent') toast('', 'Sent', 1200); else if (how === 'quiet') { delete t.dataset.take; toastT.clear(); t.classList.remove('on'); } else toast('✦', late, 1400); };
+    Promise.resolve(typeof take === 'string' ? take : take.then(it => it?.id, () => null)).then(id => {
+      const it = id && OUTBOX.get?.(id);
+      if (!it) return show('late');
+      if (it.state === 'sent') return show('quiet'); // settled before we could watch it: say nothing rather than guess
+      OUTBOX.watchSent(id, show);
+    });
+  }
   // Composer mic: tap to record a reply to this thread, tap again (or Right ⌘) to send it there. The thread is
   // fixed when recording starts, so switching threads mid-take can't send it somewhere else.
   async function recordReply(wid, sid) {
@@ -655,7 +672,7 @@
   // A finger on the toast pauses its timer, and a mouse drag or swipe puts it away (wizard-ux issue 2596; the shared
   // gesture in core/swipe-away.js).
   const SWIPE = window.WizCore?.swipeAway, toastT = SWIPE?.timer() || (() => { let t = 0; return { set: (f, ms) => { clearTimeout(t); t = setTimeout(f, ms); }, clear: () => clearTimeout(t), hold() {} }; })();
-  function toast(icon, text, ms = 2000) { const t = $('#toast'); t.classList.remove('got-it'); t.innerHTML = `<span>${window.WizBrand.icon(esc(icon))}</span><span>${esc(text)}</span>`; t.classList.add('on'); toastT.set(() => t.classList.remove('on'), ms); }
+  function toast(icon, text, ms = 2000) { const t = $('#toast'); t.classList.remove('got-it'); delete t.dataset.take; t.innerHTML = `<span>${window.WizBrand.icon(esc(icon))}</span><span>${esc(text)}</span>`; t.classList.add('on'); toastT.set(() => t.classList.remove('on'), ms); }
   { const t = $('#toast'); if (t) SWIPE?.(t, { y: 'edge', onHold: on => toastT.hold(on), onDismiss: () => { toastT.clear(); t.classList.remove('on'); } }); }
   /* The native bridge for Wizard for Mac, deep links, boot and workspace sync; desktop/desktop-boot.js. */
   const { LINKS } = window.WizCore.desktopParts.boot({ $$, APP, appAt, appOf, APPS, ask, C, chanPost, CHATS, closeCurrent, closeDesktop, closePalette, closeSettings, closeWin, commandSnapshot, commandText, commandVoice, desktopBack, desktopHost, desktopVars, dictate, escapeBack, feedCarry, feedOpen, feedOpened, fields, findApp, findWin, focused, focusInside, focusWin, framePage, freshDesk, goHome, goWs, hudClose, hudDock, hudKey, hudOn, ico, keyHints, leaveHome, listW, listWin, LIVE, localCommand, log, mainChats, mainStd, MOD, moveDesk, moveWin, newChat, newDesktop, newWin, openAgentChats, openApp, openAppLink, openChatsList, openFiles, openPalette, openPicker, openSearch, openSettings, openThread, openUsage, orbTap, OUTBOX, pal, palToggle, paneClicks, panelAppW, panelBack, panelChat, panelClose, panelDock, panelKind, panelListW, panelMode, panelQuit, panelRunning, panelSlot, panelWin, panelWins, recordReply, render, save, setEl, setListW, sideMain, stage, stepThread, syncChatsPane, talk, talkNew, toast, toggleKeys, uid, usageEl, viewContext, VOICE, winEl, winTitle });
