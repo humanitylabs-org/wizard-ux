@@ -87,7 +87,7 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Swipe a pop-up away (Undo, toast, notice, Downloads) | `WizCore.swipeAway` (`swipe-away.js`) |
 | Notices (top-right cards, phone banners) | `WosNotify` (`notify.js`) |
 | Selection menu/chips, Look up | `WosSelMenu`, `WosLookup` (`lookup-pop.js`) |
-| Share sheet (text/url/image/file), cached People recency, Agents, pending handoffs | `WosShareSheet` (`share-sheet.js`), via `WosChat.sharePayload`/`shareFile`; hold → tray: `bindSharePress` |
+| Share sheet (text/url/image/file), People, Agents, handoffs; send sheet + Sent bar | `WosShareSheet` (`share-sheet.js`), via `WosChat.sharePayload`/`shareFile`; hold → tray: `bindSharePress` |
 | Agent screen context | `WizScreen` |
 | Dictation into focused field | `WizCore` (`focused-field.js`, sandboxed too); native `WizardKeyboardService.insertText`; voice.js; `WosMic` (`mic.js`) |
 | Local commands | `WosCommands` |

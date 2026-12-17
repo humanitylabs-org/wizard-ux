@@ -39,3 +39,10 @@ WizardApp.share.check();                           // pull again after unlock; a
 ## Not included
 
 A manifest share declaration; generic-file sending in Messenger; Android inbound shares landing here (currently handled by the Share to Wizard picker in `web/device.js`). Physical Android intent delivery remains a device acceptance check; browser tests stub the native bridge, not an Android OS tray.
+
+## Send from the share sheet (wizard-ux#3074, switch `wizard/share-send`, off by default)
+
+- Text or a link shared to a Messenger person (People row, or Messenger in Apps, which then lists Messenger's people plus "Another chat in Messenger…") opens a send sheet over the share sheet: the person, the network, "Sends as <agent> · <owner>'s agent" for an agent's reply, the exact text that goes out (Messenger's `From <agent>` line on a bridged chat, shown above the editable words), Cancel and Send. Photos and files keep the handoff above.
+- The sheet asks Messenger `POST <messenger>/api/agent-send` (`X-Wizard-Send: 1`, same origin) with `{chat_id, text, as_agent?, preview: true}` and no `request_id`, so it can never send; the answer gives `network_label` and the outgoing `text`. A 404 (a Messenger without the route) falls back to today's handoff.
+- Only a trusted tap on Send posts `{chat_id, text, as_agent?, request_id}`; Messenger sends in the background and the request id makes a repeat one message. Both sheets close at once and a slim bar (no scrim) above the chat's composer says "Sent to <name> · Open chat · Dismiss" (fades after 6 s; Open chat opens Messenger at `#chat=<id>`), "Couldn't send to <name> · Open chat" (stages the exact text in that chat), or "Messenger is locked · Unlock" (opens Messenger; the bar then offers Send once more).
+- Back, Escape or a tap outside closes only the send sheet (`back()` answers `share-send`), back to the share sheet; nothing is sent. The text is never stored.
