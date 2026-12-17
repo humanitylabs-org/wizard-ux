@@ -101,7 +101,7 @@ window.WizCore.desktopParts.palopen = function ({ $, CHATS, desktopVars, findWin
     const ctx = viewContext(null, how);
     // Private routing (wizard-ux issue 1804): a typed ask goes to the agent the route names (asked once, never a dump).
     const routing = !!text && !audio && !route?.agent && !!window.WosPrivateRoute?.on?.();
-    await OUTBOX.enqueue({ ...(route || {}), kind: 'new', text, audio, instructions: ctx, source: 'orb', how, ...(routing ? { dump: true, routeOnly: true } : {}) });
+    await OUTBOX.enqueue({ ...(route || {}), pickedFor: route?.agent || '', kind: 'new', text, audio, instructions: ctx, source: 'orb', how, ...(routing ? { dump: true, routeOnly: true } : {}) });
     if (!audio && !quiet) toast('✦', routing ? 'New thread started' : `New thread started · ${window.WizConfig.agent()} is on it`, 1600);
   }
 
