@@ -36,9 +36,23 @@ test('the orb draws Home, AI Chats and Messages smaller, each by its own amount'
     assert.ok(orbSvg, `${n}: the orb wears the bar's shape`);
     by[n] = scaleOf(orbSvg);
   }
-  for (const [n, k] of Object.entries(by)) assert.ok(k >= .8 && k < 1, `${n} scale ${k}`);
-  // AI Chats' robot is the tallest mark, so it gives up the most; Messages (the densest) ends a little below Home
-  assert.ok(by.chats < by.slot && by.slot < by.home, JSON.stringify(by));
+  for (const n of ['chats', 'slot']) assert.ok(by[n] >= .8 && by[n] < 1, `${n} scale ${by[n]}`);
+  // AI Chats' robot is the tallest of those two, so it gives up more
+  assert.ok(by.chats < by.slot, JSON.stringify(by));
+  // wizard-ux issue 3076 (Robert): Home's hat is drawn at 80% of its issue 3000 size (.93 -> .744), so it now ends
+  // below the robot and the bubbles
+  assert.equal(by.home, .744); assert.ok(by.home < by.chats, JSON.stringify(by));
+});
+
+// wizard-ux issue 3076: the resting orb's Home hat alone sits 2 px lower, at 80% of its issue 3000 scale; the bar's own
+// Home tile, the desktop and the two-orb layout keep the hat where it was.
+test('the resting orb Home hat sits 2 px lower at 80% of its old size', () => {
+  const PB = bar(), home = PB.tiles({ CHATS_APP: { id: 'wizard', name: 'Chats' } }).home.icon;
+  const orb = dock(PB.orbOf(home)).orbSvg;
+  assert.equal(liftOf(orb), '0 2px'); assert.equal(+(scaleOf(orb) / .93).toFixed(3), .8);
+  assert.equal(liftOf(dock('', home).tileSvg), '', 'the bar\'s Home tile');
+  assert.equal(liftOf(dock(PB.orbOf(home), '', { shell: 'desktop' }).orbSvg), '', 'desktop');
+  assert.equal(liftOf(dock(PB.orbOf(home), '', { layout: 'two-orb' }).orbSvg), '', 'two-orb layout');
 });
 
 // wizard-ux issue 3067 (Robert's final approved crop): the resting AI Chats robot sits 1 px higher in the orb, at its
@@ -47,7 +61,7 @@ test('the resting orb robot alone sits 1 px higher', () => {
   const PB = bar(), t = PB.tiles({ CHATS_APP: { id: 'wizard', name: 'Chats' } });
   const robot = dock(PB.orbOf(t.chats.icon)).orbSvg;
   assert.equal(liftOf(robot), '0 -1px'); assert.equal(scaleOf(robot), .85, 'its issue 3000 scale is kept');
-  for (const n of ['home', 'slot']) assert.equal(liftOf(dock(PB.orbOf(t[n].icon)).orbSvg), '', n + ' in the orb');
+  assert.equal(liftOf(dock(PB.orbOf(t.slot.icon)).orbSvg), '', 'slot in the orb');
   assert.equal(liftOf(dock('', t.chats.icon).tileSvg), '', 'the bar\'s AI Chats tile');
   assert.equal(liftOf(dock(PB.orbOf(t.chats.icon), '', { shell: 'desktop' }).orbSvg), '', 'desktop');
   assert.equal(liftOf(dock(PB.orbOf(t.chats.icon), '', { layout: 'two-orb' }).orbSvg), '', 'two-orb layout');
