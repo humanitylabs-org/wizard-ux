@@ -359,7 +359,10 @@ async function closeFront(page) {
           await shot(s.page, `looks-${name}-${id}-thread.png`);
           r[id].threadClosed = await closeFront(s.page);
           assert.ok(r[id].threadClosed, `${name} ${id}: closing the thread brings the Look back ${JSON.stringify(await front(s.page))}`);
-          assert.ok((await lookCog(s.page))?.onTop, `${name} ${id}: the cog is back over the Look`);
+          // The closing thread slides out for a moment; the cog must be on top once it has gone (1.5 s).
+          let cogBack = null;
+          for (let t = 0; t < 10 && !cogBack?.onTop; t++) { cogBack = await lookCog(s.page); if (!cogBack?.onTop) await nap(150); }
+          assert.ok(cogBack?.onTop, `${name} ${id}: the cog is back over the Look ${JSON.stringify(cogBack)}`);
           if (B.write) { // Simple's one writing box opens Wizard's own composer, which stays until it is closed
             await fr.locator(B.write).click();
             const composing = () => document.querySelector('.wos-look')?.dataset.away === 'true' && window.WosSkinHost.looksShell.route().thread === '__new__';
