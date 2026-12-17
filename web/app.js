@@ -568,7 +568,7 @@
       ${top.length ? `<div class="lgroup"><h4>Apps &amp; views</h4>${top.slice().reverse().map(a => appRow(a, a === top[0])).join('')}</div>` : ''}`);
   }
   /* The desk bar above search and the launcher grid; app-deskbar.js. */
-  const { DEV, dictationLate, dictationTake, FIELDS, keepAwake, nativeBlob, nativeFinish, nativeResume, nativeTakeAppOwned, paintFieldOrb, paintOrbBadge, pauseNativeTake, recDone, reloadWin, renderInbox, renderMoons, reportVoice, startOrbVoice, toast, tx, V, voiceEl, voiceElapsed, voiceRecovery, voiceTake } = window.WizCore.appParts.deskbar({ $, $$, ago, APP, applyLayout, appVars, cancelVoice, CHATS, CHATS_APP, clip, closeSheets, closeWin, deskName, deskOf, device, emoOf, esc, finishVoice, generalVoiceSnap, homeLate, ico, inboxEl, launcher, live, LIVE, loadThread, makeWin, markVisibleThreadsSeen, mountWin, moveWin, onRecStop, onUnsentChange, openAppInfo, openSearch, openStoreKind, openWizardThread, OUTBOX, overviewMode, paintVoiceDestination, refreshHome, renderChatList, renderDots, renderLauncher, replyTake, runUtterance, sendSnap, setFull, startVoice, store, tapOpen, tick, track, trackCornerLift, txHide, unsentAction, unsentAll, unsentRow, vib, winApp, winEl, winTitle });
+  const { DEV, dictationLate, dictationTake, FIELDS, keepAwake, nativeBlob, nativeFinish, nativeResume, nativeTakeAppOwned, paintFieldOrb, paintOrbBadge, pauseNativeTake, recDone, reloadWin, renderInbox, renderMoons, reportVoice, startOrbVoice, toast, clearOrbToast, tx, V, voiceEl, voiceElapsed, voiceRecovery, voiceTake } = window.WizCore.appParts.deskbar({ $, $$, ago, APP, applyLayout, appVars, cancelVoice, CHATS, CHATS_APP, clip, closeSheets, closeWin, deskName, deskOf, device, emoOf, esc, finishVoice, generalVoiceSnap, homeLate, ico, inboxEl, launcher, live, LIVE, loadThread, makeWin, markVisibleThreadsSeen, mountWin, moveWin, onRecStop, onUnsentChange, openAppInfo, openSearch, openStoreKind, openWizardThread, OUTBOX, overviewMode, paintVoiceDestination, refreshHome, renderChatList, renderDots, renderLauncher, replyTake, runUtterance, sendSnap, setFull, startVoice, store, tapOpen, tick, track, trackCornerLift, txHide, unsentAction, unsentAll, unsentRow, vib, winApp, winEl, winTitle });
   modelLate({ FIELDS, toast, V });
   windowsLate({ renderMoons });
   desksLate({ paintOrbBadge });
@@ -661,6 +661,7 @@
     // An app-feedback take can start before any chat/model picker opened. Warm authoritative options;
     // the exact route is still sealed at Send, and unavailable routes remain fail-closed.
     window.WosModels?.load().catch(() => {});
+    clearOrbToast();
     clearTimeout(txHideT);
     Object.assign(V, { kind, custodyCapture: null, target: null, replyTo: opt.replyTo || null, resumed: false, snap: null, seal: null, chunks: [], parts: [], acc: 0, nativeSegmentBase:0,resumeNative:false,t0: performance.now(), sim: false, stopAsked: false, sendAsked: false, cancelled: false, an: null, simText: '', files: [] }); renderVoiceFiles();
     // The take belongs where James was when he STARTED talking (James, 10 Oct 2026: "I started a thread on the chat
@@ -878,8 +879,8 @@
     const deadMic = !isNative && !V.meetingLoan && !V.cancelled && V.kind !== 'dictation' && V.acc >= DEAD_MIC_MS && size < 1200;
     stopStream(deadMic); V.rec = null; orbLevel(0);
     if (V.cancelled) { recDone(nid); dropHold(); unseal(); return; }
-    if (V.kind === 'dictation') { const id = V.custodyCapture, meeting = !!V.meetingLoan; V.custodyCapture = null; if (id) await OUTBOX.transition(id, 'held', 'Dictation recording · original kept'); if(V.meetingLoan){const held=await OUTBOX.retainDictation(new Blob(blobs,{type:blob.type}),id);if(!held.durable){setVoice('paused');toast('!','Save failed · recording retained here');return;}await returnMeeting({status:'local',voiceTakeId:nid||held.id});} return transcribeDictation(blobs, nid, id, meeting).finally(restoreReply); }
-    if (!nid && !V.meetingLoan && (V.acc < 450 || size < 1200)) { recDone(nid); dropHold(); unseal(); V.replyTo = null; replyTake(null); setVoice('idle'); txHide(); if (deadMic) { window.__voiceLog = (window.__voiceLog || []).concat('mic-silent:' + Math.round(V.acc) + 'ms/' + size + 'B').slice(-20); toast('🎙', 'The microphone gave no sound, so nothing was sent. Tap the orb to try again.', 4200); } else toast('◌', V.kind === 'command' ? 'Hold, speak, release' : 'Didn’t catch that'); tourEv('nospeech'); restoreReply();return; }
+    if (V.kind === 'dictation') { const id = V.custodyCapture, meeting = !!V.meetingLoan; V.custodyCapture = null; if (id) await OUTBOX.transition(id, 'held', 'Dictation recording · original kept'); if(V.meetingLoan){const held=await OUTBOX.retainDictation(new Blob(blobs,{type:blob.type}),id);if(!held.durable){setVoice('paused');toast('!','Save failed · recording retained here', 2200, { orb: true });return;}await returnMeeting({status:'local',voiceTakeId:nid||held.id});} return transcribeDictation(blobs, nid, id, meeting).finally(restoreReply); }
+    if (!nid && !V.meetingLoan && (V.acc < 450 || size < 1200)) { recDone(nid); dropHold(); unseal(); V.replyTo = null; replyTake(null); setVoice('idle'); txHide(); if (deadMic) { window.__voiceLog = (window.__voiceLog || []).concat('mic-silent:' + Math.round(V.acc) + 'ms/' + size + 'B').slice(-20); toast('🎙', 'The microphone gave no sound · nothing sent', 4200, { orb: true }); } else toast('◌', V.kind === 'command' ? 'Hold, speak, release' : 'Didn’t catch that', 2200, { orb: true }); tourEv('nospeech'); restoreReply();return; }
     // A voice reply from a thread's composer goes to that thread, as recorded: no routing, no commands,
     // straight into the durable outbox (which transcribes it and keeps the recording as a voice note).
     const snap = V.snap || window.WosOrbHandoff?.takeSnap(nid) || sendSnap(); V.snap = null;
@@ -891,14 +892,14 @@
     const sv = snap.view, sid = rt?.sid || (aimAt == null ? sv?.thread || '' : '');
     let audio;
     try{audio = blobs.length>1 ? await joinVoiceAudio(blobs) : new Blob(blobs, { type: blob.type || 'audio/webm' });}
-    catch(e){V.parts=blobs;V.snap=snap;V.seal=snap.seal;V.replyTo=rt;setVoice('paused');toast('!','Could not combine audio · originals retained; retry Send');return;}
+    catch(e){V.parts=blobs;V.snap=snap;V.seal=snap.seal;V.replyTo=rt;setVoice('paused');toast('!','Audio not joined · originals kept · retry Send', 2200, { orb: true });return;}
     if (snap.conversation && kind !== 'command' && !rt && aimAt == null) {
       const captureId = V.custodyCapture; V.custodyCapture = null;
       const files = takeFiles();
       try {
         const item = await OUTBOX.sendConversation({ conversation: snap.conversation, audio, captureId, nativeId: nid, files, source: 'orb' });
         if (item?.durable || item?.state === 'sent') recDone(nid);
-        toast(item?.state === 'sent' ? '✦' : '!', item?.state === 'sent' ? 'Sent to ' + snap.conversation.label : item?.error || 'Manager recording kept in Recordings', 5000);
+        toast(item?.state === 'sent' ? '✦' : '!', item?.state === 'sent' ? 'Sent to ' + snap.conversation.label : item?.error || 'Manager recording kept in Recordings', 5000, { orb: true });
       } finally { dropHold(); setVoice('idle'); txHide(); }
       return;
     }
@@ -912,7 +913,7 @@
     V.custodyCapture = null;
     snap.custodyId = it.id; snap.audio = audio;
     if (snap.appChat && it.kind === 'new') window.WosAppChats?.tag(it.sessionId, snap.appChat); // that app's chat (issue 2273)
-    if(V.meetingLoan){if(!it.durable){setVoice('paused');toast('!','Save failed · original retained here; meeting remains paused');return;}await returnMeeting({status:'captured',voiceTakeId:nid||it.id,deliveryKey:it.id});}
+    if(V.meetingLoan){if(!it.durable){setVoice('paused');toast('!','Save failed · original kept here · meeting still paused', 2200, { orb: true });return;}await returnMeeting({status:'captured',voiceTakeId:nid||it.id,deliveryKey:it.id});}
     snap.seal?.done(it);
     // A tap take with a fixed destination is the outbox's from here: Reload no longer waits for upload + transcription.
     V.handedOff = (!rt && aimAt == null && kind !== 'command' && kind !== 'quick' && !snap.general && !snap.meetingEventId && !V.meetingLoan && !sv?.review && sv?.mode !== 'capture' && await OUTBOX.handOff?.(it.id)) ? it.id : null;
@@ -945,11 +946,11 @@
         // A silent held take is a quick command that never happened (James, 23 Oct 2026): nothing to recover,
         // so it finishes custody instead of piling up in Unsent. A take carrying composer text or files keeps them.
         if ((kind === 'command' || kind === 'quick') && await OUTBOX.completeLocal(snap.custodyId)) {
-          releaseNative(); unhold(); setVoice('idle'); txHide(); toast('◌', 'No speech heard · nothing sent'); tourEv('nospeech'); return;
+          releaseNative(); unhold(); setVoice('idle'); txHide(); toast('◌', 'No speech heard · nothing sent', 2200, { orb: true }); tourEv('nospeech'); return;
         }
         await OUTBOX.transition(snap.custodyId, 'empty', 'No speech detected · original recording and composer kept together');
         releaseNative(); unhold(); setVoice('idle'); txHide();
-        toast('◌', 'No speech detected · recording and text kept in Unsent'); tourEv('nospeech'); return;
+        toast('◌', 'No speech detected · kept in Unsent', 2200, { orb: true }); tourEv('nospeech'); return;
       }
       await OUTBOX.keepTranscript(snap.custodyId, text);
       const outcome = await handleText(text, kind, false, j.ms, aimAt, snap);

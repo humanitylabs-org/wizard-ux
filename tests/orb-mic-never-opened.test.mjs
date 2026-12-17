@@ -127,7 +127,7 @@ test('a microphone request the browser never answers times out into the same vis
   const V = { state: 'listen', kind: 'auto', rec: null, native: null, parts: [] };
   const { ctx, calls } = shell(V);
   ctx.micNeverOpened('timeout');
-  assert.ok(calls.some(c => /^toast:The microphone didn’t start\. Allow it for this site/.test(c)), JSON.stringify(calls));
+  assert.ok(calls.some(c => /^toast:The microphone didn’t start · allow it/.test(c)), JSON.stringify(calls));
   assert.equal(V.state, 'idle');
 });
 

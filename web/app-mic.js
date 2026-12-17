@@ -57,7 +57,7 @@ window.WizCore.appParts.mic = function ({ $, cancelVoice, DEV, device, onRecStop
     }
     cancelVoice(true);
     const text = why === 'timeout' ? 'The microphone didn’t start. Allow it for this site, then tap the orb again.' : 'The microphone didn’t start, so nothing was recorded. Tap the orb to try again.';
-    toast('🎙', text, 5200); tourEv('voicefail', { text });
+    toast('🎙', why === 'timeout' ? 'The microphone didn’t start · allow it, tap the orb' : 'The microphone didn’t start · tap the orb again', 5200, { orb: true }); tourEv('voicefail', { text });
   }
   $('#txChips').addEventListener('click', e => { const b = e.target.closest('[data-sim]'); if (!b) return; const k = V.kind; cancelVoice(true); runUtterance(b.dataset.sim, k); });
   // Only a tap (or Cancel) ends a take. If Android takes the mic away (a call, another app, the system), the
@@ -193,7 +193,7 @@ window.WizCore.appParts.mic = function ({ $, cancelVoice, DEV, device, onRecStop
     stopStream(); V.rec = null; orbLevel(0);
     setVoice('paused');
     $('#txRouteText').textContent = V.kind === 'dictation' ? 'Dictation interrupted · kept · tap orb to transcribe' : 'Mic interrupted · kept · tap the orb to send';
-    toast('⏸', 'Mic interrupted · your recording is kept');
+    toast('⏸', 'Mic interrupted · your recording is kept', 2200, { orb: true });
   }
   function stopStream(forget) { try { releaseMic(V.stream, forget); } catch (e) {} try { V.ac && V.ac.close(); } catch (e) {} V.stream = null; V.ac = null; V.an = null; }
   return { browserBarInset, dropWarm, MIC_OPEN_TIMEOUT_MS, MIC_WARM_MS, micNeverOpened, openRec, stopStream, warmMic, bindLate: v => { if ('pauseCommandCapture' in v) pauseCommandCapture = v.pauseCommandCapture; } };

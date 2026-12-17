@@ -26,7 +26,7 @@ window.WizCore.appParts.arc = function ({ $, appVars, cancelVoice, DEV, openRec,
     if(appVars.parking)return;
     if(V.state==='paused' && window.WizAppCapture?.getState?.().recording && !V.meetingLoan){toast('🎙','Microphone held by another recording · reply remains paused');return;}
     if (V.state === 'listen' || V.state === 'command') { V.stopAsked = true; V.sendAsked = false; V.acc += performance.now() - V.t0; try { window.WosCaptureTools.setPaused(V.rec,true); } catch (e) {} if (V.native) pauseNativeTake(true); setVoice('paused'); vib(6); }
-    else if (V.state === 'paused' && V.native && V.nativeStopped === V.native) { toast('⏸', 'The microphone stopped · tap the orb to send what you have'); return; }
+    else if (V.state === 'paused' && V.native && V.nativeStopped === V.native) { toast('⏸', 'The mic stopped · tap the orb to send what you have', 2200, { orb: true }); return; }
     else if (V.state === 'paused' && !V.native && !V.rec && V.parts.length) {
       if(V.resumeNative && DEV()){
         const id=DEV().recStart(V.kind)||'';
@@ -36,7 +36,7 @@ window.WizCore.appParts.arc = function ({ $, appVars, cancelVoice, DEV, openRec,
       }
       V.stopAsked = false; V.sendAsked = false;   // after a mic interruption: carry on with a fresh part
       V.t0 = performance.now(); setVoice('listen'); V.raf = requestAnimationFrame(tick); vib(6);
-      openRec().catch(() => { V.acc += performance.now() - V.t0; V.resumeBlocked = true; setVoice('paused'); toast('⏸', 'The mic is busy · tap the orb to send what you have'); });
+      openRec().catch(() => { V.acc += performance.now() - V.t0; V.resumeBlocked = true; setVoice('paused'); toast('⏸', 'The mic is busy · tap the orb to send what you have', 2200, { orb: true }); });
     }
     else if (V.state === 'paused') { V.stopAsked = false; V.sendAsked = false; V.t0 = performance.now(); try { window.WosCaptureTools.setPaused(V.rec,false); } catch (e) {} if (V.native) pauseNativeTake(false); setVoice('listen'); V.raf = requestAnimationFrame(tick); vib(6); }
   });

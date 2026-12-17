@@ -11,6 +11,10 @@ html:root:not([data-shell="desktop"]) #dock[data-sections] #orbBadge { display: 
 /* The voice labels above the orb ("Listening · tap to send", the hold target, "Transcribing…") end just above the tiles,
  * so a label wider than the orb's column never covers the Chats or Messenger tile or its badge (wizard-ux issue 2445). */
 html:root:not([data-shell="desktop"]) #device:not(.orb-corner):has(> #dock[data-sections]) > :is(#voiceDestination, #generalVoice, #dictationStatus) { bottom: calc(var(--safe-b) + var(--dock-h) - 4px); }
+/* What a take says after it (the Sending pill, "Didn't catch that"…) sits 4 px lower, so it starts under a thread's
+ * composer field and still ends above every tile's icon, label and badge (wizard-ux#3073). */
+html:root:not([data-shell="desktop"]) #device:not(.orb-corner):has(> #dock[data-sections]) > #toast.at-orb,
+html:root:not([data-shell="desktop"]) #device:not(.orb-corner):has(> #dock[data-sections]) > .voice .transcript.brief:not(.tip) { bottom: calc(var(--safe-b) + var(--dock-h) - 8px); }
 /* Even spacing (wizard-ux#1946): the bar is five equal columns, Home · Chats · orb · Messenger · Apps, so every icon sits one
  * pitch from the next, measured centre to centre, mirrored around the orb. The pitch is a fifth of the bar (at most 84 px):
  * each side is (bar - orb - 12 px) / 2 wide, so a fifth of the bar is 40% of a side plus a fifth of (orb + 12 px). The

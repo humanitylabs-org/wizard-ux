@@ -402,8 +402,8 @@ body {
 .toast:has(.wos-undo) { width: max-content; }
 /* With the phone's Settings sheet open, its header sits where toasts drop in (wizard-ux#2439): show them at the
    sheet's foot, just above the dock, so the page title, Back and Close stay visible. */
-.device.sheet-open:has(> #settings.open) > .toast { top: auto; bottom: calc(var(--dock-h) + var(--safe-b) + var(--wz-space-2, 8px) + 12px); transform: translate(-50%, 16px); }
-.device.sheet-open:has(> #settings.open) > .toast.show { transform: translate(-50%, 0); }
+.device.sheet-open:has(> #settings.open) > .toast:not(.at-orb) { top: auto; bottom: calc(var(--dock-h) + var(--safe-b) + var(--wz-space-2, 8px) + 12px); transform: translate(-50%, 16px); }
+.device.sheet-open:has(> #settings.open) > .toast.show:not(.at-orb) { transform: translate(-50%, 0); }
 
 /* Coach */
 .coach { position: absolute; inset: 0; z-index: 90; display: grid; place-items: end center; background: radial-gradient(80% 60% at 50% 85%, rgba(20, 10, 50, .7), rgba(2, 1, 8, .92)); padding-bottom: calc(var(--safe-b) + 6px); animation: fade 500ms both; }
@@ -584,12 +584,20 @@ body {
 .orb-wrap { width: var(--orb); height: var(--orb); flex: 0 0 var(--orb); margin-top: 6px; }
 /* Voice labels touch the orb's top edge inside its dock, never float over chat.
  * Status is non-interactive; the general target appears only during a hold. */
-#device > :is(#voiceDestination, #generalVoice, #dictationStatus) { position: absolute; z-index: 150; bottom: calc(var(--safe-b) + var(--dock-h) - 18px); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); min-height: 0; height: 18px; padding: 0 6px; border: 1px solid var(--line-2); border-radius: 9px; background: var(--bg); color: var(--ink); font-size: .625rem; line-height: 16px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+#device > :is(#voiceDestination, #generalVoice, #dictationStatus, #toast.at-orb) { position: absolute; z-index: 150; bottom: calc(var(--safe-b) + var(--dock-h) - 18px); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); min-height: 0; height: 18px; padding: 0 6px; border: 1px solid var(--line-2); border-radius: 9px; background: var(--bg); color: var(--ink); font-size: .625rem; line-height: 16px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 #device :is(#voiceDestination, #generalVoice)[hidden] { display: none !important; }
 #device > #generalVoice.hold-target { border-color: var(--violet); }
 #device > #generalVoice.selected { background: var(--violet); color: white; }
 #device > #voiceDestination.app-voice { border-color: #f2ad52; color: #f2ad52; }
-#device.orb-corner > :is(#voiceDestination, #generalVoice, #dictationStatus) { left: auto; right: var(--corner-r); bottom: calc(var(--safe-b) + var(--corner-b) + var(--corner-orb) - 18px); transform: none; }
+/* A voice take's own note (Didn't catch that, mic failed, kept, sent: toast(..., { orb: true })) at that same spot,
+   in that same one-line pill, instead of the top of the screen (wizard-ux#3073). It stays a toast: its live region
+   (the whole text is read out), its timer and its swipe-away. */
+#device > #toast.toast.at-orb { top: auto; gap: 4px; box-shadow: none; opacity: 0; }
+#device > #toast.toast.at-orb.show { opacity: 1; pointer-events: auto; }
+#device > #toast.at-orb > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#device > #toast.at-orb .ti { flex: none; font-size: .625rem; line-height: 16px; }
+#device > #toast.at-orb .ti img, #device > #toast.at-orb .ti svg { width: 10px; height: 10px; }
+#device.orb-corner > :is(#voiceDestination, #generalVoice, #dictationStatus, #toast.at-orb) { left: auto; right: var(--corner-r); bottom: calc(var(--safe-b) + var(--corner-b) + var(--corner-orb) - 18px); transform: none; }
 #device.immersive:not(.orb-corner) > :is(#voiceDestination, #generalVoice, #dictationStatus), #device.capturing-screen > :is(#voiceDestination, #generalVoice, #dictationStatus) { visibility: hidden; }
 .orb { inset: -18%; width: 136%; height: 136%; }
 .orb-halo { inset: -14%; filter: blur(9px); opacity: calc(.16 + var(--energy, .2) * .4); }

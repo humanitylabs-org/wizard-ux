@@ -106,10 +106,17 @@ window.WizCore.appParts.deskbar = function ({ $, $$, ago, APP, applyLayout, appV
   // A finger on the toast pauses its timer, and a swipe sideways or up puts it away (wizard-ux issue 2596; the
   // shared gesture in core/swipe-away.js).
   const SWIPE = window.WizCore.swipeAway, toastT = SWIPE?.timer() || (() => { let t = 0; return { set: (f, ms) => { clearTimeout(t); t = setTimeout(f, ms); }, clear: () => clearTimeout(t), hold() {} }; })();
-  function toast(icon, text, ms = 2200) {
-    const t = $('#toast'); delete t.dataset.opening; t.classList.remove('got-it'); t.innerHTML = `<span class="ti">${window.WizBrand.icon(icon)}</span><span>${text}</span>`; t.classList.add('show');
+  // opt.orb: what a voice take says about itself (nothing heard, mic failed, kept, sent) sits beside the orb that took
+  // it, at the "Listening · tap to send" spot, not at the top of the screen (wizard-ux#3073). Only while the phone shell
+  // shows that orb (the bar, or the corner orb in full screen); otherwise it is an ordinary toast.
+  const orbShown = () => document.documentElement.dataset.shell !== 'desktop' && !device.classList.contains('capturing-screen') && (!device.classList.contains('immersive') || device.classList.contains('orb-corner'));
+  function toast(icon, text, ms = 2200, opt) {
+    const t = $('#toast'); delete t.dataset.opening; t.classList.remove('got-it'); t.innerHTML = `<span class="ti">${window.WizBrand.icon(icon)}</span><span>${text}</span>`;
+    t.classList.toggle('at-orb', !!opt?.orb && orbShown()); t.title = t.classList.contains('at-orb') ? t.textContent : ''; t.classList.add('show');
     toastT.set(() => t.classList.remove('show'), ms);
   }
+  // A new take starts clean: the last take's note beside the orb goes (other toasts stay).
+  function clearOrbToast() { const t = $('#toast'); if (t?.classList.contains('at-orb') && t.classList.contains('show')) { toastT.clear(); t.classList.remove('show'); } }
   { const t = $('#toast'); if (t) SWIPE?.(t, { y: 'edge', onHold: on => toastT.hold(on), onDismiss: () => { toastT.clear(); t.classList.remove('show'); } }); }
 
   /* ---------------- voice ---------------- */
@@ -148,5 +155,5 @@ window.WizCore.appParts.deskbar = function ({ $, $$, ago, APP, applyLayout, appV
   }
   /* dictation: moved to app-dictation.js (wizard-ux issue 1665), called once here */
   const { DEV, dictationTake, keepAwake, nativeBlob, nativeFinish, nativeResume, nativeTakeAppOwned, pauseNativeTake, recDone, reportVoice, startOrbVoice, voiceElapsed, voiceRecovery, voiceTake, bindLate: dictationLate } = window.WizCore.appParts.dictation({ $, cancelVoice, CHATS, FIELDS, finishVoice, generalVoiceSnap, onRecStop, OUTBOX, replyTake, sendSnap, startVoice, tick, toast, txHide, V });
-  return { DEV, dictationLate, dictationTake, FIELDS, keepAwake, nativeBlob, nativeFinish, nativeResume, nativeTakeAppOwned, paintFieldOrb, paintOrbBadge, pauseNativeTake, recDone, reloadWin, renderInbox, renderMoons, reportVoice, startOrbVoice, toast, tx, V, voiceEl, voiceElapsed, voiceRecovery, voiceTake };
+  return { DEV, dictationLate, dictationTake, FIELDS, keepAwake, nativeBlob, nativeFinish, nativeResume, nativeTakeAppOwned, paintFieldOrb, paintOrbBadge, pauseNativeTake, recDone, reloadWin, renderInbox, renderMoons, reportVoice, startOrbVoice, toast, clearOrbToast, tx, V, voiceEl, voiceElapsed, voiceRecovery, voiceTake };
 };
