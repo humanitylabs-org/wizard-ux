@@ -27,6 +27,33 @@
    * rises to page 1. The between-walk poll used to re-read ~6 pages (~1 MB) every 15 s;
    * one page carries the same news. The full walk still catches edits that don't bump activity. */
   const LIST_SUPPORT = new Map(), DETAIL = new Map();
+  /* The Chat view's own threads (humanitylabs-org/wizard-ux#3113, switch wizard/chat-tab, off by default): each
+   * agent's chat threads on this device, newest first. While the switch is on they are never a list row or a count
+   * (unified / sessionsFor leave them out, so Inbox, Archive, channels, Focus and the badges never see them); the
+   * Chat view opens them (core/chats-sent.js) and draws them as a chat (core/chats-threadpaint.js). Off: nothing reads
+   * or hides anything. Every run sent into one says `wizard_chat: true` (web/outbox.js), the mark the Agent Service
+   * reads (wizard-agent-service#1000). */
+  const CHAT_THREADS_KEY = 'wos.chat-threads.v1', CHAT_THREADS_MAX = 40;
+  const chatThreads = {
+    on() { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/chat-tab'); } catch (_) { return false; } },
+    kept: null, // the parsed copy (read on every list paint); another tab's change drops it (storage event below)
+    read() {
+      if (this.kept) return this.kept;
+      let v = {}; try { v = JSON.parse(localStorage.getItem(CHAT_THREADS_KEY) || '{}'); } catch (_) {}
+      return (this.kept = v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+    },
+    list(agent = 'hermes') { const v = this.read()[agent || 'hermes']; return Array.isArray(v) ? v.filter(id => typeof id === 'string' && id) : []; },
+    is(id) { return typeof id === 'string' && !!id && Object.values(this.read()).some(v => Array.isArray(v) && v.includes(id)); },
+    agentOf(id) { const e = Object.entries(this.read()).find(([, v]) => Array.isArray(v) && v.includes(id)); return e ? e[0] : ''; },
+    add(agent, id) {
+      if (typeof id !== 'string' || !id) return;
+      const v = this.read(), a = agent || 'hermes'; v[a] = [id].concat(this.list(a).filter(x => x !== id)).slice(0, CHAT_THREADS_MAX);
+      this.kept = v; try { localStorage.setItem(CHAT_THREADS_KEY, JSON.stringify(v)); } catch (_) {}
+    },
+    drop(rows) { const v = new Set(Object.values(this.read()).flat()); return v.size ? rows.filter(s => !v.has(s?.id)) : rows; },
+  };
+  try { addEventListener('storage', e => { if (e.key === CHAT_THREADS_KEY) chatThreads.kept = null; }); } catch (_) {}
+  const chatOut = rows => chatThreads.on() ? chatThreads.drop(rows) : rows;
   const SEARCH_CLIENT=globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : Math.random().toString(36).slice(2);
   const LIST_DEADLINE = 30000;
   const listSignal = () => typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? { signal: AbortSignal.timeout(LIST_DEADLINE) } : {};
@@ -934,15 +961,17 @@
       }
     },
     // The threads of one agent; '' (or the default agent) = the unified list the owner's main Chats shows.
-    sessionsFor(agent = '') { return otherAgent(agent) ? (this.agentSessions[agent] || []) : this.unified(); },
+    // (the Chat view's threads, humanitylabs-org/wizard-ux#3113: never in either list while its switch is on)
+    sessionsFor(agent = '') { return otherAgent(agent) ? chatOut(this.agentSessions[agent] || []) : this.unified(); },
     // Every agent's threads, main first; an id listed by two agents counts once. Order is the caller's (groupWork sorts).
     unified() {
       const extra = Object.entries(this.agentSessions).filter(([a, list]) => otherAgent(a) && list.length);
-      if (!extra.length) return this.sessions;
+      if (!extra.length) return chatOut(this.sessions);
       const seen = new Set(this.sessions.map(s => s.id)), out = this.sessions.slice();
       for (const [, list] of extra) for (const s of list) if (!seen.has(s.id)) { seen.add(s.id); out.push(s); }
-      return out;
+      return chatOut(out);
     },
+    chatThreads,
     // peek: badges/strip read loaded + already-hydrated rows only; never start reads.
     // agent: the Space's owner. A routed agent's Space member beyond its list window has no
     // AGENT_OF yet; the owner-made Space scopes its read (the proxy still enforces that agent).

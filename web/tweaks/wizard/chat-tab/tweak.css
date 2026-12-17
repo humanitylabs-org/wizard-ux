@@ -1,2 +1,37 @@
-/* Chat beside Inbox and Sent (wizard-ux issue 3087): the Chat pill is one more pill of the shared pill bar
- * (core/chats-sent.js WizCore.pillBar) and Chat is the Daily view, so nothing in the look changes here. */
+/* The Chat view's thread (wizard-ux issues 3087 and 3113): a chat like the Claude or ChatGPT apps. Only a thread the
+ * Chat view opens wears .ch-chatmode (core/chats-threadpaint.js), and this file loads only while the switch is on. */
+/* the header: Back, the agent's name, Earlier chats, New chat on one line */
+html:root .ch-thread.ch-chatmode > .ch-head:not(#_) { flex-wrap: nowrap; align-items: center; }
+html:root .ch-thread.ch-chatmode .ch-chat-hb:not(#_) {
+  flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; min-width: 36px; margin: 0; padding: 0 12px 0 10px;
+  border: 0; border-radius: 18px; background: color-mix(in srgb, var(--wz-text, var(--ink)) 9%, var(--wz-base, var(--bg))); color: var(--wz-text, var(--ink));
+  font: 600 0.875rem / 1 var(--wz-font-ui, inherit); white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+html:root .ch-thread.ch-chatmode .ch-chat-hb[data-chatearlier]:not(#_) { width: 36px; padding: 0; background: none; color: var(--wz-text-secondary, var(--ink-2)); }
+html:root .ch-thread.ch-chatmode .ch-chat-hb[aria-expanded="true"]:not(#_) { background: color-mix(in srgb, var(--wz-text, var(--ink)) 12%, var(--wz-base, var(--bg))); color: var(--wz-text, var(--ink)); }
+html:root .ch-thread.ch-chatmode .ch-chat-hb:not(#_) svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+html:root .ch-thread.ch-chatmode .ch-chat-hb:not(#_):focus-visible { outline: 2px solid var(--wz-accent, var(--violet-2)); outline-offset: 1px; }
+/* Earlier chats: a short list under the header, opaque */
+html:root .ch-thread.ch-chatmode > .ch-chat-list:not(#_) {
+  display: flex; flex-direction: column; gap: 2px; max-height: 45vh; overflow: auto; padding: 4px 8px 8px; background: var(--wz-base, var(--bg));
+  border-bottom: 1px solid color-mix(in srgb, var(--wz-text, var(--ink)) 12%, transparent);
+}
+html:root .ch-thread.ch-chatmode .ch-chat-list p:not(#_) { margin: 8px 12px; color: var(--wz-text-secondary, var(--ink-2)); font: 400 0.875rem / 1.3 var(--wz-font-ui, inherit); }
+html:root .ch-thread.ch-chatmode .ch-chat-pick:not(#_) {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-height: 44px; padding: 10px 12px; border: 0; border-radius: 12px;
+  background: none; color: var(--wz-text, var(--ink)); text-align: left; cursor: pointer; font: 500 0.9375rem / 1.3 var(--wz-font-ui, inherit);
+}
+html:root .ch-thread.ch-chatmode .ch-chat-pick b:not(#_) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 500; }
+html:root .ch-thread.ch-chatmode .ch-chat-pick small:not(#_) { flex: 0 0 auto; color: var(--wz-text-secondary, var(--ink-2)); font-size: 0.8125rem; }
+html:root .ch-thread.ch-chatmode .ch-chat-pick.on:not(#_) { background: color-mix(in srgb, var(--wz-text, var(--ink)) 9%, var(--wz-base, var(--bg))); }
+/* the agent's words: a left bubble as wide as its words, no card frame (his own are the shell's right bubbles) */
+html:root .ch-thread.ch-chatmode .ch-msgs .msg.a:not(#_) { display: flex; flex-direction: column; align-items: flex-start; border: 0; box-shadow: none; background: none; }
+html:root .ch-thread.ch-chatmode .ch-msgs .msg.a > .bub:not(#_) {
+  width: fit-content; max-width: min(85%, 640px); box-sizing: border-box; padding: 10px 14px; border: 0; border-radius: 18px 18px 18px 6px;
+  background: color-mix(in srgb, var(--wz-text, var(--ink)) 9%, var(--wz-base, var(--bg))); color: var(--wz-text, var(--ink));
+}
+html:root .ch-thread.ch-chatmode .ch-msgs .msg.u > .bub:not(#_) { max-width: min(85%, 640px); border-radius: 18px 18px 6px 18px; }
+/* the desktop's AI apps view hides a docked thread's own header under its title bar (layouts/ai-apps/desktop.css): a
+ * chat keeps a slim row with Earlier chats and New chat, right-aligned under that bar */
+html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-thread.ch-chatmode > .ch-head:not(#_) { display: flex !important; justify-content: flex-end; min-height: 48px; }
+html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-thread.ch-chatmode > .ch-head > :is(.ch-back, .ti):not(#_) { display: none; }

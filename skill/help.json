@@ -414,7 +414,7 @@
       "where": "Settings › Try new features › Working chats in Inbox"
     },
     "wizard/chat-tab": {
-      "help": "Daily as one chat.",
+      "help": "A chat with your agent beside Inbox and Sent.",
       "where": "Settings › Try new features › Chat beside Inbox and Sent"
     },
     "wizard/answers-in-inbox": {
