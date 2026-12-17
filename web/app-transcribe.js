@@ -38,7 +38,7 @@ window.WizCore.appParts.transcribe = function ({ FIELDS, OUTBOX, recDone, setVoi
         return;
       }
       if (ms < 450 || blobs.reduce((n, b) => n + b.size, 0) < 1200) {
-        if (live()) { target?.release(); V.field = null; setVoice('idle'); txHide(); toast('◌', 'No speech detected · nothing inserted'); }
+        if (live()) { target?.release(); V.field = null; setVoice('idle'); txHide(); toast('◌', 'No speech detected · nothing inserted', 2200, { orb: true }); }
         recDone(nid); return;
       }
       const words = [];
@@ -54,7 +54,7 @@ window.WizCore.appParts.transcribe = function ({ FIELDS, OUTBOX, recDone, setVoi
         words.push(String(result.text || '').trim());
       }
       const text = words.filter(Boolean).join(' ');
-      if (!text) { recDone(nid); target?.release(); V.field = null; setVoice('idle'); txHide(); toast('◌', 'No speech detected · nothing inserted'); return; }
+      if (!text) { recDone(nid); target?.release(); V.field = null; setVoice('idle'); txHide(); toast('◌', 'No speech detected · nothing inserted', 2200, { orb: true }); return; }
       // A take already being inserted (a second stop or retry of the same id) never inserts again.
       // A sandboxed field answers later: wait for that first insert, and finish only once it really landed. If it
       // did not, this take goes on below like any other (its own field or its copy card), so nothing is lost.
