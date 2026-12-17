@@ -14,23 +14,32 @@
   };
   const say = r => r.status === 'needs-you' ? 'Waiting for your answer' : r.status === 'working' ? 'Working on it' : r.status === 'snoozed' ? 'Snoozed' : r.unread ? 'New reply' : 'Done';
   let rows = [];
+  const made = new Map(); // one card per chat, kept between paints so a focused card keeps its focus
   function card(r) {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'card'; b.dataset.id = r.id;
-    const dot = document.createElement('span'); dot.className = 'dot'; dot.setAttribute('aria-hidden', 'true');
-    const t = document.createElement('span'); t.className = 't'; t.textContent = r.title;
-    const s = document.createElement('span'); s.className = 's'; s.textContent = [say(r), ago(r.time)].filter(Boolean).join(' · ');
-    b.append(dot, t, s); b.dataset.status = r.status; b.dataset.unread = String(!!r.unread);
+    let b = made.get(r.id);
+    if (!b) {
+      b = document.createElement('button'); b.type = 'button'; b.className = 'card'; b.dataset.id = r.id;
+      const dot = document.createElement('span'); dot.className = 'dot'; dot.setAttribute('aria-hidden', 'true');
+      const t = document.createElement('span'); t.className = 't';
+      const s = document.createElement('span'); s.className = 's';
+      b.append(dot, t, s); made.set(r.id, b);
+    }
+    const t = b.querySelector('.t'), s = b.querySelector('.s');
+    t.textContent = r.title; s.textContent = [say(r), ago(r.time)].filter(Boolean).join(' · ');
+    b.dataset.status = r.status; b.dataset.unread = String(!!r.unread);
     b.setAttribute('aria-label', `${r.title}: ${s.textContent}`);
     return b;
   }
   function paint() {
     const list = rows.slice(0, 60), groups = { needs: [], working: [], done: [] };
     for (const r of list) groups[groupOf(r)].push(card(r));
+    const keep = new Set(list.map(r => r.id)); for (const id of made.keys()) if (!keep.has(id)) made.delete(id);
     for (const sec of document.querySelectorAll('.group')) {
       const els = groups[sec.dataset.group];
       sec.hidden = !els.length;
       sec.querySelector('.n').textContent = els.length ? `· ${els.length}` : '';
-      sec.querySelector('.cards').replaceChildren(...els);
+      const box = sec.querySelector('.cards'), now = [...box.children];
+      if (now.length !== els.length || now.some((c, i) => c !== els[i])) box.replaceChildren(...els); // same order: leave the nodes (and focus) alone
     }
     $('empty').hidden = rows.length > 0;
   }
@@ -48,7 +57,7 @@
   $('write').addEventListener('click', () => L.compose.open().catch(() => {}));
   const opts = o => { document.body.dataset.text = o.text || 'large'; document.body.dataset.dark = String(!!o.dark); };
   L.options.watch(opts);
-  Promise.all([L.options.get().then(opts).catch(() => {}), L.chats.list().then(r => { rows = r; paint(); }), L.apps.list().then(paintApps).catch(() => {})])
+  Promise.all([L.options.get().then(opts).catch(() => {}), L.chats.list().then(r => { rows = r; paint(); }).catch(() => {}), L.apps.list().then(paintApps).catch(() => {})])
     .finally(() => L.ready());
   L.chats.watch(r => { rows = r; paint(); }).catch(() => {});
   setInterval(paint, 60000); // keeps "5 min ago" right; nothing moves

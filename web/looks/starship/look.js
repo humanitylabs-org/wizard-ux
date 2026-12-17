@@ -71,7 +71,7 @@
   $('channel').addEventListener('click', () => L.compose.open().catch(() => {}));
   const opts = o => { document.body.dataset.alert = o.alert || 'cruise'; };
   L.options.watch(opts);
-  Promise.all([L.options.get().then(opts).catch(() => {}), L.chats.list().then(r => { rows = r; paint(); }), L.apps.list().then(paintConsoles).catch(() => {})])
+  Promise.all([L.options.get().then(opts).catch(() => {}), L.chats.list().then(r => { rows = r; paint(); }).catch(() => {}), L.apps.list().then(paintConsoles).catch(() => {})])
     .finally(() => L.ready());
   L.chats.watch(r => { rows = r; paint(); }).catch(() => {});
 })();

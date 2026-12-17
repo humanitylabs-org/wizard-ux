@@ -85,7 +85,7 @@
   $('post').addEventListener('click', () => L.compose.open().catch(() => {}));
   const opts = o => { document.body.dataset.hour = o.hour || 'evening'; };
   L.options.watch(opts);
-  Promise.all([L.options.get().then(opts).catch(() => {}), L.chats.list().then(r => { rows = r; paint(); }), L.apps.list().then(paintStalls).catch(() => {})])
+  Promise.all([L.options.get().then(opts).catch(() => {}), L.chats.list().then(r => { rows = r; paint(); }).catch(() => {}), L.apps.list().then(paintStalls).catch(() => {})])
     .finally(() => L.ready());
   L.chats.watch(r => { rows = r; paint(); }).catch(() => {});
 })();
