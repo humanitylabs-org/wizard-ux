@@ -12,7 +12,7 @@ function fixture(agentIds, collections, focus = null, remembered = {}, spaceOwne
     AGS:()=>({colour:()=>'',sigil:()=>'',isPrivate:()=>false}),agentRec:id=>({id}),
     LIVE:{unified:()=>[],spaceSessions:()=>({rows:[]}),workGroups:()=>({archive:[]}),isNew:()=>false}, matchesFocus:()=>true, rememberedFocus:(w,a)=>remembered[a]||{kind:'agent',key:a} };
   vm.createContext(env);
-  vm.runInContext(cut('  function focusOptions()', '  function focusSection(')+cut('  function focusUseful()', '  // One local picker'), env);
+  vm.runInContext(cut('  function focusOptions()', '  /* Focus only appears once')+cut('  function focusUseful()', '  // One local picker'), env);
   return env.focusStrip({});
 }
 test('one agent without Spaces has no strip',()=>assert.equal(fixture(['hermes'],[]),''));

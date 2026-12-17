@@ -74,7 +74,7 @@ test('Focus sheet and Space picker: All, Spaces and agents show unread, not how 
       workGroups: () => ({ archive: [] }), isNew: () => false, visibleUnread: rs => rs.slice(0, 2) },
     matchesFocus: () => true, rememberedFocus: () => null };
   vm.createContext(env);
-  vm.runInContext(cut(chats, '  function focusOptions()', '  function focusSection(') + cut(chats, '  function focusUseful()', '  // One local picker'), env);
+  vm.runInContext(cut(chats, '  function focusOptions()', '  /* Focus only appears once') + cut(chats, '  function focusUseful()', '  // One local picker'), env);
   const opts = env.focusOptions();
   assert.deepEqual(JSON.parse(JSON.stringify(opts.map(o => [o.kind, o.count, o.unread]))), [['all', 9, 2], ['agent', 9, 2], ['space', 6, 2]]);
   const sheet = opts.map(o => env.focusOption({}, o)).join('');

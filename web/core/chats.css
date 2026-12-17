@@ -692,8 +692,6 @@ body > .mviewer { position: fixed; z-index: 200; }
 /* Agent-owned Spaces: same Focus rows, a single local picker above the strip. */
 .ch-focus-caret { flex: none; font-style: normal; font-size: 12px; opacity: .65; }
 .ch-focus-tab > span { max-width: 18ch; }
-.ch-space-nested { padding: 8px 0 0 20px; }
-.ch-focus-group { margin-top: 12px; }
 .ch-space-shade { position: fixed; z-index: 1900; inset: 0; background: color-mix(in srgb, var(--wz-base, #080610) 48%, transparent); }
 .ch-space-picker { position: absolute; left: 8px; right: 8px; max-height: min(55vh, 440px); display: flex; flex-direction: column; border: 1px solid var(--wz-line, var(--line-2)); border-radius: 18px; background: linear-gradient(var(--wz-overlay, #120b26), var(--wz-overlay, #120b26)), var(--wz-base, var(--bg, #080610)); color: var(--wz-ink, var(--ink, #f4edff)); box-shadow: 0 12px 48px #0007; padding: 8px; overflow: hidden; }
 .ch-space-grab { width: 36px; height: 4px; border-radius: 4px; background: var(--wz-line, var(--line-2)); align-self: center; margin: 0 0 4px; flex: none; }
