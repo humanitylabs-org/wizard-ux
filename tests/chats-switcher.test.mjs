@@ -13,7 +13,8 @@ import vm from 'node:vm';
 const read = f => readFileSync(new URL('../web/' + f, import.meta.url), 'utf8');
 
 // The bar's double-tap timer as core/phone-bar.js has it (that file run on its own, so the rest of the bar stays fake).
-const barDoubleTap = (() => { const c = { window: { WizCore: {} }, Number, Date, Object }; c.window.window = c.window; vm.createContext(c); vm.runInContext(read('core/phone-bar.js'), c); return c.window.WizCore.phoneBar.doubleTap; })();
+// Its timers are the test's own (setTimeout / clearTimeout handed in), so a test says when the double-tap window has passed.
+const barTaps = (setTimeout, clearTimeout) => { const c = { window: { WizCore: {} }, Number, Date, Object, Math, setTimeout, clearTimeout }; c.window.window = c.window; vm.createContext(c); vm.runInContext(read('core/phone-bar.js'), c); const B = c.window.WizCore.phoneBar; return { doubleTap: B.doubleTap, tapWait: B.tapWait, DBL_MS: B.DBL_MS }; };
 // A DOM node with just what the parts touch.
 function node(extra = {}) {
   const cls = new Set();
@@ -49,10 +50,10 @@ function shell({ on = true, current = 'chats', recent = null, views = ['inbox', 
     requestAnimationFrame: f => f(), MutationObserver: class { observe() {} }, addEventListener() {}, Date, Math, JSON, Object, Array, String, console,
   };
   ctx.window.window = ctx.window; vm.createContext(ctx);
-  ctx.window.WizCore.phoneBar = { doubleTap: barDoubleTap, thumb: () => true }; // (the bar's shared double-tap timer, core/phone-bar.js; wizard-ux issue 2630: on for everyone on the phone)
+  ctx.window.WizCore.phoneBar = { ...barTaps(ctx.setTimeout, ctx.clearTimeout), thumb: () => true }; // (the bar's shared double-tap timer, core/phone-bar.js; wizard-ux issue 2630: on for everyone on the phone)
   vm.runInContext(read('app-chatsswitch.js'), ctx);
   const back = [];
-  const api = ctx.window.WizCore.appParts.chatsswitch({ $: s => ({ '#dock': dock, '#orbWrap': orb })[s] || null, appVars: { desks: [{ id: 'dc', wins: ['c'] }], W: { c: w }, sheet: null }, CHATS: { switcher: S, ch: id => (id === 'app' ? { appList: 'wizard-calendar' } : chatState), isHosted: id => id === 'app', chatsBack: win => { calls.back = (calls.back || 0) + 1; if (leave) win.thread = null; }, clearAll: () => { calls.clear++; chatState.q = ''; chatState.filter = ''; } }, CHATS_APP: { id: 'wizard' },
+  const api = ctx.window.WizCore.appParts.chatsswitch({ $: s => ({ '#dock': dock, '#orbWrap': orb })[s] || null, appVars: { desks: [{ id: 'dc', wins: ['c'] }], W: { c: w }, sheet: null }, CHATS: { switcher: S, ch: id => (id === 'app' ? { appList: 'wizard-calendar' } : chatState), isHosted: id => id === 'app', chatsBack: win => { calls.back = (calls.back || 0) + 1; if (leave) win.thread = null; }, openNewDraft: () => { calls.newDraft = (calls.newDraft || 0) + 1; w.thread = '__new__'; }, clearAll: () => { calls.clear++; chatState.q = ''; chatState.filter = ''; } }, CHATS_APP: { id: 'wizard' },
     device, esc: s => String(s), mainChats: x => x === w, phoneBack: { watch: (active, run, name) => back.push({ active, run, name }) }, vib: ms => calls.vib.push(ms) });
   const tile = { dataset: { sec: 'chats' }, setPointerCapture() {}, closest: s => s.includes('[data-sec="chats"]') ? tile : null, dock };
   const other = { dataset: { sec: 'home' }, closest: () => null, dock };
@@ -72,6 +73,8 @@ test('without the four-section bar the Chats tile is today\'s (no sheet, nothing
 test('tap Chats while on Chats opens the sheet; Chats again closes it; from elsewhere it goes to Chats with no sheet', () => {
   const h = shell();
   assert.equal(fire(h.tile, 'click').stopped, true);
+  assert.equal(h.S.isOpen(), false, 'not yet: the tap waits out the double-tap window (issue 3082)');
+  h.runTimers();
   assert.equal(h.S.isOpen(), true, 'the sheet rises');
   assert.match(h.sheet.innerHTML, /data-csview="inbox"[^>]*>.*Inbox.*class="cs-apn">6</s, 'Inbox with its count');
   assert.match(h.sheet.innerHTML, /class="ap-row ap-cur"><button type="button" class="ap-open" role="menuitem" data-csview="inbox"/, 'the view showing is marked');
@@ -85,7 +88,7 @@ test('tap Chats while on Chats opens the sheet; Chats again closes it; from else
 
 test('Back with the sheet open closes only the sheet', () => {
   const h = shell();
-  fire(h.tile, 'click');
+  fire(h.tile, 'click'); h.runTimers();
   const b = h.back.find(x => x.name === 'chats-switcher');
   assert.ok(b && b.active(), 'Back owns the open sheet');
   assert.equal(b.run({}), 'chats-switcher');
@@ -201,7 +204,7 @@ test('switching views: a tag opens its own list, Inbox and Sent leave it; Back f
 test('one menu on the bar: the Chats menu is the apps menu panel, tap waits, hold and let go picks, the tile lit while it is up', () => {
   const h = shell(), menus = [];
   h.ctx.window.WizCore.phoneSections = { ...h.ctx.window.WizCore.phoneSections, menu: (n, open) => menus.push(`${n}:${open}`) };
-  fire(h.tile, 'click');
+  fire(h.tile, 'click'); h.runTimers();
   assert.equal(h.S.isOpen(), true); assert.equal(h.sheet.className, 'ap-panel cs-ap', 'the apps menu\'s panel');
   const html = h.sheet.innerHTML, keys = [...html.matchAll(/class="ap-open" role="menuitem" data-csview="([^"]+)"/g)].map(m => m[1]);
   assert.deepEqual(keys, ['#philosopher', '#@agent:claude', 'inbox', 'sent', 'archived'], 'Folders and Agents on top (wizard-ux issue 2630, on for everyone), Inbox, Sent, Archived last');
@@ -221,7 +224,7 @@ test('one menu on the bar: the Chats menu is the apps menu panel, tap waits, hol
 test('no switch: the phone never draws the old grid sheet', () => {
   const h = shell();
   assert.equal(h.sheet.className, 'ap-panel cs-ap', 'closed: already the panel');
-  fire(h.tile, 'click');
+  fire(h.tile, 'click'); h.runTimers();
   assert.equal(h.sheet.className, 'ap-panel cs-ap'); assert.doesNotMatch(h.sheet.innerHTML, /cs-big|cs-grid|cs-tile/);
 });
 
@@ -246,9 +249,10 @@ const tap = (h, at, t = h.tile) => { fire(t, 'pointerdown', { timeStamp: at, isP
 test('2373: from Sent, a tag or Archived a double tap shows Inbox at the top with no menu left open', () => {
   for (const from of ['sent', '#philosopher', 'archived']) {
     const h = shell(); h.setCur(from);
-    tap(h, 1000); assert.equal(h.S.isOpen(), true, 'a single tap still opens the menu');
+    tap(h, 1000); assert.equal(h.S.isOpen(), false, 'the first tap waits (issue 3082)');
     const r = tap(h, 1150);
-    assert.equal(r.stopped, true); assert.equal(h.S.isOpen(), false, from + ': the menu is closed in the same tap');
+    assert.equal(r.stopped, true); assert.equal(h.S.isOpen(), false, from + ': no menu');
+    h.runTimers(); assert.equal(h.S.isOpen(), false, from + ': the menu never comes');
     assert.deepEqual(h.calls.go, ['inbox'], from + ': Inbox'); assert.equal(h.scroller.scrollTop, 0, from + ': scrolled to the top');
     assert.equal(h.chatState.listPlace, null, 'the old list place is not put back');
   }
@@ -256,10 +260,10 @@ test('2373: from Sent, a tag or Archived a double tap shows Inbox at the top wit
 
 test('2373: on Inbox a double tap only scrolls to the top; a search or filter is cleared', () => {
   const h = shell();
-  tap(h, 1000); tap(h, 1100);
+  tap(h, 1000); tap(h, 1100); h.runTimers();
   assert.deepEqual(h.calls.go, [], 'Inbox stays Inbox'); assert.equal(h.scroller.scrollTop, 0); assert.equal(h.S.isOpen(), false); assert.equal(h.calls.clear, 0, 'nothing else changes');
   const q = shell({ list: { q: 'garden', tsearch: true } });
-  tap(q, 1000); tap(q, 1100);
+  tap(q, 1000); tap(q, 1100); q.runTimers();
   assert.equal(q.calls.clear, 1, 'the search goes'); assert.equal(q.chatState.q, ''); assert.equal(q.chatState.tsearch, false);
 });
 
@@ -267,27 +271,27 @@ test('2373: from another section the first tap goes to Chats as before, the seco
   const h = shell({ current: 'home' }); h.setCur('sent');
   assert.equal(tap(h, 1000).stopped, false, 'the first tap goes on to the sections bar (Chats opens)');
   h.setSection('chats'); // (app-sections.js went to Chats)
-  tap(h, 1200);
+  tap(h, 1200); h.runTimers(); // (the window passed: no third tap)
   assert.deepEqual(h.calls.go, ['inbox']); assert.equal(h.S.isOpen(), false); assert.equal(h.scroller.scrollTop, 0);
 });
 
-test('2373: slow taps and a third tap keep today\'s behaviour', () => {
+test('2373: slow taps keep today\'s behaviour; a third quick tap is New chat (issue 2994), not a second Inbox', () => {
   const slow = shell(); slow.setCur('sent');
-  tap(slow, 1000); tap(slow, 1500);
+  tap(slow, 1000); slow.runTimers(); tap(slow, 1500); slow.runTimers();
   assert.equal(slow.S.isOpen(), false, 'two slow taps: open, then close'); assert.deepEqual(slow.calls.go, []);
   const three = shell(); three.setCur('sent');
-  tap(three, 1000); tap(three, 1100); assert.deepEqual(three.calls.go, ['inbox']);
-  tap(three, 1200); assert.equal(three.calls.go.length, 1, 'a third quick tap starts a new pair, not a second jump');
+  tap(three, 1000); tap(three, 1100); three.runTimers(); assert.deepEqual(three.calls.go, ['inbox']);
+  tap(three, 1200); assert.equal(three.calls.go.length, 1, 'a third quick tap is no second jump'); assert.equal(three.calls.newDraft, 1);
 });
 
 test('2373: main versus routed agents (host-profile, container, restricted): an agent\'s list goes back to the main Inbox, an open chat of any agent closes onto it (issue 2564)', () => {
   for (const [agent, kind] of [['hermes', 'main'], ['host-ops', 'host-profile'], ['box', 'container'], ['locked', 'restricted']]) {
     const view = kind === 'main' ? 'sent' : '#@agent:' + agent;
     const h = shell({ views: ['inbox', 'sent', 'archived', '#@agent:host-ops', '#@agent:box', '#@agent:locked'] }); h.setCur(view);
-    tap(h, 1000); tap(h, 1100);
+    tap(h, 1000); tap(h, 1100); h.runTimers();
     assert.deepEqual(h.calls.go, ['inbox'], kind + ': its list -> the main Inbox'); assert.equal(h.scroller.scrollTop, 0, kind);
     const t = shell({ thread: { id: 'qa-' + agent, agent, kind } }); t.setCur(view);
-    tap(t, 1000); tap(t, 1100);
+    tap(t, 1000); tap(t, 1100); t.runTimers();
     assert.equal(t.w.thread, null, kind + ': its open chat closes'); assert.deepEqual(t.calls.go, ['inbox'], kind); assert.equal(t.S.isOpen(), false, kind + ': no menu left'); assert.equal(t.scroller.scrollTop, 0, kind);
   }
 });
@@ -296,21 +300,21 @@ test('2373: main versus routed agents (host-profile, container, restricted): an 
 test('2564: from an open chat a double tap closes it as Back does and shows Inbox at the top', () => {
   for (const from of ['inbox', 'sent', '#philosopher']) {
     const h = shell({ thread: 'qa-read' }); h.setCur(from);
-    tap(h, 1000); tap(h, 1200);
+    tap(h, 1000); tap(h, 1200); h.runTimers();
     assert.equal(h.calls.back, 1, from + ': the chat is left the way Back leaves it'); assert.equal(h.w.thread, null);
     assert.deepEqual(h.calls.go, from === 'inbox' ? [] : ['inbox'], from); assert.equal(h.scroller.scrollTop, 0, from + ': at the top'); assert.equal(h.S.isOpen(), false);
   }
   const stay = shell({ thread: 'qa-incognito', leave: false }); stay.setCur('sent'); // (Incognito asks before it closes)
-  tap(stay, 1000); tap(stay, 1200);
+  tap(stay, 1000); tap(stay, 1200); stay.runTimers();
   assert.equal(stay.w.thread, 'qa-incognito', 'a chat that asks first stays'); assert.deepEqual(stay.calls.go, [], 'and nothing moves under it');
 });
 
 test('2564: a phone-paced double tap (up to 450 ms finger-down to finger-down) counts; slower is two taps', () => {
   for (const gap of [150, 300, 420, 449]) {
-    const h = shell(); h.setCur('sent'); tap(h, 1000); tap(h, 1000 + gap);
+    const h = shell(); h.setCur('sent'); tap(h, 1000); tap(h, 1000 + gap); h.runTimers();
     assert.deepEqual(h.calls.go, ['inbox'], gap + ' ms: Inbox'); assert.equal(h.S.isOpen(), false);
   }
-  const slow = shell(); slow.setCur('sent'); tap(slow, 1000); tap(slow, 1460);
+  const slow = shell(); slow.setCur('sent'); tap(slow, 1000); slow.runTimers(); tap(slow, 1460); slow.runTimers();
   assert.deepEqual(slow.calls.go, [], '460 ms: two taps (menu, then closed)'); assert.equal(slow.S.isOpen(), false);
 });
 
@@ -318,16 +322,16 @@ test('2564: a quick tap whose finger-up comes in after the hold timer (a busy ph
   // From Chats on Sent: the first tap opens the menu; the second finger goes down, the page is busy, the hold timer runs
   // before the finger-up is handled. By the touch's own times it was a 40 ms tap: the double tap still lands on Inbox.
   const h = shell(); h.setCur('sent');
-  tap(h, 1000); assert.equal(h.S.isOpen(), true);
+  tap(h, 1000); assert.equal(h.S.isOpen(), false, '(the first tap waits, issue 3082)');
   fire(h.tile, 'pointerdown', { timeStamp: 1200, isPrimary: true }); h.runTimers();
   fire(h.tile, 'pointerup', { timeStamp: 1240 });
-  const r = fire(h.tile, 'click', { timeStamp: 1245 });
+  const r = fire(h.tile, 'click', { timeStamp: 1245 }); h.runTimers();
   assert.equal(r.stopped, true); assert.deepEqual(h.calls.go, ['inbox']); assert.equal(h.S.isOpen(), false);
   // From Home the late timer even opened the hold menu: it goes again, and a lone quick tap on Chats opens the tap menu.
   const one = shell(); one.setCur('sent');
   fire(one.tile, 'pointerdown', { timeStamp: 5000, isPrimary: true }); one.runTimers(); assert.equal(one.S.isOpen(), true, '(the late hold timer)');
   fire(one.tile, 'pointerup', { timeStamp: 5060 });
-  fire(one.tile, 'click', { timeStamp: 5065 });
+  fire(one.tile, 'click', { timeStamp: 5065 }); one.runTimers();
   assert.equal(one.S.isOpen(), true, 'a single quick tap on Chats: its menu, as a tap'); assert.equal(one.sheet.dataset.how, 'tap');
   // A real hold (the finger up 600 ms later) is still the hold.
   const hold = shell(); hold.setCur('sent');
@@ -351,4 +355,68 @@ test('an app\'s chats list: its title menu switches its own view over the app, n
   h.S.pick('archived');
   assert.deepEqual(h.calls.goWin, ['app', 'c'], 'then main Chats as before');
   assert.deepEqual(h.calls.sections, ['chats']);
+});
+
+// wizard-ux issue 3082 (James, 17 Dec 2026: "the single tap should wait however many milliseconds to confirm it's not a
+// double tap or a triple tap before displaying the pop-up"): with Chats in front the menu (one tap) and Inbox (two taps)
+// wait out the bar's double-tap window (WizCore.phoneBar.tapWait, core/phone-bar.js), so a double tap never shows the
+// menu and a triple tap shows neither the menu nor Inbox before its New chat. `seen` is what each event left on screen.
+const seen = (h, step) => ({ step, menu: h.S.isOpen(), view: h.S.view(), thread: h.w.thread });
+const taps = (h, times) => { const out = []; for (const at of times) { fire(h.tile, 'pointerdown', { timeStamp: at, isPrimary: true }); out.push(seen(h, at + ' down')); fire(h.tile, 'pointerup', { timeStamp: at + 40 }); fire(h.tile, 'click', { timeStamp: at + 45 }); out.push(seen(h, at + ' click')); } return out; };
+
+test('3082: the bar\'s tapWait runs a waiting tap once the window since its finger-down has passed; the next finger-down drops it', () => {
+  const timers = [], set = (f, ms) => { timers.push({ f, ms }); return timers.length; }, clear = id => { if (timers[id - 1]) timers[id - 1].f = null; };
+  const B = barTaps(set, clear), t = B.tapWait(), ran = [];
+  assert.equal(B.DBL_MS, 450);
+  t.down({ timeStamp: 1000 }); t.later({ timeStamp: 1045 }, () => ran.push('one'));
+  assert.equal(timers.at(-1).ms, 405, 'the rest of the window, by the events\' own times'); assert.equal(t.pending(), true);
+  t.down({ timeStamp: 1200 }); assert.equal(t.pending(), false, 'a second finger-down drops it'); assert.equal(t.double(), true);
+  timers.splice(0).forEach(x => x.f?.()); assert.deepEqual(ran, [], 'dropped: never runs');
+  t.down({ timeStamp: 5000 }); t.later({ timeStamp: 5600 }, () => ran.push('late'));
+  assert.equal(timers.at(-1).ms, 0, 'a click a busy phone got after the window: at once'); timers.splice(0).forEach(x => x.f?.()); assert.deepEqual(ran, ['late']);
+  t.later({ timeStamp: 6000 }, () => ran.push('x')); assert.equal(t.cancel(), true); assert.equal(t.cancel(), false);
+});
+
+test('3082: one tap opens the menu only after the double-tap window; a second finger-down inside it cancels the menu', () => {
+  const h = shell(); h.setCur('sent');
+  const s = taps(h, [1000]);
+  assert.ok(s.every(x => !x.menu), 'no menu while the window runs ' + JSON.stringify(s));
+  h.runTimers(); assert.equal(h.S.isOpen(), true, 'the window passed: the menu'); assert.equal(h.sheet.dataset.how, 'tap');
+  // (a tap with it up closes it at once, no wait)
+  taps(h, [3000]); assert.equal(h.S.isOpen(), false, 'a tap with the menu up closes it at once');
+  const c = shell(); c.setCur('sent');
+  taps(c, [1000]); fire(c.tile, 'pointerdown', { timeStamp: 1300, isPrimary: true }); c.runTimers();
+  assert.equal(c.S.isOpen(), true, '(the finger held: the hold menu, as before)'); assert.equal(c.sheet.dataset.how, 'hold');
+});
+
+test('3082: a double tap never shows the menu; Inbox comes once the second tap\'s window has passed', () => {
+  for (const from of ['sent', '#philosopher', 'archived']) {
+    const h = shell(), opens = []; h.setCur(from);
+    h.ctx.window.WizCore.phoneSections = { ...h.ctx.window.WizCore.phoneSections, menu: (n, open) => opens.push(open) };
+    const s = taps(h, [1000, 1180]);
+    assert.ok(s.every(x => !x.menu && x.view === from), from + ': nothing shows during the taps ' + JSON.stringify(s));
+    h.runTimers();
+    assert.deepEqual(opens, [], from + ': the menu never opened'); assert.equal(h.S.view(), 'inbox', from + ': Inbox'); assert.equal(h.scroller.scrollTop, 0);
+  }
+});
+
+test('3082: Back (or another section) before a double tap\'s window ran out drops its Inbox: it never pulls back to Chats', () => {
+  const h = shell(); h.setCur('sent');
+  taps(h, [1000, 1180]); h.setSection('home'); // (Android Back: app-back.js went Home)
+  h.runTimers();
+  assert.deepEqual(h.calls.sections, [], 'stays Home'); assert.deepEqual(h.calls.go, [], 'and Chats is left as it was');
+});
+
+test('3082: a triple tap goes straight to New chat: no menu and no Inbox step shows first (from a list and from an open chat)', () => {
+  for (const thread of [null, 'qa-read']) {
+    const h = shell({ thread }), opens = []; h.setCur('sent');
+    h.ctx.window.WizCore.phoneSections = { ...h.ctx.window.WizCore.phoneSections, menu: (n, open) => opens.push(open) };
+    const s = taps(h, [1000, 1180, 1360]);
+    const before = s.slice(0, -1), last = s.at(-1);
+    assert.ok(before.every(x => !x.menu && x.view === 'sent' && x.thread === thread), (thread || 'list') + ': neither the menu nor Inbox before the third tap ' + JSON.stringify(s));
+    assert.equal(last.thread, '__new__', 'the third tap: New chat'); assert.equal(h.calls.newDraft, 1);
+    h.runTimers(); assert.deepEqual(opens, [], 'the menu never opened'); assert.equal(h.w.thread, '__new__', 'nothing waiting comes after it');
+    assert.equal(h.S.view(), 'inbox', 'behind it the list is on Inbox, as after the pair before (Back lands there)');
+    assert.equal(h.calls.vib.length, 1, 'one buzz, the New chat\'s');
+  }
 });

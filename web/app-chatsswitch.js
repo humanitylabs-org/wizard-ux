@@ -188,28 +188,37 @@ window.WizCore.appParts.chatsswitch = function ({ $, appVars, CHATS, CHATS_APP, 
   }
   $('#dock').addEventListener('pointerup', csFingerEnd, true); $('#dock').addEventListener('pointercancel', csFingerEnd, true);
   // A tap on Chats while Chats is in front: the sheet (again: it closes). From elsewhere: app-sections.js goes to Chats.
+  // The sheet and the double tap's Inbox wait out the double-tap window (wizard-ux issue 3082, csTapper().later), so a
+  // double tap never shows the sheet and a triple tap shows neither the sheet nor Inbox before its New chat.
   $('#dock').addEventListener('click', e => {
     const b = csTile(e); if (!b || !csOn()) return;
     if (Date.now() < csQuiet) { e.stopPropagation(); return; }
-    if (csTriple()) { e.stopPropagation(); csNewChat(); return; } // a third quick tap (wizard-ux issue 2994)
-    if (csDouble()) { e.stopPropagation(); csInbox(); return; } // the second tap of a double tap (wizard-ux issue 2373)
+    if (csTriple()) { e.stopPropagation(); csTapper()?.cancel?.(); csInbox(true); csNewChat(); return; } // a third quick tap (wizard-ux issue 2994)
+    // (the second tap of a double tap, wizard-ux issue 2373; Back or another section before the window ran out: dropped)
+    if (csDouble()) { e.stopPropagation(); csClose(); csLater(e, () => { if (P()?.current?.() === 'chats') csInbox(); }); return; }
     if (csState.open || Date.now() - csState.closedAt < 400) { e.stopPropagation(); csClose(); return; }
-    if (P()?.current?.() === 'chats') { e.stopPropagation(); csOpen('tap'); }
+    if (P()?.current?.() === 'chats') { e.stopPropagation(); csLater(e, () => { if (!csState.open && csOn() && P()?.current?.() === 'chats') csOpen('tap'); }); }
   }, true);
+  // (a press anywhere else drops a tap still waiting: the sheet or Inbox never comes up over what it went to)
+  addEventListener('pointerdown', e => { if (!csTile(e)) csTapper()?.cancel?.(); }, true);
 
   /* ---- double-tap Chats: back to Inbox (wizard-ux issue 2373; James, 3 Dec 2026: "if I'm on chats and I have
    * selected another filter, can we make it so double tapping the chats button returns to the inbox?") ----
-   * A second tap on the tile within the double-tap window: the menu the first tap opened closes and, in the same
-   * handler, the list shows Inbox (a search or filter cleared) scrolled to the top; from another section the first tap
+   * A second tap on the tile within the double-tap window: the menu the first tap would have opened never comes and,
+   * once this tap's own window has passed with no third tap (wizard-ux issue 3082), the list shows Inbox (a search or
+   * filter cleared) scrolled to the top; from another section the first tap
    * went to Chats as always and the second lands on Inbox. From an open chat it closes the chat as Back does and shows
    * Inbox (wizard-ux issue 2564: "wherever he is, a double tap on Chats should land on the Inbox list"). Single taps,
    * the hold and the flip are as before. The pair's timing is the bar's shared one (WizCore.phoneBar.doubleTap,
    * core/phone-bar.js: 450 ms finger-down to finger-down, by the events' own time stamps), as Home's is (issue 2647). */
   var csTap = null;
-  const csTapper = () => csTap || (csTap = window.WizCore.phoneBar?.doubleTap?.() || null);
+  const csTapper = () => csTap || (csTap = window.WizCore.phoneBar?.tapWait?.() || window.WizCore.phoneBar?.doubleTap?.() || null);
   function csDownAt(e) { csTapper()?.down(e); }
   function csDouble() { return !!csTapper()?.double(); }
-  function csInbox() {
+  // f once the double-tap window has passed with no further finger-down (WizCore.phoneBar.tapWait; issue 3082).
+  function csLater(e, f) { const t = csTapper(); if (t?.later) t.later(e, f); else f(); }
+  // quiet: the triple tap's own step on its way to New chat (no buzz of its own; nothing paints in between).
+  function csInbox(quiet = false) {
     csClose();
     if (P()?.current?.() !== 'chats') P()?.go?.('chats');
     const w = csWin(); if (!w) return false;
@@ -222,12 +231,13 @@ window.WizCore.appParts.chatsswitch = function ({ $, appVars, CHATS, CHATS_APP, 
     const at = `.win[data-win="${String(w.id).replace(/["\\]/g, '\\$&')}"]`;
     const up = () => { const sc = document.querySelector(`${at} .ch-list > .ch-scroll`) || document.querySelector(`${at} .ch-scroll`); if (sc && sc.scrollTop) sc.scrollTop = 0; };
     up(); requestAnimationFrame(up); // (and once more after a repaint that would put the old place back)
-    vib(8); return true;
+    if (!quiet) vib(8); return true;
   }
 
   /* ---- triple-tap Chats: New chat, ready to type (wizard-ux issue 2994, on for everyone) ----
-   * A third tap within the double-tap window of the pair's second tap (WizCore.phoneBar.doubleTap's triple()): the pair
-   * already showed Inbox, so this tap opens the list's New chat (CHATS.openNewDraft, as its + does: a New chat holding
+   * A third tap within the double-tap window of the pair's second tap (WizCore.phoneBar.doubleTap's triple()): the
+   * pair's Inbox never showed (it was waiting, issue 3082), so this tap does the pair's step quietly (an open chat left
+   * as Back leaves it, the list on Inbox) and, before anything paints, opens the list's New chat (CHATS.openNewDraft, as its + does: a New chat holding
    * words is kept as a saved draft) and focuses its field in the same handler, so a phone raises its keyboard. Nothing
    * is sent or created. A chat that would not close for the pair (e.g. Incognito asking first) stays as it is. */
   function csTriple() { return !!csTapper()?.triple?.(); }

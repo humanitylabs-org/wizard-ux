@@ -7,11 +7,12 @@
  * phone's own bar code (core/phone-bar.js: its tiles, the Messenger slot's synced pin, the phone's app menu and the
  * Chats views menu). This part only says what each tile does here and what is in front:
  *   Home       Home (the new chat);
- *   AI chats   Chats as it was (from an app: the chat or the list), and with Chats in front its views menu;
+ *   AI chats   Chats as it was (from an app: the chat or the list), and with Chats in front its views menu; two
+ *              quick taps the list on Inbox, three Home's new chat (the phone's, wizard-ux issue 3082);
  *   Messenger  the slot's app (the phone's pin, ui-preferences phoneSlot: the same on the phone and here);
  *   Apps       the last other app in front; the slot in front again (or nothing there yet) opens the app menu.
  * Wider than ONE.from: the Apps column as it was (the open app stays open). */
-export function phonebarPart({ aadVars, badgeText, behindThread, goApp, goHome, one, oneSplit, orbBox, root, side, toast, vtList }) {
+export function phonebarPart({ aadVars, api, badgeText, behindThread, goApp, goHome, one, oneSplit, orbBox, root, side, toast, vtList }) {
   let hidePanel, paintTop; // late-bound: desktop.js declares these after the call, see bindLate
   const on = () => one();
   let bar = null;
@@ -34,6 +35,17 @@ export function phonebarPart({ aadVars, badgeText, behindThread, goApp, goHome, 
       },
       // a view picked from the Chats menu: the list in front (narrower than the split it replaces the chat)
       chatsList: () => { if (!aadVars.pane && !oneSplit() && !aadVars.oneList) { aadVars.oneList = true; paintTop(); } },
+      // AI chats' double tap (wizard-ux issue 3082, as the phone's): the list in front, on Inbox at the top; triple: Home's
+      // new chat, its field focused (the phone's New chat ready to type)
+      chatsInbox: () => {
+        if (aadVars.pane) { aadVars.oneList = true; hidePanel(); } else if (!oneSplit() && !aadVars.oneList) { aadVars.oneList = true; paintTop(); }
+        return !!api?.sessions?.inbox?.();
+      },
+      chatsNew: () => {
+        goHome();
+        const type = () => { const ta = root.querySelector?.('.aad-composer textarea, .ch-compose textarea'); if (ta && ta.getClientRects().length && document.activeElement !== ta) ta.focus(); };
+        type(); requestAnimationFrame(type);
+      },
       app: id => goApp(id),
       store: () => goApp('app-store'),
       chatsTitle: () => side.querySelector?.('[data-chswitch]') || null,
