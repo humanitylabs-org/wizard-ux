@@ -14,7 +14,7 @@ const body = deskbar.slice(start, end);
 
 function shell({ shellKind = 'phone', cls = [] } = {}) {
   const classes = el => { const s = new Set(); return { add: c => s.add(c), remove: c => s.delete(c), contains: c => s.has(c), toggle: (c, on) => (on ? s.add(c) : s.delete(c), on), get list() { return [...s]; } }; };
-  const toastEl = { dataset: {}, classList: classes(), innerHTML: '', title: '', get textContent() { return this.innerHTML.replace(/<[^>]+>/g, ''); } };
+  const toastEl = { dataset: {}, classList: classes(), innerHTML: '', title: '', get textContent() { return this.innerHTML.split('<').map((part, i) => (i ? part.slice(part.indexOf('>') + 1) : part)).join(''); } };
   const device = { classList: classes() }; cls.forEach(c => device.classList.add(c));
   const timer = { fn: null, ms: 0, cleared: 0 };
   const ctx = {
