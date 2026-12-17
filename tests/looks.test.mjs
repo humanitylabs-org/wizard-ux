@@ -334,6 +334,42 @@ test('an app opened from a Look stays in front until it is closed, then the Look
   assert.equal(root.dataset.away, undefined);
 });
 
+test('Back or Esc with nothing left to step back, or his own × on a window, brings the Look back (the app keeps running)', async () => {
+  for (const step of ['back:', 'back:root', 'back:mono', 'window:x', 'window:x+window']) {
+    const sh = fakeShell();
+    const p = shellPage({ stored: { id: 'office', at: 1, options: {} }, shell: sh });
+    await p.settle(); p.attach();
+    assert.equal((await p.send('apps.open', { id: 'app-store' })).ok, true);
+    const root = p.document.querySelector('.wos-look');
+    sh.front = { view: 'desk', thread: null, app: 'app-store', home: false };
+    closed(p, sh, 'back:hosted'); // a step inside the store
+    assert.equal(root.dataset.away, 'true', 'a step inside the app keeps it in front');
+    // Esc / Back at the app's root, or his own × on any window (closeWin's report follows it): Classic leaves the app on its desk
+    if (step === 'window:x+window') { for (const fn of [...sh.closers]) { fn('window:x'); fn('window'); } p.runTimers(1000); } else closed(p, sh, step);
+    assert.equal(root.dataset.away, undefined, `${step}: the Look is back, never the bare Classic window`);
+  }
+  // Settings is closed by its own step: a Back the shell had nothing for while Settings is still open changes nothing.
+  {
+    // The AI apps view's own Back ('back:surface'): nothing changed in front and no step inside the app = its root.
+    const sh = fakeShell();
+    sh.front = { view: 'desk', thread: null, app: 'app-store', desk: 2, home: false };
+    const p = shellPage({ stored: { id: 'office', at: 1, options: {} }, shell: sh });
+    await p.settle(); p.attach();
+    assert.equal((await p.send('apps.open', { id: 'app-store' })).ok, true);
+    const root = p.document.querySelector('.wos-look');
+    for (const fn of [...sh.closers]) { fn('back:handled'); fn('back:surface'); } p.runTimers(1000);
+    assert.equal(root.dataset.away, 'true', 'a step inside the app keeps it in front');
+    closed(p, sh, 'back:surface');
+    assert.equal(root.dataset.away, undefined, 'Back with nothing left in the app: the Look is back');
+  }
+  const sh = fakeShell();
+  const p = shellPage({ stored: { id: 'office', at: 1, options: {} }, shell: sh });
+  await p.settle(); p.attach();
+  p.document.querySelector('.wos-look-cog').dispatchEvent({ type: 'click' });
+  closed(p, sh, 'back:');
+  assert.equal(p.document.querySelector('.wos-look').dataset.away, 'true', 'Settings stays until it closes');
+});
+
 test('the phone: Home (the Home tab, or Back to Home) after an app the Look opened brings the Look back', async () => {
   const sh = fakeShell();
   sh.openApp = id => { sh.calls.push('app:' + id); return true; }; // the app's window comes up after the open returns

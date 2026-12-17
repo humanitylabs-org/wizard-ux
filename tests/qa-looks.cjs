@@ -117,6 +117,13 @@ const shot = async (page, name) => { if (out) await page.screenshot({ path: path
 // The shell's own Settings button (under a Look, or in Classic) and the Look's cog, as rects.
 const shellCog = page => page.evaluate(() => { const b = [...document.querySelectorAll('button[aria-label^="Settings"], #settingsBtn')].find(x => !x.closest('.wos-look, .st-root, [hidden], [inert]') && x.getBoundingClientRect().width >= 12 && getComputedStyle(x).visibility !== 'hidden'); if (!b) return null; const r = b.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; });
 const lookCog = page => page.evaluate(() => { const c = document.querySelector('.wos-look-cog'); if (!c || c.hidden) return null; const r = c.getBoundingClientRect(); const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), onTop: top === c || c.contains(top), label: c.getAttribute('aria-label') }; });
+// Desktop ways to close the app a door opened: Esc, browser Back, the focused window's × (Classic) or the panel's hide (AI apps).
+const DESK_WAYS = ['esc', 'browser', 'x'];
+async function deskClose(page, way) {
+  if (way === 'esc') return page.keyboard.press('Escape');
+  if (way === 'browser') return page.goBack({ timeout: 3000 }).catch(() => {});
+  return page.evaluate(() => { const b = [...document.querySelectorAll('.win.focus .wbar [data-wact="close"], .aad-px')].find(x => x.getClientRects().length && !x.closest('[hidden]')); b?.click(); return !!b; });
+}
 const front = page => page.evaluate(() => { const sh = window.WosSkinHost.looksShell, el = document.querySelector('.wos-look'); return { look: el?.dataset.look || '', away: el?.dataset.away === 'true', settings: sh.settingsOpen(), route: sh.route() }; });
 // Close what is in front the way a person does: phone Back, desktop Esc (each press is one step back).
 async function closeFront(page) {
@@ -345,17 +352,18 @@ async function closeFront(page) {
           r.appClosed = await closeFront(s.page);
           assert.ok(r.appClosed, `${name}: closing the app brings the Office back ${JSON.stringify(await front(s.page))}`);
           // Phone: every app door, closed with Android Back and with the Home tab, lands on the Office (never bare Home).
-          // A desktop that shows the phone's bar (900 px): its Home tab does the same.
+          // Desktop: Esc, browser Back and the window's own × / hide, and the Home tab where the phone's bar shows (900 px).
           const homeTab = await s.page.locator('.sec-tile[data-sec="home"]:visible').count();
-          if (VARIANTS[name].phone || homeTab) {
+          {
             const apps = (await fr.locator('.door:not([data-app="wizard"])').evaluateAll(n => n.map(d => d.dataset.app))).slice(0, 4);
             r.doorWays = {};
-            for (const way of VARIANTS[name].phone ? ['native', 'home'] : ['home']) for (const a of apps) {
+            for (const way of VARIANTS[name].phone ? ['native', 'home'] : [...(homeTab ? ['home'] : []), ...DESK_WAYS]) for (const a of apps) {
               await nap(400);
               await fr.locator(`.door[data-app="${a}"]`).dispatchEvent('click');
               const open = await s.page.waitForFunction(() => document.querySelector('.wos-look')?.dataset.away === 'true', null, { timeout: 4000 }).then(() => true, () => false);
               await nap(1200);
               if (way === 'native') await s.page.evaluate(() => window.__wosNativeBack());
+              else if (way !== 'home') await deskClose(s.page, way);
               else await s.page.locator('.sec-tile[data-sec="home"]:visible').first().click();
               const back = await s.page.waitForFunction(() => document.querySelector('.wos-look') && document.querySelector('.wos-look').dataset.away !== 'true', null, { timeout: 2500 }).then(() => true, () => false);
               r.doorWays[way + ':' + a] = open && back ? 'ok' : `fail(open=${open},back=${back},${JSON.stringify((await front(s.page)).route)})`;

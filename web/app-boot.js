@@ -119,7 +119,7 @@ window.WizCore.appParts.boot = function ({ $, APP, APPS, appVars, armBack, backS
     const did = backStep();
     window.__backLog = (window.__backLog || []).concat(did ? 'native:' + did : 'native:root').slice(-30);
     if (!did) toast('⌂', "You're home", 1200);
-    globalThis.WosSkinHost?.closed?.('back');
+    globalThis.WosSkinHost?.closed?.('back:' + (did || 'root'));
     return did || 'root';
   };
   if (/WizardOS-Android\//.test(navigator.userAgent)) document.documentElement.classList.add('native-app');

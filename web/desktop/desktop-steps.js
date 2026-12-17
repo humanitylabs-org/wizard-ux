@@ -282,7 +282,7 @@ window.WizCore.desktopParts.steps = function ({ $, $$, ago, APP, appOf, APPS, C,
     if (act === 'hud-home') return hudDock({ to: 0 });
     if (act === 'panel-back') return panelBack(id);
     if (act === 'close' && desktopVars.hud?.id === id) return canLeave(id) && hudClose();
-    if (act === 'close') return desktopHost.close(id);
+    if (act === 'close') { globalThis.WosSkinHost?.closed?.('window:x'); return desktopHost.close(id); } // the owner's ×: a Look comes back (issue 3095)
     if (act === 'reload') return reloadWin(id);
     if (act === 'mono') return toggleMono();
     if (act === 'pop') { const a = appOf(w); let href = a.url; try { href = el.querySelector('iframe').contentWindow.location.href; } catch (err) {} return window.open(href, '_blank', 'noopener'); }

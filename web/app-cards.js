@@ -309,7 +309,7 @@ window.WizCore.appParts.cards = function ({ $, $$, APP, applyLayout, APPS, appTi
     const we = e.target.closest('.win'); if (!we) return;
     const id = we.dataset.win, w = appVars.W[id]; if (!w) return;
     const wa = e.target.closest('[data-wact]')?.dataset.wact;
-    if (wa === 'close') return closeWin(id);
+    if (wa === 'close') { globalThis.WosSkinHost?.closed?.('window:x'); return closeWin(id); } // the owner's ×: a Look comes back (issue 3095)
     if (wa === 'pin') return pinWin(id);
     if (wa === 'detach') return detachBound(id);
     if (wa === 'appchats') return window.WosAppChats?.tapButton(id); // wizard-ux issue 2273

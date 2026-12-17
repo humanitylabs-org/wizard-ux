@@ -301,7 +301,10 @@ window.WizCore.desktopParts.boot = function ({ $$, APP, appAt, appOf, APPS, ask,
     appBack(id) {
       const w = Object.values(desktopVars.W).find(w => w.app === 'frame' && w.appId === id && winEl(w.id)?.getClientRects().length);
       if (!w) return false;
-      window.WizAppServices?.back(winEl(w.id)?.querySelector('iframe'));
+      // At its root (now, or when a sandboxed app answers later) a Look that opened it comes back (issue 3095).
+      const atRoot = () => globalThis.WosSkinHost?.closed?.('back:root');
+      const r = window.WizAppServices?.back(winEl(w.id)?.querySelector('iframe'), atRoot);
+      if (r === 'handled') globalThis.WosSkinHost?.closed?.('back:handled'); else if (r !== 'pending') atRoot();
       return true; // atRoot/notReady never means close the app
     },
     layoutRecovery(on) {

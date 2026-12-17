@@ -290,12 +290,29 @@
     return (!!v && v !== 'idle') || realThread(r) || draftUp(r);
   }
   // The shell closed something: after its repaint, the Look comes back when what it opened is gone.
-  function onShellClosed() {
+  // The owner is done with what the Look opened: a Back or Esc step the shell had nothing left for ('back:' + its step:
+  // '' or 'root'; 'mono' only leaves full screen), or his own tap on a window's × or hide ('window:x', whichever window:
+  // the windows behind a Look are Classic's). The Look comes back; an app keeps running behind it, as Classic leaves it.
+  // Any other report (a step inside it, the shell closing something) asks what is in front. Settings closes by itself,
+  // and a new chat he is writing stays.
+  // A layout's own Back ('back:surface') that changed nothing in front, with no step inside the app ('back:handled'),
+  // is a Back at the app's root too.
+  const DONE = new Set(['back:', 'back:root', 'back:mono', 'window:x']), INNER = new Set(['back:handled', 'back:hosted']);
+  const same = (a = {}, b = {}) => appOf(a) === appOf(b) && a.thread === b.thread && a.desk === b.desk && a.view === b.view;
+  function onShellClosed(how) {
     const mine = cur, w = mine?.aside; if (!w) return;
     clearTimeout(w.t);
+    const h = String(how || '');
+    if (w.kind !== 'settings' && DONE.has(h)) w.done = true; // a report right after it (closeWin's) keeps it
+    if (INNER.has(h)) w.inner = true;
+    if (h === 'back:surface' && w.kind === 'app') w.surface = true;
     w.t = setTimeout(() => {
       if (cur !== mine || mine.aside !== w) return;
-      if (!inFront(w, shellAdapter())) back();
+      const sh = shellAdapter();
+      let st = false, r = {}; try { st = !!sh?.settingsOpen?.(); r = sh?.route?.() || {}; } catch (_) {}
+      const done = w.done || (w.surface && !w.inner && !!w.snap && same(r, w.snap));
+      if ((done && !st && !draftUp(r)) || !inFront(w, sh)) back();
+      w.done = w.inner = w.surface = false;
     }, CLOSE_SETTLE_MS);
   }
   function away(kind = 'voice', id = '') {

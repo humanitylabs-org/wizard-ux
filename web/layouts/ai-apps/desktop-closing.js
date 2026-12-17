@@ -10,6 +10,7 @@ export function closingPart({ aadVars, anim, api, cX, doneLoading, DRAFT, FEED, 
   let here, paintTop; // late-bound: desktop.js declares these after the call, see bindLate
   function hidePanel({ home: goBack = true } = {}) {
     if (!aadVars.pane || aadVars.closing) return !!aadVars.pane;
+    globalThis.WosSkinHost?.closed?.('window'); // the app panel hides: a Look that opened it comes back (issue 3095)
     const was = aadVars.pane, el0 = was.el, w0 = el0.getBoundingClientRect?.().width || 480;
     const finish = () => {
       aadVars.closing = null; if (aadVars.pane !== was) { out?.cancel?.(); aadVars.exitMotion = null; return; }
@@ -77,7 +78,7 @@ export function closingPart({ aadVars, anim, api, cX, doneLoading, DRAFT, FEED, 
     flip([aadVars.pane?.el], () => { if (aadVars.wide) root.dataset.aadWide = ''; else delete root.dataset.aadWide; });
     retileSoon();
   }
-  api.listen(pX, 'click', () => hidePanel());
+  api.listen(pX, 'click', () => { globalThis.WosSkinHost?.closed?.('window:x'); hidePanel(); }); // the owner's hide: a Look comes back (issue 3095)
   // a click anywhere on the app panel's bar hands the keyboard back to the app (its buttons never keep it)
   api.listen(pTop, 'mousedown', e => e.preventDefault());
   api.listen(pTop, 'click', e => { if (aadVars.pane && !e.target?.closest?.('.aad-px') && !aadVars.focusing) { wantAppFocus(aadVars.pane.id); aadVars.focusing = true; focusFrame(); } });
