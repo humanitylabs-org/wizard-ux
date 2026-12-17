@@ -442,8 +442,8 @@
       "where": "Settings › Try new features › Phone steps in Devices"
     },
     "wizard/app-files-lock": {
-      "help": "Can the agent change app files.",
-      "where": "Settings › Privacy › Installed app files"
+      "help": "Can the agent edit app files.",
+      "where": "Settings › Privacy"
     },
     "wizard/app-links": {
       "help": "X posts in Social.",
@@ -643,6 +643,10 @@
     "Why would I want private AI?": "Claude and ChatGPT keep what you send on their servers; private AI runs in sealed hardware (Tinfoil) that nobody else, not even us, can see into. Settings › Privacy › Why it matters."
   },
   "retired": {
+    "In-chat send": "on for all.",
+    "Paused reply capsule": "on for all.",
+    "Lighter desktop Chats": "on for all.",
+    "Triple tap AI chats for a New chat": "on for all.",
     "Sent's running count": "on for all.",
     "Menu hint on the Messages tile": "dropped.",
     "Quiet app updates": "on for all.",
