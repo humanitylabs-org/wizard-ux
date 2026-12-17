@@ -194,7 +194,8 @@ window.WizCore.appParts.chatsswitch = function ({ $, appVars, CHATS, CHATS_APP, 
     const b = csTile(e); if (!b || !csOn()) return;
     if (Date.now() < csQuiet) { e.stopPropagation(); return; }
     if (csTriple()) { e.stopPropagation(); csTapper()?.cancel?.(); csInbox(true); csNewChat(); return; } // a third quick tap (wizard-ux issue 2994)
-    if (csDouble()) { e.stopPropagation(); csClose(); csLater(e, () => csInbox()); return; } // the second tap of a double tap (wizard-ux issue 2373)
+    // (the second tap of a double tap, wizard-ux issue 2373; Back or another section before the window ran out: dropped)
+    if (csDouble()) { e.stopPropagation(); csClose(); csLater(e, () => { if (P()?.current?.() === 'chats') csInbox(); }); return; }
     if (csState.open || Date.now() - csState.closedAt < 400) { e.stopPropagation(); csClose(); return; }
     if (P()?.current?.() === 'chats') { e.stopPropagation(); csLater(e, () => { if (!csState.open && csOn() && P()?.current?.() === 'chats') csOpen('tap'); }); }
   }, true);

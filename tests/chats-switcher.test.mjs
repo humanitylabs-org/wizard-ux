@@ -400,6 +400,13 @@ test('3082: a double tap never shows the menu; Inbox comes once the second tap\'
   }
 });
 
+test('3082: Back (or another section) before a double tap\'s window ran out drops its Inbox: it never pulls back to Chats', () => {
+  const h = shell(); h.setCur('sent');
+  taps(h, [1000, 1180]); h.setSection('home'); // (Android Back: app-back.js went Home)
+  h.runTimers();
+  assert.deepEqual(h.calls.sections, [], 'stays Home'); assert.deepEqual(h.calls.go, [], 'and Chats is left as it was');
+});
+
 test('3082: a triple tap goes straight to New chat: no menu and no Inbox step shows first (from a list and from an open chat)', () => {
   for (const thread of [null, 'qa-read']) {
     const h = shell({ thread }), opens = []; h.setCur('sent');
