@@ -1,6 +1,6 @@
-// wizard-ux#3074 (switch wizard/share-send, off by default): text shared to a Messenger person opens the send sheet,
-// Messenger is asked for a preview that can't send (no request id), and only the owner's trusted tap on Send posts
-// the message, once, through Messenger's owner route. Runs the real share-sheet.js in a vm with a small fake DOM.
+// wizard-ux#3074 (on for everyone): text shared to a Messenger person opens the send sheet, Messenger is asked for
+// a preview that can't send (no request id), and only the owner's trusted tap on Send posts the message, once,
+// through Messenger's owner route. Runs the real share-sheet.js in a vm with a small fake DOM.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 const source = readFileSync(new URL('../web/core/share-sheet.js', import.meta.url), 'utf8');
 const PEOPLE = [{ id: 'wa-miguel', name: 'Miguel', detail: 'WhatsApp' }, { id: 'wz-ana', name: 'Ana', detail: 'Wizard' }];
 const unesc = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
-function boot({ on = true, answer = () => ({ status: 200, body: {} }) } = {}) {
+function boot({ answer = () => ({ status: 200, body: {} }) } = {}) {
   const els = [], calls = [], opened = [], map = new Map();
   map.set('wos.share.receivers.v1', JSON.stringify({ messenger: { accepts: ['text', 'url', 'image'], targets: PEOPLE } }));
   const mk = () => {
@@ -28,7 +28,7 @@ function boot({ on = true, answer = () => ({ status: 200, body: {} }) } = {}) {
     WizOpenApp: (id, p) => { opened.push(p ? id + ' ' + p : id); return true; }, dispatchEvent() {},
     fetch: async (url, o = {}) => { const body = JSON.parse(o.body || '{}'); if (String(url).endsWith('/api/agent-send')) calls.push({ url, body, headers: o.headers }); const a = String(url).endsWith('/api/agent-send') ? await answer(body) : { status: 404, body: {} }; return { status: a.status, ok: a.status < 300, json: async () => a.body }; },
   };
-  const document = { documentElement: { dataset: on ? { tweaks: 'wizard/share-send' } : {} }, body: { appendChild() {} }, createElement: mk, querySelector: () => null };
+  const document = { documentElement: { dataset: {} }, body: { appendChild() {} }, createElement: mk, querySelector: () => null };
   vm.runInNewContext(source, { window, document, location: { href: 'http://box.test/wizard-os-home/', origin: 'http://box.test' }, innerHeight: 900,
     localStorage: { getItem: k => map.get(k), setItem: (k, v) => map.set(k, v) }, File, Blob, URL, AbortController, CustomEvent: class {},
     requestAnimationFrame: f => f(), setTimeout: () => 0, clearTimeout: () => {} });
@@ -47,7 +47,7 @@ test('send plan: an agent reply goes as that agent, the owner\'s words go plain'
   assert.deepEqual(plan({ text: 'my own words', url: 'https://example.test/x' }, {}), { text: 'my own words\nhttps://example.test/x', as: null });
 });
 
-test('switch on: a person opens the send sheet, the preview cannot send, one trusted Send posts once', async () => {
+test('a person opens the send sheet, the preview cannot send, one trusted Send posts once', async () => {
   const b = boot({ answer: preview });
   const r = b.S.show({ text: 'From Wizard:\n\nLunch at 1' }, () => 'unsupported');
   b.tapPerson('wa-miguel'); await b.flush();
@@ -68,7 +68,7 @@ test('switch on: a person opens the send sheet, the preview cannot send, one tru
   assert.match(b.els.at(-1).innerHTML, /Sent to Miguel/);
 });
 
-test('switch on: Back unwinds the send sheet to the share sheet and sends nothing', async () => {
+test('Back unwinds the send sheet to the share sheet and sends nothing', async () => {
   const b = boot({ answer: preview });
   const r = b.S.show({ text: 'hello' }, () => 'unsupported');
   b.tapPerson('wz-ana'); await b.flush();
@@ -85,12 +85,6 @@ test('locked and an older Messenger: the bar says locked; a 404 route falls back
   const old = boot({ answer: () => ({ status: 404, body: {} }) });
   const r = old.S.show({ text: 'hi' }, () => 'unsupported'); old.tapPerson('wa-miguel'); await old.flush();
   assert.equal(await r, 'shared'); assert.deepEqual(old.opened, ['messenger']); assert.equal(old.window.ops.pending('messenger')[0].target, 'wa-miguel');
-});
-
-test('switch off: a person opens Messenger with the text waiting, as before; no route is called', async () => {
-  const b = boot({ on: false });
-  const r = b.S.show({ text: 'hi' }, () => 'unsupported'); b.tapPerson('wa-miguel');
-  assert.equal(await r, 'shared'); assert.deepEqual(b.opened, ['messenger']); assert.equal(b.calls.length, 0); assert.equal(b.S._layer(), '');
 });
 
 test('a Messenger with no preview (wizard-messenger#878): the From line shown is sent as words; a Wizard chat gets the agent field', async () => {

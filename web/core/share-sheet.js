@@ -320,7 +320,7 @@
     </div>`;
     return el;
   }
-  /* ---- Send from the share sheet (wizard-ux#3074, switch wizard/share-send, off by default) ----
+  /* ---- Send from the share sheet (wizard-ux#3074, on for everyone) ----
    * Text and links shared to a Messenger person open a send sheet over the share sheet instead of leaving for
    * Messenger: the person and network, the exact text that goes out (Messenger's `From <agent>` line for a bridged
    * chat shown above the editable words), Cancel and Send. Send hands it to Messenger's owner route
@@ -328,9 +328,8 @@
    * Sent / Couldn't send / Messenger is locked. Only the owner's own tap on Send (a trusted click) sends: the preview
    * call carries no request id, so it can never send. A Messenger without the route (404) gets today's handoff.
    * Pictures and files keep today's path. Same sheet and code path in every layout. */
-  const SEND_TWEAK = 'wizard/share-send', SEND_APP = 'messenger', SENT_MS = 6000;
-  const sendOn = () => { try { return String(document.documentElement?.dataset?.tweaks || '').split(/\s+/).includes(SEND_TWEAK); } catch (_) { return false; } };
-  const canSend = (appId, kind) => appId === SEND_APP && (kind === 'text' || kind === 'url') && sendOn() && typeof window.fetch === 'function';
+  const SEND_APP = 'messenger', SENT_MS = 6000;
+  const canSend = (appId, kind) => appId === SEND_APP && (kind === 'text' || kind === 'url') && typeof window.fetch === 'function';
   let layer = null; // { el, kind: 'send' | 'pick', st? }: above the share sheet, or alone when the Sent bar reopens it
   let bar = null; // { el, timer }
   function appBase(appId) {
@@ -558,7 +557,7 @@
         }
         const b = e.target.closest('[data-shs-app]'); if (!b) return;
         const appId = b.dataset.shsApp, target = b.dataset.shsTarget || null;
-        // Switch wizard/share-send: text and links to a Messenger person go through the send sheet, over this one.
+        // Text and links to a Messenger person go through the send sheet, over this one.
         if (canSend(appId, kind)) {
           const person = target && people(kind).find(p => p.appId === appId && p.id === target);
           if (person ? openSend(me, payload, from, person) : !target && openPick(me, payload, from)) return;
