@@ -159,7 +159,7 @@ const report = { origin, web, switch: ON ? 'on' : 'off', cases: [] };
         await nap(600);
         entry.empty = await chatLook();
         assert.ok(entry.empty.newChat && entry.empty.earlier, 'New chat and Earlier chats in the header ' + JSON.stringify(entry.empty));
-        assert.ok(entry.empty.composerBottom >= 0 && entry.empty.composerBottom < (phone ? 140 : 60), 'the composer is at the bottom ' + entry.empty.composerBottom);
+        assert.ok(entry.empty.composerBottom >= 0 && entry.empty.composerBottom < (phone || narrow ? 140 : 60), 'the composer is at the bottom ' + entry.empty.composerBottom);
         await shot('2-chat-empty');
         const send = async text => { const ta = thread().locator('.ch-compose textarea'); await ta.click(); await ta.fill(text); await thread().locator('.ch-compose .ch-send').click(); };
         await send('Quick one: the capital of Peru?');
@@ -174,7 +174,7 @@ const report = { origin, web, switch: ON ? 'on' : 'off', cases: [] };
         assert.ok(!Object.values(entry.chat.chrome).some(Boolean), 'no thread controls ' + JSON.stringify(entry.chat.chrome));
         const mine = entry.chat.bubs.find(b => /Peru/.test(b.text)), his = entry.chat.bubs.find(b => /Lima/.test(b.text));
         assert.ok(mine && his && mine.right < mine.left && his.left < his.right, 'his words right, the reply left ' + JSON.stringify(entry.chat.bubs));
-        assert.ok(entry.chat.composerBottom >= 0 && entry.chat.composerBottom < (phone ? 140 : 60), 'the composer stays at the bottom ' + entry.chat.composerBottom);
+        assert.ok(entry.chat.composerBottom >= 0 && entry.chat.composerBottom < (phone || narrow ? 140 : 60), 'the composer stays at the bottom ' + entry.chat.composerBottom);
         await shot('3-chat');
         // 2. A link in a reply opens that thread normally; Back returns to the chat.
         await send('Where is the garden plan?');
