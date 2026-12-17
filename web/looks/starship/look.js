@@ -38,6 +38,7 @@
     return el;
   }
   function paint() {
+    const had = document.activeElement && document.activeElement.closest && document.activeElement.closest('button[data-id]');
     const list = rows.slice(0, 48), old = new Map([...document.querySelectorAll('.ship')].map(n => [n.dataset.id, n]));
     const groups = { hail: [], flight: [], dock: [] };
     for (const r of list) {
@@ -51,8 +52,9 @@
     for (const n of old.values()) n.remove();
     for (const [k, els] of Object.entries(groups)) {
       if (!els.length) { const p = document.createElement('p'); p.className = 'none'; p.textContent = k === 'hail' ? 'No hails. All quiet.' : k === 'flight' ? 'No ships in flight.' : 'The dock is empty.'; fleets[k].replaceChildren(p); }
-      else fleets[k].replaceChildren(...els);
+      else { const now = [...fleets[k].children]; if (now.length !== els.length || now.some((c, i) => c !== els[i])) fleets[k].replaceChildren(...els); } // same order: leave the nodes (and focus) alone
     }
+    if (had && had.isConnected && document.activeElement !== had) had.focus({ preventScroll: true }); // moved to another group: keep a keyboard user's place
     $('count').textContent = list.length ? `${list.length} ship${list.length === 1 ? '' : 's'} · ${groups.flight.length} in flight · ${groups.hail.length} hailing` : '';
     $('empty').hidden = rows.length > 0;
   }

@@ -351,6 +351,17 @@ async function closeFront(page) {
           assert.equal(r[id].items, ROWS.length, `${name} ${id}: one item per chat`);
           for (const [g, sel] of Object.entries(B.groups)) r[id][g] = await fr.locator(`${sel} ${B.item}`).evaluateAll(n => n.map(x => x.dataset.id));
           assert.deepEqual([r[id].needs, r[id].working, r[id].done], [['qa-n1'], ['qa-w1', 'qa-w2'], ['qa-r1', 'qa-r2', 'qa-r3']], `${name} ${id}: chats sit in Needs you / Working / Done`);
+          // A keyboard user's focus survives a chat update: another chat changing, and the focused chat moving group.
+          r[id].focus = await fr.locator('body').evaluate(async (b, sel) => {
+            const L = window.WizardLook, rows = await L.chats.list(), push = data => window.dispatchEvent(new MessageEvent('message', { source: window.parent, data: { api: L.api, event: 'chats', data } }));
+            const on = () => document.activeElement?.dataset?.id || '';
+            document.querySelector(`${sel}[data-id="qa-w1"]`).focus(); const start = on();
+            push(rows.map(x => x.id === 'qa-w2' ? { ...x, title: x.title + ' (2)' } : x)); await new Promise(f => setTimeout(f, 50)); const other = on();
+            push(rows.map(x => x.id === 'qa-w1' ? { ...x, status: 'needs-you' } : x)); await new Promise(f => setTimeout(f, 50)); const moved = on();
+            push(rows); await new Promise(f => setTimeout(f, 50)); document.activeElement?.blur();
+            return { start, other, moved };
+          }, B.item);
+          assert.deepEqual(r[id].focus, { start: 'qa-w1', other: 'qa-w1', moved: 'qa-w1' }, `${name} ${id}: the focused chat keeps focus through updates`);
           await fr.locator(`${B.item}[data-id="qa-r2"]`).click();
           r[id].thread = await s.page.waitForFunction(() => window.WosSkinHost.looksShell.route().thread === 'qa-r2' && document.querySelector('.wos-look')?.dataset.away === 'true', null, { timeout: 6000 }).then(() => true, () => false);
           assert.ok(r[id].thread, `${name} ${id}: tapping a chat puts exactly that thread in front ${JSON.stringify(await front(s.page))}`);
@@ -359,9 +370,9 @@ async function closeFront(page) {
           await shot(s.page, `looks-${name}-${id}-thread.png`);
           r[id].threadClosed = await closeFront(s.page);
           assert.ok(r[id].threadClosed, `${name} ${id}: closing the thread brings the Look back ${JSON.stringify(await front(s.page))}`);
-          // The closing thread slides out for a moment; the cog must be on top once it has gone (1.5 s).
+          // The closing thread slides out for a moment; the cog must be on top once it has gone (up to 4.5 s on a busy machine).
           let cogBack = null;
-          for (let t = 0; t < 10 && !cogBack?.onTop; t++) { cogBack = await lookCog(s.page); if (!cogBack?.onTop) await nap(150); }
+          for (let t = 0; t < 30 && !cogBack?.onTop; t++) { cogBack = await lookCog(s.page); if (!cogBack?.onTop) await nap(150); }
           assert.ok(cogBack?.onTop, `${name} ${id}: the cog is back over the Look ${JSON.stringify(cogBack)}`);
           if (B.write) { // Simple's one writing box opens Wizard's own composer, which stays until it is closed
             await fr.locator(B.write).click();

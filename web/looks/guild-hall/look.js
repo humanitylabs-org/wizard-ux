@@ -51,6 +51,7 @@
     return el;
   }
   function paint() {
+    const had = document.activeElement && document.activeElement.closest && document.activeElement.closest('button[data-id]');
     const list = rows.slice(0, 48), old = new Map([...document.querySelectorAll('.hero')].map(n => [n.dataset.id, n]));
     const groups = { needs: [], working: [], done: [] };
     for (const r of list) {
@@ -64,8 +65,9 @@
     for (const n of old.values()) n.remove();
     for (const [k, els] of Object.entries(groups)) {
       if (!els.length) { const p = document.createElement('p'); p.className = 'none'; p.textContent = k === 'needs' ? 'No quests waiting on you.' : k === 'working' ? 'Nobody is out right now.' : 'The fire is free.'; zones[k].replaceChildren(p); }
-      else zones[k].replaceChildren(...els);
+      else { const now = [...zones[k].children]; if (now.length !== els.length || now.some((c, i) => c !== els[i])) zones[k].replaceChildren(...els); } // same order: leave the nodes (and focus) alone
     }
+    if (had && had.isConnected && document.activeElement !== had) had.focus({ preventScroll: true }); // moved to another group: keep a keyboard user's place
     const n = groups.working.length, need = groups.needs.length;
     $('count').textContent = list.length ? `${list.length} adventurer${list.length === 1 ? '' : 's'} · ${n} on a quest · ${need} at the board` : '';
     $('empty').hidden = rows.length > 0;

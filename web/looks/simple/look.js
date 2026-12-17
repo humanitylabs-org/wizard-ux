@@ -31,6 +31,7 @@
     return b;
   }
   function paint() {
+    const had = document.activeElement && document.activeElement.closest && document.activeElement.closest('button[data-id]');
     const list = rows.slice(0, 60), groups = { needs: [], working: [], done: [] };
     for (const r of list) groups[groupOf(r)].push(card(r));
     const keep = new Set(list.map(r => r.id)); for (const id of made.keys()) if (!keep.has(id)) made.delete(id);
@@ -41,6 +42,7 @@
       const box = sec.querySelector('.cards'), now = [...box.children];
       if (now.length !== els.length || now.some((c, i) => c !== els[i])) box.replaceChildren(...els); // same order: leave the nodes (and focus) alone
     }
+    if (had && had.isConnected && document.activeElement !== had) had.focus({ preventScroll: true }); // moved to another group: keep a keyboard user's place
     $('empty').hidden = rows.length > 0;
   }
   function paintApps(apps) {
