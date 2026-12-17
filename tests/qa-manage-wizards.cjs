@@ -73,8 +73,8 @@ const type=f=>f.endsWith('.js')||f.endsWith('.mjs')?'text/javascript':f.endsWith
    r.final=box.savedWizards.map(w=>[w.name,w.url]);r.patches=patches;
    results.push({...r,writes,errors});await ctx.close();
    assert.deepEqual(r.list.map(x=>x.id),['this','remote-f','remote-a'],`${label}: lists this Wizard and both saved ones`);
-   assert.ok(r.list[1].stale&&/Unreachable for a long time/.test(r.list[1].text)&&/forum-old\.test/.test(r.list[1].text),`${label}: the dead address is plain`);
-   assert.match(r.list[2].text,/archimedes\.test · Not reached from this device yet/);
+   assert.ok(r.list[1].stale&&/Not reachable for a long time/.test(r.list[1].text)&&/forum-old\.test/.test(r.list[1].text),`${label}: the dead address is plain`);
+   assert.match(r.list[2].text,/archimedes\.test · Not checked from this device yet/);
    assert.deepEqual(r.afterEdit.find(x=>x.id==='remote-f').name,'Forum (new)');
    assert.match(r.afterEdit.find(x=>x.id==='remote-f').text,/forum-new\.test/);
    assert.deepEqual(r.afterRemove,['Forum (new)'],`${label}: one tap removes`);

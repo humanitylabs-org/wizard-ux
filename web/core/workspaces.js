@@ -10,7 +10,7 @@
   const BOX = 'wos.workspaces.box.v1', MOVED = 'wos.workspaces.moved.v1', AUTO = 'wos.workspaces.auto.v1';
   // When this device last reached each saved Wizard, and when it last failed to (wizard-ux#1670): the page can't probe
   // another origin (CSP), so this is what we know: arriving here from it, or the Android app switching to it or not.
-  const REACH = 'wos.workspaces.reach.v1', DAY = 864e5, STALE = 30 * DAY;
+  const REACH = 'wos.workspaces.reach.v1', DAY = 864e5, STALE = 30 * DAY, GONE = 7 * DAY;
   const text = (v, n = 120) => typeof v === 'string' ? v.trim().slice(0, n) : '';
   const native = () => window.wizardUX?.native?.workspaces === true;
   function address(value) {
@@ -51,13 +51,17 @@
     } catch (_) { return []; }
   }
   const origin = url => { try { return new URL(url).origin; } catch (_) { return ''; } };
+  const hostName = url => { try { return new URL(url).hostname.toLowerCase(); } catch (_) { return ''; } };
   function reaches() {
     try { const v = JSON.parse(localStorage.getItem(REACH) || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch (_) { return {}; }
   }
   function stamp(url, ok) {
     const at = origin(url); if (!at) return;
     const all = reaches(), cur = all[at] && typeof all[at] === 'object' ? all[at] : {};
-    all[at] = { ...cur, [ok ? 'ok' : 'fail']: Date.now() };
+    // down: the first failure since it last answered ("Offline since …"); an answer clears it.
+    const now = Date.now(), next = { ...cur, [ok ? 'ok' : 'fail']: now };
+    if (ok) delete next.down; else if (!cur.down || (Number(cur.ok) || 0) > (Number(cur.fail) || 0)) next.down = now;
+    all[at] = next;
     const keep = Object.entries(all).sort((a, b) => Math.max(b[1]?.ok || 0, b[1]?.fail || 0) - Math.max(a[1]?.ok || 0, a[1]?.fail || 0)).slice(0, MAX);
     try { localStorage.setItem(REACH, JSON.stringify(Object.fromEntries(keep))); } catch (_) {}
   }
@@ -80,21 +84,52 @@
   let moving = false;
   function moveLocal() {
     if (moving || moved() || boxSaved() === null) return;
-    const items = saved(); moving = true;
+    // Never a Wizard the owner removed (wizard-ux issue 3118): a first load can save one here before the box answered.
+    const gone = new Set(forgotten()), items = saved().filter(v => !gone.has(origin(v.url))); moving = true;
     const done = () => { try { localStorage.setItem(MOVED, '1'); } catch (_) {} };
     if (!items.length) { done(); return; }
     void Promise.resolve(live().prefOps(items.map(v => op('add', boxEntry(v))))).then(ok => { if (ok) done(); }, () => {});
   }
-  // Wizards removed on this device (by origin): a Wizard the Android app knows stays out of the switcher once removed,
-  // until it is added again (wizard-ux issue 3043).
-  const FORGOT = 'wos.workspaces.forgot.v1';
+  // Removed Wizards (by origin) stay out of the switcher, whatever remembered them, until added again (wizard-ux issue
+  // 3043). The list lives on the box (ui-preferences `forgottenWizards`, wizard-ux issue 3118), so a Remove here, on
+  // another device or by the owner's agent reaches every device and the Android app; FORGOT is this device's own copy,
+  // the only list on a box without the field.
+  const FORGOT = 'wos.workspaces.forgot.v1', BOXGONE = 'wos.workspaces.boxforgot.v1';
+  const strings = raw => { try { const v = JSON.parse(raw || '[]'); return Array.isArray(v) ? v.filter(x => typeof x === 'string') : []; } catch (_) { return []; } };
+  // null until this box has answered with a forgottenWizards list (an older Agent Service never does).
+  function boxForgot() {
+    if (native() || !live()) return null;
+    try { const raw = localStorage.getItem(BOXGONE); return raw == null ? null : strings(raw); } catch (_) { return null; }
+  }
+  const mineGone = () => { try { return strings(localStorage.getItem(FORGOT)); } catch (_) { return []; } };
+  const keepMine = list => { try { localStorage.setItem(FORGOT, JSON.stringify(list.slice(-MAX))); } catch (_) {} };
+  // With a box list, this device's older removals are uploaded to it once (each an add), then the box's list alone
+  // decides, so adding a Wizard again on any device brings it back here too.
+  let movingGone = false;
+  function moveGone() {
+    const mine = mineGone(); if (movingGone || !mine.length || boxForgot() === null) return;
+    movingGone = true;
+    void Promise.resolve(live().prefOps(mine.map(item => ({ op: 'add', key: 'forgottenWizards', item }))))
+      .then(ok => { if (ok) keepMine(mineGone().filter(x => !mine.includes(x))); }, () => {}).finally(() => { movingGone = false; });
+  }
   function forgotten() {
-    try { const v = JSON.parse(localStorage.getItem(FORGOT) || '[]'); return Array.isArray(v) ? v.filter(x => typeof x === 'string') : []; } catch (_) { return []; }
+    const box = boxForgot();
+    return box === null ? mineGone() : [...new Set([...box, ...mineGone()])];
   }
   function forget(url, on = true) {
-    const at = origin(url); if (!at) return;
-    const now = forgotten().filter(x => x !== at); if (on) now.push(at);
-    try { localStorage.setItem(FORGOT, JSON.stringify(now.slice(-MAX))); } catch (_) {}
+    const at = origin(url); if (!at || at === location.origin) return;
+    const now = mineGone().filter(x => x !== at), box = boxForgot();
+    if (box === null) { if (on) now.push(at); keepMine(now); return; }
+    keepMine(now);
+    if (box.includes(at) !== on) void Promise.resolve(live().prefOps([{ op: on ? 'add' : 'remove', key: 'forgottenWizards', item: at }])).catch(() => {});
+  }
+  // The Android app forgets them too (WizardOSNative.forgetWizards), so a removed Wizard never comes back from the
+  // phone's own list. Told once per page load for each version of the list.
+  let toldApp = '';
+  function tellApp() {
+    const app = droid(), gone = forgotten(), sig = JSON.stringify(gone);
+    if (native() || !gone.length || sig === toldApp || typeof app?.forgetWizards !== 'function') return;
+    toldApp = sig; try { app.forgetWizards(sig); } catch (_) {}
   }
   // The Wizards the Android app has been connected to (wizard-ux issue 3043): read live on every list and every open,
   // so the way back to the Wizard you came from never depends on a save to this box having landed. The app answers []
@@ -119,14 +154,18 @@
   function merge() {
     const own = { id: 'this', name: text(registry.this?.wizard) || 'This Wizard', url: location.origin, kind: 'remote', status: 'ready', source: 'registry' };
     const managed = (Array.isArray(registry.managed) ? registry.managed : []).slice(0, MAX - 1).map(v => ({ ...v, kind: v.kind === 'company' ? 'company' : v.kind === 'remote' ? 'remote' : 'managed', source: 'registry' }));
-    const entries = normalize([own, ...managed]);
+    // A removed Wizard (wizard-ux issue 3118) is left out whichever list holds it: managed, saved, local or the app's.
+    const gone = new Set(forgotten()), kept = v => v.id === 'this' || !v.url || !gone.has(origin(v.url));
+    const entries = normalize([own, ...managed]).filter(kept);
     const urls = new Set(entries.filter(v => v.url).map(v => v.url));
     const origins = new Set(entries.filter(v => v.url).map(v => new URL(v.url).origin));
+    // One Wizard is one row: the same address, or the same machine (host) under the same name on another port or scheme.
+    const same = v => { const h = hostName(v.url), n = v.name.toLowerCase(); return entries.some(i => i.url && hostName(i.url) === h && i.name.toLowerCase() === n); };
     const box = boxSaved();
-    // Then every Wizard the Android app knows and this device hasn't removed, whatever the box's list holds.
-    const gone = new Set(forgotten()), app = appKnown().filter(k => !gone.has(origin(k.url))).reverse()
+    // Then every Wizard the Android app knows and nobody removed, whatever the box's list holds.
+    const app = appKnown().filter(k => !gone.has(origin(k.url))).reverse()
       .map(k => ({ id: appId(k.url), name: k.name, url: k.url, kind: 'remote', status: 'unknown', source: 'app' }));
-    for (const v of [...(box === null ? saved() : moved() ? box : [...box, ...saved()]), ...app]) if (!entries.some(i => i.id === v.id) && !urls.has(v.url) && !origins.has(new URL(v.url).origin) && entries.length < MAX) { entries.push(v); urls.add(v.url); origins.add(new URL(v.url).origin); }
+    for (const v of [...(box === null ? saved() : moved() ? box : [...box, ...saved()]).filter(kept), ...app]) if (!entries.some(i => i.id === v.id) && !urls.has(v.url) && !origins.has(new URL(v.url).origin) && !same(v) && entries.length < MAX) { entries.push(v); urls.add(v.url); origins.add(new URL(v.url).origin); }
     accept({ active: 'this', items: entries });
   }
   function ingest(devices) { if (!native() && devices && typeof devices === 'object') { registry = devices; nameForApp(); if (!pending) { merge(); publish(); } } }
@@ -235,7 +274,7 @@
   let settling = false;
   function settle() {
     if (settling) return; settling = true;
-    try { moveLocal(); if (arrived) { forget(arrived.url, false); remember(arrived.url, arrived.name); arrived = null; } fromApp(); } finally { settling = false; }
+    try { moveLocal(); if (arrived) { forget(arrived.url, false); remember(arrived.url, arrived.name); arrived = null; } moveGone(); fromApp(); tellApp(); } finally { settling = false; }
   }
   const toast = message => api?.toast(message);
   // The Android app could not switch (it says why itself): show the Wizard that is still open as the active one.
@@ -306,11 +345,11 @@
       if (url !== appOnly.url) forget(appOnly.url);
       return mutate('restore', { id: appOnly.id, name, url });
     }
-    const was = state.items.find(v => v.id === params?.id);
+    // Read before forgetting: on the box, forgetting a Wizard also drops its saved entry (wizard-ux issue 3118).
+    const was = state.items.find(v => v.id === params?.id), box = boxSaved();
     if (action === 'remove' && was?.url) forget(was.url);
     if (action === 'address' && was?.url && origin(was.url) !== origin(params.url)) forget(was.url);
     if (action === 'add' || action === 'restore' || action === 'address') forget(params?.url, false);
-    const box = boxSaved();
     if (box !== null) {
       moveLocal();
       const all = moved() ? box : [...box, ...saved()];
@@ -396,42 +435,59 @@
     }
     panel.addEventListener('keydown', e => {
       if (e.key === 'Tab') {
-        const controls = [...panel.querySelectorAll('button,input')].filter(n => !n.disabled);
+        const controls = [...panel.querySelectorAll('button,input')].filter(n => !n.disabled && !n.closest('[hidden]'));
         const first = controls[0], last = controls.at(-1);
         if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); }
         else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
         return;
       }
       if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key) || sheet) return;
-      e.preventDefault(); const bs = [...panel.querySelectorAll('button')], at = bs.indexOf(document.activeElement);
+      e.preventDefault(); const bs = [...panel.querySelectorAll('button')].filter(n => !n.closest('[hidden]')), at = bs.indexOf(document.activeElement);
       bs[e.key === 'Home' ? 0 : e.key === 'End' ? bs.length - 1 : (at + (e.key === 'ArrowUp' ? -1 : 1) + bs.length) % bs.length]?.focus();
     }, { signal: abort.signal });
     return panel;
   }
   // Every open reads the Android app's Wizards again (wizard-ux issue 3043), so the one you came from is always there.
   function fresh() { if (native() || pending) return; settle(); merge(); for (const fn of subscribers) { try { fn(snapshot()); } catch (_) {} } }
+  // Each row's small line (wizard-ux issue 3118): its address host, role, and whether it answers, so two Wizards with
+  // the same name can be told apart.
+  const rowLine = (v, unavailable) => [hostOf(v.url), subtitle(v), unavailable ? 'Not connected' : reach(v).text].filter(Boolean).join(' · ');
+  // The Wizards that don't answer, folded under "Not reachable (N)" at the end of the list; one tap shows them.
+  let foldOpen = false;
+  function fold(panel, gone, row) {
+    if (!gone.length) return;
+    const t = el('button', 'wz-workspaces-add wz-workspaces-fold', `Not reachable (${gone.length})`); t.type = 'button';
+    t.setAttribute('aria-expanded', String(foldOpen)); if (overlay?.menu) t.setAttribute('role', 'menuitem');
+    const box = el('div', 'wz-workspaces-gone'); box.hidden = !foldOpen; box.setAttribute('role', 'group'); box.setAttribute('aria-label', 'Not reachable');
+    for (const v of gone) box.append(row(v));
+    t.addEventListener('click', () => { foldOpen = !foldOpen; box.hidden = !foldOpen; t.setAttribute('aria-expanded', String(foldOpen)); });
+    panel.append(t, box);
+  }
   function openMenu(anchor, refresh = false) {
     if (!refresh && overlay?.anchor === anchor) { close(); return; }
     if (!refresh) fresh();
+    if (!refresh) { foldOpen = false; check(); }
     const panel = layer(anchor, 'Wizards'); overlay.menu = true; overlay.signature = JSON.stringify(state);
-    for (const group of groups()) {
+    const rows = split(), row = v => {
+      const b = el('button', 'wz-workspaces-item'); b.type = 'button'; b.dataset.workspaceId = v.id;
+      b.setAttribute('role', 'menuitemradio'); b.setAttribute('aria-checked', String(v.id === state.active));
+      const unavailable = !native() && !v.url;
+      if (unavailable) { b.classList.add('is-off'); b.setAttribute('aria-disabled', 'true'); }
+      const dot = el('i', 'wz-workspaces-dot'); dot.dataset.status = v.status; dot.title = v.status;
+      const words = el('span', 'wz-workspaces-words'); words.append(el('b', '', v.name), el('small', '', rowLine(v, unavailable)));
+      b.append(dot, words, el('span', 'wz-workspaces-check', v.id === state.active ? '✓' : ''));
+      b.addEventListener('click', () => {
+        if (unavailable) {
+          let why = panel.querySelector('.wz-workspaces-why'); if (!why) { why = el('p', 'wz-workspaces-why'); panel.append(why); }
+          why.textContent = `${v.name} isn’t running Wizard yet, so there’s nothing to switch to. Once it is, switching swaps everything (apps, chats, agents) for that workspace’s own. The apps will switch in place; a browser opens its address.`;
+        } else void switchTo(v.id).catch(() => {});
+      }); return b;
+    };
+    for (const group of groups(rows.live)) {
       if (group.label) panel.append(el('h3', 'wz-workspaces-heading', group.label));
-      for (const v of group.items) {
-        const b = el('button', 'wz-workspaces-item'); b.type = 'button'; b.dataset.workspaceId = v.id;
-        b.setAttribute('role', 'menuitemradio'); b.setAttribute('aria-checked', String(v.id === state.active));
-        const unavailable = !native() && !v.url;
-        if (unavailable) { b.classList.add('is-off'); b.setAttribute('aria-disabled', 'true'); }
-        const dot = el('i', 'wz-workspaces-dot'); dot.dataset.status = v.status; dot.title = v.status;
-        const words = el('span', 'wz-workspaces-words'); words.append(el('b', '', v.name), el('small', '', [subtitle(v), unavailable ? 'Not connected' : v.status === 'unknown' ? '' : v.status].filter(Boolean).join(' · ')));
-        b.append(dot, words, el('span', 'wz-workspaces-check', v.id === state.active ? '✓' : ''));
-        b.addEventListener('click', () => {
-          if (unavailable) {
-            let why = panel.querySelector('.wz-workspaces-why'); if (!why) { why = el('p', 'wz-workspaces-why'); panel.append(why); }
-            why.textContent = `${v.name} isn’t running Wizard yet, so there’s nothing to switch to. Once it is, switching swaps everything (apps, chats, agents) for that workspace’s own. The apps will switch in place; a browser opens its address.`;
-          } else void switchTo(v.id).catch(() => {});
-        }); panel.append(b);
-      }
+      for (const v of group.items) panel.append(row(v));
     }
+    fold(panel, rows.gone, row);
     const add = el('button', 'wz-workspaces-add', '+ Add a Wizard'); add.type = 'button'; add.setAttribute('role', 'menuitem');
     add.addEventListener('click', () => { close(); void addWizard().catch(e => toast(e.message)); }); panel.append(add);
     const man = el('button', 'wz-workspaces-add wz-workspaces-manage', 'Manage Wizards'); man.type = 'button'; man.setAttribute('role', 'menuitem');
@@ -455,23 +511,26 @@
   function openPicker(anchor, refresh = false) {
     if (!refresh && overlay?.anchor === anchor) { close(); return; }
     if (!refresh) fresh();
+    if (!refresh) { foldOpen = false; check(); }
     const panel = layer(anchor, 'Wizards', true); overlay.picker = true; overlay.signature = JSON.stringify(state);
     overlay.root.classList.add('is-picker'); panel.classList.add('is-picker');
     panel.append(el('h2', 'wz-workspaces-title', 'Wizards'));
     const error = el('p', 'wz-workspaces-error'); error.setAttribute('role', 'alert');
-    for (const v of state.items) {
+    const rows = split(), row = v => {
       const b = el('button', 'wz-workspaces-item'); b.type = 'button'; b.dataset.workspaceId = v.id;
       b.setAttribute('aria-checked', String(v.id === state.active)); b.setAttribute('role', 'radio');
       const unavailable = !native() && !v.url;
       if (unavailable) { b.classList.add('is-off'); b.setAttribute('aria-disabled', 'true'); }
       const words = el('span', 'wz-workspaces-words');
-      words.append(el('b', '', v.name), el('small', '', v.id === state.active ? 'You’re on this Wizard' : [subtitle(v), unavailable ? 'Not connected' : ''].filter(Boolean).join(' · ')));
+      words.append(el('b', '', v.name), el('small', '', v.id === state.active ? 'You’re on this Wizard' : rowLine(v, unavailable)));
       b.append(el('i', 'wz-workspaces-avatar', initial(v.name)), words, el('span', 'wz-workspaces-check', v.id === state.active ? '✓' : ''));
       b.addEventListener('click', () => {
         if (unavailable) error.textContent = `${v.name} isn’t running Wizard yet, so there’s nothing to switch to.`;
         else void switchTo(v.id).catch(() => {});
-      }); panel.append(b);
-    }
+      }); return b;
+    };
+    for (const v of rows.live) panel.append(row(v));
+    fold(panel, rows.gone, row);
     const cam = scanner(), add = el('button', 'wz-workspaces-scan wz-workspaces-pickadd'); add.type = 'button'; add.dataset.workspacesPickAdd = '';
     const words = el('span', 'wz-workspaces-words'); words.append(el('b', '', 'Add a Wizard'), el('small', '', cam ? 'Scan its QR code: on that computer, open Setup › Use Wizard on your phone' : 'Connect to a Wizard on another computer'));
     add.append(el('i', 'wz-workspaces-scan-icon', cam ? '▦' : '+'), words); panel.append(add);
@@ -614,20 +673,49 @@
     const days = Math.floor((Date.now() - t) / DAY);
     return days < 1 ? 'today' : days < 2 ? 'yesterday' : days < 30 ? `${days} days ago` : new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
   }
-  // What this device knows about reaching it; stale = it failed last, or was last reached over 30 days ago.
+  // What this device knows about reaching it (wizard-ux issue 3118): Online, Offline since …, or Not reachable (gone:
+  // no answer for GONE, or it failed and never answered here), which folds it under "Not reachable (N)".
+  // stale = it failed last, or was last reached over 30 days ago.
   function reach(v) {
     if (v.id === 'this') return { text: 'You’re on this Wizard', stale: false };
     if (!native() && !v.url) return { text: 'Not connected', stale: true };
     if (v.source === 'registry' || native()) return { text: v.status === 'unknown' ? '' : v.status === 'ready' ? 'Online' : v.status === 'offline' ? 'Offline' : 'Starting', stale: v.status === 'offline' };
-    const r = reaches()[origin(v.url)] || {}, ok = Number(r.ok) || 0, fail = Number(r.fail) || 0;
-    if (fail > ok) return { text: `Unreachable · couldn’t reach it ${when(fail)}${ok ? `, last reached ${when(ok)}` : ''}`, stale: true };
-    if (ok && Date.now() - ok > STALE) return { text: `Unreachable for a long time · last reached ${when(ok)}`, stale: true };
-    if (ok) return { text: `Last reached ${when(ok)}`, stale: false };
-    return { text: 'Not reached from this device yet', stale: false };
+    const r = reaches()[origin(v.url)] || {}, ok = Number(r.ok) || 0, fail = Number(r.fail) || 0, now = Date.now();
+    if (fail > ok && (!ok || now - ok >= GONE)) return { text: `Not reachable${ok ? ` · last reached ${when(ok)}` : ''}`, stale: true, gone: true };
+    if (fail > ok) return { text: `Offline since ${when(Number(r.down) || fail)}`, stale: true };
+    if (ok && now - ok > STALE) return { text: `Not reachable for a long time · last reached ${when(ok)}`, stale: true, gone: true };
+    if (ok) return { text: now - ok < DAY ? 'Online' : `Last reached ${when(ok)}`, stale: false };
+    return { text: 'Not checked from this device yet', stale: false };
+  }
+  // The switcher's rows: the ones that answer (or haven't been checked), then the folded Not reachable ones. The Wizard
+  // you're on is never folded.
+  function split(items = state.items) {
+    const gone = v => v.id !== state.active && v.id !== 'this' && !!reach(v).gone;
+    return { live: items.filter(v => !gone(v)), gone: items.filter(gone) };
+  }
+  // The Android app checks the listed Wizards in the background (WizardOSNative.checkWizards, wizard-ux issue 3118): this
+  // page can't reach another Wizard itself (its CSP). At most once a minute, when the switcher or the list opens.
+  let checkedAt = 0;
+  function check() {
+    const app = droid();
+    if (native() || typeof app?.checkWizards !== 'function' || Date.now() - checkedAt < 60e3) return;
+    const list = state.items.filter(v => v.id !== 'this' && v.source !== 'registry' && v.url).map(v => origin(v.url));
+    if (!list.length) return;
+    checkedAt = Date.now(); try { app.checkWizards(JSON.stringify(list)); } catch (_) {}
+  }
+  window.addEventListener('wos-wizard-reach', e => {
+    const results = e?.detail?.results; if (!results || typeof results !== 'object') return;
+    for (const [at, ok] of Object.entries(results)) if (typeof ok === 'boolean' && state.items.some(v => v.url && origin(v.url) === at)) stamp(at, ok);
+    reachChanged();
+  });
+  function reachChanged() {
+    for (const fn of subscribers) { try { fn(snapshot()); } catch (_) {} }
+    if (overlay?.menu) openMenu(overlay.anchor, true); else if (overlay?.picker) openPicker(overlay.anchor, true);
   }
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const hostOf = url => { try { return new URL(url).host; } catch (_) { return ''; } };
   function settingsHtml() {
+    check();
     const rows = state.items.map(v => {
       const r = reach(v), small = [hostOf(v.url), subtitle(v), r.text].filter(Boolean).join(' · '), id = esc(v.id);
       const acts = editable(v) ? `<div class="ub-a wz-saved-acts"><button type="button" data-wizard-rename="${id}">Rename</button>${native() ? '' : `<button type="button" data-wizard-address="${id}">Change address</button>`}<button type="button" class="ghost" data-wizard-remove="${id}">Remove</button></div>` : '';

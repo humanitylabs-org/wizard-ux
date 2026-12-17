@@ -77,6 +77,8 @@ window.WizCore.liveParts.work = function ({ J, req }) {
     replySummary: ['wos.chats.replySummary.v1', v => !!v && typeof v === 'object' && !Array.isArray(v) && typeof v.on === 'boolean', JSON.stringify],
     // The owner's other Wizards for the switcher (core/workspaces.js): the same list on every device of this box.
     savedWizards: ['wos.workspaces.box.v1', v => Array.isArray(v), JSON.stringify],
+    // The Wizards the owner removed (wizard-ux issue 3118), by origin: left out of every device's switcher.
+    forgottenWizards: ['wos.workspaces.boxforgot.v1', v => Array.isArray(v) && v.every(x => typeof x === 'string'), JSON.stringify],
     // The phone bar's pinned slot (app-sections.js, wizard-ux#1929): an app id, '' = Messenger.
     phoneSlot: ['wos.phone.slot.v1', v => typeof v === 'string' && /^[A-Za-z0-9._-]{0,80}$/.test(v), String],
     // The phone Apps panel (app-appspanel.js, wizard-ux#1955): Favorites in order, and the apps taken off Recent.
@@ -106,7 +108,7 @@ window.WizCore.liveParts.work = function ({ J, req }) {
     if (!only) window.WizLauncher?.accept(j);
     const v = applyPrefOps(j, queuedOps());
     let changed = false;
-    for (const [name, [key, valid, encode]] of Object.entries(prefsFields)) if ((!only || only.has(name)) && name === 'savedWizards' && !Array.isArray(j?.savedWizards)) {
+    for (const [name, [key, valid, encode]] of Object.entries(prefsFields)) if ((!only || only.has(name)) && (name === 'savedWizards' || name === 'forgottenWizards') && !Array.isArray(j?.[name])) {
       // A box without saved Wizards (an older or rolled-back Agent Service): drop the cache, so the switcher keeps
       // this device's own list instead of showing edits the box never stored.
       if (localStorage.getItem(key) != null) { localStorage.removeItem(key); changed = true; }
@@ -140,6 +142,8 @@ window.WizCore.liveParts.work = function ({ J, req }) {
   const OPS_KEY = 'wos.prefs.ops.v1', SPACE_OP = /^spaces\/([a-z0-9-]{1,48})\/(threads|name)$/, WIZARD_OP = /^savedWizards\/([A-Za-z0-9._:-]{1,120})\/name$/, CHIP_OP = /^replyShortcuts\/([a-z0-9][a-z0-9-]{0,39})$/;
   const opField = o => SPACE_OP.test(o.key) ? 'spaces' : WIZARD_OP.test(o.key) ? 'savedWizards' : CHIP_OP.test(o.key) ? 'replyShortcuts' : o.key;
   const originOf = u => { try { return new URL(u).origin; } catch (e) { return ''; } };
+  // The lists a batch changes: forgetting a Wizard also drops its saved entry (wizard-ux issue 3118).
+  const fieldsOf = ops => { const f = new Set(ops.map(opField)); if (f.has('forgottenWizards')) f.add('savedWizards'); return f; };
   // The same operations as Agent Service applies (server/ui-preferences.mjs applyUiPreferenceOps); each is idempotent.
   function applyPrefOps(prefs, ops) {
     const next = { ...prefs };
@@ -152,6 +156,11 @@ window.WizCore.liveParts.work = function ({ J, req }) {
       // Saved Wizards: adding is a no-op for an id or address already saved; renaming a forgotten one is a no-op.
       if (key === 'savedWizards') next.savedWizards = op === 'add' ? (list.some(w => w.id === item.id || (!!originOf(w.url) && originOf(w.url) === originOf(item.url))) ? list : list.concat(item)) : list.filter(w => w.id !== item);
       else if (wiz) next.savedWizards = list.map(w => w.id === wiz[1] ? { ...w, name: item } : w);
+      // Forgetting a Wizard (wizard-ux issue 3118) also drops its saved entry; the oldest goes at 200.
+      else if (key === 'forgottenWizards') {
+        next.forgottenWizards = op === 'add' ? list.filter(x => x !== item).concat(item).slice(-200) : list.filter(x => x !== item);
+        if (op === 'add' && Array.isArray(next.savedWizards)) next.savedWizards = next.savedWizards.filter(w => originOf(w.url) !== item);
+      }
       // The phone Apps panel's lists (wizard-ux#2047): add / remove one app id. Favorites also move one: it goes before the
       // first of `items` (the apps that followed it on that device) still listed, else right after the first of `after`
       // (those before it, nearest first), else last. Moving an app another device removed is a no-op.
@@ -201,7 +210,7 @@ window.WizCore.liveParts.work = function ({ J, req }) {
       if (r.status !== 400 && r.status !== 405 && r.status !== 501) throw new Error('Preferences unavailable');
       if (r.status !== 400) patchOff = true;
     }
-    const fields = [...new Set(ops.map(opField))], get = async () => { const g = await ask(PREFS_URL, { cache: 'no-store' }); if (g.status === 404) prefsOff = true; if (!g.ok) throw new Error('Preferences unavailable'); return g.json(); };
+    const fields = [...fieldsOf(ops)], get = async () => { const g = await ask(PREFS_URL, { cache: 'no-store' }); if (g.status === 404) prefsOff = true; if (!g.ok) throw new Error('Preferences unavailable'); return g.json(); };
     // Two devices can both read before either writes: read back, and replay onto the newer list if ours didn't stick.
     // This narrows the loss window to one read-to-write round trip; only the service's PATCH makes it atomic.
     for (let pass = 0; pass < 6; pass++) {
@@ -229,7 +238,7 @@ window.WizCore.liveParts.work = function ({ J, req }) {
         // Drop only what this pass delivered; an edit made meanwhile stays queued.
         if (!direct) { const now = queuedOps(); setQueue(same(now.slice(0, ops.length), ops) ? now.slice(ops.length) : now); }
         opsRetry = 0;
-        const lists = new Set(ops.concat(queuedOps()).map(opField)); // only the lists: a newer scalar choice may still be on its way
+        const lists = fieldsOf(ops.concat(queuedOps())); // only the lists: a newer scalar choice may still be on its way
         if (j === 'invalid') { // the box can never take these: show its lists again
           window.dispatchEvent(new Event('wos:prefs-error'));
           try { const g = await req(PREFS_URL, { cache: 'no-store' }); if (g.ok) acceptPrefs(await g.json(), lists); } catch (e) {}
@@ -250,7 +259,7 @@ window.WizCore.liveParts.work = function ({ J, req }) {
     if (requireShared) return syncOps(ops);
     if (!prefsOff) setQueue(queuedOps().concat(ops));
     // Shown at once: this device's cached lists with the edit applied.
-    const fields = [...new Set(ops.map(opField))], local = {};
+    const fields = [...fieldsOf(ops)], local = {};
     // A list this device never cached stays absent (not []): reply shortcuts' seed then fills in the defaults.
     for (const f of fields) try { const raw = localStorage.getItem(prefsFields[f][0]); local[f] = raw == null ? undefined : JSON.parse(raw); } catch (e) { local[f] = undefined; }
     const next = applyPrefOps(local, ops);
