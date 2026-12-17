@@ -88,7 +88,7 @@ function done() {
   const sh = shell();
   const ctx = vm.createContext({ globalThis: sh, window: sh, document: sh.document, attOf: s => s.attention, esc: v => String(v), LIVE: { markHandled: () => true, handled: () => false, isNew: () => true },
     isWorking: s => ['running', 'queued', 'submitting', 'stopping'].includes(s.status) });
-  vm.runInContext(cut(read('web/core/chats-done.js'), "  const MARK_DONE_SVG", "  // inThread:") + cut(read('web/core/chats-done.js'), '  const needsAsk = s =>', '  // Which reply carries the line') + '\nthis.T = { canMarkDone, needsLineHtml };', ctx);
+  vm.runInContext(cut(read('web/core/chats-done.js'), "  const MARK_DONE_SVG", "  // inThread:") + cut(read('web/core/chats-done.js'), '  const askNorm', '  function finishDone') + cut(read('web/core/chats-done.js'), '  const needsAsk = s =>', '  // Which reply carries the line') + '\nthis.T = { canMarkDone, needsLineHtml };', ctx);
   return ctx.T;
 }
 

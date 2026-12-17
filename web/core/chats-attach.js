@@ -305,7 +305,7 @@ window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draf
       // Summary or full reply (telegram issue 80, on for everyone): opened, the card hides and the full reply ends in Show less.
       const card = lead ? replyCardHtml(c, tn.a, lead, rk, open, needs, quick) : '';
       const cardEnd = card ? replyCardEndHtml(c, tn.a, rk, needs) : '';
-      if (card && needs) { needs = ''; c.cardDone = !!c.needsCard?.done; } // the card is this reply's Needs you line
+      if (card && needs && c.needsCard) { needs = ''; c.cardDone = !!c.needsCard.done; } // the card is this reply's Needs you line (not an earlier reply's: issue 3058)
       // With the card, the full reply and everything under it (tweak, media, action, picks) fold in one .rdet, closed after picks.
       const shown = card ? `${card}<div class="rdet" data-reply-details="${rk}"${open ? '' : ' hidden'}>${body}` : body;
       // A tweak the reply carries (WIZARD_TWEAK_V1): Settings' own switch row, live state (core/settings.js tweakCard).
@@ -335,7 +335,7 @@ window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draf
   function replyCardHtml(c, a, lead, rk, open, needs, quick = '') {
     const { nc, st } = replyCardState(c, a, needs);
     return `<div class="ch-rcard${st ? ` ${st[0]}` : ''} ch-rcard-swap"${nc ? ' data-needs-line role="status"' : ''}${open ? ' hidden' : ''}>`
-      + (st ? `<span class="ch-post-st ch-rcard-st ${st[0]}"><i class="ch-chan-dot" aria-hidden="true"></i>${st[1]}</span>` : '')
+      + (st ? `<span class="ch-post-st ch-rcard-st ${st[0]}"><i class="ch-chan-dot" aria-hidden="true"></i>${st[1]}</span>` : '') + (nc?.what || '')
       + `<p class="ch-rcard-sum">${esc(leadText(lead))}</p>${quick}<div class="ch-rcard-acts">${nc?.done || ''}`
       + `<button type="button" class="ch-rcard-more" data-reply-summary="${rk}" aria-expanded="${open}"><span class="ch-rcard-ml">${open ? 'Show less' : 'Show more'}</span>${CHEV_SVG}</button>`
       + `<button type="button" class="rcog" data-reply-length aria-label="Short answer length" title="Short answer length">${COG_SVG}</button></div></div>`;
