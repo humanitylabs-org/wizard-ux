@@ -1245,7 +1245,7 @@
     el.innerHTML = `<div class="mv-top wz-clear-chrome"><button type="button" class="mv-x" data-mv="close" aria-label="Close">×</button><div class="mv-ti"><b></b><small></small></div><div class="mv-zoom" role="group" aria-label="Zoom" hidden><button type="button" data-mv="zout" aria-label="Zoom out" title="Zoom out (−)">−</button><button type="button" data-mv="zfit" aria-label="Fit to screen" title="Fit to screen (0)">100%</button><button type="button" data-mv="zin" aria-label="Zoom in" title="Zoom in (+)">+</button></div></div>
       <div class="mv-stage"></div>
       <div class="mv-bar"><button type="button" data-mv="prev" aria-label="Previous">‹</button><button type="button" data-mv="copy" hidden>Copy</button><button type="button" data-mv="share">Share</button><button type="button" data-mv="save">Save</button><button type="button" data-mv="next" aria-label="Next">›</button></div>
-      <div class="mv-menu" hidden><div class="mv-menu-b" role="menu"><b class="mv-menu-t"></b><button type="button" role="menuitem" data-mvm="save">⤓ <span>Save image</span></button><button type="button" role="menuitem" data-mvm="share">↗ <span>Share</span></button><button type="button" role="menuitem" data-mvm="cancel"><span>Cancel</span></button></div></div>`;
+      <div class="mv-menu" hidden><div class="mv-menu-b" role="menu"><b class="mv-menu-t"></b><button type="button" role="menuitem" data-mvm="copy" hidden>⧉ <span>Copy image</span></button><button type="button" role="menuitem" data-mvm="save">⤓ <span>Save image</span></button><button type="button" role="menuitem" data-mvm="share">↗ <span>Share</span></button><button type="button" role="menuitem" data-mvm="cancel"><span>Cancel</span></button></div></div>`;
     (document.getElementById('device') || document.body).appendChild(el);
     el.addEventListener('click', e => {
       const mm = e.target.closest('.mv-menu');
@@ -1255,7 +1255,7 @@
         const k = e.target.closest('[data-mvm]')?.dataset.mvm; const it = V.items[V.i];
         if (!k && e.target.closest('.mv-menu-b')) return;
         menu(false);
-        if (it && k === 'save') save(it); else if (it && k === 'share') share(it);
+        if (it && k === 'copy') copyImage(it); else if (it && k === 'save') save(it); else if (it && k === 'share') share(it);
         return;
       }
       // Only image/backdrop dismissal consumes gesture clicks. Never swallow
@@ -1396,6 +1396,7 @@
     if (!on) { if (m.hidden) return false; m.hidden = true; V.el.classList.remove('menu-open'); return true; }
     const it = V.items[V.i]; if (!it || it.kind !== 'image') return false;
     m.querySelector('.mv-menu-t').textContent = it.name || 'Photo';
+    m.querySelector('[data-mvm="copy"]').hidden = !canCopyImage(); // only where the clipboard takes a picture
     m.hidden = false; V.menuArmed = false; V.el.classList.add('menu-open');
     try { navigator.vibrate?.(12); } catch (e) {}
     return true;
@@ -1432,6 +1433,39 @@
       download(href, fileName(it, it.mime || '', ''));
       return 'downloading';
     }
+  }
+  /* Copy image (wizard-ux issue 3077): the viewer's own menu replaced the browser's, which had Copy image. The picture
+   * goes on the clipboard as PNG bytes; other formats (JPEG, WebP, SVG…) are drawn on a canvas first. The clipboard
+   * write starts inside the menu tap with a promise of the bytes, so Safari and the Mac app keep the user gesture. */
+  const canCopyImage = () => {
+    try { return !!(navigator.clipboard?.write && typeof ClipboardItem === 'function' && (typeof ClipboardItem.supports !== 'function' || ClipboardItem.supports('image/png'))); } catch (_) { return false; }
+  };
+  const pngOf = source => new Promise((resolve, reject) => {
+    const w = source.naturalWidth || source.width, h = source.naturalHeight || source.height;
+    if (!w || !h) return reject(new Error('no picture'));
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    c.getContext('2d').drawImage(source, 0, 0, w, h);
+    c.toBlob(b => b ? resolve(b) : reject(new Error('no png')), 'image/png');
+  });
+  const imageOf = url => new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = () => reject(new Error('not a picture')); i.src = url; });
+  async function imagePng(it) {
+    let blob = null;
+    let t; // a box that never answers must not hold the copy: after 8 s the picture on screen is copied instead
+    try { blob = (await Promise.race([fetchMedia(String(it.url || '')), new Promise((_, no) => { t = setTimeout(no, 8000); })])).blob; } catch (_) { /* the bytes can't be read: the picture on screen below */ } finally { clearTimeout(t); }
+    if (blob && blob.type === 'image/png') return blob;
+    if (blob) {
+      const u = URL.createObjectURL(blob);
+      try { return await pngOf(await imageOf(u)); } catch (_) { /* not decodable here: the picture on screen */ } finally { URL.revokeObjectURL(u); }
+    }
+    const shown = V.el?.querySelector('.mv-stage img');
+    if (!shown?.complete) throw new Error('no picture');
+    return pngOf(shown);
+  }
+  function copyImage(it) {
+    let wrote;
+    const png = imagePng(it); png.catch(() => {}); // a refused write below reports it once
+    try { wrote = navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]); } catch (e) { wrote = Promise.reject(e); }
+    return Promise.resolve(wrote).then(() => K.notify('⧉', 'Copied'), () => K.notify('!', 'Couldn’t copy'));
   }
   const save = it => once('save', it, async () => {
     const done = working('save', 'Saving…');
