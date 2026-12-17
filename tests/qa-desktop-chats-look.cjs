@@ -10,6 +10,8 @@
 //   both tab words read at >= 4.5:1 on their own fill, with and without Sent's count;
 //   keyboard: Shift+F10 on a focused row opens its actions; clicking Sent / Inbox switches the list.
 // The phone (index.html?phone, 412x915): the rows, the circles and the bar are unchanged.
+// The list behind the rows (wizard-ux#3078): the desktop Inbox and Sent groups wear the phone's own background (the
+// surface over the canvas, no pane lift, no plum), the same computed background and the same pixel as the phone's.
 // QA_STAGE=baseline (QA_WEB=<a pre-feature web tree>): the same walk and shots with no assertions.
 // QA_PLAYWRIGHT=<playwright> node tests/qa-desktop-chats-look.cjs; QA_OUT=<dir> keeps the screenshots.
 const assert = require('node:assert/strict');
@@ -100,6 +102,7 @@ const measure = page => page.evaluate(() => {
   const bar = q('.ch-pbar'), fab = [...document.querySelectorAll('.aad-foot .aad-new, .aad-foot button')].find(n => n.getClientRects().length && /new/i.test(n.getAttribute('aria-label') || n.title || n.className));
   const draft = q('.ch-draft > .ch-row'), cur = q('.ch-ib-wrap.cur > .ch-ib-row');
   return { pane: box(pane, 'pane'), row: box(row, 'row'), av: box(av, 'av'), wrap: box(wrap, 'wrap'), bd: box(row.querySelector('.ch-ib-bd'), 'bd'), line: getComputedStyle(wrap, '::before').left,
+    group: (g => g && { img: g.backgroundImage, color: g.backgroundColor })(getComputedStyle(row.closest('.ch-sec-b'))),
     stroke: getComputedStyle(svg).strokeWidth, glyph: svg.innerHTML, bar: box(bar, 'bar'), fab: fab && box(fab), draft: draft && box(draft), draftEmo: draft && box(draft.querySelector(':scope > :is(.emo, .ch-topic-mark)'), 'draft picture'), cur: cur && box(cur),
     pills: [...bar.querySelectorAll('.ch-ppill')].map(p => ({ k: p.dataset.chpill, on: p.classList.contains('on'), box: box(p), color: getComputedStyle(p).color, badge: !!p.querySelector('.ch-pbadge') })) };
 });
@@ -123,6 +126,7 @@ const measure = page => page.evaluate(() => {
           const [plain, selPx, draftPx, ...pillPx] = await pixels(page, [[t.row.x + 4, t.row.y + 4], t.cur ? [t.cur.x + 4, t.cur.y + t.cur.h / 2] : [0, 0], t.draft ? [t.draftEmo.x - 6, t.draft.y + t.draft.h / 2] : [0, 0],
             ...t.pills.map(p => [p.box.x + 8, p.box.y + p.box.h / 2])]);
           t.px = { plain, sel: selPx, draft: draftPx, pills: pillPx };
+          entry.skin = skin; entry.group = t.group; entry.plain = plain;
           t.contrast = [];
           for (const [i, p] of t.pills.entries()) t.contrast.push({ k: p.k, on: p.on, ratio: +ratio(await rgb(page, p.color), pillPx[i]).toFixed(2) });
           await page.screenshot({ path: path.join(out, `${entry.stem}.png`) });
@@ -133,6 +137,7 @@ const measure = page => page.evaluate(() => {
           // tabs: Sent, then Inbox
           await page.locator('.aad-chan [data-chpill="sent"]').first().click(); await nap(600);
           entry.sentShows = await page.locator('.aad-chan [data-chsentthread="t8"]').filter({ visible: true }).count();
+          entry.sentGroup = await page.evaluate(() => { const n = [...document.querySelectorAll('.aad-chan [data-chsentthread="t8"]')].find(x => x.getClientRects().length)?.closest('.ch-sec-b'); const g = n && getComputedStyle(n); return g && { img: g.backgroundImage, color: g.backgroundColor }; });
           const sent = await page.evaluate(() => [...document.querySelectorAll('.aad-chan .ch-ppill')].map(p => { const r = p.getBoundingClientRect(); return { k: p.dataset.chpill, on: p.classList.contains('on'), x: r.x, y: r.y + r.height / 2, color: getComputedStyle(p).color }; }));
           const spx = await pixels(page, sent.map(p => [p.x + 8, p.y]));
           entry.sentContrast = [];
@@ -202,6 +207,11 @@ const measure = page => page.evaluate(() => {
             return ['.ch-ib-av', '.ch-ib-row', '.ch-ib-wrap', '.ch-sec.ch-ib > .ch-sec-b', '.ch-draft > .ch-row', '.ch-draft .emo', '.ch-pbar', '.ch-ppill.on', '.ch-ppill:not(.on)', '.ch-ib-av > svg']
               .map(s => [s, pick(list?.querySelector(s), ['width', 'height', 'left', 'right', 'background', 'color', 'strokeWidth', 'borderRadius', 'boxShadow', 'padding'])]);
           });
+          entry.skin = skin;
+          const pr = await page.evaluate(() => { const list = [...document.querySelectorAll('.ch-list')].find(n => n.getClientRects().length);
+            const w = list?.querySelector('.ch-sec.ch-ib .ch-ib-wrap:not(.cur) > .ch-ib-row'), g = w && getComputedStyle(w.closest('.ch-sec-b')), r = w?.getBoundingClientRect();
+            return w && { group: { img: g.backgroundImage, color: g.backgroundColor }, at: [r.x + 4, r.y + 4] }; });
+          if (pr) { entry.group = pr.group; [entry.plain] = await pixels(page, [pr.at]); }
           await page.screenshot({ path: path.join(out, `${entry.stem}.png`) });
           entry.painted = got.filter(([, v]) => v).length;
           if (SW) {
@@ -210,6 +220,24 @@ const measure = page => page.evaluate(() => {
           }
           entry.pass = true;
         } finally { await context.close(); }
+      } catch (e) { entry.fail = String(e && e.stack || e); }
+    }
+    // wizard-ux#3078: the desktop Inbox / Sent list sits on the phone's background, in every desktop size.
+    for (const skin of ['nebula', 'obsidian-light']) {
+      const entry = { stem: `list-background-${skin}`, errors: [] }; report.push(entry);
+      try {
+        const phone = report.find(e => e.stem === `phone-${skin}`), desks = report.filter(e => e.stem.startsWith('desktop-') && e.skin === skin && e.group);
+        entry.phone = phone?.group; entry.desktop = desks.map(d => ({ stem: d.stem, group: d.group, sent: d.sentGroup, px: d.plain, phonePx: phone?.plain }));
+        if (SW) {
+          assert.ok(phone?.group && phone.plain, 'the phone list measured');
+          assert.ok(desks.length >= 3, 'three desktop sizes measured');
+          for (const d of desks) {
+            assert.deepEqual(d.group, phone.group, `${d.stem}: Inbox list background is the phone's`);
+            assert.deepEqual(d.sentGroup, phone.group, `${d.stem}: Sent list background is the phone's`);
+            assert.ok(dist(d.plain, phone.plain) <= 2, `${d.stem}: the list paints the phone's colour ${d.plain} vs ${phone.plain}`);
+          }
+        }
+        entry.pass = true;
       } catch (e) { entry.fail = String(e && e.stack || e); }
     }
   } finally { await browser.close(); }

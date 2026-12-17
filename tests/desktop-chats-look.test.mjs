@@ -26,13 +26,13 @@ function world({ shell = 'desktop', layout = 'ai-apps' } = {}) {
   return (id, prop, opts) => cascade(doc.getElementById(id), SHEETS, opts)[prop]?.value ?? '';
 }
 
-test('issue 3040: AI apps desktop: 40 px circles, finer stroke, hairline at the text column, plum group', () => {
+test('issue 3040: AI apps desktop: 40 px circles, finer stroke, hairline at the text column, the phone\'s background', () => {
   const on = world();
   assert.equal(on('a-av', 'width'), '40px'); assert.equal(on('a-av', 'height'), '40px');
   assert.equal(on('a-svg', 'stroke-width'), '1.3', 'a finer line');
   assert.equal(on('d', 'left', { pseudo: '::before' }), '64px', 'the hairline starts at 12 + 40 + 12');
   assert.equal(on('c', 'content', { pseudo: '::before' }), 'none', 'no hairline under a selected row');
-  assert.match(on('group', 'background'), /var\(--dcl-plum\)/, 'the plum lift');
+  assert.equal(on('group', 'background'), 'linear-gradient(var(--wz-surface), var(--wz-surface)), var(--wz-canvas)', "the phone's background, no desktop layer (wizard-ux#3078)");
   assert.match(on('a-av', 'background'), /var\(--ch-ti\) 15%/, 'the row\'s own tint, a lighter wash');
 });
 
