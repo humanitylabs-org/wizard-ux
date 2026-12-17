@@ -86,7 +86,10 @@ window.WizCore.appParts.mic = function ({ $, cancelVoice, DEV, device, onRecStop
    * the stream the first take opened is kept for the rest of the launch: between takes its track is switched off
    * (enabled = false: silence, nothing recorded or sent) and the next take switches it back on, without a new request.
    * A track iOS ended (sent to the background, a call) is opened again. A Safari tab remembers the grant itself and the
-   * Android and Mac apps record natively, so they release the microphone after every take as before. */
+   * Android and Mac apps record natively, so they release the microphone after every take as before.
+   * A kept track iOS muted (audio played, a call, Siri, the app sent to the background) still says 'live' but gives
+   * only silence: it is never kept or reused, so the next take opens a fresh microphone instead of saying "Didn't
+   * catch that" on every take until a reload (ux#3072). */
   let keptMic = null;
   function keepMic() {
     try {
@@ -95,14 +98,16 @@ window.WizCore.appParts.mic = function ({ $, cancelVoice, DEV, device, onRecStop
       return ios && navigator.standalone === true && !window.WizardOSNative && !DEV();
     } catch (_) { return false; }
   }
-  const liveMic = s => { const t = s?.getAudioTracks?.() || []; return t.length > 0 && t.every(x => x.readyState === 'live'); };
-  function releaseMic(stream) {
+  const liveMic = s => { const t = s?.getAudioTracks?.() || []; return t.length > 0 && t.every(x => x.readyState === 'live' && !x.muted); };
+  // forget: this take's microphone gave no sound (onRecStop's capture failure), so it is closed, never kept.
+  function releaseMic(stream, forget) {
     if (!stream) return;
-    if (keepMic() && liveMic(stream)) {
+    if (!forget && keepMic() && liveMic(stream)) {
       stream.getTracks().forEach(t => { t.enabled = false; });
       if (keptMic && keptMic !== stream) keptMic.getTracks().forEach(t => t.stop());
       keptMic = stream; return;
     }
+    if (keptMic === stream) keptMic = null;
     stream.getTracks().forEach(t => t.stop());
   }
   function reuseMic() {
@@ -137,7 +142,7 @@ window.WizCore.appParts.mic = function ({ $, cancelVoice, DEV, device, onRecStop
    * getUserMedia (often 300-800 ms) leaves the critical path. Tap and hold mean exactly what they did; only the mic
    * opens sooner. Never a permission prompt (only once the mic is known to be allowed), never with the native
    * recorder, and released as the press ends unless that press started a take. */
-  const MIC_WARM_MS = 90;
+  const MIC_WARM_MS = 90, LATE_CHUNK_MS = 600;
   let micGranted = false, MW = null;
   try { navigator.permissions?.query?.({ name: 'microphone' })?.then(p => { micGranted = micGranted || p.state === 'granted'; p.onchange = () => { micGranted = p.state === 'granted'; }; }, () => {}); } catch (_) {}
   function warmMic() {
@@ -162,8 +167,18 @@ window.WizCore.appParts.mic = function ({ $, cancelVoice, DEV, device, onRecStop
     V.mime = rec.mimeType || mime || 'audio/webm';
     const captureId = V.custodyCapture || (V.custodyCapture = 'capture-' + crypto.randomUUID());
     window.WosOrbHandoff?.bind(V.meetingLoan,captureId,V.snap);
-    rec.ondataavailable = e => { if (epoch === V.captureEpoch && !V.cancelled && e.data && e.data.size) { V.chunks.push(e.data); const parts=[...V.parts,new Blob(V.chunks,{type:rec.mimeType||V.mime})];OUTBOX.capture(new Blob(parts, { type: rec.mimeType || V.mime || 'audio/webm' }), captureId,parts); } };
-    rec.onstop = () => { if (epoch !== V.captureEpoch || V.cancelled) return; return V.state === 'think' ? onRecStop() : onRecInterrupted(rec); };
+    // WebKit can hand over a recorder's last chunk after its stop event (ux#3072): once stop was asked, the take waits
+    // up to LATE_CHUNK_MS for that chunk before it is read, so the last words (or a whole short word) are not lost. A
+    // chunk from a recorder that is no longer this take's (V.rec) never joins the next take or its saved capture.
+    let stopping = false, finalSeen = false, lateChunk = null;
+    const stopRec = rec.stop.bind(rec); rec.stop = () => { stopping = true; return stopRec(); };
+    rec.ondataavailable = e => { if (epoch === V.captureEpoch && !V.cancelled && V.rec === rec && e.data && e.data.size) { if (stopping) finalSeen = true; V.chunks.push(e.data); const parts=[...V.parts,new Blob(V.chunks,{type:rec.mimeType||V.mime})];OUTBOX.capture(new Blob(parts, { type: rec.mimeType || V.mime || 'audio/webm' }), captureId,parts); lateChunk?.(); } };
+    rec.onstop = () => {
+      if (epoch !== V.captureEpoch || V.cancelled) return;
+      const done = () => { lateChunk = null; if (epoch !== V.captureEpoch || V.cancelled) return; return V.state === 'think' ? onRecStop() : onRecInterrupted(rec); };
+      if (!stopping || finalSeen) return done();
+      const t = setTimeout(done, LATE_CHUNK_MS); lateChunk = () => { clearTimeout(t); done(); };
+    };
     // A track ended by the system stops the recorder too; onstop handles it.
     V.stream.getAudioTracks().forEach(tr => tr.addEventListener('ended', () => { try { rec.state !== 'inactive' && rec.stop(); } catch (e) {} }));
     rec.start(250);
@@ -180,6 +195,6 @@ window.WizCore.appParts.mic = function ({ $, cancelVoice, DEV, device, onRecStop
     $('#txRouteText').textContent = V.kind === 'dictation' ? 'Dictation interrupted · kept · tap orb to transcribe' : 'Mic interrupted · kept · tap the orb to send';
     toast('⏸', 'Mic interrupted · your recording is kept');
   }
-  function stopStream() { try { releaseMic(V.stream); } catch (e) {} try { V.ac && V.ac.close(); } catch (e) {} V.stream = null; V.ac = null; V.an = null; }
+  function stopStream(forget) { try { releaseMic(V.stream, forget); } catch (e) {} try { V.ac && V.ac.close(); } catch (e) {} V.stream = null; V.ac = null; V.an = null; }
   return { browserBarInset, dropWarm, MIC_OPEN_TIMEOUT_MS, MIC_WARM_MS, micNeverOpened, openRec, stopStream, warmMic, bindLate: v => { if ('pauseCommandCapture' in v) pauseCommandCapture = v.pauseCommandCapture; } };
 };

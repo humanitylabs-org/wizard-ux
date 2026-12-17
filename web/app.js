@@ -864,6 +864,7 @@
       return new Blob([data],{type:'audio/wav'});
     }finally{await ctx.close();}
   }
+  const DEAD_MIC_MS = 1000;
   async function onRecStop(nblob, nid) {
     // A native take (Android RecorderService) arrives as one blob + its id; a web take is the parts + current chunks.
     const isNative = nblob instanceof Blob; nid = isNative ? nid : '';
@@ -872,10 +873,13 @@
     V.parts = []; V.chunks = [];
     const blob = blobs[0] || new Blob([], { type: V.mime || 'audio/webm' });
     const size = blobs.reduce((n, b) => n + b.size, 0);
-    stopStream(); V.rec = null; orbLevel(0);
+    // A browser take of a second or more that recorded almost nothing is a microphone that gave no sound (iOS muted the
+    // kept mic, ux#3072), not someone who said nothing: that mic is closed, so the next take opens a fresh one.
+    const deadMic = !isNative && !V.meetingLoan && !V.cancelled && V.kind !== 'dictation' && V.acc >= DEAD_MIC_MS && size < 1200;
+    stopStream(deadMic); V.rec = null; orbLevel(0);
     if (V.cancelled) { recDone(nid); dropHold(); unseal(); return; }
     if (V.kind === 'dictation') { const id = V.custodyCapture, meeting = !!V.meetingLoan; V.custodyCapture = null; if (id) await OUTBOX.transition(id, 'held', 'Dictation recording · original kept'); if(V.meetingLoan){const held=await OUTBOX.retainDictation(new Blob(blobs,{type:blob.type}),id);if(!held.durable){setVoice('paused');toast('!','Save failed · recording retained here');return;}await returnMeeting({status:'local',voiceTakeId:nid||held.id});} return transcribeDictation(blobs, nid, id, meeting).finally(restoreReply); }
-    if (!nid && !V.meetingLoan && (V.acc < 450 || size < 1200)) { recDone(nid); dropHold(); unseal(); V.replyTo = null; replyTake(null); setVoice('idle'); txHide(); toast('◌', V.kind === 'command' ? 'Hold, speak, release' : 'Didn’t catch that'); tourEv('nospeech'); restoreReply();return; }
+    if (!nid && !V.meetingLoan && (V.acc < 450 || size < 1200)) { recDone(nid); dropHold(); unseal(); V.replyTo = null; replyTake(null); setVoice('idle'); txHide(); if (deadMic) { window.__voiceLog = (window.__voiceLog || []).concat('mic-silent:' + Math.round(V.acc) + 'ms/' + size + 'B').slice(-20); toast('🎙', 'The microphone gave no sound, so nothing was sent. Tap the orb to try again.', 4200); } else toast('◌', V.kind === 'command' ? 'Hold, speak, release' : 'Didn’t catch that'); tourEv('nospeech'); restoreReply();return; }
     // A voice reply from a thread's composer goes to that thread, as recorded: no routing, no commands,
     // straight into the durable outbox (which transcribes it and keeps the recording as a voice note).
     const snap = V.snap || window.WosOrbHandoff?.takeSnap(nid) || sendSnap(); V.snap = null;
