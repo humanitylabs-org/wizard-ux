@@ -154,3 +154,14 @@ test('the timer keeps 28.5 px below the orb centre with a bottom inset, and rise
   assert.equal(placeAt(569.5, 66, 640), '17.5px', '320 px, no inset');
   assert.equal(placeAt(830, 72, 852), '0px', 'never above the orb centre');
 });
+
+test('when another notice took the pill, the receipt paints no Sent but the orb still stops spinning', () => {
+  const r = rig();
+  r.ctx.awaitSent(take(r), 'x');
+  r.ctx.txPill('◌', 'Something else', 'agent'); // e.g. another note repainted the pill
+  r.receipt({ id: 'take-1', state: 'sent' });
+  assert.equal(r.painted.at(-1).label, 'Something else');
+  assert.equal(r.ctx.V.sendSpin, null);
+  assert.equal(r.voices.at(-1), 'idle', 'the orb is repainted at rest');
+  assert.equal(r.voices.length, 2);
+});

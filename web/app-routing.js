@@ -219,7 +219,9 @@ window.WizCore.appParts.routing = function ({ $, APP, appAt, appByName, APPS, ap
     sendWait = w;
     const mine = () => sendWait === w && tx.dataset.take === id && isPill() && tx.parentElement?.classList.contains('tx') && V.state === 'idle';
     const end = how => {
-      const live = mine(); w.stop(); if (!live) return;
+      const live = mine(), spun = V.sendSpin === id; w.stop();
+      // Another notice took the pill meanwhile: no Sent over it, but the orb still stops spinning (unless a new take runs).
+      if (!live) { if (spun && V.state === 'idle') setVoice('idle'); return; }
       if (how === 'sent') { txPill('', 'Sent', 'agent plain sent', label); txHide(1200); }
       else if (how === 'quiet') txHide(0);
       else { txPill('✦', 'Waiting to send', 'agent', label); txHide(1400); }
