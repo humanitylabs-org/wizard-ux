@@ -203,7 +203,7 @@ const ROLES = ['#100b21', '#17102d'];
       });
       ok(`${shell}-${W}-look-unchanged`, 'a worn Look: no Nebula role colours', () => {
         const t = nebula?.look; assert.ok(t, 'measured');
-        for (const r of t.rows) assert.ok(!ROLES.includes(r.wrapBg === '#100b21' || r.wrapBg === '#17102d' ? r.wrapBg : ''), 'a worn Look does not paint the Nebula fills');
+        for (const r of t.rows) { const px = hex((r.wrapBg.match(/\d+/g) || [0, 0, 0]).slice(0, 3).map(Number)); assert.ok(!ROLES.includes(px), 'a worn Look does not paint the Nebula fills: ' + px); }
       });
       ok(`${shell}-${W}-sent-unchanged`, 'Sent: still shows its running row, no Nebula row fills', () => {
         const t = by(`${shell}-${W}-nebula-sent`)?.sent; assert.ok(t, 'measured');
@@ -212,7 +212,7 @@ const ROLES = ['#100b21', '#17102d'];
       });
       for (const skin of ['obsidian-light', 'grove']) ok(`${shell}-${W}-${skin}-unchanged`, 'other skin: no Nebula role colours in the Inbox', () => {
         const t = by(`${shell}-${W}-${skin}`)?.inbox; assert.ok(t, 'measured');
-        for (const r of t.rows) assert.ok(r.px !== '#100b21' && r.px !== '#17102d', 'other skins keep their own fill: ' + JSON.stringify(r));
+        for (const r of t.rows) { const px = t.px['row:' + r.id]; assert.ok(px, 'measured: ' + r.id); assert.ok(px !== '#100b21' && px !== '#17102d', 'other skins keep their own fill: ' + JSON.stringify({ id: r.id, px })); }
       });
     }
   } finally { await browser.close(); }
