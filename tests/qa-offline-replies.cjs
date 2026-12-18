@@ -93,7 +93,7 @@ async function main() {
     const page = await context.newPage(); page.on('pageerror', e => R.errors.push(e.message));
     const url = origin + prefix + (SHELL === 'phone' ? 'index.html?phone' : 'desktop.html');
     const ready = () => page.waitForFunction(() => (window.__wos || window.__wux) && window.WosOutbox && window.WizConfig && !window.WosWelcome?.active, null, { timeout: 30000 });
-    await page.goto(url); await ready(); await nap(6000); // (online long enough to read the model list once)
+    await page.goto(url); await ready(); await nap(9000); // (online long enough to read the model list once)
     const openThread = id => page.evaluate(id => window.__wos ? __wos.openWizardThread(id) : __wux.openThread(id), id);
     const back = () => page.evaluate(() => window.__wos ? __wos.onBack?.() : __wux.openChatsList?.());
     const composer = () => page.locator('[data-chats] .ch-compose textarea').filter({ visible: true }).last();
@@ -105,6 +105,7 @@ async function main() {
     }
     const queued = () => page.evaluate(() => WosOutbox.unsent().filter(it => ['new', 'reply'].includes(it.kind)).map(it => ({ id: it.id, sid: it.sessionId, state: it.state, text: it.text, voice: !!(it.audio || it.audioFile || it.audioType), at: it.createdAt })));
     // ---- 1. Offline: write 2 text replies and 1 voice note in two chats ----
+    R.steps.models = await page.evaluate(() => ({ tweaks: document.documentElement.dataset.tweaks || '', kept: !!localStorage.getItem('wos.models.offline.v1'), n: window.WosModels?.options.length, ready: window.WosModels?.ready, err: window.WosModels?.error, rs: document.readyState }));
     online = false; await context.setOffline(true);
     await typeReply('qa-a', 'First offline reply for the garden');
     await typeReply('qa-b', 'Second offline reply about Lisbon');
@@ -132,7 +133,10 @@ async function main() {
       R.steps.bubblesB = await bubbles();
       const b = vis('[data-chats] .msg.u.pending').first();
       R.steps.editBtn = await b.locator('[data-obqedit]').count(); R.steps.deleteBtn = await b.locator('[data-obqdelete]').count();
-      await b.locator('[data-obqedit]').click(); await nap(1500);
+      R.steps.editRoute = await page.evaluate(() => { const it = WosOutbox.unsent().find(x => x.sessionId === 'qa-b'); let snap = null; try { snap = WosModels.snapshot('qa-b', null, it?.agent || ''); } catch (e) { snap = String(e); } return { model: it?.model, provider: it?.provider, agent: it?.agent, snap, n: WosModels.options.length, err: WosModels.error }; }).catch(e => String(e));
+      await b.locator('[data-obqedit]').click(); await nap(400);
+      R.steps.editToast = flat(await page.evaluate(() => [...document.querySelectorAll('#toast, .toast, [role="status"]')].filter(e => e.getClientRects().length).map(e => e.innerText).join(' | ')).catch(() => ''));
+      await nap(1100);
       R.steps.afterEditDraft = await composer().inputValue().catch(() => '');
       R.steps.afterEdit = await queued();
       await composer().fill('Second offline reply about Lisbon, edited'); await nap(200);

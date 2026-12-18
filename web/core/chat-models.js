@@ -499,6 +499,8 @@
       return AG.route(a, want);
     },
     currentRoute(sid, choice, agent) {
+      // Offline replies (wizard-ux#3133): a page opened with no connection routes with the list kept on this device.
+      if (!M.options.length && (M.error || globalThis.navigator?.onLine === false)) M.useOffline();
       // A choice from the picker's Private group names its agent: it routes there, never to the main catalogue.
       const ag = M.agentFor(sid, agent || choice?.agent || '');
       if (ag) return M.agentRoute(ag, sid, choice);
@@ -767,7 +769,10 @@
     },
   };
   window.WosModels = M;
-  try { addEventListener('load', () => setTimeout(() => M.warmOffline(), 4000)); } catch (_) {} // offline replies (wizard-ux#3133)
+  try { // offline replies (wizard-ux#3133): this file can also load after the page's load event (desktop)
+    const warm = () => setTimeout(() => M.warmOffline(), 4000);
+    if (globalThis.document?.readyState === 'complete') warm(); else addEventListener('load', warm);
+  } catch (_) {}
   /* A new chat shows the model it was sent with (wizard-ux issue 2950): the box lists a new thread without its model
    * until the run's model lock lands, and the chip fell back to the default (Opus) meanwhile, on every send path (quick
    * link, typed, voice). The outbox item's own route holds the thread's chip until the box's row names a model

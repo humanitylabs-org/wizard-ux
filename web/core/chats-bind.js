@@ -146,7 +146,11 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
       if (!it || !OUTBOX.pause?.(qid)) { H.toast('!', 'Already sending · it can’t be edited now', 2200); return true; }
       // Its saved request body never left this device (no Edit is offered once it did), so the words alone move back.
       const draft = it.postLeft ? it : { ...it, body: '' };
-      const moved = typeof chanEditUnsent === 'function' && chanEditUnsent(id, draft) ? true : H.editUnsent(draft);
+      // The reply's own thread is open here (phone and desktop alike): its words go into this composer.
+      const here = w.thread && w.thread === it.sessionId && window.WosSettings?.moveDraft;
+      const moved = here ? window.WosSettings.moveDraft({ chats: { ch, setDraft }, wid: id, item: draft, outbox: OUTBOX, toast: H.toast })
+        : typeof chanEditUnsent === 'function' && chanEditUnsent(id, draft) ? true : H.editUnsent(draft);
+      if (here && moved) { renderChats(w); setTimeout(() => elOf(id)?.querySelector('.ch-compose textarea')?.focus(), 50); }
       if (moved === false) OUTBOX.resume(qid); else if (moved !== true) setTimeout(() => { if (OUTBOX.get(qid)) OUTBOX.resume(qid); }, 2000);
       return true;
     }
