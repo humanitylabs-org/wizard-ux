@@ -1244,7 +1244,7 @@
     el.className = 'mviewer'; el.hidden = true; el.tabIndex = -1; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Media viewer');
     el.innerHTML = `<div class="mv-top wz-clear-chrome"><button type="button" class="mv-x" data-mv="close" aria-label="Close">×</button><div class="mv-ti"><b></b><small></small></div><div class="mv-zoom" role="group" aria-label="Zoom" hidden><button type="button" data-mv="zout" aria-label="Zoom out" title="Zoom out (−)">−</button><button type="button" data-mv="zfit" aria-label="Fit to screen" title="Fit to screen (0)">100%</button><button type="button" data-mv="zin" aria-label="Zoom in" title="Zoom in (+)">+</button></div></div>
       <div class="mv-stage"></div>
-      <div class="mv-bar"><button type="button" data-mv="prev" aria-label="Previous">‹</button><button type="button" data-mv="copy" hidden>Copy</button><button type="button" data-mv="share">Share</button><button type="button" data-mv="save">Save</button><button type="button" data-mv="next" aria-label="Next">›</button></div>
+      <div class="mv-bar"><button type="button" data-mv="prev" aria-label="Previous">‹</button><span class="mv-bar-end"><button type="button" data-mv="copy" hidden>Copy</button><button type="button" data-mv="share">Share</button><button type="button" data-mv="save">Save</button><button type="button" data-mv="next" aria-label="Next">›</button></span></div>
       <div class="mv-menu" hidden><div class="mv-menu-b" role="menu"><b class="mv-menu-t"></b><button type="button" role="menuitem" data-mvm="copy" hidden>⧉ <span>Copy image</span></button><button type="button" role="menuitem" data-mvm="save">⤓ <span>Save image</span></button><button type="button" role="menuitem" data-mvm="share">↗ <span>Share</span></button><button type="button" role="menuitem" data-mvm="cancel"><span>Cancel</span></button></div></div>`;
     (document.getElementById('device') || document.body).appendChild(el);
     el.addEventListener('click', e => {
@@ -1573,11 +1573,17 @@
     zoomBar();
   }
   // The − / % / + buttons show for any picture, and say how far in you are.
+  // On the desktop a picture's group sits in the middle of the bottom bar and says Fit at the fitted size (ux#3143);
+  // the phone and PDFs keep it at the top right.
   function zoomBar() {
     const z = V.el?.querySelector('.mv-zoom'); if (!z) return;
     const on = V.items[V.i]?.kind === 'image' || !!V.pages; z.hidden = !on; V.el.classList.toggle('zoomable', on);
+    const low = on && !V.pages && globalThis.document?.documentElement?.dataset?.shell === 'desktop', bar = V.el.querySelector('.mv-bar'), top = V.el.querySelector('.mv-top');
+    if (low && bar && z.parentNode !== bar) bar.insertBefore(z, bar.querySelector('.mv-bar-end'));
+    else if (!low && top && z.parentNode !== top) top.appendChild(z);
+    V.el.classList.toggle('zoom-low', low);
     if (!on) return;
-    z.querySelector('[data-mv="zfit"]').textContent = Math.round(V.s * 100) + '%';
+    z.querySelector('[data-mv="zfit"]').textContent = low && V.s <= 1.02 ? 'Fit' : Math.round(V.s * 100) + '%';
     z.querySelector('[data-mv="zout"]').disabled = V.s <= 1.02; z.querySelector('[data-mv="zin"]').disabled = V.s >= maxZoom() - .01;
   }
   // The set has ends (ux#2548): past the last item (or before the first) there is nothing, it never wraps around.

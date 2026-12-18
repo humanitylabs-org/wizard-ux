@@ -17,6 +17,7 @@ function fixture({ phoneSquare = false } = {}) {
     addEventListener(type, fn) { (this.handlers[type] ||= []).push(fn); }
     setAttribute() {}
     appendChild() {}
+    insertBefore() {}
     focus() {}
     closest(sel) {
       if (sel === '.mv-stage' && (this === stage || this === image)) return stage;
