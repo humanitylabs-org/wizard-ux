@@ -1,0 +1,8 @@
+/* Reply while offline (humanitylabs-org/wizard-ux#3133): the clock on a reply waiting to send and on the Chats list's line. */
+.msg.u.pending .pst.ob-waiting { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-2); font-weight: 600; }
+.ob-clock { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ch-pill.ob-offline .pl { display: inline-flex; align-items: center; gap: 6px; }
+.ch-pill.ob-offline .ob-clock { width: 15px; height: 15px; }
+/* The line never clips: beside the New chat button it wraps onto a second line instead. */
+.ch-pill.ob-offline { height: auto; min-height: 34px; white-space: normal; border-radius: 18px; padding-top: 7px; padding-bottom: 7px; }
+.ch-pill.ob-offline .pl > span { overflow: visible; line-height: 1.3; }

@@ -39,11 +39,19 @@
   const steerRetryDelay = waits => Math.min(STEER_RETRY_MAX_MS, STEER_RETRY_MS * 2 ** Math.max(0, Math.min(10, waits - 1)));
   const J = { 'Content-Type': 'application/json' }, listeners = new Set(), sentHooks = new Set(), newHooks = new Set(), dumpHooks = new Set();
   const items = new Map(), writes = new Map(), encodings = new WeakMap();
+  /* Offline replies (humanitylabs-org/wizard-ux#3133, switch wizard/offline-replies, off by default). With it on, a
+   * reply written while this device has no connection is marked offlineQueued; once the connection is back those
+   * replies go one at a time, in the order they were written, across every chat (each keeps its Idempotency-Key, it.id,
+   * so a retry never posts twice). `editing` holds a queued reply out of delivery while its Edit moves it back to the
+   * composer (in memory only). With the switch off nothing is marked or held, so delivery is as before. */
+  const OFFLINE_REPLIES = 'wizard/offline-replies', editing = new Set();
+  const offlineReplies = () => { try { return String(document.documentElement.dataset.tweaks || '').split(' ').includes(OFFLINE_REPLIES); } catch (_) { return false; } };
+  const deviceOffline = () => { try { return navigator.onLine === false; } catch (_) { return false; } };
   const conversationWork = new Map(), transcriptWork = new Map(), removeErrors = new Map();
   // One authority check for explicit retry and automatic delivery. Terminal/ambiguous
   // custody is not a queue. Empty speech requires a per-recording choice, never bulk.
   function eligible(it, states) {
-    return !!it && !localCompletions.has(it.id) && !it.localCompleted && !quarantine.has(it.id) && ['new', 'reply'].includes(it.kind) &&
+    return !!it && !localCompletions.has(it.id) && !editing.has(it.id) && !it.localCompleted && !quarantine.has(it.id) && ['new', 'reply'].includes(it.kind) &&
       (it.intent !== 'command' || it.deliveryRequested === true) && it.steerDispatch !== 'started' && !it.cancelled && !it.cancelRequested && states.includes(it.state);
   }
   // An agent-bound message rides on one of that agent's own models: its allowed pick, otherwise its default.
@@ -751,6 +759,9 @@
     }
     halt(it); // the last point where a Stop withdraws the send: after this the run may exist on Wizard
     if (await holdLate(it)) return;
+    // Offline replies (issue 3133): saved before the run request leaves, so a reload while it is in flight still knows
+    // it may have reached Wizard (no Edit or Delete for it then; its retry reconciles by Idempotency-Key).
+    if (offlineReplies() && !deviceOffline() && !it.postLeft) { it.postLeft = true; await put(it); }
     admitting.add(it.id);
     let r;
     try { r = await call('/wizard/hermes/v1/runs' + aq, { method: 'POST', headers: { ...J, 'Idempotency-Key': it.id }, body: it.body }); }
@@ -801,7 +812,15 @@
   }
   function laneBusy(it) { const lane = laneOf(it); for (const r of running.values()) if (r.lane === lane && !r.prep) return true; return false; }
   const audioCapped = it => audioWork(it) && [...running.values()].filter(r => r.audio).length >= AUDIO_AT_ONCE;
-  const free = it => !running.has(it.id) && !laneBusy(it) && !audioCapped(it);
+  // Offline replies (issue 3133): an older reply written offline still waiting, or another one sending, goes first.
+  function offlineTurn(it) {
+    if (!it.offlineQueued || !offlineReplies()) return false;
+    for (const id of running.keys()) if (id !== it.id && items.get(id)?.offlineQueued) return true;
+    // (a voice note waiting for the box's voice, issue 2592, or a steer waiting for its reply never holds the others)
+    for (const x of items.values()) if (x !== it && x.offlineQueued && x.waitingFor !== 'voice' && !x.steerWaitSince && x.createdAt < it.createdAt && eligible(x, ['queued', 'waiting'])) return true;
+    return false;
+  }
+  const free = it => !running.has(it.id) && !laneBusy(it) && !audioCapped(it) && !offlineTurn(it);
   // The attempt runs under this item's claim across open pages (claim(), issue 2437).
   function launch(it) {
     running.set(it.id, { lane: laneOf(it), prep: false, audio: audioWork(it) });
@@ -829,6 +848,9 @@
       // A Stop tapped while this attempt failed: never retried. A failed run POST can still have been admitted;
       // the item is held (not deleted) and the thread follows Wizard's own list.
       if (it.cancelRequested) { await finishCancel(it); return; } // one explicit Retry authorizes one attempt
+      // Offline replies (issue 3133): Wizard answered this attempt with an error, so its run was not taken: Edit and
+      // Delete are safe again.
+      if (it.postLeft && e.status >= 400 && offlineReplies()) delete it.postLeft;
       it.attempts = (it.attempts || 0) + 1; it.error = reason(e); it.errorStatus = e.status || 0; it.lastAttemptAt = now();
       const voiceWait = !!e.stt && !transcriptionTimedOut(it, e) && (e.voiceDown || await voiceDown());
       if (voiceWait) it.waitingFor = 'voice'; else delete it.waitingFor;
@@ -845,7 +867,10 @@
       }
       // During a known Agent Service restart (wizard-ux issue 1362) the outage lasts seconds: try again soon, with
       // the same Idempotency-Key (it.id), so the message lands once the service is back instead of minutes later.
-      else if (transient(e)) { it.state = 'waiting'; const wait = BACKOFF[Math.min(it.attempts - 1, BACKOFF.length - 1)]; it.nextAt = now() + (window.WizReach?.restart?.() ? Math.min(3000, wait) : wait); }
+      // Offline replies (issue 3133): a box that keeps answering with an error (not a missing connection, not a restart) is a
+      // failure after the automatic tries: Couldn't send, with Retry and Delete.
+      else if (transient(e) && e.status && it.offlineQueued && offlineReplies() && it.attempts >= AUTO_TRIES && !window.WizReach?.restart?.()) { it.state = 'failed'; it.nextAt = 0; }
+      else if (transient(e)) { it.state = 'waiting'; if (offlineReplies() && ['new', 'reply'].includes(it.kind)) it.offlineQueued = true; const wait = BACKOFF[Math.min(it.attempts - 1, BACKOFF.length - 1)]; it.nextAt = now() + (window.WizReach?.restart?.() ? Math.min(3000, wait) : wait); }
       else { it.state = 'failed'; it.nextAt = 0; }
       await put(it);
     }
@@ -1246,6 +1271,22 @@
       return wait;
     },
     stopped: it => !!it?.cancelled,
+    // Offline replies (issue 3133): is the switch on; does this reply wait for the connection (not for voice or a steer).
+    offlineReplies,
+    offlineWaiting(it) {
+      const x = typeof it === 'string' ? items.get(it) : it;
+      if (!x || !offlineReplies() || !['new', 'reply'].includes(x.kind) || quarantine.has(x.id) || x.cancelled || x.cancelRequested) return false;
+      if (x.state === 'waiting') return x.waitingFor !== 'voice' && !x.steerWaitSince;
+      return ['queued', 'sending', 'preparing'].includes(x.state) && deviceOffline() && !admitting.has(x.id);
+    },
+    // Edit a queued reply (issue 3133): hold it out of delivery (false when it is already leaving), then resume() if the
+    // composer could not take it back.
+    pause(id) {
+      const it = items.get(id);
+      if (!it || !offlineReplies() || running.has(id) || admitting.has(id) || !['waiting', 'queued', 'failed'].includes(it.state)) return false;
+      editing.add(id); return true;
+    },
+    resume(id) { if (editing.delete(id)) { emit(); pump(); } },
     canRetry(it) { const x = typeof it === 'string' ? items.get(it) : it; return eligible(x, ['failed', 'waiting', 'empty', 'held']) && (x.state !== 'held' || x.lateHeld === true) && !lostAudio(x); },
     retry(id) { return queueRetry(items.get(id), ['failed', 'waiting', 'empty', 'held'], true); },
     lateLabel,

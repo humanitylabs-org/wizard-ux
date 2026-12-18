@@ -163,6 +163,13 @@ window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elO
       const foreign = it => it.kind === 'reply' && !!it.sessionId && !!window.WosModels?.foreignApp?.(LIVE.session(it.sessionId));
       btns = one ? `${foreign(one) ? '' : `<button type="button" class="pbtn" data-obretry="${esc(one.id)}">Retry</button>`}${!one.audio && !one.audioFile && !one.body ? `<button type="button" class="pbtn ghost" data-obedit="${esc(one.id)}">Edit</button>` : ''}`
         : failed.every(foreign) ? '' : `<button type="button" class="pbtn" data-obretryall>Retry all</button>`;
+    } else if (waiting.length && OUTBOX?.offlineReplies?.() && waiting.every(it => OUTBOX.offlineWaiting(it))) {
+      // Offline replies (humanitylabs-org/wizard-ux#3133, switch wizard/offline-replies): one line says how many go
+      // once the connection is back; they send by themselves, so no Retry or Troubleshooter here.
+      cls = ' wait ob-offline';
+      const n = waiting.length, offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+      label = `${n === 1 ? '1 reply' : `${n} replies`} ${offline ? `will send when you’re back online` : `waiting to send`}`;
+      btns = offline ? '' : one ? `<button type="button" class="pbtn" data-obretry="${esc(one.id)}">Send now</button>` : `<button type="button" class="pbtn" data-obretryall>Send now</button>`;
     } else if (waiting.length) {
       cls = ' wait';
       // A healthy probe says nothing about this saved message's failed step. Keep
@@ -184,7 +191,7 @@ window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elO
     // Several such items: "Retry all" would queue none of them, so route to Unsent as well.
     else if (!one && H.recoverUnsent && items.every(it => ['failed', 'waiting'].includes(it.state) && !OUTBOX.canRetry(it))) btns = `<button type="button" class="pbtn" data-obrecover="${esc(items[0].id)}">Recover</button>`;
     if (one?.state === 'failed') btns += `<button type="button" class="pbtn ghost" data-obdismissfailed="${esc(one.id)}">Dismiss</button>`;
-    const spin = failed.length || items.some(it => ['unconfirmed', 'held', 'empty'].includes(it.state) || OUTBOX?.quarantined(it.id)) ? '' : '<i class="dots"><b></b><b></b><b></b></i>';
+    const spin = cls.includes('ob-offline') ? '<svg class="ob-clock" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>' : failed.length || items.some(it => ['unconfirmed', 'held', 'empty'].includes(it.state) || OUTBOX?.quarantined(it.id)) ? '' : '<i class="dots"><b></b><b></b><b></b></i>';
     return `<div class="ch-pill${cls}" data-sendpill="${items.length}" role="status"><span class="pl"${open}>${spin}<span>${label}</span></span>${btns}</div>`;
   }
   // Rotate one storage write: the live new-chat slot → a saved slot, the chosen saved slot → the live one.

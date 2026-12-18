@@ -253,7 +253,8 @@ window.WizCore.desktopParts.resize = function ({ APP, appAt, appOf, C, CHATS, cl
     if (known) { openThread(it.sessionId); w = focused(); }
     else { w = newWin({ app: 'chats', thread: null, ...(it.agent ? { agent: it.agent } : {}) }); focusWin(w.id); CHATS.openChat(w.id, '__new__'); syncChatsPane(w.id); }
     if (!w) return;
-    if (!window.WosSettings.moveDraft({ chats: CHATS, wid: w.id, item: it, outbox: OUTBOX, toast })) return; CHATS.renderChats(w); syncChatsPane(w.id);
+    if (!window.WosSettings.moveDraft({ chats: CHATS, wid: w.id, item: it, outbox: OUTBOX, toast })) return false; CHATS.renderChats(w); syncChatsPane(w.id);
+    return true; // (a queued reply's Edit, wizard-ux#3133, resumes it when the composer could not take it)
   }
 
   /* ---------------- rendering ---------------- */
