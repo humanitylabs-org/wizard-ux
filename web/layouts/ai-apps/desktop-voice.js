@@ -36,9 +36,63 @@ export function voicePart({ aadVars, api, appName, chrome, closeFly, closeMenu, 
     const m = !v || v.state === 'idle' ? (v?.command ? 'command' : 'idle') : v.command ? 'command' : MODES.includes(v.state) ? v.state : 'listen';
     orbBox.dataset.mode = m; eng?.setMode?.(m);
     if (m === 'idle') delete root.dataset.aadVoice; else root.dataset.aadVoice = m;
+    paintRec(v);
   }
   api.on('voice', mode);
-  api.orb.onLevel(v => eng?.setLevel?.(+v || 0));
+  api.orb.onLevel(v => { eng?.setLevel?.(+v || 0); if (root.hasAttribute('data-aad-orb-rec')) orbBox.style.setProperty('--aad-lvl', (Math.min(1, (+v || 0) * 1.6)).toFixed(2)); });
+
+  /* wizard-ux#3145 (Robert's approved mockup, on for everyone): desktop Chats has one record control, the message box's
+   * flat mic. The corner orb steps away while that box is in front at rest, and while a take that box started is
+   * Listening the same orb (same renderer, same picture fallback) shows centred above the box, a white waveform in it
+   * and "Listening · m:ss" under it: feedback, never a button (desktop.css, html[data-aad-orb-rest] / [data-aad-orb-rec]).
+   * Paused, sending, cancelled or failed it is gone; the top pill keeps those, as before. */
+  // the take the message box started: { thread } ('' = the Home box's new chat), until the take is idle again
+  let take = null, asked = null, stopClock = null, recLab = null;
+  // (the waveform and the label join the orb the first time it listens there)
+  function recParts() {
+    if (recLab) return;
+    const wave = doc.createElement('span'); wave.className = 'aad-wave'; wave.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < 7; i++) wave.append(doc.createElement('i'));
+    recLab = doc.createElement('span'); recLab.className = 'aad-reclab'; recLab.setAttribute('aria-hidden', 'true');
+    orbBox.append(wave, recLab);
+  }
+  const boxSeen = () => {
+    const d = root.dataset;
+    if (d.aiFront === 'list' || d.aadOne === 'app' || d.aadSide === 'full' || root.hasAttribute('data-vc-sheet') || root.hasAttribute('data-aad-feed')) return false;
+    const row = orbComposer()?.querySelector('.ch-row2');
+    return !!row && row.getClientRects().length > 0;
+  };
+  function placeRec() {
+    const r = orbComposer()?.getBoundingClientRect(); if (!r?.width) return;
+    orbBox.style.setProperty('--aad-rec-x', Math.round(r.left + r.width / 2) + 'px'); orbBox.style.setProperty('--aad-rec-y', Math.round(r.top) + 'px');
+  }
+  function clock(on) {
+    stopClock?.(); stopClock = null; if (!on) return;
+    const tick = () => { const s = Math.floor((+api.voice.state()?.elapsed || 0) / 1000); recLab.textContent = `Listening · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; stopClock = api.after(250, tick); };
+    tick();
+  }
+  function paintRec(v = api.voice.state()) {
+    const st = v?.state || 'idle';
+    if (st === 'idle' || v.command) take = null;   // (a command take starts as a plain one: never the box's)
+    // (a reply names its thread; a take from the Home box has none: the mic's own click just asked for it)
+    else if (!take && !v.command && v.mode !== 'dictate') take = v.reply ? { thread: v.reply } : asked && Date.now() - asked.at < 5000 ? { thread: asked.thread } : null;
+    if (st !== 'idle') asked = null;
+    const seen = boxSeen(), mine = !!take && seen && take.thread === (orbThread()?.thread || '');
+    const rest = (st === 'idle' && seen && !root.hasAttribute('data-aad-split')) || mine;
+    const rec = mine && st === 'listen' && !v.command;
+    if (root.hasAttribute('data-aad-orb-rest') !== rest) root.toggleAttribute('data-aad-orb-rest', rest);
+    if (rec) placeRec();
+    if (root.hasAttribute('data-aad-orb-rec') === rec) return;
+    // the thread gets room at its end while it records (desktop.css): one at its end stays at its end, clear of the orb
+    const list = orbComposer()?.closest('.ch-thread')?.querySelector('.ch-msgs');
+    const atEnd = !!list && list.scrollHeight - list.scrollTop - list.clientHeight < 8;
+    if (rec) recParts();
+    root.toggleAttribute('data-aad-orb-rec', rec);
+    if (rec && atEnd) list.scrollTop = list.scrollHeight;
+    orbBtn.tabIndex = rec ? -1 : 0; if (rec) orbBtn.setAttribute('aria-hidden', 'true'); else orbBtn.removeAttribute('aria-hidden');
+    if (!rec) orbBox.style.removeProperty('--aad-lvl');
+    clock(rec);
+  }
   let press = null;
   // a press: click talks (again = send), hold = a local command (release runs it); on the orb a drag up = Home (the chat)
   function down(e, target, { drag }) {
@@ -70,7 +124,7 @@ export function voicePart({ aadVars, api, appName, chrome, closeFly, closeMenu, 
   }
   function talkFromOrb() {
     if (!idle()) return api.voice.talk();
-    const w = orbThread();
+    const w = orbThread(); asked = { thread: w?.thread || '', at: Date.now() };
     return w ? api.voice.reply(w.id, w.thread) : api.voice.talk();
   }
   // Wizard for Mac's orb and Right ⌘ (wizard:orb) start the same reply while an app beside the thread has keyboard focus
@@ -123,6 +177,7 @@ export function voicePart({ aadVars, api, appName, chrome, closeFly, closeMenu, 
     return !!row && row.getClientRects().length > 0;
   }
   function placeOrb(force = false) {
+    paintRec();
     const rest = composerFront(); if (root.hasAttribute('data-aad-orb-off') !== rest) root.toggleAttribute('data-aad-orb-off', rest);
     if (!force && Date.now() < aadVars.glideUntil) return;   // (mid-glide the boxes are moving: the settle places it)
     const s = orbSlot(), h = chrome.orbHome?.() || null;
