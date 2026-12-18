@@ -592,6 +592,9 @@
   const settingGroupOf = id => { const g = settingOf(id) && manifests.get(id)?.settingGroup; return typeof g === 'string' && g.length <= 40 ? g : ''; };
   const cleanViews = v => Object.fromEntries(SHELLS.filter(s => typeof v?.[s] === 'string' && (v[s] === '' || ID.test(v[s]))).map(s => [s, v[s]]));
   const experience = {
+    // The shell files this page read through here (tweak catalog, manifests, core features), as full addresses: the
+    // offline keeper (live.js, wizard/keep-chats-offline) hands them to the shell worker so switches still read offline.
+    readFiles() { return [...files.keys()].map(u => new URL(u, document.baseURI).href); },
     get state() {
       // Issue 2269 (switch on): a choice group's member reads on only while it is the one worn.
       const picked = choicesOn() ? wearing([...manifests.keys()].filter(x => !viewOf(x) && enabled(x))) : null;

@@ -6,7 +6,7 @@
 //   on:   switch on, Settings › Chats › "Keep chats on this device" turned on (Recent or All), wait for "Saved", the box
 //         goes away, reload: every chat in the list opens with its messages and its picture; a chat not kept says so in
 //         one line instead of grey bars. The storage line and the cap are checked too.
-// QA_MODE=off|on|both (default both). QA_SHELLS=phone,desktop,narrow. QA_SKINS=nebula,obsidian-light (dark, light).
+// QA_MODE=off|on|late, comma separated, or both (default: all three). QA_SHELLS=phone,desktop,narrow. QA_SKINS=nebula,obsidian-light (dark, light).
 // Shots and report.json go to QA_OUT.
 // Usage: QA_PLAYWRIGHT=<module> [QA_WEB=<web dir>] [QA_OUT=dir] node tests/qa-keep-chats-offline.cjs
 const assert = require('node:assert/strict');
@@ -15,7 +15,8 @@ const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://keep-chats-3132.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'keep-chats-offline-evidence');
-const MODES = (process.env.QA_MODE || 'both') === 'both' ? ['off', 'on'] : [process.env.QA_MODE];
+// late: the switch is turned on after the page loaded (as Try new features does), then the setting.
+const MODES = (process.env.QA_MODE || 'both') === 'both' ? ['off', 'on', 'late'] : process.env.QA_MODE.split(',');
 const SHELLS = (process.env.QA_SHELLS || 'phone,desktop,narrow').split(',');
 const SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(',');
 const N = Number(process.env.QA_CHATS || 60), TWEAK = 'wizard/keep-chats-offline';
@@ -77,6 +78,7 @@ async function boot(browser, { w, h, shell, skin, mode, keep }) {
     return r.fulfill({ json: ownerRead(p) });
   });
   const page = await context.newPage(); page.on('pageerror', e => state.errors.push(e.message));
+  state.failed = []; page.on('requestfailed', q => { if (state.real) state.failed.push(new URL(q.url()).pathname); });
   const ready = async () => {
     if (phone) {
       await page.waitForFunction(() => window.__wos && !window.WosWelcome?.active && window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy && window.WizCore?.phoneSections, null, { timeout: 45000 });
@@ -122,14 +124,20 @@ async function run() {
       const [w, h] = sizes[shell], tag = `${mode}-${shell}-${skin}`, c = { tag };
       const b = await boot(browser, { w, h, shell, skin, mode });
       const { page, state, phone } = b;
+      if (mode === 'late') await page.evaluate(t => window.WosExperience.toggle(t), TWEAK);
       await nap(2500);
       // The box goes away; for the All round the whole browser goes offline too (context.setOffline, the shell from its worker).
       const offlineRound = async (name, step, real) => {
-        if (real) c.shellCache = await page.evaluate(async () => { const k = await (await caches.open('wos-shell-v1')).keys(); return { n: k.length, page: k.some(r => /desktop\.html$|index\.html$|wizard-os-home\/$/.test(r.url)), ctl: !!navigator.serviceWorker.controller }; });
+        if (real) c.shellCache = await page.evaluate(async () => { const k = await (await caches.open('wos-shell-v1')).keys(); const have = new Set(k.map(r => r.url)); return { n: k.length, page: k.some(r => /desktop\.html$|index\.html$|wizard-os-home\/$/.test(r.url)), ctl: !!navigator.serviceWorker.controller, scriptsMissing: [...document.scripts].filter(x => x.src && !have.has(x.src)).length }; });
         if (real) assert.equal(c.shellCache.page, true, tag + ': the shell worker holds this page before it goes offline');
+        if (real) assert.equal(c.shellCache.scriptsMissing, 0, tag + ': and every script it loaded');
         state.down = true;
         if (real) { state.real = true; await b.context.setOffline(true); }
-        await page.reload(); await b.ready(); await nap(1200);
+        state.failed = [];
+        await page.reload();
+        await b.ready().catch(async e => { console.log(tag, name, 'did not start offline:', JSON.stringify({ shell: c.shellCache, failed: state.failed.filter(x => x.startsWith(prefix)), probe: await page.evaluate(() => ({ wos: !!window.__wos, welcome: !!window.WosWelcome?.active, tweaks: window.WosExperience?.state.tweaks.length, busy: window.WosExperience?.state.busy, sections: !!window.WizCore?.phoneSections, shell: document.documentElement.dataset.shell })).catch(e => String(e)), nFailed: state.failed.length, text: (await page.evaluate(() => document.body.innerText).catch(() => '')).slice(0, 300) })); throw e; });
+        await nap(1200);
+        if (real) c.shellFailed = [...new Set(state.failed.filter(x => x.startsWith(prefix) && /\.(m?js|css)$|\/[^/]+\/.*\.json$/.test(x)))].slice(0, 10);
         const res = [];
         for (let i = 0; i < N; i += step) res.push(await chatShows(page, phone, i));
         c[name] = { opened: res.filter(r => r.shown).map(r => r.i), line: res.filter(r => r.line).map(r => r.i), neither: res.filter(r => !r.shown && !r.line).slice(0, 3) };
@@ -138,13 +146,14 @@ async function run() {
       const pick = async (sel, label) => {
         await openKeepSetting(page, phone);
         await page.click(sel);
-        await page.waitForFunction(() => /Saved/.test(document.querySelector('[data-keep-chats]')?.innerText || ''), null, { timeout: 90000 });
+        await page.waitForFunction(() => /Saved/.test(document.querySelector('[data-keep-chats]')?.innerText || ''), null, { timeout: 90000 })
+          .catch(async e => { console.log(tag, label, 'never Saved:', JSON.stringify(await page.evaluate(async () => { const c = await caches.open('wos-shell-v1'), have = new Set((await c.keys()).map(r => r.url)); const need = performance.getEntriesByType('resource').map(x => x.name).filter(n => /\/wizard-os-home\/.*\.(m?js|css|json)$/.test(n.split('?')[0])); return { page: [...have].filter(u => /html$/.test(u)), missing: [...new Set(need)].filter(n => !have.has(n)).slice(0, 15), text: document.querySelector('[data-keep-chats]')?.innerText.slice(0, 200) }; }))); throw e; });
         await nap(300);
         c[label] = await page.evaluate(() => document.querySelector('[data-keep-chats]').innerText.split('\n').slice(0, 3).join(' | '));
         await page.screenshot({ path: path.join(out, `${tag}-${label}.png`) });
         return page.evaluate(n => Array.from({ length: n }, (_, i) => !!window.WizLive.savedMessages('qa-k' + i)).filter(Boolean).length, N);
       };
-      if (mode === 'on') {
+      if (mode !== 'off') {
         // switch on, setting off: same as today (the 12 Ready chats the preload reads, nothing more)
         c.settingOffReads = new Set(state.reqs.filter(r => r.includes('/messages'))).size;
         await openKeepSetting(page, phone);
@@ -153,8 +162,10 @@ async function run() {
         if (shell === 'phone') {
           c.keptRecent = await pick('[data-keep-chats-on]', 'savedRecent');
           c.picture = await page.evaluate(async id => !!(await (await caches.open('wos-chat-keep-v1')).match('/wizard/attachments/' + id)), IMG);
-          await offlineRound('offlineRecent', 1);
-          state.down = false; await page.reload(); await b.ready(); await nap(1500);
+          // A fresh browser goes really offline right after its first visit and Saved (the tester's case): the shell
+          // must start from its worker alone, with every script it needs.
+          await offlineRound('offlineRecent', 1, process.env.QA_REAL_OFFLINE !== '0');
+          state.down = false; state.real = false; await b.context.setOffline(false); await page.reload(); await b.ready(); await nap(1500);
           c.keptAll = await pick('[data-keep-chats-scope="all"]', 'savedAll');
         } else c.keptAll = await pick('[data-keep-chats-on]', 'savedAll') && await pick('[data-keep-chats-scope="all"]', 'savedAll');
         // keyboard: Tab reaches both choices, Enter picks one, and the focus stays on it
@@ -185,11 +196,11 @@ async function run() {
   } finally { await browser.close(); fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2)); }
   for (const c of report.cases) {
     if (c.tag.startsWith('off-')) assert.equal(c.panel, false, c.tag + ': switch off, no new UI');
-    if (!c.tag.startsWith('on-')) continue;
+    if (c.tag.startsWith('off-')) continue;
     assert.ok(c.settingOffReads <= 16, c.tag + ': switch on, setting off reads like today');
     assert.match(c.panel.text, /Keep chats on this device/, c.tag);
     assert.ok(c.panel.bg, c.tag + ': panel is opaque');
-    if (c.tag.startsWith('on-phone')) {
+    if (/^(on|late)-phone/.test(c.tag)) {
       assert.equal(c.keptRecent, 50, c.tag + ': Recent keeps the last 50');
       assert.equal(c.picture, true, c.tag + ': the picture is kept');
       assert.deepEqual(c.offlineRecent.opened, Array.from({ length: 50 }, (_, i) => i), c.tag + ': the 50 kept chats open offline');

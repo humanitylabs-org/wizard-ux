@@ -1809,25 +1809,57 @@
   // (pwa-install.js, offline-session.js); a desktop page only does here, with the setting on, with the same options.
   const KEEP_SW = (() => { try { return new URL('sw.js', document.currentScript?.src || location.href); } catch (_) { return null; } })();
   let keepReg = null;
-  // True once this page itself is in the worker's shell copy: sw.js commits a page to its cache ('wos-shell-v1', under
-  // the page's address without its query) only after every file the page loaded is saved, so then it opens offline.
-  async function keepShellSaved() {
+  // Every file this page fetched, for the hand-over below. The resource timing list stops at 250 entries by default, and
+  // a page loads ~330 plus the tweak modules (import(), no element to name them) and the tweak catalog later, so it is
+  // raised here, while only ~125 are in: the switch can be turned on at any moment after load. Memory only, nothing is
+  // fetched or stored; pwa-install.js still hands over only the first 250, exactly as before.
+  try { performance.setResourceTimingBufferSize(2000); } catch (_) {}
+  // The shell files this page needs to start: its scripts, styles and data files (the tweak catalog: without it every
+  // switch reads as off offline), named by the page itself; pictures and fonts go in a second hand-over that can't hold
+  // the page back. Only the worker's own scope, never sw.js. (pwa-install.js hands over at most 250 files, so a fresh
+  // phone's worker saved the page with ~130 scripts missing and Wizard couldn't start offline.)
+  function keepShellFiles() {
+    const scope = new URL('./', KEEP_SW).href, sw = KEEP_SW.href.split('?')[0], need = [], more = [];
+    const urls = [...document.scripts].map(x => x.src).concat([...document.querySelectorAll('link[rel~="stylesheet"][href]')].map(x => x.href),
+      performance.getEntriesByType('resource').filter(e => !(e.responseStatus >= 400)).map(e => e.name), window.WosExperience?.readFiles?.() || []);
+    for (const u of new Set(urls)) {
+      let x; try { x = new URL(u, location.href); } catch (_) { continue; }
+      x.hash = ''; const href = x.href;
+      if (!href.startsWith(scope) || href.split('?')[0] === sw || need.includes(href) || more.includes(href)) continue;
+      // Data files the shell reads at start live in folders (tweaks/catalog.json, core/*.json); the scope's top-level
+      // ones (build.json, my-release.json, installed-apps.json) are read fresh each time and never saved.
+      if (/\.(?:m?js|css)$/i.test(x.pathname) || (/\.json$/i.test(x.pathname) && href.slice(scope.length).includes('/'))) need.push(href);
+      else if (/\.(?:png|svg|webp|jpe?g|gif|ico|woff2?|ttf|otf)$/i.test(x.pathname)) more.push(href);
+    }
+    return { need, more };
+  }
+  // True once the worker's shell copy ('wos-shell-v1') holds this page (sw.js commits it under its address without the
+  // query, only after every file handed with it is saved) AND every file it needs to start: only then does a reload with
+  // no network start. Hands over again every 10 s, with any file loaded since, in case the worker stopped part way.
+  async function keepShellSaved(reg) {
     if (typeof caches === 'undefined') return true;
     const key = location.origin + location.pathname;
-    for (let i = 0; i < 120; i++) { try { if (await (await caches.open('wos-shell-v1')).match(key)) return true; } catch (_) { return true; } await new Promise(r => setTimeout(r, 500)); }
+    let files = { need: [] };
+    for (let i = 0; i < 120; i++) {
+      if (i % 20 === 0) {
+        files = keepShellFiles();
+        reg.active?.postMessage({ type: 'wos-shell-warm', urls: [location.href, ...files.need] });
+        if (files.more.length) reg.active?.postMessage({ type: 'wos-shell-warm', urls: files.more });
+      }
+      try {
+        const cache = await caches.open('wos-shell-v1');
+        if (await cache.match(key)) { let all = true; for (const f of files.need) if (!await cache.match(f)) { all = false; break; } if (all) return true; }
+      } catch (_) { return true; }
+      await new Promise(r => setTimeout(r, 500));
+    }
     return false;
   }
   const keepShell = () => keepReg || (keepReg = (async () => {
     const SW = navigator.serviceWorker; if (!SW || !KEEP_SW) return true;
-    if (!SW.controller) {
-      const reg = await SW.register(KEEP_SW.href, { scope: new URL('./', KEEP_SW).pathname, updateViaCache: 'none' });
-      await SW.ready;
-      // Every file this page loaded: the resource timing list stops at 250 entries and the desktop loads more, so the
-      // page's own scripts and styles are named too (the worker takes up to 400, its own scope only).
-      const urls = new Set([location.href, ...[...document.scripts].map(x => x.src), ...[...document.querySelectorAll('link[rel~="stylesheet"][href]')].map(x => x.href), ...performance.getEntriesByType('resource').map(e => e.name)].filter(Boolean));
-      reg.active?.postMessage({ type: 'wos-shell-warm', urls: [...urls] });
-    }
-    const ok = await keepShellSaved(); if (!ok) keepReg = null; // not yet: the next run asks again
+    if (document.readyState !== 'complete') await new Promise(r => addEventListener('load', r, { once: true }));
+    // The phone page registered the worker on load (pwa-install.js); a desktop page has none, so it gets it here.
+    const reg = await SW.getRegistration(KEEP_SW.href) || await SW.register(KEEP_SW.href, { scope: new URL('./', KEEP_SW).pathname, updateViaCache: 'none' });
+    const ok = await keepShellSaved(reg.active ? reg : await SW.ready); if (!ok) keepReg = null; // not yet: the next run asks again
     return ok;
   })().catch(() => { keepReg = null; return false; }));
   // A kept picture or voice note that can't load (offline): its saved copy takes its place. Only while the setting is on;

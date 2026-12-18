@@ -41,12 +41,12 @@ function boot({ tweaks = '', keep = null, n = 60, type, image = 0, routed = null
     navigator: { onLine: true, connection: type ? { type } : undefined },
     window: { dispatchEvent() {}, WosChat: kitCtx.WosChat }, Event: class { constructor(t) { this.type = t; } },
     addEventListener() {}, removeEventListener() {}, MutationObserver: class { constructor(f) { observers.push(f); } observe() {} }, setTimeout: (f, ms) => setTimeout(f, Math.min(ms || 0, 5)),
-    location: { href: 'https://box.test/wizard-os-home/index.html', origin: 'https://box.test' }, URL: class extends URL { static createObjectURL(b) { return 'blob:kept-' + b; } }, Date, JSON, Promise, Map, Set, WeakMap, Number, String, Array, Math, Object,
+    location: { href: 'https://box.test/wizard-os-home/index.html', origin: 'https://box.test', pathname: '/wizard-os-home/index.html' }, URL: class extends URL { static createObjectURL(b) { return 'blob:kept-' + b; } }, Date, JSON, Promise, Map, Set, WeakMap, Number, String, Array, Math, Object,
   };
   vm.createContext(ctx);
   // the thread cache's own rule for what may be stored, from live.js as it is
   const keepableLine = liveText.match(/^  const keepable = id => .*;$/m)[0];
-  vm.runInContext(keepableLine + '\n' + block + '\n;this.keepPrefs = keepPrefs; this.keepEvict = keepEvict;', ctx);
+  vm.runInContext(keepableLine + '\n' + block + '\n;this.keepPrefs = keepPrefs; this.keepEvict = keepEvict; this.keepShell = keepShell; this.keepShellFiles = keepShellFiles;', ctx);
   return { ctx, L, TC, store, writes, reads, media, deleted, listeners, observers };
 }
 
@@ -170,4 +170,35 @@ test('routed agents\' chats (host-profile, container, restricted) and private ch
 test('switch on, setting off: no media listener at boot', () => {
   const b = boot({ tweaks: 'wizard/keep-chats-offline' });
   assert.equal(b.listeners.has('error'), false);
+});
+
+// The shell's own offline copy (the tester's fresh-phone fail): Saved only once the worker holds the page AND every
+// script, style, folder data file and tweak module the page loaded, named by the page itself, not only the 250 resource
+// timing entries; pictures go in a second hand-over that can't hold the page back.
+test('shell hand-over names every file the page needs, and Saved waits until the worker holds all of them', async () => {
+  const b = boot({ tweaks: 'wizard/keep-chats-offline' }); // setting off at boot, so the shell check starts here
+  const O = 'https://box.test/wizard-os-home/';
+  const scripts = Array.from({ length: 300 }, (_, i) => ({ src: O + 'core/s' + i + '.js' })).concat({ src: '' }, { src: 'https://cdn.test/x.js' });
+  const entries = [O + 'core/s1.js', O + 'tweaks/wizard/keep-chats-offline/tweak.js', O + 'layouts/ai-apps/desktop.js', O + 'build.json', O + 'brand/mark.png',
+    O + 'sw.js', 'https://box.test/wizard/hermes/api/sessions', O + 'store-install/_updates'].map(name => ({ name })).concat({ name: O + 'core/gone.js', responseStatus: 404 });
+  Object.assign(b.ctx.document, { scripts, querySelectorAll: () => [{ href: O + 'styles.css' }], readyState: 'complete' });
+  b.ctx.performance = { getEntriesByType: () => entries };
+  b.ctx.window.WosExperience = { readFiles: () => [O + 'tweaks/catalog.json', O + 'core/core-features.json'] };
+  const { need, more } = b.ctx.keepShellFiles();
+  assert.equal(need.length, 300 + 5, 'every script, the style, the tweak module, the desktop module, the catalog and core features');
+  for (const f of ['styles.css', 'tweaks/wizard/keep-chats-offline/tweak.js', 'layouts/ai-apps/desktop.js', 'tweaks/catalog.json', 'core/s299.js']) assert.ok(need.includes(O + f), f);
+  for (const f of [O + 'build.json', O + 'sw.js', O + 'core/gone.js', 'https://cdn.test/x.js', O + 'store-install/_updates']) assert.equal(need.includes(f) || more.includes(f), false, f + ' is not handed over');
+  assert.deepEqual([...more], [O + 'brand/mark.png']);
+  // the worker: holds the page at once, the files only after the second hand-over
+  const held = new Set([O + 'index.html']), posted = [];
+  const worker = { postMessage: m => { posted.push(m.urls); if (posted.length > 2) for (const u of m.urls) held.add(u); } };
+  b.ctx.caches = { open: async () => ({ match: async u => held.has(u) }) };
+  b.ctx.navigator.serviceWorker = { getRegistration: async () => ({ active: worker }), ready: Promise.resolve({ active: worker }) };
+  const t0 = Date.now(); let resolved = false;
+  const saved = b.ctx.keepShell().then(v => { resolved = true; return v; });
+  await new Promise(r => setTimeout(r, 30));
+  assert.equal(resolved, false, 'the page alone is not Saved');
+  assert.deepEqual([...posted[0]], [O + 'index.html', ...need], 'the page and every file it needs, in one hand-over');
+  assert.equal(await saved, true);
+  assert.ok(posted.length >= 3 && Date.now() - t0 >= 30, 'Saved only after the worker held every file');
 });

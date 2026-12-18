@@ -83,7 +83,8 @@
   // opens offline; once it is running, hand it the files this page already loaded, so the very first visit is enough.
   // The hand-over goes to whichever worker is running now AND to a newer one once it takes over: right after an update
   // `ready` can still name the previous worker, which ignores the message, so the new one would never hear it.
-  const message = () => ({ type: 'wos-shell-warm', urls: [location.href, ...performance.getEntriesByType('resource').map(e => e.name)] });
+  // The first 250 resource entries: the browser's default list size (live.js raises it for the offline keeper).
+  const message = () => ({ type: 'wos-shell-warm', urls: [location.href, ...performance.getEntriesByType('resource').slice(0, 250).map(e => e.name)] });
   const warm = reg => {
     reg.active?.postMessage(message());
     const fresh = reg.installing || reg.waiting;
