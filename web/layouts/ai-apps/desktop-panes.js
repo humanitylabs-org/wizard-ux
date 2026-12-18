@@ -40,7 +40,8 @@ export function panesPart({ aadVars, api, COLS, doc, flip, one, oneBar = one, ON
     const m = panes.get();
     // (Chats left, Apps right, wizard-os issue 1341: the chats on the left, the chat and one app panel in the centre)
     if (two()) return { ...m, side: 'start', slots: m.slots.filter(s0 => s0 !== 'app2'), app2: null };
-    if (railOne()) { const two = !!m.app2 && m.slots.includes('app2'); return { ...m, mode: 'tiled', ratio: null, weights: {}, slots: two ? ['chats', 'app', 'app2'] : ['chats', 'app'], app2: two ? m.app2 : null }; }
+    // (a Look worn, html[data-look]: no second app, the split is Classic's, try-wizard issue 449)
+    if (railOne()) { const two = !!m.app2 && m.slots.includes('app2') && !root.dataset.look; return { ...m, mode: 'tiled', ratio: null, weights: {}, slots: two ? ['chats', 'app', 'app2'] : ['chats', 'app'], app2: two ? m.app2 : null }; }
     if (one()) return { ...m, mode: 'tiled', ratio: null, weights: {}, slots: ['chats', 'app'], app2: null };
     const cs = railChats(); return cs ? { ...m, side: cs === 'right' ? 'end' : 'start', slots: m.slots.filter(s0 => s0 !== 'app2'), app2: null } : m;
   };
