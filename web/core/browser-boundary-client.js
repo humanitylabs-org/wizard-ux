@@ -404,7 +404,7 @@
     if (d.op === 'field.insert') {
       const s = seals.get(d.seal);
       if (!s || editable(s.el) !== s.el || typeof d.text !== 'string' || d.text.length > 100000) { release(d.seal); return reply('stale'); }
-      if (s.rich) return reply(insertRich(s, d.seal, d.text) ? 'inserted' : 'stale');
+      if (s.rich) { const ok = insertRich(s, d.seal, d.text); if (ok) showCaret(s.el); return reply(ok ? 'inserted' : 'stale'); }
       if (s.value !== s.el.value) { release(d.seal); return reply('stale'); }
       release(d.seal);
       let text = d.text;
@@ -413,9 +413,13 @@
       if (after && !/\s/.test(after) && !/[\s(]$/.test(text)) text += ' ';
       s.el.setRangeText(text, s.start, s.end, 'end');
       s.el.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertText', data: d.text }));
+      showCaret(s.el);
       return reply('inserted');
     }
   });
+  // The words just landed: show the caret, the shell's one rule (core/composer-input.js, which core/app-client.js
+  // loads in every app; wizard-ux#3130).
+  function showCaret(el) { try { window.WizComposerInput?.showCaret?.(el); } catch (_) { /* never fails an insert */ } }
   // Dictated words into a sealed rich-text region, the way the shell does it for a same-origin app: through the
   // browser's own editing pipeline (beforeinput + input, so editors and an attached keyboard stay in sync), with a
   // manual insert only as the fallback. Never if the region changed or the sealed caret left it.

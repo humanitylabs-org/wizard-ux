@@ -122,6 +122,8 @@
       if (seal?.remote) return insertRemote(seal, text);
       if (!seal || seal.released || !validContext(seal, seal.el)) return false;
       const el = seal.el, plain = el.matches('input, textarea');
+      // The words just landed: the field shows the caret, the shared rule (WizComposerInput.showCaret, wizard-ux#3130).
+      const showCaret = () => { try { globalThis.WizComposerInput?.showCaret?.(el); } catch (_) { /* never fails an insert */ } };
       // Plain fields: the sealed node is still here, so the words always land in it. Android keyboards fire
       // input events on blur (finishing a composing word) without changing a character, so an input event
       // alone never vetoes the insert (James, 24 Oct 2026: tapped above a pasted draft, dictated, and got a
@@ -160,12 +162,13 @@
         if (away && away !== doc.body && !el.contains(away) && away.isConnected) {
           try { away.focus({ preventScroll: true }); } catch (_) { /* element no longer focusable */ }
         }
-        if (native) { refresh(); return true; } // the native input event already fired; never add a second
+        if (native) { showCaret(); refresh(); return true; } // the native input event already fired; never add a second
         const r = seal.range; r.deleteContents();
         const node = doc.createTextNode(String(text)); r.insertNode(node); r.setStartAfter(node); r.collapse(true);
         selection.removeAllRanges(); selection.addRange(r);
       }
       el.dispatchEvent(new seal.doc.defaultView.InputEvent('input', { bubbles: true, composed: true, inputType: 'insertText', data: String(text) }));
+      showCaret();
       // Do not steal focus back from a different field while STT was running.
       refresh(); return true;
     }
