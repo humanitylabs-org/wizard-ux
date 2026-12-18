@@ -186,6 +186,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Links open in apps**: X posts in Social.
 - **Look up in notes**: Notes, chats.
 - **Looks**: Whole-window Looks.
+- **Nebula Inbox surfaces**: Unread rows lighter.
 - **Notifications like a Mac**: Mac-style cards.
 - **Phone steps in Devices**: Tailscale, app, pair.
 - **Reply while offline**: Text and voice, sent on reconnect.
