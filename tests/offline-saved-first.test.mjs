@@ -19,7 +19,7 @@ function opener({ down = false, trusted = true, saved = null, onLine = true, net
     renderLive: () => paints.push(structuredClone({ turns: c.turns, savedFor: c.savedFor, noSavedFor: c.noSavedFor })),
     setTimeout: (fn, ms) => timers.push({ fn, ms }), navigator: { onLine }, WizCore: { status: { state: { net } } } };
   const savedFirst = vm.runInNewContext(`${savedFirstCode}; savedFirst`, ctx);
-  return { c, w, paints, timers, run: () => savedFirst(w, 'A', 1) };
+  return { c, w, paints, timers, LIVE, run: () => savedFirst(w, 'A', 1) };
 }
 const flush = () => new Promise(r => setTimeout(r, 0));
 const SAVED = { rows: [{ content: 'q' }, { content: 'SAVED_ANSWER' }], at: 123 };
@@ -67,6 +67,8 @@ test('a copy already on screen gets the saved label when Wizard is out of reach,
   assert.equal(o.c.savedFor, 'A'); assert.equal(o.c.savedAt, 99); assert.equal(o.c.loadedFor, '', 'no longer counts as a fresh read');
   assert.equal(o.c.turns[0].t, 'ON_SCREEN');
   assert.equal(o.run(), false, 'once per open');
+  const read = opener({ down: true, saved: SAVED }); Object.assign(read.c, { turns: [{ t: 'LIVE' }], loadedFor: 'A', loadedNav: 1 });
+  assert.equal(read.run(), false); assert.equal(read.c.savedFor, undefined, 'read from Wizard in this open: live, never relabelled');
   const up = opener({ saved: SAVED }); Object.assign(up.c, { turns: [{ t: 'ON_SCREEN' }], loadedFor: 'A' });
   assert.equal(up.run(), false); assert.equal(up.c.savedFor, undefined, 'online: untouched');
 });
@@ -100,4 +102,40 @@ test('Wizard out of reach is remembered across a relaunch until a list read answ
   storage.set('wos.wizard-unreachable.v1', String(Date.now() - 7 * 3600e3));
   const old = helperWorkingHarness({ source: liveSource(), row, detail: { session: row }, storage });
   assert.equal(old.L.downKnown(), false, 'forgotten after 6 hours');
+});
+
+test('a delayed saved copy stays away when a live list landed before the wait ended', async () => {
+  const o = opener({ trusted: false, saved: SAVED });
+  o.run(); o.LIVE.listTrusted = () => true; // the list read answered within 0.7 s: the thread's own read paints
+  o.timers[0].fn(); await flush();
+  assert.equal(o.c.turns, undefined); assert.equal(o.c.savedFor, undefined); assert.equal(o.paints.length, 0);
+  const down = opener({ trusted: false, saved: SAVED });
+  down.run(); down.LIVE.listTrusted = () => true; down.LIVE.downKnown = () => true; // ...unless it failed: still out of reach
+  down.timers[0].fn(); await flush();
+  assert.equal(down.c.savedFor, 'A');
+});
+
+// Main versus routed (AGENTS.md "Agent chat parity"): live.js never keeps a routed agent's thread on the device, so
+// offline it has no saved copy; the one line names that instead of claiming the thread was never opened.
+const threadpaint = readFileSync(new URL('../web/core/chats-threadpaint.js', import.meta.url), 'utf8');
+const noSavedCode = between(threadpaint, '    // Offline, a thread with no saved copy says why', '    else if (!turns && !isNew && !pend.length) msgs = c.err');
+const noSavedLine = (agent, c) => vm.runInNewContext(`let msgs = ''; if (false) {}\n${noSavedCode}; msgs`,
+  { turns: null, isNew: false, pend: [], c, w: { thread: 'A' }, LIVE: { agentOf: id => (id === 'A' ? agent : '') } });
+
+test('main and routed threads with no saved copy each say why in one line, offline', async () => {
+  const c = { readNav: 1, noSavedFor: 'A', noSavedNav: 1 };
+  assert.match(noSavedLine('', c), /ch-nosaved.*Not opened on this device yet, so there’s no saved copy/);
+  assert.match(noSavedLine('helper', c), /ch-nosaved.*This agent’s chats aren’t kept on this device, so there’s no saved copy/);
+  assert.equal(noSavedLine('', { ...c, noSavedNav: 2 }), '', 'only within the open that found no copy');
+  assert.equal(noSavedLine('', { ...c, err: 'Wizard sign-in needed' }), '', 'sign-in keeps its own message');
+  const routed = opener({ down: true, saved: null }); routed.run(); await flush();
+  assert.equal(routed.c.noSavedFor, 'A', 'a routed thread (no saved copy kept) gets the line, not grey bars');
+});
+
+test('a routed thread is never kept on the device, so savedMessages has nothing for it', async () => {
+  const h = helperWorkingHarness({ source: liveSource(), row, detail: { session: row }, agent: 'helper' });
+  const original = h.context.fetch;
+  h.context.fetch = async (url, init) => String(url).includes('/messages?') ? { ok: true, json: async () => ({ data: [{ id: 1, role: 'user', content: 'hi', timestamp: 1 }], has_more: false }) } : original(url, init);
+  await h.poll(); await h.L.messages(row.id);
+  assert.equal(h.L.savedMessages(row.id), null);
 });

@@ -174,7 +174,8 @@ window.WizCore.chatsParts.outbox = function ({ ch, CH, CHECK_SVG, elOf, esc, H, 
   function savedFirst(w, sid, nav) {
     const c = ch(w.id), down = unreachable();
     if ((c.loadedFor === sid || c.cachedFor === sid) && c.turns) {
-      if (!down || (c.savedFor === sid && c.savedNav === nav)) return false;
+      // A copy this open already read from Wizard is live, whatever the status still says while it reconnects.
+      if (!down || (c.savedFor === sid && c.savedNav === nav) || (c.loadedFor === sid && c.loadedNav === nav)) return false;
       Object.assign(c, { savedFor: sid, savedNav: nav, savedAt: c.at || 0, cachedFor: sid, cachedNav: nav, loadedFor: '' });
       const el = elOf(w.id); if (el) renderLive(w, el);
       return true;
@@ -184,6 +185,7 @@ window.WizCore.chatsParts.outbox = function ({ ch, CH, CHECK_SVG, elOf, esc, H, 
     const paint = async () => {
       await LIVE.savedLoaded;
       if (CH[w.id] !== c || W[w.id] !== w || w.thread !== sid || c.readNav !== nav || ((c.loadedFor === sid || c.cachedFor === sid) && c.turns)) return;
+      if (!down && !unreachable() && LIVE.listTrusted?.() !== false) return; // a live list landed meanwhile: its read wins
       const saved = LIVE.savedMessages(sid);
       if (saved?.rows?.length) { try { Object.assign(c, { turns: toTurns(saved.rows), cachedFor: sid, cachedNav: nav, loadedFor: '', savedFor: sid, savedNav: nav, savedAt: saved.at }); } catch (_) { return; } }
       else Object.assign(c, { noSavedFor: sid, noSavedNav: nav });
