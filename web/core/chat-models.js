@@ -391,11 +391,32 @@
         .catch(e => { M.claudeDown = /abort|timeout/i.test(String(e?.name || '')) || e instanceof TypeError; return null; });
       M.loading = fetch('/wizard/hermes/api/model/options', { cache: 'no-store', credentials: 'same-origin' })
         .then(r => { if (!r.ok) throw new Error(`Models unavailable (${r.status})`); return r.json(); })
-        .then(async j => { M.tinfoil = await connection; const accounts = await claude; M.claudeAccounts = accounts; M.claudeLimit = claudeLimitNote(accounts); M.providers = arr(obj(j).providers); M.subOut = subscriptionSignedOut(accounts); M.options = normalize(j, hasNativeClaude(accounts), !nativeUsable(accounts), M.subOut).filter(o => !isTinfoil(o.provider) || M.tinfoilReady()); M.ready = true; M.error = ''; M.at = Date.now(); M.recheckPlaceholder(); return M.options; })
-        .catch(e => { M.error = String(e.message || e); return M.options; })
+        .then(async j => { M.tinfoil = await connection; const accounts = await claude; M.claudeAccounts = accounts; M.claudeLimit = claudeLimitNote(accounts); M.providers = arr(obj(j).providers); M.subOut = subscriptionSignedOut(accounts); M.options = normalize(j, hasNativeClaude(accounts), !nativeUsable(accounts), M.subOut).filter(o => !isTinfoil(o.provider) || M.tinfoilReady()); M.ready = true; M.error = ''; M.at = Date.now(); M.recheckPlaceholder(); M.keepOffline(); return M.options; })
+        .catch(e => { M.error = String(e.message || e); M.useOffline(); return M.options; })
         .finally(() => { M.loading = null; });
       return M.loading;
     },
+    /* Offline replies (humanitylabs-org/wizard-ux#3133, switch wizard/offline-replies, off by default): the last list
+     * the box gave is kept on this device, and used while the box can't be reached and this page has no list, so a
+     * reply written offline (a voice note too) still gets the model route it would have had and waits in the outbox. */
+    OFFLINE_KEY: 'wos.models.offline.v1',
+    offlineOn() { try { return String(document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/offline-replies'); } catch (_) { return false; } },
+    keepOffline() {
+      if (!M.offlineOn() || !M.options.length) return;
+      try { localStorage.setItem(M.OFFLINE_KEY, JSON.stringify({ at: M.at, options: M.options, providers: M.providers })); } catch (_) {}
+    },
+    useOffline() {
+      if (!M.offlineOn() || M.options.length) return false;
+      try {
+        const saved = JSON.parse(localStorage.getItem(M.OFFLINE_KEY) || 'null');
+        if (!Array.isArray(saved?.options) || !saved.options.length) return false;
+        M.options = saved.options.filter(o => o && typeof o.value === 'string');
+        if (!M.providers.length && Array.isArray(saved.providers)) M.providers = saved.providers;
+        return M.options.length > 0;
+      } catch (_) { return false; }
+    },
+    // (read once soon after start when this device has no saved list yet, so the first offline reply has one)
+    warmOffline() { try { if (M.offlineOn() && !localStorage.getItem(M.OFFLINE_KEY) && navigator.onLine !== false) M.load(); } catch (_) {} },
     /* Hermes answers with an offline placeholder catalogue while a ChatGPT sign-in is renewing or the pool just switched
      * accounts (no live answer yet). It omits account-gated models (Astra) and the newest tier (6.1 Sol), so the switch
      * greyed Astra and showed an older Sol for the full 5-minute cache. A signed-in ChatGPT list without Astra is
@@ -746,6 +767,7 @@
     },
   };
   window.WosModels = M;
+  try { setTimeout(() => M.warmOffline(), 4000); } catch (_) {} // offline replies (wizard-ux#3133)
   /* A new chat shows the model it was sent with (wizard-ux issue 2950): the box lists a new thread without its model
    * until the run's model lock lands, and the chip fell back to the default (Opus) meanwhile, on every send path (quick
    * link, typed, voice). The outbox item's own route holds the thread's chip until the box's row names a model

@@ -401,6 +401,10 @@
       "help": "New installs start on Tinfoil.",
       "where": "Settings › AI › Setup"
     },
+    "wizard/offline-replies": {
+      "help": "Text and voice, sent on reconnect.",
+      "where": "Settings › Try new features › Reply while offline"
+    },
     "wizard/lookup-own-context": {
       "help": "Notes, chats.",
       "where": "Settings › Try new features › Look up in notes"

@@ -96,6 +96,10 @@ window.WizCore.chatsParts.outbox = function ({ ch, CH, CHECK_SVG, elOf, esc, H, 
     if (p.state === 'empty') return `<span class="pst fail">No speech detected · recording kept</span><button type="button" class="pbtn" data-obretry="${esc(p.id)}">Retry transcription</button><button type="button" class="pbtn ghost" data-obdismiss="${esc(p.id)}">Dismiss</button>`;
     if (p.state === 'held' && p.lateHeld) return `<span class="pst">${esc(OUTBOX.lateLabel(p))}</span>${OUTBOX.canRetry(p) ? `<button type="button" class="pbtn" data-obretry="${esc(p.id)}">Send</button>` : recover}<button type="button" class="pbtn ghost" data-obdiscard="${esc(p.id)}">Discard</button>`;
     if (p.state === 'held') return `<span class="pst">Kept on this device · not queued</span>${recover}<button type="button" class="pbtn ghost" data-obdismiss="${esc(p.id)}">Dismiss</button>`;
+    // Offline replies (humanitylabs-org/wizard-ux#3133, switch wizard/offline-replies, off by default): a reply waiting
+    // for the connection says "Waiting to send" with a clock, and can be edited or deleted before it goes.
+    const offline = OUTBOX?.offlineReplies?.() ? offlineState(p, s) : '';
+    if (offline) return offline;
     if (p.state === 'failed') return `<span class="pst fail">Not sent · ${esc(p.error || 'Wizard didn’t take it')}</span>${OUTBOX.canRetry(p) && !window.WosModels?.foreignApp?.(s) ? `<button type="button" class="pbtn" data-obretry="${esc(p.id)}">Retry</button>` : ''}${p.audio || p.audioFile || p.body ? recover : `<button type="button" class="pbtn ghost" data-obedit="${esc(p.id)}">Edit</button>`}<button type="button" class="pbtn ghost" data-obdismissfailed="${esc(p.id)}">Dismiss</button>`;
     // The box's voice is down, Wizard is up (issue 2592): the note waits for voice, not for the connection.
     const voiceWait = OUTBOX?.voiceWait?.(p);
@@ -118,6 +122,16 @@ window.WizCore.chatsParts.outbox = function ({ ch, CH, CHECK_SVG, elOf, esc, H, 
     const upl = (p.files || []).filter(f => PEND?.isPending(f.id)).length;
     if (upl) return `<span class="pst">${upl === 1 ? 'Uploading attachment…' : `Uploading ${upl} attachments…`}</span>`;
     return `<span class="pst">${p.steerRunId && !p.attempts ? 'Steering…' : 'Sending…'}</span>`;
+  }
+  const CLOCK_SVG = '<svg class="ob-clock" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>';
+  function offlineState(p, s) {
+    const id = esc(p.id), text = !p.audio && !p.audioFile && !p.audioType && !p.postLeft && !p.steerRunId;
+    const edit = text ? `<button type="button" class="pbtn ghost" data-obqedit="${id}">Edit</button>` : '';
+    const del = `<button type="button" class="pbtn ghost" data-obqdelete="${id}">Delete</button>`;
+    if (p.state === 'failed') return `<span class="pst fail">Couldn’t send · ${esc(p.error || 'Wizard didn’t take it')}</span>${OUTBOX.canRetry(p) && !window.WosModels?.foreignApp?.(s) ? `<button type="button" class="pbtn" data-obretry="${id}">Retry</button>` : ''}${edit}${del}`;
+    if (!OUTBOX.offlineWaiting(p)) return '';
+    const label = `<span class="pst wait ob-waiting">${CLOCK_SVG}Waiting to send</span>`;
+    return p.state === 'waiting' ? label + edit + del : label;
   }
   function pendingHtml(p, c, s) {
     const files = (p.files || []).filter(f => f !== p.audioFile);
