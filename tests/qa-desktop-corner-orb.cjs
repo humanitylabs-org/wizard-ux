@@ -1,6 +1,7 @@
 'use strict';
 // Small corner orb on the desktop (wizard-ux issue 3038, on for everyone). Browser QA on a read-only synthetic origin:
-// desktop 1440x900 and 1024x768, a dark and a light skin. On Home, in a chat and inside an app the orb is one round
+// desktop 1440x900 and 1024x768, a dark and a light skin. Inside an app (on Home and in a chat none shows at rest since
+// wizard-ux#3145: the message box's mic is the record control there) the orb is one round
 // button in the bottom-right corner (16 px margin), painted no wider than 52 px glow included, above everything that
 // shares the corner and covering nothing: the app's own controls, a sheet that runs to the bottom of the app (the
 // Messenger "Catch me up" shape), the composer, the Chats list's buttons. A click on it starts a take; inside an app it
@@ -117,6 +118,9 @@ async function painted(page) {
           const o = await page.evaluate(orbNow), g = o.shown ? await painted(page) : null;
           const row = { tag, step, ...o, painted: g, ...extra };
           await page.screenshot({ path: path.join(OUT, `${tag}-${step}.png`) }); report.cases.push(row);
+          // (wizard-ux#3145: Home and a chat, the message box in front, show no idle corner orb: its flat mic is the one
+          // record control; tests/qa-desktop-listening-orb.cjs checks those)
+          if (step === 'home' || step === 'chat') { if (o.shown) fail(row, 'no idle corner orb while the message box is in front'); return row; }
           if (!o.shown || !o.orbHit) fail(row, 'the orb shows and takes a click');
           if (o.w > 52 || o.h > 52 || o.w < 40) fail(row, 'a 40-52 px button');
           if (Math.abs(o.right - 16 - (o.w < 44 ? (44 - o.w) / 2 : 0)) > 4 || Math.abs(o.bottom - 16 - (o.h < 44 ? (44 - o.h) / 2 : 0)) > 4) fail(row, 'in the bottom-right corner, 16 px in');

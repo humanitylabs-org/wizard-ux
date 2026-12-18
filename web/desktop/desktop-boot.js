@@ -139,7 +139,8 @@ window.WizCore.desktopParts.boot = function ({ $$, APP, appAt, appOf, APPS, ask,
     // Layouts (core/skin-host.js shellApi): mount on the stage, the orb's voice, Working / Ready rows with Chats' own
     // actions, the owner's quick apps (Home's app chips), Home and Settings.
     mountHost: () => stage,
-    voiceState: () => ({ state: VOICE.state, command: !!desktopVars.commandTake, mode: desktopVars.vMode }),
+    // (reply: the thread a reply take goes to; elapsed: ms recorded so far; wizard-ux#3145's listening orb shows both)
+    voiceState: () => ({ state: VOICE.state, command: !!desktopVars.commandTake, mode: desktopVars.vMode, reply: desktopVars.vReply?.sid || '', elapsed: VOICE.elapsed?.() || 0 }),
     recordReply: (wid, sid) => {
       // Layouts may name only a genuine Chats composer, never an app's thread-like metadata.
       const w = desktopVars.W[wid];

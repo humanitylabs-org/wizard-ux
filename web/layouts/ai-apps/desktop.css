@@ -1484,6 +1484,37 @@ html[data-shell="desktop"][data-layout="ai-apps"][data-aad-tabs="bar"] .aad-vt:n
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-tabs="bar"] .aad-vt > .sec-side.left > .sec-tile:last-child:not(#_) { margin-right: 0; }
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-tabs="bar"] .aad-vt > .sec-side.right > .sec-tile:first-child:not(#_) { margin-left: 0; }
 
+/* The listening orb (wizard-ux#3145, Robert's approved mockup, on for everyone; refines #3038's Chats part only).
+ * desktop-voice.js paintRec marks html[data-aad-orb-rest] (the message box in front at rest, or its own take running)
+ * and html[data-aad-orb-rec] (that take Listening). At rest the corner orb steps away: the box's flat mic is the one
+ * record control. Listening, the same orb (renderer and picture fallback) sits 44 px wide on the box's horizontal
+ * centre, outside and above its top edge (--aad-rec-x / --aad-rec-y: the box's centre and top), a white level waveform
+ * in it and "Listening · m:ss" between it and the box: feedback only (no clicks, no focus, no mic glyph). The thread
+ * gets 96 px of room at its end meanwhile, so no message or chip sits under it; the box itself never moves. An app in
+ * front (and the phone, and Wizard for Mac's native orb) keep the corner orb as it was. */
+html[data-shell="desktop"][data-layout="ai-apps"][data-shell][data-layout][data-aad-orb-rest]:not([data-aad-orb-rec]) .aad-orb:not(#_):not(#_) { opacity: 0 !important; visibility: hidden !important; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-shell][data-layout][data-aad-orb-rec] .aad-orb:not(#_):not(#_) {
+  opacity: 1 !important; visibility: visible !important; pointer-events: none; transition: none !important;
+  left: calc(var(--aad-rec-x, 50vw) - 22px) !important; top: calc(var(--aad-rec-y, 100vh) - 82px) !important; right: auto !important; bottom: auto !important;
+  width: 44px !important; height: 44px !important; translate: none !important; scale: none !important; z-index: 6;
+}
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-orb-rec] .aad-orb .aad-orbbtn:not(#_) { pointer-events: none; cursor: default; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-orb-rec] .aad-orb .aad-mic:not(#_) { opacity: 0; }
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-orb > :is(.aad-wave, .aad-reclab) { display: none; pointer-events: none; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-orb-rec] .aad-orb > .aad-wave { display: flex; position: absolute; inset: 0; z-index: 2; align-items: center; justify-content: center; gap: 2px; }
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-wave > i { --h: 6px; width: 2px; height: calc(var(--h) * (.55 + var(--aad-lvl, 0) * .7)); border-radius: 1px; background: white; transition: height 90ms linear;
+  box-shadow: 0 0 2px color-mix(in srgb, black 35%, transparent); }
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-wave > i:nth-child(2), html[data-shell="desktop"][data-layout="ai-apps"] .aad-wave > i:nth-child(6) { --h: 10px; }
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-wave > i:nth-child(3), html[data-shell="desktop"][data-layout="ai-apps"] .aad-wave > i:nth-child(5) { --h: 14px; }
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-wave > i:nth-child(4) { --h: 18px; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-orb-rec] .aad-orb > .aad-reclab {
+  display: flex; align-items: center; gap: 6px; position: absolute; top: calc(100% + 16px); left: 50%; translate: -50% 0; white-space: nowrap;
+  font: 500 .75rem/1rem var(--wz-font-ui, inherit); font-variant-numeric: tabular-nums; color: var(--wz-text-secondary, var(--wz-text));
+}
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-reclab::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--wz-danger, currentColor); }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-orb-rec] .win .dchats .pane-main .ch-msgs::after { content: ""; display: block; flex: none; height: 96px; }
+@media (prefers-reduced-motion: reduce) { html[data-shell="desktop"][data-layout="ai-apps"] .aad-wave > i { transition: none; } }
+
 /* Lighter desktop Chats (humanitylabs-org/wizard-ux#3040; Robert's approved desktop mockup, on for everyone since
  * show-and-tell 16 Dec 2026). The AI apps desktop's chats pane only (.aad-chan under data-shell="desktop"): the phone
  * and the Classic desktop never match. Same rows, markup and actions (core/chats-inboxrows.js rows, core/
