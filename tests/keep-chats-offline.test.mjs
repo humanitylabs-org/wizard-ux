@@ -12,6 +12,9 @@ import vm from 'node:vm';
 const liveText = fs.readFileSync(new URL('../web/live.js', import.meta.url), 'utf8');
 const block = liveText.slice(liveText.indexOf('  /* ---- Keep chats on this device'), liveText.indexOf('  /* The channel store (above)'));
 assert.ok(block.length > 2000, 'the keeper block is in live.js');
+// the chat's own attachment parser (WosChat.helm), as the shell loads it
+const kitCtx = { URL, Intl, Date, navigator: {}, location: { origin: 'https://box.test', href: 'https://box.test/' }, document: { addEventListener() {}, querySelector() { return null; } }, addEventListener() {} };
+kitCtx.window = kitCtx; vm.createContext(kitCtx); vm.runInContext(fs.readFileSync(new URL('../web/core/chat-kit.js', import.meta.url), 'utf8'), kitCtx);
 
 function boot({ tweaks = '', keep = null, n = 60, type, image = 0, routed = null, fetchOk = true } = {}) {
   const store = new Map(keep ? [['wos.keep-chats.v1', JSON.stringify(keep)]] : []), writes = [], reads = [];
@@ -36,7 +39,7 @@ function boot({ tweaks = '', keep = null, n = 60, type, image = 0, routed = null
       addEventListener: (t, f) => listeners.set(t, f), removeEventListener: (t, f) => { if (listeners.get(t) === f) listeners.delete(t); } },
     localStorage: { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => { writes.push(k); store.set(k, String(v)); } },
     navigator: { onLine: true, connection: type ? { type } : undefined },
-    window: { dispatchEvent() {} }, Event: class { constructor(t) { this.type = t; } },
+    window: { dispatchEvent() {}, WosChat: kitCtx.WosChat }, Event: class { constructor(t) { this.type = t; } },
     addEventListener() {}, removeEventListener() {}, MutationObserver: class { constructor(f) { observers.push(f); } observe() {} }, setTimeout: (f, ms) => setTimeout(f, Math.min(ms || 0, 5)),
     location: { href: 'https://box.test/wizard-os-home/index.html', origin: 'https://box.test' }, URL: class extends URL { static createObjectURL(b) { return 'blob:kept-' + b; } }, Date, JSON, Promise, Map, Set, WeakMap, Number, String, Array, Math, Object,
   };

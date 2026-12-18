@@ -1751,9 +1751,10 @@
    * Settings › Chats › "Keep chats on this device": Recent (the newest KEEP_RECENT chats) or All. While the switch AND
    * the owner's setting are on, every kept chat is read into the thread cache above (the same IndexedDB store) after
    * each live list read, newest first, only the ones whose messages changed, so it stays current; never on mobile data
-   * unless the owner allows it. Pictures (and voice notes, when chosen) of kept chats go into one Cache Storage copy the
-   * shell worker answers from only when the network fails (sw.js). A cap (messages plus pictures) drops the oldest
-   * chats first. Off (switch or setting): none of this runs; the cache keeps its 40 newest reads as before. */
+   * unless the owner allows it. Pictures (and voice notes, when chosen) of kept chats are saved in Cache Storage
+   * (KEEP_MEDIA, the one store the thread cache can't hold: binary files); offline, a kept picture that fails to load is
+   * swapped for its saved copy (keepMediaError). A cap (messages plus pictures) drops the oldest chats first. Off (switch
+   * or setting): none of this runs; the cache keeps its 40 newest reads as before. */
   const KEEP_TWEAK = 'wizard/keep-chats-offline', KEEP_KEY = 'wos.keep-chats.v1', KEEP_MEDIA = 'wos-chat-keep-v1';
   const KEEP_RECENT = 50, KEEP_CAP = 200e6, KEEP_ONE = 25e6, KEEP_FILE = 15e6;
   const keepSwitch = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(KEEP_TWEAK); } catch (_) { return false; } };
@@ -1762,23 +1763,15 @@
   const keepPrefs = () => { if (!keepSwitch()) return null; const v = keepRead(); return v && v.on === true ? v : null; };
   const SIZE = new WeakMap(); // kept copy -> [voice?, bytes of its messages + kept media], memory only
   const actOf = id => { const s = L.session(id); return Date.parse(s?.activityAt || s?.lastAssistantAt || s?.lastUserAt || s?.updatedAt || '') || TC.get(id)?.at || 0; };
-  // Media of one chat's rows: validated attachment envelopes (core/chat-kit.js helm_attachments), images and, if
-  // chosen, voice notes. Never raw paths.
-  const HELM_BLOCK = /<\s*helm_attachments\s*>([\s\S]*?)<\s*\/\s*helm_attachments\s*>/gi;
+  // Media of one chat's rows, read by the chat's own attachment parser (WosChat.helm, core/chat-kit.js): images and,
+  // if chosen, voice notes. Never raw paths.
   function keepMediaOf(rows, voice) {
-    const out = new Map();
+    const out = new Map(), helm = window.WosChat?.helm; if (!helm) return out;
     for (const r of rows || []) {
       const text = typeof r?.content === 'string' ? r.content : Array.isArray(r?.content) ? r.content.map(p => p?.text || '').join('\n') : '';
       if (!text.includes('helm_attachments')) continue;
-      for (const m of text.matchAll(HELM_BLOCK)) {
-        try {
-          for (const it of JSON.parse(m[1])?.items || []) {
-            const id = typeof it?.id === 'string' ? it.id : '', mime = String(it?.mime || '').toLowerCase(), bytes = Number(it?.bytes) || 0;
-            if (!/^[0-9a-f]{32}$/.test(id) || bytes > KEEP_FILE) continue;
-            if (mime.startsWith('image/') || (voice && mime.startsWith('audio/'))) out.set(`/wizard/attachments/${id}`, bytes);
-          }
-        } catch (_) {}
-      }
+      for (const a of helm(text).attachments || [])
+        if (a.bytes <= KEEP_FILE && (a.kind === 'image' || (voice && a.kind === 'audio'))) out.set(a.url, a.bytes);
     }
     return out;
   }
@@ -1904,8 +1897,9 @@
       keepBoot(); // on: media stand-ins and the desktop shell worker; off: what was kept goes
       if (v.on) setTimeout(keepRun, 0);
     },
-    // A chat this device has no copy of (offline): the thread says so in one line.
+    // A chat this device has no copy of, while Wizard can't be reached: the thread says so in one line.
     saved: id => !!(keepable(id) && TC.get(id)),
+    offline: () => navigator.onLine === false || !!L.cached || !!L.error,
     run: keepRun,
   };
   // Setting (or switch) off: back to the 40 newest reads, and no pictures kept.
