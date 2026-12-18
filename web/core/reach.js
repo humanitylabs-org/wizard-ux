@@ -418,7 +418,10 @@
     if (JSON.stringify([restart, restartDownAt > 0]) !== before) restartChanged();
   }
   async function restartPoll() {
-    clearTimeout(restartTimer); restartTimer = 0; restartPolledAt = Date.now();
+    clearTimeout(restartTimer); restartTimer = 0;
+    // The phone has no network (issue 3140): nothing is asked and nothing is scheduled; 'online' asks again at once.
+    if (globalThis.WosPoll?.offline?.()) return;
+    restartPolledAt = Date.now();
     if (!globalThis.document?.hidden) {
       try {
         const { response, body } = await request('/wizard/health', {}, true);
@@ -524,6 +527,7 @@
   }
   // Hidden: the next health read is not kept waiting either (wizard-ux issue 2332); showing the page reads at once.
   globalThis.document?.addEventListener?.('visibilitychange', () => { if (!document.hidden) void restartPoll(); else if (!restart) { clearTimeout(restartTimer); restartTimer = 0; } });
+  if (typeof addEventListener === 'function') addEventListener('online', () => { if (!globalThis.document?.hidden) void restartPoll(); });
   globalThis.WosPoll?.changes?.on?.('restart', () => { if (!document.hidden) void restartPoll(); });
   // Every page load watches (a reload, the phone, a second device, a PWA cold start), no switch to wait for. Only a
   // page watches: without a document (a bare script context) there is nothing to show the note on.

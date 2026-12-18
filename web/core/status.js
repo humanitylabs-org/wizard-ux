@@ -123,7 +123,10 @@
   addEventListener('wizard-voice-state', captureChanged);
   // A slow server flaps for a few seconds at a time and heals itself: wait longer before saying anything. A device
   // that reports itself offline is certain, so it keeps the short wait.
-  const graceMs = () => (navigator.onLine === false ? 3000 : 8000);
+  // The phone with no network at all (airplane mode; core/poll-clock.js, which trusts the Android app's own signal over
+  // navigator.onLine) is certain: it says so within a second, calmly, and nothing retries (issue 3140).
+  const deviceOffline = () => { try { return window.WosPoll?.offline ? window.WosPoll.offline() : navigator.onLine === false; } catch (_) { return navigator.onLine === false; } };
+  const graceMs = () => (deviceOffline() ? 800 : 8000);
   let netAlerted = false; // An online hint cannot retract feedback already shown in this outage.
   // Once per outage, and not again for 10 minutes even if Wizard flaps, so a closed Troubleshooter stays closed.
   const AUTO_AGAIN_MS = 10 * 60e3;
@@ -161,7 +164,7 @@
     return typeof rule === 'function' ? rule(body) : body?.overall === 'ok';
   }
   let offReturn = null, downSince = 0, graceT = 0, offDismissed = false, offOpen = false, offChecks = null, offBusy = false, offT = 0, offN = 0, offHappy = 0;
-  let H = {}, net = navigator.onLine === false ? 'offline' : 'online', restoredT = 0, critHidden = '', fatalMsg = '', fatalOpen = false;
+  let H = {}, net = deviceOffline() ? 'offline' : 'online', restoredT = 0, critHidden = '', fatalMsg = '', fatalOpen = false;
   if (net === 'offline') downSince = Date.now(); // the device said offline at boot: the grace runs from now (render re-checks)
   /* Outage time counts only while the page is in front (issue 1828): a phone that comes back to Wizard after a read
    * failed in the background starts the grace from its return, instead of popping things up on the first render. */
@@ -291,8 +294,9 @@
     if (L.ok && !L.error && L.at > offlineReadAt) return setNet('online');
     // A healthy probe stands until a newer offline event or live result moves the generation.
     if (probedGeneration === evidenceGeneration) return setNet('online');
-    if (navigator.onLine === false) return setNet('offline');
-    if (L.error) { if (net !== 'offline' || navigator.onLine) setNet('reconnecting'); return; }
+    // The phone has no network (core/poll-clock.js stops every read meanwhile): offline, never "Can't reach".
+    if (deviceOffline()) return setNet('offline');
+    if (L.error) setNet('reconnecting');
   }
   addEventListener('offline', () => {
     const L = LIVE(); offlineReadAt = L?.at || 0; evidenceGeneration++;
@@ -300,7 +304,13 @@
     // Verify against Wizard itself, even if the browser never emits 'online'.
     verifyWizard(); L?.refresh();
   });
-  addEventListener('online', () => { setNet('reconnecting'); const L = LIVE(); if (L) L.refresh(); else setNet('online'); });
+  // Back online: ask at once (no backoff), send what waited and read the open thread again.
+  addEventListener('online', () => {
+    setNet('reconnecting'); const L = LIVE();
+    try { window.WosOutbox?.retryAll?.(); } catch (_) {}
+    if (L) L.refresh(); else setNet('online');
+    verifyWizard(true);
+  });
 
   /* ---------- critical issues (legacy attention.ts) ---------- */
   const ERR = new Set(['failed', 'interrupted']);
@@ -346,7 +356,13 @@
       // Tucked away: one small pill that says what still works. Tapping it brings the checks back; its Troubleshoot
       // button opens the real Troubleshooter in one tap (issue 1472: the only visible way there during an outage, so
       // tests/offline-pill-troubleshoot.test.mjs fails if a redesign drops it).
-      if (!offOpen) {
+      if (!offOpen && net === 'offline' && deviceOffline()) {
+        // The phone itself has no network: one still line, no spinner and no retrying (core/poll-clock.js holds every
+        // read until it is back). Troubleshoot still comes after a few minutes (issue 1472), where it says what to turn on.
+        const line = 'You’re offline · showing saved chats';
+        parts.push(`<div class="wx-banner net offline calm" role="status" title="Messages wait here and send when you’re back." data-wxnet="offline"><span class="wx-row"><span class="wx-i" aria-hidden="true"></span><button type="button" class="wx-s" data-wxoffopen aria-label="${esc(line)}. Show connection checks">${esc(line)}</button>${!tooSoon() ? '<span class="wx-actions"><button type="button" data-wxtroubleshoot aria-label="Open the Troubleshooter">Troubleshoot</button></span>' : ''}</span></div>`);
+      }
+      else if (!offOpen) {
         const kind = net === 'offline' ? 'offline' : 'reconnecting';
         const diagnosis = window.WizReach?.failure();
         const full = diagnosis?.message || 'Checking the connection to Wizard. Messages are kept on this device while we retry.';
@@ -437,7 +453,7 @@
     offTick = setInterval(() => { const n = document.querySelector?.('#wxOffline [data-wxoffnext]'); if (!offOpen || !n) { clearInterval(offTick); offTick = 0; return; } n.textContent = nextText(); }, 1000);
   }
   function calmCard(c, happy) {
-    const offlineDevice = navigator.onLine === false || c?.internet?.state === 'bad';
+    const offlineDevice = deviceOffline() || c?.internet?.state === 'bad';
     const title = happy ? 'Back online' : offlineDevice ? 'You’re offline' : 'Can’t reach your Wizard';
     const step = ([key, label]) => {
       const st = happy ? 'ok' : c?.[key]?.state || 'run';

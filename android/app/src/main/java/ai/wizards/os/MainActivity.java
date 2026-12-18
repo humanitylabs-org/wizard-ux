@@ -1819,6 +1819,30 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
             };
             cm.registerDefaultNetworkCallback(netWatch);
         } catch (RuntimeException e) { netWatch = null; }
+        // Wizard-ux issue 3140: every network other than a VPN, so airplane mode is seen with Tailscale still up.
+        try {
+            android.net.ConnectivityManager cm = getSystemService(android.net.ConnectivityManager.class);
+            if (cm == null) return;
+            android.net.NetworkRequest any = new android.net.NetworkRequest.Builder()
+                    .addCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    .addCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build();
+            deviceNetWatch = new android.net.ConnectivityManager.NetworkCallback() {
+                @Override public void onAvailable(android.net.Network n) { main.post(MainActivity.this::tellDeviceNet); }
+                @Override public void onLost(android.net.Network n) { main.post(MainActivity.this::tellDeviceNet); }
+            };
+            cm.registerNetworkCallback(any, deviceNetWatch);
+        } catch (RuntimeException e) { deviceNetWatch = null; }
+    }
+
+    private android.net.ConnectivityManager.NetworkCallback deviceNetWatch;
+    private String deviceNetTold = "";
+
+    /** The phone gained or lost its last real network: tell the shell at once (core/poll-clock.js WosPoll.net). */
+    void tellDeviceNet() {
+        String now = DeviceNet.state(this);
+        if (now.equals(deviceNetTold) || web == null) return;
+        deviceNetTold = now;
+        web.evaluateJavascript(DeviceNet.js(now), null);
     }
 
     private final Runnable netSettled = () -> {
@@ -2362,6 +2386,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         main.removeCallbacks(reachMark); main.removeCallbacks(reachGiveUp); main.removeCallbacks(reachRetry); main.removeCallbacks(netSettled);
         main.removeCallbacks(settleStart); main.removeCallbacks(recoveryPoll);
         if (netWatch != null) { try { getSystemService(android.net.ConnectivityManager.class).unregisterNetworkCallback(netWatch); } catch (RuntimeException ignored) {} netWatch = null; }
+        if (deviceNetWatch != null) { try { getSystemService(android.net.ConnectivityManager.class).unregisterNetworkCallback(deviceNetWatch); } catch (RuntimeException ignored) {} deviceNetWatch = null; }
         if (!(this instanceof AppSessionActivity)) {
             ai.wizards.os.everywhere.EverywhereService.setAppVoiceRemote(null);
             if (ai.wizards.os.everywhere.EverywhereService.appIsRecording()) ai.wizards.os.everywhere.EverywhereService.appVoiceState(this, "idle", 0);
@@ -2383,6 +2408,8 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
 
     /** Small, read-mostly bridge: the shell can ask for a haptic tick and learn it runs natively. */
     private final class Bridge {
+        /** Wizard-ux issue 3140: "online", "offline" (no network but a VPN at most: airplane mode) or "" (unknown). */
+        @JavascriptInterface public String deviceOnline() { return DeviceNet.state(MainActivity.this); }
         /** Browser owner boundary on or off for this box (core/shell-token.js); see installNativeBridges. */
         @JavascriptInterface public void browserBoundary(boolean on) {
             main.post(() -> MainActivity.this.browserBoundary(on));

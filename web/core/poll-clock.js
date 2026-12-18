@@ -13,6 +13,13 @@
  *    answers as soon as a part (sessions, seen, inbox, schedules, preferences, workspaces, agents, channels, restart)
  *    changed;
  *    on(part, fn) runs fn then. A box without the route (404) is `absent`: readers keep their own cadence.
+ * 4. Device offline (wizard-ux issue 3140: airplane mode spun "Can't reach your server · retrying" and kept asking).
+ *    offline() is the phone's own network: the Android app's signal (WizardOSNative.deviceOnline(), pushed back
+ *    through WosPoll.net(on)) wins, because a VPN such as Tailscale keeps navigator.onLine true in airplane mode;
+ *    elsewhere navigator.onLine === false. While offline, intervals stop as when hidden, the change long-poll stops,
+ *    and a fetch to the box's own reads (/wizard/…, any /…/api/…) fails at once without touching the network. Back
+ *    online, the shell's usual 'online' listeners run at once (the native signal sends the event itself). A browser
+ *    that says offline with no native signal is checked once every 2 minutes, so a wrong "offline" never sticks.
  * Short timeouts (setTimeout) are never touched: sends, debounces and animations behave as before. */
 (() => {
   'use strict';
@@ -25,6 +32,18 @@
   const realSetInterval = W.setInterval, realClearInterval = W.clearInterval;
   const realSetTimeout = W.setTimeout, realClearTimeout = W.clearTimeout;
   const hidden = () => D.visibilityState === 'hidden';
+  /* ---- 4: device offline ---- */
+  const realFetch = typeof W.fetch === 'function' ? W.fetch.bind(W) : null;
+  const nativeAsk = () => { try { const v = W.WizardOSNative?.deviceOnline?.(); return v === 'online' ? true : v === 'offline' ? false : null; } catch (_) { return null; } };
+  let nativeNet = nativeAsk(), browserWrong = false;
+  const browserOffline = () => typeof navigator === 'object' && navigator.onLine === false;
+  const offline = () => (nativeNet !== null ? !nativeNet : browserOffline() && !browserWrong);
+  const gated = input => {
+    try {
+      const u = new URL(typeof input === 'string' ? input : input?.url || String(input), location.href);
+      return u.origin === location.origin && (u.pathname.startsWith('/wizard/') || /\/api\//.test(u.pathname));
+    } catch (_) { return false; }
+  };
   const untilBoundary = (ms, now = Date.now()) => ms - (((now - OFFSET) % ms) + ms) % ms;
   const log = [];
   const note = (...a) => { log.push([Date.now(), ...a]); if (log.length > 40) log.shift(); };
@@ -32,12 +51,13 @@
   /* ---- 1 + 2: gated, aligned intervals ---- */
   const recs = new Map();
   let nextId = 0x3fff0000; // far above the ids the browser hands out, so ours never collide with a real timer's
+  const paused = r => !r.awake && (hidden() || offline());
   function fire(r) {
-    if (hidden() && !r.awake) return;
+    if (paused(r)) return;
     try { r.fn.apply(W, r.args); } catch (e) { (W.reportError || console.error)(e); }
   }
   function arm(r) {
-    if (r.t || (hidden() && !r.awake)) return;
+    if (r.t || paused(r)) return;
     if (r.ms >= ALIGN) {
       // Re-aimed at the next boundary on every fire, so the shared clock never drifts apart.
       let wait = untilBoundary(r.ms);
@@ -86,10 +106,10 @@
     }
   }
   async function loop() {
-    if (running || !started || feed.state === 'absent' || hidden()) return;
+    if (running || !started || feed.state === 'absent' || hidden() || offline()) return;
     running = true;
     try {
-      while (!hidden() && feed.state !== 'absent') {
+      while (!hidden() && !offline() && feed.state !== 'absent') {
         // The first read answers at once (it learns the number). Later ones wait until the next beat, so an idle phone
         // asks again exactly when its other slow reads go out.
         let wait = 0;
@@ -110,7 +130,7 @@
           // ask again on the next beat.
           else if (wait && Date.now() - asked < wait * 1000 - 1500) await sleep(Math.max(1000, untilBoundary(TICK)));
         } catch (e) {
-          if (hidden()) break; // hidden aborts the wait; visible asks again
+          if (hidden() || offline()) break; // hidden or offline aborts the wait; visible and online ask again
           feed.fails++; note('fail', String(e?.message || e).slice(0, 60));
           // A box that never answered it after 3 tries has no feed: readers keep their own cadence for good. One that did
           // (a Service restart, a dropped connection) is `unknown` meanwhile and asked again on every beat.
@@ -131,9 +151,53 @@
       for (const r of recs.values()) arm(r);
       note('visible');
       void loop(); // since=<last number>: answers at once if anything changed while hidden
+      // The Android app may have missed a change while in the background: read its signal again.
+      const n = nativeAsk(); if (n !== null && n !== nativeNet) { nativeNet = n; settle(false); }
     }
   });
   function start() { if (started) return; started = true; void loop(); }
+
+  let wasOffline = offline(), probeT = 0;
+  function stopAll() { for (const r of recs.values()) if (!r.awake) disarm(r); ctrl?.abort(); wakeSleep?.(); }
+  function resumeAll() { OFFSET = Date.now(); for (const r of recs.values()) arm(r); void loop(); }
+  // The one place the device's state moves: stop or resume, and (when the browser itself sent no event) tell the
+  // shell's 'online'/'offline' listeners, so every module that already resumes on 'online' does so for the native one.
+  function settle(fromEvent) {
+    const now = offline(); if (now === wasOffline) return false;
+    wasOffline = now; note(now ? 'offline' : 'online');
+    if (now) stopAll(); else resumeAll();
+    probe();
+    if (!fromEvent) try { W.dispatchEvent(new Event(now ? 'offline' : 'online')); } catch (_) {}
+    return true;
+  }
+  // With the Android app's signal, the browser's own 'online'/'offline' events never reach the shell's listeners: the
+  // signal already sent its event, or contradicts this one (a VPN, a stale WebView flag). Without it, the event
+  // settles the state first, so listeners already see offline().
+  if (typeof W.addEventListener === 'function') for (const type of ['online', 'offline']) W.addEventListener(type, e => {
+    if (!e.isTrusted) return;
+    if (type === 'offline') browserWrong = false;
+    if (!settle(true) && nativeNet !== null) e.stopImmediatePropagation();
+  }, true);
+  // Browser says offline and nothing else can tell: ask the box once every 2 minutes, bypassing the gate. An answer
+  // means the flag is wrong (issue 3140 keeps the old "fresh evidence wins" rule of status.js).
+  function probe() {
+    realClearTimeout.call(W, probeT); probeT = 0;
+    if (!offline() || nativeNet !== null || !realFetch) return;
+    probeT = realSetTimeout.call(W, async () => {
+      probeT = 0;
+      if (!offline() || nativeNet !== null) return;
+      if (!hidden()) try {
+        const r = await realFetch('/troubleshoot/api/status?source=offline-check', { cache: 'no-store', credentials: 'same-origin' });
+        if (r.ok && browserOffline() && nativeNet === null) { browserWrong = true; note('browser-offline-wrong'); settle(false); return; }
+      } catch (_) {}
+      probe();
+    }, 120e3);
+  }
+  probe();
+  if (realFetch) W.fetch = function fetch(input, init) {
+    if (offline() && gated(input)) return Promise.reject(Object.assign(new TypeError('Failed to fetch: this device is offline'), { offline: true }));
+    return realFetch(input, init);
+  };
 
   W.WosPoll = Object.freeze({
     // fn keeps running while the page is hidden (use sparingly: a lease, a recording's status).
@@ -158,6 +222,10 @@
       at: () => feed.at,
       state: () => feed.state,
     }),
+    // The phone has no network (airplane mode, Wi-Fi and data off): nothing on the box can be reached.
+    offline,
+    // The Android app's signal: true = a network is up, false = none (a VPN alone is no network).
+    net(on) { nativeNet = typeof on === 'boolean' ? on : null; settle(false); },
     debug: () => ({ feed: { ...feed }, timers: recs.size, armed: [...recs.values()].filter(r => r.t).length, offset: OFFSET, log: log.slice() }),
   });
 })();
