@@ -69,6 +69,10 @@ test('another chat in front, a command take or dictation: never the listening or
   h.voice({ state: 'listen', mode: 'talk', command: true });
   assert.equal(h.marks().rec, false, 'a command take');
   h.voice({ state: 'idle' });
+  // (the shell's command key starts a plain take and marks it a command a moment later: the corner orb shows it)
+  h.click(); h.voice({ state: 'listen', mode: 'talk', reply: 'qa-1' }); h.voice({ state: 'listen', mode: 'talk', reply: 'qa-1', command: true });
+  assert.deepEqual(h.marks(), { rest: false, rec: false, tab: 0 }, 'a command take turned so: the corner orb shows it');
+  h.voice({ state: 'idle' });
   h.voice({ state: 'listen', mode: 'dictate' });
   assert.equal(h.marks().rec, false, 'dictation');
 });
@@ -80,6 +84,14 @@ test('the reply stays with its chat: another thread in front hides the orb, its 
   assert.equal(h.marks().rec, false, 'not over another chat\'s box');
   h.w.thread = 'qa-1'; h.part.placeOrb(true);
   assert.equal(h.marks().rec, true);
+});
+
+test('the layout taken down mid-take leaves no orb marks behind (desktop.js teardown)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../web/layouts/ai-apps/desktop.js', import.meta.url), 'utf8');
+  const keys = /for \(const k of (\[[^\]]*'aiApps'[^\]]*\])\) delete root\.dataset\[k\]/.exec(src)?.[1] || '[]';
+  const list = JSON.parse(keys.replace(/'/g, '"'));
+  for (const k of ['aadOrbRest', 'aadOrbRec']) assert.ok(list.includes(k), k + ' is cleared on teardown');
 });
 
 test('an app in front: the corner orb stays (no rest mark); beside the chat (split) it stays at rest too', () => {

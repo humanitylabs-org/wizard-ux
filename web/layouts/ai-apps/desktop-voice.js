@@ -73,7 +73,7 @@ export function voicePart({ aadVars, api, appName, chrome, closeFly, closeMenu, 
   }
   function paintRec(v = api.voice.state()) {
     const st = v?.state || 'idle';
-    if (st === 'idle') take = null;
+    if (st === 'idle' || v.command) take = null;   // (a command take starts as a plain one: never the box's)
     // (a reply names its thread; a take from the Home box has none: the mic's own click just asked for it)
     else if (!take && !v.command && v.mode !== 'dictate') take = v.reply ? { thread: v.reply } : asked && Date.now() - asked.at < 5000 ? { thread: asked.thread } : null;
     if (st !== 'idle') asked = null;
