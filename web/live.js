@@ -856,7 +856,7 @@
           resendSeen(this, merged, remote);
           this.ok = true; this.error = ''; this.at = Date.now(); this.cached = false; this.fails = 0; this.failSince = 0;
           setTimeout(preload, 0); // main-list truth, before unrelated runtimes
-          setTimeout(keepRun, 0); // Keep chats on this device (issue 3132): nothing unless its switch and setting are on
+          setTimeout(() => this.keepChats?.run?.(), 0); // Keep chats on this device (issue 3132): nothing unless its switch and setting are on
           };
           // Only a cold list paints early; a later full walk replaces a list that is already on screen in one go.
           // A stored snapshot counts as on screen: painting page 1 over it, then the full walk, then other agents'
