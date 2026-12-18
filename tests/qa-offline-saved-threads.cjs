@@ -16,17 +16,18 @@ const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_O
 const broken = process.env.QA_EXPECT === 'broken';
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
-const IDS = ['qa-t1', 'qa-t2', 'qa-t3', 'qa-t4', 'qa-t5'], NEVER = 'qa-never';
+const IDS = ['qa-t1', 'qa-t2', 'qa-t3', 'qa-t4', 'qa-long'], NEVER = 'qa-never'; // qa-long: over the 2.5 MB keep cap
 const MSGS = Object.fromEntries([...IDS, NEVER].map((id, i) => [id, [
   { id: 1, role: 'user', content: `Question number ${i + 1}`, timestamp: (now - 9e5 + i * 1000) / 1000 },
   { id: 2, role: 'assistant', content: `ANSWER_${id.toUpperCase()} is here.`, timestamp: (now - 8e5 + i * 1000) / 1000 },
 ]]));
+MSGS['qa-long'] = [...Array.from({ length: 30 }, (_, i) => ({ id: 10 + i, role: i % 2 ? 'assistant' : 'user', content: `Long part ${i} ` + 'x'.repeat(100000), timestamp: (now - 9.5e5 + i) / 1000 })), ...MSGS['qa-long']];
 const raw = (id, i) => ({ id, title: `Thread ${id}`, runtime: 'direct', source: 'wizard-mobile', status: 'completed', updated_at: iso(now - 8e5 + i * 1000), updatedAt: iso(now - 8e5 + i * 1000),
   last_active: (now - 8e5 + i * 1000) / 1000, message_count: MSGS[id].length, messageCount: MSGS[id].length, preview: 'is here.',
   wizard_last_user_at: MSGS[id][0].timestamp, wizard_last_assistant_at: MSGS[id][1].timestamp, wizard_activity_at: MSGS[id][1].timestamp });
 const ROWS = [...IDS, NEVER].map(raw);
-const CASES = (process.env.QA_CASES || 'phone-fail,phone-hang,phone-cold,desktop-fail,narrow-hang').split(',').map(n => {
-  const [shell, mode] = n.split('-'); // mode: fail | hang | cold (hang, nothing known before the relaunch)
+const CASES = (process.env.QA_CASES || 'phone-fail,phone-hang,phone-silent,phone-cold,desktop-fail,narrow-hang').split(',').map(n => {
+  const [shell, mode] = n.split('-'); // mode: fail | hang | cold (hang, nothing known before the relaunch) | silent (hang, reopened at once)
   return { name: n, mode, shell: shell === 'phone' ? 'phone' : 'desktop', w: shell === 'phone' ? 412 : shell === 'narrow' ? 900 : 1440, h: shell === 'phone' ? 915 : shell === 'narrow' ? 800 : 900 };
 });
 (async () => {
@@ -108,6 +109,7 @@ const CASES = (process.env.QA_CASES || 'phone-fail,phone-hang,phone-cold,desktop
         // 2. Offline on the same page: reopen each.
         down = true;
         if (c.mode === 'fail') await context.setOffline(true); // airplane mode: the device says offline too
+        else if (c.mode === 'silent') {} // reads hang and the shell hasn't noticed yet: reopen at once
         else {
           // Reads hang (a VPN still up): the list read gives up after its own 30 s deadline, then Wizard is known down.
           await page.evaluate(() => window.WizLive.refresh());
@@ -142,12 +144,15 @@ const CASES = (process.env.QA_CASES || 'phone-fail,phone-hang,phone-cold,desktop
         if (!broken) {
           for (const [k, o] of Object.entries(entry.opens)) {
             assert.ok(o.shownAt >= 0 && o.shownAt <= 1000, `${k}: saved copy within 1 s ${JSON.stringify(o)}`);
-            if (!(c.mode === 'cold' && k.startsWith('reload-'))) assert.equal(o.skelSeen, false, `${k}: never the grey skeleton ${JSON.stringify(o)}`);
+            // Nothing known yet ('cold' relaunch, 'silent' hang): a thread with no current copy cached may show grey bars until
+            // the probe gets no answer (0.9 s); a long chat's partial copy is never painted as current.
+            if (!((c.mode === 'cold' && k.startsWith('reload-')) || (c.mode === 'silent' && k.startsWith('same-')) || (k.endsWith('qa-long') && c.mode === 'silent'))) assert.equal(o.skelSeen, false, `${k}: never the grey skeleton ${JSON.stringify(o)}`);
+            assert.equal(o.skelNow, false, `${k}: no grey bars left ${JSON.stringify(o)}`);
             assert.equal(o.saved, true, `${k}: labelled as a saved copy ${JSON.stringify(o)}`);
             assert.equal(o.answers, 1, `${k}: one copy of the answer`);
           }
           assert.equal(entry.neverSkel, false, 'a never-opened thread shows no grey bars: ' + entry.never);
-          assert.match(entry.never, /Not opened on this device yet/, 'it says so in one line: ' + entry.never);
+          assert.match(entry.never, /No saved copy on this device yet/, 'it says so in one line: ' + entry.never);
           assert.equal(entry.onlineFresh, true, 'back online the live copy paints: ' + entry.online.tail);
           assert.equal(entry.online.saved, false, 'and drops the saved-copy label');
           assert.equal(entry.online.answers, 1, 'no duplicate turns');

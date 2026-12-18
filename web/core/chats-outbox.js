@@ -164,34 +164,44 @@ window.WizCore.chatsParts.outbox = function ({ ch, CH, CHECK_SVG, elOf, esc, H, 
   }
   /* Offline saved copy first (wizard-ux issue 3139: in airplane mode with a VPN up, reads hung and a thread James had
    * read showed grey bars for up to a minute, because the saved copy painted only once the read failed). When Wizard
-   * is known to be unreachable (the device is offline, the last list read failed, also before a relaunch) the saved copy paints at once; when
-   * that isn't known yet and the list can't vouch (just relaunched, back to the front), after SAVED_WAIT_MS with no
-   * answer. A thread with no saved copy says so in one line (noSavedFor) instead of grey bars. The read still runs
-   * and its answer replaces the copy. Online with a current list nothing here runs. Returns true when a copy already
-   * on screen was relabelled: that open must read again (and retry) so the label goes once Wizard answers. */
-  const SAVED_WAIT_MS = 700;
+   * is known to be out of reach (the device is offline, the last list read failed, also before a relaunch, or a probe
+   * got no answer) the saved copy paints at once, labelled. When that isn't known yet, a thread read still out after
+   * SLOW_READ_MS asks whether Wizard answers at all (LIVE.answers, one tiny read); no answer settles it the same way.
+   * A thread with no saved copy says so in one line (noSavedFor) instead of grey bars. The read still runs and its
+   * answer replaces the copy. Online reads that answer, and boxes that answer the probe, change nothing. Returns true
+   * when a copy already on screen was relabelled: that open must read again (and retry) so the label goes once Wizard
+   * answers. */
+  const SLOW_READ_MS = 300, PROBE_MS = 600;
   const unreachable = () => globalThis.navigator?.onLine === false || (LIVE.downKnown ? LIVE.downKnown() : LIVE.error === 'offline') || ['offline', 'reconnecting'].includes(globalThis.WizCore?.status?.state?.net);
   function savedFirst(w, sid, nav) {
     const c = ch(w.id), down = unreachable();
-    if ((c.loadedFor === sid || c.cachedFor === sid) && c.turns) {
-      // A copy this open already read from Wizard is live, whatever the status still says while it reconnects.
-      if (!down || (c.savedFor === sid && c.savedNav === nav) || (c.loadedFor === sid && c.loadedNav === nav)) return false;
-      Object.assign(c, { savedFor: sid, savedNav: nav, savedAt: c.at || 0, cachedFor: sid, cachedNav: nav, loadedFor: '' });
-      const el = elOf(w.id); if (el) renderLive(w, el);
-      return true;
-    }
-    if (!LIVE.savedMessages || (c.savedWaitFor === sid && c.savedWaitNav === nav) || (!down && LIVE.listTrusted?.() !== false)) return false;
-    Object.assign(c, { savedWaitFor: sid, savedWaitNav: nav });
-    const paint = async () => {
+    const here = () => CH[w.id] === c && W[w.id] === w && w.thread === sid && c.readNav === nav;
+    const answered = () => c.loadedFor === sid && c.loadedNav === nav; // this open's own read landed: live, never relabelled
+    const onScreen = () => (c.loadedFor === sid || c.cachedFor === sid) && c.turns;
+    const label = () => Object.assign(c, { savedFor: sid, savedNav: nav, savedAt: c.at || 0, savedPartial: false, cachedFor: sid, cachedNav: nav, loadedFor: '' });
+    const paint = () => { const el = elOf(w.id); if (el) renderLive(w, el); };
+    const settle = async () => {
       await LIVE.savedLoaded;
-      if (CH[w.id] !== c || W[w.id] !== w || w.thread !== sid || c.readNav !== nav || ((c.loadedFor === sid || c.cachedFor === sid) && c.turns)) return;
-      if (!down && !unreachable() && LIVE.listTrusted?.() !== false) return; // a live list landed meanwhile: its read wins
-      const saved = LIVE.savedMessages(sid);
-      if (saved?.rows?.length) { try { Object.assign(c, { turns: toTurns(saved.rows), cachedFor: sid, cachedNav: nav, loadedFor: '', savedFor: sid, savedNav: nav, savedAt: saved.at }); } catch (_) { return; } }
-      else Object.assign(c, { noSavedFor: sid, noSavedNav: nav });
-      const el = elOf(w.id); if (el) renderLive(w, el);
+      if (!here() || answered() || (c.savedFor === sid && c.savedNav === nav)) return;
+      if (onScreen()) label();
+      else {
+        const saved = LIVE.savedMessages(sid);
+        if (saved?.rows?.length) { try { Object.assign(c, { turns: toTurns(saved.rows), cachedFor: sid, cachedNav: nav, loadedFor: '', savedFor: sid, savedNav: nav, savedAt: saved.at, savedPartial: !!saved.partial }); } catch (_) { return; } }
+        else Object.assign(c, { noSavedFor: sid, noSavedNav: nav });
+      }
+      paint();
     };
-    if (down) void paint(); else setTimeout(() => void paint(), SAVED_WAIT_MS);
+    if (down && onScreen()) {
+      if ((c.savedFor === sid && c.savedNav === nav) || answered()) return false;
+      label(); paint(); return true;
+    }
+    if (!LIVE.savedMessages || (c.savedWaitFor === sid && c.savedWaitNav === nav)) return false;
+    Object.assign(c, { savedWaitFor: sid, savedWaitNav: nav });
+    if (down) { void settle(); return false; }
+    if (LIVE.answers) setTimeout(() => {
+      if (!here() || answered() || !(c.loading && c.loading.sid === sid && c.loading.nav === nav)) return;
+      void LIVE.answers(PROBE_MS).then(ok => { if (!ok) void settle(); });
+    }, SLOW_READ_MS);
     return false;
   }
   async function loadThread(w, force) {
@@ -319,8 +329,10 @@ window.WizCore.chatsParts.outbox = function ({ ch, CH, CHECK_SVG, elOf, esc, H, 
         else if (!e.status && (c.loadedFor === sid || c.cachedFor === sid) && c.turns) { if (c.savedFor !== sid || c.savedNav !== nav) Object.assign(c, { savedFor: sid, savedNav: nav, savedAt: c.at || 0 }); }
         else if (!e.status) {
           const saved = LIVE.savedMessages?.(sid);
-          if (saved?.rows?.length) try { Object.assign(c, { turns: toTurns(saved.rows), cachedFor: sid, cachedNav: nav, loadedFor: '', savedFor: sid, savedNav: nav, savedAt: saved.at }); } catch (_) {}
-          else Object.assign(c, { noSavedFor: sid, noSavedNav: nav }); // never opened here: say so, not grey bars (issue 3139)
+          if (saved?.rows?.length) try { Object.assign(c, { turns: toTurns(saved.rows), cachedFor: sid, cachedNav: nav, loadedFor: '', savedFor: sid, savedNav: nav, savedAt: saved.at, savedPartial: !!saved.partial }); } catch (_) {}
+          // No copy here and Wizard out of reach: say so, not grey bars (issue 3139). A one-off dropped read online keeps
+          // the usual retry and error card.
+          else if (typeof unreachable === 'function' && unreachable()) Object.assign(c, { noSavedFor: sid, noSavedNav: nav });
         }
         c.err = early ? '' : e.status === 403 ? 'Wizard sign-in needed' : gone ? 'This thread is no longer here. It may have been deleted, or it came from an earlier install. Go back to Chats to start a new one.' : 'Couldn’t load this thread'; c.at = Date.now();
         if (e.status !== 403 && !gone) { if (!e.status) window.WizReach?.failure(); retryRead(w, sid, nav, early ? Math.min(c.failN, 3) : c.failN); }

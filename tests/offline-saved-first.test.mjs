@@ -10,16 +10,17 @@ import { helperWorkingHarness, liveSource } from './helpers/helper-working-harne
 // known to be out of reach (also across a relaunch), or after a short wait when nothing is known yet and the list
 // can't vouch; a thread never opened here says so; a thread too big to keep whole keeps its newest rows offline.
 const outbox = readFileSync(new URL('../web/core/chats-outbox.js', import.meta.url), 'utf8');
-const savedFirstCode = between(outbox, '  const SAVED_WAIT_MS', '  async function loadThread(');
+const savedFirstCode = between(outbox, '  const SLOW_READ_MS', '  async function loadThread(');
 
-function opener({ down = false, trusted = true, saved = null, onLine = true, net = 'online' } = {}) {
-  const c = { readNav: 1 }, w = { id: 'w', thread: 'A' }, paints = [], timers = [];
-  const LIVE = { savedLoaded: Promise.resolve(), downKnown: () => down, listTrusted: () => trusted, savedMessages: id => (id === 'A' ? saved : null) };
+function opener({ down = false, trusted = true, saved = null, onLine = true, net = 'online', answers = true } = {}) {
+  const c = { readNav: 1 }, w = { id: 'w', thread: 'A' }, paints = [], timers = [], probes = [];
+  const LIVE = { savedLoaded: Promise.resolve(), downKnown: () => down, listTrusted: () => trusted, savedMessages: id => (id === 'A' ? saved : null),
+    answers: ms => { probes.push(ms); return Promise.resolve(answers); } };
   const ctx = { CH: { w: c }, W: { w }, ch: () => c, LIVE, toTurns: rows => rows.map(r => ({ t: r.content })), elOf: () => ({}),
     renderLive: () => paints.push(structuredClone({ turns: c.turns, savedFor: c.savedFor, noSavedFor: c.noSavedFor })),
     setTimeout: (fn, ms) => timers.push({ fn, ms }), navigator: { onLine }, WizCore: { status: { state: { net } } } };
   const savedFirst = vm.runInNewContext(`${savedFirstCode}; savedFirst`, ctx);
-  return { c, w, paints, timers, LIVE, run: () => savedFirst(w, 'A', 1) };
+  return { c, w, paints, timers, probes, LIVE, run: () => savedFirst(w, 'A', 1) };
 }
 const flush = () => new Promise(r => setTimeout(r, 0));
 const SAVED = { rows: [{ content: 'q' }, { content: 'SAVED_ANSWER' }], at: 123 };
@@ -41,22 +42,31 @@ test('known offline with no saved copy: says it was never opened here instead of
   assert.equal(o.c.turns, undefined); assert.equal(o.c.noSavedFor, 'A'); assert.equal(o.c.noSavedNav, 1);
 });
 
-test('online with a current list: nothing changes (no paint, no timer)', async () => {
-  const o = opener({ saved: SAVED });
-  assert.equal(o.run(), false); await flush();
-  assert.equal(o.c.turns, undefined); assert.equal(o.timers.length, 0); assert.equal(o.paints.length, 0);
+test('online, a read that answers or a box that answers the probe changes nothing', async () => {
+  const fast = opener({ saved: SAVED });
+  assert.equal(fast.run(), false); assert.equal(fast.timers[0].ms, 300);
+  Object.assign(fast.c, { loading: { sid: 'A', nav: 1 }, turns: [{ t: 'LIVE' }], loadedFor: 'A', loadedNav: 1 });
+  fast.timers[0].fn(); await flush();
+  assert.equal(fast.probes.length, 0, 'the read answered: no probe'); assert.equal(fast.paints.length, 0);
+  const fresh = opener({ saved: SAVED }); fresh.run(); fresh.timers[0].fn(); await flush();
+  assert.equal(fresh.probes.length, 0, 'no read out (a fresh copy): no probe');
+  const slow = opener({ saved: SAVED }); slow.run(); slow.c.loading = { sid: 'A', nav: 1 }; slow.timers[0].fn(); await flush();
+  assert.deepEqual(slow.probes, [600], 'a slow read asks once whether Wizard answers');
+  assert.equal(slow.c.turns, undefined, 'it does: the skeleton stays until the read lands, as before'); assert.equal(slow.paints.length, 0);
 });
 
-test('nothing known and the list cannot vouch: the saved copy waits 0.7 s for the read, and a read that landed wins', async () => {
-  const slow = opener({ trusted: false, saved: SAVED });
-  slow.run(); assert.equal(slow.timers[0].ms, 700); assert.equal(slow.c.turns, undefined, 'not painted before the wait');
-  slow.timers[0].fn(); await flush();
-  assert.equal(slow.c.savedFor, 'A'); assert.equal(slow.c.turns.at(-1).t, 'SAVED_ANSWER');
-  const fast = opener({ trusted: false, saved: SAVED });
-  fast.run(); Object.assign(fast.c, { turns: [{ t: 'LIVE' }], loadedFor: 'A' }); fast.timers[0].fn(); await flush();
-  assert.equal(fast.c.turns[0].t, 'LIVE'); assert.equal(fast.c.savedFor, undefined); assert.equal(fast.paints.length, 0);
-  const moved = opener({ trusted: false, saved: SAVED });
-  moved.run(); moved.c.readNav = 2; moved.timers[0].fn(); await flush();
+test('reads that hang with nothing known yet: no answer to the probe paints the saved copy within 0.9 s', async () => {
+  const o = opener({ saved: SAVED, answers: false });
+  o.run(); o.c.loading = { sid: 'A', nav: 1 }; o.timers[0].fn(); await flush();
+  assert.equal(o.c.savedFor, 'A'); assert.equal(o.c.turns.at(-1).t, 'SAVED_ANSWER');
+  const shown = opener({ saved: SAVED, answers: false }); // a current copy already painted from the cache gets the label
+  shown.run(); Object.assign(shown.c, { loading: { sid: 'A', nav: 1 }, turns: [{ t: 'CACHED' }], cachedFor: 'A', cachedNav: 1 });
+  shown.timers[0].fn(); await flush();
+  assert.equal(shown.c.savedFor, 'A'); assert.equal(shown.c.turns[0].t, 'CACHED');
+  const none = opener({ answers: false }); none.run(); none.c.loading = { sid: 'A', nav: 1 }; none.timers[0].fn(); await flush();
+  assert.equal(none.c.noSavedFor, 'A', 'no copy: the one line');
+  const moved = opener({ saved: SAVED, answers: false });
+  moved.run(); moved.c.loading = { sid: 'A', nav: 1 }; moved.c.readNav = 2; moved.timers[0].fn(); await flush();
   assert.equal(moved.c.turns, undefined, 'a later open never gets this open\'s copy');
 });
 
@@ -84,7 +94,7 @@ test('a thread too big to keep whole keeps its newest rows as the offline copy o
   await h.poll(); await h.L.messages(row.id);
   const saved = h.L.savedMessages(row.id);
   assert.ok(saved && saved.rows.length > 0 && saved.rows.length < 30, `kept ${saved?.rows.length} rows`);
-  assert.ok(saved.rows.at(-1).content.startsWith('ROW_30 '), 'the newest row is kept');
+  assert.ok(saved.rows.at(-1).content.startsWith('ROW_30 '), 'the newest row is kept'); assert.equal(saved.partial, true, 'marked partial');
   assert.ok(JSON.stringify(saved.rows).length <= 2.5e6);
   assert.equal(h.L.cachedMessages(row.id), null, 'a partial copy never paints as the current one');
 });
@@ -99,20 +109,9 @@ test('Wizard out of reach is remembered across a relaunch until a list read answ
   h.context.fetch = async () => { throw new TypeError('Failed to fetch'); };
   await h.L.refresh();
   assert.equal(h.L.downKnown(), true); assert.ok(Number(storage.get('wos.wizard-unreachable.v1')) > 0, 'a failed read is remembered');
-  storage.set('wos.wizard-unreachable.v1', String(Date.now() - 7 * 3600e3));
+  storage.set('wos.wizard-unreachable.v1', String(Date.now() - 2 * 3600e3));
   const old = helperWorkingHarness({ source: liveSource(), row, detail: { session: row }, storage });
-  assert.equal(old.L.downKnown(), false, 'forgotten after 6 hours');
-});
-
-test('a delayed saved copy stays away when a live list landed before the wait ended', async () => {
-  const o = opener({ trusted: false, saved: SAVED });
-  o.run(); o.LIVE.listTrusted = () => true; // the list read answered within 0.7 s: the thread's own read paints
-  o.timers[0].fn(); await flush();
-  assert.equal(o.c.turns, undefined); assert.equal(o.c.savedFor, undefined); assert.equal(o.paints.length, 0);
-  const down = opener({ trusted: false, saved: SAVED });
-  down.run(); down.LIVE.listTrusted = () => true; down.LIVE.downKnown = () => true; // ...unless it failed: still out of reach
-  down.timers[0].fn(); await flush();
-  assert.equal(down.c.savedFor, 'A');
+  assert.equal(old.L.downKnown(), false, 'forgotten after an hour');
 });
 
 // Main versus routed (AGENTS.md "Agent chat parity"): live.js never keeps a routed agent's thread on the device, so
@@ -124,8 +123,8 @@ const noSavedLine = (agent, c) => vm.runInNewContext(`let msgs = ''; if (false) 
 
 test('main and routed threads with no saved copy each say why in one line, offline', async () => {
   const c = { readNav: 1, noSavedFor: 'A', noSavedNav: 1 };
-  assert.match(noSavedLine('', c), /ch-nosaved.*Not opened on this device yet, so there’s no saved copy/);
-  assert.match(noSavedLine('helper', c), /ch-nosaved.*This agent’s chats aren’t kept on this device, so there’s no saved copy/);
+  assert.match(noSavedLine('', c), /ch-nosaved.*No saved copy on this device yet\. It opens once Wizard can be reached/);
+  assert.match(noSavedLine('helper', c), /ch-nosaved.*This agent’s chats aren’t saved on this device\./);
   assert.equal(noSavedLine('', { ...c, noSavedNav: 2 }), '', 'only within the open that found no copy');
   assert.equal(noSavedLine('', { ...c, err: 'Wizard sign-in needed' }), '', 'sign-in keeps its own message');
   const routed = opener({ down: true, saved: null }); routed.run(); await flush();

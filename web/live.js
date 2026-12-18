@@ -1670,7 +1670,7 @@
   // so A -> B -> A always starts a new, independent read generation.
   const startRead = (id, claimed) => {
     const rev = revOf(L.session(id));
-    const p = fetchMessages.call(L, id).then(rows => { tcPut(id, rows, rev); return rows; });
+    const p = fetchMessages.call(L, id).then(rows => { L.stalledAt = 0; tcPut(id, rows, rev); return rows; });
     const e = { p, claimed }; INFLIGHT.set(id, e); const done = () => { if (INFLIGHT.get(id) === e) INFLIGHT.delete(id); }; p.then(done, done);
     return p;
   };
@@ -1725,14 +1725,24 @@
   // Wizard was out of reach when this device last tried (wizard-ux issue 3139): kept across a relaunch, so an app
   // reopened in airplane mode paints saved copies at once instead of waiting out a hung read behind grey bars.
   // Cleared by the next good list read on any page; forgotten after DOWN_KEEP_MS.
-  const DOWN_KEY = 'wos.wizard-unreachable.v1', DOWN_KEEP_MS = 6 * 3600e3;
+  const DOWN_KEY = 'wos.wizard-unreachable.v1', DOWN_KEEP_MS = 3600e3;
   L.noteReach = ok => { try { if (ok) localStorage.removeItem(DOWN_KEY); else if (!localStorage.getItem(DOWN_KEY)) localStorage.setItem(DOWN_KEY, String(Date.now())); } catch (e) {} };
+  // Is Wizard answering at all? Asked only when a thread read is already slow: one tiny read (/wizard/health, any HTTP
+  // answer counts) shared by every caller. No answer within `ms` means reads hang (a VPN still up, no network): Wizard
+  // counts as out of reach until a list or thread read answers (stalledAt).
+  let probing = null;
+  L.answers = (ms = 600) => probing || (probing = (async () => {
+    const ac = typeof AbortController === 'function' ? new AbortController() : null, t = setTimeout(() => ac?.abort(), ms);
+    try { await fetch('/wizard/health', { cache: 'no-store', credentials: 'same-origin', signal: ac?.signal }); return true; }
+    catch (e) { L.stalledAt = Date.now(); L.noteReach(false); return false; }
+    finally { clearTimeout(t); probing = null; }
+  })());
   L.downKnown = () => {
-    if (L.error === 'offline') return true;
+    if (L.error === 'offline' || (L.stalledAt && L.stalledAt > (L.at || 0))) return true;
     if (L.at && !L.cached) return false; // a live list read answered on this page since
     try { const at = Number(localStorage.getItem(DOWN_KEY)) || 0; return at > 0 && Date.now() - at < DOWN_KEEP_MS; } catch (e) { return false; }
   };
-  L.savedMessages = id => { const c = keepable(id) && TC.get(id); return c && Array.isArray(c.rows) ? { rows: c.rows, at: c.at || 0 } : null; };
+  L.savedMessages = id => { const c = keepable(id) && TC.get(id); return c && Array.isArray(c.rows) ? { rows: c.rows, at: c.at || 0, partial: !!c.partial } : null; };
   // A thread the server answered 404 for is gone: drop its memory and IndexedDB copy so a reopen can't repaint it.
   L.forgetMessages = async id => {
     if (!id) return; TC.delete(id); HISTORY_PAGES.delete(id);
