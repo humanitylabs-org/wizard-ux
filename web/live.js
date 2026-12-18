@@ -1813,7 +1813,10 @@
     const SW = navigator.serviceWorker; if (!SW || !KEEP_SW || SW.controller) return;
     const reg = await SW.register(KEEP_SW.href, { scope: new URL('./', KEEP_SW).pathname, updateViaCache: 'none' });
     await SW.ready;
-    reg.active?.postMessage({ type: 'wos-shell-warm', urls: [location.href, ...performance.getEntriesByType('resource').map(e => e.name)] });
+    // Every file this page loaded: the resource timing list stops at 250 entries and the desktop loads more, so the
+    // page's own scripts and styles are named too (the worker takes up to 400, its own scope only).
+    const urls = new Set([location.href, ...[...document.scripts].map(x => x.src), ...[...document.querySelectorAll('link[href]')].map(x => x.href), ...performance.getEntriesByType('resource').map(e => e.name)].filter(Boolean));
+    reg.active?.postMessage({ type: 'wos-shell-warm', urls: [...urls] });
   })().catch(() => {}));
   // A kept picture or voice note that can't load (offline): its saved copy takes its place. Only while the setting is on;
   // the copy is read from this device's Cache Storage, never fetched.

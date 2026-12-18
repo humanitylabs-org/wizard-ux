@@ -49,7 +49,7 @@ async function boot(browser, { w, h, shell, skin, mode, keep }) {
     const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
     if (u.origin !== origin) return r.abort();
     if (!p.startsWith(prefix)) state.reqs.push(method + ' ' + p + (p.includes('/messages') ? '' : u.search));
-    if (state.down && !p.startsWith(prefix)) return r.abort('internetdisconnected');
+    if (state.down && (state.real || !p.startsWith(prefix))) return r.abort('internetdisconnected'); // really offline: the shell only from its worker
     if (p.includes('/v1/runs')) return r.abort();
     if (!['GET', 'HEAD'].includes(method)) return r.fulfill({ status: 405, json: { error: 'Synthetic fixture refuses this write' } });
     if (p === '/wizard/v1/apps') return r.fulfill({ json: { apps: [] } });
@@ -126,7 +126,7 @@ async function run() {
       // The box goes away; for the All round the whole browser goes offline too (context.setOffline, the shell from its worker).
       const offlineRound = async (name, step, real) => {
         state.down = true;
-        if (real) await b.context.setOffline(true);
+        if (real) { state.real = true; await b.context.setOffline(true); }
         await page.reload(); await b.ready(); await nap(1200);
         const res = [];
         for (let i = 0; i < N; i += step) res.push(await chatShows(page, phone, i));
