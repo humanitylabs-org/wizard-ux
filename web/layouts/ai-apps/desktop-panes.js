@@ -25,6 +25,11 @@ export const FOLLOWS_SPLIT = 'wizard/apprail-follows-split';
 export function followsSplit(root) {
   try { return (root.dataset.tweaks || '').split(' ').includes(FOLLOWS_SPLIT); } catch (_) { return false; }
 }
+/** A Look (core/looks.js, switch wizard/looks) has stepped aside for a chat or app it opened and brings its own chat list
+ * ('chats') or app switcher ('apps'): the sidebar or the Apps column stays out (try-wizard issue 450: one of each). */
+export function lookOwns(root, what) {
+  try { return root.dataset.lookAway === 'true' && (root.dataset.lookOwn || '').split(' ').includes(what); } catch (_) { return false; }
+}
 export function twoSides(root) {
   try { return (root.dataset.tweaks || '').split(' ').includes(TWO_SIDES); } catch (_) { return false; }
 }
@@ -75,8 +80,10 @@ export function panesPart({ aadVars, api, COLS, doc, flip, one, oneBar = one, ON
     // (Chats left, Apps right, wizard-os issue 1341: the right edge again)
     const bar = oneBar(), edge = bar ? ONE.bar : two() ? 'end' : 'start';
     const sm = root.dataset.aadSide;
-    const sideWidth = focus || sm === 'none' ? 0 : sm === 'open' ? s.side[0] : sm === 'full' ? vw() : RAIL;
-    const dockWidth = focus ? 0 : bar ? ONE.barH : appsStrip(root) ? COLS.tabsStrip : s.tabs[0];
+    // (a Look that brings its own chat list or app switcher, try-wizard issue 450: what it opened takes their room; the
+    // narrower window's phone bar stays for its orb, its app tiles hidden as on the phone)
+    const sideWidth = focus || lookOwns(root, 'chats') || sm === 'none' ? 0 : sm === 'open' ? s.side[0] : sm === 'full' ? vw() : RAIL;
+    const dockWidth = focus || (lookOwns(root, 'apps') && !bar) ? 0 : bar ? ONE.barH : appsStrip(root) ? COLS.tabsStrip : s.tabs[0];
     aadVars.paneGeometry = panes.geometry({ ...m, side: sideOf(m), dock: { ...m.dock, edge } }, { width: vw(), height: globalThis.innerHeight || 900 }, {
       sideWidth, dockWidth, appWidth: s.app[0], chatOn: !!root.dataset.aadChat, appOn: !!root.dataset.aadSplit, wide: root.hasAttribute('data-aad-wide'), app2On: !!aadVars.secondEl,
     });

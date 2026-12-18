@@ -86,7 +86,7 @@ import { headfitPart } from './desktop-headfit.js';
 import { homePart } from './desktop-home.js';
 import { keysPart } from './desktop-keys.js';
 import { modesPart } from './desktop-modes.js';
-import { panesPart, twoSides } from './desktop-panes.js';
+import { lookOwns, panesPart, twoSides } from './desktop-panes.js';
 import { readyPart } from './desktop-ready.js';
 import { sectionsPart } from './desktop-sections.js';
 import { sidebarPart } from './desktop-sidebar.js';
@@ -749,6 +749,10 @@ export default function desktop(api) {
   const twoCheck = () => { if (twoSides(root) === twoWas) return; twoWas = twoSides(root); paintVt(true); paintTop(); paintSwap(); applySizes(); retileSoon(); };
   api.listen(globalThis, 'wos:experience', twoCheck);
   const swapMo = globalThis.MutationObserver ? new MutationObserver(() => { barCheck(); swapCheck(); twoCheck(); pillCheck(); fitOrbGlyph(); }) : null; swapMo?.observe(root, { attributes: true, attributeFilter: ['data-tweaks'] });
+  // (a Look steps aside for what it opened, or comes back: its own chat list or app switcher, try-wizard issue 450)
+  let lookWas = '';
+  const lookCheck = () => { const now = ['chats', 'apps'].filter(k => lookOwns(root, k)).join(' '); if (now === lookWas) return; lookWas = now; applySizes(); retileSoon(); };
+  const lookMo = globalThis.MutationObserver ? new MutationObserver(lookCheck) : null; lookMo?.observe(root, { attributes: true, attributeFilter: ['data-look-away', 'data-look-own'] }); lookCheck();
   api.listen(globalThis, 'resize', paintSwap);
   paintSwap();
   globalThis.dispatchEvent?.(new Event('resize'));
@@ -761,7 +765,7 @@ export default function desktop(api) {
     headFit.off(); barKeep.off(); delete wsBtn.wizMenuMore;
     offPanes(); for (const v of paneVars) root.style.removeProperty(v);
     for (const k of ['aadPaneSide', 'aadDockEdge', 'aadPaneTiled', 'aadMode', 'aadAppSide']) delete root.dataset[k];
-    swapMo?.disconnect();
+    swapMo?.disconnect(); lookMo?.disconnect();
     closing?.(); closing = null; exitMotion?.cancel?.(); exitMotion = null;
     top.append(pTop); // release layout-owned chrome before restoring Classic Desks
     top.append(cTop); sTop.remove(); macHoles?.dispose();

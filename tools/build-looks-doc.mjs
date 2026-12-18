@@ -84,6 +84,10 @@ A Look that breaks one of these is not listed in Settings › Look or the galler
    the one on screen, in the Look's \`theme\` colours and \`windows\` style and place, and closing it (×, Back, Esc, swipe) brings the Look back, never
    bare Classic. The Look stays on after a reload, after Settings and on the owner's other devices until he picks
    Classic in Settings › Look.
+4. **One chat list, one app switcher.** A Look that lists and opens chats (\`chats.list\` and \`chats.open\`) brings its
+   own chat list, and one that lists and opens apps (\`apps.list\` and \`apps.open\`) its own app switcher: a chat or
+   app it opens is shown alone, without Wizard's own chat list or app switcher beside it. A Look without them keeps
+   Wizard's.
 
 ## Failures
 - No \`ready\` within 5 seconds, 3 errors in a minute, or leaving the page: Wizard shows Classic for this load with a

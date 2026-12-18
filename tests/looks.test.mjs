@@ -292,6 +292,44 @@ test('a sheep tap opens exactly that thread with the Look aside; closing the thr
   assert.ok(p.frame(), 'still the same Look');
 });
 
+// try-wizard issue 450: a Look that draws the chats and the apps itself brings its own chat list and app switcher, so
+// what it opens is only that chat or app (the layouts leave theirs out while html[data-look-own] and the Look is aside).
+test('a Look that lists and opens chats or apps brings its own: html[data-look-own] names them while it is worn', async () => {
+  const L = shellPage({ on: false }).L;
+  assert.deepEqual([...L.ownOf({ permissions: ['chats.list', 'chats.watch', 'chats.open', 'apps.list', 'apps.open'] })], ['chats', 'apps']);
+  assert.deepEqual([...L.ownOf({ permissions: ['chats.list', 'chats.open', 'compose.open'] })], ['chats']);
+  assert.deepEqual([...L.ownOf({ permissions: ['chats.list', 'apps.list'] })], [], 'a list it cannot open from is not a switcher');
+  assert.deepEqual([...L.ownOf({ permissions: [] })], []);
+  assert.deepEqual([...L.ownOf(null)], []);
+  const sh = fakeShell();
+  const office = shellPage({ stored: { id: 'office', at: 1, options: {} }, shell: sh });
+  await office.settle(); office.attach();
+  const html = office.document.documentElement;
+  assert.equal(html.dataset.lookOwn, 'chats apps', 'Office draws the chats (workers) and the apps (doors)');
+  assert.equal((await office.send('chats.open', { id: 's1' })).ok, true);
+  assert.equal(html.dataset.lookAway, 'true', 'aside for the chat: the layouts leave their list and switcher out');
+  office.L.choose('classic');
+  assert.equal(html.dataset.lookOwn, undefined, "Classic: the shell's own list and switcher again");
+  assert.equal(html.dataset.lookAway, undefined);
+  const pasture = shellPage({ stored: { id: 'pasture', at: 1, options: {} } });
+  await pasture.settle();
+  assert.equal(pasture.document.documentElement.dataset.lookOwn, 'chats', "Pasture has no app switcher: Classic's stays");
+  const off = shellPage({ on: false, stored: { id: 'office', at: 1, options: {} } });
+  await off.settle();
+  assert.equal(off.document.documentElement.dataset.lookOwn, undefined, 'switch off: nothing changes');
+});
+
+test('the AI apps desktop leaves its chats sidebar or Apps column out only while a Look that brings its own is aside', async () => {
+  const { lookOwns } = await import('../web/layouts/ai-apps/desktop-panes.js');
+  const root = dataset => ({ dataset });
+  assert.equal(lookOwns(root({ lookAway: 'true', lookOwn: 'chats apps' }), 'chats'), true);
+  assert.equal(lookOwns(root({ lookAway: 'true', lookOwn: 'chats apps' }), 'apps'), true);
+  assert.equal(lookOwns(root({ lookAway: 'true', lookOwn: 'chats' }), 'apps'), false, 'Pasture: the Apps column stays');
+  assert.equal(lookOwns(root({ lookOwn: 'chats apps' }), 'chats'), false, 'the Look in front (nothing opened): nothing to leave out');
+  assert.equal(lookOwns(root({ lookAway: 'true' }), 'chats'), false, "a Look without its own list: Classic's");
+  assert.equal(lookOwns(root({}), 'apps'), false);
+});
+
 test('the AI apps desktop: Esc from a tapped chat rests on an empty new chat, and the Look is back', async () => {
   const sh = fakeShell(); sh.front = { view: 'thread', thread: '__new__', app: null }; // its resting view
   const p = shellPage({ stored: { id: 'pasture', at: 1, options: {} }, shell: sh });

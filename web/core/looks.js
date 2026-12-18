@@ -11,6 +11,10 @@
  * Opening a chat, an app, the composer, voice or Settings is the shell's own path: the Look steps aside (the shell shows
  * the real thread, app or Settings, in the Look's own `theme` colours) and comes back by itself once that is closed
  * (×, Back, Esc, swipe: whatever closes it). The Look never sees message text without chats.read.
+ * One chat list and one app switcher (try-wizard issue 450): a Look that draws the owner's chats (chats.list with
+ * chats.open) or his apps (apps.list with apps.open) brings its own, so what it opens shows only that chat or app:
+ * <html data-look-own="chats apps"> tells every layout to leave out its own chat list or app switcher while the Look
+ * has stepped aside (data-look-away). A Look without them keeps Classic's.
  *
  * Way out (wizard-ux issue 3095): the shell draws its own Settings cog over every Look, in exactly the place Classic
  * has it (the same button, measured from the shell under the Look); Settings › Look lists Classic first. A long press
@@ -22,7 +26,7 @@
  * Built-in Looks need no tap. An owner's Look needs one Turn on tap per device for its exact folder hash.
  *
  * With the switch off nothing here mounts, registers or fetches: Settings and boot are as they were.
- *   WosLooks: { API, SWITCH, OPS, PERMS, on, list(), chosen, active, choose(id, options?), adopt(v), consent(look),
+ *   WosLooks: { API, SWITCH, OPS, PERMS, ownOf(look), on, list(), chosen, active, choose(id, options?), adopt(v), consent(look),
  *               handle(op, args, ctx), chatRows(sessions, live, perms), words(perms), settle() } */
 (() => {
   'use strict';
@@ -61,6 +65,9 @@
     'voice.start': 'Start talking to Wizard',
   });
   const words = perms => (Array.isArray(perms) ? perms : []).filter(p => Object.hasOwn(PERMS, p)).map(p => PERMS[p]);
+  // What a Look brings its own of (try-wizard issue 450): 'chats' when it lists and opens chats, 'apps' when it lists and
+  // opens apps. The shell leaves its own chat list / app switcher out of what the Look opens.
+  const ownOf = look => { const p = Array.isArray(look?.permissions) ? look.permissions : []; return ['chats', 'apps'].filter(k => p.includes(k + '.list') && p.includes(k + '.open')); };
 
   /* look.json `windows` (wizard-ux issue 3127): how the shell's own windows look and where they sit while the Look is
    * worn (a chat, the composer, an app, Settings opened from it). One table: windowsOf() keeps only these keys and
@@ -589,6 +596,8 @@
     // the Look, so the Look must sit outside that page.
     document.documentElement.append(root);
     document.documentElement.dataset.look = look.id;
+    const own = ownOf(look);
+    if (own.length) document.documentElement.dataset.lookOwn = own.join(' '); else delete document.documentElement.dataset.lookOwn;
     paintTheme(look);
     // The cog follows the shell's own one (a layout repaint, a resize, the phone turning).
     mine.cogTick = setInterval(() => { if (cur === mine && !mine.away && !document.hidden) placeCog(); }, 1500);
@@ -599,7 +608,7 @@
     if (!cur) return;
     clearTimeout(cur.timer); clearInterval(cur.cogTick); clearTimeout(cur.aside?.t); try { cur.offClosed?.(); } catch (_) {} cur.root.remove(); cur = null; watching = false; lastRows = '';
     if (liveOff) { try { liveOff(); } catch (_) {} liveOff = null; }
-    if (isDoc) { delete document.documentElement.dataset.look; delete document.documentElement.dataset.lookAway; delete document.documentElement.dataset.lookPlace; delete document.documentElement.dataset.lookGrow; document.documentElement.style?.removeProperty?.('--lk-min'); }
+    if (isDoc) { delete document.documentElement.dataset.look; delete document.documentElement.dataset.lookOwn; delete document.documentElement.dataset.lookAway; delete document.documentElement.dataset.lookPlace; delete document.documentElement.dataset.lookGrow; document.documentElement.style?.removeProperty?.('--lk-min'); }
     windowSize(false); // gone while a window was placed (Classic picked from Settings, the switch off): the real window again
     paintTheme(null);
     state.active = null; emit();
@@ -696,7 +705,7 @@
     });
   }
 
-  window.WosLooks = { API, SWITCH, CLASSIC, OPS, PERMS, WINDOWS, PLACES, words, manifest, optionsOf, chatRows, handle,
+  window.WosLooks = { API, SWITCH, CLASSIC, OPS, PERMS, WINDOWS, PLACES, words, ownOf, manifest, optionsOf, chatRows, handle,
     get on() { return on(); }, get chosen() { return { ...state.chosen }; },
     get chosenName() { return state.chosen.id === CLASSIC ? 'Classic' : state.looks?.find(l => l.id === state.chosen.id)?.name || ''; }, get active() { return state.active; }, get state() { return { chosen: { ...state.chosen }, active: state.active, skipped: state.skipped, notice: state.notice, looks: state.looks?.map(l => l.id) || null }; },
     list, choose, adopt, consent, settle, setOption, subscribe: fn => { subs.add(fn); return () => subs.delete(fn); } };

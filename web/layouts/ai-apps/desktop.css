@@ -796,6 +796,14 @@ html[data-shell="desktop"][data-layout="ai-apps"] .aad-stg .aad-stg-n { margin: 
  * and the composer */
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-focus] { --aad-side: 0px; --aad-rs: 0px; }
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-focus] :is(.aad-side, .aad-vt, .aad-grip) { visibility: hidden; opacity: 0; pointer-events: none; }
+/* A Look that brings its own chat list or app switcher (try-wizard issue 450, core/looks.js data-look-own): what it opened
+ * is alone, the sidebar (and its chat list) or the Apps column out of it, their room going to the chat or app
+ * (desktop-panes.js lookOwns); the narrower window's phone bar keeps only its orb, as on the phone (core/looks.css) */
+html[data-shell="desktop"][data-layout="ai-apps"][data-look-away][data-look-own~="chats"] { --aad-side: 0px; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-look-away][data-look-own~="chats"] :is(.aad-side, .aad-hback) { display: none !important; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-look-away][data-look-own~="apps"]:not([data-aad-phone-bar]) { --aad-rs: 0px; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-look-away][data-look-own~="apps"]:not([data-aad-phone-bar]) :is(.aad-vt, .aad-grip) { display: none !important; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-look-away][data-look-own~="apps"][data-aad-phone-bar] .aad-vt > .sec-side { visibility: hidden; pointer-events: none; }
 /* round 21: ⌥H Home hides both sides; one quiet ◫ where the sidebar was puts everything back (⌥H again) */
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-hback { display: none; }
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-focus] .aad-hback { display: grid; position: fixed; left: 12px; top: 12px; z-index: 5; opacity: .7; }
