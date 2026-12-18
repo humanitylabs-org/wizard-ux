@@ -19,6 +19,14 @@ html[data-look-place="side-left"] body { left: 16px; }
 html[data-look-place="side-right"] body { left: auto; right: 16px; }
 html[data-look-place="sheet"] body { --lk-w: min(1000px, 100vw); left: calc((100vw - var(--lk-w)) / 2); width: var(--lk-w); top: 24vh; height: 76vh;
   border-bottom-left-radius: 0 !important; border-bottom-right-radius: 0 !important; }
+/* One chat list and one app switcher (try-wizard issue 450): a Look that brings its own (data-look-own, looks.js ownOf)
+ * gets only the chat or app it opened, never Classic's list or switcher beside it. Classic desktop: the chats window's
+ * list beside an open chat (the thread takes its room; the Chats app itself, opened with no chat, keeps its list) and
+ * the top bar's open-app buttons. Phone (and every phone bar): the bar's app tiles; Home (the way back to the Look) and
+ * the orb stay. The AI apps desktop leaves out its sidebar and Apps column (layouts/ai-apps). */
+html[data-look-away][data-look-own~="chats"] .dchats:not([data-thread=""]) > :is(.pane-list, .pane-split) { display: none !important; }
+html[data-look-away][data-look-own~="apps"] #bar #wsList { display: none !important; }
+html[data-look-away][data-look-own~="apps"] #dock .sec-side .sec-tile:not([data-sec="home"]) { visibility: hidden; pointer-events: none; }
 html[data-look-grow] body { animation: wos-look-grow 300ms cubic-bezier(.2, .8, .2, 1) both; transform-origin: var(--look-from, 50% 50%); }
 @keyframes wos-look-grow { from { transform: scale(.12); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { html[data-look-grow] body { animation: none; } }

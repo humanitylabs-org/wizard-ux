@@ -226,6 +226,9 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     // A thread answered 404 in this open is gone: that verdict wins over cached turns and queued sends.
     else if (!isNew && c.goneFor === w.thread && c.goneNav === c.readNav && !threadAlive(w, w.thread)) msgs = threadErrHtml(c);
     else if (!turns && !isNew && !pend.length && COB) msgs = COB.rest();
+    // Offline, a thread with no saved copy says why in one line, not grey bars (issue 3139): never opened here, or a
+    // routed agent's thread (live.js never keeps those on the device).
+    else if (!turns && !isNew && !pend.length && c.noSavedFor === w.thread && c.noSavedNav === c.readNav && c.err !== 'Wizard sign-in needed') msgs = `<div class="ch-empty ch-nosaved" role="status">${LIVE.agentOf?.(w.thread) ? 'This agent’s chats aren’t saved on this device' : 'No saved copy on this device yet'}. It opens once Wizard can be reached.</div>`;
     else if (!turns && !isNew && !pend.length) msgs = c.err && (c.failN > 1 || c.err !== 'Couldn’t load this thread') ? threadErrHtml(c) : skelThread();
     else {
       const all = turns || [];
@@ -301,7 +304,7 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     // A saved copy painted after a failed read says so, so it never passes for a fresh one.
     // Only within the open whose read failed; the next good read clears it.
     if (!isNew && turns && c.savedFor === w.thread && c.savedNav === c.readNav)
-      msgs += `<div class="ch-renamed ch-saved" role="status"><span>Saved copy${c.savedAt ? ' from ' + esc(new Date(c.savedAt).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })) : ''} · can’t reach Wizard right now</span></div>`;
+      msgs += `<div class="ch-renamed ch-saved" role="status"><span>${c.savedPartial ? 'Newest part of a saved copy' : 'Saved copy'}${c.savedAt ? ' from ' + esc(new Date(c.savedAt).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })) : ''} · can’t reach Wizard right now</span></div>`;
     const acts = isNew ? [] : threadActions(s, turns);
     const box = el.querySelector('.ch-msgs');
     PW?.capture(box); // save the shared eye-line record before rows above it change

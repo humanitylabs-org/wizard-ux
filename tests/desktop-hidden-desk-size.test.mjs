@@ -11,7 +11,7 @@ import { runRecording, block } from './fixtures/source-slice.mjs';
 const js = withShellParts(readFileSync(process.env.QA_DESKTOP_JS || new URL('../web/desktop/desktop.js', import.meta.url), 'utf8'));
 const source = js.slice(js.indexOf('  function layout() {'), js.indexOf('  /* ---- heads-up chat'));
 const css = withShellParts(readFileSync(process.env.QA_DESKTOP_CSS || new URL('../web/desktop/desktop.css', import.meta.url), 'utf8'));
-function harness({ mono = [false, false], wins = [['a'], ['b']], home = false, barHeight = 34 } = {}) {
+function harness({ mono = [false, false], wins = [['a'], ['b']], home = false, barHeight = 34, html = {} } = {}) {
   const classes = () => {
     const values = new Set();
     return { toggle(k, on) { on ? values.add(k) : values.delete(k); }, contains: k => values.has(k) };
@@ -28,7 +28,7 @@ function harness({ mono = [false, false], wins = [['a'], ['b']], home = false, b
   const exit = {};
   const ctx = vm.createContext({
     ws: desks, cur: 0, homeOpen: home, MOD: 'Ctrl+', W: {},
-    document: { body, documentElement: {}, getElementById: () => exit },
+    document: { body, documentElement: { dataset: html }, getElementById: () => exit },
     getComputedStyle: () => ({ getPropertyValue: () => '1200' }),
     $: selector => selector === '#bar' ? { getBoundingClientRect: () => ({ height: barHeight }) } : null,
     wsEl: i => hosts[i], winEl: id => nodes[id],
@@ -94,6 +94,24 @@ test('multi-window monocle tracks the focused app and can leave fullscreen', () 
   assert.equal(h.nodes.b.classList.contains('full'), false);
   assert.equal(h.nodes.c.classList.contains('gone'), false);
   assert.equal(h.nodes.b.style.height, '850px');
+});
+// try-wizard issue 450: a Look that brings its own chat list or app switcher, aside for what it opened, gets that window
+// alone; the desk is not changed, and its windows tile again once the Look is back.
+test('a Look with its own lists aside: the focused window alone, the desk unchanged, tiled again once it is back', () => {
+  const html = { lookAway: 'true', lookOwn: 'chats apps' };
+  const h = harness({ wins: [['chats', 'store'], ['b']], html });
+  h.ctx.ws[0].focus = 'store'; h.run();
+  assert.equal(h.nodes.chats.classList.contains('gone'), true, 'the chats window waits behind');
+  assert.equal(h.nodes.store.classList.contains('gone'), false);
+  assert.equal(h.nodes.store.style.width, '1384px', 'the app has the desk');
+  assert.equal(h.nodes.store.classList.contains('full'), false, 'its own title bar stays (not full screen)');
+  assert.equal(h.body.classList.contains('desktop-fullscreen'), false);
+  assert.equal(h.ctx.ws[0].mono, false, 'the desk itself is not changed');
+  delete html.lookAway; h.run();
+  assert.equal(h.nodes.chats.classList.contains('gone'), false, 'the Look is back: the desk tiles as before');
+  assert.notEqual(h.nodes.store.style.width, '1384px');
+  html.lookAway = 'true'; html.lookOwn = ''; h.run();
+  assert.equal(h.nodes.chats.classList.contains('gone'), false, 'a Look without its own lists: Classic tiling');
 });
 test('Home hides every desktop host, including the mono desk', () => {
   // The real render(): each desk host is hidden at Home and when it is not the current desk.
