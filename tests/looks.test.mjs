@@ -506,4 +506,15 @@ test('a placed window: the Look stays on screen around it while aside, and closi
   await p.send('chats.open', { id: 's1' }, 'again');
   assert.equal(html.dataset.lookPlace, undefined);
   assert.equal(root.dataset.away, 'true');
+  closed(p, sh, 'back:');
+  // While placed the shell lays out for the placed window; the Look ending then (Classic picked from Settings opened
+  // out of it) gives the shell the real window back.
+  p.ctx.innerHeight = 844;
+  await p.send('chats.open', { id: 's1' }, 'third');
+  assert.equal(html.dataset.lookPlace, 'sheet');
+  assert.notEqual(p.ctx.innerWidth, 390, 'the placed window\'s size, not the screen\'s');
+  p.L.choose('classic'); await p.settle();
+  assert.equal(html.dataset.lookPlace, undefined);
+  assert.equal(p.ctx.innerWidth, 390, 'the real window again');
+  assert.equal(p.ctx.innerHeight, 844);
 });

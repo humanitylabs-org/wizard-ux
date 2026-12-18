@@ -518,9 +518,11 @@
     if (vw < 760 || vh < 520) return 'full';
     return (p.desktop === 'side-left' || p.desktop === 'side-right') && vw < 1000 ? 'center-card' : p.desktop;
   }
-  /* The shell's layouts size themselves by the window (innerWidth / innerHeight: the desktop's windows and panes, the
-   * phone bar below 1100 px). While it is drawn as a placed window, the window it lays out in is that window, so it
-   * reads the placed size and gets a resize; the real values come back (and another resize) once it is full again. */
+  /* The shell's layouts size themselves by the window (innerWidth / innerHeight: the desktop's window manager and the AI
+   * apps panes and sizes, layouts/ai-apps desktop-sizes.js and desktop.js, the phone bar below 1100 px ONE.from, menus
+   * kept on screen). While it is drawn as a placed window, the window it lays out in is that window, so it reads the
+   * placed size and gets a resize; the real values come back (and another resize) once it is full again, or the Look is
+   * gone. Only while placed; CSS (vw, media queries) keeps the real window, and the card clips what reaches past it. */
   let sized = null, resizing = false;
   function windowSize(on) {
     if (!isDoc || (!on && !sized)) return;
@@ -588,7 +590,8 @@
     if (!cur) return;
     clearTimeout(cur.timer); clearInterval(cur.cogTick); clearTimeout(cur.aside?.t); try { cur.offClosed?.(); } catch (_) {} cur.root.remove(); cur = null; watching = false; lastRows = '';
     if (liveOff) { try { liveOff(); } catch (_) {} liveOff = null; }
-    if (isDoc) { delete document.documentElement.dataset.look; delete document.documentElement.dataset.lookAway; delete document.documentElement.dataset.lookPlace; }
+    if (isDoc) { delete document.documentElement.dataset.look; delete document.documentElement.dataset.lookAway; delete document.documentElement.dataset.lookPlace; delete document.documentElement.dataset.lookGrow; }
+    windowSize(false); // gone while a window was placed (Classic picked from Settings, the switch off): the real window again
     paintTheme(null);
     state.active = null; emit();
   }
