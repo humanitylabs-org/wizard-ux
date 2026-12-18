@@ -589,7 +589,7 @@ export default function desktop(api) {
   const noteTitle = () => notificationSurface()?.notificationTitle || 'Notification';
   let dropped = null;   // the panel just hidden for Home / Focus while the route still names its app
   /* The app beside a chat after a reload, the split and a channel feed in the chat column; layouts/ai-apps/desktop-split.js. */
-  const { paintSplit, bindLate: splitLate } = splitPart({ aadVars, anim, api, applySizes, appName, appTile, chatsEl, cTop, cX, desks, doneLoading, FEED, feedBox, flip, focusFrame, homeComposer, host, markUsed, one, orbBox, paintModes, paintTools, paneModel, paneWins, pIcon, placementOf, pName, pTop, pX, retileSoon, root, sName, sTop, syncSide, top, waitLoaded, watchPaneWins, wsps });
+  const { lookCheck, paintSplit, bindLate: splitLate } = splitPart({ aadVars, anim, api, applySizes, appName, appTile, chatsEl, cTop, cX, desks, doneLoading, FEED, feedBox, flip, focusFrame, homeComposer, host, markUsed, one, orbBox, paintModes, paintTools, paneModel, paneWins, pIcon, placementOf, pName, pTop, pX, retileSoon, root, sName, sTop, syncSide, top, waitLoaded, watchPaneWins, wsps });
   // The post last opened from the feed (its row or its Reply), and the channel it was opened in.
   let fromFeed = null;
   /* A post opened from a channel feed and the way back to it; layouts/ai-apps/desktop-feed.js. */
@@ -748,7 +748,7 @@ export default function desktop(api) {
   let twoWas = twoSides(root);
   const twoCheck = () => { if (twoSides(root) === twoWas) return; twoWas = twoSides(root); paintVt(true); paintTop(); paintSwap(); applySizes(); retileSoon(); };
   api.listen(globalThis, 'wos:experience', twoCheck);
-  const swapMo = globalThis.MutationObserver ? new MutationObserver(() => { barCheck(); swapCheck(); twoCheck(); pillCheck(); fitOrbGlyph(); }) : null; swapMo?.observe(root, { attributes: true, attributeFilter: ['data-tweaks'] });
+  const swapMo = globalThis.MutationObserver ? new MutationObserver(() => { barCheck(); swapCheck(); twoCheck(); pillCheck(); fitOrbGlyph(); lookCheck(); }) : null; swapMo?.observe(root, { attributes: true, attributeFilter: ['data-tweaks', 'data-look'] });
   api.listen(globalThis, 'resize', paintSwap);
   paintSwap();
   globalThis.dispatchEvent?.(new Event('resize'));

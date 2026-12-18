@@ -17,13 +17,13 @@ const W = 1440, H = 900, SIDE = 288, TABS = 200, APP = 560, STRIP = 56;
 
 // mode: 'wide' (one app at a time, the sidebar open), 'one' (one app at a time), 'chats-left' / 'chats-right' (AI chats as a
 // side of a split), 'bar' (the narrower window's app bar); app2: a second app in the saved model
-function lay({ mode = 'one', app2 = null, sideMode = mode === 'one' ? 'none' : 'open', wide = mode === 'one' } = {}) {
+function lay({ mode = 'one', app2 = null, sideMode = mode === 'one' ? 'none' : 'open', wide = mode === 'one', look = '' } = {}) {
   const store = new Map(), c = vm.createContext({ localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) } });
   vm.runInContext(read('web/core/pane-layout.js'), c);
   const panes = c.WizCore.panes; if (app2) panes.set({ slots: ['chats', 'app', 'app2'], app2 });
   const vars = new Map(), attrs = new Set(['data-aad-split', ...(wide ? ['data-aad-wide'] : [])]);
   const chats = mode.startsWith('chats-') ? mode.slice(6) : null;
-  const root = { dataset: { shell: 'desktop', layout: 'ai-apps', aadSide: sideMode, aadTabs: mode === 'bar' ? 'bar' : 'open', aadSplit: 'on', tweaks: '', ...(chats ? { appRailChats: chats } : {}) },
+  const root = { dataset: { shell: 'desktop', layout: 'ai-apps', aadSide: sideMode, aadTabs: mode === 'bar' ? 'bar' : 'open', aadSplit: 'on', tweaks: '', ...(chats ? { appRailChats: chats } : {}), ...(look ? { look } : {}) },
     hasAttribute: a => attrs.has(a), style: { setProperty: (k, v) => vars.set(k, v), getPropertyValue: k => vars.get(k) || '' } };
   globalThis.innerHeight = H;
   // (desktop.js: oneBar = the narrower window; railOne = a wide window, no AI chats side)
@@ -52,6 +52,14 @@ test('split view: a second app beside the first, the two sharing the main area',
   assert.equal(on.app.x + on.app.w, on.app2.x, 'the second app right after it');
   assert.equal(on.app2.x + on.app2.w, W, 'to the right edge');
   assert.ok(Math.abs(on.app.w - on.app2.w) <= 1, 'half each');
+});
+
+test('a Look worn (try-wizard issue 449): Classic\'s second app stays out of the window the Look opens, and is kept', () => {
+  const on = lay({ app2: 'music', look: 'office' });
+  assert.deepEqual(on.part.paneModel().slots, ['chats', 'app'], 'one app at a time while the Look is worn');
+  assert.equal(on.part.paneModel().app2, null);
+  delete on.root.dataset.look;
+  assert.deepEqual(on.part.paneModel().slots, ['chats', 'app', 'app2'], 'Classic back: the second app beside the first again');
 });
 
 test('AI chats locked on the left (Robert\'s case): the chats-plus-app layout of before, the strip on the left', () => {
