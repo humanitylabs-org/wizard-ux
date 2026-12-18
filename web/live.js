@@ -854,7 +854,7 @@
           // Retry device-local reads after reconnect/reload; failed writes must not strand a private receipt.
           // Once per record version (wizard-ux issue 1428), never on every list read.
           resendSeen(this, merged, remote);
-          this.ok = true; this.error = ''; this.at = Date.now(); this.cached = false; this.fails = 0; this.failSince = 0;
+          this.ok = true; this.error = ''; this.at = Date.now(); this.cached = false; this.fails = 0; this.failSince = 0; this.noteReach?.(true);
           setTimeout(preload, 0); // main-list truth, before unrelated runtimes
           };
           // Only a cold list paints early; a later full walk replaces a list that is already on screen in one go.
@@ -881,7 +881,7 @@
           emitIfChanged();
           await agents;
         } catch (e) {
-          this.error = e.status === 403 ? 'access' : 'offline'; this.errorAt = Date.now();
+          this.error = e.status === 403 ? 'access' : 'offline'; this.errorAt = Date.now(); if (this.error === 'offline') this.noteReach?.(false);
           // One missed read is not "Not up to date" (wizard-os issue 1337): read again soon, quietly (calmStatus).
           this.fails = (this.fails || 0) + 1; this.failSince ||= this.errorAt;
           const wait = this.error === 'offline' && RETRY_MS[this.fails - 1];
@@ -1650,8 +1650,16 @@
   async function tcPut(id, rows, rev) {
     if (!keepable(id) || !Array.isArray(rows)) return;
     let n = 0; try { n = JSON.stringify(rows).length; } catch (e) { return; }
-    if (n > TC_BYTES) return;
-    const v = { id, rows, rev, at: Date.now() }; TC.set(id, v);
+    // Too big to keep whole: keep its newest rows that fit, marked partial, so the thread still has an offline copy
+    // (wizard-ux issue 3139). A partial copy is only ever the offline saved copy, never painted as the current one.
+    let partial = false;
+    if (n > TC_BYTES) {
+      let keep = rows.length, size = 2;
+      try { while (keep > 0 && (size += JSON.stringify(rows[keep - 1]).length + 1) <= TC_BYTES) keep--; } catch (e) { return; }
+      if (keep >= rows.length) return;
+      rows = rows.slice(keep); partial = true;
+    }
+    const v = { id, rows, rev, at: Date.now(), ...(partial ? { partial } : {}) }; TC.set(id, v);
     const evict = [...TC.values()].sort((a, b) => b.at - a.at).slice(TC_MAX).map(x => x.id);
     for (const k of evict) TC.delete(k);
     const db = await tcOpen(); if (!db) return;
@@ -1662,7 +1670,7 @@
   // so A -> B -> A always starts a new, independent read generation.
   const startRead = (id, claimed) => {
     const rev = revOf(L.session(id));
-    const p = fetchMessages.call(L, id).then(rows => { tcPut(id, rows, rev); return rows; });
+    const p = fetchMessages.call(L, id).then(rows => { L.stalledAt = 0; tcPut(id, rows, rev); return rows; });
     const e = { p, claimed }; INFLIGHT.set(id, e); const done = () => { if (INFLIGHT.get(id) === e) INFLIGHT.delete(id); }; p.then(done, done);
     return p;
   };
@@ -1684,7 +1692,7 @@
   // showed the previous reply for 1-2 s before the fresh read replaced it (James, 24 Oct 2026); a skeleton is
   // honest, an outdated reply is not.
   L.cachedMessages = id => {
-    const c = keepable(id) && TC.get(id), s = L.session(id); if (!c || !s || !L.listTrusted()) return null;
+    const c = keepable(id) && TC.get(id), s = L.session(id); if (!c || c.partial || !s || !L.listTrusted()) return null;
     return String(c.rev || '').split('|').slice(0, 3).join('|') === ckOf(s) ? c.rows : null;
   };
   // Right after the phone comes back to the front the list can't vouch yet, and its read waits on everything else the
@@ -1697,7 +1705,7 @@
     if (VERIFY.has(id)) return VERIFY.get(id);
     const p = (async () => {
       await tcReady;
-      const c = TC.get(id); if (!c || !Array.isArray(c.rows) || !c.rows.length) return null;
+      const c = TC.get(id); if (!c || c.partial || !Array.isArray(c.rows) || !c.rows.length) return null;
       const want = String(c.rev || '').split('|').slice(0, 3).join('|');
       const raw = await (await req(`/wizard/hermes/api/sessions/${encodeURIComponent(id)}?view=detail`)).json();
       const s = normalize(raw?.session || raw);
@@ -1712,7 +1720,29 @@
   };
   // No answer from Wizard at all (offline, plane wifi): the last copy this device kept, whatever its age. chats.js
   // shows it only after a read has failed, labelled as a saved copy, and the next good read replaces it.
-  L.savedMessages = id => { const c = keepable(id) && TC.get(id); return c && Array.isArray(c.rows) ? { rows: c.rows, at: c.at || 0 } : null; };
+  // Settles once this device's saved copies are read back from IndexedDB (right after a relaunch they aren't yet).
+  L.savedLoaded = tcReady;
+  // Wizard was out of reach when this device last tried (wizard-ux issue 3139): kept across a relaunch, so an app
+  // reopened in airplane mode paints saved copies at once instead of waiting out a hung read behind grey bars.
+  // Cleared by the next good list read on any page; forgotten after DOWN_KEEP_MS.
+  const DOWN_KEY = 'wos.wizard-unreachable.v1', DOWN_KEEP_MS = 3600e3;
+  L.noteReach = ok => { try { if (ok) localStorage.removeItem(DOWN_KEY); else if (!localStorage.getItem(DOWN_KEY)) localStorage.setItem(DOWN_KEY, String(Date.now())); } catch (e) {} };
+  // Is Wizard answering at all? Asked only when a thread read is already slow: one tiny read (/wizard/health, any HTTP
+  // answer counts) shared by every caller. No answer within `ms` means reads hang (a VPN still up, no network): Wizard
+  // counts as out of reach until a list or thread read answers (stalledAt).
+  let probing = null;
+  L.answers = (ms = 600) => probing || (probing = (async () => {
+    const ac = typeof AbortController === 'function' ? new AbortController() : null, t = setTimeout(() => ac?.abort(), ms);
+    try { await fetch('/wizard/health', { cache: 'no-store', credentials: 'same-origin', signal: ac?.signal }); return true; }
+    catch (e) { L.stalledAt = Date.now(); L.noteReach(false); return false; }
+    finally { clearTimeout(t); probing = null; }
+  })());
+  L.downKnown = () => {
+    if (L.error === 'offline' || (L.stalledAt && L.stalledAt > (L.at || 0))) return true;
+    if (L.at && !L.cached) return false; // a live list read answered on this page since
+    try { const at = Number(localStorage.getItem(DOWN_KEY)) || 0; return at > 0 && Date.now() - at < DOWN_KEEP_MS; } catch (e) { return false; }
+  };
+  L.savedMessages = id => { const c = keepable(id) && TC.get(id); return c && Array.isArray(c.rows) ? { rows: c.rows, at: c.at || 0, partial: !!c.partial } : null; };
   // A thread the server answered 404 for is gone: drop its memory and IndexedDB copy so a reopen can't repaint it.
   L.forgetMessages = async id => {
     if (!id) return; TC.delete(id); HISTORY_PAGES.delete(id);
