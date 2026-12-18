@@ -46,7 +46,8 @@
    * composer (in memory only). With the switch off nothing is marked or held, so delivery is as before. */
   const OFFLINE_REPLIES = 'wizard/offline-replies', editing = new Set();
   const offlineReplies = () => { try { return String(document.documentElement.dataset.tweaks || '').split(' ').includes(OFFLINE_REPLIES); } catch (_) { return false; } };
-  const deviceOffline = () => { try { return navigator.onLine === false; } catch (_) { return false; } };
+  // The phone's own network (core/poll-clock.js: the Android app's signal wins over navigator.onLine, issue 3140).
+  const deviceOffline = () => { try { return window.WosPoll?.offline ? window.WosPoll.offline() : navigator.onLine === false; } catch (_) { return false; } };
   const conversationWork = new Map(), transcriptWork = new Map(), removeErrors = new Map();
   // One authority check for explicit retry and automatic delivery. Terminal/ambiguous
   // custody is not a queue. Empty speech requires a per-recording choice, never bulk.
@@ -963,10 +964,12 @@
   }
   let draining = null, poked = false, waiter = null;
   function poke() { poked = true; const w = waiter; waiter = null; w?.(); }
+  // A retry waits while the phone has no network (issue 3140): no attempt is spent on it, and 'online' wakes it at once.
+  const heldOffline = it => it.state === 'waiting' && deviceOffline();
   async function startDue() {
     for (;;) {
       if (osUpdating()) return;
-      const due = [...items.values()].filter(it => eligible(it, ['queued', 'waiting']) && (it.nextAt || 0) <= now() && !busy(it) && free(it)).sort((a, b) => a.createdAt - b.createdAt)[0];
+      const due = [...items.values()].filter(it => eligible(it, ['queued', 'waiting']) && !heldOffline(it) && (it.nextAt || 0) <= now() && !busy(it) && free(it)).sort((a, b) => a.createdAt - b.createdAt)[0];
       if (!due) return;
       launch(due);
     }
@@ -995,7 +998,7 @@
     if (ms == null) {
       // An item another page is sending waits for that page (busyElsewhere), never a tight loop here. A message waiting
       // on its thread or the recording limit is started when that frees up (launch's poke).
-      const next = [...items.values()].filter(it => eligible(it, ['waiting', 'queued']) && free(it))
+      const next = [...items.values()].filter(it => eligible(it, ['waiting', 'queued']) && !heldOffline(it) && free(it))
         .map(it => Math.max(it.state === 'queued' ? now() : it.nextAt || 0, busyElsewhere.get(it.id) || 0));
       if (!recovered || [...items.values()].some(it => it.storageError || !it.durable)) next.push(now() + 5000);
       if (!next.length) return;

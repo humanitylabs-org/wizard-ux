@@ -304,10 +304,9 @@
     // Verify against Wizard itself, even if the browser never emits 'online'.
     verifyWizard(); L?.refresh();
   });
-  // Back online: ask at once (no backoff), send what waited and read the open thread again.
+  // Back online: ask at once (no backoff) and read the chats again; the outbox wakes its waiting sends itself.
   addEventListener('online', () => {
     setNet('reconnecting'); const L = LIVE();
-    try { window.WosOutbox?.retryAll?.(); } catch (_) {}
     if (L) L.refresh(); else setNet('online');
     verifyWizard(true);
   });
