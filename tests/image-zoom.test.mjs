@@ -89,6 +89,28 @@ test('the zoom buttons show for any picture, and say how far in you are', () => 
   V.items = [{ kind: 'video' }]; ctx.zoomBar(); assert.equal(z.hidden, true, 'a video gets no zoom buttons');
 });
 
+test('desktop (ux#3143): a picture\'s zoom group sits in the middle of the bottom bar and says Fit; PDFs and the phone keep it on top', () => {
+  const btn = () => ({ textContent: '', disabled: false });
+  const b = { zfit: btn(), zout: btn(), zin: btn() };
+  const end = { name: 'end' }, moves = [];
+  const bar = { insertBefore: (n, ref) => { moves.push(['bar', ref]); n.parentNode = bar; } };
+  const top = { appendChild: n => { moves.push(['top']); n.parentNode = top; } };
+  bar.querySelector = q => q === '.mv-bar-end' ? end : null;
+  const z = { hidden: true, parentNode: top, querySelector: q => b[/data-mv="(\w+)"/.exec(q)[1]] };
+  const cls = new Set(), els = { '.mv-zoom': z, '.mv-bar': bar, '.mv-top': top };
+  const V = { s: 1, i: 0, items: [{ kind: 'image' }], el: { querySelector: q => els[q] || null, classList: { toggle: (c, on) => on ? cls.add(c) : cls.delete(c) } } };
+  const html = { dataset: { shell: 'desktop' } };
+  const ctx = { V, Math, maxZoom: () => 8, globalThis: { document: { documentElement: html } } };
+  vm.runInNewContext(bounded('  function zoomBar() {', '  function go(d)') + ';this.zoomBar=zoomBar;', ctx);
+  ctx.zoomBar();
+  assert.equal(z.parentNode, bar, 'in the bottom bar'); assert.deepEqual(moves.at(-1), ['bar', end], 'between ‹ and Share / Save / ›');
+  assert.ok(cls.has('zoom-low')); assert.equal(b.zfit.textContent, 'Fit', 'Fit at the fitted size');
+  V.s = 2.5; ctx.zoomBar(); assert.equal(b.zfit.textContent, '250%', 'the percentage once enlarged'); assert.equal(moves.length, 1, 'never moved twice');
+  V.s = 1; V.pages = true; ctx.zoomBar(); assert.equal(z.parentNode, top, 'a PDF keeps it at the top'); assert.equal(b.zfit.textContent, '100%'); assert.ok(!cls.has('zoom-low'));
+  V.pages = null; html.dataset.shell = 'phone'; ctx.zoomBar(); assert.equal(z.parentNode, top, 'the phone keeps it at the top'); assert.equal(b.zfit.textContent, '100%');
+  html.dataset.shell = 'desktop'; V.items = [{ kind: 'video' }]; ctx.zoomBar(); assert.equal(z.parentNode, top); assert.equal(z.hidden, true, 'a video gets none');
+});
+
 test('agent parity: a picture from a main, host-profile, container or restricted thread zooms the same way', () => {
   // The viewer reads no agent, thread or route; each kind's media opens it with its own URL (agent-service parity cell
   // viewer-image-zoom; viewer-desktop-fit-keys opens it from each kind's rendered MEDIA).
