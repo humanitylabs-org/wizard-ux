@@ -138,6 +138,8 @@ test('switch on: a box that keeps answering with an error ends Couldn’t send a
     f.net.mode = 'error'; f.api.pump();
     await until(() => f.api.get(row.id)?.attempts >= 6 && f.api.get(row.id)?.state !== 'sending');
     assert.equal(f.api.get(row.id).state, on ? 'failed' : 'waiting');
+    // Wizard answered (503): the run was not taken, so the Couldn't send row may offer Delete and Edit again.
+    assert.ok(!f.api.get(row.id).postLeft);
   }
 });
 

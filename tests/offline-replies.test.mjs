@@ -86,6 +86,10 @@ test('switch on: a reply that waited offline and kept failing says Couldn’t se
   assert.match(html, /Couldn’t send · Wizard was unavailable \(502\)/);
   assert.match(html, /data-obretry="wos-1"/);
   assert.match(html, /data-obqdelete="wos-1"/);
+  // If its request may still be with Wizard, Dismiss (keeps the original) instead of Delete.
+  const left = paint(true, text('failed', { error: 'x', offlineQueued: true, postLeft: true }));
+  assert.match(left, /data-obdismissfailed/);
+  assert.doesNotMatch(left, /data-obqdelete|data-obqedit/);
   // Any other failed send keeps main's row (Not sent, Edit, Dismiss).
   const other = paint(true, text('failed', { error: 'x' }));
   assert.match(other, /Not sent · x/);

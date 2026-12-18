@@ -816,8 +816,8 @@
   function offlineTurn(it) {
     if (!it.offlineQueued || !offlineReplies()) return false;
     for (const id of running.keys()) if (id !== it.id && items.get(id)?.offlineQueued) return true;
-    // (a voice note waiting for the box's voice, issue 2592, never holds the others)
-    for (const x of items.values()) if (x !== it && x.offlineQueued && x.waitingFor !== 'voice' && x.createdAt < it.createdAt && eligible(x, ['queued', 'waiting'])) return true;
+    // (a voice note waiting for the box's voice, issue 2592, or a steer waiting for its reply never holds the others)
+    for (const x of items.values()) if (x !== it && x.offlineQueued && x.waitingFor !== 'voice' && !x.steerWaitSince && x.createdAt < it.createdAt && eligible(x, ['queued', 'waiting'])) return true;
     return false;
   }
   const free = it => !running.has(it.id) && !laneBusy(it) && !audioCapped(it) && !offlineTurn(it);
@@ -848,6 +848,9 @@
       // A Stop tapped while this attempt failed: never retried. A failed run POST can still have been admitted;
       // the item is held (not deleted) and the thread follows Wizard's own list.
       if (it.cancelRequested) { await finishCancel(it); return; } // one explicit Retry authorizes one attempt
+      // Offline replies (issue 3133): Wizard answered this attempt with an error, so its run was not taken: Edit and
+      // Delete are safe again.
+      if (it.postLeft && e.status >= 400 && offlineReplies()) delete it.postLeft;
       it.attempts = (it.attempts || 0) + 1; it.error = reason(e); it.errorStatus = e.status || 0; it.lastAttemptAt = now();
       const voiceWait = !!e.stt && !transcriptionTimedOut(it, e) && (e.voiceDown || await voiceDown());
       if (voiceWait) it.waitingFor = 'voice'; else delete it.waitingFor;
