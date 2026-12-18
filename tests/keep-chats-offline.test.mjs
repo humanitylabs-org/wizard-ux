@@ -114,6 +114,20 @@ test('the cap drops the oldest chats first, pictures counted', async () => {
   assert.equal(b.reads.length, n, 'chats past the cap are not read again');
 });
 
+test('chats read before the setting was on (the preload) count toward the cap too', async () => {
+  // the tester's case: 13 MB pictures, the 16 newest already read by the preload with the setting off; 15 fit in 200 MB
+  const b = boot({ tweaks: 'wizard/keep-chats-offline', keep: { on: true, scope: 'all' }, image: 13e6 });
+  for (let i = 0; i < 16; i++) {
+    const rows = [{ role: 'assistant', content: 'Answer ' + i + `<helm_attachments>${JSON.stringify({ items: [{ id: i.toString(16).padStart(32, '0'), name: 'p.png', mime: 'image/png', bytes: 13e6 }] })}</helm_attachments>` }];
+    b.TC.set('c' + i, { id: 'c' + i, rows, rev: b.ctx.revOf(b.L.session('c' + i)), at: Date.now() - i });
+  }
+  await b.L.keepChats.run();
+  const kept = [...b.TC.keys()].map(k => +k.slice(1)).sort((x, y) => x - y);
+  assert.deepEqual(kept, Array.from({ length: 15 }, (_, i) => i), 'the 15 newest stay');
+  assert.ok(b.L.keepChats.status().bytes <= 200e6, `under the cap (${b.L.keepChats.status().bytes})`);
+  assert.equal(b.reads.length, 0, 'nothing past the cap is read');
+});
+
 const settle = () => new Promise(r => setTimeout(r, 30));
 test('turning the setting off goes back to the 40 newest reads and drops the kept pictures', async () => {
   const b = boot({ tweaks: 'wizard/keep-chats-offline', keep: { on: true, scope: 'all' }, image: 1000 });

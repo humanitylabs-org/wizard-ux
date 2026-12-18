@@ -1922,6 +1922,8 @@
       }
       K = keepPrefs();
       if (K && keepNetOk(K)) {
+        // Chats read before the setting was on (the preload's 16 newest, today's 40) count toward the cap too: trim once.
+        await tcDrop(keepEvict(K));
         const lost = await keepSync(K).catch(() => 1), shell = await keepShell();
         const vals = [...TC.values()], bytes = vals.reduce((n, v) => n + sizeOf(v, K), 0);
         const now = keepRead(); // the owner may have changed a choice meanwhile: keep theirs
@@ -1954,13 +1956,14 @@
     run: keepRun,
   };
   // Setting (or switch) off: back to the 40 newest reads, and no pictures kept.
+  // Drops these chats from the thread cache, in memory and on disk.
+  function tcDrop(ids) {
+    for (const k of ids) TC.delete(k);
+    if (ids.length) return tcOpen().then(db => { if (db) { const st = db.transaction('t', 'readwrite').objectStore('t'); for (const k of ids) st.delete(k); } }).catch(() => {});
+  }
   function keepClear() {
     if (typeof caches !== 'undefined') void caches.delete(KEEP_MEDIA).catch(() => {});
-    void tcReady.then(() => {
-      const evict = [...TC.values()].sort((a, b) => b.at - a.at).slice(TC_MAX).map(x => x.id);
-      for (const k of evict) TC.delete(k);
-      if (evict.length) return tcOpen().then(db => { if (db) { const st = db.transaction('t', 'readwrite').objectStore('t'); for (const k of evict) st.delete(k); } });
-    }).catch(() => {});
+    void tcReady.then(() => tcDrop([...TC.values()].sort((a, b) => b.at - a.at).slice(TC_MAX).map(x => x.id))).catch(() => {});
   }
   // Tweaks load after this file. Switch and setting on (also offline): kept copies stand in for media that can't load,
   // a desktop page gets the shell worker, and the keeper starts. Either turned off here: what was kept goes (the owner's

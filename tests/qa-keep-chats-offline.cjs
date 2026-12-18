@@ -24,11 +24,14 @@ fs.mkdirSync(out, { recursive: true });
 const nap = ms => new Promise(r => setTimeout(r, ms));
 const now = Math.floor(Date.now() / 1000);
 const IMG = 'a'.repeat(31) + '1';
+// QA_PIC_MB=13: every chat carries a picture that size (the cap round: the oldest go, the panel stays under 200 MB).
+const PIC_MB = Number(process.env.QA_PIC_MB || 0), picOf = i => i.toString(16).padStart(32, 'b');
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 const sessions = Array.from({ length: N }, (_, i) => ({ id: 'qa-k' + i, title: `Kept chat ${i}`, source: 'webui', started_at: now - i * 3600 - 60, last_active: now - i * 3600, message_count: 2, preview: `Answer for chat ${i}` }));
 const rowsOf = i => [
   { id: 1, role: 'user', content: `Question ${i}`, timestamp: now - i * 3600 - 60 },
-  { id: 2, role: 'assistant', content: `Answer for chat ${i}` + (i === 0 ? `\n<helm_attachments>${JSON.stringify({ inline: true, items: [{ id: IMG, name: 'pic.png', mime: 'image/png', bytes: PNG.length }] })}</helm_attachments>` : ''), timestamp: now - i * 3600 },
+  { id: 2, role: 'assistant', content: `Answer for chat ${i}` + (i === 0 && !PIC_MB ? `\n<helm_attachments>${JSON.stringify({ inline: true, items: [{ id: IMG, name: 'pic.png', mime: 'image/png', bytes: PNG.length }] })}</helm_attachments>` : '')
+    + (PIC_MB ? `\n<helm_attachments>${JSON.stringify({ inline: true, items: [{ id: picOf(i), name: 'pic.png', mime: 'image/png', bytes: PIC_MB * 1e6 }] })}</helm_attachments>` : ''), timestamp: now - i * 3600 },
 ];
 const report = { web, cases: [] };
 
@@ -60,7 +63,7 @@ async function boot(browser, { w, h, shell, skin, mode, keep }) {
       if (abs.startsWith(path.resolve(web) + path.sep) && fs.existsSync(abs) && fs.statSync(abs).isFile()) return r.fulfill({ path: abs });
       return r.fulfill({ status: 404, body: 'No synthetic static asset' });
     }
-    if (p === '/wizard/attachments/' + IMG) return r.fulfill({ contentType: 'image/png', body: PNG });
+    if (p === '/wizard/attachments/' + IMG || (PIC_MB && /^\/wizard\/attachments\/b*[0-9a-f]+$/.test(p))) return r.fulfill({ contentType: 'image/png', body: PNG });
     if (p === '/wizard/v1/sent') return r.fulfill({ json: { rows: [], next: null, check: null } });
     if (p === '/wizard/v1/agent-inbox') return r.fulfill({ json: { records: [], check: null } });
     if (p === '/wizard/thread-seen') return r.fulfill({ json: { state: { initializedAt: 1, threads: {} } } });
@@ -153,6 +156,16 @@ async function run() {
         await page.screenshot({ path: path.join(out, `${tag}-${label}.png`) });
         return page.evaluate(n => Array.from({ length: n }, (_, i) => !!window.WizLive.savedMessages('qa-k' + i)).filter(Boolean).length, N);
       };
+      if (PIC_MB && mode !== 'off') {
+        // the cap round: the preload has read the newest chats with the setting off; then All
+        await pick('[data-keep-chats-on]', 'savedRecent'); c.keptCap = await pick('[data-keep-chats-scope="all"]', 'savedAll');
+        c.keptIds = await page.evaluate(n => Array.from({ length: n }, (_, i) => i).filter(i => !!window.WizLive.savedMessages('qa-k' + i)), N);
+        c.capMB = Number((/About (\d+) MB/.exec(c.savedAll) || [])[1] || 0);
+        report.cases.push(c); console.log(JSON.stringify(c)); await b.context.close();
+        assert.deepEqual(c.keptIds, Array.from({ length: Math.floor(200 / PIC_MB) }, (_, i) => i), tag + ': the newest that fit under 200 MB stay');
+        assert.ok(c.capMB > 0 && c.capMB <= 200, tag + ': the panel says under the cap: ' + c.savedAll);
+        continue;
+      }
       if (mode !== 'off') {
         // switch on, setting off: same as today (the 12 Ready chats the preload reads, nothing more)
         c.settingOffReads = new Set(state.reqs.filter(r => r.includes('/messages'))).size;
@@ -197,6 +210,7 @@ async function run() {
   for (const c of report.cases) {
     if (c.tag.startsWith('off-')) assert.equal(c.panel, false, c.tag + ': switch off, no new UI');
     if (c.tag.startsWith('off-')) continue;
+    if (c.keptCap !== undefined) continue; // the cap round, checked above
     assert.ok(c.settingOffReads <= 16, c.tag + ': switch on, setting off reads like today');
     assert.match(c.panel.text, /Keep chats on this device/, c.tag);
     assert.ok(c.panel.bg, c.tag + ': panel is opaque');
