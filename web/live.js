@@ -457,6 +457,14 @@
     if (p && (confirmed(s, p) || pendOver(p.sentAt, p.held))) { RELEASED.add(p.key); PEND.delete(s.id); unPend(s); return; }
     if (!p) { if (s.pend !== undefined) unPend(s); return; }
     if (!s.orig) s.orig = { status: s.status, runId: s.runId, assignedAt: s.assignedAt, requestAt: s.requestAt };
+    // Saved while the phone has no network (issue 3140): nothing is on its way, so the thread keeps Wizard's own status
+    // (no Working spinner, Stop or Steer) and its row says the message sends once the device is back online.
+    if (p.state === 'offline') {
+      for (const k of ['status', 'runId', 'assignedAt', 'requestAt']) { if (s.orig[k] === undefined) delete s[k]; else s[k] = s.orig[k]; }
+      if (s.synthetic && WORKING.has(s.status)) s.status = ''; // a new chat this device made: nothing runs in it yet
+      s.pend = 'offline'; s.pendText = p.text; delete s.restartPending; delete s.pendVoice;
+      return;
+    }
     const at = new Date(p.at).toISOString();
     // Already working (a message into a live run) keeps Wizard's status; anything else is held in Working.
     if ((!WORKING.has(s.orig.status) || s.queueReason === 'provider_access') && !['waiting_for_approval', 'unknown'].includes(s.orig.status)) {
@@ -482,9 +490,12 @@
     delete s.orig; delete s.pend; delete s.pendText; delete s.restartPending; delete s.pendVoice;
   }
   // Re-read the outbox: which threads are held, and in what state. Returns true when anything changed.
+  let offlineSig = '';
   function syncPending(OB) {
     stopMarks?.(OB); // takes stopped before they reached the outbox (L.cancelSend) are withdrawn on arrival
     const before = [...PEND].map(([k, p]) => k + p.key + p.state + (p.voice ? 'v' : '')).join();
+    // The phone has no network (wizard-ux issue 3140): a send still on its way is saved here, not Working (applyPend).
+    const offlineNow = !!globalThis.WosPoll?.offline?.();
     const latest = new Map();
     for (const it of OB._items.values()) {
       if ((it.kind !== 'reply' && it.kind !== 'new') || !it.sessionId || it.compact || it.withdrawn) continue;
@@ -510,7 +521,7 @@
       if (RELEASED.has(it.id) || (it.state === 'sent' && !known && pendOver(it.sentAt || 1, it.restartPending === true))) { if (known?.key === it.id) PEND.delete(sid); continue; } // already settled
       const text = String(it.text || it.typed || '').replace(/\s+/g, ' ').trim() || (it.audio || it.audioFile ? '🎙 Voice note' : (it.files || []).length ? '📎 Attachment' : '');
       if (it.agent && otherAgent(it.agent)) AGENT_OF.set(sid, it.agent);
-      PEND.set(sid, { acknowledged: known?.key === it.id && known.acknowledged, key: it.id, kind: it.kind, text, at: it.createdAt, state: it.state === 'sent' ? 'sent' : it.state === 'waiting' ? 'waiting' : 'sending', sentAt: it.sentAt || 0, runId: it.runId || '', agent: it.agent && otherAgent(it.agent) ? it.agent : '', held: it.state === 'sent' && it.restartPending === true, voice: it.state === 'waiting' && it.waitingFor === 'voice' });
+      PEND.set(sid, { acknowledged: known?.key === it.id && known.acknowledged, key: it.id, kind: it.kind, text, at: it.createdAt, state: it.state === 'sent' ? 'sent' : offlineNow && ['waiting', 'queued'].includes(it.state) ? 'offline' : it.state === 'waiting' ? 'waiting' : 'sending', sentAt: it.sentAt || 0, runId: it.runId || '', agent: it.agent && otherAgent(it.agent) ? it.agent : '', held: it.state === 'sent' && it.restartPending === true, voice: it.state === 'waiting' && it.waitingFor === 'voice' });
     }
     // An orb send still being transcribed/routed: Working from the send tap (outranks an older message's state).
     for (const [sid, t] of TAPS) {
@@ -527,6 +538,10 @@
       L.agentSessions[a] = list.filter(s => !(s.synthetic && !PEND.has(s.id)));
       addSynthetic(L.agentSessions[a], a);
     }
+    // A thread whose send moved into or out of Saved-while-offline repaints whole (its header, Stop and composer follow
+    // the status above), not only its pending row: the same repaint a reach change gets (core/chats.js wizreachchange).
+    const offSig = [...PEND].filter(([, p]) => p.state === 'offline').map(([k]) => k).join();
+    if (offSig !== offlineSig) { offlineSig = offSig; if (typeof queueMicrotask === 'function' && typeof dispatchEvent === 'function') queueMicrotask(() => dispatchEvent(new Event('wizreachchange'))); }
     return before !== [...PEND].map(([k, p]) => k + p.key + p.state + (p.voice ? 'v' : '')).join();
   }
   /* A reply into a hidden thread lists it at once (wizard-ux issue 1990; James, 27 Nov 2026: "When I reply to a thread
@@ -1615,6 +1630,9 @@
     } finally { CANCELLING.delete(sid); resync(); L.emit(); }
   };
   const resync = () => { const OB = window.WosOutbox; if (OB && syncPending(OB)) L.emit(); };
+  // The device's network moved (core/poll-clock.js sends both events, also for the Android app's own signal): a saved
+  // send changes between Saved and Sending at once (issue 3140).
+  if (typeof addEventListener === 'function') for (const type of ['offline', 'online']) addEventListener(type, resync);
   // Returns a token for releaseSend. '__new__' has no row to move (a new chat is listed once it is in the outbox).
   L.holdSend = sid => {
     if (!sid || sid === '__new__') return null;

@@ -97,7 +97,7 @@ window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elO
     return true;
   }
   // A thread James just wrote to sits in Working from the tap on; its status follows the message (live.js PEND).
-  const PEND_LABEL = { sending: 'Sending…', queued: 'Sending…', waiting: 'Offline · will retry', starting: 'Starting…' };
+  const PEND_LABEL = { sending: 'Sending…', queued: 'Sending…', waiting: 'Offline · will retry', starting: 'Starting…', offline: 'Saved · sends when you’re back online' };
   function workLabel(s) {
     if (s?.status === 'queued' && s.queueReason === 'provider_access') return 'AI could not start';
     if (globalThis.WizReach?.restartHeld?.(s)) return 'Saved · sends after Wizard restarts'; // wizard-ux issue 1362
@@ -167,9 +167,14 @@ window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elO
       // Offline replies (humanitylabs-org/wizard-ux#3133, switch wizard/offline-replies): one line says how many go
       // once the connection is back; they send by themselves, so no Retry or Troubleshooter here.
       cls = ' wait ob-offline';
-      const n = waiting.length, offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+      const n = waiting.length, offline = window.WizReach?.offline ? window.WizReach.offline() : typeof navigator !== 'undefined' && navigator.onLine === false;
       label = `${n === 1 ? '1 reply' : `${n} replies`} ${offline ? `will send when you’re back online` : `waiting to send`}`;
       btns = offline ? '' : one ? `<button type="button" class="pbtn" data-obretry="${esc(one.id)}">Send now</button>` : `<button type="button" class="pbtn" data-obretryall>Send now</button>`;
+    } else if (waiting.length && window.WizReach?.offline?.()) {
+      // The phone has no network (issue 3140): saved, sent by itself once it is back; nothing retries meanwhile, so no
+      // Retry now, no Troubleshooter and no spinner (the clock below).
+      cls = ' wait ob-offline';
+      label = esc(reachLabel('send', waiting.length));
     } else if (waiting.length) {
       cls = ' wait';
       // A healthy probe says nothing about this saved message's failed step. Keep

@@ -27,6 +27,26 @@ const pillOf = page => page.evaluate(() => {
   const spin = b.querySelector('.wx-spin'), cs = getComputedStyle(b);
   return { text: b.innerText.replace(/\s+/g, ' ').trim(), kind: b.dataset.wxnet, spinner: !!(spin && spin.getBoundingClientRect().width && getComputedStyle(spin).display !== 'none'), bg: cs.backgroundColor, color: cs.color };
 });
+// Every visible element: alarm wording, running spinners (an animation on a visible element, the orb's own glow aside),
+// the chat's Troubleshooter button, and what the written reply says about itself.
+const scanOf = page => page.evaluate(() => {
+  const shown = el => { const r = el.getBoundingClientRect(); if (!r.width || !r.height) return false; for (let n = el; n && n.nodeType === 1; n = n.parentElement) { const cs = getComputedStyle(n); if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0) return false; } return true; };
+  const alarm = [], spinning = [], waiting = [];
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let t; (t = walker.nextNode());) {
+    const s = t.nodeValue.replace(/\s+/g, ' ').trim(); if (!s || !t.parentElement || !shown(t.parentElement)) continue;
+    if (/can.t reach|retrying|will retry|reconnecting/i.test(s)) alarm.push(s.slice(0, 120));
+    if (/back online|sends? when/i.test(s)) waiting.push(s.slice(0, 120));
+  }
+  for (const el of document.querySelectorAll('[aria-label], [title]')) { const s = (el.getAttribute('aria-label') || '') + ' ' + (el.getAttribute('title') || ''); if (shown(el) && /can.t reach|retrying/i.test(s)) alarm.push('@' + s.trim().slice(0, 120)); }
+  for (const a of document.getAnimations()) {
+    const el = a.effect?.target; if (!el || a.playState !== 'running' || !(el instanceof Element) || !shown(el)) continue;
+    const name = String(a.animationName || ''), cls = [el, el.parentElement].map(n => String(n?.className?.baseVal ?? n?.className ?? '')).join(' ');
+    if (/spin|rot|load|busy|dots|pulse|throb/i.test(name + ' ' + cls) && !/orb|glow|aura|nebula|bg|starfield|\bpip\b/i.test(cls + ' ' + (el.id || ''))) spinning.push(`${el.tagName.toLowerCase()}.${cls.split(' ').slice(0, 3).join('.')}:${name}`);
+  }
+  const troubleshootInChat = [...document.querySelectorAll('[data-chats] button, [data-chats] a')].filter(b => shown(b) && /troubleshoot/i.test(b.innerText + (b.getAttribute('aria-label') || ''))).length;
+  return { alarm: [...new Set(alarm)], spinning: [...new Set(spinning)], waiting: [...new Set(waiting)], troubleshootInChat };
+});
 (async () => {
   const browser = await chromium.launch(), report = [];
   try {
@@ -97,7 +117,13 @@ const pillOf = page => page.evaluate(() => {
         await box.fill('Written in airplane mode'); await nap(200);
         await page.locator('[data-chats] .ch-compose .ch-send').filter({ visible: true }).last().click(); await nap(800);
         row.queued = await page.evaluate(() => (window.WosOutbox?.unsent?.() || []).map(it => it.text));
-        await nap(QUIET_S * 1000);
+        await nap(Math.min(5000, QUIET_S * 1000));
+        // The whole page, not only the top pill: no "Can't reach"/"retrying" wording and no spinner anywhere (a reply
+        // written offline waits calmly; the tester's receipt on issue 3140 found the chat's own send surfaces).
+        row.page = await scanOf(page);
+        await page.screenshot({ path: path.join(out, `${c.name}-offline-reply${broken ? '-before' : ''}.png`) });
+        await nap(Math.max(0, QUIET_S * 1000 - 5000));
+        row.pageLater = await scanOf(page);
         const during = log.filter(x => x.t >= quietFrom && x.mode === 'offline');
         row.offlineRequests = during.length; row.offlineSample = [...new Set(during.map(x => x.p))].slice(0, 8);
         row.offlineLater = await pillOf(page);
@@ -110,6 +136,12 @@ const pillOf = page => page.evaluate(() => {
           assert.equal(row.offline.kind, 'offline', `${c.name}: offline kind`);
           assert.match(row.offlineLater.text, /You’re offline/, `${c.name}: still the offline line later`);
           assert.equal(during.length, 0, `${c.name}: no requests while offline: ${JSON.stringify(row.offlineSample)}`);
+          for (const s of [row.page, row.pageLater]) {
+            assert.deepEqual(s.alarm, [], `${c.name}: no "Can't reach"/"retrying" text while offline: ${JSON.stringify(s.alarm)}`);
+            assert.deepEqual(s.spinning, [], `${c.name}: no spinner while offline: ${JSON.stringify(s.spinning)}`);
+            assert.equal(s.troubleshootInChat, 0, `${c.name}: no Open Troubleshooter in the chat while offline`);
+            assert.ok(s.waiting.length >= 1, `${c.name}: the written reply says it waits: ${JSON.stringify(s)}`);
+          }
         }
 
         // 2. Back online: reconnects within 2 s and the thread list is read again.

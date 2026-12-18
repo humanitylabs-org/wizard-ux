@@ -295,6 +295,8 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, rowAgent, activi
     const syncBar = (cls, lead, inner, extra = '', title = inner) => `<div class="ch-sync${cls ? ' ' + cls : ''}" role="status">${lead}<span title="${title}">${inner}</span>${extra}</div>`;
     const notUp = (cls, lead, rest) => syncBar(cls, lead, `<b>Not up to date</b>${rest}`, act, `Not up to date${rest}`);
     const sync = c.ptrState === 'busy' ? syncBar('', spin, `Refreshing…${LST.error || age > STALE_LIST ? ` · ${esc(since)}` : ''}`)
+      // The phone has no network (issue 3140): the saved list says so calmly; nothing to troubleshoot until it is back.
+      : LST.error && window.WizReach?.offline?.() ? syncBar('off', dot, `<b>${esc(reachLabel('read'))}</b> · showing saved chats${since ? ` · ${esc(since)}` : ''}`)
       : LST.error ? notUp('off', dot, ` · ${esc(reachLabel('read'))}${since ? ` · ${esc(since)}` : ''}`)
       : LST.cached ? syncBar('', spin, `Updating…${LST.cachedAt && Date.now() - LST.cachedAt > 120000 ? ` · from ${esc(agoText(LST.cachedAt))}` : ''}`)
       // A read in flight or a failed one being retried says nothing (wizard-os issue 1337: a phone waking or switching
