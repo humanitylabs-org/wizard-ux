@@ -9,8 +9,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-const src = fs.readFileSync(new URL('../web/live.js', import.meta.url), 'utf8');
-const block = src.slice(src.indexOf('  /* ---- Keep chats on this device'), src.indexOf('  /* The channel store (above)'));
+const liveText = fs.readFileSync(new URL('../web/live.js', import.meta.url), 'utf8');
+const block = liveText.slice(liveText.indexOf('  /* ---- Keep chats on this device'), liveText.indexOf('  /* The channel store (above)'));
 assert.ok(block.length > 2000, 'the keeper block is in live.js');
 
 function boot({ tweaks = '', keep = null, n = 60, type, image = 0 } = {}) {
@@ -133,13 +133,15 @@ test('offline, a kept picture that fails to load is replaced by its saved copy; 
   const b = boot({ tweaks: 'wizard/keep-chats-offline', keep: { on: true, scope: 'recent' }, image: 1000 });
   await b.L.keepChats.run();
   const onError = b.listeners.get('error'); assert.ok(onError, 'listens for media errors while on');
-  const el = (src, tagName = 'IMG') => ({ tagName, src, dataset: {}, getAttribute: () => src });
+  const el = (url, tagName = 'IMG') => ({ tagName, src: url, dataset: {}, getAttribute: () => url });
+  const shown = e => e.src;
   const kept = el('/wizard/attachments/' + (0).toString(16).padStart(32, '0'));
   await onError({ target: kept });
-  assert.equal(kept.src, 'blob:kept-picture'); assert.equal(kept.dataset.keptCopy, '1');
+  assert.equal(shown(kept), 'blob:kept-picture'); assert.equal(kept.dataset.keptCopy, '1');
   const missing = el('/wizard/attachments/' + 'f'.repeat(32)), other = el('/wizard-os-home/icon.png');
   await onError({ target: missing }); await onError({ target: other });
-  assert.equal(missing.src, '/wizard/attachments/' + 'f'.repeat(32)); assert.equal(other.src, '/wizard-os-home/icon.png');
+  assert.equal(shown(missing), '/wizard/attachments/' + 'f'.repeat(32), 'no saved copy: left alone');
+  assert.equal(shown(other), '/wizard-os-home/icon.png', 'not a chat attachment: left alone');
 });
 
 test('switch on, setting off: no media listener at boot', () => {
