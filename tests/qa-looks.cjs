@@ -415,6 +415,11 @@ async function closeFront(page) {
           assert.ok(r.appOpen, `${name} ${id}: the tapped app (${app}) is in front`);
           r.appBg = await s.page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
           assert.equal(r.appBg, B.bg, `${name} ${id}: the app wears the Look's colours`);
+          // try-wizard issue 450: the Look brings its own chats and apps, so the app is alone: no other window (the chats
+          // window the desk already had, another app) on screen beside it, no Classic chat list.
+          r.appAlone = await s.page.evaluate(() => { const vis = n => { const b = n.getBoundingClientRect(); if (b.width < 20 || b.height < 20 || n.classList.contains('gone')) return false; const at = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return !!at && n.contains(at); };
+            return { wins: [...document.querySelectorAll('.win')].filter(vis).length, lists: [...document.querySelectorAll('.ch-list .ch-row, .aad-side .ch-row')].filter(n => n.getClientRects().length && getComputedStyle(n).visibility !== 'hidden').length }; });
+          assert.ok(r.appAlone.wins <= 1 && r.appAlone.lists === 0, `${name} ${id}: the app is alone ${JSON.stringify(r.appAlone)}`);
           await shot(s.page, `looks-${name}-${id}-app.png`);
           r.appClosed = await closeFront(s.page);
           assert.ok(r.appClosed, `${name} ${id}: closing the app brings the Look back ${JSON.stringify(await front(s.page))}`);
