@@ -147,6 +147,16 @@ async function orbTake(p) { await p.locator('#orbWrap').tap(); await nap(2200); 
       assert.ok(await waitWords(fr, c.sel, 0), `${tag}: the words landed`); await nap(900);
       await shot(q, `${tag}-2-after`);
       judge(tag, await caretSeen(fr, c.sel), { mid: at === 'mid' });
+      if (c.rich && at === 'end' && !broken) {
+        // 4. The person scrolls the note right after the words landed: it stays where they put it.
+        await prepare(fr, c.sel, { at, scroll: 'top', rich: true });
+        await q.evaluate(t => window.dispatchEvent(new CustomEvent('wizard:dictation', { detail: { text: t } })), SAID);
+        assert.ok(await waitWords(fr, c.sel, 0)); await nap(60);
+        await fr.evaluate(sel => { document.querySelector(sel).scrollTop = 50; }, c.sel); await nap(900);
+        const top = await fr.evaluate(sel => document.querySelector(sel).scrollTop, c.sel);
+        console.log(tag, 'scrolled after', top);
+        if (top !== 50) fails.push(`${tag}: the person's scroll right after the insert was pulled back (${top})`);
+      }
       await ctx.close();
     }
     // 1, 5. The desktop shell, wide and narrow (below 1100 px it shows the phone's bar): the chat composer, dictated

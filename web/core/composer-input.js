@@ -111,6 +111,7 @@
     finally { m.remove(); }
   }
   // A contenteditable caret: its line's rectangle, and each scrolling box from the region outwards brought to it.
+  // Returns every scrolling box it looked at (moved or not), so the person scrolling any of them ends the keeping.
   function caretRegion(field) {
     const doc = field.ownerDocument || document, win = doc.defaultView || window, sel = win.getSelection?.();
     if (!sel?.rangeCount || !field.contains(sel.focusNode)) return [];
@@ -121,18 +122,18 @@
       const n = range.startContainer, el = n.nodeType === 1 ? n.childNodes[range.startOffset - 1] || n : n.parentElement; // an empty line
       return el?.getBoundingClientRect?.() || null;
     };
-    const moved = [];
+    const boxes = [];
     for (let el = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement; el; el = el.parentElement) {
       const page = el === doc.scrollingElement, y = page ? 'auto' : win.getComputedStyle(el).overflowY;
       if (el.scrollHeight > el.clientHeight + 1 && (page || /auto|scroll|overlay/.test(y))) {
         const r = rect(); if (!r) break;
         const box = page ? { top: 0, bottom: win.innerHeight } : el.getBoundingClientRect(), top = page ? 0 : box.top + el.clientTop, bottom = page ? box.bottom : top + el.clientHeight;
-        if (r.top < top) el.scrollTop -= top - r.top + 4; else if (r.bottom > bottom) el.scrollTop += r.bottom - bottom + 4; else continue;
-        moved.push(el);
+        if (r.top < top) el.scrollTop -= top - r.top + 4; else if (r.bottom > bottom) el.scrollTop += r.bottom - bottom + 4;
+        boxes.push(el);
       }
       if (page) break;
     }
-    return moved;
+    return boxes;
   }
 
   // A Ctrl/Cmd+Enter or hardware-keyboard Enter that should send.

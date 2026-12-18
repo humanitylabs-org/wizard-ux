@@ -26,6 +26,7 @@ function textarea(value, caret, { tag = 'TEXTAREA' } = {}) {
 }
 const DRAFT = Array.from({ length: 40 }, (_, i) => `Line ${i + 1}`).join('\n');
 
+// owner-correction: humanitylabs-org/wizard-ux#3130 · 2026-12-18 · "Can we have it automatically scroll to the end so I can see my cursor?"
 test('caret at the end of a long draft scrolled to the top: the box shows its bottom, kept while it settles', () => {
   const C = load(), { f, next } = textarea(DRAFT, DRAFT.length);
   C.showCaret(f);
