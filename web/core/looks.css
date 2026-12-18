@@ -12,9 +12,9 @@ html[data-look-place] .wos-look[data-away] { inset: 0; width: auto; height: auto
 html[data-look-place] .wos-look[data-away] .wos-look-frame { visibility: visible; pointer-events: auto; }
 html[data-look-place] body { position: fixed; z-index: 1; margin: 0; box-sizing: border-box; overflow: hidden; contain: layout paint; isolation: isolate; background: var(--bg) !important;
   border-radius: 16px; box-shadow: 0 24px 70px color-mix(in srgb, black 45%, transparent); }
-html[data-look-place="center-card"] body { --lk-w: min(1180px, calc(100vw - 96px)); --lk-h: min(860px, calc(100vh - 72px));
+html[data-look-place="center-card"] body { --lk-w: min(calc(100vw - 32px), max(var(--lk-min, 0px), min(1180px, calc(100vw - 96px)))); --lk-h: min(860px, calc(100vh - 72px));
   left: calc((100vw - var(--lk-w)) / 2); top: calc((100vh - var(--lk-h)) / 2); width: var(--lk-w); height: var(--lk-h); }
-html[data-look-place="side-left"] body, html[data-look-place="side-right"] body { top: 16px; width: clamp(440px, 46vw, 760px); height: calc(100vh - 32px); }
+html[data-look-place="side-left"] body, html[data-look-place="side-right"] body { top: 16px; width: max(var(--lk-min, 0px), clamp(440px, 46vw, 760px)); height: calc(100vh - 32px); }
 html[data-look-place="side-left"] body { left: 16px; }
 html[data-look-place="side-right"] body { left: auto; right: 16px; }
 html[data-look-place="sheet"] body { --lk-w: min(1000px, 100vw); left: calc((100vw - var(--lk-w)) / 2); width: var(--lk-w); top: 24vh; height: 76vh;

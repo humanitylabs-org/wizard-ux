@@ -508,6 +508,8 @@
   }
   // Where an opened window sits now (look.json windows.place for this shell): a phone takes sheet or full; a window too
   // small for a card or a panel takes full, and one too narrow for a side panel takes a card.
+  // Where the desktop turns from its narrow layout (the phone's bar) to its wide one: ONE.from in layouts/ai-apps/desktop.js.
+  const WIDE_FROM = 1100;
   // The real window (never the placed one below: <html> stays the whole window).
   const screenSize = () => { const h = isDoc ? document.documentElement : null; return { vw: h?.clientWidth || globalThis.innerWidth || 0, vh: h?.clientHeight || globalThis.innerHeight || 0 }; };
   function placeNow(look) {
@@ -516,7 +518,10 @@
     if (shellType() === 'phone') return vh >= 560 ? p.phone : 'full';
     if (p.desktop === 'sheet') return vh >= 560 ? 'sheet' : 'full';
     if (vw < 760 || vh < 520) return 'full';
-    return (p.desktop === 'side-left' || p.desktop === 'side-right') && vw < 1000 ? 'center-card' : p.desktop;
+    // A wide window keeps the wide desktop inside the placed one (never narrower than WIDE_FROM inside its edge, where the
+    // desktop's CSS and its layout would disagree): a side panel needs room for it and the Look beside it, else a card.
+    if (vw >= WIDE_FROM && vw < WIDE_FROM + 44) return 'full';
+    return (p.desktop === 'side-left' || p.desktop === 'side-right') && vw < WIDE_FROM + 300 ? 'center-card' : p.desktop;
   }
   /* The shell's layouts size themselves by the window (innerWidth / innerHeight: the desktop's window manager and the AI
    * apps panes and sizes, layouts/ai-apps desktop-sizes.js and desktop.js, the phone bar below 1100 px ONE.from, menus
@@ -542,7 +547,8 @@
   function paintPlace(anchor) {
     if (!isDoc || !cur) return;
     const html = document.documentElement, place = cur.away ? placeNow(cur.look) : 'full';
-    if (place === 'full') { delete cur.root.dataset.place; delete html.dataset.lookPlace; } else { cur.root.dataset.place = place; html.dataset.lookPlace = place; }
+    if (place === 'full') { delete cur.root.dataset.place; delete html.dataset.lookPlace; html.style?.removeProperty?.('--lk-min'); }
+    else { cur.root.dataset.place = place; html.dataset.lookPlace = place; if (shellType() === 'desktop' && screenSize().vw >= WIDE_FROM) html.style?.setProperty?.('--lk-min', WIDE_FROM + 12 + 'px'); else html.style?.removeProperty?.('--lk-min'); }
     windowSize(place !== 'full');
     if (!anchor) return;
     // The window grows from the tapped spot (measured on the placed window, so it starts under the finger).
@@ -590,7 +596,7 @@
     if (!cur) return;
     clearTimeout(cur.timer); clearInterval(cur.cogTick); clearTimeout(cur.aside?.t); try { cur.offClosed?.(); } catch (_) {} cur.root.remove(); cur = null; watching = false; lastRows = '';
     if (liveOff) { try { liveOff(); } catch (_) {} liveOff = null; }
-    if (isDoc) { delete document.documentElement.dataset.look; delete document.documentElement.dataset.lookAway; delete document.documentElement.dataset.lookPlace; delete document.documentElement.dataset.lookGrow; }
+    if (isDoc) { delete document.documentElement.dataset.look; delete document.documentElement.dataset.lookAway; delete document.documentElement.dataset.lookPlace; delete document.documentElement.dataset.lookGrow; document.documentElement.style?.removeProperty?.('--lk-min'); }
     windowSize(false); // gone while a window was placed (Classic picked from Settings, the switch off): the real window again
     paintTheme(null);
     state.active = null; emit();

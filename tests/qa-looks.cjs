@@ -63,9 +63,10 @@ for (const id of Object.keys(BUILTIN)) BUILTIN[id].bg = theme(id);
 // Issue 3127: what each built-in's look.json `windows` asks of a chat it opens (placement per shell, the owner's bubble,
 // the title bar, the type), checked in the computed style.
 const WINDOWED = {
-  pasture: { desktop: 'center-card', phone: 'sheet', own: 'rgb(124, 195, 92)', bar: 'banner', accent: 'rgb(124, 195, 92)', font: /Nunito|ui-rounded/ },
+  pasture: { desktop: 'center-card', phone: 'sheet', own: 'rgb(124, 195, 92)', bar: 'banner', accent: 'rgb(124, 195, 92)', font: /Nunito|ui-rounded/, compose: '#new' },
   office: { desktop: 'side-right', phone: 'sheet', own: 'rgb(227, 164, 76)', bar: 'tab', font: /monospace/ },
-  simple: { desktop: 'full', phone: 'full', own: 'rgb(47, 111, 214)', bar: 'plain', font: /system-ui/ },
+  simple: { desktop: 'full', phone: 'full', own: 'rgb(47, 111, 214)', bar: 'plain', font: /system-ui/, compose: '#write' },
+  starship: { desktop: 'side-left', phone: 'sheet', own: 'rgb(56, 225, 198)', bar: 'tab', font: /monospace/, compose: '#channel' },
 };
 const VARIANTS = { phone: { w: 390, h: 844, phone: true }, desktop: { w: 1440, h: 900 }, apps: { w: 1440, h: 900, view: 'ai-apps' }, narrow: { w: 900, h: 800 }, appsnarrow: { w: 900, h: 800, view: 'ai-apps', noCog: true } }; // AI apps below 1100 px: the phone's bar, no cog in Classic (the Look draws its own top right)
 const cases = (process.env.QA_CASES || 'phone,desktop,apps,narrow,appsnarrow').split(',');
@@ -447,7 +448,8 @@ async function closeFront(page) {
         await fr.locator(`${B.item}[data-id="qa-r1"]`).dispatchEvent('click');
         await s.page.waitForFunction(() => window.WosSkinHost.looksShell.route().thread === 'qa-r1' && document.querySelector('.wos-look')?.dataset.away === 'true', null, { timeout: 6000 });
         await nap(700);
-        const place = VARIANTS[name].phone ? want.phone : VARIANTS[name].w < 1000 && /^side/.test(want.desktop) ? 'center-card' : want.desktop;
+        // A side panel keeps the wide desktop (1100 px) and room for the Look beside it: below 1400 px it is a card.
+        const place = VARIANTS[name].phone ? want.phone : VARIANTS[name].w < 1400 && /^side/.test(want.desktop) ? 'center-card' : want.desktop;
         const w = await s.page.evaluate(() => {
           // The real window is <html>'s: while placed, the shell's innerWidth / innerHeight are the placed window's.
           const b = document.body.getBoundingClientRect(), f = document.querySelector('.wos-look-frame'), fs = getComputedStyle(f), VW = document.documentElement.clientWidth, VH = document.documentElement.clientHeight;
@@ -470,8 +472,8 @@ async function closeFront(page) {
           assert.ok(w.body.x >= 0 && w.body.y >= 0 && w.body.x + w.body.w <= w.vw + 1 && w.body.y + w.body.h <= w.vh + 1, `${name} ${id}: the window fits on screen ${JSON.stringify(w)}`);
           assert.equal(w.lookShows, true, `${name} ${id}: the Look is visible around the window`);
           assert.equal(w.sized, true, `${name} ${id}: the shell lays out for the placed window ${JSON.stringify(w)}`);
-          if (place === 'side-right') assert.ok(w.body.x > w.vw / 3, `${name} ${id}: side-right is on the right`);
-          if (place === 'side-left') assert.ok(w.body.x < 40, `${name} ${id}: side-left is on the left`);
+          if (place === 'side-right') assert.ok(w.body.x > 200 && w.body.x + w.body.w > w.vw - 24, `${name} ${id}: side-right is on the right, the Look beside it ${JSON.stringify(w.body)}`);
+          if (place === 'side-left') assert.ok(w.body.x < 40 && w.body.x + w.body.w < w.vw - 200, `${name} ${id}: side-left is on the left, the Look beside it ${JSON.stringify(w.body)}`);
           if (place === 'sheet') assert.ok(w.body.y > w.vh / 6 && w.body.y + w.body.h >= w.vh - 1, `${name} ${id}: a sheet rises from the bottom`);
         }
         assert.equal(w.own, want.own, `${name} ${id}: the owner's bubble wears the Look's colour`);
@@ -485,6 +487,26 @@ async function closeFront(page) {
           assert.ok(r['windows-' + id].next, `${name} ${id}: another chat tapped in the Look opens in the window`);
         }
         assert.ok(await closeFront(s.page), `${name} ${id}: closing the window brings the Look back ${JSON.stringify(await front(s.page))}`);
+        // Settings (the cog) and the composer open inside the placed window, wholly on it, and close back to the Look.
+        const inside = sel => s.page.evaluate(q => { const b = document.body.getBoundingClientRect(); const n = [...document.querySelectorAll(q)].find(x => x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden' && !x.closest('[hidden]')); if (!n) return 'none'; const r = n.getBoundingClientRect(); return r.left >= b.left - 1 && r.right <= b.right + 1 && r.top >= b.top - 1 && r.bottom <= b.bottom + 1 ? 'in' : `out ${JSON.stringify([r.left, r.right, b.left, b.right])}`; }, sel);
+        for (let t = 0; t < 30 && !(await lookCog(s.page))?.onTop; t++) await nap(150);
+        await s.page.locator('.wos-look-cog').click();
+        await s.page.waitForFunction(() => window.WosSkinHost.looksShell.settingsOpen() && [...document.querySelectorAll('.st-page-head h3')].some(h => h.getClientRects().length && h.textContent === 'Look'), null, { timeout: 6000 });
+        await nap(700);
+        r['windows-' + id].settings = await inside('.st-page-head');
+        await shot(s.page, `looks-${name}-windows-${id}-settings.png`);
+        assert.equal(r['windows-' + id].settings, 'in', `${name} ${id}: Settings opens wholly inside the window`);
+        assert.ok(await closeFront(s.page), `${name} ${id}: closing Settings brings the Look back ${JSON.stringify(await front(s.page))}`);
+        if (want.compose) {
+          await nap(400);
+          await fr.locator(want.compose).click();
+          await s.page.waitForFunction(() => document.querySelector('.wos-look')?.dataset.away === 'true' && window.WosSkinHost.looksShell.route().thread === '__new__', null, { timeout: 6000 });
+          await nap(700);
+          r['windows-' + id].compose = await inside('textarea');
+          await shot(s.page, `looks-${name}-windows-${id}-compose.png`);
+          assert.equal(r['windows-' + id].compose, 'in', `${name} ${id}: the composer opens wholly inside the window`);
+          assert.ok(await closeFront(s.page), `${name} ${id}: closing the composer brings the Look back ${JSON.stringify(await front(s.page))}`);
+        }
         await nap(600); // past the window's grow (300 ms)
         r['windows-' + id].after = await s.page.evaluate(() => { const b = document.body.getBoundingClientRect(); return { place: document.documentElement.dataset.lookPlace || '', w: b.width, h: b.height, vw: innerWidth, vh: innerHeight, pos: getComputedStyle(document.body).position }; });
         const a = r['windows-' + id].after;
