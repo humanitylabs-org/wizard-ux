@@ -1981,9 +1981,6 @@
       keepBoot(); // on: media stand-ins and the desktop shell worker; off: what was kept goes
       if (v.on) setTimeout(keepRun, 0);
     },
-    // A chat this device has no copy of, while Wizard can't be reached: the thread says so in one line.
-    saved: id => !!(keepable(id) && TC.get(id)),
-    offline: () => navigator.onLine === false || !!L.cached || !!L.error,
     run: keepRun,
   };
   // Setting (or switch) off: back to the 40 newest reads, and no pictures kept.

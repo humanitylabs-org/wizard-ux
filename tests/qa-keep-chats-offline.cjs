@@ -108,7 +108,7 @@ async function chatShows(page, phone, i) {
   for (let t = 0; t < 30; t++) {
     const txt = await threadText(page);
     if (txt.includes(`Answer for chat ${i}`)) return { i, shown: true };
-    if (/isn.t saved on this device/i.test(txt)) return { i, shown: false, line: true };
+    if (/No saved copy on this device/i.test(txt)) return { i, shown: false, line: true };
     await nap(100);
   }
   const txt = await threadText(page);

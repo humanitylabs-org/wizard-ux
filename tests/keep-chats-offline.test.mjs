@@ -81,7 +81,7 @@ test('Recent keeps the newest 50, newest first, and says Saved; All keeps every 
   assert.deepEqual(b.reads, Array.from({ length: 50 }, (_, i) => 'c' + i), 'newest 50, newest first');
   const s = b.L.keepChats.status();
   assert.equal(s.on, true); assert.equal(s.scope, 'recent'); assert.ok(s.savedAt > 0, 'Saved stamped'); assert.ok(s.bytes > 0, 'storage counted');
-  assert.equal(b.L.keepChats.saved('c49'), true); assert.equal(b.L.keepChats.saved('c55'), false);
+  assert.equal(b.TC.has('c49'), true); assert.equal(b.TC.has('c55'), false);
   // nothing changed: a second run reads nothing
   b.reads.length = 0; await b.L.keepChats.run(); assert.deepEqual(b.reads, []);
   // a new message in one chat: only that chat is read again
@@ -177,8 +177,8 @@ test('routed agents\' chats (host-profile, container, restricted) and private ch
   const b = boot({ tweaks: 'wizard/keep-chats-offline', keep: { on: true, scope: 'all' }, n: 8, routed });
   await b.L.keepChats.run();
   assert.deepEqual(b.reads, ['c0', 'c5', 'c6', 'c7'], 'only the main agent\'s chats are read');
-  for (const id of Object.keys(routed)) assert.equal(b.L.keepChats.saved(id), false, id + ' says it is not saved');
-  assert.equal(b.L.keepChats.saved('c0'), true);
+  for (const id of Object.keys(routed)) assert.equal(b.TC.has(id), false, id + ' says it is not saved');
+  assert.equal(b.TC.has('c0'), true);
 });
 
 test('switch on, setting off: no media listener at boot', () => {

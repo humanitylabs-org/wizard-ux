@@ -352,9 +352,7 @@ window.WizCore.chatsParts.outbox = function ({ ch, CH, CHECK_SVG, elOf, esc, H, 
           // the usual retry and error card.
           else if (typeof unreachable === 'function' && unreachable()) Object.assign(c, { noSavedFor: sid, noSavedNav: nav });
         }
-        // Keep chats on this device (issue 3132, switch on, setting on): offline, a chat with no copy here says so in one line.
-        const unkept = !e.status && c.loadedFor !== sid && c.cachedFor !== sid && !!LIVE.keepChats?.on?.() && !LIVE.keepChats.saved?.(sid) && !!LIVE.keepChats.offline?.();
-        c.err = early ? '' : e.status === 403 ? 'Wizard sign-in needed' : gone ? 'This thread is no longer here. It may have been deleted, or it came from an earlier install. Go back to Chats to start a new one.' : unkept ? 'This chat isn’t saved on this device.' : 'Couldn’t load this thread'; c.at = Date.now();
+        c.err = early ? '' : e.status === 403 ? 'Wizard sign-in needed' : gone ? 'This thread is no longer here. It may have been deleted, or it came from an earlier install. Go back to Chats to start a new one.' : 'Couldn’t load this thread'; c.at = Date.now();
         if (e.status !== 403 && !gone) { if (!e.status) window.WizReach?.failure(); retryRead(w, sid, nav, early ? Math.min(c.failN, 3) : c.failN); }
         renderThreadLive(w);
       }
