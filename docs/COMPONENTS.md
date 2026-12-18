@@ -37,7 +37,7 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Fingerprint app secret | `WizardApp.vault` (`VaultBridge`, `VaultSlots`); `WizAppServices` focus/legacy |
 | Offline replica, durable edits | `WizOffline.create` (`core/offline-kit.js`) |
 | Draft holds/keep (1.5s) | `WizardApp.update.hold` |
-| Offline shell | `web/sw.js` |
+| Offline shell | `web/sw.js` (+kept chat pictures) |
 | App reading place | `WizAppReadingPosition` (`web/core/app-reading-position.js`), automatic |
 | Motion/haptics | `WizardMotion` (`/wizard-os-home/motion/wizard-motion.js`) |
 | Canonical style admission | `check_style.py` (`wizard-os/style/`), in WAM too |
@@ -50,7 +50,7 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Pages: list, viewer, editor, history, bridge | `WosPages` (`pages.js`) |
 | Action/attach menu | `WosContextMenu` (`context-menu.js`; open/attach) |
 | App setup | `WosAppSetup` (`app-setup.js`) |
-| Chats | `WizCore`(`chats.js`); desktop `keepThreadOpen`; Archive/Snooze→`archiveOrder`/`listBeside`→`leaveFinishedThread`; `WizLive.messages`/`firstMessages`/`readyRank`; `setFocus`/`migrateChatsFocus`; Esc→`CHATS.clearFilter(id::list)`; `inboxIds`/`attentionTriage`; Stop `chats-threadacts`; Tags hide/added;alerts 1-row;`tagIcons`.cool (on for all) |
+| Chats | `WizCore`(`chats.js`); desktop `keepThreadOpen`; Archive/Snooze→`archiveOrder`/`listBeside`→`leaveFinishedThread`; `WizLive.messages`/`keepChats`/`firstMessages`/`readyRank`; `setFocus`/`migrateChatsFocus`; Esc→`CHATS.clearFilter(id::list)`; `inboxIds`/`attentionTriage`; Stop `chats-threadacts`; Tags hide/added;alerts 1-row;`tagIcons`.cool (on for all) |
 | Chats list model | `WizChatsListModel` (`chats-list-model.js`): `executionStatus`/`isListWorking`; `workingSort`; `background`, failed helper,`followUpWorking`: Working; `WizLive.workingOrder`; `activityList`,`placeOf`/`learnedPlace`/`wantedResult`; Ready's `orderBar`; `sentThreads` (`live`) |
 | Pane placement | `WizCore.panes` (`pane-layout.js`): Classic split/cols; tiled/centre/pair/full geometry/focus/ratios/dock (<1100px bar); AI keys/Back |
 | Phone bar | `WizCore.phoneBar` (`phone-bar.js`): `doubleTap`/triple/`tapWait`,`point`,`thumb`(phone),`slotApp`,labels,bubbles/robot; orb `orbIcon`/`orbOf` |
@@ -118,7 +118,7 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Motion | `WizardMotion` (`web/motion/wizard-motion.js`) |
 | Tour/help, responsive Done, skip/exit; desktop `WosTour.desk` | `WosTour` (`tour.js`) |
 | Install prompt; `hold(on, owner?)` during tours/overlays | `WizardPwaInstall` (`web/pwa-install.js`) |
-| First run (Welcome,Setup) | `WosWelcome` (`welcome.js`); `WosSetupLaunch`;`setup/setup.js`; phone: `WizPhoneConnect` (`phone-connect.js`+boxApi), `WizPhoneBanner` (`phone-banner.js`); `WosChatOnboarding` (`chat-onboarding.js`,`phone/`,`openPhonePane`,goto; Importer `walk-done`/`continue` messages → `walked`, `.cob-glow`); `WosFirstRun` (`first-run-touches.js`)|
+| First run (Welcome,Setup) | `WosWelcome` (`welcome.js`); `WosSetupLaunch`;`setup/setup.js`; phone: `WizPhoneConnect` (`phone-connect.js`+boxApi), `WizPhoneBanner` (`phone-banner.js`); `WosChatOnboarding` ([details](component-contract-details.md)); `WosFirstRun` (`first-run-touches.js`)|
 
 ## App voice/audio
 

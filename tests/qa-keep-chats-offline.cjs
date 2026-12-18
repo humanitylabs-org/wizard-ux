@@ -163,6 +163,10 @@ async function run() {
       } else {
         c.reqs = [...new Set(state.reqs)].sort();
         c.storage = await storage(page);
+        await page.evaluate(phone => phone ? __wos.openSettings('chats') : __wux.openSettings('chats'), phone); await nap(1200);
+        c.panel = await page.evaluate(() => !!document.querySelector('[data-keep-chats]'));
+        await page.screenshot({ path: path.join(out, `${tag}-settings.png`) });
+        await page.keyboard.press('Escape').catch(() => {});
         await offlineRound('offline', 10);
       }
       c.errors = state.errors.slice(0, 5);
@@ -171,6 +175,7 @@ async function run() {
     }
   } finally { await browser.close(); fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2)); }
   for (const c of report.cases) {
+    if (c.tag.startsWith('off-')) assert.equal(c.panel, false, c.tag + ': switch off, no new UI');
     if (!c.tag.startsWith('on-')) continue;
     assert.ok(c.settingOffReads <= 16, c.tag + ': switch on, setting off reads like today');
     assert.match(c.panel.text, /Keep chats on this device/, c.tag);
