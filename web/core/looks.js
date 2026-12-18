@@ -510,12 +510,15 @@
   // small for a card or a panel takes full, and one too narrow for a side panel takes a card.
   // Where the desktop turns from its narrow layout (the phone's bar) to its wide one: ONE.from in layouts/ai-apps/desktop.js.
   const WIDE_FROM = 1100;
+  const docScroll = () => { try { return /\bWizardOS-DocScroll\b/.test(navigator.userAgent); } catch (_) { return false; } };
   // The real window (never the placed one below: <html> stays the whole window).
   const screenSize = () => { const h = isDoc ? document.documentElement : null; return { vw: h?.clientWidth || globalThis.innerWidth || 0, vh: h?.clientHeight || globalThis.innerHeight || 0 }; };
   function placeNow(look) {
     const p = look?.windows?.place; if (!p) return 'full';
     const { vw, vh } = screenSize();
-    if (shellType() === 'phone') return vh >= 560 ? p.phone : 'full';
+    // The Android app's chats scroll the whole document (WizardOS-DocScroll: html.wos-doc-scroll body is height:auto),
+    // which a sheet cannot hold: the window stays full there (the style still applies).
+    if (shellType() === 'phone') return vh >= 560 && !docScroll() ? p.phone : 'full';
     if (p.desktop === 'sheet') return vh >= 560 ? 'sheet' : 'full';
     if (vw < 760 || vh < 520) return 'full';
     // A wide window keeps the wide desktop inside the placed one (never narrower than WIDE_FROM inside its edge, where the
