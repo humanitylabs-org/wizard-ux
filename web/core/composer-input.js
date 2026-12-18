@@ -60,17 +60,80 @@
   // the line to type on are (wizard-ux#3085). The box's own autosize keeps the old scroll on purpose, so this runs
   // after it (the input event), and keeps the bottom in view for the next ~40 frames while the box settles (a width
   // change a moment later re-wraps the text one line taller), until the person scrolls or types.
-  function showEnd(field) {
+  function showEnd(field) { keepInView(field, () => { field.scrollTop = field.scrollHeight; return [field]; }); }
+
+  // Words put in at the caret from outside (orb dictation, the native dictation bridge; wizard-ux#3130): show the
+  // caret, as typing does. The caret at the end of a textarea is the bottom of the box (showEnd's rule); a caret in the
+  // middle of a long draft keeps its own line in view, not the bottom. An input scrolls sideways to the caret; a
+  // contenteditable region (and each box around it that scrolls) to the caret's line. Same settle-and-stop rule as
+  // showEnd: kept for the next frames while the box grows, ended by the person scrolling or typing.
+  function showCaret(field) {
     if (!field) return;
-    const win = (field.ownerDocument || document).defaultView || window, raf = win.requestAnimationFrame, value = field.value;
-    let at = null, frames = 0;
+    if (field.isContentEditable) return keepInView(field, () => caretRegion(field), () => field.textContent);
+    if (typeof field.selectionEnd !== 'number') return showEnd(field);
+    keepInView(field, () => {
+      const at = field.selectionEnd, n = field.value.length, input = field.tagName === 'INPUT';
+      if (at >= n) { if (input) field.scrollLeft = field.scrollWidth; else field.scrollTop = field.scrollHeight; return [field]; }
+      const c = caretAt(field, at); if (!c) return [field];
+      if (input) {
+        if (c.left < field.scrollLeft) field.scrollLeft = Math.max(0, c.left - c.pad);
+        else if (c.left + 2 > field.scrollLeft + field.clientWidth) field.scrollLeft = c.left + 2 + c.pad - field.clientWidth;
+      } else if (c.top < field.scrollTop) field.scrollTop = Math.max(0, c.top - c.pad);
+      else if (c.top + c.line > field.scrollTop + field.clientHeight) field.scrollTop = c.top + c.line + c.pad - field.clientHeight;
+      return [field];
+    });
+  }
+  // One pin for both: place() scrolls and returns the boxes it moved; kept while nothing changed under it.
+  function keepInView(field, place, content = () => field.value) {
+    if (!field) return;
+    const win = (field.ownerDocument || document).defaultView || window, raf = win.requestAnimationFrame, was = content();
+    let set = null, frames = 0;
     const pin = () => {
-      if (field.isConnected === false || field.value !== value) return; // gone, or typed into: the browser shows the caret
-      if (at !== null && field.scrollTop !== at) return; // the person scrolled
-      field.scrollTop = field.scrollHeight; at = field.scrollTop;
+      if (field.isConnected === false || content() !== was) return; // gone, or typed into: the browser shows the caret
+      if (set && set.some(([el, top, left]) => el.scrollTop !== top || (el.scrollLeft ?? 0) !== left)) return; // the person scrolled
+      set = (place() || []).map(el => [el, el.scrollTop, el.scrollLeft ?? 0]);
       if (typeof raf === 'function' && ++frames < 40) raf.call(win, pin);
     };
     pin();
+  }
+  // The caret's place inside a textarea or input, in its scroll coordinates: a hidden copy of the field with the same
+  // box and font, holding the text up to the caret, then a marker.
+  function caretAt(field, at) {
+    const doc = field.ownerDocument || document, win = doc.defaultView || window, cs = win.getComputedStyle?.(field);
+    if (!cs || !doc.body) return null;
+    const input = field.tagName === 'INPUT', m = doc.createElement('div'), mark = doc.createElement('span');
+    for (const k of ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'fontVariant', 'fontStretch', 'letterSpacing', 'wordSpacing', 'lineHeight', 'textTransform', 'textIndent', 'tabSize', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'direction']) m.style[k] = cs[k];
+    Object.assign(m.style, { position: 'absolute', visibility: 'hidden', top: '0', left: '-9999px', boxSizing: 'border-box', border: '0', overflow: 'hidden',
+      width: field.clientWidth + 'px', whiteSpace: input ? 'pre' : 'pre-wrap', overflowWrap: input ? 'normal' : 'break-word', wordBreak: cs.wordBreak });
+    m.textContent = field.value.slice(0, at); mark.textContent = field.value.slice(at, at + 1).replace(/\n/, '') || '.'; m.appendChild(mark);
+    doc.body.appendChild(m);
+    try { return { top: mark.offsetTop, left: mark.offsetLeft, line: mark.offsetHeight || parseFloat(cs.lineHeight) || 20, pad: parseFloat(input ? cs.paddingRight : cs.paddingBottom) || 0 }; }
+    finally { m.remove(); }
+  }
+  // A contenteditable caret: its line's rectangle, and each scrolling box from the region outwards brought to it.
+  // Returns every scrolling box it looked at (moved or not), so the person scrolling any of them ends the keeping.
+  function caretRegion(field) {
+    const doc = field.ownerDocument || document, win = doc.defaultView || window, sel = win.getSelection?.();
+    if (!sel?.rangeCount || !field.contains(sel.focusNode)) return [];
+    const range = sel.getRangeAt(0).cloneRange(); range.collapse(false);
+    const rect = () => {
+      const r = range.getClientRects?.()[0] || range.getBoundingClientRect?.();
+      if (r && (r.height || r.top)) return r;
+      const n = range.startContainer, el = n.nodeType === 1 ? n.childNodes[range.startOffset - 1] || n : n.parentElement; // an empty line
+      return el?.getBoundingClientRect?.() || null;
+    };
+    const boxes = [];
+    for (let el = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement; el; el = el.parentElement) {
+      const page = el === doc.scrollingElement, y = page ? 'auto' : win.getComputedStyle(el).overflowY;
+      if (el.scrollHeight > el.clientHeight + 1 && (page || /auto|scroll|overlay/.test(y))) {
+        const r = rect(); if (!r) break;
+        const box = page ? { top: 0, bottom: win.innerHeight } : el.getBoundingClientRect(), top = page ? 0 : box.top + el.clientTop, bottom = page ? box.bottom : top + el.clientHeight;
+        if (r.top < top) el.scrollTop -= top - r.top + 4; else if (r.bottom > bottom) el.scrollTop += r.bottom - bottom + 4;
+        boxes.push(el);
+      }
+      if (page) break;
+    }
+    return boxes;
   }
 
   // A Ctrl/Cmd+Enter or hardware-keyboard Enter that should send.
@@ -128,5 +191,5 @@
     return () => { for (const [t, fn] of on) root.removeEventListener(t, fn); };
   }
 
-  window.WizComposerInput = Object.freeze({ bind, insertText, appendText, showEnd, isSendKey, emptyPasteNotice: EMPTY_PASTE });
+  window.WizComposerInput = Object.freeze({ bind, insertText, appendText, showEnd, showCaret, isSendKey, emptyPasteNotice: EMPTY_PASTE });
 })();

@@ -393,10 +393,11 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
   /* Words from outside (dictation, a native shell) go in at the composer's cursor. */
   function insertText(id, text) {
     const ta = elOf(id)?.querySelector('.ch-compose textarea'); if (!ta || !text) return false;
-    if (INC?.active(id)) { window.WizComposerInput.insertText(ta, text); INC.input(id, ta); return true; }
+    if (INC?.active(id)) { window.WizComposerInput.insertText(ta, text); INC.input(id, ta); window.WizComposerInput.showCaret?.(ta); return true; }
     const a = ta.selectionStart ?? ta.value.length, b = ta.selectionEnd ?? a;
     ta.value = ta.value.slice(0, a) + text + ta.value.slice(b); ta.focus();
     ta.setSelectionRange(a + text.length, a + text.length); typedInto(id, ta); growTa(ta); syncSend(ta.form, ch(id));
+    window.WizComposerInput?.showCaret?.(ta); // the caret and the words just said in view (wizard-ux#3130)
     return true;
   }
   /* A reply shortcut's block (wizard-ux#2527): after everything in the reply box with one empty line above it (#2783), never at the caret, on every thread kind. */
