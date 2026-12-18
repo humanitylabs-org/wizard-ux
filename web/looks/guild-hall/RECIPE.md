@@ -12,12 +12,17 @@ Files: `look.json`, `index.html`, `look.css`, `look.js`, `preview.png`, and `loo
 and one option `hour` (choice: evening, midnight; default evening; midnight turns the walls and floor purple-dark and
 the fire redder).
 
+## Windows
+look.json `windows` (LOOKS.md, Windows): Wizard's own windows opened from this Look (a chat, the composer, an app,
+Settings) are a parchment card: serif type, 10 px corners, a 3 px double gold edge and a deep shadow, a gold title banner, round bubbles (the owner's gold, the agent's dark oak). On a desktop a card in the middle with the hall around it; on a phone a sheet with the hall above it.
+`"windows": {"fontFallback": "serif", "radius": 10, "border": {"width": 3, "color": "#f2c14e", "style": "double"}, "shadow": "deep", "titlebar": "banner", "bubbles": {"shape": "round", "owner": {"bg": "#f2c14e", "ink": "#1f1510"}, "agent": {"bg": "#33241a", "ink": "#f3e6c8"}}, "place": {"desktop": "center-card", "phone": "sheet"}}`
+
 ## Scene
 - Serif type (Georgia). The floor is vertical wooden planks (46 px brown, 2 px darker seam) under a soft dark vignette.
 - Sticky rafters at the top (dark brown, a 6 px beam underneath), 64 px clear on the right for the shell's Settings cog:
   "Guild Hall" in gold with a dark drop shadow, one count line ("6 adventurers · 2 on a quest · 1 at the board"), then
   a row of market stalls, one per app from `apps.list`: a red-and-cream striped awning over a wooden box with the
-  app's icon (28 px), its name in 10 px and a gold badge when `badge` is set. Tap a stall: `apps.open(id)`.
+  app's icon (28 px), its name in 10 px and a gold badge when `badge` is set. Tap a stall: `apps.open(id, tapped element)`.
 - The hall holds three framed zones (dark wood panels with a light inner edge): "Quest board" (hint "Waiting for
   you"), "Out on quests" ("Working", a faint blue inner glow) and "By the fire" ("Done", a small stone fireplace top
   right with three flickering flames). Phone (below 760 px): the zones stack and the hall scrolls vertically. 760 px and
@@ -36,7 +41,7 @@ the fire redder).
 - `needs-you`: one hand waving and a bold yellow "!" bobbing over the head; the name label turns red.
 - `ready`: sitting on a bench; while `unread`, holding a cream scroll and the name label turns amber.
 - `snoozed`: sitting, eyes closed, a small "z" floating.
-- The chat title sits on a dark label under each one. Tap: `chats.open(id)`; Wizard opens the real thread over the
+- The chat title sits on a dark label under each one. Tap: `chats.open(id, tapped element)`; Wizard opens the real thread over the
   Look. At most 48 adventurers, newest first.
 
 ## Start

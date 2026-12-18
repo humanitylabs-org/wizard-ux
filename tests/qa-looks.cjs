@@ -60,6 +60,13 @@ const BUILTIN = {
   starship: { item: '.ship', app: '.console', groups: { needs: '#f-hail', working: '#f-flight', done: '#f-dock' } },
 };
 for (const id of Object.keys(BUILTIN)) BUILTIN[id].bg = theme(id);
+// Issue 3127: what each built-in's look.json `windows` asks of a chat it opens (placement per shell, the owner's bubble,
+// the title bar, the type), checked in the computed style.
+const WINDOWED = {
+  pasture: { desktop: 'center-card', phone: 'sheet', own: 'rgb(124, 195, 92)', bar: 'banner', accent: 'rgb(124, 195, 92)', font: /Nunito|ui-rounded/ },
+  office: { desktop: 'side-right', phone: 'sheet', own: 'rgb(227, 164, 76)', bar: 'tab', font: /monospace/ },
+  simple: { desktop: 'full', phone: 'full', own: 'rgb(47, 111, 214)', bar: 'plain', font: /system-ui/ },
+};
 const VARIANTS = { phone: { w: 390, h: 844, phone: true }, desktop: { w: 1440, h: 900 }, apps: { w: 1440, h: 900, view: 'ai-apps' }, narrow: { w: 900, h: 800 }, appsnarrow: { w: 900, h: 800, view: 'ai-apps', noCog: true } }; // AI apps below 1100 px: the phone's bar, no cog in Classic (the Look draws its own top right)
 const cases = (process.env.QA_CASES || 'phone,desktop,apps,narrow,appsnarrow').split(',');
 const type = f => f.endsWith('.js') ? 'text/javascript' : f.endsWith('.css') ? 'text/css' : f.endsWith('.html') ? 'text/html' : f.endsWith('.json') ? 'application/json' : f.endsWith('.png') ? 'image/png' : f.endsWith('.svg') ? 'image/svg+xml' : 'application/octet-stream';
@@ -429,6 +436,60 @@ async function closeFront(page) {
           }
         }
         await s.context.close();
+      }
+      // ---- issue 3127: a chat opened from a Look wears its look.json `windows` style and sits where it says, the Look
+      // visible and alive around it; closing it gives the whole window back to the Look ----
+      for (const [id, want] of Object.entries(WINDOWED)) {
+        const s = await shell(browser, name, { on: true, look: id });
+        const fr = s.page.frameLocator('.wos-look-frame'), B = BUILTIN[id];
+        await fr.locator(B.item).first().waitFor({ timeout: 8000 }); await nap(900);
+        await s.page.evaluate(() => { if (window.WosWelcome?.active) window.WosWelcome.close(); });
+        await fr.locator(`${B.item}[data-id="qa-r1"]`).dispatchEvent('click');
+        await s.page.waitForFunction(() => window.WosSkinHost.looksShell.route().thread === 'qa-r1' && document.querySelector('.wos-look')?.dataset.away === 'true', null, { timeout: 6000 });
+        await nap(700);
+        const place = VARIANTS[name].phone ? want.phone : VARIANTS[name].w < 1000 && /^side/.test(want.desktop) ? 'center-card' : want.desktop;
+        const w = await s.page.evaluate(() => {
+          // The real window is <html>'s: while placed, the shell's innerWidth / innerHeight are the placed window's.
+          const b = document.body.getBoundingClientRect(), f = document.querySelector('.wos-look-frame'), fs = getComputedStyle(f), VW = document.documentElement.clientWidth, VH = document.documentElement.clientHeight;
+          const head = [...document.querySelectorAll('.ch-head, .aad-ctop')].find(n => n.getClientRects().length), hs = head && getComputedStyle(head);
+          const own = [...document.querySelectorAll('.msg.u .bub')].find(n => n.getClientRects().length);
+          // A spot of the Look around the window: the frame is what is there.
+          const out = [[4, VH - 4], [VW - 4, VH / 2], [VW / 2, 4]].find(([x, y]) => x < b.left || x > b.right || y < b.top || y > b.bottom);
+          // Nothing of the shell spills out of the placed window (its panes are laid out for the window it is in).
+          const spill = [...document.body.querySelectorAll('*')].filter(n => { const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (r.right > b.right + 2 || r.left < b.left - 2) && getComputedStyle(n).visibility !== 'hidden' && !n.closest('[hidden], .wos-look-notice'); }).length;
+          return { place: document.documentElement.dataset.lookPlace || 'full', body: { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) }, vw: VW, vh: VH, spill, sized: innerWidth === Math.round(b.width) || innerWidth === document.body.clientWidth,
+            lookShows: out ? document.elementFromPoint(out[0], out[1]) === f && fs.visibility === 'visible' : null,
+            head: hs ? { bg: hs.backgroundColor, line: hs.borderBottomWidth } : null, own: own ? getComputedStyle(own).backgroundColor : '', font: getComputedStyle(document.body).fontFamily };
+        });
+        r['windows-' + id] = w;
+        await shot(s.page, `looks-${name}-windows-${id}.png`);
+        assert.equal(w.place, place, `${name} ${id}: the chat sits where the Look says ${JSON.stringify(w)}`);
+        if (place === 'full') assert.ok(w.body.w >= w.vw - 1 && w.body.h >= w.vh - 1, `${name} ${id}: full fills the window`);
+        else {
+          assert.ok(w.body.w < w.vw - 20 || w.body.y > 40, `${name} ${id}: the window is a ${place}, not the whole screen ${JSON.stringify(w.body)}`);
+          assert.ok(w.body.x >= 0 && w.body.y >= 0 && w.body.x + w.body.w <= w.vw + 1 && w.body.y + w.body.h <= w.vh + 1, `${name} ${id}: the window fits on screen ${JSON.stringify(w)}`);
+          assert.equal(w.lookShows, true, `${name} ${id}: the Look is visible around the window`);
+          assert.equal(w.sized, true, `${name} ${id}: the shell lays out for the placed window ${JSON.stringify(w)}`);
+          if (place === 'side-right') assert.ok(w.body.x > w.vw / 3, `${name} ${id}: side-right is on the right`);
+          if (place === 'side-left') assert.ok(w.body.x < 40, `${name} ${id}: side-left is on the left`);
+          if (place === 'sheet') assert.ok(w.body.y > w.vh / 6 && w.body.y + w.body.h >= w.vh - 1, `${name} ${id}: a sheet rises from the bottom`);
+        }
+        assert.equal(w.own, want.own, `${name} ${id}: the owner's bubble wears the Look's colour`);
+        if (want.bar === 'banner') assert.equal(w.head?.bg, want.accent, `${name} ${id}: the title bar is the Look's banner`);
+        if (want.bar === 'tab') assert.equal(w.head?.line, '3px', `${name} ${id}: the title bar has the Look's tab line`);
+        assert.match(w.font, want.font, `${name} ${id}: the window wears the Look's type`);
+        // The Look stays alive around a placed window: tapping another chat opens that one, still placed.
+        if (place !== 'full' && !VARIANTS[name].phone) {
+          await fr.locator(`${B.item}[data-id="qa-r2"]`).dispatchEvent('click');
+          r['windows-' + id].next = await s.page.waitForFunction(p => window.WosSkinHost.looksShell.route().thread === 'qa-r2' && document.documentElement.dataset.lookPlace === p, place, { timeout: 6000 }).then(() => true, () => false);
+          assert.ok(r['windows-' + id].next, `${name} ${id}: another chat tapped in the Look opens in the window`);
+        }
+        assert.ok(await closeFront(s.page), `${name} ${id}: closing the window brings the Look back ${JSON.stringify(await front(s.page))}`);
+        await nap(600); // past the window's grow (300 ms)
+        r['windows-' + id].after = await s.page.evaluate(() => { const b = document.body.getBoundingClientRect(); return { place: document.documentElement.dataset.lookPlace || '', w: b.width, h: b.height, vw: innerWidth, vh: innerHeight, pos: getComputedStyle(document.body).position }; });
+        const a = r['windows-' + id].after;
+        assert.ok(a.place === '' && a.w >= a.vw - 1 && a.h >= a.vh - 1 && a.pos !== 'fixed', `${name} ${id}: closed, the shell is its whole self under the Look again ${JSON.stringify(a)}`);
+        r['windows-' + id].errors = s.log.errors; await s.context.close();
       }
       // ---- the owner's Look waits for Turn on; Office; a broken Look; ?look=classic ----
       {

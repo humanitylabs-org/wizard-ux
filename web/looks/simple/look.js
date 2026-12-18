@@ -54,8 +54,8 @@
       b.setAttribute('aria-label', a.name); return b;
     }));
   }
-  document.querySelector('.page').addEventListener('click', e => { const c = e.target.closest('.card'); if (c) L.chats.open(c.dataset.id).catch(() => {}); });
-  $('apps').addEventListener('click', e => { const a = e.target.closest('.app'); if (a) L.apps.open(a.dataset.app).catch(() => {}); });
+  document.querySelector('.page').addEventListener('click', e => { const c = e.target.closest('.card'); if (c) L.chats.open(c.dataset.id, c).catch(() => {}); });
+  $('apps').addEventListener('click', e => { const a = e.target.closest('.app'); if (a) L.apps.open(a.dataset.app, a).catch(() => {}); });
   $('write').addEventListener('click', () => L.compose.open().catch(() => {}));
   const opts = o => { document.body.dataset.text = o.text || 'large'; document.body.dataset.dark = String(!!o.dark); };
   L.options.watch(opts);

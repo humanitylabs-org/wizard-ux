@@ -16,6 +16,25 @@
   "ink": "#1d1d1b",
   "accent": "#2f6fd6"
  },
+ "windows": {
+  "fontFallback": "sans",
+  "radius": 14,
+  "border": {
+   "width": 1,
+   "color": "#d6d3cc",
+   "style": "solid"
+  },
+  "shadow": "soft",
+  "titlebar": "plain",
+  "bubbles": {
+   "shape": "round",
+   "owner": {
+    "bg": "#2f6fd6",
+    "ink": "#ffffff"
+   }
+  },
+  "place": "full"
+ },
  "permissions": [
   "chats.list",
   "chats.watch",

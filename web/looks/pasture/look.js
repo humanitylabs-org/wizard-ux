@@ -60,7 +60,7 @@
     }
   }, 2800);
   window.addEventListener('resize', () => paint());
-  field.addEventListener('click', e => { const s = e.target.closest('.sheep'); if (s) L.chats.open(s.dataset.id).catch(() => {}); });
+  field.addEventListener('click', e => { const s = e.target.closest('.sheep'); if (s) L.chats.open(s.dataset.id, s).catch(() => {}); });
   document.getElementById('new').addEventListener('click', () => L.compose.open().catch(() => {}));
   const opts = o => { document.body.dataset.sky = o.sky || 'day'; document.body.dataset.names = String(o.names !== false); };
   L.options.watch(opts);

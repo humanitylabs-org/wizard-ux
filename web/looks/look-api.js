@@ -1,8 +1,8 @@
 /* Wizard Look API client, wizard.look/1 (wizard-ux issue 3044). A Look's index.html loads this with a relative
  * <script src>, then calls WizardLook.ready() once it has drawn. Everything goes through postMessage to the Wizard
  * shell, which checks each call against the Look's look.json permissions. Uncaught errors are reported for you.
- *   WizardLook.ready() · .chats.list() · .chats.watch(fn) · .chats.open(id) · .compose.open(text) · .apps.list()
- *   .apps.open(id) · .voice.start() · .options.get() · .options.watch(fn) · .theme.get() · .exit() · .call(op, args)
+ *   WizardLook.ready() · .chats.list() · .chats.watch(fn) · .chats.open(id, at?) · .compose.open(text) · .apps.list()
+ *   .apps.open(id, at?) · .voice.start() · .options.get() · .options.watch(fn) · .theme.get() · .exit() · .call(op, args)
  * Every call returns a Promise; a refused call rejects with an Error whose .code is the shell's reason
  * ('permission', 'unknown-op', 'not-ready', 'not-found', 'bad-args', 'failed', 'timeout'). */
 (() => {
@@ -31,12 +31,20 @@
   window.addEventListener('error', e => report(e.error || e.message));
   window.addEventListener('unhandledrejection', e => report(e.reason));
   const sub = (kind, fn) => { on[kind].add(fn); return () => on[kind].delete(fn); };
+  // Where a chat or an app was tapped (an element of the Look, or { x, y } in the Look's pixels): the window grows from there.
+  const from = at => {
+    try {
+      if (at && typeof at.getBoundingClientRect === 'function') { const r = at.getBoundingClientRect(); return { anchor: { x: r.left + r.width / 2, y: r.top + r.height / 2 } }; }
+      if (at && Number.isFinite(at.x) && Number.isFinite(at.y)) return { anchor: { x: at.x, y: at.y } };
+    } catch (_) {}
+    return {};
+  };
   window.WizardLook = Object.freeze({
     api: API, call,
     ready: () => call('ready'),
-    chats: Object.freeze({ list: () => call('chats.list'), watch: fn => { const off = sub('chats', fn); return call('chats.watch').then(() => off); }, open: id => call('chats.open', { id }) }),
+    chats: Object.freeze({ list: () => call('chats.list'), watch: fn => { const off = sub('chats', fn); return call('chats.watch').then(() => off); }, open: (id, at) => call('chats.open', { id, ...from(at) }) }),
     compose: Object.freeze({ open: text => call('compose.open', text ? { text } : null) }),
-    apps: Object.freeze({ list: () => call('apps.list'), open: id => call('apps.open', { id }) }),
+    apps: Object.freeze({ list: () => call('apps.list'), open: (id, at) => call('apps.open', { id, ...from(at) }) }),
     voice: Object.freeze({ start: () => call('voice.start') }),
     options: Object.freeze({ get: () => call('options.get'), watch: fn => sub('options', fn) }),
     theme: Object.freeze({ get: () => call('theme.get') }),

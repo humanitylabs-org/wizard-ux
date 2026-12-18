@@ -40,10 +40,10 @@
     { op: 'error', perm: null, args: '{ message }', returns: 'true', does: 'Report an uncaught error (look-api.js sends them for you). Three in a minute and Wizard shows Classic for this load.' },
     { op: 'chats.list', perm: 'chats.list', args: '', returns: '[{ id, title, status, unread, time }]', does: 'The owner\'s chats, newest first: status is ready, working, needs-you or snoozed; time is ms since 1970. No message text (with chats.read each row also has `last`).' },
     { op: 'chats.watch', perm: 'chats.watch', args: '', returns: 'true', does: 'From now on the shell pushes { event: "chats", data: rows } whenever the chats change (rows as chats.list).' },
-    { op: 'chats.open', perm: 'chats.open', args: '{ id }', returns: 'true', does: 'The shell opens the real thread in its own window over the Look. The Look does not see it.' },
+    { op: 'chats.open', perm: 'chats.open', args: '{ id, anchor? }', returns: 'true', does: 'The shell opens the real thread in its own window over the Look, placed and styled by look.json `windows`; anchor { x, y } (the tapped spot) makes it grow from there. The Look does not see it.' },
     { op: 'compose.open', perm: 'compose.open', args: '{ text? }', returns: 'true', does: 'The shell opens its composer with the text as an unsent draft. The Look never sends.' },
     { op: 'apps.list', perm: 'apps.list', args: '', returns: '[{ id, name, icon, badge }]', does: 'The owner\'s apps; icon is a URL on this Wizard, badge a short count or empty.' },
-    { op: 'apps.open', perm: 'apps.open', args: '{ id }', returns: 'true', does: 'The shell opens the real app window over the Look. The Look never gets the app frame.' },
+    { op: 'apps.open', perm: 'apps.open', args: '{ id, anchor? }', returns: 'true', does: 'The shell opens the real app window over the Look (placed as chats.open). The Look never gets the app frame.' },
     { op: 'voice.start', perm: 'voice.start', args: '', returns: 'true', does: 'Starts the shell\'s own talk / command path (the orb), over the Look.' },
     { op: 'options.get', perm: null, args: '', returns: '{ <option id>: value }', does: 'This Look\'s options as the owner set them in Settings › Look (defaults filled in). Pushed again as { event: "options" } on change.' },
     { op: 'theme.get', perm: null, args: '', returns: '{ skin, mode, colors: { bg, ink, accent, line } }', does: 'The owner\'s skin and colours, to match them if the Look wants to.' },
@@ -62,6 +62,50 @@
   });
   const words = perms => (Array.isArray(perms) ? perms : []).filter(p => Object.hasOwn(PERMS, p)).map(p => PERMS[p]);
 
+  /* look.json `windows` (wizard-ux issue 3127): how the shell's own windows look and where they sit while the Look is
+   * worn (a chat, the composer, an app, Settings opened from it). One table: windowsOf() keeps only these keys and
+   * values, paintTheme() turns them into rules scoped to html[data-look="<id>"], and docs/LOOKS.md lists them. A Look
+   * never sends CSS or selectors; anything else is dropped. */
+  const PLACES = ['full', 'center-card', 'side-left', 'side-right', 'sheet'];
+  const shade = p => `color-mix(in srgb, black ${p}%, transparent)`;
+  const SHADOWS = Object.freeze({ none: 'none', soft: `0 18px 48px ${shade(35)}`, deep: `0 30px 90px ${shade(60)}`, pixel: `6px 6px 0 ${shade(55)}`, glow: '0 0 0 1px var(--violet), 0 0 40px color-mix(in srgb, var(--violet) 45%, transparent)' });
+  const FALLBACKS = Object.freeze({ sans: 'ui-sans-serif, system-ui, sans-serif', serif: 'Georgia, \'Times New Roman\', serif', mono: 'ui-monospace, Menlo, monospace', rounded: 'ui-rounded, \'Nunito\', system-ui, sans-serif' });
+  const BARS = ['plain', 'banner', 'tab'], LINES = ['solid', 'dashed', 'dotted', 'double', 'none'], SHAPES = ['round', 'square', 'pill'];
+  const FONT_FILE = /\.(woff2?|ttf|otf)$/i, IMAGE_FILE = /\.(png|jpe?g|webp|gif|svg)$/i;
+  const WINDOWS = Object.freeze([
+    { key: 'font', values: 'a .woff2, .woff, .ttf or .otf file in the Look\'s folder', does: 'The type of every window (titles, chat, composer, Settings).' },
+    { key: 'fontFallback', values: Object.keys(FALLBACKS).join(' / '), does: 'The kind of type to use while the font loads, or without one.' },
+    { key: 'radius', values: '0 to 40 (px)', does: 'Corner roundness of the window and its parts.' },
+    { key: 'border', values: '{ width: 0 to 6, color, style: ' + LINES.join(' / ') + ' }', does: 'The window\'s edge.' },
+    { key: 'shadow', values: Object.keys(SHADOWS).join(' / '), does: 'The shadow under the window (pixel: a hard offset block).' },
+    { key: 'titlebar', values: BARS.join(' / '), does: 'Window title bars: plain (no line), banner (filled with the accent colour) or tab (a coloured tab under the title).' },
+    { key: 'bubbles', values: '{ shape: ' + SHAPES.join(' / ') + ', owner: { bg, ink }, agent: { bg, ink } }', does: 'Chat bubbles: their shape, and the owner\'s and the agent\'s colours (the agent\'s replies get a bubble when agent is set).' },
+    { key: 'background', values: 'a .png, .jpg, .webp, .gif or .svg file in the Look\'s folder', does: 'A picture behind the chat and Settings.' },
+    { key: 'place', values: PLACES.join(' / ') + ', or { desktop, phone }', does: 'Where an opened window sits: full (today), center-card (a card with the Look around it), side-left / side-right (a panel beside the Look), sheet (rising from the bottom, the Look above it). Phones take sheet or full; a window too small for a card takes full.' },
+  ].map(Object.freeze));
+  function windowsOf(w, base) {
+    if (!isObj(w)) return null;
+    const out = {}, file = (v, re) => relPath(v) && re.test(v) ? base + v : '';
+    const num = (v, hi) => typeof v === 'number' && Number.isFinite(v) ? Math.round(Math.min(hi, Math.max(0, v))) : null;
+    const color = v => typeof v === 'string' && COLOR.test(v.trim()) ? v.trim() : '';
+    const pair = v => isObj(v) && color(v.bg) && color(v.ink) ? Object.freeze({ bg: color(v.bg), ink: color(v.ink) }) : null;
+    if (file(w.font, FONT_FILE)) out.font = file(w.font, FONT_FILE);
+    if (Object.hasOwn(FALLBACKS, w.fontFallback)) out.fontFallback = w.fontFallback;
+    if (num(w.radius, 40) !== null) out.radius = num(w.radius, 40);
+    if (isObj(w.border) && num(w.border.width, 6) !== null) out.border = Object.freeze({ width: num(w.border.width, 6), color: color(w.border.color) || 'var(--line-2)', style: LINES.includes(w.border.style) ? w.border.style : 'solid' });
+    if (Object.hasOwn(SHADOWS, w.shadow)) out.shadow = w.shadow;
+    if (BARS.includes(w.titlebar)) out.titlebar = w.titlebar;
+    if (isObj(w.bubbles)) {
+      const b = { shape: SHAPES.includes(w.bubbles.shape) ? w.bubbles.shape : '', owner: pair(w.bubbles.owner), agent: pair(w.bubbles.agent) };
+      if (b.shape || b.owner || b.agent) out.bubbles = Object.freeze(b);
+    }
+    if (file(w.background, IMAGE_FILE)) out.background = file(w.background, IMAGE_FILE);
+    const p = isObj(w.place) ? w.place : { desktop: w.place, phone: w.place };
+    const place = { desktop: PLACES.includes(p.desktop) ? p.desktop : 'full', phone: p.phone === 'sheet' ? 'sheet' : 'full' };
+    if (place.desktop !== 'full' || place.phone !== 'full') out.place = Object.freeze(place);
+    return Object.keys(out).length ? Object.freeze(out) : null;
+  }
+
   // A look.json read from the shell (built in) or the Agent Service (the owner's): anything malformed is no Look.
   const relPath = p => typeof p === 'string' && p.length <= 200 && /^[A-Za-z0-9._/-]+$/.test(p) && !p.startsWith('/') && !p.split('/').some(x => x === '..' || x === '' || x.startsWith('.'));
   function manifest(j, { id, base, own = false, hash = '' } = {}) {
@@ -79,7 +123,7 @@
     const theme = t && ['bg', 'ink', 'accent'].every(k => typeof t[k] === 'string' && COLOR.test(t[k].trim())) ? Object.freeze({ bg: t.bg.trim(), ink: t.ink.trim(), accent: t.accent.trim() }) : null;
     return Object.freeze({ id: j.id, name: text(j.name, 40) || j.id, author: text(j.author, 40), description: text(j.description, 300), own, hash: String(hash || '').slice(0, 128),
       permissions: Object.freeze([...new Set((Array.isArray(j.permissions) ? j.permissions : []).filter(p => Object.hasOwn(PERMS, p)))]),
-      options: Object.freeze(options), shells: Object.freeze(shells), theme, entry: base + entry, preview: j.preview ? base + j.preview : '' });
+      options: Object.freeze(options), shells: Object.freeze(shells), theme, windows: windowsOf(j.windows, base), entry: base + entry, preview: j.preview ? base + j.preview : '' });
   }
   const optionsOf = (look, saved = {}) => Object.fromEntries((look?.options || []).map(o => {
     const v = saved?.[o.id];
@@ -132,7 +176,10 @@
       const list = (() => { try { return sh.apps() || []; } catch (_) { return []; } })();
       return { ok: true, result: list.filter(a => isObj(a) && typeof a.id === 'string').slice(0, 200).map(a => ({ id: a.id, name: String(globalThis.WizCore?.listName?.(a) || a.name || a.id).slice(0, 60), icon: appIcon(a), badge: label(a.id).slice(0, 8) })) };
     }
-    ctx.away?.(op === 'chats.open' ? 'thread' : op === 'apps.open' ? 'app' : op === 'compose.open' ? 'compose' : 'voice', id);
+    // { anchor: { x, y } }: where in the Look it was tapped (the Look's own pixels), so the window grows from there.
+    const an = isObj(args) && isObj(args.anchor) ? args.anchor : null;
+    const anchor = an && [an.x, an.y].every(v => typeof v === 'number' && Number.isFinite(v)) ? { x: Math.round(an.x), y: Math.round(an.y) } : null;
+    ctx.away?.(op === 'chats.open' ? 'thread' : op === 'apps.open' ? 'app' : op === 'compose.open' ? 'compose' : 'voice', id, anchor);
     let done = false;
     try {
       if (op === 'chats.open') { sh.openThread(id); done = true; }
@@ -315,9 +362,10 @@
       w.done = w.inner = w.surface = false;
     }, CLOSE_SETTLE_MS);
   }
-  function away(kind = 'voice', id = '') {
+  function away(kind = 'voice', id = '', anchor = null) {
     if (!cur) return;
     cur.away = true; cur.root.dataset.away = 'true'; if (isDoc) document.documentElement.dataset.lookAway = 'true';
+    paintPlace(anchor);
     // The tap in the Look's frame was the owner's gesture: the phone's Back guard is armed now, so Back from what opens
     // comes back here instead of leaving Wizard.
     try { shellAdapter()?.armBack?.(); } catch (_) {}
@@ -340,6 +388,7 @@
     if (!cur) return;
     clearTimeout(cur.aside?.t); cur.aside = null;
     cur.away = false; delete cur.root.dataset.away; if (isDoc) delete document.documentElement.dataset.lookAway;
+    paintPlace();
     // Nothing the shell opened stays in front of (or behind) the Look: Settings left open closes.
     try { const sh = shellAdapter(); if (sh?.settingsOpen?.()) sh.closeSettings?.(); } catch (_) {}
     paintCog(); try { cur.frame.focus(); } catch (_) {}
@@ -405,14 +454,102 @@
   function paintTheme(look) {
     if (!isDoc) return;
     let el = document.getElementById('wos-look-theme');
-    const t = look?.theme;
-    if (!t) { el?.remove(); return; }
+    const t = look?.theme, rules = look ? windowRules(look) : '';
+    lookFont(look);
+    if (!t && !rules) { el?.remove(); return; }
     if (!el) { el = document.createElement('style'); el.id = 'wos-look-theme'; document.head.append(el); }
+    if (!t) { el.textContent = rules; return; } // a windows block without colours: the skin's colours, the Look's shape
     const { bg, ink, accent } = t, mix = (a, p, b) => `color-mix(in srgb, ${a} ${p}%, ${b})`;
     const vars = { bg, ink, 'ink-2': mix(ink, 74, bg), 'ink-3': mix(ink, 52, bg), line: mix(ink, 14, 'transparent'), 'line-2': mix(ink, 24, 'transparent'),
       violet: accent, 'violet-2': mix(accent, 72, ink), glass: mix(bg, 80, 'transparent'), 'glass-2': mix(bg, 90, ink), 'sk-win': mix(bg, 94, 'transparent'),
       'sk-dock': mix(bg, 96, 'black'), 'sk-dock-line': mix(ink, 10, 'transparent'), 'sk-dim': mix(bg, 75, 'transparent'), 'sk-space': '0', 'wz-base': bg, 'wz-panel': bg };
-    el.textContent = `html[data-look="${look.id}"]{${Object.entries(vars).map(([k, v]) => `--${k}:${v} !important`).join(';')}}`;
+    el.textContent = `html[data-look="${look.id}"]{${Object.entries(vars).map(([k, v]) => `--${k}:${v} !important`).join(';')}}` + rules;
+  }
+  // The Look's own font file (windows.font), added to the page's fonts as "wos-look-<id>" while the Look is worn.
+  let fontFace = null;
+  function lookFont(look) {
+    try {
+      if (fontFace) { document.fonts?.delete(fontFace); fontFace = null; }
+      const f = look?.windows?.font;
+      if (!f || typeof FontFace !== 'function' || !document.fonts) return;
+      fontFace = new FontFace(`wos-look-${look.id}`, cssUrl(f), { display: 'swap' });
+      document.fonts.add(fontFace); fontFace.load().catch(() => {});
+    } catch (_) { fontFace = null; }
+  }
+  /* look.json `windows` as rules (wizard-ux issue 3127), from the sanitised values only. They apply while the Look has
+   * stepped aside for what it opened (data-look-away), so the cog over the Look stays the shell's own, unrestyled; the
+   * card chrome (radius, edge, shadow) is the placed window's (data-look-place) and a desktop window's. */
+  const cssUrl = u => `url("${String(u).replace(/["\\\n\r()]/g, c => encodeURIComponent(c))}")`;
+  function windowRules(look) {
+    const w = look.windows; if (!w) return '';
+    const S = `html[data-look="${look.id}"][data-look-away]`, card = `html[data-look="${look.id}"][data-look-place] body,${S} .win`, bar = `${S} :is(.ch-head,.wbar,.st-page-head,.aad-ctop)`;
+    const out = [];
+    if (w.font || w.fontFallback) {
+      const fam = (w.font ? `"wos-look-${look.id}",` : '') + FALLBACKS[w.fontFallback || 'sans'];
+      out.push(`${S}{--wz-font-ui:${fam};--wz-font-display:${fam}}${S} body{font-family:var(--wz-font-ui) !important}${S} body :is(button,input,textarea,select){font-family:var(--wz-font-ui)}`);
+    }
+    const chrome = [];
+    if (w.radius !== undefined) { chrome.push(`border-radius:${w.radius}px`); out.push(`${S}{--wz-radius:${Math.min(w.radius, 18)}px}`); }
+    if (w.border) chrome.push(`border:${w.border.width}px ${w.border.style} ${w.border.color}`);
+    if (w.shadow) chrome.push(`box-shadow:${SHADOWS[w.shadow]}`);
+    if (chrome.length) out.push(`${card}{${chrome.map(c => c + ' !important').join(';')}}`);
+    if (w.titlebar === 'plain') out.push(`${bar}{background:transparent !important;border-bottom-color:transparent !important}`);
+    if (w.titlebar === 'banner') out.push(`${bar}{background:var(--violet) !important;border-bottom-color:transparent !important}${bar},${bar} :is(b,h3,span,button,.ti){color:var(--bg) !important}`);
+    if (w.titlebar === 'tab') out.push(`${bar}{background:color-mix(in srgb,var(--violet) 16%,transparent) !important;border-bottom:3px solid var(--violet) !important}`);
+    const b = w.bubbles;
+    if (b?.shape) {
+      const r = { round: ['18px', '6px'], square: ['4px', '4px'], pill: ['24px', '24px'] }[b.shape];
+      out.push(`${S} .msg .bub{border-radius:${r[0]} !important}${S} .msg.u .bub{border-bottom-right-radius:${r[1]} !important}${S} .msg.a .bub{border-bottom-left-radius:${r[1]} !important}`);
+    }
+    if (b?.owner) out.push(`${S} .msg.u .bub{background:${b.owner.bg} !important;color:${b.owner.ink} !important;border-color:transparent !important}`);
+    if (b?.agent) out.push(`${S} .msg.a .bub{background:${b.agent.bg} !important;color:${b.agent.ink} !important;padding:10px 13px !important;max-width:88% !important}`);
+    if (w.background) out.push(`${S} :is(.ch-msgs,.st-root){background-image:${cssUrl(w.background)} !important;background-size:cover !important;background-position:center !important}`);
+    return out.join('');
+  }
+  // Where an opened window sits now (look.json windows.place for this shell): a phone takes sheet or full; a window too
+  // small for a card or a panel takes full, and one too narrow for a side panel takes a card.
+  // The real window (never the placed one below: <html> stays the whole window).
+  const screenSize = () => { const h = isDoc ? document.documentElement : null; return { vw: h?.clientWidth || globalThis.innerWidth || 0, vh: h?.clientHeight || globalThis.innerHeight || 0 }; };
+  function placeNow(look) {
+    const p = look?.windows?.place; if (!p) return 'full';
+    const { vw, vh } = screenSize();
+    if (shellType() === 'phone') return vh >= 560 ? p.phone : 'full';
+    if (p.desktop === 'sheet') return vh >= 560 ? 'sheet' : 'full';
+    if (vw < 760 || vh < 520) return 'full';
+    return (p.desktop === 'side-left' || p.desktop === 'side-right') && vw < 1000 ? 'center-card' : p.desktop;
+  }
+  /* The shell's layouts size themselves by the window (innerWidth / innerHeight: the desktop's windows and panes, the
+   * phone bar below 1100 px). While it is drawn as a placed window, the window it lays out in is that window, so it
+   * reads the placed size and gets a resize; the real values come back (and another resize) once it is full again. */
+  let sized = null, resizing = false;
+  function windowSize(on) {
+    if (!isDoc || (!on && !sized)) return;
+    try {
+      if (on && !sized) {
+        const b = document.body, own = k => Object.getOwnPropertyDescriptor(window, k);
+        sized = { innerWidth: own('innerWidth'), innerHeight: own('innerHeight') };
+        Object.defineProperty(window, 'innerWidth', { configurable: true, get: () => b.clientWidth });
+        Object.defineProperty(window, 'innerHeight', { configurable: true, get: () => b.clientHeight });
+      } else if (!on) {
+        for (const [k, d] of Object.entries(sized)) { if (d) Object.defineProperty(window, k, d); else delete window[k]; }
+        sized = null;
+      }
+      resizing = true; window.dispatchEvent(new Event('resize'));
+    } catch (_) {} finally { resizing = false; }
+  }
+  function paintPlace(anchor) {
+    if (!isDoc || !cur) return;
+    const html = document.documentElement, place = cur.away ? placeNow(cur.look) : 'full';
+    if (place === 'full') { delete cur.root.dataset.place; delete html.dataset.lookPlace; } else { cur.root.dataset.place = place; html.dataset.lookPlace = place; }
+    windowSize(place !== 'full');
+    if (!anchor) return;
+    // The window grows from the tapped spot (measured on the placed window, so it starts under the finger).
+    try {
+      const r = document.body.getBoundingClientRect();
+      html.style.setProperty('--look-from', `${anchor.x - r.left}px ${anchor.y - r.top}px`);
+      html.dataset.lookGrow = 'true';
+      clearTimeout(paintPlace.t); paintPlace.t = setTimeout(() => { delete html.dataset.lookGrow; html.style.removeProperty('--look-from'); }, 450);
+    } catch (_) {}
   }
   function mount(look) {
     if (!isDoc || cur?.look.id === look.id) return;
@@ -437,7 +574,9 @@
     frame.addEventListener('load', () => { if (++mine.loads > 1 && cur === mine) fail(look, 'tried to leave its page'); });
     mine.timer = setTimeout(() => { if (cur === mine && !mine.ready) fail(look, 'did not start'); }, READY_MS);
     frame.src = look.entry;
-    document.body.append(root);
+    // Beside <body>, not in it: a placed window (look.json windows.place) is the shell's whole page drawn as a card over
+    // the Look, so the Look must sit outside that page.
+    document.documentElement.append(root);
     document.documentElement.dataset.look = look.id;
     paintTheme(look);
     // The cog follows the shell's own one (a layout repaint, a resize, the phone turning).
@@ -449,7 +588,7 @@
     if (!cur) return;
     clearTimeout(cur.timer); clearInterval(cur.cogTick); clearTimeout(cur.aside?.t); try { cur.offClosed?.(); } catch (_) {} cur.root.remove(); cur = null; watching = false; lastRows = '';
     if (liveOff) { try { liveOff(); } catch (_) {} liveOff = null; }
-    if (isDoc) { delete document.documentElement.dataset.look; delete document.documentElement.dataset.lookAway; }
+    if (isDoc) { delete document.documentElement.dataset.look; delete document.documentElement.dataset.lookAway; delete document.documentElement.dataset.lookPlace; }
     paintTheme(null);
     state.active = null; emit();
   }
@@ -460,7 +599,7 @@
     const push = () => { if (!cur || !watching) return; const rows = chatRows(L.sessions, L, cur.look.permissions), key = JSON.stringify(rows); if (key === lastRows) return; lastRows = key; post({ event: 'chats', data: rows }); };
     liveOff = L.onChange(() => { clearTimeout(t); t = setTimeout(push, 400); });
   }
-  if (isDoc) window.addEventListener('resize', () => { if (cur && !cur.away) placeCog(); });
+  if (isDoc) window.addEventListener('resize', () => { if (resizing) return; if (cur && !cur.away) placeCog(); else if (cur) paintPlace(); });
   if (isDoc) window.addEventListener('message', async e => {
     const c = cur; if (!c || e.source !== c.frame.contentWindow) return;
     const m = e.data; if (!isObj(m) || m.api !== API || typeof m.op !== 'string') return;
@@ -545,7 +684,7 @@
     });
   }
 
-  window.WosLooks = { API, SWITCH, CLASSIC, OPS, PERMS, words, manifest, optionsOf, chatRows, handle,
+  window.WosLooks = { API, SWITCH, CLASSIC, OPS, PERMS, WINDOWS, PLACES, words, manifest, optionsOf, chatRows, handle,
     get on() { return on(); }, get chosen() { return { ...state.chosen }; },
     get chosenName() { return state.chosen.id === CLASSIC ? 'Classic' : state.looks?.find(l => l.id === state.chosen.id)?.name || ''; }, get active() { return state.active; }, get state() { return { chosen: { ...state.chosen }, active: state.active, skipped: state.skipped, notice: state.notice, looks: state.looks?.map(l => l.id) || null }; },
     list, choose, adopt, consent, settle, setOption, subscribe: fn => { subs.add(fn); return () => subs.delete(fn); } };
