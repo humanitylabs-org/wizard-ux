@@ -10,6 +10,12 @@
   const RECONNECTING = 'Reconnecting…';
   const pending = result('checking', 'Checking the connection to Wizard. Messages are kept on this device while we retry.', RECONNECTING);
   let cached = null, cachedAt = 0, work = null, failureAt = -Infinity;
+  /* The phone itself has no network (airplane mode; core/poll-clock.js WosPoll.offline(), where the Android app's own
+   * signal wins over navigator.onLine): one calm state for every surface that words a failing read or send, with no
+   * "Can't reach", no retrying and no Troubleshooter (wizard-ux issue 3140). Nothing is diagnosed meanwhile. */
+  const deviceOffline = () => { try { return !!globalThis.WosPoll?.offline?.(); } catch (_) { return false; } };
+  const SAVED_OFFLINE = 'Saved · sends when you’re back online';
+  const OFFLINE = { layer: 'offline', message: 'This device has no network (airplane mode, or Wi-Fi and mobile data off). Messages are saved here and send when you’re back online.', short: 'You’re offline', action: 'none' };
   async function request(url, options = {}, json = false) {
     const controller = new AbortController(); let timer;
     try {
@@ -90,6 +96,8 @@
    *  'read'. Only a confirmed-healthy diagnosis differs: a send names the unsent message instead of the connection,
    *  a read stays neutral. Any real outage, or no diagnosis yet, keeps its connection wording for both. */
   function label(operation, { count = 1, diagnosis } = {}) {
+    // The phone has no network (wizard-ux issue 3140): nothing is retrying, the message is saved until it is back.
+    if (!diagnosis && deviceOffline()) return operation === 'send' ? (count > 1 ? `${count} messages saved · send when you’re back online` : SAVED_OFFLINE) : OFFLINE.short;
     // Graceful restart (wizard-ux issue 1362): a send that hit the restart is saved, not refused.
     if (!diagnosis && operation === 'send' && restartState()) return count > 1 ? `${count} messages saved · send after Wizard restarts` : 'Saved · sends after Wizard restarts';
     const d = diagnosis || window.WizReach.failure();
@@ -418,7 +426,10 @@
     if (JSON.stringify([restart, restartDownAt > 0]) !== before) restartChanged();
   }
   async function restartPoll() {
-    clearTimeout(restartTimer); restartTimer = 0; restartPolledAt = Date.now();
+    clearTimeout(restartTimer); restartTimer = 0;
+    // The phone has no network (issue 3140): nothing is asked and nothing is scheduled; 'online' asks again at once.
+    if (globalThis.WosPoll?.offline?.()) return;
+    restartPolledAt = Date.now();
     if (!globalThis.document?.hidden) {
       try {
         const { response, body } = await request('/wizard/health', {}, true);
@@ -524,6 +535,7 @@
   }
   // Hidden: the next health read is not kept waiting either (wizard-ux issue 2332); showing the page reads at once.
   globalThis.document?.addEventListener?.('visibilitychange', () => { if (!document.hidden) void restartPoll(); else if (!restart) { clearTimeout(restartTimer); restartTimer = 0; } });
+  if (typeof addEventListener === 'function') addEventListener('online', () => { if (!globalThis.document?.hidden) void restartPoll(); });
   globalThis.WosPoll?.changes?.on?.('restart', () => { if (!document.hidden) void restartPoll(); });
   // Every page load watches (a reload, the phone, a second device, a PWA cold start), no switch to wait for. Only a
   // page watches: without a document (a bare script context) there is nothing to show the note on.
@@ -546,7 +558,11 @@
     noteStatus,
     /** A disk or memory problem the last status report showed, { id, title, detail }, or null. */
     resource: () => resource,
+    /** True while the phone has no network (WosPoll.offline()); savedOffline is the line a waiting message shows. */
+    offline: deviceOffline,
+    savedOffline: SAVED_OFFLINE,
     failure() {
+      if (deviceOffline()) return OFFLINE;
       // A send or read that fails while the Agent Service restarts says so calmly, without a connection hunt.
       // A failure during a known hold is most likely the restart itself: look now instead of at the next poll.
       if (restartState() && !restartDownAt && Date.now() - restartPolledAt > 2000) void restartPoll();

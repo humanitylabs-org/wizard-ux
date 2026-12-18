@@ -294,7 +294,8 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
         // shows the live work row under the bubble from the tap, as a reply's turn does (wizard-ux issue 2150).
         // A new chat's first frame (still on its way to the box, no row yet) counts as Working already.
         + (pendWork ? pendWorkHtml(c, pend, s) : '')
-        + (pend.some(p => ['queued', 'sending', 'waiting'].includes(p.state)) && !working && !pendWork ? `<details class="steps live"><summary><i class="dots"><b></b><b></b><b></b></i> ${pend.some(p => p.state === 'waiting') ? (pend.every(p => p.state !== 'waiting' || globalThis.WosOutbox?.voiceWait?.(p)) ? 'Waiting for voice · will send' : 'Waiting for Wizard · will retry') : 'Sending'}</summary></details>` : '');
+        // Offline (issue 3140) the message's own row already says it is saved until the device is back: no live row.
+        + (pend.some(p => ['queued', 'sending', 'waiting'].includes(p.state)) && !working && !pendWork && !globalThis.WizReach?.offline?.() ? `<details class="steps live"><summary><i class="dots"><b></b><b></b><b></b></i> ${pend.some(p => p.state === 'waiting') ? (pend.every(p => p.state !== 'waiting' || globalThis.WosOutbox?.voiceWait?.(p)) ? 'Waiting for voice · will send' : 'Waiting for Wizard · will retry') : 'Sending'}</summary></details>` : '');
     }
     // The Daily view (issue 1469): earlier days folded above the open day, an empty Today under it before today's first post.
     const DL = !NV && typeof dailyHtml === 'function' ? dailyHtml(w, c) : null;
@@ -304,7 +305,7 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     // A saved copy painted after a failed read says so, so it never passes for a fresh one.
     // Only within the open whose read failed; the next good read clears it.
     if (!isNew && turns && c.savedFor === w.thread && c.savedNav === c.readNav)
-      msgs += `<div class="ch-renamed ch-saved" role="status"><span>${c.savedPartial ? 'Newest part of a saved copy' : 'Saved copy'}${c.savedAt ? ' from ' + esc(new Date(c.savedAt).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })) : ''} · can’t reach Wizard right now</span></div>`;
+      msgs += `<div class="ch-renamed ch-saved" role="status"><span>${c.savedPartial ? 'Newest part of a saved copy' : 'Saved copy'}${c.savedAt ? ' from ' + esc(new Date(c.savedAt).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })) : ''} · ${globalThis.WizReach?.offline?.() ? 'you’re offline' : 'can’t reach Wizard right now'}</span></div>`;
     const acts = isNew ? [] : threadActions(s, turns);
     const box = el.querySelector('.ch-msgs');
     PW?.capture(box); // save the shared eye-line record before rows above it change

@@ -100,6 +100,9 @@ window.WizCore.chatsParts.outbox = function ({ ch, CH, CHECK_SVG, elOf, esc, H, 
     // for the connection says "Waiting to send" with a clock, and can be edited or deleted before it goes.
     const offline = OUTBOX?.offlineReplies?.() ? offlineState(p, s) : '';
     if (offline) return offline;
+    // The phone has no network (issue 3140): a message on its way waits calmly, with no retry or Troubleshooter; it
+    // sends by itself the moment the device is back online (outbox.js holds it meanwhile).
+    if (['waiting', 'queued'].includes(p.state) && !OUTBOX?.voiceWait?.(p) && window.WizReach?.offline?.()) return `<span class="pst wait ob-waiting">${CLOCK_SVG}${esc(window.WizReach.savedOffline)}</span>`;
     if (p.state === 'failed') return `<span class="pst fail">Not sent · ${esc(p.error || 'Wizard didn’t take it')}</span>${OUTBOX.canRetry(p) && !window.WosModels?.foreignApp?.(s) ? `<button type="button" class="pbtn" data-obretry="${esc(p.id)}">Retry</button>` : ''}${p.audio || p.audioFile || p.body ? recover : `<button type="button" class="pbtn ghost" data-obedit="${esc(p.id)}">Edit</button>`}<button type="button" class="pbtn ghost" data-obdismissfailed="${esc(p.id)}">Dismiss</button>`;
     // The box's voice is down, Wizard is up (issue 2592): the note waits for voice, not for the connection.
     const voiceWait = OUTBOX?.voiceWait?.(p);
@@ -163,6 +166,8 @@ window.WizCore.chatsParts.outbox = function ({ ch, CH, CHECK_SVG, elOf, esc, H, 
   function threadErrHtml(c) {
     if (c.err !== 'Couldn’t load this thread') return `<div class="ch-empty">${esc(c.err)}</div>`;
     const r = c.errStatus ? null : reach();
+    // The phone has no network (issue 3140): no saved copy to show, nothing to retry or troubleshoot until it is back.
+    if (r?.layer === 'offline') return `<div class="ch-empty ch-readerr offline" role="status"><b>${esc(r.short)}</b><br>This chat isn’t saved on this device yet. It opens when you’re back online.</div>`;
     const why = c.errStatus ? `Wizard answered with an error (HTTP ${c.errStatus}).` : !r || ['checking', 'send'].includes(r.layer) ? 'The connection to Wizard dropped while reading it.' : r.message;
     return `<div class="ch-empty ch-readerr" role="status"><b>Couldn’t load this thread</b><br>${esc(why)} Retrying automatically.<br><button type="button" class="pbtn" data-chretry>Retry now</button>${r && !['checking', 'send'].includes(r.layer) ? ' ' + troubleshoot : ''}</div>`;
   }
