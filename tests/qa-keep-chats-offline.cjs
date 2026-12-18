@@ -6,7 +6,7 @@
 //   on:   switch on, Settings › Chats › "Keep chats on this device" turned on (Recent or All), wait for "Saved", the box
 //         goes away, reload: every chat in the list opens with its messages and its picture; a chat not kept says so in
 //         one line instead of grey bars. The storage line and the cap are checked too.
-// QA_MODE=off|on|both (default both). QA_SHELLS=phone,desktop,narrow. QA_SKINS=nebula,grove (dark, light).
+// QA_MODE=off|on|both (default both). QA_SHELLS=phone,desktop,narrow. QA_SKINS=nebula,obsidian-light (dark, light).
 // Shots and report.json go to QA_OUT.
 // Usage: QA_PLAYWRIGHT=<module> [QA_WEB=<web dir>] [QA_OUT=dir] node tests/qa-keep-chats-offline.cjs
 const assert = require('node:assert/strict');
@@ -17,7 +17,7 @@ const repo = path.resolve(__dirname, '..'), origin = 'https://keep-chats-3132.te
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'keep-chats-offline-evidence');
 const MODES = (process.env.QA_MODE || 'both') === 'both' ? ['off', 'on'] : [process.env.QA_MODE];
 const SHELLS = (process.env.QA_SHELLS || 'phone,desktop,narrow').split(',');
-const SKINS = (process.env.QA_SKINS || 'nebula,grove').split(',');
+const SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(',');
 const N = Number(process.env.QA_CHATS || 60), TWEAK = 'wizard/keep-chats-offline';
 fs.mkdirSync(out, { recursive: true });
 const nap = ms => new Promise(r => setTimeout(r, ms));
