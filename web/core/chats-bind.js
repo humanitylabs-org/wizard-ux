@@ -148,10 +148,9 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
       const draft = it.postLeft ? it : { ...it, body: '' };
       // The reply's own thread is open here (phone and desktop alike): its words go into this composer.
       const here = w.thread && w.thread === it.sessionId && window.WosSettings?.moveDraft;
-      const moved = here ? window.WosSettings.moveDraft({ chats: { ch, setDraft }, wid: id, item: draft, outbox: OUTBOX, toast: H.toast })
-        : typeof chanEditUnsent === 'function' && chanEditUnsent(id, draft) ? true : H.editUnsent(draft);
+      const moved = here ? window.WosSettings.moveDraft({ chats: { ch, setDraft }, wid: id, item: draft, outbox: OUTBOX, toast: H.toast }) : H.editUnsent ? H.editUnsent(draft) : false;
       if (here && moved) { renderChats(w); setTimeout(() => elOf(id)?.querySelector('.ch-compose textarea')?.focus(), 50); }
-      if (moved === false) OUTBOX.resume(qid); else if (moved !== true) setTimeout(() => { if (OUTBOX.get(qid)) OUTBOX.resume(qid); }, 2000);
+      if (moved !== true) OUTBOX.resume(qid); // (every edit path answers true once the words are in a composer)
       return true;
     }
     const qd = e.target.closest('[data-obqdelete]'); if (qd) {

@@ -813,7 +813,8 @@
   function offlineTurn(it) {
     if (!it.offlineQueued || !offlineReplies()) return false;
     for (const id of running.keys()) if (id !== it.id && items.get(id)?.offlineQueued) return true;
-    for (const x of items.values()) if (x !== it && x.offlineQueued && x.createdAt < it.createdAt && eligible(x, ['queued', 'waiting'])) return true;
+    // (a voice note waiting for the box's voice, issue 2592, never holds the others)
+    for (const x of items.values()) if (x !== it && x.offlineQueued && x.waitingFor !== 'voice' && x.createdAt < it.createdAt && eligible(x, ['queued', 'waiting'])) return true;
     return false;
   }
   const free = it => !running.has(it.id) && !laneBusy(it) && !audioCapped(it) && !offlineTurn(it);

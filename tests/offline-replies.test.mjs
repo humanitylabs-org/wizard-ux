@@ -80,11 +80,16 @@ test('switch on: a reply waiting for the connection says Waiting to send, with E
   assert.match(paint(true, text('waiting', { postLeft: true })), /data-obqdelete/);
 });
 
-test('switch on: repeated failures say Couldn’t send with Retry and Delete', () => {
-  const html = paint(true, text('failed', { error: 'Wizard was unavailable (502)' }));
+test('switch on: a reply that waited offline and kept failing says Couldn’t send with Retry and Delete', () => {
+  const html = paint(true, text('failed', { error: 'Wizard was unavailable (502)', offlineQueued: true }));
   assert.match(html, /Couldn’t send · Wizard was unavailable \(502\)/);
   assert.match(html, /data-obretry="wos-1"/);
   assert.match(html, /data-obqdelete="wos-1"/);
+  // Any other failed send keeps main's row (Not sent, Edit, Dismiss).
+  const other = paint(true, text('failed', { error: 'x' }));
+  assert.match(other, /Not sent · x/);
+  assert.match(other, /data-obdismissfailed/);
+  assert.doesNotMatch(other, /Couldn’t send|data-obq/);
 });
 
 test('switch off: the waiting and failed rows read exactly as on main', () => {

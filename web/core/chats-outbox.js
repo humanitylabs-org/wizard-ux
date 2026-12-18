@@ -128,7 +128,9 @@ window.WizCore.chatsParts.outbox = function ({ ch, CH, CHECK_SVG, elOf, esc, H, 
     const id = esc(p.id), text = !p.audio && !p.audioFile && !p.audioType && !p.postLeft && !p.steerRunId;
     const edit = text ? `<button type="button" class="pbtn ghost" data-obqedit="${id}">Edit</button>` : '';
     const del = `<button type="button" class="pbtn ghost" data-obqdelete="${id}">Delete</button>`;
-    if (p.state === 'failed') return `<span class="pst fail">Couldn’t send · ${esc(p.error || 'Wizard didn’t take it')}</span>${OUTBOX.canRetry(p) && !window.WosModels?.foreignApp?.(s) ? `<button type="button" class="pbtn" data-obretry="${id}">Retry</button>` : ''}${edit}${del}`;
+    // A reply that waited offline and then kept failing; a recording keeps its Recover too.
+    const recover = H.recoverUnsent && (p.audio || p.audioFile || p.body) ? `<button type="button" class="pbtn ghost" data-obrecover="${id}">Recover</button>` : '';
+    if (p.state === 'failed') return p.offlineQueued ? `<span class="pst fail">Couldn’t send · ${esc(p.error || 'Wizard didn’t take it')}</span>${OUTBOX.canRetry(p) && !window.WosModels?.foreignApp?.(s) ? `<button type="button" class="pbtn" data-obretry="${id}">Retry</button>` : ''}${edit}${recover}${del}` : '';
     if (!OUTBOX.offlineWaiting(p)) return '';
     const label = `<span class="pst wait ob-waiting">${CLOCK_SVG}Waiting to send</span>`;
     return p.state === 'waiting' ? label + edit + del : label;
