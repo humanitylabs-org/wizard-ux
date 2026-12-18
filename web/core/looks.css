@@ -30,9 +30,10 @@ html[data-look-grow] body { animation: wos-look-grow 300ms cubic-bezier(.2, .8, 
 @keyframes wos-look-grow { from { transform: scale(.12); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { html[data-look-grow] body { animation: none; } }
 .wos-look-cog { position: fixed; z-index: 2147482001; display: flex; align-items: center; justify-content: center; box-sizing: border-box; padding: 0; margin: 0; border: 0;
-  background: var(--wz-panel); color: var(--ink); cursor: pointer; -webkit-touch-callout: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  border-radius: 50%; background: var(--wz-panel); color: var(--ink); cursor: pointer; -webkit-touch-callout: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 .wos-look-cog[hidden] { display: none; }
 .wos-look-cog * { pointer-events: none; }
+.wos-look-cog svg { min-width: 50%; min-height: 50%; } /* the icon fills half the round button whatever size the shell draws it */
 .wos-look-cog-plain svg { width: 60%; height: 60%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .wos-look-cog:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
 .wos-look-notice { position: fixed; z-index: 2147482003; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); max-width: min(92vw, 520px); padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px;

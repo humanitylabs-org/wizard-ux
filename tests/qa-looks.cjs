@@ -140,8 +140,15 @@ async function openLook(page) {
 const sectionIds = page => page.evaluate(() => { const box = [...document.querySelectorAll('.st-page, .st-inner')].find(n => n.querySelector('[data-settings-feature="look"], [data-settings-feature="looks"]') && n.getClientRects().length) || document; return [...box.querySelectorAll('[data-settings-feature]')].filter(n => n.getClientRects().length).map(n => n.dataset.settingsFeature); });
 const shot = async (page, name) => { if (out) await page.screenshot({ path: path.join(out, name) }); };
 // The shell's own Settings button (under a Look, or in Classic) and the Look's cog, as rects.
-const shellCog = page => page.evaluate(() => { const b = [...document.querySelectorAll('button[aria-label^="Settings"], #settingsBtn')].find(x => !x.closest('.wos-look, .st-root, [hidden], [inert]') && x.getBoundingClientRect().width >= 12 && getComputedStyle(x).visibility !== 'hidden'); if (!b) return null; const r = b.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; });
-const lookCog = page => page.evaluate(() => { const c = document.querySelector('.wos-look-cog'); if (!c || c.hidden) return null; const r = c.getBoundingClientRect(); const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), onTop: top === c || c.contains(top), label: c.getAttribute('aria-label') }; });
+// cx/cy: the centre of the cog icon inside it (the button's own centre when it has no drawn icon).
+const shellCog = page => page.evaluate(() => { const b = [...document.querySelectorAll('button[aria-label^="Settings"], #settingsBtn')].find(x => !x.closest('.wos-look, .st-root, [hidden], [inert]') && x.getBoundingClientRect().width >= 12 && getComputedStyle(x).visibility !== 'hidden'); if (!b) return null; const r = b.getBoundingClientRect(); const i = b.querySelector('svg')?.getBoundingClientRect(); const ic = i && i.width >= 4 ? i : r; return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), cx: Math.round(ic.x + ic.width / 2), cy: Math.round(ic.y + ic.height / 2) }; });
+const lookCog = page => page.evaluate(() => { const c = document.querySelector('.wos-look-cog'); if (!c || c.hidden) return null; const r = c.getBoundingClientRect(); const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); const cs = getComputedStyle(c); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), cx: Math.round(r.x + r.width / 2), cy: Math.round(r.y + r.height / 2), round: cs.borderRadius === '50%', parts: c.querySelectorAll('svg').length, text: c.textContent.trim(), onTop: top === c || c.contains(top), label: c.getAttribute('aria-label') }; });
+// The cog over a Look is one compact round button holding only the cog icon (no bar, label or tinted box; try-wizard
+// issue 451), 32 to 44 px, centred where the shell's own cog icon is.
+const compactCog = (name, cog, shellAt) => {
+  assert.ok(cog.round && cog.w === cog.h && cog.w >= 32 && cog.w <= 44 && cog.parts === 1 && !cog.text, `${name}: the cog is a compact round icon button ${JSON.stringify(cog)}`);
+  if (shellAt) assert.ok(Math.abs(cog.cx - shellAt.cx) <= 1 && Math.abs(cog.cy - shellAt.cy) <= 1, `${name}: the cog is centred where the shell keeps its cog ${JSON.stringify([cog, shellAt])}`);
+};
 // Desktop ways to close the app a door opened: Esc, browser Back, the focused window's × (Classic) or the panel's hide (AI apps).
 const DESK_WAYS = ['esc', 'browser', 'x'];
 async function deskClose(page, way) {
@@ -224,7 +231,7 @@ async function closeFront(page) {
         assert.equal(await s.page.locator('.wos-look-door, .wos-look-menu').count(), 0, `${name}: no corner door`);
         r.cog = await lookCog(s.page);
         assert.ok(r.cog && r.cog.onTop && r.cog.label === 'Settings', `${name}: the cog is over the Look ${JSON.stringify(r.cog)}`);
-        if (r.offCog) for (const k of ['x', 'y', 'w', 'h']) assert.ok(Math.abs(r.cog[k] - r.offCog[k]) <= 1, `${name}: the cog is where the shell keeps it (${k}) ${JSON.stringify([r.cog, r.offCog])}`);
+        compactCog(name, r.cog, r.offCog);
         r.sheep = await fr.locator('.sheep').count();
         assert.equal(r.sheep, ROWS.length, `${name}: one sheep per chat`);
         r.states = await fr.locator('.sheep').evaluateAll(n => n.map(x => x.dataset.status).sort());
@@ -358,6 +365,7 @@ async function closeFront(page) {
         await nap(900);
         const cog = await lookCog(s.page);
         assert.ok(cog && cog.onTop, `${name} ${id}: the cog is over the Look`);
+        compactCog(`${name} ${id}`, cog, r.offCog);
         r[id + 'Fits'] = await s.page.frameLocator('.wos-look-frame').locator('body').evaluate(b => ({ w: innerWidth, h: innerHeight, sw: document.documentElement.scrollWidth }));
         assert.ok(r[id + 'Fits'].sw <= r[id + 'Fits'].w + 1, `${name} ${id}: no sideways scroll ${JSON.stringify(r[id + 'Fits'])}`);
         await shot(s.page, `looks-${name}-${id}.png`);

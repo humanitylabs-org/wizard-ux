@@ -25,7 +25,10 @@
   const X = () => window.__wux || null;
   // on: the desktop shell and the AI apps view (the one view with an Apps column)
   // (Chats left, Apps right, wizard-os issue 1341, switch wizard/two-sidebars: the view's wide layout of before, no rail)
-  const on = () => { try { return root.dataset.shell === 'desktop' && root.dataset.layout === 'ai-apps' && !(root.dataset.tweaks || '').split(' ').includes('wizard/two-sidebars') && !!X()?.arrange; } catch (_) { return false; } };
+  // (a Look other than Classic worn, html[data-look] (core/looks.js): the split is Classic's, try-wizard issue 449: it
+  // rests, kept for Classic, and what the Look opens shows alone)
+  const looked = () => !!root.dataset.look;
+  const on = () => { try { return root.dataset.shell === 'desktop' && root.dataset.layout === 'ai-apps' && !(root.dataset.tweaks || '').split(' ').includes('wizard/two-sidebars') && !looked() && !!X()?.arrange; } catch (_) { return false; } };
   const read = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); return v && typeof v === 'object' ? v : {}; } catch (_) { return {}; } };
   const write = v => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (_) {} };
   let state = read();   // { alock: 'left' | 'right' | null, aad2: a split was made here, chats: AI chats' side of a split, tip: true once shown }
@@ -181,7 +184,9 @@
   const HEADS = '#stage :is(.aad-ptop, .aad-stop), .aad-side .aad-sh';
   // (Chats left, Apps right, wizard-os issue 1341, switch wizard/two-sidebars: the AI apps view without the rail. Its
   // split, lock and AI chats side are left as they are, so the switch off brings them back; only the buttons go.)
-  const resting = () => { try { return root.dataset.shell === 'desktop' && root.dataset.layout === 'ai-apps' && (root.dataset.tweaks || '').split(' ').includes('wizard/two-sidebars'); } catch (_) { return false; } };
+  // (A Look worn rests the same way, try-wizard issue 449: AI chats' side comes off the page, not out of the saved state,
+  // and comes back with Classic.)
+  const resting = () => { try { return root.dataset.shell === 'desktop' && root.dataset.layout === 'ai-apps' && ((root.dataset.tweaks || '').split(' ').includes('wizard/two-sidebars') || looked()); } catch (_) { return false; } };
   /* The column follows the split (wizard-ux issue 2913, switch wizard/apprail-follows-split, off by default): while a
    * split shows and a click in the column fills its right side (no lock, or Lock left), html[data-app-rail-at="split"]
    * asks the view to put the column right before the right side (layouts/ai-apps/desktop-panes.js followSplit); with
@@ -194,7 +199,7 @@
     relayout();
   }
   function paint() {
-    if (!on() && resting()) { for (const b of doc.querySelectorAll('[data-rail-lock], [data-rail-close]')) b.remove(); setAt(''); return; }
+    if (!on() && resting()) { for (const b of doc.querySelectorAll('[data-rail-lock], [data-rail-close]')) b.remove(); setAt(''); if (looked() && 'appRailChats' in root.dataset) { delete root.dataset.appRailChats; relayout(); } return; }
     if (!on()) { unmount(); return; }
     const sp = split(), keepNodes = new Set();
     // (AI chats was a side, its app has gone: AI chats alone again, the view's one app at a time)
@@ -322,17 +327,19 @@
   });
   let queued = false;
   const soon = () => { if (queued) return; queued = true; (globalThis.requestAnimationFrame || setTimeout)(() => { queued = false; paint(); }); };
-  let unsub = null, laid = '', restored = false;
+  let unsub = null, laid = '', restored = false, lookedWas = false;
   function wire() {
     if (on() && !unsub && window.WizDesktop?.host?.onChange) unsub = window.WizDesktop.host.onChange(soon);
     // the AI apps view lays its panes out again when it comes or goes
     const sig = `${on()}|${root.dataset.layout || ''}`;
     if (sig !== laid) { const first = !laid; laid = sig; if (!first && root.dataset.layout === 'ai-apps') setTimeout(() => dispatchEvent(new Event('resize')), 0); }
     // (AI chats was a side of the split before a reload: it is again, once the view shows the app beside it)
-    if (on() && !restored) { restored = true; if (['left', 'right'].includes(state.chats) && !chatsSide()) { root.dataset.appRailChats = state.chats; settling = Date.now() + 5000; relayout(); } }
+    // (and once a worn Look is gone: Classic's split as he left it, try-wizard issue 449)
+    if (on() && (!restored || lookedWas)) { restored = true; if (['left', 'right'].includes(state.chats) && !chatsSide()) { root.dataset.appRailChats = state.chats; settling = Date.now() + 5000; relayout(); } }
+    lookedWas = looked();
     under(); soon();
   }
-  new MutationObserver(wire).observe(root, { attributes: true, attributeFilter: ['data-shell', 'data-layout', 'data-skin', 'data-tweaks'] });
+  new MutationObserver(wire).observe(root, { attributes: true, attributeFilter: ['data-shell', 'data-layout', 'data-skin', 'data-tweaks', 'data-look'] });
   try { window.WizCore?.panes?.subscribe?.(soon); } catch (_) {}
   // (the desktop and the view come up after this file: the app list arriving and the view's first layout wire it up, so a
   // split kept from before a reload comes back once they are there)
