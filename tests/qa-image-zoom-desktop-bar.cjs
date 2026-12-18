@@ -80,6 +80,15 @@ function placed(g, where) {
       await d.keyboard.press('ArrowLeft'); await d.waitForTimeout(300); ok((await geo(d)).i === 0, `${name}: arrow keys still move between pictures`);
       await d.close();
     }
+    // A window too narrow for one row (390 px, or browser zoom): the group gets its own centred row, nothing is cut off.
+    {
+      const n = await browser.newPage({ viewport: { width: 390, height: 700 } });
+      await open(n, base + '/desktop', pics(3)); const g = await geo(n);
+      const row = g.btns.filter(([, b]) => b);
+      ok(g.inBar && g.zoom && Math.abs((g.zoom.l + g.zoom.r) / 2 - g.vw / 2) <= 2 && g.zoom.t >= g.stage.b - .5, 'very narrow window: the group is still centred under the picture');
+      ok(row.length === 4 && row.every(([, b]) => b.l >= 0 && b.r <= g.vw && !overlaps(b, g.zoom)), `very narrow window: ‹ Share Save › all fit, nothing overlaps (${JSON.stringify(row.map(([k, b]) => [k, Math.round(b.l), Math.round(b.r)]))})`);
+      await n.close();
+    }
     // A single picture (no gallery arrows), then a video and a PDF-like file: no zoom group in the bar.
     const d = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     await open(d, base + '/desktop', pics(1));
