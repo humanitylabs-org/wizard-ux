@@ -1,0 +1,190 @@
+'use strict';
+// Keep chats on this device (wizard-ux issue 3132, switch wizard/keep-chats-offline, off by default), in a real browser
+// on a disposable synthetic box (every write is refused). Runs the shell as served, phone 412 and desktop 1440/900:
+//   off:  switch off, the page's requests, storage keys, IndexedDB names and caches are recorded; then the box goes away
+//         (every /wizard/* read fails, as on a plane) and the page reloads: only chats this device happened to read open.
+//   on:   switch on, Settings › Chats › "Keep chats on this device" turned on (Recent or All), wait for "Saved", the box
+//         goes away, reload: every chat in the list opens with its messages and its picture; a chat not kept says so in
+//         one line instead of grey bars. The storage line and the cap are checked too.
+// QA_MODE=off|on|both (default both). QA_SHELLS=phone,desktop,narrow. QA_SKINS=nebula,grove (dark, light).
+// Shots and report.json go to QA_OUT.
+// Usage: QA_PLAYWRIGHT=<module> [QA_WEB=<web dir>] [QA_OUT=dir] node tests/qa-keep-chats-offline.cjs
+const assert = require('node:assert/strict');
+const { chromium } = require('../tools/qa-playwright.cjs');
+const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
+const fs = require('node:fs'), path = require('node:path');
+const repo = path.resolve(__dirname, '..'), origin = 'https://keep-chats-3132.test', prefix = '/wizard-os-home/';
+const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'keep-chats-offline-evidence');
+const MODES = (process.env.QA_MODE || 'both') === 'both' ? ['off', 'on'] : [process.env.QA_MODE];
+const SHELLS = (process.env.QA_SHELLS || 'phone,desktop,narrow').split(',');
+const SKINS = (process.env.QA_SKINS || 'nebula,grove').split(',');
+const N = Number(process.env.QA_CHATS || 60), TWEAK = 'wizard/keep-chats-offline';
+fs.mkdirSync(out, { recursive: true });
+const nap = ms => new Promise(r => setTimeout(r, ms));
+const now = Math.floor(Date.now() / 1000);
+const IMG = 'a'.repeat(31) + '1';
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+const sessions = Array.from({ length: N }, (_, i) => ({ id: 'qa-k' + i, title: `Kept chat ${i}`, source: 'webui', started_at: now - i * 3600 - 60, last_active: now - i * 3600, message_count: 2, preview: `Answer for chat ${i}` }));
+const rowsOf = i => [
+  { id: 1, role: 'user', content: `Question ${i}`, timestamp: now - i * 3600 - 60 },
+  { id: 2, role: 'assistant', content: `Answer for chat ${i}` + (i === 0 ? `\n<helm_attachments>${JSON.stringify({ inline: true, items: [{ id: IMG, name: 'pic.png', mime: 'image/png', bytes: PNG.length }] })}</helm_attachments>` : ''), timestamp: now - i * 3600 },
+];
+const report = { web, cases: [] };
+
+async function boot(browser, { w, h, shell, skin, mode, keep }) {
+  const phone = shell === 'phone';
+  const context = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, isMobile: phone, hasTouch: phone, serviceWorkers: 'allow', reducedMotion: 'reduce' });
+  const state = { down: false, reqs: [], errors: [] };
+  await context.routeWebSocket('**/*', x => x.close());
+  await context.addInitScript(({ shell, skin, mode, tweak, keep }) => {
+    if (window !== top) return;
+    if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
+    const base = { 'wos.shell': shell === 'phone' ? 'phone' : 'desktop', 'wux.shell': shell === 'phone' ? 'phone' : 'desktop', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': skin, 'wos.channel.v1': 'latest' };
+    if (shell !== 'phone') base['wos.desktop-view.v1'] = 'ai-apps';
+    if (mode === 'on') base['wos.skin-tweaks.v1'] = JSON.stringify({ version: 1, preset: 'none', off: {}, mix: { [tweak]: true } });
+    if (keep) base['wos.keep-chats.v1'] = JSON.stringify(keep);
+    for (const [k, v] of Object.entries(base)) localStorage.setItem(k, v);
+  }, { shell, skin, mode, tweak: TWEAK, keep: keep || null });
+  await context.route('**/*', async r => {
+    const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
+    if (u.origin !== origin) return r.abort();
+    if (!p.startsWith(prefix)) state.reqs.push(method + ' ' + p + (p.includes('/messages') ? '' : u.search));
+    if (state.down && !p.startsWith(prefix)) return r.abort('internetdisconnected');
+    if (p.includes('/v1/runs')) return r.abort();
+    if (!['GET', 'HEAD'].includes(method)) return r.fulfill({ status: 405, json: { error: 'Synthetic fixture refuses this write' } });
+    if (p === '/wizard/v1/apps') return r.fulfill({ json: { apps: [] } });
+    if (p === prefix + 'installed-apps.json') return r.fulfill({ json: { apps: [] } });
+    if (p.startsWith(prefix)) {
+      const f = decodeURIComponent(p.slice(prefix.length) || 'index.html'), abs = path.resolve(web, f);
+      if (abs.startsWith(path.resolve(web) + path.sep) && fs.existsSync(abs) && fs.statSync(abs).isFile()) return r.fulfill({ path: abs });
+      return r.fulfill({ status: 404, body: 'No synthetic static asset' });
+    }
+    if (p === '/wizard/attachments/' + IMG) return r.fulfill({ contentType: 'image/png', body: PNG });
+    if (p === '/wizard/v1/sent') return r.fulfill({ json: { rows: [], next: null, check: null } });
+    if (p === '/wizard/v1/agent-inbox') return r.fulfill({ json: { records: [], check: null } });
+    if (p === '/wizard/thread-seen') return r.fulfill({ json: { state: { initializedAt: 1, threads: {} } } });
+    if (p === '/wizard/v1/pages/wizard-look/look.json') return r.fulfill({ status: 404, json: { error: 'not_here' } });
+    if (p === '/wizard/v1/ui-preferences') return r.fulfill({ json: { migrations: { 'launcher-seed-v1': true } } });
+    if (p === '/wizard/v1/channels') return r.fulfill({ json: { schema: 'wizard.channels/1', sort: 'az', channels: [], tags: true } });
+    if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: sessions, has_more: false } });
+    const m = /^\/wizard\/hermes\/api\/sessions\/([^/]+)(\/messages)?$/.exec(p);
+    if (m) {
+      const i = sessions.findIndex(s => s.id === decodeURIComponent(m[1]));
+      if (i < 0) return r.fulfill({ status: 404, json: { error: 'not_found' } });
+      if (m[2]) return r.fulfill({ json: Number(u.searchParams.get('offset')) ? { data: [], pagination: { returned: 0 } } : { data: rowsOf(i), pagination: { returned: 2 } } });
+      return r.fulfill({ json: { session: sessions[i] } });
+    }
+    return r.fulfill({ json: ownerRead(p) });
+  });
+  const page = await context.newPage(); page.on('pageerror', e => state.errors.push(e.message));
+  const ready = async () => {
+    if (phone) {
+      await page.waitForFunction(() => window.__wos && !window.WosWelcome?.active && window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy && window.WizCore?.phoneSections, null, { timeout: 45000 });
+      await page.addStyleTag({ content: '#wosWelcome{display:none!important}' });
+    } else {
+      await page.waitForFunction(() => window.__wux && window.WosExperience && !window.WosExperience.state.busy && window.WizLive, null, { timeout: 45000 });
+      await page.mouse.move(w / 2, h / 2);
+    }
+    await nap(800);
+  };
+  await page.goto(origin + prefix + (phone ? 'index.html?phone' : 'desktop.html'));
+  await ready();
+  return { context, page, state, ready, phone };
+}
+const storage = page => page.evaluate(async () => ({
+  local: Object.keys(localStorage).filter(k => k !== 'qaBoot').sort(),
+  idb: (await indexedDB.databases?.() || []).map(d => d.name).sort(),
+  caches: (await caches.keys()).sort(),
+}));
+const openChat = (page, phone, sid) => page.evaluate(([phone, sid]) => phone ? __wos.openWizardThread(sid) : __wux.openThread(sid), [phone, sid]);
+const threadText = page => page.evaluate(() => [...document.querySelectorAll('[data-chats]')].filter(n => n.getClientRects().length).map(n => n.innerText).join('\n'));
+async function chatShows(page, phone, i) {
+  await openChat(page, phone, 'qa-k' + i);
+  for (let t = 0; t < 30; t++) {
+    const txt = await threadText(page);
+    if (txt.includes(`Answer for chat ${i}`)) return { i, shown: true };
+    if (/isn.t saved on this device/i.test(txt)) return { i, shown: false, line: true };
+    await nap(100);
+  }
+  const txt = await threadText(page);
+  return { i, shown: false, line: false, skeleton: await page.evaluate(() => !!document.querySelector('[data-chats] .ch-skel, [data-chats] .skel, [data-chats] [class*="skel"]')), text: txt.slice(-200) };
+}
+async function openKeepSetting(page, phone) {
+  await page.evaluate(phone => phone ? __wos.openSettings('keep-chats') : __wux.openSettings('keep-chats'), phone);
+  await page.waitForSelector('[data-keep-chats]', { timeout: 15000 });
+  await nap(400);
+}
+async function run() {
+  const browser = await chromium.launch();
+  const sizes = { phone: [412, 915], desktop: [1440, 900], narrow: [900, 800] };
+  try {
+    for (const mode of MODES) for (const shell of SHELLS) for (const skin of (shell === 'phone' ? SKINS : SKINS.slice(0, 1))) {
+      const [w, h] = sizes[shell], tag = `${mode}-${shell}-${skin}`, c = { tag };
+      const b = await boot(browser, { w, h, shell, skin, mode });
+      const { page, state, phone } = b;
+      await nap(2500);
+      // The box goes away; for the All round the whole browser goes offline too (context.setOffline, the shell from its worker).
+      const offlineRound = async (name, step, real) => {
+        state.down = true;
+        if (real) await b.context.setOffline(true);
+        await page.reload(); await b.ready(); await nap(1200);
+        const res = [];
+        for (let i = 0; i < N; i += step) res.push(await chatShows(page, phone, i));
+        c[name] = { opened: res.filter(r => r.shown).map(r => r.i), line: res.filter(r => r.line).map(r => r.i), neither: res.filter(r => !r.shown && !r.line).slice(0, 3) };
+        await page.screenshot({ path: path.join(out, `${tag}-${name}.png`) });
+      };
+      const pick = async (sel, label) => {
+        await openKeepSetting(page, phone);
+        await page.click(sel);
+        await page.waitForFunction(() => /Saved/.test(document.querySelector('[data-keep-chats]')?.innerText || ''), null, { timeout: 90000 });
+        await nap(300);
+        c[label] = await page.evaluate(() => document.querySelector('[data-keep-chats]').innerText.split('\n').slice(0, 3).join(' | '));
+        await page.screenshot({ path: path.join(out, `${tag}-${label}.png`) });
+        return page.evaluate(n => Array.from({ length: n }, (_, i) => !!window.WizLive.savedMessages('qa-k' + i)).filter(Boolean).length, N);
+      };
+      if (mode === 'on') {
+        // switch on, setting off: same as today (the 12 Ready chats the preload reads, nothing more)
+        c.settingOffReads = new Set(state.reqs.filter(r => r.includes('/messages'))).size;
+        await openKeepSetting(page, phone);
+        await page.screenshot({ path: path.join(out, `${tag}-setting-off.png`) });
+        c.panel = await page.evaluate(() => { const g = document.querySelector('[data-keep-chats]'); let n = g, bg = ''; while (n && n !== document.documentElement) { const v = getComputedStyle(n).backgroundColor; if (v && !/rgba\(0, 0, 0, 0\)|transparent/.test(v)) { bg = v; break; } n = n.parentElement; } return { text: g.innerText, bg, color: getComputedStyle(g.querySelector('b')).color }; });
+        if (shell === 'phone') {
+          c.keptRecent = await pick('[data-keep-chats-on]', 'savedRecent');
+          c.picture = await page.evaluate(async id => !!(await (await caches.open('wos-chat-keep-v1')).match('/wizard/attachments/' + id)), IMG);
+          await offlineRound('offlineRecent', 1);
+          state.down = false; await page.reload(); await b.ready(); await nap(1500);
+          c.keptAll = await pick('[data-keep-chats-scope="all"]', 'savedAll');
+        } else c.keptAll = await pick('[data-keep-chats-on]', 'savedAll') && await pick('[data-keep-chats-scope="all"]', 'savedAll');
+        await offlineRound('offlineAll', 1, process.env.QA_REAL_OFFLINE !== '0');
+        await openChat(page, phone, 'qa-k0'); await nap(1500);
+        c.debug = await page.evaluate(async id => ({ ctl: !!navigator.serviceWorker.controller, cached: !!(await (await caches.open('wos-chat-keep-v1')).match('/wizard/attachments/' + id)), f: await fetch('/wizard/attachments/' + id).then(r => r.status, e => String(e)), srcs: [...document.querySelectorAll('[data-chats] img')].map(x => x.src.slice(-60)) }), IMG);
+        c.pictureOffline = await page.evaluate(() => { const im = [...document.querySelectorAll('[data-chats] img')].find(x => /attachments/.test(x.src)); return im ? { ok: im.complete && im.naturalWidth > 0 } : null; });
+        await page.screenshot({ path: path.join(out, `${tag}-picture-offline.png`) });
+      } else {
+        c.reqs = [...new Set(state.reqs)].sort();
+        c.storage = await storage(page);
+        await offlineRound('offline', 10);
+      }
+      c.errors = state.errors.slice(0, 5);
+      report.cases.push(c); console.log(JSON.stringify(c).slice(0, 1500));
+      await b.context.close();
+    }
+  } finally { await browser.close(); fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2)); }
+  for (const c of report.cases) {
+    if (!c.tag.startsWith('on-')) continue;
+    assert.ok(c.settingOffReads <= 16, c.tag + ': switch on, setting off reads like today');
+    assert.match(c.panel.text, /Keep chats on this device/, c.tag);
+    assert.ok(c.panel.bg, c.tag + ': panel is opaque');
+    if (c.tag.startsWith('on-phone')) {
+      assert.equal(c.keptRecent, 50, c.tag + ': Recent keeps the last 50');
+      assert.equal(c.picture, true, c.tag + ': the picture is kept');
+      assert.deepEqual(c.offlineRecent.opened, Array.from({ length: 50 }, (_, i) => i), c.tag + ': the 50 kept chats open offline');
+      assert.deepEqual(c.offlineRecent.line, Array.from({ length: N - 50 }, (_, i) => 50 + i), c.tag + ': the others say so in one line');
+    }
+    assert.equal(c.keptAll, N, c.tag + ': All keeps every chat');
+    assert.equal(c.offlineAll.opened.length, N, c.tag + ': every chat opens offline');
+    assert.deepEqual(c.pictureOffline, { ok: true }, c.tag + ': its picture shows offline');
+  }
+  console.log('PASS', report.cases.map(c => c.tag).join(' '));
+}
+run().catch(e => { console.error(e); process.exit(1); });

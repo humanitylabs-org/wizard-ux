@@ -1,0 +1,110 @@
+// Keep chats on this device (wizard-ux issue 3132, switch wizard/keep-chats-offline, off by default). Runs the real
+// keeper block of web/live.js (it sits beside the thread cache) in a vm with a fake list, thread cache and storage:
+//   switch off, or switch on with the setting off: no reads, no writes, nothing kept beyond today's cache;
+//   setting on: Recent reads the newest 50 chats, newest first, and stamps "Saved"; All reads every chat;
+//   mobile data waits unless allowed; the 200 MB cap (messages plus pictures) drops the oldest chats first.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+const src = fs.readFileSync(new URL('../web/live.js', import.meta.url), 'utf8');
+const block = src.slice(src.indexOf('  /* ---- Keep chats on this device'), src.indexOf('  /* The channel store (above)'));
+assert.ok(block.length > 2000, 'the keeper block is in live.js');
+
+function boot({ tweaks = '', keep = null, n = 60, type, image = 0 } = {}) {
+  const store = new Map(keep ? [['wos.keep-chats.v1', JSON.stringify(keep)]] : []), writes = [], reads = [];
+  const t0 = Date.parse('2026-12-18T12:00:00Z');
+  const sessions = Array.from({ length: n }, (_, i) => ({ id: 'c' + i, activityAt: new Date(t0 - i * 3600e3).toISOString(), messageCount: 2, lastAssistantAt: 'a' + i, lastUserAt: 'u' + i }));
+  const TC = new Map(), INFLIGHT = new Map();
+  const rowsOf = i => [{ role: 'assistant', content: 'Answer ' + i + (image ? `<helm_attachments>${JSON.stringify({ items: [{ id: i.toString(16).padStart(32, '0'), name: 'p.png', mime: 'image/png', bytes: image }] })}</helm_attachments>` : '') }];
+  const L = { sessions, ok: true, cached: false, session: id => sessions.find(s => s.id === id) };
+  const ctx = {
+    L, TC, INFLIGHT, TC_MAX: 40, tcReady: Promise.resolve(), tcOpen: async () => null,
+    keepable: id => !!id, revOf: s => s ? [s.messageCount, s.lastAssistantAt, s.lastUserAt].join('|') : '',
+    // the real bgRead stores through tcPut, which evicts with keepEvict while the setting is on
+    bgRead: async id => { reads.push(id); const v = { id, rows: rowsOf(+id.slice(1)), rev: ctx.revOf(L.session(id)), at: Date.now() }; TC.set(id, v); const K = ctx.keepPrefs(); for (const k of K ? ctx.keepEvict(K) : []) TC.delete(k); return v.rows; },
+    document: { documentElement: { dataset: { tweaks } }, currentScript: null },
+    localStorage: { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => { writes.push(k); store.set(k, String(v)); } },
+    navigator: { onLine: true, connection: type ? { type } : undefined },
+    window: { dispatchEvent() {} }, Event: class { constructor(t) { this.type = t; } },
+    addEventListener() {}, MutationObserver: class { observe() {} }, setTimeout: (f, ms) => setTimeout(f, Math.min(ms || 0, 5)),
+    location: { href: 'https://box.test/wizard-os-home/index.html' }, URL, Date, JSON, Promise, Map, Set, WeakMap, Number, String, Array, Math, Object,
+  };
+  vm.createContext(ctx);
+  vm.runInContext(block + '\n;this.keepPrefs = keepPrefs; this.keepEvict = keepEvict;', ctx);
+  return { ctx, L, TC, store, writes, reads };
+}
+
+test('switch off: no reads, no writes, the setting cannot be written', async () => {
+  for (const keep of [null, { on: true, scope: 'all' }]) {
+    const b = boot({ keep });
+    assert.equal(b.L.keepChats.on(), false);
+    assert.equal(b.L.keepChats.switchOn(), false);
+    await b.L.keepChats.run();
+    b.L.keepChats.set({ on: true });
+    await new Promise(r => setTimeout(r, 20));
+    assert.deepEqual(b.reads, [], 'no background reads');
+    assert.deepEqual(b.writes, [], 'no storage written');
+  }
+});
+
+test('switch on, setting off: same as today', async () => {
+  const b = boot({ tweaks: 'wizard/x wizard/keep-chats-offline' });
+  assert.equal(b.L.keepChats.switchOn(), true);
+  assert.equal(b.L.keepChats.on(), false);
+  await b.L.keepChats.run();
+  assert.deepEqual(b.reads, []);
+  assert.deepEqual(b.writes, []);
+  assert.equal(b.L.keepChats.status().on, false);
+});
+
+test('Recent keeps the newest 50, newest first, and says Saved; All keeps every chat', async () => {
+  const b = boot({ tweaks: 'wizard/keep-chats-offline' });
+  b.L.keepChats.set({ on: true });
+  await new Promise(r => setTimeout(r, 30));
+  await b.L.keepChats.run();
+  assert.deepEqual(b.reads, Array.from({ length: 50 }, (_, i) => 'c' + i), 'newest 50, newest first');
+  const s = b.L.keepChats.status();
+  assert.equal(s.on, true); assert.equal(s.scope, 'recent'); assert.ok(s.savedAt > 0, 'Saved stamped'); assert.ok(s.bytes > 0, 'storage counted');
+  assert.equal(b.L.keepChats.saved('c49'), true); assert.equal(b.L.keepChats.saved('c55'), false);
+  // nothing changed: a second run reads nothing
+  b.reads.length = 0; await b.L.keepChats.run(); assert.deepEqual(b.reads, []);
+  // a new message in one chat: only that chat is read again
+  b.L.session('c3').messageCount = 3; await b.L.keepChats.run(); assert.deepEqual(b.reads, ['c3']);
+  b.reads.length = 0; b.L.keepChats.set({ scope: 'all' });
+  await new Promise(r => setTimeout(r, 30)); await b.L.keepChats.run();
+  assert.equal(b.TC.size, 60, 'All keeps every chat');
+});
+
+test('mobile data waits unless the owner allows it', async () => {
+  const b = boot({ tweaks: 'wizard/keep-chats-offline', keep: { on: true, scope: 'recent' }, type: 'cellular' });
+  await b.L.keepChats.run();
+  assert.deepEqual(b.reads, []);
+  b.L.keepChats.set({ mobile: true });
+  await new Promise(r => setTimeout(r, 30)); await b.L.keepChats.run();
+  assert.equal(b.reads.length, 50);
+});
+
+test('the cap drops the oldest chats first, pictures counted', async () => {
+  // 60 chats, each with a 9 MB picture: about 22 fit under 200 MB, and those are the newest
+  const b = boot({ tweaks: 'wizard/keep-chats-offline', keep: { on: true, scope: 'all' }, image: 9e6 });
+  await b.L.keepChats.run();
+  const kept = [...b.TC.keys()].map(k => +k.slice(1)).sort((x, y) => x - y);
+  assert.ok(kept.length >= 20 && kept.length <= 23, `kept ${kept.length}`);
+  assert.deepEqual(kept, Array.from({ length: kept.length }, (_, i) => i), 'the newest stay, the oldest went');
+  assert.ok(b.L.keepChats.status().bytes <= 200e6, 'under the cap');
+  assert.equal(b.L.keepChats.status().full, true, 'Settings says it is full');
+  // the next list read reads nothing past the cap
+  const n = b.reads.length; await b.L.keepChats.run();
+  assert.equal(b.reads.length, n, 'chats past the cap are not read again');
+});
+
+test('turning the setting off goes back to the 40 newest reads', async () => {
+  const b = boot({ tweaks: 'wizard/keep-chats-offline', keep: { on: true, scope: 'all' } });
+  await b.L.keepChats.run();
+  assert.equal(b.TC.size, 60);
+  b.L.keepChats.set({ on: false });
+  assert.equal(b.TC.size, 40);
+  assert.equal(b.L.keepChats.on(), false);
+});

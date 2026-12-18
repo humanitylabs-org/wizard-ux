@@ -130,6 +130,9 @@
         "Reply style": null
       }
     },
+    "keep-chats": {
+      "help": "Offline › Keep chats on this device (switch wizard/keep-chats-offline): Recent 50 or All chats, saved with pictures on Wi-Fi for offline."
+    },
     "working-order": {
       "help": "Working threads › Sort Working: the order of the Working section in Chats, the same on phone and desktop.",
       "controls": {
@@ -404,6 +407,10 @@
     "wizard/lookup-own-context": {
       "help": "Notes, chats.",
       "where": "Settings › Try new features › Look up in notes"
+    },
+    "wizard/keep-chats-offline": {
+      "help": "Saves chats for offline.",
+      "where": "Settings › Chats & app screens › Keep chats on this device"
     },
     "wizard/smart-inbox": {
       "help": "Only what blocks you.",
