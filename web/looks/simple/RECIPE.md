@@ -12,6 +12,11 @@ an owner's Look).
 and two options: `text` (choice: large, larger; default large: 18 px or 21 px base type) and `dark` (toggle, default
 off: a near-black page with light text).
 
+## Windows
+look.json `windows` (LOOKS.md, Windows): Wizard's own windows opened from this Look (a chat, the composer, an app,
+Settings) are calm and plain: the ordinary sans type, 14 px corners, a thin grey edge, plain title bars with no line, round bubbles with the owner's in blue. The window keeps the whole screen (`place: full`) so everything stays big and readable.
+`"windows": {"fontFallback": "sans", "radius": 14, "border": {"width": 1, "color": "#d6d3cc", "style": "solid"}, "shadow": "soft", "titlebar": "plain", "bubbles": {"shape": "round", "owner": {"bg": "#2f6fd6", "ink": "#ffffff"}}, "place": "full"}`
+
 ## Page
 - System sans-serif type, 18 px base, warm off-white page (#f6f5f1), white cards with a light grey 1 px edge and
   16 px corners. One centred column, at most 760 px wide, 16 px side padding, 52 px clear on the right of the title for
@@ -21,14 +26,14 @@ off: a near-black page with light text).
   with a blue "Start" chip on its right. Tapping anywhere on it calls `compose.open()`, so Wizard's own composer opens,
   ready to type in (the Look never sends anything itself).
 - One plain row of apps from `apps.list`: 76 px white tiles with the icon (36 px), the name and a red badge when
-  `badge` is set; it scrolls sideways when it overflows. Tap: `apps.open(id)`.
+  `badge` is set; it scrolls sideways when it overflows. Tap: `apps.open(id, tapped element)`.
 - Three groups with small grey uppercase headings and a count: "Needs you · 1" (`needs-you`), "Working · 2"
   (`working`), "Done · 3" (`ready` and `snoozed`). An empty group is hidden. Phone: one card per row; 760 px and
   wider: two cards per row.
 - Each card: a 12 px dot (red for needs you, blue for working, dark when unread, grey otherwise), the title in
   semibold (extra bold when unread) and one grey line: "Waiting for your answer", "Working on it", "New reply",
   "Snoozed" or "Done", then " · 5 min ago". Needs-you cards get a 2 px red edge on a pale warm background. Tap a card:
-  `chats.open(id)`. At most 60 cards, newest first. The page repaints once a minute so the times stay right.
+  `chats.open(id, tapped element)`. At most 60 cards, newest first. The page repaints once a minute so the times stay right.
 - No chats: "No chats yet. Write above to start one."
 
 ## Start

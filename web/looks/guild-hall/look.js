@@ -82,8 +82,8 @@
       b.setAttribute('aria-label', a.name); return b;
     }));
   }
-  $('hall').addEventListener('click', e => { const d = e.target.closest('.hero'); if (d) L.chats.open(d.dataset.id).catch(() => {}); });
-  $('stalls').addEventListener('click', e => { const d = e.target.closest('.stall'); if (d) L.apps.open(d.dataset.app).catch(() => {}); });
+  $('hall').addEventListener('click', e => { const d = e.target.closest('.hero'); if (d) L.chats.open(d.dataset.id, d).catch(() => {}); });
+  $('stalls').addEventListener('click', e => { const d = e.target.closest('.stall'); if (d) L.apps.open(d.dataset.app, d).catch(() => {}); });
   $('post').addEventListener('click', () => L.compose.open().catch(() => {}));
   const opts = o => { document.body.dataset.hour = o.hour || 'evening'; };
   L.options.watch(opts);

@@ -68,8 +68,8 @@
       b.setAttribute('aria-label', a.name); return b;
     }));
   }
-  $('map').addEventListener('click', e => { const s = e.target.closest('.ship'); if (s) L.chats.open(s.dataset.id).catch(() => {}); });
-  $('consoles').addEventListener('click', e => { const d = e.target.closest('.console'); if (d) L.apps.open(d.dataset.app).catch(() => {}); });
+  $('map').addEventListener('click', e => { const s = e.target.closest('.ship'); if (s) L.chats.open(s.dataset.id, s).catch(() => {}); });
+  $('consoles').addEventListener('click', e => { const d = e.target.closest('.console'); if (d) L.apps.open(d.dataset.app, d).catch(() => {}); });
   $('channel').addEventListener('click', () => L.compose.open().catch(() => {}));
   const opts = o => { document.body.dataset.alert = o.alert || 'cruise'; };
   L.options.watch(opts);

@@ -9,11 +9,16 @@ chats is a worker at a desk. Files: `look.json`, `index.html`, `look.css`, `look
 "shells": ["desktop", "phone"], "theme": { "bg": "#241a12", "ink": "#f6ead6", "accent": "#e3a44c" }, "permissions": ["chats.list", "chats.watch", "chats.open", "apps.list", "apps.open",
 "voice.start"] }` plus name, author, description and one option `lights` (choice: day, night; default day).
 
+## Windows
+look.json `windows` (LOOKS.md, Windows): Wizard's own windows opened from this Look (a chat, the composer, an app,
+Settings) are a squarer pixel-style frame: monospace type, square corners, a 4 px amber edge and a hard pixel shadow, title bars with an amber tab line, square bubbles (the owner's amber, the agent's dark wood). On a wide desktop the window is a side panel on the right with the office floor beside it (a card below 1000 px); on a phone a sheet with the desks above it.
+`"windows": {"fontFallback": "mono", "radius": 0, "border": {"width": 4, "color": "#e3a44c", "style": "solid"}, "shadow": "pixel", "titlebar": "tab", "bubbles": {"shape": "square", "owner": {"bg": "#e3a44c", "ink": "#241a12"}, "agent": {"bg": "#3a2a1c", "ink": "#f6ead6"}}, "place": {"desktop": "side-right", "phone": "sheet"}}`
+
 ## Scene
 - Monospace type. The floor is a 32 px checkerboard of two browns (night: two dark purples).
 - A sticky back wall at the top (beige, a darker skirting stripe; night: slate), 64 px in on the right for the shell's
   Settings cog: "OFFICE" in caps, then a row of doors, one per app from `apps.list`: a brown door with the app's
-  icon, its name in 9 px and a red badge when `badge` is set. Tap a door: `apps.open(id)`.
+  icon, its name in 9 px and a red badge when `badge` is set. Tap a door: `apps.open(id, tapped element)`.
 - The desks fill a grid (columns of at least 104 px). Each desk is a 32 x 32 canvas scaled to 96 px with
   `image-rendering: pixelated`, and the chat title on a dark label underneath (blue when unread, red when it needs you).
 - A yellow "Talk" button bottom centre: `voice.start()`.
@@ -27,7 +32,7 @@ chats is a worker at a desk. Files: `look.json`, `index.html`, `look.css`, `look
 - `ready`, read: leaning back, feet up on the desk, a white mug.
 - `ready`, unread: a white paper on the desk, hands on it.
 - `snoozed`: head down, eyes closed, a "z" floating.
-- Tap a desk: `chats.open(id)`; Wizard opens the real thread over the Look. At most 40 desks, newest first.
+- Tap a desk: `chats.open(id, tapped element)`; Wizard opens the real thread over the Look. At most 40 desks, newest first.
 
 ## Start
 Load `options.get` (and `options.watch`), `chats.list`, `apps.list`; paint; call `ready()` within 5 s; then

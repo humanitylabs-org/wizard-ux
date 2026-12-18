@@ -454,3 +454,67 @@ test('look-sync keeps the Look choice: parsed, newest wins, and a file without o
   assert.equal('look' in old, false);
   assert.equal('look' in json(S.merge(old, { tweaks: {} })), false);
 });
+
+// Issue 3127: look.json `windows`: the shell's own windows wear the Look's style and sit where it says.
+test("a Look's windows block: only the listed keys and values are kept, never CSS or selectors", () => {
+  const L = shellPage({ on: false }).L, base = { look: 1, id: 'x', api: 'wizard.look/1', shells: ['desktop', 'phone'] };
+  const m = w => json(L.manifest({ ...base, windows: w }, { base: 'https://box.test/looks/x/' }).windows);
+  assert.deepEqual(m({ font: 'fonts/a.woff2', fontFallback: 'serif', radius: 99, border: { width: 3, color: '#abc', style: 'double' }, shadow: 'pixel', titlebar: 'tab',
+    bubbles: { shape: 'pill', owner: { bg: '#111', ink: '#fff' }, agent: { bg: '#222' } }, background: 'bg.png', place: { desktop: 'side-left', phone: 'center-card' } }),
+  { font: 'https://box.test/looks/x/fonts/a.woff2', fontFallback: 'serif', radius: 40, border: { width: 3, color: '#abc', style: 'double' }, shadow: 'pixel', titlebar: 'tab',
+    bubbles: { shape: 'pill', owner: { bg: '#111', ink: '#fff' }, agent: null }, background: 'https://box.test/looks/x/bg.png', place: { desktop: 'side-left', phone: 'full' } });
+  // Anything else is dropped: raw CSS, other files, paths out of the folder, unknown values.
+  assert.equal(m({ font: '../x.woff2', background: 'https://evil.test/a.png', radius: '8px', border: { width: 'x' }, shadow: '0 0 1px red', titlebar: 'neon', bubbles: { shape: 'blob', owner: { bg: 'red;}', ink: '#fff' } }, place: 'everywhere', css: 'body{}' }), null);
+  assert.equal(m({ font: 'a.js', background: 'a.html' }), null);
+  assert.deepEqual(m({ place: 'sheet' }), { place: { desktop: 'sheet', phone: 'sheet' } });
+  assert.equal(L.manifest(base, { base: '' }).windows, null, 'no windows block: colour-only, as before');
+  assert.deepEqual(json(L.WINDOWS.map(w => w.key)), ['font', 'fontFallback', 'radius', 'border', 'shadow', 'titlebar', 'bubbles', 'background', 'place']);
+  for (const id of BUILT_IN) assert.ok(L.manifest(JSON.parse(read(`web/looks/${id}/look.json`)), { id, base: '' }).windows, `${id} has a windows block`);
+});
+
+test("the windows style is written into the Look's one theme sheet, scoped to the Look while it is aside", async () => {
+  const p = shellPage({ stored: { id: 'pasture', at: 1, options: {} } });
+  await p.settle();
+  const css = p.document.getElementById('wos-look-theme')?.textContent || '';
+  assert.match(css, /^html\[data-look="pasture"\]\{--bg:#13261a !important;/, 'the colours stay first, one sheet');
+  const S = 'html[data-look="pasture"][data-look-away]';
+  assert.ok(css.includes(`${S} :is(.ch-head,.wbar,.st-page-head,.aad-ctop){background:var(--violet) !important`), 'banner title bars');
+  assert.ok(css.includes(`${S} .msg.u .bub{background:#7cc35c !important;color:#13261a !important`), "the owner's bubbles");
+  assert.ok(css.includes(`${S} .msg.a .bub{background:#1f3a28 !important`), "the agent's bubbles");
+  assert.ok(css.includes('html[data-look="pasture"][data-look-place] body,' + S + ' .win{border-radius:22px !important;border:2px solid #7cc35c !important;box-shadow:'), 'the window chrome');
+  assert.ok(css.includes('background-image:url("https://box.test/wizard-os-home/looks/pasture/window-bg.svg")'), 'the picture from its own folder');
+  assert.ok(!/@import|expression|javascript:/.test(css));
+  p.L.choose('classic'); await p.settle();
+  assert.equal(p.document.getElementById('wos-look-theme'), null, 'Classic: stock windows');
+});
+
+test('a placed window: the Look stays on screen around it while aside, and closing gives the whole window back', async () => {
+  const sh = fakeShell();
+  const p = shellPage({ stored: { id: 'pasture', at: 1, options: {} }, shell: sh });
+  p.ctx.innerWidth = 390; p.ctx.innerHeight = 844; // a phone: Pasture asks for a sheet
+  await p.settle(); p.attach();
+  const html = p.document.documentElement, root = p.document.querySelector('.wos-look');
+  assert.equal(root.parentNode, html, 'the Look sits beside the page, so the page can be drawn as a window over it');
+  assert.equal((await p.send('chats.open', { id: 's1', anchor: { x: 120, y: 300 } })).ok, true);
+  assert.equal(html.dataset.lookPlace, 'sheet');
+  assert.equal(root.dataset.place, 'sheet');
+  closed(p, sh, 'back:');
+  assert.equal(root.dataset.away, undefined, 'the Look is back');
+  assert.equal(html.dataset.lookPlace, undefined, 'and the page is the whole window again');
+  // A window too small for a sheet: full, the style still applies.
+  p.ctx.innerHeight = 500;
+  await p.send('chats.open', { id: 's1' }, 'again');
+  assert.equal(html.dataset.lookPlace, undefined);
+  assert.equal(root.dataset.away, 'true');
+  closed(p, sh, 'back:');
+  // While placed the shell lays out for the placed window; the Look ending then (Classic picked from Settings opened
+  // out of it) gives the shell the real window back.
+  p.ctx.innerHeight = 844;
+  await p.send('chats.open', { id: 's1' }, 'third');
+  assert.equal(html.dataset.lookPlace, 'sheet');
+  assert.notEqual(p.ctx.innerWidth, 390, 'the placed window\'s size, not the screen\'s');
+  p.L.choose('classic'); await p.settle();
+  assert.equal(html.dataset.lookPlace, undefined);
+  assert.equal(p.ctx.innerWidth, 390, 'the real window again');
+  assert.equal(p.ctx.innerHeight, 844);
+});

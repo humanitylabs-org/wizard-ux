@@ -16,6 +16,33 @@
   "ink": "#eef6e4",
   "accent": "#7cc35c"
  },
+ "windows": {
+  "fontFallback": "rounded",
+  "radius": 22,
+  "border": {
+   "width": 2,
+   "color": "#7cc35c",
+   "style": "solid"
+  },
+  "shadow": "soft",
+  "titlebar": "banner",
+  "bubbles": {
+   "shape": "pill",
+   "owner": {
+    "bg": "#7cc35c",
+    "ink": "#13261a"
+   },
+   "agent": {
+    "bg": "#1f3a28",
+    "ink": "#eef6e4"
+   }
+  },
+  "background": "window-bg.svg",
+  "place": {
+   "desktop": "center-card",
+   "phone": "sheet"
+  }
+ },
  "permissions": [
   "chats.list",
   "chats.watch",

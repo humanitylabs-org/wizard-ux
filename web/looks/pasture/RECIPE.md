@@ -2,13 +2,18 @@
 
 A whole-window Look for Wizard (Look API `wizard.look/1`, see LOOKS.md). Each of the owner's chats is a sheep on a
 hillside. Rebuild it from an empty folder with exactly these files: `look.json`, `index.html`, `look.css`, `look.js`,
-`preview.png`, and the shell's `look-api.js` next to the folder (built in) or copied into it (an owner's Look, then load
+`preview.png`, `window-bg.svg`, and the shell's `look-api.js` next to the folder (built in) or copied into it (an owner's Look, then load
 it as `look-api.js` instead of `../look-api.js`).
 
 ## look.json
 `{ "look": 1, "id": "pasture", "api": "wizard.look/1", "entry": "index.html", "preview": "preview.png",
 "shells": ["desktop", "phone"], "theme": { "bg": "#13261a", "ink": "#eef6e4", "accent": "#7cc35c" }, "permissions": ["chats.list", "chats.watch", "chats.open", "compose.open"] }` plus
 name, author, description and two options: `sky` (choice: day, dusk, night; default day) and `names` (toggle, default on).
+
+## Windows
+look.json `windows` (LOOKS.md, Windows): Wizard's own windows opened from this Look (a chat, the composer, an app,
+Settings) are a soft rounded card: rounded type, 22 px corners, a 2 px pasture-green edge and a soft shadow, a pasture-green title banner, pill bubbles (the owner's green, the agent's dark green) and a faint grass picture (`window-bg.svg`, a 240 x 240 tile) behind the chat. On a desktop the window is a card in the middle with the field and the flock around it (tap another sheep to open its chat in the card); on a phone it rises as a sheet with the sky and the hill above it.
+`"windows": {"fontFallback": "rounded", "radius": 22, "border": {"width": 2, "color": "#7cc35c", "style": "solid"}, "shadow": "soft", "titlebar": "banner", "bubbles": {"shape": "pill", "owner": {"bg": "#7cc35c", "ink": "#13261a"}, "agent": {"bg": "#1f3a28", "ink": "#eef6e4"}}, "background": "window-bg.svg", "place": {"desktop": "center-card", "phone": "sheet"}}`
 
 ## Scene
 - Top 55 %: a sky gradient (light blue to pale blue by day, orange at dusk, deep navy at night), a round sun or moon
@@ -27,7 +32,7 @@ name, author, description and two options: `sky` (choice: day, dusk, night; defa
 - Status from `chats.list`: `working` trots and wanders to a new spot every 2.8 s (2.6 s ease); `needs-you` hops
   up and down (0.7 s) with a red "!" above; `ready` and unread grazes (head down); `ready` and read, or `snoozed`,
   sleeps (lies flat, eyes shut, a "z z" floating up).
-- Tap a sheep: `chats.open(id)`. Wizard opens the real thread over the Look; the Look never sees messages.
+- Tap a sheep: `chats.open(id, sheep)` (the window grows from it). Wizard opens the real thread over the Look; the Look never sees messages.
 - `chats.watch` keeps the flock current. At most 30 sheep (the newest chats).
 - Respect `prefers-reduced-motion`: no drifting, trotting or hopping.
 

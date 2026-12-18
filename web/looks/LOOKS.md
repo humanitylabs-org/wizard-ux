@@ -14,15 +14,40 @@ A Look replaces the whole Wizard window with something of its own: a flock of sh
 
 ## The folder
 - `look.json`:
-  `{ "look": 1, "id", "name", "author", "description", "api": "wizard.look/1", "entry": "index.html", "preview": "preview.png", "shells": ["desktop", "phone"], "theme": { "bg", "ink", "accent" }, "permissions": [...], "options": [{ "id", "label", "type": "choice" | "toggle", "values"?, "default" }] }`
+  `{ "look": 1, "id", "name", "author", "description", "api": "wizard.look/1", "entry": "index.html", "preview": "preview.png", "shells": ["desktop", "phone"], "theme": { "bg", "ink", "accent" }, "windows": { ... }, "permissions": [...], "options": [{ "id", "label", "type": "choice" | "toggle", "values"?, "default" }] }`
 - `theme`: three colours (`#rgb`, `#rrggbb` or `rgb()`): the background, the text and the accent Wizard's own
   windows wear while this Look is on (a chat, an app or Settings opened from it), so they feel part of the Look.
+- `windows` (optional): how Wizard's own windows look and where they sit while this Look is on (see Windows below).
+  Without it they only wear the `theme` colours.
 - `index.html` and its own js, css and images, linked with relative paths only. Scripts and styles must be files
   (no inline `<script>` or `style=""`); set styles from JavaScript or in the css file.
 - `look-api.js`: copy the shell's client (`web/looks/look-api.js`) into the folder and load it first
   (`<script src="look-api.js">`). It gives `window.WizardLook` and reports uncaught errors for you.
 - `preview.png`: a portrait picture of the Look (about 412 x 892), shown in Settings › Look.
 - `RECIPE.md`: a plain-English brief detailed enough to rebuild the Look from an empty folder.
+
+## Windows
+`look.json` `windows` styles Wizard's own windows (a chat, the composer, an app's window, Settings) opened from the
+Look and places them, so they feel part of the Look. Only these keys and values count; anything else is dropped (no CSS,
+no selectors). Files are paths inside the Look's folder.
+
+| key | values | what it does |
+|---|---|---|
+| `font` | a .woff2, .woff, .ttf or .otf file in the Look's folder | The type of every window (titles, chat, composer, Settings). |
+| `fontFallback` | sans / serif / mono / rounded | The kind of type to use while the font loads, or without one. |
+| `radius` | 0 to 40 (px) | Corner roundness of the window and its parts. |
+| `border` | { width: 0 to 6, color, style: solid / dashed / dotted / double / none } | The window's edge. |
+| `shadow` | none / soft / deep / pixel / glow | The shadow under the window (pixel: a hard offset block). |
+| `titlebar` | plain / banner / tab | Window title bars: plain (no line), banner (filled with the accent colour) or tab (a coloured tab under the title). |
+| `bubbles` | { shape: round / square / pill, owner: { bg, ink }, agent: { bg, ink } } | Chat bubbles: their shape, and the owner's and the agent's colours (the agent's replies get a bubble when agent is set). |
+| `background` | a .png, .jpg, .webp, .gif or .svg file in the Look's folder | A picture behind the chat and Settings. |
+| `place` | full / center-card / side-left / side-right / sheet, or { desktop, phone } | Where an opened window sits: full (today), center-card (a card with the Look around it), side-left / side-right (a panel beside the Look), sheet (rising from the bottom, the Look above it). Phones take sheet or full; a window too small for a card takes full. |
+
+Colours are `#rgb`, `#rrggbb` or `rgb()`. With a placement other than `full` the Look stays on screen and alive
+around the window: tapping another chat opens that one, and closing the window (×, Back, Esc, swipe) brings the whole
+Look back. Pass the tapped element to `chats.open(id, element)` or `apps.open(id, element)` and the window grows from it.
+Example (Pasture): `"windows": { "fontFallback": "rounded", "radius": 22, "titlebar": "banner", "bubbles": { "shape": "pill",
+"owner": { "bg": "#7cc35c", "ink": "#13261a" } }, "background": "window-bg.svg", "place": { "desktop": "center-card", "phone": "sheet" } }`
 
 ## The sandbox
 A Look runs in `<iframe sandbox="allow-scripts">` without `allow-same-origin`: an opaque origin, so no cookies, no
@@ -43,7 +68,7 @@ A Look that breaks one of these is not listed in Settings › Look or the galler
    one (1440 px) and everything in between, and the phone and desktop versions are clearly the same Look (same world,
    characters and colours). `shells` must list both `desktop` and `phone`; a Look that lists only one is refused.
 3. **The whole experience.** Picking a Look closes Settings and shows the Look. A chat, app or draft the Look opens is
-   the one on screen, in the Look's `theme` colours, and closing it (×, Back, Esc, swipe) brings the Look back, never
+   the one on screen, in the Look's `theme` colours and `windows` style and place, and closing it (×, Back, Esc, swipe) brings the Look back, never
    bare Classic. The Look stays on after a reload, after Settings and on the owner's other devices until he picks
    Classic in Settings › Look.
 
@@ -57,7 +82,7 @@ A Look that breaks one of these is not listed in Settings › Look or the galler
 Send `{ api: "wizard.look/1", id, op, args }` to `window.parent`; Wizard answers `{ api, id, ok: true, result }` or
 `{ api, id, ok: false, error }` (`permission`, `unknown-op`, `not-ready`, `not-found`, `bad-args`, `failed`).
 It also pushes `{ api, event, data }` (`chats`, `options`). With look-api.js: `WizardLook.chats.list()`,
-`WizardLook.chats.open(id)`, `WizardLook.ready()` and so on; each returns a Promise.
+`WizardLook.chats.open(id, element?)`, `WizardLook.ready()` and so on; each returns a Promise.
 
 | op | permission | args | returns | what it does |
 |---|---|---|---|---|
@@ -65,10 +90,10 @@ It also pushes `{ api, event, data }` (`chats`, `options`). With look-api.js: `W
 | `error` | none | `{ message }` | `true` | Report an uncaught error (look-api.js sends them for you). Three in a minute and Wizard shows Classic for this load. |
 | `chats.list` | `chats.list` |  | `[{ id, title, status, unread, time }]` | The owner's chats, newest first: status is ready, working, needs-you or snoozed; time is ms since 1970. No message text (with chats.read each row also has `last`). |
 | `chats.watch` | `chats.watch` |  | `true` | From now on the shell pushes { event: "chats", data: rows } whenever the chats change (rows as chats.list). |
-| `chats.open` | `chats.open` | `{ id }` | `true` | The shell opens the real thread in its own window over the Look. The Look does not see it. |
+| `chats.open` | `chats.open` | `{ id, anchor? }` | `true` | The shell opens the real thread in its own window over the Look, placed and styled by look.json `windows`; anchor { x, y } (the tapped spot) makes it grow from there. The Look does not see it. |
 | `compose.open` | `compose.open` | `{ text? }` | `true` | The shell opens its composer with the text as an unsent draft. The Look never sends. |
 | `apps.list` | `apps.list` |  | `[{ id, name, icon, badge }]` | The owner's apps; icon is a URL on this Wizard, badge a short count or empty. |
-| `apps.open` | `apps.open` | `{ id }` | `true` | The shell opens the real app window over the Look. The Look never gets the app frame. |
+| `apps.open` | `apps.open` | `{ id, anchor? }` | `true` | The shell opens the real app window over the Look (placed as chats.open). The Look never gets the app frame. |
 | `voice.start` | `voice.start` |  | `true` | Starts the shell's own talk / command path (the orb), over the Look. |
 | `options.get` | none |  | `{ <option id>: value }` | This Look's options as the owner set them in Settings › Look (defaults filled in). Pushed again as { event: "options" } on change. |
 | `theme.get` | none |  | `{ skin, mode, colors: { bg, ink, accent, line } }` | The owner's skin and colours, to match them if the Look wants to. |

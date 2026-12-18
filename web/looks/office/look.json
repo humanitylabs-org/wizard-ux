@@ -16,6 +16,32 @@
   "ink": "#f6ead6",
   "accent": "#e3a44c"
  },
+ "windows": {
+  "fontFallback": "mono",
+  "radius": 0,
+  "border": {
+   "width": 4,
+   "color": "#e3a44c",
+   "style": "solid"
+  },
+  "shadow": "pixel",
+  "titlebar": "tab",
+  "bubbles": {
+   "shape": "square",
+   "owner": {
+    "bg": "#e3a44c",
+    "ink": "#241a12"
+   },
+   "agent": {
+    "bg": "#3a2a1c",
+    "ink": "#f6ead6"
+   }
+  },
+  "place": {
+   "desktop": "side-right",
+   "phone": "sheet"
+  }
+ },
  "permissions": [
   "chats.list",
   "chats.watch",

@@ -12,12 +12,17 @@ Files: `look.json`, `index.html`, `look.css`, `look.js`, `preview.png`, and `loo
 and one option `alert` labelled Lights (choice: cruise, red-alert; default cruise; red alert turns the teal accents
 coral and the panels wine red).
 
+## Windows
+look.json `windows` (LOOKS.md, Windows): Wizard's own windows opened from this Look (a chat, the composer, an app,
+Settings) are a console panel: monospace type, 6 px corners, a 1 px teal edge with a teal glow, title bars with a teal tab line, square bubbles (the owner's teal, the agent's deep blue). On a wide desktop a side panel on the left with the star map beside it (a card below 1000 px); on a phone a sheet with the stars above it.
+`"windows": {"fontFallback": "mono", "radius": 6, "border": {"width": 1, "color": "#38e1c6", "style": "solid"}, "shadow": "glow", "titlebar": "tab", "bubbles": {"shape": "square", "owner": {"bg": "#38e1c6", "ink": "#070b18"}, "agent": {"bg": "#0f1a33", "ink": "#d9ecff"}}, "place": {"desktop": "side-left", "phone": "sheet"}}`
+
 ## Scene
 - Monospace type. Deep navy space with two faint nebula glows and a tiled starfield that drifts left over 120 s.
 - A sticky bridge bar at the top (navy gradient, a 2 px teal line under it), 64 px clear on the right for the shell's
   Settings cog: "BRIDGE" in wide-spaced teal caps, one count line ("6 ships · 2 in flight · 1 hailing"), then a row of
   consoles, one per app from `apps.list`: a dark panel with a teal top edge, the app's icon (28 px, a soft teal glow),
-  its name in 9 px and a pink badge when `badge` is set. Tap a console: `apps.open(id)`.
+  its name in 9 px and a pink badge when `badge` is set. Tap a console: `apps.open(id, tapped element)`.
 - The star map is three sectors with a faint 28 px grid: "Hailing" (pink heading, hint "Needs you"), "In flight"
   (teal, "Working") and "Docked" (amber, "Done", with a ring-shaped station top right). Phone (below 760 px): the
   sectors stack and scroll vertically; 760 px and wider: side by side. Empty lines: "No hails. All quiet.", "No ships
@@ -35,7 +40,7 @@ coral and the panels wine red).
 - `needs-you`: nose lights flashing red and white, pink rings pulsing out from the ship, and a small "HAIL" tag.
 - `ready`: amber docking clamps top and bottom; while `unread`, a teal light on the cockpit and a teal name edge.
 - `snoozed`: docked and dimmed.
-- The chat title sits in a small dark label under each ship. Tap: `chats.open(id)`; Wizard opens the real thread over
+- The chat title sits in a small dark label under each ship. Tap: `chats.open(id, tapped element)`; Wizard opens the real thread over
   the Look. At most 48 ships, newest first.
 
 ## Start

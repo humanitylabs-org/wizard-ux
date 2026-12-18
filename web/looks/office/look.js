@@ -64,8 +64,8 @@
       b.setAttribute('aria-label', a.name); return b;
     }));
   }
-  floor.addEventListener('click', e => { const d = e.target.closest('.desk'); if (d) L.chats.open(d.dataset.id).catch(() => {}); });
-  doors.addEventListener('click', e => { const d = e.target.closest('.door'); if (d) L.apps.open(d.dataset.app).catch(() => {}); });
+  floor.addEventListener('click', e => { const d = e.target.closest('.desk'); if (d) L.chats.open(d.dataset.id, d).catch(() => {}); });
+  doors.addEventListener('click', e => { const d = e.target.closest('.door'); if (d) L.apps.open(d.dataset.app, d).catch(() => {}); });
   document.getElementById('talk').addEventListener('click', () => L.voice.start().catch(() => {}));
   const opts = o => { document.body.dataset.lights = o.lights || 'day'; };
   L.options.watch(opts);
