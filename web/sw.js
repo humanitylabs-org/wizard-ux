@@ -133,21 +133,8 @@ async function complete(urls) {
   if (release) await prune(release);
   return true;
 }
-/* Keep chats on this device (wizard-ux issue 3132, switch wizard/keep-chats-offline): the page names the pictures of
- * its kept chats (live.js keepWorker); only those, and only when the network fails, answer from their saved copy. Until
- * a page names them (the switch or setting off) this worker does nothing new: private media stays with the browser. */
-const KEEP = 'wos-chat-keep-v1';
-let keepPaths = null;
-async function kept(req) {
-  try { return await fetch(req); } catch (error) {
-    const hit = await (await caches.open(KEEP)).match(new URL(req.url).pathname);
-    if (hit) return hit;
-    throw error;
-  }
-}
 self.addEventListener('message', event => {
   const d = event.data;
-  if (d && d.type === 'wos-keep-chats' && Array.isArray(d.urls)) { const p = d.urls.filter(u => typeof u === 'string' && PRIVATE_MEDIA.test(u)); keepPaths = p.length ? new Set(p) : null; return; }
   if (!d || d.type !== 'wos-shell-warm' || !Array.isArray(d.urls)) return;
   const urls = [...new Set(d.urls.filter(u => typeof u === 'string' && inScope(u)))].slice(0, 400);
   event.waitUntil(complete(urls).catch(() => false));
@@ -159,7 +146,6 @@ self.addEventListener('fetch', event => {
   if (self.WizOfflineWorker?.handles(req)) return; // pin/shared assets already have one respondWith owner
   if (req.method !== 'GET' || req.headers.has('range')) return;
   const u = new URL(req.url);
-  if (keepPaths && u.origin === self.location.origin && keepPaths.has(u.pathname)) { event.respondWith(kept(req)); return; }
   if (u.origin !== self.location.origin || PRIVATE_MEDIA.test(u.pathname)) return;
   if (!u.pathname.startsWith(SCOPE) || u.pathname === SCOPE + 'sw.js') { event.respondWith(fetch(req)); return; }
   event.respondWith(shell(event));

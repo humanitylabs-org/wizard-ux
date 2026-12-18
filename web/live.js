@@ -1788,11 +1788,15 @@
     for (const b of keepMediaOf(v.rows, voice).values()) n += b;
     SIZE.set(v, [voice, n]); return n;
   };
-  // The chats the owner asked to keep, newest first.
+  // The chats the owner asked to keep, newest first: worked out once per list read (every tcPut asks).
+  let wantMemo = null;
   function keepWant(K) {
-    const list = (L.sessions || []).filter(s => s && s.id && !s.optimistic && !s.synthetic && !s.hidden && keepable(s.id))
+    const all = L.sessions || [];
+    if (wantMemo && wantMemo.all === all && wantMemo.n === all.length && wantMemo.scope === K.scope) return wantMemo.out;
+    const list = all.filter(s => s && s.id && !s.optimistic && !s.synthetic && !s.hidden && keepable(s.id))
       .sort((a, b) => actOf(b.id) - actOf(a.id));
-    return K.scope === 'all' ? list : list.filter(s => !s.archived).slice(0, KEEP_RECENT);
+    const out = K.scope === 'all' ? list : list.filter(s => !s.archived).slice(0, KEEP_RECENT);
+    wantMemo = { all, n: all.length, scope: K.scope, out }; return out;
   }
   // What stays: the 40 newest reads (as with the setting off) and every chat asked for, then the cap, oldest chat first.
   function keepEvict(K) {
@@ -1808,21 +1812,29 @@
   // connection.type is on its own network.
   const keepNetOk = K => navigator.onLine !== false && (K.mobile || navigator.connection?.type !== 'cellular');
   const keepTell = () => { try { window.dispatchEvent(new Event('wos:keep-chats')); } catch (_) {} };
-  // The shell worker (sw.js) keeps the shell's own files and answers kept pictures. The phone page registers it on
-  // load (pwa-install.js); a desktop page only does here, with the setting on, so it opens offline too.
+  // The shell worker (sw.js) keeps the shell's own files so Wizard opens offline. The phone page registers it on load
+  // (pwa-install.js, offline-session.js); a desktop page only does here, with the setting on, with the same options.
   const KEEP_SW = (() => { try { return new URL('sw.js', document.currentScript?.src || location.href); } catch (_) { return null; } })();
   let keepReg = null;
-  const keepWorkerReady = () => keepReg || (keepReg = (async () => {
-    const SW = navigator.serviceWorker; if (!SW || !KEEP_SW) return null;
-    if (!SW.controller) {
-      const reg = await SW.register(KEEP_SW.href, { scope: new URL('./', KEEP_SW).pathname });
-      await SW.ready;
-      reg.active?.postMessage({ type: 'wos-shell-warm', urls: [location.href, ...performance.getEntriesByType('resource').map(e => e.name)] });
-      if (!SW.controller) await new Promise(r => { SW.addEventListener('controllerchange', r, { once: true }); setTimeout(r, 3000); });
-    }
-    return SW.controller || null;
-  })().catch(() => null));
-  const keepWorker = urls => { if (!urls.length) { try { navigator.serviceWorker?.controller?.postMessage({ type: 'wos-keep-chats', urls }); } catch (_) {} return; } void keepWorkerReady().then(w => { try { (w || navigator.serviceWorker?.controller)?.postMessage({ type: 'wos-keep-chats', urls }); } catch (_) {} }); };
+  const keepShell = () => keepReg || (keepReg = (async () => {
+    const SW = navigator.serviceWorker; if (!SW || !KEEP_SW || SW.controller) return;
+    const reg = await SW.register(KEEP_SW.href, { scope: new URL('./', KEEP_SW).pathname, updateViaCache: 'none' });
+    await SW.ready;
+    reg.active?.postMessage({ type: 'wos-shell-warm', urls: [location.href, ...performance.getEntriesByType('resource').map(e => e.name)] });
+  })().catch(() => {}));
+  // A kept picture or voice note that can't load (offline): its saved copy takes its place. Only while the setting is on;
+  // the copy is read from this device's Cache Storage, never fetched.
+  const KEEP_SRC = /^\/wizard\/attachments\/[0-9a-f]{32}$/;
+  async function keepMediaError(e) {
+    const el = e.target;
+    if (!el || !/^(IMG|AUDIO|VIDEO|SOURCE)$/.test(el.tagName || '') || el.dataset?.keptCopy || !keepPrefs() || typeof caches === 'undefined') return;
+    let path = ''; try { const u = new URL(el.getAttribute('src') || el.src || '', location.href); path = u.origin === location.origin ? u.pathname : ''; } catch (_) { return; }
+    if (!KEEP_SRC.test(path)) return;
+    const hit = await (await caches.open(KEEP_MEDIA)).match(path);
+    if (!hit) return;
+    el.dataset.keptCopy = '1'; el.src = URL.createObjectURL(await hit.blob());
+    if (el.tagName === 'SOURCE') el.parentElement?.load?.();
+  }
   const KEEP = { busy: false, done: 0, total: 0, error: '', full: false, stopAt: '', again: false };
   async function keepSync(K) {
     // Pictures of every kept chat, and nothing else: anything no kept chat names goes.
@@ -1836,7 +1848,6 @@
       if (await cache.match(u)) continue;
       try { const r = await fetch(u, { credentials: 'same-origin' }); if (r.ok && r.status === 200) await cache.put(u, r); } catch (_) {}
     }
-    keepWorker([...want.keys()]);
   }
   async function keepRun() {
     let K = keepPrefs(); if (!K) return;
@@ -1886,28 +1897,40 @@
       if (('scope' in patch || 'voice' in patch) && v.on) v.savedAt = 0;
       try { localStorage.setItem(KEEP_KEY, JSON.stringify(v)); } catch (_) {}
       KEEP.stopAt = ''; keepTell();
-      if (v.on) { setTimeout(keepRun, 0); return; }
-      // Off: back to the 40 newest reads, and no pictures kept.
-      if (typeof caches !== 'undefined') { void caches.delete(KEEP_MEDIA).catch(() => {}); keepWorker([]); }
-      const evict = [...TC.values()].sort((a, b) => b.at - a.at).slice(TC_MAX).map(x => x.id);
-      for (const k of evict) TC.delete(k);
-      if (evict.length) void tcOpen().then(db => { if (db) { const st = db.transaction('t', 'readwrite').objectStore('t'); for (const k of evict) st.delete(k); } }).catch(() => {});
+      keepBoot(); // on: media stand-ins and the desktop shell worker; off: what was kept goes
+      if (v.on) setTimeout(keepRun, 0);
     },
     // A chat this device has no copy of (offline): the thread says so in one line.
     saved: id => !!(keepable(id) && TC.get(id)),
     run: keepRun,
   };
-  // Once the switch is on (tweaks load after this file) with the setting on, also offline: the shell worker learns which
-  // pictures it holds, and the keeper starts.
+  // Setting (or switch) off: back to the 40 newest reads, and no pictures kept.
+  function keepClear() {
+    if (typeof caches !== 'undefined') void caches.delete(KEEP_MEDIA).catch(() => {});
+    void tcReady.then(() => {
+      const evict = [...TC.values()].sort((a, b) => b.at - a.at).slice(TC_MAX).map(x => x.id);
+      for (const k of evict) TC.delete(k);
+      if (evict.length) return tcOpen().then(db => { if (db) { const st = db.transaction('t', 'readwrite').objectStore('t'); for (const k of evict) st.delete(k); } });
+    }).catch(() => {});
+  }
+  // Tweaks load after this file. Switch and setting on (also offline): kept copies stand in for media that can't load,
+  // a desktop page gets the shell worker, and the keeper starts. Either turned off here: what was kept goes (the owner's
+  // choice stays, for if the switch comes back).
   let keepBooted = false;
+  const keepOnline = () => setTimeout(keepRun, 0);
   const keepBoot = () => {
-    if (keepBooted || !keepPrefs()) return; keepBooted = true;
-    if (typeof caches !== 'undefined') caches.open(KEEP_MEDIA).then(c => c.keys()).then(ks => keepWorker(ks.map(k => new URL(k.url).pathname))).catch(() => {});
+    const on = !!keepPrefs(); if (on === keepBooted) return;
+    keepBooted = on;
+    try {
+      if (on) { document.addEventListener('error', keepMediaError, true); addEventListener('online', keepOnline); }
+      else { document.removeEventListener('error', keepMediaError, true); removeEventListener('online', keepOnline); }
+    } catch (_) {}
+    if (!on) { keepClear(); return; }
+    void keepShell();
     if (L.ok && !L.cached) setTimeout(keepRun, 0);
   };
   try { new MutationObserver(keepBoot).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] }); } catch (_) {}
   keepBoot();
-  try { addEventListener('online', () => setTimeout(keepRun, 0)); } catch (_) {}
 
   /* The channel store (above): feed rows get this device's local state like hydrated Space rows (spaceSessions), and a
    * routed agent's row is pinned to that agent unless the main list already holds the same id. */

@@ -2,7 +2,8 @@
 // keeper block of web/live.js (it sits beside the thread cache) in a vm with a fake list, thread cache and storage:
 //   switch off, or switch on with the setting off: no reads, no writes, nothing kept beyond today's cache;
 //   setting on: Recent reads the newest 50 chats, newest first, and stamps "Saved"; All reads every chat;
-//   mobile data waits unless allowed; the 200 MB cap (messages plus pictures) drops the oldest chats first.
+//   mobile data waits unless allowed; the 200 MB cap (messages plus pictures) drops the oldest chats first;
+//   offline a kept picture that fails to load is replaced by its saved copy; turning it off drops what was kept.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -19,21 +20,27 @@ function boot({ tweaks = '', keep = null, n = 60, type, image = 0 } = {}) {
   const TC = new Map(), INFLIGHT = new Map();
   const rowsOf = i => [{ role: 'assistant', content: 'Answer ' + i + (image ? `<helm_attachments>${JSON.stringify({ items: [{ id: i.toString(16).padStart(32, '0'), name: 'p.png', mime: 'image/png', bytes: image }] })}</helm_attachments>` : '') }];
   const L = { sessions, ok: true, cached: false, session: id => sessions.find(s => s.id === id) };
+  // Cache Storage, document listeners and the data-tweaks observer, as fakes the test can drive
+  const media = new Map(), deleted = [], listeners = new Map(), observers = [];
+  const cache = { keys: async () => [...media.keys()].map(url => ({ url: 'https://box.test' + url })), match: async p => media.get(p), put: async (p, r) => { media.set(p, r); }, delete: async r => media.delete(new URL(r.url).pathname) };
   const ctx = {
+    caches: { open: async () => cache, delete: async n => { deleted.push(n); media.clear(); return true; } },
+    fetch: async () => ({ ok: true, status: 200, blob: async () => 'picture' }),
     L, TC, INFLIGHT, TC_MAX: 40, tcReady: Promise.resolve(), tcOpen: async () => null,
     keepable: id => !!id, revOf: s => s ? [s.messageCount, s.lastAssistantAt, s.lastUserAt].join('|') : '',
     // the real bgRead stores through tcPut, which evicts with keepEvict while the setting is on
     bgRead: async id => { reads.push(id); const v = { id, rows: rowsOf(+id.slice(1)), rev: ctx.revOf(L.session(id)), at: Date.now() }; TC.set(id, v); const K = ctx.keepPrefs(); for (const k of K ? ctx.keepEvict(K) : []) TC.delete(k); return v.rows; },
-    document: { documentElement: { dataset: { tweaks } }, currentScript: null },
+    document: { documentElement: { dataset: { tweaks } }, currentScript: null,
+      addEventListener: (t, f) => listeners.set(t, f), removeEventListener: (t, f) => { if (listeners.get(t) === f) listeners.delete(t); } },
     localStorage: { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => { writes.push(k); store.set(k, String(v)); } },
     navigator: { onLine: true, connection: type ? { type } : undefined },
     window: { dispatchEvent() {} }, Event: class { constructor(t) { this.type = t; } },
-    addEventListener() {}, MutationObserver: class { observe() {} }, setTimeout: (f, ms) => setTimeout(f, Math.min(ms || 0, 5)),
-    location: { href: 'https://box.test/wizard-os-home/index.html' }, URL, Date, JSON, Promise, Map, Set, WeakMap, Number, String, Array, Math, Object,
+    addEventListener() {}, removeEventListener() {}, MutationObserver: class { constructor(f) { observers.push(f); } observe() {} }, setTimeout: (f, ms) => setTimeout(f, Math.min(ms || 0, 5)),
+    location: { href: 'https://box.test/wizard-os-home/index.html', origin: 'https://box.test' }, URL: class extends URL { static createObjectURL(b) { return 'blob:kept-' + b; } }, Date, JSON, Promise, Map, Set, WeakMap, Number, String, Array, Math, Object,
   };
   vm.createContext(ctx);
   vm.runInContext(block + '\n;this.keepPrefs = keepPrefs; this.keepEvict = keepEvict;', ctx);
-  return { ctx, L, TC, store, writes, reads };
+  return { ctx, L, TC, store, writes, reads, media, deleted, listeners, observers };
 }
 
 test('switch off: no reads, no writes, the setting cannot be written', async () => {
@@ -100,11 +107,42 @@ test('the cap drops the oldest chats first, pictures counted', async () => {
   assert.equal(b.reads.length, n, 'chats past the cap are not read again');
 });
 
-test('turning the setting off goes back to the 40 newest reads', async () => {
-  const b = boot({ tweaks: 'wizard/keep-chats-offline', keep: { on: true, scope: 'all' } });
+const settle = () => new Promise(r => setTimeout(r, 30));
+test('turning the setting off goes back to the 40 newest reads and drops the kept pictures', async () => {
+  const b = boot({ tweaks: 'wizard/keep-chats-offline', keep: { on: true, scope: 'all' }, image: 1000 });
   await b.L.keepChats.run();
   assert.equal(b.TC.size, 60);
-  b.L.keepChats.set({ on: false });
+  assert.equal(b.media.size, 60, 'every kept chat\'s picture is saved');
+  b.L.keepChats.set({ on: false }); await settle();
   assert.equal(b.TC.size, 40);
+  assert.deepEqual(b.deleted, ['wos-chat-keep-v1']);
   assert.equal(b.L.keepChats.on(), false);
+  assert.equal(b.listeners.has('error'), false, 'no media stand-ins once off');
+});
+
+test('the switch turned off while the setting is on: what was kept goes', async () => {
+  const b = boot({ tweaks: 'wizard/keep-chats-offline', keep: { on: true, scope: 'all' }, image: 1000 });
+  await b.L.keepChats.run();
+  b.ctx.document.documentElement.dataset.tweaks = 'wizard/other';
+  for (const f of b.observers) f(); await settle();
+  assert.equal(b.TC.size, 40); assert.deepEqual(b.deleted, ['wos-chat-keep-v1']);
+  assert.equal(b.listeners.has('error'), false);
+});
+
+test('offline, a kept picture that fails to load is replaced by its saved copy; others are left alone', async () => {
+  const b = boot({ tweaks: 'wizard/keep-chats-offline', keep: { on: true, scope: 'recent' }, image: 1000 });
+  await b.L.keepChats.run();
+  const onError = b.listeners.get('error'); assert.ok(onError, 'listens for media errors while on');
+  const el = (src, tagName = 'IMG') => ({ tagName, src, dataset: {}, getAttribute: () => src });
+  const kept = el('/wizard/attachments/' + (0).toString(16).padStart(32, '0'));
+  await onError({ target: kept });
+  assert.equal(kept.src, 'blob:kept-picture'); assert.equal(kept.dataset.keptCopy, '1');
+  const missing = el('/wizard/attachments/' + 'f'.repeat(32)), other = el('/wizard-os-home/icon.png');
+  await onError({ target: missing }); await onError({ target: other });
+  assert.equal(missing.src, '/wizard/attachments/' + 'f'.repeat(32)); assert.equal(other.src, '/wizard-os-home/icon.png');
+});
+
+test('switch on, setting off: no media listener at boot', () => {
+  const b = boot({ tweaks: 'wizard/keep-chats-offline' });
+  assert.equal(b.listeners.has('error'), false);
 });

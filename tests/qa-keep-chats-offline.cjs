@@ -157,8 +157,7 @@ async function run() {
         } else c.keptAll = await pick('[data-keep-chats-on]', 'savedAll') && await pick('[data-keep-chats-scope="all"]', 'savedAll');
         await offlineRound('offlineAll', 1, process.env.QA_REAL_OFFLINE !== '0');
         await openChat(page, phone, 'qa-k0'); await nap(1500);
-        c.debug = await page.evaluate(async id => ({ ctl: !!navigator.serviceWorker.controller, cached: !!(await (await caches.open('wos-chat-keep-v1')).match('/wizard/attachments/' + id)), f: await fetch('/wizard/attachments/' + id).then(r => r.status, e => String(e)), srcs: [...document.querySelectorAll('[data-chats] img')].map(x => x.src.slice(-60)) }), IMG);
-        c.pictureOffline = await page.evaluate(() => { const im = [...document.querySelectorAll('[data-chats] img')].find(x => /attachments/.test(x.src)); return im ? { ok: im.complete && im.naturalWidth > 0 } : null; });
+        c.pictureOffline = await page.evaluate(() => { const im = [...document.querySelectorAll('[data-chats] img')].find(x => /attachments/.test(x.src) || x.dataset.keptCopy); return im ? { ok: im.complete && im.naturalWidth > 0 } : null; });
         await page.screenshot({ path: path.join(out, `${tag}-picture-offline.png`) });
       } else {
         c.reqs = [...new Set(state.reqs)].sort();
