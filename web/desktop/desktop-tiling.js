@@ -11,6 +11,11 @@ window.WizCore = window.WizCore || {};
 window.WizCore.desktopParts = window.WizCore.desktopParts || {};
 window.WizCore.desktopParts.tiling = function ({ $, $$, barHtml, C, canLeave, CHATS, desktopVars, esc, findWin, focused, focusInside, freshDesk, HUD_DEF, HUD_GAP, HUD_MIN, hudHasFocus, hudLayerEl, ico, winIco, listWin, mainChats, MOD, mountWin, newWin, noteSpot, panelAppW, panelChat, panelDeskApp, panelDeskRep, panelHas, panelListW, panelParkedW, panelReps, panelSlot, panelWin, panelWins, rememberClosed, removeWin, render, save, splitOf, stage, store, syncChatsPane, threadShown, toast, toggleMono, uid, winEl, winTitle, wsEl, wsOf }) {
   let closePalette, goWs, log, paintBar; // late-bound: desktop.js declares these after the call, see bindLate
+  /* A Look that brings its own chat list or app switcher (core/looks.js html[data-look-own], try-wizard issue 450) has
+   * stepped aside for one chat or app: the desk shows that window alone (tile() below: the focused one, as full screen
+   * shows it, with its own title bar), so the chats window or another app is never beside it. The desk itself is not
+   * changed: its windows tile again once the Look is back. */
+  try { new MutationObserver(() => layout()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-look-away', 'data-look-own'] }); } catch (_) {}
   /* Tiling: capped windows form a centered group; 2 split; 3+ = master + stack.
    * Host-window fullscreen keeps this readable width; explicit monocle remains immersive. */
   function layout() {
@@ -41,8 +46,11 @@ window.WizCore.desktopParts.tiling = function ({ $, $$, barHtml, C, canLeave, CH
     const rects = {};
     // Columns on request: a window that sets `share` (Video Editor's video + Feedback pair) lays the desktop out as
     // side-by-side columns in window order; windows without a share split what is left equally.
-    const shared = !d.mono && n >= 2 && n <= 4 && d.wins.some(id => desktopVars.W[id]?.share > 0);
-    if (d.mono) d.wins.forEach(id => { rects[id] = id === d.focus || n === 1 ? [g, g, W_ - 2 * g, H_ - 2 * g] : null; });
+    // (a Look with its own chat list or app switcher aside for the focused window: that window alone, try-wizard issue 450)
+    const look = document.documentElement?.dataset || {};
+    const alone = !d.mono && n >= 2 && d.wins.includes(d.focus) && look.lookAway === 'true' && !!String(look.lookOwn || '').trim();
+    const shared = !d.mono && !alone && n >= 2 && n <= 4 && d.wins.some(id => desktopVars.W[id]?.share > 0);
+    if (d.mono || alone) d.wins.forEach(id => { rects[id] = id === d.focus || n === 1 ? [g, g, W_ - 2 * g, H_ - 2 * g] : null; });
     else if (shared) {
       const cols = C.panes.columns(W_, d.wins.map(id => desktopVars.W[id]?.share), g);
       d.wins.forEach((id, j) => { rects[id] = [cols[j].x, g, cols[j].width, H_ - 2 * g]; });

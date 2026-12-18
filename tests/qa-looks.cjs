@@ -18,6 +18,8 @@
 //       Guild Hall, Simple and Starship (issue 3096) put each chat in its Needs you / Working / Done group, a real tap
 //       opens exactly that thread in the Look's colours and closing it returns, an app opens and returns, Simple's box
 //       opens the composer.
+//       A chat opened from a Look that draws the chats is alone (no Classic chat list, the chat in its room); from one
+//       that also draws the apps, no Classic app switcher either; Pasture keeps Classic's (try-wizard issue 450).
 // QA_WEB=<dir>/web serves another build, QA_OUT=<dir> keeps screenshots, QA_CASES=phone,desktop,narrow picks windows,
 // QA_ORIGIN=http://127.0.0.1:<port> takes the shell's own files (and their headers) from a running wizard-ux image.
 const assert = require('node:assert/strict');
@@ -61,12 +63,13 @@ const BUILTIN = {
 };
 for (const id of Object.keys(BUILTIN)) BUILTIN[id].bg = theme(id);
 // Issue 3127: what each built-in's look.json `windows` asks of a chat it opens (placement per shell, the owner's bubble,
-// the title bar, the type), checked in the computed style.
+// the title bar, the type), checked in the computed style. ownApps: it draws the apps too, so Classic's app switcher
+// stays out of what it opens (try-wizard issue 450).
 const WINDOWED = {
   pasture: { desktop: 'center-card', phone: 'sheet', own: 'rgb(124, 195, 92)', bar: 'banner', accent: 'rgb(124, 195, 92)', font: /Nunito|ui-rounded/, compose: '#new' },
-  office: { desktop: 'side-right', phone: 'sheet', own: 'rgb(227, 164, 76)', bar: 'tab', font: /monospace/ },
-  simple: { desktop: 'full', phone: 'full', own: 'rgb(47, 111, 214)', bar: 'plain', font: /system-ui/, compose: '#write' },
-  starship: { desktop: 'side-left', phone: 'sheet', own: 'rgb(56, 225, 198)', bar: 'tab', font: /monospace/, compose: '#channel' },
+  office: { desktop: 'side-right', phone: 'sheet', own: 'rgb(227, 164, 76)', bar: 'tab', font: /monospace/, ownApps: true },
+  simple: { desktop: 'full', phone: 'full', own: 'rgb(47, 111, 214)', bar: 'plain', font: /system-ui/, compose: '#write', ownApps: true },
+  starship: { desktop: 'side-left', phone: 'sheet', own: 'rgb(56, 225, 198)', bar: 'tab', font: /monospace/, compose: '#channel', ownApps: true },
 };
 const VARIANTS = { phone: { w: 390, h: 844, phone: true }, desktop: { w: 1440, h: 900 }, apps: { w: 1440, h: 900, view: 'ai-apps' }, narrow: { w: 900, h: 800 }, appsnarrow: { w: 900, h: 800, view: 'ai-apps', noCog: true } }; // AI apps below 1100 px: the phone's bar, no cog in Classic (the Look draws its own top right)
 const cases = (process.env.QA_CASES || 'phone,desktop,apps,narrow,appsnarrow').split(',');
@@ -420,6 +423,11 @@ async function closeFront(page) {
           assert.ok(r.appOpen, `${name} ${id}: the tapped app (${app}) is in front`);
           r.appBg = await s.page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
           assert.equal(r.appBg, B.bg, `${name} ${id}: the app wears the Look's colours`);
+          // try-wizard issue 450: the Look brings its own chats and apps, so the app is alone: no other window (the chats
+          // window the desk already had, another app) on screen beside it, no Classic chat list.
+          r.appAlone = await s.page.evaluate(() => { const vis = n => { const b = n.getBoundingClientRect(); if (b.width < 20 || b.height < 20 || n.classList.contains('gone')) return false; const at = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return !!at && n.contains(at); };
+            return { wins: [...document.querySelectorAll('.win')].filter(vis).length, lists: [...document.querySelectorAll('.ch-list .ch-row, .aad-side .ch-row')].filter(vis).length }; });
+          assert.ok(r.appAlone.wins <= 1 && r.appAlone.lists === 0, `${name} ${id}: the app is alone ${JSON.stringify(r.appAlone)}`);
           await shot(s.page, `looks-${name}-${id}-app.png`);
           r.appClosed = await closeFront(s.page);
           assert.ok(r.appClosed, `${name} ${id}: closing the app brings the Look back ${JSON.stringify(await front(s.page))}`);
@@ -469,7 +477,13 @@ async function closeFront(page) {
           const spill = [...document.body.querySelectorAll('*')].filter(n => { const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (r.right > b.right + 2 || r.left < b.left - 2) && getComputedStyle(n).visibility !== 'hidden' && !n.closest('[hidden], .wos-look-notice'); }).length;
           return { place: document.documentElement.dataset.lookPlace || 'full', body: { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) }, vw: VW, vh: VH, spill, sized: innerWidth === Math.round(b.width) || innerWidth === document.body.clientWidth,
             lookShows: out ? document.elementFromPoint(out[0], out[1]) === f && fs.visibility === 'visible' : null,
-            head: hs ? { bg: hs.backgroundColor, line: hs.borderBottomWidth } : null, own: own ? getComputedStyle(own).backgroundColor : '', font: getComputedStyle(document.body).fontFamily };
+            head: hs ? { bg: hs.backgroundColor, line: hs.borderBottomWidth } : null, own: own ? getComputedStyle(own).backgroundColor : '', font: getComputedStyle(document.body).fontFamily,
+            // try-wizard issue 450: Classic's chat list rows and app switcher entries still on screen, and how much of the
+            // window the chat has (the chats window's thread pane, or the AI apps main area).
+            ...(() => { const seen = q => [...document.querySelectorAll(q)].filter(n => { const r = n.getBoundingClientRect(); return r.width > 4 && r.height > 4 && getComputedStyle(n).visibility !== 'hidden'; }).length;
+              const dc = [...document.querySelectorAll('.dchats')].find(n => n.getClientRects().length), pm = dc?.querySelector('.pane-main'), top = [...document.querySelectorAll('.aad-ctop')].find(n => n.getClientRects().length);
+              return { lists: seen('.ch-list .ch-row, .aad-side .ch-row, .aad-side [data-sid]'), switcher: seen('#wsList .ws, .aad-vt > :is(.aad-vth, .aad-vone, .aad-vtl, .aad-vtf), .sec-side .sec-tile:not([data-sec="home"])'),
+                fill: dc && pm ? +(pm.getBoundingClientRect().width / dc.getBoundingClientRect().width).toFixed(2) : top ? +(top.getBoundingClientRect().width / b.width).toFixed(2) : null }; })() };
         });
         r['windows-' + id] = w;
         await shot(s.page, `looks-${name}-windows-${id}.png`);
@@ -488,6 +502,13 @@ async function closeFront(page) {
         if (want.bar === 'banner') assert.equal(w.head?.bg, want.accent, `${name} ${id}: the title bar is the Look's banner`);
         if (want.bar === 'tab') assert.equal(w.head?.line, '3px', `${name} ${id}: the title bar has the Look's tab line`);
         assert.match(w.font, want.font, `${name} ${id}: the window wears the Look's type`);
+        // try-wizard issue 450: one chat list and one app switcher. Every built-in Look draws the chats, so the chat it
+        // opened is alone (no Classic list beside it, the chat in its room); Pasture has no app switcher of its own, so
+        // Classic's stays; the others bring their own, so Classic's is gone.
+        assert.equal(w.lists, 0, `${name} ${id}: no Classic chat list beside the chat ${JSON.stringify(w)}`);
+        if (w.fill !== null && !VARIANTS[name].phone) assert.ok(w.fill >= 0.9, `${name} ${id}: the chat takes the list's room ${JSON.stringify(w)}`);
+        if (want.ownApps) assert.equal(w.switcher, 0, `${name} ${id}: no Classic app switcher beside the Look's own ${JSON.stringify(w)}`);
+        else assert.ok(w.switcher > 0, `${name} ${id}: the Look has no app switcher, so Classic's stays ${JSON.stringify(w)}`);
         // The Look stays alive around a placed window: tapping another chat opens that one, still placed.
         if (place !== 'full' && !VARIANTS[name].phone) {
           await fr.locator(`${B.item}[data-id="qa-r2"]`).dispatchEvent('click');
