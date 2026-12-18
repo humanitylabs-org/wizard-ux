@@ -226,6 +226,8 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     // A thread answered 404 in this open is gone: that verdict wins over cached turns and queued sends.
     else if (!isNew && c.goneFor === w.thread && c.goneNav === c.readNav && !threadAlive(w, w.thread)) msgs = threadErrHtml(c);
     else if (!turns && !isNew && !pend.length && COB) msgs = COB.rest();
+    // Offline, a thread this device never opened has no saved copy: one line says so, not grey bars (issue 3139).
+    else if (!turns && !isNew && !pend.length && c.noSavedFor === w.thread && c.noSavedNav === c.readNav && c.err !== 'Wizard sign-in needed') msgs = `<div class="ch-empty ch-nosaved" role="status">Not opened on this device yet, so there’s no saved copy. It opens once Wizard can be reached.</div>`;
     else if (!turns && !isNew && !pend.length) msgs = c.err && (c.failN > 1 || c.err !== 'Couldn’t load this thread') ? threadErrHtml(c) : skelThread();
     else {
       const all = turns || [];
