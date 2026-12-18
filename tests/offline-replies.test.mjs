@@ -47,8 +47,8 @@ test('switch off: nothing is kept, and offline there is no list (as on main)', a
   assert.equal(offline.defaultOption(), null);
 });
 
-// 2. A reply waiting for the connection: "Waiting to send" with a clock, Edit (words only, never once its request left
-//    the device) and Delete; repeated failures read "Couldn't send" with Retry and Delete. Off: main's words.
+// 2. A reply waiting for the connection: "Waiting to send" with a clock, Edit (words only) and Delete, neither once its
+//    request may have reached Wizard; repeated failures read "Couldn't send" with Retry and Delete. Off: main's words.
 const outbox = readFileSync(new URL('../web/core/chats-outbox.js', import.meta.url), 'utf8');
 function paint(on, item, { onLine = false } = {}) {
   const ctx = { console, navigator: { onLine }, globalThis: null };
@@ -76,8 +76,9 @@ test('switch on: a reply waiting for the connection says Waiting to send, with E
   assert.doesNotMatch(html, /Troubleshooter|Retry now/);
   // A voice note, or a reply whose request may already have reached Wizard: Delete only.
   assert.doesNotMatch(paint(true, text('waiting', { audioType: 'audio/webm', text: '' })), /data-obqedit/);
-  assert.doesNotMatch(paint(true, text('waiting', { postLeft: true })), /data-obqedit/);
-  assert.match(paint(true, text('waiting', { postLeft: true })), /data-obqdelete/);
+  // Its request may already be with Wizard: neither Edit nor Delete (the retry settles it under the same key).
+  assert.doesNotMatch(paint(true, text('waiting', { postLeft: true })), /data-obq/);
+  assert.match(paint(true, text('waiting', { postLeft: true })), /Waiting to send/);
 });
 
 test('switch on: a reply that waited offline and kept failing says Couldn’t send with Retry and Delete', () => {

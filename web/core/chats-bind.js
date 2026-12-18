@@ -156,6 +156,7 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
     const qd = e.target.closest('[data-obqdelete]'); if (qd) {
       if (qd.disabled) return true; qd.disabled = true;
       const qid = qd.dataset.obqdelete;
+      if (OUTBOX.get(qid)?.postLeft) { qd.disabled = false; H.toast('·', 'It may already be with Wizard · it settles when it retries', 2400); return true; }
       const kept = () => { qd.disabled = false; H.toast('!', 'Could not delete · original kept', 2400); };
       Promise.resolve(OUTBOX.cancel(qid)).then(async r => {
         if (r?.outcome === 'started') { H.toast('·', 'Already sent · it’s in the chat', 2200); return; }

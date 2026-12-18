@@ -759,6 +759,9 @@
     }
     halt(it); // the last point where a Stop withdraws the send: after this the run may exist on Wizard
     if (await holdLate(it)) return;
+    // Offline replies (issue 3133): saved before the run request leaves, so a reload while it is in flight still knows
+    // it may have reached Wizard (no Edit or Delete for it then; its retry reconciles by Idempotency-Key).
+    if (offlineReplies() && !deviceOffline() && !it.postLeft) { it.postLeft = true; await put(it); }
     admitting.add(it.id);
     let r;
     try { r = await call('/wizard/hermes/v1/runs' + aq, { method: 'POST', headers: { ...J, 'Idempotency-Key': it.id }, body: it.body }); }
@@ -837,12 +840,8 @@
     // attempt's timeout after a reload mid-retry. Other rejections (agent_files_disabled) stay readable to deliver().
     if (transcriptionTimedOut(it)) it.error = '';
     it.state = 'sending'; it.errorStatus = 0; delete it.sttRefused; await put(it);
-    const offlineStart = offlineReplies() && deviceOffline(); // (issue 3133: an attempt begun with no connection never left)
     try { await deliver(it); }
     catch (e) {
-      // Offline replies (issue 3133): a run request that already left may have reached Wizard, so that reply is no longer
-      // offered for Edit (it could post twice); one that never left can go back to the composer.
-      if (offlineReplies() && admitting.has(it.id) && !offlineStart) it.postLeft = true;
       admitting.delete(it.id);
       delete it.useServerCopy;
       if (e.stopRequested || it.cancelled) { if (it.cancelled) { delete it.cancelRequested; await put(it); } else await finishCancel(it); return; }

@@ -127,7 +127,9 @@ window.WizCore.chatsParts.outbox = function ({ ch, CH, CHECK_SVG, elOf, esc, H, 
   function offlineState(p, s) {
     const id = esc(p.id), text = !p.audio && !p.audioFile && !p.audioType && !p.postLeft && !p.steerRunId;
     const edit = text ? `<button type="button" class="pbtn ghost" data-obqedit="${id}">Edit</button>` : '';
-    const del = `<button type="button" class="pbtn ghost" data-obqdelete="${id}">Delete</button>`;
+    // A reply whose run request may have reached Wizard (postLeft) is neither edited nor deleted here: its retry, under
+    // the same Idempotency-Key, settles it without posting twice.
+    const del = p.postLeft ? '' : `<button type="button" class="pbtn ghost" data-obqdelete="${id}">Delete</button>`;
     // A reply that waited offline and then kept failing; a recording keeps its Recover too.
     const recover = H.recoverUnsent && (p.audio || p.audioFile || p.body) ? `<button type="button" class="pbtn ghost" data-obrecover="${id}">Recover</button>` : '';
     if (p.state === 'failed') return p.offlineQueued ? `<span class="pst fail">Couldn’t send · ${esc(p.error || 'Wizard didn’t take it')}</span>${OUTBOX.canRetry(p) && !window.WosModels?.foreignApp?.(s) ? `<button type="button" class="pbtn" data-obretry="${id}">Retry</button>` : ''}${edit}${recover}${del}` : '';

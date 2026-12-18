@@ -35,7 +35,7 @@ function client(origin, rows, { on, net }) {
     fetch: (path, init) => fetch(origin + path, init),
     WosModels: { snapshot: (_, route) => route, resolveRoute: async route => route },
     WizConfig: { transcribe: async () => ({ text: '' }), voicePrompt: () => '' },
-    WosAgents: { isOther: () => false, get: () => null },
+    WosAgents: { isOther: id => id === 'philosopher', get: () => null },
   };
   ctx.window = ctx; vm.runInNewContext(source, ctx);
   return { api: ctx.WosOutbox, close: () => { for (const t of timers) clearTimeout(t); } };
@@ -59,7 +59,7 @@ async function fixture(t, { on, items = [] }) {
     if (net.inFlight) net.overlap++;
     net.inFlight++;
     // The box keeps one run per Idempotency-Key: a repeat is answered, never posted again.
-    if (!seen.has(key)) { seen.add(key); runs.push({ key, session: body.session_id, input: body.input }); }
+    if (!seen.has(key)) { seen.add(key); runs.push({ key, session: body.session_id, input: body.input, url: req.url, agent: body.agent || '', model: body.model }); }
     await nap(40);
     net.inFlight--;
     if (net.mode === 'lose') { net.mode = 'up'; return req.socket.destroy(); }
@@ -150,4 +150,21 @@ test('switch on: a voice note waiting for the box’s voice never holds the repl
   f.api.pump();
   await until(() => f.api.get('wos-text')?.state === 'sent');
   assert.deepEqual(f.runs.map(r => r.input), ['after the voice note']);
+});
+
+test('switch on: a reply to a routed agent’s thread waits and goes back to that agent, in order with main-agent replies', async t => {
+  const f = await fixture(t, { on: true });
+  f.net.online = false; f.net.mode = 'offline';
+  const main = await reply(f.api, 'chat-main', 'to the main agent'); await nap(5);
+  const routed = await f.api.enqueue({ kind: 'reply', sessionId: 'chat-routed', agent: 'philosopher', text: 'to Philosopher', model: 'pm', provider: 'pp' });
+  await until(() => [main, routed].every(it => f.api.get(it.id)?.state === 'waiting'));
+  assert.ok(f.api.offlineWaiting(routed.id) && f.api.get(routed.id).offlineQueued);
+  back(f);
+  await until(() => [main, routed].every(it => f.api.get(it.id)?.state === 'sent'));
+  assert.deepEqual(f.runs.map(r => r.input), ['to the main agent', 'to Philosopher']);
+  const r = f.runs[1];
+  assert.match(r.url, /[?&]agent=philosopher\b/, 'sent to the routed agent');
+  assert.equal(r.agent, 'philosopher');
+  assert.equal(r.model, 'pm', 'on the route it was written with');
+  assert.equal(f.runs[0].agent, '');
 });
