@@ -125,6 +125,8 @@ async function run() {
       await nap(2500);
       // The box goes away; for the All round the whole browser goes offline too (context.setOffline, the shell from its worker).
       const offlineRound = async (name, step, real) => {
+        if (real) c.shellCache = await page.evaluate(async () => { const k = await (await caches.open('wos-shell-v1')).keys(); return { n: k.length, page: k.some(r => /desktop\.html$|index\.html$|wizard-os-home\/$/.test(r.url)), ctl: !!navigator.serviceWorker.controller }; });
+        if (real) assert.equal(c.shellCache.page, true, tag + ': the shell worker holds this page before it goes offline');
         state.down = true;
         if (real) { state.real = true; await b.context.setOffline(true); }
         await page.reload(); await b.ready(); await nap(1200);

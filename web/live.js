@@ -1809,15 +1809,27 @@
   // (pwa-install.js, offline-session.js); a desktop page only does here, with the setting on, with the same options.
   const KEEP_SW = (() => { try { return new URL('sw.js', document.currentScript?.src || location.href); } catch (_) { return null; } })();
   let keepReg = null;
+  // True once this page itself is in the worker's shell copy: sw.js commits a page to its cache ('wos-shell-v1', under
+  // the page's address without its query) only after every file the page loaded is saved, so then it opens offline.
+  async function keepShellSaved() {
+    if (typeof caches === 'undefined') return true;
+    const key = location.origin + location.pathname;
+    for (let i = 0; i < 120; i++) { try { if (await (await caches.open('wos-shell-v1')).match(key)) return true; } catch (_) { return true; } await new Promise(r => setTimeout(r, 500)); }
+    return false;
+  }
   const keepShell = () => keepReg || (keepReg = (async () => {
-    const SW = navigator.serviceWorker; if (!SW || !KEEP_SW || SW.controller) return;
-    const reg = await SW.register(KEEP_SW.href, { scope: new URL('./', KEEP_SW).pathname, updateViaCache: 'none' });
-    await SW.ready;
-    // Every file this page loaded: the resource timing list stops at 250 entries and the desktop loads more, so the
-    // page's own scripts and styles are named too (the worker takes up to 400, its own scope only).
-    const urls = new Set([location.href, ...[...document.scripts].map(x => x.src), ...[...document.querySelectorAll('link[href]')].map(x => x.href), ...performance.getEntriesByType('resource').map(e => e.name)].filter(Boolean));
-    reg.active?.postMessage({ type: 'wos-shell-warm', urls: [...urls] });
-  })().catch(() => {}));
+    const SW = navigator.serviceWorker; if (!SW || !KEEP_SW) return true;
+    if (!SW.controller) {
+      const reg = await SW.register(KEEP_SW.href, { scope: new URL('./', KEEP_SW).pathname, updateViaCache: 'none' });
+      await SW.ready;
+      // Every file this page loaded: the resource timing list stops at 250 entries and the desktop loads more, so the
+      // page's own scripts and styles are named too (the worker takes up to 400, its own scope only).
+      const urls = new Set([location.href, ...[...document.scripts].map(x => x.src), ...[...document.querySelectorAll('link[rel~="stylesheet"][href]')].map(x => x.href), ...performance.getEntriesByType('resource').map(e => e.name)].filter(Boolean));
+      reg.active?.postMessage({ type: 'wos-shell-warm', urls: [...urls] });
+    }
+    const ok = await keepShellSaved(); if (!ok) keepReg = null; // not yet: the next run asks again
+    return ok;
+  })().catch(() => { keepReg = null; return false; }));
   // A kept picture or voice note that can't load (offline): its saved copy takes its place. Only while the setting is on;
   // the copy is read from this device's Cache Storage, never fetched.
   const KEEP_SRC = /^\/wizard\/attachments\/[0-9a-f]{32}$/;
@@ -1875,12 +1887,13 @@
       }
       K = keepPrefs();
       if (K && keepNetOk(K)) {
-        const lost = await keepSync(K).catch(() => 1);
+        const lost = await keepSync(K).catch(() => 1), shell = await keepShell();
         const vals = [...TC.values()], bytes = vals.reduce((n, v) => n + sizeOf(v, K), 0);
         const now = keepRead(); // the owner may have changed a choice meanwhile: keep theirs
-        if (now?.on) { now.bytes = bytes; if (!failed && !lost) now.savedAt = Date.now(); try { localStorage.setItem(KEEP_KEY, JSON.stringify(now)); } catch (_) {} }
+        if (now?.on) { now.bytes = bytes; if (!failed && !lost && shell) now.savedAt = Date.now(); try { localStorage.setItem(KEEP_KEY, JSON.stringify(now)); } catch (_) {} }
         if (failed) KEEP.error = `${failed} chat${failed === 1 ? '' : 's'} couldn’t be saved; trying again later`;
         else if (lost) KEEP.error = `${lost} picture${lost === 1 ? '' : 's'} couldn’t be saved; trying again later`;
+        else if (!shell) KEEP.error = 'Wizard’s own files aren’t all saved for offline yet; trying again later';
       }
     } finally { KEEP.busy = false; keepTell(); if (KEEP.again) { KEEP.again = false; setTimeout(keepRun, 0); } }
   }
