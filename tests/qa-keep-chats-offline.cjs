@@ -155,6 +155,14 @@ async function run() {
           state.down = false; await page.reload(); await b.ready(); await nap(1500);
           c.keptAll = await pick('[data-keep-chats-scope="all"]', 'savedAll');
         } else c.keptAll = await pick('[data-keep-chats-on]', 'savedAll') && await pick('[data-keep-chats-scope="all"]', 'savedAll');
+        // keyboard: Tab reaches both choices, Enter picks one, and the focus stays on it
+        await page.focus('[data-keep-chats-scope="all"]'); await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Enter'); await nap(400);
+        const kb1 = await page.evaluate(() => ({ checked: document.querySelector('[data-keep-chats-scope][aria-checked="true"]')?.dataset.keepChatsScope, focus: document.activeElement?.dataset?.keepChatsScope }));
+        await page.keyboard.press('Tab'); await page.keyboard.press('Enter'); await nap(400);
+        const kb2 = await page.evaluate(() => ({ checked: document.querySelector('[data-keep-chats-scope][aria-checked="true"]')?.dataset.keepChatsScope, focus: document.activeElement?.dataset?.keepChatsScope }));
+        c.keyboard = [kb1, kb2];
+        await page.waitForFunction(() => /Saved/.test(document.querySelector('[data-keep-chats]')?.innerText || ''), null, { timeout: 30000 })
+          .catch(async e => { console.log('panel', await page.evaluate(() => JSON.stringify([WizLive.keepChats.status(), localStorage.getItem('wos.keep-chats.v1'), WizLive.ok, WizLive.cached, document.activeElement?.outerHTML?.slice(0,200)])), JSON.stringify(c.keyboard)); throw e; });
         await offlineRound('offlineAll', 1, process.env.QA_REAL_OFFLINE !== '0');
         await openChat(page, phone, 'qa-k0'); await nap(1500);
         c.pictureOffline = await page.evaluate(() => { const im = [...document.querySelectorAll('[data-chats] img')].find(x => /attachments/.test(x.src) || x.dataset.keptCopy); return im ? { ok: im.complete && im.naturalWidth > 0 } : null; });
@@ -186,6 +194,7 @@ async function run() {
       assert.deepEqual(c.offlineRecent.line, Array.from({ length: N - 50 }, (_, i) => 50 + i), c.tag + ': the others say so in one line');
     }
     assert.equal(c.keptAll, N, c.tag + ': All keeps every chat');
+    assert.deepEqual(c.keyboard, [{ checked: 'recent', focus: 'recent' }, { checked: 'all', focus: 'all' }], c.tag + ': Tab and Enter pick Recent / All');
     assert.equal(c.offlineAll.opened.length, N, c.tag + ': every chat opens offline');
     assert.deepEqual(c.pictureOffline, { ok: true }, c.tag + ': its picture shows offline');
   }

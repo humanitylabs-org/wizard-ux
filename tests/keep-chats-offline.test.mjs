@@ -13,21 +13,23 @@ const liveText = fs.readFileSync(new URL('../web/live.js', import.meta.url), 'ut
 const block = liveText.slice(liveText.indexOf('  /* ---- Keep chats on this device'), liveText.indexOf('  /* The channel store (above)'));
 assert.ok(block.length > 2000, 'the keeper block is in live.js');
 
-function boot({ tweaks = '', keep = null, n = 60, type, image = 0 } = {}) {
+function boot({ tweaks = '', keep = null, n = 60, type, image = 0, routed = null, fetchOk = true } = {}) {
   const store = new Map(keep ? [['wos.keep-chats.v1', JSON.stringify(keep)]] : []), writes = [], reads = [];
   const t0 = Date.parse('2026-12-18T12:00:00Z');
   const sessions = Array.from({ length: n }, (_, i) => ({ id: 'c' + i, activityAt: new Date(t0 - i * 3600e3).toISOString(), messageCount: 2, lastAssistantAt: 'a' + i, lastUserAt: 'u' + i }));
   const TC = new Map(), INFLIGHT = new Map();
   const rowsOf = i => [{ role: 'assistant', content: 'Answer ' + i + (image ? `<helm_attachments>${JSON.stringify({ items: [{ id: i.toString(16).padStart(32, '0'), name: 'p.png', mime: 'image/png', bytes: image }] })}</helm_attachments>` : '') }];
-  const L = { sessions, ok: true, cached: false, session: id => sessions.find(s => s.id === id) };
+  // routed: { id: agent } (host-profile, container, restricted) and '!private' for the private main agent's chats
+  const L = { sessions, ok: true, cached: false, session: id => sessions.find(s => s.id === id),
+    agentOf: id => (routed?.[id] && routed[id] !== '!private' ? routed[id] : ''), isPrivate: id => routed?.[id] === '!private' };
   // Cache Storage, document listeners and the data-tweaks observer, as fakes the test can drive
   const media = new Map(), deleted = [], listeners = new Map(), observers = [];
   const cache = { keys: async () => [...media.keys()].map(url => ({ url: 'https://box.test' + url })), match: async p => media.get(p), put: async (p, r) => { media.set(p, r); }, delete: async r => media.delete(new URL(r.url).pathname) };
   const ctx = {
     caches: { open: async () => cache, delete: async n => { deleted.push(n); media.clear(); return true; } },
-    fetch: async () => ({ ok: true, status: 200, blob: async () => 'picture' }),
+    fetch: async () => fetchOk ? { ok: true, status: 200, blob: async () => 'picture' } : { ok: false, status: 502 },
     L, TC, INFLIGHT, TC_MAX: 40, tcReady: Promise.resolve(), tcOpen: async () => null,
-    keepable: id => !!id, revOf: s => s ? [s.messageCount, s.lastAssistantAt, s.lastUserAt].join('|') : '',
+    revOf: s => s ? [s.messageCount, s.lastAssistantAt, s.lastUserAt].join('|') : '',
     // the real bgRead stores through tcPut, which evicts with keepEvict while the setting is on
     bgRead: async id => { reads.push(id); const v = { id, rows: rowsOf(+id.slice(1)), rev: ctx.revOf(L.session(id)), at: Date.now() }; TC.set(id, v); const K = ctx.keepPrefs(); for (const k of K ? ctx.keepEvict(K) : []) TC.delete(k); return v.rows; },
     document: { documentElement: { dataset: { tweaks } }, currentScript: null,
@@ -39,7 +41,9 @@ function boot({ tweaks = '', keep = null, n = 60, type, image = 0 } = {}) {
     location: { href: 'https://box.test/wizard-os-home/index.html', origin: 'https://box.test' }, URL: class extends URL { static createObjectURL(b) { return 'blob:kept-' + b; } }, Date, JSON, Promise, Map, Set, WeakMap, Number, String, Array, Math, Object,
   };
   vm.createContext(ctx);
-  vm.runInContext(block + '\n;this.keepPrefs = keepPrefs; this.keepEvict = keepEvict;', ctx);
+  // the thread cache's own rule for what may be stored, from live.js as it is
+  const keepableLine = liveText.match(/^  const keepable = id => .*;$/m)[0];
+  vm.runInContext(keepableLine + '\n' + block + '\n;this.keepPrefs = keepPrefs; this.keepEvict = keepEvict;', ctx);
   return { ctx, L, TC, store, writes, reads, media, deleted, listeners, observers };
 }
 
@@ -142,6 +146,22 @@ test('offline, a kept picture that fails to load is replaced by its saved copy; 
   await onError({ target: missing }); await onError({ target: other });
   assert.equal(shown(missing), '/wizard/attachments/' + 'f'.repeat(32), 'no saved copy: left alone');
   assert.equal(shown(other), '/wizard-os-home/icon.png', 'not a chat attachment: left alone');
+});
+
+test('a picture that fails to download: Settings says so and never Saved', async () => {
+  const b = boot({ tweaks: 'wizard/keep-chats-offline', keep: { on: true, scope: 'recent' }, image: 1000, fetchOk: false });
+  await b.L.keepChats.run();
+  const s = b.L.keepChats.status();
+  assert.equal(s.savedAt, 0); assert.match(s.error, /50 pictures couldn’t be saved/);
+});
+
+test('routed agents\' chats (host-profile, container, restricted) and private chats are never kept; main chats are', async () => {
+  const routed = { c1: 'host-profile', c2: 'container', c3: 'restricted', c4: '!private' };
+  const b = boot({ tweaks: 'wizard/keep-chats-offline', keep: { on: true, scope: 'all' }, n: 8, routed });
+  await b.L.keepChats.run();
+  assert.deepEqual(b.reads, ['c0', 'c5', 'c6', 'c7'], 'only the main agent\'s chats are read');
+  for (const id of Object.keys(routed)) assert.equal(b.L.keepChats.saved(id), false, id + ' says it is not saved');
+  assert.equal(b.L.keepChats.saved('c0'), true);
 });
 
 test('switch on, setting off: no media listener at boot', () => {

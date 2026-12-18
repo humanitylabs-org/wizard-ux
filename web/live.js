@@ -1804,7 +1804,7 @@
     const want = new Set(keepWant(K).map(s => s.id));
     const stay = new Set(); let sum = 0;
     for (const v of vals.filter(x => recent.has(x.id) || want.has(x.id)).sort((a, b) => actOf(b.id) - actOf(a.id))) {
-      sum += sizeOf(v, K); if (sum <= KEEP_CAP || stay.size === 0) stay.add(v.id);
+      sum += sizeOf(v, K); if (sum <= KEEP_CAP) stay.add(v.id);
     }
     return vals.filter(x => !stay.has(x.id)).map(x => x.id);
   }
@@ -1837,17 +1837,20 @@
   }
   const KEEP = { busy: false, done: 0, total: 0, error: '', full: false, stopAt: '', again: false };
   async function keepSync(K) {
-    // Pictures of every kept chat, and nothing else: anything no kept chat names goes.
-    if (typeof caches === 'undefined') return;
+    // Pictures of every kept chat, and nothing else: anything no kept chat names goes. Returns how many failed.
+    if (typeof caches === 'undefined') return 0;
     const want = new Map();
     for (const v of TC.values()) for (const [u, b] of keepMediaOf(v.rows, !!K.voice)) want.set(u, b);
     const cache = await caches.open(KEEP_MEDIA);
     for (const req of await cache.keys()) { const p = new URL(req.url).pathname; if (!want.has(p)) await cache.delete(req); }
+    let failed = 0;
     for (const u of want.keys()) {
-      if (!keepPrefs() || !keepNetOk(K)) return;
+      if (!keepPrefs() || !keepNetOk(K)) return failed + 1; // stopped part way: not saved yet
       if (await cache.match(u)) continue;
-      try { const r = await fetch(u, { credentials: 'same-origin' }); if (r.ok && r.status === 200) await cache.put(u, r); } catch (_) {}
+      // A picture that didn't come or didn't fit (quota) is a failure: Settings never says Saved over it.
+      try { const r = await fetch(u, { credentials: 'same-origin' }); if (r.ok && r.status === 200) await cache.put(u, r); else failed++; } catch (_) { failed++; }
     }
+    return failed;
   }
   async function keepRun() {
     let K = keepPrefs(); if (!K) return;
@@ -1876,11 +1879,12 @@
       }
       K = keepPrefs();
       if (K && keepNetOk(K)) {
-        await keepSync(K).catch(() => {});
+        const lost = await keepSync(K).catch(() => 1);
         const vals = [...TC.values()], bytes = vals.reduce((n, v) => n + sizeOf(v, K), 0);
         const now = keepRead(); // the owner may have changed a choice meanwhile: keep theirs
-        if (now?.on) { now.bytes = bytes; if (!failed) now.savedAt = Date.now(); try { localStorage.setItem(KEEP_KEY, JSON.stringify(now)); } catch (_) {} }
+        if (now?.on) { now.bytes = bytes; if (!failed && !lost) now.savedAt = Date.now(); try { localStorage.setItem(KEEP_KEY, JSON.stringify(now)); } catch (_) {} }
         if (failed) KEEP.error = `${failed} chat${failed === 1 ? '' : 's'} couldn’t be saved; trying again later`;
+        else if (lost) KEEP.error = `${lost} picture${lost === 1 ? '' : 's'} couldn’t be saved; trying again later`;
       }
     } finally { KEEP.busy = false; keepTell(); if (KEEP.again) { KEEP.again = false; setTimeout(keepRun, 0); } }
   }
