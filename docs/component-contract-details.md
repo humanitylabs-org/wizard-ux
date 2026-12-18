@@ -170,3 +170,5 @@ Spaces / Focus (moved from COMPONENTS.md): `WizCore` Chats (`chats.js`), `WizLiv
 Home screen policy (moved from COMPONENTS.md): `WizHomeScreenPolicy` and `WizPinDoc` live in `home-screen-policy.js`.
 
 Bound view peek (moved from COMPONENTS.md): `WosBoundView` also draws the peek (#2946).
+
+Chat onboarding (moved from COMPONENTS.md): `WosChatOnboarding` (`chat-onboarding.js`,`phone/`,`openPhonePane`,goto; Importer `walk-done`/`continue` messages → `walked`, `.cob-glow`).

@@ -28,6 +28,7 @@
     "wizard/app-links",
     "wizard/looks",
     "wizard/lookup-own-context",
+    "wizard/keep-chats-offline",
     "wizard/offline-replies"
   ],
   "defaults": [],

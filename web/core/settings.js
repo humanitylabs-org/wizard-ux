@@ -245,6 +245,37 @@
     },
   });
   window.addEventListener?.('wos:prefs', () => { for (const m of mounts) m.render(); });
+  // Keep chats on this device (wizard-ux issue 3132): only while switch wizard/keep-chats-offline is on. The keeper
+  // itself is WizLive.keepChats (live.js, beside the thread cache); this is its one panel, phone and desktop alike.
+  const keepAgo = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
+  const keepMb = b => b < 1e6 ? 'Under 1 MB' : `About ${Math.round(b / 1e6)} MB`;
+  const keepSw = (attr, on, title, sub) => `<button type="button" class="st-row wz-row" ${attr} role="switch" aria-checked="${on}"><span class="st-tx"><b>${title}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="sw ${on ? 'on' : ''}" aria-hidden="true"><i></i></span></button>`;
+  register({ id: 'keep-chats', page: 'chats', aliases: ['keep-chats', 'offline-chats'],
+    html() {
+      const K = window.WizLive?.keepChats; if (!K || !K.switchOn()) return '';
+      const s = K.status(), where = /Android|iPhone|iPad/i.test(navigator.userAgent || '') ? 'this phone' : 'this device';
+      const line = !s.on ? 'Off · offline, Wizard shows only the chats this device opened recently.'
+        : s.busy && s.total ? `Saving ${Math.min(s.done, s.total)} of ${s.total} chats…`
+        : s.error ? s.error
+        : s.savedAt ? `Saved ${keepAgo(s.savedAt)} · ${keepMb(s.bytes)} on ${where}${s.full ? ' · full, older chats aren’t kept' : ''}`
+        : s.mobile ? 'Saves once Wizard is reachable.' : 'Saves on Wi-Fi once Wizard is reachable.';
+      return `<div class="st-group" data-keep-chats><h4>Offline</h4>${keepSw('data-keep-chats-on', s.on, 'Keep chats on this device', line)}${s.on ? `<div role="radiogroup" aria-label="Which chats">${[['recent', 'Recent', 'The last 50 chats'], ['all', 'All chats', 'Every chat in your list']].map(([id, b, sub]) => `<button type="button" class="st-row wz-row" data-keep-chats-scope="${id}" role="radio" aria-checked="${s.scope === id}"><span class="st-tx"><b>${b}</b><small>${sub}</small></span><span aria-hidden="true">${s.scope === id ? '●' : '○'}</span></button>`).join('')}</div>${keepSw('data-keep-chats-mobile', s.mobile, 'Use mobile data', 'Off, saving waits for Wi-Fi.')}${keepSw('data-keep-chats-voice', s.voice, 'Keep voice notes too', 'Pictures are always kept.')}<p class="st-hint">Up to 200 MB; the oldest chats go first.</p>` : ''}</div>`;
+    },
+    act(ctx, el) {
+      const K = window.WizLive?.keepChats, b = el.closest('[data-keep-chats-on],[data-keep-chats-scope],[data-keep-chats-mobile],[data-keep-chats-voice]');
+      if (!K || !b) return false;
+      const s = K.status();
+      if (b.hasAttribute('data-keep-chats-on')) K.set({ on: !s.on });
+      else if (b.dataset.keepChatsScope) K.set({ scope: b.dataset.keepChatsScope });
+      else if (b.hasAttribute('data-keep-chats-mobile')) K.set({ mobile: !s.mobile });
+      else K.set({ voice: !s.voice });
+      const hadFocus = document.activeElement === b, sel = b.dataset.keepChatsScope ? `[data-keep-chats-scope="${b.dataset.keepChatsScope}"]` : `[${[...b.attributes].find(a => a.name.startsWith('data-keep-chats-')).name}]`;
+      ctx.changed?.();
+      if (hadFocus && document.activeElement !== b) ctx.root?.querySelector(sel)?.focus({ preventScroll: true }); // keyboard: focus stays on the choice
+      return true;
+    } });
+  let keepPaint = 0;
+  window.addEventListener?.('wos:keep-chats', () => { if (keepPaint) return; keepPaint = setTimeout(() => { keepPaint = 0; for (const m of mounts) m.render(); }, 250); });
   // Reply style belongs to each agent's own persona (SOUL.md), not to Wizard: one source, survives detach.
   register({ id: 'response-style', page: 'chats', aliases: ['response-style'],
     html() {

@@ -856,6 +856,7 @@
           resendSeen(this, merged, remote);
           this.ok = true; this.error = ''; this.at = Date.now(); this.cached = false; this.fails = 0; this.failSince = 0; this.noteReach?.(true);
           setTimeout(preload, 0); // main-list truth, before unrelated runtimes
+          setTimeout(() => this.keepChats?.run?.(), 0); // Keep chats on this device (issue 3132): nothing unless its switch and setting are on
           };
           // Only a cold list paints early; a later full walk replaces a list that is already on screen in one go.
           // A stored snapshot counts as on screen: painting page 1 over it, then the full walk, then other agents'
@@ -1652,15 +1653,17 @@
     let n = 0; try { n = JSON.stringify(rows).length; } catch (e) { return; }
     // Too big to keep whole: keep its newest rows that fit, marked partial, so the thread still has an offline copy
     // (wizard-ux issue 3139). A partial copy is only ever the offline saved copy, never painted as the current one.
+    // With Keep chats on this device on (issue 3132), a chat up to KEEP_ONE is kept whole.
+    const K = keepPrefs();
     let partial = false;
-    if (n > TC_BYTES) {
+    if (n > TC_BYTES && !(K && n <= KEEP_ONE)) {
       let keep = rows.length, size = 2;
       try { while (keep > 0 && (size += JSON.stringify(rows[keep - 1]).length + 1) <= TC_BYTES) keep--; } catch (e) { return; }
       if (keep >= rows.length) return;
       rows = rows.slice(keep); partial = true;
     }
     const v = { id, rows, rev, at: Date.now(), ...(partial ? { partial } : {}) }; TC.set(id, v);
-    const evict = [...TC.values()].sort((a, b) => b.at - a.at).slice(TC_MAX).map(x => x.id);
+    const evict = K ? keepEvict(K) : [...TC.values()].sort((a, b) => b.at - a.at).slice(TC_MAX).map(x => x.id);
     for (const k of evict) TC.delete(k);
     const db = await tcOpen(); if (!db) return;
     try { const st = db.transaction('t', 'readwrite').objectStore('t'); st.put(v); for (const k of evict) st.delete(k); } catch (e) {}
@@ -1774,6 +1777,249 @@
       }
     } finally { pfBusy = false; }
   }
+
+  /* ---- Keep chats on this device (wizard-ux issue 3132; switch wizard/keep-chats-offline, off by default) ----
+   * Settings › Chats › "Keep chats on this device": Recent (the newest KEEP_RECENT chats) or All. While the switch AND
+   * the owner's setting are on, every kept chat is read into the thread cache above (the same IndexedDB store) after
+   * each live list read, newest first, only the ones whose messages changed, so it stays current; never on mobile data
+   * unless the owner allows it. Pictures (and voice notes, when chosen) of kept chats are saved in Cache Storage
+   * (KEEP_MEDIA, the one store the thread cache can't hold: binary files); offline, a kept picture that fails to load is
+   * swapped for its saved copy (keepMediaError). A cap (messages plus pictures) drops the oldest chats first. Off (switch
+   * or setting): none of this runs; the cache keeps its 40 newest reads as before. */
+  const KEEP_TWEAK = 'wizard/keep-chats-offline', KEEP_KEY = 'wos.keep-chats.v1', KEEP_MEDIA = 'wos-chat-keep-v1';
+  const KEEP_RECENT = 50, KEEP_CAP = 200e6, KEEP_ONE = 25e6, KEEP_FILE = 15e6;
+  const keepSwitch = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(KEEP_TWEAK); } catch (_) { return false; } };
+  const keepRead = () => { try { const v = JSON.parse(localStorage.getItem(KEEP_KEY) || 'null'); return v && typeof v === 'object' ? v : null; } catch (_) { return null; } };
+  // The owner's choice, only while the switch is on: { on, scope: 'recent'|'all', mobile, voice, savedAt, bytes }.
+  const keepPrefs = () => { if (!keepSwitch()) return null; const v = keepRead(); return v && v.on === true ? v : null; };
+  const SIZE = new WeakMap(); // kept copy -> [voice?, bytes of its messages + kept media], memory only
+  const actOf = id => { const s = L.session(id); return Date.parse(s?.activityAt || s?.lastAssistantAt || s?.lastUserAt || s?.updatedAt || '') || TC.get(id)?.at || 0; };
+  // Media of one chat's rows, read by the chat's own attachment parser (WosChat.helm, core/chat-kit.js): images and,
+  // if chosen, voice notes. Never raw paths.
+  function keepMediaOf(rows, voice) {
+    const out = new Map(), helm = window.WosChat?.helm; if (!helm) return out;
+    for (const r of rows || []) {
+      const text = typeof r?.content === 'string' ? r.content : Array.isArray(r?.content) ? r.content.map(p => p?.text || '').join('\n') : '';
+      if (!text.includes('helm_attachments')) continue;
+      for (const a of helm(text).attachments || [])
+        if (a.bytes <= KEEP_FILE && (a.kind === 'image' || (voice && a.kind === 'audio'))) out.set(a.url, a.bytes);
+    }
+    return out;
+  }
+  const sizeOf = (v, K) => {
+    const voice = !!K?.voice, hit = SIZE.get(v); if (hit && hit[0] === voice) return hit[1];
+    let n = 0; try { n = JSON.stringify(v.rows).length; } catch (_) {}
+    for (const b of keepMediaOf(v.rows, voice).values()) n += b;
+    SIZE.set(v, [voice, n]); return n;
+  };
+  // The chats the owner asked to keep, newest first: worked out once per list read (every tcPut asks).
+  let wantMemo = null;
+  function keepWant(K) {
+    const all = L.sessions || [];
+    if (wantMemo && wantMemo.all === all && wantMemo.n === all.length && wantMemo.scope === K.scope) return wantMemo.out;
+    const list = all.filter(s => s && s.id && !s.optimistic && !s.synthetic && !s.hidden && keepable(s.id))
+      .sort((a, b) => actOf(b.id) - actOf(a.id));
+    const out = K.scope === 'all' ? list : list.filter(s => !s.archived).slice(0, KEEP_RECENT);
+    wantMemo = { all, n: all.length, scope: K.scope, out }; return out;
+  }
+  // What stays: the 40 newest reads (as with the setting off) and every chat asked for, then the cap, oldest chat first.
+  function keepEvict(K) {
+    const vals = [...TC.values()], recent = new Set(vals.slice().sort((a, b) => b.at - a.at).slice(0, TC_MAX).map(x => x.id));
+    const want = new Set(keepWant(K).map(s => s.id));
+    const stay = new Set(); let sum = 0;
+    for (const v of vals.filter(x => recent.has(x.id) || want.has(x.id)).sort((a, b) => actOf(b.id) - actOf(a.id))) {
+      sum += sizeOf(v, K); if (sum <= KEEP_CAP) stay.add(v.id);
+    }
+    return vals.filter(x => !stay.has(x.id)).map(x => x.id);
+  }
+  // Wi-Fi only unless allowed: the browser names the link where it can (Android Chrome); a desktop without
+  // connection.type is on its own network.
+  const keepNetOk = K => navigator.onLine !== false && (K.mobile || navigator.connection?.type !== 'cellular');
+  const keepTell = () => { try { window.dispatchEvent(new Event('wos:keep-chats')); } catch (_) {} };
+  // The shell worker (sw.js) keeps the shell's own files so Wizard opens offline. The phone page registers it on load
+  // (pwa-install.js, offline-session.js); a desktop page only does here, with the setting on, with the same options.
+  const KEEP_SW = (() => { try { return new URL('sw.js', document.currentScript?.src || location.href); } catch (_) { return null; } })();
+  let keepReg = null;
+  // Every file this page fetched, for the hand-over below. The resource timing list stops at 250 entries by default, and
+  // a page loads ~330 plus the tweak modules (import(), no element to name them) and the tweak catalog later, so it is
+  // raised here, while only ~125 are in: the switch can be turned on at any moment after load. Memory only, nothing is
+  // fetched or stored; pwa-install.js still hands over only the first 250, exactly as before.
+  try { performance.setResourceTimingBufferSize(2000); } catch (_) {}
+  // The shell files this page needs to start: its scripts, styles and data files (the tweak catalog: without it every
+  // switch reads as off offline), named by the page itself; pictures and fonts go in a second hand-over that can't hold
+  // the page back. Only the worker's own scope, never sw.js. (pwa-install.js hands over at most 250 files, so a fresh
+  // phone's worker saved the page with ~130 scripts missing and Wizard couldn't start offline.)
+  function keepShellFiles() {
+    const scope = new URL('./', KEEP_SW).href, sw = KEEP_SW.href.split('?')[0], need = [], more = [];
+    const urls = [...document.scripts].map(x => x.src).concat([...document.querySelectorAll('link[rel~="stylesheet"][href]')].map(x => x.href),
+      performance.getEntriesByType('resource').filter(e => !(e.responseStatus >= 400)).map(e => e.name), window.WosExperience?.readFiles?.() || []);
+    for (const u of new Set(urls)) {
+      let x; try { x = new URL(u, location.href); } catch (_) { continue; }
+      x.hash = ''; const href = x.href;
+      if (!href.startsWith(scope) || href.split('?')[0] === sw || need.includes(href) || more.includes(href)) continue;
+      // Data files the shell reads at start live in folders (tweaks/catalog.json, core/*.json); the scope's top-level
+      // ones (build.json, my-release.json, installed-apps.json) are read fresh each time and never saved.
+      if (/\.(?:m?js|css)$/i.test(x.pathname) || (/\.json$/i.test(x.pathname) && href.slice(scope.length).includes('/'))) need.push(href);
+      else if (/\.(?:png|svg|webp|jpe?g|gif|ico|woff2?|ttf|otf)$/i.test(x.pathname)) more.push(href);
+    }
+    return { need, more };
+  }
+  // True once the worker's shell copy ('wos-shell-v1') holds this page (sw.js commits it under its address without the
+  // query, only after every file handed with it is saved) AND every file it needs to start: only then does a reload with
+  // no network start. Hands over again every 10 s, with any file loaded since, in case the worker stopped part way.
+  async function keepShellSaved(reg) {
+    if (typeof caches === 'undefined') return true;
+    const key = location.origin + location.pathname;
+    let files = { need: [] };
+    for (let i = 0; i < 120; i++) {
+      if (i % 20 === 0) {
+        // The worker takes 400 addresses per hand-over and commits the page only with its own list complete: larger
+        // sets go in parts first, the page with the last part (Saved still checks every file).
+        files = keepShellFiles();
+        const parts = n => { const out = []; for (let j = 0; j < n.length; j += 390) out.push(n.slice(j, j + 390)); return out; };
+        const need = parts(files.need); need.push([location.href, ...(need.pop() || [])]);
+        for (const urls of need.concat(parts(files.more))) reg.active?.postMessage({ type: 'wos-shell-warm', urls });
+      }
+      try {
+        const cache = await caches.open('wos-shell-v1');
+        if (await cache.match(key)) { let all = true; for (const f of files.need) if (!await cache.match(f)) { all = false; break; } if (all) return true; }
+      } catch (_) { return true; }
+      await new Promise(r => setTimeout(r, 500));
+    }
+    return false;
+  }
+  const keepShell = () => keepReg || (keepReg = (async () => {
+    const SW = navigator.serviceWorker; if (!SW || !KEEP_SW) return true;
+    if (document.readyState !== 'complete') await new Promise(r => addEventListener('load', r, { once: true }));
+    // The phone page registered the worker on load (pwa-install.js); a desktop page has none, so it gets it here.
+    const reg = await SW.getRegistration(KEEP_SW.href) || await SW.register(KEEP_SW.href, { scope: new URL('./', KEEP_SW).pathname, updateViaCache: 'none' });
+    const ok = await keepShellSaved(reg.active ? reg : await SW.ready); if (!ok) keepReg = null; // not yet: the next run asks again
+    return ok;
+  })().catch(() => { keepReg = null; return false; }));
+  // A kept picture or voice note that can't load (offline): its saved copy takes its place. Only while the setting is on;
+  // the copy is read from this device's Cache Storage, never fetched.
+  const KEEP_SRC = /^\/wizard\/attachments\/[0-9a-f]{32}$/;
+  async function keepMediaError(e) {
+    const el = e.target;
+    if (!el || !/^(IMG|AUDIO|VIDEO|SOURCE)$/.test(el.tagName || '') || el.dataset?.keptCopy || !keepPrefs() || typeof caches === 'undefined') return;
+    let path = ''; try { const u = new URL(el.getAttribute('src') || el.src || '', location.href); path = u.origin === location.origin ? u.pathname : ''; } catch (_) { return; }
+    if (!KEEP_SRC.test(path)) return;
+    const hit = await (await caches.open(KEEP_MEDIA)).match(path);
+    if (!hit) return;
+    el.dataset.keptCopy = '1'; el.src = URL.createObjectURL(await hit.blob());
+    if (el.tagName === 'SOURCE') el.parentElement?.load?.();
+  }
+  const KEEP = { busy: false, done: 0, total: 0, error: '', full: false, stopAt: '', again: false };
+  async function keepSync(K) {
+    // Pictures of every kept chat, and nothing else: anything no kept chat names goes. Returns how many failed.
+    if (typeof caches === 'undefined') return 0;
+    const want = new Map();
+    for (const v of TC.values()) for (const [u, b] of keepMediaOf(v.rows, !!K.voice)) want.set(u, b);
+    const cache = await caches.open(KEEP_MEDIA);
+    for (const req of await cache.keys()) { const p = new URL(req.url).pathname; if (!want.has(p)) await cache.delete(req); }
+    let failed = 0;
+    for (const u of want.keys()) {
+      if (!keepPrefs() || !keepNetOk(K)) return failed + 1; // stopped part way: not saved yet
+      if (await cache.match(u)) continue;
+      // A picture that didn't come or didn't fit (quota) is a failure: Settings never says Saved over it.
+      try { const r = await fetch(u, { credentials: 'same-origin' }); if (r.ok && r.status === 200) await cache.put(u, r); else failed++; } catch (_) { failed++; }
+    }
+    return failed;
+  }
+  async function keepRun() {
+    let K = keepPrefs(); if (!K) return;
+    if (KEEP.busy) { KEEP.again = true; return; }
+    if (!L.ok || L.cached || !keepNetOk(K)) return;
+    KEEP.busy = true; KEEP.error = ''; keepTell();
+    let failed = 0;
+    try {
+      await tcReady;
+      // Newest first, up to the cap: a chat past it is never read (it would only be dropped again on every list read).
+      const want = keepWant(K); let sum = 0;
+      KEEP.total = want.length; KEEP.done = 0; KEEP.full = false; keepTell();
+      for (const s of want) {
+        K = keepPrefs(); if (!K || !keepNetOk(K)) break;
+        let c = TC.get(s.id);
+        if (!c && KEEP.stopAt === s.id + '|' + revOf(s)) { KEEP.full = true; break; } // the chat that hit the cap last time
+        if (!(c && c.rev === revOf(s)) && L.session(s.id)) {
+          while (INFLIGHT.size >= 2 && !INFLIGHT.has(s.id)) await new Promise(r => setTimeout(r, 120));
+          let ok = true; try { await bgRead(s.id); } catch (e) { failed++; ok = false; }
+          c = TC.get(s.id); keepTell();
+          if (ok && !c) { KEEP.full = true; KEEP.stopAt = s.id + '|' + revOf(s); break; } // read, then dropped at once: the cap is reached
+        }
+        KEEP.done++;
+        if (c) sum += sizeOf(c, K);
+        if (sum >= KEEP_CAP) { KEEP.full = true; break; }
+      }
+      K = keepPrefs();
+      if (K && keepNetOk(K)) {
+        // Chats read before the setting was on (the preload's 16 newest, today's 40) count toward the cap too: trim once.
+        await tcDrop(keepEvict(K));
+        const lost = await keepSync(K).catch(() => 1), shell = await keepShell();
+        const vals = [...TC.values()], bytes = vals.reduce((n, v) => n + sizeOf(v, K), 0);
+        const now = keepRead(); // the owner may have changed a choice meanwhile: keep theirs
+        if (now?.on) { now.bytes = bytes; if (!failed && !lost && shell) now.savedAt = Date.now(); try { localStorage.setItem(KEEP_KEY, JSON.stringify(now)); } catch (_) {} }
+        if (failed) KEEP.error = `${failed} chat${failed === 1 ? '' : 's'} couldn’t be saved; trying again later`;
+        else if (lost) KEEP.error = `${lost} picture${lost === 1 ? '' : 's'} couldn’t be saved; trying again later`;
+        else if (!shell) KEEP.error = 'Wizard’s own files aren’t all saved for offline yet; trying again later';
+      }
+    } finally { KEEP.busy = false; keepTell(); if (KEEP.again) { KEEP.again = false; setTimeout(keepRun, 0); } }
+  }
+  L.keepChats = {
+    switchOn: keepSwitch,
+    on: () => !!keepPrefs(),
+    status: () => { const K = keepPrefs(); return { ...KEEP, on: !!K, scope: K?.scope || 'recent', mobile: !!K?.mobile, voice: !!K?.voice, savedAt: K?.savedAt || 0, bytes: K?.bytes || 0 }; },
+    // Only the owner's tap in Settings writes this (switch on).
+    set(patch) {
+      if (!keepSwitch()) return;
+      const v = { on: false, scope: 'recent', mobile: false, voice: false, savedAt: 0, bytes: 0, ...(keepRead() || {}) };
+      for (const k of ['on', 'mobile', 'voice']) if (typeof patch[k] === 'boolean') v[k] = patch[k];
+      if (patch.scope === 'recent' || patch.scope === 'all') v.scope = patch.scope;
+      if (('scope' in patch || 'voice' in patch) && v.on) v.savedAt = 0;
+      try { localStorage.setItem(KEEP_KEY, JSON.stringify(v)); } catch (_) {}
+      KEEP.stopAt = ''; keepTell();
+      keepBoot(); // on: media stand-ins and the desktop shell worker; off: what was kept goes
+      if (v.on) setTimeout(keepRun, 0);
+    },
+    run: keepRun,
+  };
+  // Setting (or switch) off: back to the 40 newest reads, and no pictures kept.
+  // Drops these chats from the thread cache, in memory and on disk.
+  function tcDrop(ids) {
+    for (const k of ids) TC.delete(k);
+    if (ids.length) return tcOpen().then(db => { if (db) { const st = db.transaction('t', 'readwrite').objectStore('t'); for (const k of ids) st.delete(k); } }).catch(() => {});
+  }
+  function keepClear() {
+    if (typeof caches !== 'undefined') void caches.delete(KEEP_MEDIA).catch(() => {});
+    void tcReady.then(() => tcDrop([...TC.values()].sort((a, b) => b.at - a.at).slice(TC_MAX).map(x => x.id))).catch(() => {});
+  }
+  // Tweaks load after this file. Switch and setting on (also offline): kept copies stand in for media that can't load,
+  // a desktop page gets the shell worker, and the keeper starts. Either turned off here: what was kept goes (the owner's
+  // choice stays, for if the switch comes back).
+  let keepBooted = false;
+  const keepOnline = () => setTimeout(keepRun, 0);
+  const keepBoot = () => {
+    const on = !!keepPrefs(); if (on === keepBooted) return;
+    keepBooted = on;
+    try {
+      if (on) { document.addEventListener('error', keepMediaError, true); addEventListener('online', keepOnline); }
+      else { document.removeEventListener('error', keepMediaError, true); removeEventListener('online', keepOnline); }
+    } catch (_) {}
+    if (!on) { keepClear(); return; }
+    void keepShell();
+    if (L.ok && !L.cached) setTimeout(keepRun, 0);
+  };
+  try { new MutationObserver(keepBoot).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] }); } catch (_) {}
+  keepBoot();
+  // A switch turned off while Wizard was closed (on another device, a channel change, a release without it): once the
+  // switch list has loaded and says it is off (or no longer has it), what was kept goes, as when it is turned off here.
+  // Only for an owner whose setting was on; a list that couldn't load, or a switch that is on but failed to load, keeps it.
+  if (keepRead()?.on === true && !keepSwitch()) addEventListener('load', async () => {
+    const X = window.WosExperience; if (!X?.whenReady) return;
+    try { await X.whenReady(); } catch (_) { return; }
+    const st = X.state, mine = st.tweaks.find(t => t.id === KEEP_TWEAK);
+    if (!st.error && st.tweaks.length && !(mine?.on) && !keepSwitch() && !keepBooted) keepClear();
+  }, { once: true });
 
   /* The channel store (above): feed rows get this device's local state like hydrated Space rows (spaceSessions), and a
    * routed agent's row is pinned to that agent unless the main list already holds the same id. */
