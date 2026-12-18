@@ -1294,6 +1294,27 @@ html:root .ch-list .ch-ib-wrap > .ch-row.ch-ib-row { flex: 1; min-width: 0; heig
 html:root .ch-list .ch-ib-wrap > .ch-row.ch-ib-row::after { content: none; }
 html:root .ch-list .ch-ib-wrap > .ch-row.ch-ib-row:hover { background: color-mix(in srgb, var(--wz-text) 5%, transparent); }
 html:root .ch-list .ch-ib-wrap > .ch-row.ch-ib-row:active { background: color-mix(in srgb, var(--wz-text) 9%, transparent); }
+/* humanitylabs-org/wizard-ux#3146 (on for everyone since show-and-tell 18 Dec 2026, switch wizard/nebula-inbox-surfaces
+ * removed): in Nebula, with no Look worn, the Inbox (its pill on) and a folder's list (not Archived) wear four
+ * surfaces instead of one flat row fill: the header and the window behind the rows sit on the skin's base and
+ * window material, and each row's wrapper paints Panel or Card by its row's real unread class ch-ib-u, so an
+ * unread Needs you chat gets the unread fill too and keeps its status dot. The row button keeps its own
+ * translucent hover, pressed and selected washes on top. Sent, other skins and a worn Look stay untouched. */
+html:root[data-skin="nebula"]:not([data-look]) .ch-list:is(:has(.ch-ppill.on[data-chpill="inbox"]), :has(.ch-sec.ch-ib-tag)):not(#_) {
+  background: linear-gradient(var(--sk-win), var(--sk-win)), var(--bg);
+}
+html:root[data-skin="nebula"]:not([data-look]) .ch-list:is(:has(.ch-ppill.on[data-chpill="inbox"]), :has(.ch-sec.ch-ib-tag)) > .ch-tbar:not(#_) {
+  background: var(--bg);
+}
+html:root[data-skin="nebula"]:not([data-look]) .ch-list:is(:has(.ch-ppill.on[data-chpill="inbox"]), :has(.ch-sec.ch-ib-tag)) .ch-sec.ch-ib:not(.ch-ib-archived) > .ch-sec-b:not(#_) {
+  background: none;
+}
+html:root[data-skin="nebula"]:not([data-look]) .ch-list:is(:has(.ch-ppill.on[data-chpill="inbox"]), :has(.ch-sec.ch-ib-tag)) .ch-sec.ch-ib:not(.ch-ib-archived) > .ch-sec-b > .ch-ib-wrap:not(#_) {
+  background: color(srgb 0.0627 0.0431 0.1294);
+}
+html:root[data-skin="nebula"]:not([data-look]) .ch-list:is(:has(.ch-ppill.on[data-chpill="inbox"]), :has(.ch-sec.ch-ib-tag)) .ch-sec.ch-ib:not(.ch-ib-archived) > .ch-sec-b > .ch-ib-wrap:has(> .ch-ib-row.ch-ib-u):not(#_) {
+  background: color(srgb 0.0902 0.0627 0.1765);
+}
 html:root .ch-list .ch-ib-av { flex: none; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; font-size: 1.5rem; line-height: 1; background: var(--wz-surface-raised); color: var(--wz-text); overflow: hidden; }
 html:root .ch-list .ch-ib-av svg, html:root .ch-list .ch-ib-av .ag-sig { width: 30px; height: 30px; border-radius: 50%; font-size: 0.875rem; }
 html:root .ch-list .ch-ib-bd { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }

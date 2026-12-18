@@ -29,8 +29,7 @@
     "wizard/looks",
     "wizard/lookup-own-context",
     "wizard/keep-chats-offline",
-    "wizard/offline-replies",
-    "wizard/nebula-inbox-surfaces"
+    "wizard/offline-replies"
   ],
   "defaults": [],
   "promotedDefaults": [],
