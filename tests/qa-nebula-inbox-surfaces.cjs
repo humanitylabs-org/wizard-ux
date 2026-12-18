@@ -1,0 +1,227 @@
+'use strict';
+// humanitylabs-org/wizard-ux#3146 in a real browser: Nebula Inbox surfaces (switch wizard/nebula-inbox-surfaces, off by
+// default). The served shells (index.html?phone at 393x852, desktop.html at 1440x900 and 900x800) on disposable
+// synthetic chats (no box is reached): unread, read, an unread Needs you and a read Needs you chat, a saved Draft, a
+// running send in Sent, and a folder (Trip). With the switch on in Nebula the Inbox and the Trip folder measure:
+//   header  = Base #05030C;   window behind the rows = #0C081A at 82% over Base (pixel #0B0717);
+//   read row = #100B21;       unread row (ch-ib-u, also the unread Needs you one) = #17102D; unread titles bold.
+// Selected (desktop) and Draft rows stay distinct from both fills; Needs you keeps its amber dot.
+// Unchanged controls (computed styles and pixels equal to the switch off): Sent in Nebula; Inbox in obsidian-light and
+// grove; Nebula with a Look worn. QA_SWITCH=off (or QA_WEB=<origin/main web>) walks the same cases with the switch off
+// and only records (baseline). QA_OUT keeps screenshots + report.json.
+// QA_PLAYWRIGHT=<playwright> node tests/qa-nebula-inbox-surfaces.cjs
+const assert = require('node:assert/strict');
+const { chromium } = require('../tools/qa-playwright.cjs');
+const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
+const fs = require('node:fs'), path = require('node:path');
+const repo = path.resolve(__dirname, '..'), origin = 'https://nebula-inbox-3146.test', prefix = '/wizard-os-home/';
+const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'nebula-inbox-evidence');
+fs.mkdirSync(out, { recursive: true });
+const ID = 'wizard/nebula-inbox-surfaces', ON = process.env.QA_SWITCH !== 'off';
+const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 6e4;
+const CHANNELS = [{ id: 'trip', agent: 'hermes', name: '✈️ Trip', order: 0, createdAt: iso(now - 8e8), archived: false, pinned: false }];
+const AGENTS = [{ id: 'hermes', label: 'Wizard', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'a', hue: 260 } }];
+const T = {
+  t1: { title: 'Project launch checklist', at: now - 1 * M, tags: ['trip'] },
+  t2: { title: 'Newsletter outline and examples', at: now - 18 * M, tags: ['trip'], read: true },
+  t3: { title: 'Plan a reusable design system', at: now - 28 * M, tags: [], attention: { state: 'needs_you', ask: 'Pick one' } },
+  t4: { title: 'Daily Brief · Wednesday', at: now - 60 * M, tags: [], read: true },
+  t5: { title: 'Pick a hotel for the trip', at: now - 90 * M, tags: ['trip'], read: true, attention: { state: 'needs_you', ask: 'Which one?' } },
+  t6: { title: 'Menu text selection and actions', at: now - 120 * M, tags: [] },
+  t8: { title: 'Phone voice search controls', at: now - 300 * M, tags: [], quiet: true, status: 'running' },
+};
+const raw = (id, s) => ({ id, title: s.title, runtime: 'direct', status: s.status || 'completed', updated_at: iso(s.at), updatedAt: iso(s.at), last_active: s.at / 1000, message_count: 2, messageCount: 2,
+  archived: false, preview: 'Done.', latest_message: { role: 'assistant', content: 'Done.', timestamp: s.at / 1000 }, last_assistant_at: iso(s.at),
+  ...(s.attention ? { wizard_attention: s.attention } : {}), ...(s.quiet ? { wizard_quiet_reply: true } : {}), ...(s.tags[0] ? { channel: s.tags[0] } : {}), tags: s.tags.slice() });
+const SEEN = { initializedAt: 1, threads: Object.fromEntries(Object.entries(T).filter(([, s]) => s.read).map(([id, s]) => ['direct:' + id, { messageCount: 2, status: 'completed', updatedAt: iso(s.at), assistantActivityAt: iso(s.at), seenAt: s.at + 60e3 }])) };
+const SENT = [{ id: 'sent_' + 'b'.repeat(24), at: now - 300 * M, source: 'orb', text: 'Fix voice search', route: 'thread', decided_by: 'owner_words', rules_matched: [], tags: [], urgent: false, thread_id: 't8', record_id: null, state: 'running', wants_reply: false, quiet: true }];
+const hex = c => '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+async function open(browser, { shell, W, H, skin, on, look }) {
+  const phone = shell === 'phone';
+  const context = await browser.newContext({ viewport: { width: W, height: H }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', reducedMotion: 'reduce' });
+  await context.routeWebSocket('**/*', w => w.close());
+  await context.addInitScript(({ skin, phone, now, on, id }) => {
+    if (window !== top || sessionStorage.getItem('qa.seeded')) return; sessionStorage.setItem('qa.seeded', '1');
+    for (const [k, v] of Object.entries({ 'wos.shell': phone ? 'phone' : 'desktop', 'wux.shell': phone ? 'phone' : 'desktop', 'wos.desktop-view.v1': 'ai-apps', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': skin,
+      'wos.chat.drafts.v1': JSON.stringify({ 'new:qa3146': { text: 'Ideas for the next review', files: [], at: now } }),
+      'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: on ? { [id]: true } : {} }) })) localStorage.setItem(k, v);
+  }, { skin, phone, now, on, id: ID });
+  const prefs = { migrations: { 'launcher-seed-v1': true, 'launcher.v1': true }, spaces: [], pinnedChats: [] };
+  await context.route('**/*', async r => {
+    const q = r.request(), u = new URL(q.url()), p = u.pathname, method = q.method();
+    if (u.origin !== origin) return r.abort();
+    if (p.includes('/v1/runs')) return r.abort();
+    if (!['GET', 'HEAD'].includes(method)) {
+      if (method === 'PUT' && p === '/wizard/thread-seen') return r.fulfill({ json: { ok: true, state: SEEN } });
+      if (method === 'PUT' && p === '/wizard/v1/channels/read') return r.fulfill({ json: { schema: 'wizard.channel-reads/1', at: {} } });
+      if (p === '/wizard/v1/ui-preferences') return r.fulfill({ json: prefs });
+      return r.fulfill({ status: 405, json: { error: 'Synthetic fixture refuses this write' } });
+    }
+    if (p === prefix + 'installed-apps.json') return r.fulfill({ json: { apps: [] } });
+    if (p.startsWith(prefix)) {
+      const abs = path.resolve(web, decodeURIComponent(p.slice(prefix.length) || 'index.html'));
+      if (!abs.startsWith(path.resolve(web) + path.sep)) return r.abort();
+      return fs.existsSync(abs) && fs.statSync(abs).isFile() ? r.fulfill({ path: abs }) : r.fulfill({ status: 404, body: 'none' });
+    }
+    if (p === '/wizard/v1/sent') return r.fulfill({ json: { rows: SENT, next: null, check: null } });
+    if (p === '/wizard/v1/agent-inbox') return r.fulfill({ json: { records: [], check: null, stay: [] } });
+    if (p === '/wizard/thread-seen') return r.fulfill({ json: { state: SEEN } });
+    if (p === '/wizard/v1/pages/wizard-look/look.json') return look ? r.fulfill({ json: look }) : r.fulfill({ status: 404, json: { error: 'not_here' } });
+    if (p === '/wizard/v1/ui-preferences') return r.fulfill({ json: prefs });
+    if (p === '/wizard/v1/setup') return r.fulfill({ json: { first_run: false, seen: true } });
+    if (p === '/wizard/v1/agents') return r.fulfill({ json: { agents: AGENTS } });
+    if (p === '/wizard/v1/channels') return r.fulfill({ json: { schema: 'wizard.channels/1', sort: 'az', migratedAt: iso(now - 864e5), channels: CHANNELS.map(c => ({ ...c, count: Object.values(T).filter(t => t.tags.includes(c.id)).length })), tags: true } });
+    if (p === '/wizard/v1/channels/read') return r.fulfill({ json: { schema: 'wizard.channel-reads/1', at: {} } });
+    if (p === '/wizard/v1/channels/tags') { const t = T[u.searchParams.get('sessionId')]; return r.fulfill({ json: { sessionId: u.searchParams.get('sessionId'), tags: t ? t.tags : [] } }); }
+    if (p === '/wizard/v1/boomerangs') return r.fulfill({ json: { reminders: [] } });
+    if (p === '/wizard/hermes/api/sessions' && u.searchParams.has('channel')) {
+      const id = u.searchParams.get('channel'), data = Object.entries(T).filter(([, s]) => s.tags.includes(id)).map(([k, s]) => ({ ...raw(k, s), listVersion: 1, agent: '', createdAt: iso(s.at) }));
+      return r.fulfill({ json: { object: 'list', data, offset: 0, limit: 100, has_more: false, snapshot: 'snap', window: 'channel', channel: id, order: 'oldest', channel_total: data.length, view: 'list', list_version: 1 } });
+    }
+    if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: u.searchParams.get('agent') ? [] : Object.entries(T).map(([k, s]) => raw(k, s)), has_more: false } });
+    const m = /^\/wizard\/hermes\/api\/sessions\/([^/]+)(\/messages)?$/.exec(p);
+    if (m) { const id = decodeURIComponent(m[1]), s = T[id]; if (!s) return r.fulfill({ status: 404, json: {} });
+      return r.fulfill({ json: m[2] ? { messages: [{ role: 'user', content: 'Ask', timestamp: s.at / 1000 - 60 }, { role: 'assistant', content: 'Done.', timestamp: s.at / 1000 }] } : { session: raw(id, s) } }); }
+    return r.fulfill({ json: ownerRead(p) });
+  });
+  const page = await context.newPage(), errors = []; page.on('pageerror', e => errors.push(e.message));
+  await page.goto(origin + prefix + (phone ? 'index.html?phone' : 'desktop.html'));
+  await page.waitForFunction(() => (window.__wux || window.__wos) && window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy, null, { timeout: 20000 });
+  await page.waitForFunction(() => window.WizLive?.ok && WizLive.sessions.length >= 5, null, { timeout: 15000 });
+  if (phone) await page.evaluate(() => __wos.openSheet('inbox'));
+  await page.waitForFunction(() => document.querySelector('.ch-list [data-chopen="t6"]'), null, { timeout: 15000 });
+  await page.evaluate(() => document.fonts.ready); await nap(1200);
+  await page.mouse.move(W - 4, H / 2); await nap(300);
+  return { context, page, errors };
+}
+async function pixels(page, pts) {
+  const b64 = (await page.screenshot()).toString('base64');
+  return page.evaluate(async ({ b64, pts }) => {
+    const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode();
+    const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+    return pts.map(([px, py]) => Array.from(x.getImageData(Math.round(px), Math.round(py), 1, 1).data.slice(0, 3)));
+  }, { b64, pts });
+}
+// what the visible list paints: header, window, each row's empty right-bottom corner, titles, dots
+const measure = async page => {
+  const t = await page.evaluate(() => {
+    const vis = [...document.querySelectorAll('.ch-list')].filter(n => n.getClientRects().length), L = vis.find(n => n.querySelector('.ch-sec.ch-ib-tag')) || vis[0], box = n => { const r = n.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, r: r.right, b: r.bottom }; };
+    const bar = L.querySelector(':scope > .ch-tbar') || L.closest('.aad-feed')?.parentElement?.querySelector(':scope > .aad-ctop'), wraps = [...L.querySelectorAll('.ch-ib-wrap')].filter(n => n.getClientRects().length);
+    const rows = wraps.map(w => { const row = w.querySelector(':scope > .ch-row'), g = getComputedStyle(w); return { id: row?.dataset.chopen || row?.dataset.chsentthread || '', u: !!row?.classList.contains('ch-ib-u'), needs: !!row?.classList.contains('needs'), cur: w.classList.contains('cur'),
+      box: box(w), wrapBg: g.backgroundColor, rowBg: row && getComputedStyle(row).backgroundColor, weight: row?.querySelector('.ch-ib-t') && getComputedStyle(row.querySelector('.ch-ib-t')).fontWeight,
+      dot: (d => d && getComputedStyle(d).backgroundColor)(row?.querySelector('.ch-ib-mk .ch-chan-dot, .ch-ib-mk span')) }; });
+    const sec = wraps[0]?.closest('.ch-sec-b'), last = wraps.at(-1), lb = box(L), sb = sec && box(sec);
+    const draft = L.querySelector('.ch-draft > .ch-row');
+    const lg = getComputedStyle(L), bg = bar && getComputedStyle(bar), sg = sec && getComputedStyle(sec);
+    return { list: lb, listBg: lg.backgroundColor + ' ' + lg.backgroundImage, bar: bar && box(bar), barBg: bg && bg.backgroundColor + ' ' + bg.backgroundImage, sec: sb, secBg: sg && sg.backgroundColor + ' ' + sg.backgroundImage,
+      rows, below: last ? box(last).b : 0, probe: (() => { const o = []; let n = L; for (let i = 0; i < 4 && n; i++, n = n.parentElement) o.push(n.className + ' > ' + [...n.children].map(k => k.tagName + '.' + k.className + ':' + Math.round(k.getBoundingClientRect().height)).join(' | ')); return o; })(), draft: draft && box(draft), view: window.WizCore?.chatsSwitcher?.view?.() || '' };
+  });
+  const pts = [], at = [];
+  const add = (k, p) => { at.push(k); pts.push(p); };
+  if (t.bar) add('header', [t.bar.x + 3, t.bar.y + 3]);
+  // the window: under the last row inside the list (empty list area), else beside the rows
+  if (t.below + 24 < t.list.b - 110) add('window', [t.list.x + t.list.w / 2, t.below + 16]);
+  else if (t.sec && t.sec.x - t.list.x >= 4) add('window', [t.list.x + 2, t.sec.y + 20]);
+  for (const r of t.rows) add('row:' + r.id, [r.box.r - 24, r.box.b - 6]);
+  if (t.draft) add('draft', [t.draft.x + 4, t.draft.y + t.draft.h / 2]);
+  const px = await pixels(page, pts);
+  t.px = Object.fromEntries(at.map((k, i) => [k, hex(px[i])]));
+  return t;
+};
+const center = (page, sel) => page.evaluate(s => { const n = [...document.querySelectorAll(s)].find(x => x.getClientRects().length); n?.scrollIntoView?.({ block: 'nearest' }); const r = n.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; }, sel);
+const tapAt = async (page, phone, sel) => { const p = await center(page, sel); if (phone) await page.touchscreen.tap(p.x, p.y); else await page.mouse.click(p.x, p.y); await nap(800); };
+async function toFolder(page, phone) {
+  const view = () => page.evaluate(() => window.WizCore?.chatsSwitcher?.view?.() || '');
+  for (let i = 0; i < 4 && await view() !== '#trip'; i++) {
+    if (phone) await tapAt(page, phone, '.sec-tile[data-sec="chats"]').catch(() => {});
+    else await tapAt(page, phone, '.ch-list .ch-tbar [data-chswitch]').catch(() => {});
+    await page.locator('#chatsSwitch [data-csview="#trip"]').filter({ visible: true }).first().waitFor({ timeout: 4000 }).catch(() => {});
+    if (await page.locator('#chatsSwitch [data-csview="#trip"]').filter({ visible: true }).count()) await tapAt(page, phone, '#chatsSwitch [data-csview="#trip"]');
+    await nap(900);
+  }
+  await page.waitForFunction(() => document.querySelector('.ch-list .ch-sec.ch-ib-tag [data-chopen="t2"]'), null, { timeout: 8000 });
+  await page.mouse.move(5, 890); await nap(400);
+}
+const SIZES = [['phone', +(process.env.QA_PHONE_W || 393), 852], ['desktop', 1440, 900], ['desktop', 900, 800]];
+
+(async () => {
+  const browser = await chromium.launch(), report = [];
+  const run = async (stem, opts, fn) => {
+    if (process.env.QA_ONLY && !stem.includes(process.env.QA_ONLY)) return;
+    const entry = { stem, ...opts }; report.push(entry);
+    try {
+      const { context, page, errors } = await open(browser, opts);
+      try { await fn(page, entry); entry.errors = errors; if (ON) assert.deepEqual(errors, [], 'no page errors'); entry.pass = true; }
+      finally { await context.close(); }
+    } catch (e) { entry.fail = String(e && e.stack || e); }
+  };
+  try {
+    for (const [shell, W, H] of SIZES) {
+      const phone = shell === 'phone', base = { shell, W, H };
+      for (const on of ON ? [true, false] : [false]) {
+        await run(`${shell}-${W}-nebula-${on ? 'on' : 'off'}`, { ...base, skin: 'nebula', on }, async (page, e) => {
+          if (!phone) { await page.locator('.ch-list [data-chopen="t4"]').filter({ visible: true }).first().click(); await nap(900); await page.mouse.move(W - 4, H / 2); await nap(300); }
+          e.inbox = await measure(page); await page.screenshot({ path: path.join(out, `${e.stem}-inbox.png`) });
+          // a worn Look (html[data-look], core/looks.js) keeps its own treatment: the Inbox paints as with the switch off
+          await page.evaluate(() => { document.documentElement.dataset.look = 'qa-look'; }); await nap(300);
+          e.look = await measure(page);
+          await page.evaluate(() => { delete document.documentElement.dataset.look; }); await nap(300);
+          await toFolder(page, phone);
+          e.folder = await measure(page); await page.screenshot({ path: path.join(out, `${e.stem}-folder.png`) });
+        });
+        await run(`${shell}-${W}-nebula-sent-${on ? 'on' : 'off'}`, { ...base, skin: 'nebula', on }, async (page, e) => {
+          await tapAt(page, phone, '.ch-list [data-chpill="sent"]'); await page.mouse.move(W - 4, H / 2); await nap(600);
+          e.sent = await measure(page); await page.screenshot({ path: path.join(out, `${e.stem}.png`) });
+        });
+      }
+      if (ON) for (const skin of ['obsidian-light', 'grove']) for (const on of [true, false]) {
+        await run(`${shell}-${W}-${skin}-${on ? 'on' : 'off'}`, { ...base, skin, on }, async (page, e) => { e.inbox = await measure(page); if (on) await page.screenshot({ path: path.join(out, `${e.stem}.png`) }); });
+      }
+    }
+    if (ON) {
+      const by = s => report.find(e => e.stem === s);
+      const ok = (stem, what, fn) => { const e = { stem, what }; report.push(e); try { fn(e); e.pass = true; } catch (err) { e.fail = String(err && err.stack || err); } };
+      const strip = t => t && { listBg: t.listBg, barBg: t.barBg, secBg: t.secBg, rows: t.rows.map(r => [r.id, r.wrapBg, r.rowBg, r.weight]), px: t.px };
+      for (const [shell, W] of SIZES) {
+        const phone = shell === 'phone', on = by(`${shell}-${W}-nebula-on`), off = by(`${shell}-${W}-nebula-off`);
+        for (const where of ['inbox', 'folder']) ok(`${shell}-${W}-${where}-roles`, 'the four Nebula roles', e => {
+          const t = on?.[where]; assert.ok(t, 'measured'); e.px = t.px; e.view = t.view;
+          assert.equal(t.px.header, '#05030c', 'header = Base');
+          assert.ok(t.px.window, 'a window point was measured'); assert.ok(dist(JSON.parse('[' + t.px.window.slice(1).match(/../g).map(h => parseInt(h, 16)) + ']'), [11, 7, 23]) <= 2, `window = #0C081A 82% over Base (#0b0717), got ${t.px.window}`);
+          assert.match(t.listBg, /rgba\(12, 8, 26, 0\.82\)/, 'the window is the 82% material: ' + t.listBg); assert.match(t.listBg, /^rgba\(0, 0, 0, 0\)|rgb\(5, 3, 12\)/, 'over Base: ' + t.listBg);
+          const plain = t.rows.filter(r => !r.cur);
+          const read = plain.filter(r => !r.u), unread = plain.filter(r => r.u);
+          assert.ok(read.length >= 1 && unread.length >= 1, 'both kinds of rows: ' + JSON.stringify(t.rows.map(r => [r.id, r.u])));
+          for (const r of read) { assert.equal(t.px['row:' + r.id], '#100b21', `read row ${r.id} = Panel`); assert.ok(+r.weight < 600, `read ${r.id} not bold`); }
+          for (const r of unread) { assert.equal(t.px['row:' + r.id], '#17102d', `unread row ${r.id} = Card`); assert.ok(+r.weight >= 600, `unread ${r.id} bold`); }
+          if (where === 'inbox') {
+            const n3 = t.rows.find(r => r.id === 't3'), n5 = t.rows.find(r => r.id === 't5');
+            assert.ok(n3?.u && n3.needs, 'the unread Needs you row is ch-ib-u'); assert.equal(t.px['row:t3'], '#17102d', 'unread Needs you = Card');
+            if (n5 && !n5.cur) assert.equal(t.px['row:t5'], '#100b21', 'read Needs you = Panel');
+            const offN3 = off.inbox.rows.find(r => r.id === 't3'); assert.equal(n3.dot, offN3.dot, 'Needs you keeps its status dot colour');
+            if (t.draft) { const d = t.px.draft, hx = h => h.slice(1).match(/../g).map(x => parseInt(x, 16)); e.draft = d; assert.ok(dist(hx(d), [16, 11, 33]) >= 12 && dist(hx(d), [23, 16, 45]) >= 8, 'Draft stays distinct: ' + d); }
+            if (!phone) { const cur = t.rows.find(r => r.cur); assert.ok(cur, 'a selected row'); e.sel = t.px['row:' + cur.id]; const hx = h => h.slice(1).match(/../g).map(x => parseInt(x, 16));
+              assert.ok(dist(hx(e.sel), [16, 11, 33]) >= 8 && dist(hx(e.sel), [23, 16, 45]) >= 6, 'selected stays distinct: ' + e.sel); assert.equal(cur.rowBg, off.inbox.rows.find(r => r.cur).rowBg, 'selected wash unchanged'); }
+          }
+          const offT = off?.[where]; assert.ok(offT, 'off measured');
+          assert.deepEqual(t.rows.map(r => [r.id, r.rowBg, r.weight]), offT.rows.map(r => [r.id, r.rowBg, r.weight]), 'row buttons keep their own wash and weight');
+        });
+        ok(`${shell}-${W}-look-unchanged`, 'a worn Look: Inbox as with the switch off', () => {
+          const a = on?.look, b = off?.look; assert.ok(a && b, 'measured'); assert.deepEqual(strip(a), strip(b));
+        });
+        ok(`${shell}-${W}-sent-unchanged`, 'Sent: identical on vs off', () => {
+          const a = by(`${shell}-${W}-nebula-sent-on`)?.sent, b = by(`${shell}-${W}-nebula-sent-off`)?.sent; assert.ok(a && b, 'measured');
+          assert.ok(a.rows.length >= 1, 'Sent shows its row'); assert.deepEqual(strip(a), strip(b));
+        });
+        for (const skin of ['obsidian-light', 'grove']) ok(`${shell}-${W}-${skin}-unchanged`, 'other skin: identical on vs off', () => {
+          const a = by(`${shell}-${W}-${skin}-on`)?.inbox, b = by(`${shell}-${W}-${skin}-off`)?.inbox; assert.ok(a && b, 'measured'); assert.deepEqual(strip(a), strip(b));
+        });
+      }
+    }
+  } finally { await browser.close(); }
+  fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2));
+  for (const e of report) console.log((e.pass ? 'PASS ' : 'FAIL ') + e.stem + (e.px ? ' ' + JSON.stringify(e.px) : '') + (e.fail ? '\n  ' + e.fail.split('\n').slice(0, 3).join('\n  ') : ''));
+  process.exitCode = report.every(e => e.pass) ? 0 : 1;
+})();

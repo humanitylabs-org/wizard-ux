@@ -1,0 +1,35 @@
+/* Nebula Inbox surfaces (humanitylabs-org/wizard-ux#3146, switch wizard/nebula-inbox-surfaces, off by default).
+ * Nebula only, and only while no Look is worn. The AI Chats Inbox (its pill on) and a folder's list (.ch-ib-tag) on the
+ * phone and both desktop widths wear four roles:
+ *   Base    the Inbox header             #05030C (the skin's --bg)
+ *   Window  behind and around the rows   #0C081A at 82% over Base (the skin's --sk-win; composite #0B0717)
+ *   Panel   an ordinary read row          solid #100B21
+ *   Card    an ordinary unread row        solid #17102D, chosen by the row's real unread class ch-ib-u
+ *           (core/chats-inboxrows.js), so an unread Needs you chat gets it too and keeps its status dot.
+ * The fill sits on the row's wrapper (.ch-ib-wrap); the row button keeps its own translucent hover, pressed and selected
+ * washes on top, and dividers, Draft, tabs, Sent, Archived and every other skin are untouched. */
+html[data-tweaks~="wizard/nebula-inbox-surfaces"][data-skin="nebula"]:not([data-look]) {
+  --wz-inbox-base: var(--bg, #05030c);
+  --wz-inbox-window: var(--sk-win, rgba(12, 8, 26, .82));
+  --wz-inbox-panel: #100b21;
+  --wz-inbox-card: #17102d;
+}
+html[data-tweaks~="wizard/nebula-inbox-surfaces"][data-skin="nebula"]:not([data-look]) .ch-list:is(:has(.ch-ppill.on[data-chpill="inbox"]), :has(.ch-sec.ch-ib-tag)):not(#_) {
+  background: linear-gradient(var(--wz-inbox-window), var(--wz-inbox-window)), var(--wz-inbox-base);
+}
+html[data-tweaks~="wizard/nebula-inbox-surfaces"][data-skin="nebula"]:not([data-look]) .ch-list:is(:has(.ch-ppill.on[data-chpill="inbox"]), :has(.ch-sec.ch-ib-tag)) > .ch-tbar:not(#_) {
+  background: var(--wz-inbox-base);
+}
+/* The desktop opens a folder's list beside the Inbox, under the pane's own title bar: that bar is the folder's header. */
+html[data-tweaks~="wizard/nebula-inbox-surfaces"][data-skin="nebula"]:not([data-look]) :has(> .aad-feed .ch-sec.ch-ib-tag) > .aad-ctop:not(#_) {
+  background: var(--wz-inbox-base);
+}
+html[data-tweaks~="wizard/nebula-inbox-surfaces"][data-skin="nebula"]:not([data-look]) .ch-list:is(:has(.ch-ppill.on[data-chpill="inbox"]), :has(.ch-sec.ch-ib-tag)) .ch-sec.ch-ib:not(.ch-ib-archived) > .ch-sec-b:not(#_) {
+  background: none;
+}
+html[data-tweaks~="wizard/nebula-inbox-surfaces"][data-skin="nebula"]:not([data-look]) .ch-list:is(:has(.ch-ppill.on[data-chpill="inbox"]), :has(.ch-sec.ch-ib-tag)) .ch-sec.ch-ib:not(.ch-ib-archived) > .ch-sec-b > .ch-ib-wrap:not(#_) {
+  background: var(--wz-inbox-panel);
+}
+html[data-tweaks~="wizard/nebula-inbox-surfaces"][data-skin="nebula"]:not([data-look]) .ch-list:is(:has(.ch-ppill.on[data-chpill="inbox"]), :has(.ch-sec.ch-ib-tag)) .ch-sec.ch-ib:not(.ch-ib-archived) > .ch-sec-b > .ch-ib-wrap:has(> .ch-ib-row.ch-ib-u):not(#_) {
+  background: var(--wz-inbox-card);
+}

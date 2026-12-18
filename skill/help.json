@@ -412,6 +412,10 @@
       "help": "Notes, chats.",
       "where": "Settings › Try new features › Look up in notes"
     },
+    "wizard/nebula-inbox-surfaces": {
+      "help": "Unread rows lighter.",
+      "where": "Settings › Try new features › Nebula Inbox surfaces"
+    },
     "wizard/keep-chats-offline": {
       "help": "Saves chats for offline.",
       "where": "Settings › Chats & app screens › Keep chats on this device"

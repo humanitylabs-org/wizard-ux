@@ -1,0 +1,17 @@
+{
+  "id": "wizard/nebula-inbox-surfaces",
+  "name": "Nebula Inbox surfaces",
+  "version": "1.0.0",
+  "author": "wizard",
+  "reason": "preference",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-ux#3146"
+  ],
+  "filed_by": "Wizard team",
+  "description": "In Nebula, the AI Chats Inbox wears four surfaces, on the phone and the desktop and in a folder: the Inbox header on the darkest base, the list behind the rows on the window material, read chats on a solid panel and unread chats on a lighter card, so unread chats stand out by their fill as well as their bold title. Sent, other skins and Looks stay as they are."
+}
