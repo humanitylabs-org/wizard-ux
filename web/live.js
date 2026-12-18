@@ -1842,9 +1842,12 @@
     let files = { need: [] };
     for (let i = 0; i < 120; i++) {
       if (i % 20 === 0) {
+        // The worker takes 400 addresses per hand-over and commits the page only with its own list complete: larger
+        // sets go in parts first, the page with the last part (Saved still checks every file).
         files = keepShellFiles();
-        reg.active?.postMessage({ type: 'wos-shell-warm', urls: [location.href, ...files.need] });
-        if (files.more.length) reg.active?.postMessage({ type: 'wos-shell-warm', urls: files.more });
+        const parts = n => { const out = []; for (let j = 0; j < n.length; j += 390) out.push(n.slice(j, j + 390)); return out; };
+        const need = parts(files.need); need.push([location.href, ...(need.pop() || [])]);
+        for (const urls of need.concat(parts(files.more))) reg.active?.postMessage({ type: 'wos-shell-warm', urls });
       }
       try {
         const cache = await caches.open('wos-shell-v1');
@@ -1977,6 +1980,15 @@
   };
   try { new MutationObserver(keepBoot).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] }); } catch (_) {}
   keepBoot();
+  // A switch turned off while Wizard was closed (on another device, a channel change, a release without it): once the
+  // switch list has loaded and says it is off (or no longer has it), what was kept goes, as when it is turned off here.
+  // Only for an owner whose setting was on; a list that couldn't load, or a switch that is on but failed to load, keeps it.
+  if (keepRead()?.on === true && !keepSwitch()) addEventListener('load', async () => {
+    const X = window.WosExperience; if (!X?.whenReady) return;
+    try { await X.whenReady(); } catch (_) { return; }
+    const st = X.state, mine = st.tweaks.find(t => t.id === KEEP_TWEAK);
+    if (!st.error && st.tweaks.length && !(mine?.on) && !keepSwitch() && !keepBooted) keepClear();
+  }, { once: true });
 
   /* The channel store (above): feed rows get this device's local state like hydrated Space rows (spaceSessions), and a
    * routed agent's row is pinned to that agent unless the main list already holds the same id. */

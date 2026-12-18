@@ -26,7 +26,7 @@ function boot({ tweaks = '', keep = null, n = 60, type, image = 0, routed = null
   const L = { sessions, ok: true, cached: false, session: id => sessions.find(s => s.id === id),
     agentOf: id => (routed?.[id] && routed[id] !== '!private' ? routed[id] : ''), isPrivate: id => routed?.[id] === '!private' };
   // Cache Storage, document listeners and the data-tweaks observer, as fakes the test can drive
-  const media = new Map(), deleted = [], listeners = new Map(), observers = [];
+  const media = new Map(), deleted = [], listeners = new Map(), observers = [], winListeners = new Map();
   const cache = { keys: async () => [...media.keys()].map(url => ({ url: 'https://box.test' + url })), match: async p => media.get(p), put: async (p, r) => { media.set(p, r); }, delete: async r => media.delete(new URL(r.url).pathname) };
   const ctx = {
     caches: { open: async () => cache, delete: async n => { deleted.push(n); media.clear(); return true; } },
@@ -40,14 +40,14 @@ function boot({ tweaks = '', keep = null, n = 60, type, image = 0, routed = null
     localStorage: { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => { writes.push(k); store.set(k, String(v)); } },
     navigator: { onLine: true, connection: type ? { type } : undefined },
     window: { dispatchEvent() {}, WosChat: kitCtx.WosChat }, Event: class { constructor(t) { this.type = t; } },
-    addEventListener() {}, removeEventListener() {}, MutationObserver: class { constructor(f) { observers.push(f); } observe() {} }, setTimeout: (f, ms) => setTimeout(f, Math.min(ms || 0, 5)),
+    addEventListener: (t, f) => winListeners.set(t, f), removeEventListener() {}, MutationObserver: class { constructor(f) { observers.push(f); } observe() {} }, setTimeout: (f, ms) => setTimeout(f, Math.min(ms || 0, 5)),
     location: { href: 'https://box.test/wizard-os-home/index.html', origin: 'https://box.test', pathname: '/wizard-os-home/index.html' }, URL: class extends URL { static createObjectURL(b) { return 'blob:kept-' + b; } }, Date, JSON, Promise, Map, Set, WeakMap, Number, String, Array, Math, Object,
   };
   vm.createContext(ctx);
   // the thread cache's own rule for what may be stored, from live.js as it is
   const keepableLine = liveText.match(/^  const keepable = id => .*;$/m)[0];
   vm.runInContext(keepableLine + '\n' + block + '\n;this.keepPrefs = keepPrefs; this.keepEvict = keepEvict; this.keepShell = keepShell; this.keepShellFiles = keepShellFiles;', ctx);
-  return { ctx, L, TC, store, writes, reads, media, deleted, listeners, observers };
+  return { ctx, L, TC, store, writes, reads, media, deleted, listeners, observers, winListeners };
 }
 
 test('switch off: no reads, no writes, the setting cannot be written', async () => {
@@ -201,4 +201,37 @@ test('shell hand-over names every file the page needs, and Saved waits until the
   assert.deepEqual([...posted[0]], [O + 'index.html', ...need], 'the page and every file it needs, in one hand-over');
   assert.equal(await saved, true);
   assert.ok(posted.length >= 3 && Date.now() - t0 >= 30, 'Saved only after the worker held every file');
+});
+
+test('a hand-over larger than the worker takes (400) goes in parts, the page with the last one', async () => {
+  const b = boot({ tweaks: 'wizard/keep-chats-offline' });
+  const O = 'https://box.test/wizard-os-home/';
+  Object.assign(b.ctx.document, { scripts: Array.from({ length: 900 }, (_, i) => ({ src: O + 's' + i + '.js' })), querySelectorAll: () => [], readyState: 'complete' });
+  b.ctx.performance = { getEntriesByType: () => [] };
+  const held = new Set(), posted = [];
+  const worker = { postMessage: m => { posted.push([...m.urls]); for (const u of m.urls) held.add(u); } };
+  b.ctx.caches = { open: async () => ({ match: async u => held.has(u) }) };
+  b.ctx.navigator.serviceWorker = { getRegistration: async () => ({ active: worker }), ready: Promise.resolve({ active: worker }) };
+  assert.equal(await b.ctx.keepShell(), true);
+  assert.deepEqual(posted.map(p => p.length), [390, 390, 121]);
+  assert.ok(posted.every(p => p.length <= 400));
+  assert.equal(posted[2][0], O + 'index.html', 'the page goes with the last part');
+  assert.equal(posted.slice(0, 2).flat().includes(O + 'index.html'), false);
+});
+
+test('the switch turned off while Wizard was closed: what was kept goes once the switch list has loaded', async () => {
+  const run = async state => {
+    const b = boot({ keep: { on: true, scope: 'all' } }); // setting on, switch not on at boot
+    b.ctx.window.WosExperience = { whenReady: async () => {}, state };
+    const onLoad = b.winListeners.get('load'); assert.ok(onLoad, 'waits for the page');
+    await onLoad(); await new Promise(r => setTimeout(r, 20));
+    return b.deleted;
+  };
+  assert.deepEqual(await run({ error: '', tweaks: [{ id: 'wizard/keep-chats-offline', on: false }, { id: 'a/b', on: true }] }), ['wos-chat-keep-v1'], 'switch off: cleared');
+  assert.deepEqual(await run({ error: '', tweaks: [{ id: 'a/b', on: true }] }), ['wos-chat-keep-v1'], 'switch gone from the list: cleared');
+  assert.deepEqual(await run({ error: '', tweaks: [{ id: 'wizard/keep-chats-offline', on: true }] }), [], 'switch on but not loaded: kept');
+  assert.deepEqual(await run({ error: 'offline', tweaks: [] }), [], 'the list could not load: kept');
+  // switch off and setting never on: nothing waits for the page at all
+  assert.equal(boot().winListeners.has('load'), false);
+  assert.equal(boot({ keep: { on: false } }).winListeners.has('load'), false);
 });
