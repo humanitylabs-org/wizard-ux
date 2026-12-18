@@ -767,7 +767,7 @@
     },
   };
   window.WosModels = M;
-  try { setTimeout(() => M.warmOffline(), 4000); } catch (_) {} // offline replies (wizard-ux#3133)
+  try { addEventListener('load', () => setTimeout(() => M.warmOffline(), 4000)); } catch (_) {} // offline replies (wizard-ux#3133)
   /* A new chat shows the model it was sent with (wizard-ux issue 2950): the box lists a new thread without its model
    * until the run's model lock lands, and the chip fell back to the default (Opus) meanwhile, on every send path (quick
    * link, typed, voice). The outbox item's own route holds the thread's chip until the box's row names a model
