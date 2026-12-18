@@ -139,6 +139,31 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
       return true;
     }
     const recovery = e.target.closest('[data-obrecover]'); if (recovery) { H.recoverUnsent?.(recovery.dataset.obrecover); return true; }
+    // Offline replies (humanitylabs-org/wizard-ux#3133, switch wizard/offline-replies): Edit takes a queued reply back
+    // to the composer (held out of delivery first, so it can't leave while it moves); Delete withdraws it, then deletes it.
+    const qe = e.target.closest('[data-obqedit]'); if (qe) {
+      const qid = qe.dataset.obqedit, it = OUTBOX.get(qid);
+      if (!it || !OUTBOX.pause?.(qid)) { H.toast('!', 'Already sending · it can’t be edited now', 2200); return true; }
+      // Its saved request body never left this device (no Edit is offered once it did), so the words alone move back.
+      const draft = it.postLeft ? it : { ...it, body: '' };
+      // The reply's own thread is open here (phone and desktop alike): its words go into this composer.
+      const here = w.thread && w.thread === it.sessionId && window.WosSettings?.moveDraft;
+      const moved = here ? window.WosSettings.moveDraft({ chats: { ch, setDraft }, wid: id, item: draft, outbox: OUTBOX, toast: H.toast }) : H.editUnsent ? H.editUnsent(draft) : false;
+      if (here && moved) { renderChats(w); setTimeout(() => elOf(id)?.querySelector('.ch-compose textarea')?.focus(), 50); }
+      if (moved !== true) OUTBOX.resume(qid); // (every edit path answers true once the words are in a composer)
+      return true;
+    }
+    const qd = e.target.closest('[data-obqdelete]'); if (qd) {
+      if (qd.disabled) return true; qd.disabled = true;
+      const qid = qd.dataset.obqdelete;
+      if (OUTBOX.get(qid)?.postLeft) { qd.disabled = false; H.toast('·', 'It may already be with Wizard · it settles when it retries', 2400); return true; }
+      const kept = () => { qd.disabled = false; H.toast('!', 'Could not delete · original kept', 2400); };
+      Promise.resolve(OUTBOX.cancel(qid)).then(async r => {
+        if (r?.outcome === 'started') { H.toast('·', 'Already sent · it’s in the chat', 2200); return; }
+        if (await OUTBOX.remove(qid)) H.toast('✓', 'Deleted · not sent', 1800); else kept();
+      }).catch(kept);
+      return true;
+    }
     const rb = e.target.closest('[data-obretry]'); if (rb) { H.toast('↻', OUTBOX.retryFeedback(OUTBOX.retry(rb.dataset.obretry)), 2400); return true; }
     if (e.target.closest('[data-chunsent]')) { H.openUnsent?.(); return true; }
     if (e.target.closest('[data-chsent]') && justPressed()) return true; // a long-press/swipe just opened a Sent row's sheet (issue 1814)

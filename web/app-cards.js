@@ -40,8 +40,9 @@ window.WizCore.appParts.cards = function ({ $, $$, APP, applyLayout, APPS, appTi
       const w = openWin({ app: 'chats', thread: null, ...(agent ? { agent } : {}) }); if (!w) return;
       wid = w.id; focusWin(wid); openChat(wid, '__new__');
     }
-    if (!window.WosSettings.moveDraft({ chats: CHATS, wid: wid, item: it, outbox: OUTBOX, toast })) return; renderChats(appVars.W[wid]);
+    if (!window.WosSettings.moveDraft({ chats: CHATS, wid: wid, item: it, outbox: OUTBOX, toast })) return false; renderChats(appVars.W[wid]);
     setTimeout(() => { const ta = track.querySelector(`[data-chats="${wid}"] textarea`); ta?.focus(); }, 50);
+    return true; // (a queued reply's Edit, wizard-ux#3133, resumes it when the composer could not take it)
   }
   // Empty desks (the New desk's app grid) drawn again, unless someone is typing in their search.
   function repaintNewDesks(onlyChanged) {

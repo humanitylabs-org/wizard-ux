@@ -73,7 +73,8 @@ page, Wizard drops it.
 A Look that breaks one of these is not listed in Settings › Look or the gallery; Wizard enforces them, not the Look.
 1. **The Settings cog never moves.** Wizard draws its own Settings cog over every Look, in exactly the place Classic
    has it (phone: top right of Home; desktop: where the owner's desktop keeps it, e.g. the bottom of the app panel or
-   the top bar), same size and icon. A Look cannot hide, cover or restyle it. Keep that place free: on a phone the top
+   the top bar): one compact round button with the cog icon, centred where Classic's cog icon is, the same in every
+   Look. A Look cannot hide, cover or restyle it. Keep that place free: on a phone the top
    right 64 x 64 px; on a desktop the top-right corner and the bottom-left 200 x 64 px. Tapping it opens Settings;
    Settings › Look always lists Classic first. A long press on it, or \`?look=classic\` in the address, shows Classic
    for this load.

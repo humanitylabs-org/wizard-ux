@@ -25,8 +25,23 @@ export function splitPart({ aadVars, anim, api, applySizes, appName, appTile, ch
     const v = aadVars.pane ? { id: aadVars.pane.id, desk: Number(aadVars.pane.desk) } : null, s = JSON.stringify(v);
     if (s !== besideSaved) { besideSaved = s; api.storage.set('beside', v); }
   }
+  /* Classic's split stays Classic's (try-wizard issue 449): while another Look is worn (html[data-look], core/looks.js)
+   * the view shows one thing, what that Look opened: a chat in front drops the app beside it (the app keeps running),
+   * and the app Classic keeps beside a chat is neither restored nor saved over. Back in Classic it is beside again. */
+  const looked = () => !!root.dataset.look;
+  let lookedWas = looked();
+  // (the Look gone: Classic's saved app beside the chats is wanted again; also when a paint gets here first)
+  function lookStep() {
+    if (looked() === lookedWas) return false;
+    lookedWas = looked();
+    if (!lookedWas) { besideWant = api.storage.get('beside'); besideTries = 0; }
+    return true;
+  }
+  function lookCheck() { if (lookStep()) paintTop(); }
   function paintSplit(chatOn) {
+    lookStep();
     const h = here();
+    if (looked() && aadVars.pane && !h.app) aadVars.pane = null;
     if (aadVars.dropped && (aadVars.want === h.app || h.app !== aadVars.dropped.id || Number(h.r.desk) !== aadVars.dropped.desk)) aadVars.dropped = null;
     if (h.app && !aadVars.dropped && (aadVars.want === h.app || !aadVars.pane || aadVars.pane.id !== h.app || Number(aadVars.pane.desk) !== h.r.desk)) {
       // the app now in front becomes the panel (its desk is the one not hidden)
@@ -37,9 +52,9 @@ export function splitPart({ aadVars, anim, api, applySizes, appName, appTile, ch
     }
     if (aadVars.focusWant && aadVars.pane?.id === aadVars.focusWant && !aadVars.focusing) { aadVars.focusing = true; const generation = aadVars.focusGeneration; api.after(60, () => focusFrame(0, generation)); }
     // (another panel already in front wins over a pending restore: Codex review)
-    if (besideWant) { if (aadVars.pane) besideWant = null; else restoreBeside(h); }
+    if (besideWant && !looked()) { if (aadVars.pane) besideWant = null; else restoreBeside(h); }
     if (aadVars.pane && (!aadVars.pane.el.isConnected || !desks().some(d => d.desk === aadVars.pane.desk && d.id === aadVars.pane.id))) aadVars.pane = null;
-    if (!besideWant) keepBeside();
+    if (!besideWant && !looked()) keepBeside();
     if (!aadVars.pane && aadVars.wide) setWide(false);
     // narrow desktop (ONE): the app in front fills the main area (as ⤢ Wider); the chat stays open behind it, not beside
     if (aadVars.pane) aadVars.oneLast = { id: aadVars.pane.id, desk: Number(aadVars.pane.desk) };
@@ -102,5 +117,5 @@ export function splitPart({ aadVars, anim, api, applySizes, appName, appTile, ch
     if (feedBox.hidden === !!open) feedBox.hidden = !open;
     if (open) root.dataset.aadFeed = ''; else delete root.dataset.aadFeed;
   }
-  return { paintSplit, bindLate: v => { if ('here' in v) here = v.here; if ('onMainChats' in v) onMainChats = v.onMainChats; if ('paintTop' in v) paintTop = v.paintTop; if ('setWide' in v) setWide = v.setWide; } };
+  return { lookCheck, paintSplit, bindLate: v => { if ('here' in v) here = v.here; if ('onMainChats' in v) onMainChats = v.onMainChats; if ('paintTop' in v) paintTop = v.paintTop; if ('setWide' in v) setWide = v.setWide; } };
 }

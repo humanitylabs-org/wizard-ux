@@ -397,9 +397,11 @@
    * 3095). It is measured from the shell under the Look (phone: top right of Home; desktop: where the worn layout keeps
    * it), so it never moves whatever the Look draws; a Look cannot reach it (it is outside the sandboxed frame). */
   const COG_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
-  // What the copy keeps of the shell's button and each part inside it (its icon, label and count), as drawn now.
-  const BOX = ['padding', 'gap', 'justifyContent', 'alignItems', 'flexDirection', 'fontFamily', 'fontSize', 'fontWeight', 'letterSpacing', 'lineHeight', 'color', 'borderRadius', 'textAlign'];
-  const PART = ['display', 'width', 'height', 'margin', 'color', 'fill', 'stroke', 'strokeWidth', 'opacity', 'fontSize', 'fontWeight', 'backgroundColor', 'borderRadius', 'maskImage', 'webkitMaskImage', 'maskSize', 'webkitMaskSize', 'maskPosition', 'webkitMaskPosition', 'maskRepeat', 'webkitMaskRepeat'];
+  // What the copy keeps of the shell's button (its type and ink) and of each part of its cog icon, as drawn now. Only the
+  // icon is copied, never the button's own box: in AI apps the shell's Settings is a full-width panel row (icon in a
+  // tinted square, a label), and a copy of that row over a Look was a long empty bar (try-wizard issue 451).
+  const BOX = ['fontFamily', 'fontSize', 'fontWeight', 'letterSpacing', 'lineHeight', 'color'];
+  const PART = ['display', 'width', 'height', 'color', 'fill', 'stroke', 'strokeWidth', 'opacity', 'maskImage', 'webkitMaskImage', 'maskSize', 'webkitMaskSize', 'maskPosition', 'webkitMaskPosition', 'maskRepeat', 'webkitMaskRepeat'];
   const cogAt = {};
   function shellCog() {
     if (!isDoc) return null;
@@ -415,31 +417,45 @@
     } catch (_) {}
     return null;
   }
+  // The cog is one compact round button everywhere (phone, desktop top bar, the AI apps panel): as tall as the shell's
+  // button, 32 to 44 px, centred on the shell's own icon, so it sits exactly where Classic's cog icon is.
+  function cogCircle(r, icon) {
+    const size = Math.round(Math.min(44, Math.max(32, Math.min(r.width, r.height), (icon ? Math.max(icon.width, icon.height) : 0) + 12)));
+    const cx = icon ? icon.left + icon.width / 2 : r.left + r.width / 2, cy = icon ? icon.top + icon.height / 2 : r.top + r.height / 2;
+    const vw = globalThis.innerWidth || 0, vh = globalThis.innerHeight || 0;
+    const left = Math.round(vw ? Math.min(Math.max(0, cx - size / 2), vw - size) : cx - size / 2);
+    const top = Math.round(vh ? Math.min(Math.max(0, cy - size / 2), vh - size) : cy - size / 2);
+    return { left, top, width: size, height: size };
+  }
+  function cogIcon(b) {
+    const svg = b.querySelector('svg'); if (!svg) return null;
+    const ir = svg.getBoundingClientRect?.(); if (!ir || ir.width < 4 || ir.height < 4) return null;
+    const parts = [svg, ...svg.querySelectorAll('*')].map(n => { const s = getComputedStyle(n); return Object.fromEntries(PART.map(k => [k, s[k] || ''])); });
+    return { html: svg.outerHTML, rect: ir, parts };
+  }
   function placeCog() {
     const c = cur?.root.querySelector('.wos-look-cog'); if (!c) return;
     const type = shellType(), found = shellCog();
     if (found) {
       const { b, r, cs } = found, key = `${b.innerHTML}|${r.left}|${r.top}|${r.width}|${r.height}|${cs.color}|${cs.fontSize}`;
       if (cogAt[type]?.key !== key) {
-        const parts = [...b.querySelectorAll('*')].map(n => { const s = getComputedStyle(n); return Object.fromEntries(PART.map(k => [k, s[k] || ''])); });
-        cogAt[type] = { key, left: r.left, top: r.top, width: r.width, height: r.height, html: b.innerHTML, box: Object.fromEntries(BOX.map(k => [k, cs[k] || ''])), parts };
+        const icon = cogIcon(b);
+        cogAt[type] = { key, ...cogCircle(r, icon?.rect), html: icon?.html || COG_SVG, box: Object.fromEntries(BOX.map(k => [k, cs[k] || ''])), parts: icon?.parts || null };
       }
     }
     // Before the shell has drawn its cog once: Classic's own spots (phone top right of Home, desktop top bar).
     const vw = globalThis.innerWidth || 0;
-    const at = cogAt[type] || (type === 'phone' ? { left: vw - 56, top: 8, width: 44, height: 44, html: COG_SVG } : { left: vw - 72, top: 4, width: 30, height: 26, html: COG_SVG });
+    const at = cogAt[type] || (type === 'phone' ? { left: vw - 56, top: 8, width: 44, height: 44, html: COG_SVG } : { left: vw - 73, top: 0, width: 32, height: 32, html: COG_SVG });
     if (c.__key !== (at.key || at.html)) {
       c.__key = at.key || at.html;
       c.innerHTML = at.html;
       for (const n of c.querySelectorAll('[id]')) n.removeAttribute('id');
-      // The same button as the shell's: its own drawing, label and paint, part by part (a skin may draw it filled,
-      // as a line, as a mask, with a word beside it).
+      // The shell's own cog drawing and paint, part by part (a skin may draw it filled, as a line or as a mask).
       if (at.parts) [...c.querySelectorAll('*')].forEach((n, i) => { const s = at.parts[i]; if (s) for (const [k, v] of Object.entries(s)) if (v) n.style[k] = v; });
       c.classList.toggle('wos-look-cog-plain', !at.parts);
     }
     if (at.box) for (const [k, v] of Object.entries(at.box)) if (v) c.style[k] = v;
     Object.assign(c.style, { left: at.left + 'px', top: at.top + 'px', width: at.width + 'px', height: at.height + 'px' });
-    if (!at.box?.borderRadius || at.box.borderRadius === '0px') c.style.borderRadius = Math.min(at.width, at.height) >= at.width - 2 ? '50%' : '10px';
   }
   function paintCog() {
     const c = cur?.root.querySelector('.wos-look-cog'); if (!c) return;

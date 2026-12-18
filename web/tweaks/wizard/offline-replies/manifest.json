@@ -1,0 +1,17 @@
+{
+  "id": "wizard/offline-replies",
+  "name": "Reply while offline",
+  "version": "1.0.0",
+  "author": "wizard",
+  "reason": "experimental",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-ux#3133"
+  ],
+  "filed_by": "James",
+  "description": "Write text and voice replies with no connection. Each shows in its chat at once as \"Waiting to send\" with a small clock, can be edited or deleted before it goes, and stays on this device through a restart; the Chats list says how many will send when you're back online. Once the connection is back they go one at a time in the order you wrote them, each exactly once, and voice notes are transcribed on Wizard then, as today."
+}
