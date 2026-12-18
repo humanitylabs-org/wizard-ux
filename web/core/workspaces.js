@@ -59,7 +59,8 @@
     const at = origin(url); if (!at) return;
     const all = reaches(), cur = all[at] && typeof all[at] === 'object' ? all[at] : {};
     // down: the first failure since it last answered ("Offline since …"); an answer clears it.
-    const now = Date.now(), next = { ...cur, [ok ? 'ok' : 'fail']: now };
+    // The newest result always wins: one in the same millisecond as the other kind is stamped just after it.
+    const now = Math.max(Date.now(), (Number(cur[ok ? 'fail' : 'ok']) || 0) + 1), next = { ...cur, [ok ? 'ok' : 'fail']: now };
     if (ok) delete next.down; else if (!cur.down || (Number(cur.ok) || 0) > (Number(cur.fail) || 0)) next.down = now;
     all[at] = next;
     const keep = Object.entries(all).sort((a, b) => Math.max(b[1]?.ok || 0, b[1]?.fail || 0) - Math.max(a[1]?.ok || 0, a[1]?.fail || 0)).slice(0, MAX);

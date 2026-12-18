@@ -40,7 +40,7 @@ class El extends EventTarget {
   querySelectorAll(s) { const all = this.children.flatMap(n => [n, ...n.querySelectorAll('*')]); return all.filter(n => s === '*' || s === n.tagName.toLowerCase() || (s.startsWith('.') && n.className.split(' ').includes(s.slice(1))) || (s.startsWith('[data-workspace-id=') && n.dataset.workspaceId === s.match(/="([^"]+)"/)[1])); }
   querySelector(s) { return this.querySelectorAll(s)[0] || null; }
 }
-function boot({ native = false, items = [], devices = { this: { wizard: 'Local Wizard' }, devices: [], managed: [] }, local = [], shell = 'desktop', call, hash = '', timers = null, reach = null, tweaks = '' } = {}) {
+function boot({ native = false, items = [], devices = { this: { wizard: 'Local Wizard' }, devices: [], managed: [] }, local = [], shell = 'desktop', call, hash = '', timers = null, reach = null, tweaks = '', clock = null } = {}) {
   const win = new EventTarget(), body = new El('body'), html = new El('html'), slot = new El('div'), data = new Map([['wos.workspaces.v1', JSON.stringify(local)], ...(reach ? [['wos.workspaces.reach.v1', JSON.stringify(reach)]] : [])]), stack = [], toasts = [], calls = [], nav = [], replaced = [], hooks = {};
   const document = { body, documentElement: html, createElement: tag => new El(tag), createElementNS: (_ns, tag) => new El(tag), querySelector: () => slot, querySelectorAll: () => [], getElementById: () => body };
   const host = { env: { shell }, route: () => ({ view: 'desk', desk: 0 }), on: (k, fn) => { hooks[k] = fn; }, listen: (el, k, fn) => el.addEventListener(k, fn), mount: n => body.append(n), toast: x => toasts.push(x), back: { push(fn) { stack.push(fn); return () => { const at = stack.indexOf(fn); if (at >= 0) stack.splice(at, 1); }; } } };
@@ -53,7 +53,7 @@ function boot({ native = false, items = [], devices = { this: { wizard: 'Local W
   win.innerWidth = 1280;
   const storage = { getItem: k => data.get(k), setItem: (k, v) => data.set(k, v) };
   const custom = class extends Event { constructor(k, opts) { super(k); this.detail = opts.detail; } };
-  vm.runInNewContext(source, { window: win, document, localStorage: storage, location: { origin: 'https://here.test', hostname: 'here.test', pathname: '/wizard-os-home/', search: '', hash, assign: x => nav.push(x) }, history: { state: null, replaceState: (_s, _t, u) => { replaced.push(u); } }, URL, CustomEvent: custom, AbortController, AbortSignal, CSS: { escape: v => v }, crypto: { randomUUID }, fetch: () => { throw new Error('fixture must not fetch'); }, setTimeout: timers ? (fn, ms) => timers.push({ fn, ms }) : () => { throw new Error('no idle timers'); }, setInterval: () => { throw new Error('no polling'); } });
+  vm.runInNewContext(source, { window: win, document, localStorage: storage, location: { origin: 'https://here.test', hostname: 'here.test', pathname: '/wizard-os-home/', search: '', hash, assign: x => nav.push(x) }, history: { state: null, replaceState: (_s, _t, u) => { replaced.push(u); } }, URL, ...(clock ? { Date: class extends Date { static now() { return clock(); } } } : {}), CustomEvent: custom, AbortController, AbortSignal, CSS: { escape: v => v }, crypto: { randomUUID }, fetch: () => { throw new Error('fixture must not fetch'); }, setTimeout: timers ? (fn, ms) => timers.push({ fn, ms }) : () => { throw new Error('no idle timers'); }, setInterval: () => { throw new Error('no polling'); } });
   return { w: win.WizWorkspaces, start: () => setup(host), win, body, slot, stack, toasts, calls, nav, data, hooks, replaced };
 }
 const remote = (id = 'other', extra = {}) => ({ id, name: 'Other Wizard', url: 'https://other.test', kind: 'remote', status: 'ready', ...extra });
@@ -464,6 +464,18 @@ for (const shell of ['phone', 'desktop']) test(`issue 3118, ${shell}: dead Wizar
   assert.equal(panel.querySelector('.wz-workspaces-fold').textContent, 'Not reachable (2)');
   assert.ok(panel.children.some(n => n.dataset?.workspaceId === 'forum'));
   // A failure after answering is Offline since, not folded yet.
+  b.win.dispatchEvent(Object.assign(new Event('wos-wizard-reach'), { detail: { results: { 'https://up.test': false } } }));
+  assert.match(b.win.settings.html(), /up\.test · Offline since today/);
+});
+// A check that fails in the same millisecond as the last answer still reads as offline (CI hit this: the fast fixture
+// answered and failed within one tick, so fail == ok and the row said Online).
+test('issue 3118: a failure right after an answer, same millisecond, is Offline since', async () => {
+  const t = Date.now();
+  const b = boot({ shell: 'desktop', local: [remote('up', { name: 'Up', url: 'https://up.test' })], clock: () => t });
+  b.start(); await b.w.list();
+  b.win.WizardOSNative = { checkWizards: () => 'started', knownWizards: () => '[]', switchWizard: () => 'started' };
+  b.win.dispatchEvent(Object.assign(new Event('wos-wizard-reach'), { detail: { results: { 'https://up.test': true } } }));
+  assert.match(b.win.settings.html(), /up\.test · Online/);
   b.win.dispatchEvent(Object.assign(new Event('wos-wizard-reach'), { detail: { results: { 'https://up.test': false } } }));
   assert.match(b.win.settings.html(), /up\.test · Offline since today/);
 });

@@ -518,3 +518,14 @@ test('a placed window: the Look stays on screen around it while aside, and closi
   assert.equal(p.ctx.innerWidth, 390, 'the real window again');
   assert.equal(p.ctx.innerHeight, 844);
 });
+
+test("the Android app's document-scrolling chats keep the window full (a sheet cannot hold there)", async () => {
+  const sh = fakeShell();
+  const p = shellPage({ stored: { id: 'pasture', at: 1, options: {} }, shell: sh });
+  p.ctx.innerWidth = 412; p.ctx.innerHeight = 915; p.ctx.navigator = { userAgent: 'Mozilla/5.0 (Linux; Android 15; wv) WizardOS-DocScroll' };
+  await p.settle(); p.attach();
+  assert.equal((await p.send('chats.open', { id: 's1' })).ok, true);
+  assert.equal(p.document.querySelector('.wos-look').dataset.away, 'true');
+  assert.equal(p.document.documentElement.dataset.lookPlace, undefined, 'full, not a sheet');
+  assert.equal(p.ctx.innerHeight, 915, 'the shell keeps the real window');
+});
