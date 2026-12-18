@@ -474,7 +474,7 @@ async function closeFront(page) {
             // window the chat has (the chats window's thread pane, or the AI apps main area).
             ...(() => { const seen = q => [...document.querySelectorAll(q)].filter(n => { const r = n.getBoundingClientRect(); return r.width > 4 && r.height > 4 && getComputedStyle(n).visibility !== 'hidden'; }).length;
               const dc = [...document.querySelectorAll('.dchats')].find(n => n.getClientRects().length), pm = dc?.querySelector('.pane-main'), top = [...document.querySelectorAll('.aad-ctop')].find(n => n.getClientRects().length);
-              return { lists: seen('.ch-list .ch-row, .aad-side .ch-row, .aad-side [data-sid]'), switcher: seen('#wsList .ws, .aad-vt > :is(.aad-vth, .aad-vone, .aad-vtl, .aad-vtf), .sec-side .sec-tile'),
+              return { lists: seen('.ch-list .ch-row, .aad-side .ch-row, .aad-side [data-sid]'), switcher: seen('#wsList .ws, .aad-vt > :is(.aad-vth, .aad-vone, .aad-vtl, .aad-vtf), .sec-side .sec-tile:not([data-sec="home"])'),
                 fill: dc && pm ? +(pm.getBoundingClientRect().width / dc.getBoundingClientRect().width).toFixed(2) : top ? +(top.getBoundingClientRect().width / b.width).toFixed(2) : null }; })() };
         });
         r['windows-' + id] = w;

@@ -81,7 +81,7 @@ export function panesPart({ aadVars, api, COLS, doc, flip, one, oneBar = one, ON
     const bar = oneBar(), edge = bar ? ONE.bar : two() ? 'end' : 'start';
     const sm = root.dataset.aadSide;
     // (a Look that brings its own chat list or app switcher, try-wizard issue 450: what it opened takes their room; the
-    // narrower window's phone bar stays for its orb, its app tiles hidden as on the phone)
+    // narrower window's phone bar stays for Home and its orb, its app tiles hidden as on the phone)
     const sideWidth = focus || lookOwns(root, 'chats') || sm === 'none' ? 0 : sm === 'open' ? s.side[0] : sm === 'full' ? vw() : RAIL;
     const dockWidth = focus || (lookOwns(root, 'apps') && !bar) ? 0 : bar ? ONE.barH : appsStrip(root) ? COLS.tabsStrip : s.tabs[0];
     aadVars.paneGeometry = panes.geometry({ ...m, side: sideOf(m), dock: { ...m.dock, edge } }, { width: vw(), height: globalThis.innerHeight || 900 }, {
