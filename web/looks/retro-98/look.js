@@ -50,7 +50,7 @@
   }
   const TILES = ['#ffe28a', '#a8e0ff', '#c6f0b0', '#ffc2b8', '#e0c8ff', '#ffd6a0'];
   function app(a, i, cls) {
-    const b = document.createElement('button'); b.type = 'button'; b.className = `app ${cls}`; b.dataset.app = a.id;
+    const b = document.createElement('button'); b.type = 'button'; b.className = cls === 'mi' ? 'mi' : `app ${cls}`; b.dataset.app = a.id; // Start menu items are .mi (the desktop icons are the .app row)
     if (cls === 'mi') b.setAttribute('role', 'menuitem');
     const tile = document.createElement('span'); tile.className = 'tile'; tile.setAttribute('aria-hidden', 'true');
     tile.textContent = (a.name || '?').trim().charAt(0).toUpperCase(); tile.style.background = TILES[i % TILES.length];
@@ -84,7 +84,7 @@
   $('new').addEventListener('click', compose);
   $('new-menu').addEventListener('click', () => { openMenu(false); compose(); });
   document.addEventListener('click', e => {
-    const a = e.target.closest('.app'); if (a) { if (!menu.hidden) openMenu(false); L.apps.open(a.dataset.app, a).catch(() => {}); return; }
+    const a = e.target.closest('[data-app]'); if (a) { if (!menu.hidden) openMenu(false); L.apps.open(a.dataset.app, a).catch(() => {}); return; }
     const r = e.target.closest('.row'); if (r) L.chats.open(r.dataset.id, r).catch(() => {});
   });
   const tick = () => { $('clock').textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };

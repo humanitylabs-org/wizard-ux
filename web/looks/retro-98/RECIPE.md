@@ -30,7 +30,7 @@ teal desktop around it; on a phone the whole screen.
   glyph and the clock (hour:minute, refreshed every 15 s).
 - Start menu (`#menu`, `[hidden]` until Start is pressed; Start shows pressed and `aria-expanded`): a raised panel
   with a navy stripe on its left reading "Wizard" bottom-to-top, then "New chat" (`#new-menu`, `compose.open()`), a
-  groove, and one item per app (`button.app[data-app]`: tile + name + red badge). Rows highlight navy with white
+  groove, and one item per app (`button.mi[data-app]`: tile + name + red badge). Rows highlight navy with white
   text. Opens above the taskbar on a phone, below it on a desktop. Escape (focus back to Start), a click outside, or
   picking an item closes it; arrow keys move between items.
 - Desktop icons (`nav#icons`, `button.app.icon[data-app]`): a 36 px bevelled tile per app in a light pastel with the

@@ -16,7 +16,7 @@ body { --ink: #ffffff; --soft: #e3e7ef; --tint: rgb(14 16 26 / .7); --tint2: rgb
   box-shadow: 0 8px 30px rgb(0 0 0 / .25), inset 0 1px 0 rgb(255 255 255 / .14); }
 button { font: inherit; color: inherit; cursor: pointer; }
 button:focus-visible { outline: 3px solid var(--aqua); outline-offset: 2px; }
-.bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; margin: 0; padding: max(10px, env(safe-area-inset-top)) 72px 10px 18px;
+.gbar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; margin: 0; padding: max(10px, env(safe-area-inset-top)) 72px 10px 18px;
   border-width: 0 0 1px; border-radius: 0 0 20px 20px; background-color: var(--tint2); min-height: 64px; }
 .head { flex: 1; min-width: 0; }
 h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: .01em; }
@@ -55,7 +55,7 @@ h2 .n { font-weight: 500; color: var(--soft); }
 @keyframes spin { to { transform: rotate(360deg); } }
 #empty { margin: 24px 0; padding: 22px; border-radius: 20px; text-align: center; font-size: 17px; }
 .dock { position: fixed; z-index: 6; left: 10px; right: 10px; bottom: max(10px, env(safe-area-inset-bottom)); display: flex; gap: 8px; padding: 8px; border-radius: 999px;
-  overflow-x: auto; scrollbar-width: none; background-color: var(--tint2); }
+  overflow-x: auto; scrollbar-width: none; background-color: rgb(14 16 26); } /* opaque: a fixed panel with text never shows through (wizard-ux#2840) */
 .dock::-webkit-scrollbar { display: none; }
 .app { position: relative; flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 6px; border: 1px solid var(--edge); border-radius: 999px;
   background-color: rgb(255 255 255 / .08); font-size: 14px; font-weight: 600; }
@@ -65,7 +65,7 @@ h2 .n { font-weight: 500; color: var(--soft); }
 .app b { position: absolute; top: -7px; right: -6px; min-width: 20px; padding: 1px 6px; border-radius: 10px; background: var(--red); color: #fff; font-size: 12px; text-align: center; }
 @media (min-width: 640px) { .list { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); } }
 @media (min-width: 760px) {
-  .bar { top: 12px; margin: 12px max(80px, calc((100% - 1180px) / 2)) 0 max(24px, calc((100% - 1180px) / 2)); border-width: 1px; border-radius: 20px; padding: 10px 14px 10px 22px; }
+  .gbar { top: 12px; margin: 12px max(80px, calc((100% - 1180px) / 2)) 0 max(24px, calc((100% - 1180px) / 2)); border-width: 1px; border-radius: 20px; padding: 10px 14px 10px 22px; }
   .page { padding: 18px 24px 120px; }
   .dock { left: 216px; right: 24px; bottom: 16px; width: fit-content; max-width: calc(100vw - 240px); margin: 0 auto; }
 }

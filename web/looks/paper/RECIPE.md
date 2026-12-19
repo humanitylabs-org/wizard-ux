@@ -35,7 +35,7 @@ rising from the bottom.
 - Each chat is a story: the title as a serif headline (bold with a small dot when unread, grey when snoozed) and one
   italic line: "Waiting for your answer", "Working on it", "New reply", "Snoozed" or "Done", then " · 5 min ago".
   A hairline under each story. Tap: `chats.open(id, tapped element)`. At most 60, newest first.
-- At the bottom, centred and fixed: "✎ Write a note", a white button with a 1.5 px black edge and a hard 3 px black
+- At the bottom, centred and fixed (the button itself, nothing see-through around it): "✎ Write a note", a white button with a 1.5 px black edge and a hard 3 px black
   offset shadow. Tap: `compose.open()` (Wizard's own composer; the Look never sends).
 - No chats: "Nothing printed yet. Write a note to start a chat."
 

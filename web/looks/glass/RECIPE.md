@@ -48,7 +48,7 @@ card in the middle with the wallpaper around it; phone: a sheet rising from the 
   with a tag and the time ("4 min ago"). Needs-you: an amber edge and glow and an amber "Needs you" tag with dark ink.
   Working: an aqua spinning arc around the orb and an outlined "Working" tag. Done: "New reply", "Snoozed" (greyed
   orb) or "Done". Tap: `chats.open(id, pane)`. At most 60, repainted each minute, focus kept (the `made` Map).
-- App dock (`nav#dock`, frosted, fully round): pill buttons (`.app[data-app]`) with a 32 px round icon (the app's
+- App dock (`nav#dock`, a solid dark pill, fully round: a fixed panel with text is never see-through, wizard-ux#2840): pill buttons (`.app[data-app]`) with a 32 px round icon (the app's
   initial on an aqua-to-blue gradient under the `img`, which hides on error) and the name; badges white on `#c0262d`.
   Phone: fixed along the bottom above the safe area, scrolling sideways inside itself. Desktop: bottom centre, starting
   at least 216 px from the left so the shell's bottom-left 200 x 64 stays free. Tap: `apps.open(id, button)`.
