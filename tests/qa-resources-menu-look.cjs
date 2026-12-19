@@ -122,6 +122,17 @@ const inkFn = () => {
           return page.evaluate(() => { const b = [...document.querySelectorAll('[data-res-open]')].find(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden')
             || document.querySelector('#desktopHome [data-res-open]'); b?.click(); return !!b; }); };
         const shot = name => page.screenshot({ path: path.join(out, `${tag}-${name}.png`) });
+        // The sheet's box, its empty space under the content, the dock's top (phone) and the window band it may use.
+        const geom = () => page.evaluate(() => {
+          const sh = document.querySelector('.rs-sheet'), b = sh.querySelector('[data-res-body]'), r = sh.getBoundingClientRect(), br = b.getBoundingClientRect();
+          const head = sh.querySelector('.rs-detail-head').getBoundingClientRect(), tabs = sh.querySelector('.rs-tabs').getBoundingClientRect();
+          const dock = document.querySelector('#dock'), d = dock && dock.getClientRects().length ? dock.getBoundingClientRect().top : null;
+          const cs = getComputedStyle(sh), bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bar-h')) || 0;
+          const r1 = v => Math.round(v * 10) / 10;
+          return { l: r1(r.left), r: r1(r.right), t: r1(r.top), b: r1(r.bottom), w: r1(r.width), h: r1(r.height), vw: innerWidth, vh: innerHeight, dock: d == null ? null : r1(d),
+            slack: r1(r.bottom - parseFloat(cs.borderBottomWidth) - (br.top + b.scrollHeight)), scroll: b.scrollHeight > b.clientHeight + 1,
+            headIn: head.top >= r.top - 0.5 && tabs.bottom <= br.top + 0.5, top0: bar + 16, bottom0: innerHeight - 16 };
+        });
         const openAi = async () => {
           await page.evaluate(() => window.WosResources.back());
           if (!(await opener())) { await shot('no-opener'); assert.fail('a Resources opener on Home'); }
@@ -145,6 +156,20 @@ const inkFn = () => {
         await shot('ai');
         for (const t of ['server', 'health']) { await page.evaluate(t => document.querySelector(`.rs-sheet [data-res-tab="${t}"]`).click(), t); await nap(400); await shot(t);
           check(await page.evaluate(t => !!document.querySelector(t === 'server' ? '.rs-sheet :is(.rs-device, .rs-dv-wrap)' : '.rs-sheet .rs-health li'), t), `${tag}: ${t} tab keeps its content`); }
+        // wizard-ux#3153: compact and content-height on every tab, centred (phone: on the dock edge, ~3/4 wide).
+        for (const t of ['server', 'health', 'ai']) {
+          await page.evaluate(t => document.querySelector(`.rs-sheet [data-res-tab="${t}"]`).click(), t); await nap(300);
+          const g = await geom();
+          report.push({ tag, tab: t, geom: g });
+          check(g.scroll || g.slack <= 2, `${tag}: ${t} panel is as tall as its content (slack ${g.slack} px)`, g);
+          check(Math.abs(g.l - (g.vw - g.r)) <= 1, `${tag}: ${t} panel centred across`, g);
+          if (size.phone) {
+            check(g.w >= Math.min(320, g.vw - 20) - 1 && g.w >= g.vw * 0.74 && g.w <= g.vw - 19, `${tag}: ${t} about three quarters wide, all the width at 320 px (${g.w}/${g.vw})`, g);
+            check(g.dock != null && g.b <= g.dock + 0.5 && g.dock - g.b <= 16, `${tag}: ${t} sits just above the dock`, g);
+          } else {
+            check(g.w <= 460 && Math.abs((g.t - g.top0) - (g.bottom0 - g.b)) <= 1.5, `${tag}: ${t} compact and centred in the window`, g);
+          }
+        }
         await page.evaluate(() => document.querySelector('.rs-sheet [data-res-tab="ai"]').click()); await nap(300);
         report.push({ tag, look: { ...look, html: undefined } });
         const hc = [look.back.ink.y, look.title.ink.y, look.refresh.ink.y], spread = Math.max(...hc) - Math.min(...hc);
@@ -202,6 +227,8 @@ const inkFn = () => {
           if (s === 'many') {
             const moved = await page.evaluate(() => { const b = document.querySelector('.rs-sheet [data-res-body]'); b.scrollTop = 9999; return b.scrollTop; });
             check(!v.scroll || moved > 0, `${tag}: many rows scroll inside the sheet`, { moved, ...v, text: undefined });
+            const g = await geom(); // wizard-ux#3153: long content scrolls in the body, header and tabs stay in view
+            check(g.scroll && g.headIn && g.t >= 0 && (size.phone ? g.b <= g.dock + 0.5 : g.b <= g.vh), `${tag}: many rows scroll under a visible header and tabs`, g);
           }
         }
         // Close and refresh paths.

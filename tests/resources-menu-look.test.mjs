@@ -107,7 +107,7 @@ test('under the obsidian skin, the menu look still wins over the skin\'s own .rs
   const withSkin = [...SHEETS, parseCss(read('web/skins/obsidian/skin.css'))];
   assert.equal(styleOf(sheet, withSkin, 'border-radius'), '18px', 'the menu\'s corners beat the skin\'s plain sheet');
   assert.match(styleOf(sheet, withSkin, 'background-image'), /linear-gradient\(var\(--wz-panel/, 'opaque panel fill beats the skin');
-  assert.equal(styleOf(sheet.querySelector('.rs-detail-head'), withSkin, 'min-height'), '60px', 'header geometry beats the skin\'s own .rs-detail-head rule');
+  assert.equal(styleOf(sheet.querySelector('.rs-detail-head'), withSkin, 'min-height'), '52px', 'header geometry (the Apps menu tighter header, wizard-ux#3153) beats the skin\'s own .rs-detail-head rule');
   const tab = sheet.querySelector('[data-res-tab="ai"]');
   assert.equal(styleOf(tab, withSkin, 'color'), 'var(--rm-accent)', 'the selected tab stays the accent pill under the skin');
 });
