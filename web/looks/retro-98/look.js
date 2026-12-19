@@ -71,7 +71,17 @@
   }
   // Start menu: toggles from Start; Escape or a click outside closes it.
   const menu = $('menu'), start = $('start');
-  const openMenu = on => { menu.hidden = !on; start.setAttribute('aria-expanded', String(on)); start.classList.toggle('down', on); if (on) $('new-menu').focus({ preventScroll: true }); };
+  // Back closes the open Start menu first (wizard-ux AGENTS.md: Back closes the top overlay): a CloseWatcher in the
+  // Look's own page takes Android / browser Back and Esc while the menu is open; tapping away from the Look closes it too.
+  let watcher = null;
+  const openMenu = on => {
+    menu.hidden = !on; start.setAttribute('aria-expanded', String(on)); start.classList.toggle('down', on);
+    if (on) {
+      $('new-menu').focus({ preventScroll: true });
+      if (!watcher && 'CloseWatcher' in window) try { watcher = new window.CloseWatcher(); watcher.onclose = () => { watcher = null; openMenu(false); start.focus({ preventScroll: true }); }; } catch (_) { watcher = null; }
+    } else if (watcher) { const w = watcher; watcher = null; try { w.destroy(); } catch (_) {} }
+  };
+  window.addEventListener('blur', () => { if (!menu.hidden) openMenu(false); });
   start.addEventListener('click', e => { e.stopPropagation(); openMenu(menu.hidden); });
   document.addEventListener('click', e => { if (!menu.hidden && !menu.contains(e.target)) openMenu(false); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { openMenu(false); start.focus(); } });
