@@ -1,10 +1,13 @@
 // Classic's Settings with Looks on (wizard-messenger issue 905, switch wizard/looks): every Look keeps Settings in the
 // phone's bottom right corner, so Classic's bar adds a Settings tile after Apps there and Home's top right gear steps
-// aside (one Settings). Switch off: the bar is the four tabs as before. The browser run is tests/qa-looks.cjs (phone).
+// aside (one Settings). Switch off: the bar is the four tabs as before. The browser run (the shell drawing the tile
+// only while Looks are on, a tap opening Settings, the Look's cog in the same spot) is tests/qa-looks.cjs (phone).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { createDocument } from './fixtures/mini-dom.mjs';
+import { cascade } from './fixtures/mini-css.mjs';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 
@@ -35,12 +38,26 @@ test('with a cog, Settings is the last tile on the right, with the gear\'s icon,
   assert.equal(PB.html(t, { cog: { n: 0, label: 'Settings', icon: '' } }).right.includes('sec-bg'), false, 'no count, no badge');
 });
 
-test('the shell draws the tile only while Looks are on, opens Settings from it, and hides the second gear', () => {
-  const sections = read('web/app-sections.js'), css = read('web/core/looks.css'), unsent = read('web/app-unsent.js');
-  assert.match(sections, /const secCog = \(\) => window\.WosLooks\?\.on \? gearState\(\) : null;/);
-  assert.match(sections, /secBar\(\)\.html\(t, \{ here, menu, esc, cog: secCog\(\) \}\)/);
-  assert.match(sections, /if \(b\.dataset\.sec === 'settings'\) \{ vib\(6\); openSheet\('settings'\); return; \}/);
-  assert.match(sections, /attributeFilter: \['data-tweaks'\]/, 'flipping the switch repaints the bar');
-  assert.match(unsent, /function gearBtn\(\) \{ const g = gearState\(\);/, 'Home\'s gear and the tile say the same thing');
-  assert.match(css, /html\[data-tweaks~="wizard\/looks"\]:not\(\[data-shell="desktop"\]\) #device:has\(#dock \.sec-cog\) \.gear \{ display: none; \}/);
+// Home's gear and the bar's Settings tile are never both on screen: with the tile there the gear steps aside, and the
+// right half shares its width between Messages, Apps and Settings (core/looks.css cascaded on the real markup).
+function screen({ looks, cog }) {
+  const { PB, t } = phoneBar();
+  const m = PB.html(t, { here: 'home', cog: cog ? { n: 0, label: 'Settings', icon: '<svg></svg>' } : null });
+  const doc = createDocument(), root = doc.documentElement;
+  root.setAttribute('data-shell', 'phone'); if (looks) root.setAttribute('data-tweaks', 'wizard/other wizard/looks');
+  doc.body.innerHTML = `<div id="device" class="device"><nav class="home-tools"><button class="gear" data-act="settings" aria-label="Settings"></button></nav><div id="dock" class="dock" data-sections=""><div class="sec-side left">${m.left}</div><div id="orbWrap"></div><div class="sec-side right">${m.right}</div></div></div>`;
+  const st = (sel, prop) => cascade(doc.querySelector(sel), css)[prop]?.value ?? '';
+  return { st };
+}
+const css = [read('web/core/phone-sections.css'), read('web/core/looks.css')];
+
+test('with Looks on, Classic shows one Settings: the bar tile, and Home\'s gear steps aside', () => {
+  const on = screen({ looks: true, cog: true });
+  assert.equal(on.st('.gear', 'display'), 'none');
+  assert.equal(on.st('#dock .sec-side.right', '--sec-p'), 'calc(100% / 3)');
+  assert.equal(on.st('#dock .sec-side.right > .sec-tile[data-sec="slot"]', 'margin-left'), '0');
+  assert.equal(on.st('#dock .sec-cog > .dsg > svg', 'stroke'), 'currentColor');
+  const off = screen({ looks: false, cog: false });
+  assert.equal(off.st('.gear', 'display'), '', 'switch off: the gear is as before');
+  assert.notEqual(off.st('#dock .sec-side.right', '--sec-p'), 'calc(100% / 3)', 'switch off: the bar keeps its pitch');
 });
