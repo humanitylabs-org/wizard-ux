@@ -40,6 +40,12 @@ text). On a desktop a panel on the right with the session still visible on the l
   block cursor blinking once a second.
 - `prefers-reduced-motion`: no blinking.
 
+## Phone menu
+
+Under 760 px the app list and the `new` prompt leave the end of the page for a fixed bar at the bottom: the prompt
+centred, the apps in one row under it. Its two bottom corners (64 x 64 px) stay free for Wizard's own Home (left) and
+Settings (right), and nothing the owner needs is left at the top (LOOKS.md, the phone menu at the bottom).
+
 ## Contrast
 Ink `#5cf08a`, highlight `#c8ffd8`, dim `#3fae62` (~6.8:1), snoozed `#34934f` (~5:1) and yellow `#f2c14e` are all
 above 4.5:1 on `#050a06`; dimming is done with colour, never opacity.

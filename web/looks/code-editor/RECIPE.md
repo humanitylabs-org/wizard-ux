@@ -66,6 +66,12 @@ Comments italic grey `#9aa2b1`, keywords violet `#d49bff`, names yellow `#f2d675
 Teal `#1f6f8b` with white 12 px text: "⎇ main", "! 2 needs you", "↻ 2 working", "✓ 3 done" and, on the right,
 "welcome.md · UTF-8 · Wizard".
 
+## Phone menu
+
+Under 760 px the activity bar is the bottom bar with 64 px clear at each side, and "+ New file" sits centred above it
+on the same dark bar. Its two bottom corners (64 x 64 px) stay free for Wizard's own Home (left) and Settings (right),
+and nothing the owner needs is left at the top (LOOKS.md, the phone menu at the bottom).
+
 ## Contrast
 Every text colour above is at least 4.5:1 on its panel; dimming (snoozed) uses a darker grey, never opacity.
 `prefers-reduced-motion`: no spinner, no caret blink.

@@ -47,6 +47,12 @@ dark text). On a desktop a panel on the right with the feed beside it; on a phon
   "It's quiet in here. Message Wizard to get something going."
 - Bottom: a dock with a full-width input-like button "Message Wizard…" and a violet return key; tap: `compose.open()`.
 
+## Phone menu
+
+Under 760 px the channels and apps strip is the bottom bar, 64 px clear at each side, with the "Message Wizard…" dock
+fixed right above it. Its two bottom corners (64 x 64 px) stay free for Wizard's own Home (left) and Settings (right),
+and nothing the owner needs is left at the top (LOOKS.md, the phone menu at the bottom).
+
 ## Contrast
 All text is dark on the off-white feed (dim grey `#5f5b6e` is 6:1) or light on the indigo sidebar; badges are white on
 `#c8343f`. Dimming is done with colour, never opacity.

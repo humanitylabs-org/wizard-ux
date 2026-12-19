@@ -8,10 +8,13 @@
 <link rel="stylesheet" href="look.css">
 </head>
 <body data-lights="day">
-<header class="wall"><h1>Office</h1><nav id="doors" aria-label="Your apps"></nav></header>
+<header class="wall"><h1>Office</h1></header>
 <main id="floor" aria-label="Your chats"></main>
 <p id="empty" hidden>The office is empty. Say something and someone gets to work.</p>
-<button id="talk" type="button">Talk</button>
+<footer id="menu">
+  <nav id="doors" aria-label="Your apps"></nav>
+  <button id="talk" type="button">Talk</button>
+</footer>
 <script src="../look-api.js"></script>
 <script src="look.js"></script>
 </body>

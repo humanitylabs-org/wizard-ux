@@ -47,6 +47,12 @@ right beside the gallery; phone: a sheet.
   from the left so the shell's bottom-left 200 x 64 stays free.
 - Reduced motion: no ring pulse, bars, wave or live pulse.
 
+## Phone menu
+
+Under 760 px the call controls run edge to edge at the bottom (22 px top corners), with 64 px clear at each side: "New
+chat" first, then the apps scrolling sideways. Its two bottom corners (64 x 64 px) stay free for Wizard's own Home
+(left) and Settings (right), and nothing the owner needs is left at the top (LOOKS.md, the phone menu at the bottom).
+
 ## Start
 `Promise.all([chats.list → paint, apps.list → controls]).finally(ready)`, then `chats.watch` keeps the tiles current;
 the timer ticks every second.

@@ -8,12 +8,12 @@ body[data-dark="true"] { --bg: #161615; --card: #232321; --ink: #f2f1ec; --soft:
 .page { max-width: 760px; margin: 0 auto; padding: max(14px, env(safe-area-inset-top)) 16px 96px; }
 .top { padding-right: 52px; }
 h1 { margin: 6px 0 14px; font-size: 1.6em; font-weight: 700; }
-.write { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 64px; margin-bottom: 16px; padding: 8px 8px 8px 16px; border: 2px solid var(--line); border-radius: 16px; background: var(--card); color: var(--soft); font: inherit; text-align: left; cursor: text; }
+.write { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; margin: 0; padding: 6px 6px 6px 16px; border: 2px solid var(--line); border-radius: 16px; background: var(--card); color: var(--soft); font: inherit; text-align: left; cursor: text; }
 .write:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .write .ph { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .write .go { flex: none; padding: 12px 20px; border-radius: 12px; background: var(--accent); color: #fff; font-weight: 700; }
 body[data-dark="true"] .write .go { color: #111; }
-.apps { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px 8px; padding: 2px 16px 10px; scrollbar-width: none; }
+.apps { display: flex; gap: 8px; overflow-x: auto; padding: 2px 8px 2px; scrollbar-width: none; }
 .app { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 76px; padding: 8px 4px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); font: inherit; font-size: .7em; cursor: pointer; position: relative; }
 .app img { width: 36px; height: 36px; border-radius: 9px; }
 .app span { max-width: 68px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -35,3 +35,15 @@ h2 .n { font-weight: 400; }
 .card[data-unread="true"] .t { font-weight: 800; }
 .card[data-status="needs-you"] .dot { background: var(--need); }
 #empty { margin: 30px 0; text-align: center; color: var(--soft); }
+/* The bottom menu (LOOKS.md, the phone menu at the bottom; wizard-messenger issue 905): the Look's own switchers sit
+ * near the thumb, fixed, never in a bar at the top. The two bottom corners (64 x 64 px) stay free for Wizard's own Home
+ * (left) and Settings (right) on a phone; on a desktop the main action sits centred, clear of the corners. */
+#menu { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; display: grid; gap: 6px; padding: 8px 8px max(10px, env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line); }
+#apps { min-width: 0; }
+#apps > :first-child { margin-left: auto; }
+#apps > :last-child { margin-right: auto; }
+#write { position: static; justify-self: center; transform: none; min-height: 44px; width: calc(100% - 128px); max-width: 600px; }
+.page { padding-bottom: 190px; }
+
+#menu .write { font-size: .85em; } /* the whole "Write to Wizard…" fits between Home and Settings, at every text size */
+#menu .write .go { padding: 10px 14px; }

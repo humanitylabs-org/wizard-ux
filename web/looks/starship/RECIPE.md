@@ -19,15 +19,19 @@ Settings) are a console panel: monospace type, 6 px corners, a 1 px teal edge wi
 
 ## Scene
 - Monospace type. Deep navy space with two faint nebula glows and a tiled starfield that drifts left over 120 s.
-- A sticky bridge bar at the top (navy gradient, a 2 px teal line under it), 64 px clear on the right for the shell's
-  Settings cog: "BRIDGE" in wide-spaced teal caps, one count line ("6 ships · 2 in flight · 1 hailing"), then a row of
-  consoles, one per app from `apps.list`: a dark panel with a teal top edge, the app's icon (28 px, a soft teal glow),
-  its name in 9 px and a pink badge when `badge` is set. Tap a console: `apps.open(id, tapped element)`.
+- A bridge bar at the top (navy gradient, a 2 px teal line under it), 64 px clear on the right for the desktop's
+  Settings cog: "BRIDGE" in wide-spaced teal caps and one count line ("6 ships · 2 in flight · 1 hailing").
+  It scrolls away with the page: nothing the owner needs sits at the top (LOOKS.md, the phone menu at the bottom).
 - The star map is three sectors with a faint 28 px grid: "Hailing" (pink heading, hint "Needs you"), "In flight"
   (teal, "Working") and "Docked" (amber, "Done", with a ring-shaped station top right). Phone (below 760 px): the
   sectors stack and scroll vertically; 760 px and wider: side by side. Empty lines: "No hails. All quiet.", "No ships
   in flight.", "The dock is empty."
-- A round-ended "OPEN CHANNEL" button bottom centre (teal outline and glow): `compose.open()`.
+- The bottom menu, fixed at the bottom at every size (navy gradient, a 2 px teal line on top): first a row of
+  consoles, one per app from `apps.list` (a dark panel with a teal top edge, the app's icon (28 px, a soft teal glow),
+  its name in 9 px and a pink badge when `badge` is set; centred, scrolling sideways when it overflows; tap a console:
+  `apps.open(id, tapped element)`), then a round-ended "OPEN CHANNEL" button centred under it (teal outline and glow,
+  `compose.open()`), 64 px clear of each bottom corner for Wizard's own Home (left) and Settings (right) on a phone.
+  The map leaves 190 px at its foot so nothing hides under the menu.
 - No chats at all: "No ships out yet. Open a channel and launch one."
 - `prefers-reduced-motion`: no animation.
 

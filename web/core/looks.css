@@ -30,13 +30,19 @@ html[data-look-away][data-look-own~="apps"] #dock .sec-side .sec-tile:not([data-
 html[data-look-grow] body { animation: wos-look-grow 300ms cubic-bezier(.2, .8, .2, 1) both; transform-origin: var(--look-from, 50% 50%); }
 @keyframes wos-look-grow { from { transform: scale(.12); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { html[data-look-grow] body { animation: none; } }
-.wos-look-cog { position: fixed; z-index: 2147482001; display: flex; align-items: center; justify-content: center; box-sizing: border-box; padding: 0; margin: 0; border: 0;
+:is(.wos-look-cog, .wos-look-home) { position: fixed; z-index: 2147482001; display: flex; align-items: center; justify-content: center; box-sizing: border-box; padding: 0; margin: 0; border: 0;
   border-radius: 50%; background: var(--wz-panel); color: var(--ink); cursor: pointer; -webkit-touch-callout: none; user-select: none; -webkit-tap-highlight-color: transparent; }
-.wos-look-cog[hidden] { display: none; }
-.wos-look-cog * { pointer-events: none; }
+:is(.wos-look-cog, .wos-look-home)[hidden] { display: none; }
+:is(.wos-look-cog, .wos-look-home) * { pointer-events: none; }
 .wos-look-cog svg { min-width: 50%; min-height: 50%; } /* the icon fills half the round button whatever size the shell draws it */
-.wos-look-cog-plain svg { width: 60%; height: 60%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.wos-look-cog:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+:is(.wos-look-cog-plain, .wos-look-home) svg { width: 60%; height: 60%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+:is(.wos-look-cog, .wos-look-home):focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+/* Phone (wizard-messenger issue 905): Home and Settings sit in the Look's bottom menu, near the thumb, the same in every
+ * Look: Home bottom left (where Classic's Home tab is), Settings bottom right. A Look keeps those two 64 x 64 corners free.
+ * A desktop places Home right beside the cog (looks.js placeCog). */
+.wos-look-dock { width: 44px; height: 44px; top: auto; bottom: max(10px, env(safe-area-inset-bottom)); }
+.wos-look-home.wos-look-dock { left: 10px; }
+.wos-look-cog.wos-look-dock { left: auto; right: 10px; }
 .wos-look-notice { position: fixed; z-index: 2147482003; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); max-width: min(92vw, 520px); padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px;
   background: var(--wz-panel); color: var(--ink); font-size: var(--wz-text-sm); }
 .wos-look-notice[hidden] { display: none; }

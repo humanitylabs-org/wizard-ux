@@ -55,6 +55,12 @@ agent's plum `#3a2358` with cream text). A centred card with the overworld aroun
   - `snoozed`: at camp, sitting with closed eyes, the sprite darkened, "z z" drifting up, "asleep", a grey bar.
 - Tap: `chats.open(id, hero)`; Wizard opens the real thread over the Look. At most 48 heroes, newest first.
 
+## Phone menu
+
+Under 760 px the bag (inventory and "+ Recruit") keeps its fixed bar at the bottom, 64 px clear at each side. Its two
+bottom corners (64 x 64 px) stay free for Wizard's own Home (left) and Settings (right), and nothing the owner needs
+is left at the top (LOOKS.md, the phone menu at the bottom).
+
 ## Contrast
 Every text sits on a solid dark plate: cream `#fbeedd`, lilac `#cdb8e6`, yellow `#ffd23f`, orange, blue and green
 headings are all at least 4.5:1 on `#1a0e2c`; the Recruit button and yellow badges use dark `#241338` text.

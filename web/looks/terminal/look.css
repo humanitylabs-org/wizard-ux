@@ -39,3 +39,16 @@ h2 .n { color: var(--dim); }
 @keyframes blink { 50% { visibility: hidden; } }
 @media (min-width: 760px) { body { font-size: 16px; } #tty { padding: 28px 96px 110px 36px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }
+/* Phone: the menu at the bottom (LOOKS.md, "The phone menu is at the bottom"; wizard-messenger issue 905). The Look's
+ * switchers and main action sit in a fixed bar near the thumb; its two 64 x 64 px bottom corners stay free for Wizard's
+ * own Home (left) and Settings (right). Nothing important is left at the top. */
+@media (max-width: 759px) {
+  #tty { padding-bottom: calc(140px + env(safe-area-inset-bottom)); }
+  body::before { content: ""; position: fixed; z-index: 1; left: 0; right: 0; bottom: 0; height: calc(104px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--rule); }
+  .cmd:has(+ #apps) { display: none; }
+  #apps { position: fixed; z-index: 2; left: 64px; right: 64px; bottom: max(6px, env(safe-area-inset-bottom)); height: 48px; padding: 0; flex-wrap: nowrap; align-items: center; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
+  #apps::-webkit-scrollbar { display: none; }
+  #apps button { flex: none; min-height: 40px; }
+  #tty > .cmd:last-child { position: fixed; z-index: 2; left: 16px; right: 16px; bottom: calc(max(6px, env(safe-area-inset-bottom)) + 50px); margin: 0; text-align: center; }
+  #new { min-height: 40px; }
+}

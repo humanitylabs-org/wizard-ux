@@ -54,6 +54,12 @@ card in the middle with the wallpaper around it; phone: a sheet rising from the 
   at least 216 px from the left so the shell's bottom-left 200 x 64 stays free. Tap: `apps.open(id, button)`.
 - Reduced motion: no crossfade, no spinner, no hover lift.
 
+## Phone menu
+
+Under 760 px the app dock sits between the bottom corners, and "+ New chat" floats as a glass pill centred above it,
+fixed. The page leaves 170 px at its foot. Its two bottom corners (64 x 64 px) stay free for Wizard's own Home (left)
+and Settings (right), and nothing the owner needs is left at the top (LOOKS.md, the phone menu at the bottom).
+
 ## Start
 `Promise.all([theme.get → wallpaper, chats.list → paint, apps.list → dock]).finally(ready)`, then `chats.watch` keeps
 the panes current.
