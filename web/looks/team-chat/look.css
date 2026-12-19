@@ -72,11 +72,15 @@ button { font: inherit; color: inherit; cursor: pointer; }
  * switchers and main action sit in a fixed bar near the thumb; its two 64 x 64 px bottom corners stay free for Wizard's
  * own Home (left) and Settings (right). Nothing important is left at the top. */
 @media (max-width: 759px) {
-  body { padding-bottom: calc(126px + env(safe-area-inset-bottom)); }
-  /* The band spans the width; the channel strip itself stops 64 px short of each corner, so chips that scroll never
-   * slide under Home or Settings. */
-  body::after { content: ""; position: fixed; z-index: 3; left: 0; right: 0; bottom: 0; height: calc(60px + env(safe-area-inset-bottom)); background: var(--side); }
-  #side { position: fixed; z-index: 4; left: 64px; right: 64px; bottom: env(safe-area-inset-bottom); align-items: center; height: 60px; padding: 0; }
+  body { padding-bottom: calc(170px + env(safe-area-inset-bottom)); }
+  /* Two rows: the three channels as tabs across the full width (above the corners, they always fit, so none is ever
+   * hidden), then the apps between Home and Settings (sideways scroll when there are many, never under a corner). */
+  #side { position: fixed; z-index: 4; left: 0; right: 0; bottom: 0; flex-direction: column; gap: 0; overflow: visible; padding: 0 0 env(safe-area-inset-bottom); }
   #side .sec { display: none; }
-  .dock { position: fixed; z-index: 4; left: 0; right: 0; bottom: calc(60px + env(safe-area-inset-bottom)); padding-bottom: 10px; }
+  #chans { justify-content: center; gap: 4px; height: 44px; padding: 8px 8px 0; }
+  #chans .ch { flex: 0 1 auto; gap: 4px; padding: 6px 8px; font-size: 14px; }
+  /* the right edge fades out, so a row with more apps than fit shows there is more to swipe to */
+  #apps { align-items: center; height: 60px; margin: 0 64px; padding-right: 28px; overflow-x: auto; scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(to right, black calc(100% - 28px), transparent); mask-image: linear-gradient(to right, black calc(100% - 28px), transparent); }
+  .dock { position: fixed; z-index: 4; left: 0; right: 0; bottom: calc(104px + env(safe-area-inset-bottom)); padding-bottom: 10px; }
 }
