@@ -25,12 +25,12 @@ test('the selection menu offers Look up between Quote and Search/Select all, on 
   const { M } = menuIn();
   assert.deepEqual([...M.ITEMS.map(i => i.id)], ['copy', 'share', 'quote', 'lookup', 'search', 'all']);
   assert.deepEqual([...M.enabled()], ['copy', 'share', 'save', 'quote', 'lookup', 'search', 'all'], 'Save (reply shortcuts, issue 2186) sits after Share');
-  assert.equal(M.ITEMS.find(i => i.id === 'lookup').label, 'Look up');
+  assert.equal(M.ITEMS.find(i => i.id === 'lookup').label, 'Ask AI');
   // the menu's real button row (show()'s render), on a page: one control per action, Look up among them
   const row = runRecording(`this.f = ids => ''\n${between(menuSrc, '      + ids.map(id => {', ".join('');")}.join('');`, { ITEMS: M.ITEMS, SAVE_ITEM: { id: 'save', label: 'Save', icon: '' }, svg: () => '<svg></svg>', esc: String });
   const page = createDocument(); page.body.innerHTML = row.f([...M.enabled()]);
   assert.deepEqual(page.querySelectorAll('[data-sm]').map(b => b.dataset.sm), ['copy', 'share', 'save', 'quote', 'lookup', 'search', 'all'], 'one control per action');
-  assert.equal(page.querySelector('[data-sm="lookup"]').textContent, 'Look up');
+  assert.equal(page.querySelector('[data-sm="lookup"]').textContent, 'Ask AI');
 });
 
 test('a menu saved before Look up existed gains it; a choice made after respects the toggle', () => {
@@ -40,6 +40,8 @@ test('a menu saved before Look up existed gains it; a choice made after respects
   assert.deepEqual([...old.M.enabled()], ['copy', 'quote'], 'switched off stays off');
   assert.deepEqual(JSON.parse(old.store['wos.selmenu.known']), ['copy', 'share', 'save', 'quote', 'lookup', 'search', 'all']);
   assert.match(old.M.html(), /data-smset="lookup"/, 'Settings → Text selection menu has the Look up toggle');
+  assert.match(old.M.html(), /Ask AI/, 'its row is named Ask AI (issue 3157), the saved id stays lookup');
+  assert.doesNotMatch(old.M.html(), /Look up/, 'no row still says Look up');
 });
 
 // The real lookup-pop.js on tests/fixtures/mini-dom.mjs: the popover it draws, and what fetch saw when it was asked.
@@ -132,8 +134,8 @@ test('popover contract: Wisdom endpoint shape, server-picked fast model, abort f
   assert.match(p.doc.querySelector('.wos-lookup').textContent, /AI explanation · gpt-5\.4-mini/);
   // no route left: the server's plain reason is shown (what is missing), with Retry, never the generic line
   p.L.open({ text: 'Timaeus of Locri' });
-  g.calls.at(-1).answer([], { ok: false, status: 503, json: { error: 'lookup_no_provider', detail: 'Look up needs a connected Claude or ChatGPT subscription. Connect one in the Claude or ChatGPT app, then tap Retry.' } }); await settleAll();
-  assert.equal(body().replace(/\s*Retry$/, ''), 'Look up needs a connected Claude or ChatGPT subscription. Connect one in the Claude or ChatGPT app, then tap Retry.');
+  g.calls.at(-1).answer([], { ok: false, status: 503, json: { error: 'lookup_no_provider', detail: 'Ask AI needs a connected Claude or ChatGPT subscription. Connect one in the Claude or ChatGPT app, then tap Retry.' } }); await settleAll();
+  assert.equal(body().replace(/\s*Retry$/, ''), 'Ask AI needs a connected Claude or ChatGPT subscription. Connect one in the Claude or ChatGPT app, then tap Retry.');
   assert.ok(p.doc.querySelector('[data-lk-retry]'), 'with Retry');
   // a newer lookup aborts the older request, and the older answer never paints over it
   p.L.open({ text: 'Atlantis' }); const older = g.calls.at(-1);
@@ -199,8 +201,8 @@ test('per agent kind: server-picked fallback answer, reset, plain no-route reaso
     assert.equal(body(), 'A dialogue by Plato.', `${kind}: fallback answer shown`);
     assert.equal(p.L.state.model, 'gpt-5.4-mini', kind);
     p.L.open({ text: 'Critias', agent, session });
-    g.calls.at(-1).answer([], { ok: false, status: 503, json: { error: 'lookup_provider_failed', detail: 'Look up could not get an answer: Claude is signed out. Tap Retry to try again.' } }); await settleAll();
-    assert.equal(body().replace(/\s*Retry$/, ''), 'Look up could not get an answer: Claude is signed out. Tap Retry to try again.', `${kind}: reason shown`);
+    g.calls.at(-1).answer([], { ok: false, status: 503, json: { error: 'lookup_provider_failed', detail: 'Ask AI could not get an answer: Claude is signed out. Tap Retry to try again.' } }); await settleAll();
+    assert.equal(body().replace(/\s*Retry$/, ''), 'Ask AI could not get an answer: Claude is signed out. Tap Retry to try again.', `${kind}: reason shown`);
     p.L.retry(); const again = g.calls.at(-1);
     assert.equal(again.body.session, session, `${kind}: Retry asks again for the same thread`);
     again.answer([{ type: 'done', model: 'claude-haiku-4-5', provider: 'claude', text: 'A dialogue about Atlantis.' }]); await settleAll();

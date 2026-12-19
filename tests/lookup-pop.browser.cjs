@@ -15,7 +15,7 @@ const OTHER = 'SECOND-MESSAGE-MUST-NOT-LEAK about Gnostic emanations, and also P
 const ANSWER = 'Plato\'s Timaeus is a late dialogue in which a divine craftsman, the demiurge, shapes the ordered cosmos from pre-existing chaos.';
 const MODEL = 'claude-haiku-4-5';
 // The server's plain reason when no route answered (wizard-agent-service issue 885).
-const NO_ROUTE = 'Look up could not get an answer: Claude is signed out; ChatGPT is at its usage limit. Tap Retry to try again.';
+const NO_ROUTE = 'Ask AI could not get an answer: Claude is signed out; ChatGPT is at its usage limit. Tap Retry to try again.';
 const PAGE = `<!doctype html><html data-skin="${process.env.QA_SKIN || 'nebula'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="/kit/wizard-tokens.css"><link rel="stylesheet" href="/core/skins.css"><link rel="stylesheet" href="/core/chats.css"><link rel="stylesheet" href="/core/sel-menu.css"><link rel="stylesheet" href="/core/lookup-pop.css">
 <style>html,body{margin:0;background:var(--wz-base);color:var(--wz-text);font:16px system-ui;user-select:none;-webkit-user-select:none}.msg{padding:12px}</style>
@@ -74,6 +74,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     // 1. The menu: Copy · Share · Look up · Select all, and Quote first in the reply shortcuts row under them (issue 2186)
     await select('m1', "Plato's Timaeus");
     assert.deepEqual(await menu(), ['copy', 'share', 'lookup', 'all', 'quote'], 'menu order');
+    assert.equal(await page.locator('.selmenu [data-sm="lookup"]').innerText(), 'Ask AI', 'the item reads Ask AI (issue 3157)');
+    if (SHOTS) { await sleep(300); await page.screenshot({ path: path.join(SHOTS, `lookup-menu-${W}.png`) }); }
 
     // 2. Same task as the tap, loading state, backend held for 5 s; selection stays alive under it
     mode = 'slow5'; calls = []; closed = 0;
