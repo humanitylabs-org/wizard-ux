@@ -1,0 +1,73 @@
+/* Glass (built-in Look, humanitylabs-org/morning-report#48): frosted translucent cards over a full-window wallpaper.
+ * Every frosted element carries its own dark tint (rgb(14 16 26 / .7)) under white text, so it stays readable on any
+ * photo; the backdrop blur and saturate only add the glass. Fallback scenes are CSS gradients. */
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; -webkit-tap-highlight-color: transparent; }
+body { --ink: #ffffff; --soft: #e3e7ef; --tint: rgb(14 16 26 / .7); --tint2: rgb(14 16 26 / .78); --edge: rgb(255 255 255 / .22); --aqua: #5ee0e6; --amber: #ffcf6b; --red: #c0262d;
+  overflow: hidden auto; background: #0f1420; color: var(--ink); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.wall { position: fixed; inset: 0; z-index: -1; background: #0f1420; }
+.layer { position: absolute; inset: 0; background: center / cover no-repeat; opacity: 0; transition: opacity .9s ease; }
+.layer.on { opacity: 1; }
+.layer.aurora { background-image: radial-gradient(ellipse at 20% 10%, #2bd4b0 0, #0000 45%), radial-gradient(ellipse at 80% 30%, #7b4dff 0, #0000 50%), linear-gradient(160deg, #0b1b3a, #0a2a3c 50%, #102018); }
+.layer.dusk { background-image: radial-gradient(circle at 70% 75%, #ffb36b 0, #0000 35%), linear-gradient(180deg, #1c1745, #6b2f6d 55%, #e07a5f); }
+.layer.sea { background-image: radial-gradient(ellipse at 50% 0, #9fe3ff 0, #0000 50%), linear-gradient(180deg, #2a7fb8, #0f4c7a 50%, #06243f); }
+.layer.meadow { background-image: radial-gradient(circle at 25% 20%, #fff3b0 0, #0000 30%), linear-gradient(180deg, #8fc9e8, #9ccf8a 55%, #3f7d3a); }
+.glass { background-color: var(--tint); border: 1px solid var(--edge); -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%);
+  box-shadow: 0 8px 30px rgb(0 0 0 / .25), inset 0 1px 0 rgb(255 255 255 / .14); }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible { outline: 3px solid var(--aqua); outline-offset: 2px; }
+.gbar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; margin: 0; padding: max(10px, env(safe-area-inset-top)) 72px 10px 18px;
+  border-width: 0 0 1px; border-radius: 0 0 20px 20px; background-color: var(--tint2); min-height: 64px; }
+.head { flex: 1; min-width: 0; }
+h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: .01em; }
+#count { margin: 0; font-size: 13px; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.round { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; }
+.round svg { width: 22px; height: 22px; fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform .5s; }
+.round:active svg { transform: rotate(180deg); }
+.page { max-width: 1180px; margin: 0 auto; padding: 18px 14px calc(110px + env(safe-area-inset-bottom)); }
+#new { display: inline-flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 22px 0 8px; border-radius: 999px; font-weight: 650; font-size: 17px; }
+#new .plus { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--aqua); color: #0f1420; font-size: 24px; font-weight: 700; line-height: 1; }
+.group { margin-top: 22px; }
+h2 { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 10px; padding: 5px 14px 5px 10px; border-radius: 999px; background-color: var(--tint2);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); font-size: 14px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+h2 .n { font-weight: 500; color: var(--soft); }
+.mark { width: 10px; height: 10px; border-radius: 50%; }
+.mark.need { background: var(--amber); } .mark.work { background: var(--aqua); } .mark.done { background: #b9c2d4; }
+.list { display: grid; gap: 12px; }
+.list:empty { display: none; }
+.list:not(:empty) + .none { display: none; }
+.none { margin: 0; padding: 14px 18px; border-radius: 20px; color: var(--soft); font-size: 15px; }
+.pane { position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 4px 12px; align-items: center; width: 100%; min-height: 76px; padding: 14px 16px;
+  border-radius: 20px; text-align: left; transition: transform .2s, background-color .2s; }
+.pane:hover { background-color: var(--tint2); transform: translateY(-2px); }
+.pane .orb { grid-row: span 2; position: relative; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 18px; color: #0f1420; }
+.pane .t { font-weight: 650; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pane .w { grid-column: 2; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pane .s { min-width: 0; font-size: 14px; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pane .tag { flex: none; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.pane[data-status="needs-you"] { border-color: var(--amber); box-shadow: 0 0 0 1px var(--amber), 0 10px 34px rgb(255 190 80 / .25); }
+.pane[data-status="needs-you"] .tag { background: var(--amber); color: #1d1405; }
+.pane[data-status="working"] .orb::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; border: 2.5px solid #0000; border-top-color: var(--aqua); border-right-color: var(--aqua); animation: spin 1.4s linear infinite; }
+.pane[data-status="working"] .tag { border: 1px solid var(--aqua); color: var(--ink); }
+.pane[data-status="snoozed"] .orb { filter: grayscale(.8) brightness(.8); }
+.pane[data-unread="true"] .t::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%; background: var(--aqua); vertical-align: 2px; }
+.pane[data-unread="true"] .t { font-weight: 800; }
+@keyframes spin { to { transform: rotate(360deg); } }
+#empty { margin: 24px 0; padding: 22px; border-radius: 20px; text-align: center; font-size: 17px; }
+.dock { position: fixed; z-index: 6; left: 10px; right: 10px; bottom: max(10px, env(safe-area-inset-bottom)); display: flex; gap: 8px; padding: 8px; border-radius: 999px;
+  overflow-x: auto; scrollbar-width: none; background-color: rgb(14 16 26); } /* opaque: a fixed panel with text never shows through (wizard-ux#2840) */
+.dock::-webkit-scrollbar { display: none; }
+.app { position: relative; flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 6px; border: 1px solid var(--edge); border-radius: 999px;
+  background-color: rgb(255 255 255 / .08); font-size: 14px; font-weight: 600; }
+.app:hover { background-color: rgb(255 255 255 / .16); }
+.app .ic { position: relative; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; overflow: hidden; background: linear-gradient(135deg, #5ee0e6, #7b8cff); color: #0f1420; font-weight: 800; }
+.app img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; box-sizing: border-box; padding: 16%; border-radius: 50%; background: #e9edf3; } /* a light disc: dark sigils keep 3:1 and the letter under it never shows */
+.app b { position: absolute; top: -7px; right: -6px; min-width: 20px; padding: 1px 6px; border-radius: 10px; background: var(--red); color: #fff; font-size: 12px; text-align: center; }
+@media (min-width: 640px) { .list { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); } }
+@media (min-width: 760px) {
+  .gbar { top: 12px; margin: 12px max(80px, calc((100% - 1180px) / 2)) 0 max(24px, calc((100% - 1180px) / 2)); border-width: 1px; border-radius: 20px; padding: 10px 14px 10px 22px; }
+  .page { padding: 18px 24px 120px; }
+  .dock { left: 216px; right: 24px; bottom: 16px; width: fit-content; max-width: calc(100vw - 240px); margin: 0 auto; }
+}
+@media (min-width: 1200px) { .dock { right: 216px; max-width: calc(100vw - 432px); } }
+@media (prefers-reduced-motion: reduce) { .layer { transition: none; } .pane, .round svg { transition: none; } .pane[data-status="working"] .orb::after { animation: none; } }

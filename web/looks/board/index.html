@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; connect-src 'none'; frame-src 'none'">
+<title>Board</title>
+<link rel="stylesheet" href="look.css">
+</head>
+<body data-density="comfy">
+<header class="top">
+  <div class="head">
+    <h1 class="name">Board</h1>
+    <button id="new" class="new" type="button"><span aria-hidden="true">+</span> New chat</button>
+  </div>
+  <p id="count" class="count"></p>
+  <nav id="apps" class="apps" aria-label="Your apps"></nav>
+</header>
+<main class="cols">
+  <section class="col" id="col-needs" data-group="needs" aria-labelledby="h-needs">
+    <h2><span class="mk" aria-hidden="true"></span><span id="h-needs">Needs you</span><span class="n"></span></h2>
+    <div class="cards"></div><p class="empty">Nothing needs you. Nice.</p>
+  </section>
+  <section class="col" id="col-working" data-group="working" aria-labelledby="h-working">
+    <h2><span class="mk" aria-hidden="true"></span><span id="h-working">Working</span><span class="n"></span></h2>
+    <div class="cards"></div><p class="empty">Nothing in progress.</p>
+  </section>
+  <section class="col" id="col-done" data-group="done" aria-labelledby="h-done">
+    <h2><span class="mk" aria-hidden="true"></span><span id="h-done">Done</span><span class="n"></span></h2>
+    <div class="cards"></div><p class="empty">Finished chats land here.</p>
+  </section>
+  <p id="empty" class="none" hidden>No chats yet. Tap New chat to start one.</p>
+</main>
+<script src="../look-api.js"></script>
+<script src="look.js"></script>
+</body>
+</html>

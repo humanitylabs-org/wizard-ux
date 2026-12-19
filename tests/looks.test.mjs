@@ -15,11 +15,15 @@ const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const LOOKS = read('web/core/looks.js');
 const CSP = "default-src 'self' data: blob:; connect-src 'none'; frame-src 'none'";
 const json = v => JSON.parse(JSON.stringify(v));
-// The built-in Looks, in web/looks/index.json order (issue 3096 added Guild Hall, Simple and Starship).
-const BUILT_IN = ['pasture', 'office', 'guild-hall', 'simple', 'starship'];
+// The pre-installed Looks, in web/looks/index.json order after Classic (issue 3096 added Guild Hall, Simple and Starship;
+// humanitylabs-org/morning-report#48 set the curated list and added Board, Glass, Video Call, Retro 98 and Paper). Guild
+// Hall ships as a gallery Look: not pre-installed, one tap away under More Looks.
+const BUILT_IN = ['simple', 'pasture', 'office', 'starship', 'board', 'glass', 'video-call', 'retro-98', 'paper'];
+const GALLERY = ['guild-hall'];
+const SHIPPED = [...BUILT_IN, ...GALLERY];
 
 // One shell page: `on` = the switch, `stored` = this device's choice, `own` = the Agent Service's owner Looks.
-function shellPage({ on = true, stored = null, search = '', own = [], consent = null, pathname = '/wizard-os-home/', shell = null } = {}) {
+function shellPage({ on = true, stored = null, search = '', own = [], consent = null, pathname = '/wizard-os-home/', shell = null, index = { looks: ['pasture', 'office'] }, skin = null } = {}) {
   const document = createDocument({ url: 'https://box.test/wizard-os-home/' });
   if (on) document.documentElement.setAttribute('data-tweaks', 'wizard/looks');
   const store = new Map();
@@ -27,7 +31,7 @@ function shellPage({ on = true, stored = null, search = '', own = [], consent = 
   if (consent) store.set('wos.look.consent.v1', JSON.stringify(consent));
   const fetches = [], timers = [], intervals = [], listeners = {}, events = [], settings = [];
   const files = {
-    'https://box.test/wizard-os-home/looks/index.json': { looks: ['pasture', 'office'] },
+    'https://box.test/wizard-os-home/looks/index.json': index,
     'https://box.test/wizard-os-home/looks/pasture/look.json': JSON.parse(read('web/looks/pasture/look.json')),
     'https://box.test/wizard-os-home/looks/office/look.json': JSON.parse(read('web/looks/office/look.json')),
   };
@@ -44,6 +48,7 @@ function shellPage({ on = true, stored = null, search = '', own = [], consent = 
     setTimeout: (f, ms) => { timers.push({ f, ms }); return timers.length; }, clearTimeout: id => { if (timers[id - 1]) timers[id - 1].f = null; },
     setInterval: (f, ms) => { intervals.push({ f, ms }); return intervals.length; }, clearInterval: id => { if (intervals[id - 1]) intervals[id - 1].f = null; },
     ...(shell ? { WosSkinHost: { looksShell: shell } } : {}),
+    ...(skin ? { WosSkin: skin } : {}),
     CustomEvent: class { constructor(type, o) { this.type = type; this.detail = o?.detail; } },
     getComputedStyle: () => ({ getPropertyValue: n => ({ '--bg': '#101', '--ink': '#eee', '--violet': '#a7f', '--line': '#333' })[n] || '' }),
     addEventListener: (t, f) => (listeners[t] ||= []).push(f), dispatchEvent: e => { events.push(e); return true; },
@@ -98,7 +103,7 @@ test('the Look CSP is on every built-in Look file the shell serves', () => {
     assert.ok(i > 0 && tpl.slice(i, i + 220).includes('include /etc/wizard-shell/look-static.conf;'), `${at} is served with look-static.conf`);
   }
   assert.ok(read('Dockerfile').includes('packaging/look-static.conf'));
-  for (const id of BUILT_IN) assert.ok(read(`web/looks/${id}/index.html`).includes(`content="${CSP}"`), `${id} carries the Look CSP`);
+  for (const id of SHIPPED) assert.ok(read(`web/looks/${id}/index.html`).includes(`content="${CSP}"`), `${id} carries the Look CSP`);
 });
 
 test('an op the Look did not ask for in look.json answers a permission error', async () => {
@@ -219,15 +224,16 @@ test("an owner's Look needs one Turn on per device for its exact folder hash, sh
 
 test('look.json files of the built-in Looks are valid, listed, and ship a preview and a RECIPE.md', () => {
   const ctx = shellPage({ on: false }).L;
-  const idx = JSON.parse(read('web/looks/index.json')).looks;
-  for (const id of idx) {
+  const index = JSON.parse(read('web/looks/index.json')), idx = index.looks;
+  for (const id of [...idx, ...index.gallery]) {
     const m = ctx.manifest(JSON.parse(read(`web/looks/${id}/look.json`)), { id, base: `looks/${id}/` });
     assert.ok(m, `${id}/look.json is a valid Look`);
     for (const f of ['index.html', 'preview.png', 'RECIPE.md']) assert.ok(fs.existsSync(new URL(`../web/looks/${id}/${f}`, import.meta.url)), `${id}/${f}`);
   }
   // Issue 3096: Guild Hall, Simple and Starship are built in, and ask only for what they use (tests/qa-looks.cjs runs each one).
   assert.deepEqual(idx, BUILT_IN);
-  for (const id of BUILT_IN.slice(2)) {
+  assert.deepEqual(index.gallery, GALLERY, 'Guild Hall stays, as a gallery Look');
+  for (const id of SHIPPED.filter(x => !['pasture', 'office'].includes(x))) {
     const data = JSON.parse(read(`web/looks/${id}/look.json`));
     assert.deepEqual([...ctx.manifest(data, { id, base: '' }).permissions], ['chats.list', 'chats.watch', 'chats.open', 'apps.list', 'apps.open', 'compose.open'], `${id} permissions`);
   }
@@ -240,7 +246,7 @@ test('a Look must run on the phone and the desktop: one shell only (or none name
   assert.ok(L.manifest({ ...base, shells: ['desktop', 'phone'] }, { base: '' }));
   for (const shells of [['phone'], ['desktop'], [], undefined, ['desktop', 'tv']]) assert.equal(L.manifest({ ...base, shells }, { base: '' }), null, JSON.stringify(shells));
   // Every built-in carries the rule and a theme.
-  for (const id of BUILT_IN) assert.ok(L.manifest(JSON.parse(read(`web/looks/${id}/look.json`)), { id, base: '' }).theme, `${id} has a theme`);
+  for (const id of SHIPPED) assert.ok(L.manifest(JSON.parse(read(`web/looks/${id}/look.json`)), { id, base: '' }).theme, `${id} has a theme`);
 });
 
 test("a Look's theme: three colours or none, and the shell wears them only while the Look is on", async () => {
@@ -507,7 +513,7 @@ test("a Look's windows block: only the listed keys and values are kept, never CS
   assert.deepEqual(m({ place: 'sheet' }), { place: { desktop: 'sheet', phone: 'sheet' } });
   assert.equal(L.manifest(base, { base: '' }).windows, null, 'no windows block: colour-only, as before');
   assert.deepEqual(json(L.WINDOWS.map(w => w.key)), ['font', 'fontFallback', 'radius', 'border', 'shadow', 'titlebar', 'bubbles', 'background', 'place']);
-  for (const id of BUILT_IN) assert.ok(L.manifest(JSON.parse(read(`web/looks/${id}/look.json`)), { id, base: '' }).windows, `${id} has a windows block`);
+  for (const id of SHIPPED) assert.ok(L.manifest(JSON.parse(read(`web/looks/${id}/look.json`)), { id, base: '' }).windows, `${id} has a windows block`);
 });
 
 test("the windows style is written into the Look's one theme sheet, scoped to the Look while it is aside", async () => {
@@ -566,4 +572,39 @@ test("the Android app's document-scrolling chats keep the window full (a sheet c
   assert.equal(p.document.querySelector('.wos-look').dataset.away, 'true');
   assert.equal(p.document.documentElement.dataset.lookPlace, undefined, 'full, not a sheet');
   assert.equal(p.ctx.innerHeight, 915, 'the shell keeps the real window');
+});
+
+// humanitylabs-org/morning-report#48: index.json `looks` are pre-installed; a `gallery` Look waits under More Looks until
+// the owner wears it, and an owner already wearing one keeps it.
+test('a gallery Look is not pre-installed: it waits under More Looks, and wearing it puts it in the grid', async () => {
+  const index = { looks: ['pasture'], gallery: ['office'] };
+  const p = shellPage({ index });
+  await p.L.list();
+  const cards = html => [...html.matchAll(/data-look-pick="([^"]+)"/g)].map(m => m[1]);
+  let html = p.settings[0].html();
+  const [grid, more] = html.split('class="lk-more"');
+  assert.deepEqual(cards(grid), ['classic', 'pasture'], 'pre-installed: Classic, then index.json looks');
+  assert.match(more, /More Looks/);
+  assert.deepEqual(cards(more), ['office'], 'the gallery Look is one tap away');
+  p.L.choose('office'); await p.settle();
+  assert.ok(p.frame(), 'tapping it wears it');
+  html = p.settings[0].html();
+  assert.deepEqual(cards(html), ['classic', 'pasture', 'office']);
+  assert.ok(!/lk-more/.test(html), 'nothing left under More Looks');
+  // An owner who already wore it keeps it after the update.
+  const q = shellPage({ index, stored: { id: 'office', at: 1, options: {} } });
+  await q.settle();
+  assert.equal(q.frame().getAttribute('src') || q.frame().src, 'https://box.test/wizard-os-home/looks/office/index.html');
+});
+
+test("theme.get gives a Look the owner's wallpaper and Wizard's scenes as image URLs on this Wizard", async () => {
+  const p = shellPage({ stored: { id: 'pasture', at: 1, options: {} }, skin: { current: 'wizard', wallpaper: 'lake' } });
+  await p.settle(); p.attach();
+  const t = (await p.send('theme.get')).result;
+  assert.equal(t.wallpaper, 'https://box.test/wizard-os-home/core/skins/wizard/lake-tall.webp', 'a phone gets the tall picture');
+  assert.deepEqual(t.wallpapers.map(u => u.split('/').pop()), ['lake-tall.webp', 'valley-tall.webp', 'moonrise-tall.webp', 'sea-tall.webp', 'clouds-tall.webp', 'glass-tall.webp']);
+  for (const w of t.wallpapers) assert.ok(fs.existsSync(new URL(`../web/core/skins/wizard/${w.split('/').pop()}`, import.meta.url)), w);
+  const q = shellPage({ stored: { id: 'pasture', at: 1, options: {} }, skin: { current: 'nebula', wallpaper: 'living' } });
+  await q.settle(); q.attach();
+  assert.equal((await q.send('theme.get')).result.wallpaper, '', 'no picture: no wallpaper URL');
 });

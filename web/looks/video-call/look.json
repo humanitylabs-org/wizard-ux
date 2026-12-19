@@ -1,0 +1,53 @@
+{
+ "look": 1,
+ "id": "video-call",
+ "name": "Video Call",
+ "author": "Wizard",
+ "description": "Your chats as people on a video call: working chats are speaking, chats that need you raise a hand, finished ones sit muted in the gallery. Your apps and New chat sit in the call controls.",
+ "api": "wizard.look/1",
+ "entry": "index.html",
+ "preview": "preview.png",
+ "shells": [
+  "desktop",
+  "phone"
+ ],
+ "theme": {
+  "bg": "#0f1115",
+  "ink": "#f2f4f7",
+  "accent": "#3ccf7a"
+ },
+ "windows": {
+  "fontFallback": "sans",
+  "radius": 14,
+  "border": {
+   "width": 1,
+   "color": "#2c323d",
+   "style": "solid"
+  },
+  "shadow": "soft",
+  "titlebar": "plain",
+  "bubbles": {
+   "shape": "round",
+   "owner": {
+    "bg": "#3ccf7a",
+    "ink": "#0f1115"
+   },
+   "agent": {
+    "bg": "#232833",
+    "ink": "#f2f4f7"
+   }
+  },
+  "place": {
+   "desktop": "side-right",
+   "phone": "sheet"
+  }
+ },
+ "permissions": [
+  "chats.list",
+  "chats.watch",
+  "chats.open",
+  "apps.list",
+  "apps.open",
+  "compose.open"
+ ]
+}

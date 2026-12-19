@@ -1,0 +1,65 @@
+{
+ "look": 1,
+ "id": "retro-98",
+ "name": "Retro 98",
+ "author": "Wizard",
+ "description": "A late-90s desktop: your chats in three grey windows (Needs you, Working, Done) on a teal desktop, your apps as desktop icons and in the Start menu.",
+ "api": "wizard.look/1",
+ "entry": "index.html",
+ "preview": "preview.png",
+ "shells": [
+  "desktop",
+  "phone"
+ ],
+ "theme": {
+  "bg": "#c0c0c0",
+  "ink": "#000000",
+  "accent": "#000080"
+ },
+ "windows": {
+  "fontFallback": "sans",
+  "radius": 0,
+  "border": {
+   "width": 2,
+   "color": "#808080",
+   "style": "solid"
+  },
+  "shadow": "pixel",
+  "titlebar": "banner",
+  "bubbles": {
+   "shape": "square",
+   "owner": {
+    "bg": "#000080",
+    "ink": "#ffffff"
+   },
+   "agent": {
+    "bg": "#ffffff",
+    "ink": "#000000"
+   }
+  },
+  "place": {
+   "desktop": "center-card",
+   "phone": "full"
+  }
+ },
+ "permissions": [
+  "chats.list",
+  "chats.watch",
+  "chats.open",
+  "apps.list",
+  "apps.open",
+  "compose.open"
+ ],
+ "options": [
+  {
+   "id": "text",
+   "label": "Text size",
+   "type": "choice",
+   "values": [
+    "normal",
+    "large"
+   ],
+   "default": "normal"
+  }
+ ]
+}

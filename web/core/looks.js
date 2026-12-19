@@ -50,7 +50,7 @@
     { op: 'apps.open', perm: 'apps.open', args: '{ id, anchor? }', returns: 'true', does: 'The shell opens the real app window over the Look (placed as chats.open). The Look never gets the app frame.' },
     { op: 'voice.start', perm: 'voice.start', args: '', returns: 'true', does: 'Starts the shell\'s own talk / command path (the orb), over the Look.' },
     { op: 'options.get', perm: null, args: '', returns: '{ <option id>: value }', does: 'This Look\'s options as the owner set them in Settings › Look (defaults filled in). Pushed again as { event: "options" } on change.' },
-    { op: 'theme.get', perm: null, args: '', returns: '{ skin, mode, colors: { bg, ink, accent, line } }', does: 'The owner\'s skin and colours, to match them if the Look wants to.' },
+    { op: 'theme.get', perm: null, args: '', returns: '{ skin, mode, colors: { bg, ink, accent, line }, wallpaper, wallpapers }', does: 'The owner\'s skin and colours, to match them if the Look wants to; wallpaper is his wallpaper as an image URL on this Wizard (\'\' when it is not a picture) and wallpapers are Wizard\'s own scenes.' },
     { op: 'look.exit', perm: null, args: '', returns: 'true', does: 'Back to Classic (the owner\'s choice becomes Classic).' },
   ].map(Object.freeze));
   // Permissions a look.json may ask for, in the plain words Settings shows before an owner's own Look runs.
@@ -226,7 +226,7 @@
   const shellType = () => { try { return /desktop\.html$/.test(location.pathname) || window.__wux ? 'desktop' : 'phone'; } catch (_) { return 'phone'; } };
   const subs = new Set();
   const state = { chosen: (() => { const v = read(STORE, null); return isObj(v) && typeof v.id === 'string' && (v.id === CLASSIC || LOOK_ID.test(v.id)) ? { id: v.id, at: +v.at || 0, options: isObj(v.options) ? v.options : {} } : { id: CLASSIC, at: 0, options: {} }; })(),
-    looks: null, loading: null, error: '', skipped: forcedClassic ? 'link' : '', notice: '', active: null };
+    looks: null, gallery: new Set(), loading: null, error: '', skipped: forcedClassic ? 'link' : '', notice: '', active: null };
   const emit = () => { for (const f of subs) try { f(state); } catch (_) {} try { window.WosSettings?.refresh?.(); } catch (_) {} };
 
   async function list(force = false) {
@@ -235,12 +235,18 @@
     state.loading = (async () => {
       const out = [];
       const base = new URL('looks/', document.baseURI).href;
+      // index.json: `looks` come pre-installed (the curated list, in order); `gallery` Looks ship too but wait under
+      // More Looks in Settings until the owner picks one (humanitylabs-org/morning-report#48: Guild Hall).
+      const gallery = new Set();
       try {
         const idx = await (await fetch(base + 'index.json', { cache: 'no-cache' })).json();
-        for (const id of (Array.isArray(idx?.looks) ? idx.looks : []).filter(x => typeof x === 'string' && LOOK_ID.test(x)).slice(0, 40)) {
+        const ids = v => (Array.isArray(v) ? v : []).filter(x => typeof x === 'string' && LOOK_ID.test(x)).slice(0, 40);
+        for (const id of ids(idx?.gallery)) gallery.add(id);
+        for (const id of [...new Set([...ids(idx?.looks).filter(x => !gallery.has(x)), ...gallery])]) {
           try { const m = manifest(await (await fetch(`${base}${id}/look.json`, { cache: 'no-cache' })).json(), { id, base: `${base}${id}/` }); if (m) out.push(m); } catch (_) {}
         }
       } catch (_) {}
+      state.gallery = gallery;
       // The owner's and his agent's Looks (Files Look/looks/<id>/), when this Wizard's Agent Service serves them.
       try {
         const r = await fetch(OWN_URL, { cache: 'no-store', credentials: 'same-origin' });
@@ -299,7 +305,22 @@
   function theme() {
     const cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue(n).trim();
     let mode = 'dark'; try { mode = window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark'; } catch (_) {}
-    return { skin: String(window.WosSkin?.current || ''), mode: document.documentElement.dataset.mode || mode, colors: { bg: v('--bg'), ink: v('--ink'), accent: v('--violet'), line: v('--line') } };
+    const out = { skin: String(window.WosSkin?.current || ''), mode: document.documentElement.dataset.mode || mode, colors: { bg: v('--bg'), ink: v('--ink'), accent: v('--violet'), line: v('--line') } };
+    return { ...out, ...walls(out.mode) };
+  }
+  /* The owner's wallpaper and Wizard's own scenes as image URLs on this Wizard (Glass draws its cards over them,
+   * humanitylabs-org/morning-report#48). Only same-origin files: the Look's CSP lets it load nothing else. */
+  const SCENES = ['lake', 'valley', 'moonrise', 'sea', 'clouds', 'glass'];
+  function walls(mode) {
+    const shape = shellType() === 'phone' ? 'tall' : 'wide', light = mode === 'light' ? '-light' : '';
+    const scene = id => iconUrl(new URL(`core/skins/wizard/${id}${light}-${shape}.webp`, document.baseURI).href);
+    let wallpaper = '';
+    try {
+      const id = String(window.WosSkin?.wallpaper || '');
+      if (SCENES.includes(id)) wallpaper = scene(id);
+      else if (id === 'custom') wallpaper = iconUrl(window.WosSkin?.wallpaperThumb?.('custom') || '');
+    } catch (_) {}
+    return { wallpaper, wallpapers: SCENES.map(scene).filter(Boolean) };
   }
   function notice(text) {
     state.notice = text; emit();
@@ -674,8 +695,12 @@
   function settingsHtml() {
     if (!state.looks) { void list().then(emit); return '<div class="lk-looks"><h4>Looks</h4><p class="st-note">Loading Looks…</p></div>'; }
     const chosen = state.chosen.id, look = state.looks.find(l => l.id === chosen);
+    const fits = state.looks.filter(l => l.shells.includes(shellType()));
+    // A gallery Look (index.json `gallery`) joins the grid once the owner wears it; until then it waits under More Looks.
+    const more = fits.filter(l => state.gallery.has(l.id) && l.id !== chosen);
     const cards = [card(CLASSIC, 'Classic', '', new URL('looks/classic-preview.png', document.baseURI).href, chosen === CLASSIC || !look),
-      ...state.looks.filter(l => l.shells.includes(shellType())).map(l => card(l.id, l.name, l.author, l.preview, l.id === chosen))].join('');
+      ...fits.filter(l => !more.includes(l)).map(l => card(l.id, l.name, l.author, l.preview, l.id === chosen))].join('');
+    const moreHtml = more.length ? `<div class="lk-more"><h4>More Looks</h4><p class="st-note">Not installed. Tap one to wear it.</p><div class="skp lk-grid" role="group" aria-label="More Looks">${more.map(l => card(l.id, l.name, l.author, l.preview, false)).join('')}</div></div>` : '';
     let below = '';
     if (look && !consented(look)) {
       const can = words(look.permissions);
@@ -688,7 +713,7 @@
         : `<label class="st-row wz-row"><span class="st-tx"><b>${esc(o.label)}</b></span><select data-look-option="${esc(o.id)}" aria-label="${esc(o.label)}">${o.values.map(v => `<option value="${esc(v)}"${v === vals[o.id] ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></label>`).join('')}</div>`;
     }
     if (state.skipped === 'failed' && state.notice) below += `<p class="st-note lk-notice">${esc(state.notice)}</p>`;
-    return `<div class="lk-looks"><h4>Looks</h4><div class="skp lk-grid" role="group" aria-label="Looks">${cards}</div>${below}</div>`;
+    return `<div class="lk-looks"><h4>Looks</h4><div class="skp lk-grid" role="group" aria-label="Looks">${cards}</div>${below}${moreHtml}</div>`;
   }
   // After a pick: once the Look is on screen, Settings closes (it never stays open under or over the Look).
   function closeSettingsFor(id) {
