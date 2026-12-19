@@ -1,0 +1,61 @@
+{
+ "look": 1,
+ "id": "mission-control",
+ "name": "Mission Control",
+ "author": "Wizard",
+ "description": "A green control-room screen: each chat is a status feed on the console wall, blinking LIVE while it works, raising an amber ALERT when it needs you and steady green NOMINAL when it's done. Your apps are console buttons on the deck and Transmit starts a new message.",
+ "api": "wizard.look/1",
+ "entry": "index.html",
+ "preview": "preview.png",
+ "shells": [
+  "desktop",
+  "phone"
+ ],
+ "theme": {
+  "bg": "#040b07",
+  "ink": "#b9f7c8",
+  "accent": "#3dff86"
+ },
+ "windows": {
+  "fontFallback": "mono",
+  "radius": 4,
+  "border": {
+   "width": 1,
+   "color": "#3dff86",
+   "style": "solid"
+  },
+  "shadow": "glow",
+  "titlebar": "tab",
+  "bubbles": {
+   "shape": "square",
+   "owner": {
+    "bg": "#3dff86",
+    "ink": "#04140a"
+   },
+   "agent": {
+    "bg": "#0c2214",
+    "ink": "#b9f7c8"
+   }
+  },
+  "place": {
+   "desktop": "side-right",
+   "phone": "sheet"
+  }
+ },
+ "permissions": [
+  "chats.list",
+  "chats.watch",
+  "chats.open",
+  "apps.list",
+  "apps.open",
+  "compose.open"
+ ],
+ "options": [
+  {
+   "id": "scanlines",
+   "label": "Scanlines",
+   "type": "toggle",
+   "default": true
+  }
+ ]
+}

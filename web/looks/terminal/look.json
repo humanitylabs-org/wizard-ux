@@ -1,0 +1,65 @@
+{
+ "look": 1,
+ "id": "terminal",
+ "name": "Terminal",
+ "author": "Wizard",
+ "description": "Your chats as plain lines in a green-on-black terminal, sorted under needs you, working and done with WAIT, RUN and DONE tags. Your apps are bracketed text you can tap, and typing new starts a message.",
+ "api": "wizard.look/1",
+ "entry": "index.html",
+ "preview": "preview.png",
+ "shells": [
+  "desktop",
+  "phone"
+ ],
+ "theme": {
+  "bg": "#050a06",
+  "ink": "#5cf08a",
+  "accent": "#f2c14e"
+ },
+ "windows": {
+  "fontFallback": "mono",
+  "radius": 0,
+  "border": {
+   "width": 1,
+   "color": "#2f9e55",
+   "style": "solid"
+  },
+  "shadow": "none",
+  "titlebar": "plain",
+  "bubbles": {
+   "shape": "square",
+   "owner": {
+    "bg": "#123d20",
+    "ink": "#c8ffd8"
+   },
+   "agent": {
+    "bg": "#050a06",
+    "ink": "#5cf08a"
+   }
+  },
+  "place": {
+   "desktop": "side-right",
+   "phone": "full"
+  }
+ },
+ "permissions": [
+  "chats.list",
+  "chats.watch",
+  "chats.open",
+  "apps.list",
+  "apps.open",
+  "compose.open"
+ ],
+ "options": [
+  {
+   "id": "phosphor",
+   "label": "Phosphor",
+   "type": "choice",
+   "values": [
+    "green",
+    "amber"
+   ],
+   "default": "green"
+  }
+ ]
+}

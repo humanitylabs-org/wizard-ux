@@ -1,0 +1,61 @@
+{
+ "look": 1,
+ "id": "nord",
+ "name": "Nord",
+ "author": "Wizard",
+ "description": "Frosty blues, very calm: your chats as quiet rows on a polar-night blue, soft amber when they need you, frost blue while they work and muted green when done. Your apps sit in a frosted row and Write starts a new message.",
+ "api": "wizard.look/1",
+ "entry": "index.html",
+ "preview": "preview.png",
+ "shells": [
+  "desktop",
+  "phone"
+ ],
+ "theme": {
+  "bg": "#1f2633",
+  "ink": "#eef3f8",
+  "accent": "#8cc3db"
+ },
+ "windows": {
+  "fontFallback": "sans",
+  "radius": 14,
+  "border": {
+   "width": 1,
+   "color": "#3b475d",
+   "style": "solid"
+  },
+  "shadow": "soft",
+  "titlebar": "plain",
+  "bubbles": {
+   "shape": "round",
+   "owner": {
+    "bg": "#8cc3db",
+    "ink": "#1f2633"
+   },
+   "agent": {
+    "bg": "#2b3547",
+    "ink": "#eef3f8"
+   }
+  },
+  "place": {
+   "desktop": "side-right",
+   "phone": "sheet"
+  }
+ },
+ "permissions": [
+  "chats.list",
+  "chats.watch",
+  "chats.open",
+  "apps.list",
+  "apps.open",
+  "compose.open"
+ ],
+ "options": [
+  {
+   "id": "aurora",
+   "label": "Aurora glow",
+   "type": "toggle",
+   "default": true
+  }
+ ]
+}

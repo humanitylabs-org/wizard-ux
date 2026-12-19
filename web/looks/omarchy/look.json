@@ -1,0 +1,65 @@
+{
+ "look": 1,
+ "id": "omarchy",
+ "name": "Omarchy",
+ "author": "Wizard",
+ "description": "Square tiles like a tiling desktop: every chat is a square-cornered pane on one of three workspaces (needs you, working, done), with a slim top bar for the workspaces, your apps and a clock.",
+ "api": "wizard.look/1",
+ "entry": "index.html",
+ "preview": "preview.png",
+ "shells": [
+  "desktop",
+  "phone"
+ ],
+ "theme": {
+  "bg": "#0f1115",
+  "ink": "#e3e6ec",
+  "accent": "#7ad7a8"
+ },
+ "windows": {
+  "fontFallback": "mono",
+  "radius": 0,
+  "border": {
+   "width": 2,
+   "color": "#7ad7a8",
+   "style": "solid"
+  },
+  "shadow": "none",
+  "titlebar": "plain",
+  "bubbles": {
+   "shape": "square",
+   "owner": {
+    "bg": "#7ad7a8",
+    "ink": "#0f1115"
+   },
+   "agent": {
+    "bg": "#1b1f27",
+    "ink": "#e3e6ec"
+   }
+  },
+  "place": {
+   "desktop": "side-right",
+   "phone": "full"
+  }
+ },
+ "permissions": [
+  "chats.list",
+  "chats.watch",
+  "chats.open",
+  "apps.list",
+  "apps.open",
+  "compose.open"
+ ],
+ "options": [
+  {
+   "id": "gaps",
+   "label": "Gaps",
+   "type": "choice",
+   "values": [
+    "thin",
+    "none"
+   ],
+   "default": "thin"
+  }
+ ]
+}

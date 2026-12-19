@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; connect-src 'none'; frame-src 'none'">
+<title>Code Editor</title>
+<link rel="stylesheet" href="look.css">
+</head>
+<body data-theme="midnight">
+<nav id="act" aria-label="Your apps"></nav>
+<aside id="exp" aria-labelledby="exp-h">
+  <div class="exp-top"><h1 id="exp-h">Explorer</h1><button id="new" type="button" data-compose aria-label="New file: start a chat"><span aria-hidden="true">+</span> New file</button></div>
+  <p class="ws">▾ WIZARD</p>
+  <div id="tree"></div>
+  <p id="empty" hidden>No files yet. Use New file to start a chat.</p>
+</aside>
+<main id="ed" aria-label="Editor">
+  <div class="tabs" role="presentation"><span class="tab on"><i class="fi md" aria-hidden="true"></i>welcome.md</span></div>
+  <p class="crumbs">wizard › welcome.md</p>
+  <ol id="code" aria-label="Summary of your chats"></ol>
+</main>
+<footer id="st"></footer>
+<script src="../look-api.js"></script>
+<script src="look.js"></script>
+</body>
+</html>

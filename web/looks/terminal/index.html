@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; connect-src 'none'; frame-src 'none'">
+<title>Terminal</title>
+<link rel="stylesheet" href="look.css">
+</head>
+<body data-phosphor="green">
+<main id="tty">
+  <p class="cmd"><span class="ps">wizard@home:~$</span> chats --status</p>
+  <p id="count" class="out"></p>
+  <section aria-labelledby="h-wait"><h2 id="h-wait"># needs you</h2><div class="list" id="l-wait"></div></section>
+  <section aria-labelledby="h-run"><h2 id="h-run"># working</h2><div class="list" id="l-run"></div></section>
+  <section aria-labelledby="h-done"><h2 id="h-done"># done</h2><div class="list" id="l-done"></div></section>
+  <p id="empty" class="out" hidden>no chats yet. type new to start one.</p>
+  <p class="cmd"><span class="ps">wizard@home:~$</span> apps</p>
+  <nav id="apps" aria-label="Your apps"></nav>
+  <p class="cmd"><span class="ps">wizard@home:~$</span> <button id="new" type="button" data-compose aria-label="New message">new</button><span class="cursor" aria-hidden="true"></span></p>
+</main>
+<script src="../look-api.js"></script>
+<script src="look.js"></script>
+</body>
+</html>
