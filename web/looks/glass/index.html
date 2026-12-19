@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; connect-src 'none'; frame-src 'none'">
+<title>Glass</title>
+<link rel="stylesheet" href="look.css">
+</head>
+<body>
+<div class="wall" aria-hidden="true"><div class="layer" id="wa"></div><div class="layer" id="wb"></div></div>
+<header class="gbar glass">
+  <div class="head"><h1>Glass</h1><p id="count">Loading your chats…</p></div>
+  <button id="shuffle" class="round glass" type="button" aria-label="Shuffle wallpaper" title="Shuffle wallpaper"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3.5c2 0 3.2.9 4.3 2.6l2.4 4.8c1.1 1.7 2.3 2.6 4.3 2.6H21M3 17h3.5c1.5 0 2.5-.5 3.4-1.5M14 8.5c.9-1 1.9-1.5 3.5-1.5H21M18 4l3 3-3 3M18 14l3 3-3 3"/></svg></button>
+</header>
+<main class="page">
+  <button id="new" class="glass" type="button"><span class="plus" aria-hidden="true">+</span> New chat</button>
+  <section class="group" aria-labelledby="h-needs"><h2 id="h-needs"><span class="mark need" aria-hidden="true"></span>Needs you <span class="n"></span></h2><div class="list" id="g-needs"></div><p class="none glass">Nothing is waiting on you.</p></section>
+  <section class="group" aria-labelledby="h-working"><h2 id="h-working"><span class="mark work" aria-hidden="true"></span>Working <span class="n"></span></h2><div class="list" id="g-working"></div><p class="none glass">Nothing is working right now.</p></section>
+  <section class="group" aria-labelledby="h-done"><h2 id="h-done"><span class="mark done" aria-hidden="true"></span>Done <span class="n"></span></h2><div class="list" id="g-done"></div><p class="none glass">Finished chats land here.</p></section>
+  <p id="empty" class="glass" hidden>No chats yet. Tap New chat to start one.</p>
+</main>
+<nav id="dock" class="dock glass" aria-label="Your apps"></nav>
+<script src="../look-api.js"></script>
+<script src="look.js"></script>
+</body>
+</html>

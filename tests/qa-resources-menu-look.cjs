@@ -18,7 +18,7 @@ const repo = path.resolve(__dirname, '..'), origin = 'https://resources-menu-286
 const web = process.env.QA_WEB || path.join(repo, 'web'), ref = process.env.QA_REF || '';
 const out = process.env.QA_OUT || path.join(repo, 'resources-menu-look-evidence');
 const SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(',');
-const SIZES = [{ name: '320', w: 320, h: 700, phone: true }, { name: '393', w: 393, h: 852, phone: true }, { name: 'desktop', w: 1280, h: 820, phone: false }, { name: 'desktop-narrow', w: 900, h: 800, phone: false }]
+const SIZES = [{ name: '320', w: 320, h: 700, phone: true }, { name: '393', w: 393, h: 852, phone: true }, { name: 'desktop', w: 1280, h: 820, phone: false }, { name: 'desktop-900', w: 900, h: 800, phone: false }]
   .concat(process.env.QA_SHOTS ? [{ name: '412', w: 412, h: 915, phone: true }] : []); // QA_SHOTS=1: also 412 px for the pitch's shots
 fs.mkdirSync(out, { recursive: true });
 const iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
@@ -34,6 +34,18 @@ const STATES = {
   disconnected: () => ({ fetchedAt: iso(Date.now()), providers: [
     { id: 'claude', name: 'Claude', status: 'ok', fetchedAt: iso(Date.now()), limits: [win('weekly', 'Weekly', 55, 30)] },
     { id: 'chatgpt', name: 'ChatGPT', status: 'unavailable', fetchedAt: iso(Date.now()), limits: [], error: { code: 'signed_out', message: "ChatGPT isn't signed in." } }] }),
+  // Issue 3154: service first. Two accounts on one service, an address-only account of a known service, a provider
+  // nothing identifies, model windows, shared and differing resets, unavailable next to disconnected.
+  services: () => { const at = iso(Date.now() + 90 * 36e5), now = iso(Date.now()), w = (id, label, rem, r) => ({ id, label, remainingPercent: rem, resetsAt: r });
+    return { fetchedAt: now, providers: [
+      { id: 'chatgpt', name: 'ChatGPT', accounts: [
+        { id: 'chatgpt:a', name: 'owner@example.test', email: 'owner@example.test', status: 'ok', fetchedAt: now, limits: [win('5h', '5 hour', 80, 2), win('weekly', 'Weekly', 60, 90)] },
+        { id: 'chatgpt:b', name: 'ChatGPT subscription', email: 'work@example.test', status: 'ok', fetchedAt: now, limits: [w('weekly', 'Weekly', 90, at), w('codex', 'Weekly · GPT-5 Codex', 95, at)] }] },
+      { id: 'claude', name: 'Claude', accounts: [
+        { id: 'claude:x', name: 'me@example.test', email: 'me@example.test', plan: 'Max', status: 'ok', fetchedAt: now, limits: [win('session', 'Session', 70, 1), win('fable', 'Weekly · Fable', 40, 30)] },
+        { id: 'claude:y', name: 'Claude', status: 'unavailable', limits: [], error: { code: 'provider_error', message: 'Usage unavailable' } }] },
+      { id: 'acct-77', name: 'someone@example.test', status: 'ok', fetchedAt: now, limits: [win('weekly', 'Weekly', 50, 30)] },
+      { id: 'tinfoil', name: 'Tinfoil', status: 'unavailable', limits: [], error: { code: 'signed_out', message: "Tinfoil isn't signed in." } }] }; },
   unavailable: null, // the read fails (503)
   loading: 'hang', // the read never answers
 };
@@ -134,7 +146,7 @@ const inkFn = () => {
           const back = head.querySelector('[data-res-close]'), title = head.querySelector('h2'), refresh = head.querySelector('[data-res-refresh]');
           const box = e => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height, l: r.left, r: r.right, t: r.top, b: r.bottom }; };
           const tabs = [...sh.querySelectorAll('[data-res-tab]')].map(b => { const lab = b.querySelector('span') || b; return { id: b.dataset.resTab, text: b.textContent, sel: b.classList.contains('selected'), box: box(b), ink: window.__ink(lab), clip: lab.scrollWidth > lab.clientWidth + 1 || b.scrollWidth > b.clientWidth + 1, bg: getComputedStyle(b).backgroundColor, color: getComputedStyle(b).color }; });
-          const rows = [...sh.querySelectorAll('.us-row')].map(r => { const c = getComputedStyle(r); return { bg: c.backgroundColor, bw: c.borderLeftWidth, bt: c.borderTopWidth, radius: c.borderRadius, label: r.querySelector('.us-t b').textContent, pct: r.querySelector('.us-p').textContent, reset: r.querySelector('.us-r').textContent,
+          const rows = [...sh.querySelectorAll('.us-row')].map(r => { const c = getComputedStyle(r); return { bg: c.backgroundColor, bw: c.borderLeftWidth, bt: c.borderTopWidth, radius: c.borderRadius, label: r.querySelector('.us-t b').textContent, pct: r.querySelector('.us-p').textContent, reset: (r.querySelector('.us-r') || r.closest('.us-acct')?.querySelector('.us-r-all'))?.textContent || '', first: !r.previousElementSibling?.classList.contains('us-row'),
             pctIn: (() => { const p = r.querySelector('.us-p').getBoundingClientRect(), s = sh.getBoundingClientRect(); return p.width > 0 && p.right <= s.right + 0.5 && p.left >= s.left; })(), overlap: (() => { const a = r.querySelector('.us-t b').getBoundingClientRect(), p = r.querySelector('.us-p').getBoundingClientRect(); return a.right > p.left + 0.5 && a.bottom > p.top + 0.5; })(), bar: getComputedStyle(r.querySelector('.us-bar i')).backgroundColor }; });
           const usageRefresh = sh.querySelector('[data-usage-refresh]');
           return { menu: sh.classList.contains('rs-menu'), html: sh.innerHTML.slice(0, sh.innerHTML.indexOf('<div class="rs-detail-body"')), radius: cs.borderTopLeftRadius, border: cs.borderTopWidth, bgImage: cs.backgroundImage, bgColor: cs.backgroundColor,
@@ -176,10 +188,10 @@ const inkFn = () => {
         check(look.tabs.every(t => !t.clip), `${tag}: no tab label clipped`);
         check([look.back.box, look.refresh.box, ...look.tabs.map(t => t.box), look.usageRefresh].every(b => b && b.w >= 40 && b.h >= 40), `${tag}: targets >= 40 px`);
         check(look.rows.length === 5 && look.rows.every(r => /rgba\(0, 0, 0, 0\)|transparent/.test(r.bg) && r.bw === '0px' && r.radius === '0px'), `${tag}: rows unboxed`, look.rows.map(r => [r.bg, r.bw, r.radius]));
-        check(look.rows[0].bt === '0px' && look.rows.slice(1).every(r => r.bt === '1px'), `${tag}: hairlines between rows only`, look.rows.map(r => r.bt));
+        check(look.rows.every(r => r.bt === (r.first ? '0px' : '1px')), `${tag}: hairlines between rows only`, look.rows.map(r => r.bt));
         check(look.rows.every(r => !r.overlap), `${tag}: names and percents never collide`);
         // States: nothing goes missing.
-        for (const s of ['long', 'many', 'zero', 'disconnected', 'unavailable', 'loading']) {
+        for (const s of ['services', 'long', 'many', 'zero', 'disconnected', 'unavailable', 'loading']) {
           state = s; await page.evaluate(() => { window.WosUsage.snap = null; window.WosUsage.error = ''; }); await page.evaluate(() => window.WosResources.back());
           if (s !== 'loading') { await page.evaluate(() => window.WosResources.update(true)); await nap(500); }
           await openAi(); if (s === 'loading') { await page.evaluate(() => { window.WosUsage.snap = null; window.WosUsage.error = ''; }); await page.evaluate(() => window.WosResources.sync()); await nap(300); }
@@ -187,9 +199,31 @@ const inkFn = () => {
             const over = [...b.querySelectorAll('.us-t b, .us-p, .us-r, .st-note, .st-empty, .us-fix button')].filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > s.right + 0.5 || r.left < s.left - 0.5); }).map(e => e.className || e.tagName);
             return { rows: b.querySelectorAll('.us-row').length, text: b.innerText, over, scroll: b.scrollHeight > b.clientHeight, sh: b.scrollHeight, ch: b.clientHeight }; });
           await shot('state-' + s);
-          const want = { long: t => t.replace(/\s+/g, '').includes(LONG + '·Session') && t.includes('All models with a long window name too'), many: t => (t.match(/% used/g) || []).length === 12, zero: t => /no quota windows/i.test(t), disconnected: t => /disconnected/.test(t) && /Reconnect ChatGPT/.test(t) && /45% used/.test(t), unavailable: t => /unavailable/i.test(t), loading: t => /Loading/.test(t) };
+          const want = { services: t => (t.match(/% used/g) || []).length === 7 && /Account status/.test(t), long: t => t.includes(LONG) && /Session/.test(t) && t.includes('All models with a long window name too'), many: t => (t.match(/% used/g) || []).length === 12, zero: t => /no quota windows/i.test(t), disconnected: t => /disconnected/i.test(t) && /Reconnect ChatGPT/.test(t) && /45% used/.test(t), unavailable: t => /unavailable/i.test(t), loading: t => /Loading/.test(t) };
           check(want[s](v.text), `${tag}: ${s} state shows what it should`, v.text.slice(0, 300));
           check(!v.over.length, `${tag}: ${s} state nothing spills out of the sheet`, v.over);
+          if (s === 'services') {
+            const g = await page.evaluate(() => { const b = document.querySelector('.rs-sheet [data-res-body]'), acct = [...b.querySelectorAll('.us-acct')];
+              const st = [...b.querySelectorAll('.us-status .us-st')].map(e => ({ id: e.dataset.usageStatus, text: e.innerText }));
+              return { svc: acct.map(a => a.querySelector('.us-svc').textContent), who: acct.map(a => a.querySelector('.us-who')?.textContent || ''),
+                rows: acct.map(a => [...a.querySelectorAll('.us-row')].map(r => ({ label: r.querySelector('.us-t b').textContent, pct: r.querySelector('.us-p').textContent, own: !!r.querySelector('.us-r'), bar: !!r.querySelector('.us-bar i') }))),
+                all: acct.map(a => a.querySelectorAll('.us-r-all').length), head: b.querySelector('.us-status h5')?.textContent, st, foot: [...b.querySelectorAll(':scope .st-usage > .st-note')].pop()?.textContent || '',
+                fix: [...b.querySelectorAll('.us-fix button')].map(x => x.textContent) }; });
+            report.push({ tag, services: g });
+            await page.evaluate(() => { const b = document.querySelector('.rs-sheet [data-res-body]'); b.scrollTop = b.scrollHeight; }); await shot('state-services-end');
+            check(JSON.stringify(g.svc) === JSON.stringify(['ChatGPT', 'ChatGPT', 'Claude', 'Unknown service']), `${tag}: each account led by its service, never an address`, g.svc);
+            check(JSON.stringify(g.who) === JSON.stringify(['owner@example.test', 'work@example.test', 'me@example.test · Max', 'someone@example.test']), `${tag}: account identifier below the service`, g.who);
+            check(g.rows.flat().every(r => r.pct && r.bar) && g.rows[1].some(r => r.label === 'Weekly · GPT-5 Codex') && g.rows[2].some(r => r.label === 'Weekly · Fable'), `${tag}: windows keep percent and bar; model windows under their service`, g.rows);
+            check(g.all[1] === 1 && g.rows[1].every(r => !r.own) && g.all[0] === 0 && g.rows[0].every(r => r.own), `${tag}: one reset line when all windows reset together, else one each`, { all: g.all, rows: g.rows });
+            check(g.head === 'Account status' && g.st.length === 2, `${tag}: non-reading accounts under Account status`, g.st);
+            const un = g.st.find(x => x.id === 'claude:y')?.text || '', out = g.st.find(x => x.id === 'tinfoil')?.text || '';
+            check((un.match(/usage unavailable|couldn.t read usage/gi) || []).length === 1 && /^Claude/.test(un), `${tag}: Usage unavailable said once`, un);
+            check(/Disconnected/.test(out) && !/Usage unavailable/i.test(out) && g.fix.includes('Reconnect Tinfoil'), `${tag}: Disconnected reads differently and keeps Reconnect`, { out, fix: g.fix });
+            check(/Updated/.test(g.foot) && !/times in|\//.test(g.foot), `${tag}: footer keeps freshness, drops the zone id`, g.foot);
+            const opened = await page.evaluate(() => { const was = window.WizOpenApp; let got = null; window.WizOpenApp = (a, p) => { got = [a, p]; return true; }; document.querySelector('.rs-sheet .us-fix button').click(); window.WizOpenApp = was; return got; });
+            check(opened && opened[0] === 'wizard-tinfoil' && opened[1] === '/wizard-tinfoil/?connect=1', `${tag}: Reconnect opens the connection app as before`, opened);
+            await openAi();
+          }
           if (s === 'many') {
             const moved = await page.evaluate(() => { const b = document.querySelector('.rs-sheet [data-res-body]'); b.scrollTop = 9999; return b.scrollTop; });
             check(!v.scroll || moved > 0, `${tag}: many rows scroll inside the sheet`, { moved, ...v, text: undefined });

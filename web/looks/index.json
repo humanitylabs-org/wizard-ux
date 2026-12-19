@@ -1,3 +1,4 @@
 {
- "looks": ["pasture", "office", "guild-hall", "simple", "starship"]
+ "looks": ["simple", "pasture", "office", "starship", "board", "glass", "video-call", "retro-98", "paper"],
+ "gallery": ["guild-hall"]
 }

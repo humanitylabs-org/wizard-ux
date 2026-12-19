@@ -1,7 +1,7 @@
 /* Pasture (built-in Look, wizard-ux issue 3044): original art, drawn in CSS and inline SVG. */
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-tap-highlight-color: transparent; user-select: none; }
-body { --sky1: #8fd3ff; --sky2: #dff4ff; --far: #7cc26b; --near: #5aa84c; --ink: #22361d; --sun: #ffe680; background: var(--near); color: var(--ink); }
+body { --sky1: #8fd3ff; --sky2: #dff4ff; --far: #7cc26b; --near: #5aa84c; --ink: #15230f; --sun: #ffe680; background: var(--near); color: var(--ink); }
 body[data-sky="dusk"] { --sky1: #ff9e7a; --sky2: #ffd7a8; --far: #6c9f58; --near: #4f8a40; --sun: #ff7a59; }
 body[data-sky="night"] { --sky1: #0f1b3d; --sky2: #2b3d6b; --far: #2f5a3a; --near: #24492e; --ink: #e6f0ff; --sun: #f3f0d8; }
 .sky { position: fixed; inset: 0 0 45% 0; background: linear-gradient(var(--sky1), var(--sky2)); }
@@ -17,7 +17,7 @@ body[data-sky="night"] .cloud { opacity: .2; }
 .near { top: 55%; bottom: 0; background: var(--near); border-radius: 60% 40% 0 0; }
 .brand { position: fixed; top: max(12px, env(safe-area-inset-top)); left: 16px; right: 64px; text-align: left; }
 .brand h1 { margin: 0; font-size: 20px; letter-spacing: .02em; color: var(--ink); }
-.brand p { margin: 2px 0 0; font-size: 13px; opacity: .8; }
+.brand p { margin: 2px 0 0; font-size: 13px; }
 #field { position: fixed; inset: 48% 0 80px 0; }
 .sheep { position: absolute; width: 76px; margin-left: -38px; padding: 0; border: 0; background: none; cursor: pointer; text-align: center; color: var(--ink); font: inherit; transition: left 2.6s ease-in-out, top 2.6s ease-in-out; }
 .sheep svg { display: block; width: 76px; height: 56px; overflow: visible; }

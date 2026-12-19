@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; connect-src 'none'; frame-src 'none'">
+<title>Video Call</title>
+<link rel="stylesheet" href="look.css">
+</head>
+<body>
+<header class="top">
+  <span class="live" aria-hidden="true"></span>
+  <div class="head"><h1>Wizard call</h1><p><span id="count">Joining…</span> · <span id="timer" aria-label="Call time">00:00</span></p></div>
+</header>
+<main class="gallery">
+  <section class="group hands" aria-labelledby="h-hands"><h2 id="h-hands">Hands raised <span class="n"></span></h2><div class="grid" id="g-hands"></div><p class="none">No hands raised. Nobody is waiting on you.</p></section>
+  <section class="group talking" aria-labelledby="h-talking"><h2 id="h-talking">Speaking <span class="n"></span></h2><div class="grid" id="g-talking"></div><p class="none">Nobody is speaking right now.</p></section>
+  <section class="group done" aria-labelledby="h-done"><h2 id="h-done">In the call <span class="n"></span></h2><div class="grid" id="g-done"></div><p class="none">Finished chats will sit here, muted.</p></section>
+  <p id="empty" hidden>The call is empty. Tap New chat to invite someone in.</p>
+</main>
+<nav class="controls" aria-label="Call controls">
+  <button id="new" class="go" type="button"><span class="ring" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span class="lbl">New chat</span></button>
+  <span class="sep" aria-hidden="true"></span>
+  <div id="apps" class="apps" aria-label="Your apps"></div>
+</nav>
+<script src="../look-api.js"></script>
+<script src="look.js"></script>
+</body>
+</html>
