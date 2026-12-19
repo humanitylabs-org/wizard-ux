@@ -2,7 +2,7 @@
 
 A whole-window Look for Wizard (Look API `wizard.look/1`, see LOOKS.md): the owner's chats as participants in a dark
 video-call gallery. Working chats are speaking, chats that need him raise a hand, finished ones sit muted. Apps and
-New chat are round buttons in the call controls. All drawn in CSS and inline SVG, no photos. Files: `look.json`,
+New chat are round buttons in the call controls. All drawn in CSS and inline SVG, no pictures. Files: `look.json`,
 `index.html`, `look.css`, `look.js`, `preview.png`, and `look-api.js` (`../look-api.js` for a built-in Look, a copy in
 the folder for an owner's Look). Built for humanitylabs-org/morning-report#48.
 

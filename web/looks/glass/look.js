@@ -18,9 +18,9 @@
   const hash = s => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
   const HUES = [['#9ff3f0', '#5ee0e6'], ['#ffd9a8', '#ffb36b'], ['#d9c8ff', '#a98bff'], ['#c4f5b8', '#7fdc8a'], ['#ffc8dc', '#ff8fb5'], ['#bfe0ff', '#7ab8ff']];
 
-  // Wallpaper: two layers crossfade. Photos first (preloaded, skipped on error), then CSS scenes.
+  // Wallpaper: two layers crossfade. Pictures first (preloaded, skipped on error), then CSS scenes.
   const SCENES = ['aurora', 'dusk', 'sea', 'meadow'], layers = [$('wa'), $('wb')];
-  let photos = [], pi = -1, si = -1, front = 0;
+  let walls = [], pi = -1, si = -1, front = 0;
   const okUrl = u => typeof u === 'string' && /^(https?:|\/|data:image\/)/.test(u);
   function put(fn) {
     const next = layers[1 - front]; next.className = 'layer'; next.style.backgroundImage = ''; fn(next);
@@ -28,16 +28,16 @@
   }
   function scene() { si = (si + 1) % SCENES.length; put(el => el.classList.add(SCENES[si])); }
   function photo(start) {
-    if (!photos.length) return scene();
-    const i = (start) % photos.length, url = photos[i], img = new Image();
+    if (!walls.length) return scene();
+    const i = (start) % walls.length, url = walls[i], img = new Image();
     img.onload = () => { pi = i; put(el => { el.style.backgroundImage = `url("${url.replace(/["\\]/g, '\\$&')}")`; }); };
-    img.onerror = () => { photos.splice(i, 1); if (pi >= i) pi--; photos.length ? photo(i) : scene(); };
+    img.onerror = () => { walls.splice(i, 1); if (pi >= i) pi--; walls.length ? photo(i) : scene(); };
     img.src = url;
   }
-  $('shuffle').addEventListener('click', () => photos.length ? photo(pi + 1) : scene());
+  $('shuffle').addEventListener('click', () => walls.length ? photo(pi + 1) : scene());
   function wall(t) {
     const list = [t && t.wallpaper, ...((t && Array.isArray(t.wallpapers)) ? t.wallpapers : [])].filter(okUrl);
-    photos = [...new Set(list)]; photo(0);
+    walls = [...new Set(list)]; photo(0);
   }
 
   let rows = [];
