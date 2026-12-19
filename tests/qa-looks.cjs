@@ -77,7 +77,7 @@ const BUILTIN = {
   'rpg-party': { item: '.hero', app: '.slot', groups: { needs: '#b-need', working: '#b-quest', done: '#b-camp' }, write: '#recruit' },
   terminal: { item: '.ln', groups: { needs: '#l-wait', working: '#l-run', done: '#l-done' }, write: '#new' },
   'team-chat': { item: '.msg', app: '.app', groups: { needs: '#g-needs', working: '#g-working', done: '#g-done' }, write: '#compose' },
-  omarchy: { item: '.tile', app: '.app', groups: { needs: '#ws-needs', working: '#ws-working', done: '#ws-done' }, write: '#new' },
+  omarchy: { item: '.tile[data-id]', app: '.app', groups: { needs: '#ws-needs', working: '#ws-working', done: '#ws-done' }, write: '#new' },
 };
 const GALLERY = [];
 // QA_LOOKS=terminal,omarchy runs the per-Look checks for those built-ins only (the Settings grid still lists them all).
