@@ -16,8 +16,11 @@
  * <html data-look-own="chats apps"> tells every layout to leave out its own chat list or app switcher while the Look
  * has stepped aside (data-look-away). A Look without them keeps Classic's.
  *
- * Way out (wizard-ux issue 3095): the shell draws its own Settings cog over every Look, in exactly the place Classic
- * has it (the same button, measured from the shell under the Look); Settings › Look lists Classic first. A long press
+ * Way out (wizard-ux issue 3095): the shell draws its own Settings cog over every Look; Settings › Look lists Classic
+ * first. Desktop: in exactly the place Classic has it (the same button, measured from the shell under the Look). Phone
+ * (wizard-messenger issue 905, the phone menu at the bottom): the shell's own Home (bottom left, where Classic's Home tab
+ * is) and Settings (bottom right), fixed and the same in every Look; Home pushes { event: 'home' } so the Look shows its
+ * main view again (look-api.js scrolls it to the top by itself). A long press
  * on the cog, or ?look=classic, shows Classic for this load. A Look must run on both the phone and the desktop
  * (look.json `shells` lists both) or it is not listed. No `ready` within 5 s, 3 errors in 60 s, or the frame navigating
  * away: Classic for this load with a one-line notice naming the Look; the choice is kept, so a fixed Look comes back
@@ -443,6 +446,10 @@
   function placeCog() {
     const c = cur?.root.querySelector('.wos-look-cog'); if (!c) return;
     const type = shellType(), found = shellCog();
+    // Phone: the cog sits in the Look's bottom menu, bottom right, in looks.css (the same spot in every Look, above the
+    // bottom safe area), so only the shell's icon and ink are copied below, never its place.
+    const dock = type === 'phone';
+    c.classList.toggle('wos-look-dock', dock);
     if (found) {
       const { b, r, cs } = found, key = `${b.innerHTML}|${r.left}|${r.top}|${r.width}|${r.height}|${cs.color}|${cs.fontSize}`;
       if (cogAt[type]?.key !== key) {
@@ -462,13 +469,18 @@
       c.classList.toggle('wos-look-cog-plain', !at.parts);
     }
     if (at.box) for (const [k, v] of Object.entries(at.box)) if (v) c.style[k] = v;
-    Object.assign(c.style, { left: at.left + 'px', top: at.top + 'px', width: at.width + 'px', height: at.height + 'px' });
+    Object.assign(c.style, dock ? { left: '', top: '', width: '', height: '' } : { left: at.left + 'px', top: at.top + 'px', width: at.width + 'px', height: at.height + 'px' });
   }
   function paintCog() {
     const c = cur?.root.querySelector('.wos-look-cog'); if (!c) return;
     c.hidden = !!cur.away; // stepped aside: the shell's own screen (and its own cog) is in front
+    const h = cur.root.querySelector('.wos-look-home');
+    if (h) h.hidden = !!cur.away || shellType() !== 'phone';
     if (!cur.away) placeCog();
   }
+  // Home over a Look (phone): the Look is Home, so the shell asks it to show its main view again.
+  const HOME_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 3l9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>';
+  function goHome() { if (cur && !cur.away) post({ event: 'home', data: null }); }
   function openSettings() {
     away('settings');
     try { shellAdapter()?.settings('appearance'); } catch (_) { back(); }
@@ -602,7 +614,10 @@
     for (const t of ['pointerup', 'pointercancel', 'pointerleave']) cog.addEventListener(t, () => clearTimeout(press));
     cog.addEventListener('click', () => { if (!long) openSettings(); });
     cog.addEventListener('contextmenu', e => e.preventDefault());
-    root.append(frame, cog);
+    const home = document.createElement('button');
+    home.type = 'button'; home.className = 'wos-look-home wos-look-dock'; home.setAttribute('aria-label', 'Home'); home.title = 'Home';
+    home.innerHTML = HOME_SVG; home.addEventListener('click', goHome);
+    root.append(frame, home, cog);
     cur = { look, root, frame, ready: false, errors: [], loads: 0, away: false, aside: null, timer: 0, offClosed: null };
     const mine = cur;
     frame.addEventListener('load', () => { if (++mine.loads > 1 && cur === mine) fail(look, 'tried to leave its page'); });

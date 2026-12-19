@@ -11,7 +11,6 @@
 <header class="rafters">
   <h1>Guild Hall</h1>
   <p id="count"></p>
-  <nav id="stalls" aria-label="Your apps"></nav>
 </header>
 <main id="hall">
   <section class="zone board" aria-labelledby="h-board"><h2 id="h-board">Quest board</h2><p class="hint">Waiting for you</p><div class="party" id="z-needs"></div></section>
@@ -19,7 +18,10 @@
   <section class="zone hearth" aria-labelledby="h-hearth"><h2 id="h-hearth">By the fire</h2><p class="hint">Done</p><div class="fire" aria-hidden="true"><i></i><i></i><i></i></div><div class="party" id="z-done"></div></section>
 </main>
 <p id="empty" hidden>The hall is quiet. Post a quest and an adventurer signs up.</p>
-<button id="post" type="button">Post a quest</button>
+<footer id="menu">
+  <nav id="stalls" aria-label="Your apps"></nav>
+  <button id="post" type="button">Post a quest</button>
+</footer>
 <script src="../look-api.js"></script>
 <script src="look.js"></script>
 </body>

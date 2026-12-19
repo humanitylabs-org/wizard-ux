@@ -8,7 +8,7 @@ body[data-alert="red-alert"] { --teal: #ff7a6b; --line: #6e2b3a; --hull: #241225
   background-image: radial-gradient(1px 1px at 20px 30px, #fff, #0000), radial-gradient(1px 1px at 120px 80px, #cfe3ff, #0000), radial-gradient(1.5px 1.5px at 200px 150px, #fff, #0000), radial-gradient(1px 1px at 60px 190px, #ffe9c6, #0000), radial-gradient(1px 1px at 170px 230px, #fff, #0000);
   background-size: 240px 260px; animation: drift 120s linear infinite; }
 @keyframes drift { to { background-position: -240px 0; } }
-.bridge { position: sticky; top: 0; z-index: 2; padding: max(12px, env(safe-area-inset-top)) 64px 8px 14px; background: linear-gradient(var(--hull), #0b1226); border-bottom: 2px solid var(--teal); box-shadow: 0 4px 18px #000a; }
+.bridge { position: relative; z-index: 2; padding: max(12px, env(safe-area-inset-top)) 64px 8px 14px; background: linear-gradient(var(--hull), #0b1226); border-bottom: 2px solid var(--teal); box-shadow: 0 4px 18px #000a; }
 .bridge h1 { margin: 0; font-size: 18px; letter-spacing: .3em; text-transform: uppercase; color: var(--teal); }
 #count { margin: 2px 0 8px; font-size: 12px; opacity: .8; }
 #consoles { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 4px; scrollbar-width: none; }
@@ -38,7 +38,16 @@ body[data-alert="red-alert"] { --teal: #ff7a6b; --line: #6e2b3a; --hull: #241225
 @keyframes bob { 50% { transform: translate(3px, -3px); } }
 .sector .none { margin: 6px 0; font-size: 11px; opacity: .55; }
 #empty { margin: 0; padding: 0 20px 110px; text-align: center; opacity: .8; }
-#channel { position: fixed; bottom: max(14px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); padding: 11px 22px; border: 2px solid var(--teal); border-radius: 22px; background: #0b1226; color: var(--teal); font: inherit; font-size: 14px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; box-shadow: 0 0 16px #38e1c655; cursor: pointer; }
+#channel { padding: 11px 22px; border: 2px solid var(--teal); border-radius: 22px; background: #0b1226; color: var(--teal); font: inherit; font-size: 14px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; box-shadow: 0 0 16px #38e1c655; cursor: pointer; }
+/* The bottom menu (LOOKS.md, the phone menu at the bottom; wizard-messenger issue 905): the Look's own switchers sit
+ * near the thumb, fixed, never in a bar at the top. The two bottom corners (64 x 64 px) stay free for Wizard's own Home
+ * (left) and Settings (right) on a phone; on a desktop the main action sits centred, clear of the corners. */
+#menu { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; display: grid; gap: 6px; padding: 8px 8px max(10px, env(safe-area-inset-bottom)); background: linear-gradient(#0b1226, var(--hull)); border-top: 2px solid var(--teal); box-shadow: 0 -4px 18px #000a; }
+#consoles { min-width: 0; }
+#consoles > :first-child { margin-left: auto; }
+#consoles > :last-child { margin-right: auto; }
+#channel { position: static; justify-self: center; transform: none; min-height: 44px; max-width: calc(100% - 128px); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }
 @media (min-width: 760px) { #map { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; padding: 18px 18px 96px; } .sector { min-height: 58vh; } }
 @media (min-width: 1100px) { .ship canvas { width: 96px; height: 96px; } .ship .ring { top: 12px; width: 84px; height: 84px; margin-left: -42px; } .fleet { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); } }
+#map, #empty { padding-bottom: 190px; }

@@ -453,6 +453,37 @@ test('the cog opens Settings with the Look aside; closing Settings brings it bac
   assert.equal(sh.open, false);
 });
 
+// wizard-messenger issue 905: on a phone Home and Settings sit at the bottom of every Look (Home bottom left, the cog
+// bottom right, placed by looks.css .wos-look-dock), and Home asks the Look for its main view; a desktop keeps the cog
+// where Classic has it and draws no Home.
+test('the phone: Home and Settings sit in the bottom menu over the Look; Home sends the Look home', async () => {
+  const sh = fakeShell();
+  const p = shellPage({ stored: { id: 'pasture', at: 1, options: {} }, shell: sh });
+  await p.settle(); p.attach();
+  const home = p.document.querySelector('.wos-look-home'), cog = p.document.querySelector('.wos-look-cog');
+  assert.ok(home && !home.hidden, 'the shell draws Home over the Look');
+  assert.equal(home.getAttribute('aria-label'), 'Home');
+  assert.ok(home.classList.contains('wos-look-dock') && cog.classList.contains('wos-look-dock'), 'both sit in the bottom menu');
+  assert.equal(cog.style.top || '', '', 'the cog is not placed at the top right of Home');
+  home.dispatchEvent({ type: 'click' });
+  assert.deepEqual(p.L.state.active, 'pasture');
+  assert.ok(sh.calls.every(c => !c.startsWith('settings')), 'Home opens nothing of the shell');
+  // Aside (Settings open), Home and the cog give way to the shell's own screen.
+  cog.dispatchEvent({ type: 'click' });
+  assert.equal(home.hidden, true); assert.equal(cog.hidden, true);
+  const look = p.frame().contentWindow;
+  assert.ok(look.got.some(m => m.event === 'home'), 'the Look got { event: home }');
+});
+
+test('a desktop draws no Home and keeps the cog where Classic has it', async () => {
+  const p = shellPage({ stored: { id: 'pasture', at: 1, options: {} }, pathname: '/wizard-os-home/desktop.html' });
+  await p.settle();
+  assert.equal(p.document.querySelector('.wos-look-home').hidden, true);
+  const cog = p.document.querySelector('.wos-look-cog');
+  assert.equal(cog.classList.contains('wos-look-dock'), false);
+  assert.ok(cog.style.top, 'the cog is placed where the desktop keeps it');
+});
+
 test("the shell's close report (WosSkinHost.closed) reaches looksShell.onClosed after the repaint, until released", () => {
   const timers = [];
   // The real host part, run in node:vm; every name the test does not hand over is a recorder.

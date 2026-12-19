@@ -20,9 +20,10 @@ Settings) are a soft rounded card: rounded type, 22 px corners, a 2 px pasture-g
   top right with a soft glow, two white clouds drifting left to right slowly (60 s and 80 s).
 - Bottom: two rounded green hills (a lighter far one, a darker near one). The flock stands on the hills, from 48 % of
   the height down to 80 px above the bottom (the desktop's Settings row sits bottom left).
-- Top left, 16 px in, 64 px clear on the right (the shell's Settings cog sits top right on a phone): "Pasture" and one count line
+- Top left, 16 px in, 64 px clear on the right (the desktop's Settings cog can sit top right): "Pasture" and one count line
   ("12 sheep · 3 working · 1 need you").
-- Bottom centre: a cream pill button "+ New chat" that calls `compose.open()`.
+- Bottom centre: a cream pill button "+ New chat" that calls `compose.open()`: Pasture's whole bottom menu (it draws no
+  apps), clear of the bottom corners where Wizard puts its own Home and Settings on a phone.
 - No chats: "No chats yet. Start one and a lamb appears."
 
 ## Sheep

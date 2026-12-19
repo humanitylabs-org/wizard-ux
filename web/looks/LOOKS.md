@@ -57,25 +57,57 @@ files and nothing from the network. It talks to Wizard only through the messages
 page, Wizard drops it.
 
 ## Rules every Look meets
-A Look that breaks one of these is not listed in Settings › Look or the gallery; Wizard enforces them, not the Look.
-1. **The Settings cog never moves.** Wizard draws its own Settings cog over every Look, in exactly the place Classic
-   has it (phone: top right of Home; desktop: where the owner's desktop keeps it, e.g. the bottom of the app panel or
-   the top bar): one compact round button with the cog icon, centred where Classic's cog icon is, the same in every
-   Look. A Look cannot hide, cover or restyle it. Keep that place free: on a phone the top
-   right 64 x 64 px; on a desktop the top-right corner and the bottom-left 200 x 64 px. Tapping it opens Settings;
-   Settings › Look always lists Classic first. A long press on it, or `?look=classic` in the address, shows Classic
-   for this load.
-2. **Every screen size.** A Look draws and works on a phone (390 px wide), a narrow desktop window (900 px) and a wide
+You can change anything about how Wizard looks: the world, the characters, the colours, the type, where things sit.
+These few rules exist only so that no owner ever gets lost, can always get back to Settings and Classic, and never
+sees two of the same control. A Look that breaks one of them is not listed in Settings › Look or the gallery; Wizard
+enforces what it can itself (the Home and Settings buttons, the chat list and app switcher, the split screen), and
+the checks in wizard-ux's tests refuse a built-in Look that breaks the rest.
+1. **Home and Settings never move.** Wizard draws its own Home and Settings buttons over every Look, outside the
+   Look's frame: one compact round button each, the same in every Look. A Look cannot hide, cover or restyle them.
+   On a phone they sit at the bottom: Home bottom left (where Classic's Home tab is) and the Settings cog bottom
+   right; keep those two corners free (64 x 64 px each, above the bottom safe area). Home brings the Look back to its
+   main view (Wizard scrolls it to the top; `WizardLook.home(fn)` lets the Look also close a menu or pick its first
+   tab). On a desktop the cog sits where the owner's desktop keeps it (e.g. the bottom of the app panel or the top
+   bar); keep the top-right corner and the bottom-left 200 x 64 px free. Tapping the cog opens Settings; Settings ›
+   Look always lists Classic first. A long press on it, or `?look=classic` in the address, shows Classic for this
+   load.
+   *Why:* whatever a Look draws, an owner always finds his way home and to Settings in the same place.
+2. **The phone menu is at the bottom.** On a phone, a Look's own menu is a fixed bar at the bottom of the screen, near
+   the thumb, like Classic's: its switchers (chats, apps, views) and its main action (a new chat) live there, styled
+   the Look's own way, with the two corners left to Home and Settings. Nothing important sits at the top: a title or a
+   count may, but no menu, switcher or button the owner needs, and nothing in a top bar that scrolls or runs under the
+   top of the screen.
+   *Why:* the bottom is where a thumb reaches, the top of a phone is cut by the notch and the status bar, and Home and
+   Settings are then always found in the same place.
+3. **Every screen size.** A Look draws and works on a phone (390 px wide), a narrow desktop window (900 px) and a wide
    one (1440 px) and everything in between, and the phone and desktop versions are clearly the same Look (same world,
    characters and colours). `shells` must list both `desktop` and `phone`; a Look that lists only one is refused.
-3. **The whole experience.** Picking a Look closes Settings and shows the Look. A chat, app or draft the Look opens is
+   *Why:* an owner wears one Look on all his devices.
+4. **The whole experience.** Picking a Look closes Settings and shows the Look. A chat, app or draft the Look opens is
    the one on screen, in the Look's `theme` colours and `windows` style and place, and closing it (×, Back, Esc, swipe) brings the Look back, never
    bare Classic. The Look stays on after a reload, after Settings and on the owner's other devices until he picks
    Classic in Settings › Look.
-4. **One chat list, one app switcher.** A Look that lists and opens chats (`chats.list` and `chats.open`) brings its
+   *Why:* a Look that falls back to Classic halfway feels broken.
+5. **One chat list, one app switcher.** A Look that lists and opens chats (`chats.list` and `chats.open`) brings its
    own chat list, and one that lists and opens apps (`apps.list` and `apps.open`) its own app switcher: a chat or
    app it opens is shown alone, without Wizard's own chat list or app switcher beside it. A Look without them keeps
    Wizard's.
+   *Why:* two lists of the same chats, or two rows of the same apps, on one screen confuse everyone.
+6. **No split screen from Classic.** A chat or app opened from a Look fills its own window (placed as the Look's
+   `windows` says); it never opens beside another one because of Classic's split-screen setting. A Look shows a split
+   view only if it draws one itself.
+   *Why:* Classic's split setting once opened Messenger beside a chat by accident, inside a Look that never asked for it.
+7. **Readable in every Look.** Everything an owner reads or taps meets WCAG AA contrast in the Look's own colours: at
+   least 4.5:1 for body text and at least 3:1 for large text (24 px, or 19 px bold), icons, app logos and the edges of
+   controls. Check text on pictures and on each option (night, dark, alert) too, and put a plate or shadow behind a
+   logo that would vanish on the Look's background. The `theme` colours obey the same: `ink` on `bg` 4.5:1 and
+   `accent` on `bg` 3:1.
+   *Why:* dark-on-dark text and logos were unreadable in early Looks.
+8. **Small and self-contained.** A Look is a few small files in its own folder: link everything with relative paths
+   (`look.css`, `img/sheep.png`), never an outside URL, web font service, analytics or tracker (the sandbox blocks the
+   network anyway). Draw with CSS, SVG and small canvases rather than big pictures; a built-in Look stays under 250 KB
+   in all, `preview.png` included.
+   *Why:* it installs fast, anyone can read the whole of it to review it safely, and it is easy to copy into a new one.
 
 ## Failures
 - No `ready` within 5 seconds, 3 errors in a minute, or leaving the page: Wizard shows Classic for this load with a
@@ -86,8 +118,9 @@ A Look that breaks one of these is not listed in Settings › Look or the galler
 ## Messages
 Send `{ api: "wizard.look/1", id, op, args }` to `window.parent`; Wizard answers `{ api, id, ok: true, result }` or
 `{ api, id, ok: false, error }` (`permission`, `unknown-op`, `not-ready`, `not-found`, `bad-args`, `failed`).
-It also pushes `{ api, event, data }` (`chats`, `options`). With look-api.js: `WizardLook.chats.list()`,
-`WizardLook.chats.open(id, element?)`, `WizardLook.ready()` and so on; each returns a Promise.
+It also pushes `{ api, event, data }` (`chats`, `options`, and `home` when the owner taps Home on a phone). With
+look-api.js: `WizardLook.chats.list()`, `WizardLook.chats.open(id, element?)`, `WizardLook.ready()` and so on;
+each returns a Promise. `WizardLook.home(fn)` runs fn on Home, after look-api.js has scrolled the Look to the top.
 
 | op | permission | args | returns | what it does |
 |---|---|---|---|---|

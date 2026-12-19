@@ -19,16 +19,20 @@ Settings) are a parchment card: serif type, 10 px corners, a 3 px double gold ed
 
 ## Scene
 - Serif type (Georgia). The floor is vertical wooden planks (46 px brown, 2 px darker seam) under a soft dark vignette.
-- Sticky rafters at the top (dark brown, a 6 px beam underneath), 64 px clear on the right for the shell's Settings cog:
-  "Guild Hall" in gold with a dark drop shadow, one count line ("6 adventurers · 2 on a quest · 1 at the board"), then
-  a row of market stalls, one per app from `apps.list`: a red-and-cream striped awning over a wooden box with the
-  app's icon (28 px), its name in 10 px and a gold badge when `badge` is set. Tap a stall: `apps.open(id, tapped element)`.
+- Rafters at the top (dark brown, a 6 px beam underneath), 64 px clear on the right for the desktop's Settings cog:
+  "Guild Hall" in gold with a dark drop shadow and one count line ("6 adventurers · 2 on a quest · 1 at the board").
+  It scrolls away with the page: nothing the owner needs sits at the top (LOOKS.md, the phone menu at the bottom).
 - The hall holds three framed zones (dark wood panels with a light inner edge): "Quest board" (hint "Waiting for
   you"), "Out on quests" ("Working", a faint blue inner glow) and "By the fire" ("Done", a small stone fireplace top
   right with three flickering flames). Phone (below 760 px): the zones stack and the hall scrolls vertically. 760 px and
   wider: the three zones side by side. Empty zone lines: "No quests waiting on you.", "Nobody is out right now.",
   "The fire is free."
-- A gold "Post a quest" button bottom centre: `compose.open()`.
+- The bottom menu, fixed at the bottom at every size (dark brown wall, a 6 px beam on top): first a row of market
+  stalls, one per app from `apps.list` (a red-and-cream striped awning over a wooden box with the app's icon (28 px),
+  its name in 10 px and a gold badge when `badge` is set; centred, scrolling sideways when it overflows; tap a stall:
+  `apps.open(id, tapped element)`), then a gold "Post a quest" button centred under it (`compose.open()`), 64 px clear
+  of each bottom corner for Wizard's own Home (left) and Settings (right) on a phone. The hall leaves 190 px at its
+  foot so nothing hides under the menu.
 - No chats at all: "The hall is quiet. Post a quest and an adventurer signs up."
 - `prefers-reduced-motion`: no animation.
 
