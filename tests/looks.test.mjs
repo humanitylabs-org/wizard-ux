@@ -18,8 +18,11 @@ const json = v => JSON.parse(JSON.stringify(v));
 // The pre-installed Looks, in web/looks/index.json order after Classic (issue 3096 added Guild Hall, Simple and Starship;
 // humanitylabs-org/morning-report#48 set the curated list and added Board, Glass, Video Call, Retro 98 and Paper). Guild
 // Hall ships as a gallery Look: not pre-installed, one tap away under More Looks.
-const BUILT_IN = ['simple', 'pasture', 'office', 'starship', 'board', 'glass', 'video-call', 'retro-98', 'paper'];
-const GALLERY = ['guild-hall'];
+// humanitylabs-org/wizard-os#1743 grew the bundle to 20: after the curated ten, Guild Hall is pre-installed again, then
+// Mission Control, Catppuccin, Nord, Islands, Code Editor, RPG Party, Terminal, Team Chat and Omarchy.
+const BUILT_IN = ['simple', 'pasture', 'office', 'starship', 'board', 'glass', 'video-call', 'retro-98', 'paper', 'guild-hall',
+  'mission-control', 'catppuccin', 'nord', 'islands', 'code-editor', 'rpg-party', 'terminal', 'team-chat', 'omarchy'];
+const GALLERY = [];
 const SHIPPED = [...BUILT_IN, ...GALLERY];
 
 // One shell page: `on` = the switch, `stored` = this device's choice, `own` = the Agent Service's owner Looks.
@@ -232,7 +235,7 @@ test('look.json files of the built-in Looks are valid, listed, and ship a previe
   }
   // Issue 3096: Guild Hall, Simple and Starship are built in, and ask only for what they use (tests/qa-looks.cjs runs each one).
   assert.deepEqual(idx, BUILT_IN);
-  assert.deepEqual(index.gallery, GALLERY, 'Guild Hall stays, as a gallery Look');
+  assert.deepEqual(index.gallery, GALLERY, 'every shipped Look is pre-installed (wizard-os#1743: Guild Hall too)');
   for (const id of SHIPPED.filter(x => !['pasture', 'office'].includes(x))) {
     const data = JSON.parse(read(`web/looks/${id}/look.json`));
     assert.deepEqual([...ctx.manifest(data, { id, base: '' }).permissions], ['chats.list', 'chats.watch', 'chats.open', 'apps.list', 'apps.open', 'compose.open'], `${id} permissions`);

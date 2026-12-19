@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; connect-src 'none'; frame-src 'none'">
+<title>Omarchy</title>
+<link rel="stylesheet" href="look.css">
+</head>
+<body data-gaps="thin">
+<header class="bar">
+  <span class="brand">wizard</span>
+  <nav class="ws" id="ws" aria-label="Workspaces"></nav>
+  <time id="clock"></time>
+</header>
+<nav class="apps" id="apps" aria-label="Your apps"></nav>
+<main id="desk">
+  <button id="new" class="tile new" type="button" data-compose><span class="k">+</span><span class="t">new</span><span class="s">start a chat</span></button>
+</main>
+<p id="empty" hidden>No panes open. Tap + new to start one.</p>
+<script src="../look-api.js"></script>
+<script src="look.js"></script>
+</body>
+</html>

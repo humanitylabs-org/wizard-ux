@@ -1,0 +1,65 @@
+{
+ "look": 1,
+ "id": "code-editor",
+ "name": "Code Editor",
+ "author": "Wizard",
+ "description": "A dark code editor: your chats are files in the Explorer, sorted into needs-you, working and done folders, and the welcome file sums them up. Your apps sit in the activity bar, and New file starts a chat.",
+ "api": "wizard.look/1",
+ "entry": "index.html",
+ "preview": "preview.png",
+ "shells": [
+  "desktop",
+  "phone"
+ ],
+ "theme": {
+  "bg": "#1c1f26",
+  "ink": "#d6dae2",
+  "accent": "#4cc2e6"
+ },
+ "windows": {
+  "fontFallback": "mono",
+  "radius": 4,
+  "border": {
+   "width": 1,
+   "color": "#353b47",
+   "style": "solid"
+  },
+  "shadow": "deep",
+  "titlebar": "tab",
+  "bubbles": {
+   "shape": "square",
+   "owner": {
+    "bg": "#1f6f8b",
+    "ink": "#ffffff"
+   },
+   "agent": {
+    "bg": "#262a33",
+    "ink": "#d6dae2"
+   }
+  },
+  "place": {
+   "desktop": "side-right",
+   "phone": "full"
+  }
+ },
+ "permissions": [
+  "chats.list",
+  "chats.watch",
+  "chats.open",
+  "apps.list",
+  "apps.open",
+  "compose.open"
+ ],
+ "options": [
+  {
+   "id": "theme",
+   "label": "Colours",
+   "type": "choice",
+   "values": [
+    "midnight",
+    "forest"
+   ],
+   "default": "midnight"
+  }
+ ]
+}

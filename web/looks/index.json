@@ -1,4 +1,4 @@
 {
- "looks": ["simple", "pasture", "office", "starship", "board", "glass", "video-call", "retro-98", "paper"],
- "gallery": ["guild-hall"]
+ "looks": ["simple", "pasture", "office", "starship", "board", "glass", "video-call", "retro-98", "paper", "guild-hall", "mission-control", "catppuccin", "nord", "islands", "code-editor", "rpg-party", "terminal", "team-chat", "omarchy"],
+ "gallery": []
 }

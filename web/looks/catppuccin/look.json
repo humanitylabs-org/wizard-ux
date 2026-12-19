@@ -1,0 +1,65 @@
+{
+ "look": 1,
+ "id": "catppuccin",
+ "name": "Catppuccin",
+ "author": "Wizard",
+ "description": "Soft pastels, dark or light: your chats as cosy rounded cards in three groups (Needs you, Working, Done), each with its own pastel dot. Your apps are pastel pills and Write starts a new message.",
+ "api": "wizard.look/1",
+ "entry": "index.html",
+ "preview": "preview.png",
+ "shells": [
+  "desktop",
+  "phone"
+ ],
+ "theme": {
+  "bg": "#1d1e2c",
+  "ink": "#e6e3f5",
+  "accent": "#cba8f4"
+ },
+ "windows": {
+  "fontFallback": "rounded",
+  "radius": 22,
+  "border": {
+   "width": 1,
+   "color": "#3a3d55",
+   "style": "solid"
+  },
+  "shadow": "soft",
+  "titlebar": "plain",
+  "bubbles": {
+   "shape": "round",
+   "owner": {
+    "bg": "#cba8f4",
+    "ink": "#1d1e2c"
+   },
+   "agent": {
+    "bg": "#272939",
+    "ink": "#e6e3f5"
+   }
+  },
+  "place": {
+   "desktop": "center-card",
+   "phone": "sheet"
+  }
+ },
+ "permissions": [
+  "chats.list",
+  "chats.watch",
+  "chats.open",
+  "apps.list",
+  "apps.open",
+  "compose.open"
+ ],
+ "options": [
+  {
+   "id": "flavor",
+   "label": "Flavor",
+   "type": "choice",
+   "values": [
+    "dark",
+    "light"
+   ],
+   "default": "dark"
+  }
+ ]
+}

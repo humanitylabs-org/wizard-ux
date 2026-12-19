@@ -1,0 +1,65 @@
+{
+ "look": 1,
+ "id": "rpg-party",
+ "name": "RPG Party",
+ "author": "Wizard",
+ "description": "Your chats are a pixel adventuring party on a dusk overworld: heroes march off on a quest while they work, wave a bobbing \"!\" when they need you and rest at camp when they're done. Your apps are the inventory slots.",
+ "api": "wizard.look/1",
+ "entry": "index.html",
+ "preview": "preview.png",
+ "shells": [
+  "desktop",
+  "phone"
+ ],
+ "theme": {
+  "bg": "#241338",
+  "ink": "#fbeedd",
+  "accent": "#ff9a3d"
+ },
+ "windows": {
+  "fontFallback": "mono",
+  "radius": 2,
+  "border": {
+   "width": 3,
+   "color": "#ff9a3d",
+   "style": "solid"
+  },
+  "shadow": "pixel",
+  "titlebar": "banner",
+  "bubbles": {
+   "shape": "square",
+   "owner": {
+    "bg": "#ff9a3d",
+    "ink": "#241338"
+   },
+   "agent": {
+    "bg": "#3a2358",
+    "ink": "#fbeedd"
+   }
+  },
+  "place": {
+   "desktop": "center-card",
+   "phone": "sheet"
+  }
+ },
+ "permissions": [
+  "chats.list",
+  "chats.watch",
+  "chats.open",
+  "apps.list",
+  "apps.open",
+  "compose.open"
+ ],
+ "options": [
+  {
+   "id": "hour",
+   "label": "Hour",
+   "type": "choice",
+   "values": [
+    "dusk",
+    "night"
+   ],
+   "default": "dusk"
+  }
+ ]
+}

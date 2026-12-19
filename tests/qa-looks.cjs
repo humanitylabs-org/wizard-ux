@@ -21,6 +21,7 @@
 //       A chat opened from a Look that draws the chats is alone (no Classic chat list, the chat in its room); from one
 //       that also draws the apps, no Classic app switcher either; Pasture keeps Classic's (try-wizard issue 450).
 // QA_WEB=<dir>/web serves another build, QA_OUT=<dir> keeps screenshots, QA_CASES=phone,desktop,narrow picks windows,
+// QA_LOOKS=<id,id> picks the built-in Looks the per-Look checks run on,
 // QA_ORIGIN=http://127.0.0.1:<port> takes the shell's own files (and their headers) from a running wizard-ux image.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -67,8 +68,20 @@ const BUILTIN = {
   'retro-98': { item: '.row', app: '.app', groups: { needs: '#w-needs', working: '#w-working', done: '#w-done' }, write: '#new' },
   paper: { item: '.story', app: '.app', groups: { needs: '#s-needs', working: '#s-working', done: '#s-done' }, write: '#new' },
   'guild-hall': { item: '.hero', app: '.stall', groups: { needs: '#z-needs', working: '#z-working', done: '#z-done' } },
+  // humanitylabs-org/wizard-os#1743: Guild Hall pre-installed again, and nine more after it.
+  'mission-control': { item: '.feed', app: '.console', groups: { needs: '[data-group="alert"]', working: '[data-group="live"]', done: '[data-group="nominal"]' }, write: '#transmit' },
+  catppuccin: { item: '.card', app: '.pill', groups: { needs: '[data-group="needs"]', working: '[data-group="working"]', done: '[data-group="done"]' }, write: '#write' },
+  nord: { item: '.chat', app: '.app', groups: { needs: '[data-group="needs"]', working: '[data-group="working"]', done: '[data-group="done"]' }, write: '#write' },
+  islands: { item: '.chat', app: '.app', groups: { needs: '[data-group="needs"]', working: '[data-group="working"]', done: '[data-group="done"]' }, write: '#new' },
+  'code-editor': { item: '.f', app: '.ap', groups: { needs: '[data-group="needs"]', working: '[data-group="working"]', done: '[data-group="done"]' }, write: '#new' },
+  'rpg-party': { item: '.hero', app: '.slot', groups: { needs: '#b-need', working: '#b-quest', done: '#b-camp' }, write: '#recruit' },
+  terminal: { item: '.ln', groups: { needs: '#l-wait', working: '#l-run', done: '#l-done' }, write: '#new' },
+  'team-chat': { item: '.msg', app: '.app', groups: { needs: '#g-needs', working: '#g-working', done: '#g-done' }, write: '#compose' },
+  omarchy: { item: '.tile', app: '.app', groups: { needs: '#ws-needs', working: '#ws-working', done: '#ws-done' }, write: '#new' },
 };
-const GALLERY = ['guild-hall'];
+const GALLERY = [];
+// QA_LOOKS=terminal,omarchy runs the per-Look checks for those built-ins only (the Settings grid still lists them all).
+const pick = id => !process.env.QA_LOOKS || process.env.QA_LOOKS.split(',').includes(id);
 for (const id of Object.keys(BUILTIN)) BUILTIN[id].bg = theme(id);
 // Issue 3127: what each built-in's look.json `windows` asks of a chat it opens (placement per shell, the owner's bubble,
 // the title bar, the type), checked in the computed style. ownApps: it draws the apps too, so Classic's app switcher
@@ -83,6 +96,15 @@ const WINDOWED = {
   'video-call': { desktop: 'side-right', phone: 'sheet', own: 'rgb(60, 207, 122)', bar: 'plain', font: /system-ui/, compose: '#new', ownApps: true },
   'retro-98': { desktop: 'center-card', phone: 'full', own: 'rgb(0, 0, 128)', bar: 'banner', accent: 'rgb(0, 0, 128)', font: /system-ui/, compose: '#new', ownApps: true },
   paper: { desktop: 'center-card', phone: 'sheet', own: 'rgb(26, 26, 26)', bar: 'plain', font: /Georgia/, compose: '#new', ownApps: true },
+  'mission-control': { desktop: 'side-right', phone: 'sheet', own: 'rgb(61, 255, 134)', bar: 'tab', font: /monospace/, compose: '#transmit', ownApps: true },
+  catppuccin: { desktop: 'center-card', phone: 'sheet', own: 'rgb(203, 168, 244)', bar: 'plain', font: /Nunito|ui-rounded/, compose: '#write', ownApps: true },
+  nord: { desktop: 'side-right', phone: 'sheet', own: 'rgb(140, 195, 219)', bar: 'plain', font: /system-ui/, compose: '#write', ownApps: true },
+  islands: { desktop: 'center-card', phone: 'sheet', own: 'rgb(47, 98, 214)', bar: 'plain', font: /system-ui/, compose: '#new', ownApps: true },
+  'code-editor': { desktop: 'side-right', phone: 'full', own: 'rgb(31, 111, 139)', bar: 'tab', font: /monospace/, compose: '#new', ownApps: true },
+  'rpg-party': { desktop: 'center-card', phone: 'sheet', own: 'rgb(255, 154, 61)', bar: 'banner', accent: 'rgb(255, 154, 61)', font: /monospace/, compose: '#recruit', ownApps: true },
+  terminal: { desktop: 'side-right', phone: 'full', own: 'rgb(18, 61, 32)', bar: 'plain', font: /monospace/, compose: '#new', ownApps: true },
+  'team-chat': { desktop: 'side-right', phone: 'full', own: 'rgb(90, 72, 214)', bar: 'plain', font: /system-ui/, compose: '#compose', ownApps: true },
+  omarchy: { desktop: 'side-right', phone: 'full', own: 'rgb(122, 215, 168)', bar: 'plain', font: /monospace/, compose: '#new', ownApps: true },
 };
 const VARIANTS = { phone: { w: 390, h: 844, phone: true }, desktop: { w: 1440, h: 900 }, apps: { w: 1440, h: 900, view: 'ai-apps' }, narrow: { w: 900, h: 800 }, appsnarrow: { w: 900, h: 800, view: 'ai-apps', noCog: true } }; // AI apps below 1100 px: the phone's bar, no cog in Classic (the Look draws its own top right)
 const cases = (process.env.QA_CASES || 'phone,desktop,apps,narrow,appsnarrow').split(',');
@@ -370,7 +392,7 @@ async function closeFront(page) {
         r.closeWaysErrors = s.log.errors; await s.context.close();
       }
       // ---- every built-in Look draws at this size, keeps the cog, and opens what it is asked to ----
-      for (const id of Object.keys(BUILTIN)) {
+      for (const id of Object.keys(BUILTIN).filter(pick)) {
         const B = BUILTIN[id], s = await shell(browser, name, { on: true, look: id });
         await s.page.waitForSelector('.wos-look iframe.wos-look-frame', { timeout: 15000 });
         const fr = s.page.frameLocator('.wos-look-frame');
@@ -469,7 +491,7 @@ async function closeFront(page) {
       }
       // ---- issue 3127: a chat opened from a Look wears its look.json `windows` style and sits where it says, the Look
       // visible and alive around it; closing it gives the whole window back to the Look ----
-      for (const [id, want] of Object.entries(WINDOWED)) {
+      for (const [id, want] of Object.entries(WINDOWED).filter(([id]) => pick(id))) {
         const s = await shell(browser, name, { on: true, look: id });
         const fr = s.page.frameLocator('.wos-look-frame'), B = BUILTIN[id];
         await fr.locator(B.item).first().waitFor({ timeout: 8000 }); await nap(900);

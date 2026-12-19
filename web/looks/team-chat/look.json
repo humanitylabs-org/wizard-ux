@@ -1,0 +1,65 @@
+{
+ "look": 1,
+ "id": "team-chat",
+ "name": "Team Chat",
+ "author": "Wizard",
+ "description": "A team chat where every chat is a teammate posting a status update in #needs-you, #working or #done. Your apps sit in the sidebar, and the message box at the bottom starts a new chat.",
+ "api": "wizard.look/1",
+ "entry": "index.html",
+ "preview": "preview.png",
+ "shells": [
+  "desktop",
+  "phone"
+ ],
+ "theme": {
+  "bg": "#fbfaf7",
+  "ink": "#1f1d2b",
+  "accent": "#5a48d6"
+ },
+ "windows": {
+  "fontFallback": "sans",
+  "radius": 10,
+  "border": {
+   "width": 1,
+   "color": "#dcd8e6",
+   "style": "solid"
+  },
+  "shadow": "soft",
+  "titlebar": "plain",
+  "bubbles": {
+   "shape": "round",
+   "owner": {
+    "bg": "#5a48d6",
+    "ink": "#ffffff"
+   },
+   "agent": {
+    "bg": "#efedf6",
+    "ink": "#1f1d2b"
+   }
+  },
+  "place": {
+   "desktop": "side-right",
+   "phone": "full"
+  }
+ },
+ "permissions": [
+  "chats.list",
+  "chats.watch",
+  "chats.open",
+  "apps.list",
+  "apps.open",
+  "compose.open"
+ ],
+ "options": [
+  {
+   "id": "sidebar",
+   "label": "Sidebar",
+   "type": "choice",
+   "values": [
+    "dusk",
+    "daylight"
+   ],
+   "default": "dusk"
+  }
+ ]
+}
