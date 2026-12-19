@@ -205,13 +205,13 @@
       }
     },
     "selection": {
-      "help": "Text selection menu: what it offers on selected words in a chat (Copy, Share, Save, Quote, Look up, Search, Select all), your reply shortcuts, and where Save goes.",
+      "help": "Text selection menu: what it offers on selected words in a chat (Copy, Share, Save, Quote, Ask AI, Search, Select all), your reply shortcuts, and where Save goes.",
       "controls": {
         "Text selection menu": null,
         "Copy": null,
         "Share": null,
         "Quote": "quote the words in your reply",
-        "Look up": null,
+        "Ask AI": null,
         "Search": null,
         "Select all": null,
         "Save": "the words and a link back, to the app you pick",
@@ -410,7 +410,7 @@
     },
     "wizard/lookup-own-context": {
       "help": "Notes, chats.",
-      "where": "Settings › Try new features › Look up in notes"
+      "where": "Settings › Try new features › Ask AI checks notes"
     },
     "wizard/keep-chats-offline": {
       "help": "Saves chats for offline.",

@@ -28,10 +28,10 @@
   const lookupUse = new Map();
   async function lookupExplain(appId, args) {
     const q = args && typeof args === 'object' ? args : {};
-    for (const k of ['text', 'before', 'after']) if (q[k] != null && (typeof q[k] !== 'string' || q[k].length > 4000)) throw fault('Invalid Look up text');
-    if (!window.WosLookup?.explain) return { unavailable: true, reason: 'Look up is not available in this Wizard yet.' };
+    for (const k of ['text', 'before', 'after']) if (q[k] != null && (typeof q[k] !== 'string' || q[k].length > 4000)) throw fault('Invalid Ask AI text');
+    if (!window.WosLookup?.explain) return { unavailable: true, reason: 'Ask AI is not available in this Wizard yet.' };
     const running = lookupUse.get(appId) || 0;
-    if (running >= 2) return { unavailable: true, reason: 'Look up is busy with other questions. Tap Look up again in a moment.' };
+    if (running >= 2) return { unavailable: true, reason: 'Ask AI is busy with other questions. Tap Ask AI again in a moment.' };
     lookupUse.set(appId, running + 1);
     try { return await window.WosLookup.explain({ text: q.text, before: q.before, after: q.after }); }
     finally { const n = (lookupUse.get(appId) || 1) - 1; if (n) lookupUse.set(appId, n); else lookupUse.delete(appId); }

@@ -47,7 +47,7 @@ test('the system Look up answers an app with the fast model the server picked, f
 });
 
 test('no usable subscription: the server\'s plain reason comes back, never a generic "unavailable"; bad input rejects', async () => {
-  const { L } = popWith(() => ({ status: 503, json: { error: 'lookup_no_provider', detail: 'Look up needs a connected Claude, ChatGPT or Tinfoil subscription. Connect one in its app, then tap Retry.' } }));
+  const { L } = popWith(() => ({ status: 503, json: { error: 'lookup_no_provider', detail: 'Ask AI needs a connected Claude, ChatGPT or Tinfoil subscription. Connect one in its app, then tap Retry.' } }));
   const r = await L.explain({ text: 'logos' });
   assert.equal(r.unavailable, true); assert.match(r.reason, /needs a connected Claude, ChatGPT or Tinfoil subscription/);
   await assert.rejects(L.explain({ text: ' “ ” ' }), /short phrase/);
@@ -72,7 +72,7 @@ test('a verified app frame reaches the system Look up, two at a time; stale or d
   assert.deepEqual(Object.keys(asked[0]), ['text', 'before', 'after']);
   waits.forEach(w => w({ text: 'The divine word or reason.', model: 'claude-haiku-4-5' }));
   assert.equal((await a).text, 'The divine word or reason.'); await b;
-  await assert.rejects(f.service.lookup.explain({ text: 5 }), /Invalid Look up text/);
+  await assert.rejects(f.service.lookup.explain({ text: 5 }), /Invalid Ask AI text/);
   const g = frameFixture({ explain: async () => ({ text: 'x', model: 'm' }) }); g.child.document = {};
   await assert.rejects(g.service.lookup.explain({ text: 'logos' }));
   const h = frameFixture({ explain: async () => ({ text: 'x', model: 'm' }) }); h.detach();

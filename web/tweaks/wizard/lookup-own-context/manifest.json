@@ -1,6 +1,6 @@
 {
   "id": "wizard/lookup-own-context",
-  "name": "Look up in notes",
+  "name": "Ask AI checks notes",
   "version": "1.0.0",
   "author": "wizard",
   "reason": "personal-data",
@@ -17,5 +17,5 @@
     "sends": "up to 3 short passages from the thread's agent's notes and up to 3 from your chats with that agent in the last 30 days that mention the looked-up word, plus the word itself as a web search",
     "to": "your own main AI subscription (Claude or ChatGPT; a Tinfoil main agent keeps it on its private model and never searches) and the Search app's web search engines"
   },
-  "description": "Look up first checks what the agent already knows: its notes and your recent chats with it, alongside the web, like Kindle X-Ray finds a character's earlier mentions. The answer names the note or earlier chat it leaned on, and a tap opens it."
+  "description": "Ask AI first checks what the agent already knows: its notes and your recent chats with it, alongside the web, like Kindle X-Ray finds a character's earlier mentions. The answer names the note or earlier chat it leaned on, and a tap opens it."
 }

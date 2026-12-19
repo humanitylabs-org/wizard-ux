@@ -201,12 +201,12 @@
     signal?.addEventListener?.('abort', stop, { once: true });
     try {
       const done = await stream({ text: n.text, before: n.before, after: n.after }, () => {}, c.signal);
-      if (!valid(done)) return { unavailable: true, reason: 'AI explanation unavailable. Tap Look up again to retry.' };
+      if (!valid(done)) return { unavailable: true, reason: 'AI explanation unavailable. Tap Ask AI again to retry.' };
       return { text: done.text.trim(), model: done.model };
     } catch (err) {
       if (err.status === 400) throw Object.assign(new Error('Select a word or short phrase to explain.'), { status: 400 });
       const said = typeof err.detail === 'string' ? err.detail.replace(/\s+/g, ' ').trim().slice(0, 240) : '';
-      return { unavailable: true, reason: said || 'AI explanation unavailable. Tap Look up again to retry.' };
+      return { unavailable: true, reason: said || 'AI explanation unavailable. Tap Ask AI again to retry.' };
     } finally { clearTimeout(timer); signal?.removeEventListener?.('abort', stop); }
   }
 

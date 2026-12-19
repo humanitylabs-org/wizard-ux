@@ -861,10 +861,10 @@ test('look up: served over the channel, the words go out and only the answer com
   sh.B.attach(f.el);
   await tick(); await tick();
   const asked = [];
-  sh.B.serve((el, method, args) => { asked.push([method, clone(args)]); return Promise.resolve(args.text === 'none' ? { unavailable: true, reason: 'Look up needs a connected Claude, ChatGPT or Tinfoil subscription.', key: 'never' } : { text: 'The divine word or reason.', model: 'claude-haiku-4-5', provider: 'claude' }); });
+  sh.B.serve((el, method, args) => { asked.push([method, clone(args)]); return Promise.resolve(args.text === 'none' ? { unavailable: true, reason: 'Ask AI needs a connected Claude, ChatGPT or Tinfoil subscription.', key: 'never' } : { text: 'The divine word or reason.', model: 'claude-haiku-4-5', provider: 'claude' }); });
   assert.deepEqual(clone(await f.a.WizBoundaryClient.request('lookup.explain', { text: 'logos', before: 'In the beginning was the', after: '.' }, 2000)), { text: 'The divine word or reason.', model: 'claude-haiku-4-5' });
   assert.deepEqual(asked, [['lookup.explain', { text: 'logos', before: 'In the beginning was the', after: '.' }]]);
-  assert.deepEqual(clone(await f.a.WizBoundaryClient.request('lookup.explain', { text: 'none' }, 2000)), { unavailable: true, reason: 'Look up needs a connected Claude, ChatGPT or Tinfoil subscription.' }, 'the plain reason crosses, nothing else');
+  assert.deepEqual(clone(await f.a.WizBoundaryClient.request('lookup.explain', { text: 'none' }, 2000)), { unavailable: true, reason: 'Ask AI needs a connected Claude, ChatGPT or Tinfoil subscription.' }, 'the plain reason crosses, nothing else');
 });
 
 // Slice 22: Wizard ID crosses as protocol data only: the owner's public info, a well-formed signed event, a NIP-44
