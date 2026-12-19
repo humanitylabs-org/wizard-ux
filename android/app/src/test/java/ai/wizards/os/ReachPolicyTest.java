@@ -182,8 +182,16 @@ public class ReachPolicyTest {
         assertEquals(ReachPolicy.NoPaint.RECOVER, ReachPolicy.noPaint(200, false, false, 1, 0, true));
         // A load that failed (a 502 while an app restarts) with the box answering: keep trying, quietly.
         assertEquals(ReachPolicy.NoPaint.WAIT, ReachPolicy.noPaint(204, false, true, 3, 0, true));
-        // A pinned app window waits for a slow page (issue 1830) and never opens safe mode.
-        assertEquals(ReachPolicy.NoPaint.WAIT, ReachPolicy.noPaint(200, false, false, 5, 0, false));
+        // A pinned app window never opens safe mode; a page that runs script but hasn't painted is loaded again at the
+        // first mark and rebuilt at the next (issue 3161; it used to wait at every mark).
+        assertEquals(ReachPolicy.NoPaint.RELOAD, ReachPolicy.noPaint(200, false, false, 0, 0, false, true));
+        assertEquals(ReachPolicy.NoPaint.RECOVER, ReachPolicy.noPaint(200, false, false, 1, 0, false, true));
+        assertEquals(ReachPolicy.NoPaint.RECOVER, ReachPolicy.noPaint(200, false, false, 5, 0, false, true));
+        // Its page not sent yet (a slow cold load, issue 1830): two more marks first, then the same reload and rebuild.
+        assertEquals(ReachPolicy.NoPaint.WAIT, ReachPolicy.noPaint(200, false, false, 0, 0, false, false));
+        assertEquals(ReachPolicy.NoPaint.WAIT, ReachPolicy.noPaint(200, false, false, 1, 0, false, false));
+        assertEquals(ReachPolicy.NoPaint.RELOAD, ReachPolicy.noPaint(200, false, false, 2, 0, false, false));
+        assertEquals(ReachPolicy.NoPaint.RECOVER, ReachPolicy.noPaint(200, false, false, 3, 0, false, false));
         assertEquals(ReachPolicy.NoPaint.RECOVER, ReachPolicy.noPaint(200, true, false, 0, 1, false));
         // After MAX_RECOVERIES in a row it stops ending page processes and only waits.
         assertEquals(ReachPolicy.NoPaint.WAIT, ReachPolicy.noPaint(200, true, false, 0, ReachPolicy.MAX_RECOVERIES, true));
@@ -193,6 +201,82 @@ public class ReachPolicyTest {
                 for (int marks = 0; marks < 3; marks++) for (int rec = 0; rec <= ReachPolicy.MAX_RECOVERIES; rec++)
                     for (boolean shell : new boolean[]{ false, true })
                         assertFalse(ReachPolicy.noPaint(health, hung, failed, marks, rec, shell) == ReachPolicy.NoPaint.CANT_REACH);
+    }
+
+    /** Wizard-ux issue 3161: the marks a window passes with the box answering and a page that never paints, as
+     *  MainActivity.giveUp acts on them (WAIT and RELOAD count a mark; RECOVER rebuilds, which starts a new load). */
+    private static java.util.List<ReachPolicy.NoPaint> marks(boolean shell, boolean answered, int count) {
+        java.util.List<ReachPolicy.NoPaint> out = new java.util.ArrayList<>();
+        int slow = 0, rec = 0;
+        for (int i = 0; i < count; i++) {
+            ReachPolicy.NoPaint n = ReachPolicy.noPaint(200, false, false, slow, rec, shell, answered);
+            out.add(n);
+            if (n == ReachPolicy.NoPaint.WAIT || n == ReachPolicy.NoPaint.RELOAD) slow++;
+            else { rec++; slow = 0; }
+        }
+        return out;
+    }
+
+    @Test
+    public void pinnedWindowServedButNeverPaintedLeavesConnectingByItself() {
+        java.util.List<ReachPolicy.NoPaint> pin = marks(false, true, 12);
+        // A fresh load at the first give-up mark (10 s), the page process rebuilt at the next (20 s): within ~20 s.
+        assertEquals(ReachPolicy.NoPaint.RELOAD, pin.get(0));
+        assertEquals(ReachPolicy.NoPaint.RECOVER, pin.get(1));
+        assertTrue(2 * ReachPolicy.GIVE_UP_MS <= 20_000L);
+        // Bounded: MAX_RECOVERIES rebuilds, then it only waits (the box-answers and network tries still run).
+        assertEquals(ReachPolicy.MAX_RECOVERIES, java.util.Collections.frequency(pin, ReachPolicy.NoPaint.RECOVER));
+        assertEquals(ReachPolicy.NoPaint.WAIT, pin.get(pin.size() - 1));
+        assertFalse(pin.contains(ReachPolicy.NoPaint.SAFE_MODE));
+        // A page the box hasn't sent yet (held 13 s, PinInstantScenario 1b) still gets the 10 s and 20 s marks to come.
+        java.util.List<ReachPolicy.NoPaint> slow = marks(false, false, 4);
+        assertEquals(java.util.Arrays.asList(ReachPolicy.NoPaint.WAIT, ReachPolicy.NoPaint.WAIT,
+                ReachPolicy.NoPaint.RELOAD, ReachPolicy.NoPaint.RECOVER), slow);
+        // The main shell is unchanged: one more mark, recover, then safe mode; it never uses RELOAD.
+        java.util.List<ReachPolicy.NoPaint> shell = marks(true, false, 4);
+        assertEquals(shell, marks(true, true, 4));
+        assertEquals(java.util.Arrays.asList(ReachPolicy.NoPaint.WAIT, ReachPolicy.NoPaint.RECOVER,
+                ReachPolicy.NoPaint.WAIT, ReachPolicy.NoPaint.SAFE_MODE), shell);
+        for (int marks = 0; marks < 3; marks++) for (int rec = 0; rec <= ReachPolicy.MAX_RECOVERIES; rec++)
+            for (boolean hung : new boolean[]{ false, true }) for (boolean failed : new boolean[]{ false, true })
+                for (boolean answered : new boolean[]{ false, true })
+                    assertFalse(ReachPolicy.noPaint(200, hung, failed, marks, rec, true, answered) == ReachPolicy.NoPaint.RELOAD);
+    }
+
+    @Test
+    public void pinnedWindowTriesAgainTheMomentTheBoxIsBack() {
+        // The box answers after no answer, page not painted: a fresh load now (pinned windows only).
+        assertTrue(ReachPolicy.freshOnAnswer(true, false, -1, 200, true));
+        assertTrue(ReachPolicy.freshOnAnswer(true, false, -1, 401, true));
+        assertFalse(ReachPolicy.freshOnAnswer(true, false, 0, 200, true));   // first answer: only slow, the marks decide
+        assertFalse(ReachPolicy.freshOnAnswer(true, false, 200, 200, true)); // already answering: no loop
+        assertFalse(ReachPolicy.freshOnAnswer(true, false, -1, -1, true));
+        assertFalse(ReachPolicy.freshOnAnswer(true, false, -1, 502, true));
+        assertFalse(ReachPolicy.freshOnAnswer(true, true, -1, 200, true));   // painted
+        assertFalse(ReachPolicy.freshOnAnswer(false, false, -1, 200, true)); // main shell unchanged
+        assertFalse(ReachPolicy.freshOnAnswer(true, false, -1, 200, false)); // a load begun after the outage: no restart
+        // Asked every 1.5 s while the box is quiet, so the page loads within ~5 s of the box answering.
+        assertEquals(ReachPolicy.HEALTH_POLL_QUIET_MS, ReachPolicy.healthPollMs(true, false, -1));
+        assertTrue(ReachPolicy.HEALTH_POLL_QUIET_MS < ReachPolicy.HEALTH_POLL_MS);
+        assertEquals(ReachPolicy.HEALTH_POLL_MS, ReachPolicy.healthPollMs(true, false, 200));
+        assertEquals(ReachPolicy.HEALTH_POLL_MS, ReachPolicy.healthPollMs(false, false, -1));
+        assertEquals(ReachPolicy.HEALTH_POLL_MS, ReachPolicy.healthPollMs(true, true, -1));
+        // A real network change with a route to the box, for a load that began before it: a fresh load.
+        assertTrue(ReachPolicy.freshOnNetChange(true, false, true, Why.NOT_ANSWERING, 30_000L));
+        assertFalse(ReachPolicy.freshOnNetChange(true, false, false, Why.NOT_ANSWERING, 30_000L)); // signal-strength noise
+        assertFalse(ReachPolicy.freshOnNetChange(true, false, true, Why.NO_NETWORK, 30_000L));
+        assertFalse(ReachPolicy.freshOnNetChange(true, false, true, Why.TAILSCALE_OFF, 30_000L));   // the guide's own rules
+        assertFalse(ReachPolicy.freshOnNetChange(true, false, true, Why.NOT_ANSWERING, 300L));      // a load that just began
+        assertFalse(ReachPolicy.freshOnNetChange(true, true, true, Why.NOT_ANSWERING, 30_000L));
+        assertFalse(ReachPolicy.freshOnNetChange(false, false, true, Why.NOT_ANSWERING, 30_000L));
+    }
+
+    @Test
+    public void reachEventsNameTheWindowNeverAUrl() {
+        assertEquals("main", ReachPolicy.windowKind(false, "messenger"));
+        assertEquals("app-session:messenger", ReachPolicy.windowKind(true, "messenger"));
+        assertEquals("app-session:other", ReachPolicy.windowKind(true, null));
+        assertEquals("app-session:other", ReachPolicy.windowKind(true, "https://box.example/x?y"));
     }
 
     @Test

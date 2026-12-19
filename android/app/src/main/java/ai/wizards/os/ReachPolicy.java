@@ -89,7 +89,10 @@ final class ReachPolicy {
         /** The box answers and the page doesn't: end the page process, make a fresh page, load the shell past the cache. */
         RECOVER,
         /** A fresh load didn't paint either: the shell in safe mode (no Try new features switches, nothing restored). */
-        SAFE_MODE
+        SAFE_MODE,
+        /** Wizard-ux issue 3161: a pinned app window that the box answers and that runs script but hasn't painted: the
+         *  same page loads again past the cache, keeping its marks; the next mark rebuilds it (RECOVER). */
+        RELOAD
     }
 
     /** While nothing has painted, the page is asked to run one line of script this long after its load began... */
@@ -113,14 +116,65 @@ final class ReachPolicy {
      * already ended in a row without a paint. `shell`: the main shell (a pinned app window never goes to safe mode).
      */
     static NoPaint noPaint(int health, boolean hung, boolean failed, int slowMarks, int recoveries, boolean shell) {
+        return noPaint(health, hung, failed, slowMarks, recoveries, shell, false);
+    }
+
+    /** Marks a pinned window waits, with the box answering, for a page whose response hasn't come yet (issue 1830: a
+     *  cold load right after a deploy is only slow) before it loads it again. A page that came and didn't paint: none. */
+    static final int PIN_SLOW_MARKS = 2;
+
+    /** As above; `answered`: the page being watched committed (the box sent it) since its load began, reloads kept. */
+    static NoPaint noPaint(int health, boolean hung, boolean failed, int slowMarks, int recoveries, boolean shell, boolean answered) {
         if (!boxAnswers(health)) return NoPaint.CANT_REACH;
         if (recoveries >= MAX_RECOVERIES) return NoPaint.WAIT;
         if (failed && !hung) return NoPaint.WAIT;
-        // A page process that runs script but hasn't painted is slow, not stuck: the shell gets one more mark first; a
-        // pinned app window keeps waiting (wizard-ux issue 1830: a cold load right after a deploy is only slow).
-        if (!hung && (slowMarks < 1 || !shell)) return NoPaint.WAIT;
+        // A page process that runs script but hasn't painted is slow, not stuck: the shell gets one more mark first.
+        if (!hung && shell && slowMarks < 1) return NoPaint.WAIT;
+        // Wizard-ux issue 3161: a pinned app window used to keep waiting here at every mark, so a page served but never
+        // painted sat on Connecting until Restart. Now a page that came and didn't paint is loaded again past the cache
+        // at the first mark and rebuilt at the next; one still waiting for the box's answer gets PIN_SLOW_MARKS first.
+        if (!hung && !shell) {
+            int wait = answered ? 0 : PIN_SLOW_MARKS;
+            if (slowMarks < wait) return NoPaint.WAIT;
+            if (slowMarks == wait) return NoPaint.RELOAD;
+        }
         if (recoveries == 0 || !shell) return NoPaint.RECOVER;
         return NoPaint.SAFE_MODE;
+    }
+
+    /* ---- Wizard-ux issue 3161: a pinned window tries again the moment the box is back ----
+     * James's pinned Messenger sat on Connecting while the phone's Tailscale tunnel re-established: the load that began on
+     * the stale tunnel hung with no error, and nothing started a new one when the box answered again (a Tailscale re-path
+     * fires no Android network callback, and the reason on screen never changed). While a pinned window hasn't painted,
+     * the box's health check answering after no answer, or a real network change, starts a fresh load at once. */
+
+    /** While a pinned window's box doesn't answer its health check, it is asked this often (HEALTH_POLL_MS otherwise). */
+    static final long HEALTH_POLL_QUIET_MS = 1_500L;
+
+    /** The next health check: sooner while a pinned window waits on a box that doesn't answer. */
+    static long healthPollMs(boolean pinned, boolean painted, int health) {
+        return pinned && !painted && !boxAnswers(health) ? HEALTH_POLL_QUIET_MS : HEALTH_POLL_MS;
+    }
+
+    /** The box's health check went from no answer (-1) to an answer while the pinned page hasn't painted, and the load
+     *  being watched began before that no answer (it left on the dead route): load it fresh now. Not on the first answer
+     *  (0: not asked yet), which is only a slow page and has the marks above, nor for a load begun after the outage. */
+    static boolean freshOnAnswer(boolean pinned, boolean painted, int was, int now, boolean loadBeforeQuiet) {
+        return pinned && !painted && was == -1 && boxAnswers(now) && loadBeforeQuiet;
+    }
+
+    /** A network change that settled while a pinned page hasn't painted: a fresh load when the network really changed
+     *  (default network, VPN, validation or the real networks under it, not a signal-strength update), it could reach the box
+     *  (a network, Tailscale on or not needed: the offline screen keeps its own rules otherwise), and the load being watched
+     *  began before the change (not one that just started on the new network). */
+    static boolean freshOnNetChange(boolean pinned, boolean painted, boolean changed, Why now, long sinceLoadMs) {
+        return pinned && !painted && changed && now == Why.NOT_ANSWERING && sinceLoadMs >= CONNECTING_MS;
+    }
+
+    /** The window a diagnostics event came from: "main", or "app-session:<app id>" (an id only, never a URL). */
+    static String windowKind(boolean pinned, String app) {
+        if (!pinned) return "main";
+        return "app-session:" + (app != null && app.matches("[A-Za-z0-9._-]{1,40}") ? app : "other");
     }
 
     /** A page process the WebView says stopped answering is ended: before any paint at once, after a paint once it has
