@@ -31,7 +31,7 @@ h2 .n { color: var(--dim); }
 .ln[data-status="snoozed"] .tag, .ln[data-status="snoozed"] .ago { color: var(--low); }
 .none { padding-left: 2ch; color: var(--dim); }
 #apps { display: flex; flex-wrap: wrap; gap: 2px 1.5ch; padding: 4px 0 0 2ch; }
-#apps button, #new { padding: 2px 0; border: 0; background: none; color: var(--ink); font: inherit; cursor: pointer; }
+#apps button, #new { padding: 2px 0; border: 0; background: var(--bg); color: var(--ink); font: inherit; cursor: pointer; }
 #apps button:hover, #apps button:focus-visible, #new:hover, #new:focus-visible { background: var(--ink); color: var(--bg); outline: none; }
 #apps b { color: var(--warn); font-weight: 400; }
 #new { color: var(--hi); text-decoration: underline; text-underline-offset: 3px; }
