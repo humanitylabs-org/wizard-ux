@@ -67,7 +67,7 @@ the checks in wizard-ux's tests refuse a built-in Look that breaks the rest.
 1. **Home and Settings never move.** Wizard draws its own Home and Settings buttons over every Look, outside the
    Look's frame: one compact round button each, the same in every Look. A Look cannot hide, cover or restyle them.
    On a phone they sit at the bottom: Home bottom left (where Classic's Home tab is) and the Settings cog bottom
-   right; keep those two corners free (64 x 64 px each, above the bottom safe area). Home brings the Look back to its
+   right (where Classic's own bar puts its Settings tab while Looks are on); keep those two corners free (64 x 64 px each, above the bottom safe area). Home brings the Look back to its
    main view (Wizard scrolls it to the top; `WizardLook.home(fn)` lets the Look also close a menu or pick its first
    tab). On a desktop the cog sits where the owner's desktop keeps it (e.g. the bottom of the app panel or the top
    bar) with Home right beside it; keep the top-right corner and the bottom-left 200 x 64 px free. Tapping the cog opens Settings; Settings ›

@@ -114,14 +114,17 @@
   }
   /* The tiles' markup: `here` the section in front, `menu` the tile whose menu is open (it is the lit one then).
    * Returns the two sides, Home and Chats left of the orb, the Messenger slot and Apps right of it. */
-  function html(t, { here = '', menu = '', esc = escHtml } = {}) {
+  /* `cog` (wizard-messenger issue 905, only with Looks on): { n, label, icon } from the phone's gear, drawn as a Settings
+   * tile after Apps, in the bottom right corner where every Look keeps Settings. */
+  function html(t, { here = '', menu = '', esc = escHtml, cog = null } = {}) {
     const named = t.bar || {}, lit = menu || here;
     // (AI / Humans: the long words shown instead where the bar is wide; aria names the long one)
     const nm = n => named[n] ? `<span class="sec-nm sec-two"><span class="sec-short">${esc(named[n][0])}</span><span class="sec-long">${esc(named[n][1])}</span></span>` : `<span class="sec-nm">${esc(t[n].label)}</span>`;
     const aria = n => `${esc(named[n] ? named[n][1] : t[n].full || t[n].label)}${t[n].badge ? `, ${esc(t[n].badge)} waiting` : ''}`;
     const tile = n => `<button class="sec-tile${n === lit ? ' on' : ''}${n === menu ? ' sec-menu' : ''}" type="button" data-sec="${n}" aria-label="${aria(n)}"${menu && n !== 'home' ? ` aria-expanded="${n === menu}"` : ''}${n === here ? ' aria-current="page"' : ''}>${t[n].icon}${nm(n)}${t[n].badge ? `<b class="sec-bg">${esc(t[n].badge)}</b>` : ''}</button>`;
     const [a, b, c, d] = order();
-    return { left: tile(a) + tile(b), right: tile(c) + tile(d) };
+    const set = !cog ? '' : `<button class="sec-tile sec-cog" type="button" data-sec="settings" aria-label="${esc(cog.label || 'Settings')}"><span class="dsg pbf-ic" data-pbf="settings" data-pbf-nav="">${cog.icon || ''}</span><span class="sec-nm">Settings</span>${cog.n ? `<b class="sec-bg">${esc(cog.n)}</b>` : ''}</button>`;
+    return { left: tile(a) + tile(b), right: tile(c) + tile(d) + set };
   }
   // The tiles in place (`morph`): a tile keeps its element when only its state changed (lit, a menu open), so a finger
   // held on it (its pointer capture) is not lost by a repaint.

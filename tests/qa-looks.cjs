@@ -238,6 +238,7 @@ async function closeFront(page) {
         await nap(800); await shot(s.page, `looks-${name}-off-home.png`);
         r.offCog = await shellCog(s.page);
         if (!VARIANTS[name].noCog) assert.ok(r.offCog, `${name} off: the shell has its Settings cog`);
+        if (VARIANTS[name].phone) assert.equal(await s.page.locator('#dock .sec-cog').count(), 0, `${name} off: Classic's bar is as before (no Settings tile)`);
         await openLook(s.page);
         r.offSections = await sectionIds(s.page);
         assert.ok(!r.offSections.includes('looks'), `${name} off: no Looks section ${r.offSections}`);
@@ -255,6 +256,22 @@ async function closeFront(page) {
       // ---- switch on: the gallery, Pasture, the cog, a thread, Settings, a reload, Classic ----
       {
         const s = await shell(browser, name, { on: true });
+        // Classic on a phone (wizard-messenger issue 905): Settings is the bar's last tile, bottom right where every
+        // Look keeps its cog, on top; Home's top right gear is gone (one Settings); a tap opens Settings.
+        if (VARIANTS[name].phone) {
+          await s.page.waitForSelector('#dock .sec-cog', { timeout: 8000 }); await nap(600);
+          r.classicCog = await s.page.evaluate(() => { const t = document.querySelector('#dock .sec-cog'), b = t.getBoundingClientRect(), hit = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+            const tiles = [...document.querySelectorAll('#dock .sec-tile')].filter(x => x.getClientRects().length).map(x => x.dataset.sec);
+            return { x: Math.round(b.x), y: Math.round(b.y), r: Math.round(b.right), b: Math.round(b.bottom), vw: innerWidth, vh: innerHeight, onTop: t.contains(hit), label: t.getAttribute('aria-label'), tiles,
+              gears: [...document.querySelectorAll('#device .gear')].filter(x => x.getClientRects().length).length }; });
+          const c = r.classicCog;
+          assert.ok(c.onTop && /^Settings/.test(c.label) && c.r >= c.vw - 14 && c.b >= c.vh - 40 && c.x >= c.vw / 2, `${name} on: Classic's Settings sits bottom right ${JSON.stringify(c)}`);
+          assert.deepEqual(c.tiles, ['home', 'chats', 'slot', 'apps', 'settings'], `${name} on: Classic's bar keeps every tab and adds Settings last`);
+          assert.equal(c.gears, 0, `${name} on: no second Settings at the top right of Home`);
+          await shot(s.page, `looks-${name}-on-classic.png`);
+          await s.page.locator('#dock .sec-cog').click();
+          await s.page.waitForFunction(() => window.WosSkinHost.looksShell.settingsOpen(), null, { timeout: 5000 });
+        }
         await openLook(s.page);
         await s.page.waitForFunction(() => document.querySelectorAll('[data-look-pick]').length >= 4, null, { timeout: 15000 });
         r.onSections = await sectionIds(s.page);
@@ -285,6 +302,8 @@ async function closeFront(page) {
         r.cog = await lookCog(s.page);
         assert.ok(r.cog && r.cog.onTop && r.cog.label === 'Settings', `${name}: the cog is over the Look ${JSON.stringify(r.cog)}`);
         await cogSpot(name, s.page, r.cog, r.offCog);
+        // ... and the Look's cog is in Classic's Settings spot: one place in every Look.
+        if (r.classicCog) { const c = r.classicCog, cx = r.cog.x + r.cog.w / 2, cy = r.cog.y + r.cog.h / 2; assert.ok(cx >= c.x && cx <= c.r && cy >= c.y - 12 && cy <= c.b, `${name}: the Look's cog sits where Classic's Settings is ${JSON.stringify([r.cog, c])}`); }
         r.sheep = await fr.locator('.sheep').count();
         assert.equal(r.sheep, ROWS.length, `${name}: one sheep per chat`);
         r.states = await fr.locator('.sheep').evaluateAll(n => n.map(x => x.dataset.status).sort());

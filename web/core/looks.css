@@ -43,6 +43,12 @@ html[data-look-grow] body { animation: wos-look-grow 300ms cubic-bezier(.2, .8, 
 .wos-look-dock { width: 44px; height: 44px; top: auto; bottom: max(10px, env(safe-area-inset-bottom)); }
 .wos-look-home.wos-look-dock { left: 10px; }
 .wos-look-cog.wos-look-dock { left: auto; right: 10px; }
+/* Classic on a phone with Looks on: Settings is the bar's last tile, in that same bottom right corner (app-sections.js
+ * secCog), so Home's top right gear steps aside: one Settings, in one place in every Look. */
+html[data-tweaks~="wizard/looks"]:not([data-shell="desktop"]) #device:has(#dock .sec-cog) .gear { display: none; }
+html:root #dock:has(> .sec-side > .sec-cog) > .sec-side.right { --sec-p: calc(100% / 3); } /* Messages, Apps, Settings share the right half; Home keeps its spot */
+html:root #dock:has(> .sec-side > .sec-cog) > .sec-side.right > .sec-tile:first-child { margin-left: 0; }
+html:root .sec-tile > .dsg.pbf-ic[data-pbf="settings"] > svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .wos-look-notice { position: fixed; z-index: 2147482003; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); max-width: min(92vw, 520px); padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px;
   background: var(--wz-panel); color: var(--ink); font-size: var(--wz-text-sm); }
 .wos-look-notice[hidden] { display: none; }
