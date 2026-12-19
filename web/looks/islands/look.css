@@ -1,0 +1,55 @@
+/* Islands (built-in Look, wizard-os issue 1743): rounded floating island cards over a calm backdrop, CSS only. */
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif; -webkit-tap-highlight-color: transparent; }
+body { --sea: #e4ebf3; --isle: #ffffff; --row: #f1f4f9; --row2: #e8edf5; --line: #dbe2ec; --ink: #1d2533; --sub: #556073; --accent: #2f62d6;
+  --needs: #b0500b; --needs-bg: #fdf0e3; --working: #2f62d6; --working-bg: #e9effc; --done: #2c7a4b; --done-bg: #e6f4ec; --shadow: 0 10px 30px #3a4d6a1f, 0 2px 6px #3a4d6a14;
+  color: var(--ink); background: radial-gradient(ellipse at 10% 0%, #f6f9fd, #0000 55%), radial-gradient(ellipse at 90% 100%, #d6e1ee, #0000 60%), var(--sea); background-attachment: fixed; }
+body[data-backdrop="sand"] { --sea: #efe9df; background: radial-gradient(ellipse at 10% 0%, #fbf8f3, #0000 55%), radial-gradient(ellipse at 90% 100%, #e5dccd, #0000 60%), var(--sea); }
+.board { display: grid; gap: 18px; max-width: 1240px; margin: 0 auto; padding: max(16px, env(safe-area-inset-top)) 16px 32px; }
+.island { min-width: 0; padding: 18px; border-radius: 28px; background: var(--isle); box-shadow: var(--shadow); }
+.island h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 16px; font-weight: 700; }
+.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 20px 22px; margin-right: 56px; }
+.head h1 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
+.head h1::before { content: ""; display: inline-block; width: 18px; height: 18px; margin-right: 10px; border-radius: 50% 50% 44% 56%; background: linear-gradient(135deg, #6fa0f0, #2f62d6); vertical-align: -1px; box-shadow: 10px 6px 0 -5px #9cc3a8; }
+#count { margin: 2px 0 0; font-size: 14px; color: var(--sub); }
+.new { padding: 12px 22px; border: 0; border-radius: 999px; background: var(--accent); color: #fff; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; box-shadow: 0 6px 16px #2f62d64d; }
+.new::before { content: "+"; margin-right: 8px; font-size: 18px; line-height: 0; }
+.new:hover, .new:focus-visible { background: #2554c0; outline: 3px solid #2f62d64d; }
+.apps { display: flex; flex-wrap: wrap; gap: 8px; }
+.app { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 72px; padding: 10px 4px 8px; border: 0; border-radius: 20px; background: var(--row); color: var(--ink); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.app img { width: 36px; height: 36px; border-radius: 12px; }
+.app span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app b { position: absolute; top: 4px; right: 6px; min-width: 20px; padding: 1px 6px; border-radius: 10px; background: #c5361f; color: #fff; font-size: 11px; }
+.app:hover, .app:focus-visible { background: var(--row2); outline: none; }
+.group .n { min-width: 26px; padding: 2px 8px; border-radius: 999px; background: var(--gbg); color: var(--gc); font-size: 13px; text-align: center; }
+.group h2::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--gc); }
+.group[data-group="needs"] { --gc: var(--needs); --gbg: var(--needs-bg); } .group[data-group="working"] { --gc: var(--working); --gbg: var(--working-bg); } .group[data-group="done"] { --gc: var(--done); --gbg: var(--done-bg); }
+.rows { display: grid; gap: 8px; }
+.chat { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "t chip" "tm chip"; gap: 3px 12px; align-items: center; width: 100%; padding: 13px 14px 13px 16px; border: 0; border-radius: 18px;
+  background: var(--row); color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: transform .15s ease, background .15s ease; }
+.chat:hover, .chat:focus-visible { background: var(--row2); transform: translateY(-1px); outline: none; box-shadow: inset 0 0 0 2px var(--gc); }
+.chat .t { grid-area: t; font-size: 15px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.chat .tm { grid-area: tm; font-size: 13px; color: var(--sub); }
+.chat .chip { grid-area: chip; padding: 4px 10px; border-radius: 999px; background: var(--isle); color: var(--gc); font-size: 12px; font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--gc); }
+.chat[data-status="needs-you"] { background: var(--needs-bg); }
+.chat[data-status="needs-you"] .chip { background: var(--needs); color: #fff; box-shadow: none; }
+.chat[data-status="working"] .chip::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--working); animation: bob 1.6s ease-in-out infinite; }
+.chat[data-status="ready"][data-unread="true"] .tm { color: var(--done); font-weight: 600; }
+.chat[data-status="snoozed"] { background: none; box-shadow: inset 0 0 0 1px var(--line); }
+.chat[data-status="snoozed"] .t { color: var(--sub); font-weight: 500; }
+.chat[data-status="snoozed"] .chip { color: var(--sub); box-shadow: inset 0 0 0 1.5px #8c95a5; }
+@keyframes bob { 50% { transform: translateY(-3px); } }
+.group .none { margin: 4px 2px; font-size: 14px; color: var(--sub); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+@media (min-width: 760px) {
+  .board { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "head head" "apps apps" "needs working" "done done"; gap: 24px; padding: 24px 24px 40px; align-items: start; }
+  .head { grid-area: head; margin-right: 56px; } .apps-isle { grid-area: apps; }
+  .group[data-group="needs"] { grid-area: needs; } .group[data-group="working"] { grid-area: working; } .group[data-group="done"] { grid-area: done; }
+  .island { padding: 22px; }
+}
+@media (min-width: 1100px) {
+  .board { grid-template-columns: 320px repeat(2, minmax(0, 1fr)); grid-template-areas: "head head head" "apps needs working" "done needs working" ". needs working"; gap: 28px; padding: 28px 32px 48px; }
+  .head { justify-content: flex-start; gap: 28px; margin-right: 0; }
+  .apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); }
+  .app { width: auto; }
+}

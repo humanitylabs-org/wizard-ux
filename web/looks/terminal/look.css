@@ -1,0 +1,41 @@
+/* Terminal (built-in Look, wizard-os issue 1743): text only, a green-on-black shell session. Chats are output lines,
+ * apps are bracketed words, "new" opens the composer. No images, no icons. */
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body { --bg: #050a06; --ink: #5cf08a; --hi: #c8ffd8; --dim: #3fae62; --low: #34934f; --warn: #f2c14e; --rule: #143a20;
+  overflow: hidden auto; background: var(--bg); color: var(--ink);
+  font: 15px/1.55 ui-monospace, "SF Mono", Menlo, "Cascadia Mono", Consolas, "Liberation Mono", monospace; -webkit-tap-highlight-color: transparent; }
+body[data-phosphor="amber"] { --ink: #ffb84d; --hi: #ffe2b0; --dim: #d0913a; --low: #b57d31; --warn: #ff7f6b; --rule: #3a2a10; }
+body::after { content: ""; position: fixed; inset: 0; pointer-events: none; background: repeating-linear-gradient(#0000 0 2px, #00000026 2px 3px); }
+#tty { max-width: 860px; padding: max(16px, env(safe-area-inset-top)) 72px 96px 18px; }
+p, h2 { margin: 0; font: inherit; }
+.ps { color: var(--hi); font-weight: 700; }
+.cmd { margin-top: 14px; color: var(--hi); overflow-wrap: anywhere; }
+.cmd:first-child { margin-top: 0; }
+.out { color: var(--dim); }
+section { margin-top: 12px; }
+h2 { color: var(--warn); }
+h2 .n { color: var(--dim); }
+.list { display: flex; flex-direction: column; }
+.ln { display: flex; gap: 1ch; width: 100%; min-width: 0; padding: 3px 0 3px 2ch; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.ln:hover, .ln:focus-visible { background: var(--rule); outline: none; }
+.ln:focus-visible .t { text-decoration: underline; }
+.tag { flex: none; white-space: pre; color: var(--hi); }
+.ln[data-status="needs-you"] .tag { color: var(--bg); background: var(--warn); }
+.ln[data-status="needs-you"] .tag { animation: flag 1.2s steps(1) infinite; }
+@keyframes flag { 50% { background: none; color: var(--warn); } }
+.t { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ln[data-unread="true"] .t::before { content: "* "; color: var(--warn); }
+.ago { flex: none; color: var(--dim); }
+.ln[data-status="snoozed"] { color: var(--low); }
+.ln[data-status="snoozed"] .tag, .ln[data-status="snoozed"] .ago { color: var(--low); }
+.none { padding-left: 2ch; color: var(--dim); }
+#apps { display: flex; flex-wrap: wrap; gap: 2px 1.5ch; padding: 4px 0 0 2ch; }
+#apps button, #new { padding: 2px 0; border: 0; background: var(--bg); color: var(--ink); font: inherit; cursor: pointer; }
+#apps button:hover, #apps button:focus-visible, #new:hover, #new:focus-visible { background: var(--ink); color: var(--bg); outline: none; }
+#apps b { color: var(--warn); font-weight: 400; }
+#new { color: var(--hi); text-decoration: underline; text-underline-offset: 3px; }
+.cursor { display: inline-block; width: .6em; height: 1.1em; margin-left: .3ch; vertical-align: text-bottom; background: var(--ink); animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { visibility: hidden; } }
+@media (min-width: 760px) { body { font-size: 16px; } #tty { padding: 28px 96px 110px 36px; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }

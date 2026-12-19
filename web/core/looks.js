@@ -236,7 +236,7 @@
       const out = [];
       const base = new URL('looks/', document.baseURI).href;
       // index.json: `looks` come pre-installed (the curated list, in order); `gallery` Looks ship too but wait under
-      // More Looks in Settings until the owner picks one (humanitylabs-org/morning-report#48: Guild Hall).
+      // More Looks in Settings until the owner picks one (humanitylabs-org/morning-report#48; wizard-os#1743 pre-installs them all).
       const gallery = new Set();
       try {
         const idx = await (await fetch(base + 'index.json', { cache: 'no-cache' })).json();

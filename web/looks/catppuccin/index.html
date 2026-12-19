@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; connect-src 'none'; frame-src 'none'">
+<title>Catppuccin</title>
+<link rel="stylesheet" href="look.css">
+</head>
+<body data-flavor="dark">
+<div class="page">
+  <header class="top">
+    <h1><span class="paw" aria-hidden="true"></span>Your chats</h1>
+    <p id="count"></p>
+  </header>
+  <button id="write" class="write" type="button" data-compose><span class="ph">Write to Wizard…</span><span class="go" aria-hidden="true">Write</span></button>
+  <nav id="apps" class="apps" aria-label="Your apps"></nav>
+  <div class="groups">
+    <section class="group" data-group="needs" aria-labelledby="g-needs"><h2 id="g-needs">Needs you <span class="n"></span></h2><div class="cards"></div></section>
+    <section class="group" data-group="working" aria-labelledby="g-working"><h2 id="g-working">Working <span class="n"></span></h2><div class="cards"></div></section>
+    <section class="group" data-group="done" aria-labelledby="g-done"><h2 id="g-done">Done <span class="n"></span></h2><div class="cards"></div></section>
+  </div>
+  <p id="empty" hidden>No chats yet. Tap Write to start a cosy one.</p>
+</div>
+<script src="../look-api.js"></script>
+<script src="look.js"></script>
+</body>
+</html>

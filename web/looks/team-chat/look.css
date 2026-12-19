@@ -1,0 +1,70 @@
+/* Team Chat (built-in Look, wizard-os issue 1743): a team messaging app. Channels #needs-you, #working and #done in a
+ * sidebar (a strip under the header on a phone); each chat is a teammate posting one status update in the feed. */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { --side: #2a2440; --side-ink: #ece8f8; --side-dim: #b9b2d4; --side-hi: #3d3560; --paper: #fbfaf7; --ink: #1f1d2b; --dim: #5f5b6e;
+  --line: #e7e3ee; --acc: #5a48d6; --red: #c8343f; --amber: #9a5a00; --green: #1f7a46;
+  display: flex; flex-direction: column; overflow: hidden; background: var(--paper); color: var(--ink);
+  font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif; -webkit-tap-highlight-color: transparent; }
+body[data-sidebar="daylight"] { --side: #eeebf6; --side-ink: #1f1d2b; --side-dim: #565170; --side-hi: #dcd6ee; }
+button { font: inherit; color: inherit; cursor: pointer; }
+.ws { display: inline-grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 8px; background: #f0a03c; color: #2a1a00; font-weight: 800; }
+.top { display: flex; align-items: center; gap: 10px; height: 64px; padding: 0 72px 0 14px; padding-top: env(safe-area-inset-top); background: var(--side); color: var(--side-ink); }
+.top h1 { margin: 0; font-size: 18px; }
+#side { flex: none; background: var(--side); color: var(--side-ink); display: flex; gap: 6px; overflow-x: auto; padding: 0 10px 10px; scrollbar-width: none; }
+.brand, .sec { display: none; }
+#chans, #apps { display: flex; gap: 6px; }
+.ch, .app { display: flex; align-items: center; gap: 6px; flex: none; min-width: 0; padding: 6px 10px; border: 0; border-radius: 16px; background: var(--side-hi); color: var(--side-ink); white-space: nowrap; }
+.ch .h { color: var(--side-dim); }
+.ch .n, .app b { min-width: 20px; padding: 0 6px; border-radius: 10px; background: var(--side); color: var(--side-ink); font-size: 12px; font-weight: 700; text-align: center; }
+.ch .dot { width: 8px; height: 8px; border-radius: 50%; background: #ff6b75; box-shadow: 0 0 0 2px var(--side-hi); }
+.ch[data-unread="false"] .dot { display: none; }
+.ch[data-unread="true"] .nm { font-weight: 700; }
+.app img { width: 20px; height: 20px; border-radius: 5px; }
+.app b { background: #c8343f; color: #fff; }
+#main { position: relative; flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+#feed { flex: 1; min-height: 0; overflow: hidden auto; padding: 4px 0 12px; }
+.grp { margin: 0; }
+.div { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 10px; margin: 0; padding: 10px 16px 6px; background: var(--paper); font-size: 13px; font-weight: 800; color: var(--dim); }
+.div::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.div .c { font-weight: 600; }
+.msg { display: grid; grid-template-columns: 40px 1fr; gap: 2px 10px; width: 100%; padding: 8px 16px; border: 0; background: none; text-align: left; }
+.msg:hover, .msg:focus-visible { background: #f1eef8; outline: none; }
+.msg:focus-visible { box-shadow: inset 3px 0 0 var(--acc); }
+.av { grid-row: 1 / 3; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; color: #fff; font-weight: 800; font-size: 15px; position: relative; }
+.av::after { content: ""; position: absolute; right: -3px; bottom: -3px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--paper); background: #8c8899; }
+.msg[data-status="working"] .av::after { background: #2fb36a; }
+.msg[data-status="needs-you"] .av::after { background: var(--red); }
+.msg[data-status="ready"] .av::after { background: var(--acc); }
+.hd { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.nm { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 800; }
+.tm { flex: none; font-size: 12px; color: var(--dim); }
+.tx { min-width: 0; color: #36334a; }
+.msg[data-status="needs-you"] .tx { color: var(--red); font-weight: 700; }
+.msg[data-status="ready"] .tx { color: var(--green); }
+.msg[data-status="working"] .tx { color: var(--amber); }
+.msg[data-status="snoozed"] .nm, .msg[data-status="snoozed"] .tx { color: var(--dim); font-weight: 600; }
+.msg[data-status="snoozed"] .av { filter: grayscale(1); }
+.msg[data-unread="true"] .nm::after { content: "new"; margin-left: 8px; padding: 1px 6px; border-radius: 8px; background: var(--red); color: #fff; font-size: 11px; vertical-align: 2px; }
+.none { margin: 2px 16px 8px 66px; font-size: 14px; color: var(--dim); }
+#empty { margin: 24px 16px; color: var(--dim); text-align: center; }
+.dock { padding: 8px 12px max(12px, env(safe-area-inset-bottom)); background: var(--paper); border-top: 1px solid var(--line); }
+#compose { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 46px; padding: 0 12px 0 14px; border: 1px solid #c9c4d6; border-radius: 10px; background: #fff; color: var(--dim); text-align: left; }
+#compose:hover, #compose:focus-visible { border-color: var(--acc); outline: none; box-shadow: 0 0 0 3px #5a48d633; }
+#compose kbd { padding: 2px 8px; border-radius: 6px; background: var(--acc); color: #fff; font: inherit; font-weight: 700; }
+@media (min-width: 760px) {
+  body { display: grid; grid-template-columns: 240px 1fr; grid-template-rows: 1fr; }
+  .top { display: none; }
+  #side { flex-direction: column; gap: 2px; overflow: auto; padding: 14px 10px 80px; }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 2px 6px 14px; font-size: 17px; font-weight: 800; }
+  .sec { display: block; margin: 14px 8px 4px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--side-dim); }
+  #chans, #apps { flex-direction: column; gap: 2px; }
+  .ch, .app { width: 100%; padding: 6px 10px; border-radius: 6px; background: none; }
+  .ch:hover, .app:hover, .ch:focus-visible, .app:focus-visible { background: var(--side-hi); outline: none; }
+  .ch .nm, .app .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+  .ch .n { background: var(--side-hi); }
+  #feed { padding: 10px 0 16px; }
+  .msg, .div { padding-left: 24px; padding-right: 64px; }
+  .dock { padding: 10px 24px 18px; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }

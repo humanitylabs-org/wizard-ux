@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; connect-src 'none'; frame-src 'none'">
+<title>RPG Party</title>
+<link rel="stylesheet" href="look.css">
+</head>
+<body data-hour="dusk">
+<canvas id="world" aria-hidden="true"></canvas>
+<header class="top"><h1>The Party</h1><p id="count"></p></header>
+<main id="map">
+  <section class="zone need" aria-labelledby="z-need"><h2 id="z-need"><span aria-hidden="true">!</span> Needs you</h2><div class="band" id="b-need"></div></section>
+  <section class="zone quest" aria-labelledby="z-quest"><h2 id="z-quest"><span aria-hidden="true">»</span> On a quest</h2><div class="band" id="b-quest"></div></section>
+  <section class="zone camp" aria-labelledby="z-camp"><h2 id="z-camp"><span aria-hidden="true">▲</span> At camp</h2><canvas id="fire" width="16" height="16" aria-hidden="true"></canvas><div class="band" id="b-camp"></div></section>
+</main>
+<p id="empty" hidden>No heroes yet. Recruit one to start an adventure.</p>
+<footer class="bag">
+  <nav id="inv" aria-label="Inventory: your apps"></nav>
+  <button id="recruit" type="button" data-compose>+ Recruit</button>
+</footer>
+<script src="../look-api.js"></script>
+<script src="look.js"></script>
+</body>
+</html>

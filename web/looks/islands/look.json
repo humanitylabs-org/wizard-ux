@@ -1,0 +1,65 @@
+{
+ "look": 1,
+ "id": "islands",
+ "name": "Islands",
+ "author": "Wizard",
+ "description": "Every part of the screen is its own rounded island floating over a calm backdrop: a header, your apps, and one island each for chats that need you, are working or are done. New chat starts a new message.",
+ "api": "wizard.look/1",
+ "entry": "index.html",
+ "preview": "preview.png",
+ "shells": [
+  "desktop",
+  "phone"
+ ],
+ "theme": {
+  "bg": "#e4ebf3",
+  "ink": "#1d2533",
+  "accent": "#2f62d6"
+ },
+ "windows": {
+  "fontFallback": "sans",
+  "radius": 28,
+  "border": {
+   "width": 0,
+   "color": "#dbe2ec",
+   "style": "none"
+  },
+  "shadow": "soft",
+  "titlebar": "plain",
+  "bubbles": {
+   "shape": "round",
+   "owner": {
+    "bg": "#2f62d6",
+    "ink": "#ffffff"
+   },
+   "agent": {
+    "bg": "#f1f4f9",
+    "ink": "#1d2533"
+   }
+  },
+  "place": {
+   "desktop": "center-card",
+   "phone": "sheet"
+  }
+ },
+ "permissions": [
+  "chats.list",
+  "chats.watch",
+  "chats.open",
+  "apps.list",
+  "apps.open",
+  "compose.open"
+ ],
+ "options": [
+  {
+   "id": "backdrop",
+   "label": "Backdrop",
+   "type": "choice",
+   "values": [
+    "sea",
+    "sand"
+   ],
+   "default": "sea"
+  }
+ ]
+}

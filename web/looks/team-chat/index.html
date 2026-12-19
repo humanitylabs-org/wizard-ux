@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; connect-src 'none'; frame-src 'none'">
+<title>Team Chat</title>
+<link rel="stylesheet" href="look.css">
+</head>
+<body data-sidebar="dusk">
+<header class="top"><span class="ws" aria-hidden="true">W</span><h1>Wizard HQ</h1></header>
+<aside id="side" aria-label="Channels and apps">
+  <div class="brand"><span class="ws" aria-hidden="true">W</span><span>Wizard HQ</span></div>
+  <h2 class="sec">Channels</h2>
+  <nav id="chans" aria-label="Channels"></nav>
+  <h2 class="sec">Apps</h2>
+  <nav id="apps" aria-label="Your apps"></nav>
+</aside>
+<main id="main">
+  <div id="feed" role="feed" aria-label="Status updates"></div>
+  <p id="empty" hidden>It's quiet in here. Message Wizard to get something going.</p>
+  <div class="dock"><button id="compose" type="button" data-compose><span>Message Wizard…</span><kbd aria-hidden="true">↵</kbd></button></div>
+</main>
+<script src="../look-api.js"></script>
+<script src="look.js"></script>
+</body>
+</html>
