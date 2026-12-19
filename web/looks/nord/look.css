@@ -9,9 +9,9 @@ body[data-aurora="on"] { background: radial-gradient(ellipse 60% 320px at 25% -1
 .top h1 { margin: 4px 0 2px; font-size: 28px; font-weight: 300; letter-spacing: .06em; }
 .top h1::after { content: ""; display: inline-block; width: 9px; height: 9px; margin-left: 10px; vertical-align: middle; border-radius: 50%; background: var(--frost); box-shadow: 0 0 12px var(--frost); }
 #count { margin: 0 0 16px; font-size: 14px; color: var(--sub); }
-.write { display: block; width: 100%; padding: 13px 18px; border: 1px solid var(--frost); border-radius: 12px; background: #8cc3db1f; color: var(--ice); font: inherit; font-size: 16px; font-weight: 600; letter-spacing: .04em; text-align: left; cursor: pointer; }
+.write { display: block; width: 100%; padding: 13px 18px; border: 1px solid var(--frost); border-radius: 12px; background: #2c3947; color: var(--ice); font: inherit; font-size: 16px; font-weight: 600; letter-spacing: .04em; text-align: left; cursor: pointer; }
 .write::before { content: "+"; display: inline-block; width: 18px; margin-right: 8px; font-size: 22px; font-weight: 300; line-height: 1; color: var(--frost); }
-.write:hover, .write:focus-visible { background: #8cc3db33; outline: none; }
+.write:hover, .write:focus-visible { background: #354555; outline: none; }
 .apps { display: flex; gap: 6px; margin: 14px 0 4px; padding: 10px; overflow-x: auto; scrollbar-width: none; border: 1px solid #3b475d; border-radius: 14px; background: #262f3e; }
 .app { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; gap: 5px; width: 64px; padding: 6px 2px; border: 0; border-radius: 10px; background: none; color: var(--snow); font: inherit; font-size: 12px; cursor: pointer; }
 .app img { width: 34px; height: 34px; border-radius: 10px; filter: saturate(.55); box-shadow: 0 0 0 1px #ffffff26; }
