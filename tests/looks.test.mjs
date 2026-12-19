@@ -455,7 +455,7 @@ test('the cog opens Settings with the Look aside; closing Settings brings it bac
 
 // wizard-messenger issue 905: on a phone Home and Settings sit at the bottom of every Look (Home bottom left, the cog
 // bottom right, placed by looks.css .wos-look-dock), and Home asks the Look for its main view; a desktop keeps the cog
-// where Classic has it and draws no Home.
+// where Classic has it with Home beside it.
 test('the phone: Home and Settings sit in the bottom menu over the Look; Home sends the Look home', async () => {
   const sh = fakeShell();
   const p = shellPage({ stored: { id: 'pasture', at: 1, options: {} }, shell: sh });
@@ -475,13 +475,15 @@ test('the phone: Home and Settings sit in the bottom menu over the Look; Home se
   assert.ok(look.got.some(m => m.event === 'home'), 'the Look got { event: home }');
 });
 
-test('a desktop draws no Home and keeps the cog where Classic has it', async () => {
+test('a desktop keeps the cog where Classic has it and puts Home right beside it', async () => {
   const p = shellPage({ stored: { id: 'pasture', at: 1, options: {} }, pathname: '/wizard-os-home/desktop.html' });
   await p.settle();
-  assert.equal(p.document.querySelector('.wos-look-home').hidden, true);
-  const cog = p.document.querySelector('.wos-look-cog');
-  assert.equal(cog.classList.contains('wos-look-dock'), false);
+  const home = p.document.querySelector('.wos-look-home'), cog = p.document.querySelector('.wos-look-cog');
+  assert.equal(home.hidden, false, 'Home is over the Look on a desktop too');
+  assert.equal(cog.classList.contains('wos-look-dock') || home.classList.contains('wos-look-dock'), false);
   assert.ok(cog.style.top, 'the cog is placed where the desktop keeps it');
+  assert.equal(home.style.top, cog.style.top, 'Home is on the cog\'s row');
+  assert.equal(Math.abs(parseFloat(home.style.left) - parseFloat(cog.style.left)), parseFloat(cog.style.width) + 8, 'right beside the cog');
 });
 
 test("the shell's close report (WosSkinHost.closed) reaches looksShell.onClosed after the repaint, until released", () => {

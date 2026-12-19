@@ -148,10 +148,15 @@ const lookCog = page => page.evaluate(() => { const c = document.querySelector('
 // The cog over a Look is one compact round button holding only the cog icon (no bar, label or tinted box; try-wizard
 // issue 451), 32 to 44 px, centred where the shell's own cog icon is.
 // Phone (wizard-messenger issue 905): Home bottom left and the cog bottom right, both on top, in the same spot in every
-// Look; a desktop keeps the cog centred where the shell keeps its own.
+// Look; a desktop keeps the cog centred where the shell keeps its own, with Home right beside it.
 const lookHome = page => page.evaluate(() => { const c = document.querySelector('.wos-look-home'); if (!c || c.hidden) return null; const r = c.getBoundingClientRect(); const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), vw: innerWidth, vh: innerHeight, onTop: top === c || c.contains(top), label: c.getAttribute('aria-label') }; });
 async function cogSpot(name, page, cog, shellAt) {
-  if (!VARIANTS[name.split(' ')[0]].phone) { compactCog(name, cog, shellAt); assert.equal(await lookHome(page), null, `${name}: no Home over the Look on a desktop`); return; }
+  if (!VARIANTS[name.split(' ')[0]].phone) {
+    compactCog(name, cog, shellAt);
+    const home = await lookHome(page);
+    assert.ok(home && home.onTop && home.label === 'Home' && home.w === cog.w && home.y === cog.y && Math.abs(home.x - cog.x) === cog.w + 8, `${name}: Home sits right beside the cog ${JSON.stringify([home, cog])}`);
+    return;
+  }
   compactCog(name, cog, null);
   const home = await lookHome(page), vw = home?.vw, vh = home?.vh;
   assert.ok(home && home.onTop && home.label === 'Home' && home.w === 44 && home.h === 44, `${name}: the shell's Home is over the Look ${JSON.stringify(home)}`);

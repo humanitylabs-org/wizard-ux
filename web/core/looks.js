@@ -19,8 +19,8 @@
  * Way out (wizard-ux issue 3095): the shell draws its own Settings cog over every Look; Settings › Look lists Classic
  * first. Desktop: in exactly the place Classic has it (the same button, measured from the shell under the Look). Phone
  * (wizard-messenger issue 905, the phone menu at the bottom): the shell's own Home (bottom left, where Classic's Home tab
- * is) and Settings (bottom right), fixed and the same in every Look; Home pushes { event: 'home' } so the Look shows its
- * main view again (look-api.js scrolls it to the top by itself). A long press
+ * is) and Settings (bottom right), fixed and the same in every Look; on a desktop Home sits right beside the cog. Home
+ * pushes { event: 'home' } so the Look shows its main view again (look-api.js scrolls it to the top by itself). A long press
  * on the cog, or ?look=classic, shows Classic for this load. A Look must run on both the phone and the desktop
  * (look.json `shells` lists both) or it is not listed. No `ready` within 5 s, 3 errors in 60 s, or the frame navigating
  * away: Classic for this load with a one-line notice naming the Look; the choice is kept, so a fixed Look comes back
@@ -470,15 +470,21 @@
     }
     if (at.box) for (const [k, v] of Object.entries(at.box)) if (v) c.style[k] = v;
     Object.assign(c.style, dock ? { left: '', top: '', width: '', height: '' } : { left: at.left + 'px', top: at.top + 'px', width: at.width + 'px', height: at.height + 'px' });
+    // Home goes with Settings: in the bottom menu on a phone (looks.css), right beside the cog on a desktop (on its inner
+    // side, so both stay in the corner the desktop keeps free).
+    const h = cur.root.querySelector('.wos-look-home'); if (!h) return;
+    h.classList.toggle('wos-look-dock', dock);
+    const hl = at.left + at.width / 2 > vw / 2 ? at.left - at.width - 8 : at.left + at.width + 8;
+    Object.assign(h.style, dock ? { left: '', top: '', width: '', height: '' } : { left: hl + 'px', top: at.top + 'px', width: at.width + 'px', height: at.height + 'px' });
   }
   function paintCog() {
     const c = cur?.root.querySelector('.wos-look-cog'); if (!c) return;
     c.hidden = !!cur.away; // stepped aside: the shell's own screen (and its own cog) is in front
     const h = cur.root.querySelector('.wos-look-home');
-    if (h) h.hidden = !!cur.away || shellType() !== 'phone';
+    if (h) h.hidden = !!cur.away;
     if (!cur.away) placeCog();
   }
-  // Home over a Look (phone): the Look is Home, so the shell asks it to show its main view again.
+  // Home over a Look: the Look is Home, so the shell asks it to show its main view again.
   const HOME_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 3l9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>';
   function goHome() { if (cur && !cur.away) post({ event: 'home', data: null }); }
   function openSettings() {
@@ -615,7 +621,7 @@
     cog.addEventListener('click', () => { if (!long) openSettings(); });
     cog.addEventListener('contextmenu', e => e.preventDefault());
     const home = document.createElement('button');
-    home.type = 'button'; home.className = 'wos-look-home wos-look-dock'; home.setAttribute('aria-label', 'Home'); home.title = 'Home';
+    home.type = 'button'; home.className = 'wos-look-home'; home.setAttribute('aria-label', 'Home'); home.title = 'Home';
     home.innerHTML = HOME_SVG; home.addEventListener('click', goHome);
     root.append(frame, home, cog);
     cur = { look, root, frame, ready: false, errors: [], loads: 0, away: false, aside: null, timer: 0, offClosed: null };

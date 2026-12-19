@@ -68,7 +68,7 @@ the checks in wizard-ux's tests refuse a built-in Look that breaks the rest.
    right; keep those two corners free (64 x 64 px each, above the bottom safe area). Home brings the Look back to its
    main view (Wizard scrolls it to the top; `WizardLook.home(fn)` lets the Look also close a menu or pick its first
    tab). On a desktop the cog sits where the owner's desktop keeps it (e.g. the bottom of the app panel or the top
-   bar); keep the top-right corner and the bottom-left 200 x 64 px free. Tapping the cog opens Settings; Settings ›
+   bar) with Home right beside it; keep the top-right corner and the bottom-left 200 x 64 px free. Tapping the cog opens Settings; Settings ›
    Look always lists Classic first. A long press on it, or `?look=classic` in the address, shows Classic for this
    load.
    *Why:* whatever a Look draws, an owner always finds his way home and to Settings in the same place.
