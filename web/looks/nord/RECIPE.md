@@ -31,7 +31,7 @@ amber `#e8c589` (needs you), muted green `#a7c99a` (done).
   (or "Nothing waiting for you"). 56 px clear on the right for the cog.
 - Write: a full-width rounded (12 px) button with a 1 px frost edge, a faint frost tint, a thin "+" and "Write" in ice
   blue; `data-compose`, `compose.open()`.
-- The frosted app row: a panel with a faint white tint, a hairline white edge and a 10 px backdrop blur; each app a
+- The frosted app row: a solid #262f3e panel with a hairline #3b475d edge (no see-through fill or blur); each app a
   64 px column with its icon (34 px, rounded, slightly desaturated) and its name, an amber badge when set. Phone: one
   row that scrolls sideways inside the panel; desktop: wraps. Tap: `apps.open(id, tapped element)`.
 - Groups "NEEDS YOU", "WORKING", "DONE": small spaced caps in the sub colour with the state's dot and a count at the
