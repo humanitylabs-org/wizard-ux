@@ -2,7 +2,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-tap-highlight-color: transparent; user-select: none; }
 body { --sky1: #8fd3ff; --sky2: #dff4ff; --far: #7cc26b; --near: #5aa84c; --ink: #15230f; --sun: #ffe680; background: var(--near); color: var(--ink); }
-body[data-sky="dusk"] { --sky1: #ff9e7a; --sky2: #ffd7a8; --far: #6c9f58; --near: #4f8a40; --sun: #ff7a59; }
+body[data-sky="dusk"] { --sky1: #ff9e7a; --sky2: #ffd7a8; --far: #6c9f58; --near: #5f9a4e; --sun: #ff7a59; }
 body[data-sky="night"] { --sky1: #0f1b3d; --sky2: #2b3d6b; --far: #2f5a3a; --near: #24492e; --ink: #e6f0ff; --sun: #f3f0d8; }
 .sky { position: fixed; inset: 0 0 45% 0; background: linear-gradient(var(--sky1), var(--sky2)); }
 .sun { position: absolute; top: 12%; right: 12%; width: 64px; height: 64px; border-radius: 50%; background: var(--sun); box-shadow: 0 0 40px var(--sun); }
