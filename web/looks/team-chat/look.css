@@ -73,7 +73,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
  * own Home (left) and Settings (right). Nothing important is left at the top. */
 @media (max-width: 759px) {
   body { padding-bottom: calc(126px + env(safe-area-inset-bottom)); }
-  #side { position: fixed; z-index: 4; left: 0; right: 0; bottom: 0; align-items: center; height: 60px; box-sizing: content-box; padding: 0 64px env(safe-area-inset-bottom); }
+  /* The band spans the width; the channel strip itself stops 64 px short of each corner, so chips that scroll never
+   * slide under Home or Settings. */
+  body::after { content: ""; position: fixed; z-index: 3; left: 0; right: 0; bottom: 0; height: calc(60px + env(safe-area-inset-bottom)); background: var(--side); }
+  #side { position: fixed; z-index: 4; left: 64px; right: 64px; bottom: env(safe-area-inset-bottom); align-items: center; height: 60px; padding: 0; }
   #side .sec { display: none; }
   .dock { position: fixed; z-index: 4; left: 0; right: 0; bottom: calc(60px + env(safe-area-inset-bottom)); padding-bottom: 10px; }
 }
