@@ -84,3 +84,39 @@ test('done note: Settings calls it "Long-task done note", on by default, a devic
   assert.match(h, /<b>Long-task done note<\/b>/); assert.ok(!/once an hour|Celebrate/.test(h));
   assert.match(h, /aria-checked="true"/, 'on by default, a device setting');
 });
+
+test('done note swipes away (ux#3159): wired to the shared WizCore.swipeAway sideways only; a swipe closes without opening, a tap opens, a finger pauses the 7 s fade', () => {
+  const made = [], swipes = [], timers = [], routed = [];
+  const node = () => { const n = { onclick: null, textContent: '' }; return n; };
+  const mk = () => {
+    const parts = { '.wfr-open': node(), '.wfr-x': node(), span: node() };
+    const el = { dataset: {}, style: {}, classList: { add() {} }, removed: 0, setAttribute() {}, querySelector: s => parts[s], remove() { this.removed++; } };
+    made.push(el); return el;
+  };
+  const timer = () => { const t = { set: (f, ms) => { t.fn = f; t.ms = ms; }, clear: () => { t.cleared = (t.cleared || 0) + 1; }, hold: on => (t.held = t.held || []).push(on) }; timers.push(t); return t; };
+  const swipeAway = Object.assign((el, opts) => { swipes.push({ el, opts }); return () => false; }, { timer });
+  const later = [];
+  const window = { addEventListener() {}, WizCore: { swipeAway, deeplink: { route: u => { routed.push(u); return true; } } } };
+  const document = { readyState: 'complete', querySelector: () => null, createElement: mk, body: { appendChild() {} } };
+  vm.runInNewContext(SRC, { window, document, addEventListener() {}, setTimeout: f => later.push(f), setInterval() {}, matchMedia: () => ({ matches: false }),
+    localStorage: { getItem: () => null, setItem() {} }, location: { pathname: '/', search: '' } });
+  const F2 = window.WosFirstRun;
+  // a sideways swipe: the shared gesture (no copy), never up or down (the dock and composer are below it)
+  F2._noteDone('wizard_r1_x', 'Plan the trip');
+  assert.equal(swipes.length, 1, 'the note is handed to WizCore.swipeAway');
+  const [{ el, opts }] = swipes, t = timers[0];
+  assert.equal(opts.x, true); assert.equal(opts.y, 'none');
+  assert.equal(t.ms, 7000, 'the 7 s auto-hide runs on the shared pausable timer');
+  opts.onHold(true); opts.onHold(false);
+  assert.deepEqual(t.held, [true, false], 'a finger on it pauses the fade; the release resumes it');
+  opts.onDismiss(); for (const f of later.splice(0)) f();
+  assert.equal(el.removed, 1, 'the swipe removes the note'); assert.ok(t.cleared >= 1, 'and stops its fade');
+  assert.deepEqual(routed, [], 'a swipe never opens the chat');
+  // a tap on the note opens the chat; × only closes
+  F2._noteDone('wizard_r2_y', 'Sort receipts');
+  made[1].querySelector('.wfr-open').onclick();
+  assert.equal(routed.length, 1); assert.match(routed[0], /session=wizard_r2_y/); assert.equal(made[1].removed, 1);
+  F2._noteDone('wizard_r3_z', 'Inbox');
+  made[2].querySelector('.wfr-x').onclick();
+  assert.equal(routed.length, 1, '× never opens'); assert.equal(made[2].removed, 1); assert.ok(timers[2].cleared >= 1);
+});
