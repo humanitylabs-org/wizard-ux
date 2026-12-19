@@ -466,10 +466,12 @@
   }
   function placeCog() {
     const c = cur?.root.querySelector('.wos-look-cog'); if (!c) return;
-    const type = shellType(), found = shellCog();
+    const type = shellType(), dock = type === 'phone';
     // Phone: the cog sits in the Look's bottom menu, bottom right, in looks.css (the same spot in every Look, above the
-    // bottom safe area), so only the shell's icon and ink are copied below, never its place.
-    const dock = type === 'phone';
+    // bottom safe area), drawn like Home beside it in the Look's own ink: while Looks are on Classic's gear steps aside
+    // for its bar's Settings tile (wizard-messenger issue 905), and copying that tile's unlit grey was unreadable
+    // (2.3:1 on Retro 98's grey disc). A desktop copies the shell's own cog, icon, ink and place.
+    const found = dock ? null : shellCog();
     c.classList.toggle('wos-look-dock', dock);
     if (found) {
       const { b, r, cs } = found, key = `${b.innerHTML}|${r.left}|${r.top}|${r.width}|${r.height}|${cs.color}|${cs.fontSize}`;

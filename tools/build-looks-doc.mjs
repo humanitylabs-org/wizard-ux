@@ -110,7 +110,7 @@ the checks in wizard-ux's tests refuse a built-in Look that breaks the rest.
    *Why:* two lists of the same chats, or two rows of the same apps, on one screen confuse everyone.
 6. **No split screen from Classic.** A chat or app opened from a Look fills its own window (placed as the Look's
    \`windows\` says); it never opens beside another one because of Classic's split-screen setting. A Look shows a split
-   view only if it draws one itself.
+   view only if it draws one itself (the shell enforces this, try-wizard issue 449).
    *Why:* Classic's split setting once opened Messenger beside a chat by accident, inside a Look that never asked for it.
 7. **Readable in every Look.** Everything an owner reads or taps meets WCAG AA contrast in the Look's own colours: at
    least 4.5:1 for body text and at least 3:1 for large text (24 px, or 19 px bold), icons, app logos and the edges of

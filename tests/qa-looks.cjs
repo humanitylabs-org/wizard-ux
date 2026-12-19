@@ -197,6 +197,9 @@ async function cogSpot(name, page, cog, shellAt) {
   assert.ok(home && home.onTop && home.label === 'Home' && home.w === 44 && home.h === 44, `${name}: the shell's Home is over the Look ${JSON.stringify(home)}`);
   assert.ok(home.x <= 14 && home.y + home.h >= vh - 14, `${name}: Home sits bottom left ${JSON.stringify(home)}`);
   assert.ok(cog.x + cog.w >= vw - 14 && cog.y + cog.h >= vh - 14, `${name}: the cog sits bottom right ${JSON.stringify(cog)}`);
+  // The cog is painted like Home beside it (never Classic's unlit bar grey: 2.3:1 on Retro 98's grey disc, issue 905).
+  const ink = await page.evaluate(() => Object.fromEntries(['cog', 'home'].map(k => [k, [...new Set([...document.querySelectorAll(`.wos-look-${k} svg *`)].map(n => { const s = getComputedStyle(n); return s.stroke !== 'none' ? s.stroke : s.fill; }))]])));
+  assert.ok(ink.cog.length && JSON.stringify(ink.cog) === JSON.stringify(ink.home), `${name}: the cog wears Home's ink ${JSON.stringify(ink)}`);
 }
 const compactCog = (name, cog, shellAt) => {
   assert.ok(cog.round && cog.w === cog.h && cog.w >= 32 && cog.w <= 44 && cog.parts === 1 && !cog.text, `${name}: the cog is a compact round icon button ${JSON.stringify(cog)}`);
