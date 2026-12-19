@@ -50,7 +50,10 @@
   function paintApps(apps) {
     $('apps').replaceChildren(...apps.slice(0, 24).map(a => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'app'; b.dataset.app = a.id;
-      const n = document.createElement('span'); n.textContent = a.name; b.append(n);
+      const img = document.createElement('img'); img.alt = ''; img.className = 'ic';
+      img.addEventListener('error', () => { img.hidden = true; });
+      if (a.icon) img.src = a.icon; else img.hidden = true;
+      const n = document.createElement('span'); n.className = 'nm'; n.textContent = a.name; b.append(img, n);
       if (a.badge) { const k = document.createElement('sup'); k.textContent = a.badge; b.append(k); }
       b.setAttribute('aria-label', a.badge ? `${a.name}, ${a.badge} new` : a.name);
       return b;

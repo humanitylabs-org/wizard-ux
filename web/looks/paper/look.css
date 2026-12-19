@@ -15,7 +15,10 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 .rule { height: 5px; margin: 0 0 8px; border-top: 2px solid var(--ink); border-bottom: 1px solid var(--ink); }
 .index { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 0; margin: 0 0 6px; padding-bottom: 8px; border-bottom: 1px solid var(--hair); font-size: .8em; }
 .index::before { content: "Index"; margin-right: 10px; font-variant: small-caps; letter-spacing: .08em; font-weight: 700; }
-.app { padding: 6px 2px; color: var(--ink); text-decoration: underline; text-decoration-color: var(--hair); text-underline-offset: 3px; }
+.app { display: inline-flex; align-items: center; gap: 5px; padding: 6px 2px; color: var(--ink); }
+.app .nm { text-decoration: underline; text-decoration-color: var(--hair); text-underline-offset: 3px; }
+.app .ic { width: 16px; height: 16px; border-radius: 3px; filter: grayscale(1) contrast(1.1); } /* printed in black ink */
+.app .ic[hidden] { display: none; }
 .app + .app::before { content: "·"; display: inline-block; margin: 0 9px; text-decoration: none; color: var(--soft); }
 .app sup { margin-left: 2px; font-size: .72em; font-weight: 700; color: var(--red); }
 .sec { padding-top: 6px; break-inside: avoid; }

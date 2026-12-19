@@ -26,7 +26,8 @@ rising from the bottom.
   day: 'numeric', month: 'long', year: 'numeric' })`) and the edition line on the right ("8 chats · 2 for you"), a
   1 px black rule under it (on a phone the ear stops 52 px short of the right edge, for the Settings cog); the title
   "The Daily Wizard" large and bold (2 em phone, 3.1 em desktop); a double rule (2 px over 1 px).
-- The Index: one centred line of the owner's apps (`apps.list`) as underlined words separated by middle dots, after
+- The Index: one centred line of the owner's apps (`apps.list`) as underlined words (each after its icon, 16 px, printed
+  in greyscale) separated by middle dots, after
   a small-caps "Index"; a badge is a small red superscript number. Tap: `apps.open(id, tapped element)`.
 - Three sections, each with a small-caps heading over a 1 px black rule: "Needs your answer" (`needs-you`, the lead:
   heading and rule in ink red, headlines 1.32 em bold, the italic line red), "In progress" (`working`), "Done" (`ready`
