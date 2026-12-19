@@ -16,12 +16,16 @@ Settings) are a squarer pixel-style frame: monospace type, square corners, a 4 p
 
 ## Scene
 - Monospace type. The floor is a 32 px checkerboard of two browns (night: two dark purples).
-- A sticky back wall at the top (beige, a darker skirting stripe; night: slate), 64 px in on the right for the shell's
-  Settings cog: "OFFICE" in caps, then a row of doors, one per app from `apps.list`: a brown door with the app's
-  icon, its name in 9 px and a red badge when `badge` is set. Tap a door: `apps.open(id, tapped element)`.
+- A back wall at the top (beige, a darker skirting stripe; night: slate), 64 px in on the right for the desktop's
+  Settings cog, with "OFFICE" in caps.
+  It scrolls away with the page: nothing the owner needs sits at the top (LOOKS.md, the phone menu at the bottom).
 - The desks fill a grid (columns of at least 104 px). Each desk is a 32 x 32 canvas scaled to 96 px with
   `image-rendering: pixelated`, and the chat title on a dark label underneath (blue when unread, red when it needs you).
-- A yellow "Talk" button bottom centre: `voice.start()`.
+- The bottom menu, fixed at the bottom at every size (the beige wall again, a dark line on top): first a row of doors,
+  one per app from `apps.list` (a brown door with the app's icon, its name in 9 px and a red badge when `badge` is
+  set; centred, scrolling sideways when it overflows; tap a door: `apps.open(id, tapped element)`), then a yellow
+  "Talk" button centred under it (`voice.start()`), 64 px clear of each bottom corner for Wizard's own Home (left) and
+  Settings (right) on a phone. The floor leaves 190 px at its foot so nothing hides under the menu.
 - No chats: "The office is empty. Say something and someone gets to work."
 
 ## Workers (32 x 32, redrawn every 420 ms)
