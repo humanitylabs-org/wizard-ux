@@ -52,6 +52,13 @@ Rounded and soft: rounded type, 22 px corners, a 1 px blue-grey edge, a soft sha
 - `snoozed`: in Done, a flat card2 background, no shadow, the title in the sub colour (never opacity).
 - Hover/focus: the card lifts 2 px and its ring takes the dot's colour. Tap: `chats.open(id, tapped element)`.
 
+## Phone menu
+
+Under 760 px the app pills and the "Write to Wizard…" box leave the top for a fixed card-coloured bar at the bottom
+(22 px top corners): the box first, the pills in one row under it. Its two bottom corners (64 x 64 px) stay free for
+Wizard's own Home (left) and Settings (right), and nothing the owner needs is left at the top (LOOKS.md, the phone
+menu at the bottom).
+
 ## Contrast
 Checked in both flavors with the harness (light tested by making light the fallback flavor for one run): every text
 passes 4.5:1 on its card or base; dots and rings are 3:1 or more.

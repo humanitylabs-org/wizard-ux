@@ -37,6 +37,12 @@ a panel on the right with the desk beside it; phone: full screen.
   or keyboard focus: a 2 px mint edge (the focused tile). Tap: `chats.open(id, tapped element)`.
 - No chats: "No panes open. Tap + new to start one."
 
+## Phone menu
+
+Under 760 px the bar (workspaces and clock), the app row and "+ new" stack at the bottom, fixed: "+ new" between the
+corners, the bar above it, the apps above that. Its two bottom corners (64 x 64 px) stay free for Wizard's own Home
+(left) and Settings (right), and nothing the owner needs is left at the top (LOOKS.md, the phone menu at the bottom).
+
 ## Behaviour
 `options.get` / `options.watch` set `body[data-gaps]`; `chats.list` then `chats.watch` redraw (one pane per chat, kept
 between redraws so keyboard focus stays; at most 48); `ready()` after the first draw. Reduced motion stops the blink.

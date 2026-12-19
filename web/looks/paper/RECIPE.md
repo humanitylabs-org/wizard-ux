@@ -40,6 +40,13 @@ rising from the bottom.
   offset shadow. Tap: `compose.open()` (Wizard's own composer; the Look never sends).
 - No chats: "Nothing printed yet. Write a note to start a chat."
 
+## Phone menu
+
+Under 760 px the Index of apps leaves the masthead for a fixed white bar at the bottom under a double rule, one row
+scrolling sideways, with "✎ Write a note" centred above it. Its two bottom corners (64 x 64 px) stay free for Wizard's
+own Home (left) and Settings (right), and nothing the owner needs is left at the top (LOOKS.md, the phone menu at the
+bottom).
+
 ## Start
 Load `options.get` (and `options.watch`), `chats.list`, `apps.list`; paint; call `ready()` within 5 s; then
 `chats.watch` repaints. Repaint once a minute so the times and the date stay right. Keep one story element per chat

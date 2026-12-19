@@ -60,7 +60,7 @@ const theme = id => JSON.parse(fs.readFileSync(path.join(web, 'looks', id, 'look
 // humanitylabs-org/morning-report#48: the curated pre-installed list (Board, Glass, Video Call, Retro 98 and Paper are new)
 // and Guild Hall, a gallery Look (Settings › Look lists it last, under More Looks).
 const BUILTIN = {
-  simple: { item: '.card', app: '.app', groups: { needs: '[data-group="needs"]', working: '[data-group="working"]', done: '[data-group="done"]' }, write: '#write' },
+  simple: { item: '.card', app: '.app', main: '#write', groups: { needs: '[data-group="needs"]', working: '[data-group="working"]', done: '[data-group="done"]' }, write: '#write' },
   pasture: { item: '.sheep', main: '#new' },
   office: { item: '.desk', app: '.door', main: '#talk' },
   starship: { item: '.ship', app: '.console', main: '#channel', groups: { needs: '#f-hail', working: '#f-flight', done: '#f-dock' } },
@@ -77,7 +77,7 @@ const BUILTIN = {
   islands: { item: '.chat', app: '.app', groups: { needs: '[data-group="needs"]', working: '[data-group="working"]', done: '[data-group="done"]' }, write: '#new' },
   'code-editor': { item: '.f', app: '.ap', groups: { needs: '[data-group="needs"]', working: '[data-group="working"]', done: '[data-group="done"]' }, write: '#new' },
   'rpg-party': { item: '.hero', app: '.slot', groups: { needs: '#b-need', working: '#b-quest', done: '#b-camp' }, write: '#recruit' },
-  terminal: { item: '.ln', groups: { needs: '#l-wait', working: '#l-run', done: '#l-done' }, write: '#new' },
+  terminal: { item: '.ln', menuApps: '#apps button[data-app]', groups: { needs: '#l-wait', working: '#l-run', done: '#l-done' }, write: '#new' },
   'team-chat': { item: '.msg', app: '.app', groups: { needs: '#g-needs', working: '#g-working', done: '#g-done' }, write: '#compose' },
   omarchy: { item: '.tile[data-id]', app: '.app', groups: { needs: '#ws-needs', working: '#ws-working', done: '#ws-done' }, write: '#new' },
 };
@@ -424,13 +424,13 @@ async function closeFront(page) {
             const box = el => { const q = el.getBoundingClientRect(); return { x: Math.round(q.x), y: Math.round(q.y), r: Math.round(q.right), b: Math.round(q.bottom) }; };
             const main = document.querySelector(sel.main), apps = sel.app ? [...document.querySelectorAll(sel.app)].slice(0, 3) : [];
             scrollTo(0, 400); for (const el of document.querySelectorAll('*')) if (el.scrollHeight > el.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(el).overflowY)) el.scrollTop = 400;
-            return { vw: innerWidth, vh: innerHeight, main: box(main), apps: apps.map(box), fixed: getComputedStyle(main.closest('#menu') || main).position };
-          }, { main: B.main || B.write, app: B.app });
+            return { vw: innerWidth, vh: innerHeight, main: box(main), apps: apps.map(box), fixed: (() => { for (let el = main; el && el !== document.body; el = el.parentElement) if (getComputedStyle(el).position === 'fixed') return 'fixed'; return getComputedStyle(main).position; })() };
+          }, { main: B.main || B.write, app: B.menuApps || B.app });
           const m = r[id + 'Menu'], corner = q => (q.x < 64 || q.r > m.vw - 64) && q.b > m.vh - 64;
           assert.equal(m.fixed, 'fixed', `${name} ${id}: the menu is fixed`);
           for (const q of [m.main, ...m.apps]) assert.ok(q.y >= m.vh * 0.6 && q.b <= m.vh, `${name} ${id}: the menu sits at the bottom, scrolled too ${JSON.stringify(m)}`);
           assert.ok(!corner(m.main), `${name} ${id}: the main action leaves Home and Settings their corners ${JSON.stringify(m)}`);
-          if (B.app) assert.ok(m.apps.length > 0, `${name} ${id}: the apps are in the menu`);
+          if (B.app || B.menuApps) assert.ok(m.apps.length > 0, `${name} ${id}: the apps are in the menu`);
           // Home brings the Look back to its main view: scrolled back to the top.
           await s.page.locator('.wos-look-home').click(); await nap(300);
           r[id + 'Home'] = await fr.locator('body').evaluate(() => Math.max(scrollY, ...[...document.querySelectorAll('*')].map(el => el.scrollTop)));

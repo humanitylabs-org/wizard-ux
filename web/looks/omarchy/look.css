@@ -68,3 +68,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .tile { min-height: 96px; }
 }
 @media (prefers-reduced-motion: reduce) { .tile[data-status="working"] .k::after { animation: none; } }
+/* Phone: the menu at the bottom (LOOKS.md, "The phone menu is at the bottom"; wizard-messenger issue 905). The Look's
+ * switchers and main action sit in a fixed bar near the thumb; its two 64 x 64 px bottom corners stay free for Wizard's
+ * own Home (left) and Settings (right). Nothing important is left at the top. */
+@media (max-width: 759px) {
+  body { padding-bottom: calc(160px + env(safe-area-inset-bottom)); }
+  .bar { position: fixed; top: auto; left: 0; right: 0; bottom: calc(56px + env(safe-area-inset-bottom)); height: 44px; margin: 0; padding: 0 10px; border-bottom: 0; border-top: 1px solid var(--line); }
+  .apps { position: fixed; z-index: 2; left: 0; right: 0; bottom: calc(100px + env(safe-area-inset-bottom)); padding: 6px 10px; background: var(--bg, #1a1b26); }
+  .tile.new { position: fixed; z-index: 2; left: 64px; right: 64px; bottom: max(6px, env(safe-area-inset-bottom)); min-height: 44px; margin: 0; }
+  body::before { content: ""; position: fixed; z-index: 1; left: 0; right: 0; bottom: 0; height: calc(56px + env(safe-area-inset-bottom)); background: var(--bg, #1a1b26); }
+}
