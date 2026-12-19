@@ -2,14 +2,16 @@
  * <script src>, then calls WizardLook.ready() once it has drawn. Everything goes through postMessage to the Wizard
  * shell, which checks each call against the Look's look.json permissions. Uncaught errors are reported for you.
  *   WizardLook.ready() · .chats.list() · .chats.watch(fn) · .chats.open(id, at?) · .compose.open(text) · .apps.list()
- *   .apps.open(id, at?) · .voice.start() · .options.get() · .options.watch(fn) · .theme.get() · .exit() · .call(op, args)
+ *   .apps.open(id, at?) · .voice.start() · .options.get() · .options.watch(fn) · .theme.get() · .home(fn) · .exit() · .call(op, args)
+ * On a phone Wizard draws its own Home (bottom left) and Settings (bottom right) over the Look. Home scrolls the Look back
+ * to the top for you; .home(fn) also runs fn, to show the Look's main view (close a menu, pick its first tab).
  * Every call returns a Promise; a refused call rejects with an Error whose .code is the shell's reason
  * ('permission', 'unknown-op', 'not-ready', 'not-found', 'bad-args', 'failed', 'timeout'). */
 (() => {
   'use strict';
   const API = 'wizard.look/1', host = window.parent;
   let seq = 0;
-  const wait = new Map(), on = { chats: new Set(), options: new Set(), theme: new Set() };
+  const wait = new Map(), on = { chats: new Set(), options: new Set(), theme: new Set(), home: new Set() };
   function call(op, args) {
     return new Promise((resolve, reject) => {
       const id = 'c' + (++seq);
@@ -25,8 +27,15 @@
     if (m.id != null && wait.has(m.id)) {
       const w = wait.get(m.id); wait.delete(m.id); clearTimeout(w.t);
       if (m.ok) w.resolve(m.result); else w.reject(Object.assign(new Error(m.error || 'failed'), { code: m.error || 'failed', permission: m.permission }));
-    } else if (typeof m.event === 'string' && on[m.event]) for (const fn of on[m.event]) { try { fn(m.data); } catch (err) { report(err); } }
+    } else if (typeof m.event === 'string' && on[m.event]) {
+      if (m.event === 'home') top();
+      for (const fn of on[m.event]) { try { fn(m.data); } catch (err) { report(err); } }
+    }
   });
+  // Home: the page and every scrolled part of it back to the top.
+  function top() {
+    try { window.scrollTo(0, 0); for (const el of document.querySelectorAll('*')) if (el.scrollTop > 0) el.scrollTop = 0; } catch (_) {}
+  }
   function report(err) { call('error', { message: String((err && err.message) || err || 'error').slice(0, 300) }).catch(() => {}); }
   window.addEventListener('error', e => report(e.error || e.message));
   window.addEventListener('unhandledrejection', e => report(e.reason));
@@ -48,6 +57,7 @@
     voice: Object.freeze({ start: () => call('voice.start') }),
     options: Object.freeze({ get: () => call('options.get'), watch: fn => sub('options', fn) }),
     theme: Object.freeze({ get: () => call('theme.get') }),
+    home: fn => sub('home', fn),
     exit: () => call('look.exit'),
   });
 })();

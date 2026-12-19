@@ -50,6 +50,12 @@ amber `#e8c589` (needs you), muted green `#a7c99a` (done).
 - Unread done rows have a semibold title. Snoozed: a hollow grey ring for the dot and the title in the sub colour.
 - Hover/focus: the row lightens and gets a 3 px inner edge in its group's colour. Tap: `chats.open(id, tapped element)`.
 
+## Phone menu
+
+Under 760 px Write and the app row leave the side panel for a fixed night-coloured bar at the bottom: Write full
+width, the app row under it. Its two bottom corners (64 x 64 px) stay free for Wizard's own Home (left) and Settings
+(right), and nothing the owner needs is left at the top (LOOKS.md, the phone menu at the bottom).
+
 ## Contrast
 Snow, sub, ice, amber and green all pass 4.5:1 on the night and panel blues; badges use night ink on amber. Dots are
 3:1 or more.

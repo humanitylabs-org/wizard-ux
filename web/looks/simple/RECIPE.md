@@ -20,13 +20,15 @@ Settings) are calm and plain: the ordinary sans type, 14 px corners, a thin grey
 ## Page
 - System sans-serif type, 18 px base, warm off-white page (#f6f5f1), white cards with a light grey 1 px edge and
   16 px corners. One centred column, at most 760 px wide, 16 px side padding, 52 px clear on the right of the title for
-  the shell's Settings cog.
+  the desktop's Settings cog.
 - "Your chats" as the page title.
-- One writing box under it: a full-width white box (64 px tall, 2 px grey edge) reading "Write to Wizard…" in grey
-  with a blue "Start" chip on its right. Tapping anywhere on it calls `compose.open()`, so Wizard's own composer opens,
-  ready to type in (the Look never sends anything itself).
-- One plain row of apps from `apps.list`: 76 px white tiles with the icon (36 px), the name and a red badge when
-  `badge` is set; it scrolls sideways when it overflows. Tap: `apps.open(id, tapped element)`.
+- The bottom menu, fixed at the bottom at every size (the page colour, a 1 px grey line on top), near the thumb:
+  first one plain row of apps from `apps.list` (76 px white tiles with the icon (36 px), the name and a red badge when
+  `badge` is set; centred, scrolling sideways when it overflows; tap: `apps.open(id, tapped element)`), then one
+  writing box (56 px tall, 2 px grey edge, at most 600 px wide, 64 px clear of each bottom corner for Wizard's own Home
+  and Settings on a phone) reading "Write to Wizard…" in grey with a blue "Start" chip on its right. Tapping anywhere
+  on it calls `compose.open()`, so Wizard's own composer opens, ready to type in (the Look never sends anything
+  itself). The page leaves 190 px at its foot so nothing hides under the menu.
 - Three groups with small grey uppercase headings and a count: "Needs you · 1" (`needs-you`), "Working · 2"
   (`working`), "Done · 3" (`ready` and `snoozed`). An empty group is hidden. Phone: one card per row; 760 px and
   wider: two cards per row.

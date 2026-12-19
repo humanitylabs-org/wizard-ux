@@ -50,3 +50,14 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
   .sheet { max-width: 960px; }
   .sec:not(.lead) .stories { columns: 3; }
 }
+/* Phone: the menu at the bottom (LOOKS.md, "The phone menu is at the bottom"; wizard-messenger issue 905). The Look's
+ * switchers and main action sit in a fixed bar near the thumb; its two 64 x 64 px bottom corners stay free for Wizard's
+ * own Home (left) and Settings (right). Nothing important is left at the top. */
+@media (max-width: 759px) {
+  .sheet { padding-bottom: calc(140px + env(safe-area-inset-bottom)); }
+  body::before { content: ""; position: fixed; z-index: 1; left: 0; right: 0; bottom: 0; height: calc(116px + env(safe-area-inset-bottom)); background: var(--sheet); border-top: 3px double var(--ink); }
+  .index { position: fixed; z-index: 2; left: 64px; right: 64px; bottom: max(6px, env(safe-area-inset-bottom)); height: 52px; margin: 0; padding: 0; border: 0; flex-wrap: nowrap; align-items: center; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; }
+  .index::-webkit-scrollbar { display: none; }
+  .index > * { flex: none; }
+  .new { bottom: calc(max(6px, env(safe-area-inset-bottom)) + 58px); }
+}

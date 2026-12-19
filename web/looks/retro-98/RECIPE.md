@@ -55,6 +55,13 @@ teal desktop around it; on a phone the whole screen.
   1200 px) and scrolling inside when long; the bottom 72 px stays bare teal (the shell's cog corner).
 - `prefers-reduced-motion`: the hourglass stays still.
 
+## Phone menu
+
+Under 760 px the taskbar is 56 px tall at the bottom with 64 px clear at each side (Start, New chat, the clock), and
+the desktop icons become a quick-launch row on teal right above it, scrolling sideways. The Start menu opens above
+them. Its two bottom corners (64 x 64 px) stay free for Wizard's own Home (left) and Settings (right), and nothing the
+owner needs is left at the top (LOOKS.md, the phone menu at the bottom).
+
 ## Start
 Load `options.get` (and `options.watch`), `chats.list`, `apps.list`; paint (at most 60 rows, one button per chat
 kept in a Map so focus survives repaints); call `ready()` within 5 s via `Promise.all(...).finally()`; then

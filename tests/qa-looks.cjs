@@ -15,6 +15,8 @@
 //       notice after 5 s; ?look=classic loads Classic. Every built-in Look draws and keeps the cog at every size.
 //       From a fresh load with the Look on, each way of closing a tapped chat (phone Back, Android Back, browser Back,
 //       the chat's ‹; desktop Esc, browser Back, the chat's ×) brings the Look back, three times each (QA_WAYS picks).
+//       Phone (wizard-messenger issue 905): the shell's Home (bottom left) and cog (bottom right) are over every Look, each
+//       Look's app switcher and main action sit in its fixed bottom menu clear of those corners, and Home scrolls it back up.
 //       Guild Hall, Simple and Starship (issue 3096) put each chat in its Needs you / Working / Done group, a real tap
 //       opens exactly that thread in the Look's colours and closing it returns, an app opens and returns, Simple's box
 //       opens the composer.
@@ -58,16 +60,16 @@ const theme = id => JSON.parse(fs.readFileSync(path.join(web, 'looks', id, 'look
 // humanitylabs-org/morning-report#48: the curated pre-installed list (Board, Glass, Video Call, Retro 98 and Paper are new)
 // and Guild Hall, a gallery Look (Settings › Look lists it last, under More Looks).
 const BUILTIN = {
-  simple: { item: '.card', app: '.app', groups: { needs: '[data-group="needs"]', working: '[data-group="working"]', done: '[data-group="done"]' }, write: '#write' },
-  pasture: { item: '.sheep' },
-  office: { item: '.desk', app: '.door' },
-  starship: { item: '.ship', app: '.console', groups: { needs: '#f-hail', working: '#f-flight', done: '#f-dock' } },
+  simple: { item: '.card', app: '.app', main: '#write', groups: { needs: '[data-group="needs"]', working: '[data-group="working"]', done: '[data-group="done"]' }, write: '#write' },
+  pasture: { item: '.sheep', main: '#new' },
+  office: { item: '.desk', app: '.door', main: '#talk' },
+  starship: { item: '.ship', app: '.console', main: '#channel', groups: { needs: '#f-hail', working: '#f-flight', done: '#f-dock' } },
   board: { item: '.card', app: '.app', groups: { needs: '#col-needs', working: '#col-working', done: '#col-done' }, write: '#new' },
   glass: { item: '.pane', app: '.app', groups: { needs: '#g-needs', working: '#g-working', done: '#g-done' }, write: '#new' },
   'video-call': { item: '.tile', app: '.app', groups: { needs: '#g-hands', working: '#g-talking', done: '#g-done' }, write: '#new' },
   'retro-98': { item: '.row', app: '.app', groups: { needs: '#w-needs', working: '#w-working', done: '#w-done' }, write: '#new' },
   paper: { item: '.story', app: '.app', groups: { needs: '#s-needs', working: '#s-working', done: '#s-done' }, write: '#new' },
-  'guild-hall': { item: '.hero', app: '.stall', groups: { needs: '#z-needs', working: '#z-working', done: '#z-done' } },
+  'guild-hall': { item: '.hero', app: '.stall', main: '#post', groups: { needs: '#z-needs', working: '#z-working', done: '#z-done' } },
   // humanitylabs-org/wizard-os#1743: Guild Hall pre-installed again, and nine more after it.
   'mission-control': { item: '.feed', app: '.console', groups: { needs: '[data-group="alert"]', working: '[data-group="live"]', done: '[data-group="nominal"]' }, write: '#transmit' },
   catppuccin: { item: '.card', app: '.pill', groups: { needs: '[data-group="needs"]', working: '[data-group="working"]', done: '[data-group="done"]' }, write: '#write' },
@@ -75,7 +77,7 @@ const BUILTIN = {
   islands: { item: '.chat', app: '.app', groups: { needs: '[data-group="needs"]', working: '[data-group="working"]', done: '[data-group="done"]' }, write: '#new' },
   'code-editor': { item: '.f', app: '.ap', groups: { needs: '[data-group="needs"]', working: '[data-group="working"]', done: '[data-group="done"]' }, write: '#new' },
   'rpg-party': { item: '.hero', app: '.slot', groups: { needs: '#b-need', working: '#b-quest', done: '#b-camp' }, write: '#recruit' },
-  terminal: { item: '.ln', groups: { needs: '#l-wait', working: '#l-run', done: '#l-done' }, write: '#new' },
+  terminal: { item: '.ln', menuApps: '#apps button[data-app]', groups: { needs: '#l-wait', working: '#l-run', done: '#l-done' }, write: '#new' },
   'team-chat': { item: '.msg', app: '.app', groups: { needs: '#g-needs', working: '#g-working', done: '#g-done' }, write: '#compose' },
   omarchy: { item: '.tile[data-id]', app: '.app', groups: { needs: '#ws-needs', working: '#ws-working', done: '#ws-done' }, write: '#new' },
 };
@@ -180,6 +182,25 @@ const shellCog = page => page.evaluate(() => { const b = [...document.querySelec
 const lookCog = page => page.evaluate(() => { const c = document.querySelector('.wos-look-cog'); if (!c || c.hidden) return null; const r = c.getBoundingClientRect(); const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); const cs = getComputedStyle(c); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), cx: Math.round(r.x + r.width / 2), cy: Math.round(r.y + r.height / 2), round: cs.borderRadius === '50%', parts: c.querySelectorAll('svg').length, text: c.textContent.trim(), onTop: top === c || c.contains(top), label: c.getAttribute('aria-label') }; });
 // The cog over a Look is one compact round button holding only the cog icon (no bar, label or tinted box; try-wizard
 // issue 451), 32 to 44 px, centred where the shell's own cog icon is.
+// Phone (wizard-messenger issue 905): Home bottom left and the cog bottom right, both on top, in the same spot in every
+// Look; a desktop keeps the cog centred where the shell keeps its own, with Home right beside it.
+const lookHome = page => page.evaluate(() => { const c = document.querySelector('.wos-look-home'); if (!c || c.hidden) return null; const r = c.getBoundingClientRect(); const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), vw: innerWidth, vh: innerHeight, onTop: top === c || c.contains(top), label: c.getAttribute('aria-label') }; });
+async function cogSpot(name, page, cog, shellAt) {
+  if (!VARIANTS[name.split(' ')[0]].phone) {
+    compactCog(name, cog, shellAt);
+    const home = await lookHome(page);
+    assert.ok(home && home.onTop && home.label === 'Home' && home.w === cog.w && home.y === cog.y && Math.abs(home.x - cog.x) === cog.w + 8, `${name}: Home sits right beside the cog ${JSON.stringify([home, cog])}`);
+    return;
+  }
+  compactCog(name, cog, null);
+  const home = await lookHome(page), vw = home?.vw, vh = home?.vh;
+  assert.ok(home && home.onTop && home.label === 'Home' && home.w === 44 && home.h === 44, `${name}: the shell's Home is over the Look ${JSON.stringify(home)}`);
+  assert.ok(home.x <= 14 && home.y + home.h >= vh - 14, `${name}: Home sits bottom left ${JSON.stringify(home)}`);
+  assert.ok(cog.x + cog.w >= vw - 14 && cog.y + cog.h >= vh - 14, `${name}: the cog sits bottom right ${JSON.stringify(cog)}`);
+  // The cog is painted like Home beside it (never Classic's unlit bar grey: 2.3:1 on Retro 98's grey disc, issue 905).
+  const ink = await page.evaluate(() => Object.fromEntries(['cog', 'home'].map(k => [k, [...new Set([...document.querySelectorAll(`.wos-look-${k} svg *`)].map(n => { const s = getComputedStyle(n); return s.stroke !== 'none' ? s.stroke : s.fill; }))]])));
+  assert.ok(ink.cog.length && JSON.stringify(ink.cog) === JSON.stringify(ink.home), `${name}: the cog wears Home's ink ${JSON.stringify(ink)}`);
+}
 const compactCog = (name, cog, shellAt) => {
   assert.ok(cog.round && cog.w === cog.h && cog.w >= 32 && cog.w <= 44 && cog.parts === 1 && !cog.text, `${name}: the cog is a compact round icon button ${JSON.stringify(cog)}`);
   if (shellAt) assert.ok(Math.abs(cog.cx - shellAt.cx) <= 1 && Math.abs(cog.cy - shellAt.cy) <= 1, `${name}: the cog is centred where the shell keeps its cog ${JSON.stringify([cog, shellAt])}`);
@@ -220,6 +241,7 @@ async function closeFront(page) {
         await nap(800); await shot(s.page, `looks-${name}-off-home.png`);
         r.offCog = await shellCog(s.page);
         if (!VARIANTS[name].noCog) assert.ok(r.offCog, `${name} off: the shell has its Settings cog`);
+        if (VARIANTS[name].phone) assert.equal(await s.page.locator('#dock .sec-cog').count(), 0, `${name} off: Classic's bar is as before (no Settings tile)`);
         await openLook(s.page);
         r.offSections = await sectionIds(s.page);
         assert.ok(!r.offSections.includes('looks'), `${name} off: no Looks section ${r.offSections}`);
@@ -237,6 +259,22 @@ async function closeFront(page) {
       // ---- switch on: the gallery, Pasture, the cog, a thread, Settings, a reload, Classic ----
       {
         const s = await shell(browser, name, { on: true });
+        // Classic on a phone (wizard-messenger issue 905): Settings is the bar's last tile, bottom right where every
+        // Look keeps its cog, on top; Home's top right gear is gone (one Settings); a tap opens Settings.
+        if (VARIANTS[name].phone) {
+          await s.page.waitForSelector('#dock .sec-cog', { timeout: 8000 }); await nap(600);
+          r.classicCog = await s.page.evaluate(() => { const t = document.querySelector('#dock .sec-cog'), b = t.getBoundingClientRect(), hit = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+            const tiles = [...document.querySelectorAll('#dock .sec-tile')].filter(x => x.getClientRects().length).map(x => x.dataset.sec);
+            return { x: Math.round(b.x), y: Math.round(b.y), r: Math.round(b.right), b: Math.round(b.bottom), vw: innerWidth, vh: innerHeight, onTop: t.contains(hit), label: t.getAttribute('aria-label'), tiles,
+              gears: [...document.querySelectorAll('#device .gear')].filter(x => x.getClientRects().length).length }; });
+          const c = r.classicCog;
+          assert.ok(c.onTop && /^Settings/.test(c.label) && c.r >= c.vw - 14 && c.b >= c.vh - 40 && c.x >= c.vw / 2, `${name} on: Classic's Settings sits bottom right ${JSON.stringify(c)}`);
+          assert.deepEqual(c.tiles, ['home', 'chats', 'slot', 'apps', 'settings'], `${name} on: Classic's bar keeps every tab and adds Settings last`);
+          assert.equal(c.gears, 0, `${name} on: no second Settings at the top right of Home`);
+          await shot(s.page, `looks-${name}-on-classic.png`);
+          await s.page.locator('#dock .sec-cog').click();
+          await s.page.waitForFunction(() => window.WosSkinHost.looksShell.settingsOpen(), null, { timeout: 5000 });
+        }
         await openLook(s.page);
         await s.page.waitForFunction(() => document.querySelectorAll('[data-look-pick]').length >= 4, null, { timeout: 15000 });
         r.onSections = await sectionIds(s.page);
@@ -266,7 +304,9 @@ async function closeFront(page) {
         assert.equal(await s.page.locator('.wos-look-door, .wos-look-menu').count(), 0, `${name}: no corner door`);
         r.cog = await lookCog(s.page);
         assert.ok(r.cog && r.cog.onTop && r.cog.label === 'Settings', `${name}: the cog is over the Look ${JSON.stringify(r.cog)}`);
-        compactCog(name, r.cog, r.offCog);
+        await cogSpot(name, s.page, r.cog, r.offCog);
+        // ... and the Look's cog is in Classic's Settings spot: one place in every Look.
+        if (r.classicCog) { const c = r.classicCog, cx = r.cog.x + r.cog.w / 2, cy = r.cog.y + r.cog.h / 2; assert.ok(cx >= c.x && cx <= c.r && cy >= c.y - 12 && cy <= c.b, `${name}: the Look's cog sits where Classic's Settings is ${JSON.stringify([r.cog, c])}`); }
         r.sheep = await fr.locator('.sheep').count();
         assert.equal(r.sheep, ROWS.length, `${name}: one sheep per chat`);
         r.states = await fr.locator('.sheep').evaluateAll(n => n.map(x => x.dataset.status).sort());
@@ -400,7 +440,24 @@ async function closeFront(page) {
         await nap(900);
         const cog = await lookCog(s.page);
         assert.ok(cog && cog.onTop, `${name} ${id}: the cog is over the Look`);
-        compactCog(`${name} ${id}`, cog, r.offCog);
+        await cogSpot(`${name} ${id}`, s.page, cog, r.offCog);
+        if (VARIANTS[name].phone) { // the Look's own menu (its app switcher and main action) is the fixed bar at the bottom, clear of Home and Settings
+          r[id + 'Menu'] = await fr.locator('body').evaluate((b, sel) => {
+            const box = el => { const q = el.getBoundingClientRect(); return { x: Math.round(q.x), y: Math.round(q.y), r: Math.round(q.right), b: Math.round(q.bottom) }; };
+            const main = document.querySelector(sel.main), apps = sel.app ? [...document.querySelectorAll(sel.app)].slice(0, 3) : [];
+            scrollTo(0, 400); for (const el of document.querySelectorAll('*')) if (el.scrollHeight > el.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(el).overflowY)) el.scrollTop = 400;
+            return { vw: innerWidth, vh: innerHeight, main: box(main), apps: apps.map(box), fixed: (() => { for (let el = main; el && el !== document.body; el = el.parentElement) if (getComputedStyle(el).position === 'fixed') return 'fixed'; return getComputedStyle(main).position; })() };
+          }, { main: B.main || B.write, app: B.menuApps || B.app });
+          const m = r[id + 'Menu'], corner = q => (q.x < 64 || q.r > m.vw - 64) && q.b > m.vh - 64;
+          assert.equal(m.fixed, 'fixed', `${name} ${id}: the menu is fixed`);
+          for (const q of [m.main, ...m.apps]) assert.ok(q.y >= m.vh * 0.6 && q.b <= m.vh, `${name} ${id}: the menu sits at the bottom, scrolled too ${JSON.stringify(m)}`);
+          assert.ok(!corner(m.main), `${name} ${id}: the main action leaves Home and Settings their corners ${JSON.stringify(m)}`);
+          if (B.app || B.menuApps) assert.ok(m.apps.length > 0, `${name} ${id}: the apps are in the menu`);
+          // Home brings the Look back to its main view: scrolled back to the top.
+          await s.page.locator('.wos-look-home').click(); await nap(300);
+          r[id + 'Home'] = await fr.locator('body').evaluate(() => Math.max(scrollY, ...[...document.querySelectorAll('*')].map(el => el.scrollTop)));
+          assert.equal(r[id + 'Home'], 0, `${name} ${id}: Home scrolls the Look back to the top`);
+        }
         r[id + 'Fits'] = await s.page.frameLocator('.wos-look-frame').locator('body').evaluate(b => ({ w: innerWidth, h: innerHeight, sw: document.documentElement.scrollWidth }));
         assert.ok(r[id + 'Fits'].sw <= r[id + 'Fits'].w + 1, `${name} ${id}: no sideways scroll ${JSON.stringify(r[id + 'Fits'])}`);
         await shot(s.page, `looks-${name}-${id}.png`);

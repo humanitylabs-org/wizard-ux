@@ -51,6 +51,13 @@ row `#f1f4f9` (hover `#e8edf5`); line `#dbe2ec`; ink `#1d2533`; sub `#556073`; a
 - Hover/focus: the row darkens a touch, lifts 1 px and gets a 2 px ring in its group colour. Tap:
   `chats.open(id, tapped element)`.
 
+## Phone menu
+
+Under 760 px the Apps island floats at the bottom between the corners (smaller tiles, one row scrolling sideways),
+with "+ New chat" centred above it on a sea-coloured bar. Its two bottom corners (64 x 64 px) stay free for Wizard's
+own Home (left) and Settings (right), and nothing the owner needs is left at the top (LOOKS.md, the phone menu at the
+bottom).
+
 ## Contrast
 Ink and sub pass 4.5:1 on white, the row grey and the state tints; state text colours pass on their tints and on
 white; white on the amber chip, the accent button and the red badge passes 4.5:1.

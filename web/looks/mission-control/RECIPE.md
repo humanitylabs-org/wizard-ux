@@ -50,6 +50,13 @@ with pale green ink). Desktop: a side panel on the right with the wall beside it
   never by opacity).
 - Tap a feed: `chats.open(id, tapped element)`. Feeds are kept between paints so focus stays put.
 
+## Phone menu
+
+Under 760 px the consoles leave the deck for a fixed console bar at the bottom (the deck's green line on top), one row
+scrolling sideways, with Transmit centred above it; the deck scrolls away with the wall. Its two bottom corners (64 x
+64 px) stay free for Wizard's own Home (left) and Settings (right), and nothing the owner needs is left at the top
+(LOOKS.md, the phone menu at the bottom).
+
 ## Contrast
 Ink `#b9f7c8`, dim text `#7fb592`, snoozed `#8fb39b` and amber `#ffb02e` / `#e8b866` all pass 4.5:1 on the panels
 (`#08160e`, `#071209`, `#171003`); filled amber tags use near-black ink. Lamps are 3:1 or more against the rows.

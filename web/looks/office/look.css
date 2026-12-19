@@ -3,8 +3,8 @@
 html, body { margin: 0; height: 100%; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; -webkit-tap-highlight-color: transparent; user-select: none; }
 body { --wall: #c9b48f; --wall2: #b39c75; --floor: #8a6a4a; --tile: #7d5f41; --ink: #2a2118; overflow: hidden auto; background: repeating-conic-gradient(var(--floor) 0 25%, var(--tile) 0 50%) 0 0 / 32px 32px; color: var(--ink); }
 body[data-lights="night"] { --wall: #3d3a52; --wall2: #2f2c40; --floor: #3a3040; --tile: #322937; --ink: #f1e6c8; }
-.wall { position: sticky; top: 0; z-index: 2; padding: max(12px, env(safe-area-inset-top)) 64px 10px 12px; background: linear-gradient(var(--wall) 0 85%, var(--wall2) 85%); border-bottom: 4px solid #0004; }
-.wall h1 { margin: 0 0 8px; font-size: 18px; letter-spacing: .08em; text-transform: uppercase; }
+.wall { position: relative; z-index: 2; padding: max(12px, env(safe-area-inset-top)) 64px 10px 12px; background: linear-gradient(var(--wall) 0 85%, var(--wall2) 85%); border-bottom: 4px solid #0004; }
+.wall h1 { margin: 0; font-size: 18px; letter-spacing: .08em; text-transform: uppercase; }
 #doors { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
 .door { flex: none; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 54px; padding: 6px 2px 4px; border: 3px solid #5b4330; border-bottom: 0; border-radius: 4px 4px 0 0; background: #8c5a36; color: #fbeed3; font: inherit; font-size: 9px; cursor: pointer; image-rendering: pixelated; }
 .door img { width: 26px; height: 26px; border-radius: 6px; background: #fbeed3; }
@@ -17,4 +17,13 @@ body[data-lights="night"] { --wall: #3d3a52; --wall2: #2f2c40; --floor: #3a3040;
 .desk[data-unread="true"] .nm { background: #2b6cb0; }
 .desk[data-status="needs-you"] .nm { background: #c53030; }
 #empty { padding: 40px 20px; text-align: center; color: #fbeed3; }
-#talk { position: fixed; bottom: max(14px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); padding: 12px 26px; border: 3px solid #2a2118; border-radius: 6px; background: #f6c445; color: #2a2118; font: inherit; font-size: 15px; font-weight: 700; box-shadow: 0 4px 0 #2a2118; cursor: pointer; }
+#talk { padding: 12px 26px; border: 3px solid #2a2118; border-radius: 6px; background: #f6c445; color: #2a2118; font: inherit; font-size: 15px; font-weight: 700; box-shadow: 0 4px 0 #2a2118; cursor: pointer; }
+/* The bottom menu (LOOKS.md, the phone menu at the bottom; wizard-messenger issue 905): the Look's own switchers sit
+ * near the thumb, fixed, never in a bar at the top. The two bottom corners (64 x 64 px) stay free for Wizard's own Home
+ * (left) and Settings (right) on a phone; on a desktop the main action sits centred, clear of the corners. */
+#menu { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; display: grid; gap: 6px; padding: 8px 8px max(10px, env(safe-area-inset-bottom)); background: linear-gradient(var(--wall2) 0 6px, var(--wall) 6px); border-top: 4px solid #0004; }
+#doors { min-width: 0; }
+#doors > :first-child { margin-left: auto; }
+#doors > :last-child { margin-right: auto; }
+#talk { position: static; justify-self: center; transform: none; min-height: 44px; max-width: calc(100% - 128px); }
+#floor, #empty { padding-bottom: 190px; }

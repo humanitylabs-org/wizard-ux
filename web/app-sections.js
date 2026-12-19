@@ -18,7 +18,7 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.appParts = window.WizCore.appParts || {};
-window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelHold, appsPanelHoldEnd, appsPanelHoldMove, appsPanelOn, appsPanelOpen, appsPanelToggled, appsStep, appsStepping, CHATS_APP, closeSheets, closeWin, esc, goDesk, HOME, launcher, LIVE, mainChats, openApp, openSheet, paintOrbApp, renderDots, renderLauncher, save, store, syncDesks, toast, vib, winApp }) {
+window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelHold, appsPanelHoldEnd, appsPanelHoldMove, appsPanelOn, appsPanelOpen, appsPanelToggled, appsStep, appsStepping, CHATS_APP, closeSheets, closeWin, esc, gearState, goDesk, HOME, launcher, LIVE, mainChats, openApp, openSheet, paintOrbApp, renderDots, renderLauncher, save, store, syncDesks, toast, vib, winApp }) {
   // The sections in bar order (core/phone-bar.js order(): Home · Chats | Messages · Apps)
   const SEC_ORDER = ['home', 'chats', 'slot', 'apps'];
   const secOrder = () => window.WizCore.phoneBar?.order?.() || SEC_ORDER;
@@ -210,6 +210,12 @@ window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelH
     const appsWin = s.apps ? secW()[s.apps.focus] || secW()[s.apps.wins[0]] : null, appsApp = appsWin ? winApp(appsWin) : null;
     return secBar().tiles({ CHATS_APP, slotApp, isPinned: !!secPinned(), appsApp, badge: id => N?.label(id) || '' });
   }
+  /* With Looks on (switch wizard/looks; wizard-messenger issue 905) Settings sits in the bar's bottom right corner, the spot
+   * every Look keeps for it, so Classic's Settings is where every other Look's is; Home's gear steps aside then
+   * (core/looks.css). Switch off: no tile, the gear stays top right as before. */
+  const secCog = () => window.WosLooks?.on ? gearState() : null;
+  try { new MutationObserver(() => sectionsPaint()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] }); } catch (_) {}
+  addEventListener('wizard:notify-attention', () => sectionsPaint());
   var secPainted = '';
   function sectionsPaint() {
     if (!secReady) return;
@@ -223,7 +229,7 @@ window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelH
     // the orb wears the lit tile's icon (core/phone-bar.js), so it is painted with the bar (wizard-ux issue 2635)
     if (typeof paintOrbApp === 'function') paintOrbApp();
     if (menu) dock.dataset.secMenu = menu; else delete dock.dataset.secMenu;
-    const { left: l, right: r } = secBar().html(t, { here, menu, esc });
+    const { left: l, right: r } = secBar().html(t, { here, menu, esc, cog: secCog() });
     if (l + r === secPainted) return;
     secPainted = l + r; secPut(L, l); secPut(R, r);
   }
@@ -239,6 +245,7 @@ window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelH
     const b = secTileOf(e); if (!b || !secOn()) return;
     e.stopPropagation();
     if (Date.now() < secQuiet || Date.now() - (appVars.dockSwiped || 0) < 400) return;
+    if (b.dataset.sec === 'settings') { vib(6); openSheet('settings'); return; } // (the Looks corner, secCog)
     if (b.dataset.sec === 'home' && secHomeTap?.double()) { vib(6); secSnap(secHomeSettings); return; } // (issue 2647)
     // One menu on the bar: the Messenger slot tapped while it is in front opens its app menu (again: it closes).
     if (b.dataset.sec === 'slot') {

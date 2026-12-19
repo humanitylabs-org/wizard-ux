@@ -42,6 +42,13 @@ beside it; on a phone a sheet rising from the bottom.
   scrolling its cards; between 760 and 1099 px the time drops to its own line under the state.
 - `prefers-reduced-motion`: no pulse, no lift.
 
+## Phone menu
+
+Under 760 px the app chips leave the top bar for a fixed white bar at the bottom: the chips in one row that scrolls
+sideways, "+ New chat" centred above them. The page leaves 128 px at its foot. Its two bottom corners (64 x 64 px)
+stay free for Wizard's own Home (left) and Settings (right), and nothing the owner needs is left at the top (LOOKS.md,
+the phone menu at the bottom).
+
 ## Start
 Load `options.get` (and `options.watch`), `chats.list`, `apps.list`; paint (one button per chat kept in a Map so
 focus survives repaints); call `ready()` within 5 s via `Promise.all(...).finally()`; then `chats.watch` keeps the

@@ -27,7 +27,7 @@ dark text). On a desktop a panel on the right with the feed beside it; on a phon
   is set. 80 px kept empty at the bottom of the sidebar for the shell's cog corner; feed rows keep 64 px clear on the
   right.
 - Phone (below 760 px): a 64 px header in the sidebar colour ("W" badge and "Wizard HQ", 72 px clear on the right for
-  the cog), and under it the sidebar becomes one horizontal strip of rounded pills: the three channels, then the apps.
+  the cog); the sidebar becomes the bottom menu (below).
 - Tap a channel: the feed scrolls to that channel's section. Tap an app: `apps.open(id, element)`.
 
 ## Feed
@@ -46,6 +46,15 @@ dark text). On a desktop a panel on the right with the feed beside it; on a phon
 - Empty sections: "Nobody is waiting on you.", "Nobody is busy right now.", "Nothing finished yet."; no chats at all:
   "It's quiet in here. Message Wizard to get something going."
 - Bottom: a dock with a full-width input-like button "Message Wizard…" and a violet return key; tap: `compose.open()`.
+
+## Phone menu
+
+Under 760 px the sidebar is a fixed bottom menu of two rows in the sidebar colour, with the "Message Wizard…" dock
+fixed right above it. Row one: the three channels as rounded 14 px pills, centred across the full width (above the
+corners, so all three always show and none hides behind a corner). Row two, 60 px tall and 64 px clear at each side:
+the app pills, scrolling sideways when there are many (its right edge fades out over 28 px to show there is more). Its two bottom corners (64 x 64 px) stay free for Wizard's own
+Home (left) and Settings (right), and nothing the owner needs is left at the top (LOOKS.md, the phone menu at the
+bottom).
 
 ## Contrast
 All text is dark on the off-white feed (dim grey `#5f5b6e` is 6:1) or light on the indigo sidebar; badges are white on
