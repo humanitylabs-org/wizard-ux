@@ -81,7 +81,7 @@ const WINDOWED = {
   board: { desktop: 'side-right', phone: 'sheet', own: 'rgb(36, 83, 201)', bar: 'tab', font: /system-ui/, compose: '#new', ownApps: true },
   glass: { desktop: 'center-card', phone: 'sheet', own: 'rgb(94, 224, 230)', bar: 'plain', font: /system-ui/, compose: '#new', ownApps: true },
   'video-call': { desktop: 'side-right', phone: 'sheet', own: 'rgb(60, 207, 122)', bar: 'plain', font: /system-ui/, compose: '#new', ownApps: true },
-  'retro-98': { desktop: 'center-card', phone: 'full', own: 'rgb(0, 0, 128)', bar: 'banner', font: /system-ui/, compose: '#new', ownApps: true },
+  'retro-98': { desktop: 'center-card', phone: 'full', own: 'rgb(0, 0, 128)', bar: 'banner', accent: 'rgb(0, 0, 128)', font: /system-ui/, compose: '#new', ownApps: true },
   paper: { desktop: 'center-card', phone: 'sheet', own: 'rgb(26, 26, 26)', bar: 'plain', font: /Georgia/, compose: '#new', ownApps: true },
 };
 const VARIANTS = { phone: { w: 390, h: 844, phone: true }, desktop: { w: 1440, h: 900 }, apps: { w: 1440, h: 900, view: 'ai-apps' }, narrow: { w: 900, h: 800 }, appsnarrow: { w: 900, h: 800, view: 'ai-apps', noCog: true } }; // AI apps below 1100 px: the phone's bar, no cog in Classic (the Look draws its own top right)
