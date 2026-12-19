@@ -600,6 +600,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
                 // Same host as the load we're waiting on, so a late paint of an abandoned attempt can't count, nor
                 // one from a page whose process is being ended (wizard-ux issue 2313: it reset a safe-mode restart).
                 if (view == endingPage || view != web) return;
+                if (qaSkipPaints > 0 && MainActivity.this instanceof AppSessionActivity) { qaSkipPaints--; return; }
                 if (isWeb(url) && !mainFailed && sameHost(url, wantUrl)) landed();
             }
 
@@ -1040,8 +1041,8 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         if (ReachPolicy.failNow(n[0], n[1], ServerOrigin.needsTailscale(ai.wizards.os.device.AppState.origin(this)))) showOffline(null);
         // Instant home-screen apps (wizard-ux issue 1830): a Wizard window was answered a moment ago on this network, so
         // a pinned window leaves Connecting out; Can't reach still comes at GIVE_UP_MS if nothing paints.
-        else if (this instanceof AppSessionActivity && PinInstant.skipConnecting(this)) android.util.Log.i("WizardOSReach", "connecting skipped: reached recently");
-        else { pinShotHide("Connecting"); reach.connecting(); pollReachHealth(); }
+        else if (this instanceof AppSessionActivity && PinInstant.skipConnecting(this)) { android.util.Log.i("WizardOSReach", "connecting skipped: reached recently"); reachEvent("connecting", "skipped", true); }
+        else { pinShotHide("Connecting"); reach.connecting(); pollReachHealth(); reachEvent("connecting", "skipped", false); }
     };
 
     private final Runnable reachGiveUp = () -> giveUp(null, false);
@@ -1070,13 +1071,17 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
             main.post(() -> {
                 if (askingWatch == watch) askingWatch = -1;
                 if (reach != null) { reachHealthStatus = status; reach.health(status); } // wizard-ux issue 2313
+                if (status == -1) boxQuietAt = android.os.SystemClock.uptimeMillis();
                 if (watch != reachWatch || failed != mainFailed || pagePainted || isFinishing() || isDestroyed()) return;
-                ReachPolicy.NoPaint next = ReachPolicy.noPaint(status, hung, failed, slowMarks, noPaintRecoveries, !(this instanceof AppSessionActivity));
+                ReachPolicy.NoPaint next = ReachPolicy.noPaint(status, hung, failed, slowMarks, noPaintRecoveries, !(this instanceof AppSessionActivity), pageAnswered);
                 android.util.Log.i("WizardOSReach", "nothing painted: box " + status + (hung ? ", page process stuck" : "")
                         + (failed ? ", load failed" : "") + ", " + slowMarks + " marks, " + noPaintRecoveries + " recoveries: " + next);
+                reachEvent("noPaint", "health", status, "hung", hung, "failed", failed, "answered", pageAnswered, "marks", slowMarks,
+                        "recoveries", noPaintRecoveries, "decision", next.name(), "deviceNet", DeviceNet.state(this));
                 switch (next) {
                     case CANT_REACH: showOffline(why); break;
                     case WAIT: slowMarks++; keepWaiting(failed); break;
+                    case RELOAD: reloadPage(); break;
                     case RECOVER: recoverPage(false); break;
                     default: recoverPage(true); break;
                 }
@@ -1097,6 +1102,64 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
             quietPending = true;
             main.postDelayed(quietRetry, ReachPolicy.quietRetryDelay(quietTries++));
         }
+    }
+
+    /** Wizard-ux issue 3161: a pinned window the box answers, whose page runs script but hasn't painted at a mark: the
+     *  same page loads again past the cache under its cover, keeping its marks, so the next mark rebuilds it. */
+    private void reloadPage() {
+        if (web == null) return;
+        reachWatch++; // a health answer still on its way is for the load being replaced
+        slowMarks++;
+        freshLoad = true;
+        web.getSettings().setCacheMode(WebSettings.LOAD_NO_CACHE);
+        mainFailed = false;
+        String u = isWeb(wantUrl) ? wantUrl : startUrl(getIntent());
+        wantUrl = u;
+        keepWaiting(false);
+        android.util.Log.w("WizardOSReach", "nothing painted with the box answering: loading the page again past the cache");
+        reachEvent("reload", "marks", slowMarks);
+        web.loadUrl(u);
+    }
+
+    /** Wizard-ux issue 3161: a pinned window that hasn't painted tries a new load at once (the box answers again, or the
+     *  network really changed): the load that began on a stale tunnel may hang with no error and is never retried. */
+    private void freshTry(String why) {
+        if (web == null || reach == null) return;
+        android.util.Log.i("WizardOSReach", "fresh load: " + why);
+        reachEvent("fresh", "why", why);
+        if (reach.isOffline()) { retryReach(); return; }
+        go(isWeb(wantUrl) ? wantUrl : startUrl(getIntent()));
+    }
+
+    private boolean pinned() { return this instanceof AppSessionActivity; }
+
+    /** Wizard-ux issue 3161: the page being watched committed since its load began (navStarted; a reloadPage keeps it). */
+    private boolean pageAnswered;
+    /** Wizard-ux issue 3161: when the box's health check last didn't answer (uptime ms, 0: not yet). */
+    private long boxQuietAt;
+    /** Emulator checks (PinInstantScenario) only: this many next paints of a pinned page are not seen, as on a phone
+     *  whose page was served and never painted. */
+    static volatile int qaSkipPaints = 0;
+
+    /** A pinned window whose page hasn't painted, with a load being watched. */
+    private boolean pinnedWaiting() {
+        return pinned() && !pagePainted && web != null && reach != null && isWeb(wantUrl);
+    }
+
+    private String windowKind;
+    /** Wizard-ux issue 3161: which window a diagnostics event came from ("main", "app-session:<app id>"). */
+    String windowKind() {
+        if (windowKind == null) windowKind = ReachPolicy.windowKind(pinned(), pinned() ? HomeScreenShortcuts.appId(this, getIntent()) : null);
+        return windowKind;
+    }
+
+    /** Wizard-ux issue 3161: a reach step goes to the diagnostics ring with its window (numbers and short reasons only,
+     *  never a URL or page text), so a window stuck on Connecting can be read back from the box. */
+    void reachEvent(String what, Object... kv) {
+        Object[] all = new Object[kv.length + 2];
+        all[0] = "window"; all[1] = windowKind();
+        System.arraycopy(kv, 0, all, 2, kv.length);
+        ScrollCaptureDiagnostics.record("Reach." + what, ScrollCaptureDiagnostics.fields(all));
     }
 
     /** Connecting over a page that hasn't painted: an offline screen already up gives way to it. */
@@ -1126,6 +1189,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         main.removeCallbacks(quietRetry);
         quietPending = false;
         android.util.Log.w("WizardOSReach", "recovering the page" + (safeLoad ? " in safe mode" : "") + " (" + noPaintRecoveries + ")");
+        reachEvent("recover", "safe", safeLoad, "recoveries", noPaintRecoveries);
         final WebView ended = web;
         endingPage = ended;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && ended != null) {
@@ -1213,6 +1277,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         restartTaps++;
         lastRestartSafe = safe;
         android.util.Log.w("WizardOSReach", "Restart Wizard" + (safe ? " in safe mode" : "") + " (" + restartTaps + ")");
+        reachEvent("restart", "safe", safe, "taps", restartTaps);
         Toast.makeText(this, safe ? ReachPolicy.RESTARTING_SAFE : ReachPolicy.RESTARTING, Toast.LENGTH_SHORT).show();
         reachWatch++; // a health answer still on its way is for the page being ended
         freshLoad = true;
@@ -1279,9 +1344,15 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
                 main.post(() -> {
                     reachHealthAsking = false;
                     if (isFinishing() || isDestroyed() || reach == null || !reach.isShowing()) return;
+                    int was = reachHealthStatus;
                     reachHealthStatus = status;
                     reach.health(status);
-                    if (resumed) main.postDelayed(reachHealth, ReachPolicy.HEALTH_POLL_MS);
+                    if (status != was) reachEvent("health", "status", status);
+                    if (status == -1) boxQuietAt = android.os.SystemClock.uptimeMillis();
+                    // Wizard-ux issue 3161: the box answers again while a pinned page that left on the dead route hasn't
+                    // painted: a fresh load now.
+                    if (ReachPolicy.freshOnAnswer(pinned(), pagePainted, was, status, reachSince < boxQuietAt)) freshTry("box answers");
+                    if (resumed) main.postDelayed(reachHealth, ReachPolicy.healthPollMs(pinned(), pagePainted, status));
                 });
             }, "reach-recovery-health").start();
         }
@@ -1372,6 +1443,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         mainFailed = false;
         wantUrl = url;
         pagePainted = false;
+        pageAnswered = false;
         pinPageShown = false;
         pinLanded = false;
         pinPageAt = 0;
@@ -1392,9 +1464,11 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         main.postDelayed(reachGiveUp, ReachPolicy.GIVE_UP_MS);
         main.removeCallbacks(hangProbe);
         main.postDelayed(hangProbe, ReachPolicy.HANG_PROBE_MS);
+        reachEvent("arm", "recoveries", noPaintRecoveries, "deviceNet", DeviceNet.state(this));
     }
 
     void landed() {
+        if (!pagePainted) reachEvent("landed", "ms", android.os.SystemClock.uptimeMillis() - reachSince, "recoveries", noPaintRecoveries);
         PinInstant.reached(this);
         reachWatch++;
         pinLanded = true;
@@ -1452,6 +1526,8 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
      *  never paints still ends on the offline screen at GIVE_UP_MS, and only a paint (landed) clears that. */
     void answered(String url) {
         if (!ReachPolicy.answerDisarms(isWeb(url), mainFailed, sameHost(url, wantUrl))) return;
+        if (!pagePainted && !pageAnswered) reachEvent("answered", "ms", android.os.SystemClock.uptimeMillis() - reachSince);
+        pageAnswered = true;
         PinInstant.reached(this);
         main.removeCallbacks(reachMark);
         if (reach != null && ReachPolicy.answerHides(reach.isShowing(), reach.isOffline())) reach.hide();
@@ -1508,7 +1584,8 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
             pinStalls++;
             pinShotLoading();
             pinOfferReload();
-            if (next == PinInstantPolicy.Stall.RELOAD) recoverPage(false);
+            // Wizard-ux issue 3161: not when the reach marks already rebuilt this page (one rebuild, not two in a row).
+            if (next == PinInstantPolicy.Stall.RELOAD) { if (noPaintRecoveries == 0) recoverPage(false); }
             else main.postDelayed(this, PinInstantPolicy.RELOAD_AFTER_MS);
         }
     };
@@ -1617,6 +1694,8 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
     long pinCoverDrawnAt() { return pinCoverDrawnAt; }
     boolean pinPlaceholderShowing() { return pinShot != null && !pinShotIsPicture; }
     boolean reachOfflineShowing() { return reach != null && reach.isShowing() && reach.isOffline(); }
+    /** Emulator checks (PinInstantScenario, wizard-ux issue 3161): any reach screen (Connecting or Can't reach) is up. */
+    boolean reachShowingForQa() { return reach != null && reach.isShowing(); }
 
     /** The placeholder: the app's icon and name on the worn skin's background, a quiet progress line under them. */
     private View pinPlaceholder(Object[] label) {
@@ -1741,6 +1820,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         if (reach == null || web == null || !ReachPolicy.retryQuietly(w, since, reach.isOffline())) { giveUp(why, false); return; }
         long wait = ReachPolicy.quietRetryDelay(quietTries++);
         android.util.Log.i("WizardOSReach", "quiet retry in " + wait + "ms after " + since + "ms: " + w + " " + why);
+        reachEvent("quiet-retry", "try", quietTries, "after", since, "error", ReachPolicy.reportError(why));
         // Never the failed load's error page: Connecting covers it (a pinned window that skips Connecting keeps its cover).
         if (!(this instanceof AppSessionActivity && PinInstant.skipConnecting(this) && pinShot != null)) { pinShotHide("Connecting"); reach.connecting(); }
         main.removeCallbacks(quietRetry);
@@ -1769,6 +1849,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         ReachPolicy.Why w = ReachScreen.why(this);
         reach.offline(w, why, ReachScreen.tailscaleInstalled(this));
         android.util.Log.i("WizardOSReach", "offline " + w + " " + why);
+        reachEvent("offline", "why", w.name(), "error", ReachPolicy.reportError(why), "deviceNet", DeviceNet.state(this));
         pollReachHealth(); // wizard-ux issue 2313: Open Troubleshooter while the box answers
         main.removeCallbacks(reachRetry);
         if (resumed) main.postDelayed(reachRetry, ReachPolicy.RETRY_MS);
@@ -1809,6 +1890,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
 
     /** Tailscale turning on (or the network coming back) retries at once instead of waiting for the next tick. */
     private void watchNetwork() {
+        if (pinned()) pinNetKey = netKey(); // the network as the first load leaves: only a later change starts a fresh one (issue 3161)
         try {
             android.net.ConnectivityManager cm = getSystemService(android.net.ConnectivityManager.class);
             if (cm == null) return;
@@ -1854,6 +1936,12 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
 
     void netChanged() {
         tailnetAsk++; // wizard-ux issue 2054: a health answer from before this change no longer speaks for the screen
+        // Wizard-ux issue 3161: a pinned window that hasn't painted decides once the burst settles (pinNetSettled).
+        if (pinnedWaiting()) {
+            main.removeCallbacks(pinNetSettled);
+            main.postDelayed(pinNetSettled, ReachPolicy.NET_SETTLE_MS);
+            return;
+        }
         // Wizard-ux issue 2008: a quiet try is waiting and the network changed (the Tailscale tunnel came up): try now.
         if (reach != null && !reach.isOffline() && mainFailed && quietPending) {
             main.removeCallbacks(quietRetry); // still pending: it runs once the burst settles
@@ -1869,6 +1957,46 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         if (reach == null || !reach.isOffline()) return;
         main.removeCallbacks(netSettled);
         main.postDelayed(netSettled, ReachPolicy.NET_SETTLE_MS);
+    }
+
+    /** The network as last seen by a pinned window that hasn't painted (wizard-ux issue 3161). */
+    private String pinNetKey = "";
+
+    /** Wizard-ux issue 3161: the network settled while a pinned page hasn't painted. A real change (netKey) with a
+     *  network that can reach the box starts a fresh load at once; anything else is what netChanged does for any window. */
+    private final Runnable pinNetSettled = () -> {
+        if (!pinnedWaiting() || isFinishing() || isDestroyed()) return;
+        String key = netKey();
+        boolean changed = !key.equals(pinNetKey);
+        pinNetKey = key;
+        long since = android.os.SystemClock.uptimeMillis() - reachSince;
+        if (changed) reachEvent("network", "deviceNet", DeviceNet.state(this));
+        if (resumed && ReachPolicy.freshOnNetChange(true, this.pagePainted, changed, ReachScreen.why(this), since)) { freshTry("network"); return; }
+        if (reach.isOffline()) netSettled.run();
+        else if (mainFailed && quietPending) { main.removeCallbacks(quietRetry); main.post(quietRetry); }
+    };
+
+    /** The default network, whether it is a VPN and validated, and the real networks under it: what a change has to
+     *  move to count (a signal-strength update moves none of it). Network ids only. */
+    @SuppressWarnings("deprecation") // getAllNetworks: the one call that lists every network, on every API level we run
+    private String netKey() {
+        try {
+            android.net.ConnectivityManager cm = getSystemService(android.net.ConnectivityManager.class);
+            if (cm == null) return "";
+            android.net.Network active = cm.getActiveNetwork();
+            android.net.NetworkCapabilities c = active == null ? null : cm.getNetworkCapabilities(active);
+            StringBuilder k = new StringBuilder(String.valueOf(active)).append('|')
+                    .append(c != null && c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)).append('|')
+                    .append(c != null && c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED));
+            java.util.List<String> real = new java.util.ArrayList<>();
+            for (android.net.Network n : cm.getAllNetworks()) {
+                android.net.NetworkCapabilities nc = cm.getNetworkCapabilities(n);
+                if (nc != null && nc.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                        && !nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)) real.add(String.valueOf(n));
+            }
+            java.util.Collections.sort(real);
+            return k.append('|').append(real).toString();
+        } catch (RuntimeException e) { return ""; }
     }
 
     /** A page has painted since the last main-frame load began (wizard-ux issue 2054). */
@@ -2095,7 +2223,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         if(!hasFocus)ScrollCaptureDiagnostics.arm("window-focus-lost");
-        ScrollCaptureDiagnostics.record("Activity.onWindowFocusChanged",ScrollCaptureDiagnostics.fields("hasFocus",hasFocus));
+        ScrollCaptureDiagnostics.record("Activity.onWindowFocusChanged",ScrollCaptureDiagnostics.fields("hasFocus",hasFocus,"window",windowKind()));
         super.onWindowFocusChanged(hasFocus);
         if(hasFocus)ScrollCaptureDiagnostics.resumed(this);
         if (hasFocus && immersive) applyImmersive(true); // a dialog or the shade can bring the bars back
@@ -2105,7 +2233,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
     protected void onResume() {
         super.onResume();
         HangWatch.start(this); // saves the UI thread's stack if it freezes while WizardOS is in front (wizard-ux#1762)
-        ScrollCaptureDiagnostics.record("Activity.onResume",ScrollCaptureDiagnostics.fields());
+        ScrollCaptureDiagnostics.record("Activity.onResume",ScrollCaptureDiagnostics.fields("window",windowKind()));
         if (web == null) return; // Connect owns the screen until an origin is set
         ScrollCaptureDiagnostics.resumed(this);
         web.onResume();
@@ -2143,7 +2271,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
 
     @Override public void onTopResumedActivityChanged(boolean top) {
         if(android.os.Build.VERSION.SDK_INT>=29)super.onTopResumedActivityChanged(top);
-        ScrollCaptureDiagnostics.record("Activity.onTopResumedActivityChanged",ScrollCaptureDiagnostics.fields("top",top));
+        ScrollCaptureDiagnostics.record("Activity.onTopResumedActivityChanged",ScrollCaptureDiagnostics.fields("top",top,"window",windowKind()));
     }
     @Override public void onConfigurationChanged(android.content.res.Configuration c) {
         super.onConfigurationChanged(c);
@@ -2237,7 +2365,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
     @Override
     protected void onPause() {
         ScrollCaptureDiagnostics.arm("activity-pause");
-        ScrollCaptureDiagnostics.record("Activity.onPause",ScrollCaptureDiagnostics.fields());
+        ScrollCaptureDiagnostics.record("Activity.onPause",ScrollCaptureDiagnostics.fields("window",windowKind()));
         if (web != null && !(this instanceof AppSessionActivity)) web.evaluateJavascript(WizardLook.READ_JS, raw -> WizardLook.save(this, raw)); // the reach/Connect screens wear the last skin
         if (this instanceof AppSessionActivity && web != null) web.evaluateJavascript("window.__wosSessionCheckpoint?.()", null);
         if (this instanceof AppSessionActivity) pinShotSave();

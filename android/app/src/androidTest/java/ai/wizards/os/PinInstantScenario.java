@@ -55,6 +55,11 @@ import static org.junit.Assert.*;
  *  3b. (wizard-ux issue 1959) The app's address is a redirect and its frame never finishes loading (a picture the box
  *     holds 15 s), so the pinned page never says the app has loaded: the cover still leaves within 2 s of the pinned
  *     page painting, the app is on screen, and on the next open the phone no longer reads the redirect itself.
+ *  4. (wizard-ux issue 3161) The pinned page is served and never paints (its paints aren't seen), the box answering its
+ *     health check: the window loads it again, then rebuilds it, and lands within ~20 s with no tap; the steps are in
+ *     the diagnostics ring with the window (app-session:qa-pin).
+ *  5. (wizard-ux issue 3161) The box drops off the route (every request held, as on a stale tunnel) while the pinned
+ *     icon opens, then comes back after ~20 s: the app lands within a few seconds of the box answering, no tap.
  * Run by {@link DeviceBridgeE2eTest}. Numbers and screenshots go to logcat (tags WizardPinQa, PinShot).
  */
 final class PinInstantScenario {
@@ -247,6 +252,50 @@ final class PinInstantScenario {
             }
             box.redirectStart = false; box.holdPictureMs = 0;
 
+            // 4. served, never painted, box answering (wizard-ux issue 3161): reload, rebuild, landed by itself
+            close(c);
+            box.clear();
+            long seq4 = ScrollCaptureDiagnostics.RING.sequence();
+            MainActivity.qaSkipPaints = 2; // the first load and its reload never paint
+            long t4 = open(c);
+            waitResumed(10000);
+            long landed4 = waitReach("landed", seq4, t4, 40000);
+            long took4 = landed4 < 0 ? -1 : landed4 - t4;
+            List<String> steps4 = reachSteps(seq4);
+            Log.i(TAG, "never painted: landed after " + took4 + " ms; steps " + steps4 + "; box saw " + box.files());
+            MainActivity.qaSkipPaints = 0;
+            assertTrue("never painted: the window landed by itself; steps " + steps4, landed4 >= 0);
+            assertTrue("never painted: landed within ~20 s (" + took4 + " ms)", took4 <= 2 * ReachPolicy.GIVE_UP_MS + 6000);
+            int reload4 = steps4.indexOf("reload"), recover4 = steps4.indexOf("recover");
+            assertTrue("never painted: it loaded the page again, then rebuilt it: " + steps4, reload4 >= 0 && recover4 > reload4);
+            assertTrue("never painted: the ring names the window", ScrollCaptureDiagnostics.RING.json(null).contains("app-session:" + APP));
+            device.pressHome();
+            SystemClock.sleep(1200);
+
+            // 5. the box drops off the route, then comes back (wizard-ux issue 3161): the app within seconds, no tap
+            close(c);
+            box.clear();
+            box.down = true;
+            long seq5 = ScrollCaptureDiagnostics.RING.sequence();
+            long t5 = open(c);
+            Activity a5 = waitResumed(10000);
+            SystemClock.sleep(Math.max(0, 20000 - (SystemClock.uptimeMillis() - t5)));
+            boolean[] up5 = new boolean[1];
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> up5[0] = ((MainActivity) a5).reachShowingForQa());
+            assertTrue("box down: a reach screen is up at 20 s", up5[0]);
+            shot(device, c, "box-down");
+            long back = SystemClock.uptimeMillis();
+            box.down = false;
+            long landed5 = waitReach("landed", seq5, back, 30000);
+            List<String> steps5 = reachSteps(seq5);
+            Log.i(TAG, "box back: landed " + (landed5 < 0 ? -1 : landed5 - back) + " ms after the box answered again; steps " + steps5);
+            assertTrue("box back: the window landed by itself; steps " + steps5, landed5 >= 0);
+            assertTrue("box back: landed within ~5 s of the box answering (+ one health timeout) (" + (landed5 - back) + " ms)",
+                    landed5 - back <= PinInstantPolicy.HEALTH_TIMEOUT_MS + ReachPolicy.HEALTH_POLL_QUIET_MS + 3000);
+            assertNotNull("box back: the live app", find(device, By.textStartsWith("Pinned app v"), 10000));
+            device.pressHome();
+            SystemClock.sleep(1200);
+
             Log.i(TAG, "pin instant open scenario passed");
         } finally {
             pinIcon(c, false);
@@ -257,6 +306,36 @@ final class PinInstantScenario {
             shell("svc wifi disable");
             device.pressHome();
         }
+    }
+
+    /** Wizard-ux issue 3161: the reach steps in the diagnostics ring after `seq` (Reach.<step>), oldest first. */
+    private static List<String> reachSteps(long seq) {
+        List<String> out = new ArrayList<>();
+        try {
+            org.json.JSONArray ev = new org.json.JSONObject(ScrollCaptureDiagnostics.RING.json(null)).getJSONArray("events");
+            for (int i = 0; i < ev.length(); i++) {
+                org.json.JSONObject e = ev.getJSONObject(i);
+                String m = e.optString("method");
+                if (e.optLong("seq") > seq && m.startsWith("Reach.")) out.add(m.substring(6));
+            }
+        } catch (org.json.JSONException e) { throw new AssertionError(e); }
+        return out;
+    }
+
+    /** The uptime of the first Reach.<step> after `seq` at or after `from`, or -1 within `ms`. */
+    private static long waitReach(String step, long seq, long from, long ms) {
+        long end = SystemClock.uptimeMillis() + ms;
+        while (SystemClock.uptimeMillis() < end) {
+            try {
+                org.json.JSONArray ev = new org.json.JSONObject(ScrollCaptureDiagnostics.RING.json(null)).getJSONArray("events");
+                for (int i = 0; i < ev.length(); i++) {
+                    org.json.JSONObject e = ev.getJSONObject(i);
+                    if (e.optLong("seq") > seq && ("Reach." + step).equals(e.optString("method")) && e.optLong("uptimeMs") >= from) return e.optLong("uptimeMs");
+                }
+            } catch (org.json.JSONException e) { throw new AssertionError(e); }
+            SystemClock.sleep(200);
+        }
+        return -1;
     }
 
     /** Nothing kept from an earlier run: no reached mark, no kept files, no saved pictures. */
@@ -419,6 +498,8 @@ final class PinInstantScenario {
          *  picture the box holds this long (its frame's load waits for it). */
         volatile boolean redirectStart = false;
         volatile long holdPictureMs = 0;
+        /** wizard-ux issue 3161: off the route, as on a stale tunnel: every request taken meanwhile is never answered. */
+        volatile boolean down = false;
 
         Box() throws IOException {
             new Thread(() -> {
@@ -436,6 +517,7 @@ final class PinInstantScenario {
 
         private void respond(Socket s) throws IOException {
             try (Socket client = s) {
+                if (down) { SystemClock.sleep(60000); return; } // never answered (the connection just goes away later)
                 client.setSoTimeout(15000);
                 InputStream in = new BufferedInputStream(client.getInputStream());
                 String request = line(in); if (request == null) return;
