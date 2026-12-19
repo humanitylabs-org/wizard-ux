@@ -6,7 +6,8 @@
   display: flex; align-items: center; gap: 4px; box-sizing: border-box;
   border-radius: 14px; color: var(--wz-text, white);
   box-shadow: 0 8px 28px color-mix(in srgb, black 40%, transparent); font: 500 .875rem/1.35 var(--wz-font-ui, inherit);
-  animation: wfr-in .32s ease-out both;
+  /* backwards, not both: a held fill would pin translate and the swipe (wizard-ux issue 3159) could not move it */
+  animation: wfr-in .32s ease-out backwards;
   /* The done note (wizard-ux#2866): at the bottom above the dock / composer, never over the page header; one
    * tappable line (the chat's title, cut to two lines) with Open, and ×. Opaque panel. */
   top: auto; bottom: calc(var(--dock-h, 4rem) + var(--safe-b, 0px) + 4.75rem); width: min(520px, calc(100vw - 32px)); padding: 4px 4px 4px 0;

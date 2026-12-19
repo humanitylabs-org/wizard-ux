@@ -1,6 +1,7 @@
 /* Small first-run touches (team feedback, #development 11 Dec 2026), kept calm:
  *  1. A finished long run gets a done note at the bottom: the chat's title and "is done" (e.g. "Thai learning app
- *     spec is done"), tappable to open that chat (phone: the chat view; desktop: the chat pane); × only dismisses.
+ *     spec is done"), tappable to open that chat (phone: the chat view; desktop: the chat pane); × only dismisses,
+ *     and so does a sideways swipe (the shared WizCore.swipeAway, wizard-ux issue 3159); a finger on it pauses its fade.
  *     Only for runs this page saw going for at least 3 minutes, or helper (background) work; once per run; never
  *     while that chat is the one in front (WizCore.status.front), and never over the page header. No hourly limit:
  *     the newest finish replaces the one showing. Settings › Chats & app screens › "Long-task done note" turns it
@@ -21,6 +22,8 @@
   'use strict';
   if (window.WosFirstRun || typeof document === 'undefined') return;
   const LONG_MS = 3 * 60e3;
+  const DONE_MS = 7000;   // the done note fades after this, unless a finger rests on it
+  const SWIPE = window.WizCore?.swipeAway || null;   // core/swipe-away.js (loads first in every shell page)
   const OFF_KEY = 'wos.celebrate.off';
   const TITLE_MAX = 80;
   const PREFS = '/wizard/v1/ui-preferences', SEED = '/wizard/v1/ui-preferences/seed';
@@ -70,10 +73,16 @@
     el.className = 'wfr-cele wfr-done' + (still() ? ' is-still' : ''); el.setAttribute('role', 'status'); el.dataset.session = id;
     el.innerHTML = '<button type="button" class="wfr-open"><span></span><b>Open</b></button><button type="button" class="wfr-x" aria-label="Close">\u00d7</button>';
     el.querySelector('span').textContent = doneLine(title);
-    el.querySelector('.wfr-open').onclick = () => { el.remove(); openChat(id); };
-    el.querySelector('.wfr-x').onclick = () => el.remove();
+    const hide = SWIPE?.timer() || (() => { let t = 0; return { set: (f, ms) => { clearTimeout(t); t = setTimeout(f, ms); }, clear: () => clearTimeout(t), hold() {} }; })();
+    const close = () => { hide.clear(); el.remove(); };
+    el.querySelector('.wfr-open').onclick = () => { close(); openChat(id); };
+    el.querySelector('.wfr-x').onclick = close;
+    // A sideways swipe puts it away like × (wizard-ux issue 3159, the shared gesture of issue 2596, on for everyone): only
+    // closes, never opens the chat; a finger resting on it pauses the auto-hide. Never up or down (dock, composer).
+    SWIPE?.(el, { x: true, y: 'none', onHold: on => hide.hold(on),
+      onDismiss: () => { hide.clear(); el.style.pointerEvents = 'none'; setTimeout(() => el.remove(), 180); } });
     document.body.appendChild(el);
-    setTimeout(() => { el.classList.add('is-out'); setTimeout(() => el.remove(), 400); }, 7000);
+    hide.set(() => { el.classList.add('is-out'); setTimeout(() => el.remove(), 400); }, DONE_MS);
   }
   function watchRuns(L) {
     const M = window.WizChatsListModel; if (!M?.isRunWorking) return;
