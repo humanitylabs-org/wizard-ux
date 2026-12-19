@@ -1,0 +1,65 @@
+{
+ "look": 1,
+ "id": "paper",
+ "name": "Paper",
+ "author": "Wizard",
+ "description": "Your chats printed on one calm white sheet, like the Morning Report: what needs your answer leads the page, then what is in progress and what is done, in plain black ink.",
+ "api": "wizard.look/1",
+ "entry": "index.html",
+ "preview": "preview.png",
+ "shells": [
+  "desktop",
+  "phone"
+ ],
+ "theme": {
+  "bg": "#ffffff",
+  "ink": "#1a1a1a",
+  "accent": "#9b1c1c"
+ },
+ "windows": {
+  "fontFallback": "serif",
+  "radius": 2,
+  "border": {
+   "width": 1,
+   "color": "#1a1a1a",
+   "style": "solid"
+  },
+  "shadow": "soft",
+  "titlebar": "plain",
+  "bubbles": {
+   "shape": "square",
+   "owner": {
+    "bg": "#1a1a1a",
+    "ink": "#ffffff"
+   },
+   "agent": {
+    "bg": "#f4f1ea",
+    "ink": "#1a1a1a"
+   }
+  },
+  "place": {
+   "desktop": "center-card",
+   "phone": "sheet"
+  }
+ },
+ "permissions": [
+  "chats.list",
+  "chats.watch",
+  "chats.open",
+  "apps.list",
+  "apps.open",
+  "compose.open"
+ ],
+ "options": [
+  {
+   "id": "type",
+   "label": "Type size",
+   "type": "choice",
+   "values": [
+    "regular",
+    "large"
+   ],
+   "default": "regular"
+  }
+ ]
+}

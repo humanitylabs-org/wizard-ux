@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; connect-src 'none'; frame-src 'none'">
+<title>Retro 98</title>
+<link rel="stylesheet" href="look.css">
+</head>
+<body data-text="normal">
+<header class="taskbar" id="taskbar">
+  <button id="start" class="start" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="menu"><span class="hat" aria-hidden="true"></span>Start</button>
+  <span class="sep" aria-hidden="true"></span>
+  <button id="new" class="task" type="button"><span class="pen" aria-hidden="true"></span>New chat</button>
+  <span id="count" class="count"></span>
+  <span class="tray"><span class="spk" aria-hidden="true"></span><time id="clock"></time></span>
+</header>
+<div id="menu" class="menu" role="menu" aria-label="Start" hidden>
+  <div class="stripe" aria-hidden="true"><span>Wizard</span></div>
+  <div class="items">
+    <button id="new-menu" class="mi" type="button" role="menuitem"><span class="pen big" aria-hidden="true"></span>New chat</button>
+    <div class="msep" aria-hidden="true"></div>
+    <div id="menu-apps" class="menu-apps"></div>
+  </div>
+</div>
+<main class="desk">
+  <nav id="icons" class="icons" aria-label="Your apps"></nav>
+  <div class="wins">
+    <p id="empty" class="win note" hidden><span class="ic info" aria-hidden="true"></span>No chats yet. Click New chat to start one.</p>
+    <section class="win" id="w-needs" data-group="needs" aria-labelledby="t-needs">
+      <h2 class="title"><span class="ic alert" aria-hidden="true"></span><span id="t-needs">Needs you</span><span class="tb" aria-hidden="true"><i>_</i><i>□</i><i>×</i></span></h2>
+      <div class="field"><div class="head" aria-hidden="true"><span>Name</span><span>Time</span></div><div class="list"></div><p class="empty">Nothing needs you right now.</p></div>
+      <div class="status"><span class="n"></span></div>
+    </section>
+    <section class="win" id="w-working" data-group="working" aria-labelledby="t-working">
+      <h2 class="title"><span class="ic glass" aria-hidden="true"></span><span id="t-working">Working</span><span class="tb" aria-hidden="true"><i>_</i><i>□</i><i>×</i></span></h2>
+      <div class="field"><div class="head" aria-hidden="true"><span>Name</span><span>Time</span></div><div class="list"></div><p class="empty">Nothing is working at the moment.</p></div>
+      <div class="status"><span class="n"></span></div>
+    </section>
+    <section class="win" id="w-done" data-group="done" aria-labelledby="t-done">
+      <h2 class="title"><span class="ic doc" aria-hidden="true"></span><span id="t-done">Done</span><span class="tb" aria-hidden="true"><i>_</i><i>□</i><i>×</i></span></h2>
+      <div class="field"><div class="head" aria-hidden="true"><span>Name</span><span>Time</span></div><div class="list"></div><p class="empty">No finished chats yet.</p></div>
+      <div class="status"><span class="n"></span></div>
+    </section>
+  </div>
+</main>
+<script src="../look-api.js"></script>
+<script src="look.js"></script>
+</body>
+</html>

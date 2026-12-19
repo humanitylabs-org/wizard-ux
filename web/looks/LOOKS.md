@@ -6,7 +6,9 @@ A Look replaces the whole Wizard window with something of its own: a flock of sh
 `wizard/looks` switch is on).
 
 ## Where Looks live
-- Built in (read-only): `web/looks/<id>/` in the shell, e.g. Pasture and Office. To change one, copy its folder into
+- Built in (read-only): `web/looks/<id>/` in the shell, e.g. Pasture and Office. `web/looks/index.json` `looks`
+  is the pre-installed list in Settings › Look order (after Classic); `gallery` Looks ship too but wait under More
+  Looks until the owner picks one (Guild Hall). aiwizards.com/looks and the Downloads page copy this list. To change one, copy its folder into
   Files and change the copy (give it a new `id`). Built-ins load the shared client as `../look-api.js`: in the copy,
   put `web/looks/look-api.js` inside the folder and change that line to `<script src="look-api.js">`, or the copy
   never says ready and Wizard drops back to Classic.
@@ -101,7 +103,7 @@ It also pushes `{ api, event, data }` (`chats`, `options`). With look-api.js: `W
 | `apps.open` | `apps.open` | `{ id, anchor? }` | `true` | The shell opens the real app window over the Look (placed as chats.open). The Look never gets the app frame. |
 | `voice.start` | `voice.start` |  | `true` | Starts the shell's own talk / command path (the orb), over the Look. |
 | `options.get` | none |  | `{ <option id>: value }` | This Look's options as the owner set them in Settings › Look (defaults filled in). Pushed again as { event: "options" } on change. |
-| `theme.get` | none |  | `{ skin, mode, colors: { bg, ink, accent, line } }` | The owner's skin and colours, to match them if the Look wants to. |
+| `theme.get` | none |  | `{ skin, mode, colors: { bg, ink, accent, line }, wallpaper, wallpapers }` | The owner's skin and colours, to match them if the Look wants to; wallpaper is his wallpaper as an image URL on this Wizard ('' when it is not a picture) and wallpapers are Wizard's own scenes. |
 | `look.exit` | none |  | `true` | Back to Classic (the owner's choice becomes Classic). |
 
 ## Permissions

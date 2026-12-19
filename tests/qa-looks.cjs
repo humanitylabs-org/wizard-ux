@@ -54,13 +54,21 @@ const OWN = {
 // The built-in Looks (web/looks/index.json order): what one chat is drawn as, the app row, and for the issue 3096
 // Looks the Needs you / Working / Done groups, and Simple's writing box.
 const theme = id => JSON.parse(fs.readFileSync(path.join(web, 'looks', id, 'look.json'), 'utf8')).theme.bg;
+// humanitylabs-org/morning-report#48: the curated pre-installed list (Board, Glass, Video Call, Retro 98 and Paper are new)
+// and Guild Hall, a gallery Look (Settings › Look lists it last, under More Looks).
 const BUILTIN = {
+  simple: { item: '.card', app: '.app', groups: { needs: '[data-group="needs"]', working: '[data-group="working"]', done: '[data-group="done"]' }, write: '#write' },
   pasture: { item: '.sheep' },
   office: { item: '.desk', app: '.door' },
-  'guild-hall': { item: '.hero', app: '.stall', groups: { needs: '#z-needs', working: '#z-working', done: '#z-done' } },
-  simple: { item: '.card', app: '.app', groups: { needs: '[data-group="needs"]', working: '[data-group="working"]', done: '[data-group="done"]' }, write: '#write' },
   starship: { item: '.ship', app: '.console', groups: { needs: '#f-hail', working: '#f-flight', done: '#f-dock' } },
+  board: { item: '.card', app: '.app', groups: { needs: '#col-needs', working: '#col-working', done: '#col-done' }, write: '#new' },
+  glass: { item: '.pane', app: '.app', groups: { needs: '#g-needs', working: '#g-working', done: '#g-done' }, write: '#new' },
+  'video-call': { item: '.tile', app: '.app', groups: { needs: '#g-hands', working: '#g-talking', done: '#g-done' }, write: '#new' },
+  'retro-98': { item: '.row', app: '.app', groups: { needs: '#w-needs', working: '#w-working', done: '#w-done' }, write: '#new' },
+  paper: { item: '.story', app: '.app', groups: { needs: '#s-needs', working: '#s-working', done: '#s-done' }, write: '#new' },
+  'guild-hall': { item: '.hero', app: '.stall', groups: { needs: '#z-needs', working: '#z-working', done: '#z-done' } },
 };
+const GALLERY = ['guild-hall'];
 for (const id of Object.keys(BUILTIN)) BUILTIN[id].bg = theme(id);
 // Issue 3127: what each built-in's look.json `windows` asks of a chat it opens (placement per shell, the owner's bubble,
 // the title bar, the type), checked in the computed style. ownApps: it draws the apps too, so Classic's app switcher
@@ -70,6 +78,11 @@ const WINDOWED = {
   office: { desktop: 'side-right', phone: 'sheet', own: 'rgb(227, 164, 76)', bar: 'tab', font: /monospace/, ownApps: true },
   simple: { desktop: 'full', phone: 'full', own: 'rgb(47, 111, 214)', bar: 'plain', font: /system-ui/, compose: '#write', ownApps: true },
   starship: { desktop: 'side-left', phone: 'sheet', own: 'rgb(56, 225, 198)', bar: 'tab', font: /monospace/, compose: '#channel', ownApps: true },
+  board: { desktop: 'side-right', phone: 'sheet', own: 'rgb(36, 83, 201)', bar: 'tab', font: /system-ui/, compose: '#new', ownApps: true },
+  glass: { desktop: 'center-card', phone: 'sheet', own: 'rgb(94, 224, 230)', bar: 'plain', font: /system-ui/, compose: '#new', ownApps: true },
+  'video-call': { desktop: 'side-right', phone: 'sheet', own: 'rgb(60, 207, 122)', bar: 'plain', font: /system-ui/, compose: '#new', ownApps: true },
+  'retro-98': { desktop: 'center-card', phone: 'full', own: 'rgb(0, 0, 128)', bar: 'banner', font: /system-ui/, compose: '#new', ownApps: true },
+  paper: { desktop: 'center-card', phone: 'sheet', own: 'rgb(26, 26, 26)', bar: 'plain', font: /Georgia/, compose: '#new', ownApps: true },
 };
 const VARIANTS = { phone: { w: 390, h: 844, phone: true }, desktop: { w: 1440, h: 900 }, apps: { w: 1440, h: 900, view: 'ai-apps' }, narrow: { w: 900, h: 800 }, appsnarrow: { w: 900, h: 800, view: 'ai-apps', noCog: true } }; // AI apps below 1100 px: the phone's bar, no cog in Classic (the Look draws its own top right)
 const cases = (process.env.QA_CASES || 'phone,desktop,apps,narrow,appsnarrow').split(',');
@@ -209,7 +222,7 @@ async function closeFront(page) {
         r.onTitle = await s.page.locator('.st-page-head h3:visible').innerText();
         assert.equal(r.onTitle, 'Look');
         r.cards = await s.page.evaluate(() => [...document.querySelectorAll('[data-look-pick]')].filter(n => n.getClientRects().length).map(n => n.dataset.lookPick));
-        assert.deepEqual(r.cards, ['classic', ...Object.keys(BUILTIN), 'garden', 'broken'], `${name} cards`);
+        assert.deepEqual(r.cards, ['classic', ...Object.keys(BUILTIN).filter(id => !GALLERY.includes(id)), 'garden', 'broken', ...GALLERY], `${name} cards: the curated Looks, then More Looks`);
         assert.equal(await s.page.locator('[data-look-pick="classic"][aria-pressed="true"]:visible').count(), 1);
         await shot(s.page, `looks-${name}-on-settings.png`);
         // Text size is not a Look: it moved to Display, not deleted.

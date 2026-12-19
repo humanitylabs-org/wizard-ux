@@ -1,0 +1,53 @@
+{
+ "look": 1,
+ "id": "glass",
+ "name": "Glass",
+ "author": "Wizard",
+ "description": "Frosted glass cards floating over your wallpaper: chats grouped into Needs you, Working and Done, your apps in a frosted dock. Tap the shuffle button to try another scene.",
+ "api": "wizard.look/1",
+ "entry": "index.html",
+ "preview": "preview.png",
+ "shells": [
+  "desktop",
+  "phone"
+ ],
+ "theme": {
+  "bg": "#0f1420",
+  "ink": "#ffffff",
+  "accent": "#5ee0e6"
+ },
+ "windows": {
+  "fontFallback": "sans",
+  "radius": 20,
+  "border": {
+   "width": 1,
+   "color": "#5b6478",
+   "style": "solid"
+  },
+  "shadow": "soft",
+  "titlebar": "plain",
+  "bubbles": {
+   "shape": "round",
+   "owner": {
+    "bg": "#5ee0e6",
+    "ink": "#0f1420"
+   },
+   "agent": {
+    "bg": "#232a3a",
+    "ink": "#ffffff"
+   }
+  },
+  "place": {
+   "desktop": "center-card",
+   "phone": "sheet"
+  }
+ },
+ "permissions": [
+  "chats.list",
+  "chats.watch",
+  "chats.open",
+  "apps.list",
+  "apps.open",
+  "compose.open"
+ ]
+}

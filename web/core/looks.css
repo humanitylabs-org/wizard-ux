@@ -41,6 +41,7 @@ html[data-look-grow] body { animation: wos-look-grow 300ms cubic-bezier(.2, .8, 
   background: var(--wz-panel); color: var(--ink); font-size: var(--wz-text-sm); }
 .wos-look-notice[hidden] { display: none; }
 .st-root .lk-looks { margin-bottom: 18px; }
+.st-root .lk-more { margin-top: 18px; }
 .st-root .lk-mini { display: block; background: var(--wz-base); }
 .st-root .lk-mini img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .st-root .lk-classic { position: absolute; inset: 0; background: var(--bg); }

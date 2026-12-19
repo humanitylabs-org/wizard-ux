@@ -25,7 +25,7 @@ const ROWS = [['qa-r1', 'Weekend plans'], ['qa-r2', 'Press notes'], ['qa-r3', 'I
 const MESSENGER = { id: 'messenger', name: 'Messenger', url: '/messenger/', source: 'apps.json', type: 'view', status: 'running' };
 const MESSENGER_PAGE = '<!doctype html><meta charset="utf-8"><title>Messages</title><body style="font:16px system-ui;margin:0;padding:20px;background:#101418;color:#eee"><h2 id="anna">Anna</h2><p>See you at eight.</p></body>';
 const type = f => f.endsWith('.js') ? 'text/javascript' : f.endsWith('.css') ? 'text/css' : f.endsWith('.html') ? 'text/html' : f.endsWith('.json') ? 'application/json' : f.endsWith('.png') ? 'image/png' : f.endsWith('.svg') ? 'image/svg+xml' : 'application/octet-stream';
-const ITEM = { office: '.desk', pasture: '.sheep', simple: '.card', starship: '.ship', 'guild-hall': '.hero' };
+const ITEM = { office: '.desk', pasture: '.sheep', simple: '.card', starship: '.ship', 'guild-hall': '.hero', board: '.card', glass: '.pane', 'video-call': '.tile', 'retro-98': '.row', paper: '.story' };
 const report = { web, expect: BROKEN ? 'broken' : 'fixed', cases: [] };
 
 async function shell(browser, size) {
