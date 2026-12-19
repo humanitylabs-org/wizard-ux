@@ -92,6 +92,22 @@ body>.rs-backdrop{position:fixed}
 .rs-sheet.rs-menu .st-usage .st-note { margin: 10px 4px 0; color: var(--rm-ink-3); font-size: .75rem; line-height: 1.5; }
 .rs-sheet.rs-menu .st-usage .st-empty { padding: 12px 4px; color: var(--rm-ink-3); }
 .rs-sheet.rs-menu .st-usage .us-fix { padding: 10px 4px 0; }
+/* Issue 3154: AI accounts, one block per account led by its service; non-reading accounts under "Account status". */
+.rs-sheet.rs-menu .us-acct { display: block; margin: 0; padding: 10px 0 2px; }
+.rs-sheet.rs-menu .us-acct + .us-acct { border-top: 1px solid var(--rm-rule); }
+.rs-sheet.rs-menu .us-acct .us-row { padding: 8px 4px; }
+.rs-sheet.rs-menu :is(.us-acct-h, .us-st) { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 0 4px; }
+.rs-sheet.rs-menu .us-svc { color: var(--rm-ink); font: 600 .9375rem/1.3 var(--wz-font-ui, var(--font, system-ui, sans-serif)); overflow-wrap: anywhere; }
+.rs-sheet.rs-menu :is(.us-who, .us-st-why) { display: block; color: var(--rm-ink-3); font: 400 .75rem/1.4 var(--wz-font-ui, var(--font, system-ui, sans-serif)); overflow-wrap: anywhere; }
+.rs-sheet.rs-menu .us-r-all { padding: 0 4px 8px; }
+.rs-sheet.rs-menu .us-acct .us-paid { margin: 0 4px 8px; }
+.rs-sheet.rs-menu .us-status { margin: 8px 0 0; padding: 4px 0 0; border-top: 1px solid var(--rm-rule); }
+.rs-sheet.rs-menu .us-status h5 { margin: 0; padding: 10px 4px 4px; color: var(--rm-ink-3); font: 600 .75rem/1.3 var(--wz-font-ui, var(--font, system-ui, sans-serif)); letter-spacing: 0; text-transform: none; }
+.rs-sheet.rs-menu .us-st { padding: 8px 4px; }
+.rs-sheet.rs-menu .us-st + .us-st { border-top: 1px solid var(--rm-rule); }
+.rs-sheet.rs-menu .us-st .us-svc { font-size: .875rem; }
+.rs-sheet.rs-menu .us-st-say { color: var(--rm-ink-2); font: 500 .8125rem/1.4 var(--wz-font-ui, var(--font, system-ui, sans-serif)); }
+.rs-sheet.rs-menu .us-st-out .us-st-say { color: var(--amber); }
 /* A 320 px phone: "AI accounts" stays whole on one line (smaller label, slimmer gutters; the targets keep 40 px). */
 @media (max-width: 359px) {
   .rs-sheet.rs-menu .rs-tabs { gap: 2px; padding-left: 6px; padding-right: 6px; }

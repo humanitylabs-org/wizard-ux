@@ -14,6 +14,7 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const pct = v => { if (v == null || v === '') return null; const n = Number(v); return isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : null; };
   const iso = v => (typeof v === 'string' && isFinite(Date.parse(v)) ? v : null);
+  const FAMILY = { claude: 'Claude', chatgpt: 'ChatGPT', tinfoil: 'Tinfoil' };
   function normalize(j) {
     const groups = (Array.isArray(j?.providers) ? j.providers : []);
     // Provider identity is presentation only: never merge subscriptions by label.
@@ -21,6 +22,11 @@
       const raw = String(p.providerId || p.provider || p.id || '').split(':')[0];
       return /^(?:codex(?:-\d+)?|openai-codex|chatgpt)$/i.test(raw) ? 'chatgpt' : raw;
     };
+    /* Issue 3154: the service an account belongs to, from provider metadata only: the group's name for a nested account,
+       else the row's own providerName / name when it isn't an address, else the known family. Never from an email, a
+       model or a window label; '' when nothing says (the sheet then writes "Unknown service"). */
+    const named = v => { const s = typeof v === 'string' ? v.trim() : ''; return s && !s.includes('@') ? s : ''; };
+    const service = p => family(p) === 'chatgpt' ? 'ChatGPT' : named(p.serviceName) || named(p.providerName) || (p.providerId || p.provider ? FAMILY[family(p)] || '' : named(p.name) || FAMILY[family(p)] || '');
     const counts = new Map();
     for (const p of groups) {
       if (!p?.id) continue;
@@ -28,7 +34,7 @@
       counts.set(id, {id, name: id === 'chatgpt' ? 'ChatGPT' : String(p.name || id), count:(prior?.count || 0) + (Array.isArray(p.accounts) ? p.accounts.length : 1)});
     }
     const accountCounts = [...counts.values()];
-    const expanded = groups.flatMap(p => Array.isArray(p?.accounts) ? p.accounts.map(a => { const childOut = ['signed_out', 'auth', 'reauth'].includes(a.status); return {...a, providerId:p.id, providerName:p.name, status:childOut ? a.status : ['stale', 'unavailable', 'signed_out', 'auth', 'reauth'].includes(p.status) ? p.status : a.status, signedOut:childOut || a.signedOut === true || p.signedOut === true, error:a.error || p.error}; }) : [p]);
+    const expanded = groups.flatMap(p => Array.isArray(p?.accounts) ? p.accounts.map(a => { const childOut = ['signed_out', 'auth', 'reauth'].includes(a.status); return {...a, providerId:p.id, providerName:p.name, serviceName:p.name, status:childOut ? a.status : ['stale', 'unavailable', 'signed_out', 'auth', 'reauth'].includes(p.status) ? p.status : a.status, signedOut:childOut || a.signedOut === true || p.signedOut === true, error:a.error || p.error}; }) : [p]);
     const providers = expanded.map(p => {
       if (!p || typeof p !== 'object' || !p.id) return null;
       const limits = (Array.isArray(p.limits) ? p.limits : []).map(l => {
@@ -40,7 +46,7 @@
       // An expired sign-in (Agent Service error.code 'expired') is signed out too: it needs the same Reconnect (issue 1500).
       const signedOut = ['signed_out', 'auth', 'reauth'].includes(p.status) || p.signedOut === true || /sign.?in|signed.?out|reauth|expired|401|unauthori[sz]ed/i.test(String(p.error?.code || p.error?.kind || ''));
       return { id: String(p.id), provider: family(p), providerName: family(p) === 'chatgpt' ? 'ChatGPT' : String(p.providerName || p.name || p.id), name: String(p.name || p.id), email: typeof p.email === 'string' && p.email.includes('@') && !p.email.includes('*') ? p.email : '', plan: p.plan ? String(p.plan) : '', status: signedOut ? 'unavailable' : ['ok', 'stale', 'unavailable'].includes(p.status) ? p.status : (limits.length ? 'ok' : 'unavailable'),
-        signedOut,
+        signedOut, service: service(p),
         fetchedAt: iso(p.fetchedAt), limits, paid, error: p.error ? String(p.error.message || p.error) : '' };
     }).filter(Boolean);
     return { fetchedAt: iso(j?.fetchedAt), providers, accountCounts };
@@ -123,6 +129,41 @@
   // Issue 1799: the subscription families read signed in right now (an account that answers, not signed out).
   const signedInFams = s => [...new Set((s?.providers || []).filter(p => RECONNECT[p.provider] && !p.signedOut && ['ok', 'stale'].includes(p.status)).map(p => p.provider))];
   const reconnectBtn = a => `<button type="button" class="us-reconnect" data-res-signin="${esc(a.appId)}" data-res-reconnect="1">Reconnect ${esc(a.name)}</button>`;
+  // Every bar in Wizard shows how much is USED (fills up toward 100%), like the server and Home bars. reset '' = no line.
+  const usageRow = (p, l, label, reset) => `<div class="us-row ${tone(l.remainingPercent)}${p.status === 'stale' ? ' stale' : ''}" data-usage-row="${esc(p.id + ':' + l.id)}"><div class="us-t"><b>${esc(label)}</b><span class="us-p">${l.usedPercent}% used</span></div>`
+    + `<div class="us-bar" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${l.usedPercent}" aria-label="${esc(label)} used"><i style="width:${l.usedPercent}%"></i></div>`
+    + (reset ? `<small class="us-r">${esc(reset)}</small>` : '') + '</div>';
+  /* Issue 3154: Resources › AI accounts. One block per account led by its service (normalize()'s `service`, metadata
+     only), the account's address / name and plan under it, then its windows named by window alone. When every window
+     resets at the same instant, one reset line closes the block. Accounts that aren't reading sit under "Account
+     status", each said once (Usage unavailable vs Disconnected), with the error only when it adds something, and the
+     same Reconnect buttons. The footer keeps freshness; reset times stay in the owner's zone, its id leaves the footer. */
+  const windowLabel = l => { const scope = l.label.split('·').map(s => s.trim()).filter(Boolean), named = scope.filter(s => s.toLowerCase() !== 'all models'); return (named.length ? named : scope).join(' · ') || l.label; };
+  const sameStatus = /^(?:usage unavailable|couldn.t read usage|unavailable)\.?$/i;
+  function accountsHtml(s, head, now) {
+    const blocks = [], status = [];
+    for (const p of s.providers) {
+      const svc = p.service || 'Unknown service', who = p.email || (p.name.toLowerCase() !== svc.toLowerCase() && p.name !== p.id ? p.name : '');
+      const sub = [who, p.plan].filter(Boolean).join(' · ');
+      const title = `<b class="us-svc">${esc(svc)}</b>${sub ? `<small class="us-who" title="${esc(sub)}">${esc(sub)}</small>` : ''}`;
+      if (p.status === 'unavailable' || !p.limits.length) {
+        const say = p.signedOut ? 'Disconnected · reconnect to read usage' : p.status === 'unavailable' ? 'Usage unavailable' : 'No quota windows';
+        const why = p.error && !p.signedOut && !sameStatus.test(p.error.trim()) ? p.error : '';
+        const pl = p.status === 'unavailable' ? '' : paidLine(p.paid, p.provider);
+        status.push(`<div class="us-st${p.signedOut ? ' us-st-out' : ''}" data-usage-status="${esc(p.id)}">${title}<span class="us-st-say">${esc(say)}${p.status === 'stale' ? ' · last known reading' : ''}</span>${why ? `<small class="us-st-why">${esc(why)}</small>` : ''}${pl ? `<small class="us-st-why us-paid">${esc(pl)}</small>` : ''}</div>`);
+        continue;
+      }
+      const resets = p.limits.map(l => l.resetsAt || ''), shared = p.limits.length > 1 && resets[0] && resets.every(r => r && Date.parse(r) === Date.parse(resets[0]));
+      const rows = p.limits.map(l => usageRow(p, l, windowLabel(l), shared ? '' : resetLine(l.resetsAt, now) || 'No reset time reported')).join('');
+      const pl = paidLine(p.paid, p.provider);
+      blocks.push(`<section class="us-acct${p.status === 'stale' ? ' stale' : ''}" data-usage-account="${esc(p.id)}" aria-label="${esc([svc, sub].filter(Boolean).join(' · '))}"><div class="us-acct-h">${title}${p.status === 'stale' ? '<small class="us-who">Last known reading</small>' : ''}</div>${rows}`
+        + (shared ? `<small class="us-r us-r-all">${esc('All windows: ' + resetLine(resets[0], now))}</small>` : '') + (pl ? `<p class="st-note us-paid">${esc(pl)}</p>` : '') + '</section>');
+    }
+    const fix = signedOutApps(s).map(reconnectBtn).join('');
+    return `<div class="st-group st-usage us-accounts" data-usage>${head}${blocks.join('') || (status.length ? '' : '<div class="st-empty">No quota windows reported.</div>')}`
+      + (status.length || fix ? `<div class="us-status" role="group" aria-label="Account status"><h5>Account status</h5>${status.join('')}${fix ? `<div class="us-fix">${fix}</div>` : ''}</div>` : '')
+      + `<p class="st-note">${U.error ? 'Last known reading · ' : ''}${esc(freshness(s.providers, now))}${U.error ? ' · ' + esc(U.error) : ''}</p></div>`;
+  }
   let SNAP = null, outSig = '';
   const U = {
     get snap() { return SNAP; },
@@ -150,19 +191,17 @@
       return U.loading;
     },
     normalize, homeAccounts, tone, resetLine, rowLabel,
-    html(now = Date.now()) {
+    html(now = Date.now(), opts = {}) {
       const s = U.snap;
       const head = `<h4>AI usage <button type="button" class="st-mini" data-usage-refresh aria-label="Refresh AI usage">${U.loading ? '…' : '↻'}</button></h4>`;
       if (!s) return `<div class="st-group st-usage" data-usage>${head}<div class="st-empty">${U.error ? esc(U.error) : 'Loading…'}</div></div>`;
+      if (opts.accounts) return accountsHtml(s, head, now);
       const rows = [], notes = [];
       for (const p of s.providers) {
         if (p.status === 'unavailable' || !p.limits.length) { notes.push(`${p.name}${p.plan ? ' · ' + p.plan : ''}: ${p.signedOut ? 'disconnected · reconnect to read usage' : p.status === 'unavailable' ? 'couldn’t read usage' : 'no quota windows'}${p.error && !p.signedOut ? ' · ' + p.error : ''}`); }
         if (p.status === 'stale') notes.push(`${p.name}: last known reading`);
         if (p.status === 'unavailable') continue;
-        // Every bar in Wizard shows how much is USED (fills up toward 100%), like the server and Home bars.
-        for (const l of p.limits) rows.push(`<div class="us-row ${tone(l.remainingPercent)}${p.status === 'stale' ? ' stale' : ''}" data-usage-row="${esc(p.id + ':' + l.id)}"><div class="us-t"><b>${esc(rowLabel(p, l))}</b><span class="us-p">${l.usedPercent}% used</span></div>`
-          + `<div class="us-bar" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${l.usedPercent}" aria-label="${esc(rowLabel(p, l))} used"><i style="width:${l.usedPercent}%"></i></div>`
-          + `<small class="us-r">${esc(resetLine(l.resetsAt, now) || 'No reset time reported')}</small></div>`);
+        for (const l of p.limits) rows.push(usageRow(p, l, rowLabel(p, l), resetLine(l.resetsAt, now) || 'No reset time reported'));
         const pl = paidLine(p.paid, p.provider); if (pl) notes.push(`${p.name}: ${pl}`);
       }
       // A signed-out subscription gets its Reconnect button right here, not only a sentence (issue 1487).
