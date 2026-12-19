@@ -10,7 +10,8 @@ body[data-theme="forest"] { --bg: #1b211e; --side: #151a17; --act: #101411; --li
 button { font: inherit; color: inherit; cursor: pointer; }
 h1, p, ol { margin: 0; }
 /* activity bar: apps as icons (bottom on a phone) */
-#act { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; display: flex; justify-content: space-around; gap: 4px; padding: 8px 8px max(8px, env(safe-area-inset-bottom)); background: var(--act); border-top: 1px solid var(--line); }
+#act { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; padding: 8px 8px max(8px, env(safe-area-inset-bottom)); background: var(--act); border-top: 1px solid var(--line); }
+#act .ap { flex: none; margin-inline: auto; } /* every app, spread out; scrolls sideways (never clipped) once they don't fit */
 .ap { position: relative; display: grid; place-items: center; width: 48px; height: 44px; padding: 0; border: 0; border-left: 2px solid #0000; background: none; }
 .ap img { width: 26px; height: 26px; border-radius: 6px; filter: saturate(.75); }
 .ap:hover img, .ap:focus-visible img { filter: none; }

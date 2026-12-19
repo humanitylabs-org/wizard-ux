@@ -76,7 +76,7 @@
     $('empty').hidden = list.length > 0;
   }
   function paintApps(apps) {
-    $('act').replaceChildren(...apps.slice(0, 12).map(a => {
+    $('act').replaceChildren(...apps.map(a => {
       const b = el('button', 'ap'); b.type = 'button'; b.dataset.app = a.id; b.title = a.name;
       const img = el('img'); img.alt = ''; img.addEventListener('error', () => { img.style.visibility = 'hidden'; }); if (a.icon) img.src = a.icon;
       b.append(img); if (a.badge) b.append(el('b', '', a.badge));

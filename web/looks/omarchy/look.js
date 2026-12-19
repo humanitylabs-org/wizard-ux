@@ -54,7 +54,7 @@
     $('empty').hidden = rows.length > 0;
   }
   function paintApps(apps) {
-    $('apps').replaceChildren(...apps.slice(0, 24).map(a => {
+    $('apps').replaceChildren(...apps.map(a => {
       const b = el('button', 'app'); b.type = 'button'; b.dataset.app = a.id;
       const img = el('img'); img.alt = ''; img.addEventListener('error', () => { img.style.visibility = 'hidden'; }); if (a.icon) img.src = a.icon;
       b.append(img, el('span', 'n', a.name)); if (a.badge) b.append(el('b', '', a.badge));

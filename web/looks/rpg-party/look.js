@@ -103,7 +103,7 @@
     $('empty').hidden = list.length > 0;
   }
   function paintInv(apps) {
-    $('inv').replaceChildren(...apps.slice(0, 24).map(a => {
+    $('inv').replaceChildren(...apps.map(a => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'slot'; b.dataset.app = a.id;
       const img = document.createElement('img'); img.alt = ''; img.addEventListener('error', () => { img.style.visibility = 'hidden'; }); if (a.icon) img.src = a.icon;
       const n = document.createElement('span'); n.textContent = a.name;

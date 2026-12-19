@@ -51,7 +51,7 @@
     $('empty').hidden = list.length > 0;
   }
   function paintApps(apps) {
-    $('apps').replaceChildren(...apps.slice(0, 24).map(a => {
+    $('apps').replaceChildren(...apps.map(a => {
       const b = document.createElement('button'); b.type = 'button'; b.dataset.app = a.id;
       b.append('[' + String(a.name || a.id).toLowerCase());
       if (a.badge) { const k = document.createElement('b'); k.textContent = ' ' + a.badge; b.append(k); }

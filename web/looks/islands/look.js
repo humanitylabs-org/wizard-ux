@@ -46,7 +46,7 @@
     $('count').textContent = list.length ? `${list.length} chat${list.length === 1 ? '' : 's'} · ${groups.needs.length} need${groups.needs.length === 1 ? 's' : ''} you` : 'No chats yet';
   }
   function paintApps(apps) {
-    $('apps').replaceChildren(...apps.slice(0, 24).map(a => {
+    $('apps').replaceChildren(...apps.map(a => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'app'; b.dataset.app = a.id;
       const img = document.createElement('img'); img.alt = ''; img.addEventListener('error', () => { img.style.visibility = 'hidden'; }); if (a.icon) img.src = a.icon;
       const n = document.createElement('span'); n.textContent = a.name;

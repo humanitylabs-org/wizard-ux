@@ -53,7 +53,7 @@
     $('empty').hidden = rows.length > 0;
   }
   function paintConsoles(apps) {
-    $('consoles').replaceChildren(...apps.slice(0, 24).map(a => {
+    $('consoles').replaceChildren(...apps.map(a => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'console'; b.dataset.app = a.id;
       const img = document.createElement('img'); img.alt = ''; img.addEventListener('error', () => { img.style.visibility = 'hidden'; }); if (a.icon) img.src = a.icon;
       const n = document.createElement('span'); n.textContent = a.name;
