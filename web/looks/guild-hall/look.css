@@ -44,7 +44,7 @@ body[data-hour="midnight"] { --wall: #1d1a2b; --plank: #33283a; --plank2: #2a213
 /* The bottom menu (LOOKS.md, the phone menu at the bottom; wizard-messenger issue 905): the Look's own switchers sit
  * near the thumb, fixed, never in a bar at the top. The two bottom corners (64 x 64 px) stay free for Wizard's own Home
  * (left) and Settings (right) on a phone; on a desktop the main action sits centred, clear of the corners. */
-#menu { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; display: grid; gap: 6px; padding: 8px 8px max(10px, env(safe-area-inset-bottom)); background: linear-gradient(#0000, var(--wall) 22%), var(--wall); border-top: 6px solid #2a1c12; box-shadow: 0 -6px 14px #0007; }
+#menu { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; display: grid; gap: 6px; padding: 8px 8px max(10px, env(safe-area-inset-bottom)); background: var(--wall); border-top: 6px solid #2a1c12; box-shadow: 0 -6px 14px #0007; }
 #stalls { min-width: 0; }
 #stalls > :first-child { margin-left: auto; }
 #stalls > :last-child { margin-right: auto; }

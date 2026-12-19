@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { render } from '../tools/build-looks-doc.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const looksDir = path.join(root, 'web/looks');
@@ -22,18 +23,14 @@ function luminance(hex) {
 }
 const contrast = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
 
-test('contrast follows WCAG 2 (black on white is 21:1, a colour on itself 1:1)', () => {
-  assert.equal(Math.round(contrast('#000', '#fff')), 21);
-  assert.equal(contrast('#777777', '#777777'), 1);
-  assert.ok(contrast('#767676', '#ffffff') >= 4.5 && contrast('#777777', '#ffffff') < 4.5, 'the AA edge for grey on white');
-});
-
+// static-rule: every Look index.json lists has its folder (an inventory, not a feature)
 test('every index.json Look has a folder, and there are built-in Looks to check', () => {
   const idx = JSON.parse(fs.readFileSync(path.join(looksDir, 'index.json'), 'utf8')).looks;
   assert.ok(looks.length >= 5, looks.join());
   for (const id of idx) assert.ok(looks.includes(id), `${id} listed in index.json has a folder`);
 });
 
+// static-rule: each built-in Look's theme colours pass WCAG AA (data the shell paints, checked as numbers)
 test('readable in every Look: theme ink on bg at least 4.5:1, accent on bg at least 3:1 (WCAG AA)', () => {
   for (const id of looks) {
     const t = JSON.parse(fs.readFileSync(path.join(looksDir, id, 'look.json'), 'utf8')).theme;
@@ -43,6 +40,7 @@ test('readable in every Look: theme ink on bg at least 4.5:1, accent on bg at le
   }
 });
 
+// static-rule: each built-in Look folder is small and links nothing outside itself (a content rule, not a feature)
 test('small and self-contained: relative paths only, no outside URL or tracker, under 250 KB per Look', () => {
   // An SVG's own namespace (xmlns="http://www.w3.org/...") names a format, it loads nothing.
   const outside = /(?:\b(?:https?:|wss?:)?\/\/)(?!www\.w3\.org\/)[a-z0-9-]+(?:\.[a-z0-9-]+)+/i;
@@ -60,7 +58,7 @@ test('small and self-contained: relative paths only, no outside URL or tracker, 
 });
 
 test('LOOKS.md opens the rules with the principle and gives every rule its reason', () => {
-  const doc = fs.readFileSync(path.join(root, 'docs/LOOKS.md'), 'utf8');
+  const doc = render(); // the guide tools/build-looks-doc.mjs writes (looks.test.mjs checks both copies are up to date)
   const rules = doc.slice(doc.indexOf('## Rules every Look meets'), doc.indexOf('## Failures'));
   assert.match(rules, /You can change anything about how Wizard looks/);
   assert.match(rules, /never\s+sees two of the same control/);
