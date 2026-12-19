@@ -43,7 +43,7 @@ test('readable in every Look: theme ink on bg at least 4.5:1, accent on bg at le
 // static-rule: each built-in Look folder is small and links nothing outside itself (a content rule, not a feature)
 test('small and self-contained: relative paths only, no outside URL or tracker, under 250 KB per Look', () => {
   // An SVG's own namespace (xmlns="http://www.w3.org/...") names a format, it loads nothing.
-  const outside = /(?:\b(?:https?:|wss?:)?\/\/)(?!www\.w3\.org\/)[a-z0-9-]+(?:\.[a-z0-9-]+)+/i;
+  const outside = /\b(?:https?|wss?):\/\/(?!www\.w3\.org\/)[a-z0-9-]+(?:\.[a-z0-9-]+)+/i; // a real address; a protocol-relative src/href is caught below
   for (const id of looks) {
     let bytes = 0;
     for (const f of files(path.join(looksDir, id))) {
@@ -51,7 +51,7 @@ test('small and self-contained: relative paths only, no outside URL or tracker, 
       if (!/\.(html|css|js|mjs|json|svg)$/.test(f)) continue;
       const text = fs.readFileSync(f, 'utf8'), m = text.match(outside);
       assert.equal(m, null, `${path.relative(root, f)} links outside the Look: ${m?.[0]}`);
-      for (const [, ref] of text.matchAll(/(?:src|href)\s*=\s*["']([^"']+)["']/g)) assert.ok(!/^(\/|[a-z]+:)/i.test(ref) || ref.startsWith('data:'), `${path.relative(root, f)}: ${ref} is not a relative path`);
+      for (const [, a, b] of text.matchAll(/(?:src|href)\s*=\s*["']([^"']+)["']|url\(\s*["']?([^"')]+)/g)) for (const ref of [a || b]) assert.ok(!/^(\/|[a-z]+:)/i.test(ref) || ref.startsWith('data:'), `${path.relative(root, f)}: ${ref} is not a relative path`);
     }
     assert.ok(bytes <= MAX_BYTES, `${id} is ${Math.round(bytes / 1024)} KB, over ${MAX_BYTES / 1024} KB`);
   }

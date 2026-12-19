@@ -131,7 +131,7 @@ the checks in wizard-ux's tests refuse a built-in Look that breaks the rest.
 ## Messages
 Send \`{ api: "${L.API}", id, op, args }\` to \`window.parent\`; Wizard answers \`{ api, id, ok: true, result }\` or
 \`{ api, id, ok: false, error }\` (\`permission\`, \`unknown-op\`, \`not-ready\`, \`not-found\`, \`bad-args\`, \`failed\`).
-It also pushes \`{ api, event, data }\` (\`chats\`, \`options\`, and \`home\` when the owner taps Home on a phone). With
+It also pushes \`{ api, event, data }\` (\`chats\`, \`options\`, and \`home\` when the owner taps Wizard's Home). With
 look-api.js: \`WizardLook.chats.list()\`, \`WizardLook.chats.open(id, element?)\`, \`WizardLook.ready()\` and so on;
 each returns a Promise. \`WizardLook.home(fn)\` runs fn on Home, after look-api.js has scrolled the Look to the top.
 
