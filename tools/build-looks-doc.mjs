@@ -29,7 +29,7 @@ A Look replaces the whole Wizard window with something of its own: a flock of sh
 ## Where Looks live
 - Built in (read-only): \`web/looks/<id>/\` in the shell, e.g. Pasture and Office. \`web/looks/index.json\` \`looks\`
   is the pre-installed list in Settings › Look order (after Classic); \`gallery\` Looks ship too but wait under More
-  Looks until the owner picks one (Guild Hall). aiwizards.com/looks and the Downloads page copy this list. To change one, copy its folder into
+  Looks until the owner picks one (none today: every built-in is pre-installed). aiwizards.com/looks and the Downloads page copy this list. To change one, copy its folder into
   Files and change the copy (give it a new \`id\`). Built-ins load the shared client as \`../look-api.js\`: in the copy,
   put \`web/looks/look-api.js\` inside the folder and change that line to \`<script src="look-api.js">\`, or the copy
   never says ready and Wizard drops back to Classic.
