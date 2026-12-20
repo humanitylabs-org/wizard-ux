@@ -460,6 +460,7 @@ async function closeFront(page) {
           r[id + 'Home'] = await fr.locator('body').evaluate(() => Math.max(scrollY, ...[...document.querySelectorAll('*')].map(el => el.scrollTop)));
           assert.equal(r[id + 'Home'], 0, `${name} ${id}: Home scrolls the Look back to the top`);
           // Nothing of the Look sits under the cog at the top right (wizard-ux issue 3174): no words, no control.
+          const fTop = await s.page.evaluate(() => document.querySelector('.wos-look-frame').getBoundingClientRect().top);
           r[id + 'UnderCog'] = await fr.locator('body').evaluate((b, c) => {
             const over = q => q.width > 0 && q.height > 0 && q.right > c.x && q.left < c.x + c.w && q.bottom > c.y && q.top < c.y + c.h, hit = [];
             const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -467,8 +468,22 @@ async function closeFront(page) {
             const backdrop = q => q.width * q.height > innerWidth * innerHeight / 2; // (a scene drawn behind everything, e.g. RPG Party's world)
             for (const el of document.querySelectorAll('button, a, input, img, svg, canvas, [role=button]')) { const q = el.getBoundingClientRect(); if (el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden' && over(q) && !backdrop(q)) hit.push('<' + el.tagName.toLowerCase() + '>'); }
             return hit;
-          }, cog);
+          }, { ...cog, y: cog.y - fTop }); // (the cog in the frame's own pixels)
           assert.deepEqual(r[id + 'UnderCog'], [], `${name} ${id}: nothing of the Look is under the top right cog`);
+          // A phone's status bar (wizard-ux issue 3174): with a 32 px top inset (the Android app's --nat-t; iOS gives the
+          // same through env(safe-area-inset-top)) the Look's frame and the cog both start below it, and the strip above
+          // is the Look's own background, never its content.
+          await s.page.evaluate(() => document.documentElement.style.setProperty('--nat-t', '32px'));
+          await nap(1600); await shot(s.page, `looks-${name}-${id}-status-bar.png`); // (the cog follows Classic's gear on its next beat)
+          r[id + 'StatusBar'] = await s.page.evaluate(async () => {
+            const html = document.documentElement;
+            const f = document.querySelector('.wos-look-frame').getBoundingClientRect(), c = document.querySelector('.wos-look-cog').getBoundingClientRect(), hit = document.elementFromPoint(200, 12);
+            const out = { frameTop: Math.round(f.top), frameBottom: Math.round(f.bottom), vh: innerHeight, cogTop: Math.round(c.top), strip: hit?.className || hit?.tagName || '' };
+            html.style.removeProperty('--nat-t'); await new Promise(res => setTimeout(res, 1600));
+            out.frameTopAfter = Math.round(document.querySelector('.wos-look-frame').getBoundingClientRect().top); out.cogTopAfter = Math.round(document.querySelector('.wos-look-cog').getBoundingClientRect().top);
+            return out;
+          });
+          { const t = r[id + 'StatusBar']; assert.ok(t.frameTop === 32 && t.frameBottom === t.vh && t.cogTop >= 32 && t.strip === 'wos-look' && t.frameTopAfter === 0 && t.cogTopAfter < 32, `${name} ${id}: the Look and its cog start below the status bar ${JSON.stringify(t)}`); }
         }
         r[id + 'Fits'] = await s.page.frameLocator('.wos-look-frame').locator('body').evaluate(b => ({ w: innerWidth, h: innerHeight, sw: document.documentElement.scrollWidth }));
         assert.ok(r[id + 'Fits'].sw <= r[id + 'Fits'].w + 1, `${name} ${id}: no sideways scroll ${JSON.stringify(r[id + 'Fits'])}`);

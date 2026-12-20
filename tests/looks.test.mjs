@@ -570,6 +570,21 @@ test("the windows style is written into the Look's one theme sheet, scoped to th
   assert.equal(p.document.getElementById('wos-look-theme'), null, 'Classic: stock windows');
 });
 
+// A phone's status bar (wizard-ux issue 3174): the Look's frame starts below it (looks.css --lk-top), so a window opened
+// from a tap grows from the tapped spot in the page's pixels: the Look's anchor plus the frame's top, read as a style
+// because the frame's box is 0 x 0 while the Look is aside.
+test('a window opened from a tap grows from the tapped spot below the status bar', async () => {
+  const sh = fakeShell();
+  const p = shellPage({ stored: { id: 'pasture', at: 1, options: {} }, shell: sh });
+  p.ctx.innerWidth = 390; p.ctx.innerHeight = 844;
+  await p.settle(); p.attach();
+  const base = p.ctx.getComputedStyle, frame = p.frame();
+  p.ctx.getComputedStyle = el => el === frame ? { top: '32px', getPropertyValue: () => '' } : base(el);
+  p.document.body.getBoundingClientRect = () => ({ left: 0, top: 0, width: 390, height: 844 });
+  assert.equal((await p.send('chats.open', { id: 's1', anchor: { x: 120, y: 300 } })).ok, true);
+  assert.equal(p.document.documentElement.style.getPropertyValue('--look-from'), '120px 332px');
+});
+
 test('a placed window: the Look stays on screen around it while aside, and closing gives the whole window back', async () => {
   const sh = fakeShell();
   const p = shellPage({ stored: { id: 'pasture', at: 1, options: {} }, shell: sh });

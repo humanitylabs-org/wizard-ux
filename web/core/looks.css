@@ -2,7 +2,10 @@
  * shell's Settings cog that is always over it (placed by looks.js where Classic has it), the one-line notice, and the
  * Looks grid on Settings › Look (the skin cards' own grid). */
 .wos-look { position: fixed; inset: 0; z-index: 2147482000; background: var(--bg); }
-.wos-look-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: transparent; }
+/* The frame starts below the phone's status bar or notch (wizard-ux issue 3174): a Look cannot read the shell's inset
+ * (env() is 0 inside a frame, and the Android app's bar height is --nat-t on the shell), so the shell keeps every Look's
+ * content out of it; the strip above wears the Look's own background (--bg while it is worn). Desktop: 0. */
+.wos-look-frame { --lk-top: var(--safe-t, env(safe-area-inset-top, 0px)); position: absolute; inset: var(--lk-top) 0 auto; width: 100%; height: calc(100% - var(--lk-top)); border: 0; display: block; background: transparent; }
 .wos-look[data-away] { inset: auto; width: 0; height: 0; }
 .wos-look[data-away] .wos-look-frame { visibility: hidden; pointer-events: none; }
 /* A placed window (look.json windows.place, wizard-ux issue 3127): what the Look opened is the shell's own page drawn as a

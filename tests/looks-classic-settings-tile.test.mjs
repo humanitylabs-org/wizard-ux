@@ -46,3 +46,16 @@ test('with Looks on, Home keeps its top right gear and the bar its pitch, as wit
   }
   assert.notEqual(on.st('.gear', 'display'), 'none');
 });
+
+// A phone's status bar (wizard-ux issue 3174): the Look's frame starts below the shell's top inset (--safe-t: iOS
+// env(safe-area-inset-top) or the Android app's --nat-t), as Classic's own Home does; the browser run with a simulated
+// inset is tests/qa-looks.cjs (phone).
+test('the Look\'s frame starts below the status bar; the strip above is the Look\'s background', () => {
+  const doc = createDocument();
+  doc.body.innerHTML = '<div class="wos-look"><iframe class="wos-look-frame"></iframe></div>';
+  const st = (sel, prop) => cascade(doc.querySelector(sel), [read('web/core/looks.css')])[prop]?.value ?? '';
+  assert.equal(st('.wos-look-frame', '--lk-top'), 'var(--safe-t, env(safe-area-inset-top, 0px))');
+  assert.equal(st('.wos-look-frame', 'inset'), 'var(--lk-top) 0 auto');
+  assert.equal(st('.wos-look-frame', 'height'), 'calc(100% - var(--lk-top))');
+  assert.equal(st('.wos-look', 'background'), 'var(--bg)');
+});
