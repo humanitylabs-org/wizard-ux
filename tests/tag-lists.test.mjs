@@ -21,7 +21,7 @@ const MEMBERS = { inb: ['trip'], sent: ['trip'], arch: ['trip'], snz: ['trip'], 
 const ROWS = () => [row('inb', 1), row('sent', 2), row('arch', 9, { archived: true }), row('snz', 3, { deferred: true, deferredAt: iso(NOW) }), row('other', 0.5),
   row('host1', 4, { agent: 'host-ops' }), row('box1', 5, { agent: 'box' }), row('lock1', 6, { agent: 'locked' }), row('hostTrip', 0.2, { agent: 'host-ops' }), row('hid', 0.1, { hidden: true })];
 
-function part({ tweaks = '', inbox = ['inb'] } = {}) {
+function part({ tweaks = '', inbox = ['inb'], isNew = () => false } = {}) {
   const ctx = vm.createContext({ console, Date, Promise, String, Number, Set, Map, Array, Object, JSON, setTimeout });
   ctx.window = ctx; ctx.globalThis = ctx;
   ctx.document = { documentElement: { dataset: { tweaks } } };
@@ -39,7 +39,7 @@ function part({ tweaks = '', inbox = ['inb'] } = {}) {
     AGS: () => AG, agentName: () => 'Oscar', agentRec: id => ({ id }),
     ago: t => t ? '9:41' : '', attOf: () => null, chanAt: s => s.at, chanFace: n => { const m = /^(\p{Extended_Pictographic}\uFE0F?)\s*(.*)$/u.exec(n); return m ? { emoji: m[1], label: m[2], own: true } : { emoji: '💬', label: n, own: false }; },
     chanStore: () => ({ channels: [] }), chatVars: { readyOrder: 'newest', secOpen: {} }, ch: () => ({}), clip: (s, n) => String(s).slice(0, n), closeRowSheet: () => {}, elOf: () => null, esc, inChannel,
-    isWorking: () => false, LIVE: { cardAt: s => iso(s.at), workGroups: () => ({}), agentInbox: { needs: () => [] } }, noteAt: n => n.at, renderChatList: () => {}, rowAgent,
+    isWorking: s => !s.archived && s.status === 'running', LIVE: { cardAt: s => iso(s.at), isNew, workGroups: () => ({}), agentInbox: { needs: () => [] } }, noteAt: n => n.at, renderChatList: () => {}, rowAgent,
     spacesOf, threadAct: () => {}, toast: () => {}, W: {}, winAgent: () => '',
   });
   return api;
@@ -99,4 +99,31 @@ test('no switch: the tag lists are on with no tweak set, and a plain Inbox row c
   assert.equal('tagListsOn' in api, false);
   assert.match(api.tagRowsBody({ id: 'w' }, { id: 'trip', name: '✈️ Trip', agent: 'hermes' }, ROWS()), /data-sec="tag-view"/);
   assert.doesNotMatch(api.ibThreadRow(row('inb', 1), 0), /ch-ib-st/);
+});
+
+// humanitylabs-org/wizard-ux#3163: a folder has no Working part, so a running chat in it wears the turning arc (amber or
+// green inside, as Sent › Working), never the plain ready dot; finished, it gets its normal mark back. Inbox keeps no arc.
+const markOf = html => (/data-mark="([^"]*)"/.exec(html) || [])[1] || '';
+test('a running chat in a tag list shows the working arc; finished, its normal mark; Inbox rows stay as they were', () => {
+  const api = part({ isNew: s => s.id === 'run-new' });
+  const trip = { from: 'Trip', word: 'Inbox', name: '✈️ Trip' };
+  const run = row('run', 1, { status: 'running' }), runNew = row('run-new', 1, { status: 'running' });
+  assert.equal(markOf(api.ibThreadRow(run, 0, null, null, trip)), 'working');
+  assert.match(api.ibThreadRow(run, 0, null, null, trip), /<svg class="ch-sm-arc"/);
+  assert.equal(markOf(api.ibThreadRow(runNew, 0, null, null, trip)), 'working-new');
+  assert.match(api.ibThreadRow(runNew, 0, null, null, trip), /ch-ib-u/, 'a result to read keeps the bold title');
+  // The tag list itself (tagRowsBody), as the folder paints it.
+  const body = api.tagRowsBody({ id: 'w' }, { id: 'trip', name: '✈️ Trip', agent: 'hermes' }, [{ ...run, id: 'inb' }, row('sent', 2)]);
+  assert.deepEqual([...body.matchAll(/data-chopen="([^"]+)"[\s\S]*?data-mark="([^"]*)"/g)].map(m => [m[1], m[2]]).filter(([, mk]) => mk), [['inb', 'working']]);
+  assert.match(body, /<svg class="ch-sm-arc"/);
+  // The run ends: the same row, its normal mark (none, unread), no arc.
+  assert.equal(markOf(api.ibThreadRow({ ...run, status: 'completed' }, 0, null, null, trip)), '');
+  assert.equal(markOf(api.ibThreadRow({ ...runNew, status: 'completed' }, 0, null, null, trip)), '', 'actUnread decides once it has finished');
+  assert.doesNotMatch(api.ibThreadRow({ ...run, status: 'completed' }, 0, null, null, trip), /ch-sm-arc/);
+  // Inbox and Inbox › Working rows (no tag): no arc, as before.
+  assert.equal(markOf(api.ibThreadRow(run, 0)), '');
+  assert.equal(markOf(api.ibThreadRow(runNew, 0)), 'new');
+  assert.doesNotMatch(api.ibThreadRow(runNew, 0), /ch-sm-arc/);
+  // Sent › Working keeps its arc.
+  assert.equal(markOf(api.ibThreadRow(run, 0, { key: 'k', working: true })), 'working');
 });
