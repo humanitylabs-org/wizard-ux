@@ -70,9 +70,9 @@ final class EdgeDragScenario {
                             : moved > 300 && last >= r.getInt("start") + 4 && (how.equals("handle") || text.contains(r.getString("word"))) && !chrome;
                     String line = (on ? "fixed" : "chrome-only") + " " + how + ": scrolled " + moved + " css px, selected P" + first + "..P" + last
                             + " (" + text.length() + " chars" + (chrome ? ", ON THE HEADER/COMPOSER" : "") + ")" + (ok ? "" : "  <- stopped at the edge or lost");
-                    Log.i(TAG, line + "  log: " + r.optString("log"));
+                    Log.i(TAG, line + "  edge: " + SelectionWebView.lastEdge + "  log: " + r.optString("log"));
                     report.add(line);
-                    if (on && !ok) failed.add(line + "\n    " + r.optString("log"));
+                    if (on && !ok) failed.add(line + "\n    edge: " + SelectionWebView.lastEdge + "\n    " + r.optString("log"));
                 }
             }
         } finally {

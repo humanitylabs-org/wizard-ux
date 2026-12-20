@@ -43,6 +43,15 @@ public class EdgeDragTest {
         assertEquals(-48f, b.speed(-4000), 0);
     }
 
+    @Test public void aHandleDragMovesTheSelectionNotTheThread() {
+        EdgeDrag press = EdgeDrag.parse("{\"top\":120,\"bottom\":1560,\"edge\":88,\"max\":48,\"sig\":5000,\"st\":300,\"ends\":[]}");
+        assertTrue(press.handleDragSince(EdgeDrag.parse("{\"top\":120,\"bottom\":1560,\"edge\":88,\"max\":48,\"sig\":5077,\"st\":300}")));
+        assertFalse(press.handleDragSince(EdgeDrag.parse("{\"top\":120,\"bottom\":1560,\"edge\":88,\"max\":48,\"sig\":5000,\"st\":300}"))); // nothing moved
+        assertFalse(press.handleDragSince(EdgeDrag.parse("{\"top\":120,\"bottom\":1560,\"edge\":88,\"max\":48,\"sig\":5000,\"st\":900}"))); // a scroll
+        assertFalse(press.handleDragSince(null));
+        assertFalse(EdgeDrag.parse(BAND).handleDragSince(press)); // no signature
+    }
+
     @Test public void aPressBelowASelectionEndIsOnItsHandle() {
         float[] ends = { 40, 400, 900, 1200 };
         assertTrue(EdgeDrag.onHandle(900, 1240, ends, 2.5f));  // just under the end

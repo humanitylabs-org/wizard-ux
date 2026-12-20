@@ -34,7 +34,11 @@ public class SelectionWebView extends WebView {
     static volatile boolean edgeScroll = true;
     /** The band of this touch's selection drag (null until the page answered), and whether the touch is one. */
     private EdgeDrag edge;
-    private boolean edgeAsked, edgeOn, edgeTicking, edgeUp;
+    private boolean edgeChecking, edgeOn, edgeTicking, edgeUp;
+    /** The band as it was at the press (its selection signature and scroll position), for the handle-drag check. */
+    private EdgeDrag edgeAt;
+    /** What the last touch's edge handling saw (for the emulator test's log). */
+    static volatile String lastEdge = "";
     private float edgeX, edgeY;
     private long edgeDown;
 
@@ -150,9 +154,10 @@ public class SelectionWebView extends WebView {
     private void edgeTouch(MotionEvent e, boolean selected) {
         int a = e.getActionMasked();
         if (a == MotionEvent.ACTION_DOWN) {
-            edge = null; edgeAsked = false; edgeOn = false; edgeUp = false; edgeDown = e.getDownTime();
+            edge = null; edgeAt = null; edgeChecking = false; edgeOn = false; edgeUp = false; edgeDown = e.getDownTime();
             edgeX = e.getX(); edgeY = e.getY();
-            if (edgeScroll && selOurs && !downEditable) askEdge(true);
+            lastEdge = "down ours=" + selOurs;
+            if (edgeScroll) askEdge(0); // null at once when nothing is selected
             return;
         }
         if (e.getDownTime() != edgeDown) return;
@@ -160,21 +165,32 @@ public class SelectionWebView extends WebView {
         if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) { edgeUp = true; return; } // the lift is still held inside the band
         if (a != MotionEvent.ACTION_MOVE || !edgeScroll || downEditable) return;
         edgeX = e.getX(); edgeY = e.getY();
-        if (selected && !edgeOn) { edgeOn = true; if (!edgeAsked || edge == null) askEdge(false); }
+        if (selected && !edgeOn) { edgeOn = true; lastEdge += " long-press"; if (edge == null) askEdge(1); }
+        // A drag that started on a selection: once it reaches an edge, it is a handle drag if the selection moved and
+        // the thread did not scroll (a scroll moves the thread, never the selection).
+        if (!edgeOn && edgeAt != null && !edgeChecking && edgeAt.speed(edgeY) != 0) askEdge(2);
         if (edgeOn && edge != null && !edgeTicking && !edgeUp && edge.speed(edgeY) != 0) { edgeTicking = true; postOnAnimation(this::edgeTick); }
     }
 
-    /** The page's band for this touch; at the press it also tells whether the press is on a selection handle. */
-    private void askEdge(boolean atDown) {
-        edgeAsked = true;
+    /** The page's band: 0 at the press (also: is it on a handle?), 1 for a long-press drag, 2 to check for a handle drag. */
+    private void askEdge(int why) {
+        if (why == 2) edgeChecking = true;
         final long down = edgeDown;
         final float x = edgeX, y = edgeY, dp = getResources().getDisplayMetrics().density;
         evaluateJavascript("(window.WosSelMenu&&WosSelMenu.band&&WosSelMenu.band())||null", v -> {
             if (down != edgeDown) return;
             EdgeDrag b = EdgeDrag.parse(v);
+            if (why == 2) edgeChecking = false;
             if (b == null) return;
+            if (why == 0) {
+                edgeAt = b; edge = b;
+                if (EdgeDrag.onHandle(x, y, EdgeDrag.ends(v), dp)) { edgeOn = true; lastEdge += " on-handle"; }
+                lastEdge += " band";
+            } else if (why == 2) {
+                if (!edgeAt.handleDragSince(b)) return;
+                edgeOn = true; lastEdge += " handle-drag";
+            }
             edge = b;
-            if (atDown && EdgeDrag.onHandle(x, y, EdgeDrag.ends(v), dp)) edgeOn = true;
             if (edgeOn && !edgeTicking && !edgeUp && b.speed(edgeY) != 0) { edgeTicking = true; postOnAnimation(this::edgeTick); }
         });
     }
@@ -191,7 +207,8 @@ public class SelectionWebView extends WebView {
         evaluateJavascript("(window.WosSelMenu&&WosSelMenu.edgeScroll&&WosSelMenu.edgeScroll(" + Math.round(v) + "))||0", r -> {
             edgeTicking = false;
             if (down != edgeDown || !edgeOn || edgeUp) return;
-            if (r == null || "0".equals(r) || "null".equals(r)) return; // the end of the thread
+            if (r == null || "0".equals(r) || "null".equals(r)) { lastEdge += " end"; return; } // the end of the thread
+            if (!lastEdge.endsWith(" scroll")) lastEdge += " scroll";
             long now = SystemClock.uptimeMillis();
             MotionEvent m = MotionEvent.obtain(down, now, MotionEvent.ACTION_MOVE, edgeX + ((now / 16) % 2), b.clamp(edgeY), 0);
             m.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);

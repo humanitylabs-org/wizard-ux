@@ -575,7 +575,9 @@
     const g = edgeOf(s.focusNode, () => {}); if (!g) return null;
     const d = window.devicePixelRatio || 1, q = s.rangeCount ? [...s.getRangeAt(0).getClientRects()] : [], a = q[0], z = q.at(-1);
     const ends = a && z ? [a.left, a.bottom, z.right, z.bottom].map(n => Math.round(n * d)) : [];
-    return { top: Math.round(g.top * d), bottom: Math.round(g.bottom * d), edge: Math.round(EDGE * d), max: Math.round(EDGE_MAX * d), ends };
+    // sig and st let the app tell a handle drag (the selection changes, nothing scrolls) from a scroll.
+    const sig = (String(s).length * 7919 + s.focusOffset * 31 + s.anchorOffset) % 1000003, st = Math.round(g.sc.scrollTop);
+    return { top: Math.round(g.top * d), bottom: Math.round(g.bottom * d), edge: Math.round(EDGE * d), max: Math.round(EDGE_MAX * d), sig, st, ends };
   }
   function edgeScroll(px) {
     const s = window.getSelection?.(); if (!s || s.isCollapsed || !s.focusNode) return 0;

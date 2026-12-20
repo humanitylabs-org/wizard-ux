@@ -10,8 +10,18 @@ final class EdgeDrag {
     /** The band (view px): top and bottom of the visible thread, the edge zone's depth and the most px per frame. */
     final float top, bottom, edge, max;
 
-    EdgeDrag(float top, float bottom, float edge, float max) {
-        this.top = top; this.bottom = bottom; this.edge = edge; this.max = max;
+    /** The selection's signature and its scroller's position when the page answered (a handle drag changes only the first). */
+    final float sig, st;
+
+    EdgeDrag(float top, float bottom, float edge, float max) { this(top, bottom, edge, max, Float.NaN, Float.NaN); }
+
+    EdgeDrag(float top, float bottom, float edge, float max, float sig, float st) {
+        this.top = top; this.bottom = bottom; this.edge = edge; this.max = max; this.sig = sig; this.st = st;
+    }
+
+    /** Whether, between the press (this) and now, the selection moved while nothing scrolled: a handle drag. */
+    boolean handleDragSince(EdgeDrag now) {
+        return now != null && !Float.isNaN(sig) && !Float.isNaN(now.sig) && now.sig != sig && Math.abs(now.st - st) < 1;
     }
 
     /** From the page's band() answer (JSON text, possibly quoted by evaluateJavascript); null when there is none. */
@@ -22,7 +32,7 @@ final class EdgeDrag {
         if (!s.startsWith("{")) return null;
         float t = num(s, "top"), b = num(s, "bottom"), e = num(s, "edge"), m = num(s, "max");
         if (Float.isNaN(t) || Float.isNaN(b) || Float.isNaN(e) || Float.isNaN(m) || b - t < 2 * e) return null;
-        return new EdgeDrag(t, b, e, m);
+        return new EdgeDrag(t, b, e, m, num(s, "sig"), num(s, "st"));
     }
 
     /** The selection's two ends from the same answer ("ends":[x1,y1,x2,y2], view px), or null. */
