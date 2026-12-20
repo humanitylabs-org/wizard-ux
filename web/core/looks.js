@@ -619,8 +619,8 @@
     if (!anchor) return;
     // The window grows from the tapped spot (measured on the placed window, so it starts under the finger).
     try {
-      const r = document.body.getBoundingClientRect();
-      html.style.setProperty('--look-from', `${anchor.x - r.left}px ${anchor.y - r.top}px`);
+      const r = document.body.getBoundingClientRect(), f = cur.frame.getBoundingClientRect?.() || { left: 0, top: 0 }; // (the frame sits below the status bar)
+      html.style.setProperty('--look-from', `${anchor.x + f.left - r.left}px ${anchor.y + f.top - r.top}px`);
       html.dataset.lookGrow = 'true';
       clearTimeout(paintPlace.t); paintPlace.t = setTimeout(() => { delete html.dataset.lookGrow; html.style.removeProperty('--look-from'); }, 450);
     } catch (_) {}

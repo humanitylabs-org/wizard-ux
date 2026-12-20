@@ -94,9 +94,12 @@ the checks in wizard-ux's tests refuse a built-in Look that breaks the rest.
    the thumb, like Classic's: its switchers (chats, apps, views) and its main action (a new chat) live there, styled
    the Look's own way, with the bottom left corner left to Home. Nothing important sits at the top: a title or a
    count may (clear of the Settings cog top right), but no menu, switcher or button the owner needs, and nothing in a top bar that scrolls or runs under the
-   top of the screen.
-   *Why:* the bottom is where a thumb reaches, the top of a phone is cut by the notch and the status bar, and Home and
-   Settings are then always found in the same place.
+   top of the screen. On a phone Wizard starts the Look's frame below the status bar or notch (and the
+   cog with it), so the top of the frame is the first pixel the owner can see; a Look never pads for the status bar
+   itself (\`env(safe-area-inset-top)\` is 0 inside the frame).
+   *Why:* the bottom is where a thumb reaches, the top of a phone is cut by the notch and the status bar (a Look's
+   header under the clock was unreadable, wizard-ux issue 3174), and Home and Settings are then always found in the
+   same place.
 3. **Every screen size.** A Look draws and works on a phone (390 px wide), a narrow desktop window (900 px) and a wide
    one (1440 px) and everything in between, and the phone and desktop versions are clearly the same Look (same world,
    characters and colours). \`shells\` must list both \`desktop\` and \`phone\`; a Look that lists only one is refused.
