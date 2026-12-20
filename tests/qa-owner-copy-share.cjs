@@ -4,7 +4,9 @@
 // Share opens Wizard's share sheet with that text (no "From Wizard:" line: these are his words), and Other apps hands
 // it to navigator.share. A photo-only owner message has no text buttons; agent reply Copy/Share are unchanged.
 // Real browser, synthetic transport (no box is read or written): phone 412x915, desktop 1440x900, the desktop
-// narrow phone-bar window (QA_NARROW, 900x900), in Nebula (dark) and Obsidian Light.
+// narrow phone-bar window (900x900), in Nebula (dark) and Obsidian Light. Agent parity: the same thread routed to a
+// host profile, a container and a restricted agent (served by /sessions?agent=, opened from the Chats list as the owner
+// does) on phone and desktop copies and shares the same way.
 // QA_EXPECT=broken (QA_WEB=<main checkout>/web) asserts main has no Copy/Share under the owner's message.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -30,7 +32,10 @@ const MESSAGES = [
   { role: 'user', content: PLAIN, timestamp: now / 1000 - 500 },
   { role: 'assistant', content: 'Noted.', timestamp: now / 1000 - 490 },
 ];
-const AGENTS = [{ id: 'hermes', label: 'Wizard QA', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'w', hue: 260 }, model: { provider: 'anthropic', model: 'claude-opus-4' } }];
+const KINDS = [['host', 'Host ops'], ['container', 'Box'], ['restricted', 'Locked']];
+const AGENTS = [{ id: 'hermes', label: 'Wizard QA', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'w', hue: 260 }, model: { provider: 'anthropic', model: 'claude-opus-4' } },
+  ...KINDS.map(([id, label]) => ({ id, label, harness: 'hermes', privacy: 'standard', status: 'running', appearance: { glyph: id[0], hue: 120 }, model: { provider: 'anthropic', model: 'claude-opus-4' } }))];
+const routedRow = id => ({ ...ROW, id: 'qa-ocs-' + id, title: 'Shopping via ' + id });
 const SPY = () => {
   window.__clip = []; window.__shared = [];
   const set = DataTransfer.prototype.setData; DataTransfer.prototype.setData = function (t, v) { window.__clip.push([t, String(v)]); return set.call(this, t, v); };
@@ -40,7 +45,7 @@ const SPY = () => {
 const report = { origin, web, expect: EXPECT, cases: [] };
 const SHELLS = (process.env.QA_SHELLS || 'phone,desktop,narrow').split(','), SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(',');
 
-async function boot(browser, entry, shell, skin) {
+async function boot(browser, entry, shell, skin, kind) {
   const phone = shell === 'phone';
   const vp = phone ? { width: 412, height: 915 } : shell === 'narrow' ? { width: 900, height: 900 } : { width: 1440, height: 900 };
   const context = await browser.newContext({ viewport: vp, deviceScaleFactor: 1, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', permissions: ['clipboard-read', 'clipboard-write'] });
@@ -73,14 +78,17 @@ async function boot(browser, entry, shell, skin) {
     if (p === '/wizard/v1/pages/wizard-look/look.json') return r.fulfill({ status: 404, json: { error: 'not_here' } });
     if (p === '/wizard/v1/ui-preferences') return r.fulfill({ json: { migrations: { 'launcher-seed-v1': true } } });
     if (p === '/wizard/v1/agents') return r.fulfill({ json: { agents: AGENTS } });
-    if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: [ROW], has_more: false } });
+    const agent = u.searchParams.get('agent'), routedList = KINDS.find(([id]) => id === agent);
+    if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: routedList ? [routedRow(agent)] : [ROW], has_more: false } });
     const m = /^\/wizard\/hermes\/api\/sessions\/([^/]+)(\/messages)?$/.exec(p);
+    const routed = m && KINDS.find(([id]) => decodeURIComponent(m[1]) === 'qa-ocs-' + id);
+    if (routed) { entry.routedReads.push(routed[0] + ':' + (agent || '')); return r.fulfill({ json: m[2] ? { messages: MESSAGES } : { session: routedRow(routed[0]) } }); }
     if (m) { if (decodeURIComponent(m[1]) !== ROW.id) return r.fulfill({ status: 404, json: { error: 'missing' } });
       return r.fulfill({ json: m[2] ? { messages: MESSAGES } : { session: ROW } }); }
     return r.fulfill({ json: ownerRead(p) });
   });
   const page = await context.newPage(); page.on('pageerror', e => entry.errors.push(e.message));
-  await page.goto(origin + prefix + (shell === 'phone' ? 'index.html?phone&' : 'index.html?') + 'session=' + ROW.id);
+  await page.goto(origin + prefix + (kind ? (phone ? 'index.html?phone' : 'desktop.html') : (phone ? 'index.html?phone&' : 'index.html?') + 'session=' + ROW.id));
   await page.waitForFunction(() => (window.__wos || window.__wux) && !window.WosWelcome?.active && window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy, null, { timeout: 20000 });
   await page.addStyleTag({ content: '#wosWelcome{display:none!important}' });
   return { context, page };
@@ -95,10 +103,16 @@ async function share(page, phone, btn) {
   await other.click(); await nap(400);
   return { sheet, shared: await page.evaluate(() => window.__shared.splice(0)) };
 }
-async function run(browser, shell, skin) {
-  const phone = shell === 'phone', stem = `${shell}-${skin}-${EXPECT}`, entry = { stem, errors: [], refused: [] }; report.cases.push(entry);
-  const { context, page } = await boot(browser, entry, shell, skin);
+async function run(browser, shell, skin, kind) {
+  const phone = shell === 'phone', stem = `${shell}-${skin}${kind ? '-' + kind : ''}-${EXPECT}`, entry = { stem, errors: [], refused: [], routedReads: [] }; report.cases.push(entry);
+  const { context, page } = await boot(browser, entry, shell, skin, kind);
   try {
+    if (kind) {
+      // A routed thread is opened from its row in the Chats list, as the owner does.
+      await page.evaluate(phone => phone ? __wos.openSheet('inbox') : __wux.openChatsList(), phone);
+      const row = page.locator(`.ch-list [data-chopen="qa-ocs-${kind}"]`).filter({ visible: true }).first();
+      await row.waitFor({ timeout: 15000 }); await row.click();
+    }
     const mine = page.locator('.msg.u').filter({ hasText: 'OWN-3177' }).filter({ visible: true }).last();
     await mine.waitFor({ timeout: 15000 }); await nap(800);
     await mine.scrollIntoViewIfNeeded();
@@ -146,6 +160,7 @@ async function run(browser, shell, skin) {
     assert.equal((await clip(page)).md, REPLY, 'reply Copy unchanged');
     const rs = await share(page, phone, reply.locator('[data-mshare]'));
     assert.ok(/^From .+:\n\n/.test(rs.shared[0]?.text || '') && rs.shared[0].text.endsWith(REPLY), 'reply Share unchanged (From line): ' + JSON.stringify(rs.shared));
+    if (kind) assert.ok(entry.routedReads.includes(kind + ':' + kind), 'the thread was read through its routed agent: ' + entry.routedReads.join(','));
     assert.equal(entry.errors.length, 0, 'browser errors: ' + entry.errors.join('; '));
     entry.pass = true;
   } catch (e) { entry.failure = e.stack; await page.screenshot({ path: path.join(out, stem + '-failure.png') }).catch(() => {}); }
@@ -154,7 +169,10 @@ async function run(browser, shell, skin) {
 
 (async () => {
   const browser = await chromium.launch();
-  try { for (const shell of SHELLS) for (const skin of SKINS) await run(browser, shell, skin); }
+  try {
+    for (const shell of SHELLS) for (const skin of SKINS) await run(browser, shell, skin, null);
+    for (const shell of SHELLS.filter(s => s !== 'narrow')) for (const [kind] of KINDS) await run(browser, shell, SKINS[0], kind);
+  }
   finally { fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2)); await browser.close(); }
   const failed = report.cases.filter(c => !c.pass);
   console.log(JSON.stringify({ expect: EXPECT, cases: report.cases.length, passed: report.cases.length - failed.length, failed: failed.map(c => c.stem + ': ' + String(c.failure).split('\n').slice(0, 2).join(' | ')) }));
