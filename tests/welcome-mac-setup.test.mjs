@@ -267,3 +267,52 @@ test('a phone on a brand-new Wizard (no chat yet) keeps its Welcome', async () =
   await d.advance(1000)
   assert.ok(d.doc.overlay, 'the Welcome opens')
 })
+
+// ── wizard-ux#3168: the chat onboarding's Meet chat has no Hermes message, so a box without state.db (the Mac guest)
+// lists no chat at all; the box's chatOnboarding ui-preference still says the Wizard has its first chat ──
+
+function boxWithOnboarding(chatOnboarding, opts = {}) {
+  const box = boxWithMacSetup(null, { signedIn: true, pf: { ...PF, offer: null }, ...opts }), inner = box.fetch
+  box.fetch = async (url, init = {}) => {
+    const u = String(url)
+    if (/\/wizard\/hermes\/api\/sessions\?/.test(u)) { box.calls.push('GET sessions'); return { ok: true, status: 200, json: async () => ({ data: opts.listed ? [{ id: 'wizard_newest', title: 'Later chat' }] : [] }) } }
+    if (u.endsWith('/wizard/v1/ui-preferences')) { box.calls.push('GET ui-preferences'); return { ok: true, status: 200, json: async () => (chatOnboarding ? { chatOnboarding } : {}) } }
+    return inner(url, init)
+  }
+  return box
+}
+function joiningPhone(box) {
+  const d = phone(box)
+  d.doc.documentElement.dataset = { shell: 'phone' }
+  d.routed = []
+  d.ctx.WizCore = { deeplink: { route: href => { d.routed.push(href); return true } } }
+  return d
+}
+
+test('a phone paired mid chat onboarding (Meet chat not listed) opens that chat at the same step, no Welcome', async () => {
+  const box = boxWithOnboarding({ chat: 'wizard_meet', host: 'mac', at: 'phone', log: ['bot:welcome:1'] })
+  const d = joiningPhone(box)
+  await d.boot()
+  await d.advance(1000)
+  assert.equal(d.doc.overlay ?? null, null, 'no Welcome card')
+  assert.doesNotMatch(d.html(), /Name your|Pick a skin|Say hello|Want a fully private AI\?/)
+  assert.deepEqual(d.routed.map(h => h.replace(/^.*\?/, '?')), ['?session=wizard_meet'])
+  assert.ok(!box.calls.some(c => /setup\/seen|POST .*sessions/.test(c)), 'first run left as it is, no chat made')
+})
+
+test('a phone paired after the onboarding finished opens into the chats: the newest one, or the Meet chat when none is listed', async () => {
+  for (const listed of [false, true]) {
+    const d = joiningPhone(boxWithOnboarding({ chat: 'wizard_meet', host: 'mac', at: 'done', log: ['bot:welcome:1'] }, { listed }))
+    await d.boot()
+    await d.advance(1000)
+    assert.equal(d.doc.overlay ?? null, null, `no Welcome card (listed ${listed})`)
+    assert.deepEqual(d.routed.map(h => h.replace(/^.*\?/, '?')), [listed ? '?session=wizard_newest' : '?session=wizard_meet'])
+  }
+})
+
+test('a brand-new Wizard with no chat and no chat onboarding keeps its Welcome', async () => {
+  const d = joiningPhone(boxWithOnboarding(null))
+  await d.boot()
+  await d.advance(1000)
+  assert.ok(d.doc.overlay, 'the Welcome opens')
+})
