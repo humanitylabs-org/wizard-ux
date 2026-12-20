@@ -37,12 +37,13 @@ const CASES = {
   'ai-apps': { ai: true, vp: { width: 1440, height: 900 } },
 };
 const cases = (process.env.QA_CASES || Object.keys(CASES).join(',')).split(',');
-const dirs = (process.env.QA_DIRS || 'down,up,across').split(',');
+const dirs = (process.env.QA_DIRS || 'down,up,across,handle').split(',');
 const expectBroken = process.env.QA_EXPECT === 'broken';
 (async () => {
   const browser = await chromium.launch(), report = [];
   try {
     for (const name of cases) for (const dir of dirs) {
+      if (dir === 'handle' && !CASES[name].phone) continue; // Chrome's handles: phones only
       const C = CASES[name], phone = !!C.phone, stem = `${name}-${dir}`, entry = { stem, errors: [] }; report.push(entry);
       const ua = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' + (C.doc ? ' WizardOS-DocScroll' : '');
       const context = await browser.newContext({ viewport: C.vp, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', ...(phone ? { userAgent: ua, deviceScaleFactor: 2 } : {}) });
@@ -100,7 +101,7 @@ const expectBroken = process.env.QA_EXPECT === 'broken';
           const bottom = Math.min(doc ? innerHeight : box.bottom, comp && comp.height && comp.top > top ? comp.top : innerHeight);
           const s = getSelection(), text = s && !s.isCollapsed ? String(s) : '';
           const marks = [...text.matchAll(/\b(Early|Long)(\d+)\b/g)].map(m => m[1] + m[2]);
-          return { doc, scrollTop: Math.round(sc.scrollTop), max: Math.round(sc.scrollHeight - sc.clientHeight), top: Math.round(top), bottom: Math.round(bottom), len: text.length, first: marks[0] || '', last: marks.at(-1) || '', menu: window.WosSelMenu?.state || null };
+          return { doc, scrollTop: Math.round(sc.scrollTop), max: Math.round(sc.scrollHeight - sc.clientHeight), top: Math.round(top), bottom: Math.round(bottom), len: text.length, tail: text.slice(-60), first: marks[0] || '', last: marks.at(-1) || '', menu: window.WosSelMenu?.state || null };
         });
         // A word's centre in the paragraph that starts with `mark` (its nth word), scrolled into the band first.
         const wordIn = (mark, nth) => page.evaluate(([mark, nth]) => {
@@ -122,7 +123,22 @@ const expectBroken = process.env.QA_EXPECT === 'broken';
         entry.start = st;
         const edgeY = dir === 'up' ? st.top + 6 : st.bottom - 6;
         const pastY = dir === 'up' ? Math.max(1, st.top - 30) : Math.min(C.vp.height - 2, st.bottom + 30);
-        if (phone) {
+        if (dir === 'handle') {
+          // Chrome's end handle dragged onto the composer and held (the phone app): its touches reach no page, so
+          // SelectionWebView tells the page (handleEdge) and asks it each frame (handleTick); here those calls are made
+          // the way the app makes them, with the selection's end put where Chrome puts it under the finger.
+          entry.held = await page.evaluate(([x, y, ey, py]) => {
+            const s = getSelection(), a = document.caretRangeFromPoint(x, y), r = document.createRange();
+            r.setStart(a.startContainer, a.startOffset); r.setEnd(a.startContainer, a.startOffset + 4); s.removeAllRanges(); s.addRange(r);
+            WosSelMenu.handleEdge(1);
+            const past = document.caretRangeFromPoint(x, py), on = past && !past.startContainer.parentElement?.closest('input, textarea') ? past : document.caretRangeFromPoint(x, ey);
+            s.extend(on.startContainer, on.startOffset);
+            return String(s).length;
+          }, [w.x - 4, w.y, st.bottom - 6, Math.min(C.vp.height - 2, st.bottom + 30)]);
+          for (let i = 0; i < 150; i++) { await page.evaluate(() => WosSelMenu.handleTick()); await nap(16); }
+          entry.during = await probe();
+          await page.evaluate(() => WosSelMenu.handleEdge(0)); await nap(900);
+        } else if (phone) {
           const cdp = await context.newCDPSession(page), touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(p => ({ x: p.x, y: p.y, id: 1 })) });
           await touch('touchStart', [w]); await nap(900);
           entry.held = (await probe()).len;
@@ -145,7 +161,7 @@ const expectBroken = process.env.QA_EXPECT === 'broken';
         const num = m => /^Long\d+$/.test(m) ? Number(m.slice(4)) : /^Early/.test(m) ? 0 : NaN;
         // up: from Long30 back at least six paragraphs, and the selection still ends at Long30 (nothing past it);
         // down: on past Long10 and still starting at Long5's paragraph; across: from the short reply into the long one.
-        const reach = dir === 'up' ? num(a.first) <= 24 && a.last === 'Long30' : dir === 'across' ? /^Early/.test(a.first) && num(a.last) >= 3 : num(a.last) >= 10 && a.first === 'Long6';
+        const reach = dir === 'handle' ? num(a.last) >= 10 && a.first === 'Long6' && !/Message|Archimedes|Long plan/.test(a.tail) : dir === 'up' ? num(a.first) <= 24 && a.last === 'Long30' : dir === 'across' ? /^Early/.test(a.first) && num(a.last) >= 3 : num(a.last) >= 10 && a.first === 'Long6';
         // Copy: the menu's text is the whole selection.
         entry.copy = a.menu?.text?.length || 0;
         entry.checks = { moved, reach, kept: a.len > 200, menu: !!a.menu?.open && entry.copy >= a.len - 8 };
