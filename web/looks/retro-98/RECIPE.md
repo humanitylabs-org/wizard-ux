@@ -24,7 +24,8 @@ teal desktop around it; on a phone the whole screen.
 - Bevels everywhere: raised parts are #c0c0c0 with a 2 px border white top-left and black bottom-right plus an inner
   #808080 / #dfdfdf line; sunken fields reverse it. Pressed buttons go sunken with a fine checker.
 - Taskbar (#c0c0c0, 40-44 px): phone fixed at the bottom (safe-area aware); 760 px and wider fixed at the top with
-  64 px clear on the right for the shell's cog. In it: Start (`#start`, bold, the hat: a cone striped red, green,
+  64 px clear on the right for the shell's cog (on a phone the windows start 52 px down instead, under the cog's top
+  right corner). In it: Start (`#start`, bold, the hat: a cone striped red, green,
   blue, yellow over a navy brim), a groove, a "New chat" button (`#new`, a little lined page with a pencil:
   `compose.open()`), a count line ("8 chats · 2 need you", hidden under 420 px) and a sunken tray with a speaker
   glyph and the clock (hour:minute, refreshed every 15 s).

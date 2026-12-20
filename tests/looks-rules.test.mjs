@@ -69,5 +69,5 @@ test('LOOKS.md opens the rules with the principle and gives every rule its reaso
     assert.match(next < 0 ? rules.slice(at) : rules.slice(at, at + 4 + next), /\*Why:\*/, `rule "${name}" gives its reason`);
   }
   assert.match(rules, /4\.5:1/); assert.match(rules, /3:1/);
-  assert.match(rules, /bottom left[\s\S]*Settings cog bottom\s+right/, 'on a phone Home and Settings sit at the bottom');
+  assert.match(rules, /On a phone the Settings cog sits top right, exactly where Classic's Home keeps its gear, and never bottom right;\s+Home sits bottom left/, 'on a phone Settings is top right (wizard-ux issue 3174), Home bottom left');
 });

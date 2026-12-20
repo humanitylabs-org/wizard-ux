@@ -452,7 +452,7 @@
     return true;
   };
   /* unsent: moved to app-unsent.js (wizard-ux issue 1665), called once here */
-  const { gearBtn, gearState, readNativeUnsent, unsentAll, unsentCard, unsentRow } = window.WizCore.appParts.unsent({ clip, esc, NATIVE, refreshHome: (...a) => refreshHome(...a), settingsContext: (...a) => settingsContext(...a) });
+  const { gearBtn, readNativeUnsent, unsentAll, unsentCard, unsentRow } = window.WizCore.appParts.unsent({ clip, esc, NATIVE, refreshHome: (...a) => refreshHome(...a), settingsContext: (...a) => settingsContext(...a) });
   let settingsView = null;
   const settingsContext = () => ({ outbox: OUTBOX, live: LIVE, ago, toast,
     shell: 'phone', haptic: vib, visible: () => sheet === 'settings',
@@ -1107,7 +1107,7 @@
   /* The Apps tile's Favorites panel and hold-for-nine switcher (wizard-ux#1955, on for everyone); app-appspanel.js. */
   const { appsPanelHold, appsPanelHoldEnd, appsPanelHoldMove, appsPanelOn, appsPanelOpen, appsPanelToggled, appsStep, appsStepping } = window.WizCore.appParts.appspanel({ $, APP, APPS, appVars, CHATS_APP, closeWin, device, esc, ico, LIVE, norm, openApp, openStoreKind, phoneBack, store, tapOpen, toast, vib });
   /* The four sections around the orb (wizard-ux#1929, on for everyone); app-sections.js. */
-  const { sectionsArrange, sectionsPaint, sectionsStops, sectionsSwipe } = window.WizCore.appParts.sections({ $, APP, APPS, appVars, appsPanelHold, appsPanelHoldEnd, appsPanelHoldMove, appsPanelOn, appsPanelOpen, appsPanelToggled, appsStep, appsStepping, CHATS_APP, closeSheets, closeWin, esc, gearState, goDesk, HOME, launcher, LIVE, mainChats, openApp, openSheet, paintOrbApp, renderDots, renderLauncher, save, store, syncDesks, toast, vib, winApp });
+  const { sectionsArrange, sectionsPaint, sectionsStops, sectionsSwipe } = window.WizCore.appParts.sections({ $, APP, APPS, appVars, appsPanelHold, appsPanelHoldEnd, appsPanelHoldMove, appsPanelOn, appsPanelOpen, appsPanelToggled, appsStep, appsStepping, CHATS_APP, closeSheets, closeWin, esc, goDesk, HOME, launcher, LIVE, mainChats, openApp, openSheet, paintOrbApp, renderDots, renderLauncher, save, store, syncDesks, toast, vib, winApp });
   swipeBySection = sectionsSwipe;
   desksLate({ sectionsArrange, sectionsPaint });
   /* The Chats tile's view switcher (wizard-ux#1957, on for everyone); app-chatsswitch.js. */

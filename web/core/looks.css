@@ -37,18 +37,12 @@ html[data-look-grow] body { animation: wos-look-grow 300ms cubic-bezier(.2, .8, 
 .wos-look-cog svg { min-width: 50%; min-height: 50%; } /* the icon fills half the round button whatever size the shell draws it */
 :is(.wos-look-cog-plain, .wos-look-home) svg { width: 60%; height: 60%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 :is(.wos-look-cog, .wos-look-home):focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
-/* Phone (wizard-messenger issue 905): Home and Settings sit in the Look's bottom menu, near the thumb, the same in every
- * Look: Home bottom left (where Classic's Home tab is), Settings bottom right. A Look keeps those two 64 x 64 corners free.
- * A desktop places Home right beside the cog (looks.js placeCog). */
+/* Phone: Settings stays where Classic keeps its gear, top right of Home, the same in every Look (looks.js placeCog
+ * measures Classic's gear under the Look; wizard-ux issue 3174: never bottom right on a phone). Home sits bottom left,
+ * where Classic's Home tab is (wizard-messenger issue 905). A Look keeps those two 64 x 64 corners free. A desktop places
+ * Home right beside the cog (looks.js placeCog). */
 .wos-look-dock { width: 44px; height: 44px; top: auto; bottom: max(10px, env(safe-area-inset-bottom)); }
 .wos-look-home.wos-look-dock { left: 10px; }
-.wos-look-cog.wos-look-dock { left: auto; right: 10px; }
-/* Classic on a phone with Looks on: Settings is the bar's last tile, in that same bottom right corner (app-sections.js
- * secCog), so Home's top right gear steps aside: one Settings, in one place in every Look. */
-html[data-tweaks~="wizard/looks"]:not([data-shell="desktop"]) #device:has(#dock .sec-cog) .gear { display: none; }
-html:root #dock:has(.sec-cog) > .sec-side.right { --sec-p: calc(100% / 3); } /* Messages, Apps, Settings share the right half; Home keeps its spot */
-html:root #dock:has(.sec-cog) > .sec-side.right > .sec-tile:first-child { margin-left: 0; }
-html:root .sec-tile > .dsg.pbf-ic[data-pbf="settings"] > svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .wos-look-notice { position: fixed; z-index: 2147482003; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); max-width: min(92vw, 520px); padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px;
   background: var(--wz-panel); color: var(--ink); font-size: var(--wz-text-sm); }
 .wos-look-notice[hidden] { display: none; }

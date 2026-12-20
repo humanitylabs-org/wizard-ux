@@ -66,18 +66,21 @@ enforces what it can itself (the Home and Settings buttons, the chat list and ap
 the checks in wizard-ux's tests refuse a built-in Look that breaks the rest.
 1. **Home and Settings never move.** Wizard draws its own Home and Settings buttons over every Look, outside the
    Look's frame: one compact round button each, the same in every Look. A Look cannot hide, cover or restyle them.
-   On a phone they sit at the bottom: Home bottom left (where Classic's Home tab is) and the Settings cog bottom
-   right (where Classic's own bar puts its Settings tab while Looks are on); keep those two corners free (64 x 64 px each, above the bottom safe area). Home brings the Look back to its
+   On a phone the Settings cog sits top right, exactly where Classic's Home keeps its gear, and never bottom right;
+   Home sits bottom left (where Classic's Home tab is). Keep those two corners free (64 x 64 px each: the top right
+   one below the top safe area, the bottom left one above the bottom safe area). Home brings the Look back to its
    main view (Wizard scrolls it to the top; `WizardLook.home(fn)` lets the Look also close a menu or pick its first
    tab). On a desktop the cog sits where the owner's desktop keeps it (e.g. the bottom of the app panel or the top
    bar) with Home right beside it; keep the top-right corner and the bottom-left 200 x 64 px free. Tapping the cog opens Settings; Settings ›
    Look always lists Classic first. A long press on it, or `?look=classic` in the address, shows Classic for this
    load.
-   *Why:* whatever a Look draws, an owner always finds his way home and to Settings in the same place.
+   *Why:* whatever a Look draws, an owner always finds his way home and to Settings in the same place, and Settings
+   is where he already knows it from Classic: top right on every phone screen (a cog in the bottom right corner looked
+   wrong and broke that habit, wizard-ux issue 3174).
 2. **The phone menu is at the bottom.** On a phone, a Look's own menu is a fixed bar at the bottom of the screen, near
    the thumb, like Classic's: its switchers (chats, apps, views) and its main action (a new chat) live there, styled
-   the Look's own way, with the two corners left to Home and Settings. Nothing important sits at the top: a title or a
-   count may, but no menu, switcher or button the owner needs, and nothing in a top bar that scrolls or runs under the
+   the Look's own way, with the bottom left corner left to Home. Nothing important sits at the top: a title or a
+   count may (clear of the Settings cog top right), but no menu, switcher or button the owner needs, and nothing in a top bar that scrolls or runs under the
    top of the screen.
    *Why:* the bottom is where a thumb reaches, the top of a phone is cut by the notch and the status bar, and Home and
    Settings are then always found in the same place.
