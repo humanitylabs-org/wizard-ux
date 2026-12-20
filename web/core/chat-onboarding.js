@@ -325,7 +325,18 @@
     let now = false; try { now = live && phoneQrShown(); } catch (e) {}
     if (live && !phoneTimer) phoneTimer = setInterval(checkPhone, 500);
     else if (!live && phoneTimer) { clearInterval(phoneTimer); phoneTimer = 0; }
-    if (now !== phoneShown) { phoneShown = now; paint(); }
+    if (now !== phoneShown) { phoneShown = now; setPhoneLine(); }
+  }
+  // The live phone line (the newest scripted line of each drawn Meet thread) gets its new words in place: no repaint of
+  // the whole thread (or of what else listens to wizreachchange) for a pane that opened or closed.
+  function setPhoneLine() {
+    const v = voice(state), want = lineText('phone', phoneShown ? v : { ...v, past: true });
+    const lastOf = new Map();
+    for (const n of document.querySelectorAll('.cob-bot[data-cob-row]')) lastOf.set(n.parentNode, n);
+    for (const n of lastOf.values()) {
+      const p = n.dataset.cobRow === 'phone' && n.querySelector('.bub > p');
+      if (p && p.textContent !== want) p.textContent = want;
+    }
   }
   // a tap, a key (Esc hides a pane) or a resize can move the pane: look again right after it settles
   const checkSoon = () => { if (phoneTimer) { setTimeout(checkPhone, 60); setTimeout(checkPhone, 320); } };
