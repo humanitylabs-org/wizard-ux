@@ -514,12 +514,14 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
     // anywhere else a running chat (Inbox › Working, an Inbox ask whose helper runs) draws amber, green or none. A running
     // chat with a result to read has the bold title.
     // The open chat staying in Inbox while it runs (core/chats-ready.js chatStay) shows the same spinner.
-    let stays = false; try { stays = !sent && !att && !tag && isWorking(s) && !!window.WizCore?.chatStay?.(s); } catch (_) {}
-    const m = sent?.working || stays ? smMark({ working: true, needs: smRunNeeds(s), unread: smRunUnread(s) }) : isWorking(s) ? smMark({ needs: smRunNeeds(s), unread: smRunUnread(s) }) : smMark({ needs: actNeeds(s), unread: actUnread(s) }), f0 = ibFace(s), unread = m === 'new' || m === 'working-new';
+    // A running chat in a tag's (folder's) list shows it too (humanitylabs-org/wizard-ux#3163): a folder has no Working
+    // part, so without it a running chat reads as done.
+    let spins = false; try { spins = !sent && !att && isWorking(s) && (!!tag || !!window.WizCore?.chatStay?.(s)); } catch (_) {}
+    const m = sent?.working || spins ? smMark({ working: true, needs: smRunNeeds(s), unread: smRunUnread(s) }) : isWorking(s) ? smMark({ needs: smRunNeeds(s), unread: smRunUnread(s) }) : smMark({ needs: actNeeds(s), unread: actUnread(s) }), f0 = ibFace(s), unread = m === 'new' || m === 'working-new';
     const needsCls = m === 'needs' || m === 'working-needs';
     // Unread chats count (humanitylabs-org/wizard-ux#2895, on for everyone): `ch-ib-u` says the chat is unread
     // whatever its mark, so the CSS bolds the title on unread alone (a read Needs you chat keeps its dot).
-    const isU = sent?.working || stays || isWorking(s) ? smRunUnread(s) : actUnread(s);
+    const isU = sent?.working || spins || isWorking(s) ? smRunUnread(s) : actUnread(s);
     // Tinted tag icons (issue 2324): a tag's own list names that tag, so its circle and colour are that tag's too.
     const ft = tag?.name ? ibTagFace(tag.name, rowAgent(s)) : null;
     const f = tag ? (ft?.ti ? { av: ft.av, from: tag.from || ft.from, ti: ft.ti } : { av: f0.av, from: tag.from || f0.from, ti: f0.ti }) : f0;
