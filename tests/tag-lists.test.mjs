@@ -127,3 +127,17 @@ test('a running chat in a tag list shows the working arc; finished, its normal m
   // Sent › Working keeps its arc.
   assert.equal(markOf(api.ibThreadRow(run, 0, { key: 'k', working: true })), 'working');
 });
+
+// Agent chat parity (AGENTS.md): a routed agent's (host-profile, container, restricted) running chat in its own tag's
+// list wears the same arc as the main agent's, and its normal mark once the run ends.
+test('routed agents: a running chat in their tag list shows the same working arc as the main agent, finished its normal mark', () => {
+  const api = part();
+  const marks = (feed, rows) => [...api.tagRowsBody({ id: 'w' }, feed, rows).matchAll(/data-chopen="([^"]+)"[\s\S]*?(?:data-mark="([^"]*)"|<\/button>)/g)].map(m => [m[1], m[2] || '']);
+  const main = marks({ id: 'trip', name: '✈️ Trip', agent: 'hermes' }, [row('inb', 1, { status: 'running' })]);
+  assert.deepEqual(main, [['inb', 'working']]);
+  for (const [agent, tagId, id] of [['host-ops', 'ops', 'host1'], ['box', 'boxed', 'box1'], ['locked', 'locked', 'lock1']]) {
+    const feed = { id: tagId, name: SPACES[tagId].name, agent };
+    assert.deepEqual(marks(feed, [row(id, 4, { agent, status: 'running' })]), [[id, main[0][1]]], agent + ' running: the main agent\'s arc');
+    assert.deepEqual(marks(feed, [row(id, 4, { agent, status: 'completed' })]), [[id, '']], agent + ' finished: its normal mark, no arc');
+  }
+});
