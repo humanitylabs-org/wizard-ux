@@ -186,6 +186,7 @@ window.WizCore.desktopParts.boot = function ({ $$, APP, appAt, appOf, APPS, ask,
     // The AI apps view's main screen: the Chats desk in front as it is (its thread kept; opened if there is none), and
     // a New chat in it.
     showChats: () => !!skinShowChats(),
+    chatPeek: (node, sid) => !!CHATS.peekCard?.(node, sid), // a row menu's peek card (wizard-ux issue 3181)
     newChat: () => { const w = skinShowChats(); if (!w) return false; newChat(); return true; },
     // The narrow window's AI chats double tap (wizard-ux issue 3082; the phone's csInbox, app-chatsswitch.js): the
     // sidebar list on Inbox, a search or filter cleared, at the top.

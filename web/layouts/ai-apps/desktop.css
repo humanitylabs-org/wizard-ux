@@ -234,6 +234,11 @@ html[data-shell="desktop"][data-layout="ai-apps"] .aad-set {
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-set:hover { background: color-mix(in srgb, var(--aad-ink) 13%, var(--aad-canvas)); }
 
 /* ---------- menus: the row menu (⋯ / right click) and the workspace menu, 16 px cards with 40 px items ---------- */
+/* a chat row's peek (wizard-ux issue 3181): Chats' own card above the row menu, one stack beside the row */
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-peek-stack { pointer-events: auto; position: fixed; z-index: 6; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; width: 360px; max-height: calc(100vh - 16px); }
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-peek { display: flex; flex-direction: column; align-self: stretch; min-height: 0; max-height: 50vh; }
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-peek > .ch-peek { flex: 1 1 auto; max-height: none; margin: 0; }
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-peek-stack > .aad-pop { position: static; flex: none; }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-pop {
   pointer-events: auto; position: fixed; z-index: 6; min-width: 220px; padding: 6px; box-sizing: border-box; border-radius: 16px;
   color: var(--aad-ink); background: var(--aad-canvas); box-shadow: var(--aad-menu); animation: aad-pop 120ms ease;

@@ -125,24 +125,29 @@ window.WizCore.chatsParts.rowacts = function ({ ACT, actRestore, actUndo, attOf,
     const ua = Date.parse(s.lastUserAt || '') || 0, aa = Date.parse(s.lastAssistantAt || '') || 0;
     return [{ role: ua > aa ? 'user' : 'assistant', content: text }];
   }
-  function peekHtml(s) {
-    const have = LIVE.cachedMessages?.(s.id) || null;
+  function peekHtml(s, row) {
+    const have = LIVE.cachedMessages?.(s.id) || null, av = row?.querySelector?.(':scope > .ch-ib-av'); // the row's own avatar
     const msgs = peekMsgs(have || peekListRows(s));
     return `<div class="ch-peek" data-chpeek="${esc(s.id)}" role="button" tabindex="0" aria-label="Open ${esc(s.title || 'chat')}"${have ? '' : ' aria-busy="true"'}>`
-      + `<div class="ch-peek-h"><b>${esc(s.title || 'Chat')}</b></div>`
+      + `<div class="ch-peek-h">${av ? av.outerHTML : ''}<b>${esc(s.title || 'Chat')}</b></div>`
       + `<div class="ch-peek-msgs" inert>${msgs || '<p class="ch-peek-none">No messages yet.</p>'}</div></div>`;
   }
   function peekOpen(wid, row) {
     const rs = chatVars?.rowSheet, sid = row?.dataset.chopen; if (!rs || !sid || rs.sid !== sid || rs.nid || !rs.row) return;
     const sh = track.querySelector(`[data-chats="${wid}"] > .ch-sheet`); if (!sh) return;
-    sh.classList.add('ch-peeking'); sh.insertAdjacentHTML('afterbegin', peekHtml(rs.row)); rs.peek = true;
+    sh.classList.add('ch-peeking'); sh.insertAdjacentHTML('afterbegin', peekHtml(rs.row, row)); rs.peek = true;
     // A tap on the card opens the thread (chats-bind.js) only from a press that started on it, never the hold's lift.
     sh.querySelector('.ch-peek')?.addEventListener('pointerdown', e => { rs.peekPress = e.isTrusted; });
-    void peekFill(sid);
+    void peekFill(sid, sh);
   }
-  async function peekFill(sid) {
+  // A layout's own row menu (the AI apps sidebar's search hits): the same card painted into its node (sessions.peek).
+  function peekInto(node, sid) {
+    const s = sid && LIVE.session?.(sid); if (!s || !node) return false;
+    node.innerHTML = peekHtml(s); void peekFill(sid, node); return true;
+  }
+  async function peekFill(sid, box) {
     let rows = null; try { rows = await LIVE.peekMessages?.(sid); } catch (e) { rows = null; }
-    const card = H.root().querySelector(`.ch-peek[data-chpeek="${globalThis.CSS?.escape ? CSS.escape(sid) : sid}"]`); if (!card) return;
+    const card = (box || H.root()).querySelector(`.ch-peek[data-chpeek="${globalThis.CSS?.escape ? CSS.escape(sid) : sid}"]`); if (!card) return;
     const msgs = Array.isArray(rows) && rows.length ? peekMsgs(rows) : '';
     if (msgs) card.querySelector('.ch-peek-msgs').innerHTML = msgs;
     card.removeAttribute('aria-busy');
@@ -166,5 +171,5 @@ window.WizCore.chatsParts.rowacts = function ({ ACT, actRestore, actUndo, attOf,
     if (ok && a === 'done' && typeof actUndo === 'function' && actUndo(many ? `${ids.length} done` : 'Done', () => { void window.WosBell.mark(ids, { archived: false }); paintListsNow(); }, { place, title: many ? '' : it.title || '' })) return;
     toast(ok ? '✓' : '!', ok ? (a === 'unread' ? `${many}Marked unread` : a === 'snooze' ? `${many}Snoozed` : many ? `${ids.length} done` : 'Done') : 'Couldn’t save · restored', ok ? 1600 : 3200);
   }
-  return { NOTE_ACT, noteRowAct, ROW_MENU, rowMenu, threadAct, bindLate: v => { if ('renderChats' in v) renderChats = v.renderChats; } };
+  return { NOTE_ACT, noteRowAct, peekInto, ROW_MENU, rowMenu, threadAct, bindLate: v => { if ('renderChats' in v) renderChats = v.renderChats; } };
 };

@@ -119,6 +119,7 @@ window.WizCore.appParts.agentorb = function ({ $, agentInfo, APP, appAt, APPS, a
       CHATS.threadAct(w.id, sid, act, { source: 'row' }); return true;
     },
     showChats: () => !!showChats(),
+    chatPeek: (node, sid) => !!CHATS.peekCard?.(node, sid), // a row menu's peek card (wizard-ux issue 3181)
     newChat: () => { const w = showChats(); if (!w) return false; CHATS.openChat(w.id, '__new__'); return true; },
     // New chat with a channel's feed in front (wizard-ux issue 1291): that feed's own box, never General.
     chatChannelPost: () => { const w = appVars.W[appVars.desks[appVars.idx]?.focus]; return w?.app === 'chats' && !w.thread && !!CHATS.chanCompose?.(w.id); },

@@ -277,6 +277,12 @@ html[data-shell="phone"][data-layout="ai-apps"] :is(.aa-new, .aa-set, .aa-cancel
 /* the row menu (a long press): a card under the row, 48 px items, the filing action last */
 html[data-shell="phone"][data-layout="ai-apps"] .aa-menu-layer { position: absolute; inset: 0; z-index: 5; }
 html[data-shell="phone"][data-layout="ai-apps"] .aa-menu-scrim { position: absolute; inset: 0; }
+/* a chat row's peek (wizard-ux issue 3181): Chats' own card over the menu, both at the drawer's foot */
+html[data-shell="phone"][data-layout="ai-apps"] .aa-peek-stack { position: absolute; inset: 12px; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; gap: 8px; pointer-events: none; }
+html[data-shell="phone"][data-layout="ai-apps"] .aa-peek-stack > * { pointer-events: auto; }
+html[data-shell="phone"][data-layout="ai-apps"] .aa-peek { flex: 0 1 auto; display: flex; flex-direction: column; min-height: 0; max-height: 50%; }
+html[data-shell="phone"][data-layout="ai-apps"] .aa-peek > .ch-peek { flex: 1 1 auto; max-height: none; margin: 0; }
+html[data-shell="phone"][data-layout="ai-apps"] .aa-peek-stack > .aa-pop { position: static; flex: none; align-self: flex-end; }
 html[data-shell="phone"][data-layout="ai-apps"] .aa-pop {
   position: absolute; right: 12px; min-width: 196px; padding: 6px; box-sizing: border-box; border-radius: 18px;
   color: var(--aa-ink); background: var(--aa-canvas); box-shadow: inset 0 0 0 1px var(--aa-line), 0 12px 32px color-mix(in srgb, black 24%, transparent);

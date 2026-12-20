@@ -13,22 +13,22 @@ function scene({ cached = null, read = Promise.resolve(null), session = { id: 't
   const card = { attrs: { 'aria-busy': 'true' }, msgs: { innerHTML: '' }, removeAttribute(k) { delete this.attrs[k]; }, querySelector: () => card.msgs, addEventListener(k, fn) { sheet.listeners[k] = fn; } };
   sheet.classList = { add: c => sheet.cls.add(c) };
   sheet.insertAdjacentHTML = (where, h) => { sheet.html = where === 'afterbegin' ? h + sheet.html : sheet.html + h; card.msgs.innerHTML = /<div class="ch-peek-msgs" inert>([\s\S]*)<\/div><\/div>$/.exec(h)?.[1] || ''; };
-  sheet.querySelector = sel => sel === '.ch-peek' ? card : null;
+  sheet.querySelector = sel => sel === '.ch-peek' || /^\.ch-peek\[data-chpeek="t1"\]$/.test(sel) ? card : null;
   const chatVars = { rowSheet: null };
   const ctx = { window: { WizCore: { chatsParts: {} } }, globalThis: {}, Date, Map, Array, String, Promise };
   vm.createContext(ctx);
   vm.runInContext(SRC, ctx);
   const ra = ctx.window.WizCore.chatsParts.rowacts({
     ACT: {}, ch: () => ({}), CH: {}, W: {}, chatVars, esc,
-    H: { root: () => ({ querySelector: sel => (/\.ch-peek\[data-chpeek="t1"\]/.test(sel) && sheet.html ? card : null) }) },
-    LIVE: { cachedMessages: () => cached, peekMessages: id => { calls.push(['read', id]); return read; } },
+    H: { root: () => ({ querySelector: () => null }) }, // the fill looks only inside its own sheet or node
+    LIVE: { session: id => (id === 't1' ? session : null), cachedMessages: () => cached, peekMessages: id => { calls.push(['read', id]); return read; } },
     track: { querySelector: sel => (sel === '[data-chats="w1"] > .ch-sheet' ? sheet : null) },
     toTurns: rows => rows.map(r => ({ r })),
     turnHtml: (c, tn, last, working, hs, rc, tt) => { assert.equal(Array.isArray(c.texts) && Array.isArray(c.media), true); assert.equal(tt, false, 'no quote buttons or message ids'); assert.equal(last, false, 'no live picks'); return `<div class="msg ${tn.r.role === 'user' ? 'u' : 'a'}">${esc(tn.r.content)}</div>`; },
     openRowSheet: (wid, sid, nid) => { calls.push(['row', wid, sid, nid || '']); chatVars.rowSheet = nid ? { wid, sid, nid } : { wid, sid, row: session }; },
     openChannelSheet: (...a) => calls.push(['chan', ...a]), sentSheet: (...a) => calls.push(['sent', ...a]), sentSends: (...a) => calls.push(['sends', ...a]),
   });
-  const row = (data = { chopen: 't1' }) => ({ dataset: data, firstElementChild: { matches: () => false, outerHTML: '<span class="ch-ib-av">W</span>' } });
+  const row = (data = { chopen: 't1' }) => ({ dataset: data, querySelector: sel => (sel === ':scope > .ch-ib-av' ? { outerHTML: '<span class="ch-ib-av">W</span>' } : null) });
   return { ra, row, sheet, card, calls, chatVars };
 }
 
@@ -37,7 +37,7 @@ test('a hold on a thread row puts the peek card above its actions, from the list
   s.ra.rowMenu('w1', s.row());
   assert.ok(s.sheet.cls.has('ch-peeking'));
   assert.match(s.sheet.html, /^<div class="ch-peek" data-chpeek="t1" role="button" tabindex="0" aria-label="Open Weather &lt;tomorrow&gt;" aria-busy="true">/);
-  assert.match(s.sheet.html, /<div class="ch-peek-h"><b>Weather &lt;tomorrow&gt;<\/b><\/div>/, 'the title, escaped');
+  assert.match(s.sheet.html, /<div class="ch-peek-h"><span class="ch-ib-av">W<\/span><b>Weather &lt;tomorrow&gt;<\/b><\/div>/, 'the row\'s avatar and the title, escaped');
   assert.match(s.card.msgs.innerHTML, /^<div class="msg a">Sunny, 18 °C<\/div>$/, 'the list\'s latest message paints on the hold frame');
   assert.equal(s.chatVars.rowSheet.peek, true);
   assert.deepEqual(s.calls.map(c => c[0]), ['row', 'read'], 'a background read starts; nothing marks the thread seen');
@@ -72,4 +72,16 @@ test('the swipe tray, alerts, channel lines and Sent single sends keep their pla
   s.ra.rowMenu('w1', s.row({ chopen: 't1', chsentthread: 'g1' }));
   assert.match(s.sheet.html, /data-chpeek="t1"/);
   assert.deepEqual(s.calls.slice(-3).map(c => c[0]), ['row', 'read', 'sends']);
+});
+
+test('a layout\'s own row menu gets the same card in its node (layouts api sessions.peek)', async () => {
+  let land; const s = scene({ read: new Promise(r => { land = r; }) });
+  const msgs = { innerHTML: '' }, node = { innerHTML: '', card: { attrs: { 'aria-busy': 'true' }, removeAttribute(k) { delete this.attrs[k]; }, querySelector: () => msgs } };
+  node.querySelector = sel => (/^\.ch-peek\[data-chpeek="t1"\]$/.test(sel) ? node.card : null);
+  assert.equal(s.ra.peekInto(node, 'nope'), false);
+  assert.equal(s.ra.peekInto(node, 't1'), true);
+  assert.match(node.innerHTML, /^<div class="ch-peek" data-chpeek="t1"[^>]* aria-busy="true">/);
+  land([{ role: 'assistant', content: 'Fresh' }]); await new Promise(r => setTimeout(r, 0));
+  assert.equal(msgs.innerHTML, '<div class="msg a">Fresh</div>');
+  assert.equal('aria-busy' in node.card.attrs, false);
 });
