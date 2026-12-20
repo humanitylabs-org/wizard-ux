@@ -183,6 +183,7 @@ public final class AppNotify {
                 for (int i = 0; i < a.length(); i++) posted.add(a.optString(i));
             } catch (JSONException ignored) { }
             AppNotifyPolicy.Pass pass = AppNotifyPolicy.pass(items, routes, since, posted, phone);
+            for (String id : AppNotifyPolicy.readPosted(items, posted)) cancel(c, id); // read in its app (Messenger issue 928)
             boolean show = !quiet && !AppState.front();
             JSONObject names = names(c);
             for (AppNotifyPolicy.Note n : pass.post) {
@@ -195,6 +196,12 @@ public final class AppNotify {
             p.edit().putLong("since", Double.doubleToLongBits(pass.since)).putString("posted", keep.toString()).apply();
             if (!pass.post.isEmpty()) Log.i(TAG, (show ? "posted " : "seen on screen ") + pass.post.size());
         }
+    }
+
+    /** Take one posted note off the shade (no-op when the owner already swiped it away or tapped it). */
+    static void cancel(Context c, String id) {
+        try { c.getSystemService(NotificationManager.class).cancel("app-note:" + id, N_ID); }
+        catch (RuntimeException e) { Log.w(TAG, "cancel: " + e); }
     }
 
     static JSONObject names(Context c) {
@@ -245,6 +252,9 @@ public final class AppNotify {
         if (!n.text.isEmpty()) b.setContentText(n.text).setStyle(new Notification.BigTextStyle().bigText(n.text));
         // The thread goes along, so reading it anywhere in Wizard clears this note (ReplyWatcher.clearThread / active).
         if (n.thread != null) b.setCategory(Notification.CATEGORY_MESSAGE).addExtras(ReplyWatcher.threadExtras(n.thread));
+        // An app's own page that the owner read (a Messenger chat: its #chat= link) clears it at once through
+        // WizardOSNative.clearThread(link), without waiting for the next read of the list (Messenger issue 928).
+        else b.addExtras(ReplyWatcher.linkExtras(AppNotifyPolicy.target(origin, n.link, n.app)));
         try {
             c.getSystemService(NotificationManager.class).notify(tag, N_ID, b.build());
         } catch (RuntimeException e) { Log.w(TAG, "post: " + e); }

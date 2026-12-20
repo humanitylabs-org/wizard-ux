@@ -91,6 +91,15 @@ public final class ReplyWatcher {
         return b;
     }
 
+    /** Extra carried by an app's note: the page on this Wizard a tap opens, so reading that page clears it (Messenger issue 928). */
+    public static final String EXTRA_LINK = "wos.link";
+
+    public static Bundle linkExtras(String link) {
+        Bundle b = new Bundle();
+        if (link != null && !link.isEmpty()) b.putString(EXTRA_LINK, link);
+        return b;
+    }
+
     /** Thread notifications on the shade right now, as [{"s": session, "at": postedAtMillis}]. */
     public static String active(Context c) {
         JSONArray out = new JSONArray();
@@ -106,7 +115,8 @@ public final class ReplyWatcher {
         return out.toString();
     }
 
-    /** The thread was read in Wizard (any route, any surface): its notifications have done their job. */
+    /** The thread was read in Wizard (any route, any surface): its notifications have done their job. Also takes a
+     *  page link (an app's note, {@link #EXTRA_LINK}): the owner read that page in its app. */
     public static int clearThread(Context c, String session) {
         if (session == null || session.isEmpty()) return 0;
         NotificationManager nm = c.getSystemService(NotificationManager.class);
@@ -114,7 +124,8 @@ public final class ReplyWatcher {
         int n = 0;
         try {
             for (StatusBarNotification sbn : nm.getActiveNotifications()) {
-                if (!session.equals(sbn.getNotification().extras.getString(EXTRA_THREAD))) continue;
+                Bundle x = sbn.getNotification().extras;
+                if (!session.equals(x.getString(EXTRA_THREAD)) && !session.equals(x.getString(EXTRA_LINK))) continue;
                 nm.cancel(sbn.getTag(), sbn.getId());
                 n++;
             }
