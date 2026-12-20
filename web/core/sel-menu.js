@@ -364,7 +364,7 @@
     if (id === 'save') { await saveWords(c, words); return; }
     if (id === 'all') {
       const b = c.block.closest('.bub') || c.block; const r = document.createRange(); r.selectNodeContents(b);
-      const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); hwStop(); hwLast = null; settle(0); return;
+      const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); settle(0); return;
     }
   }
 
@@ -528,8 +528,7 @@
    * A selection dragged to the top or bottom of what scrolls it (a thread's messages, or the whole page in the phone
    * app) scrolls it and keeps growing under the finger, like a native text view; a finger or mouse past that edge (on
    * the header, the composer, the dock) never moves the selection there. Chrome's own long-press drag in the phone app
-   * gets the same from SelectionWebView, which reads the band from WosSelMenu.band(); Chrome's own handles follow
-   * below (hwWatch). */
+   * gets the same from SelectionWebView, which reads the band from WosSelMenu.band(). */
   const EDGE = 44, EDGE_MAX = 24;
   function scrollerOf(el) {
     for (let e = el; e && e !== document.body && e !== document.documentElement; e = e.parentElement) {
@@ -583,57 +582,6 @@
     const sc = scrollerOf(el), before = sc.scrollTop; sc.scrollTop = before + px / (window.devicePixelRatio || 1);
     return Math.round((sc.scrollTop - before) * (window.devicePixelRatio || 1));
   }
-  // Chrome's own selection handles (the phone app) are drawn and dragged outside the page: no touch of theirs reaches
-  // the page or the app's view, only the selection changing. A handle dragged onto the composer or the header puts the
-  // selection's end there (Chrome lands it under the finger); with the start where it was and no finger on the page,
-  // that is a handle at the edge: the end goes back on the thread's edge line and the thread scrolls with it, for as
-  // long as the handle keeps moving (Chrome stops telling when the finger lifts).
-  const HW_QUIET = 320;
-  let hw = null, hwLast = null;
-  function caretRect(n, o) {
-    const r = document.createRange(); try { r.setStart(n, o); } catch (e) { return null; }
-    r.collapse(true); return r.getClientRects()[0] || r.getBoundingClientRect();
-  }
-  function hwWatch() {
-    const s = window.getSelection?.(), prev = hwLast; hwLast = null;
-    if (!s || s.isCollapsed || !s.anchorNode || down || lp?.on || mdrag) return hwStop();
-    const area = elOfNode(s.anchorNode)?.closest('.ch-msgs'); if (!area) return hwStop();
-    if (hw && s.focusNode === hw.n && s.focusOffset === hw.o) { hwLast = { a: s.anchorNode, ao: s.anchorOffset, in: true, x: hw.x, y: 1 }; return; } // our own put
-    const g = hw?.area === area ? hw.e : edgeOf(s.anchorNode, () => {}); if (!g) return;
-    const q = caretRect(s.focusNode, s.focusOffset), f = elOfNode(s.focusNode), drawn = !!q && q.height > 0;
-    // Out of the band: on something else (the composer, the header), or a line above or below what is seen.
-    const out = !f || !area.contains(f) || (drawn && (q.top >= g.bottom - 1 || q.bottom <= g.top + 1));
-    const same = prev && prev.a === s.anchorNode && prev.ao === s.anchorOffset;
-    if (!out) {
-      hwLast = { a: s.anchorNode, ao: s.anchorOffset, in: true, x: drawn ? q.left : 0, y: drawn ? (q.top + q.bottom) / 2 : 0 };
-      if (hw && q && (q.top > g.top + EDGE && q.bottom < g.bottom - EDGE)) hwStop(); // the handle came back off the edge
-      if (hw) hw.at = Date.now();
-      return;
-    }
-    // Out of the band: only a handle that was inside it a moment ago, with its start unmoved (not Select all).
-    // The way it went: the half of the band the handle was in a moment ago (the finger can't jump across the screen).
-    if (!hw && !(same && prev.in && prev.y)) return;
-    if (!hw) hw = { area, e: g, x: Math.min(innerWidth - 8, Math.max(8, prev.x)), dir: drawn && area.contains(f) ? (q.top >= g.bottom - 1 ? 1 : -1) : prev.y > (g.top + g.bottom) / 2 ? 1 : -1, raf: 0, at: 0, n: null, o: 0 };
-    hw.at = Date.now();
-    hwPut(hw, s);
-    hwLast = { a: s.anchorNode, ao: s.anchorOffset, in: true, x: hw.x, y: 1 };
-    if (!hw.raf) hw.raf = requestAnimationFrame(hwTick);
-  }
-  function hwPut(h, s) {
-    const c = caretAt(h.x, h.dir > 0 ? h.e.bottom - 6 : h.e.top + 6);
-    if (!c || !h.area.contains(c.node)) return;
-    h.n = c.node; h.o = c.off;
-    if (s.focusNode !== c.node || s.focusOffset !== c.off) { try { s.extend(c.node, c.off); } catch (e) {} }
-  }
-  function hwTick() {
-    const h = hw; if (!h) return; h.raf = 0;
-    const s = window.getSelection?.();
-    if (!s || s.isCollapsed || Date.now() - h.at > HW_QUIET) return hwStop();
-    const before = h.e.sc.scrollTop; h.e.sc.scrollTop = before + h.dir * EDGE_MAX * 0.75;
-    hwPut(h, s);
-    h.raf = requestAnimationFrame(hwTick);
-  }
-  function hwStop() { if (hw?.raf) cancelAnimationFrame(hw.raf); hw = null; }
   // A mouse drag that selects past the thread's top or bottom: Chrome scrolls the thread itself, but lands the
   // selection on whatever is under the pointer (the title, the composer); it is put back on the thread's edge line.
   let mdrag = null;
@@ -661,7 +609,7 @@
     }, true);
     const done = () => { if (mdrag?.out) mouseFix(); mdrag = null; };
     document.addEventListener('pointerup', done, true);
-    document.addEventListener('selectionchange', () => { if (mdrag?.out) mouseFix(); hwWatch(); });
+    document.addEventListener('selectionchange', () => { if (mdrag?.out) mouseFix(); });
   }
   function lpEnd(show) {
     const g = lp; lp = null; if (!g) return;

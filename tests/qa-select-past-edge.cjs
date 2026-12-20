@@ -5,8 +5,7 @@
 // longer than the screen. Phone: a long-press on a word (headless Chromium never selects on a hold itself, so this is
 // the shell's own long-press drag), the finger dragged to the thread's bottom (or top) edge and held there, lifted;
 // desktop: a mouse drag held past the thread's bottom edge. Checks: the thread scrolled, the selection reaches words
-// that were off screen, the pressed word stays in it, Chrome's own end handle (phone: the page sees only the
-// selection's end landing under the finger) does the same, the selection survives the lift and the menu shows for it, and
+// that were off screen, the pressed word stays in it, the selection survives the lift and the menu shows for it, and
 // Copy gives the whole text. QA_WEB=<main>/web QA_EXPECT=broken runs the baseline; QA_OUT keeps screenshots;
 // QA_CASES / QA_DIRS narrow it.
 const assert = require('node:assert/strict');
@@ -38,13 +37,12 @@ const CASES = {
   'ai-apps': { ai: true, vp: { width: 1440, height: 900 } },
 };
 const cases = (process.env.QA_CASES || Object.keys(CASES).join(',')).split(',');
-const dirs = (process.env.QA_DIRS || 'down,up,across,handle').split(',');
+const dirs = (process.env.QA_DIRS || 'down,up,across').split(',');
 const expectBroken = process.env.QA_EXPECT === 'broken';
 (async () => {
   const browser = await chromium.launch(), report = [];
   try {
     for (const name of cases) for (const dir of dirs) {
-      if (dir === 'handle' && !CASES[name].phone) continue; // Chrome's handles are a touch thing
       const C = CASES[name], phone = !!C.phone, stem = `${name}-${dir}`, entry = { stem, errors: [] }; report.push(entry);
       const ua = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' + (C.doc ? ' WizardOS-DocScroll' : '');
       const context = await browser.newContext({ viewport: C.vp, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', ...(phone ? { userAgent: ua, deviceScaleFactor: 2 } : {}) });
@@ -124,21 +122,7 @@ const expectBroken = process.env.QA_EXPECT === 'broken';
         entry.start = st;
         const edgeY = dir === 'up' ? st.top + 6 : st.bottom - 6;
         const pastY = dir === 'up' ? Math.max(1, st.top - 30) : Math.min(C.vp.height - 2, st.bottom + 30);
-        if (phone && dir === 'handle') {
-          // Chrome's own end handle (the phone app draws it outside the page): a long-press selects the word, then the
-          // handle is dragged onto the composer and held there; the page sees only the selection's end landing where
-          // Chrome hit-tests the finger, about ten times a second, and no touch.
-          const cdp = await context.newCDPSession(page), touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(p => ({ x: p.x, y: p.y, id: 1 })) });
-          await touch('touchStart', [w]); await nap(900); await touch('touchEnd', []); await nap(700);
-          entry.held = (await probe()).len;
-          for (let i = -12; i < 25; i++) { // 12 steps from the word to past the edge, then held there
-            await page.evaluate(([x, y]) => { const s = getSelection(); const r = document.caretRangeFromPoint(x, y);
-              if (r) s.extend(r.startContainer, r.startOffset); else s.extend(document.body, document.body.childNodes.length); }, [w.x + 20 + (i % 2), i < 0 ? w.y + (pastY - w.y) * (13 + i) / 13 : pastY]);
-            await nap(i < 0 ? 30 : 100);
-          }
-          entry.during = await probe();
-          await nap(900);
-        } else if (phone) {
+        if (phone) {
           const cdp = await context.newCDPSession(page), touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(p => ({ x: p.x, y: p.y, id: 1 })) });
           await touch('touchStart', [w]); await nap(900);
           entry.held = (await probe()).len;
