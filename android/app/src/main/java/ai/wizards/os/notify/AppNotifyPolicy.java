@@ -256,6 +256,22 @@ public final class AppNotifyPolicy {
         return new Pass(out, Math.max(since < 0 ? 0 : since, top));
     }
 
+    /**
+     * Posted notes whose item is now read or archived in Notifications (wizard-messenger issue 928: the owner read the
+     * chat, here or anywhere): they have done their job and leave the shade. Only ids this phone posted.
+     */
+    public static List<String> readPosted(JSONArray items, Set<String> posted) {
+        List<String> out = new ArrayList<>();
+        if (items == null || posted == null || posted.isEmpty()) return out;
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject it = items.optJSONObject(i);
+            if (it == null || !(it.optBoolean("read") || it.optBoolean("archived"))) continue;
+            String id = it.optString("id", "");
+            if (!id.isEmpty() && posted.contains(id)) out.add(id);
+        }
+        return out;
+    }
+
     public static String channelId(String app) { return CHANNEL_PREFIX + app; }
 
     /** The app's own name as the shell knows it (names: {id: name} from the page), else a readable form of the id. */

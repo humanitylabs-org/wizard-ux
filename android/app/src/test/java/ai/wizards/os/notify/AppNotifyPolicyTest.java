@@ -276,4 +276,19 @@ public class AppNotifyPolicyTest {
         assertEquals("Telegram", sub(item("tg", 0, "Ana", 3, "app:telegram"), "Telegram"));
         assertEquals(null, AppNotifyPolicy.alertKind(item("dm", 0, "Carlos", 3, "app:tg-style")));
     }
+
+    // Wizard Messenger issue 928: the owner read the chat, so Messenger marked its Notifications items read; the notes
+    // this phone posted for them leave the shade. Never a note this phone did not post, never an unread item.
+    @Test
+    public void postedNotesWhoseItemIsNowReadLeaveTheShade() throws Exception {
+        JSONArray items = new JSONArray()
+                .put(item("read-posted", 100, "Lena", 3, "app:messenger").put("read", true))
+                .put(item("archived-posted", 101, "Bram", 3, "app:messenger").put("archived", true))
+                .put(item("unread-posted", 102, "Cora", 3, "app:messenger"))
+                .put(item("read-never-posted", 103, "Dan", 3, "app:messenger").put("read", true));
+        Set<String> posted = new HashSet<>(java.util.Arrays.asList("read-posted", "archived-posted", "unread-posted"));
+        assertEquals(java.util.Arrays.asList("read-posted", "archived-posted"), AppNotifyPolicy.readPosted(items, posted));
+        assertTrue(AppNotifyPolicy.readPosted(items, new HashSet<>()).isEmpty());
+        assertTrue(AppNotifyPolicy.readPosted(null, posted).isEmpty());
+    }
 }
