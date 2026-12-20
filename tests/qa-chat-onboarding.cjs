@@ -270,6 +270,8 @@ async function runCase(browser, name) {
       v = await until(v => v.state?.at === 'phone' && v.rows.includes('later-importer') && v.rows.at(-1) === 'phone', 'later on the Importer: a short "stays pinned for later" line, then the phone step');
       assert.equal(v.state.paused, false, 'not paused');
       v = await onePane(PHONE, 'phone step'); await nap(1500); await shot('3-phone-docked');
+      // ("on the right" once the QR is drawn beside the chat, wizard-ux#3166)
+      v = await until(v => /Scan the code on the right/.test(v.lastBot), 'the QR beside the chat: the line says on the right', 10000);
       assert.ok(v.chatX <= Math.min(...v.frames.filter(f => f.app === PHONE).map(f => f.x)) + 2, 'the chat ends where the phone pane begins');
       assert.ok(v.chatX < fullWidth - 200, 'the chat was resized beside the phone pane');
       const phoneText = await page.frameLocator(`iframe[data-own-app="${PHONE}"]`).locator('body').innerText({ timeout: 15000 });
