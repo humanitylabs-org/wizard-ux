@@ -123,6 +123,9 @@ window.WizCore.skinHostParts.shellapi = function ({ appLogo, chatArchiveOrders, 
         act: (id, action) => !live() || typeof id !== 'string' || !id ? false
           : id.startsWith(NOTE_ID) ? NOTE_ACTS.includes(action) && noteAct(id, action)
           : SESSION_ACTS.includes(action) ? !!skinHostVars.shell.sessionAct?.(id, action) : false,
+        // A chat's peek card (wizard-ux issue 3181): its latest messages, read-only, painted into node (one of this layout's
+        // mounted nodes) by Chats' own peek; true while it shows one. Reading it never marks the chat seen.
+        peek: (node, id) => live() && node?.nodeType === 1 && typeof id === 'string' && !!id && !id.startsWith(NOTE_ID) && [...a.mounts].some(m => m.contains(node)) ? !!skinHostVars.shell.chatPeek?.(node, id) : false,
         openList: kind => { if (live() && (kind === 'working' || kind === 'ready')) skinHostVars.shell.openSessions?.(kind); },
         // Ready's order (the AI apps view, round 18): the stock Chats Filter's own saved choice (wos.chats.readyOrder.v1,
         // shared across devices through the box preferences, like Chats' own buttons), so both views always agree.

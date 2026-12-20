@@ -282,6 +282,15 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
     if (e.target.closest('[data-rncancel]') && chatVars.rowSheet) { closeRowSheet(); return true; }
     if (e.target.closest('[data-chrename]') && w.thread && w.thread !== '__new__' && LIVE.session(w.thread)) { openRenameSheet(id, w.thread); return true; }
     if (e.target.closest('[data-rsopen]') && chatVars.rowSheet?.nid) { const { nid } = chatVars.rowSheet; closeRowSheet(); window.WosSkinHost?.inboxAct?.('open', nid); return true; }
+    // A tap on a row's peek card opens the thread through the row's own open (issue 3181). The lift that ends the hold
+    // which opened it is never that tap: only a press that started on the card (or a keyboard Enter) counts.
+    const pk = e.target.closest('[data-chpeek]');
+    if (pk && chatVars.rowSheet?.peek) {
+      if (e.detail !== 0 && !chatVars.rowSheet.peekPress) return true;
+      const { trigger } = chatVars.rowSheet; closeRowSheet(); chatVars.lpUntil = 0;
+      if (trigger?.isConnected) trigger.click(); else openChat(id, pk.dataset.chpeek);
+      return true;
+    }
     // The lift that ends a long-press can land on the sheet's backdrop (the row sat under it): keep the sheet open.
     if (chatVars.rowSheet && e.target.closest('.ch-sheet') && !e.target.closest('.ch-sheet-b')) { if (e.detail === 0 || chatVars.rowSheet.outsidePress) closeRowSheet(); return true; }
     if (e.target.closest('[data-boom-id]') && w.thread) { const el = elOf(id); void BOOM()?.handle(e.target, r => { if (!showBoomMessage(el, r.anchor_at)) toast('!', 'That message is no longer in this thread', 2200); }); return true; }
@@ -405,7 +414,7 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
       if (e.target.matches('[data-chemosearch]')) { e.stopPropagation(); if (e.key === 'Escape' && e.target.value) { e.preventDefault(); e.target.value = ''; renderEmojiSearch(e.target.closest('.ch-emoji-sheet'), ''); } return; }
       if (chatVars.rowSheet && e.key === 'Escape') { e.preventDefault(); closeRowSheet(); return; }
       if (e.key === 'Escape' && globalThis.WosThreadTracker?.isOpen()) { e.preventDefault(); globalThis.WosThreadTracker.close(); return; }
-      if ((e.key === 'Enter' || e.key === ' ') && e.target.closest?.('[data-tt-row], [data-ttjump]') && !e.target.closest('button')) { e.preventDefault(); e.target.click(); return; }
+      if ((e.key === 'Enter' || e.key === ' ') && e.target.closest?.('[data-tt-row], [data-ttjump], [data-chpeek]') && !e.target.closest('button')) { e.preventDefault(); e.target.click(); return; }
       if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
         const row = e.target.closest(ROW_MENU);
         if (row) { e.preventDefault(); rowMenu(idOf(row), row); return; }

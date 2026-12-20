@@ -426,12 +426,17 @@ export default function desktop(api) {
       api.listen(it, 'click', () => { closeMenu(); api.sessions.act(s.id, k); readSessions(); paintList(true); api.after(120, () => { readSessions(); paintList(true); }); });
       card.append(it);
     }
-    scene.append(card);
-    const r = wrap.getBoundingClientRect(), h = acts.length * 40 + 12, H = globalThis.innerHeight || 900;
+    // A chat row's peek (wizard-ux issue 3181, on for everyone): Chats' own card of its latest messages above the
+    // actions, the two as one stack beside the row; a tap on the card opens the chat as the row does.
+    const peek = s.note ? null : el('div', 'aad-peek'), stack = el('div', 'aad-peek-stack');
+    if (peek) { stack.append(peek); scene.append(stack); }
+    const peeking = !!peek && !!api.sessions.peek?.(peek, s.id);
+    if (peeking) { stack.append(card); api.listen(peek, 'click', () => { const row = wrap.querySelector('.aad-row'); closeMenu(); row?.click?.(); }); } else { stack.remove(); scene.append(card); }
+    const box = peeking ? stack : card, r = wrap.getBoundingClientRect(), H = globalThis.innerHeight || 900, h = peeking ? stack.getBoundingClientRect().height || 0 : acts.length * 40 + 12;
     const x = at ? at.x : r.right - 8, y0 = at ? at.y : r.bottom + 4;
-    card.style.left = Math.round(Math.max(8, Math.min(x, (globalThis.innerWidth || 1440) - 228))) + 'px';
-    card.style.top = Math.round(y0 + h > H - 8 ? Math.max(8, (at ? at.y : r.top - 4) - h) : y0) + 'px';
-    menu = { card, wrap }; wrap.classList.add('is-held');
+    box.style.left = Math.round(Math.max(8, Math.min(x, (globalThis.innerWidth || 1440) - (peeking ? 368 : 228)))) + 'px';
+    box.style.top = Math.round(y0 + h > H - 8 ? Math.max(8, (at ? at.y : r.top - 4) - h) : y0) + 'px';
+    menu = { card: box, wrap }; wrap.classList.add('is-held');
     offMenuBack = api.back.push(closeMenu);
     api.after(0, () => card.querySelector('button')?.focus?.({ preventScroll: true }));
   }

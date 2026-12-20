@@ -427,10 +427,20 @@ export default function setup(api) {
     }
     box.append(shade, card);
     drawer.append(box);
-    // under the row, right-aligned in the drawer (above it when the row sits low), like their popovers
-    const dr = drawer.getBoundingClientRect(), rr = row.getBoundingClientRect(), h = acts.length * 48 + 12;
-    const below = rr.bottom - dr.top + 4, above = rr.top - dr.top - h - 4;
-    card.style.top = Math.max(8, below + h > dr.height - 8 ? above : below) + 'px';
+    // A chat row's peek (wizard-ux issue 3181, on for everyone): its latest messages above the actions, drawn by Chats'
+    // own card (sessions.peek), the two stacked at the drawer's foot as in Chats; a tap on the card opens the chat.
+    const peek = s.note ? null : el('div', 'aa-peek'), stack = el('div', 'aa-peek-stack');
+    if (peek) { stack.append(peek); box.append(stack); }
+    if (peek && api.sessions.peek?.(peek, s.id)) {
+      stack.append(card);
+      api.listen(peek, 'click', () => { if (Date.now() < swallow) return; closeMenu(); closeDrawer(); api.sessions.open(s.id); });
+    } else {
+      stack.remove();
+      // under the row, right-aligned in the drawer (above it when the row sits low), like their popovers
+      const dr = drawer.getBoundingClientRect(), rr = row.getBoundingClientRect(), h = acts.length * 48 + 12;
+      const below = rr.bottom - dr.top + 4, above = rr.top - dr.top - h - 4;
+      card.style.top = Math.max(8, below + h > dr.height - 8 ? above : below) + 'px';
+    }
     api.listen(shade, 'click', () => { if (Date.now() >= swallow) closeMenu(); });   // not the lift of the press that opened it
     api.listen(shade, 'pointerdown', e => e.preventDefault());
     menu = box; row.classList.add('is-held');
