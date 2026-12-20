@@ -149,11 +149,12 @@ public class SelectionWebView extends WebView {
      * long-press has selected, the page is asked for the band of the thread it sees (WosSelMenu.band()); the finger
      * Chrome is shown stays inside it, and while the finger is at the band's top or bottom the thread scrolls a step
      * each frame and Chrome is shown the finger again, so the selection keeps growing. Chrome's selection handles are
-     * drawn in their own window, so their drags never come here (nor to the page).
+     * drawn in their own window, so their drags never come here (nor to the page): see modeHidden.
      */
     private void edgeTouch(MotionEvent e, boolean selected) {
         int a = e.getActionMasked();
         if (a == MotionEvent.ACTION_DOWN) {
+            handleStop();
             edge = null; edgeOn = false; edgeUp = false; edgeDown = e.getDownTime();
             lastEdge = "down";
             return;
@@ -225,7 +226,76 @@ public class SelectionWebView extends WebView {
     @Override
     public ActionMode startActionMode(ActionMode.Callback cb, int type) {
         modeAt = SystemClock.uptimeMillis();
-        return super.startActionMode(type == ActionMode.TYPE_FLOATING && ours() ? new Quiet(cb) : cb, type);
+        ActionMode m = super.startActionMode(type == ActionMode.TYPE_FLOATING && ours() ? new Quiet(cb) : cb, type);
+        return m != null && type == ActionMode.TYPE_FLOATING ? new Watched(m, this) : m;
+    }
+
+    /**
+     * Chrome's selection handle dragged to the edge (wizard-ux issue 3178). The handles are drawn in their own window,
+     * so their touches never come here, but Chrome hides its toolbar for as long as a handle is dragged (hide(3000),
+     * repeated) and shows it again when the finger lifts (hide(300)). A long hide with no finger down on this view is a
+     * handle drag: each frame the page (WosSelMenu.handleTick) scrolls the thread while the selection's moving end is
+     * at the edge or past it, and puts the end back on the thread's edge line.
+     */
+    private boolean handleOn;
+    private int handleGen;
+
+    void modeHidden(long ms) {
+        boolean touching = edgeDown != 0 && !edgeUp;
+        if (ms < 1000) { handleStop(); return; }
+        if (handleOn || touching || !edgeScroll || downEditable) return;
+        handleOn = true;
+        final int gen = ++handleGen;
+        lastEdge = "handle";
+        evaluateJavascript("(window.WosSelMenu&&WosSelMenu.handleEdge&&WosSelMenu.handleEdge(1))||0", v -> {
+            if (gen != handleGen || !handleOn) return;
+            if (!"1".equals(v)) { handleOn = false; return; }
+            lastEdge += " band";
+            postOnAnimation(() -> handleTick(gen));
+        });
+    }
+
+    void handleStop() {
+        if (!handleOn) return;
+        handleOn = false; handleGen++;
+        lastEdge += " lift";
+        evaluateJavascript("window.WosSelMenu&&WosSelMenu.handleEdge&&WosSelMenu.handleEdge(0)", null);
+    }
+
+    private void handleTick(int gen) {
+        if (gen != handleGen || !handleOn) return;
+        evaluateJavascript("(window.WosSelMenu&&WosSelMenu.handleTick&&WosSelMenu.handleTick())||0", r -> {
+            if (gen != handleGen || !handleOn) return;
+            if (r != null && !"0".equals(r) && !"null".equals(r) && !lastEdge.endsWith(" scroll")) lastEdge += " scroll";
+            postOnAnimation(() -> handleTick(gen));
+        });
+    }
+
+    /** Chrome's floating toolbar, unchanged, except that its hide() and finish() are seen here (handle drags). */
+    static final class Watched extends ActionMode {
+        private final ActionMode m;
+        private final SelectionWebView v;
+        Watched(ActionMode m, SelectionWebView v) { this.m = m; this.v = v; setType(m.getType()); }
+        @Override public void hide(long ms) { m.hide(ms); v.modeHidden(ms); }
+        @Override public void finish() { v.handleStop(); m.finish(); }
+        @Override public void setTitle(CharSequence t) { m.setTitle(t); }
+        @Override public void setTitle(int r) { m.setTitle(r); }
+        @Override public void setSubtitle(CharSequence t) { m.setSubtitle(t); }
+        @Override public void setSubtitle(int r) { m.setSubtitle(r); }
+        @Override public void setCustomView(View c) { m.setCustomView(c); }
+        @Override public void invalidate() { m.invalidate(); }
+        @Override public void invalidateContentRect() { m.invalidateContentRect(); }
+        @Override public void onWindowFocusChanged(boolean f) { m.onWindowFocusChanged(f); }
+        @Override public Menu getMenu() { return m.getMenu(); }
+        @Override public CharSequence getTitle() { return m.getTitle(); }
+        @Override public CharSequence getSubtitle() { return m.getSubtitle(); }
+        @Override public View getCustomView() { return m.getCustomView(); }
+        @Override public android.view.MenuInflater getMenuInflater() { return m.getMenuInflater(); }
+        @Override public void setTag(Object t) { m.setTag(t); }
+        @Override public Object getTag() { return m.getTag(); }
+        @Override public void setTitleOptionalHint(boolean o) { m.setTitleOptionalHint(o); }
+        @Override public boolean getTitleOptionalHint() { return m.getTitleOptionalHint(); }
+        @Override public boolean isTitleOptional() { return m.isTitleOptional(); }
     }
 
     @Override

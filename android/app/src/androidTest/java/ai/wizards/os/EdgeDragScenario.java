@@ -31,8 +31,8 @@ import static org.junit.Assert.*;
  * scrolls under a pinned header and a pinned composer). Gestures: a long-press then a drag onto the composer, held; the
  * same upward onto the header; and the end handle of a selection dragged onto the composer, held. The long-press drags run
  * once with the app's edge scroll off (SelectionWebView.edgeScroll, Chrome's own behaviour, logged) and once on
- * (asserted). Chrome's handles live in their own window (their touches never reach the app's view or the page), so the
- * handle drag is only logged, as a record of what Chrome does there. Tag EdgeDrag.
+ * (asserted). Chrome's handles live in their own window (their touches never reach the app's view or the page); the app
+ * sees their drags through Chrome hiding its toolbar (SelectionWebView.modeHidden). Tag EdgeDrag.
  */
 final class EdgeDragScenario {
     private EdgeDragScenario() { }
@@ -74,7 +74,7 @@ final class EdgeDragScenario {
                             + " (" + text.length() + " chars" + (chrome ? ", ON THE HEADER/COMPOSER" : "") + ")" + (ok ? "" : "  <- stopped at the edge or lost");
                     Log.i(TAG, line + "  edge: " + SelectionWebView.lastEdge + "  log: " + r.optString("log"));
                     report.add(line);
-                    if (on && !how.equals("handle") && !ok) failed.add(line + "\n    edge: " + SelectionWebView.lastEdge + "\n    " + r.optString("log"));
+                    if (on && !ok) failed.add(line + "\n    edge: " + SelectionWebView.lastEdge + "\n    " + r.optString("log"));
                 }
             }
         } finally {
