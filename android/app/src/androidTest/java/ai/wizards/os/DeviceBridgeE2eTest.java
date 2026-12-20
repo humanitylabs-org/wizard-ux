@@ -64,6 +64,11 @@ public class DeviceBridgeE2eTest {
         LongPressDragScenario.run();
     }
 
+    /** wizard-ux#3178: a selection dragged past the thread's top or bottom scrolls it and keeps growing, never onto the header or composer. */
+    @Test public void selectionDragPastTheEdgeScrollsAndGrows() throws Exception {
+        EdgeDragScenario.run();
+    }
+
     /** wizard-ux#2862: the main window draws no scroll bar of its own over the composer and dock; the page still scrolls. */
     @Test public void mainWindowDrawsNoScrollBarOverTheDockAndThePageStillScrolls() throws Exception {
         RootScrollBarScenario.run();
