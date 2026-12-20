@@ -238,13 +238,22 @@ public class SelectionWebView extends WebView {
      * at the edge or past it, and puts the end back on the thread's edge line.
      */
     private boolean handleOn;
-    private int handleGen;
+    private int handleGen, handleTicks;
+
+    private long handleAt, shortAt;
 
     void modeHidden(long ms) {
         boolean touching = edgeDown != 0 && !edgeUp;
-        if (ms < 1000) { handleStop(); return; }
+        if (handleOn || ms >= 1000) lastEdge += " h" + ms + "@" + (SystemClock.uptimeMillis() - handleAt);
+        if (ms < 1000) { // shown again: the lift, unless Chrome hides it again right away (the drag goes on)
+            if (!handleOn) return;
+            final long at = shortAt = SystemClock.uptimeMillis();
+            postDelayed(() -> { if (shortAt == at) handleStop(); }, 600);
+            return;
+        }
+        shortAt = 0;
         if (handleOn || touching || !edgeScroll || downEditable) return;
-        handleOn = true;
+        handleOn = true; handleAt = SystemClock.uptimeMillis(); handleTicks = 0;
         final int gen = ++handleGen;
         lastEdge = "handle";
         evaluateJavascript("(window.WosSelMenu&&WosSelMenu.handleEdge&&WosSelMenu.handleEdge(1))||0", v -> {
@@ -258,7 +267,7 @@ public class SelectionWebView extends WebView {
     void handleStop() {
         if (!handleOn) return;
         handleOn = false; handleGen++;
-        lastEdge += " lift";
+        lastEdge += " lift@" + (SystemClock.uptimeMillis() - handleAt) + " ticks " + handleTicks;
         evaluateJavascript("window.WosSelMenu&&WosSelMenu.handleEdge&&WosSelMenu.handleEdge(0)", null);
     }
 
@@ -266,7 +275,7 @@ public class SelectionWebView extends WebView {
         if (gen != handleGen || !handleOn) return;
         evaluateJavascript("(window.WosSelMenu&&WosSelMenu.handleTick&&WosSelMenu.handleTick())||0", r -> {
             if (gen != handleGen || !handleOn) return;
-            if (r != null && !"0".equals(r) && !"null".equals(r) && !lastEdge.endsWith(" scroll")) lastEdge += " scroll";
+            if (handleTicks++ < 40) lastEdge += " " + r;
             postOnAnimation(() -> handleTick(gen));
         });
     }
@@ -277,7 +286,7 @@ public class SelectionWebView extends WebView {
         private final SelectionWebView v;
         Watched(ActionMode m, SelectionWebView v) { this.m = m; this.v = v; setType(m.getType()); }
         @Override public void hide(long ms) { m.hide(ms); v.modeHidden(ms); }
-        @Override public void finish() { v.handleStop(); m.finish(); }
+        @Override public void finish() { lastEdge += " finish"; v.handleStop(); m.finish(); }
         @Override public void setTitle(CharSequence t) { m.setTitle(t); }
         @Override public void setTitle(int r) { m.setTitle(r); }
         @Override public void setSubtitle(CharSequence t) { m.setSubtitle(t); }
