@@ -512,13 +512,109 @@
     // on a drag right along the line and close it on lift).
     if (e.cancelable) e.preventDefault();
     e.stopPropagation();
-    const w = wordAt(t.clientX, t.clientY); if (!w) return;
+    // At the top or bottom of the thread it scrolls and keeps growing; past it (header, composer) it stays inside.
+    g.edge ||= edgeOf(g.a.node, lpTo);
+    const y = g.edge ? edgeMove(g.edge, t.clientX, t.clientY) : t.clientY;
+    lpTo(t.clientX, y);
+  }
+  function lpTo(x, y) {
+    const g = lp; if (!g?.on) return;
+    const w = wordAt(x, y); if (!w) return;
     const a = g.a, before = w.node === a.node ? w.i < a.i : !!(a.node.compareDocumentPosition(w.node) & Node.DOCUMENT_POSITION_PRECEDING);
     const set = before ? [a.node, a.j, w.node, w.i] : [a.node, a.i, w.node, w.j];
     if (!sameSel(set)) lpSelect(set);
   }
+  /* ---- Selecting past the edge (issue 3178) ----
+   * A selection dragged to the top or bottom of what scrolls it (a thread's messages, or the whole page in the phone
+   * app) scrolls it and keeps growing under the finger, like a native text view; a finger or mouse past that edge (on
+   * the header, the composer, the dock) never moves the selection there. Chrome's own handle drag gets the same from
+   * the phone app (SelectionWebView), which reads the band from WosSelMenu.band(). */
+  const EDGE = 44, EDGE_MAX = 24;
+  function scrollerOf(el) {
+    for (let e = el; e && e !== document.body && e !== document.documentElement; e = e.parentElement) {
+      const o = getComputedStyle(e).overflowY;
+      if ((o === 'auto' || o === 'scroll') && e.scrollHeight > e.clientHeight + 1) return e;
+    }
+    return document.scrollingElement || document.documentElement;
+  }
+  // The scroller of the words at node, and the band of it the owner sees: its box on screen, less what is drawn over it.
+  function edgeOf(node, to) {
+    const el = elOfNode(node); if (!el) return null;
+    const sc = scrollerOf(el), doc = sc === document.scrollingElement || sc === document.documentElement;
+    const area = el.closest('.ch-msgs') || (doc ? el.closest(BLOCK)?.parentElement || document.body : sc);
+    const r = doc ? { top: 0, bottom: innerHeight } : sc.getBoundingClientRect(), a = area.getBoundingClientRect();
+    const x = Math.min(innerWidth - 1, Math.max(0, (Math.max(a.left, 0) + Math.min(a.right, innerWidth)) / 2));
+    const mine = y => { const e = document.elementFromPoint(x, y); return !e || area.contains(e) || !!e.closest('.selmenu'); };
+    let top = Math.max(0, r.top), bottom = Math.min(innerHeight, r.bottom);
+    for (let k = 0; k < 80 && top < bottom - 2 * EDGE && !mine(top + 1); k++) top += 4;
+    for (let k = 0; k < 80 && bottom > top + 2 * EDGE && !mine(bottom - 1); k++) bottom -= 4;
+    return { sc, top, bottom, x: 0, y: 0, to, raf: 0 };
+  }
+  // The finger (or mouse) at x, y: starts or stops the edge scroll and returns the y to select at, inside the band.
+  function edgeMove(g, x, y) {
+    g.x = x; g.y = y;
+    if (!g.raf && edgeSpeed(g)) g.raf = requestAnimationFrame(() => edgeTick(g));
+    return Math.min(g.bottom - 2, Math.max(g.top + 2, y));
+  }
+  function edgeSpeed(g) {
+    const d = g.y < g.top + EDGE ? g.y - g.top - EDGE : g.y > g.bottom - EDGE ? g.y - g.bottom + EDGE : 0;
+    return d && Math.sign(d) * Math.min(EDGE_MAX, 2 + Math.abs(d) * 0.4);
+  }
+  function edgeTick(g) {
+    g.raf = 0;
+    const v = edgeSpeed(g); if (!v || g.done) return;
+    const before = g.sc.scrollTop; g.sc.scrollTop = before + v;
+    if (g.sc.scrollTop === before) return; // the end of the thread
+    g.to(g.x, Math.min(g.bottom - 2, Math.max(g.top + 2, g.y)));
+    g.raf = requestAnimationFrame(() => edgeTick(g));
+  }
+  function edgeStop(g) { if (!g) return; g.done = true; cancelAnimationFrame(g.raf); g.raf = 0; }
+  // For the phone app: the band of the current selection's scroller in device px, and one step of scroll in it.
+  function band() {
+    const s = window.getSelection?.(); if (!s || s.isCollapsed || !s.focusNode) return null;
+    const g = edgeOf(s.focusNode, () => {}); if (!g) return null;
+    const d = window.devicePixelRatio || 1, q = s.rangeCount ? [...s.getRangeAt(0).getClientRects()] : [], a = q[0], z = q.at(-1);
+    const ends = a && z ? [a.left, a.bottom, z.right, z.bottom].map(n => Math.round(n * d)) : [];
+    return { top: Math.round(g.top * d), bottom: Math.round(g.bottom * d), edge: Math.round(EDGE * d), max: Math.round(EDGE_MAX * d), ends };
+  }
+  function edgeScroll(px) {
+    const s = window.getSelection?.(); if (!s || s.isCollapsed || !s.focusNode) return 0;
+    const el = elOfNode(s.focusNode); if (!el) return 0;
+    const sc = scrollerOf(el), before = sc.scrollTop; sc.scrollTop = before + px / (window.devicePixelRatio || 1);
+    return Math.round((sc.scrollTop - before) * (window.devicePixelRatio || 1));
+  }
+  // A mouse drag that selects past the thread's top or bottom: Chrome scrolls the thread itself, but lands the
+  // selection on whatever is under the pointer (the title, the composer); it is put back on the thread's edge line.
+  let mdrag = null;
+  function mouseFix() {
+    const g = mdrag, s = window.getSelection?.(); if (!g?.out || !s || s.isCollapsed || !s.anchorNode) return;
+    const y = Math.min(g.e.bottom - 4, Math.max(g.e.top + 4, g.y)), c = caretAt(g.x, y);
+    if (!c || !g.area.contains(c.node) || (s.focusNode === c.node && s.focusOffset === c.off)) return;
+    try { s.extend(c.node, c.off); } catch (e) {}
+  }
+  function bindMouseEdge() {
+    document.addEventListener('pointerdown', e => {
+      mdrag = null;
+      if (e.pointerType !== 'mouse' || e.button !== 0 || e.shiftKey) return;
+      const tg = e.target?.nodeType === 1 ? e.target : null, area = tg?.closest?.('.ch-msgs');
+      if (!area || tg.closest(NOT_TEXT)) return;
+      mdrag = { area, e: null, x: 0, y: 0, out: false };
+    }, true);
+    document.addEventListener('pointermove', e => {
+      const g = mdrag; if (!g || e.pointerType !== 'mouse') return;
+      if (!(e.buttons & 1)) { mdrag = null; return; }
+      g.e ||= edgeOf(g.area.firstElementChild || g.area, () => {});
+      if (!g.e) return;
+      g.x = e.clientX; g.y = e.clientY; g.out = e.clientY < g.e.top || e.clientY > g.e.bottom;
+      if (g.out) mouseFix();
+    }, true);
+    const done = () => { if (mdrag?.out) mouseFix(); mdrag = null; };
+    document.addEventListener('pointerup', done, true);
+    document.addEventListener('selectionchange', () => { if (mdrag?.out) mouseFix(); });
+  }
   function lpEnd(show) {
     const g = lp; lp = null; if (!g) return;
+    edgeStop(g.edge);
     clearTimeout(g.t); window.removeEventListener('touchmove', lpDrag, true);
     if (g.on && show) settle(120);
   }
@@ -540,12 +636,12 @@
     document.addEventListener('touchcancel', () => lpEnd(true), true);
     document.addEventListener('scroll', () => { if (lp && !lp.on) lpEnd(false); }, true);
     // Chrome took the selection over (its own long-press arrived late): stop steering it.
-    document.addEventListener('selectionchange', () => { if (lp?.on && lp.set && !sameSel(lp.set)) { window.removeEventListener('touchmove', lpDrag, true); lp.on = false; } });
+    document.addEventListener('selectionchange', () => { if (lp?.on && lp.set && !sameSel(lp.set)) { window.removeEventListener('touchmove', lpDrag, true); edgeStop(lp.edge); lp.on = false; } });
   }
 
   function bind() {
     if (bind.done) return; bind.done = true;
-    bindHold();
+    bindHold(); bindMouseEdge();
     document.addEventListener('pointerdown', e => {
       if (e.target.closest?.('.selmenu, .wos-lookup')) return; // the Look up popover keeps the words selected under it
       down = true;
@@ -673,5 +769,5 @@
   if (typeof setTimeout === 'function' && globalThis.document) setTimeout(() => { void findSavers(); }, 5000);
   // The app list loaded (or changed) and this device has never asked it: ask now, so Save shows without waiting 6 hours.
   window.addEventListener?.('wizard:apps', () => { if (!savedAt() || unasked()) void findSavers(); });
-  window.WosSelMenu = { back, html, act, ITEMS, enabled, setEnabled, show, hide, chips, undo, findSavers, saveTarget, DEFAULT_CHIPS, retiredChipOps, get state() { return { open: !!el && !el.hidden, items: el && !el.hidden ? [...el.querySelectorAll('[data-sm]')].map(b => b.dataset.sm) : [], text: cur?.text || '', own: own(), moved: pos ? { ...pos } : null, chips: el && !el.hidden ? [...el.querySelectorAll('.sm-chips .sm-pill')].map(b => b.dataset.smchip || (b.hasAttribute('data-smadd') ? '+' : b.dataset.sm)) : [] }; } };
+  window.WosSelMenu = { back, band, edgeScroll, html, act, ITEMS, enabled, setEnabled, show, hide, chips, undo, findSavers, saveTarget, DEFAULT_CHIPS, retiredChipOps, get state() { return { open: !!el && !el.hidden, items: el && !el.hidden ? [...el.querySelectorAll('[data-sm]')].map(b => b.dataset.sm) : [], text: cur?.text || '', own: own(), moved: pos ? { ...pos } : null, chips: el && !el.hidden ? [...el.querySelectorAll('.sm-chips .sm-pill')].map(b => b.dataset.smchip || (b.hasAttribute('data-smadd') ? '+' : b.dataset.sm)) : [] }; } };
 })();

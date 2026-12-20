@@ -30,6 +30,13 @@ public class SelectionWebView extends WebView {
     static volatile String lastSteer = "", lastLines = "";
     private long steerDown;
     private final LongPressSteer steer;
+    /** Scrolls the thread at its edge during a selection drag (wizard-ux issue 3178); off only for the before/after test. */
+    static volatile boolean edgeScroll = true;
+    /** The band of this touch's selection drag (null until the page answered), and whether the touch is one. */
+    private EdgeDrag edge;
+    private boolean edgeAsked, edgeOn, edgeTicking, edgeUp;
+    private float edgeX, edgeY;
+    private long edgeDown;
 
     public SelectionWebView(Context c) {
         super(c);
@@ -62,9 +69,10 @@ public class SelectionWebView extends WebView {
      */
     @Override
     public boolean dispatchTouchEvent(MotionEvent e) {
-        if (!steerLongPress) return super.dispatchTouchEvent(e);
         long down = e.getDownTime();
         boolean chrome = modeAt >= down, selected = !downEditable && (chrome || selAt >= down);
+        edgeTouch(e, selected);
+        if (!steerLongPress) return edged(e);
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 steer.down(e.getX(), e.getY(), e.getEventTime());
@@ -127,9 +135,81 @@ public class SelectionWebView extends WebView {
     /** e handed on, moved by the steering shift of this touch (none when nothing was steered). */
     private boolean shifted(MotionEvent e) {
         float[] d = steer.shift();
-        if (d[0] == 0f && d[1] == 0f) return super.dispatchTouchEvent(e);
+        if (d[0] == 0f && d[1] == 0f) return edged(e);
         MotionEvent m = MotionEvent.obtain(e);
         m.offsetLocation(d[0], d[1]);
+        try { return edged(m); } finally { m.recycle(); }
+    }
+
+    /**
+     * Selecting past the edge (wizard-ux issue 3178). A long-press drag, or a drag that starts on a selection handle,
+     * is a selection drag: the page is asked for the band of the thread it sees (WosSelMenu.band()); the finger Chrome
+     * is shown stays inside it, and while the finger is at the band's top or bottom the thread scrolls a step each
+     * frame and Chrome is shown the finger again, so the selection keeps growing. Other touches pass untouched.
+     */
+    private void edgeTouch(MotionEvent e, boolean selected) {
+        int a = e.getActionMasked();
+        if (a == MotionEvent.ACTION_DOWN) {
+            edge = null; edgeAsked = false; edgeOn = false; edgeUp = false; edgeDown = e.getDownTime();
+            edgeX = e.getX(); edgeY = e.getY();
+            if (edgeScroll && selOurs && !downEditable) askEdge(true);
+            return;
+        }
+        if (e.getDownTime() != edgeDown) return;
+        if (a == MotionEvent.ACTION_POINTER_DOWN) { edgeOn = false; edge = null; return; }
+        if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) { edgeUp = true; return; } // the lift is still held inside the band
+        if (a != MotionEvent.ACTION_MOVE || !edgeScroll || downEditable) return;
+        edgeX = e.getX(); edgeY = e.getY();
+        if (selected && !edgeOn) { edgeOn = true; if (!edgeAsked || edge == null) askEdge(false); }
+        if (edgeOn && edge != null && !edgeTicking && !edgeUp && edge.speed(edgeY) != 0) { edgeTicking = true; postOnAnimation(this::edgeTick); }
+    }
+
+    /** The page's band for this touch; at the press it also tells whether the press is on a selection handle. */
+    private void askEdge(boolean atDown) {
+        edgeAsked = true;
+        final long down = edgeDown;
+        final float x = edgeX, y = edgeY, dp = getResources().getDisplayMetrics().density;
+        evaluateJavascript("(window.WosSelMenu&&WosSelMenu.band&&WosSelMenu.band())||null", v -> {
+            if (down != edgeDown) return;
+            EdgeDrag b = EdgeDrag.parse(v);
+            if (b == null) return;
+            edge = b;
+            if (atDown && EdgeDrag.onHandle(x, y, EdgeDrag.ends(v), dp)) edgeOn = true;
+            if (edgeOn && !edgeTicking && !edgeUp && b.speed(edgeY) != 0) { edgeTicking = true; postOnAnimation(this::edgeTick); }
+        });
+    }
+
+    /** One frame at the edge: scroll the selection's scroller, then show Chrome the finger again there. */
+    private void edgeTick() {
+        edgeTicking = false;
+        final EdgeDrag b = edge;
+        if (!edgeOn || edgeUp || b == null) return;
+        float v = b.speed(edgeY);
+        if (v == 0) return;
+        final long down = edgeDown;
+        edgeTicking = true;
+        evaluateJavascript("(window.WosSelMenu&&WosSelMenu.edgeScroll&&WosSelMenu.edgeScroll(" + Math.round(v) + "))||0", r -> {
+            edgeTicking = false;
+            if (down != edgeDown || !edgeOn || edgeUp) return;
+            if (r == null || "0".equals(r) || "null".equals(r)) return; // the end of the thread
+            long now = SystemClock.uptimeMillis();
+            MotionEvent m = MotionEvent.obtain(down, now, MotionEvent.ACTION_MOVE, edgeX + ((now / 16) % 2), b.clamp(edgeY), 0);
+            m.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+            try { super.dispatchTouchEvent(m); } finally { m.recycle(); }
+            edgeTicking = true;
+            postOnAnimation(this::edgeTick);
+        });
+    }
+
+    /** e handed to Chrome, held inside the band during a selection drag (never on the header or the composer). */
+    private boolean edged(MotionEvent e) {
+        EdgeDrag b = edge;
+        int a = e.getActionMasked();
+        if (!edgeOn || b == null || e.getDownTime() != edgeDown || (a != MotionEvent.ACTION_MOVE && a != MotionEvent.ACTION_UP)) return super.dispatchTouchEvent(e);
+        float y = b.clamp(e.getY());
+        if (y == e.getY()) return super.dispatchTouchEvent(e);
+        MotionEvent m = MotionEvent.obtain(e);
+        m.offsetLocation(0, y - e.getY());
         try { return super.dispatchTouchEvent(m); } finally { m.recycle(); }
     }
 
