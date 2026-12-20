@@ -390,7 +390,7 @@ test('the open thread draws no Working timer for a held send: its last turn is n
   // The real turnHtml: the last turn of a working thread is live (Working line) unless the restart holds its send.
   const i = chats.indexOf('\n  function turnHtml('), j = chats.indexOf('\n  }\n', i);
   const ctx = vm.createContext({ PW: { workHtml: (c, tn, live) => live ? '<details class="steps live">Working · 3s</details>' : '' }, esc: String, md: String, clip: String,
-    replyCard: () => '', userMedia: () => '', timeTag: () => '', quoteBtn: () => '', msgIds: () => '', noteHtml: () => '', runContextHtml: () => '', window: { WizConfig: { agent: () => 'Wizard' } } });
+    COPY_SVG: '', SHARE_SVG: '', replyCard: () => '', userMedia: () => '', timeTag: () => '', quoteBtn: () => '', msgIds: () => '', noteHtml: () => '', runContextHtml: () => '', window: { WizConfig: { agent: () => 'Wizard' } } });
   vm.runInContext(chats.slice(i, j + 4) + '\nthis.turnHtml = turnHtml;', ctx);
   const tn = { u: { text: 'Add sandwiches', at: 1 }, a: null, media: [], notes: [], steers: [] };
   assert.match(ctx.turnHtml({ texts: [], media: [] }, tn, true, true), /Working · 3s/);

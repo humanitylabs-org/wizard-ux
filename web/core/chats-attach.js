@@ -237,6 +237,12 @@ window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draf
   // needs: the amber Needs you line (issue 1331) drawn right above this turn's reply bubble.
   function turnHtml(c, tn, last, working, helperStatus, reconnect, tt = true, needs = '') {
     let h = '';
+    // Copy and Share under the owner's own words too (wizard-ux issue 3177, on for everyone): the replies'
+    // buttons and handlers (chats-bind.js: a .msg.u Share sends his words without the From line); text only, never media.
+    const ownBtns = t => {
+      const k = typeof t === 'string' && t.trim() && Array.isArray(c.texts) ? c.texts.push(t) - 1 : -1;
+      return k < 0 ? '' : `<button type="button" data-mcopy="${k}" aria-label="Copy your message">${COPY_SVG}Copy</button><button type="button" data-mshare="${k}" aria-label="Share your message">${SHARE_SVG}Share</button>`;
+    };
     // A provider sign-out has its own panel (Open Claude / Open ChatGPT) in place of Hermes' generic failed-turn notice.
     if (last && reconnect && tn.a?.failed) tn = { ...tn, a: null };
     // A turn whose last agent message still called tools never finished (failed, stopped, restarted): that message is a
@@ -258,15 +264,15 @@ window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draf
       h += `<div class="ch-renamed ch-taps" data-rb-taps${isFinite(tn.u.at) ? ` data-morph-key="u${tn.u.at}"` : ''}${msgIds(tn.u, undefined, tt)}>${RB.tapLinesHtml(taps)}${isFinite(tn.u.at) ? `<span class="ch-rb-at">${esc(KIT.time.stamp(tn.u.at))}</span>` : ''}</div>`;
       // Words typed while the picks waited went in the same message (issue 2334): they show as his own bubble.
       const words = KIT.tapWords ? KIT.tapWords(tn.u.text) : '';
-      if (words || tn.u.files?.length || tn.u.images?.length) h += `<div class="msg u" data-rb-words${isFinite(tn.u.at) ? ` data-morph-key="uw${tn.u.at}"` : ''}><div class="bub">${userMedia(c, tn.u.files, tn.u.images)}${words ? md(words) : ''}</div><div class="mmeta">${timeTag(tn.u.at)}</div></div>`;
+      if (words || tn.u.files?.length || tn.u.images?.length) h += `<div class="msg u" data-rb-words${isFinite(tn.u.at) ? ` data-morph-key="uw${tn.u.at}"` : ''}><div class="bub">${userMedia(c, tn.u.files, tn.u.images)}${words ? md(words) : ''}</div><div class="mmeta">${timeTag(tn.u.at)}${ownBtns(words)}</div></div>`;
     }
     else if (tn.u?.again && !unsent) h += `<div class="ch-renamed ch-again"${isFinite(tn.u.at) ? ` data-morph-key="u${tn.u.at}"` : ''}${msgIds(tn.u, undefined, tt)}><span>Sent again${isFinite(tn.u.at) ? ` · ${esc(KIT.time.stamp(tn.u.at))}` : ''}</span></div>`;
-    else if (tn.u) h += `<div class="msg u${tn.u.reply ? ' has-rq' : ''}${unsent ? ' unsent' : ''}"${isFinite(tn.u.at) ? ` data-morph-key="u${tn.u.at}"` : ''}${msgIds(tn.u, undefined, tt)}><div class="bub">${replyCard(tn.u.reply)}${userMedia(c, tn.u.files, tn.u.images)}${tn.u.text ? md(tn.u.text) : ''}</div><div class="mmeta">${unsent ? `<span class="pst fail" data-unsent>Not sent · message saved</span>${unsentRetry}` : ''}${timeTag(tn.u.at)}${quoteBtn(tt)}</div></div>`;
+    else if (tn.u) h += `<div class="msg u${tn.u.reply ? ' has-rq' : ''}${unsent ? ' unsent' : ''}"${isFinite(tn.u.at) ? ` data-morph-key="u${tn.u.at}"` : ''}${msgIds(tn.u, undefined, tt)}><div class="bub">${replyCard(tn.u.reply)}${userMedia(c, tn.u.files, tn.u.images)}${tn.u.text ? md(tn.u.text) : ''}</div><div class="mmeta">${unsent ? `<span class="pst fail" data-unsent>Not sent · message saved</span>${unsentRetry}` : ''}${timeTag(tn.u.at)}${ownBtns(tn.u.text)}${quoteBtn(tt)}</div></div>`;
     else if (tn.note) h += noteHtml(tn.note);
     else if (tn.later) h += runContextHtml(tn.later);
     // A send a graceful restart holds is not live work: no Working timer under it (renderThread sets c.restartHeld).
     const live = last && working && !c.restartHeld;
-    const steersHtml = (tn.steers || []).map(st => st.note ? noteHtml(st) : tapsIn(st).length ? `<div class="ch-renamed ch-taps steer" data-rb-taps>${RB.tapLinesHtml(tapsIn(st))}</div>${KIT.tapWords?.(st.text) ? `<div class="msg u steer" data-steer data-rb-words><div class="bub">${md(KIT.tapWords(st.text))}</div><div class="mmeta"><span class="srcpt">${CHECK_SVG}Read by ${esc(window.WizConfig.agent())}</span>${timeTag(st.at)}</div></div>` : ''}` : `<div class="msg u steer" data-steer><div class="bub">${userMedia(c, st.files || [], [])}${md(st.text)}</div><div class="mmeta"><span class="srcpt">${CHECK_SVG}Read by ${esc(window.WizConfig.agent())}</span>${timeTag(st.at)}</div></div>`).join('');
+    const steersHtml = (tn.steers || []).map(st => st.note ? noteHtml(st) : tapsIn(st).length ? `<div class="ch-renamed ch-taps steer" data-rb-taps>${RB.tapLinesHtml(tapsIn(st))}</div>${KIT.tapWords?.(st.text) ? `<div class="msg u steer" data-steer data-rb-words><div class="bub">${md(KIT.tapWords(st.text))}</div><div class="mmeta"><span class="srcpt">${CHECK_SVG}Read by ${esc(window.WizConfig.agent())}</span>${timeTag(st.at)}${ownBtns(KIT.tapWords(st.text))}</div></div>` : ''}` : `<div class="msg u steer" data-steer><div class="bub">${userMedia(c, st.files || [], [])}${md(st.text)}</div><div class="mmeta"><span class="srcpt">${CHECK_SVG}Read by ${esc(window.WizConfig.agent())}</span>${timeTag(st.at)}${ownBtns(st.text)}</div></div>`).join('');
     const wk = PW ? PW.workHtml(c, tn, live, helperStatus) : null; // the work receipt (chat-work.js #17)
     if (wk != null) h += wk;
     else if (tn.steps || tn.notes.length || live) {
