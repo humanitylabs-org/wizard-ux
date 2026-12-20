@@ -1776,6 +1776,10 @@
     const c = TC.get(id); if (c && c.rev === revOf(s) && !WORKING.has(s.status)) return;
     bgRead(id).catch(() => {});
   };
+  // A peek at a held row (wizard-ux issue 3181): the thread's messages without opening it. Joins the background read
+  // LIVE.warm started on the press (or starts one) and never claims it, so the thread's own open still reads as today;
+  // a read only: nothing here touches thread-seen.
+  L.peekMessages = id => id ? bgRead(id) : Promise.resolve(null);
   let pfBusy = false;
   async function preload() {
     if (pfBusy || document.hidden || !L.ok || L.cached || L.error || saving()) return;
