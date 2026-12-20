@@ -694,13 +694,33 @@
       return list.length ? (typeof id === 'string' ? id : '?') : '';
     } catch (e) { return null; }
   }
-  // Whether the box already has a chat (a failed read is retried once, then no answer: false).
+  /* The chat onboarding's Meet chat (wizard-ux issue 3168): Mac setup makes it with no Hermes message (its lines are
+   * scripted on the device, core/chat-onboarding.js) and records it in the box's ui-preference chatOnboarding. The
+   * Agent Service leaves a chat with no message out of its list on boxes without state.db (the Mac guest), so the box's
+   * own record is what says this Wizard already has its first chat. { chat, open } or null (none, or no answer). */
+  async function onboardingChat() {
+    let o = null;
+    try { o = window.WosChatOnboarding?.state || null; } catch (e) {}
+    if (!o) {
+      try {
+        const r = await fetch('/wizard/v1/ui-preferences', { credentials: 'same-origin', cache: 'no-store', signal: tsig(4000) });
+        o = r.ok ? (await r.json())?.chatOnboarding : null;
+      } catch (e) { o = null; }
+    }
+    const chat = o && typeof o === 'object' && typeof o.chat === 'string' && /^[\w.:-]{1,200}$/.test(o.chat) ? o.chat : '';
+    return chat ? { chat, open: o.at !== 'done' } : null;
+  }
+  // Whether the box already has a chat (a failed read is retried once, then no answer: false). An unfinished chat
+  // onboarding's Meet chat is the one to open (the same step on every device); otherwise the newest chat.
   let chatId = '';
   async function hasChats() {
+    const onb = typeof onboardingChat === 'function' ? onboardingChat() : Promise.resolve(null);
     let id = await newestChat();
     if (id === null) id = await newestChat(8000);   // a phone's first visit over the tailnet can be slow
-    chatId = id && id !== '?' && /^[\w.:-]{1,200}$/.test(id) ? id : '';
-    return !!id;
+    const meet = await onb;
+    const newest = id && id !== '?' && /^[\w.:-]{1,200}$/.test(id) ? id : '';
+    chatId = meet && (meet.open || !newest) ? meet.chat : newest;
+    return !!id || !!meet;
   }
   // The phone shell (index.html): a phone joining a Wizard that is already set up gets no onboarding at all.
   const phoneShell = () => { try { return document.documentElement.dataset?.shell === 'phone' || document.documentElement.getAttribute?.('data-shell') === 'phone'; } catch (e) { return false; } };
