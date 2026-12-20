@@ -272,12 +272,13 @@ function activitySort(rows, order, { at = r => msOf(r?.stayAt ?? r?.at), needs =
 const inboxFailed = s => ['failed', 'interrupted'].includes(s?.status);
 // The agent answered in it: the list's last-reply time, its newest message is the agent's, or it holds more than one message.
 const inboxReplied = s => !!(s && (Date.parse(s.lastAssistantAt ?? '') || s.previewRole === 'assistant' || Number(s.messageCount) >= 2));
-/** Whether one thread waits in Inbox. needs(s) / unread(s) are the shell's markers, quiet(s) the quiet-reply mark. Pure. */
-function inboxWants(s, { needs = () => false, unread = () => false, quiet = () => false } = {}) {
+/** Whether one thread waits in Inbox. needs(s) / unread(s) are the shell's markers, quiet(s) the quiet-reply mark,
+ * replied(s) a reply the list row can't show (the onboarding Meet chat's scripted lines, wizard-ux#3165). Pure. */
+function inboxWants(s, { needs = () => false, unread = () => false, quiet = () => false, replied = () => false } = {}) {
   if (!s || s.archived || s.hidden) return false;
   if (needs(s) || inboxFailed(s)) return true;
   if (quiet(s)) return false;
-  return !!(unread(s) || inboxReplied(s));
+  return !!(unread(s) || inboxReplied(s) || replied(s));
 }
 /* Inbox or Sent (wizard-ux issue 1829; James, 25 Nov 2026: "why is it displaying in my sent box, but also in my inbox?
  * That shouldn't happen. Things should be in one or the other."). Keeping things out of Inbox is the triage, and that
@@ -642,8 +643,8 @@ function activityGroups(groups, { needs, unread, at: at0 }, { order = 'newest', 
     // `own` asks whether it would be in Inbox without his pin: Smart inbox's delivered-pin rule (issue 1927) is left out
     // for a pinned-to-top thread, so a read one stays uncounted with Smart inbox on too.
     const ownFacts = { ...placeFacts, pinned: s => !top(s) && placeFacts.pinned(s) };
-    const own = s => placeOf(s, place?.sent?.get?.(s.id), ownFacts) === 'inbox' && (base(s) > 0 || inboxWants(s, { needs, unread, quiet: ibQuiet }));
-    const want = s => kept(s) || top(s) || inInbox(s) && (pin(s) > 0 || inboxWants(s, { needs, unread, quiet: ibQuiet }));
+    const own = s => placeOf(s, place?.sent?.get?.(s.id), ownFacts) === 'inbox' && (base(s) > 0 || inboxWants(s, { needs, unread, quiet: ibQuiet, replied: inbox.replied }));
+    const want = s => kept(s) || top(s) || inInbox(s) && (pin(s) > 0 || inboxWants(s, { needs, unread, quiet: ibQuiet, replied: inbox.replied }));
     const ready = [], seen = new Set(work.map(s => s.id));
     for (const s of [...asks, ...rest, ...live]) {
       if (!s || seen.has(s.id)) continue; seen.add(s.id);

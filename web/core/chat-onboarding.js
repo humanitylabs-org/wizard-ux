@@ -562,6 +562,9 @@
     /** The Chats list keeps the onboarding chat listed (pinned in Inbox) from the welcome on, while it is unfinished,
      * even before it holds any message (core/chats-inboxrows.js). */
     listsChat: id => !!state && typeof id === 'string' && id === state.chat && Array.isArray(state.log) && state.log.length > 0 && state.at !== 'done',
+    /** The Wizard said its scripted lines in this chat (finished or not): the Chats list counts it as answered, so the
+     * Meet chat stays in Inbox after setup like any chat with a reply, until he archives it (wizard-ux#3165). */
+    spokeIn: id => !!state && typeof id === 'string' && id === state.chat && Array.isArray(state.log) && state.log.some(e => String(e).startsWith('bot:')),
     _closeDock: closeDock,
     // Android/browser Back and desktop Escape close the phone steps first (core/escape-back.js owner chat-onboarding-phone).
     get phoneOpen() { return !!dock; },
