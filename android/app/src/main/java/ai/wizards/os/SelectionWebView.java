@@ -232,8 +232,8 @@ public class SelectionWebView extends WebView {
 
     /**
      * Chrome's selection handle dragged to the edge (wizard-ux issue 3178). The handles are drawn in their own window,
-     * so their touches never come here, but Chrome hides its toolbar for as long as a handle is dragged (hide(3000),
-     * repeated) and shows it again when the finger lifts (hide(300)). A long hide with no finger down on this view is a
+     * so their touches never come here, but Chrome hides its toolbar for as long as a handle is dragged (hide(2000),
+     * repeated) and, when the finger lifts, finishes it (and starts a new one) or shows it again (a short hide). A long hide with no finger down on this view is a
      * handle drag: each frame the page (WosSelMenu.handleTick) scrolls the thread while the selection's moving end is
      * at the edge or past it, and when the drag ends (handleEdge(0)) puts the end on the word under the finger.
      */
@@ -273,6 +273,7 @@ public class SelectionWebView extends WebView {
 
     private void handleTick(int gen) {
         if (gen != handleGen || !handleOn) return;
+        if (SystemClock.uptimeMillis() - handleAt > 20_000) { handleStop(); return; } // never a lift seen: stop anyway
         evaluateJavascript("(window.WosSelMenu&&WosSelMenu.handleTick&&WosSelMenu.handleTick())||0", r -> {
             if (gen != handleGen || !handleOn) return;
             if (handleTicks++ < 40) lastEdge += " " + r;

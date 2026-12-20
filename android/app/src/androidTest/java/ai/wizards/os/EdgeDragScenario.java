@@ -66,12 +66,13 @@ final class EdgeDragScenario {
                     int moved = r.getInt("after") - r.getInt("before");
                     String text = r.getString("text");
                     int first = mark(text, true), last = mark(text, false);
-                    boolean chrome = text.contains("Header") || text.contains("Composer");
+                    boolean chrome = text.contains("Header") || text.contains("Composer"), still = r.optBoolean("still", true);
                     boolean ok = how.equals("up")
                             ? moved < -300 && first > 0 && first <= r.getInt("start") - 4 && text.contains(r.getString("word")) && !chrome
                             : moved > 300 && last >= r.getInt("start") + 4 && (how.equals("handle") || text.contains(r.getString("word"))) && !chrome;
+                    ok = ok && (!on || still);
                     String line = (on ? "fixed" : "chrome-only") + " " + how + ": scrolled " + moved + " css px, selected P" + first + "..P" + last
-                            + " (" + text.length() + " chars" + (chrome ? ", ON THE HEADER/COMPOSER" : "") + ")" + (ok ? "" : "  <- stopped at the edge or lost");
+                            + " (" + text.length() + " chars" + (chrome ? ", ON THE HEADER/COMPOSER" : "") + (still ? "" : ", STILL SCROLLING AFTER THE LIFT") + ")" + (ok ? "" : "  <- stopped at the edge or lost");
                     Log.i(TAG, line + "  edge: " + SelectionWebView.lastEdge + "  log: " + r.optString("log"));
                     report.add(line);
                     if (on && !ok) failed.add(line + "\n    edge: " + SelectionWebView.lastEdge + "\n    " + r.optString("log"));
@@ -151,8 +152,11 @@ final class EdgeDragScenario {
         for (int s = 1; s <= 30; s++) { SystemClock.sleep(16); send(ins, down, MotionEvent.ACTION_MOVE, sx + 10 * dpr * s / 30f, sy + (ty - sy) * s / 30f); }
         for (int t = 0; t < 25; t++) { SystemClock.sleep(100); send(ins, down, MotionEvent.ACTION_MOVE, sx + 10 * dpr + (t % 2), ty); } // held there, 2.5 s
         send(ins, down, MotionEvent.ACTION_UP, sx + 10 * dpr, ty);
+        SelectionWebView.lastEdge += " UP";
         SystemClock.sleep(900);
-        return result(a, before, start, o, "");
+        JSONObject r = result(a, before, start, o, "");
+        SystemClock.sleep(1200); // the finger is off the screen: nothing scrolls any more
+        return r.put("still", Integer.parseInt(eval(a, "Math.round(scrollY)")) == r.getInt("after"));
     }
 
     private static JSONObject result(WebView a, int before, int start, JSONObject o, String note) throws Exception {
