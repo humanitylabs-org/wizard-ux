@@ -17,6 +17,8 @@
 // Feedback step moves on to Finish with no Feedback pane).
 // rows / rows-phone (wizard-ux#2973): the checklist rows are buttons that go to their step (mouse, Tab+Enter, Space at phone
 // size), and the current or a done row opens its app again with no new chat line.
+// phone-qr / phone-signin (wizard-ux#3166): "Scan the code on the right" only while a drawn QR is beside the chat; closed,
+// narrow (QA_WIDTH=900 / 600) or not signed in it says "in the phone steps", and Show the phone steps brings it back.
 // Usage: QA_PLAYWRIGHT=<module> QA_CHROMIUM=/usr/bin/chromium [QA_OUT=dir] node tests/qa-chat-onboarding.cjs
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -32,7 +34,7 @@ const FB_PROBE = '<p id="fb-load">Loading\u2026</p><script src="/wizard-os-home/
 // screen (the Importer's walk-done message) ticks the step and makes Done, next step glow (calm, still under reduced
 // motion); the Importer's own Continue setup (continue message) moves on like the chip; Finish is short bold lines.
 const IMP_PROBE = '<script>addEventListener("message",e=>{if(e.data&&e.data.source==="wizard-onboarding")document.body.dataset.onb=JSON.stringify(e.data)});window.__walk=ev=>parent.postMessage({source:"wizard-importer",event:ev},"*")</script>';
-const CASES = (process.env.QA_CASES || 'fresh,unseeded,existing,feedback-bg,feedback-legacy,feedback-phone,rows,rows-phone,walk').split(',');
+const CASES = (process.env.QA_CASES || 'fresh,unseeded,existing,feedback-bg,feedback-legacy,feedback-phone,rows,rows-phone,walk,phone-qr,phone-signin').split(',');
 // fresh: Let's start, Do this later on each step (Finish), the phone pane docked, typed done, the links reopen in the
 // one pane; unseeded: Just chat for now, Continue setup, typed skip/later/next (v2, Miguel's real-Mac test 11 Dec 2026).
 fs.mkdirSync(out, { recursive: true });
@@ -55,7 +57,7 @@ async function runCase(browser, name) {
     prefs: unseeded ? { ...onboarding } : { migrations: { 'launcher-seed-v1': true }, ...(fresh ? onboarding : {}),
       launcher: { displayNames: fresh ? { 'wizard-signal': 'Signal', messenger: 'Messages' } : { 'wizard-signal': 'Signal' } } },
     seeds: [],
-    imports: [], accounts: [], phone: 'serving', tips: [], runs: [], apps: [...APPS], feedback: [], installs: [],
+    imports: [], accounts: [], phone: name === 'phone-signin' ? 'off' : 'serving', tips: [], runs: [], apps: [...APPS], feedback: [], installs: [],
     sessions: fresh ? [row(MEET, 'Meet Wizard', { wizard_pending_first_send: true })] : [row(MEET, 'Meet Wizard', { message_count: 2, preview: 'Hello!' }), row('wizard_old_1', 'Older chat', { message_count: 4 })],
     messages: fresh ? [] : [{ role: 'user', content: 'Hi', timestamp: now / 1000 - 3 * 864e2 }, { role: 'assistant', content: 'Hello!', timestamp: now / 1000 - 3 * 864e2 + 5 }],
   };
@@ -275,6 +277,8 @@ async function runCase(browser, name) {
       v = await until(v => v.state?.at === 'phone' && v.rows.includes('later-importer') && v.rows.at(-1) === 'phone', 'later on the Importer: a short "stays pinned for later" line, then the phone step');
       assert.equal(v.state.paused, false, 'not paused');
       v = await onePane(PHONE, 'phone step'); await nap(1500); await shot('3-phone-docked');
+      // ("on the right" once the QR is drawn beside the chat, wizard-ux#3166)
+      v = await until(v => /Scan the code on the right/.test(v.lastBot), 'the QR beside the chat: the line says on the right', 10000);
       assert.ok(v.chatX <= Math.min(...v.frames.filter(f => f.app === PHONE).map(f => f.x)) + 2, 'the chat ends where the phone pane begins');
       assert.ok(v.chatX < fullWidth - 200, 'the chat was resized beside the phone pane');
       const phoneText = await page.frameLocator(`iframe[data-own-app="${PHONE}"]`).locator('body').innerText({ timeout: 15000 });
@@ -352,6 +356,72 @@ async function runCase(browser, name) {
       await page.keyboard.press('Enter');
       v = await until(v => v.state?.at === 'phone' && v.rows.at(-1) === 'phone', 'Enter on a row goes to that step');
       assert.equal(box.runs.length, 0, 'nothing went to the AI');
+    } else if (name === 'phone-qr') {
+      // wizard-ux#3166: whenever the phone line says "on the right", the phone steps are beside the chat with the QR
+      // drawn; closed (or a narrow window, where they cover the chat) the line points at "Show the phone steps",
+      // which brings the QR back. Run at 1440 and at a narrow width (QA_WIDTH=900 / 600).
+      const qr = () => page.evaluate(() => {
+        const inView = n => { if (!n || !n.getClientRects().length || !n.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return false; const b = n.getBoundingClientRect(); return b.width > 40 && b.height > 40 && b.right > 0 && b.left < innerWidth && b.bottom > 0 && b.top < innerHeight; };
+        const drawn = c => !!c && c.width > 40 && inView(c);
+        const dock = document.querySelector('.cob-dock [data-qr][data-drawn] canvas');
+        if (drawn(dock)) return 'dock';
+        for (const f of document.querySelectorAll('iframe[data-own-app="wizard-phone-steps"]')) {
+          if (!inView(f)) continue;
+          let c = null; try { c = f.contentDocument?.querySelector('[data-qr][data-drawn] canvas'); } catch (e) {}
+          if (c && c.getClientRects().length && c.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) && c.getBoundingClientRect().width > 40) return 'beside';
+        }
+        return '';
+      });
+      const phoneLine = () => page.evaluate(() => [...document.querySelectorAll('.cob-bot[data-cob-row="phone"] .bub p')].filter(n => n.getClientRects().length).at(-1)?.textContent || '');
+      // the rule, checked over a few seconds: "on the right" only with a QR on screen
+      const holds = async what => { for (let i = 0; i < 8; i++) { const [l, q] = [await phoneLine(), await qr()]; if (/on the right/.test(l) && !q) { entry.dbg = await page.evaluate(() => [...document.querySelectorAll('iframe[data-own-app="wizard-phone-steps"]')].map(f => [JSON.stringify(f.getBoundingClientRect()), f.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }), getComputedStyle(f).visibility, f.contentDocument?.querySelector('[data-qr][data-drawn] canvas')?.getBoundingClientRect()?.width, [...document.querySelectorAll('.cob-bot[data-cob-row="phone"]')].map(n => n.getClientRects().length + ':' + JSON.stringify(n.getBoundingClientRect()))])); await shot('fail-' + what.replace(/\W+/g, '-')); throw new Error(`${what}: the line says "on the right" with no QR on screen: ${l}`); } await nap(500); } };
+      // (the phone step from its checklist row: in a narrow window each step's app covers the chat)
+      await page.locator('[data-cob-go="phone"]').filter({ visible: true }).last().click();
+      v = await until(v => v.state?.at === 'phone' && v.rows.at(-1) === 'phone', 'phone step');
+      let q = ''; for (let i = 0; i < 40 && !q; i++) { await nap(500); q = await qr(); }
+      assert.ok(q, 'the phone step shows a QR on screen');
+      await holds('phone step open'); await shot('30-phone-step-qr');
+      entry.phoneOpen = { line: await phoneLine(), qr: q };
+      // close the phone steps while the step is current
+      if (q === 'dock') await page.locator('.cob-dock [data-cob-dock="close"]').filter({ visible: true }).first().click();
+      else {
+        const x = await page.evaluate(() => { const f = [...document.querySelectorAll('iframe[data-own-app="wizard-phone-steps"]')].find(n => n.getClientRects().length); const w = f?.closest('.win, [data-wid]'); const fx = f?.getBoundingClientRect().x ?? 1e9;
+          // the split's hide button (or Close this side) on the pane's own side, else the window's ✕
+          const b = [...document.querySelectorAll('.aad-px, .ar-close')].find(n => n.getClientRects().length && n.getBoundingClientRect().x >= fx - 2) || [...(w?.querySelectorAll('[data-wact="close"]') || [])].find(n => n.getClientRects().length); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+        assert.ok(x, 'the phone pane has a close button');
+        await page.mouse.click(x.x, x.y);
+      }
+      for (let i = 0; i < 20 && await qr(); i++) await nap(300);
+      await nap(700);   // (the line follows within a moment of the pane going away)
+      assert.equal(await qr(), '', 'the phone steps are closed');
+      await holds('pane closed'); await shot('31-phone-closed');
+      const closedLine = await phoneLine(); entry.phoneClosed = closedLine;
+      assert.doesNotMatch(closedLine, /on the right/, 'closed: the line no longer says "on the right"');
+      assert.match(closedLine, /Scan the code in the phone steps/);
+      assert.equal((await view()).state.at, 'phone', 'the step is still current');
+      // Show the phone steps brings the QR back
+      await page.locator('[data-cob-open="phone"]').filter({ visible: true }).last().click();
+      q = ''; for (let i = 0; i < 40 && !q; i++) { await nap(500); q = await qr(); }
+      assert.ok(q, 'Show the phone steps brings the QR back');
+      await holds('reopened'); await shot('32-phone-reopened');
+      const back = await phoneLine(); entry.phoneReopened = { line: back, qr: q };
+      // wide (1100 px and up, the split): back beside the chat, so "on the right" again; narrower it covers the chat
+      if (!(Number(process.env.QA_WIDTH) < 1100)) {
+        assert.equal(q, 'beside'); const p = await pane();
+        assert.deepEqual(p.apps, [PHONE], 'Show the phone steps puts them back beside the chat, not alone over it');
+        assert.match(back, /on the right/, 'beside the chat again: "on the right" again');
+      }
+      assert.equal(box.runs.length, 0, 'nothing went to the AI');
+    } else if (name === 'phone-signin') {
+      // wizard-ux#3166: the phone steps beside the chat with no QR drawn yet (Tailscale not signed in: step 1, its Sign
+      // in button): the line does not point at a code on the right
+      await page.locator('[data-cob-go="phone"]').filter({ visible: true }).last().click();
+      v = await until(v => v.state?.at === 'phone' && v.rows.at(-1) === 'phone', 'phone step');
+      await onePane(PHONE, 'phone step, not signed in'); await nap(3000); await shot('33-phone-signin');
+      const text = await page.frameLocator(`iframe[data-own-app="${PHONE}"]`).locator('body').innerText({ timeout: 15000 });
+      assert.match(text, /Sign in to Tailscale/);
+      v = await view();
+      assert.match(v.lastBot, /Scan the code in the phone steps/, 'no QR on screen: no "on the right": ' + v.lastBot);
     } else if (name === 'walk') {
       await tap('Let\u2019s start');
       v = await until(v => v.state?.at === 'importer', 'importer step');

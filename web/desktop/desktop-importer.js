@@ -140,6 +140,8 @@ window.WizCore.desktopParts.importer = function ({ APP, C, closeWin, desktopVars
       // A shell page of its own (the chat onboarding's phone steps, web/phone/), placed like an app.
       if (typeof shellUrl === 'string' && shellUrl.startsWith('/')) {
         const w0 = mine(id);
+        // already open (also hidden from the split): back beside the chat like an app's, not alone over it (wizard-ux issue 3166)
+        if (w0 && window.WosAppRail?.state) { await place(shellUrl, id, name || id); return await until(() => onScreen(id), 8000); }
         if (w0) { focusWin(w0.id, { scroll: false }); return true; }
         // lent for the open only, so the window keeps the address and name itself (a rebuilt registry can't take them)
         if (APP[id]?.shellPage) delete APP[id];
