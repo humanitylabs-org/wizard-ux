@@ -126,15 +126,16 @@ const expectBroken = process.env.QA_EXPECT === 'broken';
         if (dir === 'handle') {
           // Chrome's end handle dragged onto the composer and held (the phone app): its touches reach no page, so
           // SelectionWebView tells the page (handleEdge) and asks it each frame (handleTick); here those calls are made
-          // the way the app makes them, with the selection's end put where Chrome puts it under the finger.
-          entry.held = await page.evaluate(([x, y, ey, py]) => {
+          // the way the app makes them, with the selection's end put where Chrome puts it under the finger (the
+          // composer case runs on the emulator, EdgeDragScenario).
+          entry.held = await page.evaluate(([x, y, ey]) => {
             const s = getSelection(), a = document.caretRangeFromPoint(x, y), r = document.createRange();
             r.setStart(a.startContainer, a.startOffset); r.setEnd(a.startContainer, a.startOffset + 4); s.removeAllRanges(); s.addRange(r);
             WosSelMenu.handleEdge(1);
-            const past = document.caretRangeFromPoint(x, py), on = past && !past.startContainer.parentElement?.closest('input, textarea') ? past : document.caretRangeFromPoint(x, ey);
+            const on = document.caretRangeFromPoint(x, ey); // the finger at the band's bottom edge, then held still
             s.extend(on.startContainer, on.startOffset);
             return String(s).length;
-          }, [w.x - 4, w.y, st.bottom - 6, Math.min(C.vp.height - 2, st.bottom + 30)]);
+          }, [w.x - 4, w.y, st.bottom - 6]);
           for (let i = 0; i < 150; i++) { await page.evaluate(() => WosSelMenu.handleTick()); await nap(16); }
           entry.during = await probe();
           await page.evaluate(() => WosSelMenu.handleEdge(0)); await nap(900);
@@ -173,6 +174,6 @@ const expectBroken = process.env.QA_EXPECT === 'broken';
     if (expectBroken) assert.ok(report.some(e => !e.ok), 'baseline: expected a drag past the edge to lose or stop the selection');
   } finally {
     await browser.close();
-    for (const e of report) console.log(e.stem, e.ok ? 'OK' : 'BROKEN', JSON.stringify(e.checks), 'start', JSON.stringify({ st: e.start?.scrollTop, top: e.start?.top, bottom: e.start?.bottom, doc: e.start?.doc }), '\n  during', JSON.stringify({ ...(e.during || {}), menu: undefined }), '\n  after', JSON.stringify({ ...(e.after || {}), menu: e.after?.menu && { open: e.after.menu.open, n: e.after.menu.text?.length } }));
+    for (const e of report) console.log(e.stem, "held", e.held, e.ok ? 'OK' : 'BROKEN', JSON.stringify(e.checks), 'start', JSON.stringify({ st: e.start?.scrollTop, top: e.start?.top, bottom: e.start?.bottom, doc: e.start?.doc }), '\n  during', JSON.stringify({ ...(e.during || {}), menu: undefined }), '\n  after', JSON.stringify({ ...(e.after || {}), menu: e.after?.menu && { open: e.after.menu.open, n: e.after.menu.text?.length } }));
   }
 })().catch(e => { console.error(e); process.exit(1); });

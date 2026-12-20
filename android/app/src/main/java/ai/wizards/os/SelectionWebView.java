@@ -235,7 +235,7 @@ public class SelectionWebView extends WebView {
      * so their touches never come here, but Chrome hides its toolbar for as long as a handle is dragged (hide(3000),
      * repeated) and shows it again when the finger lifts (hide(300)). A long hide with no finger down on this view is a
      * handle drag: each frame the page (WosSelMenu.handleTick) scrolls the thread while the selection's moving end is
-     * at the edge or past it, and puts the end back on the thread's edge line.
+     * at the edge or past it, and when the drag ends (handleEdge(0)) puts the end on the word under the finger.
      */
     private boolean handleOn;
     private int handleGen, handleTicks;
@@ -248,7 +248,7 @@ public class SelectionWebView extends WebView {
         if (ms < 1000) { // shown again: the lift, unless Chrome hides it again right away (the drag goes on)
             if (!handleOn) return;
             final long at = shortAt = SystemClock.uptimeMillis();
-            postDelayed(() -> { if (shortAt == at) handleStop(); }, 600);
+            postDelayed(() -> { if (shortAt == at) handleStop(); }, 400);
             return;
         }
         shortAt = 0;

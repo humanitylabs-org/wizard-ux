@@ -585,13 +585,17 @@
   }
   // Chrome's selection handle dragged in the phone app. Its touches reach neither the page nor the app's view, so
   // SelectionWebView says when Chrome hides its toolbar for a handle drag (handleEdge(1)) and when it ends (0), and
-  // asks handleTick() each frame. While the moving end (the focus) sits at the band's top or bottom, or Chrome put it
-  // past the band (on the header or the composer), the thread scrolls a step and the end goes to the band's edge line,
-  // so a handle held at the edge keeps the selection growing. A selection that never moved (a fling) is left alone.
+  // asks handleTick() each frame. Where Chrome last put the moving end (the focus) stands for the finger: at the band's
+  // top or bottom, or past it (Chrome put it on the header or the composer), the thread scrolls a step each frame, and
+  // when the drag ends the end goes to the word under that spot (the edge line when it was past the band), so a handle
+  // held at the edge selects on. The selection is never changed during the drag: a script change ends Chrome's drag.
+  // A selection that never moved (a fling) is left alone.
   let hd = null;
   function handleEdge(on) {
-    const s = window.getSelection?.();
-    hd = on && s?.focusNode ? { n: s.focusNode, o: s.focusOffset, moved: false } : null;
+    const g = hd, s = window.getSelection?.();
+    hd = null;
+    if (!on) { if (g) handleLand(g, s); return 0; }
+    if (s?.focusNode) hd = { n: s.focusNode, o: s.focusOffset, moved: false, fy: null, scrolled: 0, out: false };
     return hd ? 1 : 0;
   }
   function focusBox(s) {
@@ -600,29 +604,44 @@
     const q = r.getClientRects()[0] || r.getBoundingClientRect();
     return q && (q.height || q.top) ? q : elOfNode(s.focusNode)?.getBoundingClientRect() || null;
   }
+  // The thread the selection is in (by its fixed end) and its band.
+  function handleBand(s) {
+    if (!s || s.isCollapsed || !s.focusNode || !s.anchorNode || elOfNode(s.anchorNode)?.closest(EDIT)) return null;
+    const e = edgeOf(s.anchorNode, () => {}); if (!e) return null;
+    e.area = elOfNode(s.anchorNode).closest('.ch-msgs') || e.sc;
+    return e;
+  }
+  // Chrome moved the end (the finger moved): that is where the finger is now.
+  function handleSee(g, s, e) {
+    if (s.focusNode === g.n && s.focusOffset === g.o) return;
+    const q = focusBox(s); if (!q) return;
+    g.moved = true; g.n = s.focusNode; g.o = s.focusOffset;
+    g.out = !e.area.contains(s.focusNode);
+    g.fy = g.out ? (q.top >= e.bottom - 2 ? e.bottom + EDGE : q.bottom <= e.top + 2 ? e.top - EDGE : null)
+      : q.top < e.top + EDGE ? q.top : q.bottom > e.bottom - EDGE ? q.bottom : null;
+    g.fx = q.left;
+  }
   function handleTick() {
-    const g = hd, s = window.getSelection?.();
-    if (!g || !s || s.isCollapsed || !s.focusNode || !s.anchorNode) return 0;
-    if (!g.moved && (s.focusNode !== g.n || s.focusOffset !== g.o)) g.moved = true;
-    if (!g.moved || elOfNode(s.anchorNode)?.closest(EDIT)) return 0;
-    const e = edgeOf(s.anchorNode, () => {}); if (!e) return 0;
-    const area = elOfNode(s.anchorNode).closest('.ch-msgs') || e.sc, inside = area.contains(s.focusNode);
-    const q = focusBox(s); if (!q) return 0;
-    // Past the band (on the header or composer) counts as the far edge; inside, the line's top or bottom.
-    const y = !inside ? (q.top >= e.bottom - 2 ? e.bottom + EDGE : q.bottom <= e.top + 2 ? e.top - EDGE : -1)
-      : q.top < e.top + EDGE ? q.top : q.bottom > e.bottom - EDGE ? q.bottom : -1;
-    if (y === -1) return 0;
-    e.y = y;
+    const g = hd, s = window.getSelection?.(); if (!g) return 0;
+    const e = handleBand(s); if (!e) return 0;
+    handleSee(g, s, e);
+    if (!g.moved || g.fy == null) return 0;
+    e.y = g.fy;
     const v = edgeSpeed(e), before = e.sc.scrollTop;
     if (v) e.sc.scrollTop = before + v;
-    const moved = e.sc.scrollTop - before;
-    const line = y > (e.top + e.bottom) / 2 ? e.bottom - EDGE / 2 : e.top + EDGE / 2;
-    const ar = area.getBoundingClientRect(), x = Math.min(ar.right - 8, Math.max(ar.left + 8, inside ? q.left : ar.right - 8));
-    const c = caretAt(x, line);
-    if ((moved || !inside) && c && area.contains(c.node) && !(s.focusNode === c.node && s.focusOffset === c.off)) {
-      try { s.extend(c.node, c.off); } catch (err) {}
-    }
-    return Math.round(moved * (window.devicePixelRatio || 1)) || (inside ? 0 : 1);
+    const moved = e.sc.scrollTop - before; g.scrolled += Math.abs(moved);
+    return Math.round(moved * (window.devicePixelRatio || 1));
+  }
+  // The drag ended: when the thread scrolled under the handle, or Chrome left the end past the band, it goes to the
+  // word under where the finger was, inside the band.
+  function handleLand(g, s) {
+    const e = handleBand(s); if (!e) return;
+    handleSee(g, s, e);
+    if (!g.moved || g.fy == null || (!g.scrolled && !g.out)) return;
+    const y = Math.min(e.bottom - EDGE / 2, Math.max(e.top + EDGE / 2, g.fy));
+    const ar = e.area.getBoundingClientRect(), x = Math.min(ar.right - 8, Math.max(ar.left + 8, g.out ? ar.right - 8 : g.fx));
+    const c = caretAt(x, y);
+    if (c && e.area.contains(c.node)) try { s.extend(c.node, c.off); } catch (err) {}
   }
   // A mouse drag that selects past the thread's top or bottom: Chrome scrolls the thread itself, but lands the
   // selection on whatever is under the pointer (the title, the composer); it is put back on the thread's edge line.
@@ -683,10 +702,6 @@
   function bind() {
     if (bind.done) return; bind.done = true;
     bindHold(); bindMouseEdge();
-    document.addEventListener('selectionchange', () => {
-      const s = hd && window.getSelection?.();
-      if (s && (s.focusNode !== hd.n || s.focusOffset !== hd.o)) hd.moved = true;
-    });
     document.addEventListener('pointerdown', e => {
       if (e.target.closest?.('.selmenu, .wos-lookup')) return; // the Look up popover keeps the words selected under it
       down = true;
