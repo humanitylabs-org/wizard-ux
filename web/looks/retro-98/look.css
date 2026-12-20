@@ -125,8 +125,8 @@ button { font: inherit; color: inherit; }
 @media (min-width: 1200px) { .wins { gap: 16px; } .dt { padding-left: 20px; gap: 20px; } .list { min-height: 300px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }
 /* Phone: the menu at the bottom (LOOKS.md, "The phone menu is at the bottom"; wizard-messenger issue 905). The Look's
- * switchers and main action sit in a fixed bar near the thumb; its two 64 x 64 px bottom corners stay free for Wizard's
- * own Home (left) and Settings (right). Nothing important is left at the top. */
+ * switchers and main action sit in a fixed bar near the thumb; its bottom left 64 x 64 px corner stays free for Wizard's
+ * own Home, and the top right one for its Settings cog (wizard-ux issue 3174). Nothing important is left at the top. */
 @media (max-width: 759px) {
   .taskbar { height: calc(56px + env(safe-area-inset-bottom)); padding: 6px 64px calc(6px + env(safe-area-inset-bottom)); }
   .icons { position: fixed; z-index: 5; left: 0; right: 0; bottom: calc(56px + env(safe-area-inset-bottom)); display: flex; gap: 2px; padding: 4px 8px; overflow-x: auto; scrollbar-width: none; background: var(--desk); border-top: 2px solid var(--hi); }
@@ -134,4 +134,5 @@ button { font: inherit; color: inherit; }
   .icon { flex: none; }
   .menu { left: 64px; bottom: calc(56px + env(safe-area-inset-bottom)); z-index: 7; max-height: calc(100vh - 80px); }
   .dt { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
+  .wins { padding-top: calc(52px + env(safe-area-inset-top)); } /* the first window starts under the cog's corner (issue 3174) */
 }

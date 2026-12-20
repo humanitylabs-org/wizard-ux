@@ -182,8 +182,9 @@ const shellCog = page => page.evaluate(() => { const b = [...document.querySelec
 const lookCog = page => page.evaluate(() => { const c = document.querySelector('.wos-look-cog'); if (!c || c.hidden) return null; const r = c.getBoundingClientRect(); const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); const cs = getComputedStyle(c); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), cx: Math.round(r.x + r.width / 2), cy: Math.round(r.y + r.height / 2), round: cs.borderRadius === '50%', parts: c.querySelectorAll('svg').length, text: c.textContent.trim(), onTop: top === c || c.contains(top), label: c.getAttribute('aria-label') }; });
 // The cog over a Look is one compact round button holding only the cog icon (no bar, label or tinted box; try-wizard
 // issue 451), 32 to 44 px, centred where the shell's own cog icon is.
-// Phone (wizard-messenger issue 905): Home bottom left and the cog bottom right, both on top, in the same spot in every
-// Look; a desktop keeps the cog centred where the shell keeps its own, with Home right beside it.
+// Phone: the cog on Classic's gear, top right of Home (wizard-ux issue 3174, never bottom right), and Home bottom left
+// (wizard-messenger issue 905), both on top, in the same spot in every Look; a desktop keeps the cog centred where the
+// shell keeps its own, with Home right beside it.
 const lookHome = page => page.evaluate(() => { const c = document.querySelector('.wos-look-home'); if (!c || c.hidden) return null; const r = c.getBoundingClientRect(); const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), vw: innerWidth, vh: innerHeight, onTop: top === c || c.contains(top), label: c.getAttribute('aria-label') }; });
 async function cogSpot(name, page, cog, shellAt) {
   if (!VARIANTS[name.split(' ')[0]].phone) {
@@ -192,12 +193,12 @@ async function cogSpot(name, page, cog, shellAt) {
     assert.ok(home && home.onTop && home.label === 'Home' && home.w === cog.w && home.y === cog.y && Math.abs(home.x - cog.x) === cog.w + 8, `${name}: Home sits right beside the cog ${JSON.stringify([home, cog])}`);
     return;
   }
-  compactCog(name, cog, null);
+  compactCog(name, cog, shellAt);
   const home = await lookHome(page), vw = home?.vw, vh = home?.vh;
   assert.ok(home && home.onTop && home.label === 'Home' && home.w === 44 && home.h === 44, `${name}: the shell's Home is over the Look ${JSON.stringify(home)}`);
   assert.ok(home.x <= 14 && home.y + home.h >= vh - 14, `${name}: Home sits bottom left ${JSON.stringify(home)}`);
-  assert.ok(cog.x + cog.w >= vw - 14 && cog.y + cog.h >= vh - 14, `${name}: the cog sits bottom right ${JSON.stringify(cog)}`);
-  // The cog is painted like Home beside it (never Classic's unlit bar grey: 2.3:1 on Retro 98's grey disc, issue 905).
+  assert.ok(cog.x + cog.w >= vw - 24 && cog.y <= 24, `${name}: the cog sits top right ${JSON.stringify(cog)}`);
+  // The cog is painted like Home (never Classic's unlit bar grey: 2.3:1 on Retro 98's grey disc, issue 905).
   const ink = await page.evaluate(() => Object.fromEntries(['cog', 'home'].map(k => [k, [...new Set([...document.querySelectorAll(`.wos-look-${k} svg *`)].map(n => { const s = getComputedStyle(n); return s.stroke !== 'none' ? s.stroke : s.fill; }))]])));
   assert.ok(ink.cog.length && JSON.stringify(ink.cog) === JSON.stringify(ink.home), `${name}: the cog wears Home's ink ${JSON.stringify(ink)}`);
 }
@@ -259,20 +260,21 @@ async function closeFront(page) {
       // ---- switch on: the gallery, Pasture, the cog, a thread, Settings, a reload, Classic ----
       {
         const s = await shell(browser, name, { on: true });
-        // Classic on a phone (wizard-messenger issue 905): Settings is the bar's last tile, bottom right where every
-        // Look keeps its cog, on top; Home's top right gear is gone (one Settings); a tap opens Settings.
+        // Classic on a phone with Looks on (wizard-ux issue 3174): exactly as with Looks off, the gear top right of Home,
+        // on top, and no Settings tile in the bar; a tap opens Settings.
         if (VARIANTS[name].phone) {
-          await s.page.waitForSelector('#dock .sec-cog', { timeout: 8000 }); await nap(600);
-          r.classicCog = await s.page.evaluate(() => { const t = document.querySelector('#dock .sec-cog'), b = t.getBoundingClientRect(), hit = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+          await s.page.waitForSelector('#device .gear', { timeout: 8000 }); await nap(600);
+          r.classicCog = await s.page.evaluate(() => { const t = [...document.querySelectorAll('#device .gear')].find(x => x.getClientRects().length), b = t.getBoundingClientRect(), hit = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
             const tiles = [...document.querySelectorAll('#dock .sec-tile')].filter(x => x.getClientRects().length).map(x => x.dataset.sec);
             return { x: Math.round(b.x), y: Math.round(b.y), r: Math.round(b.right), b: Math.round(b.bottom), vw: innerWidth, vh: innerHeight, onTop: t.contains(hit), label: t.getAttribute('aria-label'), tiles,
               gears: [...document.querySelectorAll('#device .gear')].filter(x => x.getClientRects().length).length }; });
-          const c = r.classicCog;
-          assert.ok(c.onTop && /^Settings/.test(c.label) && c.r >= c.vw - 14 && c.b >= c.vh - 40 && c.x >= c.vw / 2, `${name} on: Classic's Settings sits bottom right ${JSON.stringify(c)}`);
-          assert.deepEqual(c.tiles, ['home', 'chats', 'slot', 'apps', 'settings'], `${name} on: Classic's bar keeps every tab and adds Settings last`);
-          assert.equal(c.gears, 0, `${name} on: no second Settings at the top right of Home`);
+          const c = r.classicCog, o = r.offCog;
+          assert.ok(c.onTop && /^Settings/.test(c.label) && c.r >= c.vw - 24 && c.y <= 24, `${name} on: Classic's Settings gear sits top right ${JSON.stringify(c)}`);
+          assert.ok(o && c.x === o.x && c.y === o.y, `${name} on: the gear is exactly where it is with Looks off ${JSON.stringify([c, o])}`);
+          assert.deepEqual(c.tiles, ['home', 'chats', 'slot', 'apps'], `${name} on: Classic's bar is the four tabs, no Settings tile`);
+          assert.equal(c.gears, 1, `${name} on: one Settings gear`);
           await shot(s.page, `looks-${name}-on-classic.png`);
-          await s.page.locator('#dock .sec-cog').click();
+          await s.page.locator('#device .gear:visible').click();
           await s.page.waitForFunction(() => window.WosSkinHost.looksShell.settingsOpen(), null, { timeout: 5000 });
         }
         await openLook(s.page);
@@ -448,15 +450,25 @@ async function closeFront(page) {
             scrollTo(0, 400); for (const el of document.querySelectorAll('*')) if (el.scrollHeight > el.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(el).overflowY)) el.scrollTop = 400;
             return { vw: innerWidth, vh: innerHeight, main: box(main), apps: apps.map(box), fixed: (() => { for (let el = main; el && el !== document.body; el = el.parentElement) if (getComputedStyle(el).position === 'fixed') return 'fixed'; return getComputedStyle(main).position; })() };
           }, { main: B.main || B.write, app: B.menuApps || B.app });
-          const m = r[id + 'Menu'], corner = q => (q.x < 64 || q.r > m.vw - 64) && q.b > m.vh - 64;
+          const m = r[id + 'Menu'], corner = q => q.x < 64 && q.b > m.vh - 64;
           assert.equal(m.fixed, 'fixed', `${name} ${id}: the menu is fixed`);
           for (const q of [m.main, ...m.apps]) assert.ok(q.y >= m.vh * 0.6 && q.b <= m.vh, `${name} ${id}: the menu sits at the bottom, scrolled too ${JSON.stringify(m)}`);
-          assert.ok(!corner(m.main), `${name} ${id}: the main action leaves Home and Settings their corners ${JSON.stringify(m)}`);
+          assert.ok(!corner(m.main), `${name} ${id}: the main action leaves Home its corner ${JSON.stringify(m)}`);
           if (B.app || B.menuApps) assert.ok(m.apps.length > 0, `${name} ${id}: the apps are in the menu`);
           // Home brings the Look back to its main view: scrolled back to the top.
           await s.page.locator('.wos-look-home').click(); await nap(300);
           r[id + 'Home'] = await fr.locator('body').evaluate(() => Math.max(scrollY, ...[...document.querySelectorAll('*')].map(el => el.scrollTop)));
           assert.equal(r[id + 'Home'], 0, `${name} ${id}: Home scrolls the Look back to the top`);
+          // Nothing of the Look sits under the cog at the top right (wizard-ux issue 3174): no words, no control.
+          r[id + 'UnderCog'] = await fr.locator('body').evaluate((b, c) => {
+            const over = q => q.width > 0 && q.height > 0 && q.right > c.x && q.left < c.x + c.w && q.bottom > c.y && q.top < c.y + c.h, hit = [];
+            const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+            for (let n = walk.nextNode(); n; n = walk.nextNode()) { if (!n.textContent.trim() || getComputedStyle(n.parentElement).visibility === 'hidden') continue; const g = document.createRange(); g.selectNodeContents(n); if ([...g.getClientRects()].some(over)) hit.push(n.textContent.trim().slice(0, 24)); }
+            const backdrop = q => q.width * q.height > innerWidth * innerHeight / 2; // (a scene drawn behind everything, e.g. RPG Party's world)
+            for (const el of document.querySelectorAll('button, a, input, img, svg, canvas, [role=button]')) { const q = el.getBoundingClientRect(); if (el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden' && over(q) && !backdrop(q)) hit.push('<' + el.tagName.toLowerCase() + '>'); }
+            return hit;
+          }, cog);
+          assert.deepEqual(r[id + 'UnderCog'], [], `${name} ${id}: nothing of the Look is under the top right cog`);
         }
         r[id + 'Fits'] = await s.page.frameLocator('.wos-look-frame').locator('body').evaluate(b => ({ w: innerWidth, h: innerHeight, sw: document.documentElement.scrollWidth }));
         assert.ok(r[id + 'Fits'].sw <= r[id + 'Fits'].w + 1, `${name} ${id}: no sideways scroll ${JSON.stringify(r[id + 'Fits'])}`);

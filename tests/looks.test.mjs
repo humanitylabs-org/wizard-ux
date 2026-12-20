@@ -462,18 +462,20 @@ test('the cog opens Settings with the Look aside; closing Settings brings it bac
   assert.equal(sh.open, false);
 });
 
-// wizard-messenger issue 905: on a phone Home and Settings sit at the bottom of every Look (Home bottom left, the cog
-// bottom right, placed by looks.css .wos-look-dock), and Home asks the Look for its main view; a desktop keeps the cog
-// where Classic has it with Home beside it.
-test('the phone: Home and Settings sit in the bottom menu over the Look; Home sends the Look home', async () => {
+// On a phone Home sits bottom left over every Look (looks.css .wos-look-dock, wizard-messenger issue 905) and the cog
+// stays where Classic keeps its gear, top right of Home (wizard-ux issue 3174: never bottom right); Home asks the Look
+// for its main view. A desktop keeps the cog where Classic has it with Home beside it.
+test('the phone: Home bottom left, the cog top right where Classic has its gear; Home sends the Look home', async () => {
   const sh = fakeShell();
   const p = shellPage({ stored: { id: 'pasture', at: 1, options: {} }, shell: sh });
   await p.settle(); p.attach();
   const home = p.document.querySelector('.wos-look-home'), cog = p.document.querySelector('.wos-look-cog');
   assert.ok(home && !home.hidden, 'the shell draws Home over the Look');
   assert.equal(home.getAttribute('aria-label'), 'Home');
-  assert.ok(home.classList.contains('wos-look-dock') && cog.classList.contains('wos-look-dock'), 'both sit in the bottom menu');
-  assert.equal(cog.style.top || '', '', 'the cog is not placed at the top right of Home');
+  assert.ok(home.classList.contains('wos-look-dock'), 'Home sits in the bottom menu');
+  assert.equal(cog.classList.contains('wos-look-dock'), false, 'the cog is never in the bottom menu on a phone');
+  assert.ok(cog.style.top && parseFloat(cog.style.top) <= 24, `the cog is placed at the top ${cog.style.top}`);
+  assert.ok(cog.classList.contains('wos-look-cog-plain'), 'drawn in the Look\'s own ink, like Home');
   home.dispatchEvent({ type: 'click' });
   assert.deepEqual(p.L.state.active, 'pasture');
   assert.ok(sh.calls.every(c => !c.startsWith('settings')), 'Home opens nothing of the shell');

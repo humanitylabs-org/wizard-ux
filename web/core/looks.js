@@ -17,9 +17,9 @@
  * has stepped aside (data-look-away). A Look without them keeps Classic's.
  *
  * Way out (wizard-ux issue 3095): the shell draws its own Settings cog over every Look; Settings › Look lists Classic
- * first. Desktop: in exactly the place Classic has it (the same button, measured from the shell under the Look). Phone
- * (wizard-messenger issue 905, the phone menu at the bottom): the shell's own Home (bottom left, where Classic's Home tab
- * is) and Settings (bottom right), fixed and the same in every Look; on a desktop Home sits right beside the cog. Home
+ * first, in exactly the place Classic has its cog (measured from the shell under the Look): top right of Home on a phone
+ * (wizard-ux issue 3174), the top bar on a desktop. The shell also draws its own Home: bottom left on a phone, where
+ * Classic's Home tab is (wizard-messenger issue 905), right beside the cog on a desktop. Home
  * pushes { event: 'home' } so the Look shows its main view again (look-api.js scrolls it to the top by itself). A long press
  * on the cog, or ?look=classic, shows Classic for this load. A Look must run on both the phone and the desktop
  * (look.json `shells` lists both) or it is not listed. No `ready` within 5 s, 3 errors in 60 s, or the frame navigating
@@ -467,17 +467,16 @@
   function placeCog() {
     const c = cur?.root.querySelector('.wos-look-cog'); if (!c) return;
     const type = shellType(), dock = type === 'phone';
-    // Phone: the cog sits in the Look's bottom menu, bottom right, in looks.css (the same spot in every Look, above the
-    // bottom safe area), drawn like Home beside it in the Look's own ink: while Looks are on Classic's gear steps aside
-    // for its bar's Settings tile (wizard-messenger issue 905), and copying that tile's unlit grey was unreadable
-    // (2.3:1 on Retro 98's grey disc). A desktop copies the shell's own cog, icon, ink and place.
-    const found = dock ? null : shellCog();
-    c.classList.toggle('wos-look-dock', dock);
+    // Phone: the cog sits on Classic's gear, top right of Home, the same spot in every Look (wizard-ux issue 3174: never
+    // bottom right), drawn like Home in the Look's own ink, not copied from Classic's paint, so it stays readable on any
+    // Look (Classic's grey was 2.3:1 on Retro 98's grey disc, wizard-messenger issue 905). A desktop copies the shell's
+    // own cog, icon, ink and place.
+    const found = shellCog();
     if (found) {
       const { b, r, cs } = found, key = `${b.innerHTML}|${r.left}|${r.top}|${r.width}|${r.height}|${cs.color}|${cs.fontSize}`;
       if (cogAt[type]?.key !== key) {
         const icon = cogIcon(b);
-        cogAt[type] = { key, ...cogCircle(r, icon?.rect), html: icon?.html || COG_SVG, box: Object.fromEntries(BOX.map(k => [k, cs[k] || ''])), parts: icon?.parts || null };
+        cogAt[type] = dock ? { key, ...cogCircle(r, icon?.rect), html: COG_SVG } : { key, ...cogCircle(r, icon?.rect), html: icon?.html || COG_SVG, box: Object.fromEntries(BOX.map(k => [k, cs[k] || ''])), parts: icon?.parts || null };
       }
     }
     // Before the shell has drawn its cog once: Classic's own spots (phone top right of Home, desktop top bar).
@@ -491,9 +490,9 @@
       if (at.parts) [...c.querySelectorAll('*')].forEach((n, i) => { const s = at.parts[i]; if (s) for (const [k, v] of Object.entries(s)) if (v) n.style[k] = v; });
       c.classList.toggle('wos-look-cog-plain', !at.parts);
     }
-    if (at.box) for (const [k, v] of Object.entries(at.box)) if (v) c.style[k] = v;
-    Object.assign(c.style, dock ? { left: '', top: '', width: '', height: '' } : { left: at.left + 'px', top: at.top + 'px', width: at.width + 'px', height: at.height + 'px' });
-    // Home goes with Settings: in the bottom menu on a phone (looks.css), right beside the cog on a desktop (on its inner
+    for (const k of BOX) c.style[k] = at.box?.[k] || ''; // (a phone has none: a desktop's box never stays on it)
+    Object.assign(c.style, { left: at.left + 'px', top: at.top + 'px', width: at.width + 'px', height: at.height + 'px' });
+    // Home: bottom left on a phone, by the Look's bottom menu (looks.css), right beside the cog on a desktop (on its inner
     // side, so both stay in the corner the desktop keeps free).
     const h = cur.root.querySelector('.wos-look-home'); if (!h) return;
     h.classList.toggle('wos-look-dock', dock);
