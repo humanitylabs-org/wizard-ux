@@ -30,7 +30,7 @@ test('welcome once, then each step in order; taps never tick a step, the explici
   assert.equal(st.at, 'finish', 'three steps: Messages is the last'); assert.equal(r.open, '');
   r = reduce(st, { tap: ['finish', 'tips'] }, T + 7); st = r.state;
   assert.equal(r.tips, 'start'); assert.equal(st.at, 'done'); assert.equal(st.tips, 'yes');
-  assert.deepEqual(keys(st), ['bot:welcome', 'me:welcome.start', 'bot:importer', 'me:importer.next', 'bot:phone', 'bot:phone-ok', 'bot:messenger', 'me:messenger.next', 'bot:finish', 'me:finish.tips', 'bot:tips-yes']);
+  assert.deepEqual(keys(st), ['bot:welcome', 'me:welcome.start', 'bot:importer', 'me:importer.next', 'bot:phone', 'bot:phone-ok', 'bot:messenger', 'me:messenger.next', 'bot:finish', 'me:finish.tips', 'bot:tips-yes', 'bot:ask']);
   assert.ok(st.nudgeAt, 'messenger still open: one nudge the next day');
   assert.equal(reduce(st, { type: 'tick' }, T + 8).state, st, 'not before its time');
   st = reduce(st, { type: 'tick' }, T + 21 * 3600e3).state;
@@ -92,9 +92,16 @@ test('three steps, no Feedback step (Miguel, 16 Dec 2026): feedback goes through
   assert.equal(finLines[0], 'You\u2019re all set. Three things to know:');
   for (const b of ['**Tap the mic**', '**pinned on the left**', '**Sent**', '**just tell me here**']) assert.ok(fin.includes(b), 'bold: ' + b);
   assert.match(fin, /If you hit a bug or want a feature, \*\*just tell me here\*\*\. Your feedback makes WizardOS better\./);
-  assert.match(fin, /Ask me anything, or try \u201cRemind me tomorrow at 9 to call Mom\.\u201d/);
   assert.equal(finLines.at(-1), 'Want one short tip a day for the next five days?');
-  assert.ok(finLines.length >= 7 && finLines.every(l => l.length <= 100), 'short lines: ' + JSON.stringify(finLines));
+  // One question per message (wizard-ux#3167): Finish holds only the tips question, and the invite to ask anything is
+  // its own line, said only after the tips answer (tapped or typed, yes or no)
+  assert.doesNotMatch(fin, /Ask me anything/);
+  assert.match(lineText('ask', {}), /^Now ask me anything, or try \u201cRemind me tomorrow at 9 to call Mom\.\u201d$/);
+  const asks = t => (t.match(/\?/g) || []).length + (/\bask me anything\b/i.test(t) ? 1 : 0);
+  for (const k of ['welcome', 'importer', 'phone', 'phone-ok', 'messenger', 'finish', 'later', 'later-importer', 'later-phone', 'later-messenger', 'tips-yes', 'ask'])
+    assert.ok(asks(lineText(k, { host: 'mac', count: 3, open: ['phone'] })) <= 1, 'one ask per message: ' + k);
+  assert.ok(asks(lineText('nudge', { open: ['phone'] })) <= 1, 'one ask per message: nudge');
+  assert.ok(finLines.length >= 6 && finLines.every(l => l.length <= 100), 'short lines: ' + JSON.stringify(finLines));
   assert.equal(lineText('later-feedback', {}), '');
   let st = reduce(reduce(fresh(), { type: 'show' }, T).state, { tap: ['welcome', 'start'] }, T + 1).state;
   st = reduce(st, { tap: ['importer', 'later'] }, T + 2).state;
@@ -247,8 +254,30 @@ test('Done, next step glows only once the Importer walk ended, and the Finish li
     let f = reduce(fin, { tap: ['phone', 'later'] }, T + 4).state; f = reduce(f, { tap: ['messenger', 'later'] }, T + 5).state;
     h = await render(f);
     for (const b of ['Tap the mic', 'pinned on the left', 'Sent', 'just tell me here']) assert.ok(h.includes('<strong>' + b + '</strong>'), 'bold ' + b);
-    assert.ok((h.match(/<br>/g) || []).length >= 4, 'one idea per line');
+    assert.ok((h.match(/<br>/g) || []).length >= 3, 'one idea per line');
     assert.ok(!/\*\*/.test(h), 'no raw markdown stars');
   })();
 });
 
+
+test('wizard-ux#3167: the tips question is asked alone; the invite to ask anything follows its answer, never with it', () => {
+  const O = win.WosChatOnboarding;
+  const atFinish = () => {
+    let st = reduce(reduce(fresh(), { type: 'show' }, T).state, { tap: ['welcome', 'start'] }, T + 1).state;
+    for (const k of ['importer', 'phone', 'messenger']) st = reduce(st, { tap: [k, 'later'] }, T + 2).state;
+    assert.equal(st.at, 'finish'); assert.equal(prompt(st), 'finish', 'the tips buttons are live');
+    return st;
+  };
+  let st = atFinish();
+  assert.ok(!keys(st).includes('bot:ask'), 'no invite before the tips answer');
+  // No thanks: the invite still comes, as its own line
+  let r = reduce(st, { tap: ['finish', 'notips'] }, T + 3);
+  assert.equal(r.tips, ''); assert.equal(r.state.tips, 'no');
+  assert.deepEqual(keys(r.state).slice(-3), ['bot:finish', 'me:finish.notips', 'bot:ask']);
+  assert.equal(prompt(r.state), '', 'the invite has no buttons');
+  // typed "yes": tips start, then the confirmation, then the invite
+  r = reduce(st, O.typedAction(st, 'yes'), T + 3);
+  assert.equal(r.tips, 'start'); assert.deepEqual(keys(r.state).slice(-4), ['bot:finish', 'me:finish.tips.t-yes', 'bot:tips-yes', 'bot:ask']);
+  // a real question typed at Finish goes to the AI and leaves the tips question (and its buttons) as it was
+  assert.equal(O.typedAction(st, 'what can you do'), null); assert.equal(prompt(st), 'finish');
+});

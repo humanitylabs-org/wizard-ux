@@ -210,6 +210,13 @@ async function runCase(browser, name) {
         await nap(400); await shot('11-phone-feedback-tip');
         assert.ok(!(await view()).frames.some(f => f.app === 'feedback'), 'the tip does not open Feedback');
       }
+      // One question per message (wizard-ux#3167), at every size: Finish asks only about tips (its own buttons); the
+      // invite to ask anything comes as its own line once the tips question is answered
+      assert.doesNotMatch(v.lastBot, /Ask me anything/); assert.match(v.lastBot, /Want one short tip a day for the next five days\?$/);
+      await page.locator('[data-cob]').filter({ hasText: 'No thanks' }).filter({ visible: true }).last().click();
+      const after = await until(v => v.state?.at === 'done' && v.rows.slice(-2).join() === 'finish.notips,ask', 'No thanks: the invite as its own line');
+      assert.match(after.lastBot, /^Now ask me anything, or try \u201cRemind me tomorrow at 9 to call Mom\.\u201d$/); assert.deepEqual(after.buttons, []);
+      await nap(600); await shot('12-after-tips-invite');
       return entry;
     }
 
@@ -304,7 +311,8 @@ async function runCase(browser, name) {
       assert.deepEqual(v.buttons, ['Send me tips', 'No thanks']);
       assert.deepEqual(v.check, ['importer:later', 'phone:todo', 'messenger:later'], 'done/next never tick a step; Do this later marks it Later');
       await tap('No thanks');
-      v = await until(v => v.state?.at === 'done', 'done');
+      v = await until(v => v.state?.at === 'done' && v.rows.at(-1) === 'ask', 'done, then the invite as its own line (#3167)');
+      assert.match(v.lastBot, /^Now ask me anything/);
       assert.ok(v.state.nudgeAt, 'steps left for later: one nudge the next day');
       assert.equal(box.runs.length, 0, 'nothing went to the AI');
       await shot('6-done');
@@ -395,6 +403,16 @@ async function runCase(browser, name) {
       assert.ok(fin.br + fin.ps >= 6 && !/\*\*/.test(fin.text), 'one idea per line, no raw stars: ' + JSON.stringify(fin));
       assert.match(fin.text, /Want one short tip a day for the next five days\?/);
       await nap(600); await shot('22-finish-skimmable');
+      // One question per message (wizard-ux#3167): Finish asks only about tips; the invite comes after the answer
+      assert.doesNotMatch(fin.text, /Ask me anything/, 'the invite is not in the Finish message');
+      assert.deepEqual((await view()).buttons, ['Send me tips', 'No thanks'], 'the tips question has its own buttons');
+      await tap('Send me tips');
+      v = await until(v => v.state?.at === 'done' && v.rows.slice(-3).join() === 'finish.tips,tips-yes,ask', 'Send me tips: the confirmation, then the invite');
+      assert.match(v.lastBot, /^Now ask me anything, or try \u201cRemind me tomorrow at 9 to call Mom\.\u201d$/);
+      assert.deepEqual(v.buttons, [], 'no buttons left');
+      const asks = await page.evaluate(() => [...document.querySelectorAll('.cob-bot .bub')].filter(n => n.getClientRects().length).map(b => { const t = b.innerText; return { row: b.parentNode.dataset.cobRow, n: (t.match(/\?/g) || []).length + (/ask me anything/i.test(t) ? 1 : 0) }; }));
+      assert.ok(asks.length >= 6 && asks.every(a => a.n <= 1), 'no scripted message asks more than one thing: ' + JSON.stringify(asks));
+      await nap(600); await shot('23-after-tips-invite');
       assert.equal(box.runs.length, 0, 'nothing went to the AI');
     } else if (name === 'rows-phone') {
       // phone size: Just chat for now, then a tap on step 2 (Space on the focused row): the phone steps full screen

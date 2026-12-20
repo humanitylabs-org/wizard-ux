@@ -76,12 +76,15 @@
       // the daily tips question.
       // One idea per line, the key words bold (Miguel, 17 Dec 2026: the one dense paragraph was hard to skim); drawn as
       // markdown (rowHtml, MD_LINES).
-      case 'finish': return 'You\u2019re all set. Three things to know:\n**Tap the mic** to talk to me.\nThe apps we just set up are **pinned on the left**.\nChats I\u2019m still working on wait in **Sent**.\n\nIf you hit a bug or want a feature, **just tell me here**. Your feedback makes WizardOS better.\n\nAsk me anything, or try \u201cRemind me tomorrow at 9 to call Mom.\u201d\nWant one short tip a day for the next five days?';
+      // One question per message (wizard-ux#3167): Finish asks only the tips question; the invite to ask anything is its
+      // own line ('ask'), said once the tips question is answered.
+      case 'finish': return 'You\u2019re all set. Three things to know:\n**Tap the mic** to talk to me.\nThe apps we just set up are **pinned on the left**.\nChats I\u2019m still working on wait in **Sent**.\n\nIf you hit a bug or want a feature, **just tell me here**. Your feedback makes WizardOS better.\n\nWant one short tip a day for the next five days?';
       case 'later': return 'No problem. Tap Continue setup or say \u201cfinish setup\u201d anytime and I\u2019ll pick up where we left off.';
       case 'later-importer': return 'Sure, the Importer stays pinned on the left for later.';
       case 'later-phone': return 'Sure, you can put me on your phone later.';
       case 'later-messenger': return 'Sure, Messages stays pinned on the left for later.';
       case 'tips-yes': return 'Great. Your first tip comes soon, then one a day for five days.';
+      case 'ask': return 'Now ask me anything, or try \u201cRemind me tomorrow at 9 to call Mom.\u201d';
       case 'nudge': return `One gentle nudge: ${listOf(v.open)} ${v.open.length > 1 ? 'are' : 'is'} still waiting from yesterday. Want to finish setup now? It only takes a few minutes.`;
       default: return '';
     }
@@ -195,6 +198,7 @@
         st.tips = key === 'tips' ? 'yes' : 'no'; tips = key === 'tips' ? 'start' : '';
         st.at = 'done'; st.paused = false; st.doneAt = new Date(now).toISOString();
         if (key === 'tips') st.log.push(entry('bot', 'tips-yes', now));
+        st.log.push(entry('bot', 'ask', now));   // the invite, only once the tips question is answered (wizard-ux#3167)
         if (!st.nudged && openSteps(st).length) st.nudgeAt = new Date(now + DAY_MS).toISOString(); else delete st.nudgeAt;
       } else if (key === 'later') {
         // Do this later on a step: it stays open for later, and the flow moves straight on (the last step to Finish)
