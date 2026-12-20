@@ -261,8 +261,9 @@
       const words = label(step, key, typed); if (!words) return '';
       return `<div class="msg u cob-me" data-cob-row="${esc(e.key)}" data-morph-key="cob-${e.at}-${esc(e.key)}"><div class="bub"><p>${esc(words)}</p></div></div>`;
     }
-    // past: a step's line once the flow has moved on from it (a later scripted line, or the step is no longer current)
-    const past = e !== lastBot || st.at !== e.key;
+    // past: a step's line once the flow has moved on from it (a later scripted line, or the step is no longer current);
+    // the phone line also while its QR is not on screen beside the chat (closed, narrow, phone shell: wizard-ux#3166)
+    const past = e !== lastBot || st.at !== e.key || (e.key === 'phone' && !phoneShown);
     const text = lineText(e.key, past ? { ...v, past: true } : v); if (!text) return '';
     const live = e === lastBot && ask === e.key;
     // The Importer's walk ended (its done screen): Done, next step glows until tapped, to bring the eyes back here
@@ -291,7 +292,43 @@
   let state = null, loaded = false, H = null, writing = Promise.resolve();
   const log = s => { window.__chatOnboardingLog = (window.__chatOnboardingLog || []).concat(s).slice(-60); };
   const tsig = ms => (typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined);
-  const repaint = () => { try { window.WizPhoneBanner?.refresh?.(); dispatchEvent(new Event('wizreachchange')); dispatchEvent(new Event('wos:chat-onboarding')); } catch (e) {} };
+  const paint = () => { try { window.WizPhoneBanner?.refresh?.(); dispatchEvent(new Event('wizreachchange')); dispatchEvent(new Event('wos:chat-onboarding')); } catch (e) {} };
+  const repaint = () => { paint(); checkPhone(); };
+  // "Scan the code on the right" only while a drawn QR is on screen to the right of the phone line (wizard-ux#3166:
+  // the line pointed at a pane that was closed, full screen over the chat in a narrow window, or not drawn yet).
+  // While the phone step is current this is looked at again as the pane opens, closes or the window changes, and the
+  // line is redrawn when the answer changes; any doubt says "in the phone steps", next to Show the phone steps.
+  const QR_DRAWN = '[data-qr][data-drawn] canvas';
+  const boxOn = (n, w = innerWidth, h = innerHeight) => {
+    if (!n || !n.getClientRects().length) return null;
+    // (a hidden split side keeps its box: visibility hidden, wizard-ux#3166)
+    if (n.checkVisibility ? !n.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) : getComputedStyle(n).visibility !== 'visible') return null;
+    const b = n.getBoundingClientRect();
+    return b.width > 40 && b.height > 40 && b.right > 0 && b.bottom > 0 && b.left < w && b.top < h ? b : null;
+  };
+  function phoneQrShown() {
+    const line = [...document.querySelectorAll('.cob-bot[data-cob-row="phone"]')].filter(n => n.getClientRects().length).at(-1);
+    const lb = line?.getBoundingClientRect();
+    if (!lb || lb.width < 40 || lb.right <= 0 || lb.left >= innerWidth) return false;
+    if (dock) return !dock.classList.contains('full') && !!boxOn(dock.querySelector(QR_DRAWN));
+    for (const f of document.querySelectorAll(`iframe[data-own-app="${PHONE_PANE}"]`)) {
+      const b = boxOn(f); if (!b || b.left < lb.right - 4) continue;
+      let doc = null; try { doc = f.contentDocument; } catch (e) {}
+      if (!doc) return true;   // (a page this shell can't read into: the pane itself is on screen beside the chat)
+      if (boxOn(doc.querySelector(QR_DRAWN), b.width, b.height)) return true;
+    }
+    return false;
+  }
+  let phoneShown = false, phoneTimer = 0;
+  function checkPhone() {
+    const live = !!state && state.at === 'phone' && !state.paused && typeof innerWidth === 'number';
+    let now = false; try { now = live && phoneQrShown(); } catch (e) {}
+    if (live && !phoneTimer) phoneTimer = setInterval(checkPhone, 500);
+    else if (!live && phoneTimer) { clearInterval(phoneTimer); phoneTimer = 0; }
+    if (now !== phoneShown) { phoneShown = now; paint(); }
+  }
+  // a tap, a key (Esc hides a pane) or a resize can move the pane: look again right after it settles
+  const checkSoon = () => { if (phoneTimer) { setTimeout(checkPhone, 60); setTimeout(checkPhone, 320); } };
   const valid = v => !!v && typeof v === 'object' && typeof v.chat === 'string' && !!v.chat && FLOW.includes(v.at || 'welcome');
   async function read() {
     try {
@@ -500,6 +537,7 @@
     if (d.event === 'walk-done') act({ type: 'walked' });
     else if (d.event === 'continue' && live) act({ tap: ['importer', 'next'] });
   });
+  for (const t of ['click', 'keyup', 'resize', 'transitionend']) addEventListener(t, checkSoon, true);
   addEventListener('wos:phone-paired', () => { if (state && state.steps?.phone !== 'done') act({ type: 'facts', facts: { phone: true } }); });
   addEventListener('focus', () => { if (loaded) read(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && loaded) read(); });
