@@ -32,11 +32,9 @@ public class SelectionWebView extends WebView {
     private final LongPressSteer steer;
     /** Scrolls the thread at its edge during a selection drag (wizard-ux issue 3178); off only for the before/after test. */
     static volatile boolean edgeScroll = true;
-    /** The band of this touch's selection drag (null until the page answered), and whether the touch is one. */
+    /** The band of this touch's long-press drag (null until the page answered), and whether the touch is one. */
     private EdgeDrag edge;
-    private boolean edgeChecking, edgeOn, edgeTicking, edgeUp;
-    /** The band as it was at the press (its selection signature and scroll position), for the handle-drag check. */
-    private EdgeDrag edgeAt;
+    private boolean edgeOn, edgeTicking, edgeUp;
     /** What the last touch's edge handling saw (for the emulator test's log). */
     static volatile String lastEdge = "";
     private float edgeX, edgeY;
@@ -146,18 +144,18 @@ public class SelectionWebView extends WebView {
     }
 
     /**
-     * Selecting past the edge (wizard-ux issue 3178). A long-press drag, or a drag that starts on a selection handle,
-     * is a selection drag: the page is asked for the band of the thread it sees (WosSelMenu.band()); the finger Chrome
-     * is shown stays inside it, and while the finger is at the band's top or bottom the thread scrolls a step each
-     * frame and Chrome is shown the finger again, so the selection keeps growing. Other touches pass untouched.
+     * Selecting past the edge (wizard-ux issue 3178). Chrome's own long-press drag has no edge scroll, and past the
+     * thread's edge the finger is over the pinned header or composer, where Chrome put the selection's end. Once a
+     * long-press has selected, the page is asked for the band of the thread it sees (WosSelMenu.band()); the finger
+     * Chrome is shown stays inside it, and while the finger is at the band's top or bottom the thread scrolls a step
+     * each frame and Chrome is shown the finger again, so the selection keeps growing. Chrome's selection handles are
+     * drawn in their own window, so their drags never come here: the page follows those (sel-menu.js hwWatch).
      */
     private void edgeTouch(MotionEvent e, boolean selected) {
         int a = e.getActionMasked();
         if (a == MotionEvent.ACTION_DOWN) {
-            edge = null; edgeAt = null; edgeChecking = false; edgeOn = false; edgeUp = false; edgeDown = e.getDownTime();
-            edgeX = e.getX(); edgeY = e.getY();
-            lastEdge = "down ours=" + selOurs;
-            if (edgeScroll) askEdge(0); // null at once when nothing is selected
+            edge = null; edgeOn = false; edgeUp = false; edgeDown = e.getDownTime();
+            lastEdge = "down";
             return;
         }
         if (e.getDownTime() != edgeDown) return;
@@ -165,33 +163,19 @@ public class SelectionWebView extends WebView {
         if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) { edgeUp = true; return; } // the lift is still held inside the band
         if (a != MotionEvent.ACTION_MOVE || !edgeScroll || downEditable) return;
         edgeX = e.getX(); edgeY = e.getY();
-        if (selected && !edgeOn) { edgeOn = true; lastEdge += " long-press"; if (edge == null) askEdge(1); }
-        // A drag that started on a selection: once it reaches an edge, it is a handle drag if the selection moved and
-        // the thread did not scroll (a scroll moves the thread, never the selection).
-        if (!edgeOn && edgeAt != null && !edgeChecking && edgeAt.speed(edgeY) != 0) askEdge(2);
+        if (selected && !edgeOn) { edgeOn = true; lastEdge += " long-press"; askEdge(); }
         if (edgeOn && edge != null && !edgeTicking && !edgeUp && edge.speed(edgeY) != 0) { edgeTicking = true; postOnAnimation(this::edgeTick); }
     }
 
-    /** The page's band: 0 at the press (also: is it on a handle?), 1 for a long-press drag, 2 to check for a handle drag. */
-    private void askEdge(int why) {
-        if (why == 2) edgeChecking = true;
+    /** The page's band for this long-press drag. */
+    private void askEdge() {
         final long down = edgeDown;
-        final float x = edgeX, y = edgeY, dp = getResources().getDisplayMetrics().density;
         evaluateJavascript("(window.WosSelMenu&&WosSelMenu.band&&WosSelMenu.band())||null", v -> {
             if (down != edgeDown) return;
             EdgeDrag b = EdgeDrag.parse(v);
-            if (why == 2) edgeChecking = false;
             if (b == null) return;
-            if (why == 0) {
-                edgeAt = b; edge = b;
-                if (EdgeDrag.onHandle(x, y, EdgeDrag.ends(v), dp)) { edgeOn = true; lastEdge += " on-handle"; }
-                lastEdge += " band";
-            } else if (why == 2) {
-                if (!edgeAt.handleDragSince(b)) return;
-                edgeOn = true; lastEdge += " handle-drag";
-            }
-            edge = b;
-            if (edgeOn && !edgeTicking && !edgeUp && b.speed(edgeY) != 0) { edgeTicking = true; postOnAnimation(this::edgeTick); }
+            edge = b; lastEdge += " band";
+            if (!edgeTicking && !edgeUp && b.speed(edgeY) != 0) { edgeTicking = true; postOnAnimation(this::edgeTick); }
         });
     }
 

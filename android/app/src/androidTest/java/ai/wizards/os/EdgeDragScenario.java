@@ -29,8 +29,10 @@ import static org.junit.Assert.*;
  * stopping at the screen or jumping onto the header or composer. Real Android WebView (the app's SelectionWebView in
  * the main window) with the shell's own web/core/sel-menu.js; a page shaped like the phone app's thread (the document
  * scrolls under a pinned header and a pinned composer). Gestures: a long-press then a drag onto the composer, held; the
- * same upward onto the header; and the end handle of a selection dragged onto the composer, held. Each runs once with
- * the edge scroll off (SelectionWebView.edgeScroll, Chrome's own behaviour, logged) and once on (asserted). Tag EdgeDrag.
+ * same upward onto the header; and the end handle of a selection dragged onto the composer, held. The first two run once
+ * with the app's edge scroll off (SelectionWebView.edgeScroll, Chrome's own behaviour, logged) and once on (asserted);
+ * Chrome's handles live in their own window, so the handle drag is followed by the page (sel-menu.js) and asserted both
+ * times. Tag EdgeDrag.
  */
 final class EdgeDragScenario {
     private EdgeDragScenario() { }
@@ -72,7 +74,7 @@ final class EdgeDragScenario {
                             + " (" + text.length() + " chars" + (chrome ? ", ON THE HEADER/COMPOSER" : "") + ")" + (ok ? "" : "  <- stopped at the edge or lost");
                     Log.i(TAG, line + "  edge: " + SelectionWebView.lastEdge + "  log: " + r.optString("log"));
                     report.add(line);
-                    if (on && !ok) failed.add(line + "\n    edge: " + SelectionWebView.lastEdge + "\n    " + r.optString("log"));
+                    if ((on || how.equals("handle")) && !ok) failed.add(line + "\n    edge: " + SelectionWebView.lastEdge + "\n    " + r.optString("log"));
                 }
             }
         } finally {
