@@ -149,7 +149,7 @@ public class SelectionWebView extends WebView {
      * long-press has selected, the page is asked for the band of the thread it sees (WosSelMenu.band()); the finger
      * Chrome is shown stays inside it, and while the finger is at the band's top or bottom the thread scrolls a step
      * each frame and Chrome is shown the finger again, so the selection keeps growing. Chrome's selection handles are
-     * drawn in their own window, so their drags never come here: the page follows those (sel-menu.js hwWatch).
+     * drawn in their own window, so their drags never come here (nor to the page).
      */
     private void edgeTouch(MotionEvent e, boolean selected) {
         int a = e.getActionMasked();
