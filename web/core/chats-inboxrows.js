@@ -269,7 +269,10 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
     return { pin: s => s && tops.has(s.id) ? tops.get(s.id) : base(s), top: s => !!s && tops.has(s.id), base };
   }
   function ibPins() { return ibPinFacts().pin; }
-  const ibFacts = () => ({ quiet: ibQuiet, ...ibPinFacts() });
+  // The onboarding Meet chat holds the Wizard's scripted lines but no Hermes message until the owner types to it, so its
+  // row looks unanswered: once setup is done it still waits in Inbox like any answered chat (wizard-ux#3165).
+  const ibReplied = s => { try { return !!window.WosChatOnboarding?.spokeIn?.(s?.id); } catch (_) { return false; } };
+  const ibFacts = () => ({ quiet: ibQuiet, replied: ibReplied, ...ibPinFacts() });
   /* A waiting record's own thread (wizard-ux issue 1928). A background task's worker thread is hidden, so the list never
    * carries it: the shell's row once it was opened here (LIVE.session, archived on the tap frame), else the thread read
    * by id (LIVE.peekSession), again at most once a minute so an archive on another device or by the agent shows up.

@@ -51,7 +51,7 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Action/attach menu | `WosContextMenu` (`context-menu.js`; open/attach) |
 | App setup | `WosAppSetup` (`app-setup.js`) |
 | Chats | `WizCore`(`chats.js`); desktop `keepThreadOpen`; Archive/Snooze→`archiveOrder`/`listBeside`→`leaveFinishedThread`; `WizLive.messages`/`keepChats`/`firstMessages`/`readyRank`; `setFocus`/`migrateChatsFocus`; Esc→`CHATS.clearFilter(id::list)`; `inboxIds`/`attentionTriage`; Stop `chats-threadacts`; Tags hide/added;alerts 1-row;`tagIcons`.cool (on for all) |
-| Chats list model | `WizChatsListModel` (`chats-list-model.js`): `executionStatus`/`isListWorking`; `workingSort`; `background`, failed helper,`followUpWorking`: Working; `WizLive.workingOrder`; `activityList`,`placeOf`/`learnedPlace`/`wantedResult`; Ready's `orderBar`; `sentThreads` (`live`) |
+| Chats list model | `WizChatsListModel` (`chats-list-model.js`): `executionStatus`/`isListWorking`; `workingSort`; `background`, failed helper,`followUpWorking`: Working; `WizLive.workingOrder`; `activityList`,`inboxWants`,`placeOf`/`learnedPlace`/`wantedResult`; Ready's `orderBar`; `sentThreads` (`live`) |
 | Pane placement | `WizCore.panes` (`pane-layout.js`): Classic split/cols; tiled/centre/pair/full geometry/focus/ratios/dock (<1100px bar); AI keys/Back |
 | Phone bar | `WizCore.phoneBar` (`phone-bar.js`): `doubleTap`/triple/`tapWait`,`point`,`thumb`(phone),`slotApp`,labels,bubbles/robot; orb `orbIcon`/`orbOf` |
 | Desktop lifecycle | `WizDesktop.host` (`core/desktop-host.js`): snapshots, retained frames/readiness/tools, open/focus/close, onChange, panes; chats(id), settings, placements() |
@@ -118,7 +118,7 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Motion | `WizardMotion` (`web/motion/wizard-motion.js`) |
 | Tour/help, responsive Done, skip/exit; desktop `WosTour.desk` | `WosTour` (`tour.js`) |
 | Install prompt; `hold(on, owner?)` during tours/overlays | `WizardPwaInstall` (`web/pwa-install.js`) |
-| First run (Welcome,Setup) | `WosWelcome` (`welcome.js`); `WosSetupLaunch`;`setup/setup.js`; phone: `WizPhoneConnect` (`phone-connect.js`+boxApi), `WizPhoneBanner` (`phone-banner.js`); `WosChatOnboarding` ([details](component-contract-details.md)); `WosFirstRun` (`first-run-touches.js`)|
+| First run (Welcome,Setup) | `WosWelcome` (`welcome.js`); `WosSetupLaunch`;`setup/setup.js`; phone: `WizPhoneConnect` (`phone-connect.js`+boxApi), `WizPhoneBanner` (`phone-banner.js`); `WosChatOnboarding` (`spokeIn`; [details](component-contract-details.md)); `WosFirstRun` (`first-run-touches.js`)|
 
 ## App voice/audio
 

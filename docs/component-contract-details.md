@@ -171,4 +171,4 @@ Home screen policy (moved from COMPONENTS.md): `WizHomeScreenPolicy` and `WizPin
 
 Bound view peek (moved from COMPONENTS.md): `WosBoundView` also draws the peek (#2946).
 
-Chat onboarding (moved from COMPONENTS.md): `WosChatOnboarding` (`chat-onboarding.js`,`phone/`,`openPhonePane`,goto; Importer `walk-done`/`continue` messages → `walked`, `.cob-glow`).
+Chat onboarding (moved from COMPONENTS.md): `WosChatOnboarding` (`chat-onboarding.js`,`phone/`,`openPhonePane`,goto; Importer `walk-done`/`continue` messages → `walked`, `.cob-glow`; `listsChat` pins the Meet chat in Inbox while unfinished, `spokeIn` keeps it there after as an answered chat: `inboxWants` `replied`, wizard-ux#3165).
