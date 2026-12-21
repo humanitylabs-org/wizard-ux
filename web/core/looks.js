@@ -722,7 +722,9 @@
     const fits = state.looks.filter(l => l.shells.includes(shellType()));
     // A gallery Look (index.json `gallery`) joins the grid once the owner wears it; until then it waits under More Looks.
     const more = fits.filter(l => state.gallery.has(l.id) && l.id !== chosen);
-    const cards = [card(CLASSIC, 'Classic', '', new URL('looks/classic-preview.png', document.baseURI).href, chosen === CLASSIC || !look),
+    // Classic's colours ride on its card as dots (wizard-ux issue 3192): one Look page, no Classic sub-page.
+    const dots = window.WosSettings?.classicColoursHtml?.() || '', classic = card(CLASSIC, 'Classic', '', new URL('looks/classic-preview.png', document.baseURI).href, chosen === CLASSIC || !look);
+    const cards = [dots ? `<div class="lk-classic-cell">${classic}${dots}</div>` : classic,
       ...fits.filter(l => !more.includes(l)).map(l => card(l.id, l.name, l.author, l.preview, l.id === chosen))].join('');
     const moreHtml = more.length ? `<div class="lk-more"><h4>More Looks</h4><p class="st-note">Not installed. Tap one to wear it.</p><div class="skp lk-grid" role="group" aria-label="More Looks">${more.map(l => card(l.id, l.name, l.author, l.preview, false)).join('')}</div></div>` : '';
     let below = '';
@@ -761,6 +763,9 @@
       enter() { void list(true).then(emit); },
       act(ctx, el) {
         // Picking a Look closes Settings and shows the Look (wizard-ux issue 3095); Classic keeps Settings where it is.
+        // A colour dot on Classic's card wears that colour, and Classic with it; Settings stays on Look.
+        const dot = el.closest('[data-classic-colour], [data-classic-ownskin]');
+        if (dot) { if (state.chosen.id !== CLASSIC) choose(CLASSIC); if (dot.dataset.classicOwnskin) window.WosSettings.wearOwnSkin(dot.dataset.classicOwnskin, ctx); else window.WosSettings.wearColour(dot.dataset.classicColour, ctx); return true; }
         const pick = el.closest('[data-look-pick]'); if (pick) { const id = pick.dataset.lookPick; choose(id); if (id !== CLASSIC) closeSettingsFor(id); return true; }
         const go = el.closest('[data-look-consent-go]'); if (go) { consent(state.looks?.find(l => l.id === go.dataset.lookConsentGo)); return true; }
         const t = el.closest('[data-look-toggle]'); if (t) { setOption(t.dataset.lookToggle, t.getAttribute('aria-checked') !== 'true'); return true; }

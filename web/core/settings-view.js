@@ -15,7 +15,6 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
   const svg = p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
   const ICONS = {
     appearance: '<circle cx="12" cy="12" r="8.5"/><circle cx="8.5" cy="10.5" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="15.5" cy="10.5" r="1"/><path d="M12 20.5c-1.5 0-2-1-2-2s1-2 2-2"/>',
-    display: '<rect x="3.5" y="4.5" width="17" height="11.5" rx="2"/><path d="M8.5 20h7M12 16v4"/>',
     chats: '<path d="M4.5 5.5h15v10.5H10l-5.5 4z"/>',
     notifications: '<path d="M6.5 16v-5a5.5 5.5 0 0 1 11 0v5l1.5 1.5h-14z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
     voice: '<rect x="9" y="3.5" width="6" height="10.5" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
@@ -33,7 +32,7 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
     recovery: '<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6L3.5 8.5"/><path d="M3.5 3.5v5h5M12 7.5V12l3 2"/>',
     about: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.5h.01"/>',
   };
-  const GROUPS = [['Preferences', ['appearance', 'display', 'chats', 'notifications', 'voice', 'phone']], ['System', ['overview', 'ai', 'network', 'storage', 'phones', 'connections', 'privacy']]];
+  const GROUPS = [['Preferences', ['appearance', 'chats', 'notifications', 'voice', 'phone']], ['System', ['overview', 'ai', 'network', 'storage', 'phones', 'connections', 'privacy']]];
   const groupOf = id => GROUPS.find(([, ids]) => ids.includes(id))?.[0] || 'Other';
   const ORDER = ['Preferences', 'System', 'Other'];
   // The category list, compact: rows keep data-st-page, aria-current and the quiet value, so keys, search and deep links act as before.
@@ -235,7 +234,7 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
       try { for (const f of fs) { try { html += ' ' + f.html(ctx); } catch (_) {} } } finally { ctx.lookTabbed = tabbed; }
       const t = document.createElement('template'); t.innerHTML = html;
       t.content.querySelectorAll('script, style, template').forEach(n => n.remove());
-      return `${p.title} ${subtitle(p.id, ctx)} ${t.content.textContent}`;
+      return `${p.title} ${p.words?.() || ''} ${subtitle(p.id, ctx)} ${t.content.textContent}`;
     }
     function searchHits(pages, q) {
       // Pages not read yet are read here for at most READ_BUDGET ms; the rest follow from readAhead and repaint as they

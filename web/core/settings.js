@@ -23,10 +23,10 @@
     { id: 'ai', title: 'AI', group: 'System', available: filled('ai') },
     { id: 'network', title: 'Network & security', group: 'System', available: filled('network') },
     { id: 'storage', title: 'Storage & backups', group: 'System', available: filled('storage') },
-    // With Looks on (switch wizard/looks, wizard-ux issue 3095) this page is Look: only the Looks gallery (Classic first);
-    // the rest of Appearance (Classic's skin and colours, text size, the desktop's layout switches) moves to Display.
-    { id: 'appearance', get title() { return looksOn() ? 'Look' : 'Appearance'; }, group: 'Preferences' },
-    { id: 'display', title: 'Display', group: 'Preferences', available: () => looksOn() && [...features.values()].some(f => pageOf(f) === 'display' && (!f.available || f.available())) },
+    // With Looks on (switch wizard/looks, wizard-ux issues 3095 and 3192) this page is Look, the only look page: the Looks
+    // gallery (Classic first, its colours as dots on its card), then Text size. No Display page.
+    // Search still finds Look by the old names (Appearance, Display, the skins) while Looks is on.
+    { id: 'appearance', get title() { return looksOn() ? 'Look' : 'Appearance'; }, words: () => looksOn() ? 'Appearance Display Skins Colors Background Mode' : '', group: 'Preferences' },
     // Skins are look only (wizard-ux issue 1190): feature switches have their own page; Appearance is looks only.
     { id: 'try-features', title: 'Try new features', available: () => !!tweakRows(window.WosSkin, 'try') },
     { id: 'chats', title: 'Chats & app screens' },
@@ -51,11 +51,13 @@
     { id: 'schedules', title: 'Schedules', available: () => !!window.WosSchedules?.available },
     { id: 'about', title: 'About & updates' },
   ];
-  const featurePages = { look: 'appearance', 'window-glass': 'appearance', 'skin-frame': 'appearance', 'chats-default': 'chats', 'own-views': 'chats', voice: 'voice', microphone: 'voice', selection: 'voice', assistant: 'phone', unsent: 'recovery', cancelled: 'recovery', usage: 'usage' };
+  const featurePages = { display: 'appearance', look: 'appearance', 'window-glass': 'appearance', 'skin-frame': 'appearance', 'chats-default': 'chats', 'own-views': 'chats', voice: 'voice', microphone: 'voice', selection: 'voice', assistant: 'phone', unsent: 'recovery', cancelled: 'recovery', usage: 'usage' };
   const basePage = f => f?.page != null ? PAGES.some(p => p.id === f.page) ? f.page : 'about' : featurePages[f?.id] || 'about';
-  // Looks on: Look holds the Looks gallery alone; everything else that was on Appearance (Classic's skin and colours,
-  // window glass, skin frame and import, text size, the desktop's layout switches) moves to Display, never hidden.
-  const pageOf = f => { const p = basePage(f); return p === 'appearance' && f?.id !== 'looks' && looksOn() ? 'display' : p; };
+  // Looks on (wizard-ux issue 3192): Look is one page. The desktop's layout switches move to Chats & app screens; Classic's
+  // skins section, window opacity and Import skin JSON are retired there (retiredByLooks; values kept, so Looks off restores
+  // Appearance exactly), and links to them or to the old Display page open Look.
+  const pageOf = f => looksOn() && f?.id === 'owner-settings-appearance' ? 'chats' : basePage(f);
+  const retiredByLooks = () => looksOn();
   /* Connections is served by the App Manager behind its owner channel, on this origin; the page hosts it as is, so
    * its owner-only actions (Disconnect, Reconnect, agent access, Restore defaults) stay the App Manager's own. The tab
    * shows only once that listener answers this device (a non-owner, or a box without it, never sees an empty tab). */
@@ -801,7 +803,7 @@
     if (target && target !== cur) pick(target); else { ctx.render(); ctx.haptic?.(8); }
     return true;
   }
-  register({ id: 'look', aliases: ['skin'], html(ctx) {
+  register({ id: 'look', aliases: ['skin'], available: () => !retiredByLooks(), html(ctx) {
     const S = window.WosSkin; if (!S) return '';
     return lookHtml(S, ctx);
   }, deferRefresh: ctx => !!(ctx.skinDraft || ctx.skinRemove || ctx.skinEdit || ctx.skinMenu) || [...tweakOpts.values()].some(n => n.contains?.(document.activeElement) && document.activeElement?.matches?.('input, textarea')),
@@ -888,15 +890,34 @@
     const my = el.closest('[data-myskin]');
     if (my) { mySkinAction(ctx, my.dataset.myskin); return true; }
     const b = el.closest('[data-skinpick]'); if (!b) return false;
-    // A colour is a look of its own, so it takes off a worn own skin first and is worn after that
-    // (wizard-ux issue 1816: leaving on the colour change raced the box, whose answer put the skin's colour back).
-    const shed = !!M?.active;
-    skinAction(() => shed ? M.leave() : S.set(b.dataset.skinpick), () => {
-      if (shed && S.current !== b.dataset.skinpick) S.set(b.dataset.skinpick);
+    wearColour(b.dataset.skinpick, ctx); return true;
+  } });
+  // A colour is a look of its own, so it takes off a worn own skin first and is worn after that
+  // (wizard-ux issue 1816: leaving on the colour change raced the box, whose answer put the skin's colour back).
+  function wearColour(id, ctx = {}) {
+    const M = window.WosMySkin, S = window.WosSkin, shed = !!M?.active;
+    skinAction(() => shed ? M.leave() : S.set(id), () => {
+      if (shed && S.current !== id) S.set(id);
       void window.WosExperience?.chooseSkin?.();
       for (const m of mounts) m.render(); ctx.haptic?.(8);
-    }, e => ctx.toast?.('!', e.message, 3000)); return true;
-  } });
+    }, e => ctx.toast?.('!', e.message, 3000));
+  }
+  /* Looks on (wizard-ux issue 3192): Classic's colours are one row of dots on Classic's card in Settings › Look, every
+   * built-in colour in list order (Dark and Light are the mode, Landscapes the photo backgrounds), one tap each. */
+  function classicColoursHtml() {
+    const S = window.WosSkin; if (!S?.list) return '';
+    const ids = [...new Set((S.families || [{ palettes: S.list.map(k => k.id) }]).flatMap(f => f.palettes || []))];
+    const M = window.WosMySkin, worn = M?.active ? '' : S.current;
+    const dot = (attr, id, name, k, on) => `<button type="button" class="lk-dot" ${attr}="${esc(id)}" aria-pressed="${on}" title="${esc(name)}" style="${k ? pvars(k) : ''}"><span class="wx-sr">${esc(name)}</span></button>`;
+    // The owner's own skins follow (wizard-ux issue 3183's My skins), each in its base colour; a tap wears it.
+    const dots = ids.map(id => S.list.find(k => k.id === id)).filter(Boolean).map(k => dot('data-classic-colour', k.id, k.name, k, k.id === worn)).join('')
+      + (M?.recipes || []).map(r => dot('data-classic-ownskin', r.id, r.name, S.list.find(k => k.id === r.base), M.active?.id === r.id)).join('');
+    return dots ? `<div class="lk-dots" role="group" aria-label="Classic colors">${dots}</div>` : '';
+  }
+  function wearOwnSkin(id, ctx = {}) {
+    const M = window.WosMySkin; if (!M || M.active?.id === id) return;
+    skinAction(() => M.wear(id), () => { for (const m of mounts) m.render(); ctx.haptic?.(8); }, e => ctx.toast?.('!', e.message, 3000));
+  }
   // Try new features, its own page (wizard-ux issue 1190: skins are a look only, so no switch lives on Look).
   register({ id: 'try-features', page: 'try-features', aliases: ['try-new-features', 'feature-switches'],
     html: () => tweakRows(window.WosSkin, 'try'),
@@ -908,7 +929,7 @@
   // Window opacity: one slider for the glass behind every window (Chats and every app). Per device, like the skin.
   const glassPct = S => Math.round((S.glass ?? S.skinGlass) * 100);
   const glassNote = S => S.glass == null ? 'Skin default · every window and app' : 'Every window and app';
-  register({ id: 'window-glass', aliases: ['window-opacity', 'opacity'], available: () => typeof window.WosSkin?.setGlass === 'function', html() {
+  register({ id: 'window-glass', aliases: ['window-opacity', 'opacity'], available: () => !retiredByLooks() && typeof window.WosSkin?.setGlass === 'function', html() {
     const S = window.WosSkin, r = S.glassRange, pct = glassPct(S);
     return `<div class="st-group wg-section"><h4>Windows</h4><div class="st-row static wg-row"><span class="st-tx"><b id="wg-label">Window opacity</b><small data-wg-note>${glassNote(S)}</small></span><output data-wg-val for="wg-range">${pct}%</output></div><input id="wg-range" class="wg-range" type="range" min="${Math.round(r.min * 100)}" max="${Math.round(r.max * 100)}" step="1" value="${pct}" data-wg-range aria-labelledby="wg-label" aria-valuetext="${pct}%">${S.glass == null ? '' : '<button type="button" class="wg-reset" data-wg-reset>Use skin default</button>'}</div>`;
   }, input(ctx, el) {
@@ -954,7 +975,7 @@
     html: () => ownerGroups(page, heading).map(([h, rows]) => `<div class="st-group" data-owner-settings="${esc(page)}"><h4>${esc(h)}</h4>${rows.map(t => tweakSwitches([t], 'data-tweak-toggle', window.WosExperience.state.busy) + (t.on && tweakOpts.has(t.id) ? `<div class="tw-opts" data-tweak-opts="${esc(t.id)}"></div>` : '')).join('')}</div>`).join(''),
     painted: (ctx, section) => paintOpts(section),
     act: settingAct });
-  register({ id: 'skin-frame', available: () => !!window.WosSkin, html() {
+  register({ id: 'skin-frame', available: () => !retiredByLooks() && !!window.WosSkin, html() {
     return '<div class="st-group sf-section"><details class="st-advanced"><summary>Advanced</summary><button class="sf-import" data-skinimport>Import skin JSON</button><input type="file" data-skinfile accept="application/json,.json" hidden><p data-skinimport-status role="status"></p></details></div>';
   }, act(ctx, el) {
     if (!el.closest('[data-skinimport]')) return false;
@@ -1403,5 +1424,5 @@
   document.addEventListener?.('load', e => { if (e.target?.tagName === 'IFRAME') askHook(e.target); }, true);
   window.addEventListener?.('wos:experience', askArm);
   window.addEventListener?.('visibilitychange', () => { if (document.visibilityState !== 'hidden') askArm(); });
-  window.WosSettings = { refresh: () => { for (const m of mounts) m.render(); }, phonesOnline: () => { const v = PH.pc?.view; return v && Array.isArray(v.phones) ? { on: !!PH.pc.on, n: v.phones.length, online: v.phones.filter(p => p.online).length } : null; }, pageSubtitle: id => { try { return subtitle(id, {}); } catch (_) { return ''; } }, countsCollect, countsPrivacy, countsAsk: { get isOpen() { return !!ask.el; }, back: () => { void askDone(''); return 'feature-counts-ask'; }, open: askOpen, intercept: askIntercept }, register, mount, route, cancelWait, tweakCard, tweakCardTap, hasSystem: () => PAGES.some(p => p.group === 'System' && p.available()), systemPages: Object.freeze(PAGES.filter(p => p.group === 'System').map(p => p.id)), trap, pageOf, attention, moveDraft, unsentAll, unsentRow, unsentAction, retryAll, bulkRetryable, focusUnsent, tweakOptions, get features() { return [...features.values()].map(f => ({ id: f.id, aliases: f.aliases || [], page: pageOf(f) })); } };
+  window.WosSettings = { refresh: () => { for (const m of mounts) m.render(); }, phonesOnline: () => { const v = PH.pc?.view; return v && Array.isArray(v.phones) ? { on: !!PH.pc.on, n: v.phones.length, online: v.phones.filter(p => p.online).length } : null; }, pageSubtitle: id => { try { return subtitle(id, {}); } catch (_) { return ''; } }, countsCollect, countsPrivacy, countsAsk: { get isOpen() { return !!ask.el; }, back: () => { void askDone(''); return 'feature-counts-ask'; }, open: askOpen, intercept: askIntercept }, register, mount, route, cancelWait, wearColour, wearOwnSkin, classicColoursHtml, tweakCard, tweakCardTap, hasSystem: () => PAGES.some(p => p.group === 'System' && p.available()), systemPages: Object.freeze(PAGES.filter(p => p.group === 'System').map(p => p.id)), trap, pageOf, attention, moveDraft, unsentAll, unsentRow, unsentAction, retryAll, bulkRetryable, focusUnsent, tweakOptions, get features() { return [...features.values()].map(f => ({ id: f.id, aliases: f.aliases || [], page: pageOf(f) })); } };
 })();

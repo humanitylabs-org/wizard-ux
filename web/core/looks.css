@@ -55,4 +55,11 @@ html[data-look-grow] body { animation: wos-look-grow 300ms cubic-bezier(.2, .8, 
 .st-root .lk-mini img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .st-root .lk-classic { position: absolute; inset: 0; background: var(--bg); }
 .st-root .lk-by { display: block; margin-top: -6px; text-align: center; color: var(--ink-3); font-size: var(--wz-text-sm); overflow-wrap: anywhere; }
+.st-root .lk-classic-cell { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+/* Classic's colours as dots under its name (wizard-ux issue 3192): each dot paints its colour's background and accent. */
+.st-root .lk-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; margin-top: -4px; }
+.st-root[data-settings-root] .lk-dots button.lk-dot { width: 26px; height: 26px; min-width: 0; min-height: 0; padding: 4px; border: 0; border-radius: 50%; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.st-root .lk-dot::before { content: ""; display: block; width: 100%; height: 100%; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--line); background: linear-gradient(135deg, var(--p-bg, var(--bg)) 50%, var(--p-ac, var(--violet)) 50%); }
+.st-root .lk-dot[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--ink); }
+.st-root .lk-dot:focus-visible { outline: 2px solid var(--violet); outline-offset: 1px; }
 .st-root .lk-can { margin: 6px 0 10px; padding-left: 20px; color: var(--ink-2); }

@@ -103,7 +103,7 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Long screenshot, text selection | WebView document scroll, `SelectionWebView`, `ScrollCaptureCrashGuard` (`docs/android-document-scroll.md`). |
 
 | Owner Look sync | `WosLookSync` (`look-sync.js`): skin/tweaks/defaults/backdrop/views/look ([details](component-contract-details.md)) |
-| Looks (whole window) | `WosLooks` (`looks.js`): sandbox frame,API ops,cog+phone Home,aside,theme/wallpaper/windows,own lists,fallback,grid+gallery; `WosSkinHost.looksShell`,`closed` |
+| Looks (whole window) | `WosLooks` (`looks.js`): sandbox frame,API ops,cog+phone Home,aside,theme/wallpaper/windows,own lists,fallback,grid+gallery+Classic dots; `WosSkinHost.looksShell`,`closed` |
 
 ## Visual (drawn/animated: side-by-side screenshot under `Visual:`)
 
