@@ -1728,8 +1728,12 @@
   // A stored copy paints only when it matches what the live list says the thread holds. Painting an older copy
   // showed the previous reply for 1-2 s before the fresh read replaced it (James, 24 Oct 2026); a skeleton is
   // honest, an outdated reply is not.
+  // A routed thread's copy (issue 3185) is vouched for only by its own agent's list: read live since the page came to
+  // the front, without an error since, and that agent's own row (a main thread can share its id).
+  const scopedRow = id => { const a = L.agentOf(id); return a ? (L.agentSessions[a] || []).find(s => s.id === id) || null : L.session(id); };
+  const scopeTrusted = id => { const a = L.agentOf(id); if (!a) return L.listTrusted(); const st = L.agentStatus[a]; return L.listTrusted() && !!st?.ok && !st.error && (st.at || 0) >= shownAt; };
   L.cachedMessages = id => {
-    const c = keepable(id) && tcGet(id), s = L.session(id); if (!c || c.partial || !s || !L.listTrusted()) return null;
+    const c = keepable(id) && tcGet(id), s = scopedRow(id); if (!c || c.partial || !s || !scopeTrusted(id)) return null;
     return String(c.rev || '').split('|').slice(0, 3).join('|') === ckOf(s) ? c.rows : null;
   };
   // Right after the phone comes back to the front the list can't vouch yet, and its read waits on everything else the
@@ -1744,13 +1748,13 @@
       await tcReady;
       const c = tcGet(id); if (!c || c.partial || !Array.isArray(c.rows) || !c.rows.length) return null;
       const want = String(c.rev || '').split('|').slice(0, 3).join('|');
-      const raw = await (await req(`/wizard/hermes/api/sessions/${encodeURIComponent(id)}?view=detail`)).json();
+      const raw = await (await req(`/wizard/hermes/api/sessions/${encodeURIComponent(id)}?view=detail${aq(id, '&')}`)).json(); // the owning agent's own detail
       const s = normalize(raw?.session || raw);
       // An older service names no reply times on this read: it can't vouch, so nothing paints early.
       if (!s || s.id !== id || !Number.isSafeInteger(s.messageCount) || !(s.lastAssistantAt || s.lastUserAt)) return null;
       // A list read that landed meanwhile is newer than this answer's question: when it names other messages, it wins.
-      const now = L.session(id);
-      if (L.listTrusted() && now && ckOf(now) !== want) return null;
+      const now = scopedRow(id);
+      if (scopeTrusted(id) && now && ckOf(now) !== want) return null;
       return ckOf(s) === want && TC.get(id) === c ? c.rows : null;
     })().catch(() => null).finally(() => { if (VERIFY.get(id) === p) VERIFY.delete(id); });
     VERIFY.set(id, p); return p;
