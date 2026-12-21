@@ -2,7 +2,7 @@
 // keeper block of web/live.js (it sits beside the thread cache) in a vm with a fake list, thread cache and storage:
 //   switch off, or switch on with the setting off: no reads, no writes, nothing kept beyond today's cache;
 //   setting on: Recent reads the newest 50 chats, newest first, and stamps "Saved"; All reads every chat;
-//   mobile data waits unless allowed; the 200 MB cap (messages plus pictures) drops the oldest chats first;
+//   saves on mobile data by default, Data Saver or Wi-Fi only pause it (issue 3186); the 200 MB cap (messages plus pictures) drops the oldest chats first;
 //   offline a kept picture that fails to load is replaced by its saved copy; turning it off drops what was kept.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,7 +16,7 @@ assert.ok(block.length > 2000, 'the keeper block is in live.js');
 const kitCtx = { URL, Intl, Date, navigator: {}, location: { origin: 'https://box.test', href: 'https://box.test/' }, document: { addEventListener() {}, querySelector() { return null; } }, addEventListener() {} };
 kitCtx.window = kitCtx; vm.createContext(kitCtx); vm.runInContext(fs.readFileSync(new URL('../web/core/chat-kit.js', import.meta.url), 'utf8'), kitCtx);
 
-function boot({ tweaks = '', keep = null, n = 60, type, image = 0, routed = null, fetchOk = true } = {}) {
+function boot({ tweaks = '', keep = null, n = 60, type, image = 0, routed = null, fetchOk = true, saveData = false } = {}) {
   const store = new Map(keep ? [['wos.keep-chats.v1', JSON.stringify(keep)]] : []), writes = [], reads = [];
   const t0 = Date.parse('2026-12-18T12:00:00Z');
   const sessions = Array.from({ length: n }, (_, i) => ({ id: 'c' + i, activityAt: new Date(t0 - i * 3600e3).toISOString(), messageCount: 2, lastAssistantAt: 'a' + i, lastUserAt: 'u' + i }));
@@ -38,7 +38,7 @@ function boot({ tweaks = '', keep = null, n = 60, type, image = 0, routed = null
     document: { documentElement: { dataset: { tweaks } }, currentScript: null,
       addEventListener: (t, f) => listeners.set(t, f), removeEventListener: (t, f) => { if (listeners.get(t) === f) listeners.delete(t); } },
     localStorage: { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => { writes.push(k); store.set(k, String(v)); } },
-    navigator: { onLine: true, connection: type ? { type } : undefined },
+    navigator: { onLine: true, connection: type || saveData ? { type, saveData } : undefined },
     window: { dispatchEvent() {}, WosChat: kitCtx.WosChat }, Event: class { constructor(t) { this.type = t; } },
     addEventListener: (t, f) => winListeners.set(t, f), removeEventListener() {}, MutationObserver: class { constructor(f) { observers.push(f); } observe() {} }, setTimeout: (f, ms) => setTimeout(f, Math.min(ms || 0, 5)),
     location: { href: 'https://box.test/wizard-os-home/index.html', origin: 'https://box.test', pathname: '/wizard-os-home/index.html' }, URL: class extends URL { static createObjectURL(b) { return 'blob:kept-' + b; } }, Date, JSON, Promise, Map, Set, WeakMap, Number, String, Array, Math, Object,
@@ -91,13 +91,37 @@ test('Recent keeps the newest 50, newest first, and says Saved; All keeps every 
   assert.equal(b.TC.size, 60, 'All keeps every chat');
 });
 
-test('mobile data waits unless the owner allows it', async () => {
-  const b = boot({ tweaks: 'wizard/keep-chats-offline', keep: { on: true, scope: 'recent' }, type: 'cellular' });
+test('mobile data saves by default, an older Wi-Fi-only setting included (issue 3186)', async () => {
+  for (const keep of [{ on: true, scope: 'recent' }, { on: true, scope: 'recent', mobile: false }]) {
+    const b = boot({ tweaks: 'wizard/keep-chats-offline', keep, type: 'cellular' });
+    assert.equal(b.L.keepChats.status().wifiOnly, false);
+    await b.L.keepChats.run();
+    assert.equal(b.reads.length, 50);
+    assert.ok(JSON.parse(b.store.get('wos.keep-chats.v1')).savedAt > 0, 'Saved on mobile data');
+  }
+  // a fresh setting turned on in Settings: on, and saving on mobile data with no other toggle
+  const f = boot({ tweaks: 'wizard/keep-chats-offline', type: 'cellular' });
+  f.L.keepChats.set({ on: true });
+  await new Promise(r => setTimeout(r, 30)); await f.L.keepChats.run();
+  assert.equal(f.reads.length, 50);
+  assert.equal(JSON.parse(f.store.get('wos.keep-chats.v1')).wifiOnly, false);
+});
+
+test('Wi-Fi only waits on mobile data; Data Saver pauses saving on any link', async () => {
+  const b = boot({ tweaks: 'wizard/keep-chats-offline', keep: { on: true, scope: 'recent', wifiOnly: true }, type: 'cellular' });
   await b.L.keepChats.run();
   assert.deepEqual(b.reads, []);
-  b.L.keepChats.set({ mobile: true });
+  b.L.keepChats.set({ wifiOnly: false });
   await new Promise(r => setTimeout(r, 30)); await b.L.keepChats.run();
   assert.equal(b.reads.length, 50);
+  const w = boot({ tweaks: 'wizard/keep-chats-offline', keep: { on: true, scope: 'recent', wifiOnly: true }, type: 'wifi' });
+  await w.L.keepChats.run();
+  assert.equal(w.reads.length, 50, 'Wi-Fi only still saves on Wi-Fi');
+  for (const type of ['cellular', 'wifi']) {
+    const d = boot({ tweaks: 'wizard/keep-chats-offline', keep: { on: true, scope: 'recent' }, type, saveData: true });
+    await d.L.keepChats.run();
+    assert.deepEqual(d.reads, [], 'Data Saver pauses saving on ' + type);
+  }
 });
 
 test('the cap drops the oldest chats first, pictures counted', async () => {

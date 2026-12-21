@@ -42,6 +42,8 @@ async function boot(browser, { w, h, shell, skin, mode, keep }) {
   await context.routeWebSocket('**/*', x => x.close());
   await context.addInitScript(({ shell, skin, mode, tweak, keep }) => {
     if (window !== top) return;
+    // The phone is on mobile data (issue 3186: James on 5G): saving must still reach Saved with no other toggle.
+    if (shell === 'phone') { const link = Object.assign(new EventTarget(), { type: 'cellular', effectiveType: '4g', saveData: false }); Object.defineProperty(Navigator.prototype, 'connection', { configurable: true, get: () => link }); }
     if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
     const base = { 'wos.shell': shell === 'phone' ? 'phone' : 'desktop', 'wux.shell': shell === 'phone' ? 'phone' : 'desktop', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': skin, 'wos.channel.v1': 'latest' };
     if (shell !== 'phone') base['wos.desktop-view.v1'] = 'ai-apps';
@@ -174,6 +176,8 @@ async function run() {
         c.panel = await page.evaluate(() => { const g = document.querySelector('[data-keep-chats]'); let n = g, bg = ''; while (n && n !== document.documentElement) { const v = getComputedStyle(n).backgroundColor; if (v && !/rgba\(0, 0, 0, 0\)|transparent/.test(v)) { bg = v; break; } n = n.parentElement; } return { text: g.innerText, bg, color: getComputedStyle(g.querySelector('b')).color }; });
         if (shell === 'phone') {
           c.keptRecent = await pick('[data-keep-chats-on]', 'savedRecent');
+          c.link = await page.evaluate(() => navigator.connection?.type);
+          c.wifiRow = await page.evaluate(() => { const r = document.querySelector('[data-keep-chats-wifi]'); return r ? { text: r.innerText.replace(/\s+/g, ' ').trim(), on: r.getAttribute('aria-checked') } : null; });
           c.picture = await page.evaluate(async id => !!(await (await caches.open('wos-chat-keep-v1')).match('/wizard/attachments/' + id)), IMG);
           // A fresh browser goes really offline right after its first visit and Saved (the tester's case): the shell
           // must start from its worker alone, with every script it needs.
@@ -216,6 +220,8 @@ async function run() {
     assert.ok(c.panel.bg, c.tag + ': panel is opaque');
     if (/^(on|late)-phone/.test(c.tag)) {
       assert.equal(c.keptRecent, 50, c.tag + ': Recent keeps the last 50');
+      assert.equal(c.link, 'cellular', c.tag + ': on mobile data');
+      assert.deepEqual(c.wifiRow, { text: 'Wi-Fi only Off, saves on mobile data too.', on: 'false' }, c.tag + ': Wi-Fi only is the opt-out, off');
       assert.equal(c.picture, true, c.tag + ': the picture is kept');
       assert.deepEqual(c.offlineRecent.opened, Array.from({ length: 50 }, (_, i) => i), c.tag + ': the 50 kept chats open offline');
       assert.deepEqual(c.offlineRecent.line, Array.from({ length: N - 50 }, (_, i) => 50 + i), c.tag + ': the others say so in one line');
