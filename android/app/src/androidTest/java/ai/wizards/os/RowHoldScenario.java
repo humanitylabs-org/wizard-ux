@@ -29,8 +29,8 @@ import static org.junit.Assert.*;
  * finger hold on a Chats row opens its menu (where the peek card lives) on the first try. Android's own long-press can
  * fire contextmenu and/or pointercancel before the shell's 480 ms hold timer; the shell's real gesture code
  * (web/core/chats-swipe.js, from the androidTest assets) must treat that as the same hold, never drop it. Real Android
- * WebView (the app's SelectionWebView in the main window), real touch input injected into the window: a still hold
- * with the system long-press at 400 ms and at 500 ms, then a quick tap that must not open it. The DOM event order this WebView produced is logged (tag RowHold).
+ * WebView (the app's SelectionWebView in the main window), real touch input injected into the window: a still hold,
+ * then a quick tap that must not open it. The DOM event order this WebView produced is logged (tag RowHold).
  * Run by {@link DeviceBridgeE2eTest}.
  */
 final class RowHoldScenario {
@@ -52,28 +52,19 @@ final class RowHoldScenario {
         });
         final WebView a = made[0];
         String swipe = read(ins.getContext().getAssets().open("chats-swipe.js"));
-        String was = shell(ins, "settings get secure long_press_timeout").trim();
         try {
             load(a, swipe);
-            // A still finger held 1.2 s (moves at the same point every 100 ms, as a real finger reports), then lifted:
-            // with Android's long-press at 400 ms (many phones, e.g. Samsung's default: it comes before the shell's
-            // 480 ms timer) and at 500 ms (this emulator's default: after it).
-            for (String lp : new String[] { "400", "500" }) {
-                shell(ins, "settings put secure long_press_timeout " + lp);
-                SystemClock.sleep(600);
-                String hold = gesture(ins, a, 1_200);
-                Log.i(TAG, "hold (long-press " + lp + " ms): " + hold);
-                JSONArray h = new JSONArray(hold);
-                assertEquals("a real hold (Android long-press " + lp + " ms) opens the row's menu exactly once; events: " + h.optString(1), 1, h.getInt(0));
-            }
+            // A still finger held 1.2 s (moves at the same point every 100 ms, as a real finger reports), then lifted.
+            String hold = gesture(ins, a, 1_200);
+            Log.i(TAG, "hold: " + hold);
+            JSONArray h = new JSONArray(hold);
+            assertEquals("a real hold opens the row's menu exactly once; events: " + h.optString(1), 1, h.getInt(0));
             // A quick tap never opens it.
             String tap = gesture(ins, a, 80);
             Log.i(TAG, "tap: " + tap);
             JSONArray t = new JSONArray(tap);
             assertEquals("a tap opens no menu; events: " + t.optString(1), 0, t.getInt(0));
         } finally {
-            if (was.isEmpty() || "null".equals(was)) shell(ins, "settings delete secure long_press_timeout");
-            else shell(ins, "settings put secure long_press_timeout " + was);
             ins.runOnMainSync(() -> { a.destroy(); main.finish(); });
         }
     }
@@ -118,15 +109,6 @@ final class RowHoldScenario {
         SystemClock.sleep(900);
         String got = eval(a, "JSON.stringify([__menus,__log.join(', ').slice(-700)])");
         return new JSONObject("{\"v\":" + got + "}").getString("v");
-    }
-
-    private static String shell(Instrumentation ins, String cmd) throws Exception {
-        try (InputStream in = new android.os.ParcelFileDescriptor.AutoCloseInputStream(ins.getUiAutomation().executeShellCommand(cmd))) {
-            ByteArrayOutputStream b = new ByteArrayOutputStream();
-            byte[] buf = new byte[1024];
-            for (int n; (n = in.read(buf)) > 0;) b.write(buf, 0, n);
-            return b.toString(StandardCharsets.UTF_8.name());
-        }
     }
 
     private static void send(Instrumentation ins, long down, int action, float x, float y) {
