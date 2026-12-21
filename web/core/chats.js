@@ -166,6 +166,7 @@ window.WizCore.chats = function createChats(H) {
     get lp() { return lp; }, set lp(v) { lp = v; },
     get lpHeld() { return lpHeld; }, set lpHeld(v) { lpHeld = v; },
     get lpUntil() { return lpUntil; }, set lpUntil(v) { lpUntil = v; },
+    get lpTouchAt() { return lpTouchAt; }, set lpTouchAt(v) { lpTouchAt = v; }, // a touch hold's time (chats-swipe.js)
     get paintForced() { return paintForced; }, set paintForced(v) { paintForced = v; },
     get pickFor() { return pickFor; }, set pickFor(v) { pickFor = v; },
     get readyOrder() { return readyOrder; }, set readyOrder(v) { readyOrder = v; },
@@ -679,7 +680,7 @@ window.WizCore.chats = function createChats(H) {
   /* Typing into a composer, opening media, pull to refresh; core/chats-pull.js. */
   const { bindPull, openMedia, repaintList, typedInto, bindLate: pullLate } = window.WizCore.chatsParts.pull({ ch, chanUser, chatVars, draftKey, H, INC, KIT, LIVE, renderChatList, saveDraft, toast, vib, W, winAgent });
   /* Long-press or swipe left on a thread row → thread actions (listeners in bind()). */
-  let lp = null, lpUntil = 0, lpHeld = null;
+  let lp = null, lpUntil = 0, lpHeld = null, lpTouchAt = 0;
   /* Gmail-style swipe (Novaire, 23 Oct 2026): in the Novairecito phone skin family, swipe a row left and it stays
    * open over two explicit buttons: Recall (🪄, schedule a return) and Done (Archive, restorable). Swiping never
    * performs an action. Tapping elsewhere, scrolling or swiping back closes it; list repaints wait while open. */
