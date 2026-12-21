@@ -7,7 +7,45 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.settingsParts = window.WizCore.settingsParts || {};
-window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, chatsName, esc, featurePages, features, filled, mounts, pageOf, PAGES, subtitle }) {
+window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, chatsName, compactOn, esc, featurePages, features, filled, mounts, pageOf, PAGES, subtitle }) {
+  /* Compact Settings (switch wizard/compact-settings, wizard-ux issue 3183, off by default): the category list in the
+   * Apps and AI Chats menus' style (an icon per row under Preferences, System and Other, About & updates last with one
+   * small dot while an update needs you; the update card itself moves onto About & updates) and Appearance in three tabs
+   * (Skins, Background, Window). Off: every line below takes the old path. */
+  const svg = p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+  const ICONS = {
+    appearance: '<circle cx="12" cy="12" r="8.5"/><circle cx="8.5" cy="10.5" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="15.5" cy="10.5" r="1"/><path d="M12 20.5c-1.5 0-2-1-2-2s1-2 2-2"/>',
+    display: '<rect x="3.5" y="4.5" width="17" height="11.5" rx="2"/><path d="M8.5 20h7M12 16v4"/>',
+    chats: '<path d="M4.5 5.5h15v10.5H10l-5.5 4z"/>',
+    notifications: '<path d="M6.5 16v-5a5.5 5.5 0 0 1 11 0v5l1.5 1.5h-14z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+    voice: '<rect x="9" y="3.5" width="6" height="10.5" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
+    phone: '<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18h2"/>',
+    overview: '<circle cx="12" cy="5.5" r="2"/><circle cx="5.5" cy="18.5" r="2"/><circle cx="18.5" cy="18.5" r="2"/><path d="M12 7.5v4.5l-5 5M12 12l5 5"/>',
+    ai: '<path d="M12 3.5l1.8 5.2 5.2 1.8-5.2 1.8L12 17.5l-1.8-5.2L5 10.5l5.2-1.8z"/><path d="M18.5 16.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z"/>',
+    network: '<path d="M12 3.5l7.5 3v5.5c0 4.5-3.3 7.5-7.5 8.5-4.2-1-7.5-4-7.5-8.5V6.5z"/>',
+    storage: '<rect x="3.5" y="6.5" width="17" height="11" rx="2"/><path d="M7.5 13.5h.01M11 13.5h5.5"/>',
+    phones: '<rect x="2.5" y="5" width="13" height="9.5" rx="1.5"/><path d="M6 18h6"/><rect x="16.5" y="8.5" width="5" height="10" rx="1.2"/>',
+    connections: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+    privacy: '<rect x="5" y="11" width="14" height="9.5" rx="2"/><path d="M8.5 11V7.5a3.5 3.5 0 0 1 7 0V11"/>',
+    schedules: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    usage: '<path d="M6 19.5v-7M12 19.5v-14M18 19.5v-9"/>',
+    'try-features': '<path d="M9 3.5h6M10 3.5v5.5l-5 8.5a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3L14 9V3.5"/><path d="M7.5 15h9"/>',
+    recovery: '<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6L3.5 8.5"/><path d="M3.5 3.5v5h5M12 7.5V12l3 2"/>',
+    about: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.5h.01"/>',
+  };
+  const GROUPS = [['Preferences', ['appearance', 'display', 'chats', 'notifications', 'voice', 'phone']], ['System', ['overview', 'ai', 'network', 'storage', 'phones', 'connections', 'privacy']]];
+  const groupOf = id => GROUPS.find(([, ids]) => ids.includes(id))?.[0] || 'Other';
+  const ORDER = ['Preferences', 'System', 'Other'];
+  // The category list, compact: rows keep data-st-page, aria-current and the quiet value, so keys, search and deep links act as before.
+  function compactNav(pages, selected, ctx, dot) {
+    const row = p => `<button class="st-category cs-cat" data-st-page="${p.id}" aria-current="${p.id === selected ? 'page' : 'false'}"><span class="cs-ic">${svg(ICONS[p.id] || ICONS.about)}</span><span class="st-tx"><b>${p.title}</b></span><span class="st-val" data-st-subtitle="${p.id}">${esc(subtitle(p.id, ctx))}</span>${p.id === 'about' && dot ? '<span class="cs-dot" role="img" aria-label="Update available"></span>' : ''}<span class="st-go" aria-hidden="true">›</span></button>`;
+    const about = pages.find(p => p.id === 'about');
+    const groups = ORDER.map(g => [g, pages.filter(p => p.id !== 'about' && groupOf(p.id) === g)]).filter(([, l]) => l.length);
+    return groups.map(([g, l]) => `<h4 class="st-navgroup">${g}</h4>${l.map(row).join('')}`).join('') + (about ? `<div class="cs-foot">${row(about)}</div>` : '');
+  }
+  // Appearance's tabs: the shared Look feature draws Skins and Background; every other Appearance feature is on Window.
+  const TABS = [['skins', 'Skins'], ['background', 'Background'], ['window', 'Window']];
+  const tabsHtml = tab => `<div class="cs-tabs" role="tablist" aria-label="Appearance">${TABS.map(([id, name]) => `<button type="button" role="tab" data-st-tab="${id}" aria-selected="${id === tab}" tabindex="${id === tab ? 0 : -1}">${name}</button>`).join('')}</div>`;
   function mount(root, adapter) {
     root.classList.add('st-root'); root.dataset.settingsRoot = '';
     const ctx = { ...adapter, root }, api = { render, focus, back, destroy, dispatch, context: ctx, get page() { return page; } };
@@ -66,9 +104,14 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
       const items = attention(ctx);
       const attentionHtml = items.length ? `<div class="st-attention" aria-label="Needs attention">${items.map(i => `<button data-st-attention="${esc(i.feature)}">${esc(i.title)}<span aria-hidden="true">›</span></button>`).join('')}</div>` : '';
       // Desktop shows About & updates beside the list with the card on it, so the list does not repeat it.
-      const card = hits || (desktop && selected === 'about') ? '' : cardHtml();
-      const nav = pages.map((p, i) => (p.group && p.group !== pages[i - 1]?.group && pages.some(q => q.group && q.group !== p.group) ? `<h4 class="st-navgroup">${esc(p.group)}</h4>` : '') + `<button class="st-category" data-st-page="${p.id}" aria-current="${p.id === selected ? 'page' : 'false'}"><span class="st-tx"><b>${p.title}</b></span><span class="st-val" data-st-subtitle="${p.id}">${esc(subtitle(p.id, ctx))}</span><span class="st-go" aria-hidden="true">›</span></button>`).join('');
-      const fs = [...features.values()].filter(f => pageOf(f) === selected && (!ctx.skinDraft || f.id === 'look') && (!f.available || f.available(ctx)));
+      const compact = !!compactOn?.(), update = compact ? !!cardHtml() : false;
+      const card = hits || (desktop && selected === 'about') || compact ? '' : cardHtml();
+      const nav = compact ? compactNav(pages, selected, ctx, update) : pages.map((p, i) => (p.group && p.group !== pages[i - 1]?.group && pages.some(q => q.group && q.group !== p.group) ? `<h4 class="st-navgroup">${esc(p.group)}</h4>` : '') + `<button class="st-category" data-st-page="${p.id}" aria-current="${p.id === selected ? 'page' : 'false'}"><span class="st-tx"><b>${p.title}</b></span><span class="st-val" data-st-subtitle="${p.id}">${esc(subtitle(p.id, ctx))}</span><span class="st-go" aria-hidden="true">›</span></button>`).join('');
+      let fs = [...features.values()].filter(f => pageOf(f) === selected && (!ctx.skinDraft || f.id === 'look') && (!f.available || f.available(ctx)));
+      // Compact: the page that holds the skins gets its tabs (not while searching, so every hit stays in view).
+      const tabbed = compact && !hits && !ctx.skinDraft && fs.some(f => f.id === 'look');
+      ctx.lookTabbed = tabbed;
+      if (tabbed) { ctx.lookTab = TABS.some(([id]) => id === ctx.lookTab) ? ctx.lookTab : 'skins'; fs = fs.filter(f => f.id === 'look' || ctx.lookTab === 'window'); }
       // About & updates leads with the update card and its choices; the connection rows follow.
       // Wizard for Mac's own updates (wizard-ux issue 1624) sit right under the WizardOS group.
       // About & updates ends with Try new features; mac-app-updates sits right above it.
@@ -79,10 +122,10 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
       if (selected === 'appearance') fs.sort((x, y) => (y.id === 'looks') - (x.id === 'looks'));
       // One feature that fails to build leaves its own place empty, never the whole of Settings (wizard-ux issue 2311).
       const built = f => { try { return f.html(ctx); } catch (e) { console.error(e); return ''; } };
-      const content = fs.map(f => `<section data-settings-feature="${esc(f.id)}">${built(f)}</section>`).join('');
+      const content = (tabbed ? tabsHtml(ctx.lookTab) : '') + fs.map(f => `<section data-settings-feature="${esc(f.id)}">${built(f)}</section>`).join('');
       root.dataset.settingsPage = page;
       root.dataset.settingsNested = ctx.skinDraft ? 'true' : 'false';
-      const html = `<div class="st-inner ${desktop ? 'st-desktop' : 'st-phone'} ${page ? 'st-in-page' : ''}"><div class="st-index"><h3 class="st-title" tabindex="-1">Settings</h3>${searchBox()}${card}${hits ? '' : attentionHtml}<nav aria-label="Settings categories">${nav}${hits && !pages.length ? `<p class="st-search-none" role="status">No settings mention “${esc(q)}”</p>` : ''}</nav></div><div class="st-page" ${selected ? '' : 'hidden'}><header class="st-page-head"><button data-st-back aria-label="${ctx.skinDraft ? 'Back to Look' : 'Back to Settings'}">‹</button><h3 tabindex="-1">${ctx.skinDraft ? 'New skin' : heading}</h3></header>${content}</div></div>${confirm ? `<div class="st-confirm-scrim"><section class="st-confirm" role="alertdialog" aria-modal="true" aria-labelledby="st-confirm-title"><h3 id="st-confirm-title">Use ${esc(chatsName(confirm.id))} for all your chats?</h3><p>You can switch back here any time.</p><div class="st-actions"><button data-chats-cancel ${ctx.chatsBusy ? 'disabled' : ''}>Cancel</button><button data-chats-confirm ${ctx.chatsBusy ? 'disabled' : ''}>${ctx.chatsBusy ? 'Switching…' : 'Use ' + esc(chatsName(confirm.id))}</button></div></section></div>` : ''}`;
+      const html = `<div class="st-inner ${desktop ? 'st-desktop' : 'st-phone'} ${page ? 'st-in-page' : ''}${compact ? ' st-compact' : ''}"><div class="st-index"><h3 class="st-title" tabindex="-1">Settings</h3>${searchBox()}${card}${hits ? '' : attentionHtml}<nav aria-label="Settings categories">${nav}${hits && !pages.length ? `<p class="st-search-none" role="status">No settings mention “${esc(q)}”</p>` : ''}</nav></div><div class="st-page" ${selected ? '' : 'hidden'}><header class="st-page-head"><button data-st-back aria-label="${ctx.skinDraft ? 'Back to Look' : 'Back to Settings'}">‹</button><h3 tabindex="-1">${ctx.skinDraft ? 'New skin' : heading}</h3></header>${content}</div></div>${confirm ? `<div class="st-confirm-scrim"><section class="st-confirm" role="alertdialog" aria-modal="true" aria-labelledby="st-confirm-title"><h3 id="st-confirm-title">Use ${esc(chatsName(confirm.id))} for all your chats?</h3><p>You can switch back here any time.</p><div class="st-actions"><button data-chats-cancel ${ctx.chatsBusy ? 'disabled' : ''}>Cancel</button><button data-chats-confirm ${ctx.chatsBusy ? 'disabled' : ''}>${ctx.chatsBusy ? 'Switching…' : 'Use ' + esc(chatsName(confirm.id))}</button></div></section></div>` : ''}`;
       // A background refresh that changes nothing leaves the page alone: rewriting identical markup made Settings blink
       // and sent the desktop's own-scrolling category list back to the top (several modules refresh on timers).
       // The skin-import status line lives outside the markup, so it is written on the skip path too.
@@ -309,12 +352,16 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
       const nav = el.closest('[data-st-page]'), att = el.closest('[data-st-attention]');
       if (nav || att) { focus(nav ? nav.dataset.stPage : att.dataset.stAttention); return true; }
       if (el.closest('[data-st-back]')) return back();
+      const tab = el.closest('[data-st-tab]'); if (tab) { pickTab(tab.dataset.stTab); return true; }
       const choose = el.closest('[data-chats-choice]'); if (choose) { askChats(choose.dataset.chatsChoice); return true; }
       if (el.closest('[data-chats-store]')) { openStore(); return true; }
       const id = el.closest('[data-settings-feature]')?.dataset.settingsFeature, f = features.get(id);
       return !!f?.act?.(ctx, el, event);
     }
     const click = e => dispatch(e.target, e);
+    function pickTab(id, focusIt = false) { ctx.lookTab = id; render(true); if (focusIt) root.querySelector(`[data-st-tab="${id}"]`)?.focus(); }
+    // A feature's own right-click menu (compact Settings: Edit skin / Delete skin on an own skin); nothing else changes.
+    const contextMenu = e => { const id = e.target.closest?.('[data-settings-feature]')?.dataset.settingsFeature; if (features.get(id)?.context?.(ctx, e.target, e)) e.preventDefault(); };
     // An IME composing a word in the box (Gboard composes whole words) narrows the list as it goes: repaints keep the
     // box itself (paintKeepingBox), so the word being composed is never touched. compositionend catches a last change.
     // The list follows the box once per frame, never inside the keystroke itself: the letter shows at once and quick typing
@@ -355,6 +402,12 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
         if (e.key === 'Enter') { const first = root.querySelector('[data-st-page]'); if (first && query.trim()) { e.preventDefault(); focus(first.dataset.stPage); } return; }
         return;
       }
+      const tabKey = e.target.closest?.('[data-st-tab]');
+      if (tabKey && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
+        e.preventDefault(); const at = TABS.findIndex(([id]) => id === tabKey.dataset.stTab);
+        const n = e.key === 'Home' ? 0 : e.key === 'End' ? TABS.length - 1 : (at + (e.key === 'ArrowRight' ? 1 : -1) + TABS.length) % TABS.length;
+        pickTab(TABS[n][0], true); return;
+      }
       const choice = e.target.closest?.('[data-chat-after]');
       if (choice && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) {
         e.preventDefault();
@@ -385,8 +438,8 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
     const unsubscribe = ctx.live?.onChange?.(() => render());
     const appsChanged = () => render();
     window.addEventListener?.('wos:prefs', appsChanged); window.addEventListener?.('wizard:apps', appsChanged); window.addEventListener?.('wizard:notify-route', appsChanged); window.addEventListener?.('wizard:notify-phone', appsChanged); window.addEventListener?.('wizard:notify-attention', appsChanged);
-    function destroy() { for (const f of features.values()) f.leave?.(ctx); root.removeEventListener('input', featureInput); if (typeof unsubscribe === 'function') unsubscribe(); window.removeEventListener?.('wos:prefs', appsChanged); window.removeEventListener?.('wizard:apps', appsChanged); window.removeEventListener?.('wizard:notify-route', appsChanged); window.removeEventListener?.('wizard:notify-phone', appsChanged); window.removeEventListener?.('wizard:notify-attention', appsChanged); root.removeEventListener('input', searchInput); root.removeEventListener('compositionend', searchComposed); root.removeEventListener('focusin', searchFocus); forgetWords(); if (typedFrame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(typedFrame); typed = null; mounts.delete(api); root.removeEventListener('click', click); root.removeEventListener('keydown', key); root.removeEventListener('change', change); }
-    root.addEventListener('input', searchInput); root.addEventListener('compositionend', searchComposed); root.addEventListener('focusin', searchFocus); root.addEventListener('input', featureInput); root.addEventListener('click', click); root.addEventListener('keydown', key); root.addEventListener('change', change); mounts.add(api); render(); readAhead(); return api;
+    function destroy() { for (const f of features.values()) f.leave?.(ctx); root.removeEventListener('input', featureInput); if (typeof unsubscribe === 'function') unsubscribe(); window.removeEventListener?.('wos:prefs', appsChanged); window.removeEventListener?.('wizard:apps', appsChanged); window.removeEventListener?.('wizard:notify-route', appsChanged); window.removeEventListener?.('wizard:notify-phone', appsChanged); window.removeEventListener?.('wizard:notify-attention', appsChanged); root.removeEventListener('input', searchInput); root.removeEventListener('compositionend', searchComposed); root.removeEventListener('focusin', searchFocus); forgetWords(); if (typedFrame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(typedFrame); typed = null; mounts.delete(api); root.removeEventListener('click', click); root.removeEventListener('contextmenu', contextMenu); root.removeEventListener('keydown', key); root.removeEventListener('change', change); }
+    root.addEventListener('input', searchInput); root.addEventListener('compositionend', searchComposed); root.addEventListener('focusin', searchFocus); root.addEventListener('input', featureInput); root.addEventListener('click', click); root.addEventListener('contextmenu', contextMenu); root.addEventListener('keydown', key); root.addEventListener('change', change); mounts.add(api); render(); readAhead(); return api;
   }
   // One deferred System link at a time: a newer link, Back, or anything the user does first cancels the wait.
   let waiting = null;

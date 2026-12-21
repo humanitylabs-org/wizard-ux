@@ -29,7 +29,8 @@
     "wizard/looks",
     "wizard/lookup-own-context",
     "wizard/keep-chats-offline",
-    "wizard/offline-replies"
+    "wizard/offline-replies",
+    "wizard/compact-settings"
   ],
   "defaults": [],
   "promotedDefaults": [],
