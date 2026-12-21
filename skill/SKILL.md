@@ -181,6 +181,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Answers to your questions in Inbox**: Once, with the verdict.
 - **Ask AI checks notes**: Notes, chats.
 - **Chat beside Inbox and Sent**: A chat with your agent beside Inbox and Sent.
+- **Compact Settings and skin editing**: Icon menu, skin Edit.
 - **Ignored offers stop asking**: Ignored offers lapse.
 - **Installed app files lock**: Can the agent edit app files. Where: Settings › Privacy.
 - **Keep chats on this device**: Saves chats for offline. Where: Settings › Chats & app screens › Keep chats on this device.

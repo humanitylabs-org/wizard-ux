@@ -91,13 +91,25 @@
     persist({ ...recipes, skins: [...recipes.skins, skin], active: skin.id, migrated: true });
     window.WosSkin.set(base); recipeChanged(); return clone(skin);
   }
+  /* Edit one of your skins by its id (wizard-ux issue 3183): values.id picks it (default: the worn one), values.name
+   * renames it. Only the worn skin changes the colour on screen; editing another never wears it. */
   function update(values) {
-    const skin = own(); if (!skin) return;
+    const skin = editTarget(values); if (!skin) return;
     const base = values.base || skin.base;
     if (!window.WosSkin?.list.some(s => s.id === base)) throw new Error('Choose an installed color');
-    const next = { ...skin, base, tweaks: { ...skin.tweaks, ...(values.tweaks || {}) } };
+    const name = editName(values, skin);
+    const next = { ...skin, ...(name ? { name } : {}), base, tweaks: { ...skin.tweaks, ...(values.tweaks || {}) } };
     persist({ ...recipes, skins: recipes.skins.map(s => s.id === skin.id ? next : s) });
-    if (window.WosSkin.current !== base) window.WosSkin.set(base); recipeChanged();
+    if (recipes.active === skin.id && window.WosSkin.current !== base) window.WosSkin.set(base);
+    recipeChanged();
+  }
+  const editTarget = values => values?.id ? recipes.skins.find(s => s.id === values.id) || null : own();
+  function editName(values, skin) {
+    if (values?.name === undefined) return '';
+    const name = String(values.name || '').trim();
+    if (!name || name.length > 60) throw new Error('Give your skin a name (up to 60 characters)');
+    if (recipes.skins.some(s => s.id !== skin.id && s.name.toLocaleLowerCase() === name.toLocaleLowerCase())) throw new Error('You already have a skin with that name');
+    return name;
   }
   function remove(id) {
     const index = recipes.skins.findIndex(s => s.id === id); if (index < 0) return null;
@@ -111,9 +123,11 @@
     persist({ ...recipes, skins, active: snapshot.worn ? snapshot.skin.id : recipes.active });
     if (snapshot.worn) window.WosSkin?.set(snapshot.skin.base); recipeChanged();
   }
+  // Each write is its own owner action (a fresh Idempotency-Key): the shell's write guard (write-guard.js) answers an
+  // identical write from the earlier one, so delete, Undo, delete again (or wear, leave, wear) never reached the box.
   async function request(path, method = 'GET', body) {
     const r = await fetch(URL_SKINS + path, { method, credentials: 'same-origin', cache: 'no-store',
-      ...(method === 'GET' ? {} : { headers: { 'X-Requested-With': 'wizard', 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }) });
+      ...(method === 'GET' ? {} : { headers: { 'X-Requested-With': 'wizard', 'Content-Type': 'application/json', 'Idempotency-Key': 'skin-' + Date.now().toString(36) + Math.random().toString(36).slice(2) }, body: JSON.stringify(body || {}) }) });
     if (r.status === 404 || r.status === 405) {
       let code; try { code = (await r.json()).error; } catch (_) {}
       const e = new Error(code || 'Older Wizard'); e.older = r.status === 405 || !code || code === 'not_found'; throw e;
@@ -182,8 +196,11 @@
   }
   async function leaveOnBox() { receive(await request('/active', 'PUT', { id: null })); await refresh(); }
   async function updateOnBox(values) {
-    const s = own(); if (!s) return;
-    receive(await request('/' + encodeURIComponent(s.id), 'PATCH', values));
+    const s = editTarget(values); if (!s) return;
+    const body = { ...(values || {}) }; delete body.id;
+    if (body.base !== undefined && !window.WosSkin?.list.some(k => k.id === body.base)) throw new Error('Choose an installed color');
+    if (body.name !== undefined) body.name = editName(body, s);
+    receive(await request('/' + encodeURIComponent(s.id), 'PATCH', body));
     await refresh();
   }
   async function removeOnBox(id) {

@@ -471,6 +471,10 @@
     "wizard/looks": {
       "help": "Whole-window Looks.",
       "where": "Settings › Try new features › Looks"
+    },
+    "wizard/compact-settings": {
+      "help": "Icon menu, skin Edit.",
+      "where": "Settings › Try new features › Compact Settings and skin editing"
     }
   },
   "screenOrder": [
