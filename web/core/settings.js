@@ -15,6 +15,8 @@
   const row = (id, title, sub) => `<button class="st-row wz-row" data-st="${esc(id)}"><span class="st-tx"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="st-go">›</span></button>`;
   // System pages are filled by packages (WosSettings.register with page = one of these); a page with nothing on it hides.
   const looksOn = () => !!window.WosLooks?.on;
+  // Compact Settings and skin editing (switch wizard/compact-settings, wizard-ux issue 3183, off by default).
+  const compactOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/compact-settings'); } catch (_) { return false; } };
   const filled = id => () => [...features.values()].some(f => f.page === id && (!f.available || f.available()));
   const PAGES = [
     { id: 'overview', title: 'Your network', group: 'System', available: filled('overview') },
@@ -258,16 +260,16 @@
         : s.busy && s.total ? `Saving ${Math.min(s.done, s.total)} of ${s.total} chats…`
         : s.error ? s.error
         : s.savedAt ? `Saved ${keepAgo(s.savedAt)} · ${keepMb(s.bytes)} on ${where}${s.full ? ' · full, older chats aren’t kept' : ''}`
-        : s.mobile ? 'Saves once Wizard is reachable.' : 'Saves on Wi-Fi once Wizard is reachable.';
-      return `<div class="st-group" data-keep-chats><h4>Offline</h4>${keepSw('data-keep-chats-on', s.on, 'Keep chats on this device', line)}${s.on ? `<div role="radiogroup" aria-label="Which chats">${[['recent', 'Recent', 'The last 50 chats'], ['all', 'All chats', 'Every chat in your list']].map(([id, b, sub]) => `<button type="button" class="st-row wz-row" data-keep-chats-scope="${id}" role="radio" aria-checked="${s.scope === id}"><span class="st-tx"><b>${b}</b><small>${sub}</small></span><span aria-hidden="true">${s.scope === id ? '●' : '○'}</span></button>`).join('')}</div>${keepSw('data-keep-chats-mobile', s.mobile, 'Use mobile data', 'Off, saving waits for Wi-Fi.')}${keepSw('data-keep-chats-voice', s.voice, 'Keep voice notes too', 'Pictures are always kept.')}<p class="st-hint">Up to 200 MB; the oldest chats go first.</p>` : ''}</div>`;
+        : s.wifiOnly ? 'Saves on Wi-Fi once Wizard is reachable.' : 'Saves once Wizard is reachable.';
+      return `<div class="st-group" data-keep-chats><h4>Offline</h4>${keepSw('data-keep-chats-on', s.on, 'Keep chats on this device', line)}${s.on ? `<div role="radiogroup" aria-label="Which chats">${[['recent', 'Recent', 'The last 50 chats'], ['all', 'All chats', 'Every chat in your list']].map(([id, b, sub]) => `<button type="button" class="st-row wz-row" data-keep-chats-scope="${id}" role="radio" aria-checked="${s.scope === id}"><span class="st-tx"><b>${b}</b><small>${sub}</small></span><span aria-hidden="true">${s.scope === id ? '●' : '○'}</span></button>`).join('')}</div>${keepSw('data-keep-chats-wifi', s.wifiOnly, 'Wi-Fi only', s.wifiOnly ? 'On, saving waits for Wi-Fi.' : 'Off, saves on mobile data too.')}${keepSw('data-keep-chats-voice', s.voice, 'Keep voice notes too', 'Pictures are always kept.')}<p class="st-hint">Up to 200 MB; the oldest chats go first.</p>` : ''}</div>`;
     },
     act(ctx, el) {
-      const K = window.WizLive?.keepChats, b = el.closest('[data-keep-chats-on],[data-keep-chats-scope],[data-keep-chats-mobile],[data-keep-chats-voice]');
+      const K = window.WizLive?.keepChats, b = el.closest('[data-keep-chats-on],[data-keep-chats-scope],[data-keep-chats-wifi],[data-keep-chats-voice]');
       if (!K || !b) return false;
       const s = K.status();
       if (b.hasAttribute('data-keep-chats-on')) K.set({ on: !s.on });
       else if (b.dataset.keepChatsScope) K.set({ scope: b.dataset.keepChatsScope });
-      else if (b.hasAttribute('data-keep-chats-mobile')) K.set({ mobile: !s.mobile });
+      else if (b.hasAttribute('data-keep-chats-wifi')) K.set({ wifiOnly: !s.wifiOnly });
       else K.set({ voice: !s.voice });
       const hadFocus = document.activeElement === b, sel = b.dataset.keepChatsScope ? `[data-keep-chats-scope="${b.dataset.keepChatsScope}"]` : `[${[...b.attributes].find(a => a.name.startsWith('data-keep-chats-')).name}]`;
       ctx.changed?.();
@@ -665,17 +667,94 @@
    * Then the worn colour's Mode and Background (not while an own skin is worn: it sets its own) and Views. Feature
    * switches are on their own page (try-features). Picking a colour takes off an own skin (my-skin.js leaves it when
    * the worn colour changes). */
-  function lookHtml(S, ctx) {
-    if (ctx.skinDraft) return newSkinHtml(S, ctx.skinDraft);
+  function lookParts(S) {
     const cur = S.current, own = window.WosMySkin?.active;
     loadFaces();
     const fams = S.families || [{ id: cur, name: lookName(S, cur), palettes: S.list.map(k => k.id) }];
     const family = fams.find(f => f.id === S.familyOf?.(cur)) || fams[0];
     const ids = [...new Set(fams.flatMap(f => f.palettes || []))].filter(id => !/^landscapes/.test(id));
     const shownCur = own ? '' : /^landscapes/.test(cur) ? family?.palettes.find(id => !/^landscapes/.test(id) && isLight(id) === isLight(cur)) || cur : cur;
-    const looks = `<div class="skp-colours"><h4>Skins</h4><div class="skp" role="group" aria-label="Skins">${ids.map(id => S.list.find(k => k.id === id)).filter(Boolean).map(k => skinCard(k, shownCur)).join('')}${ownTiles(S, ctx.skinRemoving)}${newTile()}</div></div>`;
+    const builtins = ids.map(id => S.list.find(k => k.id === id)).filter(Boolean).map(k => skinCard(k, shownCur)).join('');
+    return { cur, own, family, builtins };
+  }
+  function lookHtml(S, ctx) {
+    if (ctx.skinDraft) return newSkinHtml(S, ctx.skinDraft);
+    if (ctx.lookTabbed && compactOn()) return compactLookHtml(S, ctx);
+    const { cur, own, family, builtins } = lookParts(S);
+    const looks = `<div class="skp-colours"><h4>Skins</h4><div class="skp" role="group" aria-label="Skins">${builtins}${ownTiles(S, ctx.skinRemoving)}${newTile()}</div></div>`;
     const background = !own && family && (S.wizardBackgrounds || twinned(S, family)) ? backgroundHtml(S, family, cur, ctx) : '';
     return `<div class="st-group" data-stgroup="look" data-look-only><div class="skp-all${facesReady ? '' : ' skp-wait'}">${looks}${background}</div>${deviceSkinRecovery()}${own ? mySkinRow(own) : ''}${tweakRows(S, 'look')}${skinConfirm(ctx)}${skinUndoToast(ctx)}</div>`;
+  }
+  /* Compact Settings (wizard-ux issue 3183): the Appearance tabs settings-view.js draws. Skins: My skins as rows (wear
+   * on a tap, an Edit button always there, Edit skin / Delete skin on a right-click, never wearing it), + New skin, then
+   * the built-in skins (no Edit or Delete on those). Background: the worn colour's Mode and Background. Window: Views (the
+   * other Appearance features sit under it). Edit and Delete reuse WosMySkin.update / .remove and the existing confirm
+   * and Undo. */
+  const ICON = { edit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>', trash: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/></svg>' };
+  function ownRows(S, ctx) {
+    const M = window.WosMySkin;
+    return (M?.recipes || []).filter(skin => skin.id !== ctx.skinRemoving).map(skin => {
+      const id = esc(skin.id), palette = S.list.find(k => k.id === skin.base), worn = M.active?.id === skin.id;
+      const menu = ctx.skinMenu?.id === skin.id ? `<div class="cs-menu" role="menu" aria-label="${esc(skin.name)}" style="left:${Number(ctx.skinMenu.x) || 0}px"><button type="button" role="menuitem" data-ownskin-edit="${id}">${ICON.edit}Edit skin</button><button type="button" role="menuitem" class="cs-danger" data-ownskin-delete="${id}">${ICON.trash}Delete skin</button></div>` : '';
+      return `<div class="cs-skin" data-ownskin-row="${id}"><button type="button" class="cs-pick" data-ownskin="${id}" aria-pressed="${worn}"><span class="cs-thumb">${palette ? mini(palette) : ''}</span><span class="cs-nm">${esc(skin.name)}</span></button><button type="button" class="cs-edit" data-ownskin-edit="${id}" aria-label="Edit ${esc(skin.name)}">${ICON.edit}<span>Edit</span></button>${menu}</div>`;
+    }).join('');
+  }
+  function skinEditHtml(S, ctx) {
+    const e = ctx.skinEdit; if (!e) return '';
+    const off = e.saving ? ' disabled' : '', k = S.list.find(x => x.id === e.base);
+    const options = S.list.filter(x => !/^landscapes/.test(x.id) || x.id === e.base).map(x => `<option value="${esc(x.id)}"${x.id === e.base ? ' selected' : ''}>${esc(x.name)}</option>`).join('');
+    return `<div class="st-confirm-scrim"><section class="st-confirm sc-sheet cs-sheet" role="dialog" aria-modal="true" aria-labelledby="skin-edit-title" data-skin-edit="${esc(e.id)}"><h3 id="skin-edit-title">Edit skin</h3><label>Name<input data-skin-edit-name maxlength="60" autocomplete="off" value="${esc(e.name)}"${off}></label><label>Base color<span class="cs-base"><span class="cs-thumb">${k ? mini(k) : ''}</span><select data-skin-edit-base${off}>${options}</select></span></label>${e.validation ? `<p role="alert">${esc(e.validation)}</p>` : ''}<div class="st-actions cs-acts"><button type="button" class="cs-danger" data-skin-edit-delete${off}>${ICON.trash}Delete skin</button><button type="button" data-skin-edit-cancel${off}>Cancel</button><button type="button" class="cs-save" data-skin-edit-save${off}>${e.saving ? 'Saving…' : 'Save'}</button></div></section></div>`;
+  }
+  function compactLookHtml(S, ctx) {
+    const { cur, own, family, builtins } = lookParts(S), M = window.WosMySkin, tab = ctx.lookTab;
+    const extras = `${skinConfirm(ctx)}${skinUndoToast(ctx)}${skinEditHtml(S, ctx)}`;
+    const wrap = body => `<div class="st-group cs-look" data-stgroup="look" data-look-only data-look-tab="${esc(tab)}">${body}${extras}</div>`;
+    if (tab === 'window') return wrap(tweakRows(S, 'look'));
+    if (tab === 'background') return wrap(!own && family && (S.wizardBackgrounds || twinned(S, family)) ? backgroundHtml(S, family, cur, ctx) : `<p class="st-hint">${own ? 'Your own skin sets its own background.' : 'This skin has no other backgrounds.'}</p>`);
+    const rows = ownRows(S, ctx);
+    const mine = M ? `<div class="cs-my"><div class="cs-head"><h4>My skins</h4><button type="button" class="cs-new" data-newskin>+ New skin</button></div>${rows ? `<div class="cs-rows">${rows}</div>` : '<p class="st-hint">No skins of your own yet.</p>'}</div>` : '';
+    return wrap(`<div class="skp-all${facesReady ? '' : ' skp-wait'}">${mine}<div class="skp-colours"><h4>Built-in skins</h4><div class="skp" role="group" aria-label="Built-in skins">${builtins}</div></div></div>${deviceSkinRecovery()}${own ? mySkinRow(own) : ''}`);
+  }
+  function openSkinEdit(ctx, id) {
+    const skin = window.WosMySkin?.recipes.find(s => s.id === id); ctx.skinMenu = null; if (!skin) { ctx.render(); return; }
+    ctx.skinEdit = { id, name: skin.name, base: skin.base, saving: false, validation: '' };
+    ctx.render(); ctx.root.querySelector('[data-skin-edit-name]')?.focus();
+  }
+  function closeSkinEdit(ctx) {
+    const id = ctx.skinEdit?.id; ctx.skinEdit = null; ctx.render();
+    if (id) ctx.root.querySelector(`.cs-edit[data-ownskin-edit="${CSS.escape(id)}"]`)?.focus();
+  }
+  function askSkinDelete(ctx, id) {
+    ctx.skinMenu = null; ctx.skinEdit = null; ctx.skinRemove = window.WosMySkin?.recipes.find(s => s.id === id) || null;
+    ctx.render(); ctx.root.querySelector('[data-skin-remove-cancel]')?.focus();
+  }
+  // Save by the skin's id: only what changed is sent; nothing changed writes nothing. An inactive skin stays unworn.
+  function saveSkinEdit(ctx) {
+    const e = ctx.skinEdit, M = window.WosMySkin, skin = M?.recipes.find(s => s.id === e.id);
+    if (!skin) { closeSkinEdit(ctx); return; }
+    const name = String(e.name || '').trim(), values = { id: e.id };
+    if (name !== skin.name) values.name = name;
+    if (e.base !== skin.base) values.base = e.base;
+    if (Object.keys(values).length === 1) { closeSkinEdit(ctx); return; }
+    e.saving = true; e.validation = ''; ctx.render();
+    skinAction(() => M.update(values), () => { e.saving = false; if (ctx.skinEdit === e) closeSkinEdit(ctx); ctx.toast?.('✓', 'Skin saved', 1800); }, err => { e.saving = false; e.validation = err?.message || 'Could not save skin'; if (ctx.skinEdit === e) { ctx.render(); ctx.root.querySelector('[data-skin-edit-name]')?.focus(); } });
+  }
+  // Clicks for the compact Skins tab; true when handled.
+  function compactSkinAct(ctx, el) {
+    if (ctx.skinEdit) {
+      if (ctx.skinEdit.saving) return true;
+      if (el.closest('[data-skin-edit-cancel]')) closeSkinEdit(ctx);
+      else if (el.closest('[data-skin-edit-delete]')) askSkinDelete(ctx, ctx.skinEdit.id);
+      else if (el.closest('[data-skin-edit-save]')) saveSkinEdit(ctx);
+      return true;
+    }
+    const edit = el.closest('[data-ownskin-edit]'); if (edit) { openSkinEdit(ctx, edit.dataset.ownskinEdit); return true; }
+    const del = el.closest('[data-ownskin-delete]'); if (del) { askSkinDelete(ctx, del.dataset.ownskinDelete); return true; }
+    if (ctx.skinMenu) { ctx.skinMenu = null; ctx.render(); return true; }
+    const own = el.closest('[data-ownskin]');
+    // A tap wears it; the one you wear stays on (pick a built-in skin to take it off).
+    if (own) { const M = window.WosMySkin; if (M.active?.id !== own.dataset.ownskin) skinAction(() => M.wear(own.dataset.ownskin), () => ctx.render(), e => ctx.toast?.('!', e.message, 3000)); return true; }
+    return false;
   }
   // Background + Mode (Miguel, 4 Nov 2026): a skin whose colours come in dark/light twins shows ONE row of
   // backgrounds (Plain, landscape pictures, WizardOS scenes) and a separate Dark | Light switch. Keep the
@@ -725,14 +804,30 @@
   register({ id: 'look', aliases: ['skin'], html(ctx) {
     const S = window.WosSkin; if (!S) return '';
     return lookHtml(S, ctx);
-  }, deferRefresh: ctx => !!(ctx.skinDraft || ctx.skinRemove) || [...tweakOpts.values()].some(n => n.contains?.(document.activeElement) && document.activeElement?.matches?.('input, textarea')),
+  }, deferRefresh: ctx => !!(ctx.skinDraft || ctx.skinRemove || ctx.skinEdit || ctx.skinMenu) || [...tweakOpts.values()].some(n => n.contains?.(document.activeElement) && document.activeElement?.matches?.('input, textarea')),
   painted: (ctx, section) => paintOpts(section),
-  leave(ctx) { ctx.skinDraft = null; ctx.skinRemove = null; },
+  leave(ctx) { ctx.skinDraft = null; ctx.skinRemove = null; ctx.skinEdit = null; ctx.skinMenu = null; },
+  // A right-click on one of your skins (compact Settings): Edit skin / Delete skin, without wearing it.
+  context(ctx, el, event) {
+    // A mouse or keyboard right-click only: a long-press on a touch screen keeps the browser's own behaviour (Edit is there).
+    if (event?.pointerType === 'touch') return false;
+    const row = compactOn() && ctx.lookTabbed && !ctx.skinEdit && !ctx.skinRemove && el.closest('[data-ownskin-row]'); if (!row) return false;
+    const r = row.getBoundingClientRect(), x = event?.clientX ? event.clientX - r.left : 48;
+    ctx.skinMenu = { id: row.dataset.ownskinRow, x: Math.round(Math.max(0, Math.min(x, r.width - 200))) };
+    ctx.render(); ctx.root.querySelector('.cs-menu [role="menuitem"]')?.focus(); return true;
+  },
   back(ctx) {
+    if (ctx.skinMenu) { const id = ctx.skinMenu.id; ctx.skinMenu = null; ctx.render(); ctx.root.querySelector(`[data-ownskin="${CSS.escape(id)}"]`)?.focus(); return true; }
+    if (ctx.skinEdit) { if (!ctx.skinEdit.saving) closeSkinEdit(ctx); return true; }
     if (ctx.skinRemove) { ctx.skinRemove = null; ctx.render(); return true; }
     if (!ctx.skinDraft) return false;
     ctx.skinDraft = null; ctx.render(); ctx.root.querySelector('[data-newskin]')?.focus(); return true;
   }, input(ctx, el) {
+    if (ctx.skinEdit && !ctx.skinEdit.saving) {
+      if (el.matches('[data-skin-edit-name]')) ctx.skinEdit.name = el.value;
+      if (el.matches('[data-skin-edit-base]') && ctx.skinEdit.base !== el.value) { ctx.skinEdit.base = el.value; ctx.render(); ctx.root.querySelector('[data-skin-edit-base]')?.focus(); }
+      return;
+    }
     if (!ctx.skinDraft || ctx.skinDraft.saving) return;
     if (el.matches('[data-skin-name]')) ctx.skinDraft.name = el.value;
     if (el.matches('[data-skin-base]')) {
@@ -752,6 +847,7 @@
       skinAction(() => M.remove(removed.id), snapshot => { ctx.skinSaving = false; ctx.skinRemoving = null; ctx.skinUndo = snapshot; ctx.render(); ctx.root.querySelector('[data-skin-undo]')?.focus(); }, e => { ctx.skinSaving = false; ctx.skinRemoving = null; if (!ctx.skinRemove) ctx.skinRemove = removed; ctx.render(); ctx.toast?.('!', e.message || 'Could not remove skin', 3000); }); return true;
     }
     if (ctx.skinRemove) return true;
+    if (ctx.lookTabbed && compactOn() && compactSkinAct(ctx, el)) return true;
     if (el.closest('[data-skin-undo]')) { if (ctx.skinSaving) return true; ctx.skinSaving = true; skinAction(() => M.restore(ctx.skinUndo), () => { ctx.skinSaving = false; ctx.skinUndo = null; ctx.render(); }, e => { ctx.skinSaving = false; ctx.toast?.('!', e.message || 'Could not restore skin', 3000); }); return true; }
     if (el.closest('[data-skin-undo-dismiss]')) { ctx.skinUndo = null; ctx.render(); return true; }
     const dismiss = el.closest('[data-skin-preview-dismiss]');
@@ -1166,7 +1262,7 @@
     return `<div class="st-group"><h4>Default Chats</h4><div class="st-chats-options" role="radiogroup" aria-label="Default Chats">${apps.map(a => `<button class="st-row wz-row" role="radio" aria-checked="${a.id === current}" data-chats-choice="${esc(a.id)}" ${ctx.chatsBusy ? 'disabled' : ''}><span aria-hidden="true">${a.id === current ? '◉' : '○'}</span><span class="st-tx"><b>${esc(a.id === 'wizard-chats' ? 'Wizard Chats (built in)' : a.name)}</b></span></button>`).join('')}</div>${apps.length === 1 ? '<div class="st-store-hint">Install another Chats from the <button data-chats-store>Store</button> to switch</div>' : ''}</div>`;
   } });
   /* The Settings view (mount), deep links (route) and the focus trap live in core/settings-view.js (wizard-ux issue 1665). */
-  const { cancelWait, mount, route, trap } = window.WizCore.settingsParts.view({ attention, cardHtml, chatsHost, chatsName, esc, featurePages, features, filled, mounts, pageOf, PAGES, subtitle });
+  const { cancelWait, mount, route, trap } = window.WizCore.settingsParts.view({ attention, cardHtml, chatsHost, chatsName, compactOn, esc, featurePages, features, filled, mounts, pageOf, PAGES, subtitle });
   window.WosMySkin?.on(() => { for (const m of mounts) m.render(); });
   /* Share feature counts (wizard-app-manager issue 701, box switch wizard/try-feature-counts, off by default): while it
    * is on, read the Try new features state (tried, thumbs) of every app the App Manager can't call itself (no owner

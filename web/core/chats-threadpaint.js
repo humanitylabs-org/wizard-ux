@@ -227,8 +227,8 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     else if (!isNew && c.goneFor === w.thread && c.goneNav === c.readNav && !threadAlive(w, w.thread)) msgs = threadErrHtml(c);
     else if (!turns && !isNew && !pend.length && COB) msgs = COB.rest();
     // Offline, a thread with no saved copy says why in one line, not grey bars (issue 3139): never opened here, or a
-    // routed agent's thread (live.js never keeps those on the device).
-    else if (!turns && !isNew && !pend.length && c.noSavedFor === w.thread && c.noSavedNav === c.readNav && c.err !== 'Wizard sign-in needed') msgs = `<div class="ch-empty ch-nosaved" role="status">${LIVE.agentOf?.(w.thread) ? 'This agent’s chats aren’t saved on this device' : 'No saved copy on this device yet'}. It opens once Wizard can be reached.</div>`;
+    // private agent's thread (live.js never keeps those on the device; standard agents' are kept, issue 3185).
+    else if (!turns && !isNew && !pend.length && c.noSavedFor === w.thread && c.noSavedNav === c.readNav && c.err !== 'Wizard sign-in needed') msgs = `<div class="ch-empty ch-nosaved" role="status">${LIVE.agentOf?.(w.thread) && LIVE.isPrivate?.(w.thread) ? 'This private agent’s chats aren’t saved on this device' : 'No saved copy on this device yet'}. It opens once Wizard can be reached.</div>`;
     else if (!turns && !isNew && !pend.length) msgs = c.err && (c.failN > 1 || c.err !== 'Couldn’t load this thread') ? threadErrHtml(c) : skelThread();
     else {
       const all = turns || [];

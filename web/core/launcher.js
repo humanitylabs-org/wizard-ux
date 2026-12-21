@@ -60,7 +60,9 @@
     // Any installed Wizard app may open its own Chats thread over its window (wizard-ux issue 1838): the
     // wizard-builder rule tells every app its chat is the Chats thread. The synced list stays honoured as extra ids.
     hasHostedThread: id => current.hostedThreadApps.includes(id) || installedWizardApp(id),
-    displayName: app => Object.hasOwn(current.displayNames, app.id) ? current.displayNames[app.id] : app.name,
+    // A name the box keeps wins; a box seeded before a default name was added (messenger -> Messages, 10 Dec 2026) has
+    // no entry for it, so the shipped default names it, never the Store name (wizard-messenger#937).
+    displayName: app => Object.hasOwn(current.displayNames, app.id) ? current.displayNames[app.id] : Object.hasOwn(defaults.displayNames || {}, app.id) ? defaults.displayNames[app.id] : app.name,
     onChange: fn => { listeners.add(fn); return () => listeners.delete(fn); },
   };
   window.WizLauncher.ready = load().finally(() => { settled = true; });

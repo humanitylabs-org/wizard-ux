@@ -54,8 +54,28 @@ test('an older service whose detail names no reply times never vouches', async (
   h.setDetail({ session: older });
   assert.equal(await h.L.verifiedCopy(row.id), null);
 });
-for (const agent of ['synthetic-profile', 'synthetic-container', 'synthetic-restricted', 'synthetic-private']) test(`a ${agent} thread is never stored, so nothing is verified for it`, async () => {
+// wizard-ux issue 3185: a standard-privacy agent's thread (Philosopher, any route) is kept like a main one; a private
+// agent's thread is never stored.
+for (const agent of ['synthetic-profile', 'synthetic-container', 'synthetic-restricted']) test(`a ${agent} thread is kept, so its saved copy is verified like a main one`, async () => {
   const h = await saved(agent);
+  const rows = await h.L.verifiedCopy(row.id);
+  assert.equal(rows?.at(-1)?.content, 'SYNTHETIC_SAVED_ANSWER');
+  const detail = h.reads.filter(u => u.includes('view=detail'));
+  assert.ok(detail.length === 1 && detail[0].includes(`agent=${agent}`), 'the owning agent\'s own detail vouches: ' + detail);
+});
+test('a routed copy paints as current only once its own agent\'s list read answered since the page came back', async () => {
+  const h = await saved('synthetic-profile');
+  h.L.cached = false; h.L.at = Date.now() + 1; // the main list is live
+  delete h.L.agentStatus['synthetic-profile'];
+  assert.equal(h.L.cachedMessages(row.id), null, 'no read of that agent\'s list yet: never painted as current');
+  h.L.agentStatus['synthetic-profile'] = { ok: true, error: 'offline', at: Date.now() + 1 };
+  assert.equal(h.L.cachedMessages(row.id), null, 'its last read failed: its old row can\'t vouch');
+  h.L.agentStatus['synthetic-profile'] = { ok: true, error: '', at: Date.now() + 1 };
+  assert.equal(h.L.cachedMessages(row.id)?.at(-1)?.content, 'SYNTHETIC_SAVED_ANSWER', 'a live read of its own list vouches');
+});
+test('a private agent\'s thread is never stored, so nothing is verified for it', async () => {
+  const h = await saved('synthetic-private');
   assert.equal(await h.L.verifiedCopy(row.id), null);
   assert.equal(h.reads.filter(u => u.includes('view=detail')).length, 0);
+  assert.equal(h.L.savedMessages(row.id), null);
 });

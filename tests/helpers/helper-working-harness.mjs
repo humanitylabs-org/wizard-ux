@@ -16,7 +16,7 @@ export function helperWorkingHarness({ source, row, detail, agent = '', storage 
     localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k,v) => storage.set(k,v), removeItem: k => storage.delete(k) },
     setInterval() {}, setTimeout(fn, ms) { timers.push({fn,ms}); }, addEventListener() {},
     WizConfig: { dayStart: n => n - n % 864e5 },
-    WosAgents: { isOther: id => !!id && id !== 'hermes', others: () => [], get: id => ({id, privacy:'standard'}) },
+    WosAgents: { isOther: id => !!id && id !== 'hermes', others: () => [], get: id => ({id, privacy: /private/.test(id) ? 'private' : 'standard'}), isPrivate: a => a?.privacy === 'private' },
     async fetch(url, init = {}) {
       calls.push({url, method: init.method || 'GET'});
       const u = new URL(url, 'https://test.invalid');

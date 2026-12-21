@@ -12,11 +12,14 @@
   const THREAD_ROWS_MAX = 50000; // threadRows' ceiling: 100 pages of 500
   // messages(): the pages of a recently read chat, so a re-read starts near its end (wizard-agent-service issue 761).
   const HISTORY_PAGES = new Map(), HISTORY_TAIL_MS = 60000;
+  // When Wizard last answered any read at all (wizard-ux issue 3185): a missed reachability probe counts only until then.
+  let reachedAt = 0;
   async function req(path, init = {}) {
     if (!init.signal && (!init.method || init.method === 'GET') && /^\/wizard\/hermes\/api\/sessions\/[^/?]+(?:\/messages\?|\?view=detail)/.test(path)) {
       if (globalThis.AbortSignal?.timeout) init = { ...init, signal: AbortSignal.timeout(12000) };
     }
     const r = await fetch(path, { cache: 'no-store', credentials: 'same-origin', ...init });
+    reachedAt = Date.now(); // any HTTP answer: Wizard is reachable
     if (!r.ok) { let detail; try { detail = (await r.json()).error; } catch {} const e = new Error(detail?.message || 'HTTP ' + r.status); e.status = r.status; e.code = detail?.code; throw e; }
     return r;
   }
@@ -1653,7 +1656,19 @@
   const TC_DB = 'wos-thread-cache', TC_MAX = 40, TC_BYTES = 2.5e6;
   const TC = new Map(), INFLIGHT = new Map();
   const revOf = s => s ? [s.messageCount, s.lastAssistantAt, s.lastUserAt].join('|') : '';
-  const keepable = id => !!id && !L.agentOf(id) && !(L.isPrivate && L.isPrivate(id));
+  // Main threads and standard-privacy agents' threads (wizard-ux issue 3185: Philosopher's had no offline copy). A
+  // private agent's thread, or an agent this page can't vouch for (its record not loaded), is never stored.
+  const keepable = id => { if (!id) return false; const a = L.agentOf(id), A = a ? AG() : null, rec = a ? A?.get?.(a) : null; return (!a || (!!rec && !A.isPrivate?.(rec))) && !(L.isPrivate && L.isPrivate(id)); };
+  // A kept copy belongs to the thread's own scope: a main and a routed thread can share one id. Copies stored before
+  // issue 3185 carry no agent (main threads only). Offline right after a relaunch the agent of a thread may not be
+  // known yet: a copy kept for an agent still serves an id the main list doesn't hold, unless that agent is private now.
+  const ownCopy = (c, id, loose) => {
+    if (!c) return null;
+    const mine = L.agentOf(id), ca = c.agent || '';
+    if (ca !== mine && (!loose || mine || !ca || L.sessions.some(s => s.id === id && !otherAgent(s.agent || '')))) return null;
+    const A = AG(), rec = ca && A?.get?.(ca); return rec && A.isPrivate?.(rec) ? null : c;
+  };
+  const tcGet = (id, loose) => ownCopy(TC.get(id), id, loose);
   let tcDb = null;
   const tcOpen = () => tcDb || (tcDb = new Promise(res => {
     try { const r = indexedDB.open(TC_DB, 1); r.onupgradeneeded = () => r.result.createObjectStore('t', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => res(null); r.onblocked = () => res(null); }
@@ -1680,7 +1695,8 @@
       if (keep >= rows.length) return;
       rows = rows.slice(keep); partial = true;
     }
-    const v = { id, rows, rev, at: Date.now(), ...(partial ? { partial } : {}) }; TC.set(id, v);
+    const agent = L.agentOf(id);
+    const v = { id, rows, rev, at: Date.now(), ...(agent ? { agent } : {}), ...(partial ? { partial } : {}) }; TC.set(id, v);
     const evict = K ? keepEvict(K) : [...TC.values()].sort((a, b) => b.at - a.at).slice(TC_MAX).map(x => x.id);
     for (const k of evict) TC.delete(k);
     const db = await tcOpen(); if (!db) return;
@@ -1712,8 +1728,12 @@
   // A stored copy paints only when it matches what the live list says the thread holds. Painting an older copy
   // showed the previous reply for 1-2 s before the fresh read replaced it (James, 24 Oct 2026); a skeleton is
   // honest, an outdated reply is not.
+  // A routed thread's copy (issue 3185) is vouched for only by its own agent's list: read live since the page came to
+  // the front, without an error since, and that agent's own row (a main thread can share its id).
+  const scopedRow = id => { const a = L.agentOf(id); return a ? (L.agentSessions[a] || []).find(s => s.id === id) || null : L.session(id); };
+  const scopeTrusted = id => { const a = L.agentOf(id); if (!a) return L.listTrusted(); const st = L.agentStatus[a]; return L.listTrusted() && !!st?.ok && !st.error && (st.at || 0) >= shownAt; };
   L.cachedMessages = id => {
-    const c = keepable(id) && TC.get(id), s = L.session(id); if (!c || c.partial || !s || !L.listTrusted()) return null;
+    const c = keepable(id) && tcGet(id), s = scopedRow(id); if (!c || c.partial || !s || !scopeTrusted(id)) return null;
     return String(c.rev || '').split('|').slice(0, 3).join('|') === ckOf(s) ? c.rows : null;
   };
   // Right after the phone comes back to the front the list can't vouch yet, and its read waits on everything else the
@@ -1726,15 +1746,15 @@
     if (VERIFY.has(id)) return VERIFY.get(id);
     const p = (async () => {
       await tcReady;
-      const c = TC.get(id); if (!c || c.partial || !Array.isArray(c.rows) || !c.rows.length) return null;
+      const c = tcGet(id); if (!c || c.partial || !Array.isArray(c.rows) || !c.rows.length) return null;
       const want = String(c.rev || '').split('|').slice(0, 3).join('|');
-      const raw = await (await req(`/wizard/hermes/api/sessions/${encodeURIComponent(id)}?view=detail`)).json();
+      const raw = await (await req(`/wizard/hermes/api/sessions/${encodeURIComponent(id)}?view=detail${aq(id, '&')}`)).json(); // the owning agent's own detail
       const s = normalize(raw?.session || raw);
       // An older service names no reply times on this read: it can't vouch, so nothing paints early.
       if (!s || s.id !== id || !Number.isSafeInteger(s.messageCount) || !(s.lastAssistantAt || s.lastUserAt)) return null;
       // A list read that landed meanwhile is newer than this answer's question: when it names other messages, it wins.
-      const now = L.session(id);
-      if (L.listTrusted() && now && ckOf(now) !== want) return null;
+      const now = scopedRow(id);
+      if (scopeTrusted(id) && now && ckOf(now) !== want) return null;
       return ckOf(s) === want && TC.get(id) === c ? c.rows : null;
     })().catch(() => null).finally(() => { if (VERIFY.get(id) === p) VERIFY.delete(id); });
     VERIFY.set(id, p); return p;
@@ -1755,15 +1775,21 @@
   L.answers = (ms = 600) => probing || (probing = (async () => {
     const ac = typeof AbortController === 'function' ? new AbortController() : null, t = setTimeout(() => ac?.abort(), ms);
     try { await fetch('/wizard/health', { cache: 'no-store', credentials: 'same-origin', signal: ac?.signal }); return true; }
-    catch (e) { L.stalledAt = Date.now(); L.noteReach(false); return false; }
+    catch (e) { L.stalledAt = Date.now(); return false; }
     finally { clearTimeout(t); probing = null; }
   })());
-  L.downKnown = () => {
-    if (L.error === 'offline' || (L.stalledAt && L.stalledAt > (L.at || 0))) return true;
+  // Known offline (wizard-ux issue 3185): the last list read failed, or, before one answered on this page, the last
+  // session's did. Only this may say a thread can't open; a missed probe alone never does (one slow answer on mobile
+  // data, or an Agent Service stall, is not an outage).
+  L.offlineKnown = () => {
+    if (L.error === 'offline') return true;
     if (L.at && !L.cached) return false; // a live list read answered on this page since
     try { const at = Number(localStorage.getItem(DOWN_KEY)) || 0; return at > 0 && Date.now() - at < DOWN_KEEP_MS; } catch (e) { return false; }
   };
-  L.savedMessages = id => { const c = keepable(id) && TC.get(id); return c && Array.isArray(c.rows) ? { rows: c.rows, at: c.at || 0, partial: !!c.partial } : null; };
+  // Out of reach for painting a saved copy first: known offline, or a probe got no answer since Wizard last answered.
+  L.stalled = () => !!L.stalledAt && L.stalledAt > Math.max(L.at || 0, reachedAt);
+  L.downKnown = () => L.offlineKnown() || L.stalled();
+  L.savedMessages = id => { const c = tcGet(id, true); if (c && !c.agent && !keepable(id)) return null; return c && Array.isArray(c.rows) ? { rows: c.rows, at: c.at || 0, partial: !!c.partial } : null; };
   // A thread the server answered 404 for is gone: drop its memory and IndexedDB copy so a reopen can't repaint it.
   L.forgetMessages = async id => {
     if (!id) return; TC.delete(id); HISTORY_PAGES.delete(id);
@@ -1803,8 +1829,8 @@
   /* ---- Keep chats on this device (wizard-ux issue 3132; switch wizard/keep-chats-offline, off by default) ----
    * Settings › Chats › "Keep chats on this device": Recent (the newest KEEP_RECENT chats) or All. While the switch AND
    * the owner's setting are on, every kept chat is read into the thread cache above (the same IndexedDB store) after
-   * each live list read, newest first, only the ones whose messages changed, so it stays current; never on mobile data
-   * unless the owner allows it. Pictures (and voice notes, when chosen) of kept chats are saved in Cache Storage
+   * each live list read, newest first, only the ones whose messages changed, so it stays current; on any connection
+   * (issue 3186), paused by the phone's Data Saver, or off mobile data when the owner picks Wi-Fi only. Pictures (and voice notes, when chosen) of kept chats are saved in Cache Storage
    * (KEEP_MEDIA, the one store the thread cache can't hold: binary files); offline, a kept picture that fails to load is
    * swapped for its saved copy (keepMediaError). A cap (messages plus pictures) drops the oldest chats first. Off (switch
    * or setting): none of this runs; the cache keeps its 40 newest reads as before. */
@@ -1812,7 +1838,8 @@
   const KEEP_RECENT = 50, KEEP_CAP = 200e6, KEEP_ONE = 25e6, KEEP_FILE = 15e6;
   const keepSwitch = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(KEEP_TWEAK); } catch (_) { return false; } };
   const keepRead = () => { try { const v = JSON.parse(localStorage.getItem(KEEP_KEY) || 'null'); return v && typeof v === 'object' ? v : null; } catch (_) { return null; } };
-  // The owner's choice, only while the switch is on: { on, scope: 'recent'|'all', mobile, voice, savedAt, bytes }.
+  // The owner's choice, only while the switch is on: { on, scope: 'recent'|'all', wifiOnly, voice, savedAt, bytes }.
+  // (An older `mobile` key, from when Wi-Fi only was the default, is ignored: every setting saves on mobile data now.)
   const keepPrefs = () => { if (!keepSwitch()) return null; const v = keepRead(); return v && v.on === true ? v : null; };
   const SIZE = new WeakMap(); // kept copy -> [voice?, bytes of its messages + kept media], memory only
   const actOf = id => { const s = L.session(id); return Date.parse(s?.activityAt || s?.lastAssistantAt || s?.lastUserAt || s?.updatedAt || '') || TC.get(id)?.at || 0; };
@@ -1836,13 +1863,15 @@
   };
   // The chats the owner asked to keep, newest first: worked out once per list read (every tcPut asks).
   let wantMemo = null;
+  // Standard-privacy agents' chats count too (wizard-ux issue 3185); keepable() leaves private agents' out.
   function keepWant(K) {
-    const all = L.sessions || [];
-    if (wantMemo && wantMemo.all === all && wantMemo.n === all.length && wantMemo.scope === K.scope) return wantMemo.out;
+    const lists = [L.sessions || [], ...Object.values(L.agentSessions || {})], sizes = lists.map(x => x.length).join(',');
+    if (wantMemo && wantMemo.sizes === sizes && wantMemo.lists.every((x, i) => x === lists[i]) && wantMemo.lists.length === lists.length && wantMemo.scope === K.scope) return wantMemo.out;
+    const all = lists.flat();
     const list = all.filter(s => s && s.id && !s.optimistic && !s.synthetic && !s.hidden && keepable(s.id))
       .sort((a, b) => actOf(b.id) - actOf(a.id));
     const out = K.scope === 'all' ? list : list.filter(s => !s.archived).slice(0, KEEP_RECENT);
-    wantMemo = { all, n: all.length, scope: K.scope, out }; return out;
+    wantMemo = { lists, sizes, scope: K.scope, out }; return out;
   }
   // What stays: the 40 newest reads (as with the setting off) and every chat asked for, then the cap, oldest chat first.
   function keepEvict(K) {
@@ -1854,9 +1883,9 @@
     }
     return vals.filter(x => !stay.has(x.id)).map(x => x.id);
   }
-  // Wi-Fi only unless allowed: the browser names the link where it can (Android Chrome); a desktop without
-  // connection.type is on its own network.
-  const keepNetOk = K => navigator.onLine !== false && (K.mobile || navigator.connection?.type !== 'cellular');
+  // Any connection, unless the phone's Data Saver is on (as saving() above) or the owner picked Wi-Fi only: the browser
+  // names the link where it can (Android Chrome); a desktop without connection.type is on its own network.
+  const keepNetOk = K => navigator.onLine !== false && !navigator.connection?.saveData && (!K.wifiOnly || navigator.connection?.type !== 'cellular');
   const keepTell = () => { try { window.dispatchEvent(new Event('wos:keep-chats')); } catch (_) {} };
   // The shell worker (sw.js) keeps the shell's own files so Wizard opens offline. The phone page registers it on load
   // (pwa-install.js, offline-session.js); a desktop page only does here, with the setting on, with the same options.
@@ -1990,12 +2019,13 @@
   L.keepChats = {
     switchOn: keepSwitch,
     on: () => !!keepPrefs(),
-    status: () => { const K = keepPrefs(); return { ...KEEP, on: !!K, scope: K?.scope || 'recent', mobile: !!K?.mobile, voice: !!K?.voice, savedAt: K?.savedAt || 0, bytes: K?.bytes || 0 }; },
+    status: () => { const K = keepPrefs(); return { ...KEEP, on: !!K, scope: K?.scope || 'recent', wifiOnly: !!K?.wifiOnly, voice: !!K?.voice, savedAt: K?.savedAt || 0, bytes: K?.bytes || 0 }; },
     // Only the owner's tap in Settings writes this (switch on).
     set(patch) {
       if (!keepSwitch()) return;
-      const v = { on: false, scope: 'recent', mobile: false, voice: false, savedAt: 0, bytes: 0, ...(keepRead() || {}) };
-      for (const k of ['on', 'mobile', 'voice']) if (typeof patch[k] === 'boolean') v[k] = patch[k];
+      const v = { on: false, scope: 'recent', wifiOnly: false, voice: false, savedAt: 0, bytes: 0, ...(keepRead() || {}) };
+      delete v.mobile;
+      for (const k of ['on', 'wifiOnly', 'voice']) if (typeof patch[k] === 'boolean') v[k] = patch[k];
       if (patch.scope === 'recent' || patch.scope === 'all') v.scope = patch.scope;
       if (('scope' in patch || 'voice' in patch) && v.on) v.savedAt = 0;
       try { localStorage.setItem(KEEP_KEY, JSON.stringify(v)); } catch (_) {}
