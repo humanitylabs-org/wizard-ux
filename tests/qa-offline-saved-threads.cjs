@@ -1,7 +1,7 @@
 'use strict';
 // wizard-ux issue 3139 in a real browser: offline, every thread this phone already opened paints its saved copy at
 // once (labelled), never the grey skeleton, both when Wizard's reads fail at once (airplane mode, setOffline) and when
-// they hang (an Android VPN still up: nothing answers). A thread never opened on this device says so in one line.
+// they hang (an Android VPN still up: nothing answers). A thread never opened on this device says so in one line once Wizard is known down (issue 3185: not on a missed probe alone).
 // Back online, the thread refreshes to the live copy with no duplicate turns.
 // Phone 412x915 (Nebula), desktop 1440x900 and narrow desktop 900x800. Synthetic transport only.
 // Each case also reloads the shell while offline (the app relaunched in airplane mode: static files still load from
@@ -151,8 +151,13 @@ const CASES = (process.env.QA_CASES || 'phone-fail,phone-hang,phone-silent,phone
             assert.equal(o.saved, true, `${k}: labelled as a saved copy ${JSON.stringify(o)}`);
             assert.equal(o.answers, 1, `${k}: one copy of the answer`);
           }
-          assert.equal(entry.neverSkel, false, 'a never-opened thread shows no grey bars: ' + entry.never);
-          assert.match(entry.never, /No saved copy on this device yet/, 'it says so in one line: ' + entry.never);
+          // 'silent': reads hang but nothing says Wizard is down yet (the device is online, the list hasn't failed): a
+          // missed probe alone is not an outage (wizard-ux issue 3185), so a never-opened thread keeps loading, no line.
+          if (c.mode === 'silent') assert.doesNotMatch(entry.never, /No saved copy on this device yet/, 'only a missed probe: still loading, no line: ' + entry.never);
+          else {
+            assert.equal(entry.neverSkel, false, 'a never-opened thread shows no grey bars: ' + entry.never);
+            assert.match(entry.never, /No saved copy on this device yet/, 'it says so in one line: ' + entry.never);
+          }
           assert.equal(entry.onlineFresh, true, 'back online the live copy paints: ' + entry.online.tail);
           assert.equal(entry.online.saved, false, 'and drops the saved-copy label');
           assert.equal(entry.online.answers, 1, 'no duplicate turns');

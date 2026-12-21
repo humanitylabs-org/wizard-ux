@@ -12,9 +12,10 @@ import { helperWorkingHarness, liveSource } from './helpers/helper-working-harne
 const outbox = readFileSync(new URL('../web/core/chats-outbox.js', import.meta.url), 'utf8');
 const savedFirstCode = between(outbox, '  const SLOW_READ_MS', '  async function loadThread(');
 
-function opener({ down = false, trusted = true, saved = null, onLine = true, net = 'online', answers = true } = {}) {
+// down: Wizard known offline (the list read failed); stalled: only a probe got no answer since Wizard last answered.
+function opener({ down = false, stalled = false, trusted = true, saved = null, onLine = true, net = 'online', answers = true } = {}) {
   const c = { readNav: 1 }, w = { id: 'w', thread: 'A' }, paints = [], timers = [], probes = [];
-  const LIVE = { savedLoaded: Promise.resolve(), downKnown: () => down, listTrusted: () => trusted, savedMessages: id => (id === 'A' ? saved : null),
+  const LIVE = { savedLoaded: Promise.resolve(), downKnown: () => down || stalled, offlineKnown: () => down, listTrusted: () => trusted, savedMessages: id => (id === 'A' ? saved : null),
     answers: ms => { probes.push(ms); return Promise.resolve(answers); } };
   const ctx = { CH: { w: c }, W: { w }, ch: () => c, LIVE, toTurns: rows => rows.map(r => ({ t: r.content })), elOf: () => ({}),
     renderLive: () => paints.push(structuredClone({ turns: c.turns, savedFor: c.savedFor, noSavedFor: c.noSavedFor })),
@@ -26,7 +27,7 @@ const flush = () => new Promise(r => setTimeout(r, 0));
 const SAVED = { rows: [{ content: 'q' }, { content: 'SAVED_ANSWER' }], at: 123 };
 
 test('known offline: the saved copy paints at once, labelled, before any read answers', async () => {
-  for (const known of [{ down: true }, { onLine: false }, { net: 'offline' }]) {
+  for (const known of [{ down: true }, { stalled: true }, { onLine: false }, { net: 'offline' }]) {
     const o = opener({ ...known, saved: SAVED });
     assert.equal(o.run(), false); await flush();
     assert.deepEqual(o.c.turns.map(t => t.t), ['q', 'SAVED_ANSWER'], JSON.stringify(known));
@@ -37,9 +38,19 @@ test('known offline: the saved copy paints at once, labelled, before any read an
 });
 
 test('known offline with no saved copy: says it was never opened here instead of grey bars', async () => {
-  const o = opener({ down: true });
+  for (const known of [{ down: true }, { onLine: false }, { net: 'offline' }]) {
+    const o = opener(known);
+    o.run(); await flush();
+    assert.equal(o.c.turns, undefined); assert.equal(o.c.noSavedFor, 'A', JSON.stringify(known)); assert.equal(o.c.noSavedNav, 1);
+  }
+});
+
+// wizard-ux issue 3185: on 5G with a VPN, or during an Agent Service stall, one missed probe hid every agent thread
+// behind "aren't saved on this device" while Wizard was answering. A missed probe alone is not an outage.
+test('online with only a missed probe and no saved copy: the loading state stays, never the line', async () => {
+  const o = opener({ stalled: true });
   o.run(); await flush();
-  assert.equal(o.c.turns, undefined); assert.equal(o.c.noSavedFor, 'A'); assert.equal(o.c.noSavedNav, 1);
+  assert.equal(o.c.noSavedFor, undefined); assert.equal(o.paints.length, 0, 'nothing painted over the loading state');
 });
 
 test('online, a read that answers or a box that answers the probe changes nothing', async () => {
@@ -64,7 +75,7 @@ test('reads that hang with nothing known yet: no answer to the probe paints the 
   shown.timers[0].fn(); await flush();
   assert.equal(shown.c.savedFor, 'A'); assert.equal(shown.c.turns[0].t, 'CACHED');
   const none = opener({ answers: false }); none.run(); none.c.loading = { sid: 'A', nav: 1 }; none.timers[0].fn(); await flush();
-  assert.equal(none.c.noSavedFor, 'A', 'no copy: the one line');
+  assert.equal(none.c.noSavedFor, undefined, 'no copy: the loading state stays while the read runs (issue 3185)'); assert.equal(none.paints.length, 0);
   const moved = opener({ saved: SAVED, answers: false });
   moved.run(); moved.c.loading = { sid: 'A', nav: 1 }; moved.c.readNav = 2; moved.timers[0].fn(); await flush();
   assert.equal(moved.c.turns, undefined, 'a later open never gets this open\'s copy');
@@ -114,27 +125,52 @@ test('Wizard out of reach is remembered across a relaunch until a list read answ
   assert.equal(old.L.downKnown(), false, 'forgotten after an hour');
 });
 
-// Main versus routed (AGENTS.md "Agent chat parity"): live.js never keeps a routed agent's thread on the device, so
-// offline it has no saved copy; the one line names that instead of claiming the thread was never opened.
+// Main versus routed (AGENTS.md "Agent chat parity"): live.js keeps a standard agent's thread like a main one (issue
+// 3185) and never a private agent's, so offline that one has no saved copy; its line names that instead of claiming the
+// thread was never opened.
 const threadpaint = readFileSync(new URL('../web/core/chats-threadpaint.js', import.meta.url), 'utf8');
 const noSavedCode = between(threadpaint, '    // Offline, a thread with no saved copy says why', '    else if (!turns && !isNew && !pend.length) msgs = c.err');
 const noSavedLine = (agent, c) => vm.runInNewContext(`let msgs = ''; if (false) {}\n${noSavedCode}; msgs`,
-  { turns: null, isNew: false, pend: [], c, w: { thread: 'A' }, LIVE: { agentOf: id => (id === 'A' ? agent : '') } });
+  { turns: null, isNew: false, pend: [], c, w: { thread: 'A' }, LIVE: { agentOf: id => (id === 'A' ? agent : ''), isPrivate: id => id === 'A' && /private/.test(agent) } });
 
 test('main and routed threads with no saved copy each say why in one line, offline', async () => {
   const c = { readNav: 1, noSavedFor: 'A', noSavedNav: 1 };
   assert.match(noSavedLine('', c), /ch-nosaved.*No saved copy on this device yet\. It opens once Wizard can be reached/);
-  assert.match(noSavedLine('helper', c), /ch-nosaved.*This agent’s chats aren’t saved on this device\./);
+  assert.match(noSavedLine('helper', c), /ch-nosaved.*No saved copy on this device yet\./, 'a standard agent\'s thread is kept: never opened here');
+  assert.match(noSavedLine('private-helper', c), /ch-nosaved.*This private agent’s chats aren’t saved on this device\./);
   assert.equal(noSavedLine('', { ...c, noSavedNav: 2 }), '', 'only within the open that found no copy');
   assert.equal(noSavedLine('', { ...c, err: 'Wizard sign-in needed' }), '', 'sign-in keeps its own message');
   const routed = opener({ down: true, saved: null }); routed.run(); await flush();
-  assert.equal(routed.c.noSavedFor, 'A', 'a routed thread (no saved copy kept) gets the line, not grey bars');
+  assert.equal(routed.c.noSavedFor, 'A', 'a private agent\'s thread (no saved copy kept) gets the line, not grey bars');
 });
 
-test('a routed thread is never kept on the device, so savedMessages has nothing for it', async () => {
-  const h = helperWorkingHarness({ source: liveSource(), row, detail: { session: row }, agent: 'helper' });
+test('a standard agent\'s thread is kept on the device; a private agent\'s never is', async () => {
+  const read = async agent => {
+    const h = helperWorkingHarness({ source: liveSource(), row, detail: { session: row }, agent });
+    const original = h.context.fetch;
+    h.context.fetch = async (url, init) => String(url).includes('/messages?') ? { ok: true, json: async () => ({ data: [{ id: 1, role: 'user', content: 'hi', timestamp: 1 }], has_more: false }) } : original(url, init);
+    await h.poll(); await h.L.messages(row.id);
+    return h.L.savedMessages(row.id);
+  };
+  assert.equal((await read('philosopher'))?.rows?.[0]?.content, 'hi', 'Philosopher (standard): saved like a main thread');
+  assert.equal(await read('synthetic-private'), null, 'a private agent: never stored');
+});
+
+test('a missed probe is forgotten once Wizard answers any read, and is never remembered across a relaunch', async () => {
+  const storage = new Map();
+  const h = helperWorkingHarness({ source: liveSource(), row, detail: { session: row }, storage });
+  h.context.WosAgents.ready = true;
+  Object.assign(h.context, { setTimeout, clearTimeout });
+  await h.poll();
   const original = h.context.fetch;
-  h.context.fetch = async (url, init) => String(url).includes('/messages?') ? { ok: true, json: async () => ({ data: [{ id: 1, role: 'user', content: 'hi', timestamp: 1 }], has_more: false }) } : original(url, init);
-  await h.poll(); await h.L.messages(row.id);
-  assert.equal(h.L.savedMessages(row.id), null);
+  h.context.fetch = async (url, init) => String(url).includes('/wizard/health') ? Promise.reject(new TypeError('aborted')) : original(url, init);
+  h.advance(5);
+  assert.equal(await h.L.answers(600), false);
+  assert.equal(h.L.downKnown(), true, 'reads count as stalled: a saved copy may paint first');
+  assert.equal(h.L.offlineKnown(), false, 'but Wizard is not known offline');
+  assert.equal(storage.has('wos.wizard-unreachable.v1'), false, 'a missed probe is not remembered across a relaunch');
+  h.advance(5);
+  h.context.fetch = original;
+  await h.L.sessionInfo(row.id).catch(() => {});
+  assert.equal(h.L.downKnown(), false, 'any answer from Wizard clears it');
 });
