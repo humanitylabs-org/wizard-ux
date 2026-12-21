@@ -49,13 +49,14 @@ test('Landscapes stays the default and every WizardOS option is listed', () => {
   }
 });
 
-test('twinned skins keep Skins alongside Background cards and separate Dark | Light mode', () => {
+test('twinned skins keep Background cards and separate Dark | Light mode on the Background tab', () => {
   const { S, documentElement } = skinsRuntime({ 'wos.skin': 'landscapes' }); documentElement.dataset.shell = 'phone';
   assert.equal(S.wallpaperable, true);
   const v = settingsView({ WosSkin: S });
+  v.view.context.lookTab = 'background'; v.view.render(true);
   const page = () => { const doc = createDocument(); doc.body.innerHTML = v.html(); return doc.body; };
   let body = page();
-  assert.deepEqual(body.querySelectorAll('h4').map(h => h.textContent).slice(0, 3), ['Skins', 'Mode', 'Background'], 'Skins stays beside Background and Mode');
+  assert.deepEqual(body.querySelectorAll('[data-settings-feature="look"] h4').map(h => h.textContent).slice(0, 2), ['Mode', 'Background']);
   assert.deepEqual(body.querySelectorAll('[data-bgpick]').map(b => b.dataset.bgpick), ['plain', 'landscapes', ...SCENES]);
   assert.ok(body.querySelectorAll('[data-bgpick]').every(b => b.className === 'skp-card'), 'the same cards as Colors');
   assert.equal(body.querySelector('[data-bgpick][aria-pressed="true"]').dataset.bgpick, 'landscapes');
@@ -69,7 +70,9 @@ test('twinned skins keep Skins alongside Background cards and separate Dark | Li
   body = page(); assert.equal(body.querySelector('[data-bgpick][aria-pressed="true"]').dataset.bgpick, 'plain');
   // A skin with no twins shows no Background or Mode.
   const one = skinsRuntime({ 'wos.skin': 'nebula' }); one.documentElement.dataset.shell = 'phone';
-  const doc = createDocument(); doc.body.innerHTML = settingsView({ WosSkin: one.S }).html();
+  const doc = createDocument();
+  const ov = settingsView({ WosSkin: one.S }); ov.view.context.lookTab = 'background'; ov.view.render(true);
+  doc.body.innerHTML = ov.html();
   assert.equal(doc.body.querySelectorAll('[data-bgpick], [data-skinmode]').length, 0);
   assert.doesNotMatch(read('web/core/settings.js'), /register\(\{ id: 'wallpaper'/);
 });

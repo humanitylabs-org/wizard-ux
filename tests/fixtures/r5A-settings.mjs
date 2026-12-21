@@ -26,6 +26,6 @@ export function settingsWorld({ shell = 'phone', adapter = {}, scope = {} } = {}
     s, W: s.WosSettings, doc, root, view, text,
     pages: () => root.querySelectorAll('[data-st-page]').map(b => b.dataset.stPage),
     groups: () => root.querySelectorAll('.st-navgroup').map(text),
-    open(page) { const b = root.querySelector(`[data-st-page="${page}"]`); if (!b) throw new Error('no page ' + page); b.click(); return root; },
+    open(page, tab) { const b = root.querySelector(`[data-st-page="${page}"]`); if (!b) throw new Error('no page ' + page); b.click(); if (tab) { const t = root.querySelector(`[data-st-tab="${tab}"]`); if (t) t.click(); } return root; },
   };
 }

@@ -66,9 +66,9 @@ function lookPage(shell = 'phone', experience) {
 test('Settings › Look is one list of skins: every colour, then own skins, without a Chats pairing', async () => {
   const h = lookPage();
   const html = h.html();
-  const looks = html.match(/<div class="skp" role="group" aria-label="Skins">([\s\S]*?)<\/div><\/div>/)?.[1] || '';
+  const looks = html.match(/<div class="skp" role="group" aria-label="Built-in skins">([\s\S]*?)<\/div><\/div>/)?.[1] || '';
   for (const id of ['nebula', 'grove', 'obsidian', 'obsidian-light']) assert.match(looks, new RegExp(`data-skinpick="${id}"`), id);
-  assert.match(looks, /data-ownskin="own-1"[^>]*>[\s\S]*Quiet morning/, 'own skins are looks in the same row, under their own names');
+  assert.match(html, /data-ownskin="own-1"[^>]*>[\s\S]*Quiet morning/, 'own skins are their own rows, above Built-in skins');
   assert.doesNotMatch(html, /data-skinfamily=/, 'no family tiles');
   assert.doesNotMatch(html, /data-chats-suggest|suggestion/, 'no Chats pairing');
   h.act('look', 'data-skinpick', 'obsidian-light'); await tick();
@@ -129,6 +129,7 @@ test('features on for everyone are plain settings where they act, not tweaks', a
     tweak('miguel/ai-apps', { layout: 'ai-apps', name: 'AI apps' }), tweak('miguel/send-and-go', { name: 'Send and go' })];
   // On a desktop with standard views, the view tweaks move to the Shell view picker; built-ins stay out either way.
   const desk = lookPage('desktop', experienceStub(tweaks, { desktopViews: [{ id: 'classic', name: 'Desks' }, { id: 'ai-apps', name: 'AI apps' }], desktopView: 'classic' }));
+  desk.view.context.lookTab = 'window'; desk.view.render(true);
   const look = desk.html().match(/<section data-settings-feature="look">[\s\S]*?<\/section>/)[0];
   assert.match(look, /data-desktop-view="ai-apps"/, 'the view is a Shell view choice');
   assert.doesNotMatch(look, /data-tweak-toggle=/, 'no switch on Look');

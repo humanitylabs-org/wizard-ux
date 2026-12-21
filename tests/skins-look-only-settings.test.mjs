@@ -52,15 +52,18 @@ for (const shell of ['phone', 'desktop']) test(`${shell}: Look is one list of sk
   assert.doesNotMatch(html, /data-skinfamily=/, 'no skin family row');
   assert.doesNotMatch(html, /Looks/, 'called skins, not looks (James, 27 Nov)');
   assert.doesNotMatch(html, /<h4>Colors<\/h4>|<h4>Skin<\/h4>/, 'no separate Colors row');
-  const list = html.match(/aria-label="Skins">([^]*?)<\/div><\/div>/)?.[1] || '';
-  assert.match(list, /data-skinpick="nebula"[^]*data-skinpick="sepia"[^]*data-ownskin="mine"[^]*data-newskin/, 'colours, then own skins, then + New skin, in one list');
-  for (const id of ['nebula', 'grove', 'obsidian', 'obsidian-light', 'sepia']) assert.match(html, new RegExp(`data-skinpick="${id}"`), id);
+  // Compact Settings (wizard-ux issue 3183): own skins (then + New skin) sit above Built-in skins, each its own group.
+  assert.match(html, /My skins[^]*data-newskin[^]*data-ownskin="mine"[^]*Built-in skins[^]*data-skinpick="nebula"[^]*data-skinpick="sepia"/, 'own skins, then + New skin, then colours');
+  const list = html.match(/aria-label="Built-in skins">([^]*?)<\/div><\/div>/)?.[1] || '';
+  for (const id of ['nebula', 'grove', 'obsidian', 'obsidian-light', 'sepia']) assert.match(list, new RegExp(`data-skinpick="${id}"`), id);
   assert.doesNotMatch(html, /data-skinpick="landscapes/, 'landscapes are a background, not a colour');
   assert.match(html, /data-skinpick="nebula" aria-pressed="true"/);
   assert.doesNotMatch(html, /data-try-features|data-tweak-toggle="miguel\/sample-switch"/, 'no feature switches on Look');
   assert.doesNotMatch(html, /skins-look-only/, 'the old switch is gone');
-  assert.match(html, /data-tweak-toggle="miguel\/orb-shell"/, 'views stay with Look');
-  assert.match(html, /data-skinimport/, 'skin import stays');
+  h.view.context.lookTab = 'window'; h.view.render(true);
+  const window = h.root.innerHTML;
+  assert.match(window, /data-tweak-toggle="miguel\/orb-shell"/, 'views stay with Look');
+  assert.match(window, /data-skinimport/, 'skin import stays');
   h.view.destroy();
 });
 

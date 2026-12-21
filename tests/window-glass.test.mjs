@@ -66,7 +66,7 @@ test('values clamp to 60–100 %, junk is ignored, and reset returns to the skin
 test('Settings › Look carries the slider; CSS routes every window through the shared token only when chosen', () => {
   const b = boot({ 'wos.skin': 'nebula' });
   const w = settingsWorld({ shell: 'desktop', scope: { WosSkin: b.S } });
-  w.open('appearance');
+  w.open('appearance', 'window');
   const range = w.root.querySelector('[data-settings-feature="window-glass"] input[data-wg-range]');
   assert.ok(range, 'Look shows the window opacity slider');
   assert.equal(range.getAttribute('type'), 'range');

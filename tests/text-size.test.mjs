@@ -53,7 +53,7 @@ test('Settings › Look shows Text size for everyone; a tap picks the size', () 
   for (const shell of ['desktop', 'phone']) {
     const b = boot();
     const w = settingsWorld({ shell, scope: { WosSkin: b.S } });
-    w.open('appearance');
+    w.open('appearance', 'window');
     const sec = w.root.querySelector('[data-settings-feature="text-size"]');
     assert.ok(sec, shell + ': Look shows Text size');
     const buttons = sec.querySelectorAll('[data-text-size]');

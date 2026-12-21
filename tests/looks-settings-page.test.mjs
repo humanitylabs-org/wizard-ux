@@ -46,19 +46,24 @@ for (const shell of ['phone', 'desktop']) test(`${shell}: Looks on, the Appearan
   assert.equal(heading(h.root.innerHTML), 'Display');
   // Skins and colours, Text size and the desktop's layout switches moved to Display, nothing deleted.
   h.view.focus('display');
+  h.view.context.lookTab = 'window'; h.view.render(true);
   const display = h.root.innerHTML;
   assert.equal(heading(display), 'Display');
   const off = harness({ looks: false, shell }); off.view.focus('appearance');
+  off.view.context.lookTab = 'window'; off.view.render(true);
   assert.deepEqual(sections(display).sort(), sections(off.root.innerHTML).sort(), 'Display holds every section Appearance had');
   off.view.destroy();
-  assert.match(display, /data-skinpick/, 'an owner on Classic can still pick his skin');
-  assert.match(display, /data-tweak-toggle="wizard\/bottom-bar"/);
+  h.view.context.lookTab = 'skins'; h.view.render(true);
+  assert.match(h.root.innerHTML, /data-skinpick/, 'an owner on Classic can still pick his skin');
+  h.view.context.lookTab = 'window'; h.view.render(true);
+  assert.match(h.root.innerHTML, /data-tweak-toggle="wizard\/bottom-bar"/);
   h.view.destroy();
 });
 
 test('Looks off: Appearance exactly as before (skins, text size, desktop switches), no Display page', () => {
   const h = harness({ looks: false });
   h.view.focus('appearance');
+  h.view.context.lookTab = 'window'; h.view.render(true);
   const html = h.root.innerHTML;
   assert.equal(heading(html), 'Appearance');
   const ids = sections(html);

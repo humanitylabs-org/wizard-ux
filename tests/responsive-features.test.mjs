@@ -180,6 +180,7 @@ test('Settings shows a "Try new features" page on For testers and hides it on Fo
     sandbox.WosExperience = { state:{ owner:'miguel', busy:false, error:'', channel, locked: channel === 'stable', tweaks:[t, view], active:[] } };
     for (const { root, view: v } of roots) {
       v.focus('look'); assert.equal(v.page, 'appearance');
+      v.context.lookTab = 'window'; v.render(true);
       const html = root.innerHTML;
       assert.match(html, /data-tweak-toggle="miguel\/orb-shell"/, channel + ': views stay');
       assert.doesNotMatch(html, /WizardOS Tracker/, 'Settings is self-contained: no pointer to the Tracker');

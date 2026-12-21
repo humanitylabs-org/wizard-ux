@@ -139,7 +139,7 @@ async function renderSettings(root, { shell, android }) {
   const mounted = S.mount(el, { shell, live: { ok: true, onChange: () => () => {} }, helpSub: 'Gestures, keys and the practice tour', barMics: () => ({ get: () => false, set() {} }), sideReady: () => false });
   for (let i = 0; i < 6; i++) await tick();
   mounted.render(true);
-  const pages = [...el.innerHTML.matchAll(/data-st-page="([^"]+)"[^>]*><span class="st-tx"><b>([^<]*)<\/b>/g)].map(m => ({ id: m[1], title: decode(m[2]) }));
+  const pages = [...el.innerHTML.matchAll(/data-st-page="([^"]+)"[^>]*>(?:<span class="cs-ic">[\s\S]*?<\/span>)?<span class="st-tx"><b>([^<]*)<\/b>/g)].map(m => ({ id: m[1], title: decode(m[2]) }));
   const groupOf = id => S.systemPages.includes(id) ? 'System' : '';
   const out = [];
   for (const p of pages) {
@@ -147,6 +147,23 @@ async function renderSettings(root, { shell, android }) {
     const body = el.innerHTML.slice(el.innerHTML.indexOf('<header class="st-page-head">'));
     const sections = [...body.matchAll(/<section data-settings-feature="([^"]+)">([\s\S]*?)<\/section>(?=<section data-settings-feature=|<\/div><\/div>|$)/g)]
       .filter(m => !m[1].startsWith('probe:')).map(m => ({ id: m[1], controls: controls(m[2]) }));
+    // Appearance/Display (compact Settings, wizard-ux issue 3183): Skins is on screen first; Background and Window
+    // sit behind the other tabs (Window also holds every other Appearance feature, e.g. window-glass, text-size).
+    // Visit each tab so every control and section still gets a help line.
+    if (body.includes('cs-tabs')) {
+      for (const tab of ['background', 'window']) {
+        mounted.context.lookTab = tab; mounted.render(true);
+        const tabBody = el.innerHTML.slice(el.innerHTML.indexOf('<header class="st-page-head">'));
+        const tabSections = [...tabBody.matchAll(/<section data-settings-feature="([^"]+)">([\s\S]*?)<\/section>(?=<section data-settings-feature=|<\/div><\/div>|$)/g)]
+          .filter(m => !m[1].startsWith('probe:'));
+        for (const [, id, html] of tabSections) {
+          const existing = sections.find(s => s.id === id);
+          if (!existing) { sections.push({ id, controls: controls(html) }); continue; }
+          const seen = new Set(existing.controls.map(c => c.label));
+          for (const c of controls(html)) if (!seen.has(c.label)) { seen.add(c.label); existing.controls.push(c); }
+        }
+      }
+    }
     out.push({ ...p, group: groupOf(p.id), sections });
   }
   return { pages: out, features: S.features.filter(f => !f.id.startsWith('probe:')), loaded, failed };

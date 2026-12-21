@@ -101,7 +101,9 @@ test('invalid saved desktop images fall back without changing Mizel; renderer an
   // shared scenes, Custom) even on a palette without twins; the phone does not.
   const look = shell => {
     const { S, documentElement } = skinsRuntime({ 'wos.skin': 'nebula' }); documentElement.dataset.shell = shell;
-    const doc = createDocument(); doc.body.innerHTML = settingsView({ shell, WosSkin: S }).html();
+    const v = settingsView({ shell, WosSkin: S });
+    v.view.context.lookTab = 'background'; v.view.render(true);
+    const doc = createDocument(); doc.body.innerHTML = v.html();
     return { S, picks: doc.body.querySelectorAll('[data-bgpick]').map(b => b.dataset.bgpick), living: doc.body.querySelector('[data-bgpick="living"]')?.getAttribute('aria-label') };
   };
   const desk = look('desktop');

@@ -1921,6 +1921,7 @@
     "core/chats.css",
     "core/chats.js",
     "core/commands.js",
+    "core/compact-settings.css",
     "core/companion-legacy.js",
     "core/companion-pane.js",
     "core/composer-input.js",

@@ -42,17 +42,21 @@ function look(shell, ownSkins = false) {
 const ticks = async (n = 5) => { for (let i = 0; i < n; i++) await Promise.resolve(); };
 
 // owner-correction: humanitylabs-org/wizard-ux#1190 · 2026-11-27 · "call these skins, not looks. I did not approve renaming them to looks. They're called skins, but otherwise, yes, that's approved."
+// Compact Settings (wizard-ux issue 3183, on for everyone, approved via switch-default/show-and-tell): the one list
+// became My skins (your own) above Built-in skins, plus a Background and a Window tab; still called skins, never looks.
 for (const shell of ['phone', 'desktop']) test(`${shell}: Look is one list of skins: every colour, own skins and + New skin`, async () => {
   const h = look(shell, true), M = h.s.WosMySkin;
   M.recipes = [{ id: 'own-1', name: 'Quiet', base: 'obsidian-light', tweaks: {} }];
   h.view.render();
   const html = () => h.root.innerHTML;
-  assert.match(html(), /<h4>Skins<\/h4>/);
-  assert.match(html(), /role="group" aria-label="Skins"/);
+  assert.match(html(), /<h4>Built-in skins<\/h4>/);
+  assert.match(html(), /role="group" aria-label="Built-in skins"/);
   for (const id of ['nebula', 'grove', 'obsidian', 'obsidian-light']) assert.match(html(), new RegExp(`data-skinpick="${id}"`), 'every colour of every skin');
   assert.match(html(), /data-ownskin="own-1"/, 'own skins stay in the one list');
   assert.match(html(), /data-newskin/, '+ New skin stays');
+  h.view.context.lookTab = 'window'; h.view.render(true);
   assert.match(html(), /data-skinimport/, 'skin import stays');
+  h.view.context.lookTab = 'skins'; h.view.render(true);
   assert.doesNotMatch(html(), /data-skinfamily=/, 'no separate skin families');
   assert.doesNotMatch(html(), /Looks/, 'they are called skins, not looks');
   assert.match(html(), /data-skinpick="nebula" aria-pressed="true"/);
@@ -112,8 +116,9 @@ for (const shell of ['phone', 'desktop']) test(`${shell}: a worn own skin is a l
   assert.equal(h.picked.at(-1), 'nebula', 'then the colour is worn');
   left = false;
   M.active = { id: 'own-1', name: 'Quiet', base: 'obsidian-light', tweaks: {} };
+  // Compact Settings (wizard-ux issue 3183): tapping the skin you already wear is a no-op; pick a colour to take it off.
   h.act('data-ownskin', 'own-1'); await ticks();
-  assert.equal(left, true, 'tapping the worn own skin takes it off');
+  assert.equal(left, false, 'tapping the worn own skin again does nothing');
   h.view.destroy();
 });
 
@@ -155,7 +160,7 @@ for (const shell of ['phone', 'desktop']) test(`${shell}: New skin is a name, a 
   h.act('data-newskin', '');
   assert.equal(h.view.back(), true, 'Back leaves New skin, not Wizard');
   assert.equal(h.view.context.skinDraft, null);
-  assert.match(h.root.innerHTML, /aria-label="Skins"/);
+  assert.match(h.root.innerHTML, /aria-label="Built-in skins"/);
   h.view.destroy();
 });
 
@@ -191,7 +196,7 @@ for (const shell of ['phone', 'desktop']) test(`${shell}: Look lists only the vi
     { id: 'test/ordinary', name: 'Ordinary', shells: ['desktop'] },
   ];
   h.s.WosExperience.state = { shell, tweaks: items };
-  h.view.render();
+  h.view.context.lookTab = 'window'; h.view.render(true);
   const visible = id => id === 'miguel/ai-apps' ? shell === 'desktop' : id === 'test/phone' ? shell === 'phone' : false;
   for (const t of items) assert.equal(h.root.innerHTML.includes(`data-tweak-toggle="${t.id}"`), visible(t.id), t.id);
   h.view.destroy();

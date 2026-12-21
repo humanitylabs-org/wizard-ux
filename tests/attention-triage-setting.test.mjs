@@ -62,7 +62,7 @@ function settingsHarness(channel) {
   const root = { innerHTML: '', scrollTop: 0, dataset: {}, classList: { add() {} }, contains: () => false,
     querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, removeEventListener() {} };
   const view = s.WosSettings.mount(root, { shell: 'phone', live: { ok: true } });
-  const page = id => { view.focus(id); return view.page === id ? root.innerHTML : ''; };
+  const page = id => { view.focus(id); if (view.context) { view.context.lookTab = 'window'; view.render(true); } return view.page === id ? root.innerHTML : ''; };
   const act = (value, page = 'chats') => view.dispatch({ closest: sel => sel === '[data-settings-feature]'
     ? { dataset: { settingsFeature: 'owner-settings-' + page } } : sel === '[data-tweak-toggle]' ? { dataset: { tweakToggle: value } } : null });
   return { page, act, toggled, tweaks, W: s.WosSettings };

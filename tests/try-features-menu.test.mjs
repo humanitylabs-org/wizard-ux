@@ -35,17 +35,20 @@ function harness({ channel = 'latest' } = {}) {
   const root = { innerHTML: '', scrollTop: 0, dataset: {}, classList: { add() {} }, contains: () => false,
     querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, removeEventListener() {} };
   const view = s.WosSettings.mount(root, { shell: 'phone', live: { ok: true } });
-  const names = () => [...root.innerHTML.matchAll(/class="st-category" data-st-page="([^"]+)"[^>]*><span class="st-tx"><b>([^<]+)<\/b><\/span><span class="st-val"[^>]*>([^<]*)</g)].map(m => [m[1], m[2], m[3]]);
+  const names = () => [...root.innerHTML.matchAll(/class="st-category cs-cat" data-st-page="([^"]+)"[^>]*>(?:<span class="cs-ic">[\s\S]*?<\/span>)?<span class="st-tx"><b>([^<]+)<\/b><\/span><span class="st-val"[^>]*>([^<]*)</g)].map(m => [m[1], m[2], m[3]]);
   const open = id => { view.focus(id); return view.page === id ? root.innerHTML : ''; };
   return { s, root, view, names, open, tweaks };
 }
 
-test('Try new features is its own menu item, second under Appearance, with how many are on', () => {
+test('Try new features is its own menu item, with how many are on', () => {
   const h = harness();
   h.view.render(true);
   const rows = h.names();
-  assert.deepEqual(rows.slice(0, 2).map(r => r[1]), ['Appearance', 'Try new features']);
-  assert.deepEqual(rows[1], ['try-features', 'Try new features', ''], 'no count shown');
+  // Compact Settings (wizard-ux issue 3183): fixed section order (Preferences, System, Other); Try new features
+  // sits under Other, not necessarily right after Appearance.
+  assert.deepEqual(rows[0].slice(0, 2), ['appearance', 'Appearance']);
+  const row = rows.find(r => r[1] === 'Try new features');
+  assert.deepEqual(row, ['try-features', 'Try new features', ''], 'no count shown');
   assert.equal(rows.filter(r => r[1] === 'Try new features').length, 1, 'once');
   assert.equal(h.s.WosSettings.pageOf({ id: 'try-features', page: 'try-features' }), 'try-features');
 });
