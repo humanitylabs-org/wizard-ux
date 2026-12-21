@@ -1,4 +1,4 @@
-// Personal skin editing by id (wizard-ux issue 3183, switch wizard/compact-settings): WosMySkin.update takes an explicit
+// Personal skin editing by id (wizard-ux issue 3183, on for everyone): WosMySkin.update takes an explicit
 // id and a name, sends only PATCH /wizard/v1/skins/<id> (the box keeps the folder's files and the worn skin), and never
 // wears an inactive skin; every skin write carries its own Idempotency-Key, so delete, Undo, delete again reaches the box
 // through the shell's write guard. The Settings side: the Edit sheet writes nothing on open or Cancel and saves only what
@@ -68,7 +68,7 @@ test('older box (on this device): editing an inactive skin by id renames it with
 });
 test('Settings Edit sheet: open and Cancel write nothing; Save sends only what changed, by id', async () => {
   const updates = [], skins = [{ id: 'day', name: 'Day', base: 'nebula' }, { id: 'night', name: 'Night', base: 'nebula' }];
-  const c = { window: null, document: { documentElement: { dataset: { tweaks: 'wizard/compact-settings' } } }, navigator: { userAgent: 'Fixture' }, location: { host: 'fixture' }, localStorage: { getItem: () => null }, addEventListener() {}, setTimeout, CSS: { escape: s => s } };
+  const c = { window: null, document: { documentElement: { dataset: {} } }, navigator: { userAgent: 'Fixture' }, location: { host: 'fixture' }, localStorage: { getItem: () => null }, addEventListener() {}, setTimeout, CSS: { escape: s => s } };
   c.window = c;
   c.WosSkin = { current: 'nebula', list: [{ id: 'nebula', name: 'Nebula' }, { id: 'obsidian-light', name: 'Light' }] };
   c.WosMySkin = { on() {}, recipes: skins, active: skins[0], update: v => { updates.push(v); return Promise.resolve(); } };

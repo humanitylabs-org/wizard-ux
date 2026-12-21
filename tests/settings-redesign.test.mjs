@@ -28,10 +28,10 @@ function harness({ android = false, shell = 'phone', installed = true, failure =
 }
 test('root is only an index: seven Android categories and no feature bodies; desktop has two panes', () => {
   const h = harness({ android: true });
-  assert.equal((h.root.innerHTML.match(/class="st-category"/g) || []).length, 7);
+  assert.equal((h.root.innerHTML.match(/class="st-category cs-cat"/g) || []).length, 7);
   assert.doesNotMatch(h.root.innerHTML, /data-settings-feature=/);
   assert.doesNotMatch(h.root.innerHTML, /st-attention/);
-  assert.match(h.root.innerHTML, /<span class="st-tx"><b>Appearance<\/b><\/span><span class="st-val" data-st-subtitle="appearance">Nebula<\/span>/, 'Look shows the skin name as a quiet value, not a family-prefixed subtitle');
+  assert.match(h.root.innerHTML, /<span class="cs-ic">[^]*?<\/span><span class="st-tx"><b>Appearance<\/b><\/span><span class="st-val" data-st-subtitle="appearance">Nebula<\/span>/, 'Look shows the skin name as a quiet value, not a family-prefixed subtitle');
   assert.doesNotMatch(h.root.innerHTML, /Nothing waiting|<small|st-ic|Wizard · Nebula/, 'no subtitles, no icon tiles on the index');
   const d = harness({ shell: 'desktop' }); assert.match(d.root.innerHTML, /st-desktop/); assert.match(d.root.innerHTML, /data-settings-feature="look"/);
 });
@@ -135,9 +135,12 @@ test('twinned Look shows every look, then Mode and Background for the worn colou
     S.setWallpaper = () => {}; S.wallpaper = 'landscapes';
     S.wallpapers = [{ id: 'landscapes', name: 'Landscapes' }]; S.wallpaperThumb = () => '';
     h.view.focus('look');
-    assert.match(h.root.innerHTML, /<h4>Skins<\/h4>[^]*data-skinpick="obsidian-light" aria-pressed="true"[^]*<h4>Mode<\/h4>[^]*data-skinmode="light"[^]*<h4>Background<\/h4>[^]*data-bgpick="plain"/);
+    // Compact Settings (wizard-ux issue 3183): Skins is its own tab; Mode and Background sit on Background.
+    assert.match(h.root.innerHTML, /data-skinpick="obsidian-light" aria-pressed="true"/);
     assert.match(h.root.innerHTML, /data-skinpick="nebula"/, 'every colour is a look');
     assert.doesNotMatch(h.root.innerHTML, /data-skinpick="landscapes/, 'landscapes are a Background');
+    h.view.context.lookTab = 'background'; h.view.render(true);
+    assert.match(h.root.innerHTML, /<h4>Mode<\/h4>[^]*data-skinmode="light"[^]*<h4>Background<\/h4>[^]*data-bgpick="plain"/);
   }
 });
 
@@ -145,24 +148,26 @@ test('Look: one row of looks, no family tiles, with Layout gone', () => {
   const h = harness(); h.s.WosSkin.current = 'obsidian-light'; h.view.focus('look');
   const html = h.root.innerHTML;
   assert.doesNotMatch(html, /data-skinfamily=/);
-  assert.match(html, /<h4>Skins<\/h4>[^]*data-skinpick="nebula" aria-pressed="false"[^]*data-skinpick="obsidian-light" aria-pressed="true"/);
+  assert.match(html, /<h4>Built-in skins<\/h4>[^]*data-skinpick="nebula" aria-pressed="false"[^]*data-skinpick="obsidian-light" aria-pressed="true"/);
   assert.doesNotMatch(html, /data-layout-row|data-layoutpick|<b>Layout<\/b>/);
   h.s.WosSkin.current = 'nebula'; h.view.render();
   assert.match(h.root.innerHTML, /data-skinpick="nebula" aria-pressed="true"/);
   assert.match(h.root.innerHTML, /data-skinpick="obsidian-light" aria-pressed="false"/);
 });
-test('index: one update card on top when there is something to do, nothing otherwise; desktop does not repeat it beside About', () => {
+test('index: one small dot on About & updates when there is something to do, nothing otherwise; never a card above the list', () => {
   const h = harness();
   let cardHtml = '';
   h.s.WosUpdates = { state: { mode: 'ask' }, cardHtml: () => cardHtml };
   h.view.render();
-  assert.doesNotMatch(h.root.innerHTML, /osu-card|st-card-wrap|Check for updates|Update ready/, 'nothing to do: no card at all');
+  assert.doesNotMatch(h.root.innerHTML, /osu-card|st-card-wrap|cs-dot|Check for updates|Update ready/, 'nothing to do: no card, no dot');
   cardHtml = '<div class="osu-card" data-osu-card="behind"><button data-osu="apply">Update</button></div>';
   h.view.render();
-  assert.match(h.root.innerHTML, /<h3 class="st-title" tabindex="-1">Settings<\/h3><div class="st-search" role="search">.*?<\/div><section class="st-card-wrap" data-settings-feature="updates"><div class="osu-card" data-osu-card="behind">/);
-  const d = harness({ shell: 'desktop' }); d.s.WosUpdates = h.s.WosUpdates; d.view.focus('about');
-  assert.doesNotMatch(d.root.innerHTML, /st-card-wrap/, 'desktop: About & updates beside the list carries the card');
-  d.view.focus('look'); assert.match(d.root.innerHTML, /st-card-wrap/);
+  // Compact Settings (wizard-ux issue 3183): a small dot on About & updates, never a card above the list (phone or desktop).
+  assert.doesNotMatch(h.root.innerHTML, /st-card-wrap/, 'no card above the list');
+  assert.match(h.root.innerHTML, /data-st-page="about"[^]*?cs-dot/);
+  const d = harness({ shell: 'desktop' }); d.s.WosUpdates = h.s.WosUpdates;
+  d.view.focus('about'); assert.doesNotMatch(d.root.innerHTML, /st-card-wrap/, 'desktop: no card above the list on About either');
+  d.view.focus('look'); assert.doesNotMatch(d.root.innerHTML, /st-card-wrap/);
   h.s.WosSettings.register({ id: 'updates', aliases: ['updates'], html: () => '<div data-osu-group>U</div>' });
   h.view.focus('updates'); assert.equal(h.view.page, 'about');
   assert.ok(h.root.innerHTML.indexOf('data-settings-feature="updates"><div data-osu-group>') < h.root.innerHTML.indexOf('data-settings-feature="wizard"'), 'About & updates leads with updates');
@@ -206,8 +211,8 @@ test('New skin is last; nested Back returns to Look on both shells, never leaves
     h.s.WosMySkin = { recipes: [], state: { empty: true, script: {} } };
     h.s.WosExperience = { installed: async()=>[], defaults: async()=>({}), state: {tweaks:[]} };
     h.view.focus('look');
-    // New skin is last in the one row of looks (wizard-ux#1190).
-    assert.match(h.root.innerHTML, /aria-label="Skins"[^]*data-skinpick="obsidian-light"[^]*data-newskin[^]*\+ New skin<\/span><\/button><\/div><\/div>/);
+    // Compact Settings (wizard-ux issue 3183): My skins (with + New skin) sits above Built-in skins.
+    assert.match(h.root.innerHTML, /My skins[^]*data-newskin[^]*Built-in skins[^]*data-skinpick="obsidian-light"/);
     h.act('data-newskin'); await tick();
     assert.match(h.root.innerHTML, /data-newskin-sheet/);
     assert.match(h.root.innerHTML, /aria-label="Back to Look"/);
@@ -237,7 +242,7 @@ test('own tiles use base preview; own panel shows colours, edit hint and a neste
   h.s.WosMySkin = { recipes:[own],active:own,state:{script:{}} };
   h.view.focus('look');
   assert.match(h.root.innerHTML,/data-ownskin="mine" aria-pressed="true"/);
-  assert.match(h.root.innerHTML,/aria-label="Skins"/); // one list of skins (wizard-ux#1190)
+  assert.match(h.root.innerHTML,/aria-label="Built-in skins"/); // one list of skins (wizard-ux#1190)
   assert.doesNotMatch(h.root.innerHTML,/data-skinpick="[^"]+" aria-pressed="true"/, 'the own skin is the worn look');
   assert.match(h.root.innerHTML,/change my Quiet skin so…/);
   h.act('data-ownskin-remove','mine'); assert.match(h.root.innerHTML,/role="alertdialog"/);

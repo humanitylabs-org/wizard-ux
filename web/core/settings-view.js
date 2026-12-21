@@ -7,11 +7,11 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.settingsParts = window.WizCore.settingsParts || {};
-window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, chatsName, compactOn, esc, featurePages, features, filled, mounts, pageOf, PAGES, subtitle }) {
-  /* Compact Settings (switch wizard/compact-settings, wizard-ux issue 3183, off by default): the category list in the
+window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, chatsName, esc, featurePages, features, filled, mounts, pageOf, PAGES, subtitle }) {
+  /* Compact Settings (on for everyone, wizard-ux issue 3183): the category list in the
    * Apps and AI Chats menus' style (an icon per row under Preferences, System and Other, About & updates last with one
    * small dot while an update needs you; the update card itself moves onto About & updates) and Appearance in three tabs
-   * (Skins, Background, Window). Off: every line below takes the old path. */
+   * (Skins, Background, Window). */
   const svg = p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
   const ICONS = {
     appearance: '<circle cx="12" cy="12" r="8.5"/><circle cx="8.5" cy="10.5" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="15.5" cy="10.5" r="1"/><path d="M12 20.5c-1.5 0-2-1-2-2s1-2 2-2"/>',
@@ -104,12 +104,12 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
       const items = attention(ctx);
       const attentionHtml = items.length ? `<div class="st-attention" aria-label="Needs attention">${items.map(i => `<button data-st-attention="${esc(i.feature)}">${esc(i.title)}<span aria-hidden="true">›</span></button>`).join('')}</div>` : '';
       // Desktop shows About & updates beside the list with the card on it, so the list does not repeat it.
-      const compact = !!compactOn?.(), update = compact ? !!cardHtml() : false;
-      const card = hits || (desktop && selected === 'about') || compact ? '' : cardHtml();
-      const nav = compact ? compactNav(pages, selected, ctx, update) : pages.map((p, i) => (p.group && p.group !== pages[i - 1]?.group && pages.some(q => q.group && q.group !== p.group) ? `<h4 class="st-navgroup">${esc(p.group)}</h4>` : '') + `<button class="st-category" data-st-page="${p.id}" aria-current="${p.id === selected ? 'page' : 'false'}"><span class="st-tx"><b>${p.title}</b></span><span class="st-val" data-st-subtitle="${p.id}">${esc(subtitle(p.id, ctx))}</span><span class="st-go" aria-hidden="true">›</span></button>`).join('');
+      const update = !!cardHtml();
+      const card = '';
+      const nav = compactNav(pages, selected, ctx, update);
       let fs = [...features.values()].filter(f => pageOf(f) === selected && (!ctx.skinDraft || f.id === 'look') && (!f.available || f.available(ctx)));
-      // Compact: the page that holds the skins gets its tabs (not while searching, so every hit stays in view).
-      const tabbed = compact && !hits && !ctx.skinDraft && fs.some(f => f.id === 'look');
+      // The page that holds the skins gets its tabs (not while searching, so every hit stays in view).
+      const tabbed = !hits && !ctx.skinDraft && fs.some(f => f.id === 'look');
       ctx.lookTabbed = tabbed;
       if (tabbed) { ctx.lookTab = TABS.some(([id]) => id === ctx.lookTab) ? ctx.lookTab : 'skins'; fs = fs.filter(f => f.id === 'look' || ctx.lookTab === 'window'); }
       // About & updates leads with the update card and its choices; the connection rows follow.
@@ -125,7 +125,7 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
       const content = (tabbed ? tabsHtml(ctx.lookTab) : '') + fs.map(f => `<section data-settings-feature="${esc(f.id)}">${built(f)}</section>`).join('');
       root.dataset.settingsPage = page;
       root.dataset.settingsNested = ctx.skinDraft ? 'true' : 'false';
-      const html = `<div class="st-inner ${desktop ? 'st-desktop' : 'st-phone'} ${page ? 'st-in-page' : ''}${compact ? ' st-compact' : ''}"><div class="st-index"><h3 class="st-title" tabindex="-1">Settings</h3>${searchBox()}${card}${hits ? '' : attentionHtml}<nav aria-label="Settings categories">${nav}${hits && !pages.length ? `<p class="st-search-none" role="status">No settings mention “${esc(q)}”</p>` : ''}</nav></div><div class="st-page" ${selected ? '' : 'hidden'}><header class="st-page-head"><button data-st-back aria-label="${ctx.skinDraft ? 'Back to Look' : 'Back to Settings'}">‹</button><h3 tabindex="-1">${ctx.skinDraft ? 'New skin' : heading}</h3></header>${content}</div></div>${confirm ? `<div class="st-confirm-scrim"><section class="st-confirm" role="alertdialog" aria-modal="true" aria-labelledby="st-confirm-title"><h3 id="st-confirm-title">Use ${esc(chatsName(confirm.id))} for all your chats?</h3><p>You can switch back here any time.</p><div class="st-actions"><button data-chats-cancel ${ctx.chatsBusy ? 'disabled' : ''}>Cancel</button><button data-chats-confirm ${ctx.chatsBusy ? 'disabled' : ''}>${ctx.chatsBusy ? 'Switching…' : 'Use ' + esc(chatsName(confirm.id))}</button></div></section></div>` : ''}`;
+      const html = `<div class="st-inner ${desktop ? 'st-desktop' : 'st-phone'} ${page ? 'st-in-page' : ''} st-compact"><div class="st-index"><h3 class="st-title" tabindex="-1">Settings</h3>${searchBox()}${card}${hits ? '' : attentionHtml}<nav aria-label="Settings categories">${nav}${hits && !pages.length ? `<p class="st-search-none" role="status">No settings mention “${esc(q)}”</p>` : ''}</nav></div><div class="st-page" ${selected ? '' : 'hidden'}><header class="st-page-head"><button data-st-back aria-label="${ctx.skinDraft ? 'Back to Look' : 'Back to Settings'}">‹</button><h3 tabindex="-1">${ctx.skinDraft ? 'New skin' : heading}</h3></header>${content}</div></div>${confirm ? `<div class="st-confirm-scrim"><section class="st-confirm" role="alertdialog" aria-modal="true" aria-labelledby="st-confirm-title"><h3 id="st-confirm-title">Use ${esc(chatsName(confirm.id))} for all your chats?</h3><p>You can switch back here any time.</p><div class="st-actions"><button data-chats-cancel ${ctx.chatsBusy ? 'disabled' : ''}>Cancel</button><button data-chats-confirm ${ctx.chatsBusy ? 'disabled' : ''}>${ctx.chatsBusy ? 'Switching…' : 'Use ' + esc(chatsName(confirm.id))}</button></div></section></div>` : ''}`;
       // A background refresh that changes nothing leaves the page alone: rewriting identical markup made Settings blink
       // and sent the desktop's own-scrolling category list back to the top (several modules refresh on timers).
       // The skin-import status line lives outside the markup, so it is written on the skip path too.

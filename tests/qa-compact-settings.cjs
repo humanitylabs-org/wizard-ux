@@ -1,26 +1,24 @@
 'use strict';
-// Compact Settings and skin editing (wizard-ux issue 3183, switch wizard/compact-settings). Real phone (412 px, touch) and
+// Compact Settings and skin editing (wizard-ux issue 3183, on for everyone). Real phone (412 px, touch) and
 // desktop shells (1440x900 and the narrow 900x800 that shows the phone's bar) on a synthetic origin, in a dark and a light
 // skin. A fake box keeps two own skins (/wizard/v1/skins: GET, PUT /active, PATCH /<id>, DELETE /<id>, POST /restore);
 // every other write is refused. Checks: icon rows under Preferences/System/Other with About & updates last and an update
 // dot instead of the card; Appearance's Skins/Background/Window tabs; My skins rows with Edit above the built-ins (which
 // have no Edit); Edit prefilled, Cancel/Esc write nothing, Save sends PATCH by id and never wears an inactive skin; a failed
 // save keeps the sheet; a right-click menu (desktop) with Edit skin / Delete skin; inactive and worn deletions with the same
-// confirm and Undo; the saved name after a reload; and with the switch off, Settings as before.
-// QA_CASES=phone,desktop,narrow,off  QA_OUT=<dir> saves shots.
+// confirm and Undo; the saved name after a reload; and with whole-window Looks on, the tabs move to Display.
+// QA_CASES=phone,desktop,narrow  QA_OUT=<dir> saves shots.
 const {chromium}=require('../tools/qa-playwright.cjs');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(process.env.QA_WEB||path.join(__dirname,'../web')),origin='https://compact-settings.test',prefix='/wizard-os-home/';
 const out=process.env.QA_OUT||'';if(out)fs.mkdirSync(out,{recursive:true});
-const only=(process.env.QA_CASES||'phone,desktop,narrow,off,looks').split(',');
-const SW='wizard/compact-settings';
+const only=(process.env.QA_CASES||'phone,desktop,narrow,looks').split(',');
 const type=f=>f.endsWith('.js')||f.endsWith('.mjs')?'text/javascript':f.endsWith('.css')?'text/css':f.endsWith('.html')?'text/html':f.endsWith('.json')?'application/json':f.endsWith('.png')?'image/png':f.endsWith('.jpg')?'image/jpeg':f.endsWith('.webp')?'image/webp':f.endsWith('.svg')?'image/svg+xml':'application/octet-stream';
 const CASES=[
- {name:'phone',shell:'phone',w:412,h:892,skin:'nebula',on:true},
- {name:'desktop',shell:'desktop',w:1440,h:900,skin:'nebula',on:true},
- {name:'narrow',shell:'desktop',w:900,h:800,skin:'obsidian-light',on:true},
- {name:'off',shell:'desktop',w:1440,h:900,skin:'nebula',on:false},
- {name:'looks',shell:'desktop',w:1440,h:900,skin:'nebula',on:true,looks:true},
+ {name:'phone',shell:'phone',w:412,h:892,skin:'nebula'},
+ {name:'desktop',shell:'desktop',w:1440,h:900,skin:'nebula'},
+ {name:'narrow',shell:'desktop',w:900,h:800,skin:'obsidian-light'},
+ {name:'looks',shell:'desktop',w:1440,h:900,skin:'nebula',looks:true},
 ];
 (async()=>{
  const browser=await chromium.launch({headless:true});const report=[];let r_last=null;
@@ -29,7 +27,7 @@ const CASES=[
    const phone=v.shell==='phone',label=v.name;
    const ctx=await browser.newContext({viewport:{width:v.w,height:v.h},isMobile:phone,hasTouch:phone,deviceScaleFactor:phone?2:1,serviceWorkers:'block'});
    await ctx.routeWebSocket('**/*',ws=>ws.close());
-   const mix={...(v.on?{[SW]:true}:{}),...(v.looks?{'wizard/looks':true}:{})};
+   const mix={...(v.looks?{'wizard/looks':true}:{})};
    await ctx.addInitScript(({shell,mix,skin})=>{if(window!==window.top)return;if(sessionStorage.getItem('qa.boot'))return;sessionStorage.setItem('qa.boot','1');for(const[k,val]of Object.entries({'wos.shell':shell,'wos.channel.v1':'latest','wos.coached':'true','wos.tour.v1':'true','wos.welcome.v1':'done','wos.desktop-view.v1':'classic','wos.skin':skin,'wos.skin-tweaks.v1':JSON.stringify({version:1,preset:'none',off:{},mix})}))localStorage.setItem(k,val);},{shell:v.shell,mix,skin:v.skin});
    const box={skins:[{id:'work',name:'Work look',base:'grove',tweaks:{},files:['skin.css','bg.webp']},{id:'night',name:'Night look',base:'obsidian',tweaks:{}}],active:null,failPatch:false,failDelete:false,trash:{}};
    const list=()=>({skins:box.skins,active:box.active});
@@ -64,7 +62,6 @@ const CASES=[
     await pg.addStyleTag({content:'#wosWelcome{display:none!important}'});
     await pg.evaluate(()=>{if(window.WosWelcome?.active)window.WosWelcome.close?.();});
     await pg.waitForFunction(()=>(window.WosMySkin.recipes||[]).length===2,null,{timeout:15000});
-    if(v.on)await pg.waitForFunction(sw=>(document.documentElement.dataset.tweaks||'').split(' ').includes(sw),SW,{timeout:15000});
     await pg.waitForFunction(()=>{const o=window.__wos?.openSettings||window.__wux?.openSettings;o();return !!document.querySelector('.st-inner .st-index nav');},null,{timeout:15000});
     await pg.waitForTimeout(600);
    };
@@ -90,16 +87,6 @@ const CASES=[
     r.looks={look,disp};await shot('display');
     assert.ok(look.looks&&!look.tabs,`${label}: Look keeps its picker alone ${JSON.stringify(look)}`);
     assert.deepEqual(disp.tabs,['Skins','Background','Window'],`${label}: Display has the tabs`);assert.equal(disp.rows,2,`${label}: My skins on Display`);
-   }else if(!v.on){
-    assert.ok(!nav.compact,`${label}: no compact list with the switch off`);
-    assert.ok(nav.groups.every(g=>g!=='Other'),`${label}: old groups ${nav.groups}`);
-    await openLook();
-    const o=await pg.evaluate(()=>({tabs:document.querySelectorAll('.cs-tabs').length,own:document.querySelectorAll('.skp [data-ownskin]').length,edit:document.querySelectorAll('[data-ownskin-edit]').length,heads:[...document.querySelectorAll('[data-stgroup="look"] h4')].map(h=>h.textContent.trim())}));
-    r.off=o;await shot('look');
-    assert.equal(o.tabs,0,`${label}: no tabs`);assert.equal(o.own,2,`${label}: own skins stay tiles in the one list`);assert.equal(o.edit,0,`${label}: no Edit buttons`);
-    assert.ok(o.heads.includes('Skins'),`${label}: one Skins list`);
-    await pg.mouse.click(5,5).catch(()=>{});
-    assert.deepEqual(skinWrites,[],`${label}: nothing written`);
    }else{
     assert.ok(nav.compact,`${label}: compact list`);
     assert.deepEqual(nav.groups.filter(g=>['Preferences','System','Other'].includes(g)),nav.groups,`${label}: section labels ${nav.groups}`);

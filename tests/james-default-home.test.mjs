@@ -71,9 +71,10 @@ test('James: default Settings keeps the current AI page and has no "Your network
   for (const shell of ['phone', 'desktop']) {
     const w = fullSettings(shell);
     w.W.register({ id: 'r5a-conn', page: 'connections', html: () => '<p>c</p>' }); w.W.refresh();
-    // Order unchanged from the classic list: Appearance first, then Chats, Notifications, Voice, Phones…
-    assert.deepEqual(w.pages(), ['appearance', 'chats', 'notifications', 'voice', 'phones', 'phone', 'connections', 'recovery', 'usage', 'schedules', 'about'], shell);
-    assert.deepEqual(w.groups(), [], 'one group: no group labels');
+    // Icon rows, grouped under fixed section labels in order (compact Settings, wizard-ux issue 3183): Preferences,
+    // then System, then Other; a page's own order inside its group is unchanged.
+    assert.deepEqual(w.pages(), ['appearance', 'chats', 'notifications', 'voice', 'phone', 'phones', 'connections', 'recovery', 'usage', 'schedules', 'about'], shell);
+    assert.deepEqual(w.groups(), ['Preferences', 'System', 'Other'], 'fixed section labels');
     assert.equal(w.W.hasSystem(), false);
     assert.equal(w.text(w.root.querySelector('[data-st-page="usage"] b')), 'AI usage', 'the current AI usage page stays');
     if (shell === 'desktop') assert.equal(w.root.querySelector('[aria-current="page"]').dataset.stPage, 'appearance', 'desktop opens on Appearance as before');
@@ -81,12 +82,14 @@ test('James: default Settings keeps the current AI page and has no "Your network
   // The Resources title when the shared bars are there.
   const res = fullSettings('phone', { WosResources: { bars: () => '' } });
   assert.equal(res.text(res.root.querySelector('[data-st-page="usage"] b')), 'Resources');
-  // A package that fills a System page brings that page (first, under System) and the group labels.
+  // A package that fills a System page brings that page under System and the group labels; Preferences still leads
+  // (compact Settings, wizard-ux issue 3183: section order is fixed, Preferences, System, Other).
   const w = fullSettings('desktop');
   for (const id of ['overview', 'ai', 'network', 'storage']) w.W.register({ id: 'r5a-' + id, page: id, html: () => '<p>x</p>' });
   w.W.refresh();
-  assert.deepEqual(w.pages().slice(0, 4), ['overview', 'ai', 'network', 'storage']);
-  assert.deepEqual(w.groups(), ['System', 'Preferences']);
+  assert.deepEqual(w.pages().slice(0, 4), ['appearance', 'chats', 'notifications', 'voice']);
+  assert.deepEqual(w.pages().slice(4, 8), ['phone', 'overview', 'ai', 'network']);
+  assert.deepEqual(w.groups(), ['Preferences', 'System', 'Other']);
   assert.equal(w.root.querySelector('[aria-current="page"]').dataset.stPage, 'overview');
 });
 

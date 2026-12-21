@@ -53,26 +53,12 @@ Every screen, Settings page and feature switch of the Wizard interface (the phon
 Open Settings: desktop, the cog at the bottom left under the chats list (Desks view: the top-bar gear, ⌥,); phone, the gear at the top right of Home, or hold the orb and say 'settings'. Phone and desktop show the same pages; empty ones hide.
 Search settings: the box at the top of the Settings list. Typing keeps only the pages that mention the words and marks them on the open page, scrolled to the first; Esc clears it, Enter opens the first page.
 
-### System › Your network
-Your network: the computers and devices this Wizard runs on, from the apps that report them. (only when an installed app adds something here).
-
-### System › AI
-AI: the AI accounts and models this Wizard uses, from the installed AI connectors. (only when an installed app adds something here).
-- Setup: Private first setup (new installs start with Tinfoil). Off by default.
-  - Setup: Private first setup, off
-
-### System › Network & security
-Network & security: how this Wizard is protected, e.g. disk encryption. (only when this Wizard reports it).
-- Disk: one line saying whether this Wizard's disk is encrypted (e.g. by the box's security chip, or by FileVault on a Mac).
-  - Disk encryption: the line written by the box itself
-
-### System › Storage & backups
-Storage & backups: disk space and backups, from their apps. (only when an installed app adds something here).
-
 ### Appearance
 Appearance: the skin (look), colors, mode, background, desktop view, window opacity, and Try new features.
-- Skins: every color plus your own skins; + New skin makes your own (name, base skin, color), which the agent can change ('change my <name> skin so…'). A skin is a look only, never features. Some add Mode (Dark/Light) and Background.
-  - Skins: every color and your own skins; + New skin adds one
+- Skins: every color plus your own skins; + New skin makes your own (name, base skin, color), which the agent can change ('change my <name> skin so…'). Your own skins have an Edit button (name and base color, by id; a desktop right-click also offers Edit skin / Delete skin, without wearing it). A skin is a look only, never features. Some add Mode (Dark/Light) and Background.
+  - My skins: your own skins, above the built-ins
+  - Built-in skins: every built-in color
+  - + New skin: makes your own skin
   - Mode: Dark or Light, for skins that have both
   - Background: Plain, pictures, or (some skins) your own image with Choose image
   - Shell view: desktop only: how this desktop is laid out, chosen per device
@@ -83,11 +69,6 @@ Appearance: the skin (look), colors, mode, background, desktop view, window opac
   - Desktop: three switches, off by default
 - Advanced › Import skin JSON: apply a skin file (up to 8 KB) on this device.
 - Text size: Small to Larger, this device.
-
-### Try new features
-Try new features: see Feature switches. (only on the For testers channel, when there are switches).
-- Try new features: unfinished features to try, A to Z.
-  - Try new features: see Feature switches below
 
 ### Chats & app screens
 Chats & app screens: how Chats behaves and looks, which Chats app is the default, and app screens.
@@ -120,6 +101,22 @@ Voice & typing: speech-to-text, which microphone the phone uses, the text select
 - Top bar › Show every voice button: New voice chat, Dictate and Tell the computer next to the desktop mic. Off: in the mic's menu (right-click or hold), ⌥V, ⌥D, ⌥C. (desktop).
 - Microphone: which mic the phone records with: Phone mic only, Any connected mic, or a specific Bluetooth/USB/headset mic when it is connected. (Android app).
 
+### System › Your network
+Your network: the computers and devices this Wizard runs on, from the apps that report them. (only when an installed app adds something here).
+
+### System › AI
+AI: the AI accounts and models this Wizard uses, from the installed AI connectors. (only when an installed app adds something here).
+- Setup: Private first setup (new installs start with Tinfoil). Off by default.
+  - Setup: Private first setup, off
+
+### System › Network & security
+Network & security: how this Wizard is protected, e.g. disk encryption. (only when this Wizard reports it).
+- Disk: one line saying whether this Wizard's disk is encrypted (e.g. by the box's security chip, or by FileVault on a Mac).
+  - Disk encryption: the line written by the box itself
+
+### System › Storage & backups
+Storage & backups: disk space and backups, from their apps. (only when an installed app adds something here).
+
 ### Devices
 Devices: phone access over Tailscale (QR), each paired phone with last seen, Unpair, Pair another. (owner only).
 - Device access: connect a phone (scan the QR). Your phones: each with last seen and Unpair (removes it on Tailscale). Pair another phone shows the code again. Turn off device access leaves Tailscale (asks; chats stay).
@@ -130,6 +127,11 @@ Devices: phone access over Tailscale (QR), each paired phone with last seen, Unp
 Connections: the agents on this Wizard, what each one may use, how apps are linked to each other, and other Wizards you can switch to. (owner only).
 - The App Manager's own view: each agent, the apps it may use (Disconnect, Reconnect, agent access), app-to-app links, Restore defaults.
 - Wizards › Add a Wizard: connect to a Wizard on another computer; your Wizards then show in the Wizard switcher.
+
+### Try new features
+Try new features: see Feature switches. (only on the For testers channel, when there are switches).
+- Try new features: unfinished features to try, A to Z.
+  - Try new features: see Feature switches below
 
 ### Unsent & recovered
 Unsent & recovered: messages that weren't sent and voice recordings that were cancelled or kept, with Retry, Play, Save and Delete. Its count shows next to the page name.
@@ -181,7 +183,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Answers to your questions in Inbox**: Once, with the verdict.
 - **Ask AI checks notes**: Notes, chats.
 - **Chat beside Inbox and Sent**: A chat with your agent beside Inbox and Sent.
-- **Compact Settings and skin editing**: Icon menu, skin Edit.
 - **Ignored offers stop asking**: Ignored offers lapse.
 - **Installed app files lock**: Can the agent edit app files. Where: Settings › Privacy.
 - **Keep chats on this device**: Saves chats for offline. Where: Settings › Chats & app screens › Keep chats on this device.
@@ -259,6 +260,7 @@ No longer switches (owners and old chats may still name them):
 - **Instant phone notifications**: on for all: Android notifications arrive in seconds.
 - **Phone recovery mode**: on for all: Android, after a frozen start.
 - **Links wait for a tap**: on for all: desktop, a link waits on a card until you tap Open.
+- **Compact Settings and skin editing**: on for all: icon menu, own skins get Edit.
 
 ## How do I…
 

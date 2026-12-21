@@ -15,8 +15,6 @@
   const row = (id, title, sub) => `<button class="st-row wz-row" data-st="${esc(id)}"><span class="st-tx"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="st-go">›</span></button>`;
   // System pages are filled by packages (WosSettings.register with page = one of these); a page with nothing on it hides.
   const looksOn = () => !!window.WosLooks?.on;
-  // Compact Settings and skin editing (switch wizard/compact-settings, wizard-ux issue 3183, off by default).
-  const compactOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/compact-settings'); } catch (_) { return false; } };
   const filled = id => () => [...features.values()].some(f => f.page === id && (!f.available || f.available()));
   const PAGES = [
     { id: 'overview', title: 'Your network', group: 'System', available: filled('overview') },
@@ -679,7 +677,7 @@
   }
   function lookHtml(S, ctx) {
     if (ctx.skinDraft) return newSkinHtml(S, ctx.skinDraft);
-    if (ctx.lookTabbed && compactOn()) return compactLookHtml(S, ctx);
+    if (ctx.lookTabbed) return compactLookHtml(S, ctx);
     const { cur, own, family, builtins } = lookParts(S);
     const looks = `<div class="skp-colours"><h4>Skins</h4><div class="skp" role="group" aria-label="Skins">${builtins}${ownTiles(S, ctx.skinRemoving)}${newTile()}</div></div>`;
     const background = !own && family && (S.wizardBackgrounds || twinned(S, family)) ? backgroundHtml(S, family, cur, ctx) : '';
@@ -811,7 +809,7 @@
   context(ctx, el, event) {
     // A mouse or keyboard right-click only: a long-press on a touch screen keeps the browser's own behaviour (Edit is there).
     if (event?.pointerType === 'touch') return false;
-    const row = compactOn() && ctx.lookTabbed && !ctx.skinEdit && !ctx.skinRemove && el.closest('[data-ownskin-row]'); if (!row) return false;
+    const row = ctx.lookTabbed && !ctx.skinEdit && !ctx.skinRemove && el.closest('[data-ownskin-row]'); if (!row) return false;
     const r = row.getBoundingClientRect(), x = event?.clientX ? event.clientX - r.left : 48;
     ctx.skinMenu = { id: row.dataset.ownskinRow, x: Math.round(Math.max(0, Math.min(x, r.width - 200))) };
     ctx.render(); ctx.root.querySelector('.cs-menu [role="menuitem"]')?.focus(); return true;
@@ -847,7 +845,7 @@
       skinAction(() => M.remove(removed.id), snapshot => { ctx.skinSaving = false; ctx.skinRemoving = null; ctx.skinUndo = snapshot; ctx.render(); ctx.root.querySelector('[data-skin-undo]')?.focus(); }, e => { ctx.skinSaving = false; ctx.skinRemoving = null; if (!ctx.skinRemove) ctx.skinRemove = removed; ctx.render(); ctx.toast?.('!', e.message || 'Could not remove skin', 3000); }); return true;
     }
     if (ctx.skinRemove) return true;
-    if (ctx.lookTabbed && compactOn() && compactSkinAct(ctx, el)) return true;
+    if (ctx.lookTabbed && compactSkinAct(ctx, el)) return true;
     if (el.closest('[data-skin-undo]')) { if (ctx.skinSaving) return true; ctx.skinSaving = true; skinAction(() => M.restore(ctx.skinUndo), () => { ctx.skinSaving = false; ctx.skinUndo = null; ctx.render(); }, e => { ctx.skinSaving = false; ctx.toast?.('!', e.message || 'Could not restore skin', 3000); }); return true; }
     if (el.closest('[data-skin-undo-dismiss]')) { ctx.skinUndo = null; ctx.render(); return true; }
     const dismiss = el.closest('[data-skin-preview-dismiss]');
@@ -1262,7 +1260,7 @@
     return `<div class="st-group"><h4>Default Chats</h4><div class="st-chats-options" role="radiogroup" aria-label="Default Chats">${apps.map(a => `<button class="st-row wz-row" role="radio" aria-checked="${a.id === current}" data-chats-choice="${esc(a.id)}" ${ctx.chatsBusy ? 'disabled' : ''}><span aria-hidden="true">${a.id === current ? '◉' : '○'}</span><span class="st-tx"><b>${esc(a.id === 'wizard-chats' ? 'Wizard Chats (built in)' : a.name)}</b></span></button>`).join('')}</div>${apps.length === 1 ? '<div class="st-store-hint">Install another Chats from the <button data-chats-store>Store</button> to switch</div>' : ''}</div>`;
   } });
   /* The Settings view (mount), deep links (route) and the focus trap live in core/settings-view.js (wizard-ux issue 1665). */
-  const { cancelWait, mount, route, trap } = window.WizCore.settingsParts.view({ attention, cardHtml, chatsHost, chatsName, compactOn, esc, featurePages, features, filled, mounts, pageOf, PAGES, subtitle });
+  const { cancelWait, mount, route, trap } = window.WizCore.settingsParts.view({ attention, cardHtml, chatsHost, chatsName, esc, featurePages, features, filled, mounts, pageOf, PAGES, subtitle });
   window.WosMySkin?.on(() => { for (const m of mounts) m.render(); });
   /* Share feature counts (wizard-app-manager issue 701, box switch wizard/try-feature-counts, off by default): while it
    * is on, read the Try new features state (tried, thumbs) of every app the App Manager can't call itself (no owner

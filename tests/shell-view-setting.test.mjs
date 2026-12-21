@@ -46,7 +46,7 @@ function box({ shell = 'desktop', storage = new Map() } = {}) {
 }
 // the switches as rendered: [id, name, on]
 const switches = html => [...html.matchAll(/data-tweak-toggle="([^"]+)" role="switch" aria-checked="(true|false)"[^>]*><span class="st-tx"><b>([^<]+)<\/b>/g)].map(m => [m[1], m[3], m[2] === 'true']);
-const look = async b => { b.view.focus('look'); await tick(); return b.root.innerHTML; };
+const look = async b => { b.view.focus('look'); b.view.context.lookTab = 'window'; b.view.render(true); await tick(); return b.root.innerHTML; };
 
 for (const shell of ['desktop', 'phone']) test(`${shell}: Look offers no Orb or Apps view; the desktop picks Desks or AI apps, the phone none`, async () => {
   const b = box({ shell }); await b.E.refresh();
