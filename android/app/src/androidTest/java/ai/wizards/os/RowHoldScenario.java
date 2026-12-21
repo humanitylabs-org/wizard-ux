@@ -59,6 +59,7 @@ final class RowHoldScenario {
             Log.i(TAG, "hold: " + hold);
             JSONArray h = new JSONArray(hold);
             assertEquals("a real hold opens the row's menu exactly once; events: " + h.optString(1), 1, h.getInt(0));
+            assertTrue("the hold came in as a finger (pointerType touch); events: " + h.optString(1), h.optString(1).contains("pointerdown/touch"));
             // A quick tap never opens it.
             String tap = gesture(ins, a, 80);
             Log.i(TAG, "tap: " + tap);
@@ -73,7 +74,7 @@ final class RowHoldScenario {
         String html = "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
                 + "<style>body{margin:0;padding:160px 0;font:18px sans-serif}.ch-row{display:block;width:100%;height:80px;border:0;background:#eee;text-align:left;padding:0 20px}</style>"
                 + "<script>window.WizCore={chatsParts:{outbox:()=>({})}};window.WizComposerInput={bind(){}};window.__log=[];window.__menus=0;const t0=()=>Math.round(performance.now()%100000);"
-                + "for(const e of ['pointerdown','pointerup','pointercancel','contextmenu','click','touchstart','touchend','touchcancel'])document.addEventListener(e,()=>__log.push(t0()+' '+e),true);</script>"
+                + "for(const e of ['pointerdown','pointerup','pointercancel','contextmenu','click','touchstart','touchend','touchcancel'])document.addEventListener(e,ev=>__log.push(t0()+' '+e+(ev.pointerType?'/'+ev.pointerType:'')),true);</script>"
                 + "<script>" + swipe + "</script>"
                 + "</head><body><div data-chats='w1'><div class='ch-list'><div class='ch-scroll'><div class='ch-row-wrap'>"
                 + "<button type='button' class='ch-row' id='row' data-chopen='s1'>Plan the trip</button></div></div></div></div>"
@@ -112,8 +113,13 @@ final class RowHoldScenario {
     }
 
     private static void send(Instrumentation ins, long down, int action, float x, float y) {
-        MotionEvent e = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0);
-        e.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+        // A finger (TOOL_TYPE_FINGER), as a person's touch arrives: the WebView reports it as pointerType 'touch'.
+        MotionEvent.PointerProperties pp = new MotionEvent.PointerProperties();
+        pp.id = 0; pp.toolType = MotionEvent.TOOL_TYPE_FINGER;
+        MotionEvent.PointerCoords pc = new MotionEvent.PointerCoords();
+        pc.x = x; pc.y = y; pc.pressure = 1f; pc.size = 1f;
+        MotionEvent e = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, 1, new MotionEvent.PointerProperties[] { pp },
+                new MotionEvent.PointerCoords[] { pc }, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0);
         try { ins.sendPointerSync(e); } finally { e.recycle(); }
     }
 

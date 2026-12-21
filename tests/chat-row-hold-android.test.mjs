@@ -78,3 +78,19 @@ test('a scroll, a moved finger and a tap never open it', () => {
   const mouse = holdWorld(); mouse.ev('pointerdown', { pointerType: 'mouse' }); mouse.wait(100); mouse.ev('pointerup', { pointerType: 'mouse' }); mouse.ev('contextmenu', { pointerType: 'mouse' });
   assert.equal(mouse.menus().length, 1, 'a right-click opens it as before');
 });
+
+test('the real WebView order (emulator log): timer 480 ms -> menu, contextmenu ~500 ms, pointercancel: one menu, for a finger and a pen', () => {
+  for (const pointerType of ['touch', 'pen', '']) {
+    const w = holdWorld(); w.ev('pointerdown', { pointerType }); w.wait(480);
+    assert.equal(w.menus().length, 1, `${pointerType || 'unknown'}: the timer opened it`);
+    w.wait(20); const cm = w.ev('contextmenu', { pointerType }); assert.ok(cm.defaultPrevented, 'no native menu');
+    w.wait(80); w.ev('pointercancel', { pointerType }); w.wait(200);
+    assert.equal(w.menus().length, 1, `${pointerType || 'unknown'}: Android's own contextmenu after the hold opens no second menu`);
+  }
+});
+
+test('a mouse: a second right-click right after a mouse hold still opens the menu', () => {
+  const w = holdWorld(); w.ev('pointerdown', { pointerType: 'mouse' }); w.wait(480); w.ev('pointerup', { pointerType: 'mouse' });
+  assert.equal(w.menus().length, 1); w.wait(50); w.ev('contextmenu', { pointerType: 'mouse' });
+  assert.equal(w.menus().length, 2, 'a right-click is its own ask');
+});
