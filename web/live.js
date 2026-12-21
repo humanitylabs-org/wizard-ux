@@ -1825,8 +1825,8 @@
   /* ---- Keep chats on this device (wizard-ux issue 3132; switch wizard/keep-chats-offline, off by default) ----
    * Settings › Chats › "Keep chats on this device": Recent (the newest KEEP_RECENT chats) or All. While the switch AND
    * the owner's setting are on, every kept chat is read into the thread cache above (the same IndexedDB store) after
-   * each live list read, newest first, only the ones whose messages changed, so it stays current; never on mobile data
-   * unless the owner allows it. Pictures (and voice notes, when chosen) of kept chats are saved in Cache Storage
+   * each live list read, newest first, only the ones whose messages changed, so it stays current; on any connection
+   * (issue 3186), paused by the phone's Data Saver, or off mobile data when the owner picks Wi-Fi only. Pictures (and voice notes, when chosen) of kept chats are saved in Cache Storage
    * (KEEP_MEDIA, the one store the thread cache can't hold: binary files); offline, a kept picture that fails to load is
    * swapped for its saved copy (keepMediaError). A cap (messages plus pictures) drops the oldest chats first. Off (switch
    * or setting): none of this runs; the cache keeps its 40 newest reads as before. */
@@ -1834,7 +1834,8 @@
   const KEEP_RECENT = 50, KEEP_CAP = 200e6, KEEP_ONE = 25e6, KEEP_FILE = 15e6;
   const keepSwitch = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(KEEP_TWEAK); } catch (_) { return false; } };
   const keepRead = () => { try { const v = JSON.parse(localStorage.getItem(KEEP_KEY) || 'null'); return v && typeof v === 'object' ? v : null; } catch (_) { return null; } };
-  // The owner's choice, only while the switch is on: { on, scope: 'recent'|'all', mobile, voice, savedAt, bytes }.
+  // The owner's choice, only while the switch is on: { on, scope: 'recent'|'all', wifiOnly, voice, savedAt, bytes }.
+  // (An older `mobile` key, from when Wi-Fi only was the default, is ignored: every setting saves on mobile data now.)
   const keepPrefs = () => { if (!keepSwitch()) return null; const v = keepRead(); return v && v.on === true ? v : null; };
   const SIZE = new WeakMap(); // kept copy -> [voice?, bytes of its messages + kept media], memory only
   const actOf = id => { const s = L.session(id); return Date.parse(s?.activityAt || s?.lastAssistantAt || s?.lastUserAt || s?.updatedAt || '') || TC.get(id)?.at || 0; };
@@ -1878,9 +1879,9 @@
     }
     return vals.filter(x => !stay.has(x.id)).map(x => x.id);
   }
-  // Wi-Fi only unless allowed: the browser names the link where it can (Android Chrome); a desktop without
-  // connection.type is on its own network.
-  const keepNetOk = K => navigator.onLine !== false && (K.mobile || navigator.connection?.type !== 'cellular');
+  // Any connection, unless the phone's Data Saver is on (as saving() above) or the owner picked Wi-Fi only: the browser
+  // names the link where it can (Android Chrome); a desktop without connection.type is on its own network.
+  const keepNetOk = K => navigator.onLine !== false && !navigator.connection?.saveData && (!K.wifiOnly || navigator.connection?.type !== 'cellular');
   const keepTell = () => { try { window.dispatchEvent(new Event('wos:keep-chats')); } catch (_) {} };
   // The shell worker (sw.js) keeps the shell's own files so Wizard opens offline. The phone page registers it on load
   // (pwa-install.js, offline-session.js); a desktop page only does here, with the setting on, with the same options.
@@ -2014,12 +2015,13 @@
   L.keepChats = {
     switchOn: keepSwitch,
     on: () => !!keepPrefs(),
-    status: () => { const K = keepPrefs(); return { ...KEEP, on: !!K, scope: K?.scope || 'recent', mobile: !!K?.mobile, voice: !!K?.voice, savedAt: K?.savedAt || 0, bytes: K?.bytes || 0 }; },
+    status: () => { const K = keepPrefs(); return { ...KEEP, on: !!K, scope: K?.scope || 'recent', wifiOnly: !!K?.wifiOnly, voice: !!K?.voice, savedAt: K?.savedAt || 0, bytes: K?.bytes || 0 }; },
     // Only the owner's tap in Settings writes this (switch on).
     set(patch) {
       if (!keepSwitch()) return;
-      const v = { on: false, scope: 'recent', mobile: false, voice: false, savedAt: 0, bytes: 0, ...(keepRead() || {}) };
-      for (const k of ['on', 'mobile', 'voice']) if (typeof patch[k] === 'boolean') v[k] = patch[k];
+      const v = { on: false, scope: 'recent', wifiOnly: false, voice: false, savedAt: 0, bytes: 0, ...(keepRead() || {}) };
+      delete v.mobile;
+      for (const k of ['on', 'wifiOnly', 'voice']) if (typeof patch[k] === 'boolean') v[k] = patch[k];
       if (patch.scope === 'recent' || patch.scope === 'all') v.scope = patch.scope;
       if (('scope' in patch || 'voice' in patch) && v.on) v.savedAt = 0;
       try { localStorage.setItem(KEEP_KEY, JSON.stringify(v)); } catch (_) {}

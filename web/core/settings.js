@@ -260,16 +260,16 @@
         : s.busy && s.total ? `Saving ${Math.min(s.done, s.total)} of ${s.total} chats…`
         : s.error ? s.error
         : s.savedAt ? `Saved ${keepAgo(s.savedAt)} · ${keepMb(s.bytes)} on ${where}${s.full ? ' · full, older chats aren’t kept' : ''}`
-        : s.mobile ? 'Saves once Wizard is reachable.' : 'Saves on Wi-Fi once Wizard is reachable.';
-      return `<div class="st-group" data-keep-chats><h4>Offline</h4>${keepSw('data-keep-chats-on', s.on, 'Keep chats on this device', line)}${s.on ? `<div role="radiogroup" aria-label="Which chats">${[['recent', 'Recent', 'The last 50 chats'], ['all', 'All chats', 'Every chat in your list']].map(([id, b, sub]) => `<button type="button" class="st-row wz-row" data-keep-chats-scope="${id}" role="radio" aria-checked="${s.scope === id}"><span class="st-tx"><b>${b}</b><small>${sub}</small></span><span aria-hidden="true">${s.scope === id ? '●' : '○'}</span></button>`).join('')}</div>${keepSw('data-keep-chats-mobile', s.mobile, 'Use mobile data', 'Off, saving waits for Wi-Fi.')}${keepSw('data-keep-chats-voice', s.voice, 'Keep voice notes too', 'Pictures are always kept.')}<p class="st-hint">Up to 200 MB; the oldest chats go first.</p>` : ''}</div>`;
+        : s.wifiOnly ? 'Saves on Wi-Fi once Wizard is reachable.' : 'Saves once Wizard is reachable.';
+      return `<div class="st-group" data-keep-chats><h4>Offline</h4>${keepSw('data-keep-chats-on', s.on, 'Keep chats on this device', line)}${s.on ? `<div role="radiogroup" aria-label="Which chats">${[['recent', 'Recent', 'The last 50 chats'], ['all', 'All chats', 'Every chat in your list']].map(([id, b, sub]) => `<button type="button" class="st-row wz-row" data-keep-chats-scope="${id}" role="radio" aria-checked="${s.scope === id}"><span class="st-tx"><b>${b}</b><small>${sub}</small></span><span aria-hidden="true">${s.scope === id ? '●' : '○'}</span></button>`).join('')}</div>${keepSw('data-keep-chats-wifi', s.wifiOnly, 'Wi-Fi only', s.wifiOnly ? 'On, saving waits for Wi-Fi.' : 'Off, saves on mobile data too.')}${keepSw('data-keep-chats-voice', s.voice, 'Keep voice notes too', 'Pictures are always kept.')}<p class="st-hint">Up to 200 MB; the oldest chats go first.</p>` : ''}</div>`;
     },
     act(ctx, el) {
-      const K = window.WizLive?.keepChats, b = el.closest('[data-keep-chats-on],[data-keep-chats-scope],[data-keep-chats-mobile],[data-keep-chats-voice]');
+      const K = window.WizLive?.keepChats, b = el.closest('[data-keep-chats-on],[data-keep-chats-scope],[data-keep-chats-wifi],[data-keep-chats-voice]');
       if (!K || !b) return false;
       const s = K.status();
       if (b.hasAttribute('data-keep-chats-on')) K.set({ on: !s.on });
       else if (b.dataset.keepChatsScope) K.set({ scope: b.dataset.keepChatsScope });
-      else if (b.hasAttribute('data-keep-chats-mobile')) K.set({ mobile: !s.mobile });
+      else if (b.hasAttribute('data-keep-chats-wifi')) K.set({ wifiOnly: !s.wifiOnly });
       else K.set({ voice: !s.voice });
       const hadFocus = document.activeElement === b, sel = b.dataset.keepChatsScope ? `[data-keep-chats-scope="${b.dataset.keepChatsScope}"]` : `[${[...b.attributes].find(a => a.name.startsWith('data-keep-chats-')).name}]`;
       ctx.changed?.();
