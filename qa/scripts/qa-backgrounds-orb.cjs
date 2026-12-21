@@ -10,6 +10,9 @@ let origin=process.env.QA_PREVIEW_URL, server, browser;
 const cases=[],errors=[];
 const record=(name,value=true)=>{assert.ok(value,name);cases.push({name,pass:true});console.log('PASS',name);};
 const shot=(p,name)=>p.screenshot({path:path.join(out,name+'.png')});
+// Compact Settings (wizard-ux issue 3183, on for everyone): Skins, Background (Mode + the cards) and Window are
+// separate Look tabs now; switch tabs explicitly before touching a control that moved onto one of them.
+const tab=(p,name)=>p.locator(`[data-st-tab="${name}"]`).click();
 // Include resolved layout colours: inline tokens alone missed the photo CSS swap.
 const paletteState=p=>p.evaluate(()=>{
   const s=getComputedStyle(document.documentElement),tokens={};
@@ -36,12 +39,12 @@ async function main(){
   const desktop=await browser.newContext({viewport:{width:1440,height:1000},reducedMotion:'reduce',serviceWorkers:'block',ignoreHTTPSErrors:true});
   const p=await desktop.newPage();p.on('pageerror',e=>errors.push(String(e)));
   await p.goto(origin+'/wizard-os-home/?shell=desktop&view=skin');await ready(p);
-  await p.waitForSelector('[data-bgpick="living"]');
+  await tab(p,'background');await p.waitForSelector('[data-bgpick="living"]');
   record('fresh desktop starts on living canvas',await p.evaluate(()=>WosSkin.wallpaper==='living'));
   for(const [palette,image] of [['nebula','lake'],['grove','landscapes']]){
-    await p.locator(`[data-skinpick="${palette}"]`).click();
+    await tab(p,'skins');await p.locator(`[data-skinpick="${palette}"]`).click();
     await p.waitForFunction(id=>WosSkin.current===id,palette);
-    await p.locator('[data-bgpick="living"]').click();await p.waitForTimeout(350);
+    await tab(p,'background');await p.locator('[data-bgpick="living"]').click();await p.waitForTimeout(350);
     const canvasPalette=await paletteState(p);await shot(p,'desktop-'+palette+'-living-picker');
     await p.locator(`[data-bgpick="${image}"]`).click();
     await p.waitForFunction(([id,img])=>WosSkin.current===id&&WosSkin.wallpaper===img,[palette,image]);
@@ -57,12 +60,12 @@ async function main(){
     await shot(p,'desktop-'+palette+'-'+image+'-home');
     await p.reload();await ready(p);
     record(palette+': selection survives reload',await p.evaluate(img=>WosSkin.wallpaper===img,image));
-    await p.evaluate(()=>__wux.openSettings('look'));await p.waitForSelector('[data-bgpick="living"]');
+    await p.evaluate(()=>__wux.openSettings('look'));await tab(p,'background');await p.waitForSelector('[data-bgpick="living"]');
   }
   // Every Wizard palette, every shared background, real Settings controls.
   for(const palette of ['nebula','grove','tide','ember','signal']){
-    await p.locator(`[data-skinpick="${palette}"]`).click();
-    await p.locator('[data-bgpick="living"]').click();await p.waitForTimeout(350);
+    await tab(p,'skins');await p.locator(`[data-skinpick="${palette}"]`).click();
+    await tab(p,'background');await p.locator('[data-bgpick="living"]').click();await p.waitForTimeout(350);
     const expected=await paletteState(p);
     for(const image of await p.evaluate(()=>WosSkin.wallpapers.map(w=>w.id))){
       await p.locator(`[data-bgpick="${image}"]`).click();await p.waitForTimeout(250);
@@ -70,17 +73,17 @@ async function main(){
     }
     record(palette+': every background has identical resolved colour tokens and Settings material');
   }
-  await p.locator('[data-skinpick="grove"]').click();
-  await p.locator('[data-bgpick="living"]').click();
+  await tab(p,'skins');await p.locator('[data-skinpick="grove"]').click();
+  await tab(p,'background');await p.locator('[data-bgpick="living"]').click();
   record('Living canvas restores scenery without changing color',await p.evaluate(()=>WosSkin.current==='grove'&&WosSkin.wallpaper==='living'&&!document.documentElement.hasAttribute('data-image-background')));
-  await p.locator('[data-skinpick="obsidian"]').click();await p.waitForSelector('[data-bgpick="sea"]');
+  await tab(p,'skins');await p.locator('[data-skinpick="obsidian"]').click();await tab(p,'background');await p.waitForSelector('[data-bgpick="sea"]');
   await p.locator('[data-bgpick="sea"]').click();await p.waitForFunction(()=>WosSkin.current==='landscapes'&&WosSkin.wallpaper==='sea');
   await p.waitForTimeout(800);await shot(p,'desktop-mizel-sea-picker');
   await p.evaluate(()=>{__wux.closeSettings();__wux.goHome();});await shot(p,'desktop-mizel-sea-home');
   record('Mizel keeps its existing Background/Mode picker and independent preference');
-  await p.evaluate(()=>__wux.openSettings('look'));await p.locator('[data-skinmode="light"]').click();
+  await p.evaluate(()=>__wux.openSettings('look'));await tab(p,'background');await p.locator('[data-skinmode="light"]').click();
   await p.waitForFunction(()=>WosSkin.current==='landscapes-light'&&WosSkin.wallpaper==='sea');record('Mizel light mode preserves chosen image');
-  await p.locator('[data-skinpick="grove"]').click();await p.waitForSelector('[data-bgpick="living"]');
+  await tab(p,'skins');await p.locator('[data-skinpick="grove"]').click();await tab(p,'background');await p.waitForSelector('[data-bgpick="living"]');
   record('switching back to Wizard keeps living-canvas reset',await p.evaluate(()=>WosSkin.wallpaper==='living'));
   await p.locator('[data-bgpick="lake"]').click();
   await p.locator('[data-desktop-view="ai-apps"]').click();
@@ -107,7 +110,7 @@ async function main(){
   const q=await phone.newPage();q.on('pageerror',e=>errors.push(String(e)));
   await q.goto(origin+'/wizard-os-home/?shell=phone');await ready(q);await q.waitForFunction(()=>window.WizCore?.phoneSections?.on());
   record('phone starts with no radial activation tweak',await q.evaluate(()=>!WosExperience.state.tweaks.some(t=>t.id==='wizard/orb-radial')));
-  await q.evaluate(()=>__wos.openSheet('settings'));await q.locator('[data-st-page="appearance"]').click();
+  await q.evaluate(()=>__wos.openSheet('settings'));await q.locator('[data-st-page="appearance"]').click();await tab(q,'background');
   record('phone Wizard background behaviour is unchanged',await q.locator('[data-bgpick]').count()===0);
   await q.evaluate(()=>__wos.closeSheets());
   // The phone's four-section bar retires the radial Orb switcher (wizard-ux#1958): a hold is the plain hold-to-command.
