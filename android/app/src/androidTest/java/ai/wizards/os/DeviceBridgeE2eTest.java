@@ -64,6 +64,11 @@ public class DeviceBridgeE2eTest {
         LongPressDragScenario.run();
     }
 
+    /** wizard-ux#3181: a real finger hold on a Chats row opens its menu (and peek) once, also when Android's long-press comes first; a tap never. */
+    @Test public void rowHoldOpensTheMenuOnTheFirstTry() throws Exception {
+        RowHoldScenario.run();
+    }
+
     /** wizard-ux#3178: a selection dragged past the thread's top or bottom scrolls it and keeps growing, never onto the header or composer. */
     @Test public void selectionDragPastTheEdgeScrollsAndGrows() throws Exception {
         EdgeDragScenario.run();

@@ -288,7 +288,7 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
     if (pk && chatVars.rowSheet?.peek) {
       if (e.detail !== 0 && !chatVars.rowSheet.peekPress) return true;
       const { trigger } = chatVars.rowSheet; closeRowSheet(); chatVars.lpUntil = 0;
-      if (trigger?.isConnected) trigger.click(); else openChat(id, pk.dataset.chpeek);
+      if (trigger?.isConnected) trigger.click(); else if (pk.hasAttribute('data-chpeeknote')) window.WosSkinHost?.inboxAct?.('open', pk.dataset.chpeek); else openChat(id, pk.dataset.chpeek);
       return true;
     }
     // The lift that ends a long-press can land on the sheet's backdrop (the row sat under it): keep the sheet open.

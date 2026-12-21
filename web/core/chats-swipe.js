@@ -90,12 +90,13 @@ window.WizCore.chatsParts.swipe = function ({ ACT, addFiles, BOOM, ch, CH, chanS
       // The AI chats pill bar (wizard-ux issue 2235): its lists' rows have no swipe; a sideways touch is the list's step.
       const pills = !!row.closest('.ch-list.ch-pills');
       const swipe = !!row.dataset.chopen && e.pointerType !== 'mouse' && ownerSwipe() && !pills;
-      chatVars.lp = { row, wrap, wid, sid: row.dataset.chopen, nid: row.dataset.chnotif, swipe, page: (e.pointerType === 'touch' && !!row.dataset.chchan && !!row.closest('.ch-list')?.querySelector('.ch-chan-tabs [data-chview]')) || pills, base: swipe && wasOpen ? -SWIPE_W : 0, pid: e.pointerId, pointerId: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, moved: false, t: setTimeout(() => { if (!chatVars.lp || chatVars.lp.moved || window.WosSkinHost?.claimed(chatVars.lp.pid)) return; chatVars.lpUntil = Date.now() + 700; if (chatVars.swipeOpen) closeSwipe(true); chatVars.lpHeld = chatVars.lp.pid; rowMenu(chatVars.lp.wid, chatVars.lp.row); chatVars.lp = null; }, 480) };
+      chatVars.lp = { row, wrap, wid, sid: row.dataset.chopen, nid: row.dataset.chnotif, swipe, page: (e.pointerType === 'touch' && !!row.dataset.chchan && !!row.closest('.ch-list')?.querySelector('.ch-chan-tabs [data-chview]')) || pills, base: swipe && wasOpen ? -SWIPE_W : 0, pid: e.pointerId, pointerId: e.pointerId, touch: e.pointerType === 'touch', mouse: e.pointerType === 'mouse', at: Date.now(), x: e.clientX, y: e.clientY, dx: 0, far: 0, moved: false, t: setTimeout(() => holdNow(), 480) };
     });
     root.addEventListener('pointermove', e => {
       if (!chatVars.lp) return;
       if (window.WosSkinHost?.claimed(e.pointerId)) { clearTimeout(chatVars.lp.t); chatVars.lp.row.style.transform = ''; chatVars.lp = null; return; } // a skin gesture owns this finger
       const dx = e.clientX - chatVars.lp.x, dy = e.clientY - chatVars.lp.y;
+      chatVars.lp.far = Math.max(chatVars.lp.far, Math.abs(dx), Math.abs(dy));
       if (!chatVars.lp.swipe) {
         if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { clearTimeout(chatVars.lp.t); chatVars.lp.row.style.transform = ''; chatVars.lp = null; return; }
         if (Math.abs(dx) > 10) clearTimeout(chatVars.lp.t);
@@ -110,7 +111,19 @@ window.WizCore.chatsParts.swipe = function ({ ACT, addFiles, BOOM, ch, CH, chanS
       chatVars.lp.dx = off; chatVars.lp.row.style.transform = `translateX(${off}px)`; chatVars.lp.wrap.style.setProperty('--sw', `${-off}px`);
       chatVars.lp.wrap.classList.toggle('commit', off < -w * 0.5);
     });
+    /* The hold opens the row's menu (and its peek, issue 3181). The 480 ms timer is one way in; Android's own long-press
+     * (~400 ms, wizard-ux issue 3181: James's WebView) can get there first with `contextmenu` and/or `pointercancel`
+     * on a finger that stayed put, and a busy page can run the timer late, after the lift. Each of those is the same
+     * hold, never a dropped one: a cancel or lift that comes this late on a still finger is not a scroll or a tap. */
+    const HOLD_EARLY = 350; // Android's shortest long-press is 400 ms; a scroll gives up the finger well before this
+    const holdNow = () => {
+      const q = chatVars.lp; if (!q || q.moved || window.WosSkinHost?.claimed(q.pid)) return false;
+      clearTimeout(q.t); chatVars.lpUntil = Date.now() + 700; if (chatVars.swipeOpen) closeSwipe(true);
+      chatVars.lpHeld = q.pid; if (!q.mouse) chatVars.lpTouchAt = Date.now(); /* a finger or pen hold: Android's own contextmenu follows it */ rowMenu(q.wid, q.row); chatVars.lp = null; return true;
+    };
+    const stillHeld = (q, ms) => !!q && !q.moved && q.far <= 10 && Date.now() - (q.at || 0) >= ms;
     const lpEnd = () => {
+      if (stillHeld(chatVars.lp, 480) && holdNow()) { chatVars.lpHeld = null; chatVars.lpUntil = Date.now() + 700; return; } // the timer ran late
       if (chatVars.lpHeld !== null) { chatVars.lpHeld = null; chatVars.lpUntil = Date.now() + 700; }
       if (!chatVars.lp) return; const q = chatVars.lp; chatVars.lp = null; clearTimeout(q.t);
       if (!q.swipe) {
@@ -127,6 +140,7 @@ window.WizCore.chatsParts.swipe = function ({ ACT, addFiles, BOOM, ch, CH, chanS
       chatVars.swipeOpen = { wid: q.wid, sid: q.sid, wrap: q.wrap }; closeSwipe();
     };
     const lpCancel = () => {
+      if (chatVars.lp?.touch && stillHeld(chatVars.lp, HOLD_EARLY) && holdNow()) { chatVars.lpHeld = null; chatVars.lpUntil = Date.now() + 700; return; } // Android's long-press took the finger
       if (chatVars.lpHeld !== null) { chatVars.lpHeld = null; chatVars.lpUntil = Date.now() + 700; }
       if (!chatVars.lp) return; const q = chatVars.lp; chatVars.lp = null; clearTimeout(q.t);
       try { q.row.releasePointerCapture?.(q.pointerId); } catch (_) {}
@@ -135,8 +149,8 @@ window.WizCore.chatsParts.swipe = function ({ ACT, addFiles, BOOM, ch, CH, chanS
       else { q.wrap.style.setProperty('--sw', '0px'); q.wrap.classList.remove('swiping', 'swiped'); q.wrap.querySelector(':scope > .ch-swipe-acts')?.remove(); }
     };
     root.addEventListener('pointerup', lpEnd); root.addEventListener('pointercancel', lpCancel);
-    // Right-click (a mouse) opens the same sheet; a touch long-press already did.
-    root.addEventListener('contextmenu', e => { const row = e.target.closest(ROW_MENU); if (!row) return; e.preventDefault(); if (!chatVars.rowSheet && !chatVars.lp) { chatVars.lpUntil = Date.now() + 700; rowMenu(idOf(row), row); } });
+    // Right-click (a mouse) opens the same sheet; a finger or pen hold already did (its contextmenu comes ~20 ms after).
+    root.addEventListener('contextmenu', e => { const row = e.target.closest(ROW_MENU); if (!row) return; e.preventDefault(); if (chatVars.lp?.touch && chatVars.lp.row === row && stillHeld(chatVars.lp, HOLD_EARLY)) { holdNow(); return; } if (!chatVars.rowSheet && !chatVars.lp && !(Date.now() - (chatVars.lpTouchAt || 0) < 700)) { chatVars.lpUntil = Date.now() + 700; rowMenu(idOf(row), row); } });
     // Paste, drag/drop and the Enter policy come from the shared WizComposerInput (web/core/composer-input.js), the
     // same implementation apps get as WizardApp.composer: files go to addFiles (the paperclip upload path), text
     // pastes insert from the event snapshot (dictation-app safe), an empty paste explains how to get the take back.

@@ -428,7 +428,7 @@ export default function desktop(api) {
     }
     // A chat row's peek (wizard-ux issue 3181, on for everyone): Chats' own card of its latest messages above the
     // actions, the two as one stack beside the row; a tap on the card opens the chat as the row does.
-    const peek = s.note ? null : el('div', 'aad-peek'), stack = el('div', 'aad-peek-stack');
+    const peek = el('div', 'aad-peek'), stack = el('div', 'aad-peek-stack');
     if (peek) { stack.append(peek); scene.append(stack); }
     const peeking = !!peek && !!api.sessions.peek?.(peek, s.id);
     if (peeking) { stack.append(card); api.listen(peek, 'click', () => { const row = wrap.querySelector('.aad-row'); closeMenu(); row?.click?.(); }); } else { stack.remove(); scene.append(card); }
