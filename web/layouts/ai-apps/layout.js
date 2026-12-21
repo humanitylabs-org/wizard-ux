@@ -429,7 +429,7 @@ export default function setup(api) {
     drawer.append(box);
     // A chat row's peek (wizard-ux issue 3181, on for everyone): its latest messages above the actions, drawn by Chats'
     // own card (sessions.peek), the two stacked at the drawer's foot as in Chats; a tap on the card opens the chat.
-    const peek = s.note ? null : el('div', 'aa-peek'), stack = el('div', 'aa-peek-stack');
+    const peek = el('div', 'aa-peek'), stack = el('div', 'aa-peek-stack');
     if (peek) { stack.append(peek); box.append(stack); }
     if (peek && api.sessions.peek?.(peek, s.id)) {
       stack.append(card);

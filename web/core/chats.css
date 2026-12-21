@@ -437,11 +437,11 @@ a.fchip { color: inherit; text-decoration: none; }
 :where(.ch-sheet-b) button:not(.wz-button):active { background: color-mix(in srgb, var(--wz-accent) 10%, transparent); }
 .ch-sheet-b button svg { width: 20px; height: 20px; fill: none; stroke: var(--ink-2); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .ch-sheet-n { margin: 4px 12px 8px; font-size: 13px; color: var(--ink-3); }
-.ch-sheet.ch-peeking { flex-direction: column; align-items: stretch; justify-content: flex-end; gap: 8px; }
-.ch-sheet.ch-peeking > .ch-sheet-b { flex: none; }
+.ch-sheet.ch-peeking { flex-direction: column; align-items: stretch; justify-content: flex-end; gap: 8px; padding-top: 64px; } /* the list's header and a strip to tap away stay clear */
+.ch-sheet.ch-peeking > .ch-sheet-b { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; } /* a long menu scrolls; it never squeezes the card away */
 .ch-sheet.ch-peeking > .ch-sheet-b > .ch-sheet-t { display: none; } /* the card above names the chat */
 /* Peek (wizard-ux issue 3181): the held thread's latest messages above its actions. Opaque, read-only, never scrolls. */
-.ch-peek { flex: 0 1 auto; display: flex; flex-direction: column; min-height: 0; max-height: 50%; margin: 0 10px; overflow: hidden; border-radius: var(--wz-radius-lg, 18px); background: var(--wz-panel, var(--wz-base, var(--bg))); border: 1px solid var(--wz-border, var(--line-2)); box-shadow: var(--wz-shadow, none); color: var(--wz-text, var(--ink)); cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; animation: ch-fade 160ms both; }
+.ch-peek { flex: 0 0 auto; display: flex; flex-direction: column; min-height: 0; max-height: 50%; margin: 0 10px; overflow: hidden; border-radius: var(--wz-radius-lg, 18px); background: var(--wz-panel, var(--wz-base, var(--bg))); border: 1px solid var(--wz-border, var(--line-2)); box-shadow: var(--wz-shadow, none); color: var(--wz-text, var(--ink)); cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; animation: ch-fade 160ms both; }
 .ch-peek * { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .ch-peek:focus-visible { outline: 2px solid var(--wz-accent); outline-offset: 2px; }
 .ch-peek-h { flex: none; display: flex; align-items: center; gap: 10px; padding: 10px 14px 6px; font-size: var(--wz-text-sm, .8125rem); font-weight: 750; color: var(--wz-text-muted, var(--ink-2)); border-bottom: 1px solid var(--wz-border, var(--line)); }

@@ -106,7 +106,9 @@ window.WizCore.chatsParts.rowacts = function ({ ACT, actRestore, actUndo, attOf,
   // A channel line opens the channel sheet; every other row its thread or alert sheet.
   // A thread row in Sent (wizard-ux issue 1880) opens the thread's own sheet plus its sends.
   // A hold, right-click or the ContextMenu key (every caller but the swipe tray) peeks at a thread row (issue 3181, below).
-  const rowMenu = (wid, row, peek = true) => row?.dataset.chibrecrow ? openRecSheet?.(wid, row.dataset.chibrecrow, row) : row?.dataset.chchan ? openChannelSheet(wid, row.dataset.chchan, row) : row?.dataset.chsent ? sentSheet?.(wid, row.dataset.chsent) : (openRowSheet(wid, row?.dataset.chopen, row?.dataset.chnotif), peek && !row?.dataset.chnotif ? peekOpen(wid, row) : undefined, row?.dataset.chsentthread ? sentSends?.(wid, row.dataset.chsentthread) : undefined);
+  // Every row that opens something readable peeks (James's kick-back, 21 Dec): a thread, an alert (its note) and a
+  // waiting task (its task's thread); channel lines and Sent single sends keep their plain menus.
+  const rowMenu = (wid, row, peek = true) => row?.dataset.chibrecrow ? (openRecSheet?.(wid, row.dataset.chibrecrow, row), peek ? peekOpen(wid, row) : undefined) : row?.dataset.chchan ? openChannelSheet(wid, row.dataset.chchan, row) : row?.dataset.chsent ? sentSheet?.(wid, row.dataset.chsent) : (openRowSheet(wid, row?.dataset.chopen, row?.dataset.chnotif), peek ? peekOpen(wid, row) : undefined, row?.dataset.chsentthread ? sentSends?.(wid, row.dataset.chsentthread) : undefined);
   /* Peek (wizard-ux issue 3181, James, on for everyone): holding a row that opens a thread shows a read-only card of the
    * thread's latest messages above the row's own actions, like iOS Messages. One card for every shell: openRowSheet
    * (peekOpen) puts it in the same .ch-sheet as the actions, so Back, Esc and a tap outside close both. It paints on the hold frame
@@ -125,24 +127,46 @@ window.WizCore.chatsParts.rowacts = function ({ ACT, actRestore, actUndo, attOf,
     const ua = Date.parse(s.lastUserAt || '') || 0, aa = Date.parse(s.lastAssistantAt || '') || 0;
     return [{ role: ua > aa ? 'user' : 'assistant', content: text }];
   }
+  const peekCard = (id, title, msgs, busy, av, note = false) => `<div class="ch-peek" data-chpeek="${esc(id)}"${note ? ' data-chpeeknote' : ''} role="button" tabindex="0" aria-label="Open ${esc(title || 'chat')}"${busy ? ' aria-busy="true"' : ''}>`
+    + `<div class="ch-peek-h">${av ? av.outerHTML : ''}<b>${esc(title || 'Chat')}</b></div>`
+    + `<div class="ch-peek-msgs" inert>${msgs || '<p class="ch-peek-none">No messages yet.</p>'}</div></div>`;
+  const rowAv = row => row?.querySelector?.(':scope > .ch-ib-av'); // the row's own avatar
   function peekHtml(s, row) {
-    const have = LIVE.cachedMessages?.(s.id) || null, av = row?.querySelector?.(':scope > .ch-ib-av'); // the row's own avatar
-    const msgs = peekMsgs(have || peekListRows(s));
-    return `<div class="ch-peek" data-chpeek="${esc(s.id)}" role="button" tabindex="0" aria-label="Open ${esc(s.title || 'chat')}"${have ? '' : ' aria-busy="true"'}>`
-      + `<div class="ch-peek-h">${av ? av.outerHTML : ''}<b>${esc(s.title || 'Chat')}</b></div>`
-      + `<div class="ch-peek-msgs" inert>${msgs || '<p class="ch-peek-none">No messages yet.</p>'}</div></div>`;
+    const have = LIVE.cachedMessages?.(s.id) || null;
+    return peekCard(s.id, s.title, peekMsgs(have || peekListRows(s)), !have, rowAv(row));
+  }
+  // An alert opens as its note's one-message thread (notes as threads, chats-drafts.js notifOf): the card is that
+  // message, drawn by the same renderer; on a pile, its newest. Reading it never marks the alert read.
+  const NOTE_ID = 'notif:';
+  const notePeekTitle = it => String(it?.title || '').replace(/[*_`#>]+/g, '').replace(/\s+/g, ' ').trim() || 'Alert';
+  function peekNoteHtml(nid, row, title) {
+    const it = window.WosBell?.item?.(nid); if (!it) return '';
+    const text = String(it.message || it.title || '').trim();
+    return peekCard(nid, title || notePeekTitle(it), peekMsgs(text ? [{ role: 'assistant', content: text }] : []), false, rowAv(row), true);
   }
   function peekOpen(wid, row) {
-    const rs = chatVars?.rowSheet, sid = row?.dataset.chopen; if (!rs || !sid || rs.sid !== sid || rs.nid || !rs.row) return;
+    const rs = chatVars?.rowSheet, d = row?.dataset || {}; if (!rs) return;
     const sh = track.querySelector(`[data-chats="${wid}"] > .ch-sheet`); if (!sh) return;
-    sh.classList.add('ch-peeking'); sh.insertAdjacentHTML('afterbegin', peekHtml(rs.row, row)); rs.peek = true;
+    const sheetTitle = () => sh.querySelector('.ch-sheet-t')?.textContent?.trim() || '';
+    let html = '', sid = '';
+    if (d.chnotif) { if (rs.nid === d.chnotif) html = peekNoteHtml(d.chnotif, row, sheetTitle()); }
+    else if (d.chibrecrow) {
+      // A waiting task's row opens its task's thread (often hidden from the list): that thread, titled as the row.
+      sid = d.chrunopen || ''; if (!sid || rs.rec !== d.chibrecrow) return;
+      const s = LIVE.session?.(sid);
+      html = peekHtml(s || { id: sid, title: sheetTitle() || 'Background task', preview: row.getAttribute?.('aria-description') || '' }, row);
+    } else { sid = d.chopen || ''; if (sid && rs.sid === sid && !rs.nid && rs.row) html = peekHtml(rs.row, row); }
+    if (!html) return;
+    sh.classList.add('ch-peeking'); sh.insertAdjacentHTML('afterbegin', html); rs.peek = true;
     // A tap on the card opens the thread (chats-bind.js) only from a press that started on it, never the hold's lift.
-    sh.querySelector('.ch-peek')?.addEventListener('pointerdown', e => { rs.peekPress = e.isTrusted; });
-    void peekFill(sid, sh);
+    const pc = sh.querySelector('.ch-peek'); pc?.addEventListener('pointerdown', e => { rs.peekPress = e.isTrusted; }); pc?.addEventListener('pointercancel', () => { rs.peekPress = false; });
+    if (sid) void peekFill(sid, sh);
   }
   // A layout's own row menu (the AI apps sidebar's search hits): the same card painted into its node (sessions.peek).
   function peekInto(node, sid) {
-    const s = sid && LIVE.session?.(sid); if (!s || !node) return false;
+    if (!node || typeof sid !== 'string') return false;
+    if (sid.startsWith(NOTE_ID)) { const h = peekNoteHtml(sid.slice(NOTE_ID.length)); if (h) node.innerHTML = h; return !!h; }
+    const s = sid && LIVE.session?.(sid); if (!s) return false;
     node.innerHTML = peekHtml(s); void peekFill(sid, node); return true;
   }
   async function peekFill(sid, box) {
