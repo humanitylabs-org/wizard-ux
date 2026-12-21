@@ -44,6 +44,10 @@ test('marker suppresses seed; focus refresh consumes synced preferences and empt
   assert.deepEqual(plain(f.policy.get('desktopQuick')),[]);
   assert.equal(f.policy.displayName({id:'some-app',name:'Long'}),'Short');
   assert.equal(f.policy.displayName({id:'constructor',name:'Safe'}),'Safe');
+  // wizard-messenger#937: a box seeded before messenger -> Messages keeps no entry for it; the shipped default names it
+  assert.equal(f.policy.displayName({id:'messenger',name:'Messenger'}),'Messages');
+  f.policy.accept({launcher:{displayNames:{messenger:'Chats'}}});
+  assert.equal(f.policy.displayName({id:'messenger',name:'Messenger'}),'Chats');
 });
 test('failed seed is retried on focus, never marks a device migration complete', async () => {
   let posts=0; const f=fixture(async (_,options)=>({ok:options.method ? ++posts>1 : true,json:async()=>options.method?{preferences:{launcher:{autoOpen:[]},migrations:{'launcher-seed-v1':'2026-10-26T00:00:00Z'}}}:{}}));
