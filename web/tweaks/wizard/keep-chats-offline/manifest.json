@@ -13,5 +13,5 @@
     "humanitylabs-org/wizard-ux#3132"
   ],
   "filed_by": "James",
-  "description": "Adds \"Keep chats on this device\" to Settings › Chats. Turned on, Wizard saves your recent 50 chats (or all of them), with their pictures, in the background on Wi-Fi, so every saved chat opens with its messages offline, on a plane or in a tunnel. Off, nothing is saved beyond what Wizard already keeps."
+  "description": "Adds \"Keep chats on this device\" to Settings › Chats. Turned on, Wizard saves your recent 50 chats (or all of them), with their pictures, in the background (on mobile data too, unless you pick Wi-Fi only), so every saved chat opens with its messages offline, on a plane or in a tunnel. Off, nothing is saved beyond what Wizard already keeps."
 }
