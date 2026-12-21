@@ -45,6 +45,7 @@ test('the plain timer still opens the menu once (desktop browser and most phones
   assert.equal(w.chatVars.lpHeld, null); assert.ok(w.chatVars.lpUntil > 0, 'the lift is not a tap');
 });
 
+// owner-correction: humanitylabs-org/wizard-ux#3181 · 2026-12-21 · "Not working for me, no preview"
 test('Android long-press: contextmenu at 400 ms opens the menu at once; the cancel after it changes nothing', () => {
   const w = holdWorld(); w.ev('pointerdown'); w.wait(400);
   const cm = w.ev('contextmenu'); assert.ok(cm.defaultPrevented, 'no native menu');
@@ -54,6 +55,7 @@ test('Android long-press: contextmenu at 400 ms opens the menu at once; the canc
   assert.equal(w.chatVars.lpHeld, null); assert.ok(w.chatVars.lpUntil > 1000, 'the lift is guarded');
 });
 
+// owner-correction: humanitylabs-org/wizard-ux#3181 · 2026-12-21 · "Not working for me, no preview"
 test('Android long-press: pointercancel at 400 ms (with or without contextmenu after it) opens the menu once', () => {
   const a = holdWorld(); a.ev('pointerdown'); a.wait(400); a.ev('pointercancel'); a.wait(200);
   assert.equal(a.menus().length, 1);
@@ -79,6 +81,7 @@ test('a scroll, a moved finger and a tap never open it', () => {
   assert.equal(mouse.menus().length, 1, 'a right-click opens it as before');
 });
 
+// owner-correction: humanitylabs-org/wizard-ux#3181 · 2026-12-21 · "Not working for me, no preview"
 test('the real WebView order (emulator log): timer 480 ms -> menu, contextmenu ~500 ms, pointercancel: one menu, for a finger and a pen', () => {
   for (const pointerType of ['touch', 'pen', '']) {
     const w = holdWorld(); w.ev('pointerdown', { pointerType }); w.wait(480);

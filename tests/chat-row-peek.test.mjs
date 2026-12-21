@@ -78,6 +78,7 @@ test('the swipe tray, channel lines and Sent single sends keep their plain menus
 
 // Kick-back (James, 21 Dec 2026: "Not working for me, no preview"): an alert row (an app's note, e.g. a Messenger
 // message) and a waiting task's row open something readable, so a hold peeks at them too.
+// owner-correction: humanitylabs-org/wizard-ux#3181 · 2026-12-21 · "Not working for me, no preview"
 test('a hold on an alert row shows its note in the card, read from the device, nothing marked read', () => {
   const s = scene();
   s.ra.rowMenu('w1', s.row({ chnotif: 'n1' }));
