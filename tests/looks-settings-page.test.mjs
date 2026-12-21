@@ -1,6 +1,7 @@
-// Settings › Look with Looks on (switch wizard/looks, wizard-ux issue 3095): the Appearance page is titled Look and holds
-// the Looks gallery alone; Classic's skins and colours, window glass, skin import, Text size and the desktop's layout
-// switches move to Display instead of disappearing (an owner on Classic can still change his skin). With the switch off the page is Appearance exactly as before.
+// Settings › Look with Looks on (switch wizard/looks, wizard-ux issues 3095 and 3192): one Look page, no Display page. It
+// holds the Looks gallery (Classic's colours ride on its card) and Text size last; the desktop's layout switches move to
+// Chats & app screens; Classic's skins section, window opacity and Import skin JSON are retired while Looks is on, and
+// links to them (or to Display) open Look. With the switch off the page is Appearance exactly as before.
 // Runs the real Settings renderer (web/core/settings.js with its parts).
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -32,27 +33,22 @@ function harness({ looks = false, shell = 'desktop' } = {}) {
 const sections = html => [...html.matchAll(/<section data-settings-feature="([^"]+)"/g)].map(m => m[1]).filter(id => id !== 'updates');
 const heading = html => /<header class="st-page-head">[^]*?<h3 tabindex="-1">([^<]*)<\/h3>/.exec(html)?.[1];
 
-for (const shell of ['phone', 'desktop']) test(`${shell}: Looks on, the Appearance page is Look and holds the gallery alone`, () => {
+for (const shell of ['phone', 'desktop']) test(`${shell}: Looks on, one Look page: the gallery, then Text size; the desktop switches on Chats`, () => {
   const h = harness({ looks: true, shell });
   h.view.focus('appearance');
   const html = h.root.innerHTML;
   assert.equal(heading(html), 'Look');
-  assert.deepEqual(sections(html), ['looks']);
-  assert.doesNotMatch(html, /data-skinpick|data-skinimport|wg-range/, 'skins, colours, glass and skin import leave the Look page');
+  assert.deepEqual(sections(html), ['looks', 'text-size'], 'the Looks gallery, then Text size, nothing else');
+  assert.doesNotMatch(html, /data-skinpick|data-skinimport|wg-range|data-skinmode|data-bgpick/, 'Classic skins section, glass and skin import are not on Look');
   assert.match(html, /data-st-page="appearance"[^]*?<b>Look<\/b>[^]*?Pasture/, 'the Settings list says Look and names the worn Look');
-  assert.match(html, /data-st-page="display"/, 'Display is listed');
-  // A deep link to the skins section lands where the skins are now: Display.
-  h.view.focus('look');
-  assert.equal(heading(h.root.innerHTML), 'Display');
-  // Skins and colours, Text size and the desktop's layout switches moved to Display, nothing deleted.
-  h.view.focus('display');
-  const display = h.root.innerHTML;
-  assert.equal(heading(display), 'Display');
-  const off = harness({ looks: false, shell }); off.view.focus('appearance');
-  assert.deepEqual(sections(display).sort(), sections(off.root.innerHTML).sort(), 'Display holds every section Appearance had');
-  off.view.destroy();
-  assert.match(display, /data-skinpick/, 'an owner on Classic can still pick his skin');
-  assert.match(display, /data-tweak-toggle="wizard\/bottom-bar"/);
+  assert.doesNotMatch(html, /data-st-page="display"/, 'no Display page');
+  // Links to the old Display items open Look; the desktop switches open Chats & app screens.
+  for (const id of ['display', 'look', 'skin', 'window-glass', 'skin-frame', 'text-size']) { h.view.focus(id); assert.equal(heading(h.root.innerHTML), 'Look', id); }
+  for (const id of ['desktop-layout', 'send-and-go', 'owner-settings-appearance']) { h.view.focus(id); assert.equal(heading(h.root.innerHTML), 'Chats & app screens', id); }
+  assert.match(h.root.innerHTML, /data-tweak-toggle="wizard\/bottom-bar"/, 'Bottom app bar is on Chats & app screens');
+  // Classic's colours for its card: every built-in colour, the worn one pressed; a tap wears it.
+  const dots = h.s.WosSettings.classicColoursHtml();
+  assert.deepEqual([...dots.matchAll(/data-classic-colour="([^"]+)" aria-pressed="(true|false)"/g)].map(m => m.slice(1)), [['nebula', 'true'], ['grove', 'false']]);
   h.view.destroy();
 });
 
@@ -65,5 +61,7 @@ test('Looks off: Appearance exactly as before (skins, text size, desktop switche
   for (const id of ['look', 'text-size', 'owner-settings-appearance']) assert.ok(ids.includes(id), `${id} on Appearance ${ids}`);
   assert.ok(!ids.includes('looks'));
   assert.doesNotMatch(html, /data-st-page="display"/);
+  h.view.focus('chats');
+  assert.doesNotMatch(h.root.innerHTML, /data-tweak-toggle="wizard\/bottom-bar"/, 'the desktop switches stay on Appearance');
   h.view.destroy();
 });

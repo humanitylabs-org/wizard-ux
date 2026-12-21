@@ -4,8 +4,8 @@
 // desktop 1440x900 classic and AI apps, narrow 900x800):
 //  off: Settings › Appearance is the skins page as before (no Looks section), no Look frame, no Look file or
 //       /wizard/v1/looks read.
-//  on:  the page is titled Look and holds only the Looks gallery (Classic, the built-ins, the owner's Garden); Text
-//       size and Classic's skins moved to Display. Picking Pasture closes Settings and mounts ONE <iframe sandbox="allow-scripts"> (no
+//  on:  the page is titled Look and holds the Looks gallery (Classic with its colour dots, the built-ins, the owner's
+//       Garden) and Text size last; no Display page (wizard-ux issue 3192). Picking Pasture closes Settings and mounts ONE <iframe sandbox="allow-scripts"> (no
 //       allow-same-origin) served with the Look CSP; the shell's Settings cog sits over it in exactly the place of the
 //       shell's own cog (no corner door); it draws one sheep per chat, its chats.list rows carry no message text;
 //       apps.list (not in its permissions) is refused; tapping a sheep puts exactly that thread on screen in the Look's
@@ -280,17 +280,18 @@ async function closeFront(page) {
         await openLook(s.page);
         await s.page.waitForFunction(() => document.querySelectorAll('[data-look-pick]').length >= 4, null, { timeout: 15000 });
         r.onSections = await sectionIds(s.page);
-        assert.deepEqual(r.onSections, ['looks'], `${name} on: the Look page is the gallery alone ${r.onSections}`);
+        assert.deepEqual(r.onSections, ['looks', 'text-size'], `${name} on: the Look page is the gallery, then Text size ${r.onSections}`);
         r.onTitle = await s.page.locator('.st-page-head h3:visible').innerText();
         assert.equal(r.onTitle, 'Look');
         r.cards = await s.page.evaluate(() => [...document.querySelectorAll('[data-look-pick]')].filter(n => n.getClientRects().length).map(n => n.dataset.lookPick));
         assert.deepEqual(r.cards, ['classic', ...Object.keys(BUILTIN).filter(id => !GALLERY.includes(id)), 'garden', 'broken', ...GALLERY], `${name} cards: the curated Looks, then More Looks`);
         assert.equal(await s.page.locator('[data-look-pick="classic"][aria-pressed="true"]:visible').count(), 1);
         await shot(s.page, `looks-${name}-on-settings.png`);
-        // Text size is not a Look: it moved to Display, not deleted.
-        r.display = await s.page.evaluate(() => { (window.__wos?.openSettings || window.__wux?.openSettings)('display'); return new Promise(res => setTimeout(() => res([...document.querySelectorAll('[data-settings-feature]')].filter(n => n.getClientRects().length).map(n => n.dataset.settingsFeature)), 700)); });
-        assert.ok(r.display.includes('text-size'), `${name}: Text size is on Display ${r.display}`);
-        assert.ok(r.display.includes('look'), `${name}: Classic's skins and colours are on Display, not hidden ${r.display}`);
+        // One Look page (wizard-ux issue 3192): no Display page; Classic's colours are dots on its card.
+        r.noDisplay = await s.page.evaluate(() => !document.querySelector('[data-st-page="display"]'));
+        assert.ok(r.noDisplay, `${name}: no Display page`);
+        r.dots = await s.page.locator('[data-classic-colour]:visible').count();
+        assert.ok(r.dots >= 5, `${name}: Classic's colour dots on its card ${r.dots}`);
         await openLook(s.page);
         // Pick Pasture: Settings closes and the Look is what is on screen.
         await s.page.locator('[data-look-pick="pasture"]:visible').click();

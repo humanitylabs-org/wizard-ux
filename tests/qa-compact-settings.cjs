@@ -81,15 +81,14 @@ const CASES=[
     await vis('[data-stgroup="look"]').waitFor({timeout:10000});await pg.waitForTimeout(400);
    };
    if(v.looks){
-    // Whole-window Looks on: Look keeps its own picker (no tabs); the tabs and My skins go to Display.
+    // Whole-window Looks on (wizard-ux issue 3192): one Look page, no tabs and no Display page; My skins are dots on Classic's card.
     await pg.waitForFunction(()=>window.WosLooks?.on,null,{timeout:15000});
     await tap('.st-index [data-st-page="appearance"]');
-    const look=await pg.evaluate(()=>({tabs:document.querySelectorAll('.cs-tabs').length,looks:!!document.querySelector('[data-settings-feature="looks"]')}));
-    await tap('.st-index [data-st-page="display"]');
-    const disp=await pg.evaluate(()=>({tabs:[...document.querySelectorAll('.cs-tabs [role="tab"]')].map(b=>b.textContent),rows:document.querySelectorAll('[data-ownskin-row]').length}));
-    r.looks={look,disp};await shot('display');
-    assert.ok(look.looks&&!look.tabs,`${label}: Look keeps its picker alone ${JSON.stringify(look)}`);
-    assert.deepEqual(disp.tabs,['Skins','Background','Window'],`${label}: Display has the tabs`);assert.equal(disp.rows,2,`${label}: My skins on Display`);
+    await pg.waitForFunction(()=>document.querySelectorAll('[data-classic-ownskin]').length===2,null,{timeout:10000});
+    const look=await pg.evaluate(()=>({tabs:document.querySelectorAll('.cs-tabs').length,looks:!!document.querySelector('[data-settings-feature="looks"]'),display:!!document.querySelector('[data-st-page="display"]'),own:document.querySelectorAll('[data-classic-ownskin]').length}));
+    r.looks={look};await shot('looks');
+    assert.ok(look.looks&&!look.tabs&&!look.display,`${label}: one Look page with its picker ${JSON.stringify(look)}`);
+    assert.equal(look.own,2,`${label}: My skins are dots on Classic's card`);
    }else if(!v.on){
     assert.ok(!nav.compact,`${label}: no compact list with the switch off`);
     assert.ok(nav.groups.every(g=>g!=='Other'),`${label}: old groups ${nav.groups}`);
