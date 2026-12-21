@@ -1,0 +1,80 @@
+// A hold on a Chats row in the Android app's WebView (wizard-ux issue 3181, kick-back 21 Dec 2026: James held a chat
+// and got "no preview"). Android's own long-press (~400 ms) can fire `contextmenu` and/or `pointercancel` before the
+// shell's 480 ms timer, and a busy page can run that timer after the lift. Each is still the hold: the row's menu
+// (and its peek) opens once. A scroll (an early cancel, or a finger that moved) and a tap never open it.
+// The real gesture code (web/core/chats-swipe.js) runs in node:vm on a mini-dom row with a hand-driven clock.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createDocument } from './fixtures/mini-dom.mjs';
+import { runPart, scoped } from './fixtures/r5B-parts.mjs';
+
+const ROW_MENU = '.ch-list [data-chopen], .ch-list .ch-notif-row[data-chnotif], .ch-list [data-chchan]';
+
+function holdWorld() {
+  const doc = scoped(createDocument());
+  doc.documentElement.dataset.skin = 'nebula'; doc.documentElement.dataset.shell = 'phone';
+  doc.body.innerHTML = '<div data-chats="w1"><div class="ch-list"><div class="ch-scroll"><div class="ch-row-wrap"><div class="ch-row" data-chopen="s1">Plan the trip</div></div></div></div></div>';
+  const calls = [], chatVars = { swipeOpen: null, lp: null, lpHeld: null, lpUntil: 0 };
+  let now = 1000, seq = 0; const timers = new Map();
+  const clock = { now: () => now };
+  const given = {
+    chatVars, CH: { w1: {} }, ROW_MENU, esc: s => String(s), LIVE: { session: () => ({ title: 'Plan the trip' }), warm: () => {} },
+    threadActions: () => [], ACT: {}, threadAct: () => {}, openRowSheet: (...a) => calls.push(['openRowSheet', ...a]),
+    rowMenu: (wid, row, peek) => calls.push(['rowMenu', wid, row.dataset.chopen, peek]), repaintList: () => {}, rowOf: () => ({}), vib: () => {},
+    readGuard: () => ({ touches: new Set() }),
+  };
+  const ctx = { document: doc, window: { WizCore: { chatsParts: {} }, WizComposerInput: { bind() {} } }, Date: { now: clock.now }, Math, String,
+    setTimeout: (f, ms) => { const n = ++seq; timers.set(n, { f, at: now + (ms || 0) }); return n; }, clearTimeout: n => { timers.delete(n); }, requestAnimationFrame: f => f() };
+  const { out } = runPart('web/core/chats-swipe.js', 'chatsParts', 'swipe', given, ctx);
+  out.bindLate({ idOf: t => t.closest('[data-chats]')?.dataset.chats || '', elOf: () => doc.body.firstElementChild });
+  out.bindGestures(doc.querySelector('[data-chats]'));
+  const row = doc.querySelector('.ch-row');
+  const ev = (type, { x = 200, y = 20, pointerType = 'touch' } = {}) => {
+    const e = { type, bubbles: true, cancelable: true, button: 0, pointerType, pointerId: 7, clientX: x, clientY: y, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+    row.dispatchEvent(e); return e;
+  };
+  // Move the clock; run the timers that are due (late: they run only when the page gets to them).
+  const wait = (ms, { run = true } = {}) => { now += ms; if (!run) return; for (const [n, t] of [...timers]) if (t.at <= now) { timers.delete(n); t.f(); } };
+  const menus = () => calls.filter(c => c[0] === 'rowMenu');
+  return { ev, wait, menus, chatVars };
+}
+
+test('the plain timer still opens the menu once (desktop browser and most phones)', () => {
+  const w = holdWorld(); w.ev('pointerdown'); w.wait(480); w.ev('pointerup');
+  assert.deepEqual(w.menus(), [['rowMenu', 'w1', 's1', undefined]]);
+  assert.equal(w.chatVars.lpHeld, null); assert.ok(w.chatVars.lpUntil > 0, 'the lift is not a tap');
+});
+
+test('Android long-press: contextmenu at 400 ms opens the menu at once; the cancel after it changes nothing', () => {
+  const w = holdWorld(); w.ev('pointerdown'); w.wait(400);
+  const cm = w.ev('contextmenu'); assert.ok(cm.defaultPrevented, 'no native menu');
+  assert.equal(w.menus().length, 1, 'opened by Android\'s long-press, not dropped');
+  w.ev('pointercancel'); w.wait(200);
+  assert.equal(w.menus().length, 1, 'exactly once');
+  assert.equal(w.chatVars.lpHeld, null); assert.ok(w.chatVars.lpUntil > 1000, 'the lift is guarded');
+});
+
+test('Android long-press: pointercancel at 400 ms (with or without contextmenu after it) opens the menu once', () => {
+  const a = holdWorld(); a.ev('pointerdown'); a.wait(400); a.ev('pointercancel'); a.wait(200);
+  assert.equal(a.menus().length, 1);
+  const b = holdWorld(); b.ev('pointerdown'); b.wait(400); b.ev('pointercancel'); b.ev('contextmenu'); b.wait(200);
+  assert.equal(b.menus().length, 1);
+  assert.equal(b.chatVars.lpHeld, null);
+});
+
+test('a busy page: the lift after 480 ms whose timer has not run yet still opens the menu', () => {
+  const w = holdWorld(); w.ev('pointerdown'); w.wait(560, { run: false }); w.ev('pointerup'); w.wait(0);
+  assert.equal(w.menus().length, 1);
+  assert.ok(w.chatVars.lpUntil > 1560, 'the click that follows the lift is swallowed');
+});
+
+test('a scroll, a moved finger and a tap never open it', () => {
+  const scroll = holdWorld(); scroll.ev('pointerdown'); scroll.wait(120); scroll.ev('pointercancel'); scroll.wait(600);
+  assert.equal(scroll.menus().length, 0, 'an early cancel is the browser scrolling');
+  const moved = holdWorld(); moved.ev('pointerdown'); moved.ev('pointermove', { x: 200, y: 31 }); moved.wait(400); moved.ev('pointercancel'); moved.wait(200);
+  assert.equal(moved.menus().length, 0, 'a finger that moved is not a hold');
+  const tap = holdWorld(); tap.ev('pointerdown'); tap.wait(120); tap.ev('pointerup'); tap.wait(600);
+  assert.equal(tap.menus().length, 0);
+  const mouse = holdWorld(); mouse.ev('pointerdown', { pointerType: 'mouse' }); mouse.wait(100); mouse.ev('pointerup', { pointerType: 'mouse' }); mouse.ev('contextmenu', { pointerType: 'mouse' });
+  assert.equal(mouse.menus().length, 1, 'a right-click opens it as before');
+});

@@ -6,8 +6,9 @@
 // the phone, Esc on the desktop, a tap outside) leaves the row unread and writes no thread-seen for it; a tap on the card
 // opens the thread; a 5 s slow history read still paints the card at once (the list's latest message) and fills it in;
 // a channel row keeps its plain menu. Kick-back (James, 21 Dec 2026, "no preview"): an alert row (an app's note) and
-// a waiting task's row peek too, peeking an alert sends no mark, and on a short phone (390x640) with the whole menu the
-// card still shows its newest message while the actions scroll. QA_EXPECT=broken (a build before issue 3181) asserts
+// a waiting task's row peek too, peeking an alert sends no mark, on a short phone (390x640) with the whole menu the
+// card still shows its newest message while the actions scroll, and Android's early long-press orders (contextmenu /
+// pointercancel at 400 ms) still open the card once. QA_EXPECT=broken (a build before issue 3181) asserts
 // no peek shows; QA_EXPECT=kickback (main before the kick-back fix) asserts the alert row shows no card.
 // QA_SKINS / QA_SIZES pick cases; QA_OUT keeps screenshots.
 'use strict';
@@ -242,6 +243,19 @@ const report = { origin, web, cases: [] };
           if (isPhone) await page.goBack().catch(() => {}); else await page.keyboard.press('Escape');
           await nap(500);
         } else entry.recPeek = 'no task row in this layout';
+        // Android's own long-press (~400 ms, before the 480 ms timer) ends the touch with contextmenu and/or
+        // pointercancel (the Android WebView order the filer replayed): each order still opens the card, once.
+        if (isPhone) for (const order of [['contextmenu', 'pointercancel'], ['pointercancel'], ['pointercancel', 'contextmenu']]) {
+          const loc = row('qa-read'); await loc.evaluate(n => n.scrollIntoView({ block: 'center' })); await nap(300);
+          const b = await loc.boundingBox(), c = await context.newCDPSession(page);
+          await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: b.x + 60, y: b.y + b.height / 2 }] }); await nap(400);
+          await loc.evaluate((n, order) => { for (const t of order) n.dispatchEvent(t === 'contextmenu' ? new MouseEvent('contextmenu', { bubbles: true, cancelable: true }) : new PointerEvent('pointercancel', { bubbles: true, pointerType: 'touch' })); }, order);
+          await nap(300); await c.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] }); await c.detach(); await nap(300);
+          const got = await peekText(), sheets = await page.locator('.ch-sheet').filter({ visible: true }).count(), cards = await page.locator('.ch-peek').filter({ visible: true }).count();
+          (entry.androidOrders ||= []).push({ order: order.join('+'), sheets, cards });
+          assert.ok(/Tomatoes|garden/i.test(got || '') && sheets === 1 && cards === 1, `Android order ${order.join(' + ')} opens the card once: ${got} (${sheets} sheets, ${cards} cards)`);
+          await page.goBack().catch(() => {}); await nap(500);
+        }
         assert.equal(entry.errors.length, 0, 'browser errors: ' + entry.errors.join('; '));
         assert.equal(entry.refused.filter(x => x.reason === 'unexpected-write').length, 0, 'unexpected writes: ' + JSON.stringify(entry.refused));
         entry.pass = true;
