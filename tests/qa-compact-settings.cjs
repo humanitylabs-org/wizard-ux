@@ -157,7 +157,7 @@ const CASES=[
     // Right-click (desktop) on an inactive skin: Edit skin / Delete skin, not worn; Delete, confirm, Undo.
     skinWrites.length=0;
     const del=async how=>{
-     if(how==='menu'){await tap('[data-ownskin="night"]','right');const menu=await pg.evaluate(()=>[...document.querySelectorAll('.cs-menu [role="menuitem"]')].map(b=>b.textContent.trim()));assert.deepEqual(menu,['Edit skin','Delete skin'],`${label}: menu ${menu}`);assert.equal(await pg.evaluate(()=>window.WosMySkin.active?.id||null),box.active,`${label}: right-click does not wear`);await shot('menu-open');await tap('.cs-menu [data-ownskin-delete="night"]');}
+     if(how==='menu'){await tap('[data-ownskin="night"]','right');const menu=await pg.evaluate(()=>[...document.querySelectorAll('.cs-menu [role="menuitem"]')].map(b=>b.textContent.trim()));assert.deepEqual(menu,['Edit skin','Delete skin'],`${label}: menu ${menu}`);const fill=await pg.evaluate(()=>getComputedStyle(document.querySelector('.cs-menu')).backgroundColor);r.menuFill=fill;assert.ok(!/^(transparent|rgba\([^)]*,\s*0(\.\d+)?\))$/.test(fill),`${label}: the menu is painted solid (${fill})`);assert.equal(await pg.evaluate(()=>window.WosMySkin.active?.id||null),box.active,`${label}: right-click does not wear`);await shot('menu-open');await tap('.cs-menu [data-ownskin-delete="night"]');}
      else{await tap('.cs-edit[data-ownskin-edit="night"]');await tap('[data-skin-edit-delete]');}
      const t=await pg.evaluate(()=>document.querySelector('#skin-remove-title')?.textContent);assert.equal(t,'Remove Night look?',`${label}: same confirm`);
      await shot('confirm-'+how);await tap('[data-skin-remove-confirm]');await pg.waitForTimeout(800);

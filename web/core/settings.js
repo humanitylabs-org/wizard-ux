@@ -809,6 +809,8 @@
   leave(ctx) { ctx.skinDraft = null; ctx.skinRemove = null; ctx.skinEdit = null; ctx.skinMenu = null; },
   // A right-click on one of your skins (compact Settings): Edit skin / Delete skin, without wearing it.
   context(ctx, el, event) {
+    // A mouse or keyboard right-click only: a long-press on a touch screen keeps the browser's own behaviour (Edit is there).
+    if (event?.pointerType === 'touch') return false;
     const row = compactOn() && ctx.lookTabbed && !ctx.skinEdit && !ctx.skinRemove && el.closest('[data-ownskin-row]'); if (!row) return false;
     const r = row.getBoundingClientRect(), x = event?.clientX ? event.clientX - r.left : 48;
     ctx.skinMenu = { id: row.dataset.ownskinRow, x: Math.round(Math.max(0, Math.min(x, r.width - 200))) };
@@ -823,7 +825,7 @@
   }, input(ctx, el) {
     if (ctx.skinEdit && !ctx.skinEdit.saving) {
       if (el.matches('[data-skin-edit-name]')) ctx.skinEdit.name = el.value;
-      if (el.matches('[data-skin-edit-base]') && ctx.skinEdit.base !== el.value) { ctx.skinEdit.base = el.value; ctx.render(); }
+      if (el.matches('[data-skin-edit-base]') && ctx.skinEdit.base !== el.value) { ctx.skinEdit.base = el.value; ctx.render(); ctx.root.querySelector('[data-skin-edit-base]')?.focus(); }
       return;
     }
     if (!ctx.skinDraft || ctx.skinDraft.saving) return;
