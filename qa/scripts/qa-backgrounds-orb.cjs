@@ -86,7 +86,7 @@ async function main(){
   await tab(p,'skins');await p.locator('[data-skinpick="grove"]').click();await tab(p,'background');await p.waitForSelector('[data-bgpick="living"]');
   record('switching back to Wizard keeps living-canvas reset',await p.evaluate(()=>WosSkin.wallpaper==='living'));
   await p.locator('[data-bgpick="lake"]').click();
-  await p.locator('[data-desktop-view="ai-apps"]').click();
+  await tab(p,'window');await p.locator('[data-desktop-view="ai-apps"]').click();
   await p.waitForFunction(()=>WosExperience.desktopView==='ai-apps'&&!WosExperience.state.busy);
   await p.evaluate(()=>__wux.closeSettings());await p.waitForTimeout(500);
   record('default desktop AI apps view retains chosen Wizard background',await p.evaluate(()=>WosSkin.wallpaper==='lake'&&document.documentElement.hasAttribute('data-image-background')));
