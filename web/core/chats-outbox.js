@@ -193,9 +193,14 @@ window.WizCore.chatsParts.outbox = function ({ ch, CH, CHECK_SVG, elOf, esc, H, 
    * A thread with no saved copy says so in one line (noSavedFor) instead of grey bars. The read still runs and its
    * answer replaces the copy. Online reads that answer, and boxes that answer the probe, change nothing. Returns true
    * when a copy already on screen was relabelled: that open must read again (and retry) so the label goes once Wizard
-   * answers. */
+   * answers. A thread with no copy says it can't open only when Wizard is known to be offline (the device is offline,
+   * or list reads fail): a missed probe alone keeps the loading state while the read and its retries run (wizard-ux
+   * issue 3185: on 5G with a VPN, or during an Agent Service stall, one slow probe hid every agent thread behind that
+   * line until a reopen). */
   const SLOW_READ_MS = 300, PROBE_MS = 600;
-  const unreachable = () => globalThis.navigator?.onLine === false || (LIVE.downKnown ? LIVE.downKnown() : LIVE.error === 'offline') || ['offline', 'reconnecting'].includes(globalThis.WizCore?.status?.state?.net);
+  const netDown = () => globalThis.navigator?.onLine === false || ['offline', 'reconnecting'].includes(globalThis.WizCore?.status?.state?.net);
+  const unreachable = () => netDown() || (LIVE.downKnown ? LIVE.downKnown() : LIVE.error === 'offline');
+  const offline = () => netDown() || (LIVE.offlineKnown ? LIVE.offlineKnown() : LIVE.error === 'offline');
   function savedFirst(w, sid, nav) {
     const c = ch(w.id), down = unreachable();
     const here = () => CH[w.id] === c && W[w.id] === w && w.thread === sid && c.readNav === nav;
@@ -210,7 +215,8 @@ window.WizCore.chatsParts.outbox = function ({ ch, CH, CHECK_SVG, elOf, esc, H, 
       else {
         const saved = LIVE.savedMessages(sid);
         if (saved?.rows?.length) { try { Object.assign(c, { turns: toTurns(saved.rows), cachedFor: sid, cachedNav: nav, loadedFor: '', savedFor: sid, savedNav: nav, savedAt: saved.at, savedPartial: !!saved.partial }); } catch (_) { return; } }
-        else Object.assign(c, { noSavedFor: sid, noSavedNav: nav });
+        else if (offline()) Object.assign(c, { noSavedFor: sid, noSavedNav: nav });
+        else return; // online but slow: the loading state stays while the read runs
       }
       paint();
     };
@@ -355,7 +361,7 @@ window.WizCore.chatsParts.outbox = function ({ ch, CH, CHECK_SVG, elOf, esc, H, 
           if (saved?.rows?.length) try { Object.assign(c, { turns: toTurns(saved.rows), cachedFor: sid, cachedNav: nav, loadedFor: '', savedFor: sid, savedNav: nav, savedAt: saved.at, savedPartial: !!saved.partial }); } catch (_) {}
           // No copy here and Wizard out of reach: say so, not grey bars (issue 3139). A one-off dropped read online keeps
           // the usual retry and error card.
-          else if (typeof unreachable === 'function' && unreachable()) Object.assign(c, { noSavedFor: sid, noSavedNav: nav });
+          else if (typeof offline === 'function' && offline()) Object.assign(c, { noSavedFor: sid, noSavedNav: nav });
         }
         c.err = early ? '' : e.status === 403 ? 'Wizard sign-in needed' : gone ? 'This thread is no longer here. It may have been deleted, or it came from an earlier install. Go back to Chats to start a new one.' : 'Couldn’t load this thread'; c.at = Date.now();
         if (e.status !== 403 && !gone) { if (!e.status) window.WizReach?.failure(); retryRead(w, sid, nav, early ? Math.min(c.failN, 3) : c.failN); }

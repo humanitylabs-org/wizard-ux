@@ -16,22 +16,23 @@ assert.ok(block.length > 2000, 'the keeper block is in live.js');
 const kitCtx = { URL, Intl, Date, navigator: {}, location: { origin: 'https://box.test', href: 'https://box.test/' }, document: { addEventListener() {}, querySelector() { return null; } }, addEventListener() {} };
 kitCtx.window = kitCtx; vm.createContext(kitCtx); vm.runInContext(fs.readFileSync(new URL('../web/core/chat-kit.js', import.meta.url), 'utf8'), kitCtx);
 
-function boot({ tweaks = '', keep = null, n = 60, type, image = 0, routed = null, fetchOk = true } = {}) {
+function boot({ tweaks = '', keep = null, n = 60, type, image = 0, routed = null, fetchOk = true, agentSessions = {} } = {}) {
   const store = new Map(keep ? [['wos.keep-chats.v1', JSON.stringify(keep)]] : []), writes = [], reads = [];
   const t0 = Date.parse('2026-12-18T12:00:00Z');
   const sessions = Array.from({ length: n }, (_, i) => ({ id: 'c' + i, activityAt: new Date(t0 - i * 3600e3).toISOString(), messageCount: 2, lastAssistantAt: 'a' + i, lastUserAt: 'u' + i }));
   const TC = new Map(), INFLIGHT = new Map();
   const rowsOf = i => [{ role: 'assistant', content: 'Answer ' + i + (image ? `<helm_attachments>${JSON.stringify({ items: [{ id: i.toString(16).padStart(32, '0'), name: 'p.png', mime: 'image/png', bytes: image }] })}</helm_attachments>` : '') }];
   // routed: { id: agent } (host-profile, container, restricted) and '!private' for the private main agent's chats
-  const L = { sessions, ok: true, cached: false, session: id => sessions.find(s => s.id === id),
-    agentOf: id => (routed?.[id] && routed[id] !== '!private' ? routed[id] : ''), isPrivate: id => routed?.[id] === '!private' };
+  // agentSessions: { agent: [rows] }, an other agent's own list (its rows carry that agent).
+  const L = { sessions, agentSessions, ok: true, cached: false, session: id => sessions.find(s => s.id === id) || Object.values(agentSessions).flat().find(s => s.id === id),
+    agentOf: id => (routed?.[id] && routed[id] !== '!private' ? routed[id] : Object.keys(agentSessions).find(a => agentSessions[a].some(s => s.id === id)) || ''), isPrivate: id => routed?.[id] === '!private' || /private/.test(L.agentOf(id)) };
   // Cache Storage, document listeners and the data-tweaks observer, as fakes the test can drive
   const media = new Map(), deleted = [], listeners = new Map(), observers = [], winListeners = new Map();
   const cache = { keys: async () => [...media.keys()].map(url => ({ url: 'https://box.test' + url })), match: async p => media.get(p), put: async (p, r) => { media.set(p, r); }, delete: async r => media.delete(new URL(r.url).pathname) };
   const ctx = {
     caches: { open: async () => cache, delete: async n => { deleted.push(n); media.clear(); return true; } },
     fetch: async () => fetchOk ? { ok: true, status: 200, blob: async () => 'picture' } : { ok: false, status: 502 },
-    L, TC, INFLIGHT, TC_MAX: 40, tcReady: Promise.resolve(), tcOpen: async () => null,
+    L, TC, INFLIGHT, TC_MAX: 40, AG: () => ({ get: id => ({ id, privacy: /private/.test(id) ? 'private' : 'standard' }), isPrivate: a => a?.privacy === 'private' }), tcReady: Promise.resolve(), tcOpen: async () => null,
     revOf: s => s ? [s.messageCount, s.lastAssistantAt, s.lastUserAt].join('|') : '',
     // the real bgRead stores through tcPut, which evicts with keepEvict while the setting is on
     bgRead: async id => { reads.push(id); const v = { id, rows: rowsOf(+id.slice(1)), rev: ctx.revOf(L.session(id)), at: Date.now() }; TC.set(id, v); const K = ctx.keepPrefs(); for (const k of K ? ctx.keepEvict(K) : []) TC.delete(k); return v.rows; },
@@ -172,13 +173,24 @@ test('a picture that fails to download: Settings says so and never Saved', async
   assert.equal(s.savedAt, 0); assert.match(s.error, /50 pictures couldn’t be saved/);
 });
 
-test('routed agents\' chats (host-profile, container, restricted) and private chats are never kept; main chats are', async () => {
-  const routed = { c1: 'host-profile', c2: 'container', c3: 'restricted', c4: '!private' };
+// wizard-ux issue 3185: standard-privacy agents' chats (Philosopher, any route) are kept like main ones; a private
+// agent's chats and the private main agent's are never kept.
+test('standard agents\' chats (host-profile, container, restricted) are kept like main chats; private ones never are', async () => {
+  const routed = { c1: 'host-profile', c2: 'container', c3: 'restricted', c4: '!private', c5: 'private-agent' };
   const b = boot({ tweaks: 'wizard/keep-chats-offline', keep: { on: true, scope: 'all' }, n: 8, routed });
   await b.L.keepChats.run();
-  assert.deepEqual(b.reads, ['c0', 'c5', 'c6', 'c7'], 'only the main agent\'s chats are read');
-  for (const id of Object.keys(routed)) assert.equal(b.TC.has(id), false, id + ' says it is not saved');
-  assert.equal(b.TC.has('c0'), true);
+  assert.deepEqual(b.reads, ['c0', 'c1', 'c2', 'c3', 'c6', 'c7'], 'the main and standard agents\' chats are read, newest first');
+  for (const id of ['c4', 'c5']) assert.equal(b.TC.has(id), false, id + ' (private) is not saved');
+  for (const id of ['c0', 'c1', 'c2', 'c3']) assert.equal(b.TC.has(id), true, id + ' is saved');
+});
+
+test('an agent\'s own list counts too: its chats are kept, a private agent\'s are not', async () => {
+  const at = i => new Date(Date.parse('2026-12-18T12:00:00Z') - i * 1800e3).toISOString();
+  const row = (id, i) => ({ id, activityAt: at(i), messageCount: 2, lastAssistantAt: 'a' + id, lastUserAt: 'u' + id });
+  const b = boot({ tweaks: 'wizard/keep-chats-offline', keep: { on: true, scope: 'all' }, n: 2, agentSessions: { philosopher: [row('p0', 1)], 'private-agent': [row('v0', 2)] } });
+  await b.L.keepChats.run();
+  assert.deepEqual(b.reads, ['c0', 'p0', 'c1']);
+  assert.equal(b.TC.has('p0'), true); assert.equal(b.TC.has('v0'), false);
 });
 
 test('switch on, setting off: no media listener at boot', () => {

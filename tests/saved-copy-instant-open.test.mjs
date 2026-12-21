@@ -54,8 +54,16 @@ test('an older service whose detail names no reply times never vouches', async (
   h.setDetail({ session: older });
   assert.equal(await h.L.verifiedCopy(row.id), null);
 });
-for (const agent of ['synthetic-profile', 'synthetic-container', 'synthetic-restricted', 'synthetic-private']) test(`a ${agent} thread is never stored, so nothing is verified for it`, async () => {
+// wizard-ux issue 3185: a standard-privacy agent's thread (Philosopher, any route) is kept like a main one; a private
+// agent's thread is never stored.
+for (const agent of ['synthetic-profile', 'synthetic-container', 'synthetic-restricted']) test(`a ${agent} thread is kept, so its saved copy is verified like a main one`, async () => {
   const h = await saved(agent);
+  const rows = await h.L.verifiedCopy(row.id);
+  assert.equal(rows?.at(-1)?.content, 'SYNTHETIC_SAVED_ANSWER');
+});
+test('a private agent\'s thread is never stored, so nothing is verified for it', async () => {
+  const h = await saved('synthetic-private');
   assert.equal(await h.L.verifiedCopy(row.id), null);
   assert.equal(h.reads.filter(u => u.includes('view=detail')).length, 0);
+  assert.equal(h.L.savedMessages(row.id), null);
 });
