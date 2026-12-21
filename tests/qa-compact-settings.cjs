@@ -130,6 +130,19 @@ const CASES=[
     // Keyboard: arrows move between tabs.
     await vis('[data-st-tab="window"]').focus();await pg.keyboard.press('Home');await pg.waitForTimeout(300);
     assert.equal(await pg.evaluate(()=>document.activeElement?.dataset.stTab),'skins',`${label}: Home goes to Skins`);
+    // A deep link to a setting on a tab opens that tab (Window opacity), and search reads every tab, not the one on screen.
+    await pg.evaluate(()=>(window.__wos?.openSettings||window.__wux?.openSettings)('window-glass'));await pg.waitForTimeout(600);
+    const deep=await pg.evaluate(()=>({tab:[...document.querySelectorAll('.cs-tabs [aria-selected="true"]')].filter(e=>e.getClientRects().length).map(e=>e.dataset.stTab)[0],glass:!![...document.querySelectorAll('[data-wg-range]')].find(e=>e.getClientRects().length)}));
+    r.deepLink=deep;assert.deepEqual(deep,{tab:'window',glass:true},`${label}: deep link opens the Window tab`);
+    await tap('[data-st-tab="skins"]');
+    if(v.w>=1100){ // the wide desktop shows the list and the page side by side
+     await pg.waitForTimeout(1500);await vis('[data-st-search]').fill('opacity');await pg.waitForTimeout(900);
+     const found=await pg.evaluate(()=>[...document.querySelectorAll('.st-index [data-st-page]')].filter(e=>e.getClientRects().length).map(b=>b.dataset.stPage));
+     await vis('[data-st-search]').fill('');await pg.waitForTimeout(600);
+     r.search=found;assert.ok(found.includes('appearance'),`${label}: search finds Window opacity under Appearance ${found}`);
+     if(!(await pg.locator('[data-stgroup="look"]:visible').count()))await tap('.st-index [data-st-page="appearance"]');
+     if(!(await pg.locator('[data-st-tab="skins"][aria-selected="true"]:visible').count()))await tap('[data-st-tab="skins"]');
+    }
     const before=await pg.evaluate(()=>window.WosSkin.current);
     // Edit (inactive skin): prefilled; Cancel and Esc write nothing.
     await tap('.cs-edit[data-ownskin-edit="work"]');

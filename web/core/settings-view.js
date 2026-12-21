@@ -230,8 +230,9 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
     // nothing in the markup loads or runs).
     function pageText(p) {
       const fs = [...features.values()].filter(f => pageOf(f) === p.id && (!f.available || f.available(ctx)));
-      let html = '';
-      for (const f of fs) { try { html += ' ' + f.html(ctx); } catch (_) {} }
+      // Search reads every Appearance tab (compact Settings draws one at a time), never only the one on screen.
+      let html = ''; const tabbed = ctx.lookTabbed; ctx.lookTabbed = false;
+      try { for (const f of fs) { try { html += ' ' + f.html(ctx); } catch (_) {} } } finally { ctx.lookTabbed = tabbed; }
       const t = document.createElement('template'); t.innerHTML = html;
       t.content.querySelectorAll('script, style, template').forEach(n => n.remove());
       return `${p.title} ${subtitle(p.id, ctx)} ${t.content.textContent}`;
@@ -303,6 +304,8 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
       const f = features.get(id) || [...features.values()].find(f => f.aliases?.includes(id));
       wanted = ''; searchPage = '';
       page = (f && pageOf(f)) || featurePages[id] || (id === 'updates' ? 'about' : PAGES.some(p => p.id === id) ? id : '');
+      // A link to a feature on Appearance's tabs (compact Settings) opens the tab that holds it: Skins for the skins, Window for the rest.
+      const look = features.get('look'); if (f && look && pageOf(look) === page) ctx.lookTab = f.id === 'look' ? 'skins' : 'window';
       for (const f of features.values()) if (pageOf(f) === openPage()) f.enter?.(ctx);
       confirm = null; render(); root.scrollTop = 0;
       const pane = root.querySelector('.st-page'); if (pane) pane.scrollTop = 0;
