@@ -30,7 +30,7 @@ async function harness({ read = false, fail = false, nid = 'sample-alert', kind 
     },
     WizCore: { backendApps: () => [{ id: 'notifications' }] }, WosSkinHost: { inboxList: true, inboxAct: (...a) => opened.push(a), claimed: () => false },
     LIVE: { warm() {}, workGroups: () => ({ ready: [] }), isNew: () => false, session: () => session, sessionFor: (sid, a) => { scopedReads.push([sid, a]); return a === agent ? session : null; } }, root: { addEventListener(k, fn) { (listeners[k] ||= []).push(fn); } },
-    track: { querySelector: () => el }, CH: {}, W: { w: { id: 'w', agent, runtime_kind: kind } }, AGS: () => ({ isOther: a => !!a }), focusOf: () => null, focusedAgent: () => '', threadActions: () => ['done'],
+    track: { querySelector: () => el }, chatVars: { rowSheet: null }, CH: {}, W: { w: { id: 'w', agent, runtime_kind: kind } }, AGS: () => ({ isOther: a => !!a }), focusOf: () => null, focusedAgent: () => '', threadActions: () => ['done'],
     PIN: new Set(), PIN_SVG: '', RENAME_SVG: '', spacesOf: () => [], SPACE: { one: 'Space' },
     esc: String, notePlain: String, vib() {}, toast() {}, idOf: () => 'w', ownerSwipe: () => true,
     closeSwipe() {}, swipeTray() {}, swipeA11y() {}, topicOn: () => false, followUpActive: () => false, owner: x => x, openChat: () => assert.fail('not a chat thread'),
