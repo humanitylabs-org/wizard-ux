@@ -104,7 +104,7 @@ const CASES = [
         for (const id of ['desktop-layout', 'send-and-go']) check(assert.equal, r.links[id], 'Chats & app screens', `deep link ${id}`);
         // Settings search: the desktop switches show under Chats & app screens; "Nebula" finds Look.
         r.search = {};
-        for (const q of ['Bottom app bar', 'Nebula', 'Text size', 'Display']) {
+        for (const q of ['Bottom app bar', 'Nebula', 'Text size', 'Display', 'Skin', 'Appearance', 'Background']) {
           await open('settings');
           const box = pg.locator('.st-index [data-st-search]:visible').first();
           if (!(await box.count())) { r.search[q] = 'no search box'; continue; }
@@ -115,6 +115,7 @@ const CASES = [
         check(assert.ok, r.search['Bottom app bar'].includes('chats') && !r.search['Bottom app bar'].includes('display'), `search Bottom app bar ${r.search['Bottom app bar']}`);
         check(assert.ok, r.search.Nebula.includes('appearance'), `search Nebula ${r.search.Nebula}`);
         check(assert.ok, r.search['Text size'].includes('appearance'), `search Text size ${r.search['Text size']}`);
+        for (const q of ['Display', 'Skin', 'Appearance', 'Background']) check(assert.ok, r.search[q].includes('appearance'), `search ${q} finds Look ${r.search[q]}`);
       }
       r.writes = writes; r.errors = errors;
       check(assert.deepEqual, errors, [], 'no page errors');

@@ -25,7 +25,8 @@
     { id: 'storage', title: 'Storage & backups', group: 'System', available: filled('storage') },
     // With Looks on (switch wizard/looks, wizard-ux issues 3095 and 3192) this page is Look, the only look page: the Looks
     // gallery (Classic first, its colours as dots on its card), then Text size. No Display page.
-    { id: 'appearance', get title() { return looksOn() ? 'Look' : 'Appearance'; }, group: 'Preferences' },
+    // Search still finds Look by the old names (Appearance, Display, the skins) while Looks is on.
+    { id: 'appearance', get title() { return looksOn() ? 'Look' : 'Appearance'; }, words: () => looksOn() ? 'Appearance Display Skins Colors Background Mode' : '', group: 'Preferences' },
     // Skins are look only (wizard-ux issue 1190): feature switches have their own page; Appearance is looks only.
     { id: 'try-features', title: 'Try new features', available: () => !!tweakRows(window.WosSkin, 'try') },
     { id: 'chats', title: 'Chats & app screens' },

@@ -234,7 +234,7 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
       try { for (const f of fs) { try { html += ' ' + f.html(ctx); } catch (_) {} } } finally { ctx.lookTabbed = tabbed; }
       const t = document.createElement('template'); t.innerHTML = html;
       t.content.querySelectorAll('script, style, template').forEach(n => n.remove());
-      return `${p.title} ${subtitle(p.id, ctx)} ${t.content.textContent}`;
+      return `${p.title} ${p.words?.() || ''} ${subtitle(p.id, ctx)} ${t.content.textContent}`;
     }
     function searchHits(pages, q) {
       // Pages not read yet are read here for at most READ_BUDGET ms; the rest follow from readAhead and repaint as they
