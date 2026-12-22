@@ -20,7 +20,8 @@ function terminal({ apps, chats = [] }) {
   E.replaceChildren ||= function (...ns) { for (const n of [...this.childNodes]) this.removeChild(n); this.append(...ns); };
   E.scrollIntoView ||= function () {};
   E.getClientRects ||= function () { return [1]; };
-  document.body.innerHTML = /<body[^>]*>([\s\S]*)<\/body>/.exec(HTML)[1].replace(/<script[\s\S]*?<\/script>/g, '');
+  // (the page's markup up to its first script tag: the scripts run below, in node:vm)
+  document.body.innerHTML = HTML.slice(HTML.indexOf('>', HTML.indexOf('<body')) + 1, HTML.indexOf('<script'));
   const calls = [], watch = {}, timers = [], listeners = {};
   const ok = v => Promise.resolve(v);
   const WizardLook = {
