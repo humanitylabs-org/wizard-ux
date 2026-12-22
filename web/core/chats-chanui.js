@@ -31,7 +31,7 @@ window.WizCore.chatsParts.chanui = function ({ agentName, agentRec, ago, AGS, ch
     // + New channel (wizard-ux issue 1308): the list's last row after General, in the accent colour; it opens the
     // existing name form (openSpacePicker naming) for the agent this list shows.
     const tags = !!chanStore()?.tags; // Tags on (wizard-agent-service issue 608, on for everyone)
-    const add = chanNewAgent(w) ? `<button type="button" class="ch-chan-add" data-chchannew aria-haspopup="dialog"><span class="ch-chan-hash" aria-hidden="true">+</span><b>${tags ? 'New folder' : 'New channel'}</b></button>` : '';
+    const add = chanNewAgent(w) ? `<button type="button" class="ch-chan-add" data-chchannew aria-haspopup="dialog"><span class="ch-chan-hash" aria-hidden="true">+</span><b>${tags ? `New ${globalThis.WizCore?.projectsOn?.() ? 'project' : 'folder'}` : 'New channel'}</b></button>` : '';
     // Archived is a tag view: one line after General that opens every archived chat of this list's agent.
     const aAg = focusedAgent(focusOf(w)), archN = tags ? rows.filter(s => s.archived && !s.hidden && (!aAg || rowAgent(s) === aAg)).length : 0;
     const archLine = tags ? `<div class="ch-chan${cur === '__archived__' ? ' cur' : ''}" data-morph-key="chan:__archived__"><div class="ch-chan-r"><button type="button" class="ch-chan-open" data-chchan="__archived__" title="Open your archived chats"><span class="ch-chan-hash ch-chan-emo" aria-hidden="true">🗄️</span><b>Archived</b>${archN ? `<small class="ch-chan-n-all">${archN}</small>` : ''}</button></div></div>` : '';

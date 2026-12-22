@@ -1,0 +1,3 @@
+/* Projects (wizard-ux issue 3201, switch wizard/projects): a project's page groups its chats under Needs you, Running
+ * and Done (core/chats-inboxrows.js projectBody, the Chats section look); a little air between the groups. */
+html[data-tweaks~="wizard/projects"] .ch-pj + .ch-pj { margin-top: 4px; }

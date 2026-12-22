@@ -728,9 +728,29 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
   function tagRowsBody(w, feed, rows) {
     const mine = (rows || []).filter(s => s && !s.hidden && typeof s.id === 'string' && (typeof inChannel !== 'function' || inChannel(feed, s)));
     const list = ibModel().activitySort(mine, 'newest', { at: chanAt });
-    const label = (feed?.general ? 'General' : (chanFace(feed?.name || '').label || feed?.name || '')), ids = ibInboxIds();
+    let proj = false; try { proj = !!window.WizCore?.projectsOn?.(); } catch (_) {}
+    const label = (feed?.general ? (proj ? 'Other' : 'General') : (chanFace(feed?.name || '').label || feed?.name || '')), ids = ibInboxIds();
     if (!list.length) return `<div class="ch-empty ch-ib-empty"><b>No chats in ${esc(label)}</b><span>Chats you move to ${esc(label)} land here.</span></div>`;
+    if (proj) return projectBody(feed, list, label, ids);
     return `<section class="ch-sec ch-act ch-ib ch-tb-main ch-ib-tag open" data-sec="tag-view"><div class="ch-sec-b">${list.map(s => ibThreadRow(s, 0, null, null, { from: label, word: ibPlaceWord(s, ids), name: feed?.general ? '' : feed?.name || '' })).join('')}</div></section>`;
+  }
+  /* Projects (wizard-ux issue 3201, switch wizard/projects): a project's page is its overview, its chats under Needs you
+   * (in Inbox or waiting on an answer), Running (the agent is still working) and Done (the rest), each the same thread row
+   * and each folding like Inbox's Working section. Off, the page is the plain list above. */
+  function projectState(s, ids) {
+    if (s.archived) return 'done';
+    try { if (typeof isWorking === 'function' && isWorking(s)) return 'running'; } catch (_) {}
+    try { if (ids?.has?.(s.id) || (typeof actNeeds === 'function' && actNeeds(s))) return 'needs'; } catch (_) {}
+    return 'done';
+  }
+  function projectBody(feed, list, label, ids) {
+    const by = { needs: [], running: [], done: [] };
+    for (const s of list) by[projectState(s, ids)].push(s);
+    const row = s => ibThreadRow(s, 0, null, null, { from: label, word: ibPlaceWord(s, ids), name: feed?.general ? '' : feed?.name || '' });
+    return [['needs', 'projNeedsShut', 'Needs you'], ['running', 'projRunningShut', 'Running'], ['done', 'projDoneShut', 'Done']].filter(([k]) => by[k].length).map(([k, sk, head]) => {
+      const open = !chatVars.secOpen?.[sk]; // (the key says folded: toggleSection's first tap sets it)
+      return `<section class="ch-sec ch-act ch-ib ch-ib-tag ch-pj${open ? ' open' : ''}" data-sec="${sk}" data-pjstate="${k}"><button class="ch-sec-h" data-sectoggle="${sk}" aria-expanded="${open}"><span>${head}</span><small>${by[k].length}</small><i aria-hidden="true"></i></button>${open ? `<div class="ch-sec-b">${by[k].map(row).join('')}</div>` : ''}</section>`;
+    }).join('');
   }
   function inboxRowsClick(e, w) {
     if (!w || w.thread) return false;

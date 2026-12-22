@@ -123,8 +123,8 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     } catch (_) { return false; }
   }
   // A tab's button with `hidden` added while tagsHidden says so (only ever the Tags tab).
-  // The Tags tab's name is "Folders" (wizard-ux issue 2585, on for everyone).
-  const tagsWord = () => 'Folders';
+  // The Tags tab's name is "Folders" (wizard-ux issue 2585, on for everyone); "Projects" with wizard/projects on (issue 3201).
+  const tagsWord = () => { try { return window.WizCore?.projectsOn?.() ? 'Projects' : 'Folders'; } catch (_) { return 'Folders'; } };
   const tagsHide = (k, html, hide) => k === 'tags' && hide ? html.replace('<button ', '<button hidden ') : html;
   function sentBar(w) {
     const cur = sentTab(w), noTags = tagsHidden(w), tab = (k, label) => tagsHide(k, `<button type="button" role="tab" data-chtab="${k}" aria-selected="${cur === k}"${cur === k ? ' class="on"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${TAB_SVG[k]}</svg><span>${label}</span></button>`, noTags);

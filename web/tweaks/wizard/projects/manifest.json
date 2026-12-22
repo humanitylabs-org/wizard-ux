@@ -1,0 +1,17 @@
+{
+  "id": "wizard/projects",
+  "name": "Projects",
+  "version": "1.0.0",
+  "author": "wizard",
+  "reason": "preference",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-ux#3201"
+  ],
+  "filed_by": "Miguel",
+  "description": "Off (the default), Chats keeps its Folders. On, Folders read Projects, chats in no folder sit in a project called Other, and opening a project shows its chats as an overview: what needs you, what is running and what is done. Your folders and the chats in them stay exactly as they are."
+}
