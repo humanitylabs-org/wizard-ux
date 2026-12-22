@@ -29,6 +29,8 @@
  * Built-in Looks need no tap. An owner's Look needs one Turn on tap per device for its exact folder hash.
  *
  * With the switch off nothing here mounts, registers or fetches: Settings and boot are as they were.
+ * Classic's Home cards (wizard-ux issue 3204): system.*, ai.*, status.counts, notifications.*, updates.* and
+ * settings.open, read-only and each behind its own permission, answered field by field (systemOf, aiOf, notesOf, ...).
  *   WosLooks: { API, SWITCH, OPS, PERMS, ownOf(look), on, list(), chosen, active, choose(id, options?), adopt(v), consent(look),
  *               handle(op, args, ctx), chatRows(sessions, live, perms), words(perms), settle() } */
 (() => {
@@ -41,6 +43,9 @@
   const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
   const isDoc = typeof document !== 'undefined';
 
+  // settings.open pages: the names a Look may use, and the Settings page (or deep link) each opens. Nothing else opens.
+  const SETTINGS_PAGES = Object.freeze({ look: 'appearance', updates: 'updates', network: 'network', ai: 'ai', notifications: 'notifications',
+    storage: 'storage', resources: 'usage', about: 'about', chats: 'chats', voice: 'voice', devices: 'phones', privacy: 'privacy', connections: 'connections' });
   /* The Look API, version 1. perm: the look.json permission the op needs (null: every Look may). */
   const OPS = Object.freeze([
     { op: 'ready', perm: null, args: '', returns: '{ look, shell }', does: 'Say the Look has drawn. Send it within 5 seconds of loading, or Wizard shows Classic for this load.' },
@@ -55,6 +60,18 @@
     { op: 'options.get', perm: null, args: '', returns: '{ <option id>: value }', does: 'This Look\'s options as the owner set them in Settings › Look (defaults filled in). Pushed again as { event: "options" } on change.' },
     { op: 'theme.get', perm: null, args: '', returns: '{ skin, mode, colors: { bg, ink, accent, line }, wallpaper, wallpapers }', does: 'The owner\'s skin and colours, to match them if the Look wants to; wallpaper is his wallpaper as an image URL on this Wizard (\'\' when it is not a picture) and wallpapers are Wizard\'s own scenes.' },
     { op: 'look.exit', perm: null, args: '', returns: 'true', does: 'Back to Classic (the owner\'s choice becomes Classic).' },
+    // Classic's Home cards for a Look (wizard-ux issue 3204): read-only, each field copied by name (SERIALIZE below).
+    { op: 'status.counts', perm: 'chats.list', args: '', returns: '{ ready, working, needs_you, snoozed }', does: 'How many of the owner\'s chats are in each state (the rows chats.list gives, counted).' },
+    { op: 'system.get', perm: 'system.read', args: '', returns: '{ cpu, memory, disk: { usedPct, freeGB, totalGB }, warnings: [{ level, text, open }], machines: [{ name, role, online }], at }', does: 'The server reading Home\'s Server card shows: cpu and memory are percent used (null when unknown), warnings are what Home flags (level warn or error; open is the Settings page to pass to settings.open), machines are the computers the Wizard runs work on, as Home names them. No addresses, paths or processes. at is ms since 1970 (0: no reading yet).' },
+    { op: 'system.watch', perm: 'system.read', args: '', returns: 'true', does: 'From now on the shell pushes { event: "system", data } (data as system.get) when the reading changes, at most once every 2 seconds.' },
+    { op: 'ai.usage', perm: 'ai.read', args: '', returns: '[{ provider, service, account_label, used_pct, unlimited, state, resets_at, at }]', does: 'Each AI subscription as Home\'s AI card shows it: used_pct is the share of this week\'s limit used (null when unknown), unlimited is true with no weekly limit, state is ok, stale, unavailable or signed-out, resets_at and at are ms since 1970 (0: unknown). account_label is the name Home shows; never a key, token or full address.' },
+    { op: 'ai.watch', perm: 'ai.read', args: '', returns: 'true', does: 'From now on the shell pushes { event: "ai", data } (data as ai.usage) when it changes, at most once every 2 seconds.' },
+    { op: 'notifications.list', perm: 'notifications.read', args: '', returns: '[{ key, app, title, time, priority }]', does: 'The notifications waiting in the owner\'s Chats, newest first: the title only (never the message), app is the app it came from (\'\' for Wizard\'s own), priority 1 to 5.' },
+    { op: 'notifications.watch', perm: 'notifications.read', args: '', returns: 'true', does: 'From now on the shell pushes { event: "notifications", data } (rows as notifications.list) when they change, at most once every 2 seconds.' },
+    { op: 'notifications.open', perm: 'notifications.read', args: '{ key }', returns: 'true', does: 'The shell opens that notification the way its Chats row does, over the Look. The Look does not see it.' },
+    { op: 'updates.get', perm: 'system.read', args: '', returns: '{ available, version, latest, channel }', does: 'Whether a WizardOS update is waiting: version is the one installed, latest the newest on this box\'s channel (everyone or testers; \'\' when unknown).' },
+    { op: 'updates.open', perm: 'system.read', args: '', returns: 'true', does: 'The shell opens Settings › About & updates over the Look. The owner installs from there; a Look never does.' },
+    { op: 'settings.open', perm: null, args: '{ page? }', returns: 'true', does: 'The shell opens its Settings over the Look, at a page when one is named: ' + Object.keys(SETTINGS_PAGES).join(', ') + '.' },
   ].map(Object.freeze));
   // Permissions a look.json may ask for, in the plain words Settings shows before an owner's own Look runs.
   const PERMS = Object.freeze({
@@ -66,6 +83,9 @@
     'apps.list': 'See which apps you have',
     'apps.open': 'Open your apps',
     'voice.start': 'Start talking to Wizard',
+    'system.read': 'See your server\'s CPU, memory, disk and machine status, and whether an update is waiting',
+    'ai.read': 'See how much of your AI plans you have used this week',
+    'notifications.read': 'See the titles of the notifications waiting in your Chats',
   });
   const words = perms => (Array.isArray(perms) ? perms : []).filter(p => Object.hasOwn(PERMS, p)).map(p => PERMS[p]);
   // What a Look brings its own of (try-wizard issue 450): 'chats' when it lists and opens chats, 'apps' when it lists and
@@ -159,6 +179,59 @@
     return rows.sort((a, b) => b.time - a.time).slice(0, 200);
   }
 
+  /* Classic's Home cards for a Look (wizard-ux issue 3204). Every answer is built field by field from the shell's own
+   * readings (core/resources.js WosResources, core/usage.js WosUsage, core/notif-bell.js WosBell, core/os-updates.js
+   * WosUpdates), so a field added upstream never reaches a Look by accident, and nothing here changes anything. */
+  const num = v => typeof v === 'number' ? (Number.isFinite(v) ? v : null) : typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : null;
+  const pctOf = v => { const n = num(v); return n == null || n < 0 || n > 100 ? null : Math.round(n); };
+  const gbOf = v => { const n = num(v); return n == null || n < 0 ? null : Math.round(n * 10) / 10; };
+  const msOf = v => { const t = typeof v === 'number' ? v : Date.parse(typeof v === 'string' ? v : ''); return Number.isFinite(t) && t > 0 ? t : 0; };
+  const plain = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+  function countsOf(rows) {
+    const out = { ready: 0, working: 0, needs_you: 0, snoozed: 0 };
+    for (const r of Array.isArray(rows) ? rows : []) { const k = r?.status === 'needs-you' ? 'needs_you' : r?.status; if (Object.hasOwn(out, k)) out[k]++; }
+    return out;
+  }
+  // R: WosResources. Home's Server card: this server's reading, what it flags, and the machines the Wizard works on.
+  function systemOf(R) {
+    const st = isObj(R?.state) ? R.state : {}, j = isObj(st.server) ? st.server : {};
+    const used = gbOf(j.diskUsed), total = gbOf(j.diskSize);
+    let alerts = []; try { alerts = R?.alerts?.() || []; } catch (_) {}
+    const warnings = (Array.isArray(alerts) ? alerts : []).filter(a => isObj(a) && typeof a.text === 'string' && a.text.trim()).slice(0, 20)
+      .map(a => ({ level: a.level === 'error' ? 'error' : 'warn', text: plain(a.text, 160), open: 'resources' }));
+    const devs = Array.isArray(st.devices?.devices) ? st.devices.devices : [];
+    const machines = devs.filter(d => isObj(d) && (d.group || 'agent') === 'agent' && typeof d.name === 'string').slice(0, 40)
+      .map(d => ({ name: plain(d.name, 60), role: plain(d.role, 60), online: d.kind === 'this' ? !!st.server && !st.serverError : d.status === 'online' || d.status === 'stale' }));
+    return { cpu: pctOf(j.cpu), memory: pctOf(j.memory), disk: { usedPct: pctOf(j.disk), freeGB: used != null && total != null ? Math.max(0, Math.round((total - used) * 10) / 10) : null, totalGB: total },
+      warnings, machines, at: msOf(st.serverAt) };
+  }
+  // R: WosResources, U: WosUsage. Home's AI card: one row per subscription it shows, with the label it shows.
+  function aiOf(R, U) {
+    const snap = R?.state?.ai || U?.snap || null;
+    let list = [];
+    try { list = U?.homeAccounts ? U.homeAccounts(snap).providers : snap?.providers; } catch (_) { list = snap?.providers; }
+    const weekly = p => { try { return R?.weekly ? R.weekly(p) : null; } catch (_) { return null; } };
+    return (Array.isArray(list) ? list : []).filter(p => isObj(p) && p.id).slice(0, 40).map(p => {
+      const q = weekly(p), bad = p.status === 'unavailable', rem = num(q?.remainingPercent);
+      const email = typeof p.email === 'string' ? p.email : '';
+      return { provider: plain(String(p.provider || p.id).split(':')[0], 40), service: plain(p.providerName || p.service, 40),
+        account_label: plain(email ? email.split('@')[0] : p.name, 60), used_pct: bad || rem == null ? null : Math.max(0, Math.min(100, Math.round(100 - rem))),
+        unlimited: !bad && !q, state: p.signedOut ? 'signed-out' : bad ? 'unavailable' : p.status === 'stale' ? 'stale' : 'ok', resets_at: msOf(q?.resetsAt), at: msOf(p.fetchedAt) };
+    });
+  }
+  // B: WosBell. The notifications waiting in Chats: their titles, never their message.
+  function notesOf(B) {
+    let items = []; try { items = B?.items?.() || []; } catch (_) {}
+    return (Array.isArray(items) ? items : []).filter(i => isObj(i) && typeof i.id === 'string' && i.id && !i.archived).slice(0, 200)
+      .map(i => ({ key: i.id.slice(0, 128), app: plain(i.app || i.from || '', 64), title: plain(i.title, 160), time: num(i.time) || 0, priority: Math.max(1, Math.min(5, Math.round(num(i.priority) || 3))) }))
+      .sort((a, b) => b.time - a.time);
+  }
+  // d: WosUpdates' status. Whether a WizardOS update is waiting, and on which channel.
+  function updatesOf(d) {
+    const v = x => typeof x === 'string' ? x.slice(0, 40) : '';
+    return { available: d?.update_available === true, version: v(d?.installed), latest: v(d?.latest), channel: d?.channel === 'latest' ? 'testers' : d?.channel === 'stable' ? 'everyone' : '' };
+  }
+
   /* One op, answered for one Look. ctx: { look, options, shell, live, theme, away(kind, id), opened(), back(), exit(), watch() }.
    * away(kind, id): the Look steps aside for what the shell opens; opened(): it is open now; the Look comes back when the
    * shell reports it closed. */
@@ -176,6 +249,30 @@
       case 'options.get': return { ok: true, result: ctx.options() };
       case 'theme.get': return { ok: true, result: ctx.theme?.() || {} };
       case 'look.exit': ctx.exit?.(); return { ok: true, result: true };
+      case 'status.counts': return { ok: true, result: countsOf(chatRows(ctx.live?.()?.sessions, ctx.live?.(), [])) };
+      case 'system.get': { const src = ctx.sources?.() || {}; await ctx.fresh?.('system'); return { ok: true, result: systemOf(src.resources) }; }
+      case 'ai.usage': { const src = ctx.sources?.() || {}; await ctx.fresh?.('ai'); return { ok: true, result: aiOf(src.resources, src.usage) }; }
+      case 'notifications.list': return { ok: true, result: notesOf(ctx.sources?.()?.bell) };
+      case 'updates.get': { let d = null; try { const U = ctx.sources?.()?.updates; d = U ? await U.load() : null; } catch (_) {} return { ok: true, result: updatesOf(d) }; }
+      case 'system.watch': case 'ai.watch': case 'notifications.watch': ctx.feed?.(op.split('.')[0]); return { ok: true, result: true };
+    }
+    if (op === 'settings.open' || op === 'updates.open') {
+      const page = op === 'updates.open' ? 'updates' : isObj(args) && args.page != null ? args.page : '';
+      if (page !== '' && !(typeof page === 'string' && Object.hasOwn(SETTINGS_PAGES, page))) return { ok: false, error: 'bad-args' };
+      if (!sh) return { ok: false, error: 'not-ready' };
+      ctx.away?.('settings');
+      try { sh.settings(page ? SETTINGS_PAGES[page] : undefined); } catch (_) { ctx.back?.(); return { ok: false, error: 'failed' }; }
+      return { ok: true, result: true };
+    }
+    if (op === 'notifications.open') {
+      const key = isObj(args) && typeof args.key === 'string' ? args.key : '';
+      if (!key) return { ok: false, error: 'bad-args' };
+      if (!notesOf(ctx.sources?.()?.bell).some(n => n.key === key)) return { ok: false, error: 'not-found' };
+      if (!sh) return { ok: false, error: 'not-ready' };
+      ctx.away?.('thread', '');
+      let done = false; try { done = !!sh.openNote?.(key); } catch (_) {}
+      if (!done) { ctx.back?.(); return { ok: false, error: 'failed' }; }
+      ctx.opened?.(); return { ok: true, result: true };
     }
     if ((op === 'chats.open' || op === 'apps.open') && !id) return { ok: false, error: 'bad-args' };
     // Only a chat chats.list could have named (not hidden or archived).
@@ -648,7 +745,7 @@
     home.type = 'button'; home.className = 'wos-look-home'; home.setAttribute('aria-label', 'Home'); home.title = 'Home';
     home.innerHTML = HOME_SVG; home.addEventListener('click', goHome);
     root.append(frame, home, cog);
-    cur = { look, root, frame, ready: false, errors: [], loads: 0, away: false, aside: null, timer: 0, offClosed: null };
+    cur = { look, root, frame, ready: false, errors: [], loads: 0, away: false, aside: null, timer: 0, offClosed: null, feeds: {}, viewer: false };
     const mine = cur;
     frame.addEventListener('load', () => { if (++mine.loads > 1 && cur === mine) fail(look, 'tried to leave its page'); });
     mine.timer = setTimeout(() => { if (cur === mine && !mine.ready) fail(look, 'did not start'); }, READY_MS);
@@ -667,7 +764,7 @@
   }
   function unmount() {
     if (!cur) return;
-    clearTimeout(cur.timer); clearInterval(cur.cogTick); clearTimeout(cur.aside?.t); try { cur.offClosed?.(); } catch (_) {} cur.root.remove(); cur = null; watching = false; lastRows = '';
+    clearTimeout(cur.timer); clearInterval(cur.cogTick); clearTimeout(cur.aside?.t); unfeed(cur); try { cur.offClosed?.(); } catch (_) {} cur.root.remove(); cur = null; watching = false; lastRows = '';
     if (liveOff) { try { liveOff(); } catch (_) {} liveOff = null; }
     if (isDoc) { delete document.documentElement.dataset.look; delete document.documentElement.dataset.lookOwn; delete document.documentElement.dataset.lookAway; delete document.documentElement.dataset.lookPlace; delete document.documentElement.dataset.lookGrow; document.documentElement.style?.removeProperty?.('--lk-min'); }
     windowSize(false); // gone while a window was placed (Classic picked from Settings, the switch off): the real window again
@@ -681,6 +778,40 @@
     const push = () => { if (!cur || !watching) return; const rows = chatRows(L.sessions, L, cur.look.permissions), key = JSON.stringify(rows); if (key === lastRows) return; lastRows = key; post({ event: 'chats', data: rows }); };
     liveOff = L.onChange(() => { clearTimeout(t); t = setTimeout(push, 400); });
   }
+  /* Home's readings for a Look (wizard-ux issue 3204). The Look's frame counts as a viewer of them (WosResources.watch),
+   * so while it is on screen they refresh at Home's own pace; no polling of its own. A *.watch push goes only when the
+   * answer changed (a new reading time alone is no change), at most once every FEED_GAP. */
+  const FEED_GAP = 2000, FRESH_MS = { system: 20000, ai: 70000 };
+  const sources = () => ({ resources: window.WosResources, usage: window.WosUsage, bell: window.WosBell, updates: window.WosUpdates });
+  function viewer(c) {
+    if (!c || c.viewer) return; c.viewer = true;
+    try { window.WosResources?.watch?.(c.frame); } catch (_) {}
+  }
+  function fresh(kind) {
+    const R = window.WosResources; if (!R || !cur) return;
+    viewer(cur);
+    const st = R.state || {}, at = kind === 'ai' ? st.aiAt : st.serverAt;
+    if (Date.now() - (at || 0) < FRESH_MS[kind]) return;
+    return Promise.race([Promise.resolve().then(() => R.update?.(true)).catch(() => {}), new Promise(r => setTimeout(r, 4000))]);
+  }
+  const FEEDS = { system: () => systemOf(window.WosResources), ai: () => aiOf(window.WosResources, window.WosUsage), notifications: () => notesOf(window.WosBell) };
+  const feedKey = d => JSON.stringify(d, (k, v) => k === 'at' ? undefined : v);
+  function feed(kind) {
+    const c = cur; if (!c || c.feeds[kind] || !FEEDS[kind]) return;
+    const f = c.feeds[kind] = { last: feedKey(FEEDS[kind]()), sent: 0, t: 0, off: null };
+    const push = () => {
+      f.t = 0; if (cur !== c) return;
+      const d = FEEDS[kind](), k = feedKey(d); if (k === f.last) return;
+      const wait = f.sent + FEED_GAP - Date.now(); if (wait > 0) { f.t = setTimeout(push, wait); return; }
+      f.last = k; f.sent = Date.now(); post({ event: kind, data: d });
+    };
+    const poke = () => { if (!f.t) push(); };
+    if (kind === 'notifications') { try { f.off = window.WosBell?.watch?.(poke) || null; } catch (_) {} return; }
+    viewer(c);
+    window.addEventListener('wos:resources', poke);
+    f.off = () => window.removeEventListener?.('wos:resources', poke);
+  }
+  function unfeed(c) { for (const f of Object.values(c?.feeds || {})) { clearTimeout(f.t); try { f.off?.(); } catch (_) {} } }
   if (isDoc) window.addEventListener('resize', () => { if (resizing) return; if (cur && !cur.away) placeCog(); else if (cur) paintPlace(); });
   if (isDoc) window.addEventListener('message', async e => {
     const c = cur; if (!c || e.source !== c.frame.contentWindow) return;
@@ -691,7 +822,7 @@
       const now = Date.now(); c.errors = c.errors.filter(t => now - t < ERROR_WINDOW); c.errors.push(now);
       if (c.errors.length >= ERRORS) return fail(c.look, 'kept failing');
     }
-    const r = await handle(m.op, m.args, { look: c.look, shellType: shellType(), options: () => optionsOf(c.look, state.chosen.options), shell: shellAdapter, live: () => window.WizLive, theme, away, opened, back, exit: () => choose(CLASSIC), watch });
+    const r = await handle(m.op, m.args, { look: c.look, shellType: shellType(), options: () => optionsOf(c.look, state.chosen.options), shell: shellAdapter, live: () => window.WizLive, theme, away, opened, back, exit: () => choose(CLASSIC), watch, sources, fresh, feed });
     if (cur === c && msgId !== null) post({ id: msgId, ...r });
   });
 
@@ -775,7 +906,8 @@
     });
   }
 
-  window.WosLooks = { API, SWITCH, CLASSIC, OPS, PERMS, WINDOWS, PLACES, words, ownOf, manifest, optionsOf, chatRows, handle,
+  window.WosLooks = { API, SWITCH, CLASSIC, OPS, PERMS, WINDOWS, PLACES, SETTINGS_PAGES, words, ownOf, manifest, optionsOf, chatRows, handle,
+    countsOf, systemOf, aiOf, notesOf, updatesOf,
     get on() { return on(); }, get chosen() { return { ...state.chosen }; },
     get chosenName() { return state.chosen.id === CLASSIC ? 'Classic' : state.looks?.find(l => l.id === state.chosen.id)?.name || ''; }, get active() { return state.active; }, get state() { return { chosen: { ...state.chosen }, active: state.active, skipped: state.skipped, notice: state.notice, looks: state.looks?.map(l => l.id) || null }; },
     list, choose, adopt, consent, settle, setOption, subscribe: fn => { subs.add(fn); return () => subs.delete(fn); } };

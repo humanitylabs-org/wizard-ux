@@ -103,7 +103,7 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Long screenshot, text selection | WebView document scroll, `SelectionWebView`, `ScrollCaptureCrashGuard` (`docs/android-document-scroll.md`). |
 
 | Owner Look sync | `WosLookSync` (`look-sync.js`): skin/tweaks/defaults/backdrop/views/look ([details](component-contract-details.md)) |
-| Looks (whole window) | `WosLooks` (`looks.js`): sandbox frame,API ops,cog+phone Home,aside,theme/wallpaper/windows,own lists,fallback,grid+gallery+Classic dots; `WosSkinHost.looksShell`,`closed` |
+| Looks (whole window) | `WosLooks` (`looks.js`): sandbox,API ops,Home cards,cog+Home,aside,theme/wallpaper/windows,own lists,fallback,grid+gallery+dots; `WosSkinHost.looksShell`,`closed` |
 
 ## Visual (drawn/animated: side-by-side screenshot under `Visual:`)
 
@@ -130,4 +130,4 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 
 ## Plumbing (single owner; files in `web/core/` unless noted)
 
-`WizCompanionPane`,`WizardApp`,`WizAppCapture`,`WizAttachChip`,`WosSkinFrame`,`WosDevice`,`WizAppServices` (stopped),`WizCore` (`core.js`,`bridge.js`),`WizCore.tick` (`idle-tick.js`),`WizConfig`,`WosWriteGuard` (write loops),`WosPoll`,`WizReach`,`WizAndroidRelay`,`WizBackgroundAudio`,`WizHomeScreenPolicy`/`WizPinDoc`,`WosOwnViews`,`WosBell`,`WosResources`,`WosUsage`+homeAccounts,`WizPhotosRelay`,`WosMusic`,`WizDeviceLegacy`, openers `WizAppOpen`,`WizCanOpen`,`WizOpenApp`,`WizOpenAgentChats` (`app.js`),`WosBoundView`,`WosLazyFrames`,`WosWorkspaceSync`,`WosMedia`,`WizWorkspaces` ([contract](workspaces.md)),`WizShellBoundary`,`WizBrowserBoundary` ([details](component-contract-details.md)),`WizBoundaryClient`.
+`WizCompanionPane`,`WizardApp`,`WizAppCapture`,`WizAttachChip`,`WosSkinFrame`,`WosDevice`,`WizAppServices` (stopped),`WizCore` (`core.js`,`bridge.js`),`WizCore.tick` (`idle-tick.js`),`WizConfig`,`WosWriteGuard` (write loops),`WosPoll`,`WizReach`,`WizAndroidRelay`,`WizBackgroundAudio`,`WizHomeScreenPolicy`/`WizPinDoc`,`WosOwnViews`,`WosBell`,`WosResources`+alerts,`WosUsage`+homeAccounts,`WizPhotosRelay`,`WosMusic`,`WizDeviceLegacy`, openers `WizAppOpen`,`WizCanOpen`,`WizOpenApp`,`WizOpenAgentChats` (`app.js`),`WosBoundView`,`WosLazyFrames`,`WosWorkspaceSync`,`WosMedia`,`WizWorkspaces` ([contract](workspaces.md)),`WizShellBoundary`,`WizBrowserBoundary` ([details](component-contract-details.md)),`WizBoundaryClient`.
