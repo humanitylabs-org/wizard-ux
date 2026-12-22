@@ -48,7 +48,9 @@
   "chats.open",
   "apps.list",
   "apps.open",
-  "compose.open"
+  "compose.open",
+  "system.read",
+  "ai.read"
  ],
  "options": [
   {
@@ -60,6 +62,12 @@
     "amber"
    ],
    "default": "green"
+  },
+  {
+   "id": "status",
+   "label": "Server and AI line",
+   "type": "toggle",
+   "default": true
   }
  ]
 }
