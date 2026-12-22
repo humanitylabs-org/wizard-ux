@@ -296,8 +296,36 @@ window.WizCore.liveParts.seen = function ({  }) {
   function seenBehind(state, remote) {
     return Object.entries(state?.threads || {}).filter(([k, r]) => r.seenAt > (remote?.threads?.[k]?.seenAt || 0) && SEEN_SENT.get(k) !== r.seenAt);
   }
+  /* Saving a read (wizard-os issue 1806). Marking a thread read shows at once here, but every mark used to PUT the whole
+   * state at once too: a desktop marks the open thread on each Live repaint that brings a new reply, and with the change
+   * feed the list is re-read about every 2 s while a run works in steps, so one run wrote ~30 times a minute and the
+   * write guard paused thread-seen. Now the first save goes out at once and the marks within SEEN_SAVE_GAP after it are
+   * folded into one save of the newest state (at most ~12 a minute, whatever asks). A save waiting or in flight holds
+   * resendSeen back, and what it sends counts as sent, so the list read that follows sends no second copy. */
+  const SEEN_SAVE_GAP = 5e3;
+  let seenSaveAt = 0, seenSaveT = 0, seenSaveWant = null, seenSaving = false;
+  function saveSeen(store) {
+    seenSaveWant = store;
+    if (seenSaveT || seenSaving) return; // the save waiting or in flight sends the newest state
+    const wait = seenSaveAt + SEEN_SAVE_GAP - Date.now();
+    if (wait > 0) seenSaveT = setTimeout(() => { seenSaveT = 0; flushSeen(); }, wait); else flushSeen();
+  }
+  function flushSeen(e) {
+    if (seenSaveT) { clearTimeout(seenSaveT); seenSaveT = 0; }
+    const store = seenSaveWant, leaving = !!e?.type; if (!store || (seenSaving && !leaving)) return; // leaving: send now, even beside a save in flight
+    seenSaveWant = null; seenSaving = true; seenSaveAt = Date.now();
+    const state = merge(readLocal(), store.seen); if (!state) { seenSaving = false; return; }
+    const sent = Object.entries(state.threads).map(([k, r]) => [k, r.seenAt]);
+    for (const [k, at] of sent) SEEN_SENT.set(k, at);
+    putSeen(state, { keepalive: leaving }).then(r => { store.seen = merge(store.seen, r); writeLocal(store.seen); store.emit(); },
+      () => { for (const [k, at] of sent) if (SEEN_SENT.get(k) === at) SEEN_SENT.delete(k); }) // a later list read re-sends it
+      .finally(() => { seenSaving = false; if (seenSaveWant) saveSeen(seenSaveWant); });
+  }
+  // A save still waiting goes out when the page is hidden or left (keepalive, so closing the page does not cancel it).
+  if (typeof addEventListener === 'function') addEventListener('pagehide', flushSeen);
+  if (typeof document !== 'undefined') document.addEventListener?.('visibilitychange', e => { if (document.hidden) flushSeen(e); });
   function resendSeen(store, state, remote) {
-    if (seenSending || Date.now() < seenRetryAt) return null;
+    if (seenSending || seenSaving || seenSaveT || Date.now() < seenRetryAt) return null;
     const behind = seenBehind(state, remote); if (!behind.length) return null;
     for (const [k, r] of behind) SEEN_SENT.set(k, r.seenAt);
     if (SEEN_SENT.size > MAX * 4) for (const k of [...SEEN_SENT.keys()]) if (!state.threads[k]) SEEN_SENT.delete(k);
@@ -319,5 +347,5 @@ window.WizCore.liveParts.seen = function ({  }) {
   }
   function writeLocal(state) { try { localStorage.setItem(SEEN_KEY, JSON.stringify(state)); } catch (e) {} }
 
-  return { assistantAt, fingerprint, handledOf, handledRev, hasNew, iso, keyOf, later, MAX, merge, normalize, readLocal, recordFor, resendSeen, SCOPE, SEEN_BASE, SEEN_KEY, seenKeyOf, seenRecord, WEEK, WORKING, writeLocal, bindLate: v => { if ('otherAgent' in v) otherAgent = v.otherAgent; if ('putSeen' in v) putSeen = v.putSeen; } };
+  return { assistantAt, fingerprint, handledOf, handledRev, hasNew, iso, keyOf, later, MAX, merge, normalize, readLocal, recordFor, resendSeen, saveSeen, SCOPE, SEEN_BASE, SEEN_KEY, seenKeyOf, seenRecord, WEEK, WORKING, writeLocal, bindLate: v => { if ('otherAgent' in v) otherAgent = v.otherAgent; if ('putSeen' in v) putSeen = v.putSeen; } };
 };

@@ -6,7 +6,7 @@
   'use strict';
   if (document.documentElement.dataset.leaving) return; // core/shell.js is switching to the other shell
   /* seen: moved to live-seen.js (wizard-ux issue 1665), called once here */
-  const { assistantAt, fingerprint, handledOf, handledRev, hasNew, iso, keyOf, later, MAX, merge, normalize, readLocal, recordFor, resendSeen, SCOPE, SEEN_BASE, SEEN_KEY, seenKeyOf, seenRecord, WEEK, WORKING, writeLocal, bindLate: seenLate } = window.WizCore.liveParts.seen({  });
+  const { assistantAt, fingerprint, handledOf, handledRev, hasNew, iso, keyOf, later, MAX, merge, normalize, readLocal, recordFor, resendSeen, saveSeen, SCOPE, SEEN_BASE, SEEN_KEY, seenKeyOf, seenRecord, WEEK, WORKING, writeLocal, bindLate: seenLate } = window.WizCore.liveParts.seen({  });
   /* ---- network ---- */
   const J = { 'Content-Type': 'application/json' };
   const THREAD_ROWS_MAX = 50000; // threadRows' ceiling: 100 pages of 500
@@ -1064,7 +1064,7 @@
       for (const [k, s] of records) threads[k] = seenRecord(threads[k], s, ts);
       state = { ...state, threads };
       this.seen = state; writeLocal(state); this.emit();
-      putSeen(state).then(r => { this.seen = merge(this.seen, r); writeLocal(this.seen); this.emit(); }).catch(() => {});
+      saveSeen(this); // read here at once; the box gets it in at most one save per few seconds (wizard-os issue 1806)
     },
     /* Mark done (wizard-ux issue 1317): read as of now (the green markers) and handled through the reply it shows (the
      * amber Needs you), in the same synced seen record. Rows as for markSeen. Resolves true once the box has it. */
