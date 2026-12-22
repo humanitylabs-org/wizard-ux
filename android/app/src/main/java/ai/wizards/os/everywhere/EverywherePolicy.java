@@ -155,6 +155,61 @@ public final class EverywherePolicy {
         return c;
     }
 
+    /**
+     * Issue 3199: a spot saved on one screen shape, moved to another (rotation, split screen). An orb flush on a side
+     * edge stays flush on that same side (right stays right), anywhere else keeps its fraction of the free width; the
+     * height keeps its fraction of the free height. Returns the orb's {x, y} on the new screen, clamped.
+     */
+    static int[] remap(int x, int y, int size, int fromW, int fromH, int toW, int toH, int margin) {
+        int fromMaxX = Math.max(margin, fromW - size - margin), fromMaxY = Math.max(margin, fromH - size - margin);
+        int toMaxX = Math.max(margin, toW - size - margin), toMaxY = Math.max(margin, toH - size - margin);
+        int near = Math.max(2, margin); // within this of an edge counts as flush
+        int nx;
+        if (x <= margin + near) nx = margin;
+        else if (x >= fromMaxX - near) nx = toMaxX;
+        else nx = margin + Math.round((x - margin) * (float) (toMaxX - margin) / Math.max(1, fromMaxX - margin));
+        int ny = margin + Math.round((y - margin) * (float) (toMaxY - margin) / Math.max(1, fromMaxY - margin));
+        return clamp(nx, ny, size, toW, toH, margin);
+    }
+
+    /** Which saved spot a screen of this size uses (issue 3199): "" portrait (the pre-3199 keys), "l" landscape. */
+    static String shape(int screenW, int screenH) {
+        return screenW > screenH ? "l" : "";
+    }
+
+    /**
+     * Issue 3199: the orb top-left James saved in {@code slot} ("" or "kb") for a screen of this size, or null when he
+     * never moved it there. {@code saved} is the orb's prefs: each shape (portrait {@code slot}, landscape
+     * {@code slot + "l"}) keeps its own spot {@code x, y} with the screen size it was saved on ({@code w, h}), so a
+     * trip to landscape never moves the portrait spot. A shape with no spot yet starts from the other shape's spot
+     * moved to this screen ({@link #remap}); a spot saved on another size (split screen) is moved the same way. Spots
+     * saved before 3199 carry no size and are read as portrait spots of the same display.
+     */
+    static int[] spotFor(java.util.Map<String, ?> saved, String slot, int screenW, int screenH, int size, int margin) {
+        String here = slot + shape(screenW, screenH);
+        for (String k : new String[]{here, here.equals(slot) ? slot + "l" : slot}) {
+            Integer x = savedInt(saved, k + "x"), y = savedInt(saved, k + "y");
+            if (x == null || y == null) continue;
+            Integer w = savedInt(saved, k + "w"), h = savedInt(saved, k + "h");
+            int fw, fh;
+            if (w != null && h != null && w > 0 && h > 0) { fw = w; fh = h; }
+            else { // pre-3199 pixel spot: this key's shape of the same display
+                int lo = Math.min(screenW, screenH), hi = Math.max(screenW, screenH);
+                boolean land = !k.equals(slot);
+                fw = land ? hi : lo; fh = land ? lo : hi;
+            }
+            if (fw == screenW && fh == screenH) return new int[]{x, y};
+            int[] q = remap(x, y, size, fw, fh, screenW, screenH, margin);
+            return slot.isEmpty() ? snap(q[0], q[1], size, screenW, screenH, margin) : q; // off the keyboard it sits on an edge
+        }
+        return null;
+    }
+
+    private static Integer savedInt(java.util.Map<String, ?> saved, String key) {
+        Object v = saved == null ? null : saved.get(key);
+        return v instanceof Integer ? (Integer) v : null;
+    }
+
     /** Default: lower right, above the dock and search bar, like Archimedes Anywhere. */
     static int[] defaultPosition(int size, int screenW, int screenH, int margin) {
         return snap(screenW, Math.round(screenH * 0.70f) - size / 2, size, screenW, screenH, margin);

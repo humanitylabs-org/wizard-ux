@@ -89,6 +89,11 @@ public class DeviceBridgeE2eTest {
         ai.wizards.os.everywhere.OrbVisibleScenario.run();
     }
 
+    /** wizard-ux#3199: the floating orb stays on its side when the phone turns, and comes back to its portrait spot. */
+    @Test public void orbKeepsItsSideWhenThePhoneTurns() throws Exception {
+        ai.wizards.os.everywhere.OrbRotationScenario.run();
+    }
+
     /** notifications#34 (on for everyone): one quiet line instead of "Ready for app notifications". */
     @Test public void quietPushShowsOneLineInsteadOfTheReadyLine() throws Exception {
         QuietPushScenario.run();

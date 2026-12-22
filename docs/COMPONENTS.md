@@ -109,7 +109,7 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 
 | Need | Use |
 |---|---|
-| The orb, any size | `Orb.create(canvas, fallback, {R,calm})` (`web/orb.js`,icon/core,`Orb.canvas` on GPU loss); Android `assist/everywhere.html`+skin, still PNGs |
+| The orb, any size | `Orb.create(canvas, fallback, {R,calm})` (`web/orb.js`,icon/core,`Orb.canvas` on GPU loss); Android `everywhere.html`,`EverywherePolicy.spotFor` |
 | Skin, tweaks, scenery | `WosSkin` (`skins.js`: setGlass, setTextSize), `WosSkinHost` (`skin-host.js`; sheet yield, boot guard, Group/Sort, projects, workspaces); desk keys ([details](component-contract-details.md)). `api.settings.section(id,pg,node)`; `slots.json`: `home-main`, `paintHome`, `windowRefresh`, beside, inbox/list/notify, `data.read`, `back.push`; `api.apps`/`api.desk`, `api.aiUsage`; `WosExperience` (`experience.js`; GONE, seek), `WosMySkin` (`my-skin.js`; recovery; bad skin off), `WosScenery` (`scenery.js`), `WizAppearance` (`appearance-host.js`; desk geometry); `desktop-chats.js` |
 | Per-app chats | `WosAppChats` (`web/core/app-chats.js`, on for everyone): tags, list+Back, edge, hold, orb bar |
 | Pins-only orb radial | `WosCreateOrbSwitcher`/`WosOrbSwitcher` (`web/core/orb-switcher.js`/`.css`), core phone dock default (not desktop/corner orb); saves pins/voice options as before |
