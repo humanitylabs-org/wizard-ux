@@ -93,6 +93,7 @@ HOUSE = {
     'wizard-podcasts':('podcast', 89,  None),   # Podcasts: amber, in the widest free gap (Wisdom 78 / Cinequeue 100)
     'notes':         ('notes',    356, None),   # Notes: rose, in the gap between Music (344) and Calendar (8)
     'wizard-notes':  ('notes',    356, None),
+    'reader':        ('bookmark', 268, None),   # Reader: its own bookmark (issue 3195) in its existing blue, not Notes' page
     'morning':       ('coffee',   46,  None),   # Morning (installed id) wears Morning report's cup
     'wizard-files':  ('files',    232, None),   # Wizard Files (installed id) wears the Files folder
     'photos':        ('image',    244, None),   # Photos: a picture frame, in the gap between Files and Search

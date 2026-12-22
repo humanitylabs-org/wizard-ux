@@ -411,6 +411,12 @@ def g_news():
 def g_letter():
     return D(circle(256, 256, 156), circle(256, 256, 120))
 
+@glyph('bookmark', 'A ribbon bookmark with its notch cut up from the bottom: what you saved to read.', framed=True)
+def g_bookmark():
+    # Reader's approved bookmark (wizard-ux issue 3195), drawn on the 512 frame and kept where it is drawn.
+    return P("M171 74H341C363 74 380 91 380 113V422C380 434 367 441 357 434L264 357Q256 351 248 357L155 434"
+             "C145 441 132 434 132 422V113C132 91 149 74 171 74Z")
+
 @glyph('notes', 'A page with a pencil cut in from its corner: you write here, and it keeps.')
 def g_notes():
     page = rrect(124, 92, 264, 328, 44)
