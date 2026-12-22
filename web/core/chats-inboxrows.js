@@ -740,7 +740,8 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
    * and each folding like Inbox's Working section. Off, the page is the plain list above. */
   function projectState(s, ids) {
     if (s.archived) return 'done';
-    try { if (typeof isWorking === 'function' && isWorking(s)) return 'running'; } catch (_) {}
+    // Running as the chat list counts it: a run, an active same-thread follow-up or a background helper (chats-list-model.js).
+    try { if ((typeof isWorking === 'function' && isWorking(s)) || window.WizChatsListModel?.isListWorking?.(s)) return 'running'; } catch (_) {}
     try { if (ids?.has?.(s.id) || (typeof actNeeds === 'function' && actNeeds(s))) return 'needs'; } catch (_) {}
     return 'done';
   }

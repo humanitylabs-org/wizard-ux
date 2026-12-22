@@ -49,6 +49,14 @@ const rowsOf = html => [...html.matchAll(/data-chopen="([^"]+)"[\s\S]*?<span cla
 
 const secs = html => [...html.matchAll(/data-pjstate="([a-z]+)">[\s\S]*?<span>([^<]+)<\/span><small>(\d+)<\/small>([\s\S]*?)<\/section>/g)].map(m => ({ state: m[1], head: m[2], n: +m[3], ids: [...m[4].matchAll(/data-chopen="([^"]+)"/g)].map(x => x[1]) }));
 
+test('on: a chat whose turn ended but whose follow-up still runs is Running, as the chat list counts it', () => {
+  const api = part({ tweaks: ID });
+  const rows = ROWS().map(s => s.id === 'sent' ? { ...s, status: 'completed', followUp: { active: true, count: 1 } } : s);
+  assert.ok(M.isListWorking(rows.find(s => s.id === 'sent')), 'the list model counts it as working');
+  const run = secs(api.tagRowsBody({ id: 'w' }, { id: 'trip', name: '✈️ Trip', agent: 'hermes' }, rows)).find(x => x.state === 'running');
+  assert.deepEqual(run?.ids.sort(), ['run', 'sent']);
+});
+
 test('on: a main project is its overview, Needs you · Running · Done, every chat once', () => {
   const api = part({ tweaks: ID });
   const html = api.tagRowsBody({ id: 'w' }, { id: 'trip', name: '✈️ Trip', agent: 'hermes' }, ROWS());
