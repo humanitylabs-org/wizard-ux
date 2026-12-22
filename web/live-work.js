@@ -340,8 +340,11 @@ window.WizCore.liveParts.work = function ({ J, req }) {
     try { return (await (await req('/wizard/thread-dispositions')).json()).state || {}; } catch (e) { return {}; }
   }
   async function fetchSeen() { return (await (await req('/wizard/thread-seen')).json()).state || null; }
-  async function putSeen(state) {
-    const p = await (await req('/wizard/thread-seen', { method: 'PUT', headers: J, body: JSON.stringify(state) })).json();
+  // { keepalive } (wizard-os issue 1806): a save sent while the page is closing outlives it; browsers cap keepalive
+  // bodies at 64 KB, so a larger state goes as a plain PUT (the next visit re-sends what the box lacks).
+  async function putSeen(state, { keepalive = false } = {}) {
+    const body = JSON.stringify(state), ka = keepalive && body.length < 60000 ? { keepalive: true } : {};
+    const p = await (await req('/wizard/thread-seen', { method: 'PUT', headers: J, body, ...ka })).json();
     return p.state || state;
   }
 
