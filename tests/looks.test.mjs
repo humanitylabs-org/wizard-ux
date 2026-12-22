@@ -763,3 +763,48 @@ test('⌥ held shows the keys of the Look\'s Home and Settings; those keys do wh
     assert.ok(!played.some(x => x.startsWith('down:⌥' + settings[0]) || x.startsWith('down:⌥' + home[0])), 'those two stay the Look\'s buttons');
   }
 });
+
+test('a ⌥ key from a Look keeps Classic\'s own chat list and app switcher while it is in front (⌥K search)', async () => {
+  const sh = keyShell();
+  const { p, played, key } = keyPage(sh, { layout: 'ai-apps' });
+  // ⌥K focuses the search field in Classic's chat list (layouts/ai-apps setSearch), which the Look owns a copy of.
+  const search = p.document.createElement('input');
+  p.document.body.addEventListener('keydown', e => { if (e.code === 'KeyK' && e.altKey) Object.defineProperty(p.document, 'activeElement', { value: search, configurable: true }); });
+  await p.settle(); p.attach(); p.frame().focus();
+  const html = p.document.documentElement, root = p.document.querySelector('.wos-look');
+  assert.equal(html.dataset.lookOwn, 'chats apps');
+  await key('KeyK');
+  assert.deepEqual(played, ['down:⌥KeyK']);
+  p.runTimers(1000);
+  assert.equal(root.dataset.away, 'true', 'the Look steps aside for the search the key focused');
+  assert.equal(html.dataset.lookAway, 'true');
+  assert.equal(html.dataset.lookOwn, undefined, 'Classic keeps its chat list (and the search in it) while the key\'s search is in front');
+  sh.front = { view: 'desk', thread: null, app: null };
+  closed(p, sh, 'back:');
+  assert.equal(root.dataset.away, undefined, 'the Look comes back');
+  assert.equal(html.dataset.lookOwn, 'chats apps', 'and brings its own list and switcher back');
+  // A tap in the Look (not a key) still hides Classic's own beside what it opened.
+  await p.send('chats.open', { id: 's1' }, 'o1');
+  assert.equal(root.dataset.away, 'true');
+  assert.equal(html.dataset.lookOwn, 'chats apps', 'a chat the Look opened: its own list only');
+});
+
+test('a ⌥ key from a Look that opens a menu (a Back layer, no focus or route change) puts it in front until it closes', async () => {
+  const sh = keyShell(); let layers = 0;
+  sh.layers = () => layers;
+  const { p, key } = keyPage(sh, { layout: 'ai-apps' });
+  p.document.body.addEventListener('keydown', e => { if (e.code === 'KeyO' && e.altKey) layers++; }); // ⌥O: the Wizards menu
+  await p.settle(); p.attach(); p.frame().focus();
+  const root = p.document.querySelector('.wos-look'), html = p.document.documentElement;
+  await key('KeyO'); p.runTimers(1000);
+  assert.equal(root.dataset.away, 'true', 'the Look steps aside for the menu the key opened');
+  assert.equal(html.dataset.lookOwn, undefined, "Classic's own list and switcher stay beside it");
+  closed(p, sh, 'window');
+  assert.equal(root.dataset.away, 'true', 'still open: the Look stays aside');
+  layers--; closed(p, sh, 'layer');
+  assert.equal(root.dataset.away, undefined, 'the menu closed: the Look is back');
+  assert.equal(html.dataset.lookOwn, 'chats apps');
+  // A key that opens nothing leaves the Look in front.
+  p.frame().focus(); await key('KeyP'); p.runTimers(1000);
+  assert.equal(root.dataset.away, undefined, 'nothing opened: the Look stays');
+});

@@ -95,7 +95,7 @@ window.WizCore.skinHostParts.tweaks = function ({ fault, guard, inboxThreads, in
         const done = guard(a, 'back', close);
         const entry = { a, close: () => { off(); return done(); } }; overlays.push(entry);
         const offEscape = skinHostVars.shell?.escapeOverlay?.(entry.close);
-        const off = () => { offEscape?.(); const i = overlays.indexOf(entry); if (i >= 0) overlays.splice(i, 1); a.offs.delete(off); };
+        const off = () => { offEscape?.(); const i = overlays.indexOf(entry); if (i >= 0) { overlays.splice(i, 1); globalThis.WosSkinHost?.closed?.('layer'); } a.offs.delete(off); };
         a.offs.add(off); return off;
       } });
       const slot = name => {

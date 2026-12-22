@@ -129,6 +129,7 @@ window.WizCore.desktopParts.boot = function ({ $$, APP, appAt, appOf, APPS, ask,
     panelQuit: id => panelQuit(id),
     panelRunning: () => panelRunning(),
     // The apps with a window now, on any desk or kept in the panel (core/looks.js apps.list `open`, wizard-ux issue 3206).
+    // (Not panelRunning: that one names only each desk's front window; a Look's `apps --open` needs every window.)
     openApps: () => { const ids = new Set(); for (const d of desktopVars.ws) for (const id of d.wins) { const w = desktopVars.W[id]; const a = w && w.app !== 'chats' && (w.appId || appOf(w)?.id || w.app); if (a) ids.add(String(a)); } for (const r of panelRunning() || []) if (r?.id) ids.add(String(r.id)); return [...ids]; },
     // Which panel to close: 'chat' (the column beside the list) or 'app' (the right third, kept running when parked).
     panelCloseKind: kind => { const w = kind === 'app' ? panelAppW() : kind === 'chat' ? panelChat() : null; return w ? panelClose({ id: w.id }) : false; },

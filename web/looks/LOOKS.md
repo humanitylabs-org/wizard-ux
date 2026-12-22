@@ -139,7 +139,7 @@ each returns a Promise. `WizardLook.home(fn)` runs fn on Home, after look-api.js
 | `chats.open` | `chats.open` | `{ id, anchor? }` | `true` | The shell opens the real thread in its own window over the Look, placed and styled by look.json `windows`; anchor { x, y } (the tapped spot) makes it grow from there. The Look does not see it. |
 | `compose.open` | `compose.open` | `{ text? }` | `true` | The shell opens its composer with the text as an unsent draft. The Look never sends. |
 | `apps.list` | `apps.list` |  | `[{ id, name, icon, badge, open }]` | The owner's apps; icon is a URL on this Wizard, badge a short count or empty, open true while the app has a window (on any desk). |
-| `apps.watch` | `apps.list` |  | `true` | From now on the shell pushes { event: "apps", data: rows } when the apps change (one opens or closes, a badge moves; rows as apps.list), at most about twice a second. |
+| `apps.watch` | `apps.list` |  | `true` | From now on the shell pushes { event: "apps", data: rows } when the apps change (an app opens or closes; a badge that changed rides along with the next push; rows as apps.list), at most about twice a second. |
 | `apps.open` | `apps.open` | `{ id, anchor? }` | `true` | The shell opens the real app window over the Look (placed as chats.open). The Look never gets the app frame. |
 | `voice.start` | `voice.start` |  | `true` | Starts the shell's own talk / command path (the orb), over the Look. |
 | `options.get` | none |  | `{ <option id>: value }` | This Look's options as the owner set them in Settings › Look (defaults filled in). Pushed again as { event: "options" } on change. |

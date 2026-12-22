@@ -135,6 +135,9 @@ window.WizCore.skinHostParts.host = function ({ backClaims, BOOT_GUESS_MS, bootG
         // What is in front, so a Look that stepped aside comes back once it is closed (wizard-ux issue 3095).
         route: () => s.route?.() || {},
         settingsOpen: () => !!s.settingsOpen?.(),
+        // How many overlays a layout or package has open in the Back order (a menu, a pop, a search): a Wizard key played
+        // from a Look that opened one puts it in front (wizard-ux issue 3206: ⌥O's Wizards menu).
+        layers: () => overlays.length,
         closeSettings: () => s.closeSettings?.(),
         armBack: () => s.armBack?.(),
         // The owner closed something in the shell (host.closed): returns a release.

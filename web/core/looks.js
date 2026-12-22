@@ -55,7 +55,7 @@
     { op: 'chats.open', perm: 'chats.open', args: '{ id, anchor? }', returns: 'true', does: 'The shell opens the real thread in its own window over the Look, placed and styled by look.json `windows`; anchor { x, y } (the tapped spot) makes it grow from there. The Look does not see it.' },
     { op: 'compose.open', perm: 'compose.open', args: '{ text? }', returns: 'true', does: 'The shell opens its composer with the text as an unsent draft. The Look never sends.' },
     { op: 'apps.list', perm: 'apps.list', args: '', returns: '[{ id, name, icon, badge, open }]', does: 'The owner\'s apps; icon is a URL on this Wizard, badge a short count or empty, open true while the app has a window (on any desk).' },
-    { op: 'apps.watch', perm: 'apps.list', args: '', returns: 'true', does: 'From now on the shell pushes { event: "apps", data: rows } when the apps change (one opens or closes, a badge moves; rows as apps.list), at most about twice a second.' },
+    { op: 'apps.watch', perm: 'apps.list', args: '', returns: 'true', does: 'From now on the shell pushes { event: "apps", data: rows } when the apps change (an app opens or closes; a badge that changed rides along with the next push; rows as apps.list), at most about twice a second.' },
     { op: 'apps.open', perm: 'apps.open', args: '{ id, anchor? }', returns: 'true', does: 'The shell opens the real app window over the Look (placed as chats.open). The Look never gets the app frame.' },
     { op: 'voice.start', perm: 'voice.start', args: '', returns: 'true', does: 'Starts the shell\'s own talk / command path (the orb), over the Look.' },
     { op: 'options.get', perm: null, args: '', returns: '{ <option id>: value }', does: 'This Look\'s options as the owner set them in Settings › Look (defaults filled in). Pushed again as { event: "options" } on change.' },
@@ -250,7 +250,6 @@
       case 'error': return { ok: true, result: true };
       case 'chats.list': return { ok: true, result: chatRows(ctx.live?.()?.sessions, ctx.live?.(), ctx.look.permissions) };
       case 'chats.watch': ctx.watch?.(); return { ok: true, result: true };
-      case 'key': return { ok: true, result: !!ctx.key?.(args) };
       case 'options.get': return { ok: true, result: ctx.options() };
       case 'theme.get': return { ok: true, result: ctx.theme?.() || {} };
       case 'look.exit': ctx.exit?.(); return { ok: true, result: true };
@@ -467,7 +466,7 @@
     if (r.home) return false; // Home (the phone's Home tab, Back to Home, the desktop's Home): the Look is Home
     // A Wizard ⌥ key pressed in the Look (relayKey): whatever it put in front, until that is gone again.
     // (an app that had a window already, in front once that closes, is not what the key opened)
-    if (w.kind === 'key') return (realThread(r) && r.thread !== before.thread) || draftUp(r) || (!!appOf(r) && appOf(r) !== appOf(before) && !(w.apps || []).includes(appOf(r)));
+    if (w.kind === 'key') return (w.layers != null && layersOf(sh) > w.layers) || (realThread(r) && r.thread !== before.thread) || draftUp(r) || (!!appOf(r) && appOf(r) !== appOf(before) && !(w.apps || []).includes(appOf(r)));
     // The tapped chat, or another one he went on to from it; not the chat that was already open behind the Look.
     if (w.kind === 'thread') return (!!w.id && r.thread === w.id) || (realThread(r) && r.thread !== before.thread) || draftUp(r);
     if (w.kind === 'compose') return (realThread(r) && r.thread !== before.thread) || draftUp(r);
@@ -502,8 +501,21 @@
       w.done = w.inner = w.surface = false;
     }, CLOSE_SETTLE_MS);
   }
-  function away(kind = 'voice', id = '', anchor = null, pre = null) {
+  // The overlays open in the shell's Back order (a layout's menu or pop, looksShell.layers).
+  const layersOf = sh => { try { const n = sh?.layers?.(); return Number.isFinite(n) ? n : 0; } catch (_) { return 0; } };
+  // <html data-look-own>: the chat list / app switcher this Look brings its own of (ownOf).
+  function ownMark(look) {
+    if (!isDoc) return;
+    const own = ownOf(look);
+    if (own.length) document.documentElement.dataset.lookOwn = own.join(' '); else delete document.documentElement.dataset.lookOwn;
+  }
+  function away(kind = 'voice', id = '', anchor = null, pre = null, keyed = false) {
     if (!cur) return;
+    // A Wizard key played from the Look (relayKey, kind 'key' or the Settings it opened) asked for Classic's own UI, which
+    // may be the chat list or app switcher the Look brings its own of (⌥K's search, ⌥O, ⌥A): while stepped aside for
+    // it, Classic keeps them, exactly as on Classic (data-look-own off until the Look is back).
+    if (keyed) { if (isDoc) delete document.documentElement.dataset.lookOwn; } else if (cur.keyed) ownMark(cur.look);
+    cur.keyed = !!keyed;
     cur.away = true; cur.root.dataset.away = 'true'; if (isDoc) document.documentElement.dataset.lookAway = 'true';
     paintPlace(anchor);
     // The tap in the Look's frame was the owner's gesture: the phone's Back guard is armed now, so Back from what opens
@@ -531,6 +543,7 @@
     if (!cur) return;
     clearTimeout(cur.aside?.t); cur.aside = null;
     cur.away = false; delete cur.root.dataset.away; if (isDoc) delete document.documentElement.dataset.lookAway;
+    if (cur.keyed) { cur.keyed = false; ownMark(cur.look); }
     paintPlace();
     // Nothing the shell opened stays in front of (or behind) the Look: Settings left open closes.
     try { const sh = shellAdapter(); if (sh?.settingsOpen?.()) sh.closeSettings?.(); } catch (_) {}
@@ -770,8 +783,7 @@
     // the Look, so the Look must sit outside that page.
     document.documentElement.append(root);
     document.documentElement.dataset.look = look.id;
-    const own = ownOf(look);
-    if (own.length) document.documentElement.dataset.lookOwn = own.join(' '); else delete document.documentElement.dataset.lookOwn;
+    ownMark(look);
     paintTheme(look);
     // The cog follows the shell's own one (a layout repaint, a resize, the phone turning).
     mine.cogTick = setInterval(() => { if (cur === mine && !mine.away && !document.hidden) placeCog(); }, 1500);
@@ -834,7 +846,7 @@
     try { if (document.activeElement !== c.frame || (typeof document.hasFocus === 'function' && !document.hasFocus())) return false; } catch (_) { return false; }
     const bare = key === 'Alt', alt = a.alt === true || bare, shift = a.shift === true, ctrl = a.ctrl === true, meta = a.meta === true, repeat = a.repeat === true;
     // Stepped aside with the keyboard still in the hidden frame: Esc is the shell's, to close what is in front.
-    if (c.away) { if (key === 'Escape' && !alt) try { (document.body || document.documentElement).dispatchEvent(new KeyboardEvent(type, { key, code, repeat, bubbles: true, cancelable: true })); } catch (_) {} return key === 'Escape'; }
+    if (c.away) { if (key === 'Escape' && !alt && (type === 'keyup' || navigator.userActivation?.isActive === true)) try { (document.body || document.documentElement).dispatchEvent(new KeyboardEvent(type, { key, code, repeat, bubbles: true, cancelable: true })); } catch (_) {} return key === 'Escape'; }
     if (key === 'Escape') { if (type === 'keydown') keycaps(false); return true; }
     if (!alt) return false;
     if (bare) { if (type === 'keyup') keycaps(false); else if (!repeat && !shift && !ctrl && !meta) { clearTimeout(keycaps.t); keycaps.t = setTimeout(() => { if (cur === c && !c.away) keycaps(true); }, 300); } }
@@ -845,15 +857,15 @@
       if (k && !shift && !ctrl && !meta && (code === k.settings[0] || code === k.home[0])) { if (!repeat) { if (code === k.settings[0]) openSettings(); else goHome(); } return true; }
     }
     const sh = shellAdapter();
-    let before = {}, st = false; try { before = sh?.route?.() || {}; st = !!sh?.settingsOpen?.(); } catch (_) {}
+    let before = {}, st = false; const layers = layersOf(sh); try { before = sh?.route?.() || {}; st = !!sh?.settingsOpen?.(); } catch (_) {}
     try { (document.body || document.documentElement).dispatchEvent(new KeyboardEvent(type, { key, code, altKey: alt, shiftKey: shift, ctrlKey: ctrl, metaKey: meta, repeat, bubbles: true, cancelable: true, composed: true })); } catch (_) { return false; }
     if (type !== 'keydown' || bare) return true;
     setTimeout(() => {
       if (cur !== c || c.away) return;
       let r = {}, now = false; try { r = sh?.route?.() || {}; now = !!sh?.settingsOpen?.(); } catch (_) {}
       const el = document.activeElement, moved = !!el && el !== c.frame && el !== document.body && !c.root.contains(el);
-      if (now && !st) { away('settings', '', null, before); opened(); }
-      else if ((!r.home && !same(r, before)) || moved) { away('key', '', null, before); opened(); }
+      if (now && !st) { away('settings', '', null, before, true); opened(); }
+      else if ((!r.home && !same(r, before)) || moved || layersOf(sh) > layers) { away('key', '', null, before, true); if (cur.aside) cur.aside.layers = layers; opened(); }
       else if (r.home && !before.home) goHome();
     }, CLOSE_SETTLE_MS);
     return true;

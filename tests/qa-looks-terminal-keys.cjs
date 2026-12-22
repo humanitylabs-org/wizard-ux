@@ -38,17 +38,17 @@ const VARIANTS = { phone: { w: 412, h: 860, phone: true }, desktop: { w: 1440, h
 const cases = (process.env.QA_CASES || 'phone,desktop,apps,narrow').split(',');
 const type = f => f.endsWith('.js') ? 'text/javascript' : f.endsWith('.css') ? 'text/css' : f.endsWith('.html') ? 'text/html' : f.endsWith('.json') ? 'application/json' : f.endsWith('.png') ? 'image/png' : f.endsWith('.svg') ? 'image/svg+xml' : 'application/octet-stream';
 
-async function shell(browser, name) {
+async function shell(browser, name, classic = false) {
   const v = VARIANTS[name], phone = !!v.phone;
   const context = await browser.newContext({ viewport: { width: v.w, height: v.h }, isMobile: phone, hasTouch: phone, deviceScaleFactor: phone ? 2 : 1, serviceWorkers: 'block' });
   await context.routeWebSocket('**/*', w => w.close());
-  await context.addInitScript(({ phone, view, apps }) => {
+  await context.addInitScript(({ phone, view, apps, classic }) => {
     if (window !== top || sessionStorage.getItem('qa.boot')) return; sessionStorage.setItem('qa.boot', '1');
     for (const [k, v] of Object.entries({ 'wos.shell': phone ? 'phone' : 'desktop', 'wos.desktop-view.v1': view, 'wos.channel.v1': 'latest', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done',
       'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: { 'wizard/looks': true, 'wizard/desktop-chats': true } }) })) localStorage.setItem(k, v);
-    localStorage.setItem('wos.look.v1', JSON.stringify({ id: 'terminal', at: 1, options: {} }));
+    if (!classic) localStorage.setItem('wos.look.v1', JSON.stringify({ id: 'terminal', at: 1, options: {} }));
     localStorage.setItem('wux.apps.v1', JSON.stringify([{ id: 'notifications', name: 'Notifications', url: '/notifications/', source: 'apps.json', kind: 'wizard' }, ...apps.map(i => ({ id: i, name: i[0].toUpperCase() + i.slice(1), url: `/${i}/`, source: 'apps.json', kind: 'wizard' }))]));
-  }, { phone, view: v.view || 'classic', apps: APPS });
+  }, { phone, view: v.view || 'classic', apps: APPS, classic });
   const log = { errors: [] };
   const prefs = { migrations: { 'launcher-seed-v1': true } };
   await context.route('**/*', async r => {
@@ -93,6 +93,7 @@ async function shell(browser, name) {
   await page.addStyleTag({ content: '#wosWelcome{display:none!important}' });
   await page.evaluate(() => { if (window.WosWelcome?.active) window.WosWelcome.close?.(); });
   await page.waitForFunction(() => window.WizLive?.ok, null, { timeout: 15000 }).catch(() => {});
+  if (classic) { await nap(4000); return { context, page, log, phone, frame: () => null }; }
   await page.waitForFunction(() => document.querySelector('.wos-look-frame') && window.WosLooks?.active === 'terminal', null, { timeout: 15000 });
   const frame = () => page.frames().find(f => /looks\/terminal\//.test(f.url()));
   await page.waitForFunction(() => !!document.querySelector('.wos-look-frame'), null, { timeout: 10000 });
@@ -196,6 +197,16 @@ async function run(browser, name) {
   await shot(page, `${name}-4-settings.png`);
   assert.ok(r.settings.st && r.settings.away, `${name}: the Settings key opens Settings over the Look ${JSON.stringify(r.settings)}`);
   assert.ok(await backToLook(page), `${name}: Esc closes Settings and the Look comes back ${r.settingsFocus} ${JSON.stringify([r.preSettings, r.settings, await route(page)])}`);
+  // ⌥K: Classic's chat search, with the list it lives in on screen (the Look owns a chat list of its own, but a key asks
+  // for Classic's: rethink of the second receipt). Classic desktop has no ⌥K; ⌥O opens its apps palette there.
+  await focusLook(page, fr);
+  await page.evaluate(() => { if (window.WosWelcome?.active) window.WosWelcome.close?.(); });
+  await page.keyboard.press(aiApps ? 'Alt+KeyK' : 'Alt+KeyO'); await nap(1200);
+  r.find = await page.evaluate(() => { const a = document.activeElement, box = a?.getBoundingClientRect?.(); return { away: document.documentElement.dataset.lookAway === 'true', own: document.documentElement.dataset.lookOwn || '', tag: a?.tagName || '', search: !!a?.matches?.('[data-chsearch]'), pal: !!a?.closest?.('#palette'), seen: !!box && box.width > 20 && box.height > 10 && a.checkVisibility?.() !== false }; });
+  await shot(page, `${name}-4b-${aiApps ? 'alt-k' : 'alt-o'}.png`);
+  assert.ok(r.find.away && r.find.seen && (aiApps ? r.find.search : r.find.pal) && r.find.own === '', `${name}: ${aiApps ? '⌥K focuses the chat search' : '⌥O opens the apps palette'} on screen, as on Classic ${JSON.stringify(r.find)}`);
+  assert.ok(await backToLook(page), `${name}: the Look comes back after ${aiApps ? '⌥K' : '⌥O'}`);
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.lookOwn || ''), 'chats apps', `${name}: the Look's own list and switcher again once it is back`);
   // ⌥↓ walks Ready as on Classic: both alerts, then the Ready chats (the Look hides Classic's list meanwhile).
   await focusLook(page, fr);
   const front = () => page.evaluate(() => { const w = document.querySelector('.win.focus, .win:not([hidden])'); const n = w?.querySelector('.ch-notif-thread'); const r = window.WosSkinHost.looksShell.route(); return n ? 'alert:' + (n.textContent.match(/Backup finished|Disk almost full/) || ['?'])[0] : r.thread || ''; });
@@ -228,8 +239,38 @@ async function run(browser, name) {
   return r;
 }
 
+const panels = page => page.evaluate(() => {
+  const vis = el => { const r = el.getBoundingClientRect(); return r.width > 20 && r.height > 20 && el.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) !== false && !el.closest('.wos-look'); };
+  const out = new Set();
+  for (const el of document.querySelectorAll('body *')) { const c = typeof el.className === 'string' ? el.className.split(/\s+/)[0] : ''; if (!c && !el.id) continue; if (!/pop|pal|menu|side|list|search|all|grid|vt|ws/i.test(c + ' ' + el.id)) continue; if (vis(el)) out.add((el.id ? '#' + el.id : '') + '.' + c); }
+  const a = document.activeElement; const f = a && a !== document.body && !a.closest('.wos-look') ? a.tagName + '.' + (typeof a.className === 'string' ? a.className.split(/\s+/)[0] : '') + (vis(a) ? '' : ' (hidden)') : '';
+  for (const el of document.querySelectorAll('[data-chsearch]')) if (vis(el)) out.add('[data-chsearch]' + (el === a ? ':focus' : ''));
+  return { focus: f, panels: [...out].sort() };
+});
+// QA_PARITY=Alt+KeyK,Alt+KeyO,...: each key on a fresh Classic page and a fresh Terminal page (the Look's frame holding the
+// keyboard); what the shell shows after it (the focused field, the lists, menus and palettes that appeared or went) must be the same.
+async function parity(browser, name) {
+  let diff = 0;
+  for (const key of process.env.QA_PARITY.split(',')) {
+    const got = {};
+    for (const classic of [true, false]) {
+      const s = await shell(browser, name, classic), { page } = s;
+      await nap(2000); await page.evaluate(() => { if (window.WosWelcome?.active) window.WosWelcome.close?.(); });
+      if (!classic) await focusLook(page, s.frame()); else { await page.mouse.click(Math.round(VARIANTS[name].w * .7), 300); await nap(300); }
+      const b = await panels(page); await page.keyboard.press(key); await nap(1500); const a = await panels(page);
+      got[classic ? 'classic' : 'look'] = { focus: a.focus, plus: a.panels.filter(x => !b.panels.includes(x)), minus: b.panels.filter(x => !a.panels.includes(x)) };
+      await shot(page, `${name}-parity-${key}-${classic ? 'classic' : 'look'}.png`);
+      await s.context.close();
+    }
+    const same = JSON.stringify(got.classic) === JSON.stringify(got.look);
+    if (!same) diff++;
+    console.log(same ? 'SAME' : 'DIFF', name, key, same ? JSON.stringify(got.classic) : JSON.stringify(got));
+  }
+  return diff;
+}
 (async () => {
   const browser = await chromium.launch();
+  if (process.env.QA_PARITY) { let diff = 0; for (const n of cases) diff += await parity(browser, n); await browser.close(); if (diff) process.exit(1); console.log('qa-looks-terminal-keys: every key as on Classic'); return; }
   const results = {};
   let failed = 0;
   try {
