@@ -16,7 +16,8 @@ export function columnPart({ api, desks, doc, el, feedBox, icon, shade, side, to
   /* ---------- the apps, all in one place on the right (round 15: Arc / Chrome's vertical tabs; round 16: one place) ----------
    * The pinned apps on top, every one of them, open or not, no ✕ (they never auto-close; a click on one not open
    * opens it), a hairline, then the other open apps (one per desk, Home's own Chats desk aside), badged first, then
-   * desk order, each with its ✕; All apps last (⌥T). A click shows the app in the main area (the Apps column sits on the
+   * desk order, each with its ✕; + Add an app right under the last row (wizard-ux issue 3209: the list's own last item,
+   * held in view at its bottom edge when the list scrolls; desktop-tabs.js paintVt puts it there). A click shows the app in the main area (the Apps column sits on the
    * left, collapsed to its icons, slid out on hover: wizard-ux issue 2237); ✕ closes the desk (the stock close). At its foot: Tidy (auto-close apps not used for a while: Off · 12 h · 24 h · 1 week). */
   const vt = el('nav', 'aad-vt', { 'aria-label': 'Apps' });
   const vtHead = el('div', 'aad-vth');
@@ -24,8 +25,8 @@ export function columnPart({ api, desks, doc, el, feedBox, icon, shade, side, to
   vtHead.append(vtTitle);
   const vtList = el('div', 'aad-vtl', { role: 'tablist', 'aria-orientation': 'vertical', 'aria-label': 'Apps' });
   const vtFoot = el('div', 'aad-vtf');
-  // All apps: the list's last row, kept in view under it (the grid as a sheet, ⌥T)
-  // round 16 item 7: + at the column's end (in place of All apps): the picker of installed apps neither pinned nor open
+  // round 16 item 7: + Add an app (in place of All apps): the picker of installed apps neither pinned nor open; since
+  // wizard-ux issue 3209 the list's last item, right under the last Recent app (the pinned apps' when none is open)
   const vtAll = el('button', 'aad-vall', { type: 'button', 'aria-label': 'Open another app: search all installed apps, including open and pinned apps', title: 'Open another app (Left ⌥Space · ⌥A)' });
   const vtAllI = el('span', 'aad-vti'); vtAllI.append(icon('plus', 'aad-ico aad-vall-i'));
   // (the app bar's own word for it, ONE: "All apps", the phone's)
@@ -37,7 +38,7 @@ export function columnPart({ api, desks, doc, el, feedBox, icon, shade, side, to
   const tidyS = el('span', 'aad-tidy-s'), tidyM = el('span', 'aad-tidy-m', { 'aria-hidden': 'true' });
   tidyM.append(icon('snooze', 'aad-ico aad-tidy-mi'), tidyS);
   tidyBtn.append(icon('snooze', 'aad-ico aad-tidy-i'), tidyW, tidyM);
-  vtFoot.append(vtAll, tidyBtn);
+  vtFoot.append(tidyBtn);
   /* Narrower window (ONE): this column is the app bar (desktop.css, html[data-aad-dock-edge]) and Chats is its first
    * item, the one way back to the chats there (the left sidebar is gone); hidden while the window is wide (outside the
    * list: the rows' drag and their numbering never see it). Its badge: the chats waiting (Ready's count). */

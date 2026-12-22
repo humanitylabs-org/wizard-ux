@@ -1,10 +1,10 @@
 'use strict';
 // Settings gear in the desktop Apps column (wizard-ux issue 2897, on for everyone).
 // Real desktop shell in Chromium, AI apps view, a synthetic box (tests/qa-desktop-boot.cjs: every write refused).
-//  1. a gear row "Settings" sits right beneath Add an app at the column's foot, visible on the 56 px strip (the icon)
+//  1. a gear row "Settings" sits at the column's foot above Tidy (Add an app moved up under the app rows, issue 3209), visible on the 56 px strip (the icon)
 //     and on the slid-out column (icon and word);
 //  2. a click on it opens Settings (the desktop Settings modal), from the strip and from the slid-out column;
-//  3. it stays beneath Add an app while the Tidy chooser is open, and the narrower window's app bar (900 px) leaves it out.
+//  3. it stays above Tidy while the Tidy chooser is open, and the narrower window's app bar (900 px) leaves it out.
 // Usage: QA_PLAYWRIGHT=<playwright> [QA_OUT=dir] [QA_WEB=<web dir>] node tests/qa-rail-settings-gear.cjs
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
@@ -32,9 +32,9 @@ const shot = (page, name) => out && page.screenshot({ path: path.join(out, name 
     try {
       await rest(page);
       const r = await foot(page); report.rest = r; await shot(page, 'strip');
-      assert.deepEqual(r.map(p => p.cls.split(' ')[0]), ['aad-vall', 'aad-vset', 'aad-tidy'], 'gear right beneath Add an app');
-      const [all, gear] = r;
-      assert.ok(gear.shown && gear.iconTop && gear.y >= all.y + all.h - 1 && gear.x >= 0 && gear.icon.x < 56, 'gear icon on the strip ' + JSON.stringify(gear));
+      assert.deepEqual(r.map(p => p.cls.split(' ')[0]), ['aad-vset', 'aad-tidy'], 'gear at the foot, above Tidy');
+      const [gear, tidy] = r;
+      assert.ok(gear.shown && gear.iconTop && gear.y + gear.h <= tidy.y + 1 && gear.x >= 0 && gear.icon.x < 56, 'gear icon on the strip ' + JSON.stringify(gear));
       assert.equal(gear.label, 'Settings (⌥S)');
       assert.equal(await settingsOpen(page), false, 'Settings closed at the start');
       await page.mouse.click(gear.icon.x, gear.icon.y); await nap(900);
@@ -55,7 +55,7 @@ const shot = (page, name) => out && page.screenshot({ path: path.join(out, name 
       await hover(page);
       await page.evaluate(() => document.querySelector('.aad-tidy').click()); await nap(500);
       const t = await foot(page); report.tidy = t.map(p => p.cls.split(' ')[0]);
-      assert.deepEqual(report.tidy, ['aad-vall', 'aad-vset', 'aad-tidyx', 'aad-tidy'], 'gear stays beneath Add an app with Tidy open');
+      assert.deepEqual(report.tidy, ['aad-vset', 'aad-tidyx', 'aad-tidy'], 'gear stays above Tidy with Tidy open');
       await page.keyboard.press('Escape'); await nap(400);
     } finally { await b.context.close(); }
     // narrower window: the app bar leaves it out

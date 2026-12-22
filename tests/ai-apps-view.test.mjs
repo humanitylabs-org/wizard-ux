@@ -1715,7 +1715,7 @@ test('round 15: pins (defaults if installed, the owner\'s order, pin / unpin), a
   assert.ok(w.q('.aad-vtab.is-pinned[data-app="mail"]').classList.contains('is-closed'));
   const o0 = w.st.opened.length; w.q('.aad-vtab.is-pinned[data-app="mail"]').dispatchEvent(new FakePointerEvent('click'));
   assert.equal(w.st.opened.at(-1), 'mail', 'a click on a pin not open opens it'); assert.ok(w.st.opened.length > o0);
-  assert.ok(w.q('.aad-vtf .aad-vall'), 'All apps: the column\'s last row');
+  assert.ok(w.q('.aad-vtl > .aad-vall'), 'Add an app: right under the column\'s last row (issue 3209)');
   assert.ok(!pinsNow().includes('maps'), 'Maps is not pinned');
   w.q('.aad-vtab[data-desk="2"]').dispatchEvent(new FakePointerEvent('contextmenu', { clientX: 10, clientY: 10 }));
   w.q('.aad-appmenu .aad-pop-i[data-act="pin"]').dispatchEvent(new FakePointerEvent('click'));

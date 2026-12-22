@@ -394,13 +394,14 @@ export default function desktop(api) {
   /* Home, + and the cog's count; layouts/ai-apps/desktop-home.js. */
   const { appTile, goApp, goHome, metaOf, plus, settings, bindLate: homeLate } = homePart({ aadVars, api, appName, cancelBtn, closeMenu, closeWs, desks, el, FEED, feedOn, field, findBtn, loading, newBtn, panes, rFind, rNew, rSet, scroll, setBtn, setSearch, unpeek });
   let chatsFresh = false;
-  /* Settings gear in the Apps column (wizard-ux issue 2897): a row right beneath Add an app, the cog and the word
+  /* Settings gear in the Apps column (wizard-ux issue 2897): a row at the column's foot above Tidy (Add an app moved up
+   * under the list, issue 3209), the cog and the word
    * Settings (the strip shows the cog alone), running the same settings() as the name's menu and ⌥S. The narrower
    * window's app bar leaves it out (desktop.css). */
   const vtSet = el('button', 'aad-vset', { type: 'button', 'aria-label': 'Settings (⌥S)', title: 'Settings (⌥S)' });
   { const ic = el('span', 'aad-vti'); ic.append(icon('cog', 'aad-ico aad-vset-i')); vtSet.append(ic, el('span', 'aad-vtn', { text: 'Settings' })); }
   api.listen(vtSet, 'click', () => { closeMenu(); closeWs(); settings(); });
-  vtFoot.insertBefore(vtSet, vtFoot.children[[...vtFoot.children].indexOf(vtAll) + 1] || null);
+  vtFoot.insertBefore(vtSet, tidyBtn);
   /* App keys (Miguel, 4 Nov 2026: drive every app from the keyboard): the app picked by key (⌥1–⌥0, ⌥[ ]) or by click
    * takes the keyboard once it is the panel (its own typing, its own plain keys); its ⌥ keys (data-wz-key) the view
    * presses for it (App keys, at the key handler). */
@@ -557,7 +558,7 @@ export default function desktop(api) {
   let manual = api.storage.get('vtManual') === true;
   let vtDrawn = '';
   /* The open-apps column: its rows, moving them and dragging to rearrange; layouts/ai-apps/desktop-tabs.js. */
-  const { closeDesk, dropTo, oneApp, paintOneChats, paintTools, paintVt, bindLate: tabsLate } = tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText, behindThread, closeAll, closeMenu, desks, el, FEED, flip, focusLeave, goApp, goHome, host, icon, metaOf, one, oneBar, oneBack, oneSplit, openAppMenu, orbBox, paneFrame, panelWindow, pTools, retileSoon, railWide, root, setPins, shownDesks, top, vChats, vChatsN, vOne, vtList, vtTabs });
+  const { closeDesk, dropTo, oneApp, paintOneChats, paintTools, paintVt, bindLate: tabsLate } = tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText, behindThread, closeAll, closeMenu, desks, el, FEED, flip, focusLeave, goApp, goHome, host, icon, metaOf, one, oneBar, oneBack, oneSplit, openAppMenu, orbBox, paneFrame, panelWindow, pTools, retileSoon, railWide, root, setPins, shownDesks, top, vChats, vChatsN, vOne, vtAll, vtList, vtTabs });
   appmenuLate({ dropTo, paintVt });
   let winsDesk = null, winsN = 0;
   // An app showing its companion (Video Editor's video + Feedback) takes the full width, as if Wider were

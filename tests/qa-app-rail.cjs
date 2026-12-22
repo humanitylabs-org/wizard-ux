@@ -130,7 +130,7 @@ async function caseAad(page, r, skin) {
   assert.deepEqual(r.strip.icons, ['wizard', ...r.strip.pinned, 'notes'], 'the strip shows AI chats, the pinned apps and the other open app: ' + JSON.stringify(r.strip)); assert.ok(r.strip.pinned.length >= 3, 'favourites to show');
   assert.deepEqual(r.strip.words, [], 'no heading, names, Add an app\'s or the full Tidy\'s words while collapsed');
   assert.ok(r.strip.mini, 'the mini Tidy clock\'s short time shows: ' + JSON.stringify(r.strip));
-  assert.ok(r.strip.plus, 'the + (Add an app) shows at the foot: ' + JSON.stringify(r.strip));
+  assert.ok(r.strip.plus, 'the + (Add an app) shows on the strip: ' + JSON.stringify(r.strip));
   await shot(page, `aad-${skin}-1-on-collapsed`);
   const iconsStrip = {};
   for (const id of r.strip.pinned) { iconsStrip[id] = await page.screenshot({ clip: await tileBox(id) }); fs.writeFileSync(path.join(out, `aad-${skin}-icon-${id}-strip.png`), iconsStrip[id]); }
@@ -138,7 +138,7 @@ async function caseAad(page, r, skin) {
   await page.mouse.move(28, 400); await nap(700); const hov = await aadLook(page); r.hover = hov;
   assert.deepEqual(hov.vt, { ...on.vt, w: VT_W }, 'hover: the full column, its own width, on the left edge: ' + JSON.stringify(hov.vt));
   assert.deepEqual([hov.side, hov.app, hov.head], [on.side, on.app, on.head], 'hover: the main area (the app in front) keeps its place and size');
-  assert.deepEqual([hov.title, hov.rows], [on.title, on.rows], 'hover: the same heading, names and apps'); assert.ok(hov.foot.length >= 1, 'hover: the foot (Add an app, Tidy): ' + hov.foot);
+  assert.deepEqual([hov.title, hov.rows], [on.title, on.rows], 'hover: the same heading, names and apps'); assert.ok(hov.foot.length >= 1, 'hover: the foot (Settings, Tidy): ' + hov.foot);
   r.hoverOpaque = await page.evaluate(() => { const c = getComputedStyle(document.querySelector('.aad-vt')).backgroundColor, m = c.match(/[\d.]+/g) || []; return c === 'transparent' ? 0 : m.length > 3 ? Number(m[3]) : 1; });
   assert.equal(r.hoverOpaque, 1, 'hover: the slid-out column is opaque over the content');
   assert.equal((await vtTogLook(page))?.shown || false, false, 'hover: no fold / Expand button (wizard-ux issue 2293)');

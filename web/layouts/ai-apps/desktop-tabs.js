@@ -10,7 +10,7 @@ import { CHATS } from '../apps/chrome.js';
 import { relMoves, vtMove } from './parts.js';
 import { twoSides } from './desktop-panes.js';
 import { navMask, ownMessages } from './parts.js';
-export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText, behindThread, closeAll, closeMenu, desks, el, FEED, flip, focusLeave, goApp, goHome, host, icon, metaOf, one, oneBar = one, oneBack, oneSplit, openAppMenu, orbBox, paneFrame, panelWindow, pTools, retileSoon, railWide = () => !oneBar(), root, setPins, shownDesks, top, vChats, vChatsN, vOne, vtList, vtTabs }) {
+export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText, behindThread, closeAll, closeMenu, desks, el, FEED, flip, focusLeave, goApp, goHome, host, icon, metaOf, one, oneBar = one, oneBack, oneSplit, openAppMenu, orbBox, paneFrame, panelWindow, pTools, retileSoon, railWide = () => !oneBar(), root, setPins, shownDesks, top, vChats, vChatsN, vOne, vtAll, vtList, vtTabs }) {
   let closeChat, here, hidePanel, markMedia, paintPhoneBar, paintTop, setWide; // late-bound: desktop.js declares these after the call, see bindLate
   // the tab in front: the panel's desk (or the app desk in front before its panel is placed)
   const frontDesk = () => aadVars.pane ? Number(aadVars.pane.desk) : here().app ? api.route().desk : null;
@@ -209,7 +209,8 @@ export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText
       if (all % 2) out.push(el('i', 'aad-vtfill', { 'aria-hidden': 'true', 'data-half': 'r' }));
     }
     vtList.setAttribute('aria-orientation', bar ? 'horizontal' : 'vertical');
-    vtList.replaceChildren(...out, dropLine);
+    // + Add an app right under the last row (wizard-ux issue 3209; not an .aad-vtab: drag and ⌥1–9 never see it)
+    vtList.replaceChildren(...out, vtAll, dropLine);
     markMedia();
   }
   /* An app being installed (wizard-os#682): core/apps.js

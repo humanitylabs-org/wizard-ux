@@ -5,7 +5,7 @@
 //  1. collapsed (56 px): every app the open column shows (AI chats, pinned, then the other open apps) is
 //     drawn on the strip, fully opaque, on top, in the open column's order;
 //  2. the pinned and the other apps are split by a visible divider (an icon's width);
-//  3. + is at the foot, visible, and a click on it opens the same Add an app sheet as the open column's row;
+//  3. + sits right under the last app row (issue 3209), visible, and a click on it opens the same Add an app sheet as the open column's row;
 //  4. the mini clock shows Tidy's short time for each setting (Off, 12h, 24h, 1wk: the open column's `Tidy: …`), its
 //     click opens the same Tidy chooser (the column stays slid out while it is open); the time sits beside the clock,
 //     and under it when the strip is too narrow for both (a larger text size);
@@ -29,10 +29,11 @@ const look = page => page.evaluate(() => {
     return { cls: n.className.baseVal ?? n.className, app: n.dataset?.app || '', text: n.textContent.trim(), x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height),
       op: op(n), top: !!t && (n.contains(t) || t === n || (n.tagName === 'HR' && vt.contains(t))), shown: !!n.getClientRects().length && getComputedStyle(n).display !== 'none' };
   };
-  const sel = '.aad-vone > *, .aad-vtl > :is(.aad-vtab, .aad-vtsep), .aad-vtf > *, .aad-tidy > *, .aad-tidy-m > *, .aad-vtn, .aad-vth > *';
+  const sel = '.aad-vone > *, .aad-vtl > :is(.aad-vtab, .aad-vtsep, .aad-vall), .aad-vtf > *, .aad-tidy > *, .aad-tidy-m > *, .aad-vtn, .aad-vth > *';
   return { x: Math.round(vr.x), w: Math.round(vr.width), parts: [...vt.querySelectorAll(sel)].map(part) };
 });
 const rows = l => l.parts.filter(p => /aad-vtab|aad-vchats|aad-vtsep/.test(p.cls));
+const order = l => rows(l).map(p => p.app || 'divider');
 const shot = (page, name) => out && page.screenshot({ path: path.join(out, name + '.png'), clip: { x: 0, y: 0, width: 260, height: 900 } });
 const rest = async page => { await page.mouse.move(720, 450); await nap(700); };
 const hover = async page => { await page.mouse.move(28, 450); await nap(900); };
@@ -55,22 +56,21 @@ async function start(browser, width = 1440) {
       assert.equal(r.w, 56, 'still collapsed to the 56 px strip');
       // 1. every app of the open column, in its order, opaque and on top inside the strip
       await hover(page); const h = await look(page); await shot(page, 'hover'); report.hover = h;
-      const order = l => rows(l).map(p => p.app || 'divider');
       assert.deepEqual(order(r), order(h), 'the strip lists what the open column lists, in its order');
-      assert.deepEqual(order(r), ['wizard', 'divider', 'messenger', 'divider', 'notes'], 'AI chats, divider, pinned, divider, the other open app ' + JSON.stringify(order(r)));
+      assert.deepEqual(order(r), ['wizard', 'messenger', 'divider', 'notes'], 'AI chats, pinned (no line under AI chats since 9 Dec 2026), divider, the other open app ' + JSON.stringify(order(r)));
       const icons = rows(r).filter(p => p.app);
       for (const p of icons) assert.ok(p.op === 1 && p.top && p.x >= 0 && p.x + p.w <= 56, 'icon on the strip: ' + JSON.stringify(p));
       for (let i = 1; i < icons.length; i++) assert.ok(icons[i].y > icons[i - 1].y, 'top to bottom in order');
       // 2. the divider between pinned and recent: visible, an icon's width, inside the strip, between the two
       const seps = rows(r).filter(p => p.cls.includes('aad-vtsep'));
-      const mid = seps[1], msg = icons.find(p => p.app === 'messenger'), notes = icons.find(p => p.app === 'notes');
+      const mid = seps.at(-1), msg = icons.find(p => p.app === 'messenger'), notes = icons.find(p => p.app === 'notes');
       assert.ok(mid.op === 1 && mid.w >= 16 && mid.x >= 8 && mid.x + mid.w <= 48 && mid.y > msg.y + msg.h - 1 && mid.y < notes.y, 'divider between pinned and recent ' + JSON.stringify(mid));
       const sepColor = await page.evaluate(() => getComputedStyle(document.querySelector('.aad-vtl .aad-vtsep')).backgroundColor);
       assert.ok(!/rgba\(0, 0, 0, 0\)|transparent/.test(sepColor), 'divider has a colour ' + sepColor);
-      // 3. + at the foot, visible, opening the same sheet
+      // 3. + right under the last app row (wizard-ux issue 3209; it was at the foot), visible, opening the same sheet
       const plus = r.parts.find(p => p.cls === 'aad-vti' && r.parts.indexOf(p) > r.parts.findIndex(q => q.cls === 'aad-vall'));
       const all = r.parts.find(p => p.cls === 'aad-vall'), tidyR = r.parts.find(p => p.cls === 'aad-tidy');
-      assert.ok(all.op === 1 && all.y > notes.y + 200, '+ at the bottom ' + JSON.stringify(all));
+      assert.ok(all.op === 1 && all.y >= notes.y + notes.h && all.y <= notes.y + notes.h + 8 && all.y < tidyR.y, '+ right under the last row ' + JSON.stringify(all));
       const plusBox = await page.evaluate(() => { const b = document.querySelector('.aad-vall .aad-vti').getBoundingClientRect(); const t = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); return { x: b.x, w: b.width, y: b.y, h: b.height, top: !!t?.closest('.aad-vall') }; });
       assert.ok(plusBox.top && plusBox.x >= 0 && plusBox.x + plusBox.w <= 56, '+ icon on the strip ' + JSON.stringify(plusBox));
       const wordsOnStrip = r.parts.filter(p => p.cls.includes('aad-vtn') || p.cls === 'aad-tidy-w' || p.cls.includes('aad-tidy-i')).filter(p => p.op !== 0);
@@ -126,7 +126,10 @@ async function start(browser, width = 1440) {
     const bar = await start(browser, 900);
     try {
       await rest(bar.page); const b = await look(bar.page); await shot(bar.page, 'bar');
-      assert.deepEqual(order(b), ['wizard', 'divider', 'messenger', 'divider', 'notes'], 'narrow window: the app bar lists the same apps, in order ' + JSON.stringify(order(b)));
+      // (the phone's bar in its place, wizard-ux issue 2238: the column is hidden there)
+      const phoneBar = await bar.page.evaluate(() => document.documentElement.dataset.aadPhoneBar !== undefined);
+      if (phoneBar) assert.ok(rows(b).every(p => !p.shown), 'narrow window, phone bar: the column hidden');
+      else assert.deepEqual(order(b), ['wizard', 'messenger', 'divider', 'notes'], 'narrow window: the app bar lists the same apps, in order ' + JSON.stringify(order(b)));
     } finally { await bar.context.close(); }
 
     console.log('ok', JSON.stringify({ order: rows(report.rest).map(p => p.app || 'divider'), tidy: report.tidy.map(m => m.word), big: [report.big.icon, report.big.text] }));
