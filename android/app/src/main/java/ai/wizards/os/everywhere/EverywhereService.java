@@ -777,10 +777,18 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
         }
     }
 
+    /**
+     * The room the orb is placed in, in its window's coordinates. Issue 3199: a side navigation bar or camera cutout
+     * (landscape) is left out of the width, so an orb flush on that side sits beside it, not under it where it can't
+     * be seen or touched. The overlay is laid out beside those bars already, so x 0 is the room's left edge.
+     */
     private Point screen() {
         if (Build.VERSION.SDK_INT >= 30) {
-            android.graphics.Rect b = wm.getCurrentWindowMetrics().getBounds();
-            return new Point(b.width(), b.height());
+            android.view.WindowMetrics wmx = wm.getCurrentWindowMetrics();
+            android.graphics.Rect b = wmx.getBounds();
+            android.graphics.Insets side = wmx.getWindowInsets().getInsetsIgnoringVisibility(
+                    android.view.WindowInsets.Type.navigationBars() | android.view.WindowInsets.Type.displayCutout());
+            return new Point(b.width() - side.left - side.right, b.height());
         }
         android.util.DisplayMetrics m = getResources().getDisplayMetrics();
         return new Point(m.widthPixels, m.heightPixels);
@@ -1382,6 +1390,19 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
     View qaWindow() { return orbView; }
     /** Issue 3199: the orb window's spot {x, y}, the orb's size and margin, and the screen size the service places on. */
     int[] qaSpot() { Point sc = screen(); return new int[]{lp == null ? -1 : lp.x, lp == null ? -1 : lp.y, size, margin, sc.x, sc.y}; }
+    /** Issue 3199: the orb window's left and right edge on the real screen, and the side bars' widths (left, right). */
+    int[] qaOnScreen() {
+        int[] loc = new int[2];
+        orbView.getLocationOnScreen(loc);
+        int left = 0, right = 0, full = screen().x;
+        if (Build.VERSION.SDK_INT >= 30) {
+            android.view.WindowMetrics m = wm.getCurrentWindowMetrics();
+            android.graphics.Insets i = m.getWindowInsets().getInsetsIgnoringVisibility(
+                    android.view.WindowInsets.Type.navigationBars() | android.view.WindowInsets.Type.displayCutout());
+            left = i.left; right = i.right; full = m.getBounds().width();
+        }
+        return new int[]{loc[0], loc[0] + orbView.getWidth(), left, right, full, loc[1]};
+    }
     WebView qaPage() { return web; }
     boolean qaAttached() { return attached; }
     boolean qaPageReady() { return pageReady; }

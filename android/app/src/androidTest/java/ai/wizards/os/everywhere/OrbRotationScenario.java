@@ -55,6 +55,7 @@ public final class OrbRotationScenario {
             assertTrue("landscape: flush on the right edge, not the middle (x=" + l1[0] + " of " + l1[4] + ")",
                     l1[0] >= l1[4] - size - margin * 2);
             assertTrue("landscape: lower part of the screen (y=" + l1[1] + " of " + l1[5] + ")", l1[1] + size / 2 > l1[5] / 2);
+            clearOfSideBars(inst, s, "landscape, flush right");
 
             // 2. Back to portrait: exactly where it was.
             int[] p1 = rotateTo(inst, s, 0, false, "portrait again");
@@ -63,8 +64,8 @@ public final class OrbRotationScenario {
 
             // 3. Dragged to the left edge in landscape: the portrait spot stays, the landscape spot is kept.
             int[] l2 = rotateTo(inst, s, 1, true, "landscape for the drag");
-            int[] on = onMain(inst, () -> { int[] loc = new int[2]; s.qaWindow().getLocationOnScreen(loc); return loc; });
-            int fx = on[0] + size / 2, fy = on[1] + size / 2;
+            int[] on = onMain(inst, s::qaOnScreen);
+            int fx = on[0] + size / 2, fy = on[5] + size / 2;
             shell(inst, "input swipe " + fx + " " + fy + " " + (size) + " " + Math.max(size, fy - l2[5] / 3) + " 900");
             SystemClock.sleep(1500);
             int[] l3 = onMain(inst, s::qaSpot);
@@ -87,7 +88,9 @@ public final class OrbRotationScenario {
             inst.runOnMainSync(EverywhereService::qaOutsideTheApp);
             assertEquals("", EverywhereService.setEnabled(c, true));
             EverywhereService s2 = waitAttached(inst, "switched on with a left spot");
-            int[] l5 = rotateTo(inst, s2, 1, true, "landscape from the left edge");
+            // The other landscape (rotation 270): a side bar or cutout there is on the left.
+            int[] l5 = rotateTo(inst, s2, 3, true, "landscape from the left edge");
+            clearOfSideBars(inst, s2, "landscape, flush left");
             log("landscape from mid-left", l5);
             assertEquals("landscape: flush left", margin, l5[0]);
             assertTrue("landscape: about mid-height (centre " + (l5[1] + size / 2) + " of " + l5[5] + ")",
@@ -102,6 +105,14 @@ public final class OrbRotationScenario {
             shell(inst, "input keyevent KEYCODE_HOME");
             SystemClock.sleep(1000);
         }
+    }
+
+    /** The orb window on the real screen is beside the side navigation bar and cutout, never under them. */
+    private static void clearOfSideBars(Instrumentation inst, EverywhereService s, String what) {
+        int[] o = onMain(inst, s::qaOnScreen);
+        Log.i(TAG, what + ": window on screen " + o[0] + ".." + o[1] + " of " + o[4] + ", side bars " + o[2] + " / " + o[3]);
+        assertTrue(what + ": not under a left bar (" + o[0] + " < " + o[2] + ")", o[0] >= o[2]);
+        assertTrue(what + ": not under a right bar (" + o[1] + " > " + (o[4] - o[3]) + ")", o[1] <= o[4] - o[3]);
     }
 
     private static void rotate(Instrumentation inst, int r) {
