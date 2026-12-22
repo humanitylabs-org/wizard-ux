@@ -4,7 +4,11 @@
 // only (the same fake Agent Service as tests/qa-chat-folders.cjs, plus a chat that is still running). Phone 412x915 and
 // desktop 1440x960 (QA_SHELLS; 900x800 with QA_NARROW=1; QA_DESKVIEW=ai-apps for the AI apps view). QA_SWITCH=on (default) or off. As a person does it:
 //   1. the Chats menu names the folders' heading Projects (off: Folders), and General reads Other (off: General);
-//   2. a project's page is its overview: its chats under Needs you, Running and Done with counts (off: one plain list);
+//   2. opening a project lands in its coordinator chat, made on the first open (an empty chat, filed in the project,
+//      claimed with PATCH claimCoordinator); Back is the project's page: the Coordinator row, Instructions & memory,
+//      then its chats under Needs you, Running and Done with counts (off: one plain list, no coordinator, no writes);
+//      the note sheet saves with one PATCH {id, note} and the row shows it; opening the project again lands in the
+//      same coordinator with no second chat made;
 //   3. Other lists the chats in no folder; a chat's hold menu says Move to project… (off: Move to folder…);
 //   4. no browser errors and no unexpected writes.
 // Shots and report.json go to QA_OUT.
@@ -43,7 +47,7 @@ const WORDS = () => {
   return out;
 };
 const TAGWORD = /\btag(s|ged)?\b/i;
-const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NARROW === '1';
+const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NARROW === '1', AIAPPS = process.env.QA_DESKVIEW === 'ai-apps';
 
 (async () => {
   const browser = await chromium.launch();
@@ -51,7 +55,7 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
     for (const shell of SHELLS) {
       const phone = shell === 'phone', stem = `${shell}${NARROW && !phone ? '-narrow' : ''}-projects-${ON ? 'on' : 'off'}`;
       const entry = { stem, errors: [], refused: [], writes: [], steps: {}, tagWords: [] }; report.cases.push(entry);
-      const threads = fresh();
+      const threads = fresh(), CH = Object.fromEntries(CHANNELS.map(c => [c.id, structuredClone(c)]));
       const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : NARROW ? { width: 900, height: 800 } : { width: 1440, height: 960 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block',
         ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
       try {
@@ -77,6 +81,14 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
               s.tags = b.channelId ? [b.channelId] : [];
               return r.fulfill({ json: { sessionId: b.sessionId, agent: 'hermes', channel: b.channelId || null } });
             }
+            // Projects: a new (empty) chat, and a channel's note / coordinator claim (the store keeps the first claim).
+            if (method === 'POST' && p === '/wizard/hermes/api/sessions') { threads[b.id] = { title: '', at: Date.now(), tags: [], msgs: [] }; return r.fulfill({ json: { session: { id: b.id } } }); }
+            if (method === 'PATCH' && p === '/wizard/v1/channels') {
+              const c = CH[b.id]; if (!c) return r.fulfill({ status: 404, json: { error: 'channel_not_found' } });
+              if (typeof b.note === 'string') { if (b.note.trim()) c.note = b.note.trim(); else delete c.note; }
+              if (typeof b.claimCoordinator === 'string' && !c.coordinator) c.coordinator = b.claimCoordinator;
+              return r.fulfill({ json: c });
+            }
             if (method === 'POST' && p === '/wizard/v1/channel-emoji') return r.fulfill({ status: 503, json: { error: 'channel_emoji_unavailable' } });
             entry.refused.push({ method, path: p, reason: 'unexpected-write' }); return r.fulfill({ status: 405, json: { error: 'Synthetic fixture refuses this write' } });
           }
@@ -94,21 +106,21 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
           if (p === '/wizard/v1/pages/wizard-look/look.json') return r.fulfill({ status: 404, json: { error: 'not_here' } });
           if (p === '/wizard/v1/ui-preferences') return r.fulfill({ json: { migrations: { 'launcher-seed-v1': true, 'launcher.v1': true }, spaces: [], pinnedChats: [] } });
           if (p === '/wizard/v1/setup') return r.fulfill({ json: { first_run: false, seen: true } });
-          if (p === '/wizard/v1/channels') return r.fulfill({ json: { schema: 'wizard.channels/1', sort: 'az', migratedAt: iso(now - D), channels: CHANNELS.map(c => ({ ...c, count: Object.values(threads).filter(t => t.tags.includes(c.id)).length })), tags: true } });
+          if (p === '/wizard/v1/channels') return r.fulfill({ json: { schema: 'wizard.channels/1', sort: 'az', migratedAt: iso(now - D), channels: Object.values(CH).map(c => ({ ...c, count: Object.values(threads).filter(t => t.tags.includes(c.id)).length })), tags: true } });
           if (p === '/wizard/v1/channels/read') return r.fulfill({ json: { schema: 'wizard.channel-reads/1', at: {} } });
           if (p === '/wizard/v1/channels/tags') { const t = threads[u.searchParams.get('sessionId')]; return r.fulfill({ json: { sessionId: u.searchParams.get('sessionId'), tags: t ? t.tags : [] } }); }
           if (p === '/wizard/v1/boomerangs') return r.fulfill({ json: { reminders: [] } });
           if (p === '/wizard/hermes/api/sessions' && u.searchParams.has('channel')) {
             // The store's channel list: every chat carrying that tag, also as its second one.
-            const id = u.searchParams.get('channel'), data = Object.entries(threads).filter(([, s]) => s.tags.includes(id)).map(([k, s]) => ({ ...raw(k, s), listVersion: 1, agent: '', createdAt: iso(s.at) }));
+            const id = u.searchParams.get('channel'), data = Object.entries(threads).filter(([, s]) => s.tags.includes(id) && s.msgs.length).map(([k, s]) => ({ ...raw(k, s), listVersion: 1, agent: '', createdAt: iso(s.at) }));
             return r.fulfill({ json: { object: 'list', data, offset: 0, limit: 100, has_more: false, snapshot: 'snap', window: 'channel', channel: id, order: 'oldest', channel_total: data.length, view: 'list', list_version: 1 } });
           }
-          if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: Object.entries(threads).map(([k, s]) => raw(k, s)), has_more: false } });
+          if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: Object.entries(threads).filter(([, s]) => s.msgs.length).map(([k, s]) => raw(k, s)), has_more: false } });
           const m = /^\/wizard\/hermes\/api\/sessions\/([^/]+)(\/messages)?$/.exec(p);
           if (m) {
             const sid = decodeURIComponent(m[1]), s = threads[sid]; if (!s) return r.fulfill({ status: 404, json: { error: 'missing' } });
             const t0 = s.at / 1000 - 600;
-            return r.fulfill({ json: m[2] ? { messages: s.msgs.map(([role, content, dt]) => ({ role, content, timestamp: t0 + dt })) } : { session: raw(sid, s) } });
+            return r.fulfill({ json: m[2] ? { messages: s.msgs.map(([role, content, dt]) => ({ role, content, timestamp: t0 + dt })) } : { session: s.msgs.length ? raw(sid, s) : { id: sid, title: '', message_count: 0, messageCount: 0 } } });
           }
           return r.fulfill({ json: ownerRead(p) });
         });
@@ -156,12 +168,36 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
         const gen = S.menu.views.find(v => v.key === '#__general__' || /^(Other|General)$/.test(v.name));
         assert.equal(gen?.name, ON ? 'Other' : 'General', 'the no-folder row ' + JSON.stringify(S.menu.views));
         await page.evaluate(() => window.WizCore.chatsSwitcher.close()); await nap(400);
-        // 2. A project's page: Needs you / Running / Done.
-        await view('#trip'); await nap(600);
-        S.trip = await page.evaluate(() => { const L = [...document.querySelectorAll('.ch-list')].find(n => n.getClientRects().length); return { secs: [...(L?.querySelectorAll('[data-pjstate]') || [])].map(n => ({ state: n.dataset.pjstate, head: n.querySelector('.ch-sec-h span')?.textContent.trim(), n: n.querySelector('.ch-sec-h small')?.textContent.trim(), rows: [...n.querySelectorAll('.ch-row[data-chopen]')].map(r => r.dataset.chopen) })), rows: [...(L?.querySelectorAll('.ch-row[data-chopen]') || [])].filter(n => n.getClientRects().length).map(n => n.dataset.chopen), title: L?.querySelector('.ch-tbar-t')?.textContent.trim() || '' }; });
-        await shot('2-project');
+        // 2. Opening a project: its coordinator chat (made now), then Back to its page.
+        const made = () => entry.writes.filter(x => x.method === 'POST' && x.path === '/wizard/hermes/api/sessions');
+        // (the phone shows the chat itself, with its Back; the desktop opens it beside the list)
+        const landed = () => page.evaluate(() => [...document.querySelectorAll('[data-part="thread"]')].some(n => n.getClientRects().length));
+        const pageOf = () => page.evaluate(() => { const L = [...document.querySelectorAll('.ch-list')].find(n => n.getClientRects().length); return { secs: [...(L?.querySelectorAll('[data-pjstate]') || [])].map(n => ({ state: n.dataset.pjstate, head: n.querySelector('.ch-sec-h span')?.textContent.trim(), n: n.querySelector('.ch-sec-h small')?.textContent.trim(), rows: [...n.querySelectorAll('.ch-row[data-chopen]')].map(r => r.dataset.chopen) })), rows: [...(L?.querySelectorAll('.ch-row[data-chopen]') || [])].filter(n => n.getClientRects().length).map(n => n.dataset.chopen), talk: L?.querySelector('.ch-pj-talk')?.dataset.chopen || '', note: L?.querySelector('.ch-pj-note')?.innerText.replace(/\s+/g, ' ').trim() || '' }; });
+        const back = async () => { if (phone && await page.evaluate(() => [...document.querySelectorAll('[data-chback]')].some(n => n.getClientRects().length))) { await tapAt('[data-chback]'); await nap(900); } };
+        await openMenu(); await tapAt('#chatsSwitch [data-csview="#trip"]'); await nap(2500);
+        // (the AI apps view draws the project's page in its main column: the page stays, its Coordinator row first, and
+        // a tap on it makes and opens the coordinator)
+        if (ON && AIAPPS && !phone) {
+          assert.equal(made().length, 0, 'AI apps: the page opens, nothing made yet');
+          assert.equal(await page.locator('.ch-pj-talk[data-pjcoord="trip"]').filter({ visible: true }).count(), 1, 'AI apps: the Coordinator row is first');
+          await shot('2a-page-first'); await tapAt('.ch-pj-talk[data-pjcoord="trip"]'); await nap(2000);
+          await openMenu(); await tapAt('#chatsSwitch [data-csview="#trip"]'); await nap(1500);
+        }
+        if (ON) {
+          S.made = made().map(x => x.body?.id);
+          assert.equal(S.made.length, 1, 'one coordinator chat made ' + JSON.stringify(entry.writes));
+          const sid = S.made[0];
+          assert.deepEqual(entry.writes.filter(x => x.path === '/wizard/v1/channels/membership').map(x => x.body), [{ sessionId: sid, channelId: 'trip', agent: 'hermes' }], 'filed in the project');
+          assert.deepEqual(entry.writes.filter(x => x.method === 'PATCH' && x.path === '/wizard/v1/channels').map(x => x.body), [{ id: 'trip', claimCoordinator: sid }], 'claimed as its coordinator');
+          if (!AIAPPS || phone) assert.ok(await landed(), 'the project opens in its coordinator chat'); await shot('2-coordinator');
+          await back();
+        }
+        S.trip = await pageOf();
+        await shot('3-project');
         assert.ok(['qa-both', 'qa-trip', 'qa-run'].every(id => S.trip.rows.includes(id)), 'Trip lists its chats ' + JSON.stringify(S.trip));
         if (ON) {
+          assert.equal(S.trip.talk, S.made[0], 'the page starts with its coordinator ' + JSON.stringify(S.trip));
+          assert.match(S.trip.note, /Instructions & memory/);
           const run = S.trip.secs.find(x => x.state === 'running');
           assert.deepEqual(run?.rows, ['qa-run'], 'the running chat is under Running ' + JSON.stringify(S.trip.secs));
           assert.equal(run.head, 'Running'); assert.equal(run.n, '1');
@@ -172,12 +208,31 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
           S.folded = await page.evaluate(() => [...document.querySelectorAll('[data-pjstate="running"] .ch-row')].filter(n => n.getClientRects().length).length);
           assert.equal(S.folded, 0, 'Running folds');
           await tapAt('.ch-list [data-sectoggle="projRunningShut"]'); await nap(400);
-        } else assert.deepEqual(S.trip.secs, [], 'off: one plain list');
+          // The note: the sheet, one PATCH, the row shows it.
+          await tapAt('.ch-list [data-pjnote]'); await page.locator('.ch-pj-sheet textarea').waitFor();
+          await page.locator('.ch-pj-sheet textarea').fill('Budget is 2000 EUR. Prefer trains.'); await shot('4-note');
+          await tapAt('.ch-pj-sheet [data-pjnotesave]'); await nap(1200);
+          assert.deepEqual(entry.writes.filter(x => x.method === 'PATCH' && x.path === '/wizard/v1/channels').map(x => x.body).at(-1), { id: 'trip', note: 'Budget is 2000 EUR. Prefer trains.' });
+          S.noteRow = (await pageOf()).note; await shot('5-noted');
+          assert.match(S.noteRow, /Budget is 2000 EUR/, 'the row shows the note ' + S.noteRow);
+          // Again: the same coordinator, nothing new made.
+          await openMenu(); await tapAt('#chatsSwitch [data-csview="#research"]'); await nap(2000); await back();
+          await openMenu(); await tapAt('#chatsSwitch [data-csview="#trip"]'); await nap(2000);
+          if (!AIAPPS || phone) assert.ok(await landed(), 'opening Trip again lands in its coordinator');
+          assert.equal(made().length, AIAPPS && !phone ? 1 : 2, 'only Research made one, Trip kept its own ' + JSON.stringify(made().map(x => x.body?.id)));
+          await back();
+        } else {
+          assert.deepEqual(S.trip.secs, [], 'off: one plain list');
+          assert.equal(S.trip.talk + S.trip.note, '', 'off: no coordinator or note rows');
+          assert.equal(made().length, 0, 'off: nothing made');
+        }
         // 3. Other: the chat in no folder; the hold menu's words.
-        await view('#__general__').catch(async () => { const k = S.menu.views.find(v => /^(Other|General)$/.test(v.name))?.key; await view(k); });
+        await openMenu(); await tapAt('#chatsSwitch [data-csview="#__general__"]'); await nap(1500);
+        assert.equal(entry.writes.filter(x => x.method === 'PATCH' && x.body?.claimCoordinator && x.body.id === '__general__').length, 0, 'Other has no coordinator');
         S.other = await ids(); await shot('3-other');
         assert.ok(S.other.includes('qa-none'), 'Other lists the chat in no folder ' + JSON.stringify(S.other));
-        await view('#trip');
+        await openMenu(); await tapAt('#chatsSwitch [data-csview="#trip"]'); await nap(1800);
+        await back();
         await hold('.ch-list .ch-row[data-chopen="qa-trip"]');
         S.sheet = await page.evaluate(() => [...document.querySelectorAll('.ch-sheet button')].filter(n => n.getClientRects().length).map(n => n.innerText.trim()).filter(Boolean));
         await shot('4-chat-menu');

@@ -22,12 +22,14 @@ window.WizCore.liveParts.channels = function () {
   const CHANNEL_COVERS_URL = '/wizard/v1/channels/covers';
   function channelStore({ req, emit, normalize = r => r, onRow = r => r, onError = () => {}, now = () => Date.now(), storage = null, every = 30e3, offEvery = 5 * 60e3, feedMax = 200, moveKeep = 120e3 } = {}) {
     const span = ms => (globalThis.WosPoll?.changes?.live?.() ? Math.max(ms, 300e3) : ms); // wizard-ux issue 2332
-    const ID = /^[a-z0-9-]{1,48}$/, AGENT = /^[a-z0-9][a-z0-9-]{0,47}$/;
+    const ID = /^[a-z0-9-]{1,48}$/, AGENT = /^[a-z0-9][a-z0-9-]{0,47}$/, SID = /^[A-Za-z0-9._:-]{1,180}$/;
     const agentKey = a => a && AGENT.test(a) ? a : 'hermes';
     const valid = c => !!c && typeof c.id === 'string' && ID.test(c.id) && typeof c.name === 'string' && typeof c.agent === 'string' && AGENT.test(c.agent);
     const one = c => ({ id: c.id, agent: c.agent, name: c.name.slice(0, 60), order: Number(c.order) || 0, createdAt: typeof c.createdAt === 'string' ? c.createdAt : '', archived: !!c.archived,
       ...(c.archived ? { archivedAt: typeof c.archivedAt === 'string' ? c.archivedAt : '' } : {}), pinned: !!c.pinned, ...(c.pinned ? { pinOrder: Number.isFinite(c.pinOrder) ? c.pinOrder : 0 } : {}),
-      ...(c.kind === 'alerts' ? { kind: 'alerts' } : c.kind === 'daily' ? { kind: 'daily', dayStartsAt: typeof c.dayStartsAt === 'string' ? c.dayStartsAt.slice(0, 5) : '05:00' } : {}), count: Number(c.count) || 0 });
+      ...(c.kind === 'alerts' ? { kind: 'alerts' } : c.kind === 'daily' ? { kind: 'daily', dayStartsAt: typeof c.dayStartsAt === 'string' ? c.dayStartsAt.slice(0, 5) : '05:00' } : {}), count: Number(c.count) || 0,
+      // Projects (wizard-ux issue 3201): the project's note and its coordinator chat, when the box has them.
+      ...(typeof c.note === 'string' && c.note ? { note: c.note.slice(0, 4000) } : {}), ...(typeof c.coordinator === 'string' && SID.test(c.coordinator) ? { coordinator: c.coordinator } : {}) });
     const clean = d => d && typeof d === 'object' && Array.isArray(d.channels) ? { sort: d.sort === 'za' ? 'za' : 'az', channels: d.channels.filter(valid).map(one), ...(d.tags === true ? { tags: true } : {}), ...(d.autoTags === true ? { autoTags: true } : {}) } : null;
     const store = storage || (() => { try { return globalThis.localStorage || null; } catch (_) { return null; } })();
     let doc = null; try { doc = clean(JSON.parse(store?.getItem(CHANNELS_CACHE) || 'null')); } catch (_) {}
@@ -69,7 +71,8 @@ window.WizCore.liveParts.channels = function () {
       p.then(r => { if (!r.ok) onError(r); if (pending) return; const again = () => { readAt = 0; pull(); }; if (reading) reading.then(again); else again(); });
       return p;
     }
-    function edit(fn) { if (!doc) return false; const d = { sort: doc.sort, channels: doc.channels.map(c => ({ ...c })) }; fn(d); doc = d; edits++; bump(); return true; }
+    // (the list's own flags, tags and autoTags, stay: an edit dropped them until the next read, issue 3201)
+    function edit(fn) { if (!doc) return false; const d = { ...doc, channels: doc.channels.map(c => ({ ...c })) }; fn(d); doc = d; edits++; bump(); return true; }
     const nowIso = () => new Date(now()).toISOString();
     // Same rules as the store (channel-store.mjs update/reorder/setSort): one of {sort} | {id, name?, archived?, pinned?}
     // | {order:[ids]} | {pinOrder:[ids]}. Pinning appends to that agent's pin order.
@@ -89,8 +92,24 @@ window.WizCore.liveParts.channels = function () {
         if (typeof body.archived === 'boolean' && body.archived !== c.archived) { c.archived = body.archived; if (body.archived) c.archivedAt = nowIso(); else delete c.archivedAt; }
         if (body.pinned === true && !c.pinned) { c.pinned = true; c.pinOrder = d.channels.filter(x => x.agent === c.agent && x.pinned && x !== c).reduce((m, x) => Math.max(m, x.pinOrder), -1) + 1; }
         if (body.pinned === false && c.pinned) { c.pinned = false; delete c.pinOrder; }
+        if (typeof body.note === 'string') { if (body.note.trim()) c.note = body.note.trim(); else delete c.note; }
       });
       return send(CHANNELS_URL, 'PATCH', body);
+    }
+    /* Projects (wizard-ux issue 3201, switch wizard/projects): the project's coordinator chat. The first open makes one,
+     * an empty chat of the project's agent filed in it, and claims it on the box, which keeps the first claim when two
+     * devices open the project at once (both then open the same chat). '' when it can't be made (offline, older box). */
+    async function coordinator(id) {
+      const c = doc?.channels.find(x => x.id === id); if (!c || c.kind) return '';
+      if (c.coordinator) return c.coordinator;
+      const ag = agentKey(c.agent), q = ag !== 'hermes' ? `?agent=${encodeURIComponent(ag)}` : '';
+      const sid = `wizard_${now()}_${(globalThis.crypto?.randomUUID?.() || Math.random().toString(16).slice(2) + '000000000000').replaceAll('-', '').slice(0, 12)}`;
+      try { await req('/wizard/hermes/api/sessions' + q, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source: 'wizard-mobile', id: sid, ...(q ? { agent: ag } : {}) }) }); } catch (_) { return ''; }
+      if (!(await move(sid, id, ag)).ok) return '';
+      const r = await send(CHANNELS_URL, 'PATCH', { id, claimCoordinator: sid });
+      const got = r.ok && typeof r.body?.coordinator === 'string' && SID.test(r.body.coordinator) ? r.body.coordinator : '';
+      if (got) edit(d => { const x = d.channels.find(y => y.id === id); if (x) x.coordinator = got; });
+      return got;
     }
     // A new channel needs the box's id: it shows once the box answers (null = not made).
     async function create(name, agent = '') {
@@ -170,7 +189,7 @@ window.WizCore.liveParts.channels = function () {
     }
     // A window coming back to the front reads again at once (another device may have pinned or sorted meanwhile).
     const fresh = () => { readAt = 0; for (const f of FEEDS.values()) f.at = 0; };
-    return { state, pull, patch, create, move, moves, covers, editCovers, feed, rows, find, fresh, get off() { return off; } };
+    return { state, pull, patch, create, move, moves, covers, editCovers, coordinator, feed, rows, find, fresh, get off() { return off; } };
   }
   /* ---- end channel store ---- */
   /* ---- channel reads (wizard-agent-service issue 471) ----

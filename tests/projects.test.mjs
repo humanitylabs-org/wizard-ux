@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { modelContext } from './fixtures/chats-list-model.mjs';
+import { channelBox, channelDevice, tick } from './two-devices.mjs';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const ID = 'wizard/projects', H = 3600e3, NOW = Date.now();
@@ -21,7 +22,7 @@ const MEMBERS = { run: ['trip'], hostRun: ['ops'], hostAsk: ['ops'], inb: ['trip
 const ROWS = () => [row('run', 0.3, { status: 'running' }), row('inb', 1), row('sent', 2), row('arch', 9, { archived: true }), row('snz', 3, { deferred: true, deferredAt: iso(NOW) }), row('other', 0.5),
   row('host1', 4, { agent: 'host-ops' }), row('box1', 5, { agent: 'box' }), row('lock1', 6, { agent: 'locked' }), row('hostTrip', 0.2, { agent: 'host-ops' }), row('hid', 0.1, { hidden: true }), row('hostRun', 0.4, { agent: 'host-ops', status: 'running' }), row('hostAsk', 0.6, { agent: 'host-ops', needs: true })];
 
-function part({ tweaks = '', inbox = ['inb'], isNew = () => false } = {}) {
+function part({ tweaks = '', inbox = ['inb'], isNew = () => false, chans = [] } = {}) {
   const ctx = vm.createContext({ console, Date, Promise, String, Number, Set, Map, Array, Object, JSON, setTimeout });
   ctx.window = ctx; ctx.globalThis = ctx;
   ctx.document = { documentElement: { dataset: { tweaks } } };
@@ -38,7 +39,7 @@ function part({ tweaks = '', inbox = ['inb'], isNew = () => false } = {}) {
     actMark: () => '', actNeeds: s => !!s.needs, actUnread: () => false,
     AGS: () => AG, agentName: () => 'Oscar', agentRec: id => ({ id }),
     ago: t => t ? '9:41' : '', attOf: () => null, chanAt: s => s.at, chanFace: n => { const m = /^(\p{Extended_Pictographic}\uFE0F?)\s*(.*)$/u.exec(n); return m ? { emoji: m[1], label: m[2], own: true } : { emoji: '💬', label: n, own: false }; },
-    chanStore: () => ({ channels: [] }), chatVars: { readyOrder: 'newest', secOpen: {} }, ch: () => ({}), clip: (s, n) => String(s).slice(0, n), closeRowSheet: () => {}, elOf: () => null, esc, inChannel,
+    chanStore: () => ({ channels: chans }), chatVars: { readyOrder: 'newest', secOpen: {} }, ch: () => ({}), clip: (s, n) => String(s).slice(0, n), closeRowSheet: () => {}, elOf: () => null, esc, inChannel,
     isWorking: s => !s.archived && s.status === 'running', LIVE: { cardAt: s => iso(s.at), isNew, workGroups: () => ({}), agentInbox: { needs: () => [] } }, noteAt: n => n.at, renderChatList: () => {}, rowAgent,
     spacesOf, threadAct: () => {}, toast: () => {}, W: {}, winAgent: () => '',
   });
@@ -75,6 +76,21 @@ test('on: a routed agent\'s project (host-profile, container, restricted) sorts 
   assert.ok(!trip.includes('hostTrip') && !trip.includes('hostRun'), 'a routed agent\'s chat never joins the main project');
 });
 
+test('on: a project page starts with its coordinator and its note; the coordinator is in no group', () => {
+  const chans = [{ id: 'trip', agent: 'hermes', name: '✈️ Trip', coordinator: 'run', note: 'Budget is 2000 EUR.\nPrefer trains.' }];
+  const api = part({ tweaks: ID, chans });
+  const html = api.tagRowsBody({ id: 'w' }, { id: 'trip', name: '✈️ Trip', agent: 'hermes' }, ROWS());
+  assert.match(html, /<button type="button" class="ch-pj-talk" data-chopen="run"><b>Coordinator<\/b>/);
+  assert.match(html, /data-pjnote="trip"><b>Instructions &amp; memory<\/b><span>Budget is 2000 EUR. Prefer trains.<\/span>/);
+  assert.ok(html.indexOf('ch-pj-talk') < html.indexOf('data-pjstate'), 'the coordinator comes first');
+  assert.ok(!secs(html).some(x => x.ids.includes('run')), 'the coordinator is not one of its threads');
+  // None yet: the row makes it (data-pjcoord); an empty project still shows the row; Other has none.
+  const none = part({ tweaks: ID, chans: [{ id: 'trip', agent: 'hermes', name: '✈️ Trip' }] });
+  assert.match(none.tagRowsBody({ id: 'w' }, { id: 'trip', name: '✈️ Trip', agent: 'hermes' }, []), /data-pjcoord="trip"[\s\S]*Add what this project/);
+  assert.doesNotMatch(part({ tweaks: ID, chans }).tagRowsBody({ id: 'w' }, { id: '__general__', name: 'General', general: true }, ROWS()), /ch-pj-talk|data-pjnote/);
+  assert.doesNotMatch(part({ chans }).tagRowsBody({ id: 'w' }, { id: 'trip', name: '✈️ Trip', agent: 'hermes' }, ROWS()), /ch-pj-talk|data-pjnote/, 'off: no rows');
+});
+
 test('on: Other is the chats in no folder; a folded heading hides its chats', () => {
   const api = part({ tweaks: ID });
   const html = api.tagRowsBody({ id: 'w' }, { id: '__general__', name: 'General', general: true }, ROWS().filter(s => !s.agent));
@@ -100,4 +116,49 @@ test('channelFace: General reads Other only with the switch on', () => {
     assert.equal(ctx.WizCore.channelFace('✈️ Trip').label, 'Trip', 'a real folder keeps its name');
     assert.equal(ctx.WizCore.projectsOn(), !!tweaks.includes(ID));
   }
+});
+
+// The real live.js channel store (tests/two-devices.mjs): the coordinator made on a project's first open, shared by two
+// devices that open it at once; the note shown at once and on the other device; a routed agent's project makes its
+// coordinator for that agent.
+const settle = async () => { for (let i = 0; i < 6; i++) await tick(); };
+const CHS = () => [{ id: 'trip', agent: 'hermes', name: '✈️ Trip', order: 0, createdAt: '2026-11-01T00:00:00.000Z', archived: false, pinned: false },
+  { id: 'ops', agent: 'host-ops', name: '🛠️ Ops', order: 1, createdAt: '2026-11-01T00:00:00.000Z', archived: false, pinned: false },
+  { id: 'alerts', agent: 'hermes', name: 'Alerts', order: -1, kind: 'alerts', createdAt: '2026-11-01T00:00:00.000Z', archived: false, pinned: true, pinOrder: 0 }];
+
+test('two devices opening a project at once end up in the same coordinator; it is filed in the project', async () => {
+  const box = channelBox({ channels: CHS(), tags: true }), a = channelDevice(box), b = channelDevice(box);
+  await a.pull(); await b.pull();
+  const [x, y] = await Promise.all([a.coordinator('trip'), b.coordinator('trip')]);
+  await settle(); await a.pull(); await b.pull();
+  assert.ok(x && x === y, `one coordinator: ${x} / ${y}`);
+  assert.equal(box.channels.find(c => c.id === 'trip').coordinator, x);
+  assert.equal(box.members['hermes|' + x], 'trip', 'filed in the project');
+  assert.equal(await a.coordinator('trip'), x, 'opening again makes nothing new');
+  assert.equal(box.made.length, 2, 'each device made at most one chat');
+  assert.equal(a.state().tags, true, 'the list keeps its Tags flag through the edit');
+  assert.equal(await a.coordinator('alerts'), '', 'Alerts is no project');
+});
+
+test('a routed agent\'s project (host-profile) makes its coordinator for that agent', async () => {
+  const box = channelBox({ channels: CHS() }), a = channelDevice(box);
+  await a.pull();
+  const sid = await a.coordinator('ops');
+  assert.ok(sid);
+  assert.deepEqual(box.made.map(m => m.agent), ['host-ops']);
+  assert.equal(box.members['host-ops|' + sid], 'ops');
+});
+
+test('the note: shown at once, saved on the box, read by the other device; offline makes no coordinator', async () => {
+  const box = channelBox({ channels: CHS() }), a = channelDevice(box), b = channelDevice(box);
+  await a.pull(); await b.pull();
+  a.patch({ id: 'trip', note: '  Prefer trains.  ' });
+  assert.equal(a.state().channels.find(c => c.id === 'trip').note, 'Prefer trains.', 'shown at once');
+  await settle(); await b.pull();
+  assert.equal(b.state().channels.find(c => c.id === 'trip').note, 'Prefer trains.');
+  a.patch({ id: 'trip', note: '' }); await settle(); await b.pull();
+  assert.equal(b.state().channels.find(c => c.id === 'trip').note, undefined, 'cleared');
+  b.offline = true;
+  assert.equal(await b.coordinator('trip'), '', 'offline: no coordinator, nothing claimed');
+  assert.equal(box.channels.find(c => c.id === 'trip').coordinator, undefined);
 });

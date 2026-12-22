@@ -552,6 +552,10 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   // The Sent taps; false = not a Sent control.
   function sentClick(e, id, w) {
     if (!w || w.thread) return false;
+    // Projects (wizard-ux issue 3201): the page's coordinator row (none yet: make it) and its note.
+    const pjc = e.target.closest('[data-pjcoord]'); if (pjc) { projectLand(w, pjc.dataset.pjcoord); return true; }
+    const pjn = e.target.closest('[data-pjnote]'); if (pjn) { openProjectNote(w, pjn.dataset.pjnote); return true; }
+    const pjs = e.target.closest('[data-pjnotesave]'); if (pjs) { saveProjectNote(w, pjs.dataset.pjnotesave, pjs.closest('.ch-pj-sheet')); return true; }
     // The AI chats pill bar (wizard-ux issue 2235): Inbox, Sent or Archived, the switcher's own step (a tag or Archived
     // left open closes first).
     // (an agent's list, humanitylabs-org/wizard-ux#2786: its Inbox and Sent pills switch inside that agent)
@@ -704,7 +708,47 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     if (key === 'archived') { const c = ch(w.id); c.q = ''; c.filter = ''; c.tsearch = false; c.sheet = false; window.WizCore?.chatSearch?.cancel?.(w.id); }
     ch(w.id).sent = false; chatVars.chanView = 'activity'; // Back from it goes to Inbox
     try { localStorage.setItem(CHAN_VIEW_KEY, chatVars.chanView); } catch (_) {}
-    return !!openChannel(w, id);
+    const ok = !!openChannel(w, id);
+    // (Projects, issue 3201: the project opens in its coordinator chat, where Back is the project's page: the phone and
+    // the Classic desktop. The AI apps view draws the page in its main column, which a chat would replace with no way
+    // back, so there the page stays, its Coordinator row first.)
+    if (ok && projChan(id) && !(typeof chanElsewhere === 'function' && chanElsewhere(w))) projectLand(w, id);
+    return ok;
+  }
+  /* Projects (wizard-ux issue 3201, switch wizard/projects, off by default): opening a project lands in its coordinator
+   * chat, made on the first open (LIVE.chanStore.coordinator: an empty chat filed in the project, claimed on the box);
+   * Back from it is the project's page (its overview). The page's Instructions & memory row opens the note sheet: the
+   * owner's instructions and memory for the project, saved on the box, which adds them to that project's chats. */
+  const projOn = () => { try { return !!window.WizCore?.projectsOn?.(); } catch (_) { return false; } };
+  const projChan = id => { if (!projOn()) return null; try { return LIVE.chanStore?.state?.()?.channels?.find?.(c => c.id === id && !c.kind && !c.archived) || null; } catch (_) { return null; } };
+  async function projectLand(w, id) {
+    if (typeof LIVE.chanStore?.coordinator !== 'function') return false;
+    const t = w, sid = await LIVE.chanStore.coordinator(id).catch(() => '');
+    if (!sid) { toast('!', 'Couldn’t open the coordinator · try again', 2400); return false; }
+    // Still on that project's page (a tap elsewhere meanwhile wins).
+    if (!W[t.id] || W[t.id].thread || csView(W[t.id]) !== '#' + id) return false;
+    openChat(t.id, sid); return true;
+  }
+  function openProjectNote(w, id) {
+    const c = projChan(id), el = elOf(w.id); if (!c || !el) return false;
+    closeRowSheet();
+    const name = chanFace(c).label || c.name;
+    el.insertAdjacentHTML('beforeend', `<div class="ch-sheet" role="dialog" aria-label="Instructions and memory for ${esc(name)}"><div class="ch-sheet-b ch-rename ch-covers ch-pj-sheet">
+      <div class="ch-sheet-t">${esc(name)}: instructions &amp; memory</div>
+      <p class="ch-covers-help">Every chat in this project reads this, and nothing outside it does: how to work, what to remember, what is decided.</p>
+      <textarea name="note" rows="8" maxlength="4000" aria-label="Instructions and memory for this project" placeholder="Budget is 2000 EUR. Prefer trains. Book under my work email.">${esc(c.note || '')}</textarea>
+      <div class="ch-rename-b"><button type="button" class="wz-button dismiss" data-rncancel>Cancel</button><button type="button" class="go wz-button" data-pjnotesave="${esc(id)}">Save</button></div></div></div>`);
+    chatVars.rowSheet = { wid: w.id, chan: id, projectNote: true };
+    el.querySelector('.ch-pj-sheet textarea')?.focus();
+    return true;
+  }
+  function saveProjectNote(w, id, sheet) {
+    const ta = sheet?.querySelector('textarea'); if (!ta) return false;
+    const note = ta.value.trim(); if (note.length > 4000) { toast('!', 'At most 4000 letters', 2200); return true; }
+    closeRowSheet();
+    Promise.resolve(LIVE.chanStore?.patch?.({ id, note })).then(r => toast(r?.ok ? '✓' : '!', r?.ok ? 'Saved: this project’s chats read it' : 'Not saved · try again', 1800));
+    renderChatList(w, elOf(w.id));
+    return true;
   }
   const switcher = { on: csOn, view: csView, views: csViews, go: csGo, feedTitle: csFeedTitle };
   return { sentBack, sentBar, sentBody, sentClick, sentOpen, sentSends, sentSheet, sentTabsOn, sentWorkRows, switcher, titleBar, titleBarTab, topTabs };

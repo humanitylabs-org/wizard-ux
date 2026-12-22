@@ -102,6 +102,9 @@ export function channelBox({ channels = [], sort = 'az', members = {}, threads =
       if (typeof body.archived === 'boolean' && body.archived !== c.archived) { c.archived = body.archived; if (body.archived) c.archivedAt = '2026-11-11T01:00:00.000Z'; else delete c.archivedAt }
       if (body.pinned === true && !c.pinned) { c.pinned = true; c.pinOrder = box.channels.filter(x => x.agent === c.agent && x.pinned && x !== c).reduce((m, x) => Math.max(m, x.pinOrder), -1) + 1 }
       if (body.pinned === false) { c.pinned = false; delete c.pinOrder }
+      // Projects (wizard-ux issue 3201): the note ('' clears it) and the coordinator claim (the first one stays).
+      if (typeof body.note === 'string') { if (body.note.trim()) c.note = body.note.trim(); else delete c.note }
+      if (typeof body.claimCoordinator === 'string' && !c.coordinator) c.coordinator = body.claimCoordinator
       return answer(200, view(c))
     }
     if (u.pathname === '/wizard/v1/channels/membership') {
@@ -130,6 +133,7 @@ export function channelBox({ channels = [], sort = 'az', members = {}, threads =
       box.tagged[k] = all.filter(x => x !== box.members[k])
       return answer(200, { sessionId: body.sessionId, agent: c.agent, channel: box.members[k] || null, tags: tagsOf(k) })
     }
+    if (u.pathname === '/wizard/hermes/api/sessions' && method === 'POST') { (box.made = box.made || []).push({ id: body.id, agent: u.searchParams.get('agent') || 'hermes' }); return answer(200, { session: { id: body.id } }) }
     if (u.pathname === '/wizard/hermes/api/sessions' && u.searchParams.has('channel')) {
       const id = u.searchParams.get('channel'), agent = u.searchParams.get('agent') || 'hermes', c = box.channels.find(x => x.id === id)
       if (!c || c.agent !== agent) return bad(404, 'not_found')

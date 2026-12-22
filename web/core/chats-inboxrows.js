@@ -730,6 +730,7 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
     const list = ibModel().activitySort(mine, 'newest', { at: chanAt });
     let proj = false; try { proj = !!window.WizCore?.projectsOn?.(); } catch (_) {}
     const label = (feed?.general ? (proj ? 'Other' : 'General') : (chanFace(feed?.name || '').label || feed?.name || '')), ids = ibInboxIds();
+    if (proj && !feed?.general) { const b = projectBody(feed, list, label, ids); if (b) return b; }
     if (!list.length) return `<div class="ch-empty ch-ib-empty"><b>No chats in ${esc(label)}</b><span>Chats you move to ${esc(label)} land here.</span></div>`;
     if (proj) return projectBody(feed, list, label, ids);
     return `<section class="ch-sec ch-act ch-ib ch-tb-main ch-ib-tag open" data-sec="tag-view"><div class="ch-sec-b">${list.map(s => ibThreadRow(s, 0, null, null, { from: label, word: ibPlaceWord(s, ids), name: feed?.general ? '' : feed?.name || '' })).join('')}</div></section>`;
@@ -743,11 +744,24 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
     try { if (ids?.has?.(s.id) || (typeof actNeeds === 'function' && actNeeds(s))) return 'needs'; } catch (_) {}
     return 'done';
   }
+  // A real project's page starts with its coordinator chat (opening the project lands there; core/chats-sent.js
+  // projectLand) and its note, the owner's instructions and memory for it (tap: the note sheet). Other has neither.
+  function projectHead(feed) {
+    let c = null; try { c = typeof chanStore === 'function' ? chanStore()?.channels?.find?.(x => x.id === feed?.id) || null : null; } catch (_) {}
+    if (!c || c.kind || feed?.general) return { html: '', coord: '' };
+    const coord = c.coordinator || '';
+    // (the coordinator is a row of its own, never a plain chat row: it often has no title or message yet)
+    const talk = `<button type="button" class="ch-pj-talk" ${coord ? `data-chopen="${esc(coord)}"` : `data-pjcoord="${esc(c.id)}"`}><b>Coordinator</b><span>Talk to this project: it starts and tracks the work</span></button>`;
+    const note = String(c.note || '').replace(/\s+/g, ' ').trim();
+    const noteBtn = `<button type="button" class="ch-pj-note" data-pjnote="${esc(c.id)}"><b>Instructions &amp; memory</b><span>${note ? esc(clip(note, 90)) : 'Add what this project&#39;s chats should know'}</span></button>`;
+    return { coord, html: `<section class="ch-sec ch-act ch-ib ch-ib-tag ch-pj ch-pj-head open" data-sec="projHead" data-pjhead><div class="ch-sec-b">${talk}${noteBtn}</div></section>` };
+  }
   function projectBody(feed, list, label, ids) {
     const by = { needs: [], running: [], done: [] };
-    for (const s of list) by[projectState(s, ids)].push(s);
     const row = s => ibThreadRow(s, 0, null, null, { from: label, word: ibPlaceWord(s, ids), name: feed?.general ? '' : feed?.name || '' });
-    return [['needs', 'projNeedsShut', 'Needs you'], ['running', 'projRunningShut', 'Running'], ['done', 'projDoneShut', 'Done']].filter(([k]) => by[k].length).map(([k, sk, head]) => {
+    const head = projectHead(feed);
+    for (const s of list) if (s.id !== head.coord) by[projectState(s, ids)].push(s);
+    return head.html + [['needs', 'projNeedsShut', 'Needs you'], ['running', 'projRunningShut', 'Running'], ['done', 'projDoneShut', 'Done']].filter(([k]) => by[k].length).map(([k, sk, head]) => {
       const open = !chatVars.secOpen?.[sk]; // (the key says folded: toggleSection's first tap sets it)
       return `<section class="ch-sec ch-act ch-ib ch-ib-tag ch-pj${open ? ' open' : ''}" data-sec="${sk}" data-pjstate="${k}"><button class="ch-sec-h" data-sectoggle="${sk}" aria-expanded="${open}"><span>${head}</span><small>${by[k].length}</small><i aria-hidden="true"></i></button>${open ? `<div class="ch-sec-b">${by[k].map(row).join('')}</div>` : ''}</section>`;
     }).join('');
