@@ -76,6 +76,25 @@ test('Now playing leaves out what makes no sound, drops closed apps, and puts ev
   assert.equal(a.proto.play, orig, 'prototype restored'); assert.equal([...a.doc.h.values()].reduce((n, s) => n + s.size, 0), 0, 'document listeners removed');
 });
 
+test('a player the app closes by removing it stops showing as playing (wizard-os#1803: Messages video stayed on)', async () => {
+  const { M, frame, fire } = rig(); const m = frame('messenger');
+  let last = []; const off = M.watch(l => { last = l; });
+  // Messages' full-screen video: a <video> in the page, played; Close pauses it and removes the layer in one go, so the
+  // browser's 'pause' / 'emptied' land on an element no longer in the document (its document listeners never hear them).
+  const v = m.media('VIDEO', { isConnected: true }); v.play(); await tick();
+  assert.equal(last.length, 1); assert.equal(last[0].playing, true);
+  v.isConnected = false; v.pause(); await tick();
+  assert.equal(last.length, 1); assert.equal(last[0].playing, false, 'closed: no longer playing');
+  fire(v, 'emptied'); await tick(); await new Promise(r => setTimeout(r, 4100));
+  assert.equal(last.length, 0, 'its source dropped: gone after the short grace');
+  // an autoplaying in-page element (no play() call) is heard once, not twice, and its pause after removal too
+  const auto = m.media('VIDEO', { isConnected: true }); auto.paused = false; fire(auto, 'playing'); await tick();
+  assert.equal(last.length, 1); assert.equal(last[0].playing, true);
+  auto.isConnected = false; auto.paused = true; fire(auto, 'pause'); await tick();
+  assert.equal(last[0].playing, false);
+  off(); assert.equal(v.h.get('pause')?.size || 0, 0, 'element listeners removed with the last watcher');
+});
+
 test('frame reload after teardown cannot rearm observation; re-enable still observes', async () => {
   const { M, frame, fire } = rig(), a = frame('music'), original = a.proto.play;
   const off = M.watch(() => {}); off();
