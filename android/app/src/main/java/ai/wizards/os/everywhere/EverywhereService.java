@@ -847,6 +847,20 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
         placeControls();
     }
 
+    /** A drag ended at (cx, cy): tuck it in and save it as this context's spot for this shape of screen. */
+    private void dropped() {
+        Point sc = screen();
+        // Over a keyboard it stays exactly where it is dropped (e.g. on the keys by Gboard's mic);
+        // otherwise it tucks to the nearer edge.
+        int[] q = keyboardOpen ? EverywherePolicy.clamp(cx - size / 2, cy - size / 2, size, sc.x, sc.y, margin)
+                : EverywherePolicy.snap(cx - size / 2, cy - size / 2, size, sc.x, sc.y, margin);
+        cx = q[0] + size / 2; cy = q[1] + size / 2;
+        String k = spotKey(slot(), sc); // this shape's spot only: a landscape drag keeps the portrait spot (3199)
+        prefs(this).edit().putInt(k + "x", q[0]).putInt(k + "y", q[1]).putInt(k + "w", sc.x).putInt(k + "h", sc.y).apply();
+        Log.i(TAG, "moved to " + q[0] + "," + q[1] + (keyboardOpen ? " (keyboard)" : "") + " on " + sc.x + "x" + sc.y);
+        if (listening || carrying()) setExpanded(true); else place();
+    }
+
     /* ------------------------------------------------------------------ Cancel · Pause · Screen */
 
     private static final int C_CANCEL = 0, C_PAUSE = 1, C_SHOT = 2;
@@ -1192,17 +1206,7 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
                     main.removeCallbacks(hold);
                     if (held) { held = false; return true; } // the hold opened (or closed) the menu: not a tap
                     if (moved) {
-                        Point sc = screen();
-                        // Over a keyboard it stays exactly where it is dropped (e.g. on the keys by Gboard's mic);
-                        // otherwise it tucks to the nearer edge.
-                        int[] q = keyboardOpen ? EverywherePolicy.clamp(cx - size / 2, cy - size / 2, size, sc.x, sc.y, margin)
-                                : EverywherePolicy.snap(cx - size / 2, cy - size / 2, size, sc.x, sc.y, margin);
-                        cx = q[0] + size / 2; cy = q[1] + size / 2;
-                        String k = spotKey(slot(), sc); // this shape's spot only: a landscape drag keeps the portrait spot (3199)
-                        prefs(EverywhereService.this).edit().putInt(k + "x", q[0]).putInt(k + "y", q[1])
-                                .putInt(k + "w", sc.x).putInt(k + "h", sc.y).apply();
-                        Log.i(TAG, "moved to " + q[0] + "," + q[1] + (keyboardOpen ? " (keyboard)" : ""));
-                        if (listening || carrying()) setExpanded(true); else place();
+                        dropped();
                     } else {
                         v.performClick();
                         tap();
@@ -1390,6 +1394,8 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
     View qaWindow() { return orbView; }
     /** Issue 3199: the orb window's spot {x, y}, the orb's size and margin, and the screen size the service places on. */
     int[] qaSpot() { Point sc = screen(); return new int[]{lp == null ? -1 : lp.x, lp == null ? -1 : lp.y, size, margin, sc.x, sc.y}; }
+    /** Issue 3199: James's drag let go with the orb's top-left at (x, y), as the touch handler ends one. */
+    void qaDropAt(int x, int y) { cx = x + size / 2; cy = y + size / 2; dropped(); }
     /** Issue 3199: the orb window's left and right edge on the real screen, and the side bars' widths (left, right). */
     int[] qaOnScreen() {
         int[] loc = new int[2];

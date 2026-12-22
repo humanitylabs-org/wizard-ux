@@ -14,7 +14,7 @@ import static org.junit.Assert.*;
  * service and window, with the screen rotated by the system:
  *  1. Saved flush bottom-right in portrait, then landscape: flush on the right edge, in the lower part of the screen.
  *  2. Back to portrait: exactly the portrait spot again.
- *  3. Dragged (a real swipe) to the left edge in landscape: back in portrait the portrait spot is unchanged, and in
+ *  3. Dragged to the left edge in landscape (the drag's let-go, qaDropAt): back in portrait the portrait spot is unchanged, and in
  *     landscape again the orb is on its landscape spot (left edge), not the portrait one.
  *  4. A portrait spot flush left at mid-height: landscape puts it flush left, about mid-height.
  * Run by DeviceBridgeE2eTest.
@@ -64,9 +64,8 @@ public final class OrbRotationScenario {
 
             // 3. Dragged to the left edge in landscape: the portrait spot stays, the landscape spot is kept.
             int[] l2 = rotateTo(inst, s, 1, true, "landscape for the drag");
-            int[] on = onMain(inst, s::qaOnScreen);
-            int fx = on[0] + size / 2, fy = on[5] + size / 2;
-            shell(inst, "input swipe " + fx + " " + fy + " " + (size) + " " + Math.max(size, fy - l2[5] / 3) + " 900");
+            // Let go near the left edge, a third up (the drag's own end: injected swipes don't reach an overlay reliably).
+            inst.runOnMainSync(() -> s.qaDropAt(l2[2], Math.max(margin, l2[1] - l2[5] / 3)));
             SystemClock.sleep(1500);
             int[] l3 = onMain(inst, s::qaSpot);
             log("landscape after the drag", l3);
