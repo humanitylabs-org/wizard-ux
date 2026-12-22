@@ -45,7 +45,7 @@ function csPanelHtml(S, w, esc, n, thumb = false) {
     + `<span class="ap-ic cs-api" aria-hidden="true">${icon}</span><span class="ap-nm">${esc(label)}</span>${tail}</button></div>`;
   const base = v.base.map(b => row(b.key, b.label, `<svg viewBox="0 0 24 24">${CS_SVG[b.key]}</svg>`, b.key === 'inbox' && n ? `<b class="cs-apn">${esc(n)}</b>` : ''));
   const list = (kind, head) => { const g = v.grid.filter(t => t.kind === kind); return g.length ? `<div class="ap-h"><span class="ap-ht">${head}</span></div><div class="ap-list" role="group" aria-label="${head}">${g.map(t => row(t.key, t.label, t.kind === 'agent' ? t.sigil : esc(t.emoji || '#'), t.unread ? '<i class="cs-apdot" aria-hidden="true"></i>' : '')).join('')}</div>` : ''; };
-  const baseList = `<div class="ap-list" role="group" aria-label="Inbox, Sent and Archived">${base.join('')}</div>`, more = list('tag', 'Folders') + list('agent', 'Agents');
+  const baseList = `<div class="ap-list" role="group" aria-label="Inbox, Sent and Archived">${base.join('')}</div>`, more = list('tag', window.WizCore?.projectsOn?.() ? 'Projects' : 'Folders') + list('agent', 'Agents'); // (Projects: wizard-ux issue 3201)
   if (thumb && more) return `<div class="ap-body" data-csbody>${more}</div><div class="cs-foot" data-csfoot>${baseList}</div>`;
   return `<div class="ap-body" data-csbody>${baseList}${more}</div>`;
 }

@@ -1,0 +1,16 @@
+/* Projects (wizard-ux issue 3201, switch wizard/projects): a project's page groups its chats under Needs you, Running
+ * and Done (core/chats-inboxrows.js projectBody, the Chats section look), under its coordinator chat and its note
+ * (projectHead): two full-width rows, a bold name over one muted line, the same inset as the chat rows. */
+html[data-tweaks~="wizard/projects"] .ch-pj + .ch-pj { margin-top: 4px; }
+html[data-tweaks~="wizard/projects"] .ch-pj-talk,
+html[data-tweaks~="wizard/projects"] .ch-pj-note {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 56px;
+  padding: 10px 16px; border: 0; border-bottom: 1px solid var(--wz-border); background: transparent;
+  color: var(--wz-text); font: inherit; text-align: left; cursor: pointer;
+}
+html[data-tweaks~="wizard/projects"] .ch-pj-note { border-bottom: 0; }
+html[data-tweaks~="wizard/projects"] .ch-pj-talk b { color: var(--wz-accent); }
+html[data-tweaks~="wizard/projects"] .ch-pj-talk span,
+html[data-tweaks~="wizard/projects"] .ch-pj-note span {
+  max-width: 100%; overflow: hidden; color: var(--wz-text-secondary); font-size: var(--wz-text-sm); text-overflow: ellipsis; white-space: nowrap;
+}

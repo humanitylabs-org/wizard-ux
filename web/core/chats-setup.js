@@ -138,7 +138,7 @@ window.WizCore.chatsParts.setup = function ({ AGS, attOf, ch, chanStoreMove, cha
     const tags = typeof chanTags === 'function' && chanTags(); // (folders: wizard-ux issue 2585, on for everyone)
     if (!from.length) { toast('✓', tags ? 'Not in a folder' : 'Already in General', 1600); return false; }
     let ok = false; for (const s of from) ok = spaceMember(s.id, sid, false, agent) || ok;
-    if (ok) toast('✓', tags ? 'Taken out of its folder' : 'Moved to General', 2000); return ok;
+    if (ok) toast('✓', tags ? (globalThis.WizCore?.projectsOn?.() ? 'Moved to Other' : 'Taken out of its folder') : 'Moved to General', 2000); return ok;
   }
   return { agoText, BOOM, byStatus, fileInGeneral, fileInSpace, focusedAgent, INC, isWorking, KIT, matchFilters, md, paintPins, PIN, PIN_SVG, PINS_KEY, pinsOn, SEC_OPEN_KEY, SECTIONS_DAY, SECTIONS_STATUS, setFilter, SPACE, spaceAgent, spaceContains, spaceMember, spaces, SPACES_KEY, spacesOf, STALE_LIST, STATUS, statusEntries, subjectOf, subjects, TOPIC, topicOn, toTurns, visibleSpaces, WORKING_ST, bindLate: v => { if ('renderChats' in v) renderChats = v.renderChats; if ('snoozeLast' in v) snoozeLast = v.snoozeLast; } };
 };

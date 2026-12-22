@@ -420,6 +420,10 @@
       "help": "Only what blocks you.",
       "where": "Settings › Chats & app screens › Smart inbox: only what needs you"
     },
+    "wizard/projects": {
+      "help": "Folders as projects.",
+      "where": "Settings › Try new features › Projects"
+    },
     "wizard/working-in-inbox": {
       "help": "At its bottom.",
       "where": "Settings › Try new features › Working chats in Inbox"
