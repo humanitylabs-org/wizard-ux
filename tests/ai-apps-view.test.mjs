@@ -3402,9 +3402,13 @@ test('desktop one app at a time: 1440 unchanged; 900 the bottom app bar, Chats f
     assert.equal(resolveVars(bar(orbEl, 'width'), vars), '44px', 'the bar orb is 44 px'); assert.equal(resolveVars(bar(orbEl, 'height'), vars), '44px');
     const dx = parseFloat(w.html.style.getPropertyValue('--aad-pane-dock-x')), dwid = parseFloat(w.html.style.getPropertyValue('--aad-pane-dock-width'));
     assert.ok(Number.isFinite(dx) && dwid > 0, 'the pane geometry gives the dock box');
-    // (wizard-ux issue 3038, on for everyone: the bar's orb is the corner button, 16 px in, no gap left in the bar)
-    assert.deepEqual(['left', 'right', 'bottom'].map(k => resolveVars(bar(orbEl, k), vars)), ['auto', '16px', '16px'], 'the orb in the bottom-right corner');
-    assert.equal(bar(w.q('.aad-vtorb'), 'display'), 'none', 'no orb gap in the middle of the bar');
+    // (wizard-ux issue 3197, James: "same layout as mobile, like we had it before": the bar keeps its orb at its centre,
+    // in its own slot; issue 3038's corner orb is for the wide layouts only)
+    const orbLeft = resolveVars(bar(orbEl, 'left'), vars).match(/^calc\(([\d.]+)px \+ ([\d.]+)px \/ 2 - ([\d.]+)px \/ 2\)$/);
+    assert.ok(orbLeft, 'left: ' + resolveVars(bar(orbEl, 'left'), vars)); assert.equal(+orbLeft[1] + orbLeft[2] / 2 - orbLeft[3] / 2, dx + dwid / 2 - 22, 'the orb at the bar\'s centre');
+    assert.equal(bar(orbEl, 'right'), '', 'not pinned to the corner');
+    assert.equal(bar(w.q('.aad-vtorb'), 'display'), 'block', 'the orb\'s slot in the middle of the bar');
+    assert.equal(bar(w.q('.aad-orbc'), 'width'), '176%', 'its own sphere, as before issue 3038 (the corner\'s 156.25% is for the wide layouts)');
     // 720: Chats with its list beside the chat
     const m = await run(720);
     assert.equal(m.chat.one, 'chats'); assert.equal(m.chat.side, 'open', '720: the list beside the chat'); assert.ok(!m.chat.back || m.chat.back.hidden, 'no Back: the list is beside it');

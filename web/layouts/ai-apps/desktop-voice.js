@@ -56,8 +56,9 @@ export function voicePart({ aadVars, api, appName, chrome, closeFly, closeMenu, 
     recLab = doc.createElement('span'); recLab.className = 'aad-reclab'; recLab.setAttribute('aria-hidden', 'true');
     orbBox.append(wave, recLab);
   }
+  // (issue 3197: never in the narrower window's bar: its orb stays in the bar's centre slot, like the phone)
   const boxSeen = () => {
-    const d = root.dataset;
+    const d = root.dataset; if (d.aadTabs === 'bar') return false;
     if (d.aiFront === 'list' || d.aadOne === 'app' || d.aadSide === 'full' || root.hasAttribute('data-vc-sheet') || root.hasAttribute('data-aad-feed')) return false;
     const row = orbComposer()?.querySelector('.ch-row2');
     return !!row && row.getClientRects().length > 0;
