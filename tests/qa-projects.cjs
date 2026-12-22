@@ -2,7 +2,7 @@
 // Projects (wizard-ux issue 3201, switch wizard/projects, off by default; Miguel, 22 Dec 2026: "Chats' Folders become
 // Projects ... Chats with no folder land in a built-in project called Other"). Real Chromium, disposable synthetic box
 // only (the same fake Agent Service as tests/qa-chat-folders.cjs, plus a chat that is still running). Phone 412x915 and
-// desktop 1440x960 (QA_SHELLS; 900x800 with QA_NARROW=1). QA_SWITCH=on (default) or off. As a person does it:
+// desktop 1440x960 (QA_SHELLS; 900x800 with QA_NARROW=1; QA_DESKVIEW=ai-apps for the AI apps view). QA_SWITCH=on (default) or off. As a person does it:
 //   1. the Chats menu names the folders' heading Projects (off: Folders), and General reads Other (off: General);
 //   2. a project's page is its overview: its chats under Needs you, Running and Done with counts (off: one plain list);
 //   3. Other lists the chats in no folder; a chat's hold menu says Move to project… (off: Move to folder…);
@@ -56,11 +56,11 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
         ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
       try {
         await context.routeWebSocket('**/*', w => w.close());
-        await context.addInitScript(({ shell, on }) => {
+        await context.addInitScript(({ shell, on, deskView }) => {
           if (window !== top) return;
           if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
-          for (const [k, v] of Object.entries({ 'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: on ? { 'wizard/projects': true } : {} }), 'wos.shell': shell, 'wux.shell': shell, 'wos.desktop-view.v1': 'classic', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': 'nebula' })) localStorage.setItem(k, v);
-        }, { shell, on: ON });
+          for (const [k, v] of Object.entries({ 'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: on ? { 'wizard/projects': true } : {} }), 'wos.shell': shell, 'wux.shell': shell, 'wos.desktop-view.v1': deskView, 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': 'nebula' })) localStorage.setItem(k, v);
+        }, { shell, on: ON, deskView: process.env.QA_DESKVIEW || 'classic' });
         await context.route('**/*', async r => {
           const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
           if (u.origin !== origin) { entry.refused.push({ method, url: q.url(), reason: 'external' }); return r.abort(); }
