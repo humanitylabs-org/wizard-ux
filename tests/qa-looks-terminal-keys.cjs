@@ -27,6 +27,12 @@ const ROWS = [
 // Ten installed apps; the test opens three of them.
 const APPS = ['atlas', 'beacon', 'canvas', 'drift', 'ember', 'falcon', 'grove', 'harbor', 'iris', 'juniper'];
 const OPEN3 = ['grove', 'beacon', 'iris'];
+// Two alerts in Ready (the Notifications app): ⌥↓ from a Look must reach both, as on Classic.
+const sec = Math.floor(now / 1000);
+const NOTES = [
+  { id: 'qa-backup', title: 'Backup finished', message: 'The nightly backup finished.', time: sec - 600, source: 'agent', priority: 3, read: false, archived: false },
+  { id: 'qa-disk', title: 'Disk almost full', message: 'The disk is 92% full.', time: sec - 1200, source: 'agent', priority: 4, read: false, archived: false },
+];
 const AGENTS = [{ id: 'hermes', label: 'Archimedes', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'a', hue: 260 }, model: { provider: 'anthropic', model: 'claude-opus-4' } }];
 const VARIANTS = { phone: { w: 412, h: 860, phone: true }, desktop: { w: 1440, h: 900 }, apps: { w: 1440, h: 900, view: 'ai-apps' }, narrow: { w: 900, h: 800 } };
 const cases = (process.env.QA_CASES || 'phone,desktop,apps,narrow').split(',');
@@ -39,9 +45,9 @@ async function shell(browser, name) {
   await context.addInitScript(({ phone, view, apps }) => {
     if (window !== top || sessionStorage.getItem('qa.boot')) return; sessionStorage.setItem('qa.boot', '1');
     for (const [k, v] of Object.entries({ 'wos.shell': phone ? 'phone' : 'desktop', 'wos.desktop-view.v1': view, 'wos.channel.v1': 'latest', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done',
-      'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: { 'wizard/looks': true } }) })) localStorage.setItem(k, v);
+      'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: { 'wizard/looks': true, 'wizard/desktop-chats': true } }) })) localStorage.setItem(k, v);
     localStorage.setItem('wos.look.v1', JSON.stringify({ id: 'terminal', at: 1, options: {} }));
-    localStorage.setItem('wux.apps.v1', JSON.stringify(apps.map(i => ({ id: i, name: i[0].toUpperCase() + i.slice(1), url: `/${i}/`, source: 'apps.json', kind: 'wizard' }))));
+    localStorage.setItem('wux.apps.v1', JSON.stringify([{ id: 'notifications', name: 'Notifications', url: '/notifications/', source: 'apps.json', kind: 'wizard' }, ...apps.map(i => ({ id: i, name: i[0].toUpperCase() + i.slice(1), url: `/${i}/`, source: 'apps.json', kind: 'wizard' }))]));
   }, { phone, view: v.view || 'classic', apps: APPS });
   const log = { errors: [] };
   const prefs = { migrations: { 'launcher-seed-v1': true } };
@@ -68,7 +74,11 @@ async function shell(browser, name) {
     if (p === '/wizard/v1/pages/wizard-look/look.json') return r.fulfill({ status: 404, json: { error: 'file_not_found' } });
     if (p === '/wizard/v1/ui-preferences') return r.fulfill({ json: prefs });
     if (p === '/wizard/v1/agents') return r.fulfill({ json: { agents: AGENTS } });
-    if (p === '/wizard/v1/apps') return r.fulfill({ json: { apps: APPS.map(i => ({ id: i, name: i[0].toUpperCase() + i.slice(1), url: `/${i}/`, source: 'apps.json' })) } });
+    if (p === '/wizard/v1/apps') return r.fulfill({ json: { apps: [{ id: 'notifications', name: 'Notifications', type: 'agent', source: 'apps.json' }, ...APPS.map(i => ({ id: i, name: i[0].toUpperCase() + i.slice(1), url: `/${i}/`, source: 'apps.json' }))] } });
+    if (p === '/notifications/api/items') return r.fulfill({ json: { items: NOTES } });
+    if (p === '/notifications/api/count') return r.fulfill({ json: { unread: NOTES.length, needs: 0 } });
+    if (p === '/notifications/api/marks') return r.fulfill({ json: { marks: {} } });
+    if (p.startsWith('/notifications/')) return r.fulfill({ json: {} });
     if (p.endsWith('/v1/apps')) return r.fulfill({ json: { apps: [] } });
     if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: ROWS, has_more: false } });
     const m = /^\/wizard\/hermes\/api\/sessions\/([^/]+)(\/messages)?$/.exec(p);
@@ -186,12 +196,18 @@ async function run(browser, name) {
   await shot(page, `${name}-4-settings.png`);
   assert.ok(r.settings.st && r.settings.away, `${name}: the Settings key opens Settings over the Look ${JSON.stringify(r.settings)}`);
   assert.ok(await backToLook(page), `${name}: Esc closes Settings and the Look comes back ${r.settingsFocus} ${JSON.stringify([r.preSettings, r.settings, await route(page)])}`);
-  // ⌥↓: the next Ready chat in front.
+  // ⌥↓ walks Ready as on Classic: both alerts, then the Ready chats (the Look hides Classic's list meanwhile).
   await focusLook(page, fr);
-  await page.keyboard.press('Alt+ArrowDown'); await nap(1000);
+  const front = () => page.evaluate(() => { const w = document.querySelector('.win.focus, .win:not([hidden])'); const n = w?.querySelector('.ch-notif-thread'); const r = window.WosSkinHost.looksShell.route(); return n ? 'alert:' + (n.textContent.match(/Backup finished|Disk almost full/) || ['?'])[0] : r.thread || ''; });
+  r.walk = [];
+  for (let i = 0; i < 4; i++) { await page.keyboard.press('Alt+ArrowDown'); await nap(900); r.walk.push(await front()); }
   r.down = await route(page);
   await shot(page, `${name}-5-alt-down.png`);
-  assert.ok(r.down.away && r.down.thread && r.down.thread !== '__new__', `${name}: ⌥↓ walks to a Ready chat ${JSON.stringify(r.down)}`);
+  assert.ok(r.down.away, `${name}: ⌥↓ puts Ready in front of the Look ${JSON.stringify(r.down)}`);
+  if (process.env.QA_WALK) console.log(name, 'walk', JSON.stringify(r.walk), await page.evaluate(() => ({ notif: document.querySelectorAll('[data-chnotif]').length, bell: typeof window.WosBell, items: window.WosBell?.items?.()?.length, apps: (JSON.parse(localStorage.getItem('wux.apps.v1') || '[]')).length })));
+  // Classic's own order (both alerts first, then the chats): the Look hiding Classic's list must not drop the second alert.
+  assert.deepEqual(r.walk.slice(0, 2), ['alert:Backup finished', 'alert:Disk almost full'], `${name}: ⌥↓ walks both alerts ${JSON.stringify(r.walk)}`);
+  assert.ok(/^qa-/.test(r.walk[2] || ''), `${name}: then the chats ${JSON.stringify(r.walk)}`);
   assert.ok(await backToLook(page), `${name}: the Look comes back after ⌥↓`);
   // ⌥1: Terminal's own key for the first waiting chat.
   await focusLook(page, fr);
