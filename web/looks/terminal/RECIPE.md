@@ -7,9 +7,9 @@ and `look-api.js` (the shell's client: `../look-api.js` for a built-in Look, a c
 ## look.json
 `{ "look": 1, "id": "terminal", "api": "wizard.look/1", "entry": "index.html", "preview": "preview.png",
 "shells": ["desktop", "phone"], "theme": { "bg": "#050a06", "ink": "#5cf08a", "accent": "#f2c14e" }, "permissions":
-["chats.list", "chats.watch", "chats.open", "apps.list", "apps.open", "compose.open"] }` plus name, author, description
-and one option `phosphor` labelled Phosphor (choice: green, amber; default green; amber swaps every green for a warm
-amber and the yellow for coral).
+["chats.list", "chats.watch", "chats.open", "apps.list", "apps.open", "compose.open", "system.read", "ai.read"] }`
+plus name, author, description and two options: `phosphor` labelled Phosphor (choice: green, amber; default green; amber
+swaps every green for a warm amber and the yellow for coral) and `status` labelled "Server and AI line" (toggle, default on).
 
 ## Windows
 Wizard's own windows opened from this Look are terminal panes: monospace type, square corners, a 1 px green edge, no
@@ -22,7 +22,12 @@ text). On a desktop a panel on the right with the session still visible on the l
   (a fixed, click-through overlay of 1 px dark lines every 3 px).
 - One column, at most 860 px wide, left aligned; padding 18 px left and 72 px right on a phone (so the shell's cog has
   its top-right 64 x 64), 36 px / 96 px on desktop, 96-110 px at the bottom (the desktop's bottom-left cog corner).
-- Top: the prompt `wizard@home:~$` (bold pale green `#c8ffd8`) and the command `chats --status`; below it one dimmer
+- Top (while the `status` option is on and there is a reading): the prompt and the command `status`, then one dim
+  output line from `system.get` and `ai.usage`: "cpu 12% · mem 40% · disk 63% (82 GB free) · claude 34% · chatgpt 8%"
+  (numbers pale green, yellow at 90% for the server and 85% for an AI plan; "--" when unknown; "claude signed out",
+  "tinfoil no limit"), and under it in yellow each warning Home flags as "! Disk 92% full". Kept live with
+  `system.watch` and `ai.watch`.
+- Then the prompt `wizard@home:~$` (bold pale green `#c8ffd8`) and the command `chats --status`; below it one dimmer
   output line: "7 chats: 2 waiting, 2 running, 3 done".
 - Three sections with yellow (`#f2c14e`) headings `# needs you (2)`, `# working (2)`, `# done (3)`; the count in
   dim green. Under each, one text-line button per chat, indented 2 characters: a tag, the title (ellipsis when long)

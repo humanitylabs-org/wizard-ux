@@ -2,8 +2,8 @@
  *
  * Hosted apps are same-origin frames (iframe[data-own-app] on both shells), so the shell can see their <audio> and
  * <video> elements without any app change: capture listeners on each frame's document (media events don't bubble,
- * but capture sees them), plus a wrapper on the frame's HTMLMediaElement.prototype.play for elements never put in
- * the page (Music plays through `new Audio()`). Titles come from the frame's navigator.mediaSession metadata, else
+ * but capture sees them) to find what starts playing, a wrapper on the frame's HTMLMediaElement.prototype.play for
+ * elements never put in the page (Music plays through `new Audio()`), then listeners on each found element itself. Titles come from the frame's navigator.mediaSession metadata, else
  * the element's title, else nothing (callers show the app's name). Pausing calls el.pause(): an app's own Media
  * Session handlers are not callable from outside, and pausing the element is what they do anyway.
  *
@@ -42,8 +42,11 @@
     if (!r) {
       r = { key, el, frame, appId: frame.dataset.ownApp, kind: el.tagName === 'VIDEO' ? 'video' : 'audio', at: 0, ord: 0, stopAt: 0, gone: false };
       recs.set(key, r);
-      // Elements outside the page (new Audio()) never reach the document's capture listeners: listen on them too.
-      if (!el.isConnected) for (const t of EVENTS) el.addEventListener(t, onEl, true);
+      // Listen on the element itself, not only on its document: an element outside the page (new Audio()) never
+      // reaches the document's capture listeners, and neither does the pause / emptied of a player the app closes by
+      // removing it (Messages' video viewer: pause(), then the layer goes; the browser fires 'pause' a moment later on
+      // an element no longer in the document, so the badge stayed on "playing" for good, wizard-os#1803).
+      for (const t of EVENTS) el.addEventListener(t, onEl, true);
     }
     return r;
   }
@@ -57,7 +60,8 @@
     changed(type === 'timeupdate');
   }
   function onDocEvent(frame) {
-    return e => { const el = e.target; if (!el || (el.tagName !== 'AUDIO' && el.tagName !== 'VIDEO')) return; const r = keyOf.has(el) ? recs.get(keyOf.get(el)) : (playing(el) ? track(frame, el) : null); if (r) note(r, e.type); };
+    // Only starts tracking: a tracked element's own listener (onEl) hears its events, in the page or not.
+    return e => { const el = e.target; if (!el || (el.tagName !== 'AUDIO' && el.tagName !== 'VIDEO')) return; if (keyOf.has(el) && recs.has(keyOf.get(el))) return; const r = playing(el) ? track(frame, el) : null; if (r) note(r, e.type); };
   }
   function armDoc(frame) {
     const d = frameDoc(frame); if (!d || docs.some(x => x.doc === d)) return;
@@ -86,7 +90,7 @@
     let gone = false;
     for (const [k, r] of recs) {
       const d = frameDoc(r.frame);
-      if (!r.frame.isConnected || !d || r.el.ownerDocument !== d) { recs.delete(k); gone = true; }
+      if (!r.frame.isConnected || !d || r.el.ownerDocument !== d) { recs.delete(k); gone = true; try { for (const t of EVENTS) r.el.removeEventListener(t, onEl, true); } catch (_) {} }
     }
     docs = docs.filter(x => { const live = x.doc.defaultView && x.doc.defaultView.document === x.doc; if (!live) try { for (const t of EVENTS) x.doc.removeEventListener(t, x.fn, true); } catch (_) {} return live; });
     if (gone) changed();
@@ -108,7 +112,7 @@
     mo?.disconnect(); mo = null;
     for (const x of docs) try { for (const t of EVENTS) x.doc.removeEventListener(t, x.fn, true); } catch (_) {}
     for (const x of protos) try { if (x.P.play === x.ours) x.P.play = x.orig; } catch (_) {}
-    for (const r of recs.values()) if (!r.el.isConnected) for (const t of EVENTS) r.el.removeEventListener(t, onEl, true);
+    for (const r of recs.values()) for (const t of EVENTS) r.el.removeEventListener(t, onEl, true);
     for (const [f, fn] of frameOn) f.removeEventListener('load', fn);
     frameOn.clear();
     docs = []; protos = []; recs.clear(); clearTimeout(sweep); sweep = 0; lastSig = '';
