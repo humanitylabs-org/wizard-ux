@@ -86,6 +86,15 @@ test('the reply stays with its chat: another thread in front hides the orb, its 
   assert.equal(h.marks().rec, true);
 });
 
+test('the narrower window\'s bar (wizard-ux issue 3197): the orb stays in the bar\'s centre, never steps away or moves above the box', () => {
+  const h = harness(); h.root.dataset.aadTabs = 'bar'; h.part.placeOrb(true);
+  assert.deepEqual(h.marks(), { rest: false, rec: false, tab: 0 }, 'at rest: the orb in the bar');
+  h.click(); h.voice({ state: 'listen', mode: 'talk', reply: 'qa-1' });
+  assert.deepEqual(h.marks(), { rest: false, rec: false, tab: 0 }, 'the box\'s take: the orb listens where it is');
+  h.voice({ state: 'idle' }); delete h.root.dataset.aadTabs; h.part.placeOrb(true);
+  assert.deepEqual(h.marks(), { rest: true, rec: false, tab: 0 }, 'wide again: #3145 as before');
+});
+
 test('the layout taken down mid-take leaves no orb marks behind (desktop.js teardown)', async () => {
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../web/layouts/ai-apps/desktop.js', import.meta.url), 'utf8');

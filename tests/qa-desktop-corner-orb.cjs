@@ -6,6 +6,10 @@
 // shares the corner and covering nothing: the app's own controls, a sheet that runs to the bottom of the app (the
 // Messenger "Catch me up" shape), the composer, the Chats list's buttons. A click on it starts a take; inside an app it
 // wears that app's icon. QA_PHONE=1 adds the phone (390x844) and writes its orb box for a main-vs-branch compare.
+// A narrow size (under 1100 px, e.g. QA_SIZES=400x860,800x900: the bottom bar, data-aad-tabs="bar") checks wizard-ux
+// issue 3197 instead (James, 22 Dec 2026: "same layout as mobile, like we had it before"): the same one orb in the bar's
+// centre slot (.aad-vtorb), 44 px, two tiles each side, on Home, in the chat and inside the apps, covering nothing; then
+// a resize to 1440x900 (the corner orb again) and back (the centre again, no leftover gap).
 // QA_PLAYWRIGHT=<dir>/node_modules/playwright QA_OUT=<dir> [QA_WEB=<web>] [QA_SKINS=nebula,obsidian-light]
 // [QA_SIZES=1440x900,1024x768] node tests/qa-desktop-corner-orb.cjs
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -70,7 +74,12 @@ const orbNow = () => {
     const top = document.elementsFromPoint(mx, my).find(e => !e.closest('.aad-orb'));
     if (top && (top === n || n.contains(top))) covered.push((n.tagName + '.' + String(n.className || '').split(' ')[0] + (n.id ? '#' + n.id : '')).slice(0, 60) + ` ${Math.round(b.left)},${Math.round(b.top)}-${Math.round(b.right)},${Math.round(b.bottom)}`);
   }
-  return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), right: Math.round(innerWidth - r.right), bottom: Math.round(innerHeight - r.bottom), shown, orbHit: !!hit?.closest?.('.aad-orb'), app: o.querySelector('.aad-mic')?.dataset.orbApp || '', covered };
+  // the narrow window's bar (issue 3197): its box, its centre slot and the tiles' sides
+  const tabs = document.documentElement.dataset.aadTabs || '', vt = document.querySelector('.aad-vt'), slot = vt?.querySelector(':scope > .aad-vtorb');
+  const box = n => { const b = n?.getBoundingClientRect(); return b && b.width && vis(n) ? { l: Math.round(b.left), r: Math.round(b.right), t: Math.round(b.top), b: Math.round(b.bottom), cx: Math.round(b.left + b.width / 2) } : null; };
+  const tiles = tabs === 'bar' ? [...vt.querySelectorAll('.sec-tile')].map(box).filter(Boolean) : [];
+  return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), right: Math.round(innerWidth - r.right), bottom: Math.round(innerHeight - r.bottom), shown, orbHit: !!hit?.closest?.('.aad-orb'), app: o.querySelector('.aad-mic')?.dataset.orbApp || '', covered,
+    tabs, bar: tabs === 'bar' ? box(vt) : null, slot: tabs === 'bar' ? box(slot) : null, sides: [tiles.filter(t => t.r <= cx - 22).length, tiles.filter(t => t.l >= cx + 22).length], tiles: tiles.length };
 };
 // The painted extent (glow included) in CSS px: the pixels that change when the orb is hidden.
 async function painted(page) {
@@ -118,6 +127,17 @@ async function painted(page) {
           const o = await page.evaluate(orbNow), g = o.shown ? await painted(page) : null;
           const row = { tag, step, ...o, painted: g, ...extra };
           await page.screenshot({ path: path.join(OUT, `${tag}-${step}.png`) }); report.cases.push(row);
+          if (w < 1100) {   // (issue 3197: the narrow bar's centre, every step, like the phone)
+            const cx = o.x + o.w / 2, cy = o.y + o.h / 2;
+            if (o.tabs !== 'bar' || !o.bar) { fail(row, 'the narrow bar layout'); return row; }
+            if (!o.shown || !o.orbHit) fail(row, 'the orb shows in the bar and takes a click');
+            if (o.w !== 44 || o.h !== 44) fail(row, 'a 44 px orb');
+            if (!o.slot || Math.abs(cx - o.slot.cx) > 2 || Math.abs(cx - o.bar.cx) > 2) fail(row, "in the bar's centre slot " + JSON.stringify({ cx, slot: o.slot, bar: o.bar }));
+            if (cy < o.bar.t || cy > o.bar.b) fail(row, 'inside the bar');
+            if (o.tiles !== 4 || o.sides[0] !== 2 || o.sides[1] !== 2) fail(row, 'two tiles each side ' + JSON.stringify(o.sides));
+            if (o.covered.length) fail(row, 'covers nothing: ' + o.covered.join(' | '));
+            return row;
+          }
           // (wizard-ux#3145: Home and a chat, the message box in front, show no idle corner orb: its flat mic is the one
           // record control; tests/qa-desktop-listening-orb.cjs checks those)
           if (step === 'home' || step === 'chat') { if (o.shown) fail(row, 'no idle corner orb while the message box is in front'); return row; }
@@ -141,6 +161,15 @@ async function painted(page) {
           const row = await look(id === 'wizard-messenger' ? 'messenger-catch-me-up' : id, { ctrl: await fr.title() });
           if (!/^clicked /.test(row.ctrl || '')) fail(row, "the app's corner control takes a click");
           if (row.app !== id) fail(row, "the orb wears the app's icon");
+        }
+        if (w < 1100) {   // (issue 3197: across the 1100 px point and back, no leftover gap or overlap)
+          await page.setViewportSize({ width: 1440, height: 900 }); await page.waitForTimeout(1200);
+          const wide = await page.evaluate(orbNow), row = { tag, step: 'resized-1440', ...wide }; report.cases.push(row);
+          await page.screenshot({ path: path.join(OUT, `${tag}-resized-1440.png`) });
+          if (wide.tabs === 'bar' || !wide.shown || wide.w !== 44 || Math.abs(wide.right - 16) > 2 || Math.abs(wide.bottom - 16) > 2) fail(row, 'wide again: the 44 px corner orb, 16 px in');
+          if (wide.covered.length) fail(row, 'covers nothing: ' + wide.covered.join(' | '));
+          await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(1200);
+          await look('resized-back');
         }
         // a click on the corner orb starts a take, as before
         const o = await page.evaluate(() => { const r = document.querySelector('.aad-orb').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
