@@ -48,15 +48,19 @@
       if (els.length) { const now = [...lists[k].children]; if (now.length !== els.length || now.some((c, i) => c !== els[i])) lists[k].replaceChildren(...els); } // same order: leave the nodes (and focus) alone
       else { const p = document.createElement('p'); p.className = 'none'; p.textContent = NONE[k]; lists[k].replaceChildren(p); }
     }
-    if (had && had.isConnected && document.activeElement !== had) had.focus({ preventScroll: true }); // moved to another group: keep a keyboard user's place
+    // moved to another group: keep a keyboard user's place, only while Terminal has the keyboard (never pull it back from an app beside it)
+    if (had && had.isConnected && document.activeElement !== had && keyboardHere()) had.focus({ preventScroll: true });
     heading('h-wait', '# needs you', groups.wait.length); heading('h-run', '# working', groups.run.length); heading('h-done', '# done', groups.done.length);
     $('count').textContent = list.length ? `${list.length} chat${list.length === 1 ? '' : 's'}: ${groups.wait.length} waiting, ${groups.run.length} running, ${groups.done.length} done` : '';
     $('empty').hidden = list.length > 0;
   }
+  // Does Terminal have the keyboard now (not an app the owner opened beside it)?
+  const keyboardHere = () => typeof document.hasFocus !== 'function' || document.hasFocus();
   const nameOf = a => String(a.name || a.id).toLowerCase();
   function paintApps(rows) {
     const list = (Array.isArray(rows) ? rows : []).slice().sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
-    const had = document.activeElement?.closest?.('button[data-app]')?.dataset.app; // a keyboard user's place survives the repaint
+    // a keyboard user's place survives the repaint, only while Terminal has the keyboard (an app opened beside it keeps it)
+    const had = keyboardHere() ? document.activeElement?.closest?.('button[data-app]')?.dataset.app : '';
     const open = list.filter(a => a.open === true);
     if (open.length) $('apps-open').replaceChildren(...open.map(bracket));
     else { const p = document.createElement('p'); p.className = 'none'; p.textContent = 'no apps open.'; $('apps-open').replaceChildren(p); }

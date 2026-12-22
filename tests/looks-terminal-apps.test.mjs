@@ -89,3 +89,19 @@ test('↓ walks the lines and the brackets in order; a plain letter is left alon
   assert.equal(at(), 'mail');
   assert.equal(t.key('keydown', { key: 'x', code: 'KeyX' }).defaultPrevented, false);
 });
+
+test('a repaint never pulls the keyboard back from an app opened beside Terminal', async () => {
+  const t = terminal({ apps: APPS.map(id => row(id)) });
+  await t.flush();
+  const b = t.document.querySelector('#apps button[data-app="grove"]');
+  b.focus();
+  t.document.hasFocus = () => true;
+  t.watch.apps(APPS.map(id => row(id, id === 'atlas')));
+  assert.equal(t.document.activeElement?.dataset?.app, 'grove', 'Terminal has the keyboard: its place survives the repaint');
+  // grove opened beside Terminal: the frame's activeElement still names the bracket, but the keyboard is in the app.
+  t.document.hasFocus = () => false;
+  const proto = Object.getPrototypeOf(b), f0 = proto.focus; let focused = 0;
+  proto.focus = function (...a) { focused++; return f0.apply(this, a); };
+  try { t.watch.apps(APPS.map(id => row(id, id === 'atlas' || id === 'grove'))); } finally { proto.focus = f0; }
+  assert.equal(focused, 0, 'no focus() call while the keyboard is elsewhere');
+});

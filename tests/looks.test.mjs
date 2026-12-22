@@ -26,7 +26,7 @@ const GALLERY = [];
 const SHIPPED = [...BUILT_IN, ...GALLERY];
 
 // One shell page: `on` = the switch, `stored` = this device's choice, `own` = the Agent Service's owner Looks.
-function shellPage({ on = true, stored = null, search = '', own = [], consent = null, pathname = '/wizard-os-home/', shell = null, index = { looks: ['pasture', 'office'] }, skin = null } = {}) {
+function shellPage({ on = true, stored = null, search = '', own = [], consent = null, pathname = '/wizard-os-home/', shell = null, index = { looks: ['pasture', 'office'] }, skin = null, extra = {} } = {}) {
   const document = createDocument({ url: 'https://box.test/wizard-os-home/' });
   if (on) document.documentElement.setAttribute('data-tweaks', 'wizard/looks');
   const store = new Map();
@@ -37,6 +37,7 @@ function shellPage({ on = true, stored = null, search = '', own = [], consent = 
     'https://box.test/wizard-os-home/looks/index.json': index,
     'https://box.test/wizard-os-home/looks/pasture/look.json': JSON.parse(read('web/looks/pasture/look.json')),
     'https://box.test/wizard-os-home/looks/office/look.json': JSON.parse(read('web/looks/office/look.json')),
+    ...extra,
   };
   const fetch = async url => {
     fetches.push(String(url));
@@ -677,7 +678,9 @@ function keyShell() {
   return sh;
 }
 function keyPage(sh, { active = true, layout = '' } = {}) {
-  const p = shellPage({ stored: { id: 'office', at: 1, options: {} }, shell: sh, pathname: '/wizard-os-home/desktop.html' });
+  // Terminal: the built-in Look this was asked for (chats, apps and compose.open; no voice.start).
+  const p = shellPage({ stored: { id: 'terminal', at: 1, options: {} }, shell: sh, pathname: '/wizard-os-home/desktop.html', index: { looks: ['pasture', 'office', 'terminal'] },
+    extra: { 'https://box.test/wizard-os-home/looks/terminal/look.json': JSON.parse(read('web/looks/terminal/look.json')) } });
   const played = [];
   p.ctx.KeyboardEvent = class { constructor(type, o) { Object.assign(this, o, { type }); } };
   p.ctx.navigator = { userActivation: { isActive: active } };
@@ -805,6 +808,36 @@ test('a ⌥ key from a Look that opens a menu (a Back layer, no focus or route c
   assert.equal(root.dataset.away, undefined, 'the menu closed: the Look is back');
   assert.equal(html.dataset.lookOwn, 'chats apps');
   // A key that opens nothing leaves the Look in front.
-  p.frame().focus(); await key('KeyP'); p.runTimers(1000);
+  p.frame().focus(); await key('KeyT'); p.runTimers(1000);
   assert.equal(root.dataset.away, undefined, 'nothing opened: the Look stays');
+});
+
+test('a key the Look frame makes up crosses only if it opens or moves, and only with the permission it would use', async () => {
+  const sh = keyShell();
+  const { p, played, key } = keyPage(sh);
+  await p.settle(); p.attach(); p.frame().focus();
+  for (const code of ['KeyV', 'KeyC', 'KeyD', 'KeyS', 'KeyE', 'KeyZ', 'KeyX', 'KeyG', 'Enter', 'KeyP']) await key(code);
+  assert.deepEqual(played, [], 'keys that speak, send or act on a chat stay in the Look (desktop ⌥S is dictation there)');
+  await key('KeyN', { ctrl: true });
+  assert.deepEqual(played, [], 'no ⌃ or ⌘ chords');
+  await p.send('key', { type: 'keydown', key: 'Alt', code: 'AltRight', alt: true }, 'ar');
+  assert.deepEqual(played, ['down:⌥AltLeft'], '⌥ comes as the left one, so ⌥Space is the picker, never voice');
+  played.length = 0;
+  await key('KeyN');
+  assert.deepEqual(played, ['down:⌥KeyN'], 'Terminal holds compose.open: ⌥N crosses');
+});
+
+test('a Look without the permission a key would use cannot press it (Office has no compose.open)', async () => {
+  const sh = fakeShell(); sh.openApps = () => []; sh.onChanged = () => () => {};
+  const p = shellPage({ stored: { id: 'office', at: 1, options: {} }, shell: sh, pathname: '/wizard-os-home/desktop.html' });
+  const played = [];
+  p.ctx.KeyboardEvent = class { constructor(type, o) { Object.assign(this, o, { type }); } };
+  p.ctx.navigator = { userActivation: { isActive: true } };
+  p.document.body.addEventListener('keydown', e => played.push(e.code));
+  await p.settle(); p.attach(); p.frame().focus();
+  const key = code => p.send('key', { type: 'keydown', key: code.replace(/^Key/, '').toLowerCase(), code, alt: true }, 'k-' + code);
+  await key('KeyN');
+  assert.deepEqual(played, [], 'no ⌥N without compose.open');
+  await key('KeyK');
+  assert.deepEqual(played, ['KeyK'], 'chats.list: ⌥K crosses');
 });

@@ -60,7 +60,7 @@
     { op: 'voice.start', perm: 'voice.start', args: '', returns: 'true', does: 'Starts the shell\'s own talk / command path (the orb), over the Look.' },
     { op: 'options.get', perm: null, args: '', returns: '{ <option id>: value }', does: 'This Look\'s options as the owner set them in Settings › Look (defaults filled in). Pushed again as { event: "options" } on change.' },
     { op: 'theme.get', perm: null, args: '', returns: '{ skin, mode, colors: { bg, ink, accent, line }, wallpaper, wallpapers }', does: 'The owner\'s skin and colours, to match them if the Look wants to; wallpaper is his wallpaper as an image URL on this Wizard (\'\' when it is not a picture) and wallpapers are Wizard\'s own scenes.' },
-    { op: 'key', perm: null, args: '{ type, key, code, alt, shift, ctrl, meta, repeat }', returns: 'true', does: 'look-api.js sends this for you: a keydown or keyup with ⌥ (Option / Alt) held, so Wizard\'s own ⌥ keys work while the Look has the keyboard, exactly as in Classic (⌥ held shows the keys of Home and Settings). A key the Look handles itself (it calls preventDefault) stays the Look\'s; plain keys never leave it.' },
+    { op: 'key', perm: null, args: '{ type, key, code, alt, shift, ctrl, meta, repeat }', returns: 'true', does: 'look-api.js sends this for you: a keydown or keyup with ⌥ (Option / Alt) held, so Wizard\'s own ⌥ keys work while the Look has the keyboard, exactly as in Classic (⌥ held shows the keys of Home and Settings). A key the Look handles itself (it calls preventDefault) stays the Look\'s; plain keys never leave it. Only keys that open or move: ⌥N (needs compose.open), ⌥K (chats.list), ⌥↓ ⌥↑ (chats.open), ⌥O ⌥A ⌥Space ⌥1-0 (apps.open) and the window keys; keys that speak or act on a chat never cross.' },
     { op: 'look.exit', perm: null, args: '', returns: 'true', does: 'Back to Classic (the owner\'s choice becomes Classic).' },
     // Classic's Home cards for a Look (wizard-ux issue 3204): read-only, each field copied by name (SERIALIZE below).
     { op: 'status.counts', perm: 'chats.list', args: '', returns: '{ ready, working, needs_you, snoozed }', does: 'How many of the owner\'s chats are in each state (the rows chats.list gives, counted).' },
@@ -839,12 +839,31 @@
     for (const [sel, name] of [['.wos-look-cog', 'settings'], ['.wos-look-home', 'home']]) { const b = cur.root.querySelector(sel); if (b) { if (k) b.dataset.key = k[name][1]; else delete b.dataset.key; } }
     if (k) cur.root.dataset.keys = 'true'; else delete cur.root.dataset.keys;
   }
+  /* The Wizard keys a Look may press (wizard-ux issue 3206), and the permission each would use; null = it only moves
+   * between and around the owner's own windows (the browser boundary's list). Keys that speak (⌥V C D, ⌥S on the
+   * desktop), send, or act on a chat (archive, snooze, …: with the Look in front no chat is in front) never cross. */
+  const KEY_PERMS = Object.freeze({
+    KeyN: 'compose.open', KeyK: 'chats.list', ArrowDown: 'chats.open', ArrowUp: 'chats.open', KeyO: 'apps.open', KeyA: 'apps.open', Space: 'apps.open',
+    ...Object.fromEntries(['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0'].map(d => [d, 'apps.open'])),
+    ...Object.fromEntries(['Backquote', 'BracketLeft', 'BracketRight', 'KeyF', 'KeyT', 'KeyW', 'KeyL', 'KeyR', 'KeyH', 'Minus', 'Equal', 'Slash'].map(k => [k, null])),
+  });
+  const keyAllowed = (look, code, ctrl, meta) => {
+    if (ctrl || meta || !Object.prototype.hasOwnProperty.call(KEY_PERMS, code)) return false;
+    const need = KEY_PERMS[code];
+    return !need || (Array.isArray(look?.permissions) && look.permissions.includes(need));
+  };
   function relayKey(a) {
     const c = cur; if (!c || !isObj(a) || !isDoc) return false;
-    const type = a.type === 'keydown' || a.type === 'keyup' ? a.type : '', key = word(a.key), code = word(a.code);
+    const type = a.type === 'keydown' || a.type === 'keyup' ? a.type : '', key = word(a.key);
+    let code = word(a.code);
     if (!type || !key) return false;
     try { if (document.activeElement !== c.frame || (typeof document.hasFocus === 'function' && !document.hasFocus())) return false; } catch (_) { return false; }
     const bare = key === 'Alt', alt = a.alt === true || bare, shift = a.shift === true, ctrl = a.ctrl === true, meta = a.meta === true, repeat = a.repeat === true;
+    // The frame can make a key up (user activation only says some input happened), so only the keys in KEY_PERMS cross,
+    // each only for a Look holding the permission it would use; ⌥ itself always comes as the left one (⌥Space is the
+    // picker then, never voice), as the browser boundary does for a sandboxed app (desktop/desktop-boundarykeys.js).
+    if (bare) code = 'AltLeft';
+    else if (alt && key !== 'Escape' && !(Object.values(lookKeys() || {}).some(k => k[0] === code)) && !keyAllowed(c.look, code, ctrl, meta)) return false;
     // Stepped aside with the keyboard still in the hidden frame: Esc is the shell's, to close what is in front.
     if (c.away) { if (key === 'Escape' && !alt && (type === 'keyup' || navigator.userActivation?.isActive === true)) try { (document.body || document.documentElement).dispatchEvent(new KeyboardEvent(type, { key, code, repeat, bubbles: true, cancelable: true })); } catch (_) {} return key === 'Escape'; }
     if (key === 'Escape') { if (type === 'keydown') keycaps(false); return true; }
