@@ -130,6 +130,8 @@ window.WizCore.skinHostParts.host = function ({ backClaims, BOOT_GUESS_MS, bootG
         draft: (look, text) => typeof s.contextDraft === 'function' ? !!s.contextDraft('look:' + look.id, { title: look.name, message: '' }, '', text) : false,
         talk: () => (typeof s.command === 'function' ? s.command() : window.__wos?.startVoice?.('auto')),
         settings: page => s.openSettings?.(page),
+        // A notification in Chats, opened the way its Chats row opens it (wizard-ux issue 3204).
+        openNote: id => this.inboxAct('open', String(id)),
         // What is in front, so a Look that stepped aside comes back once it is closed (wizard-ux issue 3095).
         route: () => s.route?.() || {},
         settingsOpen: () => !!s.settingsOpen?.(),

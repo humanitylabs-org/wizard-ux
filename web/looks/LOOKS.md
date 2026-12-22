@@ -146,6 +146,17 @@ each returns a Promise. `WizardLook.home(fn)` runs fn on Home, after look-api.js
 | `theme.get` | none |  | `{ skin, mode, colors: { bg, ink, accent, line }, wallpaper, wallpapers }` | The owner's skin and colours, to match them if the Look wants to; wallpaper is his wallpaper as an image URL on this Wizard ('' when it is not a picture) and wallpapers are Wizard's own scenes. |
 | `key` | none | `{ type, key, code, alt, shift, ctrl, meta, repeat }` | `true` | look-api.js sends this for you: a keydown or keyup with ⌥ (Option / Alt) held, so Wizard's own ⌥ keys work while the Look has the keyboard, exactly as in Classic (⌥ held shows the keys of Home and Settings). A key the Look handles itself (it calls preventDefault) stays the Look's; plain keys never leave it. |
 | `look.exit` | none |  | `true` | Back to Classic (the owner's choice becomes Classic). |
+| `status.counts` | `chats.list` |  | `{ ready, working, needs_you, snoozed }` | How many of the owner's chats are in each state (the rows chats.list gives, counted). |
+| `system.get` | `system.read` |  | `{ cpu, memory, disk: { usedPct, freeGB, totalGB }, warnings: [{ level, text, open }], machines: [{ name, role, online }], at }` | The server reading Home's Server card shows: cpu and memory are percent used (null when unknown), warnings are what Home flags (level warn or error; open is the Settings page to pass to settings.open), machines are the computers the Wizard runs work on, as Home names them. No addresses, paths or processes. at is ms since 1970 (0: no reading yet). |
+| `system.watch` | `system.read` |  | `true` | From now on the shell pushes { event: "system", data } (data as system.get) when the reading changes, at most once every 2 seconds. |
+| `ai.usage` | `ai.read` |  | `[{ provider, service, account_label, used_pct, unlimited, state, resets_at, at }]` | Each AI subscription as Home's AI card shows it: used_pct is the share of this week's limit used (null when unknown), unlimited is true with no weekly limit, state is ok, stale (Home shows it as the last known reading), unavailable or signed-out, resets_at and at are ms since 1970 (0: unknown). account_label is the name Home shows; never a key, token or full address. |
+| `ai.watch` | `ai.read` |  | `true` | From now on the shell pushes { event: "ai", data } (data as ai.usage) when it changes, at most once every 2 seconds. |
+| `notifications.list` | `notifications.read` |  | `[{ key, app, title, time, priority }]` | The notifications waiting in the owner's Chats, newest first: the title only (never the message), app is the app it came from ('' for Wizard's own), priority 1 to 5. |
+| `notifications.watch` | `notifications.read` |  | `true` | From now on the shell pushes { event: "notifications", data } (rows as notifications.list) when they change, at most once every 2 seconds. |
+| `notifications.open` | `notifications.read` | `{ key }` | `true` | The shell opens that notification the way its Chats row does, over the Look. The Look does not see it. |
+| `updates.get` | `system.read` |  | `{ available, version, latest, channel }` | Whether a WizardOS update is waiting: version is the one installed, latest the newest on this box's channel (everyone or testers; '' when unknown). |
+| `updates.open` | `system.read` |  | `true` | The shell opens Settings › About & updates over the Look. The owner installs from there; a Look never does. |
+| `settings.open` | none | `{ page? }` | `true` | The shell opens its Settings over the Look, at a page when one is named: look, updates, network, ai, notifications, storage, resources, about, chats, voice, devices, privacy, connections. |
 
 ## Permissions
 List in `look.json` `permissions` only what the Look uses; any other op answers `permission`. The owner sees them as:
@@ -160,6 +171,9 @@ List in `look.json` `permissions` only what the Look uses; any other op answers 
 | `apps.list` | See which apps you have |
 | `apps.open` | Open your apps |
 | `voice.start` | Start talking to Wizard |
+| `system.read` | See your server's CPU, memory, disk and machine status, and whether an update is waiting |
+| `ai.read` | See how much of your AI plans you have used this week |
+| `notifications.read` | See the titles of the notifications waiting in your Chats |
 
 `chats.read` is the only one that lets a Look see message text (`last` on each chat row). Opening a chat, an app,
 the composer or voice is always Wizard's own window over the Look: the Look never sees what is in it and never sends.

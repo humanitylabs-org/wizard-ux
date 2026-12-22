@@ -29,6 +29,7 @@ function terminal({ apps, chats = [] }) {
     chats: { list: () => ok(chats), watch: fn => { watch.chats = fn; return ok(() => {}); }, open: (id) => { calls.push('chat:' + id); return ok(true); } },
     apps: { list: () => ok(apps), watch: fn => { watch.apps = fn; return ok(() => {}); }, open: id => { calls.push('app:' + id); return ok(true); } },
     compose: { open: () => { calls.push('compose'); return ok(true); } },
+    system: { get: () => ok(null), watch: () => ok(() => {}) }, ai: { usage: () => ok([]), watch: () => ok(() => {}) },
   };
   const ctx = { document, WizardLook, Date, Math, JSON, Promise, String, Number, Map, Set, Object, Array,
     setTimeout: (f, ms) => { timers.push({ f, ms }); return timers.length; }, clearTimeout: id => { if (timers[id - 1]) timers[id - 1].f = null; },

@@ -105,10 +105,35 @@
     const a = e.target.closest('button[data-app]'); if (a) L.apps.open(a.dataset.app, a).catch(() => {});
   });
   $('new').addEventListener('click', () => L.compose.open().catch(() => {}));
-  const opts = o => { document.body.dataset.phosphor = (o && o.phosphor) || 'green'; };
+  /* `$ status` (wizard-ux issue 3204): one line of Home's Server and AI cards, from system.get and ai.usage.
+   * "cpu 12% · mem 40% · disk 63% (82 GB free) · claude 34% · chatgpt 8%"; what Home flags goes on the line under it. */
+  let sys = null, ai = [], showSys = true;
+  const val = (name, v, hot) => { const b = document.createElement('b'); b.textContent = v == null ? '--' : v + '%'; if (v != null && v >= hot) b.className = 'hot'; return [name + ' ', b]; };
+  function paintSys() {
+    $('sys').hidden = !showSys || (!sys && !ai.length);
+    if ($('sys').hidden) return;
+    const parts = [];
+    if (sys) {
+      parts.push(val('cpu', sys.cpu, 90), val('mem', sys.memory, 90), val('disk', sys.disk && sys.disk.usedPct, 90));
+      if (sys.disk && sys.disk.freeGB != null) parts[parts.length - 1].push(` (${sys.disk.freeGB}\u00a0GB free)`);
+    }
+    for (const a of ai) {
+      const name = String(a.provider || a.service || 'ai').toLowerCase();
+      parts.push(a.state === 'signed-out' ? [name + ' signed out'] : a.unlimited ? [name + ' no limit'] : val(name, a.used_pct, 85));
+    }
+    $('sys-line').replaceChildren(...parts.flatMap((p, i) => i ? [' · ', ...p] : p));
+    const warn = sys && sys.warnings || [];
+    $('sys-warn').hidden = !warn.length;
+    $('sys-warn').textContent = warn.map(w => '! ' + w.text).join('  ');
+  }
+  const opts = o => { document.body.dataset.phosphor = (o && o.phosphor) || 'green'; showSys = !o || o.status !== false; paintSys(); };
   L.options.watch(opts);
   Promise.all([L.options.get().then(opts).catch(() => {}), L.chats.list().then(r => { rows = r || []; paint(); }).catch(() => paint()), L.apps.list().then(paintApps).catch(() => {})])
     .finally(() => L.ready());
   L.chats.watch(r => { rows = r || []; paint(); if (document.body.dataset.keys) keys(true); }).catch(() => {});
   L.apps.watch(paintApps).catch(() => {}); // an older Wizard without apps.watch: the list as it was at load
+  L.system.get().then(d => { sys = d; paintSys(); }).catch(() => {});
+  L.ai.usage().then(d => { ai = d || []; paintSys(); }).catch(() => {});
+  L.system.watch(d => { sys = d; paintSys(); }).catch(() => {});
+  L.ai.watch(d => { ai = d || []; paintSys(); }).catch(() => {});
 })();

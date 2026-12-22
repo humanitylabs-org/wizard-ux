@@ -3,6 +3,8 @@
  * shell, which checks each call against the Look's look.json permissions. Uncaught errors are reported for you.
  *   WizardLook.ready() · .chats.list() · .chats.watch(fn) · .chats.open(id, at?) · .compose.open(text) · .apps.list()
  *   .apps.watch(fn) · .apps.open(id, at?) · .voice.start() · .options.get() · .options.watch(fn) · .theme.get() · .home(fn) · .exit() · .call(op, args)
+ *   .status.counts() · .system.get() · .system.watch(fn) · .ai.usage() · .ai.watch(fn) · .notifications.list()
+ *   .notifications.watch(fn) · .notifications.open(key) · .updates.get() · .updates.open() · .settings.open(page?)
  * On a phone Wizard draws its own Home (bottom left) and Settings (bottom right) over the Look. Home scrolls the Look back
  * to the top for you; .home(fn) also runs fn, to show the Look's main view (close a menu, pick its first tab).
  * Wizard's ⌥ (Option / Alt) keys work in a Look as in Classic: every keydown / keyup with ⌥ held goes to the shell
@@ -13,7 +15,7 @@
   'use strict';
   const API = 'wizard.look/1', host = window.parent;
   let seq = 0;
-  const wait = new Map(), on = { chats: new Set(), apps: new Set(), options: new Set(), theme: new Set(), home: new Set() };
+  const wait = new Map(), on = { chats: new Set(), apps: new Set(), options: new Set(), theme: new Set(), home: new Set(), system: new Set(), ai: new Set(), notifications: new Set() };
   function call(op, args) {
     return new Promise((resolve, reject) => {
       const id = 'c' + (++seq);
@@ -65,6 +67,13 @@
     voice: Object.freeze({ start: () => call('voice.start') }),
     options: Object.freeze({ get: () => call('options.get'), watch: fn => sub('options', fn) }),
     theme: Object.freeze({ get: () => call('theme.get') }),
+    // Classic's Home cards (wizard-ux issue 3204): each needs its permission in look.json (see LOOKS.md).
+    status: Object.freeze({ counts: () => call('status.counts') }),
+    system: Object.freeze({ get: () => call('system.get'), watch: fn => { const off = sub('system', fn); return call('system.watch').then(() => off); } }),
+    ai: Object.freeze({ usage: () => call('ai.usage'), watch: fn => { const off = sub('ai', fn); return call('ai.watch').then(() => off); } }),
+    notifications: Object.freeze({ list: () => call('notifications.list'), watch: fn => { const off = sub('notifications', fn); return call('notifications.watch').then(() => off); }, open: key => call('notifications.open', { key }) }),
+    updates: Object.freeze({ get: () => call('updates.get'), open: () => call('updates.open') }),
+    settings: Object.freeze({ open: page => call('settings.open', page ? { page } : null) }),
     home: fn => sub('home', fn),
     exit: () => call('look.exit'),
   });

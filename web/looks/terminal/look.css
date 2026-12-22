@@ -13,6 +13,10 @@ p, h2 { margin: 0; font: inherit; }
 .cmd { margin-top: 14px; color: var(--hi); overflow-wrap: anywhere; }
 .cmd:first-child { margin-top: 0; }
 .out { color: var(--dim); }
+#sys + .cmd { margin-top: 14px; }
+#sys-line { overflow-wrap: anywhere; }
+#sys-line b { color: var(--hi); font-weight: 400; }
+#sys-line b.hot, .warn { color: var(--warn); }
 section { margin-top: 12px; }
 h2 { color: var(--warn); }
 h2 .n { color: var(--dim); }

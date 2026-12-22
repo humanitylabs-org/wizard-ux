@@ -238,7 +238,9 @@ test('look.json files of the built-in Looks are valid, listed, and ship a previe
   assert.deepEqual(index.gallery, GALLERY, 'every shipped Look is pre-installed (wizard-os#1743: Guild Hall too)');
   for (const id of SHIPPED.filter(x => !['pasture', 'office'].includes(x))) {
     const data = JSON.parse(read(`web/looks/${id}/look.json`));
-    assert.deepEqual([...ctx.manifest(data, { id, base: '' }).permissions], ['chats.list', 'chats.watch', 'chats.open', 'apps.list', 'apps.open', 'compose.open'], `${id} permissions`);
+    // Issue 3204: Terminal also reads Home's server and AI readings for its `$ status` line.
+    const extra = id === 'terminal' ? ['system.read', 'ai.read'] : [];
+    assert.deepEqual([...ctx.manifest(data, { id, base: '' }).permissions], ['chats.list', 'chats.watch', 'chats.open', 'apps.list', 'apps.open', 'compose.open', ...extra], `${id} permissions`);
   }
   assert.equal(ctx.manifest({ look: 1, id: 'x', api: 'wizard.look/1', entry: '../escape.html' }, { base: '' }), null, 'no path out of the folder');
   assert.equal(ctx.manifest({ look: 1, id: 'classic', api: 'wizard.look/1', shells: ['desktop', 'phone'] }, { base: '' }), null, 'Classic is not a Look');
