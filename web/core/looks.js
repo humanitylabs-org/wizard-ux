@@ -54,11 +54,13 @@
     { op: 'chats.watch', perm: 'chats.watch', args: '', returns: 'true', does: 'From now on the shell pushes { event: "chats", data: rows } whenever the chats change (rows as chats.list).' },
     { op: 'chats.open', perm: 'chats.open', args: '{ id, anchor? }', returns: 'true', does: 'The shell opens the real thread in its own window over the Look, placed and styled by look.json `windows`; anchor { x, y } (the tapped spot) makes it grow from there. The Look does not see it.' },
     { op: 'compose.open', perm: 'compose.open', args: '{ text? }', returns: 'true', does: 'The shell opens its composer with the text as an unsent draft. The Look never sends.' },
-    { op: 'apps.list', perm: 'apps.list', args: '', returns: '[{ id, name, icon, badge }]', does: 'The owner\'s apps; icon is a URL on this Wizard, badge a short count or empty.' },
+    { op: 'apps.list', perm: 'apps.list', args: '', returns: '[{ id, name, icon, badge, open }]', does: 'The owner\'s apps; icon is a URL on this Wizard, badge a short count or empty, open true while the app has a window (on any desk).' },
+    { op: 'apps.watch', perm: 'apps.list', args: '', returns: 'true', does: 'From now on the shell pushes { event: "apps", data: rows } when the apps change (an app opens or closes; a badge that changed rides along with the next push; rows as apps.list), at most about twice a second.' },
     { op: 'apps.open', perm: 'apps.open', args: '{ id, anchor? }', returns: 'true', does: 'The shell opens the real app window over the Look (placed as chats.open). The Look never gets the app frame.' },
     { op: 'voice.start', perm: 'voice.start', args: '', returns: 'true', does: 'Starts the shell\'s own talk / command path (the orb), over the Look.' },
     { op: 'options.get', perm: null, args: '', returns: '{ <option id>: value }', does: 'This Look\'s options as the owner set them in Settings › Look (defaults filled in). Pushed again as { event: "options" } on change.' },
     { op: 'theme.get', perm: null, args: '', returns: '{ skin, mode, colors: { bg, ink, accent, line }, wallpaper, wallpapers }', does: 'The owner\'s skin and colours, to match them if the Look wants to; wallpaper is his wallpaper as an image URL on this Wizard (\'\' when it is not a picture) and wallpapers are Wizard\'s own scenes.' },
+    { op: 'key', perm: null, args: '{ type, key, code, alt, shift, ctrl, meta, repeat }', returns: 'true', does: 'look-api.js sends this for you: a keydown or keyup with ⌥ (Option / Alt) held, so Wizard\'s own ⌥ keys work while the Look has the keyboard, exactly as in Classic (⌥ held shows the keys of Home and Settings). A key the Look handles itself (it calls preventDefault) stays the Look\'s; plain keys never leave it. Only keys that open or move: ⌥N (needs compose.open), ⌥K (chats.list), ⌥↓ ⌥↑ (chats.open), ⌥O ⌥A ⌥Space ⌥1-0 (apps.open) and the window keys; keys that speak or act on a chat never cross.' },
     { op: 'look.exit', perm: null, args: '', returns: 'true', does: 'Back to Classic (the owner\'s choice becomes Classic).' },
     // Classic's Home cards for a Look (wizard-ux issue 3204): read-only, each field copied by name (SERIALIZE below).
     { op: 'status.counts', perm: 'chats.list', args: '', returns: '{ ready, working, needs_you, snoozed }', does: 'How many of the owner\'s chats are in each state (the rows chats.list gives, counted).' },
@@ -280,11 +282,8 @@
     // Only a chat chats.list could have named (not hidden or archived).
     if (op === 'chats.open' && !(ctx.live?.()?.sessions || []).some(s => s?.id === id && !s.hidden && !s.archived)) return { ok: false, error: 'not-found' };
     if (!sh) return { ok: false, error: 'not-ready' };
-    if (op === 'apps.list') {
-      const label = x => { try { return String(globalThis.WizCore?.workspaceNav?.label?.(x) || ''); } catch (_) { return ''; } };
-      const list = (() => { try { return sh.apps() || []; } catch (_) { return []; } })();
-      return { ok: true, result: list.filter(a => isObj(a) && typeof a.id === 'string').slice(0, 200).map(a => ({ id: a.id, name: String(globalThis.WizCore?.listName?.(a) || a.name || a.id).slice(0, 60), icon: appIcon(a), badge: label(a.id).slice(0, 8) })) };
-    }
+    if (op === 'apps.list') return { ok: true, result: appRows(sh) };
+    if (op === 'apps.watch') { ctx.watchApps?.(); return { ok: true, result: true }; }
     // { anchor: { x, y } }: where in the Look it was tapped (the Look's own pixels), so the window grows from there.
     const an = isObj(args) && isObj(args.anchor) ? args.anchor : null;
     const anchor = an && [an.x, an.y].every(v => typeof v === 'number' && Number.isFinite(v)) ? { x: Math.round(an.x), y: Math.round(an.y) } : null;
@@ -298,6 +297,13 @@
     } catch (_) { done = false; }
     if (!done) ctx.back?.(); else ctx.opened?.();
     return done ? { ok: true, result: true } : { ok: false, error: 'failed' };
+  }
+  /* apps.list rows: only these fields (open: the app has a window now, the shell's own list, wizard-ux issue 3206). */
+  function appRows(sh) {
+    const label = x => { try { return String(globalThis.WizCore?.workspaceNav?.label?.(x) || ''); } catch (_) { return ''; } };
+    const list = (() => { try { return sh.apps() || []; } catch (_) { return []; } })();
+    const open = new Set((() => { try { const l = sh.openApps?.(); return Array.isArray(l) ? l : []; } catch (_) { return []; } })());
+    return list.filter(a => isObj(a) && typeof a.id === 'string').slice(0, 200).map(a => ({ id: a.id, name: String(globalThis.WizCore?.listName?.(a) || a.name || a.id).slice(0, 60), icon: appIcon(a), badge: label(a.id).slice(0, 8), open: open.has(a.id) }));
   }
   /* An app's picture as an image URL a Look's <img> may load: its logo or own icon file on this Wizard, else its sigil's
    * mask as a data: SVG (the shell's own rows carry icon markup, never a URL). '' when there is none. */
@@ -398,7 +404,7 @@
   }
 
   /* ---- the frame ---- */
-  let cur = null, watching = false, lastRows = '', liveOff = null;
+  let cur = null, watching = false, lastRows = '', liveOff = null, appsOff = null, lastApps = '';
   const post = m => { try { cur?.frame.contentWindow?.postMessage({ api: API, ...m }, '*'); } catch (_) {} };
   const shellAdapter = () => {
     const s = window.WosSkinHost?.looksShell;
@@ -455,9 +461,12 @@
     let st = false; try { st = !!sh?.settingsOpen?.(); } catch (_) {}
     const before = w.before || {};
     // Settings, or where an action in it went (a chat, an app or a draft it opened, e.g. Privacy's Ask my Wizard).
-    if (w.kind === 'settings') return st || (realThread(r) && r.thread !== before.thread) || draftUp(r) || (r.thread === '__new__' && before.thread !== '__new__') || (!!appOf(r) && appOf(r) !== 'settings' && appOf(r) !== appOf(before));
+    if (w.kind === 'settings') return st || (realThread(r) && r.thread !== before.thread) || draftUp(r) || (r.thread === '__new__' && before.thread !== '__new__') || (!!appOf(r) && appOf(r) !== 'settings' && appOf(r) !== appOf(before) && !(w.apps || []).includes(appOf(r)));
     if (st) return true; // Settings opened on top of what the Look opened: still away
     if (r.home) return false; // Home (the phone's Home tab, Back to Home, the desktop's Home): the Look is Home
+    // A Wizard ⌥ key pressed in the Look (relayKey): whatever it put in front, until that is gone again.
+    // (an app that had a window already, in front once that closes, is not what the key opened)
+    if (w.kind === 'key') return (w.layers != null && layersOf(sh) > w.layers) || (realThread(r) && r.thread !== before.thread) || draftUp(r) || (!!appOf(r) && appOf(r) !== appOf(before) && !(w.apps || []).includes(appOf(r)));
     // The tapped chat, or another one he went on to from it; not the chat that was already open behind the Look.
     if (w.kind === 'thread') return (!!w.id && r.thread === w.id) || (realThread(r) && r.thread !== before.thread) || draftUp(r);
     if (w.kind === 'compose') return (realThread(r) && r.thread !== before.thread) || draftUp(r);
@@ -492,20 +501,36 @@
       w.done = w.inner = w.surface = false;
     }, CLOSE_SETTLE_MS);
   }
-  function away(kind = 'voice', id = '', anchor = null) {
+  // The overlays open in the shell's Back order (a layout's menu or pop, looksShell.layers).
+  const layersOf = sh => { try { const n = sh?.layers?.(); return Number.isFinite(n) ? n : 0; } catch (_) { return 0; } };
+  // <html data-look-own>: the chat list / app switcher this Look brings its own of (ownOf).
+  function ownMark(look) {
+    if (!isDoc) return;
+    const own = ownOf(look);
+    if (own.length) document.documentElement.dataset.lookOwn = own.join(' '); else delete document.documentElement.dataset.lookOwn;
+  }
+  function away(kind = 'voice', id = '', anchor = null, pre = null, keyed = false) {
     if (!cur) return;
+    // A Wizard key played from the Look (relayKey, kind 'key' or the Settings it opened) asked for Classic's own UI, which
+    // may be the chat list or app switcher the Look brings its own of (⌥K's search, ⌥O, ⌥A): while stepped aside for
+    // it, Classic keeps them, exactly as on Classic (data-look-own off until the Look is back).
+    if (keyed) { if (isDoc) delete document.documentElement.dataset.lookOwn; } else if (cur.keyed) ownMark(cur.look);
+    cur.keyed = !!keyed;
     cur.away = true; cur.root.dataset.away = 'true'; if (isDoc) document.documentElement.dataset.lookAway = 'true';
     paintPlace(anchor);
     // The tap in the Look's frame was the owner's gesture: the phone's Back guard is armed now, so Back from what opens
     // comes back here instead of leaving Wizard.
     try { shellAdapter()?.armBack?.(); } catch (_) {}
     // Keys go to the shell now (Esc closes what opened), not to the hidden Look frame the tap came from.
-    try { if (document.activeElement === cur.frame) cur.frame.blur(); } catch (_) {}
+    // (Focus moves to the shell's own cog first, as a tap on it does, so the keyboard really leaves the frame.)
+    try { if (document.activeElement === cur.frame) { cur.frame.blur(); cur.root.querySelector('.wos-look-cog')?.focus({ preventScroll: true }); } } catch (_) {}
     clearTimeout(cur.aside?.t);
     const sh = shellAdapter();
-    let before = {}; try { before = sh?.route?.() || {}; } catch (_) {}
-    const w = { kind, id, before, snap: null, t: 0 };
-    cur.aside = w;
+    let before = pre || {}; if (!pre) try { before = sh?.route?.() || {}; } catch (_) {}
+    // (and the apps that had a window already: one of them in front once Settings closes is not where Settings went)
+    let apps = []; try { apps = sh?.openApps?.() || []; } catch (_) {}
+    const w = { kind, id, before, apps, snap: null, t: 0 };
+    cur.aside = w; keycaps(false);
     if (!cur.offClosed) { try { cur.offClosed = sh?.onClosed?.(onShellClosed) || null; } catch (_) { cur.offClosed = null; } }
     paintCog();
   }
@@ -518,6 +543,7 @@
     if (!cur) return;
     clearTimeout(cur.aside?.t); cur.aside = null;
     cur.away = false; delete cur.root.dataset.away; if (isDoc) delete document.documentElement.dataset.lookAway;
+    if (cur.keyed) { cur.keyed = false; ownMark(cur.look); }
     paintPlace();
     // Nothing the shell opened stays in front of (or behind) the Look: Settings left open closes.
     try { const sh = shellAdapter(); if (sh?.settingsOpen?.()) sh.closeSettings?.(); } catch (_) {}
@@ -749,6 +775,7 @@
     root.append(frame, home, cog);
     cur = { look, root, frame, ready: false, errors: [], loads: 0, away: false, aside: null, timer: 0, offClosed: null, feeds: {}, viewer: false };
     const mine = cur;
+    frame.addEventListener('blur', () => { if (cur === mine) keycaps(false); });
     frame.addEventListener('load', () => { if (++mine.loads > 1 && cur === mine) fail(look, 'tried to leave its page'); });
     mine.timer = setTimeout(() => { if (cur === mine && !mine.ready) fail(look, 'did not start'); }, READY_MS);
     frame.src = look.entry;
@@ -756,8 +783,7 @@
     // the Look, so the Look must sit outside that page.
     document.documentElement.append(root);
     document.documentElement.dataset.look = look.id;
-    const own = ownOf(look);
-    if (own.length) document.documentElement.dataset.lookOwn = own.join(' '); else delete document.documentElement.dataset.lookOwn;
+    ownMark(look);
     paintTheme(look);
     // The cog follows the shell's own one (a layout repaint, a resize, the phone turning).
     mine.cogTick = setInterval(() => { if (cur === mine && !mine.away && !document.hidden) placeCog(); }, 1500);
@@ -768,6 +794,7 @@
     if (!cur) return;
     clearTimeout(cur.timer); clearInterval(cur.cogTick); clearTimeout(cur.aside?.t); unfeed(cur); try { cur.offClosed?.(); } catch (_) {} cur.root.remove(); cur = null; watching = false; lastRows = '';
     if (liveOff) { try { liveOff(); } catch (_) {} liveOff = null; }
+    if (appsOff) { try { appsOff(); } catch (_) {} appsOff = null; } lastApps = '';
     if (isDoc) { delete document.documentElement.dataset.look; delete document.documentElement.dataset.lookOwn; delete document.documentElement.dataset.lookAway; delete document.documentElement.dataset.lookPlace; delete document.documentElement.dataset.lookGrow; document.documentElement.style?.removeProperty?.('--lk-min'); }
     windowSize(false); // gone while a window was placed (Classic picked from Settings, the switch off): the real window again
     paintTheme(null);
@@ -779,6 +806,88 @@
     let t = 0;
     const push = () => { if (!cur || !watching) return; const rows = chatRows(L.sessions, L, cur.look.permissions), key = JSON.stringify(rows); if (key === lastRows) return; lastRows = key; post({ event: 'chats', data: rows }); };
     liveOff = L.onChange(() => { clearTimeout(t); t = setTimeout(push, 400); });
+  }
+  /* apps.watch (wizard-ux issue 3206): the apps rows again whenever the shell reports a change (a desk or window came or
+   * went), sent only when they differ, at most every APPS_MS. */
+  const APPS_MS = 500;
+  function watchApps() {
+    if (appsOff || !cur) return;
+    const sh = shellAdapter(); if (!sh?.onChanged) return;
+    const mine = cur;
+    lastApps = JSON.stringify(appRows(sh));
+    let t = 0, at = 0;
+    const push = () => { t = 0; if (cur !== mine) return; at = Date.now(); const rows = appRows(shellAdapter() || sh), key = JSON.stringify(rows); if (key === lastApps) return; lastApps = key; post({ event: 'apps', data: rows }); };
+    appsOff = sh.onChanged(() => { if (!t) t = setTimeout(push, Math.max(120, APPS_MS - (Date.now() - at))); });
+  }
+  /* Wizard's ⌥ keys inside a Look (wizard-ux issue 3206). The Look's frame is an opaque origin, so a key pressed in it never
+   * reaches the shell: look-api.js sends each keydown / keyup that carries ⌥ (and ⌥ itself), and the shell plays it into
+   * its own key handling as if it had been pressed in Classic. Only while the frame has the keyboard and the Look is in
+   * front, and a ⌥ + key only with the browser's user activation (a real key press in the frame activates the shell, a
+   * page that only posts messages never does). Settings and Home are the Look's own two buttons over it: their keys do
+   * what those buttons do, and while ⌥ is held each shows its key. Esc: nothing of the shell is in front of the Look, so
+   * it only puts the keycaps away (Classic's Esc there would close a window the owner cannot see). Whatever a played key
+   * puts in front (the composer, Settings, a chat, an app), the Look steps aside for and comes back after. */
+  const word = v => (typeof v === 'string' && v.length <= 32 ? v : '');
+  const lookKeys = () => {
+    if (shellType() === 'phone') return null;
+    return window.WosSkinHost?.layout === 'ai-apps' ? { settings: ['KeyS', 'S'], home: ['KeyH', 'H'] } : { settings: ['Comma', ','], home: ['Backquote', '`'] };
+  };
+  function keycaps(on) {
+    if (!cur) return;
+    clearTimeout(keycaps.t);
+    const k = on ? lookKeys() : null;
+    for (const [sel, name] of [['.wos-look-cog', 'settings'], ['.wos-look-home', 'home']]) { const b = cur.root.querySelector(sel); if (b) { if (k) b.dataset.key = k[name][1]; else delete b.dataset.key; } }
+    if (k) cur.root.dataset.keys = 'true'; else delete cur.root.dataset.keys;
+  }
+  /* The Wizard keys a Look may press (wizard-ux issue 3206), and the permission each would use; null = it only moves
+   * between and around the owner's own windows (the browser boundary's list). Keys that speak (⌥V C D, ⌥S on the
+   * desktop), send, or act on a chat (archive, snooze, …: with the Look in front no chat is in front) never cross. */
+  const KEY_PERMS = Object.freeze({
+    KeyN: 'compose.open', KeyK: 'chats.list', ArrowDown: 'chats.open', ArrowUp: 'chats.open', KeyO: 'apps.open', KeyA: 'apps.open', Space: 'apps.open',
+    ...Object.fromEntries(['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0'].map(d => [d, 'apps.open'])),
+    ...Object.fromEntries(['Backquote', 'BracketLeft', 'BracketRight', 'KeyF', 'KeyT', 'KeyW', 'KeyL', 'KeyR', 'KeyH', 'Minus', 'Equal', 'Slash'].map(k => [k, null])),
+  });
+  const keyAllowed = (look, code, ctrl, meta) => {
+    if (ctrl || meta || !Object.prototype.hasOwnProperty.call(KEY_PERMS, code)) return false;
+    const need = KEY_PERMS[code];
+    return !need || (Array.isArray(look?.permissions) && look.permissions.includes(need));
+  };
+  function relayKey(a) {
+    const c = cur; if (!c || !isObj(a) || !isDoc) return false;
+    const type = a.type === 'keydown' || a.type === 'keyup' ? a.type : '', key = word(a.key);
+    let code = word(a.code);
+    if (!type || !key) return false;
+    try { if (document.activeElement !== c.frame || (typeof document.hasFocus === 'function' && !document.hasFocus())) return false; } catch (_) { return false; }
+    const bare = key === 'Alt', alt = a.alt === true || bare, shift = a.shift === true, ctrl = a.ctrl === true, meta = a.meta === true, repeat = a.repeat === true;
+    // The frame can make a key up (user activation only says some input happened), so only the keys in KEY_PERMS cross,
+    // each only for a Look holding the permission it would use; ⌥ itself always comes as the left one (⌥Space is the
+    // picker then, never voice), as the browser boundary does for a sandboxed app (desktop/desktop-boundarykeys.js).
+    if (bare) code = 'AltLeft';
+    else if (alt && key !== 'Escape' && !(Object.values(lookKeys() || {}).some(k => k[0] === code)) && !keyAllowed(c.look, code, ctrl, meta)) return false;
+    // Stepped aside with the keyboard still in the hidden frame: Esc is the shell's, to close what is in front.
+    if (c.away) { if (key === 'Escape' && !alt && (type === 'keyup' || navigator.userActivation?.isActive === true)) try { (document.body || document.documentElement).dispatchEvent(new KeyboardEvent(type, { key, code, repeat, bubbles: true, cancelable: true })); } catch (_) {} return key === 'Escape'; }
+    if (key === 'Escape') { if (type === 'keydown') keycaps(false); return true; }
+    if (!alt) return false;
+    if (bare) { if (type === 'keyup') keycaps(false); else if (!repeat && !shift && !ctrl && !meta) { clearTimeout(keycaps.t); keycaps.t = setTimeout(() => { if (cur === c && !c.away) keycaps(true); }, 300); } }
+    else if (type === 'keydown') {
+      keycaps(false);
+      if (navigator.userActivation?.isActive !== true) return false;
+      const k = lookKeys();
+      if (k && !shift && !ctrl && !meta && (code === k.settings[0] || code === k.home[0])) { if (!repeat) { if (code === k.settings[0]) openSettings(); else goHome(); } return true; }
+    }
+    const sh = shellAdapter();
+    let before = {}, st = false; const layers = layersOf(sh); try { before = sh?.route?.() || {}; st = !!sh?.settingsOpen?.(); } catch (_) {}
+    try { (document.body || document.documentElement).dispatchEvent(new KeyboardEvent(type, { key, code, altKey: alt, shiftKey: shift, ctrlKey: ctrl, metaKey: meta, repeat, bubbles: true, cancelable: true, composed: true })); } catch (_) { return false; }
+    if (type !== 'keydown' || bare) return true;
+    setTimeout(() => {
+      if (cur !== c || c.away) return;
+      let r = {}, now = false; try { r = sh?.route?.() || {}; now = !!sh?.settingsOpen?.(); } catch (_) {}
+      const el = document.activeElement, moved = !!el && el !== c.frame && el !== document.body && !c.root.contains(el);
+      if (now && !st) { away('settings', '', null, before, true); opened(); }
+      else if ((!r.home && !same(r, before)) || moved || layersOf(sh) > layers) { away('key', '', null, before, true); if (cur.aside) cur.aside.layers = layers; opened(); }
+      else if (r.home && !before.home) goHome();
+    }, CLOSE_SETTLE_MS);
+    return true;
   }
   /* Home's readings for a Look (wizard-ux issue 3204). The Look's frame counts as a viewer of them (WosResources.watch),
    * so while it is on screen they refresh at Home's own pace; no polling of its own. A *.watch push goes only when the
@@ -820,11 +929,12 @@
     const m = e.data; if (!isObj(m) || m.api !== API || typeof m.op !== 'string') return;
     const msgId = typeof m.id === 'string' || typeof m.id === 'number' ? m.id : null;
     if (m.op === 'ready') { c.ready = true; clearTimeout(c.timer); }
+    if (m.op === 'key') { relayKey(m.args); return; } // no answer: a key is fire and forget
     if (m.op === 'error') {
       const now = Date.now(); c.errors = c.errors.filter(t => now - t < ERROR_WINDOW); c.errors.push(now);
       if (c.errors.length >= ERRORS) return fail(c.look, 'kept failing');
     }
-    const r = await handle(m.op, m.args, { look: c.look, shellType: shellType(), options: () => optionsOf(c.look, state.chosen.options), shell: shellAdapter, live: () => window.WizLive, theme, away, opened, back, exit: () => choose(CLASSIC), watch, sources, fresh, feed });
+    const r = await handle(m.op, m.args, { look: c.look, shellType: shellType(), options: () => optionsOf(c.look, state.chosen.options), shell: shellAdapter, live: () => window.WizLive, theme, away, opened, back, exit: () => choose(CLASSIC), watch, sources, fresh, feed, watchApps, key: relayKey });
     if (cur === c && msgId !== null) post({ id: msgId, ...r });
   });
 

@@ -210,10 +210,10 @@ test('the built-in Terminal Look draws its `$ status` line from system.get and a
   const sys = (await p.send('system.get')).result, ai = (await p.send('ai.usage')).result;
   const watchers = {};
   const ok = v => Promise.resolve(v);
-  const WizardLook = { ready: () => ok(true), chats: { list: () => ok([]), watch: () => ok(() => {}), open: () => ok(true) }, apps: { list: () => ok([]), open: () => ok(true) },
+  const WizardLook = { ready: () => ok(true), chats: { list: () => ok([]), watch: () => ok(() => {}), open: () => ok(true) }, apps: { list: () => ok([]), watch: () => ok(() => {}), open: () => ok(true) },
     compose: { open: () => ok(true) }, options: { get: () => ok({ phosphor: 'green', status: true }), watch: fn => { watchers.options = fn; } },
     system: { get: () => ok(sys), watch: fn => { watchers.system = fn; return ok(() => {}); } }, ai: { usage: () => ok(ai), watch: fn => { watchers.ai = fn; return ok(() => {}); } } };
-  const ctx = { document, window: null, WizardLook, Date, Promise, String, Math };
+  const ctx = { document, window: null, WizardLook, Date, Promise, String, Math, addEventListener() {}, setTimeout, clearTimeout };
   ctx.window = ctx;
   vm.createContext(ctx); vm.runInContext(read('web/looks/terminal/look.js'), ctx);
   for (let i = 0; i < 5; i++) await new Promise(setImmediate);

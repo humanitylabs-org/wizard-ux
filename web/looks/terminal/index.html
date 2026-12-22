@@ -16,9 +16,13 @@
   <section aria-labelledby="h-run"><h2 id="h-run"># working</h2><div class="list" id="l-run"></div></section>
   <section aria-labelledby="h-done"><h2 id="h-done"># done</h2><div class="list" id="l-done"></div></section>
   <p id="empty" class="out" hidden>no chats yet. type new to start one.</p>
-  <p class="cmd"><span class="ps">wizard@home:~$</span> apps</p>
-  <nav id="apps" aria-label="Your apps"></nav>
-  <p class="cmd"><span class="ps">wizard@home:~$</span> <button id="new" type="button" data-compose aria-label="New message">new</button><span class="cursor" aria-hidden="true"></span></p>
+  <div id="appsbox">
+    <p class="cmd"><span class="ps">wizard@home:~$</span> apps --open</p>
+    <nav id="apps-open" class="apps" aria-label="Open apps"></nav>
+    <p class="cmd"><span class="ps">wizard@home:~$</span> apps --all</p>
+    <nav id="apps" class="apps" aria-label="Other apps"></nav>
+  </div>
+  <p class="cmd"><span class="ps">wizard@home:~$</span> <button id="new" type="button" data-compose data-key="N" aria-label="New message">new</button><span class="cursor" aria-hidden="true"></span></p>
 </main>
 <script src="../look-api.js"></script>
 <script src="look.js"></script>

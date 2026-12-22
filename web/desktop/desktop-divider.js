@@ -39,11 +39,15 @@ window.WizCore.desktopParts.divider = function ({ $$, stage, store, winEl }) {
     // A Chats window whose list is hidden (narrow and showing a thread, or a chat panel beside a docked list): its rows
     // still count, in list order.
     const folded = !!winEl(id)?.querySelector('.pane-list') && !winEl(id).querySelector('.pane-list').getClientRects().length;
-    const threads = $$('.pane-list .ch-sec[data-sec="ready"] .ch-row[data-chopen]', winEl(id) || document.createElement('div')).filter(r => folded || r.getClientRects().length).sort(byTop);
+    // (its notification rows too: a Look that draws its own chats hides the list while ⌥↓ walks it, wizard-ux issue 3206)
+    // Hidden rows have no place on screen: list (document) order then.
+    const shown = r => (folded && !!winEl(id)?.contains(r)) || r.getClientRects().length > 0;
+    const order = folded ? (a, b) => (a.compareDocumentPosition(b) & 4 ? -1 : 1) : byTop;
+    const threads = $$('.pane-list .ch-sec[data-sec="ready"] .ch-row[data-chopen]', winEl(id) || document.createElement('div')).filter(shown).sort(order);
     // Listed among the chats (inbox list mode): the list's own rows, in on-screen order with everything else.
-    const own = $$('.pane-list .ch-sec[data-sec="ready"] .ch-notif-row[data-chnotif]', winEl(id) || document.createElement('div')).filter(r => r.getClientRects().length);
-    if (own.length) return [...threads, ...own].sort(byTop);
-    const notes = $$('.pane-list .ch-sec[data-sec="ready"] [data-chnotif]', document).filter(r => r.getClientRects().length).sort(byTop);
+    const own = $$('.pane-list .ch-sec[data-sec="ready"] .ch-notif-row[data-chnotif]', winEl(id) || document.createElement('div')).filter(shown);
+    if (own.length) return [...threads, ...own].sort(order);
+    const notes = $$('.pane-list .ch-sec[data-sec="ready"] [data-chnotif]', document).filter(shown).sort(order);
     const end = r => r.closest('[data-slot]')?.dataset.slot === 'ready-end';
     return [...notes.filter(r => !end(r)), ...threads, ...notes.filter(end)];
   };

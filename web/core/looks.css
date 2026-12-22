@@ -40,6 +40,9 @@ html[data-look-grow] body { animation: wos-look-grow 300ms cubic-bezier(.2, .8, 
 .wos-look-cog svg { min-width: 50%; min-height: 50%; } /* the icon fills half the round button whatever size the shell draws it */
 :is(.wos-look-cog-plain, .wos-look-home) svg { width: 60%; height: 60%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 :is(.wos-look-cog, .wos-look-home):focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+/* ⌥ held while the Look has the keyboard (looks.js keycaps, wizard-ux issue 3206): each button shows its ⌥ key. */
+.wos-look[data-keys] :is(.wos-look-cog, .wos-look-home)[data-key]::after { content: attr(data-key); position: absolute; right: -6px; bottom: -6px; min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box;
+  border-radius: 5px; background: var(--violet); color: var(--bg); font-family: var(--wz-font-ui, system-ui); font-size: var(--wz-text-sm); font-weight: 600; line-height: 18px; text-align: center; pointer-events: none; }
 /* Phone: Settings stays where Classic keeps its gear, top right of Home, the same in every Look (looks.js placeCog
  * measures Classic's gear under the Look; wizard-ux issue 3174: never bottom right on a phone). Home sits bottom left,
  * where Classic's Home tab is (wizard-messenger issue 905). A Look keeps those two 64 x 64 corners free. A desktop places

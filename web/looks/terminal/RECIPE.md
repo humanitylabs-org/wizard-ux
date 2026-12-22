@@ -39,8 +39,13 @@ text). On a desktop a panel on the right with the session still visible on the l
   - Hover or keyboard focus: a dark green bar behind the line. Tap: `chats.open(id, line)`.
   - Empty groups: "nothing waiting on you.", "no jobs running.", "nothing finished yet."; no chats at all: "no chats
     yet. type new to start one."
-- Then the prompt and `apps`, and one text button per app from `apps.list`, lowercase in brackets:
-  `[mail 3] [calendar] [notes]`, the badge in yellow. Tap: `apps.open(id, button)`. They wrap on a phone.
+- Then the prompt and `apps --open`, one text button per open app (`apps.list` rows with `open: true`), lowercase in
+  brackets: `[mail 3] [calendar]`, the badge in yellow, or `no apps open.`; then the prompt and `apps --all`, every other
+  app the same way (never one twice), each block alphabetical. Tap: `apps.open(id, button)`. `apps.watch` keeps both
+  blocks current as apps open and close.
+- Keys: ↑ / ↓ walk the lines and brackets, ← / → the brackets, Enter opens. While ⌥ is held the waiting chats show
+  1-9 then 0 and `new` shows ⌥N; ⌥ + that number opens the chat (the Look calls preventDefault so the key stays its
+  own). Every other ⌥ key is Wizard's (look-api.js sends it to the shell).
 - Last: the prompt and an underlined `new` (the compose button, `data-compose`: `compose.open()`), followed by a solid
   block cursor blinking once a second.
 - `prefers-reduced-motion`: no blinking.
@@ -56,5 +61,5 @@ Ink `#5cf08a`, highlight `#c8ffd8`, dim `#3fae62` (~6.8:1), snoozed `#34934f` (~
 above 4.5:1 on `#050a06`; dimming is done with colour, never opacity.
 
 ## Start
-Load `options.get` (and `options.watch`), `chats.list`, `apps.list`; paint; call `ready()`; then `chats.watch`
+Load `options.get` (and `options.watch`), `chats.list`, `apps.list`; paint; call `ready()`; then `chats.watch` and `apps.watch`
 keeps the lines current (at most 48, newest first, each line node kept between paints).
