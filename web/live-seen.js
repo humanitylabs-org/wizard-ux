@@ -310,20 +310,20 @@ window.WizCore.liveParts.seen = function ({  }) {
     const wait = seenSaveAt + SEEN_SAVE_GAP - Date.now();
     if (wait > 0) seenSaveT = setTimeout(() => { seenSaveT = 0; flushSeen(); }, wait); else flushSeen();
   }
-  function flushSeen() {
+  function flushSeen(e) {
     if (seenSaveT) { clearTimeout(seenSaveT); seenSaveT = 0; }
-    const store = seenSaveWant; if (!store || seenSaving) return;
+    const store = seenSaveWant, leaving = !!e?.type; if (!store || (seenSaving && !leaving)) return; // leaving: send now, even beside a save in flight
     seenSaveWant = null; seenSaving = true; seenSaveAt = Date.now();
     const state = merge(readLocal(), store.seen); if (!state) { seenSaving = false; return; }
     const sent = Object.entries(state.threads).map(([k, r]) => [k, r.seenAt]);
     for (const [k, at] of sent) SEEN_SENT.set(k, at);
-    putSeen(state).then(r => { store.seen = merge(store.seen, r); writeLocal(store.seen); store.emit(); },
+    putSeen(state, { keepalive: leaving }).then(r => { store.seen = merge(store.seen, r); writeLocal(store.seen); store.emit(); },
       () => { for (const [k, at] of sent) if (SEEN_SENT.get(k) === at) SEEN_SENT.delete(k); }) // a later list read re-sends it
       .finally(() => { seenSaving = false; if (seenSaveWant) saveSeen(seenSaveWant); });
   }
-  // A save still waiting goes out when the page is hidden or left, never only on the next visit.
+  // A save still waiting goes out when the page is hidden or left (keepalive, so closing the page does not cancel it).
   if (typeof addEventListener === 'function') addEventListener('pagehide', flushSeen);
-  if (typeof document !== 'undefined') document.addEventListener?.('visibilitychange', () => { if (document.hidden) flushSeen(); });
+  if (typeof document !== 'undefined') document.addEventListener?.('visibilitychange', e => { if (document.hidden) flushSeen(e); });
   function resendSeen(store, state, remote) {
     if (seenSending || seenSaving || seenSaveT || Date.now() < seenRetryAt) return null;
     const behind = seenBehind(state, remote); if (!behind.length) return null;

@@ -87,6 +87,13 @@ async function layout(b, label, page, width, height) {
   ok(puts.at(-1)?.rec?.assistantActivityAt === iso(sess.wizard_last_assistant_at), `${label}: the box was sent the read of the newest step`, puts.at(-1)?.rec);
   ok(!errs.length, `${label}: no page errors`, errs);
   if (process.env.QA_SHOTS) await p.screenshot({ path: path.join(process.env.QA_SHOTS, `1806-${label.replace(/\W+/g, '-')}.png`) });
+  // Leaving the page with a save still waiting: it goes out as the page closes (keepalive), not only on the next visit.
+  await p.evaluate(id => { const L = __qa.live, s = L.session(id); L.markSeen(id); L.markSeen({ ...s, messageCount: s.messageCount + 1, lastAssistantAt: new Date().toISOString() }); }, C);
+  // Playwright routes never see a request sent while the page unloads, so the pagehide is dispatched here; a real
+  // navigation away against a plain HTTP fake box delivered the same keepalive save (wizard-ux PR for wizard-os#1806).
+  const before = puts.length;
+  await p.evaluate(() => dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false }))); await sleep(1500);
+  ok(puts.length > before && puts.at(-1)?.rec?.messageCount === sess.message_count + 1, `${label}: a save still waiting goes out when the page is left`, { before, after: puts.length, rec: puts.at(-1)?.rec });
   await ctx.close();
 }
 
