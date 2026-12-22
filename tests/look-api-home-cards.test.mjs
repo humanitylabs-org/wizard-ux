@@ -26,9 +26,9 @@ function readings() {
       { id: 'phone', kind: 'peer', group: 'human', name: 'Phone', status: 'online' },
     ], network: { peers: [{ name: 'SECRET-peer' }] } },
     ai: { providers: [
-      { id: 'claude:1', provider: 'claude', providerName: 'Claude', name: 'Claude', email: 'owner@SECRET.example', status: 'ok', fetchedAt: '2026-12-22T10:00:00Z', token: 'SECRET-token',
+      { id: 'claude:1', provider: 'claude', providerName: 'Claude', name: 'Claude', email: 'owner@SECRET.example', status: 'ok', fetchedAt: '2026-12-22T10:39:00Z', token: 'SECRET-token',
         limits: [{ id: 'weekly', label: 'Weekly', remainingPercent: 66, usedPercent: 34, resetsAt: '2026-12-25T00:00:00Z' }] },
-      { id: 'tinfoil:1', provider: 'tinfoil', providerName: 'Tinfoil', name: 'Tinfoil', status: 'ok', fetchedAt: '2026-12-22T10:00:00Z', limits: [] },
+      { id: 'tinfoil:1', provider: 'tinfoil', providerName: 'Tinfoil', name: 'Tinfoil', status: 'ok', fetchedAt: '2026-12-22T10:39:00Z', limits: [] },
       { id: 'chatgpt:1', provider: 'chatgpt', providerName: 'ChatGPT', name: 'Work', status: 'unavailable', signedOut: true, limits: [] },
     ] },
     aiAt: 1766400000000,
@@ -129,11 +129,17 @@ test('ai.usage: each subscription as Home shows it, never a token or the full ad
   await p.settle();
   const r = await p.send('ai.usage');
   assert.deepEqual(r.result, [
-    { provider: 'claude', service: 'Claude', account_label: 'owner', used_pct: 34, unlimited: false, state: 'ok', resets_at: Date.parse('2026-12-25T00:00:00Z'), at: Date.parse('2026-12-22T10:00:00Z') },
-    { provider: 'tinfoil', service: 'Tinfoil', account_label: 'Tinfoil', used_pct: null, unlimited: true, state: 'ok', resets_at: 0, at: Date.parse('2026-12-22T10:00:00Z') },
+    { provider: 'claude', service: 'Claude', account_label: 'owner', used_pct: 34, unlimited: false, state: 'ok', resets_at: Date.parse('2026-12-25T00:00:00Z'), at: Date.parse('2026-12-22T10:39:00Z') },
+    { provider: 'tinfoil', service: 'Tinfoil', account_label: 'Tinfoil', used_pct: null, unlimited: true, state: 'ok', resets_at: 0, at: Date.parse('2026-12-22T10:39:00Z') },
     { provider: 'chatgpt', service: 'ChatGPT', account_label: 'Work', used_pct: null, unlimited: false, state: 'signed-out', resets_at: 0, at: 0 },
   ]);
   assert.ok(!JSON.stringify(r.result).includes('SECRET'));
+  // A failed refresh keeps the old numbers: the Look hears they are a last known reading, as Home shows them.
+  await p.send('ai.watch');
+  p.R.st = { ...p.R.st, aiError: 'Unavailable' };
+  p.fire('wos:resources');
+  assert.deepEqual(p.events('ai')[0].data.map(a => a.state), ['stale', 'stale', 'signed-out']);
+  assert.equal((await p.send('ai.usage')).result[0].used_pct, 34);
 });
 
 test('status.counts, notifications.list and updates.get answer only the listed fields', async () => {

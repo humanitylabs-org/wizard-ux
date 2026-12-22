@@ -64,7 +64,7 @@
     { op: 'status.counts', perm: 'chats.list', args: '', returns: '{ ready, working, needs_you, snoozed }', does: 'How many of the owner\'s chats are in each state (the rows chats.list gives, counted).' },
     { op: 'system.get', perm: 'system.read', args: '', returns: '{ cpu, memory, disk: { usedPct, freeGB, totalGB }, warnings: [{ level, text, open }], machines: [{ name, role, online }], at }', does: 'The server reading Home\'s Server card shows: cpu and memory are percent used (null when unknown), warnings are what Home flags (level warn or error; open is the Settings page to pass to settings.open), machines are the computers the Wizard runs work on, as Home names them. No addresses, paths or processes. at is ms since 1970 (0: no reading yet).' },
     { op: 'system.watch', perm: 'system.read', args: '', returns: 'true', does: 'From now on the shell pushes { event: "system", data } (data as system.get) when the reading changes, at most once every 2 seconds.' },
-    { op: 'ai.usage', perm: 'ai.read', args: '', returns: '[{ provider, service, account_label, used_pct, unlimited, state, resets_at, at }]', does: 'Each AI subscription as Home\'s AI card shows it: used_pct is the share of this week\'s limit used (null when unknown), unlimited is true with no weekly limit, state is ok, stale, unavailable or signed-out, resets_at and at are ms since 1970 (0: unknown). account_label is the name Home shows; never a key, token or full address.' },
+    { op: 'ai.usage', perm: 'ai.read', args: '', returns: '[{ provider, service, account_label, used_pct, unlimited, state, resets_at, at }]', does: 'Each AI subscription as Home\'s AI card shows it: used_pct is the share of this week\'s limit used (null when unknown), unlimited is true with no weekly limit, state is ok, stale (Home shows it as the last known reading), unavailable or signed-out, resets_at and at are ms since 1970 (0: unknown). account_label is the name Home shows; never a key, token or full address.' },
     { op: 'ai.watch', perm: 'ai.read', args: '', returns: 'true', does: 'From now on the shell pushes { event: "ai", data } (data as ai.usage) when it changes, at most once every 2 seconds.' },
     { op: 'notifications.list', perm: 'notifications.read', args: '', returns: '[{ key, app, title, time, priority }]', does: 'The notifications waiting in the owner\'s Chats, newest first: the title only (never the message), app is the app it came from (\'\' for Wizard\'s own), priority 1 to 5.' },
     { op: 'notifications.watch', perm: 'notifications.read', args: '', returns: 'true', does: 'From now on the shell pushes { event: "notifications", data } (rows as notifications.list) when they change, at most once every 2 seconds.' },
@@ -211,12 +211,14 @@
     let list = [];
     try { list = U?.homeAccounts ? U.homeAccounts(snap).providers : snap?.providers; } catch (_) { list = snap?.providers; }
     const weekly = p => { try { return R?.weekly ? R.weekly(p) : null; } catch (_) { return null; } };
+    // Stale as Home's AI card says it (resources.js staleAI): the last read failed, or the reading is over 5 minutes old.
+    const stale = p => !!R?.state?.aiError || p.status === 'stale' || !msOf(p.fetchedAt) || Date.now() - msOf(p.fetchedAt) > 300000;
     return (Array.isArray(list) ? list : []).filter(p => isObj(p) && p.id).slice(0, 40).map(p => {
       const q = weekly(p), bad = p.status === 'unavailable', rem = num(q?.remainingPercent);
       const email = typeof p.email === 'string' ? p.email : '';
       return { provider: plain(String(p.provider || p.id).split(':')[0], 40), service: plain(p.providerName || p.service, 40),
         account_label: plain(email ? email.split('@')[0] : p.name, 60), used_pct: bad || rem == null ? null : Math.max(0, Math.min(100, Math.round(100 - rem))),
-        unlimited: !bad && !q, state: p.signedOut ? 'signed-out' : bad ? 'unavailable' : p.status === 'stale' ? 'stale' : 'ok', resets_at: msOf(q?.resetsAt), at: msOf(p.fetchedAt) };
+        unlimited: !bad && !q, state: p.signedOut ? 'signed-out' : bad ? 'unavailable' : stale(p) ? 'stale' : 'ok', resets_at: msOf(q?.resetsAt), at: msOf(p.fetchedAt) };
     });
   }
   // B: WosBell. The notifications waiting in Chats: their titles, never their message.
