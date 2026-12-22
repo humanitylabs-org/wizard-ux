@@ -21,7 +21,7 @@ function make({ folded, bar = false }) {
   const api = { listen() {}, after: () => () => {}, storage: { get: () => folded, set: (k, v) => saved.push([k, v]) }, route: () => ({}) };
   const part = tabsPart({ aadVars, api, applySizes() {}, appName: () => '', appTile: () => node(), badgeText: () => '', behindThread: () => false, closeAll() {}, closeMenu() {}, desks: () => [], el, FEED: 'feed', flip: (n, fn) => fn(), focusLeave() {},
     goApp() {}, goHome() {}, host: {}, icon: () => node(), metaOf: () => ({}), one: () => bar, oneBar: () => bar, oneBack: node(), oneSplit: () => false, openAppMenu() {}, orbBox: node(), paneFrame: () => null, panelWindow: () => null, pTools: node(),
-    retileSoon() {}, root, setPins() {}, shownDesks: () => [], top: node(), vChats: node(), vChatsN: node(), vOne: node(), vtList: node(), vtTabs: () => ({ pinned: [], others: [] }) });
+    retileSoon() {}, root, setPins() {}, shownDesks: () => [], top: node(), vChats: node(), vChatsN: node(), vOne: node(), vtAll: node(), vtList: node(), vtTabs: () => ({ pinned: [], others: [] }) });
   part.bindLate({ here: () => ({}), paintTop() {}, closeChat() {}, hidePanel() {}, markMedia() {}, setWide() {} });
   return { root, saved, aadVars, part, made };
 }

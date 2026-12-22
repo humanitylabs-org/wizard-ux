@@ -1,6 +1,6 @@
 // Settings gear in the desktop Apps column (wizard-ux issue 2897, on for everyone).
-// Runs the real AI apps desktop view (tests/fixtures/ai-apps-world.mjs): a Settings row sits right beneath Add an
-// app and a click on it opens Settings (the same api.desk.settings() as the name's menu and ⌥S); it keeps its place
+// Runs the real AI apps desktop view (tests/fixtures/ai-apps-world.mjs): a Settings row sits at the column's foot
+// above Tidy (Add an app moved up under the app rows, wizard-ux issue 3209) and a click on it opens Settings (the same api.desk.settings() as the name's menu and ⌥S); it keeps its place
 // with the Tidy chooser open. Its look (and the narrower window's app bar leaving it out) runs under desktop.css
 // (tests/fixtures/mini-css.mjs). Browser proof: tests/qa-rail-settings-gear.cjs.
 import test from 'node:test';
@@ -27,9 +27,11 @@ async function desk() {
 }
 const foot = w => w.q('.aad-vtf').children.map(n => n.className.split(' ')[0]);
 
-test('a Settings gear sits right beneath Add an app and opens Settings with one click', async () => {
+const list = w => w.q('.aad-vtl').children.map(n => n.className.split(' ')[0]);
+
+test('a Settings gear sits at the foot above Tidy and opens Settings with one click', async () => {
   const w = await desk();
-  assert.deepEqual(foot(w), ['aad-vall', 'aad-vset', 'aad-tidy']);
+  assert.deepEqual(foot(w), ['aad-vset', 'aad-tidy']);
   const gear = w.q('.aad-vset');
   assert.equal(gear.tagName, 'BUTTON');
   assert.equal(gear.getAttribute('aria-label'), 'Settings (⌥S)');
@@ -40,10 +42,31 @@ test('a Settings gear sits right beneath Add an app and opens Settings with one 
   assert.deepEqual(w.st.settings, [''], 'Settings opened (its first page), as the name menu and ⌥S do');
 });
 
-test('the gear keeps its place under Add an app while the Tidy chooser is open', async () => {
+test('the gear keeps its place at the foot while the Tidy chooser is open', async () => {
   const w = await desk();
   w.q('.aad-tidy').dispatchEvent(new FakePointerEvent('click'));
-  assert.deepEqual(foot(w), ['aad-vall', 'aad-vset', 'aad-tidyx', 'aad-tidy']);
+  assert.deepEqual(foot(w), ['aad-vset', 'aad-tidyx', 'aad-tidy']);
+});
+
+// wizard-ux issue 3209: + Add an app right below the last Recent app (the pinned apps' last when none is open), the
+// list's own last item (before the drag line), outside the rows' drag and numbering; still opens the picker
+test('Add an app is the app list\'s last item, right after the last pinned or recent row, and still opens the picker', async () => {
+  const w = await desk(), kids = list(w), add = kids.indexOf('aad-vall');
+  assert.ok(add > 0, 'in the list: ' + kids);
+  assert.equal(kids[add - 1], 'aad-vtab', 'right after the last app row: ' + kids);
+  assert.deepEqual(kids.slice(add + 1), ['aad-vtdrop'], 'only the drag line after it: ' + kids);
+  assert.ok(!w.q('.aad-vtf .aad-vall'), 'no longer in the foot');
+  const rows = w.qa('.aad-vtl .aad-vtab'), last = rows.at(-1);
+  assert.ok(w.qa('.aad-vtl .aad-vtab').every(r => !r.classList.contains('aad-vall')), 'not an app row (drag, ⌥1–9)');
+  assert.ok(last && !last.classList.contains('is-pinned'), 'the row above it is a recent (open, not pinned) app');
+  w.q('.aad-vall').dispatchEvent(new FakePointerEvent('click'));
+  assert.equal(w.html.dataset.vcSheet, 'open', 'the picker opens');
+});
+
+test('look: Add an app is held in view at the list\'s bottom on the left column; the app bar keeps its own order', () => {
+  const src = readFileSync(new URL('../web/layouts/ai-apps/desktop.css', import.meta.url), 'utf8');
+  assert.match(src, /\[data-aad-tabs="open"\] \.aad-vtl > \.aad-vall \{ flex: none; position: sticky; bottom: 0;/);
+  assert.match(src, /\[data-aad-tabs="bar"\] \.aad-vall \{ order: 5; \}/, 'the app bar: All apps last');
 });
 
 test('look: the gear wears Add an app\'s row and is left out of the narrower window\'s app bar', async () => {
