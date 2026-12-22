@@ -158,7 +158,7 @@ export function channelDevice(box, local = {}, { now = () => Date.parse('2026-11
     if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { status: r.status })
     return r
   }
-  const ctx = { console, URL, Date, JSON }
+  const ctx = { console, URL, Date, JSON, crypto: globalThis.crypto }
   vm.createContext(ctx)
   const live = withLiveParts(read('web/live.js'))
   vm.runInContext(live.slice(live.indexOf('  /* ---- channel store'), live.indexOf('  /* ---- end channel store ---- */')) + '\nthis.channelStore = channelStore;', ctx)

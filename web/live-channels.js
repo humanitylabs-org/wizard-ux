@@ -103,7 +103,8 @@ window.WizCore.liveParts.channels = function () {
       const c = doc?.channels.find(x => x.id === id); if (!c || c.kind) return '';
       if (c.coordinator) return c.coordinator;
       const ag = agentKey(c.agent), q = ag !== 'hermes' ? `?agent=${encodeURIComponent(ag)}` : '';
-      const sid = `wizard_${now()}_${(globalThis.crypto?.randomUUID?.() || Math.random().toString(16).slice(2) + '000000000000').replaceAll('-', '').slice(0, 12)}`;
+      const uuid = globalThis.crypto?.randomUUID?.(); if (!uuid) return '';
+      const sid = `wizard_${now()}_${uuid.replaceAll('-', '').slice(0, 12)}`;
       try { await req('/wizard/hermes/api/sessions' + q, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source: 'wizard-mobile', id: sid, ...(q ? { agent: ag } : {}) }) }); } catch (_) { return ''; }
       if (!(await move(sid, id, ag)).ok) return '';
       const r = await send(CHANNELS_URL, 'PATCH', { id, claimCoordinator: sid });
