@@ -661,3 +661,103 @@ test("theme.get gives a Look the owner's wallpaper and Wizard's scenes as image 
   await q.settle(); q.attach();
   assert.equal((await q.send('theme.get')).result.wallpaper, '', 'no picture: no wallpaper URL');
 });
+
+/* wizard-ux issue 3206: apps.list says which apps are open, apps.watch pushes only changes, and Wizard's ⌥ keys pressed
+ * in a Look reach the shell's own key handling (the frame is an opaque origin, so they never did). */
+function keyShell() {
+  const sh = fakeShell(), changed = new Set();
+  sh.openNow = [];
+  sh.apps = () => [{ id: 'notes', name: 'Notes', fullName: 'Notes app', url: '/notes/', system: false, icon: '<span>' }, { id: 'mail', name: 'Mail', secret: 'x' }];
+  sh.openApps = () => [...sh.openNow];
+  sh.onChanged = fn => { changed.add(fn); return () => changed.delete(fn); };
+  sh.change = () => { for (const fn of [...changed]) fn(); };
+  sh.changed = changed;
+  return sh;
+}
+function keyPage(sh, { active = true, layout = '' } = {}) {
+  const p = shellPage({ stored: { id: 'office', at: 1, options: {} }, shell: sh, pathname: '/wizard-os-home/desktop.html' });
+  const played = [];
+  p.ctx.KeyboardEvent = class { constructor(type, o) { Object.assign(this, o, { type }); } };
+  p.ctx.navigator = { userActivation: { isActive: active } };
+  p.ctx.WosSkinHost.layout = layout;
+  p.document.body.addEventListener('keydown', e => { played.push('down:' + (e.altKey ? '⌥' : '') + e.code); if (e.code === 'KeyN' && e.altKey) sh.newChat(); });
+  p.document.body.addEventListener('keyup', e => played.push('up:' + e.code));
+  const key = (code, o = {}) => p.send('key', { type: 'keydown', key: o.key || code.replace(/^Key/, '').toLowerCase(), code, alt: true, ...o }, 'k' + Math.random());
+  return { p, played, key };
+}
+
+test('apps.list rows carry open (the shell\'s own open windows) and only the listed fields', async () => {
+  const sh = keyShell(); sh.openNow = ['mail'];
+  const { p } = keyPage(sh);
+  await p.settle(); p.attach();
+  const rows = json((await p.send('apps.list')).result);
+  assert.deepEqual(rows.map(r => Object.keys(r).sort()), [['badge', 'icon', 'id', 'name', 'open'], ['badge', 'icon', 'id', 'name', 'open']], 'nothing beyond id, name, icon, badge, open');
+  assert.deepEqual(rows.map(r => [r.id, r.open]), [['notes', false], ['mail', true]]);
+  assert.match(p.L.OPS.find(o => o.op === 'apps.watch').perm, /^apps\.list$/, 'apps.watch needs apps.list, no new permission');
+});
+
+test('apps.watch pushes the rows only when they change, at most every half second', async () => {
+  const sh = keyShell();
+  const { p } = keyPage(sh);
+  await p.settle(); p.attach();
+  assert.equal((await p.send('apps.watch')).ok, true);
+  const pushed = () => p.frame().contentWindow.got.filter(m => m.event === 'apps');
+  sh.change(); p.runTimers(1000);
+  assert.equal(pushed().length, 0, 'a shell change that changed no app row is not sent');
+  sh.openNow = ['notes']; sh.change(); sh.change(); sh.change();
+  assert.equal(p.timers.filter(t => t.f).length >= 1, true);
+  p.runTimers(1000);
+  assert.equal(pushed().length, 1, 'three changes in a row: one push');
+  assert.deepEqual(pushed()[0].data.map(r => [r.id, r.open]), [['notes', true], ['mail', false]]);
+  sh.openNow = []; sh.change(); p.runTimers(1000);
+  assert.deepEqual(pushed().at(-1).data.map(r => r.open), [false, false], 'closing it is pushed too');
+  p.L.choose('classic');
+  assert.equal(sh.changed.size, 0, 'the watch is released with the Look');
+});
+
+test('a ⌥ key pressed in a Look reaches the shell; a plain key, no activation or no focus never does', async () => {
+  const sh = keyShell();
+  const { p, played, key } = keyPage(sh);
+  await p.settle(); p.attach();
+  const root = p.document.querySelector('.wos-look');
+  await key('KeyN');
+  assert.deepEqual(played, [], 'the frame does not have the keyboard: nothing');
+  p.frame().focus();
+  await key('KeyN', { alt: false, key: 'n' });
+  assert.deepEqual(played, [], 'a plain letter stays the Look\'s');
+  p.ctx.navigator.userActivation.isActive = false;
+  await key('KeyN');
+  assert.deepEqual(played, [], 'no user activation (a page that only posts): nothing');
+  p.ctx.navigator.userActivation.isActive = true;
+  await key('KeyN');
+  assert.deepEqual(played, ['down:⌥KeyN'], 'played into the shell as pressed in Classic');
+  p.runTimers(1000);
+  assert.equal(root.dataset.away, 'true', 'the Look steps aside for the composer the key opened');
+  sh.front = { view: 'desk', thread: null, app: null };
+  closed(p, sh, 'window');
+  assert.equal(root.dataset.away, undefined, 'closing it brings the Look back');
+  p.frame().focus();
+  await p.send('key', { type: 'keyup', key: 'Alt', code: 'AltLeft', alt: false }, 'up1');
+  assert.deepEqual(played.at(-1), 'up:AltLeft', '⌥ let go reaches the shell too');
+});
+
+test('⌥ held shows the keys of the Look\'s Home and Settings; those keys do what the buttons do', async () => {
+  for (const [layout, settings, home] of [['', ['Comma', ','], ['Backquote', '`']], ['ai-apps', ['KeyS', 'S'], ['KeyH', 'H']]]) {
+    const sh = keyShell();
+    const { p, played, key } = keyPage(sh, { layout });
+    await p.settle(); p.attach(); p.frame().focus();
+    const root = p.document.querySelector('.wos-look');
+    await p.send('key', { type: 'keydown', key: 'Alt', code: 'AltLeft', alt: true }, 'a1');
+    p.runTimers(300);
+    assert.equal(root.dataset.keys, 'true', `${layout || 'classic'}: keycaps while ⌥ is held`);
+    assert.equal(p.document.querySelector('.wos-look-cog').dataset.key, settings[1]);
+    assert.equal(p.document.querySelector('.wos-look-home').dataset.key, home[1]);
+    await p.send('key', { type: 'keyup', key: 'Alt', code: 'AltLeft', alt: false }, 'a2');
+    assert.equal(root.dataset.keys, undefined, 'gone when ⌥ is let go');
+    await key(home[0]);
+    assert.ok(p.frame().contentWindow.got.some(m => m.event === 'home'), 'the Home key sends the Look home');
+    await key(settings[0]);
+    assert.ok(sh.calls.includes('settings:appearance') && root.dataset.away === 'true', 'the Settings key opens Settings with the Look aside');
+    assert.ok(!played.some(x => x.startsWith('down:⌥' + settings[0]) || x.startsWith('down:⌥' + home[0])), 'those two stay the Look\'s buttons');
+  }
+});

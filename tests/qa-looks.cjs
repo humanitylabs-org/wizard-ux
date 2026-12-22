@@ -77,7 +77,7 @@ const BUILTIN = {
   islands: { item: '.chat', app: '.app', groups: { needs: '[data-group="needs"]', working: '[data-group="working"]', done: '[data-group="done"]' }, write: '#new' },
   'code-editor': { item: '.f', app: '.ap', groups: { needs: '[data-group="needs"]', working: '[data-group="working"]', done: '[data-group="done"]' }, write: '#new' },
   'rpg-party': { item: '.hero', app: '.slot', groups: { needs: '#b-need', working: '#b-quest', done: '#b-camp' }, write: '#recruit' },
-  terminal: { item: '.ln', menuApps: '#apps button[data-app]', groups: { needs: '#l-wait', working: '#l-run', done: '#l-done' }, write: '#new' },
+  terminal: { item: '.ln', menuApps: '#appsbox button[data-app]', groups: { needs: '#l-wait', working: '#l-run', done: '#l-done' }, write: '#new' },
   'team-chat': { item: '.msg', app: '.app', groups: { needs: '#g-needs', working: '#g-working', done: '#g-done' }, write: '#compose' },
   omarchy: { item: '.tile[data-id]', app: '.app', groups: { needs: '#ws-needs', working: '#ws-working', done: '#ws-done' }, write: '#new' },
 };

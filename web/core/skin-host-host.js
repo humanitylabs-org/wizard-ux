@@ -14,6 +14,7 @@ window.WizCore.skinHostParts.host = function ({ backClaims, BOOT_GUESS_MS, bootG
   // core/looks.js (wizard-ux issue 3095): who hears that the owner closed something (a Back or Esc step, a window's ×,
   // Settings, a chat's ‹), so a Look that stepped aside comes back the moment what it opened is gone.
   const closeWatchers = new Set();
+  const changeWatchers = new Set(); // core/looks.js apps.watch (wizard-ux issue 3206): told on every changed()
   const host = {
     loadTweaks, emit,
     /* app-back.js onBack, desktop-keys.js desktopBack, closeWin, closeSettings, chats.js chatsBack: the owner closed
@@ -121,6 +122,9 @@ window.WizCore.skinHostParts.host = function ({ backClaims, BOOT_GUESS_MS, bootG
       return Object.freeze({
         openThread: id => s.openThread(id),
         apps: () => { const l = s.apps?.(); return Array.isArray(l) ? l : []; },
+        // The ids of the apps with a window now (wizard-ux issue 3206), and a call on every shell change (desk, window).
+        openApps: () => { try { const l = s.openApps?.(); return Array.isArray(l) ? l.filter(x => typeof x === 'string') : []; } catch (_) { return []; } },
+        onChanged: fn => { if (typeof fn !== 'function') return () => {}; changeWatchers.add(fn); return () => changeWatchers.delete(fn); },
         openApp: id => !!s.openApp?.(id),
         newChat: () => !!s.newChat?.(),
         draft: (look, text) => typeof s.contextDraft === 'function' ? !!s.contextDraft('look:' + look.id, { title: look.name, message: '' }, '', text) : false,
@@ -173,7 +177,7 @@ window.WizCore.skinHostParts.host = function ({ backClaims, BOOT_GUESS_MS, bootG
     /* chats.js: a chats window repainted part ('thread' | 'list'). */
     rendered(part, el) { if (!layers().length) return; emit('render', Object.freeze({ part, el })); emitRoute(); },
     /* app.js: desk or focus changed. */
-    changed() { emitRoute(); },
+    changed() { emitRoute(); for (const fn of [...changeWatchers]) { try { fn(); } catch (_) {} } },
     /* app.js syncPeek: the bound view beside a thread appeared, moved or went away. */
     beside() { emitBeside(); },
     /* app.js dock swipe: true when a skin gesture owns this pointer. Cleared on pointerup/cancel. */

@@ -2,16 +2,18 @@
  * <script src>, then calls WizardLook.ready() once it has drawn. Everything goes through postMessage to the Wizard
  * shell, which checks each call against the Look's look.json permissions. Uncaught errors are reported for you.
  *   WizardLook.ready() · .chats.list() · .chats.watch(fn) · .chats.open(id, at?) · .compose.open(text) · .apps.list()
- *   .apps.open(id, at?) · .voice.start() · .options.get() · .options.watch(fn) · .theme.get() · .home(fn) · .exit() · .call(op, args)
+ *   .apps.watch(fn) · .apps.open(id, at?) · .voice.start() · .options.get() · .options.watch(fn) · .theme.get() · .home(fn) · .exit() · .call(op, args)
  * On a phone Wizard draws its own Home (bottom left) and Settings (bottom right) over the Look. Home scrolls the Look back
  * to the top for you; .home(fn) also runs fn, to show the Look's main view (close a menu, pick its first tab).
+ * Wizard's ⌥ (Option / Alt) keys work in a Look as in Classic: every keydown / keyup with ⌥ held goes to the shell
+ * (wizard-ux issue 3206). A Look that handles a ⌥ key itself calls event.preventDefault() and the key stays its own.
  * Every call returns a Promise; a refused call rejects with an Error whose .code is the shell's reason
  * ('permission', 'unknown-op', 'not-ready', 'not-found', 'bad-args', 'failed', 'timeout'). */
 (() => {
   'use strict';
   const API = 'wizard.look/1', host = window.parent;
   let seq = 0;
-  const wait = new Map(), on = { chats: new Set(), options: new Set(), theme: new Set(), home: new Set() };
+  const wait = new Map(), on = { chats: new Set(), apps: new Set(), options: new Set(), theme: new Set(), home: new Set() };
   function call(op, args) {
     return new Promise((resolve, reject) => {
       const id = 'c' + (++seq);
@@ -38,6 +40,12 @@
   }
   function report(err) { call('error', { message: String((err && err.message) || err || 'error').slice(0, 300) }).catch(() => {}); }
   window.addEventListener('error', e => report(e.error || e.message));
+  // Wizard's keys: ⌥ itself and ⌥ + a key, after the Look's own handlers (bubble phase on window); plain keys stay here.
+  const key = e => {
+    if (!e.isTrusted || e.defaultPrevented || e.isComposing || !(e.altKey || e.key === 'Alt' || e.key === 'Escape')) return;
+    host.postMessage({ api: API, op: 'key', args: { type: e.type, key: String(e.key || '').slice(0, 32), code: String(e.code || '').slice(0, 32), alt: !!e.altKey, shift: !!e.shiftKey, ctrl: !!e.ctrlKey, meta: !!e.metaKey, repeat: !!e.repeat } }, '*');
+  };
+  window.addEventListener('keydown', key); window.addEventListener('keyup', key);
   window.addEventListener('unhandledrejection', e => report(e.reason));
   const sub = (kind, fn) => { on[kind].add(fn); return () => on[kind].delete(fn); };
   // Where a chat or an app was tapped (an element of the Look, or { x, y } in the Look's pixels): the window grows from there.
@@ -53,7 +61,7 @@
     ready: () => call('ready'),
     chats: Object.freeze({ list: () => call('chats.list'), watch: fn => { const off = sub('chats', fn); return call('chats.watch').then(() => off); }, open: (id, at) => call('chats.open', { id, ...from(at) }) }),
     compose: Object.freeze({ open: text => call('compose.open', text ? { text } : null) }),
-    apps: Object.freeze({ list: () => call('apps.list'), open: (id, at) => call('apps.open', { id, ...from(at) }) }),
+    apps: Object.freeze({ list: () => call('apps.list'), watch: fn => { const off = sub('apps', fn); return call('apps.watch').then(() => off); }, open: (id, at) => call('apps.open', { id, ...from(at) }) }),
     voice: Object.freeze({ start: () => call('voice.start') }),
     options: Object.freeze({ get: () => call('options.get'), watch: fn => sub('options', fn) }),
     theme: Object.freeze({ get: () => call('theme.get') }),

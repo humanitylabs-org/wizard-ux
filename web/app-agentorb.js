@@ -85,6 +85,8 @@ window.WizCore.appParts.agentorb = function ({ $, agentInfo, APP, appAt, APPS, a
     appKinds: () => window.WosAppKinds?.rows ? window.WosAppKinds.rows(APPS, APP, a => ico('span', 'ic', a)) : null,
     openAnyApp: (id, open) => !!window.WosAppKinds?.openRow?.(APPS, APP, id, open),
     panelRunning: () => { const run = new Map(); appVars.desks.forEach((d, i) => { if (d.home || !d.wins.length) return; const w = appVars.W[d.focus] || appVars.W[d.wins[0]], id = w && (w.appId || winApp(w).id); if (id && !run.get(id)?.open) run.set(id, { id, open: i === appVars.idx, playing: false }); }); return [...run.values()]; },
+    // The apps with a window now, on any desk (core/looks.js apps.list `open`, wizard-ux issue 3206).
+    openApps: () => { const ids = new Set(); for (const d of appVars.desks) { if (d.home) continue; for (const x of d.wins) { const w = appVars.W[x], a = w && w.app !== 'chats' && (w.appId || winApp(w)?.id); if (a) ids.add(String(a)); } } return [...ids]; },
     // The Orb and Apps views' app sheet: close an app (every desk showing it), and an App Store page on a desk of its own.
     closeApp: id => { let n = 0; for (let i = appVars.desks.length - 1; i >= 0; i--) { const d = appVars.desks[i]; if (!d.home && d.wins.some(x => appVars.W[x] && (appVars.W[x].appId || winApp(appVars.W[x]).id) === id) && closeDesk(i)) n++; } return n > 0; },
     openStore: id => { const S = APP['app-store']; if (!S?.url) return false; Object.keys(appVars.W).filter(x => appVars.W[x]?.appId === 'app-store' && deskOf(x) >= 0).forEach(x => closeWin(x, true));

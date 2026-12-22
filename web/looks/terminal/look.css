@@ -30,10 +30,14 @@ h2 .n { color: var(--dim); }
 .ln[data-status="snoozed"] { color: var(--low); }
 .ln[data-status="snoozed"] .tag, .ln[data-status="snoozed"] .ago { color: var(--low); }
 .none { padding-left: 2ch; color: var(--dim); }
-#apps { display: flex; flex-wrap: wrap; gap: 2px 1.5ch; padding: 4px 0 0 2ch; }
-#apps button, #new { padding: 2px 0; border: 0; background: var(--bg); color: var(--ink); font: inherit; cursor: pointer; }
-#apps button:hover, #apps button:focus-visible, #new:hover, #new:focus-visible { background: var(--ink); color: var(--bg); outline: none; }
-#apps b { color: var(--warn); font-weight: 400; }
+.apps { display: flex; flex-wrap: wrap; gap: 2px 1.5ch; padding: 4px 0 0 2ch; }
+.apps .none { padding-left: 0; }
+.apps button, #new { padding: 2px 0; border: 0; background: var(--bg); color: var(--ink); font: inherit; cursor: pointer; }
+.apps button:hover, .apps button:focus-visible, #new:hover, #new:focus-visible { background: var(--ink); color: var(--bg); outline: none; }
+.apps b { color: var(--warn); font-weight: 400; }
+/* ⌥ held (issue 3206): the waiting chats' ⌥ numbers before their tag, N on new. */
+body[data-keys] .ln[data-key]::before { content: attr(data-key); flex: none; margin-left: -2ch; width: 2ch; color: var(--warn); }
+body[data-keys] #new[data-key]::after { content: " ⌥" attr(data-key); color: var(--warn); text-decoration: none; display: inline-block; margin-left: .5ch; }
 #new { color: var(--hi); text-decoration: underline; text-underline-offset: 3px; }
 .cursor { display: inline-block; width: .6em; height: 1.1em; margin-left: .3ch; vertical-align: text-bottom; background: var(--ink); animation: blink 1s steps(1) infinite; }
 @keyframes blink { 50% { visibility: hidden; } }
@@ -45,10 +49,13 @@ h2 .n { color: var(--dim); }
 @media (max-width: 759px) {
   #tty { padding-bottom: calc(140px + env(safe-area-inset-bottom)); }
   body::before { content: ""; position: fixed; z-index: 1; left: 0; right: 0; bottom: 0; height: calc(104px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--rule); }
-  .cmd:has(+ #apps) { display: none; }
-  #apps { position: fixed; z-index: 2; left: 64px; right: 64px; bottom: max(6px, env(safe-area-inset-bottom)); height: 48px; padding: 0; flex-wrap: nowrap; align-items: center; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
-  #apps::-webkit-scrollbar { display: none; }
-  #apps button { flex: none; min-height: 40px; }
+  /* Both app blocks in the one bottom menu, open ones first: "--open [mail] [maps]  --all [calendar] …". */
+  #appsbox { position: fixed; z-index: 2; left: 64px; right: 64px; bottom: max(6px, env(safe-area-inset-bottom)); height: 48px; display: flex; align-items: center; gap: 1.5ch; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
+  #appsbox::-webkit-scrollbar { display: none; }
+  #appsbox .cmd { flex: none; margin: 0; font-size: 13px; }
+  #appsbox .cmd .ps { display: none; }
+  .apps { flex: none; padding: 0; flex-wrap: nowrap; align-items: center; }
+  .apps button { flex: none; min-height: 40px; }
   #tty > .cmd:last-child { position: fixed; z-index: 2; left: 16px; right: 16px; bottom: calc(max(6px, env(safe-area-inset-bottom)) + 50px); margin: 0; text-align: center; }
   #new { min-height: 40px; }
 }
