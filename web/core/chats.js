@@ -56,9 +56,15 @@ window.WizCore.migrateChatsFocus = function (wins, desks, opts = {}) {
  * no words (label '', title the emoji once); taking that emoji off gives the name 'Channel' (shown with 💬); and an
  * emoji that would push the name past 60 characters gives '' (the caller says so) instead of cutting the name. */
 window.WizCore.CHANNEL_EMOJI = ['💬', '🚀', '📌', '💡', '🛠️', '📅', '🎯', '📚', '🎨', '🎵', '💰', '🏠', '✈️', '❤️', '🌱', '⭐', '🔥', '🧪', '📝', '🤖', '👥', '🎉', '⚙️', '🌍'];
+/* Projects (wizard-ux issue 3201, switch wizard/projects, off by default): Folders read Projects and the no-folder list
+ * (General) is the built-in project Other. Read inline here, by core/chats-sent.js, core/chats-inboxrows.js and the
+ * phone's Chats menu (app-chatsswitch.js); off, every word stays as it was. */
+window.WizCore.projectsOn = function projectsOn() {
+  try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/projects'); } catch (_) { return false; }
+};
 window.WizCore.channelFace = function channelFace(name, general = false) {
   const n = String(name || ''), m = n.match(/^(?:\p{RI}\p{RI}|[#*0-9]\uFE0F?\u20E3|\p{Extended_Pictographic}(?:[\u{E0020}-\u{E007E}]+\u{E007F})?[\uFE0E\uFE0F]?\p{EMod}?(?:\u200D\p{Extended_Pictographic}[\uFE0E\uFE0F]?\p{EMod}?)*)/u);
-  if (general) return { emoji: '#️⃣', label: n || 'General', own: false, title: `#️⃣ ${n || 'General'}` };
+  if (general) { const g = (!n || n === 'General') && window.WizCore.projectsOn() ? 'Other' : n || 'General'; return { emoji: '#️⃣', label: g, own: false, title: `#️⃣ ${g}` }; }
   if (!m) return { emoji: '💬', label: n, own: false, title: `💬 ${n}` };
   const bare = n.slice(m[0].length).replace(/^[\s\uFE0F]+/u, '');
   return { emoji: m[0], label: bare, own: true, bare, title: bare ? `${m[0]} ${bare}` : m[0] };
@@ -556,8 +562,8 @@ window.WizCore.chats = function createChats(H) {
       ${nid ? '' : `<button type="button" data-rsrename>${RENAME_SVG}Rename</button>
       ${PIN.on?.() !== false ? `<button type="button" data-part="pin-action" data-rspin>${PIN_SVG}${typeof ibPinWord === 'function' ? ibPinWord(PIN.shown ? PIN.shown(sid, s) : PIN.has(sid)) : PIN.has(sid) ? 'Unpin' : 'Pin'}</button>` : ''}
       ${typeof inboxCanSend === 'function' && inboxCanSend(wid, s) ? `<button type="button" data-rsinbox>${INBOX_SVG}Send to inbox</button>` : ''}
-      <button type="button" data-rsspacepicker>${PIN_SVG}${typeof chanTags === 'function' && chanTags() ? 'Move to folder…' : SPACE.ch ? 'Move to channel…' : spacesOf(sid).length ? `Move to ${SPACE.one}…` : `Add to a ${SPACE.one}…`}</button>
-      ${spacesOf(sid).map(space => `<button type="button" data-rsspace="${esc(space.id)}" data-add="false">${PIN_SVG}${typeof chanTags === 'function' && chanTags() ? 'Remove from folder' : `Remove from ${SPACE.ch ? 'channel' : SPACE.one}`} · ${esc(space.name)}</button>`).join('')}
+      <button type="button" data-rsspacepicker>${PIN_SVG}${typeof chanTags === 'function' && chanTags() ? `Move to ${globalThis.WizCore?.projectsOn?.() ? 'project' : 'folder'}…` : SPACE.ch ? 'Move to channel…' : spacesOf(sid).length ? `Move to ${SPACE.one}…` : `Add to a ${SPACE.one}…`}</button>
+      ${spacesOf(sid).map(space => `<button type="button" data-rsspace="${esc(space.id)}" data-add="false">${PIN_SVG}${typeof chanTags === 'function' && chanTags() ? `Remove from ${globalThis.WizCore?.projectsOn?.() ? 'project' : 'folder'}` : `Remove from ${SPACE.ch ? 'channel' : SPACE.one}`} · ${esc(space.name)}</button>`).join('')}
       ${topicOn() ? `<button type="button" data-rsemo><span class="ch-sheet-emoji">${TOPIC.get(`thread:${sid}`, [subjectOf(s), s.title, s.preview].filter(Boolean).join(' '))}</span>Choose emoji</button>` : ''}`}
       ${acts.map(a => `<button type="button" data-rsact="${a}">${(nid ? NOTE_ACT : ACT)[a].icon}${nid ? NOTE_ACT[a].label + (grp && grp.length > 1 ? ` all ${grp.length}` : '') : actionLabel(s, a)}</button>`).join('')}
       ${acts.length ? '' : `<p class="ch-sheet-n">${isWorking(s) || ['waiting_for_approval', 'unknown'].includes(s.status) ? `${window.WizConfig.agent()} is still on this one.` : 'Nothing to file yet.'}</p>`}</div></div>`);

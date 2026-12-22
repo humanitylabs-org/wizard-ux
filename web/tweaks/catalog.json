@@ -30,7 +30,8 @@
     "wizard/lookup-own-context",
     "wizard/keep-chats-offline",
     "wizard/offline-replies",
-    "wizard/compact-settings"
+    "wizard/compact-settings",
+    "wizard/projects"
   ],
   "defaults": [],
   "promotedDefaults": [],

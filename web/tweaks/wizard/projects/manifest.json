@@ -1,0 +1,17 @@
+{
+  "id": "wizard/projects",
+  "name": "Projects",
+  "version": "1.0.0",
+  "author": "wizard",
+  "reason": "preference",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-ux#3201"
+  ],
+  "filed_by": "Miguel",
+  "description": "Off (the default), Chats keeps its Folders. On, Folders read Projects and chats in no folder sit in a project called Other. Opening a project lands in its coordinator chat (made on the first open); Back shows the project's page: the coordinator, the project's instructions and memory (every chat in the project reads them), then its chats under Needs you, Running and Done. Your folders and the chats in them stay as they are."
+}
