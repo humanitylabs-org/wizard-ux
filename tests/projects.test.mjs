@@ -84,6 +84,9 @@ test('on: a project page starts with its coordinator and its note; the coordinat
   assert.match(html, /data-pjnote="trip"><b>Instructions &amp; memory<\/b><span>Budget is 2000 EUR. Prefer trains.<\/span>/);
   assert.ok(html.indexOf('ch-pj-talk') < html.indexOf('data-pjstate'), 'the coordinator comes first');
   assert.ok(!secs(html).some(x => x.ids.includes('run')), 'the coordinator is not one of its threads');
+  assert.match(html, /data-chopen="run"><b>Coordinator<\/b><span>Working on it<\/span>/, 'its line says what it is doing');
+  const helpers = api.tagRowsBody({ id: 'w' }, { id: 'trip', name: '✈️ Trip', agent: 'hermes' }, ROWS().map(s => s.id === 'run' ? { ...s, helperStatus: { phase: 'running', pending: 2 } } : s));
+  assert.match(helpers, /<b>Coordinator<\/b><span>2 helpers running<\/span>/, 'the helpers it started show on its row');
   // None yet: the row makes it (data-pjcoord); an empty project still shows the row; Other has none.
   const none = part({ tweaks: ID, chans: [{ id: 'trip', agent: 'hermes', name: '✈️ Trip' }] });
   assert.match(none.tagRowsBody({ id: 'w' }, { id: 'trip', name: '✈️ Trip', agent: 'hermes' }, []), /data-pjcoord="trip"[\s\S]*Add what this project/);
