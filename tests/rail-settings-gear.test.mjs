@@ -63,10 +63,15 @@ test('Add an app is the app list\'s last item, right after the last pinned or re
   assert.equal(w.html.dataset.vcSheet, 'open', 'the picker opens');
 });
 
-test('look: Add an app is held in view at the list\'s bottom on the left column; the app bar keeps its own order', () => {
-  const src = readFileSync(new URL('../web/layouts/ai-apps/desktop.css', import.meta.url), 'utf8');
-  assert.match(src, /\[data-aad-tabs="open"\] \.aad-vtl > \.aad-vall \{ flex: none; position: sticky; bottom: 0;/);
-  assert.match(src, /\[data-aad-tabs="bar"\] \.aad-vall \{ order: 5; \}/, 'the app bar: All apps last');
+test('look: Add an app is held in view at the list\'s bottom on the left column; the app bar keeps its own order', async () => {
+  const w = await desk(), add = w.q('.aad-vall');
+  w.html.setAttribute('data-aad-tabs', 'open');
+  const c = cascade(add, SHEETS);
+  assert.equal(c.position?.value, 'sticky', 'held in view when the list scrolls'); assert.equal(c.bottom?.value, '0');
+  assert.equal(c.height?.value, '36px', 'its row look kept');
+  w.html.setAttribute('data-aad-tabs', 'bar');
+  const b = cascade(add, SHEETS);
+  assert.equal(b.order?.value, '5', 'the app bar: All apps last'); assert.notEqual(b.position?.value, 'sticky', 'not held in the app bar');
 });
 
 test('look: the gear wears Add an app\'s row and is left out of the narrower window\'s app bar', async () => {
