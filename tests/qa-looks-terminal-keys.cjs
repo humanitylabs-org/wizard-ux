@@ -207,6 +207,16 @@ async function run(browser, name) {
   assert.ok(r.find.away && r.find.seen && (aiApps ? r.find.search : r.find.pal) && r.find.own === '', `${name}: ${aiApps ? '⌥K focuses the chat search' : '⌥O opens the apps palette'} on screen, as on Classic ${JSON.stringify(r.find)}`);
   assert.ok(await backToLook(page), `${name}: the Look comes back after ${aiApps ? '⌥K' : '⌥O'}`);
   assert.equal(await page.evaluate(() => document.documentElement.dataset.lookOwn || ''), 'chats apps', `${name}: the Look's own list and switcher again once it is back`);
+  if (aiApps) {
+    // ⌥O: the Wizards menu (a pop with no focus or route change) comes in front; Esc closes it and the Look is back.
+    await focusLook(page, fr);
+    await page.keyboard.press('Alt+KeyO'); await nap(1200);
+    r.altO = await page.evaluate(() => ({ away: document.documentElement.dataset.lookAway === 'true', pop: [...document.querySelectorAll('.aad-pop')].some(p => p.getBoundingClientRect().width > 20) }));
+    await shot(page, `${name}-4c-alt-o.png`);
+    assert.ok(r.altO.away && r.altO.pop, `${name}: ⌥O puts the Wizards menu in front of the Look ${JSON.stringify(r.altO)}`);
+    await page.keyboard.press('Escape');
+    assert.ok(await page.waitForFunction(() => document.querySelector('.wos-look')?.dataset.away !== 'true', null, { timeout: 3000 }).then(() => true, () => false), `${name}: Esc closes the menu and the Look comes back`);
+  }
   // ⌥↓ walks Ready as on Classic: both alerts, then the Ready chats (the Look hides Classic's list meanwhile).
   await focusLook(page, fr);
   const front = () => page.evaluate(() => { const w = document.querySelector('.win.focus, .win:not([hidden])'); const n = w?.querySelector('.ch-notif-thread'); const r = window.WosSkinHost.looksShell.route(); return n ? 'alert:' + (n.textContent.match(/Backup finished|Disk almost full/) || ['?'])[0] : r.thread || ''; });
@@ -258,7 +268,7 @@ async function parity(browser, name) {
       await nap(2000); await page.evaluate(() => { if (window.WosWelcome?.active) window.WosWelcome.close?.(); });
       if (!classic) await focusLook(page, s.frame()); else { await page.mouse.click(Math.round(VARIANTS[name].w * .7), 300); await nap(300); }
       const b = await panels(page); await page.keyboard.press(key); await nap(1500); const a = await panels(page);
-      got[classic ? 'classic' : 'look'] = { focus: a.focus, plus: a.panels.filter(x => !b.panels.includes(x)), minus: b.panels.filter(x => !a.panels.includes(x)) };
+      got[classic ? 'classic' : 'look'] = { focus: a.focus === b.focus ? '' : a.focus, plus: a.panels.filter(x => !b.panels.includes(x)), minus: b.panels.filter(x => !a.panels.includes(x)) };
       await shot(page, `${name}-parity-${key}-${classic ? 'classic' : 'look'}.png`);
       await s.context.close();
     }
