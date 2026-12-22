@@ -138,7 +138,7 @@ test('two devices opening a project at once end up in the same coordinator; it i
   assert.equal(box.channels.find(c => c.id === 'trip').coordinator, x);
   assert.equal(box.members['hermes|' + x], 'trip', 'filed in the project');
   assert.equal(await a.coordinator('trip'), x, 'opening again makes nothing new');
-  assert.equal(box.made.length, 2, 'each device made at most one chat');
+  assert.equal(box.made.length, 1, 'only the device that won the claim made a chat (no orphan empty chat)');
   assert.equal(a.state().tags, true, 'the list keeps its Tags flag through the edit');
   assert.equal(await a.coordinator('alerts'), '', 'Alerts is no project');
 });

@@ -187,6 +187,8 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
           S.made = made().map(x => x.body?.id);
           assert.equal(S.made.length, 1, 'one coordinator chat made ' + JSON.stringify(entry.writes));
           const sid = S.made[0];
+          // the chat is filed right after it is made (the claim comes first): give that write a moment
+          for (let i = 0; i < 30 && !entry.writes.some(x => x.path === '/wizard/v1/channels/membership'); i++) await nap(100);
           assert.deepEqual(entry.writes.filter(x => x.path === '/wizard/v1/channels/membership').map(x => x.body), [{ sessionId: sid, channelId: 'trip', agent: 'hermes' }], 'filed in the project');
           assert.deepEqual(entry.writes.filter(x => x.method === 'PATCH' && x.path === '/wizard/v1/channels').map(x => x.body), [{ id: 'trip', claimCoordinator: sid }], 'claimed as its coordinator');
           if (!AIAPPS || phone) assert.ok(await landed(), 'the project opens in its coordinator chat'); await shot('2-coordinator');

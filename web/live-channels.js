@@ -96,20 +96,23 @@ window.WizCore.liveParts.channels = function () {
       });
       return send(CHANNELS_URL, 'PATCH', body);
     }
-    /* Projects (wizard-ux issue 3201, switch wizard/projects): the project's coordinator chat. The first open makes one,
-     * an empty chat of the project's agent filed in it, and claims it on the box, which keeps the first claim when two
-     * devices open the project at once (both then open the same chat). '' when it can't be made (offline, older box). */
+    /* Projects (wizard-ux issue 3201, switch wizard/projects): the project's coordinator chat. The first open claims a
+     * new id on the box, which keeps the first claim when two devices open the project at once (both then open the
+     * same chat); the winner then makes that empty chat of the project's agent and files it. '' when it can't be made (offline, older box). */
     async function coordinator(id) {
       const c = doc?.channels.find(x => x.id === id); if (!c || c.kind) return '';
       if (c.coordinator) return c.coordinator;
       const ag = agentKey(c.agent), q = ag !== 'hermes' ? `?agent=${encodeURIComponent(ag)}` : '';
       const uuid = globalThis.crypto?.randomUUID?.(); if (!uuid) return '';
       const sid = `wizard_${now()}_${uuid.replaceAll('-', '').slice(0, 12)}`;
-      try { await req('/wizard/hermes/api/sessions' + q, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source: 'wizard-mobile', id: sid, ...(q ? { agent: ag } : {}) }) }); } catch (_) { return ''; }
-      if (!(await move(sid, id, ag)).ok) return '';
+      // Claim first: a device that loses the race (or a box that keeps no coordinator) makes no empty chat of its own.
       const r = await send(CHANNELS_URL, 'PATCH', { id, claimCoordinator: sid });
       const got = r.ok && typeof r.body?.coordinator === 'string' && SID.test(r.body.coordinator) ? r.body.coordinator : '';
-      if (got) edit(d => { const x = d.channels.find(y => y.id === id); if (x) x.coordinator = got; });
+      if (!got) return '';
+      edit(d => { const x = d.channels.find(y => y.id === id); if (x) x.coordinator = got; });
+      if (got !== sid) return got;
+      try { await req('/wizard/hermes/api/sessions' + q, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source: 'wizard-mobile', id: sid, ...(q ? { agent: ag } : {}) }) }); } catch (_) { return ''; }
+      if (!(await move(sid, id, ag)).ok) return '';
       return got;
     }
     // A new channel needs the box's id: it shows once the box answers (null = not made).
