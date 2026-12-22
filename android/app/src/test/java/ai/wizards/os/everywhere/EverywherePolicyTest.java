@@ -80,6 +80,52 @@ public class EverywherePolicyTest {
         assertArrayEquals(new int[]{970, 700}, EverywherePolicy.snap(700, 700, 100, 1080, 2400, 10));
     }
 
+    /** Issue 3199: a flush portrait spot moved to landscape stays flush on its side at the same height fraction. */
+    @Test public void rotationKeepsTheSideAndTheHeightFraction() {
+        // Portrait 1080x2400, orb 150, margin 20: bottom-right corner (x 910, y 1530) on a 2400x1080 landscape screen.
+        int[] p = EverywherePolicy.remap(910, 1530, 150, 1080, 2400, 2400, 1080, 20);
+        assertEquals("flush right, not bottom centre", 2400 - 150 - 20, p[0]);
+        assertEquals(20 + Math.round(1510 * (890f / 2210)), p[1]);
+        assertTrue("lower part of the screen", p[1] > 1080 / 2);
+        // Left edge mid-height stays flush left, about mid-height.
+        int[] l = EverywherePolicy.remap(20, 1125, 150, 1080, 2400, 2400, 1080, 20);
+        assertEquals(20, l[0]);
+        assertTrue(Math.abs(l[1] + 75 - 540) < 10);
+        // Off an edge (over a keyboard), x keeps its fraction of the free width.
+        int[] m = EverywherePolicy.remap(465, 400, 150, 1080, 2400, 2400, 1080, 20);
+        assertEquals(20 + Math.round(445 * (2210f / 890)), m[0]);
+        assertEquals("", EverywherePolicy.shape(1080, 2400));
+        assertEquals("l", EverywherePolicy.shape(2400, 1080));
+    }
+
+    /** Issue 3199: each screen shape keeps its own spot; a landscape trip or drag never moves the portrait spot. */
+    @Test public void eachScreenShapeKeepsItsOwnSpot() {
+        java.util.Map<String, Object> saved = new java.util.HashMap<>();
+        assertEquals(null, EverywherePolicy.spotFor(saved, "", 1080, 2400, 150, 20));
+        // A spot saved before 3199 (pixels, no size) is a portrait spot: exact in portrait, flush right in landscape.
+        saved.put("x", 910); saved.put("y", 1530);
+        assertArrayEquals(new int[]{910, 1530}, EverywherePolicy.spotFor(saved, "", 1080, 2400, 150, 20));
+        int[] land = EverywherePolicy.spotFor(saved, "", 2400, 1080, 150, 20);
+        assertEquals(2230, land[0]);
+        assertTrue(land[1] > 540);
+        // James drags in landscape: saved under "l" with its screen size; portrait still reads its own spot exactly.
+        saved.put("lx", 20); saved.put("ly", 100); saved.put("lw", 2400); saved.put("lh", 1080);
+        assertArrayEquals(new int[]{20, 100}, EverywherePolicy.spotFor(saved, "", 2400, 1080, 150, 20));
+        assertArrayEquals(new int[]{910, 1530}, EverywherePolicy.spotFor(saved, "", 1080, 2400, 150, 20));
+        // Split screen (another size, same shape): the spot is moved to that screen, still flush on its side.
+        saved.put("w", 1080); saved.put("h", 2400);
+        int[] split = EverywherePolicy.spotFor(saved, "", 1080, 1200, 150, 20);
+        assertEquals(910, split[0]);
+        assertTrue(split[1] > 600 && split[1] <= 1200 - 150 - 20);
+        // The keyboard spot has its own keys per shape and is never snapped (it may sit on the keys).
+        assertEquals(null, EverywherePolicy.spotFor(saved, "kb", 1080, 2400, 150, 20));
+        saved.put("kbx", 465); saved.put("kby", 1900); saved.put("kbw", 1080); saved.put("kbh", 2400);
+        assertArrayEquals(new int[]{465, 1900}, EverywherePolicy.spotFor(saved, "kb", 1080, 2400, 150, 20));
+        int[] kbl = EverywherePolicy.spotFor(saved, "kb", 2400, 1080, 150, 20);
+        assertTrue(kbl[0] > 20 && kbl[0] < 2230);
+        assertArrayEquals(new int[]{465, 1900}, EverywherePolicy.spotFor(saved, "kb", 1080, 2400, 150, 20));
+    }
+
     @Test public void defaultsToBottomRight() {
         int[] p = EverywherePolicy.defaultPosition(150, 1080, 2400, 20);
         assertEquals(1080 - 150 - 20, p[0]);

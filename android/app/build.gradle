@@ -42,8 +42,8 @@ android {
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         minSdk 28
         targetSdk 36 // Google Play only takes apps targeting Android 16 (API 36) since 31 Aug 2026 (ux#3015)
-        versionCode 206
-        versionName '0.10.142'
+        versionCode 207
+        versionName '0.10.143'
         // Empty default leaves backup unconfigured; the native Photos screen can connect a server.
         buildConfigField 'String', 'PHOTOS_SERVER', javaString(photosServer)
         buildConfigField 'String', 'HOME_URL', javaString(defaultOrigin ? defaultOrigin + '/wizard-os-home/' : '')

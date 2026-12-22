@@ -519,7 +519,7 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
     @Override
     public void onConfigurationChanged(Configuration c) {
         super.onConfigurationChanged(c);
-        cx = -1; // rotation / split screen: re-read the saved spot for this shape of screen and clamp it
+        cx = -1; // rotation / split screen: this shape of screen's own saved spot (storedSpot, issue 3199)
         if (attached) place();
     }
 
@@ -789,24 +789,31 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
     /** Which saved spot is in use: one for "keyboard open", one for everything else. */
     private String slot() { return keyboardOpen ? "kb" : ""; }
 
+    /** The prefs key of {@code slot}'s spot on this shape of screen: "", "l", "kb", "kbl" (issue 3199). */
+    private static String spotKey(String slot, Point s) { return slot + EverywherePolicy.shape(s.x, s.y); }
+
+    /** The spot James saved in {@code slot} for this shape of screen, or null (EverywherePolicy.spotFor, issue 3199). */
+    private int[] storedSpot(String slot, Point s) {
+        return EverywherePolicy.spotFor(prefs(this).getAll(), slot, s.x, s.y, size, margin);
+    }
+
     /** Orb top-left from the saved spot for the current context (or the default), clamped to the screen. */
     private int[] savedSpot() {
         Point s = screen();
-        String k = slot();
-        SharedPreferences p = prefs(this);
+        int[] spot = storedSpot(slot(), s);
+        if (spot != null) return EverywherePolicy.clamp(spot[0], spot[1], size, s.x, s.y, margin);
         int[] def;
         if (keyboardOpen) {
             // First time over a keyboard: just above it on the same side, so it never covers the keys.
             int top = imeTop > 0 ? imeTop : Math.round(s.y * 0.55f);
-            int side = p.contains("x") ? p.getInt("x", s.x) : s.x;
+            int[] plain = storedSpot("", s);
+            int side = plain != null ? plain[0] : s.x;
             def = EverywherePolicy.snap(side, top - size - margin * 2, size, s.x, s.y, margin);
+            if (imeTop > 0) def[1] = Math.min(def[1], imeTop - size - margin); // first time only
         } else {
             def = EverywherePolicy.defaultPosition(size, s.x, s.y, margin);
         }
-        int x = p.contains(k + "x") ? p.getInt(k + "x", def[0]) : def[0];
-        int y = p.contains(k + "y") ? p.getInt(k + "y", def[1]) : def[1];
-        if (keyboardOpen && !p.contains(k + "y") && imeTop > 0) y = Math.min(y, imeTop - size - margin); // first time only
-        return EverywherePolicy.clamp(x, y, size, s.x, s.y, margin);
+        return EverywherePolicy.clamp(def[0], def[1], size, s.x, s.y, margin);
     }
 
     /** The window is just the orb. While talking, Cancel · Pause · Screen open as their own small windows. */
@@ -815,7 +822,7 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
         if (cx < 0) { int[] p = savedSpot(); cx = p[0] + size / 2; cy = p[1] + size / 2; }
         int w = size;
         int wx = cx - size / 2, wy = cy - size / 2;
-        if (keyboardOpen && imeTop > 0 && !prefs(this).contains("kby")) {
+        if (keyboardOpen && imeTop > 0 && storedSpot("kb", screen()) == null) {
             // First time over a keyboard only: start clear of the keys. Once James drags it (onto the keys, next to
             // Gboard's mic, anywhere), his spot wins and is never pushed back up.
             // imeTop is in screen pixels; the overlay's y is offset by the status bar on most phones.
@@ -1183,8 +1190,9 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
                         int[] q = keyboardOpen ? EverywherePolicy.clamp(cx - size / 2, cy - size / 2, size, sc.x, sc.y, margin)
                                 : EverywherePolicy.snap(cx - size / 2, cy - size / 2, size, sc.x, sc.y, margin);
                         cx = q[0] + size / 2; cy = q[1] + size / 2;
-                        String k = slot();
-                        prefs(EverywhereService.this).edit().putInt(k + "x", q[0]).putInt(k + "y", q[1]).apply();
+                        String k = spotKey(slot(), sc); // this shape's spot only: a landscape drag keeps the portrait spot (3199)
+                        prefs(EverywhereService.this).edit().putInt(k + "x", q[0]).putInt(k + "y", q[1])
+                                .putInt(k + "w", sc.x).putInt(k + "h", sc.y).apply();
                         Log.i(TAG, "moved to " + q[0] + "," + q[1] + (keyboardOpen ? " (keyboard)" : ""));
                         if (listening || carrying()) setExpanded(true); else place();
                     } else {
@@ -1372,6 +1380,8 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
     static void qaSetAppVoice(String state) { appVoice = state; }
     static void qaOutsideTheApp() { appInFront = false; surfaceInFront = false; keyboardOpen = false; }
     View qaWindow() { return orbView; }
+    /** Issue 3199: the orb window's spot {x, y}, the orb's size and margin, and the screen size the service places on. */
+    int[] qaSpot() { Point sc = screen(); return new int[]{lp == null ? -1 : lp.x, lp == null ? -1 : lp.y, size, margin, sc.x, sc.y}; }
     WebView qaPage() { return web; }
     boolean qaAttached() { return attached; }
     boolean qaPageReady() { return pageReady; }
