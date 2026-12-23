@@ -133,11 +133,12 @@ const THREADS = (process.env.QA_THREADS || 'qa-stale,qa-card,qa-fresh,qa-freshca
           assert.deepEqual(box.more, ['+1 more'], `${stem}: the other item only behind "+1 more" (${JSON.stringify(box)})`);
           assert.equal(box.also.length, 0, `${stem}: no item rows by default`);
           await page.locator('.ch-rcard .ch-needs-more').filter({ visible: true }).first().click(); await nap(500);
-          const open = await cardOf(); entry.got.open = open;
-          assert.deepEqual(open.also.map(a => a.text), [ITEMS3[2].title], `${stem}: opened, the other item by its title`);
-          for (const x of open.also) assert.ok(!x.over && x.h <= 24, `${stem}: one line each (${JSON.stringify(x)})`);
-          assert.ok(open.also[0].top - open.st.bottom <= 12 && open.sum.top >= open.also.at(-1).bottom, `${stem}: the row sits between the chip and the summary (${JSON.stringify(open)})`);
-          assert.ok(open.acts.top >= open.sum.bottom && open.acts.bottom <= open.card.bottom + 1, `${stem}: Mark done row below the summary, inside the card (${JSON.stringify(open)})`);
+          const folded = box; { const box = await cardOf(); entry.got.open = box;
+          assert.deepEqual(box.also.map(a => a.text), [ITEMS3[2].title], `${stem}: opened, the other item by its title`);
+          for (const x of box.also) assert.ok(!x.over && x.h <= 24, `${stem}: one line each (${JSON.stringify(x)})`);
+          assert.ok(box.also[0].top - box.st.bottom <= 12 && box.sum.top >= box.also.at(-1).bottom, `${stem}: the row sits between the chip and the summary (${JSON.stringify(box)})`);
+          assert.ok(box.acts.top >= box.sum.bottom && box.acts.bottom <= box.card.bottom + 1, `${stem}: Mark done row below the summary, inside the card (${JSON.stringify(box)})`); }
+          assert.ok(folded.acts.top >= folded.sum.bottom, `${stem}: folded, Mark done below the summary`);
           await page.locator('.ch-rcard .ch-needs-more').filter({ visible: true }).first().click(); await nap(400);
           assert.deepEqual(got.from, [], `${stem}: no "earlier reply"`);
         } else if (sid === 'qa-fresh') {

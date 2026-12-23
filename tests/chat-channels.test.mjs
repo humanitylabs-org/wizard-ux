@@ -2055,6 +2055,9 @@ test('issue 3058: the Needs you line says which earlier reply it came from', () 
     const two = askRow('b', { attention: { state: 'needs_you', ask: 'Pick the boot logo', items: [{ id: 'logo', title: 'Boot logo', ask: 'Pick the boot logo' }, { id: 'sofa', title: 'Sofa fabric', ask: 'Choose the sofa fabric' }] } });
     const mixed = [{ u: null, a: { id: 41, text: 'logo?', ask: 'Pick the boot logo', state: 'needs_you', at: raised } }, { u: null, a: { id: 42, text: 'fabric?', ask: 'Choose the sofa fabric', state: 'needs_you', at: newest } }];
     assert.match(f.mark('b', two, mixed).html, /data-ttjump="41"/, kind + ': the shown ask\'s own reply, not the other item\'s');
+    // A fresh ask on a long reply's card: no "earlier reply".
+    const card = f.mark('b', two, mixed.slice(0, 1));
+    assert.doesNotMatch(card.html, /ch-needs-from/);
   }
 });
 

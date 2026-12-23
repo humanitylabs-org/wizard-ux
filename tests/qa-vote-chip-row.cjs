@@ -5,7 +5,7 @@
 // Nebula, Obsidian light and Signal, Smart inbox on. QA_MIX picks the switches:
 //   all (default): the vote chip (on for everyone since wizard-ux issue 2112 removed wizard/attention-votes). Inbox: [Didn't need me] ... [Snooze] [Archive]; needs you:
 //     [Didn't need me] ... [Snooze] [Archive] (its one Mark done sits on the Needs you line, wizard-ux issue 3224); Sent with a Your call: [Should've notified me] ... [Snooze]
-//     [Mark done]; one row, no wrap, no sideways scroll, Snooze icon-only on the phone; the chip turns into the accent
+//     [Archive] (Mark done on its line); one row, no wrap, no sideways scroll, Snooze icon-only on the phone; the chip turns into the accent
 //     Moved to Sent / Moved to Inbox and back; no line of its own; the line's Mark done archives (a second ask waiting
 //     takes its place and the thread stays, issue 2166).
 const assert = require('node:assert/strict');
@@ -189,7 +189,7 @@ const report = { origin, web, mix: MIX, phoneWidth: PHONE_W, cases: [] }, EVENTS
           assert.equal(chip(d).text, 'Should’ve notified me'); assert.ok(iconOk(chip(d), /ic-on/), 'ringing bell ' + chip(d).icon);
           assert.equal(chip(c3).text, 'Should’ve notified me');
           assert.deepEqual(b.order, ['chip', 'snooze', 'done'], 'needs-you row: one Mark done per thread, on the line (issue 3224) ' + JSON.stringify(b.order));
-          assert.deepEqual(c3.order, ['chip', 'snooze', 'markdone'], 'Sent Your call row ' + JSON.stringify(c3.order));
+          assert.deepEqual(c3.order, ['chip', 'snooze', 'done'], 'Sent Your call row: its Mark done is on the Your call line (issue 3224) ' + JSON.stringify(c3.order));
           for (const r of [a, b, c3, d]) {
             const k = chip(r); assert.equal(r.kids[0].k, 'chip', 'the chip is at the left end');
             assert.ok(!(k.cut && k.icon), 'the chip never cuts its words while its icon shows ' + JSON.stringify(k));

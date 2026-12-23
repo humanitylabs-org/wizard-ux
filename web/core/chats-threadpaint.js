@@ -347,6 +347,7 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     // A new chat over an app draws that app's own actions instead (issue 2629, on for everyone).
     const quick = isNew && !pend.length && !TAG && !NV && !DL && !rpl && !c.carry && !INC?.active?.(w.id) && typeof quickLinksHtml === 'function' ? quickLinksHtml(w, TAG) : '';
     // Its Mark done shows only where the thread draws Needs you (needsShown: not a check with Smart inbox on, issue 2316).
+    // One Mark done per thread (issue 3224): none here when the Needs you line or its reply card already drew it.
     // Mark done stands in for Archive (wizard-ux issues 2183 and 2166, on for everyone): on a settled thread's plain
     // Snooze · Archive row whose own Mark done shows, the row is Snooze · Mark done, and that Mark done always archives
     // (data-chmarkdone="archive", core/chats-done.js markDone). Restore, Stop watching and working rows keep their buttons.
