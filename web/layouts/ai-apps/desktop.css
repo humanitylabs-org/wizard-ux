@@ -1607,3 +1607,51 @@ html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-pil
 }
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-ist > .ch-pdock > .ch-pbar:not(#_) { width: 224px; }
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-pbar > .ch-ppill.on:not(#_) { background-color: var(--dcl-on); color: var(--wz-text, white); }
+
+/* One title bar across apps (wizard-ux issue 3219; on for everyone, no switch).
+ * layouts/ai-apps/desktop-gbar.js draws the bar and marks html[data-aad-gbar] while it shows (the wide AI apps desktop,
+ * no Look worn). Here: its look, and everything under it (the Apps column, the chats sidebar, the panes' own headers and
+ * the desks) starts one bar lower. The stock bar (#bar: notices, Wizard for Mac's title-bar strip) stays in the top row. */
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-gbar[hidden] { display: none; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] { --aad-gbar: var(--bar-h, 44px); }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] .aad-gbar {
+  pointer-events: auto; position: fixed; z-index: 4; top: 0; left: 0; right: 0; height: var(--aad-gbar); box-sizing: border-box;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 8px 0 max(12px, var(--wz-chrome-left, 0px));
+  color: var(--wz-text, var(--aad-ink)); background: var(--wz-panel); box-shadow: inset 0 -1px 0 var(--aad-line);
+}
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] .aad-gl { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 auto; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] .aad-gl > .aad-ws { flex: none; max-width: 40vw; margin-left: 0; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] .aad-gsep { flex: none; width: 1px; height: 18px; background: var(--aad-line); }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] .aad-gapp {
+  min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  font: 500 0.875rem / 1.2 var(--wz-font-ui); color: var(--wz-text-secondary, var(--aad-ink-2));
+}
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] .aad-gr { display: flex; align-items: center; gap: 6px; flex: none; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] .aad-gfind { width: 32px; height: 32px; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] .aad-gmodes { display: inline-flex; align-items: center; }
+/* the arrangement buttons keep their place while fewer than two windows show (Search never shifts) */
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] .aad-gmodes > .aad-modes[data-idle] { visibility: hidden; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar][data-aad-one] .aad-gmodes > .aad-modes { display: inline-flex !important; }
+
+/* the stock bar's notices keep to the room between the app name and Search (desktop-gbar.js measures it), never over
+ * the bar's controls; the pane titles they used to make room for sit under the bar now */
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] #bar { left: var(--aad-gbar-l, 50vw) !important; right: var(--aad-gbar-r, 160px) !important; top: 0 !important; padding: 0 !important; overflow: hidden; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] #bar > .bar-l { min-width: 0; }
+
+/* everything under the bar starts one bar lower */
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] .stage { top: calc(var(--bar-h, 44px) + var(--aad-gbar)) !important; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] .aad-top { top: calc(var(--aad-pane-main-y, 0px) + var(--aad-gbar)) !important; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] .aad-top > .aad-ctop { top: calc(var(--aad-pane-chat-y, 0px) + var(--aad-gbar)) !important; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] .aad-side { top: calc(var(--aad-pane-side-y, 0px) + var(--aad-gbar)) !important; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] .aad-vt { top: calc(var(--aad-pane-dock-y, 0px) + var(--aad-gbar)) !important; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] :is(.aad-grip, .aad-pload) { top: var(--aad-gbar) !important; }
+/* the sidebar's header keeps its own buttons (a split's lock and close, the fold) at its end; with none left it folds */
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] .aad-sh { justify-content: flex-end; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] .aad-sh[data-gbar-empty] { display: none !important; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] .aad-wspop { top: calc(var(--aad-gbar) + 6px); }
+
+/* Wizard for Mac: .wz-clear-chrome (base.css) already reserves the window-button corner via --wz-chrome-left above;
+ * the columns under the bar start flush */
+html[data-shell="desktop"][data-layout="ai-apps"][data-native-chrome="mac"][data-aad-gbar][data-shell][data-layout] :is(.aad-sh, .aad-vth) { margin-top: 0; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-native-chrome="mac"][data-aad-gbar][data-shell][data-layout] .aad-rail { padding-top: 8px; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-native-chrome="mac"][data-aad-gbar] .aad-ctop { padding-left: 20px; }

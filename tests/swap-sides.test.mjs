@@ -86,9 +86,9 @@ test('AI chats on the right of a split: the layout mirrors, the Apps column stay
   assert.equal(d.css('html', '--aad-side'), 'var(--aad-pane-main-x)'); assert.equal(d.css('html', '--aad-rs'), 'var(--aad-pane-main-right)');
   assert.equal(d.css('.aad-side', 'left'), 'auto'); assert.equal(d.css('.aad-side', 'right'), 'var(--aad-pane-side-right)');
   assert.equal(d.css('.aad-sh .aad-tog .aad-ico', 'transform'), 'scaleX(-1)', '◫ faces its side');
-  // Wizard for Mac: the traffic lights sit over the left column, so the Apps header steps below them, the chats' does not
+  // Wizard for Mac: the traffic lights sit in the title bar now (wizard-ux issue 3219), so neither pane header needs their room any more
   d.w.html.setAttribute('data-native-chrome', 'mac');
-  assert.equal(d.css('.aad-vth', 'margin-top'), 'var(--aad-mac-top)'); assert.equal(d.css('.aad-sh', 'margin-top'), '0');
+  assert.equal(d.css('.aad-vth', 'margin-top'), '0'); assert.equal(d.css('.aad-sh', 'margin-top'), '0');
   d.w.html.removeAttribute('data-native-chrome');
   // AI chats back on the left: the usual side, the mirrored rules step out
   const l = await desk({ chats: 'left' });

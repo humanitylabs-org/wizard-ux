@@ -1,22 +1,22 @@
-// One global desktop title bar across apps (wizard-ux issue 3219, switch wizard/global-title-bar, off by default).
+// One global desktop title bar across apps (wizard-ux issue 3219; on for everyone, no switch).
 // Runs the real layouts/ai-apps/desktop-gbar.js (the bar) and desktop-modes.js (the window arrangement group it hosts)
-// on a small DOM: with the switch off nothing is drawn and the name stays in the sidebar; on, in the wide window, one bar
-// holds the name (the sidebar's own button, moved), the active pane's app name, Search and the arrangement group, and
-// only the name changes when the active pane changes. The narrow window (the phone's bar) and a worn Look keep no bar.
+// on a small DOM: in the wide window, one bar holds the name (the sidebar's own button, moved), the active pane's
+// app name, Search and the arrangement group, and only the name changes when the active pane changes. The narrow
+// window (the phone's bar) and a worn Look keep no bar.
 // Browser proof (phone, wide and narrow desktop, Split View, a click inside an app's frame): tests/qa-global-title-bar.cjs.
 // Run: node --test tests/global-title-bar.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDocument } from './fixtures/mini-dom.mjs';
-import { gbarPart, GBAR_SWITCH } from '../web/layouts/ai-apps/desktop-gbar.js';
+import { gbarPart } from '../web/layouts/ai-apps/desktop-gbar.js';
 import { modesPart } from '../web/layouts/ai-apps/desktop-modes.js';
 
 const NAMES = { chats: 'Chats', 'wizard-calendar': 'Calendar', 'wizard-mail': 'Mail' };
 
-function world({ on = true, narrow = false } = {}) {
+function world({ narrow = false } = {}) {
   const doc = createDocument(), root = doc.documentElement;
   root.dataset.shell = 'desktop'; root.dataset.layout = 'ai-apps';
-  root.dataset.tweaks = on ? 'wizard/unified-inbox ' + GBAR_SWITCH : 'wizard/unified-inbox';
+  root.dataset.tweaks = 'wizard/unified-inbox';
   const el = (tag, cls, attrs = {}) => { const n = doc.createElement(tag); if (cls) n.className = cls; for (const [k, v] of Object.entries(attrs)) { if (v == null) continue; if (k === 'text') n.textContent = v; else n.setAttribute(k, v); } return n; };
   const icon = name => el('i', 'ico-' + name);
   const shown = n => { n.getClientRects = () => [{}]; n.getBoundingClientRect = () => ({ x: 0, left: 0, top: 0, width: 400, height: 800 }); return n; };
@@ -40,18 +40,7 @@ function world({ on = true, narrow = false } = {}) {
 const name = w => w.bar.querySelector('.aad-gapp').textContent;
 const order = w => [...w.bar.querySelectorAll('button, .aad-gapp, .aad-gmodes')].map(n => n.className);
 
-test('switch off: no bar, the name stays first in the sidebar header, nothing marked', () => {
-  const w = world({ on: false });
-  w.g.paintGbar(); w.g.paintGbar();
-  assert.equal(w.bar.hidden, true);
-  assert.equal(w.root.dataset.aadGbar, undefined);
-  assert.equal(w.wsBtn.parentNode, w.head);
-  assert.equal(w.head.childNodes[0], w.wsBtn);
-  assert.equal(w.head.hasAttribute('data-gbar-empty'), false);
-  assert.equal(w.g.modesHome(), null, 'the arrangement group keeps its old place in a pane header');
-});
-
-test('switch on, wide window: one bar with the name (moved, not copied), the active app, Search, then the arrangement', () => {
+test('wide window: one bar with the name (moved, not copied), the active app, Search, then the arrangement', () => {
   const w = world();
   w.g.paintGbar(); w.g.paintGbar(); w.g.paintGbar();
   assert.equal(w.bar.hidden, false);
@@ -158,19 +147,6 @@ test('Split View of two apps: focus going straight from one app\'s frame to the 
   // the shell bringing a pane forward still wins while the focus stays where it was
   w.setModel({ focus: 'app2' }); w.g.paintGbar(); assert.equal(name(w), 'Mail');
   w.tick(); assert.equal(name(w), 'Mail', 'an unchanged frame focus does not take it back');
-  // switch the bar off: the look stops
+  // the narrow window (no bar): the look stops
   w.state.narrow = true; w.g.paintGbar(); w.tick(); w.tick();
-});
-
-test('switch off: the arrangement group behaves as before (in the last pane header, hidden with one window)', () => {
-  const w = world({ on: false }); w.g.paintGbar();
-  const { el, doc, root } = w;
-  const cTop = el('div', 'aad-ctop'), cX = el('button'), pTop = el('div', 'aad-ptop'), pX = el('button'), sTop = el('div'), top = el('header');
-  cTop.append(cX); pTop.append(pX); sTop.hidden = true;
-  const aadVars = { docked: false, pane: { id: 'wizard-calendar' }, secondEl: null, paneGeometry: { panes: { chats: { x: 0, width: 400 }, app: { x: 400, width: 600 } } } };
-  const m = modesPart({ aadVars, api: { listen() {} }, cTop, cX, doc, el, gbar: () => w.g, MODE_LABELS: { full: 'Full screen' }, modeBars: [], panes: globalThis.WizCore.panes, pTop, pX, root, sTop, top, windowMode() {} });
-  const group = () => [cTop, pTop, doc].map(n => n.querySelector('.aad-modes')).find(Boolean);
-  m.paintModes(); assert.equal(group().hidden, true); assert.equal(group().hasAttribute('data-idle'), false);
-  aadVars.docked = true; m.paintModes();
-  assert.equal(group().hidden, false); assert.equal(group().parentNode, pTop, 'the header at the end of the row');
 });

@@ -41,7 +41,7 @@ export function modesPart({ aadVars, api, cTop, cX, doc, el, gbar = () => null, 
     const open = HEADS.filter(([h, slot]) => !h.hidden && (slot === 'chats' ? !!aadVars.docked : slot === 'app' ? !!aadVars.pane : !!aadVars.secondEl));
     const on = open.length >= 2;
     for (const b of group.querySelectorAll('[data-mode]')) { const p = String(b.dataset.mode === 'half' ? m.mode === 'tiled' : b.dataset.mode === m.mode); if (b.getAttribute('aria-pressed') !== p) b.setAttribute('aria-pressed', p); }
-    /* One global title bar (wizard-ux issue 3219, switch wizard/global-title-bar): the group lives at the bar's right
+    /* One global title bar (wizard-ux issue 3219): the group lives at the bar's right
      * end, always in its place; with fewer than two windows it is only out of sight (data-idle), so nothing beside it moves. */
     const gb = gbar(), home = gb?.modesHome?.();
     if (home) {

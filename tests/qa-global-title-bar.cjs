@@ -1,15 +1,14 @@
 'use strict';
-// One global desktop title bar across apps (wizard-ux issue 3219, switch wizard/global-title-bar, off by default) in a
-// real browser, on the AI apps desktop with a synthetic box (no owner data, every write answered locally):
-//   - switch on, wide (1440x900): one bar across the top; the Wizard's name as text (no hat), the active pane's app
+// One global desktop title bar across apps (wizard-ux issue 3219; on for everyone, no switch) in a real browser, on
+// the AI apps desktop with a synthetic box (no owner data, every write answered locally):
+//   - wide (1440x900): one bar across the top; the Wizard's name as text (no hat), the active pane's app
 //     name, then Search and the window arrangement buttons on the right. Alone and in Split View (a chat beside
 //     Calendar) the controls keep their place; a click in the chat and a click inside Calendar's own frame change only
 //     the app name; never a second bar. Search opens the shell's search & launch. Nothing is covered by the bar.
-//   - switch on, wide, Split View of two apps (Calendar alone, then the Apps column's Open in split view with Mail): a
+//   - wide, Split View of two apps (Calendar alone, then the Apps column's Open in split view with Mail): a
 //     click and typing in each app's frame name that app; Full screen shows the active app alone, Half screen brings
 //     the split back; Search and the buttons never move.
-//   - switch on, narrow (900x800) and the phone (390x844): no bar, the phone's navigation as before.
-//   - switch off (1440): no bar, the layout exactly as on main.
+//   - narrow (900x800) and the phone (390x844): no bar, the phone's navigation as before.
 // QA_PLAYWRIGHT=<dir>/node_modules/playwright-core [QA_OUT=dir] [QA_WEB=<web dir>] node tests/qa-global-title-bar.cjs
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -17,23 +16,22 @@ const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const repo = path.resolve(__dirname, '..'), origin = 'https://global-title-bar.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(os.tmpdir(), 'qa-global-title-bar');
-const ID = 'wizard/global-title-bar';
 fs.mkdirSync(out, { recursive: true });
 const nap = ms => new Promise(r => setTimeout(r, ms));
 const apps = [{ id: 'wizard-calendar', name: 'Calendar', type: 'service', url: '/fixture-app/wizard-calendar', colors: ['#4ccca3', '#62baf0'] },
   { id: 'wizard-mail', name: 'Mail', type: 'service', url: '/fixture-app/wizard-mail', colors: ['#4c8ccc', '#62baf0'] }];
 
-async function open(browser, { width, height, on, phone = false }) {
+async function open(browser, { width, height, phone = false }) {
   const now = Date.now(), iso = t => new Date(t).toISOString();
   const row = { id: 'qa-bar', title: 'Synthetic intro call', runtime: 'direct', status: 'idle', updated_at: iso(now - 6e4), updatedAt: iso(now - 6e4), last_active: (now - 6e4) / 1000, message_count: 2, messageCount: 2, preview: 'A synthetic reply' };
   const ctx = await browser.newContext({ viewport: { width, height }, serviceWorkers: 'block', ...(phone ? { isMobile: true, hasTouch: true } : {}) });
   await ctx.routeWebSocket('**/*', w => w.close());
-  await ctx.addInitScript(({ mix, phone }) => {
+  await ctx.addInitScript(({ phone }) => {
     if (window !== top) return;
     const shell = phone ? 'phone' : 'desktop';
     for (const [k, v] of Object.entries({ 'wos.shell': shell, 'wux.shell': shell, 'wos.desktop-view.v1': 'ai-apps', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true',
-      'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix, views: { desktop: 'miguel/ai-apps' } }) })) localStorage.setItem(k, v);
-  }, { mix: on ? { [ID]: true } : {}, phone });
+      'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: {}, views: { desktop: 'miguel/ai-apps' } }) })) localStorage.setItem(k, v);
+  }, { phone });
   await ctx.route('**/*', async r => {
     const q = r.request(), u = new URL(q.url()), p = u.pathname, method = q.method();
     if (u.origin !== origin) return r.abort();
@@ -88,18 +86,9 @@ const read = () => {
 (async () => {
   const browser = await chromium.launch(), report = {};
   try {
-    // switch off, wide: exactly as before
+    // wide
     {
-      const { ctx, page, errors } = await open(browser, { width: 1440, height: 900, on: false });
-      await page.evaluate(() => window.WosAppRail.openSplit('wizard-calendar')); await nap(1500);
-      await page.evaluate(() => window.__wux.openThread('qa-bar')); await nap(1200);
-      report.off = await page.evaluate(read); report.off.errors = errors;
-      await page.screenshot({ path: path.join(out, 'desktop-1440-split-off.png') });
-      await ctx.close();
-    }
-    // switch on, wide
-    {
-      const { ctx, page, errors } = await open(browser, { width: 1440, height: 900, on: true });
+      const { ctx, page, errors } = await open(browser, { width: 1440, height: 900 });
       const c = report.on = { errors };
       c.home = await page.evaluate(read);
       await page.screenshot({ path: path.join(out, 'desktop-1440-home-on.png') });
@@ -144,9 +133,9 @@ const read = () => {
       await page.screenshot({ path: path.join(out, 'desktop-1440-menu-on.png') });
       await ctx.close();
     }
-    // switch on, wide, Split View of two apps
+    // wide, Split View of two apps
     {
-      const { ctx, page, errors } = await open(browser, { width: 1440, height: 900, on: true });
+      const { ctx, page, errors } = await open(browser, { width: 1440, height: 900 });
       const c = report.two = { errors };
       const st = () => page.evaluate(() => ({ ...(() => { const s = window.WosAppRail?.state; return { split: !!s?.split, left: s?.left || null, right: s?.right || null }; })(), pressed: [...document.querySelectorAll('.aad-gbar [data-mode]')].map(b => b.dataset.mode + '=' + b.getAttribute('aria-pressed')).join(' ') }));
       await page.evaluate(() => window.__wux.openApp(window.WizCore.apps('desktop').APP['wizard-calendar'])); await nap(1500);
@@ -164,9 +153,9 @@ const read = () => {
       c.half = { ...(await page.evaluate(read)), ...(await st()) };
       await ctx.close();
     }
-    // switch on, narrow window and phone: no bar
+    // narrow window and phone: no bar
     for (const [width, height, phone] of [[900, 800, false], [390, 844, true]]) {
-      const { ctx, page, errors } = await open(browser, { width, height, on: true, phone });
+      const { ctx, page, errors } = await open(browser, { width, height, phone });
       report['on' + width] = { ...(await page.evaluate(read)), errors };
       await page.screenshot({ path: path.join(out, `${phone ? 'phone' : 'desktop'}-${width}-on.png`) });
       await ctx.close();
@@ -174,8 +163,6 @@ const read = () => {
     fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2));
     console.log(JSON.stringify(report, null, 1));
 
-    const o = report.off;
-    assert.equal(o.bars, 0, 'off: no bar'); assert.ok(o.nameInSidebar, 'off: the name stays in the sidebar'); assert.equal(o.stageTop, 44, 'off: the desks start where they did'); assert.equal(o.sideTop, 0);
     const c = report.on;
     for (const k of ['home', 'thread', 'split', 'appActive', 'chatActive', 'full', 'half']) {
       const s = c[k];
@@ -211,7 +198,7 @@ const read = () => {
     assert.ok(!t.full.split && t.full.pressed === 'full=true half=false' && t.full.app === 'Mail', 'Full screen: the active app (Mail) alone');
     assert.ok(t.half.split && t.half.pressed === 'full=false half=true', 'Half screen: Split View again');
     for (const k of ['on900', 'on390']) { assert.equal(report[k].bars, 0, `${k}: no bar (the phone's navigation)`); assert.ok(report[k].stageTop === null || report[k].stageTop <= 44, `${k}: nothing moved down`); }
-    for (const k of ['off', 'on', 'two', 'on900', 'on390']) assert.deepEqual(report[k].errors, [], `${k}: no page errors`);
-    console.log('ok: one global title bar on the wide desktop; none on the phone, the narrow window or with the switch off');
+    for (const k of ['on', 'two', 'on900', 'on390']) assert.deepEqual(report[k].errors, [], `${k}: no page errors`);
+    console.log('ok: one global title bar on the wide desktop; none on the phone or the narrow window');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
