@@ -428,6 +428,10 @@
       "help": "At its bottom.",
       "where": "Settings › Try new features › Working chats in Inbox"
     },
+    "wizard/reminder-picker": {
+      "help": "Set a reminder in a reply opens a date and time picker.",
+      "where": "Settings › Try new features › Pick a time for Set a reminder"
+    },
     "wizard/chat-tab": {
       "help": "A chat with your agent beside Inbox and Sent.",
       "where": "Settings › Try new features › Chat beside Inbox and Sent"

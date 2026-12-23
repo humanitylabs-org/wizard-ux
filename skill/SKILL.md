@@ -189,6 +189,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Looks**: Whole-window Looks.
 - **Notifications like a Mac**: Mac-style cards.
 - **Phone steps in Devices**: Tailscale, app, pair.
+- **Pick a time for Set a reminder**: Set a reminder in a reply opens a date and time picker.
 - **Projects**: Folders as projects.
 - **Reply while offline**: Text and voice, sent on reconnect.
 - **Voice calls in apps**: Voice calls.
