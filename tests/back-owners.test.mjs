@@ -104,7 +104,10 @@ function appFocusFixture({paneOn=false,appFocused=true,docked=false}={}) {
  f.c.docked=docked;f.c.fullFrom='tiled';f.c.closeChat=()=>f.hits.push('close-chat');f.c.chatBack=()=>f.hits.push('close-chat');f.c.listBack=()=>'';
  // (one app at a time, ONE: a wide window here)
  f.c.one=()=>false;f.c.oneSplit=()=>true;f.c.oneList=true;f.c.paintTop=()=>{};
- f.c.api={back:{surface:fn=>{f.w.WosSkinHost={escapeSurface:fn};}},apps:{back:id=>f.hits.push('layout-app:'+id)}};
+ f.c.api={back:{surface:fn=>{f.w.WosSkinHost={escapeSurface:fn};}}};
+ // The pane's app is asked through its frame; at its root Esc is the pane's − Hide (wizard-ux issue 3226).
+ f.c.WizAppServices={back:fr=>{f.hits.push('app-back:'+fr);return f.c.appAnswers.shift()||'atRoot';}};f.c.appAnswers=[];
+ if(f.c.pane)f.c.pane.el.querySelector=()=>'frame';f.c.hidePanel=()=>f.hits.push('hide-panel');
  f.c.escStep=()=>{f.hits.push('focused-app-fallback');return 'hosted';};
  f.c.panes={get:()=>({mode:'tiled',focus:appFocused?'app':'chats'}),set(){}};f.c.windowMode=()=>f.hits.push('window-mode');
  const layout=read('layouts/ai-apps/desktop.js'),start=layout.indexOf('  api.back.surface?.(() => {');
@@ -126,11 +129,14 @@ test('full screen: an open layer inside the focused app closes first, then Esc r
  f.c.panes={get:()=>({mode,focus:'app'}),set(){}};f.c.windowMode=m=>{mode=m;f.hits.push('mode:'+m);};
  f.c.pane.el.querySelector=()=>'frame';f.c.WizAppServices={back:fr=>{if(fr==='frame'&&layer){layer=false;f.hits.push('app-layer');return 'handled';}return 'atRoot';}};
  f.press();f.press();f.press();
- assert.deepEqual(f.hits,['app-layer','mode:tiled','layout-app:browser']);
+ assert.deepEqual(f.hits,['app-layer','mode:tiled','hide-panel']);
 });
-test('a modeled app pane receives one Back per press, including root; chat focus does not navigate it',()=>{
- const f=appFocusFixture({paneOn:true});f.press();f.press();
- assert.deepEqual(f.hits,['layout-app:browser','layout-app:browser']);
+test('a modeled app pane receives one Back per press; at its root Esc hides the pane (issue 3226); chat focus does not navigate it',()=>{
+ const f=appFocusFixture({paneOn:true});f.c.appAnswers=['handled'];f.press();f.press();
+ assert.deepEqual(f.hits,['app-back:frame','app-back:frame','hide-panel']);
+ // a sandboxed app answers later: the pane hides only once it says it is at its root
+ let later;const s=appFocusFixture({paneOn:true});s.c.WizAppServices={back:(fr,onRoot)=>{later=onRoot;return 'pending';}};s.press();
+ assert.deepEqual(s.hits,[]);later();assert.deepEqual(s.hits,['hide-panel']);
  const chat=appFocusFixture({paneOn:true,appFocused:false,docked:true});chat.press();assert.deepEqual(chat.hits,['close-chat']);
  const root=appFocusFixture({appFocused:false});root.press();assert.deepEqual(root.hits,[]);
 });
