@@ -14,6 +14,10 @@
   const HISTORY_PAGES = new Map(), HISTORY_TAIL_MS = 60000;
   // When Wizard last answered any read at all (wizard-ux issue 3185): a missed reachability probe counts only until then.
   let reachedAt = 0;
+  // Who wants to hear that Wizard answered a thread read (its id) or a list read (''): Chats re-reads a thread showing
+  // its saved copy at once (wizard-ux issue 3221). Told on the next task, after the read's own callers have run.
+  const ANSWER_FNS = new Set();
+  const tellAnswered = id => { if (ANSWER_FNS.size) setTimeout(() => { for (const fn of ANSWER_FNS) try { fn(id); } catch (e) {} }, 0); };
   async function req(path, init = {}) {
     if (!init.signal && (!init.method || init.method === 'GET') && /^\/wizard\/hermes\/api\/sessions\/[^/?]+(?:\/messages\?|\?view=detail)/.test(path)) {
       if (globalThis.AbortSignal?.timeout) init = { ...init, signal: AbortSignal.timeout(12000) };
@@ -87,7 +91,7 @@
         // and only when there is nothing left to drop, use the older list like any other refusal.
         if (slim && URL_REFUSED.includes(e.status) && refused++ < 6) { if (!shrinkOverrides(agent)) LIST_SUPPORT.set(agent,false); overrides=overridesFor(agent); offset=0; snapshot=''; out.length=0; continue; }
         if (slim && offset === 0 && [400,404].includes(e.status)) { LIST_SUPPORT.set(agent,false); continue; }
-        if (offset > 0 && e.status === 409 && resets++ < 1) { offset=0; snapshot=''; out.length=0; continue; }
+        if (e.status === 409 && resets++ < 1) { offset=0; snapshot=''; out.length=0; continue; } // snapshot expired: read again from the top
         throw e;
       }
       if (slim && p.list_version === 1 && p.window !== 'archive-50') { LIST_SUPPORT.set(agent,false); snapshot=''; out.length=0; offset=0; continue; }
@@ -872,7 +876,7 @@
           // Retry device-local reads after reconnect/reload; failed writes must not strand a private receipt.
           // Once per record version (wizard-ux issue 1428), never on every list read.
           resendSeen(this, merged, remote);
-          this.ok = true; this.error = ''; this.at = Date.now(); this.cached = false; this.fails = 0; this.failSince = 0; this.noteReach?.(true);
+          this.ok = true; this.error = ''; this.errorAnswered = false; this.at = Date.now(); this.cached = false; this.fails = 0; this.failSince = 0; this.noteReach?.(true);
           setTimeout(preload, 0); // main-list truth, before unrelated runtimes
           setTimeout(() => this.keepChats?.run?.(), 0); // Keep chats on this device (issue 3132): nothing unless its switch and setting are on
           };
@@ -900,7 +904,11 @@
           emitIfChanged();
           await agents;
         } catch (e) {
-          this.error = e.status === 403 ? 'access' : 'offline'; this.errorAt = Date.now(); if (this.error === 'offline') this.noteReach?.(false);
+          // Wizard's own refusal (a 4xx such as 409 snapshot expired) still retries like a dropped read, but Wizard did
+          // answer: it never counts as out of reach (wizard-ux issue 3221: one 409 relabelled an open thread "can't reach
+          // Wizard"). No answer, or a gateway 5xx (the box behind it is gone), still does.
+          const answered = !!e.status && e.status < 500;
+          this.error = e.status === 403 ? 'access' : 'offline'; this.errorAnswered = answered; this.errorAt = Date.now(); if (this.error === 'offline') this.noteReach?.(answered);
           // One missed read is not "Not up to date" (wizard-os issue 1337): read again soon, quietly (calmStatus).
           this.fails = (this.fails || 0) + 1; this.failSince ||= this.errorAt;
           const wait = this.error === 'offline' && RETRY_MS[this.fails - 1];
@@ -1707,7 +1715,7 @@
   // so A -> B -> A always starts a new, independent read generation.
   const startRead = (id, claimed) => {
     const rev = revOf(L.session(id));
-    const p = fetchMessages.call(L, id).then(rows => { L.stalledAt = 0; tcPut(id, rows, rev); return rows; });
+    const p = fetchMessages.call(L, id).then(rows => { L.stalledAt = 0; tcPut(id, rows, rev); tellAnswered(id); return rows; });
     const e = { p, claimed }; INFLIGHT.set(id, e); const done = () => { if (INFLIGHT.get(id) === e) INFLIGHT.delete(id); }; p.then(done, done);
     return p;
   };
@@ -1767,7 +1775,8 @@
   // reopened in airplane mode paints saved copies at once instead of waiting out a hung read behind grey bars.
   // Cleared by the next good list read on any page; forgotten after DOWN_KEEP_MS.
   const DOWN_KEY = 'wos.wizard-unreachable.v1', DOWN_KEEP_MS = 3600e3;
-  L.noteReach = ok => { try { if (ok) localStorage.removeItem(DOWN_KEY); else if (!localStorage.getItem(DOWN_KEY)) localStorage.setItem(DOWN_KEY, String(Date.now())); } catch (e) {} };
+  // A list read that Wizard answered also tells Chats, so a thread showing its saved copy re-reads (issue 3221).
+  L.noteReach = ok => { try { if (ok) localStorage.removeItem(DOWN_KEY); else if (!localStorage.getItem(DOWN_KEY)) localStorage.setItem(DOWN_KEY, String(Date.now())); } catch (e) {} if (ok) tellAnswered(''); };
   // Is Wizard answering at all? Asked only when a thread read is already slow: one tiny read (/wizard/health, any HTTP
   // answer counts) shared by every caller. No answer within `ms` means reads hang (a VPN still up, no network): Wizard
   // counts as out of reach until a list or thread read answers (stalledAt).
@@ -1782,13 +1791,14 @@
   // session's did. Only this may say a thread can't open; a missed probe alone never does (one slow answer on mobile
   // data, or an Agent Service stall, is not an outage).
   L.offlineKnown = () => {
-    if (L.error === 'offline') return true;
+    if (L.error === 'offline') return !L.errorAnswered; // the last list read failed: out of reach unless Wizard itself answered (a 409)
     if (L.at && !L.cached) return false; // a live list read answered on this page since
     try { const at = Number(localStorage.getItem(DOWN_KEY)) || 0; return at > 0 && Date.now() - at < DOWN_KEEP_MS; } catch (e) { return false; }
   };
   // Out of reach for painting a saved copy first: known offline, or a probe got no answer since Wizard last answered.
   L.stalled = () => !!L.stalledAt && L.stalledAt > Math.max(L.at || 0, reachedAt);
   L.downKnown = () => L.offlineKnown() || L.stalled();
+  L.onAnswer = fn => { if (typeof fn === 'function') ANSWER_FNS.add(fn); };
   L.savedMessages = id => { const c = tcGet(id, true); if (c && !c.agent && !keepable(id)) return null; return c && Array.isArray(c.rows) ? { rows: c.rows, at: c.at || 0, partial: !!c.partial } : null; };
   // A thread the server answered 404 for is gone: drop its memory and IndexedDB copy so a reopen can't repaint it.
   L.forgetMessages = async id => {
