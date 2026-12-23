@@ -66,3 +66,24 @@ html:root .msg.a .ch-rb.ch-rb-acts .ch-rb-retry { min-height: 32px; padding: 4px
 html:root .msg.a .ch-rb.ch-rb-acts .ch-rb-retry:focus-visible { outline: 2px solid var(--wz-accent); outline-offset: 2px; }
 /* Set a reminder's row note (wizard-ux issue 3230, on for everyone): the picker is core/scheduled-reminders.js remind(). */
 html:root .msg.a .ch-rb .ch-rb-remind { flex: 0 0 100%; margin: 0; font-size: .82em; line-height: 1.35; color: var(--wz-text-muted, var(--ink-3)); overflow-wrap: anywhere; }
+/* Accent reply buttons (wizard-ux#3231), on for everyone (Robert's own UX change, approved via show-and-tell,
+ * 23 Dec 2026): tap-to-answer rows (.ch-rb) and first-chat choices (.ch-choices, never onboarding's own .cob-btns
+ * choices) wear the skin's accent. Every button is a transparent accent outline; the one the agent marked `primary`
+ * (class pri, at most one per row) is a solid accent fill with the on-accent label until another button of its row is
+ * picked. Picked = filled with its tick, the rest dimmed outlines; one height per row. */
+html:root .msg.a :is(.ch-rb .ch-rb-btn, .ch-choices:not(.cob-btns) button) {
+  min-height: 44px; padding: 10px 16px; border: 1.5px solid var(--wz-accent); border-radius: 12px; background: transparent;
+  color: var(--wz-text); font-weight: 600;
+}
+html:root .msg.a .ch-rb .ch-rb-btn:not(.on):is(:not(.pri), .dim):not(:disabled):hover,
+html:root .msg.a .ch-choices:not(.cob-btns) button:not(:disabled):hover {
+  background: color-mix(in srgb, var(--wz-accent) 14%, transparent);
+}
+html:root .msg.a .ch-rb .ch-rb-btn:is(.on, .pri:not(.dim)) {
+  background: var(--wz-accent); border-color: var(--wz-accent); color: var(--wz-on-accent, var(--wz-base));
+}
+html:root .msg.a .ch-rb .ch-rb-btn.dim { opacity: .55; }
+html:root .msg.a :is(.ch-rb .ch-rb-btn, .ch-choices:not(.cob-btns) button):disabled:not(.on) { opacity: .5; }
+html:root .msg.a :is(.ch-rb .ch-rb-btn, .ch-choices:not(.cob-btns) button):focus-visible {
+  outline: 2px solid var(--wz-accent); outline-offset: 3px;
+}
