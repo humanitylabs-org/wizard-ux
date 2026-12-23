@@ -265,11 +265,11 @@ async function caseLock(page, r, skin) {
   // 2. Music › Lock right: Calendar | Music, locked right; a later click fills the left
   await rowMenu(page, 'music', 'Lock right'); a = await aadLook(page); r.lockRight = sides(a);
   assert.deepEqual(r.lockRight, ['calendar', 'music', 'right'], 'Lock right opened Music on the right and locked it: ' + JSON.stringify(a.state));
-  await rowClick(page, 'notes'); a = await aadLook(page);
-  assert.deepEqual(sides(a), ['notes', 'music', 'right'], 'locked right: a click fills the left: ' + JSON.stringify(a.state));
+  await rowClick(page, 'money'); a = await aadLook(page);
+  assert.deepEqual(sides(a), ['money', 'music', 'right'], 'locked right: a click fills the left: ' + JSON.stringify(a.state));
   // the app showing on the other side moves over and is locked there
   await rowMenu(page, 'music', 'Lock left'); a = await aadLook(page);
-  assert.deepEqual(sides(a), ['music', 'notes', 'left'], 'Music moved to the left and locked: ' + JSON.stringify(a.state));
+  assert.deepEqual(sides(a), ['music', 'money', 'left'], 'Music moved to the left and locked: ' + JSON.stringify(a.state));
   // AI chats from the column: on the right, locked there
   await rowMenu(page, 'wizard', 'Lock right'); a = await aadLook(page);
   assert.deepEqual(sides(a), ['music', 'wizard', 'right'], 'AI chats opened on the right and locked: ' + JSON.stringify(a.state));
