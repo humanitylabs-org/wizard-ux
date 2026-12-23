@@ -377,6 +377,7 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
       if (!text.trim() && !(c.files || []).some(f => f.id || f.uploading)) return;
       ta.value = ''; syncSend(f, c); sendChat(id, text);
     });
+    bindSendTap(root);
     root.addEventListener('focusin', e => {
       if (!e.target.matches('[data-chsearch]')) return;
       const id = idOf(e.target), c = ch(id); if (c.focus) return; c.focus = true; c.sheet = false; const el = elOf(id);
@@ -423,6 +424,42 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
     });
     bindGestures(root); bindPull(root);
     PW?.bind(root);
+  }
+  /* Send on the touch itself (wizard-ux#3211). iPhone Safari can drop the click that should follow a tap on Send while
+   * the keyboard is open (the tap blurs the field, the keyboard starts closing, the page moves): Send looked live, the
+   * draft stayed and nothing went out. A finger that goes down and comes up on Send now submits right there, through
+   * the same submit path a click takes, and the click that may still follow is cancelled so nothing goes twice. A
+   * finger that slides cancels, as before; mouse, pen and keyboard keep the plain click. While pressed, Send
+   * shows it (.is-pressing), so a tap is never silent. */
+  const SEND_TAP = 'form:is([data-chform], [data-incog-form]) button.ch-send[type="submit"]';
+  function bindSendTap(root) {
+    let press = null;
+    const drop = () => { press?.btn.classList.remove('is-pressing'); press = null; };
+    const inside = (btn, t) => { const r = btn.getBoundingClientRect(); return t.clientX >= r.left - 8 && t.clientX <= r.right + 8 && t.clientY >= r.top - 8 && t.clientY <= r.bottom + 8; };
+    root.addEventListener('touchstart', e => {
+      drop();
+      const btn = e.touches.length === 1 ? e.target.closest?.(SEND_TAP) : null;
+      if (!btn || btn.disabled) return;
+      const t = e.touches[0]; press = { btn, id: t.identifier, x: t.clientX, y: t.clientY };
+      btn.classList.add('is-pressing');
+    }, { capture: true, passive: true });
+    root.addEventListener('touchmove', e => {
+      const t = press && [...e.touches].find(x => x.identifier === press.id);
+      if (press && (!t || e.touches.length > 1 || Math.hypot(t.clientX - press.x, t.clientY - press.y) > 12)) drop(); // a slide is not a tap
+    }, { capture: true, passive: true });
+    root.addEventListener('touchcancel', drop, { capture: true, passive: true });
+    root.addEventListener('touchend', e => {
+      const p = press; drop(); if (!p || e.defaultPrevented) return;
+      const t = [...e.changedTouches].find(x => x.identifier === p.id); if (!t) return;
+      // A repaint under the finger replaced Send: the Send now under it is the one tapped.
+      const btn = p.btn.isConnected ? p.btn : document.elementFromPoint(t.clientX, t.clientY)?.closest?.(SEND_TAP), form = btn?.form;
+      // Not cancelable (the page is scrolling): leave it to the browser's own click, as before.
+      if (!btn || !e.cancelable || !inside(btn, t) || btn.disabled || !form?.isConnected) return;
+      e.preventDefault(); // no click follows: this tap is the send
+      form.requestSubmit(btn);
+      // Like the click did, the tap leaves the field (the keyboard closes as it did before).
+      const a = document.activeElement; if (a && form.contains(a) && a.matches('textarea, input')) a.blur();
+    }, { capture: true, passive: false });
   }
   /* Words from outside (dictation, a native shell) go in at the composer's cursor. */
   function insertText(id, text) {

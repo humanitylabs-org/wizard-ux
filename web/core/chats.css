@@ -245,6 +245,8 @@ html:root .msg.a .ch-rquick > .ch-rb { margin: 0; }
 .ch-compose button { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(140deg, #7a4dff, #c04dff); }
 .ch-compose button svg { width: 18px; height: 18px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .ch-compose button[type=submit]:disabled { opacity: .45; }
+/* A finger on Send shows it is pressed (wizard-ux#3211: a tap is never silent). */
+.ch-compose button.ch-send.is-pressing { transform: scale(.9); filter: brightness(.85); }
 .ch-compose .ch-attach { background: rgba(205, 190, 255, .08); border: 1px solid var(--line-2); }
 .ch-compose .ch-attach svg { width: 20px; height: 20px; stroke: var(--ink-2); stroke-width: 1.8; }
 .ch-tray { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px 0; }
