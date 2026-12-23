@@ -130,7 +130,11 @@ export function gbarPart({ aadVars, api, appName, chatsEl, doc, el, head, icon, 
    * window resizes or the name changes: a stale room let the notices' fit find the bar full when focus moved between
    * Split View panes, and the WizardOS notice dropped over the right pane's own buttons. The notices also keep to this
    * row (data-pills-stay, core/update-pill-fit.js): the place under the bar is a pane's header here. */
-  const sized = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (was) room(); }) : null;
+  // (measured on the next frame, never inside the observer's own callback: WebKit reports a ResizeObserver loop
+  // when the room moves #bar during it)
+  let roomAsked = false;
+  const roomSoon = () => { if (roomAsked) return; roomAsked = true; const go = () => { roomAsked = false; if (was) room(); }; if (api.frame) api.frame(go); else api.after(0, go); };
+  const sized = typeof ResizeObserver === 'function' ? new ResizeObserver(roomSoon) : null;
   sized?.observe(appEl); sized?.observe(right);
   function stayInRow(on) {
     const stock = doc.getElementById?.('bar');
