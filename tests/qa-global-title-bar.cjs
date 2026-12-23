@@ -109,6 +109,15 @@ const read = () => {
       await page.evaluate(() => window.__wux.openThread('qa-bar')); await nap(1200);
       c.split = await page.evaluate(read);
       await page.screenshot({ path: path.join(out, 'desktop-1440-split-on.png') });
+      // a stock bar notice (the Update ready pill, mounted in #bar .bar-r) shares the row: never over the bar's controls
+      c.pill = await page.evaluate(() => {
+        const b = document.createElement('button'); b.className = 'qa-pill'; b.textContent = 'Update ready · Thread · Reload now'; document.querySelector('#bar .bar-r').prepend(b);
+        const box = n => n.getBoundingClientRect(), p = box(b), hit = n => { const r = box(n); return n.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); };
+        const over = n => { const r = box(n); return r.width > 0 && p.left < r.right && p.right > r.left && p.top < r.bottom && p.bottom > r.top; };
+        const ctl = [...document.querySelectorAll('.aad-gbar .aad-ws, .aad-gbar .aad-gapp, .aad-gbar .aad-gfind, .aad-gbar [data-mode]')];
+        const res = { shown: p.width > 0, overlaps: ctl.filter(over).map(n => n.className), clickable: ctl.filter(n => n.matches('button') && getComputedStyle(n.closest('.aad-modes') || n).visibility === 'visible').every(hit) };
+        b.remove(); return res;
+      });
       // a click inside Calendar's own frame
       const frame = page.frames().find(f => f.url().includes('/fixture-app/wizard-calendar'));
       await frame.click('button'); await nap(600);
@@ -181,6 +190,7 @@ const read = () => {
       assert.ok(s.sideTop === null || s.sideTop >= s.bar.h, `${k}: the sidebar starts under the bar`);
       assert.ok(s.railTop === null || s.railTop >= s.bar.h, `${k}: the Apps column starts under the bar`);
     }
+    assert.ok(c.pill.shown && !c.pill.overlaps.length && c.pill.clickable, `an Update ready notice never covers the bar's controls (${JSON.stringify(c.pill)})`);
     assert.equal(c.home.app, 'Chats'); assert.equal(c.thread.app, 'Chats');
     assert.ok(c.split.modesVisible && c.split.modes.length === 2, 'Split View: the arrangement buttons show');
     assert.deepEqual(c.split.modes.map(b => [b.x, b.y]), c.half.modes.map(b => [b.x, b.y]), 'the arrangement buttons keep their place');

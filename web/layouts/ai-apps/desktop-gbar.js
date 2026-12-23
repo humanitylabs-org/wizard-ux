@@ -80,7 +80,7 @@ export function gbarPart({ aadVars, api, appName, chatsEl, doc, el, head, icon, 
       was = now;
       bar.hidden = !now;
       if (now) { root.dataset.aadGbar = ''; left.insertBefore(wsBtn, sep); actSeen = doc.activeElement; if (!watching) { watching = true; api.after(400, watch); } }
-      else { delete root.dataset.aadGbar; if (wsBtn.parentNode !== head) head.prepend(wsBtn); }
+      else { delete root.dataset.aadGbar; root.style.removeProperty('--aad-gbar-l'); root.style.removeProperty('--aad-gbar-r'); if (wsBtn.parentNode !== head) head.prepend(wsBtn); }
       onToggle();   // (the arrangement group moves into the bar, or back to a pane header, at once)
       globalThis.dispatchEvent?.(new Event('resize'));
     }
@@ -90,6 +90,7 @@ export function gbarPart({ aadVars, api, appName, chatsEl, doc, el, head, icon, 
     if (head.hasAttribute('data-gbar-empty') !== empty) head.toggleAttribute('data-gbar-empty', empty);
     const name = activeName();
     if (appEl.textContent !== name) { appEl.textContent = name; appEl.title = name; }
+    room();
   }
   /* The arrangement in the one-app-at-a-time view (the Apps column's own split, desktop/desktop-apprail.js), where the
    * shell's Full screen / Half screen do nothing: Full screen = the active side alone (the other stays open, as a
@@ -118,11 +119,21 @@ export function gbarPart({ aadVars, api, appName, chatsEl, doc, el, head, icon, 
     const p = halfPartner(); if (p) R.openSplit(p);
     return true;
   }
+  /* The stock bar's notices (an update ready, warnings: #bar, desktop/desktop-boot.js) share this top row: they get the
+   * room between the app name and Search (--aad-gbar-l / --aad-gbar-r, tweak.css), never over the bar's controls. */
+  function room() {
+    const vw = globalThis.innerWidth || 1440, l = appEl.getBoundingClientRect?.(), r = right.getBoundingClientRect?.();
+    const set = (k, v) => { const px = Math.max(0, Math.round(v)) + 'px'; if (root.style.getPropertyValue(k) !== px) root.style.setProperty(k, px); };
+    if (l?.width) set('--aad-gbar-l', l.right + 12);
+    if (r?.width) set('--aad-gbar-r', vw - r.left + 12);
+  }
+  api.listen(globalThis, 'resize', () => { if (was) room(); });
   /** where the window arrangement group goes while the bar shows (null: its old place in a pane header) */
   const modesHome = () => (was ? modesSlot : null);
   function dispose() {
     if (wsBtn.parentNode !== head) head.prepend(wsBtn);
     head.removeAttribute('data-gbar-empty'); delete root.dataset.aadGbar; bar.remove();
+    root.style.removeProperty('--aad-gbar-l'); root.style.removeProperty('--aad-gbar-r');
   }
   return { arrange, gbar: bar, gbarOn: () => was, modesHome, paintGbar: paint, disposeGbar: dispose, railModes };
 }

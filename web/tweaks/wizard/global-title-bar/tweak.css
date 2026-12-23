@@ -23,6 +23,11 @@ html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] .aad-gmodes { d
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] .aad-gmodes > .aad-modes[data-idle] { visibility: hidden; }
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar][data-aad-one] .aad-gmodes > .aad-modes { display: inline-flex !important; }
 
+/* the stock bar's notices keep to the room between the app name and Search (desktop-gbar.js measures it), never over
+ * the bar's controls; the pane titles they used to make room for sit under the bar now */
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] #bar { left: var(--aad-gbar-l, 50vw) !important; right: var(--aad-gbar-r, 160px) !important; top: 0 !important; padding: 0 !important; overflow: hidden; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] #bar > .bar-l { min-width: 0; }
+
 /* everything under the bar starts one bar lower */
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] .stage { top: calc(var(--bar-h, 44px) + var(--aad-gbar)) !important; }
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] .aad-top { top: calc(var(--aad-pane-main-y, 0px) + var(--aad-gbar)) !important; }
