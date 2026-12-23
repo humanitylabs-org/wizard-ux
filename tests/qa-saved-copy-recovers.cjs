@@ -4,7 +4,9 @@
 // 2 s of the first thread read that answers again. Reads hang while the network is gone (a VPN reconnect: nothing
 // answers, the browser still says online), then come back with no `online` event. The '409' cases also answer the first
 // list read after the drop with 409 (the "session listing snapshot expired" family): an HTTP answer is Wizard reaching
-// us, so it never shows "can't reach Wizard". Phone 412x915, desktop 1440x900 and narrow desktop 900x800.
+// us, so it never shows "can't reach Wizard". The 'routed' cases do the same for a routed agent's thread (Philosopher, a
+// host-profile agent): its list and history are read with ?agent=philosopher, and the main list never names it.
+// Phone 412x915, desktop 1440x900 and narrow desktop 900x800.
 // Synthetic transport only. QA_EXPECT=broken (with QA_WEB=<main>/web) records the old behaviour instead of asserting.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -15,16 +17,20 @@ const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_O
 const broken = process.env.QA_EXPECT === 'broken';
 fs.mkdirSync(out, { recursive: true });
 const T0 = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
-const SID = 'qa-drop';
-const CASES = (process.env.QA_CASES || 'phone,phone-409,desktop,narrow-409').split(',').map(n => {
+const AGENTS = [
+  { id: 'hermes', label: 'Wizard', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'a', hue: 260 } },
+  { id: 'philosopher', label: 'Philosopher', route: 'host-profile', harness: 'hermes', privacy: 'standard', status: 'running', appearance: { glyph: 'p', hue: 40 } },
+];
+const CASES = (process.env.QA_CASES || 'phone,phone-409,desktop,narrow-409,phone-routed,desktop-routed').split(',').map(n => {
   const [shell, v] = n.split('-');
-  return { name: n, c409: v === '409', shell: shell === 'phone' ? 'phone' : 'desktop', w: shell === 'phone' ? 412 : shell === 'narrow' ? 900 : 1440, h: shell === 'phone' ? 915 : shell === 'narrow' ? 800 : 900 };
+  return { name: n, c409: v === '409', routed: v === 'routed', shell: shell === 'phone' ? 'phone' : 'desktop', w: shell === 'phone' ? 412 : shell === 'narrow' ? 900 : 1440, h: shell === 'phone' ? 915 : shell === 'narrow' ? 800 : 900 };
 });
 (async () => {
   const browser = await chromium.launch(), report = [];
   try {
     for (const c of CASES) {
-      const phone = c.shell === 'phone', now = Date.now();
+      const phone = c.shell === 'phone', now = Date.now(), SID = c.routed ? 'wizard_agent_p1' : 'qa-drop', OWNER = c.routed ? 'philosopher' : '';
+      let agentReads = 0;
       const S = { msgs: [
         { id: 1, role: 'user', content: 'First question', timestamp: (now - 9e5) / 1000 },
         { id: 2, role: 'assistant', content: 'OLD_REPLY is here.', timestamp: (now - 8.9e5) / 1000 },
@@ -66,7 +72,10 @@ const CASES = (process.env.QA_CASES || 'phone,phone-409,desktop,narrow-409').spl
           if (p === '/wizard/v1/ui-preferences') return r.fulfill({ json: prefs });
           if (p === '/wizard/v1/channels') return r.fulfill({ json: { schema: 'wizard.channels/1', sort: 'az', channels: [] } });
           if (p === '/wizard/hermes/api/sessions' && u.searchParams.has('channel')) return r.fulfill({ json: { object: 'list', data: [], has_more: false } });
+          if (p === '/wizard/v1/agents') return r.fulfill({ json: { agents: AGENTS } });
           if (p === '/wizard/hermes/api/sessions') {
+            const ag = u.searchParams.get('agent') || '';
+            if ((ag === 'hermes' ? '' : ag) !== OWNER) return r.fulfill({ json: { data: [], has_more: false } }); // the other list holds no thread
             if (list409 > 0) { list409--; return r.fulfill({ status: 409, json: { error: { code: 'snapshot_expired', message: 'session listing snapshot expired' } } }); }
             if (!firstReadOk && S.restoredAt) firstReadOk = Date.now(); // Wizard answers again: the Inbox gets the reply
             return r.fulfill({ json: { data: [row()], has_more: false } });
@@ -74,6 +83,7 @@ const CASES = (process.env.QA_CASES || 'phone,phone-409,desktop,narrow-409').spl
           const m = /^\/wizard\/hermes\/api\/sessions\/([^/]+)(\/messages)?$/.exec(p);
           if (m) {
             if (decodeURIComponent(m[1]) !== SID) return r.fulfill({ status: 404, json: { error: 'missing' } });
+            if (m[2] && OWNER && u.searchParams.get('agent') === OWNER) agentReads++; // the owning agent's own history
             if (m[2] && !firstReadOk && S.restoredAt) firstReadOk = Date.now();
             return r.fulfill({ json: m[2] ? { data: S.msgs, has_more: false, pagination: { returned: S.msgs.length } } : { session: row() } });
           }
@@ -129,12 +139,14 @@ const CASES = (process.env.QA_CASES || 'phone,phone-409,desktop,narrow-409').spl
           entry.reopen409 = await state(); list409 = 0;
         }
         entry.listError = await page.evaluate(() => window.WizLive?.error || '');
+        if (c.routed) entry.agentReads = agentReads;
         await page.screenshot({ path: path.join(out, `${c.name}-after.png`) });
         if (!broken) {
           assert.ok(entry.firstReadAfterMs >= 0, 'a thread read answers after the drop');
           assert.ok(fixedAt, 'the reply paints and the saved-copy label goes: ' + JSON.stringify(entry.final));
           assert.ok(entry.paintedAfterFirstReadMs <= 2000, 'within 2 s of the first read that answers: ' + JSON.stringify(entry));
           assert.equal(entry.final.replies, 1, 'one copy of the reply');
+          if (c.routed) assert.ok(entry.agentReads > 0, 'the routed thread is read from its own agent');
           if (c.c409) {
             assert.equal(entry.after409.down, false, 'a 409 list answer is not "can\'t reach Wizard": ' + JSON.stringify(entry.after409));
             assert.equal(entry.reopen409.saved, false, 'reopened during 409 answers: no saved-copy label ' + JSON.stringify(entry.reopen409));

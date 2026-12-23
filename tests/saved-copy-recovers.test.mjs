@@ -17,7 +17,7 @@ function chats(wins) {
   let onAnswer = null;
   for (const [id, thread, c] of wins) { W[id] = { id, thread }; CH[id] = c; }
   const ctx = { CH, W, ch: id => CH[id], INC: { active: () => false }, LIVE: { onAnswer: fn => { onAnswer = fn; } },
-    loadThread: (w, force) => loads.push([w.id, force, CH[w.id].loading]), clearTimeout: t => cleared.push(t), setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; } };
+    loadThread: (w, force) => { const c = CH[w.id]; loads.push([w.id, force, c.loading]); c.loading = { sid: w.thread, recovery: !!c.recovering }; c.recovering = false; }, /* the read it starts, like loadThread */ clearTimeout: t => cleared.push(t), setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; } };
   const retryRead = vm.runInNewContext(`${recoverCode}; retryRead`, ctx);
   return { CH, W, loads, cleared, timers, retryRead, answered: sid => onAnswer(sid) };
 }
@@ -36,8 +36,17 @@ test('Wizard answers again: a window showing a saved copy re-reads at once, drop
   assert.deepEqual(o.loads, [['w1', true, false]], 'only thread A, forced, its stuck read dropped');
   assert.ok(o.cleared.includes(7), 'its pending retry is replaced');
   o.loads.length = 0;
+  for (const id of ['w1']) o.CH[id].loading = false; // that recovery read landed
   o.answered(''); // a list read answered
   assert.deepEqual(o.loads.map(l => l[0]), ['w1', 'w2', 'w4', 'w5'], 'every saved copy or dropped-read error, never a live thread or a sign-in error');
+});
+
+test('the answer of a read it replaced never restarts the recovery read (no endless re-reads)', () => {
+  const o = chats([['w1', 'A', { savedFor: 'A', loadedFor: 'A', loading: { sid: 'A', nav: 1 } }]]);
+  o.answered(''); // a list read answered: the stuck read is replaced by a recovery read
+  assert.equal(o.loads.length, 1); assert.equal(o.CH.w1.loading.recovery, true);
+  o.answered('A'); o.answered('A'); o.answered(''); // the replaced read's own answer, and more list answers, land meanwhile
+  assert.equal(o.loads.length, 1, 'the recovery read keeps running');
 });
 
 test('a window whose own read just landed (label already gone) is not read again', () => {
