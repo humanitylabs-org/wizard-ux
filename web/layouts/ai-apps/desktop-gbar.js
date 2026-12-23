@@ -1,0 +1,139 @@
+/* Wizard UX AI apps view (desktop) › one global title bar across apps (wizard-ux issue 3219, switch
+ * wizard/global-title-bar, off by default). desktop(api) (layouts/ai-apps/desktop.js) calls this once.
+ *
+ * While the switch is on, in the wide window only (below ONE.from, and with the bottom app bar switch, the desktop
+ * shows the phone's bar: phone navigation stays as it is), and never while a Look is worn (it brings its own chrome):
+ *   - one bar across the whole window, above the Apps column, the chats sidebar and every pane, in the same place for
+ *     every app and in Split View;
+ *   - on the left, the Wizard's given name as text (the sidebar's own name button and its menu, moved here: one
+ *     control, never a copy), then the active pane's app name; it follows the pane in front (a click or focus in a
+ *     pane, the pane model's focus) without moving anything else;
+ *   - on the right, the magnifying glass for global Search (the shell's own search & launch, ⌥Space / ⌘K: apps,
+ *     chats and commands), then the window arrangement buttons (desktop-modes.js's one group, moved here; kept in
+ *     place, only out of sight while fewer than two windows show, so Search never shifts).
+ * Each pane keeps its own header and its own actions. With the switch off nothing here is drawn and nothing moves.
+ * The geometry (everything below the bar moves down by its height) is the switch's tweak.css. */
+import { CHATS } from '../apps/chrome.js';
+
+export const GBAR_SWITCH = 'wizard/global-title-bar';
+
+export function gbarPart({ aadVars, api, appName, chatsEl, doc, el, head, icon, oneBar, onToggle = () => {}, root, scene, wsBtn }) {
+  const switchOn = () => { try { return String(root.dataset.tweaks || '').split(' ').includes(GBAR_SWITCH); } catch (_) { return false; } };
+  /** the bar shows: the switch is on, the window is wide (no phone bar) and no Look is worn */
+  const on = () => switchOn() && !oneBar() && !root.dataset.look;
+  const bar = el('header', 'aad-gbar', { role: 'banner', 'aria-label': 'Title bar' });
+  const left = el('div', 'aad-gl');
+  const sep = el('span', 'aad-gsep', { 'aria-hidden': 'true' });
+  const appEl = el('span', 'aad-gapp', { 'aria-live': 'polite' });
+  left.append(sep, appEl);
+  const right = el('div', 'aad-gr');
+  const find = el('button', 'aad-ib aad-gfind', { type: 'button', 'aria-label': 'Search apps, chats and commands', title: 'Search (⌥Space)' });
+  find.append(icon('search'));
+  api.listen(find, 'click', e => { e.stopPropagation(); globalThis.__wux?.openPalette?.(); });
+  const modesSlot = el('span', 'aad-gmodes');
+  right.append(find, modesSlot);
+  bar.append(left, right);
+  bar.hidden = true;
+  scene.append(bar);
+
+  // the pane in front: the pane model's focus when that pane shows, else the one that shows
+  const shows = n => !!n && n.isConnected !== false && !!n.getClientRects?.().length && n.getBoundingClientRect().width > 0;
+  const chatsName = () => appName(CHATS) || 'Chats';
+  /* The active pane: the last one clicked or focused, including a click or typing inside an app's own frame (the page
+   * sees no pointer event then, only that frame becoming its active element, also when the focus goes straight from
+   * one app's frame to the other's in Split View: no event reaches the page at all, so the bar looks again while it
+   * shows), or the one the shell itself brought forward (the pane model's focus changing). */
+  let active = '', focusSeen = '', actSeen = null, watching = false;
+  const ROLE = { chat: 'chats', app: 'app', app2: 'app2' };
+  const slotOf = n => !n?.closest ? '' : aadVars.secondEl?.contains(n) ? 'app2' : aadVars.pane?.el?.contains(n) ? 'app' : chatsEl?.()?.contains(n) ? 'chats'
+    : ROLE[n.closest('[data-aad-role]')?.dataset.aadRole] || '';
+  const mark = n => { const s = slotOf(n); if (s && s !== active) { active = s; paint(); } };
+  api.listen(doc, 'pointerdown', e => { if (was) mark(e.target); }, true);
+  api.listen(doc, 'focusin', e => { if (was) mark(e.target); }, true);
+  // (an app served from the box itself: a press or focus inside its frame names it at once, whatever the shell does
+  // with the keyboard focus next; a frame the page can't read falls back to the look below)
+  const hookFrames = () => {
+    for (const n of [aadVars.pane?.el, aadVars.secondEl]) for (const f of n?.querySelectorAll?.('iframe') || []) {
+      try {
+        const d = f.contentDocument; if (!d || d.__wuxGbar) continue; d.__wuxGbar = true;
+        const hit = () => { if (was) { actSeen = doc.activeElement; mark(f); } };
+        d.addEventListener('pointerdown', hit, true); d.addEventListener('focusin', hit, true);
+      } catch (_) {}
+    }
+  };
+  const look = () => { hookFrames(); const a = doc.activeElement; if (a !== actSeen) { actSeen = a; mark(a); } };
+  api.listen(globalThis, 'blur', () => { if (was) api.after(0, look); });
+  const watch = () => { if (!was) { watching = false; return; } look(); api.after(400, watch); };
+  function activeName() {
+    const m = globalThis.WizCore?.panes?.get?.() || {};
+    if (m.focus !== focusSeen) { focusSeen = m.focus; active = m.focus || active; }
+    const slots = { chats: shows(chatsEl?.()), app: !!aadVars.pane && shows(aadVars.pane.el), app2: !!aadVars.secondEl && shows(aadVars.secondEl) };
+    const nameOf = slot => slot === 'app' ? appName(aadVars.pane?.id) : slot === 'app2' ? appName(m.app2) : chatsName();
+    if (slots[active]) return nameOf(active);
+    const front = root.dataset.aiFront === 'app' && slots.app ? 'app' : ['chats', 'app', 'app2'].find(s => slots[s]);
+    return front ? nameOf(front) : chatsName();
+  }
+  let was = false;
+  function paint() {
+    const now = on();
+    if (now !== was) {
+      was = now;
+      bar.hidden = !now;
+      if (now) { root.dataset.aadGbar = ''; left.insertBefore(wsBtn, sep); actSeen = doc.activeElement; if (!watching) { watching = true; api.after(400, watch); } }
+      else { delete root.dataset.aadGbar; root.style.removeProperty('--aad-gbar-l'); root.style.removeProperty('--aad-gbar-r'); if (wsBtn.parentNode !== head) head.prepend(wsBtn); }
+      onToggle();   // (the arrangement group moves into the bar, or back to a pane header, at once)
+      globalThis.dispatchEvent?.(new Event('resize'));
+    }
+    if (!now) { if (head.hasAttribute('data-gbar-empty')) head.removeAttribute('data-gbar-empty'); return; }
+    // (the sidebar's header row with nothing left in it once the name moved up: folded away, never an empty strip)
+    const empty = ![...head.children].some(n => !n.hidden && globalThis.getComputedStyle?.(n).display !== 'none');
+    if (head.hasAttribute('data-gbar-empty') !== empty) head.toggleAttribute('data-gbar-empty', empty);
+    const name = activeName();
+    if (appEl.textContent !== name) { appEl.textContent = name; appEl.title = name; }
+    room();
+  }
+  /* The arrangement in the one-app-at-a-time view (the Apps column's own split, desktop/desktop-apprail.js), where the
+   * shell's Full screen / Half screen do nothing: Full screen = the active side alone (the other stays open, as a
+   * side's ✕ does); Half screen = Split View again, with the side shown last, else AI chats beside the app. */
+  const rail = () => (root.dataset.aadOne && globalThis.WosAppRail?.state) || null;
+  let partner = '';
+  const CHATS_ID = 'wizard';
+  const activeId = () => { const st = rail(); if (!st) return ''; activeName(); const m = globalThis.WizCore?.panes?.get?.() || {};
+    return active === 'app2' ? m.app2 || st.right || '' : active === 'chats' && !aadVars.pane ? CHATS_ID : aadVars.pane?.id || st.left || ''; };
+  const halfPartner = () => { const cur = activeId(); return partner && partner !== cur ? partner : cur && cur !== CHATS_ID ? CHATS_ID : ''; };
+  /** the arrangement buttons' state in that view: null elsewhere (the shell's own Full screen / Half screen apply) */
+  function railModes() {
+    const st = rail(); if (!st) return null;
+    return { split: !!st.split, usable: !!st.split || !!halfPartner() };
+  }
+  /** a press on Full screen / Half screen in that view; false elsewhere */
+  function arrange(mode) {
+    const st = rail(), R = globalThis.WosAppRail; if (!st || !R) return false;
+    if (mode === 'full') {
+      if (!st.split) return true;
+      const keep = activeId() === st.right ? 'right' : 'left', drop = keep === 'left' ? 'right' : 'left';
+      partner = st[drop] || partner; R.close(drop);
+      return true;
+    }
+    if (st.split) return true;
+    const p = halfPartner(); if (p) R.openSplit(p);
+    return true;
+  }
+  /* The stock bar's notices (an update ready, warnings: #bar, desktop/desktop-boot.js) share this top row: they get the
+   * room between the app name and Search (--aad-gbar-l / --aad-gbar-r, tweak.css), never over the bar's controls. */
+  function room() {
+    const vw = globalThis.innerWidth || 1440, l = appEl.getBoundingClientRect?.(), r = right.getBoundingClientRect?.();
+    const set = (k, v) => { const px = Math.max(0, Math.round(v)) + 'px'; if (root.style.getPropertyValue(k) !== px) root.style.setProperty(k, px); };
+    if (l?.width) set('--aad-gbar-l', l.right + 12);
+    if (r?.width) set('--aad-gbar-r', vw - r.left + 12);
+  }
+  api.listen(globalThis, 'resize', () => { if (was) room(); });
+  /** where the window arrangement group goes while the bar shows (null: its old place in a pane header) */
+  const modesHome = () => (was ? modesSlot : null);
+  function dispose() {
+    if (wsBtn.parentNode !== head) head.prepend(wsBtn);
+    head.removeAttribute('data-gbar-empty'); delete root.dataset.aadGbar; bar.remove();
+    root.style.removeProperty('--aad-gbar-l'); root.style.removeProperty('--aad-gbar-r');
+  }
+  return { arrange, gbar: bar, gbarOn: () => was, modesHome, paintGbar: paint, disposeGbar: dispose, railModes };
+}

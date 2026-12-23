@@ -460,6 +460,10 @@
       "help": "Apps in split.",
       "where": "Settings › Appearance › Desktop"
     },
+    "wizard/global-title-bar": {
+      "help": "One bar on top.",
+      "where": "Settings › Try new features › One title bar across apps"
+    },
     "wizard/devices-setup-steps": {
       "help": "Tailscale, app, pair.",
       "where": "Settings › Try new features › Phone steps in Devices"

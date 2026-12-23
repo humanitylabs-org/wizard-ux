@@ -6,7 +6,7 @@
  * in front and the pins) stay in desktop.js; this code reads and writes them as aadVars.<name>, its get/set accessors
  * on the same variables, so every read and write is live. desktop.js's own imports are imported here again from the
  * same modules. The body below keeps desktop.js's indentation so `git log -L` and patches port over. */
-export function modesPart({ aadVars, api, cTop, cX, doc, el, MODE_LABELS, modeBars, panes, pTop, pX, root, sTop, top, windowMode }) {
+export function modesPart({ aadVars, api, cTop, cX, doc, el, gbar = () => null, MODE_LABELS, modeBars, panes, pTop, pX, root, sTop, top, windowMode }) {
   let setSize, setWide; // late-bound: desktop.js declares these after the call, see bindLate
   /* The window arrangement group (wizard-ux issue 1813, James, 25 Nov 2026): two buttons, Full screen and Half screen,
    * ONE copy (not one per pane header), shown only while two windows are open. It sits in the header of the window
@@ -20,7 +20,7 @@ export function modesPart({ aadVars, api, cTop, cX, doc, el, MODE_LABELS, modeBa
     for (const [mode, label, key] of [['full', MODE_LABELS.full, 'Alt+Shift+F'], ['half', 'Half screen', '']]) {
       const b = el('button', 'aad-ib aad-mode', { type: 'button', 'data-mode': mode, 'aria-label': label, 'aria-keyshortcuts': key || null, 'aria-pressed': 'false', title: key ? label + ' (' + key + ')' : label + ' (again: back to the middle)' });
       b.append(el('span', 'aad-mode-glyph is-' + mode, { 'aria-hidden': 'true' }));
-      api.listen(b, 'click', e => { e.stopPropagation(); if (mode === 'half') halfScreen(); else windowMode(mode); }); bar.append(b);
+      api.listen(b, 'click', e => { e.stopPropagation(); if (gbar()?.modesHome?.() && gbar().arrange?.(mode)) { paintModes(); return; } if (mode === 'half') halfScreen(); else windowMode(mode); }); bar.append(b);
     }
     bar.hidden = true;
     modeBars.push({ slot, bar }); return bar;
@@ -40,8 +40,23 @@ export function modesPart({ aadVars, api, cTop, cX, doc, el, MODE_LABELS, modeBa
   function paintModes(m = panes.get()) {
     const open = HEADS.filter(([h, slot]) => !h.hidden && (slot === 'chats' ? !!aadVars.docked : slot === 'app' ? !!aadVars.pane : !!aadVars.secondEl));
     const on = open.length >= 2;
-    if (group.hidden === on) group.hidden = !on;
     for (const b of group.querySelectorAll('[data-mode]')) { const p = String(b.dataset.mode === 'half' ? m.mode === 'tiled' : b.dataset.mode === m.mode); if (b.getAttribute('aria-pressed') !== p) b.setAttribute('aria-pressed', p); }
+    /* One global title bar (wizard-ux issue 3219, switch wizard/global-title-bar): the group lives at the bar's right
+     * end, always in its place; with fewer than two windows it is only out of sight (data-idle), so nothing beside it moves. */
+    const gb = gbar(), home = gb?.modesHome?.();
+    if (home) {
+      // (the one-app-at-a-time view: its own split, gbar.arrange; elsewhere the two windows the shell arranges)
+      const rail = root.dataset.aadOne ? gb.railModes?.() : null;
+      if (rail) for (const b of group.querySelectorAll('[data-mode]')) { const p = String(b.dataset.mode === 'half' ? rail.split : !rail.split); if (b.getAttribute('aria-pressed') !== p) b.setAttribute('aria-pressed', p); }
+      const two = rail ? rail.usable : on && !root.dataset.aadOne;
+      if (group.parentNode !== home) home.append(group);
+      if (group.hidden) group.hidden = false;
+      if (group.hasAttribute('data-idle') === two) group.toggleAttribute('data-idle', !two);
+      group.inert = !two;
+      return;
+    }
+    if (group.hasAttribute('data-idle')) { group.removeAttribute('data-idle'); group.inert = false; }
+    if (group.hidden === on) group.hidden = !on;
     if (!on) return;
     const g = aadVars.paneGeometry?.panes || {};
     const at = m.mode === 'full' ? open.find(([, slot]) => slot === m.focus) || open.find(([, slot]) => g[slot]?.width) || open.at(-1)
@@ -67,7 +82,7 @@ export function modesPart({ aadVars, api, cTop, cX, doc, el, MODE_LABELS, modeBa
       asked = false;
       if (!box.isConnected) bar.append(box);
       const b = bar.getBoundingClientRect(), spots = [];
-      for (const head of [cTop, pTop, sTop]) {
+      for (const head of [cTop, pTop, sTop, gbar()?.gbar].filter(Boolean)) {   // (and the global title bar, issue 3219)
         if (!head.isConnected) continue;
         for (const c of head.querySelectorAll(CONTROLS)) {
           if (!c.getClientRects().length) continue;

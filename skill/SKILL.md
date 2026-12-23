@@ -188,6 +188,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Links open in apps**: X posts in Social.
 - **Looks**: Whole-window Looks.
 - **Notifications like a Mac**: Mac-style cards.
+- **One title bar across apps**: One bar on top.
 - **Phone steps in Devices**: Tailscale, app, pair.
 - **Projects**: Folders as projects.
 - **Reply while offline**: Text and voice, sent on reconnect.
