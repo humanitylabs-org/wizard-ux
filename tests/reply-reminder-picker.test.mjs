@@ -1,4 +1,4 @@
-// Set a reminder opens a date and time picker (wizard-ux issue 3230, switch wizard/reminder-picker).
+// Set a reminder opens a date and time picker (wizard-ux issue 3230, on for everyone).
 // Runs the real chat-kit.js + action-cards.js (the tap and the row) and the real scheduled-reminders.js picker on
 // mini-dom (tests/fixtures/s2-boom-picker.mjs). Browser: tests/qa-reply-reminder-picker.cjs.
 import { modelContext } from './fixtures/chats-list-model.mjs';
@@ -15,9 +15,9 @@ const TWO = `Two things.\n${GROUP('Desk', ['grid', 'Grid'], ['list', 'List'])}\n
 const rowsOf = content => [{ role: 'user', timestamp: 1, content: 'I finished the draft' }, { id: 41, role: 'assistant', timestamp: 2, content }];
 const storage = (m = new Map()) => ({ getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) });
 
-function world({ on = true, store = storage(), reply = REPLY, agent = '' } = {}) {
+function world({ store = storage(), reply = REPLY, agent = '' } = {}) {
   const rows = rowsOf(reply), groups = [...reply.matchAll(/"group":"([^"]+)"/g)].map(m => m[1]);
-  const docEl = { dataset: { tweaks: on ? 'wizard/reminder-picker' : '' } }, opened = [];
+  const docEl = { dataset: {} }, opened = [];
   const ctx = { URL, Intl, Date, JSON, Promise, Map, Set, navigator: {}, setTimeout, clearTimeout, CSS: { escape: s => String(s) },
     location: { origin: 'https://box.example', href: 'https://box.example/wizard-os-home/' },
     document: { documentElement: docEl, activeElement: null, visibilityState: 'visible', addEventListener() {}, querySelector() { return null; }, querySelectorAll: () => [] },
@@ -34,7 +34,7 @@ function world({ on = true, store = storage(), reply = REPLY, agent = '' } = {})
 }
 const flush = () => new Promise(r => setTimeout(r, 0));
 
-test('switch on: Set a reminder opens the picker with the ask as its text and sends nothing; set once, the row shows the time', async () => {
+test('Set a reminder opens the picker with the ask as its text and sends nothing; set once, the row shows the time', async () => {
   const store = storage(), w = world({ store });
   assert.equal(w.tap('remind', 'Set a reminder'), true);
   await flush();
@@ -44,20 +44,19 @@ test('switch on: Set a reminder opens the picker with the ask as its text and se
   assert.equal(w.opened[0].agent, '', 'main: the window\'s own route');
   // Cancel = the picker closes without onSet: the row is exactly as before
   const before = w.draw();
-  assert.doesNotMatch(before, /Reminder set|ch-rb picked|aria-pressed="true"/, 'the original choices unchanged');
+  assert.doesNotMatch(before, /Reminder set|ch-rb picked|aria-pressed=\"true\"/, 'the original choices unchanged');
   w.opened[0].onSet({ id: 'job-1', due_at: '2099-01-02T22:30:00.000Z', timezone: 'America/Los_Angeles', label: 'Fri, Jan 2, 14:30' });
   const after = w.draw();
-  assert.match(after, /<div class="ch-rb picked"/, 'the ask counts as answered');
-  assert.match(after, /aria-pressed="true">✓ Set a reminder<\/button>/);
-  assert.match(after, /<p class="ch-rb-line ch-rb-remind" role="status">Reminder set · Fri, Jan 2, 14:30<\/p>/, 'shows the scheduled time');
+  assert.match(after, /<div class="ch-rb picked" /, 'the ask counts as answered');
+  assert.match(after, /aria-pressed=\"true\">✓ Set a reminder<\/button>/);
+  assert.match(after, /<p class=\"ch-rb-line ch-rb-remind\" role=\"status\">Reminder set · Fri, Jan 2, 14:30<\/p>/, 'shows the scheduled time');
   assert.deepEqual(w.toasts, ['Reminder set · Fri, Jan 2, 14:30']);
   // a second tap makes no second reminder
   w.tap('remind', '✓ Set a reminder'); await flush();
   assert.equal(w.opened.length, 1, 'no second picker'); assert.equal(w.sent.length, 0);
   assert.match(w.toasts.at(-1), /^Reminder already set · /);
-  // kept on this device: a reload draws it again; with the switch off, the row is as before
+  // kept on this device: a reload draws it again
   assert.match(world({ store }).draw(), /Reminder set · Fri, Jan 2, 14:30/, 'kept after a reload');
-  assert.equal(world({ store, on: false }).draw(), before, 'switch off: the row as before');
   // other reply buttons unchanged: Add a task is sent as an answer
   w.tap('task', 'Add a task'); await flush();
   assert.equal(w.sent.length, 1); assert.match(w.sent[0], /^Tapped Add a task · Review the draft\n\[WIZARD_TAPS_V1\]/);
@@ -84,13 +83,6 @@ test('a reminder on the last open ask sends the reply\'s waiting answers (withou
   const v = world({ reply: TWO }); v.tap('remind', 'Set a reminder'); await flush(); v.opened[0].onSet({ id: 'job-2', label: 'Fri, Jan 2, 14:30' });
   assert.equal(v.sent.length, 0);
   assert.doesNotMatch(v.draw(), /answered/, 'no waiting note: nothing waits');
-});
-
-test('switch off: Set a reminder is sent to the agent as before and no picker opens', async () => {
-  const w = world({ on: false });
-  w.tap('remind', 'Set a reminder'); await flush();
-  assert.equal(w.opened.length, 0, 'no picker');
-  assert.equal(w.sent.length, 1); assert.match(w.sent[0], /^Tapped Set a reminder · Review the draft\n/);
 });
 
 test('the picker: quick times and the same date, time and time zone controls; Set reminder posts ONE remind job for this thread, never a Snooze', async () => {

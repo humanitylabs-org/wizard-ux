@@ -177,7 +177,7 @@
       askNotify();const r=fromJob(job);reminders=reminders.filter(x=>x.id!==r.id).concat(r);if(existing){const k=seen();k.delete(r.id);markSeen(k)}arm(r,true);emit();close();void refresh();window.dispatchEvent(new CustomEvent('wos:boomerang-set',{detail:{session:opts.sessionId,at:r.due_at,zone:r.timezone,label:returnLabel(r)}}));void away(opts.sessionId)}catch(err){error.textContent=err.message||'Could not snooze';submit.disabled=false}finally{saving=false}};
     form.querySelector('[data-boom-close]').focus();
   }
-  /* Set a reminder from a reply button (wizard-ux issue 3230, switch wizard/reminder-picker; core/action-cards.js):
+  /* Set a reminder from a reply button (wizard-ux issue 3230, on for everyone; core/action-cards.js):
    * the same date, calendar, time and time zone controls as Snooze, with the reply's ask as the reminder text. Quick
    * times only fill the fields; Set reminder posts ONE kind "remind" schedule for this thread (the box delivers it in
    * the thread, wizard-agent-service scheduler) and hands it to opts.onSet. Nothing is sent to the agent and the chat

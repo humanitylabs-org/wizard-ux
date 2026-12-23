@@ -223,18 +223,17 @@
   const rbSkipKey = (sid, msg, agent) => rbKey(sid, msg, '') + (agent ? String(agent) : '');
   const rbSkip = keys => { rbSkipped = [...rbSkipped.filter(k => !keys.includes(k)), ...keys].slice(-200); try { localStorage.setItem(RB_SOME_STORE, JSON.stringify(rbSkipped)); } catch (_) {} };
   const KIT = () => window.WosChat || null;
-  /* Set a reminder opens a picker (wizard-ux issue 3230, switch wizard/reminder-picker): a plain reply button labelled
+  /* Set a reminder opens a picker (wizard-ux issue 3230, on for everyone): a plain reply button labelled
    * Set a reminder (or Remind me) opens the date and time picker (core/scheduled-reminders.js WosBoomerang.remind) in
    * the chat instead of being sent; the ask it answers is the reminder's text. Opening or cancelling sends nothing.
    * Once set, the row shows the scheduled time and counts as answered (kept on this device, RM_STORE, like the waiting
-   * picks), and another tap makes no second reminder. Nothing goes to the agent. Off: the tap is an answer as before. */
-  const RM_SWITCH = 'wizard/reminder-picker', RM_STORE = 'wos.reply-reminders.v1', RM_LABEL = /^(?:set (?:a )?reminder|remind me)$/i;
-  const rmOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(RM_SWITCH); } catch (_) { return false; } };
+   * picks), and another tap makes no second reminder. Nothing goes to the agent. */
+  const RM_STORE = 'wos.reply-reminders.v1', RM_LABEL = /^(?:set (?:a )?reminder|remind me)$/i;
   const rmSet = new Map(); // `${thread}\n${message}\n${group}` -> { id, button, label }
   try { for (const [k, v] of Object.entries(JSON.parse(localStorage.getItem(RM_STORE) || '{}') || {})) if (v && typeof v.button === 'string' && typeof v.label === 'string') rmSet.set(k, { id: String(v.id || ''), button: v.button, label: v.label }); } catch (_) {}
   const rmSave = () => { try { localStorage.setItem(RM_STORE, JSON.stringify(Object.fromEntries([...rmSet].slice(-200)))); } catch (_) {} };
-  // The reminder set from this group (any copy of it, chat-kit `also`), only while the switch is on.
-  const rmOf = (sid, g) => { if (!sid || !rmOn()) return null; for (const msg of [g.msg, ...(Array.isArray(g.also) ? g.also : [])]) { const r = rmSet.get(rbKey(sid, msg, g.group)); if (r) return r; } return null; };
+  // The reminder set from this group (any copy of it, chat-kit `also`).
+  const rmOf = (sid, g) => { if (!sid) return null; for (const msg of [g.msg, ...(Array.isArray(g.also) ? g.also : [])]) { const r = rmSet.get(rbKey(sid, msg, g.group)); if (r) return r; } return null; };
   function rmTap(btn, box, sid, ctx) {
     const msg = box.dataset.rbMsg, group = box.dataset.rbGroup, k = rbKey(sid, msg, group);
     if (!msg || !group) return true;
@@ -461,7 +460,7 @@
     if (btn.disabled || typeof ctx.send !== 'function') { ctx.repaint?.(); return true; }
     // An action button: straight to the app through the box, no owner message and no agent turn (issue 1973).
     if (btn.hasAttribute?.('data-rb-act') && box.classList?.contains('ch-rb-acts')) { void raTap(btn, ctx, sid); return true; }
-    if (rmOn() && !box.classList?.contains('ch-rb-acts') && RM_LABEL.test(String(btn.textContent || '').replace(/^✓\s*/, '').trim()) && typeof window.WosBoomerang?.remind === 'function') return rmTap(btn, box, sid, ctx);
+    if (!box.classList?.contains('ch-rb-acts') && RM_LABEL.test(String(btn.textContent || '').replace(/^✓\s*/, '').trim()) && typeof window.WosBoomerang?.remind === 'function') return rmTap(btn, box, sid, ctx);
     const msg = box.dataset.rbMsg, group = box.dataset.rbGroup, label = String(btn.textContent || '').replace(/^✓\s*/, '').trim();
     if (!msg || !group || !label) return true;
     const k = rbKey(sid, msg, group), cur = rbLocal.get(k);
