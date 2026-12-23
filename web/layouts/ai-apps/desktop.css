@@ -1616,11 +1616,11 @@ html[data-shell="desktop"][data-layout="ai-apps"] .aad-gbar[hidden] { display: n
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] { --aad-gbar: var(--bar-h, 44px); }
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] .aad-gbar {
   pointer-events: auto; position: fixed; z-index: 4; top: 0; left: 0; right: 0; height: var(--aad-gbar); box-sizing: border-box;
-  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 8px 0 12px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 8px 0 12px; --wz-own-left: 12px;
   color: var(--wz-text, var(--aad-ink)); background: var(--wz-panel); box-shadow: inset 0 -1px 0 var(--aad-line);
 }
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] .aad-gl { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 auto; }
-html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] .aad-gl > .aad-ws { flex: none; max-width: 40vw; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] .aad-gl > .aad-ws { flex: none; max-width: 40vw; margin-left: 0; }
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] .aad-gsep { flex: none; width: 1px; height: 18px; background: var(--aad-line); }
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] .aad-gapp {
   min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
@@ -1650,8 +1650,9 @@ html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] .aad-sh { justi
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] .aad-sh[data-gbar-empty] { display: none !important; }
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] .aad-wspop { top: calc(var(--aad-gbar) + 6px); }
 
-/* Wizard for Mac: the window buttons sit in the bar now, so the bar keeps their room and the columns under it start flush */
-html[data-shell="desktop"][data-layout="ai-apps"][data-native-chrome="mac"][data-aad-gbar] .aad-gbar { padding-left: max(12px, var(--wz-chrome-left, 0px)); }
+/* Wizard for Mac: the window buttons sit in the bar now (.wz-clear-chrome, base.css, reserves their corner; this
+ * selector needs the extra specificity to win over the bar's own padding shorthand above), so the columns under it start flush */
+html[data-shell="desktop"][data-layout="ai-apps"][data-native-chrome="mac"][data-aad-gbar] .aad-gbar.wz-clear-chrome { padding-left: max(12px, var(--wz-chrome-left, 0px)); }
 html[data-shell="desktop"][data-layout="ai-apps"][data-native-chrome="mac"][data-aad-gbar][data-shell][data-layout] :is(.aad-sh, .aad-vth) { margin-top: 0; }
 html[data-shell="desktop"][data-layout="ai-apps"][data-native-chrome="mac"][data-aad-gbar][data-shell][data-layout] .aad-rail { padding-top: 8px; }
 html[data-shell="desktop"][data-layout="ai-apps"][data-native-chrome="mac"][data-aad-gbar] .aad-ctop { padding-left: 20px; }

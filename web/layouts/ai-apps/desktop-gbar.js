@@ -18,7 +18,7 @@ import { CHATS } from '../apps/chrome.js';
 export function gbarPart({ aadVars, api, appName, chatsEl, doc, el, head, icon, oneBar, onToggle = () => {}, root, scene, wsBtn }) {
   /** the bar shows: the window is wide (no phone bar) and no Look is worn */
   const on = () => !oneBar() && !root.dataset.look;
-  const bar = el('header', 'aad-gbar', { role: 'banner', 'aria-label': 'Title bar' });
+  const bar = el('header', 'aad-gbar wz-clear-chrome', { role: 'banner', 'aria-label': 'Title bar' });
   const left = el('div', 'aad-gl');
   const sep = el('span', 'aad-gsep', { 'aria-hidden': 'true' });
   const appEl = el('span', 'aad-gapp', { 'aria-live': 'polite' });
