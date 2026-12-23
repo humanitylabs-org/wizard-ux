@@ -373,7 +373,7 @@ test('asks: every row shows its group as a caption, also picked and locked; the 
   assert.match(one.a.text, /^Log it\?\n\nWorkout <b>: \[Done\]$/);
 });
 
-// Issue 3231 (switch wizard/accent-reply-buttons styles it): the agent may mark the one button it recommends with
+// Issue 3231 (on for everyone, switch wizard/accent-reply-buttons removed): the agent may mark the one button it recommends with
 // "primary": true. The shell keeps that mark (class `pri`) only when exactly one button carries it, never by position;
 // taps, picks, locks, the fallback text and every runtime kind stay the same.
 test('primary (issue 3231): one marked button is drawn as pri, wherever it sits; none or two marked are equal choices', async () => {

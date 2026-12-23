@@ -64,3 +64,23 @@ html:root .msg.a .ch-rb-send:focus-visible { outline: 2px solid var(--wz-accent)
 html:root .msg.a .ch-rb.ch-rb-acts .ch-rb-err { flex: 0 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; font-size: .82em; line-height: 1.35; color: var(--wz-danger, var(--wz-text)); overflow-wrap: anywhere; }
 html:root .msg.a .ch-rb.ch-rb-acts .ch-rb-retry { min-height: 32px; padding: 4px 12px; border: 1px solid var(--wz-border); border-radius: 10px; background: var(--wz-surface-raised, var(--wz-surface)); color: var(--wz-text); font: inherit; font-weight: 600; cursor: pointer; }
 html:root .msg.a .ch-rb.ch-rb-acts .ch-rb-retry:focus-visible { outline: 2px solid var(--wz-accent); outline-offset: 2px; }
+/* Accent reply buttons (wizard-ux#3231), on for everyone (Robert's own UX change, approved via show-and-tell,
+ * 23 Dec 2026): tap-to-answer rows (.ch-rb) and first-chat choices (.ch-choices, never onboarding's own .cob-btns
+ * choices) wear the skin's accent. Every button is a transparent accent outline; the one the agent marked `primary`
+ * (class pri, at most one per row) is a solid accent fill with the on-accent label until another button of its row is
+ * picked. Picked = filled with its tick, the rest dimmed outlines; one height per row. */
+html:root .msg.a :is(.ch-rb .ch-rb-btn, .ch-choices:not(.cob-btns) button) {
+  min-height: 44px; padding: 10px 16px; border: 1.5px solid var(--wz-accent); border-radius: 12px; background: transparent;
+  color: var(--wz-text); font-weight: 600;
+}
+html:root .msg.a :is(.ch-rb .ch-rb-btn, .ch-choices:not(.cob-btns) button):not(:disabled):hover {
+  background: color-mix(in srgb, var(--wz-accent) 14%, transparent);
+}
+html:root .msg.a .ch-rb .ch-rb-btn:is(.on, .pri:not(.dim)) {
+  background: var(--wz-accent); border-color: var(--wz-accent); color: var(--wz-on-accent, var(--wz-base));
+}
+html:root .msg.a .ch-rb .ch-rb-btn.dim { opacity: .55; }
+html:root .msg.a :is(.ch-rb .ch-rb-btn, .ch-choices:not(.cob-btns) button):disabled:not(.on) { opacity: .5; }
+html:root .msg.a :is(.ch-rb .ch-rb-btn, .ch-choices:not(.cob-btns) button):focus-visible {
+  outline: 2px solid var(--wz-accent); outline-offset: 3px;
+}
