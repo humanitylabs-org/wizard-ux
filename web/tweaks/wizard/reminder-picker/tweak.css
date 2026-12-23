@@ -1,0 +1,4 @@
+/* Pick a time for Set a reminder (wizard-ux#3230). The picker is core/scheduled-reminders.js remind(); the shell opens
+ * it from a reply's Set a reminder button (core/action-cards.js) only while this switch is on. */
+html[data-tweaks~="wizard/reminder-picker"] .msg.a .ch-rb .ch-rb-remind { flex: 0 0 100%; margin: 0; font-size: .82em; line-height: 1.35; color: var(--wz-text-muted, var(--ink-3)); overflow-wrap: anywhere; }
+html[data-tweaks~="wizard/reminder-picker"] .boom-remind .boom-remind-text { margin: -6px 0 0; color: var(--ink-2, #c8c0d0); overflow-wrap: anywhere; }

@@ -1,0 +1,17 @@
+{
+  "id": "wizard/reminder-picker",
+  "name": "Pick a time for Set a reminder",
+  "version": "1.0.0",
+  "author": "wizard",
+  "reason": "experimental",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-ux#3230"
+  ],
+  "filed_by": "Wizard team",
+  "description": "Off (the default), tapping a Set a reminder button in a chat reply sends that tap to your agent, which then asks when. On, the tap opens a date and time picker in the chat right away, with the reminder's text, Later today and Tomorrow, and an exact date and time in your time zone. Set reminder schedules one reminder in that chat and the button shows when; Cancel sends nothing. The chat is not snoozed or archived."
+}
