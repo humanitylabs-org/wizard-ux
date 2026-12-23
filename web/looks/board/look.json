@@ -48,7 +48,9 @@
   "chats.open",
   "apps.list",
   "apps.open",
-  "compose.open"
+  "compose.open",
+  "notifications.read",
+  "drafts.read"
  ],
  "options": [
   {

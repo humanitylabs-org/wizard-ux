@@ -48,7 +48,9 @@
   "chats.open",
   "apps.list",
   "apps.open",
-  "voice.start"
+  "voice.start",
+  "notifications.read",
+  "drafts.read"
  ],
  "options": [
   {

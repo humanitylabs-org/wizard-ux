@@ -358,6 +358,8 @@ window.WizCore.desktopParts.boot = function ({ $$, APP, appAt, appOf, APPS, ask,
     model: (choice, alive) => { const w = skinChatsWin(); return w ? CHATS.tweakModel(w.id, choice, alive) : null; },
     // Settings › Privacy's Ask my Wizard (wizard-ux#1801): a new chat whose composer holds these words, unsent.
     textDraft: text => { let w = desktopVars.homeOpen ? null : skinChatsWin(); if (!w) { openChatsList(); w = skinChatsWin(); } if (!w) return false; closeSettings(); focusWin(w.id); CHATS.openTextDraft(w.id, text); CHATS.renderChats(w); syncChatsPane(w.id); setTimeout(() => focusInside(w.id), 30); return true; },
+    // A Look's drafts.open (wizard-ux issue 3217): a saved new-chat draft, reopened as Chats' Drafts row does.
+    openDraft: key => { let w = desktopVars.homeOpen ? null : skinChatsWin(); if (!w) { openChatsList(); w = skinChatsWin(); } if (!w) return false; focusWin(w.id); CHATS.openNewDraft(w.id, key); CHATS.renderChats(w); syncChatsPane(w.id); setTimeout(() => focusInside(w.id), 30); return true; },
     deskCount: () => desktopVars.ws.length,
     root() { const w = skinChatsWin(); return w ? document.querySelector(`[data-chats="${w.id}"]`) : null; },
     dock: () => null,

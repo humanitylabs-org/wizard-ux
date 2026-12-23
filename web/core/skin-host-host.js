@@ -127,6 +127,8 @@ window.WizCore.skinHostParts.host = function ({ backClaims, BOOT_GUESS_MS, bootG
         onChanged: fn => { if (typeof fn !== 'function') return () => {}; changeWatchers.add(fn); return () => changeWatchers.delete(fn); },
         openApp: id => !!s.openApp?.(id),
         newChat: () => !!s.newChat?.(),
+        // A saved new-chat draft ('new' / 'new:<id>'), reopened as Classic's Drafts row does (wizard-ux issue 3217).
+        openDraft: key => !!s.openDraft?.(String(key)),
         draft: (look, text) => typeof s.contextDraft === 'function' ? !!s.contextDraft('look:' + look.id, { title: look.name, message: '' }, '', text) : false,
         talk: () => (typeof s.command === 'function' ? s.command() : window.__wos?.startVoice?.('auto')),
         settings: page => s.openSettings?.(page),

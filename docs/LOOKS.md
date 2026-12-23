@@ -94,8 +94,13 @@ the checks in wizard-ux's tests refuse a built-in Look that breaks the rest.
 4. **The whole experience.** Picking a Look closes Settings and shows the Look. A chat, app or draft the Look opens is
    the one on screen, in the Look's `theme` colours and `windows` style and place, and closing it (×, Back, Esc, swipe) brings the Look back, never
    bare Classic. The Look stays on after a reload, after Settings and on the owner's other devices until he picks
-   Classic in Settings › Look.
-   *Why:* a Look that falls back to Classic halfway feels broken.
+   Classic in Settings › Look. And a Look shows everything Classic's Inbox shows, laid out its own way: the chats by
+   status, the alerts waiting (`notifications.list` / `notifications.watch`, opened with `notifications.open`), the
+   unsent drafts (`drafts.list` / `drafts.watch`, opened with `drafts.open`), app badges and system warnings. The
+   simplest way is `WizardLook.inbox.mount(el)`: it draws the alerts and drafts as rows for the Look to style. A built-in
+   Look whose `look.json` lacks `notifications.read` or `drafts.read` fails wizard-ux's tests (issue 3217).
+   *Why:* a Look that falls back to Classic halfway feels broken, and one that hides alerts or drafts loses the owner's
+   work (Miguel, 23 Dec 2026: "if the stuff is not even there in the first place then that's a problem").
 5. **One chat list, one app switcher.** A Look that lists and opens chats (`chats.list` and `chats.open`) brings its
    own chat list, and one that lists and opens apps (`apps.list` and `apps.open`) its own app switcher: a chat or
    app it opens is shown alone, without Wizard's own chat list or app switcher beside it. A Look without them keeps
@@ -154,6 +159,9 @@ each returns a Promise. `WizardLook.home(fn)` runs fn on Home, after look-api.js
 | `notifications.list` | `notifications.read` |  | `[{ key, app, title, time, priority }]` | The notifications waiting in the owner's Chats, newest first: the title only (never the message), app is the app it came from ('' for Wizard's own), priority 1 to 5. |
 | `notifications.watch` | `notifications.read` |  | `true` | From now on the shell pushes { event: "notifications", data } (rows as notifications.list) when they change, at most once every 2 seconds. |
 | `notifications.open` | `notifications.read` | `{ key }` | `true` | The shell opens that notification the way its Chats row does, over the Look. The Look does not see it. |
+| `drafts.list` | `drafts.read` |  | `[{ id, chat_id, title, time }]` | The unsent drafts Classic's Inbox shows, newest first: a new chat's draft (chat_id '', title 'New chat') and a draft in a chat (chat_id that chat's id, title its title). Never the words (with chats.read each row also has `text`). |
+| `drafts.watch` | `drafts.read` |  | `true` | From now on the shell pushes { event: "drafts", data } (rows as drafts.list) when they change, at most once every 2 seconds. |
+| `drafts.open` | `drafts.read` | `{ id }` | `true` | The shell opens that draft over the Look the way Classic's Inbox does: its chat with the words in the composer, or the new chat holding them. The Look does not see it. |
 | `updates.get` | `system.read` |  | `{ available, version, latest, channel }` | Whether a WizardOS update is waiting: version is the one installed, latest the newest on this box's channel (everyone or testers; '' when unknown). |
 | `updates.open` | `system.read` |  | `true` | The shell opens Settings › About & updates over the Look. The owner installs from there; a Look never does. |
 | `settings.open` | none | `{ page? }` | `true` | The shell opens its Settings over the Look, at a page when one is named: look, updates, network, ai, notifications, storage, resources, about, chats, voice, devices, privacy, connections. |
@@ -174,6 +182,7 @@ List in `look.json` `permissions` only what the Look uses; any other op answers 
 | `system.read` | See your server's CPU, memory, disk and machine status, and whether an update is waiting |
 | `ai.read` | See how much of your AI plans you have used this week |
 | `notifications.read` | See the titles of the notifications waiting in your Chats |
+| `drafts.read` | See that you have unsent drafts and which chat each is in (not what they say) |
 
 `chats.read` is the only one that lets a Look see message text (`last` on each chat row). Opening a chat, an app,
 the composer or voice is always Wizard's own window over the Look: the Look never sees what is in it and never sends.

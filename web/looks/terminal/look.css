@@ -63,3 +63,9 @@ body[data-keys] #new[data-key]::after { content: " ⌥" attr(data-key); color: v
   #tty > .cmd:last-child { position: fixed; z-index: 2; left: 16px; right: 16px; bottom: calc(max(6px, env(safe-area-inset-bottom)) + 50px); margin: 0; text-align: center; }
   #new { min-height: 40px; }
 }
+
+/* # alerts and # drafts (wizard-ux issue 3217): Classic's Inbox alerts and unsent drafts, drawn by WizardLook.inbox.mount
+ * as lines like the chats: an alert's [WAIT] tag is lit like a chat waiting on you, a draft is [EDIT]. */
+.wl-inbox[hidden] { display: none; }
+.ln[data-alert] .tag { color: var(--bg); background: var(--warn); }
+.ln[data-draft] .tag { color: var(--hi); }

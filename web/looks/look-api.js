@@ -5,6 +5,12 @@
  *   .apps.watch(fn) · .apps.open(id, at?) · .voice.start() · .options.get() · .options.watch(fn) · .theme.get() · .home(fn) · .exit() · .call(op, args)
  *   .status.counts() · .system.get() · .system.watch(fn) · .ai.usage() · .ai.watch(fn) · .notifications.list()
  *   .notifications.watch(fn) · .notifications.open(key) · .updates.get() · .updates.open() · .settings.open(page?)
+ *   .drafts.list() · .drafts.watch(fn) · .drafts.open(id) · .inbox.mount(el, opts?)
+ * .inbox.mount (wizard-ux issue 3217) draws what Classic's Inbox shows besides chats, the alerts waiting (permission
+ * notifications.read) and the unsent drafts (drafts.read), into el as `Alerts (n)` and `Drafts (n)` sections of tappable
+ * rows, kept live, el hidden while both are empty. Style it in the Look's css: .wl-sec, .wl-h, .wl-n, .wl-list, .wl-row
+ * [data-alert] / [data-draft], .wl-tag, .wl-t, .wl-m (opts.cls adds the Look's own class to each part, e.g. { row: 'ln' }).
+ * opts: { alerts: 'Alerts', drafts: 'Drafts', count: n => '(' + n + ')', tag: { alert, draft }, max: 20, cls }.
  * On a phone Wizard draws its own Home (bottom left) and Settings (bottom right) over the Look. Home scrolls the Look back
  * to the top for you; .home(fn) also runs fn, to show the Look's main view (close a menu, pick its first tab).
  * Wizard's ⌥ (Option / Alt) keys work in a Look as in Classic: every keydown / keyup with ⌥ held goes to the shell
@@ -15,7 +21,7 @@
   'use strict';
   const API = 'wizard.look/1', host = window.parent;
   let seq = 0;
-  const wait = new Map(), on = { chats: new Set(), apps: new Set(), options: new Set(), theme: new Set(), home: new Set(), system: new Set(), ai: new Set(), notifications: new Set() };
+  const wait = new Map(), on = { chats: new Set(), apps: new Set(), options: new Set(), theme: new Set(), home: new Set(), system: new Set(), ai: new Set(), notifications: new Set(), drafts: new Set() };
   function call(op, args) {
     return new Promise((resolve, reject) => {
       const id = 'c' + (++seq);
@@ -58,6 +64,53 @@
     } catch (_) {}
     return {};
   };
+  const watcher = (kind, fn) => { const off = sub(kind, fn); return call(kind + '.watch').then(() => off); };
+  /* Alerts and drafts as rows, the same information Classic's Inbox shows (wizard-ux issue 3217). textContent only. */
+  const ago = t => {
+    t = +t || 0; if (t > 0 && t < 1e11) t *= 1000; // an alert's time may be in seconds (as the Notifications app keeps it)
+    const m = Math.round((Date.now() - t) / 6e4);
+    if (!t || m < 0) return ''; if (m < 1) return 'now'; if (m < 60) return m + 'm';
+    const h = Math.round(m / 60); return h < 24 ? h + 'h' : Math.round(h / 24) + 'd';
+  };
+  function mount(el, opts) {
+    const o = opts || {}, cls = o.cls || {}, max = o.max || 20, count = typeof o.count === 'function' ? o.count : n => '(' + n + ')';
+    const tag = o.tag || {}, groups = { alerts: [], drafts: [] };
+    const make = (t, base, extra) => { const n = document.createElement(t); n.className = base + (extra ? ' ' + extra : ''); return n; };
+    function row(kind, r) {
+      const b = make('button', 'wl-row', cls.row); b.type = 'button';
+      const alert = kind === 'alerts', what = alert ? (r.app || 'Wizard') : 'draft';
+      if (alert) { b.dataset.alert = r.key; b.dataset.priority = String(r.priority || 3); } else { b.dataset.draft = r.id; if (r.chat_id) b.dataset.chat = r.chat_id; }
+      if (tag[alert ? 'alert' : 'draft']) { const s = make('span', 'wl-tag', cls.tag); s.textContent = tag[alert ? 'alert' : 'draft']; b.append(s); }
+      const t = make('span', 'wl-t', cls.title); t.textContent = r.title || (alert ? 'Alert' : 'New chat'); b.append(t);
+      const m = make('span', 'wl-m', cls.meta); m.textContent = [what, ago(r.time)].filter(Boolean).join(' · '); b.append(m);
+      b.setAttribute('aria-label', `${r.title || (alert ? 'Alert' : 'New chat')}: ${alert ? 'alert from ' + what : 'unsent draft'}`);
+      return b;
+    }
+    function paint() {
+      const secs = [];
+      for (const [kind, label] of [['alerts', o.alerts || 'Alerts'], ['drafts', o.drafts || 'Drafts']]) {
+        const rows = groups[kind]; if (!rows.length) continue;
+        const sec = make('section', 'wl-sec', cls.sec); sec.dataset.inbox = kind;
+        const h = make('h2', 'wl-h', cls.head); h.textContent = label + ' ';
+        const n = make('span', 'wl-n', cls.count); n.textContent = count(rows.length); h.append(n);
+        const list = make('div', 'wl-list', cls.list); list.append(...rows.slice(0, max).map(r => row(kind, r)));
+        sec.append(h, list); secs.push(sec);
+      }
+      el.replaceChildren(...secs); el.hidden = !secs.length;
+      if (typeof o.painted === 'function') try { o.painted(groups); } catch (err) { report(err); }
+    }
+    el.hidden = true;
+    el.addEventListener('click', e => {
+      const a = e.target.closest && e.target.closest('button[data-alert]'); if (a) { call('notifications.open', { key: a.dataset.alert }).catch(() => {}); return; }
+      const d = e.target.closest && e.target.closest('button[data-draft]'); if (d) call('drafts.open', { id: d.dataset.draft }).catch(() => {});
+    });
+    const set = kind => rows => { groups[kind] = Array.isArray(rows) ? rows : []; paint(); };
+    // An older Wizard (or a Look without the permission) answers with an error: that part stays empty.
+    return Promise.all([
+      call('notifications.list').then(set('alerts')).then(() => watcher('notifications', set('alerts'))).catch(() => {}),
+      call('drafts.list').then(set('drafts')).then(() => watcher('drafts', set('drafts'))).catch(() => {}),
+    ]).then(() => groups);
+  }
   window.WizardLook = Object.freeze({
     api: API, call,
     ready: () => call('ready'),
@@ -72,6 +125,8 @@
     system: Object.freeze({ get: () => call('system.get'), watch: fn => { const off = sub('system', fn); return call('system.watch').then(() => off); } }),
     ai: Object.freeze({ usage: () => call('ai.usage'), watch: fn => { const off = sub('ai', fn); return call('ai.watch').then(() => off); } }),
     notifications: Object.freeze({ list: () => call('notifications.list'), watch: fn => { const off = sub('notifications', fn); return call('notifications.watch').then(() => off); }, open: key => call('notifications.open', { key }) }),
+    drafts: Object.freeze({ list: () => call('drafts.list'), watch: fn => watcher('drafts', fn), open: id => call('drafts.open', { id }) }),
+    inbox: Object.freeze({ mount }),
     updates: Object.freeze({ get: () => call('updates.get'), open: () => call('updates.open') }),
     settings: Object.freeze({ open: page => call('settings.open', page ? { page } : null) }),
     home: fn => sub('home', fn),
