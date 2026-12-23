@@ -67,17 +67,19 @@
   const one = (v, n) => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '';
   function buttonGroup(json) {
     try {
-      const p = JSON.parse(json), group = one(p?.group, 60), seen = new Set(), buttons = [];
-      // `primary: true`: the one button the agent recommends (issue 3231). Exactly one or none: two marked buttons are equal
-      // choices, and nothing is ever primary by its position.
-      const marked = (Array.isArray(p?.buttons) ? p.buttons : []).filter(b => b?.primary === true).length === 1;
+      const p = JSON.parse(json), group = one(p?.group, 60), seen = new Set(), kept = [];
+      // `primary: true`: the one button the agent recommends (issue 3231, on for everyone). Exactly one or none,
+      // counted among the buttons actually kept below: two marked buttons are equal choices, and nothing is ever
+      // primary by its position.
       for (const b of Array.isArray(p?.buttons) ? p.buttons : []) {
         const id = typeof b?.id === 'string' ? b.id.trim() : '', label = one(b?.label, 40);
         // `act`: the button declares an app action (issue 1973, on for everyone). Only that it has one: the box
         // reads the action itself from this message in the thread's history, never from what the shell sends.
-        if (RB_ID.test(id) && label && !seen.has(id) && buttons.length < 6) { seen.add(id);
-          buttons.push({ id, label, ...(b?.action && typeof b.action === 'object' && !Array.isArray(b.action) ? { act: true } : {}), ...(marked && b.primary === true ? { pri: true } : {}) }); }
+        if (RB_ID.test(id) && label && !seen.has(id) && kept.length < 6) { seen.add(id);
+          kept.push({ id, label, ...(b?.action && typeof b.action === 'object' && !Array.isArray(b.action) ? { act: true } : {}), primary: b?.primary === true }); }
       }
+      const marked = kept.filter(b => b.primary).length === 1;
+      const buttons = kept.map(({ primary, ...rest }) => marked && primary ? { ...rest, pri: true } : rest);
       return group && buttons.length ? { group, buttons } : null;
     } catch (e) { return null; }
   }

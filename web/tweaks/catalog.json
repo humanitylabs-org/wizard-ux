@@ -32,8 +32,7 @@
     "wizard/keep-chats-offline",
     "wizard/offline-replies",
     "wizard/compact-settings",
-    "wizard/projects",
-    "wizard/accent-reply-buttons"
+    "wizard/projects"
   ],
   "defaults": [],
   "promotedDefaults": [],
