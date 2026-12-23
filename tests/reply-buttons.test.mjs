@@ -372,3 +372,39 @@ test('asks: every row shows its group as a caption, also picked and locked; the 
   assert.match(h, /<span class="ch-rb-ask" aria-hidden="true">Workout &lt;b&gt;<\/span>/);
   assert.match(one.a.text, /^Log it\?\n\nWorkout <b>: \[Done\]$/);
 });
+
+// Issue 3231 (switch wizard/accent-reply-buttons styles it): the agent may mark the one button it recommends with
+// "primary": true. The shell keeps that mark (class `pri`) only when exactly one button carries it, never by position;
+// taps, picks, locks, the fallback text and every runtime kind stay the same.
+test('primary (issue 3231): one marked button is drawn as pri, wherever it sits; none or two marked are equal choices', async () => {
+  const P = (group, ...b) => `[WIZARD_BUTTONS_V1]${JSON.stringify({ group, buttons: b })}[/WIZARD_BUTTONS_V1]`;
+  const ONE = `Start?\n${P('Ship desks', { id: 'later', label: 'Just chat for now' }, { id: 'go', label: 'Let’s start', primary: true })}`;
+  const { KIT, AC } = world();
+  assert.deepEqual(clone(KIT.buttonGroups(ONE)[0].buttons), [{ id: 'later', label: 'Just chat for now' }, { id: 'go', label: 'Let’s start', pri: true }]);
+  const [tn] = KIT.parseRows(rows(ONE));
+  const html = AC.replyHtml(tn.a.btext, tn.a.buttons, md, AC.replyPicks([tn], 's9'));
+  assert.match(html, /<button type="button" class="ch-rb-btn" data-rb="later" aria-pressed="false">Just chat for now<\/button><button type="button" class="ch-rb-btn pri" data-rb="go" aria-pressed="false">Let’s start<\/button>/);
+  for (const t of [tn.a.text, tn.a.plainText]) assert.match(t, /^Start\?\n\nShip desks: \[Just chat for now\] \[Let’s start\]$/, 'the fallback text is unchanged, no marker');
+  for (const two of [P('Colour', { id: 'v', label: 'Violet' }, { id: 't', label: 'Teal' }), P('Colour', { id: 'v', label: 'Violet', primary: true }, { id: 't', label: 'Teal', primary: true }), P('Colour', { id: 'v', label: 'Violet', primary: 'yes' }, { id: 't', label: 'Teal' })]) {
+    const g = KIT.buttonGroups(two)[0];
+    assert.ok(g.buttons.every(b => !b.pri), 'equal choices: ' + JSON.stringify(g));
+    assert.doesNotMatch(AC.replyHtml(KIT.buttonsText(two), [g].map(x => ({ ...x, msg: '41' })), md, new Map()), /\bpri\b/, 'nothing primary by position');
+  }
+  // Picked and locked: the picked one is on, the primary is dimmed with the rest; the tap carries no new field.
+  const sent = [];
+  AC.replyTap(button(String(tn.a.buttons[0].msg), 'Ship desks', 'later', 'Just chat for now'), { sid: 's9', send: async t => { sent.push(t); return {}; } });
+  await AC.replyFlush('s9');
+  assert.deepEqual(clone(KIT.tapsOf(sent[0]).taps).map(({ thread, ...t }) => t), [{ message: String(tn.a.buttons[0].msg), group: 'Ship desks', button: 'later', label: 'Just chat for now' }]);
+  const answered = KIT.parseRows(rows(ONE, [{ id: 42, role: 'user', timestamp: 3, content: sent[0] }, { id: 43, role: 'assistant', timestamp: 4, content: 'Fine.' }]));
+  const locked = AC.replyHtml(answered[0].a.btext, answered[0].a.buttons, md, AC.replyPicks(answered, 's9'));
+  assert.match(locked, /class="ch-rb-btn on" data-rb="later" aria-pressed="true" disabled>✓ Just chat for now/);
+  assert.match(locked, /class="ch-rb-btn dim pri" data-rb="go" aria-pressed="false" disabled>Let’s start/);
+  // Every runtime kind draws the same primary.
+  const htmls = new Set();
+  for (const [sid, agent] of Object.values(ROUTES)) {
+    const w = world(), [t] = w.KIT.parseRows(rows(ONE).map(r => ({ ...r, session_id: sid, ...(agent ? { agent } : {}) })));
+    htmls.add(w.AC.replyHtml(t.a.btext, t.a.buttons, md, w.AC.replyPicks([t], sid)));
+  }
+  assert.equal(htmls.size, 1, 'byte-identical primary for main, host-profile, container and restricted');
+  assert.match([...htmls][0], /ch-rb-btn pri/);
+});
