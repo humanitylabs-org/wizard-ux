@@ -93,8 +93,8 @@ normal text and puts one line per ask where the buttons belong:
   `Send N of M` button sits under its last row. It sends that reply's picks so far as the same one message
   (Tapped lines + one `[WIZARD_TAPS_V1]` line); its unanswered groups stay open, and the reply is marked skipped on
   that device, so a later answer there goes at once as its own message.
-- Set a reminder (wizard-ux issue 3230, switch `wizard/reminder-picker`, off by default): with it on, a plain button
-  labelled `Set a reminder` (or `Remind me`) is not sent. It opens Snooze's date and time picker as a reminder
+- Set a reminder (wizard-ux issue 3230, on for everyone): a plain button labelled `Set a reminder` (or
+  `Remind me`) is not sent. It opens Snooze's date and time picker as a reminder
   (`WosBoomerang.remind`): the group is the reminder text, Later today and Tomorrow fill the fields, and Set reminder
   posts one `kind: "remind"` schedule for the thread. The row then shows `Reminder set · <time>` (kept on that device)
   and counts as answered. Cancel sends nothing. Tests: `tests/reply-reminder-picker.test.mjs`,

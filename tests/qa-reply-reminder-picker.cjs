@@ -1,33 +1,32 @@
 'use strict';
-// Set a reminder opens a date and time picker (wizard-ux issue 3230, switch wizard/reminder-picker) in a real browser.
+// Set a reminder opens a date and time picker (wizard-ux issue 3230, on for everyone) in a real browser.
 // A disposable synthetic box (nothing real is read or written) holds one thread whose reply asks "How would you like
 // to follow up on the draft?" with the buttons [Add a task] [Set a reminder] for the ask "Review the draft". It answers
 // the outbox's POST /wizard/hermes/v1/runs like Hermes and keeps POST /wizard/v1/schedules in memory.
 // Shells: phone 412x915, desktop 1440x900 (AI apps and Classic) and a narrow desktop 900x800.
-//   Switch on: the tap opens the picker in the chat (title, the ask as the reminder text, Later today and Tomorrow,
-//     Date, Time, Time zone, Cancel, Set reminder) and sends nothing; a quick time fills the fields and schedules
-//     nothing; Cancel closes it with no reply, no reminder and the buttons as they were; a past time says so and
-//     schedules nothing; Set reminder at a future time makes exactly ONE reminder (kind remind, the ask as its text,
-//     this thread, the chosen time) and the row shows the scheduled time; no reply, no Snooze, no archive; a second tap
-//     makes no second reminder; Add a task still sends its tap as before; Snooze still opens its own sheet.
-//   Switch off (QA_SWITCH=off) or QA_EXPECT=broken (QA_WEB=<origin/main web>): the tap sends "Tapped Set a reminder"
-//     as today and no picker opens.
-// Screens in QA_OUT: <shell>-<switch>-open.png, -set.png.
+// The tap opens the picker in the chat (title, the ask as the reminder text, Later today and Tomorrow,
+// Date, Time, Time zone, Cancel, Set reminder) and sends nothing; a quick time fills the fields and schedules
+// nothing; Cancel closes it with no reply, no reminder and the buttons as they were; a past time says so and
+// schedules nothing; Set reminder at a future time makes exactly ONE reminder (kind remind, the ask as its text,
+// this thread, the chosen time) and the row shows the scheduled time; no reply, no Snooze, no archive; a second tap
+// makes no second reminder; Add a task still sends its tap as before; Snooze still opens its own sheet.
+// QA_WEB=<another checkout's web/> compares against that tree (e.g. origin/main before this change).
+// Screens in QA_OUT: <shell>-open.png, -set.png.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'https://reply-reminder-picker.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(require('node:os').tmpdir(), 'reply-reminder-picker-evidence');
-const SWITCH = process.env.QA_SWITCH || 'on', EXPECT = process.env.QA_EXPECT || 'fixed', SHELLS = (process.env.QA_SHELLS || 'phone,desktop,classic,narrow').split(',');
-const ID = 'wizard/reminder-picker', SID = 'qa-remind', ZONE = process.env.QA_ZONE || 'America/Los_Angeles';
+const SHELLS = (process.env.QA_SHELLS || 'phone,desktop,classic,narrow').split(',');
+const SID = 'qa-remind', ZONE = process.env.QA_ZONE || 'America/Los_Angeles';
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
 const GROUP = (group, ...b) => `[WIZARD_BUTTONS_V1]${JSON.stringify({ group, buttons: b.map(([id, label]) => ({ id, label })) })}[/WIZARD_BUTTONS_V1]`;
 const REPLY = `How would you like to follow up on the draft?\n${GROUP('Review the draft', ['task', 'Add a task'], ['remind', 'Set a reminder'])}`;
 const AGENTS = [{ id: 'hermes', label: 'Wizard QA', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'w', hue: 260 }, model: { provider: 'anthropic', model: 'claude-opus-4' } }];
 const SIZES = { phone: { width: 412, height: 915 }, desktop: { width: 1440, height: 900 }, classic: { width: 1440, height: 900 }, narrow: { width: 900, height: 800 } };
-const report = { origin, web, switch: SWITCH, expect: EXPECT, zone: ZONE, cases: [] };
+const report = { origin, web, zone: ZONE, cases: [] };
 
 function makeBox() {
   const t0 = now / 1000;
@@ -43,12 +42,11 @@ async function boot(browser, box, shell, entry) {
   const phone = shell === 'phone';
   const context = await browser.newContext({ viewport: SIZES[shell], isMobile: phone, hasTouch: phone, serviceWorkers: 'block', timezoneId: ZONE, ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
   await context.routeWebSocket('**/*', w => w.close());
-  await context.addInitScript(({ shell, on, id }) => {
+  await context.addInitScript(({ shell }) => {
     if (window !== top) return;
     const view = shell === 'classic' ? 'classic' : 'ai-apps', sh = shell === 'phone' ? 'phone' : 'desktop';
-    for (const [k, v] of Object.entries({ 'wos.shell': sh, 'wux.shell': sh, 'wos.desktop-view.v1': view, 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': 'nebula',
-      'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: on ? { [id]: true } : {} }) })) if (localStorage.getItem(k) === null || k === 'wos.skin-tweaks.v1') localStorage.setItem(k, v);
-  }, { shell, on: SWITCH === 'on', id: ID });
+    for (const [k, v] of Object.entries({ 'wos.shell': sh, 'wux.shell': sh, 'wos.desktop-view.v1': view, 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': 'nebula' })) if (localStorage.getItem(k) === null) localStorage.setItem(k, v);
+  }, { shell });
   await context.route('**/*', async r => {
     const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
     if (u.origin !== origin) { entry.refused.push({ method, url: q.url(), reason: 'external' }); return r.abort(); }
@@ -111,7 +109,7 @@ const wallDate = n => new Intl.DateTimeFormat('en-CA', { timeZone: ZONE, year: '
   const browser = await chromium.launch();
   try {
     for (const shell of SHELLS) {
-      const phone = shell === 'phone', stem = `${shell}-${SWITCH}${EXPECT === 'broken' ? '-main' : ''}`;
+      const phone = shell === 'phone', stem = shell;
       const entry = { stem, errors: [], refused: [] }; report.cases.push(entry);
       const box = makeBox(); let ctx;
       try {
@@ -121,15 +119,6 @@ const wallDate = n => new Intl.DateTimeFormat('en-CA', { timeZone: ZONE, year: '
         assert.equal(entry.before.btns, 'Add a task|Set a reminder', 'the reply buttons: ' + JSON.stringify(entry.before));
         await btn(page, 'Set a reminder').click(); await nap(1200);
         entry.pickerOnTap = await picker(page).count();
-        if (EXPECT === 'broken' || SWITCH === 'off') {
-          await page.screenshot({ path: path.join(out, stem + '-tap.png') });
-          await until(() => box.runs.length >= 1, 8000, 'the tap reply');
-          entry.sent = box.runs.map(b => b.input.split('\n')[0]);
-          assert.equal(entry.pickerOnTap, 0, 'no picker');
-          assert.deepEqual(entry.sent, ['Tapped Set a reminder · Review the draft'], 'the tap goes to the agent as today');
-          assert.equal(box.schedules.length, 0, 'no reminder');
-          entry.pass = true; continue;
-        }
         // 1. The picker opens in the chat; nothing is sent.
         assert.equal(entry.pickerOnTap, 1, 'the picker opens');
         entry.picker = await picker(page).evaluate(f => ({ text: f.innerText, date: f.querySelector('[name=date]')?.value, time: f.querySelector('[name=time]')?.value, zone: f.querySelector('[name=timezone]')?.value,
@@ -198,7 +187,7 @@ const wallDate = n => new Intl.DateTimeFormat('en-CA', { timeZone: ZONE, year: '
       finally { await ctx?.context.close().catch(() => {}); }
     }
   } finally { await browser.close(); }
-  fs.writeFileSync(path.join(out, `report-${SWITCH}${EXPECT === 'broken' ? '-main' : ''}.json`), JSON.stringify(report, null, 2));
+  fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2));
   for (const c of report.cases) console.log(c.pass ? 'PASS' : 'FAIL', c.stem, c.pass ? '' : c.error?.split('\n').slice(0, 3).join(' | '));
   process.exitCode = report.cases.every(c => c.pass) ? 0 : 1;
 })();
