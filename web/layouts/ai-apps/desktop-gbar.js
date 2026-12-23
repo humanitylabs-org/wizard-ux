@@ -76,6 +76,7 @@ export function gbarPart({ aadVars, api, appName, chatsEl, doc, el, head, icon, 
     if (now !== was) {
       was = now;
       bar.hidden = !now;
+      stayInRow(now);
       if (now) { root.dataset.aadGbar = ''; left.insertBefore(wsBtn, sep); actSeen = doc.activeElement; if (!watching) { watching = true; api.after(400, watch); } }
       else { delete root.dataset.aadGbar; root.style.removeProperty('--aad-gbar-l'); root.style.removeProperty('--aad-gbar-r'); if (wsBtn.parentNode !== head) head.prepend(wsBtn); }
       onToggle();   // (the arrangement group moves into the bar, or back to a pane header, at once)
@@ -125,11 +126,21 @@ export function gbarPart({ aadVars, api, appName, chatsEl, doc, el, head, icon, 
     if (r?.width) set('--aad-gbar-r', vw - r.left + 12);
   }
   api.listen(globalThis, 'resize', () => { if (was) room(); });
+  /* (wizard-ux issue 3227) That room follows the name and the buttons whenever they change size, not only when the
+   * window resizes or the name changes: a stale room let the notices' fit find the bar full when focus moved between
+   * Split View panes, and the WizardOS notice dropped over the right pane's own buttons. The notices also keep to this
+   * row (data-pills-stay, core/update-pill-fit.js): the place under the bar is a pane's header here. */
+  const sized = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (was) room(); }) : null;
+  sized?.observe(appEl); sized?.observe(right);
+  function stayInRow(on) {
+    const stock = doc.getElementById?.('bar');
+    if (stock && stock.hasAttribute('data-pills-stay') !== on) stock.toggleAttribute('data-pills-stay', on);
+  }
   /** where the window arrangement group goes while the bar shows (null: its old place in a pane header) */
   const modesHome = () => (was ? modesSlot : null);
   function dispose() {
     if (wsBtn.parentNode !== head) head.prepend(wsBtn);
-    head.removeAttribute('data-gbar-empty'); delete root.dataset.aadGbar; bar.remove();
+    head.removeAttribute('data-gbar-empty'); delete root.dataset.aadGbar; bar.remove(); sized?.disconnect(); stayInRow(false);
     root.style.removeProperty('--aad-gbar-l'); root.style.removeProperty('--aad-gbar-r');
   }
   return { arrange, gbar: bar, gbarOn: () => was, modesHome, paintGbar: paint, disposeGbar: dispose, railModes };
