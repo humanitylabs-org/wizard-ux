@@ -408,3 +408,22 @@ test('primary (issue 3231): one marked button is drawn as pri, wherever it sits;
   assert.equal(htmls.size, 1, 'byte-identical primary for main, host-profile, container and restricted');
   assert.match([...htmls][0], /ch-rb-btn pri/);
 });
+
+// Issue 3231 (switch removal fix): the exactly-one-primary count runs over the buttons actually kept, not the raw
+// input: a marked button dropped for being invalid, a duplicate id, or past the 6-button cap never cancels (or
+// falsely creates) a primary among the buttons that survive.
+test('primary: counted among the kept buttons, not the raw input (dropped duplicate/invalid/7th button)', () => {
+  const P = (group, ...b) => `[WIZARD_BUTTONS_V1]${JSON.stringify({ group, buttons: b })}[/WIZARD_BUTTONS_V1]`;
+  const { KIT } = world();
+  // Two marked buttons in the raw input, but one is dropped (bad id): only one valid marked button survives, so it is primary.
+  const dropped = P('Pick', { id: 'ok', label: 'Go', primary: true }, { id: '../bad', label: 'Bad', primary: true });
+  assert.deepEqual(clone(KIT.buttonGroups(dropped)[0].buttons), [{ id: 'ok', label: 'Go', pri: true }], 'the surviving marked button is primary once its invalid twin is dropped');
+  // Two marked buttons share the same id: the second (dropped as a duplicate) never cancels the first's mark.
+  const dup = P('Pick', { id: 'ok', label: 'Go', primary: true }, { id: 'ok', label: 'Go again', primary: true }, { id: 'no', label: 'Skip' });
+  assert.deepEqual(clone(KIT.buttonGroups(dup)[0].buttons), [{ id: 'ok', label: 'Go', pri: true }, { id: 'no', label: 'Skip' }], 'the duplicate id is dropped, not counted against the mark');
+  // A marked 7th button (past the 6-button cap) is dropped: it never cancels a valid primary among the first six.
+  const seven = P('Many', { id: 'a', label: 'A', primary: true }, ...['b', 'c', 'd', 'e', 'f'].map(id => ({ id, label: id.toUpperCase() })), { id: 'g', label: 'G', primary: true });
+  const g = KIT.buttonGroups(seven)[0];
+  assert.equal(g.buttons.length, 6, 'capped at 6');
+  assert.deepEqual(clone(g.buttons).filter(b => b.pri).map(b => b.id), ['a'], 'the 7th marked button, dropped by the cap, never cancels the kept primary');
+});
