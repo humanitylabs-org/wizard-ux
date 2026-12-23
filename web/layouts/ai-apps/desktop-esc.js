@@ -7,7 +7,7 @@
  * on the same variables, so every read and write is live. desktop.js's own imports are imported here again from the
  * same modules. The body below keeps desktop.js's indentation so `git log -L` and patches port over. */
 import { tidySentence } from './parts.js';
-export function escPart({ aadVars, api, chatBack, chatsEl, closeMenu, closeTidy, cTop, doc, el, feedBack, goApp, linkBack, listBack, one, oneApp, oneSplit, paintList, paintTidy, panes, pTop, side, tidyBtn, tidyKey, vtFoot, windowMode }) {
+export function escPart({ aadVars, api, chatBack, chatsEl, closeMenu, closeTidy, cTop, doc, el, feedBack, goApp, hidePanel, linkBack, listBack, one, oneApp, oneSplit, paintList, paintTidy, panes, pTop, side, tidyBtn, tidyKey, vtFoot, windowMode }) {
   let paintTop; // late-bound: desktop.js declares these after the call, see bindLate
   function openTidy() {
     if (aadVars.tidyPop) { closeTidy(); return; } closeMenu();
@@ -61,8 +61,15 @@ export function escPart({ aadVars, api, chatBack, chatsEl, closeMenu, closeTidy,
     // Do not consume its Back: the shell's focused-window fallback owns that app.
     if (a?.tagName === 'IFRAME' && !aadVars.pane?.el?.contains(a)) return false;
     const appFocused = !!aadVars.pane && (aadVars.pane.el.contains(a) || pTop.contains(a) || (lastSurface === 'app' && !chatsEl()?.contains(a)));
-    // (an app with nothing to step back in: a Look that opened it comes back, issue 3095; the app stays open)
-    if (appFocused) { if (!api.apps.back?.(aadVars.pane.id)) globalThis.WosSkinHost?.closed?.('back:root'); }
+    // An app with nothing to step back in (now, or when a sandboxed app answers later): Esc is the pane's − "Hide (Esc),
+    // it keeps running" (wizard-ux issue 3226); hidePanel tells a Look that opened it to come back (issue 3095).
+    if (appFocused) {
+      const was = aadVars.pane, frame = was.el.querySelector?.('iframe');
+      const hide = () => { if (aadVars.pane === was) hidePanel(); };
+      const r = frame ? globalThis.WizAppServices?.back?.(frame, hide) : null;
+      if (r === 'handled') globalThis.WosSkinHost?.closed?.('back:handled');
+      else if (r !== 'pending' && r !== 'stay') hide(); // 'stay': a back already asked; 'pending': the app answers later
+    }
     // one app at a time, the chat alone (narrower than ONE.split): one level up is the list it came from (a post from a
     // channel's feed has its own "‹ # channel" first); at the list (the root) Back goes to the app that was in front
     // before Chats, while it is open (wizard-ux issues 1314, 1452), else it stays put: never out of Wizard
