@@ -1,11 +1,13 @@
 'use strict';
-// Desktop Chats Stop as a solid rounded square (wizard-ux issue 3214) in a real browser: AI apps desktop, a running
-// chat, wide (1440) and narrow (900) windows plus the chat + app split, a dark (Nebula) and a light (Sepia) skin.
-// Expect: the 40 px Stop target keeps its spot and name and shows one filled ~17 px square (~4 px corners) in the skin's
-// text colour, with no circle, outline or tile at rest; hover and keyboard focus stay visible; a draft keeps Send
-// working next to Stop; a click and Enter both send the stop request; phone Chats keeps its own look.
-// Synthetic transport only (no box is reached). QA_EXPECT=broken (with QA_WEB=<main>/web) asserts the old look.
-// QA_PLAYWRIGHT=<dir>/node_modules/playwright-core [QA_OUT=dir] node tests/qa-desktop-stop-square.cjs
+// Desktop Chats Stop matches the phone's Stop (wizard-ux issue 3214, the filer's direction change: "match the existing
+// mobile Stop button instead") in a real browser: a running chat on the phone (412) and on the AI apps desktop, wide
+// (1440), the chat beside an app (split) and narrow (900), a dark (Nebula) and a light (Sepia) skin.
+// Expect on desktop: the 40 px Stop keeps its spot and name and looks like the phone's (the shared core/chats.css look:
+// a solid red rounded square in a softly red-tinted circle with a red outline); hover and keyboard focus stay visible;
+// a draft keeps Send working next to Stop; a click and Enter both send the stop request. The phone's own Stop is the
+// reference and keeps its look.
+// Synthetic transport only (no box is reached). QA_EXPECT=broken (with QA_WEB=<main>/web) records main's look.
+// QA_PLAYWRIGHT=<dir>/node_modules/playwright-core [QA_OUT=dir] [QA_CASES='[[1440,"full"]]'] node tests/qa-desktop-stop-square.cjs
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
@@ -13,7 +15,7 @@ const fs = require('node:fs'), path = require('node:path'), os = require('node:o
 const repo = path.resolve(__dirname, '..'), origin = 'https://desktop-stop-square.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(os.tmpdir(), 'qa-desktop-stop-square');
 const broken = process.env.QA_EXPECT === 'broken', tag = broken ? 'before' : 'after';
-const SKINS = (process.env.QA_SKINS || 'nebula,sepia').split(',');
+const SKINS = (process.env.QA_SKINS || 'nebula,sepia').split(','), PHONE_LOOK = { nebula: { bg: 'rgba(255, 107, 134, 0.18)', fill: 'rgb(255, 107, 134)' } };
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
 const apps = [{ id: 'wizard-calendar', name: 'Calendar', type: 'service', url: '/fixture-app/wizard-calendar', colors: ['#4ccca3', '#62baf0'] }];
@@ -40,7 +42,7 @@ const look = () => {
   const send = b.parentNode.querySelector('.ch-send');
   return {
     w: Math.round(r.width), h: Math.round(r.height), x: Math.round(r.left), y: Math.round(r.top), name: b.getAttribute('aria-label'),
-    bg: cs.backgroundColor, border: cs.borderTopWidth + ' ' + cs.borderTopStyle, shadow: cs.boxShadow, outline: cs.outlineStyle + ' ' + cs.outlineWidth,
+    bg: cs.backgroundColor, border: cs.borderTopWidth + ' ' + cs.borderTopStyle + ' ' + cs.borderTopColor, shadow: cs.boxShadow, outline: cs.outlineStyle + ' ' + cs.outlineWidth,
     radius: cs.borderTopLeftRadius, color: cs.color, inkRgb, shapes,
     svg: svgShown ? { w: Math.round(rr.width * 10) / 10, h: Math.round(rr.height * 10) / 10, fill: getComputedStyle(rect).fill, stroke: getComputedStyle(rect).stroke, strokeW: getComputedStyle(rect).strokeWidth } : null,
     send: !!send && vis(send) && getComputedStyle(send).display !== 'none', focused: document.activeElement === b,
@@ -48,15 +50,17 @@ const look = () => {
 };
 
 async function desk(browser, skin, width, layout, report) {
+  const phone = layout === 'phone';
   const row = { id: 'qa-run', title: 'Synthetic running chat', runtime: 'direct', status: 'running', wizard_status: 'running',
     wizard_run_id: 'run_live', updated_at: iso(now - 6e4), updatedAt: iso(now - 6e4), last_active: (now - 6e4) / 1000, message_count: 1, messageCount: 1, preview: 'Working…' };
   let stops = 0;
-  const dc = await browser.newContext({ viewport: { width, height: width >= 1100 ? 900 : 800 }, serviceWorkers: 'block' });
+  const dc = await browser.newContext({ viewport: { width, height: phone ? 892 : width >= 1100 ? 900 : 800 }, serviceWorkers: 'block', ...(phone ? { isMobile: true, hasTouch: true, deviceScaleFactor: 1 } : {}) });
   await dc.routeWebSocket('**/*', w => w.close());
-  await dc.addInitScript(skin => {
+  await dc.addInitScript(({ skin, phone }) => {
     if (window !== top) return;
-    for (const [k, v] of Object.entries({ 'wos.shell': 'desktop', 'wux.shell': 'desktop', 'wos.desktop-view.v1': 'ai-apps', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': skin })) localStorage.setItem(k, v);
-  }, skin);
+    const shell = phone ? 'phone' : 'desktop';
+    for (const [k, v] of Object.entries({ 'wos.shell': shell, 'wux.shell': shell, 'wos.desktop-view.v1': 'ai-apps', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': skin })) localStorage.setItem(k, v);
+  }, { skin, phone });
   await dc.route('**/*', async r => {
     const q = r.request(), u = new URL(q.url()), p = u.pathname, method = q.method();
     if (u.origin !== origin) return r.abort();
@@ -80,9 +84,14 @@ async function desk(browser, skin, width, layout, report) {
     return r.fulfill({ json: ownerRead(p) });
   });
   const dp = await dc.newPage();
-  await dp.goto(origin + prefix + 'desktop.html');
+  await dp.goto(origin + prefix + (phone ? 'index.html' : 'desktop.html'));
   await dp.waitForFunction(() => window.WizLive?.session?.('qa-run')?.runId === 'run_live', null, { timeout: 20000 });
-  await dp.evaluate(() => window.__wux.openThread('qa-run'));
+  if (phone) {
+    await dp.addStyleTag({ content: '#wosWelcome{display:none!important}' });
+    await dp.evaluate(() => __wos.openApp(WizCore.apps('mobile').APPS.find(app => app.id === 'wizard')));
+    await dp.waitForFunction(() => Object.values(__wos.wins).some(win => win.app === 'chats'));
+    await dp.evaluate(() => { const w = Object.values(__wos.wins).find(x => x.app === 'chats'); __wos.chats.openChat(w.id, 'qa-run'); });
+  } else await dp.evaluate(() => window.__wux.openThread('qa-run'));
   const stop = dp.locator('.ch-compose [data-chstop]').filter({ visible: true }).first();
   await stop.waitFor({ timeout: 15000 });
   if (layout === 'split') {
@@ -102,12 +111,12 @@ async function desk(browser, skin, width, layout, report) {
   await stop.hover(); await nap(300);
   c.hover = await dp.evaluate(look);
   await dp.mouse.move(2, 2); await nap(200);
-  await dp.locator('.win .dchats .pane-main .ch-compose textarea').filter({ visible: true }).first().fill('Synthetic draft');
+  await dp.locator('.ch-compose textarea').filter({ visible: true }).first().fill('Synthetic draft');
   await nap(300);
   c.draft = await dp.evaluate(look);
   await dp.screenshot({ path: path.join(out, `${id}-draft-${tag}.png`), clip: { x: Math.max(0, box.x - 260), y: Math.max(0, box.y - 50), width: 360, height: 140 } });
   // keyboard: Tab from the draft to Stop, focus cue, Enter stops
-  await dp.locator('.win .dchats .pane-main .ch-compose textarea').filter({ visible: true }).first().focus();
+  await dp.locator('.ch-compose textarea').filter({ visible: true }).first().focus();
   for (let i = 0; i < 6 && !(await dp.evaluate(() => document.activeElement?.matches?.('[data-chstop]'))); i++) await dp.keyboard.press('Tab');
   await nap(200);
   c.focus = await dp.evaluate(look);
@@ -123,47 +132,36 @@ async function desk(browser, skin, width, layout, report) {
   await dc.close();
 }
 
-async function phone(browser, report) {
-  const ctx = await browser.newContext({ viewport: { width: 412, height: 892 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
-  const pg = await ctx.newPage();
-  await pg.route('**/*', r => r.abort());
-  // phone Chats paints the same .ch-stop markup; read the phone rule's computed look on a stand-alone copy of the shell CSS
-  const css = ['core/chats.css', 'layouts/ai-apps/layout.css', 'layouts/ai-apps/desktop.css'].map(f => fs.readFileSync(path.join(web, f), 'utf8')).join('\n');
-  await pg.setContent(`<!doctype html><html data-shell="phone" data-layout="ai-apps"><style>${css.replace(/<\/style/gi, '')}</style><body><div class="win app-chats"><form class="ch-compose"><div class="ch-row2"><button type="button" class="ch-stop" data-chstop aria-label="Stop"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/></svg></button></div></form></div></body></html>`);
-  report.phone = await pg.evaluate(() => { const b = document.querySelector('.ch-stop'), cs = getComputedStyle(b), rect = b.querySelector('rect'), s = getComputedStyle(b.querySelector('svg')); return { bg: cs.backgroundColor, border: cs.borderTopWidth, fill: getComputedStyle(rect).fill, svg: s.width + 'x' + s.height + ' ' + s.display, before: getComputedStyle(b, '::before').content }; });
-  console.log('phone', JSON.stringify(report.phone));
-  await ctx.close();
-}
-
 (async () => {
   const browser = await chromium.launch(), report = { cases: [] };
   try {
-    for (const skin of SKINS) for (const [w, layout] of [[1440, 'full'], [1440, 'split'], [900, 'full']]) await desk(browser, skin, w, layout, report);
-    await phone(browser, report);
+    for (const skin of SKINS) for (const [w, layout] of (process.env.QA_CASES ? JSON.parse(process.env.QA_CASES) : [[412, 'phone'], [1440, 'full'], [1440, 'split'], [900, 'full']])) await desk(browser, skin, w, layout, report);
     fs.writeFileSync(path.join(out, `report-${tag}.json`), JSON.stringify(report, null, 2));
     for (const c of report.cases) {
-      const r = c.rest;
+      const r = c.rest, skin = c.id.split('-')[0], ph = report.cases.find(x => x.id === `${skin}-412-phone`)?.rest;
       assert.ok(r, `${c.id}: Stop shows while the chat runs`);
-      assert.equal(r.w, 40, `${c.id}: 40 px target`); assert.equal(r.h, 40, `${c.id}: 40 px target`);
       assert.match(r.name || '', /^Stop /, `${c.id}: accessible name kept`);
       if (c.split !== undefined) assert.ok(c.split, `${c.id}: the chat sits next to an app`);
-      if (broken) continue;
-      assert.equal(r.svg, null, `${c.id}: the old svg glyph is not drawn`);
-      assert.equal(r.shapes.length, 1, `${c.id}: one shape at rest, no circle or tile (${JSON.stringify(r.shapes)})`);
-      const s = r.shapes[0];
-      assert.ok(Math.abs(s.w - 17) <= 1 && Math.abs(s.h - 17) <= 1, `${c.id}: ~17 px square (${s.w}x${s.h})`);
-      assert.ok(Math.abs(parseFloat(s.radius) - 4) <= 1, `${c.id}: ~4 px corners (${s.radius})`);
-      assert.equal(s.bg, r.inkRgb, `${c.id}: filled in the skin's text colour`);
-      assert.equal(r.bg, 'rgba(0, 0, 0, 0)', `${c.id}: no tile`); assert.match(r.border, /^0px/, `${c.id}: no outline`);
-      assert.equal(c.hover.shapes.length, 2, `${c.id}: hover still shows (the soft disc behind the square)`);
       assert.ok(c.draft.send, `${c.id}: a draft keeps Send next to Stop`);
-      assert.ok(c.focus?.focused && c.focusRing.visible && !/^none/.test(c.focusRing.outline), `${c.id}: keyboard focus shows a ring (${JSON.stringify(c.focusRing)})`);
       assert.ok(c.stopsSent >= 1, `${c.id}: ${c.activation} on Stop sends the stop`);
+      if (c.id.endsWith('phone')) {
+        // the phone is the reference and keeps the shared look (the red square in the tinted, outlined circle)
+        assert.match(r.border, /^1px solid/, `${c.id}: phone keeps its red outline`);
+        assert.match(r.bg, /^rgba\(255, 107, 134, 0\.18\)$/, `${c.id}: phone keeps its tinted circle`);
+        assert.equal(r.svg?.stroke, 'none', `${c.id}: phone square is solid`);
+        if (PHONE_LOOK[skin]) assert.equal(r.svg.fill, PHONE_LOOK[skin].fill, `${c.id}: phone square is the skin's red`);
+        continue;
+      }
+      assert.equal(r.w, 40, `${c.id}: 40 px target`); assert.equal(r.h, 40, `${c.id}: 40 px target`);
+      if (broken) continue;
+      assert.ok(ph, `${c.id}: phone reference recorded`);
+      assert.equal(r.bg, ph.bg, `${c.id}: the phone's tinted circle (${r.bg} vs ${ph.bg})`);
+      assert.equal(r.border, ph.border, `${c.id}: the phone's outline`);
+      assert.equal(r.radius, '50%', `${c.id}: round`);
+      assert.deepEqual(r.svg && { w: r.svg.w, fill: r.svg.fill, stroke: r.svg.stroke }, { w: ph.svg.w, fill: ph.svg.fill, stroke: ph.svg.stroke }, `${c.id}: the phone's solid red square`);
+      assert.ok(c.hover.shapes.length >= 1, `${c.id}: hover still shows (the soft disc)`);
+      assert.ok(c.focus?.focused && c.focusRing.visible && /^solid 2px/.test(c.focusRing.outline), `${c.id}: keyboard focus shows a 2 px ring (${JSON.stringify(c.focusRing)})`);
     }
-    if (!broken) {
-      assert.notEqual(report.phone.before, '""', 'phone Stop keeps its own glyph (no desktop square)');
-      assert.match(report.phone.svg, /block|inline/, 'phone Stop keeps its svg');
-    }
-    console.log(broken ? 'baseline recorded on main' : 'ok: desktop Stop is a solid rounded square in every case');
+    console.log(broken ? 'baseline recorded on main' : 'ok: desktop Stop looks like the phone Stop in every case');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

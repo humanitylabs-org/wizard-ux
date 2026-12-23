@@ -319,10 +319,11 @@ html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-ro
 html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-row2 > .ch-stop { grid-area: stop; }
 html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-row2 > .ch-send { grid-area: send; }
 html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-row2 > :is(.ch-attach, .ch-stop, .ch-send) {
-  position: relative; width: 40px !important; height: 40px !important; min-width: 40px; padding: 0 !important; margin: 0 !important; border: 0 !important; border-radius: 50%;
-  display: grid !important; place-items: center; color: var(--aad-ink); background: none !important; box-shadow: none !important; cursor: pointer;
+  position: relative; width: 40px !important; height: 40px !important; min-width: 40px; padding: 0 !important; margin: 0 !important; border-radius: 50%;
+  display: grid !important; place-items: center; color: var(--aad-ink); box-shadow: none !important; cursor: pointer;
 }
-html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-row2 > :is(.ch-attach, .ch-stop, .ch-send) svg { position: relative; z-index: 1; width: 20px; height: 20px; stroke: currentColor !important; }
+html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-row2 > :is(.ch-attach, .ch-send) { border: 0 !important; background: none !important; }
+html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-row2 > :is(.ch-attach, .ch-send) svg { position: relative; z-index: 1; width: 20px; height: 20px; stroke: currentColor !important; }
 html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-attach > svg { display: none; }
 html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-attach::before {
   content: ""; position: relative; z-index: 1; width: 22px; height: 22px; background: currentColor;
@@ -331,11 +332,10 @@ html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-at
 }
 html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-row2 > :is(.ch-attach, .ch-stop)::after { content: ""; position: absolute; inset: 2px; border-radius: 50%; background: transparent; transition: background 120ms ease; }
 html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-row2 > :is(.ch-attach, .ch-stop):hover::after { background: var(--aad-hover); }
-/* Stop: one solid 17 px square with soft 4 px corners in the skin's ink, straight on the box (no ring, no tile), so it
- * reads as Stop and never as a second Send (wizard-ux issue 3214); same 40 px target, hover disc and stop handler */
-html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-row2 > .ch-stop > svg { display: none; }
-html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-row2 > .ch-stop::before { content: ""; position: relative; z-index: 1; width: 17px; height: 17px; border-radius: 4px; background: currentColor; }
-html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-row2 > .ch-stop:focus-visible { outline: 2px solid var(--wz-accent, var(--aad-ink)); outline-offset: -2px; }
+/* Stop: the phone's Stop (wizard-ux issue 3214): the shared Chats look (core/chats.css `.ch-compose .ch-stop`, a solid
+ * red rounded square in a softly red-tinted circle with a red outline), in the same 40 px spot; hover and focus stay clear */
+html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-row2 > .ch-stop > svg { position: relative; z-index: 1; }
+html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-row2 > .ch-stop:focus-visible { outline: 2px solid var(--wz-accent, var(--aad-ink)); outline-offset: 2px; }
 html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-row2 > .ch-stop:focus-visible::after { background: var(--aad-hover); }
 /* the round Send: a filled disc in the skin's ink, only with words, right of the orb (ChatGPT's mic + send) */
 html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-compose.has-text .ch-row2 > .ch-send { display: grid !important; color: var(--aad-canvas) !important; }
