@@ -45,8 +45,9 @@ export function modesPart({ aadVars, api, cTop, cX, doc, el, gbar = () => null, 
      * end, always in its place; with fewer than two windows it is only out of sight (data-idle), so nothing beside it moves. */
     const gb = gbar(), home = gb?.modesHome?.();
     if (home) {
-      // (the one-app-at-a-time view: its own split, gbar.arrange; elsewhere the two windows the shell arranges)
-      const rail = root.dataset.aadOne ? gb.railModes?.() : null;
+      // (the Apps column's split, one app at a time or AI chats as a side: its own arrangement, gbar.arrange, wizard-ux
+      // issue 3237; elsewhere the two windows the shell arranges)
+      const rail = gb.railModes?.() || null;
       if (rail) for (const b of group.querySelectorAll('[data-mode]')) { const p = String(b.dataset.mode === 'half' ? rail.split : !rail.split); if (b.getAttribute('aria-pressed') !== p) b.setAttribute('aria-pressed', p); }
       const two = rail ? rail.usable : on && !root.dataset.aadOne;
       if (group.parentNode !== home) home.append(group);

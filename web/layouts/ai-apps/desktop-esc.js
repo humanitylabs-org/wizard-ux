@@ -7,7 +7,7 @@
  * on the same variables, so every read and write is live. desktop.js's own imports are imported here again from the
  * same modules. The body below keeps desktop.js's indentation so `git log -L` and patches port over. */
 import { tidySentence } from './parts.js';
-export function escPart({ aadVars, api, chatBack, chatsEl, closeMenu, closeTidy, cTop, doc, el, feedBack, goApp, hidePanel, linkBack, listBack, one, oneApp, oneSplit, paintList, paintTidy, panes, pTop, side, tidyBtn, tidyKey, vtFoot, windowMode }) {
+export function escPart({ aadVars, api, gbar = () => null, chatBack, chatsEl, closeMenu, closeTidy, cTop, doc, el, feedBack, goApp, hidePanel, linkBack, listBack, one, oneApp, oneSplit, paintList, paintTidy, panes, pTop, side, tidyBtn, tidyKey, vtFoot, windowMode }) {
   let paintTop; // late-bound: desktop.js declares these after the call, see bindLate
   function openTidy() {
     if (aadVars.tidyPop) { closeTidy(); return; } closeMenu();
@@ -55,6 +55,16 @@ export function escPart({ aadVars, api, chatBack, chatsEl, closeMenu, closeTidy,
       const r = frame ? globalThis.WizAppServices?.back?.(frame, () => windowMode(aadVars.fullFrom)) : null;
       if (r === 'handled' || (r === 'pending' && globalThis.WizBrowserBoundary?.owns(frame))) return true;
       windowMode(aadVars.fullFrom); return true;
+    }
+    // Full screen in the Apps column's split (wizard-ux issue 3237): Esc steps back inside the side it shows first (a
+    // chat from a link or a channel's feed, an app's own Back), then Split View again, the Apps column as it was
+    const gb = typeof gbar === 'function' ? gbar() : null;
+    if (gb?.inFull?.()) {
+      if (!aadVars.pane && ((typeof linkBack === 'function' && linkBack()) || feedBack())) { chatBack(); return true; }
+      const frame = aadVars.pane?.el?.querySelector?.('iframe');
+      const r = frame ? globalThis.WizAppServices?.back?.(frame, () => gb.leaveFull()) : null;
+      if (r === 'handled' || (r === 'pending' && globalThis.WizBrowserBoundary?.owns(frame))) return true;
+      gb.leaveFull(); return true;
     }
     const a = doc.activeElement;
     // A mixed Chats/app desk can have a focused iframe without an AI-apps pane.

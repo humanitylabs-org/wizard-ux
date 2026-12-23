@@ -7,7 +7,7 @@
  * on the same variables, so every read and write is live. desktop.js's own imports are imported here again from the
  * same modules. The body below keeps desktop.js's indentation so `git log -L` and patches port over. */
 import { sharedList } from './parts.js';
-export function sidetabsPart({ aadVars, actOn, api, el, flip, foot, head, icon, one, oneSplit, panes, rail, readSessions, scroll, side }) {
+export function sidetabsPart({ aadVars, actOn, api, el, flip, foot, gbar = () => null, head, icon, one, oneSplit, panes, rail, readSessions, scroll, side }) {
   let paintList, paintRail, paintTop; // late-bound: desktop.js declares these after the call, see bindLate
   const rTog = el('button', 'aad-ib aad-rtog', { type: 'button', 'aria-label': 'Open sidebar', title: 'Open sidebar' }); rTog.append(icon('side'));
   const rNew = el('button', 'aad-ib aad-rnew', { type: 'button', 'aria-label': 'New chat', title: 'New chat (⌥N)' }); rNew.append(icon('plus'));
@@ -112,6 +112,9 @@ export function sidetabsPart({ aadVars, actOn, api, el, flip, foot, head, icon, 
   function windowMode(mode, slot = panes.get().focus) {
     // narrow desktop (ONE): one app at a time, no arrangements; the saved one stays as it is for the wide window
     if (typeof one === 'function' && one()) return;
+    /* The Apps column's split (wizard-ux issue 3237): Full screen is the title bar's (desktop-gbar.js arrange), the side
+     * in front alone with the Apps column kept, never the pane model's, which covers the column */
+    if (mode === 'full') { const g = gbar(); if (g?.modesHome?.() && g.arrange?.('full')) return; }
     // Full screen remembers the view it came from: Esc there goes back to it, never to tiled (wizard-ux issue 1325)
     const was = panes.get().mode; if (mode === 'full' && was !== 'full') aadVars.fullFrom = was;
     // Only mode/focus change: the tiled ratios, slots and rail sizes stay saved.
