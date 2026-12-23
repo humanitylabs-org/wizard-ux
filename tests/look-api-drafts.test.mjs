@@ -127,6 +127,20 @@ test('WizardLook.inbox.mount on a Wizard without drafts.list still shows the ale
   assert.equal(el.querySelectorAll('[data-inbox="drafts"]').length, 0);
 });
 
+test('WizardLook.inbox.mount: more rows than max are one tap away, never hidden behind the count', async () => {
+  const many = Array.from({ length: 25 }, (_, i) => ({ key: 'n' + i, app: 'mail', title: 'Alert ' + i, time: 0, priority: 3 }));
+  const p = lookPage({ 'notifications.list': many, 'notifications.watch': true });
+  const el = p.document.getElementById('wl-inbox');
+  await p.W.inbox.mount(el); await tick();
+  assert.equal(el.querySelector('.wl-h').textContent, 'Alerts (25)');
+  assert.equal(el.querySelectorAll('button[data-alert]').length, 20);
+  const more = el.querySelector('button[data-more]');
+  assert.equal(more.textContent, 'Show all 25');
+  more.click();
+  assert.equal(el.querySelectorAll('button[data-alert]').length, 25);
+  assert.equal(el.querySelectorAll('button[data-more]').length, 0);
+});
+
 // static-rule: Look standard 4 (whole experience) needs both permissions in every built-in Look's manifest (data, not source text)
 test('every built-in Look asks for notifications.read and drafts.read, so it can show alerts and drafts', () => {
   const dir = new URL('../web/looks/', import.meta.url).pathname;

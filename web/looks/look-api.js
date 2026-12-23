@@ -9,7 +9,7 @@
  * .inbox.mount (wizard-ux issue 3217) draws what Classic's Inbox shows besides chats, the alerts waiting (permission
  * notifications.read) and the unsent drafts (drafts.read), into el as `Alerts (n)` and `Drafts (n)` sections of tappable
  * rows, kept live, el hidden while both are empty. Style it in the Look's css: .wl-sec, .wl-h, .wl-n, .wl-list, .wl-row
- * [data-alert] / [data-draft], .wl-tag, .wl-t, .wl-m (opts.cls adds the Look's own class to each part, e.g. { row: 'ln' }).
+ * [data-alert] / [data-draft] / .wl-more, .wl-tag, .wl-t, .wl-m (opts.cls adds the Look's own class to each part, e.g. { row: 'ln' }).
  * opts: { alerts: 'Alerts', drafts: 'Drafts', count: n => '(' + n + ')', tag: { alert, draft }, max: 20, cls }.
  * On a phone Wizard draws its own Home (bottom left) and Settings (bottom right) over the Look. Home scrolls the Look back
  * to the top for you; .home(fn) also runs fn, to show the Look's main view (close a menu, pick its first tab).
@@ -74,7 +74,7 @@
   };
   function mount(el, opts) {
     const o = opts || {}, cls = o.cls || {}, max = o.max || 20, count = typeof o.count === 'function' ? o.count : n => '(' + n + ')';
-    const tag = o.tag || {}, groups = { alerts: [], drafts: [] };
+    const tag = o.tag || {}, groups = { alerts: [], drafts: [] }, all = { alerts: false, drafts: false };
     const make = (t, base, extra) => { const n = document.createElement(t); n.className = base + (extra ? ' ' + extra : ''); return n; };
     function row(kind, r) {
       const b = make('button', 'wl-row', cls.row); b.type = 'button';
@@ -93,7 +93,10 @@
         const sec = make('section', 'wl-sec', cls.sec); sec.dataset.inbox = kind;
         const h = make('h2', 'wl-h', cls.head); h.textContent = label + ' ';
         const n = make('span', 'wl-n', cls.count); n.textContent = count(rows.length); h.append(n);
-        const list = make('div', 'wl-list', cls.list); list.append(...rows.slice(0, max).map(r => row(kind, r)));
+        const list = make('div', 'wl-list', cls.list), cut = !all[kind] && rows.length > max;
+        list.append(...(cut ? rows.slice(0, max) : rows).map(r => row(kind, r)));
+        // More than max: the rest one tap away, never hidden behind the count.
+        if (cut) { const m = make('button', 'wl-row wl-more', cls.row); m.type = 'button'; m.dataset.more = kind; m.textContent = `Show all ${rows.length}`; list.append(m); }
         sec.append(h, list); secs.push(sec);
       }
       el.replaceChildren(...secs); el.hidden = !secs.length;
@@ -102,7 +105,8 @@
     el.hidden = true;
     el.addEventListener('click', e => {
       const a = e.target.closest && e.target.closest('button[data-alert]'); if (a) { call('notifications.open', { key: a.dataset.alert }).catch(() => {}); return; }
-      const d = e.target.closest && e.target.closest('button[data-draft]'); if (d) call('drafts.open', { id: d.dataset.draft }).catch(() => {});
+      const d = e.target.closest && e.target.closest('button[data-draft]'); if (d) { call('drafts.open', { id: d.dataset.draft }).catch(() => {}); return; }
+      const m = e.target.closest && e.target.closest('button[data-more]'); if (m && Object.hasOwn(all, m.dataset.more)) { all[m.dataset.more] = true; paint(); }
     });
     const set = kind => rows => { groups[kind] = Array.isArray(rows) ? rows : []; paint(); };
     // An older Wizard (or a Look without the permission) answers with an error: that part stays empty.
