@@ -140,3 +140,19 @@ test('a modeled app pane receives one Back per press; at its root Esc hides the 
  const chat=appFocusFixture({paneOn:true,appFocused:false,docked:true});chat.press();assert.deepEqual(chat.hits,['close-chat']);
  const root=appFocusFixture({appFocused:false});root.press();assert.deepEqual(root.hits,[]);
 });
+test('Full screen in the Apps column\'s split (issue 3237): Esc steps back inside the side shown, then brings the split back; a saved pane-model full never takes it',()=>{
+ const rail=f=>{const g={full:true};f.c.gbar=()=>({inFull:()=>g.full,leaveFull:()=>{g.full=false;f.hits.push('split-back');return true;}});f.c.feedBack=()=>null;return g;};
+ // the app alone: its own Back first, at its root the split again; out of Full screen Esc is the pane's Hide as before
+ const a=appFocusFixture({paneOn:true});rail(a);a.c.appAnswers=['handled'];a.press();a.press();a.press();
+ assert.deepEqual(a.hits,['app-back:frame','app-back:frame','split-back','app-back:frame','hide-panel']);
+ // a sandboxed app answering later, or a Back already asked: nothing yet, the split comes back once the app is at its root
+ let later;const p=appFocusFixture({paneOn:true});rail(p);p.c.WizAppServices={back:(fr,onRoot)=>{later=onRoot;return 'pending';}};p.press();
+ assert.deepEqual(p.hits,[]);later();assert.deepEqual(p.hits,['split-back']);
+ const s=appFocusFixture({paneOn:true});rail(s);s.c.WizAppServices={back:()=>'stay'};s.press();assert.deepEqual(s.hits,[]);
+ // AI chats alone: a chat from a channel's feed goes back to the feed first, still Full screen; then the split
+ const c=appFocusFixture({appFocused:false,docked:true});rail(c);let feed=true;c.c.feedBack=()=>feed?{id:'launch'}:null;c.c.chatBack=()=>{feed=false;c.hits.push('feed');};
+ c.press();c.press();assert.deepEqual(c.hits,['feed','split-back']);
+ // a mode 'full' an older version saved: this Full screen's Esc still brings the split back, never the pane model's
+ const o=appFocusFixture({appFocused:false,docked:true});rail(o);o.c.panes={get:()=>({mode:'full',focus:'chats'}),set(){}};o.press();
+ assert.deepEqual(o.hits,['split-back']);
+});

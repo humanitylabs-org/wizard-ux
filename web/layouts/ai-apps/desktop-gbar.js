@@ -115,7 +115,10 @@ export function gbarPart({ aadVars, api, appName, chatsEl, doc, el, head, icon, 
     if (mode === 'full') {
       if (!st.split) return true;
       const keep = activeId() === st.right ? 'right' : 'left', drop = keep === 'left' ? 'right' : 'left';
-      partner = st[drop] || partner; partnerAt = drop; full = true; R.close(drop);
+      partner = st[drop] || partner; partnerAt = drop; full = true;
+      // (a pane-model Full screen saved by an older version: this one replaces it, so nothing else reads it as full)
+      const P = globalThis.WizCore?.panes; if (P?.get?.().mode === 'full') P.set({ mode: 'tiled' });
+      R.close(drop);
       return true;
     }
     full = false;

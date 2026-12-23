@@ -41,6 +41,18 @@ export function escPart({ aadVars, api, gbar = () => null, chatBack, chatsEl, cl
   api.listen(doc, 'focusin', rememberSurface, true);
   api.back.surface?.(() => {
     // Shared registry has already offered recording and transient overlays.
+    // Full screen in the Apps column's split (wizard-ux issue 3237): Esc steps back inside the side it shows first (a
+    // chat from a link or a channel's feed, an app's own Back), then Split View again, the Apps column as it was
+    // (before the pane model's Full screen: a mode 'full' saved by an older version never takes this Esc)
+    const gb = typeof gbar === 'function' ? gbar() : null;
+    if (gb?.inFull?.()) {
+      if (!aadVars.pane && ((typeof linkBack === 'function' && linkBack()) || feedBack())) { chatBack(); return true; }
+      const frame = aadVars.pane?.el?.querySelector?.('iframe');
+      const r = frame ? globalThis.WizAppServices?.back?.(frame, () => gb.leaveFull()) : null;
+      // ('pending': the app answers later and at its root the split comes back then; 'stay': a Back already asked)
+      if (r === 'handled' || r === 'pending' || r === 'stay') return true;
+      gb.leaveFull(); return true;
+    }
     if (panes.get().mode === 'full') {
       // A channel post's thread full screen: Esc is its "‹ # channel" Back, the feed again and still full screen
       // (wizard-ux issue 1325: going back never changes the owner's view). Full screen shows only the focused slot, so
@@ -55,16 +67,6 @@ export function escPart({ aadVars, api, gbar = () => null, chatBack, chatsEl, cl
       const r = frame ? globalThis.WizAppServices?.back?.(frame, () => windowMode(aadVars.fullFrom)) : null;
       if (r === 'handled' || (r === 'pending' && globalThis.WizBrowserBoundary?.owns(frame))) return true;
       windowMode(aadVars.fullFrom); return true;
-    }
-    // Full screen in the Apps column's split (wizard-ux issue 3237): Esc steps back inside the side it shows first (a
-    // chat from a link or a channel's feed, an app's own Back), then Split View again, the Apps column as it was
-    const gb = typeof gbar === 'function' ? gbar() : null;
-    if (gb?.inFull?.()) {
-      if (!aadVars.pane && ((typeof linkBack === 'function' && linkBack()) || feedBack())) { chatBack(); return true; }
-      const frame = aadVars.pane?.el?.querySelector?.('iframe');
-      const r = frame ? globalThis.WizAppServices?.back?.(frame, () => gb.leaveFull()) : null;
-      if (r === 'handled' || (r === 'pending' && globalThis.WizBrowserBoundary?.owns(frame))) return true;
-      gb.leaveFull(); return true;
     }
     const a = doc.activeElement;
     // A mixed Chats/app desk can have a focused iframe without an AI-apps pane.

@@ -430,7 +430,7 @@ test('a link trail: Back and Esc step one thread up through core threadBack, in 
   // Esc: full screen takes the trail first (it hides the list), as the feed and list Backs
   const surf = block(js, '  api.back.surface?.(() => {');
   const esc = env => { const c = { calls: [], doc: { activeElement: null }, pane: null, one: () => false, docked: true, panes: { get: () => ({ mode: 'full', focus: 'chats' }) },
-    feedBack: () => null, listBack: () => '', windowMode: m => c.calls.push('windowMode'), chatBack: () => { c.calls.push('chatBack'); return true; }, lastSurface: 'chat', ...env };
+    feedBack: () => null, listBack: () => '', windowMode: m => c.calls.push('windowMode'), chatBack: () => { c.calls.push('chatBack'); return true; }, lastSurface: 'chat', gbar: () => null, ...env };
     c.api = { back: { surface: fn => { c.fn = fn; } }, sessions: {} };
     runRecording(surf + ');', c); c.fn(); return c.calls; };
   assert.deepEqual(esc({ linkBack: () => ({ id: 'a1' }) }), ['chatBack'], 'full screen with a trail: Esc is its Back');
