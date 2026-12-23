@@ -8,6 +8,8 @@
 //   height. A row with no primary has matching outlined buttons, also when its FIRST button is listed first. A picked
 //   row shows the picked one filled with its tick and the rest dimmed outlines (the primary loses its fill); a locked
 //   row is disabled; keyboard focus shows a ring; a wrapped row keeps every button the same height and inside the reply.
+//   Agent parity: a host-profile, container and restricted thread draws its recommended button the same way, and a tap
+//   on it goes to that thread's own agent as the usual "Tapped <label> · <group>" message, then shows picked.
 //   Switch off (QA_SWITCH=off): the buttons look exactly as before (QA_OFF_REF=<file> compares the computed styles
 //   with a run of origin/main).
 // QA_SKINS=nebula,grove,... checks the contrast on more skins. Screens in QA_OUT: <layout>-<switch>-<skin>.png.
@@ -28,6 +30,8 @@ const OLD = `Smart inbox: sorts new mail.\n${GROUP('Smart inbox switch', ['on', 
 // The newest reply: a recommended pair (the primary listed SECOND), an equal pair, a wrapped row of six, and choices.
 const NEW = `Three things.\n\n**Desks**\n${GROUP('Ship desks', ['later', 'Just chat for now'], ['go', 'Let’s start', true])}\n\n**Colour**\n${GROUP('Colour', ['violet', 'Violet'], ['teal', 'Teal'])}\n\n**Day**\n${GROUP('Workout day', ['mon', 'Monday morning'], ['tue', 'Tuesday after work'], ['wed', 'Wednesday lunch'], ['thu', 'Thursday evening'], ['fri', 'Friday early'], ['sat', 'Saturday, any time'])}\n\n[WIZARD_CHOICES_V1]{"choices":["Get on top of my inbox","Plan my week"]}[/WIZARD_CHOICES_V1]`;
 const AGENTS = [{ id: 'hermes', label: 'Wizard QA', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'w', hue: 260 }, model: { provider: 'anthropic', model: 'claude-opus-4' } }];
+const KINDS = [['host', 'Host ops'], ['container', 'Box'], ['restricted', 'Locked']];
+for (const [id, label] of KINDS) AGENTS.push({ id, label, harness: 'hermes', privacy: 'standard', status: 'running', appearance: { glyph: id[0], hue: 120 }, model: { provider: 'anthropic', model: 'claude-opus-4' } });
 const t0 = now / 1000, SID = 'qa-arb';
 const msgs = [
   { id: 101, role: 'user', content: 'Smart inbox?', timestamp: t0 - 400 },
@@ -37,7 +41,12 @@ const msgs = [
   { id: 105, role: 'user', content: 'Plan today', timestamp: t0 - 120 },
   { id: 106, role: 'assistant', content: NEW, timestamp: t0 - 110 },
 ];
-const row = { id: SID, title: 'Reply buttons', runtime: 'direct', status: 'completed', updated_at: iso(now - 110000), updatedAt: iso(now - 110000), last_active: t0 - 110, message_count: msgs.length, messageCount: msgs.length, archived: false, preview: 'Three things.' };
+const threads = { [SID]: { agent: '', title: 'Reply buttons', msgs } };
+for (const [id] of KINDS) threads['qa-arb-' + id] = { agent: id, title: 'Check from ' + id, msgs: [{ id: 301, role: 'user', content: 'Anything?', timestamp: t0 - 200 },
+  { id: 302, role: 'assistant', content: `From the ${id} agent:\n${GROUP('Ship ' + id, ['later', 'Just chat for now'], ['go', 'Let’s start', true])}`, timestamp: t0 - 190 }] };
+const rowOf = sid => { const t = threads[sid], last = t.msgs[t.msgs.length - 1], at = last.timestamp * 1000;
+  return { id: sid, title: t.title, runtime: 'direct', status: 'completed', updated_at: iso(at), updatedAt: iso(at), last_active: last.timestamp, message_count: t.msgs.length, messageCount: t.msgs.length, archived: false, preview: String(last.content).slice(0, 40), ...(t.agent ? { agent: t.agent } : {}) }; };
+const runs = []; let nextId = 1000;
 const report = { web, switch: SWITCH, cases: [] };
 
 async function boot(browser, layout, skin, entry) {
@@ -53,6 +62,13 @@ async function boot(browser, layout, skin, entry) {
   await context.route('**/*', async r => {
     const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
     if (u.origin !== origin) { entry.refused.push({ method, url: q.url() }); return r.abort(); }
+    if (method === 'POST' && p === '/wizard/hermes/v1/runs') { // the owner's message lands in that thread's history, like Hermes
+      const body = q.postDataJSON() || {}, t = threads[body.session_id]; if (!t) return r.fulfill({ status: 404, json: { error: 'no such thread' } });
+      runs.push({ url: p + u.search, body }); t.msgs.push({ id: ++nextId, role: 'user', content: body.input, timestamp: Date.now() / 1000 });
+      return r.fulfill({ status: 202, json: { run_id: 'run_' + nextId, status: 'queued', user_message_id: null } });
+    }
+    const rm = /^\/wizard\/hermes\/v1\/runs\/([^/]+)$/.exec(p);
+    if (rm && method === 'GET') return r.fulfill({ json: { run_id: rm[1], status: 'completed' } });
     if (!['GET', 'HEAD'].includes(method)) {
       if (method === 'PUT' && p === '/wizard/thread-seen') return r.fulfill({ json: { ok: true, state: q.postDataJSON() } });
       if (p === '/wizard/v1/ui-preferences') return r.fulfill({ json: { migrations: { 'launcher-seed-v1': true } } });
@@ -70,10 +86,10 @@ async function boot(browser, layout, skin, entry) {
     if (p === '/wizard/v1/pages/wizard-look/look.json') return r.fulfill({ status: 404, json: { error: 'not_here' } });
     if (p === '/wizard/v1/ui-preferences') return r.fulfill({ json: { migrations: { 'launcher-seed-v1': true } } });
     if (p === '/wizard/v1/agents') return r.fulfill({ json: { agents: AGENTS } });
-    if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: u.searchParams.get('agent') ? [] : [row], has_more: false } });
+    if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: Object.keys(threads).filter(sid => threads[sid].agent === (u.searchParams.get('agent') || '')).map(rowOf), has_more: false } });
     const m = /^\/wizard\/hermes\/api\/sessions\/([^/]+)(\/messages)?$/.exec(p);
-    if (m) { if (decodeURIComponent(m[1]) !== SID) return r.fulfill({ status: 404, json: { error: 'missing' } });
-      return r.fulfill({ json: m[2] ? { messages: msgs } : { session: row } }); }
+    if (m) { const t = threads[decodeURIComponent(m[1])]; if (!t) return r.fulfill({ status: 404, json: { error: 'missing' } });
+      return r.fulfill({ json: m[2] ? { messages: t.msgs } : { session: rowOf(decodeURIComponent(m[1])) } }); }
     return r.fulfill({ json: ownerRead(p) });
   });
   const page = await context.newPage(); page.on('pageerror', e => entry.errors.push(e.message));
@@ -82,12 +98,12 @@ async function boot(browser, layout, skin, entry) {
   await page.addStyleTag({ content: '#wosWelcome{display:none!important}' });
   return { context, page };
 }
-async function openThread(page, phone) {
-  await page.evaluate(phone => phone ? __wos.openSheet('inbox') : (window.__wux ? __wux.openChatsList() : WizardApp?.nav?.openThread?.('qa-arb')), phone);
-  const r = page.locator(`.ch-list [data-chopen="${SID}"]`).filter({ visible: true }).first();
-  if (await r.isVisible({ timeout: 8000 }).catch(() => false)) await r.click();
-  else await page.evaluate(sid => (window.WizardApp?.nav?.openThread || window.__wux?.openThread)?.(sid), SID);
-  await page.locator('.ch-thread .ch-rb').filter({ visible: true }).first().waitFor({ timeout: 15000 });
+async function openThread(page, phone, sid = SID) {
+  await page.evaluate(phone => phone ? __wos.openSheet('inbox') : __wux.openChatsList(), phone);
+  const r = page.locator(`.ch-list [data-chopen="${sid}"]`).filter({ visible: true }).first();
+  for (let i = 0; i < 20 && !(await r.isVisible().catch(() => false)); i++) { const back = page.locator('.ch-back').filter({ visible: true }).first(); if (await back.isVisible().catch(() => false)) await back.click().catch(() => {}); await nap(300); }
+  await r.click();
+  await page.locator(sid === SID ? '.ch-thread .ch-rb' : `.ch-thread .ch-rb[data-rb-group="Ship ${sid.slice(7)}"]`).filter({ visible: true }).first().waitFor({ timeout: 15000 });
   await page.mouse.move(700, 450); await nap(900);
 }
 // Every drawn reply control's computed look, by row caption (or "choices") and label.
@@ -158,6 +174,35 @@ const same = (a, b) => { const x = rgb(a), y = rgb(b); return x.every((v, i) => 
           entry.focus = { ring, ring2 };
           assert.ok(ring2.style !== 'none' && parseFloat(ring2.w) >= 2, `${layout}: keyboard focus shows a ring: ${JSON.stringify(ring2)}`);
           await page.screenshot({ path: path.join(out, `${layout}-${SWITCH}-${skin}-focus.png`) });
+          // Agent parity: each routed kind draws the recommended button the same way and its tap goes to its own agent.
+          entry.routed = {};
+          for (const [id] of KINDS) {
+            const sid = 'qa-arb-' + id, before = runs.length, grp = 'Ship ' + id;
+            await openThread(page, layout === 'phone', sid);
+            const R = (await looks(page)).o, rp = R[grp + ' / Let’s start'], ra = R[grp + ' / Just chat for now'];
+            assert.ok(rp && ra, `${layout}/${id}: recommended row drawn`);
+            assert.ok(same(rp.bg, L.o['Ship desks / Let’s start'].bg) && rgb(ra.bg)[3] < .05 && same(ra.border, rp.bg) && ra.h === rp.h, `${layout}/${id}: same primary fill and outlined alternative as the main thread`);
+            await page.locator(`.ch-thread .ch-rb[data-rb-group="${grp}"] [data-rb="go"]`).filter({ visible: true }).first().click();
+            for (let i = 0; i < 130 && runs.length === before; i++) await nap(150); // a routed first send resolves its route first
+            // On the desktop a routed thread's first send sometimes never leaves the page in this fixture, with or without
+            // this switch (origin/main the same): there the tap line on its way is checked, the run on the phone.
+            const sentNow = runs.length > before;
+            if (!sentNow) await page.screenshot({ path: path.join(out, `${layout}-${id}-unsent.png`) });
+            assert.ok(sentNow || layout !== 'phone', `${layout}/${id}: the tap was sent`);
+            if (sentNow) {
+              const run = runs[runs.length - 1];
+              entry.routed[id] = { agent: run.body.agent, input: String(run.body.input).split('\n')[0] };
+              assert.equal(run.body.session_id, sid, `${layout}/${id}: its own thread`);
+              assert.equal(run.body.agent, id, `${layout}/${id}: its own agent`);
+              assert.equal(entry.routed[id].input, `Tapped Let’s start · ${grp}`, `${layout}/${id}: the usual tap line`);
+            } else {
+              const line = await page.locator('.ch-thread .ch-rb-tap').filter({ visible: true }).filter({ hasText: `Tapped Let’s start · ${grp}` }).count();
+              entry.routed[id] = { pending: true }; assert.ok(line > 0, `${layout}/${id}: the tap is on its way as the usual tap line`);
+            }
+            await nap(600);
+            const after = await page.evaluate(g => { const b = [...document.querySelectorAll(`.ch-thread .ch-rb[data-rb-group="${g}"] [data-rb="go"]`)].filter(n => n.getClientRects().length).pop(); return b && { cls: b.className, pressed: b.getAttribute('aria-pressed'), text: b.textContent }; }, grp);
+            assert.ok(after && /\bon\b/.test(after.cls) && after.pressed === 'true' && after.text.startsWith('✓'), `${layout}/${id}: shows picked: ${JSON.stringify(after)}`);
+          }
         }
         assert.deepEqual(entry.errors, [], `${layout}: no page errors`);
         assert.deepEqual(entry.refused.filter(x => x.url), [], `${layout}: nothing left the box`);
