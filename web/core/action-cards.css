@@ -73,7 +73,8 @@ html:root .msg.a :is(.ch-rb .ch-rb-btn, .ch-choices:not(.cob-btns) button) {
   min-height: 44px; padding: 10px 16px; border: 1.5px solid var(--wz-accent); border-radius: 12px; background: transparent;
   color: var(--wz-text); font-weight: 600;
 }
-html:root .msg.a :is(.ch-rb .ch-rb-btn, .ch-choices:not(.cob-btns) button):not(:disabled):hover {
+html:root .msg.a .ch-rb .ch-rb-btn:not(.on):is(:not(.pri), .dim):not(:disabled):hover,
+html:root .msg.a .ch-choices:not(.cob-btns) button:not(:disabled):hover {
   background: color-mix(in srgb, var(--wz-accent) 14%, transparent);
 }
 html:root .msg.a .ch-rb .ch-rb-btn:is(.on, .pri:not(.dim)) {
