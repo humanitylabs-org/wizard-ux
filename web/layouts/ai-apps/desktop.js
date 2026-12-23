@@ -283,7 +283,7 @@ export default function desktop(api) {
   // (in memory only: after a reload in full screen, Esc goes to tiled)
   var fullFrom = 'tiled';
   /* The window arrangement buttons and the Mac title-bar strip; layouts/ai-apps/desktop-modes.js. */
-  let gbarApi = null;   // the global title bar (switch wizard/global-title-bar), made below once the orb's parts exist
+  let gbarApi = null;   // the global title bar (wizard-ux issue 3219), made below once the orb's parts exist
   const { macHoles, paintModes, bindLate: modesLate } = modesPart({ aadVars, api, cTop, cX, doc, el, gbar: () => gbarApi, MODE_LABELS, modeBars, panes, pTop, pX, root, sTop, top, windowMode });
   /* A slow app's placeholder, the apps column on the right and the orb's place; layouts/ai-apps/desktop-column.js. */
   const { chrome, cv, fb, fitOrbGlyph, hBack, hMid, near, orbAt, orbBox, orbBtn, paintOrbIdentity, pLoad, pLoadT, scene, tidyBtn, tidyS, tidyW, toast, toastU, toastW, vChats, vChatsN, vOne, vtAll, vtFoot, vtList } = columnPart({ api, desks, doc, el, feedBox, icon, shade, side, top });
@@ -556,7 +556,7 @@ export default function desktop(api) {
   // (the orb: in the narrower window's app bar; with the Apps column on the left, an app in front has no composer beside
   // it, so the orb floats at the bottom centre of the main area: wizard-ux issue 2297)
   const { behindThread, chatsEl, mainChats, offRws, placeOrb, ro, syncOrb, talkFromOrb, vtTabs, wsps } = voicePart({ aadVars, api, appName, chrome, closeFly, closeMenu, closeWs, cv, desks, doc, fb, homeComposer, host, lit, mainChatWindow, near, one: () => oneBar() || (railOne() && !!pane), openWs, orbAt, orbBox, orbBtn, paintFuel, paintWs, pinApps, placeHome, placementOf, placements, plus, rail, refreshPins, root, rWs, scene, wsBtn });
-  /* One global title bar across apps (wizard-ux issue 3219, switch wizard/global-title-bar, off by default): the name,
+  /* One global title bar across apps (wizard-ux issue 3219; on for everyone): the name,
    * the active pane's app, global Search and the window arrangement; layouts/ai-apps/desktop-gbar.js. */
   gbarApi = gbarPart({ aadVars, api, appName, chatsEl, doc, el, head, icon, oneBar, onToggle: () => paintModes(), root, scene, wsBtn });
   sizesLate({ syncOrb });

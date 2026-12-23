@@ -1,8 +1,8 @@
-/* Wizard UX AI apps view (desktop) › one global title bar across apps (wizard-ux issue 3219, switch
- * wizard/global-title-bar, off by default). desktop(api) (layouts/ai-apps/desktop.js) calls this once.
+/* Wizard UX AI apps view (desktop) › one global title bar across apps (wizard-ux issue 3219; on for everyone,
+ * no switch since humanitylabs-org/wizard-ux#3219). desktop(api) (layouts/ai-apps/desktop.js) calls this once.
  *
- * While the switch is on, in the wide window only (below ONE.from, and with the bottom app bar switch, the desktop
- * shows the phone's bar: phone navigation stays as it is), and never while a Look is worn (it brings its own chrome):
+ * In the wide window only (below ONE.from, and with the bottom app bar switch, the desktop shows the phone's bar:
+ * phone navigation stays as it is), and never while a Look is worn (it brings its own chrome):
  *   - one bar across the whole window, above the Apps column, the chats sidebar and every pane, in the same place for
  *     every app and in Split View;
  *   - on the left, the Wizard's given name as text (the sidebar's own name button and its menu, moved here: one
@@ -11,16 +11,13 @@
  *   - on the right, the magnifying glass for global Search (the shell's own search & launch, ⌥Space / ⌘K: apps,
  *     chats and commands), then the window arrangement buttons (desktop-modes.js's one group, moved here; kept in
  *     place, only out of sight while fewer than two windows show, so Search never shifts).
- * Each pane keeps its own header and its own actions. With the switch off nothing here is drawn and nothing moves.
- * The geometry (everything below the bar moves down by its height) is the switch's tweak.css. */
+ * Each pane keeps its own header and its own actions. The geometry (everything below the bar moves down by its
+ * height) is in layouts/ai-apps/desktop.css. */
 import { CHATS } from '../apps/chrome.js';
 
-export const GBAR_SWITCH = 'wizard/global-title-bar';
-
 export function gbarPart({ aadVars, api, appName, chatsEl, doc, el, head, icon, oneBar, onToggle = () => {}, root, scene, wsBtn }) {
-  const switchOn = () => { try { return String(root.dataset.tweaks || '').split(' ').includes(GBAR_SWITCH); } catch (_) { return false; } };
-  /** the bar shows: the switch is on, the window is wide (no phone bar) and no Look is worn */
-  const on = () => switchOn() && !oneBar() && !root.dataset.look;
+  /** the bar shows: the window is wide (no phone bar) and no Look is worn */
+  const on = () => !oneBar() && !root.dataset.look;
   const bar = el('header', 'aad-gbar', { role: 'banner', 'aria-label': 'Title bar' });
   const left = el('div', 'aad-gl');
   const sep = el('span', 'aad-gsep', { 'aria-hidden': 'true' });

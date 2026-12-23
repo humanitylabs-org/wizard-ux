@@ -119,11 +119,12 @@ test('desktop: a sidebar (open apps, All apps, the Archive / Working / Ready sec
   assert.ok(w.q('link').getAttribute('href').endsWith('/desktop.css'), 'its own stylesheet, desktop-scoped');
   assert.equal(w.html.dataset.aadSide, 'open', 'open from 680 px up');
   assert.ok(w.html.attrs['data-settings-over'] === '', 'Settings opens over the page (a centred panel), never beside the chat');
-  // the sidebar: wordmark · 🔍 · ◫; Apps grid (badged first, All apps last); the sections (round 5: Ready open)
-  assert.deepEqual(w.q('.aad-sh').children.filter(c => !c.hidden).map(c => c.className.split(' ').pop()), ['aad-ws', 'aad-find', 'aad-tog', 'aad-shmore'], 'round 7: the workspace switcher in place of the name; round 16: no ⌂ (Home = ✕, Esc, ⌥`); the fuel ring by the name and no cog (wizard-ux issue 2359; the ⋯ shows only when the row must fold)');
+  // the sidebar: wordmark · 🔍 · ◫ (wizard-ux issue 3219: the wordmark moved up into the one global title bar);
+  // Apps grid (badged first, All apps last); the sections (round 5: Ready open)
+  assert.deepEqual(w.q('.aad-sh').children.filter(c => !c.hidden).map(c => c.className.split(' ').pop()), ['aad-find', 'aad-tog', 'aad-shmore'], 'round 7: the workspace switcher moved to the global title bar; round 16: no ⌂ (Home = ✕, Esc, ⌥`); the fuel ring by the name and no cog (wizard-ux issue 2359; the ⋯ shows only when the row must fold)');
   assert.equal(w.q('.aad-homeb'), null, 'round 16: the left sidebar is the chats only'); assert.equal(w.q('.aad-pins'), null, 'round 16: no pinned row on the left');
-  assert.equal(w.q('.aad-sh .aad-wsn').textContent, 'Miguel');
-  assert.equal(w.q('.aad-sh .aad-wsd'), null, 'round 8: the name is text only (and a small chevron), no disc');
+  assert.equal(w.q('.aad-wsn').textContent, 'Miguel');
+  assert.equal(w.q('.aad-wsd'), null, 'round 8: the name is text only (and a small chevron), no disc');
   assert.equal(w.q('.aad-grid'), null, 'the sidebar is the chat list only: no app grid');
   // round 10: no apps sidebar on the right; Home's grid (open first, badged first; installed; Get more), paged
   assert.equal(w.q('.aad-apps'), null, 'round 10: the right apps sidebar is gone'); assert.equal(w.html.dataset.aadApps, undefined);
@@ -185,7 +186,7 @@ test('desktop: a sidebar (open apps, All apps, the Archive / Working / Ready sec
   assert.equal(keys[0].down({ altKey: true, code: 'KeyS', key: 's' }), false, 'the ⌥ keys stay the shell\'s');
   // round 15: the top row holds a docked chat's title + ✕ and the app panel's header (no tab strip)
   assert.deepEqual(w.q('.aad-top').children.map(c => c.className), ['aad-ctop', 'aad-ptop']); // parked until an app owns it
-  assert.equal(w.q('.aad-top .aad-ws'), null, 'the switcher lives in the sidebar header');
+  assert.equal(w.q('.aad-top .aad-ws'), null, 'the switcher lives in the title bar');
   assert.equal(w.q('.aad-wsn').textContent, 'Miguel'); assert.match(w.q('.aad-ws').getAttribute('aria-label'), /Workspace: Miguel/);
   w.q('.aad-ws').dispatchEvent(new FakePointerEvent('click'));
   assert.deepEqual(w.qa('.aad-wr b').map(b => b.textContent), ['Miguel', 'Carlos']); assert.ok(w.q('.aad-wm'));
@@ -851,7 +852,7 @@ test('round 5 + 7 desktop: no home button in the top row (round 7), the switcher
   assert.equal(w.qa('.aad-home').length, 0, 'round 7: the top row has no home button (Home = its tab, +, ⌥1)');
   assert.equal(w.qa('.aad-tname, .aad-viewall').length, 0, 'the name in the top row and View all are gone');
   assert.deepEqual(w.q('.aad-top').children.map(e => e.className), ['aad-ctop', 'aad-ptop'], 'round 15: no tab strip; the docked chat\'s title and the app panel\'s header');
-  assert.deepEqual(w.q('.aad-sh').children.map(e => e.className.split(' ').at(-1)), ['aad-ws', 'aad-fuel', 'aad-find', 'aad-search', 'aad-cancel', 'aad-tog', 'aad-shmore'], 'round 7: the switcher is the sidebar header; round 16: no ⌂; the gauge in it (wizard-ux issue 2235), as a ring by the name, no cog, and ⋯ for the icons that must fold (issue 2359)');
+  assert.deepEqual(w.q('.aad-sh').children.map(e => e.className.split(' ').at(-1)), ['aad-fuel', 'aad-find', 'aad-search', 'aad-cancel', 'aad-tog', 'aad-shmore'], 'round 7: the switcher moved to the title bar (wizard-ux issue 3219); round 16: no ⌂; the gauge in the sidebar header (wizard-ux issue 2235), as a ring by the name, no cog, and ⋯ for the icons that must fold (issue 2359)');
   assert.match(w.q('.aad-orbbtn').getAttribute('aria-label'), /drag up for a new chat to type in/);
   const css = read('web/layouts/ai-apps/desktop.css'), js = noComments(read('web/layouts/ai-apps/desktop.js'));
   assert.ok(!/\.aad-home\b|\btHome\b/.test(css + js) && !/aad-tname|aad-viewall/.test(css), 'and no styles or code left for them');
