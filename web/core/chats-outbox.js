@@ -161,8 +161,26 @@ window.WizCore.chatsParts.outbox = function ({ ch, CH, CHECK_SVG, elOf, esc, H, 
   // Failed thread reads retry by themselves: 1 s, 2 s, 4 s, 8 s, then every 15 s while the thread stays open.
   function retryRead(w, sid, nav, n) {
     const c = ch(w.id); clearTimeout(c.retryT);
-    c.retryT = setTimeout(() => { if (CH[w.id] === c && W[w.id] === w && w.thread === sid && c.readNav === nav && c.loadedFor !== sid && !c.loading) loadThread(w, true); }, Math.min(15000, 1000 * 2 ** (n - 1)));
+    // A copy kept on screen after a failed read carries the saved-copy label: it retries too (wizard-ux issue 3221).
+    c.retryT = setTimeout(() => { if (CH[w.id] === c && W[w.id] === w && w.thread === sid && c.readNav === nav && (c.loadedFor !== sid || c.savedFor === sid) && !c.loading) loadThread(w, true); }, Math.min(15000, 1000 * 2 ** (n - 1)));
   }
+  /* Wizard answers again (wizard-ux issue 3221: after a 34 s drop James's thread kept its saved copy, without the reply
+   * already in his Inbox, while reads of that thread were answering). A read of the thread that landed anywhere (the
+   * Inbox preload, another window), or a list read that answered, re-reads at once every window still showing a saved
+   * copy or a dropped-read error. A read of its own still out on the dead path is dropped: it held the label for up to
+   * 12 s and then waited out the retry backoff. LIVE calls this after the read's own continuation, so a window whose
+   * read just landed is already unlabelled and is left alone. A recovery read this started is never dropped: the
+   * answer of the read it replaced lands later and calls this again, which would otherwise restart it forever. */
+  function answered(sid) {
+    for (const id of Object.keys(CH)) { // W is a lookup by id, not a list: the open windows are the ones with state here
+      const w = W[id], t = w?.thread, c = t && CH[id];
+      if (!c || t === '__new__' || (sid && t !== sid) || INC?.active(w.id)) continue;
+      if (c.savedFor !== t && c.noSavedFor !== t && !(c.err && !c.errStatus && c.failFor === t)) continue;
+      if (c.loading && c.loading.sid === t) { if (c.loading.recovery) continue; c.loading = false; }
+      clearTimeout(c.retryT); c.recovering = true; loadThread(w, true);
+    }
+  }
+  LIVE?.onAnswer?.(answered);
   function threadErrHtml(c) {
     if (c.err !== 'Couldn’t load this thread') return `<div class="ch-empty">${esc(c.err)}</div>`;
     const r = c.errStatus ? null : reach();
@@ -235,7 +253,7 @@ window.WizCore.chatsParts.outbox = function ({ ch, CH, CHECK_SVG, elOf, esc, H, 
   }
   async function loadThread(w, force) {
     if (INC?.active(w.id)) return;
-    const c = ch(w.id), sid = w.thread, nav = c.readNav;
+    const c = ch(w.id), sid = w.thread, nav = c.readNav, recovery = !!c.recovering; c.recovering = false;
     if (!sid || sid === '__new__' || (c.loading && c.loading.sid === sid && c.loading.nav === nav)) return;
     if (c.goneFor === sid && c.goneNav === nav) { if (!threadAlive(w, sid)) return; c.goneFor = ''; } // answered 404 in this open: gone, not worth polling, unless a send for it has since appeared
     const s = LIVE.session(sid);
@@ -252,7 +270,7 @@ window.WizCore.chatsParts.outbox = function ({ ch, CH, CHECK_SVG, elOf, esc, H, 
     const P = globalThis.WosPoll;
     const age = isWorking(s) ? 3500 : quiet ? (P?.changes.live() ? 300e3 : 60000) : 15000;
     const aged = Date.now() - c.at >= age && (!quiet || !P || P.beat());
-    const fresh = c.loadedFor === w.thread && !aged && c.readRevision === revision && turnsCurrent(c, s);
+    const fresh = c.loadedFor === w.thread && c.savedFor !== sid && !aged && c.readRevision === revision && turnsCurrent(c, s); // a labelled saved copy is never fresh
     // Status changes (Stopping…, Deferred, Archived) re-render the header even between message reads.
     // What the header and live work line show from the list row (hk2 below compares the same); queueReason: a message
     // the box holds behind another chat says so at once (wizard-os issue 1514).
@@ -309,7 +327,7 @@ window.WizCore.chatsParts.outbox = function ({ ch, CH, CHECK_SVG, elOf, esc, H, 
     }
     // Every read owns a captured thread AND navigation generation. A -> B -> A is a new read;
     // an old completion must neither publish into it nor release its loading lock.
-    const read = { sid, nav }, readCk = LIVE.contentKey ? LIVE.contentKey(s) : ''; c.loading = read;
+    const read = { sid, nav, recovery }, readCk = LIVE.contentKey ? LIVE.contentKey(s) : ''; c.loading = read;
     // A host can dispose Chats before dropping its window record. A pending
     // transcript read must not paint (or retry) after forget(), even in that gap.
     const current = () => CH[w.id] === c && W[w.id] === w && w.thread === sid && c.readNav === nav && c.loading === read;
