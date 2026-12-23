@@ -1277,13 +1277,15 @@ html[data-shell="desktop"][data-layout="ai-apps"][data-shell][data-layout][data-
 /* AI chats pill bar (wizard-ux issue 2235, on for everyone since its switch wizard/ai-chats-pill-bar went; James, 1 Dec 2026: "on desktop also ... they should just be prominently displayed"): the AI apps view's
  * chats pane draws the same bar at its foot, on one row with the sidebar's own round + (48 px, so the bar is 48 px too),
  * over the same fade of the list. The foot's strip goes: the + floats at the pane's bottom right, the cog and the AI fuel
- * gauge sit in the header (layouts/ai-apps/desktop.js placeFoot), and the pane opens at a phone's width (384 px). */
+ * gauge sit in the header (layouts/ai-apps/desktop.js placeFoot), and the pane opens at a phone's width (384 px).
+ * Bar and + sit 27 px up (wizard-ux issue 3213): the thread's message box is 54 px tall, 24 px up, so its centre is
+ * 51 px up; 27 + 48 / 2 puts the tabs and the + on that same centreline. */
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-pills > .ch-pdock {
   position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; height: 96px; pointer-events: none;
   background: linear-gradient(to bottom, transparent 0, color-mix(in srgb, var(--aad-panel, var(--wz-panel, black)) 82%, transparent) 46%, var(--aad-panel, var(--wz-panel, black)) 78%);
 }
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-pills > .ch-pdock > .ch-pbar {
-  position: absolute; left: 16px; bottom: 16px; display: flex; align-items: stretch; height: 48px; max-width: calc(100% - 92px);
+  position: absolute; left: 16px; bottom: 27px; display: flex; align-items: stretch; height: 48px; max-width: calc(100% - 92px);
   box-sizing: border-box; margin: 0; padding: 0; border-radius: 24px; overflow: hidden; pointer-events: auto;
   background-color: var(--wz-base, black);
   background-image: linear-gradient(var(--wz-surface-raised, var(--wz-panel, color-mix(in srgb, white 9%, black))), var(--wz-surface-raised, var(--wz-panel, color-mix(in srgb, white 9%, black))));
@@ -1315,7 +1317,7 @@ html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-pil
  * desktop layer on top (wizard-ux#3078, James: the desktop list on the phone's dark surface, not a gray card). */
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-pills > .ch-pill { bottom: 76px; left: 16px; transform: none; }
 /* No strip at the foot: the + alone, at the pane's bottom right, centred on the bar's row; the rows clear it. */
-html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-panel > .aad-foot { position: absolute; right: 16px; bottom: 16px; z-index: 6; padding: 0; gap: 0; pointer-events: none; }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-panel > .aad-foot { position: absolute; right: 16px; bottom: 27px; z-index: 6; padding: 0; gap: 0; pointer-events: none; }
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-panel > .aad-foot > * { pointer-events: auto; }
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-panel > .aad-scroll { padding-bottom: 80px; }
 /* The cog and the fuel gauge in the header, before ◫: the header's own 32 px icon buttons' size. */
