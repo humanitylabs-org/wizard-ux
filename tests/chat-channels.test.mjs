@@ -2010,7 +2010,7 @@ const KINDS_1331 = [['main', '', 'launch', 'b'], ['host-profile', 'host', 'host-
 test('issue 1331: the Needs you line shows on an open ask, and brings Mark done with it', () => {
   const s = askRow('b'), f = needsFixture({ sessions: { b: s } });
   const html = f.line(s);
-  assert.match(html, /^<div class="ch-needs-line" data-needs-line role="status"><span class="ch-post-st needs"><i class="ch-chan-dot" aria-hidden="true"><\/i>Needs you<\/span><span class="ch-needs-ask">Pick the boot logo<\/span><button type="button" class="ch-needs-done" data-chmarkdone><svg[^]*<\/svg>Mark done<\/button><\/div>$/);
+  assert.match(html, /^<div class="ch-needs-line" data-needs-line role="status"><span class="ch-post-st needs"><i class="ch-chan-dot" aria-hidden="true"><\/i>Needs you<\/span><button type="button" class="ch-needs-ask" data-needs-more aria-expanded="false" title="Pick the boot logo">Pick the boot logo<\/button><button type="button" class="ch-needs-done" data-chmarkdone><svg[^]*<\/svg>Mark done<\/button><\/div>$/);
   assert.equal(f.canMarkDone(s), true, 'Mark done is in the menus too (issue 1358)');
   assert.match(f.line({ ...s, attention: { state: 'check', ask: 'See it' } }), />Your call<\/span>/, 'Your call waits on the owner too (issue 1360), in its own words');
   assert.equal(f.line({ ...s, attention: { state: 'fyi', ask: 'See it' } }), '', 'FYI never waits on the owner');
@@ -2020,10 +2020,9 @@ test('issue 1331: the Needs you line shows on an open ask, and brings Mark done 
   assert.match(f.line({ ...s, attention: { state: 'needs_you', ask: '<b>x</b>' } }), /&lt;b>x&lt;\/b>/, 'the ask is text');
 });
 
-// wizard-ux issue 3058: the line names what the ask is about (each open item's own title, also when two items share one
-// ask) and, when an earlier reply raised it, says so with a tap to that reply; the newest reply's own card then keeps its
-// own state. Main and routed threads (host profile, container, restricted) alike.
-test('issue 3058: the Needs you line names each item and the earlier reply it came from', () => {
+// wizard-ux issue 3058: when an earlier reply raised the ask, the line says so with a tap to that reply; the newest
+// reply's own card then keeps its own state. Main and routed threads (host profile, container, restricted) alike.
+test('issue 3058: the Needs you line says which earlier reply it came from', () => {
   // owner-correction: humanitylabs-org/wizard-ux#3058 · 2026-12-17 · "Bug with needs you in this thread, no idea what this is talking about"
   for (const [kind, agent] of KINDS_1331) {
     const ASK = 'Accept the GitHub invite to open the repo';
@@ -2034,16 +2033,15 @@ test('issue 3058: the Needs you line names each item and the earlier reply it ca
       { u: { text: 'fix thai search', at: newest - 60e3 }, a: null }, { u: null, a: { id: 24, text: 'Nothing needed from you', state: 'done', at: newest } }];
     const m = f.mark('b', s, turns);
     assert.equal(m.k, 3, 'still on the newest reply, where Mark done is wanted');
-    const titles = [...m.html.matchAll(/class="ch-needs-ti">([^<]*)</g)].map(x => x[1]);
-    assert.deepEqual(titles, ['Accept Korean Tutor repo invite', 'Accept Thai (Astra) repo invite'], 'each open item with its own title');
     assert.equal(m.html.match(/class="ch-needs-ask"/g).length, 1, 'the shared ask once');
+    assert.doesNotMatch(m.html, /ch-needs-more|ch-needs-also/, 'an item with the very same ask is not listed again (issue 3224)');
     assert.match(m.html, new RegExp(`class="ch-needs-from" data-ttjump="22" data-ttjump-at="${raised}"[^>]*>From an earlier reply`), 'a tap goes to the reply that raised it');
     assert.equal(m.html.match(/data-chmarkdone/g).length, 1, 'one Mark done');
     assert.equal(vm.runInContext('ch', f.env)('w').needsCard, null, 'the newest reply\'s card keeps its own state (Done)');
-    // The newest reply raised it itself: title and ask, nothing about an earlier reply, the card draws it as before.
+    // The newest reply raised it itself: nothing about an earlier reply, the card draws it.
     const own = [{ u: null, a: { id: 22, text: 'invited you', ask: ASK, state: 'needs_you', at: raised } }];
     const m2 = f.mark('b', s, own);
-    assert.doesNotMatch(m2.html, /ch-needs-from/); assert.match(m2.html, /Accept Korean Tutor repo invite/);
+    assert.doesNotMatch(m2.html, /ch-needs-from/);
     assert.equal(vm.runInContext('ch', f.env)('w').needsCard.state, 'needs_you');
     // The raising reply is not in the loaded history but the newest one is done: said, with nothing to tap.
     const gone = f.mark('b', s, turns.slice(2));
@@ -2053,54 +2051,59 @@ test('issue 3058: the Needs you line names each item and the earlier reply it ca
     const paged = f.mark('b', s, turns.slice(2));
     assert.match(paged.html, new RegExp(`data-ttjump="22" data-ttjump-at="${raised}"`), 'found in the whole loaded history');
     vm.runInContext('ch', f.env)('w').binTurns = null;
-    // Different asks keep their own words on their own rows.
-    const two = askRow('b', { attention: { state: 'needs_you', ask: 'Pick the boot logo', items: [{ id: 'logo', title: 'Boot logo', ask: 'Pick the boot logo' }, { id: 'sofa', title: 'Sofa fabric', ask: 'Choose the sofa fabric' }] } });
-    const h2 = f.line(two);
-    assert.match(h2, /<span class="ch-needs-also"><span class="ch-needs-what"><span class="ch-needs-ti">Sofa fabric<\/span><span class="ch-needs-oask">Choose the sofa fabric<\/span>/, kind);
     // The newest reply raised only the second item: the shown (first) ask still comes from the earlier reply.
+    const two = askRow('b', { attention: { state: 'needs_you', ask: 'Pick the boot logo', items: [{ id: 'logo', title: 'Boot logo', ask: 'Pick the boot logo' }, { id: 'sofa', title: 'Sofa fabric', ask: 'Choose the sofa fabric' }] } });
     const mixed = [{ u: null, a: { id: 41, text: 'logo?', ask: 'Pick the boot logo', state: 'needs_you', at: raised } }, { u: null, a: { id: 42, text: 'fabric?', ask: 'Choose the sofa fabric', state: 'needs_you', at: newest } }];
     assert.match(f.mark('b', two, mixed).html, /data-ttjump="41"/, kind + ': the shown ask\'s own reply, not the other item\'s');
-    // A fresh ask on a long reply's card: the card carries the item titles and the other open items too.
-    const card = f.mark('b', two, mixed.slice(0, 1)), nc = vm.runInContext('ch', f.env)('w').needsCard;
-    assert.doesNotMatch(card.html, /ch-needs-from/);
-    assert.match(nc.what, /^<div class="ch-rcard-needs"><span class="ch-needs-ti">Boot logo<\/span><span class="ch-needs-also">.*Sofa fabric.*Choose the sofa fabric/, kind + ': the card names the items');
   }
 });
 
-// wizard-os issue 1688 (Miguel, 17 Dec 2026): eight open items filled the phone above the reply. At most two other items
-// show; the rest fold behind one "+N more open items" tap that the window remembers across repaints. A title the Agent
-// Service cut at 40 characters gives way to the item's own full ask. Main and routed threads alike.
-test('issue 1688: the Needs you line and card fold open items after two rows', () => {
+// wizard-ux issue 3224 (Miguel, 23 Dec 2026: "so many words on the screen"; replaces the per-item rows of issue 3058 and
+// the two-row fold of wizard-os issue 1688): the Needs you line is ONE row (chip, the ask on one line, Mark done) and the
+// other open items show only as "+N more"; items whose ask is the main ask reworded are not listed at all. Opened, each
+// other item shows on one line by its title (a title cut at 40 characters gives way to its ask). The reply card gets
+// only the "+N more" chip and, opened, the same rows. One Mark done per thread. Main and routed threads alike.
+test('issue 3224: the Needs you line is one row; other items only behind "+N more"; one Mark done', () => {
+  // owner-correction: humanitylabs-org/wizard-ux#3224 · 2026-12-23 · "This kind of card is clearly really ugly and not very useful. There's so many words on the screen"
   for (const [kind, agent] of KINDS_1331) {
-    const items = Array.from({ length: 8 }, (_, i) => ({ id: `item-${i}`, title: `Item ${i} title`, ask: `Do thing ${i}` }));
-    items[3].title = 'Picker: sign in with Claude and add pro…';
-    const s = askRow('b', { attention: { state: 'needs_you', ask: 'Do thing 0', items }, ...(agent ? { owner: agent } : {}) }), f = needsFixture({ sessions: { b: s } });
-    const turns = [{ u: null, a: { id: 9, text: 'Do thing 0, then the rest', ask: 'Do thing 0', state: 'needs_you', at: NOW - 600e3 } }];
+    const ASK = 'Send the updated email so Buddy can set up his own Cloudflare account';
+    const items = [{ id: 'a', title: 'Send the updated email', ask: ASK }, { id: 'b', title: 'Request Buddy\'s personal Cloudflare', ask: 'Send the updated email so Buddy can set up his own Cloudflare account.' },
+      { id: 'c', title: 'Send Oscar\'s recommendation', ask: 'Open Mail Drafts and send the updated reply' }];
+    const s = askRow('b', { attention: { state: 'needs_you', ask: ASK, items }, ...(agent ? { owner: agent } : {}) }), f = needsFixture({ sessions: { b: s } });
+    const turns = [{ u: null, a: { id: 9, text: 'The email draft is updated', ask: ASK, state: 'needs_you', at: NOW - 600e3 } }];
     const c = () => vm.runInContext('ch', f.env)('w');
-    const rows = h => (h.match(/class="ch-needs-also"/g) || []).length;
     const m = f.mark('b', s, turns), nc = c().needsCard;
-    for (const h of [m.html, nc.what]) {
-      assert.equal(rows(h), 2, kind + ': two other items show');
-      assert.match(h, /<button type="button" class="ch-needs-more" data-needs-more aria-expanded="false">\+5 more open items<\/button>/, kind + ': the rest fold behind one tap');
-      assert.doesNotMatch(h, /Item 3 title|Do thing 3/, kind + ': a folded item is not drawn');
-    }
+    assert.match(m.html, new RegExp(`^<div class="ch-needs-line" data-needs-line role="status"><span class="ch-post-st needs">.*Needs you</span><button type="button" class="ch-needs-ask" data-needs-more aria-expanded="false" title="${ASK}">${ASK}</button><button type="button" class="ch-needs-more" data-needs-more aria-expanded="false">\\+1 more</button><button type="button" class="ch-needs-done" data-chmarkdone>.*Mark done</button></div>$`), kind + ': one row');
+    assert.doesNotMatch(m.html, /Send the updated email<|Request Buddy|Send Oscar|Open Mail Drafts/, kind + ': no item titles or other asks by default');
+    assert.equal(c().needsDone, true, kind + ': the line drew the thread\'s one Mark done (the bottom row drops its own)');
+    assert.equal(nc.more, '<button type="button" class="ch-needs-more" data-needs-more aria-expanded="false">+1 more</button>', kind + ': the card gets the chip');
+    assert.equal(nc.what, '', kind + ': and no rows above its summary');
     c().needsMore = 'b';
     const open = f.mark('b', s, turns);
-    assert.equal(rows(open.html), 7, kind + ': opened, every other item shows');
+    assert.match(open.html, /class="ch-needs-line open"/, kind + ': opened, the ask unfolds');
     assert.match(open.html, /aria-expanded="true">Show fewer</, kind);
-    assert.doesNotMatch(open.html, /add pro…/, kind + ': a cut title gives way to the full ask');
-    assert.match(open.html, /<span class="ch-needs-also"><span class="ch-needs-oask">Do thing 3<\/span><\/span>/, kind);
-    assert.equal(rows(c().needsCard.what), 7, kind + ': the card opens too');
+    assert.deepEqual([...open.html.matchAll(/<span class="ch-needs-also" title="([^"]*)">([^<]*)<\/span>/g)].map(x => [x[2], x[1]]), [['Send Oscar\'s recommendation', 'Send Oscar\'s recommendation: Open Mail Drafts and send the updated reply']], kind + ': the other item by its title, its ask on hover; the reworded copies stay out');
+    assert.match(c().needsCard.what, /^<div class="ch-rcard-needs"><span class="ch-needs-also"[^>]*>Send Oscar's recommendation<\/span><\/div>$/, kind + ': the card opens too');
     c().needsMore = 'other';
-    assert.equal(rows(f.mark('b', s, turns).html), 2, kind + ': another thread\'s open list does not open this one');
-    // Cut titles of two other items that share one ask are all that tells them apart: they stay (Codex on PR 3108).
+    assert.doesNotMatch(f.mark('b', s, turns).html, /ch-needs-also/, kind + ': another thread\'s open list does not open this one');
+    // Eight items: "+7 more"; a cut title gives way to its ask, unless it is all that tells two items apart.
+    const eight = Array.from({ length: 8 }, (_, i) => ({ id: `item-${i}`, title: `Item ${i} title`, ask: `Do thing number ${i} for the house` }));
+    eight[3].title = 'Picker: sign in with Claude and add pro…';
+    const s8 = askRow('b', { attention: { state: 'needs_you', ask: 'Pick the boot logo', items: [{ id: 'logo', title: 'Boot logo', ask: 'Pick the boot logo' }, ...eight.slice(1)] } });
+    assert.match(f.line(s8), />\+7 more</, kind);
+    c().needsMore = 'b';
+    const o8 = f.mark('b', s8, turns).html;
+    assert.equal((o8.match(/class="ch-needs-also"/g) || []).length, 7, kind + ': opened, every other item shows');
+    assert.match(o8, />Do thing number 3 for the house</, kind + ': a cut title gives way to the full ask'); assert.doesNotMatch(o8, />Picker: sign in/, kind);
+    c().needsMore = '';
     const twins = askRow('b', { attention: { state: 'needs_you', ask: 'Pick the boot logo', items: [{ id: 'logo', title: 'Boot logo', ask: 'Pick the boot logo' },
       { id: 'ko', title: 'Accept Korean Tutor repo invite for th…', ask: 'Accept the GitHub invite' }, { id: 'th', title: 'Accept Thai (Astra) repo invite for th…', ask: 'Accept the GitHub invite' }] } });
-    const th = needsFixture({ sessions: { b: twins } }).line(twins);
-    assert.match(th, /Accept Korean Tutor repo invite for th…/, kind); assert.match(th, /Accept Thai \(Astra\) repo invite for th…/, kind);
-    // Two other items or fewer: no fold, no button.
-    const three = askRow('b', { attention: { state: 'needs_you', ask: 'Do thing 0', items: items.slice(0, 3) } });
-    assert.doesNotMatch(needsFixture({ sessions: { b: three } }).line(three), /data-needs-more/, kind);
+    const ft = needsFixture({ sessions: { b: twins } }); vm.runInContext('ch', ft.env)('w').needsMore = 'b';
+    const th = ft.mark('b', twins, turns).html;
+    assert.match(th, />Accept Korean Tutor repo invite for th…</, kind); assert.match(th, />Accept Thai \(Astra\) repo invite for th…</, kind);
+    // One item only (its own): no chip.
+    const one = askRow('b', { attention: { state: 'needs_you', ask: 'Pick the boot logo', items: [{ id: 'logo', title: 'Boot logo', ask: 'Pick the boot logo' }] } });
+    assert.doesNotMatch(needsFixture({ sessions: { b: one } }).line(one), /ch-needs-more/, kind);
   }
 });
 
@@ -2189,7 +2192,7 @@ test('issue 1360: a Your call thread shows the line, and Reply on it or Mark don
     const own = agent ? { owner: agent } : {}, turns = turnsOf(['u', 1], ['a', 4000]);
     let s = askRow(sid, { ...own, attention: { state: 'check', ask: 'Try it and say what to tweak' } }), f = needsFixture();
     f.env._rowOf = (wid, id) => id === sid ? s : null;
-    assert.match(f.mark(sid, s, turns).html, /<span class="ch-post-st needs"><i class="ch-chan-dot" aria-hidden="true"><\/i>Your call<\/span><span class="ch-needs-ask">Try it and say what to tweak<\/span>/, kind);
+    assert.match(f.mark(sid, s, turns).html, /<span class="ch-post-st needs"><i class="ch-chan-dot" aria-hidden="true"><\/i>Your call<\/span><button type="button" class="ch-needs-ask"[^>]*>Try it and say what to tweak<\/button>/, kind);
     assert.equal(f.replied(sid, null), false, kind + ': a plain owner message never clears it');
     assert.equal(f.replied(sid, { quote: { role: 'assistant', at: 4000 } }), true, kind + ': Reply on that message');
     assert.equal(f.mark(sid, s, turns).html, '', kind + ': cleared'); assert.equal(f.attOf(s), null, kind + ': Activity too');

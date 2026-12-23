@@ -108,40 +108,40 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
   const needsShown = s => { const a = needsAsk(s); return a && !(a.state === 'check' && smartOn()) ? a : null; };
   // Reply on any message (the quote above the composer) is standard for the main agent's threads with this switch.
   const replyStd = agent => (!agent || agent === 'hermes');
-  /* What the line names (wizard-ux issue 3058, James 17 Dec 2026: "no idea what this is talking about"): the ask's own
-   * item title beside the ask ("Accept Korean Tutor repo invite · Accept the GitHub invite to open the repo"), every
-   * other open item on its own row with its own title (two items can share one ask), and, when an earlier reply raised
-   * it, "From an earlier reply · <age>", a tap that goes to that reply (the quote's jump, chats-tracker.js). */
-  const titleFor = (i, ask) => { const t = String(i?.title || '').trim(); return t && askNorm(t) !== askNorm(ask) ? t : ''; };
-  const whatHtml = (title, ask, askCls) => title ? `<span class="ch-needs-what"><span class="ch-needs-ti">${esc(title)}</span><span class="${askCls}">${esc(ask)}</span></span>` : `<span class="${askCls}">${esc(ask)}</span>`;
-  // The ask's own item title, and every other open item on its own row. Another item with the very same ask shows only
-  // its title (the ask is right above it).
-  // Compact (wizard-os issue 1688, Miguel 17 Dec 2026: eight rows filled the phone and pushed the reply off screen): at
-  // most NEEDS_ROWS other items show; the rest fold behind one "+N more open items" tap (data-needs-more, per window:
-  // c.needsMore holds the thread whose list is open, so a live repaint keeps it). A title the Agent Service cut at its
-  // 40 characters ("…") gives way to the item's own full ask, unless that title is the only thing telling two items apart.
-  const NEEDS_ROWS = 2, cutTitle = t => /…$/.test(t);
+  /* One compact row (wizard-ux issue 3224, Miguel 23 Dec 2026: "so many words on the screen"; replaces the per-item title
+   * and ask rows of issues 3058 and wizard-os 1688): the state chip, the ask on one line (its full text on hover, and a tap
+   * unfolds it), Mark done, and the other open items only as a small "+N more" chip. Items whose ask is the main ask
+   * reworded are not listed at all. Opened (data-needs-more, per window: c.needsMore holds the thread whose list is open,
+   * so a live repaint keeps it), each other item shows on one line by its title; a title the Agent Service cut at its 40
+   * characters ("…") gives way to the item's own ask, unless that title is the only thing telling two items apart.
+   * "From an earlier reply · <age>" (issue 3058) stays, a tap that goes to that reply (the quote's jump, chats-tracker.js). */
+  const cutTitle = t => /…$/.test(t);
+  const ASK_SKIP = new Set(['the', 'and', 'for', 'with', 'that', 'this', 'your', 'you', 'can', 'his', 'her', 'its', 'own', 'from', 'into', 'then', 'once', 'set', 'get', 'are', 'was', 'will', 'has', 'have', 'our', 'their']);
+  const askWords = v => new Set(askNorm(v).split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 2 && !ASK_SKIP.has(w)));
+  // The same ask reworded: the same words, or most of the shorter one's words in the other.
+  const askOverlaps = (a, b) => { if (sameAsk(a, b)) return true; const x = askWords(a), y = askWords(b), lo = Math.min(x.size, y.size);
+    return lo >= 2 && [...x].filter(w => y.has(w)).length / lo >= 0.6; };
   function needsItems(a, more = false) {
-    const { mine, next } = askParts(a), rest = next?.items || [];
-    const rows = rest.map(i => { let t = titleFor(i, i.ask || i.title); const same = !!t && sameAsk(i.ask || '', a.ask);
-      if (t && !same && cutTitle(t) && i.ask && !rest.some(o => o !== i && sameAsk(o.ask || '', i.ask))) t = '';
-      return `<span class="ch-needs-also">${same ? `<span class="ch-needs-what"><span class="ch-needs-ti">${esc(t)}</span></span>` : whatHtml(t, i.ask || i.title, 'ch-needs-oask')}</span>`; });
-    const hid = rows.length - NEEDS_ROWS;
-    const also = hid > 0 ? rows.slice(0, NEEDS_ROWS).join('') + (more ? rows.slice(NEEDS_ROWS).join('') : '')
-      + `<button type="button" class="ch-needs-more" data-needs-more aria-expanded="${more}">${more ? 'Show fewer' : `+${hid} more open item${hid === 1 ? '' : 's'}`}</button>` : rows.join('');
-    const title = titleFor(mine, a.ask);
-    return { title: cutTitle(title) ? '' : title, also };
+    const rest = (askParts(a).next?.items || []).filter(i => !askOverlaps(i.ask || i.title, a.ask));
+    const rows = !more ? '' : rest.map(i => { const ask = String(i.ask || i.title).trim(); let t = String(i.title || '').trim();
+      if (t && cutTitle(t) && i.ask && !rest.some(o => o !== i && sameAsk(o.ask || '', i.ask))) t = '';
+      const full = t && askNorm(t) !== askNorm(ask) ? `${t}: ${ask}` : ask;
+      return `<span class="ch-needs-also" title="${esc(full)}">${esc(t || ask)}</span>`; }).join('');
+    const chip = rest.length ? `<button type="button" class="ch-needs-more" data-needs-more aria-expanded="${more}">${more ? 'Show fewer' : `+${rest.length} more`}</button>` : '';
+    return { chip, rows };
   }
+  const markDoneBtn = s => LIVE.markHandled && !forNow(s) ? `<button type="button" class="ch-needs-done" data-chmarkdone>${MARK_DONE_SVG}Mark done</button>` : '';
   function needsLineHtml(s, from = null, more = false) {
     const a = needsShown(s); if (!a) return '';
     // A saved-result Needs you with its own reason panel (wizard-agent-service issue 469) is not drawn twice.
     if (s.backgroundResult) return '';
-    const { title, also } = needsItems(a, more);
+    const { chip, rows } = needsItems(a, more);
     const age = from && isFinite(from.at) ? window.WizCore?.ago?.(from.at) || '' : '';
     const src = !from ? '' : from.at != null && isFinite(from.at)
       ? `<button type="button" class="ch-needs-from" data-ttjump="${esc(from.id ?? '')}" data-ttjump-at="${from.at}" aria-label="Go to the reply that asked this">From an earlier reply${age ? ` · ${esc(/^\d+[mh]$/.test(age) ? `${age} ago` : age)}` : ''}</button>`
       : '<span class="ch-needs-from">From an earlier reply</span>';
-    return `<div class="ch-needs-line${src ? ' from-earlier' : ''}" data-needs-line role="status"><span class="ch-post-st needs"><i class="ch-chan-dot" aria-hidden="true"></i>${a.state === 'check' ? 'Your call' : 'Needs you'}</span>${whatHtml(title, a.ask, 'ch-needs-ask')}${LIVE.markHandled && !forNow(s) ? `<button type="button" class="ch-needs-done" data-chmarkdone>${MARK_DONE_SVG}Mark done</button>` : ''}${also}${src}</div>`;
+    const ask = `<button type="button" class="ch-needs-ask" data-needs-more aria-expanded="${more}" title="${esc(a.ask)}">${esc(a.ask)}</button>`;
+    return `<div class="ch-needs-line${src ? ' from-earlier' : ''}${more ? ' open' : ''}" data-needs-line role="status"><span class="ch-post-st needs"><i class="ch-chan-dot" aria-hidden="true"></i>${a.state === 'check' ? 'Your call' : 'Needs you'}</span>${ask}${chip}${markDoneBtn(s)}${rows}${src}</div>`;
   }
   // The reply that raised the ask (issue 3058): the newest one whose own status is needs_you / check with this ask (or
   // one of its items' asks). -1 when it is not in the loaded history.
@@ -166,10 +166,14 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
     const more = c.needsMore === sid;
     const html = k >= 0 ? needsLineHtml(s, earlier ? (raised ? { id: raised.a.id, at: raised.a.at } : {}) : null, more) : '';
     if (k >= 0) { c.needsFor = sid; c.needsAt = turns[k].a.at; } else if (c.needsFor === sid) { c.needsFor = ''; c.needsAt = NaN; }
+    // Exactly one Mark done per thread (issue 3224): the line (or the card standing in for it) holds it, so the thread's
+    // bottom actions row drops its own (chats-threadpaint.js tacts), as it already did for a card (c.cardDone).
+    c.needsDone = !!html && !!markDoneBtn(s);
     // The one reply card (wizard-ux issue 2064) draws this line's state and Mark done itself (chats-attach.js turnHtml).
-    // The card shows the reply's own ask as its summary; the item titles and other open items go in it too (issue 3058).
-    const items = k >= 0 && !earlier ? needsItems(a, more) : null, what = items && (items.title || items.also) ? `<div class="ch-rcard-needs">${items.title ? `<span class="ch-needs-ti">${esc(items.title)}</span>` : ''}${items.also}</div>` : '';
-    c.needsCard = k >= 0 ? (earlier ? null : { state: a.state, what, done: LIVE.markHandled && !forNow(s) ? `<button type="button" class="ch-needs-done" data-chmarkdone>${MARK_DONE_SVG}Mark done</button>` : '' }) : null;
+    // The card shows the reply's own ask as its summary; the other open items only behind "+N more" beside its state
+    // chip (more), their rows under it once opened (what), never item titles by default (issue 3224).
+    const items = k >= 0 && !earlier ? needsItems(a, more) : null;
+    c.needsCard = k >= 0 ? (earlier ? null : { state: a.state, more: items.chip, what: items.rows ? `<div class="ch-rcard-needs">${items.rows}</div>` : '', done: markDoneBtn(s) }) : null;
     return { k, html };
   }
   // Reply on the needs-you message (3a): handled through the reply it shows, once the owner's message is saved.

@@ -1140,25 +1140,20 @@ html:root.wos-doc-scroll .wos-doc-thread .ch-jump { position: fixed; z-index: 51
 html:root.wos-doc-scroll .wos-doc-thread .ch-jump.down { bottom: calc(var(--wos-doc-compose, 84px) + var(--wos-doc-switch, 0px) + max(var(--safe-b, 0px), var(--wos-doc-bottom, 0px)) + 12px); }
 /* Needs you in the thread (wizard-ux issue 1331, part of Channels since issue 1358): the amber line above the message that asks, with Mark done beside
  * it; Mark done is the strong button only where a Needs you is open, and Archive turns quiet (a rare action now). */
-html:root .ch-needs-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 12px 0 6px; padding: 4px 0 4px 10px; border-left: 2px solid var(--amber); font-size: 0.8125rem; line-height: 1.35; }
+html:root .ch-needs-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 12px 0 6px; padding: 4px 0 4px 10px; border-left: 2px solid var(--amber); font-size: 0.8125rem; line-height: 1.35; }
 html:root .ch-needs-line .ch-post-st.needs { flex: none; }
-html:root .ch-needs-ask { flex: 1 1 12em; min-width: 0; color: var(--ink-2); overflow-wrap: anywhere; }
-/* What the ask is about and where it came from (wizard-ux issue 3058): the item's title over its ask, each other open item
- * on its own row, and "From an earlier reply · <age>" (a tap goes to that reply) when an earlier reply raised it. */
-html:root .ch-needs-what { flex: 1 1 12em; min-width: 0; display: flex; flex-direction: column; gap: 1px; overflow-wrap: anywhere; }
-html:root .ch-needs-what .ch-needs-ask { flex: none; }
-html:root .ch-needs-ti { color: var(--ink); font-weight: 600; }
-html:root .ch-needs-oask { color: var(--ink-2); }
-html:root .ch-needs-also { flex: 1 0 100%; display: flex; min-width: 0; padding-top: 4px; border-top: 1px solid var(--wz-border); }
+/* One compact row (wizard-ux issue 3224): chip, the ask on one line (a tap unfolds it, full text on hover), "+N more", Mark done.
+ * The ask shrinks instead of wrapping, so the row never breaks; opened rows and "From an earlier reply" sit under it. */
+html:root .ch-needs-ask { flex: 1 1 0; min-width: 0; padding: 0; border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+html:root .ch-needs-line.open .ch-needs-ask { white-space: normal; overflow-wrap: anywhere; }
+html:root .ch-needs-more { flex: none; min-height: 24px; padding: 0 8px; border: 1px solid var(--wz-border); border-radius: 99px; background: none; color: var(--ink-3); font: inherit; font-size: 0.75rem; white-space: nowrap; cursor: pointer; }
+html:root .ch-needs-ask:focus-visible, html:root .ch-needs-more:focus-visible { outline: 2px solid var(--violet-2); outline-offset: 2px; }
+html:root .ch-needs-also { flex: 1 0 100%; min-width: 0; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 html:root .ch-needs-from { flex: 1 0 100%; align-self: flex-start; padding: 0; border: 0; background: none; color: var(--ink-3); font: inherit; font-size: 0.75rem; text-align: left; }
-html:root .ch-rcard-needs { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; font-size: 0.8125rem; line-height: 1.35; overflow-wrap: anywhere; }
-/* In the card's column the line's full-width basis would be a height (issue 3093: rows overlapped the summary): rows take their own height. */
-html:root .ch-rcard-needs .ch-needs-also { flex: none; }
 html:root button.ch-needs-from { cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
-/* Open items fold after two rows (wizard-os issue 1688): one quiet tap line shows the rest, so the reply stays on screen. */
-html:root .ch-needs-more { flex: 1 0 100%; align-self: flex-start; min-height: 28px; padding: 0; border: 0; background: none; color: var(--ink-3); font: inherit; font-size: 0.75rem; text-align: left; cursor: pointer; }
-html:root .ch-rcard-needs .ch-needs-more { flex: none; }
-html:root .ch-needs-more:focus-visible { outline: 2px solid var(--violet-2); outline-offset: 2px; }
+/* The reply card: "+N more" beside its state chip, the opened rows under it (issue 3224). */
+html:root .ch-rcard-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+html:root .ch-rcard-needs { display: grid; gap: 2px; min-width: 0; font-size: 0.8125rem; line-height: 1.35; }
 html:root .ch-needs-done, html:root .ch-tacts button.ch-tact-md { display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 99px; background: var(--wz-accent); color: var(--wz-base); font-weight: 700; cursor: pointer; }
 html:root .ch-needs-done { flex: none; min-height: 30px; padding: 0 12px; font-size: 0.8125rem; }
 html:root .ch-needs-done svg, html:root .ch-tacts button.ch-tact-md svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
