@@ -10,7 +10,7 @@
 // header menus, Robert's AI chats locked left (the chats-plus-app layout), a reload and Back. Case desks (a Desks
 // desktop): no Apps column, nothing changes there. Screenshots in QA_OUT.
 // Run: QA_PLAYWRIGHT=<playwright> QA_OUT=<dir> node tests/qa-app-rail.cjs   (QA_WEB=<web> for another build,
-// QA_SKINS=nebula,obsidian-light, QA_ONLY=aad|desks)
+// QA_SKINS=nebula,obsidian-light, QA_ONLY=aad|lock|desks)
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { boot, nap, out } = require('./qa-desktop-boot.cjs');
@@ -98,7 +98,7 @@ async function splitOpensRight(page, r, skin, a) {
   await rowClick(page, 'money'); a = await aadLook(page); r.onScreen = [a.state.left, a.state.right, await page.evaluate(() => !!document.activeElement?.closest?.('#stage > .wsp[data-aad-role="app"]'))];
   assert.deepEqual(r.onScreen, ['money', 'calendar', true], 'an app on screen: nothing swaps, its side has the keyboard');
   // Lock right: the left is replaced; unlocked again, the right
-  await rowMenu(page, 'music', 'Lock right'); await rowClick(page, 'music'); a = await aadLook(page);
+  await page.locator('#stage [data-rail-lock="right"]').click(); await nap(600); await rowClick(page, 'music'); a = await aadLook(page);
   assert.deepEqual([a.state.left, a.state.right], ['music', 'calendar'], 'Lock right: the left was replaced');
   await rowMenu(page, 'money', 'Unlock right'); await rowClick(page, 'money'); a = await aadLook(page);
   assert.deepEqual([a.state.left, a.state.right], ['music', 'money'], 'unlocked: the right again');
@@ -185,12 +185,14 @@ async function caseAad(page, r, skin) {
   for (const id of ['money', 'wizard', 'messenger']) { await rowClick(page, id); a = await aadLook(page); assert.equal(a.state.left, 'calendar', 'left stays Calendar after ' + id); assert.equal(a.state.right, id, 'right is ' + id + ': ' + JSON.stringify(a.state)); if (id === 'wizard') await shot(page, `aad-${skin}-4-locked-chats-right`); }
   assert.equal((await aadLook(page)).state.lock, 'left', 'still locked left');
   await shot(page, `aad-${skin}-4-locked`);
-  // One lock at a time: Lock right from the column's menu moves it; then unlock.
+  // One lock at a time: Lock right from the column's menu opens that app on the right and moves the lock there
+  // (wizard-ux issue 3236); Lock left on an app on the right moves it over; then unlock.
   r.splitMenu = await rowMenuItems(page, 'money');
   assert.ok(['Open on left', 'Open on right', 'Unlock left', 'Lock right'].every(t => r.splitMenu.includes(t)), 'split menu: ' + r.splitMenu);
-  await rowMenu(page, 'money', 'Lock right'); assert.equal((await aadLook(page)).state.lock, 'right', 'one lock at a time');
-  await rowClick(page, 'money'); a = await aadLook(page); assert.deepEqual([a.state.left, a.state.right], ['money', 'messenger'], 'locked right: a click replaces the left');
-  await rowMenu(page, 'messenger', 'Unlock right'); assert.equal((await aadLook(page)).state.lock, null, 'unlocked');
+  await rowMenu(page, 'money', 'Lock right'); a = await aadLook(page); assert.deepEqual([a.state.left, a.state.right, a.state.lock], ['calendar', 'money', 'right'], 'one lock at a time, Money on the right: ' + JSON.stringify(a.state));
+  await rowClick(page, 'messenger'); a = await aadLook(page); assert.deepEqual([a.state.left, a.state.right], ['messenger', 'money'], 'locked right: a click replaces the left');
+  await rowMenu(page, 'money', 'Lock left'); a = await aadLook(page); assert.deepEqual([a.state.left, a.state.right, a.state.lock], ['money', 'messenger', 'left'], 'Money moved to the left and locked: ' + JSON.stringify(a.state));
+  await rowMenu(page, 'messenger', 'Unlock left'); assert.equal((await aadLook(page)).state.lock, null, 'unlocked');
   a = await splitOpensRight(page, r, skin, a);
   // Open on left from the column's menu (AI chats on the left: the chats sidebar beside the strip).
   await rowMenu(page, 'wizard', 'Open on left'); a = await aadLook(page); assert.deepEqual([a.state.left, a.state.right], ['wizard', 'money'], 'Open on left: ' + JSON.stringify(a.state));
@@ -219,7 +221,7 @@ async function caseAad(page, r, skin) {
   await rowMenu(page, 'calendar', 'Open in split view'); a = await aadLook(page); r.robert = a;
   assert.deepEqual([a.state.left, a.state.right], ['wizard', 'calendar'], 'AI chats left, Calendar right: ' + JSON.stringify(a.state));
   assert.ok(a.side.x === MAIN.x && a.side.w >= 220 && a.app.w >= 360 && a.app.x + a.app.w === 1440, 'the chats-plus-app layout (sidebar, chat, the app panel at its width): ' + JSON.stringify([a.side, a.app]));
-  await rowMenu(page, 'calendar', 'Lock left'); assert.equal((await aadLook(page)).state.lock, 'left');
+  await rowMenu(page, 'wizard', 'Lock left'); assert.equal((await aadLook(page)).state.lock, 'left');
   for (const id of ['music', 'money']) { await rowClick(page, id); a = await aadLook(page); assert.deepEqual([a.state.left, a.state.right], ['wizard', id], 'AI chats stays on the left: ' + JSON.stringify(a.state)); }
   await shot(page, `aad-${skin}-5-robert`);
   // a reload keeps it
@@ -237,6 +239,46 @@ async function caseAad(page, r, skin) {
   await page.setViewportSize({ width: 1440, height: 900 }); await nap(1500); await settle(page);
   a = await aadLook(page); alone(a, 'wizard', 'wide again');
   await page.evaluate(() => window.__wux.openApp(window.WizCore.apps('desktop').APP.money)); await settle(page); alone(await aadLook(page), 'money', 'Money again');
+}
+// wizard-ux issue 3236 (James and Robert, 22 Dec 2026: "it should open this on the left and lock it to the left"):
+// Lock left / Lock right in an app's right-click menu in the Apps column opens that app on that side and locks it, in
+// one step (already there: only locked; on the other side: moved over). Unlock only unlocks, and a side's own header
+// lock still locks the app it belongs to without opening anything.
+const sides = a => [a.state.left, a.state.right, a.state.lock];
+async function caseLock(page, r, skin) {
+  await rowClick(page, 'wizard'); alone(await aadLook(page), 'wizard', 'AI chats');
+  await rowMenu(page, 'messenger', 'Open in split view'); let a = await aadLook(page);
+  assert.deepEqual(sides(a), ['wizard', 'messenger', null], 'AI chats | Messenger: ' + JSON.stringify(a.state));
+  await shot(page, `lock-${skin}-0-split`);
+  // 1. Calendar › Lock left: Calendar | Messenger, locked left; a later click replaces the right, not Calendar
+  await rowMenu(page, 'calendar', 'Lock left'); a = await aadLook(page); r.lockLeft = sides(a);
+  await shot(page, `lock-${skin}-1-calendar-lock-left`);
+  assert.deepEqual(r.lockLeft, ['calendar', 'messenger', 'left'], 'Lock left opened Calendar on the left and locked it: ' + JSON.stringify(a.state));
+  assert.ok(a.app && a.app2 && a.app.x < a.app2.x && !a.side, 'Calendar on the left, Messenger on the right: ' + JSON.stringify([a.app, a.app2, a.side]));
+  await rowClick(page, 'money'); a = await aadLook(page);
+  assert.deepEqual(sides(a), ['calendar', 'money', 'left'], 'a click replaced the right: ' + JSON.stringify(a.state));
+  // 3. the app on the locked side shows Unlock left, which only unlocks
+  r.lockedMenu = await rowMenuItems(page, 'calendar');
+  assert.ok(r.lockedMenu.includes('Unlock left') && !r.lockedMenu.includes('Lock left'), 'locked side: Unlock left: ' + r.lockedMenu);
+  await rowMenu(page, 'calendar', 'Unlock left'); a = await aadLook(page);
+  assert.deepEqual(sides(a), ['calendar', 'money', null], 'Unlock left only unlocked: ' + JSON.stringify(a.state));
+  // 2. Music › Lock right: Calendar | Music, locked right; a later click fills the left
+  await rowMenu(page, 'music', 'Lock right'); a = await aadLook(page); r.lockRight = sides(a);
+  assert.deepEqual(r.lockRight, ['calendar', 'music', 'right'], 'Lock right opened Music on the right and locked it: ' + JSON.stringify(a.state));
+  await rowClick(page, 'notes'); a = await aadLook(page);
+  assert.deepEqual(sides(a), ['notes', 'music', 'right'], 'locked right: a click fills the left: ' + JSON.stringify(a.state));
+  // the app showing on the other side moves over and is locked there
+  await rowMenu(page, 'music', 'Lock left'); a = await aadLook(page);
+  assert.deepEqual(sides(a), ['music', 'notes', 'left'], 'Music moved to the left and locked: ' + JSON.stringify(a.state));
+  // AI chats from the column: on the right, locked there
+  await rowMenu(page, 'wizard', 'Lock right'); a = await aadLook(page);
+  assert.deepEqual(sides(a), ['music', 'wizard', 'right'], 'AI chats opened on the right and locked: ' + JSON.stringify(a.state));
+  await shot(page, `lock-${skin}-2-chats-lock-right`);
+  // 4. a side's header lock locks that side's own app, opening nothing
+  await rowMenu(page, 'wizard', 'Unlock right'); a = await aadLook(page);
+  assert.deepEqual(sides(a), ['music', 'wizard', null], 'unlocked: ' + JSON.stringify(a.state));
+  await page.locator('#stage [data-rail-lock="left"]').click(); await nap(600); a = await aadLook(page);
+  assert.deepEqual(sides(a), ['music', 'wizard', 'left'], 'header lock: the left locked as it is: ' + JSON.stringify(a.state));
 }
 // (no fold / Expand button: wizard-ux issue 2293)
 const vtTogLook = page => page.evaluate(() => { const t = document.querySelector('.aad-vtog'); if (!t) return null; const b = t.getBoundingClientRect(), cs = getComputedStyle(t);
@@ -257,10 +299,10 @@ async function caseDesks(page, r, skin) {
 if (require.main === module) (async () => {
   const browser = await chromium.launch(), report = [], only = process.env.QA_ONLY || '';
   try {
-    for (const skin of SKINS) for (const kase of ['aad', 'desks']) {
+    for (const skin of SKINS) for (const kase of ['aad', 'lock', 'desks']) {
       if (only && only !== kase) continue;
       const { context, page, entry } = await start(browser, { skin, view: kase === 'desks' ? 'classic' : 'ai-apps' }); const r = { case: kase, skin }; report.push(r);
-      try { await ({ aad: caseAad, desks: caseDesks })[kase](page, r, skin); r.ok = true; } catch (e) { r.fail = e.message; await shot(page, `fail-${r.case}-${skin}`).catch(() => {}); } finally { r.errors = entry.errors; r.refused = entry.refused; await context.close(); }
+      try { await ({ aad: caseAad, lock: caseLock, desks: caseDesks })[kase](page, r, skin); r.ok = true; } catch (e) { r.fail = e.message; await shot(page, `fail-${r.case}-${skin}`).catch(() => {}); } finally { r.errors = entry.errors; r.refused = entry.refused; await context.close(); }
     }
   } finally { await browser.close(); fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2)); console.log(JSON.stringify(report.map(r => ({ case: r.case, skin: r.skin, ok: r.ok, fail: r.fail, iconDiffHover: r.iconDiffHover, errors: r.errors })), null, 1)); }
   for (const r of report) { assert.equal(r.fail, undefined, `${r.case} ${r.skin}: ${r.fail}`); assert.deepEqual(r.errors, [], 'no page errors'); }

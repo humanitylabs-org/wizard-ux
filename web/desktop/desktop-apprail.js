@@ -246,7 +246,12 @@
     else {
       if (sp.left !== id) acts.push({ key: 'split-left', label: 'Open on left', icon: 'side', run: () => { if (sp.lock === 'left') setLock('left'); place(id, 'left'); } });
       if (sp.right !== id) acts.push({ key: 'split-right', label: 'Open on right', icon: 'side', run: () => { if (sp.lock === 'right') setLock('right'); place(id, 'right'); } });
-      for (const side of ['left', 'right']) acts.push({ key: 'lock-' + side, label: sp.lock === side ? `Unlock ${side}` : `Lock ${side}`, icon: 'lock', run: () => setLock(side) });
+      // Lock left / right: id on that side (moved over from the other side, if there) and that side locked, in one step
+      // (wizard-ux issue 3236, Robert: "it should open this on the left and lock it to the left"); Unlock only unlocks.
+      // (A side's own header lock keeps locking the app it belongs to: headerMenu, [data-rail-lock].)
+      for (const side of ['left', 'right']) acts.push(sp.lock === side
+        ? { key: 'lock-' + side, label: `Unlock ${side}`, icon: 'lock', run: () => setLock(side) }
+        : { key: 'lock-' + side, label: `Lock ${side}`, icon: 'lock', run: () => { place(id, side); keep({ alock: side }); return true; } });
     }
     return acts.map(a => ({ ...a, run: after(a.run) }));
   }
