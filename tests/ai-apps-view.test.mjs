@@ -121,7 +121,7 @@ test('desktop: a sidebar (open apps, All apps, the Archive / Working / Ready sec
   assert.ok(w.html.attrs['data-settings-over'] === '', 'Settings opens over the page (a centred panel), never beside the chat');
   // the sidebar: wordmark · 🔍 · ◫ (wizard-ux issue 3219: the wordmark moved up into the one global title bar);
   // Apps grid (badged first, All apps last); the sections (round 5: Ready open)
-  assert.deepEqual(w.q('.aad-sh').children.filter(c => !c.hidden).map(c => c.className.split(' ').pop()), ['aad-find', 'aad-tog', 'aad-shmore'], 'round 7: the workspace switcher moved to the global title bar; round 16: no ⌂ (Home = ✕, Esc, ⌥`); the fuel ring by the name and no cog (wizard-ux issue 2359; the ⋯ shows only when the row must fold)');
+  assert.deepEqual(w.q('.aad-sh').children.filter(c => !c.hidden).map(c => c.className.split(' ').pop()), ['aad-find', 'aad-tog', 'aad-shmore'], 'round 7: the workspace switcher moved to the global title bar; round 16: no ⌂ (Home = ✕, Esc, ⌥`); no cog (wizard-ux issue 2359; the ⋯ shows only when the row must fold)');
   assert.equal(w.q('.aad-homeb'), null, 'round 16: the left sidebar is the chats only'); assert.equal(w.q('.aad-pins'), null, 'round 16: no pinned row on the left');
   assert.equal(w.q('.aad-wsn').textContent, 'Miguel');
   assert.equal(w.q('.aad-wsd'), null, 'round 8: the name is text only (and a small chevron), no disc');
