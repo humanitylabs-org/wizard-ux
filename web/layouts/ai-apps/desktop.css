@@ -331,6 +331,12 @@ html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-at
 }
 html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-row2 > :is(.ch-attach, .ch-stop)::after { content: ""; position: absolute; inset: 2px; border-radius: 50%; background: transparent; transition: background 120ms ease; }
 html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-row2 > :is(.ch-attach, .ch-stop):hover::after { background: var(--aad-hover); }
+/* Stop: one solid 17 px square with soft 4 px corners in the skin's ink, straight on the box (no ring, no tile), so it
+ * reads as Stop and never as a second Send (wizard-ux issue 3214); same 40 px target, hover disc and stop handler */
+html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-row2 > .ch-stop > svg { display: none; }
+html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-row2 > .ch-stop::before { content: ""; position: relative; z-index: 1; width: 17px; height: 17px; border-radius: 4px; background: currentColor; }
+html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-row2 > .ch-stop:focus-visible { outline: 2px solid var(--wz-accent, var(--aad-ink)); outline-offset: -2px; }
+html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-row2 > .ch-stop:focus-visible::after { background: var(--aad-hover); }
 /* the round Send: a filled disc in the skin's ink, only with words, right of the orb (ChatGPT's mic + send) */
 html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-compose.has-text .ch-row2 > .ch-send { display: grid !important; color: var(--aad-canvas) !important; }
 html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-compose:not(.has-text) .ch-row2 > .ch-send { display: none !important; }
