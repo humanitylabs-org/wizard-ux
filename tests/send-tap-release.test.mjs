@@ -97,12 +97,12 @@ test('a touch elsewhere is left alone', () => {
   assert.equal(h.submits.length, 0); assert.equal(e.prevented, 0);
 });
 
+const os = readFileSync(new URL('../web/core/os-update-flow.js', import.meta.url), 'utf8');
+const a = os.indexOf('  const paused = () =>'), b = os.indexOf('  // Esc / Back on the open Updating panel', a);
+assert.ok(a > 0 && b > a, 'the pause guard is in core/os-update-flow.js');
 // The tap's submit skips the click, so the "Paused while WizardOS updates" guard must hold the submit itself, for the
 // Incognito form as well as the chat forms (the code review on the first try of this change).
 test('while WizardOS updates, a submitted Incognito or chat form is held, with the draft kept', () => {
-  const os = readFileSync(new URL('../web/core/os-update-flow.js', import.meta.url), 'utf8');
-  const a = os.indexOf('  const paused = () =>'), b = os.indexOf('  // Esc / Back on the open Updating panel', a);
-  assert.ok(a > 0 && b > a, 'the pause guard is in core/os-update-flow.js');
   const on = {}, toasts = [];
   const ctx = vm.createContext({ document: { documentElement: { dataset: { wosUpdating: '1' } } }, toast: (i, t) => toasts.push(t), PAUSED: 'Paused while WizardOS updates',
     CustomEvent: class {}, window: { addEventListener: (t, fn) => { (on[t] ||= []).push(fn); }, dispatchEvent() {} } });
