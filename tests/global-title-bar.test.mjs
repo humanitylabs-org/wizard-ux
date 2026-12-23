@@ -150,3 +150,38 @@ test('Split View of two apps: focus going straight from one app\'s frame to the 
   // the narrow window (no bar): the look stops
   w.state.narrow = true; w.g.paintGbar(); w.tick(); w.tick();
 });
+
+// wizard-ux issue 3227: the stock bar's notices (the WizardOS update notice) keep to the room between the app name and
+// Search, also when the name or the buttons change size without a window resize (a Split View focus change), and they
+// stay in the bar's row (data-pills-stay, core/update-pill-fit.js), never dropped under it over a pane's header.
+// Browser proof: tests/qa-gbar-update-notice-focus.cjs.
+test('the notices\' room follows the name and the buttons as they change size; the notices stay in the row', () => {
+  const observers = [];
+  globalThis.ResizeObserver = class { constructor(fn) { this.fn = fn; this.seen = []; observers.push(this); } observe(n) { this.seen.push(n); } disconnect() { this.seen = []; } };
+  globalThis.innerWidth = 1280;
+  try {
+    const w0 = world();
+    const stock = w0.el('header'); stock.id = 'bar'; w0.doc.body.append(stock);
+    const appEl = w0.bar.querySelector('.aad-gapp'), right = w0.bar.querySelector('.aad-gr');
+    let nameEnd = 263, searchAt = 1177;
+    appEl.getBoundingClientRect = () => ({ left: 200, right: nameEnd, width: nameEnd - 200 });
+    right.getBoundingClientRect = () => ({ left: searchAt, right: 1270, width: 1270 - searchAt });
+    w0.g.paintGbar();
+    assert.equal(stock.hasAttribute('data-pills-stay'), true, 'the bar keeps its notices in its row');
+    assert.equal(w0.root.style.getPropertyValue('--aad-gbar-l'), '275px');
+    assert.equal(w0.root.style.getPropertyValue('--aad-gbar-r'), '115px');
+    const ro = observers.find(o => o.seen.includes(appEl) && o.seen.includes(right));
+    assert.ok(ro, 'the name and the buttons are watched for size');
+    // the name grows and the buttons widen, with no resize event and no repaint of the bar
+    nameEnd = 340; searchAt = 1100; ro.fn([{ target: appEl }, { target: right }]);
+    assert.equal(w0.root.style.getPropertyValue('--aad-gbar-l'), '352px', 'the room starts after the longer name');
+    assert.equal(w0.root.style.getPropertyValue('--aad-gbar-r'), '192px', 'the room ends before the wider buttons');
+    // the narrow window (no title bar): the notices may leave the row again
+    w0.state.narrow = true; w0.g.paintGbar();
+    assert.equal(stock.hasAttribute('data-pills-stay'), false);
+    w0.state.narrow = false; w0.g.paintGbar(); assert.equal(stock.hasAttribute('data-pills-stay'), true);
+    w0.g.disposeGbar();
+    assert.equal(stock.hasAttribute('data-pills-stay'), false, 'gone with the bar');
+    assert.equal(ro.seen.length, 0, 'no watching after the bar is gone');
+  } finally { delete globalThis.ResizeObserver; delete globalThis.innerWidth; }
+});

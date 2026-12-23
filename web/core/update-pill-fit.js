@@ -88,8 +88,10 @@
     if (list.length > 1 && aside && over(bar, right)) mark(aside, 'away');
     // A bar still too full even for one button (a narrow Classic bar with its desks, voice and status buttons): the pill
     // leaves the bar's row and sits just under it, on the right, rather than over the bar's other buttons.
-    // There it has the window's width, so it says it in full again.
-    if (over(bar, right)) for (const el of list) {
+    // There it has the window's width, so it says it in full again. Never where the bar keeps its notices in its own row
+    // (data-pills-stay: the AI apps view's global title bar, wizard-ux#3227): under that bar is a pane's header, so a
+    // notice stays in the row there, its words cut with an ellipsis and its buttons (× included) in reach.
+    if (over(bar, right) && !bar.hasAttribute('data-pills-stay')) for (const el of list) {
       if ((el.dataset.fit || '').split(' ').includes('away')) continue;
       el.dataset.fit = el.dataset.fit.split(' ').filter(s => s !== 'tight' && s !== 'short').join(' ');
       el.querySelectorAll('[data-short]').forEach(b => delete b.dataset.short);

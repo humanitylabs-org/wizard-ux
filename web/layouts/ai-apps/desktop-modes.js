@@ -88,8 +88,12 @@ export function modesPart({ aadVars, api, cTop, cX, doc, el, gbar = () => null, 
           if (!c.getClientRects().length) continue;
           const r = c.getBoundingClientRect();
           if (!r.width || !r.height || r.bottom <= b.top || r.top >= b.bottom || r.right <= b.left || r.left >= b.right) continue;
-          const x = Math.floor(r.left - b.left - bar.clientLeft), y = Math.floor(r.top - b.top - bar.clientTop);
-          spots.push([x, y, Math.ceil(r.right - b.left - bar.clientLeft) - x, Math.ceil(r.bottom - b.top - bar.clientTop) - y]);
+          // (kept inside #bar: a stand-in sticking out of it would make the bar look too full for its notices,
+          // core/update-pill-fit.js, wizard-ux#3227; the Mac app only reads what is inside #bar anyway)
+          const W = bar.clientWidth || b.width, H = bar.clientHeight || b.height, cl = bar.clientLeft || 0, ct = bar.clientTop || 0;
+          const x = Math.max(0, Math.floor(r.left - b.left - cl)), y = Math.max(0, Math.floor(r.top - b.top - ct));
+          const w = Math.min(W, Math.ceil(r.right - b.left - cl)) - x, h = Math.min(H, Math.ceil(r.bottom - b.top - ct)) - y;
+          if (w > 0 && h > 0) spots.push([x, y, w, h]);
         }
       }
       // The Mac app keeps page coordinates and re-reads only on a change inside #bar: when #bar itself moves (the sidebar
