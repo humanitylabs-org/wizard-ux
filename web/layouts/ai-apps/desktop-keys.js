@@ -8,7 +8,7 @@
  * same modules. The body below keeps desktop.js's indentation so `git log -L` and patches port over. */
 import { railActive, readyStep, sharedIds, sharedList } from './parts.js';
 import { CHATS } from '../apps/chrome.js';
-export function keysPart({ aadVars, allOpenNow, anim, api, appKeyOf, applySizes, appName, behindThread, chanTitle, chatAction, chatParts, chatWindows, closeAll, closeChat, closeDesk, closeTidy, closeWs, cTop, curChat, cX, deskOfNode, desks, doc, DRAFT, el, FEED, feedBack, feedGone, feedOn, feedTitle, findBtn, focusIn, focusLeave, focusOut, FRAME_KEYS, goApp, grip, hBack, hidePanel, hMid, homeComposer, host, isAppKey, KEY_LIKE, khMarks, linkBack, listBack, macHoles, mainChats, MODE_KEYS, MODE_LABELS, modeBars, narrow, newBtn, NOTE, noteOn, noteTitle, one, oneBar = one, oneBack, oneSplit, openAll, openTidy, openWs, orbBtn, paintAgents, paintBack, paintHome, paintList, paintOneChats, paintOrbIdentity, paintRail, paintSplit, paintVt, paintWs, paneFrame, panes, pIcon, plus, pX, railMode, readSessions, readyIds, readyOrder, retileSoon, rFind, rList, rNew, root, rSet, rTog, setBtn, setSearch, setSize, settings, side, sizes, stepReady, swapped, syncOrb, syncSide, talkFromOrb, tidyBtn, titleOf, togBtn, toggleSide, top, tt, typing, unpeek, vtAll, vtList, windowMode, wsBtn, wsName }) {
+export function keysPart({ aadVars, allOpenNow, paintGbar, anim, api, appKeyOf, applySizes, appName, behindThread, chanTitle, chatAction, chatParts, chatWindows, closeAll, closeChat, closeDesk, closeTidy, closeWs, cTop, curChat, cX, deskOfNode, desks, doc, DRAFT, el, FEED, feedBack, feedGone, feedOn, feedTitle, findBtn, focusIn, focusLeave, focusOut, FRAME_KEYS, goApp, grip, hBack, hidePanel, hMid, homeComposer, host, isAppKey, KEY_LIKE, khMarks, linkBack, listBack, macHoles, mainChats, MODE_KEYS, MODE_LABELS, modeBars, narrow, newBtn, NOTE, noteOn, noteTitle, one, oneBar = one, oneBack, oneSplit, openAll, openTidy, openWs, orbBtn, paintAgents, paintBack, paintHome, paintList, paintOneChats, paintOrbIdentity, paintRail, paintSplit, paintVt, paintWs, paneFrame, panes, pIcon, plus, pX, railMode, readSessions, readyIds, readyOrder, retileSoon, rFind, rList, rNew, root, rSet, rTog, setBtn, setSearch, setSize, settings, side, sizes, stepReady, swapped, syncOrb, syncSide, talkFromOrb, tidyBtn, titleOf, togBtn, toggleSide, top, tt, typing, unpeek, vtAll, vtList, windowMode, wsBtn, wsName }) {
   const closeSettings = () => host?.settings.close();
   // (inside the Chats desk, which can carry [hidden] while the view shows it: on screen = it has a box)
   const onScreen = n => !!n && typeof n.getClientRects === 'function' && n.getClientRects().length > 0 && n.getBoundingClientRect().width > 0;
@@ -260,7 +260,7 @@ export function keysPart({ aadVars, allOpenNow, anim, api, appKeyOf, applySizes,
     paintWs(); paintVt();
     if (root.dataset.aadSide === 'rail') paintRail(); else paintList();
     paintHome(); paintOne(h);
-    syncOrb(); macHoles?.soon(); offAppKeys?.sync?.();
+    paintGbar?.(); syncOrb(); macHoles?.soon(); offAppKeys?.sync?.();
   }
   /* narrow desktop (ONE): which one thing shows (data-aad-one = app | chats), the sidebar for it (none beside an app;
    * at half width the list beside the chat; narrower the list or the chat), and the two Backs */

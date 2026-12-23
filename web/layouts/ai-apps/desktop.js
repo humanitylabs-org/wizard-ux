@@ -86,6 +86,7 @@ import { headfitPart } from './desktop-headfit.js';
 import { homePart } from './desktop-home.js';
 import { keysPart } from './desktop-keys.js';
 import { modesPart } from './desktop-modes.js';
+import { gbarPart } from './desktop-gbar.js';
 import { lookOwns, panesPart, twoSides } from './desktop-panes.js';
 import { readyPart } from './desktop-ready.js';
 import { sectionsPart } from './desktop-sections.js';
@@ -282,7 +283,8 @@ export default function desktop(api) {
   // (in memory only: after a reload in full screen, Esc goes to tiled)
   var fullFrom = 'tiled';
   /* The window arrangement buttons and the Mac title-bar strip; layouts/ai-apps/desktop-modes.js. */
-  const { macHoles, paintModes, bindLate: modesLate } = modesPart({ aadVars, api, cTop, cX, doc, el, MODE_LABELS, modeBars, panes, pTop, pX, root, sTop, top, windowMode });
+  let gbarApi = null;   // the global title bar (switch wizard/global-title-bar), made below once the orb's parts exist
+  const { macHoles, paintModes, bindLate: modesLate } = modesPart({ aadVars, api, cTop, cX, doc, el, gbar: () => gbarApi, MODE_LABELS, modeBars, panes, pTop, pX, root, sTop, top, windowMode });
   /* A slow app's placeholder, the apps column on the right and the orb's place; layouts/ai-apps/desktop-column.js. */
   const { chrome, cv, fb, fitOrbGlyph, hBack, hMid, near, orbAt, orbBox, orbBtn, paintOrbIdentity, pLoad, pLoadT, scene, tidyBtn, tidyS, tidyW, toast, toastU, toastW, vChats, vChatsN, vOne, vtAll, vtFoot, vtList } = columnPart({ api, desks, doc, el, feedBox, icon, shade, side, top });
 
@@ -385,7 +387,8 @@ export default function desktop(api) {
     if (tb) { if (tb.getAttribute('aria-pressed') !== 'true') tb.click(); else sl.querySelector('[data-chsearch]')?.focus?.({ preventScroll: true }); return; }
     // TG style list header (wizard-ux issue 2082): the field is always there under the bar, so ⌥K only focuses it.
     const tf = sl?.querySelector('.ch-tgh-find [data-chsearch]'); if (tf) { tf.focus?.({ preventScroll: true }); return; }
-    searchBox.hidden = cancelBtn.hidden = !on; wsBtn.hidden = findBtn.hidden = on;
+    // (the name in the global title bar, wizard-ux issue 3219, stays where it is while the sidebar searches)
+    searchBox.hidden = cancelBtn.hidden = !on; wsBtn.hidden = on && wsBtn.parentNode === head; findBtn.hidden = on;
     if (!on) { q = ''; field.value = ''; offSearch?.(); offSearch = null; } else if (!offSearch) offSearch = api.back.push(() => { offSearch = null; setSearch(false); });
     paintList(true);
     if (on) field.focus?.({ preventScroll: true });
@@ -553,6 +556,9 @@ export default function desktop(api) {
   // (the orb: in the narrower window's app bar; with the Apps column on the left, an app in front has no composer beside
   // it, so the orb floats at the bottom centre of the main area: wizard-ux issue 2297)
   const { behindThread, chatsEl, mainChats, offRws, placeOrb, ro, syncOrb, talkFromOrb, vtTabs, wsps } = voicePart({ aadVars, api, appName, chrome, closeFly, closeMenu, closeWs, cv, desks, doc, fb, homeComposer, host, lit, mainChatWindow, near, one: () => oneBar() || (railOne() && !!pane), openWs, orbAt, orbBox, orbBtn, paintFuel, paintWs, pinApps, placeHome, placementOf, placements, plus, rail, refreshPins, root, rWs, scene, wsBtn });
+  /* One global title bar across apps (wizard-ux issue 3219, switch wizard/global-title-bar, off by default): the name,
+   * the active pane's app, global Search and the window arrangement; layouts/ai-apps/desktop-gbar.js. */
+  gbarApi = gbarPart({ aadVars, api, appName, chatsEl, doc, el, head, icon, oneBar, onToggle: () => paintModes(), root, scene, wsBtn });
   sizesLate({ syncOrb });
   homeLate({ mainChats });
   let manual = api.storage.get('vtManual') === true;
@@ -721,7 +727,7 @@ export default function desktop(api) {
   /* Stepping through Ready; layouts/ai-apps/desktop-ready.js. */
   const { KEY_LIKE, readyIds, stepReady, bindLate: readyLate } = readyPart({ aadVars, actOn, api, curChat, groupBy, railNow, readSessions, readyOrder, root, scroll, showToast });
   /* Now playing marks, the keycaps while left Option is held and the app keys; layouts/ai-apps/desktop-keys.js. */
-  const { focusOn, here, markMedia, offAppKeys, offFrameKeys, onMainChats, onScreen, paintTop, releaseSettings, soon } = keysPart({ aadVars, allOpenNow, anim, api, appKeyOf, applySizes, appName, behindThread, chanTitle, chatAction, chatParts, chatWindows, closeAll, closeChat, closeDesk, closeTidy, closeWs, cTop, curChat, cX, deskOfNode, desks, doc, DRAFT, el, FEED, feedBack, feedGone, feedOn, feedTitle, findBtn, focusIn, focusLeave, focusOut, FRAME_KEYS, goApp, grip, hBack, hidePanel, hMid, homeComposer, host, isAppKey, KEY_LIKE, khMarks, linkBack, listBack, macHoles, mainChats, MODE_KEYS, MODE_LABELS, modeBars, narrow, newBtn, NOTE, noteOn, noteTitle, one, oneBar, oneBack, oneSplit, openAll, openTidy, openWs, orbBtn, paintAgents, paintBack, paintHome, paintList, paintOneChats, paintOrbIdentity, paintRail, paintSplit, paintVt, paintWs, paneFrame, panes, pIcon, plus, pX, railMode, readSessions, readyIds, readyOrder, retileSoon, rFind, rList, rNew, root, rSet, rTog, setBtn, setSearch, setSize, settings, side, sizes, stepReady, swapped, syncOrb, syncSide, talkFromOrb, tidyBtn, titleOf, togBtn, toggleSide, top, tt, typing, unpeek, vtAll, vtList, windowMode, wsBtn, wsName });
+  const { focusOn, here, markMedia, offAppKeys, offFrameKeys, onMainChats, onScreen, paintTop, releaseSettings, soon } = keysPart({ aadVars, allOpenNow, paintGbar: () => gbarApi?.paintGbar(), anim, api, appKeyOf, applySizes, appName, behindThread, chanTitle, chatAction, chatParts, chatWindows, closeAll, closeChat, closeDesk, closeTidy, closeWs, cTop, curChat, cX, deskOfNode, desks, doc, DRAFT, el, FEED, feedBack, feedGone, feedOn, feedTitle, findBtn, focusIn, focusLeave, focusOut, FRAME_KEYS, goApp, grip, hBack, hidePanel, hMid, homeComposer, host, isAppKey, KEY_LIKE, khMarks, linkBack, listBack, macHoles, mainChats, MODE_KEYS, MODE_LABELS, modeBars, narrow, newBtn, NOTE, noteOn, noteTitle, one, oneBar, oneBack, oneSplit, openAll, openTidy, openWs, orbBtn, paintAgents, paintBack, paintHome, paintList, paintOneChats, paintOrbIdentity, paintRail, paintSplit, paintVt, paintWs, paneFrame, panes, pIcon, plus, pX, railMode, readSessions, readyIds, readyOrder, retileSoon, rFind, rList, rNew, root, rSet, rTog, setBtn, setSearch, setSize, settings, side, sizes, stepReady, swapped, syncOrb, syncSide, talkFromOrb, tidyBtn, titleOf, togBtn, toggleSide, top, tt, typing, unpeek, vtAll, vtList, windowMode, wsBtn, wsName });
   sidetabsLate({ paintTop });
   sidepaintLate({ here });
   tabsLate({ here, markMedia, paintTop });
@@ -768,7 +774,7 @@ export default function desktop(api) {
   return () => {
     offAppKeys?.();
     offFrameKeys?.();
-    headFit.off(); barKeep.off(); delete wsBtn.wizMenuMore;
+    gbarApi?.disposeGbar(); headFit.off(); barKeep.off(); delete wsBtn.wizMenuMore;
     offPanes(); for (const v of paneVars) root.style.removeProperty(v);
     for (const k of ['aadPaneSide', 'aadDockEdge', 'aadPaneTiled', 'aadMode', 'aadAppSide']) delete root.dataset[k];
     swapMo?.disconnect(); ownMo?.disconnect();
