@@ -239,10 +239,16 @@
     const msg = box.dataset.rbMsg, group = box.dataset.rbGroup, k = rbKey(sid, msg, group);
     if (!msg || !group) return true;
     const had = rmOf(sid, { msg, group }); if (had) { ctx.toast?.('◷', 'Reminder already set · ' + had.label); return true; }
-    window.WosBoomerang.remind({ sessionId: sid, text: group, onSet(r) {
+    const opened = window.WosBoomerang.remind({ sessionId: sid, agent: String(ctx.agent || ''), key: k, text: group, onSet(r) {
       rmSet.delete(k); rmSet.set(k, { id: r.id, button: btn.dataset.rb, label: r.label }); rmSave();
       ctx.toast?.('◷', 'Reminder set · ' + r.label); ctx.repaint?.();
+      // This was the reply's last open ask: its waiting answers go now, as the last tap would send them (the reminder
+      // itself is never part of that message). The row on screen after the repaint, else the tapped one.
+      if (!rbBatch.get(sid)?.taps.some(t => t.message === msg)) return;
+      let now = null; try { now = document.querySelector(`.ch-rb[data-rb-msg="${CSS.escape(msg)}"][data-rb-group="${CSS.escape(group)}"]`); } catch (_) {}
+      if (!rbOthersOpen(now || box, sid)) void rbFlush(sid);
     } });
+    if (!opened) ctx.toast?.('◷', 'Saving that reminder…');
     return true;
   }
   const tapsOfText = s => KIT()?.tapsOf ? KIT().tapsOf(s).taps : [];
@@ -409,7 +415,7 @@
     if (!sid || form.length < 2) return '';
     const waiting = rbBatch.get(sid)?.taps || [], waits = g => waiting.some(t => t.group === g.group && [g.msg, ...(Array.isArray(g.also) ? g.also : [])].includes(t.message));
     if (!form.some(waits)) return '';
-    const n = form.filter(g => rbPick(g, picks)).length;
+    const n = form.filter(g => rbPick(g, picks) || rmOf(sid, g)).length;
     return n && n < form.length ? `<button type="button" class="ch-rb-send" data-rb-send="${esc(form[0].msg)}" data-morph-key="rbs:${esc(form[0].msg)}">Send ${n} of ${form.length}</button>` : '';
   }
   // Under a reply whose picks wait for its other groups (issue 2334): how many are answered, and when they go.
@@ -418,7 +424,7 @@
     if (!sid || form.length < 2) return '';
     const waiting = rbBatch.get(sid)?.taps || [], waits = g => waiting.some(t => t.group === g.group && [g.msg, ...(Array.isArray(g.also) ? g.also : [])].includes(t.message));
     if (!form.some(waits)) return '';
-    const n = form.filter(g => rbPick(g, picks)).length;
+    const n = form.filter(g => rbPick(g, picks) || rmOf(sid, g)).length;
     return n < form.length ? `<p class="ch-rb-wait" role="status" data-morph-key="rbw:${esc(form[0].msg)}">${n} of ${form.length} answered · sends when all are answered, or with your next message</p>` : '';
   }
   // The thread's tap message: one quiet line per tap (core/chats-attach.js turnHtml and the outbox's pending copy).

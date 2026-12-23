@@ -11,10 +11,12 @@ import vm from 'node:vm';
 const read = p => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const GROUP = (group, ...b) => `[WIZARD_BUTTONS_V1]${JSON.stringify({ group, buttons: b.map(([id, label]) => ({ id, label })) })}[/WIZARD_BUTTONS_V1]`;
 const REPLY = `How would you like to follow up on the draft?\n${GROUP('Review the draft', ['task', 'Add a task'], ['remind', 'Set a reminder'])}`;
-const rows = [{ role: 'user', timestamp: 1, content: 'I finished the draft' }, { id: 41, role: 'assistant', timestamp: 2, content: REPLY }];
+const TWO = `Two things.\n${GROUP('Desk', ['grid', 'Grid'], ['list', 'List'])}\n${GROUP('Review the draft', ['task', 'Add a task'], ['remind', 'Set a reminder'])}`;
+const rowsOf = content => [{ role: 'user', timestamp: 1, content: 'I finished the draft' }, { id: 41, role: 'assistant', timestamp: 2, content }];
 const storage = (m = new Map()) => ({ getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) });
 
-function world({ on = true, store = storage() } = {}) {
+function world({ on = true, store = storage(), reply = REPLY, agent = '' } = {}) {
+  const rows = rowsOf(reply), groups = [...reply.matchAll(/"group":"([^"]+)"/g)].map(m => m[1]);
   const docEl = { dataset: { tweaks: on ? 'wizard/reminder-picker' : '' } }, opened = [];
   const ctx = { URL, Intl, Date, JSON, Promise, Map, Set, navigator: {}, setTimeout, clearTimeout, CSS: { escape: s => String(s) },
     location: { origin: 'https://box.example', href: 'https://box.example/wizard-os-home/' },
@@ -22,11 +24,11 @@ function world({ on = true, store = storage() } = {}) {
     addEventListener() {}, localStorage: store, WosBoomerang: { remind: o => { opened.push(o); return true; } } };
   ctx.window = ctx; modelContext(ctx); vm.createContext(ctx);
   vm.runInContext(read('web/core/chat-kit.js'), ctx); vm.runInContext(read('web/core/action-cards.js'), ctx);
-  const sent = [], toasts = [], c = { sid: 's1', send: async t => { sent.push(t); return { id: 'ob' }; }, repaint() {}, toast: (i, t) => toasts.push(t) };
-  // The reply's one row on screen, as core/chats-bind.js hands a tap to replyTap.
-  const cls = new Set(['ch-rb']), el = { querySelectorAll: q => q === '.ch-rb[data-rb-group]' ? [box] : [] };
-  const box = { dataset: { rbMsg: '41', rbGroup: 'Review the draft' }, classList: { contains: k => cls.has(k) }, closest: q => q === '.msg' ? el : null };
-  const tap = (id, label) => ctx.WosActionCards.replyTap({ dataset: { rb: id }, textContent: label, disabled: false, getAttribute: () => 'false', closest: q => q === '.ch-rb' ? box : null }, c);
+  const sent = [], toasts = [], c = { sid: 's1', agent, send: async t => { sent.push(t); return { id: 'ob' }; }, repaint() {}, toast: (i, t) => toasts.push(t) };
+  // The reply's rows on screen, as core/chats-bind.js hands a tap to replyTap.
+  const el = { querySelectorAll: q => q === '.ch-rb[data-rb-group]' ? boxes : [] };
+  const boxes = groups.map(group => ({ dataset: { rbMsg: '41', rbGroup: group }, classList: { contains: k => k === 'ch-rb' }, closest: q => q === '.msg' ? el : null }));
+  const tap = (id, label, group = 'Review the draft') => ctx.WosActionCards.replyTap({ dataset: { rb: id }, textContent: label, disabled: false, getAttribute: () => 'false', closest: q => q === '.ch-rb' ? boxes.find(b => b.dataset.rbGroup === group) : null }, c);
   const draw = () => { const [tn] = ctx.WosChat.parseRows(rows); return ctx.WosActionCards.replyHtml(tn.a.btext, tn.a.buttons, s => `<p>${s}</p>`, ctx.WosActionCards.replyPicks([tn], 's1')); };
   return { opened, sent, toasts, tap, draw, docEl };
 }
@@ -39,6 +41,7 @@ test('switch on: Set a reminder opens the picker with the ask as its text and se
   assert.equal(w.sent.length, 0, 'opening sends no chat reply');
   assert.equal(w.opened.length, 1, 'the picker opened');
   assert.equal(w.opened[0].sessionId, 's1'); assert.equal(w.opened[0].text, 'Review the draft', 'the reminder text from the original action');
+  assert.equal(w.opened[0].agent, '', 'main: the window\'s own route');
   // Cancel = the picker closes without onSet: the row is exactly as before
   const before = w.draw();
   assert.doesNotMatch(before, /Reminder set|ch-rb picked|aria-pressed="true"/, 'the original choices unchanged');
@@ -60,6 +63,29 @@ test('switch on: Set a reminder opens the picker with the ask as its text and se
   assert.equal(w.sent.length, 1); assert.match(w.sent[0], /^Tapped Add a task · Review the draft\n\[WIZARD_TAPS_V1\]/);
 });
 
+test('a routed window hands its own agent to the picker (main and a routed agent can share one thread id)', async () => {
+  for (const agent of ['host', 'container', 'restricted', '']) {
+    const w = world({ agent }); w.tap('remind', 'Set a reminder'); await flush();
+    assert.equal(w.opened[0].agent, agent, agent || 'main');
+  }
+});
+
+test('a reminder on the last open ask sends the reply\'s waiting answers (without the reminder); the counts include it', async () => {
+  const w = world({ reply: TWO });
+  w.tap('grid', 'Grid', 'Desk'); await flush();
+  assert.equal(w.sent.length, 0, 'the other ask is open: the pick waits');
+  assert.match(w.draw(), /1 of 2 answered/);
+  w.tap('remind', 'Set a reminder'); await flush();
+  assert.equal(w.sent.length, 0, 'opening the picker sends nothing');
+  w.opened[0].onSet({ id: 'job-1', label: 'Fri, Jan 2, 14:30' }); await flush();
+  assert.equal(w.sent.length, 1, 'all asks answered: the waiting answer goes');
+  assert.match(w.sent[0], /^Tapped Grid · Desk\n\[WIZARD_TAPS_V1\]/); assert.doesNotMatch(w.sent[0], /reminder/i, 'the reminder is not in it');
+  // a reminder first, then the other ask: that answer goes at once, as for any last open ask
+  const v = world({ reply: TWO }); v.tap('remind', 'Set a reminder'); await flush(); v.opened[0].onSet({ id: 'job-2', label: 'Fri, Jan 2, 14:30' });
+  assert.equal(v.sent.length, 0);
+  assert.doesNotMatch(v.draw(), /answered/, 'no waiting note: nothing waits');
+});
+
 test('switch off: Set a reminder is sent to the agent as before and no picker opens', async () => {
   const w = world({ on: false });
   w.tap('remind', 'Set a reminder'); await flush();
@@ -70,10 +96,11 @@ test('switch off: Set a reminder is sent to the agent as before and no picker op
 test('the picker: quick times and the same date, time and time zone controls; Set reminder posts ONE remind job for this thread, never a Snooze', async () => {
   const posts = [], defers = [];
   const fetch = async (url, init = {}) => { if (init.method === 'POST') { const b = JSON.parse(init.body); posts.push({ url, b }); return { ok: true, status: 201, json: async () => ({ id: 'job-' + posts.length, ...b }) }; } return { ok: true, status: 200, json: async () => ({ schedules: [] }) }; };
-  for (const agent of ['', 'host']) {
+  // [agentOf's answer, the window's route handed in, the job's agent]
+  for (const [pinned, route, agent] of [['', undefined, ''], ['host', undefined, 'host'], ['host', '', ''], ['', 'container', 'container']]) {
     posts.length = 0;
-    const b = boomerang({ fetch, WizLive: { defer: async id => { defers.push(id); return true; }, session: id => ({ id }), agentOf: () => agent } }), set = [];
-    const { form, text } = openRemind(b, { sessionId: 's1', text: 'Review the draft', onSet: r => set.push(r) });
+    const b = boomerang({ fetch, WizLive: { defer: async id => { defers.push(id); return true; }, session: id => ({ id }), agentOf: () => pinned } }), set = [];
+    const { form, text } = openRemind(b, { sessionId: 's1', agent: route, text: 'Review the draft', onSet: r => set.push(r) });
     for (const w of ['Set a reminder', 'Review the draft', 'Later today', 'Tomorrow', 'Date', 'Time', 'Time zone', 'Cancel', 'Set reminder']) assert.ok(text.includes(w), w);
     assert.doesNotMatch(text, /Someday|Other date|come back|Add a note/, 'a reminder, not a snooze');
     assert.ok(form.querySelector('[data-boom-calendar]') && form.querySelector('[name="timezone"]'), 'the Snooze calendar and time zone controls');
@@ -91,6 +118,15 @@ test('the picker: quick times and the same date, time and time zone controls; Se
     assert.deepEqual(b.events.filter(e => /snooze|boomerang-set/.test(e)), [], 'no Snooze events');
   }
   assert.deepEqual(defers, [], 'the chat is never snoozed');
+  // a slow save keeps its reply group busy: a dismissed picker's save and a new picker never make two
+  const slow = [], never = new Promise(() => {}), b2 = boomerang({ fetch: (url, init = {}) => init.method === 'POST' ? (slow.push(url), never) : fetch(url, init) });
+  const { form } = openRemind(b2, { sessionId: 's1', key: 'k1', text: 'Review the draft' });
+  form.querySelector('[name="date"]').value = '2099-01-02'; form.querySelector('[name="time"]').value = '09:00';
+  void form.onsubmit({ preventDefault() {} }); await flush();
+  b2.B.close();
+  assert.equal(b2.B.remind({ sessionId: 's1', key: 'k1', text: 'Review the draft' }), false, 'no second picker while it saves');
+  assert.equal(slow.length, 1);
+  assert.equal(b2.B.remind({ sessionId: 's1', key: 'k2', text: 'Another ask' }), true, 'another ask still opens');
   // no text: nothing opens
   const b = boomerang({ fetch }); assert.equal(b.B.remind({ sessionId: 's1', text: '  ' }), false);
 });

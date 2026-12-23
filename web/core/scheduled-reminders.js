@@ -35,7 +35,8 @@
   const DEV=()=>{const d=window.WizardOSDevice;return d&&typeof d.watchRun==='function'?d:null};
   const live=()=>window.WizLive||null;
   // The job's agent: this thread's routed agent, else the scheduler's default (main).
-  const agentField=sid=>{const ag=live()?.agentOf?.(sid)||'';return /^[a-z][a-z0-9-]{0,30}$/.test(ag)&&ag!=='hermes'?{agent:ag}:{}};
+  // `agent` (a reply's tap): the route the window already resolved ('' = main); else this id's own agent.
+  const agentField=(sid,agent)=>{const ag=typeof agent==='string'?agent:live()?.agentOf?.(sid)||'';return /^[a-z][a-z0-9-]{0,30}$/.test(ag)&&ag!=='hermes'?{agent:ag}:{}};
   const titleOf=r=>live()?.session?.(r.session_id)?.title||r.context||'Snooze';
   const openThread=sid=>{const href=location.pathname+'?session='+encodeURIComponent(sid);if(!window.WizCore?.deeplink?.route(href))location.href=href};
   /* The phone app's reply watcher polls /wizard/hermes/v1/runs/wzb_<id>; the scheduler answers "completed" once the
@@ -181,9 +182,12 @@
    * times only fill the fields; Set reminder posts ONE kind "remind" schedule for this thread (the box delivers it in
    * the thread, wizard-agent-service scheduler) and hands it to opts.onSet. Nothing is sent to the agent and the chat
    * is never snoozed or archived. Cancel, ×, Esc or a tap outside close it with nothing done.
-   * opts: { sessionId, text, onSet({ id, due_at, timezone, label }) }. */
+   * opts: { sessionId, agent (the window's resolved route), key (the reply group), text, onSet({ id, due_at, timezone, label }) }.
+   * Returns false (nothing opens) while that key's reminder is still being saved, so a dismissed picker's slow save and a
+   * new picker never make two. */
+  const remindSaving=new Set();
   function remind(opts){
-    const text=String(opts?.text||'').replace(/\s+/g,' ').trim().slice(0,500);if(!opts?.sessionId||!text)return false;
+    const text=String(opts?.text||'').replace(/\s+/g,' ').trim().slice(0,500),key=String(opts?.key||opts?.sessionId||'');if(!opts?.sessionId||!text||remindSaving.has(key))return false;
     close();restoreFocus=document.activeElement;const zone=zoneNow(),p=preset('tomorrow-am',zone);
     sheet=document.createElement('div');sheet.className='boom-sheet';sheet.innerHTML=`<form class="boom-card boom-remind" data-boom-form role="dialog" aria-modal="true" aria-labelledby="boom-title"><header><span aria-hidden="true">◷</span><b id="boom-title">Set a reminder</b><button type="button" data-boom-close aria-label="Close">×</button></header><p class="boom-remind-text">${esc(text)}</p><section class="boom-quick" aria-label="Quick times"><div class="boom-presets">${presetButtons(zone,'',REMIND_PRESETS)}</div></section><section class="boom-exact" aria-label="Date and time">${fieldsHtml(p,zone,'Time zone')}</section><p class="boom-error" role="alert"></p><footer><button type="button" data-boom-close>Cancel</button><button type="submit" class="primary">Set reminder</button></footer></form>`;
     document.body.append(sheet);const form=sheet.querySelector('form');renderCalendar(form);let saving=false;
@@ -195,11 +199,11 @@
     },true);
     form.addEventListener('change',e=>{if(e.target.name==='timezone'){refreshPresets();renderCalendar(form)}else if(e.target.name==='date'||e.target.name==='time')refreshPresets();calendarChange(e,form)});
     form.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();return}calendarKey(e,form)});
-    form.onsubmit=async e=>{e.preventDefault();const error=form.querySelector('.boom-error'),submit=form.querySelector('[type=submit]');error.textContent='';if(submit.disabled||saving)return;saving=true;submit.disabled=true;
+    form.onsubmit=async e=>{e.preventDefault();const error=form.querySelector('.boom-error'),submit=form.querySelector('[type=submit]');error.textContent='';if(submit.disabled||saving||remindSaving.has(key))return;saving=true;submit.disabled=true;let posting=false;
       try{const timezone=form.timezone.value,due_at=wallToUtc(form.date.value,form.time.value,timezone);if(Date.parse(due_at)<=Date.now())throw new Error('Choose a future date and time.');
-        const job=await req(API,{method:'POST',headers:J,body:JSON.stringify({name:('Reminder · '+text).slice(0,150),kind:'remind',when:{once:due_at},timezone,thread:opts.sessionId,prompt:text,...agentField(opts.sessionId)})});
+        remindSaving.add(key);posting=true;const job=await req(API,{method:'POST',headers:J,body:JSON.stringify({name:('Reminder · '+text).slice(0,150),kind:'remind',when:{once:due_at},timezone,thread:opts.sessionId,prompt:text,...agentField(opts.sessionId,opts.agent)})});
         const r={id:String(job?.id||''),due_at:job?.when?.once||due_at,timezone:validZone(job?.timezone)?job.timezone:timezone};r.label=when(r);close();try{opts.onSet?.(r)}catch{}
-      }catch(err){error.textContent=err.message||'Could not set the reminder';submit.disabled=false}finally{saving=false}};
+      }catch(err){error.textContent=err.message||'Could not set the reminder';submit.disabled=false}finally{saving=false;if(posting)remindSaving.delete(key)}};
     form.querySelector('[data-boom-close]').focus();return true;
   }
   async function cancel(id){const sid=reminders.find(r=>r.id===id)?.session_id;await req(`${API}/${encodeURIComponent(id)}`,{method:'DELETE'});reminders=reminders.filter(r=>r.id!==id);emit();close();void refresh();const s=sid&&live()?.session?.(sid);if(s?.deferred&&!s.archived&&!nextFor(sid))void live().restore?.(sid)} // no snooze left: back in the list
