@@ -56,7 +56,7 @@ body[data-hour="midnight"] { --wall: #1d1a2b; --plank: #33283a; --plank2: #2a213
 
 /* Alerts and drafts (wizard-ux issue 3217): what Classic's Inbox shows besides chats, drawn by WizardLook.inbox.mount
  * on a plate in this Look's theme colours (ink on bg, accent edges), so it reads on every background. */
-.wl-inbox { display: grid; gap: 10px; margin: 10px 12px; padding: 10px 12px; background: #1f1510; color: #f3e6c8; border: 1px solid #f2c14e; border-radius: 10px; font: inherit; }
+.wl-inbox { display: grid; gap: 10px; margin: 10px 12px; padding: 10px 12px; max-height: 36vh; overflow-y: auto; overscroll-behavior: contain; flex: none; background: #1f1510; color: #f3e6c8; border: 1px solid #f2c14e; border-radius: 10px; font: inherit; }
 .wl-inbox[hidden] { display: none; }
 .wl-inbox .wl-h { margin: 0 0 4px; font-size: 14px; font-weight: 700; color: #f3e6c8; }
 .wl-inbox .wl-list { display: grid; gap: 4px; }

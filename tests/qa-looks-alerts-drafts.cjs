@@ -8,7 +8,8 @@
 //  - tapping an alert opens it over the Look; tapping the new chat's draft opens Wizard's composer holding its words,
 //    and tapping the chat's draft opens that chat (QA_OPEN=terminal,simple picks the Looks that also tap; default all).
 // QA_WEB=<dir>/web serves another build (QA_EXPECT=broken then expects no rows), QA_OUT=<dir> keeps screenshots,
-// QA_CASES=phone,desktop,narrow, QA_LOOKS=terminal,simple picks Looks.
+// QA_CASES=phone,desktop,narrow, QA_LOOKS=terminal,simple picks Looks. QA_MANY=1: 25 alerts and 23 drafts; then every chat
+// row and each "Show all N" stays reachable (scrolled to, it is the element under the finger), and Show all lists them all.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const fs = require('node:fs'), path = require('node:path');
@@ -25,11 +26,22 @@ const ROWS = [
   { id: 'qa-r1', title: 'Weekend plans', at: now - 60 * 6e4 },
   { id: 'qa-r2', title: 'Press notes', at: now - 2 * 36e5 },
 ].map(shape);
+const MANY = process.env.QA_MANY === '1';
 const NOTES = [
   { id: 'qa-alert', title: 'Backup did not finish', message: 'The disk is 96% full.', time: sec - 5 * 60, source: 'agent', priority: 4, read: false, archived: false },
   { id: 'qa-sniper', title: 'Sniper: price dropped', message: 'The flight is 20% cheaper.', time: sec - 40 * 60, source: 'agent', priority: 3, read: false, archived: false },
 ];
 const DRAFTS = { 'new:qadraft1': { text: 'DRAFTWORDS remind me to call the plumber', files: [], at: now - 10 * 6e4 }, 'direct:qa-r1': { text: 'DRAFTWORDS maybe Saturday', files: [], at: now - 20 * 6e4 } };
+if (MANY) {
+  for (let i = 0; i < 23; i++) NOTES.push({ id: 'qa-more-' + i, title: 'More alert ' + i, message: 'm', time: sec - (60 + i) * 60, source: 'agent', priority: 3, read: false, archived: false });
+  for (let i = 0; i < 21; i++) DRAFTS['new:qamore' + String(i).padStart(3, '0')] = { text: 'DRAFTWORDS more ' + i, files: [], at: now - (30 + i) * 6e4 };
+}
+// Scrolled into view, is it the element a tap there hits?
+const reach = (f, sel) => f.evaluate(sel => [...document.querySelectorAll(sel)].map(b => {
+  b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+  const hit = x >= 0 && y >= 0 && x < innerWidth && y < innerHeight ? document.elementFromPoint(x, y) : null;
+  return !!hit && (hit === b || b.contains(hit));
+}), sel);
 const AGENTS = [{ id: 'hermes', label: 'Archimedes', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'a', hue: 260 }, model: { provider: 'anthropic', model: 'claude-opus-4' } }];
 const VARIANTS = { phone: { w: 390, h: 844, phone: true }, phone412: { w: 412, h: 892, phone: true }, desktop: { w: 1440, h: 900 }, narrow: { w: 900, h: 800 } };
 const cases = (process.env.QA_CASES || 'phone,desktop,narrow').split(',');
@@ -131,6 +143,21 @@ async function backToLook(page) {
           const s = await seen(f);
           await f.evaluate(() => window.scrollTo(0, 0)); await nap(200);
           await shot(page, `${look}-${name}.png`);
+          if (MANY) {
+            const chats = await reach(f, 'button[data-id]');
+            assert.ok(chats.length >= 3 && chats.every(Boolean), 'every chat row reachable with many alerts: ' + JSON.stringify(chats));
+            const more = await reach(f, 'button[data-more]');
+            assert.equal(more.length, 2, 'a Show all for alerts and one for drafts'); assert.ok(more.every(Boolean), 'Show all reachable: ' + JSON.stringify(more));
+            for (const k of ['alerts', 'drafts']) { const b = f.locator(`button[data-more="${k}"]`); await b.scrollIntoViewIfNeeded(); await b.click(); }
+            assert.equal(await f.evaluate(() => document.querySelectorAll('button[data-alert]').length), 25);
+            assert.equal(await f.evaluate(() => document.querySelectorAll('button[data-draft]').length), 23);
+            const last = await reach(f, 'button[data-alert="qa-more-22"]');
+            assert.deepEqual(last, [true], 'the 25th alert reachable after Show all');
+            const chats2 = await reach(f, 'button[data-id]');
+            assert.ok(chats2.every(Boolean), 'chats still reachable after Show all: ' + JSON.stringify(chats2));
+            await f.evaluate(() => window.scrollTo(0, 0)); await nap(200); await shot(page, `${look}-${name}-many.png`);
+            return;
+          }
           if (broken) {
             assert.equal(s.alerts.length + s.drafts.length, 0, 'the old build shows no alert or draft rows');
             assert.ok(!/Backup did not finish|Sniper/.test(s.text), 'no alert title anywhere in the Look');

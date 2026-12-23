@@ -45,7 +45,7 @@ body[data-names="false"] .sheep .name { display: none; }
 
 /* Alerts and drafts (wizard-ux issue 3217): what Classic's Inbox shows besides chats, drawn by WizardLook.inbox.mount
  * on a plate in this Look's theme colours (ink on bg, accent edges), so it reads on every background. */
-.wl-inbox { display: grid; gap: 10px; margin: 10px 12px; padding: 10px 12px; background: #13261a; color: #eef6e4; border: 1px solid #7cc35c; border-radius: 10px; font: inherit; }
+.wl-inbox { display: grid; gap: 10px; margin: 10px 12px; padding: 10px 12px; max-height: 36vh; overflow-y: auto; overscroll-behavior: contain; flex: none; background: #13261a; color: #eef6e4; border: 1px solid #7cc35c; border-radius: 10px; font: inherit; }
 .wl-inbox[hidden] { display: none; }
 .wl-inbox .wl-h { margin: 0 0 4px; font-size: 14px; font-weight: 700; color: #eef6e4; }
 .wl-inbox .wl-list { display: grid; gap: 4px; }
