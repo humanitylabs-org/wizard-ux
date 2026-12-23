@@ -173,7 +173,7 @@ test('the notices\' room follows the name and the buttons as they change size; t
     const ro = observers.find(o => o.seen.includes(appEl) && o.seen.includes(right));
     assert.ok(ro, 'the name and the buttons are watched for size');
     // the name grows and the buttons widen, with no resize event and no repaint of the bar
-    nameEnd = 340; searchAt = 1100; ro.fn();
+    nameEnd = 340; searchAt = 1100; ro.fn([{ target: appEl }, { target: right }]);
     assert.equal(w0.root.style.getPropertyValue('--aad-gbar-l'), '352px', 'the room starts after the longer name');
     assert.equal(w0.root.style.getPropertyValue('--aad-gbar-r'), '192px', 'the room ends before the wider buttons');
     // the narrow window (no title bar): the notices may leave the row again

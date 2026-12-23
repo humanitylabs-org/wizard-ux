@@ -134,7 +134,7 @@ export function gbarPart({ aadVars, api, appName, chatsEl, doc, el, head, icon, 
   // when the room moves #bar during it)
   let roomAsked = false;
   const roomSoon = () => { if (roomAsked) return; roomAsked = true; const go = () => { roomAsked = false; if (was) room(); }; if (api.frame) api.frame(go); else api.after(0, go); };
-  const sized = typeof ResizeObserver === 'function' ? new ResizeObserver(roomSoon) : null;
+  const sized = typeof ResizeObserver === 'function' ? new ResizeObserver(seen => { if (seen?.length) roomSoon(); }) : null;
   sized?.observe(appEl); sized?.observe(right);
   function stayInRow(on) {
     const stock = doc.getElementById?.('bar');
