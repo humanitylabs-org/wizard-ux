@@ -50,7 +50,9 @@
   "apps.open",
   "compose.open",
   "system.read",
-  "ai.read"
+  "ai.read",
+  "notifications.read",
+  "drafts.read"
  ],
  "options": [
   {

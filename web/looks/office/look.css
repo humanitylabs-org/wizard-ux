@@ -27,3 +27,14 @@ body[data-lights="night"] { --wall: #3d3a52; --wall2: #2f2c40; --floor: #3a3040;
 #doors > :last-child { margin-right: auto; }
 #talk { position: static; justify-self: center; transform: none; min-height: 44px; max-width: calc(100% - 128px); }
 #floor, #empty { padding-bottom: 190px; }
+
+/* Alerts and drafts (wizard-ux issue 3217): what Classic's Inbox shows besides chats, drawn by WizardLook.inbox.mount
+ * on a plate in this Look's theme colours (ink on bg, accent edges), so it reads on every background. */
+.wl-inbox { display: grid; gap: 10px; margin: 10px 12px; padding: 10px 12px; max-height: 36vh; overflow-y: auto; overscroll-behavior: contain; flex: none; background: #241a12; color: #f6ead6; border: 1px solid #e3a44c; border-radius: 10px; font: inherit; }
+.wl-inbox[hidden] { display: none; }
+.wl-inbox .wl-h { margin: 0 0 4px; font-size: 14px; font-weight: 700; color: #f6ead6; }
+.wl-inbox .wl-list { display: grid; gap: 4px; }
+.wl-inbox .wl-row { display: flex; align-items: baseline; gap: 10px; width: 100%; min-height: 40px; padding: 8px 10px; text-align: left; font: inherit; font-size: 14px; color: #f6ead6; background: #241a12; border: 1px solid #e3a44c; border-radius: 8px; cursor: pointer; }
+.wl-inbox .wl-row:focus-visible { outline: 2px solid #e3a44c; outline-offset: 2px; }
+.wl-inbox .wl-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wl-inbox .wl-m { flex: none; font-size: 12px; color: #f6ead6; }

@@ -31,6 +31,8 @@
  * With the switch off nothing here mounts, registers or fetches: Settings and boot are as they were.
  * Classic's Home cards (wizard-ux issue 3204): system.*, ai.*, status.counts, notifications.*, updates.* and
  * settings.open, read-only and each behind its own permission, answered field by field (systemOf, aiOf, notesOf, ...).
+ * Drafts (wizard-ux issue 3217): drafts.list / drafts.watch / drafts.open (permission drafts.read), the unsent drafts
+ * Classic's Inbox shows (its Drafts section and the draft marks on chat rows), without their words unless chats.read.
  *   WosLooks: { API, SWITCH, OPS, PERMS, ownOf(look), on, list(), chosen, active, choose(id, options?), adopt(v), consent(look),
  *               handle(op, args, ctx), chatRows(sessions, live, perms), words(perms), settle() } */
 (() => {
@@ -71,6 +73,9 @@
     { op: 'notifications.list', perm: 'notifications.read', args: '', returns: '[{ key, app, title, time, priority }]', does: 'The notifications waiting in the owner\'s Chats, newest first: the title only (never the message), app is the app it came from (\'\' for Wizard\'s own), priority 1 to 5.' },
     { op: 'notifications.watch', perm: 'notifications.read', args: '', returns: 'true', does: 'From now on the shell pushes { event: "notifications", data } (rows as notifications.list) when they change, at most once every 2 seconds.' },
     { op: 'notifications.open', perm: 'notifications.read', args: '{ key }', returns: 'true', does: 'The shell opens that notification the way its Chats row does, over the Look. The Look does not see it.' },
+    { op: 'drafts.list', perm: 'drafts.read', args: '', returns: '[{ id, chat_id, title, time }]', does: 'The unsent drafts Classic\'s Inbox shows, newest first: a new chat\'s draft (chat_id \'\', title \'New chat\') and a draft in a chat (chat_id that chat\'s id, title its title). Never the words (with chats.read each row also has `text`).' },
+    { op: 'drafts.watch', perm: 'drafts.read', args: '', returns: 'true', does: 'From now on the shell pushes { event: "drafts", data } (rows as drafts.list) when they change, at most once every 2 seconds.' },
+    { op: 'drafts.open', perm: 'drafts.read', args: '{ id }', returns: 'true', does: 'The shell opens that draft over the Look the way Classic\'s Inbox does: its chat with the words in the composer, or the new chat holding them. The Look does not see it.' },
     { op: 'updates.get', perm: 'system.read', args: '', returns: '{ available, version, latest, channel }', does: 'Whether a WizardOS update is waiting: version is the one installed, latest the newest on this box\'s channel (everyone or testers; \'\' when unknown).' },
     { op: 'updates.open', perm: 'system.read', args: '', returns: 'true', does: 'The shell opens Settings › About & updates over the Look. The owner installs from there; a Look never does.' },
     { op: 'settings.open', perm: null, args: '{ page? }', returns: 'true', does: 'The shell opens its Settings over the Look, at a page when one is named: ' + Object.keys(SETTINGS_PAGES).join(', ') + '.' },
@@ -88,6 +93,7 @@
     'system.read': 'See your server\'s CPU, memory, disk and machine status, and whether an update is waiting',
     'ai.read': 'See how much of your AI plans you have used this week',
     'notifications.read': 'See the titles of the notifications waiting in your Chats',
+    'drafts.read': 'See that you have unsent drafts and which chat each is in (not what they say)',
   });
   const words = perms => (Array.isArray(perms) ? perms : []).filter(p => Object.hasOwn(PERMS, p)).map(p => PERMS[p]);
   // What a Look brings its own of (try-wizard issue 450): 'chats' when it lists and opens chats, 'apps' when it lists and
@@ -230,6 +236,35 @@
       .map(i => ({ key: i.id.slice(0, 128), app: plain(i.app || i.from || '', 64), title: plain(i.title, 160), time: num(i.time) || 0, priority: Math.max(1, Math.min(5, Math.round(num(i.priority) || 3))) }))
       .sort((a, b) => b.time - a.time);
   }
+  /* D: WosChat.drafts (core/chat-kit.js), S: the live sessions. The drafts Classic's Inbox shows (wizard-ux issue 3217):
+   * its Drafts section (unsent new chats: the 'new' and saved 'new:<id>' slots, core/chats-drafts.js newDrafts) and the
+   * draft mark on a chat row ('direct:<id>' of a chat on the owner's list). A reply waiting on a notification is shown by
+   * that notification's thread while a package lists them (WosSkinHost.inboxThreads), so it is not a draft there either.
+   * The words only with chats.read. */
+  const NEW_DRAFT = /^new(:[a-z0-9]{4,40})?$/;
+  function draftsOf(D, sessions, perms) {
+    let all = {}; try { all = D?.all?.() || {}; } catch (_) {}
+    const read = (perms || []).includes('chats.read'), rows = [];
+    const chats = new Map((Array.isArray(sessions) ? sessions : []).filter(s => isObj(s) && typeof s.id === 'string' && s.id && !s.hidden && !s.archived).map(s => [s.id, s]));
+    const inbox = !!globalThis.WosSkinHost?.inboxThreads;
+    for (const k of Object.keys(isObj(all) ? all : {}).slice(0, 400)) {
+      const raw = all[k], d = (() => { try { return D.get(k); } catch (_) { return null; } })();
+      if (!isObj(raw) || !d) continue;
+      const text = String(d.text || ''), files = Array.isArray(d.files) ? d.files.length : 0, rp = d.reply;
+      let chat = '', title = '';
+      if (NEW_DRAFT.test(k)) {
+        if (!(text.trim() || files || (rp && !rp.quote && !(inbox && /^notifications:/.test(rp.key || ''))))) continue;
+        title = 'New chat';
+      } else if (k.startsWith('direct:') && chats.has(k.slice(7))) {
+        if (!(text.trim() || files || rp)) continue;
+        chat = k.slice(7); title = plain(chats.get(chat).title || 'New chat', 120);
+      } else continue;
+      const row = { id: k.slice(0, 200), chat_id: chat, title, time: msOf(raw.at) };
+      if (read) row.text = plain(text, 200);
+      rows.push(row);
+    }
+    return rows.sort((a, b) => b.time - a.time).slice(0, 100);
+  }
   // d: WosUpdates' status. Whether a WizardOS update is waiting, and on which channel.
   function updatesOf(d) {
     const v = x => typeof x === 'string' ? x.slice(0, 40) : '';
@@ -257,8 +292,9 @@
       case 'system.get': { const src = ctx.sources?.() || {}; await ctx.fresh?.('system'); return { ok: true, result: systemOf(src.resources) }; }
       case 'ai.usage': { const src = ctx.sources?.() || {}; await ctx.fresh?.('ai'); return { ok: true, result: aiOf(src.resources, src.usage) }; }
       case 'notifications.list': return { ok: true, result: notesOf(ctx.sources?.()?.bell) };
+      case 'drafts.list': return { ok: true, result: draftsOf(ctx.sources?.()?.drafts, ctx.live?.()?.sessions, ctx.look.permissions) };
       case 'updates.get': { let d = null; try { const U = ctx.sources?.()?.updates; d = U ? await U.load() : null; } catch (_) {} return { ok: true, result: updatesOf(d) }; }
-      case 'system.watch': case 'ai.watch': case 'notifications.watch': ctx.feed?.(op.split('.')[0]); return { ok: true, result: true };
+      case 'system.watch': case 'ai.watch': case 'notifications.watch': case 'drafts.watch': ctx.feed?.(op.split('.')[0]); return { ok: true, result: true };
     }
     if (op === 'settings.open' || op === 'updates.open') {
       const page = op === 'updates.open' ? 'updates' : isObj(args) && args.page != null ? args.page : '';
@@ -275,6 +311,17 @@
       if (!sh) return { ok: false, error: 'not-ready' };
       ctx.away?.('thread', '');
       let done = false; try { done = !!sh.openNote?.(key); } catch (_) {}
+      if (!done) { ctx.back?.(); return { ok: false, error: 'failed' }; }
+      ctx.opened?.(); return { ok: true, result: true };
+    }
+    if (op === 'drafts.open') {
+      if (!id) return { ok: false, error: 'bad-args' };
+      const d = draftsOf(ctx.sources?.()?.drafts, ctx.live?.()?.sessions, []).find(r => r.id === id);
+      if (!d) return { ok: false, error: 'not-found' };
+      if (!sh) return { ok: false, error: 'not-ready' };
+      // A chat's draft: that chat, whose composer holds it (as Classic's row); a new chat's: the new chat holding it.
+      ctx.away?.(d.chat_id ? 'thread' : 'compose', d.chat_id || '');
+      let done = false; try { if (d.chat_id) { sh.openThread(d.chat_id); done = true; } else done = !!sh.openDraft?.(d.id); } catch (_) {}
       if (!done) { ctx.back?.(); return { ok: false, error: 'failed' }; }
       ctx.opened?.(); return { ok: true, result: true };
     }
@@ -893,7 +940,7 @@
    * so while it is on screen they refresh at Home's own pace; no polling of its own. A *.watch push goes only when the
    * answer changed (a new reading time alone is no change), at most once every FEED_GAP. */
   const FEED_GAP = 2000, FRESH_MS = { system: 20000, ai: 70000 };
-  const sources = () => ({ resources: window.WosResources, usage: window.WosUsage, bell: window.WosBell, updates: window.WosUpdates });
+  const sources = () => ({ resources: window.WosResources, usage: window.WosUsage, bell: window.WosBell, updates: window.WosUpdates, drafts: window.WosChat?.drafts });
   function viewer(c) {
     if (!c || c.viewer) return; c.viewer = true;
     try { window.WosResources?.watch?.(c.frame); } catch (_) {}
@@ -905,7 +952,8 @@
     if (Date.now() - (at || 0) < FRESH_MS[kind]) return;
     return Promise.race([Promise.resolve().then(() => R.update?.(true)).catch(() => {}), new Promise(r => setTimeout(r, 4000))]);
   }
-  const FEEDS = { system: () => systemOf(window.WosResources), ai: () => aiOf(window.WosResources, window.WosUsage), notifications: () => notesOf(window.WosBell) };
+  const FEEDS = { system: () => systemOf(window.WosResources), ai: () => aiOf(window.WosResources, window.WosUsage), notifications: () => notesOf(window.WosBell),
+    drafts: () => draftsOf(window.WosChat?.drafts, window.WizLive?.sessions, cur?.look?.permissions) };
   const feedKey = d => JSON.stringify(d, (k, v) => k === 'at' ? undefined : v);
   function feed(kind) {
     const c = cur; if (!c || c.feeds[kind] || !FEEDS[kind]) return;
@@ -918,6 +966,14 @@
     };
     const poke = () => { if (!f.t) push(); };
     if (kind === 'notifications') { try { f.off = window.WosBell?.watch?.(poke) || null; } catch (_) {} return; }
+    // A draft saved or sent here (chat-kit's wos:drafts-keys), on another tab (storage), or its chat renamed or gone.
+    if (kind === 'drafts') {
+      const st = e => { if (!e || e.key == null || e.key === 'wos.chat.drafts.v1') poke(); };
+      window.addEventListener('wos:drafts-keys', poke); window.addEventListener('storage', st);
+      let live = null; try { live = window.WizLive?.onChange?.(poke) || null; } catch (_) {}
+      f.off = () => { window.removeEventListener?.('wos:drafts-keys', poke); window.removeEventListener?.('storage', st); try { live?.(); } catch (_) {} };
+      return;
+    }
     viewer(c);
     window.addEventListener('wos:resources', poke);
     f.off = () => window.removeEventListener?.('wos:resources', poke);
@@ -1019,7 +1075,7 @@
   }
 
   window.WosLooks = { API, SWITCH, CLASSIC, OPS, PERMS, WINDOWS, PLACES, SETTINGS_PAGES, words, ownOf, manifest, optionsOf, chatRows, handle,
-    countsOf, systemOf, aiOf, notesOf, updatesOf,
+    countsOf, systemOf, aiOf, notesOf, draftsOf, updatesOf,
     get on() { return on(); }, get chosen() { return { ...state.chosen }; },
     get chosenName() { return state.chosen.id === CLASSIC ? 'Classic' : state.looks?.find(l => l.id === state.chosen.id)?.name || ''; }, get active() { return state.active; }, get state() { return { chosen: { ...state.chosen }, active: state.active, skipped: state.skipped, notice: state.notice, looks: state.looks?.map(l => l.id) || null }; },
     list, choose, adopt, consent, settle, setOption, subscribe: fn => { subs.add(fn); return () => subs.delete(fn); } };

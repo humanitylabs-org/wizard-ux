@@ -97,3 +97,5 @@
   L.chats.watch(r => { rows = r || []; paint(); }).catch(() => {});
   setInterval(paint, 60000);
 })();
+// Alerts and drafts, as Classic's Inbox shows them (wizard-ux issue 3217).
+window.WizardLook.inbox?.mount(document.getElementById('wl-inbox'));

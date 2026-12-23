@@ -107,8 +107,13 @@ the checks in wizard-ux's tests refuse a built-in Look that breaks the rest.
 4. **The whole experience.** Picking a Look closes Settings and shows the Look. A chat, app or draft the Look opens is
    the one on screen, in the Look's \`theme\` colours and \`windows\` style and place, and closing it (×, Back, Esc, swipe) brings the Look back, never
    bare Classic. The Look stays on after a reload, after Settings and on the owner's other devices until he picks
-   Classic in Settings › Look.
-   *Why:* a Look that falls back to Classic halfway feels broken.
+   Classic in Settings › Look. And a Look shows everything Classic's Inbox shows, laid out its own way: the chats by
+   status, the alerts waiting (\`notifications.list\` / \`notifications.watch\`, opened with \`notifications.open\`), the
+   unsent drafts (\`drafts.list\` / \`drafts.watch\`, opened with \`drafts.open\`), app badges and system warnings. The
+   simplest way is \`WizardLook.inbox.mount(el)\`: it draws the alerts and drafts as rows for the Look to style. A built-in
+   Look whose \`look.json\` lacks \`notifications.read\` or \`drafts.read\` fails wizard-ux's tests (issue 3217).
+   *Why:* a Look that falls back to Classic halfway feels broken, and one that hides alerts or drafts loses the owner's
+   work (Miguel, 23 Dec 2026: "if the stuff is not even there in the first place then that's a problem").
 5. **One chat list, one app switcher.** A Look that lists and opens chats (\`chats.list\` and \`chats.open\`) brings its
    own chat list, and one that lists and opens apps (\`apps.list\` and \`apps.open\`) its own app switcher: a chat or
    app it opens is shown alone, without Wizard's own chat list or app switcher beside it. A Look without them keeps

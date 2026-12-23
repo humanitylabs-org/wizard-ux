@@ -141,3 +141,6 @@
   L.system.watch(d => { sys = d; paintSys(); }).catch(() => {});
   L.ai.watch(d => { ai = d || []; paintSys(); }).catch(() => {});
 })();
+// # alerts and # drafts (wizard-ux issue 3217): what Classic's Inbox shows besides chats, as [WAIT] and [EDIT] lines.
+window.WizardLook.inbox?.mount(document.getElementById('wl-inbox'), { alerts: '# alerts', drafts: '# drafts', tag: { alert: '[WAIT]', draft: '[EDIT]' },
+  cls: { row: 'ln', tag: 'tag', title: 't', meta: 'ago', count: 'n', list: 'list' } });

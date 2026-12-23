@@ -59,6 +59,8 @@ window.WizCore.appParts.agentorb = function ({ $, agentInfo, APP, appAt, APPS, a
     model: (choice, alive) => { const w = skinChatsWin(); return w ? CHATS.tweakModel(w.id, choice, alive) : null; },
     // Settings › Privacy's Ask my Wizard (wizard-ux#1801): a new chat whose composer holds these words, unsent.
     textDraft: text => { openChatsList(); const w = skinChatsWin(); if (!w) return false; CHATS.openTextDraft(w.id, text); CHATS.renderChats(w); return true; },
+    // A Look's drafts.open (wizard-ux issue 3217): a saved new-chat draft, reopened as Chats' Drafts row does.
+    openDraft: key => { openChatsList(); const w = skinChatsWin(); if (!w) return false; CHATS.openNewDraft(w.id, key); CHATS.renderChats(w); return true; },
     deskCount: () => appVars.desks.length,
     root() { const w = skinChatsWin(); return w ? track.querySelector(`[data-chats="${w.id}"]`) : null; },
     dock: () => $('#dock'),
