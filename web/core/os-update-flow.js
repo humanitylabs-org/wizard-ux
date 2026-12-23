@@ -397,7 +397,8 @@
   // reads WosUpdateFlow.paused and keeps them queued, then sends them when this event says the pause is over.
   const tellPaused = on => { try { window.dispatchEvent(new CustomEvent('wos:sending-paused', { detail: { paused: on } })); } catch (_) {} };
   function stop(e) { e.preventDefault(); e.stopImmediatePropagation(); toast('◌', `${PAUSED} · your draft is kept`); }
-  window.addEventListener('submit', e => { if (paused() && e.target.closest?.('form[data-chform], [data-part="composer"]')) stop(e); }, true);
+  // Incognito's form too: a tap on Send submits on the touch itself (chats-bind.js, wizard-ux#3211), not by a click.
+  window.addEventListener('submit', e => { if (paused() && e.target.closest?.('form[data-chform], form[data-incog-form], [data-part="composer"]')) stop(e); }, true);
   window.addEventListener('keydown', e => {
     if (!paused() || e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
     if (e.target.closest?.('form[data-chform], [data-compose]')) stop(e);

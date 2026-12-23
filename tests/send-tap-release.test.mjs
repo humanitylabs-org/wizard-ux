@@ -96,3 +96,23 @@ test('a touch elsewhere is left alone', () => {
   const e = h.ev('touchend', { target: other, changedTouches: [h.touch(20, 20)] });
   assert.equal(h.submits.length, 0); assert.equal(e.prevented, 0);
 });
+
+// The tap's submit skips the click, so the "Paused while WizardOS updates" guard must hold the submit itself, for the
+// Incognito form as well as the chat forms (the code review on the first try of this change).
+test('while WizardOS updates, a submitted Incognito or chat form is held, with the draft kept', () => {
+  const os = readFileSync(new URL('../web/core/os-update-flow.js', import.meta.url), 'utf8');
+  const a = os.indexOf('  const paused = () =>'), b = os.indexOf('  // Esc / Back on the open Updating panel', a);
+  assert.ok(a > 0 && b > a, 'the pause guard is in core/os-update-flow.js');
+  const on = {}, toasts = [];
+  const ctx = vm.createContext({ document: { documentElement: { dataset: { wosUpdating: '1' } } }, toast: (i, t) => toasts.push(t), PAUSED: 'Paused while WizardOS updates',
+    CustomEvent: class {}, window: { addEventListener: (t, fn) => { (on[t] ||= []).push(fn); }, dispatchEvent() {} } });
+  vm.runInContext(os.slice(a, b), ctx);
+  const form = attr => ({ closest: sel => sel.split(',').map(s => s.trim()).includes(`form[${attr}]`) ? {} : null });
+  for (const attr of ['data-incog-form', 'data-chform']) {
+    const e = { target: form(attr), stopped: 0, preventDefault() { this.stopped++; }, stopImmediatePropagation() {} };
+    on.submit.forEach(fn => fn(e));
+    assert.equal(e.stopped, 1, `${attr}: held while updating`);
+  }
+  assert.equal(toasts.length, 2);
+  assert.match(toasts[0], /draft is kept/);
+});
