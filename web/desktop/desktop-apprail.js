@@ -324,6 +324,8 @@
     pick: id => on() && after(pick)(id), openSplit: id => on() && after(openSplit)(id),
     openSide: (id, side) => on() && ['left', 'right'].includes(side) && !!aSplit() && after(place)(id, side),
     lock: side => on() && ['left', 'right'].includes(side) && after(setLock)(side),
+    // the other side stays, alone (a side's ✕; the global title bar's one-app button, wizard-ux issue 3219)
+    close: side => on() && ['left', 'right'].includes(side) && !!aSplit() && after(close)(side),
   });
   let queued = false;
   const soon = () => { if (queued) return; queued = true; (globalThis.requestAnimationFrame || setTimeout)(() => { queued = false; paint(); }); };

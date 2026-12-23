@@ -20,7 +20,7 @@ export function modesPart({ aadVars, api, cTop, cX, doc, el, gbar = () => null, 
     for (const [mode, label, key] of [['full', MODE_LABELS.full, 'Alt+Shift+F'], ['half', 'Half screen', '']]) {
       const b = el('button', 'aad-ib aad-mode', { type: 'button', 'data-mode': mode, 'aria-label': label, 'aria-keyshortcuts': key || null, 'aria-pressed': 'false', title: key ? label + ' (' + key + ')' : label + ' (again: back to the middle)' });
       b.append(el('span', 'aad-mode-glyph is-' + mode, { 'aria-hidden': 'true' }));
-      api.listen(b, 'click', e => { e.stopPropagation(); if (mode === 'half') halfScreen(); else windowMode(mode); }); bar.append(b);
+      api.listen(b, 'click', e => { e.stopPropagation(); if (gbar()?.modesHome?.() && gbar().arrange?.(mode)) { paintModes(); return; } if (mode === 'half') halfScreen(); else windowMode(mode); }); bar.append(b);
     }
     bar.hidden = true;
     modeBars.push({ slot, bar }); return bar;
@@ -43,12 +43,16 @@ export function modesPart({ aadVars, api, cTop, cX, doc, el, gbar = () => null, 
     for (const b of group.querySelectorAll('[data-mode]')) { const p = String(b.dataset.mode === 'half' ? m.mode === 'tiled' : b.dataset.mode === m.mode); if (b.getAttribute('aria-pressed') !== p) b.setAttribute('aria-pressed', p); }
     /* One global title bar (wizard-ux issue 3219, switch wizard/global-title-bar): the group lives at the bar's right
      * end, always in its place; with fewer than two windows it is only out of sight (data-idle), so nothing beside it moves. */
-    const home = gbar()?.modesHome?.();
+    const gb = gbar(), home = gb?.modesHome?.();
     if (home) {
+      // (the one-app-at-a-time view: its own split, gbar.arrange; elsewhere the two windows the shell arranges)
+      const rail = root.dataset.aadOne ? gb.railModes?.() : null;
+      if (rail) for (const b of group.querySelectorAll('[data-mode]')) { const p = String(b.dataset.mode === 'half' ? rail.split : !rail.split); if (b.getAttribute('aria-pressed') !== p) b.setAttribute('aria-pressed', p); }
+      const two = rail ? rail.usable : on && !root.dataset.aadOne;
       if (group.parentNode !== home) home.append(group);
       if (group.hidden) group.hidden = false;
-      if (group.hasAttribute('data-idle') === on) group.toggleAttribute('data-idle', !on);
-      group.inert = !on;
+      if (group.hasAttribute('data-idle') === two) group.toggleAttribute('data-idle', !two);
+      group.inert = !two;
       return;
     }
     if (group.hasAttribute('data-idle')) { group.removeAttribute('data-idle'); group.inert = false; }

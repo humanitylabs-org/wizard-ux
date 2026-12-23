@@ -5,6 +5,9 @@
 //     name, then Search and the window arrangement buttons on the right. Alone and in Split View (a chat beside
 //     Calendar) the controls keep their place; a click in the chat and a click inside Calendar's own frame change only
 //     the app name; never a second bar. Search opens the shell's search & launch. Nothing is covered by the bar.
+//   - switch on, wide, Split View of two apps (Calendar alone, then the Apps column's Open in split view with Mail): a
+//     click and typing in each app's frame name that app; Full screen shows the active app alone, Half screen brings
+//     the split back; Search and the buttons never move.
 //   - switch on, narrow (900x800) and the phone (390x844): no bar, the phone's navigation as before.
 //   - switch off (1440): no bar, the layout exactly as on main.
 // QA_PLAYWRIGHT=<dir>/node_modules/playwright-core [QA_OUT=dir] [QA_WEB=<web dir>] node tests/qa-global-title-bar.cjs
@@ -17,7 +20,8 @@ const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_O
 const ID = 'wizard/global-title-bar';
 fs.mkdirSync(out, { recursive: true });
 const nap = ms => new Promise(r => setTimeout(r, ms));
-const apps = [{ id: 'wizard-calendar', name: 'Calendar', type: 'service', url: '/fixture-app/wizard-calendar', colors: ['#4ccca3', '#62baf0'] }];
+const apps = [{ id: 'wizard-calendar', name: 'Calendar', type: 'service', url: '/fixture-app/wizard-calendar', colors: ['#4ccca3', '#62baf0'] },
+  { id: 'wizard-mail', name: 'Mail', type: 'service', url: '/fixture-app/wizard-mail', colors: ['#4c8ccc', '#62baf0'] }];
 
 async function open(browser, { width, height, on, phone = false }) {
   const now = Date.now(), iso = t => new Date(t).toISOString();
@@ -35,7 +39,7 @@ async function open(browser, { width, height, on, phone = false }) {
     if (u.origin !== origin) return r.abort();
     if (!['GET', 'HEAD'].includes(method)) return r.fulfill({ json: { ok: true } });
     if (p === prefix + 'installed-apps.json') return r.fulfill({ json: { apps: [] } });
-    if (p.startsWith('/fixture-app/')) return r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Synthetic app</title><body style="margin:0;background:#14141b;color:white;font:16px system-ui"><main style="padding:12px"><button>Synthetic calendar action</button></main></body>' });
+    if (p.startsWith('/fixture-app/')) return r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Synthetic app</title><body style="margin:0;background:#14141b;color:white;font:16px system-ui"><main style="padding:12px"><button>Synthetic app action</button><input aria-label="Synthetic field"></main></body>' });
     if (p.startsWith(prefix)) {
       const abs = path.resolve(web, decodeURIComponent(p.slice(prefix.length) || 'index.html'));
       if (!abs.startsWith(path.resolve(web) + path.sep)) return r.abort();
@@ -131,6 +135,26 @@ const read = () => {
       await page.screenshot({ path: path.join(out, 'desktop-1440-menu-on.png') });
       await ctx.close();
     }
+    // switch on, wide, Split View of two apps
+    {
+      const { ctx, page, errors } = await open(browser, { width: 1440, height: 900, on: true });
+      const c = report.two = { errors };
+      const st = () => page.evaluate(() => ({ ...(() => { const s = window.WosAppRail?.state; return { split: !!s?.split, left: s?.left || null, right: s?.right || null }; })(), pressed: [...document.querySelectorAll('.aad-gbar [data-mode]')].map(b => b.dataset.mode + '=' + b.getAttribute('aria-pressed')).join(' ') }));
+      await page.evaluate(() => window.__wux.openApp(window.WizCore.apps('desktop').APP['wizard-calendar'])); await nap(1500);
+      c.alone = { ...(await page.evaluate(read)), ...(await st()) };
+      await page.evaluate(() => window.WosAppRail.openSplit('wizard-mail')); await nap(2000);
+      c.split = { ...(await page.evaluate(read)), ...(await st()) };
+      await page.screenshot({ path: path.join(out, 'desktop-1440-two-apps-on.png') });
+      const fr = id => page.frames().find(f => f.url().includes('/fixture-app/' + id));
+      c.clicks = [];
+      for (const id of ['wizard-mail', 'wizard-calendar', 'wizard-mail']) { await fr(id).click('input'); await page.keyboard.type('hi'); await nap(700); c.clicks.push([id, (await page.evaluate(read)).app]); }
+      await page.screenshot({ path: path.join(out, 'desktop-1440-two-apps-mail-active.png') });
+      await page.locator('.aad-gbar [data-mode="full"]').click(); await nap(1200);
+      c.full = { ...(await page.evaluate(read)), ...(await st()) };
+      await page.locator('.aad-gbar [data-mode="half"]').click(); await nap(1500);
+      c.half = { ...(await page.evaluate(read)), ...(await st()) };
+      await ctx.close();
+    }
     // switch on, narrow window and phone: no bar
     for (const [width, height, phone] of [[900, 800, false], [390, 844, true]]) {
       const { ctx, page, errors } = await open(browser, { width, height, on: true, phone });
@@ -167,8 +191,17 @@ const read = () => {
     assert.equal(c.half.modes.find(b => b.mode === 'half').pressed, 'true', 'Half screen from the bar');
     assert.ok(c.search.open, 'Search opens the search & launch field');
     assert.ok(c.menu && c.menu.y >= c.home.bar.h, 'the name\'s menu opens under the bar');
+    const t = report.two;
+    for (const k of ['alone', 'split', 'full', 'half']) {
+      assert.equal(t[k].bars, 1, `two apps ${k}: one bar`); assert.deepEqual(t[k].find, c.home.find, `two apps ${k}: Search keeps its place`);
+      assert.ok(t[k].modesVisible && t[k].modes.length === 2, `two apps ${k}: the arrangement buttons show`);
+    }
+    assert.ok(t.split.split && t.split.pressed === 'full=false half=true', 'two apps: Split View, Half screen pressed');
+    assert.deepEqual(t.clicks, [['wizard-mail', 'Mail'], ['wizard-calendar', 'Calendar'], ['wizard-mail', 'Mail']], 'a click and typing in each app names it');
+    assert.ok(!t.full.split && t.full.pressed === 'full=true half=false' && t.full.app === 'Mail', 'Full screen: the active app (Mail) alone');
+    assert.ok(t.half.split && t.half.pressed === 'full=false half=true', 'Half screen: Split View again');
     for (const k of ['on900', 'on390']) { assert.equal(report[k].bars, 0, `${k}: no bar (the phone's navigation)`); assert.ok(report[k].stageTop === null || report[k].stageTop <= 44, `${k}: nothing moved down`); }
-    for (const k of ['off', 'on', 'on900', 'on390']) assert.deepEqual(report[k].errors, [], `${k}: no page errors`);
+    for (const k of ['off', 'on', 'two', 'on900', 'on390']) assert.deepEqual(report[k].errors, [], `${k}: no page errors`);
     console.log('ok: one global title bar on the wide desktop; none on the phone, the narrow window or with the switch off');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

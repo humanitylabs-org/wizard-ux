@@ -29,11 +29,13 @@ function world({ on = true, narrow = false } = {}) {
   globalThis.WizCore = { panes: { get: () => model, set: v => { model = { ...model, ...v }; } } };
   globalThis.getComputedStyle = n => ({ display: n.hidden ? 'none' : 'flex' });
   const handlers = [];
-  const api = { listen: (t, type, fn) => handlers.push({ t, type, fn }), after: (ms, fn) => fn() };
+  const timers = [];
+  const api = { listen: (t, type, fn) => handlers.push({ t, type, fn }), after: (ms, fn) => { if (ms) timers.push(fn); else fn(); } };
+  const tick = () => { for (const fn of timers.splice(0)) fn(); };
   const fire = (type, target, t) => { for (const h of handlers) if (h.type === type && (!t || h.t === t)) h.fn({ type, target, stopPropagation() {} }); };
   const state = { narrow };
   const g = gbarPart({ aadVars, api, appName: id => NAMES[id] || '', chatsEl: () => chats, doc, el, head, icon, oneBar: () => state.narrow, root, scene, wsBtn });
-  return { doc, root, scene, head, wsBtn, find, chats, app, frame, aadVars, g, fire, state, el, setModel: v => { model = { ...model, ...v }; }, bar: g.gbar };
+  return { doc, root, scene, head, wsBtn, find, chats, app, frame, aadVars, g, fire, state, el, tick, setModel: v => { model = { ...model, ...v }; }, bar: g.gbar };
 }
 const name = w => w.bar.querySelector('.aad-gapp').textContent;
 const order = w => [...w.bar.querySelectorAll('button, .aad-gapp, .aad-gmodes')].map(n => n.className);
@@ -118,14 +120,46 @@ test('the window arrangement group sits at the bar\'s end and keeps its place: o
   cTop.append(cX); pTop.append(pX); sTop.hidden = true;
   const aadVars = { docked: false, pane: { id: 'wizard-calendar' }, secondEl: null, paneGeometry: { panes: {} } };
   const panes = globalThis.WizCore.panes;
-  const m = modesPart({ aadVars, api: { listen() {} }, cTop, cX, doc, el, gbar: () => w.g, MODE_LABELS: { full: 'Full screen' }, modeBars: [], panes, pTop, pX, root, sTop, top, windowMode() {} });
+  const m = modesPart({ aadVars, api: { listen: (t, type, fn) => t.addEventListener(type, fn) }, cTop, cX, doc, el, gbar: () => w.g, MODE_LABELS: { full: 'Full screen' }, modeBars: [], panes, pTop, pX, root, sTop, top, windowMode() {} });
   const group = () => doc.querySelector('.aad-modes');
+  w.chats.getClientRects = () => [];   // one window: the app alone
   m.paintModes();
   assert.equal(group().parentNode.className, 'aad-gmodes', 'in the bar');
   assert.equal(group().hidden, false); assert.equal(group().hasAttribute('data-idle'), true, 'one window: kept in place, out of sight');
   aadVars.docked = true; m.paintModes();
   assert.equal(group().parentNode.className, 'aad-gmodes'); assert.equal(group().hasAttribute('data-idle'), false, 'two windows: shown');
   assert.equal(group().querySelector('[data-mode="half"]').getAttribute('aria-pressed'), 'true', 'tiled = Half screen pressed');
+  // the one-app-at-a-time view (the Apps column's own split, desktop/desktop-apprail.js): its split drives the buttons
+  aadVars.docked = false; root.dataset.aadOne = 'app';
+  const calls = [];
+  let st = { split: true, left: 'wizard-calendar', right: 'wizard-mail' };
+  globalThis.WosAppRail = { get state() { return st; }, close: side => { calls.push('close ' + side); st = { split: false, left: null, right: null }; return true; }, openSplit: id => { calls.push('split ' + id); st = { split: true, left: 'wizard-calendar', right: id }; return true; } };
+  m.paintModes();
+  const pressed = () => [...group().querySelectorAll('[data-mode]')].map(b => b.dataset.mode + '=' + b.getAttribute('aria-pressed')).join(' ');
+  assert.equal(group().hasAttribute('data-idle'), false, 'two apps side by side: shown');
+  assert.equal(pressed(), 'full=false half=true');
+  // Full screen: the active side (Calendar, the app panel) alone, the other closed from view
+  w.setModel({ focus: 'app' }); group().querySelector('[data-mode="full"]').click();
+  assert.deepEqual(calls, ['close right']); assert.equal(pressed(), 'full=true half=false');
+  // Half screen: Split View again with the side shown last
+  group().querySelector('[data-mode="half"]').click();
+  assert.deepEqual(calls, ['close right', 'split wizard-mail']); assert.equal(pressed(), 'full=false half=true');
+  delete globalThis.WosAppRail; delete root.dataset.aadOne;
+});
+
+test('Split View of two apps: focus going straight from one app\'s frame to the other\'s renames the bar (no page event)', () => {
+  const w = world(); w.g.paintGbar();
+  const second = w.el('div', 'wsp', { 'data-aad-role': 'app2' }), f2 = w.el('iframe'); second.append(f2); w.doc.body.append(second);
+  second.getClientRects = () => [{}]; second.getBoundingClientRect = () => ({ width: 500 });
+  w.aadVars.secondEl = second; w.setModel({ app2: 'wizard-mail' });
+  w.doc.activeElement = w.frame; w.tick(); assert.equal(name(w), 'Calendar');
+  w.doc.activeElement = f2; w.tick(); assert.equal(name(w), 'Mail');
+  w.doc.activeElement = w.frame; w.tick(); assert.equal(name(w), 'Calendar');
+  // the shell bringing a pane forward still wins while the focus stays where it was
+  w.setModel({ focus: 'app2' }); w.g.paintGbar(); assert.equal(name(w), 'Mail');
+  w.tick(); assert.equal(name(w), 'Mail', 'an unchanged frame focus does not take it back');
+  // switch the bar off: the look stops
+  w.state.narrow = true; w.g.paintGbar(); w.tick(); w.tick();
 });
 
 test('switch off: the arrangement group behaves as before (in the last pane header, hidden with one window)', () => {

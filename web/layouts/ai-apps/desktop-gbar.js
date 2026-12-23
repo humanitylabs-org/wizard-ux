@@ -39,17 +39,31 @@ export function gbarPart({ aadVars, api, appName, chatsEl, doc, el, head, icon, 
   // the pane in front: the pane model's focus when that pane shows, else the one that shows
   const shows = n => !!n && n.isConnected !== false && !!n.getClientRects?.().length && n.getBoundingClientRect().width > 0;
   const chatsName = () => appName(CHATS) || 'Chats';
-  /* The active pane: the last one clicked or focused, including a click inside an app's own frame (the page sees no
-   * pointer event then, only its frame taking the focus), or the one the shell itself brought forward (the pane
-   * model's focus changing). */
-  let active = '', focusSeen = '';
+  /* The active pane: the last one clicked or focused, including a click or typing inside an app's own frame (the page
+   * sees no pointer event then, only that frame becoming its active element, also when the focus goes straight from
+   * one app's frame to the other's in Split View: no event reaches the page at all, so the bar looks again while it
+   * shows), or the one the shell itself brought forward (the pane model's focus changing). */
+  let active = '', focusSeen = '', actSeen = null, watching = false;
   const ROLE = { chat: 'chats', app: 'app', app2: 'app2' };
   const slotOf = n => !n?.closest ? '' : aadVars.secondEl?.contains(n) ? 'app2' : aadVars.pane?.el?.contains(n) ? 'app' : chatsEl?.()?.contains(n) ? 'chats'
     : ROLE[n.closest('[data-aad-role]')?.dataset.aadRole] || '';
   const mark = n => { const s = slotOf(n); if (s && s !== active) { active = s; paint(); } };
   api.listen(doc, 'pointerdown', e => { if (was) mark(e.target); }, true);
   api.listen(doc, 'focusin', e => { if (was) mark(e.target); }, true);
-  api.listen(globalThis, 'blur', () => { if (was) api.after(0, () => mark(doc.activeElement)); });
+  // (an app served from the box itself: a press or focus inside its frame names it at once, whatever the shell does
+  // with the keyboard focus next; a frame the page can't read falls back to the look below)
+  const hookFrames = () => {
+    for (const n of [aadVars.pane?.el, aadVars.secondEl]) for (const f of n?.querySelectorAll?.('iframe') || []) {
+      try {
+        const d = f.contentDocument; if (!d || d.__wuxGbar) continue; d.__wuxGbar = true;
+        const hit = () => { if (was) { actSeen = doc.activeElement; mark(f); } };
+        d.addEventListener('pointerdown', hit, true); d.addEventListener('focusin', hit, true);
+      } catch (_) {}
+    }
+  };
+  const look = () => { hookFrames(); const a = doc.activeElement; if (a !== actSeen) { actSeen = a; mark(a); } };
+  api.listen(globalThis, 'blur', () => { if (was) api.after(0, look); });
+  const watch = () => { if (!was) { watching = false; return; } look(); api.after(400, watch); };
   function activeName() {
     const m = globalThis.WizCore?.panes?.get?.() || {};
     if (m.focus !== focusSeen) { focusSeen = m.focus; active = m.focus || active; }
@@ -65,7 +79,7 @@ export function gbarPart({ aadVars, api, appName, chatsEl, doc, el, head, icon, 
     if (now !== was) {
       was = now;
       bar.hidden = !now;
-      if (now) { root.dataset.aadGbar = ''; left.insertBefore(wsBtn, sep); }
+      if (now) { root.dataset.aadGbar = ''; left.insertBefore(wsBtn, sep); actSeen = doc.activeElement; if (!watching) { watching = true; api.after(400, watch); } }
       else { delete root.dataset.aadGbar; if (wsBtn.parentNode !== head) head.prepend(wsBtn); }
       onToggle();   // (the arrangement group moves into the bar, or back to a pane header, at once)
       globalThis.dispatchEvent?.(new Event('resize'));
@@ -77,11 +91,38 @@ export function gbarPart({ aadVars, api, appName, chatsEl, doc, el, head, icon, 
     const name = activeName();
     if (appEl.textContent !== name) { appEl.textContent = name; appEl.title = name; }
   }
+  /* The arrangement in the one-app-at-a-time view (the Apps column's own split, desktop/desktop-apprail.js), where the
+   * shell's Full screen / Half screen do nothing: Full screen = the active side alone (the other stays open, as a
+   * side's ✕ does); Half screen = Split View again, with the side shown last, else AI chats beside the app. */
+  const rail = () => (root.dataset.aadOne && globalThis.WosAppRail?.state) || null;
+  let partner = '';
+  const CHATS_ID = 'wizard';
+  const activeId = () => { const st = rail(); if (!st) return ''; activeName(); const m = globalThis.WizCore?.panes?.get?.() || {};
+    return active === 'app2' ? m.app2 || st.right || '' : active === 'chats' && !aadVars.pane ? CHATS_ID : aadVars.pane?.id || st.left || ''; };
+  const halfPartner = () => { const cur = activeId(); return partner && partner !== cur ? partner : cur && cur !== CHATS_ID ? CHATS_ID : ''; };
+  /** the arrangement buttons' state in that view: null elsewhere (the shell's own Full screen / Half screen apply) */
+  function railModes() {
+    const st = rail(); if (!st) return null;
+    return { split: !!st.split, usable: !!st.split || !!halfPartner() };
+  }
+  /** a press on Full screen / Half screen in that view; false elsewhere */
+  function arrange(mode) {
+    const st = rail(), R = globalThis.WosAppRail; if (!st || !R) return false;
+    if (mode === 'full') {
+      if (!st.split) return true;
+      const keep = activeId() === st.right ? 'right' : 'left', drop = keep === 'left' ? 'right' : 'left';
+      partner = st[drop] || partner; R.close(drop);
+      return true;
+    }
+    if (st.split) return true;
+    const p = halfPartner(); if (p) R.openSplit(p);
+    return true;
+  }
   /** where the window arrangement group goes while the bar shows (null: its old place in a pane header) */
   const modesHome = () => (was ? modesSlot : null);
   function dispose() {
     if (wsBtn.parentNode !== head) head.prepend(wsBtn);
     head.removeAttribute('data-gbar-empty'); delete root.dataset.aadGbar; bar.remove();
   }
-  return { gbar: bar, gbarOn: () => was, modesHome, paintGbar: paint, disposeGbar: dispose };
+  return { arrange, gbar: bar, gbarOn: () => was, modesHome, paintGbar: paint, disposeGbar: dispose, railModes };
 }

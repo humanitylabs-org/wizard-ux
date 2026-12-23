@@ -21,7 +21,7 @@ html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] .aad-gfind { wi
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] .aad-gmodes { display: inline-flex; align-items: center; }
 /* the arrangement buttons keep their place while fewer than two windows show (Search never shifts) */
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] .aad-gmodes > .aad-modes[data-idle] { visibility: hidden; }
-html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar][data-aad-one] .aad-gmodes > .aad-modes { display: inline-flex !important; visibility: hidden; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar][data-aad-one] .aad-gmodes > .aad-modes { display: inline-flex !important; }
 
 /* everything under the bar starts one bar lower */
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] .stage { top: calc(var(--bar-h, 44px) + var(--aad-gbar)) !important; }
