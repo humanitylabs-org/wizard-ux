@@ -41,8 +41,6 @@ export function keysPart({ aadVars, allOpenNow, paintGbar, anim, fullToggle = ()
     // typing there; a letter it claims beats the view's own meaning for it while it is in front (⌥K = its key, not
     // search); Wizard's keys (RESERVED_KEYS) never reach it; nothing marked: the view's meaning below
     if (!sh && appFront()) { const t = appTarget(appKeyOf(code)); if (t) { if (!e.repeat) pressApp(t); return true; } }
-    // ⌥F: Full screen, again: back (the shell's own key, wizard-ux issue 3237: here the view's Full screen, the Apps column kept)
-    if (code === 'KeyF' && !sh) return once(fullToggle);
     if (code === 'Space' && !sh) return once(talkFromOrb);
     if ((code === 'ArrowDown' || code === 'ArrowUp') && !sh) { if (!e.repeat || here().thread) stepReady(code === 'ArrowDown' ? 1 : -1); return true; }
     // ⌥H Home: everything away (both sides, the chat, the app); ⌥H again: back exactly as it was (⌥` the same, quietly)

@@ -343,7 +343,7 @@ test('listBack: the list one level up whenever it is not beside the chat; chatBa
   // Esc is the same Back in every mode: full screen is the Esc test below; tiled, docked: chatBack; else channel Back
   const surf = block(js, '  api.back.surface?.(() => {');
   const esc = env => { const c = { calls: [], doc: { activeElement: null }, pane: null, one: () => false, docked: true, panes: { get: () => ({ mode: 'tiled' }) },
-    chatBack: () => { c.calls.push('chatBack'); return true; }, paintList: () => c.calls.push('paintList'), lastSurface: 'chat', ...env };
+    chatBack: () => { c.calls.push('chatBack'); return true; }, paintList: () => c.calls.push('paintList'), lastSurface: 'chat', gbar: () => null, ...env };
     c.api = { back: { surface: fn => { c.fn = fn; } }, sessions: { channelBack: () => { c.calls.push('channelBack'); return true; } } };
     runRecording(surf + ');', c); return { ok: c.fn(), calls: c.calls }; };
   assert.deepEqual(esc({}), { ok: true, calls: ['chatBack'] }, 'docked: Esc is the chat\'s Back');

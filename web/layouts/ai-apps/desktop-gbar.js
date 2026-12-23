@@ -107,7 +107,7 @@ export function gbarPart({ aadVars, api, appName, chatsEl, doc, el, head, icon, 
     return { split: !!st.split, usable: !!st.split || !!halfPartner() };
   }
   /** a press on Full screen / Half screen in that view; false elsewhere */
-  // (Full screen made here, until Half screen or a split made any other way: what ⌥F, the palette and Esc go back from)
+  // (Full screen made here, until Half screen or a split made any other way: what the palette and Esc go back from)
   let full = false, partnerAt = 'right';
   const inFull = () => { const st = rail(); if (full && (!st || st.split)) full = false; return full; };
   function arrange(mode) {
@@ -124,7 +124,7 @@ export function gbarPart({ aadVars, api, appName, chatsEl, doc, el, head, icon, 
     const p = halfPartner(); if (p && R.openSplit(p) && p === partner && partnerAt === 'left') R.openSide?.(p, 'left');
     return true;
   }
-  /** ⌥F and the palette's Full screen (a toggle, wizard-ux issue 3237): Full screen, again: Split View back; false
+  /** the palette's Full screen (a toggle, wizard-ux issue 3237): Full screen, again: Split View back; false
    * outside that view */
   const toggleFull = () => rail() ? arrange(inFull() ? 'half' : 'full') : false;
   /** Esc at the root of the side shown in that Full screen: Split View back (false: not in it) */

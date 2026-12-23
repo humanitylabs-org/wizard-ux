@@ -727,8 +727,9 @@ export default function desktop(api) {
   /* Stepping through Ready; layouts/ai-apps/desktop-ready.js. */
   const { KEY_LIKE, readyIds, stepReady, bindLate: readyLate } = readyPart({ aadVars, actOn, api, curChat, groupBy, railNow, readSessions, readyOrder, root, scroll, showToast });
   /* Now playing marks, the keycaps while left Option is held and the app keys; layouts/ai-apps/desktop-keys.js. */
-  /* ⌥F and the shell's Full screen (the palette's, a command's; wizard-ux issue 3237): the view's Full screen, again:
-   * back. The Apps column's split: the title bar's (the side in front alone, the column kept); elsewhere the pane model's. */
+  /* The shell's Full screen (the palette's, a voice command's; wizard-ux issue 3237): the view's Full screen, again: back
+   * (⌥⇧F stays the one Full screen key, wizard-ux issue 1964). The Apps column's split: the title bar's (the side in front
+   * alone, the column kept); elsewhere the pane model's. */
   const fullToggle = () => {
     if (gbarApi?.modesHome?.() && gbarApi.toggleFull?.()) { paintModes(); return; }
     const m = panes.get(); windowMode(m.mode === 'full' ? aadVars.fullFrom || 'tiled' : 'full');

@@ -205,7 +205,7 @@ test('AI chats beside an app in the Apps column\'s split (issue 3237): every Ful
     w.setModel({ focus: 'chats' }); w.fire('pointerdown', w.chats);
     assert.equal(w.g.arrange('full'), true); assert.deepEqual(calls, ['close right']);
     assert.equal(w.g.inFull(), true);
-    // ⌥F / the palette again: the split as it was
+    // the palette's Full screen again: the split as it was
     assert.equal(w.g.toggleFull(), true); assert.deepEqual(calls.slice(1), ['split wizard-messenger']);
     assert.deepEqual([st.left, st.right], ['wizard', 'wizard-messenger']); assert.equal(w.g.inFull(), false);
     // the app in front: Messages alone; Half screen puts AI chats back on the left, where it was

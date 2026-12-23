@@ -18,7 +18,7 @@ test('visible fullscreen exit is created once, hidden off-mode, and has an acces
 test('exit button uses mono toggle only while fullscreen is active', () => {
   const h=harness(), b=h.render(true);b.click();assert.equal(h.exits(),1);b.click();assert.equal(h.exits(),1);
 });
-test('a layout that arranges its own panes takes Full screen (the palette, a command, ⌥F) itself: the desk is left as it was (wizard-ux issue 3237)', () => {
+test('a layout that arranges its own panes takes Full screen (the palette, a command) itself: the desk is left as it was (wizard-ux issue 3237)', () => {
   const src = fs.readFileSync(new URL('../web/desktop/desktop-resize.js', import.meta.url), 'utf8');
   const at = src.indexOf('  function toggleMono() {'), fn = src.slice(at, src.indexOf('\n  }\n', at) + 4);
   const run = (routeOpen, homeOpen = false) => {

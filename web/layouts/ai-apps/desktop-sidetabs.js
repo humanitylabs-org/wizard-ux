@@ -114,7 +114,7 @@ export function sidetabsPart({ aadVars, actOn, api, el, flip, foot, gbar = () =>
     if (typeof one === 'function' && one()) return;
     /* The Apps column's split (wizard-ux issue 3237): Full screen is the title bar's (desktop-gbar.js arrange), the side
      * in front alone with the Apps column kept, never the pane model's, which covers the column */
-    if (mode === 'full') { const g = gbar(); if (g?.modesHome?.() && g.arrange?.('full')) return; }
+    if (mode === 'full') { const g = typeof gbar === 'function' ? gbar() : null; if (g?.modesHome?.() && g.arrange?.('full')) return; }
     // Full screen remembers the view it came from: Esc there goes back to it, never to tiled (wizard-ux issue 1325)
     const was = panes.get().mode; if (mode === 'full' && was !== 'full') aadVars.fullFrom = was;
     // Only mode/focus change: the tiled ratios, slots and rail sizes stay saved.

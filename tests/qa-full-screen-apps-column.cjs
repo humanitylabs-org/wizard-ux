@@ -2,9 +2,9 @@
 // Full screen keeps the Apps column (wizard-ux issue 3237; a bug, on for everyone) in a real browser, on the AI apps
 // desktop with a synthetic box (no owner data, every write answered locally), 1440x900, a dark skin (Nebula) and a
 // light one (Sepia, with the Mac app's title bar):
-//   - AI chats | Messages in Split View: Full screen from the title bar button, Alt+Shift+F, Alt+F and the command
-//     palette's Full screen each shows the side in front alone and leaves the Apps column visible and clickable;
-//     Half screen, Esc, and Alt+F / the palette again bring the same split back, the column where it was;
+//   - AI chats | Messages in Split View: Full screen from the title bar button, Alt+Shift+F and the command palette's
+//     Full screen each shows the side in front alone and leaves the Apps column visible and clickable; Half screen,
+//     Esc and the palette again bring the same split back, the column where it was;
 //   - in Full screen a click on Calendar in the column shows Calendar alone, still Full screen, the column still there;
 //     Half screen brings a split back; Full screen from the app side shows that app alone and Half screen puts the
 //     other side back where it was.
@@ -88,8 +88,8 @@ async function run(browser, skin, mac) {
   await page.evaluate(() => window.__wux.openThread('qa-bar')); await nap(1200);
   await away(page); c.split = await page.evaluate(read);
   await shot('split');
-  const ENTER0 = { bar: () => page.locator('.aad-gbar [data-mode="full"]').click(), altShiftF: () => page.keyboard.press('Alt+Shift+KeyF'), altF: () => page.keyboard.press('Alt+KeyF'), palette };
-  const LEAVE0 = { bar: () => page.locator('.aad-gbar [data-mode="half"]').click(), altShiftF: () => page.keyboard.press('Escape'), altF: () => page.keyboard.press('Alt+KeyF'), palette };
+  const ENTER0 = { bar: () => page.locator('.aad-gbar [data-mode="full"]').click(), altShiftF: () => page.keyboard.press('Alt+Shift+KeyF'), palette };
+  const LEAVE0 = { bar: () => page.locator('.aad-gbar [data-mode="half"]').click(), altShiftF: () => page.keyboard.press('Escape'), palette };
   const ENTER = Object.fromEntries(Object.entries(ENTER0).map(([k, f]) => [k, act(f)])), LEAVE = Object.fromEntries(Object.entries(LEAVE0).map(([k, f]) => [k, act(f)]));
   for (const way of Object.keys(ENTER)) {
     await chatSide(); await nap(400);
