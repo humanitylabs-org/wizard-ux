@@ -130,6 +130,8 @@ const same = (a, b) => { const x = rgb(a), y = rgb(b); return x.every((v, i) => 
   const browser = await chromium.launch({ args: ['--no-sandbox'] });
   try {
     for (const skin of SKINS) for (const layout of LAYOUTS) {
+      // Every case starts from the same threads: an earlier case's taps must not answer this case's rows.
+      for (const t of Object.values(threads)) t.msgs.splice(t.base ??= t.msgs.length);
       const entry = { skin, layout, errors: [], refused: [] }; report.cases.push(entry);
       const { context, page } = await boot(browser, layout, skin, entry);
       try {
