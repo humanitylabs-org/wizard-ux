@@ -1,14 +1,14 @@
-// About & updates in rows (wizard-ux issue 3252, switch wizard/about-updates-rows): runs the real core/os-updates.js over a
-// stand-in App Manager and compares what the rows offer with the one long page (the switch off) in every update state:
-// the same buttons, sent to the same act(), with only an update that installs by itself keeping its button under
-// Details. The browser proof with both shells is tests/qa-about-updates-rows.cjs.
+// About & updates in rows (wizard-ux issue 3252, on for everyone): runs the real core/os-updates.js over a
+// stand-in App Manager and checks the compact rows in every update state: the right title and buttons, sent to the
+// same act(), with only an update that installs by itself keeping its button under Details. The browser proof with
+// both shells is tests/qa-about-updates-rows.cjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const src = readFileSync(new URL('../web/core/os-updates.js', import.meta.url), 'utf8');
 const tick = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise(r => setTimeout(r, 0)); };
-const SYSTEM = { aboutTabbed: true, aboutTab: 'system' }, APPS = { aboutTabbed: true, aboutTab: 'apps' };
+const SYSTEM = { aboutTab: 'system' }, APPS = { aboutTab: 'apps' };
 const NIGHT = { from: 2, to: 6, zone: 'UTC', zone_source: 'owner', quiet_minutes: 45, tonight: false, skip: null };
 const HERMES = { behind: true, can_update: false, running_version: 'v0.23.3', move_to: { tag: 'v0.23.6', commit: 'a6d60eda2aa6ffff' } };
 const BASE = { mode: 'auto', chosen: true, installed: '0.3.1', latest: '0.3.2', update_available: true, unpinned: false, checked: true, installing: false, channel: 'latest', night: NIGHT };
@@ -54,11 +54,10 @@ const STATES = {
   'hermes, by hand': [{ hermes: HERMES }, 'Hermes is behind the tested version', { folded: 'apply' }],
   'hermes, Update': [{ hermes: { ...HERMES, can_update: true } }, 'Hermes is behind the tested version', { folded: 'apply' }],
 };
-for (const [name, [extra, title, { folded = '' } = {}]] of Object.entries(STATES)) test(`rows, ${name}: the same buttons as the long page`, async () => {
+for (const [name, [extra, title, { folded = '' } = {}]] of Object.entries(STATES)) test(`rows, ${name}: only a scheduled update folds its button`, async () => {
   const { U, posts } = await load({ status: { ...BASE, ...extra } });
-  const old = U.html(), rows = U.html(SYSTEM);
-  assert.deepEqual(buttons(rows), buttons(old), 'every button is there, and no other');
-  assert.deepEqual(buttons(insight(rows)), buttons(old).filter(b => b !== folded), folded ? 'only the scheduled update keeps its button under Details' : 'no button hides under Details');
+  const rows = U.html(SYSTEM), all = buttons(rows);
+  assert.deepEqual(buttons(insight(rows)), all.filter(b => b !== folded), folded ? 'only the scheduled update keeps its button under Details' : 'no button hides under Details');
   assert.ok(text(insight(rows)).includes(title), text(rows)); assert.ok(text(insight(rows)).includes('0.3.1 installed'));
   for (const s of rows.match(/<summary.*?<\/summary>/gs) || []) assert.doesNotMatch(s, /data-osu="|data-mau="|<button/, 'a row that opens is never a button that acts');
   assert.deepEqual(posts, []);
@@ -98,21 +97,19 @@ test('a new interface waiting keeps its own Update row beside the WizardOS row',
   const h = insight(U.html(SYSTEM));
   assert.deepEqual(buttons(h).filter(b => /re/.test(b)), ['reload', 'rescue-open']);
   assert.match(text(h), /Wizard update ready Waits for your recording Update Open WizardOS 0\.3\.2 installs tonight/);
-  assert.match(U.html(), /data-osu-card="reload"/); assert.doesNotMatch(U.html(), /Update available/, 'the long page still shows one card');
 });
 
-test('apps are on the Apps tab only, and on the long page as before', async () => {
+test('apps are on the Apps tab only', async () => {
   const { U } = await load();
-  assert.doesNotMatch(U.html(SYSTEM), /data-osu-apps/); assert.match(U.html(APPS), /data-osu-apps/); assert.doesNotMatch(U.html(APPS), /data-osu-auto/); assert.match(U.html(), /data-osu-apps/);
+  assert.doesNotMatch(U.html(SYSTEM), /data-osu-apps/); assert.match(U.html(APPS), /data-osu-apps/); assert.doesNotMatch(U.html(APPS), /data-osu-auto/);
 });
 
 test('Wizard for Mac: its own row, with the same button in every phase', async () => {
   const flow = { card: () => ({ state: 'behind', title: 'WizardOS update ready', line: '0.3.2 · installs tonight', action: 'apply', label: 'Update now', disabled: false }) };
   for (const [phase, extra] of [['current', {}], ['downloading', { progress: 0.4 }], ['ready', {}], ['manual', { manual: { url: 'https://www.aiwizards.com/downloads' } }], ['failed', { error: 'No space' }]]) {
     const { U, macF } = await load({ status: { ...BASE, by_host: true }, flow, mac: { schema: 1, installed: { version: '0.8.1', build: '312' }, latest: { version: '0.8.2' }, phase, ...extra } });
-    const old = macF.html({}), row = macF.html(SYSTEM);
-    assert.deepEqual(buttons(insight(row)), buttons(old), phase); assert.match(text(row), /0\.8\.1 \(312\)/, phase);
+    const row = macF.html(SYSTEM);
+    assert.match(text(row), /0\.8\.1 \(312\)/, phase);
     assert.match(text(insight(U.html(SYSTEM))), /WizardOS 0\.3\.2 installs tonight 0\.3\.1 installed/);
-    assert.deepEqual(buttons(U.html(SYSTEM)), buttons(U.html()));
   }
 });

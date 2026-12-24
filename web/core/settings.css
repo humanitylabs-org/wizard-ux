@@ -397,8 +397,8 @@ html:root .st-devices .st-device [data-st="device-unpair"] { flex: none; }
 .st-root mark.st-hit-first { background: color-mix(in srgb, var(--wz-warning) 60%, transparent); }
 .st-root .st-search-none { margin: 12px 4px; color: var(--wz-text-secondary, var(--wz-text)); font-size: var(--wz-text-md); }
 
-/* About & updates in rows and tabs (wizard-ux issue 3252, switch wizard/about-updates-rows): the markup below exists only with
- * the switch on (core/settings-view.js .st-about / .sta-tabs, core/os-updates.js .osr / .osk, core/settings.js .osk-about). */
+/* About & updates in rows and tabs (wizard-ux issue 3252, on for everyone): core/settings-view.js draws .st-about /
+ * .sta-tabs, core/os-updates.js draws .osr / .osk, core/settings.js draws .osk-about. */
 .sta-tabs { display: flex; gap: 28px; margin: 0 0 4px; border-bottom: 1px solid var(--wz-border); }
 .st-root[data-settings-root] .sta-tabs button { flex: none; min-width: 0; min-height: 44px; margin-bottom: -1px; padding: 8px 1px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--wz-text-secondary); font-size: var(--wz-text-md); font-weight: 550; white-space: nowrap; }
 .st-root[data-settings-root] .sta-tabs button[aria-selected="true"] { border-bottom-color: var(--wz-accent); color: var(--wz-accent); font-weight: 650; }

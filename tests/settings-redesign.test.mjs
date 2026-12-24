@@ -164,8 +164,9 @@ test('index: one update card on top when there is something to do, nothing other
   assert.doesNotMatch(d.root.innerHTML, /st-card-wrap/, 'desktop: About & updates beside the list carries the card');
   d.view.focus('look'); assert.match(d.root.innerHTML, /st-card-wrap/);
   h.s.WosSettings.register({ id: 'updates', aliases: ['updates'], html: () => '<div data-osu-group>U</div>' });
+  h.s.WosSettings.register({ id: 'mac-app-updates', page: 'about', html: () => '<div data-mau-group>M</div>' });
   h.view.focus('updates'); assert.equal(h.view.page, 'about');
-  assert.ok(h.root.innerHTML.indexOf('data-settings-feature="updates"><div data-osu-group>') < h.root.innerHTML.indexOf('data-settings-feature="wizard"'), 'About & updates leads with updates');
+  assert.ok(h.root.innerHTML.indexOf('data-settings-feature="updates"><div data-osu-group>') < h.root.innerHTML.indexOf('data-settings-feature="mac-app-updates"'), 'About & updates leads with updates');
 });
 test('About has no separate Check for updates; rows carry no icon tiles anywhere in Settings', () => {
   const h = harness(); h.s.WizWebUpdate = { check() {}, pending: false };

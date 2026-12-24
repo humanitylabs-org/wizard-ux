@@ -7,7 +7,7 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.settingsParts = window.WizCore.settingsParts || {};
-window.WizCore.settingsParts.view = function ({ aboutOn, attention, cardHtml, chatsHost, chatsName, compactOn, esc, featurePages, features, filled, mounts, pageOf, PAGES, subtitle }) {
+window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, chatsName, compactOn, esc, featurePages, features, filled, mounts, pageOf, PAGES, subtitle }) {
   /* Compact Settings (switch wizard/compact-settings, wizard-ux issue 3183, off by default): the category list in the
    * Apps and AI Chats menus' style (an icon per row under Preferences, System and Other, About & updates last with one
    * small dot while an update needs you; the update card itself moves onto About & updates) and Appearance in three tabs
@@ -45,9 +45,9 @@ window.WizCore.settingsParts.view = function ({ aboutOn, attention, cardHtml, ch
   // Appearance's tabs: the shared Look feature draws Skins and Background; every other Appearance feature is on Window.
   const TABS = [['skins', 'Skins'], ['background', 'Background'], ['window', 'Window']];
   const tabsHtml = (tab, tabs = TABS, cls = 'cs-tabs', name = 'Appearance') => `<div class="${cls}" role="tablist" aria-label="${name}">${tabs.map(([id, name]) => `<button type="button" role="tab" data-st-tab="${id}" aria-selected="${id === tab}" tabindex="${id === tab ? 0 : -1}">${name}</button>`).join('')}</div>`;
-  /* About & updates in rows (switch wizard/about-updates-rows, wizard-ux issue 3252, off by default): three tabs. System
-   * and Apps are the updates feature's two halves (core/os-updates.js reads ctx.aboutTab); System also holds the owner's
-   * update settings and Wizard for Mac; every other About feature is on About & help. Off: the one long page. */
+  /* About & updates in rows (on for everyone, wizard-ux#3252): three tabs. System and Apps are the updates
+   * feature's two halves (core/os-updates.js reads ctx.aboutTab); System also holds the owner's update settings
+   * and Wizard for Mac; every other About feature is on About & help. */
   const ABOUT_TABS = [['system', 'System'], ['apps', 'Apps'], ['help', 'About & help']];
   const ABOUT_SYSTEM = ['updates', 'owner-settings-about', 'mac-app-updates'];
   const aboutHas = (f, tab) => tab === 'apps' ? f.id === 'updates' : ABOUT_SYSTEM.includes(f.id) === (tab === 'system');
@@ -119,7 +119,7 @@ window.WizCore.settingsParts.view = function ({ aboutOn, attention, cardHtml, ch
       ctx.lookTabbed = tabbed;
       // About & updates keeps its tabs while searching: a new search opens the first tab that has the words, and any tab
       // can still be picked by hand.
-      const about = selected === 'about' && !!aboutOn?.();
+      const about = selected === 'about';
       if (about) {
         if (!ABOUT_TABS.some(([id]) => id === ctx.aboutTab)) ctx.aboutTab = 'system';
         if (hits && aboutSearched !== q) { aboutSearched = q; ctx.aboutTab = aboutTabWith(fs, q) || ctx.aboutTab; }
@@ -246,7 +246,7 @@ window.WizCore.settingsParts.view = function ({ aboutOn, attention, cardHtml, ch
     function pageText(p) {
       const fs = [...features.values()].filter(f => pageOf(f) === p.id && (!f.available || f.available(ctx)));
       // Search reads every Appearance tab (compact Settings draws one at a time), never only the one on screen.
-      const about = p.id === 'about' && !!aboutOn?.();
+      const about = p.id === 'about';
       if (about) return `${p.title} ${ABOUT_TABS.map(([id, name]) => name + ' ' + aboutText(fs, id)).join(' ')}`;
       let html = ''; const tabbed = ctx.lookTabbed; ctx.lookTabbed = false;
       try { for (const f of fs) { try { html += ' ' + f.html(ctx); } catch (_) {} } } finally { ctx.lookTabbed = tabbed; }

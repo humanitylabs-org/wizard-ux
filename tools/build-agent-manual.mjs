@@ -142,12 +142,24 @@ async function renderSettings(root, { shell, android }) {
   const pages = [...el.innerHTML.matchAll(/data-st-page="([^"]+)"[^>]*><span class="st-tx"><b>([^<]*)<\/b>/g)].map(m => ({ id: m[1], title: decode(m[2]) }));
   const groupOf = id => S.systemPages.includes(id) ? 'System' : '';
   const out = [];
+  // About & updates draws one tab at a time (core/settings-view.js ABOUT_TABS): walk all three so every control,
+  // on every tab, gets a help line (on for everyone, wizard-ux#3252).
+  const ABOUT_TABS = ['system', 'apps', 'help'];
   for (const p of pages) {
     mounted.focus(p.id); for (let i = 0; i < 3; i++) await tick(); mounted.render(true);
-    const body = el.innerHTML.slice(el.innerHTML.indexOf('<header class="st-page-head">'));
-    const sections = [...body.matchAll(/<section data-settings-feature="([^"]+)">([\s\S]*?)<\/section>(?=<section data-settings-feature=|<\/div><\/div>|$)/g)]
-      .filter(m => !m[1].startsWith('probe:')).map(m => ({ id: m[1], controls: controls(m[2]) }));
-    out.push({ ...p, group: groupOf(p.id), sections });
+    const sections = new Map();
+    const take = () => {
+      const body = el.innerHTML.slice(el.innerHTML.indexOf('<header class="st-page-head">'));
+      for (const m of body.matchAll(/<section data-settings-feature="([^"]+)">([\s\S]*?)<\/section>(?=<section data-settings-feature=|<\/div><\/div>|$)/g)) {
+        if (m[1].startsWith('probe:')) continue;
+        const found = controls(m[2]), mine = sections.get(m[1]) || { id: m[1], controls: [] };
+        for (const c of found) if (!mine.controls.some(x => x.label === c.label)) mine.controls.push(c);
+        sections.set(m[1], mine);
+      }
+    };
+    take();
+    if (p.id === 'about' && mounted.context) for (const tab of ABOUT_TABS) { mounted.context.aboutTab = tab; mounted.render(true); for (let i = 0; i < 4; i++) await tick(); mounted.render(true); take(); }
+    out.push({ ...p, group: groupOf(p.id), sections: [...sections.values()] });
   }
   return { pages: out, features: S.features.filter(f => !f.id.startsWith('probe:')), loaded, failed };
 }

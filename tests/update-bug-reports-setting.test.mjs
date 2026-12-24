@@ -64,9 +64,9 @@ for (const channel of ['latest', 'stable']) {
   test(`${channel}: Settings › About & updates shows it under Updates, off, and one tap turns it on`, async () => {
     const h = settingsHarness(channel);
     const html = h.page('about');
-    assert.match(html, /data-owner-settings="about"><h4>Updates<\/h4>/);
+    assert.match(html, /data-settings-feature="owner-settings-about"/);
     const row = rowOf(html);
-    assert.match(row, /<b>Tell the team about failed updates<\/b>/);
+    assert.match(row, /<b>Report failed updates to the team<\/b>/);
     assert.match(row, /aria-checked="false"/, 'off by default');
     assert.doesNotMatch(row, /disabled|by Wizard team|tw-by/, 'a plain setting, no author, not locked');
     assert.doesNotMatch(h.page('chats'), /data-tweak-toggle="wizard\/update-bug-reports"/, 'only on its own page');
@@ -79,7 +79,7 @@ for (const channel of ['latest', 'stable']) {
 
 test('About & updates puts it right under the update card, before Wizard for Mac and the rest', () => {
   const h = settingsHarness('latest');
-  for (const id of ['box-source', 'mac-app-updates', 'updates']) h.register({ id, page: 'about', html: () => `<p>${id}</p>` });
-  const order = [...h.page('about').matchAll(/data-settings-feature="([^"]+)"/g)].map(m => m[1]).filter(id => ['box-source', 'mac-app-updates', 'owner-settings-about', 'updates'].includes(id));
-  assert.deepEqual(order, ['updates', 'owner-settings-about', 'mac-app-updates', 'box-source']);
+  for (const id of ['mac-app-updates', 'updates']) h.register({ id, page: 'about', html: () => `<p>${id}</p>` });
+  const order = [...h.page('about').matchAll(/data-settings-feature="([^"]+)"/g)].map(m => m[1]).filter(id => ['mac-app-updates', 'owner-settings-about', 'updates'].includes(id));
+  assert.deepEqual(order, ['updates', 'owner-settings-about', 'mac-app-updates']);
 });
