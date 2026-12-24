@@ -62,10 +62,14 @@
   // what shows: { left, right } (right '' with one thing on screen; AI chats alone is { left: CHATS })
   // (the narrower window's app bar shows one thing and no split: an AI chats side kept from the wide window is not one)
   const barNow = () => root.dataset.aadTabs === 'bar';
+  // two apps in the other order (Swap sides, wizard-ux issue 3245): the second app on the left, the panel on the right
+  // (their slots' order in the pane model, so a reload keeps it)
+  const mirrored = () => { const m = P()?.get(), at = m?.slots ? m.slots.indexOf('app2') : -1; return at >= 0 && at < m.slots.indexOf('app'); };
   function aSides() {
     const panel = roleId('app'), cs = barNow() ? null : chatsSide();
     if (cs && panel) return cs === 'left' ? { left: CHATS, right: panel } : { left: panel, right: CHATS };
-    return { left: panel || CHATS, right: panel ? roleId('app2') : '' };
+    const second = panel ? roleId('app2') : '';
+    return second && mirrored() ? { left: second, right: panel } : { left: panel || CHATS, right: second };
   }
   const aSplit = () => { const s0 = aSides(); return s0.left && s0.right ? s0 : null; };
   const aLock = () => aSplit() && ['left', 'right'].includes(state.alock) ? state.alock : null;
@@ -81,13 +85,14 @@
     if (side) root.dataset.appRailChats = side; else delete root.dataset.appRailChats;
     settling = Date.now() + 2500; keep({ chats: side || null }); relayout();
   }
-  // the second app: id (its desk must be open), or none
-  function setSecond(id) {
+  // the second app: id (its desk must be open), or none; first: on the left of the app panel
+  function setSecond(id, first = false) {
     const p = P(); if (!p) return;
     const m = p.get();
-    if (id) { p.set({ slots: m.slots.includes('app2') ? m.slots : [...m.slots, 'app2'], app2: id }); keep({ aad2: true }); }
+    if (id) { p.set({ slots: m.slots.includes('app2') && mirrored() === first ? m.slots : ordered(m.slots, first), app2: id }); keep({ aad2: true }); }
     else if (m.app2 || m.slots.includes('app2')) { p.set({ app2: null, slots: m.slots.filter(s0 => s0 !== 'app2') }); keep({ aad2: false }); }
   }
+  const ordered = (slots, first) => { const rest = slots.filter(s0 => s0 !== 'app2'), at = first ? rest.indexOf('app') : -1; return at < 0 ? [...rest, 'app2'] : [...rest.slice(0, at), 'app2', ...rest.slice(at)]; };
   // id as the app panel (the stock opener: the view shows it as its panel, its desk opened when it isn't)
   function aShow(id) { const a = appFor(id); if (!a) return false; return X().openApp(a) !== false; }
   // when the app's desk is open (an app's first run may take a moment), then fn
@@ -113,11 +118,13 @@
       if (roleId('app') !== app) aShow(app); else X().arrange?.(() => {});
       return true;
     }
-    setChats(null);
+    setChats(null); dropWidth();
     if (now.left === left && now.right === right) return true;
-    setSecond(right);
-    if (!winOf(right)) { aShow(right); whenOpen(right, () => setTimeout(() => aShow(left), 120)); }
-    else if (roleId('app') !== left) aShow(left);
+    // (sides swapped, issue 3245: the app that stays keeps its place in the view, only the other one changes)
+    const flip = mirrored() && (now.left === left || now.right === right), [panel, second] = flip ? [right, left] : [left, right];
+    setSecond(second, flip);
+    if (!winOf(second)) { aShow(second); whenOpen(second, () => setTimeout(() => aShow(panel), 120)); }
+    else if (roleId('app') !== panel) aShow(panel);
     else X().arrange?.(() => {});
     return true;
   }
@@ -156,6 +163,58 @@
   function close(side) {
     const sp = aSplit(); if (!sp) return false;
     keep({ alock: null }); show(side === 'left' ? sp.right : sp.left, '');
+    return true;
+  }
+  // (the owner's own ✕: a new split starts with the usual widths; Full screen keeps them for its way back)
+  const closeSide = side => { const ok = close(side); if (ok) dropWidth(); return ok; };
+
+  /* ---------- Swap sides (wizard-ux issue 3245, switch wizard/swap-sides-button, off by default) ----------
+   * The two open sides trade places and nothing is opened again, so each app keeps its page, scroll, draft and
+   * keyboard and the one in front stays in front. Two apps: only their order in the pane model changes. AI chats and an
+   * app: the chats take the other side and the two trade widths, so the divider stays where it is; that width is kept
+   * here ({ side: AI chats' side, app: the app's width, was: its width before }) and the view reads it (width() below,
+   * layouts/ai-apps/desktop-sizes.js). The lock goes with its app. */
+  const SWAP = 'wizard/swap-sides-button';
+  const swapOn = () => { try { return on() && (root.dataset.tweaks || '').split(' ').includes(SWAP); } catch (_) { return false; } };
+  const dropWidth = () => { if (state.width) keep({ width: null }); };
+  /** the app's width beside AI chats after a swap, or null (the view's own width) */
+  const width = () => { const w = state.width; return w && Number(w.app) > 0 && swapOn() && !barNow() && chatsSide() === w.side ? Number(w.app) : null; };
+  const setWidth = px => { if (width() != null) keep({ width: px == null ? null : { ...state.width, app: Math.round(px), was: null } }); };
+  const paneVar = name => parseFloat(root.style.getPropertyValue('--aad-pane-' + name)) || 0;
+  /* The chat's words re-wrap at its new width: the line being read stays at its height (a thread at its end stays there,
+   * core/chat-power.js). The first paragraph that starts in view is held; a swap back holds the same one. */
+  let eye = null;
+  function holdWords() {
+    const box = [...doc.querySelectorAll('#stage > .wsp[data-aad-role="chat"] .ch-msgs')].find(n => n.getClientRects().length && n.scrollHeight > n.clientHeight);
+    if (!box || box.closest('[data-incog-thread]') || box.scrollHeight - box.scrollTop - box.clientHeight < 80) return () => {};
+    const top = n => n.getBoundingClientRect().top - box.getBoundingClientRect().top;
+    if (!eye?.n.isConnected || !box.contains(eye.n) || Math.abs(top(eye.n) - eye.at) > 2) {
+      let n = null;
+      for (const e of box.querySelectorAll('[data-morph-key], [data-morph-key] :is(p, li, h1, h2, h3, h4, pre, tr)')) { if (!e.getClientRects().length) continue; n = e; if (top(e) >= 0) break; }
+      eye = n && { n, at: top(n) };
+    }
+    return () => {
+      if (!eye?.n.isConnected) return;
+      const by = top(eye.n) - eye.at; if (Math.abs(by) >= 1) box.scrollTop += by;
+      // (kept as his reading place, so the thread's own layout rule holds it from here)
+      X().chats?.PW?.landAt?.(box.closest('[data-chats]')?.dataset.chats, eye.n.closest('[data-morph-key]'));
+    };
+  }
+  function swap() {
+    const sp = aSplit(); if (!sp) return false;
+    const lock = aLock(); if (lock) keep({ alock: other(lock) });
+    const cs = chatsSide();
+    if (cs && !barNow()) {
+      const now = paneVar('app-width'), next = Math.round((innerWidth || 0) - paneVar('dock-width') - now), side = other(cs), w = state.width;
+      // (swapped back with nothing resized in between: the view's own width again)
+      if (width() != null && w.was != null && Math.abs(w.was - next) <= 1) dropWidth();
+      else if (now > 0 && next > 0) keep({ width: { side, app: next, was: now } });
+      const words = holdWords();
+      setChats(side); X().arrange?.(() => {}); words();
+      return true;
+    }
+    const p = P(), m = p.get();
+    p.set({ slots: ordered(m.slots, !mirrored()) });
     return true;
   }
   const split = () => { const sp = aSplit(); return sp ? { ...sp, lock: aLock(), next: aNext() } : null; };
@@ -276,11 +335,11 @@
     const b = e.target.closest?.('[data-rail-lock]');
     if (b) { e.preventDefault(); e.stopPropagation(); setLock(b.dataset.railLock); paint(); return; }
     const c = e.target.closest?.('[data-rail-close]');
-    if (c) { e.preventDefault(); e.stopPropagation(); close(c.dataset.railClose); paint(); return; }
+    if (c) { e.preventDefault(); e.stopPropagation(); closeSide(c.dataset.railClose); paint(); return; }
     // the view's hide button on the app panel's side of a split: that side closes, the other stays, alone
     const hide = e.target.closest?.('#stage > .wsp[data-aad-role="app"] .aad-px');
     const hs = hide && sideOfNode(hide);
-    if (hs) { e.preventDefault(); e.stopPropagation(); close(hs); paint(); }
+    if (hs) { e.preventDefault(); e.stopPropagation(); closeSide(hs); paint(); }
   }, true);
   doc.addEventListener('keydown', e => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
@@ -318,6 +377,10 @@
     lock: side => on() && ['left', 'right'].includes(side) && after(setLock)(side),
     // the other side stays, alone (a side's ✕; the global title bar's one-app button, wizard-ux issue 3219)
     close: side => on() && ['left', 'right'].includes(side) && !!aSplit() && after(close)(side),
+    // the title bar's Swap sides, and the app's width beside AI chats it leaves (null: the view's own; issue 3245)
+    get swappable() { return swapOn() && !!aSplit(); },
+    swap: () => swapOn() && after(swap)(),
+    width, setWidth,
   });
   let queued = false;
   const soon = () => { if (queued) return; queued = true; (globalThis.requestAnimationFrame || setTimeout)(() => { queued = false; paint(); }); };
