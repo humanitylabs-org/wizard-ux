@@ -18,8 +18,9 @@
  *   WosLookup.state         → QA probe { open, status, text, term, model }
  *
  * Rules kept from that port: a newer lookup, Back, an outside tap or close aborts the request and a superseded answer can
- * never paint; deltas are provisional ("…" trails them, a `reset` event drops them) and only the validated done text is
- * shown as final, from whichever fast model the server picked (wizard-agent-service issue 885); the answer is selectable
+ * never paint; deltas are provisional ("…" trails them; a `reset` event drops them when that subscription really failed,
+ * and the answer then carries a one-line `note` saying who took over, wizard-agent-service issue 1027) and only the done
+ * text is shown as final (trimmed when it runs over the limits), from whichever fast model the server picked (wizard-agent-service issue 885); the answer is selectable
  * and copyable; an error shows the server's plain reason (what is missing) and a compact Retry. No answer is stored.
  */
 (() => {
@@ -30,7 +31,7 @@
   const SIDE = 800, MAX_CHARS = 1200, MAX_WORDS = 200, DEADLINE = 45000, CACHE_MAX = 60;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const host = () => window.__wos || window.__wux;
-  let el = null, serial = 0, ctl = null, req = null, status = 'closed', term = '', shown = '', model = '', source = null, range = null, box = null, raf = 0, cut = false;
+  let el = null, serial = 0, ctl = null, req = null, status = 'closed', term = '', shown = '', model = '', source = null, note = '', range = null, box = null, raf = 0, cut = false;
   const cache = new Map();
   const sel = () => { try { return window.getSelection(); } catch (e) { return null; } };
   const inside = n => !!(el && n && el.contains(n.nodeType === 1 ? n : n.parentNode));
@@ -60,15 +61,19 @@
   /* A selection past the limits keeps its first MAX_CHARS / MAX_WORDS, ending on a sentence when one ends in the last
    * part of it, else on a word; what is cut off leads the after-context (still at most SIDE characters). */
   function fit(n) {
-    const words = n.text.split(/\s+/);
-    if (n.text.length <= MAX_CHARS && words.length <= MAX_WORDS) return { ...n, cut: false };
-    let head = words.slice(0, MAX_WORDS).join(' ').slice(0, MAX_CHARS + 1);
+    const head = headOf(n.text, MAX_CHARS, MAX_WORDS);
+    if (head === n.text) return { ...n, cut: false };
+    return { text: head, before: n.before, after: (n.text.slice(head.length) + n.after).slice(0, SIDE), cut: true };
+  }
+  function headOf(text, maxChars, maxWords) {
+    const words = text.split(/\s+/);
+    if (text.length <= maxChars && words.length <= maxWords) return text;
+    let head = words.slice(0, maxWords).join(' ').slice(0, maxChars + 1);
     const space = head.lastIndexOf(' ');
-    if (head.length > MAX_CHARS) head = space > 0 ? head.slice(0, space) : head.slice(0, MAX_CHARS);
+    if (head.length > maxChars) head = space > 0 ? head.slice(0, space) : head.slice(0, maxChars);
     const stop = Math.max(head.lastIndexOf('. '), head.lastIndexOf('! '), head.lastIndexOf('? '));
     if (!/[.!?]$/.test(head) && stop > head.length * 0.6) head = head.slice(0, stop + 1);
-    head = head.trim();
-    return { text: head, before: n.before, after: (n.text.slice(head.length) + n.after).slice(0, SIDE), cut: true };
+    return head.trim();
   }
 
   /* ---- popover ---- */
@@ -93,7 +98,7 @@
     const p = mount(); status = kind; shown = body;
     p.dataset.state = kind;
     const src = kind === 'done' && source ? ` · ${sourceHtml(source)}` : '';
-    p.innerHTML = `<div class="lk-term" lang="">${esc(term)}</div><p class="lk-body">${esc(body)}${kind === 'error' && req ? ` <button type="button" class="lk-retry" data-lk-retry>Retry</button>` : ''}</p><small>AI explanation${cut ? ' · first part only' : ''}${model && model !== MODEL ? ' · ' + esc(model) : ''}${src}</small>`;
+    p.innerHTML = `<div class="lk-term" lang="">${esc(term)}</div><p class="lk-body">${esc(body)}${kind === 'error' && req ? ` <button type="button" class="lk-retry" data-lk-retry>Retry</button>` : ''}</p>${kind === 'done' && note ? `<p class="lk-note">${esc(note)}</p>` : ''}<small>AI explanation${cut ? ' · first part only' : ''}${model && model !== MODEL ? ' · ' + esc(model) : ''}${src}</small>`;
     p.hidden = false; place();
   }
   function rectOf() {
@@ -140,6 +145,8 @@
     if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
     return { url: u.href, host: String(v.host || u.hostname).replace(/^www\./, '').slice(0, 80), title: String(v.title || '').slice(0, 120) };
   };
+  // One line when another subscription took over an answer that broke part-way (wizard-agent-service issue 1027).
+  const noteOf = r => (typeof r.note === 'string' ? flat(r.note).trim().slice(0, 160) : '');
   // A source from the agent's own notes or chats (issue 996): a note {agent, path, title} or an earlier thread
   // {session, title, date}, each checked like a deep link; anything else is a web source or none.
   const AGENT_ID = /^[a-z][a-z0-9-]{0,30}$/, SESSION = /^(?!\.{1,2}$)[A-Za-z0-9._:-]{1,180}$/, DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -161,7 +168,8 @@
   };
   // The own-context switch changes what the box answers, so a cached answer from before the flip is not reused.
   const ownOn = () => { try { return ` ${document.documentElement.dataset.tweaks || ''} `.includes(' wizard/lookup-own-context '); } catch (e) { return false; } };
-  const valid = r => r && typeof r.model === 'string' && MODEL_ID.test(r.model) && typeof r.text === 'string' && r.text.trim() && r.text.length <= 700 && r.text.trim().split(/\s+/).length <= 70;
+  // The answer to show, or '' for none. One that runs over the limits is trimmed, never thrown away (wizard-agent-service issue 1027).
+  const finalText = r => r && typeof r.model === 'string' && MODEL_ID.test(r.model) && typeof r.text === 'string' ? headOf(r.text.trim(), 700, 70) : '';
 
   function abort() { serial++; if (ctl) { ctl.abort(); ctl = null; } if (raf) { cancelAnimationFrame(raf); raf = 0; } }
   async function run() {
@@ -169,8 +177,8 @@
     abort(); const mine = serial;
     const current = () => mine === serial && status !== 'closed';
     const key = JSON.stringify([q, ownOn()]), hit = cache.get(key);
-    if (hit) { model = hit.model; source = hit.source; paint(hit.text, 'done'); return; }
-    model = ''; source = null; paint('Explaining…', 'loading');
+    if (hit) { model = hit.model; source = hit.source; note = ''; paint(hit.text, 'done'); return; }
+    model = ''; source = null; note = ''; paint('Explaining…', 'loading');
     const c = new AbortController(), timer = setTimeout(() => c.abort(), DEADLINE); ctl = c;
     let partial = '';
     const draw = () => { raf = 0; if (current() && partial.trim()) paint(partial.trim() + ' …', 'streaming'); };
@@ -178,9 +186,10 @@
       const done = await stream(q, piece => { if (!current()) return; partial += piece; if (!raf) raf = requestAnimationFrame(draw); }, c.signal,
         () => { if (!current()) return; partial = ''; if (raf) { cancelAnimationFrame(raf); raf = 0; } paint('Explaining…', 'loading'); });
       if (raf) { cancelAnimationFrame(raf); raf = 0; }
-      if (!valid(done)) throw new Error('Invalid explanation');
-      cache.set(key, { text: done.text.trim(), model: done.model, source: sourceOf(done) }); if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
-      if (current()) { model = done.model; source = sourceOf(done); paint(done.text.trim(), 'done'); }
+      const text = finalText(done);
+      if (!text) throw new Error('Invalid explanation');
+      cache.set(key, { text, model: done.model, source: sourceOf(done) }); if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
+      if (current()) { model = done.model; source = sourceOf(done); note = noteOf(done); paint(text, 'done'); }
     } catch (err) {
       if (raf) { cancelAnimationFrame(raf); raf = 0; }
       // The server says what is missing ("Look up needs a connected Claude or ChatGPT subscription…"); a plain network
@@ -201,8 +210,9 @@
     signal?.addEventListener?.('abort', stop, { once: true });
     try {
       const done = await stream({ text: n.text, before: n.before, after: n.after }, () => {}, c.signal);
-      if (!valid(done)) return { unavailable: true, reason: 'AI explanation unavailable. Tap Ask AI again to retry.' };
-      return { text: done.text.trim(), model: done.model };
+      const text = finalText(done);
+      if (!text) return { unavailable: true, reason: 'AI explanation unavailable. Tap Ask AI again to retry.' };
+      return { text, model: done.model };
     } catch (err) {
       if (err.status === 400) throw Object.assign(new Error('Select a word or short phrase to explain.'), { status: 400 });
       const said = typeof err.detail === 'string' ? err.detail.replace(/\s+/g, ' ').trim().slice(0, 240) : '';
@@ -214,7 +224,7 @@
     const text = String(o?.text || '').trim(); if (!text) return false;
     abort(); // a newer lookup supersedes the last one
     range = o.range || null; box = null; if (range) { try { range = range.cloneRange(); } catch (e) { range = null; } }
-    term = text; model = ''; source = null;
+    term = text; model = ''; source = null; note = '';
     const n = fit(normalise(text, o.before || '', o.after || '')); cut = n.cut;
     req = { text: n.text, before: n.before, after: n.after, ...(o.frame ? { frame: String(o.frame).slice(0, 80) } : {}), ...(o.agent ? { agent: o.agent } : {}), ...(o.session ? { session: o.session } : {}) };
     if (!n.text) { req = null; paint('Select a word or short phrase to explain.', 'error'); return true; }
@@ -255,5 +265,5 @@
 
   window.WosLookup = { open, close, back, retry, explain, contextOf, normalise, MODEL, clearCache: () => cache.clear(), holds: n => inside(n),
     get isOpen() { return status !== 'closed' && !!el && !el.hidden; },
-    get state() { return { open: status !== 'closed' && !!el && !el.hidden, status, term, text: shown, model, source: source ? { ...source } : null, cut, request: req ? { ...req } : null, selectable: !!el && getComputedStyle(el).userSelect !== 'none' }; } };
+    get state() { return { open: status !== 'closed' && !!el && !el.hidden, status, term, text: shown, model, source: source ? { ...source } : null, note, cut, request: req ? { ...req } : null, selectable: !!el && getComputedStyle(el).userSelect !== 'none' }; } };
 })();
