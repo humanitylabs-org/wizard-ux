@@ -1,8 +1,8 @@
 'use strict';
-// Swap sides in the desktop title bar (wizard-ux issue 3245, switch wizard/swap-sides-button, off by default) in a real
-// browser, on the AI apps desktop with a synthetic box (no owner data, every write answered locally):
-//   - off: no button, and the bar as it was; on: last in the bar, seen only while Split View shows two panes, with
-//     Search and the two view buttons never moving; not in the narrow window or on the phone.
+// Swap sides in the desktop title bar (wizard-ux issue 3245, on for everyone) in a real browser, on the AI apps
+// desktop with a synthetic box (no owner data, every write answered locally):
+//   - last in the bar, seen only while Split View shows two panes, with Search and the two view buttons never
+//     moving; not in the narrow window or on the phone.
 //   - app + app and AI chats + app, either order: the two trade places, the divider holds to the pixel, neither frame
 //     loads again, the scroll, page, draft and text focus stay, the same app stays named in the bar; again: as before.
 //   - Enter and Space on the focused button; the lock goes with its app; Full screen and Half screen after a swap; a
@@ -20,17 +20,17 @@ const apps = [['wizard-calendar', 'Calendar', '#4ccca3'], ['wizard-mail', 'Mail'
 const APP_PAGE = '<!doctype html><title>Synthetic app</title><body style="margin:0;background:#14141b;color:white;font:16px system-ui"><main style="padding:12px;height:4000px"><p>Synthetic app</p><button onclick="location.hash=\'page-two\'">Open page two</button><p style="margin-top:900px"><input aria-label="Synthetic field"></p></main></body>';
 const MESSAGES = Array.from({ length: 24 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: `Synthetic message ${i + 1}. ` + (i === 19 ? Array.from({ length: 16 }, (_, j) => `Paragraph ${j + 1}. ` + 'A few plain words to fill the line. '.repeat(9)).join('\n\n') : 'A few plain words to fill the line. '.repeat(i % 2 ? 12 : 2)), timestamp: Date.now() / 1000 - 6000 + i * 60 }));
 
-async function open(browser, { width, height = 900, phone = false, on = true }) {
+async function open(browser, { width, height = 900, phone = false }) {
   const now = Date.now(), iso = t => new Date(t).toISOString();
   const row = { id: 'qa-swap', title: 'Synthetic intro call', runtime: 'direct', status: 'idle', updated_at: iso(now - 6e4), updatedAt: iso(now - 6e4), last_active: (now - 6e4) / 1000, message_count: 2, messageCount: 2, preview: 'A synthetic reply' };
   const ctx = await browser.newContext({ viewport: { width, height }, serviceWorkers: 'block', ...(phone ? { isMobile: true, hasTouch: true } : {}) });
   await ctx.routeWebSocket('**/*', w => w.close());
-  await ctx.addInitScript(({ phone, on }) => {
+  await ctx.addInitScript(({ phone }) => {
     if (window !== top) return;
     const shell = phone ? 'phone' : 'desktop';
     for (const [k, v] of Object.entries({ 'wos.shell': shell, 'wux.shell': shell, 'wos.desktop-view.v1': 'ai-apps', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true',
-      'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: on ? { 'wizard/swap-sides-button': true } : {}, views: { desktop: 'miguel/ai-apps' } }) })) localStorage.setItem(k, v);
-  }, { phone, on });
+      'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: {}, views: { desktop: 'miguel/ai-apps' } }) })) localStorage.setItem(k, v);
+  }, { phone });
   await ctx.route('**/*', async r => {
     const q = r.request(), u = new URL(q.url()), p = u.pathname, method = q.method();
     if (u.origin !== origin) return r.abort();
@@ -99,13 +99,6 @@ const read = () => {
         t.shot = n => t.page.screenshot({ path: path.join(out, `${width}-${n}.png`) });
         return t;
       };
-      // off: as before
-      {
-        const t = await go({ on: false });
-        await t.app('wizard-calendar'); await t.beside('wizard-mail');
-        const s = await t.see('off'); await t.shot('off');
-        assert.ok(s.split && !s.inDom, 'switch off: no button'); assert.deepEqual(t.errors, []); await t.ctx.close();
-      }
       // app + app
       {
         const t = await go();

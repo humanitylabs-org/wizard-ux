@@ -168,17 +168,15 @@
   // (the owner's own ✕: a new split starts with the usual widths; Full screen keeps them for its way back)
   const closeSide = side => { const ok = close(side); if (ok) dropWidth(); return ok; };
 
-  /* ---------- Swap sides (wizard-ux issue 3245, switch wizard/swap-sides-button, off by default) ----------
+  /* ---------- Swap sides (wizard-ux issue 3245, on for everyone) ----------
    * The two open sides trade places and nothing is opened again, so each app keeps its page, scroll, draft and
    * keyboard and the one in front stays in front. Two apps: only their order in the pane model changes. AI chats and an
    * app: the chats take the other side and the two trade widths, so the divider stays where it is; that width is kept
    * here ({ side: AI chats' side, app: the app's width, was: its width before }) and the view reads it (width() below,
    * layouts/ai-apps/desktop-sizes.js). The lock goes with its app. */
-  const SWAP = 'wizard/swap-sides-button';
-  const swapOn = () => { try { return on() && (root.dataset.tweaks || '').split(' ').includes(SWAP); } catch (_) { return false; } };
   const dropWidth = () => { if (state.width) keep({ width: null }); };
   /** the app's width beside AI chats after a swap, or null (the view's own width) */
-  const width = () => { const w = state.width; return w && Number(w.app) > 0 && swapOn() && !barNow() && chatsSide() === w.side ? Number(w.app) : null; };
+  const width = () => { const w = state.width; return w && Number(w.app) > 0 && on() && !barNow() && chatsSide() === w.side ? Number(w.app) : null; };
   const setWidth = px => { if (width() != null) keep({ width: px == null ? null : { ...state.width, app: Math.round(px), was: null } }); };
   const paneVar = name => parseFloat(root.style.getPropertyValue('--aad-pane-' + name)) || 0;
   /* The chat's words re-wrap at its new width: the line being read stays at its height (a thread at its end stays there,
@@ -378,8 +376,8 @@
     // the other side stays, alone (a side's ✕; the global title bar's one-app button, wizard-ux issue 3219)
     close: side => on() && ['left', 'right'].includes(side) && !!aSplit() && after(close)(side),
     // the title bar's Swap sides, and the app's width beside AI chats it leaves (null: the view's own; issue 3245)
-    get swappable() { return swapOn() && !!aSplit(); },
-    swap: () => swapOn() && after(swap)(),
+    get swappable() { return on() && !!aSplit(); },
+    swap: () => on() && after(swap)(),
     width, setWidth,
   });
   let queued = false;

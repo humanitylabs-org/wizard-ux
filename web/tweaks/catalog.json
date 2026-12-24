@@ -14,7 +14,6 @@
     "wizard/private-first-setup",
     "wizard/desktop-bottom-bar",
     "wizard/two-sidebars",
-    "wizard/swap-sides-button",
     "wizard/try-feature-counts",
     "wizard/smart-inbox",
     "wizard/offers-lapse",

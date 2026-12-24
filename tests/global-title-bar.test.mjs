@@ -48,7 +48,7 @@ test('wide window: one bar with the name (moved, not copied), the active app, Se
   assert.equal(w.scene.querySelectorAll('.aad-gbar').length, 1, 'one bar, however often it paints');
   assert.equal(w.wsBtn.parentNode.className, 'aad-gl', 'the sidebar\'s own name button now leads the bar');
   assert.equal(w.doc.querySelectorAll('.aad-ws').length, 1, 'no second name button');
-  assert.deepEqual(order(w), ['aad-ws', 'aad-gapp', 'aad-ib aad-gfind', 'aad-gmodes']);
+  assert.deepEqual(order(w), ['aad-ws', 'aad-gapp', 'aad-ib aad-gfind', 'aad-gmodes', 'aad-ib aad-gswap']);
   assert.equal(w.bar.querySelector('.aad-gfind').getAttribute('aria-label'), 'Search apps, chats and commands');
   assert.equal(w.bar.querySelector('svg, i[class*="hat"]'), null, 'no hat icon');
   assert.equal(name(w), 'Chats');

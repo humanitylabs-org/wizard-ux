@@ -1,7 +1,7 @@
-// Swap sides in the desktop title bar (wizard-ux issue 3245, switch wizard/swap-sides-button, off by default).
+// Swap sides in the desktop title bar (wizard-ux issue 3245, on for everyone).
 // Runs the real desktop/desktop-apprail.js in a vm with a small fake page (the view's app panel, its second app and AI
 // chats' side), the real title bar (layouts/ai-apps/desktop-gbar.js) and the real AI apps desktop view: the two sides
-// trade places with nothing opened again, the divider holds, the lock goes with its app, the switch off adds nothing.
+// trade places with nothing opened again, the divider holds, the lock goes with its app.
 // Browser proof (frames, focus, scroll, both orders, three widths, WebKit): tests/qa-swap-sides-button.cjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,21 +11,20 @@ import { El, deskWorld, layout } from './fixtures/ai-apps-world.mjs';
 import { createDocument } from './fixtures/mini-dom.mjs';
 import { gbarPart } from '../web/layouts/ai-apps/desktop-gbar.js';
 
-const SWITCH = 'wizard/swap-sides-button';
 const src = fs.readFileSync(new URL('../web/desktop/desktop-apprail.js', import.meta.url), 'utf8');
 const IDS = ['messenger', 'calendar', 'money'];
 
 // start: { chats: 'left' | 'right' | null, second } — Messenger is the view's app panel
-function page({ chats = null, second = null, on = true, vars = {} } = {}) {
+function page({ chats = null, second = null, vars = {} } = {}) {
   const store = new Map(), panes = { slots: second ? ['chats', 'app', 'app2'] : ['chats', 'app'], app2: second }, opened = [];
   const style = { getPropertyValue: k => vars[k] || '', setProperty() {}, removeProperty() {} };
-  const root = { dataset: { shell: 'desktop', layout: 'ai-apps', tweaks: on ? SWITCH : '', ...(chats ? { appRailChats: chats } : {}) }, style };
+  const root = { dataset: { shell: 'desktop', layout: 'ai-apps', tweaks: '', ...(chats ? { appRailChats: chats } : {}) }, style };
   const wins = {}, ws = IDS.map((id, i) => { wins['w' + i] = { id: 'w' + i, app: 'frame', appId: id }; return { wins: ['w' + i], focus: 'w' + i }; });
   const view = { panel: 0 };
   const node = i => i == null || i < 0 ? null : { dataset: { ws: String(i) }, querySelector: () => null, closest: () => null };
   const doc = {
     documentElement: root, readyState: 'complete', body: { appendChild() {} }, addEventListener() {}, querySelectorAll: () => [],
-    querySelector: sel => sel.includes('data-aad-role="app"]') ? node(view.panel) : sel.includes('data-aad-role="app2"]') ? node(IDS.indexOf(panes.app2)) : null,
+    querySelector: sel => sel.includes('data-aad-role=\"app\"]') ? node(view.panel) : sel.includes('data-aad-role=\"app2\"]') ? node(IDS.indexOf(panes.app2)) : null,
     createElement: () => ({ style: {}, remove() {} }),
   };
   const APP = Object.fromEntries(IDS.map(id => [id, { id, name: id }]));
@@ -75,9 +74,7 @@ test('a divider dragged after the swap holds through the next one', () => {
   p.rail.swap(); assert.equal(p.rail.width(), 684);
 });
 
-test('switch off: no swap, no width of its own; one thing on screen: nothing to swap', () => {
-  const off = page({ second: 'calendar', on: false });
-  assert.equal(off.rail.swappable, false); assert.equal(off.rail.swap(), false); assert.deepEqual(off.now(), ['messenger', 'calendar', null]);
+test('one thing on screen: nothing to swap', () => {
   const alone = page(); assert.equal(alone.rail.swappable, false); assert.equal(alone.rail.swap(), false);
 });
 
@@ -93,8 +90,7 @@ test('the title bar: last after the view buttons, kept in place but out of reach
   try {
     const g = gbarPart({ aadVars: {}, api, appName: () => 'Chats', chatsEl: () => null, doc, el, head, icon: () => el('i'), oneBar: () => false, root, scene, wsBtn });
     const btn = () => g.gbar.querySelector('.aad-gswap');
-    g.paintGbar(); assert.equal(btn(), null, 'switch off: not there');
-    root.dataset.tweaks = SWITCH; g.paintGbar();
+    g.paintGbar();
     assert.equal(btn().parentNode.lastElementChild, btn(), 'last in the bar'); assert.equal(btn().previousElementSibling.className, 'aad-gmodes');
     assert.equal(btn().getAttribute('aria-label'), 'Swap sides'); assert.equal(btn().getAttribute('title'), 'Swap sides'); assert.equal(btn().getAttribute('aria-pressed'), null, 'a momentary action');
     assert.equal(btn().hasAttribute('data-idle'), true); assert.equal(btn().inert, true, 'no split: out of reach');
@@ -102,7 +98,6 @@ test('the title bar: last after the view buttons, kept in place but out of reach
     let kept = false;
     for (const h of heard) if (h.t === btn()) h.fn({ type: h.type, stopPropagation() {}, preventDefault() { kept ||= h.type === 'mousedown'; } });
     assert.equal(swaps, 1); assert.ok(kept, 'the press leaves the keyboard where it is');
-    root.dataset.tweaks = ''; g.paintGbar(); assert.equal(btn(), null, 'switched off again: gone');
   } finally { delete globalThis.WosAppRail; }
 });
 
