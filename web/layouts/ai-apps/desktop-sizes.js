@@ -7,13 +7,22 @@
  * on the same variables, so every read and write is live. desktop.js's own imports are imported here again from the
  * same modules. The body below keeps desktop.js's indentation so `git log -L` and patches port over. */
 import { appsStrip } from './desktop-panes.js';
-export function sizesPart({ aadVars, api, COLS, el, FLIP_MS, host, paneWins, placePanes, RAIL, root, scene, SIDE, sideDefault, sideMin, SIZE_LIMITS }) {
+export function sizesPart({ aadVars, api, appWidth = () => null, COLS, el, FLIP_MS, host, paneWins, placePanes, RAIL, root, scene, SIDE, setAppWidth = () => {}, sideDefault, sideMin, SIZE_LIMITS }) {
   let syncOrb; // late-bound: desktop.js declares these after the call, see bindLate
   const GRIP_NAMES = { side: 'Resize the chats sidebar', tabs: 'Resize the open apps', app: 'Resize the app panel' };
   const SIZE_VARS = { side: '--aad-side-w', tabs: '--aad-tabs-px', app: '--aad-app-px' };
   const vw = () => globalThis.innerWidth || 1440;
   const SIDE_ROOM = 320; // the chat beside the sidebar never narrower than this (the composer and the orb)
   const clampTo = (v, lo, hi) => Math.round(Math.min(Math.max(v, lo), Math.max(lo, hi)));
+  const CHAT_BESIDE = 360; // a chat beside an app never narrower than this (core/pane-layout.js chatMin's floor)
+  /** what the chats list can be beside its chat after Swap sides (wizard-ux issue 3245): 'open', or its 'rail'
+   * when there is no room for both; '' when the sides aren't swapped (the sidebar's own rules) */
+  function fitSide() {
+    const held = appWidth(); if (held == null) return '';
+    const lo = Math.max(SIZE_LIMITS.side[0], typeof sideMin === 'function' ? sideMin() || 0 : 0), room = vw() - COLS.tabsStrip;
+    const block = room - clampTo(held, SIZE_LIMITS.app[0], room - CHAT_BESIDE);
+    return block >= lo + CHAT_BESIDE ? 'open' : 'rail';
+  }
   /** each panel's width now (the owner's, else the default) within its limits: [now, lo, hi]; the app panel always
    * leaves the middle 320 px (the composer and the orb) */
   function sizes() {
@@ -31,6 +40,15 @@ export function sizesPart({ aadVars, api, COLS, el, FLIP_MS, host, paneWins, pla
     const hi = Math.round(Math.max(sideLo, W - dockBeside - Math.max(SIDE_ROOM, beside)));
     // (only the default still shrinks with a narrow window, a third of it at most; a width the owner dragged is his)
     const fallback = clampTo(typeof sideDefault === 'function' ? sideDefault() : SIDE, sideLo, Math.min(SIZE_LIMITS.side[1], W * .32));
+    /* Sides swapped with AI chats as one of them (Swap sides, wizard-ux issue 3245): the app's width is what holds the
+     * divider in place, and the chats list gives way inside its own side (never the divider). */
+    const held = appWidth(), room = W - dockBeside;
+    if (held != null) {
+      const open = root.dataset.aadSide === 'open';
+      const top = Math.max(SIZE_LIMITS.app[0], room - (open && fitSide() === 'open' ? sideLo + CHAT_BESIDE : CHAT_BESIDE)), now = clampTo(held, SIZE_LIMITS.app[0], top);
+      const listHi = Math.max(sideLo, room - now - CHAT_BESIDE);
+      return { side: [clampTo(aadVars.sized.side ?? fallback, sideLo, listHi), sideLo, listHi], tabs: [tabs, SIZE_LIMITS.tabs[0], Math.min(SIZE_LIMITS.tabs[1], W * .25)], app: [now, SIZE_LIMITS.app[0], top] };
+    }
     const side = clampTo(aadVars.sized.side ?? fallback, sideLo, hi);
     const sideNow = root.dataset.aadSide === 'open' ? side : RAIL, tabsNow = (appsStrip(root) ? COLS.tabsStrip : tabs);
     const appHi = Math.min(SIZE_LIMITS.app[1], W - sideNow - tabsNow - 320);
@@ -71,11 +89,14 @@ export function sizesPart({ aadVars, api, COLS, el, FLIP_MS, host, paneWins, pla
   function retileSoon(ms = FLIP_MS + 20) { retileOff?.(); retileOff = api.after(ms, () => { retileOff = null; if (needsTile()) globalThis.dispatchEvent?.(new Event('resize')); syncOrb(); }); }
   const relayoutSoon = () => retileSoon();
   function setSize(id, w, keep) {
+    if (id === 'app' && appWidth() != null) { const s = sizes().app; setAppWidth(clampTo(w, s[1], s[2])); applySizes(); if (keep) sideAgain(); return; }
     aadVars.sized = { ...aadVars.sized, [id]: Math.round(w) }; applySizes();
     aadVars.sized = { ...aadVars.sized, [id]: sizes()[id][0] };   // what shows is what is kept
     if (keep) api.storage.set('widths', aadVars.sized);
   }
-  function resetSize(id) { const { [id]: _, ...rest } = aadVars.sized; aadVars.sized = rest; api.storage.set('widths', aadVars.sized); applySizes(); }
+  // (the divider moved after Swap sides: the chats list may fit beside its chat again, or no longer: desktop.js syncSide)
+  const sideAgain = () => globalThis.dispatchEvent?.(new Event('resize'));
+  function resetSize(id) { if (id === 'app' && appWidth() != null) { setAppWidth(null); api.after(0, sideAgain); } const { [id]: _, ...rest } = aadVars.sized; aadVars.sized = rest; api.storage.set('widths', aadVars.sized); applySizes(); }
   /* (round 10) an app's page lays itself out again whenever its frame changes width, and the shown apps run in this
    * page's thread: while a grip is held their frames keep a fixed width (the window clips or shows its own background
    * at the moving edge), refitted a few times a second, and once more on release. */
@@ -126,5 +147,5 @@ export function sizesPart({ aadVars, api, COLS, el, FLIP_MS, host, paneWins, pla
   }
   api.listen(globalThis, 'resize', () => applySizes());
   scene.append(grips);
-  return { applySizes, grip, retileSoon, setSize, SIZE_VARS, sizes, vw, bindLate: v => { if ('syncOrb' in v) syncOrb = v.syncOrb; } };
+  return { applySizes, fitSide, grip, retileSoon, setSize, SIZE_VARS, sizes, vw, bindLate: v => { if ('syncOrb' in v) syncOrb = v.syncOrb; } };
 }

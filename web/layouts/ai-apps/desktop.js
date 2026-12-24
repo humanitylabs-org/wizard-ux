@@ -223,6 +223,8 @@ export default function desktop(api) {
   const railWide = () => !oneBar() && !twoSides(root);
   const railChats = () => { const v = root.dataset.appRailChats; return railWide() && (v === 'left' || v === 'right') ? v : null; };
   const railOne = () => railWide() && !railChats();
+  // (the app's width beside AI chats after Swap sides, so the divider holds; null: the view's own; wizard-ux issue 3245)
+  const appWidth = () => (railChats() ? globalThis.WosAppRail?.width?.() ?? null : null);
   const one = () => oneBar() || railOne();
   /* Activity as a short what-needs-me list (wizard-ux issue 1336, part of Channels, on for everyone since issue 1258): no agent
    * chips (every agent's chats; agents live in the Channels list), Working, Inbox (every thread until it is archived,
@@ -232,7 +234,7 @@ export default function desktop(api) {
   // (+ 'saved': sends a graceful restart holds, wizard-ux issue 1362; listed only while there are any)
   const LKINDS = [...KINDS, 'saved'];
   /* The app panel on the left and placing the panes; layouts/ai-apps/desktop-panes.js. */
-  const { desks, el, icon, oneSplit, paneModel, placePanes, swapped, bindLate: panesLate } = panesPart({ aadVars, api, COLS, doc, flip, one, oneBar, ONE, panes, paneVars, RAIL, railChats, railOne, root });
+  const { desks, el, icon, oneSplit, paneModel, placePanes, swapped, bindLate: panesLate } = panesPart({ aadVars, api, appWidth, COLS, doc, flip, one, oneBar, ONE, panes, paneVars, RAIL, railChats, railOne, root });
   let draftWant = false;   // round 21: the new chat in front holds an app's Reply: it docks as a chat (left), the app stays right
   /* Round 11 (Miguel: opening and closing panels must be smooth): a change of layout snaps at once and its pieces glide
    * from where they were with a short transform (FLIP: translate only, never width / left), 220 ms. */
@@ -295,7 +297,9 @@ export default function desktop(api) {
   let oneList = true, oneLast = null, oneSeen, oneWas = false, oneWide = false;
   // A chat docked beside an app panel needs that room: there the sidebar keeps the old 900 px breakpoint, so the app
   // is never squeezed to nothing between the docked chat and the open-apps column (Codex review on PR 1313).
-  const narrow = () => (globalThis.innerWidth || 1440) < (root.dataset.aadChat && root.dataset.aadSplit ? CROWDED_FROM : DOCKED_FROM);
+  // (sides swapped, wizard-ux issue 3245: AI chats' half can be too small for the list beside its chat, as a narrow window is)
+  const tight = () => typeof fitSide === 'function' && fitSide() === 'rail';
+  const narrow = () => (globalThis.innerWidth || 1440) < (root.dataset.aadChat && root.dataset.aadSplit ? CROWDED_FROM : DOCKED_FROM) || tight();
   // (peek: the list shown over the page, by ◫ on a narrow window or by a chat's Back wherever the list is not beside it:
   // narrow, folded to the rail, or full screen)
   const peekable = () => narrow() || folded || panes.get().mode === 'full';
@@ -375,7 +379,7 @@ export default function desktop(api) {
   const headFit = headfitPart({ api, doc, el, icon, head, wsBtn, wsName, fuel, setBtn, scene });
   // the top row's chat title and app name keep their room from the stock bar's notices (wizard-ux issue 2614)
   const barKeep = barkeepPart({ api, doc, rows: [top, pTop, sTop, oneBack], root });
-  const { applySizes, grip, retileSoon, setSize, SIZE_VARS, sizes, vw, bindLate: sizesLate } = sizesPart({ aadVars, api, COLS, el, FLIP_MS, host, paneWins, placePanes, RAIL, root, scene, SIDE, sideDefault: () => PILL_SIDE, sideMin: () => PILL_MIN, SIZE_LIMITS });
+  const { applySizes, fitSide, grip, retileSoon, setSize, SIZE_VARS, sizes, vw, bindLate: sizesLate } = sizesPart({ aadVars, api, appWidth, setAppWidth: px => globalThis.WosAppRail?.setWidth?.(px), COLS, el, FLIP_MS, host, paneWins, placePanes, RAIL, root, scene, SIDE, sideDefault: () => PILL_SIDE, sideMin: () => PILL_MIN, SIZE_LIMITS });
   panesLate({ vw });
 
   /* ---------- contextual Chats search (apps stay in the global launcher) ---------- */
@@ -767,7 +771,7 @@ export default function desktop(api) {
   let twoWas = twoSides(root);
   const twoCheck = () => { if (twoSides(root) === twoWas) return; twoWas = twoSides(root); paintVt(true); paintTop(); paintSwap(); applySizes(); retileSoon(); };
   api.listen(globalThis, 'wos:experience', twoCheck);
-  const swapMo = globalThis.MutationObserver ? new MutationObserver(() => { barCheck(); swapCheck(); twoCheck(); pillCheck(); fitOrbGlyph(); lookCheck(); }) : null; swapMo?.observe(root, { attributes: true, attributeFilter: ['data-tweaks', 'data-look'] });
+  const swapMo = globalThis.MutationObserver ? new MutationObserver(() => { barCheck(); swapCheck(); twoCheck(); pillCheck(); fitOrbGlyph(); lookCheck(); syncSide(); applySizes(); gbarApi?.paintGbar(); }) : null; swapMo?.observe(root, { attributes: true, attributeFilter: ['data-tweaks', 'data-look'] });
   // (a Look steps aside for what it opened, or comes back: its own chat list or app switcher, try-wizard issue 450)
   let ownWas = '';
   const ownCheck = () => { const now = ['chats', 'apps'].filter(k => lookOwns(root, k)).join(' '); if (now === ownWas) return; ownWas = now; applySizes(); retileSoon(); };

@@ -29,6 +29,20 @@ export function gbarPart({ aadVars, api, appName, chatsEl, doc, el, head, icon, 
   api.listen(find, 'click', e => { e.stopPropagation(); globalThis.__wux?.openPalette?.(); });
   const modesSlot = el('span', 'aad-gmodes');
   right.append(find, modesSlot);
+  /* Swap sides (wizard-ux issue 3245, on for everyone): last in the bar, the two open sides of Split View trade
+   * places (desktop/desktop-apprail.js swap). Keeps its place and is only out of sight while no split shows
+   * (data-idle), so Search and the arrangement never move. */
+  const swapBtn = el('button', 'aad-ib aad-gswap', { type: 'button', 'aria-label': 'Swap sides', title: 'Swap sides' });
+  swapBtn.append(icon('swap'));
+  // (a press never takes the keyboard from the app being typed in)
+  api.listen(swapBtn, 'mousedown', e => e.preventDefault());
+  api.listen(swapBtn, 'click', e => { e.stopPropagation(); globalThis.WosAppRail?.swap?.(); paint(); });
+  function paintSwap() {
+    if (swapBtn.parentNode !== right) right.append(swapBtn);
+    const idle = !globalThis.WosAppRail?.swappable;
+    if (swapBtn.hasAttribute('data-idle') !== idle) swapBtn.toggleAttribute('data-idle', idle);
+    swapBtn.inert = idle;
+  }
   bar.append(left, right);
   bar.hidden = true;
   scene.append(bar);
@@ -86,6 +100,7 @@ export function gbarPart({ aadVars, api, appName, chatsEl, doc, el, head, icon, 
     // (the sidebar's header row with nothing left in it once the name moved up: folded away, never an empty strip)
     const empty = ![...head.children].some(n => !n.hidden && globalThis.getComputedStyle?.(n).display !== 'none');
     if (head.hasAttribute('data-gbar-empty') !== empty) head.toggleAttribute('data-gbar-empty', empty);
+    paintSwap();
     const name = activeName();
     if (appEl.textContent !== name) { appEl.textContent = name; appEl.title = name; }
     room();
