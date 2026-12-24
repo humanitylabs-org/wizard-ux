@@ -308,7 +308,7 @@ html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-co
 html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-field textarea::placeholder { color: var(--aad-ink-2); opacity: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* the model chip, among the controls on the right like theirs ("Medium ⌄"): a quiet pill */
 html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-field .ch-mlabel {
-  grid-area: chip; position: static !important; justify-self: end; align-self: center; height: 36px; min-width: 44px; max-width: 200px; padding: 0 12px !important; margin: 0 2px 0 0 !important; border: 0 !important; border-radius: 18px;
+  grid-area: chip; position: static !important; justify-self: end; align-self: center; height: 36px; min-width: 44px; max-width: min(200px, 100%); padding: 0 12px !important; margin: 0 2px 0 0 !important; border: 0 !important; border-radius: 18px;
   overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
   color: var(--aad-ink-2) !important; background: none !important; font: 500 0.875rem / 1 var(--wz-font-ui) !important;
 }
@@ -1178,9 +1178,11 @@ html[data-shell="desktop"][data-layout="ai-apps"][data-aad-pane-side="end"][data
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-pane-side="end"][data-aad-app-side="start"][data-aad-split] .aad-grip[data-grip="app"] { left: calc(var(--aad-pane-app-x) + var(--aad-pane-app-width)); }
 /* a chat docked beside the chats sidebar (now on the right): its line and shadow on its left */
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-pane-side="end"][data-aad-app-side="start"][data-aad-chat] #stage > .wsp[data-aad-role="chat"] { box-shadow: -1px 0 0 var(--aad-line), -12px 0 32px color-mix(in srgb, black 8%, transparent); }
-/* Home's composer (no chat docked) sits in the room right of the panel, never under it */
+/* Home's composer (no chat docked) sits in the room right of the panel, never under it, and ends before the orb in that
+ * room's corner (issue 3247): centred while there is room, else as wide as fits beside the orb */
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-pane-side="end"][data-aad-app-side="start"][data-aad-split]:not([data-aad-chat]):not([data-aad-wide]) #stage > .wsp[data-aad-role="chat"] .win .dchats .pane-main .ch-compose {
-  margin-left: max(calc(var(--aad-app-w) + 24px), calc(var(--aad-app-w) + (100% - var(--aad-app-w) - min(768px, calc(100% - var(--aad-app-w) - 48px))) / 2));
+  --aad-home-w: min(768px, calc(100% - var(--aad-app-w) - 24px - var(--aad-corner-room))); width: var(--aad-home-w);
+  margin-left: calc(var(--aad-app-w) + min((100% - var(--aad-app-w) - var(--aad-home-w)) / 2, 100% - var(--aad-app-w) - var(--aad-home-w) - var(--aad-corner-room)));
 }
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-pane-side="end"][data-aad-app-side="start"] .aad-orb { left: calc(var(--aad-side) + var(--aad-app-w, 0px) + var(--aad-chat-w, 0px) + (100vw - var(--aad-side) - var(--aad-chat-w, 0px) - var(--aad-app-w, 0px) - var(--aad-rs)) / 2 - 30px); }
 /* motion, mirrored: the app panel slides in from the left, a docked chat and a thread from the chats sidebar's side, a
@@ -1496,6 +1498,11 @@ html[data-shell="desktop"][data-layout="ai-apps"]:not([data-aad-tabs="bar"])[dat
   left: auto !important; top: auto !important; right: var(--aad-corner-in) !important; bottom: var(--aad-corner-in) !important;
   width: var(--aad-corner-orb) !important; height: var(--aad-corner-orb) !important; translate: none !important; scale: none !important; z-index: 6;
 }
+/* AI chats on the right of a split (wizard-ux issue 3247): the window's corner is the chats list's own (New chat, and
+ * Settings on its icon strip), so the orb takes the corner of the room beside the list, where the composer already ends
+ * before it; the folded list slid open over the page covers it. */
+html[data-shell="desktop"][data-layout="ai-apps"]:not([data-aad-tabs="bar"])[data-shell][data-layout][data-aad-pane-side="end"] .aad-orb:not(#_) { right: calc(var(--aad-pane-main-right, 0px) + var(--aad-corner-in)) !important; }
+html[data-shell="desktop"][data-layout="ai-apps"]:not([data-aad-tabs="bar"])[data-shell][data-layout][data-aad-pane-side="end"][data-aad-side="over"] .aad-orb:not(#_) { z-index: 4; }
 html[data-shell="desktop"][data-layout="ai-apps"]:not([data-aad-tabs="bar"]) .aad-orb > .aad-orbc:not(#_) { inset: -28.125%; width: 156.25%; height: 156.25%;
   -webkit-mask-image: radial-gradient(closest-side, currentColor 64%, transparent 75.6%); mask-image: radial-gradient(closest-side, currentColor 64%, transparent 75.6%); }
 /* Home and a chat alone (the composer in front) show it too: the one spot never comes and goes; the composer's own mic
