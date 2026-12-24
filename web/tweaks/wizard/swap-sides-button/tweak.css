@@ -1,4 +1,0 @@
-/* Swap sides (wizard-ux#3245): last in the desktop title bar, one of a row with the two view buttons before it (their size,
- * colour and 1px gap, layouts/ai-apps/desktop.css .aad-modes). Its place is kept while no split shows. */
-html[data-tweaks~="wizard/swap-sides-button"][data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] .aad-gswap { width: 28px; height: 30px; margin-left: -5px; border-radius: 6px; color: var(--wz-text-secondary, var(--aad-ink-2)); }
-html[data-tweaks~="wizard/swap-sides-button"][data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] .aad-gswap[data-idle] { visibility: hidden; }

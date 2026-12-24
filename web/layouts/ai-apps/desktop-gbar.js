@@ -29,17 +29,15 @@ export function gbarPart({ aadVars, api, appName, chatsEl, doc, el, head, icon, 
   api.listen(find, 'click', e => { e.stopPropagation(); globalThis.__wux?.openPalette?.(); });
   const modesSlot = el('span', 'aad-gmodes');
   right.append(find, modesSlot);
-  /* Swap sides (wizard-ux issue 3245, switch wizard/swap-sides-button, off by default): last in the bar, the two open
-   * sides of Split View trade places (desktop/desktop-apprail.js swap). Not there with the switch off; with it on it
-   * keeps its place and is only out of sight while no split shows (data-idle), so Search and the arrangement never move. */
+  /* Swap sides (wizard-ux issue 3245, on for everyone): last in the bar, the two open sides of Split View trade
+   * places (desktop/desktop-apprail.js swap). Keeps its place and is only out of sight while no split shows
+   * (data-idle), so Search and the arrangement never move. */
   const swapBtn = el('button', 'aad-ib aad-gswap', { type: 'button', 'aria-label': 'Swap sides', title: 'Swap sides' });
   swapBtn.append(icon('swap'));
   // (a press never takes the keyboard from the app being typed in)
   api.listen(swapBtn, 'mousedown', e => e.preventDefault());
   api.listen(swapBtn, 'click', e => { e.stopPropagation(); globalThis.WosAppRail?.swap?.(); paint(); });
-  const swapOn = () => (root.dataset.tweaks || '').split(' ').includes('wizard/swap-sides-button');
   function paintSwap() {
-    if (!swapOn()) { swapBtn.remove(); return; }
     if (swapBtn.parentNode !== right) right.append(swapBtn);
     const idle = !globalThis.WosAppRail?.swappable;
     if (swapBtn.hasAttribute('data-idle') !== idle) swapBtn.toggleAttribute('data-idle', idle);
