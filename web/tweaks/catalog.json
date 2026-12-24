@@ -31,8 +31,7 @@
     "wizard/keep-chats-offline",
     "wizard/offline-replies",
     "wizard/compact-settings",
-    "wizard/projects",
-    "wizard/soft-secondary-replies"
+    "wizard/projects"
   ],
   "defaults": [],
   "promotedDefaults": [],
