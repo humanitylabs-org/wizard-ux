@@ -7,7 +7,7 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.settingsParts = window.WizCore.settingsParts || {};
-window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, chatsName, compactOn, esc, featurePages, features, filled, mounts, pageOf, PAGES, subtitle }) {
+window.WizCore.settingsParts.view = function ({ aboutOn, attention, cardHtml, chatsHost, chatsName, compactOn, esc, featurePages, features, filled, mounts, pageOf, PAGES, subtitle }) {
   /* Compact Settings (switch wizard/compact-settings, wizard-ux issue 3183, off by default): the category list in the
    * Apps and AI Chats menus' style (an icon per row under Preferences, System and Other, About & updates last with one
    * small dot while an update needs you; the update card itself moves onto About & updates) and Appearance in three tabs
@@ -44,7 +44,14 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
   }
   // Appearance's tabs: the shared Look feature draws Skins and Background; every other Appearance feature is on Window.
   const TABS = [['skins', 'Skins'], ['background', 'Background'], ['window', 'Window']];
-  const tabsHtml = tab => `<div class="cs-tabs" role="tablist" aria-label="Appearance">${TABS.map(([id, name]) => `<button type="button" role="tab" data-st-tab="${id}" aria-selected="${id === tab}" tabindex="${id === tab ? 0 : -1}">${name}</button>`).join('')}</div>`;
+  const tabsHtml = (tab, tabs = TABS, cls = 'cs-tabs', name = 'Appearance') => `<div class="${cls}" role="tablist" aria-label="${name}">${tabs.map(([id, name]) => `<button type="button" role="tab" data-st-tab="${id}" aria-selected="${id === tab}" tabindex="${id === tab ? 0 : -1}">${name}</button>`).join('')}</div>`;
+  /* About & updates in rows (switch wizard/about-updates-rows, wizard-ux issue 3252, off by default): three tabs. System
+   * and Apps are the updates feature's two halves (core/os-updates.js reads ctx.aboutTab); System also holds the owner's
+   * update settings and Wizard for Mac; every other About feature is on About & help. Off: the one long page. */
+  const ABOUT_TABS = [['system', 'System'], ['apps', 'Apps'], ['help', 'About & help']];
+  const ABOUT_SYSTEM = ['updates', 'owner-settings-about', 'mac-app-updates'];
+  const aboutHas = (f, tab) => tab === 'apps' ? f.id === 'updates' : ABOUT_SYSTEM.includes(f.id) === (tab === 'system');
+  const TAB_IDS = tab => (ABOUT_TABS.some(([id]) => id === tab) ? ABOUT_TABS : TABS).map(([id]) => id);
   function mount(root, adapter) {
     root.classList.add('st-root'); root.dataset.settingsRoot = '';
     const ctx = { ...adapter, root }, api = { render, focus, back, destroy, dispatch, context: ctx, get page() { return page; } };
@@ -52,7 +59,7 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
     // Search box (try-wizard issue 94, on for everyone): `query` filters the category list to the pages
     // that mention it and marks every place it appears on the open page; `searchScrolled` keeps background repaints
     // from scrolling again once the first hit was brought into view.
-    let query = '', searchScrolled = '', searchPage = '';
+    let query = '', searchScrolled = '', searchPage = '', aboutSearched = '';
     // Typing must never wait on building every page (wizard-ux issue 2311: a phone froze on the first letter): each
     // page's words are read a page at a time in idle time once Settings opens, and read again the same way (the old words
     // serve meanwhile) when a search starts on words older than WORDS_FRESH, so a keystroke only filters text it has.
@@ -110,6 +117,15 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
       // Compact: the page that holds the skins gets its tabs (not while searching, so every hit stays in view).
       const tabbed = compact && !hits && !ctx.skinDraft && fs.some(f => f.id === 'look');
       ctx.lookTabbed = tabbed;
+      // About & updates keeps its tabs while searching: a new search opens the first tab that has the words, and any tab
+      // can still be picked by hand.
+      const about = selected === 'about' && !!aboutOn?.();
+      if (about) {
+        if (!ABOUT_TABS.some(([id]) => id === ctx.aboutTab)) ctx.aboutTab = 'system';
+        if (hits && aboutSearched !== q) { aboutSearched = q; ctx.aboutTab = aboutTabWith(fs, q) || ctx.aboutTab; }
+        fs = fs.filter(f => aboutHas(f, ctx.aboutTab));
+      }
+      ctx.aboutTabbed = about;
       if (tabbed) { ctx.lookTab = TABS.some(([id]) => id === ctx.lookTab) ? ctx.lookTab : 'skins'; fs = fs.filter(f => f.id === 'look' || ctx.lookTab === 'window'); }
       // About & updates leads with the update card and its choices; the connection rows follow.
       // Wizard for Mac's own updates (wizard-ux issue 1624) sit right under the WizardOS group.
@@ -121,10 +137,10 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
       if (selected === 'appearance') fs.sort((x, y) => (y.id === 'looks') - (x.id === 'looks'));
       // One feature that fails to build leaves its own place empty, never the whole of Settings (wizard-ux issue 2311).
       const built = f => { try { return f.html(ctx); } catch (e) { console.error(e); return ''; } };
-      const content = (tabbed ? tabsHtml(ctx.lookTab) : '') + fs.map(f => `<section data-settings-feature="${esc(f.id)}">${built(f)}</section>`).join('');
+      const content = (tabbed ? tabsHtml(ctx.lookTab) : about ? tabsHtml(ctx.aboutTab, ABOUT_TABS, 'sta-tabs', 'About &amp; updates') : '') + fs.map(f => `<section data-settings-feature="${esc(f.id)}">${built(f)}</section>`).join('');
       root.dataset.settingsPage = page;
       root.dataset.settingsNested = ctx.skinDraft ? 'true' : 'false';
-      const html = `<div class="st-inner ${desktop ? 'st-desktop' : 'st-phone'} ${page ? 'st-in-page' : ''}${compact ? ' st-compact' : ''}"><div class="st-index"><h3 class="st-title" tabindex="-1">Settings</h3>${searchBox()}${card}${hits ? '' : attentionHtml}<nav aria-label="Settings categories">${nav}${hits && !pages.length ? `<p class="st-search-none" role="status">No settings mention “${esc(q)}”</p>` : ''}</nav></div><div class="st-page" ${selected ? '' : 'hidden'}><header class="st-page-head"><button data-st-back aria-label="${ctx.skinDraft ? 'Back to Look' : 'Back to Settings'}">‹</button><h3 tabindex="-1">${ctx.skinDraft ? 'New skin' : heading}</h3></header>${content}</div></div>${confirm ? `<div class="st-confirm-scrim"><section class="st-confirm" role="alertdialog" aria-modal="true" aria-labelledby="st-confirm-title"><h3 id="st-confirm-title">Use ${esc(chatsName(confirm.id))} for all your chats?</h3><p>You can switch back here any time.</p><div class="st-actions"><button data-chats-cancel ${ctx.chatsBusy ? 'disabled' : ''}>Cancel</button><button data-chats-confirm ${ctx.chatsBusy ? 'disabled' : ''}>${ctx.chatsBusy ? 'Switching…' : 'Use ' + esc(chatsName(confirm.id))}</button></div></section></div>` : ''}`;
+      const html = `<div class="st-inner ${desktop ? 'st-desktop' : 'st-phone'} ${page ? 'st-in-page' : ''}${compact ? ' st-compact' : ''}${about ? ' st-about' : ''}"><div class="st-index"><h3 class="st-title" tabindex="-1">Settings</h3>${searchBox()}${card}${hits ? '' : attentionHtml}<nav aria-label="Settings categories">${nav}${hits && !pages.length ? `<p class="st-search-none" role="status">No settings mention “${esc(q)}”</p>` : ''}</nav></div><div class="st-page" ${selected ? '' : 'hidden'}><header class="st-page-head"><button data-st-back aria-label="${ctx.skinDraft ? 'Back to Look' : 'Back to Settings'}">‹${about ? '<span class="sta-back" aria-hidden="true">Settings</span>' : ''}</button><h3 tabindex="-1">${ctx.skinDraft ? 'New skin' : heading}</h3></header>${content}</div></div>${confirm ? `<div class="st-confirm-scrim"><section class="st-confirm" role="alertdialog" aria-modal="true" aria-labelledby="st-confirm-title"><h3 id="st-confirm-title">Use ${esc(chatsName(confirm.id))} for all your chats?</h3><p>You can switch back here any time.</p><div class="st-actions"><button data-chats-cancel ${ctx.chatsBusy ? 'disabled' : ''}>Cancel</button><button data-chats-confirm ${ctx.chatsBusy ? 'disabled' : ''}>${ctx.chatsBusy ? 'Switching…' : 'Use ' + esc(chatsName(confirm.id))}</button></div></section></div>` : ''}`;
       // A background refresh that changes nothing leaves the page alone: rewriting identical markup made Settings blink
       // and sent the desktop's own-scrolling category list back to the top (several modules refresh on timers).
       // The skin-import status line lives outside the markup, so it is written on the skip path too.
@@ -230,12 +246,22 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
     function pageText(p) {
       const fs = [...features.values()].filter(f => pageOf(f) === p.id && (!f.available || f.available(ctx)));
       // Search reads every Appearance tab (compact Settings draws one at a time), never only the one on screen.
+      const about = p.id === 'about' && !!aboutOn?.();
+      if (about) return `${p.title} ${ABOUT_TABS.map(([id, name]) => name + ' ' + aboutText(fs, id)).join(' ')}`;
       let html = ''; const tabbed = ctx.lookTabbed; ctx.lookTabbed = false;
       try { for (const f of fs) { try { html += ' ' + f.html(ctx); } catch (_) {} } } finally { ctx.lookTabbed = tabbed; }
       const t = document.createElement('template'); t.innerHTML = html;
       t.content.querySelectorAll('script, style, template').forEach(n => n.remove());
       return `${p.title} ${p.words?.() || ''} ${subtitle(p.id, ctx)} ${t.content.textContent}`;
     }
+    // The words on one About & updates tab, folded Details included, and the first tab that has the words searched for.
+    function aboutText(fs, tab) {
+      const was = [ctx.aboutTabbed, ctx.aboutTab]; let html = ''; ctx.aboutTabbed = true; ctx.aboutTab = tab;
+      try { for (const f of fs) if (aboutHas(f, tab)) { try { html += ' ' + f.html(ctx); } catch (_) {} } } finally { [ctx.aboutTabbed, ctx.aboutTab] = was; }
+      const t = document.createElement('template'); t.innerHTML = html;
+      return t.content.textContent;
+    }
+    const aboutTabWith = (fs, q) => ABOUT_TABS.find(([id, name]) => `${name} ${aboutText(fs, id)}`.toLowerCase().includes(q.toLowerCase()))?.[0] || '';
     function searchHits(pages, q) {
       // Pages not read yet are read here for at most READ_BUDGET ms; the rest follow from readAhead and repaint as they
       // arrive, so a search started the moment Settings opens never builds every page inside one keystroke. Without a
@@ -276,12 +302,14 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
       const key = selected + '\n' + needle;
       // The first mark someone can see (words inside a closed or hidden part are marked but not scrolled to).
       const lead = first.find(m => m.getClientRects?.().length) || first[0];
+      // Words only inside a folded Details row on About & updates: open that row once, so the search shows them.
+      if (lead && searchScrolled !== key && !lead.getClientRects?.().length) { const fold = lead.closest('.st-about .osr-fold'); if (fold) fold.open = true; }
       if (lead) lead.classList.add('st-hit-first');
       if (lead && searchScrolled !== key) { searchScrolled = key; lead.scrollIntoView?.({ block: 'center' }); }
     }
     function search(value) {
       const before = openPage();
-      query = String(value || ''); searchScrolled = '';
+      query = String(value || ''); searchScrolled = ''; aboutSearched = '';
       const q = query.trim();
       searchPage = '';
       // Desktop shows a page beside the list: when that page doesn't mention the words, show the first one that does.
@@ -305,6 +333,8 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
       page = (f && pageOf(f)) || featurePages[id] || (id === 'updates' ? 'about' : PAGES.some(p => p.id === id) ? id : '');
       // A link to a feature on Appearance's tabs (compact Settings) opens the tab that holds it: Skins for the skins, Window for the rest.
       const look = features.get('look'); if (f && look && pageOf(look) === page) ctx.lookTab = f.id === 'look' ? 'skins' : 'window';
+      // About & updates opens on System, or on the tab that holds the linked feature; a search picks its own (above).
+      ctx.aboutTab = f && !aboutHas(f, 'system') ? 'help' : 'system'; aboutSearched = '';
       for (const f of features.values()) if (pageOf(f) === openPage()) f.enter?.(ctx);
       confirm = null; render(); root.scrollTop = 0;
       const pane = root.querySelector('.st-page'); if (pane) pane.scrollTop = 0;
@@ -312,7 +342,7 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
       if (!id || !f) root.querySelector('.st-page mark.st-hit-first')?.scrollIntoView?.({ block: 'center' });
       const g = id ? root.querySelector(`[data-settings-feature="${CSS.escape(f?.id || id)}"]`) : null;
       g?.scrollIntoView?.({ block: 'nearest' });
-      (g?.querySelector('button:not(:disabled)') || root.querySelector(page ? '.st-page-head h3' : '.st-title'))?.focus({ preventScroll: true });
+      (g?.querySelector(ctx.aboutTabbed ? 'summary, button:not(:disabled)' : 'button:not(:disabled)') || root.querySelector(page ? '.st-page-head h3' : '.st-title'))?.focus({ preventScroll: true });
     }
     function back() {
       settleTyped();
@@ -361,7 +391,7 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
       return !!f?.act?.(ctx, el, event);
     }
     const click = e => dispatch(e.target, e);
-    function pickTab(id, focusIt = false) { ctx.lookTab = id; render(true); if (focusIt) root.querySelector(`[data-st-tab="${id}"]`)?.focus(); }
+    function pickTab(id, focusIt = false) { if (ABOUT_TABS.some(([t]) => t === id)) ctx.aboutTab = id; else ctx.lookTab = id; render(true); if (focusIt) root.querySelector(`[data-st-tab="${id}"]`)?.focus(); }
     // A feature's own right-click menu (compact Settings: Edit skin / Delete skin on an own skin); nothing else changes.
     const contextMenu = e => { const id = e.target.closest?.('[data-settings-feature]')?.dataset.settingsFeature; if (features.get(id)?.context?.(ctx, e.target, e)) e.preventDefault(); };
     // An IME composing a word in the box (Gboard composes whole words) narrows the list as it goes: repaints keep the
@@ -406,9 +436,9 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
       }
       const tabKey = e.target.closest?.('[data-st-tab]');
       if (tabKey && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
-        e.preventDefault(); const at = TABS.findIndex(([id]) => id === tabKey.dataset.stTab);
-        const n = e.key === 'Home' ? 0 : e.key === 'End' ? TABS.length - 1 : (at + (e.key === 'ArrowRight' ? 1 : -1) + TABS.length) % TABS.length;
-        pickTab(TABS[n][0], true); return;
+        e.preventDefault(); e.stopPropagation(); /* the phone steps screens on arrow keys */ const ids = TAB_IDS(tabKey.dataset.stTab), at = ids.indexOf(tabKey.dataset.stTab);
+        const n = e.key === 'Home' ? 0 : e.key === 'End' ? ids.length - 1 : (at + (e.key === 'ArrowRight' ? 1 : -1) + ids.length) % ids.length;
+        pickTab(ids[n], true); return;
       }
       const choice = e.target.closest?.('[data-chat-after]');
       if (choice && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) {
