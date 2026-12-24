@@ -10,6 +10,9 @@
 //   row is disabled; keyboard focus shows a ring; a wrapped row keeps every button the same height and inside the reply.
 //   Agent parity: a host-profile, container and restricted thread draws its recommended button the same way, and a
 //   tap on it goes to that thread's own agent as the usual "Tapped <label> · <group>" message, then shows picked.
+//   Softer secondary (issue 3240, switch wizard/soft-secondary-replies, QA_SWITCH=on|off, default on): before a pick,
+//   the alternative next to a recommended button has Nebula's lavender label (B69DCE) or the skin's secondary text
+//   colour elsewhere; equal rows keep the text colour. With the switch off every label keeps the text colour.
 // QA_SKINS=nebula,grove,... checks the contrast on more skins. Screens in QA_OUT: <layout>-<skin>.png.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -17,6 +20,7 @@ const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'https://accent-reply-buttons.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(require('node:os').tmpdir(), 'qa-accent-reply-buttons');
+const SOFT = 'wizard/soft-secondary-replies', SWITCH = process.env.QA_SWITCH || 'on'; // issue 3240's switch
 const SKINS = (process.env.QA_SKINS || 'nebula').split(','), LAYOUTS = (process.env.QA_LAYOUTS || 'phone,wide,narrow').split(',');
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
@@ -51,10 +55,11 @@ async function boot(browser, layout, skin, entry) {
   const viewport = phone ? { width: 412, height: 915 } : layout === 'wide' ? { width: 1440, height: 900 } : { width: 900, height: 800 };
   const context = await browser.newContext({ viewport, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
   await context.routeWebSocket('**/*', w => w.close());
-  await context.addInitScript(({ shell, skin }) => {
+  await context.addInitScript(({ shell, skin, soft, on }) => {
     if (window !== top) return;
-    for (const [k, v] of Object.entries({ 'wos.shell': shell, 'wux.shell': shell, 'wos.desktop-view.v1': 'classic', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': skin })) localStorage.setItem(k, v);
-  }, { shell: phone ? 'phone' : 'desktop', skin });
+    for (const [k, v] of Object.entries({ 'wos.shell': shell, 'wux.shell': shell, 'wos.desktop-view.v1': 'classic', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': skin,
+      'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: on ? { [soft]: true } : {} }) })) localStorage.setItem(k, v);
+  }, { shell: phone ? 'phone' : 'desktop', skin, soft: SOFT, on: SWITCH === 'on' });
   await context.route('**/*', async r => {
     const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
     if (u.origin !== origin) { entry.refused.push({ method, url: q.url() }); return r.abort(); }
@@ -104,13 +109,18 @@ async function openThread(page, phone, sid = SID) {
 }
 // Every drawn reply control's computed look, by row caption (or "choices") and label.
 const looks = page => page.evaluate(() => {
-  const st = el => { const s = getComputedStyle(el), r = el.getBoundingClientRect(); return { bg: s.backgroundColor, bgImg: s.backgroundImage, border: s.borderTopColor, bw: s.borderTopWidth, color: s.color, op: s.opacity, radius: s.borderTopLeftRadius, h: Math.round(r.height), x: Math.round(r.left), right: Math.round(r.right), y: Math.round(r.top), weight: s.fontWeight, cls: el.className, dis: el.disabled }; };
+  const st = el => { const s = getComputedStyle(el), r = el.getBoundingClientRect(); return { bg: s.backgroundColor, bgImg: s.backgroundImage, border: s.borderTopColor, bw: s.borderTopWidth, color: s.color, op: s.opacity, radius: s.borderTopLeftRadius, h: Math.round(r.height), x: Math.round(r.left), right: Math.round(r.right), y: Math.round(r.top), weight: s.fontWeight, cls: el.className, dis: el.disabled, under: under(el) }; };
+  // The first ancestor with a mostly opaque fill: what a transparent button's label is read against.
+  const under = el => { for (let n = el.parentElement; n; n = n.parentElement) { const c = getComputedStyle(n).backgroundColor, a = /rgba?\(([^)]*)\)/.exec(c); if (a && (a[1].split(',')[3] == null || +a[1].split(',')[3] > .5)) return c; } return getComputedStyle(document.documentElement).backgroundColor; };
+  // A row token as a computed colour, resolved off the thread (a probe inside the row would be a DOM change it reacts to).
+  const resolve = (host, name, alt) => { const v = getComputedStyle(host).getPropertyValue(name).trim() || getComputedStyle(host).getPropertyValue(alt).trim(); const t = document.createElement('span'); t.style.color = v; document.body.appendChild(t); const c = getComputedStyle(t).color; t.remove(); return c; };
   const o = {};
   for (const n of document.querySelectorAll('.ch-thread .ch-rb')) if (n.getClientRects().length) for (const b of n.querySelectorAll('[data-rb]')) o[n.dataset.rbGroup + ' / ' + b.textContent.replace('✓', '').trim()] = st(b);
   for (const b of document.querySelectorAll('.ch-thread .ch-choices button')) if (b.getClientRects().length) o['choices / ' + b.textContent.trim()] = st(b);
   const msg = [...document.querySelectorAll('.ch-thread .msg.a')].filter(n => n.getClientRects().length).pop()?.getBoundingClientRect();
   const accent = (() => { const p = document.querySelector('.ch-thread .ch-rb'); return p ? getComputedStyle(p).getPropertyValue('--wz-accent').trim() : ''; })();
-  return { o, msg: msg && { x: Math.round(msg.left), right: Math.round(msg.right) }, accent };
+  const row = document.querySelector('.ch-thread .ch-rb');
+  return { o, msg: msg && { x: Math.round(msg.left), right: Math.round(msg.right) }, accent, text: row && resolve(row, '--wz-text'), secondary: row && resolve(row, '--wz-text-secondary', '--wz-text') };
 });
 // sRGB contrast of two computed colours (rgb()/rgba()/color(srgb ...)); a translucent fill is mixed over `under`.
 function rgb(c) { const m = /color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)(?: \/ ([\d.]+))?\)/.exec(c); if (m) return [m[1] * 255, m[2] * 255, m[3] * 255, m[4] == null ? 1 : +m[4]];
@@ -123,6 +133,8 @@ const same = (a, b) => { const x = rgb(a), y = rgb(b); return x.every((v, i) => 
   const browser = await chromium.launch({ args: ['--no-sandbox'] });
   try {
     for (const skin of SKINS) for (const layout of LAYOUTS) {
+      // Each skin starts from the same threads, so QA_SKINS with several skins runs each one like the first.
+      if (layout === LAYOUTS[0]) for (const t of Object.values(threads)) t.msgs.splice(t.base ??= t.msgs.length);
       const entry = { skin, layout, errors: [], refused: [] }; report.cases.push(entry);
       const { context, page } = await boot(browser, layout, skin, entry);
       try {
@@ -132,7 +144,6 @@ const same = (a, b) => { const x = rgb(a), y = rgb(b); return x.every((v, i) => 
         await nap(300);
         const file = `${layout}-${skin}.png`; await page.screenshot({ path: path.join(out, file) }); entry.shot = file;
         const g = k => { assert.ok(L.o[k], `${layout}: ${k} drawn: ${Object.keys(L.o).join(', ')}`); return L.o[k]; };
-        const page0 = rgb(await page.evaluate(() => getComputedStyle(document.body).backgroundColor));
         const pri = g('Ship desks / Let’s start'), alt = g('Ship desks / Just chat for now');
         assert.ok(same(pri.bg, L.accent) || same(pri.bg, pri.border), `${layout}: primary is filled with the accent: ${pri.bg} vs ${L.accent}`);
         assert.ok(rgb(pri.bg)[3] > .95, `${layout}: primary fill is solid: ${pri.bg}`);
@@ -141,7 +152,15 @@ const same = (a, b) => { const x = rgb(a), y = rgb(b); return x.every((v, i) => 
         assert.ok(rgb(alt.bg)[3] < .05, `${layout}: alternative fill is transparent: ${alt.bg}`);
         assert.ok(same(alt.border, pri.bg), `${layout}: alternative outline is the accent: ${alt.border} vs ${pri.bg}`);
         assert.equal(alt.h, pri.h, `${layout}: primary and alternative are the same height`);
-        const altCr = contrast(rgb(alt.color), page0); entry.outlineContrast = +altCr.toFixed(2);
+        const altCr = contrast(rgb(alt.color), rgb(alt.under)); entry.outlineContrast = +altCr.toFixed(2);
+        // Softer secondary label (issue 3240): before a pick, the alternative next to a recommended button is Nebula's
+        // lavender (B69DCE) or the skin's own secondary text colour; equal rows keep the full text colour.
+        const tweaks = await page.evaluate(() => (document.documentElement.dataset.tweaks || '').split(' '));
+        assert.equal(tweaks.includes(SOFT), SWITCH === 'on', `${layout}: switch ${SOFT} is ${SWITCH}`);
+        const soft = SWITCH !== 'on' ? L.text : skin === 'nebula' ? 'rgb(182, 157, 206)' : L.secondary; entry.secondaryLabel = alt.color;
+        assert.ok(same(alt.color, soft), `${layout}/${skin}: alternative label is ${SWITCH === 'on' ? 'the softer colour' : 'the text colour (switch off)'}: ${alt.color} vs ${soft}`);
+        if (SWITCH === 'on') assert.ok(!same(soft, L.text), `${layout}/${skin}: the softer colour differs from the text colour: ${soft}`);
+        for (const k of ['Colour / Violet', 'Colour / Teal', 'Workout day / Monday morning']) assert.ok(same(g(k).color, L.text), `${layout}/${skin}: ${k} keeps the text colour: ${g(k).color} vs ${L.text}`);
         assert.ok(altCr >= 4.5, `${layout}/${skin}: outlined label readable (contrast ${altCr.toFixed(2)})`);
         // Equal choices: matching treatments, the first is not made primary because it comes first.
         for (const k of ['Colour / Violet', 'Colour / Teal', 'choices / Get on top of my inbox', 'choices / Plan my week']) {
@@ -195,6 +214,15 @@ const same = (a, b) => { const x = rgb(a), y = rgb(b); return x.every((v, i) => 
           const after = await page.evaluate(g => { const b = [...document.querySelectorAll(`.ch-thread .ch-rb[data-rb-group="${g}"] [data-rb="go"]`)].filter(n => n.getClientRects().length).pop(); return b && { cls: b.className, pressed: b.getAttribute('aria-pressed'), text: b.textContent }; }, grp);
           assert.ok(after && /\bon\b/.test(after.cls) && after.pressed === 'true' && after.text.startsWith('✓'), `${layout}/${id}: shows picked: ${JSON.stringify(after)}`);
         }
+        // Last, back in the first thread: picking the alternative (issue 3240) fills it with the accent and its tick;
+        // the recommendation dims to an outline.
+        await openThread(page, layout === 'phone');
+        await page.locator('.ch-thread .ch-rb[data-rb-group="Ship desks"] [data-rb="later"]').filter({ visible: true }).first().click();
+        await nap(500);
+        const L2 = await looks(page), ap = L2.o['Ship desks / Just chat for now'], rp = L2.o['Ship desks / Let’s start'];
+        assert.ok(ap && /\bon\b/.test(ap.cls) && rgb(ap.bg)[3] > .95 && same(ap.bg, pri.bg) && same(ap.color, pri.color), `${layout}/${skin}: picked alternative is filled like the primary was: ${JSON.stringify(ap)}`);
+        assert.ok(rp && /\bdim\b/.test(rp.cls) && rgb(rp.bg)[3] < .05 && Number(rp.op) < .7, `${layout}/${skin}: the recommendation is a dimmed outline: ${JSON.stringify(rp)}`);
+        await page.screenshot({ path: path.join(out, `${layout}-${skin}-picked.png`) });
         assert.deepEqual(entry.errors, [], `${layout}: no page errors`);
         assert.deepEqual(entry.refused.filter(x => x.url), [], `${layout}: nothing left the box`);
         entry.pass = true;
@@ -205,5 +233,5 @@ const same = (a, b) => { const x = rgb(a), y = rgb(b); return x.every((v, i) => 
     fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2));
     await browser.close();
   }
-  console.log(JSON.stringify(report.cases.map(c => ({ skin: c.skin, layout: c.layout, pass: !!c.pass, primaryContrast: c.primaryContrast, outlineContrast: c.outlineContrast })), null, 0));
+  console.log(JSON.stringify(report.cases.map(c => ({ skin: c.skin, layout: c.layout, pass: !!c.pass, primaryContrast: c.primaryContrast, outlineContrast: c.outlineContrast, secondaryLabel: c.secondaryLabel, switch: SWITCH })), null, 0));
 })().catch(e => { console.error(e); process.exit(1); });
