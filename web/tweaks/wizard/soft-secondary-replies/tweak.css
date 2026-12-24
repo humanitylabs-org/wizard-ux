@@ -1,9 +1,0 @@
-/* Softer secondary replies (wizard-ux#3240, Robert's revised reply-button design): before anything is picked, in a
- * tap-to-answer row (.ch-rb, core/action-cards.js) where the agent marked one button primary (class pri), the outlined
- * alternatives' labels use the skin's secondary text colour, Nebula's approved lavender. The accent outline, the filled
- * recommendation, equal rows and picked rows (on = picked, dim = the rest) keep core/action-cards.css. Under a Look
- * (data-look) Nebula's own lavender steps aside for the Look's secondary text colour. Loads only with the switch on. */
-html[data-tweaks~="wizard/soft-secondary-replies"] .msg.a .ch-rb:has(> .ch-rb-btn.pri:not(.dim, .on)):not(:has(> .ch-rb-btn.on)) > .ch-rb-btn:not(.pri) {
-  color: var(--ch-rb-soft, var(--wz-text-secondary, var(--wz-text)));
-}
-html[data-tweaks~="wizard/soft-secondary-replies"][data-skin="nebula"]:not([data-look]) .msg.a .ch-rb { --ch-rb-soft: #b69dce; }

@@ -87,3 +87,13 @@ html:root .msg.a :is(.ch-rb .ch-rb-btn, .ch-choices:not(.cob-btns) button):disab
 html:root .msg.a :is(.ch-rb .ch-rb-btn, .ch-choices:not(.cob-btns) button):focus-visible {
   outline: 2px solid var(--wz-accent); outline-offset: 3px;
 }
+/* Softer secondary replies (wizard-ux#3240, Robert's revised reply-button design, on for everyone after a
+ * show-and-tell yes, 24 Dec 2026): before anything is picked, in a tap-to-answer row (.ch-rb) where the agent marked
+ * one button primary (class pri), the outlined alternatives' labels use the skin's secondary text colour, Nebula's
+ * approved lavender. The accent outline, the filled recommendation, equal rows and picked rows (on = picked, dim =
+ * the rest) are unchanged above. Under a Look (data-look) Nebula's own lavender steps aside for the Look's secondary
+ * text colour. */
+html:root .msg.a .ch-rb:has(> .ch-rb-btn.pri:not(.dim, .on)):not(:has(> .ch-rb-btn.on)) > .ch-rb-btn:not(.pri) {
+  color: var(--ch-rb-soft, var(--wz-text-secondary, var(--wz-text)));
+}
+html:root[data-skin="nebula"]:not([data-look]) .msg.a .ch-rb { --ch-rb-soft: color(srgb 0.7137 0.6157 0.8078); }

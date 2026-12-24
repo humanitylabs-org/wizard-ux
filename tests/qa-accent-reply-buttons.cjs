@@ -10,9 +10,9 @@
 //   row is disabled; keyboard focus shows a ring; a wrapped row keeps every button the same height and inside the reply.
 //   Agent parity: a host-profile, container and restricted thread draws its recommended button the same way, and a
 //   tap on it goes to that thread's own agent as the usual "Tapped <label> · <group>" message, then shows picked.
-//   Softer secondary (issue 3240, switch wizard/soft-secondary-replies, QA_SWITCH=on|off, default on): before a pick,
-//   the alternative next to a recommended button has Nebula's lavender label (B69DCE) or the skin's secondary text
-//   colour elsewhere; equal rows keep the text colour. With the switch off every label keeps the text colour.
+//   Softer secondary (issue 3240, on for everyone since 24 Dec 2026): before a pick, the alternative next to a
+//   recommended button has Nebula's lavender label (B69DCE) or the skin's secondary text colour elsewhere; equal
+//   rows keep the text colour.
 // QA_SKINS=nebula,grove,... checks the contrast on more skins. Screens in QA_OUT: <layout>-<skin>.png.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -20,7 +20,6 @@ const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'https://accent-reply-buttons.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(require('node:os').tmpdir(), 'qa-accent-reply-buttons');
-const SOFT = 'wizard/soft-secondary-replies', SWITCH = process.env.QA_SWITCH || 'on'; // issue 3240's switch
 const SKINS = (process.env.QA_SKINS || 'nebula').split(','), LAYOUTS = (process.env.QA_LAYOUTS || 'phone,wide,narrow').split(',');
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
@@ -55,11 +54,10 @@ async function boot(browser, layout, skin, entry) {
   const viewport = phone ? { width: 412, height: 915 } : layout === 'wide' ? { width: 1440, height: 900 } : { width: 900, height: 800 };
   const context = await browser.newContext({ viewport, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
   await context.routeWebSocket('**/*', w => w.close());
-  await context.addInitScript(({ shell, skin, soft, on }) => {
+  await context.addInitScript(({ shell, skin }) => {
     if (window !== top) return;
-    for (const [k, v] of Object.entries({ 'wos.shell': shell, 'wux.shell': shell, 'wos.desktop-view.v1': 'classic', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': skin,
-      'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: on ? { [soft]: true } : {} }) })) localStorage.setItem(k, v);
-  }, { shell: phone ? 'phone' : 'desktop', skin, soft: SOFT, on: SWITCH === 'on' });
+    for (const [k, v] of Object.entries({ 'wos.shell': shell, 'wux.shell': shell, 'wos.desktop-view.v1': 'classic', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': skin })) localStorage.setItem(k, v);
+  }, { shell: phone ? 'phone' : 'desktop', skin });
   await context.route('**/*', async r => {
     const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
     if (u.origin !== origin) { entry.refused.push({ method, url: q.url() }); return r.abort(); }
@@ -153,13 +151,11 @@ const same = (a, b) => { const x = rgb(a), y = rgb(b); return x.every((v, i) => 
         assert.ok(same(alt.border, pri.bg), `${layout}: alternative outline is the accent: ${alt.border} vs ${pri.bg}`);
         assert.equal(alt.h, pri.h, `${layout}: primary and alternative are the same height`);
         const altCr = contrast(rgb(alt.color), rgb(alt.under)); entry.outlineContrast = +altCr.toFixed(2);
-        // Softer secondary label (issue 3240): before a pick, the alternative next to a recommended button is Nebula's
-        // lavender (B69DCE) or the skin's own secondary text colour; equal rows keep the full text colour.
-        const tweaks = await page.evaluate(() => (document.documentElement.dataset.tweaks || '').split(' '));
-        assert.equal(tweaks.includes(SOFT), SWITCH === 'on', `${layout}: switch ${SOFT} is ${SWITCH}`);
-        const soft = SWITCH !== 'on' ? L.text : skin === 'nebula' ? 'rgb(182, 157, 206)' : L.secondary; entry.secondaryLabel = alt.color;
-        assert.ok(same(alt.color, soft), `${layout}/${skin}: alternative label is ${SWITCH === 'on' ? 'the softer colour' : 'the text colour (switch off)'}: ${alt.color} vs ${soft}`);
-        if (SWITCH === 'on') assert.ok(!same(soft, L.text), `${layout}/${skin}: the softer colour differs from the text colour: ${soft}`);
+        // Softer secondary label (issue 3240, on for everyone): before a pick, the alternative next to a recommended
+        // button is Nebula's lavender (B69DCE) or the skin's own secondary text colour; equal rows keep the full text colour.
+        const soft = skin === 'nebula' ? 'rgb(182, 157, 206)' : L.secondary; entry.secondaryLabel = alt.color;
+        assert.ok(same(alt.color, soft), `${layout}/${skin}: alternative label is the softer colour: ${alt.color} vs ${soft}`);
+        assert.ok(!same(soft, L.text), `${layout}/${skin}: the softer colour differs from the text colour: ${soft}`);
         for (const k of ['Colour / Violet', 'Colour / Teal', 'Workout day / Monday morning']) assert.ok(same(g(k).color, L.text), `${layout}/${skin}: ${k} keeps the text colour: ${g(k).color} vs ${L.text}`);
         assert.ok(altCr >= 4.5, `${layout}/${skin}: outlined label readable (contrast ${altCr.toFixed(2)})`);
         // Equal choices: matching treatments, the first is not made primary because it comes first.
@@ -233,5 +229,5 @@ const same = (a, b) => { const x = rgb(a), y = rgb(b); return x.every((v, i) => 
     fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2));
     await browser.close();
   }
-  console.log(JSON.stringify(report.cases.map(c => ({ skin: c.skin, layout: c.layout, pass: !!c.pass, primaryContrast: c.primaryContrast, outlineContrast: c.outlineContrast, secondaryLabel: c.secondaryLabel, switch: SWITCH })), null, 0));
+  console.log(JSON.stringify(report.cases.map(c => ({ skin: c.skin, layout: c.layout, pass: !!c.pass, primaryContrast: c.primaryContrast, outlineContrast: c.outlineContrast, secondaryLabel: c.secondaryLabel })), null, 0));
 })().catch(e => { console.error(e); process.exit(1); });
