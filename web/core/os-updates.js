@@ -381,7 +381,7 @@
     if (d.phase === 'failed') return { state: 'failed', title: 'Couldn’t update Wizard for Mac', line: mauText(d.error, 200) || 'The version you have keeps working.', action: 'check', label: 'Try again', busyLabel: 'Checking…' };
     return null;
   }
-  function mauHtml(ctx) {
+  function mauHtml() {
     if (!mauAt || Date.now() - mauAt >= FRESH) void mauLoad();
     const d = mau; if (!d) return '';
     const c = mauCard(d);
@@ -389,13 +389,7 @@
     const title = `Wizard for Mac ${mauText(d.installed.version, 40)}${build ? ` (${build})` : ''}`;
     const checking = d.phase === 'checking' || mauAct === 'check';
     const checked = typeof d.checkedAt === 'number' && isFinite(d.checkedAt) && d.checkedAt > 0 ? ` · checked ${mauAgo(d.checkedAt)}` : '';
-    const value = c ? 'Installed on this Mac' : checking ? 'Checking…' : `Up to date${checked}`;
-    if (ctx?.aboutTabbed) return mauRow(d, c, title, checking, checked);
-    const card = c ? `<div class="osu-card" data-osu-card="mac-${c.state}"${c.urgent ? ' data-osu-urgent' : ''} data-osu-stack role="status"><div class="osu-tx"><b data-osu-title>${esc(c.title)}</b><span>${esc(c.line)}</span></div>${c.action ? `<button type="button" class="osu-go" data-mau="${c.action}"${mauAct ? ' disabled' : ''}>${esc(mauAct === c.action ? c.busyLabel : c.label)}</button>` : ''}</div>` : '';
-    const head = `<div class="st-row static osu-head" data-settings-version="mac"><span class="st-tx"><b data-osu-title>${esc(title)}</b></span><span class="st-val">${esc(value)}</span></div>`;
-    const hint = `<p class="st-hint">${MAU_HINT}</p>`;
-    const check = c ? '' : `<button type="button" class="st-wide wz-button secondary" data-mau="check"${checking ? ' disabled aria-busy="true"' : ''}>${checking ? 'Checking…' : 'Check for updates'}</button>`;
-    return `<div class="st-group" data-mau-group data-mau-phase="${esc(d.phase)}">${card}${head}${hint}${check}</div>`;
+    return mauRow(d, c, title, checking, checked);
   }
   const MAU_HINT = 'Wizard for Mac looks for a new version every hour and downloads it by itself. It restarts only when you say so, never while you’re recording.';
   // The same, as a compact row (wizard-ux#3252).
@@ -613,11 +607,6 @@
     else ctx?.toast?.('!', 'Couldn’t check for updates', 2600);
     changed();
   }
-  function checkHtml() {
-    if (!st || issue || unpinned()) return '';
-    const c = card(); if (c && c.state !== 'reload') return '';   // the card already has what to do
-    return `<button type="button" class="st-wide wz-button secondary" data-osu="check"${checking ? ' disabled aria-busy="true"' : ''}>${checking ? 'Checking…' : 'Check for updates'}</button>`;
-  }
 
   // "installs by 14:32 at the latest": the restart's deadline in the owner's clock (core/config.js WizConfig.hm, else
   // the device's), rounded up to the minute so it is never earlier than the real one. Left out when unknown or past.
@@ -752,16 +741,7 @@
     return [[c.action, c.label], ...c.more].map(([k, t], i) => `<button type="button" class="${cls}${i ? ' osu-alt' : ''}" data-osu="${k}" ${c.disabled ? 'disabled' : ''}>${esc(t)}</button>`).join('');
   }
   const seg = (name, items) => `<div class="st-seg" role="radiogroup" aria-label="${esc(name)}">${items.map(([key, text, on]) => `<button type="button" data-osu="${key}" role="radio" aria-checked="${on}" ${busy ? 'disabled' : ''}>${esc(text)}</button>`).join('')}</div>`;
-  // Always retain the installed server version, including when an update card is present.
-  function quietHead() {
-    if (!st) return '';
-    const have = st.installed ? `${OS()} (server) ${st.installed}` : `${OS()} (server) · version unavailable`;
-    const sub = issue ? 'Last checked · previously verified' : followsMain() ? 'Follows main automatically' : unpinned() ? 'Updated by hand' : card() ? 'Installed on your Wizard' : !st.checked ? 'Couldn’t check for updates' : 'Up to date';
-    // Check for updates: when the last tap asked, under the version.
-    const when = checkedAt && !issue && st.checked ? `<small data-osu-checked>Checked ${esc(mauAgo(checkedAt))}</small>` : '';
-    return `<div class="st-row static osu-head" data-settings-version="server"><span class="st-tx"><b data-osu-title>${esc(have)}</b>${when}</span><span class="st-val">${esc(sub)}</span></div>`;
-  }
-  /* ---- About & updates in rows (switch wizard/about-updates-rows, wizard-ux#3252, off by default) ----
+  /* ---- About & updates in rows (on for everyone, wizard-ux#3252) ----
    * The same status, choices and buttons as html() below, as one compact row per thing: the interface, WizardOS, Hermes.
    * core/settings-view.js draws the tabs and says which one through ctx.aboutTab. What needs a person, a failure and
    * progress stay in the row; an update that already installs by itself keeps its button under Details, and opening
@@ -849,7 +829,6 @@
   // The parts both layouts share.
   const channelNow = () => (['stable', 'latest'].includes(st.channel) ? st.channel : '');
   const channelSeg = () => seg('Release channel', [['ch-latest', CHANNEL_NAME.latest, channelNow() === 'latest'], ['ch-stable', CHANNEL_NAME.stable, channelNow() === 'stable']]);
-  const channelWords = () => (channelNow() === 'stable' ? 'Releases testers have used for about 3 days.' : 'Every new release as soon as it’s out. Try new features in Appearance.');
   // Automatic / Ask me (wizard-app-manager#483). The 0.3.107 App Manager (always_auto) would not keep Ask me: no choice there.
   // Automatic / Ask me / Off (wizard-os#1672: Off only on an App Manager that keeps it; only here, never in a prompt).
   const modeSeg = name => (st.always_auto === true ? '' : seg(name, [['auto', 'Automatic', isAuto()], ['ask', 'Ask me', !isAuto() && !isOff()], ...(offOk() ? [['off', 'Off', isOff()]] : [])]));
@@ -864,22 +843,7 @@
     return auto ? (soon() ? 'Install by themselves soon after they come out, never during a chat.' : 'Install by themselves overnight, never during a chat.') : 'Nothing installs until you tap Update now.';
   }
   function html(ctx) {
-    if (ctx?.aboutTabbed) return ctx.aboutTab === 'apps' ? `<div class="st-group" data-osu-tab="apps">${appsHtml()}</div>` : systemHtml();
-    // The Apps list reads its own source, so it shows even when the server update controls can't be reached.
-    if (!st || issue) {
-      if (!off && !inflight) load();
-      if (issue && (ts || fin > Date.now())) { if (!tsTimer && !tsBusy && !inflight) tsSchedule(TS_POLL, fin > Date.now() ? () => load(true) : tsCheck); return tsHtml(); }
-      const reason = issue && why ? `<p class="st-hint" data-osu-why>Reason: ${esc(plainWhy(why))}</p>` : '';
-      return `<div class="st-group" data-osu-group><h4>${OS()} (server)</h4><p class="st-note" role="status">${esc(issue || 'Checking server updates…')}</p>${reason}${issue ? `${quietHead()}${st?.installing ? `<p class="st-note" role="status" data-osu-last-progress>Last checked: Updating ${esc(OS())}… Connection lost; latest progress unverified.</p>` : ''}<p class="st-hint">The current server version and update preference could not be verified.${st ? ' The information above was previously verified, not a live update.' : ' No update preference was changed by this check.'}</p><button type="button" class="st-wide wz-button secondary" data-osu="retry" ${inflight ? 'disabled aria-busy="true"' : ''}>${inflight ? 'Checking…' : 'Try again'}</button>` : ''}${appsHtml()}</div>`;
-    }
-    if (Date.now() - at > FRESH) load();
-    // Not on a release: one plain line in place of controls that would do nothing (wizard-ux#2296).
-    if (unpinned()) {
-      return `<div class="st-group" data-osu-group>${cardHtml()}${quietHead()}<div class="osu-sec" data-osu-unpinned><span class="osu-lbl">Updates</span><p class="st-hint">${esc(unpinnedWords())}</p></div>${appsHtml()}</div>`;
-    }
-    const channel = channelNow() ? `<div class="osu-sec"><span class="osu-lbl">Channel</span>${channelSeg()}<p class="st-hint">${channelWords()}</p></div>` : '';
-    const install = `<div class="osu-sec" data-osu-auto><span class="osu-lbl">Updates</span>${modeSeg('Updates')}<p class="st-hint">${esc(modeWords())}</p></div>`;
-    return `<div class="st-group" data-osu-group>${cardHtml()}${quietHead()}${checkHtml()}${install}${channel}${appsHtml()}</div>`;
+    return ctx?.aboutTab === 'apps' ? `<div class="st-group" data-osu-tab="apps">${appsHtml()}</div>` : systemHtml();
   }
   function pick(chan, ctx) {
     if (!['stable', 'latest'].includes(chan) || chan === st.channel) return true;

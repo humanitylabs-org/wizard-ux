@@ -17,8 +17,6 @@
   const looksOn = () => !!window.WosLooks?.on;
   // Compact Settings and skin editing (switch wizard/compact-settings, wizard-ux issue 3183, off by default).
   const compactOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/compact-settings'); } catch (_) { return false; } };
-  // About & updates in rows and tabs (switch wizard/about-updates-rows, wizard-ux issue 3252, off by default).
-  const aboutOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/about-updates-rows'); } catch (_) { return false; } };
   const filled = id => () => [...features.values()].some(f => f.page === id && (!f.available || f.available()));
   const PAGES = [
     { id: 'overview', title: 'Your network', group: 'System', available: filled('overview') },
@@ -974,6 +972,7 @@
   // On About & updates' System tab each is one compact row; what it does (for the failed-update reports: exactly what is
   // sent) is one tap away under it, before anyone turns it on.
   const ABOUT_NAMES = { 'wizard/update-bug-reports': ['Report failed updates to the team', 'What it sends'] };
+  // About & updates draws these as rows (core/settings-view.js), on for everyone since wizard-ux#3252.
   const aboutRows = () => ownerSettings('about').map(t => {
     const [name, more] = ABOUT_NAMES[t.id] || [t.name, 'What it does'];
     return `<div class="osk osk-about"><button type="button" class="osk-sw" data-tweak-toggle="${esc(t.id)}" role="switch" aria-checked="${!!t.on}"${window.WosExperience.state.busy ? ' disabled' : ''}><b>${esc(name)}</b><span class="sw ${t.on ? 'on' : ''}" aria-hidden="true"><i></i></span></button>${t.description ? `<details class="osr-fold" data-fold="about-${esc(t.id)}"><summary tabindex="0" data-fold-sum="${esc(t.id)}">${more}</summary><p>${esc(t.description)}</p></details>` : ''}${t.on && tweakOpts.has(t.id) ? `<div class="tw-opts" data-tweak-opts="${esc(t.id)}"></div>` : ''}</div>`;
@@ -981,7 +980,7 @@
   for (const [page, { heading, aliases }] of Object.entries(ownerPages)) register({ id: 'owner-settings-' + page, page, aliases,
     available: () => ownerSettings(page).length > 0,
     // A switch's own options (e.g. Short answer first's start and length, skin-host settings.section 'look') sit under it.
-    html: ctx => page === 'about' && ctx?.aboutTabbed ? aboutRows() : ownerGroups(page, heading).map(([h, rows]) => `<div class="st-group" data-owner-settings="${esc(page)}"><h4>${esc(h)}</h4>${rows.map(t => tweakSwitches([t], 'data-tweak-toggle', window.WosExperience.state.busy) + (t.on && tweakOpts.has(t.id) ? `<div class="tw-opts" data-tweak-opts="${esc(t.id)}"></div>` : '')).join('')}</div>`).join(''),
+    html: ctx => page === 'about' ? aboutRows() : ownerGroups(page, heading).map(([h, rows]) => `<div class="st-group" data-owner-settings="${esc(page)}"><h4>${esc(h)}</h4>${rows.map(t => tweakSwitches([t], 'data-tweak-toggle', window.WosExperience.state.busy) + (t.on && tweakOpts.has(t.id) ? `<div class="tw-opts" data-tweak-opts="${esc(t.id)}"></div>` : '')).join('')}</div>`).join(''),
     painted: (ctx, section) => paintOpts(section),
     act: settingAct });
   register({ id: 'skin-frame', available: () => !retiredByLooks() && !!window.WosSkin, html() {
@@ -1292,7 +1291,7 @@
     return `<div class="st-group"><h4>Default Chats</h4><div class="st-chats-options" role="radiogroup" aria-label="Default Chats">${apps.map(a => `<button class="st-row wz-row" role="radio" aria-checked="${a.id === current}" data-chats-choice="${esc(a.id)}" ${ctx.chatsBusy ? 'disabled' : ''}><span aria-hidden="true">${a.id === current ? '◉' : '○'}</span><span class="st-tx"><b>${esc(a.id === 'wizard-chats' ? 'Wizard Chats (built in)' : a.name)}</b></span></button>`).join('')}</div>${apps.length === 1 ? '<div class="st-store-hint">Install another Chats from the <button data-chats-store>Store</button> to switch</div>' : ''}</div>`;
   } });
   /* The Settings view (mount), deep links (route) and the focus trap live in core/settings-view.js (wizard-ux issue 1665). */
-  const { cancelWait, mount, route, trap } = window.WizCore.settingsParts.view({ aboutOn, attention, cardHtml, chatsHost, chatsName, compactOn, esc, featurePages, features, filled, mounts, pageOf, PAGES, subtitle });
+  const { cancelWait, mount, route, trap } = window.WizCore.settingsParts.view({ attention, cardHtml, chatsHost, chatsName, compactOn, esc, featurePages, features, filled, mounts, pageOf, PAGES, subtitle });
   window.WosMySkin?.on(() => { for (const m of mounts) m.render(); });
   /* Share feature counts (wizard-app-manager issue 701, box switch wizard/try-feature-counts, off by default): while it
    * is on, read the Try new features state (tried, thumbs) of every app the App Manager can't call itself (no owner

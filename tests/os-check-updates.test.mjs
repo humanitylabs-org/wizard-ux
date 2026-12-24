@@ -28,6 +28,8 @@ async function load({ reply }) {
   return { U: window.WosUpdates, calls };
 }
 const btn = osu => ({ closest: sel => (sel === '[data-osu]' ? { dataset: { osu } } : null) });
+const text = h => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+const insight = h => h.replace(/<div class="osr-body">.*?<\/div><\/details>|<div class="osr-body">.*<\/div><\/div><\/details>/gs, '</details>');
 const ctx = () => { const t = []; return { t, toast: (...a) => t.push(a), render() {}, haptic() {} }; };
 const settle = async () => { for (let i = 0; i < 8; i++) await tick(); };
 const flush = async () => { for (let i = 0; i < 8; i++) await new Promise(r => setImmediate(r)); };   // with mocked timers
@@ -40,7 +42,7 @@ test('Check for updates finds the newer release on the channel and offers Update
     return [405, {}];
   } });
   let h = U.html();
-  assert.match(h, /WizardOS \(server\) 0\.3\.495<\/b><\/span><span class="st-val">Up to date<\/span><\/div><button type="button" class="st-wide wz-button secondary" data-osu="check">Check for updates<\/button>/);
+  assert.equal(text(insight(h)), 'WizardOS is up to date 0.3.495 installed Details Check for updates WizardOS updates Installation Automatic Ask me Schedule Only when you tap Update now Release channel For testers For everyone');
   const c = ctx();
   assert.equal(U.act(btn('check'), c), true);
   assert.match(U.html(), /data-osu="check" disabled aria-busy="true">Checking…<\/button>/, 'Checking… while it asks');
@@ -51,8 +53,8 @@ test('Check for updates finds the newer release on the channel and offers Update
   assert.equal(post[0].url, 'https://box.ts.net/wizard-os-home/store-install/_updates');
   assert.equal(post[0].headers['X-Wizard-Store'], '1');
   h = U.html();
-  assert.match(h, /<div class="osu-card" data-osu-card="behind" role="status"><div class="osu-tx"><b data-osu-title>Update available: 0\.3\.499<\/b><span>Takes 10–20 minutes<\/span><\/div><button type="button" class="osu-go" data-osu="apply" >Update now<\/button>/);
-  assert.match(h, /WizardOS \(server\) 0\.3\.495<\/b><small data-osu-checked>Checked just now<\/small><\/span><span class="st-val">Installed on your Wizard<\/span>/);
+  assert.match(h, /<div class="osr" data-osr="os" data-tone="todo" data-settings-version="server" data-osu-card="behind">/);
+  assert.equal(text(insight(h)), 'WizardOS 0.3.499 is ready 0.3.495 installed Details Update now WizardOS updates Installation Automatic Ask me Schedule Only when you tap Update now Release channel For testers For everyone');
   assert.doesNotMatch(h, /data-osu="check"/, 'the card has the next step: no second button');
   assert.deepEqual(c.t, [['↻', 'Update available: 0.3.499', 2600]]);
   // Update now is the same install as always.
@@ -64,7 +66,7 @@ test('nothing newer says Up to date · checked just now', async () => {
   const { U } = await load({ reply: (m) => [200, m === 'GET' ? CACHED : { ...CACHED, checked_at: 1 }] });
   const c = ctx();
   U.act(btn('check'), c); await settle();
-  assert.match(U.html(), /WizardOS \(server\) 0\.3\.495<\/b><small data-osu-checked>Checked just now<\/small><\/span><span class="st-val">Up to date<\/span><\/div><button type="button" class="st-wide wz-button secondary" data-osu="check">Check for updates<\/button>/);
+  assert.equal(text(insight(U.html())), 'WizardOS is up to date 0.3.495 installed checked just now Details Check for updates WizardOS updates Installation Automatic Ask me Schedule Only when you tap Update now Release channel For testers For everyone');
   assert.deepEqual(c.t, [['✓', 'Up to date · 0.3.495 is the newest', 2600]]);
 });
 
@@ -75,7 +77,7 @@ test('a check that fails says so and keeps the last status', async () => {
     down = d; const c = ctx();
     U.act(btn('check'), c); await settle();
     assert.deepEqual(c.t, [['!', 'Couldn’t check for updates', 2600]]);
-    assert.match(U.html(), /WizardOS \(server\) 0\.3\.495<\/b><\/span><span class="st-val">Up to date<\/span><\/div><button type="button" class="st-wide wz-button secondary" data-osu="check">Check for updates<\/button>/);
+    assert.equal(text(insight(U.html())), 'WizardOS is up to date 0.3.495 installed Details Check for updates WizardOS updates Installation Automatic Ask me Schedule Only when you tap Update now Release channel For testers For everyone');
   }
 });
 
@@ -86,7 +88,7 @@ test('an older App Manager without the check action gets a fresh read instead', 
   const gets = calls.filter(x => x.method === 'GET').length;
   U.act(btn('check'), ctx()); await settle();
   assert.ok(calls.filter(x => x.method === 'GET').length > gets, 'read again');
-  assert.match(U.html(), /Update available: 0\.3\.499/);
+  assert.match(U.html(), /WizardOS 0\.3\.499 is ready/);
 });
 
 
@@ -114,9 +116,9 @@ test('a status read asked before the check cannot put the stale answer back', as
   const pending = U.load(true);            // a read on its way when the owner taps
   await settle();
   U.act(btn('check'), ctx()); await settle();
-  assert.match(U.html(), /Update available: 0\.3\.499/);
+  assert.match(U.html(), /WizardOS 0\.3\.499 is ready/);
   slow.forEach(f => f()); await pending; await settle();
-  assert.match(U.html(), /Update available: 0\.3\.499/, 'the older read does not undo the check');
+  assert.match(U.html(), /WizardOS 0\.3\.499 is ready/, 'the older read does not undo the check');
 });
 
 test('a check that never answers gives up and frees the button', async (t) => {

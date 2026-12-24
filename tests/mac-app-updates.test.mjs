@@ -41,6 +41,8 @@ async function load({ mac = true, status = st('current'), answer } = {}) {
   return { f, calls, registered, push, shown, btn, state, root, refreshes: () => refreshes };
 }
 const text = h => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+// Details hold everything between <details> and </details>, except the row's own summary line.
+const insight = h => h.replace(/<div class="osr-body">.*?<\/div><\/details>|<div class="osr-body">.*<\/div><\/div><\/details>/gs, '</details>');
 
 test('only inside Wizard for Mac: a browser or the phone never registers the group or calls the bridge', async () => {
   const { registered, calls } = await load({ mac: false });
@@ -69,9 +71,9 @@ test('up to date: version and build, checked time, hint and Check for updates; C
     if (method === 'updates.check') { checked++; return { ...m.state.status, phase: 'checking' }; }
   } });
   const h = await m.shown();
-  assert.equal(text(h), 'Wizard for Mac 0.8.1 (312) Up to date · checked 5 min ago Wizard for Mac looks for a new version every hour and downloads it by itself. It restarts only when you say so, never while you’re recording. Check for updates');
-  assert.match(h, /<div class="st-row static osu-head" data-settings-version="mac">/);
-  assert.match(h, /<button type="button" class="st-wide wz-button secondary" data-mau="check">Check for updates<\/button>/);
+  assert.equal(text(h), 'Wizard for Mac 0.8.1 (312) Up to date · checked 5 min ago Details Wizard for Mac looks for a new version every hour and downloads it by itself. It restarts only when you say so, never while you’re recording. Check for updates');
+  assert.match(h, /<div class="osr" data-osr="mac" data-settings-version="mac">/);
+  assert.match(h, /<button type="button" class="osr-btn" data-mau="check">Check for updates<\/button>/);
   assert.equal(m.f.act({}, m.btn('check')), true); await tick();
   assert.equal(checked, 1);
   assert.match(m.f.html(), /Checking…[^]*data-mau="check" disabled aria-busy="true">Checking…<\/button>/);
@@ -84,11 +86,11 @@ test('up to date: version and build, checked time, hint and Check for updates; C
 test('downloading and verifying: the new version with the percentage, no button', async () => {
   const m = await load({ status: st('downloading', { latest: { version: '0.8.2', build: '313' }, progress: 0.42 }) });
   const h = await m.shown();
-  assert.equal(text(h).split(' Wizard for Mac looks')[0], 'Wizard for Mac 0.8.2 Downloading · 42%. It installs only when you say so. Wizard for Mac 0.8.1 (312) Installed on this Mac');
-  assert.match(h, /<div class="osu-card" data-osu-card="mac-downloading" data-osu-stack role="status">/);
+  assert.equal(text(insight(h)), 'Wizard for Mac 0.8.2 0.8.1 installed Details Downloading · 42%. It installs only when you say so.');
+  assert.match(h, /<div class="osr" data-osr="mac" data-settings-version="mac" data-osu-card="mac-downloading">/);
   assert.doesNotMatch(h, /<button/);
   m.push({ ...m.state.status, phase: 'verifying', progress: 1 });
-  assert.match(text(m.f.html()), /Wizard for Mac 0\.8\.2 Checking the download · 100%\. It installs only when you say so\./);
+  assert.match(text(insight(m.f.html())), /Wizard for Mac 0\.8\.2 .*Checking the download · 100%\. It installs only when you say so\./);
 });
 
 test('ready: Update and restart calls updates.install; a refusal is a toast and the card stays', async () => {
@@ -96,7 +98,7 @@ test('ready: Update and restart calls updates.install; a refusal is a toast and 
   let reply = { started: false, reason: 'Recording is on. Update after it ends.' };
   const m = await load({ status: st('ready', { latest }), answer: (method) => method === 'updates.install' ? reply : m.state.status });
   const h = await m.shown();
-  assert.match(text(h), /^Wizard for Mac 0\.8\.2 is ready Restart to finish\. Takes about a minute; chats, files and apps stay as they are\. Update and restart Wizard for Mac 0\.8\.1 \(312\) Installed on this Mac/);
+  assert.equal(text(insight(h)), 'Wizard for Mac 0.8.2 is ready 0.8.1 installed Details Restart to finish. Takes about a minute; chats, files and apps stay as they are. Update and restart');
   const toasts = [];
   assert.equal(m.f.act({ toast: (...a) => toasts.push(a) }, m.btn('install')), true);
   assert.match(m.f.html(), /data-mau="install" disabled>Restarting…</);
@@ -106,37 +108,37 @@ test('ready: Update and restart calls updates.install; a refusal is a toast and 
   for (const [w, line] of [['recording', 'It can restart once the recording ends.'], ['work', 'It can restart once Wizard finishes what it’s working on.']]) {
     m.push(st('ready', { latest, waitingFor: w }));
     const t = m.f.html();
-    assert.ok(text(t).includes(`Wizard for Mac 0.8.2 is ready ${line}`), t);
+    assert.equal(text(insight(t)), `Wizard for Mac 0.8.2 is ready 0.8.1 installed Details ${line}`, t);
     assert.doesNotMatch(t, /class="osu-go"/, 'a waiting card never keeps a disabled button');
   }
   m.push(st('installing', { latest }));
-  assert.match(text(m.f.html()), /^Updating Wizard for Mac Wizard restarts in a moment\./);
+  assert.equal(text(insight(m.f.html())), 'Updating Wizard for Mac 0.8.1 installed Details Wizard restarts in a moment.');
 });
 
 test('urgent (try-wizard#128): a critical release says Important update and asks for it soon; no field, no change', async () => {
   const latest = { version: '0.8.2', build: '313' };
   const m = await load({ status: st('ready', { latest, urgent: true }) });
   const h = await m.shown();
-  assert.match(text(h), /^Important update: Wizard for Mac 0\.8\.2 is ready Restart to finish\. Takes about a minute; chats, files and apps stay as they are\. It fixes something that matters, so install it soon\. Update and restart/);
-  assert.match(h, /data-osu-card="mac-ready" data-osu-urgent data-osu-stack/);
+  assert.equal(text(insight(h)), 'Important update: Wizard for Mac 0.8.2 is ready 0.8.1 installed Details Restart to finish. Takes about a minute; chats, files and apps stay as they are. It fixes something that matters, so install it soon. Update and restart');
+  assert.match(h, /data-osu-card="mac-ready" data-osu-urgent/);
   m.push(st('ready', { latest, urgent: true, waitingFor: 'recording' }));
-  assert.match(text(m.f.html()), /^Important update: Wizard for Mac 0\.8\.2 is ready It can restart once the recording ends\./);
+  assert.equal(text(insight(m.f.html())), 'Important update: Wizard for Mac 0.8.2 is ready 0.8.1 installed Details It can restart once the recording ends. It fixes something that matters, so install it soon.');
   m.push(st('downloading', { latest, urgent: true, progress: 0.5 }));
-  assert.match(text(m.f.html()), /^Important update: Wizard for Mac 0\.8\.2 Downloading · 50%/);
+  assert.match(text(m.f.html()), /^Important update: Wizard for Mac 0\.8\.2 .*Downloading · 50%/);
   m.push(st('failed', { urgent: true, error: 'no network' }));
   assert.doesNotMatch(m.f.html(), /Important update|data-osu-urgent/);
   for (const urgent of [undefined, false, 'yes']) {
     const plain = await load({ status: st('ready', { latest, ...(urgent === undefined ? {} : { urgent }) }) });
     const p = await plain.shown();
     assert.doesNotMatch(p, /Important update|data-osu-urgent/, String(urgent));
-    assert.match(text(p), /^Wizard for Mac 0\.8\.2 is ready Restart to finish\. Takes about a minute; chats, files and apps stay as they are\. Update and restart/);
+    assert.equal(text(insight(p)), 'Wizard for Mac 0.8.2 is ready 0.8.1 installed Details Restart to finish. Takes about a minute; chats, files and apps stay as they are. Update and restart');
   }
 });
 
 test('needs a new download: Download calls updates.download, only for Wizard’s own download pages', async () => {
   const m = await load({ status: st('manual', { latest: { version: '0.9.0', build: '400' }, manual: { url: 'https://downloads.aiwizards.com/mac/Wizard-0.9.0.dmg' } }) });
   const h = await m.shown();
-  assert.match(text(h), /^Wizard for Mac 0\.9\.0 needs a new download This version can’t install itself\. Download it and drag it to Applications\. Your Wizard, chats and files stay\. Download/);
+  assert.equal(text(insight(h)), 'Wizard for Mac 0.9.0 needs a new download 0.8.1 installed Details This version can’t install itself. Download it and drag it to Applications. Your Wizard, chats and files stay. Download');
   m.f.act({}, m.btn('download')); await tick();
   assert.deepEqual(m.calls.filter(c => c === 'updates.download'), ['updates.download']);
   for (const url of ['http://www.aiwizards.com/downloads', 'https://aiwizards.com.evil.example/', 'https://user@www.aiwizards.com/', 'https://www.aiwizards.com:8443/']) {
@@ -150,9 +152,9 @@ test('needs a new download: Download calls updates.download, only for Wizard’s
 
 test('failed: the app’s own words (else the default), Try again calls updates.check', async () => {
   const m = await load({ status: st('failed', { error: 'The network is offline.' }), answer: (method) => method === 'updates.check' ? { ...m.state.status, phase: 'checking' } : m.state.status });
-  assert.match(text(await m.shown()), /^Couldn’t update Wizard for Mac The network is offline\. Try again Wizard for Mac 0\.8\.1 \(312\) Installed on this Mac/);
+  assert.equal(text(insight(await m.shown())), 'Couldn’t update Wizard for Mac 0.8.1 installed Details The network is offline. Try again');
   m.push(st('failed'));
-  assert.match(text(m.f.html()), /^Couldn’t update Wizard for Mac The version you have keeps working\./);
+  assert.equal(text(insight(m.f.html())), 'Couldn’t update Wizard for Mac 0.8.1 installed Details The version you have keeps working. Try again');
   m.f.act({}, m.btn('check')); await tick();
   assert.ok(m.calls.includes('updates.check'));
 });

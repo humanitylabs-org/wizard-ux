@@ -30,7 +30,6 @@
     "wizard/keep-chats-offline",
     "wizard/offline-replies",
     "wizard/compact-settings",
-    "wizard/about-updates-rows",
     "wizard/projects"
   ],
   "defaults": [],

@@ -57,7 +57,7 @@ test('when Phone Setup turns signed in, the server section loads without a tap',
   await new Promise(r => setTimeout(r, 3400)); await settle();
   const h = U.html();
   assert.equal(U.issue, '');
-  assert.match(h, /WizardOS \(server\) 0\.3\.613/);
+  assert.match(h, /0\.3\.613 installed/);
   assert.doesNotMatch(h, /signed out of Tailscale|data-osu="retry"/);
 });
 
@@ -70,8 +70,8 @@ test('a 403 without a sign-in link keeps the old text, shows the App Manager’s
   ]) {
     const { U } = await load(box);
     const h = U.html();
-    assert.match(h, /Sign in as this Wizard’s owner to manage server updates\./);
-    assert.match(h, /<p class="st-hint" data-osu-why>Reason: this device isn’t signed in as this Wizard’s owner \(owner only\)\.<\/p>/);
+    assert.match(h, /Sign in as this Wizard’s owner to manage server updates/);
+    assert.match(h, /<p class="osr-note" role="status">Reason: this device isn’t signed in as this Wizard’s owner \(owner only\)\./);
     assert.match(h, /data-osu="retry"/);
     assert.doesNotMatch(h, /signed out of Tailscale|ts-signin|ts-start/);
   }

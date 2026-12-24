@@ -1,15 +1,15 @@
 'use strict';
-// About & updates as compact rows (wizard-ux issue 3252, switch wizard/about-updates-rows). The real phone and desktop
+// About & updates as compact rows (wizard-ux issue 3252, on for everyone). The real phone and desktop
 // shells on a synthetic origin with a stand-in App Manager (../store-install/_updates and _app-updates) and app list.
 // Checks, per case: System, Apps and About & help tabs; the WizardOS and Hermes rows; Details never sends anything; the
 // buttons that must stay in sight; Installation, Schedule, Release channel and the failed-update choice; keyboard and
-// touch; focus kept over a refresh; deep links and search open the right tab; nothing wider than the pane; and with the
-// switch off the page as it was. QA_CASES=<names>  QA_OUT=<dir> saves shots.
+// touch; focus kept over a refresh; deep links and search open the right tab; nothing wider than the pane.
+// QA_CASES=<names>  QA_OUT=<dir> saves shots.
 const {chromium}=require('../tools/qa-playwright.cjs');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(process.env.QA_WEB||path.join(__dirname,'../web')),origin='https://about-updates.test',prefix='/wizard-os-home/';
 const out=process.env.QA_OUT||'';if(out)fs.mkdirSync(out,{recursive:true});
-const SW='wizard/about-updates-rows',NAV='wizard/compact-settings',REPORT='wizard/update-bug-reports';
+const NAV='wizard/compact-settings',REPORT='wizard/update-bug-reports';
 const NIGHT={from:1,to:5,zone:'UTC',zone_source:'owner',quiet_minutes:30,tonight:false,skip:null};
 const HERMES={behind:true,can_update:false,running_version:'v0.23.3',move_to:{tag:'v0.23.6',commit:'a6d60eda2aa6ffff'}};
 const BASE={mode:'auto',chosen:true,installed:'0.3.901',latest:'0.3.926',update_available:true,checked:true,installing:false,channel:'latest',night:NIGHT,hermes:HERMES};
@@ -17,15 +17,13 @@ const APPS={installed:[['notes','Notes',12,14],['calendar','Calendar',30,30],['w
 const AU={app_mode:'auto',holds:[],failed:{},last:{at:'2026-12-24T03:10:00Z',updated:[],rolled_back:[]},notes:{notes:{version:14,text:'Faster search.'}}};
 const type=f=>({'.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.svg':'image/svg+xml','.woff2':'font/woff2'})[path.extname(f)]||'application/octet-stream';
 const CASES=[
- {name:'desktop',shell:'desktop',w:1010,h:726,skin:'nebula',on:true,full:true},
- {name:'desktop-light',shell:'desktop',w:1010,h:726,skin:'obsidian-light',on:true},
- {name:'desktop-oldnav',shell:'desktop',w:1010,h:726,skin:'nebula',on:true,nav:false},
- {name:'narrow',shell:'desktop',w:680,h:800,skin:'obsidian-light',on:true,full:true},
- {name:'phone320',shell:'phone',w:320,h:640,skin:'obsidian-light',on:true,full:true},
- {name:'phone393',shell:'phone',w:393,h:852,skin:'nebula',on:true,full:true},
- {name:'phone412',shell:'phone',w:412,h:892,skin:'nebula',on:true,nav:false},
- {name:'off412',shell:'phone',w:412,h:892,skin:'nebula',on:false,nav:false},
- {name:'off',shell:'desktop',w:1010,h:726,skin:'nebula',on:false},
+ {name:'desktop',shell:'desktop',w:1010,h:726,skin:'nebula',full:true},
+ {name:'desktop-light',shell:'desktop',w:1010,h:726,skin:'obsidian-light'},
+ {name:'desktop-oldnav',shell:'desktop',w:1010,h:726,skin:'nebula',nav:false},
+ {name:'narrow',shell:'desktop',w:680,h:800,skin:'obsidian-light',full:true},
+ {name:'phone320',shell:'phone',w:320,h:640,skin:'obsidian-light',full:true},
+ {name:'phone393',shell:'phone',w:393,h:852,skin:'nebula',full:true},
+ {name:'phone412',shell:'phone',w:412,h:892,skin:'nebula',nav:false},
 ];
 const only=(process.env.QA_CASES||CASES.map(c=>c.name).join(',')).split(',');
 (async()=>{
@@ -34,7 +32,7 @@ const only=(process.env.QA_CASES||CASES.map(c=>c.name).join(',')).split(',');
   const phone=v.shell==='phone',label=v.name;
   const ctx=await browser.newContext({viewport:{width:v.w,height:v.h},isMobile:phone,hasTouch:phone,deviceScaleFactor:2,serviceWorkers:'block'});
   await ctx.routeWebSocket('**/*',ws=>ws.close());
-  const mix={...(v.on?{[SW]:true}:{}),...(v.nav===false?{}:{[NAV]:true})};
+  const mix={...(v.nav===false?{}:{[NAV]:true})};
   await ctx.addInitScript(({shell,mix,skin})=>{if(window!==window.top)return;for(const[k,val]of Object.entries({'wos.shell':shell,'wos.channel.v1':'latest','wos.coached':'true','wos.tour.v1':'true','wos.welcome.v1':'done','wos.desktop-view.v1':'classic','wux.desk.homeOpen':'true','wos.skin':skin,'wos.skin-tweaks.v1':JSON.stringify({version:1,preset:'none',off:{},mix})}))localStorage.setItem(k,val);},{shell:v.shell,mix,skin:v.skin});
   const box={up:{...BASE},down:false},posts=[],errors=[];
   await ctx.route('**/*',async r=>{
@@ -63,7 +61,6 @@ const only=(process.env.QA_CASES||CASES.map(c=>c.name).join(',')).split(',');
   await pg.waitForFunction(()=>window.WosSettings&&window.WosUpdates?.state&&(window.__wos||window.__wux));
   await pg.addStyleTag({content:'#wosWelcome{display:none!important}'});
   await pg.evaluate(()=>{if(window.WosWelcome?.active)window.WosWelcome.close?.();});
-  if(v.on)await pg.waitForFunction(sw=>(document.documentElement.dataset.tweaks||'').split(' ').includes(sw),SW,{timeout:15000});
   const open=async id=>{await pg.evaluate(id=>(window.__wos?.openSettings||window.__wux?.openSettings)(id),id);await pg.waitForTimeout(600);};
   await pg.waitForFunction(()=>{(window.__wos?.openSettings||window.__wux?.openSettings)('about');return [...document.querySelectorAll('.st-page')].some(e=>e.getClientRects().length);},null,{timeout:15000});
   await pg.waitForTimeout(900);
@@ -79,13 +76,7 @@ const only=(process.env.QA_CASES||CASES.map(c=>c.name).join(',')).split(',');
    return {over,cut,small,scroll:[p.scrollHeight,p.clientHeight,s.scrollHeight,s.clientHeight]};});
   const r={case:label};now=r;
   await shot('system');
-  if(!v.on){
-   const t=await text();
-   assert.equal(await pg.locator('[data-st-tab]:visible').count(),0,`${label}: no tabs`);
-   assert.equal(await pg.locator('.osr').count(),0,`${label}: no rows`);
-   assert.ok(await vis('.osu-card [data-osu="apply"]').count(),`${label}: the card keeps Update now`);
-   for(const w of ['Update available: 0.3.926','WizardOS (server) 0.3.901','Hermes is behind the tested version','Notes','Gestures & help','Tell the team about failed updates'])assert.ok(t.includes(w),`${label}: ${w}`);
-  }else{
+  {
    const tabs=()=>pg.evaluate(()=>[...document.querySelectorAll('[data-st-tab]')].filter(e=>e.getClientRects().length).map(b=>b.textContent+(b.getAttribute('aria-selected')==='true'?'*':'')).join('|'));
    assert.equal(await tabs(),'System*|Apps|About & help',`${label}: opens on System`);
    let t=await text();r.system=t.replace(/\n+/g,' / ');
