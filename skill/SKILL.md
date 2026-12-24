@@ -191,7 +191,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Phone steps in Devices**: Tailscale, app, pair.
 - **Projects**: Folders as projects.
 - **Reply while offline**: Text and voice, sent on reconnect.
-- **Softer secondary replies**: Softer secondary replies.
+- **Softer secondary replies**: Muted labels on the alternatives to a reply button the agent recommends, until you pick one.
 - **Voice calls in apps**: Voice calls.
 - **Working chats in Inbox**: At its bottom.
 

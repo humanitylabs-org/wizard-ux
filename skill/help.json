@@ -425,7 +425,7 @@
       "where": "Settings › Try new features › Projects"
     },
     "wizard/soft-secondary-replies": {
-      "help": "Softer secondary replies.",
+      "help": "Muted labels on the alternatives to a reply button the agent recommends, until you pick one.",
       "where": "Settings › Try new features › Softer secondary replies"
     },
     "wizard/working-in-inbox": {
