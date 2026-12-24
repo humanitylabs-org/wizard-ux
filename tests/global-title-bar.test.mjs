@@ -185,3 +185,41 @@ test('the notices\' room follows the name and the buttons as they change size; t
     assert.equal(ro.seen.length, 0, 'no watching after the bar is gone');
   } finally { delete globalThis.ResizeObserver; delete globalThis.innerWidth; }
 });
+
+test('AI chats beside an app in the Apps column\'s split (issue 3237): every Full screen is the side in front alone, the column kept; again, Half screen or Esc: the same split back', () => {
+  const w = world(); w.g.paintGbar();
+  const { root } = w;
+  root.dataset.appRailChats = 'left';   // AI chats | Messages: no one-app view (no data-aad-one)
+  w.aadVars.pane = { id: 'wizard-messenger', el: w.app };
+  const calls = [];
+  let st = { split: true, chats: 'left', left: 'wizard', right: 'wizard-messenger' };
+  const two = (left, right) => { st = { split: true, chats: left === 'wizard' ? 'left' : right === 'wizard' ? 'right' : null, left, right }; };
+  globalThis.WosAppRail = { get state() { return st; },
+    // (AI chats alone: the view shows no app panel; an app alone: that app is the panel)
+    close: side => { calls.push('close ' + side); const keep = side === 'left' ? st.right : st.left; w.aadVars.pane = keep === 'wizard' ? null : { id: keep, el: w.app }; st = { split: false, chats: null, left: null, right: null }; return true; },
+    openSplit: id => { calls.push('split ' + id); const cur = w.aadVars.pane?.id || 'wizard'; w.aadVars.pane = { id: id === 'wizard' ? cur : id, el: w.app }; two(cur, id); return true; },
+    openSide: (id, side) => { calls.push(side + ' ' + id); const o = st.left === id ? st.right : st.left; two(side === 'left' ? id : o, side === 'left' ? o : id); return true; } };
+  try {
+    assert.deepEqual(w.g.railModes(), { split: true, usable: true }, 'the buttons follow the split');
+    // the title bar's button, ⌥⇧F (windowMode('full')): the chat in front: AI chats alone, Messages kept as the partner
+    w.setModel({ focus: 'chats' }); w.fire('pointerdown', w.chats);
+    assert.equal(w.g.arrange('full'), true); assert.deepEqual(calls, ['close right']);
+    assert.equal(w.g.inFull(), true);
+    // the palette's Full screen again: the split as it was
+    assert.equal(w.g.toggleFull(), true); assert.deepEqual(calls.slice(1), ['split wizard-messenger']);
+    assert.deepEqual([st.left, st.right], ['wizard', 'wizard-messenger']); assert.equal(w.g.inFull(), false);
+    // the app in front: Messages alone; Half screen puts AI chats back on the left, where it was
+    calls.length = 0; w.setModel({ focus: 'app' }); w.fire('pointerdown', w.frame);
+    assert.equal(w.g.toggleFull(), true); assert.deepEqual(calls, ['close left']);
+    assert.equal(w.g.arrange('half'), true); assert.deepEqual(calls.slice(1), ['split wizard', 'left wizard']);
+    assert.deepEqual([st.left, st.right], ['wizard', 'wizard-messenger']);
+    // Esc: back from a Full screen made here only; a split made another way ends it
+    calls.length = 0; assert.equal(w.g.leaveFull(), false, 'not in Full screen: Esc is not ours');
+    w.g.arrange('full'); two('wizard', 'wizard-mail'); w.aadVars.pane = { id: 'wizard-mail', el: w.app };
+    assert.equal(w.g.inFull(), false, 'a split made from the column ends Full screen'); assert.equal(w.g.leaveFull(), false);
+    calls.length = 0; w.g.arrange('full'); assert.equal(w.g.leaveFull(), true); assert.deepEqual(calls, ['close left', 'split wizard', 'left wizard']);
+    // elsewhere (no Apps column split: the Chats-left-Apps-right switch, a Look): not this view
+    delete root.dataset.appRailChats; delete globalThis.WosAppRail;
+    assert.equal(w.g.arrange('full'), false); assert.equal(w.g.toggleFull(), false); assert.equal(w.g.railModes(), null);
+  } finally { delete globalThis.WosAppRail; delete root.dataset.appRailChats; }
+});

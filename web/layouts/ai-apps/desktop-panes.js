@@ -48,7 +48,8 @@ export function panesPart({ aadVars, api, COLS, doc, flip, one, oneBar = one, ON
     // (a Look worn, html[data-look]: no second app, the split is Classic's, try-wizard issue 449)
     if (railOne()) { const two = !!m.app2 && m.slots.includes('app2') && !root.dataset.look; return { ...m, mode: 'tiled', ratio: null, weights: {}, slots: two ? ['chats', 'app', 'app2'] : ['chats', 'app'], app2: two ? m.app2 : null }; }
     if (one()) return { ...m, mode: 'tiled', ratio: null, weights: {}, slots: ['chats', 'app'], app2: null };
-    const cs = railChats(); return cs ? { ...m, side: cs === 'right' ? 'end' : 'start', slots: m.slots.filter(s0 => s0 !== 'app2'), app2: null } : m;
+    // (its Full screen is the title bar's, the Apps column kept: a saved pane-model one never covers the column, wizard-ux issue 3237)
+    const cs = railChats(); return cs ? { ...m, mode: m.mode === 'full' ? 'tiled' : m.mode, side: cs === 'right' ? 'end' : 'start', slots: m.slots.filter(s0 => s0 !== 'app2'), app2: null } : m;
   };
   /* The chats sidebar's side (side 'end': on the right, the layout mirrored; wizard-ux issue 1526): in a wide window the
    * side AI chats takes in a split (railChats); one app at a time and the narrower window keep it on the left. */
