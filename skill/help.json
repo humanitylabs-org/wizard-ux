@@ -475,6 +475,10 @@
     "wizard/compact-settings": {
       "help": "Icon menu, skin Edit.",
       "where": "Settings › Try new features › Compact Settings and skin editing"
+    },
+    "wizard/about-updates-rows": {
+      "help": "Update rows, tabs.",
+      "where": "Settings › Try new features › About & updates in rows"
     }
   },
   "screenOrder": [

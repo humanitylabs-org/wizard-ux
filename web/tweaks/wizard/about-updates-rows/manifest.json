@@ -1,0 +1,17 @@
+{
+  "id": "wizard/about-updates-rows",
+  "name": "About & updates in rows",
+  "version": "1.0.0",
+  "author": "wizard",
+  "reason": "experimental",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "settings",
+  "issues": [
+    "humanitylabs-org/wizard-ux#3252"
+  ],
+  "filed_by": "James",
+  "description": "Settings › About & updates in three tabs: System, Apps, and About & help. WizardOS and Hermes each get one compact row that says what is scheduled or needs you; the rest is under Details. An update that installs by itself keeps Update now under Details."
+}

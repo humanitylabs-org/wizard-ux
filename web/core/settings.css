@@ -396,3 +396,67 @@ html:root .st-devices .st-device [data-st="device-unpair"] { flex: none; }
 .st-root mark.st-hit { padding: 0 1px; border-radius: 3px; background: color-mix(in srgb, var(--wz-warning) 38%, transparent); color: inherit; box-shadow: 0 0 0 1px color-mix(in srgb, var(--wz-warning) 70%, transparent); }
 .st-root mark.st-hit-first { background: color-mix(in srgb, var(--wz-warning) 60%, transparent); }
 .st-root .st-search-none { margin: 12px 4px; color: var(--wz-text-secondary, var(--wz-text)); font-size: var(--wz-text-md); }
+
+/* About & updates in rows and tabs (wizard-ux issue 3252, switch wizard/about-updates-rows): the markup below exists only with
+ * the switch on (core/settings-view.js .st-about / .sta-tabs, core/os-updates.js .osr / .osk, core/settings.js .osk-about). */
+.sta-tabs { display: flex; gap: 28px; margin: 0 0 4px; border-bottom: 1px solid var(--wz-border); }
+.st-root[data-settings-root] .sta-tabs button { flex: none; min-width: 0; min-height: 44px; margin-bottom: -1px; padding: 8px 1px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--wz-text-secondary); font-size: var(--wz-text-md); font-weight: 550; white-space: nowrap; }
+.st-root[data-settings-root] .sta-tabs button[aria-selected="true"] { border-bottom-color: var(--wz-accent); color: var(--wz-accent); font-weight: 650; }
+.st-about .st-page-head { margin-bottom: 4px; }
+.st-about .sta-back { display: none; }
+.st-about .st-group { margin-block: 0; }
+.st-about .st-page { padding-bottom: 8px; }
+.st-about [data-mau-group], .st-about .st-group + .st-group { margin-top: 12px; }
+.osr { padding: 11px 0; border-bottom: 1px solid var(--wz-border); }
+.osr:has(+ .osk-h), .osr:last-child { border-bottom: 0; }
+.osr-head, .st-root .osr-fold > summary { display: flex; align-items: center; gap: 14px; }
+.st-root .osr-fold > summary { min-height: 44px; border-radius: 10px; cursor: pointer; list-style: none; touch-action: manipulation; }
+.osr-fold > summary::-webkit-details-marker { display: none; }
+.st-root .osr-fold > summary:focus-visible { outline: 2px solid var(--wz-accent); outline-offset: 2px; }
+.osr svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.osr-ic { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: color-mix(in srgb, var(--wz-accent) 20%, transparent); color: var(--wz-accent); }
+.osr[data-tone="warn"] .osr-ic { background: color-mix(in srgb, var(--wz-warning) 18%, transparent); color: var(--wz-warning); }
+.osr-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; overflow-wrap: anywhere; }
+.osr-tx b { font-size: var(--wz-text-lg); font-weight: 650; line-height: 1.3; color: var(--wz-text); }
+.osr-sub { display: flex; flex-wrap: wrap; gap: 0 8px; font-size: var(--wz-text-md); line-height: 1.4; color: var(--wz-text-secondary); }
+.osr-sub span:not(:last-child)::after { content: "•"; margin-left: 8px; opacity: .7; }
+.osr-more { flex: none; display: flex; align-items: center; gap: 6px; font-size: var(--wz-text-md); color: var(--wz-text-secondary); }
+.osr-more svg { width: 18px; height: 18px; transition: transform 160ms var(--ease); }
+.osr-fold[open] > summary .osr-more svg { transform: rotate(180deg); }
+.osr-body, .osr-note, .osr > .osr-acts { margin: 8px 0 0 56px; }
+.osr-body p, .osr-note, .osk-about p { font-size: var(--wz-text-md); line-height: 1.45; color: var(--wz-text-secondary); overflow-wrap: anywhere; }
+.osr-body p { margin: 0 0 6px; }
+.osr-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.st-root[data-settings-root] button.osr-btn { min-height: 44px; min-width: 0; padding: 8px 16px; border: 1px solid var(--wz-border); border-radius: 12px; background: transparent; color: var(--wz-text); font-size: var(--wz-text-md); font-weight: 650; touch-action: manipulation; }
+.st-root[data-settings-root] button.osr-btn.osr-main { border-color: var(--wz-accent); background: var(--wz-accent); color: var(--wz-base); }
+.st-root[data-settings-root] button.osr-btn:disabled { opacity: .6; }
+.osk-h, .st-about .st-group h4.osk-h { margin: 10px 0 0; font-size: var(--wz-text-lg); font-weight: 650; letter-spacing: 0; color: var(--wz-text); }
+.osk { display: flex; align-items: center; justify-content: space-between; gap: 6px 20px; min-height: 52px; padding: 4px 0; border-bottom: 1px solid var(--wz-border); box-sizing: border-box; }
+.osk-l, .st-root .osk-sw b { font-size: var(--wz-text-md); font-weight: 600; color: var(--wz-text); }
+.osk-v { font-size: var(--wz-text-md); line-height: 1.4; color: var(--wz-text-secondary); text-align: right; }
+.st-about .osk .st-seg { flex: none; grid-auto-columns: auto; width: 300px; max-width: none; padding: 3px; border: 1px solid var(--wz-border); border-radius: 12px; box-sizing: border-box; }
+.st-root[data-settings-root] .osk .st-seg button { min-height: 36px; min-width: 0; padding: 4px 10px; border: 1px solid transparent; border-radius: 9px; font-size: var(--wz-text-md); font-weight: 600; }
+.st-root[data-settings-root] .osk .st-seg button[aria-checked="true"] { border-color: color-mix(in srgb, var(--wz-accent) 60%, transparent); background: color-mix(in srgb, var(--wz-accent) 32%, transparent); color: var(--wz-text); }
+.osk-about { flex-wrap: wrap; border-bottom: 0; }
+.st-root[data-settings-root] .osk-sw { flex: 1 0 100%; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; padding: 0; border: 0; background: transparent; text-align: left; }
+.osk-about > .osr-fold { flex: 1 0 100%; }
+.st-root .osk-about > .osr-fold > summary { min-width: 0; min-height: 28px; width: fit-content; font-size: var(--wz-text-sm); color: var(--wz-text-secondary); text-decoration: underline; text-underline-offset: 3px; }
+.osk-about p { margin: 0 0 8px; }
+[data-osu-tab="apps"] > .osu-sec { margin-top: 6px; }
+[data-osu-tab="apps"] > .osu-sec > .osu-lbl:first-child { display: none; }
+.st-root [data-osu-tab="apps"] [data-osu-app] .st-val { white-space: normal; text-align: right; }
+@media (pointer: coarse) { .st-root .osk-about > .osr-fold > summary { min-height: 44px; } .st-root[data-settings-root] .osk .st-seg button { min-height: 44px; } }
+@container settings (max-width: 700px) {
+  .st-about .st-page-head { flex-wrap: wrap; gap: 0; }
+  .st-root[data-settings-root] .st-about .st-page-head button { flex: none; display: flex; align-items: center; gap: 8px; width: auto; min-height: 44px; margin-right: auto; padding: 0 12px 0 0; }
+  .st-about .sta-back { display: inline; font-size: var(--wz-text-md); font-weight: 500; color: var(--wz-text-secondary); }
+  .st-about .st-page-head h3 { flex: 1 0 100%; }
+  .osr { padding: 14px 0; }
+  .osr-more > span { display: none; }
+  .osr-body, .osr-note, .osr > .osr-acts { margin-left: 0; }
+  .osk { flex-direction: column; align-items: stretch; justify-content: center; padding: 12px 0; }
+  .osk-about { flex-direction: row; }
+  .osk-v { text-align: left; }
+  .st-about .osk .st-seg { width: 100%; }
+}
+@container settings (max-width: 340px) { .sta-tabs { gap: 20px; } .osr-head, .st-root .osr-fold > summary { gap: 10px; } }

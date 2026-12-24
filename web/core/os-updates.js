@@ -381,7 +381,7 @@
     if (d.phase === 'failed') return { state: 'failed', title: 'Couldn’t update Wizard for Mac', line: mauText(d.error, 200) || 'The version you have keeps working.', action: 'check', label: 'Try again', busyLabel: 'Checking…' };
     return null;
   }
-  function mauHtml() {
+  function mauHtml(ctx) {
     if (!mauAt || Date.now() - mauAt >= FRESH) void mauLoad();
     const d = mau; if (!d) return '';
     const c = mauCard(d);
@@ -390,11 +390,20 @@
     const checking = d.phase === 'checking' || mauAct === 'check';
     const checked = typeof d.checkedAt === 'number' && isFinite(d.checkedAt) && d.checkedAt > 0 ? ` · checked ${mauAgo(d.checkedAt)}` : '';
     const value = c ? 'Installed on this Mac' : checking ? 'Checking…' : `Up to date${checked}`;
+    if (ctx?.aboutTabbed) return mauRow(d, c, title, checking, checked);
     const card = c ? `<div class="osu-card" data-osu-card="mac-${c.state}"${c.urgent ? ' data-osu-urgent' : ''} data-osu-stack role="status"><div class="osu-tx"><b data-osu-title>${esc(c.title)}</b><span>${esc(c.line)}</span></div>${c.action ? `<button type="button" class="osu-go" data-mau="${c.action}"${mauAct ? ' disabled' : ''}>${esc(mauAct === c.action ? c.busyLabel : c.label)}</button>` : ''}</div>` : '';
     const head = `<div class="st-row static osu-head" data-settings-version="mac"><span class="st-tx"><b data-osu-title>${esc(title)}</b></span><span class="st-val">${esc(value)}</span></div>`;
-    const hint = '<p class="st-hint">Wizard for Mac looks for a new version every hour and downloads it by itself. It restarts only when you say so, never while you’re recording.</p>';
+    const hint = `<p class="st-hint">${MAU_HINT}</p>`;
     const check = c ? '' : `<button type="button" class="st-wide wz-button secondary" data-mau="check"${checking ? ' disabled aria-busy="true"' : ''}>${checking ? 'Checking…' : 'Check for updates'}</button>`;
     return `<div class="st-group" data-mau-group data-mau-phase="${esc(d.phase)}">${card}${head}${hint}${check}</div>`;
+  }
+  const MAU_HINT = 'Wizard for Mac looks for a new version every hour and downloads it by itself. It restarts only when you say so, never while you’re recording.';
+  // The same, as a compact row (wizard-ux#3252).
+  function mauRow(d, c, title, checking, checked) {
+    const act = c ? (c.action ? rowBtn(`data-mau="${c.action}"`, mauAct === c.action ? c.busyLabel : c.label, { main: true, disabled: !!mauAct }) : '') : rowBtn('data-mau="check"', checking ? 'Checking…' : 'Check for updates', { disabled: checking, busy: checking });
+    const bad = c && (c.state === 'failed' || c.state === 'manual' || c.urgent);
+    return `<div class="st-group" data-mau-group data-mau-phase="${esc(d.phase)}">${row({ key: 'mac', icon: !c ? 'ok' : bad ? 'warn' : c.action ? 'ready' : 'busy', tone: bad ? 'warn' : c?.action ? 'todo' : '', title: c ? c.title : title,
+      sub: [c ? `${mauText(d.installed.version, 40)} installed` : checking ? 'Checking…' : `Up to date${checked}`], note: c ? c.line : '', acts: act, body: lines(c && title, MAU_HINT), attrs: ` data-settings-version="mac"${c ? ` data-osu-card="mac-${c.state}"` : ''}${c?.urgent ? ' data-osu-urgent' : ''}` })}</div>`;
   }
   function mauTap(ctx, el) {
     const b = el?.closest?.('[data-mau]'); if (!b) return false;
@@ -551,14 +560,15 @@
     return s.replace(/\.?$/, '.');
   }
   const tsLink = (label, cls) => `<a class="st-wide wz-button ${cls}" data-osu="ts-signin" href="${esc(ts.signin)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`;
-  function tsHtml() {
-    if (fin > Date.now()) return `<div class="st-group" data-osu-group><h4>${OS()} (server)</h4><p class="st-note" role="status" data-osu-tailscale="finishing">Finishing setup…</p><p class="st-hint">Signed in to Tailscale. Wizard is getting its update controls ready.</p>${appsHtml()}</div>`;
+  function tsHtml(withApps = true) {
+    const appsPart = withApps ? appsHtml() : '';
+    if (fin > Date.now()) return `<div class="st-group" data-osu-group><h4>${OS()} (server)</h4><p class="st-note" role="status" data-osu-tailscale="finishing">Finishing setup…</p><p class="st-hint">Signed in to Tailscale. Wizard is getting its update controls ready.</p>${appsPart}</div>`;
     let go;
     if (tsStarting) go = `<button type="button" class="st-wide wz-button primary" data-osu="ts-start" disabled aria-busy="true">Starting Tailscale…</button>`;
     else if (ts.signin && ts.waiting) go = `<p class="st-note" role="status">Waiting for the sign-in in your browser…</p>${tsLink('Open the sign-in page again', 'secondary')}`;
     else if (ts.signin) go = tsLink('Sign in to Tailscale', 'primary');
     else go = `<button type="button" class="st-wide wz-button primary" data-osu="ts-start">Sign in to Tailscale</button>`;
-    return `<div class="st-group" data-osu-group><h4>${OS()} (server)</h4><p class="st-note" role="status" data-osu-tailscale="${ts.waiting ? 'waiting' : 'out'}"><b>This Wizard is signed out of Tailscale.</b></p><p class="st-hint">Sign in to manage updates and reach Wizard from your phone. Approve the device called <b>${esc(ts.device)}</b>.</p>${go}${appsHtml()}</div>`;
+    return `<div class="st-group" data-osu-group><h4>${OS()} (server)</h4><p class="st-note" role="status" data-osu-tailscale="${ts.waiting ? 'waiting' : 'out'}"><b>This Wizard is signed out of Tailscale.</b></p><p class="st-hint">Sign in to manage updates and reach Wizard from your phone. Approve the device called <b>${esc(ts.device)}</b>.</p>${go}${appsPart}</div>`;
   }
   async function post(body) {
     const r = await fetch(API, { method: 'POST', credentials: 'same-origin', cache: 'no-store',
@@ -690,13 +700,18 @@
     return true;
   }
   // The one card. Same shape for every state; null when there is nothing to do.
-  function card() {
+  const card = () => reloadCard() || osCard();
+  function reloadCard() {
     // The interface: already on the box, a tap away. Plain words (wizard-ux#2283), never "Interface" or "Reload".
     if (window.WizWebUpdate?.pending) {
       const s = window.WizWebUpdate.reloadStatus?.() || {};
       const c = { state: 'reload', title: 'Wizard update ready', line: 'Takes a few seconds', action: 'reload', label: 'Update' };
       return { ...c, line: s.reason || c.line, label: s.rescuing ? 'Saving…' : s.checking ? 'Getting ready…' : s.going ? 'Updating…' : s.armed ? 'Cancel' : c.label, disabled: !!(s.rescuing || s.checking || s.going) };
     }
+    return null;
+  }
+  // WizardOS itself, whatever the interface has waiting.
+  function osCard() {
     if (!st || issue) return null;
     if (mac()) return window.WosUpdateFlow?.card?.() ?? null;
     const auto = isAuto();
@@ -746,7 +761,110 @@
     const when = checkedAt && !issue && st.checked ? `<small data-osu-checked>Checked ${esc(mauAgo(checkedAt))}</small>` : '';
     return `<div class="st-row static osu-head" data-settings-version="server"><span class="st-tx"><b data-osu-title>${esc(have)}</b>${when}</span><span class="st-val">${esc(sub)}</span></div>`;
   }
-  function html() {
+  /* ---- About & updates in rows (switch wizard/about-updates-rows, wizard-ux#3252, off by default) ----
+   * The same status, choices and buttons as html() below, as one compact row per thing: the interface, WizardOS, Hermes.
+   * core/settings-view.js draws the tabs and says which one through ctx.aboutTab. What needs a person, a failure and
+   * progress stay in the row; an update that already installs by itself keeps its button under Details, and opening
+   * Details (a plain <details>, outside every button) sends nothing. */
+  const svg = p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+  const ROW_ICONS = {
+    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    warn: '<path d="M12 4.5l8.5 15h-17z"/><path d="M12 10v4.5M12 17h.01"/>',
+    ok: '<circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.2l2.4 2.4 4.6-5"/>',
+    ready: '<path d="M12 4v10.5M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/>',
+    busy: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4v4h-4"/>',
+  };
+  const rowBtn = (attr, label, { main = false, disabled = false, busy: wait = false } = {}) => `<button type="button" class="osr-btn${main ? ' osr-main' : ''}" ${attr}${disabled ? ' disabled' : ''}${wait ? ' aria-busy="true"' : ''}>${esc(label)}</button>`;
+  // body: HTML under Details ('' = no Details). note: a line that stays in sight (progress, a failure, what happens next).
+  function row({ key, icon, tone = '', title, sub = [], note = '', acts = '', body = '', attrs = '' }) {
+    const head = `<span class="osr-ic">${svg(ROW_ICONS[icon])}</span><span class="osr-tx"><b data-osu-title>${esc(title)}</b><span class="osr-sub">${sub.filter(Boolean).map(s => `<span>${esc(s)}</span>`).join(' ')}</span></span>`;
+    return `<div class="osr" data-osr="${key}"${tone ? ` data-tone="${tone}"` : ''}${attrs}>${body ? `<details class="osr-fold" data-fold="osr-${key}"><summary tabindex="0" data-osr-sum="${key}">${head}<span class="osr-more"><span>Details</span>${svg('<path d="M6 9.5l6 6 6-6"/>')}</span></summary><div class="osr-body">${body}</div></details>` : `<div class="osr-head">${head}</div>`}${note ? `<p class="osr-note" role="status">${esc(note)}</p>` : ''}${acts ? `<div class="osr-acts">${acts}</div>` : ''}</div>`;
+  }
+  const lines = (...all) => all.filter(Boolean).map(t => `<p>${esc(t)}</p>`).join('');
+  function reloadRow() {
+    const c = reloadCard(); if (!c) return '';
+    return row({ key: 'reload', icon: 'ready', tone: 'todo', title: c.title, sub: [c.line], acts: rowBtn('data-osu="reload"', c.label, { main: true, disabled: c.disabled }) + (window.WizWebUpdate?.rescueHtml?.('osu') || '') });
+  }
+  function osRow() {
+    const c = osCard(), n = night(), have = st.installed ? `${st.installed} installed` : 'Version unavailable';
+    const name = st.latest ? `${OS()} ${st.latest}` : `${OS()} update`;
+    const checked = checkedAt && st.checked ? `checked ${mauAgo(checkedAt)}` : '';
+    const attrs = ` data-settings-version="server"${c ? ` data-osu-card="${c.state}"` : ''}`;
+    const about = lines(modeWords(), !unpinned() && channelNow() && `${CHANNEL_NAME[channelNow()]}: ${channelNow() === 'stable' ? 'releases testers have used for about 3 days.' : 'every new release as soon as it’s out.'}`);
+    if (!c) {
+      const check = unpinned() ? '' : rowBtn('data-osu="check"', checking ? 'Checking…' : 'Check for updates', { disabled: checking, busy: checking });
+      if (unpinned()) return row({ key: 'os', icon: 'ok', title: followsMain() ? `${OS()} follows main` : OS(), sub: [have, followsMain() ? 'Follows main automatically' : 'Updated by hand'], attrs });
+      return st.checked ? row({ key: 'os', icon: 'ok', title: `${OS()} is up to date`, sub: [have, checked], acts: check, body: about, attrs })
+        : row({ key: 'os', icon: 'warn', tone: 'warn', title: 'Couldn’t check for updates', sub: [have], acts: check, body: about, attrs });
+    }
+    const go = main => c.action ? rowBtn(`data-osu="${c.action}"`, c.label, { main, disabled: c.disabled }) : '';
+    if (c.state === 'building') return row({ key: 'os', icon: 'busy', tone: 'busy', title: c.title, sub: [have], note: c.line, body: about, attrs });
+    if (c.state === 'failed') return row({ key: 'os', icon: 'warn', tone: 'warn', title: c.title, sub: [have], note: c.line, acts: go(true), body: about, attrs });
+    if (c.state === 'waiting') return row({ key: 'os', icon: 'clock', title: c.title, sub: [have], note: c.line, acts: go(false), body: about, attrs });
+    const takes = mac() ? '' : st.quick === true ? 'Takes about 2 minutes.' : 'Takes 10–20 minutes. Apps restart; Wizard reconnects by itself.';
+    // Already going to install by itself (Automatic, or Tonight chosen on Ask me): nothing to do, so the button is under Details.
+    const asked = !isAuto() && !isOff();
+    if (isAuto() || (asked && n?.tonight)) {
+      const soonNow = !n && st.channel === 'latest' && (mac() || soon());
+      return row({ key: 'os', icon: 'clock', title: `${name} installs ${soonNow ? 'soon' : 'tonight'}`, sub: [have], body: `${lines(takes)}${about}<div class="osr-acts">${go(false)}</div>`, attrs });
+    }
+    const skipped = asked && offOk() && !!st.latest && n.skip === st.latest;
+    const more = (c.more || []).map(([k, t]) => rowBtn(`data-osu="${k}"`, t, { disabled: c.disabled })).join('');
+    return row({ key: 'os', icon: skipped ? 'clock' : 'ready', tone: asked && !skipped ? 'todo' : '', title: `${name} ${skipped ? 'skipped' : isOff() ? 'is available' : 'is ready'}`, sub: [have], note: skipped ? 'The next update asks again' : '', acts: go(asked && !skipped) + more, body: lines(takes) + about, attrs });
+  }
+  function hermesRow() {
+    const c = hermesCard(); if (!c) return '';
+    const h = st.hermes, to = String(h.move_to?.tag || ''), have = String(h.running_version || ''), commit = String(h.move_to?.commit || '').slice(0, 12);
+    const sub = [have && `${have} installed`, (h.move_to?.recipe || to) && `${h.move_to?.recipe || to} tested`];
+    const exact = to ? `${to}${commit ? ` (${commit})` : ''}` : '';
+    if (h.updating === true || busy === 'hermes') return row({ key: 'hermes', icon: 'busy', tone: 'busy', title: c.title, sub, note: c.line, body: exact ? lines(`Moving to exactly ${exact}.`) : '' });
+    const failed = c.action && HERMES_FAILED.includes(h.receipt?.state);
+    return row({ key: 'hermes', icon: 'warn', tone: 'warn', title: c.title, sub, note: failed ? 'The last update didn’t finish' : '', acts: c.action ? rowBtn('data-osu="hermes"', c.label, { main: true, disabled: c.disabled }) : '',
+      body: lines(c.action ? `${c.label} moves Hermes to exactly ${exact}, the version this ${OS()} was tested with. Your agent reconnects by itself.` : `Wizard can’t update this Hermes from here. Move it to exactly ${exact}, the version this ${OS()} was tested with.`) });
+  }
+  // When updates install, in a few words; the full sentence is under WizardOS › Details.
+  function scheduleWords() {
+    const n = night(), at = n ? `${n.from}–${n.to} a.m.` : '';
+    if (isOff()) return 'Never checks or asks';
+    if (!isAuto()) return n?.tonight ? `Tonight, ${at}` : n ? 'Only when you say so' : 'Only when you tap Update now';
+    if (mac()) return n ? `${at} when you’re not using your Mac` : st.channel === 'latest' ? 'As soon as Wizard is free' : '1–5 a.m.';
+    if (n) return offOk() ? `${at} after ${n.quiet_minutes} minutes of inactivity` : `${at} when you’re not using Wizard`;
+    return soon() ? 'Soon after release, never during a chat' : 'Overnight, never during a chat';
+  }
+  const setRow = (label, control, attrs = '') => `<div class="osk"${attrs}><span class="osk-l">${esc(label)}</span>${control}</div>`;
+  function systemHtml() {
+    if (!st || issue) {
+      if (!off && !inflight) load();
+      if (issue && (ts || fin > Date.now())) { if (!tsTimer && !tsBusy && !inflight) tsSchedule(TS_POLL, fin > Date.now() ? () => load(true) : tsCheck); return reloadRow() + tsHtml(false); }
+      if (!issue) return `<div class="st-group" data-osu-group>${reloadRow()}${row({ key: 'os', icon: 'busy', title: OS(), sub: ['Checking server updates…'] })}</div>`;
+      const said = [why && `Reason: ${plainWhy(why)}`, st?.installing && `Last checked: Updating ${OS()}… Connection lost; latest progress unverified.`, st ? 'The installed version is from the last check.' : 'No update preference was changed by this check.'].filter(Boolean).join(' ');
+      return `<div class="st-group" data-osu-group>${reloadRow()}${row({ key: 'os', icon: 'warn', tone: 'warn', title: issue.replace(/\.$/, ''), sub: [st?.installed ? `${st.installed} installed` : ''], note: said, acts: rowBtn('data-osu="retry"', inflight ? 'Checking…' : 'Try again', { main: true, disabled: !!inflight, busy: !!inflight }), attrs: ' data-settings-version="server"' })}</div>`;
+    }
+    if (Date.now() - at > FRESH) load();
+    const rows = reloadRow() + osRow() + hermesRow();
+    const settings = unpinned() ? `<p class="st-hint" data-osu-unpinned>${esc(unpinnedWords())}</p>`
+      : setRow('Installation', modeSeg('Installation') || '<span class="osk-v">Automatic</span>', ' data-osu-auto') + setRow('Schedule', `<span class="osk-v">${esc(scheduleWords())}</span>`) + (channelNow() ? setRow('Release channel', channelSeg()) : '');
+    return `<div class="st-group" data-osu-group>${rows}<h4 class="osk-h">${OS()} updates</h4>${settings}</div>`;
+  }
+  // The parts both layouts share.
+  const channelNow = () => (['stable', 'latest'].includes(st.channel) ? st.channel : '');
+  const channelSeg = () => seg('Release channel', [['ch-latest', CHANNEL_NAME.latest, channelNow() === 'latest'], ['ch-stable', CHANNEL_NAME.stable, channelNow() === 'stable']]);
+  const channelWords = () => (channelNow() === 'stable' ? 'Releases testers have used for about 3 days.' : 'Every new release as soon as it’s out. Try new features in Appearance.');
+  // Automatic / Ask me (wizard-app-manager#483). The 0.3.107 App Manager (always_auto) would not keep Ask me: no choice there.
+  // Automatic / Ask me / Off (wizard-os#1672: Off only on an App Manager that keeps it; only here, never in a prompt).
+  const modeSeg = name => (st.always_auto === true ? '' : seg(name, [['auto', 'Automatic', isAuto()], ['ask', 'Ask me', !isAuto() && !isOff()], ...(offOk() ? [['off', 'Off', isOff()]] : [])]));
+  const unpinnedWords = () => `${followsMain() ? 'This Wizard installs each change from main by itself, not a release.' : 'This Wizard isn’t on a release, so it doesn’t update by itself.'} Automatic, Ask me and the channel don’t apply here.`;
+  // Each mode in plain words (Miguel's captions on wizard-os#1672); the Mac's own heads-up is added there.
+  function modeWords() {
+    const n = night(), auto = isAuto();
+    if (n) return isOff() ? 'Never checks or asks. Use Check for updates when you want one.'
+      : auto ? (mac() ? `Installs between ${n.from} and ${n.to} a.m. your time, when you’re not using your Mac, after a 5-minute heads-up you can stop.` : offOk() ? `Installs between ${n.from} and ${n.to} a.m. your time, once Wizard has been quiet for ${n.quiet_minutes} minutes.` : `Install overnight (${hours(n)}) when you’re not using Wizard. Never during a chat.`)
+      : offOk() ? 'Nothing installs until you tap Install.' : 'Asks first when an update is ready: Install now, Tonight or Later.';
+    if (mac()) return auto ? `Install by themselves ${st.channel === 'latest' ? 'as soon as Wizard is free' : 'at night (1–5 am)'}, after a 5-minute heads-up you can stop. Never during a chat.` : 'Nothing installs until you tap Update now. You’ll see when an update is ready.';
+    return auto ? (soon() ? 'Install by themselves soon after they come out, never during a chat.' : 'Install by themselves overnight, never during a chat.') : 'Nothing installs until you tap Update now.';
+  }
+  function html(ctx) {
+    if (ctx?.aboutTabbed) return ctx.aboutTab === 'apps' ? `<div class="st-group" data-osu-tab="apps">${appsHtml()}</div>` : systemHtml();
     // The Apps list reads its own source, so it shows even when the server update controls can't be reached.
     if (!st || issue) {
       if (!off && !inflight) load();
@@ -757,22 +875,10 @@
     if (Date.now() - at > FRESH) load();
     // Not on a release: one plain line in place of controls that would do nothing (wizard-ux#2296).
     if (unpinned()) {
-      const why = followsMain() ? 'This Wizard installs each change from main by itself, not a release.' : 'This Wizard isn’t on a release, so it doesn’t update by itself.';
-      return `<div class="st-group" data-osu-group>${cardHtml()}${quietHead()}<div class="osu-sec" data-osu-unpinned><span class="osu-lbl">Updates</span><p class="st-hint">${esc(why)} Automatic, Ask me and the channel don’t apply here.</p></div>${appsHtml()}</div>`;
+      return `<div class="st-group" data-osu-group>${cardHtml()}${quietHead()}<div class="osu-sec" data-osu-unpinned><span class="osu-lbl">Updates</span><p class="st-hint">${esc(unpinnedWords())}</p></div>${appsHtml()}</div>`;
     }
-    const auto = isAuto();
-    const ch = ['stable', 'latest'].includes(st.channel) ? st.channel : '';
-    const channel = ch ? `<div class="osu-sec"><span class="osu-lbl">Channel</span>${seg('Release channel', [['ch-latest', CHANNEL_NAME.latest, ch === 'latest'], ['ch-stable', CHANNEL_NAME.stable, ch === 'stable']])}<p class="st-hint">${ch === 'stable' ? 'Releases testers have used for about 3 days.' : `Every new release as soon as it’s out. Try new features in Appearance.`}</p></div>` : '';
-    // Automatic / Ask me (wizard-app-manager#483). The 0.3.107 App Manager (always_auto) would not keep Ask me: no choice there.
-    // Automatic / Ask me / Off (wizard-os#1672: Off only on an App Manager that keeps it; only here, never in a prompt).
-    const choice = st.always_auto === true ? '' : seg('Updates', [['auto', 'Automatic', auto], ['ask', 'Ask me', !auto && !isOff()], ...(offOk() ? [['off', 'Off', isOff()]] : [])]);
-    // Each mode in plain words (Miguel's captions on wizard-os#1672); the Mac's own heads-up is added there.
-    const n = night();
-    const quietWords = q => `Installs between ${n.from} and ${n.to} a.m. your time, once Wizard has been quiet for ${q} minutes.`;
-    const words = n ? (isOff() ? 'Never checks or asks. Use Check for updates when you want one.'
-      : auto ? (mac() ? `Installs between ${n.from} and ${n.to} a.m. your time, when you’re not using your Mac, after a 5-minute heads-up you can stop.` : offOk() ? quietWords(n.quiet_minutes) : `Install overnight (${hours(n)}) when you’re not using Wizard. Never during a chat.`)
-      : offOk() ? 'Nothing installs until you tap Install.' : 'Asks first when an update is ready: Install now, Tonight or Later.') : '';
-    const install = `<div class="osu-sec" data-osu-auto><span class="osu-lbl">Updates</span>${choice}<p class="st-hint">${words ? esc(words) : mac() ? (auto ? `Install by themselves ${st.channel === 'latest' ? 'as soon as Wizard is free' : 'at night (1–5 am)'}, after a 5-minute heads-up you can stop. Never during a chat.` : 'Nothing installs until you tap Update now. You’ll see when an update is ready.') : auto ? (soon() ? 'Install by themselves soon after they come out, never during a chat.' : 'Install by themselves overnight, never during a chat.') : `Nothing installs until you tap Update now.`}</p></div>`;
+    const channel = channelNow() ? `<div class="osu-sec"><span class="osu-lbl">Channel</span>${channelSeg()}<p class="st-hint">${channelWords()}</p></div>` : '';
+    const install = `<div class="osu-sec" data-osu-auto><span class="osu-lbl">Updates</span>${modeSeg('Updates')}<p class="st-hint">${esc(modeWords())}</p></div>`;
     return `<div class="st-group" data-osu-group>${cardHtml()}${quietHead()}${checkHtml()}${install}${channel}${appsHtml()}</div>`;
   }
   function pick(chan, ctx) {
@@ -920,12 +1026,12 @@
   try { window.addEventListener?.('wos:tweak-choice', () => changed()); } catch (_) {}
   // The switches are applied after the first status read: look at Home again then (Hermes behind, wizard-os#1485).
   try { window.addEventListener?.('wos:experience', () => { if (st?.hermes?.behind === true) popup(); }); } catch (_) {}
-  window.WosSettings?.register({ id: 'updates', aliases: ['updates'], available: () => true, html: () => html(), act: (ctx, el) => act(el, ctx) });
+  window.WosSettings?.register({ id: 'updates', aliases: ['updates'], available: () => true, html: ctx => html(ctx), act: (ctx, el) => act(el, ctx) });
   // Wizard for Mac's own group, right under WizardOS (core/settings-view.js keeps it second). Never on a phone or in a
   // browser; inside the Mac app only once the app answered updates.status.
   if (mauMac()) {
     window.WosSettings?.register({ id: 'mac-app-updates', page: 'about', aliases: ['mac-app-updates', 'wizard-for-mac'],
-      available: () => { if (!mau) void mauLoad(); return !!mau; }, html: () => mauHtml(), act: (ctx, el) => mauTap(ctx, el) });
+      available: () => { if (!mau) void mauLoad(); return !!mau; }, html: ctx => mauHtml(ctx), act: (ctx, el) => mauTap(ctx, el) });
     const mt = typeof setInterval === 'function' ? setInterval(mauTick, 5e3) : 0;
     mt?.unref?.();
   }
