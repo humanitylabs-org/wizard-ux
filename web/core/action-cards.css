@@ -83,17 +83,6 @@ html:root .msg.a .ch-rb .ch-rb-btn:is(.on, .pri:not(.dim)) {
   background: var(--wz-accent); border-color: var(--wz-accent); color: var(--wz-on-accent, var(--wz-base));
 }
 html:root .msg.a .ch-rb .ch-rb-btn.dim { opacity: .55; }
-/* Softer secondary labels (wizard-ux#3240, Robert's revised design): before anything is picked, a row with a
- * recommended (pri) button draws its outlined alternatives' labels in the skin's secondary text colour, Nebula's in
- * lavender. Equal rows, picked rows and the outline itself keep the look above. */
-html:root .msg.a .ch-rb:has(> .ch-rb-btn.pri:not(.dim, .on)):not(:has(> .ch-rb-btn.on)) > .ch-rb-btn:not(.pri) {
-  color: var(--ch-rb-soft, var(--wz-text-secondary, var(--wz-text)));
-}
-/* Nebula's approved lavender (B69DCE in Robert's mockup), mixed from Nebula's own tokens because core sheets carry no
- * literal colours (tools/style): its secondary text with a little muted text and pink is exactly rgb(182, 157, 206). */
-html:root[data-skin="nebula"]:not([data-look]) .msg.a .ch-rb {
-  --ch-rb-soft: color-mix(in srgb, color-mix(in srgb, var(--wz-text-secondary) 81%, var(--wz-text-muted)) 90%, var(--pink));
-}
 html:root .msg.a :is(.ch-rb .ch-rb-btn, .ch-choices:not(.cob-btns) button):disabled:not(.on) { opacity: .5; }
 html:root .msg.a :is(.ch-rb .ch-rb-btn, .ch-choices:not(.cob-btns) button):focus-visible {
   outline: 2px solid var(--wz-accent); outline-offset: 3px;

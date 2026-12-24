@@ -424,6 +424,10 @@
       "help": "Folders as projects.",
       "where": "Settings › Try new features › Projects"
     },
+    "wizard/soft-secondary-replies": {
+      "help": "Softer secondary replies.",
+      "where": "Settings › Try new features › Softer secondary replies"
+    },
     "wizard/working-in-inbox": {
       "help": "At its bottom.",
       "where": "Settings › Try new features › Working chats in Inbox"
