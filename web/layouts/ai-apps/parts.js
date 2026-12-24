@@ -23,6 +23,7 @@ export const ICON = {
   bell: ['M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 2h-15z', 'M10 20.5a2 2 0 0 0 4 0'],
   // a house: Home (round 5, the top bar's middle)
   home: ['M4.5 10.5 12 4.5l7.5 6', 'M6.5 9v10h11V9', 'M10 19v-5h4v5'],
+  swap: ['M3 8h18', 'M17.5 4.5 21 8l-3.5 3.5', 'M21 16H3', 'M6.5 12.5 3 16l3.5 3.5'],
   search: ['M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13z', 'M15.5 15.5 20 20'],
   apps: ['M5 5h5v5H5z', 'M14 5h5v5h-5z', 'M5 14h5v5H5z', 'M14 14h5v5h-5z'],
   plus: ['M12 5v14', 'M5 12h14'],

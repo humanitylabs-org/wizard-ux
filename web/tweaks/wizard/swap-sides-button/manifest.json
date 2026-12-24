@@ -1,0 +1,17 @@
+{
+  "id": "wizard/swap-sides-button",
+  "name": "Swap sides button",
+  "version": "1.0.0",
+  "author": "wizard",
+  "reason": "preference",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "desktop",
+  "issues": [
+    "humanitylabs-org/wizard-ux#3245"
+  ],
+  "filed_by": "Wizard team",
+  "description": "On the desktop, a Swap sides button at the right end of the title bar while Split View shows two panes: they trade places in one click, the divider stays where it is and both keep their page, scroll and draft. Click again to swap back."
+}

@@ -28,7 +28,7 @@ export function lookOwns(root, what) {
 export function twoSides(root) {
   try { return (root.dataset.tweaks || '').split(' ').includes(TWO_SIDES); } catch (_) { return false; }
 }
-export function panesPart({ aadVars, api, COLS, doc, flip, one, oneBar = one, ONE, panes, paneVars, RAIL, railChats = () => null, railOne = () => false, root }) {
+export function panesPart({ aadVars, api, appWidth = () => null, COLS, doc, flip, one, oneBar = one, ONE, panes, paneVars, RAIL, railChats = () => null, railOne = () => false, root }) {
   let vw; // late-bound: desktop.js declares these after the call, see bindLate
   const oneSplit = () => (globalThis.innerWidth || 1440) >= ONE.split;
   // (one app at a time: no split, no side by side, no second app; the saved arrangement is kept for the wide window)
@@ -41,7 +41,8 @@ export function panesPart({ aadVars, api, COLS, doc, flip, one, oneBar = one, ON
     // (Chats left, Apps right, wizard-os issue 1341: the chats on the left, the chat and one app panel in the centre)
     if (two()) return { ...m, side: 'start', slots: m.slots.filter(s0 => s0 !== 'app2'), app2: null };
     // (a Look worn, html[data-look]: no second app, the split is Classic's, try-wizard issue 449)
-    if (railOne()) { const two = !!m.app2 && m.slots.includes('app2') && !root.dataset.look; return { ...m, mode: 'tiled', ratio: null, weights: {}, slots: two ? ['chats', 'app', 'app2'] : ['chats', 'app'], app2: two ? m.app2 : null }; }
+    // (two apps with their sides swapped: the second app first, wizard-ux issue 3245)
+    if (railOne()) { const two = !!m.app2 && m.slots.includes('app2') && !root.dataset.look; return { ...m, mode: 'tiled', ratio: null, weights: {}, slots: two ? (m.slots.indexOf('app2') < m.slots.indexOf('app') ? ['chats', 'app2', 'app'] : ['chats', 'app', 'app2']) : ['chats', 'app'], app2: two ? m.app2 : null }; }
     if (one()) return { ...m, mode: 'tiled', ratio: null, weights: {}, slots: ['chats', 'app'], app2: null };
     // (its Full screen is the title bar's, the Apps column kept: a saved pane-model one never covers the column, wizard-ux issue 3237)
     const cs = railChats(); return cs ? { ...m, mode: m.mode === 'full' ? 'tiled' : m.mode, side: cs === 'right' ? 'end' : 'start', slots: m.slots.filter(s0 => s0 !== 'app2'), app2: null } : m;
@@ -65,6 +66,7 @@ export function panesPart({ aadVars, api, COLS, doc, flip, one, oneBar = one, ON
     const dockWidth = focus || (lookOwns(root, 'apps') && !bar) ? 0 : bar ? ONE.barH : appsStrip(root) ? COLS.tabsStrip : s.tabs[0];
     aadVars.paneGeometry = panes.geometry({ ...m, side: sideOf(m), dock: { ...m.dock, edge } }, { width: vw(), height: globalThis.innerHeight || 900 }, {
       sideWidth, dockWidth, appWidth: s.app[0], chatOn: !!root.dataset.aadChat, appOn: !!root.dataset.aadSplit, wide: root.hasAttribute('data-aad-wide'), app2On: !!aadVars.secondEl,
+      ...(appWidth() == null ? {} : { chatMin: 0 }),   // (sides swapped: desktop-sizes.js already left the chat its room)
     });
     root.dataset.aadPaneSide = sideOf(m); root.dataset.aadDockEdge = edge;
     // (the side the app panel is on, as seen: with the sides swapped it sits at the start, next to the Apps column)
