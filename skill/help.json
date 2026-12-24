@@ -456,10 +456,6 @@
       "help": "Hourly ping.",
       "where": "Settings › Chats & app screens › Inbox: the 3 things that matter now"
     },
-    "wizard/apprail-follows-split": {
-      "help": "Apps in split.",
-      "where": "Settings › Appearance › Desktop"
-    },
     "wizard/devices-setup-steps": {
       "help": "Tailscale, app, pair.",
       "where": "Settings › Try new features › Phone steps in Devices"
@@ -682,6 +678,7 @@
     "Triple tap AI chats for a New chat": "on for all.",
     "Sent's running count": "on for all.",
     "Menu hint on the Messages tile": "dropped.",
+    "Apps column follows the split": "dropped.",
     "Quiet app updates": "on for all.",
     "Best for lines in the model menu": "on for all.",
     "Working clock in chats": "on for all.",
