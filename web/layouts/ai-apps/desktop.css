@@ -1632,6 +1632,10 @@ html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] .aad-gmodes { d
 /* the arrangement buttons keep their place while fewer than two windows show (Search never shifts) */
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] .aad-gmodes > .aad-modes[data-idle] { visibility: hidden; }
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar][data-aad-one] .aad-gmodes > .aad-modes { display: inline-flex !important; }
+/* Swap sides (wizard-ux issue 3245): last in the bar, one of a row with the two view buttons before it (their size,
+ * colour and 1px gap); its place is kept while no split shows */
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] .aad-gswap { width: 28px; height: 30px; margin-left: -5px; border-radius: 6px; color: var(--wz-text-secondary, var(--aad-ink-2)); }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] .aad-gswap[data-idle] { visibility: hidden; }
 
 /* the stock bar's notices keep to the room between the app name and Search (desktop-gbar.js measures it), never over
  * the bar's controls; the pane titles they used to make room for sit under the bar now */
