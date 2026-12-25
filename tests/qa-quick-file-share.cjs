@@ -100,7 +100,7 @@ async function openAnn({ page, tap }) {
   await page.evaluate(() => window.WizOpenApp('messenger'));
   await page.waitForFunction(() => [...document.querySelectorAll('iframe')].some(f => f.src.includes('/messenger/')), null, { timeout: 10000 });
   let frame; for (let i = 0; i < 50 && !(frame = page.frames().find(f => f.url().includes('/messenger/'))); i++) await page.waitForTimeout(100);
-  const ann = frame.locator('.u-person', { hasText: 'Ann Lee' }).first(); await ann.waitFor({ timeout: 20000 }); await page.waitForTimeout(1200); 
+  const ann = frame.locator('.u-person', { hasText: 'Ann Lee' }).first(); await ann.waitFor({ timeout: 20000 }); await page.waitForTimeout(1200);
   // The first touch after a script opens the app can be lost in headless Chromium; opening the chat isn't what this checks.
   for (let i = 0; i < 3 && !await frame.locator('.u-attach').count(); i++) { await tap(ann); await page.waitForTimeout(1500); }
   await frame.locator('.u-attach').waitFor({ timeout: 10000 }); await page.waitForTimeout(600);
