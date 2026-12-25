@@ -21,7 +21,7 @@ window.WizCanOpen = id => id === 'messenger';
 window.__opened = []; window.__toasts = [];
 window.WizOpenApp = id => { window.__opened.push(id); const w = document.createElement('div'); w.className = 'qa-win'; w.innerHTML = '<h3>Messenger · Send to…</h3><button type="button" data-qa-pick="ana">Ana</button><button type="button" data-qa-pick="ben">Ben</button>'; w.addEventListener('click', e => { const b = e.target.closest('[data-qa-pick]'); if (b) window.__picked = b.dataset.qaPick; }); document.body.appendChild(w); return true; };
 window.WizAppServices = { claimShare: o => { window.__ops = o; return true; } };
-localStorage.setItem('wos.share.receivers.v1', JSON.stringify({ messenger: { kinds: ['text', 'url', 'image', 'file'], at: Date.now() } }));</script>
+localStorage.setItem('wos.share.receivers.v1', JSON.stringify({ messenger: { accepts: ['text', 'url', 'image', 'file'], targets: [], at: Date.now() } }));</script>
 <script src="/wizard-os-home/core/chat-kit.js"></script><script src="/wizard-os-home/core/share-sheet.js"></script>
 <script>let tt; WosChat.K.notify = (icon, text) => { window.__toasts.push(text); const t = document.getElementById('toast'); t.innerHTML = '<span>' + icon + '</span><span>' + text + '</span>'; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 4000); };</script>
 </body></html>`;
@@ -30,10 +30,6 @@ function serve() {
     const u = new URL(req.url, 'http://x');
     if (u.pathname === '/wizard-os-home/desktop.html') { res.writeHead(200, { 'content-type': 'text/html' }); return res.end(PAGE); }
     if (u.pathname === `/wizard/attachments/${ID}`) { res.writeHead(200, { 'content-type': 'text/markdown' }); return res.end(BODY); }
-    if (u.pathname === '/wizard-os-home/store-install/_feature-switches') {
-      res.writeHead(200, { 'content-type': 'application/json' });
-      return res.end(JSON.stringify({ switches: [{ id: 'messenger:share-files', kind: 'app', app: 'messenger', name: 'Share files to Messenger', on: true }], apps: [{ id: 'messenger', name: 'Messenger', ok: true }] }));
-    }
     const file = path.join(WEB, u.pathname.replace(/^\/wizard-os-home\//, '/'));
     if (!file.startsWith(WEB) || !fs.existsSync(file) || !fs.statSync(file).isFile()) { res.writeHead(404); return res.end(); }
     res.writeHead(200, { 'content-type': file.endsWith('.css') ? 'text/css' : 'text/javascript' }); fs.createReadStream(file).pipe(res);
