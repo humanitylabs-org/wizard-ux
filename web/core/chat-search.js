@@ -24,14 +24,18 @@
   const sigOf = s => [s.messageCount ?? '', s.activityAt || '', s.lastAssistantAt || '', s.updatedAt || ''].join('|');
   const words = q => String(q || '').toLowerCase().replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
 
+  // One thread's latest messages, read from the agent that owns it (also core/files.js, the file picker).
+  async function rowsOf(s, signal) {
+    const r = await fetch(`${base()}/${encodeURIComponent(s.id)}/messages?order=latest&limit=${LIMIT}&view=wizard${s.agent && s.agent !== 'hermes' ? `&agent=${encodeURIComponent(s.agent)}` : ''}`, { credentials: 'same-origin', cache: 'no-store', signal });
+    if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { status: r.status });
+    const p = await r.json();
+    return p.data || p.messages || p.items || [];
+  }
   async function textsOf(s, signal) {
     const key = `${s.agent || 'hermes'}:${s.id}`, sig = sigOf(s), hit = cache.get(key);
     if (hit && hit.sig === sig) { cache.delete(key); cache.set(key, hit); return hit.texts; }
     stats.fetches++;
-    const r = await fetch(`${base()}/${encodeURIComponent(s.id)}/messages?order=latest&limit=${LIMIT}&view=wizard${s.agent && s.agent !== 'hermes' ? `&agent=${encodeURIComponent(s.agent)}` : ''}`, { credentials: 'same-origin', cache: 'no-store', signal });
-    if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { status: r.status });
-    const p = await r.json();
-    const rows = p.data || p.messages || p.items || [];
+    const rows = await rowsOf(s, signal);
     const KIT = window.WosChat;
     const texts = [];
     try {
@@ -167,7 +171,7 @@
   }
   function rank(rows, query, cardAt, hits, now) { return rankDetails(rows, query, cardAt, hits, now).map(e => e.row); }
   C.chatSearch = {
-    rank, rankDetails, relevance, bodyEvidence, words, SEARCH_RELEVANCE,
+    candidates, rowsOf, rank, rankDetails, relevance, bodyEvidence, words, SEARCH_RELEVANCE,
     query(wid, q, onUpdate, agent = '') {
       const ws = words(q);
       if (!ws.length || ws.join(' ').length < 1) { cancel(wid); return null; }

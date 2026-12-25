@@ -978,7 +978,7 @@
   // One delegated gesture implementation for every shell Share control, including dynamically rendered ones.
   // Reuse the control's existing action synchronously under a direct-share scope; no per-button payload copies.
   let directShareDepth = 0;
-  const SHARE_CONTROLS = '[data-mshare],[data-codeshare],[data-quoteshare],[data-sm="share"],[data-mv="share"],[data-mvm="share"]';
+  const SHARE_CONTROLS = '[data-mshare],[data-mshr],[data-codeshare],[data-quoteshare],[data-sm="share"],[data-mv="share"],[data-mvm="share"]';
   function bindSharePress(root, selector = SHARE_CONTROLS) {
     let press = null, suppress = null, firing = false;
     const listeners = [];
@@ -1847,5 +1847,5 @@
     return action && (choices.length || it.kind === 'clarify') ? { kind: it.kind || 'approval', requestId: str(it.prompt_id, it.request_id, it.id) || undefined, generation: canonical ? it.execution_generation : undefined, action, choices, ...closes } : null;
   }
 
-  window.WosChat = { K, reply, esc, homePath, isHomeUrl, parseRows, helm, imagesOf, chipFiles, tweakIds, actionIds, choiceList, buttonGroups, buttonsText, tapsOf, tapLine, tapWords, RB_TOKEN, md, noteMedia, inline, time, drafts, copyText, copyRich, copyParts, richParts, selectionParts, bindSharePress, sharePayload, shareText, shareAssistantText, shareFile, saveFile, download: save, viewer, normalizeApproval, friendlyChoice, choiceReceipt };
+  window.WosChat = { K, reply, esc, homePath, isHomeUrl, parseRows, helm, imagesOf, chipFiles, tweakIds, actionIds, choiceList, buttonGroups, buttonsText, tapsOf, tapLine, tapWords, RB_TOKEN, md, noteMedia, inline, time, drafts, copyText, copyRich, copyParts, richParts, selectionParts, bindSharePress, sharePayload, shareText, shareAssistantText, shareFile, shareItem: share, asFile, saveFile, download: save, viewer, normalizeApproval, friendlyChoice, choiceReceipt };
 })();

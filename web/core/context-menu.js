@@ -1,6 +1,6 @@
 /* Shared pointer/keyboard action menu. Shells call back() first in their Back stack.
  * open({ anchor, x?, y?, label?, items: [{ label, action, icon? }], onClose?, stay? })
- * icon: a name from ICONS below ('picture', 'camera', 'file'); the row gets a round tile with that icon and a taller
+ * icon: a name from ICONS below ('picture', 'camera', 'file', 'chat', 'folder'); the row gets a round tile with that icon and a taller
  * touch target. Unknown names are ignored, so a row never shows a broken icon.
  * Without x/y it sits under the anchor, or above it when there is no room below (a composer's +).
  * stay: follow the anchor on scroll/resize instead of closing (a phone keyboard going down).
@@ -16,6 +16,8 @@
     picture: ['M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z', 'M7 9a2 2 0 1 0 4 0a2 2 0 1 0-4 0', 'm21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21'],
     camera: ['M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z', 'M9 13a3 3 0 1 0 6 0a3 3 0 1 0-6 0'],
     file: ['m21.4 11-9.2 9.2a6 6 0 0 1-8.5-8.5l8.6-8.6A4 4 0 1 1 18 8.8l-8.6 8.6a2 2 0 0 1-2.8-2.8l8.5-8.5'],
+    chat: ['M4 5h16v11H9l-5 4z'],
+    folder: ['M3 6a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z'],
   };
   const iconTile = (doc, name) => {
     const d = Object.prototype.hasOwnProperty.call(ICONS, name) ? ICONS[name] : null;

@@ -417,6 +417,7 @@ a.fchip { color: inherit; text-decoration: none; }
 /* File/video card + one-tap Download (chats.js mediaBtn): the ⤓ sits inside the card's right edge. */
 .mfile { position: relative; max-width: 320px; }
 .mfile > .mcard { width: 100%; max-width: none; padding-right: 54px; }
+.mfile > .mshr { display: none; }
 .mfile > .mdl { position: absolute; top: 50%; right: 6px; transform: translateY(-50%); width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center; color: var(--ink); background: var(--line); border: 1px solid var(--line-2); }
 .mfile > .mdl svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .mfile > .mdl:hover, .mfile > .mdl:focus-visible { background: var(--line-2); }

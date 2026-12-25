@@ -30,7 +30,8 @@
     "wizard/keep-chats-offline",
     "wizard/offline-replies",
     "wizard/compact-settings",
-    "wizard/projects"
+    "wizard/projects",
+    "wizard/quick-file-share"
   ],
   "defaults": [],
   "promotedDefaults": [],

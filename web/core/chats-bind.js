@@ -318,6 +318,7 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
       const swapCard = !open && msg.querySelector('.bub > .ch-rcard-swap'); if (swapCard) swapCard.scrollIntoView({ block: 'nearest' });
       if (e.detail === 0) msg.querySelector(open ? '.rless' : '.bub > .ch-rcard-swap .ch-rcard-more')?.focus({ preventScroll: true }); return true; }
     if (e.target.closest('[data-chearlier]')) { const c = ch(id), el = elOf(id); c.show = (c.show || PAGE) + PAGE; renderThread(w, el, true); return true; }
+    const mshr = e.target.closest('[data-mshr]'); if (mshr) { e.preventDefault(); const m = ch(id).media?.[+mshr.dataset.mshr]; if (m) KIT.shareItem(m); return true; }
     const mdl = e.target.closest('[data-mdl]'); if (mdl) { e.preventDefault(); const m = ch(id).media?.[+mdl.dataset.mdl]; if (m) KIT.download(m); return true; }
     const nmi = e.target.closest('[data-nmedia]'); if (nmi) { e.preventDefault(); KIT.noteMedia?.open(nmi); return true; } // a notification's picture (issue 2492)
     const mi = e.target.closest('[data-mi]'); if (mi) { e.preventDefault(); openMedia(id, +mi.dataset.mi); return true; }

@@ -38,6 +38,7 @@
  *    within a per-app budget); and `update.hold` / `update.release` (the app's unsaved work makes a shell update wait,
  *    for that window's current document only); and receiving shares (`share.receive`, `share.targets`, `share.pending`,
  *    `share.ack`), always for the window's own installed app id, where a pending item crosses as its share fields only;
+ *    `share.pick` (after a tap, the shell's own picker of the owner's files; only the file he taps crosses, as a share);
  *    `audio.duck` (lower Wizard Music for that window, restored on its next load); and the fingerprint vault
  *    (`vault.has`, `vault.seal`, `vault.open`, `vault.forget`: the window's own app's secret, only while that window is
  *    in front, back only to the document that asked); and Wizard ID (`identity.info`, `identity.sign`,
@@ -103,7 +104,7 @@
   const VERSION = 1, TYPE = 'wizard:boundary', ASK_MS = 1200, SANDBOX = 'allow-scripts allow-forms allow-downloads';
   const sessions = new Map(), pending = new Map(), fieldListeners = new Set(), inputListeners = new Set(), orbListeners = new Set();
   const resetListeners = new Set(), SERVED = ['badge.set', 'titlebar.set', 'tabs.set', 'menu.set', 'chat.actions', 'share.text', 'share.file', 'share.wizard', 'voice.transcribe', 'lookup.explain', 'update.hold', 'update.release',
-    'share.receive', 'share.targets', 'share.pending', 'share.ack', 'audio.duck', 'access.allow', 'vault.has', 'vault.seal', 'vault.open', 'vault.forget',
+    'share.receive', 'share.targets', 'share.pending', 'share.ack', 'share.pick', 'audio.duck', 'access.allow', 'vault.has', 'vault.seal', 'vault.open', 'vault.forget',
     'identity.info', 'identity.sign', 'identity.nip44_encrypt', 'identity.nip44_decrypt',
     'capture.sync', 'capture.prepare', 'capture.release', 'capture.start', 'capture.call', 'capture.settle', 'capture.pending', 'capture.ack', 'capture.confirm', 'voice.call',
     'storage.load', 'storage.save', 'idb.load', 'idb.commit', 'idb.drop', 'idb.list', 'net.fetch', 'net.abort', 'net.ack', 'ws.open', 'ws.send', 'ws.close', 'link.open',

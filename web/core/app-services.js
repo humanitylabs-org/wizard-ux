@@ -4,12 +4,22 @@
   'use strict';
   if (window.WizAppServices) return;
   const VERSION = 1, ORIGIN = location.origin, frames = new Map();
-  const OPS = new Set(['ready', 'share.text', 'share.file', 'share.wizard', 'voice.transcribe', 'lookup.explain', 'share.receive', 'share.targets', 'share.pending', 'share.ack', 'capture.pending', 'capture.ack', 'update.hold', 'update.release', 'badge.set', 'titlebar.set', 'tabs.set', 'menu.set', 'chat.actions', 'orb.set', 'audio.duck', 'identity.info', 'identity.sign', 'identity.nip44_encrypt', 'identity.nip44_decrypt', 'shell.openCompanion', 'shell.closeCompanion', 'shell.postCompanion', 'shell.focusApp', 'access.allow']);
+  const OPS = new Set(['ready', 'share.text', 'share.file', 'share.wizard', 'voice.transcribe', 'lookup.explain', 'share.receive', 'share.targets', 'share.pending', 'share.ack', 'share.pick', 'capture.pending', 'capture.ack', 'update.hold', 'update.release', 'badge.set', 'titlebar.set', 'tabs.set', 'menu.set', 'chat.actions', 'orb.set', 'audio.duck', 'identity.info', 'identity.sign', 'identity.nip44_encrypt', 'identity.nip44_decrypt', 'shell.openCompanion', 'shell.closeCompanion', 'shell.postCompanion', 'shell.focusApp', 'access.allow']);
   let registry, available = null, serial = 0, rootArm = null;
   // Share receiving (docs/SHARE-SHEET.md): the share sheet hands its per-app ops here once, at shell load, before
   // any app frame exists; they are never on a global, so a frame reaches only its own app id's items.
   let shareOps = null;
   const claimShare = ops => { if (shareOps || !ops) return false; shareOps = ops; return true; };
+  // WizardApp.share.pick (docs/SHARE-SHEET.md, switch wizard/quick-file-share): the shell's own picker of files from the
+  // owner's AI chats and Wizard Files. The app never sees the lists; the one file the owner taps is handed to that
+  // window as a pending share. `check` only says whether the picker is there.
+  function pickShare(st, args, alive) {
+    const F = window.WosFiles;
+    if (!shareOps || !F?.canPick?.()) return false;
+    if (args?.check === true) return true;
+    const target = typeof args?.target === 'string' && args.target.length <= 160 ? args.target : null;
+    return F.pick({ from: args?.from, place: file => alive() && shareOps.place(st.appId, { file }, target, { owner: st, alive }) });
+  }
   const uid = () => 'as-' + (++serial) + '-' + Math.random().toString(36).slice(2);
   const fault = message => new Error(message);
   // Apps use the box's one configured transcriber; no microphone or provider credentials cross the frame.
@@ -910,6 +920,7 @@
     if (st.doc && st.doc !== doc) reset(st);
     st.doc = doc; if (client !== undefined) st.client = client; st.lastAlive = Date.now();
     const check = () => { if (!valid(st, doc)) throw fault('App frame is no longer authorized'); st.lastAlive = Date.now(); };
+    const shareAlive = () => frames.get(st.frame) === st && st.frame.isConnected && valid(st, st.doc);
     const hold = (reason, options = {}) => {
       check(); if (st.holds.size >= 64) throw fault('Too many update holds');
       const id = uid(); st.holds.set(id, String(reason || 'Unsaved work').slice(0, 160)); changed();
@@ -1053,7 +1064,8 @@
         // until the app acks that it placed one in its own composer.
         receive(opts) { check(); return !!shareOps?.register(st.appId, { accepts: opts?.accepts, targets: opts?.targets }); },
         targets(list) { check(); return !!shareOps?.setTargets(st.appId, list); },
-        pending() { check(); return shareOps?.pending(st.appId, { owner: st, alive: () => frames.get(st.frame) === st && st.frame.isConnected && valid(st, st.doc) }) || []; },
+        pending() { check(); return shareOps?.pending(st.appId, { owner: st, alive: shareAlive }) || []; },
+        pick(opts) { check(); return pickShare(st, opts, shareAlive); },
         ack(id) { check(); return typeof id === 'string' && !!shareOps?.ack(st.appId, id); } }),
       device: Object.freeze({ legacy: Object.freeze({
         available(method) { check(); return !!window.WizAndroidRelay?.legacyAvailable(source, st.appId, method); },
@@ -1258,6 +1270,7 @@
       if (d.op === 'share.targets') value = svc.share.targets(d.args?.targets);
       if (d.op === 'share.pending') value = svc.share.pending();
       if (d.op === 'share.ack') value = svc.share.ack(d.args?.id);
+      if (d.op === 'share.pick') value = svc.share.pick(d.args);
       if (d.op === 'capture.pending') value = await svc.capture.pending();
       if (d.op === 'capture.ack') value = await svc.capture.ack(d.args?.id);
       if (d.op === 'update.hold') { const h = svc.update.hold(d.args?.reason, typeof d.args?.keepId === 'string' ? {keep: () => keepMessage(st, d.args.keepId)} : {}), id = uid(); st.messageHolds ||= new Map(); st.messageHolds.set(id, h); value = id; }
@@ -1570,6 +1583,10 @@
       if (method === 'share.receive') return !!shareOps?.register(st.appId, { accepts: args?.accepts, targets: args?.targets });
       if (method === 'share.targets') return !!shareOps?.setTargets(st.appId, args?.targets);
       if (method === 'share.pending') return shareOps?.pending(st.appId, { owner: st, alive: () => boundaryLive(st) }) || [];
+      if (method === 'share.pick') {
+        if (args?.check !== true && !ctx?.tapped) throw fault('Attaching a file needs a tap in the app');
+        return pickShare(st, args, () => boundaryLive(st));
+      }
       if (method === 'share.ack') return typeof args?.id === 'string' && !!shareOps?.ack(st.appId, args.id);
       // Lower Wizard Music while this app plays a short sound. The window owns the duck: a new document or closing the
       // window restores the music (onReset, reset).
