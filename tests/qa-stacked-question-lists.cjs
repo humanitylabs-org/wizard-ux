@@ -5,7 +5,8 @@
 //   Phone, switch on: a reply with several ordinary questions draws those with three or more answers as radio lists
 //   (question at the message's left edge, list 16 px in, circles and labels in columns, rows of 44 px or more,
 //   separators from the label on), at 412, 320 px; picks, changing a pick, Send N of M, keyboard, the answered state;
-//   pairs, recommended and app-action rows and a standalone question keep their buttons.
+//   pairs, recommended and app-action rows and a standalone question keep their buttons; routed agents' threads (host
+//   profile, container, restricted) send their picks to their own agent.
 //   Switch off, and the desktop shell with it on: buttons everywhere, as before.
 // QA_CASES (phone-on,narrow-on,phone-off,desktop-on), QA_SKIN, QA_WEB, QA_OUT.
 const assert = require('node:assert/strict');
@@ -25,15 +26,18 @@ const TRIP = `Three questions before I plan it.\n\n**When should the workshop be
 const MIXED = `**When should the workshop be?**\n${WHEN}\n\n**Which room?**\n${ROOM}\n\n**Ready to go?**\n${GROUP('Ready to go', ['later', 'Just chat for now'], ['go', 'Let’s start', { primary: true }], ['more', 'Ask me more'])}\n\n**Workout**\n${GROUP('Workout', ['done', 'Done', { action: { app: 'habits', tool: 'log', args: {} } }], ['skip', 'Skip', { action: { app: 'habits', tool: 'skip', args: {} } }], ['half', 'Half done', { action: { app: 'habits', tool: 'half', args: {} } }])}`;
 const ONE = `**Which room?**\n${ROOM}`;
 const AGENTS = [{ id: 'hermes', label: 'Wizard QA', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'w', hue: 260 }, model: { provider: 'anthropic', model: 'claude-opus-4' } }];
+const KINDS = ['host', 'container', 'restricted']; // routed agents, one of each kind
+for (const id of KINDS) AGENTS.push({ ...AGENTS[0], id, label: 'QA ' + id, is_default: false });
 const report = { origin, web, cases: [] };
 
 function makeBox() {
   const t0 = now / 1000;
   const mk = (title, q, a, id, dt) => ({ agent: '', title, msgs: [{ id, role: 'user', content: q, timestamp: t0 - dt }, { id: id + 1, role: 'assistant', content: a, timestamp: t0 - dt + 10 }] });
   const threads = { 'qa-trip': mk('Workshop plan', 'Plan the workshop', TRIP, 501, 100), 'qa-mixed': mk('Mixed asks', 'What next?', MIXED, 601, 200), 'qa-one': mk('One question', 'Which room?', ONE, 701, 300) };
+  KINDS.forEach((id, i) => { threads['qa-' + id] = { ...mk('Workshop ' + id, 'Plan it', `**When should the workshop be?**\n${WHEN}\n\n**Which room?**\n${ROOM}`, 801 + i * 10, 400 + i), agent: id }; });
   const runs = []; let nextId = 1000;
   const row = sid => { const t = threads[sid], last = t.msgs[t.msgs.length - 1], at = last.timestamp * 1000;
-    return { id: sid, title: t.title, runtime: 'direct', status: 'completed', updated_at: iso(at), updatedAt: iso(at), last_active: last.timestamp, message_count: t.msgs.length, messageCount: t.msgs.length, archived: false, preview: String(last.content).slice(0, 80) }; };
+    return { id: sid, title: t.title, runtime: 'direct', status: 'completed', updated_at: iso(at), updatedAt: iso(at), last_active: last.timestamp, message_count: t.msgs.length, messageCount: t.msgs.length, archived: false, preview: String(last.content).slice(0, 80), ...(t.agent ? { agent: t.agent } : {}) }; };
   return { threads, runs, row,
     list: agent => Object.keys(threads).filter(sid => threads[sid].agent === (agent || '')).map(row),
     run(body, url) { const sid = body.session_id, t = threads[sid]; if (!t) return null; runs.push({ url, body, at: Date.now() });
@@ -191,6 +195,13 @@ const WHENQ = 'When should the workshop be', INV = 'Send invites today';
         await groupBtn(page, 'Workout', 'Done').evaluate(n => n.scrollIntoView({ block: 'end' })); await nap(300); await shot(page, 'mixed');
         // A standalone question keeps its buttons.
         await openThread(page, phone, 'qa-one'); isButtons(await groupOf(page, 'Room'), 'Room'); await shot(page, 'one');
+        // Each routed agent's thread draws the same and sends its picks to its own agent; main names none.
+        assert.ok(!('agent' in box.runs[0].body), 'the main agent');
+        for (const id of KINDS) {
+          await openThread(page, phone, 'qa-' + id); for (const n of [WHENQ, 'Room']) (lists ? isList : isButtons)(await groupOf(page, n), n);
+          const before = box.runs.length; await press('Room', 'Garden'); await press(WHENQ, 'Mid'); await until(() => box.runs.length > before, 8000, id + ' run');
+          const { body } = box.runs[before]; assert.equal(body.agent, id, 'its own agent'); assert.equal(body.session_id, 'qa-' + id); assert.deepEqual(tapsIn(body.input), ['Room=garden', 'When should the workshop be=apr']);
+        }
         if (phone) { // the switch flips an open chat, both ways
           await openThread(page, phone, 'qa-mixed');
           for (const want of [!on, on]) { await page.evaluate(id => window.WosExperience.toggle(id), SWITCH); await until(async () => (await groupOf(page, 'Room')).role === (want ? 'radiogroup' : 'group'), 5000, 'the open chat follows the switch'); }
