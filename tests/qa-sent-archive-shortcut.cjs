@@ -1,16 +1,15 @@
 'use strict';
-// Archive on the Sent tab (humanitylabs-org/wizard-ux#3260, switch wizard/sent-archive-shortcut, off by default), in a
-// real browser on a disposable synthetic box (nothing reaches a box): phone 412x915 with real touches, the desktop's AI
-// apps view wide (1440x900) and narrow (900x800) with a mouse. A press held on Sent shows one menu item, Archive; the
-// lift, a slide and an outside tap switch nothing; Archive opens the Archived chats list; a plain tap opens Sent, whose
-// own Archived row is as before. QA_SWITCH=off: a hold does nothing. Screens: <stem>-*.png in QA_OUT.
+// Archive on the Sent tab (humanitylabs-org/wizard-ux#3260, on for everyone), in a real browser on a disposable
+// synthetic box (nothing reaches a box): phone 412x915 with real touches, the desktop's AI apps view wide
+// (1440x900) and narrow (900x800) with a mouse. A press held on Sent shows one menu item, Archive; the lift, a
+// slide and an outside tap switch nothing; Archive opens the Archived chats list; a plain tap opens Sent, whose
+// own Archived row is as before. Screens: <stem>-*.png in QA_OUT.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'https://sent-archive-3260.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'sent-archive-shortcut-evidence');
-const ON = process.env.QA_SWITCH !== 'off';
 const SHELLS = (process.env.QA_SHELLS || 'phone,ai-apps,ai-narrow').split(','), SKINS = (process.env.QA_SKINS || 'nebula').split(',');
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
@@ -39,13 +38,13 @@ const report = { origin, web, cases: [] };
   const browser = await chromium.launch();
   try {
     for (const shell of SHELLS) for (const skin of SKINS) {
-      const phone = shell === 'phone', narrow = shell === 'ai-narrow', stem = `${shell}-${skin}-${ON ? 'on' : 'off'}`;
+      const phone = shell === 'phone', narrow = shell === 'ai-narrow', stem = `${shell}-${skin}`;
       const entry = { stem, errors: [], refused: [], runs: [], today: 0 }; report.cases.push(entry);
       THREADS = fresh(); BOX = { sent: [sentRow('e', 'qa-arch1', now - 2 * D, 'What was the tax deadline?')] };
       const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : narrow ? { width: 900, height: 800 } : { width: 1440, height: 900 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
       try {
         await context.routeWebSocket('**/*', w => w.close());
-        const mix = { 'wizard/desktop-chats': true, 'wizard/smart-inbox': true, 'wizard/sent-archive-shortcut': ON };
+        const mix = { 'wizard/desktop-chats': true, 'wizard/smart-inbox': true };
         await context.addInitScript(({ phone, skin, mix }) => {
           if (window !== top) return;
           if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
@@ -133,11 +132,6 @@ const report = { origin, web, cases: [] };
           await nap(800);
         };
         entry.start = await view(); await shot('1-inbox');
-        if (!ON) { // the switch off: a hold on Sent brings nothing of ours
-          await hold(); entry.off = { menu: await count() }; await shot('2-hold-off');
-          assert.equal(entry.off.menu, 0, 'no menu while the switch is off');
-          await tap(pill('sent')); await open('sent'); entry.pass = true; continue;
-        }
         // 1 and 4: the hold shows Archive while the finger is down; the lift picks nothing and stays on Inbox.
         await hold({ during: async () => { entry.during = await count(); } });
         entry.held = { menu: await count(), items: await page.locator('.wos-context-menu [role="menuitem"]').allInnerTexts(), view: await view() }; await shot('2-held');

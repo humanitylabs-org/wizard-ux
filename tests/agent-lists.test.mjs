@@ -101,7 +101,7 @@ test('the main list\'s own pills and Archived are as before', () => {
   assert.equal(w.chan.id, '__archived__'); assert.ok(!f.CH.main.agentArch, 'no agent to come back to');
 });
 
-// Archive on the Sent pill (humanitylabs-org/wizard-ux#3260, switch wizard/sent-archive-shortcut): the hold opens one
+// Archive on the Sent pill (humanitylabs-org/wizard-ux#3260, on for everyone): the hold opens one
 // menu item, Archive, which opens the same Archived view as Sent's own link does, for the list that was held.
 test('holding Sent offers Archive: the main list\'s archived chats, or the open agent\'s with Back to its Sent', () => {
   for (const agent of ['', ...Object.keys(ROUTED)]) {
@@ -110,7 +110,7 @@ test('holding Sent offers Archive: the main list\'s archived chats, or the open 
     f.win.WosContextMenu = { open: m => { menu = m; } };
     if (agent) w.chan = { id: '@agent:' + agent };
     f.p.sentHold('root', () => 'main');
-    assert.match(hold.sel, /^html\[data-tweaks~="wizard\/sent-archive-shortcut"\] /, 'only while the switch is on');
+    assert.match(hold.sel, /\[data-chpill="sent"\]$/, 'targets the Sent pill');
     assert.equal(hold.how.mouse, true, 'a mouse button held counts too (desktop)');
     const before = JSON.stringify(w.chan); hold.fire('pill');
     assert.equal(menu.anchor, 'pill'); assert.deepEqual(Array.from(menu.items, i => i.label), ['Archive']);

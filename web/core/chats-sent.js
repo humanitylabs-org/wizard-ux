@@ -551,12 +551,12 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   }
   // The Archived view, from the list `w` shows (an agent's: its own archived chats, Back to its Sent).
   function archGo(w) { const a = agentOpen(w), ok = csGo(w, 'archived'); if (a && agentOpen(w) === null) ch(w.id).agentArch = a.id; return ok; }
-  /* Archive on the Sent pill (wizard-ux issue 3260, switch wizard/sent-archive-shortcut, off by default): holding Sent
-   * (a right-click or the Menu key on the desktop) opens one menu item over it, Archive, which opens the Archived view.
-   * The hold and its lift are the app tabs' own (WizAppServices.bindHold). Off: the hold does nothing, as before. */
-  const SENT_ARCH = 'wizard/sent-archive-shortcut';
+  /* Archive on the Sent pill (wizard-ux issue 3260, on for everyone since its switch wizard/sent-archive-shortcut went,
+   * Robert's own UX change, approved via show-and-tell, 25 Dec 2026): holding Sent (a right-click or the Menu key on
+   * the desktop) opens one menu item over it, Archive, which opens the Archived view. The hold and its lift are the
+   * app tabs' own (WizAppServices.bindHold). */
   function sentHold(root, idOf) {
-    window.WizAppServices?.bindHold?.(root, `html[data-tweaks~="${SENT_ARCH}"] .ch-list .ch-pbar > [data-chpill="sent"]`, pill => {
+    window.WizAppServices?.bindHold?.(root, '.ch-list .ch-pbar > [data-chpill="sent"]', pill => {
       const id = idOf(pill);
       window.WosContextMenu?.open({ anchor: pill, label: 'Sent', stay: true, shade: true, above: true, items: [{ label: 'Archive', icon: 'archive', action: () => { const w = W[id]; if (w) archGo(w); } }] });
     }, { mouse: true });
