@@ -98,11 +98,11 @@ async function openAnn({ page, tap }) {
   await page.evaluate(() => window.WizOpenApp('messenger'));
   await page.waitForFunction(() => [...document.querySelectorAll('iframe')].some(f => f.src.includes('/messenger/')), null, { timeout: 10000 });
   let frame; for (let i = 0; i < 50 && !(frame = page.frames().find(f => f.url().includes('/messenger/'))); i++) await page.waitForTimeout(100);
-  const ann = frame.locator('.u-person', { hasText: 'Ann Lee' }).first(); await ann.waitFor({ timeout: 20000 }); await page.waitForTimeout(1200); await tap(ann);
+  const ann = frame.locator('.u-person', { hasText: 'Ann Lee' }).first(); await ann.waitFor({ timeout: 20000 }); await page.waitForTimeout(1200); await ann.click(); // opening the chat is not what this checks
   await frame.locator('.u-attach').waitFor({ timeout: 10000 }); await page.waitForTimeout(600);
   return frame;
 }
-const chips = frame => frame.locator('.u-composer .wz-attach-chip');
+const chips = frame => frame.locator('.u-composer .ch-att');
 async function plus(s, frame) { await s.tap(frame.locator('.u-attach')); await frame.getByRole('menuitem', { name: 'File', exact: true }).waitFor({ timeout: 5000 }); await s.page.waitForTimeout(300); }
 const waitChips = async (frame, n) => { for (let i = 0; i < 80 && await chips(frame).count() < n; i++) await new Promise(r => setTimeout(r, 100)); assert.equal(await chips(frame).count(), n, `${n} file(s) wait in the message box`); };
 

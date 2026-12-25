@@ -184,7 +184,7 @@
   function pick({ from, place }) {
     closePick();
     const el = document.createElement('div');
-    el.className = 'wos-share fp'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Attach a file');
+    el.className = 'wos-share fp'; el.tabIndex = -1; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Attach a file');
     el.innerHTML = `<div class="shs-b"><div class="fp-top"><div class="shs-t">Attach a file</div><button type="button" class="fp-x" data-fpclose aria-label="Close">×</button></div>
       <div class="fp-from" role="tablist">${SOURCES.map(([k, l]) => `<button type="button" role="tab" data-fpfrom="${k}">${l}</button>`).join('')}</div>
       <input class="fp-q" data-fpq aria-label="Search files" spellcheck="false" enterkeyhint="search"><div class="fp-list"></div></div>`;
@@ -203,7 +203,7 @@
     document.body.appendChild(el);
     showSource(from === 'files' ? 'files' : 'chats');
     requestAnimationFrame(() => el.classList.add('on'));
-    el.querySelector('[data-fpclose]').focus({ preventScroll: true });
+    el.focus({ preventScroll: true });
     return true;
   }
   const canPick = () => (document.documentElement.dataset.tweaks || '').split(' ').includes(SWITCH);

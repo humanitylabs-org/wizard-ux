@@ -102,6 +102,7 @@ html[data-shell="desktop"] .wos-share .shs-b { border-radius: 18px; border: 1px 
 /* An app's file picker (core/files.js, WizardApp.share.pick): the same sheet, with one scrolling list. */
 .wos-share.fp .shs-b { display: flex; flex-direction: column; height: 80vh; height: 80dvh; overflow: hidden; }
 html[data-shell="desktop"] .wos-share.fp .shs-b { height: min(80vh, 40rem); }
+.wos-share.fp { outline: none; }
 .fp-top { display: flex; align-items: center; justify-content: space-between; }
 .wos-share .fp-x { width: 40px; height: 40px; border-radius: 50%; font-size: 1.375rem; line-height: 1; }
 .fp-from { display: flex; gap: 6px; padding: 6px; }
