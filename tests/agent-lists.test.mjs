@@ -41,7 +41,7 @@ function part() {
     return c.id.startsWith('@agent:') ? { id: c.id, name: c.id.slice(7), agent: c.id.slice(7), agentFeed: true } : { id: c.id, name: c.id };
   };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const p = ctx.window.WizCore.chatsParts.sent({ ago: () => '3m', ch: id => CH[id], CH, CHAN_VIEW_KEY: 'k', chanElsewhere: () => false, chanSide: () => false, chatVars, clip: (s, n) => String(s).slice(0, n), esc, H: { win: id => W[id] },
+  const p = ctx.window.WizCore.chatsParts.sent({ ago: () => '3m', ch: id => CH[id], CH, elOf: () => null, CHAN_VIEW_KEY: 'k', chanElsewhere: () => false, chanSide: () => false, chatVars, clip: (s, n) => String(s).slice(0, n), esc, H: { win: id => W[id] },
     channelsFor: () => [], chanFace: c => ({ emoji: '#', label: c.name }), inChannel: () => false, chanAt: () => 0, chanOpen, chanAgentsList: () => [], owner: id => id, LIVE,
     renderChatList() {}, rerenderList: w => calls.push(['paint', w.id]), W, rowAgent: s => s.agent || 'hermes', AGS: () => ({ defaultId: () => 'hermes' }),
     // (the main window with an agent's Focus routes to that agent: core/chats.js winAgent)
@@ -49,7 +49,7 @@ function part() {
     openChannel: (w, id) => { calls.push(['open', w.id, id]); W[w.id].chan = id === '__archived__' ? { id, agent: W[w.id].chan?.id.slice(7) || '' } : { id }; return true; },
     setFocus: (w, f) => calls.push(['focus', w.id, f]),
     ibThreadRow: s => `<div data-chopen="${s.id}"></div>`, ibRow: o => `<div ${o.open}></div>`, ibMark: () => '', ibTagFace: () => ({ av: '', from: '' }) });
-  return { p, W, CH, calls };
+  return { p, W, CH, calls, win: ctx.window };
 }
 const ids = html => [...html.matchAll(/data-chopen="([^"]+)"/g)].map(m => m[1]);
 const target = attrs => ({ closest: q => { const k = q.replace(/[[\]]/g, ''); return k in attrs ? { dataset: attrs[k].dataset || {}, getAttribute: a => attrs[k][a] ?? null } : null; } });
@@ -99,4 +99,31 @@ test('the main list\'s own pills and Archived are as before', () => {
   assert.equal(f.CH.main.sent, true); assert.equal(w.chan, null);
   f.p.sentClick(e({ 'data-chtgarch': {} }), 'main', w);
   assert.equal(w.chan.id, '__archived__'); assert.ok(!f.CH.main.agentArch, 'no agent to come back to');
+});
+
+// Archive on the Sent pill (humanitylabs-org/wizard-ux#3260, switch wizard/sent-archive-shortcut): the hold opens one
+// menu item, Archive, which opens the same Archived view as Sent's own link does, for the list that was held.
+test('holding Sent offers Archive: the main list\'s archived chats, or the open agent\'s with Back to its Sent', () => {
+  for (const agent of ['', ...Object.keys(ROUTED)]) {
+    const f = part(), w = f.W.main; let hold, menu;
+    f.win.WizAppServices = { bindHold: (root, sel, fire, how) => { hold = { root, sel, fire, how }; }, tookHold: p => p.held === true };
+    f.win.WosContextMenu = { open: m => { menu = m; } };
+    if (agent) w.chan = { id: '@agent:' + agent };
+    f.p.sentHold('root', () => 'main');
+    assert.match(hold.sel, /^html\[data-tweaks~="wizard\/sent-archive-shortcut"\] /, 'only while the switch is on');
+    assert.equal(hold.how.mouse, true, 'a mouse button held counts too (desktop)');
+    const before = JSON.stringify(w.chan); hold.fire('pill');
+    assert.equal(menu.anchor, 'pill'); assert.deepEqual(Array.from(menu.items, i => i.label), ['Archive']);
+    assert.equal(JSON.stringify(w.chan), before, 'the hold alone opens nothing'); assert.ok(!f.CH.main.sent);
+    menu.items[0].action();
+    assert.equal(w.chan.id, '__archived__', agent + ': Archived shows'); assert.equal(f.CH.main.agentArch || '', agent ? '@agent:' + agent : '');
+    if (agent) { assert.equal(f.p.sentBack(w), true); assert.equal(w.chan.id, '@agent:' + agent); assert.equal(f.CH.main.sent, true, 'Back: its Sent'); }
+  }
+});
+test('the lift after a hold on Sent is not a tap on it; the next tap is', () => {
+  const f = part(), w = f.W.main, held = new Set([1]);
+  f.win.WizAppServices = { tookHold: () => held.delete(1) };
+  const tap = () => f.p.sentClick({ target: target({ 'data-chpill': { dataset: { chpill: 'sent' }, 'aria-selected': 'false' } }) }, 'main', w);
+  assert.equal(tap(), true); assert.ok(!f.CH.main.sent, 'the lift switches nothing');
+  assert.equal(tap(), true); assert.equal(f.CH.main.sent, true, 'a plain tap opens Sent');
 });

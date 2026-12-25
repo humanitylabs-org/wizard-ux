@@ -179,6 +179,7 @@ Phone: things only the Android app can do: Wizard Everywhere (floating orb), sid
 Settings › Try new features lists unfinished features A to Z, each 'by <author>'. Only on the For testers channel; on For everyone they stay hidden, off. The same switches are in the WizardOS Tracker app (Try it). Choices follow the owner to every device.
 
 - **Answers to your questions in Inbox**: Once, with the verdict.
+- **Archive on the Sent tab**: Long-press Sent for Archive.
 - **Ask AI checks notes**: Notes, chats.
 - **Chat beside Inbox and Sent**: A chat with your agent beside Inbox and Sent.
 - **Compact Settings and skin editing**: Icon menu, skin Edit.

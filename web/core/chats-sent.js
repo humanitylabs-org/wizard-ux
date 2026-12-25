@@ -549,6 +549,18 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     const w = W[wid]; if (!w || !ch(wid).sent) return; // the owner moved on while it was read
     openChat(wid, thread);
   }
+  // The Archived view, from the list `w` shows (an agent's: its own archived chats, Back to its Sent).
+  function archGo(w) { const a = agentOpen(w), ok = csGo(w, 'archived'); if (a && agentOpen(w) === null) ch(w.id).agentArch = a.id; return ok; }
+  /* Archive on the Sent pill (wizard-ux issue 3260, switch wizard/sent-archive-shortcut, off by default): holding Sent
+   * (a right-click or the Menu key on the desktop) opens one menu item over it, Archive, which opens the Archived view.
+   * The hold and its lift are the app tabs' own (WizAppServices.bindHold). Off: the hold does nothing, as before. */
+  const SENT_ARCH = 'wizard/sent-archive-shortcut';
+  function sentHold(root, idOf) {
+    window.WizAppServices?.bindHold?.(root, `html[data-tweaks~="${SENT_ARCH}"] .ch-list .ch-pbar > [data-chpill="sent"]`, pill => {
+      const id = idOf(pill);
+      window.WosContextMenu?.open({ anchor: pill, label: 'Sent', stay: true, shade: true, above: true, items: [{ label: 'Archive', icon: 'archive', action: () => { const w = W[id]; if (w) archGo(w); } }] });
+    }, { mouse: true });
+  }
   // The Sent taps; false = not a Sent control.
   function sentClick(e, id, w) {
     if (!w || w.thread) return false;
@@ -559,7 +571,8 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     // The AI chats pill bar (wizard-ux issue 2235): Inbox, Sent or Archived, the switcher's own step (a tag or Archived
     // left open closes first).
     // (an agent's list, humanitylabs-org/wizard-ux#2786: its Inbox and Sent pills switch inside that agent)
-    const pl = e.target.closest('[data-chpill]'); if (pl) { if (pl.getAttribute('aria-selected') !== 'true' && !agentTab(w, pl.dataset.chpill)) csGo(w, pl.dataset.chpill); return true; }
+    const pl = e.target.closest('[data-chpill]'); if (pl && window.WizAppServices?.tookHold?.(pl)) return true; // (the lift after a hold: sentHold)
+    if (pl) { if (pl.getAttribute('aria-selected') !== 'true' && !agentTab(w, pl.dataset.chpill)) csGo(w, pl.dataset.chpill); return true; }
     // The urgent alert strip (wizard-ux issue 2483): the alerts, as the Alerts tag shows them today.
     if (e.target.closest('[data-chalstrip]')) { const a = istAlertsChan(); if (a) csGo(w, '#' + a.id); else toast('!', 'Your Wizard has no Alerts folder to open', 2400); return true; }
     const t = e.target.closest('[data-chtab]'); if (t) { sentGo(w, t.dataset.chtab); return true; }
@@ -568,7 +581,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     const pk = e.target.closest('[data-chswitch]'); if (pk) { window.WizCore?.chatsSwitcher?.open?.('title', { w, sw: switcher, anchor: pk }); return true; }
     // TG style list header (wizard-ux issue 2082): the Archived chats button opens the Archived view (Back: Inbox).
     // (from an agent's Sent: that agent's archived chats, Back returns to its Sent, humanitylabs-org/wizard-ux#2786)
-    if (e.target.closest('[data-chtgarch]')) { const a = agentOpen(w); csGo(w, 'archived'); if (a && agentOpen(w) === null) ch(w.id).agentArch = a.id; return true; }
+    if (e.target.closest('[data-chtgarch]')) { archGo(w); return true; }
     if (e.target.closest('[data-chsentmore]')) { LIVE.sentLog?.more?.().then(sentRepaint, () => toast('!', 'Couldn’t read older ones', 2400)); return true; }
     // A Sent row whose thread isn't loaded yet opens its chat; its actions sheet's Open and corrections.
     const so = e.target.closest('[data-chsent]'); if (so) { sentOpenRow(id, so.dataset.chsent); return true; }
@@ -751,5 +764,5 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     return true;
   }
   const switcher = { on: csOn, view: csView, views: csViews, go: csGo, feedTitle: csFeedTitle };
-  return { sentBack, sentBar, sentBody, sentClick, sentOpen, sentSends, sentSheet, sentTabsOn, sentWorkRows, switcher, titleBar, titleBarTab, topTabs };
+  return { sentBack, sentBar, sentBody, sentClick, sentHold, sentOpen, sentSends, sentSheet, sentTabsOn, sentWorkRows, switcher, titleBar, titleBarTab, topTabs };
 };

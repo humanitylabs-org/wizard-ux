@@ -426,6 +426,10 @@
       "help": "Share on file cards; Messages + takes chat files.",
       "where": "Settings › Try new features › Send chat files in fewer taps"
     },
+    "wizard/sent-archive-shortcut": {
+      "help": "Long-press Sent for Archive.",
+      "where": "Settings › Try new features › Archive on the Sent tab"
+    },
     "wizard/working-in-inbox": {
       "help": "At its bottom.",
       "where": "Settings › Try new features › Working chats in Inbox"
