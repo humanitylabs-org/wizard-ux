@@ -97,8 +97,8 @@ html:root .msg.a .ch-rb:has(> .ch-rb-btn.pri:not(.dim, .on)):not(:has(> .ch-rb-b
   color: var(--ch-rb-soft, var(--wz-text-secondary, var(--wz-text)));
 }
 html:root[data-skin="nebula"]:not([data-look]) .msg.a .ch-rb { --ch-rb-soft: color(srgb 0.7137 0.6157 0.8078); }
-/* Stacked questions as radio lists (humanitylabs-org/wizard-ux#3255, switch wizard/stacked-question-lists, off by
- * default; core/action-cards.js rbListHtml draws the class, on the phone shell only): the question stays at the message's
+/* Stacked questions as radio lists (humanitylabs-org/wizard-ux#3255, on for everyone, switch removed;
+ * core/action-cards.js rbListHtml draws the class, on the phone shell only): the question stays at the message's
  * left edge, its answers sit 16 px in, circles in one column and labels in another, a quiet line from the label on
  * between rows. The accent is only the picked circle. */
 html:root .msg.a .ch-rb.ch-rb-list { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0; }

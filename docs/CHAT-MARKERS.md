@@ -103,11 +103,11 @@ normal text and puts one line per ask where the buttons belong:
   group has it, `buttonGroups` keeps it as `pri` and the row draws it with class `pri`; never by position. On for
   everyone (switch `wizard/accent-reply-buttons` removed): it fills in the skin's accent and outlines the rest; taps,
   the text fallback and older replies are unchanged. Browser: `tests/qa-accent-reply-buttons.cjs`.
-- Stacked questions as radio lists (wizard-ux issue 3255, switch `wizard/stacked-question-lists`, off by default, phone
-  shell only): in a reply with two or more ordinary questions (no `primary`, no `action`, no Set a reminder), each one
-  with three or more buttons is drawn as an indented single-select list (`radiogroup`); its caption is left out when
-  the text above already asks it. Picks, sending and payloads are the same. Tests:
-  `tests/stacked-question-lists.test.mjs`, `tests/qa-stacked-question-lists.cjs`.
+- Stacked questions as radio lists (wizard-ux issue 3255, on for everyone, switch removed, phone shell only): in a
+  reply with two or more ordinary questions (no `primary`, no `action`, no Set a reminder), each one with three or
+  more buttons is drawn as an indented single-select list (`radiogroup`); its caption is left out when the text
+  above already asks it. Picks, sending and payloads are the same. Tests: `tests/stacked-question-lists.test.mjs`,
+  `tests/qa-stacked-question-lists.cjs`.
 - Copy, the Chats list preview and any client that can't draw them: the labels as text (`[Go for it]
   [Drop this]`), so the owner can type one.
 - Tests: `tests/reply-buttons.test.mjs`; browser: `tests/qa-chat-reply-buttons.cjs`, `tests/qa-reply-buttons-form.cjs`,
