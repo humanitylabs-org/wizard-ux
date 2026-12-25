@@ -127,10 +127,10 @@ test('the Android app tells the box what a hold did, once per kind twice at most
   for (let i = 0; i < 3; i++) { w.ev('pointerdown'); w.wait(300); w.ev('contextmenu'); w.ev('pointercancel'); done(); }
   assert.equal(w.told.length, 2, 'the third of the same kind is not told again');
   const [id, method, r] = w.told[0];
-  assert.deepEqual([id, method, r.out, r.via, r.kind, r.longPressMs], ['web-chats-hold', 'chats.hold', 'opened', 'contextmenu', 'thread', 300]);
-  assert.deepEqual(JSON.parse(JSON.stringify(r.marks)), [['pointerdown', 0], ['contextmenu', 300], ['menu', 300], ['pointercancel', 300]]);
+  assert.deepEqual([id, method, r.decision, r.why, r.kind, r.longPressMs], ['web-chats-hold', 'chats.hold', 'opened', 'contextmenu', 'thread', 300]);
+  assert.deepEqual(JSON.parse(JSON.stringify(r.marks)), { pointerdown: 0, contextmenu: 300, menu: 300, pointercancel: 300 });
   w.ev('pointerdown'); w.wait(300); w.ev('pointercancel'); done();
-  assert.deepEqual([w.told[2][2].out, w.told[2][2].via], ['dropped', 'cancelled'], 'a dropped hold says which branch dropped it');
+  assert.deepEqual([w.told[2][2].decision, w.told[2][2].why], ['dropped', 'cancelled'], 'a dropped hold says which branch dropped it');
   w.ev('pointerdown'); w.wait(80); w.ev('pointerup'); done();
   assert.equal(w.told.length, 3, 'a tap sends nothing');
   assert.doesNotMatch(JSON.stringify(w.told), /Plan the trip|s1/);
@@ -143,5 +143,5 @@ test('the real WebView stamps its contextmenu with the finger\'s landing (emulat
   w.wait(1000); assert.equal(w.told.length, 0, 'the finger is still down');
   w.ev('pointerup'); w.wait(0);
   assert.equal(w.menus().length, 1);
-  assert.deepEqual(JSON.parse(JSON.stringify(w.told[0][2].marks)), [['pointerdown', 0], ['contextmenu', 250], ['menu', 250], ['pointerup', 1250]]);
+  assert.deepEqual(JSON.parse(JSON.stringify(w.told[0][2].marks)), { pointerdown: 0, contextmenu: 250, menu: 250, pointerup: 1250 });
 });

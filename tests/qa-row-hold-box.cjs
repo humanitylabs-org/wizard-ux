@@ -67,7 +67,7 @@ function box() {
     { const r = await pick(0); await touch('touchStart', r); await nap(120); await touch('touchCancel'); await expect('scroll', r, false); }
     if (!broken) {
       await nap(300); const got = holds().map(r => r.events[0].data.result); report.reports = holds();
-      assert.deepEqual(got.map(r => [r.out, r.via, r.peek, r.seen]), [['opened', 'contextmenu', 'shown', true], ['opened', 'contextmenu', 'shown', true], ['opened', 'timer', 'shown', true]], 'the third early hold is one of a kind already told twice: ' + JSON.stringify(got));
+      assert.deepEqual(got.map(r => [r.decision, r.why, r.peek.code, r.seen]), [['opened', 'contextmenu', 'shown', true], ['opened', 'contextmenu', 'shown', true], ['opened', 'timer', 'shown', true]], 'the third early hold is one of a kind already told twice: ' + JSON.stringify(got));
       assert.ok(got.every(r => r.longPressMs === 300 && r.kind === 'thread' && r.sheet && r.card[1] > 60), JSON.stringify(got));
       assert.doesNotMatch(JSON.stringify(holds()), /qa-row|Chat number|Answer|Question/, 'never a row id, title or text');
       assert.deepEqual([holds()[0].session.model, holds()[0].session.appVersion], ['SM-S938B', '0.10.144']);

@@ -120,25 +120,26 @@ window.WizCore.chatsParts.swipe = function ({ ACT, addFiles, BOOM, ch, CH, chanS
     const REPORTS = 12, PER_KIND = 2; // the box keeps its newest 50 reports of any kind
     let press = null; const told = new Map();
     const lag = e => { const t = e?.type === 'contextmenu' ? 0 : e?.timeStamp, /* Android stamps its contextmenu with the finger's landing: no news in it */ d = t > 0 ? (window.performance?.now?.() || 0) - t : 0; return d > 0 && d < 5000 ? Math.round(d) : 0; };
-    const traceMark = (name, e) => { const p = press; if (!p) return; if (p.marks.length < 12) p.marks.push([name, Math.round(Date.now() - lag(e) - p.at)]); if (/^pointer(up|cancel)$/.test(name)) { p.up = true; if (!p.out) { p.out = 'lost'; traceSend(p); } p.tell?.(); } };
+    const traceMark = (name, e) => { const p = press; if (!p) return; const ms = Math.round(Date.now() - lag(e) - p.at); p.last = ms; if (!(name in p.marks)) p.marks[name] = ms; if (/^pointer(up|cancel)$/.test(name)) { p.up = true; if (!p.out) { p.out = 'lost'; traceSend(p); } p.tell?.(); } };
     const traceStart = (e, row, at, late) => {
       press = null; if (!window.WizardOSNative || e.pointerType === 'mouse') return;
       const d = row.dataset, kind = d.chnotif ? 'alert' : d.chibrecrow ? 'task' : d.chchan ? 'channel' : d.chsent ? 'sent' : 'thread';
-      press = { at, late, kind, pointer: String(e.pointerType || ''), pills: !!row.closest('.ch-list.ch-pills'), marks: [['pointerdown', 0]], far: 0, out: '', via: '' };
+      press = { at, late, kind, pointer: String(e.pointerType || ''), pills: !!row.closest('.ch-list.ch-pills'), marks: { pointerdown: 0 }, far: 0, out: '', via: '' };
     };
     // 'lost' is what stays when no branch below claims the press: something else let go of it.
     const traceEnd = (out, via) => { const p = press; if (!p || p.out === 'opened' || (p.out && p.out !== 'lost' && out !== 'opened')) return; p.out = out; p.via = via || ''; p.ms = Math.round(Date.now() - p.at); traceMark(out === 'opened' ? 'menu' : 'dropped'); traceSend(p); };
     const traceDrop = why => traceEnd('dropped', why), traceOpen = via => { chatVars.peekWhy = ''; traceEnd('opened', via); };
     const traceSend = p => { if (p.t) return; p.t = setTimeout(() => traceReport(p), 900); }; // the card has painted, and anything that closes it at once has run
     function traceReport(p) {
-      const opened = p.out === 'opened', ms = p.ms ?? p.marks.at(-1)[1]; if (!opened && ms < (p.via === 'lifted' ? 300 : 200)) return; // a tap or a scroll, not a hold
+      const opened = p.out === 'opened', ms = p.ms ?? p.last ?? 0; if (!opened && ms < (p.via === 'lifted' ? 300 : 200)) return; // a tap or a scroll, not a hold
       const sheet = track.querySelector('.ch-sheet'), card = sheet?.querySelector('.ch-peek'), r = card?.getBoundingClientRect(), hit = r && document.elementFromPoint?.(r.left + r.width / 2, r.top + Math.min(r.height / 2, 40));
       const seen = !!hit && card.contains(hit), key = [p.out, p.via, p.kind, seen].join(), n = told.get(key) || 0;
       if (n >= PER_KIND || [...told.values()].reduce((a, b) => a + b, 0) >= REPORTS) return; told.set(key, n + 1);
       let longPressMs = null; try { longPressMs = window.WizardOSNative.longPressMs?.() ?? null; } catch (_) {} // null: an app older than 0.10.144
-      const report = { kind: p.kind, pointer: p.pointer, pills: p.pills, out: p.out, via: p.via, ms, late: p.late, far: Math.round(p.far), marks: p.marks,
-        peek: opened ? chatVars.peekWhy || '' : '', sheet: !!sheet, card: r ? [Math.round(r.width), Math.round(r.height)] : null, seen, longPressMs,
-        safe: /[?&]safe=1/.test(window.location?.search || ''), release: /[?&]v=([\w.-]{1,40})/.exec(document.querySelector('script[src*="core/chats-swipe.js"]')?.src || '')?.[1] || '' };
+      // Text only under names the box's collector keeps (scroll_diagnostics.py TEXT, the Agent Service's phone-reports.mjs).
+      const report = { kind: p.kind, source: p.pointer, pills: p.pills, decision: p.out, why: p.via, ms, late: p.late, far: Math.round(p.far), marks: p.marks,
+        peek: { code: opened ? chatVars.peekWhy || '' : '' }, sheet: !!sheet, card: r ? [Math.round(r.width), Math.round(r.height)] : null, seen, longPressMs,
+        safe: /[?&]safe=1/.test(window.location?.search || ''), release: { id: /[?&]v=([\w.-]{1,40})/.exec(document.querySelector('script[src*="core/chats-swipe.js"]')?.src || '')?.[1] || '' } };
       // Sent once the finger is up (its marks belong in it), or 3 s later.
       p.tell = () => { p.tell = null; window.WizCore.phoneReport?.('web-chats-hold', 'chats.hold', report); };
       if (p.up || !opened) p.tell(); else setTimeout(() => p.tell?.(), 3000);
