@@ -1,21 +1,21 @@
 'use strict';
-// Indented radio lists for stacked chat questions (humanitylabs-org/wizard-ux#3255, switch
-// wizard/stacked-question-lists, off by default) in a real browser, on a disposable synthetic box (nothing real is
-// read or written; the box answers POST /wizard/hermes/v1/runs like Hermes).
-//   Phone, switch on: a reply with several ordinary questions draws those with three or more answers as radio lists
-//   (question at the message's left edge, list 16 px in, circles and labels in columns, rows of 44 px or more,
-//   separators from the label on), at 412, 320 px; picks, changing a pick, Send N of M, keyboard, the answered state;
-//   pairs, recommended and app-action rows and a standalone question keep their buttons; routed agents' threads (host
+// Indented radio lists for stacked chat questions (humanitylabs-org/wizard-ux#3255, on for everyone, switch
+// removed) in a real browser, on a disposable synthetic box (nothing real is read or written; the box answers
+// POST /wizard/hermes/v1/runs like Hermes).
+//   Phone: a reply with several ordinary questions draws those with three or more answers as radio lists (question
+//   at the message's left edge, list 16 px in, circles and labels in columns, rows of 44 px or more, separators from
+//   the label on), at 412, 320 px; picks, changing a pick, Send N of M, keyboard, the answered state; pairs,
+//   recommended and app-action rows and a standalone question keep their buttons; routed agents' threads (host
 //   profile, container, restricted) send their picks to their own agent.
-//   Switch off, and the desktop shell with it on: buttons everywhere, as before.
-// QA_CASES (phone-on,narrow-on,phone-off,desktop-on), QA_SKIN, QA_WEB, QA_OUT.
+//   The desktop shell: buttons everywhere, as before.
+// QA_CASES (phone,narrow,desktop), QA_SKIN, QA_WEB, QA_OUT.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'https://stacked-question-lists.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(require('node:os').tmpdir(), 'stacked-question-lists-evidence');
-const SWITCH = 'wizard/stacked-question-lists', CASES = (process.env.QA_CASES || 'phone-on,narrow-on,phone-off,desktop-on').split(',');
+const CASES = (process.env.QA_CASES || 'phone,narrow,desktop').split(',');
 const SKIN = process.env.QA_SKIN || 'nebula';
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
@@ -46,15 +46,15 @@ function makeBox() {
       t.msgs.push({ id: ++nextId, role: 'user', display_kind: 'steer', content: body.input ?? body.text ?? '', timestamp: Date.now() / 1000 }); } };
 }
 
-async function boot(browser, box, { shell, width, on }, entry) {
+async function boot(browser, box, { shell, width }, entry) {
   const phone = shell === 'phone';
   const context = await browser.newContext({ viewport: phone ? { width, height: 915 } : { width: 1440, height: 900 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
   await context.routeWebSocket('**/*', w => w.close());
-  await context.addInitScript(({ shell, skin, mix }) => {
+  await context.addInitScript(({ shell, skin }) => {
     if (window !== top) return;
-    for (const [k, v] of Object.entries({ 'wos.shell': shell, 'wux.shell': shell, 'wos.desktop-view.v1': 'classic', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': skin,
-      'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix }) })) if (localStorage.getItem(k) === null || k === 'wos.skin-tweaks.v1') localStorage.setItem(k, v);
-  }, { shell, skin: SKIN, mix: on ? { [SWITCH]: true } : {} });
+    for (const [k, v] of Object.entries({ 'wos.shell': shell, 'wux.shell': shell, 'wos.desktop-view.v1': 'classic', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': skin }))
+      if (localStorage.getItem(k) === null) localStorage.setItem(k, v);
+  }, { shell, skin: SKIN });
   await context.route('**/*', async r => {
     const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
     if (u.origin !== origin) { entry.refused.push({ method, url: q.url(), reason: 'external' }); return r.abort(); }
@@ -143,15 +143,14 @@ const WHENQ = 'When should the workshop be', INV = 'Send invites today';
   const browser = await chromium.launch();
   try {
     for (const name of CASES) {
-      const phone = !name.startsWith('desktop'), on = name.endsWith('-on'), width = name.startsWith('narrow') ? 320 : 412, lists = phone && on;
+      const phone = name !== 'desktop', width = name === 'narrow' ? 320 : 412, lists = phone;
       const entry = { name, errors: [], refused: [] }; report.cases.push(entry);
       const box = makeBox(), shot = async (page, s) => page.screenshot({ path: path.join(out, `${name}-${SKIN}-${s}.png`) });
       let ctx;
       try {
-        ctx = await boot(browser, box, { shell: phone ? 'phone' : 'desktop', width, on }, entry);
+        ctx = await boot(browser, box, { shell: phone ? 'phone' : 'desktop', width }, entry);
         const { page } = ctx, press = (g, l) => phone ? groupBtn(page, g, l).tap() : groupBtn(page, g, l).click();
         await openThread(page, phone, 'qa-trip');
-        assert.equal(await page.evaluate(id => (document.documentElement.dataset.tweaks || '').split(' ').includes(id), SWITCH), on, 'the switch');
         await groupBtn(page, WHENQ, 'Early').evaluate(n => n.closest('.msg').scrollIntoView({ block: 'start' })); await nap(400);
         await shot(page, 'open');
         entry.open = { when: await groupOf(page, WHENQ), room: await groupOf(page, 'Room'), invites: await groupOf(page, INV) };
@@ -201,10 +200,6 @@ const WHENQ = 'When should the workshop be', INV = 'Send invites today';
           await openThread(page, phone, 'qa-' + id); for (const n of [WHENQ, 'Room']) (lists ? isList : isButtons)(await groupOf(page, n), n);
           const before = box.runs.length; await press('Room', 'Garden'); await press(WHENQ, 'Mid'); await until(() => box.runs.length > before, 8000, id + ' run');
           const { body } = box.runs[before]; assert.equal(body.agent, id, 'its own agent'); assert.equal(body.session_id, 'qa-' + id); assert.deepEqual(tapsIn(body.input), ['Room=garden', 'When should the workshop be=apr']);
-        }
-        if (phone) { // the switch flips an open chat, both ways
-          await openThread(page, phone, 'qa-mixed');
-          for (const want of [!on, on]) { await page.evaluate(id => window.WosExperience.toggle(id), SWITCH); await until(async () => (await groupOf(page, 'Room')).role === (want ? 'radiogroup' : 'group'), 5000, 'the open chat follows the switch'); }
         }
         assert.deepEqual(entry.errors, []); assert.deepEqual(entry.refused.filter(x => x.reason === 'unexpected-write'), []);
         entry.pass = true;

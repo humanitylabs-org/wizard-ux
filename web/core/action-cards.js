@@ -382,14 +382,13 @@
     const left = taps.filter(t => !shown.has(`${t.message}\n${t.group}\n${t.button}`));
     return left.length ? `<div class="msg u pending queued ch-taps-pending" data-rb-wait><div class="ch-renamed ch-taps" data-rb-taps>${rbLinesHtml(left)}</div><div class="pmeta"><span class="pst">Sending…</span></div></div>` : '';
   }
-  /* Stacked questions as radio lists (humanitylabs-org/wizard-ux#3255, switch wizard/stacked-question-lists, off by
-   * default; the phone shell only): in a reply with several ordinary questions, each one with three or more answers is
-   * drawn as an indented single-select list. Same rows, picks and taps as the buttons, another markup. A row with a
+  /* Stacked questions as radio lists (humanitylabs-org/wizard-ux#3255, on for everyone, switch removed; the phone
+   * shell only): in a reply with several ordinary questions, each one with three or more answers is drawn as an
+   * indented single-select list. Same rows, picks and taps as the buttons, another markup. A row with a
    * recommended button, an app action or Set a reminder is not an ordinary question and keeps its buttons. */
-  const RB_LISTS = 'wizard/stacked-question-lists';
-  const rbListsOn = () => { try { const d = document.documentElement.dataset; return d.shell !== 'desktop' && String(d.tweaks || '').split(' ').includes(RB_LISTS); } catch (_) { return false; } };
+  const rbListsOn = () => { try { return document.documentElement.dataset.shell !== 'desktop'; } catch (_) { return false; } };
   const rbOrdinary = g => !!g.buttons?.length && !g.buttons.some(b => b.act || b.pri || RM_LABEL.test(b.label));
-  // The groups of one reply drawn as lists; empty with the switch off, on the desktop and in a one-question reply.
+  // The groups of one reply drawn as lists; empty on the desktop and in a one-question reply.
   function rbListsOf(groups) {
     const plain = rbListsOn() ? (groups || []).filter(rbOrdinary) : [];
     return new Set(plain.length > 1 ? plain.filter(g => g.buttons.length > 2) : []);

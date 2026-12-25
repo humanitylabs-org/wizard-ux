@@ -1,6 +1,6 @@
-// Indented radio lists for stacked chat questions (humanitylabs-org/wizard-ux#3255, switch
-// wizard/stacked-question-lists, off by default): the real chat-kit.js and action-cards.js draw and tap a reply's
-// groups. Browser proof: tests/qa-stacked-question-lists.cjs. Run: node --test tests/stacked-question-lists.test.mjs
+// Indented radio lists for stacked chat questions (humanitylabs-org/wizard-ux#3255, on for everyone, switch
+// removed): the real chat-kit.js and action-cards.js draw and tap a reply's groups. Browser proof:
+// tests/qa-stacked-question-lists.cjs. Run: node --test tests/stacked-question-lists.test.mjs
 import { modelContext } from './fixtures/chats-list-model.mjs';
 import { createDocument } from './fixtures/mini-dom.mjs';
 import { test } from 'node:test';
@@ -9,12 +9,11 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 const read = p => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
-const SWITCH = 'wizard/stacked-question-lists';
 const GROUP = (group, ...labels) => `[WIZARD_BUTTONS_V1]${JSON.stringify({ group, buttons: labels.map(l => typeof l === 'string' ? { id: l.toLowerCase().replace(/[^a-z0-9]+/g, '-'), label: l } : l) })}[/WIZARD_BUTTONS_V1]`;
 const DAY = `**Which day?**\n${GROUP('Day', 'Monday', 'Tuesday', 'Friday')}`, ROOM = `**Where?**\n${GROUP('Room', 'Garden', 'Studio', 'Library', 'Online')}`, PAIR = `**Invites**\n${GROUP('Invites', 'Yes', 'No')}`;
 
-function world({ on = true, shell = 'phone' } = {}) {
-  const docEl = { dataset: { shell, tweaks: on ? SWITCH : '' } }, listeners = {};
+function world({ shell = 'phone' } = {}) {
+  const docEl = { dataset: { shell } }, listeners = {};
   const ctx = { URL, Intl, Date, JSON, Promise, Map, Set, navigator: {}, setTimeout, clearTimeout, CSS: { escape: s => String(s) },
     location: { origin: 'https://box.example', href: 'https://box.example/wizard-os-home/' },
     document: { documentElement: docEl, activeElement: null, visibilityState: 'visible', addEventListener(t, fn) { listeners[t] = fn; }, querySelector: () => null, querySelectorAll: () => [] },
@@ -61,12 +60,11 @@ test('standalone, recommended, app-action and reminder rows keep their buttons',
   assert.equal(w.draw(w.history([ROOM, more.pri].join('\n\n'))).kind('Room'), 'group', 'one question beside an action row is standalone');
 });
 
-test('switch off, and the desktop with it on: the same buttons', () => {
-  const text = [DAY, ROOM, PAIR].join('\n\n'), off = world({ on: false }), desk = world({ shell: 'desktop' });
-  const a = off.draw(off.history(text)), b = desk.draw(desk.history(text));
-  assert.equal(a.html, b.html);
-  assert.deepEqual(['Day', 'Room', 'Invites'].map(a.kind), ['group', 'group', 'group']);
-  assert.ok(a.opts('Room').every(o => o.getAttribute('aria-pressed') === 'false' && o.className === 'ch-rb-btn'));
+test('the desktop shell: the same buttons, no lists', () => {
+  const text = [DAY, ROOM, PAIR].join('\n\n'), desk = world({ shell: 'desktop' });
+  const d = desk.draw(desk.history(text));
+  assert.deepEqual(['Day', 'Room', 'Invites'].map(d.kind), ['group', 'group', 'group']);
+  assert.ok(d.opts('Room').every(o => o.getAttribute('aria-pressed') === 'false' && o.className === 'ch-rb-btn'));
 });
 
 // Main and a routed agent's thread: the list hands the same tap to the same send.
