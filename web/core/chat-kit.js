@@ -1793,7 +1793,7 @@
     open(items, i = 0) {
       items = (items || []).filter(x => x && x.url).map(x => x.kind === 'file' && IMAGE_FILE.test(x.mime || '') ? { ...x, kind: 'image' } : x); if (!items.length) return false;
       V.items = items; V.i = Math.max(0, Math.min(items.length - 1, i));
-      if (items.some(x => x.kind !== 'image')) window.WosShareSheet?.prime?.('file'); // its Share then knows who takes files
+      if (items.some(x => x.kind !== 'image')) window.WosShareSheet?.prime?.(); // its Share then knows Messenger's people
       const el = build(); if (el.hidden) V.focus = document.activeElement;
       // wizard-messenger issue 348: a picture is on screen at full strength as soon as it can be drawn, with no fade-in
       // (that read as lag) and never a black first frame. Until the first picture is decoded (at most a few frames,
