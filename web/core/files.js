@@ -137,7 +137,7 @@
     if (f.dir) return `<button type="button" class="fp-row" data-fpdir="${esc(f.dir)}"><span class="fi-ic" aria-hidden="true">📁</span><span class="fi-tx"><b>${esc(f.name)}</b></span><span aria-hidden="true">›</span></button>`;
     const big = f.bytes > MAX_BYTES, reading = P.reading === f.url;
     const ic = f.kind === 'image' && !big ? `<img src="${esc(f.url)}" alt="" loading="lazy" decoding="async">` : `<span class="fi-ic" aria-hidden="true">${f.kind === 'audio' || f.kind === 'voice' ? '♪' : f.kind === 'video' ? '▶' : '📄'}</span>`;
-    const meta = big ? `${fsize(f.bytes)} · too big to attach from here (32 MB at most)` : reading ? 'Attaching…' : [f.from, when(f.at), fsize(f.bytes)].filter(Boolean).join(' · ');
+    const meta = big ? `${fsize(f.bytes)} · over the 32 MB limit` : reading ? 'Attaching…' : [f.from, when(f.at), fsize(f.bytes)].filter(Boolean).join(' · ');
     return `<button type="button" class="fp-row" data-fpfile="${i}"${big || P.reading ? ' disabled' : ''} aria-label="Attach ${esc(f.name)}">${ic}<span class="fi-tx"><b>${esc(f.name)}</b><small>${esc(meta)}</small></span></button>`;
   }
   function pickList() {

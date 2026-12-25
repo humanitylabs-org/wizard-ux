@@ -5,7 +5,7 @@
 //  3. Switch off: no Share on the card and the + menu as it was.
 // The real shells (phone, desktop wide and narrow) and the real Messenger page in a real browser; synthetic boxes only.
 //   QA_PLAYWRIGHT=<path to playwright> QA_MESSENGER=<wizard-messenger checkout> node tests/qa-quick-file-share.cjs
-//   QA_OUT=<dir>: screenshots. QA_SHELLS=phone,desktop,narrow
+//   QA_BOUNDARY=1: the same with Messages sandboxed. QA_OUT=<dir>: screenshots. QA_SHELLS=phone,desktop,narrow
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -76,6 +76,8 @@ async function boot(browser, shell, on) {
     if (p === prefix + 'installed-apps.json') return r.fulfill({ json: { apps: [] } });
     if (p.startsWith(prefix)) {
       const abs = path.resolve(web, decodeURIComponent(p.slice(prefix.length) || 'index.html'));
+      // QA_BOUNDARY=1: Messages runs sandboxed, as on a box with the browser boundary on.
+      if (process.env.QA_BOUNDARY && /\.html$/.test(abs) && fs.existsSync(abs)) return r.fulfill({ contentType: 'text/html', body: fs.readFileSync(abs, 'utf8').replace('<meta name="wizard-shell-token" content="off">', `<meta name="wizard-shell-token" content="${'a'.repeat(64)}">`) });
       return abs.startsWith(web + path.sep) && fs.existsSync(abs) && fs.statSync(abs).isFile() ? r.fulfill({ path: abs }) : r.fulfill({ status: 404, body: '' });
     }
     if (p === '/wizard/v1/apps') return r.fulfill({ json: { apps: [APP] } });
