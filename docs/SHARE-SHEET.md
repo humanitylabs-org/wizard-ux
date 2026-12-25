@@ -36,6 +36,12 @@ WizardApp.share.check();                           // pull again after unlock; a
 - Published targets (wizard-ux issue 1627, on for everyone) (id, name, detail only, in the app's order; no activity times, never shared content) are also kept on the box in the owner's Files, `Pages/wizard-share/people.json`, through the Agent Service Pages file API (owner only, versioned, merged per app on a 409). The People row uses this browser's own copy when it has one, else the box's, so a window that never opened Messenger still lists its people. Read ahead at load, when the viewer opens a file and on every share (cached 60 s, never waited on); written about 2 s after a changed list (and at load, a list this browser cached before, only for an app the box holds nothing for, so a stale device never overwrites a newer list), at most every 30 s; an empty list (signed out) clears it.
 - Apps keep their own auth, CSRF and final send paths. Ranking uses local recency (`wos.share.recent.v1`), then the app's own order.
 
+## Picking a file from inside an app (wizard-os issue 1856, switch `wizard/quick-file-share`, off by default)
+
+- `WizardApp.share.pick({ from: 'chats' | 'files', target })`, right after a tap, opens the shell's own picker (`WosFiles.pick`, `core/files.js`) over the app: files in the owner's AI chats (20 chats at a time, newest first, private agents' chats included because he picks it himself) or the folders of Wizard Files. It resolves true once the picker is open; `pick({ check: true })` says whether this Wizard offers it.
+- One tap on a file reads it and leaves it pending for the window that asked, with the `target` the app named. It arrives through that app's `receive`, like any share, so the app stages it and the owner sends it. The app never gets the lists, only that file. Files over 32 MB can't be picked.
+- With the switch on, a file card in Chats also has Share beside Download: the same share list as the media viewer's Share.
+
 ## Not included
 
 A manifest share declaration; Android inbound shares landing here (currently handled by the Share to Wizard picker in `web/device.js`). Physical Android intent delivery remains a device acceptance check; browser tests stub the native bridge, not an Android OS tray.

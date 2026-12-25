@@ -30,7 +30,7 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Transcribe; voice call | `WizardApp.voice.transcribe(blob,{language})`→`{text}`/`{unavailable}`; `.call`=`WizVoiceCall` |
 | AI Look up | `WizardApp.lookup.explain({text,before,after})` |
 | Share out (people → apps → Other) | `WizardApp.share.text / file` |
-| Receive shares | `WizardApp.share.receive({accepts, targets, receive})/targets/check` (`docs/SHARE-SHEET.md`) |
+| Receive | `WizardApp.share.receive({accepts, targets, receive})/targets/check/pick` (`docs/SHARE-SHEET.md`) |
 | Mic, camera, screen capture | `WizardApp.capture.start/settle/pending / ack`, `WizardApp.voiceInput.register` |
 | Duck Music; orb; Allow | `WizardApp.audio.duck(on)`; `.orb.claim/release`; `.access.allow` |
 | Tools, tabs, chat actions | `WizardApp.titlebar.set`/`.tabs.set`/`.menu.set` (tile menu, icon rows, tint)/`.chat.setActions`; `WizAppServices.titlebar.render` |
@@ -73,7 +73,7 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Cancelled-recording keep | `WosCancelled` (`cancelled.js`) |
 | Send to agent | `WizShareWizard` (`share-wizard.js`); `WizSheetBack` (`sheetback.js`) |
 | Uploads of any size | `WizUploads` (`uploads.js`) |
-| Files browse, preview, attach | `WosFiles` (`files.js`) |
+| Files browse, preview, pick | `WosFiles` (`files.js`) |
 | Settings in both shells | `WosSettings.register` (`settings.js`: Skin/Colors, Background/Mode, About updates (tabs), package `hasSystem`), `focus(id)`; `refresh()` no-op; Home/AI rehost ([more](component-contract-details.md)); `WosFeatures`; `WizConfig.responseStyle`; Try new features (search, always on) |
 | Agent identity, glyph, hue; default-agent route (`routeAgent`); app's agents (`appAgents`) | `WosAgents` (`agents.js`) |
 | Store | `storeKind,sourceLabel,parseInstallLink,removeInstalledApp,githubSheet` |

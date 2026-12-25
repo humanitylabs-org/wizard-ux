@@ -17,7 +17,7 @@
  * There is no generic request forwarding: request() carries only the methods the shell answers under the boundary:
  * `ready`, `badge.set`, `titlebar.set`, `share.text`, `share.file`, `share.wizard` (the shell opens its own sheet, and
  * only right after a real tap in this page), `voice.transcribe`, `update.hold` / `update.release` and receiving shares
- * (`share.receive`, `share.targets`, `share.pending`, `share.ack`, for this window's own app only), `audio.duck` and
+ * (`share.receive`, `share.targets`, `share.pending`, `share.ack`, `share.pick`, for this window's own app only), `audio.duck` and
  * the fingerprint vault (`vault.has`, `vault.seal`, `vault.open`, `vault.forget`, this app's own secret) and Wizard ID
  * (`identity.info`, `identity.sign`, `identity.nip44_encrypt`, `identity.nip44_decrypt`: the phone's own approval
  * sheet asks the owner each time). Holds are this
@@ -56,7 +56,7 @@
   let framed = false; try { framed = parent !== window; } catch (_) { framed = true; }
   if (!framed || globalThis.origin !== 'null') return;
   const TYPE = 'wizard:boundary', VERSION = 1, METHODS = ['ready', 'badge.set', 'titlebar.set', 'share.text', 'share.file', 'share.wizard', 'voice.transcribe', 'lookup.explain', 'update.hold', 'update.release',
-    'share.receive', 'share.targets', 'share.pending', 'share.ack', 'audio.duck', 'access.allow', 'vault.has', 'vault.seal', 'vault.open', 'vault.forget',
+    'share.receive', 'share.targets', 'share.pending', 'share.ack', 'share.pick', 'audio.duck', 'access.allow', 'vault.has', 'vault.seal', 'vault.open', 'vault.forget',
     'identity.info', 'identity.sign', 'identity.nip44_encrypt', 'identity.nip44_decrypt',
     'capture.sync', 'capture.prepare', 'capture.release', 'capture.start', 'capture.call', 'capture.settle', 'capture.pending', 'capture.ack', 'capture.confirm', 'voice.call',
     'storage.load', 'storage.save', 'idb.load', 'idb.commit', 'idb.drop', 'idb.list', 'net.fetch', 'net.abort', 'net.ack', 'ws.open', 'ws.send', 'ws.close', 'link.open',

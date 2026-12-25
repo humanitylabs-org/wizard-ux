@@ -241,19 +241,31 @@
   }
   function ack(appId, id) { const n = pendingItems.length; pendingItems = pendingItems.filter(x => !(x.appId === appId && x.id === id)); return pendingItems.length < n; }
   let handoffs = 0;
+  function queue(appId, payload, target, claim) {
+    prune();
+    const id = 'sh-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+    pendingItems.push({ id, appId, payload, target: target || null, at: Date.now(), ...(claim ? { claim } : {}) });
+    return id;
+  }
+  // An app already open pulls now; a fresh frame pulls when it registers.
+  const announce = appId => window.dispatchEvent(new CustomEvent('wizard:share-pending', { detail: { appId } }));
   function deliver(appId, payload, target) {
     payload = itemPayload(payload);
     if (!payload || !window.WizOpenApp) return false;
-    prune();
-    const id = 'sh-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
-    pendingItems.push({ id, appId, payload, target: target || null, at: Date.now() });
+    const id = queue(appId, payload, target);
     // The app shows its own picker (Messenger's Send to…): an overlay the share came from (the media viewer) steps
     // aside first, so the picker is where the owner is looking, never behind the file (ux#1630).
     if (!window.WizCanOpen || window.WizCanOpen(appId)) { const V = window.WosChat?.viewer; for (let i = 0; i < 3 && V?.isOpen?.(); i++) V.close(); }
     if (window.WizOpenApp(appId) === false) { ack(appId, id); return false; }
     handoffs++; // 'shared' is the receipt, but nothing is placed until the owner picks: callers must not toast Shared
-    // An app already open pulls now; a fresh frame pulls when it registers.
-    window.dispatchEvent(new CustomEvent('wizard:share-pending', { detail: { appId } }));
+    announce(appId);
+    return true;
+  }
+  // A file the owner picked for the app that asked (WizardApp.share.pick, core/files.js): it waits for that very window
+  // (its claim), which is already in front, so nothing opens or moves.
+  function place(appId, payload, target, claimant) {
+    payload = itemPayload(payload); if (!payload) return false;
+    queue(appId, payload, target, claimant); announce(appId);
     return true;
   }
 
@@ -554,7 +566,7 @@
   // Back / Escape: the sheet sits above everything it was opened from.
   // The send sheet unwinds first (one layer per Back), then the share sheet.
   const back = () => (dropLayer() ? 'share-send' : close('cancelled') ? 'share-sheet' : null);
-  const claimed = !!window.WizAppServices?.claimShare?.(Object.freeze({ register, setTargets, pending, ack, deliver }));
+  const claimed = !!window.WizAppServices?.claimShare?.(Object.freeze({ register, setTargets, pending, ack, deliver, place }));
   if (!claimed) console.warn('WosShareSheet: app services already claimed; apps cannot receive shares');
   window.WosShareSheet = Object.freeze({ show, wants: kind => wants(kind), prime: () => { void readBox(); }, back, isOpen: () => !!open || !!layer, handoffs: () => handoffs,
     _state: () => ({ receivers, recent, pending: pendingItems.map(x => ({ id: x.id, appId: x.appId, target: x.target })) }),

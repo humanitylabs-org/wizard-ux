@@ -1,0 +1,9 @@
+/* Share beside Download on a chat's file card (humanitylabs-org/wizard-os#1856): the same button, one step to the left. */
+html[data-tweaks~="wizard/quick-file-share"] .mfile > .mcard { padding-right: 100px; }
+html[data-tweaks~="wizard/quick-file-share"] .mfile > .mshr {
+  position: absolute; top: 50%; right: 52px; transform: translateY(-50%); width: 40px; height: 40px; border-radius: 11px;
+  display: grid; place-items: center; color: var(--ink); background: var(--line); border: 1px solid var(--line-2);
+}
+html[data-tweaks~="wizard/quick-file-share"] .mfile > .mshr svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+html[data-tweaks~="wizard/quick-file-share"] .mfile > .mshr:is(:hover, :focus-visible) { background: var(--line-2); }
+html[data-tweaks~="wizard/quick-file-share"] .mfile > .mshr:active { transform: translateY(-50%) scale(.94); }

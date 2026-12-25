@@ -185,10 +185,11 @@ window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draf
     // userMedia) load at once too, in a steer bubble beside a voice note as well (wizard-ux#1840).
     if (m.kind === 'image') return `<button type="button" class="mimg" data-mi="${k}" aria-label="Open ${esc(m.name || 'photo')}"><img src="${esc(m.thumb || m.url)}"${m.local ? ` data-local="${esc(m.local)}"` : ''} alt="${esc(m.name || 'Photo')}" loading="${m.eager || /^data:image\//i.test(m.thumb || m.url || '') ? 'eager' : 'lazy'}" decoding="async"></button>`;
     if (m.kind === 'audio') return `<div class="mcard aud"><span class="mic">♪</span><span class="mn"><b>${esc(m.name)}</b><audio controls preload="none" src="${esc(m.url)}"></audio>${m.transcript ? `<small>${esc(m.transcript)}</small>` : ''}</span></div>`;
-    // A file or video card: tap it to view it in Wizard; the ⤓ beside the name downloads it in one tap.
+    // A file or video card: tap it to view it in Wizard; the ⤓ beside the name downloads it in one tap, and Share (switch
+    // wizard/quick-file-share, wizard-os issue 1856; tweak.css shows it) opens the same share list as the viewer's Share.
     const card = `<button type="button" class="mcard" data-mi="${k}"><span class="mic">${m.kind === 'video' ? PLAY_SVG : CLIP_SVG}</span><span class="mn"><b>${esc(m.name)}</b><small>${esc(m.kind === 'video' ? 'Video' : (m.mime.split('/')[1] || 'File').toUpperCase())}${m.bytes ? ' · ' + esc(fsize(m.bytes)) : ''}</small></span></button>`;
     if (!m.url) return card;
-    return `<div class="mfile">${card}<button type="button" class="mdl" data-mdl="${k}" title="Download" aria-label="Download ${esc(m.name || 'file')}">${DL_SVG}</button></div>`;
+    return `<div class="mfile">${card}<button type="button" class="mshr" data-mshr="${k}" title="Share" aria-label="Share ${esc(m.name || 'file')}">${SHARE_SVG}</button><button type="button" class="mdl" data-mdl="${k}" title="Download" aria-label="Download ${esc(m.name || 'file')}">${DL_SVG}</button></div>`;
   }
   function mediaBlock(c, list) {
     if (!list.length) return '';
