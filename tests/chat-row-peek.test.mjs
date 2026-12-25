@@ -61,6 +61,17 @@ test('a thread copy this device already trusts paints whole at once; the owner\'
   assert.match(t.card.msgs.innerHTML, /^<div class="msg u">my words<\/div>$/);
 });
 
+test('a message the renderer cannot draw still gives the card, with the list\'s own line, and says so', async () => {
+  const bad = { role: 'assistant', get content() { throw Error('broken message'); } }, quiet = console.error; console.error = () => {};
+  try {
+    const s = scene({ cached: [bad], read: Promise.resolve([bad]) });
+    s.ra.rowMenu('w1', s.row()); await new Promise(r => setTimeout(r, 0));
+    assert.ok(s.sheet.cls.has('ch-peeking')); assert.match(s.card.msgs.innerHTML, /Sunny, 18 °C/);
+    assert.equal(s.chatVars.peekWhy, 'render-error');
+  } finally { console.error = quiet; }
+  const ok = scene(); ok.ra.rowMenu('w1', ok.row()); assert.equal(ok.chatVars.peekWhy, 'shown');
+});
+
 test('the swipe tray, channel lines and Sent single sends keep their plain menus', () => {
   const s = scene();
   s.ra.rowMenu('w1', s.row(), false);

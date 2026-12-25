@@ -2538,6 +2538,8 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
     private final class Bridge {
         /** Wizard-ux issue 3140: "online", "offline" (no network but a VPN at most: airplane mode) or "" (unknown). */
         @JavascriptInterface public String deviceOnline() { return DeviceNet.state(MainActivity.this); }
+        /** Wizard-ux issue 3181: Android's Touch and hold delay (ms), for the page's chats.hold report (core/chats-swipe.js). */
+        @JavascriptInterface public int longPressMs() { return android.view.ViewConfiguration.getLongPressTimeout(); }
         /** Browser owner boundary on or off for this box (core/shell-token.js); see installNativeBridges. */
         @JavascriptInterface public void browserBoundary(boolean on) {
             main.post(() -> MainActivity.this.browserBoundary(on));

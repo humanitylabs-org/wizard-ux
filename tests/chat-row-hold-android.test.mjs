@@ -10,13 +10,14 @@ import { runPart, scoped } from './fixtures/r5B-parts.mjs';
 
 const ROW_MENU = '.ch-list [data-chopen], .ch-list .ch-notif-row[data-chnotif], .ch-list [data-chchan]';
 
-function holdWorld() {
+// clock: events carry timeStamp, on a performance clock; native: the Android app's bridge is there.
+function holdWorld({ clock: stamped = false, native = false } = {}) {
   const doc = scoped(createDocument());
   doc.documentElement.dataset.skin = 'nebula'; doc.documentElement.dataset.shell = 'phone';
   doc.body.innerHTML = '<div data-chats="w1"><div class="ch-list"><div class="ch-scroll"><div class="ch-row-wrap"><div class="ch-row" data-chopen="s1">Plan the trip</div></div></div></div></div>';
   const calls = [], chatVars = { swipeOpen: null, lp: null, lpHeld: null, lpUntil: 0 };
   let now = 1000, seq = 0; const timers = new Map();
-  const clock = { now: () => now };
+  const clock = { now: () => now }, told = [];
   const given = {
     chatVars, CH: { w1: {} }, ROW_MENU, esc: s => String(s), LIVE: { session: () => ({ title: 'Plan the trip' }), warm: () => {} },
     threadActions: () => [], ACT: {}, threadAct: () => {}, openRowSheet: (...a) => calls.push(['openRowSheet', ...a]),
@@ -26,17 +27,19 @@ function holdWorld() {
   const ctx = { document: doc, window: { WizCore: { chatsParts: {} }, WizComposerInput: { bind() {} } }, Date: { now: clock.now }, Math, String,
     setTimeout: (f, ms) => { const n = ++seq; timers.set(n, { f, at: now + (ms || 0) }); return n; }, clearTimeout: n => { timers.delete(n); }, requestAnimationFrame: f => f() };
   const { out } = runPart('web/core/chats-swipe.js', 'chatsParts', 'swipe', given, ctx);
+  if (stamped) ctx.window.performance = { now: () => now };
+  if (native) { ctx.window.WizardOSNative = { longPressMs: () => 300 }; ctx.window.WizCore.phoneReport = (...a) => told.push(a); given.track = doc.body; }
   out.bindLate({ idOf: t => t.closest('[data-chats]')?.dataset.chats || '', elOf: () => doc.body.firstElementChild });
   out.bindGestures(doc.querySelector('[data-chats]'));
   const row = doc.querySelector('.ch-row');
-  const ev = (type, { x = 200, y = 20, pointerType = 'touch' } = {}) => {
-    const e = { type, bubbles: true, cancelable: true, button: 0, pointerType, pointerId: 7, clientX: x, clientY: y, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+  const ev = (type, { x = 200, y = 20, pointerType = 'touch', ago = 0 } = {}) => {
+    const e = { type, bubbles: true, cancelable: true, button: 0, pointerType, pointerId: 7, clientX: x, clientY: y, defaultPrevented: false, ...(stamped ? { timeStamp: now - ago } : {}), preventDefault() { this.defaultPrevented = true; } };
     row.dispatchEvent(e); return e;
   };
   // Move the clock; run the timers that are due (late: they run only when the page gets to them).
   const wait = (ms, { run = true } = {}) => { now += ms; if (!run) return; for (const [n, t] of [...timers]) if (t.at <= now) { timers.delete(n); t.f(); } };
   const menus = () => calls.filter(c => c[0] === 'rowMenu');
-  return { ev, wait, menus, chatVars };
+  return { ev, wait, menus, chatVars, told };
 }
 
 test('the plain timer still opens the menu once (desktop browser and most phones)', () => {
@@ -96,4 +99,40 @@ test('a mouse: a second right-click right after a mouse hold still opens the men
   const w = holdWorld(); w.ev('pointerdown', { pointerType: 'mouse' }); w.wait(480); w.ev('pointerup', { pointerType: 'mouse' });
   assert.equal(w.menus().length, 1); w.wait(50); w.ev('contextmenu', { pointerType: 'mouse' });
   assert.equal(w.menus().length, 2, 'a right-click is its own ask');
+});
+
+// owner-correction: humanitylabs-org/wizard-ux#3181 · 2026-12-25 · "Not seeing it"
+test('a short Touch and hold delay: Android\'s contextmenu at 200-340 ms opens the menu once, whatever cancels after it', () => {
+  for (const ms of [200, 250, 310, 340]) for (const after of [['pointercancel'], [], ['pointercancel', 'contextmenu']]) {
+    const w = holdWorld(); w.ev('pointerdown'); w.wait(ms); w.ev('contextmenu'); for (const e of after) w.ev(e); w.wait(600);
+    assert.equal(w.menus().length, 1, `${ms} ms, then ${after.join('+') || 'nothing'}`);
+  }
+  const first = holdWorld(); first.ev('pointerdown'); first.wait(250); first.ev('pointercancel'); first.ev('contextmenu'); first.wait(600);
+  assert.equal(first.menus().length, 1, 'the cancel may come first');
+});
+
+test('a page that learns of the finger late counts the hold from when the finger landed', () => {
+  // The finger landed 300 ms before the page got to it; the cancel comes 100 ms later: a 400 ms hold.
+  const w = holdWorld({ clock: true }); w.ev('pointerdown', { ago: 300 }); w.wait(100); w.ev('pointercancel'); w.wait(600);
+  assert.equal(w.menus().length, 1);
+  const timer = holdWorld({ clock: true }); timer.ev('pointerdown', { ago: 300 }); timer.wait(179); assert.equal(timer.menus().length, 0); timer.wait(1); assert.equal(timer.menus().length, 1, '480 ms after the finger landed');
+  // A quick tap on a stalled page: both events arrive 900 ms late, 80 ms apart. Never a hold.
+  const tap = holdWorld({ clock: true }); tap.ev('pointerdown', { ago: 900 }); tap.ev('pointerup', { ago: 820 }); tap.wait(600);
+  assert.equal(tap.menus().length, 0);
+});
+
+test('the Android app tells the box what a hold did, once per kind twice at most, with no row text; a tap and a browser send nothing', () => {
+  const w = holdWorld({ native: true });
+  const done = () => w.wait(1000);
+  for (let i = 0; i < 3; i++) { w.ev('pointerdown'); w.wait(300); w.ev('contextmenu'); w.ev('pointercancel'); done(); }
+  assert.equal(w.told.length, 2, 'the third of the same kind is not told again');
+  const [id, method, r] = w.told[0];
+  assert.deepEqual([id, method, r.out, r.via, r.kind, r.longPressMs], ['web-chats-hold', 'chats.hold', 'opened', 'contextmenu', 'thread', 300]);
+  assert.deepEqual(JSON.parse(JSON.stringify(r.marks)), [['pointerdown', 0], ['contextmenu', 300], ['menu', 300], ['pointercancel', 300]]);
+  w.ev('pointerdown'); w.wait(300); w.ev('pointercancel'); done();
+  assert.deepEqual([w.told[2][2].out, w.told[2][2].via], ['dropped', 'cancelled'], 'a dropped hold says which branch dropped it');
+  w.ev('pointerdown'); w.wait(80); w.ev('pointerup'); done();
+  assert.equal(w.told.length, 3, 'a tap sends nothing');
+  assert.doesNotMatch(JSON.stringify(w.told), /Plan the trip|s1/);
+  const web = holdWorld(); web.ev('pointerdown'); web.wait(480); web.ev('pointerup'); web.wait(1000); assert.equal(web.told.length, 0);
 });

@@ -137,6 +137,16 @@ class DiagnosticsTest(unittest.TestCase):
             with self.assertRaises(ValueError): diag.store(json.dumps(payload).encode(), self.root)
         self.assertEqual([], list(self.root.glob('*')))
 
+    def test_a_chat_rows_hold_report_is_stored(self):
+        # Wizard-ux issue 3181: the page's own chats.hold record (web/core/chats-swipe.js), with the phone's
+        # Touch and hold delay inside the result, so a box running an older collector takes it too.
+        body = json.dumps({'schema': 1, 'session': {'id': 'web-chats-hold', 'model': 'SM-S938B', 'appVersion': '0.10.144'},
+                           'events': [{'method': 'chats.hold', 'data': {'result': {'kind': 'thread', 'out': 'opened',
+                                       'via': 'contextmenu', 'marks': [['pointerdown', 0], ['contextmenu', 402]],
+                                       'peek': 'shown', 'card': [392, 181], 'seen': True, 'longPressMs': 300}}}]}).encode()
+        name = diag.store(body, self.root)
+        self.assertEqual(body, (self.root / name).read_bytes())
+
     def test_http_origin_size_append_and_no_read(self):
         httpd = server.ThreadingHTTPServer(('127.0.0.1', 0), server.Handler)
         thread = threading.Thread(target=httpd.serve_forever, daemon=True)

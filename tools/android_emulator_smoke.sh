@@ -67,6 +67,32 @@ back_stays() {
   echo "Back stays inside WizardOS"
 }
 
+# A chat held in the real shell shows its preview card, 20 holds of 20, at three Touch and hold delays (wizard-ux issue
+# 3181). The WebView reads the delay once per process, so each delay is its own run. Leaves no app behind.
+row_peek() {
+  local tests="android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk" ms was
+  [ -f "$tests" ] || { echo "row peek: no test APK built, skipped"; return 0; }
+  adb install -r -g -t "$tests" >/dev/null
+  was="$(adb shell settings get secure long_press_timeout | tr -d '\r')"
+  for ms in 300 250 400; do
+    adb shell settings put secure long_press_timeout "$ms"
+    adb shell pm clear "$PKG" >/dev/null
+    adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS || true
+    adb logcat -c || true
+    adb shell am instrument -w -e class ai.wizards.os.RowPeekShellTest -e longPressMs "$ms" "$PKG.test/androidx.test.runner.AndroidJUnitRunner" | tee "$OUT/row-peek-$ms.txt"
+    adb logcat -d -s RowPeekShell:I > "$OUT/row-peek-$ms-log.txt" || true
+    if ! grep -q '^OK (1 test)' "$OUT/row-peek-$ms.txt"; then
+      adb exec-out screencap -p > "$OUT/row-peek-$ms.png" || true
+      adb logcat -d | tail -n 3000 > "$OUT/row-peek-$ms-logcat.txt" || true
+      fail "a held chat did not always show its card (Touch and hold delay $ms ms)"
+    fi
+    echo "row peek: 20 of 20 holds show the card at Touch and hold delay $ms ms" | tee -a "$OUT/row-peek.txt"
+  done
+  if [ "$was" = null ] || [ -z "$was" ]; then adb shell settings delete secure long_press_timeout; else adb shell settings put secure long_press_timeout "$was"; fi
+  adb uninstall "$PKG.test" >/dev/null || true
+  adb uninstall "$PKG" >/dev/null || true
+}
+
 echo "== assertions"
 if grep -q "Process: ai\.wizards\.os" "$OUT/logcat-crash.txt"; then
   grep -A30 'FATAL EXCEPTION' "$OUT/logcat-crash.txt" | head -60
@@ -88,7 +114,8 @@ if [ "$state" = connect ]; then
   echo "native Connect screen is showing"
   back_stays
   grep -q "$PKG/ai.wizards.os.ConnectActivity" "$OUT/resumed-after-back.txt" || fail "Back moved off Connect"
-  echo "SMOKE OK: installed, launched, alive, no crash; no origin -> Connect; Back stays" | tee "$OUT/result.txt"
+  row_peek
+  echo "SMOKE OK: installed, launched, alive, no crash; no origin -> Connect; Back stays; held chats show their card" | tee "$OUT/result.txt"
   exit 0
 fi
 grep -q "$PKG/ai.wizards.os.MainActivity" "$OUT/resumed.txt" || fail "MainActivity is not the resumed activity"
@@ -100,4 +127,5 @@ if echo "$state" | grep -q offline; then
   echo "native reach screen is showing"
 fi
 back_stays
-echo "SMOKE OK: installed, launched, alive, no crash; $state; Back stays" | tee "$OUT/result.txt"
+row_peek
+echo "SMOKE OK: installed, launched, alive, no crash; $state; Back stays; held chats show their card" | tee "$OUT/result.txt"

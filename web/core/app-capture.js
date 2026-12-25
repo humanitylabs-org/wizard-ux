@@ -71,6 +71,19 @@
       timer = setTimeout(() => reject(fail(code, code === 'storage_failed' ? 'On-device audio storage timed out (timeout).' : code === 'recovery_timeout' ? 'Recorder recovery timed out. Your audio is kept (RECOVERY_TIMEOUT).' : 'Audio stop timed out; the take is kept. Retry Send or Discard.', { detail: 'timeout' })), ms);
     })]).finally(() => clearTimeout(timer));
   }
+  // One report from the Android app's page to the box's private diagnostics collector (also core/chats-swipe.js's
+  // chats.hold). result: codes and numbers only, built by the caller; never page content.
+  async function phoneReport(id, method, result) {
+    if (!W.WizardOSNative || typeof W.fetch !== 'function') return;
+    let platform = ''; try { platform = W.WizardOSNative.platform?.() || ''; } catch (_) {}
+    const version = /^android:([0-9]+\.[0-9]+\.[0-9]+)$/.exec(platform)?.[1];
+    const model = /\b(SM-[A-Z0-9-]{1,20})\b/.exec(navigator.userAgent || '')?.[1] || 'Android-WebView';
+    const payload = { schema: 1, session: { id, model, ...(version ? { appVersion: version } : {}) },
+      events: [{ method, data: { result } }] };
+    return W.fetch('/wizard-os-home/api/diagnostics/scroll-capture', { method: 'POST', credentials: 'same-origin',
+      redirect: 'error', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(3000), keepalive: true });
+  }
   // Use the existing append-only private diagnostics collector (no backend/APK restart).
   // Build every field here: never forward exceptions, rows, blobs, metadata or lock client IDs.
   function storageDiagnostic(operation, error, started, info = {}) {
@@ -108,14 +121,7 @@
       let timer;
       void Promise.race([metadata, new Promise(resolve => { timer = setTimeout(resolve, 300); })]).then(() => {
         clearTimeout(timer);
-        let platform = ''; try { platform = W.WizardOSNative.platform?.() || ''; } catch (_) {}
-        const version = /^android:([0-9]+\.[0-9]+\.[0-9]+)$/.exec(platform)?.[1];
-        const model = /\b(SM-[A-Z0-9-]{1,20})\b/.exec(navigator.userAgent || '')?.[1] || 'Android-WebView';
-        const payload = { schema: 1, session: { id: 'web-storage', model, ...(version ? { appVersion: version } : {}) },
-          events: [{ method: 'storage.' + operation, data: { result } }] };
-        return W.fetch('/wizard-os-home/api/diagnostics/scroll-capture', { method: 'POST', credentials: 'same-origin',
-          redirect: 'error', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
-          signal: AbortSignal.timeout(3000), keepalive: true });
+        return phoneReport('web-storage', 'storage.' + operation, result);
       }).catch(() => {}); // Diagnostics never alter capture custody or admission.
     } catch (_) {}
   }
@@ -1927,6 +1933,7 @@
   }
   // Host-only adapter seam. Apps get only the frozen facade via app-services;
   // never expose configureNative through RPC or allow arbitrary bridge eval.
+  (W.WizCore = W.WizCore || {}).phoneReport = (...a) => phoneReport(...a).catch(() => {});
   W.WizAppCapture = Object.freeze({ version: 1, start: lendOrStart, attach, settle, pending, ack, prepare, discardPrepared, capabilities, getState: state,
     beginVoiceBorrow, endVoiceBorrow, meetingElsewhere, reloadCheck, reconcileReload, pageAudioFree, cancelReloadRecovery, prepareReload, closeApp, staleTakes, rescueTake,
     current(appId) { validate(appId,{}); const r=active?.row.appId===appId ? active.row : [...recoveryLive].map(id=>ownedRows.get(id)).find(r=>r?.appId===appId);

@@ -42,8 +42,8 @@ android {
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         minSdk 28
         targetSdk 36 // Google Play only takes apps targeting Android 16 (API 36) since 31 Aug 2026 (ux#3015)
-        versionCode 207
-        versionName '0.10.143'
+        versionCode 208
+        versionName '0.10.144'
         // Empty default leaves backup unconfigured; the native Photos screen can connect a server.
         buildConfigField 'String', 'PHOTOS_SERVER', javaString(photosServer)
         buildConfigField 'String', 'HOME_URL', javaString(defaultOrigin ? defaultOrigin + '/wizard-os-home/' : '')
@@ -55,6 +55,9 @@ android {
 
     // Exercise the real shared JS bridge in the emulator fixture, not a test-side replacement.
     sourceSets.androidTest.assets.srcDir(rootProject.file('../web/core'))
+    // The whole shell too: RowPeekShellTest opens it in the real app from a stand-in box (wizard-ux issue 3181).
+    sourceSets.androidTest.assets.srcDir(rootProject.file('../web'))
+    sourceSets.androidTest.assets.srcDir(rootProject.file('../tests/fixtures/row-peek-box'))
 
     buildFeatures {
         buildConfig true
