@@ -78,7 +78,9 @@ row_peek() {
   was="$(adb shell settings get secure long_press_timeout | tr -d '\r')"
   for ms in 300 250 400; do
     adb shell settings put secure long_press_timeout "$ms"
+    adb shell am force-stop "$PKG"
     adb shell pm clear "$PKG" >/dev/null
+    sleep 12   # Android ends the cleared app's old window up to 10 s later, and would take a run started before that with it
     adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS || true
     adb logcat -c || true
     adb logcat > "$OUT/row-peek-$ms-logcat.txt" 2>/dev/null & log=$!   # as it goes: a dead emulator leaves its last lines
