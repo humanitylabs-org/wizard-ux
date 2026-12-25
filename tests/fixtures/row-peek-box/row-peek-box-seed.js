@@ -2,6 +2,9 @@
 // Android RowPeekShellTest): a set-up phone, past its welcome, and what a hold needs to be read back.
 (() => {
   if (window !== top) return;
+  // The orb's WebGL kills the CI emulator (its software GPU); the shell draws its plain orb without it, as on phones that lack WebGL.
+  const ctx = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (kind, ...a) { return /webgl/.test(kind) ? null : ctx.call(this, kind, ...a); };
   for (const [k, v] of Object.entries({ 'wos.shell': 'phone', 'wux.shell': 'phone', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': 'nebula',
     'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: {} }) })) if (localStorage.getItem(k) === null) localStorage.setItem(k, v);
   const shown = n => !!n && n.getClientRects().length > 0, all = sel => [...document.querySelectorAll(sel)].filter(shown);

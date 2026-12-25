@@ -70,25 +70,29 @@ back_stays() {
 # A chat held in the real shell shows its preview card, 20 holds of 20, at three Touch and hold delays (wizard-ux issue
 # 3181). The WebView reads the delay once per process, so each delay is its own run. Leaves no app behind.
 row_peek() {
-  local tests="android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk" ms was
+  local tests="android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk" ms was log
   [ -f "$tests" ] || { echo "row peek: no test APK built, skipped"; return 0; }
   adb install -r -g -t "$tests" >/dev/null
+  # The whole shell is heavier than the other tests' pages: raster it on the CPU, not on the emulator's software GPU.
+  adb shell "echo '_ --disable-gpu-rasterization' > /data/local/tmp/webview-command-line" || true
   was="$(adb shell settings get secure long_press_timeout | tr -d '\r')"
   for ms in 300 250 400; do
     adb shell settings put secure long_press_timeout "$ms"
     adb shell pm clear "$PKG" >/dev/null
     adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS || true
     adb logcat -c || true
-    adb shell am instrument -w -e class ai.wizards.os.RowPeekShellTest -e longPressMs "$ms" "$PKG.test/androidx.test.runner.AndroidJUnitRunner" | tee "$OUT/row-peek-$ms.txt"
-    adb logcat -d -s RowPeekShell:I > "$OUT/row-peek-$ms-log.txt" || true
+    adb logcat > "$OUT/row-peek-$ms-logcat.txt" 2>/dev/null & log=$!   # as it goes: a dead emulator leaves its last lines
+    adb shell am instrument -w -e class ai.wizards.os.RowPeekShellTest -e longPressMs "$ms" "$PKG.test/androidx.test.runner.AndroidJUnitRunner" | tee "$OUT/row-peek-$ms.txt" || true
+    kill "$log" 2>/dev/null || true
+    grep RowPeekShell "$OUT/row-peek-$ms-logcat.txt" | cut -c1-600 || true
     if ! grep -q '^OK (1 test)' "$OUT/row-peek-$ms.txt"; then
       adb exec-out screencap -p > "$OUT/row-peek-$ms.png" || true
-      adb logcat -d | tail -n 3000 > "$OUT/row-peek-$ms-logcat.txt" || true
       fail "a held chat did not always show its card (Touch and hold delay $ms ms)"
     fi
     echo "row peek: 20 of 20 holds show the card at Touch and hold delay $ms ms" | tee -a "$OUT/row-peek.txt"
   done
   if [ "$was" = null ] || [ -z "$was" ]; then adb shell settings delete secure long_press_timeout; else adb shell settings put secure long_press_timeout "$was"; fi
+  adb shell rm -f /data/local/tmp/webview-command-line || true
   adb uninstall "$PKG.test" >/dev/null || true
   adb uninstall "$PKG" >/dev/null || true
 }
