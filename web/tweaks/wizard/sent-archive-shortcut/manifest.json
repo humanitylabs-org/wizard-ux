@@ -12,6 +12,6 @@
   "issues": [
     "humanitylabs-org/wizard-ux#3260"
   ],
-  "filed_by": "hacalastudio",
+  "filed_by": "Wizard team",
   "description": "In AI Chats, long-press the Sent tab (or right-click it on a computer) to get an Archive button that opens your archived chats. A normal tap on Sent works as before."
 }
