@@ -52,7 +52,7 @@ import static org.junit.Assert.*;
  * (chats.hold, with the phone's Touch and hold delay).
  *
  * The WebView reads the Touch and hold delay once per process, so tools/android_emulator_smoke.sh runs this class in its
- * own process per delay (-e longPressMs 300, 250, 400). It is not part of the connected test run.
+ * own process per delay (-e longPressMs 300, then 250). It is not part of the connected test run.
  */
 @RunWith(AndroidJUnit4.class)
 public class RowPeekShellTest {

@@ -67,8 +67,9 @@ back_stays() {
   echo "Back stays inside WizardOS"
 }
 
-# A chat held in the real shell shows its preview card, 20 holds of 20, at three Touch and hold delays (wizard-ux issue
-# 3181). The WebView reads the delay once per process, so each delay is its own run. Leaves no app behind.
+# A chat held in the real shell shows its preview card, 20 holds of 20, at two short Touch and hold delays (wizard-ux
+# issue 3181; the default delay runs in RowHoldScenario). The WebView reads the delay once per process, so each is its
+# own run. Leaves the app freshly installed, as it found it.
 row_peek() {
   local tests="android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk" ms was log
   [ -f "$tests" ] || { echo "row peek: no test APK built, skipped"; return 0; }
@@ -76,7 +77,7 @@ row_peek() {
   # The whole shell is heavier than the other tests' pages: raster it on the CPU, not on the emulator's software GPU.
   adb shell "echo '_ --disable-gpu-rasterization' > /data/local/tmp/webview-command-line" || true
   was="$(adb shell settings get secure long_press_timeout | tr -d '\r')"
-  for ms in 300 250 400; do
+  for ms in 300 250; do
     adb shell settings put secure long_press_timeout "$ms"
     adb shell am force-stop "$PKG"
     adb shell pm clear "$PKG" >/dev/null
@@ -97,6 +98,7 @@ row_peek() {
   adb shell rm -f /data/local/tmp/webview-command-line || true
   adb uninstall "$PKG.test" >/dev/null || true
   adb uninstall "$PKG" >/dev/null || true
+  adb install -r -g "$APK" >/dev/null
 }
 
 echo "== assertions"
