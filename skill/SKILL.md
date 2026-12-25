@@ -190,6 +190,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Notifications like a Mac**: Mac-style cards.
 - **Phone steps in Devices**: Tailscale, app, pair.
 - **Projects**: Folders as projects.
+- **Radio lists for stacked questions**: Several questions in one phone reply show their answers as lists.
 - **Reply while offline**: Text and voice, sent on reconnect.
 - **Voice calls in apps**: Voice calls.
 - **Working chats in Inbox**: At its bottom.

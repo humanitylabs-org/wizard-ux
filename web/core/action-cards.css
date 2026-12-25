@@ -97,3 +97,19 @@ html:root .msg.a .ch-rb:has(> .ch-rb-btn.pri:not(.dim, .on)):not(:has(> .ch-rb-b
   color: var(--ch-rb-soft, var(--wz-text-secondary, var(--wz-text)));
 }
 html:root[data-skin="nebula"]:not([data-look]) .msg.a .ch-rb { --ch-rb-soft: color(srgb 0.7137 0.6157 0.8078); }
+/* Stacked questions as radio lists (humanitylabs-org/wizard-ux#3255, switch wizard/stacked-question-lists, off by
+ * default; core/action-cards.js rbListHtml draws the class, on the phone shell only): the question stays at the message's
+ * left edge, its answers sit 16 px in, circles in one column and labels in another, a quiet line from the label on
+ * between rows. The accent is only the picked circle. */
+html:root .msg.a .ch-rb.ch-rb-list { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0; }
+html:root .msg.a .ch-rb.ch-rb-list > .ch-rb-ask { flex: none; margin: 0 0 2px; }
+html:root .msg.a .ch-rb-list > .ch-rb-opt { display: flex; align-items: flex-start; gap: 12px; min-height: 44px; margin: 0 0 0 16px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--wz-text); font: inherit; line-height: 1.35; text-align: left; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+html:root .msg.a .ch-rb-list .ch-rb-dot { flex: none; box-sizing: border-box; width: 18px; height: 18px; margin-top: 13px; border: 1.5px solid var(--wz-text-secondary, var(--wz-text)); border-radius: 50%; }
+html:root .msg.a .ch-rb-list .on > .ch-rb-dot { border: 5.5px solid var(--wz-accent); }
+html:root .msg.a .ch-rb-list .ch-rb-lab { flex: 1 1 0; min-width: 0; align-self: stretch; box-sizing: border-box; padding: 11px 0; overflow-wrap: anywhere; }
+html:root .msg.a .ch-rb-list > .ch-rb-opt + .ch-rb-opt > .ch-rb-lab { border-top: 1px solid var(--wz-border); }
+html:root .msg.a .ch-rb-list > .ch-rb-opt:not(:disabled):active { background: var(--wz-surface); }
+html:root .msg.a .ch-rb-list > .ch-rb-opt:disabled { cursor: default; }
+html:root .msg.a .ch-rb-list > .ch-rb-opt:disabled:not(.on) { opacity: .6; }
+html:root .msg.a .ch-rb-list > .ch-rb-opt[aria-busy="true"] { cursor: progress; }
+html:root .msg.a .ch-rb-list > .ch-rb-opt:focus-visible { outline: 2px solid var(--wz-text); outline-offset: 2px; border-radius: 6px; }
