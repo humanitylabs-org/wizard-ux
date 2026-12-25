@@ -119,8 +119,8 @@ window.WizCore.chatsParts.swipe = function ({ ACT, addFiles, BOOM, ch, CH, chanS
      * it is on screen. Never a row's text, title or id. A tap or a plain scroll sends nothing; a page sends a few at most. */
     const REPORTS = 12, PER_KIND = 2; // the box keeps its newest 50 reports of any kind
     let press = null; const told = new Map();
-    const lag = e => { const t = e?.timeStamp, d = t > 0 ? (window.performance?.now?.() || 0) - t : 0; return d > 0 && d < 5000 ? Math.round(d) : 0; };
-    const traceMark = (name, e) => { const p = press; if (!p) return; if (p.marks.length < 12) p.marks.push([name, Math.round(Date.now() - lag(e) - p.at)]); if (/^pointer(up|cancel)$/.test(name)) { p.up = true; if (!p.out) { p.out = 'lost'; traceSend(p); } } };
+    const lag = e => { const t = e?.type === 'contextmenu' ? 0 : e?.timeStamp, /* Android stamps its contextmenu with the finger's landing: no news in it */ d = t > 0 ? (window.performance?.now?.() || 0) - t : 0; return d > 0 && d < 5000 ? Math.round(d) : 0; };
+    const traceMark = (name, e) => { const p = press; if (!p) return; if (p.marks.length < 12) p.marks.push([name, Math.round(Date.now() - lag(e) - p.at)]); if (/^pointer(up|cancel)$/.test(name)) { p.up = true; if (!p.out) { p.out = 'lost'; traceSend(p); } p.tell?.(); } };
     const traceStart = (e, row, at, late) => {
       press = null; if (!window.WizardOSNative || e.pointerType === 'mouse') return;
       const d = row.dataset, kind = d.chnotif ? 'alert' : d.chibrecrow ? 'task' : d.chchan ? 'channel' : d.chsent ? 'sent' : 'thread';
@@ -136,9 +136,12 @@ window.WizCore.chatsParts.swipe = function ({ ACT, addFiles, BOOM, ch, CH, chanS
       const seen = !!hit && card.contains(hit), key = [p.out, p.via, p.kind, seen].join(), n = told.get(key) || 0;
       if (n >= PER_KIND || [...told.values()].reduce((a, b) => a + b, 0) >= REPORTS) return; told.set(key, n + 1);
       let longPressMs = null; try { longPressMs = window.WizardOSNative.longPressMs?.() ?? null; } catch (_) {} // null: an app older than 0.10.144
-      window.WizCore.phoneReport?.('web-chats-hold', 'chats.hold', { kind: p.kind, pointer: p.pointer, pills: p.pills, out: p.out, via: p.via, ms, late: p.late, far: Math.round(p.far), marks: p.marks,
+      const report = { kind: p.kind, pointer: p.pointer, pills: p.pills, out: p.out, via: p.via, ms, late: p.late, far: Math.round(p.far), marks: p.marks,
         peek: opened ? chatVars.peekWhy || '' : '', sheet: !!sheet, card: r ? [Math.round(r.width), Math.round(r.height)] : null, seen, longPressMs,
-        safe: /[?&]safe=1/.test(window.location?.search || ''), release: /[?&]v=([\w.-]{1,40})/.exec(document.querySelector('script[src*="core/chats-swipe.js"]')?.src || '')?.[1] || '' });
+        safe: /[?&]safe=1/.test(window.location?.search || ''), release: /[?&]v=([\w.-]{1,40})/.exec(document.querySelector('script[src*="core/chats-swipe.js"]')?.src || '')?.[1] || '' };
+      // Sent once the finger is up (its marks belong in it), or 3 s later.
+      p.tell = () => { p.tell = null; window.WizCore.phoneReport?.('web-chats-hold', 'chats.hold', report); };
+      if (p.up || !opened) p.tell(); else setTimeout(() => p.tell?.(), 3000);
     }
     /* The hold opens the row's menu (and its peek, issue 3181). The 480 ms timer is one way in; Android's own long-press
      * (~400 ms, wizard-ux issue 3181: James's WebView) can get there first with `contextmenu` and/or `pointercancel`
@@ -152,7 +155,7 @@ window.WizCore.chatsParts.swipe = function ({ ACT, addFiles, BOOM, ch, CH, chanS
       clearTimeout(q.t); chatVars.lpUntil = Date.now() + 700; if (chatVars.swipeOpen) closeSwipe(true);
       chatVars.lpHeld = q.pid; if (!q.mouse) chatVars.lpTouchAt = Date.now(); /* a finger or pen hold: Android's own contextmenu follows it */ traceOpen(via); try { rowMenu(q.wid, q.row); } finally { chatVars.lp = null; } return true;
     };
-    const stillHeld = (q, ms, e) => !!q && !q.moved && q.far <= 10 && Date.now() - lag(e) - (q.at || 0) >= ms;
+    const stillHeld = (q, ms, e) => !!q && !q.moved && q.far <= 10 && (!ms || Date.now() - lag(e) - (q.at || 0) >= ms); // no ms: still is enough
     const lpEnd = e => {
       traceMark('pointerup', e);
       if (stillHeld(chatVars.lp, 480, e) && holdNow('late-lift')) { chatVars.lpHeld = null; chatVars.lpUntil = Date.now() + 700; return; } // the timer ran late
@@ -183,7 +186,7 @@ window.WizCore.chatsParts.swipe = function ({ ACT, addFiles, BOOM, ch, CH, chanS
     };
     root.addEventListener('pointerup', lpEnd); root.addEventListener('pointercancel', lpCancel);
     // Right-click (a mouse) opens the same sheet; a finger or pen hold already did (its contextmenu comes ~20 ms after).
-    root.addEventListener('contextmenu', e => { const row = e.target.closest(ROW_MENU); if (!row) return; e.preventDefault(); traceMark('contextmenu', e); if (chatVars.lp?.touch && stillHeld(chatVars.lp, 0, e)) { holdNow('contextmenu'); return; } if (!chatVars.rowSheet && !chatVars.lp && !(Date.now() - (chatVars.lpTouchAt || 0) < 700)) { traceOpen('contextmenu-after'); chatVars.lpUntil = Date.now() + 700; rowMenu(idOf(row), row); } });
+    root.addEventListener('contextmenu', e => { const row = e.target.closest(ROW_MENU); if (!row) return; e.preventDefault(); traceMark('contextmenu', e); if (chatVars.lp?.touch && stillHeld(chatVars.lp, 0)) { holdNow('contextmenu'); return; } if (!chatVars.rowSheet && !chatVars.lp && !(Date.now() - (chatVars.lpTouchAt || 0) < 700)) { traceOpen('contextmenu-after'); chatVars.lpUntil = Date.now() + 700; rowMenu(idOf(row), row); } });
     // Paste, drag/drop and the Enter policy come from the shared WizComposerInput (web/core/composer-input.js), the
     // same implementation apps get as WizardApp.composer: files go to addFiles (the paperclip upload path), text
     // pastes insert from the event snapshot (dictation-app safe), an empty paste explains how to get the take back.

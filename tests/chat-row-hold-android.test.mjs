@@ -136,3 +136,12 @@ test('the Android app tells the box what a hold did, once per kind twice at most
   assert.doesNotMatch(JSON.stringify(w.told), /Plan the trip|s1/);
   const web = holdWorld(); web.ev('pointerdown'); web.wait(480); web.ev('pointerup'); web.wait(1000); assert.equal(web.told.length, 0);
 });
+
+test('the real WebView stamps its contextmenu with the finger\'s landing (emulator, 25 Dec 2026): still a hold, told with its real time and the lift', () => {
+  const w = holdWorld({ clock: true, native: true });
+  w.ev('pointerdown', { ago: 20 }); w.wait(230); w.ev('contextmenu', { ago: 251 }); assert.equal(w.menus().length, 1, 'stamped 1 ms before the landing');
+  w.wait(1000); assert.equal(w.told.length, 0, 'the finger is still down');
+  w.ev('pointerup'); w.wait(0);
+  assert.equal(w.menus().length, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(w.told[0][2].marks)), [['pointerdown', 0], ['contextmenu', 250], ['menu', 250], ['pointerup', 1250]]);
+});

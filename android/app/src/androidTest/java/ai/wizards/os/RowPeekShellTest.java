@@ -101,6 +101,8 @@ public class RowPeekShellTest {
             assertEquals(told.get(0), "opened", r.getString("out"));
             assertTrue("the card was on screen: " + r, r.getBoolean("seen"));
             assertEquals("the phone's own delay is in it: " + r, ViewConfiguration.getLongPressTimeout(), r.getInt("longPressMs"));
+            String marks = r.getJSONArray("marks").toString();
+            assertTrue("the finger's own times are in it: " + r, marks.contains("\"pointerup\"") || marks.contains("\"pointercancel\""));
             assertFalse("never a row's id or text: " + told, told.toString().contains("qa-row") || told.toString().contains("Chat number"));
         } finally {
             //noinspection ResultOfMethodCallIgnored
