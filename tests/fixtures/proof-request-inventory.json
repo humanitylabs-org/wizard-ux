@@ -553,6 +553,18 @@
       "kind": "write-or-stream",
       "note": "Not reached by qa-instant-ui-taps, qa-offline-popup or qa-search-archive-routed (panel, write, stream or other app is not opened). Refused and collected, never answered, if a flow reaches it."
     },
+    "/wizard/v1/user-files": {
+      "status": "not-exercised",
+      "source": "web/core/files.js",
+      "kind": "read",
+      "note": "Switch wizard/quick-file-share (off by default): the file picker an app opens. Exercised by tests/qa-quick-file-share.cjs."
+    },
+    "/wizard/v1/user-files/content": {
+      "status": "not-exercised",
+      "source": "web/core/files.js",
+      "kind": "write-or-stream",
+      "note": "Switch wizard/quick-file-share (off by default): the one file the owner picks. Exercised by tests/qa-quick-file-share.cjs."
+    },
     "/wizard/files/upload": {
       "status": "not-exercised",
       "source": "web/core/chats.js",

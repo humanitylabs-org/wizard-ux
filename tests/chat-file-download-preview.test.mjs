@@ -13,7 +13,7 @@ import { parseCsp, nginxCsp, serverPyCsp } from './fixtures/w1-csp.mjs';
 const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
 const chats = withParts(read('../web/core/chats.js')), kit = read('../web/core/chat-kit.js'), css = read('../web/core/chats.css');
 const start = chats.indexOf('  function mediaBtn(c, m) {'), end = chats.indexOf('  function mediaBlock(', start);
-const mediaBtn = vm.runInNewContext('(' + chats.slice(start, end).trim() + ')', { esc: String, fsize: b => b + ' B', PLAY_SVG: '<svg/>', CLIP_SVG: '<svg/>', DL_SVG: '<svg/>' });
+const mediaBtn = vm.runInNewContext('(' + chats.slice(start, end).trim() + ')', { esc: String, fsize: b => b + ' B', PLAY_SVG: '<svg/>', CLIP_SVG: '<svg/>', DL_SVG: '<svg/>', SHARE_SVG: '<svg/>' });
 
 test('a file card carries its own Download button beside the view tap target', () => {
   const c = { media: [] };
