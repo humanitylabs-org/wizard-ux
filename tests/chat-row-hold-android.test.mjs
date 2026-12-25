@@ -145,3 +145,12 @@ test('the real WebView stamps its contextmenu with the finger\'s landing (emulat
   assert.equal(w.menus().length, 1);
   assert.deepEqual(JSON.parse(JSON.stringify(w.told[0][2].marks)), { pointerdown: 0, contextmenu: 250, menu: 250, pointerup: 1250 });
 });
+
+test('a WebView whose long-press sends only a cancel (emulator, Android 14): stamped with the landing it is the hold, also on a busy page; a scroll\'s cancel is not', () => {
+  const w = holdWorld({ clock: true, native: true }); w.ev('pointerdown', { ago: 25 }); w.wait(200); w.ev('pointercancel', { ago: 226 }); w.wait(1000);
+  assert.equal(w.menus().length, 1); assert.deepEqual([w.told[0][2].why, w.told[0][2].marks.pointercancel], ['long-press-cancel', 225]);
+  const busy = holdWorld({ clock: true }); busy.ev('pointerdown', { ago: 304 }); busy.wait(2); busy.ev('pointercancel', { ago: 306 }); busy.wait(600);
+  assert.equal(busy.menus().length, 1, 'both events reach a busy page together');
+  const scroll = holdWorld({ clock: true }); scroll.ev('pointerdown', { ago: 5 }); scroll.wait(200); scroll.ev('pointercancel'); scroll.wait(600);
+  assert.equal(scroll.menus().length, 0);
+});

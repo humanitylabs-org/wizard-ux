@@ -81,7 +81,7 @@ window.WizCore.chatsParts.swipe = function ({ ACT, addFiles, BOOM, ch, CH, chanS
     root.addEventListener('pointerover', e => { if (e.pointerType !== 'mouse') return; const row = e.target.closest?.('.ch-list [data-chopen]'); if (row && row !== root._warmRow) { root._warmRow = row; clearTimeout(root._warmT); root._warmT = setTimeout(() => LIVE.warm?.(row.dataset.chopen), 90); } });
     root.addEventListener('pointerdown', e => {
       const row = e.target.closest(ROW_MENU); if (!row || e.button > 0) return;
-      const late = lag(e), at = Date.now() - late; // when the finger landed, not when a busy page got to it (issue 3181)
+      landed = 0; const late = lag(e), at = Date.now() - late; landed = e.timeStamp > 0 ? e.timeStamp : 0; // when the finger landed, not when a busy page got to it (issue 3181)
       traceStart(e, row, at, late);
       if (row.dataset.chopen) LIVE.warm?.(row.dataset.chopen);
       const wid = idOf(row);
@@ -119,7 +119,10 @@ window.WizCore.chatsParts.swipe = function ({ ACT, addFiles, BOOM, ch, CH, chanS
      * it is on screen. Never a row's text, title or id. A tap or a plain scroll sends nothing; a page sends a few at most. */
     const REPORTS = 12, PER_KIND = 2; // the box keeps its newest 50 reports of any kind
     let press = null; const told = new Map();
-    const lag = e => { const t = e?.type === 'contextmenu' ? 0 : e?.timeStamp, /* Android stamps its contextmenu with the finger's landing: no news in it */ d = t > 0 ? (window.performance?.now?.() || 0) - t : 0; return d > 0 && d < 5000 ? Math.round(d) : 0; };
+    // How late the page got an event. A long-press's own events (contextmenu, and the pointercancel that can come instead)
+    // carry the time the finger landed (seen on Android 14 and 16): that names them, and says nothing about lateness.
+    let landed = 0; const byLongPress = e => landed > 0 && e?.timeStamp > 0 && e.timeStamp <= landed + 1;
+    const lag = e => { const t = e?.timeStamp, d = t > 0 && !byLongPress(e) ? (window.performance?.now?.() || 0) - t : 0; return d > 0 && d < 5000 ? Math.round(d) : 0; };
     const traceMark = (name, e) => { const p = press; if (!p) return; const ms = Math.round(Date.now() - lag(e) - p.at); p.last = ms; if (!(name in p.marks)) p.marks[name] = ms; if (/^pointer(up|cancel)$/.test(name)) { p.up = true; if (!p.out) { p.out = 'lost'; traceSend(p); } p.tell?.(); } };
     const traceStart = (e, row, at, late) => {
       press = null; if (!window.WizardOSNative || e.pointerType === 'mouse') return;
@@ -149,7 +152,8 @@ window.WizCore.chatsParts.swipe = function ({ ACT, addFiles, BOOM, ch, CH, chanS
      * on a finger that stayed put, and a busy page can run the timer late, after the lift. Each of those is the same
      * hold, never a dropped one: a cancel or lift that comes this late on a still finger is not a scroll or a tap.
      * A finger's `contextmenu` is Android saying long-press, however early the phone's Touch and hold delay makes it;
-     * only a bare cancel needs a time, since a starting scroll cancels too. Times are the events' own (lag above). */
+     * so is a cancel stamped by the long-press (byLongPress above: some WebViews send only that, no contextmenu). Any other
+     * cancel needs a time, since a starting scroll cancels too. Times are the events' own (lag above). */
     const HOLD_EARLY = 350; // a scroll gives up the finger well before this
     const holdNow = via => {
       const q = chatVars.lp; if (!q || q.moved || window.WosSkinHost?.claimed(q.pid)) return false;
@@ -177,7 +181,7 @@ window.WizCore.chatsParts.swipe = function ({ ACT, addFiles, BOOM, ch, CH, chanS
     };
     const lpCancel = e => {
       traceMark('pointercancel', e);
-      if (chatVars.lp?.touch && stillHeld(chatVars.lp, HOLD_EARLY, e) && holdNow('cancel')) { chatVars.lpHeld = null; chatVars.lpUntil = Date.now() + 700; return; } // Android's long-press took the finger
+      if (chatVars.lp?.touch && stillHeld(chatVars.lp, byLongPress(e) ? 0 : HOLD_EARLY, e) && holdNow(byLongPress(e) ? 'long-press-cancel' : 'cancel')) { chatVars.lpHeld = null; chatVars.lpUntil = Date.now() + 700; return; } // Android's long-press took the finger
       if (chatVars.lpHeld !== null) { chatVars.lpHeld = null; chatVars.lpUntil = Date.now() + 700; }
       if (!chatVars.lp) return; const q = chatVars.lp; chatVars.lp = null; clearTimeout(q.t); traceDrop('cancelled');
       try { q.row.releasePointerCapture?.(q.pointerId); } catch (_) {}
