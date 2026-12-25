@@ -61,38 +61,9 @@
   // Reviewed receivers offered before the app has ever been opened on this device (fresh install, new phone,
   // cleared storage). Until the catalog carries a manifest share declaration, this list is the only default; the
   // app's own WizardApp.share.receive registration replaces it (and adds its people) the first time it runs.
-  // Images stay out of the default until a Messenger that stages images (wizard-messenger#8) registers them itself:
-  // an older, never-opened Messenger offered an image would leave it pending until expiry.
-  // `switched`: a kind the app takes only while one of its own feature switches is on (wizard.app-switches/1). The
-  // App Manager's one catalog says so without loading the app, so a file is offered to Messenger in a window that has
-  // never opened it (wizard-ux issue 1625); a known switch state wins over the cached registration for that kind.
-  const DEFAULTS = Object.freeze({ messenger: Object.freeze({ accepts: Object.freeze(['text', 'url']), targets: Object.freeze([]), switched: Object.freeze({ file: 'messenger:share-files' }) }) });
-  // App switch states from store-install/_feature-switches: id -> true/false; a switch the catalog doesn't list is unknown.
-  const sw = { on: null, at: 0, read: null };
-  const homeUrl = p => { try { return new URL(p, document.baseURI || location.href).pathname; } catch (_) { return '/wizard-os-home/' + p; } };
-  function readSwitches() {
-    if (sw.read) return sw.read;
-    if (Date.now() - sw.at < 60000 || typeof window.fetch !== 'function') return Promise.resolve();
-    const ac = typeof AbortController === 'function' ? new AbortController() : null, timer = setTimeout(() => ac?.abort(), 8000);
-    sw.read = window.fetch(homeUrl('store-install/_feature-switches'), { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' }, ...(ac ? { signal: ac.signal } : {}) })
-      .then(r => (r.ok ? r.json() : null)).then(d => {
-        if (!d || !Array.isArray(d.switches)) return;
-        const on = new Map(); for (const x of d.switches) if (x && x.kind === 'app' && typeof x.id === 'string') on.set(x.id, x.on === true);
-        sw.on = on;
-      }, () => {}).finally(() => { clearTimeout(timer); sw.read = null; sw.at = Date.now(); });
-    return sw.read;
-  }
-  // Read ahead (never waited on: a Share tap opens the sheet, or goes out, in the same gesture): when a file is about to
-  // be shareable (the media viewer opened one) and on every share, for the next one.
-  function prime(kind) {
-    if (Object.entries(DEFAULTS).some(([id, d]) => d.switched?.[kind] && installed(id))) void readSwitches();
-    void readBox();
-  }
-  function takes(id, r, kind) {
-    const key = DEFAULTS[id]?.switched?.[kind];
-    if (key && sw.on?.has(key)) return sw.on.get(key);
-    return !!r?.accepts?.includes(kind);
-  }
+  // Messenger takes every kind, on for everyone (wizard-messenger issue 314), so a PDF or photo from a chat lists it in
+  // a window that has never opened it (wizard-os issue 1855).
+  const DEFAULTS = Object.freeze({ messenger: Object.freeze({ accepts: Object.freeze(['text', 'url', 'image', 'file']), targets: Object.freeze([]) }) });
   /* People on the box (wizard-ux issue 1627, on for everyone). The targets an app publishes
    * (id, name, detail only, in the app's own order: no activity times, never shared content) are also kept in one small
    * file in the owner's Files, Pages/wizard-share/people.json, through the Agent Service Pages file API that Look sync
@@ -166,7 +137,7 @@
     });
   }
   if (typeof setTimeout === 'function') setTimeout(boxStart, 0);
-  const live = kind => Object.entries({ ...DEFAULTS, ...receivers }).filter(([id, r]) => takes(id, r, kind) && installed(id));
+  const live = kind => Object.entries({ ...DEFAULTS, ...receivers }).filter(([id, r]) => r?.accepts?.includes(kind) && installed(id));
   const rank = key => { const i = recent.indexOf(key); return i < 0 ? 1e6 : i; };
   function people(kind) {
     // Cached metadata from every registered receiver; never open/unlock an app to choose a person.
@@ -538,7 +509,7 @@
   function show(payload, native) {
     payload = itemPayload(payload);
     if (!payload) return Promise.resolve('unsupported');
-    prime(payload.kind);
+    void readBox();
     const kind = payload.kind, from = origin(), agents = agentsFor(kind, from);
     if (!wants(kind) && !agents.length) return native();
     if (open) close('cancelled');
@@ -585,7 +556,7 @@
   const back = () => (dropLayer() ? 'share-send' : close('cancelled') ? 'share-sheet' : null);
   const claimed = !!window.WizAppServices?.claimShare?.(Object.freeze({ register, setTargets, pending, ack, deliver }));
   if (!claimed) console.warn('WosShareSheet: app services already claimed; apps cannot receive shares');
-  window.WosShareSheet = Object.freeze({ show, wants: kind => wants(kind), prime: kind => { prime(kind); }, back, isOpen: () => !!open || !!layer, handoffs: () => handoffs,
+  window.WosShareSheet = Object.freeze({ show, wants: kind => wants(kind), prime: () => { void readBox(); }, back, isOpen: () => !!open || !!layer, handoffs: () => handoffs,
     _state: () => ({ receivers, recent, pending: pendingItems.map(x => ({ id: x.id, appId: x.appId, target: x.target })) }),
     _people: kind => people(kind).map(p => p.id),
     _agents: (kind, from) => agentsFor(kind, { chat: false, agent: '', private: false, incognito: false, ...(from || {}) }).map(a => a.id), _quote: p => quoteOf(p),

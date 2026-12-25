@@ -1,7 +1,7 @@
 // Browser QA for wizard-ux issue 1627: Share on a chat file (.md) in a window that has never opened Messenger shows
 // Messenger's recent people in the People row, and picking one puts the file in that chat.
-// Real Chromium, the real chat-kit.js + share-sheet.js + media viewer, a fake box that answers the App Manager switch
-// catalog (messenger:share-files on) and the Agent Service Pages file API (versioned GET/PUT, 409 on a stale save).
+// Real Chromium, the real chat-kit.js + share-sheet.js + media viewer, a fake box that answers the Agent Service
+// Pages file API (versioned GET/PUT, 409 on a stale save).
 //  1. Window A (its own profile): Messenger runs there and publishes its recent chats (WizardApp.share.receive with
 //     targets, through the same app-services ops the real frame uses).
 //  2. Window B (a fresh profile: no wos.share.receivers.v1, Messenger never ran): open a chat's .md file, Share.
@@ -30,7 +30,6 @@ function serve() {
     const u = new URL(req.url, 'http://x'), json = (s, v) => { res.writeHead(s, { 'content-type': 'application/json' }); res.end(JSON.stringify(v)); };
     if (u.pathname === '/wizard-os-home/index.html') { res.writeHead(200, { 'content-type': 'text/html' }); return res.end(page()); }
     if (u.pathname === `/wizard/attachments/${ID}`) { res.writeHead(200, { 'content-type': 'text/markdown' }); return res.end(BODY); }
-    if (u.pathname === '/wizard-os-home/store-install/_feature-switches') return json(200, { switches: [{ id: 'messenger:share-files', kind: 'app', app: 'messenger', on: true }], apps: [{ id: 'messenger', name: 'Messenger', ok: true }] });
     if (u.pathname === '/wizard/v1/pages/wizard-share/people.json') {
       if (req.method === 'GET') { box.gets++; return box.text == null ? json(404, { error: 'file_not_found' }) : json(200, { text: box.text, version: box.version }); }
       if (req.method === 'PUT') {
