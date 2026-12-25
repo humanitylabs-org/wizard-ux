@@ -655,7 +655,7 @@
     if (!dock) {
       dock = document.createElement('div'); dock.className = 'ch-pdock wapp-tabs';
       const bar = document.createElement('nav'); bar.className = 'ch-pbar'; bar.setAttribute('role', 'tablist'); dock.append(bar);
-      bar.addEventListener('click', e => { e.stopPropagation(); const b = e.target.closest('button[data-tab]'); if (b?.dataset.held) { delete b.dataset.held; return; } const cur = frames.get(st.frame) === st ? st : null; if (b && cur) tabTap(cur, b.dataset.tab); });
+      bar.addEventListener('click', e => { e.stopPropagation(); const b = e.target.closest('button[data-tab]'); if (tookHold(b)) return; const cur = frames.get(st.frame) === st ? st : null; if (b && cur) tabTap(cur, b.dataset.tab); });
       bindTabHold(bar, () => frames.get(st.frame) === st ? st : null);
       win.append(dock);
     }
@@ -695,19 +695,31 @@
   // 8 px, a lift or a cancel first: nothing), a right-click, or the Menu key / Shift+F10 sends `--tab-hold`; the click
   // that ends a long-press is dropped, so it never also picks the tab. A mouse only holds by right-click.
   function bindTabHold(bar, current) {
-    let timer = null, x0 = 0, y0 = 0;
+    bindHold(bar, 'button[data-tab][data-hold]', b => { const cur = current(); if (cur) tabTap(cur, b.dataset.tab, TAB_HOLD_TOOL, tabRect(cur, b)); });
+  }
+  /* The hold itself, shared with the Sent pill of AI Chats (wizard-ux issue 3260, core/chats-sent.js): `sel` the buttons
+   * under `bar` that take one, `mouse` also a mouse button held still. tookHold(button) is true once for the click that
+   * ends a hold; it lapses soon after the lift, because Android sends no click then and the next tap is a real one. */
+  const heldTill = new WeakMap(), HELD_CLICK_MS = 700;
+  const tookHold = b => { const till = b ? heldTill.get(b) || 0 : 0; if (b) heldTill.delete(b); return till > Date.now(); };
+  function bindHold(bar, sel, fire, { mouse = false } = {}) {
+    let timer = null, down = null, x0 = 0, y0 = 0;
     const cancel = () => { if (timer) { clearTimeout(timer); timer = null; } };
-    const fire = b => { const cur = current(); if (cur) tabTap(cur, b.dataset.tab, TAB_HOLD_TOOL, tabRect(cur, b)); };
-    const held = e => e.target?.closest?.('button[data-tab][data-hold]');
+    const lift = () => { cancel(); if (down && heldTill.has(down)) heldTill.set(down, Date.now() + HELD_CLICK_MS); down = null; };
+    const held = e => e.target?.closest?.(sel);
     bar.addEventListener('pointerdown', e => {
-      const b = held(e); cancel(); if (!b) return; delete b.dataset.held;
-      if (e.button > 0 || e.pointerType === 'mouse') return;
-      x0 = e.clientX; y0 = e.clientY;
-      timer = setTimeout(() => { timer = null; b.dataset.held = '1'; navigator.vibrate?.(10); fire(b); }, TAB_HOLD_MS);
+      const b = held(e); cancel(); if (!b) return; heldTill.delete(b);
+      if (e.button > 0 || (e.pointerType === 'mouse' && !mouse)) return;
+      x0 = e.clientX; y0 = e.clientY; down = b;
+      timer = setTimeout(() => { timer = null; heldTill.set(b, Infinity); navigator.vibrate?.(10); fire(b); }, TAB_HOLD_MS);
     });
     bar.addEventListener('pointermove', e => { if (timer && Math.hypot(e.clientX - x0, e.clientY - y0) > 8) cancel(); });
-    for (const k of ['pointerup', 'pointercancel', 'pointerleave']) bar.addEventListener(k, cancel);
-    bar.addEventListener('contextmenu', e => { const b = held(e); if (!b) return; e.preventDefault(); if (b.dataset.held) return; cancel(); fire(b); });
+    for (const k of ['pointerup', 'pointercancel', 'pointerleave']) bar.addEventListener(k, lift);
+    bar.addEventListener('contextmenu', e => {
+      const b = held(e); if (!b) return; e.preventDefault(); if (heldTill.has(b)) return;
+      if (timer) heldTill.set(b, Infinity); // Android's own long-press came first: its lift is no tap either
+      cancel(); fire(b);
+    });
     bar.addEventListener('keydown', e => { const b = held(e); if (!b || !(e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey))) return; e.preventDefault(); fire(b); });
   }
   function setTabs(st, list) {
@@ -1651,7 +1663,7 @@
   }
   // The shell is about to load a page in this window itself (location.replace keeps src as it was): see trackNav.
   const expectLoad = frame => { const st = frames.get(frame); if (st) st.navExpect = true; };
-  window.WizAppServices = Object.freeze({ expectLoad, fresh: Object.freeze({ tick: freshTick, tool: freshTool, look: lookTick }), voiceCommand, runVoiceCommand, authorized: frame => { const st = frames.get(frame); return valid(st, st?.doc); }, version: VERSION, claimShare, attach, connect, back, home, guardBack, ownsThreadLink, appsClosed, trackOpenApps,
+  window.WizAppServices = Object.freeze({ bindHold, tookHold, expectLoad, fresh: Object.freeze({ tick: freshTick, tool: freshTool, look: lookTick }), voiceCommand, runVoiceCommand, authorized: frame => { const st = frames.get(frame); return valid(st, st?.doc); }, version: VERSION, claimShare, attach, connect, back, home, guardBack, ownsThreadLink, appsClosed, trackOpenApps,
     titlebar: Object.freeze({ render: renderTools }),
     menu: Object.freeze({ of: menuOf, onBar: menuOnBar }), // an app's own bar-tile menu (wizard-ux issues 2854, 2860)
     chatActions, // an app's quick actions for its new chats (wizard-ux issue 2629, on for everyone)

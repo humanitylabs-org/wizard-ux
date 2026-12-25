@@ -151,6 +151,7 @@ import { engages, commits, COMMIT_PX } from './swipe-intent.js';
       }, { passive: true });
       api.listen(root, 'touchmove', e => {
         if (!sw) return;
+        if (!sw.on && window.WosContextMenu?.isOpen) { sw = null; return; } // the finger that held a menu open (the Sent pill's) is no swipe
         // d: travel the way this swipe may go (right for Back; toward the other page on the home).
         const t = e.touches[0], raw = t.clientX - sw.x, dy = Math.abs(t.clientY - sw.y);
         // The pill bar: a finger going left steps to the next list (Inbox -> Sent -> Archived), right to the one before;

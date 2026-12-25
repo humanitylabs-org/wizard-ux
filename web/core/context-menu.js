@@ -1,9 +1,11 @@
 /* Shared pointer/keyboard action menu. Shells call back() first in their Back stack.
- * open({ anchor, x?, y?, label?, items: [{ label, action, icon? }], onClose?, stay? })
- * icon: a name from ICONS below ('picture', 'camera', 'file', 'chat', 'folder'); the row gets a round tile with that icon and a taller
+ * open({ anchor, x?, y?, label?, items: [{ label, action, icon? }], onClose?, stay?, shade?, above? })
+ * icon: a name from ICONS below ('picture', 'camera', 'file', 'chat', 'folder', 'archive'); the row gets a round tile with that icon and a taller
  * touch target. Unknown names are ignored, so a row never shows a broken icon.
  * Without x/y it sits under the anchor, or above it when there is no room below (a composer's +).
  * stay: follow the anchor on scroll/resize instead of closing (a phone keyboard going down).
+ * shade: a tap outside only closes the menu; it never also presses what is under it.
+ * above: over the anchor even when there is room below (a bar at the foot of the screen).
  * onClose: called when it closes without a choice (outside tap, Back, Tab).
  * attach(input, anchor, opts): the Android app's Photo or video / Camera / File menu for a file input.
  * The selection/link menus own specialized selection/download gestures and are not
@@ -17,6 +19,7 @@
     camera: ['M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z', 'M9 13a3 3 0 1 0 6 0a3 3 0 1 0-6 0'],
     file: ['m21.4 11-9.2 9.2a6 6 0 0 1-8.5-8.5l8.6-8.6A4 4 0 1 1 18 8.8l-8.6 8.6a2 2 0 0 1-2.8-2.8l8.5-8.5'],
     chat: ['M4 5h16v11H9l-5 4z'],
+    archive: ['M4 5h16v4H4z', 'M6 9v10h12V9', 'M10 13h4'],
     folder: ['M3 6a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z'],
   };
   const iconTile = (doc, name) => {
@@ -30,14 +33,14 @@
   };
   function close(restoreFocus = true) {
     if (!current) return false;
-    const { panel, anchor, abort, onClose } = current; current = null;
-    abort.abort(); panel.remove();
+    const { panel, cover, anchor, abort, onClose } = current; current = null;
+    abort.abort(); panel.remove(); cover?.remove();
     try { onClose?.(); } catch (e) {}
     // paintBar may replace the trigger while the menu is open.
     if (restoreFocus && anchor?.isConnected) anchor.focus({ preventScroll: true });
     return true;
   }
-  function open({ anchor, x, y, label = 'Actions', items, onClose, stay = false }) {
+  function open({ anchor, x, y, label = 'Actions', items, onClose, stay = false, shade = false, above = false }) {
     close(false);
     const doc = anchor?.ownerDocument || document, win = doc.defaultView;
     const abort = new AbortController(), signal = abort.signal;
@@ -52,14 +55,24 @@
       button.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); if (current) current.onClose = null; close(false); item.action(); });
       panel.appendChild(button);
     }
-    doc.body.appendChild(panel); current = { panel, anchor, abort, onClose };
+    // The cover takes the whole outside tap: closing on its press would leave the click to what is under the finger. The
+    // press that opened the menu is still down when the cover appears, so only a press that starts on it counts.
+    const cover = shade ? doc.createElement('div') : null;
+    if (cover) {
+      let pressed = false; cover.className = 'wos-cm-cover';
+      cover.addEventListener('pointerdown', () => { pressed = true; });
+      cover.addEventListener('click', e => { e.stopPropagation(); if (pressed) close(false); });
+      cover.addEventListener('contextmenu', e => { e.preventDefault(); if (pressed) close(false); });
+      doc.body.appendChild(cover);
+    }
+    doc.body.appendChild(panel); current = { panel, cover, anchor, abort, onClose };
     const fixed = Number.isFinite(x) && Number.isFinite(y);
     const place = () => {
       const a = anchor?.getBoundingClientRect(), r = panel.getBoundingClientRect();
       let px = x, py = y;
       if (!fixed) {
         px = a?.left || 8; py = (a?.bottom || 8) + 6;
-        if (a && py + r.height > win.innerHeight - 8 && a.top - r.height - 6 >= 8) py = a.top - r.height - 6;
+        if (a && (above || py + r.height > win.innerHeight - 8) && a.top - r.height - 6 >= 8) py = a.top - r.height - 6;
       }
       panel.style.left = Math.max(8, Math.min(px, win.innerWidth - r.width - 8)) + 'px';
       panel.style.top = Math.max(8, Math.min(py, win.innerHeight - r.height - 8)) + 'px';
@@ -76,7 +89,7 @@
       const next = e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : (at + (e.key === 'ArrowUp' ? -1 : 1) + n) % n;
       buttons[next]?.focus({ preventScroll: true });
     }, { signal });
-    doc.addEventListener('pointerdown', e => { if (!panel.contains(e.target)) close(false); }, { capture: true, signal });
+    doc.addEventListener('pointerdown', e => { if (!panel.contains(e.target) && !(cover && e.target === cover)) close(false); }, { capture: true, signal });
     // A press inside a hosted frame blurs its parent window.
     win.addEventListener('blur', () => close(false), { signal });
     win.addEventListener('scroll', e => { if (!panel.contains(e.target)) moved(); }, { capture: true, signal });

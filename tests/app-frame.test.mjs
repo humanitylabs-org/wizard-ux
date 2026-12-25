@@ -117,6 +117,21 @@ test('(phone): a hold on a hold tab goes back as --tab-hold, never as a tap', as
   // An app can never use the reserved tool id as its own.
   assert.throws(() => f.service.titlebar.set([{ id: '--tab-hold', kind: 'button', icon: 'search', label: 'x' }]));
 });
+// wizard-ux issue 3260: the same hold, shared with AI Chats' Sent pill (WizAppServices.bindHold / tookHold).
+test('bindHold: a mouse holds only when asked; the lift counts once and lapses, so a later tap is a tap', async () => {
+  const { bindHold, tookHold } = fixture().window.WizAppServices, b = new El('button'), hits = [], nap = ms => new Promise(r => setTimeout(r, ms));
+  const ev = pointerType => ({ button: 0, pointerType, clientX: 5, clientY: 5, preventDefault() {}, target: { closest: s => s === '.x' ? b : null } });
+  const bar = mouse => { const n = new El('nav'); bindHold(n, '.x', x => hits.push(x), { mouse }); return (t, p) => { for (const f of n.listeners[t]) f(ev(p)); }; };
+  const touchOnly = bar(false), both = bar(true);
+  touchOnly('pointerdown', 'mouse'); await nap(520); assert.equal(hits.length, 0);
+  both('pointerdown', 'mouse'); await nap(520); assert.deepEqual(hits, [b]);
+  both('pointerup', 'mouse'); assert.equal(tookHold(b), true, 'the click of the lift'); assert.equal(tookHold(b), false, 'only once');
+  // Android sends no click after a long-press: the mark lapses by itself.
+  both('pointerdown', 'touch'); await nap(520); both('pointerup', 'touch'); await nap(750); assert.equal(tookHold(b), false);
+  // Android's own long-press (contextmenu) before our timer is the same hold, once.
+  both('pointerdown', 'touch'); both('contextmenu', 'touch'); await nap(520); both('pointerup', 'touch');
+  assert.equal(hits.length, 3); assert.equal(tookHold(b), true);
+});
 // wizard-messenger issue 828: the hold also says where the held pill is, in the app frame's own CSS pixels, so the app
 // opens its menu right above it (the pill floats over the frame; the app can't measure it). A tap carries no rect.
 test('(phone): a hold on a hold tab carries the held pill\'s rect in the frame\'s pixels', () => {
