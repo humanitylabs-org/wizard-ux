@@ -31,8 +31,7 @@
     "wizard/offline-replies",
     "wizard/compact-settings",
     "wizard/projects",
-    "wizard/quick-file-share",
-    "wizard/sent-archive-shortcut"
+    "wizard/quick-file-share"
   ],
   "defaults": [],
   "promotedDefaults": [],

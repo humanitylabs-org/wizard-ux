@@ -426,10 +426,6 @@
       "help": "Share on file cards; Messages + takes chat files.",
       "where": "Settings › Try new features › Send chat files in fewer taps"
     },
-    "wizard/sent-archive-shortcut": {
-      "help": "Long-press Sent for Archive.",
-      "where": "Settings › Try new features › Archive on the Sent tab"
-    },
     "wizard/working-in-inbox": {
       "help": "At its bottom.",
       "where": "Settings › Try new features › Working chats in Inbox"
@@ -672,6 +668,7 @@
     "Why would I want private AI?": "Claude and ChatGPT keep what you send on their servers; private AI runs in sealed hardware (Tinfoil) that nobody else, not even us, can see into. Settings › Privacy › Why it matters."
   },
   "retired": {
+    "Archive on the Sent tab": "on for all.",
     "Radio lists for stacked questions": "on for all.",
     "Pick a time for Set a reminder": "on for all.",
     "Accent reply buttons": "on for all.",
