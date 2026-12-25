@@ -1065,7 +1065,7 @@
         receive(opts) { check(); return !!shareOps?.register(st.appId, { accepts: opts?.accepts, targets: opts?.targets }); },
         targets(list) { check(); return !!shareOps?.setTargets(st.appId, list); },
         pending() { check(); return shareOps?.pending(st.appId, { owner: st, alive: shareAlive }) || []; },
-        pick(opts) { check(); return pickShare(st, opts, shareAlive); },
+        pick(opts) { check(); return pickShare(st, opts, () => st.doc === doc && shareAlive()); }, // this page only: a reload while the picker is open gets nothing
         ack(id) { check(); return typeof id === 'string' && !!shareOps?.ack(st.appId, id); } }),
       device: Object.freeze({ legacy: Object.freeze({
         available(method) { check(); return !!window.WizAndroidRelay?.legacyAvailable(source, st.appId, method); },
@@ -1585,7 +1585,8 @@
       if (method === 'share.pending') return shareOps?.pending(st.appId, { owner: st, alive: () => boundaryLive(st) }) || [];
       if (method === 'share.pick') {
         if (args?.check !== true && !ctx?.tapped) throw fault('Attaching a file needs a tap in the app');
-        return pickShare(st, args, () => boundaryLive(st));
+        const gen = window.WizBrowserBoundary.gen(frame);
+        return pickShare(st, args, () => boundaryLive(st) && window.WizBrowserBoundary.gen(frame) === gen);
       }
       if (method === 'share.ack') return typeof args?.id === 'string' && !!shareOps?.ack(st.appId, args.id);
       // Lower Wizard Music while this app plays a short sound. The window owns the duck: a new document or closing the
