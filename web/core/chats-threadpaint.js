@@ -309,6 +309,7 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
       // (a Chat view thread draws no Needs you line: a chat has no attention state, humanitylabs-org/wizard-ux#3113)
       const need = typeof needsMark === 'function' && !isNew && !CHAT && s ? needsMark(w.id, w.thread, s, shown) : { k: -1, html: '' }; // issue 1331
       c.cardDone = false; // turnHtml: a reply card drew the one Mark done (wizard-ux issue 2064)
+      if (need.k < 0) c.needsDone = false; // needsMark: the Needs you line drew the one Mark done (issue 3224)
       c.restartHeld = held; // turnHtml: a held send's last turn is not live (wizard-ux issue 1362)
       c.stopping = s?.status === 'stopping'; // turnHtml: the live work line says Stopping… from the tap (issue 1576)
       c.otherChat = s?.queueReason === 'other_chat'; // the live work line says it waits behind another chat (wizard-os issue 1514)
@@ -386,13 +387,14 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     // A new chat over an app draws that app's own actions instead (issue 2629, on for everyone).
     const quick = isNew && !pend.length && !TAG && !NV && !DL && !rpl && !c.carry && !INC?.active?.(w.id) && typeof quickLinksHtml === 'function' ? quickLinksHtml(w, TAG) : '';
     // Its Mark done shows only where the thread draws Needs you (needsShown: not a check with Smart inbox on, issue 2316).
+    // One Mark done per thread (issue 3224): none here when the Needs you line or its reply card already drew it.
     // Mark done stands in for Archive (wizard-ux issues 2183 and 2166, on for everyone): on a settled thread's plain
     // Snooze · Archive row whose own Mark done shows, the row is Snooze · Mark done, and that Mark done always archives
     // (data-chmarkdone="archive", core/chats-done.js markDone). Restore, Stop watching and working rows keep their buttons.
     // The attention vote (issue 2183) is a chip at the row's left end; a row with no buttons holds only the chip.
     const tacts = NV ? ''
       : ((vote, mdShow) => (mdFor => acts.length && turns && !pend.length ? ((mdb, rest) => mdb || rest.length || vote ? `<div class="ch-tacts${vote ? ' has-avote' : ''}" data-part="thread-actions">${vote}${mdFor ? '' : mdb}${rest.map(a => `<button type="button" data-chact="${a}" aria-label="${ACT[a].hint}" title="${ACT[a].hint}">${ACT[a].icon}<span>${actionLabel(s, a, true)}</span></button>`).join('')}${mdFor ? mdb : ''}</div>` : '')(mdShow ? `<button type="button" class="ch-tact-md" data-chmarkdone${mdFor ? '="archive"' : ''} aria-label="${mdFor ? 'Mark done: clear Needs you and archive' : 'Mark done: clear Needs you'}" title="Mark done">${MARK_DONE_SVG}<span>Mark done</span></button>` : '', acts.filter(a => !(mdFor && a === 'done') && !(typeof oneStop !== 'undefined' && oneStop && a === 'stop_watch')))
-        : vote ? `<div class="ch-tacts has-avote" data-part="thread-actions">${vote}</div>` : '')(mdShow && acts.length === 2 && acts[0] === 'snooze' && acts[1] === 'done'))(typeof avote === 'string' ? avote : '', (typeof needsShown === 'function' ? !!needsShown(s) : typeof needsAsk === 'function' && !!needsAsk(s)) && canMarkDone(s) && c.cardDone !== true ? true : false);
+        : vote ? `<div class="ch-tacts has-avote" data-part="thread-actions">${vote}</div>` : '')(mdShow && acts.length === 2 && acts[0] === 'snooze' && acts[1] === 'done'))(typeof avote === 'string' ? avote : '', (typeof needsShown === 'function' ? !!needsShown(s) : typeof needsAsk === 'function' && !!needsAsk(s)) && canMarkDone(s) && c.cardDone !== true && c.needsDone !== true ? true : false);
     clearReading(w.id);
     // Live repaints rebuild the thread. Keep each already-loaded photo node so it doesn't blank and reload (flicker).
     const keepImgs = keepLoadedImages(el);

@@ -91,9 +91,9 @@ test('with Short answer first: one card, no plain short-answer button', () => {
   assert.equal(render(rows(), { summary: true, needsCard: { state: 'needs_you', done: 'x' } }).html, card);
 });
 
-test('the bottom row keeps its Mark done unless the card drew it; the jump pill counts the card once, as Needs you', () => {
+test('the bottom row keeps its Mark done unless the card or the Needs you line drew it; the jump pill counts the card once, as Needs you', () => {
   const paint = read('web/core/chats-threadpaint.js');
-  assert.ok(paint.includes("canMarkDone(s) && c.cardDone !== true ?"), 'the tacts Mark done waits on the card');
+  assert.ok(paint.includes("canMarkDone(s) && c.cardDone !== true && c.needsDone !== true ?"), 'the tacts Mark done waits on the card and the line (issue 3224)');
   assert.ok(paint.includes('c.cardDone = false;'), 'reset on every paint');
   const done = read('web/core/chats-done.js');
   assert.ok(done.includes("!n.querySelector('.ch-rcard[data-needs-line]')) add(n, 'new', key);"), 'a reply holding the amber card is not counted again as new');

@@ -342,7 +342,7 @@ window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draf
   function replyCardHtml(c, a, lead, rk, open, needs, quick = '') {
     const { nc, st } = replyCardState(c, a, needs);
     return `<div class="ch-rcard${st ? ` ${st[0]}` : ''} ch-rcard-swap"${nc ? ' data-needs-line role="status"' : ''}${open ? ' hidden' : ''}>`
-      + (st ? `<span class="ch-post-st ch-rcard-st ${st[0]}"><i class="ch-chan-dot" aria-hidden="true"></i>${st[1]}</span>` : '') + (nc?.what || '')
+      + ((chip, more) => more ? `<div class="ch-rcard-top">${chip}${more}</div>` : chip)(st ? `<span class="ch-post-st ch-rcard-st ${st[0]}"><i class="ch-chan-dot" aria-hidden="true"></i>${st[1]}</span>` : '', nc?.more || '') + (nc?.what || '')
       + `<p class="ch-rcard-sum">${esc(leadText(lead))}</p>${quick}<div class="ch-rcard-acts">${nc?.done || ''}`
       + `<button type="button" class="ch-rcard-more" data-reply-summary="${rk}" aria-expanded="${open}"><span class="ch-rcard-ml">${open ? 'Show less' : 'Show more'}</span>${CHEV_SVG}</button>`
       + `<button type="button" class="rcog" data-reply-length aria-label="Short answer length" title="Short answer length">${COG_SVG}</button></div></div>`;

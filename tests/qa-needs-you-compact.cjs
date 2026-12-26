@@ -1,8 +1,8 @@
 'use strict';
 // wizard-os issue 1688 in a real browser (a bug, on for everyone): a thread whose reply leaves eight open items keeps
-// the answer on screen. The Needs you line (short reply) and the reply card (long reply, Short answer first on) show at
-// most two other items and fold the rest behind one "+5 more open items" tap; a title the Agent Service cut at 40
-// characters ("…") gives way to the item's full ask. Phone 412x915 and desktop 1440x900 + 900x800. Synthetic transport
+// the answer on screen. Since wizard-ux issue 3224 the Needs you line (short reply) and the reply card (long reply,
+// Short answer first on) show no item rows at all, only one "+7 more" chip; opened, each item is one line, and a title
+// the Agent Service cut at 40 characters ("…") gives way to the item's full ask. Phone 412x915 and desktop 1440x900 + 900x800. Synthetic transport
 // only; writes in memory. QA_OUT=<dir> keeps shots. Run: node tests/qa-needs-you-compact.cjs
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -85,23 +85,24 @@ const THREADS = (process.env.QA_THREADS || 'qa8line,qa8card').split(',');
           const answer = card ? card.querySelector('.ch-rcard-sum') : m?.querySelector('.bub');
           const comp = [...document.querySelectorAll('.ch-compose')].find(shown);
           return { box: b(box), answer: b(answer), composeTop: comp ? Math.round(comp.getBoundingClientRect().top) : innerHeight,
-            rows: [...box.querySelectorAll('.ch-needs-also')].filter(shown).length, more: [...box.querySelectorAll('[data-needs-more]')].filter(shown).map(n => n.textContent.trim()),
-            cut: [...box.querySelectorAll('.ch-needs-ti')].filter(shown).map(n => n.textContent.trim()).filter(t => t.endsWith('…')), ih: innerHeight };
+            rows: [...box.querySelectorAll('.ch-needs-also')].filter(shown).length, more: [...box.querySelectorAll('.ch-needs-more')].filter(shown).map(n => n.textContent.trim()),
+            cut: [...box.querySelectorAll('.ch-needs-also')].filter(shown).map(n => n.textContent.trim()).filter(t => t.endsWith('…')), ih: innerHeight };
         });
         const d = await dims(); entry.got.folded = d;
-        assert.equal(d.rows, 2, `${stem}: two other items show (${JSON.stringify(d)})`);
-        assert.deepEqual(d.more, ['+5 more open items'], `${stem}: the rest fold behind one tap`);
+        assert.equal(d.rows, 0, `${stem}: no item rows by default (${JSON.stringify(d)})`);
+        assert.deepEqual(d.more, ['+7 more'], `${stem}: the others fold behind one chip`);
         assert.deepEqual(d.cut, [], `${stem}: no title cut off with …`);
         assert.ok(d.box.h <= 320, `${stem}: the open items stay compact (${d.box.h}px)`);
         assert.ok(d.answer && d.answer.top < d.composeTop - 40, `${stem}: the answer starts on screen above the composer (${JSON.stringify(d)})`);
-        await vis('[data-needs-more]').click(); await nap(500);
+        await vis('.ch-needs-more').click(); await nap(500);
         const o = await dims(); entry.got.open = o;
         await page.screenshot({ path: path.join(out, `${stem}-open.png`), fullPage: false });
         assert.equal(o.rows, 7, `${stem}: one tap shows every other item`);
+        assert.deepEqual(o.cut, [], `${stem}: opened, a cut title gives way to its full ask`);
         assert.deepEqual(o.more, ['Show fewer'], `${stem}`);
-        await vis('[data-needs-more]').click(); await nap(500);
+        await vis('.ch-needs-more').click(); await nap(500);
         const f2 = await dims(); entry.got.refolded = f2;
-        assert.equal(f2.rows, 2, `${stem}: Show fewer folds them again`);
+        assert.equal(f2.rows, 0, `${stem}: Show fewer folds them again`);
         entry.ok = true;
         assert.deepEqual(entry.errors, []);
       } catch (e) { entry.error = e.message; throw e; } finally { await context.close(); }
