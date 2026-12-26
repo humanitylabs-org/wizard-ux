@@ -111,7 +111,7 @@ window.WizCore.chatsParts.swipe = function ({ ACT, addFiles, BOOM, ch, CH, chanS
       chatVars.lp.dx = off; chatVars.lp.row.style.transform = `translateX(${off}px)`; chatVars.lp.wrap.style.setProperty('--sw', `${-off}px`);
       chatVars.lp.wrap.classList.toggle('commit', off < -w * 0.5);
     });
-    /* The hold opens the row's menu (and its peek, issue 3181). The 480 ms timer is one way in; Android's own long-press
+    /* The hold opens the row's menu. The 480 ms timer is one way in; Android's own long-press
      * (~400 ms, wizard-ux issue 3181: James's WebView) can get there first with `contextmenu` and/or `pointercancel`
      * on a finger that stayed put, and a busy page can run the timer late, after the lift. Each of those is the same
      * hold, never a dropped one: a cancel or lift that comes this late on a still finger is not a scroll or a tap. */
@@ -130,7 +130,7 @@ window.WizCore.chatsParts.swipe = function ({ ACT, addFiles, BOOM, ch, CH, chanS
         q.row.style.transform = '';
         // Preserve the stock gesture outside Novairecito phone skins and on desktop.
         if (q.dx < -60 && q.row.dataset.quiet === '1' && threadActions(rowOf(q.wid, q.sid), null).includes('done')) { chatVars.lpUntil = Date.now() + 700; threadAct(q.wid, q.sid, 'done', { source: 'swipe' }); }
-        else if (q.dx < -60) { chatVars.lpUntil = Date.now() + 700; if (!q.row.dataset.chchan && !q.row.dataset.chsent && !q.row.dataset.chsentthread && !q.row.dataset.chibrecrow) openRowSheet(q.wid, q.sid, q.nid); else rowMenu(q.wid, q.row, false); }
+        else if (q.dx < -60) { chatVars.lpUntil = Date.now() + 700; if (!q.row.dataset.chchan && !q.row.dataset.chsent && !q.row.dataset.chsentthread && !q.row.dataset.chibrecrow) openRowSheet(q.wid, q.sid, q.nid); else rowMenu(q.wid, q.row); }
         return;
       }
       if (!q.moved) return;
