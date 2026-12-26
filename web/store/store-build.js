@@ -26,6 +26,12 @@ async function supported({ base, fetchImpl }) {
   } catch (_) { return false; }
 }
 
+// Where this build runs: its own app id, or, when an app with that id is here from the App Store, a copy next to it
+// (`copy` in the App Manager's read; humanitylabs-org/wizard-health#42). The Store's app is never replaced.
+export const place = (info, build) => info?.copy || { id: build, name: info?.name || build, installed: info?.installed, preview: info?.preview };
+// A preview started from this sheet belongs to no chat (core/chats-threadpaint.js previewFor shows it in the one that built it).
+export const SHEET_SESSION = 'store';
+
 // Which sheet to show. `link` is {build, sha256} from the link; `entry` holds the read and the tap's progress.
 export function buildState(link, entry = {}) {
   if (entry.unsupported) return 'unsupported';
@@ -35,10 +41,18 @@ export function buildState(link, entry = {}) {
   if (entry.failed) return 'failed';
   const i = entry.info;
   if (!i) return entry.error ? 'failed' : 'loading';
-  if (i.installed && i.installed.sha256 === link.sha256) return 'current';
+  const at = place(i, link.build);
+  if (at.installed && at.installed.sha256 === link.sha256) return at.preview ? 'preview' : 'current';
   if (i.sha256 !== link.sha256) return 'stale';
-  if (i.check !== 'ok' || i.other_install) return 'failed';
-  return i.installed ? 'update' : 'new';
+  if (i.check !== 'ok' || (i.other_install && !i.copy)) return 'failed';
+  return at.installed ? 'update' : i.copy ? 'beside' : 'new';
+}
+// What the sheet's main button asks the App Manager for: a preview that runs stays a preview until the owner saves it.
+export function buildOperation(link, entry) {
+  const st = buildState(link, entry), pv = place(entry.info, link.build).preview;
+  if (st === 'beside') return { operation: 'preview', session: SHEET_SESSION };
+  if (st === 'update') return pv ? { operation: 'preview', session: pv.session } : { operation: 'update' };
+  return st === 'new' ? { operation: 'install' } : null;
 }
 // The reason a failed state shows: the tap's error, the read's error, the check's problems or a Store app in the way.
 export function failReason(entry = {}) {
@@ -56,7 +70,8 @@ export const askText = (name, id, reason) =>
 const btn = (attr, label, primary) => `<button type="button" class="${primary ? 'get big' : 'mc-btn alt'}" ${attr}>${label}</button>`;
 // The sheet's markup for a state, inside the Store's existing install-link layer (#sheet).
 export function buildSheet(link, entry, esc) {
-  const st = buildState(link, entry), i = entry.info || {}, name = esc(i.name || link.build);
+  const st = buildState(link, entry), i = entry.info || {}, store = esc(i.name || link.build), at = place(i, link.build), name = esc(at.name);
+  const beside = `Your ${store} from the App Store stays as it is.`;
   const head = (title, line) => `<div class="list-head"><button class="back" data-back aria-label="Back">‹</button><div><h2>${title}</h2><p>${line}</p></div></div>`;
   const sum = i.summary ? `<p class="d-sum">${esc(i.summary)}</p>` : '';
   const acts = (...b) => b.length ? `<div class="mc-done build-acts">${b.join('')}</div>` : '';
@@ -64,7 +79,10 @@ export function buildSheet(link, entry, esc) {
     loading: () => head('Install app', 'Your agent built this app') + '<p class="mc-lede" role="status">Checking the app…</p>',
     new: () => head(`Install ${name}?`, 'Your agent built this app on your Wizard. It runs here, and only you can open it.') + `<section class="d-sec">${sum}</section>` + acts(btn('data-build-install', 'Install', true), btn('data-back', 'Not now')),
     update: () => head(`Update ${name}?`, 'Your agent changed this app. Your saved data stays.') + `<section class="d-sec">${sum}</section>` + acts(btn('data-build-install', 'Update', true), btn('data-back', 'Not now')),
-    installing: () => head(`${entry.operation === 'update' ? 'Updating' : 'Installing'} ${name}…`, 'This takes about a minute.') + '<div class="mc-done"><span class="get wait" role="status" aria-live="polite" data-installing>Installing…</span></div>',
+    beside: () => head(`Preview ${name}?`, `${beside} This runs next to it, with its own data.`) + `<section class="d-sec">${sum}</section>` + acts(btn('data-build-install', 'Preview', true), btn('data-back', 'Not now')),
+    preview: () => head(`${name} is running as a preview`, i.copy ? `${beside} Save this one to keep it in your apps too.` : 'Save it to keep it in your apps.') + (entry.error ? `<div class="link-error" role="alert">${esc(entry.error)}</div>` : '')
+      + `<section class="d-sec">${sum}</section>` + acts(`<button type="button" class="get big" data-build-save${entry.saving ? ' disabled' : ''}>${entry.saving ? 'Saving…' : 'Save to my apps'}</button>`, btn('data-build-open', 'Open')),
+    installing: () => head(entry.operation === 'preview' ? `Getting the preview of ${name} ready…` : `${entry.operation === 'update' ? 'Updating' : 'Installing'} ${name}…`, 'This takes about a minute.') + `<div class="mc-done"><span class="get wait" role="status" aria-live="polite" data-installing>${entry.operation === 'preview' ? 'Starting…' : 'Installing…'}</span></div>`,
     current: () => head(`${name} is up to date`, 'This is the version you have.') + `<section class="d-sec">${sum}</section>` + acts(btn('data-build-open', 'Open', true)),
     stale: () => head('This link is out of date', 'The app changed after your agent offered it. Ask your agent for a new link.') + acts(btn('data-back', 'OK', true)),
     failed: () => head(`Couldn’t install ${name}`, 'Nothing was installed.') + `<div class="link-error" role="alert">${esc(failReason(entry))}</div>` + acts(btn('data-build-ask', 'Ask my agent', true), btn('data-back', 'Close')),
