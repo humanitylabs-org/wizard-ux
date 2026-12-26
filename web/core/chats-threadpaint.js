@@ -32,7 +32,14 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
   // apps while it is a preview, Open once saved. A preview stays with its chat until the owner saves it; a newer link
   // for the same app updates it in place. Only chats with such a link get the rows.
   const BUILD_LINK = /(?:https:\/\/[A-Za-z0-9.-]+(?::\d{1,5})?)?\/wizard-os-home\/\?view=install&build=([a-z0-9-]{1,64})&sha256=([a-f0-9]{64})/g;
-  const PV = new Map();   // `${thread}\n${id}` -> { thread, id, sha, state: 'preparing'|'ready'|'saved'|'failed', error, saving }
+  // An app that is already here from the App Store stays as it is: the build runs next to it as its own copy (`app`, the
+  // App Manager's `of` names the build; humanitylabs-org/wizard-health#42).
+  const PV = new Map();   // `${thread}\n${id}` -> { thread, id, app, sha, state: 'preparing'|'ready'|'saved'|'offer'|'failed', error, saving }
+  const pvApp = st => st.app || st.id;
+  function pvRunning(id) {
+    const all = window.WizCore?.appPreviews?.() || {}, k = Object.hasOwn(all, id) ? id : Object.keys(all).find(x => all[x]?.of === id);
+    return k ? { ...all[k], app: k } : null;
+  }
   const pvKey = (thread, id) => thread + '\n' + id;
   const pvThread = (thread, agent) => (agent ? agent + ':' + thread : thread);
   const pvName = id => window.WizCore?.appMetadata?.(id)?.name || id.split('-').map(x => x.charAt(0).toUpperCase() + x.slice(1)).join(' ');
@@ -47,10 +54,11 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     return [...out.values()].sort((x, y) => x.first - y.first);
   }
   function pvRow(st) {
-    const name = esc(pvName(st.id)), k = esc(pvKey(st.thread, st.id));
+    const name = esc(pvName(pvApp(st))), k = esc(pvKey(st.thread, st.id));
     const err = st.error ? `<em class="pv-err">${esc(st.error)}</em>` : '';
     if (st.state === 'preparing') return `<div class="ch-pvrow" data-pv-row="${k}"><i class="dots"><b></b><b></b><b></b></i><span><b>${name}</b> · getting the preview ready…</span></div>`;
     if (st.state === 'failed') return `<div class="ch-pvrow" data-pv-row="${k}"><span><b>${name}</b> · the preview didn’t start${err}</span><button type="button" data-pv-retry="${k}">Try again</button></div>`;
+    if (st.state === 'offer') return `<div class="ch-pvrow" data-pv-row="${k}"><span><b>${name}</b> · your agent’s build</span><button type="button" data-pv-retry="${k}">Preview</button></div>`;
     if (st.state === 'elsewhere') return `<div class="ch-pvrow" data-pv-row="${k}"><span><b>${name}</b> · preview in another chat${err}</span><button type="button" data-pv-open="${k}">Open</button></div>`;
     if (st.state === 'saved') return `<div class="ch-pvrow" data-pv-row="${k}"><span><b>${name}</b> · in your apps${err}</span><button type="button" data-pv-open="${k}">Open</button></div>`;
     return `<div class="ch-pvrow" data-pv-row="${k}"><span><b>${name}</b> · preview${err}</span><button type="button" data-pv-open="${k}">Open</button><button type="button" class="pv-save" data-pv-save="${k}"${st.saving ? ' disabled' : ''}>${st.saving ? 'Saving…' : 'Save to my apps'}</button></div>`;
@@ -73,6 +81,8 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     const open = [...document.querySelectorAll('iframe')].filter(mine);
     const rail = window.WosAppRail, st = document.documentElement?.dataset?.aadTabs === 'bar' ? null : rail?.state, known = !!window.WizCore?.apps?.('desktop')?.APP?.[id];
     const shown = !!st?.split && (st.left === id || st.right === id);
+    // Another app is in front (Health itself, say): the chat, with the preview's Save, comes back on the left first.
+    if (st && known && !shown && st.front && st.front !== 'wizard') { if (st.split) rail.openSide('wizard', 'left'); else rail.pick('wizard'); }
     if (!(st && known && (shown || rail.openSplit(id)))) window.WizCore?.deeplink?.route(location.pathname + '?open=' + encodeURIComponent(id));
     for (const f of open) { try { f.contentWindow.location.reload(); } catch (_) { f.src = f.src; } }
   }
@@ -96,25 +106,26 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
   // Open from the row: only an app that answers opens; otherwise the row says why (a preview of this chat offers Try
   // again; a saved app or another chat's preview keeps its row, so Try again never restarts or takes over a preview).
   async function pvTryOpen(st) {
-    const a = await pvAnswer(st.id, 1);
+    const a = await pvAnswer(pvApp(st), 1);
     if (PV.get(pvKey(st.thread, st.id)) !== st) return;   // saved, rebuilt or started again meanwhile: that row is current
-    if (a.ok) { if (st.error) { st.error = ''; pvPaint(st.thread); } pvOpen(st.id); pvMark(st.sha); return; }
-    if (st.state === 'ready' || st.state === 'failed') pvSet({ thread: st.thread, id: st.id, sha: st.sha, state: 'failed', error: pvWhy(a.status) });
+    if (a.ok) { if (st.error) { st.error = ''; pvPaint(st.thread); } pvOpen(pvApp(st)); pvMark(st.sha); return; }
+    if (st.state === 'ready' || st.state === 'failed') pvSet({ thread: st.thread, id: st.id, app: st.app, copy: st.copy, sha: st.sha, state: 'failed', error: pvWhy(a.status) });
     else { st.error = pvWhy(a.status); pvPaint(st.thread); }
   }
   // A running preview this device never opened (a first start that didn't answer, or a page reloaded mid-start):
   // open it once it answers; until then its row says why and keeps Open.
-  async function pvAutoOpen(thread, b) {
-    const a = await pvAnswer(b.id, 5), cur = PV.get(pvKey(thread, b.id));
+  async function pvAutoOpen(thread, b, app) {
+    const a = await pvAnswer(app, 5), cur = PV.get(pvKey(thread, b.id));
     if (!cur || cur.sha !== b.sha || cur.state !== 'ready') return;
-    if (a.ok) { pvOpen(b.id); pvMark(b.sha); } else pvSet({ thread, id: b.id, sha: b.sha, state: 'ready', error: pvWhy(a.status) });
+    if (a.ok) { pvOpen(app); pvMark(b.sha); } else pvSet({ thread, id: b.id, app, sha: b.sha, state: 'ready', error: pvWhy(a.status) });
   }
   const STORE = () => import('/wizard-os-home/store/store-install.js');
   const BASE = () => new URL('/wizard-os-home/', location.href);
   // The App Manager selection for a preview; followInstall checks the finished job against the same build (jobSelection).
   const pvSel = b => ({ source: 'build', build: b.id, sha256: b.sha, operation: 'preview' });
   async function pvStart(thread, b, open) {
-    pvSet({ thread, id: b.id, sha: b.sha, state: 'preparing' });
+    const { copy } = b;   // the App Manager's id for a copy next to the installed app (pvBeside); Try again keeps it
+    pvSet({ thread, id: b.id, copy, sha: b.sha, state: 'preparing' });
     try {
       const m = await STORE(), base = BASE();
       const endpoint = new URL('store-install/' + encodeURIComponent(b.id), base).href;
@@ -124,18 +135,34 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
       if (!r.ok && r.status !== 202) throw new Error(j.error || `HTTP ${r.status}`);
       if (r.status === 202) await m.followInstall(endpoint, j, pvSel(b));
       await Promise.all([window.WizCore?.refreshPreviews?.(), window.WizCore?.refreshApps?.()]);
-      if (!(await pvReady(b.id))) throw new Error('The app did not answer yet. Try again in a moment.');
-      pvSet({ thread, id: b.id, sha: b.sha, state: 'ready' });
-      if (open) { pvOpen(b.id); pvMark(b.sha); }
+      const app = pvRunning(b.id)?.app || copy || b.id;
+      if (!(await pvReady(app))) throw new Error('The app did not answer yet. Try again in a moment.');
+      pvSet({ thread, id: b.id, app, copy, sha: b.sha, state: 'ready' });
+      if (open) { pvOpen(app); pvMark(b.sha); }
     } catch (e) {
       const why = String(e?.message || e);
       if (/already in your Apps/.test(why)) pvSet({ thread, id: b.id, sha: b.sha, state: 'saved' });   // saved meanwhile
-      else pvSet({ thread, id: b.id, sha: b.sha, state: 'failed', error: why.slice(0, 160) });
+      else pvSet({ thread, id: b.id, copy, sha: b.sha, state: 'failed', error: why.slice(0, 160) });
     }
+  }
+  // The build's app is already installed, not as a preview: from the App Store, the App Manager offers a copy next to it
+  // (`copy` in its read), which starts by itself while the link is new; under an older link the row only offers it, so
+  // reading an old chat starts nothing. Anything else (the owner's saved agent app, an older App Manager): in your apps.
+  const PV_NEW = 24 * 3600e3, pvAsked = new Map();   // `${row}${sha}` -> its question, once per page
+  async function pvBeside(thread, b, open) {
+    const key = pvKey(thread, b.id);
+    const { info } = await import('/wizard-os-home/store/store-build.js').then(m => m.getBuild(b.id, { base: BASE() })).catch(() => ({}));
+    const copy = info?.copy, cur = PV.get(key);
+    if (!copy || cur?.sha !== b.sha || cur.state !== 'saved') return;
+    if (copy.installed?.sha256 === b.sha || (copy.installed && !copy.preview)) return pvSet({ ...cur, app: copy.id });
+    if (info.sha256 !== b.sha || info.check !== 'ok') return;
+    if (open && Date.now() - b.at < PV_NEW) { pvStart(thread, { ...b, copy: copy.id }, true); return; }
+    pvSet({ thread, id: b.id, copy: copy.id, sha: b.sha, state: 'offer' });
   }
   // A preview belongs to one chat: the main agent's thread id as is, a routed agent's thread as `<agent>:<thread>`.
   // Thread ids are unique per agent only, so a host-profile, container or restricted agent's chat never takes over
   // the main agent's preview of a same-id thread (or the other way round). The App Manager stores this as `session`.
+  // One started from the link's own page (`store`) belongs to no chat yet: the chat that built it shows it as its own.
   function previewFor(w, turns, agent) {
     if (!w?.thread || !Array.isArray(turns)) return;
     const thread = pvThread(w.thread, agent);
@@ -143,17 +170,22 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     for (const b of builds) {
       const cur = PV.get(pvKey(thread, b.id));
       if (cur && cur.sha === b.sha && !['saved', 'elsewhere'].includes(cur.state)) continue;   // already handled in this page
-      const pv = window.WizCore?.appPreviews?.()?.[b.id];
-      if (pv && pv.session === thread && pv.sha256 === b.sha) {   // running and current: show its row
-        PV.set(pvKey(thread, b.id), { thread: thread, id: b.id, sha: b.sha, state: 'ready' });
+      const pv = pvRunning(b.id), mine = !!pv && (pv.session === thread || pv.session === 'store');
+      if (mine && pv.sha256 === b.sha) {   // running and current: show its row
+        PV.set(pvKey(thread, b.id), { thread: thread, id: b.id, app: pv.app, sha: b.sha, state: 'ready' });
         // The first time this chat's newest app answers on this device, it opens beside the chat; after that, Open.
         let opened = true; try { opened = !!localStorage.getItem(pvMarkKey(b.sha)); } catch (_) {}
-        if (!opened && b === newest && !document.hidden) setTimeout(() => pvAutoOpen(thread, b), 250);
+        if (!opened && b === newest && !document.hidden) setTimeout(() => pvAutoOpen(thread, b, pv.app), 250);
         continue;
       }
       // Another chat's preview of the same app: that chat owns it (Save is there); this chat can still open it.
-      if (pv && pv.session !== thread) { PV.set(pvKey(thread, b.id), { thread, id: b.id, sha: b.sha, state: 'elsewhere' }); continue; }
-      if (window.WizCore?.appMetadata?.(b.id) && !pv) { PV.set(pvKey(thread, b.id), { thread: thread, id: b.id, sha: b.sha, state: 'saved' }); continue; }
+      if (pv && !mine) { PV.set(pvKey(thread, b.id), { thread, id: b.id, app: pv.app, sha: b.sha, state: 'elsewhere' }); continue; }
+      if (window.WizCore?.appMetadata?.(b.id) && !pv) {
+        PV.set(pvKey(thread, b.id), { thread: thread, id: b.id, app: cur?.sha === b.sha ? cur.app : undefined, sha: b.sha, state: 'saved' });
+        const asked = pvKey(thread, b.id) + b.sha;
+        if (!pvAsked.has(asked)) pvAsked.set(asked, pvBeside(thread, b, b === newest));
+        continue;
+      }
       pvStart(thread, b, b === newest);
     }
   }
@@ -161,17 +193,25 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     window.__wzPreviewClicks = true;
     document.addEventListener('click', async e => {
       const o = e.target.closest?.('[data-pv-open]'), sv = e.target.closest?.('[data-pv-save]'), rt = e.target.closest?.('[data-pv-retry]');
-      if (o) { const st = PV.get(o.dataset.pvOpen); if (st) pvTryOpen(st); return; }
+      if (o) {
+        // Open before the App Manager said whether a copy goes next to the installed app: wait for that, so it never shows
+        // the installed app instead (a preview that starts then opens by itself).
+        const key = o.dataset.pvOpen, was = PV.get(key); if (!was) return;
+        const asking = pvAsked.get(key + was.sha); if (asking) await asking;
+        const st = PV.get(key);
+        if (st.state === 'offer') pvStart(st.thread, st, true); else if (st.state !== 'preparing') pvTryOpen(st);
+        return;
+      }
       if (rt) { const st = PV.get(rt.dataset.pvRetry); if (st) pvStart(st.thread, st, true); return; }
       if (!sv) return;
       const st = PV.get(sv.dataset.pvSave); if (!st || st.saving) return;
       st.saving = true; st.error = ''; pvPaint(st.thread);
       try {
         const m = await STORE();
-        const r = await m.ownerRequest('store-install/_previews/' + encodeURIComponent(st.id) + '/save', { method: 'POST', base: BASE(), body: {} });
+        const r = await m.ownerRequest('store-install/_previews/' + encodeURIComponent(pvApp(st)) + '/save', { method: 'POST', base: BASE(), body: {} });
         if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Couldn’t save it (HTTP ${r.status})`);
         await Promise.all([window.WizCore?.refreshPreviews?.(), window.WizCore?.refreshApps?.()]);
-        pvSet({ thread: st.thread, id: st.id, sha: st.sha, state: 'saved' });
+        pvSet({ thread: st.thread, id: st.id, app: st.app, sha: st.sha, state: 'saved' });
       } catch (err) { st.saving = false; st.error = String(err?.message || err).slice(0, 160); pvPaint(st.thread); }
     });
   }

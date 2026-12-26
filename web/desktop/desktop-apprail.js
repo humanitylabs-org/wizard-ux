@@ -368,7 +368,7 @@
 
   /* ---------- wiring ---------- */
   window.WosAppRail = Object.freeze({
-    get state() { if (!on()) return null; const sp = split(); return { view: 'ai-apps', lock: sp?.lock || null, next: sp?.next || null, split: !!sp, left: sp?.left || null, right: sp?.right || null, chats: chatsSide(), tip: !!state.tip }; },
+    get state() { if (!on()) return null; const sp = split(); return { view: 'ai-apps', lock: sp?.lock || null, next: sp?.next || null, split: !!sp, front: aSides().left, left: sp?.left || null, right: sp?.right || null, chats: chatsSide(), tip: !!state.tip }; },
     columnActs,
     pick: id => on() && after(pick)(id), openSplit: id => on() && after(openSplit)(id),
     openSide: (id, side) => on() && ['left', 'right'].includes(side) && !!aSplit() && after(place)(id, side),

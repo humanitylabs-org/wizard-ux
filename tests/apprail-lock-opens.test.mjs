@@ -45,10 +45,12 @@ function page() {
 test('AI chats | Messenger: Calendar › Lock left opens Calendar on the left and locks it', () => {
   const p = page();
   assert.deepEqual(p.now(), ['wizard', 'messenger', null]);
+  assert.equal(p.rail.state.front, 'wizard');
   const a = p.act('calendar', 'lock-left');
   assert.equal(a.label, 'Lock left');
   a.run();
   assert.deepEqual(p.now(), ['calendar', 'messenger', 'left'], 'Calendar | Messenger, left locked');
+  assert.equal(p.rail.state.front, 'calendar', 'what is in front on the left, also alone');
   assert.equal(p.rail.state.next, 'right', 'a later column click fills the right');
   p.rail.pick('money');
   assert.deepEqual(p.now(), ['calendar', 'money', 'left'], 'the click replaced the right, not Calendar');

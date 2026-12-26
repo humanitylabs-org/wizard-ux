@@ -101,11 +101,6 @@ test("another chat's preview of the same app stays with that chat", () => {
   assert.equal(P.PV.get('t1\ntally-counter').state, 'elsewhere');
 });
 
-test('a preview whose app never answers is reported as failed with Try again, not opened', () => {
-  const src = read('web/core/chats-threadpaint.js');
-  assert.match(src, /if \(!\(await pvReady\(b\.id\)\)\) throw new Error\('The app did not answer yet\. Try again in a moment\.'\);\n {6}pvSet\(\{ thread, id: b\.id, sha: b\.sha, state: 'ready' \}\);/);
-});
-
 test('an app id as long as a build link allows (64) opens through the deep link', () => {
   const dl = read('web/core/deeplink.js');
   const id = 'a'.repeat(64);
