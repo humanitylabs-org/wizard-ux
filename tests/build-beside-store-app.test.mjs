@@ -134,10 +134,14 @@ test('a copy saved meanwhile in another window: Open shows that copy, never the 
   assert.deepEqual(p.routed, ['/?open=' + COPY]);
 });
 
-test('a chat with an older link never replaces a preview that was started from a newer link’s page', async () => {
-  const p = page({ previews: { [COPY]: { of: 'wizard-health', session: 'store', sha256: 'b'.repeat(64) } } });
-  assert.match(await show(p), /preview in another chat/);
-  assert.deepEqual(p.posts, []);
+test('a preview started from the link’s page: an older link in a chat leaves it alone, a newer one updates it', async () => {
+  const at = Date.now(), started = s => ({ previews: { [COPY]: { of: 'wizard-health', session: 'store', sha256: 'b'.repeat(64), at: Math.floor(at / 1000) + s } } });
+  const older = page(started(60));
+  assert.match(await show(older, at), /preview in another chat/);
+  assert.deepEqual(older.posts, []);
+  const newer = page(started(-60));
+  assert.match(await show(newer, at), /· preview<.*data-pv-save=/s);
+  assert.equal(newer.posts[0][1].sha256, SHA);
 });
 
 // Agent chat parity (AGENTS.md): the same thread id in the main agent's chat and in each kind of routed agent's chat.

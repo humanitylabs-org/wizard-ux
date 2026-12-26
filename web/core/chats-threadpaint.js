@@ -162,7 +162,7 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
   // A preview belongs to one chat: the main agent's thread id as is, a routed agent's thread as `<agent>:<thread>`.
   // Thread ids are unique per agent only, so a host-profile, container or restricted agent's chat never takes over
   // the main agent's preview of a same-id thread (or the other way round). The App Manager stores this as `session`.
-  // One started from the link's own page (`store`) belongs to no chat yet: the chat that built it shows it as its own.
+  // One started from the link's own page (`store`) belongs to no chat yet: the chat that built it shows it as its own, and a link newer than it updates it.
   function previewFor(w, turns, agent) {
     if (!w?.thread || !Array.isArray(turns)) return;
     const thread = pvThread(w.thread, agent);
@@ -170,7 +170,7 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     for (const b of builds) {
       const cur = PV.get(pvKey(thread, b.id));
       if (cur && cur.sha === b.sha && !['saved', 'elsewhere'].includes(cur.state)) continue;   // already handled in this page
-      const pv = pvRunning(b.id), mine = !!pv && (pv.session === thread || (pv.session === 'store' && pv.sha256 === b.sha));
+      const pv = pvRunning(b.id), mine = !!pv && (pv.session === thread || (pv.session === 'store' && (pv.sha256 === b.sha || b.at > pvMs(pv.at))));
       if (mine && pv.sha256 === b.sha) {   // running and current: show its row
         PV.set(pvKey(thread, b.id), { thread: thread, id: b.id, app: pv.app, sha: b.sha, state: 'ready' });
         // The first time this chat's newest app answers on this device, it opens beside the chat; after that, Open.
