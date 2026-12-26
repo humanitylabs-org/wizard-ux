@@ -131,7 +131,7 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
       const endpoint = new URL('store-install/' + encodeURIComponent(b.id), base).href;
       const r = await m.ownerRequest('store-install/' + encodeURIComponent(b.id), { method: 'POST', base, body: { ...pvSel(b), session: thread } });
       const j = await r.json().catch(() => ({}));
-      if (/already in your Apps/.test(j.error || '')) { pvSet({ thread, id: b.id, sha: b.sha, state: 'saved' }); return; }
+      if (/already in your Apps/.test(j.error || '')) { pvSet({ thread, id: b.id, app: copy, sha: b.sha, state: 'saved' }); return; }
       if (!r.ok && r.status !== 202) throw new Error(j.error || `HTTP ${r.status}`);
       if (r.status === 202) await m.followInstall(endpoint, j, pvSel(b));
       await Promise.all([window.WizCore?.refreshPreviews?.(), window.WizCore?.refreshApps?.()]);
@@ -141,7 +141,7 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
       if (open) { pvOpen(app); pvMark(b.sha); }
     } catch (e) {
       const why = String(e?.message || e);
-      if (/already in your Apps/.test(why)) pvSet({ thread, id: b.id, sha: b.sha, state: 'saved' });   // saved meanwhile
+      if (/already in your Apps/.test(why)) pvSet({ thread, id: b.id, app: copy, sha: b.sha, state: 'saved' });   // saved meanwhile
       else pvSet({ thread, id: b.id, copy, sha: b.sha, state: 'failed', error: why.slice(0, 160) });
     }
   }
@@ -170,7 +170,7 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     for (const b of builds) {
       const cur = PV.get(pvKey(thread, b.id));
       if (cur && cur.sha === b.sha && !['saved', 'elsewhere'].includes(cur.state)) continue;   // already handled in this page
-      const pv = pvRunning(b.id), mine = !!pv && (pv.session === thread || pv.session === 'store');
+      const pv = pvRunning(b.id), mine = !!pv && (pv.session === thread || (pv.session === 'store' && pv.sha256 === b.sha));
       if (mine && pv.sha256 === b.sha) {   // running and current: show its row
         PV.set(pvKey(thread, b.id), { thread: thread, id: b.id, app: pv.app, sha: b.sha, state: 'ready' });
         // The first time this chat's newest app answers on this device, it opens beside the chat; after that, Open.

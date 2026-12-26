@@ -12,7 +12,7 @@ const link = `https://w.example/wizard-os-home/?view=install&build=wizard-health
 const turns = at => [{ a: { at, text: `Health with your change.\n${link}` } }];
 const NAMES = { 'wizard-health': 'Health', [COPY]: 'Health (your build)' };
 
-function page({ copy = { id: COPY, name: NAMES[COPY], installed: false }, info = {}, previews = {}, listed = true, thread = 't1', rail = null, answers = true } = {}) {
+function page({ copy = { id: COPY, name: NAMES[COPY], installed: false }, info = {}, previews = {}, listed = true, thread = 't1', rail = null, answers = true, refuse = '' } = {}) {
   const routed = [], posts = [], listeners = [];
   const box = { previews: { ...previews } };
   const win = { WosAppRail: rail, WizCore: { apps: () => ({ APP: rail ? { [COPY]: {} } : {} }), appPreviews: () => box.previews,
@@ -22,6 +22,7 @@ function page({ copy = { id: COPY, name: NAMES[COPY], installed: false }, info =
   const ownerRequest = async (path, opts = {}) => {
     if (opts.method !== 'POST') return reply({ id: 'wizard-health', sha256: SHA, check: 'ok', installed: false, other_install: true, ...info, ...(copy ? { copy } : {}) });
     posts.push([path, JSON.parse(JSON.stringify(opts.body))]);
+    if (refuse) return { ok: false, status: 400, json: async () => ({ error: refuse }) };
     if (path.endsWith('/save')) box.previews = {};
     else if (listed) box.previews = { [COPY]: { of: 'wizard-health', session: opts.body.session, sha256: opts.body.sha256 } };
     return reply({ state: 'installed' });
@@ -124,6 +125,19 @@ test('a copy that never answers says so with Try again, and the retry asks for t
   const p = page({ answers: false });
   assert.match(await show(p), /the preview didn’t start.*did not answer yet.*data-pv-retry/s);
   assert.deepEqual(p.routed, []);
+});
+
+test('a copy saved meanwhile in another window: Open shows that copy, never the installed app', async () => {
+  const p = page({ refuse: 'this app is already in your Apps; ask your agent for a new link to update it' });
+  assert.match(await show(p), /in your apps/);
+  p.click('open'); await settle();
+  assert.deepEqual(p.routed, ['/?open=' + COPY]);
+});
+
+test('a chat with an older link never replaces a preview that was started from a newer link’s page', async () => {
+  const p = page({ previews: { [COPY]: { of: 'wizard-health', session: 'store', sha256: 'b'.repeat(64) } } });
+  assert.match(await show(p), /preview in another chat/);
+  assert.deepEqual(p.posts, []);
 });
 
 // Agent chat parity (AGENTS.md): the same thread id in the main agent's chat and in each kind of routed agent's chat.
