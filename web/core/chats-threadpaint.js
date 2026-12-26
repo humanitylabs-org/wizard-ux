@@ -109,7 +109,7 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     const a = await pvAnswer(pvApp(st), 1);
     if (PV.get(pvKey(st.thread, st.id)) !== st) return;   // saved, rebuilt or started again meanwhile: that row is current
     if (a.ok) { if (st.error) { st.error = ''; pvPaint(st.thread); } pvOpen(pvApp(st)); pvMark(st.sha); return; }
-    if (st.state === 'ready' || st.state === 'failed') pvSet({ thread: st.thread, id: st.id, app: st.app, sha: st.sha, state: 'failed', error: pvWhy(a.status) });
+    if (st.state === 'ready' || st.state === 'failed') pvSet({ thread: st.thread, id: st.id, app: st.app, copy: st.copy, sha: st.sha, state: 'failed', error: pvWhy(a.status) });
     else { st.error = pvWhy(a.status); pvPaint(st.thread); }
   }
   // A running preview this device never opened (a first start that didn't answer, or a page reloaded mid-start):
@@ -124,7 +124,8 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
   // The App Manager selection for a preview; followInstall checks the finished job against the same build (jobSelection).
   const pvSel = b => ({ source: 'build', build: b.id, sha256: b.sha, operation: 'preview' });
   async function pvStart(thread, b, open) {
-    pvSet({ thread, id: b.id, sha: b.sha, state: 'preparing' });
+    const { copy } = b;   // the App Manager's id for a copy next to the installed app (pvBeside); Try again keeps it
+    pvSet({ thread, id: b.id, copy, sha: b.sha, state: 'preparing' });
     try {
       const m = await STORE(), base = BASE();
       const endpoint = new URL('store-install/' + encodeURIComponent(b.id), base).href;
@@ -134,14 +135,14 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
       if (!r.ok && r.status !== 202) throw new Error(j.error || `HTTP ${r.status}`);
       if (r.status === 202) await m.followInstall(endpoint, j, pvSel(b));
       await Promise.all([window.WizCore?.refreshPreviews?.(), window.WizCore?.refreshApps?.()]);
-      const app = pvRunning(b.id)?.app || b.id;
+      const app = pvRunning(b.id)?.app || copy || b.id;
       if (!(await pvReady(app))) throw new Error('The app did not answer yet. Try again in a moment.');
-      pvSet({ thread, id: b.id, app, sha: b.sha, state: 'ready' });
+      pvSet({ thread, id: b.id, app, copy, sha: b.sha, state: 'ready' });
       if (open) { pvOpen(app); pvMark(b.sha); }
     } catch (e) {
       const why = String(e?.message || e);
       if (/already in your Apps/.test(why)) pvSet({ thread, id: b.id, sha: b.sha, state: 'saved' });   // saved meanwhile
-      else pvSet({ thread, id: b.id, sha: b.sha, state: 'failed', error: why.slice(0, 160) });
+      else pvSet({ thread, id: b.id, copy, sha: b.sha, state: 'failed', error: why.slice(0, 160) });
     }
   }
   // The build's app is already installed, not as a preview: from the App Store, the App Manager offers a copy next to it
@@ -161,8 +162,8 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     if (!copy || !cur || cur.sha !== b.sha || cur.state !== 'saved') return;
     if (copy.installed?.sha256 === b.sha || (copy.installed && !copy.preview)) return pvSet({ ...cur, app: copy.id });
     if (info.sha256 !== b.sha || info.check !== 'ok') return;
-    if (open && Date.now() - b.at < PV_NEW) return pvStart(thread, b, true);
-    pvSet({ thread, id: b.id, sha: b.sha, state: 'offer' });
+    if (open && Date.now() - b.at < PV_NEW) return pvStart(thread, { ...b, copy: copy.id }, true);
+    pvSet({ thread, id: b.id, copy: copy.id, sha: b.sha, state: 'offer' });
   }
   // A preview belongs to one chat: the main agent's thread id as is, a routed agent's thread as `<agent>:<thread>`.
   // Thread ids are unique per agent only, so a host-profile, container or restricted agent's chat never takes over

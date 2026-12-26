@@ -6,12 +6,12 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { partBody } from './fixtures/chats-parts.mjs';
 
-const SHA = 'a'.repeat(64), KEY = 't1\nwizard-health', COPY = 'wizard-health-preview';
+const SHA = 'a'.repeat(64), COPY = 'wizard-health-preview';
 const link = `https://w.example/wizard-os-home/?view=install&build=wizard-health&sha256=${SHA}`;
 const turns = at => [{ a: { at, text: `Health with your change.\n${link}` } }];
 const NAMES = { 'wizard-health': 'Health', [COPY]: 'Health (your build)' };
 
-function page({ copy = { id: COPY, name: NAMES[COPY], installed: false }, info = {}, previews = {} } = {}) {
+function page({ copy = { id: COPY, name: NAMES[COPY], installed: false }, info = {}, previews = {}, listed = true, thread = 't1' } = {}) {
   const routed = [], posts = [], listeners = [];
   const box = { previews: { ...previews } };
   const win = { WosAppRail: null, WizCore: { apps: () => ({ APP: {} }), appPreviews: () => box.previews,
@@ -22,7 +22,7 @@ function page({ copy = { id: COPY, name: NAMES[COPY], installed: false }, info =
     if (opts.method !== 'POST') return reply({ id: 'wizard-health', sha256: SHA, check: 'ok', installed: false, other_install: true, ...info, ...(copy ? { copy } : {}) });
     posts.push([path, JSON.parse(JSON.stringify(opts.body))]);
     if (path.endsWith('/save')) box.previews = {};
-    else box.previews = { [COPY]: { of: 'wizard-health', session: opts.body.session, sha256: opts.body.sha256 } };
+    else if (listed) box.previews = { [COPY]: { of: 'wizard-health', session: opts.body.session, sha256: opts.body.sha256 } };
     return reply({ state: 'installed' });
   };
   const ctx = { window: win, CSS: { escape: s => s }, URL, Map, Set, Date, Promise, Object, console, String, Number,
@@ -33,7 +33,7 @@ function page({ copy = { id: COPY, name: NAMES[COPY], installed: false }, info =
   vm.createContext(ctx);
   const body = partBody('threadpaint').replace("import('/wizard-os-home/store/store-install.js')", '__store()');
   const P = vm.runInContext(`(() => { ${body}\n return { previewFor, pvBar, PV }; })()`, ctx);
-  const click = attr => { for (const fn of listeners) fn({ target: { closest: sel => (sel === `[data-pv-${attr}]` ? { dataset: { [`pv${attr[0].toUpperCase()}${attr.slice(1)}`]: KEY } } : null) } }); };
+  const click = attr => { for (const fn of listeners) fn({ target: { closest: sel => (sel === `[data-pv-${attr}]` ? { dataset: { [`pv${attr[0].toUpperCase()}${attr.slice(1)}`]: `${thread}\nwizard-health` } } : null) } }); };
   return { P, routed, posts, click, box };
 }
 const settle = async () => { for (let i = 0; i < 60; i++) await new Promise(r => setImmediate(r)); };
@@ -78,4 +78,30 @@ test('a preview started from the link’s own page shows in the chat that built 
   const other = await show(page({ previews: { [COPY]: { of: 'wizard-health', session: 't2', sha256: SHA } } }));
   assert.match(other, /<b>Health \(your build\)<\/b> · preview in another chat/);
   assert.doesNotMatch(other, /data-pv-save/);
+});
+
+test('the preview list can’t be read after the start: the row still opens and saves the copy, never the installed app', async () => {
+  const p = page({ listed: false });
+  await show(p);
+  assert.deepEqual(p.routed, ['/?open=' + COPY]);
+  p.click('save'); await settle();
+  assert.equal(p.posts[1][0], `store-install/_previews/${COPY}/save`);
+});
+
+// Agent chat parity (AGENTS.md): the same thread id in the main agent's chat and in each kind of routed agent's chat.
+const KINDS = { main: '', 'host-profile': 'qa-host-profile', container: 'qa-container', restricted: 'qa-restricted' };
+for (const [kind, agent] of Object.entries(KINDS)) test(`main versus routed: a ${kind} chat starts, opens and saves its own copy; another agent's same-id chat only opens it`, async () => {
+  const own = agent ? `${agent}:sid` : 'sid', p = page({ thread: own });
+  p.P.previewFor({ thread: 'sid' }, turns(Date.now()), agent); await settle();
+  assert.equal(p.posts[0][1].session, own);
+  assert.match(p.P.pvBar(own), /<b>Health \(your build\)<\/b> · preview<.*data-pv-save=/s);
+  assert.deepEqual(p.routed, ['/?open=' + COPY]);
+  for (const [other, oagent] of Object.entries(KINDS)) if (other !== kind) {
+    p.P.previewFor({ thread: 'sid' }, turns(Date.now()), oagent); await settle();
+    const bar = p.P.pvBar(oagent ? `${oagent}:sid` : 'sid');
+    assert.match(bar, /preview in another chat/, other); assert.doesNotMatch(bar, /data-pv-save/, other);
+  }
+  assert.equal(p.posts.length, 1, 'one start');
+  p.click('save'); await settle();
+  assert.equal(p.posts[1][0], `store-install/_previews/${COPY}/save`);
 });
