@@ -5,16 +5,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { partBody } from './fixtures/chats-parts.mjs';
+import { getBuild } from '../web/store/store-build.js';
 
 const SHA = 'a'.repeat(64), COPY = 'wizard-health-preview';
 const link = `https://w.example/wizard-os-home/?view=install&build=wizard-health&sha256=${SHA}`;
 const turns = at => [{ a: { at, text: `Health with your change.\n${link}` } }];
 const NAMES = { 'wizard-health': 'Health', [COPY]: 'Health (your build)' };
 
-function page({ copy = { id: COPY, name: NAMES[COPY], installed: false }, info = {}, previews = {}, listed = true, thread = 't1' } = {}) {
+function page({ copy = { id: COPY, name: NAMES[COPY], installed: false }, info = {}, previews = {}, listed = true, thread = 't1', rail = null, answers = true } = {}) {
   const routed = [], posts = [], listeners = [];
   const box = { previews: { ...previews } };
-  const win = { WosAppRail: null, WizCore: { apps: () => ({ APP: {} }), appPreviews: () => box.previews,
+  const win = { WosAppRail: rail, WizCore: { apps: () => ({ APP: rail ? { [COPY]: {} } : {} }), appPreviews: () => box.previews,
     appMetadata: id => (NAMES[id] && (id === 'wizard-health' || box.previews[id] || copy?.installed) ? { name: NAMES[id] } : null),
     refreshPreviews: async () => {}, refreshApps: async () => {}, deeplink: { route: u => routed.push(u) } } };
   const reply = json => ({ ok: true, status: 200, json: async () => json });
@@ -28,10 +29,12 @@ function page({ copy = { id: COPY, name: NAMES[COPY], installed: false }, info =
   const ctx = { window: win, CSS: { escape: s => s }, URL, Map, Set, Date, Promise, Object, console, String, Number,
     document: { hidden: false, documentElement: { dataset: {} }, addEventListener: (_, fn) => listeners.push(fn), querySelectorAll: () => [] },
     localStorage: { getItem: () => null, setItem() {} }, location: { href: 'https://w.example/', pathname: '/' },
-    esc: s => String(s), setTimeout: fn => { Promise.resolve().then(fn); return 0; }, fetch: async () => ({ ok: true, status: 200 }),
-    __store: async () => ({ ownerRequest, followInstall: async () => {} }) };
+    esc: s => String(s), setTimeout: fn => { Promise.resolve().then(fn); return 0; }, fetch: async () => ({ ok: answers, status: answers ? 200 : 502 }),
+    __store: async () => ({ ownerRequest, followInstall: async () => {} }),
+    // the App Manager's read, through the Store's own getBuild (its request is this box's answer)
+    __build: async () => ({ getBuild: id => getBuild(id, { base: new URL('https://w.example/wizard-os-home/'), fetchImpl: async u => ownerRequest(String(u)) }) }) };
   vm.createContext(ctx);
-  const body = partBody('threadpaint').replace("import('/wizard-os-home/store/store-install.js')", '__store()');
+  const body = partBody('threadpaint').replace("import('/wizard-os-home/store/store-install.js')", '__store()').replace("import('/wizard-os-home/store/store-build.js')", '__build()');
   const P = vm.runInContext(`(() => { ${body}\n return { previewFor, pvBar, PV }; })()`, ctx);
   const click = attr => { for (const fn of listeners) fn({ target: { closest: sel => (sel === `[data-pv-${attr}]` ? { dataset: { [`pv${attr[0].toUpperCase()}${attr.slice(1)}`]: `${thread}\nwizard-health` } } : null) } }); };
   return { P, routed, posts, click, box };
@@ -86,6 +89,41 @@ test('the preview list can’t be read after the start: the row still opens and 
   assert.deepEqual(p.routed, ['/?open=' + COPY]);
   p.click('save'); await settle();
   assert.equal(p.posts[1][0], `store-install/_previews/${COPY}/save`);
+});
+
+// Wide AI apps desktop: the chat holds Save, so it is on the left when the copy opens, whatever was in front before.
+const fakeRail = (front, split) => { const calls = []; return { calls, state: { split, front, left: split ? front : null, right: split ? 'notes' : null },
+  pick: id => calls.push('pick ' + id), openSide: (id, side) => calls.push(`${side} ${id}`), openSplit: id => (calls.push('split ' + id), true) }; };
+for (const [what, front, split, calls] of [
+  ['Health is open alone', 'wizard-health', false, ['pick wizard', 'split ' + COPY]],
+  ['Health and Notes are side by side', 'wizard-health', true, ['left wizard', 'split ' + COPY]],
+  ['the chat is in front', 'wizard', false, ['split ' + COPY]],
+  ['the chat is on the left already', 'wizard', true, ['split ' + COPY]],
+]) test(`${what}: the chat with Save comes left, the copy goes right`, async () => {
+  const rail = fakeRail(front, split), p = page({ rail });
+  await show(p);
+  assert.deepEqual(rail.calls, calls);
+  assert.deepEqual(p.routed, [], 'the split shows it, no plain open over the chat');
+});
+
+test('Open tapped before the App Manager answered never shows the installed app', async () => {
+  for (const at of [Date.now(), Date.now() - 3 * 86400e3]) {
+    const p = page();
+    p.P.previewFor({ thread: 't1' }, turns(at));
+    p.click('open'); await settle();
+    assert.deepEqual([...new Set(p.routed)], ['/?open=' + COPY]);
+    assert.equal(p.posts.length, 1, 'one start');
+  }
+  const own = page({ copy: null });
+  own.P.previewFor({ thread: 't1' }, turns(Date.now()));
+  own.click('open'); await settle();
+  assert.deepEqual(own.routed, ['/?open=wizard-health'], 'an app with no copy opens as before');
+});
+
+test('a copy that never answers says so with Try again, and the retry asks for the same copy', async () => {
+  const p = page({ answers: false });
+  assert.match(await show(p), /the preview didn’t start.*did not answer yet.*data-pv-retry/s);
+  assert.deepEqual(p.routed, []);
 });
 
 // Agent chat parity (AGENTS.md): the same thread id in the main agent's chat and in each kind of routed agent's chat.

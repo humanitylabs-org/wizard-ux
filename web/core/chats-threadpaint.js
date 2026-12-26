@@ -148,21 +148,15 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
   // The build's app is already installed, not as a preview: from the App Store, the App Manager offers a copy next to it
   // (`copy` in its read), which starts by itself while the link is new; under an older link the row only offers it, so
   // reading an old chat starts nothing. Anything else (the owner's saved agent app, an older App Manager): in your apps.
-  const PV_NEW = 24 * 3600e3, pvAsked = new Set();
+  const PV_NEW = 24 * 3600e3, pvAsked = new Map();   // `${row}${sha}` -> its question, once per page
   async function pvBeside(thread, b, open) {
-    const key = pvKey(thread, b.id), asked = key + b.sha;
-    if (pvAsked.has(asked)) return;
-    pvAsked.add(asked);
-    let info = null;
-    try {
-      const r = await (await STORE()).ownerRequest('store-install/_builds/' + encodeURIComponent(b.id), { base: BASE() });
-      if (r.ok) info = await r.json();
-    } catch (_) { pvAsked.delete(asked); return; }
+    const key = pvKey(thread, b.id);
+    const { info } = await import('/wizard-os-home/store/store-build.js').then(m => m.getBuild(b.id, { base: BASE() })).catch(() => ({}));
     const copy = info?.copy, cur = PV.get(key);
-    if (!copy || !cur || cur.sha !== b.sha || cur.state !== 'saved') return;
+    if (!copy || cur?.sha !== b.sha || cur.state !== 'saved') return;
     if (copy.installed?.sha256 === b.sha || (copy.installed && !copy.preview)) return pvSet({ ...cur, app: copy.id });
     if (info.sha256 !== b.sha || info.check !== 'ok') return;
-    if (open && Date.now() - b.at < PV_NEW) return pvStart(thread, { ...b, copy: copy.id }, true);
+    if (open && Date.now() - b.at < PV_NEW) { pvStart(thread, { ...b, copy: copy.id }, true); return; }
     pvSet({ thread, id: b.id, copy: copy.id, sha: b.sha, state: 'offer' });
   }
   // A preview belongs to one chat: the main agent's thread id as is, a routed agent's thread as `<agent>:<thread>`.
@@ -188,7 +182,8 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
       if (pv && !mine) { PV.set(pvKey(thread, b.id), { thread, id: b.id, app: pv.app, sha: b.sha, state: 'elsewhere' }); continue; }
       if (window.WizCore?.appMetadata?.(b.id) && !pv) {
         PV.set(pvKey(thread, b.id), { thread: thread, id: b.id, app: cur?.sha === b.sha ? cur.app : undefined, sha: b.sha, state: 'saved' });
-        pvBeside(thread, b, b === newest);
+        const asked = pvKey(thread, b.id) + b.sha;
+        if (!pvAsked.has(asked)) pvAsked.set(asked, pvBeside(thread, b, b === newest));
         continue;
       }
       pvStart(thread, b, b === newest);
@@ -198,7 +193,15 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     window.__wzPreviewClicks = true;
     document.addEventListener('click', async e => {
       const o = e.target.closest?.('[data-pv-open]'), sv = e.target.closest?.('[data-pv-save]'), rt = e.target.closest?.('[data-pv-retry]');
-      if (o) { const st = PV.get(o.dataset.pvOpen); if (st) pvTryOpen(st); return; }
+      if (o) {
+        // Open before the App Manager said whether a copy goes next to the installed app: wait for that, so it never shows
+        // the installed app instead (a preview that starts then opens by itself).
+        const key = o.dataset.pvOpen, was = PV.get(key); if (!was) return;
+        const asking = pvAsked.get(key + was.sha); if (asking) await asking;
+        const st = PV.get(key);
+        if (st.state === 'offer') pvStart(st.thread, st, true); else if (st.state !== 'preparing') pvTryOpen(st);
+        return;
+      }
       if (rt) { const st = PV.get(rt.dataset.pvRetry); if (st) pvStart(st.thread, st, true); return; }
       if (!sv) return;
       const st = PV.get(sv.dataset.pvSave); if (!st || st.saving) return;
