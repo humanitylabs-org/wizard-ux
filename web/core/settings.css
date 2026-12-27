@@ -21,6 +21,13 @@
 .sc-import li { display: grid; gap: 4px; padding: 12px 0; border-bottom: 1px solid var(--wz-border); }
 .sc-import small { color: var(--wz-text-secondary); }
 .sc-error { color: var(--wz-text); border-left: 2px solid var(--wz-accent); padding-left: 10px; overflow-wrap: anywhere; }
+[data-app-checks] > .st-note { margin-bottom: 12px; }
+.sc-sheet .ac-fields { margin: 12px 0; }
+.sc-sheet .ac-fields legend { padding: 0; font-size: var(--wz-text-md); color: var(--wz-text-secondary); }
+.sc-sheet .ac-pick { grid-template-columns: auto 1fr; align-items: center; gap: 12px; min-height: 44px; margin: 0; padding: 8px 0; border-bottom: 1px solid var(--wz-border); }
+.sc-sheet .ac-pick input { width: 20px; height: 20px; min-height: 0; padding: 0; accent-color: var(--wz-accent); }
+.ac-pick b, .ac-pick small { display: block; overflow-wrap: anywhere; }
+.ac-pick b { color: var(--wz-text); font-weight: 500; }
 @media (min-width: 700px) { .sc-scrim { align-items: center; } }
 
 /* Shared approved phone Settings controls, responsive container authored by Claude Opus.

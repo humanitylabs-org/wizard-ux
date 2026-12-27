@@ -1,0 +1,17 @@
+{
+  "id": "wizard/scheduled-app-checks",
+  "name": "Scheduled app checks",
+  "version": "1.0.0",
+  "author": "wizard",
+  "reason": "experimental",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "settings",
+  "issues": [
+    "humanitylabs-org/wizard-agent-service#1035"
+  ],
+  "filed_by": "Miguel",
+  "description": "Settings › Schedules gets App checks: pick one read-only action of one app, the account and what to report, and approve it once. Wizard reads just that on your schedule and tells you in Notifications. No chat runs, no script sees the app's keys, and any change needs your approval again."
+}
