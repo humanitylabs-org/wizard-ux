@@ -3,7 +3,7 @@
  "id": "catppuccin",
  "name": "Catppuccin",
  "author": "Wizard",
- "description": "Soft pastels, dark or light: your chats as cosy rounded cards in three groups (Needs you, Working, Done), each with its own pastel dot. Your apps are pastel pills and Write starts a new message.",
+ "description": "Soft pastels, dark or light: your chats as cosy rounded cards in three groups (Needs you, Working, Ready), each with its own pastel dot. Your apps are pastel pills and Write starts a new message.",
  "api": "wizard.look/1",
  "entry": "index.html",
  "preview": "preview.png",

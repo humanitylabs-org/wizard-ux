@@ -54,3 +54,6 @@ body[data-names="false"] .sheep .name { display: none; }
 .wl-inbox .wl-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wl-inbox .wl-m { flex: none; font-size: 12px; color: #eef6e4; }
 #wl-inbox { position: fixed; top: 64px; left: 16px; right: 16px; max-height: calc(48% - 76px); overflow: auto; margin: 0; z-index: 2; }
+
+/* Sent (wizard-ux issue 3271): the one button behind which finished chats wait, and its list (WizardLook.sent.mount). */
+body { --wl-bg: #13261a; --wl-ink: #eef6e4; --wl-accent: #7cc35c; }

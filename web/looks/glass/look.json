@@ -3,7 +3,7 @@
  "id": "glass",
  "name": "Glass",
  "author": "Wizard",
- "description": "Frosted glass cards floating over your wallpaper: chats grouped into Needs you, Working and Done, your apps in a frosted dock. Tap the shuffle button to try another scene.",
+ "description": "Frosted glass cards floating over your wallpaper: chats grouped into Needs you, Working and Ready, your apps in a frosted dock. Tap the shuffle button to try another scene.",
  "api": "wizard.look/1",
  "entry": "index.html",
  "preview": "preview.png",

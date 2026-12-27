@@ -145,7 +145,7 @@ test('ai.usage: each subscription as Home shows it, never a token or the full ad
 test('status.counts, notifications.list and updates.get answer only the listed fields', async () => {
   const p = shellPage();
   await p.settle();
-  assert.deepEqual((await p.send('status.counts')).result, { ready: 1, working: 1, needs_you: 1, snoozed: 1 });
+  assert.deepEqual((await p.send('status.counts')).result, { ready: 1, working: 1, needs_you: 1, snoozed: 1, inbox: 3, sent: 0 });
   const n = (await p.send('notifications.list')).result;
   assert.deepEqual(n, [{ key: 'n2', app: '', title: 'Disk check', time: 300, priority: 5 }, { key: 'n1', app: 'mail', title: 'Flight moved', time: 200, priority: 4 }]);
   assert.ok(!JSON.stringify(n).includes('SECRET'), 'never the message, details or link');
@@ -210,7 +210,7 @@ test('the built-in Terminal Look draws its `$ status` line from system.get and a
   const sys = (await p.send('system.get')).result, ai = (await p.send('ai.usage')).result;
   const watchers = {};
   const ok = v => Promise.resolve(v);
-  const WizardLook = { ready: () => ok(true), chats: { list: () => ok([]), watch: () => ok(() => {}), open: () => ok(true) }, apps: { list: () => ok([]), watch: () => ok(() => {}), open: () => ok(true) },
+  const WizardLook = { ready: () => ok(true), sent: { mount: () => ({ keep: r => r, empty() {}, count: 0 }) }, chats: { list: () => ok([]), watch: () => ok(() => {}), open: () => ok(true) }, apps: { list: () => ok([]), watch: () => ok(() => {}), open: () => ok(true) },
     compose: { open: () => ok(true) }, options: { get: () => ok({ phosphor: 'green', status: true }), watch: fn => { watchers.options = fn; } },
     system: { get: () => ok(sys), watch: fn => { watchers.system = fn; return ok(() => {}); } }, ai: { usage: () => ok(ai), watch: fn => { watchers.ai = fn; return ok(() => {}); } } };
   const ctx = { document, window: null, WizardLook, Date, Promise, String, Math, addEventListener() {}, setTimeout, clearTimeout };

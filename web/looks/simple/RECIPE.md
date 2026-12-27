@@ -30,14 +30,21 @@ Settings) are calm and plain: the ordinary sans type, 14 px corners, a thin grey
   on it calls `compose.open()`, so Wizard's own composer opens, ready to type in (the Look never sends anything
   itself). The page leaves 190 px at its foot so nothing hides under the menu.
 - Three groups with small grey uppercase headings and a count: "Needs you · 1" (`needs-you`), "Working · 2"
-  (`working`), "Done · 3" (`ready` and `snoozed`). An empty group is hidden. Phone: one card per row; 760 px and
+  (`working`), "Ready · 3" (`ready` and `snoozed`). An empty group is hidden. Phone: one card per row; 760 px and
   wider: two cards per row.
 - Each card: a 12 px dot (red for needs you, blue for working, dark when unread, grey otherwise), the title in
   semibold (extra bold when unread) and one grey line: "Waiting for your answer", "Working on it", "New reply",
-  "Snoozed" or "Done", then " · 5 min ago". Needs-you cards get a 2 px red edge on a pale warm background. Tap a card:
+  "Snoozed" or "Ready", then " · 5 min ago". Needs-you cards get a 2 px red edge on a pale warm background. Tap a card:
   `chats.open(id, tapped element)`. At most 60 cards, newest first. The page repaints once a minute so the times stay right.
 - No chats: "No chats yet. Write above to start one."
 
 ## Start
 Load `options.get` (and `options.watch`), `chats.list`, `apps.list`; paint; call `ready()` within 5 s; then
 `chats.watch` keeps the cards current.
+
+## Sent
+The main screen draws only chats in the owner's Inbox and Working ones. Chats he is done with (`place` "sent" in
+`chats.list`) wait behind one button, `#wl-sent`, with their count: bottom right, clear of Wizard's own Home and
+Settings. `WizardLook.sent.mount(button)` draws the button and its list and gives back `keep(rows)`: the rows for the
+main screen. Tap: the list opens over the Look; a tap on a row opens that chat; Back to Inbox, Esc or Back closes it.
+Colours: `--wl-bg`, `--wl-ink` and `--wl-accent` on `body`.

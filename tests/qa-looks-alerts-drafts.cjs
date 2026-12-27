@@ -5,6 +5,10 @@
 // Per Look and window (phone 390x844, desktop 1440x900, narrow desktop 900x800):
 //  - the Look shows both alerts (by title) and both drafts (a "New chat" and "Weekend plans") as rows on screen;
 //  - a draft's words never reach the Look (no chats.read);
+//  - the main screen draws the one Inbox chat and the one Working chat and none of the three Sent ones (wizard-ux issue
+//    3271; Smart inbox on, so Classic itself keeps them in Sent); its Sent button is on screen, tappable, clear of
+//    Wizard's Home and Settings, and says 3; a tap lists exactly those three, a row opens that chat with the list still
+//    there after it, and Back to Inbox, Esc, the shell's Back and Home each close the list;
 //  - tapping an alert opens it over the Look; tapping the new chat's draft opens Wizard's composer holding its words,
 //    and tapping the chat's draft opens that chat (QA_OPEN=terminal,simple picks the Looks that also tap; default all).
 // QA_WEB=<dir>/web serves another build (QA_EXPECT=broken then expects no rows), QA_OUT=<dir> keeps screenshots,
@@ -20,11 +24,14 @@ const broken = process.env.QA_EXPECT === 'broken';
 const LOOK_CSP = "default-src 'self' data: blob:; connect-src 'none'; frame-src 'none'; sandbox allow-scripts";
 const now = Date.now(), sec = Math.floor(now / 1000), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
 const shape = s => ({ id: s.id, title: s.title, runtime: 'direct', status: s.status || 'completed', updated_at: iso(s.at), updatedAt: iso(s.at), last_active: s.at / 1000, message_count: 2, messageCount: 2,
-  archived: false, preview: 'reply text', ...(s.attention ? { wizard_attention: s.attention } : {}) });
+  archived: false, preview: 'reply text', ...(s.attention ? { wizard_attention: s.attention } : {}), ...(s.status === 'running' ? { wizard_run_id: 'run-' + s.id, wizard_assigned_at: iso(s.at) } : {}) });
+const MAIN = ['qa-n1', 'qa-w1'], SENT = ['qa-r1', 'qa-r2', 'qa-r3'];
 const ROWS = [
   { id: 'qa-n1', title: 'Pick a launch date', at: now - 30 * 6e4, attention: { state: 'needs_you', ask: 'Which day?' } },
-  { id: 'qa-r1', title: 'Weekend plans', at: now - 60 * 6e4 },
-  { id: 'qa-r2', title: 'Press notes', at: now - 2 * 36e5 },
+  { id: 'qa-r1', title: 'Weekend plans', at: now - 60 * 6e4, attention: { state: 'done', ask: 'Booked.' } },
+  { id: 'qa-r2', title: 'Press notes', at: now - 2 * 36e5, attention: { state: 'done', ask: 'Filed.' } },
+  { id: 'qa-r3', title: 'Invoice for March', at: now - 3 * 36e5, attention: { state: 'fyi', ask: 'Paid.' } },
+  { id: 'qa-w1', title: 'Drafting the newsletter', status: 'running', at: now - 3 * 6e4 },
 ].map(shape);
 const MANY = process.env.QA_MANY === '1';
 const NOTES = [
@@ -56,7 +63,7 @@ async function shell(browser, name, look) {
   await context.addInitScript(({ phone, look, drafts }) => {
     if (window !== top || sessionStorage.getItem('qa.boot')) return; sessionStorage.setItem('qa.boot', '1');
     for (const [k, v] of Object.entries({ 'wos.shell': phone ? 'phone' : 'desktop', 'wos.desktop-view.v1': 'classic', 'wos.channel.v1': 'latest', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done',
-      'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: { 'wizard/looks': true } }) })) localStorage.setItem(k, v);
+      'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: { 'wizard/looks': true, 'wizard/smart-inbox': true } }) })) localStorage.setItem(k, v);
     localStorage.setItem('wos.look.v1', JSON.stringify({ id: look, at: 1, options: {} }));
     localStorage.setItem('wos.chat.drafts.v1', JSON.stringify(drafts));
   }, { phone, look, drafts: DRAFTS });
@@ -116,6 +123,37 @@ const seen = f => f.evaluate(() => {
   const rows = sel => [...document.querySelectorAll(sel)].filter(vis).map(b => b.textContent.replace(/\s+/g, ' ').trim());
   return { alerts: rows('button[data-alert]'), drafts: rows('button[data-draft]'), text: document.body.textContent };
 });
+/* Sent (wizard-ux issue 3271): what the main screen draws, the button, the list and each way out of it. */
+async function checkSent(page, f, name, look) {
+  const rows = await page.evaluate(() => window.WosLooks.chatRows(window.WizLive.sessions, window.WizLive, []).map(r => [r.id, r.place, r.status]));
+  const classic = await page.evaluate(() => [...window.WizCore.inboxIds()]);
+  for (const [id, place, status] of rows) if (status !== 'working') assert.equal(place === 'inbox', classic.includes(id), `${id} is in the Look's Inbox exactly when it is in Classic's`);
+  const drawn = () => f.evaluate(() => [...document.querySelectorAll('button[data-id]')].map(b => b.dataset.id).sort());
+  assert.deepEqual(await drawn(), MAIN, 'the main screen draws the Inbox and the Working chat only');
+  assert.ok(!/Press notes|Invoice for March/.test(await f.evaluate(() => document.body.textContent)), 'no Sent title on the main screen');
+  const btn = f.locator('#wl-sent');
+  const b = await f.evaluate(() => { const e = document.getElementById('wl-sent'), r = e.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { text: e.textContent, l: r.left, t: r.top, r: r.right, b: r.bottom, w: innerWidth, h: innerHeight, top: hit === e || e.contains(hit) }; });
+  assert.match(b.text, /sent\D*3$/i); assert.ok(b.top && b.l >= 0 && b.r <= b.w && b.b <= b.h && b.b - b.t >= 40 && b.r - b.l >= 40, 'the Sent button is on screen and tappable: ' + JSON.stringify(b));
+  const covers = await page.evaluate(b => { const fr = document.querySelector('.wos-look iframe').getBoundingClientRect(); return [...document.querySelectorAll('.wos-look-cog, .wos-look-home')].some(n => { const r = n.getBoundingClientRect(); return r.right > fr.left + b.l && r.left < fr.left + b.r && r.bottom > fr.top + b.t && r.top < fr.top + b.b; }); }, b);
+  assert.ok(!covers, 'clear of Home and Settings');
+  // Every other control stays reachable: brought into view, a tap on its middle hits it and not Sent.
+  const under = await f.evaluate(() => { const s = document.getElementById('wl-sent'); return [...document.querySelectorAll('button:not(#wl-sent)')].filter(e => { if (!e.getClientRects().length) return false; e.scrollIntoView({ block: 'center', inline: 'center' }); const r = e.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return hit && s.contains(hit); }).map(e => e.id || e.className); });
+  await f.evaluate(() => window.scrollTo(0, 0));
+  assert.deepEqual(under, [], 'the Sent button covers no other control');
+  const shut = () => f.waitForFunction(() => !document.querySelector('dialog.wl-sent[open]') && !document.querySelector('button[data-sent]'), null, { timeout: 5000 });
+  const listed = () => f.evaluate(() => [...document.querySelectorAll('button[data-sent]')].filter(b => b.getClientRects().length).map(b => b.dataset.sent).sort());
+  await btn.click(); assert.deepEqual(await listed(), SENT, 'the list holds the three Sent chats');
+  await nap(200); await shot(page, `${look}-${name}-sent.png`);
+  await f.locator('.wl-sent-back').click(); await shut();
+  await btn.click(); await page.keyboard.press('Escape'); await shut();
+  await btn.click(); await page.evaluate(() => window.WosSkinHost.closed('back:root')); await shut();
+  await btn.click(); await page.evaluate(() => document.querySelector('.wos-look-home').click()); await shut();
+  await btn.click(); await f.locator('button[data-sent="qa-r2"]').click();
+  await page.waitForFunction(() => document.documentElement.dataset.lookAway === 'true' && window.WosSkinHost.looksShell.route().thread === 'qa-r2', null, { timeout: 8000 });
+  assert.ok(await backToLook(page), 'closing the chat brings the Look back'); await nap(400);
+  assert.deepEqual(await listed(), SENT, 'on the Sent list, where he was');
+  await f.locator('.wl-sent-back').click(); await shut();
+}
 async function backToLook(page) {
   for (let i = 0; i < 5; i++) {
     if (await page.evaluate(() => !document.documentElement.dataset.lookAway)) return true;
@@ -137,7 +175,7 @@ async function backToLook(page) {
           await page.waitForFunction(id => window.WosLooks?.active === id, look, { timeout: 15000 });
           let f; for (let i = 0; i < 40 && !(f = lookFrame(page)); i++) await nap(250);
           assert.ok(f, 'the Look frame');
-          await f.waitForFunction(() => document.querySelectorAll('button[data-id]').length >= 3, null, { timeout: 15000 });
+          await f.waitForFunction(() => document.querySelectorAll('button[data-id]').length >= 2, null, { timeout: 15000 });
           if (!broken) await f.waitForFunction(() => document.querySelectorAll('button[data-alert]').length >= 2 && document.querySelectorAll('button[data-draft]').length >= 2, null, { timeout: 15000 }).catch(() => {});
           await nap(800);
           const s = await seen(f);
@@ -145,7 +183,7 @@ async function backToLook(page) {
           await shot(page, `${look}-${name}.png`);
           if (MANY) {
             const chats = await reach(f, 'button[data-id]');
-            assert.ok(chats.length >= 3 && chats.every(Boolean), 'every chat row reachable with many alerts: ' + JSON.stringify(chats));
+            assert.ok(chats.length >= 2 && chats.every(Boolean), 'every chat row reachable with many alerts: ' + JSON.stringify(chats));
             const more = await reach(f, 'button[data-more]');
             assert.equal(more.length, 2, 'a Show all for alerts and one for drafts'); assert.ok(more.every(Boolean), 'Show all reachable: ' + JSON.stringify(more));
             for (const k of ['alerts', 'drafts']) { const b = f.locator(`button[data-more="${k}"]`); await b.scrollIntoViewIfNeeded(); await b.click(); }
@@ -169,6 +207,7 @@ async function backToLook(page) {
           assert.ok(s.drafts.some(t => /New chat/.test(t)) && s.drafts.some(t => /Weekend plans/.test(t)), JSON.stringify(s.drafts));
           assert.ok(!/DRAFTWORDS/.test(s.text), 'a draft\'s words never reach the Look');
           if (OPEN.includes(look)) {
+            await checkSent(page, f, name, look);
             // An alert: opened over the Look, as its Chats row opens it.
             await f.locator('button[data-alert="qa-alert"]').click();
             await page.waitForFunction(() => document.documentElement.dataset.lookAway === 'true', null, { timeout: 8000 });

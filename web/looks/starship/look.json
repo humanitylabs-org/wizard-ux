@@ -3,7 +3,7 @@
  "id": "starship",
  "name": "Starship",
  "author": "Wizard",
- "description": "The bridge of a starship: each chat is a ship on the star map. Working ones fly with blinking lights, ones that need you hail the bridge, finished ones sit docked at the station. Your apps are the consoles along the front.",
+ "description": "The bridge of a starship: each chat is a ship on the star map. Working ones fly with blinking lights, ones that need you hail the bridge, ready ones sit docked at the station. Your apps are the consoles along the front.",
  "api": "wizard.look/1",
  "entry": "index.html",
  "preview": "preview.png",

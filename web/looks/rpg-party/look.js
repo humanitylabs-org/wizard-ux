@@ -1,15 +1,16 @@
 /* RPG Party (built-in Look, wizard-os issue 1743): the owner's chats as a pixel adventuring party on a dusk overworld.
  * Each chat is a hero (class picked from a hash of its id) with a name plate and an HP/energy bar: marching "on a quest"
  * while it works, a bobbing "!" and a flashing bar when it needs you, resting at camp with a full green bar when it's
- * done, dim and asleep when snoozed. Apps are inventory slots; Recruit opens Wizard's composer. Tap a hero: Wizard opens
+ * ready, dim and asleep when snoozed. Apps are inventory slots; Recruit opens Wizard's composer. Tap a hero: Wizard opens
  * that chat; a slot: that app. Uses only the Look API. */
 (() => {
   'use strict';
   const L = window.WizardLook, $ = id => document.getElementById(id);
+  const sent = L.sent.mount(document.getElementById('wl-sent')); // finished chats: one button, never rows on this screen (issue 3271)
   const bands = { need: $('b-need'), quest: $('b-quest'), camp: $('b-camp') };
   const zoneOf = r => r.status === 'needs-you' ? 'need' : r.status === 'working' ? 'quest' : 'camp';
   const WHAT = { 'needs-you': 'needs you!', working: 'on a quest', ready: 'resting', snoozed: 'asleep' };
-  const WORD = { 'needs-you': 'needs you', working: 'working', ready: 'done', snoozed: 'snoozed' };
+  const WORD = { 'needs-you': 'needs you', working: 'working', ready: 'ready', snoozed: 'snoozed' };
   const NONE = { need: 'Nobody is calling for you.', quest: 'Nobody is out questing.', camp: 'The camp is empty.' };
   const SKIN = ['#f3c9a0', '#d9a074', '#a8704a', '#6e4630'];
   // class: [name, body colour, trim colour]
@@ -85,7 +86,7 @@
     b.querySelector('.what').textContent = WHAT[r.status] || 'resting';
     const fill = r.status === 'needs-you' ? 28 : r.status === 'working' ? 55 + hash(r.id) % 40 : r.status === 'snoozed' ? 60 : 100;
     b.querySelector('.bar i').style.setProperty('--fill', fill + '%');
-    b.setAttribute('aria-label', `${r.title}: ${WORD[r.status] || 'done'}`);
+    b.setAttribute('aria-label', `${r.title}: ${WORD[r.status] || 'ready'}`);
     sprite(b.querySelector('canvas'), r, frame);
     return b;
   }
@@ -100,7 +101,7 @@
     }
     if (had && had.isConnected && document.activeElement !== had) had.focus({ preventScroll: true }); // moved to another group: keep a keyboard user's place
     $('count').textContent = list.length ? `${list.length} hero${list.length === 1 ? '' : 'es'} · ${by.quest.length} questing · ${by.need.length} calling` : '';
-    $('empty').hidden = list.length > 0;
+    sent.empty($('empty'), rows);
   }
   function paintInv(apps) {
     $('inv').replaceChildren(...apps.map(a => {
@@ -118,9 +119,9 @@
   $('recruit').addEventListener('click', () => L.compose.open().catch(() => {}));
   const opts = o => { document.body.dataset.hour = (o && o.hour) || 'dusk'; world(); };
   L.options.watch(opts);
-  Promise.all([L.options.get().then(opts).catch(() => {}), L.chats.list().then(r => { rows = r || []; paint(); }).catch(() => paint()), L.apps.list().then(paintInv).catch(() => {})])
+  Promise.all([L.options.get().then(opts).catch(() => {}), L.chats.list().then(r => { rows = sent.keep(r); paint(); }).catch(() => paint()), L.apps.list().then(paintInv).catch(() => {})])
     .finally(() => L.ready());
-  L.chats.watch(r => { rows = r || []; paint(); }).catch(() => {});
+  L.chats.watch(r => { rows = sent.keep(r); paint(); }).catch(() => {});
 })();
 // Alerts and drafts, as Classic's Inbox shows them (wizard-ux issue 3217).
 window.WizardLook.inbox?.mount(document.getElementById('wl-inbox'));

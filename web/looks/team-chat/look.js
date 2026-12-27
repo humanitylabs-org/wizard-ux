@@ -1,15 +1,16 @@
 /* Team Chat (built-in Look, wizard-os issue 1743): the owner's chats as teammates in a team messaging app. Each chat
  * posts one status update ("needs your answer", "is working on it…", "finished: ready for you") in the #needs-you,
- * #working or #done part of the feed; the sidebar lists those channels with counts and an unread dot, then the apps.
+ * #working or #ready part of the feed; the sidebar lists those channels with counts and an unread dot, then the apps.
  * Tap an update: Wizard opens that chat; a channel: the feed scrolls to it; an app: that app; "Message Wizard…":
  * Wizard's composer. Uses only the Look API. */
 (() => {
   'use strict';
   const L = window.WizardLook, $ = id => document.getElementById(id);
-  const CH = [['needs', 'needs-you'], ['working', 'working'], ['done', 'done']];
+  const sent = L.sent.mount(document.getElementById('wl-sent')); // finished chats: one button, never rows on this screen (issue 3271)
+  const CH = [['needs', 'needs-you'], ['working', 'working'], ['done', 'ready']];
   const SAY = { 'needs-you': 'needs your answer', working: 'is working on it…', ready: 'finished: ready for you', snoozed: 'snoozed this for later' };
-  const WORD = { 'needs-you': 'needs you', working: 'working', ready: 'done', snoozed: 'snoozed' };
-  const NONE = { needs: 'Nobody is waiting on you.', working: 'Nobody is busy right now.', done: 'Nothing finished yet.' };
+  const WORD = { 'needs-you': 'needs you', working: 'working', ready: 'ready', snoozed: 'snoozed' };
+  const NONE = { needs: 'Nobody is waiting on you.', working: 'Nobody is busy right now.', done: 'Nothing new to read.' };
   const HUES = ['#b4235a', '#7a3fc4', '#1f6fb8', '#16805c', '#a3501a', '#5a4fcf', '#0f7a86', '#9c2fa0'];
   const hash = s => { let h = 5; for (const c of String(s)) h = (h * 33 + c.charCodeAt(0)) >>> 0; return h; };
   const groupOf = r => r.status === 'needs-you' ? 'needs' : r.status === 'working' ? 'working' : 'done';
@@ -44,7 +45,7 @@
     b.querySelector('.tm').textContent = ago(r.time);
     b.querySelector('.tx').textContent = SAY[r.status] || SAY.ready;
     b.dataset.status = r.status; b.dataset.unread = String(!!r.unread);
-    b.setAttribute('aria-label', `${r.title}: ${WORD[r.status] || 'done'}`);
+    b.setAttribute('aria-label', `${r.title}: ${WORD[r.status] || 'ready'}`);
     return b;
   }
   function paint() {
@@ -64,7 +65,7 @@
       c.setAttribute('aria-label', `#${CH.find(x => x[0] === k)[1]}: ${items.length}${by[k].some(r => r.unread) ? ', unread' : ''}`);
     }
     if (had && had.isConnected && document.activeElement !== had) had.focus({ preventScroll: true }); // moved to another group: keep a keyboard user's place
-    $('empty').hidden = list.length > 0;
+    sent.empty($('empty'), rows);
   }
   function paintApps(apps) {
     $('apps').replaceChildren(...apps.map(a => {
@@ -82,9 +83,9 @@
   $('compose').addEventListener('click', () => L.compose.open().catch(() => {}));
   const opts = o => { document.body.dataset.sidebar = (o && o.sidebar) || 'dusk'; };
   L.options.watch(opts);
-  Promise.all([L.options.get().then(opts).catch(() => {}), L.chats.list().then(r => { rows = r || []; paint(); }).catch(() => paint()), L.apps.list().then(paintApps).catch(() => {})])
+  Promise.all([L.options.get().then(opts).catch(() => {}), L.chats.list().then(r => { rows = sent.keep(r); paint(); }).catch(() => paint()), L.apps.list().then(paintApps).catch(() => {})])
     .finally(() => L.ready());
-  L.chats.watch(r => { rows = r || []; paint(); }).catch(() => {});
+  L.chats.watch(r => { rows = sent.keep(r); paint(); }).catch(() => {});
 })();
 // Alerts and drafts, as Classic's Inbox shows them (wizard-ux issue 3217).
 window.WizardLook.inbox?.mount(document.getElementById('wl-inbox'));

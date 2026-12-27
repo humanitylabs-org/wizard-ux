@@ -3,7 +3,7 @@
  "id": "guild-hall",
  "name": "Guild Hall",
  "author": "Wizard",
- "description": "A fantasy guild hall where each chat is an adventurer: out on a quest while it works, at the quest board with a yellow \"!\" when it needs you, resting by the fire when it's done. Your apps are the market stalls.",
+ "description": "A fantasy guild hall where each chat is an adventurer: out on a quest while it works, at the quest board with a yellow \"!\" when it needs you, resting by the fire when it's ready. Your apps are the market stalls.",
  "api": "wizard.look/1",
  "entry": "index.html",
  "preview": "preview.png",
