@@ -194,7 +194,17 @@
     }
     const field = el.closest('[data-ac-field]'); if (!field) return;
     const name = field.dataset.acField, value = field.value;
-    if (name.startsWith('in:')) { d.input[name.slice(3)] = value; return; }
+    if (name.startsWith('in:')) {
+      if (String(d.input[name.slice(3)] ?? '') === value) return;
+      d.input[name.slice(3)] = value;
+      // What was read and picked belongs to the inputs it was read with: the owner reads it again before approving.
+      if (!d.found && !d.fields.length) return;
+      d.found = null; d.fields = []; ctx.render();
+      const again = [...(ctx.root?.querySelectorAll?.('[data-ac-field]') || [])].find(x => x.dataset.acField === name);
+      again?.focus?.({ preventScroll: true });
+      try { again?.setSelectionRange?.(value.length, value.length); } catch (_) { /* a list has no caret */ }
+      return;
+    }
     if (d[name] === value) return;
     d[name] = value;
     if (name === 'app' || name === 'tool') { Object.assign(d, { input: {}, found: null, fields: [], ...(name === 'app' ? { tool: '' } : {}) }); ctx.render(); }

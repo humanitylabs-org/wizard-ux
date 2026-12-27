@@ -56,6 +56,10 @@ test('the owner picks app, account and fields, approves once, and only that scop
   b.type('in:account', 'demo-1'); b.type('in:days', '7');
   b.act('look'); await settle(() => b.page().querySelectorAll('[data-ac-pick]').length === 2, 'preview');
   assert.equal(b.page().querySelectorAll('.ac-pick b b').length, 0, 'an app\'s words are text, never markup');
+  b.tick(['balance'], true); b.type('in:account', 'demo-2');
+  assert.equal(b.page().querySelector('[data-ac="approve"]'), null, 'another account is read again before it can be approved');
+  assert.equal(b.page().querySelectorAll('[data-ac-pick]').length, 0);
+  b.type('in:account', 'demo-1'); b.act('look'); await settle(() => b.page().querySelectorAll('[data-ac-pick]').length === 2, 'second preview');
   b.tick(['balance'], true); b.type('timing', '0 8 * * *'); b.type('notify', 'changed');
   assert.match(b.page().textContent, /You approve only this: read “Balance” from Money and tell you Balance/);
   b.act('approve'); await settle(() => b.checks.length && !b.page().querySelector('.sc-sheet'), 'approved');

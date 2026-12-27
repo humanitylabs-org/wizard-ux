@@ -253,6 +253,12 @@
       "kind": "read",
       "note": "Not reached by qa-instant-ui-taps, qa-offline-popup or qa-search-archive-routed (panel, write, stream or other app is not opened). Refused and collected, never answered, if a flow reaches it."
     },
+    "/wizard-os-home/store-install/_app-checks": {
+      "status": "not-exercised",
+      "source": "web/core/app-checks.js",
+      "kind": "write",
+      "note": "Asked only on Settings › Schedules while the wizard/scheduled-app-checks switch is on; the QA harnesses never do that. Refused and collected, never answered, if a flow reaches it."
+    },
     "/wizard-os-home/store-install/_disk": {
       "status": "not-exercised",
       "source": "web/core/disk-status.js",
