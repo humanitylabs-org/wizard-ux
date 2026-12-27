@@ -7,6 +7,8 @@
 //     loads again, the scroll, page, draft and text focus stay, the same app stays named in the bar; again: as before.
 //   - Enter and Space on the focused button; the lock goes with its app; Full screen and Half screen after a swap; a
 //     reload keeps the sides; an app picked in the column afterwards.
+//   - an app header's right-click menu (wizard-ux issue 3283): Lock left / Lock right moves that app to that side and
+//     locks it, both apps and the divider kept; Unlock only for the locked app, moving nothing (QA_ONLY=menu: just this).
 // QA_PLAYWRIGHT=<dir>/node_modules/playwright-core [QA_BROWSER=webkit] [QA_OUT=dir] [QA_WEB=<web dir>] node tests/qa-swap-sides-button.cjs
 const assert = require('node:assert/strict');
 const pw = require('../tools/qa-playwright.cjs');
@@ -83,11 +85,81 @@ const read = () => {
   };
 };
 
+// Lock left / Lock right in an app header's right-click menu (wizard-ux issue 3283). The menu takes the keyboard while it
+// is open, so the apps' focus is not compared here; their page, scroll and draft are.
+const KEPT = ['divider', 'rail', 'find', 'modes', 'draft'];
+const still = s => Object.fromEntries(Object.entries(s.frames).map(([id, f]) => [id, [f.id, f.y, f.page, f.draft]]));
+async function lockMenu(browser, width, report, same) {
+  const CAL = 'wizard-calendar', MAIL = 'wizard-mail', NOTES = 'wizard-notes', CHATS = 'wizard';
+  const start = async () => {
+    const { ctx, page, errors } = await open(browser, { width });
+    const t = { ctx, page, errors };
+    t.see = async k => report[`${width} menu ${k}`] = await page.evaluate(read);
+    t.shot = n => page.screenshot({ path: path.join(out, `${width}-menu-${n}.png`) });
+    t.rail = (fn, ...a) => page.evaluate(([fn, a]) => { window.WosAppRail[fn](...a); }, [fn, a]).then(() => nap(1800));
+    t.menu = async id => {   // right-click the header of the pane showing id
+      const at = await page.evaluate(id => {
+        const x = window.__wux, n = [...document.querySelectorAll('#stage > .wsp[data-aad-role]')].find(n => { const d = x.ws[Number(n.dataset.ws)]; return d?.wins.some(w => x.wins[w].appId === id) && n.getClientRects().length; });
+        const b = [...n.querySelectorAll(':scope > .aad-ptop, :scope > .aad-stop')].find(h => h.getClientRects().length).getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2];
+      }, id);
+      await page.mouse.click(...at, { button: 'right' }); await nap(400);
+      return (await page.locator('.wos-context-menu [role="menuitem"]').allInnerTexts()).map(w => w.trim());
+    };
+    t.choose = async (id, item) => { await t.menu(id); await page.locator('.wos-context-menu [role="menuitem"]').filter({ hasText: item }).click(); await nap(900); };
+    t.close = () => page.keyboard.press('Escape').then(() => nap(300));
+    // choosing item in id's header menu: these sides and lock, with both apps and the divider as they were
+    t.lock = async (id, item, want) => {
+      const a = await t.see(`before ${id} ${item}`); await t.choose(id, item);
+      const b = await t.see(`${id} ${item}, ${want}`); assert.deepEqual([b.left, b.right, b.lock], want, `${id}: ${item}`);
+      same(a, b, `${id} ${item}`, KEPT); assert.deepEqual(still(b), still(a), `${id} ${item}: both apps keep their page, scroll and draft`);
+    };
+    t.note = async id => { const f = page.frames().find(f => f.url().includes('/fixture-app/' + id)); await f.click('button'); await f.click('input'); await page.keyboard.type('note ' + id); await nap(300); };
+    return t;
+  };
+  // two apps
+  let t = await start();
+  await t.page.evaluate(id => { window.__wux.openApp(window.WizCore.apps('desktop').APP[id]); }, CAL); await nap(1500); await t.rail('openSplit', NOTES);
+  await t.note(CAL); await t.note(NOTES);
+  assert.deepEqual(await t.menu(CAL), ['Lock left', 'Lock right']); await t.shot('two-apps-open'); await t.close();
+  await t.lock(CAL, 'Lock right', [NOTES, CAL, 'right']); await t.shot('two-apps-locked');
+  assert.deepEqual(await t.menu(CAL), ['Lock left', 'Unlock right'], 'the locked app: Unlock'); await t.close();
+  assert.deepEqual(await t.menu(NOTES), ['Lock left', 'Lock right'], 'the other app: no Unlock'); await t.close();
+  await t.lock(NOTES, 'Lock right', [CAL, NOTES, 'right']);     // the other app was locked there
+  await t.lock(NOTES, 'Lock left', [NOTES, CAL, 'left']);       // the locked app to the other side
+  await t.lock(CAL, 'Lock right', [NOTES, CAL, 'right']);       // already there: only locked
+  await t.lock(CAL, 'Unlock right', [NOTES, CAL, null]);
+  await t.lock(CAL, 'Lock right', [NOTES, CAL, 'right']);
+  const pick = async id => { await t.page.mouse.move(28, 400); await nap(500); await t.page.locator(`.aad-vt .aad-vtab[data-app="${id}"]`).click(); await nap(1200); await t.page.mouse.move(width / 2, 500); await nap(700); };
+  await pick(MAIL); let s = await t.see('rail click, locked right'); assert.deepEqual([s.left, s.right, s.lock], [MAIL, CAL, 'right'], 'the next app replaces Notes, not Calendar');
+  await t.lock(CAL, 'Lock left', [CAL, MAIL, 'left']);
+  await pick(NOTES); s = await t.see('rail click, locked left'); assert.deepEqual([s.left, s.right, s.lock], [CAL, NOTES, 'left']);
+  // the padlock in the header still locks its side as it is
+  await t.page.locator('#stage [data-rail-lock="right"]').click(); await nap(500); s = await t.see('padlock'); assert.deepEqual([s.left, s.right, s.lock], [CAL, NOTES, 'right']);
+  assert.deepEqual(t.errors, []); await t.ctx.close();
+  // AI chats and an app, the app starting on either side
+  for (const side of ['left', 'right']) {
+    t = await start(); const far = side === 'left' ? 'right' : 'left', sides = (at, lock) => at === 'left' ? [CAL, CHATS, lock] : [CHATS, CAL, lock];
+    await t.page.evaluate(() => window.__wux.openThread('qa-swap')); await nap(1500); await t.rail('openSplit', CAL);
+    if (side === 'left') await t.rail('openSide', CHATS, 'right');
+    await t.note(CAL); await t.page.locator('textarea').filter({ visible: true }).first().focus(); await t.page.keyboard.type('my draft'); await nap(500);
+    await t.shot(`chats-${side}`);
+    await t.lock(CAL, `Lock ${far}`, sides(far, far)); await t.shot(`chats-${side}-locked`);
+    await t.lock(CAL, `Unlock ${far}`, sides(far, null));
+    await t.lock(CAL, `Lock ${far}`, sides(far, far));
+    await t.lock(CAL, `Lock ${side}`, sides(side, side));
+    await t.rail('lock', far); assert.deepEqual(await t.menu(CAL), ['Lock left', 'Lock right'], 'AI chats is the locked one: no Unlock for Calendar'); await t.close();
+    await t.lock(CAL, `Lock ${far}`, sides(far, far));
+    assert.deepEqual(t.errors, []); await t.ctx.close();
+  }
+}
+
 (async () => {
   const browser = await pw[process.env.QA_BROWSER || 'chromium'].launch(), report = {}, sizes = (process.env.QA_WIDTHS || '1440,1100,1920').split(',').map(Number);
   const same = (a, b, what, keys = ['divider', 'rail', 'find', 'modes', 'swap', 'app', 'frames', 'draft', 'typingChat']) => { for (const k of keys) assert.deepEqual(b[k], a[k], `${what}: ${k}`); assert.ok(Math.abs(b.seam) <= 1, `${what}: no gap or overlap (${b.seam})`); };
   try {
     for (const width of sizes) {
+      await lockMenu(browser, width, report, same);
+      if (process.env.QA_ONLY === 'menu') continue;
       const say = (k, v) => { report[`${width} ${k}`] = v; return v; };
       const go = async (opts = {}) => {
         const t = await open(browser, { width, ...opts });
