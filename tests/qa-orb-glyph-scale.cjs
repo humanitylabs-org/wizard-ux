@@ -12,14 +12,16 @@
 // tile, label and the orb do not move. The hat is shot alone too ("dock-hat"). With QA_BASE every mark and box must
 // measure as on main; QA_NUDGE=1 says QA_BASE is from before issue 3067, so those three offsets are expected instead.
 // wizard-ux issue 3076 (Robert): the resting orb's Home hat is 80% of its old size (scale .93 -> .744) and 2 px lower,
-// with no move across; QA_HAT=1 says QA_BASE is from before issue 3076, so Home is expected at 0.8x its h and w and
-// 2 px lower instead (the other marks, the dock hat and the boxes still as on main).
+// with no move across; QA_HAT=1 says QA_BASE is from before issue 3076, so Home is expected at 0.8x its h and w
+// instead, its 2 px drop having gone in issue 3274 (the other marks, the dock hat and the boxes still as on main).
+// wizard-ux issue 3274: that hat is back up 2 px, same size and place across, also after a voice take; QA_LIFT=1 says
+// QA_BASE is from before issue 3274, so Home is expected 2 px higher and everything else as on main.
 // wizard-ux issue 3273: Morning Report's mug (ids morning-report and morning; in front, pinned in the Messages slot, and
 // worn by the resting orb while that tile's menu is open) is painted 5.6% right and 3.5% down of the orb body; another app
 // with the same cup (news), the pinned tile's own mug and every other mark stay put, and it is back after a cancelled
 // recording. QA_MUG=1 says QA_BASE is from before issue 3273, so that shift is expected against it.
 // QA_PLAYWRIGHT=<dir>/node_modules/playwright QA_OUT=<dir> [QA_WEB=<web dir>] [QA_SKINS=nebula,obsidian-light]
-//   [QA_WIDTHS=320,393,412] [QA_BASE=<result.json of a run on main with QA_LIMITS=0>] [QA_NUDGE=1] [QA_HAT=1] [QA_MUG=1]
+//   [QA_WIDTHS=320,393,412] [QA_BASE=<result.json of a run on main with QA_LIMITS=0>] [QA_NUDGE=1] [QA_HAT=1] [QA_LIFT=1] [QA_MUG=1]
 //   node tests/qa-orb-glyph-scale.cjs
 const { chromium } = require('../tools/qa-playwright.cjs');
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http');
@@ -169,10 +171,11 @@ const inkOf = async ([b64, k]) => {
             for (const b of base) if (['tasks', 'calendar'].includes(b.step)) { const r = rows[b.step]; if (!r || Math.abs(r.h - b.h) > .5 || Math.abs(r.w - b.w) > .5 || Math.abs(r.cx - b.cx) > .5 || Math.abs(r.cy - b.cy) > .5) report.failures.push({ tag, step: b.step, why: 'app glyph changed', was: [b.w, b.h, b.cx, b.cy], now: r && [r.w, r.h, r.cx, r.cy] }); }
           }
           if (process.env.QA_BASE) { // issue 3067: only the robot and the bar's hat move, by exactly the approved offsets
-            const base = Object.fromEntries(JSON.parse(fs.readFileSync(process.env.QA_BASE, 'utf8')).rows.filter(r => r.tag === tag).map(r => [r.step, r])), nudge = process.env.QA_NUDGE === '1', hat = process.env.QA_HAT === '1';
+            const base = Object.fromEntries(JSON.parse(fs.readFileSync(process.env.QA_BASE, 'utf8')).rows.filter(r => r.tag === tag).map(r => [r.step, r])), nudge = process.env.QA_NUDGE === '1', hat = process.env.QA_HAT === '1', lift = process.env.QA_LIFT === '1';
             const want = { 'ai-chats': { cy: nudge ? -1 : 0 }, 'dock-hat': { bottom: nudge ? 2 : 0, h: nudge ? 1 : 0 } };
-            // issue 3076: the orb's Home hat at 0.8x about its centre (its ink centre stays), then 2 px down
-            if (hat && base.home) want.home = { h: -.2 * base.home.h, w: -.2 * base.home.w, cy: 2 };
+            // issue 3076: the orb's Home hat at 0.8x about its centre (its ink centre stays); its 2 px drop went in issue 3274
+            if (hat && base.home) want.home = { h: -.2 * base.home.h, w: -.2 * base.home.w };
+            else if (lift) want.home = { cy: -2 };
             for (const step of ['home', 'ai-chats', 'messages', 'dock-hat']) {
               const r = rows[step], b = base[step]; if (!r || !b) { report.failures.push({ tag, step, why: 'missing from this run or QA_BASE' }); continue; }
               for (const k of step === 'dock-hat' ? ['h', 'cx', 'bottom'] : ['h', 'w', 'cx', 'cy']) {
@@ -183,20 +186,21 @@ const inkOf = async ([b64, k]) => {
               if (step === 'dock-hat') for (const k of ['tile', 'label', 'orbBox']) if (JSON.stringify(r[k]) !== JSON.stringify(b[k])) report.failures.push({ tag, step, why: `${k} moved`, now: r[k], was: b[k] });
             }
           }
-          // centred: the ink's middle within 1.5 px of the orb's middle across, 2.5 px up or down (the hat's peak; Home's
-          // 2 px drop from issue 3076 sits within that)
+          // centred: the ink's middle within 1.5 px of the orb's middle across, 2.5 px up or down (the hat's peak)
           for (const step of ['home', 'ai-chats', 'messages']) { const r = rows[step]; if (r && (Math.abs(r.cx - r.W / 2) > 1.5 || Math.abs(r.cy - r.H / 2) > 2.5)) report.failures.push({ tag, step, why: 'not centred', cx: r.cx, cy: r.cy }); }
         }
         await tap('home'); await page.waitForTimeout(300);
         // a recording hides the glyph; afterwards the current one is back
         await page.evaluate(() => { document.querySelector('.device').dataset.voice = 'listen'; });
-        await page.waitForTimeout(400);
+        await page.waitForFunction(() => getComputedStyle(document.getElementById('orbApp')).opacity === '0', null, { timeout: 4000 }).catch(() => {});
         const hidden = await page.evaluate(() => getComputedStyle(document.getElementById('orbApp')).opacity);
         await page.evaluate(() => { delete document.querySelector('.device').dataset.voice; });
         await page.waitForTimeout(400);
         const back = await page.evaluate(() => document.getElementById('orbApp')?.querySelector('[data-pbf]')?.dataset.pbf || document.getElementById('orbApp')?.dataset.orbApp || '');
         report.rows.push({ tag, step: 'voice', hiddenOpacity: hidden, back });
         if (hidden !== '0') report.failures.push({ tag, step: 'voice', why: 'glyph visible while recording', hidden });
+        const again = await measure('home-after-voice');
+        for (const k of ['h', 'w', 'cx', 'cy']) if (Math.abs(again[k] - home[k]) > .4) report.failures.push({ tag, step: 'home-after-voice', why: `${k} not the resting hat's`, was: home[k], now: again[k] });
       } catch (e) { report.failures.push({ tag, error: e.stack }); } finally { await ctx.close(); }
     }
   } catch (e) { report.failures.push({ error: e.stack }); }
