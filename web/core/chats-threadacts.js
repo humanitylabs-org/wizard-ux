@@ -14,8 +14,9 @@ window.WizCore.chatsParts = window.WizCore.chatsParts || {};
  * picked option A, 2 Dec 2026): the header has no coloured status tile and shows the chat's status the way its row
  * does, right after the title: the spinner while it works, the amber dot and Needs you (Your call for a check) while it
  * waits on the owner, nothing otherwise. Its title bar look is in core/chats-title-bar.css. */
-// m: 'working' | 'needs' | 'check' | '' (the row's mark, chats-inboxrows.js ibMark, for an open chat)
+// m: 'working' | 'waiting' (the switch wizard/clear-chat-marks, issue 3278) | 'needs' | 'check' | '' (the row's mark, chats-inboxrows.js ibMark, for an open chat)
 window.WizCore.headMarkHtml = m => m === 'working' ? '<span class="ch-head-mk"><i class="ch-spin" role="img" aria-label="Working"></i></span>'
+  : m === 'waiting' ? `<span class="ch-head-mk">${window.WizCore.waitMarkHtml}</span>`
   : m === 'needs' || m === 'check' ? `<span class="ch-head-mk ch-post-st needs"><i class="ch-chan-dot" aria-hidden="true"></i>${m === 'check' ? 'Your call' : 'Needs you'}</span>` : '';
 /* Chat actions that fit the moment (wizard-ux issue 2719, on for everyone since Robert's own yes, 14 Dec 2026,
  * humanitylabs-org/wizard-ux#2719; switch wizard/context-chat-actions removed). A chat whose work is still
