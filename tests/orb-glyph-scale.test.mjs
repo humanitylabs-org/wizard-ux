@@ -44,12 +44,12 @@ test('the orb draws Home, AI Chats and Messages smaller, each by its own amount'
   assert.equal(by.home, .744); assert.ok(by.home < by.chats, JSON.stringify(by));
 });
 
-// wizard-ux issue 3076: the resting orb's Home hat alone sits 2 px lower, at 80% of its issue 3000 scale; the bar's own
-// Home tile, the desktop and the two-orb layout keep the hat where it was.
-test('the resting orb Home hat sits 2 px lower at 80% of its old size', () => {
+// wizard-ux issue 3274: the resting orb's Home hat is no longer pushed 2 px down (issue 3076's offset) and keeps that
+// issue's 80% size; the bar's own Home tile, the desktop and the two-orb layout keep the hat where it was.
+test('the resting orb Home hat has no offset, at 80% of its old size', () => {
   const PB = bar(), home = PB.tiles({ CHATS_APP: { id: 'wizard', name: 'Chats' } }).home.icon;
   const orb = dock(PB.orbOf(home)).orbSvg;
-  assert.equal(liftOf(orb), '0 2px'); assert.equal(+(scaleOf(orb) / .93).toFixed(3), .8);
+  assert.equal(liftOf(orb), ''); assert.equal(+(scaleOf(orb) / .93).toFixed(3), .8);
   assert.equal(liftOf(dock('', home).tileSvg), '', 'the bar\'s Home tile');
   assert.equal(liftOf(dock(PB.orbOf(home), '', { shell: 'desktop' }).orbSvg), '', 'desktop');
   assert.equal(liftOf(dock(PB.orbOf(home), '', { layout: 'two-orb' }).orbSvg), '', 'two-orb layout');
