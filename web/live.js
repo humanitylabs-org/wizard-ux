@@ -191,12 +191,20 @@
    * Inbox / Ready; Sent shows it Done. An ask on the row (needs you, check), a failure or a run still going never is.
    * Main agent only: the Sent log is the owner's to the main agent, so a routed agent's row (host-profile, container,
    * restricted) never counts as quiet. Keeping a reply out of Inbox is triage, so the mark counts only with Smart inbox
-   * on (wizard-ux issue 1962, switch wizard/smart-inbox, off by default): off, the answer is new like any other. */
+   * on (wizard-ux issue 1962, switch wizard/smart-inbox, off by default): off, the answer is new like any other.
+   * The box marks every run nobody typed, so a follow-up's reply that Inbox does show (core/chats-ready.js inboxHolds)
+   * came back looking read (humanitylabs-org/wizard-ux#3286): there it is not quiet until he has seen that reply, or
+   * while he marked the chat unread. A [SILENT] run moves lastAssistantAt, so the reply he can read is what counts. */
   function smartInboxOn() { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/smart-inbox'); } catch (_) { return false; } }
   function quietReply(s) {
     return !!s && s.quietReply === true && smartInboxOn() && (!s.agent || s.agent === 'hermes') && !s.critical
       && !['needs_you', 'check'].includes(s.attention?.state) && !['failed', 'interrupted', 'waiting_for_approval', 'unknown'].includes(s.status)
-      && !globalThis.WizChatsListModel?.isListWorking?.(s);
+      && !globalThis.WizChatsListModel?.isListWorking?.(s) && !inboxNews(s);
+  }
+  function inboxNews(s) {
+    const holds = globalThis.WizCore?.inboxHolds; if (!holds) return false; // a page without Chats
+    const r = L.seenRecord(s), seen = Date.parse(r?.assistantActivityAt ?? '') || r?.seenAt || 0;
+    return ((r?.unreadAt ?? -1) > (r?.seenAt ?? 0) || globalThis.WizChatsListModel.readableAt(s) > seen) && holds(s);
   }
   let backgroundPollTimer = null, backgroundPollUntil = 0;
   // Results this device already continued (or found stale). A discovery read that started before the tap can land
