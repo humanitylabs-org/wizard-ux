@@ -3,7 +3,7 @@
  "id": "board",
  "name": "Board",
  "author": "Wizard",
- "description": "A calm task board: your chats as cards in three columns (Needs you, Working, Done), your apps as small chips along the top.",
+ "description": "A calm task board: your chats as cards in three columns (Needs you, Working, Ready), your apps as small chips along the top.",
  "api": "wizard.look/1",
  "entry": "index.html",
  "preview": "preview.png",

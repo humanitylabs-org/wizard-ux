@@ -3,7 +3,7 @@
  "id": "pasture",
  "name": "Pasture",
  "author": "Wizard",
- "description": "Your chats as a flock on a hillside: working ones wander, ones that need you jump, finished ones sleep. Tap a sheep to open its chat.",
+ "description": "Your chats as a flock on a hillside: working ones wander, ones that need you jump, ones ready to read rest. Tap a sheep to open its chat.",
  "api": "wizard.look/1",
  "entry": "index.html",
  "preview": "preview.png",

@@ -3,7 +3,7 @@
  "id": "video-call",
  "name": "Video Call",
  "author": "Wizard",
- "description": "Your chats as people on a video call: working chats are speaking, chats that need you raise a hand, finished ones sit muted in the gallery. Your apps and New chat sit in the call controls.",
+ "description": "Your chats as people on a video call: working chats are speaking, chats that need you raise a hand, ready ones sit muted in the gallery. Your apps and New chat sit in the call controls.",
  "api": "wizard.look/1",
  "entry": "index.html",
  "preview": "preview.png",

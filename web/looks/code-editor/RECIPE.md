@@ -35,13 +35,13 @@ hover or focus, a small accent badge with the count when `badge` is set). Name i
 
 ## Explorer (chats)
 - "EXPLORER" in small spaced caps and a "+ New file" button (`data-compose`: `compose.open()`), then "▾ WIZARD".
-- Three folders, each "▾ [folder icon] needs-you/" with its count on the right: `needs-you/`, `working/`, `done/`.
+- Three folders, each "▾ [folder icon] needs-you/" with its count on the right: `needs-you/`, `working/`, `ready/`.
 - Each chat is one file button: a little dog-eared file icon coloured by type, the file name (the title slugged to
-  lowercase-with-dashes, max 28 characters, plus `.todo` for needs you, `.wip` for working, `.done` for done and
+  lowercase-with-dashes, max 28 characters, plus `.todo` for needs you, `.wip` for working, `.md` for ready and
   snoozed), the real title under it in small sans grey, and a mark on the right: an amber "!" (needs you, the name in
   pale amber too), an accent spinner (working), a green "✓" (ready), a grey "z" (snoozed, name in grey `#858d9c`).
   Unread adds an accent "●" after the name. Tap: `chats.open(id, button)`.
-- Empty folders: "empty: nothing needs you", "empty: nothing running", "empty: nothing finished"; no chats at all: "No
+- Empty folders: "empty: nothing needs you", "empty: nothing running", "empty: nothing new to read"; no chats at all: "No
   files yet. Use New file to start a chat."
 
 ## Editor
@@ -53,7 +53,7 @@ with line numbers (`#858d9c`, current line brighter on a faint highlight) that w
 const chats = {
   needsYou: 2,   // waiting for your answer   (or "// all clear")
   working: 2,
-  done: 3,       // 1 snoozed
+  ready: 3,       // 1 snoozed
 };
 
 if (chats.needsYou) open("needs-you/");      (or: return "nothing needs you";)
@@ -63,7 +63,7 @@ Comments italic grey `#9aa2b1`, keywords violet `#d49bff`, names yellow `#f2d675
 `#f4b56a`, strings green `#a6d98c`; a blinking accent caret at the end. Counts only, rebuilt on every change.
 
 ## Status bar
-Teal `#1f6f8b` with white 12 px text: "⎇ main", "! 2 needs you", "↻ 2 working", "✓ 3 done" and, on the right,
+Teal `#1f6f8b` with white 12 px text: "⎇ main", "! 2 needs you", "↻ 2 working", "✓ 3 ready" and, on the right,
 "welcome.md · UTF-8 · Wizard".
 
 ## Phone menu
@@ -79,3 +79,10 @@ Every text colour above is at least 4.5:1 on its panel; dimming (snoozed) uses a
 ## Start
 Load `options.get` (and `options.watch`), `chats.list`, `apps.list`; paint; call `ready()`; then `chats.watch`
 keeps the tree, the welcome file and the status bar current (at most 48 files, nodes kept between paints).
+
+## Sent
+The main screen draws only chats in the owner's Inbox and Working ones. Chats he is done with (`place` "sent" in
+`chats.list`) wait behind one button, `#wl-sent`, with their count: bottom right, clear of Wizard's own Home and
+Settings. `WizardLook.sent.mount(button)` draws the button and its list and gives back `keep(rows)`: the rows for the
+main screen. Tap: the list opens over the Look; a tap on a row opens that chat; Back to Inbox, Esc or Back closes it.
+Colours: `--wl-bg`, `--wl-ink` and `--wl-accent` on `body`.

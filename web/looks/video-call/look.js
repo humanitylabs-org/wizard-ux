@@ -1,11 +1,12 @@
 /* Video Call (built-in Look, humanitylabs-org/morning-report#48): an original video-call gallery. Each chat is a
  * participant tile: a soft gradient and a big initial (colours from a hash of the id), the title as a name tag. Working
- * chats are speaking (green ring, sound bars), needs-you chats raise a waving hand, done chats sit muted (a dot when
+ * chats are speaking (green ring, sound bars), needs-you chats raise a waving hand, ready chats sit muted (a dot when
  * unread). Tap a tile: Wizard opens that chat; an app button: that app; New chat: Wizard's composer. A call timer counts
  * since load. Uses only the Look API. */
 (() => {
   'use strict';
   const L = window.WizardLook, $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg';
+  const sent = L.sent.mount(document.getElementById('wl-sent')); // finished chats: one button, never rows on this screen (issue 3271)
   const boxes = { hands: $('g-hands'), talking: $('g-talking'), done: $('g-done') };
   const groupOf = r => r.status === 'needs-you' ? 'hands' : r.status === 'working' ? 'talking' : 'done';
   const ago = t => {
@@ -14,7 +15,7 @@
     const h = Math.round(m / 60); if (h < 24) return `${h} hour${h === 1 ? '' : 's'} ago`;
     const d = Math.round(h / 24); return `${d} day${d === 1 ? '' : 's'} ago`;
   };
-  const say = r => r.status === 'needs-you' ? 'Raised hand, waiting for your answer' : r.status === 'working' ? 'Speaking, working on it' : r.status === 'snoozed' ? 'Muted, snoozed' : r.unread ? 'Muted, new reply' : 'Muted, done';
+  const say = r => r.status === 'needs-you' ? 'Raised hand, waiting for your answer' : r.status === 'working' ? 'Speaking, working on it' : r.status === 'snoozed' ? 'Muted, snoozed' : r.unread ? 'Muted, new reply' : 'Muted, ready';
   const hash = s => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
   const mixh = s => { let h = hash(s); h ^= h >>> 15; h = Math.imul(h, 2246822507); h ^= h >>> 13; h = Math.imul(h, 3266489909); return (h ^ (h >>> 16)) >>> 0; };
   const HUES = [212, 262, 328, 16, 38, 158, 188, 292, 120, 236];
@@ -59,7 +60,7 @@
       if (now.length !== els.length || now.some((c, i) => c !== els[i])) box.replaceChildren(...els);
     }
     if (had && had.isConnected && document.activeElement !== had) had.focus({ preventScroll: true });
-    $('empty').hidden = list.length > 0;
+    sent.empty($('empty'), rows);
     $('count').textContent = `${list.length} participant${list.length === 1 ? '' : 's'}`;
   }
   function paintApps(apps) {
@@ -78,9 +79,9 @@
   document.querySelector('.gallery').addEventListener('click', e => { const c = e.target.closest('.tile'); if (c) L.chats.open(c.dataset.id, c).catch(() => {}); });
   $('apps').addEventListener('click', e => { const a = e.target.closest('.app'); if (a) L.apps.open(a.dataset.app, a).catch(() => {}); });
   $('new').addEventListener('click', () => L.compose.open().catch(() => {}));
-  Promise.all([L.chats.list().then(r => { rows = r || []; paint(); }).catch(() => paint()), L.apps.list().then(paintApps).catch(() => {})])
+  Promise.all([L.chats.list().then(r => { rows = sent.keep(r); paint(); }).catch(() => paint()), L.apps.list().then(paintApps).catch(() => {})])
     .finally(() => L.ready());
-  L.chats.watch(r => { rows = r || []; paint(); }).catch(() => {});
+  L.chats.watch(r => { rows = sent.keep(r); paint(); }).catch(() => {});
   setInterval(paint, 60000);
 })();
 // Alerts and drafts, as Classic's Inbox shows them (wizard-ux issue 3217).

@@ -99,8 +99,15 @@ the checks in wizard-ux's tests refuse a built-in Look that breaks the rest.
    unsent drafts (`drafts.list` / `drafts.watch`, opened with `drafts.open`), app badges and system warnings. The
    simplest way is `WizardLook.inbox.mount(el)`: it draws the alerts and drafts as rows for the Look to style. A built-in
    Look whose `look.json` lacks `notifications.read` or `drafts.read` fails wizard-ux's tests (issue 3217).
+   **The main screen shows Inbox and Working only; Sent, done and archived are one tap away, never listed on the main screen.**
+   `chats.list` says which: a row's `place` is `inbox` or `sent`, exactly as Classic places the chat. The
+   simplest way is `WizardLook.sent.mount(button)`: it turns the Look's button into Sent with its count, opens the list
+   over the Look on a tap, and its `keep(rows)` gives back the rows the main screen draws. Gallery Looks are held to
+   this too (issue 3271).
    *Why:* a Look that falls back to Classic halfway feels broken, and one that hides alerts or drafts loses the owner's
-   work (Miguel, 23 Dec 2026: "if the stuff is not even there in the first place then that's a problem").
+   work (Miguel, 23 Dec 2026: "if the stuff is not even there in the first place then that's a problem"), and one
+   that lists every finished chat hides the few that matter (Miguel, 27 Dec 2026: "all I really care about seeing is
+   everything that's currently in my inbox and everything that's currently working").
 5. **One chat list, one app switcher.** A Look that lists and opens chats (`chats.list` and `chats.open`) brings its
    own chat list, and one that lists and opens apps (`apps.list` and `apps.open`) its own app switcher: a chat or
    app it opens is shown alone, without Wizard's own chat list or app switcher beside it. A Look without them keeps
@@ -131,7 +138,8 @@ the checks in wizard-ux's tests refuse a built-in Look that breaks the rest.
 ## Messages
 Send `{ api: "wizard.look/1", id, op, args }` to `window.parent`; Wizard answers `{ api, id, ok: true, result }` or
 `{ api, id, ok: false, error }` (`permission`, `unknown-op`, `not-ready`, `not-found`, `bad-args`, `failed`).
-It also pushes `{ api, event, data }` (`chats`, `options`, and `home` when the owner taps Wizard's Home). With
+It also pushes `{ api, event, data }` (`chats`, `options`, `home` when the owner taps Wizard's
+Home, and `back` on a Back with the Look itself in front: close what the Look has open). With
 look-api.js: `WizardLook.chats.list()`, `WizardLook.chats.open(id, element?)`, `WizardLook.ready()` and so on;
 each returns a Promise. `WizardLook.home(fn)` runs fn on Home, after look-api.js has scrolled the Look to the top.
 
@@ -139,7 +147,7 @@ each returns a Promise. `WizardLook.home(fn)` runs fn on Home, after look-api.js
 |---|---|---|---|---|
 | `ready` | none |  | `{ look, shell }` | Say the Look has drawn. Send it within 5 seconds of loading, or Wizard shows Classic for this load. |
 | `error` | none | `{ message }` | `true` | Report an uncaught error (look-api.js sends them for you). Three in a minute and Wizard shows Classic for this load. |
-| `chats.list` | `chats.list` |  | `[{ id, title, status, unread, time }]` | The owner's chats, newest first: status is ready, working, needs-you or snoozed; time is ms since 1970. No message text (with chats.read each row also has `last`). |
+| `chats.list` | `chats.list` |  | `[{ id, title, status, place, unread, time }]` | The owner's chats, newest first: status is ready, working, needs-you or snoozed; place is inbox or sent, exactly as Classic's own list places the chat (show inbox and working chats on the main screen, sent ones behind one button: `WizardLook.sent.mount`); time is ms since 1970. No message text (with chats.read each row also has `last`). |
 | `chats.watch` | `chats.watch` |  | `true` | From now on the shell pushes { event: "chats", data: rows } whenever the chats change (rows as chats.list). |
 | `chats.open` | `chats.open` | `{ id, anchor? }` | `true` | The shell opens the real thread in its own window over the Look, placed and styled by look.json `windows`; anchor { x, y } (the tapped spot) makes it grow from there. The Look does not see it. |
 | `compose.open` | `compose.open` | `{ text? }` | `true` | The shell opens its composer with the text as an unsent draft. The Look never sends. |
@@ -151,7 +159,7 @@ each returns a Promise. `WizardLook.home(fn)` runs fn on Home, after look-api.js
 | `theme.get` | none |  | `{ skin, mode, colors: { bg, ink, accent, line }, wallpaper, wallpapers }` | The owner's skin and colours, to match them if the Look wants to; wallpaper is his wallpaper as an image URL on this Wizard ('' when it is not a picture) and wallpapers are Wizard's own scenes. |
 | `key` | none | `{ type, key, code, alt, shift, ctrl, meta, repeat }` | `true` | look-api.js sends this for you: a keydown or keyup with ⌥ (Option / Alt) held, so Wizard's own ⌥ keys work while the Look has the keyboard, exactly as in Classic (⌥ held shows the keys of Home and Settings). A key the Look handles itself (it calls preventDefault) stays the Look's; plain keys never leave it. Only keys that open or move: ⌥N (needs compose.open), ⌥K (chats.list), ⌥↓ ⌥↑ (chats.open), ⌥O ⌥A ⌥Space ⌥1-0 (apps.open) and the window keys; keys that speak or act on a chat never cross. |
 | `look.exit` | none |  | `true` | Back to Classic (the owner's choice becomes Classic). |
-| `status.counts` | `chats.list` |  | `{ ready, working, needs_you, snoozed }` | How many of the owner's chats are in each state (the rows chats.list gives, counted). |
+| `status.counts` | `chats.list` |  | `{ ready, working, needs_you, snoozed, inbox, sent }` | How many of the owner's chats are in each state (the rows chats.list gives, counted), and how many are in his Inbox and in Sent (a working chat counts in neither). |
 | `system.get` | `system.read` |  | `{ cpu, memory, disk: { usedPct, freeGB, totalGB }, warnings: [{ level, text, open }], machines: [{ name, role, online }], at }` | The server reading Home's Server card shows: cpu and memory are percent used (null when unknown), warnings are what Home flags (level warn or error; open is the Settings page to pass to settings.open), machines are the computers the Wizard runs work on, as Home names them. No addresses, paths or processes. at is ms since 1970 (0: no reading yet). |
 | `system.watch` | `system.read` |  | `true` | From now on the shell pushes { event: "system", data } (data as system.get) when the reading changes, at most once every 2 seconds. |
 | `ai.usage` | `ai.read` |  | `[{ provider, service, account_label, used_pct, unlimited, state, resets_at, at }]` | Each AI subscription as Home's AI card shows it: used_pct is the share of this week's limit used (null when unknown), unlimited is true with no weekly limit, state is ok, stale (Home shows it as the last known reading), unavailable or signed-out, resets_at and at are ms since 1970 (0: unknown). account_label is the name Home shows; never a key, token or full address. |

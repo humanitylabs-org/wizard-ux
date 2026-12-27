@@ -791,6 +791,7 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
     Promise.resolve(LIVE.agentInbox?.archive?.(id)).then(() => toast('✓', 'Archived', 1600), () => toast('!', 'Couldn’t archive · it stays in Inbox', 3200))
       .finally(ibRepaintAll);
   }
+  try { window.WizCore.chatPlaceWord = ibPlaceWord; } catch (_) {} // (a Look's chats.list rows, core/looks.js: the same word, never a second rule)
   // The list model's inbox facts for a layout that draws its own list (CHATS.inboxRows).
   function inboxRowsFacts() { return ibFacts(); }
   // The row menu's word for a thread's pin (core/chats.js openRowSheet): Pin to top while the switch is on.

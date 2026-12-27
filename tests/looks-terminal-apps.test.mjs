@@ -25,6 +25,7 @@ function terminal({ apps, chats = [] }) {
   const calls = [], watch = {}, timers = [], listeners = {};
   const ok = v => Promise.resolve(v);
   const WizardLook = {
+    sent: { mount: () => ({ keep: r => r || [], empty: (el, main) => { el.hidden = main.length > 0; }, count: 0 }) },
     ready: () => ok(true), options: { get: () => ok({}), watch() {} },
     chats: { list: () => ok(chats), watch: fn => { watch.chats = fn; return ok(() => {}); }, open: (id) => { calls.push('chat:' + id); return ok(true); } },
     apps: { list: () => ok(apps), watch: fn => { watch.apps = fn; return ok(() => {}); }, open: id => { calls.push('app:' + id); return ok(true); } },

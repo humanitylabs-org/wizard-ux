@@ -3,7 +3,7 @@
  "id": "retro-98",
  "name": "Retro 98",
  "author": "Wizard",
- "description": "A late-90s desktop: your chats in three grey windows (Needs you, Working, Done) on a teal desktop, your apps as desktop icons and in the Start menu.",
+ "description": "A late-90s desktop: your chats in three grey windows (Needs you, Working, Ready) on a teal desktop, your apps as desktop icons and in the Start menu.",
  "api": "wizard.look/1",
  "entry": "index.html",
  "preview": "preview.png",

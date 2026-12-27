@@ -1,4 +1,4 @@
-/* Omarchy (built-in Look, wizard-os issue 1743): a tiling desktop. Three workspaces (1 needs you, 2 working, 3 done),
+/* Omarchy (built-in Look, wizard-os issue 1743): a tiling desktop. Three workspaces (1 needs you, 2 working, 3 ready),
  * each a grid of square-cornered panes with thin gaps; a chat is one pane (its title, its state, how long ago). The
  * slim top bar holds the workspace numbers with counts (a tap scrolls to that workspace) and a clock; the apps are a
  * row of square buttons under it (the app switcher). Tap a pane: Wizard opens that chat; an app: that app; "+ new":
@@ -6,8 +6,9 @@
 (() => {
   'use strict';
   const L = window.WizardLook, $ = id => document.getElementById(id);
-  const WS = [['needs', '1', 'needs you'], ['working', '2', 'working'], ['done', '3', 'done']];
-  const TAG = { 'needs-you': 'needs you', working: 'working', ready: 'done', snoozed: 'snoozed' };
+  const sent = L.sent.mount(document.getElementById('wl-sent'), { label: 'sent', back: 'back to inbox' }); // finished chats: one button, never rows on this screen (issue 3271)
+  const WS = [['needs', '1', 'needs you'], ['working', '2', 'working'], ['done', '3', 'ready']];
+  const TAG = { 'needs-you': 'needs you', working: 'working', ready: 'ready', snoozed: 'snoozed' };
   const groupOf = r => r.status === 'needs-you' ? 'needs' : r.status === 'working' ? 'working' : 'done';
   const ago = t => {
     const m = Math.round((Date.now() - (+t || 0)) / 6e4);
@@ -30,11 +31,11 @@
       b = el('button', 'tile'); b.type = 'button'; b.dataset.id = r.id;
       b.append(el('span', 'k'), el('span', 't'), el('span', 's')); made.set(r.id, b);
     }
-    b.querySelector('.k').textContent = '[' + (TAG[r.status] || 'done') + ']' + (r.unread ? ' •' : '');
+    b.querySelector('.k').textContent = '[' + (TAG[r.status] || 'ready') + ']' + (r.unread ? ' •' : '');
     b.querySelector('.t').textContent = r.title;
     b.querySelector('.s').textContent = ago(r.time);
     b.dataset.status = r.status; b.dataset.unread = String(!!r.unread);
-    b.setAttribute('aria-label', `${r.title}: ${TAG[r.status] || 'done'}`);
+    b.setAttribute('aria-label', `${r.title}: ${TAG[r.status] || 'ready'}`);
     return b;
   }
   function paint() {
@@ -51,7 +52,7 @@
       if (now.length !== els.length || now.some((c, i) => c !== els[i])) grid.replaceChildren(...els); // same order: leave the nodes (and focus) alone
     }
     if (had && had.isConnected && document.activeElement !== had) had.focus({ preventScroll: true });
-    $('empty').hidden = rows.length > 0;
+    sent.empty($('empty'), rows);
   }
   function paintApps(apps) {
     $('apps').replaceChildren(...apps.map(a => {
@@ -69,9 +70,9 @@
   $('new').addEventListener('click', () => L.compose.open().catch(() => {}));
   const opts = o => { document.body.dataset.gaps = o.gaps === 'none' ? 'none' : 'thin'; };
   L.options.watch(opts);
-  Promise.all([L.options.get().then(opts).catch(() => {}), L.chats.list().then(r => { rows = r; paint(); }).catch(() => {}), L.apps.list().then(paintApps).catch(() => {})])
+  Promise.all([L.options.get().then(opts).catch(() => {}), L.chats.list().then(r => { rows = sent.keep(r); paint(); }).catch(() => {}), L.apps.list().then(paintApps).catch(() => {})])
     .finally(() => L.ready());
-  L.chats.watch(r => { rows = r; paint(); }).catch(() => {});
+  L.chats.watch(r => { rows = sent.keep(r); paint(); }).catch(() => {});
 })();
 // Alerts and drafts, as Classic's Inbox shows them (wizard-ux issue 3217).
 window.WizardLook.inbox?.mount(document.getElementById('wl-inbox'));

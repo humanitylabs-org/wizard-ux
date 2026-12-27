@@ -1,5 +1,5 @@
 /* Terminal (built-in Look, wizard-os issue 1743): the owner's chats as the output of `chats --status` in a green-on-black
- * terminal. Each chat is one text line under "# needs you", "# working" or "# done" with a [WAIT], [RUN ] or [DONE]
+ * terminal. Each chat is one text line under "# needs you", "# working" or "# ready" with a [WAIT], [RUN ] or [READ]
  * tag; apps are "[mail] [calendar]" words, the open ones after `$ apps --open` and the rest after `$ apps --all`
  * (wizard-ux issue 3206); `$ new` opens Wizard's composer. Text only, no icons.
  * Tap a line: Wizard opens that chat; a bracketed word: that app. Keyboard: ↑ / ↓ walk the lines and brackets, ← / →
@@ -8,11 +8,12 @@
 (() => {
   'use strict';
   const L = window.WizardLook, $ = id => document.getElementById(id);
+  const sent = L.sent.mount(document.getElementById('wl-sent'), { label: 'sent', back: 'back to inbox' }); // finished chats: one button, never rows on this screen (issue 3271)
   const lists = { wait: $('l-wait'), run: $('l-run'), done: $('l-done') };
   const groupOf = r => r.status === 'needs-you' ? 'wait' : r.status === 'working' ? 'run' : 'done';
-  const TAG = { wait: '[WAIT]', run: '[RUN ]', done: '[DONE]' };
-  const WORD = { 'needs-you': 'needs you', working: 'working', ready: 'done', snoozed: 'snoozed' };
-  const NONE = { wait: 'nothing waiting on you.', run: 'no jobs running.', done: 'nothing finished yet.' };
+  const TAG = { wait: '[WAIT]', run: '[RUN ]', done: '[READ]' };
+  const WORD = { 'needs-you': 'needs you', working: 'working', ready: 'ready', snoozed: 'snoozed' };
+  const NONE = { wait: 'nothing waiting on you.', run: 'no jobs running.', done: 'nothing new to read.' };
   const ago = t => {
     const m = Math.round((Date.now() - (+t || 0)) / 6e4);
     if (!t || m < 0) return ''; if (m < 1) return 'now'; if (m < 60) return m + 'm';
@@ -32,7 +33,7 @@
     b.querySelector('.tag').textContent = r.status === 'snoozed' ? '[ZZZ ]' : TAG[g];
     b.querySelector('.t').textContent = r.title;
     b.querySelector('.ago').textContent = ago(r.time);
-    b.setAttribute('aria-label', `${r.title}: ${WORD[r.status] || 'done'}`);
+    b.setAttribute('aria-label', `${r.title}: ${WORD[r.status] || 'ready'}`);
     return b;
   }
   function heading(id, label, n) {
@@ -50,9 +51,9 @@
     }
     // moved to another group: keep a keyboard user's place, only while Terminal has the keyboard (never pull it back from an app beside it)
     if (had && had.isConnected && document.activeElement !== had && keyboardHere()) had.focus({ preventScroll: true });
-    heading('h-wait', '# needs you', groups.wait.length); heading('h-run', '# working', groups.run.length); heading('h-done', '# done', groups.done.length);
-    $('count').textContent = list.length ? `${list.length} chat${list.length === 1 ? '' : 's'}: ${groups.wait.length} waiting, ${groups.run.length} running, ${groups.done.length} done` : '';
-    $('empty').hidden = list.length > 0;
+    heading('h-wait', '# needs you', groups.wait.length); heading('h-run', '# working', groups.run.length); heading('h-done', '# ready', groups.done.length);
+    $('count').textContent = list.length ? `${list.length} chat${list.length === 1 ? '' : 's'}: ${groups.wait.length} waiting, ${groups.run.length} running, ${groups.done.length} ready` : '';
+    sent.empty($('empty'), rows);
   }
   // Does Terminal have the keyboard now (not an app the owner opened beside it)?
   const keyboardHere = () => typeof document.hasFocus !== 'function' || document.hasFocus();
@@ -132,9 +133,9 @@
   }
   const opts = o => { document.body.dataset.phosphor = (o && o.phosphor) || 'green'; showSys = !o || o.status !== false; paintSys(); };
   L.options.watch(opts);
-  Promise.all([L.options.get().then(opts).catch(() => {}), L.chats.list().then(r => { rows = r || []; paint(); }).catch(() => paint()), L.apps.list().then(paintApps).catch(() => {})])
+  Promise.all([L.options.get().then(opts).catch(() => {}), L.chats.list().then(r => { rows = sent.keep(r); paint(); }).catch(() => paint()), L.apps.list().then(paintApps).catch(() => {})])
     .finally(() => L.ready());
-  L.chats.watch(r => { rows = r || []; paint(); if (document.body.dataset.keys) keys(true); }).catch(() => {});
+  L.chats.watch(r => { rows = sent.keep(r); paint(); if (document.body.dataset.keys) keys(true); }).catch(() => {});
   L.apps.watch(paintApps).catch(() => {}); // an older Wizard without apps.watch: the list as it was at load
   L.system.get().then(d => { sys = d; paintSys(); }).catch(() => {});
   L.ai.usage().then(d => { ai = d || []; paintSys(); }).catch(() => {});

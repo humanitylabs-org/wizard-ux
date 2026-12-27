@@ -38,16 +38,16 @@ amber `#e8c589` (needs you), muted green `#a7c99a` (done).
   right; each group's rows sit in one rounded panel divided by hairlines. A group with no chats hides.
 - Phone (below 760 px): everything stacked. 760 px and up: a sidebar (260-300 px, sticky) holding heading, Write and
   apps, the groups beside it (36 px down and 40 px in from the right, to keep the cog's corner clear). 1100 px and up:
-  Needs you and Working side by side, Done full width below.
+  Needs you and Working side by side, Ready full width below.
 - No chats at all: "All quiet. Nothing here yet — tap Write to begin."
 - `prefers-reduced-motion`: no animation.
 
 ## Rows (one `<button data-id>` per chat, at most 48, newest first)
 - A 10 px state dot, the title (16 px, wraps), below it the state in words ("Waiting for you" amber, "Working" ice,
-  "New reply" green, "Done" or "Snoozed" in sub), and the age on the right ("10 min", "2 h", "3 d"). aria-label
-  "<title>: needs you | working | done | snoozed".
+  "New reply" green, "Ready" or "Snoozed" in sub), and the age on the right ("10 min", "2 h", "3 d"). aria-label
+  "<title>: needs you | working | ready | snoozed".
 - The only motion: a working dot pulses slowly (3.6 s), brightening to ice with a soft halo.
-- Unread done rows have a semibold title. Snoozed: a hollow grey ring for the dot and the title in the sub colour.
+- Unread ready rows have a semibold title. Snoozed: a hollow grey ring for the dot and the title in the sub colour.
 - Hover/focus: the row lightens and gets a 3 px inner edge in its group's colour. Tap: `chats.open(id, tapped element)`.
 
 ## Phone menu
@@ -63,3 +63,10 @@ Snow, sub, ice, amber and green all pass 4.5:1 on the night and panel blues; bad
 ## Start
 Load `options.get` (and `options.watch`), `chats.list`, `apps.list`; paint; `ready()` after the first draw; then
 `chats.watch` keeps the rows current; a one-minute repaint keeps the ages right.
+
+## Sent
+The main screen draws only chats in the owner's Inbox and Working ones. Chats he is done with (`place` "sent" in
+`chats.list`) wait behind one button, `#wl-sent`, with their count: bottom right, clear of Wizard's own Home and
+Settings. `WizardLook.sent.mount(button)` draws the button and its list and gives back `keep(rows)`: the rows for the
+main screen. Tap: the list opens over the Look; a tap on a row opens that chat; Back to Inbox, Esc or Back closes it.
+Colours: `--wl-bg`, `--wl-ink` and `--wl-accent` on `body`.

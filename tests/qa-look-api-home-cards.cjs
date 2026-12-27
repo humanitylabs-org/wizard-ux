@@ -151,7 +151,7 @@ const shot = async (page, name) => { if (out) await page.screenshot({ path: path
           const got = JSON.parse(await f.evaluate(() => document.getElementById('out').textContent));
           const s = JSON.stringify(got);
           assert.ok(!/SECRET|100\.64|@/.test(s), 'no secret field reached the Look: ' + s.slice(0, 300));
-          assert.deepEqual(got.counts, { ready: 2, working: 1, needs_you: 1, snoozed: 0 });
+          assert.deepEqual(got.counts, { ready: 2, working: 1, needs_you: 1, snoozed: 0, inbox: 3, sent: 0 });
           assert.equal(got.system.cpu, 23); assert.deepEqual(got.system.disk, { usedPct: 63, freeGB: 82, totalGB: 222 });
           assert.deepEqual(got.system.machines, [{ name: 'This server', role: 'Wizard runs here', online: true }, { name: 'Studio Mac', role: 'Runs work', online: false }]);
           assert.ok(got.system.warnings.some(w => w.level === 'error' && /Backups failed/.test(w.text)));

@@ -30,11 +30,11 @@ rising from the bottom.
   in greyscale) separated by middle dots, after
   a small-caps "Index"; a badge is a small red superscript number. Tap: `apps.open(id, tapped element)`.
 - Three sections, each with a small-caps heading over a 1 px black rule: "Needs your answer" (`needs-you`, the lead:
-  heading and rule in ink red, headlines 1.32 em bold, the italic line red), "In progress" (`working`), "Done" (`ready`
+  heading and rule in ink red, headlines 1.32 em bold, the italic line red), "In progress" (`working`), "Ready" (`ready`
   and `snoozed`). Desktop: the lead in two columns; the others in newspaper columns (2, or 3 from 1100 px) with a
   hairline rule between. Each empty section prints one italic line ("Nothing waits on you today.").
 - Each chat is a story: the title as a serif headline (bold with a small dot when unread, grey when snoozed) and one
-  italic line: "Waiting for your answer", "Working on it", "New reply", "Snoozed" or "Done", then " · 5 min ago".
+  italic line: "Waiting for your answer", "Working on it", "New reply", "Snoozed" or "Ready", then " · 5 min ago".
   A hairline under each story. Tap: `chats.open(id, tapped element)`. At most 60, newest first.
 - At the bottom, centred and fixed (the button itself, nothing see-through around it): "✎ Write a note", a white button with a 1.5 px black edge and a hard 3 px black
   offset shadow. Tap: `compose.open()` (Wizard's own composer; the Look never sends).
@@ -51,3 +51,10 @@ bottom).
 Load `options.get` (and `options.watch`), `chats.list`, `apps.list`; paint; call `ready()` within 5 s; then
 `chats.watch` repaints. Repaint once a minute so the times and the date stay right. Keep one story element per chat
 between paints so focus stays put.
+
+## Sent
+The main screen draws only chats in the owner's Inbox and Working ones. Chats he is done with (`place` "sent" in
+`chats.list`) wait behind one button, `#wl-sent`, with their count: bottom right, clear of Wizard's own Home and
+Settings. `WizardLook.sent.mount(button)` draws the button and its list and gives back `keep(rows)`: the rows for the
+main screen. Tap: the list opens over the Look; a tap on a row opens that chat; Back to Inbox, Esc or Back closes it.
+Colours: `--wl-bg`, `--wl-ink` and `--wl-accent` on `body`.

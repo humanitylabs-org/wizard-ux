@@ -1,10 +1,11 @@
 /* Board (built-in Look, humanitylabs-org/morning-report#48): a calm task board. Three columns (Needs you, Working,
- * Done) hold the owner's chats as cards: the title, one line of state and time, a dot when unread, and a strong red
+ * Ready) hold the owner's chats as cards: the title, one line of state and time, a dot when unread, and a strong red
  * left edge when the chat needs him. Apps are small chips in the top bar. Tap a card: Wizard opens that chat; a chip:
  * that app; + New chat: Wizard's composer. Uses only the Look API. */
 (() => {
   'use strict';
   const L = window.WizardLook, $ = id => document.getElementById(id);
+  const sent = L.sent.mount(document.getElementById('wl-sent')); // finished chats: one button, never rows on this screen (issue 3271)
   const groupOf = r => r.status === 'needs-you' ? 'needs' : r.status === 'working' ? 'working' : 'done';
   const ago = t => {
     const m = Math.round((Date.now() - (+t || 0)) / 6e4);
@@ -12,7 +13,7 @@
     const h = Math.round(m / 60); if (h < 24) return `${h} hour${h === 1 ? '' : 's'} ago`;
     const d = Math.round(h / 24); return `${d} day${d === 1 ? '' : 's'} ago`;
   };
-  const say = r => r.status === 'needs-you' ? 'Waiting for your answer' : r.status === 'working' ? 'Working on it' : r.status === 'snoozed' ? 'Snoozed' : r.unread ? 'New reply' : 'Done';
+  const say = r => r.status === 'needs-you' ? 'Waiting for your answer' : r.status === 'working' ? 'Working on it' : r.status === 'snoozed' ? 'Snoozed' : r.unread ? 'New reply' : 'Ready';
   let rows = [];
   const made = new Map(); // one card per chat, kept between paints so a focused card keeps its focus
   function card(r) {
@@ -46,9 +47,9 @@
       if (now.length !== els.length || now.some((c, i) => c !== els[i])) box.replaceChildren(...els); // same order: leave the nodes (and focus) alone
     }
     if (had && had.isConnected && document.activeElement !== had) had.focus({ preventScroll: true });
-    $('empty').hidden = rows.length > 0;
+    sent.empty($('empty'), rows);
     const n = list.length, need = groups.needs.length, work = groups.working.length;
-    $('count').textContent = n ? [`${n} chat${n === 1 ? '' : 's'}`, need && `${need} need${need === 1 ? 's' : ''} you`, work && `${work} working`].filter(Boolean).join(' · ') : 'No chats yet';
+    $('count').textContent = n ? [`${n} chat${n === 1 ? '' : 's'}`, need && `${need} need${need === 1 ? 's' : ''} you`, work && `${work} working`].filter(Boolean).join(' · ') : sent.count ? 'All caught up' : 'No chats yet';
   }
   function paintApps(apps) {
     $('apps').replaceChildren(...apps.slice(0, 24).map(a => {
@@ -71,9 +72,9 @@
   $('new').addEventListener('click', () => L.compose.open().catch(() => {}));
   const opts = o => { document.body.dataset.density = o.density || 'comfy'; };
   L.options.watch(opts);
-  Promise.all([L.options.get().then(opts).catch(() => {}), L.chats.list().then(r => { rows = r; paint(); }).catch(() => {}), L.apps.list().then(paintApps).catch(() => {})])
+  Promise.all([L.options.get().then(opts).catch(() => {}), L.chats.list().then(r => { rows = sent.keep(r); paint(); }).catch(() => {}), L.apps.list().then(paintApps).catch(() => {})])
     .finally(() => L.ready());
-  L.chats.watch(r => { rows = r; paint(); }).catch(() => {});
+  L.chats.watch(r => { rows = sent.keep(r); paint(); }).catch(() => {});
   setInterval(paint, 60000); // keeps "5 min ago" right
 })();
 // Alerts and drafts, as Classic's Inbox shows them (wizard-ux issue 3217).

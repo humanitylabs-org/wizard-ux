@@ -3,7 +3,7 @@
  "id": "nord",
  "name": "Nord",
  "author": "Wizard",
- "description": "Frosty blues, very calm: your chats as quiet rows on a polar-night blue, soft amber when they need you, frost blue while they work and muted green when done. Your apps sit in a frosted row and Write starts a new message.",
+ "description": "Frosty blues, very calm: your chats as quiet rows on a polar-night blue, soft amber when they need you, frost blue while they work and muted green when ready to read. Your apps sit in a frosted row and Write starts a new message.",
  "api": "wizard.look/1",
  "entry": "index.html",
  "preview": "preview.png",

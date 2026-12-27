@@ -88,3 +88,6 @@ h1, h2, p { margin: 0; }
 .wl-inbox .wl-row:focus-visible { outline: 2px solid #ff9a3d; outline-offset: 2px; }
 .wl-inbox .wl-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wl-inbox .wl-m { flex: none; font-size: 12px; color: #fbeedd; }
+
+/* Sent (wizard-ux issue 3271): the one button behind which finished chats wait, and its list (WizardLook.sent.mount). */
+body { --wl-bg: #241338; --wl-ink: #fbeedd; --wl-accent: #ff9a3d; }

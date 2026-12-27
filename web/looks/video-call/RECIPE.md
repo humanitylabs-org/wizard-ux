@@ -1,7 +1,7 @@
 # Video Call: recipe
 
 A whole-window Look for Wizard (Look API `wizard.look/1`, see LOOKS.md): the owner's chats as participants in a dark
-video-call gallery. Working chats are speaking, chats that need him raise a hand, finished ones sit muted. Apps and
+video-call gallery. Working chats are speaking, chats that need him raise a hand, ready ones sit muted. Apps and
 New chat are round buttons in the call controls. All drawn in CSS and inline SVG, no pictures. Files: `look.json`,
 `index.html`, `look.css`, `look.js`, `preview.png`, and `look-api.js` (`../look-api.js` for a built-in Look, a copy in
 the folder for an owner's Look). Built for humanitylabs-org/morning-report#48.
@@ -38,7 +38,7 @@ right beside the gallery; phone: a sheet.
   - Raised hand (needs-you): a 3 px amber outline and glow, and an amber pill top-right with a drawn SVG hand
     (light amber with an amber outline, in a dark circle) waving every few seconds, and the label "Raised hand" in
     dark ink. On a phone the time chip hides on these tiles to make room.
-  - Muted (done): a red-pink crossed-out microphone in the tag; snoozed faces are greyed.
+  - Muted (ready): a red-pink crossed-out microphone in the tag; snoozed faces are greyed.
   Tap a tile: `chats.open(id, tile)`. At most 60, repainted each minute, focus kept (the `made` Map).
 - Call controls (fixed bottom, `#181b22`, 22 px corners): a round green 50 px "+" button labelled "New chat" (`#new`,
   `compose.open()`), a divider, then the apps as round 50 px buttons (`.app[data-app]`, title = name) with the
@@ -56,3 +56,10 @@ chat" first, then the apps scrolling sideways. Its two bottom corners (64 x 64 p
 ## Start
 `Promise.all([chats.list → paint, apps.list → controls]).finally(ready)`, then `chats.watch` keeps the tiles current;
 the timer ticks every second.
+
+## Sent
+The main screen draws only chats in the owner's Inbox and Working ones. Chats he is done with (`place` "sent" in
+`chats.list`) wait behind one button, `#wl-sent`, with their count: bottom right, clear of Wizard's own Home and
+Settings. `WizardLook.sent.mount(button)` draws the button and its list and gives back `keep(rows)`: the rows for the
+main screen. Tap: the list opens over the Look; a tap on a row opens that chat; Back to Inbox, Esc or Back closes it.
+Colours: `--wl-bg`, `--wl-ink` and `--wl-accent` on `body`.
