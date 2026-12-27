@@ -43,10 +43,12 @@ const working = s => s.status === 'running', lists = s => M.isListWorking(s);
 const groups = rows => ({ working: rows.filter(lists), ready: rows.filter(s => !lists(s) && !s.archived && !s.deferred && !s.inSent), deferred: [], archive: rows.filter(s => s.archived) });
 const mainSrc = p => { try { return execFileSync('git', ['show', 'origin/main:' + p], { cwd: new URL('..', import.meta.url), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch (_) { return null; } };
 
-function box({ shell = 'phone', layout = '', on = false, src = read, secOpen = {}, rows = sessions() } = {}) {
-  const st = { ok: true, gone: false, rows: sentRows(rows), next: null };
+function box({ shell = 'phone', layout = '', on = false, src = read, secOpen = {}, rows = sessions(), routed = '' } = {}) {
+  const st = { ok: true, gone: false, rows: sentRows(rows).map(r => routed ? { ...r, agent: routed } : r), next: null };
   const LIVE = { workGroups: groups, cardAt: s => iso(s.at), quietReply: () => false, sentLog: { state: () => st, fresh() {}, read: async () => st },
-    agentInbox: { needs: () => [], records: () => [] }, onChange() {}, session: id => rows.find(s => s.id === id) || null, sessionsFor: () => rows, isNew: s => !!s.fresh };
+    agentInbox: { needs: () => [], records: () => [] }, onChange() {}, // (routed: the rows belong to that agent, looked up by it; the main agent holds a running chat under every same id)
+    session: id => routed ? { id, title: 'main twin', status: 'running', at: NOW } : rows.find(s => s.id === id) || null,
+    sessionFor: (id, agent) => agent === routed ? rows.find(s => s.id === id) || null : null, ownerOf: s => s.agent || '', sessionsFor: () => rows, isNew: s => !!s.fresh };
   const ctx = vm.createContext({ console, Date, Promise, String, Number, Set, Map, Array, Object, JSON, setTimeout });
   ctx.window = ctx; ctx.globalThis = ctx;
   ctx.document = { documentElement: { dataset: { shell, ...(layout ? { layout } : {}), tweaks: on ? SWITCH : '' } } };
@@ -84,7 +86,6 @@ function parse(html) {
   return out;
 }
 const pick = (rows, k) => Object.fromEntries(Object.entries(rows).map(([id, r]) => [id, r[k]]));
-const ROUTES = ['host-profile', 'container', 'restricted'];
 
 test('off: Inbox, Sent and a folder draw exactly what main draws', t => {
   const main = Object.fromEntries(['web/core/chats-inboxrows.js', 'web/core/chats-sent.js'].map(p => [p, mainSrc(p)]));
@@ -117,13 +118,20 @@ test('on, Sent: the plain arc, the clock or nothing; the watcher through its lif
   w.followUp = null; w.inSent = true; assert.equal(at().watch.mark, '', 'ended with nothing left to do');
 });
 
-test('on: a routed agent\'s chats (host-profile, container, restricted) by the same rules as the main agent\'s', () => {
-  const plain = box({ on: true });
-  for (const agent of ROUTES) {
-    const b = box({ on: true, rows: sessions().map(s => ({ ...s, agent })) });
-    const mine = parse(b.inboxHtml()), want = parse(plain.inboxHtml());
+test('on: a routed agent\'s own list, its sends in Sent and its folder rows (host-profile, container, restricted)', () => {
+  const plain = box({ on: true }), wins = { 'host-profile': 'host-ops', container: 'box', restricted: 'locked' };
+  for (const [agent, win] of Object.entries(wins)) {
+    const b = box({ on: true, routed: agent, rows: sessions().map(s => ({ ...s, agent })) });
+    // its own window: no Sent there, so its running chats stay in its Working section, without a mark of their own
+    const mine = parse(b.inboxHtml(b.W[win])), want = parse(plain.inboxHtml());
     for (const id of ['ibNew', 'ibRead', 'ibAskNew', 'ibAsk', 'ibAskWatch']) assert.deepEqual(mine[id], want[id], `${agent} ${id}`);
-    assert.equal(b.count(), plain.count(), agent);
+    assert.ok(mine.run && mine.watch && !mine.run.mark && !mine.watch.mark, `${agent}: only amber in an Inbox`);
+    // what the owner sent it, in the main list's Sent: the row looked up by that agent, never the main agent's twin
+    const sent = () => parse(b.sentHtml()), w = b.rows.find(s => s.id === 'watch');
+    assert.deepEqual(pick(sent(), 'mark'), pick(parse(plain.sentHtml()), 'mark'), `${agent} in Sent`);
+    w.status = 'running'; assert.equal(sent().watch.mark, 'working', `${agent}: triggered`);
+    w.status = 'completed'; assert.equal(sent().watch.mark, 'waiting', `${agent}: idle again`);
+    w.followUp = null; assert.equal(sent().watch.mark, '', `${agent}: ended`); w.followUp = watch;
     assert.deepEqual(pick(parse(b.tagHtml()), 'mark'), pick(parse(plain.tagHtml()), 'mark'), `${agent} in a folder`);
   }
   assert.deepEqual(pick(parse(plain.tagHtml()), 'mark'), { run: 'working', runNeeds: 'needs', runWatch: 'working', helper: 'working', watch: 'waiting', sentNew: '', ibNew: '', ibRead: '', ibAskNew: 'needs', ibAsk: 'needs', ibAskWatch: 'needs' });
