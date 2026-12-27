@@ -14,15 +14,19 @@
 // wizard-ux issue 3076 (Robert): the resting orb's Home hat is 80% of its old size (scale .93 -> .744) and 2 px lower,
 // with no move across; QA_HAT=1 says QA_BASE is from before issue 3076, so Home is expected at 0.8x its h and w and
 // 2 px lower instead (the other marks, the dock hat and the boxes still as on main).
+// wizard-ux issue 3273: Morning Report's mug (ids morning-report and morning; in front, pinned in the Messages slot, and
+// worn by the resting orb while that tile's menu is open) is painted 5.6% right and 3.5% down of the orb body; another app
+// with the same cup (news), the pinned tile's own mug and every other mark stay put, and it is back after a cancelled
+// recording. QA_MUG=1 says QA_BASE is from before issue 3273, so that shift is expected against it.
 // QA_PLAYWRIGHT=<dir>/node_modules/playwright QA_OUT=<dir> [QA_WEB=<web dir>] [QA_SKINS=nebula,obsidian-light]
-//   [QA_WIDTHS=320,393,412] [QA_BASE=<result.json of a run on main with QA_LIMITS=0>] [QA_NUDGE=1] [QA_HAT=1]
+//   [QA_WIDTHS=320,393,412] [QA_BASE=<result.json of a run on main with QA_LIMITS=0>] [QA_NUDGE=1] [QA_HAT=1] [QA_MUG=1]
 //   node tests/qa-orb-glyph-scale.cjs
 const { chromium } = require('../tools/qa-playwright.cjs');
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http');
 const ROOT = path.resolve(__dirname, '..'), OUT = process.env.QA_OUT || path.join(require('node:os').tmpdir(), 'qa-orb-glyph-scale'), WEB = process.env.QA_WEB || path.join(ROOT, 'web');
 const SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(','), WIDTHS = (process.env.QA_WIDTHS || '320,393,412').split(',').map(Number);
 const MIME = { '.js': 'application/javascript', '.mjs': 'application/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.json': 'application/json' };
-const apps = [{ id: 'messenger', name: 'Messenger', provides: ['messaging'] }, { id: 'morning-report', name: 'Morning Report' }, { id: 'tasks', name: 'Tasks' }, { id: 'wizard-calendar', name: 'Calendar' }]
+const apps = [{ id: 'messenger', name: 'Messenger', provides: ['messaging'] }, { id: 'morning-report', name: 'Morning Report' }, { id: 'tasks', name: 'Tasks' }, { id: 'wizard-calendar', name: 'Calendar' }, { id: 'morning', name: 'Morning Report' }, { id: 'daily-news', name: 'Daily News' }]
   .map(a => ({ ...a, type: 'service', url: '/fixture-app/' + a.id, colors: ['#4ccca3', '#62baf0'] }));
 const server = http.createServer((req, res) => {
   const p = new URL(req.url, 'http://localhost').pathname;
@@ -124,6 +128,22 @@ const inkOf = async ([b64, k]) => {
         // Messenger in front (not pinned): the orb draws the Messages bubbles for it, at the same size as at rest
         await open('messenger'); const front = await measure('messenger-front');
         if (front.pbf !== 'slot' || Math.abs(front.w - msgs.w) > .7 || Math.abs(front.h - msgs.h) > .7) report.failures.push({ tag, step: 'messenger-front', why: 'not the Messages bubbles at the rest size', front: [front.w, front.h], rest: [msgs.w, msgs.h] });
+        // issue 3273: the other places Morning Report's mug shows, and another app wearing the same cup
+        await open('morning'); await measure('morning');
+        await open('daily-news'); { const m = await measure('news-cup'); if (m.sigil !== 'sg-coffee') report.failures.push({ tag, step: 'news-cup', why: 'fixture no longer wears the cup', sigil: m.sigil }); }
+        await page.evaluate(() => { localStorage.setItem('wos.phone.slot.v1', 'morning-report'); });
+        await tap('home'); await page.waitForTimeout(300); await tap('slot'); await measure('mug-pinned');
+        const pinnedMug = () => page.evaluate(() => { const g = document.querySelector('#dock .sec-tile[data-sec="slot"] .sg-coffee'), t = g?.closest('.sec-tile'); if (!g) return null; const a = g.getBoundingClientRect(), b = t.getBoundingClientRect(); return [a.left - b.left, a.top - b.top, a.width, a.height].map(n => +n.toFixed(2)); });
+        report.rows.push({ tag, step: 'pinned-tile', mug: await pinnedMug() });
+        // the tile's menu open: the orb wears that tile's mark itself (app-desks.js, the resting path)
+        await tap('slot'); await page.waitForTimeout(300);
+        if (await page.evaluate(() => document.getElementById('orbApp').getAttribute('data-orb-rest')) !== 'slot') report.failures.push({ tag, step: 'mug-menu', why: 'the menu did not open' });
+        await measure('mug-menu'); await tap('slot'); await page.waitForTimeout(300);
+        await page.evaluate(() => { document.querySelector('.device').dataset.voice = 'listen'; }); await page.waitForTimeout(400);
+        const mugHidden = await page.evaluate(() => getComputedStyle(document.getElementById('orbApp')).opacity);
+        await page.evaluate(() => { delete document.querySelector('.device').dataset.voice; }); await measure('mug-after-voice');
+        if (+mugHidden > .05) report.failures.push({ tag, step: 'mug-after-voice', why: 'mug visible while recording', mugHidden });
+        await page.evaluate(() => { localStorage.removeItem('wos.phone.slot.v1'); });
         // sizes (QA_LIMITS=0 to just print, e.g. on main), relative to the app glyphs beside them, since each skin sizes
         // its orb its own way: each bar shape's larger side at most 1.37x the largest app glyph's, plus one 1/3 px shot pixel
         // (issue 3067's 1 px lift of the robot lands its ink edge on the next pixel in Obsidian: 23 vs 22.7 px) (on main they were
@@ -131,14 +151,22 @@ const inkOf = async ([b64, k]) => {
         // QA_BASE=<main's result.json> the app glyphs must also measure as they did on main (+-0.5 px).
         if (process.env.QA_LIMITS !== '0') {
           const rows = Object.fromEntries(report.rows.filter(r => r.tag === tag).map(r => [r.step, r])), big = r => Math.max(r?.h || 0, r?.w || 0);
-          const ref = Math.max(...['morning-report', 'tasks', 'calendar'].map(s => big(rows[s])));
+          const ref = Math.max(...['tasks', 'calendar'].map(s => big(rows[s]))); // (not Morning Report: its mug is wider since issue 3117)
           for (const step of ['ai-chats', 'messages']) { const k = big(rows[step]) / ref; if (!(k >= 1.15 && k <= 1.385)) report.failures.push({ tag, step, why: 'size off', ratio: +k.toFixed(2) }); }
           // issue 3076: Home's hat is 80% of its old 1.30-1.36x, so about 1.05-1.09x the largest app glyph
           { const k = big(rows.home) / ref; if (!(k >= .98 && k <= 1.15)) report.failures.push({ tag, step: 'home', why: 'size off', ratio: +k.toFixed(2) }); }
           if (big(rows.messages) > big(rows['ai-chats']) + .4) report.failures.push({ tag, step: 'messages', why: 'Messages larger than AI Chats' });
           if (process.env.QA_BASE) {
             const base = JSON.parse(fs.readFileSync(process.env.QA_BASE, 'utf8')).rows.filter(r => r.tag === tag);
-            for (const b of base) if (['morning-report', 'tasks', 'calendar'].includes(b.step)) { const r = rows[b.step]; if (!r || Math.abs(r.h - b.h) > .5 || Math.abs(r.w - b.w) > .5 || Math.abs(r.cx - b.cx) > .5 || Math.abs(r.cy - b.cy) > .5) report.failures.push({ tag, step: b.step, why: 'app glyph changed', was: [b.w, b.h, b.cx, b.cy], now: r && [r.w, r.h, r.cx, r.cy] }); }
+            const mugs = ['morning-report', 'morning', 'mug-pinned', 'mug-menu', 'mug-after-voice'];
+            for (const step of [...mugs, 'news-cup']) { // issue 3273: the painted shift, in CSS px of an orb body 2/3 of the orb box
+              const r = rows[step], b = base.find(x => x.step === step); if (!r || !b) { report.failures.push({ tag, step, why: 'missing from this run or QA_BASE' }); continue; }
+              const body = r.orb * 2 / 3, on = process.env.QA_MUG === '1' && step !== 'news-cup', want = { cx: on ? body * 8 / 144 : 0, cy: on ? body * 5 / 144 : 0, w: 0, h: 0 };
+              r.moved = [+(r.cx - b.cx).toFixed(2), +(r.cy - b.cy).toFixed(2)]; r.wanted = [+want.cx.toFixed(2), +want.cy.toFixed(2)];
+              for (const k of Object.keys(want)) if (Math.abs(r[k] - b[k] - want[k]) > .4) report.failures.push({ tag, step, why: `${k} moved ${(r[k] - b[k]).toFixed(2)} px, expected ${want[k].toFixed(2)}` });
+            }
+            { const r = rows['pinned-tile'], b = base.find(x => x.step === 'pinned-tile'); if (!r?.mug || JSON.stringify(r.mug) !== JSON.stringify(b?.mug)) report.failures.push({ tag, step: 'pinned-tile', why: 'the pinned tile\'s mug moved', now: r?.mug, was: b?.mug }); }
+            for (const b of base) if (['tasks', 'calendar'].includes(b.step)) { const r = rows[b.step]; if (!r || Math.abs(r.h - b.h) > .5 || Math.abs(r.w - b.w) > .5 || Math.abs(r.cx - b.cx) > .5 || Math.abs(r.cy - b.cy) > .5) report.failures.push({ tag, step: b.step, why: 'app glyph changed', was: [b.w, b.h, b.cx, b.cy], now: r && [r.w, r.h, r.cx, r.cy] }); }
           }
           if (process.env.QA_BASE) { // issue 3067: only the robot and the bar's hat move, by exactly the approved offsets
             const base = Object.fromEntries(JSON.parse(fs.readFileSync(process.env.QA_BASE, 'utf8')).rows.filter(r => r.tag === tag).map(r => [r.step, r])), nudge = process.env.QA_NUDGE === '1', hat = process.env.QA_HAT === '1';
@@ -173,7 +201,7 @@ const inkOf = async ([b64, k]) => {
     }
   } catch (e) { report.failures.push({ error: e.stack }); }
   finally { fs.writeFileSync(path.join(OUT, 'result.json'), JSON.stringify(report, null, 2)); await browser.close(); server.close(); }
-  for (const r of report.rows) console.log(r.step === 'dock-hat' ? `${r.tag} dock-hat ink h ${r.h} w ${r.w} centre ${r.cx},${r.cy} base ${r.bottom} of its 24 px box; tile ${JSON.stringify(r.tile)} label ${JSON.stringify(r.label)}` : r.step === 'voice' ? `${r.tag} voice: opacity ${r.hiddenOpacity} then ${r.back}` : `${r.tag} ${r.step.padEnd(15)} ${(r.pbf || r.sigil).padEnd(12)} orb ${r.orb} ink h ${r.h} w ${r.w} area ${r.ink} centre ${r.cx},${r.cy} of ${r.W}x${r.H}`);
+  for (const r of report.rows) console.log(r.step === 'dock-hat' ? `${r.tag} dock-hat ink h ${r.h} w ${r.w} centre ${r.cx},${r.cy} base ${r.bottom} of its 24 px box; tile ${JSON.stringify(r.tile)} label ${JSON.stringify(r.label)}` : r.step === 'pinned-tile' ? `${r.tag} pinned tile mug ${JSON.stringify(r.mug)}` : r.step === 'voice' ? `${r.tag} voice: opacity ${r.hiddenOpacity} then ${r.back}` : `${r.tag} ${r.step.padEnd(15)} ${(r.pbf || r.sigil).padEnd(12)} orb ${r.orb} ink h ${r.h} w ${r.w} area ${r.ink} centre ${r.cx},${r.cy} of ${r.W}x${r.H}${r.moved ? ` moved ${r.moved} wanted ${r.wanted}` : ''}`);
   console.log(JSON.stringify({ errors: report.errors.slice(0, 5), failures: report.failures }, null, 1));
   if (report.failures.length) process.exitCode = 1;
 })();
