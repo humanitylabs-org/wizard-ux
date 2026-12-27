@@ -164,7 +164,7 @@ test('renderer: Signal rows: round avatar, sender line with the time and dot, ti
   assert.deepEqual(r.map(x => x.pinned), [false, false, true, true, false, false, false, false, false]);
   const by = Object.fromEntries(r.map(x => [x.id, x.body]));
   assert.match(by.new1, /<span class="ch-ib-av ch-ib-ti"[^>]*data-tag-icon="plane"><svg class="ch-ti-ic ch-wos-ic" data-icon="plane"/, 'avatar: the tag\'s line icon (tinted tag icons, issue 2324)');
-  assert.match(by.new1, /<span class="ch-ib-from">Trip<\/span><span class="ch-ib-meta"><time>ago<\/time><span class="ch-ib-mk ch-sm" data-mark="new"><i class="ch-chan-dot ch-sm-dot new"/, 'sender line: the first tag, then the time and the unread dot');
+  assert.match(by.new1, /<span class="ch-ib-from">Trip<\/span><span class="ch-ib-meta"><time>ago<\/time><\/span>/, 'sender line: the first tag, then the time; amber is the only mark (wizard-ux#3278)');
   assert.match(by.new1, /<span class="ch-ib-l2"><b class="ch-ib-t">T new1<\/b><\/span>/, 'the title alone on its line');
   assert.match(by.new1, / aria-description="Reply of new1"/, 'the latest agent message is the row\'s description');
   assert.match(by.y1, / aria-description="A or B\?"/, 'needs you: the ask');

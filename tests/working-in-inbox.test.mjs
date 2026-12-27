@@ -91,13 +91,22 @@ test('off: Inbox is unchanged (byte-identical to origin/main\'s parts), Working 
     if (main === read('web/core/chats-inboxrows.js')) { t.diagnostic('already on main'); continue; }
     const base = box({ ...sh, src: p => p.endsWith('chats-inboxrows.js') ? main : mainSent }).inboxHtml();
     // Icon rendering is now always the WizardOS outline set (wizard-ux issue 2835, on for everyone), independent of
-    // this switch: strip svg icon markup before the structural byte compare.
+    // this switch: strip svg icon markup before the structural byte compare. Clearer unread rows and a waiting mark
+    // (wizard-ux#3278, on for everyone, unconditional) also draw independently of this switch: strip its additions
+    // (the ch-ib-cu / ch-ib-cr look class, the old green/new dot) too.
     const stripIcons = html => html.replace(/<svg[^>]*>[\s\S]*?<\/svg>/g, '<svg/>');
-    assert.equal(stripIcons(off), stripIcons(base), `${sh.shell}: off draws exactly what main draws`);
+    const stripMarks = html => html.replace(/<span class="ch-ib-mk ch-sm" data-mark="new">[\s\S]*?<\/span>/g, '').replace(/ ch-ib-c[ur]/g, '')
+      // A working chat never carries a second (needs) mark inside its arc any more (wizard-ux#3278, on for
+      // everyone): normalize the merged working-needs mark and its row class so this compare, which is about the
+      // working-in-inbox switch, is not tripped by the unrelated always-on clear-marks change.
+      .replace(/data-mark="working-needs"/g, 'data-mark="working"').replace(/aria-label="Working · needs you"/g, 'aria-label="Working"')
+      .replace(/(needs|unread) ch-ib-u/g, 'X ch-ib-u');
+    const strip = html => stripMarks(stripIcons(html));
+    assert.equal(strip(off), strip(base), `${sh.shell}: off draws exactly what main draws`);
     // and the switch has no effect on main's code (it never read it), or, once main has the switch, it draws there
     // what it draws here
     const onMain = box({ ...sh, on: true, src: p => p.endsWith('chats-inboxrows.js') ? main : mainSent }).inboxHtml();
-    assert.equal(stripIcons(onMain), stripIcons(main.includes('function workTail(') ? box({ ...sh, on: true }).inboxHtml() : base));
+    assert.equal(strip(onMain), strip(main.includes('function workTail(') ? box({ ...sh, on: true }).inboxHtml() : base));
   }
 });
 
@@ -112,7 +121,7 @@ test('on: Inbox ends with Working N, Sent\'s own working rows, after Inbox\'s it
     // the same rows as Sent's Working (marks, keys), not a new kind of row
     const sentRows = parse(on.sentHtml()).filter(r => ['run', 'runNeeds', 'agentRun'].includes(r.id));
     assert.deepEqual(list.filter(r => r.sec === 'inboxWorking').map(r => r.html), sentRows.map(r => r.html), 'identical to Sent\'s working rows');
-    assert.match(list.find(r => r.id === 'run').html, /data-mark="working"/); assert.match(list.find(r => r.id === 'runNeeds').html, /data-mark="working-needs"/);
+    assert.match(list.find(r => r.id === 'run').html, /data-mark="working"/); assert.match(list.find(r => r.id === 'runNeeds').html, /data-mark="working"/, 'never a second dot inside the arc (wizard-ux#3278)');
     // Inbox's own part and Sent are what they are with the switch off
     const offHtml = off.inboxHtml();
     assert.equal(html.slice(0, html.indexOf('<section class="ch-sec ch-act ch-ib ch-sr ch-st ch-ib-work')), offHtml, 'Inbox\'s items unchanged');

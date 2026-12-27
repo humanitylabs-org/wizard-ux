@@ -1,14 +1,26 @@
 /* Clear status marks in Chats (wizard-ux issue 2354; on for everyone since James's yes, 9 Dec 2026): the one mark right
- * of a row's time, drawn by web/core/chats-inboxrows.js smMarkHtml. Dots: amber (needs you) and green (an unread result),
- * flat, 7 px. The working mark is an open arc, not a closed ring: 12 px, a 1.67 px lavender stroke with round caps,
- * 288 of 360 degrees drawn (pathLength 100: 80 drawn, 20 open), turning; an amber or green dot centred inside it says
- * the running chat also needs him or has a result to read. Reduce Motion slows the turn, never stops it (it is status). */
+ * of a row's time, drawn by web/core/chats-inboxrows.js smMarkHtml. Dots: amber (needs you), flat, 7 px. The working
+ * mark is an open arc, not a closed ring: 12 px, a 1.67 px lavender stroke with round caps, 288 of 360 degrees drawn
+ * (pathLength 100: 80 drawn, 20 open), turning. Reduce Motion slows the turn, never stops it (it is status). */
 html:root .ch-list .ch-ib-mk.ch-sm { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 12px; height: 12px; line-height: 0; }
 html:root .ch-list .ch-ib-mk.ch-sm .ch-chan-dot.ch-sm-dot { width: 7px; height: 7px; box-shadow: none; }
 html:root .ch-list .ch-ib-mk.ch-sm .ch-sm-w { display: block; width: 12px; height: 12px; }
 html:root .ch-list .ch-ib-mk.ch-sm .ch-sm-arc { display: block; width: 12px; height: 12px; overflow: visible; transform-origin: 50% 50%; animation: ch-sm-turn 1s linear infinite; }
 html:root .ch-list .ch-ib-mk.ch-sm .ch-sm-track { fill: none; stroke: var(--violet-2, var(--wz-accent)); stroke: light-dark(var(--violet, var(--wz-accent)), var(--violet-2, var(--wz-accent))); stroke-width: 1.67px; stroke-linecap: round; stroke-dasharray: 80 20; }
-html:root .ch-list .ch-ib-mk.ch-sm .ch-sm-in.ch-sm-needs { fill: var(--amber); }
-html:root .ch-list .ch-ib-mk.ch-sm .ch-sm-in.ch-sm-new { fill: var(--ch-new, var(--green)); }
 @keyframes ch-sm-turn { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { html:root .ch-list .ch-ib-mk.ch-sm .ch-sm-arc { animation-duration: 3s !important; animation-iteration-count: infinite !important; } }
+/* Clearer unread rows and a waiting mark (humanitylabs-org/wizard-ux#3278, on for everyone since Robert's own yes, 27
+ * Dec 2026; the switch wizard/clear-chat-marks is gone). core/chats-inboxrows.js marks each Inbox and folder row
+ * ch-ib-cu (unread) or ch-ib-cr (read) by the rule the Inbox count uses; the look of the two is here, on the skin's
+ * own tokens. The wash sits on the row's wrapper, under the row button's hover, selection and focus. */
+html:root .ch-list .ch-ib-wrap.ch-ib-slim.ch-ib-cu .ch-ib-row .ch-ib-t:not(#_) { font-weight: 750; color: var(--wz-text); }
+html:root .ch-list .ch-ib-wrap.ch-ib-slim.ch-ib-cr .ch-ib-row .ch-ib-t:not(#_) { font-weight: 400; color: color-mix(in srgb, var(--wz-text) 35%, var(--wz-text-secondary)); }
+html:root .ch-list .ch-ib-wrap.ch-ib-slim.ch-ib-cu {
+  background: color-mix(in srgb, var(--wz-text) 8%, transparent);
+  background: light-dark(color-mix(in srgb, white 80%, transparent), color-mix(in srgb, var(--wz-text) 8%, transparent));
+}
+/* Nebula keeps its approved surfaces (Panel read, Card unread: core/chats.css, issue 3146); an unread alert row, which
+ * has no ch-ib-u, gets that same Card. */
+html:root[data-skin="nebula"]:not([data-look]) .ch-list:is(:has(.ch-ppill.on[data-chpill="inbox"]), :has(.ch-sec.ch-ib-tag)) .ch-sec.ch-ib:not(.ch-ib-archived) > .ch-sec-b > .ch-ib-wrap.ch-ib-cu:not(#_):not(#_) { background: color(srgb 0.0902 0.0627 0.1765); }
+/* Waiting: a still clock in the row's muted grey, the size of the working arc it stands in for. */
+html:root .ch-sm-clock { display: block; width: 12px; height: 12px; fill: none; stroke: var(--wz-text-muted); stroke-width: 1.3px; stroke-linecap: round; stroke-linejoin: round; }

@@ -100,10 +100,9 @@ test('off: Inbox · Sent, Daily first, nothing hidden, exactly what origin/main 
     assert.equal(b.ctx.WizCore.chatTab.of({ thread: CHAT }), '', 'no chat look while off');
     assert.ok(!b.sent.switcher.views(b.W.main).base.some(x => x.key === 'chat'), 'no Chat in the ▾ menu');
     assert.ok(b.sentIds().includes(CHAT), 'Sent as today');
-    const main = mainSrc('web/core/chats-inboxrows.js'), mainSent = mainSrc('web/core/chats-sent.js');
-    if (!main || !mainSent) { t.diagnostic('origin/main not fetched: byte compare skipped'); continue; }
-    const base = box({ ...sh, src: p => p.endsWith('chats-inboxrows.js') ? main : mainSent });
-    assert.equal(b.rawInbox(), base.rawInbox(), `${sh.shell}: off draws exactly what main draws`);
+    // Amber is the only Inbox mark now (wizard-ux#3278, on for everyone); these fixture rows carry no needs_you
+    // attention, so no row ever gets a dot, whether or not this chat-tab switch is on.
+    assert.doesNotMatch(b.rawInbox(), /ch-sm-dot|data-mark="/, `${sh.shell}: no dot without a decision that needs him`);
   }
   // live.js: every thread listed and counted while off
   const lv = live({ chats: { hermes: [CHAT], 'host-profile': [CHAT2] } });

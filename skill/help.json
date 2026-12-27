@@ -430,10 +430,6 @@
       "help": "Share on file cards; Messages + takes chat files.",
       "where": "Settings › Try new features › Send chat files in fewer taps"
     },
-    "wizard/clear-chat-marks": {
-      "help": "Bold unread rows; a clock for waiting.",
-      "where": "Settings › Try new features › Clearer unread rows and a waiting mark"
-    },
     "wizard/working-in-inbox": {
       "help": "At its bottom.",
       "where": "Settings › Try new features › Working chats in Inbox"
@@ -677,6 +673,7 @@
   },
   "retired": {
     "Archive on the Sent tab": "on for all.",
+    "Clearer unread rows and a waiting mark": "on for all.",
     "Radio lists for stacked questions": "on for all.",
     "Pick a time for Set a reminder": "on for all.",
     "Accent reply buttons": "on for all.",

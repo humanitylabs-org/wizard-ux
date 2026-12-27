@@ -399,10 +399,9 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     const rec = g.record ? (LIVE.agentInbox?.records?.('hermes') || []).find(x => x?.id === g.record) : null;
     return g.session?.title || rec?.title || srFirst(g.sends[0]) || 'New chat';
   }
-  // A working group's mark: the arc, or (switch wizard/clear-chat-marks, issue 3278) the clock while it only waits.
+  // A working group's mark: the arc, or the clock while it only waits (humanitylabs-org/wizard-ux#3278, on for everyone).
   function stWorkMark(g) {
-    const M = window.WizChatsListModel;
-    try { return M?.clearMarksOn?.(document.documentElement.dataset.tweaks) && M.followUpWaiting(g.session) ? 'waiting' : 'working'; } catch (_) { return 'working'; }
+    try { return window.WizChatsListModel?.followUpWaiting?.(g.session) ? 'waiting' : 'working'; } catch (_) { return 'working'; }
   }
   function stRow(g) {
     if (g.rec && typeof ibRecRow === 'function') return ibRecRow(g.rec, true);
