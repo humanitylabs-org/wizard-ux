@@ -12,7 +12,7 @@ function boot(agents, { hang = false } = {}) {
   const ctx = {
     document: { documentElement: { dataset: {} }, querySelectorAll: () => [], hidden: false },
     location: { pathname: '/', origin: 'https://box.example' },
-    console, URL, setTimeout, clearTimeout, setInterval: () => 0, Promise, Event: class { constructor(t) { this.type = t } },
+    console, URL, AbortSignal, setTimeout, clearTimeout, setInterval: () => 0, Promise, Event: class { constructor(t) { this.type = t } },
     dispatchEvent() {},
   }
   ctx.window = ctx

@@ -179,7 +179,7 @@ window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elO
       cls = ' wait';
       // A healthy probe says nothing about this saved message's failed step. Keep
       // its delivery status here, without describing the whole Wizard as offline.
-      label = esc(reachLabel('send', waiting.length));
+      label = esc((one && OUTBOX?.routeWait?.(one)) || reachLabel('send', waiting.length));
       btns = one ? `<button type="button" class="pbtn" data-obretry="${esc(one.id)}">Retry now</button>` : `<button type="button" class="pbtn" data-obretryall>Retry now</button>`;
       btns += troubleshoot;
     } else if (voiceWaits.length) {
