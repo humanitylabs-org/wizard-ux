@@ -131,6 +131,16 @@ window.WizCore.chatsParts.ready = function ({ actNeeds, actUnread, CH, chanAt, e
    * both on for everyone): Ready, its count and the badges are the Inbox, and a thread is in Inbox or in Sent, never both
    * (issue 1829). */
   window.WizCore.inboxPlace = inboxPlace;
+  /* Whether Smart inbox's own rule keeps this finished chat in Inbox (humanitylabs-org/wizard-ux#3286): the rule
+   * activityGroups places it by, asked for one chat. live.js quietReply reads it, so a chat Inbox shows for a new reply
+   * can't be drawn read. Never through inboxIds, which asks for unread itself. The place facts are read once per task. */
+  let placeNow = null;
+  window.WizCore.inboxHolds = s => {
+    const T = window.WizCore.attentionTriage;
+    if (T?.active?.()) { if (T.listedIds().includes(s.id)) return true; if (T.feedIds().includes(s.id)) return false; }
+    if (!placeNow) { placeNow = inboxPlace(); queueMicrotask(() => { placeNow = null; }); }
+    return !!placeNow?.smart && window.WizChatsListModel.placeOf(s, placeNow.sent.get(s.id), { ...placeNow, needs: actNeeds }) === 'inbox';
+  };
   window.WizCore.inboxIds = inboxIds;
   // A thread can move between Inbox and Sent with no session change (the Sent log landing, a send's outcome): layouts
   // that draw their own Inbox (the AI apps sidebar re-reads on a Chats paint) are told once whenever Inbox's ids change.
