@@ -28,6 +28,10 @@ html:root:not([data-shell="desktop"]):not([data-layout="two-orb"]) .device:not(.
 html:root:not([data-shell="desktop"]):not([data-layout="two-orb"]) .device:not(.orb-corner) .dock .orb-app .dsg[data-pbf="home"] > svg { scale: .744; }
 html:root:not([data-shell="desktop"]):not([data-layout="two-orb"]) .device:not(.orb-corner) .dock .orb-app .dsg[data-pbf="chats"] > svg { scale: .85; translate: 0 -1px; }
 html:root:not([data-shell="desktop"]):not([data-layout="two-orb"]) .device:not(.orb-corner) .dock .orb-app .dsg[data-pbf="slot"] > svg { scale: .89; }
+/* 4. Morning Report's mug sits a little right and down inside the orb, where the approved crop has it: 8/144 and 5/144 of
+ *    the painted orb body, which is 2/3 of --orb (wizard-ux issue 3273). By app id, so another app wearing the same cup
+ *    and the bar's own tile stay put. (On the .dsg, whose own scale in some skins doesn't shrink it.) */
+html:root:not([data-shell="desktop"]):not([data-layout="two-orb"]) .device:not(.orb-corner) .dock .orb-app .dsg:is([data-mark-app="morning-report"], [data-mark-app="morning"]):has(> .sg-coffee) { translate: calc(var(--orb) * .037) calc(var(--orb) * .0231); }
 html:root:not([data-shell="desktop"]):not([data-layout="two-orb"]) .device:not(.orb-corner) .dock .orb-app:empty::after {
   content: ""; width: 38%; aspect-ratio: 1; background: white; filter: drop-shadow(0 0 3px color(srgb .0784 .0392 .1569 / .55)) drop-shadow(0 1px 1.5px color(srgb 0 0 0 / .45));
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='8.6' y='2' width='6.8' height='12.4' rx='3.4'/%3E%3Cpath d='M5.6 10.9a6.4 6.4 0 0 0 12.8 0M12 17.3v3.9' fill='none' stroke='%23000' stroke-width='2.1' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
