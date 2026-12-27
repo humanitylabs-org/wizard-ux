@@ -4,7 +4,8 @@
 // Browser regression (read-only synthetic origin): at 320, 393 and 412 px in two skins, tap Home -> AI chats ->
 // Messages -> two apps -> Apps; right after each switch, in the same task (before the next frame is painted), the orb
 // shows the same icon as the lit tile (every tile, Home, AI chats and an empty Apps included). Rapid switching and a switch during
-// a recording leave the icon of the item active at the end.
+// a recording leave the icon of the item active at the end. Then with Reader pinned beside Apps: a plain page opened from a
+// link (no app, titled like a task board) leaves the Apps tile plain, and the orb wears that same Apps grid.
 // QA_PLAYWRIGHT=<dir>/node_modules/playwright QA_OUT=<dir> [QA_SKINS=nebula,obsidian] [QA_WIDTHS=320,393,412] node tests/qa-phone-orb-bar-icon.cjs
 const { chromium } = require('../tools/qa-playwright.cjs');
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http'), assert = require('node:assert/strict');
@@ -12,7 +13,7 @@ const ROOT = path.resolve(__dirname, '..'), OUT = process.env.QA_OUT || path.joi
 const SKINS = (process.env.QA_SKINS || 'nebula,obsidian').split(','), WIDTHS = (process.env.QA_WIDTHS || '320,393,412').split(',').map(Number);
 const MIME = { '.js': 'application/javascript', '.mjs': 'application/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.json': 'application/json' };
 // Messenger (the Messages slot), Notes (a designed sigil), Plain (no custom icon: the fallback), Airlock (a store logo)
-const apps = [{ id: 'messenger', name: 'Messenger', provides: ['messaging'] }, { id: 'notes', name: 'Notes' }, { id: 'plainq', name: 'Plain' }, { id: 'airlock', name: 'Airlock' }].map(a => ({ ...a, type: 'service', url: '/fixture-app/' + a.id, colors: ['#4ccca3', '#62baf0'] }));
+const apps = [{ id: 'messenger', name: 'Messenger', provides: ['messaging'] }, { id: 'notes', name: 'Notes' }, { id: 'plainq', name: 'Plain' }, { id: 'airlock', name: 'Airlock' }, { id: 'reader', name: 'Reader' }].map(a => ({ ...a, type: 'service', url: '/fixture-app/' + a.id, colors: ['#4ccca3', '#62baf0'] }));
 const logos = { airlock: '0123456789abcdef' };
 const cross = '<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128"><path fill="#4ccca3" d="M48 16h32v32h32v32H80v32H48V80H16V48h32z"/></svg>';
 const writes = []; const sealedNow = true; // boxes run the browser boundary on (sealed app frames)
@@ -24,7 +25,7 @@ const server = http.createServer((req, res) => {
   if (p === '/wizard/v1/apps') return send({ apps });
   if (p.endsWith('/wizard/v1/app-logos')) return send({ logos });
   if (p.includes('/store-data/app-logo/')) { const id = p.split('/').pop(); return id === 'airlock' ? send(fs.readFileSync(path.join(ROOT, 'tests/fixtures/orb-white-airlock.jpg')), 'image/jpeg') : send(cross, 'image/svg+xml'); }
-  if (p.startsWith('/fixture-app/')) return send('<!doctype html><html><title>Synthetic app</title><body style="background:#14141b;color:white;font:20px system-ui">Synthetic app · no owner data</body></html>', 'text/html');
+  if (p.startsWith('/fixture-app/') || p.startsWith('/project-board/')) return send('<!doctype html><html><title>Synthetic app</title><body style="background:#14141b;color:white;font:20px system-ui">Synthetic app · no owner data</body></html>', 'text/html');
   if (p.includes('/api/') || p.includes('/wizard/v1/') || p.startsWith('/wizard/hermes/') || p.includes('/store-data/') || p === '/launcher.json') {
     if (p.endsWith('/model/options')) return send({ provider: 'qa', providers: [{ slug: 'qa', authenticated: true }] });
     if (p.endsWith('/setup')) return send({ first_run: false, seen: true });
@@ -124,6 +125,19 @@ const ok = p => (want(p) === 'mic' ? p.orb === 'mic' && p.micShown : p.orb === w
         await page.evaluate(() => { const d = document.querySelector('.device'); d.dataset.qaWas = d.dataset.voice || ''; d.dataset.voice = 'listen'; });
         await page.evaluate(() => document.querySelector('#dock .sec-tile[data-sec="apps"]').click());
         await step('after-recording', `() => { const d = document.querySelector('.device'); if (d.dataset.qaWas) d.dataset.voice = d.dataset.qaWas; else delete d.dataset.voice; delete d.dataset.qaWas; }`, 'apps');
+        // Reader pinned in the other app slot; a link to a page that is no installed app opens in Apps: the tile stays the
+        // plain Apps grid, and so does the orb (it guessed a Projects icon from the page's title), through every way back
+        await step('reader-pinned', `() => window.WizCore.phoneSections.pin('reader')`, 'slot');
+        const grid = async (name, act) => { await step(name, act, 'apps'); const row = report.cases.at(-1); if (row.ok && !/^shape:<rect/.test(row.orb)) { row.ok = false; report.failures.push(row); } };
+        await grid('page-in-apps', `() => window.__wos.openLinkDesk('/project-board/42')`);
+        await grid('page-menu-open', tap('apps'));
+        await grid('page-menu-closed', tap('apps'));
+        await step('page-to-reader', tap('slot'), 'slot');
+        await grid('page-back', tap('apps'));
+        await step('page-to-notes', open('notes'), 'apps');
+        await grid('page-from-notes', `() => window.WizCore.phoneSections.flip()`);
+        await page.evaluate(() => { const d = document.querySelector('.device'); d.dataset.qaWas = d.dataset.voice || ''; d.dataset.voice = 'listen'; });
+        await grid('page-after-recording', `() => { const d = document.querySelector('.device'); if (d.dataset.qaWas) d.dataset.voice = d.dataset.qaWas; else delete d.dataset.voice; delete d.dataset.qaWas; }`);
         const watch = await page.evaluate(() => ({ frames: window.__frames, stale: window.__stale.slice(0, 5), staleCount: window.__stale.length }));
         report.cases.push({ tag, step: 'every-frame', lit: '', bar: `${watch.frames} frames`, orb: `${watch.staleCount} stale`, ok: !watch.staleCount && watch.frames > 30 });
         if (watch.staleCount || watch.frames <= 30) report.failures.push({ tag, step: 'every-frame', ...watch });
