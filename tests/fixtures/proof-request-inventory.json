@@ -256,7 +256,7 @@
     "/wizard-os-home/store-install/_app-checks": {
       "status": "not-exercised",
       "source": "web/core/app-checks.js",
-      "kind": "write",
+      "kind": "read+write",
       "note": "Asked only on Settings › Schedules while the wizard/scheduled-app-checks switch is on; the QA harnesses never do that. Refused and collected, never answered, if a flow reaches it."
     },
     "/wizard-os-home/store-install/_disk": {

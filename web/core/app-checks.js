@@ -14,20 +14,46 @@
   const state = ctx => { if (!states.has(ctx)) states.set(ctx, { sheet: null, busy: '', error: '' }); return states.get(ctx); };
   let checks = null, notifications = true, error = '', loading = null;
 
+  // A read is a GET: the shell's write guard answers a repeated POST from its cache. A change is a POST with a key of its
+  // own per tap, so a second Check now is a second one (the guard still stops a loop).
+  const newKey = () => crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`;
   async function ask(body) {
-    const r = await fetch(API, { method: 'POST', credentials: 'same-origin', cache: 'no-store',
-      headers: { 'Content-Type': 'application/json', 'X-Wizard-Store': '1' }, body: JSON.stringify(body) });
+    const read = body.op === 'list' || body.op === 'actions';
+    const r = await fetch(read ? `${API}?op=${body.op}` : API, { credentials: 'same-origin', cache: 'no-store', ...(read ? {} : { method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Wizard-Store': '1', 'Idempotency-Key': newKey() }, body: JSON.stringify(body) }) });
     const d = await r.json().catch(() => ({}));
     if (r.ok) return d;
-    // An older App Manager or Agent Service has no such route.
-    const old = r.status === 404 && d.error === 'not_found' || d.error === 'bad app id';
-    throw Object.assign(Error(old ? 'App checks need the newest Wizard. Update it in About & updates.' : d.message || d.error || `Could not reach app checks (${r.status})`), { old });
+    const said = d.message || d.error?.message || (typeof d.error === 'string' ? d.error : '');
+    // An older App Manager or Agent Service has no such route (or takes no GET on it).
+    const old = r.status === 404 && !d.message || r.status === 405 || said === 'bad app id';
+    throw Object.assign(Error(old ? 'App checks need the newest Wizard. Update it in About & updates.' : said || `Could not reach app checks (${r.status})`), { old });
   }
   // Just switched on: the Agent Service reads the switch every few seconds, so a first "not there" is asked again.
   const list = (tries = 2) => ask({ op: 'list' }).catch(async e => { if (!e.old || !tries) throw e; await new Promise(r => setTimeout(r, 2500)); return list(tries - 1); });
+  let shown = '';
   function load() {
     return loading ||= list().then(d => { checks = Array.isArray(d.checks) ? d.checks : []; notifications = d.notifications !== false; error = ''; },
-      e => { error = e.message; }).finally(() => { loading = null; S.refresh(); });
+      e => { error = e.message; }).finally(() => {
+      loading = null; follow();
+      const now = JSON.stringify([checks, notifications, error]);
+      if (now !== shown) { shown = now; S.refresh(); }
+    });
+  }
+  // While the page is open: a run under way is read until it is done, with growing gaps, and a check whose time comes is
+  // read then. Closed or hidden, nothing is asked; opening the page (enter) or drawing it again starts this over.
+  const GAPS = [700, 1000, 1500, 2500, 4000, 6000, 10000];
+  const watching = new Set();
+  let timer = 0, turn = 0;
+  const running = c => c.lastRun?.outcome === 'running';
+  const seen = ctx => !ctx.root?.getClientRects || ctx.root.getClientRects().length > 0;
+  function follow() {
+    clearTimeout(timer); timer = 0;
+    if (!on() || ![...watching].some(seen)) { turn = 0; return; }
+    const next = Math.min(...(checks || []).map(c => Date.parse(c.nextRun)).filter(Number.isFinite)) - Date.now();
+    let wait;
+    if (checks?.some(running) || next <= 0) wait = GAPS[Math.min(turn++, GAPS.length - 1)];
+    else { turn = 0; if (next > 864e5) return; wait = next + 500; }
+    timer = setTimeout(() => { timer = 0; if ([...watching].some(seen)) void load(); }, wait);
   }
 
   const button = (action, label, id = '', attrs = '') => `<button type="button" data-ac="${action}" data-ac-id="${esc(id)}" ${attrs}>${esc(label)}</button>`;
@@ -45,7 +71,7 @@
     return `<article class="sc-row" data-ac-row="${esc(c.id)}"><div class="sc-head"><div class="st-tx"><b>${esc(c.name)}</b><small>${esc(window.WosSchedules?.whenText?.(c.when) || '')}${c.timezone ? ` · ${esc(c.timezone)}` : ''}</small></div>${c.stopped ? '' : button('toggle', c.enabled ? 'On' : 'Off', c.id, `role="switch" aria-label="${esc(c.name)}" aria-checked="${!!c.enabled}" ${off}`)}</div>
       <div class="sc-chat">${esc(scope(c))}</div>${c.stopped ? `<p class="sc-error" role="status">${esc(c.stopped)}</p>` : ''}
       <p class="sc-last">${esc(lastText(c))}<br>${esc(c.nextRun ? `Next ${time(c.nextRun)}` : 'Next · none')}</p>
-      <div class="st-actions">${c.stopped ? '' : button('run', 'Check now', c.id, off)}${button('edit', c.stopped ? 'Approve again' : 'Edit', c.id, off)}${button('remove', 'Remove', c.id, off)}</div></article>`;
+      <div class="st-actions">${c.stopped ? '' : button('run', 'Check now', c.id, busy || running(c) ? 'disabled' : '')}${button('edit', c.stopped ? 'Approve again' : 'Edit', c.id, off)}${button('remove', 'Remove', c.id, off)}</div></article>`;
   }
 
   const appOf = d => d.apps?.find(a => a.id === d.app);
@@ -91,6 +117,7 @@
   function html(ctx) {
     const s = state(ctx);
     if (!checks && !error) void load();
+    else if (!timer && !loading && watching.has(ctx)) follow();
     return `<div class="st-group sc-group" data-app-checks><h4>App checks</h4><p class="st-note">Read one thing from one app on a schedule. No chat runs, and the app keeps its keys.</p>
       <div class="st-actions">${button('new', 'New app check', '', s.busy || !checks ? 'disabled' : '')}</div>
       ${error ? `<p class="sc-error" role="alert">${esc(error)}</p>${button('reload', 'Try again')}` : ''}
@@ -100,15 +127,21 @@
   }
 
   function focus(ctx, selector) { requestAnimationFrame(() => { if (!document.activeElement?.closest?.('.sc-sheet')) ctx.root?.querySelector(selector)?.focus({ preventScroll: true }); }); }
+  // The sheet goes; an answer still on its way for it is not waited for. A change under way is.
+  function drop(s) {
+    s.sheet = null; s.error = '';
+    if (s.busy === 'apps' || s.busy === 'look') { s.job = null; s.busy = ''; }
+  }
   function close(ctx) {
     const s = state(ctx); if (!s.sheet) return false;
-    s.sheet = null; s.error = ''; ctx.render(); focus(ctx, '[data-ac="new"]'); return true;
+    drop(s); ctx.render(); focus(ctx, '[data-ac="new"]'); return true;
   }
   async function work(ctx, what, fn) {
     const s = state(ctx); if (s.busy) return;
+    const job = s.job = {};
     s.busy = what; s.error = ''; ctx.render();
-    try { await fn(s); } catch (e) { s.error = e.message || 'That did not work'; }
-    finally { s.busy = ''; ctx.render(); }
+    try { await fn(s); } catch (e) { if (s.job === job) s.error = e.message || 'That did not work'; }
+    finally { if (s.job === job) { s.job = null; s.busy = ''; ctx.render(); } }
   }
   // A list read already on its way may be older than what was just saved.
   const reload = async () => { if (loading) await loading; await load(); };
@@ -144,16 +177,8 @@
     if (what === 'remove' && c) { s.error = ''; s.sheet = { type: 'remove', check: c }; ctx.render(); focus(ctx, '[data-ac="close"]'); return true; }
     if (what === 'toggle' && c) { work(ctx, what, async () => { await ask({ op: c.enabled ? 'pause' : 'resume', id: c.id }); await reload(); }); return true; }
     if (what === 'run' && c) {
-      work(ctx, what, async () => {
-        const before = c.lastRun?.scheduledFor;
-        await ask({ op: 'run', id: c.id });
-        // One app call: usually a second or two. The row says Checking… if it takes longer.
-        for (let i = 0; i < 8; i++) {
-          await new Promise(r => setTimeout(r, 700)); await reload();
-          const now = checks?.find(x => x.id === c.id)?.lastRun;
-          if (now && now.scheduledFor !== before && now.outcome !== 'running') break;
-        }
-      }); return true;
+      // The row says Checking… and follow() reads it until the app has answered.
+      work(ctx, what, async () => { await ask({ op: 'run', id: c.id }); turn = 0; await reload(); }); return true;
     }
     if (what === 'confirm-remove' && c) { work(ctx, what, async () => { await ask({ op: 'remove', id: c.id }); await reload(); if (s.sheet === sh) s.sheet = null; }); return true; }
     if (sh?.type !== 'edit' || !actionOf(sh.draft)) return true;
@@ -171,6 +196,7 @@
         const timing = d.timing.trim();
         if (!d.name.trim()) throw Error('Add a name');
         if (!timing) throw Error('Add a time or interval');
+        if (d.kind === 'every' && !(Number.isInteger(Number(timing)) && Number(timing) >= 5)) throw Error('Check every 5 minutes or slower');
         await ask({ op: 'approve', check: { ...(d.id ? { id: d.id } : {}), name: d.name.trim(), app: d.app, tool: d.tool, input: values(d), fields: d.fields.map(({ path, label }) => ({ path, label })),
           notify: d.notify, when: { [d.kind]: d.kind === 'every' ? Number(timing) : timing }, ...(d.timezone ? { timezone: d.timezone } : {}) } });
         await reload(); if (s.sheet === sh) s.sheet = null;
@@ -210,6 +236,6 @@
     if (name === 'app' || name === 'tool') { Object.assign(d, { input: {}, found: null, fields: [], ...(name === 'app' ? { tool: '' } : {}) }); ctx.render(); }
   }
   window.WosAppChecks = { load };
-  S.register({ id: 'app-checks', page: 'schedules', aliases: ['app-checks'], available: on, html, act, input, back: close, enter: () => { if (on()) void load(); },
-    deferRefresh: ctx => !!state(ctx).sheet, leave(ctx) { Object.assign(state(ctx), { sheet: null, error: '' }); } });
+  S.register({ id: 'app-checks', page: 'schedules', aliases: ['app-checks'], available: on, html, act, input, back: close, enter: ctx => { watching.add(ctx); turn = 0; if (on()) void load(); },
+    deferRefresh: ctx => !!state(ctx).sheet, leave(ctx) { watching.delete(ctx); drop(state(ctx)); follow(); } });
 })();
