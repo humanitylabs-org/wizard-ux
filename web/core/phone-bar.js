@@ -70,9 +70,10 @@
   const slotApp = (APP, APPS, chatsId) => { const id = slotId(APP, APPS, chatsId); return id ? APP[id] || null : null; };
 
   /* ---- the tiles ---- */
+  // (data-mark-app: whose mark it is, so the orb can place one app's; web/phone-bar-filled-extras.css, wizard-ux issue 3273)
   function sigil(a) {
     const Sg = window.WizSigil; if (!Sg || !a) return '';
-    const s = Sg.of(a.sigil || a); return `<span class="dsg" style="--c:${a.sgc || s.color}">${a.sgh || Sg.html(a.sigil || a)}</span>`;
+    const s = Sg.of(a.sigil || a); return `<span class="dsg" data-mark-app="${escHtml(a.id || '')}" style="--c:${a.sgc || s.color}">${a.sgh || Sg.html(a.sigil || a)}</span>`;
   }
   /* The one icon an app has on the bar (wizard-ux issue 2635: the orb and the bar disagreed, the orb drawing Messenger's
    * old store glyph next to the bar's Messages bubble): the Messages shape for the app in the Messenger slot unless the
