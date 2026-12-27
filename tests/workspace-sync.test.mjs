@@ -98,8 +98,9 @@ function client(store, box, shell, desks, options = {}) {
   const events = new Map();
   const listen = (type, fn) => { if (!events.has(type)) events.set(type, new Set()); events.get(type).add(fn); };
   const unlisten = (type, fn) => events.get(type)?.delete(fn);
-  const sb = { console, JSON, Map, Set, Math, Date, Promise, Error, AbortController, Event: class {}, document: { hidden: false, addEventListener: listen, removeEventListener: unlisten },
-    navigator: { userAgent: options.ua || 'iPhone' }, addEventListener: listen, removeEventListener: unlisten, dispatchEvent() {}, setTimeout: (f, ms) => (ms > 1000 ? 0 : setTimeout(f, 0)), clearTimeout,
+  const sb = { console, JSON, Map, Set, Math, Date: options.clock?.Date || Date, Blob, Promise, Error, AbortController, Event: class {}, document: { hidden: false, addEventListener: listen, removeEventListener: unlisten },
+    navigator: { userAgent: options.ua || 'iPhone' }, addEventListener: listen, removeEventListener: unlisten, dispatchEvent() {}, // Without a clock a save (push) goes out at once, however long it would wait; other long waits never end.
+    setTimeout: options.clock?.setTimeout || ((f, ms) => (ms > 1000 && f.name !== 'push' ? 0 : setTimeout(f, 0))), clearTimeout: options.clock?.clearTimeout || clearTimeout,
     localStorage: { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => store.set(k, String(v)) },
     fetch: async (url, o = {}) => box.handle(url, o) };
   vm.runInNewContext(features, { window: sb });
@@ -346,4 +347,97 @@ test('upgrade: starter windows from the previous shell (no seed mark) on a not-y
     const apps = box.state.desks.flatMap(d => d.wins.map(w => w.appId || w.app));
     assert.ok(!apps.includes('topics') && !apps.includes('mizel'), 'legacy starter apps stay off the shared workspaces: ' + apps);
   } finally { phone.api.stop(); }
+});
+
+// wizard-os issue 1876: opening a chat and going back were two saves; an inbox cleared in a minute tripped the write guard.
+function manualClock() {
+  let t = 1e12, n = 0; const timers = new Map();
+  const c = { Date: class extends Date { static now() { return t; } },
+    setTimeout(f, ms = 0) { timers.set(++n, { at: t + ms, f }); return n; }, clearTimeout: id => { timers.delete(id); },
+    now: () => t,
+    async run(ms) {
+      const end = t + ms;
+      for (;;) {
+        for (let i = 0; i < 8; i++) await new Promise(r => setImmediate(r));
+        const next = [...timers].filter(([, x]) => x.at <= end).sort((a, b) => a[1].at - b[1].at)[0];
+        if (!next) break;
+        timers.delete(next[0]); t = Math.max(t, next[1].at); next[1].f();
+      }
+      t = end;
+    } };
+  return c;
+}
+// A box on the manual clock that logs every save per device; its long-poll answers when the desks change.
+function clockedBox(clock) {
+  const box = fakeBox(), handle = box.handle, waiting = new Set(); box.log = [];
+  box.for = who => ({ async handle(url, o) {
+    if (o.method === 'PUT') { box.log.push({ who, at: clock.now(), keepalive: o.keepalive }); const r = await handle(url, o); for (const w of [...waiting]) w(); return r; }
+    if (/wait=[1-9]/.test(url) && Number(/since=(-?\d+)/.exec(url)[1]) >= box.rev) await new Promise(r => { const done = () => { waiting.delete(done); r(); }; waiting.add(done); clock.setTimeout(done, 25000); });
+    return handle(url.replace(/wait=\d+/, 'wait=0'), o);
+  } });
+  box.most = who => { const at = box.log.filter(x => x.who === who).map(x => x.at); return Math.max(0, ...at.map(a => at.filter(b => b >= a && b < a + 60000).length)); };
+  return box;
+}
+const chatDesk = id => [{ id: 'd-' + id, wins: [{ id: 'w-' + id, app: 'chats' }] }];
+
+test('a chat opened or left every second and a half stays under the write guard limit and the last one reaches the box', async () => {
+  const clock = manualClock(), box = clockedBox(clock), a = client(new Map(), box.for('a'), 'phone', chatDesk('a'), { clock });
+  try {
+    await clock.run(10000); const joined = box.log.length, t0 = clock.now();
+    for (let i = 0; i < 80; i++) { const w = a.st.desks[0].wins[0]; if (i % 2) delete w.thread; else w.thread = 'chat-' + i; a.api.changed(); if (i === 0) { await clock.run(600); assert.equal(box.log.length, joined + 1, 'the first change is saved after half a second'); } await clock.run(1500); }
+    a.st.desks[0].wins[0].thread = 'the-last'; a.api.changed();
+    assert.ok(box.most('a') <= 13, `at most 13 saves in a minute (${box.most('a')})`);
+    assert.ok(box.log.filter(x => x.at >= t0).length >= 15, 'saves keep going out while changes keep coming');
+    await clock.run(5500);
+    assert.equal(box.state.desks[0].wins[0].thread, 'the-last');
+    const n = box.log.length; await clock.run(60000); assert.equal(box.log.length, n, 'nothing more to save');
+  } finally { a.api.stop(); }
+});
+
+test('two devices changing chats at the same time: each stays under the limit, both changes survive', async () => {
+  const clock = manualClock(), box = clockedBox(clock);
+  const a = client(new Map(), box.for('a'), 'phone', chatDesk('a'), { clock }); await clock.run(3000);
+  const b = client(new Map(), box.for('b'), 'desktop', [{ id: 'd-b', wins: [{ id: 'w-b', app: 'frame', appId: 'notes' }] }], { clock }); await clock.run(10000);
+  const win = (c, id) => c.st.desks.flatMap(d => d.wins).find(w => w.id === id);
+  try {
+    for (let i = 0; i < 60; i++) { win(a, 'w-a').thread = 'chat-' + i; a.api.changed(); win(b, 'w-b').url = '/notes/' + i; b.api.changed(); await clock.run(1500); }
+    await clock.run(60000);
+    for (const who of ['a', 'b']) assert.ok(box.most(who) <= 13, `${who}: at most 13 saves in a minute (${box.most(who)})`);
+    for (const c of [{ st: box.state }, a, b]) assert.deepEqual([win(c, 'w-a').thread, win(c, 'w-b').url], ['chat-59', '/notes/59']);
+  } finally { a.api.stop(); b.api.stop(); }
+});
+
+test('a change waiting for its save goes out at once when the app goes to the background or closes', async () => {
+  for (const how of ['hidden', 'pagehide']) {
+    const clock = manualClock(), box = clockedBox(clock), a = client(new Map(), box.for('a'), 'phone', chatDesk('a'), { clock });
+    try {
+      await clock.run(10000);
+      const w = () => a.st.desks[0].wins[0];
+      w().thread = 'one'; a.api.changed(); await clock.run(600); assert.equal(box.state.desks[0].wins[0].thread, 'one');
+      w().thread = 'two'; a.api.changed(); await clock.run(600); assert.equal(box.state.desks[0].wins[0].thread, 'one', 'waits for the next save');
+      if (how === 'hidden') { a.document.hidden = true; a.event('visibilitychange'); } else a.event('pagehide');
+      await clock.run(0);
+      assert.equal(box.state.desks[0].wins[0].thread, 'two', how);
+      assert.equal(box.log.at(-1).keepalive, true, `${how}: the save outlives the page`);
+    } finally { a.api.stop(); }
+  }
+});
+
+test('an app opened while a save waits, after another device changed something, is not lost', async () => {
+  const clock = manualClock(), box = clockedBox(clock);
+  const a = client(new Map(), box.for('a'), 'phone', chatDesk('a'), { clock }); await clock.run(3000);
+  const b = client(new Map(), box.for('b'), 'desktop', [{ id: 'd-b', wins: [{ id: 'w-b', app: 'frame', appId: 'notes' }] }], { clock }); await clock.run(20000);
+  const win = (c, id) => c.st.desks.flatMap(d => d.wins).find(w => w.id === id);
+  try {
+    win(a, 'w-a').thread = 'one'; a.api.changed(); await clock.run(1000);              // saved; the next save waits
+    win(a, 'w-a').thread = 'two'; a.api.changed(); await clock.run(200);
+    win(b, 'w-b').url = '/notes/there'; b.api.changed(); await clock.run(1000);         // arrives on a while it waits
+    assert.equal(win(a, 'w-b').url, '/notes/there', 'the other device\'s change is here');
+    a.st.desks.push({ id: 'd-new', wins: [{ id: 'w-new', app: 'frame', appId: 'calendar' }] }); a.api.changed();
+    await clock.run(30000);
+    for (const c of [{ st: box.state }, a, b]) {
+      assert.ok(win(c, 'w-new'), 'the app opened meanwhile is on the box and both devices');
+      assert.deepEqual([win(c, 'w-a').thread, win(c, 'w-b').url], ['two', '/notes/there']);
+    }
+  } finally { a.api.stop(); b.api.stop(); }
 });
