@@ -1,20 +1,20 @@
 'use strict';
-// Clearer unread rows and a waiting mark (humanitylabs-org/wizard-ux#3278, switch wizard/clear-chat-marks, off by
-// default), in a real browser on a disposable synthetic box: phone 412x915, desktop 1440x900, narrow desktop 900x800,
-// in Nebula (dark) and Light. Inbox holds four kinds of chat, five of them unread (three results, two decisions).
-//   1. on: five rows look unread (bold, brighter title, own background), the count says 5, no green dot, amber only on
+// Clearer unread rows and a waiting mark (humanitylabs-org/wizard-ux#3278, on for everyone since Robert's own yes, 27
+// Dec 2026; the switch wizard/clear-chat-marks is gone), in a real browser on a disposable synthetic box: phone
+// 412x915, desktop 1440x900, narrow desktop 900x800, in Nebula (dark) and Light. Inbox holds four kinds of chat,
+// five of them unread (three results, two decisions).
+//   1. five rows look unread (bold, brighter title, own background), the count says 5, no green dot, amber only on
 //      decisions; a read title stays readable (contrast 4.5:1);
 //   2. opening an unread decision: 5 -> 4, the row looks read, the amber dot stays; answering it clears the dot, still 4;
 //   3. a new reply, and Mark unread, bring the look and the count back together;
 //   4. Sent: the plain arc (running, helper, running with a watcher), a still grey clock (only a watcher), no mark
-//      (finished, unread result: Smart inbox); the watcher through reload, trigger, completion and cancellation;
-//   5. off again: rows, marks and count are exactly what they were before the switch went on.
+//      (finished, unread result: Smart inbox); the watcher through reload, trigger, completion and cancellation.
 // Usage: QA_PLAYWRIGHT=<module> [QA_SHELLS=phone,desktop,narrow] [QA_SKINS=nebula,obsidian-light] [QA_OUT=dir] node tests/qa-clear-chat-marks.cjs
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
-const repo = path.resolve(__dirname, '..'), origin = 'https://clear-chat-marks-3278.test', prefix = '/wizard-os-home/', ID = 'wizard/clear-chat-marks';
+const repo = path.resolve(__dirname, '..'), origin = 'https://clear-chat-marks-3278.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(os.tmpdir(), 'qa-clear-chat-marks');
 const SHELLS = (process.env.QA_SHELLS || 'phone,desktop,narrow').split(','), SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(',');
 const VIEW = { phone: { width: 412, height: 915 }, desktop: { width: 1440, height: 900 }, narrow: { width: 900, height: 800 } };
@@ -133,11 +133,8 @@ const report = { web, cases: [] };
           for (const r of R) { assert.ok(r.weight <= 450, 'read is regular: ' + why); for (const x of U) { assert.ok(x.lum > r.lum, 'brighter row: ' + why); assert.ok(x.title > r.title, 'brighter title: ' + why); } }
         };
         await page.goto(origin + prefix + (phone ? 'index.html?phone' : 'desktop.html')); await open();
-        const off0 = entry.steps.off = await look(); await shot('0-off');
-        await go('sent'); const offSent0 = entry.steps.offSent = await look(); await shot('0-off-sent'); await go('inbox');
-        await flip(ID, true);
         const ALL = ['u-ask1', 'u-ask2', 'u-res1', 'u-res2', 'u-res3'], ASK = ['r-ask', 'u-ask1', 'u-ask2'];
-        inbox(entry.steps.on = await look(), ALL, ASK, '1.'); await shot('1-on');
+        inbox(entry.steps.inbox = await look(), ALL, ASK, '1.'); await shot('1-inbox');
         const ring = await page.evaluate(() => { const b = [...document.querySelectorAll('.ch-list [data-chopen="u-res1"]')].find(n => n.getClientRects().length), at = () => { const c = getComputedStyle(b); return [c.outlineStyle, c.outlineWidth, c.boxShadow].join(' '); }; const rest = at(); b.focus({ focusVisible: true }); const f = at(); b.blur(); return { rest, f }; });
         assert.notEqual(ring.f, ring.rest, 'keyboard focus shows on an unread row ' + JSON.stringify(ring));
         await go('sent');
@@ -151,7 +148,7 @@ const report = { web, cases: [] };
           }
           return st;
         };
-        await sent({ 's-run': 'working', 's-help': 'working', 's-both': 'working', 's-watch': 'waiting' }, 'sent'); await shot('2-on-sent');
+        await sent({ 's-run': 'working', 's-help': 'working', 's-both': 'working', 's-watch': 'waiting' }, 'sent'); await shot('2-sent');
         await page.emulateMedia({ reducedMotion: 'reduce' }); const slow = await look(); await page.emulateMedia({ reducedMotion: null });
         assert.ok(parseFloat(slow.rows['s-run'].secs) >= 3 && slow.rows['s-watch'].anim === 'none', 'reduced motion ' + JSON.stringify(slow.rows));
         await page.reload(); await open(); await go('sent'); await sent({ 's-watch': 'waiting', 's-run': 'working' }, 'after reload');
@@ -162,7 +159,7 @@ const report = { web, cases: [] };
         T['s-watch'].follow = watch; await refresh(); await sent({ 's-watch': 'waiting' }, 'watcher again');
         await page.evaluate(() => { window.WizLive.session('s-watch').followUp = null; window.WizLive.emit(); }); delete T['s-watch'].follow; await nap(900); await gone('watcher cancelled');
         // finished in Sent with an unread result (Smart inbox keeps a command's answer there)
-        T['s-done'] = DONE; await flip('wizard/smart-inbox', true); await refresh(); await go('sent'); await sent({ 's-done': '' }, 'finished, unread'); await shot('3-on-sent-smart'); await flip('wizard/smart-inbox', false); await go('inbox');
+        T['s-done'] = DONE; await flip('wizard/smart-inbox', true); await refresh(); await go('sent'); await sent({ 's-done': '' }, 'finished, unread'); await shot('3-sent-smart'); await flip('wizard/smart-inbox', false); await go('inbox');
         // open an unread decision, answer it, a new reply, Mark unread (s-watch and s-done are read Inbox chats by now or counted alike)
         T = Object.fromEntries(Object.entries(T).filter(([id]) => !['s-watch', 's-done'].includes(id))); await refresh();
         await page.reload(); await open();
@@ -185,10 +182,6 @@ const report = { web, cases: [] };
         inbox(entry.steps.reply = await look(), [...four, 'r-res'].sort(), ['r-ask', 'u-ask2'], '3. new reply');
         await page.evaluate(() => window.WizLive.markUnread('u-ask1')); await nap(900);
         inbox(entry.steps.marked = await look(), [...ALL, 'r-res'].sort(), ['r-ask', 'u-ask2'], '3. Mark unread');
-        // off again, on the first box
-        T = fresh(); SEEN = { initializedAt: 1, threads: Object.fromEntries(Object.entries(T).filter(([, s]) => s.read).map(([id, s]) => [key(id), seenRow(s)])) };
-        await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (/seen/i.test(k)) localStorage.removeItem(k); }); await page.reload(); await open(); entry.steps.on2 = await look();
-        await flip(ID, false); assert.deepEqual(entry.steps.back = await look(), off0, 'off again: as before'); await go('sent'); assert.deepEqual(await look(), offSent0, 'off again: Sent as before');
         assert.deepEqual(entry.errors, [], 'browser errors'); entry.pass = true;
       } catch (e) { entry.failure = e.stack; if (page) await page.screenshot({ path: path.join(out, stem + '-failure.png') }).catch(() => {}); }
       finally { fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2)); await context.close(); }

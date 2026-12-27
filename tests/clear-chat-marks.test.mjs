@@ -1,19 +1,17 @@
-// Clearer unread rows and a waiting mark (humanitylabs-org/wizard-ux#3278, switch wizard/clear-chat-marks, off by
-// default). Runs the real list model, Inbox rows part (core/chats-inboxrows.js) and Sent part (core/chats-sent.js) over one
-// fake box. Off: Inbox, Sent and a folder draw byte for byte what origin/main draws. On: a row looks unread exactly when
+// Clearer unread rows and a waiting mark (humanitylabs-org/wizard-ux#3278, on for everyone since Robert's own yes, 27
+// Dec 2026; the switch wizard/clear-chat-marks is gone). Runs the real list model, Inbox rows part
+// (core/chats-inboxrows.js) and Sent part (core/chats-sent.js) over one fake box. A row looks unread exactly when
 // the Inbox count counts it (an alert group once), amber is Inbox's only mark, and Sent shows the plain arc (a run, a
 // helper, a run with a watcher), the clock (only a watcher) or nothing (finished); the main agent's chats and those of
-// host-profile, container and restricted agents by the same rules. Browser proof: tests/qa-clear-chat-marks.cjs.
+// host-profile, container and restricted agents follow the same rules. Browser proof: tests/qa-clear-chat-marks.cjs.
 // Run: node --test tests/clear-chat-marks.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
 import { modelContext } from './fixtures/chats-list-model.mjs';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
-const SWITCH = 'wizard/clear-chat-marks';
 const M = modelContext({}).WizChatsListModel;
 const H = 3600e3, NOW = Date.now(), iso = t => new Date(t).toISOString();
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -41,9 +39,8 @@ const SENT_IDS = ['run', 'runNeeds', 'runWatch', 'helper', 'watch', 'sentNew'];
 const sentRows = rows => SENT_IDS.filter(t => rows.some(s => s.id === t)).map((t, i) => ({ id: sid('0123456789'[i]), at: rows.find(s => s.id === t).at, source: 'typed', text: 'Do ' + t, route: 'agent', decidedBy: 'owner_words', rules: ['typed'], state: rows.find(s => s.id === t).status === 'running' ? 'running' : 'done', thread: t, record: null, tags: [], urgent: false, wouldRoute: null, corrected: null, error: '' }));
 const working = s => s.status === 'running', lists = s => M.isListWorking(s);
 const groups = rows => ({ working: rows.filter(lists), ready: rows.filter(s => !lists(s) && !s.archived && !s.deferred && !s.inSent), deferred: [], archive: rows.filter(s => s.archived) });
-const mainSrc = p => { try { return execFileSync('git', ['show', 'origin/main:' + p], { cwd: new URL('..', import.meta.url), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch (_) { return null; } };
 
-function box({ shell = 'phone', layout = '', on = false, src = read, secOpen = {}, rows = sessions(), routed = '' } = {}) {
+function box({ shell = 'phone', layout = '', secOpen = {}, rows = sessions(), routed = '' } = {}) {
   const st = { ok: true, gone: false, rows: sentRows(rows).map(r => routed ? { ...r, agent: routed } : r), next: null };
   const LIVE = { workGroups: groups, cardAt: s => iso(s.at), quietReply: () => false, sentLog: { state: () => st, fresh() {}, read: async () => st },
     agentInbox: { needs: () => [], records: () => [] }, onChange() {}, // (routed: the rows belong to that agent, looked up by it; the main agent holds a running chat under every same id)
@@ -51,11 +48,11 @@ function box({ shell = 'phone', layout = '', on = false, src = read, secOpen = {
     sessionFor: (id, agent) => agent === routed ? rows.find(s => s.id === id) || null : null, ownerOf: s => s.agent || '', sessionsFor: () => rows, isNew: s => !!s.fresh };
   const ctx = vm.createContext({ console, Date, Promise, String, Number, Set, Map, Array, Object, JSON, setTimeout });
   ctx.window = ctx; ctx.globalThis = ctx;
-  ctx.document = { documentElement: { dataset: { shell, ...(layout ? { layout } : {}), tweaks: on ? SWITCH : '' } } };
+  ctx.document = { documentElement: { dataset: { shell, ...(layout ? { layout } : {}) } } };
   ctx.localStorage = { setItem() {} };
   ctx.WizChatsListModel = M; ctx.addEventListener = () => {}; ctx.WizCore = { chatsParts: {}, activityReady: () => 0, inboxIds: () => new Set(rows.filter(s => !lists(s) && !s.inSent).map(s => s.id)) };
-  vm.runInContext(src('web/core/chats-inboxrows.js'), ctx);
-  vm.runInContext(src('web/core/chats-sent.js'), ctx);
+  vm.runInContext(read('web/core/chats-inboxrows.js'), ctx);
+  vm.runInContext(read('web/core/chats-sent.js'), ctx);
   const CH = { main: { tbar: 'inbox' }, 'host-ops': {}, box: {}, locked: {} }, chatVars = { readyOrder: 'newest', secOpen: { snoozed: false, ...secOpen }, chanView: 'activity' };
   const W = { main: { id: 'main', thread: null }, 'host-ops': { id: 'host-ops', thread: null }, box: { id: 'box', thread: null }, locked: { id: 'locked', thread: null } };
   const agentOf = { 'host-ops': 'host-profile', box: 'container', locked: 'restricted' }, winAgent = w => agentOf[w?.id] || '';
@@ -87,19 +84,14 @@ function parse(html) {
 }
 const pick = (rows, k) => Object.fromEntries(Object.entries(rows).map(([id, r]) => [id, r[k]]));
 
-test('off: Inbox, Sent and a folder draw exactly what main draws', t => {
-  const main = Object.fromEntries(['web/core/chats-inboxrows.js', 'web/core/chats-sent.js'].map(p => [p, mainSrc(p)]));
-  if (!Object.values(main).every(Boolean) || main['web/core/chats-sent.js'] === read('web/core/chats-sent.js')) return t.diagnostic('no other origin/main to compare with');
-  const a = box(), b = box({ src: p => main[p] });
-  for (const k of ['inboxHtml', 'sentHtml', 'tagHtml', 'count']) assert.equal(a[k](), b[k](), k);
-  assert.equal(parse(a.sentHtml()).watch.mark, 'working-new', 'the watcher still spins');
-});
-
-test('on, Inbox: a row looks unread exactly when it is counted; amber is the only mark', () => {
-  const b = box({ on: true }), rows = parse(b.inboxHtml());
+test('Inbox: a row looks unread exactly when it is counted; amber is the only mark (no switch left)', () => {
+  const catalog = JSON.parse(read('web/tweaks/catalog.json'));
+  assert.ok(!catalog.tweaks.includes('wizard/clear-chat-marks'), 'the switch is gone');
+  assert.throws(() => read('web/tweaks/wizard/clear-chat-marks/manifest.json'), 'the tweak folder is gone');
+  const b = box(), rows = parse(b.inboxHtml());
   assert.deepEqual(pick(rows, 'mark'), { ibNew: '', ibRead: '', ibAskNew: 'needs', ibAsk: 'needs', ibAskWatch: 'needs', n1: '', n3: 'needs' });
   assert.deepEqual(pick(rows, 'look'), { ibNew: 'unread', ibRead: 'read', ibAskNew: 'unread', ibAsk: 'read', ibAskWatch: 'read', n1: 'unread', n3: 'unread' });
-  assert.equal(b.count(), Object.values(rows).filter(r => r.look === 'unread').length); assert.equal(b.count(), box().count(), 'the same number as today');
+  assert.equal(b.count(), Object.values(rows).filter(r => r.look === 'unread').length);
   assert.ok(Object.values(rows).every(r => !r.mark || r.label === 'Needs you'));
   // opened: read, one less, the decision stays; answered: the dot goes, the count holds
   const s = b.rows.find(x => x.id === 'ibAskNew'), n = b.count();
@@ -107,8 +99,8 @@ test('on, Inbox: a row looks unread exactly when it is counted; amber is the onl
   s.attention = null; assert.deepEqual([b.count(), parse(b.inboxHtml()).ibAskNew.mark], [n - 1, '']);
 });
 
-test('on, Sent: the plain arc, the clock or nothing; the watcher through its life', () => {
-  const b = box({ on: true }), at = () => parse(b.sentHtml()), rows = at();
+test('Sent: the plain arc, the clock or nothing; the watcher through its life', () => {
+  const b = box(), at = () => parse(b.sentHtml()), rows = at();
   assert.deepEqual(pick(rows, 'mark'), { run: 'working', runNeeds: 'working', runWatch: 'working', helper: 'working', watch: 'waiting', sentNew: '' });
   assert.ok(Object.values(rows).every(r => !r.dots && !r.look), 'no dot, and Inbox\'s row look stays in Inbox');
   assert.deepEqual([rows.run.label, rows.watch.label], ['Working', 'Waiting']);
@@ -118,10 +110,10 @@ test('on, Sent: the plain arc, the clock or nothing; the watcher through its lif
   w.followUp = null; w.inSent = true; assert.equal(at().watch.mark, '', 'ended with nothing left to do');
 });
 
-test('on: a routed agent\'s own list, its sends in Sent and its folder rows (host-profile, container, restricted)', () => {
-  const plain = box({ on: true }), wins = { 'host-profile': 'host-ops', container: 'box', restricted: 'locked' };
+test('a routed agent\'s own list, its sends in Sent and its folder rows (host-profile, container, restricted)', () => {
+  const plain = box(), wins = { 'host-profile': 'host-ops', container: 'box', restricted: 'locked' };
   for (const [agent, win] of Object.entries(wins)) {
-    const b = box({ on: true, routed: agent, rows: sessions().map(s => ({ ...s, agent })) });
+    const b = box({ routed: agent, rows: sessions().map(s => ({ ...s, agent })) });
     // its own window: no Sent there, so its running chats stay in its Working section, without a mark of their own
     const mine = parse(b.inboxHtml(b.W[win])), want = parse(plain.inboxHtml());
     for (const id of ['ibNew', 'ibRead', 'ibAskNew', 'ibAsk', 'ibAskWatch']) assert.deepEqual(mine[id], want[id], `${agent} ${id}`);

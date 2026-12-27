@@ -138,11 +138,10 @@ test('the mark sits at the right end of the title area, next to the header butto
   assert.match(h, /<span class="ch-head-mk ch-post-st needs">.*?Needs you<\/span><\/div>/, 'the mark is the title area\'s last item');
 });
 
-test('a chat that only waits on its watcher: the clock with wizard/clear-chat-marks on (issue 3278), else the spinner', () => {
-  const wait = S('w', { wizard_follow_up: { active: true, count: 1, names: ['Folder'] } }), tweaks = 'wizard/clear-chat-marks';
+test('a chat that only waits on its watcher: the clock; live work still gets the spinner (issue 3278, on for everyone)', () => {
+  const wait = S('w', { wizard_follow_up: { active: true, count: 1, names: ['Folder'] } });
   const name = h => /role="img" aria-label="([^"]+)"/.exec(mark(h))?.[1] || '';
-  assert.equal(name(header(wait)), 'Working');
-  assert.equal(name(header(wait, { tweaks })), 'Waiting');
-  assert.equal(name(header({ ...wait, status: 'running' }, { tweaks })), 'Working', 'live work wins');
-  assert.equal(text(mark(header({ ...wait, wizard_attention: { state: 'needs_you', ask: 'Keep it?' } }, { tweaks }))), 'Needs you');
+  assert.equal(name(header(wait)), 'Waiting');
+  assert.equal(name(header({ ...wait, status: 'running' })), 'Working', 'live work wins');
+  assert.equal(text(mark(header({ ...wait, wizard_attention: { state: 'needs_you', ask: 'Keep it?' } }))), 'Needs you');
 });
