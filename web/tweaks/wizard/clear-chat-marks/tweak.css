@@ -1,0 +1,14 @@
+/* Clearer unread rows and a waiting mark (wizard-ux#3278). core/chats-inboxrows.js marks each Inbox and folder row
+ * ch-ib-cu (unread) or ch-ib-cr (read) by the rule the Inbox count uses; the look of the two is here, on the skin's own
+ * tokens. The wash sits on the row's wrapper, under the row button's hover, selection and focus. */
+html[data-tweaks~="wizard/clear-chat-marks"]:root .ch-list .ch-ib-wrap.ch-ib-slim.ch-ib-cu .ch-ib-row .ch-ib-t:not(#_) { font-weight: 750; color: var(--wz-text); }
+html[data-tweaks~="wizard/clear-chat-marks"]:root .ch-list .ch-ib-wrap.ch-ib-slim.ch-ib-cr .ch-ib-row .ch-ib-t:not(#_) { font-weight: 400; color: color-mix(in srgb, var(--wz-text) 35%, var(--wz-text-secondary)); }
+html[data-tweaks~="wizard/clear-chat-marks"]:root .ch-list .ch-ib-wrap.ch-ib-slim.ch-ib-cu {
+  background: color-mix(in srgb, var(--wz-text) 8%, transparent);
+  background: light-dark(color-mix(in srgb, white 80%, transparent), color-mix(in srgb, var(--wz-text) 8%, transparent));
+}
+/* Nebula keeps its approved surfaces (Panel read, Card unread: core/chats.css, issue 3146); an unread alert row, which
+ * has no ch-ib-u, gets that same Card. */
+html[data-tweaks~="wizard/clear-chat-marks"]:root[data-skin="nebula"]:not([data-look]) .ch-list:is(:has(.ch-ppill.on[data-chpill="inbox"]), :has(.ch-sec.ch-ib-tag)) .ch-sec.ch-ib:not(.ch-ib-archived) > .ch-sec-b > .ch-ib-wrap.ch-ib-cu:not(#_):not(#_) { background: color(srgb 0.0902 0.0627 0.1765); }
+/* Waiting: a still clock in the row's muted grey, the size of the working arc it stands in for. */
+html[data-tweaks~="wizard/clear-chat-marks"] .ch-sm-clock { display: block; width: 12px; height: 12px; fill: none; stroke: var(--wz-text-muted); stroke-width: 1.3px; stroke-linecap: round; stroke-linejoin: round; }
