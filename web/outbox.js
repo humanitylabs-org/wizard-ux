@@ -13,6 +13,7 @@
   // blip (wizard-ux issue 2435: 502 transcript_seam_unresolved re-uploaded 6 MB every minute or two for 35+ minutes).
   const STT_REFUSED_TRIES = 3;
   const VOICE_WAIT_LABEL = 'Waiting for voice · sends when it’s ready'; // issue 2592: the box's voice is down, not the connection
+  const ROUTE_WAIT_LABEL = 'Waiting for your Wizard · sends by itself'; // issue 3281: the box hasn't given its model list yet
   const LATE_MESSAGE_MS = 6 * 60 * 60 * 1000;
   const COUNT_CAP = /^Too many attachments including the recording\b/;
   const countReadmits = new Set(); // re-admitted on this load; persisted before the first pump so it happens once
@@ -593,10 +594,29 @@
     for (const fn of dumpHooks) try { fn(it); } catch (e) { console.error(e); }
     return true;
   }
+  // A new chat saved without its model and provider, nothing frozen yet (issue 3281). An agent's own route is fitAgentRoute.
+  const needsRoute = it => it.kind === 'new' && !it.agent && (!it.model || !it.provider) && !it.body && !it.steerBody;
+  async function fillRoute(it) {
+    let route;
+    try { route = await bounded(() => window.WosModels.newChatRoute({ model: it.model, provider: it.provider }), 15000); }
+    catch (e) {
+      if (e.notLoaded || e instanceof HttpError) throw Object.assign(new HttpError(0, ROUTE_WAIT_LABEL), { routeWait: true }); // no answer yet, or none in time
+      throw new HttpError(409, e.message);
+    }
+    halt(it);
+    Object.assign(it, route); delete it.waitingFor; await put(it);
+    if (it.agent) window.WizLive?.pinAgent?.(it.sessionId, it.agent);
+  }
+  // The message waits for the box's model list and is tried again by itself, at most 30 s apart.
+  function waitForRoute(it) {
+    const wait = BACKOFF[Math.min(Math.max(1, it.attempts || 0), 4) - 1];
+    Object.assign(it, { state: 'waiting', waitingFor: 'route', error: ROUTE_WAIT_LABEL, errorStatus: 0, nextAt: now() + wait });
+  }
   async function deliver(it) {
     halt(it);
     if (it.kind === 'conversation') throw new HttpError(409, 'App voice input messages use explicit conversation delivery only');
     if (fitAgentRoute(it)) await put(it);
+    if (needsRoute(it) && window.WosModels?.newChatRoute) await fillRoute(it);
     // Retry works the route out again (wizard-ux issue 1973): a reply saved with its model but no provider (the phone's
     // model list was missing) takes the provider the thread's box has saved for that same model, before anything is frozen.
     if (it.kind === 'reply' && it.model && !it.provider && !it.agent && !it.body && !it.steerBody && window.WosModels?.savedProvider) {
@@ -858,6 +878,7 @@
       // A finite STT deadline keeps the recording but releases the thread; automatic replay of the same body can
       // otherwise spend almost all its time in Sending. Other transport failures still retry from durable custody.
       if (transcriptionTimedOut(it, e)) { it.state = 'failed'; it.nextAt = 0; it.error = 'Transcription timed out · original recording kept. Retry when ready.'; }
+      else if (e.routeWait) waitForRoute(it);
       // The device lost this recording's bytes: no network retry can fix that, so stop and say so plainly.
       else if (e.localAudio) { it.state = 'failed'; it.nextAt = 0; it.audioUnreadable = true; }
       // The box's voice is down (issue 2592): wait for voice, with the same backoff, and say so.
@@ -1249,7 +1270,9 @@
         if (it.agent) window.WizLive?.pinAgent?.(it.sessionId, it.agent);
       } catch (e) {
         if (it.cancelled || it.cancelRequested || e.stopRequested) { if (!it.cancelled) await finishCancel(it); return it; }
-        it.state = 'failed'; it.error = String(e.message || e);
+        // Sent while the box can't give its model list: it waits for the list instead of failing (issue 3281).
+        if (!routeError && M?.newChatRoute && !M.ready && needsRoute(it)) waitForRoute(it);
+        else { it.state = 'failed'; it.error = String(e.message || e); }
       }
       await put(it); pump(); return it;
     },
@@ -1279,7 +1302,7 @@
     offlineWaiting(it) {
       const x = typeof it === 'string' ? items.get(it) : it;
       if (!x || !offlineReplies() || !['new', 'reply'].includes(x.kind) || quarantine.has(x.id) || x.cancelled || x.cancelRequested) return false;
-      if (x.state === 'waiting') return x.waitingFor !== 'voice' && !x.steerWaitSince;
+      if (x.state === 'waiting') return x.waitingFor !== 'voice' && !(x.waitingFor === 'route' && !deviceOffline()) && !x.steerWaitSince;
       return ['queued', 'sending', 'preparing'].includes(x.state) && deviceOffline() && !admitting.has(x.id);
     },
     // Edit a queued reply (issue 3133): hold it out of delivery (false when it is already leaving), then resume() if the
@@ -1311,6 +1334,8 @@
     },
     // A waiting voice note whose transcription the box's voice can't take yet (issue 2592): its line, or ''.
     voiceWait(it) { const x = typeof it === 'string' ? items.get(it) : it; return x?.state === 'waiting' && x.waitingFor === 'voice' ? VOICE_WAIT_LABEL : ''; },
+    // A new chat waiting for the box's model list (issue 3281): its line, or ''.
+    routeWait(it) { return it?.state === 'waiting' && it.waitingFor === 'route' ? ROUTE_WAIT_LABEL : ''; },
     nextTry(it) { const t = it?.state === 'waiting' && (it.nextAt || 0) - now(); if (!(t > 0)) return ''; const s = Math.max(1, Math.round(t / 1000)); return s < 60 ? `next try in ${s} s` : `next try in ${Math.round(s / 60)} min`; },
     retryFeedback(n) { return n ? `Queued ${n === true || n === 1 ? 'retry' : n + ' retries'} · originals kept until confirmed` : 'Nothing eligible to retry · originals kept'; },
     unsent() { return [...items.values()].filter(it => !['dictation', 'capture'].includes(it.kind) && it.state !== 'sent').sort((a, b) => a.createdAt - b.createdAt); },
