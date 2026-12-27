@@ -9,8 +9,8 @@
  * replaces it. What this module adds is the split view and its menus, never a look:
  *   - the column's right-click menu (AI chats' too) gains Open in split view for anything not on screen, or, while
  *     split, Open on left / Open on right and Lock left / Lock right;
- *   - the open app's header: right-click › Open in split view with … / Lock left / Lock right, and a lock in each
- *     side's header (a ✕ on a side without a hide button of its own);
+ *   - the open app's header: right-click › Open in split view with … / Lock left / Lock right (that app moves to that
+ *     side and is locked there), and a lock in each side's header (a ✕ on a side without a hide button of its own);
  *   - while a split shows, a click in the column opens that app (or AI chats) on the right side, the left staying put
  *     (James, 9 Dec 2026, issue 2661: "default to just swapping the right app, not the left app"); with Lock right
  *     on, on the left. Open on left / Open on right in its right-click menu pick a side outright.
@@ -215,6 +215,12 @@
     p.set({ slots: ordered(m.slots, !mirrored()) });
     return true;
   }
+  // id, an app of the split, on a side and locked there (on the other side: the two trade places first, nothing reloads)
+  function lockAt(id, side) {
+    const sp = aSplit(); if (!sp || (sp.left !== id && sp.right !== id)) return false;
+    if (sp[side] !== id) swap();
+    keep({ alock: side }); return true;
+  }
   const split = () => { const sp = aSplit(); return sp ? { ...sp, lock: aLock(), next: aNext() } : null; };
   // a side's header: AI chats' sidebar header, the app panel's (its hide button closes that side), the second app's
   function headOf(side) {
@@ -292,7 +298,7 @@
       if (sp.right !== id) acts.push({ key: 'split-right', label: 'Open on right', icon: 'side', run: () => { if (sp.lock === 'right') setLock('right'); place(id, 'right'); } });
       // Lock left / right: id on that side (moved over from the other side, if there) and that side locked, in one step
       // (wizard-ux issue 3236, Robert: "it should open this on the left and lock it to the left"); Unlock only unlocks.
-      // (A side's own header lock keeps locking the app it belongs to: headerMenu, [data-rail-lock].)
+      // (A side's own header lock keeps locking the side as it is: [data-rail-lock]; the header's menu: headerMenu.)
       for (const side of ['left', 'right']) acts.push(sp.lock === side
         ? { key: 'lock-' + side, label: `Unlock ${side}`, icon: 'lock', run: () => setLock(side) }
         : { key: 'lock-' + side, label: `Lock ${side}`, icon: 'lock', run: () => { place(id, side); keep({ alock: side }); return true; } });
@@ -309,7 +315,11 @@
       for (const o of others.slice(0, 6)) acts.push({ label: `Open in split view with ${o === CHATS ? 'AI Chats' : appFor(o)?.name || o}`, action: after(() => openSplit(o)) });
       if (!others.length) acts.push({ label: 'Open in split view: right-click an app in the Apps column', action: () => { doc.querySelector('.aad-vt .aad-vtab')?.focus(); } });
     }
-    if (sp) for (const side of ['left', 'right']) acts.push({ label: lock === side ? `Unlock ${side}` : `Lock ${side}`, action: after(() => setLock(side)) });
+    // Lock left / right: the app this header belongs to on that side (the two trade places, as Swap sides does, when it is
+    // on the other one) and locked there, in one step (wizard-ux issue 3283); Unlock only for the app that is locked.
+    if (sp) for (const side of ['left', 'right']) acts.push(lock === side && sp[side] === id
+      ? { label: `Unlock ${side}`, action: after(() => setLock(side)) }
+      : { label: `Lock ${side}`, action: after(() => lockAt(id, side)) });
     window.WosContextMenu?.open({ anchor, x: x0, y: y0, label: name, items: acts });
   }
 
