@@ -58,7 +58,7 @@
     ['x', 'core/voice-status.js'], ['x', 'core/phone-connect.js'], ['x', 'core/phone-banner.js'], ['x', 'core/chat-onboarding.js'], ['x', 'core/settings-view.js'], ['x', 'core/settings.js'], ['x', 'core/privacy.js'], ['x', 'core/private-route.js'], ['x', 'core/incognito-chat.js'], ['x', 'core/first-run-touches.js'],
     ['x', 'core/workspace-sync.js'], ['x', 'core/photos-relay.js'], ['x', 'core/cancelled.js'], ['x', 'core/mic.js'],
     ['x', 'core/os-updates.js'], ['x', 'kit/wizard-sheet.js'], ['x', 'core/os-update-flow.js'], ['x', 'core/box-source.js'],
-    ['x', 'core/disk-status.js'], ['x', 'core/schedules.js'], ['x', 'core/own-views.js'], ['x', 'core/screen-text.js'],
+    ['x', 'core/disk-status.js'], ['x', 'core/schedules.js'], ['x', 'core/app-checks.js'], ['x', 'core/own-views.js'], ['x', 'core/screen-text.js'],
     ['x', 'core/screen-capture.js'], ['x', 'core/sel-menu.js'], ['x', 'core/lookup-pop.js'], ['e', 'core/links.js'],
     ['e', 'core/downloads.js'], ['e', 'core/bridge.js'], ['c', 'core/workspaces.css'], ['c', 'core/notify.css'], ['c', 'core/swipe-away.css'], ['x', 'core/notify.js'], ['x', 'core/workspaces.js'],
     ['x', 'core/focused-field.js'], ['x', 'core/android-relay.js'], ['x', 'core/background-audio-legacy.js'],
