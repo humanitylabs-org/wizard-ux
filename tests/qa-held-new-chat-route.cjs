@@ -1,6 +1,6 @@
 'use strict';
 // A new chat sent while the box can't give its model list must still be sendable (wizard-ux issue 3281). A disposable
-// synthetic box: GET model/options answers 503 (or never answers, QA_MODELS=hang) while the owner types a new chat on
+// synthetic box: GET model/options answers 503 (or it and the agent list never answer, QA_MODELS=hang) while the owner types a new chat on
 // the phone (412x915) or desktop, then the box is back.
 //   Fixed: the message waits ("Waiting for your Wizard · sends by itself"), a saved copy that an earlier version failed
 //   with "No confirmed model route" is sent by one Retry in Unsent & recovered on the current default model, a Retry
@@ -52,6 +52,7 @@ async function setup(browser, phone, entry) {
       if (hang) return; // the Agent Service stall: no answer at all
       return r.fulfill({ status: 503, json: { error: 'models unavailable' } });
     }
+    if (hang && !box.up && p === '/wizard/v1/agents') return; // the whole service hangs, its agent list too
     if (p === '/wizard/v1/setup') return r.fulfill({ json: { first_run: false } });
     if (p === '/wizard/v1/pages/wizard-look/look.json') return r.fulfill({ status: 404, json: { error: 'not_here' } });
     if (p === '/wizard/v1/ui-preferences') return r.fulfill({ json: prefs });

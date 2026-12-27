@@ -1271,7 +1271,7 @@
       } catch (e) {
         if (it.cancelled || it.cancelRequested || e.stopRequested) { if (!it.cancelled) await finishCancel(it); return it; }
         // Sent while the box can't give its model list: it waits for the list instead of failing (issue 3281).
-        if (!routeError && M?.newChatRoute && !M.ready && needsRoute(it)) waitForRoute(it);
+        if (!routeError && M?.newChatRoute && (!M.ready || M.error) && needsRoute(it)) waitForRoute(it);
         else { it.state = 'failed'; it.error = String(e.message || e); }
       }
       await put(it); pump(); return it;

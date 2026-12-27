@@ -199,6 +199,18 @@ test('a held new chat keeps the model it was written for, never the default', as
   assert.equal(JSON.parse(f.calls.at(-1).body).model, 'gpt-6.3-astra');
 });
 
+test('a held new chat whose own model is gone, or belongs to another agent, is not sent on a different one', async t => {
+  const f = stalled(t, OPTIONS), it = await newRow(f, { model: 'unlisted-model' });
+  f.c.WosOutbox.retry(it.id); await state(f, it.id, 'failed');
+  assert.match(it.error, /Edit it to send it again/); assert.equal(it.model, 'unlisted-model'); assert.equal(f.calls.length, 0);
+  const g = stalled(t, OPTIONS), row = await newRow(g, { model: 'gpt-6.3-astra' });
+  const agent = { id: 'private-fixture', label: 'Private', model: { model: 'private-model', provider: 'private-provider' } };
+  g.c.WosAgents = { list: [agent], ready: true, error: '', async load() {}, isOther: id => id === agent.id, get: id => id === agent.id ? agent : null,
+    mainRoute: () => agent, allows: (a, m) => m === a.model.model, route: a => ({ ...a.model, agent: a.id }) };
+  g.c.WosOutbox.retry(row.id); await state(g, row.id, 'failed');
+  assert.equal(row.model, 'gpt-6.3-astra'); assert.equal(row.agent || '', ''); assert.equal(g.calls.length, 0);
+});
+
 test('a box with a model list but no default fails in words the owner can act on', async t => {
   const f = stalled(t, { providers: [] }), it = await newRow(f);
   f.c.WosOutbox.retry(it.id); await state(f, it.id, 'failed');

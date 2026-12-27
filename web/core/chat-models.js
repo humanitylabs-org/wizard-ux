@@ -583,6 +583,7 @@
         let route = M.snapshot('', pick);
         if (!route?.model) { await M.load(true); route = M.snapshot('', pick); }
         if (!route?.model) throw new Error('No default model on your Wizard yet · connect an AI, then Retry');
+        if (pick && (route.model !== pick.model || !route.provider)) throw new Error('The model this was written for isn’t available now · Edit it to send it again');
         return await M.resolveRoute(route);
       } catch (e) { throw Object.assign(e, { notLoaded: !M.ready || !!M.error }); }
     },

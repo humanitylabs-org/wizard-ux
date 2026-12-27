@@ -56,7 +56,7 @@
     load(force) {
       if (A.loading) return A.loading;
       if (!force && A.ready && Date.now() - A.at < 30e3) return Promise.resolve(A.list);
-      A.loading = fetch('/wizard/v1/agents', { cache: 'no-store', credentials: 'same-origin' })
+      A.loading = fetch('/wizard/v1/agents', { cache: 'no-store', credentials: 'same-origin', signal: AbortSignal.timeout(30e3) }) // a hung read never blocks the next one (issue 3281)
         .then(async r => {
           if (r.status === 404) { A.available = false; return []; }
           if (!r.ok) throw Object.assign(new Error(`Agents unavailable (${r.status})`), { status: r.status });
