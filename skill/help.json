@@ -370,6 +370,10 @@
     }
   },
   "switches": {
+    "wizard/scheduled-app-checks": {
+      "help": "Reads one thing from one app on a timer, no agent run. Only the owner can approve one; you can't.",
+      "where": "Settings › Schedules › App checks"
+    },
     "wizard/mac-style-notifications": {
       "help": "Mac-style cards.",
       "where": "Settings › Try new features › Notifications like a Mac"
