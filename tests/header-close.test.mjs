@@ -14,8 +14,8 @@ function header() {
   const aadVars = { pane: { id: 'importer', desk: 1 }, closing: null };
   const part = sidetabsPart({ aadVars, actOn: () => false, api, el, flip: (_, fn) => fn(), foot: el('div'), head: el('div'), icon, one: () => false, oneSplit: () => false, panes: {}, rail: el('div'), readSessions: () => [], root, scroll: el('div'), side: el('div') });
   const closed = [], state = { ok: true };
-  closingPart({ aadVars, api, closeApp: id => { closed.push(id); return state.ok; }, cX: part.cX, pClose: part.pClose, pTop: part.pTop, pX: part.pX, wantAppFocus() {} });
-  return { part, root, aadVars, closed, state, press: () => clicks.get(part.pClose)() };
+  const { hidePanel } = closingPart({ aadVars, api, closeApp: id => { closed.push(id); return state.ok; }, cX: part.cX, pClose: part.pClose, pTop: part.pTop, pX: part.pX, wantAppFocus() {} });
+  return { hidePanel, part, root, aadVars, closed, state, press: () => clicks.get(part.pClose)() };
 }
 const names = h => h.part.pTop.children.map(c => c.className).slice(-2);
 
@@ -37,4 +37,15 @@ test('× closes the app in the header; in a split the other side stays alone; a 
     h.state.ok = false; h.press(); assert.equal(alone.length, 2); assert.equal(told.length, 3, 'a recording can refuse: nothing moves');
     h.aadVars.pane = null; h.press(); assert.equal(h.closed.length, 4, 'nothing open: nothing to close');
   } finally { [globalThis.WosAppRail, globalThis.WosSkinHost] = was; }
+});
+
+test('Hide by a key (Esc, ⌥W) in a split: the other side stays alone, as after the — button (wizard-ux issue 3319)', () => {
+  const h = header(), alone = [], was = globalThis.WosAppRail;
+  try {
+    for (const [left, right] of [['importer', 'notes'], ['notes', 'importer'], ['importer', 'wizard']]) {
+      globalThis.WosAppRail = { state: { split: true, left, right }, alone: id => alone.push(id) };
+      assert.equal(h.hidePanel(), true);
+    }
+    assert.deepEqual(alone, ['notes', 'notes', 'wizard']); assert.deepEqual(h.closed, [], 'hidden, not closed: it keeps running');
+  } finally { globalThis.WosAppRail = was; }
 });
