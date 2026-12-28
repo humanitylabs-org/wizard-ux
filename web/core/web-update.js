@@ -74,7 +74,7 @@
     if (!print0) { print0 = printNow = p; window.WosSettings?.refresh(); return; }
     if (p === print0 || p === printNow) return;
     printNow = p;
-    if (!document.getElementById('dvWeb')) asked = false; // a tap on an earlier build (Settings, the pop-up) doesn't open this one's notice
+    if (!document.getElementById?.('dvWeb')) asked = false; // a tap on an earlier build (Settings, the pop-up) doesn't open this one's notice
     if (!pending) { pending = true; log('web:changed'); }
     await loadChanges(); window.WizAppServices?.update.announce({ version: p, changes }); render();
     try { window.WosUpdates?.popup?.(); } catch (_) {}
