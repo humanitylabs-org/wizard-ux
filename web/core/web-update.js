@@ -227,8 +227,11 @@
     const s = reloadStatus();
     const attr = namespace === 'osu' ? 'data-osu' : 'data-web-rescue';
     const prefix = namespace === 'osu' ? 'rescue-' : '';
-    const open = s.openApp ? `<div class="wos-reload-rescue wos-reload-open"><button type="button" ${attr}="${prefix}open" aria-label="Open ${esc(appName(s.openApp))} to see what it holds">Open ${esc(appName(s.openApp))}</button></div>` : '';
-    const choices = s.choices ? `<div class="wos-reload-rescue wos-reload-choices"><button type="button" ${attr}="${prefix}wait" aria-label="Update once saved">Once saved</button><button type="button" ${attr}="${prefix}anyway" title="What isn’t saved is lost">Update anyway</button></div>` : '';
+    // In the notice these are its outlined buttons (.later, as Details is): skins colour a filled notice button's words
+    // for the fill, so a see-through button without it can end up unreadable (wizard-ux#3301).
+    const cls = namespace === 'osu' ? '' : ' class="later"';
+    const open = s.openApp ? `<div class="wos-reload-rescue wos-reload-open"><button type="button" ${attr}="${prefix}open"${cls} aria-label="Open ${esc(appName(s.openApp))} to see what it holds">Open ${esc(appName(s.openApp))}</button></div>` : '';
+    const choices = s.choices ? `<div class="wos-reload-rescue wos-reload-choices"><button type="button" ${attr}="${prefix}wait"${cls} aria-label="Update once saved">Once saved</button><button type="button" ${attr}="${prefix}anyway"${cls} title="What isn’t saved is lost">Update anyway</button></div>` : '';
     if (!s.take) return open + choices;
     return open + `<div class="wos-reload-rescue"><button type="button" ${attr}="${prefix}save" ${s.rescuing ? 'disabled' : ''}>Save to Files and clear</button><button type="button" ${attr}="${prefix}discard" ${s.rescuing ? 'disabled' : ''}>${s.discardId === s.take.id ? 'Confirm discard' : 'Discard'}</button></div>`;
   }
@@ -245,7 +248,7 @@
       const p = plan(), apps = workApps(p);
       if (!apps) return reload('tap');   // saved meanwhile, or something else is in the way now: judge it afresh
       log('web:hold-' + action, apps.join(','));
-      if (action === 'wait') { arm(p); return; }
+      if (action === 'wait') { arm(p, true); return; }
       return go('tap', p, apps);
     }
     const take = reloadStatus().take; if (!take) return;
@@ -273,8 +276,10 @@
   const waitForEnd = p => !loan(p) && (p.capture?.waitForEnd === true ||
     (p.capture?.safe === true && !!p.keeps && (p.blocking || []).every(b => b.appId === p.keeps.appId)));
   const armable = p => !p.host && waitForEnd(p);
-  function arm(p) {
-    armed = { at: Date.now(), recording: p.recording };
+  // work: "Once saved" was chosen for an app's unsaved work. It waits as long as that takes (Cancel stays in reach).
+  const SAVED_FOR_MS = 2000;
+  function arm(p, work = false) {
+    armed = { at: Date.now(), recording: p.recording, work, savedAt: 0 };
     log('web:reload-armed', p.recording ? 'recording' : 'saving'); asked = false;
     say(p.recording ? 'Updates after your recording' : 'Updates once saved', 2200);
     clearInterval(armTimer); armTimer = setInterval(maybeFire, 1000); // host busy (voice, uploads) has no event
@@ -286,9 +291,11 @@
   function maybeFire() {
     if (!armed || going) return;
     const p = plan();
-    if (Date.now() - armed.at >= 110000) { disarm('wait expired'); blocked('The update is still waiting. ' + (reloadStatus().reason || 'Save your work, then tap Update again.')); return; }
+    if (!armed.work && Date.now() - armed.at >= 110000) { disarm('wait expired'); blocked('The update is still waiting. ' + (reloadStatus().reason || 'Save your work, then tap Update again.')); return; }
     if (loan(p) || (p.capture?.safe !== true && p.capture?.waitForEnd !== true)) { disarm('custody changed'); return; }
-    if (p.host || !p.ok) { if (!!p.recording !== armed.recording) { armed.recording = !!p.recording; render(); } return; }
+    if (p.host || !p.ok) { armed.savedAt = 0; if (!!p.recording !== armed.recording) { armed.recording = !!p.recording; render(); } return; }
+    // An app that saves between keystrokes lets go for a moment while someone still types: only a lasting save counts.
+    if (armed.work && (armed.savedAt ||= Date.now()) > Date.now() - SAVED_FOR_MS) return;
     disarm('ready'); void go('deferred', p);
   }
   /* Quiet update (James, 7 Nov 2026: his desktop sat on a build from the afternoon through ten releases because

@@ -2,14 +2,15 @@
 // The interface's update notice is one slim line that covers no app (wizard-ux issue 3301), in a real browser on a disposable
 // synthetic box: the real shell, two synthetic apps on the real core/app-client.js, every write refused. Phone (390 and 360 px),
 // desktop wide (1440) and narrow (900). Notes is on screen and holds unsaved work while a new build waits.
-// Usage: QA_PLAYWRIGHT=<module> [QA_SKINS=nebula,grove] [QA_ONLY=phone390] [QA_WEB=<web dir>] [QA_OUT=dir] node tests/qa-update-notice-slim.cjs
+// Every button and line must be readable in every skin (contrast measured on the pixels drawn), in every state.
+// Usage: QA_PLAYWRIGHT=<module> [QA_SKINS=nebula,grove (all: every skin)] [QA_ONLY=phone390] [QA_WEB=<web dir>] [QA_OUT=dir] node tests/qa-update-notice-slim.cjs
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://update-notice-3301.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'update-notice-slim-evidence');
-const SKINS = (process.env.QA_SKINS || 'nebula,grove').split(',');
+const SKINS = process.env.QA_SKINS === 'all' ? ['nebula', 'grove', 'tide', 'ember', 'signal', 'novairecito', 'sepia', 'obsidian', 'obsidian-light', 'landscapes', 'landscapes-light'] : (process.env.QA_SKINS || 'nebula,obsidian,obsidian-light').split(',');
 const WINDOWS = { phone390: [390, 844], phone360: [360, 740], desktop1440: [1440, 900], desktop900: [900, 800] };
 const ONLY = Object.keys(WINDOWS).filter(w => !process.env.QA_ONLY || process.env.QA_ONLY.split(',').includes(w));
 fs.mkdirSync(out, { recursive: true });
@@ -48,7 +49,7 @@ async function run(browser, win, SKIN) {
         entry.refused.push({ method, path: p, reason: 'write' }); return r.fulfill({ status: 405, json: { error: 'Synthetic fixture refuses this write' } });
       }
       if (p === prefix + 'ux-version.txt') return r.fulfill({ status: 200, contentType: 'text/plain', body: version + '\n' });
-      if (p === prefix + 'ux-changes.json') return r.fulfill({ status: 404, body: '' });
+      if (p === prefix + 'ux-changes.json') return version === 'abc0003' ? r.fulfill({ json: { updates: [{ before: 'abc0001', changes: [{ thread: 't1', title: 'First change' }, { thread: 't2', title: 'Second change' }] }] } }) : r.fulfill({ status: 404, body: '' });
       if (p === '/wizard/v1/apps') return r.fulfill({ json: { apps: APPS.map(a => ({ ...a, repo: 'humanitylabs-org/' + a.id })) } });
       if (p === prefix + 'installed-apps.json') return r.fulfill({ json: { apps: [] } });
       if (p.startsWith(prefix)) {
@@ -78,6 +79,27 @@ async function run(browser, win, SKIN) {
     const notes = page.frames().find(f => f.url().startsWith(origin + '/notes/'));
     const hold = reason => notes.evaluate(reason => { window.h = window.WizardApp.update.hold(reason); return true; }, reason);
     const shot = name => page.screenshot({ path: path.join(out, `${tag}-${name}.png`) });
+    // The words of each button and line against what is drawn behind them, from a screenshot: best contrast in the box.
+    const readable = async what => {
+      const parts = await page.evaluate(() => [...document.querySelectorAll('#dvWeb button:not(.dv-wr), #dvWeb .dv-wr b, #dvWeb .dv-um, #dvWeb .wos-reload-reason')].map(n => {
+        const g = document.createRange(); g.selectNodeContents(n); const b = g.getBoundingClientRect(), o = n.getBoundingClientRect();
+        return { t: n.textContent.trim(), x: Math.max(b.x, o.x), y: Math.max(b.y, o.y), width: Math.min(b.width, o.width), height: Math.min(b.height, o.height) };
+      }).filter(b => b.width > 2 && b.height > 2));
+      assert.ok(parts.length, what + ': something to read'); const seen = {};
+      for (const { t, ...clip } of parts) {
+        const png = (await page.screenshot({ clip })).toString('base64');
+        seen[t] = await page.evaluate(async png => {
+          const img = new Image(); img.src = 'data:image/png;base64,' + png; await img.decode();
+          const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+          const d = x.getImageData(0, 0, c.width, c.height).data, L = [];
+          for (let i = 0; i < d.length; i += 4) { const [r, g, b] = [d[i], d[i + 1], d[i + 2]].map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); L.push(.2126 * r + .7152 * g + .0722 * b); }
+          L.sort((a, b) => a - b); const mid = L[L.length >> 1], k = (a, b) => (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+          return +Math.max(k(L[0], mid), k(L[L.length - 1], mid)).toFixed(1);
+        }, png);
+      }
+      (entry.steps.contrast ||= {})[what] = seen;
+      for (const [t, v] of Object.entries(seen)) assert.ok(v >= (t === '×' ? 3 : 4.5), `${what}: "${t}" is readable (${v}:1)`);
+    };
     // Notes is the app on screen and holds unsaved work; the other app is behind it.
     await open('wisdom'); await open('notes');
     const top = () => page.evaluate(() => { const f = [...document.querySelectorAll('iframe')].find(f => f.src.includes('/notes/') && f.getClientRects().length); return Math.round(f.getBoundingClientRect().top + parseFloat(getComputedStyle(f).paddingTop || 0)); });
@@ -103,16 +125,18 @@ async function run(browser, win, SKIN) {
     entry.steps.topSlim = await top();
     assert.ok(A.b <= entry.steps.topSlim, 'no app content covered: notice ends ' + A.b + ', Notes starts ' + entry.steps.topSlim);
     if (phone) assert.ok(A.y >= 24, 'below the status bar'); else assert.equal(entry.steps.topSlim, before, 'desktop: nothing moves');
+    await readable('slim');
     // 2. The tap: one short line and the choices; no Open Notes.
     await page.locator('#dvWeb [data-web="go"]').click(); await nap(500);
     const B = entry.steps.asked = await look(); await shot('2-asked');
     assert.equal(B.reason, 'Notes has unsaved work.'); assert.deepEqual(names(B), ['Update', '×', 'Once saved', 'Update anyway']); fits(B, 'asked');
     if (phone) assert.ok(B.b <= await top(), 'the reason covers no app content either');
     assert.equal(await page.locator('.toast.show').count(), 0, 'no second pop-up');
+    await readable('asked');
     // 3. Once saved: one line, updates by itself after the save (cancelled here, then × hides it until the next build).
     await page.locator('[data-web-rescue="wait"]').click(); await nap(400);
     const C = entry.steps.armed = await look(); await shot('3-once-saved');
-    assert.equal(C.text, 'Updates once saved'); assert.deepEqual(names(C), ['Cancel']); assert.ok(C.h <= 36); fits(C, 'armed');
+    assert.equal(C.text, 'Updates once saved'); assert.deepEqual(names(C), ['Cancel']); assert.ok(C.h <= 36); fits(C, 'armed'); await readable('armed');
     await page.locator('#dvWeb [data-web="go"]').click(); await nap(300);
     await page.locator('#dvWeb [data-web="go"]').click(); await nap(300); assert.ok((await look()).reason, 'open again after the cancel');
     await page.locator('#dvWeb [data-web="x"]').click(); await nap(400);
@@ -120,10 +144,17 @@ async function run(browser, win, SKIN) {
     await page.evaluate(() => window.WizWebUpdate.check(true)); await nap(1300); assert.equal(await look(), null, 'still hidden for the same build');
     version = 'abc0003'; await page.evaluate(() => window.WizWebUpdate.check(true)); await nap(500);
     const D = entry.steps.next = await look(); assert.ok(D && !D.reason && D.h <= 36, 'the next build shows again, as one line ' + JSON.stringify(D));
+    // Details: the changes in this update, each readable.
+    await page.locator('#dvWeb [data-web="list"]').click(); await nap(300); await shot('4-details'); await readable('details');
+    await page.locator('#dvWeb [data-web="list"]').click();
+    // Another app in front: Open Notes is offered, readable, and goes once Notes is in front.
+    await open('wisdom'); await page.locator('#dvWeb [data-web="go"]').click(); await nap(500); await shot('5-open'); await readable('open');
+    assert.ok(names(await look()).includes('Open Notes'), 'Notes is behind: Open Notes');
+    await page.locator('[data-web-rescue="open"]').click(); await nap(1500); assert.ok(!names(await look()).includes('Open Notes'));
     // 4. Update anyway: the page reloads past the hold, with no second question from the browser.
     await notes.evaluate(() => { addEventListener('beforeunload', e => { e.preventDefault(); e.returnValue = 'x'; }); }); await notes.locator('#draft').click();
     let asked = 0; page.on('dialog', d => { asked++; d.accept().catch(() => {}); });
-    await page.locator('#dvWeb [data-web="go"]').click(); await nap(400);
+    if (!await page.locator('[data-web-rescue="anyway"]').count()) await page.locator('#dvWeb [data-web="go"]').click(); await nap(400);
     const nav = page.waitForNavigation({ timeout: 10000 }).then(() => true, () => false);
     await page.locator('[data-web-rescue="anyway"]').click();
     assert.ok(entry.steps.reloaded = await nav, 'Update anyway updates'); assert.equal(asked, 0, 'no browser prompt');
@@ -139,7 +170,7 @@ async function run(browser, win, SKIN) {
     await browser.close();
     report.ok = Object.values(report.shells).every(s => s.ok);
     fs.writeFileSync(path.join(out, `report.json`), JSON.stringify(report, null, 2));
-    console.log(JSON.stringify({ ok: report.ok, shells: Object.fromEntries(Object.entries(report.shells).map(([k, v]) => [k, { ok: v.ok, error: v.error?.split('\n')[0], steps: v.steps }])), out }, null, 1));
+    console.log(JSON.stringify({ ok: report.ok, shells: Object.fromEntries(Object.entries(report.shells).map(([k, v]) => [k, { ok: v.ok, error: v.error?.split('\n')[0], contrast: v.steps.contrast }])), out }, null, 1));
     process.exit(report.ok ? 0 : 1);
   }
 })();

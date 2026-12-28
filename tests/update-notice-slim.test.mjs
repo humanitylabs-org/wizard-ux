@@ -14,19 +14,19 @@ const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const FREE = { ok: true, blocking: [], capture: { safe: true } };
 const work = (...apps) => ({ ok: false, capture: { safe: true }, blocking: apps.map(a => ({ source: 'frame', appId: a, kind: 'work', reason: 'Draft' })) });
 
-async function page({ shell = 'phone', plan = FREE, visible = [] } = {}) {
+async function page({ shell = 'phone', plan = FREE, visible = [], takes = [] } = {}) {
   const doc = createDocument({ url: 'https://synthetic.invalid/wizard-os-home/' });
   doc.documentElement.setAttribute('data-shell', shell);
   doc.body.innerHTML = '<div id="device" class="device"></div>';
   doc.currentScript = { src: 'https://synthetic.invalid/wizard-os-home/core/web-update.js' };
-  const f = { plan, visible, reloads: 0, toasts: [], commits: [], timers: [], ticks: [], opened: [], rev: 'a'.repeat(40), doc };
-  const window = { WizAppCapture: { staleTakes: () => [] }, WizOpenApp: id => { f.opened.push(id); }, WizCanOpen: () => true,
+  const f = { plan, visible, reloads: 0, toasts: [], commits: [], timers: [], ticks: [], opened: [], rev: 'a'.repeat(40), doc, late: 0, changes: [] };
+  const window = { WizAppCapture: { staleTakes: () => takes }, WizOpenApp: id => { f.opened.push(id); }, WizCanOpen: () => true,
     WizCore: { apps: () => ({ APPS: [{ id: 'notes', name: 'Notes' }, { id: 'wisdom', name: 'Wisdom' }] }) },
     WizAppServices: { update: { announce() {}, reloadPlan: () => f.plan, commitReload: (p, anyway) => f.commits.push([...anyway]),
       frames: () => ['notes', 'wisdom'].map(appId => ({ appId, visible: f.visible.includes(appId) })) } } };
-  vm.runInNewContext(read('web/core/web-update.js'), { window, document: doc, URL, Date, navigator: { onLine: true }, sessionStorage: { getItem: () => null, setItem() {} },
+  vm.runInNewContext(read('web/core/web-update.js'), { window, document: doc, URL, Date: class extends Date { static now() { return super.now() + f.late; } }, navigator: { onLine: true }, sessionStorage: { getItem: () => null, setItem() {} },
     location: { href: 'https://synthetic.invalid/wizard-os-home/index.html', pathname: '/wizard-os-home/index.html', reload() { f.reloads++; } },
-    fetch: async () => ({ ok: true, text: async () => f.rev, json: async () => ({ updates: [] }) }),
+    fetch: async () => ({ ok: true, text: async () => f.rev, json: async () => ({ updates: f.changes }) }),
     setInterval: (fn, ms) => { f.ticks.push({ fn, ms }); return f.ticks.length; }, clearInterval() {}, setTimeout: (fn, ms) => { f.timers.push({ fn, ms }); return f.timers.length; }, clearTimeout() {}, addEventListener() {} });
   f.web = window.WizWebUpdate;
   f.web.init({ shell, mount: () => doc.getElementById('device'), busy: () => !!f.busy, toast: (...a) => f.toasts.push(a) });
@@ -65,7 +65,35 @@ test('Once saved: waits on one line, updates by itself when the app has saved, o
   f.tap('[data-web="go"]'); f.tap('[data-web-rescue="wait"]');
   assert.equal(f.el().querySelector('.dv-um').textContent, 'Updates once saved'); assert.deepEqual(f.labels(), ['Cancel']);
   await f.second(); assert.equal(f.reloads, 0, 'not while the work is unsaved');
-  f.plan = FREE; await f.second(); assert.equal(f.reloads, 1);
+  // However long that takes: no time-out, and never in the moment an app saves between two keystrokes.
+  f.late += 30 * 60e3; await f.second(); assert.deepEqual(f.labels(), ['Cancel']); assert.equal(f.reloads, 0);
+  f.plan = FREE; await f.second(); f.plan = work('notes'); f.late += 5000; await f.second(); assert.equal(f.reloads, 0, 'typing went on');
+  f.plan = FREE; await f.second(); assert.equal(f.reloads, 0); f.late += 2100; await f.second(); assert.equal(f.reloads, 1);
+});
+
+test('every skin: a see-through button in the notice never takes the words of a filled one', async () => {
+  const js = read('web/core/skins.js'), base = ['web/styles.css', 'web/core/update-banner.css', 'web/core/skins.css'].map(read);
+  const skins = [...js.matchAll(/\{ id: '([a-z-]+)',(?: pkg: \{[^}]*dir: '([a-z]+)' \},)? name: '[^']*', who: '[^']*',\s*(?:orb|bg|t):/g)].map(m => [m[1], m[2]]);
+  assert.ok(skins.some(s => s[0] === 'obsidian-light' && s[1] === 'obsidian') && skins.length >= 11, JSON.stringify(skins));
+  const take = { id: 't', appId: 'recorder', startedAt: 1 }, stale = { ok: false, capture: { safe: false }, blocking: [{ source: 'capture', kind: 'capture', appId: 'recorder', reason: 'recording' }] };
+  for (const shell of ['phone', 'desktop']) for (const state of ['asked', 'armed', 'details', 'rescue']) {
+    const f = await page({ shell, plan: state === 'details' ? FREE : state === 'rescue' ? stale : work('wisdom'), visible: ['notes'], takes: state === 'rescue' ? [take] : [] });
+    if (state === 'details') {
+      f.changes = [{ before: 'a'.repeat(40), changes: [{ thread: '1', title: 'One' }, { thread: '2', title: 'Two' }] }];
+      await f.deploy('c'); f.tap('[data-web="list"]'); assert.ok(f.el().querySelector('.dv-wr'));
+    } else if (state !== 'rescue') f.tap('[data-web="go"]');
+    if (state === 'armed') f.tap('[data-web-rescue="wait"]');
+    if (state === 'rescue') { f.tap('[data-web="go"]'); await f.settle(); assert.ok(f.labels().includes('Discard')); }
+    for (const [id, dir] of skins) {
+      f.doc.documentElement.setAttribute('data-skin', id);
+      const css = sheets([...base, ...(dir ? [read(`web/skins/${dir}/skin.css`)] : [])]);
+      for (const b of f.el().querySelectorAll('button')) {
+        const got = cascade(b, css), fill = got.background?.value, words = got.color?.value;
+        if (fill === 'transparent') assert.doesNotMatch(words, /^var\(--(bg|wz-on-accent)/, `${shell} ${state} ${id}: ${b.textContent}`);
+        else assert.match(words, /^var\(--(bg|wz-on-accent)/, `${shell} ${state} ${id}: ${b.textContent}`);
+      }
+    }
+  }
 });
 
 test('Update anyway leaves only the named app\'s work behind', async () => {

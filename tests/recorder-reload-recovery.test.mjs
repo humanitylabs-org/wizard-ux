@@ -229,6 +229,15 @@ test('hung recorder check has a bounded UI wait without cancelling the underlyin
   f.timers.find(([,ms])=>ms===4500)[0]();await tick();assert.equal(f.reloads,0);assert.doesNotMatch(f.els.get('dvWeb').innerHTML,/Getting ready/);assert.match(f.web.reloadStatus().reason,/voice note|audio that isn’t saved/);
 });
 
+test('Update anyway (wizard-ux issue 3301): only the frame of the app the owner named is taken down; any other stays',()=>{
+  for(const [named,gone] of [['mizel',1],['notes',0]]){
+    const f=service({safe:true});let removed=0;f.frame.remove=()=>{removed++;f.frame.isConnected=false};
+    f.facade.update.hold('Draft');assert.equal(f.plan().ok,false);
+    f.host.update.commitReload(f.plan());assert.equal(removed,0);
+    f.host.update.commitReload(f.plan(),[named]);assert.equal(removed,gone);assert.equal(f.host.inspect().length,1-gone);
+  }
+});
+
 test('aborted native flush preserves the actual frame, hold and registered observers; commit alone detaches',async()=>{
   const f=service({safe:true,keeps:{appId:'mizel'}});
   let finish,removed=0,detached=0;
