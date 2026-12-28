@@ -82,6 +82,7 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
             if (method === 'POST' && p === '/wizard/hermes/api/sessions') { threads[b.id] = { title: '', at: Date.now(), tags: [], msgs: [] }; return r.fulfill({ json: { session: { id: b.id } } }); }
             if (method === 'PATCH' && p === '/wizard/v1/channels') {
               const c = CH[b.id]; if (!c) return r.fulfill({ status: 404, json: { error: 'channel_not_found' } });
+              if ('noteWas' in b && b.noteWas !== (c.note || '')) return r.fulfill({ status: 409, json: { error: 'note_changed' } });
               if (typeof b.note === 'string') { if (b.note.trim()) c.note = b.note.trim(); else delete c.note; }
               if (typeof b.claimCoordinator === 'string' && !c.coordinator) c.coordinator = b.claimCoordinator;
               return r.fulfill({ json: c });
@@ -188,7 +189,7 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
           CH.pj1.note = 'Redo the back garden by May. Budget 3000 euros.\n\n## Memory\nThe soil is clay.';
           await tapAt('.ch-pjn[data-pjpart="instructions"] header [data-pjedit]'); await page.locator('[data-pjtext]').fill('Redo the back garden by June.'); await shot('6-editing');
           await tapAt('[data-pjsave]'); await wait(async () => patches(), x => x.length === 3, 'one save');
-          assert.deepEqual(patches().at(-1), { id: 'pj1', note: 'Redo the back garden by June.\n\n## Memory\nThe soil is clay.' }, 'the memory another device saved is kept');
+          assert.deepEqual(patches().at(-1), { id: 'pj1', note: 'Redo the back garden by June.\n\n## Memory\nThe soil is clay.', noteWas: 'Redo the back garden by May. Budget 3000 euros.\n\n## Memory\nThe soil is clay.' }, 'the memory another device saved is kept');
           await wait(thread, t => /back garden by June/.test(t.words) && /soil is clay/.test(t.words), 'both parts show'); assert.equal(await page.locator('[data-pjtext]').count(), 0, 'the editor closed');
           await tab('chat');
           S.one = await home(); await shot('7-one'); assert.equal(S.one.cards.length, 1); assert.match(S.one.cards[0], /Garden redesign.*Redo the back garden by June/);

@@ -59,7 +59,7 @@ window.WizCore.liveParts.channels = function () {
       return off || !doc ? null : { rev, sort: doc.sort, channels: doc.channels, ...(doc.tags ? { tags: true } : {}), ...(doc.autoTags ? { autoTags: true } : {}) };
     }
     // Sent in order; after the last one settles the list is read again (also after a refusal, to show the box's own).
-    function send(url, method, body) {
+    function send(url, method, body, { quiet = false } = {}) {
       pending++; edits++;
       const p = writes.then(async () => {
         try { const r = await req(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); let j = null; try { j = await r.json(); } catch (_) {} return { ok: true, body: j }; }
@@ -68,7 +68,7 @@ window.WizCore.liveParts.channels = function () {
       });
       writes = p.then(() => {}, () => {});
       // A read already running began before this edit: read again once it is done.
-      p.then(r => { if (!r.ok) onError(r); if (pending) return; const again = () => { readAt = 0; pull(); }; if (reading) reading.then(again); else again(); });
+      p.then(r => { if (!r.ok && !quiet) onError(r); if (pending) return; const again = () => { readAt = 0; pull(); }; if (reading) reading.then(again); else again(); });
       return p;
     }
     // (the list's own flags, tags and autoTags, stay: an edit dropped them until the next read, issue 3201)
@@ -76,7 +76,7 @@ window.WizCore.liveParts.channels = function () {
     const nowIso = () => new Date(now()).toISOString();
     // Same rules as the store (channel-store.mjs update/reorder/setSort): one of {sort} | {id, name?, archived?, pinned?}
     // | {order:[ids]} | {pinOrder:[ids]}. Pinning appends to that agent's pin order.
-    function patch(body) {
+    function patch(body, opts) {
       if (!doc || !body || typeof body !== 'object') return Promise.resolve({ ok: false, status: 0 });
       edit(d => {
         if (body.sort === 'az' || body.sort === 'za') { d.sort = body.sort; return; }
@@ -94,14 +94,21 @@ window.WizCore.liveParts.channels = function () {
         if (body.pinned === false && c.pinned) { c.pinned = false; delete c.pinOrder; }
         if (typeof body.note === 'string') { if (body.note.trim()) c.note = body.note.trim(); else delete c.note; }
       });
-      return send(CHANNELS_URL, 'PATCH', body);
+      return send(CHANNELS_URL, 'PATCH', body, opts);
     }
     // A project's note changed from the box's current text (`change(note)` -> the new one), so an edit another device saved
-    // to its other part since this list was read is kept (wizard-ux issue 3317).
+    // to its other part is kept (wizard-ux issue 3317): the box refuses an edit of a text changed since (409) and this
+    // reads it and tries again. An older box does not know `noteWas` (400): it gets the plain edit.
     async function editNote(id, change) {
-      await writes; await reading; await pull();
-      const c = doc?.channels.find(x => x.id === id); if (!c) return { ok: false, status: 404 };
-      return patch({ id, note: change(c.note || '') });
+      let r = { ok: false, status: 0 };
+      for (let i = 0, plain = false; i < 6; i++) {
+        await writes; await reading; await pull();
+        const c = doc?.channels.find(x => x.id === id); if (!c) return { ok: false, status: 404 };
+        const was = c.note || '', note = change(was);
+        r = await patch({ id, note, ...(plain ? {} : { noteWas: was }) }, { quiet: true });
+        if (r.status === 400 && !plain) plain = true; else if (r.status !== 409) break;
+      }
+      return r;
     }
     /* Projects (wizard-ux issue 3201, switch wizard/projects): the project's coordinator chat. The first open claims a
      * new id on the box, which keeps the first claim when two devices open the project at once (both then open the

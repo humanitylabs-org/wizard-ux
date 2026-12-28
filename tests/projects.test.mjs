@@ -54,7 +54,7 @@ function projects({ on = true, chans = [CHAN('trip', { coordinator: 'coord' })],
   ctx.WizCore = { chatsParts: {}, inboxIds: () => new Set(['inb']), projectsOn: () => on };
   vm.runInContext(read('web/core/chats-projects.js'), ctx);
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-  const rowAgent = s => s.agent || 'hermes', CH = {}, calls = [], chatVars = { chanView: 'activity' }, W = { w: { id: 'w', agent } };
+  const rowAgent = s => s.agent || 'hermes', CH = {}, calls = [], drafts = [], chatVars = { chanView: 'activity' }, W = { w: { id: 'w', agent } };
   const spacesOf = id => (id === 'coord' ? ['trip'] : MEMBERS[id] || []).map(k => SPACES[k]);
   const inChannel = (c, s) => c.general ? !spacesOf(s.id).length : spacesOf(s.id).some(sp => sp.id === c.id) && rowAgent(s) === c.agent;
   const P = ctx.WizCore.chatsParts.projects({
@@ -62,9 +62,9 @@ function projects({ on = true, chans = [CHAN('trip', { coordinator: 'coord' })],
     chanFeedRows: (c, all) => all.filter(s => inChannel(c, s)), chanModelEmoji: async () => {}, chanOpen: () => null, channelsFor: () => chans.map(c => ({ id: c.id })), chanStore: () => ({ channels: chans }), CHAN_STORE_MAX: 40, chatVars,
     clip: (s, n) => String(s).slice(0, n), closeSpacePicker: () => {}, elOf: () => null, esc, H: {}, ibTagFace: () => ({ ti: ' ch-ti-1', av: '<i></i>' }), ibThreadRow: s => `<a data-chopen="${s.id}"></a>`, inChannel,
     isWorking: s => !s.archived && s.status === 'running', LIVE: { sessionsFor: a => rows.filter(s => a ? s.agent === a : true), chanStore: { coordinator: async id => { calls.push(['coordinator', id]); return 'made-' + id; } } }, norm: s => String(s).toLowerCase(),
-    openChannelSheet: () => {}, openChat: (id, sid) => calls.push(['open', id, sid]), openNewDraft: () => {}, owner: x => x, renderThreadNow: () => {}, rowAgent, spaceAgent: s => s.agent, spaces: () => Object.values(SPACES), storeAgent: a => a, toast: () => {}, W, winAgent: () => agent,
+    openChannelSheet: () => {}, openChat: (id, sid) => calls.push(['open', id, sid]), openNewDraft: () => drafts.push(W.w.focus || null), owner: x => x, renderThreadNow: () => {}, rowAgent, spaceAgent: s => s.agent, spaces: () => Object.values(SPACES), storeAgent: a => a, toast: () => {}, W, winAgent: w => agent || (w?.focus?.kind === 'agent' ? w.focus.key : ''),
   });
-  return { P, ctx, W, CH, calls, chatVars, page: (sid = 'coord') => P.page({ id: 'w', thread: sid }, { clientWidth: width }) };
+  return { P, ctx, W, CH, calls, drafts, chatVars, page: (sid = 'coord') => P.page({ id: 'w', thread: sid }, { clientWidth: width }) };
 }
 const groups = html => [...html.matchAll(/data-pjgroup="([a-z]+)"><h4>([^<]+)<small>(\d+)<\/small><\/h4>([\s\S]*?)<\/div>/g)].map(m => ({ state: m[1], head: m[2], n: +m[3], ids: [...m[4].matchAll(/data-pjthread="([^"]+)"/g)].map(x => x[1]) }));
 const COORD = row('coord', 0.1, { status: 'running', title: '' });
@@ -205,4 +205,27 @@ test('#3317 two devices: one saves the instructions while the other, with a stal
   await settle(); await a.pull();
   assert.equal(box.channels.find(c => c.id === 'trip').note, 'Prefer trains.\n\n## Memory\nHotel is booked.');
   assert.equal(a.state().channels.find(c => c.id === 'trip').note, 'Prefer trains.\n\n## Memory\nHotel is booked.');
+});
+
+test('#3317 two devices saving the two parts at the same moment: both are kept; a box from before noteWas still saves', async () => {
+  const N = projects().ctx.WizCore.projectNote, note = b => b.channels.find(c => c.id === 'trip').note;
+  const box = channelBox({ channels: CHS() }), a = channelDevice(box), b = channelDevice(box);
+  await a.pull(); await b.pull(); box.race(2); // both read the note before either saves
+  const r = await Promise.all([a.editNote('trip', n => N.join({ ...N.split(n), instructions: 'Prefer trains.' })), b.editNote('trip', n => N.join({ ...N.split(n), memory: 'Hotel is booked.' }))]);
+  assert.ok(r.every(x => x.ok)); assert.equal(note(box), 'Prefer trains.\n\n## Memory\nHotel is booked.');
+  const old = channelBox({ channels: CHS() }), c = channelDevice(old); old.oldNotes = true; await c.pull();
+  assert.ok((await c.editNote('trip', () => 'Prefer trains.')).ok); assert.equal(note(old), 'Prefer trains.');
+});
+
+test('#3317 agent parity: New chat in a project goes to that project\'s agent (main, host-profile, container, restricted), and leaving it shows the agent the window had', () => {
+  for (const id of ['trip', 'ops', 'boxed', 'locked']) {
+    const t = projects({ chans: [CHAN(id, { coordinator: 'c-' + id })] }), want = id === 'trip' ? null : { kind: 'agent', key: SPACES[id].agent };
+    t.W.w.thread = 'c-' + id;
+    const tap = { target: { closest: s => (s === '[data-pjchat]' ? {} : null) } };
+    assert.equal(t.P.click(tap, 'w', t.W.w), true);
+    const at = t.drafts.map(x => JSON.parse(JSON.stringify(x)));
+    assert.deepEqual(at, [want], id + ': the draft opens on the project\'s agent');
+    assert.equal(t.CH.w.pjNew, id); assert.deepEqual([...t.CH.w.trail], ['c-' + id], 'Back is the project');
+    t.P.leave(t.W.w); assert.equal(t.W.w.focus || null, null, id + ': left as it was');
+  }
 });

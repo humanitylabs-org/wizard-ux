@@ -43,12 +43,15 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, ch, 
   // Chats opens on the Projects home once per page (and when the switch goes on); any view the owner picks since stays.
   let settled = false;
   function settle(w) {
+    if (w && w.thread !== '__new__') leave(w);
     if (settled || !on()) return;
     settled = true; chatVars.chanView = 'channels';
     // A folder left open from before the switch went on has no page of its own now: the home shows instead.
     const o = w && (W[owner(w.id)] || w), open = o?.chan && !chanElsewhere(w) ? chanOpen(w) : null;
     if (open && rec(open.id)) { o.focus = o.chan.prev || null; o.chan = null; }
   }
+  // The project's new chat is sent or left: the window shows the agent it did before.
+  function leave(w) { const o = W[owner(w.id)] || w, c = ch(o.id); if (!c.pjFocus) return; o.focus = c.pjFocus.was || null; c.pjFocus = null; }
   const chosen = () => { settled = true; };
   try { window.addEventListener('wos:tweak-choice', () => { if (!on()) settled = false; }); } catch (_) {}
   const homeOn = w => on() && !!w && !w.thread && chatVars.chanView === 'channels' && !ch(w.id).sent && !chanOpen(w);
@@ -243,9 +246,12 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, ch, 
     if (W[w.id]) renderThreadNow(w);
   }
   // A new chat that joins project `id`; Back from it (sent or not) is the project.
+  // It goes to the project's own agent: the window shows that agent while the chat is being written, then what it showed.
   function chatIn(w, id) {
     const c = rec(id); if (!c) return;
-    openNewDraft(w.id, ''); ch(w.id).pjNew = id; if (c.coordinator) ch(w.id).trail = [c.coordinator];
+    const o = W[owner(w.id)] || w, agent = listAgent(c);
+    if (winAgent(w) !== agent && !o.agent) { const was = o.focus; o.focus = agent ? { kind: 'agent', key: agent } : null; openNewDraft(w.id, ''); ch(o.id).pjFocus = { was }; } else openNewDraft(w.id, '');
+    ch(w.id).pjNew = id; if (c.coordinator) ch(w.id).trail = [c.coordinator];
     renderThreadNow(w);
   }
   // The taps; false = not one of them.
@@ -269,5 +275,5 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, ch, 
   function typed(id, field) { const ed = ch(id).pjEdit; if (ed) ed.text = field.value; }
   const isCoordinator = sid => !!byThread(sid);
   try { window.WizCore.projectTitle = title; } catch (_) {}
-  return { chosen, click, homeBody, homeOn, isCoordinator, newPick, on, open, page, painted, rec, settle, spaceNew: w => rec(ch(w.id).pjNew || '')?.id || '', typed };
+  return { chosen, click, homeBody, homeOn, isCoordinator, leave, newPick, on, open, page, painted, rec, settle, spaceNew: w => rec(ch(w.id).pjNew || '')?.id || '', typed };
 };
