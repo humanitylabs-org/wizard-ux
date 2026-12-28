@@ -21,6 +21,12 @@ export function appmenuPart({ aadVars, api, canPin, chanTitle, closeAll, closeMe
 
   /* the quick actions (round 10): Open; Add to Home Screen (the Desks' own sheet, apps it would offer); the App Store
    * page (its own Update / Remove, behind the Store's own confirmations); Close for an open app (it stays installed) */
+  /** Close an app (this menu's Close and the app header's ×): its windows go and its open dot clears; a pin stays */
+  function closeApp(id) {
+    const closed = api.apps.close(id);
+    api.after(120, () => { home.paint(true); paintVt(true); });
+    return closed;
+  }
   function openAppMenu(a, at) {
     closeMenu(); closeWs();
     let isOpen = desks().some(d => d.id === a.id);
@@ -37,7 +43,7 @@ export function appmenuPart({ aadVars, api, canPin, chanTitle, closeAll, closeMe
     if (a.id === CHATS) isOpen = false;   // round 12: a Chats desk offers Open only
     else if (canPin(a.id)) acts.push(['home', 'Add to Home Screen', 'plus', () => api.apps.homeScreen.offer(a.id)]);
     if (api.apps.get && a.id !== CHATS && !a.system) acts.push(['store', 'App Store page', 'apps', () => { closeAll(); api.apps.get(a.id); }]);
-    if (isOpen && api.apps.close) acts.push(['close', 'Close', 'x', () => { api.apps.close(a.id); api.after(120, () => { home.paint(true); paintVt(true); }); }]);
+    if (isOpen && api.apps.close) acts.push(['close', 'Close', 'x', () => closeApp(a.id)]);
     const card = el('div', 'aad-pop aad-appmenu', { role: 'menu', 'aria-label': a.name });
     card.append(el('h3', 'aad-pop-h', { text: a.name }));
     for (const [k, word0, ico, run] of acts) {
@@ -117,5 +123,5 @@ export function appmenuPart({ aadVars, api, canPin, chanTitle, closeAll, closeMe
     }
     return wrap;
   }
-  return { chatRow, openAppMenu, paintHome, placeHome, refreshPins, setPins, bindLate: v => { if ('dropTo' in v) dropTo = v.dropTo; if ('paintVt' in v) paintVt = v.paintVt; } };
+  return { chatRow, closeApp, openAppMenu, paintHome, placeHome, refreshPins, setPins, bindLate: v => { if ('dropTo' in v) dropTo = v.dropTo; if ('paintVt' in v) paintVt = v.paintVt; } };
 }

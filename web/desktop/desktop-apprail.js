@@ -385,6 +385,8 @@
     lock: side => on() && ['left', 'right'].includes(side) && after(setLock)(side),
     // the other side stays, alone (a side's ✕; the global title bar's one-app button, wizard-ux issue 3219)
     close: side => on() && ['left', 'right'].includes(side) && !!aSplit() && after(close)(side),
+    // a side's app was closed for good (the header's ×, wizard-ux issue 3307): the side that is left, id, alone
+    alone: id => on() && !!id && after(() => { dropWidth(); keep({ alock: null }); return show(id, ''); })(),
     // the title bar's Swap sides, and the app's width beside AI chats it leaves (null: the view's own; issue 3245)
     get swappable() { return on() && !!aSplit(); },
     swap: () => on() && after(swap)(),

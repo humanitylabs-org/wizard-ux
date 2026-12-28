@@ -1,0 +1,2 @@
+/* Close button on apps (humanitylabs-org/wizard-ux#3307): the × wears the header buttons' own look (.aad-ptop > .aad-ib in
+ * layouts/ai-apps/desktop.css), so nothing more is needed here. */

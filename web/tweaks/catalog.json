@@ -33,7 +33,8 @@
     "wizard/projects",
     "wizard/quick-file-share",
     "wizard/scheduled-app-checks",
-    "wizard/usb-phone"
+    "wizard/usb-phone",
+    "wizard/header-close"
   ],
   "defaults": [],
   "promotedDefaults": [],

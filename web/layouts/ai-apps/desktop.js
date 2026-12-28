@@ -282,7 +282,7 @@ export default function desktop(api) {
   const { agentName, appName, badgeText, cancelBtn, field, findBtn, foot, fuel, head, khMarks, lit, newBtn, rail, readSessions, scroll, searchBox, setBtn, side, titleOf, togBtn, ttAgent, ttDots, wsBtn, wsName } = sidebarPart({ aadVars, actOn, api, desks, el, icon, LKINDS });
   /* The rail's Wizard switcher, the agent choices, the Channels pane and another Chats look; layouts/ai-apps/desktop-sidetabs.js. */
   let gbarApi = null;   // the global title bar (wizard-ux issue 3219), made below once the orb's parts exist
-  const { cBack, chanTitle, cTop, cX, FEED, feedBox, feedOn, modeBars, oneBack, paintAgents, paintChan, paintView, pIcon, pName, pTools, pTop, pX, rFind, rList, rNew, rSet, rTog, rWs, shade, sName, sTop, top, tt, windowMode, bindLate: sidetabsLate } = sidetabsPart({ aadVars, actOn, api, el, flip, foot, gbar: () => gbarApi, head, icon, one, oneSplit, panes, rail, readSessions, scroll, side });
+  const { cBack, chanTitle, cTop, cX, FEED, feedBox, feedOn, modeBars, oneBack, paintAgents, paintChan, paintClose, paintView, pClose, pIcon, pName, pTools, pTop, pX, rFind, rList, rNew, rSet, rTog, rWs, shade, sName, sTop, top, tt, windowMode, bindLate: sidetabsLate } = sidetabsPart({ aadVars, actOn, api, el, flip, foot, gbar: () => gbarApi, head, icon, one, oneSplit, panes, rail, readSessions, root, scroll, side });
   // (in memory only: after a reload in full screen, Esc goes to tiled)
   var fullFrom = 'tiled';
   /* The window arrangement buttons and the Mac title-bar strip; layouts/ai-apps/desktop-modes.js. */
@@ -419,7 +419,7 @@ export default function desktop(api) {
   // (until he pins or unpins, the defaults follow the installed list: it can still be empty on the first paint)
   let pinsStored = api.storage.get('pins'), pins = pinsFrom(pinsStored, installedIds(), waitingIds());
   /* An app's quick actions, the apps grid and a chat row; layouts/ai-apps/desktop-appmenu.js. */
-  const { chatRow, openAppMenu, paintHome, placeHome, refreshPins, setPins, bindLate: appmenuLate } = appmenuPart({ aadVars, api, canPin, chanTitle, closeAll, closeMenu, closeWs, desks, el, goApp, home, homeComposer, icon, installedIds, waitingIds, khMarks, openMenu, root, scene, setSearch, ttAgent, ttDots, unpeek });
+  const { chatRow, closeApp, openAppMenu, paintHome, placeHome, refreshPins, setPins, bindLate: appmenuLate } = appmenuPart({ aadVars, api, canPin, chanTitle, closeAll, closeMenu, closeWs, desks, el, goApp, home, homeComposer, icon, installedIds, waitingIds, khMarks, openMenu, root, scene, setSearch, ttAgent, ttDots, unpeek });
   focusLate({ openAppMenu });
   let menu = null, offMenuBack = null;
   function openMenu(wrap, s, at = null) {
@@ -605,7 +605,7 @@ export default function desktop(api) {
   const noteTitle = () => notificationSurface()?.notificationTitle || 'Notification';
   let dropped = null;   // the panel just hidden for Home / Focus while the route still names its app
   /* The app beside a chat after a reload, the split and a channel feed in the chat column; layouts/ai-apps/desktop-split.js. */
-  const { lookCheck, paintSplit, bindLate: splitLate } = splitPart({ aadVars, anim, api, applySizes, appName, appTile, chatsEl, cTop, cX, desks, doneLoading, FEED, feedBox, flip, focusFrame, homeComposer, host, markUsed, one, orbBox, paintModes, paintTools, paneModel, paneWins, pIcon, placementOf, pName, pTop, pX, retileSoon, root, sName, sTop, syncSide, top, waitLoaded, watchPaneWins, wsps });
+  const { lookCheck, paintSplit, bindLate: splitLate } = splitPart({ aadVars, anim, api, applySizes, appName, appTile, chatsEl, cTop, cX, desks, doneLoading, FEED, feedBox, flip, focusFrame, homeComposer, host, markUsed, one, orbBox, paintClose, paintModes, paintTools, paneModel, paneWins, pIcon, placementOf, pName, pTop, pX, retileSoon, root, sName, sTop, syncSide, top, waitLoaded, watchPaneWins, wsps });
   // The post last opened from the feed (its row or its Reply), and the channel it was opened in.
   let fromFeed = null;
   /* A post opened from a channel feed and the way back to it; layouts/ai-apps/desktop-feed.js. */
@@ -617,7 +617,7 @@ export default function desktop(api) {
   // the panel hides (the app keeps running on its desk): back to the chat (docked) or Home
   let closing = null, exitMotion = null;
   /* Hiding the app panel, closing the chat column and Back; layouts/ai-apps/desktop-closing.js. */
-  const { chatBack, closeChat, hidePanel, listBack, setWide, bindLate: closingLate } = closingPart({ aadVars, anim, api, cX, doneLoading, DRAFT, FEED, feedBack, feedGone, flip, focusFrame, linkBack, mainChats, one, oneSplit, paintSide, paintSplit, panes, peekable, pTop, pX, reduced, retileSoon, root, wantAppFocus });
+  const { chatBack, closeChat, hidePanel, listBack, setWide, bindLate: closingLate } = closingPart({ aadVars, anim, api, closeApp, cX, doneLoading, DRAFT, FEED, feedBack, feedGone, flip, focusFrame, linkBack, mainChats, one, oneSplit, paintSide, paintSplit, panes, pClose, peekable, pTop, pX, reduced, retileSoon, root, wantAppFocus });
   modesLate({ setSize, setWide });
   homeLate({ hidePanel });
   tabsLate({ closeChat, hidePanel, setWide });
@@ -771,7 +771,7 @@ export default function desktop(api) {
   let twoWas = twoSides(root);
   const twoCheck = () => { if (twoSides(root) === twoWas) return; twoWas = twoSides(root); paintVt(true); paintTop(); paintSwap(); applySizes(); retileSoon(); };
   api.listen(globalThis, 'wos:experience', twoCheck);
-  const swapMo = globalThis.MutationObserver ? new MutationObserver(() => { barCheck(); swapCheck(); twoCheck(); pillCheck(); fitOrbGlyph(); lookCheck(); syncSide(); applySizes(); gbarApi?.paintGbar(); }) : null; swapMo?.observe(root, { attributes: true, attributeFilter: ['data-tweaks', 'data-look'] });
+  const swapMo = globalThis.MutationObserver ? new MutationObserver(() => { barCheck(); swapCheck(); twoCheck(); pillCheck(); fitOrbGlyph(); paintClose(aadVars.pane && appName(aadVars.pane.id)); lookCheck(); syncSide(); applySizes(); gbarApi?.paintGbar(); }) : null; swapMo?.observe(root, { attributes: true, attributeFilter: ['data-tweaks', 'data-look'] });
   // (a Look steps aside for what it opened, or comes back: its own chat list or app switcher, try-wizard issue 450)
   let ownWas = '';
   const ownCheck = () => { const now = ['chats', 'apps'].filter(k => lookOwns(root, k)).join(' '); if (now === ownWas) return; ownWas = now; applySizes(); retileSoon(); };
