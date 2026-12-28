@@ -13,24 +13,24 @@ import { between, block, runRecording } from './fixtures/source-slice.mjs';
 const kit = withShellParts(readFileSync(new URL('../web/core/chat-kit.js', import.meta.url), 'utf8'));
 const power = withShellParts(readFileSync(new URL('../web/core/chat-power.js', import.meta.url), 'utf8'));
 
-function harness({ agent = '', thread = null, projects = null, chan = { id: 'launch', name: 'Launch', agent: agent || 'hermes' } } = {}) {
-  const sent = [], filed = [], recorded = [], privAsked = [], opened = [], state = {};
+function harness({ agent = '', thread = null, chan = { id: 'launch', name: 'Launch', agent: agent || 'hermes' } } = {}) {
+  const sent = [], filed = [], recorded = [], privAsked = [], state = {};
   const w = { id: 'win', app: 'chats', thread, focus: chan ? { kind: 'space', key: chan.id } : null };
   const view = { chan };
   const ctx = { console, URL, Intl, Date, File, Blob, Response, setTimeout, clearTimeout, location: { origin: 'https://fixture.invalid', href: 'https://fixture.invalid/', hostname: 'fixture.invalid' }, navigator: {},
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, document: { addEventListener() {}, querySelector: () => null, createElement: () => ({ style: {} }) }, addEventListener() {},
     WizCore: { esc: String, clip: s => s }, WizConfig: { agent: () => 'Fixture' }, WizLive: { session: () => null },
     WosAgents: { isOther: a => !!a && a !== 'hermes', get: id => ({ id, label: id }), route: () => ({ model: 'agent-model', provider: 'agent-provider' }), isPrivate: a => a?.id === 'restricted' },
-    WosModels: { currentRoute: () => ({ model: '', provider: '' }), load: async () => {}, ready: true, privateOptions: () => [{ value: 'tinfoil', agent: 'restricted', private: true }], sheetHtml: opt => { privAsked.push(opt.priv); return { list: [], html: '' }; }, defaultOption: () => ({ value: 'default-model', provider: 'default-provider' }), visible: () => [], snapshot: () => null },
+    WosModels: { currentRoute: () => ({ model: '', provider: '' }), load: async () => {}, ready: true, privateOptions: () => [{ value: 'tinfoil', agent: 'restricted', private: true }], sheetHtml: opt => { privAsked.push(opt.priv); return { list: [], html: '' }; }, defaultOption: () => ({ value: 'default-model', provider: 'default-provider' }) },
     WosOutbox: { unsent: () => [], enqueue: async it => { sent.push(it); return { ...it, sessionId: 'wizard_new_' + sent.length, durable: true }; } } };
   ctx.window = ctx; vm.createContext(ctx); vm.runInContext(kit, ctx); vm.runInContext(power, ctx);
   const H = { win: () => w, recordReply: (id, sid) => { recorded.push([id, sid]); return 'recording'; }, recordingFor: () => '', viewContext: () => '', overlay() {} };
   const chanSpaceOf = x => !x.thread && view.chan ? (view.chan.id === '__general__' ? '' : view.chan.id) : null;
-  const api = ctx.WosChatPower({ ch: () => state, CH: { win: state }, toast() {}, H, renderChats() {}, renderThreadNow() {}, owner: id => id, elOf: () => ({ querySelectorAll: () => [], insertAdjacentHTML() {} }), MIC_SVG: '<svg ', closeRowSheet() {}, vib() {},
-    isWorking: () => false, takeComposer: () => ({ text: '', files: [], done() {}, putBack() {} }), leaveAfterSend: () => false, openChat: (...a) => opened.push(a), projects,
-    winAgent: () => agent, chanOpen: x => !x.thread ? view.chan : null, chanSpaceOf, spaceMember: (...a) => filed.push(a) });
+  const api = ctx.WosChatPower({ ch: () => state, CH: { win: state }, toast() {}, H, renderChats() {}, owner: id => id, elOf: () => ({ querySelectorAll: () => [], insertAdjacentHTML() {} }), MIC_SVG: '<svg ', closeRowSheet() {}, vib() {},
+    isWorking: () => false, takeComposer: () => ({ text: '', files: [], done() {}, putBack() {} }), leaveAfterSend: () => false, openChat() {},
+    winAgent: () => agent, chanOpen: x => !x.thread ? view.chan : null, chanSpaceOf, spaceMember: (key, sid, add) => filed.push([key, sid, add]) });
   const click = sel => api.click({ target: { closest: s => s === sel ? {} : null } }, 'win');
-  return { api, w, view, state, sent, opened, filed, recorded, privAsked, click };
+  return { api, w, view, sent, filed, recorded, privAsked, click };
 }
 
 test('box mic in a channel records a new chat and files it into the channel it started in, even after leaving', async () => {
@@ -77,12 +77,12 @@ function seals(d = {}) {
   const a = chats.indexOf('  const composerKey = sid =>'), b = chats.indexOf('  // Typed words first, then what was said');
   assert.ok(a > 0 && b > a);
   const w = { id: 'win', thread: null }, c = {}, view = { box: 'chan:hermes:launch' };
-  const out = {}, ctx = { winAgent: () => out.agent || '', crypto: { randomUUID: () => 'aaaa-bbbb' }, INC: null, PEND: null, W: { win: w }, ch: () => c, elOf: () => ({ querySelector: () => null }), chanDraftKey: () => view.box,
+  const ctx = { crypto: { randomUUID: () => 'aaaa-bbbb' }, INC: null, PEND: null, W: { win: w }, ch: () => c, elOf: () => ({ querySelector: () => null }), chanDraftKey: () => view.box,
     KIT: { drafts: { all: () => ({ ...d }), get: k => d[k] || { text: '', files: [] }, set: (k, text, files = []) => { d[k] = { text, files }; }, clear: k => { delete d[k]; }, setReply() {} } },
     OUTBOX: { recoveryComplete: true, ownsSeal: () => false },
     pendRef: f => f, growTa() {}, syncSend() {}, refreshCompose() {}, refreshReply() {}, setDraft: (wid, text, files) => { c.draft = text; c.files = files; }, renderChats() {}, Promise };
   vm.createContext(ctx); vm.runInContext(chats.slice(a, b) + ';this.api={takeComposer,peekComposer,restoreSealed};', ctx);
-  return Object.assign(out, ctx.api, { d, w, c, view });
+  return { ...ctx.api, d, w, c, view };
 }
 test('a channel take seals the box of the channel it started in, and gives the words back there', () => {
   const s = seals();
@@ -182,60 +182,4 @@ test('an upload finishing in a parked channel tray is saved to that channel; a f
   assert.equal(d['chan:hermes:launch'].text, 'launch words');
   assert.deepEqual(parked.map(f => f.name), ['ok.png'], 'the failed upload left the parked tray');
   assert.equal(c.files.length, 0, 'the box in front never got it');
-});
-
-test('#3317 a voice note in a new chat started in a project joins it and goes to its agent, sent from there or after leaving (main and routed)', async () => {
-  for (const agent of ['', 'host', 'container', 'restricted']) for (const left of [false, true]) {
-    const rec = { id: 'garden', agent: agent || 'hermes' }, h = harness({ thread: '__new__', projects: { rec: id => (id === 'garden' ? rec : null), agentOf: () => agent } });
-    if (left) { h.w.thread = null; h.view.chan = { id: 'voice', name: 'Voice', agent: 'hermes' }; }
-    const it = await h.api.sendVoiceTo('win', '__new__', new Blob(['a']), [], false, { model: 'm', provider: 'p', agent }, null, null, undefined, '', 'garden');
-    assert.equal(h.sent[0].agent || '', agent); assert.equal(h.sent[0].model, 'm'); assert.deepEqual(h.filed.map(x => x.slice(0, 3)), [['garden', it.sessionId, true]]); assert.equal(h.filed[0][3] || '', agent);
-    assert.deepEqual(JSON.parse(JSON.stringify(h.opened)), left ? [] : [['win', it.sessionId, { keepTrail: true }]], 'Back is the project');
-  }
-  const none = harness({ thread: '__new__', projects: { rec: () => null } });
-  await none.api.sendVoiceTo('win', '__new__', new Blob(['a']), [], false); assert.equal(none.filed.length, 0, 'None: a one-off chat');
-});
-
-test('#3317 with Projects on a take takes and gives back the words of the very draft it started in, never another new chat\'s', () => {
-  const h = seals({ 'agentnew:host': { text: 'for the host', files: [] }, new: { text: 'main words', files: [] } });
-  h.view.box = ''; h.w.thread = '__new__'; h.agent = 'host'; h.c.draft = 'on screen in host'; // another project's new chat is open by Send
-  const t = h.takeComposer('win', '__new__', 'new');
-  assert.equal(t.text, 'main words'); assert.equal(h.c.draft, 'on screen in host');
-  t.putBack(); assert.equal(h.d.new.text, 'main words'); assert.equal(h.c.draft, 'on screen in host');
-  assert.equal(h.takeComposer('win', '__new__', 'agentnew:host').text, 'on screen in host', 'its own draft: what the box shows');
-  // The routed draft was left, and the page dies before the outbox has the take: its words go back to that agent's slot.
-  const g = seals({ 'agentnew:host': { text: 'for the host', files: [] } }); g.view.box = '';
-  assert.match(g.takeComposer('win', '__new__', 'agentnew:host').key, /^sealed:agentnew:host:/);
-  const after = seals({ ...g.d }); after.restoreSealed(); assert.equal(after.d['agentnew:host'].text, 'for the host'); assert.equal(after.d.new, undefined);
-});
-
-test('#3317 a private agent\'s model is refused in a project\'s new chat (it stays with the project\'s agent), and taken with no project', async () => {
-  for (const [project, want] of [['trip', undefined], ['', 'restricted']]) {
-    const h = harness({ thread: '__new__', chan: null, projects: { spaceNew: () => project } });
-    await h.api.tweakModel('win', { id: 'tinfoil', agent: 'restricted' }).catch(() => {});
-    assert.equal(h.state.newModel?.agent, want, project || 'none');
-  }
-});
-
-test('#3317 a voice note started in a one-off new chat stays a one-off on its own agent, with another agent\'s project draft open by Send', async () => {
-  const projects = { on: () => true, rec: () => null, spaceNew: () => 'garden', agentOf: () => 'host' };
-  // the box mic (real chat-power.js)
-  const h = harness({ thread: '__new__', agent: 'host', projects });
-  await h.api.sendVoiceTo('win', '__new__', new Blob(['a']), [], false, { model: 'm', provider: 'p', agent: '' });
-  assert.equal(h.sent[0].agent || '', ''); assert.equal(h.filed.length, 0);
-  // the orb (real chats-send.js sendChat): voice brings its own project or none; typed words go where the box says
-  const src = readFileSync(new URL('../web/core/chats-send.js', import.meta.url), 'utf8'), a = src.indexOf('  async function sendChat('), body = src.slice(a, src.indexOf('\n  }\n', a) + 4);
-  const send = async opts => {
-    const out = {}, ctx = runRecording(body + '\nthis.sendChat = sendChat;', { projects, W: { w: { id: 'w', app: 'chats', thread: '__new__' } }, ch: () => ({ draft: '', files: [] }), focusOf: () => null, winAgent: () => 'host', newKeyOf: () => 'agentnew:host',
-      MAX_FILES: 10, window: {}, OUTBOX: { enqueue: async it => { out.sent = it; return { ...it, sessionId: 's9', durable: true }; } }, joinWords: (x, y) => [x, y].filter(Boolean).join(' '),
-      KIT: { drafts: { get: () => ({}), clear() {}, set() {} } }, isWorking: () => false, pendRef: f => f, spaceMember: (...x) => { out.filed = x; } });
-    await ctx.sendChat('w', 'hello', 'x', null, { sid: '__new__', ...opts }); return [out.sent.agent || '', out.filed?.[0] || ''];
-  };
-  assert.deepEqual(await send({ seal: null, route: { model: 'm', provider: 'p', agent: '' } }), ['', ''], 'voice');
-  assert.deepEqual(await send({}), ['host', 'garden'], 'typed');
-  // the route it is sent on (real app-voicesend.js): the agent it started with, not the one in front
-  const ctx = { CHATS: { modelRoute: () => ({ model: 'b', agent: 'host' }) }, LIVE: null, V: {} }; ctx.window = ctx; ctx.WosModels = { snapshot: () => null }; vm.createContext(ctx);
-  vm.runInContext(readFileSync(new URL('../web/app-voicesend.js', import.meta.url), 'utf8'), ctx);
-  const { sendTapRoute } = ctx.WizCore.appParts.voicesend({ CHATS: ctx.CHATS, V: {} });
-  assert.equal(sendTapRoute({ view: { id: 'w', thread: '__new__', box: 'new', chanAgent: '' }, route: { model: 'a', agent: '' } }, null).model, 'a');
 });

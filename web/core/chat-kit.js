@@ -703,18 +703,17 @@
     all() { try { const v = JSON.parse(localStorage.getItem(DRAFT_KEY) || '{}'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } },
     get(k) {
       const d = this.all()[k];
-      return { text: typeof d?.text === 'string' ? d.text : '', files: Array.isArray(d?.files) ? d.files.filter(f => f && SAFE_ID.test(String(f.id || ''))) : [], reply: reply.clean(d?.reply), ...(typeof d?.project === 'string' && d.project ? { project: d.project } : {}) };
+      return { text: typeof d?.text === 'string' ? d.text : '', files: Array.isArray(d?.files) ? d.files.filter(f => f && SAFE_ID.test(String(f.id || ''))) : [], reply: reply.clean(d?.reply) };
     },
     // Typing never touches a draft's reply (the notification it answers): only setReply or clear does.
-    // project: the one a new chat is being written in ('' = none, undefined = as it was; core/chats-projects.js).
-    set(k, text, files, project) {
+    set(k, text, files) {
       if (!k) return;
       const all = this.all();
       const fs = (files || []).filter(f => f && f.id && !f.uploading).map(f => ({ id: f.id, name: f.name, mime: f.mime, bytes: f.bytes }));
       text = String(text || '');
-      const rp = reply.clean(all[k]?.reply), pj = project === undefined ? all[k]?.project : project;
+      const rp = reply.clean(all[k]?.reply);
       if (!text.trim() && !fs.length && !rp) delete all[k];
-      else all[k] = { ...(all[k]?.sourceKey ? { sourceKey: all[k].sourceKey } : {}), ...(rp ? { reply: rp } : {}), ...(pj ? { project: pj } : {}), text: text.slice(0, 64000), files: fs, at: Date.now() };
+      else all[k] = { ...(all[k]?.sourceKey ? { sourceKey: all[k].sourceKey } : {}), ...(rp ? { reply: rp } : {}), text: text.slice(0, 64000), files: fs, at: Date.now() };
       write(all);
     },
     // Pin (or with null, remove) the reply a draft answers. Returns whether the device kept it.
@@ -738,8 +737,6 @@
       const kept = this.get(k);
       return kept.text === keptText && JSON.stringify(kept.files) === JSON.stringify(keptFiles) && JSON.stringify(kept.reply) === JSON.stringify(cur.reply || rp);
     },
-    // A draft moved whole to a free key; false = nothing moved (no draft there, or `to` is taken).
-    move(from, to) { const all = this.all(); if (!all[from] || all[to]) return false; all[to] = all[from]; delete all[from]; return write(all); },
     clear(k) { if (!k) return; const all = this.all(); if (k in all) { delete all[k]; write(all); } },
     // The keys that hold a draft worth showing (words, a file or a reply card), read once per stored value: list rows ask
     // this for every row on every paint (draft marks, wizard-ux issue 1445).

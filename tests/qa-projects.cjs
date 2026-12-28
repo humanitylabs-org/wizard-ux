@@ -10,9 +10,10 @@
 //     Back from it is the project.
 //   3 projects: cards with their description, last activity and what needs you; a project's threads under Needs you,
 //     Running and Done open on tap and Back returns to the project; any chat moves to a project from its menu.
-//   QA_PART=drafts: a new chat started in a project of the main agent, then of a routed one (host profile): list repaints
-//     in mid-draft change nothing; a voice note sent after leaving the draft, with typed words in it, still joins the
-//     project, on its agent, words first (fake microphone, synthetic transcript).
+//   QA_PART=drafts: a chat started in a project of the main agent, then of a routed one (host profile): list repaints in
+//     mid-draft change nothing; a voice note sent after leaving it, with typed words in it, still goes there, on its agent,
+//     words first (fake microphone, synthetic transcript); words left in it are under Draft in the project; a one-off moves
+//     into a project with its words and back; Stop puts the words back in the same chat.
 //   off: Chats opens on Inbox, the menu says Folders, nothing is made or claimed.
 // Shots and report.json go to QA_OUT.
 const assert = require('node:assert/strict');
@@ -174,49 +175,45 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
           assert.equal(await seen('.ch-list .ch-ib-tag [data-chopen]').count(), 3, 'off: a folder is its plain list');
           assert.equal(entry.writes.filter(x => x.method !== 'PUT').length, 0, 'off: nothing made or claimed ' + JSON.stringify(entry.writes));
         } else if (DRAFTS) {
-          const field = () => page.locator('.ch-thread .ch-compose textarea').filter({ visible: true }).first(), box = async () => ({ ask: await field().getAttribute('placeholder'), words: await field().inputValue(), project: await seen('.ch-pjpick').innerText() });
+          const field = () => page.locator('.ch-thread .ch-compose textarea').filter({ visible: true }).first(), line = async () => (await seen('.ch-pjpick').count() ? seen('.ch-pjpick').innerText() : ''), box = async () => ({ ask: await field().getAttribute('placeholder'), words: await field().inputValue(), project: await line(), hello: await seen('.ch-pj-hello').count() ? await seen('.ch-pj-hello').innerText() : '' });
           const repaint = async () => { for (let i = 0; i < 3; i++) { await page.evaluate(() => { window.WizLive.chanStore.fresh(); window.WizLive.chanStore.pull(); return window.WizLive.refresh?.(); }); await nap(400); } };
-          const joined = (sid, id) => wait(async () => entry.writes, x => x.some(y => y.path === '/wizard/v1/channels/membership' && y.body.sessionId === sid && y.body.channelId === id), sid + ' joins ' + id);
-          for (const [id, name, agent, who] of [['trip', /Trip/, '', 'Wizard'], ['stoics', /Stoics/, 'philosopher', 'Philosopher']]) {
-            const start = async () => { await home(); await tapAt(`.ch-pjc[data-chchan="${id}"]`); await wait(thread, t => t?.pj && name.test(t.box), id + ' opens'); await tab('threads'); await tapAt('[data-pjchat]'); await seen('.ch-pjpick').waitFor(); };
+          const chats = () => entry.writes.filter(x => x.method === 'POST' && x.path === '/wizard/hermes/api/sessions').map(x => x.body.id).filter(x => !/-lead$/.test(x)), joined = (sid, id) => assert.ok(entry.writes.some(y => y.path === '/wizard/v1/channels/membership' && y.body.sessionId === sid && y.body.channelId === id), sid + ' is in ' + id);
+          const who = r => r.agent.replace(/^hermes$/, ''), sent = async (n, what) => { await wait(async () => entry.runs, x => x.length === n + 1, what); return entry.runs[n]; };
+          const page1 = async id => { await home(); await tapAt(`.ch-pjc[data-chchan="${id}"]`); await wait(thread, t => t?.pj, id + ' opens'); await tab('threads'); };
+          const open = async id => { await page1(id); await tapAt('[data-pjchat]'); await seen('.ch-pj-hello').filter({ hasText: 'New chat in' }).waitFor(); };
+          const send = async () => { if (phone) await tapAt('#orbWrap'); else await page.evaluate(() => { void window.__wux.talk('send'); }); };
+          for (const [id, name, agent, label] of [['trip', /Trip/, '', 'Wizard'], ['stoics', /Stoics/, 'philosopher', 'Philosopher']]) {
             // typed, with the lists repainting under it
-            await start(); await field().fill('typed one'); const was = await box(); assert.match(was.ask, new RegExp(who)); assert.match(was.project, name);
+            await open(id); await field().fill('typed one'); const was = await box(); assert.match(was.ask, new RegExp(label)); assert.match(was.hello, name); if (!agent) assert.match(was.project, name);
             await repaint(); assert.deepEqual(await box(), was, id + ': a repaint changes nothing'); await shot('d1-' + id);
-            let n = entry.runs.length; await tapAt('.ch-compose .ch-send'); await wait(async () => entry.runs, x => x.length === n + 1, 'sent');
-            assert.equal(entry.runs[n].agent.replace(/^hermes$/, ''), agent, id + ': typed, its agent'); await joined(entry.runs[n].session, id);
-            // spoken: he records, leaves for the Projects home, the lists repaint, then he sends
-            await nap(1200); await start(); await tapAt('.ch-thread [data-chmic]'); await nap(1200); await field().fill('typed two'); await nap(400);
-            await tapAt('[data-pjpick]'); assert.equal(await seen('[data-pjset]').count(), 0, 'the project stays put under a recording');
-            if (phone) await home(); else await tapAt('.ch-list [data-chopen="qa-none"]'); await repaint(); await shot('d2-' + id); n = entry.runs.length;
-            if (phone) await tapAt('#orbWrap'); else await page.evaluate(() => { void window.__wux.talk('send'); });
-            await wait(async () => entry.runs, x => x.length === n + 1, id + ': the voice note is sent');
-            S['voice-' + id] = entry.runs[n]; assert.equal(entry.runs[n].agent.replace(/^hermes$/, ''), agent, id + ': spoken, its agent'); assert.match(entry.runs[n].input, /typed two[\s\S]*said aloud/); await joined(entry.runs[n].session, id); await nap(1500);
+            let n = entry.runs.length; await tapAt('.ch-compose .ch-send'); let r = await sent(n, 'sent'); assert.equal(who(r), agent, id + ': typed, its agent'); joined(r.session, id);
+            // spoken: he records, leaves for elsewhere, the lists repaint, then he sends
+            await nap(1200); await open(id); await tapAt('.ch-thread [data-chmic]'); await nap(1200); await field().fill('typed two'); await nap(400);
+            if (!agent) { await tapAt('[data-pjpick]'); assert.equal(await seen('[data-pjset]').count(), 0, 'the project stays put under a recording'); }
+            if (phone) await home(); else await tapAt('.ch-list [data-chopen="qa-none"]'); await repaint(); await shot('d2-' + id); n = entry.runs.length; await send();
+            r = S['voice-' + id] = await sent(n, id + ': the voice note is sent'); assert.equal(who(r), agent, id + ': spoken, its agent'); assert.match(r.input, /typed two[\s\S]*said aloud/); joined(r.session, id); await nap(1500);
           }
-          assert.equal(entry.writes.filter(x => /membership/.test(x.path) && !/-lead$/.test(x.body.sessionId)).length, 4, 'each filed once');
-          // recorded in one project's new chat, sent while another agent's new chat is open: each keeps its own words
-          const open = async id => { await home(); await tapAt(`.ch-pjc[data-chchan="${id}"]`); await wait(thread, t => t?.pj, id); await tab('threads'); await tapAt('[data-pjchat]'); await seen('.ch-pjpick').waitFor(); };
+          assert.equal(chats().length, 4, 'a chat each'); assert.equal(new Set(entry.runs.map(r => r.session)).size, 4);
+          // recorded in one project's new chat, sent while another agent's is open: each keeps its own words
           await open('trip'); await tapAt('.ch-thread [data-chmic]'); await nap(1200); await field().fill('words for trip'); await nap(400);
-          await open('stoics'); await field().fill('words for stoics'); await nap(400); const k = entry.runs.length;
-          if (phone) await tapAt('#orbWrap'); else await page.evaluate(() => { void window.__wux.talk('send'); });
-          await wait(async () => entry.runs, x => x.length === k + 1, 'sent from elsewhere'); S.cross = entry.runs[k]; assert.equal(S.cross.agent.replace(/^hermes$/, ''), ''); assert.match(S.cross.input, /words for trip[\s\S]*said aloud/); assert.doesNotMatch(S.cross.input, /stoics/); await joined(S.cross.session, 'trip');
-          assert.equal((await page.evaluate(() => JSON.parse(localStorage.getItem('wos.chat.drafts.v1') || '{}')))['agentnew:philosopher']?.text, 'words for stoics', 'the open draft keeps its words');
-          // recorded in a one-off chat (Project: None), sent while a project's new chat is open: still a one-off, on the main agent
-          await open('trip'); await tapAt('[data-pjpick]'); await tapAt('[data-pjset=""]'); assert.match((await box()).project, /None/);
-          await tapAt('.ch-thread [data-chmic]'); await nap(1200); await field().fill('one-off words'); await nap(400); await open('stoics'); const j = entry.runs.length, m = entry.writes.filter(x => /membership/.test(x.path)).length;
-          if (phone) await tapAt('#orbWrap'); else await page.evaluate(() => { void window.__wux.talk('send'); });
-          await wait(async () => entry.runs, x => x.length === j + 1, 'the one-off is sent'); S.oneoff = entry.runs[j]; assert.equal(S.oneoff.agent.replace(/^hermes$/, ''), ''); assert.match(S.oneoff.input, /one-off words[\s\S]*said aloud/); await nap(800);
-          assert.equal(entry.writes.filter(x => /membership/.test(x.path)).length, m, 'a one-off is filed nowhere');
-          // words left in a project's new chat: opened again from Drafts they are still in it
-          await open('trip'); await field().fill('left for later'); await nap(300); await home();
-          const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('wos.chat.drafts.v1') || '{}').new); assert.equal(kept.text, 'left for later'); assert.equal(kept.project, 'trip');
-          // Stop before a project's first message reaches the box (the desktop stays on the new chat): back in that project's new chat
-          if (!phone) for (const [id, name, agent] of [['trip', /Trip/, ''], ['stoics', /Stoics/, 'philosopher']]) {
+          await open('stoics'); await field().fill('words for stoics'); await nap(400); let k = entry.runs.length; await send();
+          S.cross = await sent(k, 'sent from elsewhere'); assert.equal(who(S.cross), ''); assert.match(S.cross.input, /words for trip[\s\S]*said aloud/); assert.doesNotMatch(S.cross.input, /stoics/); joined(S.cross.session, 'trip'); await nap(800);
+          // words left in a new chat: under Draft in its project, one tap from going on; the next New chat is empty
+          await page1('stoics'); S.draft = await thread(); await shot('d3-draft'); assert.ok(S.draft.groups.some(g => /^Draft ?1.*words for stoics/.test(g)), S.draft.groups.join(' | ')); assert.doesNotMatch(S.draft.words, /words for trip/);
+          await tapAt('[data-pjchat]'); await wait(box, b => b.words === '' && /Stoics/.test(b.hello), 'an empty new chat'); await page1('stoics'); await tapAt('.ch-pjg[data-pjgroup="draft"] .ch-pjr'); await wait(box, b => b.words === 'words for stoics', 'the words are there');
+          // a one-off (Project: None) moved into a project with its words, and back out
+          await home(); await page.evaluate(() => [...document.querySelectorAll('[data-chnew], .aad-new')].find(n => n.getClientRects().length).click());
+          await wait(line, t => /None/.test(t), 'a new chat is a one-off'); await field().fill('plan the garden'); await nap(300);
+          const pick = async id => { await tapAt('[data-pjpick]'); await tapAt(`[data-pjset="${id}"]`); }; await pick('trip'); await wait(box, b => /Trip/.test(b.project) && b.words === 'plan the garden', 'moved with its words'); await shot('d4-picked');
+          await pick(''); await wait(box, b => /None/.test(b.project) && b.words === 'plan the garden', 'and back');
+          k = entry.runs.length; const m = entry.writes.filter(x => /membership/.test(x.path)).length; await tapAt('.ch-compose .ch-send'); S.oneoff = await sent(k, 'the one-off is sent'); assert.equal(who(S.oneoff), ''); await nap(800); assert.equal(entry.writes.filter(x => /membership/.test(x.path)).length, m, 'filed nowhere');
+          // Stop before a project's first message reaches the box: its words are back in that same chat
+          if (!phone) for (const [id, agent] of [['trip', ''], ['stoics', 'philosopher']]) {
             await open(id); await field().fill('stop me ' + id); entry.down = true; await tapAt('.ch-compose .ch-send'); await seen('[data-chstop]').waitFor(); await tapAt('[data-chstop]');
-            await seen('.ch-pjpick').waitFor(); const at = await box(); await shot('d4-stopped-' + id); assert.equal(at.words, 'stop me ' + id); assert.match(at.project, name, 'still in its project');
-            entry.down = false; await nap(1500); const j = entry.runs.length; await tapAt('.ch-compose .ch-send'); await wait(async () => entry.runs, x => x.length === j + 1, 'sent again');
-            assert.equal(entry.runs[j].agent.replace(/^hermes$/, ''), agent); await joined(entry.runs[j].session, id); await nap(1200);
+            await wait(box, b => b.words === 'stop me ' + id, 'the words are back'); await shot('d5-stopped-' + id); entry.down = false; await nap(1500); k = entry.runs.length; await tapAt('.ch-compose .ch-send');
+            const r = await sent(k, 'sent again'); assert.equal(who(r), agent); joined(r.session, id); await nap(1200);
           }
-          await home(); await repaint(); await shot('d3-home'); S.end = await list(); assert.ok(S.end.other.includes('qa-none') && S.end.other.length === 2, 'only the one-offs are under Other chats: ' + S.end.other);
+          await home(); await repaint(); await shot('d6-home'); S.end = await list(); assert.deepEqual(S.end.other.slice().sort(), ['qa-none', S.oneoff.session].sort(), 'only the one-offs are under Other chats');
         } else {
           // ---- no project yet
           S.zero = await list(); await shot('1-zero'); await fits('zero');

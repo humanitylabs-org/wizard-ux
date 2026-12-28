@@ -48,28 +48,30 @@ const rowsOf = html => [...html.matchAll(/data-chopen="([^"]+)"[\s\S]*?<span cla
 // The real core/chats-projects.js over the same rows: `boxOf` a routed agent's own lists, `chans` the box's store.
 const FACE = n => { const m = /^(\p{Extended_Pictographic}\uFE0F?)\s*(.*)$/u.exec(n); return m ? { emoji: m[1], label: m[2], title: n, own: true } : { emoji: '💬', label: n, title: '💬 ' + n, own: false }; };
 const CHAN = (id, extra = {}) => ({ id, agent: SPACES[id].agent, name: SPACES[id].name, createdAt: iso(NOW - 99 * H), ...extra });
-function projects({ on = true, chans = [CHAN('trip', { coordinator: 'coord' })], rows = ROWS(), agent = '', width = 390, shell = 'phone' } = {}) {
+function projects({ kept = { drafts: {} }, sent = {}, on = true, chans = [CHAN('trip', { coordinator: 'coord' })], rows = ROWS(), agent = '', width = 390, shell = 'phone' } = {}) {
   const ctx = vm.createContext({ console, Date, Promise, String, Number, Set, Map, Array, Object, JSON, setTimeout, WeakSet });
   ctx.window = ctx; ctx.globalThis = ctx; ctx.document = { documentElement: { dataset: { shell } } }; ctx.WizChatsListModel = M;
-  ctx.WizCore = { chatsParts: {}, inboxIds: () => new Set(['inb']), projectsOn: () => on };
+  ctx.WizCore = { chatsParts: {}, inboxIds: () => new Set(['inb']), projectsOn: () => t0.on };
   vm.runInContext(read('web/core/chats-projects.js'), ctx);
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-  const rowAgent = s => s.agent || 'hermes', CH = {}, calls = [], drafts = [], t0 = { rec: '' }, chatVars = { chanView: 'activity' }, W = { w: { id: 'w', agent } };
+  const rowAgent = s => s.agent || 'hermes', CH = {}, calls = [], t0 = { rec: '', on, chat: null, n: 0 }, chatVars = { chanView: 'activity' }, W = { w: { id: 'w', agent } };
   const spacesOf = id => (id === 'coord' ? ['trip'] : MEMBERS[id] || []).map(k => SPACES[k]);
   const inChannel = (c, s) => c.general ? !spacesOf(s.id).length : spacesOf(s.id).some(sp => sp.id === c.id) && rowAgent(s) === c.agent;
-  // the real chanSpaceOf (core/chats-chanbox.js)
-  vm.runInContext(read('web/core/chats-chanbox.js'), ctx);
-  const box = ctx.WizCore.chatsParts.chanbox({ AGS: () => ({ isOther: a => !!a && a !== 'hermes' }), ch: id => (CH[id] ||= {}), CH, chanArchived: id => !!chans.find(c => c.id === id)?.archived, chanOpen: () => null, KIT: {}, OUTBOX: {}, W });
-  // the draft store over a plain object (its real move / project rules: the test below)
-  const all = () => (t0.kept ||= {}), KIT = { drafts: { all, get: k => ({ text: '', files: [], ...all()[k] }), set: (k, text, files, project) => { const p = project === undefined ? all()[k]?.project : project; if (text) all()[k] = { text, files, ...(p ? { project: p } : {}) }; else delete all()[k]; }, setReply() {}, clear: k => { delete all()[k]; }, move: (a, b) => { if (!all()[a] || all()[b]) return false; all()[b] = all()[a]; delete all()[a]; return true; } } };
+  // the draft store and the outbox over plain objects; `kept` outlives a reload, as the device's storage does
+  const all = () => kept.drafts, KIT = { drafts: { all, get: k => ({ text: '', files: [], ...all()[k] }), set: (k, text, files = []) => { if (text || files.length) all()[k] = { text, files }; else delete all()[k]; }, clear: k => { delete all()[k]; } } };
+  const keyOf = w => (w.thread === '__new__' ? (agent ? 'agentnew:' + agent : 'new') : 'direct:' + w.thread), hooks = [], heard = {};
+  ctx.localStorage = { getItem: k => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; } }; ctx.addEventListener = (k, f) => { (heard[k] ||= []).push(f); };
+  const saveDraft = id => { const v = CH[id]; if (v?.draftFor && v.draftFor === keyOf(W[id])) KIT.drafts.set(v.draftFor, v.draft || '', v.files || []); };
+  const openIt = (id, sid) => { W[id].thread = sid; const d = KIT.drafts.get(keyOf(W[id])); Object.assign(CH[id] ||= {}, { draftFor: keyOf(W[id]), draft: d.text, files: d.files, readNav: (CH[id]?.readNav || 0) + 1 }); };
+  ctx.WosModels = { selections: new Map() };
   const P = ctx.WizCore.chatsParts.projects({
     actNeeds: s => !!s.needs, ago: () => '1h', AGS: () => ({ defaultId: () => 'hermes', isOther: a => !!a && a !== 'hermes' }), attOf: () => null, ch: id => (CH[id] ||= {}), chanAt: s => s.at, chanElsewhere: () => false, chanFace: c => FACE(c.name ?? c),
-    chanFeedRows: (c, all) => { calls.push(['feed', c.id]); return all.filter(s => inChannel(c, s)); }, chanModelEmoji: async () => {}, chanOpen: () => null, channelsFor: (w, { archived = false } = {}) => chans.filter(c => !!c.archived === archived).map(c => ({ id: c.id, name: c.name })), chanSpaceOf: w => box.chanSpaceOf(w), chatsBack: w => { calls.push(['back', w.id]); w.thread = null; }, renderChatList: () => {}, chanStore: () => ({ channels: chans }), CHAN_STORE_MAX: 40, chatVars,
+    chanFeedRows: (c, all) => { calls.push(['feed', c.id]); return all.filter(s => inChannel(c, s)); }, chanModelEmoji: async () => {}, chanOpen: () => null, channelsFor: (w, { archived = false } = {}) => chans.filter(c => !!c.archived === archived).map(c => ({ id: c.id, name: c.name })), chatsBack: w => { calls.push(['back', w.id]); w.thread = null; }, renderChatList: () => {}, chanStore: () => ({ channels: chans }), CHAN_STORE_MAX: 40, chatVars,
     clip: (s, n) => String(s).slice(0, n), closeSpacePicker: () => {}, elOf: () => null, esc, ibTagFace: () => ({ ti: ' ch-ti-1', av: '<i></i>' }), H: { recordingFor: () => t0.rec }, ibThreadRow: s => `<a data-chopen="${s.id}"></a>`, inChannel,
-    isWorking: s => !s.archived && s.status === 'running', LIVE: { sessionsFor: a => rows.filter(s => a ? s.agent === a : true), chanStore: { editNote: async (id, change) => { const c = chans.find(x => x.id === id), note = change(c.note || ''); if (note === null) return { ok: false, changed: true }; c.note = note; return { ok: true }; }, patch: async b => { calls.push(['patch', b]); return { ok: true }; }, coordinator: async id => { calls.push(['coordinator', id]); return 'made-' + id; } } }, norm: s => String(s).toLowerCase(),
-    KIT, openChannelSheet: () => {}, openChat: (id, sid) => calls.push(['open', id, sid]), openNewDraft: (id, resume, into) => { drafts.push(into); W.w.thread = '__new__'; W.w.newIn = into; }, save: () => {}, owner: x => String(x).split('::')[0], renderThreadNow: () => {}, rowAgent, spaceAgent: s => s.agent, spaces: () => Object.values(SPACES), storeAgent: a => a, toast: (...a) => calls.push(['toast', ...a]), W: new Proxy({}, { get: (_, k) => W[k] }), CH, winAgent: w => agent || (w?.focus?.kind === 'agent' ? w.focus.key : ''),
+    isWorking: s => !s.archived && s.status === 'running', LIVE: { pinAgent: (sid, a) => calls.push(['pin', sid, a]), session: sid => rows.find(s => s.id === sid) || null, sessionsFor: a => rows.filter(s => a ? s.agent === a : true), chanStore: { chat: async (id, sid, route) => { calls.push(['chat', id, sid, route]); if (t0.chat) return t0.chat(id, sid); const to = sid || `n${++t0.n}`; MEMBERS[to] = [id]; return to; }, editNote: async (id, change) => { const c = chans.find(x => x.id === id), note = change(c.note || ''); if (note === null) return { ok: false, changed: true }; c.note = note; return { ok: true }; }, patch: async b => { calls.push(['patch', b]); return { ok: true }; }, coordinator: async id => { calls.push(['coordinator', id]); return 'made-' + id; } } }, norm: s => String(s).toLowerCase(),
+    KIT, openChannelSheet: () => {}, openChat: (id, sid) => { calls.push(['open', id, sid]); openIt(id, sid); }, openNewDraft: id => openIt(id, '__new__'), saveDraft, setDraft: (id, text, files) => { Object.assign(CH[id], { draft: text, files }); saveDraft(id); }, OUTBOX: { forThread: sid => sent[sid] || [], onSent: f => hooks.push(f) }, owner: x => String(x).split('::')[0], renderThreadNow: () => {}, rowAgent, spaceAgent: s => s.agent, spaces: () => Object.values(SPACES), storeAgent: a => a, toast: (...a) => calls.push(['toast', ...a]), W: new Proxy({}, { get: (_, k) => W[k] }), CH, winAgent: w => agent || (w?.focus?.kind === 'agent' ? w.focus.key : ''),
   });
-  return { P, KIT, ctx, W, CH, calls, drafts, t0, chatVars, page: (sid = 'coord') => P.page({ id: 'w', thread: sid }, { clientWidth: width }) };
+  return { P, KIT, ctx, W, CH, calls, t0, kept, sent, openIt, went: sid => hooks.forEach(f => f({ sessionId: sid })), hear: k => (heard[k] || []).forEach(f => f({})), type: (text, files = []) => Object.assign(CH.w, { draft: text, files }), chatVars, page: (sid = 'coord') => P.page({ id: 'w', thread: sid }, { clientWidth: width }) };
 }
 const groups = html => [...html.matchAll(/data-pjgroup="([a-z]+)"><h4>([^<]+)<small>(\d+)<\/small><\/h4>([\s\S]*?)<\/div>/g)].map(m => ({ state: m[1], head: m[2], n: +m[3], ids: [...m[4].matchAll(/data-pjthread="([^"]+)"/g)].map(x => x[1]) }));
 const COORD = row('coord', 0.1, { status: 'running', title: '' });
@@ -127,7 +129,7 @@ test('#3317 Chats opens on Projects once; the view the owner picks after that st
 test('#3317 a project opens as its coordinator, made on the first open; Other and Alerts are no project', async () => {
   const t = projects({ chans: [CHAN('trip', { coordinator: 'coord' }), CHAN('ops'), { id: 'alerts', kind: 'alerts', agent: 'hermes', name: 'Alerts' }], rows: [...ROWS(), COORD] });
   assert.equal(t.P.open(t.W.w, 'trip'), true); assert.deepEqual(t.calls, [['open', 'w', 'coord']]);
-  assert.equal(t.P.open(t.W.w, 'ops'), true); await tick(); await tick(); assert.deepEqual(t.calls.slice(1), [['coordinator', 'ops'], ['open', 'w', 'made-ops']]);
+  assert.equal(t.P.open(t.W.w, 'ops'), true); await tick(); await tick(); assert.deepEqual(t.calls.slice(1), [['coordinator', 'ops'], ['pin', 'made-ops', 'host-ops'], ['open', 'w', 'made-ops']]);
   assert.equal(t.P.open(t.W.w, '__general__'), false); assert.equal(t.P.open(t.W.w, 'alerts'), false);
   assert.equal(t.ctx.WizCore.projectTitle('coord'), '✈️ Trip', 'its window and rows say the project\'s name');
 });
@@ -241,19 +243,6 @@ test('#3317 two devices saving the two parts at the same moment: both are kept; 
   assert.ok((await c.editNote('trip', () => 'Prefer trains.')).ok); assert.equal(note(old), 'Prefer trains.');
 });
 
-test('#3317 agent parity: New chat in a project goes to that project\'s agent (main, host-profile, container, restricted) and a list repaint in mid-draft never changes the window', () => {
-  for (const id of ['trip', 'ops', 'boxed', 'locked']) {
-    const t = projects({ chans: [CHAN(id, { coordinator: 'c-' + id })] }), want = { project: id, agent: id === 'trip' ? '' : SPACES[id].agent };
-    t.W.w.thread = 'c-' + id;
-    assert.equal(t.P.click({ target: { closest: s => (s === '[data-pjchat]' ? {} : null) } }, 'w', t.W.w), true);
-    assert.deepEqual(JSON.parse(JSON.stringify(t.W.w.newIn)), want, id + ': the draft carries the project and its agent');
-    assert.deepEqual([...t.CH.w.trail], ['c-' + id], 'Back is the project');
-    for (const lw of [t.W.w, { id: 'w::list', thread: null }, { id: 'w::side', thread: null }]) { t.P.settle(lw); t.P.homeBody(lw); }
-    assert.deepEqual(JSON.parse(JSON.stringify(t.W.w.newIn)), want, id + ': after repaints'); assert.equal(t.W.w.focus, undefined, id + ': the window\'s own agent is untouched');
-    assert.equal(t.P.spaceNew(t.W.w), id); t.W.w.thread = 'other'; assert.equal(t.P.spaceNew(t.W.w), '', 'only the new chat itself is filed');
-  }
-});
-
 test('#3317 an archived project is one tap from coming back: folded under the home, Restore; archiving leaves its page', async () => {
   const t = projects({ chans: [CHAN('trip', { coordinator: 'coord' }), CHAN('ops', { archived: true, coordinator: 'c-ops' })] });
   const shut = t.P.homeBody(t.W.w);
@@ -264,12 +253,6 @@ test('#3317 an archived project is one tap from coming back: folded under the ho
   t.CH.w ||= {}; t.W.w.thread = 'other'; t.ctx.WizCore.projectArchived('ops'); assert.equal(t.W.w.thread, 'other', 'another chat stays');
   t.W.w.thread = 'c-ops'; t.ctx.WizCore.projectArchived('ops'); assert.equal(t.W.w.thread, null, 'its own page goes back');
   assert.doesNotMatch(projects().P.homeBody({ id: 'w' }), /Archived projects/, 'none archived: no line');
-});
-
-test('#3317 a new chat\'s project cannot change under a recording voice note', () => {
-  const t = projects({ chans: [CHAN('trip'), CHAN('ops')] }), tap = { target: { closest: s => (s === '[data-pjpick]' ? {} : null) } };
-  t.W.w.thread = '__new__'; t.W.w.newIn = { project: 'trip', agent: '' }; t.t0.rec = '__new__';
-  assert.equal(t.P.click(tap, 'w', t.W.w), true); assert.match(t.calls.at(-1)[2], /voice note first/); assert.equal(t.W.w.newIn.project, 'trip');
 });
 
 test('#3317 a part changed on another device while he edits it is never written over silently; the other part\'s editor keeps its words', async () => {
@@ -292,66 +275,10 @@ test('#3317 the Projects home reads no project list of its own, however many pro
   t.page('co3'); assert.deepEqual(t.calls.filter(c => c[0] === 'feed').map(c => c[1]), ['p3']);
 });
 
-test('#3317 a project archived while its new chat is being written: the box says None, and nothing is filed there', () => {
-  const chans = [CHAN('trip')], t = projects({ chans }); t.W.w.thread = '__new__'; t.W.w.newIn = { project: 'trip', agent: '' };
-  assert.equal(t.P.spaceNew(t.W.w), 'trip'); chans[0].archived = true; assert.match(t.P.newPick(t.W.w), /None/); assert.equal(t.P.spaceNew(t.W.w), '');
-});
-
-test('#3317 the phone\'s orb in front of a project\'s new chat: its take carries that project, its agent and that draft; with Projects off, as before', () => {
-  const ctx = vm.createContext({}); ctx.window = ctx; ctx.WizCore = { appParts: {} }; vm.runInContext(read('web/app-viewvoice.js'), ctx);
-  const view = (space, box, agent = '') => { const { viewOf } = ctx.WizCore.appParts.viewvoice({ agentApp: () => ({ agent, name: 'Ops' }), agentWin: () => false, appVars: { W: { w: { id: 'w', app: 'chats', thread: '__new__' } } }, LIVE: null, mainChats: () => false, winTitle: () => 'New chat', CHATS: { winAgent: () => agent, chanSpaceOf: () => space, chanBox: () => box, isHosted: () => false } }); const { box: b, space: s, chanAgent } = viewOf('w'); return [b, s, chanAgent]; };
-  assert.deepEqual(view('trip', 'new'), ['new', 'trip', '']); assert.deepEqual(view('ops', 'agentnew:ops', 'ops'), ['agentnew:ops', 'ops', 'ops']);
-  assert.deepEqual(view(null, 'new'), ['new', undefined, ''], 'no project: its own words and agent, no filing'); assert.deepEqual(view(null, ''), [undefined, undefined, undefined], 'off');
-});
-
-test('#3317 the agent of a project\'s new chat counts only while Projects is on, in the window that writes it', () => {
-  const src = read('web/core/chats.js').split('\n').find(l => l.startsWith('  function winAgent(w)')), W = { w: { id: 'w', thread: '__new__', newIn: { project: 'ops', agent: 'ops' } } };
-  const ctx = vm.createContext({ W, owner: id => String(id).split('::')[0], focusOf: () => null, focusedAgent: () => '', AGS: () => ({ isOther: a => a === 'ops' }) }); ctx.window = ctx; let on = true; ctx.WizCore = { projectsOn: () => on };
-  vm.runInContext(src + ';this.f = winAgent;', ctx);
-  assert.equal(ctx.f(W.w), 'ops'); assert.equal(ctx.f({ id: 'w::side', thread: null }), '', 'the list beside it stays as it was');
-  W.w.thread = 'other'; assert.equal(ctx.f(W.w), ''); W.w.thread = '__new__'; on = false; assert.equal(ctx.f(W.w), '', 'switched off');
-});
-
 test('#3317 with Projects on taking a chat out of nothing says project; off, folder', () => {
   const src = read('web/core/chats-setup.js'), a = src.indexOf('  function fileInGeneral('), b = src.indexOf('\n  }\n', a) + 4; let on = true; const toasts = [];
   const ctx = vm.createContext({ spacesOf: () => [], chanTags: () => true, spaceMember: () => true, toast: (i, t) => toasts.push(t) }); ctx.WizCore = { projectsOn: () => on };
   vm.runInContext(src.slice(a, b) + ';this.f = fileInGeneral;', ctx); ctx.f('x', ''); on = false; ctx.f('x', ''); assert.deepEqual(toasts, ['Not in a project', 'Not in a folder']);
-});
-
-test('#3317 words left in a project\'s new chat are in it however the new chat opens again; another project\'s are put aside, never filed there (main, host-profile, container, restricted)', () => {
-  for (const id of ['trip', 'ops', 'boxed', 'locked']) {
-    const agent = id === 'trip' ? '' : SPACES[id].agent, slot = agent ? 'agentnew:' + agent : 'new', chans = [CHAN(id), { ...CHAN(id), id: 'other', name: 'Other one' }], t = projects({ chans, agent }), into = { project: id, agent };
-    const enter = x => { const r = t.P.enter({ id: 'w', thread: null }, x); return r && { ...r }; }, k = t.t0.kept = { [slot]: { text: 'mine', project: id } };
-    assert.deepEqual(enter(), into, id); chans[0].archived = true; assert.equal(enter(), null, 'its project gone: a one-off'); chans[0].archived = false;
-    assert.deepEqual(enter({ project: 'other', agent }), { project: 'other', agent }); assert.equal(k[slot], undefined, 'the other project\'s box is empty');
-    assert.deepEqual(Object.values(k), [{ text: 'mine', project: id }], 'the words are kept, with their project');
-    if (agent) { enter(into); assert.equal(k[slot].text, 'mine', 'back in their own'); }
-  }
-  const off = projects({ on: false }); off.t0.kept = { new: { text: 'x', project: 'trip' } }; assert.equal(off.P.enter({ id: 'w', thread: null }), null, 'off');
-});
-
-test('#3317 Stop before a project\'s first message starts puts the words back in a new chat of that project and agent; a one-off\'s in a one-off', async () => {
-  for (const [id, agent] of [['trip', ''], ['ops', SPACES.ops.agent], ['', '']]) {
-    const t = projects({ chans: [CHAN('trip'), CHAN('ops')], agent: '' }), slot = agent ? 'agentnew:' + agent : 'new', opened = [], w = t.W.w; w.thread = 's1'; for (const x of Object.values(SPACES)) x.threads = x.id === id ? ['s1'] : [];
-    t.t0.kept = { new: { text: 'unrelated', project: id ? '' : 'trip' } };
-    t.ctx.document.createElement = () => ({ addEventListener() {}, setAttribute() {} }); t.ctx.document.body = { appendChild() {} }; t.ctx.crypto = crypto;
-    vm.runInContext(read('web/core/chats-send.js'), t.ctx);
-    const S = t.ctx.WizCore.chatsParts.send({ projects: t.P, KIT: t.KIT, W: t.W, ch: x => (t.CH[x] ||= {}), elOf: () => null, H: {}, INC: null, PEND: null, toast() {}, renderChats() {}, renderThreadNow() {}, winAgent: () => '', chanDraftKey: () => '', openChat: (...a) => opened.push(a),
-      LIVE: { cancelSend: async () => ({ outcome: 'cancelled', items: [{ id: 'o1', kind: 'new', sessionId: 's1', agent, text: 'plan it' }] }) }, OUTBOX: { remove: async () => {}, onNew() {} } });
-    S.stopPendingSend(w, 's1', ''); await new Promise(r => setTimeout(r, 5));
-    assert.deepEqual(JSON.parse(JSON.stringify(opened)), [['w', '__new__', { into: { project: id, agent }, keepTrail: true }]]);
-    assert.equal(t.t0.kept[slot].text, 'plan it'); assert.equal(t.t0.kept[slot].project || '', id); assert.ok(Object.values(t.t0.kept).some(d => d.text === 'unrelated'), 'the draft that was there is kept');
-    for (const x of Object.values(SPACES)) delete x.threads;
-  }
-});
-
-test('#3317 the draft store keeps the project through typing, a rotation and a caller that does not know it', () => {
-  const kept = {}, ctx = vm.createContext({ console, setTimeout, clearTimeout, Date, localStorage: { getItem: k => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; } }, navigator: {}, location: { origin: 'https://fixture.invalid', href: 'https://fixture.invalid/' }, document: { addEventListener() {}, querySelector: () => null }, addEventListener() {}, dispatchEvent() {}, CustomEvent: class {}, WizCore: { esc: String, clip: x => x } });
-  ctx.window = ctx; vm.runInContext(read('web/core/chat-kit.js'), ctx);
-  const D = ctx.WosChat.drafts, pj = () => D.all().new?.project;
-  D.set('new', 'plan', [], 'trip'); assert.equal(pj(), 'trip'); D.set('new', 'plan it', []); assert.equal(pj(), 'trip');
-  assert.equal(D.get('new').project, 'trip'); assert.equal(D.move('new', 'new:a'), true); assert.equal(D.get('new:a').text, 'plan it'); assert.equal(D.move('new', 'new:b'), false); D.set('new', 'b', []); assert.equal(D.move('new', 'new:a'), false, 'never over another draft'); assert.equal(D.get('new:a').text, 'plan it');
-  D.set('new:a', 'plan it', [], ''); assert.equal(D.get('new:a').project, undefined);
 });
 
 test('#3317 a project\'s own chat never shows under Other chats, even before the box lists it as filed', () => {
@@ -360,12 +287,92 @@ test('#3317 a project\'s own chat never shows under Other chats, even before the
   assert.doesNotMatch(t.P.homeBody(t.W.w), /data-chopen="fresh"/);
 });
 
-test('#3317 a private chat continued from a standard one never lands in the project of words left in a new chat', () => {
-  const t = projects({ chans: [CHAN('trip')] }), src = read('web/core/chats.js'), a = src.indexOf('  function continueInAgent('), body = src.slice(a, src.indexOf('\n  }\n', a) + 4), w = t.W.w; w.thread = 's1';
-  t.t0.kept = { new: { text: 'for the trip', project: 'trip' } };
-  const openChat = (id, sid, opts = {}) => { const into = t.P.enter(w, opts.into); if (into) w.newIn = into; else delete w.newIn; w.thread = sid; };
-  const ctx = vm.createContext({ projects: t.P, openChat, W: { w }, ch: x => (t.CH[x] ||= {}), LIVE: { session: () => ({ title: 'A' }) }, carryBlock: () => null, renderThreadNow() {}, toast() {} });
-  vm.runInContext(body + ';this.go = continueInAgent;', ctx); ctx.go('w', 's1', { agent: 'locked', name: 'Locked', value: 'm', provider: 'p' });
-  assert.equal(t.P.spaceNew(w), '', 'in no project'); assert.equal(t.CH.w.newModel.agent, 'locked');
-  assert.deepEqual(Object.entries(t.t0.kept).map(([k, d]) => [/^new:/.test(k), d.text, d.project]), [[true, 'for the trip', 'trip']], 'the words are kept as a saved draft of their project');
+/* ---- a chat started in a project is a thread from the start ---- */
+const tapOf = (sel, data = {}) => ({ target: { closest: s => (s === sel ? { dataset: data } : null) } });
+const plain = x => JSON.parse(JSON.stringify(x));
+const later = async () => { for (let i = 0; i < 4; i++) await tick(); };
+const AGENT_OF = id => (id === 'trip' ? '' : SPACES[id].agent);
+// Picks `pick` ('' = None) in the Project sheet over the box.
+async function choose(t, pick) {
+  let tap; const el = () => ({ dataset: {}, addEventListener: (k, f) => { if (k === 'click') tap = f; }, querySelector: () => null, querySelectorAll: () => [] });
+  t.ctx.document.createElement = el; t.ctx.document.body = { appendChild() {} }; t.ctx.requestAnimationFrame = () => {};
+  t.P.click(tapOf('[data-pjpick]'), 'w', t.W.w); if (!tap) return false;
+  // (the sheet's own close handler came first; the choice's is the last one)
+  tap({ target: { closest: s => (s === '[data-pjset]' ? { dataset: { pjset: pick } } : null) } }); await later(); return true;
+}
+
+test('#3317 agent parity: New chat in a project opens a chat of that project\'s agent, filed there; Back is the project; the window keeps its own agent', async () => {
+  for (const id of ['trip', 'ops', 'boxed', 'locked']) {
+    const t = projects({ chans: [CHAN(id, { coordinator: 'c-' + id })] }), a = AGENT_OF(id); t.openIt('w', 'c-' + id);
+    assert.equal(t.P.click(tapOf('[data-pjchat]'), 'w', t.W.w), true); assert.equal(t.P.click(tapOf('[data-pjchat]'), 'w', t.W.w), true); await later();
+    assert.deepEqual(plain(t.calls), [['chat', id, '', null], ...(a ? [['pin', 'n1', a]] : []), ['open', 'w', 'n1']], id + ': one chat, however often it is tapped');
+    assert.deepEqual([...t.CH.w.trail], ['c-' + id]); assert.equal(t.W.w.focus, undefined); assert.equal(t.ctx.WizCore.projectTitle('n1'), 'New chat'); assert.match(t.P.hello('n1'), /New chat in /);
+    delete MEMBERS.n1;
+  }
+});
+
+test('#3317 the words left in a project\'s new chat are its thread\'s draft: under Draft in that project, never in another chat, also after a reload; an unused chat is opened again', async () => {
+  const chans = [CHAN('trip', { coordinator: 'coord' }), CHAN('ops', { coordinator: 'c-ops' })], t = projects({ chans, rows: [] }), go = async (x, id) => { x.openIt('w', id); x.P.click(tapOf('[data-pjchat]'), 'w', x.W.w); await later(); return x.W.w.thread; };
+  assert.equal(await go(t, 'coord'), 'n1'); assert.deepEqual(groups(t.page().side), [], 'nothing written: no row');
+  assert.equal(await go(t, 'coord'), 'n1', 'the same one again, made sure of on the box'); assert.deepEqual(plain(t.calls.at(-2)), ['chat', 'trip', 'n1', null]);
+  t.type('Book the train'); t.CH.w.draftFor = 'direct:n1'; t.KIT.drafts.set('direct:n1', 'Book the train');
+  assert.equal(await go(t, 'c-ops'), 'n2'); assert.equal(t.CH.w.draft, '', 'another project\'s new chat is empty');
+  assert.equal(await go(t, 'coord'), 'n3', 'the next one is a new chat');
+  const again = projects({ chans, rows: [], kept: t.kept }); // (a reload)
+  assert.deepEqual(groups(again.page().side), [{ state: 'draft', head: 'Draft', n: 1, ids: ['n1'] }]); assert.match(again.page().side, /Book the train[\s\S]*Not sent yet/);
+  chans[0].count = 3; // (the box counts its empty chats too: its own, the draft and the unused one)
+  assert.match(again.P.homeBody(again.W.w), /Nothing started yet/, 'a draft is no chat yet');
+  for (const k of ['n1', 'n2', 'n3']) delete MEMBERS[k];
+});
+
+test('#3317 sent from there: listed as Running until the box lists it, one row all along; a failed send says so', async () => {
+  const rows = [], t = projects({ rows }); t.openIt('w', 'coord'); t.P.click(tapOf('[data-pjchat]'), 'w', t.W.w); await later();
+  t.sent.n1 = [{ sessionId: 'n1', text: 'Book the train', state: 'failed' }]; assert.equal(groups(t.page().side)[0].state, 'needs'); assert.equal(t.P.newPick(t.W.w), '', 'on its way: its project is set');
+  // (its row while this device holds the send, live.js addSynthetic: taken back by Stop, its words are a draft again)
+  rows.push({ id: 'n1', synthetic: true, title: 'Book the train', status: 'submitting', at: NOW, preview: 'Book the train' }); assert.deepEqual(groups(t.page().side).flatMap(g => g.ids), ['n1'], 'one row'); assert.equal(t.ctx.WizCore.projectNew('n1'), true);
+  rows.pop(); const back = t.sent.n1; t.sent.n1 = []; t.kept.drafts['direct:n1'] = { text: 'Book the train', files: [] }; assert.equal(groups(t.page().side)[0].state, 'draft'); delete t.kept.drafts['direct:n1']; t.sent.n1 = back;
+  t.sent.n1[0].state = 'queued'; assert.deepEqual(groups(t.page().side)[0], { state: 'running', head: 'Running', n: 1, ids: ['n1'] }); assert.equal(t.ctx.WizCore.projectTitle('n1'), 'Book the train');
+  t.went('n1'); t.sent.n1 = []; assert.equal(groups(t.page().side)[0].state, 'running');
+  rows.push(row('n1', 0)); assert.deepEqual(groups(t.page().side).map(g => [g.state, ...g.ids]), [['done', 'n1']]); assert.equal(t.ctx.WizCore.projectTitle('n1'), '', 'the box\'s own title now');
+  assert.deepEqual(JSON.parse(t.kept['wos.projects.new.v1']), {}, 'nothing to remember'); delete MEMBERS.n1;
+});
+
+test('#3317 picking a project over a new chat moves its words, files and model there; None moves them back; another project moves them on', async () => {
+  const t = projects({ chans: [CHAN('trip', { coordinator: 'coord' }), { ...CHAN('trip'), id: 'home', name: 'Home' }] }), f = [{ id: 'f1', name: 'a.png' }]; t.openIt('w', '__new__'); t.type('Plan it', f); t.CH.w.newModel = { model: 'm', provider: 'p' };
+  assert.match(t.P.newPick(t.W.w), /<b>None<\/b>/); await choose(t, 'trip');
+  assert.equal(t.W.w.thread, 'n1'); assert.deepEqual(plain(t.kept.drafts), { 'direct:n1': { text: 'Plan it', files: f } }); assert.equal(t.CH.w.draft, 'Plan it'); assert.deepEqual({ ...t.ctx.WosModels.selections.get('n1') }, { model: 'm', provider: 'p', version: 0 }); assert.equal(t.CH.w.newModel, null);
+  assert.match(t.P.newPick(t.W.w), /<b>✈️ Trip<\/b>/); await choose(t, 'home'); assert.deepEqual(Object.keys(t.kept.drafts), ['direct:n2']);
+  await choose(t, ''); assert.equal(t.W.w.thread, '__new__'); assert.deepEqual(plain(t.kept.drafts), { new: { text: 'Plan it', files: f } });
+  for (const k of ['n1', 'n2']) delete MEMBERS[k];
+});
+
+test('#3317 the words stay where they are when the box can\'t be reached, when he goes elsewhere meanwhile, under a voice note, an upload or a private model', async () => {
+  const t = projects({ chans: [CHAN('trip')] }), stay = why => { assert.equal(t.CH.w.draft, 'Plan it', why); assert.equal(t.W.w.thread, '__new__', why); }; t.openIt('w', '__new__'); t.type('Plan it');
+  t.t0.rec = '__new__'; assert.equal(await choose(t, 'trip'), false); assert.match(t.calls.at(-1)[2], /voice note first/); t.t0.rec = '';
+  t.CH.w.files = [{ uploading: true }]; assert.equal(await choose(t, 'trip'), false); assert.match(t.calls.at(-1)[2], /upload/); t.CH.w.files = [];
+  t.CH.w.newModel = { model: 'm', provider: 'p', agent: 'locked' }; await choose(t, 'trip'); assert.match(t.calls.at(-1)[2], /private agent/i); stay('private'); t.CH.w.newModel = null;
+  t.t0.chat = async () => ''; await choose(t, 'trip'); assert.match(t.calls.at(-1)[2], /check the connection/); stay('offline');
+  t.t0.chat = async () => { t.CH.w.readNav++; return 'n9'; }; await choose(t, 'trip'); stay('elsewhere'); assert.ok(!t.calls.some(c => c[0] === 'open'));
+});
+
+test('#3317 a project of another agent keeps its chat: no Project line over it; Projects off, nothing is drawn and the words are drafts again', async () => {
+  const t = projects({ chans: [CHAN('ops', { coordinator: 'c-ops' }), CHAN('trip', { coordinator: 'coord' })] });
+  for (const [c, text] of [['c-ops', 'for ops'], ['coord', 'for trip']]) { t.openIt('w', c); t.P.click(tapOf('[data-pjchat]'), 'w', t.W.w); await later(); t.KIT.drafts.set('direct:' + t.W.w.thread, text); if (c === 'c-ops') { assert.equal(t.P.newPick(t.W.w), ''); assert.match(t.P.hello('n1'), /Ops/); } }
+  t.t0.on = false; assert.equal(t.P.newPick(t.W.w), ''); assert.equal(t.P.hello('n1'), ''); assert.equal(t.ctx.WizCore.projectTitle('n1'), '');
+  t.hear('wos:tweak-choice'); const d = t.kept.drafts, k = Object.keys(d); assert.equal(d['agentnew:host-ops'].text, 'for ops', 'its own agent\'s only'); assert.equal(d[k.find(x => /^new:/.test(x))].text, 'for trip'); assert.equal(k.length, 2);
+  for (const n of ['n1', 'n2']) delete MEMBERS[n];
+});
+
+test('#3317 a folder left open or in front from before the switch went on never files a new chat unseen, in any window', () => {
+  const t = projects(); t.W.a = { id: 'a', focus: { kind: 'space', key: 'trip' } }; t.W.b = { id: 'b', thread: '__new__', focus: { kind: 'space', key: 'trip' } };
+  t.P.settle(t.W.w); t.P.settle(t.W.a); t.P.settle(t.W.b); assert.equal(t.W.a.focus, null); assert.equal(t.W.b.focus, null);
+});
+
+test('#3317 the box: a project\'s new chat is an empty chat of its agent, filed there (main, host-profile); cut off or offline it is none, and the same id is finished next time', async () => {
+  for (const [id, agent] of [['trip', 'hermes'], ['ops', 'host-ops']]) {
+    const box = channelBox({ channels: CHS(), tags: true }), a = channelDevice(box), b = channelDevice(box); await a.pull(); await b.pull();
+    const [x, y] = await Promise.all([a.chat(id), b.chat(id)]); assert.ok(x && y && x !== y, 'two devices: a chat each'); assert.equal(box.members[agent + '|' + x], id); assert.equal(box.members[agent + '|' + y], id); assert.equal(box.made.at(-1).agent, agent);
+    assert.equal(await a.chat(id, x), x, 'made sure of again'); assert.equal(await a.chat('alerts'), '', 'Alerts is no project');
+    box.fail(1); assert.equal(await a.chat(id), ''); await settle();
+  }
 });

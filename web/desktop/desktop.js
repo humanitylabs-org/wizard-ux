@@ -474,7 +474,7 @@
       vTarget = (f?.app === 'chats' || (!forceNew && CHATS.isHosted(f?.id))) ? f.id : null;
       if (forceNew && vTarget) vSnapshot.thread = '__new__';
       // A channel feed in front: the take is filed into that channel, wherever James is by Send.
-      vSpace = !forceNew && vTarget ? CHATS.chanSpaceOf?.(W[vTarget]) ?? null : null; vBox = typeof vSpace === 'string' ? CHATS.chanBox?.(vTarget) || '' : (!forceNew && vTarget && CHATS.chanBox?.(vTarget)) || undefined;
+      vSpace = !forceNew && vTarget ? CHATS.chanSpaceOf?.(W[vTarget]) ?? null : null; vBox = typeof vSpace === 'string' ? CHATS.chanBox?.(vTarget) || '' : undefined;
       const capability = window.WizAppServices?.voiceInput, app = APP[f?.appId];
       vConversation = !forceNew && !CHATS.isHosted(f?.id) ? (capability ? capability.pin(winEl(f?.id)?.querySelector('iframe'), app?.id)
         : app?.receives_voice_input === true ? { appId: app.id, token: 'unavailable', label: app.name } : null) : null;
@@ -484,7 +484,7 @@
       try {
         const resolveRoute = () => vFeedback ? window.WosModels.snapshot(vFeedback.thread) : CHATS.modelRoute(forceNew && f?.app === 'chats' ? f.id : vTarget, forceNew || vTarget ? (forceNew ? '__new__' : vSnapshot.thread || '__new__') : '', forceNew ? undefined : vBox || undefined);
         vRoute = vConversation ? null : resolveRoute(); vRouteAt = vConversation ? null : resolveRoute; // re-read at Send (wizard-ux#1218)
-        if (vRouteAt && (typeof vSpace === 'string' || /^(new$|agentnew:)/.test(vBox || '') || (forceNew && globalThis.WizCore?.projectsOn?.()))) vRouteAt = chanRoute(resolveRoute, () => vRoute); // a channel take (with Projects on, any new chat's) keeps its agent
+        if (vRouteAt && typeof vSpace === 'string') vRouteAt = chanRoute(resolveRoute, () => vRoute); // a channel take keeps its agent
         if (!vConversation && !vRoute) { await loadVoiceModels(); vRoute = resolveRoute(); }
         if (!vConversation && !vRoute?.model) throw Error('Model route unavailable · recording has not started');
       } catch(e) { toast('!',String(e.message || e),2600);return 'busy'; }
@@ -599,11 +599,11 @@
     strictReply = true; vConversation = null; vFeedback = null; commandTake = false; vSnapshot = commandSnapshot();
     dictationFinishing = true;
     const box = sid === '__new__' ? CHATS.chanBox?.(wid) || '' : '';
-    const space = sid === '__new__' ? CHATS.chanSpaceOf?.(chatsWin(wid)) : null; // the AI apps feed is no desk window
     try { vRouteAt = () => CHATS.modelRoute(wid,sid,box || undefined); vRoute = vRouteAt(); if (box) vRouteAt = chanRoute(vRouteAt, () => vRoute); if(!vRoute){await loadVoiceModels();vRoute=CHATS.modelRoute(wid,sid);} if(!vRoute?.model)throw Error('Model route unavailable · recording has not started'); }
     catch(e) { toast('!',String(e.message||e),2600);return 'busy'; }
     finally { dictationFinishing = false; }
     vFiles?.close(); vFiles = window.WosCaptureTools.take(CHATS.uploadFile,paintVoiceFiles); paintVoiceFiles();
+    const space = sid === '__new__' ? CHATS.chanSpaceOf?.(chatsWin(wid)) : null; // the AI apps feed is no desk window
     vMode = 'talk'; vNewChat = false; vChanKey = false; vTarget = wid; vReply = { wid, sid, steerRunId: CHATS.isWorking(LIVE.session(sid)) ? LIVE.session(sid)?.runId || '' : '', ...(sid === '__new__' ? { box, ...(typeof space === 'string' ? { space } : {}) } : {}) }; vContext = viewContext(wid, 'voice, aimed at this thread');
     $('#voiceTime').textContent = '0:00';
     try { await VOICE.start(); } catch (e) { vReply = null; toast('🎙', e.code === 'update_busy' ? e.message : 'Microphone unavailable: ' + (e.message || e), 3200); return 'none'; }

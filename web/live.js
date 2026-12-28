@@ -608,7 +608,8 @@
   function addSynthetic(list, agent = '') {
     unShown(list); showReplied(list, agent);
     for (const [sid, p] of PEND) {
-      if (p.kind !== 'new' || (p.agent || '') !== agent) continue;
+      // (a chat started in a project was made before its first message, which is then a reply: the same row, issue 3317)
+      if ((p.kind !== 'new' && !globalThis.WizCore?.projectNew?.(sid)) || (p.agent || '') !== agent) continue;
       if (list.some(s => s.id === sid)) continue;
       const at = new Date(p.at).toISOString();
       const s = { id: sid, runtime: 'direct', title: (p.text || 'New chat').slice(0, 60), status: 'submitting', updatedAt: at, preview: p.text, previewRole: 'user', source: 'wizard-mobile', optimistic: true, synthetic: true, agent };

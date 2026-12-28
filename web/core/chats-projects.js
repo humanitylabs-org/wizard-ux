@@ -25,7 +25,7 @@ window.WizCore.projectNote = {
     return m ? `${i ? i + '\n\n' : ''}## Memory\n${m}` : i;
   },
 };
-window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, ch, chanAt, chanElsewhere, chanFace, chanFeedRows, chanModelEmoji, chanOpen, channelsFor, chanSpaceOf, chanStore, CHAN_STORE_MAX, chatsBack, chatVars, clip, closeSpacePicker, elOf, esc, H, ibTagFace, ibThreadRow, inChannel, isWorking, KIT, LIVE, norm, openChannelSheet, openChat, openNewDraft, owner, renderChatList, renderThreadNow, rowAgent, save, spaceAgent, spaces, storeAgent, toast, W, winAgent }) {
+window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, ch, chanAt, chanElsewhere, chanFace, chanFeedRows, chanModelEmoji, chanOpen, channelsFor, chanStore, CHAN_STORE_MAX, chatsBack, chatVars, clip, closeSpacePicker, elOf, esc, H, ibTagFace, ibThreadRow, inChannel, isWorking, KIT, LIVE, norm, openChannelSheet, openChat, openNewDraft, OUTBOX, owner, renderChatList, renderThreadNow, rowAgent, saveDraft, setDraft, spaceAgent, spaces, storeAgent, toast, W, winAgent }) {
   const GENERAL = '__general__', RECENT = 5, DONE_SHOWN = 8, WIDE = 900;
   const NOTE = window.WizCore.projectNote;
   const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
@@ -35,25 +35,76 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
   const rec = id => (on() && chanStore()?.channels?.find(c => c.id === id && !c.kind && !c.archived)) || null;
   const byThread = sid => (sid && on() && chanStore()?.channels?.find(c => c.coordinator === sid && !c.kind && !c.archived)) || null;
   const nameOf = c => { const f = chanFace(c); return f.own ? f.title : f.label || c.name; };
-  const title = sid => { const c = byThread(sid); return c ? nameOf(c) : ''; };
   // The agent whose lists hold the project's chats ('' = the main list).
   const listAgent = c => (AGS()?.isOther?.(c.agent) ? c.agent : '');
 
   /* ---- first view ---- */
   // Chats opens on the Projects home once per page (and when the switch goes on); any view the owner picks since stays.
   let settled = false;
+  const LEFT = new Set(); // the windows whose folder, left open from before the switch went on, is put away
   function settle(w) {
-    if (settled || !on()) return;
-    settled = true; chatVars.chanView = 'channels';
-    // A folder left open from before the switch went on has no page of its own now: the home shows instead.
-    const o = w && (W[owner(w.id)] || w), open = o?.chan && !chanElsewhere(w) ? chanOpen(w) : null;
+    if (!on()) return;
+    const first = !settled, o = w && (W[owner(w.id)] || w); if (first) { settled = true; chatVars.chanView = 'channels'; }
+    if (!o || LEFT.has(o.id)) return;
+    LEFT.add(o.id);
+    // A project has no list of its own to stand in, and a new chat says which project it is in: the home shows instead.
+    const open = o.chan && !chanElsewhere(w) ? chanOpen(w) : null;
     if (open && rec(open.id)) { o.focus = o.chan.prev || null; o.chan = null; }
+    else if (!open && o.focus?.kind === 'space') o.focus = null;
     // The first view shows every agent, as Inbox does (core/chats-agentrows.js actAllAgents); a chat being written keeps its own.
-    else if (!open && o?.focus && !o.agent && o.thread !== '__new__') o.focus = null;
+    else if (first && !open && o.focus && !o.agent && o.thread !== '__new__') o.focus = null;
   }
   const chosen = () => { settled = true; };
-  try { window.addEventListener('wos:tweak-choice', () => { if (on()) return; settled = false; for (const k of Object.keys(KIT.drafts.all())) { const m = /^(agentnew:[^/]+)\//.exec(k); if (m) KIT.drafts.move(k, m[1]); } }); } catch (_) {}
+  try { window.addEventListener('wos:tweak-choice', () => { if (on()) return; settled = false; LEFT.clear(); giveBack(); }); } catch (_) {}
   const homeOn = w => on() && !!w && !w.thread && chatVars.chanView === 'channels' && !ch(w.id).sent && !chanOpen(w);
+
+  /* ---- chats started in a project ----
+   * New chat in a project makes the chat on the box at once, filed in the project (live-channels.js chat), and opens it
+   * as any other thread: what is typed or said there, its model and Stop are that thread's own. The box lists no chat
+   * without a message, so this device remembers the ones it made until the box lists them, by id: { p: its project,
+   * a: its agent ('' = the main one), at, sent (when its first message went) }. One never written in is what the next
+   * New chat opens; one with words left in it is under Draft in the project's threads. */
+  const MADE_KEY = 'wos.projects.new.v1', SENT_FOR = 10 * 60e3;
+  let MADE = null;
+  function made() {
+    if (!MADE) { try { MADE = JSON.parse(localStorage.getItem(MADE_KEY) || '{}'); } catch (_) {} if (!MADE || typeof MADE !== 'object' || Array.isArray(MADE)) MADE = {}; }
+    return MADE;
+  }
+  function keep(sid, rec) { MADE = null; const all = made(); if (rec) all[sid] = rec; else delete all[sid]; try { localStorage.setItem(MADE_KEY, JSON.stringify(all)); } catch (_) {} }
+  try { window.addEventListener('storage', e => { if (e.key === MADE_KEY) MADE = null; }); } catch (_) {}
+  OUTBOX?.onSent?.(it => { const m = made()[it?.sessionId]; if (m && !m.sent) keep(it.sessionId, { ...m, sent: Date.now() }); });
+  const written = s => !!s && !s.synthetic && (Number(s.messageCount) > 0 || !!s.lastAssistantAt || !!s.preview);
+  const waiting = sid => (OUTBOX?.forThread?.(sid) || []).filter(it => it.sessionId === sid);
+  const left = sid => { const d = KIT.drafts.get('direct:' + sid); return d.text.trim() || (d.files.length ? (d.files.length === 1 ? 'A file' : `${d.files.length} files`) : ''); };
+  // The project of a chat made here that nothing was sent in yet, or null.
+  const fresh = sid => { const m = sid && on() ? made()[sid] : null; return m && !m.sent && !waiting(sid).length && !written(LIVE.session(sid)) ? rec(m.p) : null; };
+  // A project's own chat is named by its project; one made here says New chat, then its first words, until the box names it.
+  function title(sid) {
+    const c = byThread(sid); if (c) return nameOf(c);
+    return sid && on() && made()[sid] && !written(LIVE.session(sid)) ? clip(String(waiting(sid)[0]?.text || '').trim(), 60) || 'New chat' : '';
+  }
+  // The ones of project `c` the box does not list yet (`list` = those it does), as rows: being sent, or a draft.
+  function unlisted(c, list) {
+    const out = [];
+    for (const [sid, m] of Object.entries(made())) {
+      if (m?.p !== c.id) continue;
+      const row = list.find(s => s.id === sid), sends = waiting(sid), words = left(sid);
+      if (row || (m.sent && Date.now() - m.sent > SENT_FOR)) { if (!row || written(row)) keep(sid, null); continue; }
+      const it = { id: sid, updatedAt: new Date(m.sent || m.at).toISOString(), title: clip(sends[0]?.text || words || '', 60) };
+      if (sends.some(x => x.state === 'failed')) out.push({ ...it, pj: 'needs', line: 'Not sent · open it to try again' });
+      else if (sends.length || m.sent) out.push({ ...it, pj: 'running', line: 'Starting' });
+      else if (words) out.push({ ...it, pj: 'draft', line: 'Not sent yet' });
+    }
+    return out;
+  }
+  // Projects switched off: those chats have no place on screen, so the words left in them are drafts again.
+  function giveBack() {
+    for (const [sid, m] of Object.entries(made())) {
+      const d = KIT.drafts.get('direct:' + sid), to = m.a ? 'agentnew:' + m.a : `new:${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+      if (m.sent || !left(sid) || (m.a && KIT.drafts.all()[to])) continue;
+      KIT.drafts.set(to, d.text, d.files); KIT.drafts.clear('direct:' + sid); keep(sid, null);
+    }
+  }
 
   /* ---- a project's chats ---- */
   function allRows(agent = '') {
@@ -66,6 +117,7 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
   /* Needs you (in Inbox or waiting on an answer), Running (as the chat list counts it: a run, an active follow-up or a
    * background helper) or Done, the thread tracker's own states. */
   function stateOf(s, ids) {
+    if (s.pj) return s.pj;
     if (s.archived) return 'done';
     if (isWorking(s) || window.WizChatsListModel?.isListWorking?.(s)) return 'running';
     return ids.has(s.id) || actNeeds(s) ? 'needs' : 'done';
@@ -76,11 +128,13 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
   // draws every card at once, and a read per card would never end with more projects than the store keeps lists for.
   function threadsOf(c, rows = null) {
     const f = feedOf(c);
-    return (rows || chanFeedRows(f, allRows(listAgent(c)))).filter(s => !s.hidden && s.id !== c.coordinator && inChannel(f, s)).sort(newest);
+    const list = (rows || chanFeedRows(f, allRows(listAgent(c)))).filter(s => !s.hidden && s.id !== c.coordinator && inChannel(f, s));
+    return list.concat(unlisted(c, list)).sort(newest);
   }
   function helpers(s) { const h = s?.helperStatus, n = Number(h?.pending) || 0; return h?.phase === 'running' && n > 0 ? `${n} helper${n === 1 ? '' : 's'} running` : ''; }
   // One line on where a thread is.
   function lineOf(s, state) {
+    if (s.pj) return s.line;
     const said = String(s.preview || '').replace(/\s+/g, ' ').trim();
     if (state === 'running') return helpers(s) || (said ? `Working · ${said}` : 'Working');
     if (state === 'needs') return attOf(s)?.ask || s.attention?.ask || (s.status === 'waiting_for_approval' ? 'Waiting for your OK' : said || 'Has something for you');
@@ -96,7 +150,7 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
     return channelsFor(base).map(c => rec(c.id)).filter(Boolean);
   }
   function card(c, rows, ids, cur) {
-    const mine = threadsOf(c, rows), many = Math.max(mine.length, (c.count || 0) - (c.coordinator ? 1 : 0)), f = feedOf(c), co = c.coordinator ? rows.find(s => s.id === c.coordinator && rowAgent(s) === f.agent) : null;
+    const mine = threadsOf(c, rows).filter(s => s.pj !== 'draft'), many = Math.max(mine.length, (c.count || 0) - (c.coordinator ? 1 : 0) - Object.keys(made()).filter(sid => fresh(sid)?.id === c.id).length), f = feedOf(c), co = c.coordinator ? rows.find(s => s.id === c.coordinator && rowAgent(s) === f.agent) : null;
     const live = (co ? [co, ...mine] : mine).filter(s => !s.archived), n = { needs: 0, running: 0, done: 0 };
     for (const s of live) n[stateOf(s, ids)]++;
     const at = Math.max(Date.parse(c.createdAt) || 0, ...live.map(s => chanAt(s) || 0)), about = NOTE.split(c.note).instructions.split('\n')[0];
@@ -204,46 +258,64 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
     });
     requestAnimationFrame(() => form.elements.name.focus({ preventScroll: true }));
   }
-  /* A new chat's project: `w.newIn` = { project, agent }, one record on the draft ('' = none, a one-off; '' = the main
-   * agent). Set when the draft opens (core/chats.js openChat `into`) or by the picker, read when it is sent; the window's
-   * own agent never changes for it. A voice note takes the project along when it starts (core/chats-chanbox.js
-   * chanSpaceOf), so leaving the draft or a repaint can't lose it. */
-  const draftIn = w => (w?.thread === '__new__' && rec(chanSpaceOf(w) || '')) || null;
-  /* The draft store keeps that project with the words (core/chat-kit.js drafts), so whatever opens the new chat again
-   * shows them in it: every way in is core/chats.js openChat, which asks `enter`. One agent's new chats share one slot
-   * ('new', 'agentnew:<agent>'), so words of another project are first put aside: the main agent's as a saved draft, as
-   * New chat does; a routed one's, which has no such list, under '<slot>/<project>', back when that project's new chat
-   * (or any new chat of that agent, the slot being free) opens. */
-  const slotOf = agent => (agent ? 'agentnew:' + agent : 'new');
-  function enter(w, into = null) {
-    if (!on()) return into;
-    const D = KIT.drafts, agent = into ? into.agent : winAgent(w), slot = slotOf(agent), cur = D.all()[slot];
-    if (into && cur && (cur.project || '') !== into.project) D.move(slot, agent ? `${slot}/${cur.project || ''}` : `new:${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`);
-    if (agent && !D.all()[slot]) { const back = into ? `${slot}/${into.project}` : Object.keys(D.all()).find(k => k.startsWith(slot + '/')); if (back) D.move(back, slot); }
-    if (into) return into;
-    const c = rec(D.get(slot).project); return c && listAgent(c) === agent ? { project: c.id, agent } : null;
-  }
-  // A sent new chat's record again ({ project, agent }): a first message taken back (Stop, Edit) returns to it.
-  function ofThread(sid, agent = '') {
-    if (!on()) return null;
-    const s = spaces().find(x => spaceAgent(x) === (agent || AGS()?.defaultId?.() || 'hermes') && x.threads.includes(sid)), c = s ? rec(s.id) : null;
-    return { project: c?.id || '', agent: AGS()?.isOther?.(agent) ? agent : '' };
-  }
+  /* The Project line over a new chat's box: a one-off (None), or a project's chat nothing was sent in yet. Picking moves
+   * the words, files and model to a new chat there. A project of an agent this window is not on keeps its chat. */
   const pickable = w => projectsFor(w).filter(c => (storeAgent(agentHere(w)) === c.agent));
   function newPick(w) {
-    if (!on() || !w || w.thread !== '__new__' || !chanStore()) return '';
-    const c = draftIn(w);
+    if (!on() || !w || !chanStore()) return '';
+    const c = fresh(w.thread); if (w.thread !== '__new__' && (!c || listAgent(c) !== winAgent(w))) return '';
     return `<div class="ch-pjpick"><button type="button" data-pjpick aria-haspopup="dialog" aria-label="Project: ${esc(c ? nameOf(c) : 'None')}. Change"><span>Project</span><b>${esc(c ? nameOf(c) : 'None')}</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button></div>`;
   }
+  // What the box holds goes along whole: not while a voice note or an upload is still on its way into it.
+  function held(w) {
+    const why = [H.recordingFor?.(), H.voiceInto?.()].includes(w.thread) ? 'Send or cancel your voice note first, then change the project' : (ch(w.id).files || []).some(f => f?.uploading) ? 'Wait for your file to upload, then change the project' : '';
+    if (why) toast('!', why, 2600);
+    return !!why;
+  }
   function openPick(w, tab) {
-    // A recording note already goes where it was started: what the box says stays true until it is sent.
-    if (H.recordingFor?.() === '__new__' || H.voiceInto?.() === '__new__') { toast('!', 'Send or cancel your voice note first, then change the project', 2600); return; }
-    const cur = draftIn(w)?.id || '', opt = (id, t) => `<button type="button" class="ch-fopt${id === cur ? ' on' : ''}" data-pjset="${esc(id)}" aria-pressed="${id === cur}"><span>${esc(t)}</span>${id === cur ? '<b>✓</b>' : ''}</button>`;
+    if (held(w)) return;
+    const from = w.thread, cur = fresh(from)?.id || '', opt = (id, t) => `<button type="button" class="ch-fopt${id === cur ? ' on' : ''}" data-pjset="${esc(id)}" aria-pressed="${id === cur}"><span>${esc(t)}</span>${id === cur ? '<b>✓</b>' : ''}</button>`;
     const { wrap } = sheet(tab, 'Start this chat in', `<div class="ch-space-rows">${opt('', 'None (one-off chat)')}${pickable(w).map(c => opt(c.id, nameOf(c))).join('')}${projectsFor(w).length > pickable(w).length ? '<p class="ch-pj-teach">Another agent’s project starts its chats from its own page.</p>' : ''}</div>`);
-    wrap.addEventListener('click', e => { const b = e.target.closest('[data-pjset]'); if (!b) return; closeSpacePicker(); if (w.thread !== '__new__') return; const m = ch(w.id), agent = winAgent(w);
-      if (b.dataset.pjset && m.newModel?.agent && m.newModel.agent !== agent) { toast('!', 'A private agent’s chat can’t join this project · pick another model first', 3200); return; }
-      w.newIn = { project: b.dataset.pjset, agent }; save(); renderThreadNow(w); });
+    wrap.addEventListener('click', e => { const b = e.target.closest('[data-pjset]'); if (!b) return; closeSpacePicker(); if (w.thread !== from || b.dataset.pjset === cur) return;
+      if (b.dataset.pjset) void chatIn(w, b.dataset.pjset, true); else oneOff(w); });
     requestAnimationFrame(() => wrap.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true }));
+  }
+  // Takes what the window's box holds out of it.
+  function takeWords(w) {
+    saveDraft(w.id);
+    const v = ch(w.id), key = v.draftFor, d = key ? KIT.drafts.get(key) : { text: '', files: [] };
+    if (key) KIT.drafts.clear(key);
+    v.draft = ''; v.files = []; v.draftFor = ''; return d;
+  }
+  function oneOff(w) {
+    if (held(w)) return;
+    const d = takeWords(w); openNewDraft(w.id);
+    if (d.text || d.files.length) { setDraft(w.id, d.text, d.files); renderThreadNow(w); }
+  }
+  /* Opens a new chat of project `id`; Back from it is the project. `move`: what is in this window's new chat goes along.
+   * It is that project's agent's chat; the window keeps the one it shows. */
+  async function chatIn(w, id, move = false) {
+    const c = rec(id), v = ch(w.id), nav = v.readNav, was = w.thread, a = c ? listAgent(c) : '', busy = 'chat:' + id, pick = move && was === '__new__' ? v.newModel : null;
+    if (!c || COMING.has(busy)) return;
+    if (pick?.agent && pick.agent !== a) { toast('!', 'A private agent’s chat can’t join this project · pick another model first', 3200); return; }
+    COMING.add(busy);
+    const route = pick?.model && pick.provider ? { model: pick.model, provider: pick.provider } : null;
+    const empty = Object.keys(made()).find(sid => made()[sid].a === a && fresh(sid)?.id === id && !left(sid) && sid !== was);
+    const sid = await Promise.resolve(LIVE.chanStore.chat(id, empty || '', route)).catch(() => '');
+    COMING.delete(busy);
+    if (!sid) { toast('!', 'Couldn’t start a chat in this project · check the connection and try again', 3200); return; }
+    keep(sid, { p: id, a, at: Date.now() });
+    if (W[w.id] !== w || w.thread !== was || v.readNav !== nav || (move && held(w))) return; // (he went on meanwhile: his words stay where they are)
+    if (a) LIVE.pinAgent?.(sid, a);
+    if (route) window.WosModels?.selections?.set(sid, { ...route, version: 0 });
+    if (move) { const d = takeWords(w); if (d.text || d.files.length) KIT.drafts.set('direct:' + sid, d.text, d.files); v.newModel = null; }
+    v.trail = c.coordinator ? [c.coordinator] : [];
+    openChat(w.id, sid, { keepTrail: true });
+  }
+  // What a chat made here shows before its first message ('' = not one).
+  function hello(sid) {
+    const c = fresh(sid); if (!c) return '';
+    return `<div class="ch-pj-hello">${icon(c)}<b>New chat in ${esc(chanFace(c).label || nameOf(c))}</b><p>It follows this project’s instructions and memory.</p></div>`;
   }
 
   /* ---- the project page ---- */
@@ -255,12 +327,12 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
         : `<button type="button" class="ch-pjn-t${text ? '' : ' empty'}" data-pjedit="${k}">${esc(text || P.empty)}</button>`) + '</section>';
   }
   function threadList(c, v, list, ids) {
-    const by = { needs: [], running: [], done: [] };
+    const by = { needs: [], running: [], draft: [], done: [] };
     for (const s of list) by[stateOf(s, ids)].push(s);
     const row = (s, k) => `<button type="button" class="ch-pjr" data-pjthread="${esc(s.id)}" data-morph-key="pjr:${esc(s.id)}" data-pjstate="${k}"><i aria-hidden="true"></i><span><b>${esc(s.title || 'New chat')}</b><small>${esc(clip(lineOf(s, k), 120))}</small></span><time>${esc(ago(chanAt(s)))}</time></button>`;
     const done = v.pjAll === c.id ? by.done : by.done.slice(0, DONE_SHOWN);
     return `<section class="ch-pjt" data-pjpart="threads"><header><h3>Threads</h3><button type="button" data-pjchat aria-label="New chat in this project">${PLUS}<span>New chat</span></button></header>`
-      + (list.length ? [['needs', 'Needs you', by.needs], ['running', 'Running', by.running], ['done', 'Done', done]].filter(([k]) => by[k].length).map(([k, t, rows]) => `<div class="ch-pjg" data-pjgroup="${k}"><h4>${t}<small>${by[k].length}</small></h4>${rows.map(s => row(s, k)).join('')}</div>`).join('')
+      + (list.length ? [['needs', 'Needs you', by.needs], ['running', 'Running', by.running], ['draft', 'Draft', by.draft], ['done', 'Done', done]].filter(([k]) => by[k].length).map(([k, t, rows]) => `<div class="ch-pjg" data-pjgroup="${k}"><h4>${t}<small>${by[k].length}</small></h4>${rows.map(s => row(s, k)).join('')}</div>`).join('')
         + (done.length < by.done.length ? `<button type="button" class="ch-more" data-pjall>Show all ${by.done.length} done</button>` : '')
         : '<p class="ch-pj-teach">Work this project starts shows up here, with what needs you on top.</p>') + '</section>';
   }
@@ -298,14 +370,6 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
     toast(r?.ok ? '✓' : '!', r?.ok ? 'Saved · every chat in this project reads it' : r?.changed ? 'Not saved yet · it was changed elsewhere meanwhile' : 'Not saved · try again', r?.changed ? 3200 : 2000);
     if (W[w.id]) renderThreadNow(w);
   }
-  // A new chat that joins project `id`; Back from it is the project.
-  // It goes to the project's own agent; the window keeps the one it shows.
-  function chatIn(w, id) {
-    const c = rec(id); if (!c) return;
-    openNewDraft(w.id, '', { project: id, agent: listAgent(c) });
-    if (c.coordinator) ch(w.id).trail = [c.coordinator];
-    renderThreadNow(w);
-  }
   // The taps; false = not one of them.
   function click(e, id, w) {
     if (!on() || !w) return false;
@@ -317,7 +381,7 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
     const tb = hit('[data-pjtab]'); if (tb) { v.pjTab = tb.dataset.pjtab; renderThreadNow(w); return true; }
     const mn = hit('[data-pjmenu]'); if (mn) { openChannelSheet(id, c.id, mn); return true; }
     const th = hit('[data-pjthread]'); if (th) { openChat(id, th.dataset.pjthread, { via: 'link' }); return true; }
-    if (hit('[data-pjchat]')) { chatIn(w, c.id); return true; }
+    if (hit('[data-pjchat]')) { void chatIn(w, c.id); return true; }
     if (hit('[data-pjall]')) { v.pjAll = c.id; renderThreadNow(w); return true; }
     const ed = hit('[data-pjedit]');
     if (ed) { const part = ed.dataset.pjedit, text = NOTE.split(c.note)[part]; (v.pjEdits ||= {})[c.id + ':' + part] ||= { id: c.id, part, text, base: text }; renderThreadNow(w); const ta = elOf(id)?.querySelector(`[data-pjtext="${part}"]`); if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } return true; }
@@ -327,6 +391,6 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
   }
   function typed(id, field) { const ed = ch(id).pjEdits?.[byThread(W[id]?.thread)?.id + ':' + field.dataset.pjtext]; if (ed) ed.text = field.value; }
   const isCoordinator = sid => !!byThread(sid);
-  try { window.WizCore.projectTitle = title; window.WizCore.projectArchived = archived; window.WizCore.projectOfThread = ofThread; } catch (_) {}
-  return { chosen, agentOf: listAgent, click, enter, homeBody, homeOn, isCoordinator, newPick, ofThread, on, open, page, painted, rec, settle, slotOf, spaceNew: w => draftIn(w)?.id || '', typed };
+  try { window.WizCore.projectTitle = title; window.WizCore.projectNew = sid => on() && !!made()[sid]; window.WizCore.projectArchived = archived; } catch (_) {}
+  return { chosen, click, hello, homeBody, homeOn, isCoordinator, newPick, on, open, page, painted, rec, settle, typed };
 };

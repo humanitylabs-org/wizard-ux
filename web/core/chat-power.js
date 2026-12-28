@@ -467,8 +467,6 @@ window.WosChatPower = function chatPower(A) {
     // A channel's box keeps its own pick, painted in every box of that channel on this frame (wizard-ux issue 1309).
     // Never falls through to the window's New chat pick: a model the channel refuses (another agent's) changes nothing.
     if (sh.mode === 'new' && sh.chan) { if (A.setChanModel?.(sh.pane, { model: o.value, provider: o.provider, agent: o.agent })) toast('◇', `New posts here on ${o.name}`, 1400); return; }
-    // A project's new chat stays with that project's agent, as a channel's box does (core/chats-projects.js).
-    if (sh.mode === 'new' && o.agent && A.projects?.spaceNew(w) && o.agent !== A.winAgent(w)) { toast('!', `Set Project to None to chat on ${o.name}`, 2600); A.renderThreadNow(w); return; }
     if (sh.mode === 'new') { c.newModel = { model: o.value, provider: o.provider, ...(o.agent ? { agent: o.agent } : {}) }; toast('◇', o.private ? `New private chat on ${o.name}` : `New chat on ${o.name}`, 1400); if (w) (w.thread ? A.renderThreadNow(w) : A.renderChats(w)); return; }
     const s = LIVE.session(sh.sid); if (!s) return;
     // A Private model picked in a standard thread: a new private chat continues this conversation (quoted context);
@@ -766,9 +764,7 @@ window.WosChatPower = function chatPower(A) {
     // The channel this take started in: carried by the take (survives a reload), else pinned by the box mic's tap.
     const pins = typeof boxSpace !== 'undefined' ? boxSpace : null, pinned = !isNew ? undefined : typeof space === 'string' ? space : pins?.get(wid); pins?.delete(wid);
     // A channel's take: its box's own pick (issue 1309), and the window's New chat pick is left alone.
-    // Started in a project's new chat (core/chats-projects.js): filed there, on that project's agent and the chat's own model.
-    const pj = (pinned && A.projects?.rec(pinned)) || null;
-    const chanTake = isNew && !pj && (typeof pinned === 'string' || (!!A.chanBox?.(wid) && !w?.thread));
+    const chanTake = isNew && (typeof pinned === 'string' || (!!A.chanBox?.(wid) && !w?.thread));
     const nm = route || (isNew ? (chanTake ? A.chanModel?.(wid) : c.newModel) || null : null);
     // The thread's composer rides with the recording as ONE message (legacy H4): the words typed or pasted
     // there (a link, say) go before the transcript, its photos and files with the voice note, and the composer
@@ -779,7 +775,7 @@ window.WosChatPower = function chatPower(A) {
     const wasHere = !!w && w.thread === sid;
     // A take pinned to a channel with its route: that route's agent ('' = the main agent), never the agent this window
     // shows by the time it is saved (wizard-ux issue 1312).
-    const chanAgent = pj ? A.projects.agentOf(pj) : route && (typeof pinned === 'string' || A.projects?.on?.()) ? route.agent || '' : nm?.agent || A.winAgent(w);
+    const chanAgent = typeof pinned === 'string' && route ? route.agent || '' : nm?.agent || A.winAgent(w);
     const heldPick = isNew && !chanTake ? c.newModel : undefined; // cleared once saved (wizard-ux issue 2950, chats-send.js)
     follow(wid, true, sid);
     const instructions = H.viewContext(wid, 'a voice reply recorded in this thread');
@@ -802,10 +798,10 @@ window.WosChatPower = function chatPower(A) {
     }
     if (heldPick !== undefined && c.newModel === heldPick) c.newModel = null;
     sealed.done(it);
-    if (pinned && it?.sessionId) { if (pj) A.spaceMember?.(pinned, it.sessionId, true, it.agent || chanAgent); else A.spaceMember?.(pinned, it.sessionId, true); }
+    if (pinned && it?.sessionId) A.spaceMember?.(pinned, it.sessionId, true);
     // The channel box's own mic (General too): the feed brings the owner's post into view (wizard-ux issue 1291).
     if (typeof pinned === 'string' && it?.sessionId) A.chanOwnPost?.(pinned, it.agent || '');
-    if (isNew && !left && it?.sessionId && H.win(wid) === w && w.thread === sid && c.readNav === navAtSend) { if (pj) A.openChat(wid, it.sessionId, { keepTrail: true }); else A.openChat(wid, it.sessionId); A.renderChats(w); }
+    if (isNew && !left && it?.sessionId && H.win(wid) === w && w.thread === sid && c.readNav === navAtSend) { A.openChat(wid, it.sessionId); A.renderChats(w); }
     return it;
   }
   function paintMic(on, sid) {
@@ -952,7 +948,7 @@ window.WosChatPower = function chatPower(A) {
     if (t.closest('[data-chlatest]')) { const nb = A.elOf(id)?.querySelector('.ch-msgs'); if (nb) { follow(id, false); } return true; }
     if (t.closest('[data-chmic]')) {
       const sid = boxThread(w); if (!sid || !H.recordReply) return true;
-      if (!H.recordingFor?.()) { const sp = sid === '__new__' ? A.chanSpaceOf?.(w) : null; if (typeof sp === 'string') boxSpace.set(id, sp); else boxSpace.delete(id); }
+      if (!H.recordingFor?.()) { const sp = sid === '__new__' && !w.thread ? A.chanSpaceOf?.(w) : null; if (typeof sp === 'string') boxSpace.set(id, sp); else boxSpace.delete(id); }
       const r = H.recordReply(id, sid);
       Promise.resolve(r).then(st => { if (st === 'busy') toast('…', 'Finishing the last recording', 1400); });
       return true;

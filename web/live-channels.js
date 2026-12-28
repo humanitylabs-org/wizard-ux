@@ -120,9 +120,19 @@ window.WizCore.liveParts.channels = function () {
      * 3317), so its making is finished here, with the same id. Asked once per page and project. */
     const MADE = new Set();
     async function makeCoordinator(id, ag, sid) {
-      try { await req('/wizard/hermes/api/sessions' + (ag !== 'hermes' ? `?agent=${encodeURIComponent(ag)}` : ''), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source: 'wizard-mobile', id: sid, ...(ag !== 'hermes' ? { agent: ag } : {}) }) }); } catch (e) { if (e?.status !== 409) return ''; } // (409: it is there already)
-      if (!(await move(sid, id, ag)).ok) return '';
+      if (!await makeChat(id, ag, sid)) return '';
       MADE.add(id); return sid;
+    }
+    // An empty chat of the channel's agent, filed in that channel; its id, or '' when it can't be made.
+    async function makeChat(id, ag, sid, route = null) {
+      try { await req('/wizard/hermes/api/sessions' + (ag !== 'hermes' ? `?agent=${encodeURIComponent(ag)}` : ''), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source: 'wizard-mobile', id: sid, ...(route || {}), ...(ag !== 'hermes' ? { agent: ag } : {}) }) }); } catch (e) { if (e?.status !== 409) return ''; } // (409: it is there already)
+      return (await move(sid, id, ag)).ok ? sid : '';
+    }
+    const newId = () => { const uuid = globalThis.crypto?.randomUUID?.(); return uuid ? `wizard_${now()}_${uuid.replaceAll('-', '').slice(0, 12)}` : ''; };
+    // A new chat of project `id` (wizard-ux issue 3317): `sid` = one made before and never written in, made sure of again.
+    async function chat(id, sid = '', route = null) {
+      const c = doc?.channels.find(x => x.id === id), to = c && !c.kind ? sid || newId() : '';
+      return to ? makeChat(id, agentKey(c.agent), to, route) : '';
     }
     async function coordinator(id) {
       const c = doc?.channels.find(x => x.id === id); if (!c || c.kind) return '';
@@ -133,8 +143,7 @@ window.WizCore.liveParts.channels = function () {
         if (!Array.isArray(at?.tags) || at.channel === id || at.tags.includes(id)) { MADE.add(id); return c.coordinator; }
         return makeCoordinator(id, ag, c.coordinator);
       }
-      const uuid = globalThis.crypto?.randomUUID?.(); if (!uuid) return '';
-      const sid = `wizard_${now()}_${uuid.replaceAll('-', '').slice(0, 12)}`;
+      const sid = newId(); if (!sid) return '';
       // Claim first: a device that loses the race (or a box that keeps no coordinator) makes no empty chat of its own.
       const r = await send(CHANNELS_URL, 'PATCH', { id, claimCoordinator: sid });
       const got = r.ok && typeof r.body?.coordinator === 'string' && SID.test(r.body.coordinator) ? r.body.coordinator : '';
@@ -221,7 +230,7 @@ window.WizCore.liveParts.channels = function () {
     }
     // A window coming back to the front reads again at once (another device may have pinned or sorted meanwhile).
     const fresh = () => { readAt = 0; for (const f of FEEDS.values()) f.at = 0; };
-    return { state, pull, patch, create, move, moves, covers, editCovers, editNote, coordinator, feed, rows, find, fresh, get off() { return off; } };
+    return { state, pull, patch, create, move, moves, covers, editCovers, editNote, coordinator, chat, feed, rows, find, fresh, get off() { return off; } };
   }
   /* ---- end channel store ---- */
   /* ---- channel reads (wizard-agent-service issue 471) ----
