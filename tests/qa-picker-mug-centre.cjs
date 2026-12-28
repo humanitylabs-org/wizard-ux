@@ -17,26 +17,28 @@ const APPS = [['morning-report', 'Morning Report'], ['morning', 'Morning'], ['wi
 async function ink(page, sel) {
   const tile = page.locator(sel + ' .vc-tile'); await tile.scrollIntoViewIfNeeded();
   const r = await tile.boundingBox(), clip = { x: Math.floor(r.x), y: Math.floor(r.y), width: 57, height: 57 }, mid = [r.x - clip.x + 28, r.y - clip.y + 28];
-  const png = (await page.screenshot({ clip })).toString('base64');
-  return page.evaluate(async ([png, sel, k, mid]) => {
-    const im = new Image(); im.src = 'data:image/png;base64,' + png; await im.decode();
-    const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0);
-    const d = x.getImageData(0, 0, c.width, c.height).data, at = (q, y) => (y * c.width + q) * 4, bg = at(Math.round(6 * k), Math.round(c.height / 2)), edge = 10 * k   /* clear of the rim and the ✕ */;
+  const shot = async () => (await page.screenshot({ clip })).toString('base64'), glyph = tile.locator('.sgi');
+  const shown = await shot(); await glyph.evaluate(g => { g.style.visibility = 'hidden'; });   // the ink = what goes with the mark
+  const bare = await shot(); await glyph.evaluate(g => { g.style.visibility = ''; });
+  return page.evaluate(async ([shown, bare, sel, k, mid]) => {
+    const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
+    const read = async png => { const im = new Image(); im.src = 'data:image/png;base64,' + png; await im.decode(); c.width = im.width; c.height = im.height; x.drawImage(im, 0, 0); return x.getImageData(0, 0, c.width, c.height).data; };
+    const d = await read(shown), o = await read(bare), at = (q, y) => (y * c.width + q) * 4, edge = 10 * k;
     let s = 0, X = 0, Y = 0, l = 1e9, r = 0, t = 1e9, b = 0;
     for (let y = edge; y < c.height - edge; y++) for (let q = edge; q < c.width - edge; q++) {
-      const i = at(q, y), v = Math.abs(d[i] - d[bg]) + Math.abs(d[i + 1] - d[bg + 1]) + Math.abs(d[i + 2] - d[bg + 2]); if (v < 60) continue;
+      const i = at(q, y), v = Math.abs(d[i] - o[i]) + Math.abs(d[i + 1] - o[i + 1]) + Math.abs(d[i + 2] - o[i + 2]); if (v < 60) continue;
       s += v; X += v * (q + .5); Y += v * (y + .5); l = Math.min(l, q); r = Math.max(r, q + 1); t = Math.min(t, y); b = Math.max(b, y + 1);
     }
     const n = v => +v.toFixed(2), box = e => { const g = e.getBoundingClientRect(); return [g.width, g.height].map(v => +v.toFixed(1)).join('x'); };
     const T = document.querySelector(sel + ' .vc-tile'), G = T.querySelector('.sgi');
     return { x: n(X / s / k - mid[0]), y: n(Y / s / k - mid[1]), ink: [n((r - l) / k), n((b - t) / k)].join('x'), tile: box(T), glyph: box(G), hit: box(T.parentElement), colour: getComputedStyle(G).backgroundColor };
-  }, [png, sel, DSF, mid]);
+  }, [shown, bare, sel, DSF, mid]);
 }
 
 (async () => {
   const browser = await pw.chromium.launch();
   try {
-    for (const width of [412, 1440]) for (const skin of ['nebula', 'grove']) {
+    for (const width of [412, 1440]) for (const skin of ['nebula', 'obsidian-light']) {
       const name = `${width}-${skin}`;
       const b = await boot(browser, { view: 'ai-apps', width, height: 844, apps: APPS, dsf: DSF, init: `localStorage.setItem('wos.skin', '${skin}'); localStorage.setItem('wos.skin.layout:ai-apps.pins', '["notes"]')` });
       try {
