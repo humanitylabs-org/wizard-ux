@@ -1316,8 +1316,8 @@ html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-pbar > .ch-
   background-color: color-mix(in srgb, var(--wz-text, white) 12%, var(--wz-surface-raised, var(--wz-panel, color-mix(in srgb, white 9%, black))));
 }
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-pbar > .ch-ppill:focus-visible { outline: 2px solid var(--wz-accent, color-mix(in srgb, white 60%, blueviolet)); outline-offset: -2px; }
-/* Inbox and Sent (wizard-ux issues 2483 and 2725): the phone's two equal tabs in its 224 px bar (core/inbox-sent-tabs.css),
- * at this bar's 48 px height. */
+/* Inbox and Sent (wizard-ux issues 2483 and 2725): the phone's equal tabs (core/inbox-sent-tabs.css), at this bar's
+ * 48 px height and its own width (section 4 below). */
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-ist .ch-pbar > .ch-ppill { flex: 1 1 0; width: 0; padding: 0 8px; text-align: center; }
 /* A narrower pane (a window under 1200 px, or one the owner dragged narrower): tighter pills, so no word clips. */
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-pills > .ch-pdock { container-type: inline-size; }
@@ -1614,7 +1614,15 @@ html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-pil
   background-image: linear-gradient(var(--dcl-bar), var(--dcl-bar));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dcl-accent) 16%, transparent), 0 6px 20px color-mix(in srgb, black 32%, transparent);
 }
-html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-ist > .ch-pdock > .ch-pbar:not(#_) { width: 224px; }
+/* 288 px wide (wizard-ux issue 3293), its tabs sharing it equally; a pane under 376 px takes the room there is, still
+ * 12 px clear on each side (max-width above). Three tabs (the Chat view on) keep only 4 px beside their words, and in
+ * such a pane wear smaller words and a closer count, no larger at Large or Larger text, so Sent's count is never cut. */
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-ist > .ch-pdock > .ch-pbar:not(#_) { width: 288px; }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-ist > .ch-pdock > .ch-pbar:has(> [data-chpill="chat"]) > .ch-ppill:not(#_) { padding: 0 4px; }
+@container (max-width: 375px) {
+  html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-ist > .ch-pdock > .ch-pbar:has(> [data-chpill="chat"]) > .ch-ppill:not(#_) { font-size: min(.875rem, calc(.875rem / var(--wz-text-scale))); }
+  html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-ist > .ch-pdock > .ch-pbar:has(> [data-chpill="chat"]) > .ch-ppill > .ch-pbadge:not(#_) { margin-left: 4px; font-size: min(.6875rem, calc(.6875rem / var(--wz-text-scale))); }
+}
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-pbar > .ch-ppill.on:not(#_) { background-color: var(--dcl-on); color: var(--wz-text, white); }
 
 /* One title bar across apps (wizard-ux issue 3219; on for everyone, no switch).
