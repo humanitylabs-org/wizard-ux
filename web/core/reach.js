@@ -370,15 +370,24 @@
     if (noticeWatch && !was && globalThis.document && !document.hidden) { clearTimeout(restartTimer); restartTimer = setTimeout(restartPoll, 5000); }
   }
   // Once the box is back, status.js hands over one short line ("Back after a restart (system update, 2 min)") that sits
-  // in the open chat, where the restart note sat, for a couple of minutes (wizard-os#1650). Returns whether a chat or
-  // the voice dock showed it, so status.js can fall back to its top pill.
+  // in the open chat, where the restart note sat, for a couple of minutes (wizard-os#1650). Only there: with no message
+  // box on screen it is status.js's top pill for a few seconds, never a panel over a list (wizard-ux issue 3312).
+  // Returns whether a chat in view showed it, so status.js knows to use the pill. A tap, a swipe or Back ends it (endBack).
   let backLine = '', backTimer = 0;
   function noteBack(text, ms) {
     backLine = String(text || ''); clearTimeout(backTimer); backTimer = 0;
     if (backLine && ms > 0) backTimer = setTimeout(() => noteBack(''), ms);
     restartChanged();
-    return !!backLine && [...(document.querySelectorAll?.('[data-restart-notice]') || [])].some(n => n.getClientRects?.().length);
+    return !!backLine && [...(document.querySelectorAll?.('[data-restart-notice]') || [])].some(inView);
   }
+  // A message box can be laid out and still not be seen: under the Chats list, or on the screen next door.
+  function inView(n) {
+    const r = n.getClientRects?.()[0]; if (!r) return false;
+    const top = document.elementFromPoint?.((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+    return !document.elementFromPoint || !!top && n.contains(top);
+  }
+  /** The owner is done with the back line: it goes at once and stays away on this device. */
+  function endBack() { if (!backLine) return false; noteBack(''); return true; }
   const noteShown = () => !!(restartState() || backLine);
   let restart = null, restartDownAt = 0, restartTimer = 0, restartAsk = '', restartPolledAt = 0;
   const restartPick = h => ({ phase: ['waiting', 'ready', 'overdue'].includes(h.phase) ? h.phase : 'waiting',
@@ -405,8 +414,8 @@
   function restartKeepMissing() {
     for (const f of document.querySelectorAll?.('.ch-compose') || []) if (f.getClientRects?.().length && !f.querySelector('[data-restart-notice]')) return true;
     // Leaving a thread for the Chats list hides the box that held the note: put it on its own panel at once, not at the
-    // next poll (wizard-ux issue 1432).
-    if (![...(document.querySelectorAll?.('[data-restart-notice]') || [])].some(n => n.getClientRects?.().length)) return true;
+    // next poll (wizard-ux issue 1432). The back line stays behind with its box.
+    if (restartState() && ![...(document.querySelectorAll?.('[data-restart-notice]') || [])].some(n => n.getClientRects?.().length)) return true;
     return false;
   }
   function restartKeepWatch() {
@@ -501,7 +510,7 @@
   }
   function restartNoticeHtml() {
     const st = restartState();
-    if (!st) return backLine ? `<span data-restart-back>✓ ${esc(backLine)}</span>` : '';
+    if (!st) return backLine ? `<span data-restart-back>✓ ${esc(backLine)}</span><button type="button" class="rs-x" data-restart-back-x aria-label="Dismiss">×</button>` : '';
     const n = st.held;
     const saved = n ? ` · ${n === 1 ? '1 message' : n + ' messages'} saved, sent after the restart` : ' · new messages are saved and sent after the restart';
     if (st.phase === 'restarting') return `<b>Wizard is restarting</b><span>Messages are saved and send by themselves.</span>`;
@@ -513,25 +522,36 @@
     return `<b>Wizard wants to restart</b><span>${count === 1 ? '1 chat is' : `${count || 'Some'} chats are`} still running${list ? ': ' + list : ''}.</span>`
       + `<span class="rs-acts"><button type="button" data-restart-choice="wait"${busy}>Wait longer</button><button type="button" data-restart-choice="now"${busy}>Restart now</button></span>`;
   }
+  /* The phone's screen makes room for the floating note, so it covers no list row and no app (wizard-ux issue 3312):
+   * --rs-h is its height, which core/graceful-restart.css takes off the bottom of the screen above the bar. */
+  const floatSize = typeof ResizeObserver === 'function' ? new ResizeObserver(floatRoom) : null;
+  let floatSeen = null;
+  function floatRoom() {
+    const root = document.documentElement, el = document.querySelector?.('.ch-restart-notice.float') || null;
+    if (el !== floatSeen) { floatSize?.disconnect(); floatSeen = el; if (el) floatSize?.observe(el); }
+    if (el) root.style?.setProperty('--rs-h', `${el.offsetHeight || 0}px`); else root.style?.removeProperty('--rs-h');
+  }
   /** Called by the outbox's notice painter with the visible composer/voice-dock hosts. */
   function paintRestart(hosts) {
     if (!document.body) return;
-    const html = restartNoticeHtml();
+    const html = restartNoticeHtml(), back = !restartState();
+    if (back) hosts = hosts.filter(host => host.classList?.contains('ch-compose'));
     for (const el of document.querySelectorAll('[data-restart-notice]')) if (!html || !hosts.includes(el.parentElement)) el.remove();
-    if (!html) return;
-    for (const host of hosts) {
+    for (const host of html ? hosts : []) {
       let el = host.querySelector('[data-restart-notice]');
       if (!el) {
         el = document.createElement('div'); el.dataset.restartNotice = ''; el.className = 'ch-restart-notice';
         el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
-        el.addEventListener('click', e => { const b = e.target.closest?.('[data-restart-choice]'); if (b && !b.disabled) void restartChoose(b.dataset.restartChoice); });
+        el.addEventListener('click', e => { const b = e.target.closest?.('[data-restart-choice]'); if (b && !b.disabled) void restartChoose(b.dataset.restartChoice); else if (!restartState()) endBack(); });
+        window.WizCore?.swipeAway?.(el, { enabled: () => !!backLine && !restartState(), onDismiss: endBack });
         host.appendChild(el);
       }
       // No message box on screen (the phone Chats list, a desktop with no chat open): the host is a dock layer or the
       // page itself, so the note floats on its own panel (tweak.css .float), never over the header (issue 1362).
-      el.classList?.toggle('float', !host.classList?.contains('ch-compose'));
+      el.classList?.toggle('float', !host.classList?.contains('ch-compose')); el.classList?.toggle('back', back);
       if (el.innerHTML !== html) el.innerHTML = html;
     }
+    floatRoom();
   }
   // Hidden: the next health read is not kept waiting either (wizard-ux issue 2332); showing the page reads at once.
   globalThis.document?.addEventListener?.('visibilitychange', () => { if (!document.hidden) void restartPoll(); else if (!restart) { clearTimeout(restartTimer); restartTimer = 0; } });
@@ -551,6 +571,7 @@
     restart: restartState,
     watchNotice,
     noteBack,
+    endBack,
     restartHeld,
     restartChoose,
     paintRestart,

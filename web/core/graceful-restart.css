@@ -18,3 +18,14 @@ html:root .ch-held-line svg { width: 16px; height: 16px; flex: none; fill: none;
    taps. The note then floats on its own opaque panel above the dock and the new-chat button, clear of the header,
    and takes taps itself (wizard-ux issue 1362, third review; core/reach.js paintRestart sets .float). */
 html:root .ch-restart-notice.float { position: fixed; z-index: 60; left: 50%; transform: translateX(-50%); width: min(440px, calc(100vw - 32px)); bottom: calc(var(--safe-b, 0px) + var(--dock-h, 64px) + 84px); margin: 0; padding: 10px 12px; box-sizing: border-box; pointer-events: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 6px 24px color-mix(in srgb, black 35%, transparent); }
+/* The back line is done once read: a tap anywhere on it, its x or a swipe ends it (wizard-ux issue 3312). */
+html:root .ch-restart-notice.back { flex-wrap: nowrap; justify-content: space-between; cursor: pointer; }
+html:root .ch-restart-notice .rs-x { flex: none; display: grid; place-items: center; width: 1.75rem; height: 1.75rem; min-width: 0; min-height: 0; margin: -.3rem -.35rem -.3rem 0; padding: 0; border: 0; border-radius: 50%; box-shadow: none; background: transparent; color: var(--ink-2); font: inherit; font-size: 1.1rem; line-height: 1; cursor: pointer; }
+/* The phone: the floating note has its own row right above the bar, and the list or app ends above it, as the top pills
+   make room at the top (--rs-h: core/reach.js floatRoom). A margin, so every layout's own bottom edge still holds. */
+html:root:not([data-shell="desktop"]) .ch-restart-notice.float { bottom: calc(var(--safe-b, 0px) + var(--dock-h, 64px) + 8px); }
+html:root:not([data-shell="desktop"]) .device:has(.ch-restart-notice.float) .tiles { margin-bottom: calc(var(--rs-h, 0px) + 16px); }
+/* With no message box on screen it is the top pill for a few seconds: all of its words, on two lines on a narrow phone. */
+html:root .wx-banner[data-wxback] { height: auto; min-height: 1.75rem; border-radius: 14px; cursor: pointer; }
+html:root .wx-banner[data-wxback] .wx-row { height: auto; }
+html:root .wx-banner[data-wxback] .wx-s { white-space: normal; text-wrap: balance; padding: 5px 0; line-height: 1.3; }

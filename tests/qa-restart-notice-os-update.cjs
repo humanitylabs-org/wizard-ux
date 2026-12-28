@@ -95,7 +95,7 @@ const clockOf = s => { const m = /(\d+):(\d\d)\s*$/.exec(s || ''); return m ? +m
     installing = false;
     await page.evaluate(() => window.WosUpdates.load(true));
     await page.waitForFunction(() => !/\d:\d\d/.test(document.getElementById('wxBanners')?.innerText || ''), null, { timeout: 20000 });
-    // The end line goes in the open chat or above the voice dock (WizReach.noteBack), else in the top pill.
+    // The end line goes in the open chat (WizReach.noteBack), else in the top pill.
     await page.waitForFunction(() => /WizardOS updated|Back after a restart/.test(document.body.innerText), null, { timeout: 10000 }).catch(() => {});
     report.finished = ((await page.locator('body').innerText()).match(/(WizardOS updated|Back after a restart)[^\n]*/) || [''])[0];
     await page.screenshot({ path: path.join(out, 'finished.png') });
