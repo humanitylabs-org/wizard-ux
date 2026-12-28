@@ -128,6 +128,7 @@ export function channelBox({ channels = [], sort = 'az', members = {}, threads =
     }
     if (u.pathname === '/wizard/v1/channels/tags') {
       if (!box.tags) return bad(404, 'not_found')
+      if (method === 'GET') { const sessionId = u.searchParams.get('sessionId'), agent = u.searchParams.get('agent') || 'hermes', k = agent + '|' + sessionId; return answer(200, { sessionId, agent, channel: box.members[k] || null, tags: tagsOf(k) }) }
       const c = box.channels.find(x => x.id === (body.add || body.remove)); if (!c) return bad(404, 'channel_not_found')
       if (body.agent && body.agent !== c.agent) return bad(409, 'agent_mismatch')
       const k = c.agent + '|' + body.sessionId, all = tagsOf(k).filter(x => x !== c.id).concat(body.add ? [c.id] : [])

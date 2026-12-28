@@ -190,7 +190,7 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
             await wait(async () => entry.runs, x => x.length === n + 1, id + ': the voice note is sent');
             S['voice-' + id] = entry.runs[n]; assert.equal(entry.runs[n].agent.replace(/^hermes$/, ''), agent, id + ': spoken, its agent'); assert.match(entry.runs[n].input, /typed two[\s\S]*said aloud/); await joined(entry.runs[n].session, id); await nap(1500);
           }
-          assert.equal(entry.writes.filter(x => /membership/.test(x.path)).length, 4, 'each filed once');
+          assert.equal(entry.writes.filter(x => /membership/.test(x.path) && !/-lead$/.test(x.body.sessionId)).length, 4, 'each filed once');
           // recorded in one project's new chat, sent while another agent's new chat is open: each keeps its own words
           const open = async id => { await home(); await tapAt(`.ch-pjc[data-chchan="${id}"]`); await wait(thread, t => t?.pj, id); await tab('threads'); await tapAt('[data-pjchat]'); await seen('.ch-pjpick').waitFor(); };
           await open('trip'); await tapAt('.ch-thread [data-chmic]'); await nap(1200); await field().fill('words for trip'); await nap(400);

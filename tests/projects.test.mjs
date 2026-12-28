@@ -123,7 +123,7 @@ test('#3317 Chats opens on Projects once; the view the owner picks after that st
 });
 
 test('#3317 a project opens as its coordinator, made on the first open; Other and Alerts are no project', async () => {
-  const t = projects({ chans: [CHAN('trip', { coordinator: 'coord' }), CHAN('ops'), { id: 'alerts', kind: 'alerts', agent: 'hermes', name: 'Alerts' }] });
+  const t = projects({ chans: [CHAN('trip', { coordinator: 'coord' }), CHAN('ops'), { id: 'alerts', kind: 'alerts', agent: 'hermes', name: 'Alerts' }], rows: [...ROWS(), COORD] });
   assert.equal(t.P.open(t.W.w, 'trip'), true); assert.deepEqual(t.calls, [['open', 'w', 'coord']]);
   assert.equal(t.P.open(t.W.w, 'ops'), true); await tick(); await tick(); assert.deepEqual(t.calls.slice(1), [['coordinator', 'ops'], ['open', 'w', 'made-ops']]);
   assert.equal(t.P.open(t.W.w, '__general__'), false); assert.equal(t.P.open(t.W.w, 'alerts'), false);
@@ -198,6 +198,25 @@ test('the note: shown at once, saved on the box, read by the other device; offli
   b.offline = true;
   assert.equal(await b.coordinator('trip'), '', 'offline: no coordinator, nothing claimed');
   assert.equal(box.channels.find(c => c.id === 'trip').coordinator, undefined);
+});
+
+test('#3317 making a project\'s chat was cut off after the claim: the next open, on any device, finishes it with the same id (main and routed)', async () => {
+  for (const [id, agent] of [['trip', 'hermes'], ['ops', 'host-ops']]) for (const step of [1, 2]) { // 1: the chat, 2: its filing
+    const box = channelBox({ channels: CHS(), tags: true }), a = channelDevice(box), b = channelDevice(box); await a.pull(); await b.pull();
+    const real = box.req; let seen = 0;
+    box.req = (url, init = {}) => { if (/api\/sessions/.test(url) && init.method === 'POST' && step === 1 || /membership/.test(url) && step === 2) { if (!seen++) box.fail(1); } return real(url, init); };
+    assert.equal(await a.coordinator(id), '', 'cut off'); await settle(); await b.pull();
+    const sid = box.channels.find(c => c.id === id).coordinator; assert.ok(sid); assert.equal(box.members[agent + '|' + sid], undefined);
+    assert.equal(await b.coordinator(id), sid); assert.equal(box.members[agent + '|' + sid], id, 'filed'); assert.equal(box.made.at(-1).id, sid); assert.equal(box.made.at(-1).agent, agent);
+    const n = box.log.length; assert.equal(await b.coordinator(id), sid); assert.equal(box.log.length, n, 'asked once');
+  }
+});
+
+test('#3317 a note saved offline changes nothing here, says so, and saves on the next try', async () => {
+  const box = channelBox({ channels: CHS() }), a = channelDevice(box); box.channels[0].note = 'Old'; await a.pull();
+  const save = () => a.editNote('trip', n => (n === 'Old' ? 'Mine' : null)), here = () => a.state().channels.find(c => c.id === 'trip').note;
+  a.offline = true; for (let i = 0; i < 2; i++) { const r = await save(); assert.equal(r.ok, false); assert.equal(r.changed, undefined, 'never "changed elsewhere"'); assert.equal(here(), 'Old'); }
+  a.offline = false; assert.ok((await save()).ok); assert.equal(box.channels[0].note, 'Mine'); assert.equal(here(), 'Mine');
 });
 
 test('#3317 two devices: one saves the instructions while the other, with a stale list, saves the memory: both are kept', async () => {
@@ -281,4 +300,12 @@ test('#3317 the phone\'s orb in front of a project\'s new chat: its take carries
   const view = (space, box, agent = '') => { const { viewOf } = ctx.WizCore.appParts.viewvoice({ agentApp: () => ({ agent, name: 'Ops' }), agentWin: () => false, appVars: { W: { w: { id: 'w', app: 'chats', thread: '__new__' } } }, LIVE: null, mainChats: () => false, winTitle: () => 'New chat', CHATS: { winAgent: () => agent, chanSpaceOf: () => space, chanBox: () => box, isHosted: () => false } }); const { box: b, space: s, chanAgent } = viewOf('w'); return [b, s, chanAgent]; };
   assert.deepEqual(view('trip', 'new'), ['new', 'trip', '']); assert.deepEqual(view('ops', 'agentnew:ops', 'ops'), ['agentnew:ops', 'ops', 'ops']);
   assert.deepEqual(view(null, 'new'), ['new', undefined, undefined], 'no project: only its own words'); assert.deepEqual(view(null, ''), [undefined, undefined, undefined], 'off');
+});
+
+test('#3317 the agent of a project\'s new chat counts only while Projects is on, in the window that writes it', () => {
+  const src = read('web/core/chats.js').split('\n').find(l => l.startsWith('  function winAgent(w)')), W = { w: { id: 'w', thread: '__new__', newIn: { project: 'ops', agent: 'ops' } } };
+  const ctx = vm.createContext({ W, owner: id => String(id).split('::')[0], focusOf: () => null, focusedAgent: () => '', AGS: () => ({ isOther: a => a === 'ops' }) }); ctx.window = ctx; let on = true; ctx.WizCore = { projectsOn: () => on };
+  vm.runInContext(src + ';this.f = winAgent;', ctx);
+  assert.equal(ctx.f(W.w), 'ops'); assert.equal(ctx.f({ id: 'w::side', thread: null }), '', 'the list beside it stays as it was');
+  W.w.thread = 'other'; assert.equal(ctx.f(W.w), ''); W.w.thread = '__new__'; on = false; assert.equal(ctx.f(W.w), '', 'switched off');
 });

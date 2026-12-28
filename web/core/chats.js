@@ -454,7 +454,7 @@ window.WizCore.chats = function createChats(H) {
    * conversation title and model picker without repeating the agent banner. ---- */
   const AGS = () => window.WosAgents || null;
   // (A new chat started in a project belongs to that project's agent while it is written: core/chats-projects.js newIn.)
-  function winAgent(w) { const o = (w && W[owner(w.id)]) || w; if (o?.newIn && o.thread === '__new__' && w.id === o.id) { const a = o.newIn.agent; return a && (!AGS() || AGS().isOther(a)) ? a : ''; } const f = focusOf(o), id = focusedAgent(f) || o?.agent || ''; const A = AGS(); return id && (!A || A.isOther(id)) ? id : ''; }
+  function winAgent(w) { const o = (w && W[owner(w.id)]) || w; if (o?.newIn && o.thread === '__new__' && w.id === o.id && window.WizCore.projectsOn?.()) { const a = o.newIn.agent; return a && (!AGS() || AGS().isOther(a)) ? a : ''; } const f = focusOf(o), id = focusedAgent(f) || o?.agent || ''; const A = AGS(); return id && (!A || A.isOther(id)) ? id : ''; }
   // The thread row this window shows. A window focused on an agent lists that agent's rows, so a same-id thread
   // opened from it is that agent's row; anything else (All, the main agent, a main thread opened from a link while
   // an agent is focused) keeps the shared lookup. Watcher actions then scope to this row's own owner.

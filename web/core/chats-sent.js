@@ -115,7 +115,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
    * with the first one (the tag list's change repaints the list). */
   const BOX_TAG_KINDS = new Set(['daily', 'alerts']);
   function tagsHidden(w) {
-    if (!w || sentTab(w) === 'tags' || typeof channelsFor !== 'function') return false;
+    if (!w || sentTab(w) === 'tags' || (typeof projects !== 'undefined' && projects?.on()) || typeof channelsFor !== 'function') return false;
     try {
       const o = W[owner(w.id)] || w, base = { id: '__tags-when-added__', focus: o.chan ? o.chan.prev || null : o.focus || null };
       const st = LIVE.chanStore?.state?.(), kind = id => (st?.channels || []).find(c => c && c.id === id)?.kind || '';

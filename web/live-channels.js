@@ -96,27 +96,43 @@ window.WizCore.liveParts.channels = function () {
       });
       return send(CHANNELS_URL, 'PATCH', body, opts);
     }
-    // A project's note changed from the box's current text (`change(note)` -> the new one), so an edit another device saved
-    // to its other part is kept (wizard-ux issue 3317): the box refuses an edit of a text changed since (409) and this
-    // reads it and tries again. An older box does not know `noteWas` (400): it gets the plain edit.
+    // A project's note changed from the box's current text (`change(note)` -> the new one, null = leave it), so an edit
+    // another device saved is kept (wizard-ux issue 3317): the box refuses an edit of a text changed since (409) and this
+    // reads it and tries again. Shown once the box has it, never before: offline nothing is changed here either. An older
+    // box does not know `noteWas` (400): it gets the plain edit.
     async function editNote(id, change) {
       let r = { ok: false, status: 0 };
       for (let i = 0, plain = false; i < 6; i++) {
-        await writes; await reading; await pull();
-        const c = doc?.channels.find(x => x.id === id); if (!c) return { ok: false, status: 404 };
-        const was = c.note || '', note = change(was); if (note === null) return { ok: false, status: 409, changed: true }; // (`change` gave up)
-        r = await patch({ id, note, ...(plain ? {} : { noteWas: was }) }, { quiet: true });
+        await writes;
+        let c = null; try { c = clean(await (await req(CHANNELS_URL, { cache: 'no-store' })).json())?.channels.find(x => x.id === id); } catch (e) { return { ok: false, status: e?.status || 0 }; }
+        if (!c) return { ok: false, status: 404 };
+        const was = c.note || '', note = change(was); if (note === null) return { ok: false, status: 409, changed: true };
+        r = await send(CHANNELS_URL, 'PATCH', { id, note, ...(plain ? {} : { noteWas: was }) }, { quiet: true });
+        if (r.ok) edit(d => { const x = d.channels.find(y => y.id === id); if (x) { if (note) x.note = note; else delete x.note; } });
         if (r.status === 400 && !plain) plain = true; else if (r.status !== 409) break;
       }
       return r;
     }
     /* Projects (wizard-ux issue 3201, switch wizard/projects): the project's coordinator chat. The first open claims a
      * new id on the box, which keeps the first claim when two devices open the project at once (both then open the
-     * same chat); the winner then makes that empty chat of the project's agent and files it. '' when it can't be made (offline, older box). */
+     * same chat); the winner then makes that empty chat of the project's agent and files it. '' when it can't be made (offline, older box).
+     * Filing is the last step: a claimed chat the box says is not in the project was cut off on the way (wizard-ux issue
+     * 3317), so its making is finished here, with the same id. Asked once per page and project. */
+    const MADE = new Set();
+    async function makeCoordinator(id, ag, sid) {
+      try { await req('/wizard/hermes/api/sessions' + (ag !== 'hermes' ? `?agent=${encodeURIComponent(ag)}` : ''), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source: 'wizard-mobile', id: sid, ...(ag !== 'hermes' ? { agent: ag } : {}) }) }); } catch (e) { if (e?.status !== 409) return ''; } // (409: it is there already)
+      if (!(await move(sid, id, ag)).ok) return '';
+      MADE.add(id); return sid;
+    }
     async function coordinator(id) {
       const c = doc?.channels.find(x => x.id === id); if (!c || c.kind) return '';
-      if (c.coordinator) return c.coordinator;
-      const ag = agentKey(c.agent), q = ag !== 'hermes' ? `?agent=${encodeURIComponent(ag)}` : '';
+      const ag = agentKey(c.agent);
+      if (c.coordinator) {
+        if (MADE.has(id)) return c.coordinator;
+        let at = null; try { at = await (await req(`/wizard/v1/channels/tags?sessionId=${encodeURIComponent(c.coordinator)}&agent=${encodeURIComponent(ag)}`, { cache: 'no-store' })).json(); } catch (_) { return c.coordinator; } // (offline or an older box: as it is)
+        if (!Array.isArray(at?.tags) || at.channel === id || at.tags.includes(id)) { MADE.add(id); return c.coordinator; }
+        return makeCoordinator(id, ag, c.coordinator);
+      }
       const uuid = globalThis.crypto?.randomUUID?.(); if (!uuid) return '';
       const sid = `wizard_${now()}_${uuid.replaceAll('-', '').slice(0, 12)}`;
       // Claim first: a device that loses the race (or a box that keeps no coordinator) makes no empty chat of its own.
@@ -125,9 +141,7 @@ window.WizCore.liveParts.channels = function () {
       if (!got) return '';
       edit(d => { const x = d.channels.find(y => y.id === id); if (x) x.coordinator = got; });
       if (got !== sid) return got;
-      try { await req('/wizard/hermes/api/sessions' + q, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source: 'wizard-mobile', id: sid, ...(q ? { agent: ag } : {}) }) }); } catch (_) { return ''; }
-      if (!(await move(sid, id, ag)).ok) return '';
-      return got;
+      return makeCoordinator(id, ag, sid);
     }
     // A new channel needs the box's id: it shows once the box answers (null = not made).
     async function create(name, agent = '') {

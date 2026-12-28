@@ -727,7 +727,7 @@ test('voice: the orb and the box mic in front of a channel start a new chat ther
   assert.equal((app.match(/\.\.\.pinSpace\(s?v\)/g) || []).length, 4, 'the agent path, deliverToView, the take with files, and an interrupted take');
   const desk = readFileSync(new URL('../web/desktop/desktop.js', import.meta.url), 'utf8');
   const vLine = lineOf(desk, 'vSpace = !forceNew && vTarget ?').trim();
-  const deskTake = (forceNew, vTarget, spaceOf) => runRecording('var vSpace, vBox;\n' + vLine + '\nglobalThis.out = { vSpace, vBox };', { forceNew, vTarget, W: { w1: {} }, CHATS: { chanSpaceOf: spaceOf, chanBox: id => 'box:' + id } }).out;
+  const deskTake = (forceNew, vTarget, spaceOf) => runRecording('var vSpace, vBox;\n' + vLine + '\nglobalThis.out = { vSpace, vBox };', { forceNew, vTarget, W: { w1: {} }, CHATS: { chanSpaceOf: spaceOf, chanBox: id => spaceOf() === null ? '' : 'box:' + id } }).out;
   assert.deepEqual(plain(deskTake(false, 'w1', () => 'launch')), { vSpace: 'launch', vBox: 'box:w1' });
   assert.deepEqual(plain(deskTake(false, 'w1', () => null)), { vSpace: null });
   assert.deepEqual(plain(deskTake(true, 'w1', () => 'launch')), { vSpace: null }, 'a forced new chat is not a channel take');

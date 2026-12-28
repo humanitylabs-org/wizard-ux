@@ -135,7 +135,8 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
 
   /* ---- opening a project ---- */
   const COMING = new Set();
-  function show(w, sid) {
+  function show(w, sid, agent) {
+    if (agent) LIVE.pinAgent?.(sid, agent); // (its agent is known before its first read: a fast message goes there)
     // A list beside its thread (the AI apps sidebar) opens it in the main Chats, as a tapped row does.
     if (/::side$/.test(String(w.id)) && H.openThread) H.openThread(sid); else openChat(owner(w.id), sid);
   }
@@ -143,14 +144,15 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
   function open(w, id) {
     const c = rec(id); if (!c || !w) return false;
     const o = W[owner(w.id)] || w; ch(o.id).pjTab = 'chat';
-    if (c.coordinator) { show(w, c.coordinator); return true; }
+    // Listed in the project: it is there. Else (a new project's, still empty) the box is asked first (live-channels.js coordinator).
+    if (c.coordinator && allRows(listAgent(c)).some(s => s.id === c.coordinator && inChannel(feedOf(c), s))) { show(w, c.coordinator, listAgent(c)); return true; }
     if (COMING.has(id)) return true;
     COMING.add(id);
     const nav = ch(o.id).readNav;
     Promise.resolve(LIVE.chanStore.coordinator(id)).catch(() => '').then(sid => {
       COMING.delete(id);
       if (!sid) { toast('!', 'Couldn’t open the project · try again', 2600); return; }
-      if (ch(o.id).readNav === nav) show(w, sid); // (a chat opened meanwhile wins)
+      if (ch(o.id).readNav === nav) show(w, sid, listAgent(c)); // (a chat opened meanwhile wins)
     });
     return true;
   }
@@ -192,8 +194,8 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
       if (mine.length >= CHAN_STORE_MAX) { say(`You have ${CHAN_STORE_MAX} projects, the most there can be, archived ones included.`); return; }
       p.busy = true; go.disabled = true; go.textContent = 'Creating…';
       const name = window.WizCore.channelAutoName(typed), c = await LIVE.chanStore.create(name, storeAgent(agent));
-      if (!c) { p.busy = false; go.disabled = false; go.textContent = 'Create project'; say('Couldn’t create it. Check the connection and try again.'); return; }
-      if (about) { const r = await LIVE.chanStore.patch({ id: c.id, note: about }); if (!r?.ok) toast('!', 'The project is made, but its instructions weren’t saved · add them on its page', 4000); }
+      if (!c) { p.busy = false; go.disabled = false; go.textContent = 'Create project'; const t = 'Couldn’t create it. Check the connection and try again.'; if (chatVars.spacePicker === p) say(t); else toast('!', t, 3200); return; }
+      if (about) { const r = await LIVE.chanStore.editNote(c.id, () => about); if (!r?.ok) toast('!', 'The project is made, but its instructions weren’t saved · add them on its page', 4000); }
       if (chatVars.spacePicker === p) closeSpacePicker();
       chanModelEmoji(c.id, name, storeAgent(agent), AGS()?.get?.(agent)?.privacy === 'private').catch(() => {});
       open(w, c.id);
