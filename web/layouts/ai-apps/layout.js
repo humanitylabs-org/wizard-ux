@@ -419,7 +419,7 @@ export default function setup(api) {
     const shade = el('div', 'aa-menu-scrim', { 'aria-hidden': 'true' });
     const card = el('div', 'aa-pop', { role: 'menu', 'aria-label': s.title });
     for (const [k, word0] of acts) {
-      const w = k === 'pin' && s.pinned ? 'Unpin' : word0;
+      const w = k === 'pin' && s.pinned ? 'Unpin' : k === 'move' && globalThis.WizCore?.projectsOn?.() ? 'Move to project…' : word0;
       const it = el('button', 'aa-pop-i' + (k === 'done' ? ' is-file' : ''), { type: 'button', role: 'menuitem', 'data-act': k });
       it.append(icon(k), el('span', '', { text: w }));
       api.listen(it, 'click', () => { if (Date.now() < swallow) return; closeMenu(); if (k === 'rename' || k === 'move') closeDrawer(); api.sessions.act(s.id, k); api.after(120, () => { readSessions(); paintDrawer(); }); });

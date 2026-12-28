@@ -55,7 +55,7 @@ export function closingPart({ aadVars, anim, api, cX, doneLoading, DRAFT, FEED, 
     const csw = !!globalThis.WizCore?.chatsSwitcher?.on?.();
     if (aadVars.chatThread === FEED) return csw ? 'Inbox' : 'Channels';
     const v = api.sessions.channelView?.() || '';
-    return v === 'channels' ? 'Channels' : v === 'activity' ? (csw ? 'Inbox' : 'Activity') : 'Chats';
+    return v === 'channels' ? (globalThis.WizCore?.projectsOn?.() ? 'Projects' : 'Channels') : v === 'activity' ? (csw ? 'Inbox' : 'Activity') : 'Chats';
   }
   // Back (the header's ‹ and Esc): the column one level up (closeChat: a post to its feed, the feed or a chat closed);
   // a chat that came from the list shows that list again, over the page, at its place (its own Back / a tap outside

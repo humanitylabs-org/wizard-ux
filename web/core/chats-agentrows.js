@@ -73,7 +73,7 @@ window.WizCore.chatsParts.agentrows = function ({ agentName, AGS, ch, CH, chanEl
   // Activity always shows every agent (the agent chips left it): a list still focused on one agent or a Space from
   // before goes back to All, unless a channel's or an agent's feed is open in it. A window opened for one agent keeps it.
   function actAllAgents(w, side = false) {
-    if (side || chatVars.chanView !== 'activity' || !w || chanOpen(w)) return false;
+    if (side || (chatVars.chanView !== 'activity' && !window.WizCore?.projectsOn?.()) || !w || chanOpen(w)) return false;
     const o = W[owner(w.id)] || w; if (!o || !o.focus || o.agent) return false;
     o.focus = null; save(); return true;
   }

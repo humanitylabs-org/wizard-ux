@@ -96,6 +96,13 @@ window.WizCore.liveParts.channels = function () {
       });
       return send(CHANNELS_URL, 'PATCH', body);
     }
+    // A project's note changed from the box's current text (`change(note)` -> the new one), so an edit another device saved
+    // to its other part since this list was read is kept (wizard-ux issue 3317).
+    async function editNote(id, change) {
+      await writes; await reading; await pull();
+      const c = doc?.channels.find(x => x.id === id); if (!c) return { ok: false, status: 404 };
+      return patch({ id, note: change(c.note || '') });
+    }
     /* Projects (wizard-ux issue 3201, switch wizard/projects): the project's coordinator chat. The first open claims a
      * new id on the box, which keeps the first claim when two devices open the project at once (both then open the
      * same chat); the winner then makes that empty chat of the project's agent and files it. '' when it can't be made (offline, older box). */
@@ -193,7 +200,7 @@ window.WizCore.liveParts.channels = function () {
     }
     // A window coming back to the front reads again at once (another device may have pinned or sorted meanwhile).
     const fresh = () => { readAt = 0; for (const f of FEEDS.values()) f.at = 0; };
-    return { state, pull, patch, create, move, moves, covers, editCovers, coordinator, feed, rows, find, fresh, get off() { return off; } };
+    return { state, pull, patch, create, move, moves, covers, editCovers, editNote, coordinator, feed, rows, find, fresh, get off() { return off; } };
   }
   /* ---- end channel store ---- */
   /* ---- channel reads (wizard-agent-service issue 471) ----

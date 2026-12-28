@@ -1,23 +1,23 @@
 'use strict';
-// Projects (wizard-ux issue 3201, switch wizard/projects, off by default; Miguel, 22 Dec 2026: "Chats' Folders become
-// Projects ... Chats with no folder land in a built-in project called Other"). Real Chromium, disposable synthetic box
-// only (the same fake Agent Service as tests/qa-chat-folders.cjs, plus a chat that is still running). Phone 412x915 and
-// desktop 1440x960 (QA_SHELLS; 900x800 with QA_NARROW=1; QA_DESKVIEW=ai-apps for the AI apps view). QA_SWITCH=on (default) or off. As a person does it:
-//   1. the Chats menu names the folders' heading Projects (off: Folders), and General reads Other (off: General);
-//   2. opening a project lands in its coordinator chat, made on the first open (an empty chat, filed in the project,
-//      claimed with PATCH claimCoordinator); Back is the project's page: the Coordinator row, Instructions & memory,
-//      then its chats under Needs you, Running and Done with counts (off: one plain list, no coordinator, no writes);
-//      the note sheet saves with one PATCH {id, note} and the row shows it; opening the project again lands in the
-//      same coordinator with no second chat made;
-//   3. Other lists the chats in no folder; a chat's hold menu says Move to project… (off: Move to folder…);
-//   4. no browser errors and no unexpected writes.
+// Projects (humanitylabs-org/wizard-ux#3317, first #3201; switch wizard/projects, off by default; Miguel, 28 Dec 2026:
+// "project-first and as intuitive as Claude Projects"). Real Chromium, disposable synthetic box only. Phone 390x844 and
+// desktop 1440x900 (QA_SHELLS=phone,desktop; 900x800 with QA_NARROW=1; QA_DESKVIEW=classic for the Desks view).
+// QA_SWITCH=on (default) or off. As a first-time user does it:
+//   0 projects: Chats opens on Projects: New project on top, one teaching line, the one-off chats under it; New project
+//     asks a name and what it is about, and lands in the project (its name on top, "Message <project>").
+//   1 project: a message goes to the project's own chat; its instructions are edited in place (one PATCH that keeps the
+//     other part another device saved); Back is the Projects home with one card; a new chat can start in the project, and
+//     Back from it is the project.
+//   3 projects: cards with their description, last activity and what needs you; a project's threads under Needs you,
+//     Running and Done open on tap and Back returns to the project; any chat moves to a project from its menu.
+//   off: Chats opens on Inbox, the menu says Folders, nothing is made or claimed.
 // Shots and report.json go to QA_OUT.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
-const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'https://chat-projects-3201.test', prefix = '/wizard-os-home/';
-const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(require('node:os').tmpdir(), 'projects-3201-evidence');
+const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'https://chat-projects-3317.test', prefix = '/wizard-os-home/';
+const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(require('node:os').tmpdir(), 'projects-3317-evidence');
 const SHELLS = (process.env.QA_SHELLS || 'phone,desktop').split(',').filter(Boolean);
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3, D = 864e5;
@@ -37,26 +37,16 @@ const raw = (sid, s) => ({ id: sid, title: s.title, runtime: 'direct', status: s
   preview: s.msgs.at(-1)[1], latest_message: { role: s.msgs.at(-1)[0], content: s.msgs.at(-1)[1], timestamp: s.at / 1000 }, startedAt: iso(s.at - 6e5), archived: false, last_assistant_at: iso(s.at),
   ...(s.tags[0] ? { channel: s.tags[0] } : {}), tags: s.tags.slice() });
 const report = { origin, web, cases: [] };
-// Every word a person can read or hear: text, aria-label, title, placeholder.
-const WORDS = () => {
-  const seen = n => !!n && n.getClientRects().length > 0 && getComputedStyle(n).visibility !== 'hidden';
-  const out = [];
-  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  for (let t = walk.nextNode(); t; t = walk.nextNode()) if (t.textContent.trim() && seen(t.parentElement)) out.push(t.textContent.trim());
-  for (const n of document.querySelectorAll('[aria-label],[title],[placeholder]')) if (seen(n)) for (const a of ['aria-label', 'title', 'placeholder']) if (n.getAttribute(a)) out.push(n.getAttribute(a));
-  return out;
-};
-const TAGWORD = /\btag(s|ged)?\b/i;
-const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NARROW === '1', AIAPPS = process.env.QA_DESKVIEW === 'ai-apps';
+const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NARROW === '1', AIAPPS = process.env.QA_DESKVIEW !== 'classic';
 
 (async () => {
   const browser = await chromium.launch();
   try {
     for (const shell of SHELLS) {
       const phone = shell === 'phone', stem = `${shell}${NARROW && !phone ? '-narrow' : ''}-projects-${ON ? 'on' : 'off'}`;
-      const entry = { stem, errors: [], refused: [], writes: [], steps: {}, tagWords: [] }; report.cases.push(entry);
-      const threads = fresh(), CH = Object.fromEntries(CHANNELS.map(c => [c.id, structuredClone(c)]));
-      const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : NARROW ? { width: 900, height: 800 } : { width: 1440, height: 960 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block',
+      const entry = { stem, errors: [], refused: [], writes: [], runs: [], steps: {} }; report.cases.push(entry);
+      const threads = ON ? { 'qa-none': fresh()['qa-none'] } : fresh(), CH = Object.fromEntries((ON ? [] : CHANNELS).map(c => [c.id, structuredClone(c)]));
+      const context = await browser.newContext({ viewport: phone ? { width: 390, height: 844 } : NARROW ? { width: 900, height: 800 } : { width: 1440, height: 900 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block',
         ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
       try {
         await context.routeWebSocket('**/*', w => w.close());
@@ -64,17 +54,24 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
           if (window !== top) return;
           if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
           for (const [k, v] of Object.entries({ 'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: on ? { 'wizard/projects': true } : {} }), 'wos.shell': shell, 'wux.shell': shell, 'wos.desktop-view.v1': deskView, 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': 'nebula' })) localStorage.setItem(k, v);
-        }, { shell, on: ON, deskView: process.env.QA_DESKVIEW || 'classic' });
+        }, { shell, on: ON, deskView: process.env.QA_DESKVIEW || 'ai-apps' });
         await context.route('**/*', async r => {
           const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
           if (u.origin !== origin) { entry.refused.push({ method, url: q.url(), reason: 'external' }); return r.abort(); }
-          if (p.includes('/v1/runs')) return r.abort();
+          if (method === 'POST' && p === '/wizard/hermes/v1/runs') {
+            const b = q.postDataJSON() || {}, t = threads[b.session_id] || (threads[b.session_id] = { title: String(b.input || '').slice(0, 40), tags: [], msgs: [] });
+            entry.runs.push({ session: b.session_id, input: String(b.input || '') });
+            t.at = Date.now(); t.title = t.title || 'First message'; t.msgs.push(['user', String(b.input || ''), 600], ['assistant', 'On it. I will report back here.', 601]);
+            return r.fulfill({ status: 202, json: { run_id: 'run-' + entry.runs.length, status: 'completed' } });
+          }
+          if (p.includes('/v1/runs')) return r.fulfill({ json: { status: 'completed' } });
           if (!['GET', 'HEAD'].includes(method)) {
             const b = (() => { try { return q.postDataJSON(); } catch (_) { return null; } })();
             entry.writes.push({ method, path: p, body: b });
             if (method === 'PUT' && p === '/wizard/thread-seen') return r.fulfill({ json: { ok: true, state: b } });
             if (method === 'PUT' && p === '/wizard/v1/channels/read') return r.fulfill({ json: { schema: 'wizard.channel-reads/1', at: {} } });
             if (p === '/wizard/v1/ui-preferences' && ['PUT', 'PATCH'].includes(method)) return r.fulfill({ json: { ...(b || {}) } });
+            if (method === 'POST' && p === '/wizard/v1/channels') { const c = { id: 'pj' + (Object.keys(CH).length + 1), agent: b.agent || 'hermes', name: b.name, order: 0, createdAt: iso(Date.now()), archived: false, pinned: false }; CH[c.id] = c; return r.fulfill({ status: 201, json: c }); }
             // The store's move: the new primary replaces the old one; null drops it.
             if (method === 'PUT' && p === '/wizard/v1/channels/membership') {
               const s = threads[b.sessionId]; if (!s) return r.fulfill({ status: 404, json: { error: 'not_found' } });
@@ -89,6 +86,7 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
               if (typeof b.claimCoordinator === 'string' && !c.coordinator) c.coordinator = b.claimCoordinator;
               return r.fulfill({ json: c });
             }
+            if (method === 'POST' && p === '/wizard/v1/phone/reply-notes') return r.fulfill({ json: { ok: true } });
             if (method === 'POST' && p === '/wizard/v1/channel-emoji') return r.fulfill({ status: 503, json: { error: 'channel_emoji_unavailable' } });
             entry.refused.push({ method, path: p, reason: 'unexpected-write' }); return r.fulfill({ status: 405, json: { error: 'Synthetic fixture refuses this write' } });
           }
@@ -131,114 +129,95 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
         await nap(900);
         const S = entry.steps;
         const shot = async name => { await page.evaluate(() => document.fonts.ready); await nap(300); await page.screenshot({ path: path.join(out, `${stem}-${name}.png`) }); };
-        const scan = async where => { const w = await page.evaluate(WORDS); const bad = [...new Set(w.filter(x => TAGWORD.test(x)))]; if (bad.length) entry.tagWords.push({ where, words: bad }); return bad; };
-        const center = sel => page.evaluate(s => { const n = [...document.querySelectorAll(s)].find(x => x.getClientRects().length); n?.scrollIntoView?.({ block: 'nearest' }); const r = n.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; }, sel);
+        const center = sel => page.evaluate(s => { const n = [...document.querySelectorAll(s)].find(x => x.getClientRects().length); n?.scrollIntoView?.({ block: 'center' }); const r = n.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; }, sel);
         const tapAt = async sel => { const p = await center(sel); if (phone) await page.touchscreen.tap(p.x, p.y); else await page.mouse.click(p.x, p.y); await nap(700); };
-        const curView = () => page.evaluate(() => window.WizCore.chatsSwitcher?.view?.() || '');
-        const openMenu = async () => {
-          if (phone) await tapAt('.sec-tile[data-sec="chats"]');
-          else await tapAt('.ch-list .ch-tbar [data-chswitch]');
-          await page.locator('#chatsSwitch [data-csview]').filter({ visible: true }).first().waitFor({ timeout: 5000 });
-        };
-        const view = async v => {
-          for (let i = 0; i < 3 && await curView() !== v; i++) {
-            await openMenu().catch(() => {});
-            if (await page.locator(`#chatsSwitch [data-csview="${v}"]`).filter({ visible: true }).count()) await tapAt(`#chatsSwitch [data-csview="${v}"]`);
-            await nap(900);
-          }
-          assert.equal(await curView(), v, 'the menu shows ' + v);
-        };
-        const ids = () => page.evaluate(() => { const L = [...document.querySelectorAll('.ch-list')].find(n => n.getClientRects().length); return [...(L?.querySelectorAll('.ch-ib-wrap .ch-row[data-chopen]') || [])].filter(n => n.getClientRects().length).map(n => n.dataset.chopen); });
+        const seen = sel => page.locator(sel).filter({ visible: true });
+        const list = () => page.evaluate(() => { const L = [...document.querySelectorAll('.ch-list')].find(n => n.getClientRects().length); return { title: L?.querySelector('.ch-tbar-t span')?.textContent || '', pills: [...(L?.querySelectorAll('.ch-ppill') || [])].map(n => n.textContent.trim()), on: L?.querySelector('.ch-ppill.on')?.textContent.trim() || '', cards: [...(L?.querySelectorAll('.ch-pjc') || [])].map(n => n.innerText.replace(/\s+/g, ' ').trim()), other: [...(L?.querySelectorAll('.ch-pjo [data-chopen]') || [])].map(n => n.dataset.chopen), first: L?.querySelector('.ch-scroll button')?.innerText.trim() || '' }; });
+        const thread = () => page.evaluate(() => { const T = [...document.querySelectorAll('.ch-thread')].find(n => n.getClientRects().length), vis = n => n && n.getClientRects().length ? n.innerText.replace(/\s+/g, ' ').trim() : ''; return T ? { pj: T.classList.contains('ch-pjp'), wide: T.classList.contains('ch-pj-wide'), title: vis(T.querySelector('.ch-head .ti b')) || vis(document.querySelector('.aad-tt')), box: T.querySelector('.ch-compose textarea')?.placeholder || '', words: vis(T), groups: [...T.querySelectorAll('.ch-pjg')].filter(n => n.getClientRects().length).map(n => n.innerText.replace(/\s+/g, ' ').trim()), msgs: [...T.querySelectorAll('.ch-msgs .bub')].filter(n => n.getClientRects().length).map(n => n.innerText.trim()) } : null; });
+        const wait = async (fn, ok, what) => { let v; for (let i = 0; i < 60; i++) { v = await fn(); if (ok(v)) return v; await nap(150); } assert.fail(what + ' ' + JSON.stringify(v)); };
+        // Back as this shell offers it: the thread's own arrow, the AI apps bar's, else (Desks: no Back, the list is beside it) its project's lit card.
+        const back = async () => { if (await seen('.ch-head [data-chback]').count()) await tapAt('.ch-head [data-chback]'); else if (await seen('.aad-cback').count()) await tapAt('.aad-cback'); else await tapAt('.ch-pjc.cur'); };
+        const home = async () => { for (let i = 0; i < 4 && !(await seen('.ch-pjh').count()); i++) await (await seen('.ch-list .ch-ppill[data-chpill="tags"]').count() ? tapAt('.ch-list .ch-ppill[data-chpill="tags"]') : back()); return wait(list, l => l.title === 'Projects', 'the Projects home'); };
+        const tab = async k => { if (await seen(`[data-pjtab="${k}"]`).count()) await tapAt(`[data-pjtab="${k}"]`); };
         const hold = async sel => {
           if (!phone) { const p = await center(sel); await page.mouse.click(p.x, p.y, { button: 'right' }); await nap(700); return; }
-          const loc = page.locator(sel).filter({ visible: true }).first(), b = await loc.boundingBox(), at = { pointerType: 'touch', pointerId: 7, isPrimary: true, button: 0, clientX: b.x + b.width / 2, clientY: b.y + b.height / 2 };
+          const loc = seen(sel).first(), b = await loc.boundingBox(), at = { pointerType: 'touch', pointerId: 7, isPrimary: true, button: 0, clientX: b.x + b.width / 2, clientY: b.y + b.height / 2 };
           await loc.dispatchEvent('pointerdown', at); await nap(700); await loc.dispatchEvent('pointerup', at); await nap(500);
         };
+        const fits = async where => { const o = await page.evaluate(() => { const W = innerWidth; return [...document.querySelectorAll('.ch-pjh *, .ch-pjside *, .ch-pjtabs *, .ch-pjs *, .ch-pjpick *')].filter(n => n.getClientRects().length).map(n => ({ c: String(n.className?.baseVal ?? n.className), r: n.getBoundingClientRect() })).filter(x => x.r.right > W + 1 || x.r.left < -1).map(x => x.c); }); assert.deepEqual(o, [], where + ': nothing runs off the screen'); };
+        const patches = () => entry.writes.filter(x => x.method === 'PATCH' && x.path === '/wizard/v1/channels').map(x => x.body);
+
         if (phone) { await page.waitForFunction(() => document.querySelector('.sec-tile[data-sec="chats"]')); await tapAt('.sec-tile[data-sec="chats"]'); await nap(900); }
         else await page.evaluate(() => window.__wux?.openChatsList?.());
-        await page.waitForFunction(() => document.querySelector('.ch-list [data-chopen="qa-both"]'), null, { timeout: 15000 });
-        await nap(800);
-        S.switchOn = await page.evaluate(() => !!window.WizCore.projectsOn?.());
-        assert.equal(S.switchOn, ON, 'the switch is ' + (ON ? 'on' : 'off'));
-        // 1. The menu: the projects under one heading, General read as Other.
-        await openMenu(); await nap(400);
-        S.menu = await page.evaluate(() => { const m = document.getElementById('chatsSwitch'); return { text: m?.innerText.replace(/\s+/g, ' ').trim() || '', views: [...(m?.querySelectorAll('[data-csview]') || [])].map(b => ({ key: b.dataset.csview, name: b.querySelector('.ap-nm')?.textContent.trim() || b.textContent.trim() })), head: [...(m?.querySelectorAll('.ap-ht') || [])].map(n => n.textContent.trim()) }; });
-        await shot('1-menu');
-        assert.ok(S.menu.head.includes(ON ? 'Projects' : 'Folders') && !S.menu.head.includes(ON ? 'Folders' : 'Projects'), 'the heading ' + JSON.stringify(S.menu.head));
-        const gen = S.menu.views.find(v => v.key === '#__general__' || /^(Other|General)$/.test(v.name));
-        assert.equal(gen?.name, ON ? 'Other' : 'General', 'the no-folder row ' + JSON.stringify(S.menu.views));
-        await page.evaluate(() => window.WizCore.chatsSwitcher.close()); await nap(400);
-        // 2. Opening a project: its coordinator chat (made now), then Back to its page.
-        const made = () => entry.writes.filter(x => x.method === 'POST' && x.path === '/wizard/hermes/api/sessions');
-        // (the phone shows the chat itself, with its Back; the desktop opens it beside the list)
-        const landed = () => page.evaluate(() => [...document.querySelectorAll('[data-part="thread"]')].some(n => n.getClientRects().length));
-        const pageOf = () => page.evaluate(() => { const L = [...document.querySelectorAll('.ch-list')].find(n => n.getClientRects().length); return { secs: [...(L?.querySelectorAll('[data-pjstate]') || [])].map(n => ({ state: n.dataset.pjstate, head: n.querySelector('.ch-sec-h span')?.textContent.trim(), n: n.querySelector('.ch-sec-h small')?.textContent.trim(), rows: [...n.querySelectorAll('.ch-row[data-chopen]')].map(r => r.dataset.chopen) })), rows: [...(L?.querySelectorAll('.ch-row[data-chopen]') || [])].filter(n => n.getClientRects().length).map(n => n.dataset.chopen), talk: L?.querySelector('.ch-pj-talk')?.dataset.chopen || '', note: L?.querySelector('.ch-pj-note')?.innerText.replace(/\s+/g, ' ').trim() || '' }; });
-        const back = async () => { if (phone && await page.evaluate(() => [...document.querySelectorAll('[data-chback]')].some(n => n.getClientRects().length))) { await tapAt('[data-chback]'); await nap(900); } };
-        await openMenu(); await tapAt('#chatsSwitch [data-csview="#trip"]'); await nap(2500);
-        // (the AI apps view draws the project's page in its main column: the page stays, its Coordinator row first, and
-        // a tap on it makes and opens the coordinator)
-        if (ON && AIAPPS && !phone) {
-          assert.equal(made().length, 0, 'AI apps: the page opens, nothing made yet');
-          assert.equal(await page.locator('.ch-pj-talk[data-pjcoord="trip"]').filter({ visible: true }).count(), 1, 'AI apps: the Coordinator row is first');
-          await shot('2a-page-first'); await tapAt('.ch-pj-talk[data-pjcoord="trip"]'); await nap(2000);
-          await openMenu(); await tapAt('#chatsSwitch [data-csview="#trip"]'); await nap(1500);
-        }
-        if (ON) {
-          S.made = made().map(x => x.body?.id);
-          assert.equal(S.made.length, 1, 'one coordinator chat made ' + JSON.stringify(entry.writes));
-          const sid = S.made[0];
-          // the chat is filed right after it is made (the claim comes first): give that write a moment
-          for (let i = 0; i < 30 && !entry.writes.some(x => x.path === '/wizard/v1/channels/membership'); i++) await nap(100);
-          assert.deepEqual(entry.writes.filter(x => x.path === '/wizard/v1/channels/membership').map(x => x.body), [{ sessionId: sid, channelId: 'trip', agent: 'hermes' }], 'filed in the project');
-          assert.deepEqual(entry.writes.filter(x => x.method === 'PATCH' && x.path === '/wizard/v1/channels').map(x => x.body), [{ id: 'trip', claimCoordinator: sid }], 'claimed as its coordinator');
-          if (!AIAPPS || phone) assert.ok(await landed(), 'the project opens in its coordinator chat'); await shot('2-coordinator');
-          await back();
-        }
-        S.trip = await pageOf();
-        await shot('3-project');
-        assert.ok(['qa-both', 'qa-trip', 'qa-run'].every(id => S.trip.rows.includes(id)), 'Trip lists its chats ' + JSON.stringify(S.trip));
-        if (ON) {
-          assert.equal(S.trip.talk, S.made[0], 'the page starts with its coordinator ' + JSON.stringify(S.trip));
-          assert.match(S.trip.note, /Instructions & memory/);
-          const run = S.trip.secs.find(x => x.state === 'running');
-          assert.deepEqual(run?.rows, ['qa-run'], 'the running chat is under Running ' + JSON.stringify(S.trip.secs));
-          assert.equal(run.head, 'Running'); assert.equal(run.n, '1');
-          assert.ok(S.trip.secs.every(x => ({ needs: 'Needs you', running: 'Running', done: 'Done' })[x.state] === x.head), 'headings ' + JSON.stringify(S.trip.secs));
-          assert.equal(S.trip.secs.reduce((m, x) => m + x.rows.length, 0), 3, 'every chat once ' + JSON.stringify(S.trip.secs));
-          // A heading folds its chats and opens them again.
-          await tapAt('.ch-list [data-sectoggle="projRunningShut"]'); await nap(400);
-          S.folded = await page.evaluate(() => [...document.querySelectorAll('[data-pjstate="running"] .ch-row')].filter(n => n.getClientRects().length).length);
-          assert.equal(S.folded, 0, 'Running folds');
-          await tapAt('.ch-list [data-sectoggle="projRunningShut"]'); await nap(400);
-          // The note: the sheet, one PATCH, the row shows it.
-          await tapAt('.ch-list [data-pjnote]'); await page.locator('.ch-pj-sheet textarea').waitFor();
-          await page.locator('.ch-pj-sheet textarea').fill('Budget is 2000 EUR. Prefer trains.'); await shot('4-note');
-          await tapAt('.ch-pj-sheet [data-pjnotesave]'); await nap(1200);
-          assert.deepEqual(entry.writes.filter(x => x.method === 'PATCH' && x.path === '/wizard/v1/channels').map(x => x.body).at(-1), { id: 'trip', note: 'Budget is 2000 EUR. Prefer trains.' });
-          S.noteRow = (await pageOf()).note; await shot('5-noted');
-          assert.match(S.noteRow, /Budget is 2000 EUR/, 'the row shows the note ' + S.noteRow);
-          // Again: the same coordinator, nothing new made.
-          await openMenu(); await tapAt('#chatsSwitch [data-csview="#research"]'); await nap(2000); await back();
-          await openMenu(); await tapAt('#chatsSwitch [data-csview="#trip"]'); await nap(2000);
-          if (!AIAPPS || phone) assert.ok(await landed(), 'opening Trip again lands in its coordinator');
-          assert.equal(made().length, AIAPPS && !phone ? 1 : 2, 'only Research made one, Trip kept its own ' + JSON.stringify(made().map(x => x.body?.id)));
-          await back();
+        await seen('.ch-list [data-chopen="qa-none"]').first().waitFor();
+        await nap(600);
+        assert.equal(await page.evaluate(() => !!window.WizCore.projectsOn?.()), ON, 'the switch is ' + (ON ? 'on' : 'off'));
+        if (!ON) {
+          S.list = await list(); await shot('1-chats');
+          assert.equal(S.list.title, 'Inbox', 'off: Chats opens on Inbox'); assert.ok(!S.list.pills.includes('Projects'));
+          assert.equal(await page.locator('.ch-pjh, .ch-pjnew, .ch-pjpick').count(), 0, 'off: nothing of Projects is drawn');
+          if (phone) await tapAt('.sec-tile[data-sec="chats"]'); else await tapAt('.ch-list .ch-tbar [data-chswitch]');
+          await seen('#chatsSwitch [data-csview]').first().waitFor();
+          S.menu = await page.evaluate(() => document.getElementById('chatsSwitch').innerText.replace(/\s+/g, ' ')); await shot('2-menu');
+          assert.match(S.menu, /Folders/); assert.match(S.menu, /General/); assert.doesNotMatch(S.menu, /Project/);
+          await tapAt('#chatsSwitch [data-csview="#trip"]'); await nap(900); await shot('3-folder');
+          assert.equal(await seen('.ch-list .ch-ib-tag [data-chopen]').count(), 3, 'off: a folder is its plain list');
+          assert.equal(entry.writes.filter(x => x.method !== 'PUT').length, 0, 'off: nothing made or claimed ' + JSON.stringify(entry.writes));
         } else {
-          assert.deepEqual(S.trip.secs, [], 'off: one plain list');
-          assert.equal(S.trip.talk + S.trip.note, '', 'off: no coordinator or note rows');
-          assert.equal(made().length, 0, 'off: nothing made');
+          // ---- no project yet
+          S.zero = await list(); await shot('1-zero'); await fits('zero');
+          assert.equal(S.zero.title, 'Projects', 'Chats opens on Projects'); assert.equal(S.zero.first, 'New project', 'New project is the first thing');
+          assert.deepEqual(S.zero.other, ['qa-none'], 'the one-off chat is under the projects');
+          assert.match(await seen('.ch-pj-teach').first().innerText(), /one chat to talk to, its own instructions and memory/);
+          await tapAt('[data-pjnew]'); await seen('.ch-pj-form').waitFor(); await fits('sheet');
+          assert.ok(await page.locator('.ch-pj-go').isDisabled(), 'no name yet: nothing to create');
+          await page.locator('.ch-pj-form [name="name"]').fill('Garden redesign'); await page.locator('.ch-pj-form [name="about"]').fill('Redo the back garden by May. Budget 3000 euros.');
+          await shot('2-new-project'); await tapAt('.ch-pj-go');
+          S.landed = await wait(thread, t => t?.pj && /report back|reports back/.test(t.words), 'Create lands in the project'); await shot('3-landed'); await fits('landed');
+          const made = entry.writes.filter(x => x.method === 'POST' && x.path === '/wizard/hermes/api/sessions'), sid = made[0]?.body?.id;
+          assert.equal(made.length, 1); assert.match(S.landed.title, /Garden redesign/); assert.match(S.landed.box, /^Message Garden redesign$/); assert.doesNotMatch(S.landed.words, /Coordinator|folder|channel|Untitled/i);
+          assert.deepEqual(patches(), [{ id: 'pj1', note: 'Redo the back garden by May. Budget 3000 euros.' }, { id: 'pj1', claimCoordinator: sid }], 'what it is about is its instructions');
+          if (!phone && AIAPPS && !NARROW) assert.ok(S.landed.wide, 'the panel sits beside the conversation');
+          // ---- one project: talk to it
+          await page.locator('.ch-pjp .ch-compose textarea').fill('Find three low upkeep plants'); await tapAt('.ch-pjp .ch-compose .ch-send');
+          await wait(async () => entry.runs, x => x.length === 1, 'the message is sent'); assert.equal(entry.runs[0].session, sid, 'to the project\'s own chat');
+          await nap(1500); if (phone && await seen('.ch-pjh').count()) await tapAt('.ch-pjc'); // (Send and go: back on the home)
+          await wait(thread, t => t?.msgs.some(m => /low upkeep plants/.test(m)), 'the message shows in the project'); await shot('4-talked');
+          // its instructions, in place; another device saved its memory meanwhile
+          await tab('notes'); S.notes = await thread(); assert.match(S.notes.words, /Redo the back garden by May/); await shot('5-instructions');
+          CH.pj1.note = 'Redo the back garden by May. Budget 3000 euros.\n\n## Memory\nThe soil is clay.';
+          await tapAt('.ch-pjn[data-pjpart="instructions"] header [data-pjedit]'); await page.locator('[data-pjtext]').fill('Redo the back garden by June.'); await shot('6-editing');
+          await tapAt('[data-pjsave]'); await wait(async () => patches(), x => x.length === 3, 'one save');
+          assert.deepEqual(patches().at(-1), { id: 'pj1', note: 'Redo the back garden by June.\n\n## Memory\nThe soil is clay.' }, 'the memory another device saved is kept');
+          await wait(thread, t => /back garden by June/.test(t.words) && /soil is clay/.test(t.words), 'both parts show'); assert.equal(await page.locator('[data-pjtext]').count(), 0, 'the editor closed');
+          await tab('chat');
+          S.one = await home(); await shot('7-one'); assert.equal(S.one.cards.length, 1); assert.match(S.one.cards[0], /Garden redesign.*Redo the back garden by June/);
+          // ---- three projects, with threads in every state
+          CH.trip = { ...structuredClone(CHANNELS[0]), note: 'Lisbon in April, by train where possible.' }; CH.research = structuredClone(CHANNELS[1]); Object.assign(threads, fresh());
+          await page.evaluate(() => { window.WizLive.chanStore.fresh(); window.WizLive.chanStore.pull(); return window.WizLive.refresh?.(); });
+          S.three = await wait(list, l => l.cards.length === 3 && l.cards.some(c => /running/.test(c)), 'three cards'); await nap(500); await shot('8-three'); await fits('three');
+          const trip = S.three.cards.find(c => /^\W*Trip/.test(c)); assert.match(trip, /Lisbon in April/); assert.match(trip, /2 need you/); assert.match(trip, /1 running/);
+          await tapAt('.ch-pjc[data-chchan="trip"]'); await wait(thread, t => t?.pj && /Trip/.test(t.box), 'Trip opens');
+          await tab('threads'); S.trip = await wait(thread, t => t.groups.length === 2, 'its threads'); await shot('9-threads'); await fits('threads');
+          assert.match(S.trip.groups[0], /^Needs you ?2/); assert.match(S.trip.groups[1], /^Running ?1.*Booking the flights/);
+          await tapAt('.ch-pjr[data-pjthread="qa-run"]'); await wait(thread, t => t && !t.pj && t.msgs.some(m => /Book the flights/.test(m)), 'the thread opens'); await shot('10-thread');
+          await back(); await wait(thread, t => t?.pj && /Trip/.test(t.box), 'Back is the project');
+          // a chat started in the project joins it, and Back from it is the project
+          await tab('threads'); await tapAt('[data-pjchat]'); await seen('.ch-pjpick').waitFor(); await shot('11-new-chat'); await fits('new chat');
+          assert.match(await seen('.ch-pjpick').innerText(), /Project\s*✈️ Trip/);
+          await tapAt('[data-pjpick]'); await seen('[data-pjset]').first().waitFor(); await shot('12-pick');
+          assert.equal(await seen('[data-pjset]').count(), 4, 'None and the three projects'); await tapAt('[data-pjset="research"]'); assert.match(await seen('.ch-pjpick').innerText(), /Research/);
+          await page.locator('.ch-compose textarea').filter({ visible: true }).fill('Compare two chairs'); await tapAt('.ch-compose .ch-send');
+          await wait(async () => entry.runs, x => x.length === 2, 'sent'); const nid = entry.runs[1].session;
+          await wait(async () => entry.writes, x => x.some(y => y.path === '/wizard/v1/channels/membership' && y.body.sessionId === nid && y.body.channelId === 'research'), 'the new chat joins the picked project');
+          // a one-off chat moves to a project from its menu
+          await home(); await hold('.ch-pjo [data-chopen="qa-none"]'); await shot('13-menu');
+          await tapAt('.ch-sheet [data-rsspacepicker]'); await seen('.ch-space-picker').waitFor(); assert.match(await seen('.ch-space-picker').innerText(), /Move to project/); await tapAt('[data-spspace="trip"]');
+          await wait(async () => entry.writes, x => x.some(y => y.path === '/wizard/v1/channels/membership' && y.body.sessionId === 'qa-none' && y.body.channelId === 'trip'), 'moved');
+          await hold('.ch-pjc[data-chchan="trip"]'); S.sheet = await seen('.ch-sheet').innerText(); await shot('14-project-menu'); assert.match(S.sheet, /Archive project/); assert.doesNotMatch(S.sheet, /channel|folder/i); await page.keyboard.press('Escape'); await nap(400);
+          // Inbox and Sent stay one tap away, as they were
+          if (phone || AIAPPS) { await tapAt('.ch-list .ch-ppill[data-chpill="inbox"]'); S.inbox = await list(); await shot('15-inbox'); assert.equal(S.inbox.title, 'Inbox'); assert.deepEqual(S.inbox.pills.map(x => x.replace(/\d+$/, '')), ['Projects', 'Inbox', 'Sent']); }
         }
-        // 3. Other: the chat in no folder; the hold menu's words.
-        await openMenu(); await tapAt('#chatsSwitch [data-csview="#__general__"]'); await nap(1500);
-        assert.equal(entry.writes.filter(x => x.method === 'PATCH' && x.body?.claimCoordinator && x.body.id === '__general__').length, 0, 'Other has no coordinator');
-        S.other = await ids(); await shot('3-other');
-        assert.ok(S.other.includes('qa-none'), 'Other lists the chat in no folder ' + JSON.stringify(S.other));
-        await openMenu(); await tapAt('#chatsSwitch [data-csview="#trip"]'); await nap(1800);
-        await back();
-        await hold('.ch-list .ch-row[data-chopen="qa-trip"]');
-        S.sheet = await page.evaluate(() => [...document.querySelectorAll('.ch-sheet button')].filter(n => n.getClientRects().length).map(n => n.innerText.trim()).filter(Boolean));
-        await shot('4-chat-menu');
-        assert.ok(S.sheet.includes(ON ? 'Move to project…' : 'Move to folder…'), 'the chat menu ' + JSON.stringify(S.sheet));
         assert.equal(entry.errors.length, 0, 'browser errors: ' + entry.errors.join('; '));
         assert.equal(entry.refused.filter(x => x.reason === 'unexpected-write').length, 0, 'unexpected writes: ' + JSON.stringify(entry.refused));
         entry.pass = true;
@@ -247,6 +226,6 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
     }
   } finally { await browser.close(); }
   const failed = report.cases.filter(c => !c.pass);
-  console.log(JSON.stringify({ cases: report.cases.length, passed: report.cases.length - failed.length, failed: failed.map(c => c.stem + ': ' + String(c.failure).split('\n').slice(0, 2).join(' ')), tagWords: report.cases.map(c => c.tagWords) }));
+  console.log(JSON.stringify({ cases: report.cases.length, passed: report.cases.length - failed.length, failed: failed.map(c => c.stem + ': ' + String(c.failure).split('\n').slice(0, 2).join(' ')) }));
   if (failed.length || !report.cases.length) process.exitCode = 1;
 })().catch(e => { console.error(e); process.exitCode = 1; });

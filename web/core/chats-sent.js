@@ -14,8 +14,8 @@ window.WizCore.pillBar = window.WizCore.pillBar || (() => {
   function html({ items = [], cur = '', label = '', key = 'pdock' } = {}) {
     if (!items.some(([k]) => k === cur)) return '';
     // A pill's third item is a small count badge (Sent's running chats, Jan, 11 Dec 2026): drawn only above 0.
-    const badge = (n, text) => n > 0 ? ` aria-label="${esc(text)}, ${n} running"` : '';
-    const pill = ([k, text, n = 0]) => `<button type="button" role="tab" class="ch-ppill${k === cur ? ' on' : ''}" data-chpill="${esc(k)}" aria-selected="${k === cur}"${badge(n, text)}>${esc(text)}${n > 0 ? `<i class="ch-pbadge" data-pbadge="${esc(k)}" aria-hidden="true">${n > 99 ? '99+' : n}</i>` : ''}</button>`;
+    const badge = (n, text, word) => n > 0 ? ` aria-label="${esc(text)}, ${n} ${word}"` : '';
+    const pill = ([k, text, n = 0, word = 'running']) => `<button type="button" role="tab" class="ch-ppill${k === cur ? ' on' : ''}" data-chpill="${esc(k)}" aria-selected="${k === cur}"${badge(n, text, word)}>${esc(text)}${n > 0 ? `<i class="ch-pbadge" data-pbadge="${esc(k)}" aria-hidden="true">${n > 99 ? '99+' : n}</i>` : ''}</button>`;
     return `<div class="ch-pdock" data-morph-key="${esc(key)}"><nav class="ch-pbar" role="tablist" aria-label="${esc(label)}" data-pbar-view="${esc(cur)}">${items.map(pill).join('')}</nav></div>`;
   }
   /* Centred between the left edge and the + (wizard-ux issue 2348; the phone only): the gap from the screen's left edge
@@ -77,7 +77,7 @@ window.WizCore.pillBar = window.WizCore.pillBar || (() => {
   }
   return Object.freeze({ html, place, placeLike });
 })();
-window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, CH, CHAN_AGENT, CHAN_VIEW_KEY, chanAgentsList, chanAt, chanElsewhere, chanFace, chanNeeds, channelsFor, chanOpen, chanSide, chanUnreadN, chatsBack, chatVars, clip, closeRowSheet, elOf, esc, H, ibMark, ibRecRow, ibRow, ibTagFace, ibThreadRow, inChannel, LIVE, openChannel, openChat, owner, renderChatList, rerenderList, rowAgent, setFocus, toast, W, winAgent }) {
+window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, CH, CHAN_AGENT, CHAN_VIEW_KEY, chanAgentsList, chanAt, chanElsewhere, chanFace, chanNeeds, channelsFor, chanOpen, chanSide, chanUnreadN, chatsBack, chatVars, clip, closeRowSheet, elOf, esc, H, ibMark, ibRecRow, ibRow, ibTagFace, ibThreadRow, inChannel, LIVE, openChannel, openChat, owner, projects, renderChatList, rerenderList, rowAgent, setFocus, toast, W, winAgent }) {
   /* The main agent's Chats list gets three tabs at the bottom: Inbox, Tags (the Channels view) and Sent. Sent lists the
    * threads the owner sent into, one row per thread (Sent as threads below), from the box's Sent log (LIVE.sentLog:
    * GET /wizard/v1/sent). A tap opens the thread; the row's actions sheet holds his sends and the two routing
@@ -187,9 +187,11 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     // (Inbox and Sent, wizard-ux issue 2483: two tabs. The Archived list is under Sent: Sent stays lit there but is not the
     // selected tab, so a tap on it or a swipe back (core/thread-swipe-back.js: no selected pill = the feed's Back) is Sent.)
     // (the Chat view, humanitylabs-org/wizard-ux#3087: a third pill, Chat, while its switch is on and the list has a Daily)
-    if (topTabs.ist?.()) { const run = topTabs.running(); const h = window.WizCore.pillBar.html({ items: PILLS_IST.map(([k, l]) => k === 'sent' ? [k, l, run] : [k, l]).concat(chatTab(w) ? [['chat', 'Chat']] : []), cur: view === 'archived' ? 'sent' : view, label: 'AI Chats lists' });
+    // (Projects first while its switch is on, wizard-ux issue 3317: Inbox then says how many wait there)
+    const pj = typeof projects !== 'undefined' && !!projects?.on(), ibN = pj ? Number(window.WizCore?.workspaceNav?.chatsCount?.(LIVE)) || 0 : 0;
+    if (topTabs.ist?.()) { const run = topTabs.running(); const h = window.WizCore.pillBar.html({ items: (pj ? [['tags', 'Projects']] : []).concat(PILLS_IST.map(([k, l]) => k === 'sent' ? [k, l, run] : pj ? [k, l, ibN, 'waiting'] : [k, l])).concat(chatTab(w) ? [['chat', 'Chat']] : []), cur: view === 'archived' ? 'sent' : view, label: 'AI Chats lists' });
       return view === 'archived' ? h.replace('aria-selected="true"', 'aria-selected="false"') : h; }
-    return window.WizCore.pillBar.html({ items: topTabs.two() ? PILLS_TWO.map(([k, l]) => [k, k === 'tags' ? tagsWord() : l]) : PILLS, cur: view, label: 'AI Chats lists' });
+    return window.WizCore.pillBar.html({ items: topTabs.two() ? (pj ? [PILLS_TWO[1], PILLS_TWO[0], ...PILLS_TWO.slice(2)] : PILLS_TWO).map(([k, l]) => [k, k === 'tags' ? tagsWord() : l]) : PILLS, cur: view, label: 'AI Chats lists' });
   };
   /* Sent's running count (Jan, #development 11 Dec 2026: "a small count badge on Sent with how many chats are running
    * right now"): the main list's Sent groups still working (the same rows Sent lists under Working, stGroups), on the
@@ -506,6 +508,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   }
   function sentGo(w, tab) {
     if (!w) return false;
+    projects?.chosen();
     if (tab === 'sent') { ch(w.id).sent = true; LIVE.sentLog?.fresh?.(); LIVE.sentLog?.read?.()?.then?.(sentRepaint, () => {}); }
     else {
       ch(w.id).sent = false;
@@ -568,10 +571,6 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   // The Sent taps; false = not a Sent control.
   function sentClick(e, id, w) {
     if (!w || w.thread) return false;
-    // Projects (wizard-ux issue 3201): the page's coordinator row (none yet: make it) and its note.
-    const pjc = e.target.closest('[data-pjcoord]'); if (pjc) { projectLand(w, pjc.dataset.pjcoord); return true; }
-    const pjn = e.target.closest('[data-pjnote]'); if (pjn) { openProjectNote(w, pjn.dataset.pjnote); return true; }
-    const pjs = e.target.closest('[data-pjnotesave]'); if (pjs) { saveProjectNote(w, pjs.dataset.pjnotesave, pjs.closest('.ch-pj-sheet')); return true; }
     // The AI chats pill bar (wizard-ux issue 2235): Inbox, Sent or Archived, the switcher's own step (a tag or Archived
     // left open closes first).
     // (an agent's list, humanitylabs-org/wizard-ux#2786: its Inbox and Sent pills switch inside that agent)
@@ -659,7 +658,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     const ag = agentOpen(w); if (ag) return '#' + ag.id; // (an agent's list, its Sent too: humanitylabs-org/wizard-ux#2786)
     if (sentOpen(w)) return 'sent';
     const f = typeof chanOpen === 'function' ? chanOpen(w) : null;
-    return f ? (f.archivedFeed ? 'archived' : '#' + f.id) : 'inbox';
+    return f ? (f.archivedFeed ? 'archived' : '#' + f.id) : projects?.homeOn(w) ? 'tags' : 'inbox';
   }
   // The title bar over a tag's, an agent's or Archived's list (in place of the feed's back row).
   function csFeedTitle(w, open, back) {
@@ -693,7 +692,9 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
       // Tags open as chat lists (wizard-ux issue 2236): a tag shows its chats, not its feed, so its dot is a chat in it
       // that is unread or needs him (as an agent's), not posts past the feed's read mark.
       const unread = (chanUnreadN?.(mine) || 0) > 0 || csNeeds(mine);
-      grid.push({ key: '#' + c.id, kind: 'tag', emoji: f.emoji, label: f.label || f.title || c.name, unread, at: latest(mine) });
+      // (with Projects on, only projects are under its heading: Other, Daily and Alerts are lists of their own)
+      const kind = projects?.on() && !projects.rec(c.id) ? 'list' : 'tag';
+      grid.push({ key: '#' + c.id, kind, emoji: f.emoji, label: f.label || f.title || c.name, unread, at: latest(mine) });
     }
     const main = AGS?.()?.defaultId?.() || 'hermes';
     for (const a of (typeof chanAgentsList === 'function' ? chanAgentsList() : [])) {
@@ -703,7 +704,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     }
     grid.sort((a, b) => Number(b.kind === 'agent') - Number(a.kind === 'agent') || b.at - a.at || a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }));
     // (Inbox and Sent, wizard-ux issue 2483: Archived is only Sent's last row)
-    return { cur: csView(w), base: [{ key: 'inbox', label: 'Inbox' }, { key: 'sent', label: 'Sent' }].concat(topTabs.ist?.() ? [] : [{ key: 'archived', label: 'Archived' }], chatTab(w) ? [{ key: 'chat', label: 'Chat' }] : []), grid };
+    return { cur: csView(w), base: (projects?.on() ? [{ key: 'tags', label: 'Projects' }] : []).concat([{ key: 'inbox', label: 'Inbox' }, { key: 'sent', label: 'Sent' }], topTabs.ist?.() ? [] : [{ key: 'archived', label: 'Archived' }], chatTab(w) ? [{ key: 'chat', label: 'Chat' }] : []), grid };
   }
   // Show a view in the main list; false when it is gone (a tag deleted on another device).
   function csGo(w, key) {
@@ -712,7 +713,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     const o = W[owner(w.id)] || w; ch(w.id).agentArch = '';
     if (w.thread && typeof chatsBack === 'function') chatsBack(w);
     // (Tags and Working: the pills of Chats left, Apps right, wizard-os issue 1341)
-    const two = (key === 'tags' || key === 'working') && topTabs.two();
+    const two = ((key === 'tags' || key === 'working') && topTabs.two()) || (key === 'tags' && !!projects?.on());
     if (key === 'inbox' || key === 'sent' || two) {
       if (o.chan) { const prev = o.chan.prev || null; o.chan = null; setFocus(w, prev); }
       ch(w.id).sentWorking = key === 'working';
@@ -723,49 +724,11 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     if (!id) return false;
     // Archived has no search field or filter (wizard-ux issue 1998): a search or filter left from Inbox must not narrow it.
     if (key === 'archived') { const c = ch(w.id); c.q = ''; c.filter = ''; c.tsearch = false; c.sheet = false; window.WizCore?.chatSearch?.cancel?.(w.id); }
-    ch(w.id).sent = false; chatVars.chanView = 'activity'; // Back from it goes to Inbox
+    // (with Projects on: a project opens as its conversation; Back from one of the other lists is the Projects home)
+    if (projects?.open(w, id)) { projects.chosen(); if (ch(w.id).sent || chatVars.chanView !== 'channels') { ch(w.id).sent = false; chatVars.chanView = 'channels'; rerenderList(w); } return true; }
+    ch(w.id).sent = false; chatVars.chanView = projects?.on() && key !== 'archived' && !id.startsWith(CHAN_AGENT) ? 'channels' : 'activity'; // Back from it goes to Inbox
     try { localStorage.setItem(CHAN_VIEW_KEY, chatVars.chanView); } catch (_) {}
-    const ok = !!openChannel(w, id);
-    // (Projects, issue 3201: the project opens in its coordinator chat, where Back is the project's page: the phone and
-    // the Classic desktop. The AI apps view draws the page in its main column, which a chat would replace with no way
-    // back, so there the page stays, its Coordinator row first.)
-    if (ok && projChan(id) && !(typeof chanElsewhere === 'function' && chanElsewhere(w))) projectLand(w, id);
-    return ok;
-  }
-  /* Projects (wizard-ux issue 3201, switch wizard/projects, off by default): opening a project lands in its coordinator
-   * chat, made on the first open (LIVE.chanStore.coordinator: an empty chat filed in the project, claimed on the box);
-   * Back from it is the project's page (its overview). The page's Instructions & memory row opens the note sheet: the
-   * owner's instructions and memory for the project, saved on the box, which adds them to that project's chats. */
-  const projOn = () => { try { return !!window.WizCore?.projectsOn?.(); } catch (_) { return false; } };
-  const projChan = id => { if (!projOn()) return null; try { return LIVE.chanStore?.state?.()?.channels?.find?.(c => c.id === id && !c.kind && !c.archived) || null; } catch (_) { return null; } };
-  async function projectLand(w, id) {
-    if (typeof LIVE.chanStore?.coordinator !== 'function') return false;
-    const t = w, sid = await LIVE.chanStore.coordinator(id).catch(() => '');
-    if (!sid) { toast('!', 'Couldn’t open the coordinator · try again', 2400); return false; }
-    // Still on that project's page (a tap elsewhere meanwhile wins).
-    if (!W[t.id] || W[t.id].thread || csView(W[t.id]) !== '#' + id) return false;
-    openChat(t.id, sid); return true;
-  }
-  function openProjectNote(w, id) {
-    const c = projChan(id), el = elOf(w.id); if (!c || !el) return false;
-    closeRowSheet();
-    const name = chanFace(c).label || c.name;
-    el.insertAdjacentHTML('beforeend', `<div class="ch-sheet" role="dialog" aria-label="Instructions and memory for ${esc(name)}"><div class="ch-sheet-b ch-rename ch-covers ch-pj-sheet">
-      <div class="ch-sheet-t">${esc(name)}: instructions &amp; memory</div>
-      <p class="ch-covers-help">Every chat in this project reads this, and nothing outside it does: how to work, what to remember, what is decided.</p>
-      <textarea name="note" rows="8" maxlength="4000" aria-label="Instructions and memory for this project" placeholder="Budget is 2000 EUR. Prefer trains. Book under my work email.">${esc(c.note || '')}</textarea>
-      <div class="ch-rename-b"><button type="button" class="wz-button dismiss" data-rncancel>Cancel</button><button type="button" class="go wz-button" data-pjnotesave="${esc(id)}">Save</button></div></div></div>`);
-    chatVars.rowSheet = { wid: w.id, chan: id, projectNote: true };
-    el.querySelector('.ch-pj-sheet textarea')?.focus();
-    return true;
-  }
-  function saveProjectNote(w, id, sheet) {
-    const ta = sheet?.querySelector('textarea'); if (!ta) return false;
-    const note = ta.value.trim(); if (note.length > 4000) { toast('!', 'At most 4000 letters', 2200); return true; }
-    closeRowSheet();
-    Promise.resolve(LIVE.chanStore?.patch?.({ id, note })).then(r => toast(r?.ok ? '✓' : '!', r?.ok ? 'Saved: this project’s chats read it' : 'Not saved · try again', 1800));
-    renderChatList(w, elOf(w.id));
-    return true;
+    return !!openChannel(w, id);
   }
   const switcher = { on: csOn, view: csView, views: csViews, go: csGo, feedTitle: csFeedTitle };
   return { sentBack, sentBar, sentBody, sentClick, sentHold, sentOpen, sentSends, sentSheet, sentTabsOn, sentWorkRows, switcher, titleBar, titleBarTab, topTabs };

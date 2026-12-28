@@ -7,7 +7,7 @@
  * body below keeps chats.js's indentation so `git log -L` and patches port over. */
 window.WizCore = window.WizCore || {};
 window.WizCore.chatsParts = window.WizCore.chatsParts || {};
-window.WizCore.chatsParts.send = function ({ AGS, applyLayout, ch, chanDraftKey, chanOwnPost, closeHosted, dailyTarget, deskOf, elOf, focusOf, growTa, H, hosted, INC, isWorking, keepThreadOpen, KIT, LIVE, needsReplied, openChat, openHosted, OUTBOX, PEND, pendRef, refreshCompose, refreshReply, renderChats, renderThreadNow, save, setDraft, spaceMember, syncSend, threadBack, toast, viewContext, W, winAgent }) {
+window.WizCore.chatsParts.send = function ({ AGS, applyLayout, ch, chanDraftKey, chanOwnPost, closeHosted, dailyTarget, deskOf, elOf, focusOf, growTa, H, hosted, INC, isWorking, keepThreadOpen, KIT, LIVE, needsReplied, openChat, openHosted, OUTBOX, PEND, pendRef, projects, refreshCompose, refreshReply, renderChats, renderThreadNow, save, setDraft, spaceMember, syncSend, threadBack, toast, viewContext, W, winAgent }) {
   let PW; // late-bound: chats.js declares these after the call, see bindLate
   /* Opt-in Send and go steps back one level on the phone: linked parent, otherwise the list. Desktop keeps its thread
    * pane. The pinned send target is independent of this navigation; later callbacks cannot pop the parent.
@@ -199,7 +199,7 @@ window.WizCore.chatsParts.send = function ({ AGS, applyLayout, ch, chanDraftKey,
     const picks = !isNew && !later ? globalThis.WosActionCards?.replyTake?.(sid) || null : null;
     const sendText = picks ? `${picks.text}\n\n${text}`.trim() : text;
     // opts.space: the Space a send from elsewhere files into (a channel's box, wizard-ux issue 1258).
-    const spaceKey = isNew && typeof opts.space === 'string' ? opts.space : isNew && !opts.away && focusOf(w)?.kind === 'space' ? focusOf(w).key : '';
+    const spaceKey = isNew && typeof opts.space === 'string' ? opts.space : isNew && !opts.away && typeof projects !== 'undefined' && projects?.on() ? projects.spaceNew(w) : isNew && !opts.away && focusOf(w)?.kind === 'space' ? focusOf(w).key : ''; // (Projects: the one picked over the box, issue 3317)
     // A Notifications Reply: the item rides with the message (framed at delivery), never in his words.
     const rdkey = isNew ? (winAgent(w) ? 'agentnew:' + winAgent(w) : 'new') : 'direct:' + sid;
     const reply = voice ? (sealed?.reply || null) : here ? KIT.drafts.get(rdkey).reply : null;
@@ -288,7 +288,7 @@ window.WizCore.chatsParts.send = function ({ AGS, applyLayout, ch, chanDraftKey,
       offDump = OUTBOX.onDump?.(x => { if (mine(x)) done(); }) || null;
     }
     // Follow only this New chat's allocated id, never a different chat opened during the disk save.
-    if (isNew && !left && !opts.away && it?.sessionId && W[wid] === w && w.thread === sid && c.readNav === navAtSend) openChat(wid, it.sessionId);
+    if (isNew && !left && !opts.away && it?.sessionId && W[wid] === w && w.thread === sid && c.readNav === navAtSend) openChat(wid, it.sessionId, spaceKey && c.pjNew ? { keepTrail: true } : {}); // (a chat started in a project: Back is the project)
     sealed?.done(it);
     if (!left) { renderChats(W[wid]); applyLayout(deskOf(wid)); }
     window.WosSkinHost?.emit?.('sent', { thread: sid, wid, isNew, reply: reply?.key || '' });

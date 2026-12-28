@@ -256,7 +256,8 @@ window.WizCore.desktopParts.boot = function ({ $$, APP, appAt, appOf, APPS, ask,
     // (the layout's main Chats window, the one its chat column shows, also while an app on another desk is in front)
     chatTrail: () => {
       const w = findWin(mainChats) || skinChatsWin(), t = w?.thread && w.thread !== '__new__' ? CHATS.ch(w.id)?.trail : null, up = t?.length ? t[t.length - 1] : '';
-      const s = up && up !== w.thread ? LIVE?.session?.(up) : null;
+      const pj = up && up !== w.thread ? globalThis.WizCore?.projectTitle?.(up) : ''; // (a project's own chat is named by its project, issue 3317)
+      const s = up && up !== w.thread ? (pj ? { title: pj } : LIVE?.session?.(up)) : null;
       return s ? { thread: w.thread, id: up, title: String(s.title || s.preview || 'Chat').slice(0, 200), ids: t.slice() } : null;
     },
     chatTrailBack: () => { const w = findWin(mainChats) || skinChatsWin(); if (!w?.thread || !(CHATS.ch(w.id)?.trail || []).length) return false; return CHATS.threadBack(w) === 'trail'; },

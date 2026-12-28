@@ -9,7 +9,7 @@ window.WizCore = window.WizCore || {};
 window.WizCore.chatsParts = window.WizCore.chatsParts || {};
 window.WizCore.chatsParts.channels = function ({ chanTags, agentName, AGS, CHAN_ARCHIVE_PRUNE_DAYS, CHAN_DAY, CHAN_GENERAL, chanAgentId, chanPrefs, chanStore, focusAgents, focusedAgent, focusOf, H, LIVE, openDaily, owner, save, setFocus, spaceAgent, spaceContains, spaces, spacesOf, visibleSpaces, W }) {
   const CHAN_ARCHIVED = '__archived__'; // Tags on: the Archived tag view (wizard-agent-service issue 608)
-  let chanHold, chanUserAt, runningBack, sentBack; // late-bound: chats.js declares these after the call, see bindLate
+  let chanHold, chanUserAt, projects, runningBack, sentBack; // late-bound: chats.js declares these after the call, see bindLate
   // The channel a window's list draws as a feed, or null. It only holds while the Focus still matches it (a Focus
   // tap elsewhere simply leaves the feed).
   function chanOpen(w) {
@@ -68,6 +68,8 @@ window.WizCore.chatsParts.channels = function ({ chanTags, agentName, AGS, CHAN_
   function openChannel(w, id, feed = false) {
     // The Daily channel opens as one continuous chat (issue 1469), never as a feed.
     if (!feed && typeof dailyChan === 'function' && dailyChan(id)) return openDaily(w, id);
+    // A project opens as its coordinator's conversation (switch wizard/projects, core/chats-projects.js), never as a list.
+    if (typeof projects !== 'undefined' && projects?.open(w, id)) return true; // (tests slice this without it)
     // Archived is a folder like Inbox and Sent, not a channel (wizard-ux#2177, James, 30 Nov 2026): the AI apps sidebar's
     // own list turns into the archived chats; only real tags and agents open in the main column (issue 1256).
     // A tag picked there while it shows Archived leaves Archived (one view at a time, as on the phone: Back from the tag is Inbox).
@@ -109,5 +111,5 @@ window.WizCore.chatsParts.channels = function ({ chanTags, agentName, AGS, CHAN_
    * w.daily = { id, agent }; Back, or opening any other thread, leaves it. Activity and the rows stay as they are. */
   const dailyChan = id => { const st = typeof chanStore === 'function' ? chanStore() : null; return (st && st.channels.find(c => c.id === id && c.kind === 'daily' && !c.archived)) || null; };
   const DAILY_OPEN = new Map(), DAILY_HIST = new Map(), DAILY_LAST = 'wos.chats.daily-last.v1';
-  return { chanAt, chanElsewhere, chanFace, chanName, channelBack, channelOf, channelsFor, chanOpen, chanPostOrder, chanPruned, chanSide, chanTarget, chanTitle, DAILY_HIST, DAILY_LAST, DAILY_OPEN, dailyChan, inChannel, openChannel, rowAgent, bindLate: v => { if ('chanHold' in v) chanHold = v.chanHold; if ('chanUserAt' in v) chanUserAt = v.chanUserAt; if ('runningBack' in v) runningBack = v.runningBack; if ('sentBack' in v) sentBack = v.sentBack; } };
+  return { chanAt, chanElsewhere, chanFace, chanName, channelBack, channelOf, channelsFor, chanOpen, chanPostOrder, chanPruned, chanSide, chanTarget, chanTitle, DAILY_HIST, DAILY_LAST, DAILY_OPEN, dailyChan, inChannel, openChannel, rowAgent, bindLate: v => { if ('chanHold' in v) chanHold = v.chanHold; if ('chanUserAt' in v) chanUserAt = v.chanUserAt; if ('projects' in v) projects = v.projects; if ('runningBack' in v) runningBack = v.runningBack; if ('sentBack' in v) sentBack = v.sentBack; } };
 };
