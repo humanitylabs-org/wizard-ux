@@ -844,9 +844,10 @@ html[data-shell="desktop"][data-layout="ai-apps"][data-look-away][data-look-own~
 html[data-shell="desktop"][data-layout="ai-apps"][data-look-away][data-look-own~="apps"]:not([data-aad-phone-bar]) { --aad-rs: 0px; }
 html[data-shell="desktop"][data-layout="ai-apps"][data-look-away][data-look-own~="apps"]:not([data-aad-phone-bar]) :is(.aad-vt, .aad-grip) { display: none !important; }
 html[data-shell="desktop"][data-layout="ai-apps"][data-look-away][data-look-own~="apps"][data-aad-phone-bar] .aad-vt > .sec-side .sec-tile:not([data-sec="home"]) { visibility: hidden; pointer-events: none; }
-/* round 21: ⌥H Home hides both sides; one quiet ◫ where the sidebar was puts everything back (⌥H again) */
+/* round 21: ⌥H Home hides both sides; one quiet ◫ where the sidebar was puts everything back (⌥H again),
+ * below the title bar where one shows and clickable in this click-through layer (wizard-ux issue 3330) */
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-hback { display: none; }
-html[data-shell="desktop"][data-layout="ai-apps"][data-aad-focus] .aad-hback { display: grid; position: fixed; left: 12px; top: 12px; z-index: 5; opacity: .7; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-focus] .aad-hback { display: grid; position: fixed; left: 12px; top: calc(12px + var(--aad-gbar, 0px)); z-index: 5; opacity: .7; pointer-events: auto; }
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-focus] .aad-hback:hover { opacity: 1; }
 html[data-shell="desktop"][data-layout="ai-apps"] :is(.aad-side, .aad-vt) { transition: opacity 180ms ease; }
 /* hold-⌥ hints: a keycap (skin tokens, the shell's type) on each target's top-left corner, unlike the round amber
@@ -1075,7 +1076,7 @@ html[data-shell="desktop"][data-layout="ai-apps"][data-native-chrome="mac"] { --
 html[data-shell="desktop"][data-layout="ai-apps"][data-native-chrome="mac"] .aad-sh { margin-top: var(--aad-mac-top); }
 html[data-shell="desktop"][data-layout="ai-apps"][data-native-chrome="mac"] .aad-rail { padding-top: calc(8px + var(--aad-mac-top)); }
 html[data-shell="desktop"][data-layout="ai-apps"][data-native-chrome="mac"] .aad-ctop { padding-left: max(20px, calc(var(--wz-chrome-left) - var(--aad-side) + 8px)); }
-html[data-shell="desktop"][data-layout="ai-apps"][data-native-chrome="mac"][data-aad-focus] .aad-hback { top: calc(12px + var(--aad-mac-top)); }
+html[data-shell="desktop"][data-layout="ai-apps"][data-native-chrome="mac"][data-aad-focus] .aad-hback { top: calc(12px + max(var(--aad-mac-top), var(--aad-gbar, 0px))); }
 /* Wizard for Mac (wizard-os#548): empty click-through stand-ins in #bar for the chat's and app panel's header buttons, so
  * the Mac app's title-bar drag strip leaves those spots to the page (desktop.js macHoles). Never seen, never hit. */
 html[data-shell="desktop"][data-layout="ai-apps"][data-native-chrome="mac"] #bar > .aad-mac-holes { position: absolute; inset: 0; pointer-events: none !important; visibility: visible; }
