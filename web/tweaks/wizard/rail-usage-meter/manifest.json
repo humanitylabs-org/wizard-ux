@@ -1,0 +1,17 @@
+{
+  "id": "wizard/rail-usage-meter",
+  "name": "AI usage in the Apps column",
+  "version": "1.0.0",
+  "author": "wizard",
+  "reason": "preference",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "desktop",
+  "issues": [
+    "humanitylabs-org/wizard-ux#3326"
+  ],
+  "filed_by": "Wizard team",
+  "description": "On the AI apps desktop, the AI usage meter sits above Settings in the Apps column instead of in a strip over Inbox: four small bars, and slid out eight segments with how much is left. The apps and Inbox start at the top."
+}
