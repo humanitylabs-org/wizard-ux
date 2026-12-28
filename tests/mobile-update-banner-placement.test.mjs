@@ -13,7 +13,7 @@ test('the shared phone update banner stays under the status bar', async () => {
     const { banner } = await phoneBanner({ skin });
     assert.ok(banner?.closest('#device'), 'the real banner, in the phone device');
     const css = styles(banner, [base, skin ? read(`web/skins/${skin}/skin.css`) : '']);
-    assert.equal(css.top, 'calc(40px + var(--safe-t))', `${skin || 'base'}: under the status bar`);
+    assert.equal(css.top, 'calc(var(--upd-top, var(--safe-t)) + 3px)', `${skin || 'base'}: under the status bar`);
     assert.equal(css.bottom, undefined, `${skin || 'base'}: never pinned to the bottom (the composer)`);
     assert.equal(css.position, 'absolute');
   }

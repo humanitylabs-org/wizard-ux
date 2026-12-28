@@ -1,14 +1,15 @@
-/* WizardOS · "Wizard update ready" banner, shared by both shells (James, 14 Oct: "if I ask for a change on mobile,
+/* WizardOS · "Update ready" notice, shared by both shells (James, 14 Oct: "if I ask for a change on mobile,
  * the same change should reflect on desktop in a way that fits that form factor").
  *
  * Words (James, 1 Dec 2026, wizard-ux#2283: "very jargony … just have a more generic message"): one plain line,
- * "Wizard update ready" · Update, never the build thread's title, never "Interface" or "Reload". This update is
- * already here; tapping Update (a page reload) is all it takes. The box's own 10–20 minute update is core/os-updates.js.
+ * "Update ready" · Update · ×, never the build thread's title, never "Interface" or "Reload". One slim row that covers
+ * nothing (James, 28 Dec 2026, wizard-ux#3301): the phone's screen makes room for it (makeRoom); why Update has to wait,
+ * and the choices, show only after a tap; × hides it until the next build. This update is already here; tapping Update (a page reload) is all it takes. The box's own 10–20 minute update is core/os-updates.js.
  * Owns everything about a web/ update: noticing it (ux-version.txt, the git tree id of web/), naming the
  * thread(s) that made it (ux-changes.json), the banner with Details beside Update, Back/Esc folding
  * the list, and the guarded reload. A shell supplies only the host: where the banner mounts, how to open a
  * thread, when a reload is unsafe, what to save first. Layout lives in each shell's CSS (#dvWeb):
- * phone = glass strip under the status bar, desktop = pill in the top bar. Reloads when tapped; a tap
+ * phone = slim pill under the status bar, desktop = the same pill in the top bar. Reloads when tapped; a tap
  * made while a recording would be lost waits for that recording to end (see reload()). The desktop also reloads by
  * itself once its window is hidden or quiet (see quietReady()). */
 (() => {
@@ -41,7 +42,7 @@
   let print0 = '', printNow = '', pending = false, lastCheck = 0, changes = [], listOpen = false;
   /* The files the first header fingerprint covered (wizard-ux#2804): later checks look at these same files only. The
    * shell loads more of the same build on demand (core/unified-inbox.css, minutes in), and counting those made every
-   * owner box without ux-version.txt show "Wizard update ready" that came back after each Update. */
+   * owner box without ux-version.txt show an update that came back after each Update. */
   let assets0 = null;
   const loadedAt = Date.now();
   async function fingerprint() {
@@ -73,6 +74,7 @@
     if (!print0) { print0 = printNow = p; window.WosSettings?.refresh(); return; }
     if (p === print0 || p === printNow) return;
     printNow = p;
+    if (!document.getElementById?.('dvWeb')) asked = false; // a tap on an earlier build (Settings, the pop-up) doesn't open this one's notice
     if (!pending) { pending = true; log('web:changed'); }
     await loadChanges(); window.WizAppServices?.update.announce({ version: p, changes }); render();
     try { window.WosUpdates?.popup?.(); } catch (_) {}
@@ -131,6 +133,8 @@
   }
   const reloadAllowed = p => !p.host && (p.ok || audioFreeReload(p));
   let armed = null, going = false, checking = false, armTimer = 0, notice = '', rescuing = false, discardId = '';
+  // asked: Update was tapped and had to wait, so the notice says why. hiddenBuild: the build whose notice × closed.
+  let asked = false, hiddenBuild = '';
   let noticeWhileBlocked = false, reasonTimer = 0, reasonSnapshot = '';
   let appCatalog = null;
   function appName(id) {
@@ -155,6 +159,17 @@
     return s;
   }
   const holdOpenable = id => { try { return !!id && typeof window.WizOpenApp === 'function' && window.WizCanOpen?.(id) === true; } catch (_) { return false; } };
+  // Already on screen (wizard-ux#3301): offering to open it would do nothing.
+  const onScreen = id => { try { return !!window.WizAppServices?.update.frames?.().some(f => f.appId === id && f.visible); } catch (_) { return false; } };
+  /* The ways on from an app's unsaved work, offered after a tap on Update (wizard-ux#3301): update by itself once it is
+   * saved, or update anyway. Only when unsaved app work is all that is in the way: never past a recording, a voice note,
+   * a send or a save in flight, or the shell's own work. Returns the apps whose work it is, else null. */
+  const IN_FLIGHT = /voice|audio|sending|saving|task save/i;
+  function workApps(p) {
+    if (p.ok || p.host || p.keeps || !p.blocking?.length || (p.capture && p.capture.safe !== true)) return null;
+    if (p.blocking.some(b => b.source !== 'frame' || b.kind !== 'work' || !b.appId || IN_FLIGHT.test(b.reason || ''))) return null;
+    return [...new Set(p.blocking.map(b => b.appId))];
+  }
   function openHolder() {
     const id = reloadStatus().openApp; if (!id) return false;
     log('web:hold-open', id);
@@ -162,6 +177,7 @@
     if (!opened) H?.toast?.('◌', 'Couldn’t open ' + appName(id) + '.', 2000);
     repaint(); return opened;
   }
+  const severalApps = ids => appName(ids[0]) + (ids.length === 2 ? ' and ' + appName(ids[1]) : ` and ${ids.length - 1} other apps`) + ' have unsaved work.';
   function reloadStatus() {
     const p = plan(), takes = window.WizAppCapture?.staleTakes?.() || [];
     const take = !p.ok ? takes.find(t => p.blocking?.some(b => b.kind === 'capture' && (!b.appId || b.appId === t.appId))) : null;
@@ -182,6 +198,7 @@
       reason = p.capture?.waitForEnd ? appName(b?.appId || p.capture?.appId) + ' is recording.' :
         /sending/i.test(b?.reason || '') ? appName(b.appId) + ' is sending.' :
         /saving|task save/i.test(b?.reason || '') ? appName(b.appId) + ' is saving.' :
+        workApps(p)?.length > 1 ? severalApps(workApps(p)) :
         b?.kind === 'work' && !/voice|audio/i.test(b.reason || '') ? appName(b.appId) + ' has unsaved work' + (holdWords(b.reason, appName(b.appId)) ? ': ' + holdWords(b.reason, appName(b.appId)) : '') + '.' :
         appName(b?.appId || p.capture?.appId) + ' has a voice note that isn’t sent yet.';
     }
@@ -189,12 +206,12 @@
     // Only when that hold is the one the line names: a recording or the host's own work first is not this app's to clear.
     const first = p.blocking?.[0];
     const holder = !p.ok && !p.host && !take && !p.capture?.waitForEnd && first?.source === 'frame' && first.kind === 'work' &&
-      !/voice|audio|sending|saving|task save/i.test(first.reason || '') && holdOpenable(first.appId) ? first : null;
-    return { reason, take, hostWaiting: p.host && !take && !notice, rescuing, discardId, checking, going, armed: !!armed, openApp: holder?.appId || '' };
+      !IN_FLIGHT.test(first.reason || '') && !onScreen(first.appId) && holdOpenable(first.appId) ? first : null;
+    return { reason, take, hostWaiting: p.host && !take && !notice, rescuing, discardId, checking, going, armed: !!armed, openApp: holder?.appId || '', choices: asked && !armed && !notice && !!workApps(p) };
   }
   // Host uploads, finishing voice work and hand-off flags do not all emit events.
   // Watch only a displayed reason, repaint only changes, and stop as soon as it clears.
-  const reasonKey = s => JSON.stringify([s.reason, s.take?.id, s.hostWaiting, s.rescuing, s.discardId, s.checking, s.going, s.armed, s.openApp]);
+  const reasonKey = s => JSON.stringify([s.reason, s.take?.id, s.hostWaiting, s.rescuing, s.discardId, s.checking, s.going, s.armed, s.openApp, s.choices]);
   function watchReason(s) {
     reasonSnapshot = reasonKey(s);
     if (!pending || !s.reason || going) {
@@ -210,19 +227,30 @@
     const s = reloadStatus();
     const attr = namespace === 'osu' ? 'data-osu' : 'data-web-rescue';
     const prefix = namespace === 'osu' ? 'rescue-' : '';
-    const open = s.openApp ? `<div class="wos-reload-rescue wos-reload-open"><button type="button" ${attr}="${prefix}open" aria-label="Open ${esc(appName(s.openApp))} to see what it holds">Open ${esc(appName(s.openApp))}</button></div>` : '';
-    if (!s.take) return open;
+    // In the notice these are its outlined buttons (.later, as Details is): skins colour a filled notice button's words
+    // for the fill, so a see-through button without it can end up unreadable (wizard-ux#3301).
+    const cls = namespace === 'osu' ? '' : ' class="later"';
+    const open = s.openApp ? `<div class="wos-reload-rescue wos-reload-open"><button type="button" ${attr}="${prefix}open"${cls} aria-label="Open ${esc(appName(s.openApp))} to see what it holds">Open ${esc(appName(s.openApp))}</button></div>` : '';
+    const choices = s.choices ? `<div class="wos-reload-rescue wos-reload-choices"><button type="button" ${attr}="${prefix}wait"${cls} aria-label="Update once saved">Once saved</button><button type="button" ${attr}="${prefix}anyway"${cls} title="What isn’t saved is lost">Update anyway</button></div>` : '';
+    if (!s.take) return open + choices;
     return open + `<div class="wos-reload-rescue"><button type="button" ${attr}="${prefix}save" ${s.rescuing ? 'disabled' : ''}>Save to Files and clear</button><button type="button" ${attr}="${prefix}discard" ${s.rescuing ? 'disabled' : ''}>${s.discardId === s.take.id ? 'Confirm discard' : 'Discard'}</button></div>`;
   }
   function repaint() { render(); try { window.WosUpdates?.popup?.(); window.WosSettings?.refresh?.(); } catch (_) {} }
   function blocked(message) {
-    notice = message || '';
+    notice = message || ''; asked = true;
     const p = plan(); noticeWhileBlocked = !!notice && (p.host || !p.ok);
     repaint();
   }
   async function rescue(action) {
     if (action === 'open') return openHolder();
     if (rescuing || going || checking) return;
+    if (action === 'wait' || action === 'anyway') {
+      const p = plan(), apps = workApps(p);
+      if (!apps) return reload('tap');   // saved meanwhile, or something else is in the way now: judge it afresh
+      log('web:hold-' + action, apps.join(','));
+      if (action === 'wait') { arm(p, true); return; }
+      return go('tap', p, apps);
+    }
     const take = reloadStatus().take; if (!take) return;
     if (action === 'discard' && discardId !== take.id) {
       discardId = take.id; blocked('Discard this recording permanently? Tap Confirm discard. Save to Files keeps your audio.'); return;
@@ -248,20 +276,26 @@
   const waitForEnd = p => !loan(p) && (p.capture?.waitForEnd === true ||
     (p.capture?.safe === true && !!p.keeps && (p.blocking || []).every(b => b.appId === p.keeps.appId)));
   const armable = p => !p.host && waitForEnd(p);
-  function arm(p) {
-    armed = { at: Date.now(), recording: p.recording };
-    log('web:reload-armed', p.recording ? 'recording' : 'saving');
-    H?.toast?.('◌', p.recording ? 'Updates after your recording' : 'Updates once saved', 2200);
+  // work: "Once saved" was chosen for an app's unsaved work. It waits as long as that takes (Cancel stays in reach).
+  const SAVED_FOR_MS = 2000;
+  function arm(p, work = false) {
+    armed = { at: Date.now(), recording: p.recording, work, savedAt: 0 };
+    log('web:reload-armed', p.recording ? 'recording' : 'saving'); asked = false;
+    say(p.recording ? 'Updates after your recording' : 'Updates once saved', 2200);
     clearInterval(armTimer); armTimer = setInterval(maybeFire, 1000); // host busy (voice, uploads) has no event
     render();
   }
+  // The notice says it itself; a toast only where it isn't on screen (Settings, or after its ×).
+  function say(text, ms) { if (!document.getElementById('dvWeb')) H?.toast?.('◌', text, ms); }
   function disarm(why) { if (!armed) return; armed = null; clearInterval(armTimer); armTimer = 0; log('web:reload-disarmed', why || ''); render(); }
   function maybeFire() {
     if (!armed || going) return;
     const p = plan();
-    if (Date.now() - armed.at >= 110000) { disarm('wait expired'); blocked('The update is still waiting. ' + (reloadStatus().reason || 'Save your work, then tap Update again.')); return; }
+    if (!armed.work && Date.now() - armed.at >= 110000) { disarm('wait expired'); blocked('The update is still waiting. ' + (reloadStatus().reason || 'Save your work, then tap Update again.')); return; }
     if (loan(p) || (p.capture?.safe !== true && p.capture?.waitForEnd !== true)) { disarm('custody changed'); return; }
-    if (p.host || !p.ok) { if (!!p.recording !== armed.recording) { armed.recording = !!p.recording; render(); } return; }
+    if (p.host || !p.ok) { armed.savedAt = 0; if (!!p.recording !== armed.recording) { armed.recording = !!p.recording; render(); } return; }
+    // An app that saves between keystrokes lets go for a moment while someone still types: only a lasting save counts.
+    if (armed.work && (armed.savedAt ||= Date.now()) > Date.now() - SAVED_FOR_MS) return;
     disarm('ready'); void go('deferred', p);
   }
   /* Quiet update (James, 7 Nov 2026: his desktop sat on a build from the afternoon through ten releases because
@@ -317,8 +351,10 @@
     if (!quietReady()) return false;
     log('web:quiet', document.hidden ? 'hidden' : 'idle'); void go('quiet', plan()); return true;
   }
-  async function go(why, p) {
-    if (going) return false; going = true; notice = '';
+  // anyway: the apps whose unsaved work the owner chose to leave behind (workApps); anything else still stops it.
+  async function go(why, p, anyway = null) {
+    if (going) return false; going = true; notice = ''; asked = false;
+    const allowed = q => reloadAllowed(q) || (!!anyway && !!workApps(q)?.every(id => anyway.includes(id)));
     // A quiet reload that meets a hold just stands down: no toast, no notice; the banner stays as it was.
     if (why === 'quiet') {
       const ok = q => !q.host && q.ok && !q.keeps;
@@ -341,9 +377,9 @@
     // tap visibly worked instead of the banner looking frozen (every skin).
     if (why === 'tap') { burst(); await new Promise(r => setTimeout(r, 900)); }
     const current = plan();
-    if (!reloadAllowed(current)) {
+    if (!allowed(current)) {
       going = false; document.querySelector('.wos-burst')?.remove(); render();
-      blocked(''); H?.toast?.('◌', reloadStatus().reason || 'Couldn’t update. Try again.', 2500); return false;
+      blocked(''); say(reloadStatus().reason || 'Couldn’t update. Try again.', 2500); return false;
     }
     const sameKept = p => !!current.keeps === !!p.keeps && ['appId','id','meetingId'].every(k => current.keeps?.[k] === p.keeps?.[k]);
     if (current.keeps) {
@@ -357,23 +393,23 @@
     }
     // Check after the animation AND asynchronous native backup flush, not merely at the original tap.
     const final = plan();
-    if (!reloadAllowed(final) || !sameKept(final)) {
+    if (!allowed(final) || !sameKept(final)) {
       going = false; document.querySelector('.wos-burst')?.remove(); render();
-      blocked(''); H?.toast?.('◌', reloadStatus().reason || 'Couldn’t update. Try again.', 2500); return false;
+      blocked(''); say(reloadStatus().reason || 'Couldn’t update. Try again.', 2500); return false;
     }
     try { H?.beforeReload?.(); } catch (_) {}
     window.WizAppReadingPosition?.flush();
     // Host persistence hooks may synchronously expose work too. No frame was removed yet.
     const committed = plan();
-    if (!reloadAllowed(committed) || !sameKept(committed)) {
+    if (!allowed(committed) || !sameKept(committed)) {
       going = false; document.querySelector('.wos-burst')?.remove(); render();
-      blocked(''); H?.toast?.('◌', reloadStatus().reason || 'Couldn’t update. Try again.', 2500); return false;
+      blocked(''); say(reloadStatus().reason || 'Couldn’t update. Try again.', 2500); return false;
     }
     if (audioFreeReload(committed) && window.WizAppCapture?.cancelReloadRecovery?.() !== true) {
       going = false; document.querySelector('.wos-burst')?.remove();
       blocked('Update paused: a recorder started. Stop and save it first. Nothing was discarded.'); return false;
     }
-    window.WizAppServices?.update.commitReload?.(committed);
+    window.WizAppServices?.update.commitReload?.(committed, anyway || []);
     log('web:reload', why); window.__wosReloading = why; location.reload();
     setTimeout(() => { going = false; document.querySelector('.wos-burst')?.remove(); log('web:reload-blocked', 'RELOAD_NAVIGATION'); blocked('Couldn’t update. Try again.'); }, 4500);
     return true;
@@ -382,7 +418,7 @@
   function deadline(work, ms) { let t; return Promise.race([work, new Promise((_, reject) => { t = setTimeout(() => reject(Error('Timed out')), ms); })]).finally(() => clearTimeout(t)); }
   function reload(why, checked = false, draftsChecked = false) {
     if (going || checking || rescuing) return false;
-    notice = ''; discardId = '';
+    notice = ''; discardId = ''; asked = false; listOpen = false; // the reason and the Details list never open together
     if (armed && why === 'tap') { disarm('tap'); H?.toast?.('◌', 'Update cancelled', 1400); return false; }
     const p = plan();
     if (!draftsChecked && why === 'tap' && p.blocking?.some(b => b.keepable) && window.WizAppServices?.update.keepDrafts) {
@@ -420,34 +456,51 @@
     if (!p.host && p.ok) { void go(why, p); return true; }
     if (armable(p)) { arm(p); return false; }
     blocked('');
-    H?.toast?.('◌', reloadStatus().reason, 2000); return false;
+    say(reloadStatus().reason, 2000); return false;
   }
-  /* One plain line (James, 1 Dec 2026, wizard-ux#2283): "Wizard update ready  [Details] [Update]". Details opens the
+  /* The phone's screen makes room for the notice, so it covers no app (wizard-ux#3301): --upd-h is its height, which
+   * core/update-banner.css adds to --safe-t, the top inset every phone surface already starts below. An open Details list
+   * hangs over the screen. In the notification stack (wizard/mac-style-notifications) and on desktop: no room taken. */
+  let sized = null;
+  function makeRoom() {
+    const root = document.documentElement, el = document.getElementById('dvWeb');
+    if (!root?.style || H?.shell !== 'phone') return;
+    const h = el && !el.classList.contains('wz-nx-dock') ? (el.offsetHeight || 0) - (el.querySelector?.('.dv-wl')?.offsetHeight || 0) : 0;
+    if (h > 0) { root.style.setProperty('--upd-h', h + 6 + 'px'); root.dataset.updRow = ''; }
+    else { root.style.removeProperty('--upd-h'); delete root.dataset.updRow; }
+  }
+  function gone() { document.getElementById('dvWeb')?.remove(); sized?.disconnect(); sized = null; listOpen = false; makeRoom(); }
+  // × : hidden until the next build, the same memory as the Home pop-up's × (one dismissal covers both).
+  function dismiss() { hiddenBuild = printNow; asked = false; notice = ''; log('web:dismiss'); try { window.WosUpdates?.dismissReload?.(); } catch (_) {} render(); }
+  /* One plain line (James, 1 Dec 2026, wizard-ux#2283): "Update ready  [Details] [Update] ×". Details opens the
    * thread the update came from (James, 12 Oct: see what an update brings), or with several threads a short list;
-   * Back/Esc closes the list. No change list: no Details. Armed: "Updates after your recording" · [Cancel]. */
+   * Back/Esc closes the list. No change list: no Details. Armed: "Updates after your recording" · [Cancel].
+   * A tap that has to wait adds the reason and the choices under it (wizard-ux#3301). */
   function render() {
     if (!pending || !H) return;
-    const status = reloadStatus(); watchReason(status);
+    const status = reloadStatus(); if (!status.reason) asked = false;
+    watchReason(status);
     // The Home update pop-up (core/os-updates.js) carries this reload while it shows, and after its ×: one, not two.
-    if (window.WosUpdates?.ownsReload?.()) { document.getElementById('dvWeb')?.remove(); listOpen = false; return; }
+    if (window.WosUpdates?.ownsReload?.() || hiddenBuild === printNow) { gone(); return; }
     let el = document.getElementById('dvWeb');
     if (!el) {
       el = document.createElement('div'); el.id = 'dvWeb'; el.className = 'dv-update web'; el.setAttribute('role', 'status');
       el.dataset.shell = H.shell || '';
       // WosNotify.place: in the notification stack with wizard/mac-style-notifications on, else here (wizard-ux#2528)
       const at = H.mount?.() || document.body;
-      if (!window.WosNotify?.place?.(el, at, { first: !!H.prepend })) { if (H.prepend) at.prepend(el); else at.appendChild(el); }
+      if (!window.WosNotify?.place?.(el, at, { first: !!H.prepend, moved: makeRoom })) { if (H.prepend) at.prepend(el); else at.appendChild(el); }
       el.addEventListener('click', e => {
         const rescueButton = e.target.closest('[data-web-rescue]'); if (rescueButton) { void rescue(rescueButton.dataset.webRescue); return; }
+        if (e.target.closest('[data-web="x"]')) { dismiss(); return; }
         if (e.target.closest('[data-web="go"]')) { reload('tap'); return; }
         const t = e.target.closest('[data-web-thread]'); if (t) { goThread(t.dataset.webThread); return; }
-        if (e.target.closest('[data-web="list"]')) { listOpen = !listOpen; log('web:list', listOpen ? 'open' : 'close'); render(); }
+        if (e.target.closest('[data-web="list"]')) { listOpen = !listOpen; if (listOpen) asked = false; log('web:list', listOpen ? 'open' : 'close'); render(); }
       });
     }
     const linked = changes.filter(c => c.thread), names = changes.map(rowName);
     // One line, with or without a change list; the thread's own title stays in Details. Armed = Update was tapped and
     // waits for a recording or a save to end: say it in place (desktop has no toast near the pill).
-    const msg = armed ? (armed.recording ? 'Updates after your recording' : 'Updates once saved') : 'Wizard update ready';
+    const msg = armed ? (armed.recording ? 'Updates after your recording' : 'Updates once saved') : 'Update ready';
     // While armed the wait message needs the room; Details comes back with Update (wizard-ux#2283: fits at 360 px).
     const sec = !linked.length || armed ? '' : changes.length === 1
       ? `<button class="later dv-wt" data-web-thread="${esc(linked[0].thread)}" aria-label="Open the thread: ${esc(names[0])}" title="Open the thread that made this update">Details</button>`
@@ -456,8 +509,15 @@
       ? `<button class="dv-wr" role="listitem" data-web-thread="${esc(c.thread)}"><b>${esc(rowName(c))}</b>${c.title && c.what ? `<small>${esc(c.what)}</small>` : ''}<span class="dv-wgo">›</span></button>`
       : `<div class="dv-wr static" role="listitem"><b>${esc(rowName(c))}</b><small>No thread</small></div>`).join('')}</div>` : '';
     el.classList.toggle('open', !!list);
-    const mark = changes.length ? '' : `<span class="dv-ui">${window.WizBrand?.html || '✦'}</span>`;
-    el.innerHTML = `<div class="dv-wtop">${mark}<span class="dv-um">${esc(msg)}</span>${sec}${checking ? '<button data-web="go" disabled aria-busy="true">Getting ready…</button>' : armed ? `<button data-web="go" class="armed" aria-pressed="true" title="Tap to cancel the wait">Cancel</button>` : '<button data-web="go" title="Update to the new version">Update</button>'}</div>${status.reason ? `<div class="wos-reload-detail"><p class="wos-reload-reason">${status.hostWaiting ? '<span class="wos-reload-dot" aria-hidden="true"></span>' : ''}${esc(status.reason)}</p>${rescueHtml()}</div>` : ''}${list}`;
+    const go = checking ? '<button data-web="go" disabled aria-busy="true">Getting ready…</button>' : armed ? '<button data-web="go" class="armed" aria-pressed="true" title="Tap to cancel the wait">Cancel</button>' : '<button data-web="go">Update</button>';
+    const x = checking || armed || rescuing ? '' : '<button type="button" class="later dv-x" data-web="x" aria-label="Dismiss" title="Hide until the next update">×</button>';
+    // While it waits (armed, checking) the line itself says so; the reason stands in only where that line has no room
+    // (update-pill-fit.js "tight": the button alone).
+    const quiet = !!armed || checking;
+    const detail = status.reason && (asked || quiet) ? `<div class="wos-reload-detail${quiet ? ' quiet' : ''}"><p class="wos-reload-reason" title="${esc(status.reason)}">${status.hostWaiting ? '<span class="wos-reload-dot" aria-hidden="true"></span>' : ''}${esc(status.reason)}</p>${quiet ? '' : rescueHtml()}</div>` : '';
+    el.innerHTML = `<div class="dv-wtop"><span class="dv-um">${esc(msg)}</span>${sec}${go}${x}</div>${detail}${list}`;
+    if (!sized && window.ResizeObserver) { sized = new ResizeObserver(makeRoom); sized.observe(el); }
+    makeRoom();
   }
   // Back (phone) / Esc (desktop): fold an open thread list first. Returns true when it took the press.
   function back() { if (listOpen && pending) { listOpen = false; render(); return true; } return false; }

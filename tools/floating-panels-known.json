@@ -39,7 +39,7 @@
  "web/core/tour.css | .help-sheet | background",
  "web/core/tour.css | .help-sheet.open | background",
  "web/core/tour.css | .tr-skip | background",
- "web/core/update-banner.css | #bar #dvWeb[data-fit~=\"card\"] .wos-reload-detail | background",
+ "web/core/update-banner.css | #bar #dvWeb .wos-reload-detail | background",
  "web/core/update-banner.css | .app-upd | background",
  "web/core/update-banner.css | .osu-busy | background",
  "web/core/update-banner.css | .osu-pop | -webkit-backdrop-filter",
