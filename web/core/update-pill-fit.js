@@ -13,7 +13,7 @@
  * docked in the notification stack (core/notify.js) is not in the bar and is left alone. */
 (() => {
   'use strict';
-  const MIN = 80;   // px of label: about 12 characters at the pill's 12 px, well over the 8 a person can read
+  const MIN = 96;   // px of label: over 8 readable characters in the widest fallback font (81 px held 7, wizard-ux#3301)
   const pills = () => [...document.querySelectorAll('#bar .bar-r > .dv-update[data-shell="desktop"]')];
   // The button the pill is for (Update, Update now, Cancel, Getting ready…); none for a pill with only × or a spinner.
   const mainButton = el => [...el.querySelectorAll(':scope > button, :scope > .dv-wtop > button')].filter(b => !b.classList.contains('later')).pop() || null;
