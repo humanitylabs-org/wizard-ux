@@ -1,4 +1,4 @@
-// The AI apps desktop's app header × (wizard-ux issue 3307, switch wizard/header-close), on the real
+// The AI apps desktop's app header × (wizard-ux issue 3307), on the real
 // layouts/ai-apps/desktop-sidetabs.js and desktop-closing.js. Browser run: tests/qa-header-close.cjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,15 +19,11 @@ function header() {
 }
 const names = h => h.part.pTop.children.map(c => c.className).slice(-2);
 
-test('switch off: no ×; on: right after Hide, named and a button; off again: gone', () => {
+test('× sits right after Hide, a button named after the app in the header', () => {
   const h = header(); h.part.paintClose('Importer');
-  assert.deepEqual(names(h), ['aad-ptools', 'aad-ib aad-px']);
-  h.root.dataset.tweaks = 'wizard/looks wizard/header-close'; h.part.paintClose('Importer');
   assert.deepEqual(names(h), ['aad-ib aad-px', 'aad-ib aad-pclose']);
   const x = h.part.pClose; assert.equal(x.tagName.toLowerCase(), 'button');
   assert.match(x.getAttribute('aria-label'), /^Close Importer/); assert.match(x.title, /^Close Importer/);
-  h.root.dataset.tweaks = 'wizard/looks'; h.part.paintClose('Importer');
-  assert.deepEqual(names(h), ['aad-ptools', 'aad-ib aad-px']);
 });
 
 test('× closes the app in the header; in a split the other side stays alone; a refused close changes nothing', () => {
