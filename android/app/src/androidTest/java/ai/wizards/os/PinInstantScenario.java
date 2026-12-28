@@ -341,6 +341,7 @@ final class PinInstantScenario {
             home.delete();
             forget(c);
             close(c);
+            closeAll(c); // the main Wizard that step 6 opened: later scenarios start from their own
             shell("svc wifi disable");
             device.pressHome();
         }
@@ -447,6 +448,14 @@ final class PinInstantScenario {
                 Intent base = t.getTaskInfo().baseIntent;
                 if (base != null && base.getData() != null && APP.equals(base.getData().getQueryParameter("app"))) t.finishAndRemoveTask();
             } catch (RuntimeException gone) { /* already gone */ }
+        }
+        SystemClock.sleep(1500);
+    }
+
+    /** Every window of the app goes, and is gone (its bridges let go in onDestroy) before the next scenario. */
+    private static void closeAll(Context c) {
+        for (ActivityManager.AppTask t : c.getSystemService(ActivityManager.class).getAppTasks()) {
+            try { t.finishAndRemoveTask(); } catch (RuntimeException gone) { /* already gone */ }
         }
         SystemClock.sleep(1500);
     }
