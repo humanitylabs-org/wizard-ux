@@ -200,11 +200,10 @@
     {id:'ai',cls:'rs-bg-ai',title:'AI resources',sub:'used this week',label:'AI resources used this week',optional:true},
     {id:'hw',cls:'rs-bg-hw',title:'Compute resources',sub:'used',label:'Compute resources used',legend:true},
   ];
-  /* Settings › Resources as capacity left (wizard-ux issue 3318, switch wizard/resources-left; look: its tweak.css). The
+  /* Settings › Resources as capacity left (wizard-ux issue 3318; look: resources.css). The
      same homeRows() readings as the bars above, drawn as compact rows with the main interface's fuel meter: E, ten cells,
      F (layouts/ai-apps/parts.js fuelEl; tests/resources-left.test.mjs holds the two to the same cells). The meter and the
      percentage both come from the row's live reading; the GB beside it are only rounded words. */
-  const leftOn=()=>worn('wizard/resources-left');
   const LEFT_SUB={ai:'left this week',hw:'available'},LEFT_NAME={'hw:disk':'Storage'};
   const fuelState=v=>v==null?'none':v<10?'no':v<25?'tight':'ok'; // the same limits as lvl()
   const cells=v=>Array.from({length:10},(_,i)=>i<Math.round((v??0)/10)?'<i class="on"></i>':'<i></i>').join('');
@@ -237,8 +236,8 @@
     const group=g=>{const rows=R[g.id]||[];if(g.optional&&!rows.length)return '';const extra=rows.some(r=>r.extra),credits=rows.some(r=>r.credits);return `<div class="rs-bg ${g.cls}" role="group" aria-label="${esc(credits?'AI resources used · usage credits remaining':extra?'AI resources used · extra usage monthly':g.label)}" data-rs-group="${esc(g.id)}"><p class="rs-gh"><b>${esc(g.title)}</b><span>${esc(credits?'week used · credits remaining':extra?'week used · extra usage monthly':g.sub)}</span></p>${g.legend?legend():''}${rows.map(row).join('')}</div>`;};
     return `<section class="rs-widget rs-barsw wz-home-widget" data-sig="${esc(sig)}" aria-label="AI and computer resources">${GROUPS.map(group).join('')}</section>`;}
   // The least left across every bar ({label, left} or null): Settings shows it as a quiet value only when it is low.
-  function lowest(){const R=homeRows();let low=null;for(const r of GROUPS.flatMap(g=>R[g.id]||[]))if(r.left!=null&&!r.signin&&(!low||r.left<low.left))low={k:r.k,label:r.label,left:r.left,value:leftOn()?leftWords(r)[0]:/left$/.test(r.value)?r.value:r.value?r.value+' used':''};if(low&&leftOn())low.label=LEFT_NAME[low.k]||low.label;return low;}
-  function paintBars(host,settled){if(host.matches('[data-st-resources]')&&leftOn()){paintLeft(host);return;}const box=host.querySelector('.rs-barsw'),next=homeBarsHtml();
+  function lowest(){const R=homeRows();let low=null;for(const r of GROUPS.flatMap(g=>R[g.id]||[]))if(r.left!=null&&!r.signin&&(!low||r.left<low.left))low={k:r.k,label:r.label,left:r.left,value:leftWords(r)[0]};if(low)low.label=LEFT_NAME[low.k]||low.label;return low;}
+  function paintBars(host,settled){if(host.matches('[data-st-resources]')){paintLeft(host);return;}const box=host.querySelector('.rs-barsw'),next=homeBarsHtml();
     const tmp=document.createElement('div');tmp.innerHTML=next;const fresh=tmp.firstElementChild;
     if(!box||box.dataset.sig!==fresh.dataset.sig){host.innerHTML=next;}
     else{const old=[...box.querySelectorAll('.rs-br')],neu=[...fresh.querySelectorAll('.rs-br')];

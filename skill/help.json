@@ -68,7 +68,7 @@
       "help": "Unsent & recovered: messages that weren't sent and voice recordings that were cancelled or kept, with Retry, Play, Save and Delete. Its count shows next to the page name."
     },
     "usage": {
-      "help": "Resources (AI usage on older builds): Home's bars, the server's CPU, memory and disk and what each AI account has left; tap a bar for details."
+      "help": "Resources (AI usage on older builds): what's left of each AI account, CPU, memory and storage; tap a row for details."
     },
     "schedules": {
       "help": "Schedules: jobs the agent runs on a timer (e.g. a daily summary), with their next and last run, Run now, New schedule and Import from Hermes.",
@@ -454,10 +454,6 @@
       "help": "Clears caches, warns.",
       "where": "Settings › Try new features › Keep the disk from filling up"
     },
-    "wizard/resources-left": {
-      "help": "Fuel meters.",
-      "where": "Settings › Try new features › Resources show what's left"
-    },
     "wizard/desktop-bottom-bar": {
       "help": "Any width.",
       "where": "Settings › Appearance › Bottom app bar on desktop"
@@ -684,6 +680,7 @@
     "Why would I want private AI?": "Claude and ChatGPT keep what you send on their servers; private AI runs in sealed hardware (Tinfoil) that nobody else, not even us, can see into. Settings › Privacy › Why it matters."
   },
   "retired": {
+    "Resources show what's left": "on for all.",
     "Lines between drafts": "on for all.",
     "Archive on the Sent tab": "on for all.",
     "Clearer unread rows and a waiting mark": "on for all.",

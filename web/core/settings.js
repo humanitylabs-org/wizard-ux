@@ -99,7 +99,7 @@
     // Resources: quiet unless something is running low (under a quarter left), then the lowest one.
     const own = [...features.values()].find(f => f.page === id && typeof f.subtitle === 'function');
     if (own) { try { return String(own.subtitle() || '').slice(0, 40); } catch (_) { return ''; } }
-    if (id === 'usage') { const low = window.WosResources?.lowest?.(); return low && low.left < 25 ? `${low.label} ${low.value || (100 - low.left) + '% used'}` : ''; }
+    if (id === 'usage') { const low = window.WosResources?.lowest?.(); return low && low.left < 25 ? `${low.label} ${low.value}` : ''; }
     return '';
   }
   // The update card (os-updates.js) sits above the list, same look in every state; nothing to do = nothing shown.
