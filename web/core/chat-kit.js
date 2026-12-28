@@ -1790,11 +1790,12 @@
   }
   const fileCard = (it, hint) => `<div class="mv-file"><span class="mv-ic">📄</span><b>${esc(it.name || 'File')}</b><small>${esc([it.mime, sizeLabel(it.bytes)].filter(Boolean).join(' · '))}</small><p>${esc(hint)}</p><button type="button" class="mv-dl" data-mv="save">⤓ Download</button></div>`;
   const viewer = {
-    open(items, i = 0) {
+    // back(): what gets focus on close when the element that opened it has been drawn again meanwhile.
+    open(items, i = 0, { back = null } = {}) {
       items = (items || []).filter(x => x && x.url).map(x => x.kind === 'file' && IMAGE_FILE.test(x.mime || '') ? { ...x, kind: 'image' } : x); if (!items.length) return false;
       V.items = items; V.i = Math.max(0, Math.min(items.length - 1, i));
       if (items.some(x => x.kind !== 'image')) window.WosShareSheet?.prime?.(); // its Share then knows Messenger's people
-      const el = build(); if (el.hidden) V.focus = document.activeElement;
+      const el = build(); if (el.hidden) { V.focus = document.activeElement; V.back = back; }
       // wizard-messenger issue 348: a picture is on screen at full strength as soon as it can be drawn, with no fade-in
       // (that read as lag) and never a black first frame. Until the first picture is decoded (at most a few frames,
       // capped at 150 ms) the viewer stays clear, so the app under it still shows; then it appears in one frame.
@@ -1813,7 +1814,7 @@
       if (menu(false)) return true; // Back/Esc: the Save/Share menu first, the photo stays open
       for (const m of V.el.querySelectorAll('video,audio')) { try { m.pause(); } catch (e) {} }
       stopFling(); V.gz = 0; V.long = false; V.el.classList.remove('open', 'zoomed', 'long'); V.el.hidden = true; V.el.querySelector('.mv-stage').innerHTML = ''; dropPdf(); V.items = []; V.ahead = []; V.big = null; V.ptr.clear(); V.g = null;
-      K.onChange(false); if (V.focus?.isConnected) V.focus.focus({ preventScroll: true }); V.focus = null; return true;
+      K.onChange(false); (V.focus?.isConnected ? V.focus : V.back?.())?.focus({ preventScroll: true }); V.focus = V.back = null; return true;
     },
     isOpen: () => !!V.el && !V.el.hidden,
     menu: () => viewer.isOpen() && menu(true),

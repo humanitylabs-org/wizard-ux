@@ -84,7 +84,17 @@ window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draf
   function attachTray(c) {
     const files = c.files || [];
     if (!files.length) return '';
-    return `<div class="ch-tray">${files.map(f => window.WizAttachChip.html(chipOf(f))).join('')}</div>`;
+    return `<div class="ch-tray">${files.map(f => window.WizAttachChip.html(chipOf(f), { open: true })).join('')}</div>`;
+  }
+
+  // A tap on a staged photo opens it in the viewer a sent photo opens in (wizard-ux issue 3288); the box's photos swipe
+  // as one gallery. Wizard's copy once uploaded, as in a sent bubble, with the thumbnail shown until it has loaded.
+  function openDraftPhoto(wid, key) {
+    const photos = (ch(wid).files || []).filter(f => fileKind(f) === 'image' && f.preview), at = photos.findIndex(f => f.key === key);
+    if (at < 0) return false;
+    const items = photos.map(f => { const m = mediaOfFile(f), url = (!f.uploading && m.url) || f.preview; return { ...m, url, placeholder: url === f.preview ? '' : f.preview }; });
+    // The tray may be drawn again while the viewer is open (the upload finished): focus returns to the same photo.
+    return KIT.viewer.open(items, at, { back: () => elOf(wid)?.querySelector(`[data-attopen="${CSS.escape(key)}"]`) });
   }
 
   /* Send shows while there is anything to send (.has-text: typed words or a staged attachment). The mic hides only for
@@ -390,5 +400,5 @@ window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draf
     return found;
   }
   const turnAt = tn => [tn.u?.at, tn.a?.at, tn.mediaAt].find(v => isFinite(v));
-  return { addFiles, attachTray, CHECK_SVG, CLIP_SVG, fileUrl, hasContent, mediaOfFile, MIC_SVG, PEND, pendRef, PREVIEW, refreshCompose, refreshReply, syncSend, timeTag, toggleVoice, turnAt, turnHtml, UPLOAD_ABORT, uploadFile, userMedia, bindLate: v => { if ('PW' in v) PW = v.PW; } };
+  return { addFiles, attachTray, CHECK_SVG, CLIP_SVG, fileUrl, hasContent, mediaOfFile, MIC_SVG, openDraftPhoto, PEND, pendRef, PREVIEW, refreshCompose, refreshReply, syncSend, timeTag, toggleVoice, turnAt, turnHtml, UPLOAD_ABORT, uploadFile, userMedia, bindLate: v => { if ('PW' in v) PW = v.PW; } };
 };

@@ -18,7 +18,7 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Agent chat | `WizardApp.nav.openThread(sessionId, {reply})`, `nav.openContextDraft` |
 | App identity/root | `WizardAppIdentity` (`web/core/app-identity.js`), SDK-loaded |
 | Composer input | `WizardApp.composer.bind`; `WizComposerInput.appendText/showEnd/showCaret` (`web/core/composer-input.js`) |
-| File chip before send | `WizardApp.attachChip.node` (Chats tray, `core/attach-chip.js`) |
+| File chip before send | `WizardApp.attachChip.node` (Chats: photos open, `core/attach-chip.js`) |
 | Photo/video/PDF viewer | `WizardApp.media.view(items, i)`=`WosChat.viewer` (zoom, Copy image→PNG, on); Mac: `.wz-clear-chrome` |
 | Same-app companion | `WizardApp.shell.openCompanion`→`WizCompanionPane` (`web/core/companion-pane.js`); [API](shared-app-services-host.md) |
 | Back in app; leave on dismiss | `WizardApp.back.register/push`, `nav.back/onHome`; `WizOpenApp(id,path)` checks repair URL+origin |
