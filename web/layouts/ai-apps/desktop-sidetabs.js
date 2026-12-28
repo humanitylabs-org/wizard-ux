@@ -105,14 +105,12 @@ export function sidetabsPart({ aadVars, actOn, api, el, flip, foot, gbar = () =>
   const pTools = el('span', 'aad-ptools'); pTools.hidden = true;
   const pX = el('button', 'aad-ib aad-px', { type: 'button', title: 'Hide (Esc) · it keeps running' }); pX.append(icon('hide'));
   pTop.append(pIcon, pName, pTools, pX);
-  /* Close beside Hide (wizard-ux issue 3307, switch wizard/header-close): the app's own Close from its right-click menu
-   * (desktop-appmenu.js closeApp), right of the —. Only in the header while the switch is on. */
+  /* Close beside Hide (wizard-ux issue 3307): the app's own Close from its right-click menu (desktop-appmenu.js
+   * closeApp), right of the —. */
   const pClose = el('button', 'aad-ib aad-pclose', { type: 'button' }); pClose.append(icon('x'));
-  const closeOn = () => { try { return String(root.dataset.tweaks || '').split(' ').includes('wizard/header-close'); } catch (_) { return false; } };
   function paintClose(name) {
-    if (!closeOn()) { pClose.remove(); return; }
-    if (pX.nextSibling !== pClose) pTop.insertBefore(pClose, pX.nextSibling);
     if (!name) return;
+    if (pX.nextSibling !== pClose) pTop.insertBefore(pClose, pX.nextSibling);
     pClose.setAttribute('aria-label', `Close ${name}, it stops running`); pClose.title = `Close ${name} · it stops running`;
   }
   const sTop = el('div', 'aad-stop'), sName = el('span', 'aad-ptn'); sTop.hidden = true;

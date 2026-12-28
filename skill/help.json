@@ -370,10 +370,6 @@
     }
   },
   "switches": {
-    "wizard/header-close": {
-      "help": "Desktop: × closes an app.",
-      "where": "Settings › Try new features › Close button on apps"
-    },
     "wizard/usb-phone": {
       "help": "usb_phone_* tools for the main agent.",
       "where": "Settings › Try new features › USB phone"
@@ -763,6 +759,7 @@
     "Folders instead of tags": "on for all.",
     "Orb sees what you watch": "on for all.",
     "App header": "on for all.",
+    "App ×": "on for all.",
     "Choose what buzzes your phone": "on for all.",
     "Full screen Exit capsule": "on for all.",
     "Orb in every app": "on for all.",

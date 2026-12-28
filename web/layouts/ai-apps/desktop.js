@@ -773,7 +773,7 @@ export default function desktop(api) {
   let twoWas = twoSides(root);
   const twoCheck = () => { if (twoSides(root) === twoWas) return; twoWas = twoSides(root); paintVt(true); paintTop(); paintSwap(); applySizes(); retileSoon(); };
   api.listen(globalThis, 'wos:experience', twoCheck);
-  const swapMo = globalThis.MutationObserver ? new MutationObserver(() => { barCheck(); swapCheck(); twoCheck(); pillCheck(); fitOrbGlyph(); paintClose(aadVars.pane && appName(aadVars.pane.id)); lookCheck(); syncSide(); applySizes(); gbarApi?.paintGbar(); }) : null; swapMo?.observe(root, { attributes: true, attributeFilter: ['data-tweaks', 'data-look'] });
+  const swapMo = globalThis.MutationObserver ? new MutationObserver(() => { barCheck(); swapCheck(); twoCheck(); pillCheck(); fitOrbGlyph(); lookCheck(); syncSide(); applySizes(); gbarApi?.paintGbar(); }) : null; swapMo?.observe(root, { attributes: true, attributeFilter: ['data-tweaks', 'data-look'] });
   // (a Look steps aside for what it opened, or comes back: its own chat list or app switcher, try-wizard issue 450)
   let ownWas = '';
   const ownCheck = () => { const now = ['chats', 'apps'].filter(k => lookOwns(root, k)).join(' '); if (now === ownWas) return; ownWas = now; applySizes(); retileSoon(); };
