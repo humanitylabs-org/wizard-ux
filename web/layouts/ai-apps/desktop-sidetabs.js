@@ -108,9 +108,9 @@ export function sidetabsPart({ aadVars, actOn, api, el, flip, foot, gbar = () =>
   /* Close beside Hide (wizard-ux issue 3307): the app's own Close from its right-click menu (desktop-appmenu.js
    * closeApp), right of the —. */
   const pClose = el('button', 'aad-ib aad-pclose', { type: 'button' }); pClose.append(icon('x'));
-  pTop.append(pClose);
   function paintClose(name) {
     if (!name) return;
+    if (pX.nextSibling !== pClose) pTop.insertBefore(pClose, pX.nextSibling);
     pClose.setAttribute('aria-label', `Close ${name}, it stops running`); pClose.title = `Close ${name} · it stops running`;
   }
   const sTop = el('div', 'aad-stop'), sName = el('span', 'aad-ptn'); sTop.hidden = true;
