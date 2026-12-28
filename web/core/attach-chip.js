@@ -7,6 +7,7 @@
  * chip = {key, name, bytes, kind: 'image'|'file'|'voice', preview?, uploading?, sent?, total?, state?: 'reconnecting'|'finishing'}
  *   html(chip, {style: false})  markup string (Chats' templated tray). style:false omits the inline --up style for
  *                               pages whose CSP forbids style attributes; call paint() after inserting.
+ *                               open:true makes a photo's thumbnail a button (data-attopen=key) the caller opens.
  *   node(chip, {onRemove})      element (apps); Remove calls onRemove(chip.key).
  *   paint(el, chip)             progress / label in place, no re-render.
  *   size(bytes)                 "12 KB" style size.
@@ -25,7 +26,9 @@
     const up = !!c.uploading, key = esc(c.key);
     const st = up && opts.style !== false ? ` style="--up:${pct(c)}%"` : '';
     const rm = `<button type="button" class="ch-attrm" data-attrm="${key}" aria-label="Remove">\u00d7</button>`;
-    if (photo(c)) return `<span class="ch-att ch-attimg${up ? ' up' : ''}" data-attkey="${key}"${st}><img src="${esc(c.preview)}" alt="${esc(c.name || 'Photo')}">${up ? `<i class="ch-attspin" aria-label="Uploading"></i><b class="ch-attpct">${pct(c)}%</b><i class="ch-attbar"></i>` : ''}${rm}</span>`;
+    const img = `<img src="${esc(c.preview)}" alt="${esc(c.name || 'Photo')}">`;
+    const pic = opts.open ? `<button type="button" class="ch-attopen" data-attopen="${key}" aria-label="Open ${esc(c.name || 'photo')}">${img}</button>` : img;
+    if (photo(c)) return `<span class="ch-att ch-attimg${up ? ' up' : ''}" data-attkey="${key}"${st}>${pic}${up ? `<i class="ch-attspin" aria-label="Uploading"></i><b class="ch-attpct">${pct(c)}%</b><i class="ch-attbar"></i>` : ''}${rm}</span>`;
     const icon = c.preview ? `<img src="${esc(c.preview)}" alt="">` : `<span class="ic">${c.kind === 'voice' ? MIC : CLIP}</span>`;
     return `<span class="ch-att${up ? ' up' : ''}" data-attkey="${key}"${st}>${icon}<span class="nm">${esc(c.kind === 'voice' ? 'Voice note' : c.name)}<small>${esc(up ? label(c) : size(c.bytes))}</small></span>${up ? '<i class="ch-attbar"></i>' : ''}${rm}</span>`;
   }
