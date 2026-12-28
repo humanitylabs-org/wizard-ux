@@ -222,8 +222,9 @@
     const cs = chatsSide();
     if (cs && !barNow()) {
       const now = paneVar('app-width'), next = Math.round((innerWidth || 0) - paneVar('dock-width') - now), side = other(cs), w = state.width;
-      // (swapped back with nothing resized in between: the view's own width again)
-      if (width() != null && w.was != null && Math.abs(w.was - next) <= 1) dropWidth();
+      // (swapped back with nothing resized in between: the view's own width again; also when the app had given up room for
+      // the docked chats list, wizard-ux issue 3306)
+      if (width() != null && w.was != null && (Math.abs(w.was - next) <= 1 || now < w.app - 1)) dropWidth();
       else if (now > 0 && next > 0) keep({ width: { side, app: next, was: now } });
       const words = holdWords();
       setChats(side); X().arrange?.(() => {}); words();
