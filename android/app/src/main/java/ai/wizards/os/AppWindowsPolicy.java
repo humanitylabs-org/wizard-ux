@@ -71,4 +71,9 @@ public final class AppWindowsPolicy {
     static boolean opensInWizard(String appId, String path) {
         return (path == null || path.isEmpty()) && inWizardPath(appId) != null;
     }
+
+    /** Is this address the one an icon tap opens the main Wizard at (inWizardPath)? */
+    static boolean isIconLink(String url) {
+        return url != null && url.matches("https?://[^/?#]+/wizard-os-home/\\?open=[A-Za-z0-9-]{1,64}&iw=1");
+    }
 }

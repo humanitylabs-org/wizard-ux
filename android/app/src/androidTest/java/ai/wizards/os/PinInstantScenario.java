@@ -61,7 +61,8 @@ import static org.junit.Assert.*;
  *  5. (wizard-ux issue 3161) The box drops off the route (every request held, as on a stale tunnel) while the pinned
  *     icon opens, then comes back after ~20 s: the app lands within a few seconds of the box answering, no tap.
  *  6. (wizard-ux issue 3161, 28 Dec) The app's home-screen icon opens the main Wizard straight away: no page is asked
- *     for the app's own window, no Connecting, also with the box out of reach and over a window still waiting.
+ *     for the app's own window, no Connecting, also with the box out of reach and over a window still waiting. With
+ *     Wizard not running and no copy of it on the phone, the app opens by itself within seconds of the box being back.
  *  Steps 1 to 5 are the app's own window, which a link to a page inside the app still opens.
  * Run by {@link DeviceBridgeE2eTest}. Numbers and screenshots go to logcat (tags WizardPinQa, PinShot).
  */
@@ -331,6 +332,28 @@ final class PinInstantScenario {
             assertNoAppWindow(c, "icon over a window still waiting");
             Log.i(TAG, "icon over a window still waiting: the main Wizard after " + left6 + " ms");
             box.down = false;
+            device.pressHome();
+            SystemClock.sleep(1200);
+
+            // 6d. Wizard isn't running, the phone has no copy of it and the box is out of reach: once the box is back the app
+            // opens by itself, no tap
+            closeAll(c);
+            box.clear();
+            box.down = true;
+            long t6d = tapIcon(c);
+            SystemClock.sleep(Math.max(0, 20000 - (SystemClock.uptimeMillis() - t6d)));
+            boolean[] waiting6 = new boolean[1];
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+                for (Activity a : ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED))
+                    if (mainWizard(a)) waiting6[0] = ((MainActivity) a).reachShowingForQa(); });
+            assertTrue("icon, cold, box out of reach: the main Wizard says so at 20 s", waiting6[0]);
+            long back6 = SystemClock.uptimeMillis();
+            box.down = false;
+            long after6 = waitMain(device, "Main Wizard: " + APP, back6, 30000);
+            Log.i(TAG, "icon, cold, box back: the main Wizard with the app after " + after6 + " ms");
+            assertTrue("icon, cold: within ~5 s of the box answering (+ one health timeout) (" + after6 + " ms)",
+                    after6 <= PinInstantPolicy.HEALTH_TIMEOUT_MS + ReachPolicy.HEALTH_POLL_QUIET_MS + 3000);
+            assertNoAppWindow(c, "icon, cold");
             device.pressHome();
             SystemClock.sleep(1200);
 

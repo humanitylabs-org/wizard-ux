@@ -86,4 +86,14 @@ public class AppWindowsPolicyTest {
         assertFalse("an id the shell's link doesn't take keeps its window", AppWindowsPolicy.opensInWizard("a_b", ""));
         assertFalse(AppWindowsPolicy.opensInWizard(null, ""));
     }
+
+    // An icon tap's load starts again as soon as the box is back; the main Wizard's own loads keep their rules.
+    @Test public void onlyAnIconTapsAddressIsAnIconLink() {
+        assertTrue(AppWindowsPolicy.isIconLink("https://box.example" + AppWindowsPolicy.inWizardPath("messenger")));
+        assertTrue(AppWindowsPolicy.isIconLink("http://localhost:4321" + AppWindowsPolicy.inWizardPath("qa-pin")));
+        assertFalse(AppWindowsPolicy.isIconLink("https://box.example/wizard-os-home/"));
+        assertFalse(AppWindowsPolicy.isIconLink("https://box.example/wizard-os-home/?open=messenger"));
+        assertFalse(AppWindowsPolicy.isIconLink("https://box.example/wizard-os-home/?app-session=messenger"));
+        assertFalse(AppWindowsPolicy.isIconLink(null));
+    }
 }
