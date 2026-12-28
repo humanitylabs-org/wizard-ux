@@ -34,8 +34,7 @@
     "wizard/quick-file-share",
     "wizard/scheduled-app-checks",
     "wizard/disk-space",
-    "wizard/usb-phone",
-    "wizard/header-close"
+    "wizard/usb-phone"
   ],
   "defaults": [],
   "promotedDefaults": [],

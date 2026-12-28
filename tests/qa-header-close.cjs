@@ -1,7 +1,7 @@
 'use strict';
-// wizard-ux issue 3307 (switch wizard/header-close): the AI apps desktop's app header has a × (Close) right of the —
+// wizard-ux issue 3307 (on for everyone): the AI apps desktop's app header has a × (Close) right of the —
 // (Hide). — hides the app and it keeps running; × does what Close in the app's right-click menu does: the app closes,
-// its open dot clears, a pin stays (in Split View the other side then stays alone, as after —). Switch off: only —, as before. Wide (1440) and narrow (900) window, alone and in
+// its open dot clears, a pin stays (in Split View the other side then stays alone, as after —). Wide (1440) and narrow (900) window, alone and in
 // Split View, by mouse and keyboard; the phone never gets it. Synthetic box (tests/qa-desktop-boot.cjs), Importer.
 // Run: QA_PLAYWRIGHT=<playwright> QA_OUT=<dir> node tests/qa-header-close.cjs   (QA_SKINS=nebula,sepia,...)
 const assert = require('node:assert/strict'), path = require('node:path');
@@ -11,9 +11,9 @@ const APPS = [['importer', 'Importer'], ['notes', 'Notes'], ['messenger', 'Messe
 const SKINS = (process.env.QA_SKINS || 'nebula').split(',');
 const HEAD = '#stage > .wsp[data-aad-role="app"] > .aad-ptop';
 
-async function start(browser, { on, width, height, skin = 'nebula', pinned = true }) {
+async function start(browser, { width, height, skin = 'nebula', pinned = true }) {
   const init = `if (window === top && !sessionStorage.getItem('qaPins')) { sessionStorage.setItem('qaPins', '1'); localStorage.setItem('wos.skin', '${skin}'); localStorage.setItem('wos.skin.layout:ai-apps.pinsSeeded', '["importer","notes","messenger"]'); localStorage.setItem('wos.skin.layout:ai-apps.pins', '${JSON.stringify(pinned ? ['importer', 'notes'] : ['notes'])}'); }`;
-  const b = await boot(browser, { view: 'ai-apps', width, height, init, more: on ? { 'wizard/header-close': true } : {} });
+  const b = await boot(browser, { view: 'ai-apps', width, height, init });
   await b.context.route('**/wizard/v1/apps', r => r.fulfill({ json: { apps: APPS } }));
   await b.context.route('**/importer/**', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Importer</title><body style="margin:0;padding:32px;font:16px system-ui;background:#14141c;color:#eee"><h1>Importer</h1><input id="field" value="">' }));
   await b.page.reload();
@@ -50,22 +50,13 @@ const arrange = {
   try {
     for (const [width, height] of [[1440, 900], [900, 800]]) for (const skin of SKINS) {
       const at = `${skin} ${width}`, shot = n => b.page.screenshot({ path: path.join(out, `${skin}-${width}-${n}.png`) });
-      // off: only —
-      b = await start(browser, { on: false, width, height, skin }); await open(b.page, 'importer');
-      const off = await buttons(b.page); assert.match(off.at(-1).cls, /aad-px/, `${at} off: — is last`); assert.ok(!off.some(x => /aad-pclose/.test(x.cls)), `${at} off: no ×`);
-      await shot('off');
-      // flipped on without a reload: × right of —, same size and row, its own words; — as it was
-      await b.page.evaluate(() => document.documentElement.setAttribute('data-tweaks', (document.documentElement.dataset.tweaks || '') + ' wizard/header-close')); await nap(300);
-      assert.match((await buttons(b.page)).at(-1).cls, /aad-pclose/, `${at}: flipped on at once`);
-      await b.context.close();
-
-      b = await start(browser, { on: true, width, height, skin }); let p = b.page; await open(p, 'importer');
+      b = await start(browser, { width, height, skin }); let p = b.page; await open(p, 'importer');
       const on = await buttons(p), [hide, x] = on.slice(-2);
       assert.match(hide.cls, /aad-px/); assert.match(x.cls, /aad-pclose/);
       assert.deepEqual([x.y, x.w, x.h], [hide.y, hide.w, hide.h], `${at}: same size and row`);
       assert.ok(x.x - (hide.x + hide.w) >= 0 && x.x - (hide.x + hide.w) <= 10, `${at}: right beside — ${JSON.stringify([hide, x])}`);
       assert.ok(x.x + x.w <= width, `${at}: on screen`);
-      assert.deepEqual([hide.label, hide.title], [off.at(-1).label, off.at(-1).title], `${at}: — keeps its words`);
+      assert.match(hide.title, /^Hide/, `${at}: — keeps its words`);
       assert.match(x.label, /^Close Importer/); assert.match(x.title, /^Close Importer/); assert.equal(x.tab, 0);
       await p.locator(X).hover(); await nap(300); await shot('on');
       // —: hidden, still running, what was typed stays
@@ -90,7 +81,7 @@ const arrange = {
       const split = name !== 'alone'; if (width < 1100 && split) continue; // (one app at a time there)
       const seen = [];
       for (const how of [split ? 'hide' : 'menu', 'x']) {
-        b = await start(browser, { on: true, width, height, pinned }); await go(b.page);
+        b = await start(browser, { width, height, pinned }); await go(b.page);
         const before = await look(b.page); assert.equal(before.app, 'importer', `${name}: Importer is the app panel ${JSON.stringify(before)}`);
         if (before.row) assert.equal(before.row.pinned, pinned, 'the fixture pins as asked');
         if (split) assert.ok(before.rail, `${name}: really split`);
@@ -103,14 +94,14 @@ const arrange = {
       assert.deepEqual(seen[1], seen[0], `${width} ${name}: what × leaves`); assert.ok(!seen[1].open.includes('importer'));
       console.log('PASS × leaves', width, pinned ? 'pinned' : 'unpinned', name, JSON.stringify(seen[1]));
     }
-    // the phone, switch on: an app open, no ×
-    b = await boot(browser, { view: 'ai-apps', width: 390, height: 844, more: { 'wizard/header-close': true } });
+    // the phone: an app open, no ×
+    b = await boot(browser, { view: 'ai-apps', width: 390, height: 844 });
     await b.page.evaluate(() => { localStorage.setItem('wos.shell', 'phone'); localStorage.setItem('wux.shell', 'phone'); });
     await b.page.goto(origin + '/wizard-os-home/index.html'); await b.page.waitForFunction(() => window.__wos && window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy);
     await nap(1000); await b.page.evaluate(() => window.__wos.openApp?.(window.WizCore.apps('phone').APP.notes)); await nap(1500);
-    const ph = await b.page.evaluate(() => ({ shell: document.documentElement.dataset.shell, tweaks: document.documentElement.dataset.tweaks, x: document.querySelectorAll('.aad-pclose').length }));
+    const ph = await b.page.evaluate(() => ({ shell: document.documentElement.dataset.shell, x: document.querySelectorAll('.aad-pclose').length }));
     await b.page.screenshot({ path: path.join(out, 'phone.png') });
-    assert.equal(ph.shell, 'phone'); assert.match(ph.tweaks, /wizard\/header-close/); assert.equal(ph.x, 0, 'the phone has no ×'); await b.context.close(); console.log('PASS phone');
+    assert.equal(ph.shell, 'phone'); assert.equal(ph.x, 0, 'the phone has no ×'); await b.context.close(); console.log('PASS phone');
     console.log('ok', out, origin);
   } catch (e) { await b?.page.screenshot({ path: path.join(out, 'failure.png') }).catch(() => {}); console.error(e); process.exitCode = 1; }
   finally { await browser.close(); }
