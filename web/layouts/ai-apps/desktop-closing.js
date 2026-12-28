@@ -6,7 +6,7 @@
  * in front and the pins) stay in desktop.js; this code reads and writes them as aadVars.<name>, its get/set accessors
  * on the same variables, so every read and write is live. desktop.js's own imports are imported here again from the
  * same modules. The body below keeps desktop.js's indentation so `git log -L` and patches port over. */
-export function closingPart({ aadVars, anim, api, cX, doneLoading, DRAFT, FEED, feedBack, feedGone, flip, focusFrame, linkBack, mainChats, one, oneSplit, paintSide, paintSplit, panes, peekable, pTop, pX, reduced, retileSoon, root, wantAppFocus }) {
+export function closingPart({ aadVars, anim, api, closeApp, cX, doneLoading, DRAFT, FEED, feedBack, feedGone, flip, focusFrame, linkBack, mainChats, one, oneSplit, paintSide, paintSplit, panes, pClose, peekable, pTop, pX, reduced, retileSoon, root, wantAppFocus }) {
   let here, paintTop; // late-bound: desktop.js declares these after the call, see bindLate
   function hidePanel({ home: goBack = true } = {}) {
     if (!aadVars.pane || aadVars.closing) return !!aadVars.pane;
@@ -79,9 +79,18 @@ export function closingPart({ aadVars, anim, api, cX, doneLoading, DRAFT, FEED, 
     retileSoon();
   }
   api.listen(pX, 'click', () => { globalThis.WosSkinHost?.closed?.('window:x'); hidePanel(); }); // the owner's hide: a Look comes back (issue 3095)
+  // the × beside it (wizard-ux issue 3307): the app closes; a recording can refuse, then everything stays
+  // (in a split the other side stays, alone, as after its Hide)
+  api.listen(pClose, 'click', () => {
+    if (!aadVars.pane || aadVars.closing) return;
+    const id = aadVars.pane.id, rail = globalThis.WosAppRail, sp = rail?.state;
+    if (!closeApp(id)) return;
+    if (sp?.split && (sp.left === id || sp.right === id)) rail.alone(sp.left === id ? sp.right : sp.left);
+    globalThis.WosSkinHost?.closed?.('window:x');
+  });
   // a click anywhere on the app panel's bar hands the keyboard back to the app (its buttons never keep it)
   api.listen(pTop, 'mousedown', e => e.preventDefault());
-  api.listen(pTop, 'click', e => { if (aadVars.pane && !e.target?.closest?.('.aad-px') && !aadVars.focusing) { wantAppFocus(aadVars.pane.id); aadVars.focusing = true; focusFrame(); } });
+  api.listen(pTop, 'click', e => { if (aadVars.pane && !e.target?.closest?.('.aad-px, .aad-pclose') && !aadVars.focusing) { wantAppFocus(aadVars.pane.id); aadVars.focusing = true; focusFrame(); } });
   api.listen(cX, 'click', closeChat);
   return { chatBack, closeChat, hidePanel, listBack, setWide, bindLate: v => { if ('here' in v) here = v.here; if ('paintTop' in v) paintTop = v.paintTop; } };
 }

@@ -7,7 +7,7 @@
  * on the same variables, so every read and write is live. desktop.js's own imports are imported here again from the
  * same modules. The body below keeps desktop.js's indentation so `git log -L` and patches port over. */
 import { sharedList } from './parts.js';
-export function sidetabsPart({ aadVars, actOn, api, el, flip, foot, gbar = () => null, head, icon, one, oneSplit, panes, rail, readSessions, scroll, side }) {
+export function sidetabsPart({ aadVars, actOn, api, el, flip, foot, gbar = () => null, head, icon, one, oneSplit, panes, rail, readSessions, root, scroll, side }) {
   let paintList, paintRail, paintTop; // late-bound: desktop.js declares these after the call, see bindLate
   const rTog = el('button', 'aad-ib aad-rtog', { type: 'button', 'aria-label': 'Open sidebar', title: 'Open sidebar' }); rTog.append(icon('side'));
   const rNew = el('button', 'aad-ib aad-rnew', { type: 'button', 'aria-label': 'New chat', title: 'New chat (⌥N)' }); rNew.append(icon('plus'));
@@ -105,6 +105,16 @@ export function sidetabsPart({ aadVars, actOn, api, el, flip, foot, gbar = () =>
   const pTools = el('span', 'aad-ptools'); pTools.hidden = true;
   const pX = el('button', 'aad-ib aad-px', { type: 'button', title: 'Hide (Esc) · it keeps running' }); pX.append(icon('hide'));
   pTop.append(pIcon, pName, pTools, pX);
+  /* Close beside Hide (wizard-ux issue 3307, switch wizard/header-close): the app's own Close from its right-click menu
+   * (desktop-appmenu.js closeApp), right of the —. Only in the header while the switch is on. */
+  const pClose = el('button', 'aad-ib aad-pclose', { type: 'button' }); pClose.append(icon('x'));
+  const closeOn = () => { try { return String(root.dataset.tweaks || '').split(' ').includes('wizard/header-close'); } catch (_) { return false; } };
+  function paintClose(name) {
+    if (!closeOn()) { pClose.remove(); return; }
+    if (pX.nextSibling !== pClose) pTop.insertBefore(pClose, pX.nextSibling);
+    if (!name) return;
+    pClose.setAttribute('aria-label', `Close ${name}, it stops running`); pClose.title = `Close ${name} · it stops running`;
+  }
   const sTop = el('div', 'aad-stop'), sName = el('span', 'aad-ptn'); sTop.hidden = true;
   sTop.append(sName);
   api.listen(sTop, 'mousedown', e => e.preventDefault()); // like the app bar: never takes the keyboard itself
@@ -120,5 +130,5 @@ export function sidetabsPart({ aadVars, actOn, api, el, flip, foot, gbar = () =>
     // Only mode/focus change: the tiled ratios, slots and rail sizes stay saved.
     flip([aadVars.dockEl, aadVars.pane?.el, aadVars.secondEl], () => panes.set({ mode, focus: slot }));
   }
-  return { cBack, chanTitle, cTop, cX, FEED, feedBox, feedOn, modeBars, oneBack, paintAgents, paintChan, paintView, pIcon, pName, pTools, pTop, pX, rFind, rList, rNew, rSet, rTog, rWs, shade, sName, sTop, top, tt, windowMode, bindLate: v => { if ('paintList' in v) paintList = v.paintList; if ('paintRail' in v) paintRail = v.paintRail; if ('paintTop' in v) paintTop = v.paintTop; } };
+  return { cBack, chanTitle, cTop, cX, FEED, feedBox, feedOn, modeBars, oneBack, paintAgents, paintChan, paintClose, paintView, pClose, pIcon, pName, pTools, pTop, pX, rFind, rList, rNew, rSet, rTog, rWs, shade, sName, sTop, top, tt, windowMode, bindLate: v => { if ('paintList' in v) paintList = v.paintList; if ('paintRail' in v) paintRail = v.paintRail; if ('paintTop' in v) paintTop = v.paintTop; } };
 }
