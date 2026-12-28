@@ -18,6 +18,7 @@ export function closingPart({ aadVars, anim, api, closeApp, cX, doneLoading, DRA
     if (!aadVars.pane || aadVars.closing) return !!aadVars.pane;
     globalThis.WosSkinHost?.closed?.('window'); // the app panel hides: a Look that opened it comes back (issue 3095)
     if (goBack && splitOff(aadVars.pane.id)) return true;
+    globalThis.WosAppRail?.putAway?.(); // Home, or the narrow window: no side takes the panel's place (issues 3323, 3327)
     const was = aadVars.pane, el0 = was.el, w0 = el0.getBoundingClientRect?.().width || 480;
     const finish = () => {
       aadVars.closing = null; if (aadVars.pane !== was) { out?.cancel?.(); aadVars.exitMotion = null; return; }
