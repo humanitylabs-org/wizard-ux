@@ -208,8 +208,9 @@
   const LEFT_SUB={ai:'left this week',hw:'available'},LEFT_NAME={'hw:disk':'Storage'};
   const fuelState=v=>v==null?'none':v<10?'no':v<25?'tight':'ok'; // the same limits as lvl()
   const cells=v=>Array.from({length:10},(_,i)=>i<Math.round((v??0)/10)?'<i class="on"></i>':'<i></i>').join('');
-  // "8/16 GB" free of all; terabytes from 1000 GB. Under 1 GB keeps a decimal, so a little left never reads as none.
-  function freeOf(cap,left){const free=cap*left/100,big=cap>=1000,n=v=>big?(v/1000).toFixed(1):v>0&&v<1?v.toFixed(1):String(Math.round(v));return `${n(free)}/${n(cap)} ${big?'TB':'GB'} free`;}
+  // "8/16 GB free", "1.1/2.0 TB free", "18 GB/1.8 TB free": a little left never rounds to none.
+  function freeOf(cap,left){const gb=v=>v>0&&v<1?v.toFixed(1):String(Math.round(v)),tb=v=>(v/1000).toFixed(1),free=cap*left/100;
+    return cap<1000?`${gb(free)}/${gb(cap)} GB free`:free<1000?`${gb(free)} GB/${tb(cap)} TB free`:`${tb(free)}/${tb(cap)} TB free`;}
   function leftWords(r){
     if(r.signin)return ['Sign in'];
     if(r.value==='Enabled'||/left$/.test(r.value))return [r.value]; // extra usage without a cap, credit in dollars

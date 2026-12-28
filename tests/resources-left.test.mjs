@@ -56,7 +56,11 @@ test('the percentage and the cells come from the reading, not from the rounded G
   const b = boot();
   await b.show({ load: { cpuLoad: 1, percentUsedMemory: 38, percentUsed: 45, memoryTotal: 2, diskSize: 1800 }, devices: [thisBox({ memoryTotalGB: 2 })] });
   assert.deepEqual([b.row('hw:mem').value, b.row('hw:mem').on], ['62% left · 1/2 GB free', 6]);
-  assert.equal(b.row('hw:disk').value, '55% left · 1.0/1.8 TB free');
+  assert.equal(b.row('hw:disk').value, '55% left · 990 GB/1.8 TB free');
+  await b.show({ load: { percentUsedMemory: 50, percentUsed: 99, memoryTotal: 16, diskSize: 1800 } });
+  assert.equal(b.row('hw:disk').value, '1% left · 18 GB/1.8 TB free', 'a nearly full big disk still says how much is free');
+  await b.show({ load: { percentUsedMemory: 50, percentUsed: 25, memoryTotal: 16, diskSize: 4000 } });
+  assert.equal(b.row('hw:disk').value, '75% left · 3.0/4.0 TB free');
   await b.show({ load: { percentUsedMemory: 97, percentUsed: 45, memoryTotal: 16, diskSize: 200 }, devices: [thisBox()] });
   assert.equal(b.row('hw:mem').value, '3% left · 0.5/16 GB free', 'a little left is not none');
 });
