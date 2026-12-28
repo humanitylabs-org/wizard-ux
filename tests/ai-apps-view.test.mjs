@@ -2417,6 +2417,8 @@ test('round 21: hold-⌥ chips per state: a keycap on each visible target, 1–9
   w.html.setAttribute('data-shell', 'desktop'); w.html.setAttribute('data-layout', 'ai-apps');
   const on = (n, k) => { assert.ok(n, 'drawn'); return cascade(n, DESK_CSS)[k]?.value ?? ''; };
   assert.ok(w.html.dataset.aadFocus !== undefined, 'Home (focus)'); assert.equal(on(w.q('.aad-hback'), 'display'), 'grid', 'Home shows one quiet ◫ to come back');
+  assert.equal(on(w.q('.aad'), 'pointer-events'), 'none'); assert.equal(on(w.q('.aad-hback'), 'pointer-events'), 'auto', '◫ takes the click in the click-through layer (wizard-ux issue 3330)');
+  assert.equal(on(w.q('.aad-hback'), 'top'), 'calc(12px + var(--aad-gbar, 0px))', '◫ starts below the title bar where one shows');
   keys[1].down({ altKey: true, code: 'KeyH' }); w.run(); assert.equal(w.html.dataset.aadFocus, undefined); assert.notEqual(on(w.q('.aad-hback'), 'display'), 'grid', 'and only at Home');
   const badge = w.q('.aad-vtb'), chip = node('b', 'kh-chip', w.html.children[0]);
   // (the Apps column on the left shows its counts slid out, on hover: wizard-ux issue 2237)
