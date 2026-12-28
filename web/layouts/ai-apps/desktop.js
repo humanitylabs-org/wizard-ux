@@ -708,7 +708,7 @@ export default function desktop(api) {
   let focusStash = null;
   function focusIn() {
     readSessions();
-    focusStash = { folded, thread: chatThread === NOTE ? (stepAt && stepAt.startsWith('notif:') ? stepAt : null) : chatThread === FEED ? null : chatThread, app: pane ? { id: pane.id, desk: Number(pane.desk) } : null, wide, widths: { ...sized } };
+    focusStash = { folded, thread: chatThread === NOTE ? (stepAt && stepAt.startsWith('notif:') ? stepAt : null) : chatThread === FEED ? null : chatThread, app: pane ? { id: pane.id, desk: Number(pane.desk) } : null, wide, widths: { ...sized }, split: pane ? globalThis.WosAppRail?.putAway?.() : null };
     closeAll(); closeFly(); closeTidy(); closeMenu(); closeWs(); if (q) setSearch(false); unpeek();
     if (pane || docked) goHome();
     folded = true;
@@ -722,6 +722,7 @@ export default function desktop(api) {
     retileSoon();
     if (st.thread) { noteWant = st.thread.startsWith('notif:'); stepAt = st.thread; api.sessions.open(st.thread); }
     if (st.app) api.after(st.thread ? 400 : 0, () => {
+      globalThis.WosAppRail?.bringBack?.(st.split); // (the split it was in, wizard-ux issue 3323)
       const d = desks().find(x => x.desk === st.app.desk && x.id === st.app.id); goApp(st.app.id, d ? d.desk : null);
       if (st.wide) api.after(500, () => setWide(true));
     });

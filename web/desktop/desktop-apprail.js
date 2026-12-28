@@ -146,6 +146,22 @@
     else X().arrange?.(() => {});
     return true;
   }
+  /* The app panel is hidden with nothing taking its place (Home, ⌥H; a hide in the narrow window, where the split rests):
+   * the split goes too, or its second app is left on screen alone (wizard-ux issues 3323 and 3327). What it was is
+   * handed back for bringBack (null: no split). */
+  function putAway() {
+    const m = P()?.get(), app2 = m?.slots.includes('app2') ? m.app2 : null, chats = chatsSide();
+    if (!app2 && !chats) return null;
+    const was = { app2, chats, first: mirrored(), alock: state.alock || null, width: state.width || null };
+    seen = null; setSecond(null); setChats(null); keep({ alock: null, width: null });
+    return was;
+  }
+  // that split again, around the app panel the view opens now; not when its second app was closed meanwhile
+  function bringBack(was) {
+    if (!was || (was.app2 && !winOf(was.app2))) return false;
+    setSecond(was.app2, was.first); setChats(was.chats); keep({ alock: was.alock, width: was.width });
+    return true;
+  }
   // id on a side (the other side keeps what it shows; id already on the other side swaps them)
   function place(id, side) {
     const { left, right } = aSides();
@@ -408,6 +424,8 @@
     close: side => on() && ['left', 'right'].includes(side) && !!aSplit() && after(close)(side),
     // a side's app was closed for good (the header's ×, wizard-ux issue 3307): the side that is left, id, alone
     alone: id => on() && !!id && after(() => { dropWidth(); keep({ alock: null }); return show(id, ''); })(),
+    // Home and back again, and the app panel hidden (wizard-ux issue 3323)
+    putAway: () => on() ? after(putAway)() : null, bringBack: was => on() && after(bringBack)(was),
     // the title bar's Swap sides, and the app's width beside AI chats it leaves (null: the view's own; issue 3245)
     get swappable() { return on() && !!aSplit(); },
     swap: () => on() && after(swap)(),
