@@ -4,6 +4,8 @@
 
 One owner per capability: [gate](app-reuse-gate.md).
 
+Back: `WizAppServices.back` keeps root apps; unowned frames yield. Group by day: Pins and compact are independent of it. Subgroups count unread with `WizChatsListModel.unreadCount`.
+
 `WosSkinHost` boots AI apps (`wos.desktop-view.v1`, `html[data-layout]`, `data-chats-owner`, `chatsClaimed()`).
 
 Chats list model (`WizChatsListModel`): stalled waits Ready; `sentThreads` `live(thread)`: a Sent row with no row of its own is Working while its open chat is (wizard-ux#2904).

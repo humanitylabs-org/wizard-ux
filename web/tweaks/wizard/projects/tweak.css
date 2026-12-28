@@ -120,6 +120,12 @@ html[data-tweaks~="wizard/projects"] .ch-pjt .ch-pj-teach { margin-left: 0; font
 
 /* ---------- a new chat's project, the sheets ---------- */
 html[data-tweaks~="wizard/projects"] .ch-pjpick { flex: none; padding: 4px 12px; }
+/* in line with the AI apps' message box, wherever that sits (web/layouts/ai-apps/desktop.css, .ch-quick) */
+html[data-tweaks~="wizard/projects"][data-shell="desktop"][data-layout="ai-apps"] .pane-main .ch-pjpick { box-sizing: border-box; width: min(768px, calc(100% - 48px)); margin: 0 auto; padding: 0 0 10px; }
+html[data-tweaks~="wizard/projects"][data-shell="desktop"][data-layout="ai-apps"][data-aad-chat] .wsp[data-aad-role="chat"] .pane-main .ch-pjpick { width: min(768px, calc(100% - 40px)); }
+html[data-tweaks~="wizard/projects"][data-shell="desktop"][data-layout="ai-apps"][data-aad-split]:not([data-aad-chat]):not([data-aad-wide]) #stage > .wsp[data-aad-role="chat"] .pane-main .ch-pjpick {
+  width: min(768px, calc(100% - var(--aad-app-w) - 48px)); margin-left: max(24px, calc((100% - var(--aad-app-w) - min(768px, calc(100% - var(--aad-app-w) - 48px))) / 2)); margin-right: 0;
+}
 html[data-tweaks~="wizard/projects"] .ch-pjpick button { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 40px; padding: 0 12px; border: 1px solid var(--wz-border); border-radius: 20px; background: var(--wz-surface); color: var(--wz-text-secondary); font: inherit; font-size: .875rem; cursor: pointer; }
 html[data-tweaks~="wizard/projects"] .ch-pjpick b { min-width: 0; overflow: hidden; color: var(--wz-text); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 html[data-tweaks~="wizard/projects"] .ch-pjpick svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

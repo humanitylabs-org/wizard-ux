@@ -25,7 +25,7 @@ window.WizCore.projectNote = {
     return m ? `${i ? i + '\n\n' : ''}## Memory\n${m}` : i;
   },
 };
-window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, ch, chanAt, chanElsewhere, chanFace, chanFeedRows, chanModelEmoji, chanOpen, channelsFor, chanStore, CHAN_STORE_MAX, chatsBack, chatVars, clip, closeSpacePicker, elOf, esc, H, ibTagFace, ibThreadRow, inChannel, isWorking, LIVE, norm, openChannelSheet, openChat, openNewDraft, owner, renderChatList, renderThreadNow, rowAgent, spaceAgent, spaces, storeAgent, toast, W, winAgent }) {
+window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, ch, chanAt, chanElsewhere, chanFace, chanFeedRows, chanModelEmoji, chanOpen, channelsFor, chanStore, CHAN_STORE_MAX, chatsBack, chatVars, clip, closeSpacePicker, elOf, esc, H, ibTagFace, ibThreadRow, inChannel, isWorking, LIVE, norm, openChannelSheet, openChat, openNewDraft, owner, renderChatList, renderThreadNow, rowAgent, save, spaceAgent, spaces, storeAgent, toast, W, winAgent }) {
   const GENERAL = '__general__', RECENT = 5, DONE_SHOWN = 8, WIDE = 900;
   const NOTE = window.WizCore.projectNote;
   const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
@@ -43,18 +43,13 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
   // Chats opens on the Projects home once per page (and when the switch goes on); any view the owner picks since stays.
   let settled = false;
   function settle(w) {
-    if (w && w.thread !== '__new__') leave(w);
     if (settled || !on()) return;
     settled = true; chatVars.chanView = 'channels';
     // A folder left open from before the switch went on has no page of its own now: the home shows instead.
     const o = w && (W[owner(w.id)] || w), open = o?.chan && !chanElsewhere(w) ? chanOpen(w) : null;
     if (open && rec(open.id)) { o.focus = o.chan.prev || null; o.chan = null; }
-  }
-  // The project's new chat is sent or left: the window shows the agent it did before.
-  function leave(w) {
-    const o = W[owner(w.id)] || w, c = ch(o.id);
-    if (c.pjNew !== undefined && H.recordingFor?.() === '__new__') c.pjTake = c.pjNew; // (still recording: voiceNew files it)
-    if (!c.pjFocus) return; o.focus = c.pjFocus.was || null; c.pjFocus = null;
+    // The first view shows every agent, as Inbox does (core/chats-agentrows.js actAllAgents); a chat being written keeps its own.
+    else if (!open && o?.focus && !o.agent && o.thread !== '__new__') o.focus = null;
   }
   const chosen = () => { settled = true; };
   try { window.addEventListener('wos:tweak-choice', () => { if (!on()) settled = false; }); } catch (_) {}
@@ -126,7 +121,7 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
   }
   function homeBody(w) {
     if (!chanStore()) return '<div class="ch-empty">Your projects show here once your Wizard answers.</div>';
-    const ids = inboxIds(), rows = allRows(winAgent(w)), cur = chatVars.rowCur, own = new Map();
+    const ids = inboxIds(), rows = allRows((W[owner(w.id)] || w).agent || ''), cur = chatVars.rowCur, own = new Map();
     const list = projectsFor(w).map(c => { const a = listAgent(c); if (a && !own.has(a)) own.set(a, allRows(a)); return card(c, a ? own.get(a) : rows, ids, cur); })
       .sort((a, b) => Number(b.pinned) - Number(a.pinned) || (a.pinned ? a.pinOrder - b.pinOrder : b.at - a.at));
     const others = rows.filter(s => !s.archived && inChannel({ general: true }, s)).sort(newest);
@@ -187,7 +182,7 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
     form.addEventListener('input', () => { go.disabled = !form.elements.name.value.trim(); say(''); });
     form.addEventListener('submit', async e => {
       e.preventDefault();
-      const typed = form.elements.name.value.replace(/\s+/g, ' ').trim(), about = form.elements.about.value.trim(), agent = agentHere(w);
+      const typed = form.elements.name.value.replace(/\s+/g, ' ').trim(), about = form.elements.about.value.trim(), agent = (W[owner(w.id)] || w).agent || AGS()?.defaultId?.() || 'hermes';
       if (!typed || p.busy) return;
       const mine = spaces().filter(s => spaceAgent(s) === agent), words = n => norm(chanFace(n).label || n);
       const same = mine.find(s => words(s.name) === words(typed));
@@ -203,23 +198,23 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
     });
     requestAnimationFrame(() => form.elements.name.focus({ preventScroll: true }));
   }
-  // A new chat's project: `c.pjNew`, its channel id ('' = none, a one-off), read by core/chats-send.js.
-  // The project a voice note that starts a new chat joins, { id, agent }: the one over the box it is sent from, else the
-  // one there when he left while it recorded (core/chat-power.js sendVoiceTo).
-  function voiceNew(w, wid, here) {
-    const c = ch(wid), p = rec((here ? c.pjNew : c.pjTake) || ''); c.pjTake = '';
-    return p ? { id: p.id, agent: listAgent(p) } : null;
-  }
+  /* A new chat's project: `w.newIn` = { project, agent }, one record on the draft ('' = none, a one-off; '' = the main
+   * agent). Set when the draft opens (core/chats.js openChat `into`) or by the picker, read when it is sent; the window's
+   * own agent never changes for it. A voice note takes the project along when it starts (core/chats-chanbox.js
+   * chanSpaceOf), so leaving the draft or a repaint can't lose it. */
+  const draftIn = w => (w?.thread === '__new__' && rec(w.newIn?.project || '')) || null;
   const pickable = w => projectsFor(w).filter(c => (storeAgent(agentHere(w)) === c.agent));
   function newPick(w) {
     if (!on() || !w || w.thread !== '__new__' || !chanStore()) return '';
-    const c = rec(ch(w.id).pjNew || '');
+    const c = draftIn(w);
     return `<div class="ch-pjpick"><button type="button" data-pjpick aria-haspopup="dialog" aria-label="Project: ${esc(c ? nameOf(c) : 'None')}. Change"><span>Project</span><b>${esc(c ? nameOf(c) : 'None')}</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button></div>`;
   }
   function openPick(w, tab) {
-    const cur = rec(ch(w.id).pjNew || '')?.id || '', opt = (id, t) => `<button type="button" class="ch-fopt${id === cur ? ' on' : ''}" data-pjset="${esc(id)}" aria-pressed="${id === cur}"><span>${esc(t)}</span>${id === cur ? '<b>✓</b>' : ''}</button>`;
+    // A recording note already goes where it was started: what the box says stays true until it is sent.
+    if (H.recordingFor?.() === '__new__' || H.voiceInto?.() === '__new__') { toast('!', 'Send or cancel your voice note first, then change the project', 2600); return; }
+    const cur = draftIn(w)?.id || '', opt = (id, t) => `<button type="button" class="ch-fopt${id === cur ? ' on' : ''}" data-pjset="${esc(id)}" aria-pressed="${id === cur}"><span>${esc(t)}</span>${id === cur ? '<b>✓</b>' : ''}</button>`;
     const { wrap } = sheet(tab, 'Start this chat in', `<div class="ch-space-rows">${opt('', 'None (one-off chat)')}${pickable(w).map(c => opt(c.id, nameOf(c))).join('')}</div>`);
-    wrap.addEventListener('click', e => { const b = e.target.closest('[data-pjset]'); if (!b) return; ch(w.id).pjNew = b.dataset.pjset; closeSpacePicker(); renderThreadNow(w); });
+    wrap.addEventListener('click', e => { const b = e.target.closest('[data-pjset]'); if (!b) return; closeSpacePicker(); if (w.thread !== '__new__') return; w.newIn = { project: b.dataset.pjset, agent: winAgent(w) }; save(); renderThreadNow(w); });
     requestAnimationFrame(() => wrap.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true }));
   }
 
@@ -273,12 +268,11 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
     if (W[w.id]) renderThreadNow(w);
   }
   // A new chat that joins project `id`; Back from it (sent or not) is the project.
-  // It goes to the project's own agent: the window shows that agent while the chat is being written, then what it showed.
+  // It goes to the project's own agent; the window keeps the one it shows.
   function chatIn(w, id) {
     const c = rec(id); if (!c) return;
-    const o = W[owner(w.id)] || w, agent = listAgent(c);
-    if (winAgent(w) !== agent && !o.agent) { const was = o.focus; o.focus = agent ? { kind: 'agent', key: agent } : null; openNewDraft(w.id, ''); ch(o.id).pjFocus = { was }; } else openNewDraft(w.id, '');
-    ch(w.id).pjNew = id; if (c.coordinator) ch(w.id).trail = [c.coordinator];
+    openNewDraft(w.id, '', { project: id, agent: listAgent(c) });
+    if (c.coordinator) ch(w.id).trail = [c.coordinator];
     renderThreadNow(w);
   }
   // The taps; false = not one of them.
@@ -303,5 +297,5 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
   function typed(id, field) { const ed = ch(id).pjEdit; if (ed) ed.text = field.value; }
   const isCoordinator = sid => !!byThread(sid);
   try { window.WizCore.projectTitle = title; window.WizCore.projectArchived = archived; } catch (_) {}
-  return { chosen, click, homeBody, homeOn, isCoordinator, leave, newPick, on, open, page, painted, rec, settle, spaceNew: w => rec(ch(w.id).pjNew || '')?.id || '', typed, voiceNew };
+  return { chosen, agentOf: listAgent, click, homeBody, homeOn, isCoordinator, newPick, on, open, page, painted, rec, settle, spaceNew: w => draftIn(w)?.id || '', typed };
 };

@@ -10,6 +10,9 @@
 //     Back from it is the project.
 //   3 projects: cards with their description, last activity and what needs you; a project's threads under Needs you,
 //     Running and Done open on tap and Back returns to the project; any chat moves to a project from its menu.
+//   QA_PART=drafts: a new chat started in a project of the main agent, then of a routed one (host profile): list repaints
+//     in mid-draft change nothing; a voice note sent after leaving the draft, with typed words in it, still joins the
+//     project, on its agent, words first (fake microphone, synthetic transcript).
 //   off: Chats opens on Inbox, the menu says Folders, nothing is made or claimed.
 // Shots and report.json go to QA_OUT.
 const assert = require('node:assert/strict');
@@ -26,6 +29,8 @@ const CHANNELS = [
   { id: 'research', agent: 'hermes', name: '🔎 Research', order: 1, createdAt: iso(now - 8e8), archived: false, pinned: false },
 ];
 const AGENTS = [{ id: 'hermes', label: 'Wizard', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'a', hue: 260 } }];
+const DRAFTS = process.env.QA_PART === 'drafts';
+if (DRAFTS) { AGENTS.push({ id: 'philosopher', label: 'Philosopher', route: 'host-profile', harness: 'hermes', privacy: 'standard', status: 'running', model: { provider: 'openai-codex', model: 'synthetic-philosopher' }, appearance: { glyph: 'p', hue: 40 } }); CHANNELS.push({ id: 'stoics', agent: 'philosopher', name: '🏛️ Stoics', order: 2, createdAt: iso(now - 8e8), archived: false, pinned: false, coordinator: 'qa-stoics-lead' }); CHANNELS[0].coordinator = 'qa-trip-lead'; }
 const fresh = () => ({
   'qa-both': { title: 'Hotel near the conference', at: now - 20 * M, tags: ['trip', 'research'], msgs: [['user', 'Find a hotel near the venue', 0], ['assistant', 'Three options.', 30]] },
   'qa-trip': { title: 'Weather for the trip', at: now - 40 * M, tags: ['trip'], msgs: [['user', 'Weather in Lisbon tomorrow?', 0], ['assistant', 'Sunny.', 30]] },
@@ -35,17 +40,17 @@ const fresh = () => ({
 });
 const raw = (sid, s) => ({ id: sid, title: s.title, runtime: 'direct', status: s.status || 'completed', updated_at: iso(s.at), updatedAt: iso(s.at), last_active: s.at / 1000, message_count: s.msgs.length, messageCount: s.msgs.length,
   preview: s.msgs.at(-1)[1], latest_message: { role: s.msgs.at(-1)[0], content: s.msgs.at(-1)[1], timestamp: s.at / 1000 }, startedAt: iso(s.at - 6e5), archived: false, last_assistant_at: iso(s.at),
-  ...(s.tags[0] ? { channel: s.tags[0] } : {}), tags: s.tags.slice() });
+  ...(s.agent ? { agent: s.agent } : {}), ...(s.tags[0] ? { channel: s.tags[0] } : {}), tags: s.tags.slice() });
 const report = { origin, web, cases: [] };
 const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NARROW === '1', AIAPPS = process.env.QA_DESKVIEW !== 'classic';
 
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
   try {
     for (const shell of SHELLS) {
       const phone = shell === 'phone', stem = `${shell}${NARROW && !phone ? '-narrow' : ''}-projects-${ON ? 'on' : 'off'}`;
       const entry = { stem, errors: [], refused: [], writes: [], runs: [], steps: {} }; report.cases.push(entry);
-      const filed = {}, threads = ON ? { 'qa-none': fresh()['qa-none'] } : fresh(), CH = Object.fromEntries((ON ? [] : CHANNELS).map(c => [c.id, structuredClone(c)]));
+      const filed = {}, threads = ON ? { 'qa-none': fresh()['qa-none'] } : fresh(), CH = Object.fromEntries((ON && !DRAFTS ? [] : CHANNELS).map(c => [c.id, structuredClone(c)]));
       const context = await browser.newContext({ viewport: phone ? { width: 390, height: 844 } : NARROW ? { width: 900, height: 800 } : { width: 1440, height: 900 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block',
         ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
       try {
@@ -60,7 +65,7 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
           if (u.origin !== origin) { entry.refused.push({ method, url: q.url(), reason: 'external' }); return r.abort(); }
           if (method === 'POST' && p === '/wizard/hermes/v1/runs') {
             const b = q.postDataJSON() || {}, t = threads[b.session_id] || (threads[b.session_id] = { title: String(b.input || '').slice(0, 40), tags: filed[b.session_id] || [], msgs: [] });
-            entry.runs.push({ session: b.session_id, input: String(b.input || '') });
+            entry.runs.push({ session: b.session_id, input: String(b.input || ''), agent: b.agent || u.searchParams.get('agent') || '' });
             t.at = Date.now(); t.title = t.title || String(b.input || '').slice(0, 40); t.msgs.push(['user', String(b.input || ''), 600], ['assistant', 'On it. I will report back here.', 601]);
             return r.fulfill({ status: 202, json: { run_id: 'run-' + entry.runs.length, status: 'completed' } });
           }
@@ -78,7 +83,7 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
               return r.fulfill({ json: { sessionId: b.sessionId, agent: 'hermes', channel: b.channelId || null } });
             }
             // Projects: a new (empty) chat, and a channel's note / coordinator claim (the store keeps the first claim).
-            if (method === 'POST' && p === '/wizard/hermes/api/sessions') { threads[b.id] = { title: '', at: Date.now(), tags: filed[b.id] || [], msgs: [] }; return r.fulfill({ json: { session: { id: b.id } } }); }
+            if (method === 'POST' && p === '/wizard/hermes/api/sessions') { threads[b.id] = { title: '', at: Date.now(), tags: filed[b.id] || [], msgs: [], agent: (b.agent || u.searchParams.get('agent') || '').replace(/^hermes$/, '') }; return r.fulfill({ json: { session: { id: b.id } } }); }
             if (method === 'PATCH' && p === '/wizard/v1/channels') {
               const c = CH[b.id]; if (!c) return r.fulfill({ status: 404, json: { error: 'channel_not_found' } });
               if (typeof b.archived === 'boolean') { c.archived = b.archived; if (b.archived) c.archivedAt = iso(Date.now()); else delete c.archivedAt; }
@@ -87,6 +92,8 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
               if (typeof b.claimCoordinator === 'string' && !c.coordinator) c.coordinator = b.claimCoordinator;
               return r.fulfill({ json: c });
             }
+            if (method === 'POST' && p === '/wizard/files/upload') return r.fulfill({ json: { file: { id: 'qa-up-' + entry.writes.length, filename: 'voice.webm', mime: 'audio/webm', bytes: 10 } } });
+            if (method === 'POST' && /\/(transcribe|transcriptions|stt)\b/.test(p)) return r.fulfill({ json: { text: 'said aloud', transcript: 'said aloud' } });
             if (method === 'POST' && p === '/wizard/v1/phone/reply-notes') return r.fulfill({ json: { ok: true } });
             if (method === 'POST' && p === '/wizard/v1/channel-emoji') return r.fulfill({ status: 503, json: { error: 'channel_emoji_unavailable' } });
             entry.refused.push({ method, path: p, reason: 'unexpected-write' }); return r.fulfill({ status: 405, json: { error: 'Synthetic fixture refuses this write' } });
@@ -111,10 +118,10 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
           if (p === '/wizard/v1/boomerangs') return r.fulfill({ json: { reminders: [] } });
           if (p === '/wizard/hermes/api/sessions' && u.searchParams.has('channel')) {
             // The store's channel list: every chat carrying that tag, also as its second one.
-            const id = u.searchParams.get('channel'), data = Object.entries(threads).filter(([, s]) => s.tags.includes(id) && s.msgs.length).map(([k, s]) => ({ ...raw(k, s), listVersion: 1, agent: '', createdAt: iso(s.at) }));
+            const id = u.searchParams.get('channel'), data = Object.entries(threads).filter(([, s]) => s.tags.includes(id) && s.msgs.length).map(([k, s]) => ({ ...raw(k, s), listVersion: 1, agent: s.agent || '', createdAt: iso(s.at) }));
             return r.fulfill({ json: { object: 'list', data, offset: 0, limit: 100, has_more: false, snapshot: 'snap', window: 'channel', channel: id, order: 'oldest', channel_total: data.length, view: 'list', list_version: 1 } });
           }
-          if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: Object.entries(threads).filter(([, s]) => s.msgs.length).map(([k, s]) => raw(k, s)), has_more: false } });
+          if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: Object.entries(threads).filter(([, s]) => s.msgs.length && (s.agent || '') === (u.searchParams.get('agent') || '').replace(/^hermes$/, '')).map(([k, s]) => raw(k, s)), has_more: false } });
           const m = /^\/wizard\/hermes\/api\/sessions\/([^/]+)(\/messages)?$/.exec(p);
           if (m) {
             const sid = decodeURIComponent(m[1]), s = threads[sid]; if (!s) return r.fulfill({ status: 404, json: { error: 'missing' } });
@@ -164,6 +171,27 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
           await tapAt('#chatsSwitch [data-csview="#trip"]'); await nap(900); await shot('3-folder');
           assert.equal(await seen('.ch-list .ch-ib-tag [data-chopen]').count(), 3, 'off: a folder is its plain list');
           assert.equal(entry.writes.filter(x => x.method !== 'PUT').length, 0, 'off: nothing made or claimed ' + JSON.stringify(entry.writes));
+        } else if (DRAFTS) {
+          const field = () => page.locator('.ch-thread .ch-compose textarea').filter({ visible: true }).first(), box = async () => ({ ask: await field().getAttribute('placeholder'), words: await field().inputValue(), project: await seen('.ch-pjpick').innerText() });
+          const repaint = async () => { for (let i = 0; i < 3; i++) { await page.evaluate(() => { window.WizLive.chanStore.fresh(); window.WizLive.chanStore.pull(); return window.WizLive.refresh?.(); }); await nap(400); } };
+          const joined = (sid, id) => wait(async () => entry.writes, x => x.some(y => y.path === '/wizard/v1/channels/membership' && y.body.sessionId === sid && y.body.channelId === id), sid + ' joins ' + id);
+          for (const [id, name, agent, who] of [['trip', /Trip/, '', 'Wizard'], ['stoics', /Stoics/, 'philosopher', 'Philosopher']]) {
+            const start = async () => { await home(); await tapAt(`.ch-pjc[data-chchan="${id}"]`); await wait(thread, t => t?.pj && name.test(t.box), id + ' opens'); await tab('threads'); await tapAt('[data-pjchat]'); await seen('.ch-pjpick').waitFor(); };
+            // typed, with the lists repainting under it
+            await start(); await field().fill('typed one'); const was = await box(); assert.match(was.ask, new RegExp(who)); assert.match(was.project, name);
+            await repaint(); assert.deepEqual(await box(), was, id + ': a repaint changes nothing'); await shot('d1-' + id);
+            let n = entry.runs.length; await tapAt('.ch-compose .ch-send'); await wait(async () => entry.runs, x => x.length === n + 1, 'sent');
+            assert.equal(entry.runs[n].agent.replace(/^hermes$/, ''), agent, id + ': typed, its agent'); await joined(entry.runs[n].session, id);
+            // spoken: he records, leaves for the Projects home, the lists repaint, then he sends
+            await nap(1200); await start(); await tapAt('.ch-thread [data-chmic]'); await nap(1200); await field().fill('typed two'); await nap(400);
+            await tapAt('[data-pjpick]'); assert.equal(await seen('[data-pjset]').count(), 0, 'the project stays put under a recording');
+            if (phone) await home(); else await tapAt('.ch-list [data-chopen="qa-none"]'); await repaint(); await shot('d2-' + id); n = entry.runs.length;
+            if (phone) await tapAt('#orbWrap'); else await page.evaluate(() => { void window.__wux.talk('send'); });
+            await wait(async () => entry.runs, x => x.length === n + 1, id + ': the voice note is sent');
+            S['voice-' + id] = entry.runs[n]; assert.equal(entry.runs[n].agent.replace(/^hermes$/, ''), agent, id + ': spoken, its agent'); assert.match(entry.runs[n].input, /typed two[\s\S]*said aloud/); await joined(entry.runs[n].session, id); await nap(1500);
+          }
+          assert.equal(entry.writes.filter(x => /membership/.test(x.path)).length, 4, 'each filed once');
+          await home(); await repaint(); await shot('d3-home'); S.end = await list(); assert.deepEqual(S.end.other, ['qa-none'], 'a chat in a project is not under Other chats');
         } else {
           // ---- no project yet
           S.zero = await list(); await shot('1-zero'); await fits('zero');

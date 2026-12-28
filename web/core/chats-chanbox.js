@@ -19,7 +19,8 @@ window.WizCore.chatsParts.chanbox = function ({ AGS, ch, CH, CHAN_TEXT_MAX, chan
   const CHAN_SENDING = [], CHAN_SENDING_MAX = 2 * 60e3;
   // The Space a new chat from this window's channel feed is filed into ('' = General), or null when no feed is open.
   // Voice takes pin it when they start, so a take sent after leaving the channel still lands where it began.
-  function chanSpaceOf(w) { const open = w && !w.thread ? chanOpen(w) : null; return open ? (open.general || open.agentFeed ? '' : open.id) : null; }
+  // (A new chat being written in a project: that project, core/chats-projects.js.)
+  function chanSpaceOf(w) { if (w?.thread === '__new__' && w.newIn?.project && window.WizCore.projectsOn?.()) return w.newIn.project; const open = w && !w.thread ? chanOpen(w) : null; return open ? (open.general || open.agentFeed ? '' : open.id) : null; }
   function chanDraftKey(w) {
     const open = w && !w.thread ? chanOpen(w) : null;
     // The Archived tag view (wizard-agent-service issue 608) takes no new posts, as an archived channel.

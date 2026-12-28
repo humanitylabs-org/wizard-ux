@@ -87,12 +87,12 @@ window.WizCore.chatsParts.spaces = function ({ chanTags, actNeeds, actUnread, in
     if (spaces().some(s => spaceAgent(s) === p.agent && (norm(s.name) === norm(name) || norm(words(s.name)) === norm(typed))) || (norm(name) === 'general' && SPACE.ch)) { p.error = globalThis.WizCore?.projectsOn?.() ? 'Already a project' : SPACE.ch ? 'Already a channel' : 'Already a Space'; renderSpacePicker(); return; }
     // The channel store (wizard-ux issue 1261) holds 200 channels per agent and gives the new one its id.
     const onStore = typeof chanStore === 'function' && !!chanStore();
-    if (onStore ? spaces().filter(s => spaceAgent(s) === p.agent).length >= CHAN_STORE_MAX : spaces().length >= 50) { p.error = onStore ? `Maximum ${CHAN_STORE_MAX} channels` : SPACE.ch ? 'Maximum 50 channels' : 'Maximum 50 Spaces'; renderSpacePicker(); return; }
+    if (onStore ? spaces().filter(s => spaceAgent(s) === p.agent).length >= CHAN_STORE_MAX : spaces().length >= 50) { p.error = onStore ? `Maximum ${CHAN_STORE_MAX} ${globalThis.WizCore?.projectsOn?.() ? 'projects' : 'channels'}` : SPACE.ch ? 'Maximum 50 channels' : 'Maximum 50 Spaces'; renderSpacePicker(); return; }
     p.busy = true; p.error = ''; renderSpacePicker();
     let space = { id: crypto.randomUUID(), name, agent: p.agent, threads: p.sid ? [p.sid] : [], createdAt: new Date().toISOString() }, saved;
     if (onStore) { const c = await LIVE.chanStore.create(name, storeAgent(p.agent)); saved = !!c; if (c) { space = { ...space, id: c.id }; if (p.sid) spaceMember(c.id, p.sid, true, p.agent); } }
     else saved = await LIVE.prefOps([{ op: 'add', key: 'spaces', item: space }], { requireShared: true });
-    if (!saved) { p.busy = false; p.error = SPACE.ch ? 'Couldn’t create channel. Try again.' : 'Couldn’t create space. Try again.'; if (chatVars.spacePicker === p) renderSpacePicker(); return; }
+    if (!saved) { p.busy = false; p.error = globalThis.WizCore?.projectsOn?.() ? 'Couldn’t create project. Try again.' : SPACE.ch ? 'Couldn’t create channel. Try again.' : 'Couldn’t create space. Try again.'; if (chatVars.spacePicker === p) renderSpacePicker(); return; }
     if (chatVars.spacePicker === p) closeSpacePicker();
     // Channel emoji from a model (issue 1605): asked in the background, never awaited.
     if (typeof chanModelEmoji === 'function' && SPACE.ch) chanModelEmoji(space.id, name, storeAgent(p.agent), agentRec(p.agent)?.privacy === 'private').catch(() => {});

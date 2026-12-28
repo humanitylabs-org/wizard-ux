@@ -83,7 +83,7 @@ window.WizCore.chatsParts.send = function ({ AGS, applyLayout, ch, chanDraftKey,
   const chanBoxOf = (wid, sid) => sid === '__new__' && W[wid] && !W[wid].thread && typeof chanDraftKey === 'function' ? chanDraftKey(W[wid]) : '';
   // box: the channel box a voice take was pinned to when it started ('' = none; undefined = whatever is in front now).
   // A take started in channel A takes A's box even if the window shows channel B by Send.
-  const boxKey = (wid, sid, box) => (typeof box === 'string' ? box : chanBoxOf(wid, sid)) || composerKey(sid);
+  const boxKey = (wid, sid, box) => (typeof box === 'string' ? box : chanBoxOf(wid, sid)) || (sid === '__new__' && W[wid]?.newIn?.agent ? 'agentnew:' + W[wid].newIn.agent : composerKey(sid)); // (a project's new chat has its agent's own slot, also once left)
   const SEALED = 'sealed:';
   const fileRef = f => ({ id: f.id, name: f.name, mime: f.mime, bytes: f.bytes });
   // What a thread's composer holds right now (the window's textarea while it shows that thread, else the draft).
@@ -131,7 +131,7 @@ window.WizCore.chatsParts.send = function ({ AGS, applyLayout, ch, chanDraftKey,
     KIT.drafts.set(dkey, '', rest);
     if (reply) { KIT.drafts.setReply(dkey, null); if (P.here) refreshReply(wid); }
     // A channel box's seal names the box itself ('sealed:chan:<agent>:<id>:…'), so a reload puts the words back there.
-    const skey = SEALED + (dkey.startsWith('chan:') ? dkey : sid) + ':' + crypto.randomUUID().replaceAll('-', '');
+    const skey = SEALED + (/^(chan|agentnew):/.test(dkey) ? dkey : sid) + ':' + crypto.randomUUID().replaceAll('-', '');
     KIT.drafts.set(skey, text, files);
     if (reply) KIT.drafts.setReply(skey, reply);
     let open = true;
@@ -147,7 +147,7 @@ window.WizCore.chatsParts.send = function ({ AGS, applyLayout, ch, chanDraftKey,
       if (!startupSeals.has(k)) continue;
       startupSeals.delete(k);
       const d = KIT.drafts.get(k), sid = k.slice(SEALED.length).replace(/:[a-z0-9]+$/, '');
-      KIT.drafts.clear(k); if (sid && !OUTBOX.ownsSeal(k)) { if (sid.startsWith('chan:')) restoreInto('', '__new__', d.text, d.files, d.reply, sid); else restoreInto('', sid, d.text, d.files, d.reply); }
+      KIT.drafts.clear(k); if (sid && !OUTBOX.ownsSeal(k)) { if (/^(chan|agentnew):/.test(sid)) restoreInto('', '__new__', d.text, d.files, d.reply, sid); else restoreInto('', sid, d.text, d.files, d.reply); }
     }
   }
   // Typed words first, then what was said (legacy order: the pasted link is the context the voice talks about).
@@ -215,7 +215,7 @@ window.WizCore.chatsParts.send = function ({ AGS, applyLayout, ch, chanDraftKey,
     const dkey = isNew ? (winAG ? 'agentnew:' + winAG : 'new') : 'direct:' + sid;
     if (here && !voice) { KIT.drafts.clear(dkey); c.draft = ''; c.files = []; }
     if (here) PW?.follow(wid, true, sid);
-    const chanPost = isNew && typeof opts.space === 'string'; // a channel's post: its box keeps its own pick (issue 1309)
+    const chanPost = isNew && typeof opts.space === 'string' && !(typeof projects !== 'undefined' && projects?.rec(opts.space)); // a channel's post: its box keeps its own pick (issue 1309)
     // The pick stays on this New chat until the message is saved (wizard-ux issue 2950): cleared before the save, the
     // window painted the default (Opus) for a frame while the outbox wrote it, then the new thread took the pick.
     const heldPick = nm && !chanPost ? c.newModel : undefined;
@@ -277,7 +277,7 @@ window.WizCore.chatsParts.send = function ({ AGS, applyLayout, ch, chanDraftKey,
     // membership even if delivery retries or this window navigates away.
     if (spaceKey && it?.sessionId) spaceMember(spaceKey, it.sessionId, true, it.agent ?? AGID ?? '');
     // A post into a channel from elsewhere (a voice key, the orb): that channel's feed brings it into view.
-    if (isNew && typeof opts.space === 'string' && it?.sessionId && typeof chanOwnPost === 'function') chanOwnPost(opts.space, it.agent ?? AGID ?? '');
+    if (chanPost && it?.sessionId && typeof chanOwnPost === 'function') chanOwnPost(opts.space, it.agent ?? AGID ?? '');
     // Issue 669: he would have stayed on this chat. If the box keeps it visible, open it once it is a thread (the list
     // is where he is now, unless he moved on); a background answer leaves him on the list with "Got it".
     if (stayAfter && left && it?.sessionId) {
@@ -288,7 +288,7 @@ window.WizCore.chatsParts.send = function ({ AGS, applyLayout, ch, chanDraftKey,
       offDump = OUTBOX.onDump?.(x => { if (mine(x)) done(); }) || null;
     }
     // Follow only this New chat's allocated id, never a different chat opened during the disk save.
-    if (isNew && !left && !opts.away && it?.sessionId && W[wid] === w && w.thread === sid && c.readNav === navAtSend) openChat(wid, it.sessionId, spaceKey && c.pjNew ? { keepTrail: true } : {}); // (a chat started in a project: Back is the project)
+    if (isNew && !left && !opts.away && it?.sessionId && W[wid] === w && w.thread === sid && c.readNav === navAtSend) openChat(wid, it.sessionId, spaceKey && typeof projects !== 'undefined' && projects?.rec(spaceKey) ? { keepTrail: true } : {}); // (a chat started in a project: Back is the project)
     sealed?.done(it);
     if (!left) { renderChats(W[wid]); applyLayout(deskOf(wid)); }
     window.WosSkinHost?.emit?.('sent', { thread: sid, wid, isNew, reply: reply?.key || '' });

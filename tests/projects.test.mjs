@@ -62,7 +62,7 @@ function projects({ on = true, chans = [CHAN('trip', { coordinator: 'coord' })],
     chanFeedRows: (c, all) => all.filter(s => inChannel(c, s)), chanModelEmoji: async () => {}, chanOpen: () => null, channelsFor: (w, { archived = false } = {}) => chans.filter(c => !!c.archived === archived).map(c => ({ id: c.id, name: c.name })), chatsBack: w => { calls.push(['back', w.id]); w.thread = null; }, renderChatList: () => {}, chanStore: () => ({ channels: chans }), CHAN_STORE_MAX: 40, chatVars,
     clip: (s, n) => String(s).slice(0, n), closeSpacePicker: () => {}, elOf: () => null, esc, ibTagFace: () => ({ ti: ' ch-ti-1', av: '<i></i>' }), H: { recordingFor: () => t0.rec }, ibThreadRow: s => `<a data-chopen="${s.id}"></a>`, inChannel,
     isWorking: s => !s.archived && s.status === 'running', LIVE: { sessionsFor: a => rows.filter(s => a ? s.agent === a : true), chanStore: { patch: async b => { calls.push(['patch', b]); return { ok: true }; }, coordinator: async id => { calls.push(['coordinator', id]); return 'made-' + id; } } }, norm: s => String(s).toLowerCase(),
-    openChannelSheet: () => {}, openChat: (id, sid) => calls.push(['open', id, sid]), openNewDraft: () => drafts.push(W.w.focus || null), owner: x => x, renderThreadNow: () => {}, rowAgent, spaceAgent: s => s.agent, spaces: () => Object.values(SPACES), storeAgent: a => a, toast: () => {}, W: new Proxy({}, { get: (_, k) => W[k] }), CH, winAgent: w => agent || (w?.focus?.kind === 'agent' ? w.focus.key : ''),
+    openChannelSheet: () => {}, openChat: (id, sid) => calls.push(['open', id, sid]), openNewDraft: (id, resume, into) => { drafts.push(into); W.w.thread = '__new__'; W.w.newIn = into; }, save: () => {}, owner: x => String(x).split('::')[0], renderThreadNow: () => {}, rowAgent, spaceAgent: s => s.agent, spaces: () => Object.values(SPACES), storeAgent: a => a, toast: (...a) => calls.push(['toast', ...a]), W: new Proxy({}, { get: (_, k) => W[k] }), CH, winAgent: w => agent || (w?.focus?.kind === 'agent' ? w.focus.key : ''),
   });
   return { P, ctx, W, CH, calls, drafts, t0, chatVars, page: (sid = 'coord') => P.page({ id: 'w', thread: sid }, { clientWidth: width }) };
 }
@@ -217,16 +217,16 @@ test('#3317 two devices saving the two parts at the same moment: both are kept; 
   assert.ok((await c.editNote('trip', () => 'Prefer trains.')).ok); assert.equal(note(old), 'Prefer trains.');
 });
 
-test('#3317 agent parity: New chat in a project goes to that project\'s agent (main, host-profile, container, restricted), and leaving it shows the agent the window had', () => {
+test('#3317 agent parity: New chat in a project goes to that project\'s agent (main, host-profile, container, restricted) and a list repaint in mid-draft never changes the window', () => {
   for (const id of ['trip', 'ops', 'boxed', 'locked']) {
-    const t = projects({ chans: [CHAN(id, { coordinator: 'c-' + id })] }), want = id === 'trip' ? null : { kind: 'agent', key: SPACES[id].agent };
+    const t = projects({ chans: [CHAN(id, { coordinator: 'c-' + id })] }), want = { project: id, agent: id === 'trip' ? '' : SPACES[id].agent };
     t.W.w.thread = 'c-' + id;
-    const tap = { target: { closest: s => (s === '[data-pjchat]' ? {} : null) } };
-    assert.equal(t.P.click(tap, 'w', t.W.w), true);
-    const at = t.drafts.map(x => JSON.parse(JSON.stringify(x)));
-    assert.deepEqual(at, [want], id + ': the draft opens on the project\'s agent');
-    assert.equal(t.CH.w.pjNew, id); assert.deepEqual([...t.CH.w.trail], ['c-' + id], 'Back is the project');
-    t.P.leave(t.W.w); assert.equal(t.W.w.focus || null, null, id + ': left as it was');
+    assert.equal(t.P.click({ target: { closest: s => (s === '[data-pjchat]' ? {} : null) } }, 'w', t.W.w), true);
+    assert.deepEqual(JSON.parse(JSON.stringify(t.W.w.newIn)), want, id + ': the draft carries the project and its agent');
+    assert.deepEqual([...t.CH.w.trail], ['c-' + id], 'Back is the project');
+    for (const lw of [t.W.w, { id: 'w::list', thread: null }, { id: 'w::side', thread: null }]) { t.P.settle(lw); t.P.homeBody(lw); }
+    assert.deepEqual(JSON.parse(JSON.stringify(t.W.w.newIn)), want, id + ': after repaints'); assert.equal(t.W.w.focus, undefined, id + ': the window\'s own agent is untouched');
+    assert.equal(t.P.spaceNew(t.W.w), id); t.W.w.thread = 'other'; assert.equal(t.P.spaceNew(t.W.w), '', 'only the new chat itself is filed');
   }
 });
 
@@ -242,11 +242,8 @@ test('#3317 an archived project is one tap from coming back: folded under the ho
   assert.doesNotMatch(projects().P.homeBody({ id: 'w' }), /Archived projects/, 'none archived: no line');
 });
 
-test('#3317 a voice note that starts a new chat joins the picked project (main, host-profile, container, restricted), also when he left while it recorded', () => {
-  for (const id of ['trip', 'ops', 'boxed', 'locked']) {
-    const t = projects({ chans: [CHAN(id)] }), want = { id, agent: id === 'trip' ? '' : SPACES[id].agent }, got = here => JSON.parse(JSON.stringify(t.P.voiceNew(t.W.w, 'w', here)));
-    t.P.leave(t.W.w); t.CH.w.pjNew = id; assert.deepEqual(got(true), want);
-    t.t0.rec = '__new__'; t.P.leave(t.W.w); t.CH.w.pjNew = ''; assert.deepEqual(got(false), want, id + ': left while recording');
-    assert.equal(got(false), null, 'once'); t.CH.w.pjNew = ''; assert.equal(got(true), null, 'None: a one-off chat');
-  }
+test('#3317 a new chat\'s project cannot change under a recording voice note', () => {
+  const t = projects({ chans: [CHAN('trip'), CHAN('ops')] }), tap = { target: { closest: s => (s === '[data-pjpick]' ? {} : null) } };
+  t.W.w.thread = '__new__'; t.W.w.newIn = { project: 'trip', agent: '' }; t.t0.rec = '__new__';
+  assert.equal(t.P.click(tap, 'w', t.W.w), true); assert.match(t.calls.at(-1)[2], /voice note first/); assert.equal(t.W.w.newIn.project, 'trip');
 });

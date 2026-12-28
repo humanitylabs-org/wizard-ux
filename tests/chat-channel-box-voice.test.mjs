@@ -184,13 +184,22 @@ test('an upload finishing in a parked channel tray is saved to that channel; a f
   assert.equal(c.files.length, 0, 'the box in front never got it');
 });
 
-test('#3317 a voice note in a new chat started in a project joins it, goes to its agent, and Back stays the project (main and routed)', async () => {
-  for (const agent of ['', 'host', 'container', 'restricted']) {
-    const h = harness({ thread: '__new__', projects: { voiceNew: () => ({ id: 'garden', agent }) } });
-    h.click('[data-chmic]'); const it = await h.api.sendVoiceTo('win', '__new__', new Blob(['a']), [], false);
-    assert.equal(h.sent[0].agent || '', agent); assert.deepEqual(h.filed.map(x => x.slice(0, 3)), [['garden', it.sessionId, true]]); assert.equal(h.filed[0][3] || '', agent);
-    assert.deepEqual(JSON.parse(JSON.stringify(h.opened)), [['win', it.sessionId, { keepTrail: true }]]);
+test('#3317 a voice note in a new chat started in a project joins it and goes to its agent, sent from there or after leaving (main and routed)', async () => {
+  for (const agent of ['', 'host', 'container', 'restricted']) for (const left of [false, true]) {
+    const rec = { id: 'garden', agent: agent || 'hermes' }, h = harness({ thread: '__new__', projects: { rec: id => (id === 'garden' ? rec : null), agentOf: () => agent } });
+    if (left) { h.w.thread = null; h.view.chan = { id: 'voice', name: 'Voice', agent: 'hermes' }; }
+    const it = await h.api.sendVoiceTo('win', '__new__', new Blob(['a']), [], false, { model: 'm', provider: 'p', agent }, null, null, undefined, '', 'garden');
+    assert.equal(h.sent[0].agent || '', agent); assert.equal(h.sent[0].model, 'm'); assert.deepEqual(h.filed.map(x => x.slice(0, 3)), [['garden', it.sessionId, true]]); assert.equal(h.filed[0][3] || '', agent);
+    assert.deepEqual(JSON.parse(JSON.stringify(h.opened)), left ? [] : [['win', it.sessionId, { keepTrail: true }]], 'Back is the project');
   }
-  const none = harness({ thread: '__new__', projects: { voiceNew: () => null } });
+  const none = harness({ thread: '__new__', projects: { rec: () => null } });
   await none.api.sendVoiceTo('win', '__new__', new Blob(['a']), [], false); assert.equal(none.filed.length, 0, 'None: a one-off chat');
+});
+
+test('#3317 a take from a routed project\'s new chat takes that chat\'s own words once he left it, never the main draft\'s', () => {
+  const h = seals({ 'agentnew:host': { text: 'for the project', files: [] }, new: { text: 'main draft', files: [] } });
+  h.view.box = ''; h.w.newIn = { project: 'garden', agent: 'host' };
+  const t = h.takeComposer('win', '__new__', '');
+  assert.equal(t.text, 'for the project'); assert.equal(h.d.new.text, 'main draft'); assert.match(t.key, /^sealed:agentnew:host:/);
+  t.putBack(); assert.equal(h.d['agentnew:host'].text, 'for the project');
 });

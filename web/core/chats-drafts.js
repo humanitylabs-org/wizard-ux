@@ -216,14 +216,14 @@ window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elO
     for (const k of Object.keys(all)) if (k !== 'new' && SAVED_NEW.test(k) && untouchedNotif(KIT.drafts.get(k))) { delete all[k]; n++; }
     if (n) try { localStorage.setItem('wos.chat.drafts.v1', JSON.stringify(all)); } catch (e) {}
   }
-  function openNewDraft(wid, resume) {
+  function openNewDraft(wid, resume, into = null) {
     const w = W[wid]; if (!w) return;
     if (w.thread) saveDraft(wid);
     const c = ch(wid); c.draft = ''; c.files = []; c.draftFor = ''; c.newModel = null;
     w.thread = null; // so openChat doesn't save the old slot over the rotated one
-    if (!winAgent(w) && !rotateNew(resume || '')) { toast('!', 'Couldn’t open that draft · it’s still saved', 2200); }
+    if (!(into ? into.agent : winAgent(w)) && !rotateNew(resume || '')) { toast('!', 'Couldn’t open that draft · it’s still saved', 2200); }
     const el = elOf(wid); if (el) delete el.dataset.draftFor;
-    openChat(wid, '__new__');
+    openChat(wid, '__new__', into ? { into } : {});
   }
   // App context enters the existing unsent draft lifecycle, never session/run APIs. A Notifications Reply opens a
   // fresh New chat whose composer stays empty: the item rides beside the draft as its reply (KIT.reply), shown as a
