@@ -45,7 +45,7 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
     for (const shell of SHELLS) {
       const phone = shell === 'phone', stem = `${shell}${NARROW && !phone ? '-narrow' : ''}-projects-${ON ? 'on' : 'off'}`;
       const entry = { stem, errors: [], refused: [], writes: [], runs: [], steps: {} }; report.cases.push(entry);
-      const threads = ON ? { 'qa-none': fresh()['qa-none'] } : fresh(), CH = Object.fromEntries((ON ? [] : CHANNELS).map(c => [c.id, structuredClone(c)]));
+      const filed = {}, threads = ON ? { 'qa-none': fresh()['qa-none'] } : fresh(), CH = Object.fromEntries((ON ? [] : CHANNELS).map(c => [c.id, structuredClone(c)]));
       const context = await browser.newContext({ viewport: phone ? { width: 390, height: 844 } : NARROW ? { width: 900, height: 800 } : { width: 1440, height: 900 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block',
         ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
       try {
@@ -59,9 +59,9 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
           const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
           if (u.origin !== origin) { entry.refused.push({ method, url: q.url(), reason: 'external' }); return r.abort(); }
           if (method === 'POST' && p === '/wizard/hermes/v1/runs') {
-            const b = q.postDataJSON() || {}, t = threads[b.session_id] || (threads[b.session_id] = { title: String(b.input || '').slice(0, 40), tags: [], msgs: [] });
+            const b = q.postDataJSON() || {}, t = threads[b.session_id] || (threads[b.session_id] = { title: String(b.input || '').slice(0, 40), tags: filed[b.session_id] || [], msgs: [] });
             entry.runs.push({ session: b.session_id, input: String(b.input || '') });
-            t.at = Date.now(); t.title = t.title || 'First message'; t.msgs.push(['user', String(b.input || ''), 600], ['assistant', 'On it. I will report back here.', 601]);
+            t.at = Date.now(); t.title = t.title || String(b.input || '').slice(0, 40); t.msgs.push(['user', String(b.input || ''), 600], ['assistant', 'On it. I will report back here.', 601]);
             return r.fulfill({ status: 202, json: { run_id: 'run-' + entry.runs.length, status: 'completed' } });
           }
           if (p.includes('/v1/runs')) return r.fulfill({ json: { status: 'completed' } });
@@ -74,12 +74,11 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
             if (method === 'POST' && p === '/wizard/v1/channels') { const c = { id: 'pj' + (Object.keys(CH).length + 1), agent: b.agent || 'hermes', name: b.name, order: 0, createdAt: iso(Date.now()), archived: false, pinned: false }; CH[c.id] = c; return r.fulfill({ status: 201, json: c }); }
             // The store's move: the new primary replaces the old one; null drops it.
             if (method === 'PUT' && p === '/wizard/v1/channels/membership') {
-              const s = threads[b.sessionId]; if (!s) return r.fulfill({ status: 404, json: { error: 'not_found' } });
-              s.tags = b.channelId ? [b.channelId] : [];
+              filed[b.sessionId] = b.channelId ? [b.channelId] : []; const s = threads[b.sessionId]; if (s) s.tags = filed[b.sessionId]; // (by id, as the store does: it may come before the chat is made)
               return r.fulfill({ json: { sessionId: b.sessionId, agent: 'hermes', channel: b.channelId || null } });
             }
             // Projects: a new (empty) chat, and a channel's note / coordinator claim (the store keeps the first claim).
-            if (method === 'POST' && p === '/wizard/hermes/api/sessions') { threads[b.id] = { title: '', at: Date.now(), tags: [], msgs: [] }; return r.fulfill({ json: { session: { id: b.id } } }); }
+            if (method === 'POST' && p === '/wizard/hermes/api/sessions') { threads[b.id] = { title: '', at: Date.now(), tags: filed[b.id] || [], msgs: [] }; return r.fulfill({ json: { session: { id: b.id } } }); }
             if (method === 'PATCH' && p === '/wizard/v1/channels') {
               const c = CH[b.id]; if (!c) return r.fulfill({ status: 404, json: { error: 'channel_not_found' } });
               if (typeof b.archived === 'boolean') { c.archived = b.archived; if (b.archived) c.archivedAt = iso(Date.now()); else delete c.archivedAt; }
@@ -213,7 +212,7 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
           await wait(async () => entry.runs, x => x.length === 2, 'sent'); const nid = entry.runs[1].session;
           await wait(async () => entry.writes, x => x.some(y => y.path === '/wizard/v1/channels/membership' && y.body.sessionId === nid && y.body.channelId === 'research'), 'the new chat joins the picked project');
           // a one-off chat moves to a project from its menu
-          await home(); await hold('.ch-pjo [data-chopen="qa-none"]'); await shot('13-menu');
+          await home(); await wait(list, l => l.other.join() === 'qa-none', 'the new chat is in Research, not under Other chats'); await hold('.ch-pjo [data-chopen="qa-none"]'); await shot('13-menu');
           await tapAt('.ch-sheet [data-rsspacepicker]'); await seen('.ch-space-picker').waitFor(); assert.match(await seen('.ch-space-picker').innerText(), /Move to project/); await tapAt('[data-spspace="trip"]');
           await wait(async () => entry.writes, x => x.some(y => y.path === '/wizard/v1/channels/membership' && y.body.sessionId === 'qa-none' && y.body.channelId === 'trip'), 'moved');
           await hold('.ch-pjc[data-chchan="trip"]'); S.sheet = await seen('.ch-sheet').innerText(); await shot('14-project-menu'); assert.match(S.sheet, /Archive project/); assert.doesNotMatch(S.sheet, /channel|folder/i); await page.keyboard.press('Escape'); await nap(400);
