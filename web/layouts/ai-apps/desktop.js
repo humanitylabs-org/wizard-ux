@@ -88,6 +88,7 @@ import { keysPart } from './desktop-keys.js';
 import { modesPart } from './desktop-modes.js';
 import { gbarPart } from './desktop-gbar.js';
 import { lookOwns, panesPart, twoSides } from './desktop-panes.js';
+import { railmeterPart } from './desktop-railmeter.js';
 import { readyPart } from './desktop-ready.js';
 import { sectionsPart } from './desktop-sections.js';
 import { sidebarPart } from './desktop-sidebar.js';
@@ -500,7 +501,10 @@ export default function desktop(api) {
   // (4 Nov 2026) the gauge reads the AI usage feed directly and keeps it polling while the foot shows
   const ownFuel = () => fuelOf(api.aiUsage?.state?.(), api.aiUsage?.provider?.());
   api.aiUsage?.live?.(foot);
-  const paintFuel = () => { fuelSig = gaugeInto(doc, fuel, fuelSig, pg => { unpeek(); api.desk.settings(pg); }, ownFuel); headFit.paintRing(); };
+  const openUsage = pg => { unpeek(); api.desk.settings(pg); };
+  /* The meter at the foot of the Apps column instead of the ring (wizard-ux issue 3326, switch wizard/rail-usage-meter); layouts/ai-apps/desktop-railmeter.js. */
+  const { meterOn, paintMeter, disposeMeter } = railmeterPart({ api, el, root, vtFoot, before: vtSet, own: ownFuel, open: () => { closeMenu(); closeWs(); openUsage('usage'); }, lookOwns, changed: () => { paintFuel(); gbarApi?.paintGbar(); } });
+  const paintFuel = () => { fuelSig = gaugeInto(doc, fuel, fuelSig, openUsage, meterOn() ? null : ownFuel); headFit.paintRing(); paintMeter(); };
   function paintBadges() {
     paintFuel();
     paintVt();
@@ -787,7 +791,7 @@ export default function desktop(api) {
   return () => {
     offAppKeys?.();
     offFrameKeys?.();
-    gbarApi?.disposeGbar(); headFit.off(); barKeep.off(); delete wsBtn.wizMenuMore;
+    gbarApi?.disposeGbar(); headFit.off(); disposeMeter(); barKeep.off(); delete wsBtn.wizMenuMore;
     offPanes(); for (const v of paneVars) root.style.removeProperty(v);
     for (const k of ['aadPaneSide', 'aadDockEdge', 'aadPaneTiled', 'aadMode', 'aadAppSide']) delete root.dataset[k];
     swapMo?.disconnect(); ownMo?.disconnect();

@@ -1,0 +1,26 @@
+/* The AI usage meter at the foot of the Apps column (humanitylabs-org/wizard-ux#3326; markup: layouts/ai-apps/desktop-railmeter.js).
+ * --aad-vt-out (layouts/ai-apps/desktop.css) is 0 on the collapsed strip and 1 slid out; --f is how full one bar is. */
+/* the column starts at the top: its heading's row (only ever words, on hover) goes, as the strip over Inbox does */
+html[data-tweaks~="wizard/rail-usage-meter"][data-shell="desktop"][data-layout="ai-apps"][data-aad-dock-edge="start"][data-aad-tabs="open"][data-aad-gbar] .aad-vth { height: 8px; overflow: hidden; visibility: hidden; }
+/* the line moves from above the foot to under the meter */
+html[data-tweaks~="wizard/rail-usage-meter"][data-shell="desktop"][data-layout="ai-apps"][data-aad-dock-edge="start"][data-aad-tabs="open"] .aad-vtf:has(> .aad-vmeter) { box-shadow: none; }
+html[data-tweaks~="wizard/rail-usage-meter"][data-shell="desktop"][data-layout="ai-apps"][data-aad-dock-edge="start"][data-aad-tabs="open"] .aad-vmline { flex: none; height: 1px; margin: 5px 12px 7px -8px; background: var(--aad-line); }
+html[data-tweaks~="wizard/rail-usage-meter"][data-shell="desktop"][data-layout="ai-apps"] .aad-vmeter {
+  --vm-on: color-mix(in srgb, var(--green, var(--aad-ink)) 78%, var(--aad-ink)); --vm-off: color-mix(in srgb, var(--aad-ink) 22%, transparent);
+  position: relative; flex: none; display: grid; grid-template-columns: fit-content(100%); justify-content: start; width: 100%; margin: 0; padding: 8px; border: 0; border-radius: 10px; box-sizing: border-box;
+  color: var(--aad-ink); background: none; text-align: left; cursor: pointer;
+}
+html[data-tweaks~="wizard/rail-usage-meter"][data-shell="desktop"][data-layout="ai-apps"] .aad-vmeter[data-s="tight"] { --vm-on: var(--amber, var(--aad-ink)); }
+html[data-tweaks~="wizard/rail-usage-meter"][data-shell="desktop"][data-layout="ai-apps"] .aad-vmeter[data-s="no"] { --vm-on: var(--red, var(--aad-ink)); --vm-off: color-mix(in srgb, var(--red, var(--aad-ink)) 34%, transparent); }
+html[data-tweaks~="wizard/rail-usage-meter"][data-shell="desktop"][data-layout="ai-apps"] .aad-vmeter:focus-visible { outline: 2px solid var(--wz-accent, var(--aad-ink)); outline-offset: -2px; }
+html[data-tweaks~="wizard/rail-usage-meter"][data-shell="desktop"][data-layout="ai-apps"] .aad-vmeter > :not(.is-mini) { min-width: 105px; opacity: var(--aad-vt-out, 0); }
+html[data-tweaks~="wizard/rail-usage-meter"][data-shell="desktop"][data-layout="ai-apps"] .aad-vm-words { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; margin-bottom: 5px; font: 400 0.75rem / 1.35 var(--wz-font-ui); white-space: nowrap; }
+html[data-tweaks~="wizard/rail-usage-meter"][data-shell="desktop"][data-layout="ai-apps"] .aad-vm-words > b { font-weight: 600; }
+html[data-tweaks~="wizard/rail-usage-meter"][data-shell="desktop"][data-layout="ai-apps"] .aad-vm-say { color: var(--aad-ink-2); }
+html[data-tweaks~="wizard/rail-usage-meter"][data-shell="desktop"][data-layout="ai-apps"] .aad-vm-cells { display: flex; align-items: center; gap: 2.5px; height: 0.875rem; }
+html[data-tweaks~="wizard/rail-usage-meter"][data-shell="desktop"][data-layout="ai-apps"] .aad-vm-cells > i { flex: 1; height: 100%; border-radius: 2px; background: linear-gradient(to right, var(--vm-on) var(--f, 0%), var(--vm-off) 0); }
+/* the strip's four bars, on the icons' centre line (28 px) */
+html[data-tweaks~="wizard/rail-usage-meter"][data-shell="desktop"][data-layout="ai-apps"] .aad-vm-cells.is-mini { position: absolute; top: 0; bottom: 0; left: -8px; width: 56px; height: 0.75rem; margin: auto 0; justify-content: center; gap: 3px; opacity: calc(1 - var(--aad-vt-out, 0)); pointer-events: none; }
+html[data-tweaks~="wizard/rail-usage-meter"][data-shell="desktop"][data-layout="ai-apps"] .aad-vm-cells.is-mini > i { flex: none; width: 4px; border-radius: 1.5px; }
+/* no reading: dashes, never empty bars */
+html[data-tweaks~="wizard/rail-usage-meter"][data-shell="desktop"][data-layout="ai-apps"] .aad-vmeter[data-s="none"] .aad-vm-cells > i { height: 2px; border-radius: 1px; background: var(--aad-ink-2); }
