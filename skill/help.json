@@ -454,6 +454,10 @@
       "help": "Clears caches, warns.",
       "where": "Settings › Try new features › Keep the disk from filling up"
     },
+    "wizard/resources-left": {
+      "help": "Fuel meters.",
+      "where": "Settings › Try new features › Resources show what's left"
+    },
     "wizard/desktop-bottom-bar": {
       "help": "Any width.",
       "where": "Settings › Appearance › Bottom app bar on desktop"

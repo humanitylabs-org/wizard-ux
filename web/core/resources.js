@@ -135,7 +135,8 @@
   /* Miguel's skins (Dark, Light, Landscapes): Home shows one quiet row of ring dials per zone, every dial in the same
      column grid so Server and AI line up. No warning notes, alert marks, health line or freshness text; the detail sheet
      keeps all of that. An AI account that can't be read is a dial that opens its connection app to sign back in. */
-  const ours=()=>typeof document!=='undefined'&&(document.documentElement.dataset.tweaks||'').split(' ').includes('miguel/home-bars');
+  const worn=id=>typeof document!=='undefined'&&(document.documentElement.dataset.tweaks||'').split(' ').includes(id);
+  const ours=()=>worn('miguel/home-bars');
   const APP_OF={chatgpt:'wizard-chatgpt',claude:'wizard-claude',tinfoil:'wizard-tinfoil'};
   const RECONNECT_APPS=new Set(['wizard-chatgpt','wizard-claude']);
   /* Speedometer dials (Miguel's skins, 22 Oct): a 240° car gauge per reading. Each dial remembers what it last showed
@@ -187,9 +188,9 @@
     for(const [k,label] of [['mem','Memory'],['disk','Disk'],['cpu','CPU']]){
       let segs=M.filter(m=>number(m[k].cap)>0&&m[k].used!=null);
       // Before the devices list arrives, this box alone (percent only) so Home never waits on other machines.
-      if(!segs.length){const j=S.server||{},v=k==='mem'?j.memory:k==='disk'?j.disk:j.cpu;rows.hw.push({k:'hw:'+k,label,segs:[{cap:1,left:v==null?null:100-v,title:label}],value:v==null?'':v+'%',attrs:'data-res-open="server"',left:v==null?null:100-v});continue;}
+      if(!segs.length){const j=S.server||{},v=k==='mem'?j.memory:k==='disk'?j.disk:j.cpu;rows.hw.push({k:'hw:'+k,label,segs:[{cap:1,left:v==null?null:100-v,title:label}],value:v==null?'':v+'%',attrs:'data-res-open="server"',left:v==null?null:100-v,cap:k==='mem'?j.memoryTotal:k==='disk'?j.diskSize:null});continue;}
       const tot=segs.reduce((a,m)=>a+m[k].cap,0),free=segs.reduce((a,m)=>a+m[k].cap*(100-m[k].used)/100,0);
-      rows.hw.push({k:'hw:'+k,label,segs:segs.map(m=>({dv:M.indexOf(m),cap:m[k].cap,left:100-m[k].used,title:`${m.d.name}: ${fmt(k,Math.round(m[k].cap*m[k].used/100))} used of ${fmt(k,m[k].cap)}`})),value:`${Math.round(tot-free)}/${fmt(k,Math.round(tot))}`,attrs:'data-res-open="server"',left:Math.round(free/tot*100)});}
+      rows.hw.push({k:'hw:'+k,label,segs:segs.map(m=>({dv:M.indexOf(m),cap:m[k].cap,left:100-m[k].used,title:`${m.d.name}: ${fmt(k,Math.round(m[k].cap*m[k].used/100))} used of ${fmt(k,m[k].cap)}`})),value:`${Math.round(tot-free)}/${fmt(k,Math.round(tot))}`,attrs:'data-res-open="server"',left:Math.round(free/tot*100),cap:tot,by:segs.map(m=>({name:m.d.name,left:100-m[k].used}))});}
     rows.machines=M.map(m=>m.d.name);
     return rows;}
   const lvl=v=>v==null?'':v<10?' rs-crit':v<25?' rs-empty':'';
@@ -199,14 +200,44 @@
     {id:'ai',cls:'rs-bg-ai',title:'AI resources',sub:'used this week',label:'AI resources used this week',optional:true},
     {id:'hw',cls:'rs-bg-hw',title:'Compute resources',sub:'used',label:'Compute resources used',legend:true},
   ];
+  /* Settings › Resources as capacity left (wizard-ux issue 3318, switch wizard/resources-left; look: its tweak.css). The
+     same homeRows() readings as the bars above, drawn as compact rows with the main interface's fuel meter: E, ten cells,
+     F (layouts/ai-apps/parts.js fuelEl; tests/resources-left.test.mjs holds the two to the same cells). The meter and the
+     percentage both come from the row's live reading; the GB beside it are only rounded words. */
+  const leftOn=()=>worn('wizard/resources-left');
+  const LEFT_SUB={ai:'left this week',hw:'available'},LEFT_NAME={'hw:disk':'Storage'};
+  const fuelState=v=>v==null?'none':v<10?'no':v<25?'tight':'ok'; // the same limits as lvl()
+  const cells=v=>Array.from({length:10},(_,i)=>i<Math.round((v??0)/10)?'<i class="on"></i>':'<i></i>').join('');
+  // "8/16 GB" free of all; terabytes from 1000 GB. Under 1 GB keeps a decimal, so a little left never reads as none.
+  function freeOf(cap,left){const free=cap*left/100,big=cap>=1000,n=v=>big?(v/1000).toFixed(1):v>0&&v<1?v.toFixed(1):String(Math.round(v));return `${n(free)}/${n(cap)} ${big?'TB':'GB'} free`;}
+  function leftWords(r){
+    if(r.signin)return ['Sign in'];
+    if(r.value==='Enabled'||/left$/.test(r.value))return [r.value]; // extra usage without a cap, credit in dollars
+    if(r.left==null)return ['No reading'];
+    if(r.k==='hw:cpu')return [`${r.left}% available`,r.cap>0?`${r.cap} ${r.cap===1?'core':'cores'}`:''];
+    return [`${r.left}% left`,r.k.startsWith('hw:')&&r.cap>0?freeOf(r.cap,r.left):''];}
+  function leftRow(r){const label=LEFT_NAME[r.k]||r.label,s=fuelState(r.left),value=leftWords(r).filter(Boolean).join(' · '),by=r.by?.length>1?r.by:[];
+    const byText=by.map(m=>`${m.name} ${m.left}% left`).join(', ');
+    return `<button class="rs-lr${r.signin?' rs-lr-off':''}" data-k="${esc(r.k)}" ${r.attrs} aria-label="${esc([`${label} ${value}`,byText,r.note].filter(Boolean).join(' · '))}"><span class="rs-ll">${esc(label)}</span><span class="rs-lv" data-s="${s}">${esc(value)}</span>`
+      +(r.segs.length?`<span class="rs-lm" data-s="${s}" aria-hidden="true"><span class="mh-g-ef">E</span><span class="mh-g-cells">${cells(r.left)}</span><span class="mh-g-ef">F</span></span>`:'')
+      +(by.length?`<small class="rs-lby">${by.map(m=>`<span data-s="${fuelState(m.left)}">${esc(m.name)} ${m.left}% left</span>`).join('')}</small>`:'')+(r.note?`<small class="rs-lby">${esc(r.note)}</small>`:'')+'</button>';}
+  function leftHtml(){const R=homeRows();
+    const group=g=>{const rows=R[g.id]||[];if(g.optional&&!rows.length)return '';
+      const sub=LEFT_SUB[g.id]+(rows.some(r=>r.credits)?' · credits remaining':rows.some(r=>r.extra)?' · extra usage monthly':'');
+      return `<div class="rs-lgroup" role="group" aria-label="${esc(g.title+' '+sub)}" data-rs-group="${esc(g.id)}"><p class="rs-gh"><b>${esc(g.title)}</b><span>${esc(sub)}</span></p>${rows.map(leftRow).join('')}</div>`;};
+    return `<section class="rs-widget rs-left" data-sig="${esc(GROUPS.flatMap(g=>R[g.id]||[]).map(r=>r.k+r.attrs+r.label).join('|'))}" aria-label="AI and computer resources left">${GROUPS.map(group).join('')}</section>`;}
+  // Rows stay the same elements while the same rows are shown, so focus and a tap in progress survive a new reading.
+  function paintLeft(host){const html=leftHtml(),tmp=document.createElement('div');tmp.innerHTML=html;const box=host.querySelector('.rs-left');
+    if(box?.dataset.sig!==tmp.firstElementChild.dataset.sig){host.innerHTML=html;return;}
+    const now=box.querySelectorAll('[data-k]');tmp.querySelectorAll('[data-k]').forEach((n,i)=>{if(now[i].innerHTML===n.innerHTML)return;now[i].innerHTML=n.innerHTML;now[i].setAttribute('aria-label',n.getAttribute('aria-label'));});}
   function homeBarsHtml(){const R=homeRows(),sig=GROUPS.flatMap(g=>R[g.id]||[]).map(r=>r.k+':'+r.segs.length+(r.signin?'s':'')+(r.note?'|'+r.note:'')).join(',');
     const row=r=>`<button class="rs-br${r.signin?' rs-br-off':''}${r.extra?' rs-br-extra':''}${!r.segs.length?' rs-br-indeterminate':''}" data-k="${esc(r.k)}" ${r.attrs} aria-label="${esc(r.label)} ${esc(r.signin?'sign in':r.value==='Enabled'||/left$/.test(r.value)?r.value:r.value+' used')}${r.note?' · '+esc(r.note):''}"><span class="rs-bl">${esc(r.label)}</span>${r.segs.length?`<span class="rs-bt">${r.segs.map(g=>`<i class="rs-bs${lvl(g.left)}${g.dv!=null?' rs-d'+(g.dv%4):''}" style="flex:${g.cap} 1 0" title="${esc(g.title)}"><i class="rs-bf" data-w="${g.left==null?0:100-g.left}" style="width:0%"></i></i>`).join('')}</span>`:''}<span class="rs-bv${lvl(r.left)}">${esc(r.value)}</span>${r.note?`<small class="rs-br-note">${esc(r.note)}</small>`:''}</button>`;
     const legend=()=>(R.machines||[]).length>1?`<p class="rs-lg">${R.machines.map((n,i)=>`<span class="rs-d${i%4}"><i></i>${esc(n.split(' ')[0])}</span>`).join('')}</p>`:'';
     const group=g=>{const rows=R[g.id]||[];if(g.optional&&!rows.length)return '';const extra=rows.some(r=>r.extra),credits=rows.some(r=>r.credits);return `<div class="rs-bg ${g.cls}" role="group" aria-label="${esc(credits?'AI resources used · usage credits remaining':extra?'AI resources used · extra usage monthly':g.label)}" data-rs-group="${esc(g.id)}"><p class="rs-gh"><b>${esc(g.title)}</b><span>${esc(credits?'week used · credits remaining':extra?'week used · extra usage monthly':g.sub)}</span></p>${g.legend?legend():''}${rows.map(row).join('')}</div>`;};
     return `<section class="rs-widget rs-barsw wz-home-widget" data-sig="${esc(sig)}" aria-label="AI and computer resources">${GROUPS.map(group).join('')}</section>`;}
   // The least left across every bar ({label, left} or null): Settings shows it as a quiet value only when it is low.
-  function lowest(){const R=homeRows();let low=null;for(const r of GROUPS.flatMap(g=>R[g.id]||[]))if(r.left!=null&&!r.signin&&(!low||r.left<low.left))low={label:r.label,left:r.left,value:/left$/.test(r.value)?r.value:r.value?r.value+' used':''};return low;}
-  function paintBars(host,settled){const box=host.querySelector('.rs-barsw'),next=homeBarsHtml();
+  function lowest(){const R=homeRows();let low=null;for(const r of GROUPS.flatMap(g=>R[g.id]||[]))if(r.left!=null&&!r.signin&&(!low||r.left<low.left))low={k:r.k,label:r.label,left:r.left,value:leftOn()?leftWords(r)[0]:/left$/.test(r.value)?r.value:r.value?r.value+' used':''};if(low&&leftOn())low.label=LEFT_NAME[low.k]||low.label;return low;}
+  function paintBars(host,settled){if(host.matches('[data-st-resources]')&&leftOn()){paintLeft(host);return;}const box=host.querySelector('.rs-barsw'),next=homeBarsHtml();
     const tmp=document.createElement('div');tmp.innerHTML=next;const fresh=tmp.firstElementChild;
     if(!box||box.dataset.sig!==fresh.dataset.sig){host.innerHTML=next;}
     else{const old=[...box.querySelectorAll('.rs-br')],neu=[...fresh.querySelectorAll('.rs-br')];

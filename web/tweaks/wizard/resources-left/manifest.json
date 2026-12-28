@@ -1,0 +1,17 @@
+{
+  "id": "wizard/resources-left",
+  "name": "Resources show what's left",
+  "version": "1.0.0",
+  "author": "wizard",
+  "reason": "experimental",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "settings",
+  "issues": [
+    "humanitylabs-org/wizard-ux#3318"
+  ],
+  "filed_by": "Wizard team",
+  "description": "Settings › Resources in compact rows with the fuel meter: AI quota left, CPU available, Memory free and Storage free. The meter drains as they are used, and Memory and Storage also say how many GB are free."
+}
