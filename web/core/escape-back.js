@@ -28,6 +28,9 @@
     function run({ recording, surface, fallback, event, outside = false } = {}) {
       if (event?.isComposing || event?.keyCode === 229 || event?.repeat) return 'held';
       const take = recording?.(); if (take) return typeof take === 'string' ? take : 'voice-cancel';
+      // The "Back after a restart" line by the message box goes on any Back, and Back still does its own step: a line is
+      // not a layer to close first (wizard-ux issue 3312; with no chat open it is the status owner's pill, below).
+      globalThis.WizReach?.endBack?.();
       sync();
       const top = [...entries].filter(e => e.watched ? e.token : e.active()).sort((a, b) => (b.first === true) - (a.first === true) || b.at - a.at)[0];
       // A layer may be waiting for an asynchronous stop/close. Never fall through
@@ -63,7 +66,7 @@
     add('links', () => h.links()?.isOpen(), () => h.links().back());
     add('downloads', () => W.WosDownloads?.isOpen?.(), () => W.WosDownloads.back());
     h.chats().registerBack?.(stack, h.afterChat);
-    add('status', () => W.WizCore?.status?.state?.fatal || W.WizCore?.status?.state?.offline === 'open', () => W.WizCore.status.back());
+    add('status', () => W.WizCore?.status?.state?.fatal || W.WizCore?.status?.state?.offline === 'open' || W.WizCore?.status?.state?.back, () => W.WizCore.status.back());
     add('device', () => W.WosDevice?.sheet, () => W.WosDevice.back());
     add('phone-banner', () => W.WizPhoneBanner?.isOpen, () => W.WizPhoneBanner.back());
     add('chat-onboarding-phone', () => W.WosChatOnboarding?.phoneOpen, () => W.WosChatOnboarding.backPhone());

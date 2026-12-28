@@ -11,6 +11,8 @@
  *     opts.x        sideways allowed (default true)
  *     opts.y        'up' | 'down' | 'none' | 'edge' (default 'up'): 'edge' is up for a pop-up in the top half of the
  *                   screen, down for one in the bottom half on the desktop, and never down on the phone (the dock)
+ *     opts.min      a drag this long goes out however slow it was (default 90 px): less for a pop-up at the screen's very
+ *                   top, where a finger going up runs out of screen
  *     opts.enabled  () → bool, read at each press (the switch, the shell); off = the press is left alone entirely
  *     opts.onDismiss() hide it: only hides, never the pop-up's action, its × or a cancel
  *     opts.onPress(e) every press, on or off (Downloads stops its banner timer on any press, as before)
@@ -30,11 +32,11 @@
   const SLOP = 8, MIN_LEFT = 1200;
   const trusted = e => !!e && e.isTrusted === true;   // a real press; a script's dispatchEvent() is false
   const clock = () => { try { return performance.now(); } catch (_) { return Date.now(); } };
-  const flung = (d, ms) => d > 90 || (d > 30 && d / (ms || 1) > 0.6);
+  const flung = (d, ms, min = 90) => d > min || (d > 30 && d / (ms || 1) > 0.6);
   const desktop = () => { try { return document.documentElement.dataset.shell === 'desktop'; } catch (_) { return false; } };
   const ok = f => { try { return f(); } catch (_) { return false; } };
 
-  function swipeAway(el, { x = true, y = 'up', enabled = () => true, onDismiss = null, onHold = null, onPress = null, prop = 'translate', dragClass = '', eatClick = true } = {}) {
+  function swipeAway(el, { x = true, y = 'up', min = 90, enabled = () => true, onDismiss = null, onHold = null, onPress = null, prop = 'translate', dragClass = '', eatClick = true } = {}) {
     if (!el || typeof el.addEventListener !== 'function') return () => false;
     let g = null, dragged = false, settle = 0;
     const ease = !dragClass;
@@ -86,7 +88,7 @@
       dragged = true; if (dragClass) el.classList.remove(dragClass);
       if (ease) el.style.transition = 'translate 180ms ease, transform 180ms ease, opacity 150ms ease';
       const side = Math.abs(was.dx) >= Math.abs(was.dy), dist = side ? Math.abs(was.dx) : Math.abs(was.dy);
-      if (e?.type !== 'pointercancel' && dist > 0 && flung(dist, clock() - was.t)) {
+      if (e?.type !== 'pointercancel' && dist > 0 && flung(dist, clock() - was.t, min)) {
         const w = Math.max(window.innerWidth || 0, 400);
         if (side) put(was.dx < 0 ? -w : w, was.dy); else put(was.dx, was.dy + (was.dy < 0 ? -160 : 160));
         el.style.opacity = '0';
