@@ -41,6 +41,10 @@ html[data-tweaks~="wizard/projects"] .ch-pjo-h {
 }
 html[data-tweaks~="wizard/projects"] .ch-pjo-h small { font-size: .8125rem; font-weight: 500; }
 html[data-tweaks~="wizard/projects"] .ch-pjo-h i { width: 7px; height: 7px; margin-left: auto; border: solid currentColor; border-width: 1.8px 1.8px 0 0; transform: rotate(45deg); }
+html[data-tweaks~="wizard/projects"] .ch-pja.open > .ch-pjo-h i { transform: rotate(135deg); }
+html[data-tweaks~="wizard/projects"] .ch-pja-r { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 12px 0 20px; }
+html[data-tweaks~="wizard/projects"] .ch-pja-r b { flex: 1; min-width: 0; overflow: hidden; color: var(--wz-text); font-size: .9375rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+html[data-tweaks~="wizard/projects"] .ch-pja-r button { min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: var(--wz-accent); font: inherit; font-size: .875rem; font-weight: 600; cursor: pointer; }
 /* three pills fit the bar on the narrowest phone */
 html:root:root[data-tweaks~="wizard/projects"] .ch-list.ch-ist > .ch-pdock > .ch-pbar { width: 296px; }
 html:root:root[data-tweaks~="wizard/projects"] .ch-list.ch-ist > .ch-pdock > .ch-pbar > .ch-ppill:not(#_) { flex: 1 1 auto; width: auto; padding: 0 6px; }
@@ -129,5 +133,5 @@ html[data-tweaks~="wizard/projects"] .ch-pj-form :is(input, textarea):focus { bo
 html[data-tweaks~="wizard/projects"] .ch-pj-form [role="alert"] { margin: 0; color: var(--wz-danger, var(--red)); font-size: .875rem; }
 html[data-tweaks~="wizard/projects"] .ch-pj-go { min-height: 48px; border: 0; border-radius: 14px; background: var(--wz-accent); color: var(--wz-on-accent, var(--wz-base)); font: inherit; font-size: 1rem; font-weight: 650; cursor: pointer; }
 html[data-tweaks~="wizard/projects"] .ch-pj-go:disabled { opacity: .45; cursor: default; }
-html[data-tweaks~="wizard/projects"] :is(.ch-pjnew, .ch-pjc, .ch-pjo-h, .ch-pjtabs button, .ch-pj-more, .ch-pjside button, .ch-pjpick button, .ch-pj-go):focus-visible { outline: 2px solid var(--wz-accent); outline-offset: 2px; }
+html[data-tweaks~="wizard/projects"] :is(.ch-pjnew, .ch-pjc, .ch-pjo-h, .ch-pja-r button, .ch-pjtabs button, .ch-pj-more, .ch-pjside button, .ch-pjpick button, .ch-pj-go):focus-visible { outline: 2px solid var(--wz-accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { html[data-tweaks~="wizard/projects"] .ch-pjr > i { animation: none !important; } }

@@ -773,9 +773,11 @@ window.WosChatPower = function chatPower(A) {
     const sealed = seal === true ? A.takeComposer(wid, sid) : seal || { text: '', files: [], done() {}, putBack() {} };
     const all = [...(files || []), ...sealed.files].filter((f, i, a) => f && f.id && a.findIndex(x => x.id === f.id) === i); // no count cap (James, 6 Nov 2026)
     const wasHere = !!w && w.thread === sid;
+    // A new chat's project (core/chats-projects.js), also when he left the draft while it still recorded (issue 3317).
+    const pj = isNew && typeof pinned !== 'string' ? A.projects?.voiceNew(w, wid, wasHere) || null : null;
     // A take pinned to a channel with its route: that route's agent ('' = the main agent), never the agent this window
     // shows by the time it is saved (wizard-ux issue 1312).
-    const chanAgent = typeof pinned === 'string' && route ? route.agent || '' : nm?.agent || A.winAgent(w);
+    const chanAgent = typeof pinned === 'string' && route ? route.agent || '' : nm?.agent || pj?.agent || A.winAgent(w);
     const heldPick = isNew && !chanTake ? c.newModel : undefined; // cleared once saved (wizard-ux issue 2950, chats-send.js)
     follow(wid, true, sid);
     const instructions = H.viewContext(wid, 'a voice reply recorded in this thread');
@@ -799,9 +801,10 @@ window.WosChatPower = function chatPower(A) {
     if (heldPick !== undefined && c.newModel === heldPick) c.newModel = null;
     sealed.done(it);
     if (pinned && it?.sessionId) A.spaceMember?.(pinned, it.sessionId, true);
+    if (pj && it?.sessionId) A.spaceMember?.(pj.id, it.sessionId, true, it.agent || pj.agent);
     // The channel box's own mic (General too): the feed brings the owner's post into view (wizard-ux issue 1291).
     if (typeof pinned === 'string' && it?.sessionId) A.chanOwnPost?.(pinned, it.agent || '');
-    if (isNew && !left && it?.sessionId && H.win(wid) === w && w.thread === sid && c.readNav === navAtSend) { A.openChat(wid, it.sessionId); A.renderChats(w); }
+    if (isNew && !left && it?.sessionId && H.win(wid) === w && w.thread === sid && c.readNav === navAtSend) { if (pj) A.openChat(wid, it.sessionId, { keepTrail: true }); else A.openChat(wid, it.sessionId); A.renderChats(w); }
     return it;
   }
   function paintMic(on, sid) {

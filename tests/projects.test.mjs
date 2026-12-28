@@ -54,17 +54,17 @@ function projects({ on = true, chans = [CHAN('trip', { coordinator: 'coord' })],
   ctx.WizCore = { chatsParts: {}, inboxIds: () => new Set(['inb']), projectsOn: () => on };
   vm.runInContext(read('web/core/chats-projects.js'), ctx);
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-  const rowAgent = s => s.agent || 'hermes', CH = {}, calls = [], drafts = [], chatVars = { chanView: 'activity' }, W = { w: { id: 'w', agent } };
+  const rowAgent = s => s.agent || 'hermes', CH = {}, calls = [], drafts = [], t0 = { rec: '' }, chatVars = { chanView: 'activity' }, W = { w: { id: 'w', agent } };
   const spacesOf = id => (id === 'coord' ? ['trip'] : MEMBERS[id] || []).map(k => SPACES[k]);
   const inChannel = (c, s) => c.general ? !spacesOf(s.id).length : spacesOf(s.id).some(sp => sp.id === c.id) && rowAgent(s) === c.agent;
   const P = ctx.WizCore.chatsParts.projects({
     actNeeds: s => !!s.needs, ago: () => '1h', AGS: () => ({ defaultId: () => 'hermes', isOther: a => !!a && a !== 'hermes' }), attOf: () => null, ch: id => (CH[id] ||= {}), chanAt: s => s.at, chanElsewhere: () => false, chanFace: c => FACE(c.name ?? c),
-    chanFeedRows: (c, all) => all.filter(s => inChannel(c, s)), chanModelEmoji: async () => {}, chanOpen: () => null, channelsFor: () => chans.map(c => ({ id: c.id })), chanStore: () => ({ channels: chans }), CHAN_STORE_MAX: 40, chatVars,
-    clip: (s, n) => String(s).slice(0, n), closeSpacePicker: () => {}, elOf: () => null, esc, H: {}, ibTagFace: () => ({ ti: ' ch-ti-1', av: '<i></i>' }), ibThreadRow: s => `<a data-chopen="${s.id}"></a>`, inChannel,
-    isWorking: s => !s.archived && s.status === 'running', LIVE: { sessionsFor: a => rows.filter(s => a ? s.agent === a : true), chanStore: { coordinator: async id => { calls.push(['coordinator', id]); return 'made-' + id; } } }, norm: s => String(s).toLowerCase(),
-    openChannelSheet: () => {}, openChat: (id, sid) => calls.push(['open', id, sid]), openNewDraft: () => drafts.push(W.w.focus || null), owner: x => x, renderThreadNow: () => {}, rowAgent, spaceAgent: s => s.agent, spaces: () => Object.values(SPACES), storeAgent: a => a, toast: () => {}, W, winAgent: w => agent || (w?.focus?.kind === 'agent' ? w.focus.key : ''),
+    chanFeedRows: (c, all) => all.filter(s => inChannel(c, s)), chanModelEmoji: async () => {}, chanOpen: () => null, channelsFor: (w, { archived = false } = {}) => chans.filter(c => !!c.archived === archived).map(c => ({ id: c.id, name: c.name })), chatsBack: w => { calls.push(['back', w.id]); w.thread = null; }, renderChatList: () => {}, chanStore: () => ({ channels: chans }), CHAN_STORE_MAX: 40, chatVars,
+    clip: (s, n) => String(s).slice(0, n), closeSpacePicker: () => {}, elOf: () => null, esc, ibTagFace: () => ({ ti: ' ch-ti-1', av: '<i></i>' }), H: { recordingFor: () => t0.rec }, ibThreadRow: s => `<a data-chopen="${s.id}"></a>`, inChannel,
+    isWorking: s => !s.archived && s.status === 'running', LIVE: { sessionsFor: a => rows.filter(s => a ? s.agent === a : true), chanStore: { patch: async b => { calls.push(['patch', b]); return { ok: true }; }, coordinator: async id => { calls.push(['coordinator', id]); return 'made-' + id; } } }, norm: s => String(s).toLowerCase(),
+    openChannelSheet: () => {}, openChat: (id, sid) => calls.push(['open', id, sid]), openNewDraft: () => drafts.push(W.w.focus || null), owner: x => x, renderThreadNow: () => {}, rowAgent, spaceAgent: s => s.agent, spaces: () => Object.values(SPACES), storeAgent: a => a, toast: () => {}, W: new Proxy({}, { get: (_, k) => W[k] }), CH, winAgent: w => agent || (w?.focus?.kind === 'agent' ? w.focus.key : ''),
   });
-  return { P, ctx, W, CH, calls, drafts, chatVars, page: (sid = 'coord') => P.page({ id: 'w', thread: sid }, { clientWidth: width }) };
+  return { P, ctx, W, CH, calls, drafts, t0, chatVars, page: (sid = 'coord') => P.page({ id: 'w', thread: sid }, { clientWidth: width }) };
 }
 const groups = html => [...html.matchAll(/data-pjgroup="([a-z]+)"><h4>([^<]+)<small>(\d+)<\/small><\/h4>([\s\S]*?)<\/div>/g)].map(m => ({ state: m[1], head: m[2], n: +m[3], ids: [...m[4].matchAll(/data-pjthread="([^"]+)"/g)].map(x => x[1]) }));
 const COORD = row('coord', 0.1, { status: 'running', title: '' });
@@ -227,5 +227,26 @@ test('#3317 agent parity: New chat in a project goes to that project\'s agent (m
     assert.deepEqual(at, [want], id + ': the draft opens on the project\'s agent');
     assert.equal(t.CH.w.pjNew, id); assert.deepEqual([...t.CH.w.trail], ['c-' + id], 'Back is the project');
     t.P.leave(t.W.w); assert.equal(t.W.w.focus || null, null, id + ': left as it was');
+  }
+});
+
+test('#3317 an archived project is one tap from coming back: folded under the home, Restore; archiving leaves its page', async () => {
+  const t = projects({ chans: [CHAN('trip', { coordinator: 'coord' }), CHAN('ops', { archived: true, coordinator: 'c-ops' })] });
+  const shut = t.P.homeBody(t.W.w);
+  assert.match(shut, /Archived projects<\/span><small>1</); assert.doesNotMatch(shut, /data-pjrestore|data-chchan="ops"/);
+  t.chatVars.chanArchOpen = true; assert.match(t.P.homeBody(t.W.w), /data-pjrestore="ops"/);
+  assert.equal(t.P.click({ target: { closest: s => (s === '[data-pjrestore]' ? { dataset: { pjrestore: 'ops' } } : null) } }, 'w', t.W.w), true);
+  assert.deepEqual(JSON.parse(JSON.stringify(t.calls)), [['patch', { id: 'ops', archived: false }]]);
+  t.CH.w ||= {}; t.W.w.thread = 'other'; t.ctx.WizCore.projectArchived('ops'); assert.equal(t.W.w.thread, 'other', 'another chat stays');
+  t.W.w.thread = 'c-ops'; t.ctx.WizCore.projectArchived('ops'); assert.equal(t.W.w.thread, null, 'its own page goes back');
+  assert.doesNotMatch(projects().P.homeBody({ id: 'w' }), /Archived projects/, 'none archived: no line');
+});
+
+test('#3317 a voice note that starts a new chat joins the picked project (main, host-profile, container, restricted), also when he left while it recorded', () => {
+  for (const id of ['trip', 'ops', 'boxed', 'locked']) {
+    const t = projects({ chans: [CHAN(id)] }), want = { id, agent: id === 'trip' ? '' : SPACES[id].agent }, got = here => JSON.parse(JSON.stringify(t.P.voiceNew(t.W.w, 'w', here)));
+    t.P.leave(t.W.w); t.CH.w.pjNew = id; assert.deepEqual(got(true), want);
+    t.t0.rec = '__new__'; t.P.leave(t.W.w); t.CH.w.pjNew = ''; assert.deepEqual(got(false), want, id + ': left while recording');
+    assert.equal(got(false), null, 'once'); t.CH.w.pjNew = ''; assert.equal(got(true), null, 'None: a one-off chat');
   }
 });

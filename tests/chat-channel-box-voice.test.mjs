@@ -13,8 +13,8 @@ import { between, block, runRecording } from './fixtures/source-slice.mjs';
 const kit = withShellParts(readFileSync(new URL('../web/core/chat-kit.js', import.meta.url), 'utf8'));
 const power = withShellParts(readFileSync(new URL('../web/core/chat-power.js', import.meta.url), 'utf8'));
 
-function harness({ agent = '', thread = null, chan = { id: 'launch', name: 'Launch', agent: agent || 'hermes' } } = {}) {
-  const sent = [], filed = [], recorded = [], privAsked = [], state = {};
+function harness({ agent = '', thread = null, projects = null, chan = { id: 'launch', name: 'Launch', agent: agent || 'hermes' } } = {}) {
+  const sent = [], filed = [], recorded = [], privAsked = [], opened = [], state = {};
   const w = { id: 'win', app: 'chats', thread, focus: chan ? { kind: 'space', key: chan.id } : null };
   const view = { chan };
   const ctx = { console, URL, Intl, Date, File, Blob, Response, setTimeout, clearTimeout, location: { origin: 'https://fixture.invalid', href: 'https://fixture.invalid/', hostname: 'fixture.invalid' }, navigator: {},
@@ -27,10 +27,10 @@ function harness({ agent = '', thread = null, chan = { id: 'launch', name: 'Laun
   const H = { win: () => w, recordReply: (id, sid) => { recorded.push([id, sid]); return 'recording'; }, recordingFor: () => '', viewContext: () => '', overlay() {} };
   const chanSpaceOf = x => !x.thread && view.chan ? (view.chan.id === '__general__' ? '' : view.chan.id) : null;
   const api = ctx.WosChatPower({ ch: () => state, CH: { win: state }, toast() {}, H, renderChats() {}, owner: id => id, elOf: () => ({ querySelectorAll: () => [], insertAdjacentHTML() {} }), MIC_SVG: '<svg ', closeRowSheet() {}, vib() {},
-    isWorking: () => false, takeComposer: () => ({ text: '', files: [], done() {}, putBack() {} }), leaveAfterSend: () => false, openChat() {},
-    winAgent: () => agent, chanOpen: x => !x.thread ? view.chan : null, chanSpaceOf, spaceMember: (key, sid, add) => filed.push([key, sid, add]) });
+    isWorking: () => false, takeComposer: () => ({ text: '', files: [], done() {}, putBack() {} }), leaveAfterSend: () => false, openChat: (...a) => opened.push(a), projects,
+    winAgent: () => agent, chanOpen: x => !x.thread ? view.chan : null, chanSpaceOf, spaceMember: (...a) => filed.push(a) });
   const click = sel => api.click({ target: { closest: s => s === sel ? {} : null } }, 'win');
-  return { api, w, view, sent, filed, recorded, privAsked, click };
+  return { api, w, view, sent, opened, filed, recorded, privAsked, click };
 }
 
 test('box mic in a channel records a new chat and files it into the channel it started in, even after leaving', async () => {
@@ -182,4 +182,15 @@ test('an upload finishing in a parked channel tray is saved to that channel; a f
   assert.equal(d['chan:hermes:launch'].text, 'launch words');
   assert.deepEqual(parked.map(f => f.name), ['ok.png'], 'the failed upload left the parked tray');
   assert.equal(c.files.length, 0, 'the box in front never got it');
+});
+
+test('#3317 a voice note in a new chat started in a project joins it, goes to its agent, and Back stays the project (main and routed)', async () => {
+  for (const agent of ['', 'host', 'container', 'restricted']) {
+    const h = harness({ thread: '__new__', projects: { voiceNew: () => ({ id: 'garden', agent }) } });
+    h.click('[data-chmic]'); const it = await h.api.sendVoiceTo('win', '__new__', new Blob(['a']), [], false);
+    assert.equal(h.sent[0].agent || '', agent); assert.deepEqual(h.filed.map(x => x.slice(0, 3)), [['garden', it.sessionId, true]]); assert.equal(h.filed[0][3] || '', agent);
+    assert.deepEqual(JSON.parse(JSON.stringify(h.opened)), [['win', it.sessionId, { keepTrail: true }]]);
+  }
+  const none = harness({ thread: '__new__', projects: { voiceNew: () => null } });
+  await none.api.sendVoiceTo('win', '__new__', new Blob(['a']), [], false); assert.equal(none.filed.length, 0, 'None: a one-off chat');
 });

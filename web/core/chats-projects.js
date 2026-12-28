@@ -25,7 +25,7 @@ window.WizCore.projectNote = {
     return m ? `${i ? i + '\n\n' : ''}## Memory\n${m}` : i;
   },
 };
-window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, ch, chanAt, chanElsewhere, chanFace, chanFeedRows, chanModelEmoji, chanOpen, channelsFor, chanStore, CHAN_STORE_MAX, chatVars, clip, closeSpacePicker, elOf, esc, H, ibTagFace, ibThreadRow, inChannel, isWorking, LIVE, norm, openChannelSheet, openChat, openNewDraft, owner, renderThreadNow, rowAgent, spaceAgent, spaces, storeAgent, toast, W, winAgent }) {
+window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, ch, chanAt, chanElsewhere, chanFace, chanFeedRows, chanModelEmoji, chanOpen, channelsFor, chanStore, CHAN_STORE_MAX, chatsBack, chatVars, clip, closeSpacePicker, elOf, esc, H, ibTagFace, ibThreadRow, inChannel, isWorking, LIVE, norm, openChannelSheet, openChat, openNewDraft, owner, renderChatList, renderThreadNow, rowAgent, spaceAgent, spaces, storeAgent, toast, W, winAgent }) {
   const GENERAL = '__general__', RECENT = 5, DONE_SHOWN = 8, WIDE = 900;
   const NOTE = window.WizCore.projectNote;
   const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
@@ -51,7 +51,11 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, ch, 
     if (open && rec(open.id)) { o.focus = o.chan.prev || null; o.chan = null; }
   }
   // The project's new chat is sent or left: the window shows the agent it did before.
-  function leave(w) { const o = W[owner(w.id)] || w, c = ch(o.id); if (!c.pjFocus) return; o.focus = c.pjFocus.was || null; c.pjFocus = null; }
+  function leave(w) {
+    const o = W[owner(w.id)] || w, c = ch(o.id);
+    if (c.pjNew !== undefined && H.recordingFor?.() === '__new__') c.pjTake = c.pjNew; // (still recording: voiceNew files it)
+    if (!c.pjFocus) return; o.focus = c.pjFocus.was || null; c.pjFocus = null;
+  }
   const chosen = () => { settled = true; };
   try { window.addEventListener('wos:tweak-choice', () => { if (!on()) settled = false; }); } catch (_) {}
   const homeOn = w => on() && !!w && !w.thread && chatVars.chanView === 'channels' && !ch(w.id).sent && !chanOpen(w);
@@ -104,6 +108,22 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, ch, 
     return { at, pinned: !!c.pinned, pinOrder: c.pinOrder || 0, html: `<button type="button" class="ch-pjc${open ? ' cur' : ''}" data-chchan="${esc(c.id)}" data-morph-key="pjc:${esc(c.id)}"${open ? ' aria-current="page"' : ''} aria-haspopup="dialog" aria-keyshortcuts="Shift+F10">${icon(c)}<span class="ch-pjc-b"><span class="ch-pjc-l"><b>${esc(label)}</b><time>${esc(at ? ago(at) : '')}</time></span>`
       + `<span class="ch-pjc-d">${esc(about ? clip(about, 140) : mine.length ? `${mine.length} chat${mine.length === 1 ? '' : 's'}` : 'Nothing started yet')}</span>${st ? `<span class="ch-pjc-s">${st}</span>` : ''}</span></button>` };
   }
+  // Archived projects, folded under everything else (the Folders page's own fold): Restore brings one back.
+  const isArchived = id => !!chanStore()?.channels?.find(c => c.id === id)?.archived;
+  function archivedSec(w) {
+    const o = W[owner(w.id)] || w, list = channelsFor({ id: '__projects__', focus: o.agent ? { kind: 'agent', key: o.agent } : null }, { archived: true }).filter(c => isArchived(c.id));
+    return list.length ? `<section class="ch-sec ch-pja${chatVars.chanArchOpen ? ' open' : ''}" data-sec="chan-archive"><button type="button" class="ch-pjo-h" data-chchanarch aria-expanded="${!!chatVars.chanArchOpen}"><span>Archived projects</span><small>${list.length}</small><i aria-hidden="true"></i></button>${chatVars.chanArchOpen ? list.map(c => `<div class="ch-pja-r">${icon(c)}<b>${esc(chanFace(c).label || nameOf(c))}</b><button type="button" data-pjrestore="${esc(c.id)}" aria-label="Restore ${esc(nameOf(c))}">Restore</button></div>`).join('') : ''}</section>` : '';
+  }
+  async function restore(w, id) {
+    const c = chanStore()?.channels?.find(x => x.id === id); if (!c) return;
+    const r = LIVE.chanStore.patch({ id, archived: false }); renderChatList(w);
+    toast((await r)?.ok ? '✓' : '!', (await r)?.ok ? `Restored ${nameOf(c)}` : 'Not restored · try again', 1800);
+  }
+  // Archived: a window showing its page goes back to the Projects home.
+  function archived(id) {
+    const c = on() && chanStore()?.channels?.find(x => x.id === id); if (!c?.coordinator) return;
+    for (const w of Object.keys(CH).map(x => W[x])) if (w?.thread === c.coordinator) { ch(w.id).trail = []; chatsBack(w); }
+  }
   function homeBody(w) {
     if (!chanStore()) return '<div class="ch-empty">Your projects show here once your Wizard answers.</div>';
     const ids = inboxIds(), rows = allRows(winAgent(w)), cur = chatVars.rowCur, own = new Map();
@@ -113,7 +133,7 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, ch, 
     return `<section class="ch-pjh" data-part="projects-home"><button type="button" class="ch-pjnew" data-pjnew aria-haspopup="dialog">${PLUS}<span>New project</span></button>`
       + (list.length ? `<div class="ch-pjcs">${list.map(x => x.html).join('')}</div>` : '<p class="ch-pj-teach">Projects keep an ongoing effort in one place: one chat to talk to, its own instructions and memory.</p>')
       + '</section>'
-      + (others.length ? `<section class="ch-sec ch-act ch-ib ch-tb-main ch-pjo open" data-sec="projOther"><button type="button" class="ch-pjo-h" data-chchan="${GENERAL}"><span>Other chats</span><small>${others.length}</small><i aria-hidden="true"></i></button><div class="ch-sec-b">${others.slice(0, RECENT).map(s => ibThreadRow(s, 0)).join('')}</div></section>` : '');
+      + (others.length ? `<section class="ch-sec ch-act ch-ib ch-tb-main ch-pjo open" data-sec="projOther"><button type="button" class="ch-pjo-h" data-chchan="${GENERAL}"><span>Other chats</span><small>${others.length}</small><i aria-hidden="true"></i></button><div class="ch-sec-b">${others.slice(0, RECENT).map(s => ibThreadRow(s, 0)).join('')}</div></section>` : '') + archivedSec(w);
   }
 
   /* ---- opening a project ---- */
@@ -170,8 +190,9 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, ch, 
       const typed = form.elements.name.value.replace(/\s+/g, ' ').trim(), about = form.elements.about.value.trim(), agent = agentHere(w);
       if (!typed || p.busy) return;
       const mine = spaces().filter(s => spaceAgent(s) === agent), words = n => norm(chanFace(n).label || n);
-      if (mine.some(s => words(s.name) === words(typed)) || ['general', 'other'].includes(norm(typed))) { say('You already have a project with that name.'); return; }
-      if (mine.length >= CHAN_STORE_MAX) { say(`You have ${CHAN_STORE_MAX} projects, the most there can be. Archive one first.`); return; }
+      const same = mine.find(s => words(s.name) === words(typed));
+      if (same || ['general', 'other'].includes(norm(typed))) { say(same && isArchived(same.id) ? 'An archived project has that name. Restore it from Archived projects, or pick another name.' : 'You already have a project with that name.'); return; }
+      if (mine.length >= CHAN_STORE_MAX) { say(`You have ${CHAN_STORE_MAX} projects, the most there can be, archived ones included.`); return; }
       p.busy = true; go.disabled = true; go.textContent = 'Creating…';
       const name = window.WizCore.channelAutoName(typed), c = await LIVE.chanStore.create(name, storeAgent(agent));
       if (!c) { p.busy = false; go.disabled = false; go.textContent = 'Create project'; say('Couldn’t create it. Check the connection and try again.'); return; }
@@ -183,6 +204,12 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, ch, 
     requestAnimationFrame(() => form.elements.name.focus({ preventScroll: true }));
   }
   // A new chat's project: `c.pjNew`, its channel id ('' = none, a one-off), read by core/chats-send.js.
+  // The project a voice note that starts a new chat joins, { id, agent }: the one over the box it is sent from, else the
+  // one there when he left while it recorded (core/chat-power.js sendVoiceTo).
+  function voiceNew(w, wid, here) {
+    const c = ch(wid), p = rec((here ? c.pjNew : c.pjTake) || ''); c.pjTake = '';
+    return p ? { id: p.id, agent: listAgent(p) } : null;
+  }
   const pickable = w => projectsFor(w).filter(c => (storeAgent(agentHere(w)) === c.agent));
   function newPick(w) {
     if (!on() || !w || w.thread !== '__new__' || !chanStore()) return '';
@@ -258,6 +285,7 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, ch, 
   function click(e, id, w) {
     if (!on() || !w) return false;
     const hit = s => e.target.closest(s);
+    const rs = hit('[data-pjrestore]'); if (rs) { void restore(w, rs.dataset.pjrestore); return true; }
     const nw = hit('[data-pjnew]'); if (nw) { openNew(w, nw); return true; }
     const pk = hit('[data-pjpick]'); if (pk) { openPick(w, pk); return true; }
     const c = byThread(w.thread), v = ch(id); if (!c) return false;
@@ -274,6 +302,6 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, ch, 
   }
   function typed(id, field) { const ed = ch(id).pjEdit; if (ed) ed.text = field.value; }
   const isCoordinator = sid => !!byThread(sid);
-  try { window.WizCore.projectTitle = title; } catch (_) {}
-  return { chosen, click, homeBody, homeOn, isCoordinator, leave, newPick, on, open, page, painted, rec, settle, spaceNew: w => rec(ch(w.id).pjNew || '')?.id || '', typed };
+  try { window.WizCore.projectTitle = title; window.WizCore.projectArchived = archived; } catch (_) {}
+  return { chosen, click, homeBody, homeOn, isCoordinator, leave, newPick, on, open, page, painted, rec, settle, spaceNew: w => rec(ch(w.id).pjNew || '')?.id || '', typed, voiceNew };
 };

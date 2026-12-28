@@ -82,6 +82,7 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
             if (method === 'POST' && p === '/wizard/hermes/api/sessions') { threads[b.id] = { title: '', at: Date.now(), tags: [], msgs: [] }; return r.fulfill({ json: { session: { id: b.id } } }); }
             if (method === 'PATCH' && p === '/wizard/v1/channels') {
               const c = CH[b.id]; if (!c) return r.fulfill({ status: 404, json: { error: 'channel_not_found' } });
+              if (typeof b.archived === 'boolean') { c.archived = b.archived; if (b.archived) c.archivedAt = iso(Date.now()); else delete c.archivedAt; }
               if ('noteWas' in b && b.noteWas !== (c.note || '')) return r.fulfill({ status: 409, json: { error: 'note_changed' } });
               if (typeof b.note === 'string') { if (b.note.trim()) c.note = b.note.trim(); else delete c.note; }
               if (typeof b.claimCoordinator === 'string' && !c.coordinator) c.coordinator = b.claimCoordinator;
@@ -216,6 +217,11 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
           await tapAt('.ch-sheet [data-rsspacepicker]'); await seen('.ch-space-picker').waitFor(); assert.match(await seen('.ch-space-picker').innerText(), /Move to project/); await tapAt('[data-spspace="trip"]');
           await wait(async () => entry.writes, x => x.some(y => y.path === '/wizard/v1/channels/membership' && y.body.sessionId === 'qa-none' && y.body.channelId === 'trip'), 'moved');
           await hold('.ch-pjc[data-chchan="trip"]'); S.sheet = await seen('.ch-sheet').innerText(); await shot('14-project-menu'); assert.match(S.sheet, /Archive project/); assert.doesNotMatch(S.sheet, /channel|folder/i); await page.keyboard.press('Escape'); await nap(400);
+          // archived from its own page: back on the home, folded under Archived projects, one tap from coming back
+          await tapAt('.ch-pjc[data-chchan="research"]'); await wait(thread, t => t?.pj && /Research/.test(t.box), 'Research opens');
+          await tapAt('[data-pjmenu]'); await seen('.ch-sheet [data-rscharch]').waitFor(); await shot('17-page-menu'); await tapAt('.ch-sheet [data-rscharch]'); await wait(list, l => l.cards.length === 2, 'archived: its card is gone'); assert.equal(await seen('.ch-pjp').count(), 0, 'its page closed');
+          await tapAt('[data-chchanarch]'); await seen('[data-pjrestore="research"]').waitFor(); await shot('16-archived'); await fits('archived');
+          await tapAt('[data-pjrestore="research"]'); await wait(list, l => l.cards.length === 3, 'restored'); assert.equal(await seen('[data-chchanarch]').count(), 0);
           // Inbox and Sent stay one tap away, as they were
           if (phone || AIAPPS) { await tapAt('.ch-list .ch-ppill[data-chpill="inbox"]'); S.inbox = await list(); await shot('15-inbox'); assert.equal(S.inbox.title, 'Inbox'); assert.deepEqual(S.inbox.pills.map(x => x.replace(/\d+$/, '')), ['Projects', 'Inbox', 'Sent']); }
         }
