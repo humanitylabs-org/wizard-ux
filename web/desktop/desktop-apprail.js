@@ -104,10 +104,28 @@
     if (row) { selfClick = true; try { row.click(); } finally { selfClick = false; } return true; }
     (roleNode('app')?.querySelector('.aad-px') || doc.querySelector('.aad-ptop:not([hidden]) .aad-px'))?.click(); return true;
   }
+  /* An app of the split was closed for good, whichever way (its right-click menu's Close, the column's ✕, a middle click,
+   * ⌥W, a removed app): the side that is left shows alone, as after its Hide (wizard-ux issue 3311). seen: the split last
+   * on screen, { left, right, live }; not live while something else shows (a worn Look, the narrow window's one app): a
+   * close then only ends the split, and what shows stays. */
+  let seen = null;
+  function closedSide() {
+    if (seen) {
+      const stays = [seen.left, seen.right].filter(id => id === CHATS || winOf(id));
+      if (stays.length < 2) {
+        const { live } = seen; seen = null; dropWidth();
+        if (live && stays.length) show(stays[0], ''); else { setSecond(null); setChats(null); if (state.alock) keep({ alock: null }); }
+        return;
+      }
+    }
+    const now = barNow() ? null : aSplit();
+    if (now) seen = { ...now, live: true }; else if (seen) seen.live = false;
+  }
   // show left and right (right '' = one thing on screen); either may be AI chats
   function show(left, right) {
     const now = aSides();
     if (!right) {
+      seen = null;
       setSecond(null); setChats(null); if (state.alock) keep({ alock: null });   // (a new split starts unlocked)
       if (left === CHATS) return chatsAlone();
       return now.left === left && !now.right ? true : aShow(left);
@@ -253,6 +271,7 @@
   function paint() {
     if (!on() && resting()) { for (const b of doc.querySelectorAll('[data-rail-lock], [data-rail-close]')) b.remove(); if (looked() && 'appRailChats' in root.dataset) { delete root.dataset.appRailChats; relayout(); } return; }
     if (!on()) { unmount(); return; }
+    closedSide();
     const sp = split(), keepNodes = new Set();
     // (AI chats was a side, its app has gone: AI chats alone again, the view's one app at a time)
     if (chatsSide() && !barNow() && !roleId('app') && Date.now() > settling) { setChats(null); keep({ alock: null }); }
@@ -277,6 +296,7 @@
   }
   function unmount() {
     for (const b of doc.querySelectorAll('[data-rail-lock], [data-rail-close]')) b.remove();
+    seen = null;
     // a split made here goes when the AI apps view does (another view keeps one app panel)
     if (state.aad2) setSecond(null);
     if (state.alock) keep({ alock: null });
