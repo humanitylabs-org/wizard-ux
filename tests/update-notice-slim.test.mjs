@@ -101,6 +101,14 @@ test('× hides it until the next build', async () => {
   await f.deploy('c'); assert.ok(f.el(), 'a newer build shows again');
 });
 
+test('the next build starts as one line again, whatever was tapped for the one before', async () => {
+  const f = await page({ plan: work('notes'), visible: ['notes'] });
+  f.tap('[data-web="go"]'); assert.ok(f.reason()); f.tap('[data-web="x"]');
+  await f.deploy('c'); assert.equal(f.reason(), ''); assert.deepEqual(f.labels(), ['Update', '×']);
+  f.tap('[data-web="x"]'); f.web.reload('tap');   // Settings' Update while the notice is hidden
+  await f.deploy('d'); assert.equal(f.reason(), ''); assert.deepEqual(f.labels(), ['Update', '×']);
+});
+
 test('the phone makes room: the notice\'s height joins the inset every surface starts below, and leaves with it', async () => {
   const f = await page(), root = f.doc.documentElement;
   Object.defineProperty(f.el(), 'offsetHeight', { value: 34 }); f.web.render();

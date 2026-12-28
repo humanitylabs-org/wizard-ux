@@ -74,6 +74,7 @@
     if (!print0) { print0 = printNow = p; window.WosSettings?.refresh(); return; }
     if (p === print0 || p === printNow) return;
     printNow = p;
+    if (!document.getElementById('dvWeb')) asked = false; // a tap on an earlier build (Settings, the pop-up) doesn't open this one's notice
     if (!pending) { pending = true; log('web:changed'); }
     await loadChanges(); window.WizAppServices?.update.announce({ version: p, changes }); render();
     try { window.WosUpdates?.popup?.(); } catch (_) {}
@@ -463,7 +464,7 @@
   }
   function gone() { document.getElementById('dvWeb')?.remove(); sized?.disconnect(); sized = null; listOpen = false; makeRoom(); }
   // × : hidden until the next build, the same memory as the Home pop-up's × (one dismissal covers both).
-  function dismiss() { hiddenBuild = printNow; log('web:dismiss'); try { window.WosUpdates?.dismissReload?.(); } catch (_) {} render(); }
+  function dismiss() { hiddenBuild = printNow; asked = false; notice = ''; log('web:dismiss'); try { window.WosUpdates?.dismissReload?.(); } catch (_) {} render(); }
   /* One plain line (James, 1 Dec 2026, wizard-ux#2283): "Update ready  [Details] [Update] ×". Details opens the
    * thread the update came from (James, 12 Oct: see what an update brings), or with several threads a short list;
    * Back/Esc closes the list. No change list: no Details. Armed: "Updates after your recording" · [Cancel].

@@ -114,11 +114,12 @@ async function run(browser, win, SKIN) {
     const C = entry.steps.armed = await look(); await shot('3-once-saved');
     assert.equal(C.text, 'Updates once saved'); assert.deepEqual(names(C), ['Cancel']); assert.ok(C.h <= 36); fits(C, 'armed');
     await page.locator('#dvWeb [data-web="go"]').click(); await nap(300);
+    await page.locator('#dvWeb [data-web="go"]').click(); await nap(300); assert.ok((await look()).reason, 'open again after the cancel');
     await page.locator('#dvWeb [data-web="x"]').click(); await nap(400);
     assert.equal(await look(), null, '× hides it'); assert.equal(await top(), before, 'the room is given back');
     await page.evaluate(() => window.WizWebUpdate.check(true)); await nap(1300); assert.equal(await look(), null, 'still hidden for the same build');
     version = 'abc0003'; await page.evaluate(() => window.WizWebUpdate.check(true)); await nap(500);
-    assert.ok(await look(), 'the next build shows again');
+    const D = entry.steps.next = await look(); assert.ok(D && !D.reason && D.h <= 36, 'the next build shows again, as one line ' + JSON.stringify(D));
     // 4. Update anyway: the page reloads past the hold, with no second question from the browser.
     await notes.evaluate(() => { addEventListener('beforeunload', e => { e.preventDefault(); e.returnValue = 'x'; }); }); await notes.locator('#draft').click();
     let asked = 0; page.on('dialog', d => { asked++; d.accept().catch(() => {}); });
