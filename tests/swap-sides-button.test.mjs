@@ -100,6 +100,13 @@ for (const chats of ['left', 'right']) test(`AI chats on the ${chats} and an app
   assert.deepEqual(p.opened, []);
 });
 
+test('the app gave up room for the docked chats list: swapped back it has its own width again (wizard-ux issue 3306)', () => {
+  const vars = { '--aad-pane-app-width': '576px', '--aad-pane-dock-width': '56px' }, p = page({ chats: 'right', vars });
+  p.rail.swap(); assert.equal(p.rail.width(), 808);
+  vars['--aad-pane-app-width'] = '704px'; p.rail.swap();
+  assert.equal(p.root.dataset.appRailChats, 'right'); assert.equal(p.rail.width(), null);
+});
+
 test('a divider dragged after the swap holds through the next one', () => {
   const vars = { '--aad-pane-app-width': '576px', '--aad-pane-dock-width': '56px' }, p = page({ chats: 'left', vars });
   p.rail.swap(); p.rail.setWidth(700); vars['--aad-pane-app-width'] = '700px';
@@ -133,13 +140,27 @@ test('the title bar: last after the view buttons, kept in place but out of reach
   } finally { delete globalThis.WosAppRail; }
 });
 
-test('the view: after a swap the app has the chats\' room, and the chats list gives way to its rail when both no longer fit', async () => {
-  const at = async width => {
-    const { w } = deskWorld(); w.html.dataset.appRailChats = 'right'; w.html.dataset.aadSplit = 'on';
+test('the view: after a swap the chats list stays docked beside its chat; the app gives up the room the two need (wizard-ux issue 3306)', async () => {
+  const at = async (width, folded = false) => {
+    const { w, store } = deskWorld(); if (folded) store.folded = true; w.html.dataset.appRailChats = 'right'; w.html.dataset.aadSplit = 'on';
     globalThis.WosAppRail = { width: () => width };
     const stage = new El('div'); stage.id = 'stage'; w.html.children[0].append(stage);
-    try { (await layout()).default(w.api); return w.html.dataset.aadSide; } finally { delete globalThis.WosAppRail; }
+    try { (await layout()).default(w.api); return [w.html.dataset.aadSide, w.html.style.getPropertyValue('--aad-app-px')]; } finally { delete globalThis.WosAppRail; }
   };
-  assert.equal(await at(null), 'open', 'not swapped: the list as it was');
-  assert.equal(await at(600), 'open'); assert.equal(await at(1000), 'rail');
+  assert.equal((await at(null))[0], 'open', 'not swapped: the list as it was');
+  assert.deepEqual(await at(600), ['open', '600px'], 'room for all three: the divider holds');
+  assert.deepEqual(await at(808), ['open', `${1440 - 56 - 320 - 360}px`], 'the list and its chat keep what they need');
+  assert.deepEqual(await at(808, true), ['rail', '808px'], 'folded by the owner: folded, and the divider holds');
+});
+
+test('the list\'s key folds the list where it shows beside a split, and saves nothing with one app at a time (wizard-ux issue 3306)', async () => {
+  const press = async chats => {
+    const { w, store, keys } = deskWorld(); if (chats) w.html.dataset.appRailChats = chats; else delete w.html.dataset.appRailChats;
+    const stage = new El('div'); stage.id = 'stage'; w.html.children[0].append(stage);
+    (await layout()).default(w.api);
+    for (const k of keys) k.down?.({ code: 'KeyL', altKey: true, shiftKey: false, ctrlKey: false, metaKey: false, repeat: false, preventDefault() {}, stopPropagation() {} });
+    return [w.html.dataset.aadSide, store.folded];
+  };
+  assert.deepEqual(await press(null), ['open', undefined], 'one app at a time: the next split shows the list');
+  assert.deepEqual(await press('left'), ['rail', true]);
 });
