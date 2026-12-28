@@ -7,7 +7,7 @@
  * on the same variables, so every read and write is live. desktop.js's own imports are imported here again from the
  * same modules. The body below keeps desktop.js's indentation so `git log -L` and patches port over. */
 import { CHATS } from '../apps/chrome.js';
-export function splitPart({ aadVars, anim, api, applySizes, appName, appTile, chatsEl, cTop, cX, desks, doneLoading, FEED, feedBox, flip, focusFrame, homeComposer, host, markUsed, one, orbBox, paintModes, paintTools, paneModel, paneWins, pIcon, placementOf, pName, pTop, pX, retileSoon, root, sName, sTop, syncSide, top, waitLoaded, watchPaneWins, wsps }) {
+export function splitPart({ aadVars, anim, api, applySizes, appName, appTile, chatsEl, cTop, cX, desks, doneLoading, FEED, feedBox, flip, focusFrame, homeComposer, host, markUsed, one, orbBox, paintClose, paintModes, paintTools, paneModel, paneWins, pIcon, placementOf, pName, pTop, pX, retileSoon, root, sName, sTop, syncSide, top, waitLoaded, watchPaneWins, wsps }) {
   let here, onMainChats, paintTop, setWide; // late-bound: desktop.js declares these after the call, see bindLate
   /* The app beside a chat survives a reload (wizard-ux issue 1368): a chat opened from the sidebar puts the Chats desk
    * in front (the route), and the panel was kept only in memory. Saved as { id, desk } whenever it changes; on boot,
@@ -105,7 +105,7 @@ export function splitPart({ aadVars, anim, api, applySizes, appName, appTile, ch
     pTop.hidden = !aadVars.pane || !model.slots.includes('app'); cX.hidden = !aadVars.docked;
     paintModes(model);   // the one Full screen / Half screen group: in which header, shown or not (wizard-ux issue 1813)
     paintFeed(chat);
-    if (aadVars.pane) { pName.textContent = appName(aadVars.pane.id); pIcon.replaceChildren(appTile(aadVars.pane.id, 'aad-tile is-xs')); pX.setAttribute('aria-label', `Hide ${appName(aadVars.pane.id)} (Esc), it keeps running`); }
+    if (aadVars.pane) { pName.textContent = appName(aadVars.pane.id); pIcon.replaceChildren(appTile(aadVars.pane.id, 'aad-tile is-xs')); pX.setAttribute('aria-label', `Hide ${appName(aadVars.pane.id)} (Esc), it keeps running`); paintClose(appName(aadVars.pane.id)); }
     paintTools();
     if (aadVars.loadId && aadVars.pane?.id === aadVars.loadId) waitLoaded(); else if (aadVars.loadId && !aadVars.want) doneLoading();
   }
