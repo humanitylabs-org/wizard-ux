@@ -484,7 +484,7 @@
       try {
         const resolveRoute = () => vFeedback ? window.WosModels.snapshot(vFeedback.thread) : CHATS.modelRoute(forceNew && f?.app === 'chats' ? f.id : vTarget, forceNew || vTarget ? (forceNew ? '__new__' : vSnapshot.thread || '__new__') : '', forceNew ? undefined : vBox || undefined);
         vRoute = vConversation ? null : resolveRoute(); vRouteAt = vConversation ? null : resolveRoute; // re-read at Send (wizard-ux#1218)
-        if (vRouteAt && (typeof vSpace === 'string' || /^(new$|agentnew:)/.test(vBox || ''))) vRouteAt = chanRoute(resolveRoute, () => vRoute); // a channel take (with Projects on, any new chat's) keeps its agent
+        if (vRouteAt && (typeof vSpace === 'string' || /^(new$|agentnew:)/.test(vBox || '') || (forceNew && globalThis.WizCore?.projectsOn?.()))) vRouteAt = chanRoute(resolveRoute, () => vRoute); // a channel take (with Projects on, any new chat's) keeps its agent
         if (!vConversation && !vRoute) { await loadVoiceModels(); vRoute = resolveRoute(); }
         if (!vConversation && !vRoute?.model) throw Error('Model route unavailable · recording has not started');
       } catch(e) { toast('!',String(e.message || e),2600);return 'busy'; }

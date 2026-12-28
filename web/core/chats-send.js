@@ -203,7 +203,7 @@ window.WizCore.chatsParts.send = function ({ AGS, applyLayout, ch, chanDraftKey,
     // opts.space: the Space a send from elsewhere files into (a channel's box, wizard-ux issue 1258).
     const spaceKey = isNew && typeof opts.space === 'string' ? opts.space : isNew && !opts.away && typeof projects !== 'undefined' && projects?.on() ? (voice ? '' : projects.spaceNew(w)) : isNew && !opts.away && focusOf(w)?.kind === 'space' ? focusOf(w).key : ''; // (Projects: the one picked over the box, issue 3317; a take brings its own, never the one this window shows by now)
     // A Notifications Reply: the item rides with the message (framed at delivery), never in his words.
-    const rdkey = isNew ? newKeyOf(w) : 'direct:' + sid;
+    const rdkey = isNew ? (winAgent(w) ? 'agentnew:' + winAgent(w) : 'new') : 'direct:' + sid;
     const reply = voice ? (sealed?.reply || null) : here ? KIT.drafts.get(rdkey).reply : null;
     const s = isNew || Object.hasOwn(opts, 'agent') ? null : LIVE.session(sid);
     const steerRunId = isWorking(s) && s.runId ? s.runId : '';
@@ -211,9 +211,10 @@ window.WizCore.chatsParts.send = function ({ AGS, applyLayout, ch, chanDraftKey,
     // A new chat goes to the agent its model belongs to: the window's agent, or a Private pick in the main Chats.
     // A take pinned to a channel (opts.space) brings the route it was sent on: its agent is that route's own ('' = the
     // main agent), never the agent this window shows by the time it is saved (wizard-ux issue 1312).
-    const chanPinned = isNew && !!opts.route && (typeof opts.space === 'string' || (voice && typeof projects !== 'undefined' && !!projects?.on())); // (with Projects on, every take into a new chat)
+    const chanPinned = isNew && !!opts.route && (typeof opts.space === 'string' || ('seal' in opts && typeof projects !== 'undefined' && !!projects?.on())); // (with Projects on, every take into a new chat)
     const AGID = Object.hasOwn(opts, 'agent') ? opts.agent : chanPinned ? (opts.route.agent || '') : isNew ? (opts.route?.agent || winAgent(w) || (nm?.agent && AGS()?.isOther(nm.agent) ? nm.agent : '')) : '';
-    const dkey = isNew ? newKeyOf(w) : 'direct:' + sid;
+    const winAG = isNew ? winAgent(w) : '';
+    const dkey = isNew ? (winAG ? 'agentnew:' + winAG : 'new') : 'direct:' + sid;
     if (here && !voice) { KIT.drafts.clear(dkey); c.draft = ''; c.files = []; }
     if (here) PW?.follow(wid, true, sid);
     const chanPost = isNew && typeof opts.space === 'string' && !(typeof projects !== 'undefined' && projects?.rec(opts.space)); // a channel's post: its box keeps its own pick (issue 1309)

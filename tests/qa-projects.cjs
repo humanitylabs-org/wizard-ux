@@ -199,7 +199,16 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
           if (phone) await tapAt('#orbWrap'); else await page.evaluate(() => { void window.__wux.talk('send'); });
           await wait(async () => entry.runs, x => x.length === k + 1, 'sent from elsewhere'); S.cross = entry.runs[k]; assert.equal(S.cross.agent.replace(/^hermes$/, ''), ''); assert.match(S.cross.input, /words for trip[\s\S]*said aloud/); assert.doesNotMatch(S.cross.input, /stoics/); await joined(S.cross.session, 'trip');
           assert.equal((await page.evaluate(() => JSON.parse(localStorage.getItem('wos.chat.drafts.v1') || '{}')))['agentnew:philosopher']?.text, 'words for stoics', 'the open draft keeps its words');
-          await home(); await repaint(); await shot('d3-home'); S.end = await list(); assert.deepEqual(S.end.other, ['qa-none'], 'a chat in a project is not under Other chats');
+          // recorded in a one-off chat (Project: None), sent while a project's new chat is open: still a one-off, on the main agent
+          await open('trip'); await tapAt('[data-pjpick]'); await tapAt('[data-pjset=""]'); assert.match((await box()).project, /None/);
+          await tapAt('.ch-thread [data-chmic]'); await nap(1200); await field().fill('one-off words'); await nap(400); await open('stoics'); const j = entry.runs.length, m = entry.writes.filter(x => /membership/.test(x.path)).length;
+          if (phone) await tapAt('#orbWrap'); else await page.evaluate(() => { void window.__wux.talk('send'); });
+          await wait(async () => entry.runs, x => x.length === j + 1, 'the one-off is sent'); S.oneoff = entry.runs[j]; assert.equal(S.oneoff.agent.replace(/^hermes$/, ''), ''); assert.match(S.oneoff.input, /one-off words[\s\S]*said aloud/); await nap(800);
+          assert.equal(entry.writes.filter(x => /membership/.test(x.path)).length, m, 'a one-off is filed nowhere');
+          // words left in a project's new chat: opened again from Drafts they are still in it
+          await open('trip'); await field().fill('left for later'); await nap(300); await home();
+          const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('wos.chat.drafts.v1') || '{}').new); assert.equal(kept.text, 'left for later'); assert.equal(kept.project, 'trip');
+          await home(); await repaint(); await shot('d3-home'); S.end = await list(); assert.ok(S.end.other.includes('qa-none') && S.end.other.length === 2, 'only the one-offs are under Other chats: ' + S.end.other);
         } else {
           // ---- no project yet
           S.zero = await list(); await shot('1-zero'); await fits('zero');
