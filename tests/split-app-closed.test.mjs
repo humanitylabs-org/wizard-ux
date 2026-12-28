@@ -79,7 +79,13 @@ test('closing an app that is not on screen, or after the split has ended, moves 
 test('closed while a Look is worn or the window is narrow: the split ends, what shows stays', () => {
   const p = page(); p.rail.openSplit('notes'); p.root.dataset.aadTabs = 'bar'; p.changed();
   p.close('importer'); assert.equal(p.panes.app2, null); assert.deepEqual(p.opened, []); assert.equal(p.view.chats, 0);
-  const q = page(); q.rail.openSplit('notes'); q.root.dataset.look = 'office'; q.mutate(); q.close('importer');
+  // (and the app the Look opened after the close stays in front once Classic is back)
+  const q = page(); q.rail.openSplit('notes'); q.root.dataset.look = 'office'; q.mutate(); q.close('importer', 'messenger');
   assert.equal(q.panes.app2, 'notes', 'the split rests while the Look is worn');
-  delete q.root.dataset.look; q.mutate(); assert.equal(q.panes.app2, null);
+  delete q.root.dataset.look; q.mutate(); assert.equal(q.panes.app2, null); assert.equal(q.view.panel, 'messenger'); assert.deepEqual(q.opened, []);
+});
+
+test('a Look worn and gone with both apps still open: closing one then still leaves the other alone', () => {
+  const p = page(); p.rail.openSplit('notes'); p.root.dataset.look = 'office'; p.mutate(); delete p.root.dataset.look; p.mutate();
+  p.close('importer'); alone(p, 'notes');
 });

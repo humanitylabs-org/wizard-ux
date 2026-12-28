@@ -270,7 +270,7 @@
   // and comes back with Classic.)
   const resting = () => { try { return root.dataset.shell === 'desktop' && root.dataset.layout === 'ai-apps' && ((root.dataset.tweaks || '').split(' ').includes('wizard/two-sidebars') || looked()); } catch (_) { return false; } };
   function paint() {
-    if (!on() && resting()) { for (const b of doc.querySelectorAll('[data-rail-lock], [data-rail-close]')) b.remove(); if (looked() && 'appRailChats' in root.dataset) { delete root.dataset.appRailChats; relayout(); } return; }
+    if (!on() && resting()) { if (seen) seen.live = false; for (const b of doc.querySelectorAll('[data-rail-lock], [data-rail-close]')) b.remove(); if (looked() && 'appRailChats' in root.dataset) { delete root.dataset.appRailChats; relayout(); } return; }
     if (!on()) { unmount(); return; }
     closedSide();
     const sp = split(), keepNodes = new Set();
