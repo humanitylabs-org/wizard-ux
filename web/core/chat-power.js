@@ -779,7 +779,7 @@ window.WosChatPower = function chatPower(A) {
     const wasHere = !!w && w.thread === sid;
     // A take pinned to a channel with its route: that route's agent ('' = the main agent), never the agent this window
     // shows by the time it is saved (wizard-ux issue 1312).
-    const chanAgent = pj ? A.projects.agentOf(pj) : typeof pinned === 'string' && route ? route.agent || '' : nm?.agent || A.winAgent(w);
+    const chanAgent = pj ? A.projects.agentOf(pj) : route && (typeof pinned === 'string' || (isNew && A.projects?.on?.())) ? route.agent || '' : nm?.agent || A.winAgent(w);
     const heldPick = isNew && !chanTake ? c.newModel : undefined; // cleared once saved (wizard-ux issue 2950, chats-send.js)
     follow(wid, true, sid);
     const instructions = H.viewContext(wid, 'a voice reply recorded in this thread');

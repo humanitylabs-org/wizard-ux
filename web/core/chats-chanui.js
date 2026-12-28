@@ -46,7 +46,7 @@ window.WizCore.chatsParts.chanui = function ({ agentName, agentRec, ago, AGS, ch
   /* A channel's feed; core/chats-feed.js. */
   const { channelFeed, bindLate: feedLate } = window.WizCore.chatsParts.feed({ agentName: (...a) => agentName(...a), agentRec, ago, AGS: (...a) => AGS(...a), CHAN_CLAMP, chanActs, chanArchived, chanAt, chanChanged, chanGenAgent, chanKey, chanMore, chanNeeds, chanNewN, chanPostOrder, chanPostText, chanReadKey, chanReplies, chanStart, chanUnread, esc, firstAgent, firstPost, firstWant, focusedAgent, focusOf, inChannel, isWorking, KIT, LIVE, pullFirst, replyWant, rowDraft });
   function chanHead(w, open) {
-    if (open) return `<div class="ch-chan-h"><button type="button" class="ch-chan-back" data-chchanback aria-label="Back to channels"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button><b>${open.agentFeed ? `<span class="ch-chan-sig" aria-hidden="true">${AGS()?.sigil?.(agentRec(open.agent)) || ''}</span>` : `<span class="ch-chan-hash ch-chan-emo"${chanFace(open).label ? ' aria-hidden="true"' : ''}>${esc(chanFace(open).emoji)}</span>`}${esc(open.agentFeed ? open.name : chanFace(open).label)}</b></div>`;
+    if (open) return `<div class="ch-chan-h"><button type="button" class="ch-chan-back" data-chchanback aria-label="${pjWord() ? 'Back' : 'Back to channels'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button><b>${open.agentFeed ? `<span class="ch-chan-sig" aria-hidden="true">${AGS()?.sigil?.(agentRec(open.agent)) || ''}</span>` : `<span class="ch-chan-hash ch-chan-emo"${chanFace(open).label ? ' aria-hidden="true"' : ''}>${esc(chanFace(open).emoji)}</span>`}${esc(open.agentFeed ? open.name : chanFace(open).label)}</b></div>`;
     const sort = chatVars.chanView === 'channels' ? orderBar('Sort channels', 'data-chchansort', ['az', 'za'], chanPrefs().sort, o => o === 'az' ? 'A–Z' : 'Z–A') : '';
     // The bottom tabs (wizard-ux issue 1778) pick Inbox or Tags; only the channels' sort stays up here.
     if (typeof sentTabsOn === 'function' && sentTabsOn(w)) return sort ? `<div class="ch-chan-tabs">${sort}</div>` : '';
@@ -60,10 +60,10 @@ window.WizCore.chatsParts.chanui = function ({ agentName, agentRec, ago, AGS, ch
     if (!el || (cid !== CHAN_GENERAL && !sp)) return false;
     closeRowSheet();
     const p = chanPrefs(), pinned = p.pins.includes(cid), arch = !!p.archived[cid], name = sp ? sp.name : 'General', pj = pjWord();
-    el.insertAdjacentHTML('beforeend', `<div class="ch-sheet" role="dialog" aria-label="${pj ? 'Project' : 'Channel'} actions"><div class="ch-sheet-b"><div class="ch-sheet-t">${esc(chanTitle(sp ? name : { name, general: true }))}</div>
+    el.insertAdjacentHTML('beforeend', `<div class="ch-sheet" role="dialog" aria-label="${pj ? (sp ? 'Project' : 'List') : 'Channel'} actions"><div class="ch-sheet-b"><div class="ch-sheet-t">${esc(chanTitle(sp ? name : { name, general: true }))}</div>
       ${sp ? `<button type="button" data-rschpin>${PIN_SVG}${pinned ? 'Unpin' : 'Pin'}</button><button type="button" data-rschrename>${RENAME_SVG}Rename</button>${chanStore()?.autoTags && !['alerts', 'daily'].includes(chanStore().channels.find(c => c.id === cid)?.kind) ? `<button type="button" data-rschcovers><span class="ch-sheet-emo" aria-hidden="true">🏷️</span>What goes here…</button>` : ''}<button type="button" data-rschemoji><span class="ch-sheet-emo" aria-hidden="true">${esc(chanFace(name).emoji)}</span>Emoji…</button><button type="button" data-rscharch>${ACT.done.icon}${arch ? 'Restore' : `Archive ${pj || 'channel'}`}</button>` : ''}
       <button type="button" data-rschread>${MARK_DONE_SVG}${pj ? 'Mark all read' : 'Mark channel read'}</button>
-      ${arch || (pj && sp) ? '' : `<button type="button" data-rschnew><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New post</button>`}</div></div>`);
+      ${arch || (pj && sp) ? '' : `<button type="button" data-rschnew><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>${pj ? 'New chat' : 'New post'}</button>`}</div></div>`);
     chatVars.rowSheet = { wid, chan: cid, trigger };
     el.querySelector('.ch-sheet button')?.focus({ preventScroll: true });
     vib(10); return true;

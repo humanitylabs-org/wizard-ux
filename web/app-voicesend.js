@@ -22,7 +22,8 @@ window.WizCore.appParts.voicesend = function ({ CHATS, LIVE, nativeFinish, nativ
     // A take pinned to a channel goes to that channel's agent ('' = the main agent: General with no agent picked),
     // on the model picked for it. Another agent's channel in front by Send, or a model or agent left over from another
     // agent's thread at the start of the take, never re-routes it (wizard-ux issue 1312).
-    if (typeof snap.view?.space === 'string') {
+    // (With Projects on, wizard-ux issue 3317, a new chat in no project names its agent too: `chanAgent` with no space.)
+    if (typeof snap.view?.space === 'string' || typeof snap.view?.chanAgent === 'string') {
       const want = typeof snap.view.chanAgent === 'string' ? snap.view.chanAgent : snap.route?.agent || '';
       if (live && (live.agent || '') === want) return live;
       if (snap.route && (snap.route.agent || '') === want) return snap.route;

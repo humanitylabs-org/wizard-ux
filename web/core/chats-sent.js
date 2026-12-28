@@ -399,7 +399,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   // A thread's title when its row isn't loaded: its hidden worker's, else its task record's, else his words.
   function stTitle(g) {
     const rec = g.record ? (LIVE.agentInbox?.records?.('hermes') || []).find(x => x?.id === g.record) : null;
-    return g.session?.title || rec?.title || srFirst(g.sends[0]) || 'New chat';
+    return globalThis.WizCore?.projectTitle?.(g.session?.id) || g.session?.title || rec?.title || srFirst(g.sends[0]) || 'New chat';
   }
   // A working group's mark: the arc, or the clock while it only waits (humanitylabs-org/wizard-ux#3278, on for everyone).
   function stWorkMark(g) {

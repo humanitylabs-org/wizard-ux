@@ -65,7 +65,7 @@ function projects({ on = true, chans = [CHAN('trip', { coordinator: 'coord' })],
     chanFeedRows: (c, all) => { calls.push(['feed', c.id]); return all.filter(s => inChannel(c, s)); }, chanModelEmoji: async () => {}, chanOpen: () => null, channelsFor: (w, { archived = false } = {}) => chans.filter(c => !!c.archived === archived).map(c => ({ id: c.id, name: c.name })), chanSpaceOf: w => box.chanSpaceOf(w), chatsBack: w => { calls.push(['back', w.id]); w.thread = null; }, renderChatList: () => {}, chanStore: () => ({ channels: chans }), CHAN_STORE_MAX: 40, chatVars,
     clip: (s, n) => String(s).slice(0, n), closeSpacePicker: () => {}, elOf: () => null, esc, ibTagFace: () => ({ ti: ' ch-ti-1', av: '<i></i>' }), H: { recordingFor: () => t0.rec }, ibThreadRow: s => `<a data-chopen="${s.id}"></a>`, inChannel,
     isWorking: s => !s.archived && s.status === 'running', LIVE: { sessionsFor: a => rows.filter(s => a ? s.agent === a : true), chanStore: { editNote: async (id, change) => { const c = chans.find(x => x.id === id), note = change(c.note || ''); if (note === null) return { ok: false, changed: true }; c.note = note; return { ok: true }; }, patch: async b => { calls.push(['patch', b]); return { ok: true }; }, coordinator: async id => { calls.push(['coordinator', id]); return 'made-' + id; } } }, norm: s => String(s).toLowerCase(),
-    openChannelSheet: () => {}, openChat: (id, sid) => calls.push(['open', id, sid]), openNewDraft: (id, resume, into) => { drafts.push(into); W.w.thread = '__new__'; W.w.newIn = into; }, save: () => {}, owner: x => String(x).split('::')[0], renderThreadNow: () => {}, rowAgent, spaceAgent: s => s.agent, spaces: () => Object.values(SPACES), storeAgent: a => a, toast: (...a) => calls.push(['toast', ...a]), W: new Proxy({}, { get: (_, k) => W[k] }), CH, winAgent: w => agent || (w?.focus?.kind === 'agent' ? w.focus.key : ''),
+    KIT: { drafts: { all: () => t0.kept || {} } }, openChannelSheet: () => {}, openChat: (id, sid) => calls.push(['open', id, sid]), openNewDraft: (id, resume, into) => { drafts.push(into); W.w.thread = '__new__'; W.w.newIn = into; }, save: () => {}, owner: x => String(x).split('::')[0], renderThreadNow: () => {}, rowAgent, spaceAgent: s => s.agent, spaces: () => Object.values(SPACES), storeAgent: a => a, toast: (...a) => calls.push(['toast', ...a]), W: new Proxy({}, { get: (_, k) => W[k] }), CH, winAgent: w => agent || (w?.focus?.kind === 'agent' ? w.focus.key : ''),
   });
   return { P, ctx, W, CH, calls, drafts, t0, chatVars, page: (sid = 'coord') => P.page({ id: 'w', thread: sid }, { clientWidth: width }) };
 }
@@ -299,7 +299,7 @@ test('#3317 the phone\'s orb in front of a project\'s new chat: its take carries
   const ctx = vm.createContext({}); ctx.window = ctx; ctx.WizCore = { appParts: {} }; vm.runInContext(read('web/app-viewvoice.js'), ctx);
   const view = (space, box, agent = '') => { const { viewOf } = ctx.WizCore.appParts.viewvoice({ agentApp: () => ({ agent, name: 'Ops' }), agentWin: () => false, appVars: { W: { w: { id: 'w', app: 'chats', thread: '__new__' } } }, LIVE: null, mainChats: () => false, winTitle: () => 'New chat', CHATS: { winAgent: () => agent, chanSpaceOf: () => space, chanBox: () => box, isHosted: () => false } }); const { box: b, space: s, chanAgent } = viewOf('w'); return [b, s, chanAgent]; };
   assert.deepEqual(view('trip', 'new'), ['new', 'trip', '']); assert.deepEqual(view('ops', 'agentnew:ops', 'ops'), ['agentnew:ops', 'ops', 'ops']);
-  assert.deepEqual(view(null, 'new'), ['new', undefined, undefined], 'no project: only its own words'); assert.deepEqual(view(null, ''), [undefined, undefined, undefined], 'off');
+  assert.deepEqual(view(null, 'new'), ['new', undefined, ''], 'no project: its own words and agent, no filing'); assert.deepEqual(view(null, ''), [undefined, undefined, undefined], 'off');
 });
 
 test('#3317 the agent of a project\'s new chat counts only while Projects is on, in the window that writes it', () => {
@@ -314,4 +314,25 @@ test('#3317 with Projects on taking a chat out of nothing says project; off, fol
   const src = read('web/core/chats-setup.js'), a = src.indexOf('  function fileInGeneral('), b = src.indexOf('\n  }\n', a) + 4; let on = true; const toasts = [];
   const ctx = vm.createContext({ spacesOf: () => [], chanTags: () => true, spaceMember: () => true, toast: (i, t) => toasts.push(t) }); ctx.WizCore = { projectsOn: () => on };
   vm.runInContext(src.slice(a, b) + ';this.f = fileInGeneral;', ctx); ctx.f('x', ''); on = false; ctx.f('x', ''); assert.deepEqual(toasts, ['Not in a project', 'Not in a folder']);
+});
+
+test('#3317 a draft written in a project reopens in it; its project gone, or another agent\'s, it is a one-off', () => {
+  const chans = [CHAN('trip'), CHAN('ops')], t = projects({ chans });
+  t.t0.kept = { 'new:a': { text: 'x', project: 'trip' }, 'new:b': { text: 'x' }, 'new:c': { text: 'x', project: 'ops' } };
+  const of = k => { const r = t.ctx.WizCore.projectOfDraft(k); return r && { ...r }; };
+  assert.deepEqual(of('new:a'), { project: 'trip', agent: '' }); assert.equal(of('new:b'), null); assert.equal(of('new:c'), null); assert.equal(of('gone'), null);
+  chans[0].archived = true; assert.equal(of('new:a'), null);
+});
+
+test('#3317 the draft store keeps the project through typing, a rotation and a caller that does not know it', () => {
+  const kept = {}, ctx = vm.createContext({ console, setTimeout, clearTimeout, Date, localStorage: { getItem: k => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; } }, navigator: {}, location: { origin: 'https://fixture.invalid', href: 'https://fixture.invalid/' }, document: { addEventListener() {}, querySelector: () => null }, addEventListener() {}, dispatchEvent() {}, CustomEvent: class {}, WizCore: { esc: String, clip: x => x } });
+  ctx.window = ctx; vm.runInContext(read('web/core/chat-kit.js'), ctx);
+  const D = ctx.WosChat.drafts, pj = () => D.all().new?.project;
+  D.set('new', 'plan', [], 'trip'); assert.equal(pj(), 'trip'); D.set('new', 'plan it', []); assert.equal(pj(), 'trip'); D.set('new', 'plan it', [], ''); assert.equal(pj(), undefined);
+});
+
+test('#3317 a project\'s own chat never shows under Other chats, even before the box lists it as filed', () => {
+  const t = projects({ chans: [CHAN('trip', { coordinator: 'fresh' })], rows: [...ROWS(), { id: 'fresh', title: 'New chat', at: NOW }, { id: 'loose', title: 'Loose', at: NOW }] });
+  assert.match(t.P.homeBody(t.W.w), /data-chopen="loose"/);
+  assert.doesNotMatch(t.P.homeBody(t.W.w), /data-chopen="fresh"/);
 });

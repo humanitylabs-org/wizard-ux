@@ -216,3 +216,26 @@ test('#3317 a private agent\'s model is refused in a project\'s new chat (it sta
     assert.equal(h.state.newModel?.agent, want, project || 'none');
   }
 });
+
+test('#3317 a voice note started in a one-off new chat stays a one-off on its own agent, with another agent\'s project draft open by Send', async () => {
+  const projects = { on: () => true, rec: () => null, spaceNew: () => 'garden', agentOf: () => 'host' };
+  // the box mic (real chat-power.js)
+  const h = harness({ thread: '__new__', agent: 'host', projects });
+  await h.api.sendVoiceTo('win', '__new__', new Blob(['a']), [], false, { model: 'm', provider: 'p', agent: '' });
+  assert.equal(h.sent[0].agent || '', ''); assert.equal(h.filed.length, 0);
+  // the orb (real chats-send.js sendChat): voice brings its own project or none; typed words go where the box says
+  const src = readFileSync(new URL('../web/core/chats-send.js', import.meta.url), 'utf8'), a = src.indexOf('  async function sendChat('), body = src.slice(a, src.indexOf('\n  }\n', a) + 4);
+  const send = async opts => {
+    const out = {}, ctx = runRecording(body + '\nthis.sendChat = sendChat;', { projects, W: { w: { id: 'w', app: 'chats', thread: '__new__' } }, ch: () => ({ draft: '', files: [] }), focusOf: () => null, winAgent: () => 'host', newKeyOf: () => 'agentnew:host',
+      MAX_FILES: 10, window: {}, OUTBOX: { enqueue: async it => { out.sent = it; return { ...it, sessionId: 's9', durable: true }; } }, joinWords: (x, y) => [x, y].filter(Boolean).join(' '),
+      KIT: { drafts: { get: () => ({}), clear() {}, set() {} } }, isWorking: () => false, pendRef: f => f, spaceMember: (...x) => { out.filed = x; } });
+    await ctx.sendChat('w', 'hello', 'x', null, { sid: '__new__', ...opts }); return [out.sent.agent || '', out.filed?.[0] || ''];
+  };
+  assert.deepEqual(await send({ seal: null, route: { model: 'm', provider: 'p', agent: '' } }), ['', ''], 'voice');
+  assert.deepEqual(await send({}), ['host', 'garden'], 'typed');
+  // the route it is sent on (real app-voicesend.js): the agent it started with, not the one in front
+  const ctx = { CHATS: { modelRoute: () => ({ model: 'b', agent: 'host' }) }, LIVE: null, V: {} }; ctx.window = ctx; ctx.WosModels = { snapshot: () => null }; vm.createContext(ctx);
+  vm.runInContext(readFileSync(new URL('../web/app-voicesend.js', import.meta.url), 'utf8'), ctx);
+  const { sendTapRoute } = ctx.WizCore.appParts.voicesend({ CHATS: ctx.CHATS, V: {} });
+  assert.equal(sendTapRoute({ view: { id: 'w', thread: '__new__', box: 'new', chanAgent: '' }, route: { model: 'a', agent: '' } }, null).model, 'a');
+});

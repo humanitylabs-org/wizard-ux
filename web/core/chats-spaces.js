@@ -31,7 +31,7 @@ window.WizCore.chatsParts.spaces = function ({ chanTags, actNeeds, actUnread, in
     document.querySelector('[data-chspacepicker]')?.remove();
     const w = W[p.wid], a = agentRec(p.agent), opts = focusOptions(), f = focusOf(w);
     if (!w || !focusAgents().some(a => a.id === p.agent)) { closeSpacePicker(); return; }
-    const rows = opts.filter(o => o.kind === 'space' && spaceAgent(spaces().find(s => s.id === o.key)) === p.agent).sort((a, b) => b.recent - a.recent);
+    const spOf = o => spaces().find(s => s.id === o.key), rows = opts.filter(o => o.kind === 'space' && spaceAgent(spOf(o)) === p.agent && !(globalThis.WizCore?.projectsOn?.() && spOf(o)?.kind)).sort((a, b) => b.recent - a.recent);
     const allOn = f?.kind === 'agent' && f.key === p.agent;
     // Channels: General is a place too (a chat in no channel), last as in the channel list, marked when it is there.
     const genOn = !!p.sid && SPACE.ch && !spacesOf(p.sid).length;
