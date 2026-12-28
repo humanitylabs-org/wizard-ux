@@ -87,12 +87,12 @@ window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draf
     return `<div class="ch-tray">${files.map(f => window.WizAttachChip.html(chipOf(f), { open: true })).join('')}</div>`;
   }
 
-  // A tap on a staged photo opens it in the viewer a sent photo opens in (wizard-ux issue 3288); the box's photos swipe
+  // A tap on a staged photo opens it in the viewer a sent photo opens in (wizard-ux issue 3288); the box's pictures swipe
   // as one gallery. Wizard's copy once uploaded, as in a sent bubble, with the thumbnail shown until it has loaded.
   function openDraftPhoto(wid, key) {
-    const photos = (ch(wid).files || []).filter(f => fileKind(f) === 'image' && f.preview), at = photos.findIndex(f => f.key === key);
+    const pics = (ch(wid).files || []).filter(f => fileKind(f) === 'image' && f.preview), at = pics.findIndex(f => f.key === key);
     if (at < 0) return false;
-    const items = photos.map(f => { const m = mediaOfFile(f), url = (!f.uploading && m.url) || f.preview; return { ...m, url, placeholder: url === f.preview ? '' : f.preview }; });
+    const items = pics.map(f => { const m = mediaOfFile(f), url = (!f.uploading && m.url) || f.preview; return { ...m, url, placeholder: url === f.preview ? '' : f.preview }; });
     // The tray may be drawn again while the viewer is open (the upload finished): focus returns to the same photo.
     return KIT.viewer.open(items, at, { back: () => elOf(wid)?.querySelector(`[data-attopen="${CSS.escape(key)}"]`) });
   }

@@ -1,10 +1,11 @@
 'use strict';
 // A photo attached to a message opens in Wizard's viewer before it is sent (wizard-ux issue 3288). The real shells on a
-// disposable synthetic box, phone (412x915, taps) and desktop (1440x900, mouse and keyboard), in a new chat and a reply:
+// disposable synthetic box: phone (390x844, taps), desktop (1440x900) and narrow desktop (900x800, mouse and keyboard), in
+// a new chat, a reply, and a reply in a thread of a host-profile, a container and a restricted agent:
 //   while it uploads and after, the thumbnail opens the viewer; closing it (Escape / Back / x) leaves the words, the
 //   attachments and the chat as they were; the thumbnail's x only removes; a PDF chip opens nothing; a sent photo still opens.
 //   QA_EXPECT=broken (QA_WEB=<main copy>/web) records main: the thumbnail does nothing.
-//   QA_SHELLS=phone,desktop  QA_SKIN=nebula  QA_OUT=<dir> screenshots
+//   QA_SHELLS=phone,desktop,narrow  QA_WHERE=new chat,reply,host,container,restricted  QA_SKIN=nebula  QA_OUT=<dir> screenshots
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
@@ -21,10 +22,14 @@ const rows = [{ id: 1, session_id: SID, role: 'user', content: 'Look at this' + 
 const session = { id: SID, source: 'wizard-mobile', model: 'gpt-6.1-sol', provider: 'openai-codex', title: 'A picture', status: 'completed', archived: false, hidden: false, message_count: 2, started_at: now - 100, last_active: now - 60,
   wizard_last_user_at: now - 90, wizard_last_assistant_at: now - 60, wizard_activity_at: now - 60, latest_message: { role: 'assistant', content: 'A fine picture.', timestamp: now - 60 }, last_user_message: { role: 'user', content: 'Look at this', timestamp: now - 90 } };
 
-async function setup(browser, phone, errors) {
+const KINDS = ['host', 'container', 'restricted'], idOf = kind => KINDS.includes(kind) ? `${SID}_${kind}` : SID;
+const AGENTS = ['hermes', ...KINDS].map((id, i) => ({ id, label: 'Agent ' + id, harness: 'hermes', privacy: 'standard', is_default: !i, status: 'running', appearance: { glyph: id[0], hue: 120 }, model: { provider: 'openai-codex', model: 'gpt-6.1-sol' } }));
+
+async function setup(browser, shell, errors) {
+  const phone = shell === 'phone';
   const context = await browser.newContext(phone
-    ? { viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true, serviceWorkers: 'block', userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' }
-    : { viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
+    ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block', userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' }
+    : { viewport: shell === 'narrow' ? { width: 900, height: 800 } : { width: 1440, height: 900 }, serviceWorkers: 'block' });
   await context.routeWebSocket('**/*', w => w.close());
   await context.addInitScript(([shell, skin]) => {
     if (window !== top) return;
@@ -46,9 +51,11 @@ async function setup(browser, phone, errors) {
     if (p === '/wizard/hermes/api/model/options') return r.fulfill({ json: { provider: 'openai-codex', model: 'gpt-6.1-sol', providers: [{ slug: 'openai-codex', name: 'ChatGPT', authenticated: true, models: ['gpt-6.1-sol'] }] } });
     if (p === '/wizard/v1/setup') return r.fulfill({ json: { first_run: false } });
     if (p === '/wizard/v1/pages/wizard-look/look.json') return r.fulfill({ status: 404, json: { error: 'not_here' } });
-    if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { object: 'list', data: [session], has_more: false } });
-    if (p === `/wizard/hermes/api/sessions/${SID}/messages`) return r.fulfill({ json: { object: 'list', data: rows, pagination: { limit: 500, offset: 0, returned: 2 } } });
-    if (p === `/wizard/hermes/api/sessions/${SID}`) return r.fulfill({ json: { session } });
+    if (p === '/wizard/v1/agents') return r.fulfill({ json: { agents: AGENTS } });
+    const agent = u.searchParams.get('agent') || '', of = id => ({ ...session, id });
+    if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { object: 'list', data: [of(idOf(agent))], has_more: false } });
+    const m = /^\/wizard\/hermes\/api\/sessions\/([^/]+)(\/messages)?$/.exec(p), sid = m ? decodeURIComponent(m[1]) : '';
+    if (m && sid.startsWith(SID)) return r.fulfill({ json: m[2] ? { object: 'list', data: rows.map(x => ({ ...x, session_id: sid })), pagination: { limit: 500, offset: 0, returned: 2 } } : { session: of(sid) } });
     if (/^\/wizard\/hermes\/api\/sessions\/[^/]+/.test(p)) return r.fulfill({ status: 404, json: { error: 'missing' } });
     return r.fulfill({ json: ownerRead(p) });
   });
@@ -76,12 +83,12 @@ async function attach(page, files) {
   const browser = await chromium.launch(); let n = 0; const errors = [];
   const ok = (v, what) => { assert.ok(v, what); n++; console.log('ok  ', what); };
   try {
-    for (const shell of (process.env.QA_SHELLS || 'phone,desktop').split(',')) for (const where of (process.env.QA_WHERE || 'new chat,reply').split(',')) {
-      const phone = shell === 'phone', at = `${shell}, ${where}:`, { context, page, box } = await setup(browser, phone, errors);
+    for (const shell of (process.env.QA_SHELLS || 'phone,desktop,narrow').split(',')) for (const where of (process.env.QA_WHERE || 'new chat,reply,host,container,restricted').split(',')) {
+      const phone = shell === 'phone', at = `${shell}, ${where}:`, { context, page, box } = await setup(browser, shell, errors);
       const shot = name => page.screenshot({ path: path.join(out, `${shell}-${where.replace(' ', '-')}-${name}${broken ? '-before' : ''}.png`) });
       const press = l => phone ? l.tap() : l.click();
-      if (phone) { await page.evaluate(() => { __wos.closeSheets(true); __wos.openSheet('inbox'); }); await nap(500); }
-      if (where === 'reply') await vis(page, `[data-chopen="${SID}"]`).click(); else await vis(page, phone ? '.ch-fab' : '.aad-new').click();
+      await page.evaluate(phone => { if (phone) { __wos.closeSheets(true); __wos.openSheet('inbox'); } else __wux.openChatsList(); }, phone); await nap(500);
+      if (where === 'new chat') await vis(page, '.ch-fab, .aad-new').click(); else await vis(page, `[data-chopen="${idOf(where)}"]`).click();
       await nap(900);
       await shot('opened');
       const ta = vis(page, '.ch-compose textarea'); await ta.fill('What is in these?');
@@ -117,7 +124,7 @@ async function attach(page, files) {
       await press(page.locator('.ch-compose .ch-att:not(.ch-attimg) .nm')); await nap(300); ok(!(await viewer(page)).open, `${at} a PDF waiting to go opens nothing`);
       await press(page.locator(`${THUMB} .ch-attrm`).first()); await nap(300);
       const after = await draft(page); ok(!(await viewer(page)).open && after.text === before.text && after.chips.join() === before.chips.slice(1).join(), `${at} × only removes its own photo`);
-      if (where === 'reply') { await press(vis(page, '.mimg')); await nap(400); ok((await viewer(page)).name === 'sent.png', `${at} a sent photo still opens`); }
+      if (where !== 'new chat') { await press(vis(page, '.mimg')); await nap(400); ok((await viewer(page)).name === 'sent.png', `${at} a sent photo still opens`); }
       await context.close();
     }
     assert.deepEqual(errors, []); console.log(`${n} checks passed`);
