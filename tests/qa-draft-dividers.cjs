@@ -73,7 +73,7 @@ const measure = page => page.evaluate(() => {
   const L = [...document.querySelectorAll('.ch-list')].find(n => n.getClientRects().length), R = n => n.getBoundingClientRect();
   const line = n => { const g = getComputedStyle(n, '::before'), r = R(n); return g.content === 'none' || g.visibility === 'hidden' ? null : { x: r.x + parseFloat(g.left), r: r.right - parseFloat(g.right), y: r.y + parseFloat(g.top), h: parseFloat(g.height), pointer: g.pointerEvents }; };
   const drafts = [...L.querySelectorAll('.ch-draft')].map(n => { const r = R(n), row = n.querySelector('.ch-row'), x = n.querySelector('.ch-draft-x'), g = getComputedStyle(row);
-    return { key: row.dataset.chdraft, text: row.innerText, y: r.y, b: r.bottom, h: r.height, title: R(n.querySelector('.tp b')).x, look: [g.backgroundColor, g.borderRadius, g.padding].join(' '), x: [R(x).x, R(x).y - r.y, R(x).width].join(), line: line(n) }; });
+    return { key: row.dataset.chdraft, text: row.innerText, y: r.y, b: r.bottom, h: r.height, title: R(n.querySelector('.tp b')).x, look: [g.backgroundColor, g.borderRadius, g.padding].join(' '), x: [R(x).x, R(x).y - r.y, R(x).width].join(), line: line(row) }; });
   const chats = [...L.querySelectorAll('.ch-ib-wrap')].map(n => ({ y: R(n).y, h: R(n).height, line: line(n) }));
   const s = L.querySelector('.ch-sec[data-sec="drafts"]');
   const c = L.querySelector('.ch-ib-wrap')?.closest('.ch-sec'); // the chat rows' card, with the 1 px edge a light skin draws on it
@@ -88,6 +88,15 @@ async function contrast(page, l) {
     const k = img.width / innerWidth, lum = y => { const [r, gr, b] = [...g.getImageData(Math.round(((l.x + l.r) / 2) * k), Math.round(y * k), 1, 1).data].map(v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * gr + .0722 * b; };
     const a = lum(l.y), b = lum(l.y + 4); return (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
   }, { b64, l });
+}
+// The painted colours down the edge at `y` (2 px above to 6 px under it), at each x.
+async function ring(page, y, xs) {
+  const b64 = (await page.screenshot()).toString('base64');
+  return page.evaluate(async ({ b64, y, xs }) => {
+    const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode();
+    const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+    const k = img.width / innerWidth; return xs.map(x => Array.from({ length: 8 * k }, (_, i) => [...g.getImageData(Math.round(x * k), Math.round(y * k) - 2 * k + i, 1, 1).data].slice(0, 3).join()));
+  }, { b64, y, xs });
 }
 const near = (a, b, what, by = 0.6) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a} vs ${b}`);
 const same = d => d.map(({ key, text, h, look, x }) => ({ key, text, h, look, x }));
@@ -133,11 +142,12 @@ const same = d => d.map(({ key, text, h, look, x }) => ({ key, text, h, look, x 
         await L.locator('.ch-draft > .ch-row').first().focus(); const seen = [await act()];
         for (let i = 0; i < 5; i++) { await page.keyboard.press('Tab'); seen.push(await act()); }
         assert.deepEqual(seen, DRAFTS.flatMap(([k]) => [k, 'x:' + k]), 'Tab goes draft, its Discard, next draft');
-        for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+Tab');
+        for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+Tab'); await nap(200);
         assert.equal(await act(), DRAFTS[1][0]);
-        // what paints on top at the focused draft's first and last pixel is the draft itself, so its ring stays whole; Discard is still over it
-        const top = await page.evaluate(() => { const z = n => +getComputedStyle(n).zIndex || 0, row = document.activeElement, d = row.closest('.ch-draft'); return { row: z(row), x: z(d.querySelector('.ch-draft-x')), lines: [d, d.nextElementSibling].map(n => +getComputedStyle(n, '::before').zIndex) }; });
-        assert.ok(top.lines.every(l => l < top.row) && top.x > top.row, 'the focus ring is over the lines: ' + JSON.stringify(top)); await page.screenshot({ path: path.join(out, `${at}-focus.png`) });
+        // the ring's top edge is the same colour where the line is and left of it: the line never cuts it
+        const f = (await measure(page)).drafts[1]; assert.equal(f.line, null, 'the focused draft drops its line');
+        const [over, beside] = await ring(page, f.y, [f.title + 60, f.title - 20]); assert.deepEqual(over, beside, 'the focus ring stays whole');
+        assert.ok(over.some(c => c !== over[over.length - 1]), 'a focus ring is there'); await page.screenshot({ path: path.join(out, `${at}-focus.png`) });
         await L.locator('.ch-draft-x').nth(1).click(); await nap(700);
         const m = await measure(page); assert.deepEqual(m.drafts.map(d => d.key), [DRAFTS[0][0], DRAFTS[2][0]], 'Discard takes the middle draft away');
         assert.deepEqual(m.drafts.map(d => !!d.line), [false, true], 'one line for the two left'); near(m.card - m.drafts[1].b, 6, 'the gap stays');
@@ -148,7 +158,7 @@ const same = d => d.map(({ key, text, h, look, x }) => ({ key, text, h, look, x 
     await run('phone-390-nebula-search', { shell: 'phone', W: 390, H: 844, skin: 'nebula', drafts: 3, chats: 3, on: true }, async page => {
       await page.locator('.ch-tbar button[aria-label*="earch"]').filter({ visible: true }).first().click(); await nap(400);
       await page.locator('[data-chsearch]').filter({ visible: true }).first().fill('o'); await nap(900);
-      const n = await page.evaluate(() => [...document.querySelectorAll('.ch-search-results .ch-draft')].map(d => getComputedStyle(d, '::before').content));
+      const n = await page.evaluate(() => [...document.querySelectorAll('.ch-search-results .ch-draft')].map(d => getComputedStyle(d.querySelector('.ch-row'), '::before').content));
       assert.ok(n.length >= 2, 'search lists drafts'); assert.ok(n.every(c => c === 'none'), 'search results keep their look');
     });
   } finally { await browser.close(); }
