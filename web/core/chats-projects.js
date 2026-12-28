@@ -52,7 +52,7 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
     else if (!open && o?.focus && !o.agent && o.thread !== '__new__') o.focus = null;
   }
   const chosen = () => { settled = true; };
-  try { window.addEventListener('wos:tweak-choice', () => { if (!on()) settled = false; }); } catch (_) {}
+  try { window.addEventListener('wos:tweak-choice', () => { if (on()) return; settled = false; for (const k of Object.keys(KIT.drafts.all())) { const m = /^(agentnew:[^/]+)\//.exec(k); if (m) KIT.drafts.move(k, m[1]); } }); } catch (_) {}
   const homeOn = w => on() && !!w && !w.thread && chatVars.chanView === 'channels' && !ch(w.id).sent && !chanOpen(w);
 
   /* ---- a project's chats ---- */
@@ -113,7 +113,7 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
   }
   async function restore(w, id) {
     const c = chanStore()?.channels?.find(x => x.id === id); if (!c) return;
-    const r = LIVE.chanStore.patch({ id, archived: false }); renderChatList(w);
+    const r = LIVE.chanStore.patch({ id, archived: false }); renderChatList(w, elOf(w.id));
     toast((await r)?.ok ? '✓' : '!', (await r)?.ok ? `Restored ${nameOf(c)}` : 'Not restored · try again', 1800);
   }
   // Archived: a window showing its page goes back to the Projects home.

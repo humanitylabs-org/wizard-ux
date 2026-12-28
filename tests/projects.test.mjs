@@ -359,3 +359,13 @@ test('#3317 a project\'s own chat never shows under Other chats, even before the
   assert.match(t.P.homeBody(t.W.w), /data-chopen="loose"/);
   assert.doesNotMatch(t.P.homeBody(t.W.w), /data-chopen="fresh"/);
 });
+
+test('#3317 a private chat continued from a standard one never lands in the project of words left in a new chat', () => {
+  const t = projects({ chans: [CHAN('trip')] }), src = read('web/core/chats.js'), a = src.indexOf('  function continueInAgent('), body = src.slice(a, src.indexOf('\n  }\n', a) + 4), w = t.W.w; w.thread = 's1';
+  t.t0.kept = { new: { text: 'for the trip', project: 'trip' } };
+  const openChat = (id, sid, opts = {}) => { const into = t.P.enter(w, opts.into); if (into) w.newIn = into; else delete w.newIn; w.thread = sid; };
+  const ctx = vm.createContext({ projects: t.P, openChat, W: { w }, ch: x => (t.CH[x] ||= {}), LIVE: { session: () => ({ title: 'A' }) }, carryBlock: () => null, renderThreadNow() {}, toast() {} });
+  vm.runInContext(body + ';this.go = continueInAgent;', ctx); ctx.go('w', 's1', { agent: 'locked', name: 'Locked', value: 'm', provider: 'p' });
+  assert.equal(t.P.spaceNew(w), '', 'in no project'); assert.equal(t.CH.w.newModel.agent, 'locked');
+  assert.deepEqual(Object.entries(t.t0.kept).map(([k, d]) => [/^new:/.test(k), d.text, d.project]), [[true, 'for the trip', 'trip']], 'the words are kept as a saved draft of their project');
+});

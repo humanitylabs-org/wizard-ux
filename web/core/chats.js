@@ -762,7 +762,8 @@ window.WizCore.chats = function createChats(H) {
     const w = W[wid]; if (!w || !o?.agent) return;
     const s = LIVE.session(sid), c = ch(wid);
     const block = carryBlock(s, c.loadedFor === sid ? c.turns || [] : []);
-    openChat(wid, '__new__');
+    // (never in a project: one holds its own agent's chats, and words left in a project's new chat are put aside)
+    openChat(wid, '__new__', projects.on() ? { into: { project: '', agent: '' } } : {});
     const c2 = ch(wid);
     c2.newModel = { model: o.value, provider: o.provider, agent: o.agent };
     c2.carry = block ? { from: sid, title: s?.title || 'Thread', text: block.text, n: block.n } : null;
