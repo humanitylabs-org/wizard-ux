@@ -1,5 +1,5 @@
-// Settings › Resources as capacity left (wizard-ux issue 3318, switch wizard/resources-left): the real core/usage.js and
-// core/resources.js on a mini-dom with a fake box. Off, the page is the bars it was; on, every row says what is left and
+// Settings › Resources as capacity left (wizard-ux issue 3318): the real core/usage.js and
+// core/resources.js on a mini-dom with a fake box. Every row says what is left and
 // its ten cells drain, like the main interface's fuel meter (layouts/ai-apps/parts.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,10 +12,9 @@ const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const at = () => new Date().toISOString();
 const claude = (left, more = {}) => ({ id: 'claude:x', provider: 'claude', name: 'Claude', status: 'ok', fetchedAt: at(), limits: [{ id: 'weekly', label: 'Weekly', remainingPercent: left }], ...more });
 const thisBox = (more = {}) => ({ id: 'this', kind: 'this', group: 'agent', name: 'Box', status: 'online', cpus: 4, memoryTotalGB: 16, disks: [], ...more });
-function boot({ on = true } = {}) {
+function boot() {
   const doc = createDocument(), proto = Object.getPrototypeOf(doc.body);
   proto.getClientRects ||= function () { return this.isConnected ? [{}] : []; };
-  if (on) doc.documentElement.dataset.tweaks = 'wizard/resources-left';
   const box = { load: { cpuLoad: 12, percentUsedMemory: 50, percentUsed: 90, memoryTotal: 16, diskSize: 200, diskUsed: 180 }, ai: [claude(64)], devices: [thisBox()] };
   const ctx = { document: doc, localStorage: { getItem: () => null, setItem() {} }, queueMicrotask, AbortController, Event, console, setTimeout: () => 1, clearTimeout() {}, requestAnimationFrame: f => f(), getComputedStyle: () => ({ visibility: 'visible' }),
     fetch: async url => ({ ok: true, json: async () => url.includes('/load') ? box.load : url.includes('ai-usage') ? { providers: box.ai } : url.includes('devices') ? { devices: box.devices } : { available: true, checks: [] } }) };
@@ -28,13 +27,10 @@ function boot({ on = true } = {}) {
   return { host, R, show, row };
 }
 
-test('off: the page keeps the bars it had; on: only that page changes', async () => {
-  const off = boot({ on: false }); await off.show();
-  assert.equal(off.host.innerHTML.replace(/width:[^"]*/g, ''), off.R.barsHtml().replace(/width:[^"]*/g, ''));
-  assert.deepEqual({ ...off.R.lowest() }, { k: 'hw:disk', label: 'Disk', left: 10, value: '180/200 GB used' });
-  const on = boot(); await on.show();
-  assert.equal(on.host.querySelectorAll('.rs-br').length, 0);
-  assert.match(on.R.barsHtml(), /Disk/, "Home's bars stay as they are");
+test('Home bars stay as they are; only the Settings page draws the rows', async () => {
+  const b = boot(); await b.show();
+  assert.equal(b.host.querySelectorAll('.rs-br').length, 0);
+  assert.match(b.R.barsHtml(), /Disk/);
 });
 
 test('each row says what is left, percentage first, and drains as use rises', async () => {

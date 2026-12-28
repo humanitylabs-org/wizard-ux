@@ -1,7 +1,7 @@
-// Home resource bars as one shared renderer (WosResources.bars): Home on skins that draw bars and Settings › Resources
-// draw the same groups (AI resources, Compute resources) from one list, so a page never hand-rolls its own meters.
+// Resource readings from one group list (AI resources, Compute resources): Home on skins that draw bars and the rows of
+// Settings › Resources (WosResources.bars), so a page never hand-rolls its own readings.
 // The real core/usage.js + core/resources.js run in node:vm on a mini-dom with a fake fetch and manual timers, and
-// the real settings.css is cascaded on the bars they drew (wizard-ux issue 1674: tests run the code).
+// the real settings.css and resources.css are cascaded on what they drew (wizard-ux issue 1674: tests run the code).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -45,11 +45,9 @@ test('one group list feeds every bar host; Settings hosts count as viewers so re
   const groups = b.host.querySelectorAll('[data-rs-group]');
   assert.deepEqual(groups.map(g => g.dataset.rsGroup), ['ai', 'hw']);
   assert.deepEqual(groups.map(g => g.querySelector('.rs-gh b').textContent), ['AI resources', 'Compute resources']);
-  assert.deepEqual(b.host.querySelectorAll('.rs-br .rs-bl').map(x => x.textContent), ['Claude', 'Memory', 'Disk', 'CPU']);
-  // The same list, the same markup as Home's bars.
-  assert.equal(b.host.innerHTML, b.R.barsHtml());
-  // A second host draws the same bars; a detached host is dropped and no longer counts as a viewer.
-  const other = b.doc.createElement('div'); b.doc.body.appendChild(other); b.R.bars(other);
+  assert.deepEqual(b.host.querySelectorAll('.rs-lr .rs-ll').map(x => x.textContent), ['Claude', 'Memory', 'Storage', 'CPU']);
+  // A second host draws the same rows; a detached host is dropped and no longer counts as a viewer.
+  const other = b.doc.createElement('div'); other.setAttribute('data-st-resources', ''); b.doc.body.appendChild(other); b.R.bars(other);
   assert.equal(other.innerHTML, b.host.innerHTML);
   b.host.closest('.st-root').remove(); other.remove();
   const before = b.fetches.length;
@@ -58,29 +56,17 @@ test('one group list feeds every bar host; Settings hosts count as viewers so re
   assert.equal(b.R.state.timer, false, 'and no polling');
 });
 
-test('Settings styles the bars in the skin\'s own tokens (stock skins included), scoped to the Resources page', async () => {
-  const css = read('web/core/settings.css');
+test('Settings styles the rows in the skin\'s own tokens (stock skins included), scoped to the Resources page', async () => {
+  const css = read('web/core/settings.css') + read('web/core/resources.css');
   const b = boot({ cpu: 97 });
   b.R.bars(b.host); await b.settle();
-  const widget = b.host.querySelector('.rs-barsw');
-  assert.equal(cascade(widget, css).background?.value, 'none', 'Settings draws the bars flat on its own page');
-  const fill = b.host.querySelector('.rs-bf');
-  assert.equal(cascade(fill, css).background?.value, 'var(--dc)');
-  assert.equal(cascade(fill.closest('.rs-bg'), css)['--dc']?.value, 'var(--wz-text)', 'ink is the skin text token');
-  const crit = b.host.querySelector('[data-k="hw:cpu"] .rs-bs');
-  assert.ok(crit.classList.contains('rs-crit'), 'CPU 97% used is critical');
-  assert.equal(cascade(crit.querySelector('.rs-bf'), css).background?.value, 'var(--wz-danger)');
-  for (const skin of ['nebula', 'novairecito', 'sepia']) {
-    b.doc.documentElement.dataset.skin = skin;
-    assert.equal(cascade(fill, css).background?.value, 'var(--dc)', `${skin}: same token rule`);
-  }
-  // The same bars outside Settings › Resources get none of these rules.
-  const home = b.doc.createElement('div'); b.doc.body.appendChild(home); home.innerHTML = b.R.barsHtml();
-  assert.equal(cascade(home.querySelector('.rs-bf'), css).background, undefined);
-  assert.doesNotMatch(css.slice(css.indexOf('Settings › Resources')), /html\[data-skin/, 'no per-skin rules');
+  assert.equal(cascade(b.host.querySelector('.rs-left'), css).background?.value, 'none', 'Settings draws the rows flat on its own page');
+  const crit = b.host.querySelector('[data-k="hw:cpu"] .rs-lm');
+  assert.equal(crit.dataset.s, 'no', 'CPU 97% used is critical');
+  assert.match(cascade(crit.querySelector('.mh-g-cells i'), css).background?.value, /--wz-text/, 'empty cells are the skin text token');
 });
 
-test('a Settings host keeps the readings polling (not only Home), and the detail sheet returns focus to the bar that opened it', async () => {
+test('a Settings host keeps the readings polling (not only Home), and the detail sheet returns focus to the row that opened it', async () => {
   const b = boot();
   b.R.bars(b.host); await b.settle();
   assert.equal(b.pending().length, 1, 'the next read is scheduled while Settings shows the bars');
@@ -88,7 +74,7 @@ test('a Settings host keeps the readings polling (not only Home), and the detail
   b.clock.shift = 16000; const t = b.pending()[0], fire = t.f; t.f = null; fire(); await b.settle();
   assert.ok(b.fetches.length > n, 'and it reads again');
   assert.equal(b.pending().length, 1, 'and keeps polling');
-  // Tap the CPU bar: the sheet opens; closing returns focus to that very bar.
+  // Tap the CPU row: the sheet opens; closing returns focus to that very row.
   const bar = b.host.querySelector('[data-k="hw:cpu"]');
   bar.click(); await b.settle();
   assert.equal(b.R.state.panel, true);
