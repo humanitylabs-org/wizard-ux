@@ -224,7 +224,7 @@ test('every WizardOS update is told, and one that ended during a reload does not
   assert.equal(store.has('wos.restart-notice.v1'), false);
 });
 
-test('once back, the line sits in the open chat (not the top pill) when a chat or the dock can show it', () => {
+test('once back, the line sits in the open chat (not the top pill) when a chat can show it', () => {
   const h = setup();
   const lines = [];
   h.ctx.WizReach.noteBack = (text, ms) => { lines.push([text, ms]); return !!text; };
@@ -240,7 +240,7 @@ test('once back, the line sits in the open chat (not the top pill) when a chat o
 test('reach.js noteBack: the back line is painted where the restart note sits and leaves by itself', () => {
   const reachSource = withWebParts(readFileSync(new URL('../web/core/reach.js', import.meta.url), 'utf8'));
   const kids = [], timers = [];
-  const host = { children: kids, appendChild(c) { c.parentElement = host; kids.push(c); return c; }, querySelector: sel => (sel === '[data-restart-notice]' ? kids.find(c => 'restartNotice' in c.dataset) || null : null) };
+  const host = { children: kids, classList: { contains: c => c === 'ch-compose' }, appendChild(c) { c.parentElement = host; kids.push(c); return c; }, querySelector: sel => (sel === '[data-restart-notice]' ? kids.find(c => 'restartNotice' in c.dataset) || null : null) };
   const el = () => ({ dataset: {}, classList: { toggle() {} }, innerHTML: '', setAttribute() {}, addEventListener() {}, remove() { kids.splice(kids.indexOf(this), 1); } });
   const document = { hidden: true, documentElement: { dataset: {} }, body: {}, createElement: el, addEventListener() {},
     querySelectorAll: sel => (sel === '[data-restart-notice]' ? kids.filter(c => 'restartNotice' in c.dataset) : []) };

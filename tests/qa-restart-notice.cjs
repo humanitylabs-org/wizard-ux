@@ -5,7 +5,7 @@
 //      notice the shutdown hook sends: "System update", about 2 min; the pill must say so within a few seconds;
 //   2. the service is stopped the way docker stops it (SIGTERM) and stays down 20 s: the pill keeps the notice and
 //      counts; no Troubleshoot;
-//   3. it starts again: "Back after a restart (system update, 1 min)" in the chat (above the voice dock here);
+//   3. it starts again: "Back after a restart (system update, 1 min)" in the top pill for 8 s (no chat is open);
 //   4. an unplanned drop (SIGKILL, no notice): "Can't reach your server since HH:MM · retrying", no Troubleshoot yet.
 // QA_SWITCH=off runs the same steps with the switch off and expects the old pill ("Reconnecting…") throughout.
 // Shots and report.json go to QA_OUT. Every read other than the service's own health / changes / notice is synthetic.
@@ -112,13 +112,13 @@ function announce() {
     // 3. Back.
     await startService();
     await page.evaluate(() => window.WizLive.refresh());
-    // Switch on: the line sits in the chat, beside the message box or above the voice dock (core/reach.js noteBack).
+    // No chat is open here, so the line is the top pill for 8 s (wizard-ux issue 3312; in a chat: qa-restart-back-line.cjs).
     const note = async () => (await page.locator('[data-restart-notice]').allInnerTexts().catch(() => [])).join(' ').replace(/\s+/g, ' ').trim();
     await page.waitForFunction(() => /Back/.test((document.getElementById('wxBanners')?.innerText || '') + ([...document.querySelectorAll('[data-restart-notice]')].map(n => n.innerText).join(' '))), null, { timeout: 20000 }).catch(() => {});
     report.back = await pill(); report.back_in_chat = await note();
     await page.screenshot({ path: path.join(out, `back-${tag}.png`) });
     await nap(9000);
-    report.back_in_chat_10s = await note();
+    report.back_10s = await pill() + await note();
     // 4. An unplanned drop.
     await stopService('SIGKILL');
     await page.evaluate(() => window.WizLive.refresh());
@@ -131,9 +131,9 @@ function announce() {
       assert.match(report.before_down, /is restarting · System update Usually back in about 2 min · 0:0\d/);
       assert.match(report.down_20s, /is restarting · System update Usually back in about 2 min · 0:[2-3]\d/);
       assert.equal(report.down_troubleshoot, 0);
-      assert.match(report.back_in_chat, /Back after a restart \(system update, 1 min\)/);
-      assert.doesNotMatch(report.back, /Back/, 'one line, in the chat, not also in the top pill');
-      assert.match(report.back_in_chat_10s, /Back after a restart/, 'still there a little later');
+      assert.match(report.back, /Back after a restart \(system update, 1 min\)/);
+      assert.equal(report.back_in_chat, '', 'one line, in the top pill, no panel over the page');
+      assert.equal(report.back_10s, '', 'gone a little later');
       assert.match(report.unplanned, /Can’t reach your server since \d{1,2}:\d\d( [AP]M)? · retrying/);
       assert.equal(report.unplanned_troubleshoot, 0);
     } else {
