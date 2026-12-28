@@ -57,9 +57,12 @@ function projects({ on = true, chans = [CHAN('trip', { coordinator: 'coord' })],
   const rowAgent = s => s.agent || 'hermes', CH = {}, calls = [], drafts = [], t0 = { rec: '' }, chatVars = { chanView: 'activity' }, W = { w: { id: 'w', agent } };
   const spacesOf = id => (id === 'coord' ? ['trip'] : MEMBERS[id] || []).map(k => SPACES[k]);
   const inChannel = (c, s) => c.general ? !spacesOf(s.id).length : spacesOf(s.id).some(sp => sp.id === c.id) && rowAgent(s) === c.agent;
+  // the real chanSpaceOf (core/chats-chanbox.js)
+  vm.runInContext(read('web/core/chats-chanbox.js'), ctx);
+  const box = ctx.WizCore.chatsParts.chanbox({ AGS: () => ({ isOther: a => !!a && a !== 'hermes' }), ch: id => (CH[id] ||= {}), CH, chanOpen: () => null, KIT: {}, OUTBOX: {}, W });
   const P = ctx.WizCore.chatsParts.projects({
     actNeeds: s => !!s.needs, ago: () => '1h', AGS: () => ({ defaultId: () => 'hermes', isOther: a => !!a && a !== 'hermes' }), attOf: () => null, ch: id => (CH[id] ||= {}), chanAt: s => s.at, chanElsewhere: () => false, chanFace: c => FACE(c.name ?? c),
-    chanFeedRows: (c, all) => all.filter(s => inChannel(c, s)), chanModelEmoji: async () => {}, chanOpen: () => null, channelsFor: (w, { archived = false } = {}) => chans.filter(c => !!c.archived === archived).map(c => ({ id: c.id, name: c.name })), chatsBack: w => { calls.push(['back', w.id]); w.thread = null; }, renderChatList: () => {}, chanStore: () => ({ channels: chans }), CHAN_STORE_MAX: 40, chatVars,
+    chanFeedRows: (c, all) => all.filter(s => inChannel(c, s)), chanModelEmoji: async () => {}, chanOpen: () => null, channelsFor: (w, { archived = false } = {}) => chans.filter(c => !!c.archived === archived).map(c => ({ id: c.id, name: c.name })), chanSpaceOf: w => box.chanSpaceOf(w), chatsBack: w => { calls.push(['back', w.id]); w.thread = null; }, renderChatList: () => {}, chanStore: () => ({ channels: chans }), CHAN_STORE_MAX: 40, chatVars,
     clip: (s, n) => String(s).slice(0, n), closeSpacePicker: () => {}, elOf: () => null, esc, ibTagFace: () => ({ ti: ' ch-ti-1', av: '<i></i>' }), H: { recordingFor: () => t0.rec }, ibThreadRow: s => `<a data-chopen="${s.id}"></a>`, inChannel,
     isWorking: s => !s.archived && s.status === 'running', LIVE: { sessionsFor: a => rows.filter(s => a ? s.agent === a : true), chanStore: { patch: async b => { calls.push(['patch', b]); return { ok: true }; }, coordinator: async id => { calls.push(['coordinator', id]); return 'made-' + id; } } }, norm: s => String(s).toLowerCase(),
     openChannelSheet: () => {}, openChat: (id, sid) => calls.push(['open', id, sid]), openNewDraft: (id, resume, into) => { drafts.push(into); W.w.thread = '__new__'; W.w.newIn = into; }, save: () => {}, owner: x => String(x).split('::')[0], renderThreadNow: () => {}, rowAgent, spaceAgent: s => s.agent, spaces: () => Object.values(SPACES), storeAgent: a => a, toast: (...a) => calls.push(['toast', ...a]), W: new Proxy({}, { get: (_, k) => W[k] }), CH, winAgent: w => agent || (w?.focus?.kind === 'agent' ? w.focus.key : ''),
@@ -246,4 +249,10 @@ test('#3317 a new chat\'s project cannot change under a recording voice note', (
   const t = projects({ chans: [CHAN('trip'), CHAN('ops')] }), tap = { target: { closest: s => (s === '[data-pjpick]' ? {} : null) } };
   t.W.w.thread = '__new__'; t.W.w.newIn = { project: 'trip', agent: '' }; t.t0.rec = '__new__';
   assert.equal(t.P.click(tap, 'w', t.W.w), true); assert.match(t.calls.at(-1)[2], /voice note first/); assert.equal(t.W.w.newIn.project, 'trip');
+});
+
+test('#3317 a private agent\'s model picked in a project\'s new chat takes the chat out of the project, and the box says so', () => {
+  const t = projects(); t.W.w.thread = '__new__'; t.W.w.newIn = { project: 'trip', agent: '' };
+  assert.match(t.P.newPick(t.W.w), /Trip/); t.CH.w = { newModel: { model: 'x', agent: 'locked' } };
+  assert.match(t.P.newPick(t.W.w), /None/); assert.equal(t.P.spaceNew(t.W.w), '');
 });

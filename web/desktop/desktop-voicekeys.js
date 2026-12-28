@@ -57,11 +57,10 @@ window.WizCore.desktopParts.voicekeys = function ({ $, C, CHATS, chatsWin, clip,
     return 'busy';
   }
   // A separate chord always starts a new thread, even with an existing thread focused.
-  // The new chat in front was started in a project (core/chats-projects.js): a voice take there is that chat's own.
-  function projectNew() { const f = focused(); return f?.app === 'chats' && f.thread === '__new__' && typeof CHATS.chanSpaceOf?.(f) === 'string' ? { wid: f.id, sid: '__new__' } : null; }
   // Never retarget an in-flight reply/dictation or discard it when the new-voice chord is pressed.
   function talkNew(key = `${MOD}V`) {
-    if (VOICE.state === 'idle') { const c = projectNew() || chanFront(); return c ? chanTalk(c, key) : talk('start', true, key); }
+    // (a new chat in front that was started in a project, core/chats-projects.js: the take is that chat's own)
+    if (VOICE.state === 'idle') { const f = focused(), c = f?.newIn && f.thread === '__new__' && CHATS.chanSpaceOf(f) ? { wid: f.id, sid: '__new__' } : chanFront(); return c ? chanTalk(c, key) : talk('start', true, key); }
     if (['listen','paused'].includes(VOICE.state) && desktopVars.vMode === 'talk' && (desktopVars.vNewChat || desktopVars.vChanKey)) return talk('send');
     toast('🎙', 'Finish the current recording before starting a new voice chat', 2400);
     return 'busy';

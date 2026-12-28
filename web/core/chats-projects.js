@@ -25,7 +25,7 @@ window.WizCore.projectNote = {
     return m ? `${i ? i + '\n\n' : ''}## Memory\n${m}` : i;
   },
 };
-window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, ch, chanAt, chanElsewhere, chanFace, chanFeedRows, chanModelEmoji, chanOpen, channelsFor, chanStore, CHAN_STORE_MAX, chatsBack, chatVars, clip, closeSpacePicker, elOf, esc, H, ibTagFace, ibThreadRow, inChannel, isWorking, LIVE, norm, openChannelSheet, openChat, openNewDraft, owner, renderChatList, renderThreadNow, rowAgent, save, spaceAgent, spaces, storeAgent, toast, W, winAgent }) {
+window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, ch, chanAt, chanElsewhere, chanFace, chanFeedRows, chanModelEmoji, chanOpen, channelsFor, chanSpaceOf, chanStore, CHAN_STORE_MAX, chatsBack, chatVars, clip, closeSpacePicker, elOf, esc, H, ibTagFace, ibThreadRow, inChannel, isWorking, LIVE, norm, openChannelSheet, openChat, openNewDraft, owner, renderChatList, renderThreadNow, rowAgent, save, spaceAgent, spaces, storeAgent, toast, W, winAgent }) {
   const GENERAL = '__general__', RECENT = 5, DONE_SHOWN = 8, WIDE = 900;
   const NOTE = window.WizCore.projectNote;
   const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
@@ -202,7 +202,7 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
    * agent). Set when the draft opens (core/chats.js openChat `into`) or by the picker, read when it is sent; the window's
    * own agent never changes for it. A voice note takes the project along when it starts (core/chats-chanbox.js
    * chanSpaceOf), so leaving the draft or a repaint can't lose it. */
-  const draftIn = w => (w?.thread === '__new__' && rec(w.newIn?.project || '')) || null;
+  const draftIn = w => (w?.thread === '__new__' && rec(chanSpaceOf(w) || '')) || null;
   const pickable = w => projectsFor(w).filter(c => (storeAgent(agentHere(w)) === c.agent));
   function newPick(w) {
     if (!on() || !w || w.thread !== '__new__' || !chanStore()) return '';
@@ -214,7 +214,8 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
     if (H.recordingFor?.() === '__new__' || H.voiceInto?.() === '__new__') { toast('!', 'Send or cancel your voice note first, then change the project', 2600); return; }
     const cur = draftIn(w)?.id || '', opt = (id, t) => `<button type="button" class="ch-fopt${id === cur ? ' on' : ''}" data-pjset="${esc(id)}" aria-pressed="${id === cur}"><span>${esc(t)}</span>${id === cur ? '<b>✓</b>' : ''}</button>`;
     const { wrap } = sheet(tab, 'Start this chat in', `<div class="ch-space-rows">${opt('', 'None (one-off chat)')}${pickable(w).map(c => opt(c.id, nameOf(c))).join('')}</div>`);
-    wrap.addEventListener('click', e => { const b = e.target.closest('[data-pjset]'); if (!b) return; closeSpacePicker(); if (w.thread !== '__new__') return; w.newIn = { project: b.dataset.pjset, agent: winAgent(w) }; save(); renderThreadNow(w); });
+    wrap.addEventListener('click', e => { const b = e.target.closest('[data-pjset]'); if (!b) return; closeSpacePicker(); if (w.thread !== '__new__') return; const m = ch(w.id), agent = winAgent(w);
+      w.newIn = { project: b.dataset.pjset, agent }; if (b.dataset.pjset && m.newModel?.agent && m.newModel.agent !== agent) m.newModel = null; /* (that model's agent can't hold this project) */ save(); renderThreadNow(w); });
     requestAnimationFrame(() => wrap.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true }));
   }
 
