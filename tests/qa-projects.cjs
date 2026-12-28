@@ -112,7 +112,8 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
           if (p === '/wizard/v1/pages/wizard-look/look.json') return r.fulfill({ status: 404, json: { error: 'not_here' } });
           if (p === '/wizard/v1/ui-preferences') return r.fulfill({ json: { migrations: { 'launcher-seed-v1': true, 'launcher.v1': true }, spaces: [], pinnedChats: [] } });
           if (p === '/wizard/v1/setup') return r.fulfill({ json: { first_run: false, seen: true } });
-          if (p === '/wizard/v1/channels') return r.fulfill({ json: { schema: 'wizard.channels/1', sort: 'az', migratedAt: iso(now - D), channels: Object.values(CH).map(c => ({ ...c, count: Object.values(threads).filter(t => t.tags.includes(c.id)).length })), tags: true } });
+          if (p === '/wizard/v1/channels') return r.fulfill({ json: { schema: 'wizard.channels/1', sort: 'az', migratedAt: iso(now - D), channels: Object.values(CH).map(c => ({ ...c, count: Object.values(threads).filter(t => t.tags.includes(c.id)).length })), tags: true, autoTags: true } });
+          if (p === '/wizard/v1/channels/covers') return r.fulfill({ json: { id: u.searchParams.get('id'), covers: ['trains'], learned: ['hotel'], not: [] } });
           if (p === '/wizard/v1/channels/read') return r.fulfill({ json: { schema: 'wizard.channel-reads/1', at: {} } });
           if (p === '/wizard/v1/channels/tags') { const t = threads[u.searchParams.get('sessionId')]; return r.fulfill({ json: { sessionId: u.searchParams.get('sessionId'), tags: t ? t.tags : [] } }); }
           if (p === '/wizard/v1/boomerangs') return r.fulfill({ json: { reminders: [] } });
@@ -250,7 +251,8 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
           await home(); await wait(list, l => l.other.join() === 'qa-none', 'the new chat is in Research, not under Other chats'); await hold('.ch-pjo [data-chopen="qa-none"]'); await shot('13-menu');
           await tapAt('.ch-sheet [data-rsspacepicker]'); await seen('.ch-space-picker').waitFor(); assert.match(await seen('.ch-space-picker').innerText(), /Move to project/); await tapAt('[data-spspace="trip"]');
           await wait(async () => entry.writes, x => x.some(y => y.path === '/wizard/v1/channels/membership' && y.body.sessionId === 'qa-none' && y.body.channelId === 'trip'), 'moved');
-          await hold('.ch-pjc[data-chchan="trip"]'); S.sheet = await seen('.ch-sheet').innerText(); await shot('14-project-menu'); assert.match(S.sheet, /Archive project/); assert.doesNotMatch(S.sheet, /channel|folder/i); await page.keyboard.press('Escape'); await nap(400);
+          await hold('.ch-pjc[data-chchan="trip"]'); S.sheet = await seen('.ch-sheet').innerText(); await shot('14-project-menu'); assert.match(S.sheet, /What goes here/);
+          await tapAt('.ch-sheet [data-rschcovers]'); await nap(500); S.covers = await seen('.ch-covers').innerText(); await shot('18-what-goes-here'); assert.match(S.covers, /go into this project/); assert.match(S.covers, /Learned from your projects/); assert.doesNotMatch(S.covers, /folder|channel/i); await tapAt('.ch-covers [data-rncancel]'); await hold('.ch-pjc[data-chchan="trip"]'); assert.match(S.sheet, /Archive project/); assert.doesNotMatch(S.sheet, /channel|folder/i); await page.keyboard.press('Escape'); await nap(400);
           // archived from its own page: back on the home, folded under Archived projects, one tap from coming back
           await tapAt('.ch-pjc[data-chchan="research"]'); await wait(thread, t => t?.pj && /Research/.test(t.box), 'Research opens');
           await tapAt('[data-pjmenu]'); await seen('.ch-sheet [data-rscharch]').waitFor(); await shot('17-page-menu'); await tapAt('.ch-sheet [data-rscharch]'); await wait(list, l => l.cards.length === 2, 'archived: its card is gone'); assert.equal(await seen('.ch-pjp').count(), 0, 'its page closed');

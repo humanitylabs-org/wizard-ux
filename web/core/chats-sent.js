@@ -577,7 +577,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     const pl = e.target.closest('[data-chpill]'); if (pl && window.WizAppServices?.tookHold?.(pl)) return true; // (the lift after a hold: sentHold)
     if (pl) { if (pl.getAttribute('aria-selected') !== 'true' && !agentTab(w, pl.dataset.chpill)) csGo(w, pl.dataset.chpill); return true; }
     // The urgent alert strip (wizard-ux issue 2483): the alerts, as the Alerts tag shows them today.
-    if (e.target.closest('[data-chalstrip]')) { const a = istAlertsChan(); if (a) csGo(w, '#' + a.id); else toast('!', 'Your Wizard has no Alerts folder to open', 2400); return true; }
+    if (e.target.closest('[data-chalstrip]')) { const a = istAlertsChan(); if (a) csGo(w, '#' + a.id); else toast('!', `Your Wizard has no Alerts ${projects?.on() ? 'list' : 'folder'} to open`, 2400); return true; }
     const t = e.target.closest('[data-chtab]'); if (t) { sentGo(w, t.dataset.chtab); return true; }
     // The title's ▾ (wizard-ux#1957): the shell's switcher sheet (on the desktop a popover under this title, for this
     // window: wizard-ux#2097).

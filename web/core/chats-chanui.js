@@ -89,15 +89,15 @@ window.WizCore.chatsParts.chanui = function ({ agentName, agentRec, ago, AGS, ch
     closeRowSheet();
     el.insertAdjacentHTML('beforeend', `<div class="ch-sheet" role="dialog" aria-label="What goes in ${esc(chanTitle(sp.name))}"><div class="ch-sheet-b ch-rename ch-covers">
       <div class="ch-sheet-t">What goes in ${esc(chanTitle(sp.name))}</div>
-      <p class="ch-covers-help">Chats about any of these go into this folder by themselves. One per line; <code>kind: report</code> matches questions, lookups and reports.</p>
-      <textarea name="covers" rows="7" aria-label="What this channel covers" placeholder="Loading…" disabled></textarea>
+      <p class="ch-covers-help">Chats about any of these go into this ${pjWord() || 'folder'} by themselves. One per line; <code>kind: report</code> matches questions, lookups and reports.</p>
+      <textarea name="covers" rows="7" aria-label="What this ${pjWord() || 'channel'} covers" placeholder="Loading…" disabled></textarea>
       <div class="ch-rename-b"><button type="button" class="wz-button dismiss" data-rncancel>Cancel</button><button type="button" class="go wz-button" data-chcvsave disabled>Save</button></div></div></div>`);
     chatVars.rowSheet = { wid, chan: cid, covers: [] };
     LIVE.chanStore.covers(cid).then(d => {
       const ta = el.querySelector('.ch-covers textarea'), go = el.querySelector('[data-chcvsave]'); if (!ta || chatVars.rowSheet?.chan !== cid) return;
       if (!d) { ta.placeholder = 'Not available right now'; return; }
       chatVars.rowSheet.covers = d.covers; ta.value = d.covers.join('\n'); ta.placeholder = 'clips\npodcast\nkind: report'; ta.disabled = false; if (go) go.disabled = false;
-      const learned = d.learned.length ? `<p class="ch-covers-help">Learned from your folders: ${esc(d.learned.slice(-6).join(', '))}</p>` : '';
+      const learned = d.learned.length ? `<p class="ch-covers-help">Learned from your ${pjWord() || 'folder'}s: ${esc(d.learned.slice(-6).join(', '))}</p>` : '';
       if (learned) ta.insertAdjacentHTML('afterend', learned);
       ta.focus();
     });

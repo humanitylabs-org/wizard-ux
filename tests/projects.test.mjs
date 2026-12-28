@@ -309,3 +309,9 @@ test('#3317 the agent of a project\'s new chat counts only while Projects is on,
   assert.equal(ctx.f(W.w), 'ops'); assert.equal(ctx.f({ id: 'w::side', thread: null }), '', 'the list beside it stays as it was');
   W.w.thread = 'other'; assert.equal(ctx.f(W.w), ''); W.w.thread = '__new__'; on = false; assert.equal(ctx.f(W.w), '', 'switched off');
 });
+
+test('#3317 with Projects on taking a chat out of nothing says project; off, folder', () => {
+  const src = read('web/core/chats-setup.js'), a = src.indexOf('  function fileInGeneral('), b = src.indexOf('\n  }\n', a) + 4; let on = true; const toasts = [];
+  const ctx = vm.createContext({ spacesOf: () => [], chanTags: () => true, spaceMember: () => true, toast: (i, t) => toasts.push(t) }); ctx.WizCore = { projectsOn: () => on };
+  vm.runInContext(src.slice(a, b) + ';this.f = fileInGeneral;', ctx); ctx.f('x', ''); on = false; ctx.f('x', ''); assert.deepEqual(toasts, ['Not in a project', 'Not in a folder']);
+});

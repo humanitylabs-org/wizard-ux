@@ -217,7 +217,7 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
     // A recording note already goes where it was started: what the box says stays true until it is sent.
     if (H.recordingFor?.() === '__new__' || H.voiceInto?.() === '__new__') { toast('!', 'Send or cancel your voice note first, then change the project', 2600); return; }
     const cur = draftIn(w)?.id || '', opt = (id, t) => `<button type="button" class="ch-fopt${id === cur ? ' on' : ''}" data-pjset="${esc(id)}" aria-pressed="${id === cur}"><span>${esc(t)}</span>${id === cur ? '<b>✓</b>' : ''}</button>`;
-    const { wrap } = sheet(tab, 'Start this chat in', `<div class="ch-space-rows">${opt('', 'None (one-off chat)')}${pickable(w).map(c => opt(c.id, nameOf(c))).join('')}</div>`);
+    const { wrap } = sheet(tab, 'Start this chat in', `<div class="ch-space-rows">${opt('', 'None (one-off chat)')}${pickable(w).map(c => opt(c.id, nameOf(c))).join('')}${projectsFor(w).length > pickable(w).length ? '<p class="ch-pj-teach">Another agent’s project starts its chats from its own page.</p>' : ''}</div>`);
     wrap.addEventListener('click', e => { const b = e.target.closest('[data-pjset]'); if (!b) return; closeSpacePicker(); if (w.thread !== '__new__') return; const m = ch(w.id), agent = winAgent(w);
       if (b.dataset.pjset && m.newModel?.agent && m.newModel.agent !== agent) { toast('!', 'A private agent’s chat can’t join this project · pick another model first', 3200); return; }
       w.newIn = { project: b.dataset.pjset, agent }; save(); renderThreadNow(w); });
