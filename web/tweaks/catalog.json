@@ -32,7 +32,8 @@
     "wizard/compact-settings",
     "wizard/projects",
     "wizard/quick-file-share",
-    "wizard/scheduled-app-checks"
+    "wizard/scheduled-app-checks",
+    "wizard/draft-dividers"
   ],
   "defaults": [],
   "promotedDefaults": [],
