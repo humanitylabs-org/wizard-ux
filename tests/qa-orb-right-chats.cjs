@@ -126,7 +126,7 @@ async function run(browser, width) {
       }
       check(!c.clicked.voice || c.clicked.voice === 'idle', `${width}: the click on New chat starts no voice take (${c.clicked.voice})`);
       check(c.clicked.isNew === 'true', `${width}: the click on New chat opens a new chat (${JSON.stringify(c.clicked)})`);
-      check(c['right over'].mode === 'over', `${width}: Back slides the folded list open over the page (${c['right over'].mode})`);
+      check(c['right over'].mode === 'open', `${width}: Back shows the folded list docked beside the chat (wizard-ux issue 3306) (${c['right over'].mode})`);
       for (const f of c['right over'].foot) check(f.ok, `${width} right over: a click on ${f.name} reaches it`);
       const h = c['right new chat'];
       for (const [k, s] of Object.entries({ 'right open': c['right open'], 'new chat': h })) check(s.label && s.plus && apart(s.label, s.plus), `${width} ${k}: the model name is clear of the box's + (${JSON.stringify(s.label)} ${JSON.stringify(s.plus)})`);

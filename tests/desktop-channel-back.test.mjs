@@ -332,6 +332,7 @@ test('listBack: the list one level up whenever it is not beside the chat; chatBa
   assert.equal(side({ peek: true, mode: 'full' }).want(), 'over', 'full screen: Back peeks the list over');
   assert.equal(side({ peek: true, innerWidth: 600 }).want(), 'over', 'narrow too');
   assert.equal(side({ innerWidth: 600 }).want(), 'rail'); assert.equal(side({ folded: true }).want(), 'rail');
+  assert.equal(side({ peek: true, folded: true }).want(), 'open', 'folded in a wide window: Back docks the list beside the chat, never over it (wizard-ux issue 3306)');
   assert.equal(side({ peek: true }).want(), 'open', 'wide, not folded: peek means nothing, the list is beside');
   { const s1 = side({ peek: true, offPeek: () => { s1.released = true; } }); s1.sync(); assert.equal(s1.peek, false, 'the list beside again: peek ends'); assert.equal(s1.released, true); }
   { const s2 = side({ peek: true, mode: 'full', root: { dataset: { aadSide: 'over' } } }); s2.sync(); assert.equal(s2.peek, true); assert.equal(s2.painted, undefined, 'full screen keeps it'); }

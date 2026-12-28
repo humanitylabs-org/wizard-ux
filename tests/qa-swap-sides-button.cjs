@@ -3,7 +3,8 @@
 // desktop with a synthetic box (no owner data, every write answered locally):
 //   - last in the bar, seen only while Split View shows two panes, with Search and the two view buttons never
 //     moving; not in the narrow window or on the phone.
-//   - app + app and AI chats + app, either order: the two trade places, the divider holds to the pixel, neither frame
+//   - app + app and AI chats + app, either order: the two trade places, the divider holds to the pixel (beside AI chats it
+//     gives way just enough for the docked list and its chat, 680 px: wizard-ux issue 3306, fit() below), neither frame
 //     loads again, the scroll, page, draft and text focus stay, the same app stays named in the bar; again: as before.
 //   - Enter and Space on the focused button; the lock goes with its app; Full screen and Half screen after a swap; a
 //     reload keeps the sides; an app picked in the column afterwards.
@@ -87,6 +88,8 @@ const read = () => {
 
 // Lock left / Lock right in an app header's right-click menu (wizard-ux issue 3283). The menu takes the keyboard while it
 // is open, so the apps' focus is not compared here; their page, scroll and draft are.
+// where the divider at d is once s shows: AI chats' side always has room for its open list (320 px) and its chat (360 px)
+const fit = (d, s, width) => s.list !== 'open' ? d : s.left === 'wizard' ? Math.max(d, s.rail[1] + 680) : s.right === 'wizard' ? Math.min(d, width - 680) : d;
 const KEPT = ['divider', 'rail', 'find', 'modes', 'draft'];
 const still = s => Object.fromEntries(Object.entries(s.frames).map(([id, f]) => [id, [f.id, f.y, f.page, f.draft]]));
 async function lockMenu(browser, width, report, same) {
@@ -109,9 +112,9 @@ async function lockMenu(browser, width, report, same) {
     t.close = () => page.keyboard.press('Escape').then(() => nap(300));
     // choosing item in id's header menu: these sides and lock, with both apps and the divider as they were
     t.lock = async (id, item, want) => {
-      const a = await t.see(`before ${id} ${item}`); await t.choose(id, item);
+      const a = await t.see(`before ${id} ${item}`); t.want ??= a.divider; await t.choose(id, item);
       const b = await t.see(`${id} ${item}, ${want}`); assert.deepEqual([b.left, b.right, b.lock], want, `${id}: ${item}`);
-      same(a, b, `${id} ${item}`, KEPT); assert.deepEqual(still(b), still(a), `${id} ${item}: both apps keep their page, scroll and draft`);
+      same({ ...a, divider: fit(t.want, b, width) }, b, `${id} ${item}`, KEPT); assert.deepEqual(still(b), still(a), `${id} ${item}: both apps keep their page, scroll and draft`);
     };
     t.note = async id => { const f = page.frames().find(f => f.url().includes('/fixture-app/' + id)); await f.click('button'); await f.click('input'); await page.keyboard.type('note ' + id); await nap(300); };
     return t;
@@ -236,7 +239,7 @@ async function lockMenu(browser, width, report, same) {
         assert.ok(a.swap && a.split && a.typingChat, `${k}: the button shows, the draft has the keyboard`);
         await t.swap();
         const b = await t.see(`${k} swapped`); await t.shot(`chats-${start}-swapped`);
-        assert.deepEqual([b.left, b.right], [a.right, a.left], `${k}: traded places`); same(a, b, `${k} swapped`);
+        assert.deepEqual([b.left, b.right], [a.right, a.left], `${k}: traded places`); same({ ...a, divider: fit(a.divider, b, width) }, b, `${k} swapped`); assert.equal(b.list, 'open', `${k}: the chats list stays docked`);
         assert.ok(b.chat[1] - b.chat[0] >= 300, `${k}: the chat keeps a usable width (${b.chat})`);
         assert.ok(a.eye != null && Math.abs(b.eye - a.eye) <= 2, `${k}: the words being read keep their place (${a.eye}, then ${b.eye}: ${words})`);
         await t.swap();
@@ -244,13 +247,14 @@ async function lockMenu(browser, width, report, same) {
         assert.ok(Math.abs(c.eye - a.eye) <= 2, `${k}: and again (${a.eye}, ${c.eye})`);
         // the app in front: its field keeps the keyboard
         await cal.click('input'); await nap(700); const d = await t.see(`${k} app in front`); assert.equal(d.app, 'Calendar');
-        await t.swap(); const e = await t.see(`${k} app in front swapped`); same(d, e, `${k} app in front`); assert.ok(e.frames['wizard-calendar'].typing);
+        await t.swap(); const e = await t.see(`${k} app in front swapped`); same({ ...d, divider: fit(d.divider, e, width) }, e, `${k} app in front`); assert.ok(e.frames['wizard-calendar'].typing);
         await t.page.reload(); await nap(5000);
         const r = await t.see(`${k} reloaded`); assert.deepEqual([r.left, r.right, r.divider], [e.left, e.right, e.divider], `${k}: a reload keeps sides and divider`);
-        // the divider dragged after a swap follows the pointer, and holds through the next one
+        // the divider dragged after a swap follows the pointer, and holds through the next one (1100 px has no room to drag it:
+        // swapped back it is where it began)
         const g = await t.page.locator('.aad-grip[data-grip="app"]').boundingBox(), to = g.x + g.width / 2 + (width > 1200 ? -90 : 0);
         await t.page.mouse.move(g.x + g.width / 2, 400); await t.page.mouse.down(); await t.page.mouse.move(to, 400, { steps: 6 }); await t.page.mouse.up(); await nap(900);
-        const m = await t.see(`${k} dragged`); await t.swap(); const o = await t.see(`${k} dragged swapped`); assert.equal(o.divider, m.divider, `${k}: the dragged divider holds`);
+        const m = await t.see(`${k} dragged`); await t.swap(); const o = await t.see(`${k} dragged swapped`); assert.equal(o.divider, fit(width > 1200 ? m.divider : a.divider, o, width), `${k}: the dragged divider holds`);
         // Full screen and Half screen, then the owner's own hide: a new split has the usual widths again
         await t.page.locator('.aad-gbar [data-mode="full"]').click(); await nap(1200); assert.equal((await t.see(`${k} full`)).swap, null, `${k}: Full screen: no button`);
         await t.page.locator('.aad-gbar [data-mode="half"]').click(); await nap(1800);
