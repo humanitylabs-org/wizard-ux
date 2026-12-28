@@ -548,6 +548,9 @@ window.WizCore.chats = function createChats(H) {
     return LIVE.workGroups([s]).ready.length > 0 && !LIVE.isNew(s) ? ['unread', ...acts] : acts;
   }
   function openRowSheet(wid, sid, nid = '') {
+    // The phone's hold menu offers no Mark done (wizard-ux issue 3290): Archive puts a chat away there, and a request is
+    // handled in its open chat. The desktop's row menu keeps it.
+    const rowDone = globalThis.document?.documentElement?.dataset?.shell !== 'phone';
     // An archived chat older than the list's window is only in the title index (the Archived view draws it from there):
     // it is made readable by id first, so hold, swipe and the context menu still offer Restore (issues 1998, 2225).
     const indexed = () => { const r = LIVE.searchRows?.(winAgent(W[owner(wid)]) || '')?.find(x => x && x.id === sid); if (r) LIVE.rememberSearch?.(r); return r ? rowOf(wid, sid) : null; };
@@ -558,7 +561,7 @@ window.WizCore.chats = function createChats(H) {
     const acts = nid ? ['done', ...(s.read ? ['unread'] : ['snooze'])] : rowActions(s);
     el.insertAdjacentHTML('beforeend', `<div class="ch-sheet" role="dialog" aria-label="${nid ? 'Alert' : 'Thread'} actions"><div class="ch-sheet-b"><div class="ch-sheet-t">${esc(nid ? grp && grp.length > 1 ? `${noteSrcName(s)} · ${grp.length}` : notePlain(s.title) || 'Alert' : s.title)}</div>
       ${nid ? '<button type="button" data-rsopen><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Open</button>' : ''}
-      ${!nid && typeof canMarkDone === 'function' && canMarkDone(s) ? `<button type="button" data-rsmarkdone>${MARK_DONE_SVG}Mark done</button>` : ''}
+      ${!nid && rowDone && typeof canMarkDone === 'function' && canMarkDone(s) ? `<button type="button" data-rsmarkdone>${MARK_DONE_SVG}Mark done</button>` : ''}
       ${nid ? '' : `<button type="button" data-rsrename>${RENAME_SVG}Rename</button>
       ${PIN.on?.() !== false ? `<button type="button" data-part="pin-action" data-rspin>${PIN_SVG}${typeof ibPinWord === 'function' ? ibPinWord(PIN.shown ? PIN.shown(sid, s) : PIN.has(sid)) : PIN.has(sid) ? 'Unpin' : 'Pin'}</button>` : ''}
       ${typeof inboxCanSend === 'function' && inboxCanSend(wid, s) ? `<button type="button" data-rsinbox>${INBOX_SVG}Send to inbox</button>` : ''}

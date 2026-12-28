@@ -1859,6 +1859,12 @@ test('issue 1317: Mark done is offered on a settled thread not already handled',
   const rs = rowSheet({ rows: { t1: s } }); rs.ctx.canMarkDone = f.canMarkDone;
   assert.ok(rs.open('t1').includes('data-rsmarkdone'), 'the row sheet offers Mark done');
   assert.ok(!rs.open('t1', 'n1').includes('data-rsmarkdone'), 'not on a notification row');
+  // Only the desktop's: the phone's hold menu has no Mark done, open ask or not (issue 3290); nothing else changes.
+  const labels = shell => { rs.ctx.document = { documentElement: { dataset: { shell } } }; rs.open('t1'); return rs.buttons().map(b => b.label); };
+  const desk = labels('desktop'), hold = labels('phone');
+  assert.ok(desk.includes('Mark done')); assert.ok(hold.includes('Archive'));
+  assert.deepEqual(hold, desk.filter(l => l !== 'Mark done'));
+  delete rs.ctx.document;
   rs.ctx.canMarkDone = () => false; assert.ok(!rs.open('t1').includes('data-rsmarkdone'));
   // Its tap (the real click handler) closes the sheet and marks that thread done.
   const md = bindClick({ chatVars: { rowSheet: { wid: 'w1', sid: 'b' } } });
