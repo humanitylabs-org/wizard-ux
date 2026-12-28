@@ -34,7 +34,6 @@
     "wizard/quick-file-share",
     "wizard/scheduled-app-checks",
     "wizard/disk-space",
-    "wizard/resources-left",
     "wizard/usb-phone"
   ],
   "defaults": [],

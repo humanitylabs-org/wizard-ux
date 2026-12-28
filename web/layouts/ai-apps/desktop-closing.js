@@ -8,9 +8,16 @@
  * same modules. The body below keeps desktop.js's indentation so `git log -L` and patches port over. */
 export function closingPart({ aadVars, anim, api, closeApp, cX, doneLoading, DRAFT, FEED, feedBack, feedGone, flip, focusFrame, linkBack, mainChats, one, oneSplit, paintSide, paintSplit, panes, pClose, peekable, pTop, pX, reduced, retileSoon, root, wantAppFocus }) {
   let here, paintTop; // late-bound: desktop.js declares these after the call, see bindLate
+  /* An app of a split goes, by any key or button: the other side stays, alone, with its own Hide (desktop-apprail.js;
+   * wizard-ux issues 3307 and 3319: Esc and ⌥W left it in half a window). sp: the split as it was, when already closed. */
+  function splitOff(id, sp = globalThis.WosAppRail?.state) {
+    if (!sp?.split || (sp.left !== id && sp.right !== id)) return false;
+    globalThis.WosAppRail.alone(sp.left === id ? sp.right : sp.left); return true;
+  }
   function hidePanel({ home: goBack = true } = {}) {
     if (!aadVars.pane || aadVars.closing) return !!aadVars.pane;
     globalThis.WosSkinHost?.closed?.('window'); // the app panel hides: a Look that opened it comes back (issue 3095)
+    if (goBack && splitOff(aadVars.pane.id)) return true;
     const was = aadVars.pane, el0 = was.el, w0 = el0.getBoundingClientRect?.().width || 480;
     const finish = () => {
       aadVars.closing = null; if (aadVars.pane !== was) { out?.cancel?.(); aadVars.exitMotion = null; return; }
@@ -83,9 +90,9 @@ export function closingPart({ aadVars, anim, api, closeApp, cX, doneLoading, DRA
   // (in a split the other side stays, alone, as after its Hide)
   api.listen(pClose, 'click', () => {
     if (!aadVars.pane || aadVars.closing) return;
-    const id = aadVars.pane.id, rail = globalThis.WosAppRail, sp = rail?.state;
+    const id = aadVars.pane.id, sp = globalThis.WosAppRail?.state;
     if (!closeApp(id)) return;
-    if (sp?.split && (sp.left === id || sp.right === id)) rail.alone(sp.left === id ? sp.right : sp.left);
+    splitOff(id, sp);
     globalThis.WosSkinHost?.closed?.('window:x');
   });
   // a click anywhere on the app panel's bar hands the keyboard back to the app (its buttons never keep it)

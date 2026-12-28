@@ -1,8 +1,8 @@
 'use strict';
-/* Settings › Resources shows what is left (wizard-ux issue 3318, switch wizard/resources-left), in the real phone and
+/* Settings › Resources shows what is left (wizard-ux issue 3318), in the real phone and
  * desktop shells on a synthetic box. Opens Settings › Resources at each size and skin, reads what is on screen, raises
  * the usage and checks the meters drain. QA_ONLY=phone-412 (one size), QA_SKINS=a,b, QA_OUT=<dir for the shots>,
- * QA_WEB=<another web/ dir>, QA_EXPECT=old (that build has no switch: only the old page's shots). About 2 minutes. */
+ * QA_WEB=<another web/ dir>, QA_STAGE=baseline (a build from before this page: only its shots, no assertions). About 2 minutes. */
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
@@ -25,16 +25,15 @@ const LOW = { load: load(12, 50, 90), ai: ai(64), devices: [BOX] };
 const HIGH = { load: load(93, 88, 97), ai: ai(6), devices: [BOX] };
 const MISSING = { load: { cpuLoad: 12, memoryTotal: 16, diskSize: 200 }, ai: ai(null), devices: [BOX] };
 
-async function open(browser, [name, width, height], skin, on) {
+async function open(browser, [name, width, height], skin) {
   const phone = name.startsWith('phone'), shell = phone ? 'phone' : 'desktop', box = { now: LOW }, errors = [];
   const context = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block' });
   await context.routeWebSocket('**/*', w => w.close());
-  await context.addInitScript(({ skin, shell, on }) => {
+  await context.addInitScript(({ skin, shell }) => {
     if (window !== top || sessionStorage.getItem('qa.seeded')) return;
     sessionStorage.setItem('qa.seeded', '1');
-    for (const [k, v] of Object.entries({ 'wos.shell': shell, 'wux.shell': shell, 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.skin': skin,
-      'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: on ? { 'wizard/resources-left': true } : {} }) })) localStorage.setItem(k, v);
-  }, { skin, shell, on });
+    for (const [k, v] of Object.entries({ 'wos.shell': shell, 'wux.shell': shell, 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.skin': skin })) localStorage.setItem(k, v);
+  }, { skin, shell });
   await context.route('**/*', r => {
     const q = r.request(), u = new URL(q.url()), p = u.pathname;
     if (u.origin !== origin) return r.abort();
@@ -78,16 +77,12 @@ const read = page => page.evaluate(() => {
   return { rows, heads: [...host.querySelectorAll('.rs-gh')].map(h => h.textContent), text: host.textContent, wide: document.documentElement.scrollWidth <= innerWidth };
 });
 (async () => {
-  const browser = await chromium.launch(), old = process.env.QA_EXPECT === 'old';
+  const browser = await chromium.launch(), old = process.env.QA_STAGE === 'baseline';
   try {
     for (const size of SIZES) for (const skin of SKINS) {
       const tag = `${size[0]} ${skin}`;
-      const off = await open(browser, size, skin, false);
-      assert.equal(await off.page.evaluate(() => document.querySelectorAll('[data-st-resources] .rs-br').length), 6, `${tag}: switch off keeps the old bars`);
-      assert.match(await off.page.evaluate(() => document.querySelector('[data-st-resources]').textContent), /Disk/, `${tag}: switch off still says Disk`);
-      await off.shot('off'); await off.context.close();
-      if (old) continue;
-      const t = await open(browser, size, skin, true);
+      const t = await open(browser, size, skin);
+      if (old) { await t.shot('before'); await t.context.close(); continue; }
       const by = rows => Object.fromEntries(rows.map(r => [r.k, r])), sane = (r, when) => { for (const x of r.rows) assert.ok(x.fits && x.apart && x.oneLine, `${tag} ${when}: ${x.k} fits ${JSON.stringify(x)}`); assert.ok(r.wide, `${tag} ${when}: no sideways scroll`); };
       await t.set(LOW);
       const a = await read(t.page), A = by(a.rows); await t.shot('on'); sane(a, 'low use');
@@ -109,7 +104,11 @@ const read = page => page.evaluate(() => {
       assert.doesNotMatch(m.text, /\b0% /, `${tag}: a missing reading is never 0%`);
       await t.set({ ...LOW, devices: TWO });
       const w = await read(t.page), W = by(w.rows); await t.shot('on-two'); sane(w, 'two machines');
-      assert.equal(W['hw:mem'].value, '20% left · 10/48 GB free'); assert.match(W['hw:mem'].by, /Wizard box 50% left.*Studio Mac 5% left/);
+      assert.equal(W['hw:mem'].value, '20% left · 10/48 GB free');
+      // A big disk's longer words still fit on their row.
+      await t.set({ ...LOW, load: { ...LOW.load, percentUsed: 45, diskSize: 1800 } });
+      const tb = await read(t.page); await t.shot('on-tb'); sane(tb, 'big disk');
+      assert.equal(by(tb.rows)['hw:disk'].value, '55% left · 990 GB/1.8 TB free'); assert.match(W['hw:mem'].by, /Wizard box 50% left.*Studio Mac 5% left/);
       // The row still opens the Home pop-up, and closing it comes back to the row.
       await t.set(LOW);
       await t.page.evaluate(() => document.querySelector('[data-st-resources] [data-k="hw:mem"]').click());

@@ -3,6 +3,7 @@
 // side does: it fills the main area and its header has its Hide. Before, the other app stayed beside the chat list with
 // no button to hide it. Every way to close (the right-click menu, the column's ✕, a middle click, ⌥W), either app, the
 // sides swapped, a third app open, AI chats as a side; what was typed in the app that stays is kept; the narrow window.
+// Hidden by a key (Esc, ⌥W on an app kept in the column) ends the same way (wizard-ux issue 3319).
 // Synthetic box (tests/qa-desktop-boot.cjs). Run: QA_PLAYWRIGHT=<playwright> QA_OUT=<dir> node tests/qa-split-app-closed.cjs
 const assert = require('node:assert/strict'), path = require('node:path');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -32,6 +33,9 @@ const CLOSE = {
   '✕': async (p, id) => { await p.locator(row(id)).hover(); await nap(400); await p.locator(row(id) + ' .aad-vtx').click(); },
   middle: async (p, id) => { await p.locator(row(id)).click({ button: 'middle' }); },
   '⌥W': async p => { await p.keyboard.press('Alt+w'); },
+  // (hidden by a key, not closed: wizard-ux issue 3319; ⌥W hides an app kept in the Apps column)
+  Esc: async p => { await p.keyboard.press('Escape'); },
+  '⌥W, kept': async p => { await p.keyboard.press('Alt+w'); },
 };
 const field = (p, id) => p.frameLocator(`iframe[src*="/${id}/"]`).locator('#field');
 // — (or ✕) in the header of the side showing id
@@ -42,12 +46,12 @@ const hideSide = (p, id) => p.evaluate(id => { const s = window.WosAppRail.state
   const only = process.env.QA_ONLY || '';
   // [name, second app or AI chats, the app that closes, the ways, prepare]
   const cases = [
-    ['left app', 'notes', 'importer', ['menu', '✕', 'middle', '⌥W']],
+    ['left app', 'notes', 'importer', ['menu', '✕', 'middle', '⌥W', 'Esc', '⌥W, kept']],
     ['right app', 'notes', 'notes', ['menu', '✕', 'middle']],
     ['left app, locked', 'notes', 'importer', ['menu'], p => p.evaluate(() => window.WosAppRail.lock('left'))],
-    ['right app, sides swapped', 'notes', 'importer', ['menu'], p => p.evaluate(() => window.WosAppRail.swap())],
+    ['right app, sides swapped', 'notes', 'importer', ['menu', 'Esc', '⌥W, kept'], p => p.evaluate(() => window.WosAppRail.swap())],
     ['left app, a third app open', 'notes', 'importer', ['menu'], null, 'messenger'],
-    ['app beside AI chats', 'wizard', 'importer', ['menu', '✕']],
+    ['app beside AI chats', 'wizard', 'importer', ['menu', '✕', 'Esc', '⌥W, kept']],
   ];
   try {
     for (const [name, second, gone, ways, prepare, third] of cases) {
@@ -55,7 +59,7 @@ const hideSide = (p, id) => p.evaluate(id => { const s = window.WosAppRail.state
       const stays = second === 'wizard' ? 'wizard' : gone === 'importer' ? 'notes' : 'importer';
       let want = null;
       for (const how of ['hide', ...ways]) {
-        b = await start(browser, how === 'menu' || how === 'hide' ? ['importer', 'notes'] : ['messenger']); const p = b.page, at = `${name}, ${how}`;
+        b = await start(browser, ['menu', 'hide', 'Esc', '⌥W, kept'].includes(how) ? ['importer', 'notes'] : ['messenger']); const p = b.page, at = `${name}, ${how}`;
         if (third) await open(p, third);
         await open(p, 'importer'); await p.evaluate(id => window.WosAppRail.openSplit(id), second); await nap(1800);
         if (prepare) { await prepare(p); await nap(400); }
