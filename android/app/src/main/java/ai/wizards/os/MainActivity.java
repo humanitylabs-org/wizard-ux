@@ -346,6 +346,8 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         if (ai.wizards.os.device.AppState.origin(this).isEmpty()) {
             startActivity(new Intent(this, ConnectActivity.class)); finish(); return;
         }
+        // An app's icon opens the main Wizard, before this window makes a page of its own (wizard-ux issue 3161).
+        if (this instanceof AppSessionActivity && ((AppSessionActivity) this).handToWizard()) return;
         // Recovery mode (wizard-ux issue 1775, on for everyone): the last start froze
         // or never finished, so this one is the shell only with the meeting recorder and uploads paused.
         final boolean recoveryStart = !(this instanceof AppSessionActivity) && StartGuard.begin(this);
@@ -1132,6 +1134,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
     }
 
     private boolean pinned() { return this instanceof AppSessionActivity; }
+    boolean pagePainted() { return pagePainted; }
 
     /** Wizard-ux issue 3161: the page being watched committed since its load began (navStarted; a reloadPage keeps it). */
     private boolean pageAnswered;
@@ -3041,8 +3044,9 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         public boolean openAppWindow(String appId, String path, String name) {
             return MainActivity.this.openAppWindow(appId, path, name);
         }
-        /* ---- App icons open the main Wizard (wizard-ux issue 2713, switch wizard/app-icons-open-wizard, off by default):
-         * an app's own window (its home-screen icon) hands its app to the main Wizard and closes; false keeps it. ---- */
+        /* ---- App icons open the main Wizard (wizard-ux issue 2713): an app's own window hands its app to the main Wizard
+         * and closes; false keeps it. An icon tap goes there before any page loads (AppSessionActivity.handToWizard,
+         * issue 3161); this is for a window that loaded its page all the same (a link's window loaded again). ---- */
         @JavascriptInterface
         public boolean openAppInWizard(String appId) {
             if (!(MainActivity.this instanceof AppSessionActivity)) return false;

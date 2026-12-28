@@ -60,6 +60,9 @@ import static org.junit.Assert.*;
  *     the diagnostics ring with the window (app-session:qa-pin).
  *  5. (wizard-ux issue 3161) The box drops off the route (every request held, as on a stale tunnel) while the pinned
  *     icon opens, then comes back after ~20 s: the app lands within a few seconds of the box answering, no tap.
+ *  6. (wizard-ux issue 3161, 28 Dec) The app's home-screen icon opens the main Wizard straight away: no page is asked
+ *     for the app's own window, no Connecting, also with the box out of reach and over a window still waiting.
+ *  Steps 1 to 5 are the app's own window, which a link to a page inside the app still opens.
  * Run by {@link DeviceBridgeE2eTest}. Numbers and screenshots go to logcat (tags WizardPinQa, PinShot).
  */
 final class PinInstantScenario {
@@ -296,6 +299,41 @@ final class PinInstantScenario {
             device.pressHome();
             SystemClock.sleep(1200);
 
+            // 6. the app's icon (wizard-ux issue 3161, 28 Dec): the main Wizard at once, with nothing asked for the app's own window
+            close(c);
+            box.clear();
+            long t6 = tapIcon(c);
+            long up6 = waitMain(device, "Main Wizard: " + APP, t6, 30000);
+            assertNoAppWindow(c, "icon, box up");
+            assertFalse("icon: no page of the app's own window was asked for; box saw " + box.files(), box.saw("GET /wizard-os-home/?app-session="));
+            device.pressHome();
+            SystemClock.sleep(1200);
+            // 6b. the box is out of reach (every request held, as on a sleeping tunnel) with Wizard already running
+            box.clear();
+            box.down = true;
+            long t6b = tapIcon(c);
+            long asleep6 = waitMain(device, "Routed to " + APP + " x1", t6b, 8000);
+            assertNull("icon, box out of reach: no Connecting", device.findObject(By.text("Connecting to your Wizard…")));
+            assertNoAppWindow(c, "icon, box out of reach");
+            shot(device, c, "icon-box-down");
+            Log.i(TAG, "icon: the main Wizard with the app after " + up6 + " ms (box up), " + asleep6 + " ms (box out of reach)");
+            box.down = false;
+            device.pressHome();
+            SystemClock.sleep(1200);
+            // 6c. the app's own window (from a link) never got its page: the icon goes to the main Wizard, not back to the wait
+            box.down = true;
+            open(c);
+            waitResumed(10000);
+            SystemClock.sleep(3000);
+            long t6c = tapIcon(c);
+            long left6 = waitMain(device, "Routed to " + APP + " x2", t6c, 8000);
+            SystemClock.sleep(1000);
+            assertNoAppWindow(c, "icon over a window still waiting");
+            Log.i(TAG, "icon over a window still waiting: the main Wizard after " + left6 + " ms");
+            box.down = false;
+            device.pressHome();
+            SystemClock.sleep(1200);
+
             Log.i(TAG, "pin instant open scenario passed");
         } finally {
             pinIcon(c, false);
@@ -367,11 +405,38 @@ final class PinInstantScenario {
         return true;
     }
 
+    /** The app's own window: since icons open the main Wizard, a link to a page inside the app is what opens it. */
     private static long open(Context c) {
         long t0 = SystemClock.uptimeMillis();
         c.startActivity(new Intent(c, AppSessionActivity.class).setAction(Intent.ACTION_VIEW)
-                .setData(HomeScreenShortcuts.taskUri(c, APP)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                .setData(HomeScreenShortcuts.taskUri(c, APP)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra(AppWindows.EXTRA_PATH, "/" + APP + "/"));
         return t0;
+    }
+
+    /** A tap on the app's home-screen icon: the very intent its shortcut carries (HomeScreenShortcuts.pin). */
+    private static long tapIcon(Context c) {
+        long t0 = SystemClock.uptimeMillis();
+        c.startActivity(new Intent(c, AppSessionActivity.class).setAction(Intent.ACTION_VIEW)
+                .setData(HomeScreenShortcuts.taskUri(c, APP)).addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT | Intent.FLAG_ACTIVITY_NEW_TASK));
+        return t0;
+    }
+
+    private static boolean mainWizard(Activity a) { return a instanceof MainActivity && !(a instanceof AppSessionActivity); }
+
+    /** ms from the tap until the main Wizard, in front, shows `text`; fails after `ms`. */
+    private static long waitMain(UiDevice device, String text, long t0, long ms) throws InterruptedException {
+        assertTrue("icon: the main Wizard shows '" + text + "'", QaPage.waitText(device, PinInstantScenario::mainWizard, text, ms));
+        return SystemClock.uptimeMillis() - t0;
+    }
+
+    /** The app's own window is not there: not in front and not left behind in Recents. */
+    private static void assertNoAppWindow(Context c, String when) {
+        for (ActivityManager.AppTask t : c.getSystemService(ActivityManager.class).getAppTasks()) {
+            Intent base = null;
+            try { base = t.getTaskInfo().baseIntent; } catch (RuntimeException gone) { /* already gone */ }
+            assertFalse(when + ": no window of the app's own", base != null && base.getData() != null && APP.equals(base.getData().getQueryParameter("app")));
+        }
     }
 
     /** The pinned window's task goes, so the next open is a cold one. */
@@ -539,6 +604,12 @@ final class PinInstantScenario {
                         + "var f=document.createElement('iframe');f.src='" + (redirectStart ? "/qa-pin/start" : "/qa-pin/") + "';f.style.cssText='border:0;width:100vw;height:100vh;display:block';"
                         + "f.addEventListener('load',function(){requestAnimationFrame(function(){setTimeout(function(){try{WizardOSNative.pinShown()}catch(e){}},120)})});"
                         + "document.body.appendChild(f);</script>";
+                } else if (path.equals("/wizard-os-home/") || path.startsWith("/wizard-os-home/?open=")) {
+                    // The main Wizard, as far as an icon needs it: which app it opened, and its link router.
+                    cache = "no-store";
+                    out = "<!doctype html><meta charset='utf-8'><body><h1 id='m'></h1><script>var n=0,m=document.getElementById('m'),o=function(u){return new URL(u).searchParams.get('open')||'home'};"
+                        + "m.textContent='Main Wizard: '+o(location.href);"
+                        + "window.WizCore={deeplink:{ready:true,route:function(u){m.textContent='Routed to '+o(u)+' x'+(++n);return true}}};</script>";
                 } else if (path.equals("/wizard-os-home/shell-health")) {
                     type = "application/json"; out = "{\"ok\":true}";
                 } else if (path.equals("/qa-pin/start")) {

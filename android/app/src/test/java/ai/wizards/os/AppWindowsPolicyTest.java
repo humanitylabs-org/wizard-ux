@@ -76,4 +76,14 @@ public class AppWindowsPolicyTest {
         while (long_.length() <= 64) long_.append('a');
         assertNull(AppWindowsPolicy.inWizardPath(long_.toString()));
     }
+
+    // wizard-ux issue 3161: an icon tap needs no page from the box to open the main Wizard; only a link to a page inside
+    // the app keeps the app's own window.
+    @Test public void anIconOpensTheMainWizardWithoutAskingTheBox() {
+        assertTrue(AppWindowsPolicy.opensInWizard("messenger", ""));
+        assertTrue(AppWindowsPolicy.opensInWizard("messenger", null));
+        assertFalse(AppWindowsPolicy.opensInWizard("messenger", "/messenger/#chat=1"));
+        assertFalse("an id the shell's link doesn't take keeps its window", AppWindowsPolicy.opensInWizard("a_b", ""));
+        assertFalse(AppWindowsPolicy.opensInWizard(null, ""));
+    }
 }

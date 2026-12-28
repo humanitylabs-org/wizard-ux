@@ -65,4 +65,10 @@ public final class AppWindowsPolicy {
         if (appId == null || !appId.matches("[A-Za-z0-9-]{1,64}")) return null;
         return "/wizard-os-home/?open=" + appId + "&iw=1";
     }
+
+    /** An app's icon opens the main Wizard straight away, with nothing read from the box first (wizard-ux issue 3161).
+     *  A link to a page inside the app (`path`) keeps the app's own window. */
+    static boolean opensInWizard(String appId, String path) {
+        return (path == null || path.isEmpty()) && inWizardPath(appId) != null;
+    }
 }

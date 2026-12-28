@@ -23,8 +23,10 @@ An app's own icon is a way into the main Wizard, not a separate app. `core/home-
 sees `?app-session=<id>` (every existing icon, shortcut and installed web app) and, before anything is drawn, moves the
 page to the shell's own `?open=<id>&iw=1` link (`core/deeplink.js`; `core/shell.js` then picks phone or desktop), so
 the app opens in the app slot / panel with the shell's bar, orb and Chats; nothing has to be reinstalled. In the
-Android app (Phone 0.10.124 and later) the icon's `AppSessionActivity` calls `WizardOSNative.openAppInWizard(id)`: it
-starts the one `MainActivity` task (singleTask, so an open Wizard is reused, or freshly booted when Android evicted
+Android app the icon's `AppSessionActivity` goes there itself, before it makes a page or asks the box for anything
+(`handToWizard`, Phone 0.10.144, wizard-ux#3161: loading `?app-session=` first left the icon on Connecting while the box
+was out of reach). Phone 0.10.124 to 0.10.143 loaded that page, which called `WizardOSNative.openAppInWizard(id)`. Either
+way it starts the one `MainActivity` task (singleTask, so an open Wizard is reused, or freshly booted when Android evicted
 its task) at that link and removes its own task. The `iw=1` marker (`AppWindowsPolicy.inWizardPath`) tells
 `core/deeplink.js` this boot came from an app's icon, not a true outside link (a notification's Open), so it never
 also asks the native bridge for the app's own window (Codex P1, wizard-ux#2778): without it a fresh boot (the task
