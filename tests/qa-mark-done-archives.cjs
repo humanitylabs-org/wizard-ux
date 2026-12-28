@@ -7,7 +7,9 @@
 //   appr  an approval ask ("Reply ship to send it"): Mark done starts a turn in that thread (one owner message, a
 //         reply-button tap "Tapped Mark done · <ask>") and archives it.
 // Surfaces: the thread's Needs you line (all), the row menu in the list (QA_SURFACE=menu), the thread's action row
-// (QA_SURFACE=row). Main (Archimedes) and routed (host profile, container, restricted) threads. Phone 412x915 and
+// (QA_SURFACE=row). The phone's row menu (a finger hold) has no Mark done (wizard-ux issue 3290): there QA_SURFACE=menu
+// checks its actions, and that Archive (its "waiting on you" stop, Undo) never resolves or approves the request; `fin` is
+// a finished chat with nothing to do. Main (Archimedes) and routed (host profile, container, restricted) threads. Phone 412x915 and
 // desktop 1440x900 (Classic), Nebula + Grove. Synthetic transport only; writes in memory.
 // QA_OUT=<dir> keeps the shots.
 const assert = require('node:assert/strict');
@@ -19,26 +21,27 @@ const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_O
 const SURFACE = process.env.QA_SURFACE || 'line';
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
-const ASK = { one: 'Pick a colour for the desk lamp', two: 'Pick a colour for the desk lamp', appr: 'Phone update for everyone is ready. Reply ship to send it' };
+const ASK = { fin: 'The desk lamp is ordered.', one: 'Pick a colour for the desk lamp', two: 'Pick a colour for the desk lamp', appr: 'Phone update for everyone is ready. Reply ship to send it' };
 const OTHER = 'Choose the sofa fabric';
 const ITEMS = { two: [{ id: 'lamp-colour', title: 'Desk lamp colour', ask: ASK.two }, { id: 'sofa-fabric', title: 'Sofa fabric', ask: OTHER }] };
 const AGENTS = [{ id: 'hermes', label: 'Archimedes', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'a', hue: 260 }, model: { provider: 'anthropic', model: 'claude-opus-4' } }];
 for (const [id, label] of [['host', 'Host ops'], ['container', 'Box'], ['restricted', 'Locked']]) AGENTS.push({ id, label, harness: 'hermes', privacy: 'standard', status: 'running', appearance: { glyph: id[0], hue: 120 }, model: { provider: 'anthropic', model: 'claude-opus-4' } });
-const att = kind => ({ state: 'needs_you', ask: ASK[kind], ...(ITEMS[kind] ? { items: ITEMS[kind] } : {}) });
+const att = kind => kind === 'fin' ? undefined : ({ state: 'needs_you', ask: ASK[kind], ...(ITEMS[kind] ? { items: ITEMS[kind] } : {}) });
 const shape = (id, title, kind, at) => ({ id, title, runtime: 'direct', status: 'completed', updated_at: iso(at), updatedAt: iso(at), last_assistant_at: iso(at), last_active: at / 1000, message_count: 2, messageCount: 2,
   archived: false, preview: ASK[kind], wizard_attention: att(kind) });
-const SCEN = { 'qa-one': 'one', 'qa-two': 'two', 'qa-appr': 'appr', 'qa-h1': 'one', 'qa-k1': 'one', 'qa-x1': 'one' };
-const ROWS = [shape('qa-one', 'Desk lamp', 'one', now - 390e3), shape('qa-two', 'Living room', 'two', now - 290e3), shape('qa-appr', 'Phone update', 'appr', now - 190e3)];
+const SCEN = { ...(SURFACE === 'menu' ? { 'qa-fin': 'fin' } : {}), 'qa-one': 'one', 'qa-two': 'two', 'qa-appr': 'appr', 'qa-h1': 'one', 'qa-k1': 'one', 'qa-x1': 'one' };
+const ROWS = [...(SURFACE === 'menu' ? [shape('qa-fin', 'Finished chat', 'fin', now - 90e3)] : []), shape('qa-one', 'Desk lamp', 'one', now - 390e3), shape('qa-two', 'Living room', 'two', now - 290e3), shape('qa-appr', 'Phone update', 'appr', now - 190e3)];
 const ROUTED = { host: [shape('qa-h1', 'Host lamp', 'one', now - 380e3)], container: [shape('qa-k1', 'Box lamp', 'one', now - 370e3)], restricted: [shape('qa-x1', 'Locked lamp', 'one', now - 360e3)] };
 const AGENT_OF = { 'qa-h1': 'host', 'qa-k1': 'container', 'qa-x1': 'restricted' };
 const t0 = now / 1000 - 400;
 const msgs = kind => [{ id: 11, role: 'user', content: 'Can you sort out the room?', timestamp: t0 },
-  { id: 12, role: 'assistant', content: `Here is where we are.\n\n${ASK[kind]}${kind === 'two' ? `\n\nAlso: ${OTHER}.` : ''}`, wizard_ask: ASK[kind], wizard_state: 'needs_you', timestamp: t0 + 10 }];
+  { id: 12, role: 'assistant', content: `Here is where we are.\n\n${ASK[kind]}${kind === 'two' ? `\n\nAlso: ${OTHER}.` : ''}`, ...(kind === 'fin' ? {} : { wizard_ask: ASK[kind], wizard_state: 'needs_you' }), timestamp: t0 + 10 }];
 const cases = (process.env.QA_CASES || 'phone,classic').split(','), skins = (process.env.QA_SKINS || 'nebula,grove').split(',');
 (async () => {
   const browser = await chromium.launch(), report = [];
   try {
     for (const shell of cases) for (const skin of skins) for (const sid of (process.env.QA_THREADS || Object.keys(SCEN).join(',')).split(',')) {
+      if (shell !== 'phone' && SCEN[sid] === 'fin') continue; // the phone's hold menu only
       const phone = shell === 'phone', kind = SCEN[sid], stem = `${SURFACE}-${shell}-${skin}-${sid}`, entry = { stem, errors: [], writes: [], got: {} }; report.push(entry);
       const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : { width: 1440, height: 900 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', reducedMotion: 'reduce',
         ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
@@ -112,6 +115,41 @@ const cases = (process.env.QA_CASES || 'phone,classic').split(','), skins = (pro
             row: [...document.querySelectorAll(`[data-chopen="${sid}"]`)].filter(shown).length };
         }, { sid });
         // The thread from the list (a routed thread is listed in its agent's view too, the main list unifies them).
+        if (SURFACE === 'menu' && phone) {
+          const labels = () => page.evaluate(() => [...document.querySelectorAll('.ch-sheet-b button')].filter(n => n.getClientRects().length).map(n => n.textContent.trim()));
+          const hold = async () => { // a finger's hold (the lift is cancelled: this emulation taps whatever is under it)
+            const b = await vis(`[data-chopen="${sid}"]`).boundingBox(), c = await context.newCDPSession(page);
+            await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: b.x + b.width / 2, y: b.y + b.height / 2 }] }); await nap(1000);
+            await c.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] }); await c.detach(); await nap(300);
+          };
+          await hold();
+          entry.got.menu = await labels();
+          await page.screenshot({ path: path.join(out, `${stem}-menu.png`), fullPage: false });
+          assert.deepEqual(entry.got.menu, ['Rename', 'Pin to top', ...(AGENT_OF[sid] ? [] : ['Send to inbox']), 'Move to channel…', 'Snooze', 'Archive'], `${stem}: the hold menu, without Mark done`);
+          assert.equal(await page.locator('.ch-sheet .ch-peek').filter({ visible: true }).count(), 1, `${stem}: the preview stays`);
+          const isArchived = () => page.evaluate(sid => !!window.WizLive?.session?.(sid)?.archived, sid);
+          await vis('[data-rsact="done"]').click(); await nap(400);
+          if (kind !== 'fin') { // an open request: the stop asks first, and Cancel keeps the chat
+            await page.screenshot({ path: path.join(out, `${stem}-confirm.png`), fullPage: false });
+            await vis('[data-archask="no"]').click(); await nap(300);
+            assert.equal(await isArchived(), false, `${stem}: Cancel keeps it`);
+            await hold(); await vis('[data-rsact="done"]').click(); await vis('[data-archask="yes"]').click(); await nap(400);
+          }
+          assert.equal(await page.locator('[data-archask]').filter({ visible: true }).count(), 0, `${stem}: nothing left to confirm`);
+          await nap(500);
+          assert.equal(await isArchived(), true, `${stem}: Archive archives it`);
+          await page.screenshot({ path: path.join(out, `${stem}-archived.png`), fullPage: false });
+          await vis('.ch-undo [data-chundo]').click(); await nap(900);
+          assert.equal(await isArchived(), false, `${stem}: Undo restores it`);
+          await openList(); await nap(500); await vis(`[data-chopen="${sid}"]`).click(); await nap(1200);
+          const back = entry.got.back = await look();
+          await page.screenshot({ path: path.join(out, `${stem}-undone.png`), fullPage: false });
+          assert.deepEqual(back.needs, kind === 'fin' ? [] : [ASK[kind]], `${stem}: the request is still open in the chat`);
+          assert.equal(back.markDone > 0, kind !== 'fin', `${stem}: the open chat keeps its own Mark done`);
+          assert.deepEqual(entry.writes.filter(w => /thread-done|\/runs|approv/.test(w)), [], `${stem}: nothing resolved, approved or started`);
+          entry.ok = true; assert.deepEqual(entry.errors, []);
+          continue;
+        }
         if (SURFACE === 'menu') {
           const row = vis(`[data-chopen="${sid}"]`);
           await row.click({ button: 'right' }).catch(() => {});
