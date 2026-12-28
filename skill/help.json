@@ -371,7 +371,7 @@
   },
   "switches": {
     "wizard/header-close": {
-      "help": "Desktop: × beside Hide closes the app.",
+      "help": "Desktop: × closes an app.",
       "where": "Settings › Try new features › Close button on apps"
     },
     "wizard/usb-phone": {
