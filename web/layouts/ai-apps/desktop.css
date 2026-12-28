@@ -626,6 +626,25 @@ html[data-shell="desktop"][data-layout="ai-apps"] .aad-vtab:focus-visible { outl
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-vti { position: relative; flex: none; width: 24px; height: 24px; display: grid; place-items: center; }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-tile.is-vt { width: 24px; height: 24px; border-radius: 7px; box-shadow: none; }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-tile.is-vt.is-logo { box-shadow: none; }
+/* Apps column marks of one visual weight (wizard-ux issue 3298, Robert's approved mockup). The house glyphs keep wide
+ * margins on their 512 grid, so on this tile they read smaller than AI Chats and Messages, whose shapes fill the box.
+ * --vt-fit is the glyph's mask size in its box (68% of the tile), one per app, so its longest painted side is the
+ * approved share of the tile: Mail, Calendar, Morning Report and Browser 30/48, Importer and VPS Terminal 28/48, Tasks
+ * 26/48 (either mark it can wear). Only these apps, only this column; the shared masks (core/sigils.css) stay. */
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-vt .aad-tile.is-vt > .sgi { -webkit-mask-size: var(--vt-fit, contain); mask-size: var(--vt-fit, contain); }
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-vt :is([data-app="mail"], [data-app="wizard-mail"]) .aad-tile.is-vt > .sg-mail { --vt-fit: 126.5%; }
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-vt :is([data-app="importer"], [data-app="wizard-importer"]) .aad-tile.is-vt > .sg-apps { --vt-fit: 135.4%; }
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-vt [data-app="tasks"] .aad-tile.is-vt > .sg-tasks { --vt-fit: 142.6%; }
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-vt [data-app="tasks"] .aad-tile.is-vt > .sg-spark { --vt-fit: 128.3%; }
+/* (the cup's weight in the middle of the tile, not the cup and handle's outer edges: 3/48 of the tile to the right) */
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-vt :is([data-app="morning-report"], [data-app="morning"]) .aad-tile.is-vt > .sg-coffee { --vt-fit: 124.2%; translate: 9.2% 0; }
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-vt :is([data-app="console"], [data-app="vps-terminal"]) .aad-tile.is-vt > .sg-console { --vt-fit: 127.7%; }
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-vt [data-app="browser"] .aad-tile.is-vt > .sg-globe { --vt-fit: 148%; }
+/* (Calendar here: two loose tabs, a rounded page and a crescent open to the upper right, drawn on the whole 48-unit tile) */
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-vt :is([data-app="calendar"], [data-app="wizard-calendar"]) .aad-tile.is-vt > .sg-calendar {
+  --vt-fit: 147.06%;
+  --sg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath fill-rule='evenodd' d='M21 13.2H27V14.8A3.5 3.5 0 0 0 34 14.8V13.21A3.6 3.6 0 0 1 37.5 16.8V35.4A3.6 3.6 0 0 1 33.9 39H14.1A3.6 3.6 0 0 1 10.5 35.4V16.8A3.6 3.6 0 0 1 14 13.21V14.8A3.5 3.5 0 0 0 21 14.8ZM22.5 21.7A5.7 5.7 0 1 0 28.7 29.5A5.3 5.3 0 0 1 22.5 21.7ZM15.5 11A2 2 0 0 1 19.5 11V14.8A2 2 0 0 1 15.5 14.8ZM28.5 11A2 2 0 0 1 32.5 11V14.8A2 2 0 0 1 28.5 14.8Z'/%3E%3C/svg%3E");
+}
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-vtn { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 400 0.875rem / 1.3 var(--wz-font-ui); }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-vtb {
   flex: none; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; display: grid; place-items: center; white-space: nowrap; pointer-events: none;
