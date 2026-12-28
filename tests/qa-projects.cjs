@@ -212,7 +212,7 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
           S.landed = await wait(thread, t => t?.pj && /report back|reports back/.test(t.words), 'Create lands in the project'); await shot('3-landed'); await fits('landed');
           const made = entry.writes.filter(x => x.method === 'POST' && x.path === '/wizard/hermes/api/sessions'), sid = made[0]?.body?.id;
           assert.equal(made.length, 1); assert.match(S.landed.title, /Garden redesign/); assert.match(S.landed.box, /^Message Garden redesign$/); assert.doesNotMatch(S.landed.words, /Coordinator|folder|channel|Untitled/i);
-          assert.deepEqual(patches(), [{ id: 'pj1', note: 'Redo the back garden by May. Budget 3000 euros.' }, { id: 'pj1', claimCoordinator: sid }], 'what it is about is its instructions');
+          assert.deepEqual(patches(), [{ id: 'pj1', note: 'Redo the back garden by May. Budget 3000 euros.', noteWas: '' }, { id: 'pj1', claimCoordinator: sid }], 'what it is about is its instructions');
           if (!phone && AIAPPS && !NARROW) assert.ok(S.landed.wide, 'the panel sits beside the conversation');
           // ---- one project: talk to it
           await page.locator('.ch-pjp .ch-compose textarea').fill('Find three low upkeep plants'); await tapAt('.ch-pjp .ch-compose .ch-send');
