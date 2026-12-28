@@ -201,6 +201,11 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
           // words left in a new chat: under Draft in its project, one tap from going on; the next New chat is empty
           await page1('stoics'); S.draft = await thread(); await shot('d3-draft'); assert.ok(S.draft.groups.some(g => /^Draft ?1.*words for stoics/.test(g)), S.draft.groups.join(' | ')); assert.doesNotMatch(S.draft.words, /words for trip/);
           await tapAt('[data-pjchat]'); await wait(box, b => b.words === '' && /Stoics/.test(b.hello), 'an empty new chat'); await page1('stoics'); await tapAt('.ch-pjg[data-pjgroup="draft"] .ch-pjr'); await wait(box, b => b.words === 'words for stoics', 'the words are there');
+          // ... after a reload too, and sent from there they go to that project's agent
+          await page.reload(); await page.waitForFunction(() => window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy); await page.addStyleTag({ content: '#wosWelcome{display:none!important}' }); await nap(1200);
+          if (!await seen('.ch-list, .ch-thread').count()) { if (phone) await tapAt('.sec-tile[data-sec="chats"]'); else await page.evaluate(() => window.__wux?.openChatsList?.()); await nap(900); }
+          await page1('stoics'); await tapAt('.ch-pjg[data-pjgroup="draft"] .ch-pjr'); await wait(box, b => b.words === 'words for stoics', 'the words are there after a reload'); k = entry.runs.length; await tapAt('.ch-compose .ch-send');
+          S.reloaded = await sent(k, 'sent after a reload'); assert.equal(who(S.reloaded), 'philosopher'); joined(S.reloaded.session, 'stoics'); await nap(1200);
           // a one-off (Project: None) moved into a project with its words, and back out
           await home(); await page.evaluate(() => [...document.querySelectorAll('[data-chnew], .aad-new')].find(n => n.getClientRects().length).click());
           await wait(line, t => /None/.test(t), 'a new chat is a one-off'); await field().fill('plan the garden'); await nap(300);

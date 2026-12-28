@@ -341,9 +341,11 @@ test('#3317 picking a project over a new chat moves its words, files and model t
   const t = projects({ chans: [CHAN('trip', { coordinator: 'coord' }), { ...CHAN('trip'), id: 'home', name: 'Home' }] }), f = [{ id: 'f1', name: 'a.png' }]; t.openIt('w', '__new__'); t.type('Plan it', f); t.CH.w.newModel = { model: 'm', provider: 'p' };
   assert.match(t.P.newPick(t.W.w), /<b>None<\/b>/); await choose(t, 'trip');
   assert.equal(t.W.w.thread, 'n1'); assert.deepEqual(plain(t.kept.drafts), { 'direct:n1': { text: 'Plan it', files: f } }); assert.equal(t.CH.w.draft, 'Plan it'); assert.deepEqual({ ...t.ctx.WosModels.selections.get('n1') }, { model: 'm', provider: 'p', version: 0 }); assert.equal(t.CH.w.newModel, null);
-  assert.match(t.P.newPick(t.W.w), /<b>✈️ Trip<\/b>/); await choose(t, 'home'); assert.deepEqual(Object.keys(t.kept.drafts), ['direct:n2']);
-  await choose(t, ''); assert.equal(t.W.w.thread, '__new__'); assert.deepEqual(plain(t.kept.drafts), { new: { text: 'Plan it', files: f } });
-  for (const k of ['n1', 'n2']) delete MEMBERS[k];
+  assert.match(t.P.newPick(t.W.w), /<b>✈️ Trip<\/b>/); await choose(t, 'home'); assert.deepEqual(Object.keys(t.kept.drafts), ['direct:n2']); assert.equal(t.ctx.WosModels.selections.get('n2').model, 'm', 'the model goes along');
+  await choose(t, ''); assert.equal(t.W.w.thread, '__new__'); assert.deepEqual(plain(t.kept.drafts), { new: { text: 'Plan it', files: f } }); assert.deepEqual(plain(t.CH.w.newModel), { model: 'm', provider: 'p' });
+  t.openIt('w', 'coord'); t.P.click(tapOf('[data-pjchat]'), 'w', t.W.w); await later(); assert.equal(t.W.w.thread, 'n3', 'the emptied one, made with that model, is not the next New chat'); assert.equal(t.ctx.WosModels.selections.get('n3'), undefined);
+  t.W.w2 = { id: 'w2', thread: 'coord' }; t.CH.w2 = {}; t.P.click(tapOf('[data-pjchat]'), 'w2', t.W.w2); await later(); assert.equal(t.W.w2.thread, 'n4', 'nor one open in another window');
+  for (const k of ['n1', 'n2', 'n3', 'n4']) delete MEMBERS[k];
 });
 
 test('#3317 the words stay where they are when the box can\'t be reached, when he goes elsewhere meanwhile, under a voice note, an upload or a private model', async () => {
@@ -352,6 +354,7 @@ test('#3317 the words stay where they are when the box can\'t be reached, when h
   t.CH.w.files = [{ uploading: true }]; assert.equal(await choose(t, 'trip'), false); assert.match(t.calls.at(-1)[2], /upload/); t.CH.w.files = [];
   t.CH.w.newModel = { model: 'm', provider: 'p', agent: 'locked' }; await choose(t, 'trip'); assert.match(t.calls.at(-1)[2], /private agent/i); stay('private'); t.CH.w.newModel = null;
   t.t0.chat = async () => ''; await choose(t, 'trip'); assert.match(t.calls.at(-1)[2], /check the connection/); stay('offline');
+  t.t0.chat = async () => { t.CH.w.draft = ''; return 'n8'; }; await choose(t, 'trip'); assert.equal(t.W.w.thread, '__new__', 'sent meanwhile'); t.CH.w.draft = 'Plan it';
   t.t0.chat = async () => { t.CH.w.readNav++; return 'n9'; }; await choose(t, 'trip'); stay('elsewhere'); assert.ok(!t.calls.some(c => c[0] === 'open'));
 });
 
@@ -359,7 +362,8 @@ test('#3317 a project of another agent keeps its chat: no Project line over it; 
   const t = projects({ chans: [CHAN('ops', { coordinator: 'c-ops' }), CHAN('trip', { coordinator: 'coord' })] });
   for (const [c, text] of [['c-ops', 'for ops'], ['coord', 'for trip']]) { t.openIt('w', c); t.P.click(tapOf('[data-pjchat]'), 'w', t.W.w); await later(); t.KIT.drafts.set('direct:' + t.W.w.thread, text); if (c === 'c-ops') { assert.equal(t.P.newPick(t.W.w), ''); assert.match(t.P.hello('n1'), /Ops/); } }
   t.t0.on = false; assert.equal(t.P.newPick(t.W.w), ''); assert.equal(t.P.hello('n1'), ''); assert.equal(t.ctx.WizCore.projectTitle('n1'), '');
-  t.hear('wos:tweak-choice'); const d = t.kept.drafts, k = Object.keys(d); assert.equal(d['agentnew:host-ops'].text, 'for ops', 'its own agent\'s only'); assert.equal(d[k.find(x => /^new:/.test(x))].text, 'for trip'); assert.equal(k.length, 2);
+  t.hear('wos:tweak-choice'); assert.equal(t.kept.drafts['direct:n2'].text, 'for trip', 'the one open in a window waits'); t.openIt('w', 'elsewhere'); t.ctx.WosExperience = { state: { tweaks: [{}] } }; t.P.settle(t.W.w); // (or the switch went off on another device)
+  const d = t.kept.drafts, k = Object.keys(d); assert.equal(d['agentnew:host-ops'].text, 'for ops', 'its own agent\'s only'); assert.equal(d[k.find(x => /^new:/.test(x))].text, 'for trip'); assert.equal(k.length, 2);
   for (const n of ['n1', 'n2']) delete MEMBERS[n];
 });
 
@@ -375,4 +379,22 @@ test('#3317 the box: a project\'s new chat is an empty chat of its agent, filed 
     assert.equal(await a.chat(id, x), x, 'made sure of again'); assert.equal(await a.chat('alerts'), '', 'Alerts is no project');
     box.fail(1); assert.equal(await a.chat(id), ''); await settle();
   }
+});
+
+test('#3317 None in an agent\'s window never writes over what waits in that agent\'s new chat', async () => {
+  const t = projects({ chans: [CHAN('ops', { coordinator: 'c-ops' })], agent: 'host-ops' }); t.kept.drafts['agentnew:host-ops'] = { text: 'waiting', files: [] };
+  t.openIt('w', 'c-ops'); t.P.click(tapOf('[data-pjchat]'), 'w', t.W.w); await later(); t.type('B'); assert.match(t.P.newPick(t.W.w), /Ops/);
+  await choose(t, ''); assert.deepEqual(plain(t.kept.drafts), { 'agentnew:host-ops': { text: 'waiting\nB', files: [] } }); delete MEMBERS.n1;
+});
+
+test('#3317 a chat made in a project keeps its agent through a reload, before the box is read; its first message shows in that agent\'s list only', async () => {
+  const chans = [CHAN('ops', { coordinator: 'c-ops' })], t = projects({ chans }); t.openIt('w', 'c-ops'); t.P.click(tapOf('[data-pjchat]'), 'w', t.W.w); await later();
+  const again = projects({ chans, kept: t.kept }), src = read('web/live.js'); again.page('c-ops'); assert.deepEqual(plain(again.calls).filter(c => c[0] === 'pin'), [['pin', 'c-ops', 'host-ops']], 'its project too');
+  const cut = (a, b) => { const i = src.indexOf(a); assert.ok(i > 0, a); return src.slice(i, src.indexOf(b, i) + b.length); }, PEND = new Map();
+  const ctx = vm.createContext({ WizCore: again.ctx.WizCore, AGENT_OF: new Map(), otherAgent: a => !!a && a !== 'hermes', PEND, ARCHIVED_NEW: new Set(), unShown() {}, showReplied() {}, applyPend() {}, Date });
+  vm.runInContext(cut('  function addSynthetic(', '\n  }\n') + 'this.add = addSynthetic; this.L = {' + cut('    agentOf(id) {', '},') + '};', ctx);
+  assert.equal(ctx.L.agentOf('n1'), 'host-ops'); assert.equal(ctx.L.agentOf('x'), '');
+  const lists = p => { PEND.set('n1', { at: Date.now(), kind: 'reply', text: 'mine', ...p }); const main = [], own = []; ctx.add(main, ''); ctx.add(own, 'host-ops'); return [main.length, own.map(s => s.title)]; };
+  assert.deepEqual(plain(lists({ key: 'tap:1' })), [0, []], 'the tap names no agent'); assert.deepEqual(plain(lists({ key: 'o1', agent: 'host-ops' })), [0, ['mine']]);
+  again.t0.on = false; assert.deepEqual(plain(lists({ key: 'o1', agent: 'host-ops' })), [0, []], 'off: a reply makes no row, as before'); delete MEMBERS.n1;
 });

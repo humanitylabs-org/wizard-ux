@@ -43,7 +43,7 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
   let settled = false;
   const LEFT = new Set(); // the windows whose folder, left open from before the switch went on, is put away
   function settle(w) {
-    if (!on()) return;
+    if (!on()) { if (window.WosExperience?.state?.tweaks?.length) giveBack(); return; } // (switched off, maybe on another device)
     const first = !settled, o = w && (W[owner(w.id)] || w); if (first) { settled = true; chatVars.chanView = 'channels'; }
     if (!o || LEFT.has(o.id)) return;
     LEFT.add(o.id);
@@ -62,7 +62,7 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
    * New chat in a project makes the chat on the box at once, filed in the project (live-channels.js chat), and opens it
    * as any other thread: what is typed or said there, its model and Stop are that thread's own. The box lists no chat
    * without a message, so this device remembers the ones it made until the box lists them, by id: { p: its project,
-   * a: its agent ('' = the main one), at, sent (when its first message went) }. One never written in is what the next
+   * a: its agent ('' = the main one), at, sent (when its first message went), model (1 = made with one he picked) }. One never written in is what the next
    * New chat opens; one with words left in it is under Draft in the project's threads. */
   const MADE_KEY = 'wos.projects.new.v1', SENT_FOR = 10 * 60e3;
   let MADE = null;
@@ -76,6 +76,7 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
   const written = s => !!s && !s.synthetic && (Number(s.messageCount) > 0 || !!s.lastAssistantAt || !!s.preview);
   const waiting = sid => (OUTBOX?.forThread?.(sid) || []).filter(it => it.sessionId === sid);
   const left = sid => { const d = KIT.drafts.get('direct:' + sid); return d.text.trim() || (d.files.length ? (d.files.length === 1 ? 'A file' : `${d.files.length} files`) : ''); };
+  const showing = sid => Object.keys(CH).some(k => W[k]?.thread === sid);
   // The project of a chat made here that nothing was sent in yet, or null.
   const fresh = sid => { const m = sid && on() ? made()[sid] : null; return m && !m.sent && !waiting(sid).length && !written(LIVE.session(sid)) ? rec(m.p) : null; };
   // A project's own chat is named by its project; one made here says New chat, then its first words, until the box names it.
@@ -100,8 +101,9 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
   // Projects switched off: those chats have no place on screen, so the words left in them are drafts again.
   function giveBack() {
     for (const [sid, m] of Object.entries(made())) {
+      if (m.sent || showing(sid)) continue; // (open in a window: when he leaves it)
       const d = KIT.drafts.get('direct:' + sid), to = m.a ? 'agentnew:' + m.a : `new:${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-      if (m.sent || !left(sid) || (m.a && KIT.drafts.all()[to])) continue;
+      if (!left(sid) || (m.a && KIT.drafts.all()[to])) continue;
       KIT.drafts.set(to, d.text, d.files); KIT.drafts.clear('direct:' + sid); keep(sid, null);
     }
   }
@@ -287,25 +289,34 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
     if (key) KIT.drafts.clear(key);
     v.draft = ''; v.files = []; v.draftFor = ''; return d;
   }
+  const joined = (a, b) => [a, b].filter(x => x && x.trim()).join('\n');
+  // The model picked for the new chat in front ({ model, provider, agent? }), or null.
+  function picked(w) {
+    if (w.thread === '__new__') return ch(w.id).newModel || null;
+    const r = window.WosModels?.selections?.get(w.thread), a = made()[w.thread]?.a; return r?.model ? { model: r.model, provider: r.provider, ...(a ? { agent: a } : {}) } : null;
+  }
   function oneOff(w) {
     if (held(w)) return;
-    const d = takeWords(w); openNewDraft(w.id);
-    if (d.text || d.files.length) { setDraft(w.id, d.text, d.files); renderThreadNow(w); }
+    const pick = picked(w), d = takeWords(w), v = ch(w.id); openNewDraft(w.id);
+    v.newModel = pick; // (an agent's window keeps one new chat: what waits in it stays, these words after it)
+    if (d.text || d.files.length) setDraft(w.id, joined(v.draft, d.text), [...(v.files || []), ...d.files]);
+    renderThreadNow(w);
   }
   /* Opens a new chat of project `id`; Back from it is the project. `move`: what is in this window's new chat goes along.
    * It is that project's agent's chat; the window keeps the one it shows. */
   async function chatIn(w, id, move = false) {
-    const c = rec(id), v = ch(w.id), nav = v.readNav, was = w.thread, a = c ? listAgent(c) : '', busy = 'chat:' + id, pick = move && was === '__new__' ? v.newModel : null;
+    const c = rec(id), v = ch(w.id), nav = v.readNav, was = w.thread, a = c ? listAgent(c) : '', busy = 'chat:' + id, pick = move ? picked(w) : null, had = move && !!v.draft;
     if (!c || COMING.has(busy)) return;
     if (pick?.agent && pick.agent !== a) { toast('!', 'A private agent’s chat can’t join this project · pick another model first', 3200); return; }
     COMING.add(busy);
     const route = pick?.model && pick.provider ? { model: pick.model, provider: pick.provider } : null;
-    const empty = Object.keys(made()).find(sid => made()[sid].a === a && fresh(sid)?.id === id && !left(sid) && sid !== was);
+    // (one made with another model, or open in a window, is not used again)
+    const empty = Object.keys(made()).find(sid => made()[sid].a === a && fresh(sid)?.id === id && !made()[sid].model && !window.WosModels?.selections?.get(sid) && !left(sid) && !showing(sid));
     const sid = await Promise.resolve(LIVE.chanStore.chat(id, empty || '', route)).catch(() => '');
     COMING.delete(busy);
     if (!sid) { toast('!', 'Couldn’t start a chat in this project · check the connection and try again', 3200); return; }
-    keep(sid, { p: id, a, at: Date.now() });
-    if (W[w.id] !== w || w.thread !== was || v.readNav !== nav || (move && held(w))) return; // (he went on meanwhile: his words stay where they are)
+    keep(sid, { p: id, a, at: Date.now(), ...(route ? { model: 1 } : {}) });
+    if (W[w.id] !== w || w.thread !== was || v.readNav !== nav || (had && !v.draft) || (move && held(w))) return; // (he went on, or sent it, meanwhile: his words stay where they are)
     if (a) LIVE.pinAgent?.(sid, a);
     if (route) window.WosModels?.selections?.set(sid, { ...route, version: 0 });
     if (move) { const d = takeWords(w); if (d.text || d.files.length) KIT.drafts.set('direct:' + sid, d.text, d.files); v.newModel = null; }
@@ -342,6 +353,7 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
    * panel, `empty` the first-open line, `cls` / `attr` for the thread, `name` for the header and the message box. */
   function page(w, el) {
     const c = byThread(w?.thread); if (!c) return null;
+    if (listAgent(c)) LIVE.pinAgent?.(c.coordinator, listAgent(c)); // (a page opened again after a reload: its agent before its first read)
     const v = ch(w.id), wide = (el?.clientWidth || 0) >= WIDE, ids = inboxIds(), list = threadsOf(c), name = nameOf(c), mine = allRows(listAgent(c)).find(s => s.id === c.coordinator && rowAgent(s) === feedOf(c).agent);
     const tab = wide ? 'chat' : ['threads', 'notes'].includes(v.pjTab) ? v.pjTab : 'chat', need = list.filter(s => stateOf(s, ids) === 'needs').length;
     const more = `<button type="button" class="ch-pj-more" data-pjmenu="${esc(c.id)}" aria-haspopup="dialog" aria-label="Project actions">${MORE}</button>`;
@@ -391,6 +403,6 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
   }
   function typed(id, field) { const ed = ch(id).pjEdits?.[byThread(W[id]?.thread)?.id + ':' + field.dataset.pjtext]; if (ed) ed.text = field.value; }
   const isCoordinator = sid => !!byThread(sid);
-  try { window.WizCore.projectTitle = title; window.WizCore.projectNew = sid => on() && !!made()[sid]; window.WizCore.projectArchived = archived; } catch (_) {}
+  try { window.WizCore.projectTitle = title; window.WizCore.projectNew = sid => on() && !!made()[sid]; window.WizCore.projectAgent = sid => made()[sid]?.a || ''; window.WizCore.projectArchived = archived; } catch (_) {}
   return { chosen, click, hello, homeBody, homeOn, isCoordinator, newPick, on, open, page, painted, rec, settle, typed };
 };
