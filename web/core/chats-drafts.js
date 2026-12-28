@@ -219,7 +219,6 @@ window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elO
   function openNewDraft(wid, resume, into = null) {
     const w = W[wid]; if (!w) return;
     if (w.thread) saveDraft(wid);
-    into ||= resume ? window.WizCore.projectOfDraft?.(resume) || null : null; // a draft written in a project is still in it
     const c = ch(wid); c.draft = ''; c.files = []; c.draftFor = ''; c.newModel = null;
     w.thread = null; // so openChat doesn't save the old slot over the rotated one
     if (!(into ? into.agent : winAgent(w)) && !rotateNew(resume || '')) { toast('!', 'Couldn’t open that draft · it’s still saved', 2200); }

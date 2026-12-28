@@ -209,8 +209,26 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
    * own agent never changes for it. A voice note takes the project along when it starts (core/chats-chanbox.js
    * chanSpaceOf), so leaving the draft or a repaint can't lose it. */
   const draftIn = w => (w?.thread === '__new__' && rec(chanSpaceOf(w) || '')) || null;
-  // A saved draft of the main list written in a project reopens there (core/chats-drafts.js openNewDraft).
-  const ofDraft = key => { const c = rec(KIT.drafts.all()[key]?.project); return c && !listAgent(c) ? { project: c.id, agent: '' } : null; };
+  /* The draft store keeps that project with the words (core/chat-kit.js drafts), so whatever opens the new chat again
+   * shows them in it: every way in is core/chats.js openChat, which asks `enter`. One agent's new chats share one slot
+   * ('new', 'agentnew:<agent>'), so words of another project are first put aside: the main agent's as a saved draft, as
+   * New chat does; a routed one's, which has no such list, under '<slot>/<project>', back when that project's new chat
+   * (or any new chat of that agent, the slot being free) opens. */
+  const slotOf = agent => (agent ? 'agentnew:' + agent : 'new');
+  function enter(w, into = null) {
+    if (!on()) return into;
+    const D = KIT.drafts, agent = into ? into.agent : winAgent(w), slot = slotOf(agent), cur = D.all()[slot];
+    if (into && cur && (cur.project || '') !== into.project) D.move(slot, agent ? `${slot}/${cur.project || ''}` : `new:${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`);
+    if (agent && !D.all()[slot]) { const back = into ? `${slot}/${into.project}` : Object.keys(D.all()).find(k => k.startsWith(slot + '/')); if (back) D.move(back, slot); }
+    if (into) return into;
+    const c = rec(D.get(slot).project); return c && listAgent(c) === agent ? { project: c.id, agent } : null;
+  }
+  // A sent new chat's record again ({ project, agent }): a first message taken back (Stop, Edit) returns to it.
+  function ofThread(sid, agent = '') {
+    if (!on()) return null;
+    const s = spaces().find(x => spaceAgent(x) === (agent || AGS()?.defaultId?.() || 'hermes') && x.threads.includes(sid)), c = s ? rec(s.id) : null;
+    return { project: c?.id || '', agent: AGS()?.isOther?.(agent) ? agent : '' };
+  }
   const pickable = w => projectsFor(w).filter(c => (storeAgent(agentHere(w)) === c.agent));
   function newPick(w) {
     if (!on() || !w || w.thread !== '__new__' || !chanStore()) return '';
@@ -309,6 +327,6 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
   }
   function typed(id, field) { const ed = ch(id).pjEdits?.[byThread(W[id]?.thread)?.id + ':' + field.dataset.pjtext]; if (ed) ed.text = field.value; }
   const isCoordinator = sid => !!byThread(sid);
-  try { window.WizCore.projectTitle = title; window.WizCore.projectArchived = archived; window.WizCore.projectOfDraft = ofDraft; } catch (_) {}
-  return { chosen, agentOf: listAgent, click, homeBody, homeOn, isCoordinator, newPick, on, open, page, painted, rec, settle, spaceNew: w => draftIn(w)?.id || '', typed };
+  try { window.WizCore.projectTitle = title; window.WizCore.projectArchived = archived; window.WizCore.projectOfThread = ofThread; } catch (_) {}
+  return { chosen, agentOf: listAgent, click, enter, homeBody, homeOn, isCoordinator, newPick, ofThread, on, open, page, painted, rec, settle, slotOf, spaceNew: w => draftIn(w)?.id || '', typed };
 };

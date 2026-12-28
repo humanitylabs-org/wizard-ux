@@ -38,7 +38,7 @@ window.WizCore.appParts.cards = function ({ $, $$, APP, applyLayout, APPS, appTi
     else {
       const agent = it.agent || '';
       const w = openWin({ app: 'chats', thread: null, ...(agent ? { agent } : {}) }); if (!w) return;
-      wid = w.id; focusWin(wid); openChat(wid, '__new__');
+      wid = w.id; focusWin(wid); openChat(wid, '__new__', { into: window.WizCore.projectOfThread?.(it.sessionId, agent) });
     }
     if (!window.WosSettings.moveDraft({ chats: CHATS, wid: wid, item: it, outbox: OUTBOX, toast })) return false; renderChats(appVars.W[wid]);
     setTimeout(() => { const ta = track.querySelector(`[data-chats="${wid}"] textarea`); ta?.focus(); }, 50);

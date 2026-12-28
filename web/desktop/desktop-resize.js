@@ -253,7 +253,7 @@ window.WizCore.desktopParts.resize = function ({ APP, appAt, appOf, C, CHATS, cl
     const known = it.kind === 'reply' || LIVE?.session(it.sessionId);
     let w;
     if (known) { openThread(it.sessionId); w = focused(); }
-    else { w = newWin({ app: 'chats', thread: null, ...(it.agent ? { agent: it.agent } : {}) }); focusWin(w.id); CHATS.openChat(w.id, '__new__'); syncChatsPane(w.id); }
+    else { w = newWin({ app: 'chats', thread: null, ...(it.agent ? { agent: it.agent } : {}) }); focusWin(w.id); CHATS.openChat(w.id, '__new__', { into: window.WizCore.projectOfThread?.(it.sessionId, it.agent) }); syncChatsPane(w.id); }
     if (!w) return;
     if (!window.WosSettings.moveDraft({ chats: CHATS, wid: w.id, item: it, outbox: OUTBOX, toast })) return false; CHATS.renderChats(w); syncChatsPane(w.id);
     return true; // (a queued reply's Edit, wizard-ux#3133, resumes it when the composer could not take it)

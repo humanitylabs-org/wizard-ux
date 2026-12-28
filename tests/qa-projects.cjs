@@ -63,6 +63,7 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
         await context.route('**/*', async r => {
           const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
           if (u.origin !== origin) { entry.refused.push({ method, url: q.url(), reason: 'external' }); return r.abort(); }
+          if (method === 'POST' && p === '/wizard/hermes/v1/runs' && entry.down) return r.abort('internetdisconnected'); // (the box can't be reached: the send waits)
           if (method === 'POST' && p === '/wizard/hermes/v1/runs') {
             const b = q.postDataJSON() || {}, t = threads[b.session_id] || (threads[b.session_id] = { title: String(b.input || '').slice(0, 40), tags: filed[b.session_id] || [], msgs: [] });
             entry.runs.push({ session: b.session_id, input: String(b.input || ''), agent: b.agent || u.searchParams.get('agent') || '' });
@@ -208,6 +209,13 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
           // words left in a project's new chat: opened again from Drafts they are still in it
           await open('trip'); await field().fill('left for later'); await nap(300); await home();
           const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('wos.chat.drafts.v1') || '{}').new); assert.equal(kept.text, 'left for later'); assert.equal(kept.project, 'trip');
+          // Stop before a project's first message reaches the box (the desktop stays on the new chat): back in that project's new chat
+          if (!phone) for (const [id, name, agent] of [['trip', /Trip/, ''], ['stoics', /Stoics/, 'philosopher']]) {
+            await open(id); await field().fill('stop me ' + id); entry.down = true; await tapAt('.ch-compose .ch-send'); await seen('[data-chstop]').waitFor(); await tapAt('[data-chstop]');
+            await seen('.ch-pjpick').waitFor(); const at = await box(); await shot('d4-stopped-' + id); assert.equal(at.words, 'stop me ' + id); assert.match(at.project, name, 'still in its project');
+            entry.down = false; await nap(1500); const j = entry.runs.length; await tapAt('.ch-compose .ch-send'); await wait(async () => entry.runs, x => x.length === j + 1, 'sent again');
+            assert.equal(entry.runs[j].agent.replace(/^hermes$/, ''), agent); await joined(entry.runs[j].session, id); await nap(1200);
+          }
           await home(); await repaint(); await shot('d3-home'); S.end = await list(); assert.ok(S.end.other.includes('qa-none') && S.end.other.length === 2, 'only the one-offs are under Other chats: ' + S.end.other);
         } else {
           // ---- no project yet

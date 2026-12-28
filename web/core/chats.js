@@ -733,7 +733,7 @@ window.WizCore.chats = function createChats(H) {
     // A fresh chat in the Chat view (humanitylabs-org/wizard-ux#3113, core/chats-sent.js): `opts.chat` names its agent; it
     // stays one while the window rests on it (a layout re-opening its new chat) and ends with any thread opened or Back
     // (a chat thread already sent into is known by its id, LIVE.chatIds).
-    if (opts.into) w.newIn = opts.into; else if (sid === '__new__' && w.thread !== '__new__') delete w.newIn; // a new chat's project and agent (core/chats-projects.js)
+    if (sid === '__new__' && (opts.into || w.thread !== '__new__')) { const into = projects.enter(w, opts.into); if (into) w.newIn = into; else delete w.newIn; } // a new chat's project and agent (core/chats-projects.js)
     if (opts.chat) w.chat = opts.chat; else if (sid !== '__new__' || w.thread !== '__new__') delete w.chat;
     w.thread = sid; save(); loadDraft(w);
     if (typeof dailyClaim === 'function') dailyClaim(w, sid); // issue 1469: a Daily tap's thread shows the Daily view
