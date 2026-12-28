@@ -22,8 +22,8 @@ body.open #list{display:none}body.open #thread{display:block}@media (min-width:7
 <div id="thread"><button id="back">Back</button><h3 id="who">Pick a chat</h3></div>
 <script>for(const r of document.querySelectorAll('.row'))r.onclick=()=>{document.body.classList.add('open');who.textContent=r.dataset.t};back.onclick=()=>document.body.classList.remove('open');</script></body></html>`;
 const NOTES = '<!doctype html><html><head><title>Notes</title></head><body style="margin:0;font:15px system-ui;background:#fdf6e3"><h3 id="page">Notes</h3><script>page.textContent = "Notes " + location.pathname</script></body></html>';
-async function boot(browser, { view, width = 1440, height = 900, more = {}, init = null }) {
-  const context = await browser.newContext({ viewport: { width, height }, serviceWorkers: 'block' });
+async function boot(browser, { view, width = 1440, height = 900, dsf = 1, more = {}, init = null, apps = null }) {
+  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: dsf, serviceWorkers: 'block' });
   const entry = { errors: [], refused: [] };
   await context.routeWebSocket('**/*', w => w.close());
   const mix = { 'wizard/desktop-chats': true, ...more };
@@ -43,6 +43,7 @@ async function boot(browser, { view, width = 1440, height = 900, more = {}, init
       entry.refused.push(method + ' ' + p); return r.fulfill({ status: 405, json: { error: 'refused' } });
     }
     if (p === '/wizard/v1/bootstrap') return r.fulfill({ json: { bootstrap: 1, settings: { agent: { name: 'Wizard QA' } }, capabilities: {}, endpoints: { apps: '/wizard/v1/apps' } } });
+    if (p === '/wizard/v1/apps' && apps) return r.fulfill({ json: { apps } });
     if (p === '/wizard/v1/apps') return r.fulfill({ json: { apps: [{ id: 'messenger', name: 'Messenger', url: '/messenger/', source: 'apps.json', repo: 'humanitylabs-org/wizard-messenger' }, { id: 'notes', name: 'Notes', url: '/notes/', source: 'apps.json', repo: 'humanitylabs-org/wizard-notes' }] } });
     if (p.startsWith('/messenger/')) return r.fulfill({ body: MESSENGER, contentType: 'text/html' });
     if (p.startsWith('/notes/')) return r.fulfill({ body: NOTES, contentType: 'text/html' });
