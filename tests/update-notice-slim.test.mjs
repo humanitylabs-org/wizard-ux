@@ -123,6 +123,15 @@ test('a recording, a save or send in flight and the shell\'s own work never offe
   assert.match(f.reason(), /^Wizard is sending audio/); assert.ok(!f.labels().some(l => /Once saved|anyway/.test(l)));
 });
 
+test('Details and the reason take turns: one thing open under the line at a time', async () => {
+  const f = await page({ shell: 'desktop', plan: work('notes'), visible: ['notes'] });
+  f.changes = [{ before: 'a'.repeat(40), changes: [{ thread: '1', title: 'One' }, { thread: '2', title: 'Two' }] }]; await f.deploy('c');
+  const open = () => [!!f.el().querySelector('.dv-wl'), !!f.reason()];
+  f.tap('[data-web="go"]'); assert.deepEqual(open(), [false, true]);
+  f.tap('[data-web="list"]'); assert.deepEqual(open(), [true, false]);
+  f.tap('[data-web="go"]'); assert.deepEqual(open(), [false, true]);
+});
+
 test('× hides it until the next build', async () => {
   const f = await page(); f.tap('[data-web="x"]');
   assert.equal(f.el(), null); f.web.render(); assert.equal(f.el(), null);

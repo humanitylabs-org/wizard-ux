@@ -418,7 +418,7 @@
   function deadline(work, ms) { let t; return Promise.race([work, new Promise((_, reject) => { t = setTimeout(() => reject(Error('Timed out')), ms); })]).finally(() => clearTimeout(t)); }
   function reload(why, checked = false, draftsChecked = false) {
     if (going || checking || rescuing) return false;
-    notice = ''; discardId = ''; asked = false;
+    notice = ''; discardId = ''; asked = false; listOpen = false; // the reason and the Details list never open together
     if (armed && why === 'tap') { disarm('tap'); H?.toast?.('◌', 'Update cancelled', 1400); return false; }
     const p = plan();
     if (!draftsChecked && why === 'tap' && p.blocking?.some(b => b.keepable) && window.WizAppServices?.update.keepDrafts) {
@@ -494,7 +494,7 @@
         if (e.target.closest('[data-web="x"]')) { dismiss(); return; }
         if (e.target.closest('[data-web="go"]')) { reload('tap'); return; }
         const t = e.target.closest('[data-web-thread]'); if (t) { goThread(t.dataset.webThread); return; }
-        if (e.target.closest('[data-web="list"]')) { listOpen = !listOpen; log('web:list', listOpen ? 'open' : 'close'); render(); }
+        if (e.target.closest('[data-web="list"]')) { listOpen = !listOpen; if (listOpen) asked = false; log('web:list', listOpen ? 'open' : 'close'); render(); }
       });
     }
     const linked = changes.filter(c => c.thread), names = changes.map(rowName);

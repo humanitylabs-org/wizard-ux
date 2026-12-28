@@ -73,7 +73,7 @@ html.wos-doc-scroll[data-upd-row] .device.immersive { --wos-doc-top: calc(var(--
 /* A bar too full even for the button (a narrow Classic bar): the pill sits just under the bar, on the right, over
  * nothing in the bar; the reason card, when Update waits, goes under it. */
 #bar .bar-r > .dv-update[data-fit~="below"] { position: fixed; top: calc(var(--bar-h, 34px) + 6px); right: 8px; max-width: calc(100vw - 16px); margin: 0; z-index: 1; }
-#bar #dvWeb[data-fit~="below"] .wos-reload-detail { top: calc(var(--bar-h, 34px) + 38px); }
+#bar #dvWeb[data-fit~="below"] :is(.wos-reload-detail, .dv-wl) { top: calc(var(--bar-h, 34px) + 38px); }
 /* Why Update waits drops under the bar as a card, inside the window: the pill stays one line. */
 #bar #dvWeb .wos-reload-detail { position: fixed; top: calc(var(--bar-h, 34px) + 6px); right: 12px; width: fit-content; max-width: min(440px, calc(100vw - 24px)); box-sizing: border-box; padding: 8px 12px;
   border: 1px solid var(--wz-border, var(--line-2)); border-radius: 12px; background: linear-gradient(var(--wz-panel, transparent), var(--wz-panel, transparent)), var(--bg); box-shadow: var(--wz-shadow, none); }
@@ -81,8 +81,9 @@ html.wos-doc-scroll[data-upd-row] .device.immersive { --wos-doc-top: calc(var(--
 #bar .dv-update[data-fit~="short"] button[data-short]::after { content: attr(data-short); font-size: .71875rem; }
 #dvWeb[data-shell="desktop"] .dv-ui { font-size: 12px; }
 #dvWeb[data-shell="desktop"] .dv-wtop > button { height: 20px; padding: 0 9px; font-size: 11.5px; line-height: 18px; cursor: pointer; }
-#dvWeb[data-shell="desktop"] .dv-wl { position: absolute; top: calc(100% + 8px); right: 0; width: 340px; max-height: 50vh; margin: 0; padding: 2px 12px;
-  border: 1px solid var(--line-2); border-radius: 12px; background: linear-gradient(var(--wz-panel, transparent), var(--wz-panel, transparent)), var(--bg); box-shadow: 0 14px 34px rgba(0, 0, 0, .5); }
+/* Placed as the reason card is: a bar that clips its row (the wide AI apps view) would cut the list off (wizard-ux#3301). */
+#dvWeb[data-shell="desktop"] .dv-wl { position: fixed; top: calc(var(--bar-h, 34px) + 6px); right: 12px; width: 340px; max-height: 50vh; margin: 0; padding: 2px 12px;
+  border: 1px solid var(--line-2); border-radius: 12px; background: var(--wz-panel, var(--wz-base, var(--bg))); box-shadow: var(--wz-shadow, none); }
 #dvWeb[data-shell="desktop"] button { cursor: pointer; }
 #dvWeb[data-shell="desktop"] button:hover { filter: brightness(1.15); }
 #dvWeb[data-shell="desktop"] .dv-wr:hover { background: rgba(205, 190, 255, .07); }

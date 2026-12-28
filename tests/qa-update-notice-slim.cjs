@@ -81,6 +81,7 @@ async function run(browser, win, SKIN) {
     const shot = name => page.screenshot({ path: path.join(out, `${tag}-${name}.png`) });
     // The words of each button and line against what is drawn behind them, from a screenshot: best contrast in the box.
     const readable = async what => {
+      if (!phone) { await page.mouse.move(5, height - 5); await nap(200); }   // no tooltip or hover over the words
       const parts = await page.evaluate(() => [...document.querySelectorAll('#dvWeb button:not(.dv-wr), #dvWeb .dv-wr b, #dvWeb .dv-um, #dvWeb .wos-reload-reason')].map(n => {
         const g = document.createRange(); g.selectNodeContents(n); const b = g.getBoundingClientRect(), o = n.getBoundingClientRect();
         return { t: n.textContent.trim(), x: Math.max(b.x, o.x), y: Math.max(b.y, o.y), width: Math.min(b.width, o.width), height: Math.min(b.height, o.height) };
