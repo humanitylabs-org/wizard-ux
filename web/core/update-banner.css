@@ -1,9 +1,9 @@
 /* Third harmless interface-update delivery test; no style or behavior changes. */
 /* Second harmless interface-update delivery test; retry Reload with no style or behavior changes. */
 /* Harmless interface-update delivery test; no style or behavior changes. */
-/* Update banners (.dv-update): the phone's APK updater (#dvUpdate) and the web "Wizard update ready" banner (#dvWeb,
+/* Update banners (.dv-update): the phone's APK updater (#dvUpdate) and the interface's "Update ready" notice (#dvWeb,
  * core/web-update.js). One look in both shells; each shell places it for its form factor:
- * phone = glass strip under the status bar, desktop = one-line pill in the top bar. */
+ * phone = under the status bar, desktop = one-line pill in the top bar. */
 .dv-update { position: absolute; left: 10px; right: 10px; top: calc(40px + var(--safe-t)); z-index: 60; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; border-radius: 18px;
   background: var(--wz-panel, var(--wz-base, var(--bg))); color: var(--wz-text, var(--ink)); border: 1px solid var(--wz-border, var(--line-2)); box-shadow: var(--wz-shadow, none); font-size: .84375rem; }
 .dv-update[hidden] { display: none; }
@@ -11,13 +11,37 @@
 .dv-um { flex: 1; min-width: 0; font-weight: 600; }
 .dv-update button { padding: 7px 14px; border-radius: 99px; background: var(--wz-accent, var(--violet)); color: var(--wz-on-accent, var(--bg)); font-weight: 700; font-size: .8125rem; }
 .dv-update button.later { padding: 7px 9px; background: transparent; color: var(--ink-3); }
-/* Web update banner (wizard-ux#2283): one line "Wizard update ready" · Details · Update; Details opens the thread it
- * came from (James, 12 Oct), or drops the list below when one update carries several. */
-.dv-update.web { flex-direction: column; align-items: stretch; gap: 0; padding-left: 14px; }
+/* The interface's notice (wizard-ux#2283, #3301): one slim line "Update ready" · Details · Update · ×; Details opens the
+ * thread it came from (James, 12 Oct), or drops the list below when one update carries several. */
+.dv-update.web { flex-direction: column; align-items: stretch; gap: 0; }
+.dv-update.web .dv-wtop > button[data-web="go"]:not(.armed) { background: transparent; color: var(--wz-accent, var(--violet-2)); }
+.dv-update.web .dv-wtop > button.dv-x { flex: none; padding: 0; width: 1.75rem; font-size: 1rem; font-weight: 400; line-height: 1; }
+/* Phone: a small pill in a row of its own under the status bar. The row is added to --safe-t, which every phone surface
+ * already starts below, so the screen makes room and nothing is covered (--upd-h: core/web-update.js makeRoom). */
+:root[data-upd-row] { --upd-top: max(env(safe-area-inset-top, 0px), var(--nat-t, 0px)); --safe-t: calc(var(--upd-top) + var(--upd-h, 0px)); }
+#dvWeb:not([data-shell="desktop"]) { top: calc(var(--upd-top, var(--safe-t)) + 3px); left: 0; right: 0; width: fit-content; max-width: calc(100% - 16px); box-sizing: border-box; margin-inline: auto;
+  padding: 0 2px 0 14px; border-radius: 16px; box-shadow: none; font-size: .8125rem; }
+#dvWeb:not([data-shell="desktop"]) .dv-wtop { min-height: 32px; gap: 2px; }
+#dvWeb:not([data-shell="desktop"]) .dv-wtop > button { align-self: stretch; padding-block: 0; }
+#dvWeb:not([data-shell="desktop"]) .dv-wtop > button.dv-wt { align-self: center; padding-block: 3px; }
+#dvWeb:not([data-shell="desktop"]) .dv-wtop > button.dv-x { width: 34px; }
+#dvWeb:not([data-shell="desktop"]) .wos-reload-detail { padding: 0 8px 8px 0; }
+/* Full screen hides the status bar and starts below the camera instead. */
+.device.immersive > #dvWeb:not([data-shell="desktop"]) { top: calc(var(--cut-t, 0px) + 3px); }
+:root[data-upd-row] .device.immersive .tiles.has-full { top: var(--upd-h, 0px); }
+:root[data-upd-row] .device.immersive > .imm-pill { margin-top: var(--upd-h, 0px); }
+html.wos-doc-scroll[data-upd-row] .device.immersive { --wos-doc-top: calc(var(--cut-t, 0px) + var(--upd-h, 0px)); }
+/* Why Update waits, after a tap: one short line with the choices beside it, or under it where they don't fit. */
+.dv-update.web .wos-reload-detail { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.dv-update.web .wos-reload-detail.quiet { display: none; }
+#bar #dvWeb[data-fit~="tight"] .wos-reload-detail.quiet { display: flex; }
+.dv-update.web .wos-reload-reason { flex: 1 1 auto; max-width: 100%; margin: 0; }
+.dv-update.web .wos-reload-rescue { width: auto; margin: 0; }
+.dv-update.web .wos-reload-rescue:is(.wos-reload-open, .wos-reload-choices) button { min-height: 32px; padding: 4px 10px; background: transparent; color: var(--wz-text, var(--ink)); border: 1px solid var(--wz-border, var(--line-2)); font-weight: 600; font-size: .75rem; }
 .dv-wtop { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .dv-update.web .dv-um { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dv-update button.dv-wt { flex: none; padding: 5px 8px; border: 1px solid var(--line-2); color: var(--ink-2); font-weight: 600; font-size: .75rem; }
-/* Tight enough that "Wizard update ready" · Details · Update fit on one line on a 360 px phone (wizard-ux#2283). */
+/* Tight enough that the line's words and buttons fit on one line on a 360 px phone (wizard-ux#2283). */
 .dv-update.web .dv-wtop { gap: 6px; }
 .dv-update.web .dv-wtop > button[data-web="go"] { flex: none; padding: 7px 11px; }
 /* Update tapped during a recording that cannot survive it: waiting, "Cancel" stops the wait. */
@@ -49,15 +73,10 @@
 /* A bar too full even for the button (a narrow Classic bar): the pill sits just under the bar, on the right, over
  * nothing in the bar; the reason card, when Update waits, goes under it. */
 #bar .bar-r > .dv-update[data-fit~="below"] { position: fixed; top: calc(var(--bar-h, 34px) + 6px); right: 8px; max-width: calc(100vw - 16px); margin: 0; z-index: 1; }
-#bar #dvWeb[data-fit~="below"][data-fit~="card"] .wos-reload-detail { top: calc(var(--bar-h, 34px) + 38px); }
-/* Tight, or a narrow window whose bar clips what grows out of it, while Update waits (armed Cancel, Getting ready…):
- * the pill stays one line and the reason why drops under the bar as a card, inside the window (data-fit~="card"). */
-#bar #dvWeb[data-fit~="card"]:has(.wos-reload-detail) { height: 26px; min-height: 26px; flex-direction: row; align-items: center; padding: 0 3px 0 10px; border-radius: 8px; }
-#bar #dvWeb[data-fit~="card"][data-fit~="tight"]:has(.wos-reload-detail) { padding-left: 3px; }
-#bar:has(#dvWeb[data-fit~="card"] .wos-reload-detail) .bar-r { align-self: center; align-items: center; padding-top: 0; }
-#bar #dvWeb[data-fit~="card"] .wos-reload-detail { position: fixed; top: calc(var(--bar-h, 34px) + 6px); right: 12px; width: min(340px, calc(100vw - 24px)); padding: 8px 12px;
+#bar #dvWeb[data-fit~="below"] .wos-reload-detail { top: calc(var(--bar-h, 34px) + 38px); }
+/* Why Update waits drops under the bar as a card, inside the window: the pill stays one line. */
+#bar #dvWeb .wos-reload-detail { position: fixed; top: calc(var(--bar-h, 34px) + 6px); right: 12px; width: fit-content; max-width: min(440px, calc(100vw - 24px)); box-sizing: border-box; padding: 8px 12px;
   border: 1px solid var(--wz-border, var(--line-2)); border-radius: 12px; background: linear-gradient(var(--wz-panel, transparent), var(--wz-panel, transparent)), var(--bg); box-shadow: var(--wz-shadow, none); }
-#bar #dvWeb[data-fit~="card"] .wos-reload-reason { margin: 0; }
 #bar .dv-update[data-fit~="short"] button[data-short] { font-size: 0; padding: 0 6px; }
 #bar .dv-update[data-fit~="short"] button[data-short]::after { content: attr(data-short); font-size: .71875rem; }
 #dvWeb[data-shell="desktop"] .dv-ui { font-size: 12px; }
@@ -155,10 +174,6 @@
 /* The reason belongs to the banner, not a second rectangular panel. */
 .wos-reload-detail { background: transparent; color: var(--wz-text, var(--ink)); }
 .wos-reload-dot { display: inline-block; width: 5px; height: 5px; margin: 0 6px 2px 0; border-radius: 50%; background: var(--wz-accent, var(--violet)); }
-#dvWeb[data-shell="desktop"]:has(.wos-reload-detail) { height: auto; min-height: 26px; flex-direction: column; align-items: stretch; padding: 4px 7px 6px 10px; border-radius: 14px; }
-/* An expanded alert grows down from the bar, never above the viewport. */
-#bar:has(#dvWeb .wos-reload-detail) .bar-r { align-self: start; align-items: flex-start; padding-top: 3px; }
-#dvWeb[data-shell="desktop"] .wos-reload-detail { position: static; width: auto; max-width: none; padding: 0; border: 0; }
 .dv-update .wos-reload-rescue button { min-height: 44px; }
 .dv-update .wos-reload-rescue button:focus-visible { outline: 2px solid var(--wz-accent, var(--violet-2)); outline-offset: 2px; }
 @keyframes osu-pop-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }

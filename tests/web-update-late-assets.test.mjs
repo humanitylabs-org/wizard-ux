@@ -48,7 +48,7 @@ test('a stylesheet loaded after the first check is not an update (ux-version.txt
   p.etags.set('core/unified-inbox.css', 'W/"u1"');
   for (let i = 0; i < 3; i++) await p.web.check(true);
   assert.equal(p.web.pending, false);
-  assert.doesNotMatch(p.banner(), /Wizard update ready/);
+  assert.doesNotMatch(p.banner(), /Update ready/);
 });
 
 test('a changed ETag on a file from the first check still shows the banner', async () => {
@@ -61,7 +61,7 @@ test('a changed ETag on a file from the first check still shows the banner', asy
   p.etags.set('core/app.js', 'W/"a2"');
   await p.web.check(true);
   assert.equal(p.web.pending, true);
-  assert.match(p.banner(), /Wizard update ready/);
+  assert.match(p.banner(), /Update ready/);
 });
 
 test('a failed first header read does not pin the file list', async () => {

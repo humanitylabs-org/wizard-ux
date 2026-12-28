@@ -866,7 +866,7 @@
   function act(el, ctx) {
     const b = el.closest('[data-osu]'); if (!b) return false;
     const what = b.dataset.osu;
-    if (what === 'rescue-save' || what === 'rescue-discard' || what === 'rescue-open') { void window.WizWebUpdate?.rescue?.(what.slice(7)); return true; }
+    if (what === 'rescue-save' || what === 'rescue-discard' || what === 'rescue-open' || what === 'rescue-wait' || what === 'rescue-anyway') { void window.WizWebUpdate?.rescue?.(what.slice(7)); return true; }
     if (what === 'reload') { ctx?.haptic?.(8); reload(); return true; }
     if (what === 'retry') { if (!inflight) { off = false; void load(true); ctx?.render?.(); } return true; }
     // The sign-in link leaves on its own (a plain target=_blank link); then it waits for the sign-in.
@@ -938,6 +938,8 @@
     return false;
   }
   function ownsReload() { const c = card(); if (c?.state !== 'reload') return false; const k = popKey(c); return k === store.get() || popShown === k; }
+  // The slim notice's × (core/web-update.js) is this pop-up's ×: hidden until the next build, here and there.
+  function dismissReload() { const c = reloadCard(); if (c) { store.set(popKey(c)); popup(); } }
   let popEl = null, popShown = '', popTimer = 0;
   const popCtx = () => { const H = window.__wos || window.__wux; return { toast: (...a) => H?.toast?.(...a), haptic: n => { try { navigator.vibrate?.(n); } catch (_) {} }, render: () => popup(), root: popEl }; };
   // Phone: sit just above the dock (measured, so any skin's pill or orb stays clear); desktop: bottom right (CSS).
@@ -976,13 +978,13 @@
       if (popEl.dataset.key !== k || popEl.dataset.html !== html) { popEl.innerHTML = html; popEl.dataset.key = k; popEl.dataset.html = html; popEl.dataset.state = c.state; }
       place();
     }
-    // The "Wizard update ready" banner steps aside while the pop-up has the reload (and after its ×).
+    // The "Update ready" notice steps aside while the pop-up has the reload (and after its ×).
     if (was !== popShown) { try { window.WizWebUpdate?.render?.(); } catch (_) {} }
     // Home comes and goes without telling this module; while there is something to say, look again every second.
     clearInterval(popTimer); popTimer = 0;
     if (k && k !== store.get() && typeof setInterval === 'function') { popTimer = setInterval(popup, 1000); popTimer?.unref?.(); }
   }
-  window.WosUpdates = { html, act, load, card, cardHtml, hermesCard, popup, popKey, ownsReload, homeInView, appRows, loadApps, post, changed, apply, applied, answer,
+  window.WosUpdates = { html, act, load, card, cardHtml, hermesCard, popup, popKey, ownsReload, dismissReload, homeInView, appRows, loadApps, post, changed, apply, applied, answer,
     get state() { return st; }, get issue() { return issue; }, get updating() { return updating(); },
     // Answered (or failed) at least once since this page loaded: until then `updating` is unknown (core/status.js).
     get read() { return at > 0 || !!st; }, set state(d) { if (valid(d)) { st = d; at = okAt = Date.now(); } } };

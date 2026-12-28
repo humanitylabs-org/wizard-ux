@@ -178,7 +178,9 @@ window.WizCore.servicesParts.windows = function ({ apps, changed, fault, frames,
   }
   // Commit only after the caller's final safety check, synchronously adjacent to location.reload().
   // Removing the kept frame avoids its standalone beforeunload prompt; its recorder lives in the shell.
-  function commitReload(plan) {
+  // anyway: apps whose unsaved work the owner chose to leave behind (Update anyway): the same, or the browser asks again.
+  function commitReload(plan, anyway = []) {
+    for (const st of [...frames.values()]) if (anyway.includes(st.appId) && st.appId !== plan?.keeps?.appId) { try { st.detach(); st.frame.remove(); } catch (_) {} }
     if (!plan?.keeps) return;
     for (const st of [...frames.values()]) if (st.appId === plan.keeps.appId) {
       // Come back to the same place in the app (the meeting being recorded): frames keep only path + query.

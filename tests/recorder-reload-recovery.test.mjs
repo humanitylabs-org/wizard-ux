@@ -210,7 +210,7 @@ test('Reload paints checking before I/O, retries once, and reloads only under th
   let release;f.window.WizAppCapture.reconcileReload=()=>new Promise(r=>release=r);
   f.web.reload('tap');assert.match(f.els.get('dvWeb').innerHTML,/disabled aria-busy="true">Getting ready/);assert.equal(release,undefined);await tick();assert.ok(release);assert.equal(f.reloads,0);
   release({safe:true});await tick();const animation=f.timers.find(([,ms])=>ms===900);assert.ok(animation);
-  f.plan={ok:false,blocking:[{kind:'capture'}],recording:true};animation[0]();await tick();assert.equal(f.reloads,0);assert.equal(f.els.has('burst'),false);assert.match(f.toasts.at(-1)[1],/has a voice note|has unsaved work/);
+  f.plan={ok:false,blocking:[{kind:'capture'}],recording:true};animation[0]();await tick();assert.equal(f.reloads,0);assert.equal(f.els.has('burst'),false);assert.match(f.els.get('dvWeb').innerHTML,/has a voice note|has unsaved work/);
   f.plan={ok:true,blocking:[],recording:false};f.web.reload('tap');f.timers.filter(([,ms])=>ms===900).at(-1)[0]();await tick();assert.equal(f.reloads,1);
 });
 test('reload recovery errors do not unload, discard, or get stuck in checking',async()=>{
