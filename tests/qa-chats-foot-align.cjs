@@ -22,8 +22,8 @@ const raw = id => ({ id, title: 'Flight options', runtime: 'direct', status: 'co
   message_count: 2, messageCount: 2, preview: MSGS[1][1], preview_role: 'assistant', wizard_last_assistant_at: (now - 6e5) / 1000 });
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1';
 const SHAPES = {
-  'desktop-wide': { w: 1440, h: 900, phone: false, x: [104, 224, 376] },
-  'desktop-narrow': { w: 900, h: 800, phone: false, x: [16, 224, 256] },
+  'desktop-wide': { w: 1440, h: 900, phone: false, x: [72, 288, 376] },
+  'desktop-narrow': { w: 900, h: 800, phone: false, x: [12, 232, 256] },
   phone: { w: 390, h: 844, phone: true },
 };
 const report = { web, cases: [] };
@@ -122,7 +122,7 @@ async function run(browser, name) {
     assert.equal(Math.round(m.pane.b - (m.field.b)), 24, `${c.name}: the message box stays 24 px above the pane bottom`);
     assert.equal(Math.round(m.bar.h), 48, `${c.name}: the tab bar keeps its 48 px height`);
     assert.equal(Math.round(m.plus.h), 48, `${c.name}: the + keeps its 48 px size`);
-    // horizontal places as on main before the fix (only the height moved): [bar left, bar width, + left]
+    // horizontal places (the bar 288 px, or the room less 12 px each side, wizard-ux issue 3293): [bar left, bar width, + left]
     assert.deepEqual([m.bar.l, m.bar.w, m.plus.l].map(Math.round), SHAPES[c.name].x, `${c.name}: horizontal places and sizes kept`);
     assert.deepEqual(m.pills, ['Inbox', 'Sent'], `${c.name}: Inbox and Sent are still the tabs`);
     assert.ok(m.attach, `${c.name}: the + inside the message box is still there`);

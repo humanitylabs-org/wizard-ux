@@ -46,7 +46,7 @@ test('issue 3040: a selected row and the Draft row: two different fills, the Dra
 
 test('issue 3040: the Inbox / Sent bar is centred before the + and the active tab is violet', () => {
   const on = world();
-  assert.deepEqual([on('bar', 'left'), on('bar', 'right'), on('bar', 'margin-inline'), on('bar', 'width')], ['0', '64px', 'auto', '224px']);
+  assert.deepEqual([on('bar', 'left'), on('bar', 'right'), on('bar', 'margin-inline'), on('bar', 'width')], ['0', '64px', 'auto', '288px']);
   assert.equal(on('bar', 'max-width'), 'calc(100% - 88px)', 'at least 12 px each side');
   assert.equal(on('inbox', 'background-color'), 'var(--dcl-on)');
   assert.equal(on('sent', 'background-color'), '', 'the other tab keeps no fill of its own');
