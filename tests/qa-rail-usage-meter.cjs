@@ -35,7 +35,7 @@ const look = page => page.evaluate(() => {
   const cells = n => ({ op: op(n), h: n.children[0].getBoundingClientRect().height, box: box(n), first: box(n.children[0]), last: box(n.lastElementChild), f: [...n.children].map(i => parseFloat(i.style.getPropertyValue('--f'))) });
   return { vt: box(q('.aad-vt')), foot: box(q('.aad-vtf')), list: box(q('.aad-vtl')), first: box(q('.aad-vchats')), set: box(q('.aad-vset')), tidy: box(q('.aad-tidy')), kids: [...q('.aad-vtf').children].map(n => n.className.split(' ')[0]),
     strip: box(q('.aad-sh')), inbox: box(q('.aad-chan')), ring: box(q('.aad-sh .aad-fring')), gbar: box(q('.aad-gbar')), line: box(q('.aad-vmline')),
-    meter: m && { ...box(m), s: m.dataset.s, label: m.getAttribute('aria-label'), title: m.title, say: q('.aad-vm-say').textContent, text: q('.aad-vm-words').textContent, words: box(q('.aad-vm-words')), wordsOver: q('.aad-vm-words').scrollWidth - q('.aad-vm-words').clientWidth, wordsOp: op(q('.aad-vm-words')), mini: cells(sets[0]), full: cells(sets[1]), on: getComputedStyle(m).getPropertyValue('--vm-on') } };
+    meter: m && { ...box(m), s: m.dataset.s, label: m.getAttribute('aria-label'), title: m.title, say: q('.aad-vm-say').textContent, text: q('.aad-vm-words').textContent, words: box(q('.aad-vm-words')), wordsOver: q('.aad-vm-words').scrollWidth - q('.aad-vm-words').clientWidth, wordsOp: op(q('.aad-vm-words')), mini: cells(sets[0]), full: cells(sets[1]), on: getComputedStyle(m).getPropertyValue('--vm-on'), pale: op(sets[0].children[0]) < 1 && op(sets[1].children[0]) < 1 } };
 });
 const settingsPage = page => page.evaluate(() => window.WizDesktop?.host?.settings?.isOpen?.() ? document.querySelector('#dsettings')?.innerText || '' : '');
 const closeSettings = async page => { for (let i = 0; i < 4 && await settingsPage(page); i++) { await page.keyboard.press('Escape'); await nap(500); } };
@@ -78,7 +78,7 @@ const cases = {
         assert.deepEqual([h.meter.s, h.meter.say], [s, say], name); assert.ok(h.meter.label.startsWith('AI usage: ') && /Settings$/.test(h.meter.label));
         if (mini) assert.deepEqual(h.meter.mini.f, mini, name); else assert.ok(h.meter.full.h <= 2 && h.meter.mini.h <= 2 && !/\d/.test(h.meter.text), name + ': dashes, no number');
         if (name === '70') assert.deepEqual(h.meter.full.f, [100, 100, 100, 100, 100, 60, 0, 0]);
-        assert.equal(/last reading/.test(h.meter.label), name === 'stale', name);
+        assert.equal(/last reading/.test(h.meter.label), name === 'stale', name); assert.equal(h.meter.pale, name === 'stale', name + ': paler bars only for an old reading');
         seen[s] = h.meter.on;
       } finally { await context.close(); }
     }

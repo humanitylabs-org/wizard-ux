@@ -33,6 +33,7 @@ export function railmeterPart({ api, el, root, vtFoot, before, own, open, lookOw
     if (next === sig) return;
     sig = next;
     btn.dataset.s = g ? fuelTone(g.left) : 'none';
+    if (g?.old) btn.dataset.old = ''; else delete btn.dataset.old;   // (the last reading, not a fresh one: its bars are paler)
     say.textContent = g ? `${g.left}% left` : next === 'wait' ? 'Checking' : 'No reading';
     btn.setAttribute('aria-label', g ? `AI usage: ${g.left}% left${g.old ? ' (last reading)' : ''}, ${g.names.join(' and ')}. Open AI usage in Settings`
       : `AI usage: ${next === 'wait' ? 'checking' : 'no reading'}. Open AI usage in Settings`);

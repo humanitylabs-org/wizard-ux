@@ -28,7 +28,7 @@ test('the reading fills four bars and eight segments, with the ring\'s warning l
   const h = column(), at = (left, old = false) => { h.reading = { left, names: ['ChatGPT', 'Claude'], old }; h.part.paintMeter(); return h.meter(); };
   assert.deepEqual(at(70), { s: 'ok', words: ['AI usage', '70% left'], label: 'AI usage: 70% left, ChatGPT and Claude. Open AI usage in Settings', mini: ['100%', '100%', '80%', '0%'], full: ['100%', '100%', '100%', '100%', '100%', '60%', '0%', '0%'] });
   assert.deepEqual([26, 25, 11, 10, 0].map(n => at(n).s), ['ok', 'tight', 'tight', 'no', 'no']);
-  assert.match(at(0, true).label, /0% left \(last reading\)/);
+  assert.match(at(0, true).label, /0% left \(last reading\)/); assert.equal(h.foot.children[0].dataset.old, ''); at(0); assert.equal(h.foot.children[0].dataset.old, undefined);
 });
 
 test('no reading never reads as empty: its own state and words, no percentage', () => {

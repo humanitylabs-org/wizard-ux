@@ -24,3 +24,5 @@ html[data-tweaks~="wizard/rail-usage-meter"][data-shell="desktop"][data-layout="
 html[data-tweaks~="wizard/rail-usage-meter"][data-shell="desktop"][data-layout="ai-apps"] .aad-vm-cells.is-mini > i { flex: none; width: 4px; border-radius: 1.5px; }
 /* no reading: dashes, never empty bars */
 html[data-tweaks~="wizard/rail-usage-meter"][data-shell="desktop"][data-layout="ai-apps"] .aad-vmeter[data-s="none"] .aad-vm-cells > i { height: 2px; border-radius: 1px; background: var(--aad-ink-2); }
+/* an old reading: paler bars in the same colour */
+html[data-tweaks~="wizard/rail-usage-meter"][data-shell="desktop"][data-layout="ai-apps"] .aad-vmeter[data-old] .aad-vm-cells > i { opacity: .5; }
