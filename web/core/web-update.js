@@ -509,14 +509,13 @@
       ? `<button class="dv-wr" role="listitem" data-web-thread="${esc(c.thread)}"><b>${esc(rowName(c))}</b>${c.title && c.what ? `<small>${esc(c.what)}</small>` : ''}<span class="dv-wgo">›</span></button>`
       : `<div class="dv-wr static" role="listitem"><b>${esc(rowName(c))}</b><small>No thread</small></div>`).join('')}</div>` : '';
     el.classList.toggle('open', !!list);
-    const mark = changes.length ? '' : `<span class="dv-ui">${window.WizBrand?.html || '✦'}</span>`;
     const go = checking ? '<button data-web="go" disabled aria-busy="true">Getting ready…</button>' : armed ? '<button data-web="go" class="armed" aria-pressed="true" title="Tap to cancel the wait">Cancel</button>' : '<button data-web="go">Update</button>';
     const x = checking || armed || rescuing ? '' : '<button type="button" class="later dv-x" data-web="x" aria-label="Dismiss" title="Hide until the next update">×</button>';
     // While it waits (armed, checking) the line itself says so; the reason stands in only where that line has no room
     // (update-pill-fit.js "tight": the button alone).
     const quiet = !!armed || checking;
     const detail = status.reason && (asked || quiet) ? `<div class="wos-reload-detail${quiet ? ' quiet' : ''}"><p class="wos-reload-reason" title="${esc(status.reason)}">${status.hostWaiting ? '<span class="wos-reload-dot" aria-hidden="true"></span>' : ''}${esc(status.reason)}</p>${quiet ? '' : rescueHtml()}</div>` : '';
-    el.innerHTML = `<div class="dv-wtop">${mark}<span class="dv-um">${esc(msg)}</span>${sec}${go}${x}</div>${detail}${list}`;
+    el.innerHTML = `<div class="dv-wtop"><span class="dv-um">${esc(msg)}</span>${sec}${go}${x}</div>${detail}${list}`;
     if (!sized && window.ResizeObserver) { sized = new ResizeObserver(makeRoom); sized.observe(el); }
     makeRoom();
   }
