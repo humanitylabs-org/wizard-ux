@@ -1,0 +1,17 @@
+{
+  "id": "wizard/disk-space",
+  "name": "Keep the disk from filling up",
+  "version": "1.0.0",
+  "author": "wizard",
+  "reason": "experimental",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "settings",
+  "issues": [
+    "humanitylabs-org/wizard-app-manager#1887"
+  ],
+  "filed_by": "Miguel",
+  "description": "From 75% full your Wizard clears caches its tools can download again, never your own files. At 75% and 90% you get one notification with what uses the most space. Your agents can read how full the disk is."
+}

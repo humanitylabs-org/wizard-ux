@@ -125,3 +125,9 @@ test('every Try new features switch in the catalog has a known area in its manif
   const missing = catalog.tweaks.filter(id => !AREAS.includes(JSON.parse(read(`web/tweaks/${id}/manifest.json`)).area));
   assert.deepEqual(missing, [], `add "area": one of ${AREAS.join(', ')} to these manifests`);
 });
+
+test('the box switch wizard/disk-space is a row in Try new features (wizard-app-manager issue 1887)', () => {
+  const h = harness(), { id, name, author, area } = JSON.parse(read('web/tweaks/wizard/disk-space/manifest.json'));
+  h.tweaks.push({ id, name, author, area, on: false });
+  assert.ok(names(h.page()).includes('Keep the disk from filling up'));
+});

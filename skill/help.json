@@ -454,6 +454,10 @@
       "help": "Ignored offers lapse.",
       "where": "Settings › Try new features › Ignored offers stop asking"
     },
+    "wizard/disk-space": {
+      "help": "Clears caches, warns.",
+      "where": "Settings › Try new features › Keep the disk from filling up"
+    },
     "wizard/desktop-bottom-bar": {
       "help": "Any width.",
       "where": "Settings › Appearance › Bottom app bar on desktop"

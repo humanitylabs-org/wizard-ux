@@ -186,6 +186,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Ignored offers stop asking**: Ignored offers lapse.
 - **Installed app files lock**: Can the agent edit app files. Where: Settings › Privacy.
 - **Keep chats on this device**: Saves chats for offline. Where: Settings › Chats & app screens › Keep chats on this device.
+- **Keep the disk from filling up**: Clears caches, warns.
 - **Links open in apps**: X posts in Social.
 - **Looks**: Whole-window Looks.
 - **Notifications like a Mac**: Mac-style cards.

@@ -16,12 +16,12 @@ export function sizesPart({ aadVars, api, appWidth = () => null, COLS, el, FLIP_
   const clampTo = (v, lo, hi) => Math.round(Math.min(Math.max(v, lo), Math.max(lo, hi)));
   const CHAT_BESIDE = 360; // a chat beside an app never narrower than this (core/pane-layout.js chatMin's floor)
   /** what the chats list can be beside its chat after Swap sides (wizard-ux issue 3245): 'open', or its 'rail'
-   * when there is no room for both; '' when the sides aren't swapped (the sidebar's own rules) */
+   * when the window has no room for the list, its chat and the app at its narrowest (wizard-ux issue 3306: a wide
+   * window always has it); '' when the sides aren't swapped (the sidebar's own rules) */
   function fitSide() {
-    const held = appWidth(); if (held == null) return '';
+    if (appWidth() == null) return '';
     const lo = Math.max(SIZE_LIMITS.side[0], typeof sideMin === 'function' ? sideMin() || 0 : 0), room = vw() - COLS.tabsStrip;
-    const block = room - clampTo(held, SIZE_LIMITS.app[0], room - CHAT_BESIDE);
-    return block >= lo + CHAT_BESIDE ? 'open' : 'rail';
+    return room - SIZE_LIMITS.app[0] >= lo + CHAT_BESIDE ? 'open' : 'rail';
   }
   /** each panel's width now (the owner's, else the default) within its limits: [now, lo, hi]; the app panel always
    * leaves the middle 320 px (the composer and the orb) */
@@ -41,7 +41,8 @@ export function sizesPart({ aadVars, api, appWidth = () => null, COLS, el, FLIP_
     // (only the default still shrinks with a narrow window, a third of it at most; a width the owner dragged is his)
     const fallback = clampTo(typeof sideDefault === 'function' ? sideDefault() : SIDE, sideLo, Math.min(SIZE_LIMITS.side[1], W * .32));
     /* Sides swapped with AI chats as one of them (Swap sides, wizard-ux issue 3245): the app's width is what holds the
-     * divider in place, and the chats list gives way inside its own side (never the divider). */
+     * divider in place. While the chats list is open it stays docked beside its chat (wizard-ux issue 3306): the app
+     * gives up just the room the two need, and has it back once the list is folded. */
     const held = appWidth(), room = W - dockBeside;
     if (held != null) {
       const open = root.dataset.aadSide === 'open';

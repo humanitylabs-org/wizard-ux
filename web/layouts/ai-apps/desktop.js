@@ -297,13 +297,14 @@ export default function desktop(api) {
   let oneList = true, oneLast = null, oneSeen, oneWas = false, oneWide = false;
   // A chat docked beside an app panel needs that room: there the sidebar keeps the old 900 px breakpoint, so the app
   // is never squeezed to nothing between the docked chat and the open-apps column (Codex review on PR 1313).
-  // (sides swapped, wizard-ux issue 3245: AI chats' half can be too small for the list beside its chat, as a narrow window is)
+  // (sides swapped, wizard-ux issue 3245: a window with no room for the list, its chat and the app is a narrow one too)
   const tight = () => typeof fitSide === 'function' && fitSide() === 'rail';
   const narrow = () => (globalThis.innerWidth || 1440) < (root.dataset.aadChat && root.dataset.aadSplit ? CROWDED_FROM : DOCKED_FROM) || tight();
-  // (peek: the list shown over the page, by ◫ on a narrow window or by a chat's Back wherever the list is not beside it:
-  // narrow, folded to the rail, or full screen)
-  const peekable = () => narrow() || folded || panes.get().mode === 'full';
-  const sideWant = () => one() ? (pane ? 'none' : oneSplit() ? 'open' : oneList ? 'full' : 'none') : peek && peekable() ? 'over' : narrow() || folded ? 'rail' : 'open';
+  // (peek: the list shown for the moment, by ◫ on a narrow window or by a chat's Back wherever the list is not beside it:
+  // over the page in a narrow window or full screen; folded in a wide one it docks beside the chat, wizard-ux issue 3306)
+  const covers = () => narrow() || panes.get().mode === 'full';
+  const peekable = () => covers() || folded;
+  const sideWant = () => one() ? (pane ? 'none' : oneSplit() ? 'open' : oneList ? 'full' : 'none') : peek && peekable() ? (covers() ? 'over' : 'open') : narrow() || folded ? 'rail' : 'open';
   // Archive on the open chat: the next chat while the list (or its rail) is beside it; narrower than ONE.split the
   // window shows the list or the chat, so it goes back to the list like the phone (wizard-ux issue 2626)
   api.sessions.listBeside?.(() => !one() || oneSplit(), () => { if (one() && !pane && !oneSplit() && !oneList) { oneList = true; paintTop(); } });
@@ -334,6 +335,7 @@ export default function desktop(api) {
   }
   function toggleSide() {
     focusLeave();
+    if (one()) return;   // (one app at a time has no ◫: its keys must not fold the list a later split opens, wizard-ux issue 3306)
     if (narrow() || peek) { peek = !peek; if (peek) offPeek = api.back.push(() => { peek = false; offPeek = null; paintSide(); }); else { offPeek?.(); offPeek = null; } }
     else { folded = !folded; api.storage.set('folded', folded); }
     if (q) setSearch(false);
