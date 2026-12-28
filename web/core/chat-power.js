@@ -467,6 +467,8 @@ window.WosChatPower = function chatPower(A) {
     // A channel's box keeps its own pick, painted in every box of that channel on this frame (wizard-ux issue 1309).
     // Never falls through to the window's New chat pick: a model the channel refuses (another agent's) changes nothing.
     if (sh.mode === 'new' && sh.chan) { if (A.setChanModel?.(sh.pane, { model: o.value, provider: o.provider, agent: o.agent })) toast('◇', `New posts here on ${o.name}`, 1400); return; }
+    // A project's new chat stays with that project's agent, as a channel's box does (core/chats-projects.js).
+    if (sh.mode === 'new' && o.agent && A.projects?.spaceNew(w) && o.agent !== A.winAgent(w)) { toast('!', `Set Project to None to chat on ${o.name}`, 2600); A.renderThreadNow(w); return; }
     if (sh.mode === 'new') { c.newModel = { model: o.value, provider: o.provider, ...(o.agent ? { agent: o.agent } : {}) }; toast('◇', o.private ? `New private chat on ${o.name}` : `New chat on ${o.name}`, 1400); if (w) (w.thread ? A.renderThreadNow(w) : A.renderChats(w)); return; }
     const s = LIVE.session(sh.sid); if (!s) return;
     // A Private model picked in a standard thread: a new private chat continues this conversation (quoted context);

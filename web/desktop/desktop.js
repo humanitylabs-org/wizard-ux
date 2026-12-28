@@ -474,7 +474,7 @@
       vTarget = (f?.app === 'chats' || (!forceNew && CHATS.isHosted(f?.id))) ? f.id : null;
       if (forceNew && vTarget) vSnapshot.thread = '__new__';
       // A channel feed in front: the take is filed into that channel, wherever James is by Send.
-      vSpace = !forceNew && vTarget ? CHATS.chanSpaceOf?.(W[vTarget]) ?? null : null; vBox = typeof vSpace === 'string' ? CHATS.chanBox?.(vTarget) || '' : undefined;
+      vSpace = !forceNew && vTarget ? CHATS.chanSpaceOf?.(W[vTarget]) ?? null : null; vBox = typeof vSpace === 'string' ? CHATS.chanBox?.(vTarget) || '' : (!forceNew && vTarget && CHATS.chanBox?.(vTarget)) || undefined;
       const capability = window.WizAppServices?.voiceInput, app = APP[f?.appId];
       vConversation = !forceNew && !CHATS.isHosted(f?.id) ? (capability ? capability.pin(winEl(f?.id)?.querySelector('iframe'), app?.id)
         : app?.receives_voice_input === true ? { appId: app.id, token: 'unavailable', label: app.name } : null) : null;
@@ -600,7 +600,7 @@
     dictationFinishing = true;
     const box = sid === '__new__' ? CHATS.chanBox?.(wid) || '' : '';
     const space = sid === '__new__' ? CHATS.chanSpaceOf?.(chatsWin(wid)) : null; // the AI apps feed is no desk window
-    try { vRouteAt = () => CHATS.modelRoute(wid,sid,box || undefined); vRoute = vRouteAt(); if (box || space) vRouteAt = chanRoute(vRouteAt, () => vRoute); if(!vRoute){await loadVoiceModels();vRoute=CHATS.modelRoute(wid,sid);} if(!vRoute?.model)throw Error('Model route unavailable · recording has not started'); }
+    try { vRouteAt = () => CHATS.modelRoute(wid,sid,box || undefined); vRoute = vRouteAt(); if (/^chan:/.test(box) || space) vRouteAt = chanRoute(vRouteAt, () => vRoute); if(!vRoute){await loadVoiceModels();vRoute=CHATS.modelRoute(wid,sid);} if(!vRoute?.model)throw Error('Model route unavailable · recording has not started'); }
     catch(e) { toast('!',String(e.message||e),2600);return 'busy'; }
     finally { dictationFinishing = false; }
     vFiles?.close(); vFiles = window.WosCaptureTools.take(CHATS.uploadFile,paintVoiceFiles); paintVoiceFiles();

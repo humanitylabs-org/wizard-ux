@@ -59,12 +59,12 @@ function projects({ on = true, chans = [CHAN('trip', { coordinator: 'coord' })],
   const inChannel = (c, s) => c.general ? !spacesOf(s.id).length : spacesOf(s.id).some(sp => sp.id === c.id) && rowAgent(s) === c.agent;
   // the real chanSpaceOf (core/chats-chanbox.js)
   vm.runInContext(read('web/core/chats-chanbox.js'), ctx);
-  const box = ctx.WizCore.chatsParts.chanbox({ AGS: () => ({ isOther: a => !!a && a !== 'hermes' }), ch: id => (CH[id] ||= {}), CH, chanOpen: () => null, KIT: {}, OUTBOX: {}, W });
+  const box = ctx.WizCore.chatsParts.chanbox({ AGS: () => ({ isOther: a => !!a && a !== 'hermes' }), ch: id => (CH[id] ||= {}), CH, chanArchived: id => !!chans.find(c => c.id === id)?.archived, chanOpen: () => null, KIT: {}, OUTBOX: {}, W });
   const P = ctx.WizCore.chatsParts.projects({
     actNeeds: s => !!s.needs, ago: () => '1h', AGS: () => ({ defaultId: () => 'hermes', isOther: a => !!a && a !== 'hermes' }), attOf: () => null, ch: id => (CH[id] ||= {}), chanAt: s => s.at, chanElsewhere: () => false, chanFace: c => FACE(c.name ?? c),
-    chanFeedRows: (c, all) => all.filter(s => inChannel(c, s)), chanModelEmoji: async () => {}, chanOpen: () => null, channelsFor: (w, { archived = false } = {}) => chans.filter(c => !!c.archived === archived).map(c => ({ id: c.id, name: c.name })), chanSpaceOf: w => box.chanSpaceOf(w), chatsBack: w => { calls.push(['back', w.id]); w.thread = null; }, renderChatList: () => {}, chanStore: () => ({ channels: chans }), CHAN_STORE_MAX: 40, chatVars,
+    chanFeedRows: (c, all) => { calls.push(['feed', c.id]); return all.filter(s => inChannel(c, s)); }, chanModelEmoji: async () => {}, chanOpen: () => null, channelsFor: (w, { archived = false } = {}) => chans.filter(c => !!c.archived === archived).map(c => ({ id: c.id, name: c.name })), chanSpaceOf: w => box.chanSpaceOf(w), chatsBack: w => { calls.push(['back', w.id]); w.thread = null; }, renderChatList: () => {}, chanStore: () => ({ channels: chans }), CHAN_STORE_MAX: 40, chatVars,
     clip: (s, n) => String(s).slice(0, n), closeSpacePicker: () => {}, elOf: () => null, esc, ibTagFace: () => ({ ti: ' ch-ti-1', av: '<i></i>' }), H: { recordingFor: () => t0.rec }, ibThreadRow: s => `<a data-chopen="${s.id}"></a>`, inChannel,
-    isWorking: s => !s.archived && s.status === 'running', LIVE: { sessionsFor: a => rows.filter(s => a ? s.agent === a : true), chanStore: { patch: async b => { calls.push(['patch', b]); return { ok: true }; }, coordinator: async id => { calls.push(['coordinator', id]); return 'made-' + id; } } }, norm: s => String(s).toLowerCase(),
+    isWorking: s => !s.archived && s.status === 'running', LIVE: { sessionsFor: a => rows.filter(s => a ? s.agent === a : true), chanStore: { editNote: async (id, change) => { const c = chans.find(x => x.id === id), note = change(c.note || ''); if (note === null) return { ok: false, changed: true }; c.note = note; return { ok: true }; }, patch: async b => { calls.push(['patch', b]); return { ok: true }; }, coordinator: async id => { calls.push(['coordinator', id]); return 'made-' + id; } } }, norm: s => String(s).toLowerCase(),
     openChannelSheet: () => {}, openChat: (id, sid) => calls.push(['open', id, sid]), openNewDraft: (id, resume, into) => { drafts.push(into); W.w.thread = '__new__'; W.w.newIn = into; }, save: () => {}, owner: x => String(x).split('::')[0], renderThreadNow: () => {}, rowAgent, spaceAgent: s => s.agent, spaces: () => Object.values(SPACES), storeAgent: a => a, toast: (...a) => calls.push(['toast', ...a]), W: new Proxy({}, { get: (_, k) => W[k] }), CH, winAgent: w => agent || (w?.focus?.kind === 'agent' ? w.focus.key : ''),
   });
   return { P, ctx, W, CH, calls, drafts, t0, chatVars, page: (sid = 'coord') => P.page({ id: 'w', thread: sid }, { clientWidth: width }) };
@@ -251,8 +251,34 @@ test('#3317 a new chat\'s project cannot change under a recording voice note', (
   assert.equal(t.P.click(tap, 'w', t.W.w), true); assert.match(t.calls.at(-1)[2], /voice note first/); assert.equal(t.W.w.newIn.project, 'trip');
 });
 
-test('#3317 a private agent\'s model picked in a project\'s new chat takes the chat out of the project, and the box says so', () => {
-  const t = projects(); t.W.w.thread = '__new__'; t.W.w.newIn = { project: 'trip', agent: '' };
-  assert.match(t.P.newPick(t.W.w), /Trip/); t.CH.w = { newModel: { model: 'x', agent: 'locked' } };
-  assert.match(t.P.newPick(t.W.w), /None/); assert.equal(t.P.spaceNew(t.W.w), '');
+test('#3317 a part changed on another device while he edits it is never written over silently; the other part\'s editor keeps its words', async () => {
+  const chans = [CHAN('trip', { coordinator: 'coord', note: 'Old plan.' })], t = projects({ chans }); t.W.w.thread = 'coord';
+  const tap = (attr, val) => t.P.click({ target: { closest: s => (s === `[data-${attr}]` ? { dataset: { [attr]: val } } : null) } }, 'w', t.W.w), side = () => t.P.page(t.W.w, { clientWidth: 1200 }).side;
+  const type = (part, value) => t.P.typed('w', { dataset: { pjtext: part }, value }), settle = () => new Promise(r => setTimeout(r, 5));
+  tap('pjedit', 'instructions'); type('instructions', 'My plan.'); tap('pjedit', 'memory'); type('memory', 'Booked.');
+  assert.match(side(), />My plan\.<\/textarea>/); assert.match(side(), />Booked\.<\/textarea>/);
+  chans[0].note = 'Their plan.'; // the other device saved meanwhile
+  tap('pjsave', 'instructions'); await settle();
+  assert.equal(chans[0].note, 'Their plan.'); assert.match(side(), /Changed elsewhere meanwhile:<\/b> Their plan\./); assert.match(side(), />My plan\.<\/textarea>/);
+  tap('pjsave', 'memory'); await settle(); assert.equal(chans[0].note, 'Their plan.\n\n## Memory\nBooked.', 'the untouched part saves');
+  tap('pjsave', 'instructions'); await settle(); assert.equal(chans[0].note, 'My plan.\n\n## Memory\nBooked.', 'his second Save is his answer'); assert.doesNotMatch(side(), /textarea/);
+});
+
+test('#3317 the Projects home reads no project list of its own, however many projects; a project page reads its one', () => {
+  const chans = Array.from({ length: 12 }, (_, i) => ({ ...CHAN('trip', { coordinator: 'co' + i, count: 5 }), id: 'p' + i, name: 'Project ' + i })), t = projects({ chans });
+  const html = t.P.homeBody(t.W.w); assert.equal(html.match(/data-chchan="p\d+"/g).length, 12); assert.match(html, /4 chats/, 'the box\'s own count, less its own chat');
+  assert.deepEqual(t.calls.filter(c => c[0] === 'feed'), []);
+  t.page('co3'); assert.deepEqual(t.calls.filter(c => c[0] === 'feed').map(c => c[1]), ['p3']);
+});
+
+test('#3317 a project archived while its new chat is being written: the box says None, and nothing is filed there', () => {
+  const chans = [CHAN('trip')], t = projects({ chans }); t.W.w.thread = '__new__'; t.W.w.newIn = { project: 'trip', agent: '' };
+  assert.equal(t.P.spaceNew(t.W.w), 'trip'); chans[0].archived = true; assert.match(t.P.newPick(t.W.w), /None/); assert.equal(t.P.spaceNew(t.W.w), '');
+});
+
+test('#3317 the phone\'s orb in front of a project\'s new chat: its take carries that project, its agent and that draft; with Projects off, as before', () => {
+  const ctx = vm.createContext({}); ctx.window = ctx; ctx.WizCore = { appParts: {} }; vm.runInContext(read('web/app-viewvoice.js'), ctx);
+  const view = (space, box, agent = '') => { const { viewOf } = ctx.WizCore.appParts.viewvoice({ agentApp: () => ({ agent, name: 'Ops' }), agentWin: () => false, appVars: { W: { w: { id: 'w', app: 'chats', thread: '__new__' } } }, LIVE: null, mainChats: () => false, winTitle: () => 'New chat', CHATS: { winAgent: () => agent, chanSpaceOf: () => space, chanBox: () => box, isHosted: () => false } }); const { box: b, space: s, chanAgent } = viewOf('w'); return [b, s, chanAgent]; };
+  assert.deepEqual(view('trip', 'new'), ['new', 'trip', '']); assert.deepEqual(view('ops', 'agentnew:ops', 'ops'), ['agentnew:ops', 'ops', 'ops']);
+  assert.deepEqual(view(null, 'new'), ['new', undefined, undefined], 'no project: only its own words'); assert.deepEqual(view(null, ''), [undefined, undefined, undefined], 'off');
 });

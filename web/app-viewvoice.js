@@ -23,7 +23,8 @@ window.WizCore.appParts.viewvoice = function ({ agentApp, agentWin, appVars, CHA
     // channel, exactly like its message box (whose words and pictures ride with it), pinned to that channel's Space,
     // and the window stays on the feed. A routed agent's channel keeps that agent's own voice path (below).
     const chan = w.app === 'chats' && !w.thread ? CHATS.chanOpen?.(w) : null, pin = chan ? { kind: 'chat thread', thread: '__new__', channel: chan.name, space: chan.general ? '' : chan.id, box: CHATS.chanBox?.(id) || '', chanAgent: CHATS.winAgent(w) || '' }
-      : w.app === 'chats' && w.thread === '__new__' && typeof CHATS.chanSpaceOf?.(w) === 'string' ? { space: CHATS.chanSpaceOf(w), chanAgent: CHATS.winAgent(w) || '' } : {}; // a new chat being written in a project (wizard-ux issue 3317)
+      // With Projects on (wizard-ux issue 3317): a new chat's own draft, and the project it was started in.
+      : w.app === 'chats' && w.thread === '__new__' && CHATS.chanBox?.(id) ? { box: CHATS.chanBox(id), ...(typeof CHATS.chanSpaceOf(w) === 'string' ? { space: CHATS.chanSpaceOf(w), chanAgent: CHATS.winAgent(w) || '' } : {}) } : {};
     if (agentWin(w) || (w.app === 'chats' && (!w.thread || w.thread === '__new__') && CHATS.winAgent(w))) {
       // A Focus list/draft has the same destination as the former per-agent window. Existing threads keep theirs.
       const a = agentApp({ ...w, agent: CHATS.winAgent(w) || w.agent });

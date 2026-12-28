@@ -104,7 +104,7 @@ window.WizCore.liveParts.channels = function () {
       for (let i = 0, plain = false; i < 6; i++) {
         await writes; await reading; await pull();
         const c = doc?.channels.find(x => x.id === id); if (!c) return { ok: false, status: 404 };
-        const was = c.note || '', note = change(was);
+        const was = c.note || '', note = change(was); if (note === null) return { ok: false, status: 409, changed: true }; // (`change` gave up)
         r = await patch({ id, note, ...(plain ? {} : { noteWas: was }) }, { quiet: true });
         if (r.status === 400 && !plain) plain = true; else if (r.status !== 409) break;
       }

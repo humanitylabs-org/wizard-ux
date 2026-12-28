@@ -191,6 +191,13 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
             S['voice-' + id] = entry.runs[n]; assert.equal(entry.runs[n].agent.replace(/^hermes$/, ''), agent, id + ': spoken, its agent'); assert.match(entry.runs[n].input, /typed two[\s\S]*said aloud/); await joined(entry.runs[n].session, id); await nap(1500);
           }
           assert.equal(entry.writes.filter(x => /membership/.test(x.path)).length, 4, 'each filed once');
+          // recorded in one project's new chat, sent while another agent's new chat is open: each keeps its own words
+          const open = async id => { await home(); await tapAt(`.ch-pjc[data-chchan="${id}"]`); await wait(thread, t => t?.pj, id); await tab('threads'); await tapAt('[data-pjchat]'); await seen('.ch-pjpick').waitFor(); };
+          await open('trip'); await tapAt('.ch-thread [data-chmic]'); await nap(1200); await field().fill('words for trip'); await nap(400);
+          await open('stoics'); await field().fill('words for stoics'); await nap(400); const k = entry.runs.length;
+          if (phone) await tapAt('#orbWrap'); else await page.evaluate(() => { void window.__wux.talk('send'); });
+          await wait(async () => entry.runs, x => x.length === k + 1, 'sent from elsewhere'); S.cross = entry.runs[k]; assert.equal(S.cross.agent.replace(/^hermes$/, ''), ''); assert.match(S.cross.input, /words for trip[\s\S]*said aloud/); assert.doesNotMatch(S.cross.input, /stoics/); await joined(S.cross.session, 'trip');
+          assert.equal((await page.evaluate(() => JSON.parse(localStorage.getItem('wos.chat.drafts.v1') || '{}')))['agentnew:philosopher']?.text, 'words for stoics', 'the open draft keeps its words');
           await home(); await repaint(); await shot('d3-home'); S.end = await list(); assert.deepEqual(S.end.other, ['qa-none'], 'a chat in a project is not under Other chats');
         } else {
           // ---- no project yet

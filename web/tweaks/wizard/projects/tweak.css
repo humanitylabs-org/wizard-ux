@@ -120,6 +120,7 @@ html[data-tweaks~="wizard/projects"] .ch-pjt .ch-pj-teach { margin-left: 0; font
 
 /* ---------- a new chat's project, the sheets ---------- */
 html[data-tweaks~="wizard/projects"] .ch-pjpick { flex: none; padding: 4px 12px; }
+html[data-tweaks~="wizard/projects"] .ch-pjn-new { margin: 0 0 8px; color: var(--wz-text-secondary); font-size: .875rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 /* in line with the AI apps' message box, wherever that sits (web/layouts/ai-apps/desktop.css, .ch-quick) */
 html[data-tweaks~="wizard/projects"][data-shell="desktop"][data-layout="ai-apps"] .pane-main .ch-pjpick { box-sizing: border-box; width: min(768px, calc(100% - 48px)); margin: 0 auto; padding: 0 0 10px; }
 html[data-tweaks~="wizard/projects"][data-shell="desktop"][data-layout="ai-apps"][data-aad-chat] .wsp[data-aad-role="chat"] .pane-main .ch-pjpick { width: min(768px, calc(100% - 40px)); }

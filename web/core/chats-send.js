@@ -83,14 +83,16 @@ window.WizCore.chatsParts.send = function ({ AGS, applyLayout, ch, chanDraftKey,
   const chanBoxOf = (wid, sid) => sid === '__new__' && W[wid] && !W[wid].thread && typeof chanDraftKey === 'function' ? chanDraftKey(W[wid]) : '';
   // box: the channel box a voice take was pinned to when it started ('' = none; undefined = whatever is in front now).
   // A take started in channel A takes A's box even if the window shows channel B by Send.
-  const boxKey = (wid, sid, box) => (typeof box === 'string' ? box : chanBoxOf(wid, sid)) || (sid === '__new__' && W[wid]?.newIn?.agent ? 'agentnew:' + W[wid].newIn.agent : composerKey(sid)); // (a project's new chat has its agent's own slot, also once left)
+  const boxKey = (wid, sid, box) => (typeof box === 'string' ? box : chanBoxOf(wid, sid)) || composerKey(sid);
+  // With Projects on a new chat's take names its draft slot ('new', 'agentnew:<agent>'): only that very draft is "here".
+  const newKeyOf = w => (winAgent(w) ? 'agentnew:' + winAgent(w) : 'new');
   const SEALED = 'sealed:';
   const fileRef = f => ({ id: f.id, name: f.name, mime: f.mime, bytes: f.bytes });
   // What a thread's composer holds right now (the window's textarea while it shows that thread, else the draft).
   function peekComposer(wid, sid, box) {
     if (INC?.active(wid)) return { text: '', files: [] };
     const cur = chanBoxOf(wid, sid), pinned = typeof box === 'string';
-    const w = W[wid], here = !!w && !!sid && (pinned ? (box ? box === cur : !cur && w.thread === sid) : (w.thread === sid || !!cur)), c = w ? ch(wid) : null;
+    const w = W[wid], here = !!w && !!sid && (pinned ? (box ? box === cur || (!cur && w.thread === '__new__' && w.thread === sid && box === newKeyOf(w)) : !cur && w.thread === sid) : (w.thread === sid || !!cur)), c = w ? ch(wid) : null;
     const ta = here ? elOf(wid)?.querySelector('.ch-compose textarea') : null;
     const saved = sid ? KIT.drafts.get(boxKey(wid, sid, box)) : { text: '', files: [] };
     return { here, ta, c, text: String(here ? (ta ? ta.value : c.draft || '') : saved.text), all: here ? (c.files || []) : saved.files, reply: saved.reply };

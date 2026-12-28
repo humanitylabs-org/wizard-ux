@@ -21,16 +21,16 @@ function harness({ agent = '', thread = null, projects = null, chan = { id: 'lau
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, document: { addEventListener() {}, querySelector: () => null, createElement: () => ({ style: {} }) }, addEventListener() {},
     WizCore: { esc: String, clip: s => s }, WizConfig: { agent: () => 'Fixture' }, WizLive: { session: () => null },
     WosAgents: { isOther: a => !!a && a !== 'hermes', get: id => ({ id, label: id }), route: () => ({ model: 'agent-model', provider: 'agent-provider' }), isPrivate: a => a?.id === 'restricted' },
-    WosModels: { currentRoute: () => ({ model: '', provider: '' }), load: async () => {}, ready: true, privateOptions: () => [{ value: 'tinfoil', agent: 'restricted', private: true }], sheetHtml: opt => { privAsked.push(opt.priv); return { list: [], html: '' }; }, defaultOption: () => ({ value: 'default-model', provider: 'default-provider' }) },
+    WosModels: { currentRoute: () => ({ model: '', provider: '' }), load: async () => {}, ready: true, privateOptions: () => [{ value: 'tinfoil', agent: 'restricted', private: true }], sheetHtml: opt => { privAsked.push(opt.priv); return { list: [], html: '' }; }, defaultOption: () => ({ value: 'default-model', provider: 'default-provider' }), visible: () => [], snapshot: () => null },
     WosOutbox: { unsent: () => [], enqueue: async it => { sent.push(it); return { ...it, sessionId: 'wizard_new_' + sent.length, durable: true }; } } };
   ctx.window = ctx; vm.createContext(ctx); vm.runInContext(kit, ctx); vm.runInContext(power, ctx);
   const H = { win: () => w, recordReply: (id, sid) => { recorded.push([id, sid]); return 'recording'; }, recordingFor: () => '', viewContext: () => '', overlay() {} };
   const chanSpaceOf = x => !x.thread && view.chan ? (view.chan.id === '__general__' ? '' : view.chan.id) : null;
-  const api = ctx.WosChatPower({ ch: () => state, CH: { win: state }, toast() {}, H, renderChats() {}, owner: id => id, elOf: () => ({ querySelectorAll: () => [], insertAdjacentHTML() {} }), MIC_SVG: '<svg ', closeRowSheet() {}, vib() {},
+  const api = ctx.WosChatPower({ ch: () => state, CH: { win: state }, toast() {}, H, renderChats() {}, renderThreadNow() {}, owner: id => id, elOf: () => ({ querySelectorAll: () => [], insertAdjacentHTML() {} }), MIC_SVG: '<svg ', closeRowSheet() {}, vib() {},
     isWorking: () => false, takeComposer: () => ({ text: '', files: [], done() {}, putBack() {} }), leaveAfterSend: () => false, openChat: (...a) => opened.push(a), projects,
     winAgent: () => agent, chanOpen: x => !x.thread ? view.chan : null, chanSpaceOf, spaceMember: (...a) => filed.push(a) });
   const click = sel => api.click({ target: { closest: s => s === sel ? {} : null } }, 'win');
-  return { api, w, view, sent, opened, filed, recorded, privAsked, click };
+  return { api, w, view, state, sent, opened, filed, recorded, privAsked, click };
 }
 
 test('box mic in a channel records a new chat and files it into the channel it started in, even after leaving', async () => {
@@ -77,12 +77,12 @@ function seals(d = {}) {
   const a = chats.indexOf('  const composerKey = sid =>'), b = chats.indexOf('  // Typed words first, then what was said');
   assert.ok(a > 0 && b > a);
   const w = { id: 'win', thread: null }, c = {}, view = { box: 'chan:hermes:launch' };
-  const ctx = { crypto: { randomUUID: () => 'aaaa-bbbb' }, INC: null, PEND: null, W: { win: w }, ch: () => c, elOf: () => ({ querySelector: () => null }), chanDraftKey: () => view.box,
+  const out = {}, ctx = { winAgent: () => out.agent || '', crypto: { randomUUID: () => 'aaaa-bbbb' }, INC: null, PEND: null, W: { win: w }, ch: () => c, elOf: () => ({ querySelector: () => null }), chanDraftKey: () => view.box,
     KIT: { drafts: { all: () => ({ ...d }), get: k => d[k] || { text: '', files: [] }, set: (k, text, files = []) => { d[k] = { text, files }; }, clear: k => { delete d[k]; }, setReply() {} } },
     OUTBOX: { recoveryComplete: true, ownsSeal: () => false },
     pendRef: f => f, growTa() {}, syncSend() {}, refreshCompose() {}, refreshReply() {}, setDraft: (wid, text, files) => { c.draft = text; c.files = files; }, renderChats() {}, Promise };
   vm.createContext(ctx); vm.runInContext(chats.slice(a, b) + ';this.api={takeComposer,peekComposer,restoreSealed};', ctx);
-  return { ...ctx.api, d, w, c, view };
+  return Object.assign(out, ctx.api, { d, w, c, view });
 }
 test('a channel take seals the box of the channel it started in, and gives the words back there', () => {
   const s = seals();
@@ -196,10 +196,23 @@ test('#3317 a voice note in a new chat started in a project joins it and goes to
   await none.api.sendVoiceTo('win', '__new__', new Blob(['a']), [], false); assert.equal(none.filed.length, 0, 'None: a one-off chat');
 });
 
-test('#3317 a take from a routed project\'s new chat takes that chat\'s own words once he left it, never the main draft\'s', () => {
-  const h = seals({ 'agentnew:host': { text: 'for the project', files: [] }, new: { text: 'main draft', files: [] } });
-  h.view.box = ''; h.w.newIn = { project: 'garden', agent: 'host' };
-  const t = h.takeComposer('win', '__new__', '');
-  assert.equal(t.text, 'for the project'); assert.equal(h.d.new.text, 'main draft'); assert.match(t.key, /^sealed:agentnew:host:/);
-  t.putBack(); assert.equal(h.d['agentnew:host'].text, 'for the project');
+test('#3317 with Projects on a take takes and gives back the words of the very draft it started in, never another new chat\'s', () => {
+  const h = seals({ 'agentnew:host': { text: 'for the host', files: [] }, new: { text: 'main words', files: [] } });
+  h.view.box = ''; h.w.thread = '__new__'; h.agent = 'host'; h.c.draft = 'on screen in host'; // another project's new chat is open by Send
+  const t = h.takeComposer('win', '__new__', 'new');
+  assert.equal(t.text, 'main words'); assert.equal(h.c.draft, 'on screen in host');
+  t.putBack(); assert.equal(h.d.new.text, 'main words'); assert.equal(h.c.draft, 'on screen in host');
+  assert.equal(h.takeComposer('win', '__new__', 'agentnew:host').text, 'on screen in host', 'its own draft: what the box shows');
+  // The routed draft was left, and the page dies before the outbox has the take: its words go back to that agent's slot.
+  const g = seals({ 'agentnew:host': { text: 'for the host', files: [] } }); g.view.box = '';
+  assert.match(g.takeComposer('win', '__new__', 'agentnew:host').key, /^sealed:agentnew:host:/);
+  const after = seals({ ...g.d }); after.restoreSealed(); assert.equal(after.d['agentnew:host'].text, 'for the host'); assert.equal(after.d.new, undefined);
+});
+
+test('#3317 a private agent\'s model is refused in a project\'s new chat (it stays with the project\'s agent), and taken with no project', async () => {
+  for (const [project, want] of [['trip', undefined], ['', 'restricted']]) {
+    const h = harness({ thread: '__new__', chan: null, projects: { spaceNew: () => project } });
+    await h.api.tweakModel('win', { id: 'tinfoil', agent: 'restricted' }).catch(() => {});
+    assert.equal(h.state.newModel?.agent, want, project || 'none');
+  }
 });

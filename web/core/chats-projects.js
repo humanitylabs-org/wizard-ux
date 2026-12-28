@@ -57,8 +57,8 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
 
   /* ---- a project's chats ---- */
   function allRows(agent = '') {
-    const m = new Map();
-    for (const s of [...(LIVE.searchRows?.(agent) || []), ...((LIVE.sessionsFor ? LIVE.sessionsFor(agent) : LIVE.sessions) || [])]) if (s && typeof s.id === 'string') m.set(rowAgent(s) + '|' + s.id, s);
+    const m = new Map(), read = (LIVE.chanStore?.rows?.() || []).filter(s => (rowAgent(s) === (AGS()?.defaultId?.() || 'hermes') ? '' : rowAgent(s)) === agent); // (project pages opened before)
+    for (const s of [...read, ...(LIVE.searchRows?.(agent) || []), ...((LIVE.sessionsFor ? LIVE.sessionsFor(agent) : LIVE.sessions) || [])]) if (s && typeof s.id === 'string') m.set(rowAgent(s) + '|' + s.id, s);
     return [...m.values()].filter(s => !s.hidden);
   }
   const feedOf = c => ({ id: c.id, name: c.name, agent: c.agent === 'hermes' ? AGS()?.defaultId?.() || 'hermes' : c.agent });
@@ -72,9 +72,11 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
   }
   const newest = (a, b) => (chanAt(b) || 0) - (chanAt(a) || 0);
   // Its threads: every chat filed in it but the coordinator, newest first.
-  function threadsOf(c, rows = allRows(listAgent(c))) {
+  // Its page reads the project's whole list from the box (chanFeedRows); given `rows`, only those are looked at: the home
+  // draws every card at once, and a read per card would never end with more projects than the store keeps lists for.
+  function threadsOf(c, rows = null) {
     const f = feedOf(c);
-    return chanFeedRows(f, rows).filter(s => !s.hidden && s.id !== c.coordinator && inChannel(f, s)).sort(newest);
+    return (rows || chanFeedRows(f, allRows(listAgent(c)))).filter(s => !s.hidden && s.id !== c.coordinator && inChannel(f, s)).sort(newest);
   }
   function helpers(s) { const h = s?.helperStatus, n = Number(h?.pending) || 0; return h?.phase === 'running' && n > 0 ? `${n} helper${n === 1 ? '' : 's'} running` : ''; }
   // One line on where a thread is.
@@ -94,14 +96,14 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
     return channelsFor(base).map(c => rec(c.id)).filter(Boolean);
   }
   function card(c, rows, ids, cur) {
-    const mine = threadsOf(c, rows), f = feedOf(c), co = c.coordinator ? rows.find(s => s.id === c.coordinator && rowAgent(s) === f.agent) : null;
+    const mine = threadsOf(c, rows), many = Math.max(mine.length, (c.count || 0) - (c.coordinator ? 1 : 0)), f = feedOf(c), co = c.coordinator ? rows.find(s => s.id === c.coordinator && rowAgent(s) === f.agent) : null;
     const live = (co ? [co, ...mine] : mine).filter(s => !s.archived), n = { needs: 0, running: 0, done: 0 };
     for (const s of live) n[stateOf(s, ids)]++;
     const at = Math.max(Date.parse(c.createdAt) || 0, ...live.map(s => chanAt(s) || 0)), about = NOTE.split(c.note).instructions.split('\n')[0];
     const open = !!cur && (cur === c.coordinator || mine.some(s => s.id === cur)), label = chanFace(c).label || nameOf(c);
     const st = (n.needs ? `<span class="ch-pjc-need">${n.needs} need${n.needs === 1 ? 's' : ''} you</span>` : '') + (n.running ? `<span class="ch-pjc-run">${n.running} running</span>` : '');
     return { at, pinned: !!c.pinned, pinOrder: c.pinOrder || 0, html: `<button type="button" class="ch-pjc${open ? ' cur' : ''}" data-chchan="${esc(c.id)}" data-morph-key="pjc:${esc(c.id)}"${open ? ' aria-current="page"' : ''} aria-haspopup="dialog" aria-keyshortcuts="Shift+F10">${icon(c)}<span class="ch-pjc-b"><span class="ch-pjc-l"><b>${esc(label)}</b><time>${esc(at ? ago(at) : '')}</time></span>`
-      + `<span class="ch-pjc-d">${esc(about ? clip(about, 140) : mine.length ? `${mine.length} chat${mine.length === 1 ? '' : 's'}` : 'Nothing started yet')}</span>${st ? `<span class="ch-pjc-s">${st}</span>` : ''}</span></button>` };
+      + `<span class="ch-pjc-d">${esc(about ? clip(about, 140) : many ? `${many} chat${many === 1 ? '' : 's'}` : 'Nothing started yet')}</span>${st ? `<span class="ch-pjc-s">${st}</span>` : ''}</span></button>` };
   }
   // Archived projects, folded under everything else (the Folders page's own fold): Restore brings one back.
   const isArchived = id => !!chanStore()?.channels?.find(c => c.id === id)?.archived;
@@ -215,16 +217,17 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
     const cur = draftIn(w)?.id || '', opt = (id, t) => `<button type="button" class="ch-fopt${id === cur ? ' on' : ''}" data-pjset="${esc(id)}" aria-pressed="${id === cur}"><span>${esc(t)}</span>${id === cur ? '<b>✓</b>' : ''}</button>`;
     const { wrap } = sheet(tab, 'Start this chat in', `<div class="ch-space-rows">${opt('', 'None (one-off chat)')}${pickable(w).map(c => opt(c.id, nameOf(c))).join('')}</div>`);
     wrap.addEventListener('click', e => { const b = e.target.closest('[data-pjset]'); if (!b) return; closeSpacePicker(); if (w.thread !== '__new__') return; const m = ch(w.id), agent = winAgent(w);
-      w.newIn = { project: b.dataset.pjset, agent }; if (b.dataset.pjset && m.newModel?.agent && m.newModel.agent !== agent) m.newModel = null; /* (that model's agent can't hold this project) */ save(); renderThreadNow(w); });
+      if (b.dataset.pjset && m.newModel?.agent && m.newModel.agent !== agent) { toast('!', 'A private agent’s chat can’t join this project · pick another model first', 3200); return; }
+      w.newIn = { project: b.dataset.pjset, agent }; save(); renderThreadNow(w); });
     requestAnimationFrame(() => wrap.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true }));
   }
 
   /* ---- the project page ---- */
   const PARTS = { instructions: { t: 'Instructions', empty: 'How this project should be worked on. Every chat in it follows this.' }, memory: { t: 'Memory', empty: 'Facts and decisions every chat in this project should remember.' } };
   function notePart(c, v, k) {
-    const P = PARTS[k], ed = v.pjEdit?.id === c.id && v.pjEdit.part === k ? v.pjEdit : null, text = NOTE.split(c.note)[k];
+    const P = PARTS[k], ed = v.pjEdits?.[c.id + ':' + k] || null, text = NOTE.split(c.note)[k];
     return `<section class="ch-pjn" data-pjpart="${k}"><header><h3>${P.t}</h3>${ed ? '' : `<button type="button" data-pjedit="${k}" aria-label="Edit ${P.t.toLowerCase()}">Edit</button>`}</header>`
-      + (ed ? `<textarea data-pjtext rows="7" maxlength="${NOTE.MAX}" aria-label="${P.t}" placeholder="${esc(P.empty)}">${esc(ed.text)}</textarea><div class="ch-pjn-b"><button type="button" class="wz-button dismiss" data-pjcancel>Cancel</button><button type="button" class="go wz-button" data-pjsave${ed.busy ? ' disabled' : ''}>${ed.busy ? 'Saving…' : 'Save'}</button></div>`
+      + (ed ? `${ed.newer !== undefined ? `<p class="ch-pjn-new" role="alert"><b>Changed elsewhere meanwhile:</b> ${esc(ed.newer || 'it was cleared')}<br>Save again to replace it with yours.</p>` : ''}<textarea data-pjtext="${k}"${ed.busy ? ' readonly' : ''} rows="7" maxlength="${NOTE.MAX}" aria-label="${P.t}" placeholder="${esc(P.empty)}">${esc(ed.text)}</textarea><div class="ch-pjn-b"><button type="button" class="wz-button dismiss" data-pjcancel="${k}">Cancel</button><button type="button" class="go wz-button" data-pjsave="${k}"${ed.busy ? ' disabled' : ''}>${ed.busy ? 'Saving…' : 'Save'}</button></div>`
         : `<button type="button" class="ch-pjn-t${text ? '' : ' empty'}" data-pjedit="${k}">${esc(text || P.empty)}</button>`) + '</section>';
   }
   function threadList(c, v, list, ids) {
@@ -257,18 +260,21 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
   const SEEN = new WeakSet();
   function painted(el) { if (SIZE && el && !SEEN.has(el)) { SEEN.add(el); SIZE.observe(el); } }
 
-  async function saveNote(w, v) {
-    const ed = v.pjEdit; if (!ed || ed.busy) return;
+  /* The parts being edited: `v.pjEdits[<project>:<part>]` = { id, part, text, base }, one each, so opening another part
+   * drops nothing. `base` is the part as it was when Edit was tapped: changed on the box since (another device, an
+   * agent), the editor stays open and shows that text instead of writing over it; the next Save is his answer. */
+  async function saveNote(w, v, ed) {
+    if (!ed || ed.busy) return;
     const long = NOTE.join({ ...NOTE.split(rec(ed.id)?.note), [ed.part]: ed.text }).length - NOTE.MAX;
     if (long > 0) { toast('!', `Too long by ${long} letters · instructions and memory share ${NOTE.MAX}`, 3200); return; }
     ed.busy = true; renderThreadNow(w);
-    const r = await LIVE.chanStore.editNote(ed.id, note => NOTE.join({ ...NOTE.split(note), [ed.part]: ed.text }));
+    const r = await LIVE.chanStore.editNote(ed.id, note => { const now = NOTE.split(note); if (now[ed.part] !== ed.base) { ed.newer = ed.base = now[ed.part]; return null; } return NOTE.join({ ...now, [ed.part]: ed.text }); });
     ed.busy = false;
-    if (r?.ok && v.pjEdit === ed) v.pjEdit = null;
-    toast(r?.ok ? '✓' : '!', r?.ok ? 'Saved · every chat in this project reads it' : 'Not saved · try again', 2000);
+    if (r?.ok) delete v.pjEdits[ed.id + ':' + ed.part];
+    toast(r?.ok ? '✓' : '!', r?.ok ? 'Saved · every chat in this project reads it' : r?.changed ? 'Not saved yet · it was changed elsewhere meanwhile' : 'Not saved · try again', r?.changed ? 3200 : 2000);
     if (W[w.id]) renderThreadNow(w);
   }
-  // A new chat that joins project `id`; Back from it (sent or not) is the project.
+  // A new chat that joins project `id`; Back from it is the project.
   // It goes to the project's own agent; the window keeps the one it shows.
   function chatIn(w, id) {
     const c = rec(id); if (!c) return;
@@ -290,12 +296,12 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
     if (hit('[data-pjchat]')) { chatIn(w, c.id); return true; }
     if (hit('[data-pjall]')) { v.pjAll = c.id; renderThreadNow(w); return true; }
     const ed = hit('[data-pjedit]');
-    if (ed) { if (v.pjEdit?.busy) return true; const part = ed.dataset.pjedit; v.pjEdit = { id: c.id, part, text: NOTE.split(c.note)[part] }; renderThreadNow(w); const ta = elOf(id)?.querySelector('[data-pjtext]'); if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } return true; }
-    if (hit('[data-pjcancel]')) { v.pjEdit = null; renderThreadNow(w); return true; }
-    if (hit('[data-pjsave]')) { void saveNote(w, v); return true; }
+    if (ed) { const part = ed.dataset.pjedit, text = NOTE.split(c.note)[part]; (v.pjEdits ||= {})[c.id + ':' + part] ||= { id: c.id, part, text, base: text }; renderThreadNow(w); const ta = elOf(id)?.querySelector(`[data-pjtext="${part}"]`); if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } return true; }
+    const no = hit('[data-pjcancel]'); if (no) { delete v.pjEdits?.[c.id + ':' + no.dataset.pjcancel]; renderThreadNow(w); return true; }
+    const ok = hit('[data-pjsave]'); if (ok) { void saveNote(w, v, v.pjEdits?.[c.id + ':' + ok.dataset.pjsave]); return true; }
     return false;
   }
-  function typed(id, field) { const ed = ch(id).pjEdit; if (ed) ed.text = field.value; }
+  function typed(id, field) { const ed = ch(id).pjEdits?.[byThread(W[id]?.thread)?.id + ':' + field.dataset.pjtext]; if (ed) ed.text = field.value; }
   const isCoordinator = sid => !!byThread(sid);
   try { window.WizCore.projectTitle = title; window.WizCore.projectArchived = archived; } catch (_) {}
   return { chosen, agentOf: listAgent, click, homeBody, homeOn, isCoordinator, newPick, on, open, page, painted, rec, settle, spaceNew: w => draftIn(w)?.id || '', typed };
