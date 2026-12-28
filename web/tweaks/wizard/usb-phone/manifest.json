@@ -8,7 +8,7 @@
   "capabilities": [
     "layout"
   ],
-  "area": "behind-the-scenes",
+  "area": "phone",
   "issues": [
     "humanitylabs-org/wizard-os#1916"
   ],
@@ -17,5 +17,5 @@
     "sends": "the text on the screen of the Android phone plugged into your box, its app names, and the output of the phone jobs you set up",
     "to": "your main agent's AI model (Claude or ChatGPT; a Tinfoil main agent keeps it on its private model)"
   },
-  "description": "Your main agent can use the Android phone plugged into your box by USB: see its screen, tap, type, open an app, and start the phone jobs you set up on the box. Off, no agent can reach the phone. It needs adb on the box and one Allow tap on the phone."
+  "description": "Your main agent can use the Android phone plugged into your box by USB: read its screen, tap, type, open apps, and start the phone jobs you set up. What it reads on the screen goes to that agent's AI model. Needs adb on the box and one Allow tap on the phone."
 }
