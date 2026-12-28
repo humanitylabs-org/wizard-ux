@@ -4,6 +4,8 @@
 // no button to hide it. Every way to close (the right-click menu, the column's ✕, a middle click, ⌥W), either app, the
 // sides swapped, a third app open, AI chats as a side; what was typed in the app that stays is kept; the narrow window.
 // Hidden by a key (Esc, ⌥W on an app kept in the column) ends the same way (wizard-ux issue 3319).
+// Home (⌥H, ⌥`) puts both sides away and brings the split back as it was (wizard-ux issue 3323); an app hidden in the
+// narrow window leaves no half behind once wide again (issue 3327). QA_ONLY=home or QA_ONLY=narrow runs those alone.
 // Synthetic box (tests/qa-desktop-boot.cjs). Run: QA_PLAYWRIGHT=<playwright> QA_OUT=<dir> node tests/qa-split-app-closed.cjs
 const assert = require('node:assert/strict'), path = require('node:path');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -92,6 +94,49 @@ const hideSide = (p, id) => p.evaluate(id => { const s = window.WosAppRail.state
       await nap(1200); await p.screenshot({ path: path.join(out, 'narrow-after.png') });
       await p.setViewportSize({ width: 1440, height: 900 }); await nap(1500); const l = await look(p); await p.screenshot({ path: path.join(out, 'narrow-wide-again.png') });
       assert.equal(l.app2, null, `narrow: no half app ${JSON.stringify(l)}`); assert.equal(l.app2Id, null); assert.deepEqual(b.entry.errors, []); await b.context.close(); console.log('PASS narrow');
+    }
+    if (!only || only === 'narrow') {
+      // hidden, or Home, in the narrow window: wide again, the other app is not left in half a window
+      for (const key of ['Alt+w', 'Escape', 'Alt+h']) {
+        b = await start(browser, ['importer', 'notes']); const p = b.page, at = `narrow, ${key}`; await open(p, 'importer'); await p.evaluate(() => window.WosAppRail.openSplit('notes')); await nap(1800);
+        await p.setViewportSize({ width: 900, height: 800 }); await nap(1200); assert.equal((await look(p)).app?.id, 'importer', at);
+        await p.keyboard.press(key); await nap(1200); await p.screenshot({ path: path.join(out, `narrow-${key}-hidden.png`) });
+        await p.setViewportSize({ width: 1440, height: 900 }); await nap(1500); const l = await look(p); await p.screenshot({ path: path.join(out, `narrow-${key}-wide-again.png`) });
+        assert.equal(l.app2, null, `${at}: no half app ${JSON.stringify(l)}`); assert.equal(l.app, null, `${at}: the hidden app stays hidden`);
+        if (key === 'Alt+h') { await p.keyboard.press(key); await nap(1800); const back = await look(p); assert.deepEqual([back.app?.id, back.app2?.id, back.split], ['importer', 'notes', true], `${at}: back as it was`); }
+        assert.deepEqual(b.entry.errors, []); await b.context.close(); console.log('PASS', at);
+      }
+    }
+    if (!only || only === 'home') {
+      // [name, the other side, prepare, the key]
+      const rail = fn => p => p.evaluate(fn);
+      for (const [name, second, prepare, key] of [
+        ['two apps', 'notes', null, 'Alt+h'], ['two apps, ⌥`', 'notes', null, 'Alt+Backquote'],
+        ['two apps swapped and locked', 'notes', rail(() => { window.WosAppRail.swap(); window.WosAppRail.lock('left'); }), 'Alt+h'],
+        ['AI chats on the right', 'wizard', null, 'Alt+h'], ['AI chats swapped to the left', 'wizard', rail(() => { window.WosAppRail.swap(); }), 'Alt+h'],
+      ]) {
+        b = await start(browser, ['importer', 'notes']); const p = b.page, at = `home, ${name}`, slug = name.replace(/[^a-z]+/gi, '-');
+        await open(p, 'importer'); await p.evaluate(id => window.WosAppRail.openSplit(id), second); await nap(1800); if (prepare) { await prepare(p); await nap(500); }
+        for (const id of ['importer', second]) if (id !== 'wizard') await field(p, id).fill('kept ' + id);
+        const before = await look(p); assert.ok(before.split, `${at}: split`); await p.screenshot({ path: path.join(out, `home-${slug}-before.png`) });
+        // (4 s away: AI chats' side was forgotten after 2.5)
+        await p.keyboard.press(key); await nap(4000); const home = await look(p); await p.screenshot({ path: path.join(out, `home-${slug}-home.png`) });
+        assert.deepEqual([home.app, home.app2, home.chat, home.split], [null, null, null, false], `${at}: everything away ${JSON.stringify(home)}`);
+        assert.equal(await p.locator('.aad-vt').isVisible(), false, `${at}: the Apps column too`);
+        await p.keyboard.press(key); await nap(1800); await p.screenshot({ path: path.join(out, `home-${slug}-again.png`) });
+        assert.deepEqual(await look(p), before, `${at}: back as it was`);
+        for (const id of ['importer', second]) if (id !== 'wizard') assert.equal(await field(p, id).inputValue(), 'kept ' + id, `${at}: what was typed in ${id} stays`);
+        assert.deepEqual(b.entry.errors, []); await b.context.close(); console.log('PASS', at);
+      }
+      // another app opened from Home shows alone; the second app closed while at Home: the first comes back alone
+      b = await start(browser, ['importer', 'notes']); const p = b.page; await open(p, 'importer'); await p.evaluate(() => window.WosAppRail.openSplit('notes')); await nap(1800);
+      await p.keyboard.press('Alt+h'); await nap(1200); await open(p, 'messenger'); let l = await look(p);
+      assert.deepEqual([l.app?.id, l.app2, l.split], ['messenger', null, false], 'home, then another app: alone');
+      await p.evaluate(() => { window.WosAppRail.openSplit('notes'); }); await nap(1800); await p.keyboard.press('Alt+h'); await nap(1200);
+      await p.evaluate(() => { const x = window.__wux; x.closeDesktop(x.ws.findIndex(d => d.wins.some(w => x.wins[w]?.appId === 'notes'))); }); await nap(800);
+      await p.keyboard.press('Alt+h'); await nap(1800); l = await look(p);
+      assert.deepEqual([l.app?.id, l.app2, l.app2Id, l.split], ['messenger', null, null, false], 'home, the second app closed there: the first alone'); assert.match(l.hide || '', /^Hide /);
+      assert.deepEqual(b.entry.errors, []); await b.context.close(); console.log('PASS home, other apps');
     }
     console.log('ok', out);
   } catch (e) { await b?.page.screenshot({ path: path.join(out, 'failure.png') }).catch(() => {}); console.error(e); process.exitCode = 1; }

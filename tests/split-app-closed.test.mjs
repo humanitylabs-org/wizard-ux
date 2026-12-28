@@ -89,3 +89,34 @@ test('a Look worn and gone with both apps still open: closing one then still lea
   const p = page(); p.rail.openSplit('notes'); p.root.dataset.look = 'office'; p.mutate(); delete p.root.dataset.look; p.mutate();
   p.close('importer'); alone(p, 'notes');
 });
+
+// Home (wizard-ux issue 3323): the view hides its app panel; the split goes with it and comes back with it
+const parts = p => [p.rail.state.left, p.rail.state.right, p.rail.state.lock];
+test('Home puts the whole split away and brings it back: sides, order and lock', () => {
+  const p = page(); p.rail.openSplit('notes'); p.rail.swap(); p.rail.lock('left'); const before = parts(p);
+  assert.deepEqual(before, ['notes', 'importer', 'left']);
+  const was = p.rail.putAway(); p.view.panel = ''; p.changed();
+  assert.equal(p.panes.app2, null, 'no second app left on screen'); assert.equal(p.rail.state.split, false); assert.equal(p.rail.putAway(), null, 'nothing more to put away');
+  assert.equal(p.rail.bringBack(was), true); p.view.panel = 'importer'; p.changed(); assert.deepEqual(parts(p), before);
+});
+
+test('Home and back with AI chats as a side; the second app closed meanwhile does not come back', () => {
+  const p = page(); p.rail.openSplit('wizard'); const chats = p.rail.putAway(); assert.equal('appRailChats' in p.root.dataset, false);
+  p.rail.bringBack(chats); assert.equal(p.root.dataset.appRailChats, 'right');
+  const q = page(); q.rail.openSplit('notes'); const was = q.rail.putAway(); q.view.panel = ''; q.close('notes');
+  assert.equal(q.rail.bringBack(was), false); assert.equal(q.panes.app2, null);
+});
+
+test('hiding the panel at Home or in the narrow window puts the split away; a worn Look keeps Classic\'s', async () => {
+  const { closingPart } = await import('../web/layouts/ai-apps/desktop-closing.js');
+  for (const [home, split, away] of [[false, true, 1], [true, false, 1], [true, true, 0]]) {
+    let n = 0; const alone = [], aadVars = { pane: { id: 'importer', desk: 0, el: {} } }, nop = () => {};
+    globalThis.WosAppRail = { state: { split, left: 'importer', right: 'notes' }, alone: id => alone.push(id), putAway: () => { n++; } };
+    try {
+      const part = closingPart({ aadVars, anim: nop, api: { listen: nop, frame: nop, sessions: { newChat: nop }, nav: { goDesk: nop } }, doneLoading: nop, flip: (_, fn) => fn(), mainChats: () => null, one: () => true, paintSplit: nop, reduced: () => true, retileSoon: nop, root: { dataset: {} } });
+      part.bindLate({ here: () => ({ app: '' }), paintTop: nop }); part.hidePanel({ home });
+    } finally { delete globalThis.WosAppRail; }
+    assert.equal(n, away); assert.deepEqual(alone, away ? [] : ['notes']);
+  }
+  const p = page(); p.rail.openSplit('notes'); p.root.dataset.look = 'office'; p.mutate(); assert.equal(p.rail.putAway(), null); assert.equal(p.panes.app2, 'notes');
+});

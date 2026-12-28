@@ -88,6 +88,7 @@ import { keysPart } from './desktop-keys.js';
 import { modesPart } from './desktop-modes.js';
 import { gbarPart } from './desktop-gbar.js';
 import { lookOwns, panesPart, twoSides } from './desktop-panes.js';
+import { railmeterPart } from './desktop-railmeter.js';
 import { readyPart } from './desktop-ready.js';
 import { sectionsPart } from './desktop-sections.js';
 import { sidebarPart } from './desktop-sidebar.js';
@@ -500,7 +501,10 @@ export default function desktop(api) {
   // (4 Nov 2026) the gauge reads the AI usage feed directly and keeps it polling while the foot shows
   const ownFuel = () => fuelOf(api.aiUsage?.state?.(), api.aiUsage?.provider?.());
   api.aiUsage?.live?.(foot);
-  const paintFuel = () => { fuelSig = gaugeInto(doc, fuel, fuelSig, pg => { unpeek(); api.desk.settings(pg); }, ownFuel); headFit.paintRing(); };
+  const openUsage = pg => { unpeek(); api.desk.settings(pg); };
+  /* The meter at the foot of the Apps column instead of the ring (wizard-ux issue 3326, switch wizard/rail-usage-meter); layouts/ai-apps/desktop-railmeter.js. */
+  const { meterOn, paintMeter, disposeMeter } = railmeterPart({ api, el, root, vtFoot, before: vtSet, own: ownFuel, open: () => { closeMenu(); closeWs(); openUsage('usage'); }, lookOwns, changed: () => { paintFuel(); gbarApi?.paintGbar(); } });
+  const paintFuel = () => { fuelSig = gaugeInto(doc, fuel, fuelSig, openUsage, meterOn() ? null : ownFuel); headFit.paintRing(); paintMeter(); };
   function paintBadges() {
     paintFuel();
     paintVt();
@@ -708,7 +712,7 @@ export default function desktop(api) {
   let focusStash = null;
   function focusIn() {
     readSessions();
-    focusStash = { folded, thread: chatThread === NOTE ? (stepAt && stepAt.startsWith('notif:') ? stepAt : null) : chatThread === FEED ? null : chatThread, app: pane ? { id: pane.id, desk: Number(pane.desk) } : null, wide, widths: { ...sized } };
+    focusStash = { folded, thread: chatThread === NOTE ? (stepAt && stepAt.startsWith('notif:') ? stepAt : null) : chatThread === FEED ? null : chatThread, app: pane ? { id: pane.id, desk: Number(pane.desk) } : null, wide, widths: { ...sized }, split: pane ? globalThis.WosAppRail?.putAway?.() : null };
     closeAll(); closeFly(); closeTidy(); closeMenu(); closeWs(); if (q) setSearch(false); unpeek();
     if (pane || docked) goHome();
     folded = true;
@@ -722,6 +726,7 @@ export default function desktop(api) {
     retileSoon();
     if (st.thread) { noteWant = st.thread.startsWith('notif:'); stepAt = st.thread; api.sessions.open(st.thread); }
     if (st.app) api.after(st.thread ? 400 : 0, () => {
+      globalThis.WosAppRail?.bringBack?.(st.split); // (the split it was in, wizard-ux issue 3323)
       const d = desks().find(x => x.desk === st.app.desk && x.id === st.app.id); goApp(st.app.id, d ? d.desk : null);
       if (st.wide) api.after(500, () => setWide(true));
     });
@@ -787,7 +792,7 @@ export default function desktop(api) {
   return () => {
     offAppKeys?.();
     offFrameKeys?.();
-    gbarApi?.disposeGbar(); headFit.off(); barKeep.off(); delete wsBtn.wizMenuMore;
+    gbarApi?.disposeGbar(); headFit.off(); disposeMeter(); barKeep.off(); delete wsBtn.wizMenuMore;
     offPanes(); for (const v of paneVars) root.style.removeProperty(v);
     for (const k of ['aadPaneSide', 'aadDockEdge', 'aadPaneTiled', 'aadMode', 'aadAppSide']) delete root.dataset[k];
     swapMo?.disconnect(); ownMo?.disconnect();
