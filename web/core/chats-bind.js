@@ -48,6 +48,9 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
   const idOf = t => t.closest('[data-chats]')?.dataset.chats || '';
   /* Clicks inside a Chats window. Returns true when it handled the click. */
   function click(e, id) {
+    // The lift of the hold that opened this sheet can land on one of its actions: only a new press picks one, in every
+    // list (issues 3350, 3356). First, so no action below is asked before it.
+    if (chatVars.rowSheet?.byHold && e.detail !== 0 && e.target.closest('.ch-sheet')) return true;
     if (INC?.click(id, e)) return true;
     if (e.target.closest('.ch-back[data-incog-close]')) { chatsBack(W[id]); return true; }
     if (e.target.closest('[data-incog-close]')) { if (INC?.close(id)) renderChats(W[id]); return true; }
@@ -267,8 +270,6 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
     if (att) { chatVars.pickFor = id; if (window.WosContextMenu?.attach) window.WosContextMenu.attach(picker, att, { label: 'Attach pictures or files' }); else { picker.accept = ''; picker.click(); } return true; }
     const dp = e.target.closest('[data-attopen]'); if (dp) { openDraftPhoto(id, dp.dataset.attopen); return true; } // a staged photo (issue 3288)
     const rm = e.target.closest('[data-attrm]'); if (rm) { const c = ch(id); UPLOAD_ABORT.get(rm.dataset.attrm)?.abort(); c.files = (c.files || []).filter(f => f.key !== rm.dataset.attrm); refreshCompose(id); saveDraft(id); return true; }
-    // The lift of the hold that opened this sheet can land on one of its actions: only a new press picks one (issue 3350).
-    if (chatVars.rowSheet?.byHold && e.detail !== 0 && e.target.closest('.ch-sheet')) return true;
     const rsa = e.target.closest('[data-rsact]'); if (rsa && chatVars.rowSheet) { const { wid: rw, sid, nid, grp } = chatVars.rowSheet; closeRowSheet(); if (nid) void noteRowAct(nid, rsa.dataset.rsact, grp); else threadAct(rw, sid, rsa.dataset.rsact, { source: 'row' }); return true; }
     if (e.target.closest('[data-chemoclear]') && chatVars.rowSheet?.emoji) { const sheet = e.target.closest('.ch-emoji-sheet'), input = sheet?.querySelector('[data-chemosearch]'); if (input) { input.value = ''; renderEmojiSearch(sheet, ''); input.focus(); } return true; }
     const emoji = e.target.closest('[data-chtopicemoji]'); if (emoji && chatVars.rowSheet?.emoji && String(chatVars.rowSheet.key).startsWith('chanemoji:')) { const cid = chatVars.rowSheet.key.slice(10); closeRowSheet(); chanSetEmoji(cid, emoji.dataset.chtopicemoji); return true; }
@@ -364,7 +365,7 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
   }
   /* Submit, search-as-you-type, drafts and ⌘/Ctrl+Enter, delegated from the shell's root. */
   function bind(root) {
-    root.addEventListener('pointerdown', () => { if (chatVars.rowSheet?.byHold) chatVars.rowSheet.byHold = false; }, true); // a new press (issue 3350)
+    root.addEventListener('pointerdown', () => { if (chatVars.rowSheet?.byHold) chatVars.rowSheet.byHold = false; }, true); // a new press (issue 3356)
     // A new press on the backdrop is Back immediately, even just after a hold.
     // The opening press began on the row, so its retargeted release is not a new backdrop press.
     root.addEventListener('pointerdown', e => { if (chatVars.rowSheet) chatVars.rowSheet.outsidePress = e.isTrusted && e.target.classList?.contains('ch-sheet'); }, true);
