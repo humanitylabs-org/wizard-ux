@@ -650,6 +650,8 @@ html[data-shell="desktop"][data-layout="ai-apps"] .aad-vtb {
   flex: none; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; display: grid; place-items: center; white-space: nowrap; pointer-events: none;
   color: color-mix(in srgb, black 88%, var(--amber, var(--aad-ink))); background: var(--amber, var(--aad-ink)); font: 800 0.625rem / 1 var(--wz-font-ui);
 }
+/* no count, no dot (wizard-ux issue 3358): display: grid here and the app bar's !important one both beat [hidden] */
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-vt .aad-vtb[hidden] { display: none !important; }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-vtx { flex: none; width: 22px; height: 22px; margin: 0; padding: 0; border: 0; border-radius: 50%; cursor: pointer; display: none; place-items: center; color: var(--aad-ink-2); background: none; }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-vtx-i { width: 14px; height: 14px; stroke-width: 2.2; }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-vtx:hover { color: var(--aad-ink); background: color-mix(in srgb, var(--aad-ink) 12%, transparent); }
