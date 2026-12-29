@@ -443,7 +443,7 @@
       "where": "Settings › Try new features › Working chats in Inbox"
     },
     "wizard/chat-tab": {
-      "help": "A chat with your agent beside Inbox and Sent.",
+      "help": "One chat with your agent.",
       "where": "Settings › Try new features › Chat beside Inbox and Sent"
     },
     "wizard/answers-in-inbox": {
