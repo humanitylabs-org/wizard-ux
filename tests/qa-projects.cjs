@@ -14,6 +14,9 @@
 //     mid-draft change nothing; a voice note sent after leaving it, with typed words in it, still goes there, on its agent,
 //     words first (fake microphone, synthetic transcript); words left in it are under Draft in the project; a one-off moves
 //     into a project with its words and back; Stop puts the words back in the same chat.
+//   QA_PART=needs (issue 3351): a project's main chat asks something; its yellow Inbox row opens the project on Chat, also
+//     after its Threads or Instructions tab was the last one used (here or in another project) and while its page is
+//     open; the row stays yellow; a thread's row opens that thread; Back from a thread returns to the Threads tab.
 //   off: Chats opens on Inbox, the menu says Folders, nothing is made or claimed.
 // Shots and report.json go to QA_OUT.
 const assert = require('node:assert/strict');
@@ -30,7 +33,8 @@ const CHANNELS = [
   { id: 'research', agent: 'hermes', name: '🔎 Research', order: 1, createdAt: iso(now - 8e8), archived: false, pinned: false },
 ];
 const AGENTS = [{ id: 'hermes', label: 'Wizard', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'a', hue: 260 } }];
-const DRAFTS = process.env.QA_PART === 'drafts';
+const DRAFTS = process.env.QA_PART === 'drafts', NEEDS = process.env.QA_PART === 'needs';
+const ASK = 'Which hotel should I book, the Lisboa or the Alfama?';
 if (DRAFTS) { AGENTS.push({ id: 'philosopher', label: 'Philosopher', route: 'host-profile', harness: 'hermes', privacy: 'standard', status: 'running', model: { provider: 'openai-codex', model: 'synthetic-philosopher' }, appearance: { glyph: 'p', hue: 40 } }); CHANNELS.push({ id: 'stoics', agent: 'philosopher', name: '🏛️ Stoics', order: 2, createdAt: iso(now - 8e8), archived: false, pinned: false, coordinator: 'qa-stoics-lead' }); CHANNELS[0].coordinator = 'qa-trip-lead'; }
 const fresh = () => ({
   'qa-both': { title: 'Hotel near the conference', at: now - 20 * M, tags: ['trip', 'research'], msgs: [['user', 'Find a hotel near the venue', 0], ['assistant', 'Three options.', 30]] },
@@ -41,7 +45,7 @@ const fresh = () => ({
 });
 const raw = (sid, s) => ({ id: sid, title: s.title, runtime: 'direct', status: s.status || 'completed', updated_at: iso(s.at), updatedAt: iso(s.at), last_active: s.at / 1000, message_count: s.msgs.length, messageCount: s.msgs.length,
   preview: s.msgs.at(-1)[1], latest_message: { role: s.msgs.at(-1)[0], content: s.msgs.at(-1)[1], timestamp: s.at / 1000 }, startedAt: iso(s.at - 6e5), archived: false, last_assistant_at: iso(s.at),
-  ...(s.agent ? { agent: s.agent } : {}), ...(s.tags[0] ? { channel: s.tags[0] } : {}), tags: s.tags.slice() });
+  ...(s.agent ? { agent: s.agent } : {}), ...(s.attention ? { wizard_attention: s.attention } : {}), ...(s.tags[0] ? { channel: s.tags[0] } : {}), tags: s.tags.slice() });
 const report = { origin, web, cases: [] };
 const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NARROW === '1', AIAPPS = process.env.QA_DESKVIEW !== 'classic';
 
@@ -51,7 +55,12 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
     for (const shell of SHELLS) {
       const phone = shell === 'phone', stem = `${shell}${NARROW && !phone ? '-narrow' : ''}-projects-${ON ? 'on' : 'off'}`;
       const entry = { stem, errors: [], refused: [], writes: [], runs: [], steps: {} }; report.cases.push(entry);
-      const filed = {}, threads = ON ? { 'qa-none': fresh()['qa-none'] } : fresh(), CH = Object.fromEntries((ON && !DRAFTS ? [] : CHANNELS).map(c => [c.id, structuredClone(c)]));
+      const filed = {}, threads = ON ? { 'qa-none': fresh()['qa-none'] } : fresh(), CH = Object.fromEntries((ON && !DRAFTS && !NEEDS ? [] : CHANNELS).map(c => [c.id, structuredClone(c)]));
+      if (NEEDS) {
+        const lead = (tag, title, ask) => ({ title, at: now - 10 * M, tags: [tag], msgs: [['user', 'Plan it with me', 0], ['assistant', ask || 'All planned.', 30]], ...(ask ? { attention: { state: 'needs_you', ask } } : {}) });
+        Object.assign(threads, fresh(), { 'trip-lead': lead('trip', 'Trip', ASK), 'research-lead': lead('research', 'Research') });
+        for (const id of ['trip', 'research']) Object.assign(CH[id] || {}, { coordinator: id + '-lead', note: 'Notes of ' + id });
+      }
       const context = await browser.newContext({ viewport: phone ? { width: 390, height: 844 } : NARROW ? { width: 900, height: 800 } : { width: 1440, height: 900 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block',
         ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
       try {
@@ -174,6 +183,27 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
           await tapAt('#chatsSwitch [data-csview="#trip"]'); await nap(900); await shot('3-folder');
           assert.equal(await seen('.ch-list .ch-ib-tag [data-chopen]').count(), 3, 'off: a folder is its plain list');
           assert.equal(entry.writes.filter(x => x.method !== 'PUT').length, 0, 'off: nothing made or claimed ' + JSON.stringify(entry.writes));
+        } else if (NEEDS) {
+          const ROW = '.ch-list [data-chopen="trip-lead"]';
+          const inbox = async () => { for (let i = 0; i < 4 && !(await seen('.ch-list .ch-ppill[data-chpill="inbox"]').count()); i++) await back(); await tapAt('.ch-list .ch-ppill[data-chpill="inbox"]'); await seen(ROW).first().waitFor(); };
+          const shown = () => page.evaluate(() => { const P = [...document.querySelectorAll('.ch-pjp')].find(n => n.getClientRects().length); return { show: P?.dataset.pjshow || '', wide: !!P?.classList.contains('ch-pj-wide') }; });
+          // yellow = the row's own Needs you mark, and the box was never told it is done
+          const yellow = async () => ({ mark: await seen(ROW).first().evaluate(n => /needs/i.test((n.closest('.ch-ib-wrap') || n).outerHTML)), told: entry.writes.filter(x => /attention|done|handled/i.test(x.path)).length });
+          const go = async (id, k) => { await home(); await tapAt(`.ch-pjc[data-chchan="${id}"]`); await wait(thread, t => t?.pj, id + ' opens'); await tab(k); };
+          const asks = async what => { const t = await wait(thread, x => x?.pj && /Trip/.test(x.box), what + ': the project opens'), at = await shown(); (S.opened ||= []).push({ what, ...at, msgs: t.msgs }); assert.equal(at.show, 'chat', what + ': on Chat'); assert.ok(t.msgs.some(m => m.includes(ASK)), what + ': the question shows'); assert.ok(await seen('.ch-pjp .ch-compose textarea').count(), what + ': it can be answered there'); };
+          await inbox(); S.before = await yellow(); assert.ok(S.before.mark, 'the row needs you'); await shot('n1-inbox');
+          for (const [id, k] of [['trip', 'threads'], ['trip', 'notes'], ['research', 'threads']]) {
+            const what = `after ${id}'s ${k}`;
+            await go(id, k); if (!(await shown()).wide) assert.equal((await shown()).show, k); if (id === 'trip') await shot('n2-' + k);
+            await inbox(); await tapAt(ROW); await shot(`n3-${id}-${k}`); await asks(what);
+            await inbox(); assert.deepEqual(await yellow(), S.before, what + ': still yellow');
+          }
+          // the list beside the open project (desktop): the row of the page already open
+          if (!phone) { await tapAt(ROW); await asks('open'); await tab('threads'); if (S.beside = await seen(ROW).count()) { await tapAt(ROW); await asks('its own page open on Threads'); } }
+          // a thread's row opens that thread; Back from a thread opened in the Threads tab is that tab
+          await inbox(); await tapAt('.ch-list [data-chopen="qa-trip"]'); await wait(thread, t => t && !t.pj && t.msgs.some(m => /Weather in Lisbon/.test(m)), 'the thread\'s own conversation');
+          await go('trip', 'threads'); await tapAt('.ch-pjr[data-pjthread="qa-trip"]'); await wait(thread, t => t && !t.pj, 'the thread opens'); await back(); await wait(thread, t => t?.pj, 'Back is the project');
+          if (!(await shown()).wide) assert.equal((await shown()).show, 'threads', 'Back from a thread is the Threads tab');
         } else if (DRAFTS) {
           const field = () => page.locator('.ch-thread .ch-compose textarea').filter({ visible: true }).first(), line = async () => (await seen('.ch-pjpick').count() ? seen('.ch-pjpick').innerText() : ''), box = async () => ({ ask: await field().getAttribute('placeholder'), words: await field().inputValue(), project: await line(), hello: await seen('.ch-pj-hello').count() ? await seen('.ch-pj-hello').innerText() : '' });
           const repaint = async () => { for (let i = 0; i < 3; i++) { await page.evaluate(() => { window.WizLive.chanStore.fresh(); window.WizLive.chanStore.pull(); return window.WizLive.refresh?.(); }); await nap(400); } };

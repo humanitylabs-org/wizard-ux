@@ -199,7 +199,7 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
   // True when `id` is a project (its page is opening); false for anything else (Other, Daily, Alerts, an agent).
   function open(w, id) {
     const c = rec(id); if (!c || !w) return false;
-    const o = W[owner(w.id)] || w; ch(o.id).pjTab = 'chat';
+    const o = W[owner(w.id)] || w;
     // Listed in the project: it is there. Else (a new project's, still empty) the box is asked first (live-channels.js coordinator).
     if (c.coordinator && allRows(listAgent(c)).some(s => s.id === c.coordinator && inChannel(feedOf(c), s))) { show(w, c.coordinator, listAgent(c)); return true; }
     if (COMING.has(id)) return true;
@@ -403,6 +403,9 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
   }
   function typed(id, field) { const ed = ch(id).pjEdits?.[byThread(W[id]?.thread)?.id + ':' + field.dataset.pjtext]; if (ed) ed.text = field.value; }
   const isCoordinator = sid => !!byThread(sid);
+  // A project's main chat opened from anywhere (an Inbox row, a notification, its card) shows Chat, never the tab last
+  // looked at here, so what it asks is in view (wizard-ux issue 3351). Back returns to the tab he left.
+  function opened(wid, sid, back) { if (!back && isCoordinator(sid)) ch(wid).pjTab = 'chat'; }
   try { window.WizCore.projectTitle = title; window.WizCore.projectNew = sid => on() && !!made()[sid]; window.WizCore.projectAgent = sid => made()[sid]?.a || ''; window.WizCore.projectArchived = archived; } catch (_) {}
-  return { chosen, click, hello, homeBody, homeOn, isCoordinator, newPick, on, open, page, painted, rec, settle, typed };
+  return { chosen, click, hello, homeBody, homeOn, isCoordinator, newPick, on, open, opened, page, painted, rec, settle, typed };
 };
