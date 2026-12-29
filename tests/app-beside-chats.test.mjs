@@ -1,4 +1,4 @@
-// wizard-ux issue 3341, switch wizard/apps-beside-chats (off by default): an app's row clicked while AI Chats is the one
+// wizard-ux issue 3341, an app's row clicked while AI Chats is the one
 // thing showing keeps AI Chats, on the left (WosAppRail.beside makes the split ready, the row opens its app as ever).
 // Runs the real desktop/desktop-apprail.js in a vm with a small fake page. Browser proof: tests/qa-app-beside-chats.cjs.
 import test from 'node:test';
@@ -7,9 +7,8 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 const src = fs.readFileSync(new URL('../web/desktop/desktop-apprail.js', import.meta.url), 'utf8');
-const ID = 'wizard/apps-beside-chats';
 
-function page({ tweaks = ID, panel = '', saved = {}, data = {} } = {}) {
+function page({ tweaks = '', panel = '', saved = {}, data = {} } = {}) {
   const store = new Map([['wos.app-rail.state.v1', JSON.stringify(saved)]]), panes = { slots: ['chats', 'app'], app2: null }, view = { panel };
   const root = { dataset: { shell: 'desktop', layout: 'ai-apps', tweaks, ...data }, style: { getPropertyValue: () => '', setProperty() {}, removeProperty() {} } };
   const ids = ['notes', 'mail', 'messenger'], wins = {}, ws = ids.map((id, i) => { wins['w' + i] = { id: 'w' + i, app: 'frame', appId: id }; return { wins: ['w' + i], focus: 'w' + i }; });
@@ -36,9 +35,9 @@ test('AI Chats alone: the app opens on the right, AI Chats stays on the left', (
   p.rail.pick('notes'); assert.deepEqual(p.sides(), ['wizard', 'notes'], 'the next app replaces the right side');
 });
 
-test('nothing changes: switch off, an app showing, the narrow window, another layout or Look, AI Chats itself, an unknown app', () => {
-  for (const [why, opts, id = 'mail'] of [['off', { tweaks: '' }], ['an app showing', { panel: 'notes' }], ['narrow', { data: { aadTabs: 'bar' } }],
-    ['a Look', { data: { look: 'x' } }], ['two sidebars', { tweaks: ID + ' wizard/two-sidebars' }], ['the phone', { data: { shell: 'mobile' } }], ['AI Chats', {}, 'wizard'], ['not installed', {}, 'nope']]) {
+test('nothing changes: an app showing, the narrow window, another layout or Look, AI Chats itself, an unknown app', () => {
+  for (const [why, opts, id = 'mail'] of [['an app showing', { panel: 'notes' }], ['narrow', { data: { aadTabs: 'bar' } }],
+    ['a Look', { data: { look: 'x' } }], ['two sidebars', { tweaks: 'wizard/two-sidebars' }], ['the phone', { data: { shell: 'mobile' } }], ['AI Chats', {}, 'wizard'], ['not installed', {}, 'nope']]) {
     const p = page(opts); assert.equal(p.rail.beside(id), false, why); assert.deepEqual(p.sides(), [null, null], why); assert.equal(p.state().chats ?? null, null, why);
   }
 });

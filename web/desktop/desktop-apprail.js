@@ -193,12 +193,11 @@
     if (ok && !state.tip) { keep({ tip: true }); toast('Tip: new apps open on the right. Lock right to keep it.', 6000); }
     return ok;
   }
-  /* Switch wizard/apps-beside-chats (wizard-ux issue 3341, off by default): an app picked in the column while AI chats is
+  /* (wizard-ux issue 3341) An app picked in the column while AI chats is
    * the one thing showing keeps AI chats, on the left. Only the split is made ready here; the column then opens the app
    * by its own path (layouts/ai-apps/desktop.js keepChats), which lands on the right. false: nothing done, the app replaces AI chats. */
-  const besideOn = () => (root.dataset.tweaks || '').split(' ').includes('wizard/apps-beside-chats');
   function beside(id) {
-    if (!besideOn() || barNow() || !id || id === CHATS || !appFor(id) || roleNode('app')) return false;
+    if (barNow() || !id || id === CHATS || !appFor(id) || roleNode('app')) return false;
     // (AI chats' own split with this app, resting since the narrow window, comes back as it was: opened, issue 3332)
     if (state.rest?.app === id && state.rest.was.chats) return false;
     if (state.rest || state.alock) keep({ rest: null, alock: null });
