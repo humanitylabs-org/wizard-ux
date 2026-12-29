@@ -55,6 +55,7 @@ export function splitPart({ aadVars, anim, api, applySizes, appName, appTile, ch
     if (besideWant && !looked()) { if (aadVars.pane) besideWant = null; else restoreBeside(h); }
     if (aadVars.pane && (!aadVars.pane.el.isConnected || !desks().some(d => d.desk === aadVars.pane.desk && d.id === aadVars.pane.id))) aadVars.pane = null;
     if (!besideWant && !looked()) keepBeside();
+    if (aadVars.pane) globalThis.WosAppRail?.opened?.(aadVars.pane.id); // (its split was put away for a look at AI Chats or Home, wizard-ux issue 3332)
     if (!aadVars.pane && aadVars.wide) setWide(false);
     // narrow desktop (ONE): the app in front fills the main area (as ⤢ Wider); the chat stays open behind it, not beside
     if (aadVars.pane) aadVars.oneLast = { id: aadVars.pane.id, desk: Number(aadVars.pane.desk) };

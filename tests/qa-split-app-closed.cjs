@@ -5,7 +5,8 @@
 // sides swapped, a third app open, AI chats as a side; what was typed in the app that stays is kept; the narrow window.
 // Hidden by a key (Esc, ⌥W on an app kept in the column) ends the same way (wizard-ux issue 3319).
 // Home (⌥H, ⌥`) puts both sides away and brings the split back as it was (wizard-ux issue 3323); an app hidden in the
-// narrow window leaves no half behind once wide again (issue 3327). QA_ONLY=home or QA_ONLY=narrow runs those alone.
+// narrow window leaves no half behind once wide again (issue 3327). A look at AI Chats or Home
+// from the narrow window's bar keeps the split (issue 3332). QA_ONLY=home, narrow or look runs those alone.
 // Synthetic box (tests/qa-desktop-boot.cjs). Run: QA_PLAYWRIGHT=<playwright> QA_OUT=<dir> node tests/qa-split-app-closed.cjs
 const assert = require('node:assert/strict'), path = require('node:path');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -104,6 +105,37 @@ const hideSide = (p, id) => p.evaluate(id => { const s = window.WosAppRail.state
         await p.setViewportSize({ width: 1440, height: 900 }); await nap(1500); const l = await look(p); await p.screenshot({ path: path.join(out, `narrow-${key}-wide-again.png`) });
         assert.equal(l.app2, null, `${at}: no half app ${JSON.stringify(l)}`); assert.equal(l.app, null, `${at}: the hidden app stays hidden`);
         if (key === 'Alt+h') { await p.keyboard.press(key); await nap(1800); const back = await look(p); assert.deepEqual([back.app?.id, back.app2?.id, back.split], ['importer', 'notes', true], `${at}: back as it was`); }
+        assert.deepEqual(b.entry.errors, []); await b.context.close(); console.log('PASS', at);
+      }
+    }
+    if (!only || only === 'look') {
+      // wizard-ux issue 3332: narrow, a look at AI Chats or Home in the bottom bar, the app again, wide: the split as it was
+      const tile = sec => p => p.locator(`.aad-vt [data-sec="${sec}"]`).click(), wide = async p => { await p.setViewportSize({ width: 1440, height: 900 }); await nap(1500); };
+      const imp = p => open(p, 'importer'), swapLock = p => p.evaluate(() => { window.WosAppRail.swap(); window.WosAppRail.lock('left'); });
+      for (const [name, second, sec, prepare, order] of [
+        ['AI Chats', 'notes', 'chats', null, 'app first'], ['Home', 'notes', 'home', null, 'app first'],
+        ['AI Chats, by the Apps tile', 'notes', 'chats', null, 'tile'], ['AI Chats, a reload there', 'notes', 'chats', null, 'reload'],
+        ['Home, swapped and locked', 'notes', 'home', swapLock, 'app first'], ['AI Chats on a side', 'wizard', 'chats', null, 'app first'],
+        ['AI Chats, wide first', 'notes', 'chats', null, 'wide first'], ['Home, wide first', 'notes', 'home', null, 'wide first'],
+        ['AI Chats on a side, wide first', 'wizard', 'home', null, 'wide first'],
+        ['wide, then another app', 'notes', 'chats', null, 'other'], ['second app closed there', 'notes', 'chats', null, 'closed'],
+        ['looked, then hidden', 'notes', 'chats', null, 'hidden'],
+      ]) {
+        b = await start(browser, ['importer', 'notes']); const p = b.page, at = `look, ${name}`, slug = name.replace(/[^a-z]+/gi, '-'), shot = n => p.screenshot({ path: path.join(out, `look-${slug}-${n}.png`) });
+        await imp(p); await p.evaluate(id => window.WosAppRail.openSplit(id), second); await nap(1800); if (prepare) { await prepare(p); await nap(500); }
+        if (order !== 'reload') await field(p, 'importer').fill('kept');
+        const before = await look(p); assert.ok(before.split, `${at}: split`); await shot('before');
+        await p.setViewportSize({ width: 900, height: 800 }); await nap(1200); await tile(sec)(p); await nap(1500); await shot('looking');
+        let l = await look(p); assert.deepEqual([l.app, l.app2, l.split], [null, null, false], `${at}: the app is away ${JSON.stringify(l)}`);
+        if (order === 'reload') { await p.reload(); await p.waitForFunction(() => window.__wux && window.WizCore?.apps?.('desktop')?.APP?.importer); await nap(2500); }
+        if (order === 'wide first' || order === 'other') { await wide(p); await nap(2000); l = await look(p); await shot('wide-looking'); assert.deepEqual([l.app, l.app2, l.split], [null, null, false], `${at}: no app in half a window ${JSON.stringify(l)}`); }
+        if (order === 'closed') { await p.evaluate(() => { const x = window.__wux; x.closeDesktop(x.ws.findIndex(d => d.wins.some(w => x.wins[w]?.appId === 'notes'))); }); await nap(800); }
+        if (order === 'other') await open(p, 'messenger'); else if (order === 'tile') { await tile('apps')(p); await nap(1200); } else await imp(p);
+        if (order === 'hidden') { await p.keyboard.press('Escape'); await nap(1000); await imp(p); }
+        if (!['wide first', 'other'].includes(order)) await wide(p);
+        await p.mouse.move(800, 500); await nap(500); l = await look(p); await shot('after');
+        if (['other', 'closed', 'hidden'].includes(order)) assert.deepEqual([l.app?.id, l.app2, l.split], [order === 'other' ? 'messenger' : 'importer', null, false], `${at}: alone ${JSON.stringify(l)}`);
+        else { assert.deepEqual(l, before, `${at}: the split as it was`); if (order !== 'reload') assert.equal(await field(p, 'importer').inputValue(), 'kept', at); }
         assert.deepEqual(b.entry.errors, []); await b.context.close(); console.log('PASS', at);
       }
     }

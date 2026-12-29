@@ -31,7 +31,7 @@
   const on = () => { try { return root.dataset.shell === 'desktop' && root.dataset.layout === 'ai-apps' && !(root.dataset.tweaks || '').split(' ').includes('wizard/two-sidebars') && !looked() && !!X()?.arrange; } catch (_) { return false; } };
   const read = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); return v && typeof v === 'object' ? v : {}; } catch (_) { return {}; } };
   const write = v => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (_) {} };
-  let state = read();   // { alock: 'left' | 'right' | null, aad2: a split was made here, chats: AI chats' side of a split, tip: true once shown }
+  let state = read();   // { alock: 'left' | 'right' | null, aad2: a split was made here, chats: AI chats' side of a split, tip: true once shown, rest: a split put away for a look at AI Chats or Home }
   const keep = patch => { state = { ...state, ...patch }; write(state); };
   // (the side last used no longer picks where a new app goes, issue 2661: its old record goes)
   if ('alast' in state) { delete state.alast; write(state); }
@@ -110,6 +110,7 @@
    * close then only ends the split, and what shows stays. */
   let seen = null;
   function closedSide() {
+    if (state.rest && [state.rest.app, state.rest.was.app2].some(id => id && !winOf(id))) keep({ rest: null });
     if (seen) {
       const stays = [seen.left, seen.right].filter(id => id === CHATS || winOf(id));
       if (stays.length < 2) {
@@ -124,6 +125,7 @@
   // show left and right (right '' = one thing on screen); either may be AI chats
   function show(left, right) {
     const now = aSides();
+    if (state.rest) keep({ rest: null });
     if (!right) {
       seen = null;
       setSecond(null); setChats(null); if (state.alock) keep({ alock: null });   // (a new split starts unlocked)
@@ -161,6 +163,16 @@
     if (!was || (was.app2 && !winOf(was.app2))) return false;
     setSecond(was.app2, was.first); setChats(was.chats); keep({ alock: was.alock, width: was.width });
     return true;
+  }
+  /* A look at AI Chats or Home from the narrow window's bar does not end the split (wizard-ux issue 3332): what putAway
+   * handed back rests here (kept, so a reload keeps it) and comes back with the next app opened in the narrow window, as
+   * if he had never looked. Widened meanwhile, nothing sits in half a window (issue 3327) and only the app that was in
+   * front brings it back. One of its apps closed (closedSide) or a new split (show) ends it. */
+  function rest(app, was) { if (was && barNow()) keep({ rest: { app, was } }); }
+  function opened(id) {
+    const r = state.rest; if (!r) return false;
+    keep({ rest: null });
+    return (barNow() || id === r.app) && bringBack(r.was);
   }
   // id on a side (the other side keeps what it shows; id already on the other side swaps them)
   function place(id, side) {
@@ -317,6 +329,7 @@
     // a split made here goes when the AI apps view does (another view keeps one app panel)
     if (state.aad2) setSecond(null);
     if (state.alock) keep({ alock: null });
+    if (state.rest) keep({ rest: null });
     if ('appRailChats' in root.dataset) { delete root.dataset.appRailChats; keep({ chats: null }); relayout(); }
   }
 
@@ -426,6 +439,8 @@
     alone: id => on() && !!id && after(() => { dropWidth(); keep({ alock: null }); return show(id, ''); })(),
     // Home and back again, and the app panel hidden (wizard-ux issue 3323)
     putAway: () => on() ? after(putAway)() : null, bringBack: was => on() && after(bringBack)(was),
+    // the split put away for a look at AI Chats or Home in the narrow window, and an app in front again (issue 3332)
+    rest: (app, was) => { if (on()) rest(app, was); }, opened: id => on() && !!state.rest && after(opened)(id),
     // the title bar's Swap sides, and the app's width beside AI chats it leaves (null: the view's own; issue 3245)
     get swappable() { return on() && !!aSplit(); },
     swap: () => on() && after(swap)(),

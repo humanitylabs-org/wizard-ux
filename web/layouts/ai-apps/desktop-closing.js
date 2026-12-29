@@ -14,15 +14,17 @@ export function closingPart({ aadVars, anim, api, closeApp, cX, doneLoading, DRA
     if (!sp?.split || (sp.left !== id && sp.right !== id)) return false;
     globalThis.WosAppRail.alone(sp.left === id ? sp.right : sp.left); return true;
   }
-  function hidePanel({ home: goBack = true } = {}) {
+  // look: AI Chats tapped in the narrow window's bar, a look and not a hide, as Home is: its split rests (wizard-ux issue 3332)
+  function hidePanel({ home: goBack = true, look = !goBack } = {}) {
     if (!aadVars.pane || aadVars.closing) return !!aadVars.pane;
     globalThis.WosSkinHost?.closed?.('window'); // the app panel hides: a Look that opened it comes back (issue 3095)
     if (goBack && splitOff(aadVars.pane.id)) return true;
-    globalThis.WosAppRail?.putAway?.(); // Home, or the narrow window: no side takes the panel's place (issues 3323, 3327)
+    const away = globalThis.WosAppRail?.putAway?.(); // Home, or the narrow window: no side takes the panel's place (issues 3323, 3327)
     const was = aadVars.pane, el0 = was.el, w0 = el0.getBoundingClientRect?.().width || 480;
     const finish = () => {
       aadVars.closing = null; if (aadVars.pane !== was) { out?.cancel?.(); aadVars.exitMotion = null; return; }
-      aadVars.pane = null; setWide(false); doneLoading(); anim('close');
+      aadVars.pane = null; if (look) globalThis.WosAppRail?.rest?.(was.id, away);
+      setWide(false); doneLoading(); anim('close');
       // (Home / Focus: the route still names the app until the new chat lands; don't take it back as the panel meanwhile)
       if (!goBack) aadVars.dropped = { id: was.id, desk: Number(was.desk) };
       const m = mainChats();
