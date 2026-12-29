@@ -311,6 +311,19 @@
   /* work: moved to live-work.js (wizard-ux issue 1665), called once here */
   const { AG, AGENT_OF, AGENT_SEEN, AGENT_SEEN_KEY, AGENT_WAIT, aq, ARCH_KEY, archiveAfterDays, byOldest, byPriority, cardAt, chatLayout, DAY, fetchDispositions, fetchSeen, groupSwitch, groupWork, inWorking, isDeferred, isErr, LAYOUT_KEY, needsApproval, otherAgent, prefOps, putPrefs, putSeen, readyRank, rq, sectionTime, snoozeLast, STALE_AFTER, bindLate: workLate } = window.WizCore.liveParts.work({ J, req });
   seenLate({ otherAgent, putSeen });
+  /* Chats read by their id alone, whose answer named no agent and which the main list has not named (wizard-ux issue
+   * 3362): a private agent's chat reopened after a restart looks exactly like a main one until that agent's list is in.
+   * Nothing of such a chat is written to the device while ownerUnsure; a list that names it settles whose it is. */
+  const BY_ID = new Map(); // id -> when it was read
+  function ownerUnsure(id) {
+    if (!BY_ID.has(id) || L.agentOf(id)) return false;
+    const A = AG(); if (!A) return false;
+    if (!A.ready || A.error || A.restored) return true;
+    const priv = A.others().filter(a => A.isPrivate(a));
+    return priv.length > 0 && !(L.at && !L.cached && priv.every(a => L.agentStatus[a.id]?.ok && L.agentStatus[a.id].at >= BY_ID.get(id)));
+  }
+  // In the main list only because it was read by id: not (or not yet known to be) the main agent's.
+  const strayRow = id => BY_ID.has(id) && (!!L.agentOf(id) || ownerUnsure(id));
   /* ---- thread actions: Done / Close & file / Defer / Restore (controller.ts fileSession, setThreadDeferred, restoreSession) ----
    * Applied to the list at once (optimistic) and kept over refreshes until the write settles; a failed write puts
    * the thread back. Restoring an archived thread remembers when, in the key Wizard uses, so it lands in Ready. */
@@ -324,7 +337,7 @@
   const MOVED = new Map(), MOVED_MS = 10 * 60e3, MOVED_KEY = 'wos.inbox-moves.v1'; // id -> { hidden, at, settled, row, agent, title }
   // Kept on this device too, so a reload in that time keeps the move (an opened chat's row is made again from its title).
   function movedSave() {
-    try { localStorage.setItem(MOVED_KEY, JSON.stringify(Object.fromEntries([...MOVED].map(([id, m]) => [id, { hidden: m.hidden, at: m.at, settled: m.settled || 0, agent: m.agent || '', title: m.row?.title || m.title || '' }])))); } catch (_) {}
+    try { localStorage.setItem(MOVED_KEY, JSON.stringify(Object.fromEntries([...MOVED].map(([id, m]) => [id, { hidden: m.hidden, at: m.at, settled: m.settled || 0, agent: m.agent || '', title: m.agent || (typeof strayRow === 'function' && strayRow(id)) ? '' : m.row?.title || m.title || '' }])))); } catch (_) {}
   }
   try {
     for (const [id, m] of Object.entries(JSON.parse(localStorage.getItem(MOVED_KEY) || '{}') || {}))
@@ -698,7 +711,7 @@
     if (mainPrivate()) { try { localStorage.removeItem(SNAP_KEY); } catch (_) {} return; }
     try {
       const act = s => Date.parse(s.activityAt || s.updatedAt || '') || 0;
-      const rows = store.sessions.filter(s => s && s.id && !s.optimistic && !s.synthetic && !s.hidden && !(s.agent && otherAgent(s.agent)))
+      const rows = store.sessions.filter(s => s && s.id && !s.optimistic && !s.synthetic && !s.hidden && !(s.agent && otherAgent(s.agent)) && !strayRow(s.id))
         .sort((a, b) => act(b) - act(a)).slice(0, SNAP_N).map(s => clipDeep(s.listVersion === 1 ? { ...s, request:'', renames:[], detailNeeded:true } : s));
       localStorage.setItem(SNAP_KEY, JSON.stringify({ schema: 1, at: store.at || Date.now(), sessions: rows, deferred: store.deferred || {} }));
       store.snapAt = Date.now();
@@ -952,6 +965,7 @@
           if (got.meta) this.windows.hermes = got.meta;
           let sessions = got.sessions.filter(s => !otherAgent(s.agent));
           window.WosModels?.reconcile(sessions);
+          if (typeof BY_ID !== 'undefined') for (const s of sessions) BY_ID.delete(s.id); // the main list names it (tests slice apply without it)
           if (got.complete) this.fullAt = Date.now();
           else { const fresh = new Set(sessions.map(s => s.id)); sessions = sessions.concat(this.sessions.filter(s => !fresh.has(s.id) && !s.optimistic)); }
           if (typeof savedKeep === 'function') sessions = savedKeep(sessions, this.sessions, started); // wizard-ux#3339 (tests slice apply without it)
@@ -1071,6 +1085,8 @@
             addSynthetic(list, id);
             window.WosModels?.reconcile(list);
             this.agentSessions[id] = list; this.agentStatus[id] = { ok: true, error: '', at: Date.now() };
+            // Read by its id before this list was: it is this agent's, not the main list's (issue 3362).
+            if (typeof BY_ID !== 'undefined' && list.some(s => BY_ID.has(s.id))) { const own = new Set(list.map(s => s.id)); this.sessions = this.sessions.filter(s => !(BY_ID.has(s.id) && own.has(s.id))); }
           } catch (e) {
             // Same contract as the main list: a failed refresh keeps the threads already shown and marks them
             // Not up to date (with the real last-read time); only an agent never read yet shows the connection card.
@@ -1090,6 +1106,7 @@
         })();
         return (p.read = mine);
       }));
+      this.agentsRead?.();
       let migrated = false, state = merge(readLocal(),this.seen) || {initializedAt:Date.now(),threads:{}};
       for (const s of Object.values(this.agentSessions).flat()) {
         const old = AGENT_SEEN.threads[keyOf(s)];
@@ -1468,6 +1485,7 @@
         }
       }
       const s = normalize(raw); if (!s) return null;
+      const named = !!s.agent;
       // A direct link can arrive before the scoped lists. Learn the authoritative
       // server target before the first history read or reply; never overwrite a known scope.
       if (!agent && otherAgent(s.agent) && s.id === id) { agent = s.agent; AGENT_OF.set(id, agent); }
@@ -1480,6 +1498,7 @@
       const list = agent ? (this.agentSessions[agent] = this.agentSessions[agent] || []) : this.sessions;
       applyTitle(s, read, true);
       const i = list.findIndex(x => x.id === id);
+      if (i < 0 && !agent && !named && typeof BY_ID !== 'undefined' && !BY_ID.has(id)) BY_ID.set(id, Date.now());
       if (s.id !== id || (s.agent && otherAgent(s.agent) && s.agent !== agent)) throw new Error('Thread scope changed');
       // The detail read carries no run state for a live thread (only the list projects runs and helpers), so an
       // empty status there must not settle the row: a Working thread used to flash into Ready whenever its history
@@ -1811,7 +1830,7 @@
   // `opened`: the owner opened this thread (a background read keeps the time of the last open).
   async function tcPut(id, rows, rev, opened = false, at = Date.now()) {
     if (!Array.isArray(rows)) return;
-    if (unvouched(L.agentOf(id))) {
+    if (unvouched(L.agentOf(id)) || ownerUnsure(id)) {
       TC_WAIT.delete(id); TC_WAIT.set(id, { agent: L.agentOf(id), rows, rev, opened, at });
       while (TC_WAIT.size > TC_WAIT_MAX) TC_WAIT.delete(TC_WAIT.keys().next().value);
       return;
@@ -1844,14 +1863,17 @@
     for (const v of all.sort((a, b) => b.at - a.at)) { if (stay.size >= TC_MAX) break; stay.add(v.id); }
     return stay;
   }
-  // The agents list was read or changed: store what waited for it, drop the copies of an agent that is private now.
-  AG()?.onChange?.(async A => {
+  // The agents list was read or changed, or an agent's chats were read: store what waited for them, drop the copies of an agent that is
+  // private now and those an earlier version stored as a main thread's (issue 3362).
+  async function tcSettle() {
     await tcReady;
-    if (!A || A.restored || A.error) return;
-    await tcDrop([...TC.values()].filter(v => v.agent && A.isPrivate?.(A.get?.(v.agent))).map(v => v.id));
-    for (const [id, w] of [...TC_WAIT]) { TC_WAIT.delete(id); if (L.agentOf(id) === w.agent) await tcPut(id, w.rows, w.rev, w.opened, w.at); }
-    writeAgentSnap(L);
-  });
+    const A = AG(); if (!A?.ready || A.restored || A.error) return;
+    const priv = a => !!a && !!A.isPrivate?.(A.get?.(a)), main = new Set(L.sessions.map(s => s.id));
+    await tcDrop([...TC.values()].filter(v => priv(v.agent || (main.has(v.id) ? '' : L.agentOf(v.id)))).map(v => v.id));
+    for (const [id, w] of [...TC_WAIT]) { TC_WAIT.delete(id); if (L.agentOf(id) === w.agent || (!w.agent && BY_ID.has(id))) await tcPut(id, w.rows, w.rev, w.opened, w.at); }
+  }
+  L.agentsRead = () => { void tcSettle(); };
+  AG()?.onChange?.(async () => { await tcSettle(); writeAgentSnap(L); });
   const fetchMessages = L.messages;
   // A background read (warm/preload) can be joined by one thread open; an open never joins another open's read,
   // so A -> B -> A always starts a new, independent read generation.
