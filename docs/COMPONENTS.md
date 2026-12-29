@@ -56,7 +56,7 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Phone bar | `WizCore.phoneBar` (`phone-bar.js`): `doubleTap`/triple/`tapWait`,`point`,`thumb`(phone),`slotApp`,labels,shapes; orb `orbIcon`/`orbOf`,app id |
 | Desktop lifecycle | `WizDesktop.host` (`core/desktop-host.js`): snapshots, retained frames/readiness/tools, open/focus/close, onChange, panes; chats(id), settings, placements() |
 | Chat time | `WizCore.ago` (`core.js`): hours <24h, then day |
-| Chat state | `WizLive`: `cardAt`, rename/read fence,`chanStore`/`chanDaily`/`agentInbox`/`peekSession`/chatIds,`listOverrides` (414); `WizCore.chats` dispose |
+| Chat state | `WizLive`: `cardAt`, rename/read fence,`chanStore`/`chanDaily`/`agentInbox`/`peekSession`/chatIds,`listOverrides` (414),`savedMessages`; `WizCore.chats` dispose |
 | Group by day | `WizCore.chats`/`WizLive.groups`: `--wos-chats-group-switch` hook |
 | Chats/Ready | `WizChatsHost`/`WizAppExtensions` (`chats-view.js`): surface/(views.)mount, placement, `replyRecorder`, draft admission; host `keepNewOpen(id)` keeps docked New open on send (`WosSkinHost.routeShows`); pills: `workspaceNav.chatsCount/refreshChats`; counts: `WizChatsListModel.unreadCount/.unreadThreads` |
 | Projects | `WizCore.projectNote` (`chats-projects.js`) |
@@ -76,7 +76,7 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Uploads of any size | `WizUploads` (`uploads.js`) |
 | Files browse, preview, pick | `WosFiles` (`files.js`) |
 | Settings in both shells | `WosSettings.register` (`settings.js`: Skin/Colors, Background/Mode, About updates (tabs), package `hasSystem`), `focus(id)`; `refresh()` no-op; Home/AI rehost ([more](component-contract-details.md)); `WosFeatures`; `WizConfig.responseStyle`; Try new features (search, always on) |
-| Agent identity, glyph, hue; default-agent route (`routeAgent`); app's agents (`appAgents`) | `WosAgents` (`agents.js`) |
+| Agent identity, hue; default route (`routeAgent`); app agents (`appAgents`) | `WosAgents` (`agents.js`) |
 | Store | `storeKind,sourceLabel,parseInstallLink,removeInstalledApp,githubSheet` |
 | App agent routing, private-app note + setup (incl. Store); private mode (Settings › Privacy) | `WosAppRoute` (`app-route.js`, `openAgents`); `WosPrivacy`, `WosPrivateRoute` |
 | App icons, logos | `WizSigil` (`sigils.js`, `sigils.css`): aliases, registry/HOUSE glyphs first; unbranded fallback; `orb(node)` white glyphs; contain-fit pins. Tests: `app-icon-*.test.mjs` |

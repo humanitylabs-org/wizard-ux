@@ -51,6 +51,14 @@
   const A = {
     list: [], ready: false, available: false, error: '', at: 0, loading: null, options: null, optionsAt: 0,
     bindings: [], bindingsAvailable: false, bindingsFromList: false, bindingsAt: 0, bindingsLoading: null,
+    // The agent records this device kept with its stored chat lists (live.js, wizard-ux issue 3360), until the first live
+    // read: names, colours and routes offline. `restored` says nobody has confirmed them yet. True when they were taken.
+    restored: false,
+    restore(list) {
+      if (A.at || A.list.length || !Array.isArray(list)) return false; // (at: a read that worked; a failed one, before live.js ran, still restores)
+      A.list = list.map(clean).filter(Boolean); A.restored = A.list.length > 0;
+      return A.restored;
+    },
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     emit() { A.refreshTitlebars(); for (const fn of listeners) { try { fn(A); } catch (e) { console.error(e); } } },
     load(force) {
@@ -64,7 +72,7 @@
           const j = await r.json();
           return (Array.isArray(j?.agents) ? j.agents : []).map(clean).filter(Boolean);
         })
-        .then(list => { const before = JSON.stringify(A.list); A.list = list; A.ready = true; A.error = ''; A.at = Date.now(); if (JSON.stringify(list) !== before) A.emit(); return list; })
+        .then(list => { const before = A.restored ? '' : JSON.stringify(A.list); A.list = list; A.restored = false; A.ready = true; A.error = ''; A.at = Date.now(); if (JSON.stringify(list) !== before) A.emit(); return list; })
         .catch(e => { A.error = String(e.message || e); A.ready = true; A.emit(); return A.list; })
         .finally(() => { A.loading = null; });
       return A.loading;
