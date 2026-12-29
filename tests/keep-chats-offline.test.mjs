@@ -32,7 +32,7 @@ function boot({ tweaks = '', keep = null, n = 60, type, image = 0, routed = null
   const ctx = {
     caches: { open: async () => cache, delete: async n => { deleted.push(n); media.clear(); return true; } },
     fetch: async () => fetchOk ? { ok: true, status: 200, blob: async () => 'picture' } : { ok: false, status: 502 },
-    L, TC, INFLIGHT, TC_MAX: 40, AG: () => ({ get: id => ({ id, privacy: /private/.test(id) ? 'private' : 'standard' }), isPrivate: a => a?.privacy === 'private' }), tcReady: Promise.resolve(), tcOpen: async () => null,
+    L, TC, INFLIGHT, TC_MAX: 40, TC_OPENED: 16, AG: () => ({ get: id => ({ id, privacy: /private/.test(id) ? 'private' : 'standard' }), isPrivate: a => a?.privacy === 'private' }), tcReady: Promise.resolve(), tcOpen: async () => null,
     revOf: s => s ? [s.messageCount, s.lastAssistantAt, s.lastUserAt].join('|') : '',
     // the real bgRead stores through tcPut, which evicts with keepEvict while the setting is on
     bgRead: async id => { reads.push(id); const v = { id, rows: rowsOf(+id.slice(1)), rev: ctx.revOf(L.session(id)), at: Date.now() }; TC.set(id, v); const K = ctx.keepPrefs(); for (const k of K ? ctx.keepEvict(K) : []) TC.delete(k); return v.rows; },
@@ -47,7 +47,8 @@ function boot({ tweaks = '', keep = null, n = 60, type, image = 0, routed = null
   vm.createContext(ctx);
   // the thread cache's own rule for what may be stored, from live.js as it is
   const keepableLine = liveText.match(/^  const keepable = id => .*;$/m)[0];
-  vm.runInContext(keepableLine + '\n' + block + '\n;this.keepPrefs = keepPrefs; this.keepEvict = keepEvict; this.keepShell = keepShell; this.keepShellFiles = keepShellFiles;', ctx);
+  const recentFn = liveText.slice(liveText.indexOf('  function tcRecent()'), liveText.indexOf('  // The agents list was read or changed'));
+  vm.runInContext(keepableLine + '\n' + recentFn + block + '\n;this.keepPrefs = keepPrefs; this.keepEvict = keepEvict; this.keepShell = keepShell; this.keepShellFiles = keepShellFiles;', ctx);
   return { ctx, L, TC, store, writes, reads, media, deleted, listeners, observers, winListeners };
 }
 

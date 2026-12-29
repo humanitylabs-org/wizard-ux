@@ -141,7 +141,8 @@ window.WizCore.appParts.boot = function ({ $, APP, APPS, appVars, armBack, backS
       // Never open a private notification in main while the refresh is still in flight.
       Promise.resolve(LIVE?.refreshAgents?.()).then(() => {
         if (generation !== threadHandoffGeneration) return;
-        if (!LIVE?.agentOf?.(id) && Object.values(LIVE?.agentStatus || {}).some(s => !s.ok)) {
+        // A chat this device kept a copy of still opens while Wizard can't be reached (wizard-ux issue 3360).
+        if (!LIVE?.agentOf?.(id) && !LIVE?.savedMessages?.(id) && Object.values(LIVE?.agentStatus || {}).some(s => !s.ok || s.error)) {
           toast('◉', 'Could not locate that chat · reconnect and tap again'); return;
         }
         openWizardThread(id); LIVE?.refresh();
