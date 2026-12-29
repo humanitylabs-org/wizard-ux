@@ -226,6 +226,8 @@
   const savedMs = v => Date.parse(v ?? '') || 0;
   // The Service's own rule (background-results.mjs snapshot().moved): the owner wrote after the helper finished.
   const savedMoved = (s, doneAt, since = 0) => savedMs(s.lastUserAt) > (doneAt || since || Infinity);
+  // Where the thread stood: its newest messages, run and own ask.
+  const savedMark = s => [s.lastUserAt, s.lastAssistantAt, s.lastRunKey, (savedAsk(s.attention) ? s.askUnder : s.attention)?.ask].join('|');
   function savedShow(s, result, ask) {
     if (!savedAsk(s.attention)) s.askUnder = s.attention || null;
     s.backgroundResult = result; s.attention = ask;
@@ -256,13 +258,14 @@
   }
   // rows: the list, or a function giving the one on screen when the answer lands (list reads don't wait for this one).
   async function mergeBackgroundResults(rows) {
-    const turn = ++backgroundAsked, asked = Date.now();
+    const listed = () => typeof rows === 'function' ? rows() : rows;
+    const turn = ++backgroundAsked, asked = Date.now(), stood = new Map(listed().map(s => [s.id, savedMark(s)]));
     let p;
     try { p = await (await req('/wizard/background-results', listSignal())).json(); }
     catch (e) { return; } // an older Agent Service lacks this route; normal Chats still works
     if (turn < backgroundLanded) return; // a later question was answered first
     backgroundLanded = turn;
-    const sessions = typeof rows === 'function' ? rows() : rows;
+    const sessions = listed();
     if (p?.scanning) scheduleBackgroundPoll();
     else { if (backgroundPollTimer) clearTimeout(backgroundPollTimer); backgroundPollTimer = null; backgroundPollUntil = 0; }
     const results = new Map((Array.isArray(p?.results) ? p.results : []).filter(r => r?.id && !BACKGROUND_SETTLED.has(r.id)).map(r => [r.id, r]));
@@ -287,6 +290,7 @@
       // A thread that is working again keeps its own run in charge; never replace it with a manufactured state.
       if (current) {
         if (WORKING.has(current.status) || savedMoved(current, result.at)) continue;
+        if (!current.backgroundResult && stood.get(s.id) !== savedMark(current)) continue; // it moved on since this was asked: the next answer decides
         savedShow(current, result, s.attention);
         if (typeof doneApply === 'function') doneApply(current); // a Mark done just tapped (tests slice this block alone)
       }

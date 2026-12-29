@@ -77,6 +77,13 @@ test('the box still naming a result the owner already wrote past does not bring 
   await h.read(); await h.read(); assert.ok(!h.row().backgroundResult);
 });
 
+for (const [name, over] of [['run', { lastRunKey: 'k2' }], ['ask', { attention: { state: 'needs_you', ask: 'Approve the release' } }]])
+  test(`a first check that lands after a list read with a newer ${name} leaves that thread alone`, async () => {
+    const h = box(); let land; h.answer = () => new Promise(r => { land = r; }); await h.read();
+    const first = land; h.rows = [slim(over)]; await h.read(); first(found); await h.settle();
+    assert.ok(!h.row().backgroundResult); assert.equal(h.row().attention.ask, over.attention?.ask || 'All sent');
+  });
+
 test('after a tap, a list read and a check asked before it change nothing', async () => {
   const h = await opened(); let land; h.answer = () => new Promise(r => { land = r; }); await h.read();
   // The list read in flight says Needs you in the box's own words, without naming the result.
