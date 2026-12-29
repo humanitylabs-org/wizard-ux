@@ -2050,20 +2050,20 @@
   let keepReg = null;
   // Every file this page fetched, for the hand-over below. The resource timing list stops at 250 entries by default, and
   // a page loads ~330 plus the tweak modules (import(), no element to name them) and the tweak catalog later, so it is
-  // raised here, while only ~125 are in: the switch can be turned on at any moment after load. Memory only, nothing is
-  // fetched or stored; pwa-install.js still hands over only the first 250, exactly as before.
+  // raised here (a desktop page) and at the top of pwa-install.js (the phone page). Memory only, nothing is fetched.
   try { performance.setResourceTimingBufferSize(2000); } catch (_) {}
   // The shell files this page needs to start: its scripts, styles and data files (the tweak catalog: without it every
   // switch reads as off offline), named by the page itself; pictures and fonts go in a second hand-over that can't hold
-  // the page back. Only the worker's own scope, never sw.js. (pwa-install.js hands over at most 250 files, so a fresh
-  // phone's worker saved the page with ~130 scripts missing and Wizard couldn't start offline.)
+  // the page back. Only the worker's own scope, never sw.js. pwa-install.js hands over this same list after load.
   function keepShellFiles() {
     const scope = new URL('./', KEEP_SW).href, sw = KEEP_SW.href.split('?')[0], need = [], more = [];
     const urls = [...document.scripts].map(x => x.src).concat([...document.querySelectorAll('link[rel~="stylesheet"][href]')].map(x => x.href),
       performance.getEntriesByType('resource').filter(e => !(e.responseStatus >= 400)).map(e => e.name), window.WosExperience?.readFiles?.() || []);
-    for (const u of new Set(urls)) {
+    const all = new Set(urls), stamp = document.querySelector('meta[name="wos-release"]')?.content;
+    for (const u of all) {
       let x; try { x = new URL(u, location.href); } catch (_) { continue; }
       x.hash = ''; const href = x.href;
+      if (stamp && !x.search && all.has(href + '?v=' + stamp)) continue; // the update check's own read of a file already listed
       if (!href.startsWith(scope) || href.split('?')[0] === sw || need.includes(href) || more.includes(href)) continue;
       // Data files the shell reads at start live in folders (tweaks/catalog.json, core/*.json); the scope's top-level
       // ones (build.json, my-release.json, installed-apps.json) are read fresh each time and never saved.
@@ -2072,6 +2072,9 @@
     }
     return { need, more };
   }
+  // The hand-overs for the worker (sw.js): the page with every file it needs in one, because the worker keeps the page
+  // only once that whole list is saved; then the pictures. Also what pwa-install.js sends on every phone visit.
+  const shellHandOver = (files = keepShellFiles()) => [[location.href, ...files.need], files.more].filter(x => x.length);
   // True once the worker's shell copy ('wos-shell-v1') holds this page (sw.js commits it under its address without the
   // query, only after every file handed with it is saved) AND every file it needs to start: only then does a reload with
   // no network start. Hands over again every 10 s, with any file loaded since, in case the worker stopped part way.
@@ -2081,12 +2084,8 @@
     let files = { need: [] };
     for (let i = 0; i < 120; i++) {
       if (i % 20 === 0) {
-        // The worker takes 400 addresses per hand-over and commits the page only with its own list complete: larger
-        // sets go in parts first, the page with the last part (Saved still checks every file).
         files = keepShellFiles();
-        const parts = n => { const out = []; for (let j = 0; j < n.length; j += 390) out.push(n.slice(j, j + 390)); return out; };
-        const need = parts(files.need); need.push([location.href, ...(need.pop() || [])]);
-        for (const urls of need.concat(parts(files.more))) reg.active?.postMessage({ type: 'wos-shell-warm', urls });
+        for (const urls of shellHandOver(files)) reg.active?.postMessage({ type: 'wos-shell-warm', urls });
       }
       try {
         const cache = await caches.open('wos-shell-v1');
@@ -2173,6 +2172,7 @@
       }
     } finally { KEEP.busy = false; keepTell(); if (KEEP.again) { KEEP.again = false; setTimeout(keepRun, 0); } }
   }
+  L.shellHandOver = () => shellHandOver();
   L.keepChats = {
     switchOn: keepSwitch,
     on: () => !!keepPrefs(),
