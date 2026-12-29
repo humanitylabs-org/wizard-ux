@@ -61,9 +61,9 @@ export function closingPart({ aadVars, anim, api, closeApp, cX, doneLoading, DRA
     else if (root.dataset.aadSide === 'open' && panes.get().mode !== 'full') return '';
     // (with the title ▾ switcher, wizard-ux#2097: a tag's feed and a chat both go back to the list named Inbox)
     const csw = !!globalThis.WizCore?.chatsSwitcher?.on?.();
-    if (aadVars.chatThread === FEED) return csw ? 'Inbox' : 'Channels';
+    if (aadVars.chatThread === FEED && !globalThis.WizCore?.projectsOn?.()) return csw ? 'Inbox' : 'Channels';
     const v = api.sessions.channelView?.() || '';
-    return v === 'channels' ? 'Channels' : v === 'activity' ? (csw ? 'Inbox' : 'Activity') : 'Chats';
+    return v === 'channels' ? (globalThis.WizCore?.projectsOn?.() ? 'Projects' : 'Channels') : v === 'activity' ? (csw ? 'Inbox' : 'Activity') : 'Chats';
   }
   // Back (the header's ‹ and Esc): the column one level up (closeChat: a post to its feed, the feed or a chat closed);
   // a chat that came from the list shows that list again, over the page, at its place (its own Back / a tap outside

@@ -256,7 +256,7 @@ export function keysPart({ aadVars, allOpenNow, paintGbar, anim, fullToggle = ()
     root.dataset.aadNew = String(fresh && !r.home);
     const t = aadVars.chatThread === NOTE ? noteTitle() : aadVars.chatThread === DRAFT ? 'New chat' : aadVars.chatThread === FEED ? (typeof chanTitle === 'function' ? chanTitle(feedOn()) : `# ${feedOn()?.name || ''}`) : aadVars.chatThread ? feedTitle(aadVars.chatThread) || titleOf(aadVars.chatThread) : '';
     tt.textContent = aadVars.docked ? t : ''; tt.title = t; paintBack();
-    cX.setAttribute('aria-label', aadVars.chatThread === NOTE ? 'Close the notification (Esc)' : aadVars.chatThread === FEED ? 'Close the channel (Esc)' : 'Close the chat (Esc)');
+    cX.setAttribute('aria-label', aadVars.chatThread === NOTE ? 'Close the notification (Esc)' : aadVars.chatThread === FEED ? `Close the ${globalThis.WizCore?.projectsOn?.() ? 'list' : 'channel'} (Esc)` : 'Close the chat (Esc)');
     paintWs(); paintVt();
     if (root.dataset.aadSide === 'rail') paintRail(); else paintList();
     paintHome(); paintOne(h);
@@ -281,7 +281,7 @@ export function keysPart({ aadVars, allOpenNow, paintGbar, anim, fullToggle = ()
     if (oneBack.hidden === back) oneBack.hidden = !back;
     if (back) { // named for the list it goes to (a channel's feed: Channels; else the list it was opened from)
       const csw = !!globalThis.WizCore?.chatsSwitcher?.on?.(); // (wizard-ux#2097: the list is Inbox, a tag's Back goes there)
-      const v = aadVars.chatThread === FEED ? (csw ? 'activity' : 'channels') : api.sessions.channelView?.() || '', name = v === 'channels' ? 'Channels' : v === 'activity' ? (csw ? 'Inbox' : 'Activity') : 'Chats';
+      const v = aadVars.chatThread === FEED && !globalThis.WizCore?.projectsOn?.() ? (csw ? 'activity' : 'channels') : api.sessions.channelView?.() || '', name = v === 'channels' ? (globalThis.WizCore?.projectsOn?.() ? 'Projects' : 'Channels') : v === 'activity' ? (csw ? 'Inbox' : 'Activity') : 'Chats';
       if (oneBack.textContent !== `‹ ${name}`) { oneBack.textContent = `‹ ${name}`; oneBack.title = 'Back (Esc)'; oneBack.setAttribute('aria-label', `Back to ${name} (Esc)`); }
     }
     const bh = aadVars.docked ? cTop : top; if (back && oneBack.parentNode !== bh) bh.insertBefore(oneBack, bh.firstChild || null);

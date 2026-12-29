@@ -95,7 +95,7 @@ test('sendChat: a channel-pinned send files under its route\'s agent, never the 
 
 test('sendVoiceTo: a channel-pinned box take files under its route\'s agent', () => {
   const line = cut(power, '    const chanAgent = ', '\n');
-  const agent = (pinned, route, nm, winAgent) => vm.runInNewContext(line + ';chanAgent', { pinned, route, nm, w: {}, A: { winAgent: () => winAgent } });
+  const agent = (pinned, route, nm, winAgent) => vm.runInNewContext(line + ';chanAgent', { pinned, route, nm, pj: null, w: {}, A: { winAgent: () => winAgent } });
   const opus = { model: 'claude-opus', provider: 'main-p' };
   assert.equal(agent('', opus, opus, 'philosopher'), '', 'General: the main agent');
   assert.equal(agent('sp', { ...opus, agent: 'container' }, null, 'philosopher'), 'container');

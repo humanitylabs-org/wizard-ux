@@ -103,6 +103,9 @@ export function channelBox({ channels = [], sort = 'az', members = {}, threads =
       if (body.pinned === true && !c.pinned) { c.pinned = true; c.pinOrder = box.channels.filter(x => x.agent === c.agent && x.pinned && x !== c).reduce((m, x) => Math.max(m, x.pinOrder), -1) + 1 }
       if (body.pinned === false) { c.pinned = false; delete c.pinOrder }
       // Projects (wizard-ux issue 3201): the note ('' clears it) and the coordinator claim (the first one stays).
+      // (the store's `noteWas`: a note changed since is refused; box.oldNotes = a service from before it, which refuses the field)
+      if ('noteWas' in body && box.oldNotes) return bad(400, 'invalid_request')
+      if ('noteWas' in body && body.noteWas !== (c.note || '')) return bad(409, 'note_changed')
       if (typeof body.note === 'string') { if (body.note.trim()) c.note = body.note.trim(); else delete c.note }
       if (typeof body.claimCoordinator === 'string' && !c.coordinator) c.coordinator = body.claimCoordinator
       return answer(200, view(c))
@@ -125,6 +128,7 @@ export function channelBox({ channels = [], sort = 'az', members = {}, threads =
     }
     if (u.pathname === '/wizard/v1/channels/tags') {
       if (!box.tags) return bad(404, 'not_found')
+      if (method === 'GET') { const sessionId = u.searchParams.get('sessionId'), agent = u.searchParams.get('agent') || 'hermes', k = agent + '|' + sessionId; return answer(200, { sessionId, agent, channel: box.members[k] || null, tags: tagsOf(k) }) }
       const c = box.channels.find(x => x.id === (body.add || body.remove)); if (!c) return bad(404, 'channel_not_found')
       if (body.agent && body.agent !== c.agent) return bad(409, 'agent_mismatch')
       const k = c.agent + '|' + body.sessionId, all = tagsOf(k).filter(x => x !== c.id).concat(body.add ? [c.id] : [])

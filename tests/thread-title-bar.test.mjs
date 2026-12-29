@@ -41,7 +41,7 @@ function header(raw, { isNew = false, NV = null, privTag = '', tweaks = 'wizard/
   const st = ctx.WizCore.chatsParts.status({ agentName: x => x || 'Wizard', agentRec: x => x, AGS: () => null, esc, H: {}, handledNow: () => false, isWorking: ctx.isWorking });
   st.bindLate({ snoozeLast: () => false });
   const s = normalize(raw);
-  Object.assign(ctx, { s, isNew, NV, working: ctx.isWorking(s), w: { thread: s?.id }, esc, sub: '', DL: null, AC: null, privTag, chip: '', incognitoAction: '', hacts: '',
+  Object.assign(ctx, { s, isNew, NV, PJ: null, working: ctx.isWorking(s), w: { thread: s?.id }, esc, sub: '', DL: null, AC: null, privTag, chip: '', incognitoAction: '', hacts: '',
     attOf: st.attOf, stiKind: st.stiKind, winTitle: () => s?.title || 'New chat', noteIcon: () => '', timeTag: () => '', chanTitle: x => x, dailyName: () => '' });
   vm.runInContext(`${needsStmt}\n${markStmt}\nthis.out = \`${headLine}\`;`, ctx);
   return ctx.out;

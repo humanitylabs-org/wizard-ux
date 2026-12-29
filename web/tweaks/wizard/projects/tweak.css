@@ -1,16 +1,144 @@
-/* Projects (wizard-ux issue 3201, switch wizard/projects): a project's page groups its chats under Needs you, Running
- * and Done (core/chats-inboxrows.js projectBody, the Chats section look), under its coordinator chat and its note
- * (projectHead): two full-width rows, a bold name over one muted line, the same inset as the chat rows. */
-html[data-tweaks~="wizard/projects"] .ch-pj + .ch-pj { margin-top: 4px; }
-html[data-tweaks~="wizard/projects"] .ch-pj-talk,
-html[data-tweaks~="wizard/projects"] .ch-pj-note {
-  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 56px;
-  padding: 10px 16px; border: 0; border-bottom: 1px solid var(--wz-border); background: transparent;
-  color: var(--wz-text); font: inherit; text-align: left; cursor: pointer;
+/* Projects (humanitylabs-org/wizard-ux#3201, #3317, switch wizard/projects): the look of core/chats-projects.js, in the
+ * current Look's own colours: the Projects home (New project, the cards, Other chats), the project page (tabs in one
+ * column, a side panel beside the conversation) and the two sheets. */
+
+/* ---------- the Projects home ---------- */
+html[data-tweaks~="wizard/projects"] .ch-list .ch-pjh { padding: 8px 8px 4px; }
+html[data-tweaks~="wizard/projects"] .ch-pjnew {
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; margin: 0 0 12px; padding: 0 16px;
+  border: 0; border-radius: 14px; background: var(--wz-accent); color: var(--wz-on-accent, var(--wz-base)); font: inherit; font-size: 1rem; font-weight: 650; cursor: pointer;
 }
-html[data-tweaks~="wizard/projects"] .ch-pj-note { border-bottom: 0; }
-html[data-tweaks~="wizard/projects"] .ch-pj-talk b { color: var(--wz-accent); }
-html[data-tweaks~="wizard/projects"] .ch-pj-talk span,
-html[data-tweaks~="wizard/projects"] .ch-pj-note span {
-  max-width: 100%; overflow: hidden; color: var(--wz-text-secondary); font-size: var(--wz-text-sm); text-overflow: ellipsis; white-space: nowrap;
+html[data-tweaks~="wizard/projects"] .ch-pjnew svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+html[data-tweaks~="wizard/projects"] .ch-pjnew:active { transform: scale(.985); }
+html[data-tweaks~="wizard/projects"] .ch-pjcs { display: flex; flex-direction: column; gap: 8px; }
+html[data-tweaks~="wizard/projects"] .ch-pjc {
+  display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 14px; border: 1px solid var(--wz-border); border-radius: 14px;
+  background: linear-gradient(var(--wz-surface), var(--wz-surface)), var(--wz-canvas, var(--wz-base)); color: var(--wz-text); font: inherit; text-align: left; cursor: pointer;
+  -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
 }
+html[data-tweaks~="wizard/projects"] .ch-pjc:hover, html[data-tweaks~="wizard/projects"] .ch-pjc.cur { border-color: color-mix(in srgb, var(--wz-accent) 60%, var(--wz-border)); }
+html[data-tweaks~="wizard/projects"] .ch-pjc-b { display: flex; flex: 1; flex-direction: column; gap: 3px; min-width: 0; }
+html[data-tweaks~="wizard/projects"] .ch-pjc-l { display: flex; align-items: baseline; gap: 8px; }
+html[data-tweaks~="wizard/projects"] .ch-pjc-l b { flex: 1; min-width: 0; overflow: hidden; font-size: 1.0625rem; font-weight: 650; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+html[data-tweaks~="wizard/projects"] .ch-pjc-l time { flex: none; color: var(--wz-text-secondary); font-size: .8125rem; }
+html[data-tweaks~="wizard/projects"] .ch-pjc-d { display: -webkit-box; overflow: hidden; color: var(--wz-text-secondary); font-size: .875rem; line-height: 1.4; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+html[data-tweaks~="wizard/projects"] .ch-pjc-s { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; font-size: .8125rem; line-height: 1; }
+html[data-tweaks~="wizard/projects"] .ch-pjc-s > span { padding: 5px 9px; border-radius: 99px; background: color-mix(in srgb, var(--wz-text) 8%, transparent); color: var(--wz-text-secondary); }
+html[data-tweaks~="wizard/projects"] .ch-pjc-s > .ch-pjc-need { background: color-mix(in srgb, var(--amber) 20%, transparent); color: var(--wz-text); font-weight: 600; }
+html[data-tweaks~="wizard/projects"] .ch-pj-ic { flex: none; display: grid; place-items: center; width: 40px; height: 40px; }
+html[data-tweaks~="wizard/projects"] .ch-pj-ic > .ch-ib-av:not(#_) {
+  display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; overflow: hidden;
+  background: light-dark(color-mix(in srgb, var(--ch-ti) 18%, transparent), var(--ch-ti-disc)); color: light-dark(color-mix(in srgb, var(--ch-ti) 55%, var(--wz-text)), var(--ch-ti));
+}
+html[data-tweaks~="wizard/projects"] .ch-pj-ic > .ch-ib-av > svg { width: 24px; height: 24px; border-radius: 0; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+html[data-tweaks~="wizard/projects"] .ch-pj-ini { border-radius: 12px; background: color-mix(in srgb, var(--wz-accent) 20%, transparent); color: var(--wz-text); font-size: 1.0625rem; font-weight: 700; }
+html[data-tweaks~="wizard/projects"] .ch-pj-teach { margin: 4px 6px 12px; color: var(--wz-text-secondary); font-size: .9375rem; line-height: 1.5; }
+html[data-tweaks~="wizard/projects"] .ch-pjh .ch-pj-teach { text-align: center; }
+html[data-tweaks~="wizard/projects"] .ch-pjo { margin-top: 14px; }
+html[data-tweaks~="wizard/projects"] .ch-pjo-h {
+  display: flex; align-items: center; gap: 6px; width: 100%; min-height: 44px; padding: 0 18px; border: 0; background: none; color: var(--wz-text-secondary);
+  font: inherit; font-size: .875rem; font-weight: 600; text-align: left; cursor: pointer;
+}
+html[data-tweaks~="wizard/projects"] .ch-pjo-h small { font-size: .8125rem; font-weight: 500; }
+html[data-tweaks~="wizard/projects"] .ch-pjo-h i { width: 7px; height: 7px; margin-left: auto; border: solid currentColor; border-width: 1.8px 1.8px 0 0; transform: rotate(45deg); }
+html[data-tweaks~="wizard/projects"] .ch-pja.open > .ch-pjo-h i { transform: rotate(135deg); }
+html[data-tweaks~="wizard/projects"] .ch-pja-r { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 12px 0 20px; }
+html[data-tweaks~="wizard/projects"] .ch-pja-r b { flex: 1; min-width: 0; overflow: hidden; color: var(--wz-text); font-size: .9375rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+html[data-tweaks~="wizard/projects"] .ch-pja-r button { min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: var(--wz-accent); font: inherit; font-size: .875rem; font-weight: 600; cursor: pointer; }
+/* three pills fit the bar on the narrowest phone */
+html:root:root[data-tweaks~="wizard/projects"] .ch-list.ch-ist > .ch-pdock > .ch-pbar { width: 296px; }
+html:root:root[data-tweaks~="wizard/projects"] .ch-list.ch-ist > .ch-pdock > .ch-pbar > .ch-ppill:not(#_) { flex: 1 1 auto; width: auto; padding: 0 6px; }
+@media (max-width: 359px), (min-width: 700px) and (max-width: 1099px) {
+  html:root:root[data-tweaks~="wizard/projects"] .ch-list.ch-ist > .ch-pdock > .ch-pbar > .ch-ppill:not(#_) { padding: 0 3px; font-size: .8125rem; }
+  html:root:root[data-tweaks~="wizard/projects"] .ch-list.ch-ist > .ch-pdock > .ch-pbar > .ch-ppill > .ch-pbadge:not(#_) { margin-left: 3px; }
+}
+
+/* ---------- the project page ---------- */
+html[data-tweaks~="wizard/projects"] .ch-thread.ch-pjp .ch-head { flex-wrap: wrap; row-gap: 0; }
+html[data-tweaks~="wizard/projects"] .ch-pjtabs { display: flex; flex: 0 0 100%; align-items: center; gap: 4px; min-width: 0; padding: 0 0 0 8px; box-sizing: border-box; }
+html[data-tweaks~="wizard/projects"] .ch-thread.ch-pjp > .ch-pjtabs { flex: none; padding: 6px 12px; border-bottom: 1px solid var(--wz-border); }
+html[data-tweaks~="wizard/projects"] .ch-pjtabs > div { display: flex; flex: 1; gap: 4px; min-width: 0; }
+html[data-tweaks~="wizard/projects"] .ch-pjtabs [role="tab"] {
+  display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 0; border-radius: 20px; background: none; color: var(--wz-text-secondary);
+  font: inherit; font-size: .9375rem; font-weight: 550; white-space: nowrap; cursor: pointer;
+}
+html[data-tweaks~="wizard/projects"] .ch-pjtabs [aria-selected="true"] { background: color-mix(in srgb, var(--wz-text) 11%, transparent); color: var(--wz-text); font-weight: 650; }
+html[data-tweaks~="wizard/projects"] .ch-pjtabs [role="tab"] small { min-width: 18px; padding: 2px 5px; border-radius: 9px; box-sizing: border-box; background: var(--amber); color: var(--wz-base); font-size: .75rem; font-weight: 700; line-height: 14px; text-align: center; }
+html[data-tweaks~="wizard/projects"] .ch-pj-more { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: none; color: var(--wz-text-secondary); cursor: pointer; }
+html[data-tweaks~="wizard/projects"] .ch-pj-more svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; }
+html[data-tweaks~="wizard/projects"] .ch-pjp .ch-compose textarea { min-height: 56px; padding-top: 16px; padding-bottom: 16px; }
+/* a project is never put away from its own page: Archive and Snooze show only while it has something for you */
+html[data-tweaks~="wizard/projects"] .ch-pj-calm .ch-tacts > [data-chact] { display: none; }
+html[data-tweaks~="wizard/projects"] .ch-pj-hello { display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 420px; margin: auto; padding: 24px; text-align: center; }
+html[data-tweaks~="wizard/projects"] .ch-pj-hello b { color: var(--wz-text); font-size: 1.375rem; font-weight: 700; line-height: 1.25; }
+html[data-tweaks~="wizard/projects"] .ch-pj-hello p { margin: 0; color: var(--wz-text-secondary); font-size: 1rem; line-height: 1.5; }
+html[data-tweaks~="wizard/projects"] .ch-pj-hello .ch-pj-ic { transform: scale(1.35); margin-bottom: 6px; }
+
+/* its instructions, memory and threads: a tab's page in one column, a panel beside the conversation where there is room */
+html[data-tweaks~="wizard/projects"] .ch-pjside { display: none; flex: 1; min-height: 0; padding: 8px 16px 24px; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
+html[data-tweaks~="wizard/projects"] .ch-pjp:not([data-pjshow="chat"]) > .ch-pjside { display: block; }
+html[data-tweaks~="wizard/projects"] .ch-pjp:not([data-pjshow="chat"]) > :not(.ch-head, .ch-pjtabs, .ch-pjside, .ch-sheet) { display: none !important; }
+html[data-tweaks~="wizard/projects"] .ch-pjp[data-pjshow="notes"] > .ch-pjside > [data-pjpart="threads"], html[data-tweaks~="wizard/projects"] .ch-pjp[data-pjshow="threads"] > .ch-pjside > .ch-pjn { display: none; }
+html[data-tweaks~="wizard/projects"] .ch-thread.ch-pj-wide { padding-right: 340px; box-sizing: border-box; }
+html[data-tweaks~="wizard/projects"] .ch-pj-wide > .ch-pjside { position: absolute; inset: 0 0 0 auto; display: block; width: 340px; border-left: 1px solid var(--wz-border); }
+html[data-tweaks~="wizard/projects"] .ch-pjside-h { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+html[data-tweaks~="wizard/projects"] .ch-pjside-h b { flex: 1; min-width: 0; overflow: hidden; font-size: 1rem; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+html[data-tweaks~="wizard/projects"] :is(.ch-pjn, .ch-pjt) { margin: 8px 0 20px; }
+html[data-tweaks~="wizard/projects"] :is(.ch-pjn, .ch-pjt) > header { display: flex; align-items: center; justify-content: space-between; min-height: 40px; }
+html[data-tweaks~="wizard/projects"] :is(.ch-pjn, .ch-pjt) h3 { margin: 0; color: var(--wz-text); font: inherit; font-size: .9375rem; font-weight: 650; }
+html[data-tweaks~="wizard/projects"] :is(.ch-pjn, .ch-pjt) > header button {
+  display: flex; align-items: center; gap: 4px; min-height: 40px; margin-right: -8px; padding: 0 8px; border: 0; border-radius: 10px; background: none; color: var(--wz-accent); font: inherit; font-size: .875rem; font-weight: 600; cursor: pointer;
+}
+html[data-tweaks~="wizard/projects"] .ch-pjt > header svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+html[data-tweaks~="wizard/projects"] .ch-pjn-t {
+  display: block; width: 100%; padding: 12px 14px; border: 1px solid var(--wz-border); border-radius: 12px; background: var(--wz-surface); color: var(--wz-text);
+  font: inherit; font-size: .9375rem; line-height: 1.5; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text;
+}
+html[data-tweaks~="wizard/projects"] .ch-pj-wide .ch-pjn-t { display: -webkit-box; overflow: hidden; font-size: .875rem; -webkit-box-orient: vertical; -webkit-line-clamp: 8; }
+html[data-tweaks~="wizard/projects"] .ch-pjn-t.empty { color: var(--wz-text-secondary); }
+html[data-tweaks~="wizard/projects"] .ch-pjn textarea {
+  display: block; width: 100%; padding: 12px 14px; border: 1px solid var(--wz-accent); border-radius: 12px; outline: 0; box-sizing: border-box; background: var(--wz-surface);
+  color: var(--wz-text); font: inherit; font-size: 1rem; line-height: 1.5; resize: vertical;
+}
+html[data-tweaks~="wizard/projects"] .ch-pjn-b { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+html[data-tweaks~="wizard/projects"] .ch-pjg h4 { display: flex; gap: 6px; margin: 8px 0 4px; color: var(--wz-text-secondary); font: inherit; font-size: .8125rem; font-weight: 600; }
+html[data-tweaks~="wizard/projects"] .ch-pjg h4 small { font-size: inherit; font-weight: 500; }
+html[data-tweaks~="wizard/projects"] .ch-pjr {
+  display: flex; align-items: flex-start; gap: 10px; width: 100%; min-height: 56px; padding: 9px 8px; border: 0; border-radius: 10px; box-sizing: border-box; background: none; color: var(--wz-text); font: inherit; text-align: left; cursor: pointer;
+}
+html[data-tweaks~="wizard/projects"] .ch-pjr:hover { background: color-mix(in srgb, var(--wz-text) 6%, transparent); }
+html[data-tweaks~="wizard/projects"] .ch-pjr > i { flex: none; width: 8px; height: 8px; margin-top: 7px; border-radius: 50%; background: color-mix(in srgb, var(--wz-text) 22%, transparent); }
+html[data-tweaks~="wizard/projects"] .ch-pjr[data-pjstate="needs"] > i { background: var(--amber); }
+html[data-tweaks~="wizard/projects"] .ch-pjr[data-pjstate="running"] > i { background: var(--wz-accent); animation: ch-pj-run 1.6s ease-in-out infinite; }
+@keyframes ch-pj-run { 50% { opacity: .3; } }
+html[data-tweaks~="wizard/projects"] .ch-pjr > span { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+html[data-tweaks~="wizard/projects"] .ch-pjr b, html[data-tweaks~="wizard/projects"] .ch-pjr small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-tweaks~="wizard/projects"] .ch-pjr b { font-size: .9375rem; font-weight: 600; line-height: 1.4; }
+html[data-tweaks~="wizard/projects"] .ch-pjr small, html[data-tweaks~="wizard/projects"] .ch-pjr time { color: var(--wz-text-secondary); font-size: .8125rem; line-height: 1.4; }
+html[data-tweaks~="wizard/projects"] .ch-pjr time { flex: none; margin-top: 2px; }
+html[data-tweaks~="wizard/projects"] .ch-pjt .ch-pj-teach { margin-left: 0; font-size: .875rem; }
+
+/* ---------- a new chat's project, the sheets ---------- */
+html[data-tweaks~="wizard/projects"] .ch-pjpick { flex: none; padding: 4px 12px; }
+html[data-tweaks~="wizard/projects"] .ch-pjn-new { margin: 0 0 8px; color: var(--wz-text-secondary); font-size: .875rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* in line with the AI apps' message box, wherever that sits (web/layouts/ai-apps/desktop.css, .ch-quick) */
+html[data-tweaks~="wizard/projects"][data-shell="desktop"][data-layout="ai-apps"] .pane-main .ch-pjpick { box-sizing: border-box; width: min(768px, calc(100% - 48px)); margin: 0 auto; padding: 0 0 10px; }
+html[data-tweaks~="wizard/projects"][data-shell="desktop"][data-layout="ai-apps"][data-aad-chat] .wsp[data-aad-role="chat"] .pane-main .ch-pjpick { width: min(768px, calc(100% - 40px)); }
+html[data-tweaks~="wizard/projects"][data-shell="desktop"][data-layout="ai-apps"][data-aad-split]:not([data-aad-chat]):not([data-aad-wide]) #stage > .wsp[data-aad-role="chat"] .pane-main .ch-pjpick {
+  width: min(768px, calc(100% - var(--aad-app-w) - 48px)); margin-left: max(24px, calc((100% - var(--aad-app-w) - min(768px, calc(100% - var(--aad-app-w) - 48px))) / 2)); margin-right: 0;
+}
+html[data-tweaks~="wizard/projects"] .ch-pjpick button { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 40px; padding: 0 12px; border: 1px solid var(--wz-border); border-radius: 20px; background: var(--wz-surface); color: var(--wz-text-secondary); font: inherit; font-size: .875rem; cursor: pointer; }
+html[data-tweaks~="wizard/projects"] .ch-pjpick b { min-width: 0; overflow: hidden; color: var(--wz-text); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+html[data-tweaks~="wizard/projects"] .ch-pjpick svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* near the top of a phone, so the keyboard never covers a field; a card in the middle of a wide screen */
+html[data-tweaks~="wizard/projects"] .ch-pjs .ch-space-picker { top: max(56px, calc(var(--safe-t, 0px) + 12px)); right: 12px; left: 12px; max-width: 460px; max-height: min(74dvh, 560px); margin: 0 auto; padding: 8px 12px 14px; }
+html[data-tweaks~="wizard/projects"] .ch-pjs header b { font-size: 1.0625rem; font-weight: 650; }
+html[data-tweaks~="wizard/projects"] .ch-pj-form { display: flex; flex-direction: column; gap: 14px; min-height: 0; padding: 4px 10px 4px; overflow-y: auto; }
+html[data-tweaks~="wizard/projects"] .ch-pj-form label { display: flex; flex-direction: column; gap: 6px; color: var(--wz-text); font-size: .9375rem; font-weight: 600; }
+html[data-tweaks~="wizard/projects"] .ch-pj-form :is(input, textarea) { width: 100%; min-height: 48px; padding: 12px 14px; border: 1px solid var(--wz-border); border-radius: 12px; outline: 0; box-sizing: border-box; background: var(--wz-surface); color: var(--wz-text); font: inherit; font-size: 1rem; font-weight: 400; line-height: 1.45; resize: none; }
+html[data-tweaks~="wizard/projects"] .ch-pj-form :is(input, textarea):focus { border-color: var(--wz-accent); }
+html[data-tweaks~="wizard/projects"] .ch-pj-form [role="alert"] { margin: 0; color: var(--wz-danger, var(--red)); font-size: .875rem; }
+html[data-tweaks~="wizard/projects"] .ch-pj-go { min-height: 48px; border: 0; border-radius: 14px; background: var(--wz-accent); color: var(--wz-on-accent, var(--wz-base)); font: inherit; font-size: 1rem; font-weight: 650; cursor: pointer; }
+html[data-tweaks~="wizard/projects"] .ch-pj-go:disabled { opacity: .45; cursor: default; }
+html[data-tweaks~="wizard/projects"] :is(.ch-pjnew, .ch-pjc, .ch-pjo-h, .ch-pja-r button, .ch-pjtabs button, .ch-pj-more, .ch-pjside button, .ch-pjpick button, .ch-pj-go):focus-visible { outline: 2px solid var(--wz-accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { html[data-tweaks~="wizard/projects"] .ch-pjr > i { animation: none !important; } }
