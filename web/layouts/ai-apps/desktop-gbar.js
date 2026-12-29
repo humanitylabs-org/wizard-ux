@@ -100,7 +100,7 @@ export function gbarPart({ aadVars, api, appName, chatsEl, doc, el, head, icon, 
     // (the sidebar's header row with nothing left in it once the name moved up: folded away, never an empty strip)
     const empty = ![...head.children].some(n => !n.hidden && globalThis.getComputedStyle?.(n).display !== 'none');
     if (head.hasAttribute('data-gbar-empty') !== empty) head.toggleAttribute('data-gbar-empty', empty);
-    paintSwap();
+    paintSwap(); chatsFull();
     const name = activeName();
     if (appEl.textContent !== name) { appEl.textContent = name; appEl.title = name; }
     room();
@@ -123,20 +123,22 @@ export function gbarPart({ aadVars, api, appName, chatsEl, doc, el, head, icon, 
   }
   /** a press on Full screen / Half screen in that view; false elsewhere */
   // (Full screen made here, until Half screen or a split made any other way: what the palette and Esc go back from)
-  let full = false, partnerAt = 'right';
+  // (fullChats: that Full screen shows AI Chats; over once an app shows. A click in the Apps column asks: issue 3341)
+  let full = false, partnerAt = 'right', fullChats = false;
+  const chatsFull = () => { if (fullChats && aadVars.pane && !aadVars.closing) fullChats = false; return fullChats; };
   const inFull = () => { const st = rail(); if (full && (!st || st.split)) full = false; return full; };
   function arrange(mode) {
     const st = rail(), R = globalThis.WosAppRail; if (!st || !R) return false;
     if (mode === 'full') {
-      if (!st.split) return true;
+      if (!st.split) { if (!aadVars.pane) fullChats = true; return true; }
       const keep = activeId() === st.right ? 'right' : 'left', drop = keep === 'left' ? 'right' : 'left';
       partner = st[drop] || partner; partnerAt = drop; full = true;
       // (a pane-model Full screen saved by an older version: this one replaces it, so nothing else reads it as full)
       const P = globalThis.WizCore?.panes; if (P?.get?.().mode === 'full') P.set({ mode: 'tiled' });
-      R.close(drop);
+      R.close(drop); fullChats = st[keep] === CHATS_ID;
       return true;
     }
-    full = false;
+    full = fullChats = false;
     if (st.split) return true;
     // (the split as it was: the partner back on its own side, wizard-ux issue 3237)
     const p = halfPartner(); if (p && R.openSplit(p) && p === partner && partnerAt === 'left') R.openSide?.(p, 'left');
@@ -177,5 +179,5 @@ export function gbarPart({ aadVars, api, appName, chatsEl, doc, el, head, icon, 
     head.removeAttribute('data-gbar-empty'); delete root.dataset.aadGbar; bar.remove(); sized?.disconnect(); stayInRow(false);
     root.style.removeProperty('--aad-gbar-l'); root.style.removeProperty('--aad-gbar-r');
   }
-  return { arrange, gbar: bar, gbarOn: () => was, inFull, leaveFull, modesHome, paintGbar: paint, disposeGbar: dispose, railModes, toggleFull };
+  return { arrange, chatsFull, gbar: bar, gbarOn: () => was, inFull, leaveFull, modesHome, paintGbar: paint, disposeGbar: dispose, railModes, toggleFull };
 }

@@ -179,8 +179,9 @@ Phone: things only the Android app can do: Wizard Everywhere (floating orb), sid
 Settings › Try new features lists unfinished features A to Z, each 'by <author>'. Only on the For testers channel; on For everyone they stay hidden, off. The same switches are in the WizardOS Tracker app (Try it). Choices follow the owner to every device.
 
 - **Answers to your questions in Inbox**: Once, with the verdict.
+- **Apps open beside AI Chats**: Desktop.
 - **Ask AI checks notes**: Notes, chats.
-- **Chat beside Inbox and Sent**: A chat with your agent beside Inbox and Sent.
+- **Chat beside Inbox and Sent**: One chat with your agent.
 - **Compact Settings and skin editing**: Icon menu, skin Edit.
 - **Ignored offers stop asking**: Ignored offers lapse.
 - **Installed app files lock**: Can the agent edit app files. Where: Settings › Privacy.
@@ -191,9 +192,9 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Notifications like a Mac**: Mac-style cards.
 - **Phone steps in Devices**: Tailscale, app, pair.
 - **Projects**: Projects come first.
-- **Reply while offline**: Text and voice, sent on reconnect.
+- **Reply while offline**: Sends on reconnect.
 - **Scheduled app checks**: Reads one thing from one app on a timer, no agent run. Only the owner can approve one; you can't. Where: Settings › Schedules › App checks.
-- **Send chat files in fewer taps**: Share on file cards; Messages + takes chat files.
+- **Send chat files in fewer taps**: Share on file cards; Messages +.
 - **Softer unread rows**: Nebula.
 - **USB phone**: usb_phone_* tools for the main agent.
 - **Voice calls in apps**: Voice calls.

@@ -370,6 +370,10 @@
     }
   },
   "switches": {
+    "wizard/apps-beside-chats": {
+      "help": "Desktop.",
+      "where": "Settings › Try new features › Apps open beside AI Chats"
+    },
     "wizard/soft-unread-rows": {
       "help": "Nebula.",
       "where": "Settings › Try new features › Softer unread rows"
@@ -415,7 +419,7 @@
       "where": "Settings › AI › Setup"
     },
     "wizard/offline-replies": {
-      "help": "Text and voice, sent on reconnect.",
+      "help": "Sends on reconnect.",
       "where": "Settings › Try new features › Reply while offline"
     },
     "wizard/lookup-own-context": {
@@ -435,7 +439,7 @@
       "where": "Settings › Try new features › Projects"
     },
     "wizard/quick-file-share": {
-      "help": "Share on file cards; Messages + takes chat files.",
+      "help": "Share on file cards; Messages +.",
       "where": "Settings › Try new features › Send chat files in fewer taps"
     },
     "wizard/working-in-inbox": {
@@ -443,7 +447,7 @@
       "where": "Settings › Try new features › Working chats in Inbox"
     },
     "wizard/chat-tab": {
-      "help": "A chat with your agent beside Inbox and Sent.",
+      "help": "One chat with your agent.",
       "where": "Settings › Try new features › Chat beside Inbox and Sent"
     },
     "wizard/answers-in-inbox": {
