@@ -38,7 +38,7 @@ async function run(browser, MODE) {
   const errors = [];
   const ctx = await browser.newContext(desk ? { viewport: vp, serviceWorkers: 'block' }
     : { viewport: vp, isMobile: true, hasTouch: true, serviceWorkers: 'block', userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' });
-  let offline = false, slow = true;
+  let offline = false, slow = true, agentDown = false;
   try {
     await ctx.routeWebSocket('**/*', w => w.close());
     await ctx.addInitScript(({ desk }) => {
@@ -70,6 +70,7 @@ async function run(browser, MODE) {
       if (p === '/wizard/v1/boomerangs') return r.fulfill({ json: { reminders: [] } });
       if (p === '/wizard/hermes/api/sessions') {
         const ag = u.searchParams.get('agent') || '', key = ag === 'hermes' ? '' : ag;
+        if (agentDown && key) return r.fulfill({ status: 502, json: {} });
         return r.fulfill({ json: { data: Object.entries(T[key] || {}).map(([k, s]) => raw(k, s)), has_more: false } });
       }
       const m = /^\/wizard\/hermes\/api\/sessions\/([^/]+)(\/messages)?$/.exec(p);
@@ -169,6 +170,9 @@ async function run(browser, MODE) {
     if (!desk) { // a tapped notification (Android) for that thread, still out of reach
       await relaunch(); await page.evaluate(() => window.__wosHandoff({ action: 'thread', id: 'wizard_agent_p1' })); await nap(3000);
       const v = await look(); ok(v.philo && v.saved, `${MODE} (4-notification): its notification opens the saved copy too`, v);
+      // Wizard answers, the other agents' lists don't: a main chat's notification still opens it.
+      offline = false; agentDown = true; await relaunch(); await page.evaluate(() => window.__wosHandoff({ action: 'thread', id: 't-main' })); await nap(3000);
+      const m = await look(); ok(/Sunny, 18 C/.test(m.text) && !m.saved, `${MODE} (4-notification): a main chat's notification opens while another agent's list fails`, m); agentDown = false;
     }
     offline = false; await ctx.setOffline(false);
     ok(!errors.length, `${MODE}: no page errors`, errors);

@@ -139,10 +139,12 @@ window.WizCore.appParts.boot = function ({ $, APP, APPS, appVars, armBack, backS
       // Android 0.9.15's share notification carries only thread_id. On a cold start or just-shared
       // thread its owning agent is not cached yet: resolve agent lists BEFORE opening Chats.
       // Never open a private notification in main while the refresh is still in flight.
-      Promise.resolve(LIVE?.refreshAgents?.()).then(() => {
+      // A listed row (also a stored one) or, out of reach, a kept copy already says where it opens: no wait on reads that
+      // may hang (wizard-ux issue 3360). Kept copies come back from IndexedDB first.
+      const known = () => LIVE?.agentOf?.(id) || LIVE?.sessions?.some(s => s.id === id) || (LIVE?.downKnown?.() && LIVE.savedMessages?.(id));
+      Promise.resolve(LIVE?.savedLoaded).then(() => known() ? null : LIVE?.refreshAgents?.()).then(() => {
         if (generation !== threadHandoffGeneration) return;
-        // A chat this device kept a copy of still opens while Wizard can't be reached (wizard-ux issue 3360).
-        if (!LIVE?.agentOf?.(id) && !LIVE?.savedMessages?.(id) && Object.values(LIVE?.agentStatus || {}).some(s => !s.ok || s.error)) {
+        if (!known() && Object.values(LIVE?.agentStatus || {}).some(s => !s.ok || s.cached)) { // (cached: only its stored list, not read live yet)
           toast('◉', 'Could not locate that chat · reconnect and tap again'); return;
         }
         openWizardThread(id); LIVE?.refresh();

@@ -1035,7 +1035,7 @@
         const p = AGENT_POLL.get(a.id);
         if (a.status === 'error') { // its list 404s: show it as not reachable, never poll it
           const prev = this.agentStatus[a.id]; this.agentSessions[a.id] = this.agentSessions[a.id] || [];
-          this.agentStatus[a.id] = prev?.ok ? { ok: true, error: 'offline', at: prev.at } : { ok: false, error: 'offline', at: prev?.at || now };
+          this.agentStatus[a.id] = prev?.ok ? { ok: true, error: 'offline', at: prev.at, ...(prev.cached ? { cached: true } : {}) } : { ok: false, error: 'offline', at: prev?.at || now };
           return false;
         }
         return only || !p?.holdUntil || now >= p.holdUntil || p.holdStatus !== (a.status || '');
@@ -1080,7 +1080,7 @@
             const fails = prev?.error ? (prev.fails || 0) + 1 : 1, failSince = (prev?.error && prev.failSince) || failAt;
             // A list that answers 404 is held back for FULL_EVERY (below), not retried: it is not quiet (held).
             const held = e.status === 404;
-            this.agentStatus[id] = prev?.ok && error !== 'access' ? { ok: true, error, at: prev.at, fails, failSince, held } : { ok: false, error, at: failAt, fails, failSince, held };
+            this.agentStatus[id] = prev?.ok && error !== 'access' ? { ok: true, error, at: prev.at, ...(prev.cached ? { cached: true } : {}), fails, failSince, held } : { ok: false, error, at: failAt, fails, failSince, held };
             const wait = error === 'offline' && !held && RETRY_MS[fails - 1];
             // The retry runs outside L.refresh, so it repaints itself: its third failure is what shows Not up to date.
             if (wait) globalThis.setTimeout?.(() => { if (!document.hidden && this.agentStatus[id]?.error) Promise.resolve(this.refreshAgents(this.deferred, id)).catch(() => {}).then(() => this.emit()); }, wait);
