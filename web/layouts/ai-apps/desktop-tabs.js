@@ -10,7 +10,7 @@ import { CHATS } from '../apps/chrome.js';
 import { relMoves, vtMove } from './parts.js';
 import { twoSides } from './desktop-panes.js';
 import { navMask, ownMessages } from './parts.js';
-export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText, behindThread, closeAll, closeMenu, desks, el, FEED, flip, focusLeave, goApp, goHome, host, icon, metaOf, one, oneBar = one, oneBack, oneSplit, openAppMenu, orbBox, paneFrame, panelWindow, pTools, retileSoon, railWide = () => !oneBar(), root, setPins, shownDesks, top, vChats, vChatsN, vOne, vtAll, vtList, vtTabs }) {
+export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText, behindThread, closeAll, closeMenu, desks, el, FEED, flip, focusLeave, goApp, goHome, host, icon, keepChats = () => {}, metaOf, one, oneBar = one, oneBack, oneSplit, openAppMenu, orbBox, paneFrame, panelWindow, pTools, retileSoon, railWide = () => !oneBar(), root, setPins, shownDesks, top, vChats, vChatsN, vOne, vtAll, vtList, vtTabs }) {
   let closeChat, here, hidePanel, markMedia, paintPhoneBar, paintTop, setWide; // late-bound: desktop.js declares these after the call, see bindLate
   // the tab in front: the panel's desk (or the app desk in front before its panel is placed)
   const frontDesk = () => aadVars.pane ? Number(aadVars.pane.desk) : here().app ? api.route().desk : null;
@@ -41,7 +41,7 @@ export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText
       b.append(x);
     }
     // a pin not open: a click opens it (as the panel)
-    const pick = () => (open ? pickVt(d) : goApp(d.id));
+    const pick = () => { keepChats(d.id); if (open) pickVt(d); else goApp(d.id); };
     api.listen(b, 'click', () => { if (Date.now() < dragSwallow) return; pick(); });
     api.listen(b, 'auxclick', e => { if (e.button === 1 && !pinned) { e.preventDefault?.(); closeDesk(d); } });
     api.listen(b, 'keydown', e => {
@@ -239,7 +239,7 @@ export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText
       api.listen(x, 'click', e => { e.stopPropagation?.(); installsOf()?.dismiss?.(r.id); });
       b.append(x);
     }
-    const pick = () => { if (busy || failed) { goApp('app-store'); return; } installsOf()?.dismiss?.(r.id); goApp(r.id); };
+    const pick = () => { if (busy || failed) { keepChats('app-store'); goApp('app-store'); return; } installsOf()?.dismiss?.(r.id); keepChats(r.id); goApp(r.id); };
     api.listen(b, 'click', pick);
     api.listen(b, 'keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault?.(); pick(); } });
     return b;

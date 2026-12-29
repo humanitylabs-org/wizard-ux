@@ -193,6 +193,18 @@
     if (ok && !state.tip) { keep({ tip: true }); toast('Tip: new apps open on the right. Lock right to keep it.', 6000); }
     return ok;
   }
+  /* Switch wizard/apps-beside-chats (wizard-ux issue 3341, off by default): an app picked in the column while AI chats is
+   * the one thing showing keeps AI chats, on the left. Only the split is made ready here; the column then opens the app
+   * by its own path (layouts/ai-apps/desktop.js keepChats), which lands on the right. false: nothing done, the app replaces AI chats. */
+  const besideOn = () => (root.dataset.tweaks || '').split(' ').includes('wizard/apps-beside-chats');
+  function beside(id) {
+    if (!besideOn() || barNow() || !id || id === CHATS || !appFor(id) || roleNode('app')) return false;
+    // (AI chats' own split with this app, resting since the narrow window, comes back as it was: opened, issue 3332)
+    if (state.rest?.app === id && state.rest.was.chats) return false;
+    if (state.rest || state.alock) keep({ rest: null, alock: null });
+    dropWidth(); setSecond(null); setChats('left');
+    return true;
+  }
   // a click on an app (or AI chats) in the Apps column while a split shows: on screen already, its side gets the
   // keyboard and nothing moves; otherwise it goes on the right (the left with Lock right on)
   function pick(id) {
@@ -435,6 +447,7 @@
     get state() { if (!on()) return null; const sp = split(); return { view: 'ai-apps', lock: sp?.lock || null, next: sp?.next || null, split: !!sp, front: aSides().left, left: sp?.left || null, right: sp?.right || null, chats: chatsSide(), tip: !!state.tip }; },
     columnActs,
     pick: id => on() && after(pick)(id), openSplit: id => on() && after(openSplit)(id),
+    beside: id => on() && beside(id),
     openSide: (id, side) => on() && ['left', 'right'].includes(side) && !!aSplit() && after(place)(id, side),
     lock: side => on() && ['left', 'right'].includes(side) && after(setLock)(side),
     // the other side stays, alone (a side's ✕; the global title bar's one-app button, wizard-ux issue 3219)
