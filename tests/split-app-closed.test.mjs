@@ -120,3 +120,44 @@ test('hiding the panel at Home or in the narrow window puts the split away; a wo
   }
   const p = page(); p.rail.openSplit('notes'); p.root.dataset.look = 'office'; p.mutate(); assert.equal(p.rail.putAway(), null); assert.equal(p.panes.app2, 'notes');
 });
+
+// A look at AI Chats or Home from the narrow window's bar keeps the split (wizard-ux issue 3332)
+function looking(second = 'notes') {
+  const p = page(); p.rail.openSplit(second); p.root.dataset.aadTabs = 'bar'; p.changed();
+  const was = p.rail.putAway(); p.view.panel = ''; p.rail.rest('importer', was); p.changed();
+  assert.equal(p.panes.app2, null, 'nothing left for half a window');
+  p.shows = id => { p.view.panel = id; const back = p.rail.opened(id); p.changed(); return back; };
+  p.widen = () => { delete p.root.dataset.aadTabs; p.changed(); };
+  return p;
+}
+test('a look at AI Chats or Home in the narrow window: the app again brings the split back, narrow or wide', () => {
+  const p = looking(); p.shows('importer'); p.widen(); assert.deepEqual(parts(p), ['importer', 'notes', null]); assert.equal(p.saved().rest, null);
+  const q = looking(); q.widen(); assert.equal(q.rail.state.split, false); q.shows('importer'); assert.deepEqual(parts(q), ['importer', 'notes', null]);
+  const c = looking('wizard'); c.shows('importer'); c.widen(); assert.deepEqual(parts(c), ['importer', 'wizard', null]);
+});
+
+test('back after a look and still narrow: one of its apps closed for good ends the split', () => {
+  for (const [second, gone, next] of [['notes', 'importer', 'messenger'], ['notes', 'notes', 'importer'], ['wizard', 'importer', '']]) {
+    const p = looking(second); p.shows('importer'); p.close(gone, next); assert.equal(p.panes.app2, null); assert.equal(p.saved().chats ?? null, null);
+    p.widen(); assert.equal(p.rail.state.split, false, `${second}, ${gone} closed`);
+  }
+});
+
+test('the resting split ends with another app in the wide window, one of its apps closed, or a new split', () => {
+  const p = looking(); p.widen(); p.shows('messenger'); alone(p, 'messenger'); p.shows('importer'); alone(p, 'importer');
+  for (const id of ['importer', 'notes']) { const q = looking(); q.close(id); assert.equal(q.saved().rest, null); }
+  const r = looking(); r.widen(); r.rail.openSplit('messenger'); assert.equal(r.saved().rest, null);
+});
+
+test('hiding the panel: a look rests the split, a hide on purpose does not', async () => {
+  const { closingPart } = await import('../web/layouts/ai-apps/desktop-closing.js');
+  for (const [how, rests] of [[{ home: false }, 1], [{ look: true }, 1], [undefined, 0]]) {
+    const rested = [], token = {}, nop = () => {}, aadVars = { pane: { id: 'importer', desk: 0, el: {} } };
+    globalThis.WosAppRail = { state: { split: false }, putAway: () => token, rest: (id, was) => { assert.equal(aadVars.pane, null); assert.equal(was, token); rested.push(id); } };
+    try {
+      const part = closingPart({ aadVars, anim: nop, api: { listen: nop, frame: nop, sessions: { newChat: nop }, nav: { goDesk: nop } }, doneLoading: nop, flip: (_, fn) => fn(), mainChats: () => null, one: () => true, paintSplit: nop, reduced: () => true, retileSoon: nop, root: { dataset: {} } });
+      part.bindLate({ here: () => ({ app: '' }), paintTop: nop }); part.hidePanel(how);
+    } finally { delete globalThis.WosAppRail; }
+    assert.deepEqual(rested, rests ? ['importer'] : []);
+  }
+});

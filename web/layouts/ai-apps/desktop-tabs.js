@@ -265,7 +265,7 @@ export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText
   function oneChats() {
     if (!one()) return;
     closeAll(); closeMenu();
-    if (aadVars.pane) { aadVars.oneList = !behindThread(); hidePanel(); return; }
+    if (aadVars.pane) { aadVars.oneList = !behindThread(); hidePanel({ look: true }); return; }
     if (oneSplit()) { if (aadVars.docked) closeChat(); } else { aadVars.oneList = true; paintTop(); }
   }
   // The box's app list changed (an app installed, reinstalling or back): the column follows at once, so a pin never
