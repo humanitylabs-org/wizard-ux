@@ -1039,7 +1039,7 @@
       // Settings redraws only when what it shows itself changes (the list entry, phones, Turn off); the component
       // redraws its own part.
       onChange: pc => {
-        const v = pc.view, key = JSON.stringify([pc.status, pc.lost, pc.connecting, v?.step, v?.phones]);
+        const v = pc.view, key = JSON.stringify([pc.status, pc.lost, pc.connecting, v?.step, v?.managed, v?.phones]);
         if (key !== PH.summary) { PH.summary = key; for (const m of mounts) m.render(); }
       },
     });
@@ -1064,7 +1064,6 @@
    * (web/phone/, beside the chat) on the desktop, or the same phone-connect's connect-another steps here on a phone.
    * Unpair: a phone is a device on the owner's Tailscale account and only Tailscale can take it off, so Unpair names it
    * and opens that device on Tailscale; once removed it drops off this list on the next check. */
-  const TS_MACHINES = 'https://login.tailscale.com/admin/machines';
   function lastSeenText(p) {
     if (p.online) return 'Online now';
     const a = p.last_seen ? window.WizCore?.ago?.(p.last_seen) : '';
@@ -1104,7 +1103,7 @@
       h += row('device-pair', 'Pair another phone', 'Show the code to scan with the companion app');
       h += '</div>';
     }
-    if (PH.unpair) h += `<div class="st-confirm-scrim"><section class="st-confirm" role="alertdialog" aria-modal="true" aria-labelledby="device-unpair-title" aria-describedby="device-unpair-text"><h3 id="device-unpair-title">Unpair ${esc(PH.unpair)}?</h3><p id="device-unpair-text">${esc(PH.unpair)} is a device on your Tailscale account. In Tailscale, open ${esc(PH.unpair)} and choose Remove: it can’t reach your Wizard any more, and it leaves this list on its own.</p><div class="st-actions"><button data-st="device-unpair-cancel">Cancel</button><a class="wz-button primary" data-st="device-unpair-go" href="${esc(TS_MACHINES + '?q=' + encodeURIComponent(PH.unpair))}" target="_blank" rel="noopener noreferrer">Unpair in Tailscale</a></div></section></div>`;
+    if (PH.unpair) h += `<div class="st-confirm-scrim"><section class="st-confirm" role="alertdialog" aria-modal="true" aria-labelledby="device-unpair-title" aria-describedby="device-unpair-text"><h3 id="device-unpair-title">Unpair ${esc(PH.unpair)}?</h3><p id="device-unpair-text">${esc(PH.unpair)} is a device on your Tailscale account. In Tailscale, open ${esc(PH.unpair)} and choose Remove: it can’t reach your Wizard any more, and it leaves this list on its own.</p><div class="st-actions"><button data-st="device-unpair-cancel">Cancel</button><a class="wz-button primary" data-st="device-unpair-go" href="${esc(window.WizPhoneConnect.HOST_OFF.url + '?q=' + encodeURIComponent(PH.unpair))}" target="_blank" rel="noopener noreferrer">Unpair in Tailscale</a></div></section></div>`;
     return h + phonesOffHtml(pc);
   }
   function pairAnother(ctx, pc) {
@@ -1130,9 +1129,11 @@
   back(ctx) { if (PH.pc?.back()) return true; if (PH.unpair) { PH.unpair = ''; ctx.render(); return true; } if (!PH.confirm) return false; if (!PH.pc?.busy) closePhonesSheet(ctx); return true; },
   act: phonesAct });
   function phonesOffHtml(pc) {
-    let h = ''; const busy = pc.busy;
-    if (!pc.connecting && (pc.on || pc.settingUp)) h += '<div class="st-group"><h4>Turn off</h4>' + row('phones-off', 'Turn off device access', 'Disconnects this Wizard from Tailscale. Your chats stay here.') + '</div>';
-    if (PH.confirm) h += `<div class="st-confirm-scrim"><section class="st-confirm" role="alertdialog" aria-modal="true" aria-labelledby="phones-off-title" aria-describedby="phones-off-text"><h3 id="phones-off-title">Turn off device access?</h3><p id="phones-off-text">Every device loses access to this Wizard until you connect one again. Your chats stay here.</p>${PH.error ? `<p class="sc-error" role="alert">${esc(PH.error)}</p>` : ''}<div class="st-actions"><button data-st="phones-off-cancel" ${busy ? 'disabled' : ''}>Cancel</button><button data-st="phones-off-confirm" ${busy ? 'disabled' : ''}>${busy ? 'Turning off…' : 'Turn off'}</button></div></section></div>`;
+    let h = ''; const busy = pc.busy, host = pc.view?.managed === 'host', OFF = window.WizPhoneConnect.HOST_OFF;
+    if (!pc.connecting && (pc.on || pc.settingUp)) h += '<div class="st-group"><h4>Turn off</h4>' + row('phones-off', 'Turn off device access', host ? 'Remove devices in Tailscale. Your chats stay here.' : 'Disconnects this Wizard from Tailscale. Your chats stay here.') + '</div>';
+    // The installer runs this box's Tailscale (wizard-ux#3336): nothing here can turn access off, so lead to Tailscale.
+    if (PH.confirm && host) h += `<div class="st-confirm-scrim"><section class="st-confirm" role="alertdialog" aria-modal="true" aria-labelledby="phones-off-title" aria-describedby="phones-off-text"><h3 id="phones-off-title">${esc(OFF.title)}</h3><p id="phones-off-text">${esc(OFF.text)}</p><div class="st-actions"><button data-st="phones-off-cancel">Cancel</button><a class="wz-button primary" data-st="phones-off-go" href="${esc(OFF.url)}" target="_blank" rel="noopener noreferrer">${esc(OFF.go)}</a></div></section></div>`;
+    else if (PH.confirm) h += `<div class="st-confirm-scrim"><section class="st-confirm" role="alertdialog" aria-modal="true" aria-labelledby="phones-off-title" aria-describedby="phones-off-text"><h3 id="phones-off-title">Turn off device access?</h3><p id="phones-off-text">Every device loses access to this Wizard until you connect one again. Your chats stay here.</p>${PH.error ? `<p class="sc-error" role="alert">${esc(PH.error)}</p>` : ''}<div class="st-actions"><button data-st="phones-off-cancel" ${busy ? 'disabled' : ''}>Cancel</button><button data-st="phones-off-confirm" ${busy ? 'disabled' : ''}>${busy ? 'Turning off…' : 'Turn off'}</button></div></section></div>`;
     return h;
   }
   function phonesAct(ctx, el) {
@@ -1143,7 +1144,9 @@
     if (st === 'device-unpair-go') { PH.unpair = ''; setTimeout(() => ctx.render(), 0); return false; } // the link leaves on its own
     if (st === 'phones-off') { PH.confirm = true; PH.error = ''; ctx.render(); ctx.root.querySelector('[data-st="phones-off-cancel"]')?.focus(); return true; }
     if (st === 'phones-off-cancel') { if (!PH.pc?.busy) closePhonesSheet(ctx); return true; }
+    if (st === 'phones-off-go') { setTimeout(() => closePhonesSheet(ctx), 0); return false; } // the link leaves on its own
     if (st === 'phones-off-confirm' && PH.pc && !PH.pc.busy) {
+      if (PH.pc.view?.managed === 'host') { ctx.render(); return true; } // learned while the sheet was open
       const done = PH.pc.reset();
       ctx.render(); // the sheet shows "Turning off…"
       done.then(ok => {

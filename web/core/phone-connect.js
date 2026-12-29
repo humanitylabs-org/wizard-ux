@@ -68,8 +68,17 @@
       device: (str(d.this_device) || str(d.device_name).split('.')[0] || 'wizard').slice(0, 64),
       origin, phones,
       install: tailscaleLink(d.install_url) || 'https://tailscale.com/download',
+      managed: str(d.managed),
     };
   }
+  /* `managed: 'host'` (wizard-ux#3336): the box's own Tailscale was set up by the installer and there is no
+   * private-access helper, so reset turns nothing off there (the Service still answers 200). Settings and the Setup
+   * app then show HOST_OFF, which leads to the owner's Tailscale machines, and never call reset. */
+  const HOST_OFF = {
+    title: 'Turn off device access',
+    text: 'This Wizard can’t turn off device access by itself. Your devices reach it through your Tailscale account: remove the ones that should lose access in Tailscale. Your chats stay here.',
+    go: 'Open Tailscale', url: 'https://login.tailscale.com/admin/machines',
+  };
   const isPhone = p => /ios|android|ipados/i.test(p.os);
   const errText = code => ({
     tailscale_not_installed: 'This Wizard is missing Tailscale.',
@@ -112,15 +121,17 @@
   function boxApi(base) {
     const service = serviceApi(base), mac = serviceApi(MAC_SETUP_PHONE);
     const usable = r => r && r.kind === 'ok' && !!norm(r.data) && r.data.step !== 'unavailable';
+    // A Mac's guest never has the helper, and the setup page's relay leaves `managed` out.
+    const macView = r => r.kind === 'ok' && r.data ? { ...r, data: { ...r.data, managed: 'host' } } : r;
     let useMac = false;
     return async action => {
       if (action === 'reset') return service(action);
-      if (useMac) { const r = await mac(action); if (r.kind !== 'missing') return r; useMac = false; }
+      if (useMac) { const r = await mac(action); if (r.kind !== 'missing') return macView(r); useMac = false; }
       const r = await service(action);
       const cannot = r.kind === 'missing' || (r.kind === 'ok' && r.data?.step === 'unavailable');
       if (!cannot) return r;
       const m = await mac(action === 'start' ? 'start' : 'status');
-      if (usable(m)) { useMac = true; return m; }
+      if (usable(m)) { useMac = true; return macView(m); }
       return r;
     };
   }
@@ -412,5 +423,5 @@
     return api;
   }
 
-  window.WizPhoneConnect = { create, serviceApi, boxApi, norm, connectPayload, tailscaleLink, drawQr, loadQr, version: 1 };
+  window.WizPhoneConnect = { create, serviceApi, boxApi, norm, HOST_OFF, connectPayload, tailscaleLink, drawQr, loadQr, version: 1 };
 })();

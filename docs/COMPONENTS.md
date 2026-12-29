@@ -119,7 +119,7 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Motion | `WizardMotion` (`web/motion/wizard-motion.js`) |
 | Tour/help, responsive Done, skip/exit; desktop `WosTour.desk` | `WosTour` (`tour.js`) |
 | Install prompt; `hold(on, owner?)` during tours/overlays | `WizardPwaInstall` (`web/pwa-install.js`) |
-| First run (Welcome,Setup) | `WosWelcome` (`welcome.js`); `WosSetupLaunch`;`setup/setup.js`; phone: `WizPhoneConnect` (`phone-connect.js`+boxApi), `WizPhoneBanner` (`phone-banner.js`); `WosChatOnboarding` (`spokeIn`; [details](component-contract-details.md)); `WosFirstRun` (`first-run-touches.js`)|
+| First run (Welcome,Setup) | `WosWelcome` (`welcome.js`); `WosSetupLaunch`;`setup/setup.js`; `WizPhoneConnect` (`phone-connect.js`+boxApi,HOST_OFF), `WizPhoneBanner` (`phone-banner.js`); `WosChatOnboarding` (`spokeIn`; [details](component-contract-details.md)); `WosFirstRun` (`first-run-touches.js`)|
 
 ## App voice/audio
 
