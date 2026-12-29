@@ -1,7 +1,0 @@
-/* Softer unread rows (humanitylabs-org/wizard-ux#3338, switch wizard/soft-unread-rows, off by default): in Nebula, with no
- * Look worn, the resting fill of an unread Inbox, folder or alert row is #201A34 instead of core/chats.css's #231A45
- * (wizard-ux#3278). Same selector as that rule, so it reaches the same rows; hover, press and selection are washes on the
- * row button above it and stay as they are. */
-html:root[data-tweaks~="wizard/soft-unread-rows"][data-skin="nebula"]:not([data-look]) .ch-list:is(:has(.ch-ppill.on[data-chpill="inbox"]), :has(.ch-sec.ch-ib-tag)) .ch-sec.ch-ib:not(.ch-ib-archived) > .ch-sec-b > .ch-ib-wrap.ch-ib-cu:not(#_) {
-  background: #201a34;
-}

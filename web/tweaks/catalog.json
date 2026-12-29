@@ -35,7 +35,6 @@
     "wizard/scheduled-app-checks",
     "wizard/disk-space",
     "wizard/usb-phone",
-    "wizard/soft-unread-rows",
     "wizard/apps-beside-chats"
   ],
   "defaults": [],

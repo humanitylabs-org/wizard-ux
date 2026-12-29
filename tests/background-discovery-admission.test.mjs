@@ -33,7 +33,8 @@ test('held optional discovery does not block production refresh paint or routed 
  const painted=emits>0,started=routed===1;
  release();await pending;assert.equal(painted,true,'ordinary list must paint before discovery finishes');assert.equal(started,true,'routed discovery must start independently');
 });
-test('a superseded discovery generation cannot mutate its old list',async()=>{
- const ctx=fixture();let release,current=true;ctx.req=()=>new Promise(resolve=>{release=()=>resolve({json:async()=>payload});});
- const rows=[];const pending=ctx.merge(rows,()=>current);current=false;release();await pending;assert.equal(rows.length,0);
+test('a discovery answer that a later one overtook changes nothing',async()=>{
+ const ctx=fixture(),release=[];ctx.req=()=>new Promise(resolve=>{release.push(body=>resolve({json:async()=>body}));});
+ const rows=[],older=ctx.merge(rows),newer=ctx.merge(rows);
+ release[1]({results:[],sessions:[],scanning:false});await newer;release[0](payload);await older;assert.equal(rows.length,0);
 });
