@@ -34,8 +34,7 @@
     "wizard/quick-file-share",
     "wizard/scheduled-app-checks",
     "wizard/disk-space",
-    "wizard/usb-phone",
-    "wizard/soft-unread-rows"
+    "wizard/usb-phone"
   ],
   "defaults": [],
   "promotedDefaults": [],
