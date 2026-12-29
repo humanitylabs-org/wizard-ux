@@ -414,9 +414,14 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
   }
   function typed(id, field) { const ed = ch(id).pjEdits?.[byThread(W[id]?.thread)?.id + ':' + field.dataset.pjtext]; if (ed) ed.text = field.value; }
   const isCoordinator = sid => !!byThread(sid);
+  /* The project's threads in Inbox (wizard-ux issue 3349; read by core/chats-ready.js inboxPlace). started: a chat the
+   * project opened itself (the Agent Service's id for a chat an agent opens), filed in it. recap: the project's own chat
+   * whose newest reply only sums up the threads it opened (the box's mark), which have their own rows. */
+  const started = s => on() && /^wizard_agent_/.test(s.id) && !!chanStore()?.channels?.some(c => !c.kind && !c.archived && inChannel(feedOf(c), s));
+  const recap = s => s.recap === true && isCoordinator(s.id);
   // A project's main chat opened from anywhere (an Inbox row, a notification, its card) shows Chat, never the tab last
   // looked at here, so what it asks is in view (wizard-ux issue 3351). Back returns to the tab he left.
   function opened(wid, sid, back) { if (!back && isCoordinator(sid)) ch(wid).pjTab = 'chat'; }
-  try { window.WizCore.projectTitle = title; window.WizCore.projectNew = sid => on() && !!made()[sid]; window.WizCore.projectAgent = sid => made()[sid]?.a || ''; window.WizCore.projectArchived = archived; } catch (_) {}
+  try { window.WizCore.projectTitle = title; window.WizCore.projectNew = sid => on() && !!made()[sid]; window.WizCore.projectAgent = sid => made()[sid]?.a || ''; window.WizCore.projectArchived = archived; window.WizCore.projectStarted = started; window.WizCore.projectRecap = recap; } catch (_) {}
   return { chosen, click, hello, homeBody, homeOn, isCoordinator, live, newPick, on, open, opened, page, painted, rec, settle, typed };
 };
