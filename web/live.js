@@ -997,6 +997,8 @@
           if (Date.now() - this.snapAt > SNAP_EVERY) writeSnap(this);
           // Other agents' threads merge in after the main list is on screen; one slow agent never holds Chats.
           // Replacing a snapshot, they get a short head start so main and agents land in the same repaint.
+          // The box answers again but its agents list was never read (it failed at launch): read it now, not at the next app start.
+          const A = typeof AG === 'function' ? AG() : null; if (A?.ready && (A.restored || A.error)) void A.load?.();
           const agents = this.refreshAgents(deferred);
           if (fromSnap) await Promise.race([agents, new Promise(r => setTimeout(r, AGENT_WAIT))]);
           emitIfChanged();

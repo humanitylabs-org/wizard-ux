@@ -55,7 +55,7 @@
     // read: names, colours and routes offline. `restored` says nobody has confirmed them yet. True when they were taken.
     restored: false,
     restore(list) {
-      if (A.ready || A.list.length || !Array.isArray(list)) return false;
+      if (A.at || A.list.length || !Array.isArray(list)) return false; // (at: a read that worked; a failed one, before live.js ran, still restores)
       A.list = list.map(clean).filter(Boolean); A.restored = A.list.length > 0;
       return A.restored;
     },

@@ -30,7 +30,7 @@ function device({ agents = AGENTS, main = 1, status = 'completed' } = {}) {
     wizard_last_user_at: now / 1000 - 90, wizard_last_assistant_at: now / 1000 - 60, wizard_activity_at: now / 1000 - 60 });
   const ownerOf = id => Object.keys(box.lists).find(a => box.lists[a].includes(id));
   // Starts the app: a new page on the same device.
-  const launch = () => {
+  const launch = (between = () => {}) => {
     const ctx = {
       console, AbortSignal, AbortController, URL, URLSearchParams, setTimeout, clearTimeout, queueMicrotask, structuredClone, setInterval() {}, indexedDB: fakeIdb(kept),
       document: { documentElement: { dataset: {} }, readyState: 'complete', hidden: false, addEventListener() {}, querySelectorAll: () => [], querySelector: () => null },
@@ -52,8 +52,8 @@ function device({ agents = AGENTS, main = 1, status = 'completed' } = {}) {
     };
     ctx.window = ctx; vm.createContext(ctx);
     vm.runInContext(agentsSource, ctx);
-    runWithChatsModel(liveSource(), ctx);
-    return { L: ctx.WizLive, A: ctx.WosAgents, ctx };
+    const run = () => { runWithChatsModel(liveSource(), ctx); return { L: ctx.WizLive, A: ctx.WosAgents, ctx }; };
+    const wait = between(ctx); return wait ? wait.then(run) : run();
   };
   return { box, storage, kept, launch };
 }
@@ -84,8 +84,18 @@ test('opened online, then the box is out of reach: the copy is there on the same
   assert.ok(!listed(L).includes('diary-1')); assert.equal(L.savedMessages('diary-1'), null); assert.equal(d.kept.has('diary-1'), false);
   assert.ok(![...d.storage.entries()].some(([k, v]) => /snapshot/.test(k) && /diary/i.test(v)), 'the stored lists name no private agent');
   // Wizard answers again: the live lists replace the stored ones, private agent included.
-  d.box.up = true; await A.load(true); await L.refresh();
-  assert.equal(A.restored, false); assert.ok(listed(L).includes('diary-1')); assert.equal(!!L.statusFor('philosopher').cached, false);
+  d.box.up = true; await tick(5); await L.refresh();
+  await until(() => listed(L).includes('diary-1'), 'the live agents list is read again by itself'); assert.equal(A.restored, false); assert.equal(!!L.statusFor('philosopher').cached, false);
+});
+
+test('the agents read fails before live.js has run: the stored lists still come back, and the live one once the box answers', async () => {
+  const d = device(), page = d.launch();
+  await page.L.refresh(); await page.L.messages('ph-1'); await until(() => d.kept.has('ph-1'), 'copy stored');
+  d.box.up = false;
+  const { L, A } = await d.launch(ctx => ctx.WosAgents.load()); await L.savedLoaded;
+  assert.equal(A.ready, true); assert.ok(A.error); assert.ok(listed(L).includes('ph-1')); assert.equal(answer(L.savedMessages('ph-1')), 'A ph-1');
+  d.box.up = true; await tick(5); await L.refresh();
+  await until(() => listed(L).includes('diary-1') && !A.restored, 'read again by itself');
 });
 
 test('with no agents list and no chat list at all after a relaunch, the copy still serves its thread', async () => {
