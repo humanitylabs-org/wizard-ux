@@ -1,23 +1,22 @@
 'use strict';
-// The AI usage meter at the foot of the desktop Apps column (wizard-ux issue 3326, switch wizard/rail-usage-meter).
+// The AI usage meter at the foot of the desktop Apps column (wizard-ux issue 3326).
 // Real desktop shell in Chromium, AI apps view, a synthetic box (tests/qa-desktop-boot.cjs) with a made-up AI reading.
-//   off    the ring in the strip over Inbox, the column's foot untouched
 //   states 70 / 20 / 6 / 0 %, stale, no reading, a failed read: words, colour, fill; never empty bars without a reading
 //   look   both rail states in dark and light skins, at Default and Larger text: inside the column, above Settings, no overlap
 //   use    click and keyboard open Settings › AI usage; the column's width and the Settings and Tidy rows do not change
 //   split  AI chats beside Notes (the strip keeps its lock and ✕) and an app alone
-//   live   the switch flipped both ways and the window crossing 1100 px, with no reload
+//   live   the window crossing 1100 px both ways, with no reload
 // Run: QA_PLAYWRIGHT=<playwright> QA_OUT=<dir> [QA_ONLY=states] node tests/qa-rail-usage-meter.cjs   (about 3 min)
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { boot, nap, out } = require('./qa-desktop-boot.cjs');
-const ID = 'wizard/rail-usage-meter', ONLY = process.env.QA_ONLY || '';
+const ONLY = process.env.QA_ONLY || '';
 const at = () => new Date().toISOString();
 const usage = (left, more = {}) => ({ fetchedAt: at(), providers: [{ id: 'openai-codex', name: 'ChatGPT', status: 'ok', fetchedAt: at(), limits: [{ id: 'w', label: 'Weekly', usedPercent: 100 - left, remainingPercent: left }], ...more }] });
-async function start(browser, { on = true, feed = usage(70), seed = {}, width = 1440, height = 900 } = {}) {
+async function start(browser, { feed = usage(70), seed = {}, width = 1440, height = 900 } = {}) {
   const init = `if (window === top && !sessionStorage.getItem('qaMeter')) { sessionStorage.setItem('qaMeter', '1'); for (const [k, v] of Object.entries(${JSON.stringify(seed)})) localStorage.setItem(k, v); }`;
-  const b = await boot(browser, { view: 'ai-apps', width, height, init, more: { [ID]: on } });
+  const b = await boot(browser, { view: 'ai-apps', width, height, init });
   await b.context.route('**/wizard/ai-usage', r => feed ? r.fulfill({ json: feed }) : r.fulfill({ status: 500, body: 'no' }));
   await b.page.reload();
   await b.page.waitForFunction(() => window.__wux && window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy);
@@ -57,12 +56,6 @@ function placed(a, slid, why) {
 }
 
 const cases = {
-  async off(browser) {
-    const { context, page } = await start(browser, { on: false });
-    try { const a = await look(page); await shot(page, 'off');
-      assert.deepEqual(a.kids, ['aad-vset', 'aad-tidy']); assert.equal(a.meter, null); assert.ok(a.ring && a.strip.h === 52); assert.ok(a.first.y > a.gbar.b + 40);
-    } finally { await context.close(); }
-  },
   async states(browser) {
     const list = [
       ['70', usage(70), 'ok', '70% left', [100, 100, 80, 0]], ['100', usage(100), 'ok', '100% left', [100, 100, 100, 100]], ['20', usage(20), 'tight', '20% left', [80, 0, 0, 0]],
@@ -121,13 +114,11 @@ const cases = {
     } finally { await context.close(); }
   },
   async live(browser) {
-    const { context, page, entry } = await start(browser, { on: false });
+    const { context, page, entry } = await start(browser);
     try {
-      const flip = () => page.evaluate(id => window.WosExperience.toggle(id), ID);
-      await flip(); await nap(1500); await rest(page); let a = await look(page); placed(a, false, 'flipped on'); assert.equal(a.strip, null);
+      let a = await look(page); placed(a, false, 'wide'); assert.equal(a.strip, null);
       await page.setViewportSize({ width: 900, height: 800 }); await nap(1500); a = await look(page); await shot(page, 'narrow'); assert.equal(a.meter, null, 'the app bar has no meter');
       await page.setViewportSize({ width: 1440, height: 900 }); await nap(1500); a = await look(page); placed(a, false, 'wide again');
-      await flip(); await nap(1500); a = await look(page); assert.equal(a.meter, null); assert.ok(a.ring && a.strip.h === 52, 'flipped off: the ring is back'); assert.ok(a.first.y > a.gbar.b + 40);
       assert.deepEqual(entry.errors, []);
     } finally { await context.close(); }
   },

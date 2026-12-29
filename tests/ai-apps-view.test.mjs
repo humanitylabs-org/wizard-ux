@@ -1291,9 +1291,10 @@ test('round 7 phone: the drawer header is the switcher, cog · gauge · +, talli
     pv.q('.aa-menu').dispatchEvent(new FakePointerEvent('click'));
     assert.equal(lives.length, 2, 'phone: opening the drawer re-arms it'); assert.equal(lives[1], lives[0], 'for the drawer\'s foot');
     const { w: dv } = deskWorld(); dv.api.aiUsage = usage; (await layout()).default(dv.api);
-    assert.equal(lives.length, 3, 'desktop: armed at setup');
+    assert.equal(lives.length, 4, 'desktop: armed at setup, the sidebar\'s foot and the Apps column\'s meter');
+    assert.equal(lives[3].className, 'aad-vmeter');
     dv.q('.aad-tog').dispatchEvent(new FakePointerEvent('click')); dv.q('.aad-rtog').dispatchEvent(new FakePointerEvent('click'));
-    assert.equal(lives.length, 5, 'desktop: each fold / unfold of the sidebar re-arms it'); assert.equal(lives[4], lives[2], 'for the sidebar\'s foot');
+    assert.equal(lives.length, 6, 'desktop: each fold / unfold of the sidebar re-arms it'); assert.equal(lives[5], lives[2], 'for the sidebar\'s foot');
   }
   // core: Chats hands the adapters its own threadAct / threadActions / stiKind (chats.js's public object, run)
   const own = { threadAct() {}, threadActions() {}, stiKind() {} };

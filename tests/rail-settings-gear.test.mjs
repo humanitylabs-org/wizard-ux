@@ -31,7 +31,7 @@ const list = w => w.q('.aad-vtl').children.map(n => n.className.split(' ')[0]);
 
 test('a Settings gear sits at the foot above Tidy and opens Settings with one click', async () => {
   const w = await desk();
-  assert.deepEqual(foot(w), ['aad-vset', 'aad-tidy']);
+  assert.deepEqual(foot(w), ['aad-vmeter', 'aad-vmline', 'aad-vset', 'aad-tidy']);
   const gear = w.q('.aad-vset');
   assert.equal(gear.tagName, 'BUTTON');
   assert.equal(gear.getAttribute('aria-label'), 'Settings (⌥S)');
@@ -45,7 +45,7 @@ test('a Settings gear sits at the foot above Tidy and opens Settings with one cl
 test('the gear keeps its place at the foot while the Tidy chooser is open', async () => {
   const w = await desk();
   w.q('.aad-tidy').dispatchEvent(new FakePointerEvent('click'));
-  assert.deepEqual(foot(w), ['aad-vset', 'aad-tidyx', 'aad-tidy']);
+  assert.deepEqual(foot(w), ['aad-vmeter', 'aad-vmline', 'aad-vset', 'aad-tidyx', 'aad-tidy']);
 });
 
 // wizard-ux issue 3209: + Add an app right below the last Recent app (the pinned apps' last when none is open), the
