@@ -502,7 +502,7 @@ export default function desktop(api) {
   const ownFuel = () => fuelOf(api.aiUsage?.state?.(), api.aiUsage?.provider?.());
   api.aiUsage?.live?.(foot);
   const openUsage = pg => { unpeek(); api.desk.settings(pg); };
-  /* The meter at the foot of the Apps column instead of the ring (wizard-ux issue 3326, switch wizard/rail-usage-meter); layouts/ai-apps/desktop-railmeter.js. */
+  /* The meter at the foot of the Apps column instead of the ring (wizard-ux issue 3326); layouts/ai-apps/desktop-railmeter.js. */
   const { meterOn, paintMeter, disposeMeter } = railmeterPart({ api, el, root, vtFoot, before: vtSet, own: ownFuel, open: () => { closeMenu(); closeWs(); openUsage('usage'); }, lookOwns, changed: () => { paintFuel(); gbarApi?.paintGbar(); } });
   const paintFuel = () => { fuelSig = gaugeInto(doc, fuel, fuelSig, openUsage, meterOn() ? null : ownFuel); headFit.paintRing(); paintMeter(); };
   function paintBadges() {

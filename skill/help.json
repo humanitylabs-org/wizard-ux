@@ -370,10 +370,6 @@
     }
   },
   "switches": {
-    "wizard/rail-usage-meter": {
-      "help": "Desktop.",
-      "where": "Settings › Try new features › AI usage in the Apps column"
-    },
     "wizard/usb-phone": {
       "help": "usb_phone_* tools for the main agent.",
       "where": "Settings › Try new features › USB phone"
@@ -684,6 +680,7 @@
     "Why would I want private AI?": "Claude and ChatGPT keep what you send on their servers; private AI runs in sealed hardware (Tinfoil) that nobody else, not even us, can see into. Settings › Privacy › Why it matters."
   },
   "retired": {
+    "Rail AI usage": "on for all.",
     "Resources show what's left": "on for all.",
     "Lines between drafts": "on for all.",
     "Archive on the Sent tab": "on for all.",

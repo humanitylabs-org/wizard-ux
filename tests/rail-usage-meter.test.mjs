@@ -1,12 +1,12 @@
-// The AI usage meter in the desktop Apps column (wizard-ux issue 3326, switch wizard/rail-usage-meter), on the real
+// The AI usage meter in the desktop Apps column (wizard-ux issue 3326), on the real
 // layouts/ai-apps/desktop-railmeter.js. Browser run: tests/qa-rail-usage-meter.cjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDocument } from './fixtures/mini-dom.mjs';
-import { RAIL_METER, railmeterPart } from '../web/layouts/ai-apps/desktop-railmeter.js';
+import { railmeterPart } from '../web/layouts/ai-apps/desktop-railmeter.js';
 
-function column({ tweaks = RAIL_METER, tabs = 'open', edge = 'start', owns = false } = {}) {
-  const doc = createDocument(), h = { root: { dataset: { tweaks, aadTabs: tabs, aadDockEdge: edge } }, live: [], opened: 0, reading: null, state: {}, owns };
+function column({ tabs = 'open', edge = 'start', owns = false } = {}) {
+  const doc = createDocument(), h = { root: { dataset: { aadTabs: tabs, aadDockEdge: edge } }, live: [], opened: 0, reading: null, state: {}, owns };
   const el = (tag, cls, attrs = {}) => { const n = doc.createElement(tag); if (cls) n.className = cls; for (const [k, v] of Object.entries(attrs)) { if (k === 'text') n.textContent = v; else n.setAttribute(k, v); } n.style.setProperty = (k, v) => { n.vars = { ...n.vars, [k]: v }; }; return n; };
   h.foot = el('div'); const set = el('button', 'aad-vset'); h.foot.append(set, el('button', 'aad-tidy'));
   let click = null;
@@ -18,7 +18,7 @@ function column({ tweaks = RAIL_METER, tabs = 'open', edge = 'start', owns = fal
 }
 
 test('only the wide window\'s left column has the meter; everywhere else the foot is untouched', () => {
-  for (const o of [{ tweaks: '' }, { tweaks: 'wizard/rail-usage-meter-x' }, { tabs: 'bar' }, { edge: 'end' }, { owns: true }]) { const h = column(o); h.part.paintMeter(); assert.equal(h.part.meterOn(), false); assert.deepEqual(h.kids(), ['aad-vset', 'aad-tidy']); }
+  for (const o of [{ tabs: 'bar' }, { edge: 'end' }, { owns: true }]) { const h = column(o); h.part.paintMeter(); assert.equal(h.part.meterOn(), false); assert.deepEqual(h.kids(), ['aad-vset', 'aad-tidy']); }
   const h = column(); h.part.paintMeter(); assert.deepEqual(h.kids(), ['aad-vmeter', 'aad-vmline', 'aad-vset', 'aad-tidy']); assert.deepEqual(h.live, ['aad-vmeter'], 'the feed keeps polling for it');
   h.root.dataset.aadTabs = 'bar'; h.part.paintMeter(); assert.deepEqual(h.kids(), ['aad-vset', 'aad-tidy'], 'the window went narrow');
   h.press(); assert.equal(h.opened, 1);
