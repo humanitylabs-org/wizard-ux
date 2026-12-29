@@ -50,7 +50,7 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
   function click(e, id) {
     // The lift of the hold that opened this sheet can land on one of its actions: only a new press picks one, in every
     // list (issue 3356). First, so no action below is asked before it.
-    if (chatVars?.rowSheet?.byHold && e.detail !== 0 && e.target.closest('.ch-sheet')) return true;
+    if (chatVars.rowSheet?.byHold && e.detail !== 0 && e.target.closest('.ch-sheet')) return true;
     if (INC?.click(id, e)) return true;
     if (e.target.closest('.ch-back[data-incog-close]')) { chatsBack(W[id]); return true; }
     if (e.target.closest('[data-incog-close]')) { if (INC?.close(id)) renderChats(W[id]); return true; }
