@@ -119,7 +119,9 @@ window.WizCore.chatsParts.swipe = function ({ ACT, addFiles, BOOM, ch, CH, chanS
     const holdNow = () => {
       const q = chatVars.lp; if (!q || q.moved || window.WosSkinHost?.claimed(q.pid)) return false;
       clearTimeout(q.t); chatVars.lpUntil = Date.now() + 700; if (chatVars.swipeOpen) closeSwipe(true);
-      chatVars.lpHeld = q.pid; if (!q.mouse) chatVars.lpTouchAt = Date.now(); /* a finger or pen hold: Android's own contextmenu follows it */ rowMenu(q.wid, q.row); chatVars.lp = null; return true;
+      chatVars.lpHeld = q.pid; if (!q.mouse) chatVars.lpTouchAt = Date.now(); /* a finger or pen hold: Android's own contextmenu follows it */ rowMenu(q.wid, q.row); chatVars.lp = null;
+      if (chatVars.rowSheet) chatVars.rowSheet.byHold = true; // its lift picks no action (chats-bind.js, issue 3356)
+      return true;
     };
     const stillHeld = (q, ms) => !!q && !q.moved && q.far <= 10 && Date.now() - (q.at || 0) >= ms;
     const lpEnd = () => {

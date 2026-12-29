@@ -48,6 +48,9 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
   const idOf = t => t.closest('[data-chats]')?.dataset.chats || '';
   /* Clicks inside a Chats window. Returns true when it handled the click. */
   function click(e, id) {
+    // The lift of the hold that opened this sheet can land on one of its actions: only a new press picks one, in every
+    // list (issue 3356). First, so no action below is asked before it.
+    if (chatVars?.rowSheet?.byHold && e.detail !== 0 && e.target.closest('.ch-sheet')) return true;
     if (INC?.click(id, e)) return true;
     if (e.target.closest('.ch-back[data-incog-close]')) { chatsBack(W[id]); return true; }
     if (e.target.closest('[data-incog-close]')) { if (INC?.close(id)) renderChats(W[id]); return true; }
@@ -361,6 +364,7 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
   }
   /* Submit, search-as-you-type, drafts and ⌘/Ctrl+Enter, delegated from the shell's root. */
   function bind(root) {
+    root.addEventListener('pointerdown', () => { if (chatVars.rowSheet?.byHold) chatVars.rowSheet.byHold = false; }, true); // a new press (issue 3356)
     // A new press on the backdrop is Back immediately, even just after a hold.
     // The opening press began on the row, so its retargeted release is not a new backdrop press.
     root.addEventListener('pointerdown', e => { if (chatVars.rowSheet) chatVars.rowSheet.outsidePress = e.isTrusted && e.target.classList?.contains('ch-sheet'); }, true);
