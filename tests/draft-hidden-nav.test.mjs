@@ -20,13 +20,13 @@ function typing({ zen = false, immOn = false } = {}) {
   const device = doc.querySelector('#device'), on = {}, ticks = [], seen = [];
   doc.addEventListener = (t, f) => { on[t] = f; };
   let active = doc.body; Object.defineProperty(doc, 'activeElement', { get: () => active, configurable: true });
-  const appVars = { zen, immOn, desks: [], idx: 0 }, window = { WizCore: {} };
+  const appVars = { zen, immOn, desks: [], idx: 0 }, window = { WizCore: {}, addEventListener: (t, f) => { on[t] = f; } };
   const ctx = vm.createContext({ window, document: doc, performance, clearTimeout() {}, setTimeout: () => 0, setInterval: f => ticks.push(f), clearInterval: n => { ticks[n - 1] = null; },
     MutationObserver: class { constructor(f) { seen.push(f); } observe() {} } });
   vm.runInContext(read('app-pinch.js'), ctx);
   window.WizCore.appParts.pinch({ $: $of(doc), appVars, deskOf: () => 0, device, menuEl: null, openOverview() {}, setFull() {}, track: doc.querySelector('#track'), winEl: () => null });
   return { device, appVars, edge: doc.querySelector('#zenEdge'), field: doc.querySelector('textarea'), ticking: () => ticks.some(Boolean),
-    focus: el => { active = el; on.focusin?.(); }, blur: () => { active = doc.body; }, tick: () => ticks.forEach(f => f?.()), changed: () => seen.forEach(f => f()) };
+    press: t => on[t]?.(), focus: el => { active = el; on.focusin?.({ target: el }); }, blur: () => { active = doc.body; }, tick: () => ticks.forEach(f => f?.()), changed: () => seen.forEach(f => f()) };
 }
 
 test('hidden navigation: the handle steps aside as soon as a text field has the focus, and is back after it', () => {
@@ -38,6 +38,14 @@ test('hidden navigation: the handle steps aside as soon as a text field has the 
   assert.equal(value(s.edge, 'display'), 'none', 'nothing moves during the tap that left the field');
   s.tick();
   assert.equal(value(s.edge, 'display'), 'block', 'the swipe up is back');
+});
+
+test('a press on Send, which takes the focus, moves nothing until it is released', () => {
+  const s = typing({ zen: true }); s.focus(s.field);
+  s.press('pointerdown'); s.focus(s.device.querySelector('button')); s.tick();
+  assert.equal(s.device.classList.contains('imm-typing'), true, 'the box stays under the pointer');
+  s.press('pointerup'); assert.equal(s.device.classList.contains('imm-typing'), true, 'also for the click that follows');
+  s.tick(); assert.equal(s.device.classList.contains('imm-typing'), false);
 });
 
 test('the check runs only in full screen or with the navigation hidden', () => {

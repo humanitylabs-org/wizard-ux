@@ -130,13 +130,15 @@ window.WizCore.appParts.pinch = function ({ $, appVars, deskOf, device, menuEl, 
   // The keyboard is up: the bottom edge belongs to the text field, not the shell, in full screen and with the navigation
   // hidden (wizard-ux issue 3348: that handle's strip lay over a draft's last line, + and Send). Checked every 400 ms only
   // then (wizard-ux issue 2331: it ticked 2.5 times a second all day), so a field in an app's frame counts too; a field of
-  // the shell counts at once. Leaving one waits for the next check: a tap on Send never moves the box under the finger.
-  let typingT = 0;
+  // the shell counts at once. Leaving one waits for the next check with nothing pressed: a press on Send, which takes the focus, never
+  // moves the box from under the finger or the mouse.
+  let typingT = 0, pressed = false;
   const typingCheck = () => {
     if (!appVars.immOn && !appVars.zen) return;
     let a = document.activeElement;
     try { if (a && a.tagName === 'IFRAME') a = a.contentDocument?.activeElement; } catch (e) {}
-    device.classList.toggle('imm-typing', !!a && (/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) || !!a.isContentEditable));
+    const on = !!a && (/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) || !!a.isContentEditable);
+    if (on || !pressed) device.classList.toggle('imm-typing', on);
   };
   const typingSync = () => {
     const on = device.classList.contains('immersive') || device.classList.contains('zen');
@@ -145,7 +147,8 @@ window.WizCore.appParts.pinch = function ({ $, appVars, deskOf, device, menuEl, 
   };
   if (typeof MutationObserver === 'function') new MutationObserver(() => { pillSync(); typingSync(); }).observe(device, { attributes: true, attributeFilter: ['class'] });
   else typingT = setInterval(typingCheck, 400);
-  document.addEventListener('focusin', typingCheck);
+  document.addEventListener('focusin', e => { if (/^(TEXTAREA|INPUT|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) typingCheck(); });
+  for (const t of ['pointerdown', 'pointerup', 'pointercancel']) window.addEventListener(t, () => { pressed = t === 'pointerdown'; }, true);
   typingSync();
 
   /* ---------------- sheets ---------------- */

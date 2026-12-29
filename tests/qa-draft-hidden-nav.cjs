@@ -103,6 +103,10 @@ const fail = [], ok = (c, m, d) => { if (!c) fail.push(m); console.log((c ? 'ok 
         // (Chromium's emulated long-press selects nothing in a field, first line included: the drag uses the mouse.)
         await page.mouse.move(s.x + 40, last.y); await page.mouse.down(); await page.mouse.move(s.x + 10, last.y, { steps: 4 }); await page.mouse.move(s.x - 18, s.lines[0].y, { steps: 6 }); await page.mouse.up(); await nap(200); const h = await look();
         ok(h.sel[1] > h.sel[0] && h.sel[1] > lineStart && (s.lines[0].i || h.sel[0] === 0), `${name}: a drag from the last line up selects through it`, { sel: h.sel }); await shot(`safe${sb}-${n}-2-selected`);
+        // A slow press on + takes the focus from the draft: the box waits for the release, so the press still counts.
+        const at = await page.locator('.ch-compose [data-chattach]').filter({ visible: true }).first().boundingBox(), picker = page.waitForEvent('filechooser', { timeout: 3000 }).then(() => true, () => false);
+        await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2); await page.mouse.down(); await nap(600); await page.mouse.up();
+        ok(await picker, `${name}: a slow mouse press on + opens the file picker`); await box.evaluate(t => t.focus());
         // A reply arrives while the draft is open.
         msgs.push(['assistant', 'Update ' + msgs.length]); await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await nap(900);
         clear(await look(), `${name}, after a chat update`);
