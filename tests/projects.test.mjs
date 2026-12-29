@@ -136,6 +136,15 @@ test('#3317 a project opens as its coordinator, made on the first open; Other an
   assert.equal(t.ctx.WizCore.projectTitle('coord'), '✈️ Trip', 'its window and rows say the project\'s name');
 });
 
+test('#3351 a project\'s main chat opened from a row shows Chat, whatever tab was last used; Back keeps the tab; a thread changes nothing (main and routed agents)', () => {
+  for (const id of ['trip', 'ops', 'boxed', 'locked']) for (const last of ['threads', 'notes']) {
+    const lead = 'c-' + id, t = projects({ chans: [CHAN(id, { coordinator: lead })] }); t.openIt('w', lead); t.CH.w.pjTab = last;
+    t.P.opened('w', 'inb', false); t.P.opened('w', lead, true); assert.match(t.page(lead).attr, new RegExp(`pjshow="${last}"`), id + ': Back is the tab he left');
+    t.P.opened('w', lead, false); assert.match(t.page(lead).attr, /pjshow="chat"/, id + ': opened on Chat after ' + last);
+  }
+  const off = projects({ on: false }); off.openIt('w', 'coord'); off.CH.w.pjTab = 'threads'; off.P.opened('w', 'coord', false); assert.equal(off.CH.w.pjTab, 'threads', 'off: nothing');
+});
+
 test('#3317 the note is instructions and memory: an older note is all instructions, both survive a round trip', () => {
   const N = projects().ctx.WizCore.projectNote, plain = o => JSON.parse(JSON.stringify(o));
   assert.deepEqual(plain(N.split('Budget 2000.\nTrains.')), { instructions: 'Budget 2000.\nTrains.', memory: '' });

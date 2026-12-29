@@ -733,6 +733,7 @@ window.WizCore.chats = function createChats(H) {
     // stays one while the window rests on it (a layout re-opening its new chat) and ends with any thread opened or Back
     // (a chat thread already sent into is known by its id, LIVE.chatIds).
     if (opts.chat) w.chat = opts.chat; else if (sid !== '__new__' || w.thread !== '__new__') delete w.chat;
+    if (typeof projects !== 'undefined') projects?.opened(wid, sid, !!opts.back);
     w.thread = sid; save(); loadDraft(w);
     if (typeof dailyClaim === 'function') dailyClaim(w, sid); // issue 1469: a Daily tap's thread shows the Daily view
     if (typeof jumpOpened === 'function') jumpOpened(wid, sid, typeof chanSeenRow === 'function' && sid !== '__new__' ? chanSeenRow(wid, sid) : null); // issue 1359: green = unread when opened
