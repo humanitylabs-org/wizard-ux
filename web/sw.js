@@ -136,7 +136,8 @@ async function complete(urls) {
 self.addEventListener('message', event => {
   const d = event.data;
   if (!d || d.type !== 'wos-shell-warm' || !Array.isArray(d.urls)) return;
-  const urls = [...new Set(d.urls.filter(u => typeof u === 'string' && inScope(u)))].slice(0, 400);
+  // Never cut short: a page saved without its last files cannot start offline (wizard-ux#3364).
+  const urls = [...new Set(d.urls.filter(u => typeof u === 'string' && inScope(u)))];
   event.waitUntil(complete(urls).catch(() => false));
 });
 

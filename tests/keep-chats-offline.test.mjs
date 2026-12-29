@@ -232,7 +232,7 @@ test('shell hand-over names every file the page needs, and Saved waits until the
   const scripts = Array.from({ length: 300 }, (_, i) => ({ src: O + 'core/s' + i + '.js' })).concat({ src: '' }, { src: 'https://cdn.test/x.js' });
   const entries = [O + 'core/s1.js', O + 'tweaks/wizard/keep-chats-offline/tweak.js', O + 'layouts/ai-apps/desktop.js', O + 'build.json', O + 'brand/mark.png',
     O + 'sw.js', 'https://box.test/wizard/hermes/api/sessions', O + 'store-install/_updates'].map(name => ({ name })).concat({ name: O + 'core/gone.js', responseStatus: 404 });
-  Object.assign(b.ctx.document, { scripts, querySelectorAll: () => [{ href: O + 'styles.css' }], readyState: 'complete' });
+  Object.assign(b.ctx.document, { scripts, querySelector: () => null, querySelectorAll: () => [{ href: O + 'styles.css' }], readyState: 'complete' });
   b.ctx.performance = { getEntriesByType: () => entries };
   b.ctx.window.WosExperience = { readFiles: () => [O + 'tweaks/catalog.json', O + 'core/core-features.json'] };
   const { need, more } = b.ctx.keepShellFiles();
@@ -254,20 +254,23 @@ test('shell hand-over names every file the page needs, and Saved waits until the
   assert.ok(posted.length >= 3 && Date.now() - t0 >= 30, 'Saved only after the worker held every file');
 });
 
-test('a hand-over larger than the worker takes (400) goes in parts, the page with the last one', async () => {
+test('a hand-over goes whole however many files there are: the worker keeps the page only with that full list saved (issue 3364)', async () => {
   const b = boot({ tweaks: 'wizard/keep-chats-offline' });
   const O = 'https://box.test/wizard-os-home/';
-  Object.assign(b.ctx.document, { scripts: Array.from({ length: 900 }, (_, i) => ({ src: O + 's' + i + '.js' })), querySelectorAll: () => [], readyState: 'complete' });
+  Object.assign(b.ctx.document, { scripts: Array.from({ length: 900 }, (_, i) => ({ src: O + 's' + i + '.js' })), querySelector: () => null, querySelectorAll: () => [], readyState: 'complete' });
   b.ctx.performance = { getEntriesByType: () => [] };
   const held = new Set(), posted = [];
   const worker = { postMessage: m => { posted.push([...m.urls]); for (const u of m.urls) held.add(u); } };
   b.ctx.caches = { open: async () => ({ match: async u => held.has(u) }) };
   b.ctx.navigator.serviceWorker = { getRegistration: async () => ({ active: worker }), ready: Promise.resolve({ active: worker }) };
   assert.equal(await b.ctx.keepShell(), true);
-  assert.deepEqual(posted.map(p => p.length), [390, 390, 121]);
-  assert.ok(posted.every(p => p.length <= 400));
-  assert.equal(posted[2][0], O + 'index.html', 'the page goes with the last part');
-  assert.equal(posted.slice(0, 2).flat().includes(O + 'index.html'), false);
+  assert.deepEqual(posted.map(p => p.length), [901]);
+  assert.equal(posted[0][0], O + 'index.html', 'the page with all its files');
+  // An update check reads the same files without their release stamp: never listed twice.
+  b.ctx.document.querySelector = () => ({ content: 'aaaaaaaaaaaa' });
+  b.ctx.document.scripts = [{ src: O + 'app.js?v=aaaaaaaaaaaa' }];
+  b.ctx.performance = { getEntriesByType: () => [{ name: O + 'app.js' }, { name: O + 'plain.js' }] };
+  assert.deepEqual([...b.ctx.keepShellFiles().need], [O + 'app.js?v=aaaaaaaaaaaa', O + 'plain.js']);
 });
 
 test('the switch turned off while Wizard was closed: what was kept goes once the switch list has loaded', async () => {

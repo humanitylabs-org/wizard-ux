@@ -10,6 +10,9 @@
   // Android home-screen app sessions prepare their scoped shell independently;
   // never advertise a separate browser installation from a pinned app window.
   if (window.WizHomeScreenPolicy?.mode) return;
+  // The browser lists only the first 250 loaded files unless told otherwise, and this page loads more than that before
+  // live.js runs: raised here, first, so the hand-over at the end of this file misses none.
+  try { performance.setResourceTimingBufferSize(2000); } catch (_) {}
   const name = script.dataset.pwaName || document.title;
   const key = `wizard-pwa-install:${base.origin}${base.pathname}`;
 
@@ -83,13 +86,14 @@
   // opens offline; once it is running, hand it the files this page already loaded, so the very first visit is enough.
   // The hand-over goes to whichever worker is running now AND to a newer one once it takes over: right after an update
   // `ready` can still name the previous worker, which ignores the message, so the new one would never hear it.
-  // The first 250 resource entries: the browser's default list size (live.js raises it for the offline keeper).
-  const message = () => ({ type: 'wos-shell-warm', urls: [location.href, ...performance.getEntriesByType('resource').slice(0, 250).map(e => e.name)] });
+  // What goes over is live.js's list of every file this page needs to start (WizLive.shellHandOver). A page whose live.js
+  // never ran did not start, so it hands over nothing: a saved copy of it could not start either.
+  const send = worker => { for (const urls of window.WizLive?.shellHandOver?.() || []) worker?.postMessage({ type: 'wos-shell-warm', urls }); };
   const warm = reg => {
-    reg.active?.postMessage(message());
+    send(reg.active);
     const fresh = reg.installing || reg.waiting;
-    fresh?.addEventListener('statechange', () => { if (fresh.state === 'activated') fresh.postMessage(message()); });
-    navigator.serviceWorker.addEventListener('controllerchange', () => navigator.serviceWorker.controller?.postMessage(message()), { once: true });
+    fresh?.addEventListener('statechange', () => { if (fresh.state === 'activated') send(fresh); });
+    navigator.serviceWorker.addEventListener('controllerchange', () => send(navigator.serviceWorker.controller), { once: true });
   };
   if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register(new URL('sw.js', base).href, { scope: base.pathname })
     .then(() => navigator.serviceWorker.ready).then(warm).catch(() => {}));
