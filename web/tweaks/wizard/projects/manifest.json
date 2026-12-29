@@ -12,7 +12,8 @@
   "issues": [
     "humanitylabs-org/wizard-ux#3201",
     "humanitylabs-org/wizard-ux#3317",
-    "humanitylabs-org/wizard-ux#3349"
+    "humanitylabs-org/wizard-ux#3349",
+    "humanitylabs-org/wizard-ux#3350"
   ],
   "filed_by": "Miguel",
   "description": "Off (the default), Chats opens on your Inbox and keeps its Folders. On, Chats opens on Projects: New project on top, a card for each project with what needs you, then your other chats. A project is one conversation with its own instructions, memory and threads beside it. New chats can start in a project, and any chat can move to one. Inbox and Sent stay one tap away; with Smart inbox on, each chat a project starts for you comes to Inbox, and the project's summary of them stays in the project. Your folders become projects and keep their chats."

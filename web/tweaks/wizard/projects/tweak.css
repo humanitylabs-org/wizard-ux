@@ -142,3 +142,5 @@ html[data-tweaks~="wizard/projects"] .ch-pj-go { min-height: 48px; border: 0; bo
 html[data-tweaks~="wizard/projects"] .ch-pj-go:disabled { opacity: .45; cursor: default; }
 html[data-tweaks~="wizard/projects"] :is(.ch-pjnew, .ch-pjc, .ch-pjo-h, .ch-pja-r button, .ch-pjtabs button, .ch-pj-more, .ch-pjside button, .ch-pjpick button, .ch-pj-go):focus-visible { outline: 2px solid var(--wz-accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { html[data-tweaks~="wizard/projects"] .ch-pjr > i { animation: none !important; } }
+/* held for its menu on the phone (wizard-ux#3350), never for the system's own text selection */
+html[data-tweaks~="wizard/projects"] .ch-pjr[data-pjhold] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }

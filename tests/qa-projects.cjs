@@ -14,6 +14,13 @@
 //     mid-draft change nothing; a voice note sent after leaving it, with typed words in it, still goes there, on its agent,
 //     words first (fake microphone, synthetic transcript); words left in it are under Draft in the project; a one-off moves
 //     into a project with its words and back; Stop puts the words back in the same chat.
+//   QA_PART=needs (issue 3351): a project's main chat asks something; its yellow Inbox row opens the project on Chat, also
+//     after its Threads or Instructions tab was the last one used (here or in another project) and while its page is
+//     open; the row stays yellow; a thread's row opens that thread; Back from a thread returns to the Threads tab.
+//   QA_PART=hold (wizard-ux#3350): in a project's Threads on the phone a held chat opens the actions menu Inbox gives it, a
+//     tap opens the chat, a scroll or a sideways finger opens nothing, the hold's lift picks nothing wherever it lands;
+//     Remove from project and Move to project file that chat, on its own agent, and its messages stay. On the desktop
+//     these rows have no menu, as before. Real touches (CDP).
 //   off: Chats opens on Inbox, the menu says Folders, nothing is made or claimed.
 // Shots and report.json go to QA_OUT.
 const assert = require('node:assert/strict');
@@ -30,8 +37,9 @@ const CHANNELS = [
   { id: 'research', agent: 'hermes', name: '🔎 Research', order: 1, createdAt: iso(now - 8e8), archived: false, pinned: false },
 ];
 const AGENTS = [{ id: 'hermes', label: 'Wizard', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'a', hue: 260 } }];
-const DRAFTS = process.env.QA_PART === 'drafts';
-if (DRAFTS) { AGENTS.push({ id: 'philosopher', label: 'Philosopher', route: 'host-profile', harness: 'hermes', privacy: 'standard', status: 'running', model: { provider: 'openai-codex', model: 'synthetic-philosopher' }, appearance: { glyph: 'p', hue: 40 } }); CHANNELS.push({ id: 'stoics', agent: 'philosopher', name: '🏛️ Stoics', order: 2, createdAt: iso(now - 8e8), archived: false, pinned: false, coordinator: 'qa-stoics-lead' }); CHANNELS[0].coordinator = 'qa-trip-lead'; }
+const DRAFTS = process.env.QA_PART === 'drafts', NEEDS = process.env.QA_PART === 'needs', HOLD = process.env.QA_PART === 'hold';
+const ASK = 'Which hotel should I book, the Lisboa or the Alfama?';
+if (DRAFTS || HOLD) { AGENTS.push({ id: 'philosopher', label: 'Philosopher', route: 'host-profile', harness: 'hermes', privacy: 'standard', status: 'running', model: { provider: 'openai-codex', model: 'synthetic-philosopher' }, appearance: { glyph: 'p', hue: 40 } }); CHANNELS.push({ id: 'stoics', agent: 'philosopher', name: '🏛️ Stoics', order: 2, createdAt: iso(now - 8e8), archived: false, pinned: false, coordinator: 'qa-stoics-lead' }); CHANNELS[0].coordinator = 'qa-trip-lead'; }
 const fresh = () => ({
   'qa-both': { title: 'Hotel near the conference', at: now - 20 * M, tags: ['trip', 'research'], msgs: [['user', 'Find a hotel near the venue', 0], ['assistant', 'Three options.', 30]] },
   'qa-trip': { title: 'Weather for the trip', at: now - 40 * M, tags: ['trip'], msgs: [['user', 'Weather in Lisbon tomorrow?', 0], ['assistant', 'Sunny.', 30]] },
@@ -39,9 +47,12 @@ const fresh = () => ({
   'qa-run': { title: 'Booking the flights', at: now - 5 * M, tags: ['trip'], status: 'running', msgs: [['user', 'Book the flights', 0], ['assistant', 'Looking now.', 30]] },
   'qa-none': { title: 'Garden plan', at: now - 90 * M, tags: [], msgs: [['user', 'Plan the garden beds', 0], ['assistant', 'Tomatoes by the wall.', 30]] },
 });
+// Enough threads to scroll (QA_PART=hold), and one of a routed agent's project.
+const many = () => ({ 'qa-stoic': { title: 'Reading Seneca', agent: 'philosopher', at: now - 30 * M, tags: ['stoics'], msgs: [['user', 'Where do I start with Seneca?', 0], ['assistant', 'With the letters.', 30]] },
+  ...Object.fromEntries(Array.from({ length: 14 }, (_, i) => ['qa-old' + i, { title: 'Trip note ' + (i + 1), at: now - (100 + i) * M, tags: ['trip'], msgs: [['user', 'Note ' + (i + 1), 0], ['assistant', 'Kept.', 30]] }])) });
 const raw = (sid, s) => ({ id: sid, title: s.title, runtime: 'direct', status: s.status || 'completed', updated_at: iso(s.at), updatedAt: iso(s.at), last_active: s.at / 1000, message_count: s.msgs.length, messageCount: s.msgs.length,
-  preview: s.msgs.at(-1)[1], latest_message: { role: s.msgs.at(-1)[0], content: s.msgs.at(-1)[1], timestamp: s.at / 1000 }, startedAt: iso(s.at - 6e5), archived: false, last_assistant_at: iso(s.at),
-  ...(s.agent ? { agent: s.agent } : {}), ...(s.tags[0] ? { channel: s.tags[0] } : {}), tags: s.tags.slice() });
+  preview: s.msgs.at(-1)[1], latest_message: { role: s.msgs.at(-1)[0], content: s.msgs.at(-1)[1], timestamp: s.at / 1000 }, startedAt: iso(s.at - 6e5), archived: !!s.archived, last_assistant_at: iso(s.at),
+  ...(s.agent ? { agent: s.agent } : {}), ...(s.attention ? { wizard_attention: s.attention } : {}), ...(s.tags[0] ? { channel: s.tags[0] } : {}), tags: s.tags.slice() });
 const report = { origin, web, cases: [] };
 const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NARROW === '1', AIAPPS = process.env.QA_DESKVIEW !== 'classic';
 
@@ -51,7 +62,12 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
     for (const shell of SHELLS) {
       const phone = shell === 'phone', stem = `${shell}${NARROW && !phone ? '-narrow' : ''}-projects-${ON ? 'on' : 'off'}`;
       const entry = { stem, errors: [], refused: [], writes: [], runs: [], steps: {} }; report.cases.push(entry);
-      const filed = {}, threads = ON ? { 'qa-none': fresh()['qa-none'] } : fresh(), CH = Object.fromEntries((ON && !DRAFTS ? [] : CHANNELS).map(c => [c.id, structuredClone(c)]));
+      const filed = {}, threads = HOLD ? { ...fresh(), ...many() } : ON ? { 'qa-none': fresh()['qa-none'] } : fresh(), CH = Object.fromEntries((ON && !DRAFTS && !NEEDS && !HOLD ? [] : CHANNELS).map(c => [c.id, structuredClone(c)]));
+      if (NEEDS) {
+        const lead = (tag, title, ask) => ({ title, at: now - 10 * M, tags: [tag], msgs: [['user', 'Plan it with me', 0], ['assistant', ask || 'All planned.', 30]], ...(ask ? { attention: { state: 'needs_you', ask } } : {}) });
+        Object.assign(threads, fresh(), { 'trip-lead': lead('trip', 'Trip', ASK), 'research-lead': lead('research', 'Research') });
+        for (const id of ['trip', 'research']) Object.assign(CH[id] || {}, { coordinator: id + '-lead', note: 'Notes of ' + id });
+      }
       const context = await browser.newContext({ viewport: phone ? { width: 390, height: 844 } : NARROW ? { width: 900, height: 800 } : { width: 1440, height: 900 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block',
         ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
       try {
@@ -94,6 +110,7 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
               if (typeof b.claimCoordinator === 'string' && !c.coordinator) c.coordinator = b.claimCoordinator;
               return r.fulfill({ json: c });
             }
+            const pt = method === 'PATCH' && /^\/wizard\/hermes\/api\/sessions\/([^/]+)$/.exec(p); if (pt && threads[pt[1]]) { if (typeof b.archived === 'boolean') threads[pt[1]].archived = b.archived; return r.fulfill({ json: { session: raw(pt[1], threads[pt[1]]) } }); }
             if (method === 'POST' && p === '/wizard/files/upload') return r.fulfill({ json: { file: { id: 'qa-up-' + entry.writes.length, filename: 'voice.webm', mime: 'audio/webm', bytes: 10 } } });
             if (method === 'POST' && /\/(transcribe|transcriptions|stt)\b/.test(p)) return r.fulfill({ json: { text: 'said aloud', transcript: 'said aloud' } });
             if (method === 'POST' && p === '/wizard/v1/phone/reply-notes') return r.fulfill({ json: { ok: true } });
@@ -174,6 +191,77 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
           await tapAt('#chatsSwitch [data-csview="#trip"]'); await nap(900); await shot('3-folder');
           assert.equal(await seen('.ch-list .ch-ib-tag [data-chopen]').count(), 3, 'off: a folder is its plain list');
           assert.equal(entry.writes.filter(x => x.method !== 'PUT').length, 0, 'off: nothing made or claimed ' + JSON.stringify(entry.writes));
+        } else if (NEEDS) {
+          const ROW = '.ch-list [data-chopen="trip-lead"]';
+          const inbox = async () => { for (let i = 0; i < 4 && !(await seen('.ch-list .ch-ppill[data-chpill="inbox"]').count()); i++) await back(); await tapAt('.ch-list .ch-ppill[data-chpill="inbox"]'); await seen(ROW).first().waitFor(); };
+          const shown = () => page.evaluate(() => { const P = [...document.querySelectorAll('.ch-pjp')].find(n => n.getClientRects().length); return { show: P?.dataset.pjshow || '', wide: !!P?.classList.contains('ch-pj-wide') }; });
+          // yellow = the row's own Needs you mark, and the box was never told it is done
+          const yellow = async () => ({ mark: await seen(ROW).first().evaluate(n => /needs/i.test((n.closest('.ch-ib-wrap') || n).outerHTML)), told: entry.writes.filter(x => /attention|done|handled/i.test(x.path)).length });
+          const go = async (id, k) => { await home(); await tapAt(`.ch-pjc[data-chchan="${id}"]`); await wait(thread, t => t?.pj, id + ' opens'); await tab(k); };
+          const asks = async what => { const t = await wait(thread, x => x?.pj && /Trip/.test(x.box), what + ': the project opens'), at = await shown(); (S.opened ||= []).push({ what, ...at, msgs: t.msgs }); assert.equal(at.show, 'chat', what + ': on Chat'); assert.ok(t.msgs.some(m => m.includes(ASK)), what + ': the question shows'); assert.ok(await seen('.ch-pjp .ch-compose textarea').count(), what + ': it can be answered there'); };
+          await inbox(); S.before = await yellow(); assert.ok(S.before.mark, 'the row needs you'); await shot('n1-inbox');
+          for (const [id, k] of [['trip', 'threads'], ['trip', 'notes'], ['research', 'threads']]) {
+            const what = `after ${id}'s ${k}`;
+            await go(id, k); if (!(await shown()).wide) assert.equal((await shown()).show, k); if (id === 'trip') await shot('n2-' + k);
+            await inbox(); await tapAt(ROW); await shot(`n3-${id}-${k}`); await asks(what);
+            await inbox(); assert.deepEqual(await yellow(), S.before, what + ': still yellow');
+          }
+          // the list beside the open project (desktop): the row of the page already open
+          if (!phone) { await tapAt(ROW); await asks('open'); await tab('threads'); if (S.beside = await seen(ROW).count()) { await tapAt(ROW); await asks('its own page open on Threads'); } }
+          // a thread's row opens that thread; Back from a thread opened in the Threads tab is that tab
+          await inbox(); await tapAt('.ch-list [data-chopen="qa-trip"]'); await wait(thread, t => t && !t.pj && t.msgs.some(m => /Weather in Lisbon/.test(m)), 'the thread\'s own conversation');
+          await go('trip', 'threads'); await tapAt('.ch-pjr[data-pjthread="qa-trip"]'); await wait(thread, t => t && !t.pj, 'the thread opens'); await back(); await wait(thread, t => t?.pj, 'Back is the project');
+          if (!(await shown()).wide) assert.equal((await shown()).show, 'threads', 'Back from a thread is the Threads tab');
+        } else if (HOLD) {
+          const cdp = phone ? await context.newCDPSession(page) : null, touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+          const ROW = sid => `.ch-pjr[data-pjthread="${sid}"]`, sheets = () => page.locator('.ch-sheet').count();
+          const at = async sel => { const n = seen(sel).first(); await n.evaluate(e => e.scrollIntoView({ block: 'center' })); await nap(250); const b = await n.boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+          const press = async (sel, ms = 900) => { const p = await at(sel); await touch('touchStart', p.x, p.y); await nap(ms); await touch('touchEnd'); await nap(500); };
+          const menu = () => page.evaluate(() => [...document.querySelectorAll('.ch-sheet .ch-sheet-b button')].filter(n => n.getClientRects().length).map(n => n.innerText.trim()));
+          const shut = async () => { await page.keyboard.press('Escape'); await nap(300); assert.equal(await sheets(), 0, 'Back closes the menu'); };
+          const moves = () => entry.writes.filter(x => x.path === '/wizard/v1/channels/membership' && !/-lead$/.test(x.body.sessionId)).map(x => x.body), ids = () => page.evaluate(() => [...document.querySelectorAll('.ch-pjr')].filter(n => n.getClientRects().length).map(n => n.dataset.pjthread));
+          const threadsOf = async id => { await home(); await tapAt(`.ch-pjc[data-chchan="${id}"]`); await wait(thread, t => t?.pj, id + ' opens'); await tab('threads'); await seen('.ch-pjr').first().waitFor(); };
+          if (!phone) {
+            await threadsOf('trip'); await hold(ROW('qa-trip')); assert.equal(await sheets(), 0, 'desktop: no menu on these rows, as before'); assert.equal(await page.locator('[data-pjhold]').count(), 0);
+            await page.mouse.click(2, 2); await tapAt(ROW('qa-trip')); await wait(thread, t => t && !t.pj, 'desktop: a click opens the chat'); await shot('h1-desktop');
+          } else {
+            // the menu Inbox gives this chat, to compare with
+            await tapAt('.ch-list .ch-ppill[data-chpill="inbox"]'); await press('.ch-list [data-chopen="qa-trip"]'); S.inbox = await menu(); await shot('h0-inbox'); await shut();
+            await threadsOf('trip'); await shot('h1-threads'); await press(ROW('qa-trip')); await shot('h2-menu'); S.menu = await menu();
+            assert.deepEqual(S.menu, S.inbox, 'the same menu as in Inbox'); assert.ok(S.menu.some(x => /^Remove from project · .*Trip/.test(x)) && S.menu.includes('Move to project…'), S.menu.join(' | ')); assert.equal(moves().length, 0, 'the lift picked nothing'); await shut();
+            // wherever the finger lifts, just after the menu opened or long after: nothing is picked, no chat opens
+            for (const ms of [490, 530, 600, 1200]) for (const y of [300, 480, 560, 640, 700, 760, 800]) {
+              const sel = await page.evaluate(y => { const n = document.elementFromPoint(195, y)?.closest('.ch-pjr'); return n ? n.dataset.pjthread : ''; }, y); if (!sel) continue;
+              const n = entry.writes.length; await touch('touchStart', 195, y); await nap(ms); await touch('touchEnd'); await nap(350);
+              assert.equal((await menu()).length, S.menu.length, `held ${ms} ms at ${y}: the menu stays`); assert.equal(entry.writes.slice(n).filter(x => !/thread-seen/.test(x.path)).length, 0, `held ${ms} ms at ${y}: nothing picked`); (S.lifts ||= []).push([ms, y, sel]); await shut();
+            }
+            assert.ok(S.lifts.length >= 12, 'rows under the menu were held');
+            // a scroll, a slow drag and a sideways finger open nothing
+            const scrolled = () => page.evaluate(() => [...document.querySelectorAll('.ch-pjside')].find(n => n.getClientRects().length).scrollTop);
+            const was = await scrolled(); await touch('touchStart', 195, 640); for (let i = 1; i <= 12; i++) { await touch('touchMove', 195, 640 - i * 20); await nap(70); } await nap(500); S.during = await sheets(); await touch('touchEnd'); await nap(400);
+            assert.notEqual(await scrolled(), was, 'it scrolled'); assert.equal(S.during + await sheets(), 0, 'a scroll opens no menu'); assert.ok((await thread())?.pj, 'nor a chat');
+            await page.evaluate(() => { [...document.querySelectorAll('.ch-pjside')].find(n => n.getClientRects().length).scrollTop = 0; }); const p = await at(ROW('qa-trip'));
+            await touch('touchStart', p.x, p.y); for (let i = 1; i <= 8; i++) { await touch('touchMove', p.x - i * 14, p.y); await nap(40); } await nap(500); await touch('touchEnd'); await nap(400); assert.equal(await sheets(), 0, 'a sideways finger opens no menu'); assert.ok((await thread())?.pj);
+            // the lists repaint under an open menu: it stays, and still works
+            await press(ROW('qa-trip')); await page.evaluate(() => { window.WizLive.chanStore.fresh(); window.WizLive.chanStore.pull(); return window.WizLive.refresh?.(); }); await nap(700); assert.equal((await menu()).length, S.menu.length, 'a repaint keeps the menu');
+            await tapAt('.ch-sheet [data-rsspace]'); assert.deepEqual(moves().at(-1), { sessionId: 'qa-trip', channelId: null, agent: 'hermes' }); assert.equal(moves().length, 1);
+            await wait(ids, l => l.length && !l.includes('qa-trip') && l.includes('qa-both'), 'out of Threads, the others stay'); await shot('h3-removed'); assert.ok((await thread())?.pj, 'still on the project');
+            await home(); S.other = (await wait(list, l => l.other.includes('qa-trip'), 'under Other chats')).other; await shot('h4-other'); await tapAt('.ch-pjo [data-chopen="qa-trip"]'); await wait(thread, t => t && !t.pj && t.msgs.some(m => /Weather in Lisbon/.test(m)) && t.msgs.some(m => /Sunny/.test(m)), 'its history is intact');
+            // Move to project
+            await threadsOf('trip'); await press(ROW('qa-both')); await tapAt('.ch-sheet [data-rsspacepicker]'); await seen('.ch-space-picker').waitFor(); await shot('h5-move'); await tapAt('[data-spspace="research"]'); assert.deepEqual(moves().at(-1), { sessionId: 'qa-both', channelId: 'research', agent: 'hermes' });
+            await wait(ids, l => l.length && !l.includes('qa-both'), 'moved out'); await threadsOf('research'); await wait(ids, l => l.includes('qa-both'), 'and in');
+            // a tap still opens the chat, also right after a menu closed; Back is the project
+            await press(ROW('qa-both')); await shut(); await tapAt(ROW('qa-both')); await wait(thread, t => t && !t.pj && t.msgs.some(m => /hotel near/.test(m)), 'a tap opens it'); await back(); await wait(thread, t => t?.pj && /Research/.test(t.box), 'Back is the project');
+            // the menu's card opens it too
+            await tab('threads'); await press(ROW('qa-both')); await tapAt('.ch-sheet .ch-peek'); await wait(thread, t => t && !t.pj && t.msgs.some(m => /hotel near/.test(m)), 'the card opens it'); await back(); await wait(thread, t => t?.pj, 'Back is the project'); await tab('threads');
+            // Archive shows on the page at once, not at the next list read
+            await threadsOf('trip'); await press(ROW('qa-old1')); await tapAt('.ch-sheet [data-rsact="done"]'); S.archived = (await thread()).groups; await shot('h7-archived'); assert.ok(S.archived.some(g => /^Done ?1.*Trip note 2/.test(g)), S.archived.join(' | '));
+            // a routed agent's project: that agent's chat
+            await threadsOf('stoics'); await press(ROW('qa-stoic')); await shot('h6-routed'); assert.ok((await menu()).some(x => /^Remove from project · .*Stoics/.test(x))); await tapAt('.ch-sheet [data-rsspace]'); assert.deepEqual(moves().at(-1), { sessionId: 'qa-stoic', channelId: null, agent: 'philosopher' });
+            await wait(async () => page.locator(ROW('qa-stoic')).count(), n => n === 0, 'out of the routed project'); await home(); await wait(list, l => l.other.includes('qa-stoic'), 'under Other chats');
+            // the project's own menu, on its card and on its page, as before
+            await press('.ch-pjc[data-chchan="trip"]'); S.project = await menu(); assert.ok(S.project.some(x => /What goes here/.test(x))); await shut();
+          }
         } else if (DRAFTS) {
           const field = () => page.locator('.ch-thread .ch-compose textarea').filter({ visible: true }).first(), line = async () => (await seen('.ch-pjpick').count() ? seen('.ch-pjpick').innerText() : ''), box = async () => ({ ask: await field().getAttribute('placeholder'), words: await field().inputValue(), project: await line(), hello: await seen('.ch-pj-hello').count() ? await seen('.ch-pj-hello').innerText() : '' });
           const repaint = async () => { for (let i = 0; i < 3; i++) { await page.evaluate(() => { window.WizLive.chanStore.fresh(); window.WizLive.chanStore.pull(); return window.WizLive.refresh?.(); }); await nap(400); } };
