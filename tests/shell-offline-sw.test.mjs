@@ -210,7 +210,7 @@ test('first visit: the page hands over what it loaded, only this scope\'s own fi
 // hand-over and the real worker. Red when the page loads more files than are handed over or than the worker keeps.
 test('one online visit saves every file index.html loads, so the next start needs no box', async () => {
   const read = f => readFileSync(new URL('../web/' + f, import.meta.url), 'utf8'), BASE = ORIGIN + '/wizard-os-home/';
-  const html = read('index.html').replace(/<!--[\s\S]*?-->/g, ''), urls = re => [...html.matchAll(re)].map(m => new URL(m[1], BASE).href + '?v=aaaaaaaaaaaa'); // stamped, as served
+  const html = read('index.html'), urls = re => [...html.matchAll(re)].map(m => new URL(m[1], BASE).href + '?v=aaaaaaaaaaaa'); // stamped, as served
   const scripts = urls(/<script\b[^>]*\ssrc="([^"]+)"/g), styles = urls(/<link\b[^>]*rel="stylesheet"[^>]*href="([^"]+)"/g);
   assert.ok(scripts.length + styles.length > 250, 'the page loads more than the browser lists by default');
   const h = harness(); h.files.set(BASE, h.page('aaaaaaaaaaaa'));
