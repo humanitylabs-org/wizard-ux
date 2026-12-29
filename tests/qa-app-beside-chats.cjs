@@ -1,21 +1,20 @@
 'use strict';
-// wizard-ux issue 3341 (switch wizard/apps-beside-chats, off by default): a click on an app in the Apps sidebar while AI
+// wizard-ux issue 3341 a click on an app in the Apps sidebar while AI
 // Chats is the one thing showing keeps AI Chats on the left, its open chat (or New chat) and draft as they were, and
 // opens the app on the right; opened for the first time or already open. Once split, the next app replaces the right
-// side. As before: explicit Full screen, a locked side, an app to another app, the narrow window, the switch off.
+// side. As before: explicit Full screen, a locked side, an app to another app, the narrow window.
 // Synthetic box (tests/qa-desktop-boot.cjs). QA_ONLY=<part of a case name> runs those alone.
 // Run: QA_PLAYWRIGHT=<playwright> QA_OUT=<dir> node tests/qa-app-beside-chats.cjs
 const assert = require('node:assert/strict'), path = require('node:path');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { boot, nap, out } = require('./qa-desktop-boot.cjs');
-const ID = 'wizard/apps-beside-chats';
 const APPS = [['wizard-mail', 'Mail'], ['notes', 'Notes'], ['messenger', 'Messages']].map(([id, name]) => ({ id, name, url: `/${id}/`, source: 'apps.json' }));
 const BODY = name => `<!doctype html><title>${name}</title><body style="margin:0;padding:32px;font:16px system-ui;background:#14141c;color:#eee"><h1>${name}</h1><input id="field" value="">`;
 
-async function start(browser, { on = true, width = 1440, height = 900 } = {}) {
+async function start(browser, { width = 1440, height = 900 } = {}) {
   const ids = APPS.map(a => a.id);
   const init = `if (window === top && !sessionStorage.getItem('qaPins')) { sessionStorage.setItem('qaPins', '1'); localStorage.setItem('wos.skin.layout:ai-apps.pinsSeeded', '${JSON.stringify(ids)}'); localStorage.setItem('wos.skin.layout:ai-apps.pins', '${JSON.stringify(ids)}'); }`;
-  const b = await boot(browser, { view: 'ai-apps', init, width, height, more: on ? { [ID]: true } : {} });
+  const b = await boot(browser, { view: 'ai-apps', init, width, height });
   await b.context.route('**/wizard/v1/apps', r => r.fulfill({ json: { apps: APPS } }));
   for (const { id, name } of APPS) await b.context.route(`**/${id}/**`, r => r.fulfill({ contentType: 'text/html', body: BODY(name) }));
   await b.page.reload();
@@ -111,6 +110,5 @@ const CASES = {
       assert.deepEqual([s.split, Object.keys(s.apps), s.chat], [false, ['messenger'], null], `one thing at a time ${JSON.stringify(s)}`);
       await p.setViewportSize({ width: 1440, height: 900 }); await nap(1500); alone(await look(p), 'messenger', 'wide again');
     });
-    await run('switch off', { on: false }, async (p, shot) => { await thread(p); await draft(p, 'words'); await click(p, 'wizard-mail'); await shot('after'); alone(await look(p), 'wizard-mail', 'off: as today'); await click(p, 'wizard'); assert.equal((await look(p)).chat?.value, 'words'); });
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

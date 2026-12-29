@@ -290,7 +290,7 @@ export default function desktop(api) {
   const { macHoles, paintModes, bindLate: modesLate } = modesPart({ aadVars, api, cTop, cX, doc, el, gbar: () => gbarApi, MODE_LABELS, modeBars, panes, pTop, pX, root, sTop, top, windowMode });
   /* A slow app's placeholder, the apps column on the right and the orb's place; layouts/ai-apps/desktop-column.js. */
   // An app picked in the Apps column (a row or its + sheet) with AI chats alone, not in its own Full screen: AI chats
-  // stays, on the left (switch wizard/apps-beside-chats, wizard-ux issue 3341)
+  // stays, on the left (wizard-ux issue 3341)
   const keepChats = id => { if (!gbarApi?.chatsFull?.()) globalThis.WosAppRail?.beside?.(id); };
   const { chrome, cv, fb, fitOrbGlyph, hBack, hMid, near, orbAt, orbBox, orbBtn, paintOrbIdentity, pLoad, pLoadT, scene, tidyBtn, tidyS, tidyW, toast, toastU, toastW, vChats, vChatsN, vOne, vtAll, vtFoot, vtList } = columnPart({ api, desks, doc, el, feedBox, icon, keepChats, shade, side, top });
 
