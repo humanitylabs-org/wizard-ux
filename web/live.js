@@ -216,28 +216,86 @@
     if (Date.now() > backgroundPollUntil) return;
     backgroundPollTimer = setTimeout(() => { backgroundPollTimer = null; if (!document.hidden) L.refresh(); }, 1000);
   }
-  async function mergeBackgroundResults(sessions, isCurrent = () => true) {
+  /* A confirmed result stays on its row until it is really over (wizard-ux issue 3339). The box's slim list never names
+   * it, so each list read used to drop the panel until the discovery read answered, and a slow, failed or unfinished one
+   * dropped it for longer. Over means: a finished discovery without it, a tap here (BACKGROUND_SETTLED), a newer
+   * message, run or ask in the thread. askUnder is the row's own ask, put back when the result goes. */
+  const SAVED_OVER = new Map(); // thread id -> when its result ended here: what was asked before that can't bring it back
+  let backgroundAsked = 0, backgroundLanded = 0;
+  const savedAsk = a => a?.state === 'needs_you' && a.ask === SAVED_RESULT_ASK;
+  const savedMs = v => Date.parse(v ?? '') || 0;
+  // The Service's own rule (background-results.mjs snapshot().moved): the owner wrote after the helper finished.
+  const savedMoved = (s, doneAt, since = 0) => savedMs(s.lastUserAt) > (doneAt || since || Infinity);
+  // Where the thread stood: its newest messages, run and own ask.
+  const savedMark = s => [s.lastUserAt, s.lastAssistantAt, s.lastRunKey, (savedAsk(s.attention) ? s.askUnder : s.attention)?.ask].join('|');
+  function savedShow(s, result, ask) {
+    if (!savedAsk(s.attention)) s.askUnder = s.attention || null;
+    s.backgroundResult = result; s.attention = ask;
+  }
+  function savedDrop(s) {
+    SAVED_OVER.set(s.id, Date.now());
+    s.backgroundResult = null;
+    if (savedAsk(s.attention)) s.attention = s.askUnder || null;
+    delete s.askUnder;
+  }
+  // A list read (asked at `started`) replaces the rows `before`: carry each confirmed result over, or end it.
+  function savedKeep(sessions, before, started) {
+    const had = new Map(before.filter(s => s.backgroundResult && !s.archived && !s.hidden).map(s => [s.id, s])), ids = new Set();
+    for (const s of sessions) {
+      ids.add(s.id);
+      const was = had.get(s.id); if (s === was) continue;
+      if (SAVED_OVER.get(s.id) >= started || BACKGROUND_SETTLED.has(s.backgroundResult?.id)) { savedDrop(s); continue; }
+      if (!was) continue;
+      const newRun = !!s.lastRunKey && typeof was.lastRunKey === 'string' && s.lastRunKey !== was.lastRunKey;
+      const newAsk = ['needs_you', 'check'].includes(s.attention?.state) && !savedAsk(s.attention) && s.attention.ask !== was.askUnder?.ask;
+      if (s.archived || newRun || newAsk || savedMoved(s, was.backgroundResult.at, savedMs(was.lastUserAt) || savedMs(was.activityAt))) { savedDrop(s); continue; }
+      if (savedAsk(s.attention)) s.askUnder = was.askUnder || null;
+      savedShow(s, s.backgroundResult || was.backgroundResult, was.attention);
+    }
+    // A thread older than the list's window is here only for its result.
+    const left = [...had.values()].filter(s => !ids.has(s.id));
+    return left.length ? sessions.concat(left) : sessions;
+  }
+  // rows: the list, or a function giving the one on screen when the answer lands (list reads don't wait for this one).
+  async function mergeBackgroundResults(rows) {
+    const listed = () => typeof rows === 'function' ? rows() : rows;
+    const turn = ++backgroundAsked, asked = Date.now(), stood = new Map(listed().map(s => [s.id, savedMark(s)]));
     let p;
     try { p = await (await req('/wizard/background-results', listSignal())).json(); }
     catch (e) { return; } // an older Agent Service lacks this route; normal Chats still works
-    if (!isCurrent()) return;
+    if (turn < backgroundLanded) return; // a later question was answered first
+    backgroundLanded = turn;
+    const sessions = listed();
     if (p?.scanning) scheduleBackgroundPoll();
     else { if (backgroundPollTimer) clearTimeout(backgroundPollTimer); backgroundPollTimer = null; backgroundPollUntil = 0; }
-    const pending = new Set((Array.isArray(p?.results) ? p.results : []).map(r => r?.id).filter(id => id && !BACKGROUND_SETTLED.has(id)));
-    const reasons = new Map((Array.isArray(p?.results) ? p.results : []).filter(r => typeof r?.reason === 'string' && r.reason).map(r => [r.id, r.reason.slice(0, 160)]));
-    const withReason = b => (b && reasons.has(b.id) ? { ...b, reason: reasons.get(b.id) } : b);
-    // The listing is authoritative: a result continued elsewhere (another device) clears here too.
-    for (const s of sessions) if (s.backgroundResult && (WORKING.has(s.status) || !pending.has(s.backgroundResult.id))) s.backgroundResult = null;
+    const results = new Map((Array.isArray(p?.results) ? p.results : []).filter(r => r?.id && !BACKGROUND_SETTLED.has(r.id)).map(r => [r.id, r]));
+    const withFacts = b => {
+      const r = results.get(b?.id); if (!r) return b;
+      const at = Number(r.completed_at) * 1000;
+      return { ...b, ...(typeof r.reason === 'string' && r.reason ? { reason: r.reason.slice(0, 160) } : {}), ...(at > 0 ? { at } : {}) };
+    };
+    // Only a finished discovery settles what it leaves out (continued or dismissed on another device); a scan still
+    // going, or one that could not read everything, says nothing about it.
+    const finished = Array.isArray(p?.results) && !p.scanning && p.available !== false && p.scan_complete !== false;
+    for (const s of sessions) {
+      const b = s.backgroundResult; if (!b) continue;
+      if (WORKING.has(s.status) || BACKGROUND_SETTLED.has(b.id) || (finished && !results.has(b.id))) savedDrop(s);
+      else s.backgroundResult = withFacts(b);
+    }
     // Only the main agent's threads: the Service route is scoped to the main agent (agent_id hermes).
     const byId = new Map(sessions.map(row => [row.id, row]));
     for (const raw of Array.isArray(p?.sessions) ? p.sessions : []) {
-      const s = normalize(raw); if (!s || !s.backgroundResult || !pending.has(s.backgroundResult.id)) continue;
-      const current = byId.get(s.id);
+      const s = normalize(raw); if (!s || !results.has(s.backgroundResult?.id) || SAVED_OVER.get(s.id) >= asked) continue;
+      const current = byId.get(s.id), result = withFacts(s.backgroundResult);
       // A thread that is working again keeps its own run in charge; never replace it with a manufactured state.
-      if (current) { if (WORKING.has(current.status)) continue; current.backgroundResult = withReason(s.backgroundResult); current.attention = s.attention; }
-      else { s.backgroundResult = withReason(s.backgroundResult); sessions.push(s); byId.set(s.id, s); }
+      if (current) {
+        if (WORKING.has(current.status) || savedMoved(current, result.at)) continue;
+        if (!current.backgroundResult && stood.get(s.id) !== savedMark(current)) continue; // it moved on since this was asked: the next answer decides
+        savedShow(current, result, s.attention);
+        if (typeof doneApply === 'function') doneApply(current); // a Mark done just tapped (tests slice this block alone)
+      }
+      else { s.backgroundResult = result; sessions.push(s); byId.set(s.id, s); }
     }
-    for (const s of sessions) if (s.backgroundResult && !s.backgroundResult.reason && reasons.has(s.backgroundResult.id)) s.backgroundResult = withReason(s.backgroundResult);
   }
   const FULL_EVERY = 3 * 60 * 1000;
   /* Other agents' list reads (wizard-ux issue 1693): every 15 s poll used to walk every agent's whole list, so a
@@ -827,13 +885,13 @@
         const out = await r.json().catch(() => ({}));
         if (!r.ok && r.status !== 409) return false;
         for (const x of [id, ...(Array.isArray(out.ids) ? out.ids : [])]) if (typeof x === 'string' && x) BACKGROUND_SETTLED.add(x);
-        const c = this.session(sid); if (c?.backgroundResult && (!id || c.backgroundResult.id === id)) c.backgroundResult = null;
+        const c = this.session(sid); if (c?.backgroundResult && (!id || c.backgroundResult.id === id)) { BACKGROUND_SETTLED.add(c.backgroundResult.id); savedDrop(c); }
         this.emit(); return true;
       } catch (_) { return false; }
     },
     // Done and Archive on a thread whose Needs you the Service added (issue 469): dismiss it on the box too.
     dismissSaved(s) { if (savedResultAsk(s)) void this.dismissBackground(s.id); },
-    backgroundSettled(id) { if (typeof id === 'string' && id) BACKGROUND_SETTLED.add(id); for (const s of this.sessions || []) if (s.backgroundResult?.id === id) s.backgroundResult = null; },
+    backgroundSettled(id) { if (typeof id === 'string' && id) BACKGROUND_SETTLED.add(id); for (const s of this.sessions || []) if (s.backgroundResult?.id === id) savedDrop(s); },
     async refresh() {
       if (this.loading) return this.loading;
       // A list poll that read exactly what is already on screen emits nothing (wizard-ux issue 2331): every 15 s it
@@ -865,12 +923,14 @@
           window.WosModels?.reconcile(sessions);
           if (got.complete) this.fullAt = Date.now();
           else { const fresh = new Set(sessions.map(s => s.id)); sessions = sessions.concat(this.sessions.filter(s => !fresh.has(s.id) && !s.optimistic)); }
+          if (typeof savedKeep === 'function') sessions = savedKeep(sessions, this.sessions, started); // wizard-ux#3339 (tests slice apply without it)
           if (typeof movedApply === 'function') sessions = movedApply(sessions, started); // wizard-ux#2816 (tests slice apply without it)
           for (const s of sessions) {
             const d = deferred[seenKeyOf(s)];
             delete s.deferred; delete s.deferredAt; delete s.restoredAt;
             if (d) { if (d.deferred) { s.deferred = true; s.deferredAt = d.updatedAt; } else s.restoredAt = d.updatedAt; }
             applyLocal(s, got.titleRead);
+            if (s.backgroundResult && WORKING.has(s.status)) savedDrop(s); // its own new run is in charge
           }
           // A settled action stays applied until a list read that started after it lands.
           for (const [k, o] of OVER) if (o.settled && o.settled < started) OVER.delete(k);
@@ -899,10 +959,8 @@
           const got = await fetchSessions(full, '', early);
           const [deferred, remote] = await side;
           apply(got, deferred, remote);
-          const backgroundSessions = this.sessions;
           // Paint the ordinary list and start routed reads without waiting for saved-result discovery.
-          void mergeBackgroundResults(backgroundSessions, () => this.sessions === backgroundSessions).then(() => {
-            if (this.sessions !== backgroundSessions) return;
+          void mergeBackgroundResults(() => this.sessions).then(() => {
             writeSnap(this); emitIfChanged();
           }).catch(() => {});
           if (Date.now() - this.snapAt > SNAP_EVERY) writeSnap(this);
