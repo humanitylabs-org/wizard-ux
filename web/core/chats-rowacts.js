@@ -102,13 +102,16 @@ window.WizCore.chatsParts.rowacts = function ({ ACT, actRestore, actUndo, attOf,
   /* Threads and alerts share one actions sheet, dismissal and gesture ownership. */
   // A Sent row whose thread isn't loaded yet (wizard-ux issues 1814, 1880) is a row too: its sheet holds the corrections.
   // A waiting task's row with slim rows (wizard-ux issue 2225: no Archive button) holds its record's Archive.
-  const ROW_MENU = '.ch-list [data-chopen], .ch-list .ch-notif-row[data-chnotif], .ch-list [data-chchan], .ch-list [data-chsent], .ch-list [data-chibrecrow]';
+  const ROW_MENU = '.ch-list [data-chopen], .ch-list .ch-notif-row[data-chnotif], .ch-list [data-chchan], .ch-list [data-chsent], .ch-list [data-chibrecrow], .ch-pjside [data-pjhold]';
+  // A chat in a project's Threads on the phone (data-pjhold, wizard-ux issue 3350) is a thread row by another name.
+  const rowSid = row => row?.dataset.chopen || row?.dataset.pjthread;
+  const threadSheet = (wid, row) => { openRowSheet(wid, rowSid(row), row?.dataset.chnotif); if (row?.dataset.pjthread && chatVars.rowSheet) chatVars.rowSheet.trigger = row; };
   // A channel line opens the channel sheet; every other row its thread or alert sheet.
   // A thread row in Sent (wizard-ux issue 1880) opens the thread's own sheet plus its sends.
   // A hold, right-click or the ContextMenu key (every caller but the swipe tray) peeks at a thread row (issue 3181, below).
   // Every row that opens something readable peeks (James's kick-back, 21 Dec): a thread, an alert (its note) and a
   // waiting task (its task's thread); channel lines and Sent single sends keep their plain menus.
-  const rowMenu = (wid, row, peek = true) => row?.dataset.chibrecrow ? (openRecSheet?.(wid, row.dataset.chibrecrow, row), peek ? peekOpen(wid, row) : undefined) : row?.dataset.chchan ? openChannelSheet(wid, row.dataset.chchan, row) : row?.dataset.chsent ? sentSheet?.(wid, row.dataset.chsent) : (openRowSheet(wid, row?.dataset.chopen, row?.dataset.chnotif), peek ? peekOpen(wid, row) : undefined, row?.dataset.chsentthread ? sentSends?.(wid, row.dataset.chsentthread) : undefined);
+  const rowMenu = (wid, row, peek = true) => row?.dataset.chibrecrow ? (openRecSheet?.(wid, row.dataset.chibrecrow, row), peek ? peekOpen(wid, row) : undefined) : row?.dataset.chchan ? openChannelSheet(wid, row.dataset.chchan, row) : row?.dataset.chsent ? sentSheet?.(wid, row.dataset.chsent) : (threadSheet(wid, row), peek ? peekOpen(wid, row) : undefined, row?.dataset.chsentthread ? sentSends?.(wid, row.dataset.chsentthread) : undefined);
   /* Peek (wizard-ux issue 3181, James, on for everyone): holding a row that opens a thread shows a read-only card of the
    * thread's latest messages above the row's own actions, like iOS Messages. One card for every shell: openRowSheet
    * (peekOpen) puts it in the same .ch-sheet as the actions, so Back, Esc and a tap outside close both. It paints on the hold frame
@@ -155,7 +158,7 @@ window.WizCore.chatsParts.rowacts = function ({ ACT, actRestore, actUndo, attOf,
       sid = d.chrunopen || ''; if (!sid || rs.rec !== d.chibrecrow) return;
       const s = LIVE.session?.(sid);
       html = peekHtml(s || { id: sid, title: sheetTitle() || 'Background task', preview: row.getAttribute?.('aria-description') || '' }, row);
-    } else { sid = d.chopen || ''; if (sid && rs.sid === sid && !rs.nid && rs.row) html = peekHtml(rs.row, row); }
+    } else { sid = rowSid(row) || ''; if (sid && rs.sid === sid && !rs.nid && rs.row) html = peekHtml(rs.row, row); }
     if (!html) return;
     sh.classList.add('ch-peeking'); sh.insertAdjacentHTML('afterbegin', html); rs.peek = true;
     // A tap on the card opens the thread (chats-bind.js) only from a press that started on it, never the hold's lift.
