@@ -127,22 +127,25 @@ window.WizCore.appParts.pinch = function ({ $, appVars, deskOf, device, menuEl, 
     if (on === pillImm) return; pillImm = on;
     if (on) pillWake(); else { clearTimeout(pillT); immPill.dataset.state = 'awake'; }
   };
-  // The keyboard is up: the bottom edge belongs to the text field, not the shell. Checked every 400 ms only while a
-  // window is full screen (wizard-ux issue 2331: it ticked 2.5 times a second all day, full screen or not).
+  // The keyboard is up: the bottom edge belongs to the text field, not the shell, in full screen and with the navigation
+  // hidden (wizard-ux issue 3348: that handle's strip lay over a draft's last line, + and Send). Checked every 400 ms only
+  // then (wizard-ux issue 2331: it ticked 2.5 times a second all day), so a field in an app's frame counts too; a field of
+  // the shell counts at once. Leaving one waits for the next check: a tap on Send never moves the box under the finger.
   let typingT = 0;
   const typingCheck = () => {
-    if (!appVars.immOn) return;
+    if (!appVars.immOn && !appVars.zen) return;
     let a = document.activeElement;
     try { if (a && a.tagName === 'IFRAME') a = a.contentDocument?.activeElement; } catch (e) {}
-    device.classList.toggle('imm-typing', !!a && (/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) || a.isContentEditable));
+    device.classList.toggle('imm-typing', !!a && (/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) || !!a.isContentEditable));
   };
   const typingSync = () => {
-    const on = device.classList.contains('immersive');
+    const on = device.classList.contains('immersive') || device.classList.contains('zen');
     if (on && !typingT) { typingT = setInterval(typingCheck, 400); typingCheck(); }
     else if (!on && typingT) { clearInterval(typingT); typingT = 0; }
   };
   if (typeof MutationObserver === 'function') new MutationObserver(() => { pillSync(); typingSync(); }).observe(device, { attributes: true, attributeFilter: ['class'] });
   else typingT = setInterval(typingCheck, 400);
+  document.addEventListener('focusin', typingCheck);
   typingSync();
 
   /* ---------------- sheets ---------------- */
