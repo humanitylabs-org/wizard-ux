@@ -437,6 +437,7 @@ test('#3349 the project\'s recap of its threads stays out of Inbox; a separate r
   assert.equal(place(lead({ recap: true, status: 'failed' })), 'inbox', 'a failure');
   assert.equal(place(lead({ recap: true, id: 'elsewhere' })), 'inbox', 'only a project\'s own chat recaps');
   assert.equal(place(lead({ recap: true }), false), 'inbox', 'Projects off: as before');
+});
 
 /* ---- a held chat in a project's Threads (wizard-ux issue 3350) ---- */
 test('on the phone a project\'s chats carry the hold menu, one the box does not list yet does not; the desktop\'s rows are as before', () => {
