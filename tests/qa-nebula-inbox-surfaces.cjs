@@ -5,12 +5,12 @@
 // Needs you chat, a saved Draft, a running send in Sent, and a folder (Trip). In Nebula the Inbox and the Trip
 // folder measure:
 //   header  = Base #05030C;   window behind the rows = #0C081A at 82% over Base (pixel #0B0717);
-//   read row = #100B21;       unread row (ch-ib-cu, also the unread Needs you one and an alert group) = #231A45, or
-//   #201A34 with the switch wizard/soft-unread-rows on (wizard-ux#3338, QA_SOFT=1); unread titles bold.
+//   read row = #100B21;       unread row (ch-ib-cu, also the unread Needs you one and an alert group) = #201A34 (the softer
+//   plum of wizard-ux#3338, on for everyone); unread titles bold.
 // Selected (desktop) and Draft rows stay distinct from both fills; Needs you keeps its status dot.
 // Unchanged controls: Sent still shows its running row; Inbox in obsidian-light and grove, and Nebula with a worn
 // Look, never paint the Nebula fills. QA_OUT keeps screenshots + report.json.
-// QA_PLAYWRIGHT=<playwright> [QA_SOFT=1] node tests/qa-nebula-inbox-surfaces.cjs
+// QA_PLAYWRIGHT=<playwright> node tests/qa-nebula-inbox-surfaces.cjs
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
@@ -19,7 +19,7 @@ const repo = path.resolve(__dirname, '..'), origin = 'https://nebula-inbox-3146.
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'nebula-inbox-evidence');
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 6e4;
-const SOFT = process.env.QA_SOFT === '1', UNREAD = SOFT ? '#201a34' : '#231a45', UNREAD_RGB = SOFT ? [32, 26, 52] : [35, 26, 69];
+const UNREAD = '#201a34', UNREAD_RGB = [32, 26, 52];
 const CHANNELS = [{ id: 'trip', agent: 'hermes', name: '✈️ Trip', order: 0, createdAt: iso(now - 8e8), archived: false, pinned: false }];
 const AGENTS = [{ id: 'hermes', label: 'Wizard', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'a', hue: 260 } }];
 const T = {
@@ -45,11 +45,11 @@ async function open(browser, { shell, W, H, skin, look, alerts }) {
   const phone = shell === 'phone';
   const context = await browser.newContext({ viewport: { width: W, height: H }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', reducedMotion: 'reduce' });
   await context.routeWebSocket('**/*', w => w.close());
-  await context.addInitScript(({ skin, phone, now, soft }) => {
+  await context.addInitScript(({ skin, phone, now }) => {
     if (window !== top || sessionStorage.getItem('qa.seeded')) return; sessionStorage.setItem('qa.seeded', '1');
-    for (const [k, v] of Object.entries({ 'wos.shell': phone ? 'phone' : 'desktop', 'wux.shell': phone ? 'phone' : 'desktop', 'wos.desktop-view.v1': 'ai-apps', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': skin, ...(soft ? { 'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: { 'wizard/soft-unread-rows': true } }) } : {}),
+    for (const [k, v] of Object.entries({ 'wos.shell': phone ? 'phone' : 'desktop', 'wux.shell': phone ? 'phone' : 'desktop', 'wos.desktop-view.v1': 'ai-apps', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': skin,
       'wos.chat.drafts.v1': JSON.stringify({ 'new:qa3146': { text: 'Ideas for the next review', files: [], at: now } }) })) localStorage.setItem(k, v);
-  }, { skin, phone, now, soft: SOFT });
+  }, { skin, phone, now });
   const prefs = { migrations: { 'launcher-seed-v1': true, 'launcher.v1': true }, spaces: [], pinnedChats: [] };
   await context.route('**/*', async r => {
     const q = r.request(), u = new URL(q.url()), p = u.pathname, method = q.method();
@@ -152,7 +152,7 @@ async function toFolder(page, phone) {
   await page.mouse.move(5, 890); await nap(400);
 }
 const SIZES = [['phone', +(process.env.QA_PHONE_W || 393), 852], ['desktop', 1440, 900], ['desktop', 900, 800]];
-const ROLES = ['#100b21', '#231a45', '#201a34'];
+const ROLES = ['#100b21', '#201a34'];
 
 (async () => {
   const browser = await chromium.launch(), report = [];
@@ -241,7 +241,7 @@ const ROLES = ['#100b21', '#231a45', '#201a34'];
           assert.ok(n3.dot, 'Needs you keeps a status dot colour');
           if (t.draft) { const d = t.px.draft, hx = h => h.slice(1).match(/../g).map(x => parseInt(x, 16)); e.draft = d; assert.ok(dist(hx(d), [16, 11, 33]) >= 12 && dist(hx(d), UNREAD_RGB) >= 8, 'Draft stays distinct: ' + d); }
           if (!phone) { const cur = t.rows.find(r => r.cur); assert.ok(cur, 'a selected row'); e.sel = t.px['row:' + cur.id]; const hx = h => h.slice(1).match(/../g).map(x => parseInt(x, 16));
-            assert.ok(dist(hx(e.sel), [16, 11, 33]) >= 8 && dist(hx(e.sel), UNREAD_RGB) >= (SOFT ? 4 : 6), 'selected stays distinct: ' + e.sel);
+            assert.ok(dist(hx(e.sel), [16, 11, 33]) >= 8 && dist(hx(e.sel), UNREAD_RGB) >= 4, 'selected stays distinct: ' + e.sel);
             assert.equal(e.sel, '#221a39', 'the selected read row keeps its own wash'); assert.ok(+cur.weight < 600, 'and its regular title'); }
         }
       });
