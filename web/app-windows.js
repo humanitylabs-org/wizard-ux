@@ -133,6 +133,7 @@ window.WizCore.appParts.windows = function ({ $, $$, agentApp, agentWin, APP, ap
       el.classList.toggle('focus', id === d.focus && n > 1);
       el.classList.toggle('solo', n === 1);
       el.classList.toggle('full', !!d.full && id === d.focus);
+      el.classList.toggle('at-bottom', (!!d.full && id === d.focus) || k >= [0, 0, 1, 1, 2][n]); // its last row is the screen's (phone-sections.css, issue 3348)
       const t = $('.wt', el), wt = t && appVars.W[id].app !== 'chats' ? winTitle(appVars.W[id]) : null; if (wt !== null && t.textContent !== wt) t.textContent = wt;
     });
     const label = deskTitle(i); if (sec.getAttribute?.('aria-label') !== label) sec.setAttribute('aria-label', label);

@@ -49,7 +49,7 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
   /* Clicks inside a Chats window. Returns true when it handled the click. */
   function click(e, id) {
     // The lift of the hold that opened this sheet can land on one of its actions: only a new press picks one, in every
-    // list (issue 3356). First, so no action below is asked before it.
+    // list (issues 3350, 3356). First, so no action below is asked before it.
     if (chatVars.rowSheet?.byHold && e.detail !== 0 && e.target.closest('.ch-sheet')) return true;
     if (INC?.click(id, e)) return true;
     if (e.target.closest('.ch-back[data-incog-close]')) { chatsBack(W[id]); return true; }
@@ -168,6 +168,7 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
       return true;
     }
     const rb = e.target.closest('[data-obretry]'); if (rb) { H.toast('↻', OUTBOX.retryFeedback(OUTBOX.retry(rb.dataset.obretry)), 2400); return true; }
+    if (e.target.closest('[data-pjhold]') && justPressed()) return true; // a hold just opened this chat's actions sheet (issue 3350)
     if (typeof projects !== 'undefined' && projects?.click(e, id, w)) return true; // the Projects home and page (wizard-ux issue 3317)
     if (e.target.closest('[data-chunsent]')) { H.openUnsent?.(); return true; }
     if (e.target.closest('[data-chsent]') && justPressed()) return true; // a long-press/swipe just opened a Sent row's sheet (issue 1814)

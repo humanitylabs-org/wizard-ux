@@ -70,7 +70,7 @@ window.WizCore.appParts.deskbar = function ({ $, $$, ago, APP, applyLayout, appV
       const w = appVars.W[id]; if (w.app !== 'chats' && !CHATS.isHosted(id)) continue;
       const el = track.querySelector(`[data-chats="${id}"]`); if (!el) continue;
       if (!w.thread) { if (!el.contains(document.activeElement) && !CHATS.holdList(id)) renderChatList(w, el); }
-      else loadThread(w);
+      else { loadThread(w); CHATS.projectLive?.(w); }
     }
     appVars.desks.forEach((_, i) => applyLayout(i));
   });

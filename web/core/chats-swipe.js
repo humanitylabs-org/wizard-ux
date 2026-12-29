@@ -81,7 +81,7 @@ window.WizCore.chatsParts.swipe = function ({ ACT, addFiles, BOOM, ch, CH, chanS
     root.addEventListener('pointerover', e => { if (e.pointerType !== 'mouse') return; const row = e.target.closest?.('.ch-list [data-chopen]'); if (row && row !== root._warmRow) { root._warmRow = row; clearTimeout(root._warmT); root._warmT = setTimeout(() => LIVE.warm?.(row.dataset.chopen), 90); } });
     root.addEventListener('pointerdown', e => {
       const row = e.target.closest(ROW_MENU); if (!row || e.button > 0) return;
-      if (row.dataset.chopen) LIVE.warm?.(row.dataset.chopen);
+      const sid = row.dataset.chopen || row.dataset.pjthread, pj = !!row.dataset.pjthread; if (sid) LIVE.warm?.(sid);
       const wid = idOf(row);
       const wrap = row.closest('.ch-row-wrap');
       // A touch on another row (or the open one) first closes an open swipe, like Gmail.
@@ -90,7 +90,7 @@ window.WizCore.chatsParts.swipe = function ({ ACT, addFiles, BOOM, ch, CH, chanS
       // The AI chats pill bar (wizard-ux issue 2235): its lists' rows have no swipe; a sideways touch is the list's step.
       const pills = !!row.closest('.ch-list.ch-pills');
       const swipe = !!row.dataset.chopen && e.pointerType !== 'mouse' && ownerSwipe() && !pills;
-      chatVars.lp = { row, wrap, wid, sid: row.dataset.chopen, nid: row.dataset.chnotif, swipe, page: (e.pointerType === 'touch' && !!row.dataset.chchan && !!row.closest('.ch-list')?.querySelector('.ch-chan-tabs [data-chview]')) || pills, base: swipe && wasOpen ? -SWIPE_W : 0, pid: e.pointerId, pointerId: e.pointerId, touch: e.pointerType === 'touch', mouse: e.pointerType === 'mouse', at: Date.now(), x: e.clientX, y: e.clientY, dx: 0, far: 0, moved: false, t: setTimeout(() => holdNow(), 480) };
+      chatVars.lp = { row, wrap, wid, sid, nid: row.dataset.chnotif, swipe, page: (e.pointerType === 'touch' && !!row.dataset.chchan && !!row.closest('.ch-list')?.querySelector('.ch-chan-tabs [data-chview]')) || pills || pj, base: swipe && wasOpen ? -SWIPE_W : 0, pid: e.pointerId, pointerId: e.pointerId, touch: e.pointerType === 'touch', mouse: e.pointerType === 'mouse', at: Date.now(), x: e.clientX, y: e.clientY, dx: 0, far: 0, moved: false, t: setTimeout(() => holdNow(), 480) };
     });
     root.addEventListener('pointermove', e => {
       if (!chatVars.lp) return;
@@ -146,7 +146,7 @@ window.WizCore.chatsParts.swipe = function ({ ACT, addFiles, BOOM, ch, CH, chanS
       if (chatVars.lpHeld !== null) { chatVars.lpHeld = null; chatVars.lpUntil = Date.now() + 700; }
       if (!chatVars.lp) return; const q = chatVars.lp; chatVars.lp = null; clearTimeout(q.t);
       try { q.row.releasePointerCapture?.(q.pointerId); } catch (_) {}
-      q.row.style.transition = ''; q.row.style.transform = q.base ? `translateX(${-SWIPE_W}px)` : '';
+      q.row.style.transition = ''; q.row.style.transform = q.base ? `translateX(${-SWIPE_W}px)` : ''; if (!q.wrap) return; // (a project's card or chat has no swipe tray)
       if (q.base) { q.wrap.style.setProperty('--sw', `${SWIPE_W}px`); q.wrap.classList.remove('swiping'); q.wrap.classList.add('swiped'); chatVars.swipeOpen = { wid: q.wid, sid: q.sid, wrap: q.wrap }; swipeA11y(q.wrap, true); }
       else { q.wrap.style.setProperty('--sw', '0px'); q.wrap.classList.remove('swiping', 'swiped'); q.wrap.querySelector(':scope > .ch-swipe-acts')?.remove(); }
     };
