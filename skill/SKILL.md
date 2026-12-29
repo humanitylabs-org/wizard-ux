@@ -122,9 +122,9 @@ Voice & typing: speech-to-text, which microphone the phone uses, the text select
 
 ### Devices
 Devices: phone access over Tailscale (QR), each paired phone with last seen, Unpair, Pair another. (owner only).
-- Device access: connect a phone (scan the QR). Your phones: each with last seen and Unpair (removes it on Tailscale). Pair another phone shows the code again. Turn off device access leaves Tailscale (asks; chats stay).
+- Device access: connect a phone (scan the QR). Your phones: each with last seen and Unpair (removes it on Tailscale). Pair another phone shows the code again.
   - Pair another phone: opens the pairing pane again
-  - Turn off device access: asks to confirm, then every device loses access until you connect one again
+  - Turn off device access: asks, then every device loses access (chats stay); if the installer runs Tailscale it only opens Tailscale, to remove devices there
 
 ### Connections
 Connections: the agents on this Wizard, what each one may use, how apps are linked to each other, and other Wizards you can switch to. (owner only).

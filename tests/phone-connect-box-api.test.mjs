@@ -83,3 +83,16 @@ test('the component\'s default API is boxApi: Settings (no api given) shows Sign
   assert.match(el.innerHTML, /data-pc="start"[^>]*>Sign in to Tailscale/);
   assert.doesNotMatch(el.innerHTML, /can’t be set up/);
 });
+
+// wizard-ux issue 3336: only `managed: 'host'` says Wizard can't turn device access off on this box.
+test('managed stays in the view; a Mac setup answer (no helper there) is host-managed; a helper box is not', async () => {
+  const host = box({ service: { step: 'serving', managed: 'host', wizard_url: 'https://w.tail1.ts.net' }, mac: null });
+  assert.equal(host.PC.norm((await host.PC.boxApi()('status')).data).managed, 'host');
+  const helper = box({ service: { step: 'serving', wizard_url: 'https://w.tail1.ts.net' }, mac: null });
+  assert.equal(helper.PC.norm((await helper.PC.boxApi()('status')).data).managed, '');
+  const mac = box({ service: { step: 'unavailable' }, mac: { step: 'off' } });
+  const api = mac.PC.boxApi();
+  assert.equal(mac.PC.norm((await api('status')).data).managed, 'host');
+  mac.mac = { step: 'phone_seen', address: 'w.tail1.ts.net', phones: [] };
+  assert.equal(mac.PC.norm((await api('status')).data).managed, 'host', 'also on later checks');
+});

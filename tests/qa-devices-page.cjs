@@ -10,6 +10,10 @@
 // a plain note, no promised update), desktop (the page is "Devices": each phone with name and last seen, Unpair on each row,
 // "Pair another phone" opens the web/phone/ pane beside the chat with the connect QR), phone (412 px: the same
 // list; Pair another phone shows the same phone-connect's connect-another steps in place).
+// Turn off (wizard-ux#3336): desktop-host, narrow-host (900 px), phone-host: the installer runs Tailscale (managed host),
+// so the sheet leads to Tailscale's machines page, with no reset and no "Device access is off"; mac-host: the same when
+// the answer is the Mac setup page's relay (no `managed` in it); setup-host: the Setup app's sheet; helper-off,
+// phone-helper-off: a box with the helper still resets and says so.
 // Usage: QA_PLAYWRIGHT=<module> [QA_CHROMIUM=/usr/bin/chromium] [QA_OUT=dir] [QA_WEB=web dir] node tests/qa-devices-page.cjs
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -17,7 +21,7 @@ const { MODEL_OPTIONS } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://devices-page.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'devices-page-evidence');
-const CASES = (process.env.QA_CASES || 'mac,mac-switch-off,nowhere,desktop,phone,phone-off').split(',');
+const CASES = (process.env.QA_CASES || 'mac,mac-switch-off,nowhere,desktop,phone,phone-off,desktop-host,narrow-host,phone-host,mac-host,setup-host,helper-off,phone-helper-off').split(',');
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
 const SESSION = 'wizard_' + (now - 120e3) + '_aaaaaaaaaaaa';
@@ -29,19 +33,20 @@ const PHONES = [
 ];
 let phonesNow = PHONES;
 // The Mac setup page's own Phone Setup (relayed by the Mac window's door); null: no such door (404).
-let mac = null, service = null;
+let mac = null, service = null, managed = false, resets = 0;
 const view = () => ({ step: 'phone_seen', wizard_url: 'https://wizard-5.example.ts.net/', device_name: 'wizard-5.example.ts.net', phones: phonesNow,
-  install_url: 'https://tailscale.com/download', error: null });
+  install_url: 'https://tailscale.com/download', error: null, ...(managed ? { managed: 'host' } : {}) });
 
 async function runCase(browser, name) {
   const desktop = !name.startsWith('phone');   // mac and nowhere: a Wizard for Mac's desktop shell
   const entry = { name, errors: [], console: [], shots: [], outside: [] };
-  phonesNow = PHONES;
+  phonesNow = PHONES; managed = /-host$/.test(name) && name !== 'mac-host'; resets = 0;
   // wizard/devices-setup-steps (issue 2980) on for these; mac-switch-off is the same Mac with it off (today's page).
   const steps = ['mac', 'phone-off'].includes(name);
-  mac = ['mac', 'mac-switch-off'].includes(name) ? { step: 'off', this_device: 'wizard', phones: [], error: null } : null;
-  service = ['mac', 'mac-switch-off', 'nowhere'].includes(name) ? { step: 'unavailable', error: null, phones: [] } : name === 'phone-off' ? { step: 'off', error: null, phones: [] } : null;
-  const context = await browser.newContext(desktop ? { viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' }
+  mac = ['mac', 'mac-switch-off'].includes(name) ? { step: 'off', this_device: 'wizard', phones: [], error: null }
+    : name === 'mac-host' ? { step: 'phone_seen', this_device: 'wizard', address: 'wizard-5.example.ts.net', phones: PHONES, error: null } : null;
+  service = ['mac', 'mac-switch-off', 'nowhere', 'mac-host'].includes(name) ? { step: 'unavailable', error: null, phones: [] } : name === 'phone-off' ? { step: 'off', error: null, phones: [] } : null;
+  const context = await browser.newContext(desktop ? { viewport: name === 'narrow-host' ? { width: 900, height: 800 } : { width: 1440, height: 900 }, serviceWorkers: 'block' }
     : { viewport: { width: 412, height: 900 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block',
       userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' });
   try {
@@ -60,6 +65,7 @@ async function runCase(browser, name) {
       if (p === '/wizard/v1/ui-preferences') return r.fulfill({ json: { migrations: { 'launcher-seed-v1': true } } });
       if (p === '/wizard/v1/ui-preferences/seed') return r.fulfill({ json: { seeded: false, preferences: {} } });
       if (p === '/wizard/v1/setup/phone') return r.fulfill({ json: service || view() });
+      if (p === '/wizard/v1/setup/phone/reset') { resets++; return r.fulfill({ json: managed ? { ...view(), step: 'serving' } : { ...view(), step: 'off', wizard_url: null, phones: [] } }); }
       if (p === '/wizard/mac-setup/phone' || p === '/wizard/mac-setup/phone/start') {
         if (!mac) return r.fulfill({ status: 404, json: { error: 'not_found' } });
         if (method === 'POST' && mac.step === 'off') mac = { ...mac, step: 'signin', signin_url: 'https://login.tailscale.com/a/qa2979', device: 'wizard' };
@@ -88,6 +94,21 @@ async function runCase(browser, name) {
     page.on('pageerror', e => entry.errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error') entry.console.push(m.text().slice(0, 200)); });
     const shot = async n => { const f = path.join(out, `${name}-${n}.png`); await page.screenshot({ path: f }); entry.shots.push(f); };
+    if (name === 'setup-host') {
+      await page.goto(origin + prefix + 'setup/index.html');
+      await page.locator('[data-act="open-phone"]').click();
+      await page.locator('[data-act="menu"]').click();
+      await page.locator('#menuOff').click();
+      const sheet = page.locator('#sheet');
+      await sheet.waitFor({ timeout: 5000 }); await nap(400); await shot('1-sheet');
+      entry.sheet = (await sheet.innerText()).replace(/\s+/g, ' ');
+      assert.match(entry.sheet, /Turn off device access This Wizard can’t turn off device access by itself\..*Open Tailscale Cancel/);
+      const [tab] = await Promise.all([context.waitForEvent('page', { timeout: 10000 }), sheet.locator('#sheetGo').click()]);
+      assert.ok(tab); await sheet.waitFor({ state: 'hidden', timeout: 5000 }); await nap(500);
+      assert.ok(entry.outside.some(u => u === 'https://login.tailscale.com/admin/machines'), JSON.stringify(entry.outside));
+      assert.equal(resets, 0); assert.ok(!/Disconnected/.test(await page.locator('body').innerText()));
+      return entry;
+    }
     await page.goto(origin + prefix + (desktop ? '?session=' + SESSION : ''));
     await page.waitForFunction(d => (d ? !!window.__wux : !!window.__wos) && !!window.WosSettings && !!window.WosExperience?.state && !window.WosExperience.state.busy, desktop, { timeout: 30000 });
     await page.evaluate(() => (window.__wux?.openSettings || window.__wos?.openSettings)('phones'));
@@ -106,6 +127,36 @@ async function runCase(browser, name) {
       };
     });
     const until = async (fn, what, ms = 20000) => { const end = Date.now() + ms; let v; while (Date.now() < end) { try { v = await state(); if (await fn(v)) return v; } catch (_) {} await nap(300); } await shot('fail-' + what.replace(/\W+/g, '-')); throw new Error('timed out: ' + what + ' ' + JSON.stringify(v)); };
+    if (/-host$|helper-off$/.test(name)) {
+      const host = name.endsWith('-host');
+      const row = page.locator('[data-st="phones-off"]').filter({ visible: true });
+      await row.waitFor({ timeout: 20000 }); await nap(1000); await row.evaluate(n => n.scrollIntoView({ block: 'center' })); await nap(300); await shot('1-row');
+      entry.row = (await row.innerText()).replace(/\s+/g, ' ');
+      assert.ok(entry.row.includes(host ? 'Remove devices in Tailscale. Your chats stay here.' : 'Disconnects this Wizard from Tailscale. Your chats stay here.'), entry.row);
+      const sheet = page.locator('.st-confirm[aria-labelledby="phones-off-title"]').filter({ visible: true });
+      const said = () => page.evaluate(() => /Device access is off/.test(document.body.innerText));
+      await row.click(); await sheet.waitFor({ timeout: 5000 }); await nap(300); await shot('2-sheet');
+      entry.sheet = (await sheet.innerText()).replace(/\s+/g, ' ').trim();
+      await sheet.locator('[data-st="phones-off-cancel"]').click(); await sheet.waitFor({ state: 'detached', timeout: 5000 });
+      assert.equal(resets, 0, 'Cancel changes nothing');
+      await row.click(); await sheet.waitFor({ timeout: 5000 });
+      if (host) {
+        assert.equal(entry.sheet, 'Turn off device access This Wizard can’t turn off device access by itself. Your devices reach it through your Tailscale account: remove the ones that should lose access in Tailscale. Your chats stay here. Cancel Open Tailscale');
+        const [tab] = await Promise.all([context.waitForEvent('page', { timeout: 10000 }), sheet.getByText('Open Tailscale').click()]);
+        assert.ok(tab, 'a new tab');
+        await sheet.waitFor({ state: 'detached', timeout: 5000 });
+        for (let i = 0; i < 10; i++) { assert.equal(await said(), false, 'no claim that access is off'); await nap(150); }
+        assert.ok(entry.outside.some(u => u === 'https://login.tailscale.com/admin/machines'), JSON.stringify(entry.outside));
+        assert.equal(resets, 0, 'no reset');
+      } else {
+        assert.equal(entry.sheet, 'Turn off device access? Every device loses access to this Wizard until you connect one again. Your chats stay here. Cancel Turn off');
+        await sheet.locator('[data-st="phones-off-confirm"]').click();
+        const end = Date.now() + 5000; while (!(await said()) && Date.now() < end) await nap(50);
+        assert.equal(await said(), true, 'the toast'); assert.equal(resets, 1);
+        await shot('3-off');
+      }
+      return entry;
+    }
     if (name === 'nowhere') {
       const v = await until(v => /can’t be set up/.test(v.text), 'the unavailable note');
       await nap(300); await shot('1-unavailable');
