@@ -186,7 +186,7 @@ window.WizCore.liveParts.seen = function ({  }) {
       ...(typeof item.firstRequest === 'string' ? { firstRequest: item.firstRequest.slice(0, 400) } : {}),
       // wizard-ux issue 1808: the newest answer was to the owner's reply that asked for none (live.js quietReply).
       ...(item.wizard_quiet_reply === true || item.quietReply === true ? { quietReply: true } : {}),
-      ...(item.recap === true ? { recap: true } : {}),
+      ...(item.wizard_recap === true || item.recap === true ? { recap: true } : {}),
     };
   }
 
