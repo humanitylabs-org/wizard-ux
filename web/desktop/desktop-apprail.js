@@ -172,7 +172,11 @@
   function opened(id) {
     const r = state.rest; if (!r) return false;
     keep({ rest: null });
-    return (barNow() || id === r.app) && bringBack(r.was);
+    if (!(barNow() || id === r.app) || !bringBack(r.was)) return false;
+    // (known again before it is on screen: one of the two closed in the narrow window still ends it, closedSide)
+    const o = r.was.app2 || CHATS, first = r.was.app2 ? r.was.first : r.was.chats === 'left';
+    seen = { left: first ? o : id, right: first ? id : o, live: false };
+    return true;
   }
   // id on a side (the other side keeps what it shows; id already on the other side swaps them)
   function place(id, side) {

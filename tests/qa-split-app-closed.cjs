@@ -120,6 +120,7 @@ const hideSide = (p, id) => p.evaluate(id => { const s = window.WosAppRail.state
         ['AI Chats on a side, wide first', 'wizard', 'home', null, 'wide first'],
         ['wide, then another app', 'notes', 'chats', null, 'other'], ['second app closed there', 'notes', 'chats', null, 'closed'],
         ['looked, then hidden', 'notes', 'chats', null, 'hidden'],
+        ['back, then closed', 'notes', 'chats', null, 'back closed'], ['AI Chats on a side, back, then closed', 'wizard', 'chats', null, 'back closed'],
       ]) {
         b = await start(browser, ['importer', 'notes']); const p = b.page, at = `look, ${name}`, slug = name.replace(/[^a-z]+/gi, '-'), shot = n => p.screenshot({ path: path.join(out, `look-${slug}-${n}.png`) });
         await imp(p); await p.evaluate(id => window.WosAppRail.openSplit(id), second); await nap(1800); if (prepare) { await prepare(p); await nap(500); }
@@ -132,9 +133,14 @@ const hideSide = (p, id) => p.evaluate(id => { const s = window.WosAppRail.state
         if (order === 'closed') { await p.evaluate(() => { const x = window.__wux; x.closeDesktop(x.ws.findIndex(d => d.wins.some(w => x.wins[w]?.appId === 'notes'))); }); await nap(800); }
         if (order === 'other') await open(p, 'messenger'); else if (order === 'tile') { await tile('apps')(p); await nap(1200); } else await imp(p);
         if (order === 'hidden') { await p.keyboard.press('Escape'); await nap(1000); await imp(p); }
+        if (order === 'back closed') {
+          // (closed for good while still narrow: wide again, no half is left and it opens alone)
+          await p.evaluate(() => { const x = window.__wux; x.closeDesktop(x.ws.findIndex(d => d.wins.some(w => x.wins[w]?.appId === 'importer'))); }); await nap(1000);
+          await wide(p); l = await look(p); await shot('closed-wide'); assert.deepEqual([l.app, l.app2, l.app2Id, l.chats, l.split], [null, null, null, null, false], `${at}: no half left ${JSON.stringify(l)}`); await imp(p);
+        }
         if (!['wide first', 'other'].includes(order)) await wide(p);
         await p.mouse.move(800, 500); await nap(500); l = await look(p); await shot('after');
-        if (['other', 'closed', 'hidden'].includes(order)) assert.deepEqual([l.app?.id, l.app2, l.split], [order === 'other' ? 'messenger' : 'importer', null, false], `${at}: alone ${JSON.stringify(l)}`);
+        if (['other', 'closed', 'hidden', 'back closed'].includes(order)) assert.deepEqual([l.app?.id, l.app2, l.split], [order === 'other' ? 'messenger' : 'importer', null, false], `${at}: alone ${JSON.stringify(l)}`);
         else { assert.deepEqual(l, before, `${at}: the split as it was`); if (order !== 'reload') assert.equal(await field(p, 'importer').inputValue(), 'kept', at); }
         assert.deepEqual(b.entry.errors, []); await b.context.close(); console.log('PASS', at);
       }
