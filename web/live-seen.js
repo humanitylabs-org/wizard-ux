@@ -106,6 +106,8 @@ window.WizCore.liveParts.seen = function ({  }) {
       if (typeof s.firstRequest === 'string') s.firstRequest = s.firstRequest.slice(0, 400); else delete s.firstRequest;
       // wizard-ux issue 1808: the box's quiet-reply mark (live.js quietReply), only ever true.
       if (s.quietReply !== true) delete s.quietReply;
+      // wizard-ux issue 3349: a project chat's reply that only recaps the threads it opened (core/chats-projects.js), only ever true.
+      if (s.recap !== true) delete s.recap;
       // A box still serving the older list keeps Markdown links in the line: show their words (wizard-os issue 974).
       if (typeof s.preview === 'string') s.preview = s.preview.replace(/!?\[([^\]\n]*)\]\((?:[^()\s]|\([^()\s]*\))*(?:\s+"[^"\n]*")?\)/g, '$1');
       return s;
@@ -184,6 +186,7 @@ window.WizCore.liveParts.seen = function ({  }) {
       ...(typeof item.firstRequest === 'string' ? { firstRequest: item.firstRequest.slice(0, 400) } : {}),
       // wizard-ux issue 1808: the newest answer was to the owner's reply that asked for none (live.js quietReply).
       ...(item.wizard_quiet_reply === true || item.quietReply === true ? { quietReply: true } : {}),
+      ...(item.recap === true ? { recap: true } : {}),
     };
   }
 

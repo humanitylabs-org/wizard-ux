@@ -398,3 +398,32 @@ test('#3317 a chat made in a project keeps its agent through a reload, before th
   assert.deepEqual(plain(lists({ key: 'tap:1' })), [0, []], 'the tap names no agent'); assert.deepEqual(plain(lists({ key: 'o1', agent: 'host-ops' })), [0, ['mine']]);
   again.t0.on = false; assert.deepEqual(plain(lists({ key: 'o1', agent: 'host-ops' })), [0, []], 'off: a reply makes no row, as before'); delete MEMBERS.n1;
 });
+
+// Smart inbox places the project's own threads (wizard-ux issue 3349): the real list model with the real started / recap facts.
+test('#3349 a chat the project opened is Inbox from its first reply, for every agent kind; never while it works, silent, or in no project', () => {
+  const said = (id, o = {}) => ({ id, at: NOW, status: 'completed', previewRole: 'assistant', preview: 'Three hotels.', messageCount: 2, lastAssistantAt: new Date(NOW).toISOString(), attention: { state: 'done', ask: 'Three hotels.' }, ...o });
+  const place = (s, { sent = null, on = true, ...o } = {}) => { MEMBERS[s.id] = s.id.endsWith('stray') ? [] : [{ 'host-ops': 'ops', box: 'boxed', locked: 'locked' }[s.agent] || 'trip']; const W = projects({ on, chans: ['trip', 'ops', 'boxed', 'locked'].map(id => CHAN(id)), ...o }).ctx.WizCore; return M.placeOf(s, sent, { smart: true, needs: x => x.attention?.state === 'needs_you', working: x => x.status === 'running', started: W.projectStarted, recap: W.projectRecap }); };
+  assert.equal(place(said('wizard_agent_a')), 'inbox');
+  for (const agent of ['host-ops', 'box', 'locked']) assert.equal(place(said('wizard_agent_' + agent, { agent })), 'inbox', agent);
+  assert.equal(place(said('wizard_agent_a', { attention: null })), 'inbox', 'no status line');
+  assert.equal(place(said('wizard_agent_a', { status: 'running' })), 'sent', 'still working');
+  assert.equal(place(said('wizard_agent_a', { preview: '[SILENT]' })), 'sent');
+  assert.equal(place(said('wizard_agent_stray')), 'sent', 'opened by the agent in no project');
+  assert.equal(place(said('wizard_schedule_a')), 'sent', 'filed in it, not opened by it');
+  assert.equal(place(said('wizard_agent_a'), { on: false }), 'sent', 'Projects off: as before');
+  assert.equal(place(said('wizard_agent_a'), { chans: [CHAN('trip', { archived: true })] }), 'sent', 'an archived project');
+  assert.equal(place(said('wizard_agent_a'), { sent: [{ state: 'done', at: NOW - 1, text: 'thanks', rules: [] }] }), 'sent', 'his own words in it: the usual rules');
+});
+
+test('#3349 the project\'s recap of its threads stays out of Inbox; a separate result, a decision or a failure does not', () => {
+  const lead = (o = {}) => ({ id: 'coord', at: NOW, status: 'completed', previewRole: 'assistant', preview: 'Started three threads.', messageCount: 2, lastAssistantAt: new Date(NOW).toISOString(), attention: { state: 'done', ask: 'Started three threads.' }, ...o });
+  const asked = [{ state: 'done', at: NOW - 1, text: 'Can you start three test threads?', rules: ['question'] }];
+  const place = (s, on = true) => { const W = projects({ on }).ctx.WizCore; return M.placeOf(s, asked, { smart: true, needs: x => x.attention?.state === 'needs_you', started: W.projectStarted, recap: W.projectRecap }); };
+  assert.equal(place(lead({ recap: true })), 'sent');
+  assert.equal(place(lead()), 'inbox', 'a separate result');
+  for (const agent of ['host-ops', 'box', 'locked']) assert.equal(place(lead({ recap: true, agent })), 'sent', agent);
+  assert.equal(place(lead({ recap: true, attention: { state: 'needs_you', ask: 'Which hotel?' } })), 'inbox', 'a decision');
+  assert.equal(place(lead({ recap: true, status: 'failed' })), 'inbox', 'a failure');
+  assert.equal(place(lead({ recap: true, id: 'elsewhere' })), 'inbox', 'only a project\'s own chat recaps');
+  assert.equal(place(lead({ recap: true }), false), 'inbox', 'Projects off: as before');
+});
