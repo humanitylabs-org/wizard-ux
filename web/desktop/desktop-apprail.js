@@ -193,9 +193,9 @@
     if (ok && !state.tip) { keep({ tip: true }); toast('Tip: new apps open on the right. Lock right to keep it.', 6000); }
     return ok;
   }
-  /* Switch wizard/apps-beside-chats (wizard-ux issue 3341, off by default): a click on an app's row while AI chats is the
-   * one thing showing keeps AI chats, on the left. Only the split is made ready here; the row then opens its app by its
-   * own path (layouts/ai-apps/desktop-tabs.js), which lands on the right. false: nothing done, the app replaces AI chats. */
+  /* Switch wizard/apps-beside-chats (wizard-ux issue 3341, off by default): an app picked in the column while AI chats is
+   * the one thing showing keeps AI chats, on the left. Only the split is made ready here; the column then opens the app
+   * by its own path (layouts/ai-apps/desktop.js keepChats), which lands on the right. false: nothing done, the app replaces AI chats. */
   const besideOn = () => (root.dataset.tweaks || '').split(' ').includes('wizard/apps-beside-chats');
   function beside(id) {
     if (!besideOn() || barNow() || !id || id === CHATS || !appFor(id) || roleNode('app')) return false;

@@ -289,7 +289,10 @@ export default function desktop(api) {
   /* The window arrangement buttons and the Mac title-bar strip; layouts/ai-apps/desktop-modes.js. */
   const { macHoles, paintModes, bindLate: modesLate } = modesPart({ aadVars, api, cTop, cX, doc, el, gbar: () => gbarApi, MODE_LABELS, modeBars, panes, pTop, pX, root, sTop, top, windowMode });
   /* A slow app's placeholder, the apps column on the right and the orb's place; layouts/ai-apps/desktop-column.js. */
-  const { chrome, cv, fb, fitOrbGlyph, hBack, hMid, near, orbAt, orbBox, orbBtn, paintOrbIdentity, pLoad, pLoadT, scene, tidyBtn, tidyS, tidyW, toast, toastU, toastW, vChats, vChatsN, vOne, vtAll, vtFoot, vtList } = columnPart({ api, desks, doc, el, feedBox, icon, shade, side, top });
+  // An app picked in the Apps column (a row or its + sheet) with AI chats alone, not in its own Full screen: AI chats
+  // stays, on the left (switch wizard/apps-beside-chats, wizard-ux issue 3341)
+  const keepChats = id => { if (!gbarApi?.chatsFull?.()) globalThis.WosAppRail?.beside?.(id); };
+  const { chrome, cv, fb, fitOrbGlyph, hBack, hMid, near, orbAt, orbBox, orbBtn, paintOrbIdentity, pLoad, pLoadT, scene, tidyBtn, tidyS, tidyW, toast, toastU, toastW, vChats, vChatsN, vOne, vtAll, vtFoot, vtList } = columnPart({ api, desks, doc, el, feedBox, icon, keepChats, shade, side, top });
 
   /* ---------- the sidebar's width: open, the rail, or open over the page (narrow) ---------- */
   let folded = api.storage.get('folded') === true, peek = false;
@@ -574,7 +577,7 @@ export default function desktop(api) {
   let manual = api.storage.get('vtManual') === true;
   let vtDrawn = '';
   /* The open-apps column: its rows, moving them and dragging to rearrange; layouts/ai-apps/desktop-tabs.js. */
-  const { closeDesk, dropTo, oneApp, paintOneChats, paintTools, paintVt, bindLate: tabsLate } = tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText, behindThread, closeAll, closeMenu, desks, el, FEED, flip, focusLeave, gbar: () => gbarApi, goApp, goHome, host, icon, metaOf, one, oneBar, oneBack, oneSplit, openAppMenu, orbBox, paneFrame, panelWindow, pTools, retileSoon, railWide, root, setPins, shownDesks, top, vChats, vChatsN, vOne, vtAll, vtList, vtTabs });
+  const { closeDesk, dropTo, oneApp, paintOneChats, paintTools, paintVt, bindLate: tabsLate } = tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText, behindThread, closeAll, closeMenu, desks, el, FEED, flip, focusLeave, goApp, goHome, host, icon, keepChats, metaOf, one, oneBar, oneBack, oneSplit, openAppMenu, orbBox, paneFrame, panelWindow, pTools, retileSoon, railWide, root, setPins, shownDesks, top, vChats, vChatsN, vOne, vtAll, vtList, vtTabs });
   appmenuLate({ dropTo, paintVt });
   let winsDesk = null, winsN = 0;
   // An app showing its companion (Video Editor's video + Feedback) takes the full width, as if Wider were

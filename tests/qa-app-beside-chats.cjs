@@ -65,6 +65,13 @@ const CASES = {
     await thread(p); await p.locator(row('notes')).focus(); await p.keyboard.press('Enter'); await nap(1500); beside(await look(p), 'notes', '', 'Enter on the row');
     await p.locator('.aad-ptop .aad-px').click(); await nap(1200); await p.keyboard.press('Alt+1'); await nap(1500); beside(await look(p), 'wizard-mail', '', '⌥1');
   },
+  'the + Add an app sheet': async (p, shot) => {
+    await p.evaluate(() => { localStorage.setItem('wos.skin.layout:ai-apps.pins', '["messenger"]'); }); await p.reload(); await nap(3500);
+    await thread(p); await draft(p, 'words'); assert.equal(await p.locator(row('notes')).count(), 0, 'Notes is not in the column');
+    await p.locator('.aad-vt .aad-vall').click(); await nap(700); await shot('sheet');
+    await p.locator('.vc-sheet').getByText('Notes', { exact: true }).first().click(); await nap(1800); await shot('after');
+    beside(await look(p), 'notes', 'words', 'picked in the + sheet');
+  },
   'app to app': async p => {
     await thread(p); await p.evaluate(() => window.__wux.openApp(window.WizCore.apps('desktop').APP['wizard-mail'])); await nap(1500);
     alone(await look(p), 'wizard-mail', 'opened another way'); await click(p, 'notes'); alone(await look(p), 'notes', 'AI Chats not showing');

@@ -58,7 +58,7 @@ export const FLOAT_INSET = Object.freeze({ phone: 96, desktop: 84 });
  * the stock ones. Desks declares nothing, so the dock keeps every stock swipe there. */
 export const ORB_SWIPES = Object.freeze({ up: 'home', side: null, down: null });
 
-export function viewChrome(api, { openIds, goOpen = null, inset = null, orb = null, swipes = null, micGlyph = false }) {
+export function viewChrome(api, { openIds, goOpen = null, inset = null, orb = null, swipes = null, micGlyph = false, opening = () => {} }) {   // (opening(id): just before the + sheet opens an app)
   const doc = document, root = doc.documentElement, shell = api.env.shell === 'desktop' ? 'desktop' : 'phone';
   const el = (tag, cls, attrs = {}) => { const n = doc.createElement(tag); if (cls) n.className = cls; for (const [k, v] of Object.entries(attrs)) { if (k === 'text') n.textContent = v; else n.setAttribute(k, v); } return n; };
   const icon = (d, cls) => {
@@ -138,7 +138,7 @@ export function viewChrome(api, { openIds, goOpen = null, inset = null, orb = nu
     const go = el('button', 'vc-hit', { type: 'button', 'aria-label': 'Go to ' + a.name });
     go.append(tile(a), el('span', 'vc-name', { text: a.name }));
     const x = el('button', 'vc-close', { type: 'button', 'aria-label': 'Close ' + a.name, title: 'Close ' + a.name }); x.append(icon('M7 7l10 10M17 7 7 17', 'vc-ico'));
-    api.listen(go, 'click', () => { close(); (goOpen || (id => api.apps.openDesk ? api.apps.openDesk(id) : api.apps.open(id)))(a.id); });
+    api.listen(go, 'click', () => { close(); opening(a.id); (goOpen || (id => api.apps.openDesk ? api.apps.openDesk(id) : api.apps.open(id)))(a.id); });
     api.listen(x, 'click', () => { closing = true; try { api.apps.close?.(a.id); } finally { closing = false; } api.after(60, paint); });   // the sheet stays open (closing a desk briefly leaves Home)
     box.append(go, x);
     return box;
@@ -147,7 +147,7 @@ export function viewChrome(api, { openIds, goOpen = null, inset = null, orb = nu
   function row(a) {
     const b = el('button', 'vc-app' + (a.system ? ' vc-sys' : ''), { type: 'button', role: 'listitem', 'data-app': a.id, 'aria-label': 'Open ' + a.name });
     b.append(tile(a), el('span', 'vc-name', { text: a.name }));
-    api.listen(b, 'click', () => { const reuse = pick?.includeOpen && desks().some(d => d.id === a.id); close(); if (reuse && goOpen) goOpen(a.id); else if (api.apps.openAny && kindsOf()) api.apps.openAny(a.id); else if (api.apps.openDesk) api.apps.openDesk(a.id); else api.apps.open(a.id); });
+    api.listen(b, 'click', () => { const reuse = pick?.includeOpen && desks().some(d => d.id === a.id); close(); opening(a.id); if (reuse && goOpen) goOpen(a.id); else if (api.apps.openAny && kindsOf()) api.apps.openAny(a.id); else if (api.apps.openDesk) api.apps.openDesk(a.id); else api.apps.open(a.id); });
     return b;
   }
   /* Installed, by kind (Miguel, 2 Nov 2026: "the different types of apps", as the launcher groups them): Apps, Agent apps,
@@ -232,7 +232,7 @@ export function viewChrome(api, { openIds, goOpen = null, inset = null, orb = nu
       else out.push(el('p', 'vc-empty', { text: q ? 'Nothing in the App Store by that name.' : 'You have every app in the App Store.' }));
     }
     const all = el('button', 'vc-store', { type: 'button', text: 'Browse the App Store' });
-    api.listen(all, 'click', () => { close(); api.apps.openDesk('app-store'); });
+    api.listen(all, 'click', () => { close(); opening('app-store'); api.apps.openDesk('app-store'); });
     out.push(all);
     body.replaceChildren(...out);
   }
@@ -249,14 +249,14 @@ export function viewChrome(api, { openIds, goOpen = null, inset = null, orb = nu
     if (!pick || store) return;
     out.push(el('p', 'vc-empty vc-store-wait', { text: storeErr ? 'The App Store can’t be reached right now.' : 'Looking in the App Store…' }));
   }
-  const storeBtn = text => { const all = el('button', 'vc-store', { type: 'button', text }); api.listen(all, 'click', () => { close(); api.apps.openDesk('app-store'); }); return all; };
+  const storeBtn = text => { const all = el('button', 'vc-store', { type: 'button', text }); api.listen(all, 'click', () => { close(); opening('app-store'); api.apps.openDesk('app-store'); }); return all; };
   // the picker's last tile: + Get more = the App Store as it is (its own installed / open states)
   function moreTile() {
     const g = el('div', 'vc-list vc-list-more', { role: 'list', 'aria-label': 'Get more' });
     const b = el('button', 'vc-app vc-more', { type: 'button', role: 'listitem', 'aria-label': 'Get more apps in the App Store' });
     const t = el('span', 'vc-tile vc-tile-plus', { 'aria-hidden': 'true' }); t.append(icon('M12 5v14M5 12h14', 'vc-ico'));
     b.append(t, el('span', 'vc-name', { text: 'Get more' }));
-    api.listen(b, 'click', () => { close(); api.apps.openDesk('app-store'); });
+    api.listen(b, 'click', () => { close(); opening('app-store'); api.apps.openDesk('app-store'); });
     g.append(b); return g;
   }
   /** open(): the + sheet (Already open · Installed by kind · the App Store). open({ exclude, people }) (AI apps round 16):
