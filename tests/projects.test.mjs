@@ -7,6 +7,8 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { modelContext } from './fixtures/chats-list-model.mjs';
+import { createDocument } from './fixtures/mini-dom.mjs';
+import { runPart, scoped } from './fixtures/r5B-parts.mjs';
 import { channelBox, channelDevice, tick } from './two-devices.mjs';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
@@ -67,9 +69,9 @@ function projects({ kept = { drafts: {} }, sent = {}, on = true, chans = [CHAN('
   const P = ctx.WizCore.chatsParts.projects({
     actNeeds: s => !!s.needs, ago: () => '1h', AGS: () => ({ defaultId: () => 'hermes', isOther: a => !!a && a !== 'hermes' }), attOf: () => null, ch: id => (CH[id] ||= {}), chanAt: s => s.at, chanElsewhere: () => false, chanFace: c => FACE(c.name ?? c),
     chanFeedRows: (c, all) => { calls.push(['feed', c.id]); return all.filter(s => inChannel(c, s)); }, chanModelEmoji: async () => {}, chanOpen: () => null, channelsFor: (w, { archived = false } = {}) => chans.filter(c => !!c.archived === archived).map(c => ({ id: c.id, name: c.name })), chatsBack: w => { calls.push(['back', w.id]); w.thread = null; }, renderChatList: () => {}, chanStore: () => ({ channels: chans }), CHAN_STORE_MAX: 40, chatVars,
-    clip: (s, n) => String(s).slice(0, n), closeSpacePicker: () => {}, elOf: () => null, esc, ibTagFace: () => ({ ti: ' ch-ti-1', av: '<i></i>' }), H: { recordingFor: () => t0.rec }, ibThreadRow: s => `<a data-chopen="${s.id}"></a>`, inChannel,
+    clip: (s, n) => String(s).slice(0, n), closeSpacePicker: () => {}, elOf: () => ({ clientWidth: width, querySelector: () => null }), esc, ibTagFace: () => ({ ti: ' ch-ti-1', av: '<i></i>' }), H: { recordingFor: () => t0.rec }, ibThreadRow: s => `<a data-chopen="${s.id}"></a>`, inChannel,
     isWorking: s => !s.archived && s.status === 'running', LIVE: { pinAgent: (sid, a) => calls.push(['pin', sid, a]), session: sid => rows.find(s => s.id === sid) || null, sessionsFor: a => rows.filter(s => a ? s.agent === a : true), chanStore: { chat: async (id, sid, route) => { calls.push(['chat', id, sid, route]); if (t0.chat) return t0.chat(id, sid); const to = sid || `n${++t0.n}`; MEMBERS[to] = [id]; return to; }, editNote: async (id, change) => { const c = chans.find(x => x.id === id), note = change(c.note || ''); if (note === null) return { ok: false, changed: true }; c.note = note; return { ok: true }; }, patch: async b => { calls.push(['patch', b]); return { ok: true }; }, coordinator: async id => { calls.push(['coordinator', id]); return 'made-' + id; } } }, norm: s => String(s).toLowerCase(),
-    KIT, openChannelSheet: () => {}, openChat: (id, sid) => { calls.push(['open', id, sid]); openIt(id, sid); }, openNewDraft: id => openIt(id, '__new__'), saveDraft, setDraft: (id, text, files) => { Object.assign(CH[id], { draft: text, files }); saveDraft(id); }, OUTBOX: { forThread: sid => sent[sid] || [], onSent: f => hooks.push(f) }, owner: x => String(x).split('::')[0], renderThreadNow: () => {}, rowAgent, spaceAgent: s => s.agent, spaces: () => Object.values(SPACES), storeAgent: a => a, toast: (...a) => calls.push(['toast', ...a]), W: new Proxy({}, { get: (_, k) => W[k] }), CH, winAgent: w => agent || (w?.focus?.kind === 'agent' ? w.focus.key : ''),
+    KIT, openChannelSheet: () => {}, openChat: (id, sid) => { calls.push(['open', id, sid]); openIt(id, sid); }, openNewDraft: id => openIt(id, '__new__'), saveDraft, setDraft: (id, text, files) => { Object.assign(CH[id], { draft: text, files }); saveDraft(id); }, OUTBOX: { forThread: sid => sent[sid] || [], onSent: f => hooks.push(f) }, owner: x => String(x).split('::')[0], renderThreadLive: w => { calls.push(['live', w.id]); }, renderThreadNow: () => {}, rowAgent, spaceAgent: s => s.agent, spaces: () => Object.values(SPACES), storeAgent: a => a, toast: (...a) => calls.push(['toast', ...a]), W: new Proxy({}, { get: (_, k) => W[k] }), CH, winAgent: w => agent || (w?.focus?.kind === 'agent' ? w.focus.key : ''),
   });
   return { P, KIT, ctx, W, CH, calls, t0, kept, sent, openIt, went: sid => hooks.forEach(f => f({ sessionId: sid })), hear: k => (heard[k] || []).forEach(f => f({})), type: (text, files = []) => Object.assign(CH.w, { draft: text, files }), chatVars, page: (sid = 'coord') => P.page({ id: 'w', thread: sid }, { clientWidth: width }) };
 }
@@ -397,4 +399,52 @@ test('#3317 a chat made in a project keeps its agent through a reload, before th
   const lists = p => { PEND.set('n1', { at: Date.now(), kind: 'reply', text: 'mine', ...p }); const main = [], own = []; ctx.add(main, ''); ctx.add(own, 'host-ops'); return [main.length, own.map(s => s.title)]; };
   assert.deepEqual(plain(lists({ key: 'tap:1' })), [0, []], 'the tap names no agent'); assert.deepEqual(plain(lists({ key: 'o1', agent: 'host-ops' })), [0, ['mine']]);
   again.t0.on = false; assert.deepEqual(plain(lists({ key: 'o1', agent: 'host-ops' })), [0, []], 'off: a reply makes no row, as before'); delete MEMBERS.n1;
+});
+
+/* ---- a held chat in a project's Threads (wizard-ux issue 3350) ---- */
+test('on the phone a project\'s chats carry the hold menu, one the box does not list yet does not; the desktop\'s rows are as before', () => {
+  const kept = { drafts: { 'direct:new1': { text: 'half a thought', files: [] } }, 'wos.projects.new.v1': JSON.stringify({ new1: { p: 'trip', a: '', at: NOW } }) };
+  const held = html => [...html.matchAll(/<button type="button" class="ch-pjr" data-pjthread="([^"]+)"([^>]*)>/g)].map(m => [m[1], /data-pjhold aria-haspopup="dialog"/.test(m[2])]);
+  const phone = held(projects({ kept }).page().side), desk = held(projects({ kept, shell: 'desktop', width: 1200 }).page().side);
+  assert.ok(phone.length > 3); assert.deepEqual(phone.filter(([, h]) => !h).map(([id]) => id), ['new1'], 'every listed chat, not the draft');
+  assert.deepEqual(desk.map(([id]) => id), phone.map(([id]) => id)); assert.ok(desk.every(([, h]) => !h), 'none on the desktop');
+});
+
+// The real gesture and menu code (chats-swipe.js, chats-rowacts.js) over a project page's rows, for a chat of each agent kind.
+function heldPage() {
+  const doc = scoped(createDocument()); doc.documentElement.dataset.shell = 'phone'; doc.documentElement.dataset.skin = 'nebula';
+  doc.body.innerHTML = '<div data-chats="w"><div class="ch-pjside"><button class="ch-pjr" data-pjthread="main1" data-pjhold></button><button class="ch-pjr" data-pjthread="host1" data-pjhold></button><button class="ch-pjr" data-pjthread="box1" data-pjhold></button><button class="ch-pjr" data-pjthread="lock1" data-pjhold></button><button class="ch-pjr" data-pjthread="draft1"></button></div></div>';
+  const chatVars = { swipeOpen: null, lp: null, lpHeld: null, lpUntil: 0, rowSheet: null }, opened = [], timers = new Map(); let now = 1000, seq = 0;
+  const ctx = { document: doc, window: { WizCore: { chatsParts: {} }, WizComposerInput: { bind() {} } }, Date: { now: () => now }, Math, String, requestAnimationFrame: f => f(),
+    setTimeout: (f, ms) => { const n = ++seq; timers.set(n, { f, at: now + (ms || 0) }); return n; }, clearTimeout: n => { timers.delete(n); } };
+  const openRowSheet = (wid, sid, nid = '') => { opened.push([wid, sid]); chatVars.rowSheet = { wid, sid, nid, trigger: null }; };
+  const { out: acts } = runPart('web/core/chats-rowacts.js', 'chatsParts', 'rowacts', { chatVars, openRowSheet, track: { querySelector: () => null }, LIVE: { warm() {} } }, ctx);
+  const { out: swipe } = runPart('web/core/chats-swipe.js', 'chatsParts', 'swipe', { chatVars, CH: { w: {} }, ROW_MENU: acts.ROW_MENU, rowMenu: acts.rowMenu, LIVE: { warm() {}, session: () => null }, threadActions: () => ['done'], threadAct: (...a) => opened.push(['act', ...a]), openRowSheet, rowOf: () => ({}), readGuard: () => ({ touches: new Set() }), repaintList() {}, vib() {}, ACT: {}, esc: String }, ctx);
+  swipe.bindLate({ idOf: () => 'w', elOf: () => doc.body.firstElementChild }); swipe.bindGestures(doc.querySelector('[data-chats]'));
+  const ev = (sid, type, x = 200, y = 20) => doc.querySelector(`[data-pjthread="${sid}"]`).dispatchEvent({ type, bubbles: true, cancelable: true, button: 0, pointerType: 'touch', pointerId: 7, clientX: x, clientY: y, preventDefault() {} });
+  const wait = ms => { now += ms; for (const [n, t] of [...timers]) if (t.at <= now) { timers.delete(n); t.f(); } };
+  return { ev, wait, opened, chatVars, row: sid => doc.querySelector(`[data-pjthread="${sid}"]`) };
+}
+test('a hold opens that chat\'s own menu, for the main agent and a host-profile, container and restricted one; its lift is marked', () => {
+  for (const sid of ['main1', 'host1', 'box1', 'lock1']) {
+    const h = heldPage(); h.ev(sid, 'pointerdown'); h.wait(480);
+    assert.deepEqual(h.opened, [['w', sid]]); assert.equal(h.chatVars.rowSheet.byHold, true); assert.equal(h.chatVars.rowSheet.trigger, h.row(sid), 'closing it returns to the held row');
+    h.ev(sid, 'pointerup'); assert.equal(h.chatVars.lpHeld, null); assert.ok(h.chatVars.lpUntil > 1480, 'the lift is no tap');
+  }
+});
+test('a tap, a scroll, a scroll the browser takes over, a sideways finger and a draft open no menu', () => {
+  const none = (what, f) => { const h = heldPage(); f(h); h.wait(900); assert.deepEqual(h.opened, [], what); assert.equal(h.chatVars.rowSheet, null, what); };
+  none('tap', h => { h.ev('main1', 'pointerdown'); h.wait(120); h.ev('main1', 'pointerup'); });
+  none('scroll', h => { h.ev('main1', 'pointerdown'); h.wait(100); h.ev('main1', 'pointermove', 200, 40); });
+  none('native scroll', h => { h.ev('main1', 'pointerdown'); h.wait(100); h.ev('main1', 'pointercancel'); });
+  none('sideways', h => { h.ev('main1', 'pointerdown'); h.ev('main1', 'pointermove', 90, 20); h.wait(600); h.ev('main1', 'pointerup', 90, 20); });
+  none('draft', h => { h.ev('draft1', 'pointerdown'); });
+});
+test('the open project page is painted again when its threads change, and not under a finger or an open menu', () => {
+  const h = projects(); h.openIt('w', 'coord'); const paints = () => h.calls.filter(c => c[0] === 'live').length, w = h.W.w, was = MEMBERS.inb;
+  h.P.page(w, { clientWidth: 390 }); h.P.live(w); assert.equal(paints(), 0, 'nothing changed');
+  try {
+    MEMBERS.inb = []; h.chatVars.rowSheet = { wid: 'w' }; h.P.live(w); assert.equal(paints(), 0, 'its menu is open'); h.chatVars.rowSheet = null;
+    h.P.live(w); assert.equal(paints(), 1); h.t0.on = false; h.P.live(w); assert.equal(paints(), 1, 'switched off: nothing');
+  } finally { MEMBERS.inb = was; }
 });

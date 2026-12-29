@@ -25,7 +25,7 @@ window.WizCore.projectNote = {
     return m ? `${i ? i + '\n\n' : ''}## Memory\n${m}` : i;
   },
 };
-window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, ch, chanAt, chanElsewhere, chanFace, chanFeedRows, chanModelEmoji, chanOpen, channelsFor, chanStore, CHAN_STORE_MAX, chatsBack, chatVars, clip, closeSpacePicker, elOf, esc, H, ibTagFace, ibThreadRow, inChannel, isWorking, KIT, LIVE, norm, openChannelSheet, openChat, openNewDraft, OUTBOX, owner, renderChatList, renderThreadNow, rowAgent, saveDraft, setDraft, spaceAgent, spaces, storeAgent, toast, W, winAgent }) {
+window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, ch, chanAt, chanElsewhere, chanFace, chanFeedRows, chanModelEmoji, chanOpen, channelsFor, chanStore, CHAN_STORE_MAX, chatsBack, chatVars, clip, closeSpacePicker, elOf, esc, H, ibTagFace, ibThreadRow, inChannel, isWorking, KIT, LIVE, norm, openChannelSheet, openChat, openNewDraft, OUTBOX, owner, renderChatList, renderThreadLive, renderThreadNow, rowAgent, saveDraft, setDraft, spaceAgent, spaces, storeAgent, toast, W, winAgent }) {
   const GENERAL = '__general__', RECENT = 5, DONE_SHOWN = 8, WIDE = 900;
   const NOTE = window.WizCore.projectNote;
   const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
@@ -340,7 +340,10 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
   function threadList(c, v, list, ids) {
     const by = { needs: [], running: [], draft: [], done: [] };
     for (const s of list) by[stateOf(s, ids)].push(s);
-    const row = (s, k) => `<button type="button" class="ch-pjr" data-pjthread="${esc(s.id)}" data-morph-key="pjr:${esc(s.id)}" data-pjstate="${k}"><i aria-hidden="true"></i><span><b>${esc(s.title || 'New chat')}</b><small>${esc(clip(lineOf(s, k), 120))}</small></span><time>${esc(ago(chanAt(s)))}</time></button>`;
+    // On the phone a hold opens the chat's own actions menu, as in Inbox (wizard-ux issue 3350; ROW_MENU, core/chats-rowacts.js).
+    // One the box does not list yet (`pj`: a draft, or being sent) has none.
+    const menu = s => (!s.pj && document.documentElement.dataset.shell === 'phone' ? ' data-pjhold aria-haspopup="dialog"' : '');
+    const row = (s, k) => `<button type="button" class="ch-pjr" data-pjthread="${esc(s.id)}"${menu(s)} data-morph-key="pjr:${esc(s.id)}" data-pjstate="${k}"><i aria-hidden="true"></i><span><b>${esc(s.title || 'New chat')}</b><small>${esc(clip(lineOf(s, k), 120))}</small></span><time>${esc(ago(chanAt(s)))}</time></button>`;
     const done = v.pjAll === c.id ? by.done : by.done.slice(0, DONE_SHOWN);
     return `<section class="ch-pjt" data-pjpart="threads"><header><h3>Threads</h3><button type="button" data-pjchat aria-label="New chat in this project">${PLUS}<span>New chat</span></button></header>`
       + (list.length ? [['needs', 'Needs you', by.needs], ['running', 'Running', by.running], ['draft', 'Draft', by.draft], ['done', 'Done', done]].filter(([k]) => by[k].length).map(([k, t, rows]) => `<div class="ch-pjg" data-pjgroup="${k}"><h4>${t}<small>${by[k].length}</small></h4>${rows.map(s => row(s, k)).join('')}</div>`).join('')
@@ -351,7 +354,15 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
   const tabsAt = html => (document.documentElement.dataset.shell === 'desktop' ? { head: '', bar: html } : { head: html, bar: '' });
   /* The page around the coordinator's thread, or null when `w` shows no project: `head` / `bar` its tabs (one column), `side` its
    * panel, `empty` the first-open line, `cls` / `attr` for the thread, `name` for the header and the message box. */
-  function page(w, el) {
+  function page(w, el) { const p = pageOf(w, el); if (p) ch(w.id).pjSide = p.side; return p; }
+  /* The phone's live changes (web/app-deskbar.js) re-read an open thread, not the project around it: a chat moved,
+   * archived or snoozed from its menu left Threads only at the next list read (wizard-ux issue 3350). Painted again when
+   * what the page lists has changed, never under a finger or an open menu. */
+  function live(w) {
+    if (!on() || !byThread(w?.thread) || chatVars.lp?.wid === w.id || chatVars.rowSheet?.wid === w.id) return;
+    const el = elOf(w.id), p = el && pageOf(w, el); if (p && p.side !== ch(w.id).pjSide) renderThreadLive(w);
+  }
+  function pageOf(w, el) {
     const c = byThread(w?.thread); if (!c) return null;
     if (listAgent(c)) LIVE.pinAgent?.(c.coordinator, listAgent(c)); // (a page opened again after a reload: its agent before its first read)
     const v = ch(w.id), wide = (el?.clientWidth || 0) >= WIDE, ids = inboxIds(), list = threadsOf(c), name = nameOf(c), mine = allRows(listAgent(c)).find(s => s.id === c.coordinator && rowAgent(s) === feedOf(c).agent);
@@ -404,5 +415,5 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
   function typed(id, field) { const ed = ch(id).pjEdits?.[byThread(W[id]?.thread)?.id + ':' + field.dataset.pjtext]; if (ed) ed.text = field.value; }
   const isCoordinator = sid => !!byThread(sid);
   try { window.WizCore.projectTitle = title; window.WizCore.projectNew = sid => on() && !!made()[sid]; window.WizCore.projectAgent = sid => made()[sid]?.a || ''; window.WizCore.projectArchived = archived; } catch (_) {}
-  return { chosen, click, hello, homeBody, homeOn, isCoordinator, newPick, on, open, page, painted, rec, settle, typed };
+  return { chosen, click, hello, homeBody, homeOn, isCoordinator, live, newPick, on, open, page, painted, rec, settle, typed };
 };
