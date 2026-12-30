@@ -69,7 +69,7 @@ function projects({ kept = { drafts: {} }, sent = {}, on = true, chans = [CHAN('
   const P = ctx.WizCore.chatsParts.projects({
     actNeeds: s => !!s.needs, ago: () => '1h', AGS: () => ({ defaultId: () => 'hermes', isOther: a => !!a && a !== 'hermes' }), attOf: () => null, ch: id => (CH[id] ||= {}), chanAt: s => s.at, chanElsewhere: () => false, chanFace: c => FACE(c.name ?? c),
     chanFeedRows: (c, all) => { calls.push(['feed', c.id]); return all.filter(s => inChannel(c, s)); }, chanModelEmoji: async () => {}, chanOpen: () => null, channelsFor: (w, { archived = false } = {}) => chans.filter(c => !!c.archived === archived).map(c => ({ id: c.id, name: c.name })), chatsBack: w => { calls.push(['back', w.id]); w.thread = null; }, renderChatList: () => {}, chanStore: () => ({ channels: chans }), CHAN_STORE_MAX: 40, chatVars,
-    clip: (s, n) => String(s).slice(0, n), closeSpacePicker: () => {}, elOf: () => ({ clientWidth: width, querySelector: () => null }), esc, ibTagFace: () => ({ ti: ' ch-ti-1', av: '<i></i>' }), H: { recordingFor: () => t0.rec }, ibThreadRow: s => `<a data-chopen="${s.id}"></a>`, inChannel,
+    clip: (s, n) => String(s).slice(0, n), closeSpacePicker: () => {}, elOf: () => ({ clientWidth: width, querySelector: () => null }), esc, ibTagFace: () => ({ ti: ' ch-ti-1', av: '<i></i>' }), H: { recordingFor: () => t0.rec }, pinMark: () => '<i class="ch-ib-pin"></i>', ibThreadRow: s => `<a data-chopen="${s.id}"></a>`, inChannel,
     isWorking: s => !s.archived && s.status === 'running', LIVE: { pinAgent: (sid, a) => calls.push(['pin', sid, a]), session: sid => rows.find(s => s.id === sid) || null, sessionsFor: a => rows.filter(s => a ? s.agent === a : true), chanStore: { chat: async (id, sid, route) => { calls.push(['chat', id, sid, route]); if (t0.chat) return t0.chat(id, sid); const to = sid || `n${++t0.n}`; MEMBERS[to] = [id]; return to; }, editNote: async (id, change) => { const c = chans.find(x => x.id === id), note = change(c.note || ''); if (note === null) return { ok: false, changed: true }; c.note = note; return { ok: true }; }, patch: async b => { calls.push(['patch', b]); return { ok: true }; }, coordinator: async id => { calls.push(['coordinator', id]); return 'made-' + id; } } }, norm: s => String(s).toLowerCase(),
     KIT, openChannelSheet: () => {}, openChat: (id, sid) => { calls.push(['open', id, sid]); openIt(id, sid); }, openNewDraft: id => openIt(id, '__new__'), saveDraft, setDraft: (id, text, files) => { Object.assign(CH[id], { draft: text, files }); saveDraft(id); }, OUTBOX: { forThread: sid => sent[sid] || [], onSent: f => hooks.push(f) }, owner: x => String(x).split('::')[0], renderThreadLive: w => { calls.push(['live', w.id]); }, renderThreadNow: () => {}, rowAgent, spaceAgent: s => s.agent, spaces: () => Object.values(SPACES), storeAgent: a => a, toast: (...a) => calls.push(['toast', ...a]), W: new Proxy({}, { get: (_, k) => W[k] }), CH, winAgent: w => agent || (w?.focus?.kind === 'agent' ? w.focus.key : ''),
   });
@@ -109,15 +109,30 @@ test('#3317 beside the conversation where there is room, else tabs: in the phone
   assert.ok(!narrow.head && /role="tablist"/.test(narrow.bar)); assert.ok(!phone.bar && /role="tablist"/.test(phone.head));
 });
 
-test('#3317 the Projects home: New project, then a card per project with description, needs-you count; one-off chats under them', () => {
+const said = html => Object.fromEntries([...html.matchAll(/data-chchan="([^"]+)"[\s\S]*?<span class="ch-pjc-s">([\s\S]*?)<\/button>/g)].map(m => [m[1], m[2].replace(/<[^>]+>/g, '')]));
+test('#3317 the Projects home: New project, then a card per project with its counts, never its description (#3368); one-off chats under them', () => {
   const t = projects({ chans: [CHAN('trip', { coordinator: 'coord', note: 'Lisbon in April.\n\n## Memory\nPrefer trains.' }), { id: 'alerts', kind: 'alerts', agent: 'hermes', name: 'Alerts' }], rows: ROWS().filter(s => !s.agent) });
   const html = t.P.homeBody(t.W.w), at = s => html.indexOf(s);
   assert.ok(at('data-pjnew') >= 0 && at('data-pjnew') < at('ch-pjc"') && at('ch-pjc"') < at('Other chats'));
   assert.equal((html.match(/data-chchan="trip"/g) || []).length, 1); assert.doesNotMatch(html, /alerts/, 'Alerts is no project');
-  assert.match(html, /ch-pjc-d">Lisbon in April\.<[\s\S]*1 needs you[\s\S]*1 running/);
+  assert.equal(said(html).trip, '5 chats · 1 needs you · 1 running'); assert.doesNotMatch(html, /Lisbon in April/);
   assert.deepEqual([...html.matchAll(/data-chopen="([^"]+)"/g)].map(m => m[1]), ['other'], 'only the chats in no project');
   const none = projects({ chans: [] });
   assert.match(none.P.homeBody(none.W.w), /data-pjnew[\s\S]*Projects keep an ongoing effort in one place/);
+});
+
+test('#3368 the pinned projects stand on top of Inbox: the home\'s own cards, once each, in pin order, with the pin mark', () => {
+  const pins = [CHAN('ops', { pinned: true, pinOrder: 1, coordinator: 'c-ops' }), CHAN('trip', { pinned: true, pinOrder: 0, coordinator: 'coord', note: 'Lisbon in April.' }), CHAN('boxed'), CHAN('locked', { pinned: true, pinOrder: 2, archived: true })];
+  const t = projects({ chans: pins }), html = t.P.inboxPins(t.W.w), ids = [...html.matchAll(/data-chchan="([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(ids, ['trip', 'ops'], 'not the unpinned one, not the archived one');
+  assert.equal(html.match(/ch-ib-pin/g).length, 2); assert.doesNotMatch(html, /Lisbon/);
+  const home = t.P.homeBody(t.W.w); assert.deepEqual(said(html), Object.fromEntries(Object.entries(said(home)).filter(([k]) => ids.includes(k))), 'a routed agent\'s project too: the same words in both places');
+  assert.equal(home.match(/data-chchan="(trip|ops|boxed)"/g).length, 3, 'Projects keeps them all'); assert.equal(home.match(/ch-ib-pin/g).length, 2);
+  assert.equal(said(html).ops, '3 chats · 1 needs you · 1 running');
+  assert.deepEqual(t.calls.filter(c => c[0] === 'feed'), [], 'no read per card');
+  pins[1].pinned = false; assert.doesNotMatch(t.P.inboxPins(t.W.w), /"trip"/); assert.match(t.P.homeBody(t.W.w), /"trip"/, 'unpinned: only the shortcut goes');
+  assert.equal(projects().P.inboxPins({ id: 'w' }), '', 'no pins: nothing'); assert.equal(projects({ on: false, chans: pins }).P.inboxPins({ id: 'w' }), '', 'off: nothing');
+  assert.equal(said(projects({ chans: [CHAN('trip', { pinned: true, pinOrder: 0 })], rows: [] }).P.inboxPins({ id: 'w' })).trip, 'No chats yet');
 });
 
 test('#3317 Chats opens on Projects once; the view the owner picks after that stays. Off: nothing settles, opens or draws', () => {
@@ -332,7 +347,7 @@ test('#3317 the words left in a project\'s new chat are its thread\'s draft: und
   const again = projects({ chans, rows: [], kept: t.kept }); // (a reload)
   assert.deepEqual(groups(again.page().side), [{ state: 'draft', head: 'Draft', n: 1, ids: ['n1'] }]); assert.match(again.page().side, /Book the train[\s\S]*Not sent yet/);
   chans[0].count = 3; // (the box counts its empty chats too: its own, the draft and the unused one)
-  assert.match(again.P.homeBody(again.W.w), /Nothing started yet/, 'a draft is no chat yet');
+  assert.match(again.P.homeBody(again.W.w), /No chats yet/, 'a draft is no chat yet');
   for (const k of ['n1', 'n2', 'n3']) delete MEMBERS[k];
 });
 

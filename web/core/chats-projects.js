@@ -6,7 +6,8 @@
  *     chats in no project;
  *   - the New project sheet (a name and what it is about) and a new chat's Project picker;
  *   - the project page: the coordinator's own thread (core/chats-threadpaint.js) with the project's name, its message box
- *     and its instructions, memory and threads, beside the conversation where there is room, else as tabs over it.
+ *     and its instructions, memory and threads, beside the conversation where there is room, else as tabs over it;
+ *   - the pinned projects on top of Inbox, as the same cards (wizard-ux issue 3368).
  * createChats (core/chats.js) calls this once with the closure names it reads. Loaded before chats.js by both shells.
  * The look is the switch's own CSS (web/tweaks/wizard/projects/tweak.css). Switch off: nothing here draws or acts. */
 'use strict';
@@ -25,7 +26,7 @@ window.WizCore.projectNote = {
     return m ? `${i ? i + '\n\n' : ''}## Memory\n${m}` : i;
   },
 };
-window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, ch, chanAt, chanElsewhere, chanFace, chanFeedRows, chanModelEmoji, chanOpen, channelsFor, chanStore, CHAN_STORE_MAX, chatsBack, chatVars, clip, closeSpacePicker, elOf, esc, H, ibTagFace, ibThreadRow, inChannel, isWorking, KIT, LIVE, norm, openChannelSheet, openChat, openNewDraft, OUTBOX, owner, renderChatList, renderThreadLive, renderThreadNow, rowAgent, saveDraft, setDraft, spaceAgent, spaces, storeAgent, toast, W, winAgent }) {
+window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, ch, chanAt, chanElsewhere, chanFace, chanFeedRows, chanModelEmoji, chanOpen, channelsFor, chanStore, CHAN_STORE_MAX, chatsBack, chatVars, clip, closeSpacePicker, elOf, esc, H, ibTagFace, ibThreadRow, inChannel, isWorking, KIT, LIVE, norm, openChannelSheet, openChat, openNewDraft, OUTBOX, owner, pinMark, renderChatList, renderThreadLive, renderThreadNow, rowAgent, saveDraft, setDraft, spaceAgent, spaces, storeAgent, toast, W, winAgent }) {
   const GENERAL = '__general__', RECENT = 5, DONE_SHOWN = 8, WIDE = 900;
   const NOTE = window.WizCore.projectNote;
   const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
@@ -151,15 +152,29 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
     const o = w ? W[owner(w.id)] || w : null, base = { id: '__projects__', focus: o?.agent ? { kind: 'agent', key: o.agent } : null };
     return channelsFor(base).map(c => rec(c.id)).filter(Boolean);
   }
+  /* A card is two lines: name and last activity, then how many chats, how many need you and how many run. What the project
+   * is about shows on its page only (wizard-ux issue 3368). */
   function card(c, rows, ids, cur) {
     const mine = threadsOf(c, rows).filter(s => s.pj !== 'draft'), many = Math.max(mine.length, (c.count || 0) - (c.coordinator ? 1 : 0) - Object.keys(made()).filter(sid => fresh(sid)?.id === c.id).length), f = feedOf(c), co = c.coordinator ? rows.find(s => s.id === c.coordinator && rowAgent(s) === f.agent) : null;
     const live = (co ? [co, ...mine] : mine).filter(s => !s.archived), n = { needs: 0, running: 0, done: 0 };
     for (const s of live) n[stateOf(s, ids)]++;
-    const at = Math.max(Date.parse(c.createdAt) || 0, ...live.map(s => chanAt(s) || 0)), about = NOTE.split(c.note).instructions.split('\n')[0];
+    const at = Math.max(Date.parse(c.createdAt) || 0, ...live.map(s => chanAt(s) || 0));
     const open = !!cur && (cur === c.coordinator || mine.some(s => s.id === cur)), label = chanFace(c).label || nameOf(c);
-    const st = (n.needs ? `<span class="ch-pjc-need">${n.needs} need${n.needs === 1 ? 's' : ''} you</span>` : '') + (n.running ? `<span class="ch-pjc-run">${n.running} running</span>` : '');
-    return { at, pinned: !!c.pinned, pinOrder: c.pinOrder || 0, html: `<button type="button" class="ch-pjc${open ? ' cur' : ''}" data-chchan="${esc(c.id)}" data-morph-key="pjc:${esc(c.id)}"${open ? ' aria-current="page"' : ''} aria-haspopup="dialog" aria-keyshortcuts="Shift+F10">${icon(c)}<span class="ch-pjc-b"><span class="ch-pjc-l"><b>${esc(label)}</b><time>${esc(at ? ago(at) : '')}</time></span>`
-      + `<span class="ch-pjc-d">${esc(about ? clip(about, 140) : many ? `${many} chat${many === 1 ? '' : 's'}` : 'Nothing started yet')}</span>${st ? `<span class="ch-pjc-s">${st}</span>` : ''}</span></button>` };
+    const two = [`<span>${many ? `${many} chat${many === 1 ? '' : 's'}` : 'No chats yet'}`, n.needs && `<span><b class="ch-pjc-need">${n.needs} need${n.needs === 1 ? 's' : ''} you</b>`, n.running && `<span>${n.running} running`].filter(Boolean).join(' ·</span> ') + '</span>';
+    return { at, pinned: !!c.pinned, pinOrder: c.pinOrder || 0, html: `<button type="button" class="ch-pjc${open ? ' cur' : ''}" data-chchan="${esc(c.id)}" data-morph-key="pjc:${esc(c.id)}"${open ? ' aria-current="page"' : ''} aria-haspopup="dialog" aria-keyshortcuts="Shift+F10">${icon(c)}<span class="ch-pjc-b"><span class="ch-pjc-l"><b>${esc(label)}</b>${c.pinned ? pinMark() : ''}<time>${esc(at ? ago(at) : '')}</time></span><span class="ch-pjc-s">${two}</span></span></button>` };
+  }
+  // The cards of `list`, pinned first in pin order, then the ones used last. `rows`: the list's own chats.
+  function cardsOf(list, rows) {
+    const ids = inboxIds(), cur = chatVars.rowCur, own = new Map();
+    const all = list.map(c => { const a = listAgent(c); if (a && !own.has(a)) own.set(a, allRows(a)); return card(c, a ? own.get(a) : rows, ids, cur); })
+      .sort((a, b) => Number(b.pinned) - Number(a.pinned) || (a.pinned ? a.pinOrder - b.pinOrder : b.at - a.at));
+    return all.length ? `<div class="ch-pjcs">${all.map(x => x.html).join('')}</div>` : '';
+  }
+  const listRows = w => allRows((W[owner(w.id)] || w).agent || '');
+  // The pinned projects on top of Inbox (wizard-ux issue 3368; '' = none). They are no chats: no count reads them.
+  function inboxPins(w) {
+    const list = on() ? projectsFor(w).filter(c => c.pinned) : [];
+    return list.length ? `<section class="ch-pjpins" aria-label="Pinned projects">${cardsOf(list, listRows(w))}</section>` : '';
   }
   // Archived projects, folded under everything else (the Folders page's own fold): Restore brings one back.
   const isArchived = id => !!chanStore()?.channels?.find(c => c.id === id)?.archived;
@@ -179,12 +194,10 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
   }
   function homeBody(w) {
     if (!chanStore()) return '<div class="ch-empty">Your projects show here once your Wizard answers.</div>';
-    const ids = inboxIds(), rows = allRows((W[owner(w.id)] || w).agent || ''), cur = chatVars.rowCur, own = new Map();
-    const list = projectsFor(w).map(c => { const a = listAgent(c); if (a && !own.has(a)) own.set(a, allRows(a)); return card(c, a ? own.get(a) : rows, ids, cur); })
-      .sort((a, b) => Number(b.pinned) - Number(a.pinned) || (a.pinned ? a.pinOrder - b.pinOrder : b.at - a.at));
+    const rows = listRows(w), cards = cardsOf(projectsFor(w), rows);
     const others = rows.filter(s => !s.archived && !byThread(s.id) && inChannel({ general: true }, s)).sort(newest);
     return `<section class="ch-pjh" data-part="projects-home"><button type="button" class="ch-pjnew" data-pjnew aria-haspopup="dialog">${PLUS}<span>New project</span></button>`
-      + (list.length ? `<div class="ch-pjcs">${list.map(x => x.html).join('')}</div>` : '<p class="ch-pj-teach">Projects keep an ongoing effort in one place: one chat to talk to, its own instructions and memory.</p>')
+      + (cards || '<p class="ch-pj-teach">Projects keep an ongoing effort in one place: one chat to talk to, its own instructions and memory.</p>')
       + '</section>'
       + (others.length ? `<section class="ch-sec ch-act ch-ib ch-tb-main ch-pjo open" data-sec="projOther"><button type="button" class="ch-pjo-h" data-chchan="${GENERAL}"><span>Other chats</span><small>${others.length}</small><i aria-hidden="true"></i></button><div class="ch-sec-b">${others.slice(0, RECENT).map(s => ibThreadRow(s, 0)).join('')}</div></section>` : '') + archivedSec(w);
   }
@@ -423,5 +436,5 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
   // looked at here, so what it asks is in view (wizard-ux issue 3351). Back returns to the tab he left.
   function opened(wid, sid, back) { if (!back && isCoordinator(sid)) ch(wid).pjTab = 'chat'; }
   try { window.WizCore.projectTitle = title; window.WizCore.projectNew = sid => on() && !!made()[sid]; window.WizCore.projectAgent = sid => made()[sid]?.a || ''; window.WizCore.projectArchived = archived; window.WizCore.projectStarted = started; window.WizCore.projectRecap = recap; } catch (_) {}
-  return { chosen, click, hello, homeBody, homeOn, isCoordinator, live, newPick, on, open, opened, page, painted, rec, settle, typed };
+  return { chosen, click, hello, homeBody, homeOn, inboxPins, isCoordinator, live, newPick, on, open, opened, page, painted, rec, settle, typed };
 };
