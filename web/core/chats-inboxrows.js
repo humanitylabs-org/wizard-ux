@@ -776,5 +776,5 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
   function inboxRowsFacts() { return ibFacts(); }
   // The row menu's word for a thread's pin (core/chats.js openRowSheet): Pin to top while the switch is on.
   function ibPinWord(pinned) { return pinned ? 'Unpin' : 'Pin to top'; }
-  return { archivedRowsBody, ibMark, ibPinWord, ibPlaceWord, ibRecArchive, ibRecRow, ibRow, ibTagFace, ibThreadRow, inboxRowsBody, inboxRowsClick, inboxRowsFacts, tagRowsBody };
+  return { archivedRowsBody, ibMark, IB_PIN_MARK, ibPinWord, ibPlaceWord, ibRecArchive, ibRecRow, ibRow, ibTagFace, ibThreadRow, inboxRowsBody, inboxRowsClick, inboxRowsFacts, tagRowsBody };
 };

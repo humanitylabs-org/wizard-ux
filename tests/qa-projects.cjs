@@ -21,6 +21,11 @@
 //     tap opens the chat, a scroll or a sideways finger opens nothing, the hold's lift picks nothing wherever it lands;
 //     Remove from project and Move to project file that chat, on its own agent, and its messages stay. On the desktop
 //     these rows have no menu, as before. Real touches (CDP).
+//   QA_PART=pins (wizard-ux#3368): no pin, Inbox shows no project; projects pinned from their menu stand on top of Inbox,
+//     above Drafts and the chats, once each, in pin order, with the pin mark; a card is two lines (name and time; chats,
+//     need you, running) here and on Projects, whole on one line at the narrowest list; a tap opens the project, Back is
+//     Inbox; pins outlive a reload; Unpin takes the card out of Inbox only; the chats and the counts never change.
+//     QA_SWITCH=off: the same pins on the box, nothing drawn.
 //   off: Chats opens on Inbox, the menu says Folders, nothing is made or claimed.
 // Shots and report.json go to QA_OUT.
 const assert = require('node:assert/strict');
@@ -37,9 +42,13 @@ const CHANNELS = [
   { id: 'research', agent: 'hermes', name: '🔎 Research', order: 1, createdAt: iso(now - 8e8), archived: false, pinned: false },
 ];
 const AGENTS = [{ id: 'hermes', label: 'Wizard', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'a', hue: 260 } }];
-const DRAFTS = process.env.QA_PART === 'drafts', NEEDS = process.env.QA_PART === 'needs', HOLD = process.env.QA_PART === 'hold';
+const DRAFTS = process.env.QA_PART === 'drafts', NEEDS = process.env.QA_PART === 'needs', HOLD = process.env.QA_PART === 'hold', PINS = process.env.QA_PART === 'pins';
 const ASK = 'Which hotel should I book, the Lisboa or the Alfama?';
 if (DRAFTS || HOLD) { AGENTS.push({ id: 'philosopher', label: 'Philosopher', route: 'host-profile', harness: 'hermes', privacy: 'standard', status: 'running', model: { provider: 'openai-codex', model: 'synthetic-philosopher' }, appearance: { glyph: 'p', hue: 40 } }); CHANNELS.push({ id: 'stoics', agent: 'philosopher', name: '🏛️ Stoics', order: 2, createdAt: iso(now - 8e8), archived: false, pinned: false, coordinator: 'qa-stoics-lead' }); CHANNELS[0].coordinator = 'qa-trip-lead'; }
+// QA_PART=pins: pinned on the box already when the switch is off; a long name, and one with two-figure counts.
+const LONG = '🏠 The whole kitchen and bathroom renovation with all three contractors';
+if (PINS) { CHANNELS.push({ id: 'house', agent: 'hermes', name: LONG, order: 2, createdAt: iso(now - 8e8), archived: false, pinned: false }, { id: 'empty', agent: 'hermes', name: '🌱 Garden', order: 3, createdAt: iso(now - 3e8), archived: false, pinned: false }); if (process.env.QA_SWITCH === 'off') CHANNELS.slice(0, 2).forEach((c, i) => Object.assign(c, { pinned: true, pinOrder: i })); for (const c of CHANNELS.slice(0, 3)) c.note = 'What ' + c.id + ' is about, in the words he typed'; }
+const house = () => Object.fromEntries(Array.from({ length: 24 }, (_, i) => ['qa-house' + i, { title: 'House job ' + (i + 1), at: now - (200 + i) * M, tags: ['house'], ...(i < 12 ? { status: 'waiting_for_approval' } : i < 23 ? { status: 'running' } : {}), msgs: [['user', 'Job ' + (i + 1), 0], ['assistant', 'Shall I?', 30]] }]));
 const fresh = () => ({
   'qa-both': { title: 'Hotel near the conference', at: now - 20 * M, tags: ['trip', 'research'], msgs: [['user', 'Find a hotel near the venue', 0], ['assistant', 'Three options.', 30]] },
   'qa-trip': { title: 'Weather for the trip', at: now - 40 * M, tags: ['trip'], msgs: [['user', 'Weather in Lisbon tomorrow?', 0], ['assistant', 'Sunny.', 30]] },
@@ -62,7 +71,7 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
     for (const shell of SHELLS) {
       const phone = shell === 'phone', stem = `${shell}${NARROW && !phone ? '-narrow' : ''}-projects-${ON ? 'on' : 'off'}`;
       const entry = { stem, errors: [], refused: [], writes: [], runs: [], steps: {} }; report.cases.push(entry);
-      const filed = {}, threads = HOLD ? { ...fresh(), ...many() } : ON ? { 'qa-none': fresh()['qa-none'] } : fresh(), CH = Object.fromEntries((ON && !DRAFTS && !NEEDS && !HOLD ? [] : CHANNELS).map(c => [c.id, structuredClone(c)]));
+      const filed = {}, threads = HOLD ? { ...fresh(), ...many() } : PINS ? { ...fresh(), ...house() } : ON ? { 'qa-none': fresh()['qa-none'] } : fresh(), CH = Object.fromEntries((ON && !DRAFTS && !NEEDS && !HOLD && !PINS ? [] : CHANNELS).map(c => [c.id, structuredClone(c)]));
       if (NEEDS) {
         const lead = (tag, title, ask) => ({ title, at: now - 10 * M, tags: [tag], msgs: [['user', 'Plan it with me', 0], ['assistant', ask || 'All planned.', 30]], ...(ask ? { attention: { state: 'needs_you', ask } } : {}) });
         Object.assign(threads, fresh(), { 'trip-lead': lead('trip', 'Trip', ASK), 'research-lead': lead('research', 'Research') });
@@ -105,6 +114,8 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
             if (method === 'PATCH' && p === '/wizard/v1/channels') {
               const c = CH[b.id]; if (!c) return r.fulfill({ status: 404, json: { error: 'channel_not_found' } });
               if (typeof b.archived === 'boolean') { c.archived = b.archived; if (b.archived) c.archivedAt = iso(Date.now()); else delete c.archivedAt; }
+              if (b.pinned === true && !c.pinned) Object.assign(c, { pinned: true, pinOrder: Object.values(CH).filter(x => x.pinned).reduce((m, x) => Math.max(m, x.pinOrder + 1), 0) });
+              if (b.pinned === false) { c.pinned = false; delete c.pinOrder; }
               if ('noteWas' in b && b.noteWas !== (c.note || '')) return r.fulfill({ status: 409, json: { error: 'note_changed' } });
               if (typeof b.note === 'string') { if (b.note.trim()) c.note = b.note.trim(); else delete c.note; }
               if (typeof b.claimCoordinator === 'string' && !c.coordinator) c.coordinator = b.claimCoordinator;
@@ -157,7 +168,7 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
         await nap(900);
         const S = entry.steps;
         const shot = async name => { await page.evaluate(() => document.fonts.ready); await nap(300); await page.screenshot({ path: path.join(out, `${stem}-${name}.png`) }); };
-        const center = sel => page.evaluate(s => { const n = [...document.querySelectorAll(s)].find(x => x.getClientRects().length); n?.scrollIntoView?.({ block: 'center' }); const r = n.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; }, sel);
+        const center = sel => page.evaluate(s => { const n = [...document.querySelectorAll(s)].find(x => x.getClientRects().length); if (!n) throw new Error('not on screen: ' + s); n.scrollIntoView?.({ block: 'center' }); const r = n.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; }, sel);
         const tapAt = async sel => { const p = await center(sel); if (phone) await page.touchscreen.tap(p.x, p.y); else await page.mouse.click(p.x, p.y); await nap(700); };
         const seen = sel => page.locator(sel).filter({ visible: true });
         const list = () => page.evaluate(() => { const L = [...document.querySelectorAll('.ch-list')].find(n => n.getClientRects().length); return { title: L?.querySelector('.ch-tbar-t span')?.textContent || '', pills: [...(L?.querySelectorAll('.ch-ppill') || [])].map(n => n.textContent.trim()), on: L?.querySelector('.ch-ppill.on')?.textContent.trim() || '', cards: [...(L?.querySelectorAll('.ch-pjc') || [])].map(n => n.innerText.replace(/\s+/g, ' ').trim()), other: [...(L?.querySelectorAll('.ch-pjo [data-chopen]') || [])].map(n => n.dataset.chopen), first: L?.querySelector('.ch-scroll button')?.innerText.trim() || '' }; });
@@ -190,7 +201,43 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
           assert.match(S.menu, /Folders/); assert.match(S.menu, /General/); assert.doesNotMatch(S.menu, /Project/);
           await tapAt('#chatsSwitch [data-csview="#trip"]'); await nap(900); await shot('3-folder');
           assert.equal(await seen('.ch-list .ch-ib-tag [data-chopen]').count(), 3, 'off: a folder is its plain list');
+          assert.equal(await page.locator('.ch-pjc').count(), 0, 'off: no project card');
           assert.equal(entry.writes.filter(x => x.method !== 'PUT').length, 0, 'off: nothing made or claimed ' + JSON.stringify(entry.writes));
+        } else if (PINS) {
+          const cards = () => page.evaluate(() => { const L = [...document.querySelectorAll('.ch-list')].find(n => n.getClientRects().length); return [...L.querySelectorAll('.ch-pjc')].map(n => {
+            const top = n.querySelector('.ch-pjc-l'), two = n.querySelector('.ch-pjc-s'), t = n.querySelector('time'), r = x => x.getBoundingClientRect(), b = n.querySelector('.ch-pjc-b');
+            return { id: n.dataset.chchan, name: n.querySelector('b').textContent, words: two?.innerText.replace(/\s+/g, ' ').trim() || '', pin: !!n.querySelector('.ch-ib-pin')?.getClientRects().length, h: Math.round(r(n).height), w: Math.round(r(n).width), lines: b.children.length, whole: !!two && two.scrollWidth <= two.clientWidth && r(two).height < 26 && [...two.children].every(x => r(x).right <= r(b).right + 1), px: two ? parseFloat(getComputedStyle(two).fontSize) : 0, time: r(t).right <= r(b).right + 1 && !!t.textContent, all: n.innerText }; }); });
+          const order = () => page.evaluate(() => { const L = [...document.querySelectorAll('.ch-list')].find(n => n.getClientRects().length); return [...L.querySelectorAll('.ch-pjc, [data-sec="drafts"], .ch-ib-row')].map(n => (n.matches('.ch-pjc') ? 'project' : n.matches('[data-sec]') ? 'drafts' : 'chat')).filter((x, i, a) => x !== a[i - 1]); });
+          const inbox = async () => { for (let i = 0; i < 4 && !(await seen('.ch-list .ch-ppill[data-chpill="inbox"]').count()); i++) await back(); await tapAt('.ch-list .ch-ppill[data-chpill="inbox"]'); await wait(list, l => l.title === 'Inbox', 'Inbox'); };
+          const state = () => page.evaluate(() => { const L = [...document.querySelectorAll('.ch-list')].find(n => n.getClientRects().length); return { rows: [...L.querySelectorAll('.ch-ib [data-chopen]')].map(n => n.dataset.chopen), pills: [...L.querySelectorAll('.ch-ppill')].map(n => n.textContent.trim()), title: L.querySelector('.ch-tbar-t')?.textContent.replace(/\s+/g, ' ').trim(), badge: window.WizCore.workspaceNav?.chatsCount?.(window.WizLive) }; });
+          const pin = async id => { await home(); await hold(`.ch-pjc[data-chchan="${id}"]`); await tapAt('.ch-sheet [data-rschpin]'); };
+          const twoLines = (c, where) => { assert.equal(c.lines, 2, where + ' two lines ' + JSON.stringify(c)); assert.ok(c.whole, where + ' counts whole ' + JSON.stringify(c)); assert.ok(c.time && c.px >= 12, where + ' ' + JSON.stringify(c)); assert.doesNotMatch(c.all, /is about, in the words/, where + ' no description'); };
+          // a draft, so Drafts stands in Inbox
+          await inbox(); await tapAt(phone ? '.ch-list [data-chfab]' : '.aad-new'); await page.locator('.ch-compose textarea').filter({ visible: true }).fill('Ask the plumber'); await nap(500); if (phone) await back(); await inbox();
+          await seen('.ch-list [data-sec="drafts"]').waitFor(); S.none = await state(); await shot('q1-no-pins'); assert.deepEqual(await order(), ['drafts', 'chat'], 'no pins: Inbox as it was');
+          for (const id of ['research', 'trip', 'house']) await pin(id);
+          S.home = await cards(); await shot('q2-projects'); S.home.forEach(c => twoLines(c, 'Projects ' + c.id));
+          assert.deepEqual(S.home.map(c => [c.id, c.pin]), [['research', true], ['trip', true], ['house', true], ['empty', false]]);
+          await inbox(); S.inbox = await cards(); await shot('q3-inbox'); await fits('inbox');
+          assert.deepEqual(S.inbox.map(c => c.id), ['research', 'trip', 'house'], 'once each, in pin order'); S.inbox.forEach(c => { twoLines(c, 'Inbox ' + c.id); assert.ok(c.pin, 'the pin mark'); });
+          assert.deepEqual(S.inbox.map(c => c.words), S.home.slice(0, 3).map(c => c.words), 'the same in both places'); assert.equal(S.inbox[1].words, '3 chats · 2 need you · 1 running'); assert.equal(S.inbox[2].words, '24 chats · 13 need you · 11 running');
+          assert.deepEqual(await order(), ['project', 'drafts', 'chat'], 'above Drafts and the chats'); assert.deepEqual(await state(), S.none, 'the chats and every count are as they were');
+          // narrow: the smallest phone, the desktop's list as narrow as it goes
+          const size = page.viewportSize(); if (phone) await page.setViewportSize({ width: 320, height: 640 }); else { await page.locator('.aad-grip[data-grip="side"]').focus(); for (let i = 0; i < 40; i++) await page.keyboard.press('ArrowLeft'); }
+          await nap(700); S.slim = await cards(); assert.ok(S.slim[0].w < 300, 'a narrow list ' + S.slim[0].w); await shot('q4-narrow'); S.slim.forEach(c => twoLines(c, 'narrow ' + c.id));
+          if (phone) await page.setViewportSize(size); await nap(500);
+          // opens as from Projects; Back is Inbox
+          await tapAt('.ch-list .ch-pjc[data-chchan="trip"]'); await wait(thread, t => t?.pj && /Trip/.test(t.box), 'Trip opens'); await shot('q5-open'); if (phone) { await back(); await wait(list, l => l.title === 'Inbox' && l.cards.length === 3, 'Back is Inbox'); }
+          await page.reload(); await page.waitForFunction(() => window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy); await nap(1500);
+          if (phone && !(await seen('.ch-list').count())) await tapAt('.sec-tile[data-sec="chats"]'); else if (!phone) await page.evaluate(() => window.__wux?.openChatsList?.());
+          await nap(900); await inbox(); await wait(cards, c => c.map(x => x.id).join() === 'research,trip,house', 'the pins outlive a reload');
+          // Unpin from Inbox: only the shortcut goes
+          await hold('.ch-list .ch-pjc[data-chchan="trip"]'); S.menu = await seen('.ch-sheet').innerText(); await shot('q6-menu'); assert.match(S.menu, /Unpin/); await tapAt('.ch-sheet [data-rschpin]');
+          await wait(cards, c => c.map(x => x.id).join() === 'research,house', 'Unpin takes its card out of Inbox'); await shot('q7-unpinned'); assert.deepEqual((await state()).rows, S.none.rows);
+          // pinned on another device meanwhile
+          Object.assign(CH.empty, { pinned: true, pinOrder: 9 }); await page.evaluate(() => { window.WizLive.chanStore.fresh(); window.WizLive.chanStore.pull(); }); await wait(cards, c => c.map(x => x.id).join() === 'research,house,empty', 'a pin from another device'); assert.match((await cards())[2].words, /^No chats yet$/);
+          await home(); assert.deepEqual((await cards()).map(c => c.id).sort(), ['empty', 'house', 'research', 'trip'], 'Projects keeps them all');
+          assert.deepEqual(patches().filter(x => 'pinned' in x).map(x => [x.id, x.pinned]), [['research', true], ['trip', true], ['house', true], ['trip', false]], 'only pins were written');
         } else if (NEEDS) {
           const ROW = '.ch-list [data-chopen="trip-lead"]';
           const inbox = async () => { for (let i = 0; i < 4 && !(await seen('.ch-list .ch-ppill[data-chpill="inbox"]').count()); i++) await back(); await tapAt('.ch-list .ch-ppill[data-chpill="inbox"]'); await seen(ROW).first().waitFor(); };
@@ -335,12 +382,12 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
           assert.deepEqual(patches().at(-1), { id: 'pj1', note: 'Redo the back garden by June.\n\n## Memory\nThe soil is clay.', noteWas: 'Redo the back garden by May. Budget 3000 euros.\n\n## Memory\nThe soil is clay.' }, 'the memory another device saved is kept');
           await wait(thread, t => /back garden by June/.test(t.words) && /soil is clay/.test(t.words), 'both parts show'); assert.equal(await page.locator('[data-pjtext]').count(), 0, 'the editor closed');
           await tab('chat');
-          S.one = await home(); await shot('7-one'); assert.equal(S.one.cards.length, 1); assert.match(S.one.cards[0], /Garden redesign.*Redo the back garden by June/);
+          S.one = await home(); await shot('7-one'); assert.equal(S.one.cards.length, 1); assert.match(S.one.cards[0], /Garden redesign/); assert.doesNotMatch(S.one.cards[0], /Redo the back garden/, 'its description stays inside the project (issue 3368)');
           // ---- three projects, with threads in every state
           CH.trip = { ...structuredClone(CHANNELS[0]), note: 'Lisbon in April, by train where possible.' }; CH.research = structuredClone(CHANNELS[1]); Object.assign(threads, fresh());
           await page.evaluate(() => { window.WizLive.chanStore.fresh(); window.WizLive.chanStore.pull(); return window.WizLive.refresh?.(); });
           S.three = await wait(list, l => l.cards.length === 3 && l.cards.some(c => /running/.test(c)), 'three cards'); await nap(500); await shot('8-three'); await fits('three');
-          const trip = S.three.cards.find(c => /^\W*Trip/.test(c)); assert.match(trip, /Lisbon in April/); assert.match(trip, /2 need you/); assert.match(trip, /1 running/);
+          const trip = S.three.cards.find(c => /^\W*Trip/.test(c)); assert.match(trip, /3 chats · 2 need you · 1 running$/); assert.doesNotMatch(trip, /Lisbon in April/);
           await tapAt('.ch-pjc[data-chchan="trip"]'); await wait(thread, t => t?.pj && /Trip/.test(t.box), 'Trip opens');
           await tab('threads'); S.trip = await wait(thread, t => t.groups.length === 2, 'its threads'); await shot('9-threads'); await fits('threads');
           assert.match(S.trip.groups[0], /^Needs you ?2/); assert.match(S.trip.groups[1], /^Running ?1.*Booking the flights/);
