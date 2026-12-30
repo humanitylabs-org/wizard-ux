@@ -37,12 +37,10 @@ window.WizCore.chatsParts.ready = function ({ actNeeds, actUnread, CH, chanAt, e
     // Unread chats count (humanitylabs-org/wizard-ux#2895, on for everyone): the one number is the distinct Inbox
     // chats that are unread (Chats' own unread rule: never a snoozed, working or read one, pinned or Needs you or
     // not); waiting tasks and read rows don't count. Chats alerts are added by the badge as before.
-    return unreadInbox(live);
-  }
-  function unreadInbox(live) {
-    const L = live || LIVE; let n = 0;
-    for (const id of inboxIds(L)) { const s = L?.session?.(id); if (s && !s.hidden && !s.archived && actUnread(s)) n++; }
-    return n;
+    // Only the chats Inbox draws (humanitylabs-org/wizard-ux#3366), as its title counts them: never inboxIds, which
+    // also holds the chat behind a waiting task's row and a chat still Working in Sent.
+    const drawn = window.WizCore.inboxRowsFacts?.()?.drawn;
+    return window.WizChatsListModel.unreadThreads(drawn ? drawn(g.ready) : g.ready, actUnread);
   }
   function activityReadyRows(live) { return activityReadyGroups(live)?.ready || null; }
   function activityReadyGroups(live) {

@@ -275,7 +275,7 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
   // The onboarding Meet chat holds the Wizard's scripted lines but no Hermes message until the owner types to it, so its
   // row looks unanswered: once setup is done it still waits in Inbox like any answered chat (wizard-ux#3165).
   const ibReplied = s => { try { return !!window.WosChatOnboarding?.spokeIn?.(s?.id); } catch (_) { return false; } };
-  const ibFacts = () => ({ quiet: ibQuiet, replied: ibReplied, ...ibPinFacts() });
+  const ibFacts = () => ({ quiet: ibQuiet, replied: ibReplied, drawn: ibDrawnChats, ...ibPinFacts() });
   /* A waiting record's own thread (wizard-ux issue 1928). A background task's worker thread is hidden, so the list never
    * carries it: the shell's row once it was opened here (LIVE.session, archived on the tap frame), else the thread read
    * by id (LIVE.peekSession), again at most once a minute so an archive on another device or by the agent shows up.
@@ -632,12 +632,19 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
     if (d?.archived || window.WizChatsListModel?.deferred?.(v)) return null;
     return s;
   }
-  function ibAttPlan(w, inbox) {
+  // `peek`: with the list the box last sent, never a new read (a badge asks far more often than Inbox paints).
+  function ibAttPlan(w, inbox, peek = false) {
     try {
       const T = window.WizCore?.attentionTriage;
       if (!T?.on?.()) return null;
-      return T.plan(inbox, { agent: winAgent(w) || '', alive: ibAlive }) || null;
+      return T.plan(inbox, { agent: winAgent(w) || '', alive: ibAlive, peek }) || null;
     } catch (_) { return null; }
+  }
+  // The chats the main Inbox draws, from its Ready rows: all of them, or with Attention triage on its ranked list. The
+  // badges and the Inbox tab count the unread ones among them (core/chats-ready.js activityReady).
+  function ibDrawnChats(ready) {
+    const att = ibAttPlan({}, ready.map(s => ({ id: s.id, s })), true);
+    return att ? att.list.map(x => x.s) : ready;
   }
   function attBody(c, att, row) {
     const T = window.WizCore.attentionTriage, top = T.TOP || 3, list = att.list, rest = list.slice(top);
