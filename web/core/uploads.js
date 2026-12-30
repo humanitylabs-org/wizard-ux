@@ -158,7 +158,8 @@
     const reached = n => { if (n > landed) { landed = n; moved(); } }; // Wizard's own byte count
     const patience = () => answers ? Math.min(STALL_MS, Math.max(10000, left())) : STALL_MS;
     const wait = async () => {
-      if (answers && left() <= 0) throw userErr(`The ${kindOf(mime)} stopped uploading`, { code: 'stuck' });
+      // Asked once more first: the connection may have dropped since Wizard last answered.
+      if (answers && left() <= 0 && await reconcile() && left() <= 0) throw userErr(`The ${kindOf(mime)} stopped uploading`, { code: 'stuck' });
       if (Date.now() - lastMove > GIVE_UP_MS) throw userErr('Couldn’t reach your Wizard · the upload stopped. Try attaching again.');
       fails++;
       await sleep(answers ? Math.min(backoff(fails), Math.max(500, left())) : backoff(fails), signal);
@@ -314,7 +315,8 @@
   }
   const runOf = id => WAITS.get(String(id).slice(PFX.length))?.() || null;
   const slow = id => !!runOf(id)?.slow;
-  const stop = (id, code) => runOf(id)?.stop(Object.assign(new Error('Upload ' + code), { code }));
+  // (a message's files upload side by side but are waited on one by one: stop reaches the ones not waited on yet too)
+  const stop = (id, code) => { const row = rowOf(id); (runOf(id) || (row?.upBlob && RUN.get(row.upBlob)))?.stop(Object.assign(new Error('Upload ' + code), { code })); };
   // A message taken back to edit: its kept bytes stay with this page, for the draft that now holds the placeholder.
   const keep = (id, blob) => { if (blob instanceof Blob && !blobOf(id)) PENDING.set(String(id).slice(PFX.length), { row: { upBlob: blob } }); };
   const forget = id => PENDING.delete(String(id).slice(PFX.length));

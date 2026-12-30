@@ -1333,7 +1333,7 @@
     resume(id) { if (editing.delete(id)) { emit(); pump(); } },
     canRetry(it) { const x = typeof it === 'string' ? items.get(it) : it; return eligible(x, ['failed', 'waiting', 'empty', 'held']) && (x.state !== 'held' || x.lateHeld === true) && !lostAudio(x); },
     retry(id) {
-      if (api.uploadStuck(id)) { for (const f of items.get(id).files) if (isPendingId(f?.id)) PEND().stop(f.id, 'restart'); return true; }
+      if (api.uploadStuck(id)) { for (const f of items.get(id).files) if (isPendingId(f?.id) && PEND().slow(f.id)) PEND().stop(f.id, 'restart'); return true; }
       return queueRetry(items.get(id), ['failed', 'waiting', 'empty', 'held'], true);
     },
     lateLabel,

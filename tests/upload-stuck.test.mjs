@@ -61,7 +61,7 @@ function box(t, rows = new Map()) {
   // The composer: attach (the upload starts), then Send while it runs.
   const attach = file => { const row = { name: file.name, mime: file.type, bytes: file.size, uploading: true }, st = U.pending.track(row, file);
     U.upload(file).then(f => { Object.assign(row, f, { uploading: false }); st.ok(f); }, e => st.fail(e)); return row; };
-  const send = async (file, agent = '') => { const row = attach(file); return O.enqueue({ kind: 'reply', sessionId: 'chat-1', text: 'Twice?', files: [U.pending.ref(row)], model: 'm', provider: 'p', agent }); };
+  const send = async (files, agent = '') => { const rows = [files].flat().map(attach); return O.enqueue({ kind: 'reply', sessionId: 'chat-1', text: 'Twice?', files: rows.map(U.pending.ref), model: 'm', provider: 'p', agent }); };
   return { net, rows, now, U, O, send, ctx };
 }
 const photo = () => new Picked([new Uint8Array(3000)], '1000195788.jpg', { type: 'image/jpeg' });
@@ -102,11 +102,17 @@ test('while Wizard does not answer at all the upload waits, and goes out when it
   assert.equal(it.state, 'sending'); b.net.block = '';
   assert.equal((await until(() => b.net.runs[0])).wizard_file_ids.length, 1); assert.equal(b.O.uploadStuck(it.id), false);
 });
+test('the connection drops while the bytes are stuck: that is a wait, not a failed photo', async t => {
+  const b = box(t); b.net.block = 'patch'; const at = b.now(), it = await b.send(photo());
+  await until(() => b.now() - at > 45000); b.net.block = 'all'; await until(() => b.now() - at > 150000);
+  assert.equal(it.state, 'sending'); b.net.block = '';
+  assert.equal((await until(() => b.net.runs[0])).wizard_file_ids.length, 1);
+});
 test('Retry on a stuck upload starts a new one; Discard withdraws the message and stops it', async t => {
   const b = box(t); b.net.block = 'patch'; const it = await b.send(photo()); await until(() => b.O.uploadStuck(it.id));
   b.net.block = ''; assert.ok(b.O.retry(it.id)); assert.equal((await until(() => b.net.runs[0])).wizard_file_ids.length, 1);
   assert.equal(b.net.log.filter(x => x === 'POST').length, 2, 'a new upload'); await nap(50); assert.equal(b.net.runs.length, 1, 'sent once');
-  const c = box(t); c.net.block = 'patch'; const x = await c.send(photo()); await until(() => c.O.uploadStuck(x.id));
+  const c = box(t); c.net.block = 'patch'; const x = await c.send([photo(), photo()]); await until(() => c.O.uploadStuck(x.id));
   assert.equal(await c.O.discardUpload(x.id), true); const n = c.net.log.length; await nap(200);
-  assert.equal(c.net.log.length, n); assert.equal(c.net.runs.length, 0); assert.equal(c.O.unsent().length, 0); assert.equal(c.O.forThread('chat-1').length, 0);
+  assert.equal(c.net.log.length, n, 'every photo of the message stops'); assert.equal(c.net.runs.length, 0); assert.equal(c.O.unsent().length, 0); assert.equal(c.O.forThread('chat-1').length, 0);
 });
