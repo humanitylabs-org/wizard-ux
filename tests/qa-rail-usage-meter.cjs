@@ -5,6 +5,8 @@
 //   look   both rail states in dark and light skins, at Default and Larger text: inside the column, above Settings, no overlap
 //   use    click and keyboard open Settings › AI usage; the column's width and the Settings and Tidy rows do not change
 //   split  AI chats beside Notes (the strip keeps its lock and ✕) and an app alone
+//   level  (issue 3370) the eight segments sit on the four bars' centre line all the way through the hover, the collapse
+//          and the keyboard's way in, in AI chats and in a split, at every text size, in tall and low windows; Settings stays
 //   live   the window crossing 1100 px both ways, with no reload
 // Run: QA_PLAYWRIGHT=<playwright> QA_OUT=<dir> [QA_ONLY=states] node tests/qa-rail-usage-meter.cjs   (about 3 min)
 const assert = require('node:assert/strict');
@@ -112,6 +114,31 @@ const cases = {
       assert.ok(a.strip && !a.ring && await page.evaluate(() => !!document.querySelector('.aad-sh [data-rail-lock]')?.getClientRects().length), 'the strip stays for the lock, without the ring');
       await hover(page); placed(await look(page), true, 'split'); await shot(page, 'split-open');
     } finally { await context.close(); }
+  },
+  async level(browser) {
+    const mid = c => c.first.y + c.first.h / 2, seen = [];
+    // every frame of 400 ms from the moment the column starts to move: the middle of the bars that show
+    const frames = (page, go) => page.evaluate(() => { window.__mids = []; const t0 = performance.now(), m = document.querySelector('.aad-vmeter'); (function step() { for (const c of m.querySelectorAll('.aad-vm-cells')) if (Number(getComputedStyle(c).opacity) > 0.01) { const r = c.children[0].getBoundingClientRect(); window.__mids.push(r.y + r.height / 2); } if (performance.now() - t0 < 400) requestAnimationFrame(step); })(); }).then(go).then(() => nap(700)).then(() => page.evaluate(() => window.__mids));
+    for (const where of ['chats', 'split']) for (const size of ['small', 'default', 'large', 'larger']) for (const height of [900, 560]) {
+      const { context, page } = await start(browser, { feed: usage(98), height }), why = `${where} ${size} ${height}`;
+      try {
+        if (where === 'split') { await page.evaluate(() => window.__wux.openApp(window.WizCore.apps('desktop').APP.notes)); await nap(1200); await page.evaluate(() => window.WosAppRail.openSplit('wizard')); await nap(1200); }
+        await page.evaluate(s => window.WosSkin.setTextSize(s), size); await rest(page);
+        const a = await look(page); placed(a, false, why); await shot(page, `level-${where}-${size}-${height}`);
+        const line = mid(a.meter.mini), level = (list, how) => { assert.ok(list.length > 3, why + how); for (const y of list) near(y, line, `${why} ${how}: the bars' centre line`); };
+        level(await frames(page, () => page.mouse.move(28, 300)), 'hover');
+        const h = await look(page); placed(h, true, why); await shot(page, `level-${where}-${size}-${height}-open`);
+        near(mid(h.meter.full), line, why + ': open');
+        assert.ok(h.meter.words.y >= h.foot.y && h.meter.words.y >= h.list.b, why + ': the words clear of the app list');
+        for (const k of ['set', 'tidy', 'line', 'list']) near(h[k].y, a[k].y, `${why}: ${k} stays`, 0.01);
+        level(await frames(page, () => page.mouse.move(900, 500)), 'collapse');
+        await page.evaluate(() => document.querySelector('.aad-vset').focus()); await page.keyboard.press('Escape'); await page.evaluate(() => document.activeElement.blur()); await nap(400);
+        await page.evaluate(() => document.querySelector('.aad-vset').focus());
+        level(await frames(page, () => page.keyboard.press('Shift+Tab')), 'keyboard'); placed(await look(page), true, why + ' keyboard'); await shot(page, `level-${where}-${size}-${height}-keys`);
+        seen.push([why, +line.toFixed(2), +mid(h.meter.full).toFixed(2), +a.set.y.toFixed(2), +a.foot.y.toFixed(2), +(h.meter.words.y - h.foot.y).toFixed(2)].join(' '));
+      } finally { await context.close(); }
+    }
+    console.log('level: bars, segments, Settings, foot, words below the foot\'s top\n' + seen.join('\n'));
   },
   async live(browser) {
     const { context, page, entry } = await start(browser);

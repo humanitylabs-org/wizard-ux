@@ -1706,9 +1706,13 @@ html[data-shell="desktop"][data-layout="ai-apps"]:root[data-aad-dock-edge="start
 /* the line moves from above the foot to under the meter */
 html[data-shell="desktop"][data-layout="ai-apps"]:root[data-aad-dock-edge="start"][data-aad-tabs="open"] .aad-vtf:has(> .aad-vmeter) { box-shadow: none; }
 html[data-shell="desktop"][data-layout="ai-apps"]:root[data-aad-dock-edge="start"][data-aad-tabs="open"] .aad-vmline { flex: none; height: 1px; margin: 5px 12px 7px -8px; background: var(--aad-line); }
+/* (issue 3370) both sets of bars sit on one line, --vm-low above the button's bottom edge, with the words over it: that
+ * is half the words' one line (1.0125rem) and gap (5px) more than the 8px at the sides. The top gives the same amount back,
+ * reaching into the foot's own 8px, so the app list keeps its room (1px less at Larger text). */
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-vmeter {
+  --vm-low: calc(10.5px + .50625rem);
   --vm-on: color-mix(in srgb, var(--green, var(--aad-ink)) 78%, var(--aad-ink)); --vm-off: color-mix(in srgb, var(--aad-ink) 22%, transparent);
-  position: relative; flex: none; display: grid; grid-template-columns: fit-content(100%); justify-content: start; width: 100%; margin: 0; padding: 8px; border: 0; border-radius: 10px; box-sizing: border-box;
+  position: relative; flex: none; display: grid; grid-template-columns: fit-content(100%); justify-content: start; width: 100%; margin: max(-8px, 1.5px - .50625rem) 0 0; padding: 4px 8px var(--vm-low); border: 0; border-radius: 10px; box-sizing: border-box;
   color: var(--aad-ink); background: none; text-align: left; cursor: pointer;
 }
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-vmeter[data-s="tight"] { --vm-on: var(--amber, var(--aad-ink)); }
@@ -1721,7 +1725,7 @@ html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-vm-say { color: var(
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-vm-cells { display: flex; align-items: center; gap: 2.5px; height: 0.875rem; }
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-vm-cells > i { flex: 1; height: 100%; border-radius: 2px; background: linear-gradient(to right, var(--vm-on) var(--f, 0%), var(--vm-off) 0); }
 /* the strip's four bars, on the icons' centre line (28 px) */
-html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-vm-cells.is-mini { position: absolute; top: 0; bottom: 0; left: -8px; width: 56px; height: 0.75rem; margin: auto 0; justify-content: center; gap: 3px; opacity: calc(1 - var(--aad-vt-out, 0)); pointer-events: none; }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-vm-cells.is-mini { position: absolute; bottom: calc(var(--vm-low) + .0625rem); left: -8px; width: 56px; height: 0.75rem; justify-content: center; gap: 3px; opacity: calc(1 - var(--aad-vt-out, 0)); pointer-events: none; }
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-vm-cells.is-mini > i { flex: none; width: 4px; border-radius: 1.5px; }
 /* no reading: dashes, never empty bars */
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-vmeter[data-s="none"] .aad-vm-cells > i { height: 2px; border-radius: 1px; background: var(--aad-ink-2); }
