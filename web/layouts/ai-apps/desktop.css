@@ -1694,8 +1694,9 @@ html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] .aad-sh[data-gb
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] .aad-wspop { top: calc(var(--aad-gbar) + 6px); }
 
 /* Wizard for Mac: .wz-clear-chrome (base.css) already reserves the window-button corner via --wz-chrome-left above;
- * the columns under the bar start flush */
-html[data-shell="desktop"][data-layout="ai-apps"][data-native-chrome="mac"][data-aad-gbar][data-shell][data-layout] :is(.aad-sh, .aad-vth) { margin-top: 0; }
+ * the columns under the bar start flush. The second [data-aad-gbar] outranks the Apps-column-on-the-left rule above,
+ * which otherwise still reserves the window-button height under the bar. */
+html[data-shell="desktop"][data-layout="ai-apps"][data-native-chrome="mac"][data-aad-gbar][data-shell][data-layout][data-aad-gbar] :is(.aad-sh, .aad-vth) { margin-top: 0; }
 html[data-shell="desktop"][data-layout="ai-apps"][data-native-chrome="mac"][data-aad-gbar][data-shell][data-layout] .aad-rail { padding-top: 8px; }
 html[data-shell="desktop"][data-layout="ai-apps"][data-native-chrome="mac"][data-aad-gbar] .aad-ctop { padding-left: 20px; }
 
