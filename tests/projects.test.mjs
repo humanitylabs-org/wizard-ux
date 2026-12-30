@@ -109,7 +109,7 @@ test('#3317 beside the conversation where there is room, else tabs: in the phone
   assert.ok(!narrow.head && /role="tablist"/.test(narrow.bar)); assert.ok(!phone.bar && /role="tablist"/.test(phone.head));
 });
 
-const said = html => Object.fromEntries([...html.matchAll(/data-chchan="([^"]+)"[\s\S]*?<span class="ch-pjc-s">([\s\S]*?)<\/button>/g)].map(m => [m[1], m[2].replace(/<[^>]+>/g, '')]));
+const said = html => Object.fromEntries([...html.matchAll(/data-chchan="([^"]+)"[\s\S]*?<span class="ch-pjc-s">([\s\S]*?)<\/button>/g)].map(m => [m[1], m[2].split('<').map(x => x.slice(x.indexOf('>') + 1)).join('')]));
 test('#3317 the Projects home: New project, then a card per project with its counts, never its description (#3368); one-off chats under them', () => {
   const t = projects({ chans: [CHAN('trip', { coordinator: 'coord', note: 'Lisbon in April.\n\n## Memory\nPrefer trains.' }), { id: 'alerts', kind: 'alerts', agent: 'hermes', name: 'Alerts' }], rows: ROWS().filter(s => !s.agent) });
   const html = t.P.homeBody(t.W.w), at = s => html.indexOf(s);
