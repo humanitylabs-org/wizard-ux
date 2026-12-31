@@ -1,13 +1,14 @@
 'use strict';
-// Notifications like a Mac (wizard-ux#2528, switch wizard/mac-style-notifications): in the real shell, on a desktop
-// (1280 px, inside a stubbed Wizard for Mac window) and on a phone (390 px), with the switch off and on.
-//   On: the update banners (#dvWeb, #dvOsu, #dvUpdate, the Home pop-up .osu-pop) and Wizard for Mac's update bar are
-//   cards in one stack (made by the shell's own update code, the same notices as with the switch off, none twice), top right on the desktop (clear of the window buttons) and full width at the top on a phone;
-//   no text is clipped; their buttons still reach their own handlers; the Mac card's buttons call updates.action /
-//   updates.later and its × updates.dismiss; the quick toast is a pill top right (desktop) / a banner from the top.
-//   Off: nothing docks, no updates.notices call, the toast sits where it does on main.
+// Notifications like a Mac (wizard-ux#2528, on for everyone since try-wizard#335): in the real shell, on a desktop
+// (1280 px, inside a stubbed Wizard for Mac window) and on a phone (390 px).
+//   The update banners (#dvOsu, #dvUpdate, the Home pop-up .osu-pop) and Wizard for Mac's update bar are cards in one
+//   stack, top right on the desktop (clear of the window buttons) and full width at the top on a phone; no notice shows
+//   twice; no text is clipped; their buttons still reach their own handlers; the Mac card's buttons call updates.action /
+//   updates.later and its × updates.dismiss; the quick toast is a pill top right (desktop) / a banner from the top. The
+//   interface's slim "Update ready" line (#dvWeb, wizard-ux#3301) stays out of the stack.
 // Real Chromium, synthetic data, every write refused. QA_OUT=<dir> saves screenshots. QA_WEB=<web dir> runs another
-// tree (baseline: git archive origin/main web | tar -x -C <dir>; with QA_EXPECT=broken it proves main has none of it).
+// tree (baseline: git archive origin/main web | tar -x -C <dir>; with QA_EXPECT=broken only
+// records what that tree shows, with no assertions on the cards).
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
@@ -15,7 +16,6 @@ const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://mac-notifications.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || '';
 const BROKEN = process.env.QA_EXPECT === 'broken';
-const ID = 'wizard/mac-style-notifications';
 const nap = ms => new Promise(r => setTimeout(r, ms));
 const PW = +process.env.QA_PHONE_W || 390;   // phone width (412 for the show-and-tell shots)
 const NOTICE = { text: 'Update 0.8.51 available — ready to restart', state: 'ready', button: 'Update and restart', buttonEnabled: true, later: true, laterEnabled: true };
@@ -49,15 +49,15 @@ function measure() {
 }
 
 (async () => {
-  const browser = await chromium.launch(), report = [], offSeen = {};
+  const browser = await chromium.launch(), report = [];
   try {
-    for (const shell of ['desktop', 'phone']) for (const on of [false, true]) {
+    for (const shell of ['desktop', 'phone']) {
       const desk = shell === 'desktop', build = { v: 'aaaaaaa1' };
       const context = await browser.newContext(desk ? { viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' }
         : { viewport: { width: PW, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
       try {
         await context.routeWebSocket('**/*', s => s.close());
-        await context.addInitScript(({ desk, on, ID, NOTICE }) => {
+        await context.addInitScript(({ desk, NOTICE }) => {
           if (window !== top) return;
           if (desk) {
             // Wizard for Mac: the bridge answers updates.notices with a status that carries the bar's notice.
@@ -71,11 +71,11 @@ function measure() {
             if (document.documentElement) set(); else document.addEventListener('readystatechange', set, { once: true });
           }
           if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
-          const mix = { 'wizard/desktop-chats': true }; if (on) mix[ID] = true;
+          const mix = {};
           for (const [k, v] of Object.entries({ 'wos.shell': desk ? 'desktop' : 'phone', 'wux.shell': desk ? 'desktop' : 'phone', 'wos.desktop-view.v1': 'ai-apps', 'wos.coached': 'true',
             'wos.tour.v1': 'true', 'wos.tour': 'done', 'wos.welcome.v1': 'done', 'wos.skin': 'nebula',
             'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix }) })) localStorage.setItem(k, v);
-        }, { desk, on, ID, NOTICE });
+        }, { desk, NOTICE });
         await context.route('**/*', async r => {
           const q = r.request(), u = new URL(q.url()), p = u.pathname;
           if (u.origin !== origin) return r.abort();
@@ -98,7 +98,6 @@ function measure() {
         const page = await context.newPage(), errors = []; page.on('pageerror', e => errors.push(e.message));
         await page.goto(origin + prefix + (desk ? 'desktop.html' : 'index.html'));
         await page.waitForFunction(desk ? () => window.__wux && !window.WosWelcome?.active : () => window.__wos && window.WosSkin, null, { timeout: 30000 });
-        if (on && !BROKEN) await page.waitForFunction(id => (document.documentElement.dataset.tweaks || '').split(' ').includes(id), ID, { timeout: 20000 });
         await nap(1200);
         await page.evaluate(() => document.querySelectorAll('.wl-overlay, .tour').forEach(e => e.remove()));
         // the shell's own update code, as on a box (see ST above)
@@ -108,24 +107,30 @@ function measure() {
         await page.evaluate(() => window.WosNotify?.show({ id: 'qa-importer', icon: '✓', title: 'Importer', body: 'Brought in 162 chats and 85 skills from Hermes.' }));
         await nap(1200);
         const seen = await page.evaluate(notices), m = await page.evaluate(measure);
-        const c = { shell, on, seen, ...m }; report.push(c);
-        if (out) { fs.mkdirSync(out, { recursive: true }); await page.screenshot({ path: path.join(out, `${shell}-${on ? 'on' : 'off'}.png`) }); }
+        const c = { shell, seen, ...m }; report.push(c);
+        if (out) { fs.mkdirSync(out, { recursive: true }); await page.screenshot({ path: path.join(out, `${shell}.png`) }); }
         const texts = seen.map(n => n.text);
-        assert.equal(new Set(texts).size, texts.length, `${shell} ${on ? 'on' : 'off'}: no notice shows twice ${JSON.stringify(seen)}`);
-        if (!on) {
-          offSeen[shell] = seen.map(n => `${n.id}:${n.text}`).sort();
-          assert.ok(seen.length >= 2, `${shell} off: the update code made its notices ${JSON.stringify(seen)}`);
-        }
-        if (on && !BROKEN) {
-          // no change in behaviour: the same notices as with the switch off, each one now a card in the stack
-          assert.deepEqual(seen.map(n => `${n.id}:${n.text}`).sort(), offSeen[shell], `${shell}: the same notices as with the switch off`);
-          assert.ok(seen.every(n => n.docked), `${shell}: every notice is in the stack ${JSON.stringify(seen)}`);
+        assert.equal(new Set(texts).size, texts.length, `${shell}: no notice shows twice ${JSON.stringify(seen)}`);
+        if (!BROKEN) {
+          assert.ok(seen.length >= 2, `${shell}: the update code made its notices ${JSON.stringify(seen)}`);
+          assert.ok(seen.every(n => n.docked === (n.id !== 'dvWeb')), `${shell}: every notice but the slim update line is in the stack ${JSON.stringify(seen)}`);
           assert.deepEqual(m.clipped, [], `${shell}: no clipped text ${JSON.stringify(m.clipped)}`);
           const H = desk ? 800 : 844;
           for (const k of m.cards) assert.ok(k.t >= 0 && k.b <= H, `${shell}: ${k.id} fully on screen ${JSON.stringify(k)}`);
           for (let i = 1; i < m.cards.length; i++) assert.ok(m.cards[i].t >= m.cards[i - 1].b, `${shell}: ${m.cards[i].id} does not overlap ${m.cards[i - 1].id}`);
           if (desk) {
-            assert.ok(m.stack.r >= 1265 && m.stack.r <= 1275 && m.stack.t <= 14 && m.stack.w <= 340, `desktop: top right, 340 wide ${JSON.stringify(m.stack)}`);
+            // the slim update line in the top bar, and what it opens under itself, are never under a card
+            const reach = await page.evaluate(() => {
+              const hit = el => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); };
+              const line = [...document.querySelectorAll('#dvWeb .dv-wtop > button')].map(hit);
+              const more = document.createElement('div'); more.className = 'wos-reload-detail';
+              more.innerHTML = '<p class="wos-reload-reason">Notes has unsaved work.</p><button type="button">Update anyway</button>';
+              document.getElementById('dvWeb').appendChild(more);
+              const open = [hit(more.querySelector('button'))]; more.remove();
+              return { line, open, barH: document.getElementById('bar').getBoundingClientRect().bottom };
+            });
+            assert.ok(reach.line.length && [...reach.line, ...reach.open].every(Boolean), `desktop: the update line is in reach ${JSON.stringify(reach)}`);
+            assert.ok(m.stack.r >= 1265 && m.stack.r <= 1275 && m.stack.t <= 56 && m.stack.w <= 340, `desktop: top right, 340 wide ${JSON.stringify(m.stack)}`);
             for (const k of m.cards) assert.ok(k.l > 80 || k.t > 28, `desktop: ${k.id} clear of the window buttons`);
             assert.ok(m.calls.includes('updates.notices:true'), 'Mac: the page claims the bar');
             const mac = await page.evaluate(() => { const n = document.querySelector('.wz-nx[data-id="wizard-for-mac"]'); return n && { title: n.querySelector('.wz-nx-top b').textContent, body: n.querySelector('.wz-nx-body').textContent, buttons: [...n.querySelectorAll('.wz-nx-acts button')].map(b => b.textContent) }; });
@@ -154,18 +159,11 @@ function measure() {
           else assert.ok(t.l === 8 && t.r === PW - 8 && t.t < 80, `phone toast banner ${JSON.stringify(t)}`);
           c.toast = t;
           if (out) await page.screenshot({ path: path.join(out, `${shell}-on-toast.png`) });
-        } else {
-          assert.ok(seen.every(n => !n.docked), `${shell} off: nothing docks ${JSON.stringify(seen)}`);
-          assert.ok(!m.calls.includes('updates.notices:true'), 'off: the Mac app keeps its bar');
-          await page.evaluate(desk => { const t = document.getElementById('toast'); t.textContent = 'Copied'; t.classList.add(desk ? 'on' : 'show'); }, desk); await nap(500);
-          const t = await page.evaluate(() => { const b = document.getElementById('toast').getBoundingClientRect(); return { l: Math.round(b.left), r: Math.round(b.right), t: Math.round(b.top), mid: Math.round((b.left + b.right) / 2) }; });
-          assert.ok(Math.abs(t.mid - (desk ? 640 : PW / 2)) <= 2, `off: the toast stays centred ${JSON.stringify(t)}`);
-          c.toast = t;
         }
         assert.deepEqual(errors, [], `page errors: ${errors.join('; ')}`);
       } finally { await context.close(); }
     }
-    console.log(JSON.stringify(report.map(c => ({ shell: c.shell, on: c.on, seen: c.seen, stack: c.stack, cards: c.cards, clipped: c.clipped, calls: c.calls, toast: c.toast }))));
-    console.log(BROKEN ? 'baseline: nothing docks on this tree' : 'PASS notifications like a Mac, switch off and on');
+    console.log(JSON.stringify(report.map(c => ({ shell: c.shell, seen: c.seen, stack: c.stack, cards: c.cards, clipped: c.clipped, calls: c.calls, toast: c.toast }))));
+    console.log(BROKEN ? 'baseline recorded' : 'PASS notifications like a Mac');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

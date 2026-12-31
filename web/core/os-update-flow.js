@@ -299,9 +299,9 @@
       el?.remove();
       el = document.createElement('div'); el.id = 'dvOsu'; el.className = 'dv-update'; el.setAttribute('role', 'status');
       el.dataset.shell = shell;
-      // WosNotify.place: in the notification stack with wizard/mac-style-notifications on, else here (wizard-ux#2528)
+      // In the notification stack (core/notify.js); appended here only on a page without it.
       const at = shell === 'desktop' ? document.querySelector('#bar .bar-r') : document.body;
-      if (!window.WosNotify?.place?.(el, at, { first: shell === 'desktop' })) { if (shell === 'desktop') at.prepend(el); else at.appendChild(el); }
+      if (!window.WosNotify?.place?.(el)) { if (shell === 'desktop') at.prepend(el); else at.appendChild(el); }
       el.addEventListener('click', onBanner);
     }
     const bar = b.bar == null ? '' : `<span class="wdl-bar osu-bar${b.bar < 0 ? ' indet' : ''}" role="progressbar" aria-label="Update progress" aria-valuemin="0" aria-valuemax="100"${b.bar >= 0 ? ` aria-valuenow="${b.bar}"` : ''}><i style="width:${b.bar < 0 ? 40 : b.bar}%"></i></span>`;

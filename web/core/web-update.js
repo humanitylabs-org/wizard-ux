@@ -460,12 +460,12 @@
   }
   /* The phone's screen makes room for the notice, so it covers no app (wizard-ux#3301): --upd-h is its height, which
    * core/update-banner.css adds to --safe-t, the top inset every phone surface already starts below. An open Details list
-   * hangs over the screen. In the notification stack (wizard/mac-style-notifications) and on desktop: no room taken. */
+   * hangs over the screen. On desktop: no room taken. */
   let sized = null;
   function makeRoom() {
     const root = document.documentElement, el = document.getElementById('dvWeb');
     if (!root?.style || H?.shell !== 'phone') return;
-    const h = el && !el.classList.contains('wz-nx-dock') ? (el.offsetHeight || 0) - (el.querySelector?.('.dv-wl')?.offsetHeight || 0) : 0;
+    const h = el ? (el.offsetHeight || 0) - (el.querySelector?.('.dv-wl')?.offsetHeight || 0) : 0;
     if (h > 0) { root.style.setProperty('--upd-h', h + 6 + 'px'); root.dataset.updRow = ''; }
     else { root.style.removeProperty('--upd-h'); delete root.dataset.updRow; }
   }
@@ -486,9 +486,8 @@
     if (!el) {
       el = document.createElement('div'); el.id = 'dvWeb'; el.className = 'dv-update web'; el.setAttribute('role', 'status');
       el.dataset.shell = H.shell || '';
-      // WosNotify.place: in the notification stack with wizard/mac-style-notifications on, else here (wizard-ux#2528)
       const at = H.mount?.() || document.body;
-      if (!window.WosNotify?.place?.(el, at, { first: !!H.prepend, moved: makeRoom })) { if (H.prepend) at.prepend(el); else at.appendChild(el); }
+      if (H.prepend) at.prepend(el); else at.appendChild(el);
       el.addEventListener('click', e => {
         const rescueButton = e.target.closest('[data-web-rescue]'); if (rescueButton) { void rescue(rescueButton.dataset.webRescue); return; }
         if (e.target.closest('[data-web="x"]')) { dismiss(); return; }

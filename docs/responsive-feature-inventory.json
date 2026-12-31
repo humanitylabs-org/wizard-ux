@@ -1299,14 +1299,7 @@
         "phone",
         "desktop"
       ],
-      "note": "Notifications in the style of the device (wizard-ux#2528): WosNotify; docks the update banners and hands Wizard for Mac's update bar to a card only while wizard/mac-style-notifications is on."
-    },
-    "core/mac-style-notifications.js": {
-      "loadedBy": [
-        "phone",
-        "desktop"
-      ],
-      "note": "wizard/mac-style-notifications (wizard-ux#2528): built into the shell, imported by the skin host's loader (core/core-features.json), never a script tag."
+      "note": "Notifications in the style of the device (wizard-ux#2528): WosNotify; docks the update banners and hands Wizard for Mac's update bar to a card."
     },
     "core/unified-inbox.js": {
       "loadedBy": [

@@ -37,14 +37,13 @@ async function boot({ status, home = true, storage = new Map(), web, desktop = f
 const tapGo = pop => pop.listeners.click({ target: { closest: s => s === '[data-osu]' ? { dataset: { osu: 'apply' } } : null } });
 const tapX = pop => pop.listeners.click({ target: { closest: s => s === '[data-osu-dismiss]' ? {} : null } });
 
-test('pop-up shows Update with the same words and button as the Settings card, just above the dock', async () => {
+test('pop-up shows Update with the same words and button as the Settings card', async () => {
   const b = await boot({ status: ST() });
   b.U.popup();
   const p = b.pop(); assert.ok(p, 'pop-up on Home');
   assert.match(p.innerHTML, /<b>Update available: 0\.3\.33<\/b><span>Takes 10–20 minutes<\/span><\/div><button type="button" class="osu-pop-go" data-osu="apply" >Update now<\/button>/);
   assert.match(b.U.cardHtml(), /<b data-osu-title>Update available: 0\.3\.33<\/b><span>Takes 10–20 minutes<\/span>[^]*>Update now<\/button>/, 'same words in Settings');
   assert.match(p.innerHTML, /data-osu-dismiss aria-label="Dismiss">×/);
-  assert.equal(p.style.bottom, (874 - 790 + 12) + 'px', 'sits 12px above the dock top');
   tapGo(p); await tick();
   assert.deepEqual(b.posts, [{ action: 'apply' }], 'tapping Update does what Settings does');
 });

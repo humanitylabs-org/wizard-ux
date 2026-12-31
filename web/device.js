@@ -399,9 +399,9 @@
     if (!t || (updHidden && updHidden === u.versionCode && (u.state === 'available' || u.state === 'ready'))) { if (el) el.hidden = true; return; }
     if (!el) {
       el = document.createElement('div'); el.id = 'dvUpdate'; el.className = 'dv-update'; el.setAttribute('role', 'status');
-      // WosNotify.place: in the notification stack with wizard/mac-style-notifications on, else here (wizard-ux#2528)
+      // In the notification stack (core/notify.js); appended here only on a page without it.
       const at = $('#device') || document.body;
-      if (!window.WosNotify?.place?.(el, at)) at.appendChild(el);
+      if (!window.WosNotify?.place?.(el)) at.appendChild(el);
       el.addEventListener('click', e => {
         if (e.target.closest('[data-upd="later"]')) { updHidden = upd?.versionCode || 1; renderUpdate(); return; }
         // Only Install now starts installation; reading the banner is not consent.

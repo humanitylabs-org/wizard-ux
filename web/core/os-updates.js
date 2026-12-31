@@ -71,7 +71,7 @@
  * waits the card says so, with Options.
  *
  * Home pop-up: when the card says Update, Try again or Install, Home shows the same words and the same button in a
- * small card clear of the dock, with a ×. × hides it for that exact state (keyed by the release or the web build)
+ * card in the notification stack (core/notify.js), with a ×. × hides it for that exact state (keyed by the release or the web build)
  * until something new arrives. It replaces the "Wizard update ready" banner (core/web-update.js asks
  * ownsReload() and stays away while the pop-up has the reload, or after its ×), so only one notice shows.
  */
@@ -942,15 +942,6 @@
   function dismissReload() { const c = reloadCard(); if (c) { store.set(popKey(c)); popup(); } }
   let popEl = null, popShown = '', popTimer = 0;
   const popCtx = () => { const H = window.__wos || window.__wux; return { toast: (...a) => H?.toast?.(...a), haptic: n => { try { navigator.vibrate?.(n); } catch (_) {} }, render: () => popup(), root: popEl }; };
-  // Phone: sit just above the dock (measured, so any skin's pill or orb stays clear); desktop: bottom right (CSS).
-  function place() {
-    if (!popEl || window.__wux) return;
-    // In the notification stack (wizard/mac-style-notifications) the stack places it: no measured bottom.
-    if (popEl.classList?.contains?.('wz-nx-dock')) { popEl.style.bottom = ''; return; }
-    const dock = document.querySelector('#dock, .dock'), r = dock?.getBoundingClientRect?.();
-    const vh = window.innerHeight || 0, top = r && r.height ? Math.min(r.top, vh) : vh - 140;
-    popEl.style.bottom = Math.max(16, vh - top + 12) + 'px';
-  }
   function popup() {
     if (typeof document === 'undefined' || !document.body) return;
     if (mac()) { if (popEl) { popEl.remove(); popEl = null; } popShown = ''; clearInterval(popTimer); popTimer = 0; return; }   // core/os-update-flow.js
@@ -968,15 +959,13 @@
           if (e.target.closest('[data-osu]')) act(e.target, popCtx(), e);
           popup();
         });
-        // WosNotify.place: in the notification stack with wizard/mac-style-notifications on, else here (wizard-ux#2528);
-        // a move (the switch turned) measures its place again.
-        if (!window.WosNotify?.place?.(popEl, document.body, { moved: place })) document.body.appendChild(popEl);
+        // In the notification stack (core/notify.js); appended here only on a page without it.
+        if (!window.WosNotify?.place?.(popEl)) document.body.appendChild(popEl);
       }
       const armed = c.state === 'reload' && window.WizWebUpdate?.armed;
       const go = c.more ? `<div class="osu-pop-acts">${moreHtml(c, 'osu-pop-go')}</div>` : `<button type="button" class="osu-pop-go" data-osu="${c.action}" ${c.disabled ? 'disabled' : ''}>${esc(c.label)}</button>`;
       const html = `<div class="osu-pop-tx"><b>${esc(c.title)}</b><span>${esc(c.line)}</span></div>${c.action ? go : ''}<button type="button" class="osu-pop-x" data-osu-dismiss aria-label="Dismiss">×</button>${c.state === 'reload' ? window.WizWebUpdate?.rescueHtml?.('osu') || '' : ''}`;
       if (popEl.dataset.key !== k || popEl.dataset.html !== html) { popEl.innerHTML = html; popEl.dataset.key = k; popEl.dataset.html = html; popEl.dataset.state = c.state; }
-      place();
     }
     // The "Update ready" notice steps aside while the pop-up has the reload (and after its ×).
     if (was !== popShown) { try { window.WizWebUpdate?.render?.(); } catch (_) {} }
