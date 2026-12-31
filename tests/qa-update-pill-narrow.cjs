@@ -1,15 +1,14 @@
 'use strict';
 // The desktop top-bar update pills stay readable at every window width (wizard-ux#2614). Real desktop shell on a
-// synthetic origin: the "Wizard update ready" pill (#dvWeb, core/web-update.js) comes from a new ux-version.txt, the
-// WizardOS pill (#dvOsu, core/os-update-flow.js) from a stood-in App Manager status (by_host: a Mac's VM). Every write
-// is refused. Widths 360/480/640/900/1440 (+ 500, the owner's report), both pills alone and together, and #dvWeb's
-// armed (Cancel) and checking (Getting ready…) states, reached by tapping Update while the reload plan is held (a
-// recording; a draft being kept), with the reason line render() adds. For each: the label is either readable (at least 8 characters, ordinary end
-// ellipsis) or hidden with only the button showing (the pill's title names the message); the button is fully on
-// screen and is what elementFromPoint finds at its centre; nothing in #bar overlaps it; the bar does not scroll.
-// Both pills under 420 px have no room for two buttons: there the web pill steps aside and the WizardOS one shows.
+// synthetic origin: the "Wizard update ready" pill (#dvWeb, core/web-update.js) comes from a new ux-version.txt. The
+// WizardOS notice is a card in the notification stack (core/notify.js), not a bar pill. Every write is refused.
+// Widths 360/480/640/900/1440 (+ 500, the owner's report), #dvWeb ready, armed (Cancel) and checking (Getting ready…),
+// reached by tapping Update while the reload plan is held (a recording; a draft being kept), with the reason line
+// render() adds. For each: the label is either readable (at least 8 characters, ordinary end ellipsis) or hidden with
+// only the button showing (the pill's title names the message); the button is fully on screen and is what
+// elementFromPoint finds at its centre; nothing in #bar overlaps it; the bar does not scroll.
 // Both desktop views: Classic (search, mic, settings in the bar) and AI apps (the default) with an app open, whose name
-// in the top row (under the see-through bar) the pills must leave in view.
+// in the top row (under the see-through bar) the pill must leave in view.
 // Usage: QA_PLAYWRIGHT=<module> [QA_WEB=<web dir>] [QA_SKINS=nebula,grove] [QA_VIEWS=classic,ai-apps] [QA_OUT=dir] [QA_REPORT=1]
 //        node tests/qa-update-pill-narrow.cjs
 // QA_REPORT=1 prints the measurements and never fails (used to show the bug on main).
@@ -23,11 +22,7 @@ const VIEWS = (process.env.QA_VIEWS || 'classic,ai-apps').split(',').filter(Bool
 const WIDTHS = (process.env.QA_WIDTHS || "360,480,500,640,900,1200,1440").split(",").map(Number);
 if (out) fs.mkdirSync(out, { recursive: true });
 const type = f => f.endsWith('.js') || f.endsWith('.mjs') ? 'text/javascript' : f.endsWith('.css') ? 'text/css' : f.endsWith('.html') ? 'text/html' : f.endsWith('.json') ? 'application/json' : f.endsWith('.svg') ? 'image/svg+xml' : 'application/octet-stream';
-const osStatus = { mode: 'ask', chosen: true, channel: 'latest', installed: '0.3.242', latest: '0.3.243', stable: '0.3.240', update_available: true, unpinned: false, checked: true,
-  installing: false, interrupted: false, failed: false, failure_reason: null, retry_target: null, superseded: null, by_host: true, host_pending: null, host_headsup: null,
-  receipt: 'pinned', host_update: null, quick: false, waits_for_work: true, impact: { impact: 'service', interrupts: 'os' }, waiting_for: [], when_idle: null };
-
-async function boot(browser, { skin, w, os, view, crowd }) {
+async function boot(browser, { skin, w, view, crowd }) {
   const ctx = await browser.newContext({ viewport: { width: w, height: 800 }, serviceWorkers: 'block' });
   await ctx.routeWebSocket('**/*', ws => ws.close());
   await ctx.addInitScript(({ skin, view }) => {
@@ -40,7 +35,7 @@ async function boot(browser, { skin, w, os, view, crowd }) {
     const q = r.request(), u = new URL(q.url()), p = u.pathname;
     if (u.origin !== origin) return r.abort();
     if (!['GET', 'HEAD'].includes(q.method())) return r.fulfill({ status: 405, json: { error: 'refused by test' } });
-    if (p === prefix + 'store-install/_updates') return os ? r.fulfill({ json: osStatus }) : r.fulfill({ status: 404, json: { error: 'not in this test' } });
+    if (p === prefix + 'store-install/_updates') return r.fulfill({ status: 404, json: { error: 'not in this test' } });
     if (p === prefix + 'ux-version.txt') return r.fulfill({ contentType: 'text/plain', body: state.version + '\n' });
     if (p === prefix + 'ux-changes.json') return r.fulfill({ status: 404, body: '' });
     if (p === prefix + 'store/index.html') return r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>app</title><p>Synthetic app</p>' });
@@ -113,10 +108,8 @@ const measure = (pg, id) => pg.evaluate(id => {
     hitOk: !!hit && (hit === go || go.contains(hit)), hitWhat: hit && !(hit === go || go.contains(hit)) ? hit.outerHTML.slice(0, 80) : null, overlaps, offscreen, barScroll: bar.scrollWidth - bar.clientWidth, barH: Math.round(bar.getBoundingClientRect().height), pillH: Math.round(r.height) };
 }, id);
 
-function judge(m, what, { mayStepAside = false } = {}) {
+function judge(m, what) {
   assert.ok(m, `${what}: the pill is on the page`);
-  // Both pills in a window too narrow for even their two buttons: "Wizard update ready" waits for room (data-fit=away).
-  if (mayStepAside && m.fit.split(' ').includes('away')) { assert.equal(m.pillH, 0, `${what}: stepped aside`); return; }
   assert.ok(!m.fit.split(' ').includes('away'), `${what}: the pill shows`);
   if (m.hidden) assert.ok(m.title.includes(m.full), `${what}: a hidden label is named by the pill or its button (title, aria-label) ${JSON.stringify(m)}`);
   else assert.ok(m.shown >= Math.min(8, m.full.length), `${what}: the label shows at least 8 characters, or is hidden ${JSON.stringify(m)}`);
@@ -166,38 +159,31 @@ const reason = pg => pg.evaluate(() => {
     for (const view of VIEWS) for (const skin of SKINS) for (const w of WIDTHS) runs.push({ view, skin, w, crowd: false });
     // (a Classic bar with more on it: the pill has no room left in the bar's row at all)
     if (VIEWS.includes('classic')) for (const skin of SKINS) for (const w of WIDTHS.filter(n => n <= 480)) runs.push({ view: 'classic', skin, w, crowd: true });
-    for (const { view, skin, w, crowd } of runs) for (const mode of ['web', 'os', 'both']) {
-      const { ctx, pg, errors, state } = await boot(browser, { skin, w, os: mode !== 'web', view, crowd });
+    for (const { view, skin, w, crowd } of runs) {
+      const { ctx, pg, errors, state } = await boot(browser, { skin, w, view, crowd });
       try {
-        if (mode !== 'os') { await pg.evaluate(() => window.WizWebUpdate.check(true)); state.version = 'abc0002'; await pg.evaluate(() => window.WizWebUpdate.check(true)); }
-        if (mode !== 'web') await pg.waitForFunction(() => !!document.getElementById('dvOsu'), null, { timeout: 15000 });
-        else await pg.waitForFunction(() => !!document.getElementById('dvWeb'), null, { timeout: 15000 });
-        if (mode === 'both') await pg.waitForFunction(() => !!document.getElementById('dvWeb'), null, { timeout: 15000 });
+        await pg.evaluate(() => window.WizWebUpdate.check(true)); state.version = 'abc0002'; await pg.evaluate(() => window.WizWebUpdate.check(true));
+        await pg.waitForFunction(() => !!document.getElementById('dvWeb'), null, { timeout: 15000 });
         await pg.waitForTimeout(400);
-        const ids = mode === 'web' ? ['dvWeb'] : mode === 'os' ? ['dvOsu'] : ['dvWeb', 'dvOsu'];
-        // (#dvWeb's waiting states alone and beside the WizardOS pill: a pending reload's Cancel must stay in reach)
-        const states = mode === 'os' ? ['ready'] : ['ready', 'armed', 'checking'];
-        for (const s of states) {
+        // (#dvWeb's waiting states: a pending reload's Cancel must stay in reach)
+        for (const s of ['ready', 'armed', 'checking']) {
           if (s !== 'ready') { await paint(pg, s); await pg.waitForTimeout(400); }   // (the bar re-fits a frame after the button's words change)
-          for (const id of ids) {
-            const m = await measure(pg, id), what = `${view}${crowd ? ' crowded' : ''} ${skin} ${w}px ${mode} #${id} ${s}`;
-            if (s !== 'ready') m.reason = await reason(pg);
-            results.push({ what, ...m });
-            if (!REPORT) try {
-              // Both pills under 420 px: one steps aside, "Wizard update ready" unless Update waits on it (then the other).
-              judge(m, what, { mayStepAside: mode === 'both' && w < 420 && (id === 'dvWeb') === (s === 'ready') });
-              if (s !== 'ready') {
-                assert.ok(m.reason && m.reason.inWindow, `${what}: the reason why it waits is inside the window ${JSON.stringify(m.reason)}`);
-                assert.ok(m.reason.lines <= 2, `${what}: the reason reads on one or two lines ${JSON.stringify(m.reason)}`);
-              }
-            } catch (e) { failed++; console.error('FAIL', e.message); }
-          }
+          const m = await measure(pg, 'dvWeb'), what = `${view}${crowd ? ' crowded' : ''} ${skin} ${w}px #dvWeb ${s}`;
+          if (s !== 'ready') m.reason = await reason(pg);
+          results.push({ what, ...m });
+          if (!REPORT) try {
+            judge(m, what);
+            if (s !== 'ready') {
+              assert.ok(m.reason && m.reason.inWindow, `${what}: the reason why it waits is inside the window ${JSON.stringify(m.reason)}`);
+              assert.ok(m.reason.lines <= 2, `${what}: the reason reads on one or two lines ${JSON.stringify(m.reason)}`);
+            }
+          } catch (e) { failed++; console.error('FAIL', e.message); }
           if (out && [360, 500, 1200, 1440].includes(w)) {
             const b = await pg.locator('#bar').boundingBox();
-            await pg.screenshot({ path: path.join(out, `${view}${crowd ? '-crowded' : ''}-${skin}-${w}-${mode}-${s}.png`), clip: { x: 0, y: 0, width: w, height: s === 'ready' ? Math.ceil(b.height + 4) : 96 } });
+            await pg.screenshot({ path: path.join(out, `${view}${crowd ? '-crowded' : ''}-${skin}-${w}-${s}.png`), clip: { x: 0, y: 0, width: w, height: s === 'ready' ? Math.ceil(b.height + 4) : 96 } });
           }
         }
-        if (!REPORT) try { assert.deepEqual(errors, [], `${view} ${skin} ${w} ${mode}: page errors`); } catch (e) { failed++; console.error('FAIL', e.message); }
+        if (!REPORT) try { assert.deepEqual(errors, [], `${view} ${skin} ${w}: page errors`); } catch (e) { failed++; console.error('FAIL', e.message); }
       } finally { await ctx.close(); }
     }
     for (const r of results) console.log(JSON.stringify(r));

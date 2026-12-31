@@ -378,10 +378,6 @@
       "help": "Reads one thing from one app on a timer, no agent run. Only the owner can approve one; you can't.",
       "where": "Settings › Schedules › App checks"
     },
-    "wizard/mac-style-notifications": {
-      "help": "Mac-style cards.",
-      "where": "Settings › Try new features › Notifications like a Mac"
-    },
     "miguel/send-and-go": {
       "where": "Settings › Appearance › Desktop"
     },
@@ -763,6 +759,7 @@
     "Folders instead of tags": "on for all.",
     "Orb sees what you watch": "on for all.",
     "App header": "on for all.",
+    "Notifications like a Mac": "on for all.",
     "App ×": "on for all.",
     "Choose what buzzes your phone": "on for all.",
     "Full screen Exit capsule": "on for all.",
