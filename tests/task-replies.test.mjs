@@ -105,3 +105,15 @@ test('a reply to a task never steers the run going on; other replies still do', 
   const run = it => { vm.runInNewContext(line, { it, window: {} }); return it.steerRunId; };
   assert.equal(run({ kind: 'reply', steerRunId: 'r1', reply: { key: 'task:' + A } }), ''); assert.equal(run({ kind: 'reply', steerRunId: 'r1', reply: { key: 'tasks:' + A } }), 'r1'); assert.equal(run({ kind: 'reply', steerRunId: 'r1' }), 'r1');
 });
+
+test('a voice take for a task that went meanwhile is refused; one for the chat or a live task is not', async () => {
+  const b = box(); await b.show(); open(b, A); const r = b.TL.reply('c1');
+  assert.equal(b.TL.refuse('c1', r), false); b.st.tasks = b.st.tasks.slice(1);
+  b.TL.links(b.W.w1, turns.slice(0, 1)); await tick(); await tick();
+  assert.equal(b.TL.refuse('c1', r), true); assert.equal(b.TL.refuse('c1', null), false); assert.equal(b.TL.refuse('c1', { key: 'task:' + B }), false);
+});
+
+test('Stop puts a message back in the box it was written in, whatever the box is on now', async () => {
+  const b = box(); await b.show(); open(b, A);
+  assert.equal(b.TL.boxFor('c1', null), 'direct:c1'); assert.equal(b.TL.boxFor('c1', { key: 'task:' + B }), `task:${B}:c1`); assert.equal(b.TL.boxFor('__new__', null), ''); assert.equal(box({ on: false }).TL.boxFor('c1', null), '');
+});

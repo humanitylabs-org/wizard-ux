@@ -33,7 +33,7 @@ html[data-tweaks~="wizard/task-replies"] [data-state="working"] .ch-tl-dot { wid
 @media (prefers-reduced-motion: reduce) { html[data-tweaks~="wizard/task-replies"] [data-state="working"] .ch-tl-dot { animation: none; } }
 
 /* ---------- one task's view ---------- */
-html[data-tweaks~="wizard/task-replies"] .ch-tlp { position: absolute; z-index: 6; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; background: var(--wz-canvas, var(--wz-base)); color: var(--wz-text); outline: none; }
+html[data-tweaks~="wizard/task-replies"] .ch-tlp { position: absolute; z-index: 6; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; background: var(--wz-panel); color: var(--wz-text); outline: none; }
 html[data-tweaks~="wizard/task-replies"] .ch-thread.ch-tl-beside { padding-right: 50%; box-sizing: border-box; }
 html[data-tweaks~="wizard/task-replies"] .ch-tl-beside > .ch-tlp { inset: 0 0 0 auto; width: 50%; border-left: 1px solid var(--wz-border); }
 html[data-tweaks~="wizard/task-replies"] .ch-tl-front > .ch-tlp { inset: var(--tl-top, 0px) 0 var(--tl-low, 0px); }

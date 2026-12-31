@@ -70,7 +70,8 @@ window.WizCore.chatsParts.tasklinks = function ({ CH, ch, chanFace, clip, elOf, 
   const box = sid => { const t = target(sid); return t ? keyOf(t.id, sid) : 'direct:' + sid; };
   const hasWords = key => { const d = KIT.drafts.get(key); return !!d.text.trim() || d.files.length > 0; };
   // Known to be gone: Tasks answered, and this task is not in the answer. Not reached yet or offline is not "gone".
-  const gone = sid => { const t = target(sid), d = DATA.get(sid); return !!t && !!d && d.state !== 'wait' && !taskOf(sid, t.id); };
+  const lost = (sid, id) => { const d = DATA.get(sid); return !!d && d.state !== 'wait' && !taskOf(sid, id); };
+  const gone = sid => { const t = target(sid); return !!t && lost(sid, t.id); };
   // What rides with the message (KIT.reply): the task's id and title and what it shows now, quoted after the owner's words.
   function reply(sid) {
     const t = target(sid); if (!t) return null;
@@ -207,13 +208,14 @@ window.WizCore.chatsParts.tasklinks = function ({ CH, ch, chanFace, clip, elOf, 
   // An unsent message going back into the box (Edit, Stop): to the destination it was written for.
   function back(sid, r) {
     if (!on() || !sid) return '';
-    const id = /^task:([0-9a-f-]{36})$/.exec(r?.key || '')?.[1];
+    const id = idIn(r);
     if (id) point(sid, { id, title: str(r.title, 240) }); else point(sid, null);
     return box(sid);
   }
-  const boxFor = (sid, r) => { const id = on() && /^task:([0-9a-f-]{36})$/.exec(r?.key || '')?.[1]; return id && sid ? keyOf(id, sid) : ''; };
-  // Refused before anything leaves the box; the words stay in it.
-  function refuse(sid) { if (!gone(sid)) return false; toast('!', 'This task is no longer available · your words are kept. Tap × to write in the chat', 4200); return true; }
+  const idIn = r => /^task:([0-9a-f-]{36})$/.exec(r?.key || '')?.[1] || '';
+  const boxFor = (sid, r) => !on() || !sid || sid === '__new__' ? '' : idIn(r) ? keyOf(idIn(r), sid) : 'direct:' + sid;
+  // Refused before anything leaves the box; the words stay in it. `r`: what a voice take carries, taken at its Send.
+  function refuse(sid, r) { if (r === undefined ? !gone(sid) : !(on() && idIn(r) && lost(sid, idIn(r)))) return false; toast('!', 'This task is no longer available · your words are kept. Tap × to write in the chat', 4200); return true; }
   const label = r => `<div class="ch-reply ch-reply-task${r.gone ? ' is-gone' : ''}" data-chreply role="group" aria-label="Replying to the task ${esc(clip(r.title, 120))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v3"/></svg><span class="ch-reply-t"><b>${r.gone ? 'This task is no longer available' : esc(clip(r.title, 120))}</b></span><button type="button" class="ch-reply-x" data-chreplyx aria-label="Stop replying to this task and write in the chat" title="Back to the chat">×</button></div>`;
   const hasDraft = sid => on() && [...(KIT.drafts.keys?.() || [])].some(k => isBox(k) && k.endsWith(':' + sid));
   window.addEventListener('wos:tweak-choice', () => { for (const id of Object.keys(CH)) { const w = W[id]; if (w?.thread && elOf(id)) { const c = ch(id); if (c.draftFor && c.draftFor !== box(w.thread) && isBox(c.draftFor)) c.taskView = null; renderThreadLive(w); } } });
