@@ -228,6 +228,7 @@ html:root .msg.a .ch-tweak .ch-tweak-upd button { padding: 6px 14px; border: 1px
 .msg.a .ch-rcard[hidden] { display: none; }
 .msg.a .ch-rend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 10px 0 0; }
 .msg.a .ch-rend .rless { margin-left: auto; min-height: 30px; }
+.msg.a .ch-rend .ch-rend-ask { flex: 1 1 12em; min-width: 0; font-size: 0.8125rem; line-height: 1.35; overflow-wrap: anywhere; }
 /* Reply buttons on the folded summary (wizard-os issue 1071, on for everyone): only while folded. */
 html:root .msg.a .ch-rquick > .ch-rb { margin: 0; }
 .msg.a .ch-rquick { display: grid; gap: 8px; }

@@ -59,7 +59,8 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
   // updated email" and "Send the updated email so Buddy can sign up"). An ask that names anything else ("Approve release 2"
   // beside "Approve release 1", "Do not send the invoice" beside "Send the invoice") is another request.
   const ASK_FILL = new Set(['the', 'an', 'to', 'that', 'then', 'also', 'please']);
-  const askWords = v => (askNorm(v).replace(/’/g, "'").match(/[\p{L}\p{N}]+(?:[.'/:-][\p{L}\p{N}]+)*/gu) || []).filter(w => !ASK_FILL.has(w));
+  // Only the punctuation around a word goes: "C#", "-5" and "1.2" stay themselves.
+  const askWords = v => askNorm(v).replace(/’/g, "'").split(' ').map(w => w.replace(/^["'“‘(]+|["'”)\].,;:!?…]+$/g, '')).filter(w => w && !ASK_FILL.has(w));
   const ASK_WHY = new Set(['so', 'because']);
   const sameRequest = (a, b) => { if (sameAsk(a, b)) return true;
     const [lo, hi] = [askWords(a), askWords(b)].sort((x, y) => x.length - y.length);
@@ -182,8 +183,10 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
     // The one reply card (wizard-ux issue 2064) draws this line's state and Mark done itself (chats-attach.js turnHtml).
     // The card shows the reply's own ask as its summary; the other open items only behind "+N more" beside its state
     // chip (more), their rows under it once opened (what), never item titles by default (issue 3224).
-    const items = k >= 0 && !earlier ? needsItems(a, more, row) : null;
-    c.needsCard = k >= 0 ? (earlier ? null : { state: a.state, more: items.chip, what: items.rows ? `<div class="ch-rcard-needs">${items.rows}</div>` : '', done: markDoneBtn(s) }) : null;
+    // Once that ask is marked done, the card names the one that still waits instead (ask): its Mark done is for that one.
+    const items = k >= 0 && !earlier ? needsItems(a, more, row) : null, full = items ? askParts(a).full : '';
+    const other = items && turns[k].a.ask && !sameRequest(turns[k].a.ask, full) ? full : '';
+    c.needsCard = k >= 0 ? (earlier ? null : { state: a.state, ask: other, more: items.chip, what: items.rows ? `<div class="ch-rcard-needs">${items.rows}</div>` : '', done: markDoneBtn(s) }) : null;
     return { k, html };
   }
   // Reply on the needs-you message (3a): handled through the reply it shows, once the owner's message is saved.

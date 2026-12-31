@@ -2098,7 +2098,7 @@ test('issue 3224: the Needs you line is one row; other items only behind "+N mor
     assert.match(f.mark('b', s, turns).html, /class="ch-needs-also open"[^>]*aria-expanded="true"[^>]*>Send Oscar's recommendation: Open Mail Drafts and send the updated reply</, kind + ': a tap on the row unfolds its whole ask'); c().needsRow = ''; c().needsMore = '';
     // Another request that shares most words is not a reworded copy: it stays counted and listed (Codex on PR 3225).
     for (const [main, other] of [['Approve staging deployment', 'Approve production deployment'], ['Approve release 1', 'Approve release 2'], ['Send the email', 'Send the email to Oscar'], ['Move the backup from Alpha to Beta', 'Move the backup from Beta to Alpha'],
-      ['Do not send the invoice', 'Send the invoice'], ['Send the contract and pay the invoice', 'Send the invoice'], ['Pick option B', 'Pick option A'], ['Approve release 1.2', 'Approve release 1'], ['Pick a date so we can book the venue', 'Pick a date so we can book flights']]) {
+      ['Do not send the invoice', 'Send the invoice'], ['Send the contract and pay the invoice', 'Send the invoice'], ['Pick option B', 'Pick option A'], ['Approve release 1.2', 'Approve release 1'], ['Learn C++ this week', 'Learn C# this week'], ['Set the offset to -5', 'Set the offset to 5'], ['Pick a date so we can book the venue', 'Pick a date so we can book flights']]) {
       const two = askRow('b', { attention: { state: 'needs_you', ask: main, items: [{ id: 'm', title: main, ask: main }, { id: 'o', title: other, ask: other }] } });
       assert.match(f.line(two), />\+1 more</, `${kind}: ${other}`);
     }
@@ -2123,6 +2123,10 @@ test('issue 3224: the Needs you line is one row; other items only behind "+N mor
     const ft = needsFixture({ sessions: { b: twins } }); vm.runInContext('ch', ft.env)('w').needsMore = 'b';
     const th = ft.mark('b', twins, turns).html;
     assert.match(th, />Accept Korean Tutor repo invite for th…</, kind); assert.match(th, />Accept Thai \(Astra\) repo invite for th…</, kind);
+    // The reply's own ask marked done: its card names the ask that still waits; before that, its own summary.
+    assert.equal(nc.ask, '', kind);
+    f.mark('b', askRow('b', { attention: { state: 'needs_you', ask: items[2].ask, items: [items[2]] } }), turns);
+    assert.equal(c().needsCard.ask, items[2].ask, kind + ': the card names what is left');
     // One item only (its own): no chip.
     const one = askRow('b', { attention: { state: 'needs_you', ask: 'Pick the boot logo', items: [{ id: 'logo', title: 'Boot logo', ask: 'Pick the boot logo' }] } });
     assert.doesNotMatch(needsFixture({ sessions: { b: one } }).line(one), /ch-needs-more/, kind);

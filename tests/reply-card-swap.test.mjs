@@ -51,6 +51,15 @@ test('folded: the card shows (summary, Mark done, Show more inside it); the full
   assert.equal(count(html, 'Show less'), 1, 'no Show less in the card');
 });
 
+test('issue 3224: its own ask done and another still waiting: card and full reply name that one beside Mark done', () => {
+  const html = render(rows(), { needsCard: { ...needsCard, ask: 'Choose the sofa fabric' } });
+  const card = html.slice(html.indexOf('<div class="ch-rcard'), html.indexOf('<div class="rdet"'));
+  assert.match(card, /<p class="ch-rcard-sum">Choose the sofa fabric\.<\/p>/);
+  assert.ok(!card.includes(ASK), 'the finished ask is gone'); assert.doesNotMatch(card, /data-rb=/, 'and so are its reply buttons');
+  assert.match(det(html), /<div class="ch-rend">.*Needs you<\/span><span class="ch-rend-ask">Choose the sofa fabric<\/span><button type="button" class="ch-needs-done"/);
+  assert.match(det(html), /data-rb="send"/, 'they stay in the full reply');
+});
+
 test('opened: the card is hidden (no summary on screen) and the full reply shows with Show less at its end', () => {
   const html = render(rows(), { needsCard, chosen: [['2000', true]] });
   assert.match(html, /<div class="ch-rcard needs ch-rcard-swap" data-needs-line role="status" hidden>/);

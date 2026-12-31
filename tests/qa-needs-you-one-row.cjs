@@ -124,6 +124,22 @@ const THREADS = (process.env.QA_THREADS || 'qa1line,qa1card').split(',');
         await vis('[data-needs-more].ch-needs-more').click(); await nap(500);
         const f2 = await dims(); entry.got.refolded = f2;
         assert.deepEqual(f2.rows, [], `${stem}: tapping again folds them`);
+        // Mark done: the line or card now names the ask that still waits, never the one just done (nor its copy).
+        const md = () => page.locator('.ch-needs-line [data-chmarkdone], .ch-rcard [data-chmarkdone], .ch-rend [data-chmarkdone]').filter({ visible: true }).first();
+        const OTHER = ITEMS[2].ask;
+        const now2 = () => page.evaluate(() => { const shown = n => n.getClientRects().length > 0; return [...document.querySelectorAll('.ch-needs-line .ch-needs-ask, .ch-rcard-sum, .ch-rend-ask')].filter(shown).map(n => n.textContent.trim()); });
+        await md().click(); await nap(900);
+        const d3 = await dims(); entry.got.afterDone = { ...d3, asks: await now2() };
+        await page.screenshot({ path: path.join(out, `${stem}-done1.png`), fullPage: false });
+        assert.deepEqual(entry.got.afterDone.asks.map(t => t.replace(/\.$/, '')), [OTHER], `${stem}: after Mark done the other ask shows`);
+        assert.equal(d3.markDone, 1, `${stem}: one Mark done`); assert.deepEqual(d3.more, [], `${stem}: nothing more waits`);
+        if (d3.kind === 'card') { // the full reply's end row names it too
+          await vis('.ch-rcard-more').click(); await nap(700); await page.locator('.ch-rend').filter({ visible: true }).first().scrollIntoViewIfNeeded(); await nap(300);
+          assert.deepEqual(await now2(), [OTHER], `${stem}: opened, the ask beside Mark done`);
+          await page.screenshot({ path: path.join(out, `${stem}-done1-full.png`), fullPage: false });
+        }
+        await md().click(); await nap(900);
+        assert.equal(await page.evaluate(sid => !!window.WizLive?.session?.(sid)?.archived, sid), true, `${stem}: the last Mark done archives the thread`);
         entry.ok = true;
         assert.deepEqual(entry.errors, []);
       } catch (e) { entry.error = e.message; throw e; } finally { await context.close(); }
