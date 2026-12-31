@@ -115,6 +115,12 @@ const THREADS = (process.env.QA_THREADS || 'qa1line,qa1card').split(',');
         assert.ok(o.rowLines.every(h => h <= 30), `${stem}: one line each (${o.rowLines})`);
         assert.equal(o.markDone, 1, `${stem}: still one Mark done`);
         if (o.kind === 'line') assert.ok(o.askLines >= 1, `${stem}`);
+        // A tap on that row shows its whole ask (touch and keyboard have no hover), a second tap folds it.
+        await vis('[data-needs-row]').click(); await nap(400);
+        assert.deepEqual((await dims()).rows, ['Send Oscar\'s recommendation: Open Mail Drafts and send the updated reply'], `${stem}: a tap on the row shows its whole ask`);
+        await page.screenshot({ path: path.join(out, `${stem}-row.png`), fullPage: false });
+        await vis('[data-needs-row]').click(); await nap(400);
+        assert.deepEqual((await dims()).rows, o.rows, `${stem}: a second tap folds it`);
         await vis('[data-needs-more].ch-needs-more').click(); await nap(500);
         const f2 = await dims(); entry.got.refolded = f2;
         assert.deepEqual(f2.rows, [], `${stem}: tapping again folds them`);

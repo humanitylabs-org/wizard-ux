@@ -112,30 +112,34 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
    * and ask rows of issues 3058 and wizard-os 1688): the state chip, the ask on one line (its full text on hover, and a tap
    * unfolds it), Mark done, and the other open items only as a small "+N more" chip. Items whose ask is the main ask
    * reworded are not listed at all. Opened (data-needs-more, per window: c.needsMore holds the thread whose list is open,
-   * so a live repaint keeps it), each other item shows on one line by its title; a title the Agent Service cut at its 40
+   * so a live repaint keeps it), each other item shows on one line by its title, and a tap on it (data-needs-row,
+   * c.needsRow) unfolds its whole ask, so touch and keyboard can read it too; a title the Agent Service cut at its 40
    * characters ("…") gives way to the item's own ask, unless that title is the only thing telling two items apart.
    * "From an earlier reply · <age>" (issue 3058) stays, a tap that goes to that reply (the quote's jump, chats-tracker.js). */
   const cutTitle = t => /…$/.test(t);
-  const ASK_SKIP = new Set(['the', 'and', 'for', 'with', 'that', 'this', 'your', 'you', 'can', 'his', 'her', 'its', 'own', 'from', 'into', 'then', 'once', 'set', 'get', 'are', 'was', 'will', 'has', 'have', 'our', 'their']);
-  const askWords = v => new Set(askNorm(v).split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 2 && !ASK_SKIP.has(w)));
-  // The same ask reworded: the same words, or most of the shorter one's words in the other.
-  const askOverlaps = (a, b) => { if (sameAsk(a, b)) return true; const x = askWords(a), y = askWords(b), lo = Math.min(x.size, y.size);
-    return lo >= 2 && [...x].filter(w => y.has(w)).length / lo >= 0.6; };
-  function needsItems(a, more = false) {
-    const rest = (askParts(a).next?.items || []).filter(i => !askOverlaps(i.ask || i.title, a.ask));
+  const ASK_SKIP = new Set('a an the and or so to of in on at by for with from into as is are be was will that this it its i me my we our you your he his she her they their can then once also please up set get own'.split(' '));
+  const askWords = v => new Set((askNorm(v).match(/[\p{L}\p{N}]+/gu) || []).filter(w => !ASK_SKIP.has(w)));
+  // The main ask again in other words: it already says every word the item says. An item that names anything else
+  // ("Approve production deployment" beside "Approve staging deployment", "release 2" beside "release 1") is another
+  // request and stays listed.
+  const askSaid = (item, main) => { if (sameAsk(item, main)) return true; const x = askWords(item), y = askWords(main);
+    return x.size >= 2 && [...x].every(w => y.has(w)); };
+  function needsItems(a, more = false, row = '') {
+    const rest = (askParts(a).next?.items || []).filter(i => !askSaid(i.ask || i.title, a.ask));
     const rows = !more ? '' : rest.map(i => { const ask = String(i.ask || i.title).trim(); let t = String(i.title || '').trim();
       if (t && cutTitle(t) && i.ask && !rest.some(o => o !== i && sameAsk(o.ask || '', i.ask))) t = '';
       const full = t && askNorm(t) !== askNorm(ask) ? `${t}: ${ask}` : ask;
-      return `<span class="ch-needs-also" title="${esc(full)}">${esc(t || ask)}</span>`; }).join('');
+      const on = row === i.id;
+      return `<button type="button" class="ch-needs-also${on ? ' open' : ''}" data-needs-row="${esc(i.id)}" aria-expanded="${on}" title="${esc(full)}">${esc(on ? full : t || ask)}</button>`; }).join('');
     const chip = rest.length ? `<button type="button" class="ch-needs-more" data-needs-more aria-expanded="${more}">${more ? 'Show fewer' : `+${rest.length} more`}</button>` : '';
     return { chip, rows };
   }
   const markDoneBtn = s => LIVE.markHandled && !forNow(s) ? `<button type="button" class="ch-needs-done" data-chmarkdone>${MARK_DONE_SVG}Mark done</button>` : '';
-  function needsLineHtml(s, from = null, more = false) {
+  function needsLineHtml(s, from = null, more = false, row = '') {
     const a = needsShown(s); if (!a) return '';
     // A saved-result Needs you with its own reason panel (wizard-agent-service issue 469) is not drawn twice.
     if (s.backgroundResult) return '';
-    const { chip, rows } = needsItems(a, more);
+    const { chip, rows } = needsItems(a, more, row);
     const age = from && isFinite(from.at) ? window.WizCore?.ago?.(from.at) || '' : '';
     const src = !from ? '' : from.at != null && isFinite(from.at)
       ? `<button type="button" class="ch-needs-from" data-ttjump="${esc(from.id ?? '')}" data-ttjump-at="${from.at}" aria-label="Go to the reply that asked this">From an earlier reply${age ? ` · ${esc(/^\d+[mh]$/.test(age) ? `${age} ago` : age)}` : ''}</button>`
@@ -163,8 +167,8 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
     const pool = Array.isArray(c.binTurns) && turns.every(t => c.binTurns.includes(t)) ? c.binTurns : turns;
     const src = k >= 0 ? needsSource(a, pool) : -1, raised = src >= 0 ? pool[src] : null, own = turns[k]?.a?.state;
     const earlier = k >= 0 && (raised ? raised !== turns[k] : !!own && !['needs_you', 'check'].includes(own));
-    const more = c.needsMore === sid;
-    const html = k >= 0 ? needsLineHtml(s, earlier ? (raised ? { id: raised.a.id, at: raised.a.at } : {}) : null, more) : '';
+    const more = c.needsMore === sid, row = more ? c.needsRow : '';
+    const html = k >= 0 ? needsLineHtml(s, earlier ? (raised ? { id: raised.a.id, at: raised.a.at } : {}) : null, more, row) : '';
     if (k >= 0) { c.needsFor = sid; c.needsAt = turns[k].a.at; } else if (c.needsFor === sid) { c.needsFor = ''; c.needsAt = NaN; }
     // Exactly one Mark done per thread (issue 3224): the line (or the card standing in for it) holds it, so the thread's
     // bottom actions row drops its own (chats-threadpaint.js tacts), as it already did for a card (c.cardDone).
@@ -172,7 +176,7 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
     // The one reply card (wizard-ux issue 2064) draws this line's state and Mark done itself (chats-attach.js turnHtml).
     // The card shows the reply's own ask as its summary; the other open items only behind "+N more" beside its state
     // chip (more), their rows under it once opened (what), never item titles by default (issue 3224).
-    const items = k >= 0 && !earlier ? needsItems(a, more) : null;
+    const items = k >= 0 && !earlier ? needsItems(a, more, row) : null;
     c.needsCard = k >= 0 ? (earlier ? null : { state: a.state, more: items.chip, what: items.rows ? `<div class="ch-rcard-needs">${items.rows}</div>` : '', done: markDoneBtn(s) }) : null;
     return { k, html };
   }

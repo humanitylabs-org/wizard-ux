@@ -2091,10 +2091,17 @@ test('issue 3224: the Needs you line is one row; other items only behind "+N mor
     const open = f.mark('b', s, turns);
     assert.match(open.html, /class="ch-needs-line open"/, kind + ': opened, the ask unfolds');
     assert.match(open.html, /aria-expanded="true">Show fewer</, kind);
-    assert.deepEqual([...open.html.matchAll(/<span class="ch-needs-also" title="([^"]*)">([^<]*)<\/span>/g)].map(x => [x[2], x[1]]), [['Send Oscar\'s recommendation', 'Send Oscar\'s recommendation: Open Mail Drafts and send the updated reply']], kind + ': the other item by its title, its ask on hover; the reworded copies stay out');
-    assert.match(c().needsCard.what, /^<div class="ch-rcard-needs"><span class="ch-needs-also"[^>]*>Send Oscar's recommendation<\/span><\/div>$/, kind + ': the card opens too');
+    assert.deepEqual([...open.html.matchAll(/<button type="button" class="ch-needs-also" data-needs-row="c" aria-expanded="false" title="([^"]*)">([^<]*)<\/button>/g)].map(x => [x[2], x[1]]), [['Send Oscar\'s recommendation', 'Send Oscar\'s recommendation: Open Mail Drafts and send the updated reply']], kind + ': the other item by its title, its ask on hover; the reworded copies stay out');
+    assert.match(c().needsCard.what, /^<div class="ch-rcard-needs"><button type="button" class="ch-needs-also"[^>]*>Send Oscar's recommendation<\/button><\/div>$/, kind + ': the card opens too');
     c().needsMore = 'other';
     assert.doesNotMatch(f.mark('b', s, turns).html, /ch-needs-also/, kind + ': another thread\'s open list does not open this one');
+    c().needsMore = 'b'; c().needsRow = 'c';
+    assert.match(f.mark('b', s, turns).html, /class="ch-needs-also open"[^>]*aria-expanded="true"[^>]*>Send Oscar's recommendation: Open Mail Drafts and send the updated reply</, kind + ': a tap on the row unfolds its whole ask'); c().needsRow = ''; c().needsMore = '';
+    // Another request that shares most words is not a reworded copy: it stays counted and listed (Codex on PR 3225).
+    for (const [main, other] of [['Approve staging deployment', 'Approve production deployment'], ['Approve release 1', 'Approve release 2'], ['Send the email', 'Send the email to Oscar']]) {
+      const two = askRow('b', { attention: { state: 'needs_you', ask: main, items: [{ id: 'm', title: main, ask: main }, { id: 'o', title: other, ask: other }] } });
+      assert.match(f.line(two), />\+1 more</, `${kind}: ${other}`);
+    }
     // Eight items: "+7 more"; a cut title gives way to its ask, unless it is all that tells two items apart.
     const eight = Array.from({ length: 8 }, (_, i) => ({ id: `item-${i}`, title: `Item ${i} title`, ask: `Do thing number ${i} for the house` }));
     eight[3].title = 'Picker: sign in with Claude and add pro…';

@@ -1148,8 +1148,9 @@ html:root .ch-needs-line .ch-post-st.needs { flex: none; }
 html:root .ch-needs-ask { flex: 1 1 0; min-width: 0; padding: 0; border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 html:root .ch-needs-line.open .ch-needs-ask { white-space: normal; overflow-wrap: anywhere; }
 html:root .ch-needs-more { flex: none; min-height: 24px; padding: 0 8px; border: 1px solid var(--wz-border); border-radius: 99px; background: none; color: var(--ink-3); font: inherit; font-size: 0.75rem; white-space: nowrap; cursor: pointer; }
-html:root .ch-needs-ask:focus-visible, html:root .ch-needs-more:focus-visible { outline: 2px solid var(--violet-2); outline-offset: 2px; }
-html:root .ch-needs-also { flex: 1 0 100%; min-width: 0; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html:root .ch-needs-ask:focus-visible, html:root .ch-needs-more:focus-visible, html:root .ch-needs-also:focus-visible { outline: 2px solid var(--violet-2); outline-offset: 2px; }
+html:root .ch-needs-also { flex: 1 0 100%; min-width: 0; min-height: 24px; padding: 0; border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+html:root .ch-needs-also.open { white-space: normal; overflow-wrap: anywhere; }
 html:root .ch-needs-from { flex: 1 0 100%; align-self: flex-start; padding: 0; border: 0; background: none; color: var(--ink-3); font: inherit; font-size: 0.75rem; text-align: left; }
 html:root button.ch-needs-from { cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 /* The reply card: "+N more" beside its state chip, the opened rows under it (issue 3224). */
