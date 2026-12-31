@@ -547,8 +547,11 @@ window.WizCore.chats = function createChats(H) {
   const { NOTE_ACT, noteRowAct, peekInto, ROW_MENU, rowMenu, threadAct, bindLate: rowactsLate } = window.WizCore.chatsParts.rowacts({ ACT, actRestore, actUndo, attOf, BOOM, ch, CH, chatVars, closeRowSheet, esc, followUpActive, H, keepThreadOpen, leaveFinishedThread, LIVE, markDone, notifAct, openChannelSheet, openRecSheet, openRowSheet, owner, paintListsNow, rowOf, sentSends, sentSheet, threadBack, toast, toTurns, track, turnHtml, vib, W });
   let rowSheet = null; // { wid, sid?, nid?, trigger }
   function rowActions(s) {
-    const acts = threadActions(s, null);
-    return LIVE.workGroups([s]).ready.length > 0 && !LIVE.isNew(s) ? ['unread', ...acts] : acts;
+    const acts = threadActions(s, null), g = LIVE.workGroups([s]);
+    // Mark unread on a read chat of any age (humanitylabs-org/wizard-ux#3376): Inbox keeps a chat until he archives it, so
+    // the day it falls under (today, yesterday, past week, aged into Archive) never decides. Not on a working one.
+    const settled = !s.archived && ['ready', 'errors', 'yesterday', 'pastWeek', 'archive'].some(k => g[k]?.length);
+    return settled && !LIVE.isNew(s) ? ['unread', ...acts] : acts;
   }
   function openRowSheet(wid, sid, nid = '') {
     // The phone's hold menu offers no Mark done (wizard-ux issue 3290): Archive puts a chat away there, and a request is
