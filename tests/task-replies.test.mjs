@@ -81,7 +81,7 @@ test('a task that is gone, or no longer his to read, shows nothing and takes not
   for (const lose of [b => { b.st.tasks = []; }, b => { b.st.status = 403; }]) {
     const b = box(); await b.show(); open(b, A); b.type('Keep 2'); lose(b);
     const more = [...turns, { u: { text: 'x', at: T + 1 }, a: { id: 'm6', text: 'y', at: T + 2 } }]; b.TL.links(b.W.w1, more); await tick(); await tick();
-    assert.equal(b.TL.links(b.W.w1, more), null); assert.equal(b.TL.panel(b.W.w1, null).html, ''); assert.equal(b.TL.refuse('c1', b.TL.reply('c1')), true); assert.match(b.st.toasts[0], /no longer available/);
+    const left = [...b.TL.links(b.W.w1, more).values()].join(''); assert.ok(!left.includes('data-tlopen') && !/Welcome|Which line/.test(left), 'only a way back to his own words'); assert.equal(b.TL.panel(b.W.w1, null).html, ''); assert.equal(b.TL.refuse('c1', b.TL.reply('c1')), true); assert.match(b.st.toasts[0], /no longer available/);
     assert.ok(!b.TL.label(b.TL.reply('c1')).includes('Welcome line')); assert.equal(b.CH.w1.draft, 'Keep 2'); b.TL.clear(b.W.w1); assert.equal(b.TL.refuse('c1', b.TL.reply('c1')), false);
   }
   const b = box(); await b.show(); open(b, A); b.st.down = true; b.TL.links(b.W.w1, turns.slice(0, 1)); await tick(); await tick();
@@ -202,4 +202,25 @@ test('a read that began before “Reply to task” does not speak for that task;
 
 test('a record that names a reply this chat does not hold, with no time, is on no reply', async () => {
   assert.equal(await box({ tasks: [task(A, 'Old', 'working', 'x', [{ reply: 'm0' }])] }).show(), null);
+});
+
+test('words waiting for a task that is gone, or whose reply is not loaded, always have a way back in the chat', async () => {
+  const row = (b, l) => [...(l?.values() || [])].join('').match(/<button[^>]*data-tldraft="([^"]+)"[^>]*>.*?<b>(.*?)<\/b>(<em>Draft<\/em>)?/);
+  const b = box(); await b.show(); open(b, A); b.type('Keep 2'); b.st.tasks = [task(B, 'Setup screen', 'working', 'x')]; b.TL.opened('w1', 'c1'); await b.show();
+  b.TL.leave(b.W.w1); assert.equal(b.CH.w1.draft, ''); let r = row(b, b.TL.links(b.W.w1, turns)); assert.deepEqual([r[1], r[2], !!r[3]], [A, 'This task is no longer available', true]);
+  b.tap('[data-tldraft]', { tldraft: A }); assert.equal(b.CH.w1.draft, 'Keep 2'); assert.equal(b.TL.reply('c1').gone, true);
+  b.type(''); assert.equal(b.TL.hasDraft('c1'), false); assert.equal(row(b, b.TL.links(b.W.w1, turns)), null, 'emptied: the row goes');
+  // Its reply is older than what is loaded: named, since it is still his to read.
+  const c = box({ tasks: [task(A, 'Welcome line', 'working', 'x', [{ reply: 'm0', at: iso(T - 9e6) }])] }); c.KIT.drafts.set(KEY, 'Keep 2', []); await c.show(); r = row(c, c.TL.links(c.W.w1, turns)); assert.equal(r[2], 'Welcome line');
+  // Before the first answer nothing is claimed.
+  const d = box(); d.KIT.drafts.set(`task:${B}:c1`, 'x', []); d.st.tasks = []; assert.equal(d.TL.links(d.W.w1, turns), null); assert.ok(row(d, await d.show())); assert.ok(d.painted.length);
+});
+
+test('an Edit the chat’s own draft refuses leaves the box on its task', async () => {
+  const b = await onTask(); assert.equal(b.TL.back('c1', null), 'direct:c1'); assert.equal(b.TL.boxKey(b.W.w1), KEY); assert.equal(b.CH.w1.draft, WORDS);
+});
+
+test('the task’s id rides with the message and is not shown on its card', async () => {
+  const b = box(); await b.show(); open(b, A); const r = b.TL.reply('c1'); assert.match(r.message, /Task id: /); assert.ok(b.KIT.reply.preview(r).includes('Which line?')); assert.doesNotMatch(b.KIT.reply.preview(r), /Task id/);
+  assert.equal(b.KIT.reply.preview({ message: 'Task id: ' + A }), '');
 });

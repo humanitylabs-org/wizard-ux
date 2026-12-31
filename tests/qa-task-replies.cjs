@@ -183,13 +183,16 @@ const links = () => [
           // Gone: nothing of it stays, and nothing is sent anywhere.
           if (!(await view())) await tap(`[data-tlopen="${SETUP}"]`); else if (!(await view()).words.includes(STITLE)) await tap('[data-tlstep="1"]');
           assert.equal((await box()).words, 'Also try 200%'); st.all = st.tasks; st.tasks = st.tasks.slice(0, 1);
-          await wait(box, b => b.to === 'This task is no longer available', 'the task is gone'); assert.equal((await linksOf())[0].rows.length, 1); assert.ok(!(await page.evaluate(() => document.body.innerText)).includes(STITLE)); await shot('7-gone');
+          await wait(box, b => b.to === 'This task is no longer available', 'the task is gone'); assert.ok(!(await page.evaluate(() => document.body.innerText)).includes(STITLE)); await shot('7-gone');
           await tap('.ch-compose .ch-send'); await nap(800); assert.equal(entry.runs.length, 1, 'never sent elsewhere'); assert.equal((await box()).words, 'Also try 200%');
           await tap('.ch-reply-task [data-chreplyx]'); assert.equal((await box()).words, 'A thought for the whole chat');
+          // The words kept for the gone task have a row of their own that leads back to them.
+          await wait(linksOf, l => l.some(g => g.rows.some(r => /no longer available.*Draft/.test(r))), 'a way back to the kept words'); await shot('7-kept-words');
+          await tap(`[data-tldraft="${SETUP}"]`); assert.equal((await box()).words, 'Also try 200%'); await tap('.ch-reply-task [data-chreplyx]'); assert.equal((await box()).words, 'A thought for the whole chat');
           // "Reply to task" in the Tasks app opens this chat with the box on that task.
-          assert.equal(entry.runs.length, 1); st.mode = 'gone'; await wait(linksOf, l => !l.length, 'no access: no links'); st.mode = 'ok';
+          assert.equal(entry.runs.length, 1); st.mode = 'gone'; await wait(linksOf, l => !JSON.stringify(l).includes(WTITLE), 'no access: no links'); st.mode = 'ok';
           // Gone in the moment before Send, when this page can't know yet: kept in the chat as not sent, with Retry; never sent to the chat.
-          const both = st.all; st.tasks = both; await wait(linksOf, l => l[0]?.rows.length === 2, 'both tasks again');
+          const both = st.all; st.tasks = both; await wait(linksOf, l => l[0]?.rows.length === 2 && l[0].rows[1].includes(STITLE), 'both tasks again');
           if (!(await view())?.words.includes(STITLE)) await tap(`[data-tlopen="${SETUP}"]`); await tap('.ch-compose textarea'); await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.type('One moment too late');
           st.tasks = both.slice(0, 1); await tap('.ch-compose .ch-send'); await wait(() => page.evaluate(() => window.WosOutbox.unsent().map(i => [i.state, i.error].join(' '))), l => /^failed .*no longer available/.test(l[0]), 'kept, not sent');
           assert.equal(entry.runs.length, 1); if (await view()) await tap('[data-tlclose]'); await wait(() => page.evaluate(() => document.body.innerText), t => t.includes('One moment too late') && /no longer available/.test(t) && !t.includes(STITLE), 'he sees it, and nothing of the task'); await shot('7-kept');

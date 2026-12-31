@@ -662,7 +662,7 @@
       return id || at ? { message_id: id || null, at, item, role: q.role === 'user' ? 'user' : 'assistant' } : null;
     },
     // One or two lines for the bubble and the card.
-    preview(r, n = 160) { const t = String(r?.message || '').replace(/\[([^\]\n]+)\]\((?:[^)\s]+)\)/g, '$1').replace(/[*_`#>]+/g, '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t; },
+    preview(r, n = 160) { const t = String(r?.message || '').replace(/(^|\n)Task id: [0-9a-f-]{36}\s*$/, '').replace(/\[([^\]\n]+)\]\((?:[^)\s]+)\)/g, '$1').replace(/[*_`#>]+/g, '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t; },
     // The outgoing message: his words, then the framed, quoted item. Every quoted line starts with "> ", so no
     // line of the item can close the block or pose as the shell's marker.
     attach(text, r) {
