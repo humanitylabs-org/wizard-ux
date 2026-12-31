@@ -82,7 +82,7 @@ window.WizCore.desktopParts.lists = function ({ $$, APP, CHATS, desktopVars, fee
     const el = winEl(base); if (!el) return;
     for (const n of el.querySelectorAll('.pane-list, .pane-split, .pane-empty')) { n.hidden = desktopVars.ownsChatList; n.style.display = desktopVars.ownsChatList ? 'none' : ''; }
     const box = el.querySelector('.dchats'); if (box) box.dataset.thread = w.thread || '';
-    $$('.ch-row', el).forEach(r => r.classList.toggle('cur', r.dataset.chopen === w.thread));
+    $$('.ch-row:not(.ch-pjc)', el).forEach(r => r.classList.toggle('cur', r.dataset.chopen === w.thread)); // (a pinned project's card is lit by its own render, issue 3377)
     window.WosAgents.refreshTitlebars();
     el.setAttribute('aria-label', winTitle(w));
     if (focused()?.id === base) document.title = `${winTitle(w)} · Wizard`;

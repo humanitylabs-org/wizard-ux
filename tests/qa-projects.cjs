@@ -205,6 +205,13 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
           assert.equal(await seen('.ch-list .ch-ib-tag [data-chopen]').count(), 3, 'off: a folder is its plain list');
           assert.equal(await page.locator('.ch-pjc').count(), 0, 'off: no project card');
           assert.equal(entry.writes.filter(x => x.method !== 'PUT').length, 0, 'off: nothing made or claimed ' + JSON.stringify(entry.writes));
+        } else if (PINS && !phone && !AIAPPS) {
+          // The Desks view (wizard-ux#3377): the pinned project he opens keeps its outline lit beside its thread.
+          Object.assign(CH.trip, { pinned: true, pinOrder: 0 }); await page.evaluate(() => { window.WizLive.chanStore.fresh(); window.WizLive.chanStore.pull(); }); await nap(700);
+          await tapAt('.ch-list .ch-tbar [data-chswitch]'); await seen('#chatsSwitch [data-csview="inbox"]').waitFor(); await tapAt('#chatsSwitch [data-csview="inbox"]');
+          await tapAt('.ch-list .ch-pjw > .ch-pjc[data-chchan="trip"]'); await wait(thread, t => t?.pj && /Trip/.test(t.box), 'Trip opens'); await nap(900); await shot('q8-desks-open');
+          assert.ok(await seen('.ch-list .ch-pjw > .ch-pjc.cur[data-chchan="trip"]').count(), 'the open project is lit'); assert.equal(await seen('.ch-list .ch-row.cur').count(), 1, 'and nothing else');
+          await tapAt('.ch-list .ch-ib-row[data-chopen="qa-none"]'); await nap(900); assert.equal(await seen('.ch-list .ch-pjc.cur').count(), 0, 'another chat opened: the project is not lit'); assert.ok(await seen('.ch-list .cur [data-chopen="qa-none"], .ch-list .cur[data-chopen="qa-none"]').count(), 'that chat is');
         } else if (PINS) {
           const cards = () => page.evaluate(() => { const L = [...document.querySelectorAll('.ch-list')].find(n => n.getClientRects().length); return [...L.querySelectorAll('.ch-pjc')].map(n => {
             const top = n.querySelector('.ch-pjc-l'), two = n.querySelector('.ch-pjc-s'), t = n.querySelector('time'), r = x => x.getBoundingClientRect(), b = n.querySelector('.ch-pjc-b');
