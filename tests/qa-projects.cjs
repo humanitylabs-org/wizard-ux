@@ -22,10 +22,12 @@
 //     Remove from project and Move to project file that chat, on its own agent, and its messages stay. On the desktop
 //     these rows have no menu, as before. Real touches (CDP).
 //   QA_PART=pins (wizard-ux#3368): no pin, Inbox shows no project; projects pinned from their menu stand on top of Inbox,
-//     above Drafts and the chats, once each, in pin order, with the pin mark; a card is two lines (name and time; chats,
+//     above Drafts and the chats, once each, in pin order; a card is two lines (name and time; chats,
 //     need you, running) here and on Projects, whole on one line at the narrowest list; a tap opens the project, Back is
 //     Inbox; pins outlive a reload; Unpin takes the card out of Inbox only; the chats and the counts never change.
 //     QA_SWITCH=off: the same pins on the box, nothing drawn.
+//     (wizard-ux#3377) In Inbox a card has the chat rows' width, height, text edge and their project's own icon, and no pin
+//     mark, in every Look; the time stands where it does on Projects; larger text grows the card, it never clips.
 //   off: Chats opens on Inbox, the menu says Folders, nothing is made or claimed.
 // Shots and report.json go to QA_OUT.
 const assert = require('node:assert/strict');
@@ -219,12 +221,26 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
           S.home = await cards(); await shot('q2-projects'); S.home.forEach(c => twoLines(c, 'Projects ' + c.id));
           assert.deepEqual(S.home.map(c => [c.id, c.pin]), [['research', true], ['trip', true], ['house', true], ['empty', false]]);
           await inbox(); S.inbox = await cards(); await shot('q3-inbox'); await fits('inbox');
-          assert.deepEqual(S.inbox.map(c => c.id), ['research', 'trip', 'house'], 'once each, in pin order'); S.inbox.forEach(c => { twoLines(c, 'Inbox ' + c.id); assert.ok(c.pin, 'the pin mark'); });
+          assert.deepEqual(S.inbox.map(c => c.id), ['research', 'trip', 'house'], 'once each, in pin order'); S.inbox.forEach(c => { twoLines(c, 'Inbox ' + c.id); assert.ok(!c.pin, 'no pin mark in Inbox (3377)'); });
           assert.deepEqual(S.inbox.map(c => c.words), S.home.slice(0, 3).map(c => c.words), 'the same in both places'); assert.equal(S.inbox[1].words, '3 chats · 2 need you · 1 running'); assert.equal(S.inbox[2].words, '24 chats · 13 need you · 11 running');
           assert.deepEqual(await order(), ['project', 'drafts', 'chat'], 'above Drafts and the chats'); assert.deepEqual(await state(), S.none, 'the chats and every count are as they were');
+          // (3377) lined up with the chats: `house` beside its own chat row
+          const beside = () => page.evaluate(() => {
+            const L = [...document.querySelectorAll('.ch-list')].find(n => n.getClientRects().length), r = n => { const b = n.getBoundingClientRect(); return [b.left, b.width].map(x => Math.round(x * 10) / 10); }, h = n => Math.round(n.getBoundingClientRect().height * 10) / 10;
+            const look = n => { const c = getComputedStyle(n), v = n.firstElementChild, s = getComputedStyle(v); return [n.innerHTML, c.width, c.height, c.borderRadius, c.backgroundColor, c.boxShadow, c.color, s.width, s.height, s.strokeWidth, s.filter].join('|'); };
+            const edge = n => { const g = document.createRange(); g.selectNodeContents(n); return Math.round(g.getBoundingClientRect().left * 10) / 10; }, mid = n => { const a = n.querySelector('.ch-ib-av').getBoundingClientRect(), b = n.getBoundingClientRect(); return Math.round((a.top + a.height / 2 - b.top - b.height / 2) * 10) / 10; };
+            const side = (n, a, b) => ({ box: r(n), h: h(n), av: r(n.querySelector('.ch-ib-av')), mid: mid(n), look: look(n.querySelector('.ch-ib-av')), name: edge(n.querySelector(a)), two: edge(n.querySelector(b)) });
+            const card = L.querySelector('.ch-pjc[data-chchan="house"]'), row = L.querySelector('.ch-ib-row[data-chopen^="qa-house"]'), b = card.querySelector('.ch-pjc-b').getBoundingClientRect(), k = card.getBoundingClientRect();
+            return { card: side(card, '.ch-pjc-l b', '.ch-pjc-s'), row: side(row, '.ch-ib-from', '.ch-ib-t'), clip: b.top < k.top || b.bottom > k.bottom || [...card.querySelectorAll('.ch-pjc-s > *')].some(x => x.getBoundingClientRect().right > k.right), one: card.querySelector('.ch-pjc-s').getBoundingClientRect().height < 26, gap: Math.round((card.querySelector('.ch-pjc-s').getBoundingClientRect().top - card.querySelector('.ch-pjc-l').getBoundingClientRect().bottom) * 10) / 10, line: getComputedStyle(card).boxShadow !== 'none' };
+          });
+          const lined = (b, where, grown = false) => { const { h, ...c } = b.card, { h: rowH, ...row } = b.row; assert.deepEqual(c, row, where + ': width, icon and text edge are the row\'s'); assert.ok(grown ? h >= rowH : h === rowH, where + ': height ' + h + ' beside ' + rowH); assert.ok(!b.clip && b.line && b.gap <= 2, where + ' ' + JSON.stringify(b)); };
+          S.beside = await beside(); lined(S.beside, 'Inbox');
+          S.looks = {}; const look = await page.evaluate(() => window.WosSkin.current); for (const skin of ['tide', 'sepia', 'landscapes-light', 'obsidian-light']) { await page.evaluate(k => window.WosSkin.set(k), skin); await nap(700); S.looks[skin] = await beside(); await shot('q3-inbox-' + skin); lined(S.looks[skin], skin); } await page.evaluate(k => window.WosSkin.set(k), look); await nap(700);
+          S.text = {}; for (const size of ['large', 'larger']) { await page.evaluate(k => window.WosSkin.setTextSize(k), size); await nap(400); S.text[size] = await beside(); await shot('q3-inbox-text-' + size); lined(S.text[size], 'text ' + size, true); } await page.evaluate(() => window.WosSkin.setTextSize('default')); await nap(400);
           // narrow: the smallest phone, the desktop's list as narrow as it goes
           const size = page.viewportSize(); if (phone) await page.setViewportSize({ width: 320, height: 640 }); else { await page.locator('.aad-grip[data-grip="side"]').focus(); for (let i = 0; i < 40; i++) await page.keyboard.press('ArrowLeft'); }
-          await nap(700); S.slim = await cards(); assert.ok(S.slim[0].w < 300, 'a narrow list ' + S.slim[0].w); await shot('q4-narrow'); S.slim.forEach(c => twoLines(c, 'narrow ' + c.id));
+          await nap(700); S.slim = await cards(); assert.ok(S.slim[0].w < 310, 'a narrow list ' + S.slim[0].w); await shot('q4-narrow'); S.slim.forEach(c => twoLines(c, 'narrow ' + c.id)); S.besideSlim = await beside(); lined(S.besideSlim, 'narrow');
+          if (phone) for (const w of [360, 412]) { await page.setViewportSize({ width: w, height: 800 }); await nap(500); S['beside' + w] = await beside(); lined(S['beside' + w], w + ' px'); assert.ok(S['beside' + w].one, w + ' px: the counts on one line'); await shot('q4-' + w); }
           if (phone) await page.setViewportSize(size); await nap(500);
           // opens as from Projects; Back is Inbox
           await tapAt('.ch-list .ch-pjc[data-chchan="trip"]'); await wait(thread, t => t?.pj && /Trip/.test(t.box), 'Trip opens'); await shot('q5-open'); if (phone) { await back(); await wait(list, l => l.title === 'Inbox' && l.cards.length === 3, 'Back is Inbox'); }
