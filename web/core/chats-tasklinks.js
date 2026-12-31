@@ -8,7 +8,8 @@
  *     the chat's own, always: only what paints, fills or saves the box asks boxKey here, and a message for a task names it
  *     outright, fixed when Send is tapped (sendChat's opts.task) or when its recording starts (pin).
  * Links come only from GET /tasks/api/tasks/links?chat=<id>: the task's own record of this chat, never a title. What that
- * no longer answers (deleted, no access) is not shown, and a message to it is refused, never sent somewhere else.
+ * no longer answers (deleted, no access) is not shown, and a message to it is never sent somewhere else (outbox.js asks
+ * again right before any message for a task leaves).
  * createChats (core/chats.js) calls this once with the closure names it reads. Loaded before chats.js by both shells.
  * The look is the switch's own CSS (web/tweaks/wizard/task-replies/tweak.css). Switch off: nothing here draws or acts. */
 'use strict';
@@ -24,7 +25,7 @@ window.WizCore.chatsParts.tasklinks = function ({ CH, ch, chanFace, clip, elOf, 
 
   /* ---- the tasks linked to a chat ---- */
   const DATA = new Map(); // chat id -> { tasks, state: 'wait' | 'ok' | 'none', at, sig, turns, busy }
-  const dataOf = sid => { let d = DATA.get(sid); if (!d) DATA.set(sid, d = { tasks: [], state: 'wait', at: 0, sig: '', turns: '', busy: false, again: false }); return d; };
+  const dataOf = sid => { let d = DATA.get(sid); if (!d) DATA.set(sid, d = { tasks: [], state: 'wait', at: 0, sig: '', turns: '', busy: false, again: false, asked: 0 }); return d; };
   const installed = () => !!(window.WizCanOpen?.(APP) || window.WizCore?.backendApps?.().some(a => a.id === APP));
   function clean(t) {
     if (!t || !ID.test(t.id || '') || typeof t.title !== 'string') return null;
@@ -37,7 +38,7 @@ window.WizCore.chatsParts.tasklinks = function ({ CH, ch, chanFace, clip, elOf, 
   async function load(sid) {
     const d = dataOf(sid); if (!installed()) return;
     if (d.busy) { d.again = true; return; } // what changed while this read was under way is read right after it
-    d.busy = true; d.again = false; d.at = Date.now();
+    d.busy = true; d.again = false; d.at = Date.now(); const asked = d.asked;
     let state = d.state, tasks = d.tasks;
     const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 8000);
     try {
@@ -46,7 +47,8 @@ window.WizCore.chatsParts.tasklinks = function ({ CH, ch, chanFace, clip, elOf, 
       else if ([401, 403, 404, 410].includes(r.status)) { state = 'none'; tasks = []; } // no access (any more): nothing of it stays on screen
     } catch (_) { /* offline or slow: what this page already read stays */ }
     clearTimeout(timer); d.busy = false;
-    const sig = state + JSON.stringify(tasks), same = sig === d.sig;
+    if (d.asked !== asked) { void load(sid); return; } // "Reply to task" came after this read started: it can't speak for that task
+    const sig = state + JSON.stringify(tasks), same = sig === d.sig && state === d.state;
     Object.assign(d, { state, tasks, sig }); if (d.again) void load(sid); // (starts from this answer)
     if (same) return;
     if (on()) for (const w of windowsOn(sid)) renderThreadLive(w);
@@ -123,7 +125,7 @@ window.WizCore.chatsParts.tasklinks = function ({ CH, ch, chanFace, clip, elOf, 
     const byId = r.reply ? turns.findIndex(t => t.a?.id != null && String(t.a.id) === r.reply) : -1; if (byId >= 0) return byId;
     const from = turns[0]?.u?.at ?? turns[0]?.a?.at; if (r.at && isFinite(from) && r.at < from - 1500) return -1;
     const at = r.at ? turns.findIndex(t => t.a && isFinite(t.a.at) && t.a.at >= r.at - 1500) : -1;
-    return at >= 0 ? at : turns.length - 1;
+    return at >= 0 ? at : r.reply && !r.at ? -1 : turns.length - 1;
   }
   // Every linked task with the turns it belongs to, in the order the chat brought them up.
   function placed(sid, turns) {
@@ -225,7 +227,7 @@ window.WizCore.chatsParts.tasklinks = function ({ CH, ch, chanFace, clip, elOf, 
     const id = /^tasks:([0-9a-f-]{36})$/.exec(r?.key || '')?.[1]; if (!on() || !id || !sid || sid === '__new__') return false;
     if (target(sid)?.id !== id && stay(sid)) return true; // his voice is being recorded for where the box is now
     point(sid, { id, title: str(r.title, 240), held: true });
-    const d = dataOf(sid); d.state = 'wait'; void load(sid); // it may be linked since the last read: not "gone" before Tasks answers
+    const d = dataOf(sid); d.state = 'wait'; d.asked++; void load(sid); // it may be linked since the last read: not "gone" before Tasks answers
     return true;
   }
   // A chat opens as a chat: its box goes to a task only when words wait there, or "Reply to task" just opened it.
@@ -249,7 +251,7 @@ window.WizCore.chatsParts.tasklinks = function ({ CH, ch, chanFace, clip, elOf, 
     point(sid, { id: idIn(r), title: str(r.title, 240) });
     for (const w of windowsOn(sid)) { const el = elOf(w.id); if (el) delete el.dataset.draftFor; loadDraft(w); renderThreadNow(w); }
   }
-  // Refused before anything leaves the box; the words stay in it. `r`: the task the message or take is for.
+  // A typed Send to a task already known to be gone: the words stay in the box. (Every message is checked in outbox.js.)
   function refuse(sid, r) { if (!(on() && idIn(r) && lost(sid, idIn(r)))) return false; toast('!', 'This task is no longer available · your words are kept. Tap × to write in the chat', 4200); return true; }
   const label = r => `<div class="ch-reply ch-reply-task${r.gone ? ' is-gone' : ''}" data-chreply role="group" aria-label="Replying to the task ${esc(clip(r.title, 120))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v3"/></svg><span class="ch-reply-t"><b>${r.gone ? 'This task is no longer available' : esc(clip(r.title, 120))}</b></span><button type="button" class="ch-reply-x" data-chreplyx aria-label="Stop replying to this task and write in the chat" title="Back to the chat">×</button></div>`;
   const hasDraft = sid => on() && [...(KIT.drafts.keys?.() || [])].some(k => isBox(k) && k.endsWith(':' + sid));

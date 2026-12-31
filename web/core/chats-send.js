@@ -189,13 +189,8 @@ window.WizCore.chatsParts.send = function ({ AGS, applyLayout, ch, chanDraftKey,
     const carryText = sid === '__new__' && here && c.carry?.text ? c.carry.text : '';
     if (carryText) { if (later) typed = joinWords(typed, carryText); else if (text || files.length) text = `${text}\n\n${carryText}`.trim(); }
     if (!text && !files.length && !audio) { sealed?.putBack(); return; }
-    if (task && globalThis.WizCore?.taskLinks?.refuse(sid, task)) { // its task is gone: typed or said, it goes nowhere else
-      if (!voice) return null; // still in the box
-      sealed?.putBack();
-      if (audio) throw new Error('This task is no longer available'); // its caller keeps the recording
-      if (text !== typed) restoreInto(wid, sid, text, opts.files || [], task);
-      return null;
-    }
+    // Already known to be gone: the typed words stay in the box. The check every message passes is the outbox's (taskStillThere).
+    if (task && !voice && globalThis.WizCore?.taskLinks?.refuse(sid, task)) return null;
     const isNew = sid === '__new__';
     // The Chat view (humanitylabs-org/wizard-ux#3113, switch wizard/chat-tab): a new chat there gets its thread id now,
     // kept as that agent's chat before it is saved (so it is never a list row, not even for a frame); every send into a

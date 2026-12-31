@@ -182,12 +182,18 @@ const links = () => [
           const r2 = await wait(linksOf, l => l[0]?.rows[0]?.includes('Working'), 'the first task updates by itself'); assert.ok(r2[0].rows[1].includes('Working') && r2[0].rows[1].includes('Draft'), 'the other task and its draft are as they were'); await shot('6-updated');
           // Gone: nothing of it stays, and nothing is sent anywhere.
           if (!(await view())) await tap(`[data-tlopen="${SETUP}"]`); else if (!(await view()).words.includes(STITLE)) await tap('[data-tlstep="1"]');
-          assert.equal((await box()).words, 'Also try 200%'); st.tasks = st.tasks.slice(0, 1);
+          assert.equal((await box()).words, 'Also try 200%'); st.all = st.tasks; st.tasks = st.tasks.slice(0, 1);
           await wait(box, b => b.to === 'This task is no longer available', 'the task is gone'); assert.equal((await linksOf())[0].rows.length, 1); assert.ok(!(await page.evaluate(() => document.body.innerText)).includes(STITLE)); await shot('7-gone');
           await tap('.ch-compose .ch-send'); await nap(800); assert.equal(entry.runs.length, 1, 'never sent elsewhere'); assert.equal((await box()).words, 'Also try 200%');
           await tap('.ch-reply-task [data-chreplyx]'); assert.equal((await box()).words, 'A thought for the whole chat');
           // "Reply to task" in the Tasks app opens this chat with the box on that task.
           assert.equal(entry.runs.length, 1); st.mode = 'gone'; await wait(linksOf, l => !l.length, 'no access: no links'); st.mode = 'ok';
+          // Gone in the moment before Send, when this page can't know yet: kept in the chat as not sent, with Retry; never sent to the chat.
+          const both = st.all; st.tasks = both; await wait(linksOf, l => l[0]?.rows.length === 2, 'both tasks again');
+          if (!(await view())?.words.includes(STITLE)) await tap(`[data-tlopen="${SETUP}"]`); await tap('.ch-compose textarea'); await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.type('One moment too late');
+          st.tasks = both.slice(0, 1); await tap('.ch-compose .ch-send'); await wait(() => page.evaluate(() => window.WosOutbox.unsent().map(i => [i.state, i.error].join(' '))), l => /^failed .*no longer available/.test(l[0]), 'kept, not sent');
+          assert.equal(entry.runs.length, 1); if (await view()) await tap('[data-tlclose]'); await wait(() => page.evaluate(() => document.body.innerText), t => t.includes('One moment too late') && /no longer available/.test(t) && !t.includes(STITLE), 'he sees it, and nothing of the task'); await shot('7-kept');
+          st.tasks = both; await page.evaluate(() => window.WosOutbox.retry(window.WosOutbox.unsent()[0].id)); await wait(async () => entry.runs.length, n => n === 2, 'Retry sends it once the task is back'); assert.ok(entry.runs[1].input.includes('Task id: ' + SETUP));
         }
         // A chat with no linked task is as it was.
         await openThread('qa-plain'); assert.equal((await linksOf()).length, 0); assert.equal((await box()).to, ''); await shot('8-plain');

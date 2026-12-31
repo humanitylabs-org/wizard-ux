@@ -203,11 +203,6 @@
         const held = await outbox.capture(row.blob, custody);
         if (!held?.durable || held.storageError) throw Error('Recording kept · device save failed');
         const box = row.meta.box;
-        if (box && window.WizCore?.taskLinks?.replyOf(box)?.gone) { // its task went meanwhile: kept, never sent elsewhere, and the mic is free again
-          await outbox.transition(custody, 'held', 'Its task is no longer available · original kept');
-          await window.WizAppCapture.ack(owner, row.id); pending = null;
-          throw Error('This task is no longer available · recording kept in Recordings');
-        }
         const it = await chats().sendVoiceTo(wid, sid, row.blob, [], box ? chats().takeComposer(wid, sid, box) : true, row.meta.route, null, custody, row.meta.runId);
         if (!it?.durable || it.storageError) throw Error('Recording kept · retry this voice reply');
       }

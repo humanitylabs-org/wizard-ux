@@ -364,7 +364,7 @@
   }
   const transient = e => !e.status || [408, 425, 429].includes(e.status) || e.status >= 500;
   function reason(e) {
-    if (e.localAudio || e.attachment) return e.message;
+    if (e.localAudio || e.attachment || e.task) return e.message;
     if (!e.status) return 'Couldn’t reach Wizard';
     if (e.status === 403) return 'Wizard sign-in needed';
     if (e.status === 413) return 'Too large for Wizard';
@@ -665,6 +665,21 @@
     const release = await laneTurn(laneOf(it));
     try { return await admit(it, onSaved); } finally { release(); }
   }
+  /* A message for one linked task (core/chats-tasklinks.js, wizard-ux issue 3378): the one check every sender passes, typed
+   * or said, also a recording recovered later. Right before it leaves, Tasks is asked whether that task is still linked to
+   * this chat. If not, the message stops here with its words and recording (Retry asks again) and never goes to the chat
+   * instead; its quote of the task goes too. No answer yet: it waits and is tried again. */
+  async function taskStillThere(it) {
+    const id = taskIn(it.reply); if (!id) return;
+    const agent = it.agent || window.WizLive?.agentOf?.(it.sessionId) || '';
+    let tasks = null;
+    try { tasks = (await (await call(`/tasks/api/tasks/links?chat=${encodeURIComponent(it.sessionId)}${agent ? `&agent=${encodeURIComponent(agent)}` : ''}`)).json())?.tasks; }
+    catch (e) { if ([401, 403, 404, 410].includes(e.status)) tasks = []; else if (!e.status && e instanceof HttpError) throw e; }
+    if (!Array.isArray(tasks)) throw Object.assign(new HttpError(503, 'Waiting for Tasks to answer · your message is kept'), { task: true });
+    if (tasks.some(t => t?.id === id)) return;
+    it.reply = { ...it.reply, title: 'Task', message: `Task id: ${id}` };
+    throw Object.assign(new HttpError(409, 'This task is no longer available · your message is kept'), { task: true });
+  }
   // Run admission (steer or POST /runs): one message per thread at a time, in the order they reached this point.
   async function admit(it, onSaved) {
     halt(it);
@@ -784,6 +799,7 @@
     }
     halt(it); // the last point where a Stop withdraws the send: after this the run may exist on Wizard
     if (await holdLate(it)) return;
+    await taskStillThere(it); halt(it);
     // Offline replies (issue 3133): saved before the run request leaves, so a reload while it is in flight still knows
     // it may have reached Wizard (no Edit or Delete for it then; its retry reconciles by Idempotency-Key).
     if (offlineReplies() && !deviceOffline() && !it.postLeft) { it.postLeft = true; await put(it); }
@@ -875,7 +891,7 @@
       if (it.cancelRequested) { await finishCancel(it); return; } // one explicit Retry authorizes one attempt
       // Offline replies (issue 3133): Wizard answered this attempt with an error, so its run was not taken: Edit and
       // Delete are safe again.
-      if (it.postLeft && e.status >= 400 && offlineReplies()) delete it.postLeft;
+      if (it.postLeft && e.status >= 400 && !e.task && offlineReplies()) delete it.postLeft;
       it.attempts = (it.attempts || 0) + 1; it.error = reason(e); it.errorStatus = e.status || 0; it.lastAttemptAt = now();
       const voiceWait = !!e.stt && !transcriptionTimedOut(it, e) && (e.voiceDown || await voiceDown());
       if (voiceWait) it.waitingFor = 'voice'; else delete it.waitingFor;
@@ -1036,7 +1052,7 @@
   const replyOf = o => window.WosChat?.reply?.clean(o?.reply) || null;
   // A reply to one linked task (core/chats-tasklinks.js, wizard-ux issue 3378) never steers the run going on, which may be
   // another task's: it is the chat's next turn, which the Agent Service holds until that run is done.
-  const forTask = r => /^task:/.test(r?.key || '');
+  const taskIn = r => /^task:([0-9a-f-]{36})$/.exec(r?.key || '')?.[1] || '', forTask = r => !!taskIn(r);
   const newSessionId = () => `wizard_${now()}_${crypto.randomUUID().replaceAll('-', '').slice(0, 12)}`;
   function make(o) {
     return { id: o.nativeId ? 'wos-native-' + o.nativeId : 'wos-' + crypto.randomUUID(), createdAt: Number.isFinite(o.createdAt) && o.createdAt > 0 && o.createdAt <= now() ? o.createdAt : now(), attempts: 0, state: 'preparing',

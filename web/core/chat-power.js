@@ -771,8 +771,6 @@ window.WosChatPower = function chatPower(A) {
     // empties. seal: the composer taken at the send tap (chats.js takeComposer); true takes it now; false for the
     // later parts of an interrupted take, so nothing goes twice.
     const sealed = seal === true ? A.takeComposer(wid, sid) : seal || { text: '', files: [], done() {}, putBack() {} };
-    // A take for a linked task that went meanwhile (wizard-ux issue 3378): refused here; its caller keeps the recording.
-    if (globalThis.WizCore?.taskLinks?.refuse(sid, sealed.reply || null)) { sealed.putBack?.(); throw new Error('This task is no longer available'); }
     const all = [...(files || []), ...sealed.files].filter((f, i, a) => f && f.id && a.findIndex(x => x.id === f.id) === i); // no count cap (James, 6 Nov 2026)
     const wasHere = !!w && w.thread === sid;
     // A take pinned to a channel with its route: that route's agent ('' = the main agent), never the agent this window

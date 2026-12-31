@@ -24,17 +24,17 @@ function box({ on = true, agents = {}, tasks = [task(A, 'Welcome line', 'ready_f
   ctx.window = ctx.globalThis = ctx; ctx.WizCanOpen = id => id === 'tasks';
   vm.runInContext(read('web/core/chat-kit.js'), ctx); vm.runInContext(read('web/core/chats-tasklinks.js'), ctx);
   const KIT = ctx.WosChat, W = { w1: { id: 'w1', thread: 'c1' } }, CH = { w1: { draft: '', files: [], turns } }, ch = id => CH[id];
-  const el = { w1: { dataset: {}, querySelector: () => null, getClientRects: () => [1] } }, rec = { sid: '' }, toast = (_, t) => st.toasts.push(t);
+  const el = { w1: { dataset: {}, querySelector: () => null, getClientRects: () => [1] } }, rec = { sid: '' }, painted = [], toast = (_, t) => st.toasts.push(t);
   // The shell's own draft helpers, as core/chats.js has them, over the real store.
   Object.assign(ctx, { W, CH, ch, KIT, INC: null, PREVIEW: {}, fileUrl: id => '/f/' + id, winAgent: () => '', chanDraftKey: () => '', elOf: id => el[id] || null, toast });
   const { draftKey, loadDraft, saveDraft, setDraft } = vm.runInContext(`(() => { ${cut('  const draftKey = w =>', '\n  function saveDraft(wid)')}\n${cut('  function saveDraft(wid)', '\n')}\n${cut('  function setDraft(', '\n  }\n')}\n}\nreturn { draftKey, loadDraft, saveDraft, setDraft }; })()`, ctx);
   const TL = ctx.WizCore.taskLinks = ctx.WizCore.chatsParts.tasklinks({ H: { recordingFor: () => rec.sid }, CH, ch, chanFace: n => ({ label: n }), clip: (s, n) => String(s).slice(0, n), elOf: id => el[id] || null, esc: KIT.esc, isWorking: () => false, jumpToMessage() {}, KIT, loadDraft, saveDraft, OUTBOX: null,
-    LIVE: { agentOf: sid => agents[sid] || '', session: () => null }, renderThreadLive() {}, renderThreadNow() {}, toast, W });
+    LIVE: { agentOf: sid => agents[sid] || '', session: () => null }, renderThreadLive(w) { painted.push(w.id); }, renderThreadNow() {}, toast, W });
   loadDraft(W.w1);
   const tap = (sel, data = {}) => TL.click({ target: { closest: s => s === sel ? { dataset: data } : null } }, W.w1);
   const type = t => { CH.w1.draft = t; saveDraft('w1'); }, text = key => KIT.drafts.get(key).text;
   const show = async () => { TL.links(W.w1, turns); await tick(); await tick(); return TL.links(W.w1, turns); };
-  return { TL, KIT, W, CH, st, tap, type, show, store, ctx, rec, text, draftKey, loadDraft, saveDraft, setDraft };
+  return { painted, TL, KIT, W, CH, st, tap, type, show, store, ctx, rec, text, draftKey, loadDraft, saveDraft, setDraft };
 }
 const open = (b, id) => b.tap('[data-tlopen]', { tlopen: id });
 
@@ -189,4 +189,17 @@ test('a phone take that ended outside the page (Android) still goes to the task 
     OUTBOX: { load: async () => {}, nativeItem: () => null, enqueue: async o => { sent.push(o); return { id: 'o', durable: true }; } }, window: { __wosReplyTake: () => pin, WosModels: { voiceRoute: () => null }, WizConfig: { owner: () => '' } } }).go({ id: 't1', bytes: 5000 }, 'recovered');
   await run({ wid: 'w1', sid: 'c1', box: KEY }); await run({ wid: 'w1', sid: 'c1' });
   assert.equal(sent[0].sessionId, 'c1'); assert.equal(sent[0].reply.key, 'task:' + A); assert.equal(sent[1].reply, undefined);
+});
+
+test('a read that began before “Reply to task” does not speak for that task; a repeat answer still says it is gone', async () => {
+  const b = box({ tasks: [] }), answers = []; b.ctx.fetch = () => new Promise(r => answers.push(tasks => r({ ok: true, status: 200, json: async () => ({ tasks }) })));
+  const settle = async () => { for (let i = 0; i < 4; i++) await tick(); };
+  b.TL.links(b.W.w1, turns); b.TL.take('c1', { key: 'tasks:' + B, title: 'Setup screen' }); answers[0]([]); await settle();
+  assert.equal(b.TL.reply('c1').gone, false); answers[1]([task(B, 'Setup screen', 'working', 'x')]); await settle(); assert.equal(b.TL.reply('c1').gone, false);
+  const c = box({ tasks: [] }); await c.show(); c.painted.length = 0; c.TL.take('c1', { key: 'tasks:' + B, title: 'Setup screen' }); await settle();
+  assert.equal(c.TL.reply('c1').gone, true); assert.ok(c.painted.length, 'the label is drawn again');
+});
+
+test('a record that names a reply this chat does not hold, with no time, is on no reply', async () => {
+  assert.equal(await box({ tasks: [task(A, 'Old', 'working', 'x', [{ reply: 'm0' }])] }).show(), null);
 });
