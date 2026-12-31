@@ -21,7 +21,9 @@ window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draf
   const pendRef = f => { const r = PEND ? PEND.ref(f) : (f && f.id && !f.uploading ? fileRef(f) : null); if (r && PEND?.isPending(r.id) && f.preview) PREVIEW[r.id] = f.preview; return r; };
   const fileKind = f => /^audio\//.test(f.mime || '') || /^wizard-voice-/.test(f.name || '') ? 'voice' : /^image\//.test(f.mime || '') ? 'image' : 'file';
   const fsize = b => b >= 1073741824 ? (b / 1073741824).toFixed(1) + ' GB' : b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : b >= 1024 ? Math.round(b / 1024) + ' KB' : b + ' B';
-  const fileUrl = id => `/wizard/files/${encodeURIComponent(id)}/content`;
+  // A placeholder taken back into a draft shows the bytes this page still holds (issue 3372): Wizard has no file for it.
+  const heldUrl = id => { const b = PEND.blobOf(id); return b ? PREVIEW[id] = URL.createObjectURL(b) : ''; };
+  const fileUrl = id => PEND?.isPending(id) ? heldUrl(id) : `/wizard/files/${encodeURIComponent(id)}/content`;
   async function uploadFile(file, { signal, onProgress } = {}) {
     if (window.WizUploads?.supported()) {
       try { return await window.WizUploads.upload(file, { signal, onProgress }); }
@@ -209,9 +211,9 @@ window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draf
   // What the owner sent: voice notes play inline, photos and screenshots show as photos, other files as cards.
   function userMedia(c, files, images) {
     const voice = files.filter(f => fileKind(f) === 'voice');
-    const list = files.filter(f => fileKind(f) !== 'voice').map(f => ({ ...mediaOfFile(f), eager: true })).filter(m => m.url || m.thumb)
+    const list = files.filter(f => fileKind(f) !== 'voice' && !f.gone).map(f => ({ ...mediaOfFile(f), eager: true })).filter(m => m.url || m.thumb)
       .concat((images || []).map((u, i) => ({ id: 'img' + i, name: 'Photo', mime: 'image/*', kind: 'image', url: u })));
-    const unnamed = files.filter(f => fileKind(f) !== 'voice' && (!f.id || (PEND?.isPending(f.id) && !PREVIEW[f.id]))).map(f => `<span class="fchip">${CLIP_SVG} ${esc(f.name)}</span>`).join('');
+    const unnamed = files.filter(f => fileKind(f) !== 'voice' && (!f.id || f.gone || (PEND?.isPending(f.id) && !PREVIEW[f.id]))).map(f => `<span class="fchip">${CLIP_SVG} ${esc(f.name)}</span>`).join('');
     return (voice.length ? `<div class="fchips">${voice.map(fileChip).join('')}</div>` : '') + mediaBlock(c, list) + (unnamed ? `<div class="fchips">${unnamed}</div>` : '');
   }
   function fileChip(f) {

@@ -364,7 +364,7 @@
   }
   const transient = e => !e.status || [408, 425, 429].includes(e.status) || e.status >= 500;
   function reason(e) {
-    if (e.localAudio) return e.message;
+    if (e.localAudio || e.attachment) return e.message;
     if (!e.status) return 'Couldn’t reach Wizard';
     if (e.status === 403) return 'Wizard sign-in needed';
     if (e.status === 413) return 'Too large for Wizard';
@@ -463,7 +463,8 @@
    * background"). The message carries placeholders { id: 'pending:<key>' } (core/uploads.js WizUploads.pending);
    * their bytes are kept with the message (up to PENDING_KEEP_BYTES; bigger ones live with the page's running
    * upload), and delivery swaps each placeholder for its Wizard Files receipt first. A file that can never upload
-   * (refused, too large, bytes lost with a closed page) is dropped with a note to the agent, so the words still go. */
+   * (refused, too large) is dropped with a note to the agent, so the words still go. One whose bytes stopped getting
+   * through, or that this device can't read any more, fails the message instead (issue 3372): its owner can act on it. */
   const PENDING_KEEP_BYTES = 25 * 1048576;
   const PEND = () => window.WizUploads?.pending || null;
   const isPendingId = id => typeof id === 'string' && id.startsWith('pending:');
@@ -485,6 +486,9 @@
       let got = null;
       try { got = await P.settle(f, it.pendingBlobs?.[f.id]); }
       catch (e) {
+        if (e.code === 'stopped') throw new StopRequested();
+        if (e.code === 'gone') f.gone = true;
+        if (e.code === 'gone' || e.code === 'stuck') throw Object.assign(new HttpError(0, e.message), { attachment: true });
         if (!e.permanent) throw new HttpError(Number(e.status) >= 500 ? Number(e.status) : 0, `Attachment still uploading · ${e.message || 'retrying'}`);
         missing.push(`${f.name || 'a file'} (${String(e.message || 'upload refused').replace(/\.$/, '')})`);
       }
@@ -881,6 +885,7 @@
       else if (e.routeWait) waitForRoute(it);
       // The device lost this recording's bytes: no network retry can fix that, so stop and say so plainly.
       else if (e.localAudio) { it.state = 'failed'; it.nextAt = 0; it.audioUnreadable = true; }
+      else if (e.attachment) { it.state = 'failed'; it.nextAt = 0; }
       // The box's voice is down (issue 2592): wait for voice, with the same backoff, and say so.
       else if (voiceWait) { it.state = 'waiting'; it.error = VOICE_WAIT_LABEL; it.nextAt = now() + BACKOFF[Math.min(it.attempts - 1, BACKOFF.length - 1)]; }
       // Wizard keeps refusing this take's words the same way: stop uploading it and say why; Retry is one more try.
@@ -1297,6 +1302,19 @@
       return wait;
     },
     stopped: it => !!it?.cancelled,
+    // An attachment of this message has stopped getting through (issue 3372): its bubble offers Retry and Discard.
+    uploadStuck(it) { const x = typeof it === 'string' ? items.get(it) : it; return x?.state === 'sending' && !x.cancelRequested && (x.files || []).some(f => isPendingId(f?.id) && PEND()?.slow?.(f.id)); },
+    // Discard it: withdrawn, its upload stopped, and gone from this device (a recording stays kept in Unsent).
+    async discardUpload(id) {
+      const it = items.get(id); if (!it) return false;
+      const out = api.cancel(id);
+      for (const f of it.files || []) if (isPendingId(f?.id)) PEND()?.stop(f.id, 'stopped');
+      if ((await out).outcome !== 'cancelled') return false;
+      for (let n = 0; running.has(id) && n < 100; n++) await new Promise(r => setTimeout(r, 50)); // the attempt's last write
+      return it.audio || it.audioFile ? true : api.remove(id);
+    },
+    // Edit: the draft holds the same placeholders, so their bytes outlive this message.
+    keepUploads(it) { for (const f of it?.files || []) if (isPendingId(f?.id)) PEND()?.keep(f.id, it.pendingBlobs?.[f.id]); },
     // Offline replies (issue 3133): is the switch on; does this reply wait for the connection (not for voice or a steer).
     offlineReplies,
     offlineWaiting(it) {
@@ -1314,7 +1332,10 @@
     },
     resume(id) { if (editing.delete(id)) { emit(); pump(); } },
     canRetry(it) { const x = typeof it === 'string' ? items.get(it) : it; return eligible(x, ['failed', 'waiting', 'empty', 'held']) && (x.state !== 'held' || x.lateHeld === true) && !lostAudio(x); },
-    retry(id) { return queueRetry(items.get(id), ['failed', 'waiting', 'empty', 'held'], true); },
+    retry(id) {
+      if (api.uploadStuck(id)) { for (const f of items.get(id).files) if (isPendingId(f?.id) && PEND().slow(f.id)) PEND().stop(f.id, 'restart'); return true; }
+      return queueRetry(items.get(id), ['failed', 'waiting', 'empty', 'held'], true);
+    },
     lateLabel,
     // Issue 2436: one check for "Retry all would take this item", so a view offers Retry all only when it does something.
     bulkRetry(it) { const x = typeof it === 'string' ? items.get(it) : it; return eligible(x, ['failed', 'waiting']) && !lostAudio(x) && !lateMessage(x); }, // a >6h-old one needs its own Retry (owner consent)
@@ -1420,6 +1441,7 @@
   };
   addEventListener('beforeunload', e => { if ([...items.values()].some(it => it.state !== 'sent' && !it.durable)) { e.preventDefault(); e.returnValue = ''; } });
   addEventListener('online', wake);
+  addEventListener('wos:upload-slow', emit);
   addEventListener('wos:sending-paused', e => {
     if (e.detail?.paused) return;
     wake();

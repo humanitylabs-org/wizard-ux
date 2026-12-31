@@ -1212,12 +1212,14 @@
     }
     const draft = key ? window.WosChat?.drafts.get(key) || {} : chats.ch(wid);
     if ((key ? draft.text?.trim() : draft.draft) || draft.files?.length) { toast('!', 'Existing draft kept · finish it before editing this unsent message', 2600); return false; }
-    const text = item.text || item.typed || '', files = item.files || [];
+    const text = item.text || item.typed || '', gone = (item.files || []).filter(f => f.gone), files = (item.files || []).filter(f => !f.gone);
+    outbox.keepUploads?.(item);
     if (key) window.WosChat?.drafts.set(key, text, files); else chats.setDraft(wid, text, files);
     const saved = window.WosChat?.drafts.get(key || chats.ch(wid).draftFor);
     if (!saved || saved.text !== text || files.length !== saved.files.length || files.some((f, i) => f.id !== saved.files[i]?.id)) {
       toast('!', 'Draft could not be saved · original unsent message kept', 2600); return false;
     }
+    if (gone.length) toast('!', item.error || 'Attach it again', 3200);
     outbox.remove(item.id); return true;
   }
   // The frame is kept while the page is open: background refreshes never reload it under the owner's hand.
