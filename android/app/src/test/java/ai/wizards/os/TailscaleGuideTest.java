@@ -22,6 +22,14 @@ public class TailscaleGuideTest {
     }
 
     @Test
+    public void theWizardIsNamedByItsAddress() {
+        assertEquals("wizard", TailscaleGuide.name("https://wizard.example-tailnet.ts.net"));
+        assertEquals("attic-mac", TailscaleGuide.name("https://Attic-Mac.Example-Tailnet.ts.net:8443/"));
+        assertEquals("Your Wizard", TailscaleGuide.name("https://wizard.example.com"));
+        assertEquals("Your Wizard", TailscaleGuide.name(null));
+    }
+
+    @Test
     public void theStepNeededNowFollowsWhatThePhoneShows() {
         // Not installed: get it.
         assertArrayEquals(new Step[]{ Step.NOW, Step.TODO, Step.TODO }, TailscaleGuide.steps(false, null, false));
@@ -36,7 +44,6 @@ public class TailscaleGuideTest {
         // step 3, check your Wizard is on, is the current step, and no step carries the Open Tailscale button.
         assertArrayEquals(new Step[]{ Step.DONE, Step.TODO, Step.NOW }, TailscaleGuide.steps(true, false, true));
         for (int step = 1; step <= 3; step++) assertFalse("no Open Tailscale while Tailscale is on and the Wizard is quiet", TailscaleGuide.hasButton(step, true, false, true));
-        assertTrue("step 2 still says how to check Tailscale", TailscaleGuide.stuckTip(true, false));
         assertTrue("wrong network still leads with Open Tailscale (that is the fix there)", TailscaleGuide.hasButton(2, true, true, true));
         for (boolean on : new boolean[]{ false, true }) for (Boolean missing : new Boolean[]{ null, true, false }) for (boolean inst : new boolean[]{ false, true }) {
             Step[] s = TailscaleGuide.steps(on, missing, inst);
@@ -45,14 +52,15 @@ public class TailscaleGuideTest {
             int active = 0; for (Step x : s) if (x == Step.NOW || x == Step.CHECKING) active++;
             assertTrue("one active step at most", active <= 1);
         }
+        String origin = "https://wizard.example-tailnet.ts.net";
         assertEquals(TailscaleGuide.OFF, TailscaleGuide.status(false, true));
         assertEquals(TailscaleGuide.WRONG, TailscaleGuide.status(true, true));
         assertEquals(TailscaleGuide.QUIET, TailscaleGuide.status(true, false));
         assertEquals(TailscaleGuide.UNSURE, TailscaleGuide.status(true, null));
-        assertEquals(TailscaleGuide.TITLE_AWAY, TailscaleGuide.headline(true, false));
-        assertEquals(TailscaleGuide.TITLE, TailscaleGuide.headline(true, true));
-        assertEquals(TailscaleGuide.TITLE_CHECKING, TailscaleGuide.headline(true, null));
-        assertEquals(TailscaleGuide.TITLE, TailscaleGuide.headline(false, null));
+        assertEquals("wizard isn’t answering", TailscaleGuide.headline(origin, true, false));
+        assertEquals(TailscaleGuide.TITLE, TailscaleGuide.headline(origin, true, true));
+        assertEquals(TailscaleGuide.TITLE_CHECKING, TailscaleGuide.headline(origin, true, null));
+        assertEquals(TailscaleGuide.TITLE, TailscaleGuide.headline(origin, false, null));
         assertEquals(TailscaleGuide.WAKE, TailscaleGuide.title(3, true, false));
         assertEquals(TailscaleGuide.BACK, TailscaleGuide.title(3, true, true));
         assertTrue(TailscaleGuide.removed(true, true));
@@ -85,8 +93,6 @@ public class TailscaleGuideTest {
         assertTrue(TailscaleGuide.vpnTip(false, null, true));
         assertTrue(TailscaleGuide.vpnTip(true, null, true));
         assertFalse(TailscaleGuide.vpnTip(true, false, true));
-        assertTrue(TailscaleGuide.stuckTip(true, false));
-        assertFalse(TailscaleGuide.stuckTip(true, true));
     }
 
     @Test

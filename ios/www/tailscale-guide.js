@@ -10,22 +10,24 @@
  *                computer is off or asleep: Tailscale still knows an offline Wizard's name); null before the first check
  *     installed  true/false on Android; null on iPhone, which can't tell (the App Store page shows Get or Open)
  *   WizardTailscaleGuide.applies(host)   only Tailscale addresses (*.ts.net) get the guide
- *   WizardTailscaleGuide.tailnet(host)   'example-tailnet.ts.net' from 'wizard.example-tailnet.ts.net', else '' */
+ *   WizardTailscaleGuide.tailnet(host)   'example-tailnet.ts.net' from 'wizard.example-tailnet.ts.net', else ''
+ *   WizardTailscaleGuide.name(host)      'wizard' from 'wizard.example-tailnet.ts.net', else 'Your Wizard' */
 (() => {
   'use strict';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const bare = host => String(host || '').toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '');
   const applies = host => /^[a-z0-9-]+(\.[a-z0-9-]+)+\.ts\.net$/.test(bare(host));
   const tailnet = host => { const h = bare(host); return applies(h) ? h.slice(h.indexOf('.') + 1) : ''; };
+  const name = host => { const h = bare(host); return applies(h) ? h.slice(0, h.indexOf('.')) : 'Your Wizard'; };
 
   const T = {
     eyebrow: 'Can’t reach your Wizard',
-    title: 'Your phone isn’t on your Wizard’s private network', titleAway: 'Your Wizard isn’t answering', titleChecking: 'Connecting to your Wizard',
+    title: 'Your phone isn’t on your Wizard’s private network', titleAway: 'isn’t answering', titleChecking: 'Connecting to your Wizard',
     off: 'Tailscale isn’t running on this phone yet.',
     wrong: 'Tailscale is on, but this phone isn’t on your Wizard’s network.',
     quiet: 'Tailscale is on, but your Wizard isn’t answering this phone.',
     unsure: 'Tailscale is on. Checking that this phone is on your Wizard’s network…',
-    wake: 'Check your Wizard is on', wakeBody: 'Your Wizard’s computer may be off or asleep. This phone connects by itself as soon as it answers.',
+    wake: 'Check your Wizard is on', wakeBody: 'Your Wizard’s computer may be off or asleep. Open Wizard on that computer and keep it awake. This phone connects by itself as soon as it answers.',
     lead: 'Your Wizard is private. Only your own devices can reach it, through <b>Tailscale</b>, a free app that links them securely.',
     get: 'Get Tailscale', signin: 'Sign in with your Wizard’s account', back: 'Come back here',
     free: 'Free, from Tailscale Inc.', installed: 'Installed.',
@@ -35,6 +37,7 @@
     vpnIos: 'The first time, iPhone asks to <b>Add VPN Configurations</b>. Tap <b>Allow</b>.',
     vpnAndroid: 'The first time, Android asks to set up a VPN connection. Tap <b>OK</b>.',
     auto: 'Wizard connects by itself.', checking: 'Checking…',
+    still: 'Still not connecting?',
     about: 'What is Tailscale?',
     about1: '<b>Tailscale</b> is a free app that links your own devices into a private network, wherever they are: at home, at work, on mobile data.',
     about2: 'Your Wizard joined that network when you set up your phone on your computer. Only devices signed in to <b>your</b> Tailscale account can reach it; nothing is opened to the internet, and Wizard still asks who you are.',
@@ -50,8 +53,8 @@
     // The name resolves but nothing answers: the Wizard's computer is off, or Tailscale on this phone is stale (a phone
     // removed from Tailscale keeps its old network list until Tailscale reconnects). The phone can't tell which, so
     // step 2 isn't ticked, but with Tailscale on the guide never leads with Open Tailscale (wizard-ux issue 2312):
-    // step 3, check your Wizard is on, is the current step and step 2 keeps its tip (the app keeps checking in the
-    // background and opens Wizard by itself either way).
+    // step 3, check your Wizard is on, is the current step and the only one drawn; step 2's tip is folded under it (the
+    // app keeps checking in the background and opens Wizard by itself either way).
     if (on && missing === false) return ['done', 'todo', 'now'];
     if (on && missing === true) return ['done', 'now', 'todo'];       // signed in to another network
     if (on) return ['done', 'checking', 'todo'];                      // checking the phone's network
@@ -72,19 +75,31 @@
       return `<div class="step ${s}" data-gstep="${n}" data-state="${s}"><span class="gl">${glyph}</span><div><h2>${esc(title)}</h2>${body}</div></div>`;
     };
     const chip = net ? `<p>${T.same} ${T.network}</p><div class="chip">${esc(net)}</div>` : `<p>${T.same}</p>`;
-    return `<p class="eyebrow">${esc(T.eyebrow)}</p>
-      <h1>${esc(on && missing === false ? T.titleAway : on && missing !== true ? T.titleChecking : T.title)}</h1>
-      <div class="pill" role="status"><span class="dot" aria-hidden="true"></span><span data-guide-status>${esc(!on ? T.off : missing === true ? T.wrong : missing === false ? T.quiet : T.unsure)}</span></div>
+    const top = title => `<p class="eyebrow">${esc(T.eyebrow)}</p>
+      <h1>${esc(title)}</h1>
+      <div class="pill" role="status"><span class="dot" aria-hidden="true"></span><span data-guide-status>${esc(!on ? T.off : missing === true ? T.wrong : missing === false ? T.quiet : T.unsure)}</span></div>`;
+    const fold = (id, title, inner) => `<details data-fold="${id}"><summary>${esc(title)}</summary>${inner}</details>`;
+    const about = fold('about', T.about, `<p>${T.about1}</p><p>${T.about2}</p><p>${T.about3}</p>`);
+    const other = `<button type="button" class="link" data-guide="other">${esc(T.other)}</button>`, addr = `<span class="addr">${esc(host)}</span>`;
+    // The Wizard is off (wizard-ux issue 3374): name it, a quiet way to another one, the one thing to check, and the
+    // Tailscale help folded. The way out is a text line, never a peer of the step: it isn't the cure for a box that is
+    // merely down (James, 24 Oct 2026; ReachScreen).
+    if (away) return `${top(`${name(host)} ${T.titleAway}`)}
+      <div class="wayout">${addr}${other}</div>
+      <div class="steps solo"><div class="step now" data-gstep="3" data-state="now"><div><h2>${esc(T.wake)}</h2><p>${T.wakeBody}</p></div></div></div>
+      ${fold('help', T.still, `${chip}<p>${T.stuck}</p>`)}
+      ${about}`;
+    return `${top(on && missing !== true ? T.titleChecking : T.title)}
       <p class="lead">${T.lead}</p>
       <div class="steps">
         ${step(1, T.get, st[0] === 'done' ? `<p>${T.installed}</p>` : `<p>${T.free}</p>${button}`)}
-        ${step(2, T.signin, chip + (away ? `<p>${T.stuck}</p>` : st[1] !== 'done' ? `<p>${android ? T.vpnAndroid : T.vpnIos}</p>` : '')
+        ${step(2, T.signin, chip + (st[1] !== 'done' ? `<p>${android ? T.vpnAndroid : T.vpnIos}</p>` : '')
           + (on && missing === true ? `<p class="warn">${T.removed}</p>` : '') + (st[1] === 'now' ? button : ''))}
-        ${away ? step(3, T.wake, `<p>${T.wakeBody}</p>`) : step(3, T.back, `<p>${T.auto}</p>`)}
+        ${step(3, T.back, `<p>${T.auto}</p>`)}
       </div>
-      <details><summary>${esc(T.about)}</summary><p>${T.about1}</p><p>${T.about2}</p><p>${T.about3}</p></details>
-      <div class="foot"><button type="button" class="link" data-guide="other">${esc(T.other)}</button><span class="addr">${esc(host)}</span></div>`;
+      ${about}
+      <div class="foot">${other}${addr}</div>`;
   }
 
-  window.WizardTailscaleGuide = { html, steps, applies, tailnet, text: T };
+  window.WizardTailscaleGuide = { html, steps, applies, tailnet, name, text: T };
 })();

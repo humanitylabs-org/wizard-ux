@@ -19,7 +19,7 @@ final class TailscaleGuide {
     static final String PLAY_WEB = "https://play.google.com/store/apps/details?id=" + PACKAGE;
 
     static final String EYEBROW = "Can’t reach your Wizard";
-    static final String TITLE = "Your phone isn’t on your Wizard’s private network", TITLE_AWAY = "Your Wizard isn’t answering",
+    static final String TITLE = "Your phone isn’t on your Wizard’s private network", TITLE_AWAY = "isn’t answering",
             TITLE_CHECKING = "Connecting to your Wizard";
     static final String OFF = "Tailscale isn’t running on this phone yet.";
     static final String WRONG = "Tailscale is on, but this phone isn’t on your Wizard’s network.";
@@ -27,7 +27,7 @@ final class TailscaleGuide {
     static final String UNSURE = "Tailscale is on. Checking that this phone is on your Wizard’s network…";
     static final String WAKE = "Check your Wizard is on";
     static final String STUCK = "If your Wizard’s computer is on and awake, Tailscale on this phone may be stuck: open Tailscale and check it’s connected with that account. If it looks stuck, or this phone was removed, turn Tailscale off and on again and log in if it asks.";
-    static final String WAKE_BODY = "Your Wizard’s computer may be off or asleep. This phone connects by itself as soon as it answers.";
+    static final String WAKE_BODY = "Your Wizard’s computer may be off or asleep. Open Wizard on that computer and keep it awake. This phone connects by itself as soon as it answers.";
     static final String LEAD = "Your Wizard is private. Only your own devices can reach it, through <b>Tailscale</b>, a free app that links them securely.";
     static final String GET = "Get Tailscale", SIGN_IN = "Sign in with your Wizard’s account", BACK = "Come back here";
     static final String FREE = "Free, from Tailscale Inc.", INSTALLED = "Installed.";
@@ -35,6 +35,7 @@ final class TailscaleGuide {
     static final String REMOVED = "This phone is on a different Tailscale network, or it was removed from yours. In Tailscale, switch account or sign in again.";
     static final String VPN = "The first time, Android asks to set up a VPN connection. Tap <b>OK</b>.";
     static final String AUTO = "Wizard connects by itself.", CHECKING = "Checking…";
+    static final String STILL = "Still not connecting?";
     static final String ABOUT = "What is Tailscale?";
     static final String ABOUT1 = "<b>Tailscale</b> is a free app that links your own devices into a private network, wherever they are: at home, at work, on mobile data.";
     static final String ABOUT2 = "Your Wizard joined that network when you set up your phone on your computer. Only devices signed in to <b>your</b> Tailscale account can reach it; nothing is opened to the internet, and Wizard still asks who you are.";
@@ -66,6 +67,13 @@ final class TailscaleGuide {
         return host.substring(host.indexOf('.') + 1);
     }
 
+    /** What the owner calls it: "wizard" from "https://wizard.example-tailnet.ts.net[:port]", else "Your Wizard". */
+    static String name(String origin) {
+        if (!applies(origin)) return "Your Wizard";
+        String host = URI.create(origin.trim()).getHost().toLowerCase(Locale.ROOT);
+        return host.substring(0, host.indexOf('.'));
+    }
+
     /**
      * Steps 1–3, completed in order: 1 Get Tailscale (done once it's running, or installed), 2 sign in with the Wizard's
      * account (and allow the VPN), 3 come back / is the Wizard on. `missing` (with Tailscale on): true when the Wizard's
@@ -77,7 +85,8 @@ final class TailscaleGuide {
         // Name resolves, nothing answers (and the box's own health check didn't answer either): the Wizard's computer is
         // off, or Tailscale on this phone is stale (removed phones keep their old network list until Tailscale reconnects).
         // The phone can't tell which, so step 2 isn't ticked, but with Tailscale on the guide never leads with Open
-        // Tailscale (wizard-ux issue 2312): step 3, check your Wizard is on, is the current step; step 2 keeps its tip.
+        // Tailscale (wizard-ux issue 2312): step 3, check your Wizard is on, is the current step and the only one
+        // drawn; step 2's tip is folded under it.
         if (on && Boolean.FALSE.equals(missing)) return new Step[]{ Step.DONE, Step.TODO, Step.NOW }; // only the current step is active
         if (on && Boolean.TRUE.equals(missing)) return new Step[]{ Step.DONE, Step.NOW, Step.TODO };
         if (on) return new Step[]{ Step.DONE, Step.CHECKING, Step.TODO };
@@ -85,9 +94,9 @@ final class TailscaleGuide {
         return new Step[]{ Step.NOW, Step.TODO, Step.TODO };
     }
 
-    /** The headline: "isn't on your network" only once that's confirmed; a Wizard that's off is said as such. */
-    static String headline(boolean on, Boolean missing) {
-        if (on && Boolean.FALSE.equals(missing)) return TITLE_AWAY;
+    /** The headline: "isn't on your network" only once that's confirmed; a Wizard that's off is named. */
+    static String headline(String origin, boolean on, Boolean missing) {
+        if (away(on, missing)) return name(origin) + " " + TITLE_AWAY;
         return on && missing == null ? TITLE_CHECKING : TITLE;
     }
 
@@ -126,9 +135,6 @@ final class TailscaleGuide {
 
     /** Step 2's first-time VPN tip, until step 2 is done. */
     static boolean vpnTip(boolean on, Boolean missing, boolean installed) { return steps(on, missing, installed)[1] != Step.DONE && !away(on, missing); }
-
-    /** Step 2's "check Tailscale is really connected" line, while the Wizard isn't answering. */
-    static boolean stuckTip(boolean on, Boolean missing) { return away(on, missing); }
 
     /** The warning under step 2: only when this phone isn't on the Wizard's network. */
     static boolean removed(boolean on, Boolean missing) { return on && Boolean.TRUE.equals(missing); }
