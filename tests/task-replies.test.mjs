@@ -102,17 +102,6 @@ test('the main agent, a host profile, a container and a restricted agent: the sa
   }
 });
 
-test('a reply to a task never steers the run going on, however it is saved; other replies still do', () => {
-  const src = read('web/outbox.js').split('\n'), line = t => { const l = src.find(x => x.includes(t)); assert.ok(l, t); return l; };
-  // Made (typed, or an orb take staged before it is transcribed, which a reload sends as it was made), and enqueued.
-  const made = o => vm.runInNewContext(`${line('const forTask =')}\n(o => (${/steerRunId: (o\.meetingEventId[^,]*),/.exec(line("steerRunId: o.meetingEventId"))[1]}))(o)`, { o });
-  const sent = it => { vm.runInNewContext(`${line('const forTask =')}\n${line("(forTask(it.reply) ||")}`, { it, window: {} }); return it.steerRunId; };
-  for (const run of [made, sent]) {
-    const base = { kind: 'reply', steerRunId: 'r1' };
-    assert.equal(run({ ...base, reply: { key: 'task:' + A } }), ''); assert.equal(run({ ...base, reply: { key: 'tasks:' + A } }), 'r1'); assert.equal(run({ ...base }), 'r1');
-  }
-});
-
 test('a voice take for a task that went meanwhile is refused; one for the chat or a live task is not', async () => {
   const b = box(); await b.show(); open(b, A); const r = b.TL.reply('c1');
   assert.equal(b.TL.refuse('c1', r), false); b.st.tasks = b.st.tasks.slice(1);

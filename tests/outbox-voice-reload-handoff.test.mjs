@@ -160,3 +160,21 @@ test('a take with no confirmed model route is never handed off', async t => {
   assert.equal(await page1.api.handOff(it.id), false);
   assert.equal(page1.api.handedOff(it.id), false);
 });
+
+// Reply to one linked task (wizard-ux issue 3378): the run going on may be another task's.
+test('a reply to one linked task never steers the running run, typed or as a take a reload finishes; other replies do', async t => {
+  const steerRunId = 'wizardq_live', one = '11111111-1111-4111-8111-111111111111', paths = f => f.calls.map(c => c.path.split('?')[0]).filter(x => /\/v1\/runs/.test(x));
+  for (const [key, steers] of [['task:' + one, false], ['tasks:' + one, true]]) {
+    const reply = { key, label: 'Task', title: 'Welcome line', text: 'Which line?' };
+    const typed = await fixture(t), page = client(typed.origin); t.after(page.close);
+    await page.api.enqueue({ kind: 'reply', sessionId, model: 'm', provider: 'p', text: 'Keep 2', steerRunId, reply });
+    const first = await until(() => paths(typed)[0]);
+    assert.equal(/\/steer$/.test(first), steers, `typed ${key}: ${first}`);
+
+    const f = await fixture(t), page1 = client(f.origin, new Map(), () => new Promise(() => {}));
+    const it = await stageTake(page1.api, { steerRunId, reply }); await page1.api.handOff(it.id); page1.close(); // reload
+    const page2 = client(f.origin, page1.rows); t.after(page2.close); await page2.api.load();
+    const then = await until(() => paths(f)[0]);
+    assert.equal(/\/steer$/.test(then), steers, `take ${key}: ${then}`);
+  }
+});
