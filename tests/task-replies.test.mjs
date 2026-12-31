@@ -168,6 +168,7 @@ test('a Send for a task carries that task, its words and its file, and leaves th
 test('a take goes to the task the box was on when it started; until then the box stays there; every part of it names the task', async () => {
   const b = await onTask(), pinned = b.TL.pin({ thread: 'c1' }); assert.equal(pinned, KEY); b.rec.sid = 'c1';
   open(b, B); assert.equal(b.TL.leave(b.W.w1), false); assert.equal(b.TL.boxKey(b.W.w1), KEY); assert.match(b.st.toasts.at(-1), /voice note first/);
+  assert.equal(b.TL.take('c1', { key: 'tasks:' + B, title: 'Setup screen' }), true); assert.equal(b.TL.boxKey(b.W.w1), KEY);
   b.rec.sid = ''; open(b, B); assert.equal(b.TL.boxKey(b.W.w1), `task:${B}:c1`); // moved while it is transcribed
   const seal = b.send.takeComposer('w1', 'c1', pinned); assert.equal(seal.text, WORDS); assert.equal(seal.reply.key, 'task:' + A); assert.equal(b.text('direct:c1'), OWN);
   seal.putBack(); b.kept(); assert.equal(b.CH.w1.draft, '');

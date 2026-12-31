@@ -223,6 +223,7 @@ window.WizCore.chatsParts.tasklinks = function ({ CH, ch, chanFace, clip, elOf, 
   // Tasks' "Reply to task" (WizardApp.nav.openThread with its item `tasks:<id>`): the box goes to that task.
   function take(sid, r) {
     const id = /^tasks:([0-9a-f-]{36})$/.exec(r?.key || '')?.[1]; if (!on() || !id || !sid || sid === '__new__') return false;
+    if (target(sid)?.id !== id && stay(sid)) return true; // his voice is being recorded for where the box is now
     point(sid, { id, title: str(r.title, 240), held: true });
     const d = dataOf(sid); d.state = 'wait'; void load(sid); // it may be linked since the last read: not "gone" before Tasks answers
     return true;
