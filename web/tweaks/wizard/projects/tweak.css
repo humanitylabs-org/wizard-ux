@@ -152,8 +152,19 @@ html[data-tweaks~="wizard/projects"][data-shell="desktop"][data-layout="ai-apps"
 html[data-tweaks~="wizard/projects"] .ch-pjpick button { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 40px; padding: 0 12px; border: 1px solid var(--wz-border); border-radius: 20px; background: var(--wz-surface); color: var(--wz-text-secondary); font: inherit; font-size: .875rem; cursor: pointer; }
 html[data-tweaks~="wizard/projects"] .ch-pjpick b { min-width: 0; overflow: hidden; color: var(--wz-text); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 html[data-tweaks~="wizard/projects"] .ch-pjpick svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* the desktop's: text over the message box, its chevron up while the menu is open (wizard-ux issue 3382) */
+html[data-tweaks~="wizard/projects"][data-shell="desktop"] .ch-pjpick button { min-height: 32px; padding: 0; border: 0; border-radius: 6px; background: none; }
+html[data-tweaks~="wizard/projects"][data-shell="desktop"] .ch-pjpick button:hover svg { color: var(--wz-text); }
+html[data-tweaks~="wizard/projects"][data-shell="desktop"] .ch-pjpick [aria-expanded="true"] svg { transform: rotate(180deg); }
 /* near the top of a phone, so the keyboard never covers a field; a card in the middle of a wide screen */
 html[data-tweaks~="wizard/projects"] .ch-pjs .ch-space-picker { top: max(56px, calc(var(--safe-t, 0px) + 12px)); right: 12px; left: 12px; max-width: 460px; max-height: min(74dvh, 560px); margin: 0 auto; padding: 8px 12px 14px; }
+/* the desktop's Project menu stands over its line: core/chats-projects.js standOver sets left, bottom and the room it has */
+html[data-tweaks~="wizard/projects"] .ch-pjs-over { background: none; }
+html[data-tweaks~="wizard/projects"] .ch-pjs-over .ch-space-picker { top: auto; right: auto; width: 280px; margin: 0; box-sizing: border-box; }
+html[data-tweaks~="wizard/projects"] .ch-pjs-low .ch-space-picker { padding-block: 2px; }
+html[data-tweaks~="wizard/projects"] .ch-pjs-low header { display: none; }
+html[data-tweaks~="wizard/projects"] .ch-pjs-over .ch-fopt { flex: none; cursor: pointer; }
+html[data-tweaks~="wizard/projects"] .ch-pjs-over .ch-fopt:hover { background: var(--wz-surface); }
 html[data-tweaks~="wizard/projects"] .ch-pjs header b { font-size: 1.0625rem; font-weight: 650; }
 html[data-tweaks~="wizard/projects"] .ch-pj-form { display: flex; flex-direction: column; gap: 14px; min-height: 0; padding: 4px 10px 4px; overflow-y: auto; }
 html[data-tweaks~="wizard/projects"] .ch-pj-form label { display: flex; flex-direction: column; gap: 6px; color: var(--wz-text); font-size: .9375rem; font-weight: 600; }
