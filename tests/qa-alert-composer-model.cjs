@@ -126,7 +126,8 @@ const GEO = () => {
   const L = seen(lab) ? lab.getBoundingClientRect() : null;
   const hit = L ? inBox.filter(w => w.r > L.left + 1 && w.l < L.right - 1 && w.b > L.top + 1 && w.top < L.bottom - 1).map(w => w.t) : ['no label'];
   const top = L ? document.elementFromPoint(L.left + L.width / 2, L.top + L.height / 2) : null;
-  return { ph: ta.placeholder, value: ta.value.length, row: field.classList.contains('lab-row'), lines: new Set(words.map(w => Math.round(w.top))).size,
+  const fits = !!L && Math.max(...words.map(w => w.r)) + L.width + 4 <= tr.right; // the whole name has room beside the words
+  return { fits, ph: ta.placeholder, value: ta.value.length, row: field.classList.contains('lab-row'), lines: new Set(words.map(w => Math.round(w.top))).size,
     ta: [tr.left, tr.top, tr.width, tr.height].map(Math.round), fieldH: Math.round(field.getBoundingClientRect().height), label: L && [L.left, L.top, L.width, L.height].map(Math.round),
     labelText: lab?.textContent.trim() || '', labelTop: !!top && !!lab && lab.contains(top), hit };
 };
@@ -187,8 +188,8 @@ const GEO = () => {
           S.plain = await page.evaluate(GEO); await shot('plain-empty');
           if (SW) {
             A.deepEqual(S.plain.hit, [], 'plain chat: no word under the label ' + JSON.stringify(S.plain));
-            // At 320px even "Message Wizard" runs into the name, so the strip is right there.
-            if (S.plain.lines === 1 && vw >= 393) A.equal(S.plain.row, false, 'a one-line placeholder keeps the name in the corner ' + JSON.stringify(S.plain));
+            // Where "Message Wizard" would run into the whole name (it is never cut, issue 3386), the strip is right.
+            if (S.plain.lines === 1 && S.plain.fits) A.equal(S.plain.row, false, 'a one-line placeholder keeps the name in the corner ' + JSON.stringify(S.plain));
           }
         }
         A.equal(entry.errors.length, 0, 'browser errors: ' + entry.errors.join('; '));

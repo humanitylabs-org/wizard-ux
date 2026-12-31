@@ -1,0 +1,112 @@
+// The model name in the phone's message box is never cut off (humanitylabs-org/wizard-ux#3386). Real Agent Service and
+// its Hermes fixture, the served shell. Widths 320, 360, 393 and 412 px, text size Default and Larger, a short, a
+// middle ("GPT 6.3 Astra") and two long names, each: empty box with Record and Stop, a draft with Stop, the same two
+// with Stop gone. In every state the whole name is drawn inside the message box, clear of the words, Attach, Record,
+// Send and Stop, nothing runs off the screen, and a tap on it opens the model menu. A short name keeps its corner.
+// Usage: QA_AGENT_SERVICE=/path/to/wizard-agent-service [QA_WEB=<other web>] [QA_EXPECT=broken] [QA_OUT=dir]
+//   [QA_WIDTHS=393] [QA_SKINS=nebula] node tests/qa-composer-model-fit.cjs
+// QA_EXPECT=broken (with QA_WEB of a tree before the fix): passes only when the middle name is cut at 393 px.
+const path = require('node:path');
+const UX = path.resolve(__dirname, '..');
+const { chromium } = require(path.join(UX, 'tools/qa-playwright.cjs'));
+const { pathToFileURL } = require('node:url');
+const { mkdtempSync, mkdirSync } = require('node:fs');
+const { tmpdir } = require('node:os');
+const SERVICE = process.env.QA_AGENT_SERVICE;
+if (!SERVICE) throw new Error('QA_AGENT_SERVICE is required');
+const WEB = process.env.QA_WEB || path.join(UX, 'web'), BROKEN = process.env.QA_EXPECT === 'broken';
+const OUT = process.env.QA_OUT || path.join(tmpdir(), 'qa-composer-model-fit'); mkdirSync(OUT, { recursive: true });
+const list = (v, d) => (process.env[v] || d).split(',').filter(Boolean);
+const WIDTHS = list('QA_WIDTHS', '320,360,393,412').map(Number), SKINS = list('QA_SKINS', 'nebula'), SIZES = list('QA_SIZES', 'default,larger');
+// model id → the name the message box shows for it
+const MODELS = { short: ['claude-opus-5-5', 'Opus'], middle: ['gpt-6.3-astra', 'GPT 6.3 Astra'], long: ['gpt-6.3-astra-extended-thinking-preview', 'GPT 6.3 Astra Extended Thinking Preview'], unbroken: ['nousresearchhermes405binstructreasoning', 'Nousresearchhermes405binstructreasoning'] };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let pass = 0, fail = 0;
+const ok = (c, n, d = '') => { if (c) pass++; else { fail++; console.log('FAIL', n, JSON.stringify(d)); } };
+const ownerProof = 'fixture-owner-proof-with-at-least-32-characters', thread = 'chat-recent';
+
+// What a person sees of the name: its letters' own boxes against the label's visible box, the field and the buttons.
+const probe = () => {
+  const seen = n => !!n && n.getClientRects().length > 0, box = r => ({ l: r.left, t: r.top, r: r.right, b: r.bottom });
+  const form = [...document.querySelectorAll('.ch-thread .ch-compose')].find(seen), field = form.querySelector('.ch-field'), ta = field.querySelector('textarea'), lab = field.querySelector('.ch-mlabel');
+  const range = document.createRange(); range.selectNodeContents(lab);
+  const words = [...range.getClientRects()].map(box), L = box(lab.getBoundingClientRect()), F = box(field.getBoundingClientRect()), T = box(ta.getBoundingClientRect());
+  const inside = (a, b) => a.l >= b.l - .5 && a.r <= b.r + .5 && a.t >= b.t - .5 && a.b <= b.b + .5;
+  const meets = (a, b) => a.r > b.l + .5 && a.l < b.r - .5 && a.b > b.t + .5 && a.t < b.b - .5;
+  const btns = [...form.querySelectorAll('.ch-row2 > button')].filter(seen);
+  const cs = getComputedStyle(ta), m = document.createElement('span'); m.style.cssText = `position:fixed;visibility:hidden;white-space:nowrap;font:${cs.font};letter-spacing:${cs.letterSpacing}`; m.textContent = ta.value || ta.placeholder; document.body.append(m);
+  const typed = { ...T, l: T.l + parseFloat(cs.paddingLeft), r: Math.min(T.r, T.l + parseFloat(cs.paddingLeft) + m.offsetWidth) }; m.remove();
+  const mid = document.elementFromPoint((L.l + L.r) / 2, (L.t + L.b) / 2);
+  return {
+    text: lab.textContent, whole: words.length > 0 && words.every(w => inside(w, L) && inside(w, F)) && lab.scrollWidth <= lab.clientWidth, lines: new Set(words.map(w => Math.round(w.t))).size,
+    row: field.classList.contains('lab-row'), overWords: words.some(w => meets(w, typed)), overButtons: btns.filter(b => meets(box(b.getBoundingClientRect()), F)).map(b => b.className),
+    offscreen: [...btns, field].some(b => { const r = b.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth || r.bottom > innerHeight; }), tappable: !!mid && lab.contains(mid), stop: btns.some(b => b.matches('.ch-stop')),
+    buttons: btns.map(b => b.className), label: L, field: F, height: Math.round(F.b - F.t), placeholder: ta.placeholder,
+  };
+};
+
+async function run(browser, fixtureModule, serviceModule, width, size, skin, kind) {
+  const root = mkdtempSync(path.join(tmpdir(), 'qa-model-fit-')), [model, name] = MODELS[kind], provider = kind === 'short' ? 'anthropic' : 'openai-codex', tag = `${width}-${size}-${skin}-${kind}`;
+  const fixture = fixtureModule.createHermesFixture({ expectedKey: 'local-fixture-only' });
+  const fixtureOrigin = `http://127.0.0.1:${(await serviceModule.listen(fixture, '127.0.0.1', 0)).port}`;
+  const app = serviceModule.createWizardServer({
+    upstreamOrigin: fixtureOrigin, helmOrigin: fixtureOrigin, hermesKey: 'local-fixture-only', ownerProof, requireAccess: false,
+    requireJoinedDelegationCapability: false, followThrough: false, uxDir: WEB, wizardOsHome: path.join(root, 'wizard-os'), settingsPath: path.join(root, 'settings.json'),
+    schedulerStatePath: path.join(root, 'schedules.sqlite3'), schedulerEnabled: true, schedulerIntervalMs: 3_600_000, schedulerTimezone: 'UTC', runQueueStatePath: path.join(root, 'run-queue.sqlite3'), runQueuePollIntervalMs: 40,
+    agentRuntime: { apply: async () => ({ ok: true }), start: async () => ({ ok: true }), stop: async () => ({ ok: true }) }, agentBasePort: 47820,
+  });
+  const origin = `http://127.0.0.1:${(await serviceModule.listen(app, '127.0.0.1', 0)).port}`;
+  const status = { state: 'done', ask: 'Started the build; a silent watcher reports back here', subject: 'Build' };
+  const reply = `I started the build.\n\n[WIZARD_STATUS_V1]${JSON.stringify(status)}[/WIZARD_STATUS_V1]`, now = new Date().toISOString();
+  fixture.fixture.messages.get(thread).push({ id: 'm-watch-reply', role: 'assistant', content: reply, created_at: now });
+  const sess = fixture.fixture.sessions.find(s => s.id === thread); Object.assign(sess, { preview: reply, updated_at: now, model, provider });
+  app.scheduler.create({ name: 'Build result', kind: 'watch', when: { every: 10 }, prompt: 'Check the build.', thread, agent: 'main' }); // keeps the chat Working: Stop shows
+  const ctx = await browser.newContext({ viewport: { width, height: width <= 320 ? 640 : 852 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, serviceWorkers: 'block', extraHTTPHeaders: { 'X-Wizard-Owner-Proof': ownerProof } });
+  const page = await ctx.newPage(), errors = []; page.on('pageerror', e => errors.push(String(e.stack || e)));
+  page.on('framenavigated', f => { if (f === page.mainFrame()) errors.length = 0; }); // the shell's first start reloads itself once; the page it leaves half-loaded does not count
+  await page.route('**/wizard-os-home/{data.js,summaries.js}', r => r.fulfill({ status: 200, contentType: 'application/javascript', body: '//\n' }));
+  await page.addInitScript(({ skin }) => { if (window !== top) return; for (const [k, v] of Object.entries({ 'wos.coached': 'true', 'wos.voiceTipSeen': 'true', 'wos.welcome.v1': 'done', 'wos.onboarded': '1', 'wos.skin': skin })) localStorage.setItem(k, v); }, { skin });
+  await page.route('**/wizard/hermes/api/model/options', r => r.fulfill({ json: { provider, model, providers: [{ slug: provider, authenticated: true, models: [model] }] } }));
+  await page.route('**/wizard/v1/setup', r => r.fulfill({ json: { first_run: false } }));
+  await page.goto(`${origin}/wizard-os-home/`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(id => window.__wos?.live?.ok && window.__wos.live.session(id)?.followUp?.active, thread, { timeout: 30000 }).catch(async e => { throw new Error(e.message + JSON.stringify(await page.evaluate(id => ({ ok: window.__wos?.live?.ok, s: window.__wos?.live?.session(id), url: location.href }), thread))); });
+  await page.evaluate(() => window.WosModels.load?.()); await page.waitForFunction(() => window.WosModels?.ready, null, { timeout: 15000 });
+  await page.evaluate(size => { window.WosSkin.setTextSize(size); window.__wos.goDesk(1, true); }, size);
+  await sleep(500); await page.evaluate(id => window.__wos.openWizardThread(id), thread);
+  await page.waitForSelector('.ch-thread .ch-compose .ch-stop'); await page.evaluate(() => document.fonts.ready); await sleep(700);
+  const ta = page.locator('.ch-thread .ch-compose textarea').filter({ visible: true }).first(), lab = page.locator('.ch-thread .ch-compose .ch-mlabel').filter({ visible: true }).first();
+  const look = async (state, stop) => {
+    const p = await page.evaluate(probe), n = `${tag} ${state}`;
+    await page.screenshot({ path: path.join(OUT, `${BROKEN ? 'before' : 'after'}-${tag}-${state}.png`) });
+    if (process.env.QA_VERBOSE) console.log(n, JSON.stringify(p));
+    if (BROKEN) { if (kind === 'middle' && width === 393 && state === 'empty-stop') ok(!p.whole, `${n}: the name is cut before the fix`, p); return; }
+    ok(p.text === name, `${n}: the label is the whole name`, p); ok(p.stop === stop, `${n}: Stop ${stop ? 'shows' : 'is gone'}`, p);
+    ok(p.whole, `${n}: every letter is inside the message box`, p); ok(!p.overWords, `${n}: clear of the words`, p);
+    ok(!p.overButtons.length && !p.offscreen, `${n}: clear of Attach, Record, Send and Stop`, p); ok(p.tappable, `${n}: a tap lands on the name`, p);
+    if (kind === 'short' && width >= 393 && size === 'default' && state.startsWith('empty')) ok(!p.row, `${n}: a short name keeps the corner`, p);
+    if (kind === 'long' && width === 320) ok(p.lines > 1, `${n}: too long for one line, it wraps`, p);
+    if (kind === 'middle') ok(p.lines === 1, `${n}: one line`, p);
+    await lab.tap(); await sleep(350);
+    ok(await page.evaluate(() => [...document.querySelectorAll('.ch-mpop .ch-sheet-b')].some(b => { const r = b.getBoundingClientRect(); return r.height > 60 && r.left >= 0 && r.right <= innerWidth && r.top >= 0; })), `${n}: the tap opens the model menu`);
+    await page.evaluate(() => [...document.querySelectorAll('.ch-mpop')].find(x => x.getClientRects().length)?.click()); await sleep(250);
+    ok(await page.evaluate(() => ![...document.querySelectorAll('.ch-mpop .ch-sheet-b')].some(b => b.getClientRects().length)), `${n}: the menu closes`);
+  };
+  const type = async v => { await ta.fill(v); await sleep(350); };
+  await look('empty-stop', true); await type('Also check the tests'); await look('draft-stop', true);
+  if (!BROKEN) {
+    await type(''); await look('emptied-stop', true);
+    await page.click('.ch-thread .ch-compose .ch-stop'); await page.waitForFunction(() => !document.querySelector('.ch-thread .ch-compose .ch-stop'), null, { timeout: 15000 }); await sleep(400);
+    await look('empty', false); await type('Also check the tests\nand the docs'); await look('draft', false);
+  }
+  ok(!errors.length, `${tag}: no page errors`, errors);
+  await ctx.close(); app.closeAllConnections?.(); app.close(); fixture.closeAllConnections?.(); fixture.close();
+}
+(async () => {
+  process.env.WIZARD_SCHEDULER = '1';
+  const fixtureModule = await import(pathToFileURL(path.join(SERVICE, 'server/fixture.mjs')).href), serviceModule = await import(pathToFileURL(path.join(SERVICE, 'server/service.mjs')).href);
+  const browser = await chromium.launch({ executablePath: process.env.QA_CHROME || undefined, args: ['--no-sandbox'] });
+  try { for (const w of WIDTHS) for (const z of SIZES) for (const s of SKINS) for (const k of list('QA_NAMES', Object.keys(MODELS).join(','))) await run(browser, fixtureModule, serviceModule, w, z, s, k); }
+  finally { await browser.close(); }
+  console.log(`${pass} passed, ${fail} failed; pictures in ${OUT}`);
+  process.exit(fail || !pass ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(2); });

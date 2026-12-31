@@ -204,8 +204,14 @@ test('the thread header no longer carries the model; a draft keeps the label out
   const sk = createDocument();
   sk.body.innerHTML = '<form class="ch-compose"><div class="ch-field lab-row"><textarea></textarea><button class="ch-mlabel ch-model">Opus</button></div></form>';
   const row = styles(sk.body.querySelector('.ch-field'), [css]), lab = styles(sk.body.querySelector('.ch-mlabel'), [css]);
-  assert.equal(row['flex-direction'], 'column'); assert.equal(row['padding-bottom'], '24px');
-  assert.equal(lab.position, 'absolute'); assert.equal(lab.right, '4px'); assert.equal(lab.bottom, '1px');
+  assert.equal(row['flex-direction'], 'column');
+  // wizard-ux issue 3386: on the strip the name takes part in the box's height, so one too long for a line wraps there.
+  assert.equal(lab.position, 'static'); assert.equal(lab['align-self'], 'flex-end'); assert.equal(lab.height, 'auto'); assert.equal(lab['white-space'], 'normal');
+  sk.body.querySelector('.ch-field').className = 'ch-field';
+  const corner = styles(sk.body.querySelector('.ch-mlabel'), [css]);
+  assert.equal(corner.position, 'absolute'); assert.equal(corner.right, '4px'); assert.equal(corner.bottom, '1px');
+  // No share-of-the-box cap in either place: it cut "GPT 6.3 Astra" while Stop made the box narrow (issue 3386).
+  for (const l of [lab, corner]) assert.equal(l['max-width'], 'calc(100% - 8px)');
 });
 
 test('agent chats show the short family name, never the raw model id', () => {
