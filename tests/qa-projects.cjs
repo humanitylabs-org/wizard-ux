@@ -30,6 +30,10 @@
 //     QA_SWITCH=off: the same pins on the box, nothing drawn.
 //     (wizard-ux#3377) In Inbox a card has the chat rows' width, height, text edge and their project's own icon, and no pin
 //     mark, in every Look; the time stands where it does on Projects; larger text grows the card, it never clips.
+//   QA_PART=pick (wizard-ux#3382): a new chat's Project line. On the desktop it is plain text with a chevron (up while its
+//     menu is open) and the menu stands over it, left edges in line, inside the pane, its choices scrolling when there is
+//     no room; a click on the words, the chevron or a key opens it; Escape, the line and a click outside close it and
+//     change nothing; a project and None are picked with a draft in the box. On the phone the pill and its sheet stay.
 //   off: Chats opens on Inbox, the menu says Folders, nothing is made or claimed.
 // Shots and report.json go to QA_OUT.
 const assert = require('node:assert/strict');
@@ -46,7 +50,7 @@ const CHANNELS = [
   { id: 'research', agent: 'hermes', name: '🔎 Research', order: 1, createdAt: iso(now - 8e8), archived: false, pinned: false },
 ];
 const AGENTS = [{ id: 'hermes', label: 'Wizard', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'a', hue: 260 } }];
-const DRAFTS = process.env.QA_PART === 'drafts', NEEDS = process.env.QA_PART === 'needs', HOLD = process.env.QA_PART === 'hold', PINS = process.env.QA_PART === 'pins', DOTS = process.env.QA_PART === 'dots';
+const DRAFTS = process.env.QA_PART === 'drafts', NEEDS = process.env.QA_PART === 'needs', HOLD = process.env.QA_PART === 'hold', PINS = process.env.QA_PART === 'pins', DOTS = process.env.QA_PART === 'dots', PICK = process.env.QA_PART === 'pick';
 const ASK = 'Which hotel should I book, the Lisboa or the Alfama?';
 if (DRAFTS || HOLD) { AGENTS.push({ id: 'philosopher', label: 'Philosopher', route: 'host-profile', harness: 'hermes', privacy: 'standard', status: 'running', model: { provider: 'openai-codex', model: 'synthetic-philosopher' }, appearance: { glyph: 'p', hue: 40 } }); CHANNELS.push({ id: 'stoics', agent: 'philosopher', name: '🏛️ Stoics', order: 2, createdAt: iso(now - 8e8), archived: false, pinned: false, coordinator: 'qa-stoics-lead' }); CHANNELS[0].coordinator = 'qa-trip-lead'; }
 // QA_PART=pins: pinned on the box already when the switch is off; a long name, and one with two-figure counts.
@@ -60,6 +64,8 @@ const fresh = () => ({
   'qa-run': { title: 'Booking the flights', at: now - 5 * M, tags: ['trip'], status: 'running', msgs: [['user', 'Book the flights', 0], ['assistant', 'Looking now.', 30]] },
   'qa-none': { title: 'Garden plan', at: now - 90 * M, tags: [], msgs: [['user', 'Plan the garden beds', 0], ['assistant', 'Tomatoes by the wall.', 30]] },
 });
+// QA_PART=pick: more projects than the menu shows at once.
+if (PICK) for (const [i, n] of ['Garden redesign', 'Studio renovation', 'Reading list', 'Trail guide', 'Workshop notes', 'Recipe collection', 'The whole kitchen and bathroom renovation'].entries()) CHANNELS.push({ id: 'p' + i, agent: 'hermes', name: n, order: 5 + i, createdAt: iso(now - 7e8), archived: false, pinned: false });
 // Enough threads to scroll (QA_PART=hold), and one of a routed agent's project.
 const many = () => ({ 'qa-stoic': { title: 'Reading Seneca', agent: 'philosopher', at: now - 30 * M, tags: ['stoics'], msgs: [['user', 'Where do I start with Seneca?', 0], ['assistant', 'With the letters.', 30]] },
   ...Object.fromEntries(Array.from({ length: 14 }, (_, i) => ['qa-old' + i, { title: 'Trip note ' + (i + 1), at: now - (100 + i) * M, tags: ['trip'], msgs: [['user', 'Note ' + (i + 1), 0], ['assistant', 'Kept.', 30]] }])) });
@@ -75,7 +81,7 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
     for (const shell of SHELLS) {
       const phone = shell === 'phone', stem = `${shell}${NARROW && !phone ? '-narrow' : ''}-projects-${ON ? 'on' : 'off'}`;
       const entry = { stem, errors: [], refused: [], writes: [], runs: [], steps: {} }; report.cases.push(entry);
-      const filed = {}, threads = HOLD ? { ...fresh(), ...many() } : PINS ? { ...fresh(), ...house() } : ON ? { 'qa-none': fresh()['qa-none'] } : fresh(), CH = Object.fromEntries((ON && !DRAFTS && !NEEDS && !HOLD && !PINS && !DOTS ? [] : CHANNELS).map(c => [c.id, structuredClone(c)]));
+      const filed = {}, threads = HOLD ? { ...fresh(), ...many() } : PINS ? { ...fresh(), ...house() } : ON ? { 'qa-none': fresh()['qa-none'] } : fresh(), CH = Object.fromEntries((ON && !DRAFTS && !NEEDS && !HOLD && !PINS && !DOTS && !PICK ? [] : CHANNELS).map(c => [c.id, structuredClone(c)]));
       if (DOTS) {
         CH.trip.pinned = true; CH.trip.pinOrder = 0; const line = ask => ({ attention: { state: 'needs_you', ask } });
         Object.assign(threads, fresh(), { 'qa-ask': { title: 'Hotel in Lisbon', at: now - 15 * M, tags: ['trip'], ...line(ASK), msgs: [['user', 'Find a hotel', 0], ['assistant', ASK, 30]] },
@@ -213,6 +219,61 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
           assert.equal(await seen('.ch-list .ch-ib-tag [data-chopen]').count(), 3, 'off: a folder is its plain list');
           assert.equal(await page.locator('.ch-pjc').count(), 0, 'off: no project card');
           assert.equal(entry.writes.filter(x => x.method !== 'PUT').length, 0, 'off: nothing made or claimed ' + JSON.stringify(entry.writes));
+        } else if (PICK) {
+          const field = () => seen('.ch-thread .ch-compose textarea').first(), BTN = '.ch-pjpick button', MENU = '.ch-pjs .ch-space-picker', menus = () => seen(MENU).count();
+          const newChat = async () => { await page.evaluate(() => [...document.querySelectorAll('[data-chnew], [data-chfab], .aad-new')].find(n => n.getClientRects().length).click()); await seen(BTN).waitFor(); await nap(500); };
+          const look = () => page.evaluate(([B, M]) => {
+            const vis = s => [...document.querySelectorAll(s)].find(n => n.getClientRects().length), R = n => { const r = n?.getBoundingClientRect(); return r && { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; };
+            const b = vis(B), m = vis(M), cs = getComputedStyle(b), rows = m?.querySelector('.ch-space-rows'), svg = b.querySelector('svg'), tr = getComputedStyle(svg).transform;
+            return { words: b.innerText.replace(/\s+/g, ' ').trim(), label: b.getAttribute('aria-label'), open: b.getAttribute('aria-expanded'), up: /^matrix\(-1/.test(tr), border: parseFloat(cs.borderTopWidth), fill: cs.backgroundColor, btn: R(b), text: R(b.querySelector('span')), box: R(vis('.ch-thread .ch-compose')), pane: R(vis('.ch-thread')), menu: R(m), shade: m && getComputedStyle(m.parentElement).backgroundColor, scrolls: !!rows && rows.scrollHeight > rows.clientHeight + 1, rowsH: rows?.clientHeight };
+          }, [BTN, MENU]);
+          const stands = (g, where) => {
+            const at = where + ' ' + JSON.stringify(g); assert.ok(g.menu, at);
+            assert.ok(Math.abs(g.menu.l - g.text.l) <= 1, 'left edges in line: ' + at); const gap = g.btn.t - g.menu.b; assert.ok(gap >= 2 && gap <= 12, 'right over the line, a small gap: ' + at);
+            assert.ok(g.menu.t >= g.pane.t && g.menu.l >= g.pane.l && g.menu.r <= g.pane.r && g.menu.b <= g.box.t, 'inside the pane, off the message box: ' + at); assert.ok(g.rowsH >= 44, 'a choice is in view: ' + at);
+            assert.equal(g.open, 'true', at); assert.ok(g.up, 'the chevron points up: ' + at);
+          };
+          const shut = async why => { const g = await look(); assert.equal(await menus(), 0, why + ' closes it'); assert.equal(g.up, false, why + ': the chevron points down'); assert.notEqual(g.open, 'true'); assert.match(g.words, /None/, why + ' changes nothing'); assert.equal(await field().inputValue(), 'plan the garden', why + ': the draft stays'); };
+          const spot = async (sel, x = .5) => { if (/pjset/.test(sel)) await seen(sel).first().scrollIntoViewIfNeeded(); const b = await seen(sel).first().boundingBox(); await page.mouse.click(b.x + b.width * x, b.y + b.height / 2); await nap(400); };
+          await newChat(); await field().fill('plan the garden'); await nap(300); S.shut = await look(); await shot('p1-line');
+          if (phone) {
+            assert.equal(S.shut.words, 'Project None', 'the phone keeps its pill'); assert.equal(S.shut.border, 1); await tapAt(BTN); S.open = await look(); await shot('p2-menu');
+            assert.ok(S.open.menu.t < 80 && S.open.menu.w > 350, 'and its sheet near the top ' + JSON.stringify(S.open)); assert.equal(S.open.up, false);
+            await tapAt('[data-pjset="p0"]'); await wait(look, g => /Garden redesign/.test(g.words), 'picked'); assert.equal(await field().inputValue(), 'plan the garden');
+          } else {
+            await spot(BTN); S.open = await look(); await shot('p2-menu');
+            assert.equal(S.shut.words, 'Project: None'); assert.equal(S.shut.border, 0, 'plain text'); assert.match(S.shut.fill, /rgba\(0, 0, 0, 0\)/); assert.match(S.shut.label, /^Project: None/); assert.equal(S.shut.open, 'false'); assert.equal(S.shut.up, false);
+            stands(S.open, 'open'); assert.deepEqual(S.open.box, S.shut.box, 'the message box stays where it is');
+            await page.keyboard.press('Escape'); await nap(300); await shut('Escape');
+            await spot(BTN, .95); stands(await look(), 'by its chevron'); await spot(BTN, .05); await shut('the line itself');
+            await spot(BTN, .05); stands(await look(), 'by its first letter'); const o = (await look()).pane; await page.mouse.click(o.r - 30, o.t + 90); await nap(400); await shut('a click outside');
+            await spot(BTN); await spot('[data-pjclose]'); await shut('its x');
+            // keys: Tab reaches the line, Enter opens it on the choice in force, Tab stays inside, Escape is back on the line
+            await seen(BTN).focus(); await page.keyboard.press('Enter'); await nap(400); stands(await look(), 'by Enter'); assert.equal(await page.evaluate(() => document.activeElement.dataset.pjset), '');
+            await page.keyboard.press('Escape'); await nap(300); await shut('Escape'); assert.ok(await page.evaluate(() => document.activeElement.matches('[data-pjpick]')), 'the keys are back on the line');
+            await page.keyboard.press('Space'); await nap(400); await page.keyboard.press('Tab'); await page.keyboard.press('Enter'); await wait(look, g => /Garden redesign/.test(g.words), 'picked by keys'); assert.equal(await field().inputValue(), 'plan the garden'); assert.equal(await menus(), 0);
+            await spot(BTN); await shot('p3-in-project'); stands(await look(), 'in a project'); await spot('[data-pjset=""]'); await wait(look, g => g.words === 'Project: None', 'None again'); assert.equal(await field().inputValue(), 'plan the garden');
+            // short and narrow windows, also while it is open; the last choice is reached by scrolling
+            const full = page.viewportSize(); S.sizes = {};
+            for (const [W, HH] of [[full.width, 420], [full.width, 340], [700, 520], [480, 600], [1100, 700], [full.width, full.height]]) {
+              await page.setViewportSize({ width: W, height: HH }); await nap(900); await spot(BTN); const g = S.sizes[W + 'x' + HH] = await look(); await shot(`p4-${W}x${HH}`); stands(g, W + 'x' + HH);
+              // Tab goes round inside the menu, also when it is so low that its header and x are hidden
+              const first = await seen('[data-pjclose]').count() ? 'x' : '', on = () => page.evaluate(() => document.activeElement.dataset.pjset ?? (document.activeElement.matches('[data-pjclose]') ? 'x' : 'out'));
+              for (let i = first ? 2 : 1; i; i--) await page.keyboard.press('Shift+Tab'); assert.equal(await on(), 'p4', 'back from the first is the last'); await page.keyboard.press('Tab'); assert.equal(await on(), first, 'and on from the last is the first');
+              if (HH < 700) assert.ok(g.scrolls, 'nine projects scroll'); await page.mouse.move(g.menu.l + 60, g.menu.b - 30); await page.mouse.wheel(0, 2000); await nap(300);
+              await spot('[data-pjset="p4"]'); await wait(look, x => /Workshop notes/.test(x.words), 'the last one is picked'); assert.equal(await field().inputValue(), 'plan the garden');
+              await spot(BTN); await seen('[data-pjset="p6"]').scrollIntoViewIfNeeded(); await spot('[data-pjset="p6"]'); await wait(look, x => /The whole kitchen/.test(x.words), 'a long one is picked'); const n = await look(); assert.ok(n.btn.r <= n.box.r + 1, 'a long name fits ' + JSON.stringify(n)); if (W === 480) await shot('p5-long');
+              await spot(BTN); stands(await look(), 'under a long name'); assert.ok(await page.evaluate(M => { const m = [...document.querySelectorAll(M)].find(n => n.getClientRects().length).getBoundingClientRect(), r = document.activeElement.getBoundingClientRect(); return document.activeElement.dataset.pjset === 'p6' && r.bottom > m.top + 30 && r.top < m.bottom - 30; }, MENU), 'the project in force is in view'); await spot('[data-pjset=""]'); await wait(look, x => /None/.test(x.words), 'and None');
+            }
+            await spot(BTN); await page.setViewportSize({ width: full.width - 200, height: 480 }); await nap(900); stands(await look(), 'a window made smaller under it'); await page.keyboard.press('Escape'); await nap(300); await page.setViewportSize(full); await nap(600); await shut('Escape');
+            // a click in the menu's own blank edge does nothing
+            await spot(BTN); const g = await look(); await page.mouse.click(g.menu.l + 4, g.menu.t + 4); await nap(300); assert.equal(await menus(), 1); await page.keyboard.press('Escape'); await nap(300);
+            // an app open beside the chat, larger text: the same place
+            if (AIAPPS && !NARROW) { await page.evaluate(() => __wux.openApp(WizCore.apps('desktop').APP['app-store'])); await page.waitForFunction(() => document.documentElement.hasAttribute('data-aad-split')); await page.evaluate(() => [...document.querySelectorAll('.aad-modes button')].filter(n => n.getClientRects().length).at(-1).click()); await nap(1200); await spot(BTN); const g = S.split = await look(); await shot('p6-app-beside'); stands(g, 'an app beside it'); assert.ok(Math.abs(g.text.l - g.box.l) <= 1, 'in line with the message box ' + JSON.stringify(g)); assert.ok(g.menu.r <= g.box.r + 1, 'off the app ' + JSON.stringify(g)); await page.keyboard.press('Escape'); await nap(300); }
+            await page.evaluate(() => WosSkin.setTextSize('larger')); await nap(900); await spot(BTN); await shot('p7-larger'); stands(await look(), 'larger text'); await page.keyboard.press('Escape'); await nap(300);
+            // it is sent where the line says
+            await spot(BTN); await spot('[data-pjset="p0"]'); await wait(look, x => /Garden redesign/.test(x.words), 'picked'); await spot('.ch-compose .ch-send'); await wait(async () => entry.runs, r => r.length === 1 && r[0].input === 'plan the garden', 'sent'); assert.deepEqual(filed[entry.runs[0].session], ['p0'], 'in that project');
+          }
         } else if (PINS && !phone && !AIAPPS) {
           // The Desks view (wizard-ux#3377): the pinned project he opens keeps its outline lit beside its thread.
           Object.assign(CH.trip, { pinned: true, pinOrder: 0 }); await page.evaluate(() => { window.WizLive.chanStore.fresh(); window.WizLive.chanStore.pull(); }); await nap(700);
@@ -451,7 +512,7 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
           await back(); await wait(thread, t => t?.pj && /Trip/.test(t.box), 'Back is the project');
           // a chat started in the project joins it, and Back from it is the project
           await tab('threads'); await tapAt('[data-pjchat]'); await seen('.ch-pjpick').waitFor(); await shot('11-new-chat'); await fits('new chat');
-          assert.match(await seen('.ch-pjpick').innerText(), /Project\s*✈️ Trip/);
+          assert.match(await seen('.ch-pjpick').innerText(), /Project:?\s*✈️ Trip/);
           await tapAt('[data-pjpick]'); await seen('[data-pjset]').first().waitFor(); await shot('12-pick');
           assert.equal(await seen('[data-pjset]').count(), 4, 'None and the three projects'); await tapAt('[data-pjset="research"]'); assert.match(await seen('.ch-pjpick').innerText(), /Research/);
           await page.locator('.ch-compose textarea').filter({ visible: true }).fill('Compare two chairs'); await tapAt('.ch-compose .ch-send');

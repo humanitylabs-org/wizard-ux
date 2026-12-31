@@ -16,7 +16,7 @@ window.WizCore.chatsParts.spaces = function ({ chanTags, actNeeds, actUnread, in
     if (!chatVars.spacePicker) return false;
     const old = chatVars.spacePicker; chatVars.spacePicker = null;
     document.querySelector('[data-chspacepicker]')?.remove();
-    old.tab?.setAttribute('aria-expanded', 'false');
+    old.off?.(); old.tab?.setAttribute('aria-expanded', 'false');
     if (old.tab?.isConnected) old.tab.focus({ preventScroll: true });
     return true;
   }
