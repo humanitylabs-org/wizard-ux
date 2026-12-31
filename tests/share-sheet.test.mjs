@@ -77,15 +77,13 @@ test('a pending share goes to one frame: the first live puller claims it until i
   assert.equal(S.pending('messenger', b).length, 0);
 });
 
-test('Messenger defaults stay text/url; images only once a Messenger registers them', () => {
+test('Messenger never opened here: a PDF and a photo from a chat offer it (wizard-os issue 1855)', () => {
   const { S } = load();
-  assert.equal(S.wants('image'), false, 'a never-opened Messenger may not stage photos yet');
-  assert.equal(S.wants('file'), false);
-  S.register('messenger', { accepts: ['text', 'url', 'image'] });
-  assert.equal(S.wants('image'), true);
-  assert.equal(S.wants('file'), false);
+  for (const kind of ['text', 'url', 'image', 'file']) assert.equal(S.wants(kind), true, kind);
+  assert.equal(load({ apps: { calendar: { kind: 'wizard', name: 'Calendar' } } }).S.wants('file'), false, 'not installed, not offered');
   S.register('messenger', { accepts: ['text', 'url'] });
-  assert.equal(S.wants('image'), false, 'older app registration replaces it');
+  assert.equal(S.wants('image'), false, 'what the app itself registers replaces the default');
+  assert.equal(S.wants('file'), false);
 });
 
 test('Blob handoffs preserve bytes and metadata; claim, isolate, clone and ack once', async () => {
@@ -112,7 +110,7 @@ test('Blob handoffs preserve bytes and metadata; claim, isolate, clone and ack o
 });
 
 test('generic files without receivers keep the old path; oversized files never reach it', async () => {
-  const { S } = load(); let calls = 0;
+  const { S } = load({ apps: { calendar: { kind: 'wizard', name: 'Calendar' } } }); let calls = 0;
   assert.equal(await S.show({file: new Blob(['pdf'], {type: 'application/pdf'})}, () => { calls++; return 'shared'; }), 'shared');
   assert.equal(await S.show({file: new Blob([new Uint8Array(32 * 1024 * 1024 + 1)])}, () => { calls++; }), 'unsupported');
   assert.equal(calls, 1);

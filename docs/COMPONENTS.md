@@ -1,6 +1,6 @@
 # Shared components
 
-Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share recency. `WosSkinHost` boots AI apps; ownList skips legacy lists. `WizAppServices.back` keeps root apps; unowned frames yield.
+Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share recency. `WosSkinHost` boots AI apps; ownList skips legacy lists. `WizAppServices.back` keeps root apps.
 
 [Contracts](component-contract-details.md). [Style guide](https://github.com/humanitylabs-org/wizard-os/blob/main/style/APP-DESIGN-RULES.md). [Reuse gate](app-reuse-gate.md).
 
@@ -18,7 +18,7 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Agent chat | `WizardApp.nav.openThread(sessionId, {reply})`, `nav.openContextDraft` |
 | App identity/root | `WizardAppIdentity` (`web/core/app-identity.js`), SDK-loaded |
 | Composer input | `WizardApp.composer.bind`; `WizComposerInput.appendText/showEnd/showCaret` (`web/core/composer-input.js`) |
-| File chip before send | `WizardApp.attachChip.node` (Chats tray, `core/attach-chip.js`) |
+| File chip before send | `WizardApp.attachChip.node` (Chats: photos open, `core/attach-chip.js`) |
 | Photo/video/PDF viewer | `WizardApp.media.view(items, i)`=`WosChat.viewer` (zoom, Copy image→PNG, on); Mac: `.wz-clear-chrome` |
 | Same-app companion | `WizardApp.shell.openCompanion`→`WizCompanionPane` (`web/core/companion-pane.js`); [API](shared-app-services-host.md) |
 | Back in app; leave on dismiss | `WizardApp.back.register/push`, `nav.back/onHome`; `WizOpenApp(id,path)` checks repair URL+origin |
@@ -30,7 +30,7 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Transcribe; voice call | `WizardApp.voice.transcribe(blob,{language})`→`{text}`/`{unavailable}`; `.call`=`WizVoiceCall` |
 | AI Look up | `WizardApp.lookup.explain({text,before,after})` |
 | Share out (people → apps → Other) | `WizardApp.share.text / file` |
-| Receive shares | `WizardApp.share.receive({accepts, targets, receive})/targets/check` (`docs/SHARE-SHEET.md`) |
+| Receive | `WizardApp.share.receive({accepts, targets, receive})/targets/check/pick` (`docs/SHARE-SHEET.md`) |
 | Mic, camera, screen capture | `WizardApp.capture.start/settle/pending / ack`, `WizardApp.voiceInput.register` |
 | Duck Music; orb; Allow | `WizardApp.audio.duck(on)`; `.orb.claim/release`; `.access.allow` |
 | Tools, tabs, chat actions | `WizardApp.titlebar.set`/`.tabs.set`/`.menu.set` (tile menu, icon rows, tint)/`.chat.setActions`; `WizAppServices.titlebar.render` |
@@ -48,34 +48,35 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Need | Use |
 |---|---|
 | Pages: list, viewer, editor, history, bridge | `WosPages` (`pages.js`) |
-| Action/attach menu | `WosContextMenu` (`context-menu.js`; open/attach) |
+| Action menu | `WosContextMenu` (`context-menu.js`; open(shade)/attach) |
 | App setup | `WosAppSetup` (`app-setup.js`) |
 | Chats | `WizCore`(`chats.js`); desktop `keepThreadOpen`; Archive/Snooze→`archiveOrder`/`listBeside`→`leaveFinishedThread`; `WizLive.messages`/`keepChats`/`firstMessages`/`readyRank`; `setFocus`/`migrateChatsFocus`; Esc→`CHATS.clearFilter(id::list)`; `inboxIds`/`attentionTriage`; Stop `chats-threadacts`; Tags hide/added;alerts 1-row;`tagIcons`.cool (on for all) |
-| Chats list model | `WizChatsListModel` (`chats-list-model.js`): `executionStatus`/`isListWorking`; `workingSort`; `background`, failed helper,`followUpWorking`: Working; `WizLive.workingOrder`; `activityList`,`inboxWants`,`placeOf`/`learnedPlace`/`wantedResult`; Ready's `orderBar`; `sentThreads` (`live`) |
+| Chats list model | `WizChatsListModel` (`chats-list-model.js`): `executionStatus`/`isListWorking`; `background`, helper,`followUpWorking`(`followUpWaiting`): Working; `WizLive.workingOrder`; `activityList`,`inboxWants`,`placeOf`/`learnedPlace`/`wantedResult`; Ready's `orderBar`; `sentThreads` (`live`) |
 | Pane placement | `WizCore.panes` (`pane-layout.js`): Classic split/cols; tiled/centre/pair/full geometry/focus/ratios/dock (<1100px bar); AI keys/Back |
-| Phone bar | `WizCore.phoneBar` (`phone-bar.js`): `doubleTap`/triple/`tapWait`,`point`,`thumb`(phone),`slotApp`,labels,bubbles/robot; orb `orbIcon`/`orbOf` |
+| Phone bar | `WizCore.phoneBar` (`phone-bar.js`): `doubleTap`/triple/`tapWait`,`point`,`thumb`(phone),`slotApp`,labels,shapes; orb `orbIcon`/`orbOf`,app id |
 | Desktop lifecycle | `WizDesktop.host` (`core/desktop-host.js`): snapshots, retained frames/readiness/tools, open/focus/close, onChange, panes; chats(id), settings, placements() |
 | Chat time | `WizCore.ago` (`core.js`): hours <24h, then day |
-| Chat state | `WizLive`: `cardAt`, rename/read fence,`chanStore`/`chanDaily`/`agentInbox`/`peekSession`/chatIds,`listOverrides` (414); `WizCore.chats` dispose |
-| Group by day | `WizCore.chats`/`WizLive.groups`: `--wos-chats-group-switch` hook; Pins/compact independent |
-| Chats/Ready | `WizChatsHost`/`WizAppExtensions` (`chats-view.js`): surface/(views.)mount, placement, `replyRecorder`, draft admission; host `keepNewOpen(id)` keeps docked New open on send (`WosSkinHost.routeShows`); pills: `workspaceNav.chatsCount/refreshChats`; subgroups: `WizChatsListModel.unreadCount`; counts: `.unreadThreads` |
+| Chat state | `WizLive`: `cardAt`,rename/read fence,`chanStore`/`chanDaily`/`agentInbox`/`peekSession`/chatIds,`listOverrides`,`savedMessages`(owned); `WizCore.chats` dispose |
+| Group by day | `WizCore.chats`/`WizLive.groups`: `--wos-chats-group-switch` hook |
+| Chats/Ready | `WizChatsHost`/`WizAppExtensions` (`chats-view.js`): surface/(views.)mount, placement, `replyRecorder`, draft admission; host `keepNewOpen(id)` keeps docked New open on send (`WosSkinHost.routeShows`); pills: `workspaceNav.chatsCount/refreshChats`; counts: `WizChatsListModel.unreadCount/.unreadThreads` |
+| Projects | `WizCore.projectNote` (`chats-projects.js`) |
 | List pill bar | `WizCore.pillBar` (`chats-sent.js`): opaque pills, phone+desk; place() centres, placeLike() app tabs; Sent Archived fold |
 | Bound-view handle (3 intro glows) | `WosSkinHost` built-in (`edge-peek.js`), host storage |
 | Repaint changed nodes without flicker | `WosMorph.morph` (`own`,`stay`) |
 | Mic,retry,model,place | `WosChatPower` (`chat-power.js`;`chanOwnPost`/`chanModel`/`landAt`/`paintJump`/`jumpBand`); `voice.reply/onTap`→`recordReply`; `WosModels` (`foreignApp`,`reconnect`,`guide`,`signinHtml`); `WosErrors`;`WosWork`; `WizCore` (`chats.js` `fitLabel`,`.css` `lab-row`) |
-| Text/media | `WosChat` (`chat-kit.js`: `helm`,`tweakIds`,`actionIds`/`buttonGroups`(`act`)→`WosActionCards`(form; on),`md`(+paths)/`noteMedia`,`copyRich`(+md)/`selectionParts`,`saveFile`,`drafts.keys`) |
+| Text/media | `WosChat` (`chat-kit.js`: `helm`,`actionIds`,`tweakIds`/`buttonGroups`(`act`,`pri`)->`WosActionCards`(all),`md`(+paths)/`noteMedia`,`copyRich`(+md)/`selectionParts`,`saveFile`,`drafts.keys`) |
 | Spaces / Focus | `WizLive.prefOps` (`spaces`), `WizLive.spaceSessions(ids)` ([details](component-contract-details.md)) |
 | Pins: menu / opt-in row buttons | `WosChatPins` (`chat-pins.js`) |
-| Snooze thread/message: relative dates, Someday, Other date… last; action setting | `WosBoomerang` (`scheduled-reminders.js`) on one scheduler; Settings → Schedules `WosSchedules` (`schedules.js`) |
+| Snooze thread/message: relative dates, Someday, Other date… last | `WosBoomerang` (`scheduled-reminders.js`) on one scheduler; Settings → Schedules `WosSchedules` +app checks `WosAppChecks` |
 | Thread topic emoji | `WosTopicEmoji` (`chat-topic-emojis.js`, data `WosTopicEmojiData`) |
 | Thread tracker | `WosThreadTracker` (`thread-tracker.js`): groups/dots/Seen; open count; Resume stopped (`sendChat`); answered rule ([details](component-contract-details.md)). |
 | Durable send 1 tab/item/lane, Retry/`bulkRetry`/Dismiss, >6h;refused steer;`watchSent` receipt ([details](component-contract-details.md)) | `WosOutbox`,`WosCarry`,`sendHold` (`web/outbox.js`) |
 | Cancelled-recording keep | `WosCancelled` (`cancelled.js`) |
 | Send to agent | `WizShareWizard` (`share-wizard.js`); `WizSheetBack` (`sheetback.js`) |
 | Uploads of any size | `WizUploads` (`uploads.js`) |
-| Files browse, preview, attach | `WosFiles` (`files.js`) |
-| Settings in both shells | `WosSettings.register` (`settings.js`: Skin/Colors, Background/Mode, shared About updates, package `hasSystem`), `focus(id)`; `refresh()` no-op; Home/AI rehost ([more](component-contract-details.md)); `WosFeatures`; `WizConfig.responseStyle`; Try new features (search, always on) |
-| Agent identity, glyph, hue; default-agent route (`routeAgent`); app's agents (`appAgents`) | `WosAgents` (`agents.js`) |
+| Files browse, preview, pick | `WosFiles` (`files.js`) |
+| Settings in both shells | `WosSettings.register` (`settings.js`: Skin/Colors, Background/Mode, About updates (tabs), package `hasSystem`), `focus(id)`; `refresh()` no-op; Home/AI rehost ([more](component-contract-details.md)); `WosFeatures`; `WizConfig.responseStyle`; Try new features (search, always on) |
+| Agent identity, hue; default route (`routeAgent`); app agents (`appAgents`) | `WosAgents` (`agents.js`) |
 | Store | `storeKind,sourceLabel,parseInstallLink,removeInstalledApp,githubSheet` |
 | App agent routing, private-app note + setup (incl. Store); private mode (Settings › Privacy) | `WosAppRoute` (`app-route.js`, `openAgents`); `WosPrivacy`, `WosPrivateRoute` |
 | App icons, logos | `WizSigil` (`sigils.js`, `sigils.css`): aliases, registry/HOUSE glyphs first; unbranded fallback; `orb(node)` white glyphs; contain-fit pins. Tests: `app-icon-*.test.mjs` |
@@ -103,7 +104,7 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Long screenshot, text selection | WebView document scroll, `SelectionWebView`, `ScrollCaptureCrashGuard` (`docs/android-document-scroll.md`). |
 
 | Owner Look sync | `WosLookSync` (`look-sync.js`): skin/tweaks/defaults/backdrop/views/look ([details](component-contract-details.md)) |
-| Looks (whole window) | `WosLooks` (`looks.js`): sandbox,ops (Home cards,apps,drafts,Alt keys),`inbox.mount`,cog+Home,aside,theme,own lists,fallback,grid; `WosSkinHost.looksShell`,`closed` |
+| Looks (whole window) | `WosLooks` (`looks.js`): sandbox,ops(Home cards,apps,drafts,Alt keys),`inbox`/`sent.mount`,cog+Home,aside,theme,own lists,fallback,grid;`WosSkinHost.looksShell`,`closed` |
 
 ## Visual (drawn/animated: side-by-side screenshot under `Visual:`)
 
@@ -118,7 +119,7 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Motion | `WizardMotion` (`web/motion/wizard-motion.js`) |
 | Tour/help, responsive Done, skip/exit; desktop `WosTour.desk` | `WosTour` (`tour.js`) |
 | Install prompt; `hold(on, owner?)` during tours/overlays | `WizardPwaInstall` (`web/pwa-install.js`) |
-| First run (Welcome,Setup) | `WosWelcome` (`welcome.js`); `WosSetupLaunch`;`setup/setup.js`; phone: `WizPhoneConnect` (`phone-connect.js`+boxApi), `WizPhoneBanner` (`phone-banner.js`); `WosChatOnboarding` (`spokeIn`; [details](component-contract-details.md)); `WosFirstRun` (`first-run-touches.js`)|
+| First run (Welcome,Setup) | `WosWelcome` (`welcome.js`); `WosSetupLaunch`;`setup/setup.js`; `WizPhoneConnect` (`phone-connect.js`+boxApi,HOST_OFF), `WizPhoneBanner` (`phone-banner.js`); `WosChatOnboarding` (`spokeIn`; [details](component-contract-details.md)); `WosFirstRun` (`first-run-touches.js`)|
 
 ## App voice/audio
 

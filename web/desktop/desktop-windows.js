@@ -16,7 +16,7 @@ window.WizCore.desktopParts.windows = function ({ agentApp, agentWin, appOf, C, 
     if (w.app === 'chats' && !w.thread) { const title = CHATS.listTitle?.(w); if (title) return title; }
     if (w.app === 'chats') {
       if (w.thread === '__new__') return 'New chat';
-      if (w.thread) return LIVE?.session(w.thread)?.title || OUTBOX?.forThread(w.thread)[0]?.title || 'Thread';
+      if (w.thread) return window.WizCore.projectTitle?.(w.thread) || LIVE?.session(w.thread)?.title || OUTBOX?.forThread(w.thread)[0]?.title || 'Thread';
       return agentWin(w) ? `${agentApp(w).name} · Chats` : 'Chats';
     }
     return appOf(w).name;

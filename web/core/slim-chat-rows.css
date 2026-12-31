@@ -93,3 +93,24 @@ html:root .ch-ib-wrap:not(.ch-ti):has(.ch-ib-subj[data-tint="4"]) { --nci: color
 html:root .ch-ib-wrap:not(.ch-ti):has(.ch-ib-subj[data-tint="5"]) { --nci: color(srgb 0.4821 0.8287 0.912); }
 html:root .ch-ib-wrap:not(.ch-ti):has(.ch-ib-subj[data-tint="6"]) { --nci: color(srgb 0.7114 0.6067 0.9023); }
 html:root:root .ch-list .ch-ib-wrap:not(.ch-ti):has(.ch-ib-subj) .ch-ib-from:not(#_) { color: color-mix(in srgb, var(--nci) 70%, var(--wz-text)); color: light-dark(color-mix(in srgb, var(--nci) 45%, var(--wz-text)), var(--nci)); }
+/* Lines between drafts (wizard-ux issue 3296; on for everyone since the show-and-tell yes, 28 Dec 2026): the Inbox's Drafts
+ * section only (web/core/chats-listpaint.js; search results draw drafts outside it). One hairline where two drafts meet,
+ * from the draft's title to the right edge the chat dividers use, in their colour (the AI apps pane's --dcl-line), and
+ * 6 px of bare list between the last draft and the first chat row. --dd-x is where a draft's title starts: row padding,
+ * icon, gap. The line belongs to the lower draft's own button, which drops it while it wears the keyboard focus ring. */
+html:root .ch-list .ch-sec[data-sec="drafts"] .ch-draft + .ch-draft > .ch-row::before {
+  content: ""; position: absolute; top: 0; left: var(--dd-x, 55px); right: 0; height: 1px; pointer-events: none;
+  background: color-mix(in srgb, var(--wz-border) 70%, transparent);
+}
+html:root .ch-list .ch-sec[data-sec="drafts"] .ch-draft + .ch-draft > .ch-row:focus-visible::before { visibility: hidden; }
+/* a skin with topic emoji (Sepia) draws a wider icon */
+html:root .ch-list .ch-draft:has(> .ch-row > .ch-topic-mark) { --dd-x: 63px; }
+/* the phone's rows (web/core/desktop-chats.css); the topic emoji is hidden there, so the title comes first */
+html:root[data-shell="phone"] .ch-list .ch-draft { --dd-x: 58px; }
+html:root[data-shell="phone"] .ch-list .ch-draft:has(> .ch-row > .ch-topic-mark) { --dd-x: 12px; }
+/* the desktop's AI apps pane, wide and narrow (web/layouts/ai-apps/desktop.css) */
+html:root[data-shell="desktop"][data-layout="ai-apps"] .aad-chan .ch-list .ch-sec[data-sec="drafts"] .ch-draft + .ch-draft > .ch-row::before {
+  left: 64px; right: 12px; background: var(--dcl-line);
+}
+/* the space only where chat rows come next */
+html:root .ch-list .ch-sec[data-sec="drafts"]:has(+ .ch-sec .ch-ib-wrap) { margin-bottom: 6px; }

@@ -30,7 +30,7 @@ window.WizCore.appParts.viewvoice = function ({ agentApp, agentWin, appVars, CHA
         name: a.private ? `${a.name} chats (private agent)` : w.thread ? `${a.name} thread “${winTitle(w)}”` : `${a.name} chats`, ...pin };
     }
     // Issue 1523: the channel by its emoji and words ("🚀 Launch channel"), as the Chats list shows it.
-    if (chan) return { id, mode: 'auto', ...pin, name: `${window.WizCore?.channelFace?.(chan.name, !!chan.general)?.title || '# ' + chan.name} channel` };
+    if (chan) return { id, mode: 'auto', ...pin, name: `${window.WizCore?.channelFace?.(chan.name, !!chan.general)?.title || '# ' + chan.name} ${window.WizCore?.projectsOn?.() ? 'list' : 'channel'}` };
     // Unified Chats: a private agent's thread open in the main Chats is named like its own Chats, never by title.
     if (w.app === 'chats' && w.thread && LIVE?.isPrivate?.(w.thread)) { const ag = window.WosAgents?.get(LIVE.agentOf(w.thread) || window.WosAgents.defaultId?.()) || { id: LIVE.agentOf(w.thread), label: 'Private' };
       return { id, mode: 'auto', kind: 'chat thread', thread: w.thread, agent: ag.id, agentLabel: ag.label, private: true, name: `${ag.label} thread (private agent)` }; }

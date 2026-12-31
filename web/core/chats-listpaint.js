@@ -10,7 +10,7 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.chatsParts = window.WizCore.chatsParts || {};
-window.WizCore.chatsParts.listpaint = function ({ actAllAgents, rowAgent, activityBody, archivedRowsBody, ibPlaceWord, tagRowsBody, agentName, chanTags, agentRec, agoText, AGS, anchorListPlace, androidDocument, archSel, attOf, bindFocusStrip, byStatus, ch, chanComposer, chanElsewhere, chanFeedRows, chanHead, chanHold, channelFeed, channelsBody, chanOpen, chanSide, chatRow, chatVars, clip, compactOn, deferredOf, draftRow, esc, filterSheet, focusedAgent, focusLabel, focusMatches, focusOf, focusStrip, growTa, H, holdListPlace, isWorking, jumpPillsHtml, listPlace, LIVE, matchFilters, newDrafts, norm, notes, OUTBOX, owner, PIN, reachLabel, readyBody, readyOrdered, restoreListPlace, runningBody, runningHead, runningOpen, runningRow, SEC_OPEN_KEY, SEC_PAGE, SECTIONS_DAY, SECTIONS_STATUS, sendPill, sentBar, sentBody, sentOpen, sentTabsOn, skelRows, snoozeLast, SPACE, spaceAgent, spaces, STALE_LIST, STATUS, storedListPlace, switcher, syncDocumentThread, syncListTitle, titleBar, titleBarTab, topTabs, track, W, winAgent, workingOrderBar, workingOrdered }) {
+window.WizCore.chatsParts.listpaint = function ({ actAllAgents, rowAgent, activityBody, archivedRowsBody, ibPlaceWord, tagRowsBody, agentName, chanTags, agentRec, agoText, AGS, anchorListPlace, androidDocument, archSel, attOf, bindFocusStrip, byStatus, ch, chanComposer, chanElsewhere, chanFeedRows, chanHead, chanHold, channelFeed, channelsBody, chanOpen, chanSide, chatRow, chatVars, clip, compactOn, deferredOf, draftRow, esc, filterSheet, focusedAgent, focusLabel, focusMatches, focusOf, focusStrip, growTa, H, holdListPlace, isWorking, jumpPillsHtml, listPlace, LIVE, matchFilters, newDrafts, norm, notes, OUTBOX, owner, PIN, projects, reachLabel, readyBody, readyOrdered, restoreListPlace, runningBody, runningHead, runningOpen, runningRow, SEC_OPEN_KEY, SEC_PAGE, SECTIONS_DAY, SECTIONS_STATUS, sendPill, sentBar, sentBody, sentOpen, sentTabsOn, skelRows, snoozeLast, SPACE, spaceAgent, spaces, STALE_LIST, STATUS, storedListPlace, switcher, syncDocumentThread, syncListTitle, titleBar, titleBarTab, topTabs, track, W, winAgent, workingOrderBar, workingOrdered }) {
   let clearReading, closeStream, elOf, holdList, keptSheet, PW, restoreSheet; // late-bound: chats.js declares these after the call, see bindLate
   function renderChatList(w, el) {
     if (globalThis.WosThreadTracker?.on()) globalThis.WosThreadTracker.loadCounts();
@@ -26,6 +26,7 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, rowAgent, activi
     if (!side && !pane) {
       if (H.ownsChatList?.(w)) { el?.replaceChildren(); return; }   // (a layout that owns the chat list paints its own)
     }
+    if (!side && typeof projects !== 'undefined') projects?.settle(w); // (tests slice this renderer without it)
     syncListTitle(w);
     closeStream(ch(w.id));
     if (!el) return;
@@ -56,6 +57,7 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, rowAgent, activi
     chatVars.rowChan = chanOn && !feed;
     // The Chats switcher (wizard-ux#1957, the phone): no bottom tabs; the title names the view and
     // opens the switcher sheet. The Tags page is no destination there, so a list left on it shows Inbox.
+    const pjOn = typeof projects !== 'undefined' && !!projects?.on(); // the Projects home takes the Folders page's place (issue 3317)
     const csw = !side && typeof switcher !== 'undefined' && !!switcher?.on?.(w); // (tests slice this renderer without it)
     // Tabs across the top (wizard-ux issue 2081, switch wizard/top-tabs): the row replaces the bottom tabs, and Tags is a tab
     // on the phone again.
@@ -75,7 +77,7 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, rowAgent, activi
     // (also over a tag's list: the phone's own list, or the desktop's main column where the AI apps pane opens a tag)
     const ist0 = !pane && (side ? !!feed : csw) && !!topTabs.ist?.();
     // (the AI chats pill bar has no Tags tab either, whichever other tab switches are on: wizard-ux issue 2235)
-    if (csw && !pillTwo && (pillOn || !topOn) && !feed && chatVars.chanView === 'channels') chatVars.chanView = 'activity';
+    if (csw && !pillTwo && !pjOn && (pillOn || !topOn) && !feed && chatVars.chanView === 'channels') chatVars.chanView = 'activity';
     // Its Archived view is a list of archived chats (wizard-ux issue 1998), not the Archived tag's message feed.
     // TG style list header (wizard-ux issue 2082, switch wizard/tg-list-header, off by default): Catch me up and the
     // Archived chats button sit in the title bar, the search field is always there under it, full width, with the filter
@@ -104,7 +106,7 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, rowAgent, activi
     // AI chats pill bar (wizard-ux issue 2235, on for everyone; the phone, the desktop's AI apps pane): the main agent's Inbox,
     // Sent and Archived draw the floating bar of the three on the new-chat button's row (core/chats-sent.js topTabs.pills).
     // (On the desktop the title keeps its ▾: it is the desktop's only way to a tag; the phone has the Chats slot menu.)
-    const pillView = !pillOn || runView ? '' : sentView ? (pillTwo && topTabs.working?.(w) ? 'working' : 'sent') : feed && !agL ? (feed.archivedFeed ? 'archived' : '') : sentTabs && chatVars.chanView !== 'channels' ? 'inbox' : pillTwo && sentTabs ? 'tags' : '';
+    const pillView = !pillOn || runView ? '' : sentView ? (pillTwo && topTabs.working?.(w) ? 'working' : 'sent') : feed && !agL ? (feed.archivedFeed ? 'archived' : '') : sentTabs && chatVars.chanView !== 'channels' ? 'inbox' : (pillTwo || pjOn) && sentTabs ? 'tags' : '';
     // The title bar (wizard-ux issue 1836): the tab's name over the list, search and
     // filter as icons; the bodies read c.tbar (no Inbox section row) and leave the Inbox count in c.inboxN.
     const tbTab = !runView && sentTabs && !agL && typeof titleBarTab === 'function' ? titleBarTab(w) : '';
@@ -177,7 +179,7 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, rowAgent, activi
     const feedT = !side && csw && feed ? switcher.feedTitle(w, feed, tagOne) : ''; // (a tag's own title: not the menu, it stays put)
     // (with the pill bar Archived is a sibling of Inbox and Sent, not a deeper feed: its title is the only header, no
     // "‹ Archived" back row under it; wizard-ux issue 2235, James, 2 Dec 2026)
-    const headRest = (chanOn && pillView !== 'archived' && !tagOne ? chanHead(w, feed) : '')
+    const headRest = (chanOn && pillView !== 'archived' && !tagOne && !(pjOn && !feed) ? chanHead(w, feed) : '')
       // Switching Focus (agent/Space) never pushes the list down with a count line (James, 25 Oct 2026); only a status filter says how many matched.
       + (F && LIVE.ok ? `<div class="ch-count">${hitCount()} ${hitCount() === 1 ? 'chat' : 'chats'}${coachLine()}</div>` : '');
     const head = feedT + headMenu + headRest;
@@ -214,9 +216,10 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, rowAgent, activi
       const alNow = ist0 && typeof window.WizCore?.alertsNowHtml === 'function' ? window.WizCore.alertsNowHtml(feed) : '';
       if (alNow) body = `<div class="ch-ist-alerts">${alNow}</div>` + (body.startsWith('<div class="ch-empty') ? '' : body); }
     else if (feed && !agL && !n && !F) { const live = new Set((LIVE.sessionsFor ? LIVE.sessionsFor(AGID) : LIVE.sessions).map(s => s.id)), mine = all.filter(s => live.has(s.id)); body = channelFeed(w, feed, (typeof chanFeedRows === 'function' ? chanFeedRows(feed, mine) : mine).filter(ofApp)); }
-    else if (chanOn && chatVars.chanView === 'channels' && !n && !F) body = channelsBody(w, all);
+    else if (chanOn && chatVars.chanView === 'channels' && !n && !F) body = pjOn ? projects.homeBody(w) : channelsBody(w, all);
+    // (Projects on: the pinned ones stand on top, over Drafts, wizard-ux issue 3368)
     // Activity as a short what-needs-me list (issue 1336): Working, Ready, Recent, then folded Snoozed and Archived.
-    else if (chanOn && !side && (!feed || agL) && !n && !F && typeof activityBody === 'function') body = (agL ? '' : draftSec) + activityBody(w, agL ? all.filter(ofAgent) : all, agL ? null : listNotes, agL ? 0 : drafts.length, { noArchive: csw || (tgh && tgArch) });
+    else if (chanOn && !side && (!feed || agL) && !n && !F && typeof activityBody === 'function') body = (pjOn && !agL && !appL && !sentView && !runView ? projects.inboxPins(w) : '') + (agL ? '' : draftSec) + activityBody(w, agL ? all.filter(ofAgent) : all, agL ? null : listNotes, agL ? 0 : drafts.length, { noArchive: csw || (tgh && tgArch) });
     else if (focus?.kind === 'space' && !hit.length && !n && !F) body = `<div class="ch-empty">${esc(agentRec(focusedAgent(focus)).label)} is filling this ${SPACE.ch ? 'channel' : 'Space'}…</div>`;
     else if (AGID && !all.length && !n && !F) body = `<div class="ch-empty"><b>No chats with ${esc(agentName(AGID))} yet</b><br><button type="button" class="ch-fclear" data-chnew data-chemptynew>Start a new chat</button><br> ${agentRec(AGID).privacy === 'private' ? 'They stay with this agent: the main agent can’t search or read them.' : 'They stay in this agent’s chats.'}</div>`;
     else if (filtered && !hit.length && !listNotesN) body = `<div class="ch-empty">${n ? 'No chats match' : F ? F.empty : `No chats in ${esc(focusLabel(w))}`}<br><button type="button" class="ch-fclear" ${n || F ? 'data-chfclear' : 'data-chfocusopt="all:"'}>${n || F ? 'Clear filter' : 'Show all chats'}</button></div>`;
@@ -279,7 +282,7 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, rowAgent, activi
     // A tag's list on the phone (wizard-ux issue 2494) keeps Inbox's new-chat button too, right above the tag's message
     // box (only where the tag takes new chats). Its tap is the list's New chat: the list's Focus is the tag, so the new
     // chat is filed in it on its first message (core/chats-send.js spaceKey).
-    const tagFab = ist0 && tagList && fab ? `<div class="ch-tagfab">${`<button type="button" class="ch-fab" data-chnew data-chfab aria-label="${esc(`New chat in ${feed.name || 'this folder'}`)}"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>`}</div>` : '';
+    const tagFab = ist0 && tagList && fab ? `<div class="ch-tagfab">${`<button type="button" class="ch-fab" data-chnew data-chfab aria-label="${esc(`New chat in ${pjOn && feed.general ? 'Other' : feed.name || 'this folder'}`)}"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>`}</div>` : '';
     // Opened on the stored snapshot: say so, with a spinner, until the first fresh read lands (live.js SNAP_KEY).
     // Never let an old list pass for the latest (James, 21 Oct 2026): a failed or hung read, or a list older than a
     // minute, says when it was last updated; a pull-to-refresh shows its own progress and an "Up to date" flash.

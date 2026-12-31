@@ -69,3 +69,6 @@ html:root:root .ch-pbar > .ch-ppill > .ch-pbadge {
 @supports (text-box: trim-both cap alphabetic) {
   html:root:root .ch-pbar > .ch-ppill > .ch-pbadge { line-height: 1; text-box: trim-both cap alphabetic; padding-block: calc((16em / 11 - 1cap) / 2); }
 }
+/* 9. A hold on Sent is Wizard's own (wizard-ux issue 3260, on for everyone): no text selection, iPhone callout or
+ *    scroll under it; core/chats-sent.js sentHold opens an Archive menu item above it. */
+html:root:root .ch-list .ch-pbar > [data-chpill="sent"] { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }

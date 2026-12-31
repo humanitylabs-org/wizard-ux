@@ -88,6 +88,8 @@ window.WizCore.desktopParts.resize = function ({ APP, appAt, appOf, C, CHATS, cl
     [d.wins[i], d.wins[j]] = [d.wins[j], d.wins[i]]; save(); layout();
   }
   function toggleMono() {
+    // a layout that arranges its own panes takes Full screen itself (the AI apps view, wizard-ux issue 3237: its Apps column stays)
+    if (!desktopVars.homeOpen && window.WosSkinHost?.routeOpen?.('fullscreen')) return;
     if (desktopVars.homeOpen || hudHasFocus() || globalThis.WosSkinHost?.panelMode) return; // Home must not alter a parked desktop's fullscreen preference; nor the HUD.
     const d = desktopVars.ws[desktopVars.cur]; if (!d.wins.length) return;
     d.mono = !d.mono; save(); layout();

@@ -21,7 +21,9 @@ window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draf
   const pendRef = f => { const r = PEND ? PEND.ref(f) : (f && f.id && !f.uploading ? fileRef(f) : null); if (r && PEND?.isPending(r.id) && f.preview) PREVIEW[r.id] = f.preview; return r; };
   const fileKind = f => /^audio\//.test(f.mime || '') || /^wizard-voice-/.test(f.name || '') ? 'voice' : /^image\//.test(f.mime || '') ? 'image' : 'file';
   const fsize = b => b >= 1073741824 ? (b / 1073741824).toFixed(1) + ' GB' : b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : b >= 1024 ? Math.round(b / 1024) + ' KB' : b + ' B';
-  const fileUrl = id => `/wizard/files/${encodeURIComponent(id)}/content`;
+  // A placeholder taken back into a draft shows the bytes this page still holds (issue 3372): Wizard has no file for it.
+  const heldUrl = id => { const b = PEND.blobOf(id); return b ? PREVIEW[id] = URL.createObjectURL(b) : ''; };
+  const fileUrl = id => PEND?.isPending(id) ? heldUrl(id) : `/wizard/files/${encodeURIComponent(id)}/content`;
   async function uploadFile(file, { signal, onProgress } = {}) {
     if (window.WizUploads?.supported()) {
       try { return await window.WizUploads.upload(file, { signal, onProgress }); }
@@ -84,7 +86,17 @@ window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draf
   function attachTray(c) {
     const files = c.files || [];
     if (!files.length) return '';
-    return `<div class="ch-tray">${files.map(f => window.WizAttachChip.html(chipOf(f))).join('')}</div>`;
+    return `<div class="ch-tray">${files.map(f => window.WizAttachChip.html(chipOf(f), { open: true })).join('')}</div>`;
+  }
+
+  // A tap on a staged photo opens it in the viewer a sent photo opens in (wizard-ux issue 3288); the box's pictures swipe
+  // as one gallery. Wizard's copy once uploaded, as in a sent bubble, with the thumbnail shown until it has loaded.
+  function openDraftPhoto(wid, key) {
+    const pics = (ch(wid).files || []).filter(f => fileKind(f) === 'image' && f.preview), at = pics.findIndex(f => f.key === key);
+    if (at < 0) return false;
+    const items = pics.map(f => { const m = mediaOfFile(f), url = (!f.uploading && m.url) || f.preview; return { ...m, url, placeholder: url === f.preview ? '' : f.preview }; });
+    // The tray may be drawn again while the viewer is open (the upload finished): focus returns to the same photo.
+    return KIT.viewer.open(items, at, { back: () => elOf(wid)?.querySelector(`[data-attopen="${CSS.escape(key)}"]`) });
   }
 
   /* Send shows while there is anything to send (.has-text: typed words or a staged attachment). The mic hides only for
@@ -185,10 +197,11 @@ window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draf
     // userMedia) load at once too, in a steer bubble beside a voice note as well (wizard-ux#1840).
     if (m.kind === 'image') return `<button type="button" class="mimg" data-mi="${k}" aria-label="Open ${esc(m.name || 'photo')}"><img src="${esc(m.thumb || m.url)}"${m.local ? ` data-local="${esc(m.local)}"` : ''} alt="${esc(m.name || 'Photo')}" loading="${m.eager || /^data:image\//i.test(m.thumb || m.url || '') ? 'eager' : 'lazy'}" decoding="async"></button>`;
     if (m.kind === 'audio') return `<div class="mcard aud"><span class="mic">♪</span><span class="mn"><b>${esc(m.name)}</b><audio controls preload="none" src="${esc(m.url)}"></audio>${m.transcript ? `<small>${esc(m.transcript)}</small>` : ''}</span></div>`;
-    // A file or video card: tap it to view it in Wizard; the ⤓ beside the name downloads it in one tap.
+    // A file or video card: tap it to view it in Wizard; the ⤓ beside the name downloads it in one tap, and Share (switch
+    // wizard/quick-file-share, wizard-os issue 1856; tweak.css shows it) opens the same share list as the viewer's Share.
     const card = `<button type="button" class="mcard" data-mi="${k}"><span class="mic">${m.kind === 'video' ? PLAY_SVG : CLIP_SVG}</span><span class="mn"><b>${esc(m.name)}</b><small>${esc(m.kind === 'video' ? 'Video' : (m.mime.split('/')[1] || 'File').toUpperCase())}${m.bytes ? ' · ' + esc(fsize(m.bytes)) : ''}</small></span></button>`;
     if (!m.url) return card;
-    return `<div class="mfile">${card}<button type="button" class="mdl" data-mdl="${k}" title="Download" aria-label="Download ${esc(m.name || 'file')}">${DL_SVG}</button></div>`;
+    return `<div class="mfile">${card}<button type="button" class="mshr" data-mshr="${k}" title="Share" aria-label="Share ${esc(m.name || 'file')}">${SHARE_SVG}</button><button type="button" class="mdl" data-mdl="${k}" title="Download" aria-label="Download ${esc(m.name || 'file')}">${DL_SVG}</button></div>`;
   }
   function mediaBlock(c, list) {
     if (!list.length) return '';
@@ -198,9 +211,9 @@ window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draf
   // What the owner sent: voice notes play inline, photos and screenshots show as photos, other files as cards.
   function userMedia(c, files, images) {
     const voice = files.filter(f => fileKind(f) === 'voice');
-    const list = files.filter(f => fileKind(f) !== 'voice').map(f => ({ ...mediaOfFile(f), eager: true })).filter(m => m.url || m.thumb)
+    const list = files.filter(f => fileKind(f) !== 'voice' && !f.gone).map(f => ({ ...mediaOfFile(f), eager: true })).filter(m => m.url || m.thumb)
       .concat((images || []).map((u, i) => ({ id: 'img' + i, name: 'Photo', mime: 'image/*', kind: 'image', url: u })));
-    const unnamed = files.filter(f => fileKind(f) !== 'voice' && (!f.id || (PEND?.isPending(f.id) && !PREVIEW[f.id]))).map(f => `<span class="fchip">${CLIP_SVG} ${esc(f.name)}</span>`).join('');
+    const unnamed = files.filter(f => fileKind(f) !== 'voice' && (!f.id || f.gone || (PEND?.isPending(f.id) && !PREVIEW[f.id]))).map(f => `<span class="fchip">${CLIP_SVG} ${esc(f.name)}</span>`).join('');
     return (voice.length ? `<div class="fchips">${voice.map(fileChip).join('')}</div>` : '') + mediaBlock(c, list) + (unnamed ? `<div class="fchips">${unnamed}</div>` : '');
   }
   function fileChip(f) {
@@ -389,5 +402,5 @@ window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draf
     return found;
   }
   const turnAt = tn => [tn.u?.at, tn.a?.at, tn.mediaAt].find(v => isFinite(v));
-  return { addFiles, attachTray, CHECK_SVG, CLIP_SVG, fileUrl, hasContent, mediaOfFile, MIC_SVG, PEND, pendRef, PREVIEW, refreshCompose, refreshReply, syncSend, timeTag, toggleVoice, turnAt, turnHtml, UPLOAD_ABORT, uploadFile, userMedia, bindLate: v => { if ('PW' in v) PW = v.PW; } };
+  return { addFiles, attachTray, CHECK_SVG, CLIP_SVG, fileUrl, hasContent, mediaOfFile, MIC_SVG, openDraftPhoto, PEND, pendRef, PREVIEW, refreshCompose, refreshReply, syncSend, timeTag, toggleVoice, turnAt, turnHtml, UPLOAD_ABORT, uploadFile, userMedia, bindLate: v => { if ('PW' in v) PW = v.PW; } };
 };

@@ -41,7 +41,7 @@ for (const tweaks of ['wizard/unified-inbox', `wizard/unified-inbox ${ID}`]) {
     const { U } = await load({ tweaks, reply: (m, b) => [200, b?.action ? { ...STATUS, started: true } : STATUS] });
     const h = U.html();
     assert.equal(U.card().title, 'Update available: 0.3.16');
-    assert.match(h, /<b data-osu-title>WizardOS \(server\) 0\.3\.15<\/b>/);
+    assert.match(h, /<b data-osu-title>WizardOS 0\.3\.16 installs tonight<\/b>/);
     assert.doesNotMatch(h, TWO);
     const t = []; U.act(btn('apply'), { toast: (...a) => t.push(a), render() {}, haptic() {} });
     await tick(); await tick();
@@ -49,9 +49,9 @@ for (const tweaks of ['wizard/unified-inbox', `wizard/unified-inbox ${ID}`]) {
   });
 }
 
-test('the unavailable state heading says WizardOS', async () => {
+test('the unavailable state heading is unaffected by the retired tweak', async () => {
   const { U } = await load({ reply: () => [503, {}] });
-  assert.match(U.html(), /<h4>WizardOS \(server\)<\/h4>/);
+  assert.match(U.html(), /<b data-osu-title>Could not check server updates<\/b>/);
 });
 
 const dev = read('web/device.js');

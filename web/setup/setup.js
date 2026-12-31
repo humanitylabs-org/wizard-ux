@@ -130,9 +130,19 @@
     log('screen:list'); if (!ioList) loadList(); else renderList();
     return true;
   }
-  function openMenu() { if (S.menu) return; S.menu = true; window.WzSheet.open($('menu')); }
+  function openMenu() { if (S.menu) return; hostWords(); S.menu = true; window.WzSheet.open($('menu')); }
   function closeMenu() { if (!S.menu) return; window.WzSheet.close($('menu')); S.menu = false; }
   $('menu').addEventListener('close', () => { S.menu = false; });
+  // The installer runs this box's Tailscale (wizard-ux#3336): Wizard can't leave it, so the menu and sheet lead there.
+  function hostWords() {
+    if (PC.view?.managed !== 'host') return;
+    const OFF = window.WizPhoneConnect.HOST_OFF;
+    $('menuOff').textContent = OFF.title + '…';
+    $('sheetTitle').textContent = OFF.title;
+    $('sheetText').textContent = OFF.text;
+    $('sheetGo').textContent = OFF.go; $('sheetGo').href = OFF.url;
+    $('sheetReset').hidden = true; $('sheetGo').hidden = false;
+  }
   function openSheet() { closeMenu(); S.sheet = true; window.WzSheet.open($('sheet')); }
   function closeSheet() { if (!S.sheet) return; window.WzSheet.close($('sheet')); S.sheet = false; }
   $('sheet').addEventListener('close', () => { S.sheet = false; });

@@ -126,8 +126,8 @@ test('chats.list never carries message text without chats.read; with it, rows ca
   await p.settle(); p.attach();
   const rows = (await p.send('chats.list')).result;
   assert.deepEqual(json(rows), [
-    { id: 's1', title: 'Drafting', status: 'working', unread: false, time: Date.parse('2026-12-16T10:00:00Z') },
-    { id: 's2', title: 'Pick a date', status: 'needs-you', unread: true, time: Date.parse('2026-12-16T09:00:00Z') },
+    { id: 's1', title: 'Drafting', status: 'working', place: 'inbox', unread: false, time: Date.parse('2026-12-16T10:00:00Z') },
+    { id: 's2', title: 'Pick a date', status: 'needs-you', place: 'inbox', unread: true, time: Date.parse('2026-12-16T09:00:00Z') },
   ]);
   assert.ok(!JSON.stringify(rows).includes('SECRET'));
   // chats.open only for a chat chats.list could name (s3 is archived): refused before the shell is asked.

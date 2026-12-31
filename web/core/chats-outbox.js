@@ -107,7 +107,7 @@ window.WizCore.chatsParts.outbox = function ({ ch, CH, CHECK_SVG, elOf, esc, H, 
     // The box's voice is down, Wizard is up (issue 2592): the note waits for voice, not for the connection.
     const voiceWait = OUTBOX?.voiceWait?.(p);
     if (voiceWait) return `<span class="pst wait">${esc(voiceWait)}</span><button type="button" class="pbtn" data-obretry="${esc(p.id)}">Retry now</button>`;
-    if (p.state === 'waiting') return `<span class="pst wait">${esc(p.steerWaitSince ? (/^(Queued|Waiting) · /.test(p.error || '') ? p.error : 'Queued · sends when the current reply can take it') : reachLabel('send'))}</span><button type="button" class="pbtn" data-obretry="${esc(p.id)}">Retry now</button>${troubleshoot}`;
+    if (p.state === 'waiting') return `<span class="pst wait">${esc(p.steerWaitSince ? (/^(Queued|Waiting) · /.test(p.error || '') ? p.error : 'Queued · sends when the current reply can take it') : OUTBOX?.routeWait?.(p) || reachLabel('send'))}</span><button type="button" class="pbtn" data-obretry="${esc(p.id)}">Retry now</button>${troubleshoot}`;
     const agent = esc(window.WizConfig.agent());
     if (p.state === 'sent') {
       // Admission is not delivery: keep the saved request held through its automatic resend.
@@ -123,6 +123,7 @@ window.WizCore.chatsParts.outbox = function ({ ch, CH, CHECK_SVG, elOf, esc, H, 
       return `<span class="pst ok">${label}</span><button type="button" class="pbtn ghost" data-obdismiss="${esc(p.id)}">Dismiss</button>`;
     }
     const upl = (p.files || []).filter(f => PEND?.isPending(f.id)).length;
+    if (upl && OUTBOX.uploadStuck?.(p)) return `<span class="pst wait">Upload isn’t getting through · still trying</span><button type="button" class="pbtn" data-obretry="${esc(p.id)}">Retry</button><button type="button" class="pbtn ghost" data-obdiscard="${esc(p.id)}">Discard</button>`;
     if (upl) return `<span class="pst">${upl === 1 ? 'Uploading attachment…' : `Uploading ${upl} attachments…`}</span>`;
     return `<span class="pst">${p.steerRunId && !p.attempts ? 'Steering…' : 'Sending…'}</span>`;
   }

@@ -10,17 +10,21 @@ const SCENES={
  update:{...INFO,installed:{sha256:H2,version:'0.1.0'}},
  current:{...INFO,installed:{sha256:H,version:'0.2.0'}},
  stale:{...INFO,sha256:H2},
+ beside:{...INFO,other_install:true,copy:{id:'galaxy-calc-preview',name:'Galaxy Calc (your build)',installed:false}},
+ running:{...INFO,other_install:true,copy:{id:'galaxy-calc-preview',name:'Galaxy Calc (your build)',installed:{sha256:H,version:'0.2.0'},preview:{session:'store',sha256:H,of:'galaxy-calc'}}},
+ saved:{...INFO,other_install:true,copy:{id:'galaxy-calc-preview',name:'Galaxy Calc (your build)',installed:{sha256:H,version:'0.2.0'}}},
  failed:{...INFO,check:'failed',problems:['container asks for no host-level access: galaxy-calc: network_mode: host']},
 };
 (async()=>{const browser=await chromium.launch({headless:true});const results=[];
 try {for(const shell of ['phone','desktop']){
  const ctx=await browser.newContext({viewport:{width:shell==='phone'?412:1280,height:shell==='phone'?892:820},isMobile:shell==='phone',hasTouch:shell==='phone',serviceWorkers:'block'});
  await ctx.addInitScript(s=>localStorage.setItem('wos.shell',s),shell);
- const errors=[],writes=[],posts=[];let scene='new',job=null,polls=0,old=false;const installedNow=[];
+ const errors=[],writes=[],posts=[];let scene='new',job=null,polls=0,old=false,saves=0;const installedNow=[];
  await ctx.route('**/*',async r=>{
   const req=r.request(),u=new URL(req.url());
   if(u.pathname.endsWith('/store-install/_builds/galaxy-calc'))return old?r.fulfill({status:404,json:{error:'no install for that app'}}):r.fulfill({json:SCENES[scene]});
   if(u.pathname.endsWith('/store-install/_feature-switches'))return r.fulfill({json:old?{switches:[]}:{switches:[],install_agent_builds:true}});
+  if(u.pathname.endsWith('/store-install/_previews/galaxy-calc-preview/save')&&req.method()==='POST'){saves++;scene='saved';return r.fulfill({json:{app:'galaxy-calc-preview',state:'saved'}});}
   if(u.pathname.endsWith('/store-install/galaxy-calc')){
    if(req.method()==='POST'){const b=JSON.parse(req.postData()||'{}');posts.push(b);polls=0;
     job={app:'galaxy-calc',state:'installing',started:Math.floor(Date.now()/1000),selection:{source:'build',repo:'local/galaxy-calc',commit:b.sha256.slice(0,40),operation:b.operation}};return r.fulfill({status:202,json:job});}
@@ -77,6 +81,12 @@ try {for(const shell of ['phone','desktop']){
  await f.locator('[data-build-ask]').click();
  await p.waitForFunction(()=>Array.from(document.querySelectorAll('textarea')).some(t=>/you built didn't install on my Wizard/.test(t.value)),null,{timeout:10000});
  await shot('7-ask-draft');
+ // 6b. the App Store's app of that id is installed (wizard-health#42): a preview next to it, then Save and Open
+ scene='beside';job=null;f=await open();t=await sheet(f,'beside');assert.match(t,/Preview Galaxy Calc \(your build\)\?/);assert.match(t,/Your Galaxy Calc from the App Store stays as it is\./);await shot('6b-beside');
+ const before=posts.length;polls=-1;await f.locator('[data-build-install]').click();await sheet(f,'installing');scene='running';
+ t=await sheet(f,'preview');assert.match(t,/Galaxy Calc \(your build\) is running as a preview/);await shot('6c-preview');
+ assert.deepEqual(posts.slice(before),[{source:'build',build:'galaxy-calc',sha256:H,operation:'preview',session:'store'}]);
+ await f.locator('[data-build-save]').click();t=await sheet(f,'current');assert.equal(saves,1);assert.match(t,/Galaxy Calc \(your build\) is up to date/);await shot('6d-saved');await back(f);
  // 7. a short sha256 or an extra field: refused like any bad link
  f=await open('abc');await f.locator('.link-error').waitFor();assert.match(await f.locator('.link-error').innerText(),/unknown or repeated field/);await back(f);
  // 8. a Wizard whose App Manager can't do this yet

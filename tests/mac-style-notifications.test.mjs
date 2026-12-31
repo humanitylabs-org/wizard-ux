@@ -140,7 +140,7 @@ test('the real banners place themselves: #dvUpdate (device.js), #dvOsu (os-updat
       const p = page({ on: !!on });
       const doc = p.doc, el = doc.createElement('div'), popEl = el;
       el.className = 'dv-update';
-      const env = { window: on === null ? {} : p.win, document: doc, el, popEl, shell: 'desktop', H: { mount: () => doc.getElementById('device'), prepend: true }, place: () => {}, $: s => doc.querySelector(s) };
+      const env = { window: on === null ? {} : p.win, document: doc, el, popEl, shell: 'desktop', H: { mount: () => doc.getElementById('device'), prepend: true }, place: () => {}, makeRoom: () => {}, $: s => doc.querySelector(s) };
       vm.runInNewContext(code, env);
       if (on) assert.equal(el.parentElement, p.stack(), `${file} on: in the stack`);
       else assert.equal(el.parentElement, doc.querySelector(home), `${file} ${on === null ? 'without WosNotify' : 'off'}: where it always went`);

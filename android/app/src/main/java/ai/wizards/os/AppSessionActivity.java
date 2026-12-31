@@ -18,9 +18,14 @@ public final class AppSessionActivity extends MainActivity {
         if (requested != null) linked(getIntent());
         setIntent(new Intent(this,AppSessionActivity.class).setAction(Intent.ACTION_VIEW)
             .setData(requested == null ? null : getIntent().getData()));
+        // An icon tap opens the main Wizard with this app in it (wizard-ux issue 2713), and needs no page for that: this
+        // window used to load one from the box only to be told so, and sat on Connecting while the box was out of reach
+        // (issue 3161). Only a link to a page inside the app keeps a window of its own.
+        toWizard = requested == null ? null : AppWindows.iconLaunch(this, requested, linkPath);
         // Instant home-screen apps (wizard-ux issue 1830): the app's last screen starts decoding now, beside the WebView.
-        pinShotStart();
+        if (toWizard == null) pinShotStart();
         super.onCreate(state);
+        if (isFinishing()) return; // handed over, or no Wizard is set up yet (Connect)
         applyImmersive(false);
         String app = HomeScreenShortcuts.appId(this,getIntent());
         if (app != null && !linkName.isEmpty()) setTaskDescription(new ActivityManager.TaskDescription(linkName,null,0xff110d1b));
@@ -28,6 +33,18 @@ public final class AppSessionActivity extends MainActivity {
             // ShortcutManager performs binder/disk work; keep it off the first-paint UI thread.
             new Thread(() -> updateTaskLabel(app), "home-screen-task-label").start();
         }
+    }
+    /** Where this icon tap goes (the main Wizard at its app); null: this window shows the app itself. */
+    private Intent toWizard;
+    /** The main Wizard takes this icon tap over, and this window goes before it has drawn anything. False: it stays. */
+    boolean handToWizard() {
+        final Intent launch = toWizard;
+        toWizard = null;
+        if (launch == null) return false;
+        try { startActivity(launch); } catch (RuntimeException failed) { return false; }
+        reachEvent("in-wizard");
+        finishAndRemoveTask();
+        return true;
     }
     private void updateTaskLabel(String app) {
         try {
@@ -78,6 +95,12 @@ public final class AppSessionActivity extends MainActivity {
                 || !getIntent().getData().equals(intent.getData())) return;
         super.onNewIntent(intent);
         linked(intent);
+        // The icon tapped again while this window has nothing on screen yet: the main Wizard opens the app instead of
+        // showing the same wait again (wizard-ux issue 3161). A window that shows the app keeps it, with its place.
+        if (!pagePainted()) {
+            toWizard = AppWindows.iconLaunch(this, HomeScreenShortcuts.appId(this,intent), linkPath);
+            if (handToWizard()) return;
+        }
         // A link to a page inside this app: the open window goes there (its page checks the page is in the app).
         String at = linkPath; linkPath = "";
         if (!at.isEmpty()) evalJs("(window.__wosSessionGo && window.__wosSessionGo(" + org.json.JSONObject.quote(at) + "))");

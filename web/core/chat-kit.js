@@ -67,13 +67,19 @@
   const one = (v, n) => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '';
   function buttonGroup(json) {
     try {
-      const p = JSON.parse(json), group = one(p?.group, 60), seen = new Set(), buttons = [];
+      const p = JSON.parse(json), group = one(p?.group, 60), seen = new Set(), kept = [];
+      // `primary: true`: the one button the agent recommends (issue 3231, on for everyone). Exactly one or none,
+      // counted among the buttons actually kept below: two marked buttons are equal choices, and nothing is ever
+      // primary by its position.
       for (const b of Array.isArray(p?.buttons) ? p.buttons : []) {
         const id = typeof b?.id === 'string' ? b.id.trim() : '', label = one(b?.label, 40);
         // `act`: the button declares an app action (issue 1973, on for everyone). Only that it has one: the box
         // reads the action itself from this message in the thread's history, never from what the shell sends.
-        if (RB_ID.test(id) && label && !seen.has(id) && buttons.length < 6) { seen.add(id); buttons.push({ id, label, ...(b?.action && typeof b.action === 'object' && !Array.isArray(b.action) ? { act: true } : {}) }); }
+        if (RB_ID.test(id) && label && !seen.has(id) && kept.length < 6) { seen.add(id);
+          kept.push({ id, label, ...(b?.action && typeof b.action === 'object' && !Array.isArray(b.action) ? { act: true } : {}), primary: b?.primary === true }); }
       }
+      const marked = kept.filter(b => b.primary).length === 1;
+      const buttons = kept.map(({ primary, ...rest }) => marked && primary ? { ...rest, pri: true } : rest);
       return group && buttons.length ? { group, buttons } : null;
     } catch (e) { return null; }
   }
@@ -972,7 +978,7 @@
   // One delegated gesture implementation for every shell Share control, including dynamically rendered ones.
   // Reuse the control's existing action synchronously under a direct-share scope; no per-button payload copies.
   let directShareDepth = 0;
-  const SHARE_CONTROLS = '[data-mshare],[data-codeshare],[data-quoteshare],[data-sm="share"],[data-mv="share"],[data-mvm="share"]';
+  const SHARE_CONTROLS = '[data-mshare],[data-mshr],[data-codeshare],[data-quoteshare],[data-sm="share"],[data-mv="share"],[data-mvm="share"]';
   function bindSharePress(root, selector = SHARE_CONTROLS) {
     let press = null, suppress = null, firing = false;
     const listeners = [];
@@ -1784,11 +1790,12 @@
   }
   const fileCard = (it, hint) => `<div class="mv-file"><span class="mv-ic">📄</span><b>${esc(it.name || 'File')}</b><small>${esc([it.mime, sizeLabel(it.bytes)].filter(Boolean).join(' · '))}</small><p>${esc(hint)}</p><button type="button" class="mv-dl" data-mv="save">⤓ Download</button></div>`;
   const viewer = {
-    open(items, i = 0) {
+    // back(): what gets focus on close when the element that opened it has been drawn again meanwhile.
+    open(items, i = 0, { back = null } = {}) {
       items = (items || []).filter(x => x && x.url).map(x => x.kind === 'file' && IMAGE_FILE.test(x.mime || '') ? { ...x, kind: 'image' } : x); if (!items.length) return false;
       V.items = items; V.i = Math.max(0, Math.min(items.length - 1, i));
-      if (items.some(x => x.kind !== 'image')) window.WosShareSheet?.prime?.('file'); // its Share then knows who takes files
-      const el = build(); if (el.hidden) V.focus = document.activeElement;
+      if (items.some(x => x.kind !== 'image')) window.WosShareSheet?.prime?.(); // its Share then knows Messenger's people
+      const el = build(); if (el.hidden) { V.focus = document.activeElement; V.back = back; }
       // wizard-messenger issue 348: a picture is on screen at full strength as soon as it can be drawn, with no fade-in
       // (that read as lag) and never a black first frame. Until the first picture is decoded (at most a few frames,
       // capped at 150 ms) the viewer stays clear, so the app under it still shows; then it appears in one frame.
@@ -1807,7 +1814,7 @@
       if (menu(false)) return true; // Back/Esc: the Save/Share menu first, the photo stays open
       for (const m of V.el.querySelectorAll('video,audio')) { try { m.pause(); } catch (e) {} }
       stopFling(); V.gz = 0; V.long = false; V.el.classList.remove('open', 'zoomed', 'long'); V.el.hidden = true; V.el.querySelector('.mv-stage').innerHTML = ''; dropPdf(); V.items = []; V.ahead = []; V.big = null; V.ptr.clear(); V.g = null;
-      K.onChange(false); if (V.focus?.isConnected) V.focus.focus({ preventScroll: true }); V.focus = null; return true;
+      K.onChange(false); (V.focus?.isConnected ? V.focus : V.back?.())?.focus({ preventScroll: true }); V.focus = V.back = null; return true;
     },
     isOpen: () => !!V.el && !V.el.hidden,
     menu: () => viewer.isOpen() && menu(true),
@@ -1841,5 +1848,5 @@
     return action && (choices.length || it.kind === 'clarify') ? { kind: it.kind || 'approval', requestId: str(it.prompt_id, it.request_id, it.id) || undefined, generation: canonical ? it.execution_generation : undefined, action, choices, ...closes } : null;
   }
 
-  window.WosChat = { K, reply, esc, homePath, isHomeUrl, parseRows, helm, imagesOf, chipFiles, tweakIds, actionIds, choiceList, buttonGroups, buttonsText, tapsOf, tapLine, tapWords, RB_TOKEN, md, noteMedia, inline, time, drafts, copyText, copyRich, copyParts, richParts, selectionParts, bindSharePress, sharePayload, shareText, shareAssistantText, shareFile, saveFile, download: save, viewer, normalizeApproval, friendlyChoice, choiceReceipt };
+  window.WosChat = { K, reply, esc, homePath, isHomeUrl, parseRows, helm, imagesOf, chipFiles, tweakIds, actionIds, choiceList, buttonGroups, buttonsText, tapsOf, tapLine, tapWords, RB_TOKEN, md, noteMedia, inline, time, drafts, copyText, copyRich, copyParts, richParts, selectionParts, bindSharePress, sharePayload, shareText, shareAssistantText, shareFile, shareItem: share, asFile, saveFile, download: save, viewer, normalizeApproval, friendlyChoice, choiceReceipt };
 })();

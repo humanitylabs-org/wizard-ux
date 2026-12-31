@@ -14,6 +14,9 @@ const LONG = 'The demiurge appears in Plato\'s Timaeus as a craftsman who shapes
 const OTHER = 'SECOND-MESSAGE-MUST-NOT-LEAK about Gnostic emanations, and also Plato\'s Timaeus.';
 const ANSWER = 'Plato\'s Timaeus is a late dialogue in which a divine craftsman, the demiurge, shapes the ordered cosmos from pre-existing chaos.';
 const MODEL = 'claude-haiku-4-5';
+// wizard-agent-service issue 1027: the one line when another subscription took over, and an answer past the pop's limits.
+const TOOK_OVER = 'Claude stopped part-way; answered by ChatGPT';
+const OVERLONG = 'Plato wrote this late dialogue about the making of the world. '.repeat(15).trim();
 // The server's plain reason when no route answered (wizard-agent-service issue 885).
 const NO_ROUTE = 'Ask AI could not get an answer: Claude is signed out; ChatGPT is at its usage limit. Tap Retry to try again.';
 const PAGE = `<!doctype html><html data-skin="${process.env.QA_SKIN || 'nebula'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -37,11 +40,12 @@ const server = http.createServer((req, res) => {
       calls.push(JSON.parse(raw)); res.on('close', () => { if (!res.writableFinished) closed++; });
       const m = typeof mode === 'function' ? mode(calls.length) : mode;
       if (m === 'error') { res.writeHead(503, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: 'lookup_provider_failed', detail: NO_ROUTE })); }
-      if (m === 'fallback') { res.writeHead(200, { 'Content-Type': 'application/x-ndjson' }); res.write(JSON.stringify({ type: 'delta', text: 'Half an ans' }) + '\n'); return setTimeout(() => { res.write(JSON.stringify({ type: 'reset' }) + '\n'); res.end(JSON.stringify({ type: 'done', text: ANSWER, model: 'gpt-5.4-mini', provider: 'chatgpt' }) + '\n'); }, 300); }
+      if (m === 'fallback') { res.writeHead(200, { 'Content-Type': 'application/x-ndjson' }); res.write(JSON.stringify({ type: 'delta', text: 'Half an ans' }) + '\n'); return setTimeout(() => { res.write(JSON.stringify({ type: 'reset' }) + '\n'); res.end(JSON.stringify({ type: 'done', text: ANSWER, model: 'gpt-5.4-mini', provider: 'chatgpt', note: TOOK_OVER }) + '\n'); }, 300); }
       res.writeHead(200, { 'Content-Type': 'application/x-ndjson' });
       const done = () => { res.write(JSON.stringify({ type: 'done', text: ANSWER, model: MODEL }) + '\n'); res.end(); };
       if (m === 'slow5') return setTimeout(done, 5000);
       if (m === 'hold') { res.write(JSON.stringify({ type: 'delta', text: 'Starting ' }) + '\n'); return; }
+      if (m === 'long') { for (const text of OVERLONG.match(/.{1,90}/g)) res.write(JSON.stringify({ type: 'delta', text }) + '\n'); return setTimeout(() => res.end(JSON.stringify({ type: 'done', text: OVERLONG, model: MODEL }) + '\n'), 600); }
       if (m === 'stream') { res.write(JSON.stringify({ type: 'delta', text: 'Plato\'s Timaeus is a late dialogue ' }) + '\n'); return setTimeout(() => { res.write(JSON.stringify({ type: 'delta', text: 'in which a divine craftsman' }) + '\n'); setTimeout(done, 700); }, 500); }
       return done();
     });
@@ -156,7 +160,19 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     mode = 'fallback'; calls = [];
     await select('m1', "Plato's Timaeus"); await menu(); await look(); await waitState('done');
     const fb = await pop(); assert.equal(fb.text, ANSWER); assert.match(fb.label, /AI explanation · gpt-5\.4-mini/); assert.ok(!fb.text.includes('Half an ans'));
+    assert.equal(await page.locator('.wos-lookup .lk-note').innerText(), TOOK_OVER);
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `lookup-fallback-${W}.png`) });
+    await cleanup();
+
+    // 10c. wizard-agent-service issue 1027: an over-long answer stays on screen and ends trimmed; it never goes back to loading
+    mode = 'long'; calls = [];
+    await select('m1', "Plato's Timaeus"); await menu(); await look();
+    await page.evaluate(() => { const e = document.querySelector('.wos-lookup'); window.__states = [e.dataset.state]; new MutationObserver(() => { if (window.__states.at(-1) !== e.dataset.state) window.__states.push(e.dataset.state); }).observe(e, { attributes: true, childList: true }); });
+    await waitState('done');
+    const trimmed = await pop(); assert.ok(OVERLONG.startsWith(trimmed.text) && /[.]$/.test(trimmed.text) && trimmed.text.length <= 700 && trimmed.text.split(' ').length <= 70, trimmed.text);
+    const states = await page.evaluate(() => window.__states); assert.deepEqual(states.slice(states.indexOf('streaming')), ['streaming', 'done']);
+    assert.equal(await page.locator('.wos-lookup .lk-note').count(), 0); assert.equal(calls.length, 1);
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `lookup-long-${W}.png`) });
     await cleanup();
 
     // 11. A whole sentence and a whole paragraph are explained (issue 2991); past ~a paragraph the first part is, and the

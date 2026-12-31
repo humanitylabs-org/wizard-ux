@@ -389,7 +389,7 @@
       const claude = fetch('/wizard-claude/api/accounts', { cache: 'no-store', credentials: 'same-origin', signal: AbortSignal.timeout(4000) })
         .then(r => { M.claudeDown = r.status >= 500; return r.ok ? r.json() : null; })
         .catch(e => { M.claudeDown = /abort|timeout/i.test(String(e?.name || '')) || e instanceof TypeError; return null; });
-      M.loading = fetch('/wizard/hermes/api/model/options', { cache: 'no-store', credentials: 'same-origin' })
+      M.loading = fetch('/wizard/hermes/api/model/options', { cache: 'no-store', credentials: 'same-origin', signal: AbortSignal.timeout(30e3) })
         .then(r => { if (!r.ok) throw new Error(`Models unavailable (${r.status})`); return r.json(); })
         .then(async j => { M.tinfoil = await connection; const accounts = await claude; M.claudeAccounts = accounts; M.claudeLimit = claudeLimitNote(accounts); M.providers = arr(obj(j).providers); M.subOut = subscriptionSignedOut(accounts); M.options = normalize(j, hasNativeClaude(accounts), !nativeUsable(accounts), M.subOut).filter(o => !isTinfoil(o.provider) || M.tinfoilReady()); M.ready = true; M.error = ''; M.at = Date.now(); M.recheckPlaceholder(); M.keepOffline(); return M.options; })
         .catch(e => { M.error = String(e.message || e); M.useOffline(); return M.options; })
@@ -568,6 +568,24 @@
       if (s?.model === model && s.provider) return s.provider;
       try { const d = await L.sessionInfo?.(sid); if (d?.model === model && d.provider) return d.provider; } catch (_) { /* unknown: the plain words below */ }
       return '';
+    },
+    /* The route for a new chat saved without one (its send met a box that couldn't give the model list, issue 3281):
+     * what a fresh send would take right now, or the owner's own pick completed, never swapped. An error marked
+     * `notLoaded` means the box hasn't answered yet, so the message waits; any other error is final until a Retry. */
+    async newChatRoute(choice) {
+      const AG = window.WosAgents, agentsUnknown = () => !!AG?.load && !AG.list.length && (!AG.ready || !!AG.error);
+      // The default agent may be the private one: never fall back to the main agent because the agent list is missing.
+      if (agentsUnknown()) await AG.load();
+      if (agentsUnknown()) throw Object.assign(new Error('Agents unavailable'), { notLoaded: true });
+      try {
+        if (!M.ready) await M.load();
+        const pick = choice?.model ? { model: choice.model, provider: choice.provider || '' } : null;
+        let route = M.snapshot('', pick);
+        if (!route?.model) { await M.load(true); route = M.snapshot('', pick); }
+        if (!route?.model) throw new Error('No default model on your Wizard yet · connect an AI, then Retry');
+        if (pick && (route.model !== pick.model || !route.provider)) throw new Error('The model this was written for isn’t available now · Edit it to send it again');
+        return await M.resolveRoute(route);
+      } catch (e) { throw Object.assign(e, { notLoaded: !M.ready || !!M.error }); }
     },
     async resolveRoute(snapshot, opts = {}) {
       // An agent's route is the agent's own provider and model, never the main agent's catalogue.

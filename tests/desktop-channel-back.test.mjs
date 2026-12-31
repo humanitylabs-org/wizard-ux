@@ -332,6 +332,7 @@ test('listBack: the list one level up whenever it is not beside the chat; chatBa
   assert.equal(side({ peek: true, mode: 'full' }).want(), 'over', 'full screen: Back peeks the list over');
   assert.equal(side({ peek: true, innerWidth: 600 }).want(), 'over', 'narrow too');
   assert.equal(side({ innerWidth: 600 }).want(), 'rail'); assert.equal(side({ folded: true }).want(), 'rail');
+  assert.equal(side({ peek: true, folded: true }).want(), 'open', 'folded in a wide window: Back docks the list beside the chat, never over it (wizard-ux issue 3306)');
   assert.equal(side({ peek: true }).want(), 'open', 'wide, not folded: peek means nothing, the list is beside');
   { const s1 = side({ peek: true, offPeek: () => { s1.released = true; } }); s1.sync(); assert.equal(s1.peek, false, 'the list beside again: peek ends'); assert.equal(s1.released, true); }
   { const s2 = side({ peek: true, mode: 'full', root: { dataset: { aadSide: 'over' } } }); s2.sync(); assert.equal(s2.peek, true); assert.equal(s2.painted, undefined, 'full screen keeps it'); }
@@ -343,7 +344,7 @@ test('listBack: the list one level up whenever it is not beside the chat; chatBa
   // Esc is the same Back in every mode: full screen is the Esc test below; tiled, docked: chatBack; else channel Back
   const surf = block(js, '  api.back.surface?.(() => {');
   const esc = env => { const c = { calls: [], doc: { activeElement: null }, pane: null, one: () => false, docked: true, panes: { get: () => ({ mode: 'tiled' }) },
-    chatBack: () => { c.calls.push('chatBack'); return true; }, paintList: () => c.calls.push('paintList'), lastSurface: 'chat', ...env };
+    chatBack: () => { c.calls.push('chatBack'); return true; }, paintList: () => c.calls.push('paintList'), lastSurface: 'chat', gbar: () => null, ...env };
     c.api = { back: { surface: fn => { c.fn = fn; } }, sessions: { channelBack: () => { c.calls.push('channelBack'); return true; } } };
     runRecording(surf + ');', c); return { ok: c.fn(), calls: c.calls }; };
   assert.deepEqual(esc({}), { ok: true, calls: ['chatBack'] }, 'docked: Esc is the chat\'s Back');
@@ -430,7 +431,7 @@ test('a link trail: Back and Esc step one thread up through core threadBack, in 
   // Esc: full screen takes the trail first (it hides the list), as the feed and list Backs
   const surf = block(js, '  api.back.surface?.(() => {');
   const esc = env => { const c = { calls: [], doc: { activeElement: null }, pane: null, one: () => false, docked: true, panes: { get: () => ({ mode: 'full', focus: 'chats' }) },
-    feedBack: () => null, listBack: () => '', windowMode: m => c.calls.push('windowMode'), chatBack: () => { c.calls.push('chatBack'); return true; }, lastSurface: 'chat', ...env };
+    feedBack: () => null, listBack: () => '', windowMode: m => c.calls.push('windowMode'), chatBack: () => { c.calls.push('chatBack'); return true; }, lastSurface: 'chat', gbar: () => null, ...env };
     c.api = { back: { surface: fn => { c.fn = fn; } }, sessions: {} };
     runRecording(surf + ');', c); c.fn(); return c.calls; };
   assert.deepEqual(esc({ linkBack: () => ({ id: 'a1' }) }), ['chatBack'], 'full screen with a trail: Esc is its Back');

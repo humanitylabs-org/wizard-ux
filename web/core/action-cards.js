@@ -223,6 +223,33 @@
   const rbSkipKey = (sid, msg, agent) => rbKey(sid, msg, '') + (agent ? String(agent) : '');
   const rbSkip = keys => { rbSkipped = [...rbSkipped.filter(k => !keys.includes(k)), ...keys].slice(-200); try { localStorage.setItem(RB_SOME_STORE, JSON.stringify(rbSkipped)); } catch (_) {} };
   const KIT = () => window.WosChat || null;
+  /* Set a reminder opens a picker (wizard-ux issue 3230, on for everyone): a plain reply button labelled
+   * Set a reminder (or Remind me) opens the date and time picker (core/scheduled-reminders.js WosBoomerang.remind) in
+   * the chat instead of being sent; the ask it answers is the reminder's text. Opening or cancelling sends nothing.
+   * Once set, the row shows the scheduled time and counts as answered (kept on this device, RM_STORE, like the waiting
+   * picks), and another tap makes no second reminder. Nothing goes to the agent. */
+  const RM_STORE = 'wos.reply-reminders.v1', RM_LABEL = /^(?:set (?:a )?reminder|remind me)$/i;
+  const rmSet = new Map(); // `${thread}\n${message}\n${group}` -> { id, button, label }
+  try { for (const [k, v] of Object.entries(JSON.parse(localStorage.getItem(RM_STORE) || '{}') || {})) if (v && typeof v.button === 'string' && typeof v.label === 'string') rmSet.set(k, { id: String(v.id || ''), button: v.button, label: v.label }); } catch (_) {}
+  const rmSave = () => { try { localStorage.setItem(RM_STORE, JSON.stringify(Object.fromEntries([...rmSet].slice(-200)))); } catch (_) {} };
+  // The reminder set from this group (any copy of it, chat-kit `also`).
+  const rmOf = (sid, g) => { if (!sid) return null; for (const msg of [g.msg, ...(Array.isArray(g.also) ? g.also : [])]) { const r = rmSet.get(rbKey(sid, msg, g.group)); if (r) return r; } return null; };
+  function rmTap(btn, box, sid, ctx) {
+    const msg = box.dataset.rbMsg, group = box.dataset.rbGroup, k = rbKey(sid, msg, group);
+    if (!msg || !group) return true;
+    const had = rmOf(sid, { msg, group }); if (had) { ctx.toast?.('◷', 'Reminder already set · ' + had.label); return true; }
+    const opened = window.WosBoomerang.remind({ sessionId: sid, agent: String(ctx.agent || ''), key: k, text: group, onSet(r) {
+      rmSet.delete(k); rmSet.set(k, { id: r.id, button: btn.dataset.rb, label: r.label }); rmSave();
+      ctx.toast?.('◷', 'Reminder set · ' + r.label); ctx.repaint?.();
+      // This was the reply's last open ask: its waiting answers go now, as the last tap would send them (the reminder
+      // itself is never part of that message). The row on screen after the repaint, else the tapped one.
+      if (!rbBatch.get(sid)?.taps.some(t => t.message === msg)) return;
+      let now = null; try { now = document.querySelector(`.ch-rb[data-rb-msg="${CSS.escape(msg)}"][data-rb-group="${CSS.escape(group)}"]`); } catch (_) {}
+      if (!rbOthersOpen(now || box, sid)) void rbFlush(sid);
+    } });
+    if (!opened) ctx.toast?.('◷', 'Saving that reminder…');
+    return true;
+  }
   const tapsOfText = s => KIT()?.tapsOf ? KIT().tapsOf(s).taps : [];
   // Thread `sid`'s picks: `${message}\n${group}` -> { button, label, at, locked }. A tap in a turn the agent has answered
   // since is locked; a later tap of the same group wins; this device's newer taps (not landed yet) win over history.
@@ -292,7 +319,7 @@
     const pick = busy || (r?.ok ? r.button : '') || (p && !(r && r.at > Number(p.at)) ? p.button : '');
     const btns = g.buttons.map(b => {
       const on = pick === b.id, run = busy === b.id;
-      return `<button type="button" class="ch-rb-btn${on ? ' on' : pick ? ' dim' : ''}${b.act ? ' act' : ''}" data-rb="${esc(b.id)}"${b.act ? ' data-rb-act' : ''} aria-pressed="${on}"${busy ? ' disabled' : ''}${run ? ' aria-busy="true"' : ''}>${on && !run ? '✓ ' : ''}${esc(b.label)}${run ? '<span class="ch-rb-spin" aria-hidden="true">…</span>' : ''}</button>`;
+      return `<button type="button" class="ch-rb-btn${on ? ' on' : pick ? ' dim' : ''}${b.act ? ' act' : ''}${b.pri ? ' pri' : ''}" data-rb="${esc(b.id)}"${b.act ? ' data-rb-act' : ''} aria-pressed="${on}"${busy ? ' disabled' : ''}${run ? ' aria-busy="true"' : ''}>${on && !run ? '✓ ' : ''}${esc(b.label)}${run ? '<span class="ch-rb-spin" aria-hidden="true">…</span>' : ''}</button>`;
     }).join('');
     const failed = r && !r.ok && !busy ? g.buttons.find(b => b.id === r.button && b.act) : null;
     const note = busy ? '' : r?.ok && r.line ? `<p class="ch-rb-line" role="status">${esc(r.line)}</p>`
@@ -355,14 +382,52 @@
     const left = taps.filter(t => !shown.has(`${t.message}\n${t.group}\n${t.button}`));
     return left.length ? `<div class="msg u pending queued ch-taps-pending" data-rb-wait><div class="ch-renamed ch-taps" data-rb-taps>${rbLinesHtml(left)}</div><div class="pmeta"><span class="pst">Sending…</span></div></div>` : '';
   }
+  /* Stacked questions as radio lists (humanitylabs-org/wizard-ux#3255, on for everyone, switch removed; the phone
+   * shell only): in a reply with several ordinary questions, each one with three or more answers is drawn as an
+   * indented single-select list. Same rows, picks and taps as the buttons, another markup. A row with a
+   * recommended button, an app action or Set a reminder is not an ordinary question and keeps its buttons. */
+  const rbListsOn = () => { try { return document.documentElement.dataset.shell !== 'desktop'; } catch (_) { return false; } };
+  const rbOrdinary = g => !!g.buttons?.length && !g.buttons.some(b => b.act || b.pri || RM_LABEL.test(b.label));
+  // The groups of one reply drawn as lists; empty on the desktop and in a one-question reply.
+  function rbListsOf(groups) {
+    const plain = rbListsOn() ? (groups || []).filter(rbOrdinary) : [];
+    return new Set(plain.length > 1 ? plain.filter(g => g.buttons.length > 2) : []);
+  }
+  // Whether the text right above a list already asks its question, so the group's name is not repeated under it: a line
+  // with the same words, or a question that holds all of them ("Which room?" for the group "Room").
+  function rbAsked(said, group) {
+    const words = s => String(s).toLowerCase().match(/[\p{L}\p{N}]+/gu) || [], want = words(group);
+    const near = (a, b) => a === b || (Math.min(a.length, b.length) > 2 && Math.abs(a.length - b.length) < 3 && (a.startsWith(b) || b.startsWith(a)));
+    return !!want.length && String(said || '').split('\n').some(line => {
+      const have = words(line.replace(/^\s*\d+[.)]\s+/, ''));
+      return have.join(' ') === want.join(' ') || (/[?？]|[:：]\W*$/.test(line) && want.every(w => have.some(h => near(h, w))));
+    });
+  }
+  function rbListHtml(g, picks, said) {
+    const p = rbPick(g, picks), locked = !!p?.locked, busy = p && !locked && rbOnWay(picks?.sid || '', g, p.button);
+    const stop = Math.max(0, g.buttons.findIndex(b => b.id === p?.button)); // the list's one Tab stop; arrows move inside it
+    return `<div class="ch-rb ch-rb-list${p ? ' picked' : ''}${locked ? ' locked' : ''}" role="radiogroup" aria-label="${esc(g.group)}" data-rb-group="${esc(g.group)}" data-rb-msg="${esc(g.msg)}" data-morph-key="rb:${esc(g.msg)}:${esc(g.group)}">`
+      + (rbAsked(said, g.group) ? '' : `<span class="ch-rb-ask" aria-hidden="true">${esc(g.group)}</span>`)
+      + g.buttons.map((b, i) => { const on = p?.button === b.id; return `<button type="button" class="ch-rb-opt${on ? ' on' : ''}" data-rb="${esc(b.id)}" role="radio" aria-checked="${on}" tabindex="${i === stop ? 0 : -1}"${locked ? ' disabled' : ''}${on && busy ? ' aria-busy="true"' : ''}><i class="ch-rb-dot" aria-hidden="true"></i><span class="ch-rb-lab">${esc(b.label)}</span></button>`; }).join('') + '</div>';
+  }
+  // Arrow keys, Home and End move the focus inside a list; Space or Enter picks (a pick can send, so moving never does).
+  function rbListKey(e) {
+    const at = e.target?.closest?.('.ch-rb-list [role="radio"]'); if (!at || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const all = [...at.closest('.ch-rb-list').querySelectorAll('[role="radio"]')], i = all.indexOf(at), n = all.length;
+    const to = { ArrowDown: (i + 1) % n, ArrowRight: (i + 1) % n, ArrowUp: (i + n - 1) % n, ArrowLeft: (i + n - 1) % n, Home: 0, End: n - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault(); e.stopPropagation(); at.tabIndex = -1; all[to].tabIndex = 0; all[to].focus();
+  }
+  // Capture: the phone shell's own arrow keys (app-boot.js) would leave the chat for another desk or the Inbox.
+  try { document.addEventListener('keydown', rbListKey, true); } catch (_) {}
   function rbGroupHtml(g, picks) {
     const sid = picks?.sid || '';
     if (sid && g.buttons.some(b => b.act)) return raGroupHtml(g, picks, sid);
-    const p = rbPick(g, picks), locked = !!p?.locked, busy = p && !locked && rbOnWay(sid, g, p.button);
-    return `<div class="ch-rb${p ? ' picked' : ''}${locked ? ' locked' : ''}" role="group" aria-label="${esc(g.group)}" data-rb-group="${esc(g.group)}" data-rb-msg="${esc(g.msg)}" data-morph-key="rb:${esc(g.msg)}:${esc(g.group)}">`
+    const p = rbPick(g, picks), locked = !!p?.locked, busy = p && !locked && rbOnWay(sid, g, p.button), rm = rmOf(sid, g);
+    return `<div class="ch-rb${p || rm ? ' picked' : ''}${locked ? ' locked' : ''}" role="group" aria-label="${esc(g.group)}" data-rb-group="${esc(g.group)}" data-rb-msg="${esc(g.msg)}" data-morph-key="rb:${esc(g.msg)}:${esc(g.group)}">`
       + `<span class="ch-rb-ask" aria-hidden="true">${esc(g.group)}</span>` // the ask this row answers, on screen (issue 1963)
-      + g.buttons.map(b => { const on = p?.button === b.id; return `<button type="button" class="ch-rb-btn${on ? ' on' : p ? ' dim' : ''}" data-rb="${esc(b.id)}" aria-pressed="${on}"${locked ? ' disabled' : ''}${on && busy ? ' aria-busy="true"' : ''}>${on ? '✓ ' : ''}${esc(b.label)}</button>`; }).join('')
-      + '</div>';
+      + g.buttons.map(b => { const on = p?.button === b.id || rm?.button === b.id; return `<button type="button" class="ch-rb-btn${on ? ' on' : p || rm ? ' dim' : ''}${b.pri ? ' pri' : ''}" data-rb="${esc(b.id)}" aria-pressed="${on}"${locked ? ' disabled' : ''}${on && busy ? ' aria-busy="true"' : ''}>${on ? '✓ ' : ''}${esc(b.label)}</button>`; }).join('')
+      + (rm ? `<p class="ch-rb-line ch-rb-remind" role="status">Reminder set · ${esc(rm.label)}</p>` : '') + '</div>';
   }
   // A reply's body with its buttons in place: `btext` (chat-kit buttonsText) is cut at each group's token line, every
   // piece goes through the thread's own markdown (`mdOf`, the same media hook), groups not placed follow the text.
@@ -370,12 +435,13 @@
     const tok = KIT()?.RB_TOKEN, placed = new Set(); let h = '', buf = [];
     // Send N of M (issue 2413, switch on) goes right under the reply's last form row, wherever that row sits.
     const some = rbSomeHtml(groups, picks), left = new Set(some ? (groups || []).filter(g => !g.buttons?.some(b => b.act)) : []);
-    const row = g => { let r = rbGroupHtml(g, picks); if (left.delete(g) && !left.size) r += some; return r; };
+    const lists = rbListsOf(groups);
+    const row = (g, said) => { let r = lists.has(g) ? rbListHtml(g, picks, said) : rbGroupHtml(g, picks); if (left.delete(g) && !left.size) r += some; return r; };
     const flush = () => { const s = buf.join('\n').trim(); if (s) h += mdOf(s); buf = []; };
     for (const line of String(btext || '').split('\n')) {
       const m = tok && tok.exec(line.trim()), g = m ? groups[Number(m[1])] : null;
       if (!g || g.placed === false) { if (!m) buf.push(line); continue; }
-      flush(); h += row(g); placed.add(g);
+      const said = buf.join('\n'); flush(); h += row(g, said); placed.add(g);
     }
     flush();
     for (const g of groups) if (!placed.has(g)) h += row(g);
@@ -387,7 +453,7 @@
     if (!sid || form.length < 2) return '';
     const waiting = rbBatch.get(sid)?.taps || [], waits = g => waiting.some(t => t.group === g.group && [g.msg, ...(Array.isArray(g.also) ? g.also : [])].includes(t.message));
     if (!form.some(waits)) return '';
-    const n = form.filter(g => rbPick(g, picks)).length;
+    const n = form.filter(g => rbPick(g, picks) || rmOf(sid, g)).length;
     return n && n < form.length ? `<button type="button" class="ch-rb-send" data-rb-send="${esc(form[0].msg)}" data-morph-key="rbs:${esc(form[0].msg)}">Send ${n} of ${form.length}</button>` : '';
   }
   // Under a reply whose picks wait for its other groups (issue 2334): how many are answered, and when they go.
@@ -396,7 +462,7 @@
     if (!sid || form.length < 2) return '';
     const waiting = rbBatch.get(sid)?.taps || [], waits = g => waiting.some(t => t.group === g.group && [g.msg, ...(Array.isArray(g.also) ? g.also : [])].includes(t.message));
     if (!form.some(waits)) return '';
-    const n = form.filter(g => rbPick(g, picks)).length;
+    const n = form.filter(g => rbPick(g, picks) || rmOf(sid, g)).length;
     return n < form.length ? `<p class="ch-rb-wait" role="status" data-morph-key="rbw:${esc(form[0].msg)}">${n} of ${form.length} answered · sends when all are answered, or with your next message</p>` : '';
   }
   // The thread's tap message: one quiet line per tap (core/chats-attach.js turnHtml and the outbox's pending copy).
@@ -433,10 +499,11 @@
     if (btn.disabled || typeof ctx.send !== 'function') { ctx.repaint?.(); return true; }
     // An action button: straight to the app through the box, no owner message and no agent turn (issue 1973).
     if (btn.hasAttribute?.('data-rb-act') && box.classList?.contains('ch-rb-acts')) { void raTap(btn, ctx, sid); return true; }
+    if (!box.classList?.contains('ch-rb-acts') && RM_LABEL.test(String(btn.textContent || '').replace(/^✓\s*/, '').trim()) && typeof window.WosBoomerang?.remind === 'function') return rmTap(btn, box, sid, ctx);
     const msg = box.dataset.rbMsg, group = box.dataset.rbGroup, label = String(btn.textContent || '').replace(/^✓\s*/, '').trim();
     if (!msg || !group || !label) return true;
     const k = rbKey(sid, msg, group), cur = rbLocal.get(k);
-    if (cur?.button === id || (btn.getAttribute?.('aria-pressed') === 'true' && !cur)) return true; // already the pick
+    if (cur?.button === id || ((btn.getAttribute?.('aria-pressed') === 'true' || btn.getAttribute?.('aria-checked') === 'true') && !cur)) return true; // already the pick
     const at = Date.now(), tap = { thread: sid, message: msg, group, button: id, label, at };
     rbLocal.set(k, { button: id, label, at });
     let b = rbBatch.get(sid);

@@ -113,6 +113,10 @@ async function run(browser, shell) {
         : { x: Math.max(0, (b?.x || 0) - 16), y: 0, width: Math.min(vw - Math.max(0, (b?.x || 0) - 16), (b?.width || 400) + 32), height: Math.ceil((b?.y || 0) + (b?.height || 60) + 16) };
       await page.screenshot({ path: path.join(out, `${tag}-${name}.png`), clip });
     };
+    // (one slim line until Update is tapped, wizard-ux issue 3301: the reason and Open come with the tap)
+    const ask = async () => { await page.locator('#dvWeb [data-web="go"]').click(); await nap(500); };
+    assert.equal((await banner()).reason, '', 'no reason before the tap');
+    await ask();
     // 1. The generic hold, the app in the background.
     const B1 = entry.steps.generic = await banner();
     await shot('1-generic');
@@ -129,16 +133,16 @@ async function run(browser, shell) {
       assert.equal(await page.evaluate(() => window.WizAppServices.inspect().filter(f => f.appId === 'wisdom').length), 1, '1. no second Wisdom window');
       await shot('1b-after-open');
       // 3. Readable and technical reasons.
-      await release(); await hold('Wisdom discussion draft or reply'); await nap(500);
+      await release(); await hold('Wisdom discussion draft or reply'); await open('notes'); await ask();
       const B3 = entry.steps.readable = await banner();
       assert.equal(B3.reason, 'Wisdom has unsaved work: discussion draft or reply.', '3. the app\'s own reason ' + JSON.stringify(B3));
       assert.equal(B3.open, 'Open Wisdom', '3. Open Wisdom stays');
       await shot('3-readable');
-      await release(); await hold('task_save:42'); await nap(500);
+      await release(); await hold('task_save:42'); await ask();
       const B3b = entry.steps.technical = await banner();
       assert.equal(B3b.reason, 'Wisdom has unsaved work.', '3. a technical reason falls back ' + JSON.stringify(B3b));
       // 4. A recording hold: its own line, no Open button.
-      await release(); await hold('Recording'); await nap(500);
+      await release(); await hold('Recording'); await ask();
       const B4 = entry.steps.recording = await banner();
       assert.ok(!/unsaved work/.test(B4.reason) && B4.open === null, '4. a recording keeps its own line and no Open ' + JSON.stringify(B4));
       await release(); await hold('Draft'); await nap(500);

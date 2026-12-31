@@ -182,7 +182,7 @@ for (const route of [
 function uiHarness(api) {
   const w = { id: 'test', thread: 'original-thread' }, c = { readNav: 1, trail: ['parent-thread'] }, opened = [], notices = [];
   const H = { win: () => w, toast: (...args) => notices.push(args) };
-  const ctx = { INC: null, OUTBOX: api, H, ch: () => c, LIVE: { session: sid => sid === 'parent-thread' },
+  const ctx = { INC: null, rowSheet: null, OUTBOX: api, H, ch: () => c, LIVE: { session: sid => sid === 'parent-thread' },
     openChat: (_, sid) => { w.thread = sid; opened.push(sid); }, chatsBack: () => { w.thread = null; opened.push('list'); },
     // Phone with the 'back to the list' After-actions setting: Discard steps back one screen.
     PHONE: () => true, keepThreadOpen: () => false,

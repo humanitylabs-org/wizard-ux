@@ -64,3 +64,30 @@ test('step two completion retains a green shared check and Show again', async ()
   assert.equal(step().querySelector('h5').className, '', 'Show again brings the step back');
   assert.ok(step().querySelector('[data-pc="step2-done"]'));
 });
+
+// wizard-ux issue 3336: where the installer runs Tailscale, Setup can't disconnect either: it leads to Tailscale.
+test('host-managed box: the disconnect sheet leads to Tailscale and never resets; a helper box still disconnects', async () => {
+  const phone = { step: 'phone_seen', managed: 'host', wizard_url: 'https://wizard.example.test/', phones: [] };
+  const open = async s => { for (const a of ['open-phone', 'menu', 'ask-reset']) await s.tap(`[data-act="${a}"]`); };
+  const resets = s => s.calls.filter(c => c[1].endsWith('/phone/reset')).length;
+  const h = await setupApp({ setup: DONE, phone });
+  await open(h);
+  assert.equal(h.$('menuOff').textContent, 'Turn off device access…');
+  assert.equal(h.$('sheetTitle').textContent, 'Turn off device access');
+  assert.match(h.$('sheetText').textContent, /^This Wizard can’t turn off device access by itself\./);
+  assert.equal(h.$('sheetReset').hidden, true);
+  assert.equal(h.$('sheetGo').hidden, false);
+  assert.equal(h.$('sheetGo').textContent, 'Open Tailscale');
+  assert.equal(h.$('sheetGo').getAttribute('href') || h.$('sheetGo').href, 'https://login.tailscale.com/admin/machines');
+  await h.tap('#sheetGo');
+  assert.deepEqual(h.sheets.at(-1), ['close', 'sheet']);
+  assert.equal(resets(h), 0);
+
+  const b = await setupApp({ setup: DONE });
+  await open(b);
+  assert.equal(b.$('sheetTitle').textContent, 'Disconnect and start over?');
+  assert.equal(b.$('sheetGo').hidden, true);
+  await b.tap('#sheetReset');
+  assert.equal(resets(b), 1);
+  assert.equal(b.$('toast').textContent, 'Disconnected');
+});

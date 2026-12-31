@@ -62,7 +62,7 @@ test('Inbox rows, no switch: an alert is the thread row (avatar, bell + source, 
   const { api } = inbox('wizard/desktop-chats');
   const html = body(api, [ALERT, GROUP, APP], [SNOOZED]);
   const a = wrapOf(html, 'n1');
-  assert.match(a, /^<div class="ch-row-wrap ch-ib-wrap ch-ib-slim ch-al-wrap ch-ti ch-ti-\d"/, 'the thread row wrap in the source\'s tint (issue 2324), not the amber card');
+  assert.match(a, /^<div class="ch-row-wrap ch-ib-wrap ch-ib-slim ch-al-wrap ch-ib-c[ur] ch-ti ch-ti-\d"/, 'the thread row wrap in the source\'s tint (issue 2324), not the amber card');
   assert.doesNotMatch(html, /ch-notif-wrap|ch-notif-from|ch-notif-ic/, 'no amber card, pill or tile anywhere');
   assert.match(a, /<button type="button" data-part="thread-row" class="ch-row ch-ib-row ch-notif-row unread needs" data-chnotif="n1"/, 'same row button, still an alert row (open, Alert actions); unread (humanitylabs-org/wizard-ux#2895) bolds it too');
   assert.match(a, /aria-haspopup="dialog" aria-keyshortcuts="Shift\+F10"/);
@@ -75,7 +75,7 @@ test('Inbox rows, no switch: an alert is the thread row (avatar, bell + source, 
   assert.doesNotMatch(html, /class="ch-ib-arch"|data-chibnote=|class="ch-ib-pv"/, 'no row Archive button or preview line: Archive is in the Alert actions sheet');
   const g = wrapOf(html, 'fa');
   assert.match(g, /data-chnotif-group="notifications"/);
-  assert.match(g, /<b class="ch-ib-t">2 alerts from Wizard<\/b><span class="ch-ib-meta"><time>[^<]*<\/time><span class="ch-ib-mk ch-sm" data-mark="new"><i class="ch-chan-dot ch-sm-dot new"/, 'folded: the title holds the count and the source (issue 2214), then the unread dot');
+  assert.match(g, /<b class="ch-ib-t">2 alerts from Wizard<\/b><span class="ch-ib-meta"><time>[^<]*<\/time><\/span>/, 'folded: the title holds the count and the source (issue 2214); amber is the only mark now (wizard-ux#3278)');
   assert.match(wrapOf(html, 'p1'), /<span class="ch-ib-av ch-ib-subj" data-tint="\d" aria-hidden="true" data-chat-avatar><svg class="ch-ti-ic ch-wos-ic" data-icon="calendar"/, 'an app\'s alert: an outline for the app, not its sigil (wizard-ux issue 2835)');
   const s = wrapOf(html, 's1');
   assert.match(s, /ch-al-wrap later/, 'snoozed');

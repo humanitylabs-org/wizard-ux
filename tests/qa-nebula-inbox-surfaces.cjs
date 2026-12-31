@@ -5,10 +5,11 @@
 // Needs you chat, a saved Draft, a running send in Sent, and a folder (Trip). In Nebula the Inbox and the Trip
 // folder measure:
 //   header  = Base #05030C;   window behind the rows = #0C081A at 82% over Base (pixel #0B0717);
-//   read row = #100B21;       unread row (ch-ib-u, also the unread Needs you one) = #17102D; unread titles bold.
+//   read row = #100B21;       unread row (ch-ib-cu, also the unread Needs you one and an alert group) = #201A34 (the softer
+//   plum of wizard-ux#3338, on for everyone); unread titles bold.
 // Selected (desktop) and Draft rows stay distinct from both fills; Needs you keeps its status dot.
 // Unchanged controls: Sent still shows its running row; Inbox in obsidian-light and grove, and Nebula with a worn
-// Look, never paint the Nebula #100B21/#17102D fills. QA_OUT keeps screenshots + report.json.
+// Look, never paint the Nebula fills. QA_OUT keeps screenshots + report.json.
 // QA_PLAYWRIGHT=<playwright> node tests/qa-nebula-inbox-surfaces.cjs
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -18,6 +19,7 @@ const repo = path.resolve(__dirname, '..'), origin = 'https://nebula-inbox-3146.
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'nebula-inbox-evidence');
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 6e4;
+const UNREAD = '#201a34', UNREAD_RGB = [32, 26, 52];
 const CHANNELS = [{ id: 'trip', agent: 'hermes', name: '✈️ Trip', order: 0, createdAt: iso(now - 8e8), archived: false, pinned: false }];
 const AGENTS = [{ id: 'hermes', label: 'Wizard', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'a', hue: 260 } }];
 const T = {
@@ -33,11 +35,13 @@ const raw = (id, s) => ({ id, title: s.title, runtime: 'direct', status: s.statu
   archived: false, preview: 'Done.', latest_message: { role: 'assistant', content: 'Done.', timestamp: s.at / 1000 }, last_assistant_at: iso(s.at),
   ...(s.attention ? { wizard_attention: s.attention } : {}), ...(s.quiet ? { wizard_quiet_reply: true } : {}), ...(s.tags[0] ? { channel: s.tags[0] } : {}), tags: s.tags.slice() });
 const SEEN = { initializedAt: 1, threads: Object.fromEntries(Object.entries(T).filter(([, s]) => s.read).map(([id, s]) => ['direct:' + id, { messageCount: 2, status: 'completed', updatedAt: iso(s.at), assistantActivityAt: iso(s.at), seenAt: s.at + 60e3 }])) };
+// three unread alerts from one agent: one group row
+const ALERTS = ['Backup finished late', 'Calendar restarted twice', 'Two new sign-ins'].map((title, i) => ({ id: 'qa-a' + i, title, message: title + '.', time: Math.floor(now / 1000) - 3600 * (i + 1), source: 'agent', priority: 3, read: false, archived: false }));
 const SENT = [{ id: 'sent_' + 'b'.repeat(24), at: now - 300 * M, source: 'orb', text: 'Fix voice search', route: 'thread', decided_by: 'owner_words', rules_matched: [], tags: [], urgent: false, thread_id: 't8', record_id: null, state: 'running', wants_reply: false, quiet: true }];
 const hex = c => '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
-async function open(browser, { shell, W, H, skin, look }) {
+async function open(browser, { shell, W, H, skin, look, alerts }) {
   const phone = shell === 'phone';
   const context = await browser.newContext({ viewport: { width: W, height: H }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', reducedMotion: 'reduce' });
   await context.routeWebSocket('**/*', w => w.close());
@@ -63,6 +67,11 @@ async function open(browser, { shell, W, H, skin, look }) {
       if (!abs.startsWith(path.resolve(web) + path.sep)) return r.abort();
       return fs.existsSync(abs) && fs.statSync(abs).isFile() ? r.fulfill({ path: abs }) : r.fulfill({ status: 404, body: 'none' });
     }
+    if (alerts && p === '/notifications/api/items') return r.fulfill({ json: { items: ALERTS } });
+    if (alerts && p === '/notifications/api/count') return r.fulfill({ json: { unread: ALERTS.length, needs: 0 } });
+    if (alerts && p === '/notifications/api/marks') return r.fulfill({ json: { marks: {} } });
+    if (alerts && p === '/wizard/v1/bootstrap') return r.fulfill({ json: { bootstrap: 1, settings: {}, capabilities: {}, endpoints: { apps: '/wizard/v1/apps' } } });
+    if (alerts && p === '/wizard/v1/apps') return r.fulfill({ json: { apps: [{ id: 'notifications', name: 'Notifications', type: 'agent', source: 'apps.json' }] } });
     if (p === '/wizard/v1/sent') return r.fulfill({ json: { rows: SENT, next: null, check: null } });
     if (p === '/wizard/v1/agent-inbox') return r.fulfill({ json: { records: [], check: null, stay: [] } });
     if (p === '/wizard/thread-seen') return r.fulfill({ json: { state: SEEN } });
@@ -107,7 +116,7 @@ const measure = async page => {
   const t = await page.evaluate(() => {
     const vis = [...document.querySelectorAll('.ch-list')].filter(n => n.getClientRects().length), L = vis.find(n => n.querySelector('.ch-sec.ch-ib-tag')) || vis[0], box = n => { const r = n.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, r: r.right, b: r.bottom }; };
     const bar = L.querySelector(':scope > .ch-tbar') || L.closest('.aad-feed')?.parentElement?.querySelector(':scope > .aad-ctop'), wraps = [...L.querySelectorAll('.ch-ib-wrap')].filter(n => n.getClientRects().length);
-    const rows = wraps.map(w => { const row = w.querySelector(':scope > .ch-row'), g = getComputedStyle(w); return { id: row?.dataset.chopen || row?.dataset.chsentthread || '', u: !!row?.classList.contains('ch-ib-u'), needs: !!row?.classList.contains('needs'), cur: w.classList.contains('cur'),
+    const rows = wraps.map(w => { const row = w.querySelector(':scope > .ch-row'), g = getComputedStyle(w); return { id: row?.dataset.chopen || row?.dataset.chsentthread || (w.classList.contains('ch-al-wrap') ? 'alerts' : ''), u: w.classList.contains('ch-ib-cu'), needs: !!row?.classList.contains('needs'), cur: w.classList.contains('cur'),
       box: box(w), wrapBg: g.backgroundColor, rowBg: row && getComputedStyle(row).backgroundColor, weight: row?.querySelector('.ch-ib-t') && getComputedStyle(row.querySelector('.ch-ib-t')).fontWeight,
       dot: (d => d && getComputedStyle(d).backgroundColor)(row?.querySelector('.ch-ib-mk .ch-chan-dot, .ch-ib-mk span')) }; });
     const sec = wraps[0]?.closest('.ch-sec-b'), last = wraps.at(-1), lb = box(L), sb = sec && box(sec);
@@ -143,7 +152,7 @@ async function toFolder(page, phone) {
   await page.mouse.move(5, 890); await nap(400);
 }
 const SIZES = [['phone', +(process.env.QA_PHONE_W || 393), 852], ['desktop', 1440, 900], ['desktop', 900, 800]];
-const ROLES = ['#100b21', '#17102d'];
+const ROLES = ['#100b21', '#201a34'];
 
 (async () => {
   const browser = await chromium.launch(), report = [];
@@ -173,6 +182,40 @@ const ROLES = ['#100b21', '#17102d'];
         await tapAt(page, phone, '.ch-list [data-chpill="sent"]'); await page.mouse.move(W - 4, H / 2); await nap(600);
         e.sent = await measure(page); await page.screenshot({ path: path.join(out, `${e.stem}.png`) });
       });
+      // wizard-ux#3278: after a tap and Back on a touch screen the read row is at its normal fill again (the hover
+      // tint stuck to it and outshone the unread rows); a mouse still gets the hover tint.
+      await run(`${shell}-${W}-nebula-after-tap`, { ...base, skin: 'nebula' }, async (page, e) => {
+        const sel = '.ch-list [data-chopen="t2"]';
+        if (phone) {
+          await tapAt(page, phone, sel); await page.goBack(); await nap(900);
+          const m = await measure(page);
+          e.row = m.px['row:t2']; e.unread = m.px['row:t1'];
+          // iOS keeps :hover on the last tapped row; hold a pointer there to stand in for it
+          const b = await page.locator(sel).filter({ visible: true }).first().boundingBox(), at = [b.x + b.width - 24, b.y + b.height - 6];
+          await page.mouse.move(...at); await nap(400);
+          assert.equal(hex((await pixels(page, [at]))[0]), '#100b21', 'a read row under a stuck :hover keeps its normal fill');
+          assert.equal(e.row, '#100b21', 'the tapped read row is back to Panel'); assert.equal(e.unread, UNREAD, 'the unread row keeps its fill');
+        } else {
+          const p = await center(page, sel); await page.mouse.move(p.x, p.y); await nap(400);
+          assert.notEqual(await page.locator(sel).filter({ visible: true }).first().evaluate(n => getComputedStyle(n).backgroundColor), 'rgba(0, 0, 0, 0)', 'a mouse still gets the hover tint');
+        }
+      });
+      // an unread alert group wears the same unread fill; on the desktop hover, press and focus still show on an unread row
+      await run(`${shell}-${W}-nebula-alerts`, { ...base, skin: 'nebula', alerts: true }, async (page, e) => {
+        await page.locator('.ch-list .ch-al-wrap').filter({ visible: true }).first().waitFor({ timeout: 10000 });
+        const m = await measure(page); await page.screenshot({ path: path.join(out, `${e.stem}.png`) }); e.alerts = m.px['row:alerts'];
+        assert.equal(m.rows.filter(x => x.id === 'alerts').length, 1, 'one group row');
+        assert.equal(e.alerts, UNREAD, 'alert group = unread fill'); assert.equal(m.px['row:t1'], UNREAD, 'unread chat = the same fill');
+        if (phone) return;
+        const row = page.locator('.ch-list [data-chopen="t1"]').filter({ visible: true }).first(), b = await row.boundingBox(), at = [b.x + b.width - 24, b.y + b.height - 6];
+        const px = async () => hex((await pixels(page, [at]))[0]);
+        await page.mouse.move(b.x + 80, b.y + b.height / 2); await nap(400); e.hover = await px();
+        await page.mouse.down(); await nap(250); e.press = await px(); await page.mouse.move(W - 4, H / 2); await page.mouse.up(); await nap(300);
+        await row.focus(); await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab'); await nap(300);
+        e.focus = await row.evaluate(n => { const g = getComputedStyle(n); return { on: document.activeElement === n, ring: n.matches(':focus-visible'), outline: g.outline, shadow: g.boxShadow }; });
+        assert.ok(new Set([UNREAD, e.hover, e.press]).size === 3, 'hover and press each still show: ' + JSON.stringify(e));
+        assert.ok(e.focus.on && e.focus.ring && !/ 0px$|none/.test(e.focus.outline), 'keyboard focus ring: ' + JSON.stringify(e.focus));
+      });
       for (const skin of ['obsidian-light', 'grove']) {
         await run(`${shell}-${W}-${skin}`, { ...base, skin }, async (page, e) => { e.inbox = await measure(page); await page.screenshot({ path: path.join(out, `${e.stem}.png`) }); });
       }
@@ -190,15 +233,16 @@ const ROLES = ['#100b21', '#17102d'];
         const read = plain.filter(r => !r.u), unread = plain.filter(r => r.u);
         assert.ok(read.length >= 1 && unread.length >= 1, 'both kinds of rows: ' + JSON.stringify(t.rows.map(r => [r.id, r.u])));
         for (const r of read) { assert.equal(t.px['row:' + r.id], '#100b21', `read row ${r.id} = Panel`); assert.ok(+r.weight < 600, `read ${r.id} not bold`); }
-        for (const r of unread) { assert.equal(t.px['row:' + r.id], '#17102d', `unread row ${r.id} = Card`); assert.ok(+r.weight >= 600, `unread ${r.id} bold`); }
+        for (const r of unread) { assert.equal(t.px['row:' + r.id], UNREAD, `unread row ${r.id} = unread fill`); assert.ok(+r.weight >= 600, `unread ${r.id} bold`); }
         if (where === 'inbox') {
           const n3 = t.rows.find(r => r.id === 't3'), n5 = t.rows.find(r => r.id === 't5');
-          assert.ok(n3?.u && n3.needs, 'the unread Needs you row is ch-ib-u'); assert.equal(t.px['row:t3'], '#17102d', 'unread Needs you = Card');
+          assert.ok(n3?.u && n3.needs, 'the unread Needs you row is ch-ib-cu'); assert.equal(t.px['row:t3'], UNREAD, 'unread Needs you = unread fill');
           if (n5 && !n5.cur) assert.equal(t.px['row:t5'], '#100b21', 'read Needs you = Panel');
           assert.ok(n3.dot, 'Needs you keeps a status dot colour');
-          if (t.draft) { const d = t.px.draft, hx = h => h.slice(1).match(/../g).map(x => parseInt(x, 16)); e.draft = d; assert.ok(dist(hx(d), [16, 11, 33]) >= 12 && dist(hx(d), [23, 16, 45]) >= 8, 'Draft stays distinct: ' + d); }
+          if (t.draft) { const d = t.px.draft, hx = h => h.slice(1).match(/../g).map(x => parseInt(x, 16)); e.draft = d; assert.ok(dist(hx(d), [16, 11, 33]) >= 12 && dist(hx(d), UNREAD_RGB) >= 8, 'Draft stays distinct: ' + d); }
           if (!phone) { const cur = t.rows.find(r => r.cur); assert.ok(cur, 'a selected row'); e.sel = t.px['row:' + cur.id]; const hx = h => h.slice(1).match(/../g).map(x => parseInt(x, 16));
-            assert.ok(dist(hx(e.sel), [16, 11, 33]) >= 8 && dist(hx(e.sel), [23, 16, 45]) >= 6, 'selected stays distinct: ' + e.sel); }
+            assert.ok(dist(hx(e.sel), [16, 11, 33]) >= 8 && dist(hx(e.sel), UNREAD_RGB) >= 4, 'selected stays distinct: ' + e.sel);
+            assert.equal(e.sel, '#221a39', 'the selected read row keeps its own wash'); assert.ok(+cur.weight < 600, 'and its regular title'); }
         }
       });
       ok(`${shell}-${W}-look-unchanged`, 'a worn Look: no Nebula role colours', () => {
@@ -208,15 +252,15 @@ const ROLES = ['#100b21', '#17102d'];
       ok(`${shell}-${W}-sent-unchanged`, 'Sent: still shows its running row, no Nebula row fills', () => {
         const t = by(`${shell}-${W}-nebula-sent`)?.sent; assert.ok(t, 'measured');
         assert.ok(t.rows.length >= 1, 'Sent shows its row');
-        for (const r of t.rows) assert.ok(!['#100b21', '#17102d'].includes(hex((r.wrapBg.match(/\d+/g) || [0, 0, 0]).slice(0, 3).map(Number))), 'Sent rows keep their own look: ' + r.wrapBg);
+        for (const r of t.rows) assert.ok(!ROLES.includes(hex((r.wrapBg.match(/\d+/g) || [0, 0, 0]).slice(0, 3).map(Number))), 'Sent rows keep their own look: ' + r.wrapBg);
       });
       for (const skin of ['obsidian-light', 'grove']) ok(`${shell}-${W}-${skin}-unchanged`, 'other skin: no Nebula role colours in the Inbox', () => {
         const t = by(`${shell}-${W}-${skin}`)?.inbox; assert.ok(t, 'measured');
-        for (const r of t.rows) { const px = t.px['row:' + r.id]; assert.ok(px, 'measured: ' + r.id); assert.ok(px !== '#100b21' && px !== '#17102d', 'other skins keep their own fill: ' + JSON.stringify({ id: r.id, px })); }
+        for (const r of t.rows) { const px = t.px['row:' + r.id]; assert.ok(px, 'measured: ' + r.id); assert.ok(!ROLES.includes(px), 'other skins keep their own fill: ' + JSON.stringify({ id: r.id, px })); }
       });
     }
   } finally { await browser.close(); }
   fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2));
-  for (const e of report) console.log((e.pass ? 'PASS ' : 'FAIL ') + e.stem + (e.px ? ' ' + JSON.stringify(e.px) : '') + (e.fail ? '\n  ' + e.fail.split('\n').slice(0, 3).join('\n  ') : ''));
+  for (const e of report) console.log((e.pass ? 'PASS ' : 'FAIL ') + e.stem + (e.px ? ' ' + JSON.stringify(e.px) : '') + (e.alerts ? ' ' + JSON.stringify({ alerts: e.alerts, hover: e.hover, press: e.press, focus: e.focus }) : '') + (e.fail ? '\n  ' + e.fail.split('\n').slice(0, 3).join('\n  ') : ''));
   process.exitCode = report.every(e => e.pass) ? 0 : 1;
 })();

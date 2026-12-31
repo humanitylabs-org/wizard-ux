@@ -100,7 +100,7 @@ window.WizCore.chatsParts.send = function ({ AGS, applyLayout, ch, chanDraftKey,
   function restoreInto(wid, sid, text, files, reply, box) {
     // A placeholder for a file that was still uploading goes back as its receipt once that upload settles
     // (dropped if it failed or this page no longer holds it).
-    const waits = (files || []).filter(f => PEND?.isPending(f?.id));
+    const waits = (files || []).filter(f => PEND?.isPending(f?.id) && !PEND.slow(f.id)); // (a stuck one goes back as it is, issue 3372)
     if (waits.length) {
       Promise.all(waits.map(f => PEND.rowOf(f.id)?.upDone?.then(r => r, () => null) || null)).then(got => {
         const done = files.map(f => { const i = waits.indexOf(f); return i < 0 ? f : got[i]?.id ? fileRef(got[i]) : null; }).filter(Boolean);

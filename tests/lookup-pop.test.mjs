@@ -120,12 +120,22 @@ test('popover contract: Wisdom endpoint shape, server-picked fast model, abort f
   c.answer([{ type: 'delta', text: 'A dialogue ' }, { type: 'done', model: 'claude-haiku-4-5', text: 'A dialogue by Plato.' }]); await settleAll();
   assert.equal(body(), 'A dialogue by Plato.', 'the fast model\'s answer is shown');
   assert.match(p.doc.querySelector('.wos-lookup').textContent, /AI explanation/);
-  // a done with no model or a malformed model id, or an answer longer than 70 words, is refused
-  for (const done of [{ type: 'done', text: 'Plato wrote it.' }, { type: 'done', model: 'bad model!', text: 'Plato wrote it.' }, { type: 'done', model: 'claude-haiku-4-5', text: Array(71).fill('w').join(' ') }]) {
+  // a done with no model or a malformed model id, or an empty answer, is refused
+  for (const done of [{ type: 'done', text: 'Plato wrote it.' }, { type: 'done', model: 'bad model!', text: 'Plato wrote it.' }, { type: 'done', model: 'claude-haiku-4-5', text: ' ' }]) {
     p.L.open({ text: 'Critias' }); g.calls.at(-1).answer([done]); await settleAll();
     assert.equal(body().replace(/\s*Retry$/, ''), 'AI explanation unavailable.', JSON.stringify(done).slice(0, 60));
     assert.ok(p.doc.querySelector('[data-lk-retry]'), 'with Retry');
   }
+  // wizard-agent-service issue 1027: an answer over the limits is trimmed to its last full sentence, never thrown away
+  const line = 'Plato wrote this late dialogue about the making of the world. ';
+  p.L.open({ text: 'Phaedo' }); g.calls.at(-1).answer([{ type: 'delta', text: line.repeat(12) }, { type: 'done', model: 'claude-haiku-4-5', text: line.repeat(12) }]); await settleAll();
+  assert.equal(p.L.state.status, 'done'); assert.equal(body(), line.repeat(6).trim());
+  assert.equal(p.doc.querySelector('.lk-note'), null, 'no note when nobody took over');
+  // another subscription took over part-way: one line says so; the next lookup does not carry it
+  const took = 'Claude stopped part-way; answered by ChatGPT';
+  p.L.open({ text: 'Meno' }); g.calls.at(-1).answer([{ type: 'delta', text: 'Half an ans' }, { type: 'reset' }, { type: 'done', model: 'gpt-5.4-mini', provider: 'chatgpt', text: 'A dialogue on virtue.', note: took }]); await settleAll();
+  assert.equal(p.doc.querySelector('.lk-note').textContent, took);
+  p.L.open({ text: 'Phaedo' }); await settleAll(); assert.equal(p.doc.querySelector('.lk-note'), null, 'the next lookup carries no old note');
   // issue 885: the server picks the fast model (the owner's primary subscription, or the next one): any model id is shown,
   // and a `reset` after a failed route drops the partial text before the next route's answer
   p.L.open({ text: 'Hermocrates' }); g.calls.at(-1).answer([{ type: 'delta', text: 'Half an ans' }, { type: 'reset' }, { type: 'done', model: 'gpt-5.4-mini', provider: 'chatgpt', text: 'A general in the dialogue.' }]); await settleAll();
@@ -197,7 +207,8 @@ test('per agent kind: server-picked fallback answer, reset, plain no-route reaso
     p.L.open({ text: 'Timaeus', before: 'read the ', after: ' dialogue', agent, session, frame: `QA ${kind} · Title` });
     const first = g.calls.at(-1);
     assert.equal(first.body.agent, agent || undefined, kind); assert.equal(first.body.session, session, kind);
-    first.answer([{ type: 'delta', text: 'Half an ans' }, { type: 'reset' }, { type: 'done', model: 'gpt-5.4-mini', provider: 'chatgpt', text: 'A dialogue by Plato.' }]); await settleAll();
+    first.answer([{ type: 'delta', text: 'Half an ans' }, { type: 'reset' }, { type: 'done', model: 'gpt-5.4-mini', provider: 'chatgpt', text: 'A dialogue by Plato.', note: 'Claude stopped part-way; answered by ChatGPT' }]); await settleAll();
+    assert.equal(p.doc.querySelector('.lk-note').textContent, 'Claude stopped part-way; answered by ChatGPT', `${kind}: the takeover is said`);
     assert.equal(body(), 'A dialogue by Plato.', `${kind}: fallback answer shown`);
     assert.equal(p.L.state.model, 'gpt-5.4-mini', kind);
     p.L.open({ text: 'Critias', agent, session });

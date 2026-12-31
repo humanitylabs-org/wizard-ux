@@ -3,7 +3,7 @@
  "id": "code-editor",
  "name": "Code Editor",
  "author": "Wizard",
- "description": "A dark code editor: your chats are files in the Explorer, sorted into needs-you, working and done folders, and the welcome file sums them up. Your apps sit in the activity bar, and New file starts a chat.",
+ "description": "A dark code editor: your chats are files in the Explorer, sorted into needs-you, working and ready folders, and the welcome file sums them up. Your apps sit in the activity bar, and New file starts a chat.",
  "api": "wizard.look/1",
  "entry": "index.html",
  "preview": "preview.png",

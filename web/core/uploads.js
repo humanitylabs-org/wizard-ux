@@ -11,6 +11,7 @@
  *        → { id, name, mime, bytes }          the Wizard Files receipt (id works as a wizard_file_id)
  *        state: 'uploading' | 'reconnecting' | 'finishing'
  *   Errors meant for the user carry .user = true (e.g. "Not enough space on your Wizard").
+ *   .code 'gone': the device can't read the file any more. .code 'stuck': Wizard answers, the bytes don't get through.
  */
 (() => {
   'use strict';
@@ -18,6 +19,9 @@
   const MIN_CHUNK = 256 * 1024, MAX_CHUNK = 64 * MIB, DEFAULT_CHUNK = 8 * MIB;
   const STALL_MS = 45000;          // no bytes moving for this long → treat the request as lost and reconcile
   const GIVE_UP_MS = 30 * 60000;   // continuous failure without progress for this long → stop and say so
+  const STUCK_MS = 60000;          // Wizard answers but the byte count hasn't moved for this long → fail it (issue 3372)
+  const SLOW_MS = 10000;           // nothing moved for this long → a sent message offers Retry and Discard
+  const HOLD_BYTES = 25 * MIB, HOLD_MS = 10000;
   const abortErr = () => Object.assign(new Error('Upload cancelled'), { name: 'AbortError' });
   const userErr = (m, extra = {}) => Object.assign(new Error(m), { user: true }, extra);
   const NO_SPACE = 'Not enough space on your Wizard for that file.';
@@ -29,6 +33,29 @@
   /* 1 s, 2 s, 4 s … capped at 30 s, with jitter so many tabs don't hammer a restarting Wizard together. */
   const backoff = n => Math.min(30000, 1000 * 2 ** Math.min(n, 5)) * (0.75 + Math.random() * 0.5);
   const newId = () => 'web-' + (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12));
+
+  /* The device's own copy of a picked file. A File is only a pointer: Android can take a picked photo back (or change
+   * it) at any time, and from then on the browser fails every request that carries it before a byte leaves the phone,
+   * which looks exactly like a lost connection (issue 3372: status reads every 30 s, never a PATCH). Files up to the
+   * size the outbox keeps with a message are read once, when picked; bigger ones stream from the original. */
+  const COPY = new WeakMap(), OWN = new WeakSet();
+  const kindOf = mime => /^image\//.test(mime || '') ? 'photo' : /^video\//.test(mime || '') ? 'video' : 'file';
+  const goneErr = mime => { const k = kindOf(mime); return userErr(`${k[0].toUpperCase()}${k.slice(1)} is no longer on this device · attach it again`, { code: 'gone' }); };
+  function within(p, ms) { // undefined when it takes longer
+    let t; return Promise.race([p, new Promise(res => { t = setTimeout(res, ms); })]).finally(() => clearTimeout(t));
+  }
+  const unread = e => ['NotReadableError', 'NotFoundError'].includes(e?.name);
+  async function hold(file) {
+    if (OWN.has(file) || COPY.has(file)) return COPY.get(file) || file;
+    if (!(file.size <= HOLD_BYTES) || typeof file.arrayBuffer !== 'function') return file;
+    let buf; try { buf = await within(file.arrayBuffer(), HOLD_MS); } catch (e) { if (unread(e)) throw goneErr(file.type); }
+    if (!buf) return file;
+    const copy = new File([buf], file.name || 'upload', { type: file.type, lastModified: file.lastModified });
+    COPY.set(file, copy); OWN.add(copy); return copy;
+  }
+  async function unreadable(blob) {
+    try { await within(blob.slice(0, 1).arrayBuffer(), 5000); return false; } catch (e) { return unread(e); }
+  }
 
   function supported() {
     const C = window.WizConfig;
@@ -62,19 +89,19 @@
 
   /* One chunk. XHR rather than fetch: only XHR reports upload progress inside a chunk. Never rejects for HTTP
    * statuses; a lost connection resolves as status 0 so the caller reconciles. */
-  function patch(url, blob, offset, onBytes, signal) {
+  function patch(url, blob, offset, onBytes, signal, patience) {
     return new Promise((resolve, reject) => {
       if (signal?.aborted) return reject(signal.reason || abortErr());
       const x = new XMLHttpRequest();
       let stall = 0, done = false;
       const finish = v => { if (done) return; done = true; clearTimeout(stall); signal?.removeEventListener('abort', stop); resolve(v); };
-      const arm = () => { clearTimeout(stall); stall = setTimeout(() => { try { x.abort(); } catch (e) {} finish({ status: 0, j: {} }); }, STALL_MS); };
+      const arm = () => { clearTimeout(stall); stall = setTimeout(() => { try { x.abort(); } catch (e) {} finish({ status: 0, j: {} }); }, patience()); };
       const stop = () => { done = true; clearTimeout(stall); try { x.abort(); } catch (e) {} reject(signal.reason || abortErr()); };
       x.open('PATCH', url);
       x.withCredentials = true;
       x.setRequestHeader('Content-Type', 'application/offset+octet-stream');
       x.setRequestHeader('Upload-Offset', String(offset));
-      x.upload.onprogress = e => { arm(); onBytes(e.loaded); };
+      x.upload.onprogress = e => { onBytes(e.loaded); arm(); };
       x.onload = () => {
         let j = {}; try { j = JSON.parse(x.responseText || '{}'); } catch (e) {}
         const h = x.getResponseHeader('Upload-Offset');
@@ -102,15 +129,40 @@
     return `Upload failed (${s}).`;
   };
 
-  async function upload(file, { signal, onProgress } = {}) {
+  /* The running upload of a file, for the message that waits on it: slow while nothing has moved for SLOW_MS, and
+   * stop(error) ends it with that error. */
+  const RUN = new WeakMap();
+  async function upload(source, { signal, onProgress } = {}) {
+    const ctl = new AbortController(), cancel = () => ctl.abort(signal.reason || abortErr());
+    if (signal?.aborted) cancel(); else signal?.addEventListener('abort', cancel, { once: true });
+    let timer = 0;
+    const slow = v => { if (run.slow === v) return; run.slow = v; try { window.dispatchEvent(new Event('wos:upload-slow')); } catch (e) {} };
+    const run = { slow: false, stop: e => ctl.abort(e), moved() { slow(false); clearTimeout(timer); timer = setTimeout(() => slow(true), SLOW_MS); } };
+    RUN.set(source, run); run.moved();
+    try { return await send(await hold(source), run, ctl.signal, onProgress); }
+    finally { clearTimeout(timer); slow(false); signal?.removeEventListener('abort', cancel); }
+  }
+
+  async function send(file, run, signal, onProgress) {
     const total = file.size, name = file.name || 'upload', mime = file.type || 'application/octet-stream';
     const report = (sent, state) => { try { onProgress && onProgress(Math.min(sent, total), total, state); } catch (e) {} };
     const clientId = newId();
-    let fails = 0, lastMove = Date.now();
+    let fails = 0, lastMove = Date.now(), high = 0, landed = 0;
+    /* Stuck: Wizard answers (answers), yet no byte beyond the furthest one so far has left for STUCK_MS. While Wizard
+     * itself doesn't answer (a restart, no signal) the upload waits as before, and the minute starts at its return. */
+    let answers = false, answeredAt = 0, since = 0;
+    const answered = () => { const t = Date.now(); if (t - answeredAt > STUCK_MS) since = t; answeredAt = t; answers = true; };
+    const left = () => STUCK_MS - (Date.now() - Math.max(lastMove, since));
+    const moved = () => { lastMove = Date.now(); run.moved(); };
+    const bytes = n => { if (n > high) { high = n; moved(); } report(n, 'uploading'); };
+    const reached = n => { if (n > landed) { landed = n; moved(); } }; // Wizard's own byte count
+    const patience = () => answers ? Math.min(STALL_MS, Math.max(10000, left())) : STALL_MS;
     const wait = async () => {
+      // Asked once more first: the connection may have dropped since Wizard last answered.
+      if (answers && left() <= 0 && await reconcile() && left() <= 0) throw userErr(`The ${kindOf(mime)} stopped uploading`, { code: 'stuck' });
       if (Date.now() - lastMove > GIVE_UP_MS) throw userErr('Couldn’t reach your Wizard · the upload stopped. Try attaching again.');
       fails++;
-      await sleep(backoff(fails), signal);
+      await sleep(answers ? Math.min(backoff(fails), Math.max(500, left())) : backoff(fails), signal);
     };
     const space = s => { if (s === 507) throw userErr(NO_SPACE, { status: 507, code: 'insufficient_storage' }); };
 
@@ -119,7 +171,7 @@
     for (;;) {
       const r = await call('POST', base(), { client_upload_id: clientId, filename: name, mime, bytes: total }, signal);
       space(r.status);
-      if (r.status >= 200 && r.status < 300 && r.j && r.j.upload_id) { up = r.j; break; }
+      if (r.status >= 200 && r.status < 300 && r.j && r.j.upload_id) { up = r.j; answered(); break; }
       if (!transient(r.status)) throw userErr(r.status === 404 || r.status === 405 ? `Wizard Files is unavailable (${r.status}).` : words(r.status, r.j), { status: r.status });
       report(0, 'reconnecting');
       await wait();
@@ -135,10 +187,10 @@
       const r = await call('GET', url, null, signal);
       if (r.status === 200 && Number.isFinite(Number(r.j.offset))) {
         offset = Number(r.j.offset); status = r.j.status; if (r.j.file) receipt = r.j.file;
-        return true;
+        answered(); reached(offset); return true;
       }
       if (r.status === 404) throw userErr('The upload expired on your Wizard · attach the file again.', { status: 404, code: 'expired' });
-      return false;
+      answers = false; return false;
     };
 
     for (;;) {
@@ -146,10 +198,10 @@
       while (status !== 'complete' && offset < total) {
         const end = Math.min(total, offset + chunk);
         const at = offset;
-        const r = await patch(url, file.slice(at, end), at, n => report(at + n, 'uploading'), signal);
+        const r = await patch(url, file.slice(at, end), at, n => bytes(at + n), signal, patience);
         if (r.status === 204 || r.status === 200) {
           offset = Number.isFinite(r.offset) && r.offset >= at ? r.offset : end;
-          fails = 0; conflicts = 0; lastMove = Date.now();
+          fails = 0; conflicts = 0; answered(); reached(offset);
           report(offset, 'uploading');
           continue;
         }
@@ -162,6 +214,7 @@
         space(r.status);
         if (r.status === 404) throw userErr('The upload expired on your Wizard · attach the file again.', { status: 404, code: 'expired' });
         if (!transient(r.status)) throw userErr(words(r.status, r.j), { status: r.status, code: r.j.error || 'refused' });
+        if (r.status === 0 && await unreadable(file.slice(at, end))) throw goneErr(mime);
         report(offset, 'reconnecting');
         await wait();
         try { if (await reconcile()) report(offset, 'uploading'); } catch (e) { throw e; }
@@ -175,7 +228,7 @@
       space(r.status);
       if (!transient(r.status)) throw userErr(words(r.status, r.j), { status: r.status, code: r.j.error || 'refused' });
       report(total, 'reconnecting');
-      await wait();
+      await wait(); await reconcile();
     }
     report(total, 'finishing');
     return { id: String(receipt.id), name: String(receipt.filename || name), mime: String(receipt.mime || mime), bytes: Number(receipt.bytes) || total };
@@ -217,7 +270,7 @@
     PENDING.set(row.pendingKey, { row });
     return { id: PFX + row.pendingKey, name: row.name || blob?.name || 'file', mime: row.mime || blob?.type || '', bytes: row.bytes || blob?.size || 0 };
   }
-  const blobOfRow = r => { const b = r && (r.upBlob || r.local || r.file); return b instanceof Blob ? b : null; };
+  const blobOfRow = r => { const b = r && (r.upBlob || r.local || r.file); return b instanceof Blob ? COPY.get(b) || b : null; };
   const blobOf = id => blobOfRow(PENDING.get(String(id).slice(PFX.length))?.row);
   const rowOf = id => PENDING.get(String(id).slice(PFX.length))?.row || null;
   async function uploadOnce(file) {
@@ -229,27 +282,45 @@
     return { id: String(f.id), name: String(f.filename || file.name), mime: String(f.mime || file.type || ''), bytes: Number(f.bytes) || file.size };
   }
   /* The receipt for a placeholder. stored: the bytes the outbox kept (after a reload the registry is empty).
-   * Throws { permanent: true } when it can never upload (refused, too big, bytes gone). */
+   * Throws { permanent: true } when it can never upload (refused, too big), or .code 'gone' / 'stuck' / 'stopped'. */
+  const WAITS = new Map(); // key → the running upload its message waits on
   async function settle(fileRef, stored) {
     const key = String(fileRef.id).slice(PFX.length), p = PENDING.get(key), row = p?.row;
-    // The running upload first (read at settle time: a retry may have replaced it), then the kept bytes.
-    if (row?.upDone && !(row.upSettle?.settled && row.error)) { try { const f = await row.upDone; if (f?.id) return f; } catch (_) { /* fall through to the bytes */ } }
-    if (row?.id && !row.uploading && !isPending(row.id)) return { id: row.id, name: row.name, mime: row.mime, bytes: row.bytes };
-    const blob = blobOfRow(row) || stored;
-    if (!(blob instanceof Blob)) throw Object.assign(new Error('the file was lost before it uploaded'), { permanent: true });
-    const file = blob instanceof File ? blob : new File([blob], fileRef.name || 'file', { type: fileRef.mime || blob.type || '' });
     try {
-      const f = supported() ? await upload(file) : await uploadOnce(file);
-      return f;
-    } catch (e) {
-      const s = Number(e.status) || 0;
-      if (e.name === 'AbortError') throw e;
-      if (s === 507 || (s >= 400 && s < 500 && s !== 408 && s !== 425 && s !== 429) ) throw Object.assign(e, { permanent: true });
-      throw e;
-    }
+      // The running upload first (read at settle time: a retry may have replaced it), then the kept bytes.
+      if (row?.upDone && !(row.upSettle?.settled && row.error)) {
+        const running = !row.upSettle?.settled;
+        WAITS.set(key, () => row.upBlob && RUN.get(row.upBlob));
+        try { const f = await row.upDone; if (f?.id) return f; }
+        catch (e) { if (running && ['gone', 'stuck', 'stopped'].includes(e?.code)) throw e; /* else on to the bytes */ }
+      }
+      if (row?.id && !row.uploading && !isPending(row.id)) return { id: row.id, name: row.name, mime: row.mime, bytes: row.bytes };
+      const blob = blobOfRow(row) || stored;
+      // No row: this page never had the bytes (reopened without a kept copy). A row without any: a capture that failed.
+      if (!(blob instanceof Blob)) throw row ? Object.assign(new Error('the file was lost before it uploaded'), { permanent: true }) : goneErr(fileRef.mime);
+      const file = blob instanceof File ? blob : new File([blob], fileRef.name || 'file', { type: fileRef.mime || blob.type || '' });
+      WAITS.set(key, () => RUN.get(file));
+      for (;;) {
+        try { return supported() ? await upload(file) : await uploadOnce(file); }
+        catch (e) {
+          const s = Number(e.status) || 0;
+          if (e.code === 'restart') continue;
+          if (e.name === 'AbortError' || e.code === 'gone') throw e;
+          if (!s && !e.code && await unreadable(file)) throw goneErr(fileRef.mime || file.type);
+          if (s === 507 || (s >= 400 && s < 500 && s !== 408 && s !== 425 && s !== 429) ) throw Object.assign(e, { permanent: true });
+          throw e;
+        }
+      }
+    } finally { WAITS.delete(key); }
   }
+  const runOf = id => WAITS.get(String(id).slice(PFX.length))?.() || null;
+  const slow = id => !!runOf(id)?.slow;
+  // (a message's files upload side by side but are waited on one by one: stop reaches the ones not waited on yet too)
+  const stop = (id, code) => { const row = rowOf(id); (runOf(id) || (row?.upBlob && RUN.get(row.upBlob)))?.stop(Object.assign(new Error('Upload ' + code), { code })); };
+  // A message taken back to edit: its kept bytes stay with this page, for the draft that now holds the placeholder.
+  const keep = (id, blob) => { if (blob instanceof Blob && !blobOf(id)) PENDING.set(String(id).slice(PFX.length), { row: { upBlob: blob } }); };
   const forget = id => PENDING.delete(String(id).slice(PFX.length));
-  const pending = { PFX, isPending, track, ref, blobOf, rowOf, settle, forget, _map: PENDING };
+  const pending = { PFX, isPending, track, ref, blobOf, rowOf, settle, slow, stop, keep, forget, _map: PENDING };
 
   window.WizUploads = { supported, upload, NO_SPACE, pending };
 })();

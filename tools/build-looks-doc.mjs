@@ -112,8 +112,15 @@ the checks in wizard-ux's tests refuse a built-in Look that breaks the rest.
    unsent drafts (\`drafts.list\` / \`drafts.watch\`, opened with \`drafts.open\`), app badges and system warnings. The
    simplest way is \`WizardLook.inbox.mount(el)\`: it draws the alerts and drafts as rows for the Look to style. A built-in
    Look whose \`look.json\` lacks \`notifications.read\` or \`drafts.read\` fails wizard-ux's tests (issue 3217).
+   **The main screen shows Inbox and Working only; Sent, done and archived are one tap away, never listed on the main screen.**
+   \`chats.list\` says which: a row's \`place\` is \`inbox\` or \`sent\`, exactly as Classic places the chat. The
+   simplest way is \`WizardLook.sent.mount(button)\`: it turns the Look's button into Sent with its count, opens the list
+   over the Look on a tap, and its \`keep(rows)\` gives back the rows the main screen draws. Gallery Looks are held to
+   this too (issue 3271).
    *Why:* a Look that falls back to Classic halfway feels broken, and one that hides alerts or drafts loses the owner's
-   work (Miguel, 23 Dec 2026: "if the stuff is not even there in the first place then that's a problem").
+   work (Miguel, 23 Dec 2026: "if the stuff is not even there in the first place then that's a problem"), and one
+   that lists every finished chat hides the few that matter (Miguel, 27 Dec 2026: "all I really care about seeing is
+   everything that's currently in my inbox and everything that's currently working").
 5. **One chat list, one app switcher.** A Look that lists and opens chats (\`chats.list\` and \`chats.open\`) brings its
    own chat list, and one that lists and opens apps (\`apps.list\` and \`apps.open\`) its own app switcher: a chat or
    app it opens is shown alone, without Wizard's own chat list or app switcher beside it. A Look without them keeps
@@ -144,7 +151,8 @@ the checks in wizard-ux's tests refuse a built-in Look that breaks the rest.
 ## Messages
 Send \`{ api: "${L.API}", id, op, args }\` to \`window.parent\`; Wizard answers \`{ api, id, ok: true, result }\` or
 \`{ api, id, ok: false, error }\` (\`permission\`, \`unknown-op\`, \`not-ready\`, \`not-found\`, \`bad-args\`, \`failed\`).
-It also pushes \`{ api, event, data }\` (\`chats\`, \`options\`, and \`home\` when the owner taps Wizard's Home). With
+It also pushes \`{ api, event, data }\` (\`chats\`, \`options\`, \`home\` when the owner taps Wizard's
+Home, and \`back\` on a Back with the Look itself in front: close what the Look has open). With
 look-api.js: \`WizardLook.chats.list()\`, \`WizardLook.chats.open(id, element?)\`, \`WizardLook.ready()\` and so on;
 each returns a Promise. \`WizardLook.home(fn)\` runs fn on Home, after look-api.js has scrolled the Look to the top.
 

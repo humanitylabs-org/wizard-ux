@@ -3,7 +3,7 @@
  "id": "team-chat",
  "name": "Team Chat",
  "author": "Wizard",
- "description": "A team chat where every chat is a teammate posting a status update in #needs-you, #working or #done. Your apps sit in the sidebar, and the message box at the bottom starts a new chat.",
+ "description": "A team chat where every chat is a teammate posting a status update in #needs-you, #working or #ready. Your apps sit in the sidebar, and the message box at the bottom starts a new chat.",
  "api": "wizard.look/1",
  "entry": "index.html",
  "preview": "preview.png",

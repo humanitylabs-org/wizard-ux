@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseInstallLink } from '../web/store/install-link.js';
 import { installRelease, followInstall, jobSelection } from '../web/store/store-install.js';
-import { getBuild, buildState, buildSheet, failReason, askText } from '../web/store/store-build.js';
+import { getBuild, buildOperation, buildState, buildSheet, failReason, askText } from '../web/store/store-build.js';
 
 const H = 'ab'.repeat(32), H2 = 'cd'.repeat(32);
 const base = new URL('https://wizard.example/wizard-os-home/');
@@ -98,4 +98,25 @@ test('Ask my agent drafts the reason for the agent', () => {
   const reason = failReason({ info: { id: 'x', check: 'failed', problems: ['a', 'b'] } });
   assert.equal(reason, 'a; b');
   assert.equal(askText('Galaxy Calc', 'galaxy-calc', reason), 'The app Galaxy Calc (galaxy-calc) you built didn\'t install on my Wizard: a; b Can you fix it and give me a new install link?');
+});
+
+test('an app that is here from the App Store: the build previews next to it, with Save; the Store app is never replaced', () => {
+  const link = { build: 'wizard-health', sha256: H }, copy = { id: 'wizard-health-preview', name: 'Health (your build)', installed: false };
+  const info = { id: 'wizard-health', name: 'Health', sha256: H, check: 'ok', installed: false, other_install: true, copy };
+  const running = { ...copy, installed: { sha256: H }, preview: { session: 't1' } }, saved = { ...copy, installed: { sha256: H } }, older = { ...running, installed: { sha256: H2 } };
+  const cases = [
+    [{ info }, 'beside', /Preview Health \(your build\)\?.*Your Health from the App Store stays as it is\..*data-build-install[^>]*>Preview</s, { operation: 'preview', session: 'store' }],
+    [{ info: { ...info, copy: running } }, 'preview', /Health \(your build\) is running as a preview.*data-build-save[^>]*>Save to my apps<.*data-build-open[^>]*>Open</s, null],
+    [{ info: { ...info, copy: older } }, 'update', /Update Health \(your build\)\?/, { operation: 'preview', session: 't1' }],
+    [{ info: { ...info, copy: { ...saved, installed: { sha256: H2 } } } }, 'update', /Update Health \(your build\)\?/, { operation: 'update' }],
+    [{ info: { ...info, copy: saved } }, 'current', /Health \(your build\) is up to date/, null],
+    [{ info: { ...info, sha256: H2 } }, 'stale', /out of date/, null],
+    // a brand-new app that runs as a preview gets Save on its link too
+    [{ info: { ...info, other_install: undefined, copy: undefined, installed: { sha256: H }, preview: { session: 't1' } } }, 'preview', /Health is running as a preview.*Save to my apps/s, null],
+  ];
+  for (const [entry, state, words, op] of cases) {
+    assert.equal(buildState(link, entry), state);
+    assert.match(buildSheet(link, entry, esc), words);
+    assert.deepEqual(buildOperation(link, entry), op);
+  }
 });

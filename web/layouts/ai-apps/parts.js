@@ -23,6 +23,7 @@ export const ICON = {
   bell: ['M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 2h-15z', 'M10 20.5a2 2 0 0 0 4 0'],
   // a house: Home (round 5, the top bar's middle)
   home: ['M4.5 10.5 12 4.5l7.5 6', 'M6.5 9v10h11V9', 'M10 19v-5h4v5'],
+  swap: ['M3 8h18', 'M17.5 4.5 21 8l-3.5 3.5', 'M21 16H3', 'M6.5 12.5 3 16l3.5 3.5'],
   search: ['M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13z', 'M15.5 15.5 20 20'],
   apps: ['M5 5h5v5H5z', 'M14 5h5v5h-5z', 'M5 14h5v5H5z', 'M14 14h5v5h-5z'],
   plus: ['M12 5v14', 'M5 12h14'],
@@ -154,9 +155,11 @@ export function fuelOf(state, provider) {
   const left = Math.round(use.reduce((n, s) => n + s.left, 0) / use.length);
   return { left, names: [...new Set(use.map(s => s.group))], old: !!state?.aiError || use.some(s => s.old) };
 }
+/** How a fuel level reads: ok, tight (a quarter or less) or no (a tenth or less). */
+export const fuelTone = left => left <= 10 ? 'no' : left <= 25 ? 'tight' : 'ok';
 /** The fuel tag drawn by the view itself: E, ten cells, F. */
 export function fuelEl(doc, g) {
-  const s = g.left <= 10 ? 'no' : g.left <= 25 ? 'tight' : 'ok', on = Math.round(g.left / 10), old = g.old ? ' (last reading)' : '';
+  const s = fuelTone(g.left), on = Math.round(g.left / 10), old = g.old ? ' (last reading)' : '';
   const b = doc.createElement('button'); b.type = 'button'; b.className = 'mh-gauge'; b.setAttribute('data-s', s);
   b.setAttribute('aria-label', `AI fuel: ${g.left}% left${old}, ${g.names.join(' and ')}. Open AI in Settings`);
   b.setAttribute('title', `AI fuel · ${g.names.join(' + ')} · ${g.left}% left${old}`);

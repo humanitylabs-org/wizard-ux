@@ -1,0 +1,17 @@
+{
+  "id": "wizard/quick-file-share",
+  "name": "Send chat files in fewer taps",
+  "version": "1.0.0",
+  "author": "wizard",
+  "reason": "preference",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-os#1856"
+  ],
+  "filed_by": "Miguel",
+  "description": "A Share button on every file card in your AI chats, next to Download. In Messages, the + menu also has From AI chats and From Wizard Files. The file waits in the message box until you tap Send."
+}

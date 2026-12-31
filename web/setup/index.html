@@ -26,11 +26,12 @@
   <section class="screen" id="phone" aria-label="Connect another device" hidden></section>
 </main>
 <div class="scrim" id="scrim" hidden></div>
-<dialog class="wz-sheet" id="menu" aria-label="Device actions"><button class="wz-row" data-act="ask-reset">Disconnect and start over…</button></dialog>
+<dialog class="wz-sheet" id="menu" aria-label="Device actions"><button class="wz-row" id="menuOff" data-act="ask-reset">Disconnect and start over…</button></dialog>
 <dialog class="wz-sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
   <h2 id="sheetTitle">Disconnect and start over?</h2>
-  <p>Wizard leaves your Tailscale network. Your device won’t reach it until you set this up again.</p>
-  <button class="wz-button destructive" data-act="reset">Disconnect</button>
+  <p id="sheetText">Wizard leaves your Tailscale network. Your device won’t reach it until you set this up again.</p>
+  <button class="wz-button destructive" id="sheetReset" data-act="reset">Disconnect</button>
+  <a class="wz-button primary" id="sheetGo" data-act="cancel-reset" target="_blank" rel="noopener noreferrer" hidden></a>
   <button class="link wz-button secondary" data-act="cancel-reset">Cancel</button>
 </dialog>
 <div class="toast" id="toast" role="status" hidden></div>

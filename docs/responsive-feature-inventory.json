@@ -361,6 +361,13 @@
       ],
       "note": "Chats Inbox rows: only what needs you, as Signal-style rows with Archive (issue 1779, on for everyone); called by createChats"
     },
+    "core/chats-projects.js": {
+      "loadedBy": [
+        "phone",
+        "desktop"
+      ],
+      "note": "Projects home, New project and the project page (issue 3317, switch wizard/projects); called by createChats"
+    },
     "core/chats-pull.js": {
       "loadedBy": [
         "phone",
@@ -922,6 +929,13 @@
         "desktop"
       ],
       "note": "Direct entrypoint import; Settings → About: base main commit and how far ahead/behind main"
+    },
+    "core/app-checks.js": {
+      "loadedBy": [
+        "phone",
+        "desktop"
+      ],
+      "note": "Direct entrypoint import; Settings → Schedules: App checks, a read-only app action on a schedule (switch wizard/scheduled-app-checks)"
     },
     "core/disk-status.js": {
       "loadedBy": [
@@ -1826,6 +1840,7 @@
     "core/alert-cards.css",
     "core/android-relay.js",
     "core/app-capture.js",
+    "core/app-checks.js",
     "core/app-kinds.js",
     "core/app-reading-position.js",
     "core/app-route.css",
@@ -1894,6 +1909,7 @@
     "core/chats-outbox.js",
     "core/chats-places.js",
     "core/chats-posts.js",
+    "core/chats-projects.js",
     "core/chats-pull.js",
     "core/chats-ready.js",
     "core/chats-readylist.js",

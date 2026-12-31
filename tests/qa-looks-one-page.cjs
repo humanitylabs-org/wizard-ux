@@ -97,7 +97,7 @@ const CASES = [
         check(assert.deepEqual, r.afterOwn, { active: 'work', pressed: 'true' }, 'own skin dot wears it');
         await shot('look-own');
         r.chats = await open('chats').then(visible); await shot('chats');
-        for (const id of ['wizard/desktop-bottom-bar', 'wizard/two-sidebars', 'miguel/send-and-go', 'wizard/apprail-follows-split']) check(assert.ok, r.chats.toggles.includes(id), `${id} on Chats & app screens ${r.chats.toggles}`);
+        for (const id of ['wizard/desktop-bottom-bar', 'wizard/two-sidebars', 'miguel/send-and-go']) check(assert.ok, r.chats.toggles.includes(id), `${id} on Chats & app screens ${r.chats.toggles}`);
         r.links = {};
         for (const id of ['display', 'look', 'skin', 'window-glass', 'skin-frame', 'text-size', 'desktop-layout', 'send-and-go']) r.links[id] = (await open(id).then(visible)).title;
         for (const id of ['display', 'look', 'skin', 'window-glass', 'skin-frame', 'text-size']) check(assert.equal, r.links[id], 'Look', `deep link ${id}`);

@@ -191,12 +191,20 @@
    * Inbox / Ready; Sent shows it Done. An ask on the row (needs you, check), a failure or a run still going never is.
    * Main agent only: the Sent log is the owner's to the main agent, so a routed agent's row (host-profile, container,
    * restricted) never counts as quiet. Keeping a reply out of Inbox is triage, so the mark counts only with Smart inbox
-   * on (wizard-ux issue 1962, switch wizard/smart-inbox, off by default): off, the answer is new like any other. */
+   * on (wizard-ux issue 1962, switch wizard/smart-inbox, off by default): off, the answer is new like any other.
+   * The box marks every run nobody typed, so a follow-up's reply that Inbox does show (core/chats-ready.js inboxHolds)
+   * came back looking read (humanitylabs-org/wizard-ux#3286): there it is not quiet until he has seen that reply, or
+   * while he marked the chat unread. A [SILENT] run moves lastAssistantAt, so the reply he can read is what counts. */
   function smartInboxOn() { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/smart-inbox'); } catch (_) { return false; } }
   function quietReply(s) {
     return !!s && s.quietReply === true && smartInboxOn() && (!s.agent || s.agent === 'hermes') && !s.critical
       && !['needs_you', 'check'].includes(s.attention?.state) && !['failed', 'interrupted', 'waiting_for_approval', 'unknown'].includes(s.status)
-      && !globalThis.WizChatsListModel?.isListWorking?.(s);
+      && !globalThis.WizChatsListModel?.isListWorking?.(s) && !inboxNews(s);
+  }
+  function inboxNews(s) {
+    const holds = globalThis.WizCore?.inboxHolds; if (!holds) return false; // a page without Chats
+    const r = L.seenRecord(s), seen = Date.parse(r?.assistantActivityAt ?? '') || r?.seenAt || 0;
+    return ((r?.unreadAt ?? -1) > (r?.seenAt ?? 0) || globalThis.WizChatsListModel.readableAt(s) > seen) && holds(s);
   }
   let backgroundPollTimer = null, backgroundPollUntil = 0;
   // Results this device already continued (or found stale). A discovery read that started before the tap can land
@@ -208,28 +216,86 @@
     if (Date.now() > backgroundPollUntil) return;
     backgroundPollTimer = setTimeout(() => { backgroundPollTimer = null; if (!document.hidden) L.refresh(); }, 1000);
   }
-  async function mergeBackgroundResults(sessions, isCurrent = () => true) {
+  /* A confirmed result stays on its row until it is really over (wizard-ux issue 3339). The box's slim list never names
+   * it, so each list read used to drop the panel until the discovery read answered, and a slow, failed or unfinished one
+   * dropped it for longer. Over means: a finished discovery without it, a tap here (BACKGROUND_SETTLED), a newer
+   * message, run or ask in the thread. askUnder is the row's own ask, put back when the result goes. */
+  const SAVED_OVER = new Map(); // thread id -> when its result ended here: what was asked before that can't bring it back
+  let backgroundAsked = 0, backgroundLanded = 0;
+  const savedAsk = a => a?.state === 'needs_you' && a.ask === SAVED_RESULT_ASK;
+  const savedMs = v => Date.parse(v ?? '') || 0;
+  // The Service's own rule (background-results.mjs snapshot().moved): the owner wrote after the helper finished.
+  const savedMoved = (s, doneAt, since = 0) => savedMs(s.lastUserAt) > (doneAt || since || Infinity);
+  // Where the thread stood: its newest messages, run and own ask.
+  const savedMark = s => [s.lastUserAt, s.lastAssistantAt, s.lastRunKey, (savedAsk(s.attention) ? s.askUnder : s.attention)?.ask].join('|');
+  function savedShow(s, result, ask) {
+    if (!savedAsk(s.attention)) s.askUnder = s.attention || null;
+    s.backgroundResult = result; s.attention = ask;
+  }
+  function savedDrop(s) {
+    SAVED_OVER.set(s.id, Date.now());
+    s.backgroundResult = null;
+    if (savedAsk(s.attention)) s.attention = s.askUnder || null;
+    delete s.askUnder;
+  }
+  // A list read (asked at `started`) replaces the rows `before`: carry each confirmed result over, or end it.
+  function savedKeep(sessions, before, started) {
+    const had = new Map(before.filter(s => s.backgroundResult && !s.archived && !s.hidden).map(s => [s.id, s])), ids = new Set();
+    for (const s of sessions) {
+      ids.add(s.id);
+      const was = had.get(s.id); if (s === was) continue;
+      if (SAVED_OVER.get(s.id) >= started || BACKGROUND_SETTLED.has(s.backgroundResult?.id)) { savedDrop(s); continue; }
+      if (!was) continue;
+      const newRun = !!s.lastRunKey && typeof was.lastRunKey === 'string' && s.lastRunKey !== was.lastRunKey;
+      const newAsk = ['needs_you', 'check'].includes(s.attention?.state) && !savedAsk(s.attention) && s.attention.ask !== was.askUnder?.ask;
+      if (s.archived || newRun || newAsk || savedMoved(s, was.backgroundResult.at, savedMs(was.lastUserAt) || savedMs(was.activityAt))) { savedDrop(s); continue; }
+      if (savedAsk(s.attention)) s.askUnder = was.askUnder || null;
+      savedShow(s, s.backgroundResult || was.backgroundResult, was.attention);
+    }
+    // A thread older than the list's window is here only for its result.
+    const left = [...had.values()].filter(s => !ids.has(s.id));
+    return left.length ? sessions.concat(left) : sessions;
+  }
+  // rows: the list, or a function giving the one on screen when the answer lands (list reads don't wait for this one).
+  async function mergeBackgroundResults(rows) {
+    const listed = () => typeof rows === 'function' ? rows() : rows;
+    const turn = ++backgroundAsked, asked = Date.now(), stood = new Map(listed().map(s => [s.id, savedMark(s)]));
     let p;
     try { p = await (await req('/wizard/background-results', listSignal())).json(); }
     catch (e) { return; } // an older Agent Service lacks this route; normal Chats still works
-    if (!isCurrent()) return;
+    if (turn < backgroundLanded) return; // a later question was answered first
+    backgroundLanded = turn;
+    const sessions = listed();
     if (p?.scanning) scheduleBackgroundPoll();
     else { if (backgroundPollTimer) clearTimeout(backgroundPollTimer); backgroundPollTimer = null; backgroundPollUntil = 0; }
-    const pending = new Set((Array.isArray(p?.results) ? p.results : []).map(r => r?.id).filter(id => id && !BACKGROUND_SETTLED.has(id)));
-    const reasons = new Map((Array.isArray(p?.results) ? p.results : []).filter(r => typeof r?.reason === 'string' && r.reason).map(r => [r.id, r.reason.slice(0, 160)]));
-    const withReason = b => (b && reasons.has(b.id) ? { ...b, reason: reasons.get(b.id) } : b);
-    // The listing is authoritative: a result continued elsewhere (another device) clears here too.
-    for (const s of sessions) if (s.backgroundResult && (WORKING.has(s.status) || !pending.has(s.backgroundResult.id))) s.backgroundResult = null;
+    const results = new Map((Array.isArray(p?.results) ? p.results : []).filter(r => r?.id && !BACKGROUND_SETTLED.has(r.id)).map(r => [r.id, r]));
+    const withFacts = b => {
+      const r = results.get(b?.id); if (!r) return b;
+      const at = Number(r.completed_at) * 1000;
+      return { ...b, ...(typeof r.reason === 'string' && r.reason ? { reason: r.reason.slice(0, 160) } : {}), ...(at > 0 ? { at } : {}) };
+    };
+    // Only a finished discovery settles what it leaves out (continued or dismissed on another device); a scan still
+    // going, or one that could not read everything, says nothing about it.
+    const finished = Array.isArray(p?.results) && !p.scanning && p.available !== false && p.scan_complete !== false;
+    for (const s of sessions) {
+      const b = s.backgroundResult; if (!b) continue;
+      if (WORKING.has(s.status) || BACKGROUND_SETTLED.has(b.id) || (finished && !results.has(b.id))) savedDrop(s);
+      else s.backgroundResult = withFacts(b);
+    }
     // Only the main agent's threads: the Service route is scoped to the main agent (agent_id hermes).
     const byId = new Map(sessions.map(row => [row.id, row]));
     for (const raw of Array.isArray(p?.sessions) ? p.sessions : []) {
-      const s = normalize(raw); if (!s || !s.backgroundResult || !pending.has(s.backgroundResult.id)) continue;
-      const current = byId.get(s.id);
+      const s = normalize(raw); if (!s || !results.has(s.backgroundResult?.id) || SAVED_OVER.get(s.id) >= asked) continue;
+      const current = byId.get(s.id), result = withFacts(s.backgroundResult);
       // A thread that is working again keeps its own run in charge; never replace it with a manufactured state.
-      if (current) { if (WORKING.has(current.status)) continue; current.backgroundResult = withReason(s.backgroundResult); current.attention = s.attention; }
-      else { s.backgroundResult = withReason(s.backgroundResult); sessions.push(s); byId.set(s.id, s); }
+      if (current) {
+        if (WORKING.has(current.status) || savedMoved(current, result.at)) continue;
+        if (!current.backgroundResult && stood.get(s.id) !== savedMark(current)) continue; // it moved on since this was asked: the next answer decides
+        savedShow(current, result, s.attention);
+        if (typeof doneApply === 'function') doneApply(current); // a Mark done just tapped (tests slice this block alone)
+      }
+      else { s.backgroundResult = result; sessions.push(s); byId.set(s.id, s); }
     }
-    for (const s of sessions) if (s.backgroundResult && !s.backgroundResult.reason && reasons.has(s.backgroundResult.id)) s.backgroundResult = withReason(s.backgroundResult);
   }
   const FULL_EVERY = 3 * 60 * 1000;
   /* Other agents' list reads (wizard-ux issue 1693): every 15 s poll used to walk every agent's whole list, so a
@@ -245,6 +311,19 @@
   /* work: moved to live-work.js (wizard-ux issue 1665), called once here */
   const { AG, AGENT_OF, AGENT_SEEN, AGENT_SEEN_KEY, AGENT_WAIT, aq, ARCH_KEY, archiveAfterDays, byOldest, byPriority, cardAt, chatLayout, DAY, fetchDispositions, fetchSeen, groupSwitch, groupWork, inWorking, isDeferred, isErr, LAYOUT_KEY, needsApproval, otherAgent, prefOps, putPrefs, putSeen, readyRank, rq, sectionTime, snoozeLast, STALE_AFTER, bindLate: workLate } = window.WizCore.liveParts.work({ J, req });
   seenLate({ otherAgent, putSeen });
+  /* Chats read by their id alone, whose answer named no agent and which the main list has not named (wizard-ux issue
+   * 3362): a private agent's chat reopened after a restart looks exactly like a main one until that agent's list is in.
+   * Nothing of such a chat is written to the device while ownerUnsure; a list that names it settles whose it is. */
+  const BY_ID = new Map(); // id -> when it was read
+  function ownerUnsure(id) {
+    if (!BY_ID.has(id) || L.agentOf(id)) return false;
+    const A = AG(); if (!A) return false;
+    if (!A.ready || A.error || A.restored) return true;
+    const priv = A.others().filter(a => A.isPrivate(a));
+    return priv.length > 0 && !(L.at && !L.cached && priv.every(a => L.agentStatus[a.id]?.ok && L.agentStatus[a.id].at >= BY_ID.get(id)));
+  }
+  // In the main list only because it was read by id: not (or not yet known to be) the main agent's.
+  const strayRow = id => BY_ID.has(id) && (!!L.agentOf(id) || ownerUnsure(id));
   /* ---- thread actions: Done / Close & file / Defer / Restore (controller.ts fileSession, setThreadDeferred, restoreSession) ----
    * Applied to the list at once (optimistic) and kept over refreshes until the write settles; a failed write puts
    * the thread back. Restoring an archived thread remembers when, in the key Wizard uses, so it lands in Ready. */
@@ -258,7 +337,7 @@
   const MOVED = new Map(), MOVED_MS = 10 * 60e3, MOVED_KEY = 'wos.inbox-moves.v1'; // id -> { hidden, at, settled, row, agent, title }
   // Kept on this device too, so a reload in that time keeps the move (an opened chat's row is made again from its title).
   function movedSave() {
-    try { localStorage.setItem(MOVED_KEY, JSON.stringify(Object.fromEntries([...MOVED].map(([id, m]) => [id, { hidden: m.hidden, at: m.at, settled: m.settled || 0, agent: m.agent || '', title: m.row?.title || m.title || '' }])))); } catch (_) {}
+    try { localStorage.setItem(MOVED_KEY, JSON.stringify(Object.fromEntries([...MOVED].map(([id, m]) => [id, { hidden: m.hidden, at: m.at, settled: m.settled || 0, agent: m.agent || '', title: m.agent || (typeof strayRow === 'function' && strayRow(id)) ? '' : m.row?.title || m.title || '' }])))); } catch (_) {}
   }
   try {
     for (const [id, m] of Object.entries(JSON.parse(localStorage.getItem(MOVED_KEY) || '{}') || {}))
@@ -600,7 +679,8 @@
   function addSynthetic(list, agent = '') {
     unShown(list); showReplied(list, agent);
     for (const [sid, p] of PEND) {
-      if (p.kind !== 'new' || (p.agent || '') !== agent) continue;
+      // (a chat started in a project was made before its first message, which is then a reply: the same row, issue 3317; once saved, as the tap names no agent)
+      if ((p.kind !== 'new' && (String(p.key).startsWith('tap:') || !globalThis.WizCore?.projectNew?.(sid))) || (p.agent || '') !== agent) continue;
       if (list.some(s => s.id === sid)) continue;
       const at = new Date(p.at).toISOString();
       const s = { id: sid, runtime: 'direct', title: (p.text || 'New chat').slice(0, 60), status: 'submitting', updatedAt: at, preview: p.text, previewRole: 'user', source: 'wizard-mobile', optimistic: true, synthetic: true, agent };
@@ -627,14 +707,40 @@
   const mainPrivate = () => { const A = AG(), d = A?.defaultId?.(); return !!d && !!A.isPrivate?.(A.get?.(d)); };
   function writeSnap(store) {
     if (!store.ok || store.cached) return;
+    writeAgentSnap(store);
     if (mainPrivate()) { try { localStorage.removeItem(SNAP_KEY); } catch (_) {} return; }
     try {
       const act = s => Date.parse(s.activityAt || s.updatedAt || '') || 0;
-      const rows = store.sessions.filter(s => s && s.id && !s.optimistic && !s.synthetic && !s.hidden && !(s.agent && otherAgent(s.agent)))
+      const rows = store.sessions.filter(s => s && s.id && !s.optimistic && !s.synthetic && !s.hidden && !(s.agent && otherAgent(s.agent)) && !strayRow(s.id))
         .sort((a, b) => act(b) - act(a)).slice(0, SNAP_N).map(s => clipDeep(s.listVersion === 1 ? { ...s, request:'', renames:[], detailNeeded:true } : s));
       localStorage.setItem(SNAP_KEY, JSON.stringify({ schema: 1, at: store.at || Date.now(), sessions: rows, deferred: store.deferred || {} }));
       store.snapAt = Date.now();
     } catch (e) { try { localStorage.removeItem(SNAP_KEY); } catch (_) {} }
+  }
+  /* The other agents' lists too (wizard-ux issue 3360): an app reopened while Wizard can't be reached listed the main
+   * agent's chats only, so Philosopher's chats, whose saved copies were on the phone, had no row to open them from. Kept
+   * beside the main list: each standard-privacy agent's newest rows and the agent records that say whose they are.
+   * Never a private agent's rows, nor its record (unless it is the main agent, which every route needs). Written only
+   * from an agents list this page read, so a stored record never vouches for itself. */
+  const AGENT_SNAP_KEY = `wos.chats.agents-snapshot.v1:${SCOPE}`, AGENT_SNAP_N = 60;
+  function readAgentSnap() {
+    try {
+      const v = JSON.parse(localStorage.getItem(AGENT_SNAP_KEY) || 'null');
+      return v && v.schema === 1 && Array.isArray(v.agents) && v.lists && typeof v.lists === 'object' ? v : null;
+    } catch (e) { return null; }
+  }
+  function writeAgentSnap(store) {
+    const A = AG(); if (!A?.ready || A.error || A.restored || !Array.isArray(A.list)) return;
+    try {
+      const act = s => Date.parse(s.activityAt || s.updatedAt || '') || 0, lists = {};
+      for (const a of A.others()) {
+        const st = store.agentStatus?.[a.id]; if (A.isPrivate(a) || !st?.ok) continue;
+        lists[a.id] = { at: st.at || 0, rows: (store.agentSessions[a.id] || []).filter(s => s && s.id && !s.optimistic && !s.synthetic && !s.hidden)
+          .sort((x, y) => act(y) - act(x)).slice(0, AGENT_SNAP_N).map(s => clipDeep(s.listVersion === 1 ? { ...s, request: '', renames: [], detailNeeded: true } : s)) };
+      }
+      if (!Object.keys(lists).length) { localStorage.removeItem(AGENT_SNAP_KEY); return; }
+      localStorage.setItem(AGENT_SNAP_KEY, JSON.stringify({ schema: 1, agents: A.list.filter(a => a.is_default || !A.isPrivate(a)), lists }));
+    } catch (e) { try { localStorage.removeItem(AGENT_SNAP_KEY); } catch (_) {} }
   }
   // Rows painted from the stored list, not from a read of the box (holdApply).
   const STORED_ROWS = new WeakSet();
@@ -642,8 +748,13 @@
    * at once (wizard-ux issue 2427). writeSnap only runs after a list read that worked: while every read is refused
    * (a proxy 414, offline) an archived chat came back, un-archived, each time the app opened again. */
   function patchSnap(store, s, fields) {
-    if (!s?.id || (s.agent && otherAgent(s.agent))) return;
+    if (!s?.id) return;
     try {
+      if (s.agent && otherAgent(s.agent)) {
+        const v = readAgentSnap(), row = v?.lists[s.agent]?.rows?.find(x => x && x.id === s.id); if (!row) return;
+        for (const k of fields) { if (s[k] === undefined) delete row[k]; else row[k] = clipDeep(s[k]); }
+        localStorage.setItem(AGENT_SNAP_KEY, JSON.stringify(v)); return;
+      }
       const v = readSnap(), row = v?.sessions.find(x => x && x.id === s.id); if (!row) return;
       for (const k of fields) { if (s[k] === undefined) delete row[k]; else row[k] = clipDeep(s[k]); }
       const key = seenKeyOf(s), d = store.deferred?.[key];
@@ -818,13 +929,13 @@
         const out = await r.json().catch(() => ({}));
         if (!r.ok && r.status !== 409) return false;
         for (const x of [id, ...(Array.isArray(out.ids) ? out.ids : [])]) if (typeof x === 'string' && x) BACKGROUND_SETTLED.add(x);
-        const c = this.session(sid); if (c?.backgroundResult && (!id || c.backgroundResult.id === id)) c.backgroundResult = null;
+        const c = this.session(sid); if (c?.backgroundResult && (!id || c.backgroundResult.id === id)) { BACKGROUND_SETTLED.add(c.backgroundResult.id); savedDrop(c); }
         this.emit(); return true;
       } catch (_) { return false; }
     },
     // Done and Archive on a thread whose Needs you the Service added (issue 469): dismiss it on the box too.
     dismissSaved(s) { if (savedResultAsk(s)) void this.dismissBackground(s.id); },
-    backgroundSettled(id) { if (typeof id === 'string' && id) BACKGROUND_SETTLED.add(id); for (const s of this.sessions || []) if (s.backgroundResult?.id === id) s.backgroundResult = null; },
+    backgroundSettled(id) { if (typeof id === 'string' && id) BACKGROUND_SETTLED.add(id); for (const s of this.sessions || []) if (s.backgroundResult?.id === id) savedDrop(s); },
     async refresh() {
       if (this.loading) return this.loading;
       // A list poll that read exactly what is already on screen emits nothing (wizard-ux issue 2331): every 15 s it
@@ -854,14 +965,17 @@
           if (got.meta) this.windows.hermes = got.meta;
           let sessions = got.sessions.filter(s => !otherAgent(s.agent));
           window.WosModels?.reconcile(sessions);
+          if (typeof BY_ID !== 'undefined') for (const s of sessions) BY_ID.delete(s.id); // the main list names it (tests slice apply without it)
           if (got.complete) this.fullAt = Date.now();
           else { const fresh = new Set(sessions.map(s => s.id)); sessions = sessions.concat(this.sessions.filter(s => !fresh.has(s.id) && !s.optimistic)); }
+          if (typeof savedKeep === 'function') sessions = savedKeep(sessions, this.sessions, started); // wizard-ux#3339 (tests slice apply without it)
           if (typeof movedApply === 'function') sessions = movedApply(sessions, started); // wizard-ux#2816 (tests slice apply without it)
           for (const s of sessions) {
             const d = deferred[seenKeyOf(s)];
             delete s.deferred; delete s.deferredAt; delete s.restoredAt;
             if (d) { if (d.deferred) { s.deferred = true; s.deferredAt = d.updatedAt; } else s.restoredAt = d.updatedAt; }
             applyLocal(s, got.titleRead);
+            if (s.backgroundResult && WORKING.has(s.status)) savedDrop(s); // its own new run is in charge
           }
           // A settled action stays applied until a list read that started after it lands.
           for (const [k, o] of OVER) if (o.settled && o.settled < started) OVER.delete(k);
@@ -890,19 +1004,21 @@
           const got = await fetchSessions(full, '', early);
           const [deferred, remote] = await side;
           apply(got, deferred, remote);
-          const backgroundSessions = this.sessions;
           // Paint the ordinary list and start routed reads without waiting for saved-result discovery.
-          void mergeBackgroundResults(backgroundSessions, () => this.sessions === backgroundSessions).then(() => {
-            if (this.sessions !== backgroundSessions) return;
+          void mergeBackgroundResults(() => this.sessions).then(() => {
             writeSnap(this); emitIfChanged();
           }).catch(() => {});
           if (Date.now() - this.snapAt > SNAP_EVERY) writeSnap(this);
           // Other agents' threads merge in after the main list is on screen; one slow agent never holds Chats.
           // Replacing a snapshot, they get a short head start so main and agents land in the same repaint.
+          // The box answers again but its agents list was never read (it failed at launch): read it now, not at the next app start.
+          const A = typeof AG === 'function' ? AG() : null; if (A?.ready && (A.restored || A.error)) void A.load?.();
           const agents = this.refreshAgents(deferred);
           if (fromSnap) await Promise.race([agents, new Promise(r => setTimeout(r, AGENT_WAIT))]);
           emitIfChanged();
           await agents;
+          if (typeof writeAgentSnap === 'function' && Date.now() - (this.agentSnapAt || 0) > SNAP_EVERY) { this.agentSnapAt = Date.now(); writeAgentSnap(this); } // (tests slice refresh without it)
+          setTimeout(preload, 0); // the other agents' lists are in: their Ready threads too (issue 3360)
         } catch (e) {
           // Wizard's own refusal (a 4xx such as 409 snapshot expired) still retries like a dropped read, but Wizard did
           // answer: it never counts as out of reach (wizard-ux issue 3221: one 409 relabelled an open thread "can't reach
@@ -933,7 +1049,7 @@
         const p = AGENT_POLL.get(a.id);
         if (a.status === 'error') { // its list 404s: show it as not reachable, never poll it
           const prev = this.agentStatus[a.id]; this.agentSessions[a.id] = this.agentSessions[a.id] || [];
-          this.agentStatus[a.id] = prev?.ok ? { ok: true, error: 'offline', at: prev.at } : { ok: false, error: 'offline', at: prev?.at || now };
+          this.agentStatus[a.id] = prev?.ok ? { ok: true, error: 'offline', at: prev.at, ...(prev.cached ? { cached: true } : {}) } : { ok: false, error: 'offline', at: prev?.at || now };
           return false;
         }
         return only || !p?.holdUntil || now >= p.holdUntil || p.holdStatus !== (a.status || '');
@@ -969,6 +1085,8 @@
             addSynthetic(list, id);
             window.WosModels?.reconcile(list);
             this.agentSessions[id] = list; this.agentStatus[id] = { ok: true, error: '', at: Date.now() };
+            // Read by its id before this list was: it is this agent's, not the main list's (issue 3362).
+            if (typeof BY_ID !== 'undefined' && list.some(s => BY_ID.has(s.id))) { const own = new Set(list.map(s => s.id)); this.sessions = this.sessions.filter(s => !(BY_ID.has(s.id) && own.has(s.id))); }
           } catch (e) {
             // Same contract as the main list: a failed refresh keeps the threads already shown and marks them
             // Not up to date (with the real last-read time); only an agent never read yet shows the connection card.
@@ -978,7 +1096,7 @@
             const fails = prev?.error ? (prev.fails || 0) + 1 : 1, failSince = (prev?.error && prev.failSince) || failAt;
             // A list that answers 404 is held back for FULL_EVERY (below), not retried: it is not quiet (held).
             const held = e.status === 404;
-            this.agentStatus[id] = prev?.ok && error !== 'access' ? { ok: true, error, at: prev.at, fails, failSince, held } : { ok: false, error, at: failAt, fails, failSince, held };
+            this.agentStatus[id] = prev?.ok && error !== 'access' ? { ok: true, error, at: prev.at, ...(prev.cached ? { cached: true } : {}), fails, failSince, held } : { ok: false, error, at: failAt, fails, failSince, held };
             const wait = error === 'offline' && !held && RETRY_MS[fails - 1];
             // The retry runs outside L.refresh, so it repaints itself: its third failure is what shows Not up to date.
             if (wait) globalThis.setTimeout?.(() => { if (!document.hidden && this.agentStatus[id]?.error) Promise.resolve(this.refreshAgents(this.deferred, id)).catch(() => {}).then(() => this.emit()); }, wait);
@@ -988,6 +1106,7 @@
         })();
         return (p.read = mine);
       }));
+      this.agentsRead?.();
       let migrated = false, state = merge(readLocal(),this.seen) || {initializedAt:Date.now(),threads:{}};
       for (const s of Object.values(this.agentSessions).flat()) {
         const old = AGENT_SEEN.threads[keyOf(s)];
@@ -1045,7 +1164,11 @@
     // What Chats' sync row shows (calmStatus): a read that failed but is being retried says nothing yet, and on a box that
     // answers the change number, at is when the box last said the list had not changed (wizard-os issue 1337).
     statusFor(agent = '') {
-      if (otherAgent(agent)) { const st = this.agentStatus[agent]; return st ? calmStatus(st) : { ok: false, error: '' }; }
+      if (otherAgent(agent)) {
+        const st = this.agentStatus[agent]; if (!st) return { ok: false, error: '' };
+        // Still the stored list (issue 3360): it is as out of reach as the main list, whose read comes first.
+        return st.cached && !st.error ? { ...calmStatus({ error: this.error, fails: this.fails, failSince: this.failSince }), ok: true, cached: true, cachedAt: st.at, loading: !!this.loading, at: 0 } : calmStatus(st);
+      }
       return { ...calmStatus({ error: this.error, fails: this.fails, failSince: this.failSince }), ok: this.ok, cached: this.cached, cachedAt: this.cachedAt, loading: !!this.loading, at: this.freshAt() };
     },
     // The list's last-known-current time. The change number (core/poll-clock.js) means a quiet box is read only every
@@ -1057,7 +1180,7 @@
       return Math.max(at, C.at() || 0);
     },
     // The non-default agent a thread is pinned to, or '' for the main agent.
-    agentOf(id) { if (!id || id === '__new__') return ''; const a = AGENT_OF.get(id); return a && otherAgent(a) ? a : ''; },
+    agentOf(id) { if (!id || id === '__new__') return ''; const a = AGENT_OF.get(id) || globalThis.WizCore?.projectAgent?.(id); return a && otherAgent(a) ? a : ''; }, // (projectAgent: a chat made in a project, listed only once written in, also after a reload; issue 3317)
     pinAgent(id, agent) { if (id && agent && otherAgent(agent)) AGENT_OF.set(id, agent); },
     // ids, or the row objects themselves: a caller holding the row a window shows (a routed thread that shares its
     // id with a main one) marks that row, never the id-first main match.
@@ -1362,6 +1485,7 @@
         }
       }
       const s = normalize(raw); if (!s) return null;
+      const named = !!s.agent;
       // A direct link can arrive before the scoped lists. Learn the authoritative
       // server target before the first history read or reply; never overwrite a known scope.
       if (!agent && otherAgent(s.agent) && s.id === id) { agent = s.agent; AGENT_OF.set(id, agent); }
@@ -1374,6 +1498,7 @@
       const list = agent ? (this.agentSessions[agent] = this.agentSessions[agent] || []) : this.sessions;
       applyTitle(s, read, true);
       const i = list.findIndex(x => x.id === id);
+      if (i < 0 && !agent && !named && typeof BY_ID !== 'undefined' && !BY_ID.has(id)) BY_ID.set(id, Date.now());
       if (s.id !== id || (s.agent && otherAgent(s.agent) && s.agent !== agent)) throw new Error('Thread scope changed');
       // The detail read carries no run state for a live thread (only the list projects runs and helpers), so an
       // empty status there must not settle the row: a Working thread used to flash into Ready whenever its history
@@ -1609,6 +1734,15 @@
   addEventListener('storage', e => { if (e.key === SEEN_KEY || e.key === SEEN_BASE) { L.seen = merge(L.seen, readLocal()); L.emit(); } });
   // Open on the last snapshot (see SNAP_KEY). at stays 0, so the connection banner never counts it as a live read.
   { const snap = readSnap(); if (snap && snap.sessions.length) { L.sessions = snap.sessions; L.deferred = snap.deferred || {}; for (const s of L.sessions) { STORED_ROWS.add(s); applyLocal(s); } L.ok = true; L.cached = true; L.cachedAt = snap.at; } }
+  // ...and the other standard agents' lists (issue 3360), with the agent records they need until the live list is read.
+  { const snap = readAgentSnap(), A = AG();
+    if (snap && A?.restore?.(snap.agents)) for (const a of A.others()) {
+      const kept = snap.lists[a.id]; if (A.isPrivate(a) || !Array.isArray(kept?.rows)) continue;
+      const rows = L.agentSessions[a.id] = kept.rows.filter(s => s && s.id && s.agent === a.id);
+      for (const s of rows) { AGENT_OF.set(s.id, a.id); STORED_ROWS.add(s); applyLocal(s); }
+      L.agentStatus[a.id] = { ok: true, error: '', at: Number(kept.at) || 0, cached: true };
+      if (rows.length && !L.ok) { L.ok = true; L.cached = true; L.cachedAt = Number(kept.at) || 0; }
+    } }
   document.addEventListener('visibilitychange', () => { if (document.hidden) writeSnap(L); });
   addEventListener('pagehide', () => writeSnap(L));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) L.refresh(); });
@@ -1655,13 +1789,13 @@
   L.releaseSend = t => { if (t && TAPS.get(t.sid) === t) { TAPS.delete(t.sid); resync(); } };
 
   /* ---- thread open speed (18 Oct 2026, Miguel: "whenever I click on any session it just is extremely snappy") ----
-   * 1. Thread cache: every history read is kept on this device (IndexedDB, newest 40 threads), so a thread
+   * 1. Thread cache: every history read is kept on this device (IndexedDB, 40 threads: the last opened, then the newest read), so a thread
    *    paints at once from its last copy while the fresh read lands and replaces it. Server rows only; private
    *    agents' threads are never stored.
-   * 2. Preload: after each live list read, Errors/Working/Ready threads whose revision changed are read in the
+   * 2. Preload: after each live list read, Errors/Working/Ready threads (main, and standard agents') whose revision changed are read in the
    *    background, one at a time, never while hidden, on Data Saver, or from the cached list. Never archived threads.
    * 3. Warm: pointing at (desktop) or touching a row starts its read; the open joins that same request. */
-  const TC_DB = 'wos-thread-cache', TC_MAX = 40, TC_BYTES = 2.5e6;
+  const TC_DB = 'wos-thread-cache', TC_MAX = 40, TC_OPENED = 16, TC_BYTES = 2.5e6;
   const TC = new Map(), INFLIGHT = new Map();
   const revOf = s => s ? [s.messageCount, s.lastAssistantAt, s.lastUserAt].join('|') : '';
   // Main threads and standard-privacy agents' threads (wizard-ux issue 3185: Philosopher's had no offline copy). A
@@ -1689,8 +1823,19 @@
       catch (e) { res(); }
     });
   })();
-  async function tcPut(id, rows, rev) {
-    if (!keepable(id) || !Array.isArray(rows)) return;
+  // Threads read before the agents list was (issue 3360: opened from a notification or Ready on a cold start), held in
+  // memory only until that list says whose they are; a private agent's is then dropped, never stored.
+  const TC_WAIT = new Map(), TC_WAIT_MAX = 8;
+  const unvouched = a => { const A = a ? AG() : null; return !!A && (!!A.restored || (!A.get?.(a) && (A.ready === false || !!A.error))); };
+  // `opened`: the owner opened this thread (a background read keeps the time of the last open).
+  async function tcPut(id, rows, rev, opened = false, at = Date.now()) {
+    if (!Array.isArray(rows)) return;
+    if (unvouched(L.agentOf(id)) || ownerUnsure(id)) {
+      TC_WAIT.delete(id); TC_WAIT.set(id, { agent: L.agentOf(id), rows, rev, opened, at });
+      while (TC_WAIT.size > TC_WAIT_MAX) TC_WAIT.delete(TC_WAIT.keys().next().value);
+      return;
+    }
+    if (!keepable(id)) return;
     let n = 0; try { n = JSON.stringify(rows).length; } catch (e) { return; }
     // Too big to keep whole: keep its newest rows that fit, marked partial, so the thread still has an offline copy
     // (wizard-ux issue 3139). A partial copy is only ever the offline saved copy, never painted as the current one.
@@ -1704,19 +1849,39 @@
       rows = rows.slice(keep); partial = true;
     }
     const agent = L.agentOf(id);
-    const v = { id, rows, rev, at: Date.now(), ...(agent ? { agent } : {}), ...(partial ? { partial } : {}) }; TC.set(id, v);
-    const evict = K ? keepEvict(K) : [...TC.values()].sort((a, b) => b.at - a.at).slice(TC_MAX).map(x => x.id);
+    const prev = TC.get(id), openedAt = opened ? at : prev && (prev.agent || '') === agent ? prev.opened || 0 : 0;
+    const v = { id, rows, rev, at, ...(openedAt ? { opened: openedAt } : {}), ...(agent ? { agent } : {}), ...(partial ? { partial } : {}) }; TC.set(id, v);
+    const stay = K ? null : tcRecent(), evict = K ? keepEvict(K) : [...TC.keys()].filter(k => !stay.has(k));
     for (const k of evict) TC.delete(k);
     const db = await tcOpen(); if (!db) return;
     try { const st = db.transaction('t', 'readwrite').objectStore('t'); st.put(v); for (const k of evict) st.delete(k); } catch (e) {}
   }
+  // The TC_MAX copies that stay: the threads the owner opened last, then the newest reads. Newest reads alone let the
+  // background reads of busy main threads push out a thread he had opened by hand (issue 3360).
+  function tcRecent() {
+    const all = [...TC.values()], stay = new Set(all.filter(v => v.opened).sort((a, b) => b.opened - a.opened).slice(0, TC_OPENED).map(v => v.id));
+    for (const v of all.sort((a, b) => b.at - a.at)) { if (stay.size >= TC_MAX) break; stay.add(v.id); }
+    return stay;
+  }
+  // The agents list was read or changed, or an agent's chats were read: store what waited for them, drop the copies of an agent that is
+  // private now and those an earlier version stored as a main thread's (issue 3362).
+  async function tcSettle() {
+    await tcReady;
+    const A = AG(); if (!A?.ready || A.restored || A.error) return;
+    const priv = a => !!a && !!A.isPrivate?.(A.get?.(a)), main = new Set(L.sessions.map(s => s.id));
+    await tcDrop([...TC.values()].filter(v => priv(v.agent || (main.has(v.id) ? '' : L.agentOf(v.id)))).map(v => v.id));
+    for (const [id, w] of [...TC_WAIT]) { TC_WAIT.delete(id); if (L.agentOf(id) === w.agent || (!w.agent && BY_ID.has(id))) await tcPut(id, w.rows, w.rev, w.opened, w.at); }
+  }
+  L.agentsRead = () => { void tcSettle(); };
+  AG()?.onChange?.(async () => { await tcSettle(); writeAgentSnap(L); });
   const fetchMessages = L.messages;
   // A background read (warm/preload) can be joined by one thread open; an open never joins another open's read,
   // so A -> B -> A always starts a new, independent read generation.
   const startRead = (id, claimed) => {
     const rev = revOf(L.session(id));
-    const p = fetchMessages.call(L, id).then(rows => { L.stalledAt = 0; tcPut(id, rows, rev); tellAnswered(id); return rows; });
-    const e = { p, claimed }; INFLIGHT.set(id, e); const done = () => { if (INFLIGHT.get(id) === e) INFLIGHT.delete(id); }; p.then(done, done);
+    const e = { p: null, claimed };
+    const p = e.p = fetchMessages.call(L, id).then(rows => { L.stalledAt = 0; tcPut(id, rows, rev, e.claimed); tellAnswered(id); return rows; });
+    INFLIGHT.set(id, e); const done = () => { if (INFLIGHT.get(id) === e) INFLIGHT.delete(id); }; p.then(done, done);
     return p;
   };
   L.messages = function (id) {
@@ -1802,9 +1967,8 @@
   L.savedMessages = id => { const c = tcGet(id, true); if (c && !c.agent && !keepable(id)) return null; return c && Array.isArray(c.rows) ? { rows: c.rows, at: c.at || 0, partial: !!c.partial } : null; };
   // A thread the server answered 404 for is gone: drop its memory and IndexedDB copy so a reopen can't repaint it.
   L.forgetMessages = async id => {
-    if (!id) return; TC.delete(id); HISTORY_PAGES.delete(id);
-    const db = await tcOpen(); if (!db) return;
-    try { db.transaction('t', 'readwrite').objectStore('t').delete(id); } catch (e) {}
+    if (!id) return; TC_WAIT.delete(id); HISTORY_PAGES.delete(id);
+    await tcDrop([id]);
   };
   const saving = () => !!navigator.connection?.saveData;
   L.warm = id => {
@@ -1816,14 +1980,19 @@
   // LIVE.warm started on the press (or starts one) and never claims it, so the thread's own open still reads as today;
   // a read only: nothing here touches thread-seen.
   L.peekMessages = id => id ? bgRead(id) : Promise.resolve(null);
-  let pfBusy = false;
+  // Main threads as ever, plus up to PF_AGENTS of the standard agents' (issue 3360: Philosopher's Ready threads had a copy
+  // only once opened by hand). 16 + PF_AGENTS + TC_OPENED = TC_MAX, so these reads never evict each other.
+  const PF_AGENTS = 8;
+  let pfBusy = false, pfAgain = false;
   async function preload() {
-    if (pfBusy || document.hidden || !L.ok || L.cached || L.error || saving()) return;
+    if (pfBusy) { pfAgain = true; return; }
+    if (document.hidden || !L.ok || L.cached || L.error || saving()) return;
     pfBusy = true;
     try {
       await tcReady;
-      const g = groupWork(L.sessions);
-      const want = [...(g.ready || []), ...(g.errors || []), ...(g.working || [])].filter(s => !s.archived && !s.hidden && !s.optimistic && !s.synthetic && keepable(s.id)).slice(0, 16);
+      const wanted = (rows, n) => { const g = groupWork(rows); return [...(g.ready || []), ...(g.errors || []), ...(g.working || [])].filter(s => !s.archived && !s.hidden && !s.optimistic && !s.synthetic && keepable(s.id)).slice(0, n); };
+      const main = new Set(L.sessions.map(s => s.id)); // an id both lists hold is the main agent's here
+      const want = [...wanted(L.sessions, 16), ...wanted(Object.values(L.agentSessions || {}).flat().filter(s => !main.has(s.id) && scopeTrusted(s.id)), PF_AGENTS)];
       for (const s of want) {
         if (document.hidden || saving() || !L.session(s.id)) break;
         if (INFLIGHT.size >= 2 && !INFLIGHT.has(s.id)) continue;
@@ -1833,7 +2002,7 @@
         try { await bgRead(s.id); } catch (e) {}
         await new Promise(r => setTimeout(r, 120));
       }
-    } finally { pfBusy = false; }
+    } finally { pfBusy = false; if (pfAgain) { pfAgain = false; setTimeout(preload, 0); } }
   }
 
   /* ---- Keep chats on this device (wizard-ux issue 3132; switch wizard/keep-chats-offline, off by default) ----
@@ -1885,7 +2054,7 @@
   }
   // What stays: the 40 newest reads (as with the setting off) and every chat asked for, then the cap, oldest chat first.
   function keepEvict(K) {
-    const vals = [...TC.values()], recent = new Set(vals.slice().sort((a, b) => b.at - a.at).slice(0, TC_MAX).map(x => x.id));
+    const vals = [...TC.values()], recent = tcRecent();
     const want = new Set(keepWant(K).map(s => s.id));
     const stay = new Set(); let sum = 0;
     for (const v of vals.filter(x => recent.has(x.id) || want.has(x.id)).sort((a, b) => actOf(b.id) - actOf(a.id))) {
@@ -1903,20 +2072,20 @@
   let keepReg = null;
   // Every file this page fetched, for the hand-over below. The resource timing list stops at 250 entries by default, and
   // a page loads ~330 plus the tweak modules (import(), no element to name them) and the tweak catalog later, so it is
-  // raised here, while only ~125 are in: the switch can be turned on at any moment after load. Memory only, nothing is
-  // fetched or stored; pwa-install.js still hands over only the first 250, exactly as before.
+  // raised here (a desktop page) and at the top of pwa-install.js (the phone page). Memory only, nothing is fetched.
   try { performance.setResourceTimingBufferSize(2000); } catch (_) {}
   // The shell files this page needs to start: its scripts, styles and data files (the tweak catalog: without it every
   // switch reads as off offline), named by the page itself; pictures and fonts go in a second hand-over that can't hold
-  // the page back. Only the worker's own scope, never sw.js. (pwa-install.js hands over at most 250 files, so a fresh
-  // phone's worker saved the page with ~130 scripts missing and Wizard couldn't start offline.)
+  // the page back. Only the worker's own scope, never sw.js. pwa-install.js hands over this same list after load.
   function keepShellFiles() {
     const scope = new URL('./', KEEP_SW).href, sw = KEEP_SW.href.split('?')[0], need = [], more = [];
     const urls = [...document.scripts].map(x => x.src).concat([...document.querySelectorAll('link[rel~="stylesheet"][href]')].map(x => x.href),
       performance.getEntriesByType('resource').filter(e => !(e.responseStatus >= 400)).map(e => e.name), window.WosExperience?.readFiles?.() || []);
-    for (const u of new Set(urls)) {
+    const all = new Set(urls), stamp = document.querySelector('meta[name="wos-release"]')?.content;
+    for (const u of all) {
       let x; try { x = new URL(u, location.href); } catch (_) { continue; }
       x.hash = ''; const href = x.href;
+      if (stamp && !x.search && all.has(href + '?v=' + stamp)) continue; // the update check's own read of a file already listed
       if (!href.startsWith(scope) || href.split('?')[0] === sw || need.includes(href) || more.includes(href)) continue;
       // Data files the shell reads at start live in folders (tweaks/catalog.json, core/*.json); the scope's top-level
       // ones (build.json, my-release.json, installed-apps.json) are read fresh each time and never saved.
@@ -1925,6 +2094,9 @@
     }
     return { need, more };
   }
+  // The hand-overs for the worker (sw.js): the page with every file it needs in one, because the worker keeps the page
+  // only once that whole list is saved; then the pictures. Also what pwa-install.js sends on every phone visit.
+  const shellHandOver = (files = keepShellFiles()) => [[location.href, ...files.need], files.more].filter(x => x.length);
   // True once the worker's shell copy ('wos-shell-v1') holds this page (sw.js commits it under its address without the
   // query, only after every file handed with it is saved) AND every file it needs to start: only then does a reload with
   // no network start. Hands over again every 10 s, with any file loaded since, in case the worker stopped part way.
@@ -1934,12 +2106,8 @@
     let files = { need: [] };
     for (let i = 0; i < 120; i++) {
       if (i % 20 === 0) {
-        // The worker takes 400 addresses per hand-over and commits the page only with its own list complete: larger
-        // sets go in parts first, the page with the last part (Saved still checks every file).
         files = keepShellFiles();
-        const parts = n => { const out = []; for (let j = 0; j < n.length; j += 390) out.push(n.slice(j, j + 390)); return out; };
-        const need = parts(files.need); need.push([location.href, ...(need.pop() || [])]);
-        for (const urls of need.concat(parts(files.more))) reg.active?.postMessage({ type: 'wos-shell-warm', urls });
+        for (const urls of shellHandOver(files)) reg.active?.postMessage({ type: 'wos-shell-warm', urls });
       }
       try {
         const cache = await caches.open('wos-shell-v1');
@@ -2026,6 +2194,7 @@
       }
     } finally { KEEP.busy = false; keepTell(); if (KEEP.again) { KEEP.again = false; setTimeout(keepRun, 0); } }
   }
+  L.shellHandOver = () => shellHandOver();
   L.keepChats = {
     switchOn: keepSwitch,
     on: () => !!keepPrefs(),
@@ -2053,7 +2222,7 @@
   }
   function keepClear() {
     if (typeof caches !== 'undefined') void caches.delete(KEEP_MEDIA).catch(() => {});
-    void tcReady.then(() => tcDrop([...TC.values()].sort((a, b) => b.at - a.at).slice(TC_MAX).map(x => x.id))).catch(() => {});
+    void tcReady.then(() => { const stay = tcRecent(); return tcDrop([...TC.keys()].filter(k => !stay.has(k))); }).catch(() => {});
   }
   // Tweaks load after this file. Switch and setting on (also offline): kept copies stand in for media that can't load,
   // a desktop page gets the shell worker, and the keeper starts. Either turned off here: what was kept goes (the owner's

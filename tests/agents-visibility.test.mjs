@@ -9,7 +9,7 @@ test('shared agent visibility excludes hidden discovery choices, not owner setti
     { id: 'philosopher', label: 'Philosopher', incognito_available: true },
     { id: 'archimedes-new', label: 'Archimedes (new)', hidden: true },
   ]
-  const ctx = { window: {}, document: { documentElement: { dataset: {} }, querySelectorAll: () => [] }, location: { pathname: '/agents/' }, fetch: async () => ({ ok: true, json: async () => ({ agents }) }), console }
+  const ctx = { window: {}, document: { documentElement: { dataset: {} }, querySelectorAll: () => [] }, location: { pathname: '/agents/' }, fetch: async () => ({ ok: true, json: async () => ({ agents }) }), console, AbortSignal }
   vm.runInNewContext(readFileSync(new URL('../web/core/agents.js', import.meta.url), 'utf8'), ctx)
   const A = ctx.window.WosAgents
   await A.load()

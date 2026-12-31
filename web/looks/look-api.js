@@ -21,7 +21,7 @@
   'use strict';
   const API = 'wizard.look/1', host = window.parent;
   let seq = 0;
-  const wait = new Map(), on = { chats: new Set(), apps: new Set(), options: new Set(), theme: new Set(), home: new Set(), system: new Set(), ai: new Set(), notifications: new Set(), drafts: new Set() };
+  const wait = new Map(), on = { chats: new Set(), apps: new Set(), options: new Set(), theme: new Set(), home: new Set(), back: new Set(), system: new Set(), ai: new Set(), notifications: new Set(), drafts: new Set() };
   function call(op, args) {
     return new Promise((resolve, reject) => {
       const id = 'c' + (++seq);
@@ -115,6 +115,77 @@
       call('drafts.list').then(set('drafts')).then(() => watcher('drafts', set('drafts'))).catch(() => {}),
     ]).then(() => groups);
   }
+  /* Sent (wizard-ux issue 3271): the main screen shows what is in the owner's Inbox and what is Working; every chat he
+   * is done with waits behind ONE button with a count, as Classic keeps it behind its Sent tab. mount(button, opts)
+   * turns the Look's own button into it and returns { keep, empty, open, close, count }: keep(rows) takes chats.list
+   * rows, keeps the Sent ones (place 'sent', not working) for the list and gives back the rows the main screen draws.
+   * A tap opens the list over the Look (the browser's own modal dialog: focus, Esc and Back close it); a tap on a row
+   * opens that chat. No Sent row exists in the page until the list is open. Colours: --wl-bg, --wl-ink, --wl-accent. */
+  const SENT_CSS = ':where(.wl-sent-btn){position:fixed;z-index:6;right:10px;bottom:max(8px,env(safe-area-inset-bottom));box-sizing:border-box;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:52px;height:48px;padding:0;border:1px solid var(--wl-accent,#888);border-radius:12px;background:var(--wl-bg,#111);color:var(--wl-ink,#fff);font:inherit;font-size:12px;line-height:1.15;cursor:pointer}'
+    + ':where(.wl-sent-btn) .wl-sent-n{font-weight:700;font-size:14px}@media(min-width:760px){:where(.wl-sent-btn){flex-direction:row;gap:8px;width:auto;height:44px;padding:0 16px;right:16px;bottom:12px;font-size:14px}}'
+    + ':where(.wl-sent-btn,.wl-sent button):focus-visible{outline:2px solid var(--wl-accent,#888);outline-offset:2px}'
+    + ':where(.wl-sent){position:fixed;inset:0;z-index:50;box-sizing:border-box;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--wl-bg,#111);color:var(--wl-ink,#fff);font:inherit;overflow:hidden}:where(.wl-sent[open]){display:flex;flex-direction:column}'
+    + ':where(.wl-sent-h){flex:none;box-sizing:border-box;width:100%;max-width:760px;margin:0 auto;padding:18px 72px 10px 16px;font:inherit;font-size:22px;font-weight:700;color:inherit}'
+    + ':where(.wl-sent-list){flex:1;min-height:0;box-sizing:border-box;width:100%;max-width:760px;margin:0 auto;padding:4px 16px 12px;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:6px}'
+    + ':where(.wl-sent-row){flex:none;box-sizing:border-box;display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:10px 12px;text-align:left;font:inherit;font-size:15px;color:inherit;background:transparent;border:1px solid var(--wl-accent,#888);border-radius:10px;cursor:pointer}'
+    + ':where(.wl-sent-row) .wl-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}:where(.wl-sent-row) .wl-m{flex:none;font-size:13px}'
+    + ':where(.wl-sent-none){margin:24px 0;text-align:center}:where(.wl-sent-foot){flex:none;display:flex;justify-content:center;padding:8px 72px max(10px,env(safe-area-inset-bottom))}'
+    + ':where(.wl-sent-back){min-height:44px;padding:0 22px;border:1px solid var(--wl-accent,#888);border-radius:12px;background:transparent;color:inherit;font:inherit;font-size:15px;font-weight:600;cursor:pointer}';
+  function mountSent(btn, opts) {
+    const o = opts || {}, name = o.label || 'Sent', make = (t, c, text) => { const n = document.createElement(t); n.className = c; if (text != null) n.textContent = text; return n; };
+    let rows = [], drawn = '';
+    // (a stylesheet link, first in the page, so the Look's own look.css can restyle any of it; the Look CSP has no inline style)
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'data:text/css,' + encodeURIComponent(SENT_CSS); document.head.prepend(css);
+    const n = make('span', 'wl-sent-n', '0');
+    btn.classList.add('wl-sent-btn'); btn.replaceChildren(make('span', 'wl-sent-l', name), n);
+    btn.setAttribute('aria-haspopup', 'dialog'); btn.setAttribute('aria-expanded', 'false');
+    const dlg = make('dialog', 'wl-sent'), head = make('h2', 'wl-sent-h'), list = make('div', 'wl-sent-list'), foot = make('div', 'wl-sent-foot'), done = make('button', 'wl-sent-back', o.back || 'Back to Inbox');
+    done.type = 'button'; dlg.setAttribute('aria-label', name); foot.append(done); dlg.append(head, list, foot); document.body.append(dlg);
+    const word = r => r.status === 'needs-you' ? 'needs you' : r.status === 'snoozed' ? 'snoozed' : r.unread ? 'new reply' : 'done';
+    function row(r) {
+      const b = make('button', 'wl-sent-row'); b.type = 'button'; b.dataset.sent = r.id;
+      const meta = [word(r), ago(r.time)].filter(Boolean).join(' · ');
+      b.append(make('span', 'wl-t', r.title), make('span', 'wl-m', meta)); b.setAttribute('aria-label', `${r.title}: ${meta}`);
+      return b;
+    }
+    function paint() {
+      n.textContent = String(rows.length); btn.setAttribute('aria-label', `${name}: ${rows.length} chat${rows.length === 1 ? '' : 's'}`);
+      if (!dlg.open) { if (drawn) { list.replaceChildren(); drawn = ''; } return; }
+      const key = JSON.stringify(rows); if (key === drawn) return; drawn = key;
+      const had = list.contains(document.activeElement) ? document.activeElement.dataset.sent : '', at = list.scrollTop;
+      head.textContent = `${name} (${rows.length})`;
+      list.replaceChildren(...(rows.length ? rows.map(row) : [make('p', 'wl-sent-none', 'Nothing here yet. Chats you are done with land here.')]));
+      list.scrollTop = at;
+      if (had) ([...list.children].find(b => b.dataset.sent === had) || done).focus({ preventScroll: true });
+    }
+    function open() {
+      if (dlg.open) return;
+      if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.open = true; // (no <dialog>: the same list, plainly over the page)
+      btn.setAttribute('aria-expanded', 'true'); paint(); (list.querySelector('button') || done).focus({ preventScroll: true });
+    }
+    function closed() { btn.setAttribute('aria-expanded', 'false'); paint(); btn.focus({ preventScroll: true }); }
+    function close() { if (!dlg.open) return; if (typeof dlg.close === 'function') dlg.close(); else { dlg.open = false; closed(); } }
+    btn.addEventListener('click', open); done.addEventListener('click', close);
+    dlg.addEventListener('close', closed); // (Esc and the browser's Back close a <dialog> by themselves)
+    list.addEventListener('click', e => { const b = e.target.closest('button[data-sent]'); if (b) call('chats.open', { id: b.dataset.sent, ...from(b) }).catch(() => {}); });
+    dlg.addEventListener('keydown', e => {
+      const step = e.altKey || e.ctrlKey || e.metaKey ? 0 : e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+      if (e.key !== 'Escape' && !step) return;
+      e.preventDefault(); e.stopPropagation(); // this list's own keys: neither the Look's nor Wizard's
+      if (!step) return close();
+      const all = [...list.querySelectorAll('button'), done], i = all.indexOf(document.activeElement);
+      all[Math.min(all.length - 1, Math.max(0, i + step))].focus();
+    });
+    sub('home', close); sub('back', close);
+    const isSent = r => r.place === 'sent' && r.status !== 'working'; // (an older Wizard sends no place: everything stays on the main screen)
+    paint();
+    return Object.freeze({
+      keep(all) { const l = Array.isArray(all) ? all : []; rows = l.filter(isSent); paint(); return l.filter(r => !isSent(r)); },
+      // The Look's own "no chats yet" line: shown with no chat at all; with only Sent ones it says where they are.
+      empty(el, main) { const first = el.dataset.none || (el.dataset.none = el.textContent); el.hidden = main.length > 0; const t = rows.length ? `Nothing needs you. Finished chats are in ${name}.` : first; if (el.textContent !== t) el.textContent = t; },
+      open, close, get count() { return rows.length; },
+    });
+  }
   window.WizardLook = Object.freeze({
     api: API, call,
     ready: () => call('ready'),
@@ -131,6 +202,7 @@
     notifications: Object.freeze({ list: () => call('notifications.list'), watch: fn => { const off = sub('notifications', fn); return call('notifications.watch').then(() => off); }, open: key => call('notifications.open', { key }) }),
     drafts: Object.freeze({ list: () => call('drafts.list'), watch: fn => watcher('drafts', fn), open: id => call('drafts.open', { id }) }),
     inbox: Object.freeze({ mount }),
+    sent: Object.freeze({ mount: mountSent }),
     updates: Object.freeze({ get: () => call('updates.get'), open: () => call('updates.open') }),
     settings: Object.freeze({ open: page => call('settings.open', page ? { page } : null) }),
     home: fn => sub('home', fn),

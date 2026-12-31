@@ -99,7 +99,7 @@
     // Resources: quiet unless something is running low (under a quarter left), then the lowest one.
     const own = [...features.values()].find(f => f.page === id && typeof f.subtitle === 'function');
     if (own) { try { return String(own.subtitle() || '').slice(0, 40); } catch (_) { return ''; } }
-    if (id === 'usage') { const low = window.WosResources?.lowest?.(); return low && low.left < 25 ? `${low.label} ${low.value || (100 - low.left) + '% used'}` : ''; }
+    if (id === 'usage') { const low = window.WosResources?.lowest?.(); return low && low.left < 25 ? `${low.label} ${low.value}` : ''; }
     return '';
   }
   // The update card (os-updates.js) sits above the list, same look in every state; nothing to do = nothing shown.
@@ -121,7 +121,7 @@
     const when = ctx.ago?.(new Date(it.createdAt).toISOString()) || '';
     const blocked = it.state === 'unconfirmed' || ctx.outbox?.quarantined?.(it.id);
     const held = it.state === 'held', audio = !!(it.audio || it.audioFile || it.hasAudio);
-    const st = blocked ? esc(ctx.outbox?.quarantined?.(it.id) ? 'Waiting for device storage verification' : it.error || 'Could not confirm delivery · original kept') : it.state === 'empty' ? 'No speech detected · recording kept' : held ? esc(it.error || 'Kept on this device · no delivery intent confirmed; not queued') : it.state === 'failed' ? `<b class="fail">Not sent</b> · ${esc(it.error || '')}` : ['sending', 'queued'].includes(it.state) ? esc((it.origin === 'app' && ctx.outbox?.whyNoRetry?.(it)) || 'Queued / sending · awaiting receipt') : (it.origin === 'app' && ctx.outbox?.voiceWait?.(it)) ? esc(ctx.outbox.voiceWait(it)) : esc([window.WizReach?.label?.('send') || 'Reconnecting…', it.origin === 'app' ? ctx.outbox?.nextTry?.(it) : ''].filter(Boolean).join(' · '));
+    const st = blocked ? esc(ctx.outbox?.quarantined?.(it.id) ? 'Waiting for device storage verification' : it.error || 'Could not confirm delivery · original kept') : it.state === 'empty' ? 'No speech detected · recording kept' : held ? esc(it.error || 'Kept on this device · no delivery intent confirmed; not queued') : it.state === 'failed' ? `<b class="fail">Not sent</b> · ${esc(it.error || '')}` : ['sending', 'queued'].includes(it.state) ? esc((it.origin === 'app' && ctx.outbox?.whyNoRetry?.(it)) || 'Queued / sending · awaiting receipt') : (it.origin === 'app' && ctx.outbox?.voiceWait?.(it)) ? esc(ctx.outbox.voiceWait(it)) : esc([(it.origin === 'app' && ctx.outbox?.routeWait?.(it)) || window.WizReach?.label?.('send') || 'Reconnecting…', it.origin === 'app' ? ctx.outbox?.nextTry?.(it) : ''].filter(Boolean).join(' · '));
     const src = it.origin === 'everywhere' ? 'Everywhere button' : it.source === 'orb' ? 'Orb' : 'Chat';
     const canRetry = it.origin === 'app' ? ctx.outbox?.canRetry(it) : !blocked && ['failed', 'waiting'].includes(it.state);
     const transcript = it.recoveryText || it.text || '';
@@ -969,10 +969,18 @@
   // Share feature counts (wizard/try-feature-counts, setting `privacy`) keeps its own Privacy row (countsPrivacy below).
   const ownerPages = { chats: { heading: 'Inbox', aliases: ['attention-triage', 'inbox-settings'] }, appearance: { heading: 'Desktop', aliases: ['desktop-bottom-bar', 'desktop-layout', 'two-sidebars', 'send-and-go'] }, ai: { heading: 'Setup', aliases: ['private-first-setup'] }, about: { heading: 'Updates', aliases: ['update-bug-reports', 'failed-updates'] } };
   const ownerGroups = (page, heading) => { const by = new Map(); for (const t of ownerSettings(page)) { const h = t.settingGroup || heading; by.set(h, [...(by.get(h) || []), t]); } return [...by]; };
+  // On About & updates' System tab each is one compact row; what it does (for the failed-update reports: exactly what is
+  // sent) is one tap away under it, before anyone turns it on.
+  const ABOUT_NAMES = { 'wizard/update-bug-reports': ['Report failed updates to the team', 'What it sends'] };
+  // About & updates draws these as rows (core/settings-view.js), on for everyone since wizard-ux#3252.
+  const aboutRows = () => ownerSettings('about').map(t => {
+    const [name, more] = ABOUT_NAMES[t.id] || [t.name, 'What it does'];
+    return `<div class="osk osk-about"><button type="button" class="osk-sw" data-tweak-toggle="${esc(t.id)}" role="switch" aria-checked="${!!t.on}"${window.WosExperience.state.busy ? ' disabled' : ''}><b>${esc(name)}</b><span class="sw ${t.on ? 'on' : ''}" aria-hidden="true"><i></i></span></button>${t.description ? `<details class="osr-fold" data-fold="about-${esc(t.id)}"><summary tabindex="0" data-fold-sum="${esc(t.id)}">${more}</summary><p>${esc(t.description)}</p></details>` : ''}${t.on && tweakOpts.has(t.id) ? `<div class="tw-opts" data-tweak-opts="${esc(t.id)}"></div>` : ''}</div>`;
+  }).join('');
   for (const [page, { heading, aliases }] of Object.entries(ownerPages)) register({ id: 'owner-settings-' + page, page, aliases,
     available: () => ownerSettings(page).length > 0,
     // A switch's own options (e.g. Short answer first's start and length, skin-host settings.section 'look') sit under it.
-    html: () => ownerGroups(page, heading).map(([h, rows]) => `<div class="st-group" data-owner-settings="${esc(page)}"><h4>${esc(h)}</h4>${rows.map(t => tweakSwitches([t], 'data-tweak-toggle', window.WosExperience.state.busy) + (t.on && tweakOpts.has(t.id) ? `<div class="tw-opts" data-tweak-opts="${esc(t.id)}"></div>` : '')).join('')}</div>`).join(''),
+    html: ctx => page === 'about' ? aboutRows() : ownerGroups(page, heading).map(([h, rows]) => `<div class="st-group" data-owner-settings="${esc(page)}"><h4>${esc(h)}</h4>${rows.map(t => tweakSwitches([t], 'data-tweak-toggle', window.WosExperience.state.busy) + (t.on && tweakOpts.has(t.id) ? `<div class="tw-opts" data-tweak-opts="${esc(t.id)}"></div>` : '')).join('')}</div>`).join(''),
     painted: (ctx, section) => paintOpts(section),
     act: settingAct });
   register({ id: 'skin-frame', available: () => !retiredByLooks() && !!window.WosSkin, html() {
@@ -1031,7 +1039,7 @@
       // Settings redraws only when what it shows itself changes (the list entry, phones, Turn off); the component
       // redraws its own part.
       onChange: pc => {
-        const v = pc.view, key = JSON.stringify([pc.status, pc.lost, pc.connecting, v?.step, v?.phones]);
+        const v = pc.view, key = JSON.stringify([pc.status, pc.lost, pc.connecting, v?.step, v?.managed, v?.phones]);
         if (key !== PH.summary) { PH.summary = key; for (const m of mounts) m.render(); }
       },
     });
@@ -1056,7 +1064,6 @@
    * (web/phone/, beside the chat) on the desktop, or the same phone-connect's connect-another steps here on a phone.
    * Unpair: a phone is a device on the owner's Tailscale account and only Tailscale can take it off, so Unpair names it
    * and opens that device on Tailscale; once removed it drops off this list on the next check. */
-  const TS_MACHINES = 'https://login.tailscale.com/admin/machines';
   function lastSeenText(p) {
     if (p.online) return 'Online now';
     const a = p.last_seen ? window.WizCore?.ago?.(p.last_seen) : '';
@@ -1096,7 +1103,7 @@
       h += row('device-pair', 'Pair another phone', 'Show the code to scan with the companion app');
       h += '</div>';
     }
-    if (PH.unpair) h += `<div class="st-confirm-scrim"><section class="st-confirm" role="alertdialog" aria-modal="true" aria-labelledby="device-unpair-title" aria-describedby="device-unpair-text"><h3 id="device-unpair-title">Unpair ${esc(PH.unpair)}?</h3><p id="device-unpair-text">${esc(PH.unpair)} is a device on your Tailscale account. In Tailscale, open ${esc(PH.unpair)} and choose Remove: it can’t reach your Wizard any more, and it leaves this list on its own.</p><div class="st-actions"><button data-st="device-unpair-cancel">Cancel</button><a class="wz-button primary" data-st="device-unpair-go" href="${esc(TS_MACHINES + '?q=' + encodeURIComponent(PH.unpair))}" target="_blank" rel="noopener noreferrer">Unpair in Tailscale</a></div></section></div>`;
+    if (PH.unpair) h += `<div class="st-confirm-scrim"><section class="st-confirm" role="alertdialog" aria-modal="true" aria-labelledby="device-unpair-title" aria-describedby="device-unpair-text"><h3 id="device-unpair-title">Unpair ${esc(PH.unpair)}?</h3><p id="device-unpair-text">${esc(PH.unpair)} is a device on your Tailscale account. In Tailscale, open ${esc(PH.unpair)} and choose Remove: it can’t reach your Wizard any more, and it leaves this list on its own.</p><div class="st-actions"><button data-st="device-unpair-cancel">Cancel</button><a class="wz-button primary" data-st="device-unpair-go" href="${esc(window.WizPhoneConnect.HOST_OFF.url + '?q=' + encodeURIComponent(PH.unpair))}" target="_blank" rel="noopener noreferrer">Unpair in Tailscale</a></div></section></div>`;
     return h + phonesOffHtml(pc);
   }
   function pairAnother(ctx, pc) {
@@ -1122,9 +1129,11 @@
   back(ctx) { if (PH.pc?.back()) return true; if (PH.unpair) { PH.unpair = ''; ctx.render(); return true; } if (!PH.confirm) return false; if (!PH.pc?.busy) closePhonesSheet(ctx); return true; },
   act: phonesAct });
   function phonesOffHtml(pc) {
-    let h = ''; const busy = pc.busy;
-    if (!pc.connecting && (pc.on || pc.settingUp)) h += '<div class="st-group"><h4>Turn off</h4>' + row('phones-off', 'Turn off device access', 'Disconnects this Wizard from Tailscale. Your chats stay here.') + '</div>';
-    if (PH.confirm) h += `<div class="st-confirm-scrim"><section class="st-confirm" role="alertdialog" aria-modal="true" aria-labelledby="phones-off-title" aria-describedby="phones-off-text"><h3 id="phones-off-title">Turn off device access?</h3><p id="phones-off-text">Every device loses access to this Wizard until you connect one again. Your chats stay here.</p>${PH.error ? `<p class="sc-error" role="alert">${esc(PH.error)}</p>` : ''}<div class="st-actions"><button data-st="phones-off-cancel" ${busy ? 'disabled' : ''}>Cancel</button><button data-st="phones-off-confirm" ${busy ? 'disabled' : ''}>${busy ? 'Turning off…' : 'Turn off'}</button></div></section></div>`;
+    let h = ''; const busy = pc.busy, host = pc.view?.managed === 'host', OFF = window.WizPhoneConnect.HOST_OFF;
+    if (!pc.connecting && (pc.on || pc.settingUp)) h += '<div class="st-group"><h4>Turn off</h4>' + row('phones-off', 'Turn off device access', host ? 'Remove devices in Tailscale. Your chats stay here.' : 'Disconnects this Wizard from Tailscale. Your chats stay here.') + '</div>';
+    // The installer runs this box's Tailscale (wizard-ux#3336): nothing here can turn access off, so lead to Tailscale.
+    if (PH.confirm && host) h += `<div class="st-confirm-scrim"><section class="st-confirm" role="alertdialog" aria-modal="true" aria-labelledby="phones-off-title" aria-describedby="phones-off-text"><h3 id="phones-off-title">${esc(OFF.title)}</h3><p id="phones-off-text">${esc(OFF.text)}</p><div class="st-actions"><button data-st="phones-off-cancel">Cancel</button><a class="wz-button primary" data-st="phones-off-go" href="${esc(OFF.url)}" target="_blank" rel="noopener noreferrer">${esc(OFF.go)}</a></div></section></div>`;
+    else if (PH.confirm) h += `<div class="st-confirm-scrim"><section class="st-confirm" role="alertdialog" aria-modal="true" aria-labelledby="phones-off-title" aria-describedby="phones-off-text"><h3 id="phones-off-title">Turn off device access?</h3><p id="phones-off-text">Every device loses access to this Wizard until you connect one again. Your chats stay here.</p>${PH.error ? `<p class="sc-error" role="alert">${esc(PH.error)}</p>` : ''}<div class="st-actions"><button data-st="phones-off-cancel" ${busy ? 'disabled' : ''}>Cancel</button><button data-st="phones-off-confirm" ${busy ? 'disabled' : ''}>${busy ? 'Turning off…' : 'Turn off'}</button></div></section></div>`;
     return h;
   }
   function phonesAct(ctx, el) {
@@ -1135,7 +1144,9 @@
     if (st === 'device-unpair-go') { PH.unpair = ''; setTimeout(() => ctx.render(), 0); return false; } // the link leaves on its own
     if (st === 'phones-off') { PH.confirm = true; PH.error = ''; ctx.render(); ctx.root.querySelector('[data-st="phones-off-cancel"]')?.focus(); return true; }
     if (st === 'phones-off-cancel') { if (!PH.pc?.busy) closePhonesSheet(ctx); return true; }
+    if (st === 'phones-off-go') { setTimeout(() => closePhonesSheet(ctx), 0); return false; } // the link leaves on its own
     if (st === 'phones-off-confirm' && PH.pc && !PH.pc.busy) {
+      if (PH.pc.view?.managed === 'host') { ctx.render(); return true; } // learned while the sheet was open
       const done = PH.pc.reset();
       ctx.render(); // the sheet shows "Turning off…"
       done.then(ok => {
@@ -1201,12 +1212,14 @@
     }
     const draft = key ? window.WosChat?.drafts.get(key) || {} : chats.ch(wid);
     if ((key ? draft.text?.trim() : draft.draft) || draft.files?.length) { toast('!', 'Existing draft kept · finish it before editing this unsent message', 2600); return false; }
-    const text = item.text || item.typed || '', files = item.files || [];
+    const text = item.text || item.typed || '', gone = (item.files || []).filter(f => f.gone), files = (item.files || []).filter(f => !f.gone);
+    outbox.keepUploads?.(item);
     if (key) window.WosChat?.drafts.set(key, text, files); else chats.setDraft(wid, text, files);
     const saved = window.WosChat?.drafts.get(key || chats.ch(wid).draftFor);
     if (!saved || saved.text !== text || files.length !== saved.files.length || files.some((f, i) => f.id !== saved.files[i]?.id)) {
       toast('!', 'Draft could not be saved · original unsent message kept', 2600); return false;
     }
+    if (gone.length) toast('!', item.error || 'Attach it again', 3200);
     outbox.remove(item.id); return true;
   }
   // The frame is kept while the page is open: background refreshes never reload it under the owner's hand.

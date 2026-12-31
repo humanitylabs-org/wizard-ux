@@ -14,7 +14,7 @@ window.WizCore.chatsParts.chanemoji = function ({ chanFace, chanRenameTo, esc, n
   function chanEmojiPick(name) {
     const L = window.WizCore?.CHANNEL_EMOJI; if (!Array.isArray(L)) return '';
     const f = chanFace(String(name || '')), cur = f.own ? f.emoji : '';
-    return `<div class="ch-emoji-pick" role="group" aria-label="Channel emoji">${L.map(e => `<button type="button" data-chemoji="${esc(e)}" aria-pressed="${e === cur}" aria-label="Emoji ${esc(e)}">${esc(e)}</button>`).join('')}</div>`;
+    return `<div class="ch-emoji-pick" role="group" aria-label="${globalThis.WizCore?.projectsOn?.() ? 'Project' : 'Channel'} emoji">${L.map(e => `<button type="button" data-chemoji="${esc(e)}" aria-pressed="${e === cur}" aria-label="Emoji ${esc(e)}">${esc(e)}</button>`).join('')}</div>`;
   }
   function chanEmojiSync(form) {
     const f = chanFace(String(form?.querySelector('input')?.value || '')), cur = f.own ? f.emoji : '';
@@ -40,7 +40,7 @@ window.WizCore.chatsParts.chanemoji = function ({ chanFace, chanRenameTo, esc, n
     let t = window.WizCore.channelEmojiName(sp.name, off ? '' : e);
     if (!t) { toast('!', 'Name too long for an emoji: shorten it first', 2200); return false; }
     // An emoji-only name taken off becomes 'Channel'; a second one of the same agent gets 'Channel 2', and so on.
-    if (off && !f.bare) { const taken = n => spaces().some(s => s.id !== cid && spaceAgent(s) === spaceAgent(sp) && norm(s.name) === norm(n)); for (let i = 2; taken(t); i++) t = `Channel ${i}`; }
+    if (off && !f.bare) { const taken = n => spaces().some(s => s.id !== cid && spaceAgent(s) === spaceAgent(sp) && norm(s.name) === norm(n)); for (let i = 2; taken(t); i++) t = `${globalThis.WizCore?.projectsOn?.() ? 'Project' : 'Channel'} ${i}`; }
     return chanRenameTo(cid, t) !== false;
   }
   /* Channel emoji from a model (issue 1605; on for everyone, its switch wizard/channel-model-emoji removed): a channel New channel

@@ -22,7 +22,6 @@
     "wizard/chat-tab",
     "wizard/answers-in-inbox",
     "wizard/voice-call",
-    "wizard/apprail-follows-split",
     "wizard/devices-setup-steps",
     "wizard/app-files-lock",
     "wizard/app-links",
@@ -31,7 +30,11 @@
     "wizard/keep-chats-offline",
     "wizard/offline-replies",
     "wizard/compact-settings",
-    "wizard/projects"
+    "wizard/projects",
+    "wizard/quick-file-share",
+    "wizard/scheduled-app-checks",
+    "wizard/disk-space",
+    "wizard/usb-phone"
   ],
   "defaults": [],
   "promotedDefaults": [],

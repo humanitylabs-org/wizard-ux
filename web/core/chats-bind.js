@@ -10,7 +10,7 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.chatsParts = window.WizCore.chatsParts || {};
-window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, alertFeedback, bindGestures, bindPull, BOOM, byStatus, ch, CH, chanDropSending, chanEditUnsent, channelClick, channelSend, chanRepaint, chanRowAgent, chanSeenRow, chanSetEmoji, chatsBack, chatVars, chooseApproval, clearAll, clearReading, closeHosted, closeRowSheet, closeSpacePicker, closeStream, closeSwipe, COMPACT_KEY, compactOn, dailyClick, desks, discardDraft, draftKey, focusAgents, focusedAgent, focusOf, growTa, H, idx, inboxMove, INC, isHosted, jumpGo, jumpToMessage, keepThreadOpen, KIT, leaveFinishedThread, listSaveT, LIVE, loadThread, markDone, moveSubject, nextOrder, noteRowAct, notifCardDone, notifCardGo, notifDoneAll, notifHandleAll, notifRoute, openChat, openEmojiSheet, openLengthSheet, openMedia, openNewDraft, openRenameSheet, openSpacePicker, OUTBOX, owner, PAGE, paintPins, PHONE, picker, PIN, PINS_KEY, pinsOn, quoteMessage, readingIn, READY_ORDER_KEY, READY_ORDERS, refreshCompose, refreshReply, rememberedFocus, renderChatList, renderChats, renderEmojiSearch, renderThread, renderThreadLive, renderThreadNow, replyStd, rerenderList, resumeTracked, ROW_MENU, rowMenu, runningBack, runningGo, runningOn, runningSideGo, saveDraft, sendChat, sentClick, setDraft, setFocus, setSummaryOpen, showBoomMessage, SPACE, spaceMember, spaces, stopPendingSend, stopTapped, submitChannelRename, submitRename, sweepAnswer, sweepLater, sweepYesToAll, syncSend, threadAct, threadBack, toast, toggleSection, toggleVoice, TOPIC, topicOn, typedInto, UPLOAD_ABORT, vib, W, winAgent, WORKING_ORDERS }) {
+window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, alertFeedback, bindGestures, bindPull, BOOM, byStatus, ch, CH, chanDropSending, chanEditUnsent, channelClick, channelSend, chanRepaint, chanRowAgent, chanSeenRow, chanSetEmoji, chatsBack, chatVars, chooseApproval, clearAll, clearReading, closeHosted, closeRowSheet, closeSpacePicker, closeStream, closeSwipe, COMPACT_KEY, compactOn, dailyClick, desks, discardDraft, draftKey, focusAgents, focusedAgent, focusOf, growTa, H, idx, inboxMove, INC, isHosted, jumpGo, jumpToMessage, keepThreadOpen, KIT, leaveFinishedThread, listSaveT, LIVE, loadThread, markDone, moveSubject, nextOrder, noteRowAct, notifCardDone, notifCardGo, notifDoneAll, notifHandleAll, notifRoute, openChat, openDraftPhoto, openEmojiSheet, openLengthSheet, openMedia, openNewDraft, openRenameSheet, openSpacePicker, OUTBOX, owner, PAGE, paintPins, PHONE, picker, PIN, PINS_KEY, pinsOn, projects, quoteMessage, readingIn, READY_ORDER_KEY, READY_ORDERS, refreshCompose, refreshReply, rememberedFocus, renderChatList, renderChats, renderEmojiSearch, renderThread, renderThreadLive, renderThreadNow, replyStd, rerenderList, resumeTracked, ROW_MENU, rowMenu, runningBack, runningGo, runningOn, runningSideGo, saveDraft, sendChat, sentClick, sentHold, setDraft, setFocus, setSummaryOpen, showBoomMessage, SPACE, spaceMember, spaces, stopPendingSend, stopTapped, submitChannelRename, submitRename, sweepAnswer, sweepLater, sweepYesToAll, syncSend, threadAct, threadBack, toast, toggleSection, toggleVoice, TOPIC, topicOn, typedInto, UPLOAD_ABORT, vib, W, winAgent, WORKING_ORDERS }) {
   let PW; // late-bound: chats.js declares these after the call, see bindLate
   // While a thread is on screen AND James is at that screen, new replies count as read (same rule as Wizard).
   // "At the screen" = the page was opened, brought to the front, touched, clicked, typed in or scrolled within
@@ -48,6 +48,9 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
   const idOf = t => t.closest('[data-chats]')?.dataset.chats || '';
   /* Clicks inside a Chats window. Returns true when it handled the click. */
   function click(e, id) {
+    // The lift of the hold that opened this sheet can land on one of its actions: only a new press picks one, in every
+    // list (issues 3350, 3356). First, so no action below is asked before it.
+    if (chatVars.rowSheet?.byHold && e.detail !== 0 && e.target.closest('.ch-sheet')) return true;
     if (INC?.click(id, e)) return true;
     if (e.target.closest('.ch-back[data-incog-close]')) { chatsBack(W[id]); return true; }
     if (e.target.closest('[data-incog-close]')) { if (INC?.close(id)) renderChats(W[id]); return true; }
@@ -129,11 +132,14 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
     const discard = e.target.closest('[data-obdiscard]'); if (discard) {
       if (discard.disabled) return true;
       const item = OUTBOX.get(discard.dataset.obdiscard);
-      if (!item?.lateHeld || item.state !== 'held') return true;
+      const stuck = OUTBOX.uploadStuck?.(item); // a photo that stopped uploading (issue 3372)
+      if (!stuck && (!item?.lateHeld || item.state !== 'held')) return true;
       discard.disabled = true;
       const sid = w.thread, nav = ch(id).readNav;
-      Promise.resolve(OUTBOX.remove(item.id)).then(ok => {
+      Promise.resolve(stuck ? OUTBOX.discardUpload(item.id) : OUTBOX.remove(item.id)).then(ok => {
         if (!ok) { discard.disabled = false; H.toast('!', 'Could not save discard · original kept', 2400); return; }
+        if (stuck) H.toast('✓', item.audio || item.audioFile ? 'Discarded · recording kept in Unsent messages' : 'Discarded · not sent', 2200);
+        if (stuck) { if (item.kind === 'new' && H.win(id) === w && w.thread === sid) openChat(id, '__new__'); return; } // (as Stop does)
         if ((!PHONE() || !keepThreadOpen()) && H.win(id) === w && w.thread === sid && ch(id).readNav === nav && sid) threadBack(w);
       }).catch(() => { discard.disabled = false; H.toast('!', 'Could not save discard · original kept', 2400); });
       return true;
@@ -165,6 +171,8 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
       return true;
     }
     const rb = e.target.closest('[data-obretry]'); if (rb) { H.toast('↻', OUTBOX.retryFeedback(OUTBOX.retry(rb.dataset.obretry)), 2400); return true; }
+    if (e.target.closest('[data-pjhold]') && justPressed()) return true; // a hold just opened this chat's actions sheet (issue 3350)
+    if (typeof projects !== 'undefined' && projects?.click(e, id, w)) return true; // the Projects home and page (wizard-ux issue 3317)
     if (e.target.closest('[data-chunsent]')) { H.openUnsent?.(); return true; }
     if (e.target.closest('[data-chsent]') && justPressed()) return true; // a long-press/swipe just opened a Sent row's sheet (issue 1814)
     // The ghost click of that same press must not land on a button of the sheet it opened (issue 1880: the sheet's sends move them under the finger).
@@ -263,6 +271,7 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
     // Android app: Camera / Photo or video / File menu (ux#1634); elsewhere the plain file dialog.
     const att = e.target.closest('[data-chattach]');
     if (att) { chatVars.pickFor = id; if (window.WosContextMenu?.attach) window.WosContextMenu.attach(picker, att, { label: 'Attach pictures or files' }); else { picker.accept = ''; picker.click(); } return true; }
+    const dp = e.target.closest('[data-attopen]'); if (dp) { openDraftPhoto(id, dp.dataset.attopen); return true; } // a staged photo (issue 3288)
     const rm = e.target.closest('[data-attrm]'); if (rm) { const c = ch(id); UPLOAD_ABORT.get(rm.dataset.attrm)?.abort(); c.files = (c.files || []).filter(f => f.key !== rm.dataset.attrm); refreshCompose(id); saveDraft(id); return true; }
     const rsa = e.target.closest('[data-rsact]'); if (rsa && chatVars.rowSheet) { const { wid: rw, sid, nid, grp } = chatVars.rowSheet; closeRowSheet(); if (nid) void noteRowAct(nid, rsa.dataset.rsact, grp); else threadAct(rw, sid, rsa.dataset.rsact, { source: 'row' }); return true; }
     if (e.target.closest('[data-chemoclear]') && chatVars.rowSheet?.emoji) { const sheet = e.target.closest('.ch-emoji-sheet'), input = sheet?.querySelector('[data-chemosearch]'); if (input) { input.value = ''; renderEmojiSearch(sheet, ''); input.focus(); } return true; }
@@ -318,6 +327,7 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
       const swapCard = !open && msg.querySelector('.bub > .ch-rcard-swap'); if (swapCard) swapCard.scrollIntoView({ block: 'nearest' });
       if (e.detail === 0) msg.querySelector(open ? '.rless' : '.bub > .ch-rcard-swap .ch-rcard-more')?.focus({ preventScroll: true }); return true; }
     if (e.target.closest('[data-chearlier]')) { const c = ch(id), el = elOf(id); c.show = (c.show || PAGE) + PAGE; renderThread(w, el, true); return true; }
+    const mshr = e.target.closest('[data-mshr]'); if (mshr) { e.preventDefault(); const m = ch(id).media?.[+mshr.dataset.mshr]; if (m) KIT.shareItem(m); return true; }
     const mdl = e.target.closest('[data-mdl]'); if (mdl) { e.preventDefault(); const m = ch(id).media?.[+mdl.dataset.mdl]; if (m) KIT.download(m); return true; }
     const nmi = e.target.closest('[data-nmedia]'); if (nmi) { e.preventDefault(); KIT.noteMedia?.open(nmi); return true; } // a notification's picture (issue 2492)
     const mi = e.target.closest('[data-mi]'); if (mi) { e.preventDefault(); openMedia(id, +mi.dataset.mi); return true; }
@@ -358,6 +368,7 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
   }
   /* Submit, search-as-you-type, drafts and ⌘/Ctrl+Enter, delegated from the shell's root. */
   function bind(root) {
+    root.addEventListener('pointerdown', () => { if (chatVars.rowSheet?.byHold) chatVars.rowSheet.byHold = false; }, true); // a new press (issue 3356)
     // A new press on the backdrop is Back immediately, even just after a hold.
     // The opening press began on the row, so its retargeted release is not a new backdrop press.
     root.addEventListener('pointerdown', e => { if (chatVars.rowSheet) chatVars.rowSheet.outsidePress = e.isTrusted && e.target.classList?.contains('ch-sheet'); }, true);
@@ -399,6 +410,7 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
     });
     root.addEventListener('input', e => {
       if (e.target.matches('[data-incog-field]')) { INC?.input(idOf(e.target), e.target); return; }
+      if (e.target.matches('[data-pjtext]')) { projects.typed(idOf(e.target), e.target); return; }
       if (e.target.matches('[data-chemosearch]')) renderEmojiSearch(e.target.closest('.ch-emoji-sheet'), e.target.value);
       if (e.target.matches('[data-chsearch]')) {
         const id = idOf(e.target); ch(id).q = e.target.value; ch(id).coach = false; const el = elOf(id);
@@ -422,7 +434,7 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
       }
       // Enter / Shift+Enter / Ctrl+Enter in the composer: WizComposerInput (bound with the paste and drop handlers).
     });
-    bindGestures(root); bindPull(root);
+    bindGestures(root); bindPull(root); if (typeof sentHold === 'function') sentHold(root, idOf);
     PW?.bind(root);
   }
   /* Send on the touch itself (wizard-ux#3211). iPhone Safari can drop the click that should follow a tap on Send while

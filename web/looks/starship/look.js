@@ -1,11 +1,12 @@
 /* Starship (built-in Look, wizard-ux issue 3096): an original sci-fi bridge. Each chat is a ship on the star map:
  * in flight with blinking lights and an engine trail while it works, hailing the bridge (rings and "HAIL") when it
- * needs you, docked at the station when it's done (a light on while the reply is unread, dark when snoozed). Apps
+ * needs you, docked at the station when it's ready (a light on while the reply is unread, dark when snoozed). Apps
  * are consoles along the front. Tap a ship: Wizard opens that chat; a console: that app; Open channel: Wizard's
  * composer. Uses only the Look API. */
 (() => {
   'use strict';
   const L = window.WizardLook, $ = id => document.getElementById(id);
+  const sent = L.sent.mount(document.getElementById('wl-sent')); // finished chats: one button, never rows on this screen (issue 3271)
   const fleets = { hail: $('f-hail'), flight: $('f-flight'), dock: $('f-dock') };
   const HULLS = ['#c9d6ea', '#9fb3d1', '#e4d3b3', '#b7c9b0', '#d6b8c8'], STRIPES = ['#38e1c6', '#ffb547', '#ff5c7a', '#7aa7ff', '#b98cff'];
   const hash = s => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
@@ -45,7 +46,7 @@
       const el = old.get(r.id) || ship(r); old.delete(r.id);
       el.dataset.status = r.status; el.dataset.unread = String(!!r.unread); el.row = r;
       el.querySelector('.nm').textContent = r.title;
-      el.setAttribute('aria-label', `${r.title}: ${r.status === 'needs-you' ? 'needs you' : r.status === 'ready' ? 'done' : r.status}`);
+      el.setAttribute('aria-label', `${r.title}: ${r.status === 'needs-you' ? 'needs you' : r.status}`);
       draw(el.querySelector('canvas'), r, frame);
       groups[sectorOf(r)].push(el);
     }
@@ -56,7 +57,7 @@
     }
     if (had && had.isConnected && document.activeElement !== had) had.focus({ preventScroll: true }); // moved to another group: keep a keyboard user's place
     $('count').textContent = list.length ? `${list.length} ship${list.length === 1 ? '' : 's'} · ${groups.flight.length} in flight · ${groups.hail.length} hailing` : '';
-    $('empty').hidden = rows.length > 0;
+    sent.empty($('empty'), rows);
   }
   setInterval(() => { frame++; for (const el of document.querySelectorAll('.ship')) if (el.row && el.row.status !== 'ready' && el.row.status !== 'snoozed') draw(el.querySelector('canvas'), el.row, frame); }, 450);
   function paintConsoles(apps) {
@@ -73,9 +74,9 @@
   $('channel').addEventListener('click', () => L.compose.open().catch(() => {}));
   const opts = o => { document.body.dataset.alert = o.alert || 'cruise'; };
   L.options.watch(opts);
-  Promise.all([L.options.get().then(opts).catch(() => {}), L.chats.list().then(r => { rows = r; paint(); }).catch(() => {}), L.apps.list().then(paintConsoles).catch(() => {})])
+  Promise.all([L.options.get().then(opts).catch(() => {}), L.chats.list().then(r => { rows = sent.keep(r); paint(); }).catch(() => {}), L.apps.list().then(paintConsoles).catch(() => {})])
     .finally(() => L.ready());
-  L.chats.watch(r => { rows = r; paint(); }).catch(() => {});
+  L.chats.watch(r => { rows = sent.keep(r); paint(); }).catch(() => {});
 })();
 // Alerts and drafts, as Classic's Inbox shows them (wizard-ux issue 3217).
 window.WizardLook.inbox?.mount(document.getElementById('wl-inbox'));

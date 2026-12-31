@@ -19,3 +19,5 @@
 .boom-card header b{font-size:16px}
 q.boom-context{display:block;quotes:none;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .boom-card footer[hidden]{display:none}
+/* Set a reminder's text line (wizard-ux issue 3230, on for everyone). */
+.boom-remind .boom-remind-text{margin:-6px 0 0;color:var(--ink-2);overflow-wrap:anywhere}

@@ -5,6 +5,7 @@
 (() => {
   'use strict';
   const L = window.WizardLook, $ = id => document.getElementById(id);
+  const sent = L.sent.mount(document.getElementById('wl-sent')); // finished chats: one button, never rows on this screen (issue 3271)
   const boxes = { needs: $('g-needs'), working: $('g-working'), done: $('g-done') };
   const groupOf = r => r.status === 'needs-you' ? 'needs' : r.status === 'working' ? 'working' : 'done';
   const ago = t => {
@@ -13,7 +14,7 @@
     const h = Math.round(m / 60); if (h < 24) return `${h} hour${h === 1 ? '' : 's'} ago`;
     const d = Math.round(h / 24); return `${d} day${d === 1 ? '' : 's'} ago`;
   };
-  const say = r => r.status === 'needs-you' ? 'Waiting for your answer' : r.status === 'working' ? 'Working on it' : r.status === 'snoozed' ? 'Snoozed' : r.unread ? 'New reply' : 'Done';
+  const say = r => r.status === 'needs-you' ? 'Waiting for your answer' : r.status === 'working' ? 'Working on it' : r.status === 'snoozed' ? 'Snoozed' : r.unread ? 'New reply' : 'Ready';
   const TAG = { 'needs-you': 'Needs you', working: 'Working' };
   const hash = s => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
   const HUES = [['#9ff3f0', '#5ee0e6'], ['#ffd9a8', '#ffb36b'], ['#d9c8ff', '#a98bff'], ['#c4f5b8', '#7fdc8a'], ['#ffc8dc', '#ff8fb5'], ['#bfe0ff', '#7ab8ff']];
@@ -74,9 +75,9 @@
       if (now.length !== els.length || now.some((c, i) => c !== els[i])) box.replaceChildren(...els);
     }
     if (had && had.isConnected && document.activeElement !== had) had.focus({ preventScroll: true });
-    $('empty').hidden = list.length > 0;
+    sent.empty($('empty'), rows);
     const n = groups.needs.length, w = groups.working.length;
-    $('count').textContent = list.length ? `${list.length} chat${list.length === 1 ? '' : 's'} · ${n} need${n === 1 ? 's' : ''} you · ${w} working` : 'No chats yet';
+    $('count').textContent = list.length ? `${list.length} chat${list.length === 1 ? '' : 's'} · ${n} need${n === 1 ? 's' : ''} you · ${w} working` : sent.count ? 'All caught up' : 'No chats yet';
   }
   function paintApps(apps) {
     $('dock').replaceChildren(...apps.slice(0, 24).map(a => {
@@ -92,9 +93,9 @@
   document.querySelector('.page').addEventListener('click', e => { const c = e.target.closest('.pane'); if (c) L.chats.open(c.dataset.id, c).catch(() => {}); });
   $('dock').addEventListener('click', e => { const a = e.target.closest('.app'); if (a) L.apps.open(a.dataset.app, a).catch(() => {}); });
   $('new').addEventListener('click', () => L.compose.open().catch(() => {}));
-  Promise.all([L.theme.get().then(wall).catch(() => wall(null)), L.chats.list().then(r => { rows = r || []; paint(); }).catch(() => paint()), L.apps.list().then(paintApps).catch(() => {})])
+  Promise.all([L.theme.get().then(wall).catch(() => wall(null)), L.chats.list().then(r => { rows = sent.keep(r); paint(); }).catch(() => paint()), L.apps.list().then(paintApps).catch(() => {})])
     .finally(() => L.ready());
-  L.chats.watch(r => { rows = r || []; paint(); }).catch(() => {});
+  L.chats.watch(r => { rows = sent.keep(r); paint(); }).catch(() => {});
   setInterval(paint, 60000);
 })();
 // Alerts and drafts, as Classic's Inbox shows them (wizard-ux issue 3217).

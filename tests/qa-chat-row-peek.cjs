@@ -11,6 +11,8 @@
 // pointercancel at 400 ms) still open the card once. QA_EXPECT=broken (a build before issue 3181) asserts
 // no peek shows; QA_EXPECT=kickback (main before the kick-back fix) asserts the alert row shows no card.
 // QA_SKINS / QA_SIZES pick cases; QA_OUT keeps screenshots.
+// QA_PART=lift (issue 3356) runs only this, on a 412x892 phone with full lists: Inbox and Sent rows held at many heights
+// and for several times, with real touches; the menu stays and nothing is picked, and a new tap then picks an action.
 'use strict';
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -18,7 +20,8 @@ const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'https://chat-row-peek-3181.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'chat-row-peek-evidence');
-const SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(','), SIZES = (process.env.QA_SIZES || 'phone,phone-short,1440x900,900x800').split(',');
+const LIFT = process.env.QA_PART === 'lift';
+const SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(','), SIZES = (process.env.QA_SIZES || (LIFT ? 'phone-lift' : 'phone,phone-short,1440x900,900x800')).split(',');
 const broken = process.env.QA_EXPECT === 'broken', kickback = process.env.QA_EXPECT === 'kickback';
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3, D = 864e5;
@@ -38,6 +41,8 @@ const fresh = () => ({
   'qa-working': { title: 'Summarise the report', at: now - 2 * M, status: 'running', msgs: [['user', 'Summarise the quarterly report', 0]] },
   'qa-daily': { title: 'Daily · today', at: now - 4 * 3600e3, channel: 'daily', msgs: [['user', 'signal sweep', 0], ['assistant', 'Two things wait on you; the rest is done.', 30]] },
   'qa-prio': { title: 'Tax return', at: now - 2 * D, channel: 'priority', msgs: [['user', 'File the tax return', 0], ['assistant', 'Drafted; one number to confirm.', 60]] },
+  ...(LIFT ? Object.fromEntries(Array.from({ length: 12 }, (_, i) => ['qa-more' + i, { title: 'Errand ' + (i + 1), at: now - (90 + i) * M, msgs: [['user', 'Errand ' + (i + 1), 0], ['assistant', 'Noted.', 30]] }])) : {}),
+  ...(LIFT ? Object.fromEntries(Array.from({ length: 11 }, (_, i) => ['qa-run' + i, { title: 'Working on ' + (i + 1), at: now - (3 + i) * M, status: 'running', msgs: [['user', 'Work on ' + (i + 1), 0]] }])) : {}),
   'qa-urgent': { title: 'Call the plumber', at: now - 5 * D, msgs: [['user', 'Urgent: the kitchen tap is leaking', 0], ['assistant', 'The plumber can come at 15:00.', 60]] },
 });
 const sec = Math.floor(now / 1000);
@@ -57,7 +62,7 @@ const report = { origin, web, cases: [] };
   const browser = await chromium.launch();
   try {
     for (const skin of SKINS) for (const size of SIZES) {
-      const isPhone = size.startsWith('phone'), [vw, vh] = size === 'phone' ? [390, 844] : size === 'phone-short' ? [390, 640] : size.split('x').map(Number), stem = `${size}-${skin}`;
+      const isPhone = size.startsWith('phone'), [vw, vh] = size === 'phone' ? [390, 844] : size === 'phone-short' ? [390, 640] : size === 'phone-lift' ? [412, 892] : size.split('x').map(Number), stem = `${size}-${skin}`;
       const entry = { stem, errors: [], refused: [], writes: [], reads: [], slow: 0 }; report.cases.push(entry);
       THREADS = fresh(); BOX = boxFresh(); NOTES = notesFresh();
       const context = await browser.newContext({ viewport: { width: vw, height: vh }, isMobile: isPhone, hasTouch: isPhone, serviceWorkers: 'block', ...(isPhone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
@@ -150,6 +155,37 @@ const report = { origin, web, cases: [] };
         };
         const peekText = () => page.evaluate(() => { const p = [...document.querySelectorAll('.ch-peek')].find(n => n.getClientRects().length); return p ? p.textContent.replace(/\s+/g, ' ').trim() : null; });
         const acts = () => page.evaluate(() => [...document.querySelectorAll('.ch-sheet .ch-sheet-b button')].filter(n => n.getClientRects().length).map(n => n.textContent.trim()));
+        if (LIFT) {
+          const cdp = await context.newCDPSession(page), touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+          const ROW = '[data-chopen], .ch-notif-row[data-chnotif], [data-chsent], [data-chibrecrow]';
+          const acted = () => entry.writes.filter(x => !/thread-seen|ui-preferences|channels\/read/.test(x.path)).length;
+          const state = () => page.evaluate(() => { const v = [...document.querySelectorAll('.ch-sheet')].filter(n => n.getClientRects().length); return { menus: v.length, acts: v[0] ? [...v[0].querySelectorAll('.ch-sheet-b button')].map(n => n.textContent.trim()) : [], rename: !!document.querySelector('.ch-sheet form, .ch-sheet input'), thread: [...document.querySelectorAll('.ch-thread')].some(n => n.getClientRects().length) }; });
+          const shut = async () => { for (let i = 0; i < 3 && (await state()).menus; i++) { await page.keyboard.press('Escape'); await nap(250); } };
+          const start = async list => { await page.reload(); await page.waitForFunction(() => window.__wos && window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy); await page.evaluate(() => __wos.openSheet('inbox')); await row('qa-more0').waitFor({ timeout: 15000 }); await nap(900); if (list === 'sent') { await vis('.ch-list [data-chpill="sent"], .ch-list [data-chtab="sent"]').tap(); await nap(900); } };
+          entry.lifts = []; entry.picked = [];
+          for (const list of ['inbox', 'sent']) {
+            await start(list);
+            await shot('lift-' + list);
+            for (const ms of (process.env.QA_MS || '490,530,600,1200').split(',').map(Number)) for (let y = 160; y <= 800; y += 80) {
+              const on = await page.evaluate(({ y, ROW }) => { const n = document.elementFromPoint(150, y)?.closest('.ch-list')?.contains(document.elementFromPoint(150, y)) && document.elementFromPoint(150, y).closest(ROW); return n ? n.dataset.chopen || n.dataset.chnotif || n.dataset.chsent || n.dataset.chibrecrow : ''; }, { y, ROW });
+              if (!on) continue;
+              const before = acted(); await touch('touchStart', 150, y); await nap(ms); const open = await state(); await touch('touchEnd'); await nap(350); const after = await state();
+              entry.lifts.push([list, ms, y, on, open.menus]);
+              if (after.menus !== 1 || after.rename || after.thread || acted() !== before || !after.acts.length || (open.menus && after.acts.join() !== open.acts.join())) { entry.picked.push({ list, ms, y, on, acts: after.acts, rename: after.rename, menus: after.menus, wrote: acted() - before }); if (entry.picked.length === 1) await shot('lift-picked'); }
+              if (entry.picked.length && entry.picked.at(-1).y === y && entry.picked.at(-1).ms === ms) await start(list); else await shut();
+            }
+            assert.ok(entry.lifts.filter(l => l[0] === list).length >= 4, list + ': rows were held ' + JSON.stringify(entry.lifts));
+          }
+          assert.deepEqual(entry.picked, [], 'a lift picked an action');
+          // A new tap picks: Rename opens its box, Archive archives; and a tap on a row still opens its chat.
+          await vis('.ch-list [data-chpill="inbox"], .ch-list [data-chtab="inbox"]').tap(); await nap(900);
+          const hold = async id => { await row(id).evaluate(n => n.scrollIntoView({ block: 'center' })); await nap(300); const b = await row(id).boundingBox(); await touch('touchStart', 150, b.y + b.height / 2); await nap(490); await touch('touchEnd'); await nap(60); };
+          await hold('qa-more3'); await vis('.ch-sheet [data-rsrename]').tap(); await nap(300); assert.ok((await state()).rename, 'a tap on Rename opens it'); await shut();
+          await hold('qa-more3'); const n = acted(); await vis('.ch-sheet [data-rsact="done"]').tap(); await nap(700); assert.ok(acted() > n && THREADS['qa-more3'].archived, 'a tap on Archive archives');
+          await hold('qa-more4'); await touch('touchStart', 150, 200); await touch('touchEnd'); await nap(400); assert.equal((await state()).menus, 0, 'a tap outside closes it');
+          await nap(700); await row('qa-more4').tap(); await nap(900); assert.ok((await state()).thread, 'a tap opens the chat');
+          assert.equal(entry.errors.length, 0, 'browser errors: ' + entry.errors.join('; ')); entry.pass = true; continue;
+        }
         await press('qa-new'); await nap(500);
         entry.sheet = await page.locator('.ch-sheet').filter({ visible: true }).count();
         entry.acts = await acts(); entry.peek = await peekText();

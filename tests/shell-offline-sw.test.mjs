@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
+import { block } from './fixtures/source-slice.mjs';
 const src = readFileSync(new URL('../web/sw.js', import.meta.url), 'utf8');
 const ORIGIN = 'https://box.example';
 
@@ -203,6 +204,37 @@ test('first visit: the page hands over what it loaded, only this scope\'s own fi
   assert.deepEqual(h.cached().sort(), [ORIGIN + '/wizard-os-home/', ORIGIN + '/wizard-os-home/live.js?v=aaa']);
   await h.message({ type: 'other', urls: [ORIGIN + '/wizard-os-home/live.js?v=zzz'] });
   assert.equal(h.cached().length, 2);
+});
+
+// One online visit is enough (wizard-ux issue 3364): the phone page's own files, the real pwa-install.js and live.js
+// hand-over and the real worker. Red when the page loads more files than are handed over or than the worker keeps.
+test('one online visit saves every file index.html loads, so the next start needs no box', async () => {
+  const read = f => readFileSync(new URL('../web/' + f, import.meta.url), 'utf8'), BASE = ORIGIN + '/wizard-os-home/';
+  const html = read('index.html'), urls = re => [...html.matchAll(re)].map(m => new URL(m[1], BASE).href + '?v=aaaaaaaaaaaa'); // stamped, as served
+  const scripts = urls(/<script\b[^>]*\ssrc="([^"]+)"/g), styles = urls(/<link\b[^>]*rel="stylesheet"[^>]*href="([^"]+)"/g);
+  assert.ok(scripts.length + styles.length > 250, 'the page loads more than the browser lists by default');
+  const h = harness(); h.files.set(BASE, h.page('aaaaaaaaaaaa'));
+  const late = Array.from({ length: 60 }, (_, i) => BASE + 'tweaks/wizard/t' + i + '.js'); // modules no element names
+  const files = [...scripts, ...styles, ...late];
+  for (const f of files) h.files.set(f.split('?')[0], { body: f, headers: {} });
+  // The browser as it is: it lists 250 loaded files unless the page raised that first; one picture is gone.
+  let room = 250; const on = {}, sent = [], entries = () => [...files, BASE + 'gone.png'].slice(0, room).map(name => ({ name }));
+  const worker = { postMessage: m => sent.push(m) }, reg = { active: worker };
+  const window = { addEventListener: (t, f) => { on[t] = f; } }; window.top = window.self = window;
+  const ctx = vm.createContext({ window, URL, Set, console, Date, location: new URL(BASE + '?thread=1'), localStorage: { getItem: () => null, setItem() {} },
+    addEventListener: (t, f) => { on[t] = f; }, performance: { setResourceTimingBufferSize: n => { room = n; }, getEntriesByType: entries },
+    navigator: { serviceWorker: { register: async () => reg, ready: Promise.resolve(reg), addEventListener() {} } },
+    document: { currentScript: { dataset: {}, src: BASE + 'pwa-install.js' }, scripts: scripts.map(src => ({ src })), querySelector: () => null, querySelectorAll: () => styles.map(href => ({ href })) } });
+  vm.runInContext(read('pwa-install.js'), ctx);
+  const live = read('live.js');
+  vm.runInContext(`const KEEP_SW = new URL('sw.js', location.href);\n${block(live, '  function keepShellFiles() {')}\n${live.match(/^  const shellHandOver = .*$/m)?.[0] || ''}\nwindow.WizLive = { shellHandOver: () => shellHandOver() };`, ctx);
+  await on.load(); await new Promise(r => setImmediate(r));
+  assert.ok(sent.length, 'the page handed its files over');
+  for (const m of sent) await h.message({ type: m.type, urls: [...m.urls] });
+  h.setOnline(false);
+  assert.match((await h.get('/wizard-os-home/', { mode: 'navigate' })).body || '', /aaa/, 'the page opens; the missing picture did not hold it back');
+  const missing = []; for (const f of files) if ((await h.get(f.slice(ORIGIN.length))).body !== f) missing.push(f);
+  assert.deepEqual(missing, [], 'every file it loaded is saved');
 });
 
 test('activate clears only this worker\'s older caches', async () => {

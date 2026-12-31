@@ -1,5 +1,6 @@
 """Lightweight private diagnostics HTTP/security/retention tests (no Android build)."""
 import http.client
+import io
 import json
 import re
 from pathlib import Path
@@ -13,6 +14,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import scroll_diagnostics as diag
 import server
 
+ANDROID = Path(__file__).resolve().parents[1] / 'android/app/src/main/java/ai/wizards/os'
+
 
 class DiagnosticsTest(unittest.TestCase):
     def setUp(self):
@@ -22,6 +25,20 @@ class DiagnosticsTest(unittest.TestCase):
         self.body = json.dumps({'schema': 1, 'session': {'model': 'synthetic-fixture'}, 'events': [
             {'seq': 1, 'uptimeMs': 42, 'thread': 'main', 'method': 'scrollBy', 'data': {'y': 120}}]}).encode()
 
+    def kept(self, body):
+        """Stores one report and reads it back."""
+        with patch('sys.stderr', new=io.StringIO()) as self.log:
+            name = diag.store(body if isinstance(body, bytes) else json.dumps(body).encode(), self.root)
+        return json.loads((self.root / name).read_bytes())
+
+    def without(self, session=None, event=None):
+        """What is left of one session field, or of one event, after the box took the report; `dropped` names the rest."""
+        p = json.loads(self.body)
+        p['session'].update(session or {})
+        p['events'] = [event] if event else []
+        got = self.kept(p)
+        return (got['events'][0].get('data') if event else got['session']), got.get('dropped', [])
+
     def test_append_only_private_and_retention(self):
         names = [diag.store(self.body, self.root) for _ in range(55)]
         files = sorted(self.root.glob('*.json'))
@@ -29,8 +46,8 @@ class DiagnosticsTest(unittest.TestCase):
         self.assertEqual(names[5:], [p.name for p in files])
         self.assertTrue(all(p.read_bytes() == self.body and p.stat().st_mode & 0o777 == 0o600 for p in files))
 
-    def test_rejects_size_content_and_schema(self):
-        for body in (b'x' * (diag.LIMIT + 1), b'{}', b'{', self.body.replace(b'"y": 120', b'"text": "no"')):
+    def test_refuses_only_what_is_no_phone_report(self):
+        for body in (b'x' * (diag.LIMIT + 1), b'{}', b'[]', b'{', b'[' * 100000):
             with self.assertRaises(ValueError):
                 diag.store(body, self.root)
         self.assertEqual([], list(self.root.glob('*')))
@@ -62,12 +79,14 @@ class DiagnosticsTest(unittest.TestCase):
         body = json.dumps(payload).encode()
         name = diag.store(body, self.root)
         self.assertEqual(body, (self.root / name).read_bytes())
-        for bad in ({'processExits': [{'reason': '3'}]}, {'processExits': [{'note': 'x'}]},
-                    {'processExits': [{'description': 'd' * 201}]}, {'processExits': [{}] * 21},
-                    {'processExits': [{'reasonName': 'Low Memory!'}]}, {'batteryExempt': 'no'}):
-            p = json.loads(self.body); p['session'].update(bad)
-            with self.assertRaises(ValueError, msg=str(bad)[:60]):
-                diag.store(json.dumps(p).encode(), self.root)
+        for bad, left in (({'processExits': [{'pid': '3', 'status': 7}]}, {'processExits': [{'status': 7}]}),
+                          ({'processExits': [{'note': 'x'}]}, {'processExits': [{}]}),
+                          ({'processExits': [{'description': 'd' * 201}]}, {'processExits': [{}]}),
+                          ({'processExits': [{'reasonName': 'Low Memory!'}]}, {'processExits': [{}]}),
+                          ({'batteryExempt': 'no'}, {})):
+            got, dropped = self.without(bad)
+            self.assertEqual({'model': 'synthetic-fixture', **left}, got)
+            self.assertEqual(1, len(dropped), dropped)
 
     def test_hangs_and_anr_frames_in_the_phone_report(self):
         # wizard-ux#1762: a frozen UI thread (or page process) arrives with the main thread's code locations.
@@ -83,28 +102,24 @@ class DiagnosticsTest(unittest.TestCase):
         name = diag.store(body, self.root)
         self.assertEqual(body, (self.root / name).read_bytes())
         hang = {'at': 1, 'kind': 'main', 'ms': 1, 'frames': []}
-        for bad in ({'hangs': [dict(hang, kind='js')]}, {'hangs': [dict(hang, note='x')]}, {'hangs': [hang] * 11},
-                    {'hangs': [dict(hang, frames=['https://box.example/chat?q=secret'])]},
-                    {'hangs': [dict(hang, frames=['x' * 201])]}, {'hangs': [dict(hang, frames=['a'] * 41)]},
-                    {'hangs': [dict(hang, ms='7s')]}, {'processExits': [{'frames': ['"quoted text"']}]}):
-            p = json.loads(self.body); p['session'].update(bad)
-            with self.assertRaises(ValueError, msg=str(bad)[:60]):
-                diag.store(json.dumps(p).encode(), self.root)
+        # A kind a newer app adds is kept; an unsafe piece goes and the rest of the hang stays (wizard-ux issue 3263).
+        self.assertEqual(({'model': 'synthetic-fixture', 'hangs': [dict(hang, kind='gpu-lost')]}, []),
+                         self.without({'hangs': [dict(hang, kind='gpu-lost')]}))
+        for bad, name in ((dict(hang, note='x'), 'note'), (dict(hang, frames=['https://box.example/chat?q=secret']), 'frames'),
+                          (dict(hang, frames=['x' * 201]), 'frames'), (dict(hang, ms='7s'), 'ms'), (dict(hang, frames=['"quoted text"']), 'frames')):
+            got, dropped = self.without({'hangs': [bad]})
+            self.assertEqual([f'session.hangs.{name}'], dropped)
+            self.assertEqual([{k: v for k, v in hang.items() if k != 'ms' or name != 'ms'}], got['hangs'])
+            self.assertIn(f'kept without: session.hangs.{name}', self.log.getvalue())
 
     def test_every_rebuild_kind_the_phone_writes_reaches_the_box(self):
         # Wizard-messenger issue 598: the phone saved "the page ignored taps" as kind "touch" and the box refused the
-        # whole report, so no restart reason ever arrived. The box takes exactly the kinds the phone's HangLog writes.
-        src = Path(__file__).resolve().parents[1] / 'android/app/src/main/java/ai/wizards/os'
-        log = (src / 'HangLog.java').read_text()
-        kinds = re.search(r'KINDS = \{([^}]*)\}', log).group(1)
-        self.assertEqual(tuple(re.findall(r'"([a-z]+)"', kinds)), diag.HANG_KINDS)
-        written = set()
-        for name in ('HangWatch.java', 'MainActivity.java', 'HangLog.java'):
-            text = (src / name).read_text()
-            written |= set(re.findall(r'\.kind = "([a-z]+)"', text))
-            written |= set(re.findall(r'pageRebuilt\([^,]+, "([a-z]+)"', text))
-        self.assertTrue({'main', 'webview', 'touch', 'renderer', 'silent'} <= written, written)
-        self.assertTrue(written <= set(diag.HANG_KINDS), written)
+        # whole report, so no restart reason ever arrived. Every kind HangLog writes is sent here.
+        log = (ANDROID / 'HangLog.java').read_text()
+        kinds = re.findall(r'"([a-z]+)"', re.search(r'KINDS = \{([^}]*)\}', log).group(1))
+        self.assertTrue({'main', 'webview', 'touch', 'renderer', 'silent', 'load'} <= set(kinds), kinds)
+        hangs = [{'at': 1795775905000, 'kind': kind, 'ms': 4200, 'frames': ['main window']} for kind in kinds]
+        self.assertEqual(({'model': 'synthetic-fixture', 'hangs': hangs}, []), self.without({'hangs': hangs}))
         payload = json.loads(self.body)
         payload['session'].update(hangs=[
             {'at': 1795775905000, 'kind': 'touch', 'ms': 4200, 'frames': [
@@ -116,26 +131,47 @@ class DiagnosticsTest(unittest.TestCase):
         body = json.dumps(payload).encode()
         self.assertEqual(body, (self.root / diag.store(body, self.root)).read_bytes())
 
-    def test_capture_render_pause_flag(self):
-        ok = json.dumps({'schema': 1, 'session': {}, 'events': [
-            {'seq': 1, 'uptimeMs': 1, 'thread': 'main', 'method': 'capture.render', 'data': {'pauseWanted': True}}]}).encode()
-        self.assertTrue(diag.store(ok, self.root))
-        for bad in [{'method': 'capture.render', 'data': {'pauseWanted': 'yes'}},
-                    {'method': 'scrollBy', 'data': {'pauseWanted': True}}]:
-            body = json.dumps({'schema': 1, 'session': {}, 'events': [dict(seq=1, uptimeMs=1, thread='main', **bad)]}).encode()
-            with self.assertRaises(ValueError): diag.store(body, self.root)
-
-    def test_capture_detail_rejects_text_urls_and_unbounded_fields(self):
+    def test_every_event_and_reach_field_the_app_sends_is_kept(self):
+        # Wizard-ux issue 3263: Phone 0.10.140 added "window" to its events and the box refused every report for days.
+        # EVENTS holds a real value for each field MainActivity records; a field added there without one here fails.
+        window = 'app-session:wizard-messenger'
+        events = [('Activity.onWindowFocusChanged', {'hasFocus': True, 'window': 'main'}),
+                  ('Activity.onTopResumedActivityChanged', {'top': True, 'window': window}),
+                  ('Activity.onConfigurationChanged', {'orientation': 1, 'widthDp': 412, 'heightDp': 915, 'densityDpi': 560}),
+                  ('arm', {'reason': 'window-focus-lost'}), ('Reach.connecting', {'window': window, 'skipped': True}),
+                  ('Reach.noPaint', {'window': window, 'health': -1, 'hung': False, 'failed': True, 'answered': False, 'marks': 1,
+                                     'recoveries': 0, 'decision': 'CANT_REACH', 'deviceNet': 'online'}),
+                  ('Reach.fresh', {'window': window, 'why': 'box answers'}), ('Reach.restart', {'window': window, 'safe': True, 'taps': 2}),
+                  ('Reach.health', {'window': window, 'status': 502}), ('Reach.landed', {'window': window, 'ms': 812, 'recoveries': 0}),
+                  ('Reach.quiet-retry', {'window': window, 'try': 1, 'after': 900, 'error': 'net::ERR_NETWORK_CHANGED'}),
+                  ('Reach.offline', {'window': window, 'why': 'TAILSCALE_OFF', 'error': 'other', 'deviceNet': 'offline'})]
+        source = (ANDROID / 'MainActivity.java').read_text()
+        calls = re.findall(r'reachEvent\("[^"]+", (.*?)\);|ScrollCaptureDiagnostics\.fields\((.*?)\)\);', source, re.S)
+        # Keys and values alternate: a key is a quoted word at the start of the list or after a value's comma.
+        sent = {key for call in calls for key in re.findall(r'"([A-Za-z]+)"\s*,', ''.join(call))}
+        self.assertTrue({'window', 'decision', 'hasFocus', 'densityDpi'} <= sent, sent)
+        self.assertEqual(set(), sent - {key for _, data in events for key in data})
+        reach = {'at': 1764000000000, 'why': 'NOT_ANSWERING', 'error': 'net::ERR_CONNECTION_TIMED_OUT', 'health': 502, 'network': True,
+                 'vpn': True, 'restarts': 1, 'safe': True}
+        fields = re.search(r'FIELDS = \{([^}]*)\}', (ANDROID / 'ReachReport.java').read_text()).group(1)
+        self.assertEqual(set(re.findall(r'"([a-z]+)"', fields)), set(reach))
         payload = json.loads(self.body)
-        for detail in ({'text':'private'}, 'https://private.invalid',
-                       {'scroller':'div','port':[0,0,412,800],'vh':800,'vw':412,'vv':None,
-                        'band':[0,800],'floaters':['button#private text'],'blockers':[]}):
-            payload['events'] = [{'method':'search.detail','data':{'detail':detail}}]
-            with self.assertRaises(ValueError): diag.store(json.dumps(payload).encode(), self.root)
-        for data in ({'ok':'private'}, {'granted':'https://private.invalid'}, {'ours':'chat text'}):
-            payload['events'] = [{'method':'start.result','data':data}]
-            with self.assertRaises(ValueError): diag.store(json.dumps(payload).encode(), self.root)
-        self.assertEqual([], list(self.root.glob('*')))
+        payload['session'].update(reach=reach)
+        payload['events'] = [{'seq': n, 'uptimeMs': n, 'thread': 'main', 'method': method, 'data': data,
+                              'callers': ['android.view.ViewRootImpl.performTraversals']} for n, (method, data) in enumerate(events, 1)]
+        body = json.dumps(payload).encode()
+        self.assertEqual(body, (self.root / diag.store(body, self.root)).read_bytes())
+
+    def test_page_text_and_urls_never_land(self):
+        for data, left, name in (
+                ({'detail': {'text': 'private'}}, {'detail': {}}, 'detail.text'), ({'detail': 'https://private.invalid'}, {}, 'detail'),
+                ({'detail': {'scroller': 'div', 'floaters': ['button#private text']}}, {'detail': {'scroller': 'div', 'floaters': []}}, 'detail.floaters'),
+                ({'ok': 'private'}, {}, 'ok'), ({'granted': 'https://private.invalid'}, {}, 'granted'), ({'ours': 'chat text'}, {}, 'ours'),
+                ({'window': 'https://private.invalid'}, {}, 'window'), ({'private chat': 1}, {}, '?'), ({'y': 120, 'text': 'private'}, {'y': 120}, 'text')):
+            got, dropped = self.without(event={'method': 'start.result', 'data': data})
+            self.assertEqual((left, [f'events.data.{name}']), (got, dropped))
+            self.assertNotIn('private', self.log.getvalue())
+        self.assertFalse(any(b'private' in p.read_bytes() for p in self.root.glob('*.json')))
 
     def test_http_origin_size_append_and_no_read(self):
         httpd = server.ThreadingHTTPServer(('127.0.0.1', 0), server.Handler)

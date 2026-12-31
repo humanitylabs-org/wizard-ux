@@ -40,14 +40,14 @@ card in the middle with the wallpaper around it; phone: a sheet rising from the 
   card, at least 80 px clear of the right edge.
 - "+ New chat" (`#new`): a frosted pill with an aqua circle holding "+"; it calls `compose.open()`.
 - Three groups, each a frosted pill heading with a coloured dot and count (amber "Needs you", aqua "Working", grey
-  "Done") over a grid: `#g-needs` (needs-you), `#g-working` (working), `#g-done` (ready and snoozed). One column on a
+  "Ready") over a grid: `#g-needs` (needs-you), `#g-working` (working), `#g-done` (ready and snoozed). One column on a
   phone, `auto-fill minmax(300px, 1fr)` from 640 px. Each empty group shows a frosted line ("Nothing is waiting on
   you." etc.); no chats at all: "No chats yet. Tap New chat to start one."
 - Each chat is a frosted pane (`button.pane[data-id]`, 20 px corners): a 44 px gradient orb with the title's initial
   (colours from a hash of the id), the title (17 px semibold, extra bold with an aqua dot when unread), and a line
   with a tag and the time ("4 min ago"). Needs-you: an amber edge and glow and an amber "Needs you" tag with dark ink.
-  Working: an aqua spinning arc around the orb and an outlined "Working" tag. Done: "New reply", "Snoozed" (greyed
-  orb) or "Done". Tap: `chats.open(id, pane)`. At most 60, repainted each minute, focus kept (the `made` Map).
+  Working: an aqua spinning arc around the orb and an outlined "Working" tag. Ready: "New reply", "Snoozed" (greyed
+  orb) or "Ready". Tap: `chats.open(id, pane)`. At most 60, repainted each minute, focus kept (the `made` Map).
 - App dock (`nav#dock`, a solid dark pill, fully round: a fixed panel with text is never see-through, wizard-ux#2840): pill buttons (`.app[data-app]`) with a 32 px round icon (the app's
   initial on an aqua-to-blue gradient under the `img`, which hides on error) and the name; badges white on `#c0262d`.
   Phone: fixed along the bottom above the safe area, scrolling sideways inside itself. Desktop: bottom centre, starting
@@ -63,3 +63,10 @@ and Settings (right), and nothing the owner needs is left at the top (LOOKS.md, 
 ## Start
 `Promise.all([theme.get → wallpaper, chats.list → paint, apps.list → dock]).finally(ready)`, then `chats.watch` keeps
 the panes current.
+
+## Sent
+The main screen draws only chats in the owner's Inbox and Working ones. Chats he is done with (`place` "sent" in
+`chats.list`) wait behind one button, `#wl-sent`, with their count: bottom right, clear of Wizard's own Home and
+Settings. `WizardLook.sent.mount(button)` draws the button and its list and gives back `keep(rows)`: the rows for the
+main screen. Tap: the list opens over the Look; a tap on a row opens that chat; Back to Inbox, Esc or Back closes it.
+Colours: `--wl-bg`, `--wl-ink` and `--wl-accent` on `body`.

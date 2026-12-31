@@ -64,3 +64,52 @@ html:root .msg.a .ch-rb-send:focus-visible { outline: 2px solid var(--wz-accent)
 html:root .msg.a .ch-rb.ch-rb-acts .ch-rb-err { flex: 0 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; font-size: .82em; line-height: 1.35; color: var(--wz-danger, var(--wz-text)); overflow-wrap: anywhere; }
 html:root .msg.a .ch-rb.ch-rb-acts .ch-rb-retry { min-height: 32px; padding: 4px 12px; border: 1px solid var(--wz-border); border-radius: 10px; background: var(--wz-surface-raised, var(--wz-surface)); color: var(--wz-text); font: inherit; font-weight: 600; cursor: pointer; }
 html:root .msg.a .ch-rb.ch-rb-acts .ch-rb-retry:focus-visible { outline: 2px solid var(--wz-accent); outline-offset: 2px; }
+/* Set a reminder's row note (wizard-ux issue 3230, on for everyone): the picker is core/scheduled-reminders.js remind(). */
+html:root .msg.a .ch-rb .ch-rb-remind { flex: 0 0 100%; margin: 0; font-size: .82em; line-height: 1.35; color: var(--wz-text-muted, var(--ink-3)); overflow-wrap: anywhere; }
+/* Accent reply buttons (wizard-ux#3231), on for everyone (Robert's own UX change, approved via show-and-tell,
+ * 23 Dec 2026): tap-to-answer rows (.ch-rb) and first-chat choices (.ch-choices, never onboarding's own .cob-btns
+ * choices) wear the skin's accent. Every button is a transparent accent outline; the one the agent marked `primary`
+ * (class pri, at most one per row) is a solid accent fill with the on-accent label until another button of its row is
+ * picked. Picked = filled with its tick, the rest dimmed outlines; one height per row. */
+html:root .msg.a :is(.ch-rb .ch-rb-btn, .ch-choices:not(.cob-btns) button) {
+  min-height: 44px; padding: 10px 16px; border: 1.5px solid var(--wz-accent); border-radius: 12px; background: transparent;
+  color: var(--wz-text); font-weight: 600;
+}
+html:root .msg.a .ch-rb .ch-rb-btn:not(.on):is(:not(.pri), .dim):not(:disabled):hover,
+html:root .msg.a .ch-choices:not(.cob-btns) button:not(:disabled):hover {
+  background: color-mix(in srgb, var(--wz-accent) 14%, transparent);
+}
+html:root .msg.a .ch-rb .ch-rb-btn:is(.on, .pri:not(.dim)) {
+  background: var(--wz-accent); border-color: var(--wz-accent); color: var(--wz-on-accent, var(--wz-base));
+}
+html:root .msg.a .ch-rb .ch-rb-btn.dim { opacity: .55; }
+html:root .msg.a :is(.ch-rb .ch-rb-btn, .ch-choices:not(.cob-btns) button):disabled:not(.on) { opacity: .5; }
+html:root .msg.a :is(.ch-rb .ch-rb-btn, .ch-choices:not(.cob-btns) button):focus-visible {
+  outline: 2px solid var(--wz-accent); outline-offset: 3px;
+}
+/* Softer secondary replies (wizard-ux#3240, Robert's revised reply-button design, on for everyone after a
+ * show-and-tell yes, 24 Dec 2026): before anything is picked, in a tap-to-answer row (.ch-rb) where the agent marked
+ * one button primary (class pri), the outlined alternatives' labels use the skin's secondary text colour, Nebula's
+ * approved lavender. The accent outline, the filled recommendation, equal rows and picked rows (on = picked, dim =
+ * the rest) are unchanged above. Under a Look (data-look) Nebula's own lavender steps aside for the Look's secondary
+ * text colour. */
+html:root .msg.a .ch-rb:has(> .ch-rb-btn.pri:not(.dim, .on)):not(:has(> .ch-rb-btn.on)) > .ch-rb-btn:not(.pri) {
+  color: var(--ch-rb-soft, var(--wz-text-secondary, var(--wz-text)));
+}
+html:root[data-skin="nebula"]:not([data-look]) .msg.a .ch-rb { --ch-rb-soft: color(srgb 0.7137 0.6157 0.8078); }
+/* Stacked questions as radio lists (humanitylabs-org/wizard-ux#3255, on for everyone, switch removed;
+ * core/action-cards.js rbListHtml draws the class, on the phone shell only): the question stays at the message's
+ * left edge, its answers sit 16 px in, circles in one column and labels in another, a quiet line from the label on
+ * between rows. The accent is only the picked circle. */
+html:root .msg.a .ch-rb.ch-rb-list { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0; }
+html:root .msg.a .ch-rb.ch-rb-list > .ch-rb-ask { flex: none; margin: 0 0 2px; }
+html:root .msg.a .ch-rb-list > .ch-rb-opt { display: flex; align-items: flex-start; gap: 12px; min-height: 44px; margin: 0 0 0 16px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--wz-text); font: inherit; line-height: 1.35; text-align: left; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+html:root .msg.a .ch-rb-list .ch-rb-dot { flex: none; box-sizing: border-box; width: 18px; height: 18px; margin-top: 13px; border: 1.5px solid var(--wz-text-secondary, var(--wz-text)); border-radius: 50%; }
+html:root .msg.a .ch-rb-list .on > .ch-rb-dot { border: 5.5px solid var(--wz-accent); }
+html:root .msg.a .ch-rb-list .ch-rb-lab { flex: 1 1 0; min-width: 0; align-self: stretch; box-sizing: border-box; padding: 11px 0; overflow-wrap: anywhere; }
+html:root .msg.a .ch-rb-list > .ch-rb-opt + .ch-rb-opt > .ch-rb-lab { border-top: 1px solid var(--wz-border); }
+html:root .msg.a .ch-rb-list > .ch-rb-opt:not(:disabled):active { background: var(--wz-surface); }
+html:root .msg.a .ch-rb-list > .ch-rb-opt:disabled { cursor: default; }
+html:root .msg.a .ch-rb-list > .ch-rb-opt:disabled:not(.on) { opacity: .6; }
+html:root .msg.a .ch-rb-list > .ch-rb-opt[aria-busy="true"] { cursor: progress; }
+html:root .msg.a .ch-rb-list > .ch-rb-opt:focus-visible { outline: 2px solid var(--wz-text); outline-offset: 2px; border-radius: 6px; }

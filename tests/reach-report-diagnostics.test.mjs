@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 // Wizard-ux issue 2313: the phone's Send a report (can't-reach screen) rides in the private diagnostics report. The box
-// keeps exactly the reach fields (numbers and short codes), and refuses anything else, so no page text or URL lands.
+// keeps numbers and short codes and leaves anything else out, so no page text or URL lands.
 const root = new URL('..', import.meta.url).pathname;
 const store = body => {
   const dir = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'ux2313-'));
@@ -35,15 +35,18 @@ test('the box keeps a reach report from the phone', () => {
   assert.equal(store(report({ ...reach, health: -1, error: '' })).ok, true);
 });
 
-test('the box refuses a reach report with anything else in it', () => {
-  for (const bad of [
-    { ...reach, url: 'https://wizard.example/x' },
-    { ...reach, error: 'https://wizard.example/secret' },
-    { ...reach, why: 'SOMETHING' },
-    { ...reach, health: '200' },
-    { ...reach, health: 1000 },
-    { ...reach, vpn: 'yes' },
-    (({ safe, ...r }) => r)(reach),
-    'not an object',
-  ]) assert.deepEqual(store(report(bad)), { ok: false, error: 'reach' }, JSON.stringify(bad));
+test('a reach report with something unsafe in it is kept without that piece, and says which', () => {
+  for (const [bad, left, name] of [
+    [{ ...reach, url: 'https://wizard.example/x' }, reach, '.url'],
+    [{ ...reach, error: 'https://wizard.example/secret' }, (({ error, ...r }) => r)(reach), '.error'],
+    [{ ...reach, health: '200' }, (({ health, ...r }) => r)(reach), '.health'],
+    ['not an object', undefined, ''],
+  ]) {
+    const r = store(report(bad));
+    assert.equal(r.ok, true, r.error);
+    const saved = JSON.parse(r.saved);
+    assert.deepEqual([saved.session.reach, saved.dropped], [left, ['session.reach' + name]], JSON.stringify(bad));
+  }
+  // A reason a newer app adds is kept (wizard-ux issue 3263).
+  assert.equal(JSON.parse(store(report({ ...reach, why: 'SOMETHING' })).saved).session.reach.why, 'SOMETHING');
 });

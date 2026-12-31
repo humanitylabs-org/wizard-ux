@@ -38,7 +38,7 @@ teal desktop around it; on a phone the whole screen.
   app's initial in black (the app's icon `img alt=""` laid over it, hidden when missing or broken), the name in white
   13 px on the teal under it (4.8:1), a red #c0262d badge with white text top right. Focus: navy label, dotted
   outline. Phone: a grid along the top with 64 px clear on the right; desktop: a column down the left that wraps.
-- Three windows, `#w-needs` "Needs you", `#w-working` "Working", `#w-done` "Done": raised grey frame, a 26 px title
+- Three windows, `#w-needs` "Needs you", `#w-working` "Working", `#w-done` "Ready": raised grey frame, a 26 px title
   bar (navy #000080 to #1a3a8a gradient, white bold 14 px title, a small drawn icon on the left) with three
   decorative aria-hidden buttons `_ □ ×` on the right; a sunken white list field with a grey "Name | Time" header,
   rows, and a status bar ("2 chats · 1 unread").
@@ -46,8 +46,8 @@ teal desktop around it; on a phone the whole screen.
   right ("4 min", "3 h", "1 d"; "Snoozed" for snoozed). Icons: needs you a yellow warning triangle with a black "!",
   working a navy hourglass with sand that flips every 2.4 s, done a lined page (a green dot when the reply is unread),
   snoozed a small clock face. Focus or press: navy row, white text. `aria-label` "title: state, time" with the states
-  "Waiting for your answer", "Working on it", "New reply", "Snoozed", "Done". Tap: `chats.open(id, row)`.
-- Empty windows say "Nothing needs you right now.", "Nothing is working at the moment.", "No finished chats yet." at
+  "Waiting for your answer", "Working on it", "New reply", "Snoozed", "Ready". Tap: `chats.open(id, row)`.
+- Empty windows say "Nothing needs you right now.", "Nothing is working at the moment.", "Nothing new to read." at
   the top of the field. No chats at all: a raised note with a blue "i" above the windows: "No chats yet. Click New
   chat to start one."
 - Phone (under 760 px): windows stacked full width with a little gap, the page scrolls; 60 px clear at the bottom
@@ -67,3 +67,10 @@ owner needs is left at the top (LOOKS.md, the phone menu at the bottom).
 Load `options.get` (and `options.watch`), `chats.list`, `apps.list`; paint (at most 60 rows, one button per chat
 kept in a Map so focus survives repaints); call `ready()` within 5 s via `Promise.all(...).finally()`; then
 `chats.watch` keeps the windows current and a repaint every minute keeps the times right.
+
+## Sent
+The main screen draws only chats in the owner's Inbox and Working ones. Chats he is done with (`place` "sent" in
+`chats.list`) wait behind one button, `#wl-sent`, with their count: bottom right, clear of Wizard's own Home and
+Settings. `WizardLook.sent.mount(button)` draws the button and its list and gives back `keep(rows)`: the rows for the
+main screen. Tap: the list opens over the Look; a tap on a row opens that chat; Back to Inbox, Esc or Back closes it.
+Colours: `--wl-bg`, `--wl-ink` and `--wl-accent` on `body`.

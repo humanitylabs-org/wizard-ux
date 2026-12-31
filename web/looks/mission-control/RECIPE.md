@@ -39,7 +39,7 @@ with pale green ink). Desktop: a side panel on the right with the wall beside it
 
 ## Feeds (one `<button data-id>` per chat, at most 48, newest first)
 - A grid row: a 12 px round lamp on the left, the title (up to two lines), a status tag on the right; below, a feed line in
-  caps and the time as "T+10M" / "T+2H" / "T+3D". aria-label "<title>: needs you | working | done | snoozed".
+  caps and the time as "T+10M" / "T+2H" / "T+3D". aria-label "<title>: needs you | working | ready | snoozed".
 - `working` (LIVE): the lamp blinks hard green/dark once a second; the feed line starts with a green "> " and ticks
   every second through DOWNLINK ACTIVE / TELEMETRY STREAMING / PROCESSING plus a changing six-digit hex code.
 - `needs-you` (ALERT): amber left edge and tint, an amber lamp that pulses, a filled amber "ALERT" tag, amber feed
@@ -64,3 +64,10 @@ Ink `#b9f7c8`, dim text `#7fb592`, snoozed `#8fb39b` and amber `#ffb02e` / `#e8b
 ## Start
 Load `options.get` (and `options.watch`), `chats.list`, `apps.list`; paint; `ready()` after the first draw; then
 `chats.watch` keeps the wall current. A one-minute repaint keeps the T+ times right.
+
+## Sent
+The main screen draws only chats in the owner's Inbox and Working ones. Chats he is done with (`place` "sent" in
+`chats.list`) wait behind one button, `#wl-sent`, with their count: bottom right, clear of Wizard's own Home and
+Settings. `WizardLook.sent.mount(button)` draws the button and its list and gives back `keep(rows)`: the rows for the
+main screen. Tap: the list opens over the Look; a tap on a row opens that chat; Back to Inbox, Esc or Back closes it.
+Colours: `--wl-bg`, `--wl-ink` and `--wl-accent` on `body`.

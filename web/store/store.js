@@ -11,7 +11,7 @@ await window.WosAppSetup.ready;
 const Setup = window.WosAppSetup;
 import {sourceLabel, installedOnlyApps} from './store-source.js';
 import {parseInstallLink, installShareLink} from './install-link.js';
-import {getBuild, buildState, buildSheet, failReason, askText, CHANGED} from './store-build.js';
+import {getBuild, buildOperation, buildSheet, failReason, askText, place, CHANGED} from './store-build.js';
 import {adoptAppearance} from './store-appearance.js';
 import {renderInstallResult, successMessage} from './store-install-result.js';
 import {nudgeDue, nudgeHtml, nudgeStatus, personalApp, providerWord, withStandard} from './store-private-nudge.js';
@@ -442,21 +442,40 @@ import {nudgeDue, nudgeHtml, nudgeStatus, personalApp, providerWord, withStandar
     if (linkOpen(entry)) showLinkSheet();
   }
   function installBuild(entry) {
-    const {build, sha256} = entry.build, st = buildState(entry.build, entry);
-    if (S.updating || !['new','update'].includes(st)) return;
-    entry.operation = st === 'new' ? 'install' : 'update'; entry.busy = true; showLinkSheet();
+    const {build, sha256} = entry.build, op = buildOperation(entry.build, entry);
+    if (S.updating || !op) return;
+    entry.operation = op.operation; entry.busy = true; showLinkSheet();
     const name = entry.info?.name || build;
     if (framed && entry.operation === 'install') try { parent.postMessage({ type: 'wizard:app-installing', id: build, job: build, name, view: true }, location.origin); } catch (_) {}
-    finishBuild(entry, installRelease({ id: build, source: 'build', build, sha256, operation: entry.operation }));
+    finishBuild(entry, installRelease({ id: build, source: 'build', build, sha256, ...op }));
+  }
+  // The build as it runs now (its own app or the copy next to the Store's), told to the shell around this window too.
+  async function readBuild(entry) {
+    Object.assign(entry, await getBuild(entry.build.build));
+    try { await parent.WizCore?.refreshPreviews?.(); } catch (_) {}
+  }
+  async function saveBuild(entry) {
+    if (entry.saving) return;
+    const at = place(entry.info, entry.build.build);
+    entry.saving = true; entry.error = ''; showLinkSheet();
+    try {
+      const r = await ownerRequest('store-install/_previews/' + encodeURIComponent(at.id) + '/save', { method: 'POST', body: {} });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Couldn’t save it (${r.status}).`);
+      try { if (framed) parent.postMessage({ type: 'wizard:apps-changed', id: at.id }, location.origin); } catch (_) {}
+      await readBuild(entry); await load(true);
+      toast(`<b>${esc(at.name)} is in your Apps</b>`);
+    } catch (err) { entry.error = err.message || 'Couldn’t save it.'; }
+    entry.saving = false; if (linkOpen(entry)) showLinkSheet();
   }
   async function finishBuild(entry, job) {
-    const id = entry.build.build, name = entry.info?.name || id;
+    const {id, name} = place(entry.info, entry.build.build);
     try {
       const j = await job;
       try { if (framed) parent.postMessage({ type: 'wizard:apps-changed', id }, location.origin); } catch (_) {}
       await load(true);
       entry.busy = false;
-      if (j.note === 'already current') { entry.info = {...(entry.info || {}), installed: {sha256: entry.build.sha256}}; if (linkOpen(entry)) showLinkSheet(); return; }
+      if (entry.operation === 'preview') { await readBuild(entry); if (linkOpen(entry)) showLinkSheet(); return; }   // Save and Open
+      if (j.note === 'already current') { const i = entry.info || {}, installed = {sha256: entry.build.sha256}; entry.info = i.copy ? {...i, copy: {...i.copy, installed}} : {...i, installed}; if (linkOpen(entry)) showLinkSheet(); return; }
       if (linkOpen(entry)) pop();
       toast(`<b>${esc(name)} is in your Apps</b>`);
       if (framed) openInShell(id);
@@ -763,8 +782,9 @@ import {nudgeDue, nudgeHtml, nudgeStatus, personalApp, providerWord, withStandar
     const li = e.target.closest('[data-link-install]'); if(li) { install(S.link?.app); return; }
     if (S.link?.build) {
       if (e.target.closest('[data-build-install]')) { installBuild(S.link); return; }
+      if (e.target.closest('[data-build-save]')) { saveBuild(S.link); return; }
       if (e.target.closest('[data-build-ask]')) { askAgent(S.link); return; }
-      if (e.target.closest('[data-build-open]')) { if (framed) openInShell(S.link.build.build); else toast('<b>Open it from your apps.</b>'); return; }
+      if (e.target.closest('[data-build-open]')) { if (framed) openInShell(place(S.link.info, S.link.build.build).id); else toast('<b>Open it from your apps.</b>'); return; }
     }
     const rm = e.target.closest('[data-remove]'); if (rm) { e.stopPropagation(); openRemove(rm.dataset.remove); return; }
     const rc = e.target.closest('[data-remove-confirm]'); if (rc) { e.stopPropagation(); if (!rc.disabled) confirmRemove(); return; }

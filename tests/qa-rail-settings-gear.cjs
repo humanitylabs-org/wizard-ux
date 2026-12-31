@@ -32,8 +32,8 @@ const shot = (page, name) => out && page.screenshot({ path: path.join(out, name 
     try {
       await rest(page);
       const r = await foot(page); report.rest = r; await shot(page, 'strip');
-      assert.deepEqual(r.map(p => p.cls.split(' ')[0]), ['aad-vset', 'aad-tidy'], 'gear at the foot, above Tidy');
-      const [gear, tidy] = r;
+      assert.deepEqual(r.map(p => p.cls.split(' ')[0]), ['aad-vmeter', 'aad-vmline', 'aad-vset', 'aad-tidy'], 'the AI usage meter, then the gear above Tidy');
+      const [, , gear, tidy] = r;
       assert.ok(gear.shown && gear.iconTop && gear.y + gear.h <= tidy.y + 1 && gear.x >= 0 && gear.icon.x < 56, 'gear icon on the strip ' + JSON.stringify(gear));
       assert.equal(gear.label, 'Settings (⌥S)');
       assert.equal(await settingsOpen(page), false, 'Settings closed at the start');
@@ -55,7 +55,7 @@ const shot = (page, name) => out && page.screenshot({ path: path.join(out, name 
       await hover(page);
       await page.evaluate(() => document.querySelector('.aad-tidy').click()); await nap(500);
       const t = await foot(page); report.tidy = t.map(p => p.cls.split(' ')[0]);
-      assert.deepEqual(report.tidy, ['aad-vset', 'aad-tidyx', 'aad-tidy'], 'gear stays above Tidy with Tidy open');
+      assert.deepEqual(report.tidy, ['aad-vmeter', 'aad-vmline', 'aad-vset', 'aad-tidyx', 'aad-tidy'], 'gear stays above Tidy with Tidy open');
       await page.keyboard.press('Escape'); await nap(400);
     } finally { await b.context.close(); }
     // narrower window: the app bar leaves it out

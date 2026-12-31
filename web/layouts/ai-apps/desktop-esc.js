@@ -7,7 +7,7 @@
  * on the same variables, so every read and write is live. desktop.js's own imports are imported here again from the
  * same modules. The body below keeps desktop.js's indentation so `git log -L` and patches port over. */
 import { tidySentence } from './parts.js';
-export function escPart({ aadVars, api, chatBack, chatsEl, closeMenu, closeTidy, cTop, doc, el, feedBack, goApp, linkBack, listBack, one, oneApp, oneSplit, paintList, paintTidy, panes, pTop, side, tidyBtn, tidyKey, vtFoot, windowMode }) {
+export function escPart({ aadVars, api, gbar = () => null, chatBack, chatsEl, closeMenu, closeTidy, cTop, doc, el, feedBack, goApp, hidePanel, linkBack, listBack, one, oneApp, oneSplit, paintList, paintTidy, panes, pTop, side, tidyBtn, tidyKey, vtFoot, windowMode }) {
   let paintTop; // late-bound: desktop.js declares these after the call, see bindLate
   function openTidy() {
     if (aadVars.tidyPop) { closeTidy(); return; } closeMenu();
@@ -41,6 +41,18 @@ export function escPart({ aadVars, api, chatBack, chatsEl, closeMenu, closeTidy,
   api.listen(doc, 'focusin', rememberSurface, true);
   api.back.surface?.(() => {
     // Shared registry has already offered recording and transient overlays.
+    // Full screen in the Apps column's split (wizard-ux issue 3237): Esc steps back inside the side it shows first (a
+    // chat from a link or a channel's feed, an app's own Back), then Split View again, the Apps column as it was
+    // (before the pane model's Full screen: a mode 'full' saved by an older version never takes this Esc)
+    const gb = typeof gbar === 'function' ? gbar() : null;
+    if (gb?.inFull?.()) {
+      if (!aadVars.pane && ((typeof linkBack === 'function' && linkBack()) || feedBack())) { chatBack(); return true; }
+      const frame = aadVars.pane?.el?.querySelector?.('iframe');
+      const r = frame ? globalThis.WizAppServices?.back?.(frame, () => gb.leaveFull()) : null;
+      // ('pending': the app answers later and at its root the split comes back then; 'stay': a Back already asked)
+      if (r === 'handled' || r === 'pending' || r === 'stay') return true;
+      gb.leaveFull(); return true;
+    }
     if (panes.get().mode === 'full') {
       // A channel post's thread full screen: Esc is its "‹ # channel" Back, the feed again and still full screen
       // (wizard-ux issue 1325: going back never changes the owner's view). Full screen shows only the focused slot, so
@@ -61,8 +73,15 @@ export function escPart({ aadVars, api, chatBack, chatsEl, closeMenu, closeTidy,
     // Do not consume its Back: the shell's focused-window fallback owns that app.
     if (a?.tagName === 'IFRAME' && !aadVars.pane?.el?.contains(a)) return false;
     const appFocused = !!aadVars.pane && (aadVars.pane.el.contains(a) || pTop.contains(a) || (lastSurface === 'app' && !chatsEl()?.contains(a)));
-    // (an app with nothing to step back in: a Look that opened it comes back, issue 3095; the app stays open)
-    if (appFocused) { if (!api.apps.back?.(aadVars.pane.id)) globalThis.WosSkinHost?.closed?.('back:root'); }
+    // An app with nothing to step back in (now, or when a sandboxed app answers later): Esc is the pane's − "Hide (Esc),
+    // it keeps running" (wizard-ux issue 3226); hidePanel tells a Look that opened it to come back (issue 3095).
+    if (appFocused) {
+      const was = aadVars.pane, frame = was.el.querySelector?.('iframe');
+      const hide = () => { if (aadVars.pane === was) hidePanel(); };
+      const r = frame ? globalThis.WizAppServices?.back?.(frame, hide) : null;
+      if (r === 'handled') globalThis.WosSkinHost?.closed?.('back:handled');
+      else if (r !== 'pending' && r !== 'stay') hide(); // 'stay': a back already asked; 'pending': the app answers later
+    }
     // one app at a time, the chat alone (narrower than ONE.split): one level up is the list it came from (a post from a
     // channel's feed has its own "‹ # channel" first); at the list (the root) Back goes to the app that was in front
     // before Chats, while it is open (wizard-ux issues 1314, 1452), else it stays put: never out of Wizard

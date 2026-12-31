@@ -7,7 +7,7 @@
  * on the same variables, so every read and write is live. desktop.js's own imports are imported here again from the
  * same modules. The body below keeps desktop.js's indentation so `git log -L` and patches port over. */
 import { sharedList } from './parts.js';
-export function sidetabsPart({ aadVars, actOn, api, el, flip, foot, head, icon, one, oneSplit, panes, rail, readSessions, scroll, side }) {
+export function sidetabsPart({ aadVars, actOn, api, el, flip, foot, gbar = () => null, head, icon, one, oneSplit, panes, rail, readSessions, root, scroll, side }) {
   let paintList, paintRail, paintTop; // late-bound: desktop.js declares these after the call, see bindLate
   const rTog = el('button', 'aad-ib aad-rtog', { type: 'button', 'aria-label': 'Open sidebar', title: 'Open sidebar' }); rTog.append(icon('side'));
   const rNew = el('button', 'aad-ib aad-rnew', { type: 'button', 'aria-label': 'New chat', title: 'New chat (⌥N)' }); rNew.append(icon('plus'));
@@ -105,6 +105,14 @@ export function sidetabsPart({ aadVars, actOn, api, el, flip, foot, head, icon, 
   const pTools = el('span', 'aad-ptools'); pTools.hidden = true;
   const pX = el('button', 'aad-ib aad-px', { type: 'button', title: 'Hide (Esc) · it keeps running' }); pX.append(icon('hide'));
   pTop.append(pIcon, pName, pTools, pX);
+  /* Close beside Hide (wizard-ux issue 3307): the app's own Close from its right-click menu (desktop-appmenu.js
+   * closeApp), right of the —. */
+  const pClose = el('button', 'aad-ib aad-pclose', { type: 'button' }); pClose.append(icon('x'));
+  function paintClose(name) {
+    if (!name) return;
+    if (pX.nextSibling !== pClose) pTop.insertBefore(pClose, pX.nextSibling);
+    pClose.setAttribute('aria-label', `Close ${name}, it stops running`); pClose.title = `Close ${name} · it stops running`;
+  }
   const sTop = el('div', 'aad-stop'), sName = el('span', 'aad-ptn'); sTop.hidden = true;
   sTop.append(sName);
   api.listen(sTop, 'mousedown', e => e.preventDefault()); // like the app bar: never takes the keyboard itself
@@ -112,10 +120,13 @@ export function sidetabsPart({ aadVars, actOn, api, el, flip, foot, head, icon, 
   function windowMode(mode, slot = panes.get().focus) {
     // narrow desktop (ONE): one app at a time, no arrangements; the saved one stays as it is for the wide window
     if (typeof one === 'function' && one()) return;
+    /* The Apps column's split (wizard-ux issue 3237): Full screen is the title bar's (desktop-gbar.js arrange), the side
+     * in front alone with the Apps column kept, never the pane model's, which covers the column */
+    if (mode === 'full') { const g = typeof gbar === 'function' ? gbar() : null; if (g?.modesHome?.() && g.arrange?.('full')) return; }
     // Full screen remembers the view it came from: Esc there goes back to it, never to tiled (wizard-ux issue 1325)
     const was = panes.get().mode; if (mode === 'full' && was !== 'full') aadVars.fullFrom = was;
     // Only mode/focus change: the tiled ratios, slots and rail sizes stay saved.
     flip([aadVars.dockEl, aadVars.pane?.el, aadVars.secondEl], () => panes.set({ mode, focus: slot }));
   }
-  return { cBack, chanTitle, cTop, cX, FEED, feedBox, feedOn, modeBars, oneBack, paintAgents, paintChan, paintView, pIcon, pName, pTools, pTop, pX, rFind, rList, rNew, rSet, rTog, rWs, shade, sName, sTop, top, tt, windowMode, bindLate: v => { if ('paintList' in v) paintList = v.paintList; if ('paintRail' in v) paintRail = v.paintRail; if ('paintTop' in v) paintTop = v.paintTop; } };
+  return { cBack, chanTitle, cTop, cX, FEED, feedBox, feedOn, modeBars, oneBack, paintAgents, paintChan, paintClose, paintView, pClose, pIcon, pName, pTools, pTop, pX, rFind, rList, rNew, rSet, rTog, rWs, shade, sName, sTop, top, tt, windowMode, bindLate: v => { if ('paintList' in v) paintList = v.paintList; if ('paintRail' in v) paintRail = v.paintRail; if ('paintTop' in v) paintTop = v.paintTop; } };
 }

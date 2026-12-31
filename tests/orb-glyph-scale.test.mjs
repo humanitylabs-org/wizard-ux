@@ -24,7 +24,7 @@ function dock(orbHtml, tileHtml = '', { shell = 'phone', layout = 'classic' } = 
   html.setAttribute('data-shell', shell); html.setAttribute('data-layout', layout); html.setAttribute('data-skin', 'nebula');
   doc.body.innerHTML = `<div class="device" id="device"><div class="dock" id="dock"><div class="sec-side"><button class="sec-tile on">${tileHtml}</button></div>` +
     `<div class="orb-wrap" id="orbWrap"><span id="orbApp" class="orb-app">${orbHtml}</span></div></div></div>`;
-  return { orbSvg: doc.querySelector('#orbApp svg'), orbGlyph: doc.querySelector('#orbApp .sgi'), tileSvg: doc.querySelector('.sec-tile svg') };
+  return { orbSvg: doc.querySelector('#orbApp svg'), orbGlyph: doc.querySelector('#orbApp .sgi'), orbMark: doc.querySelector('#orbApp .dsg'), tileSvg: doc.querySelector('.sec-tile svg'), tileMark: doc.querySelector('.sec-tile .dsg') };
 }
 const scaleOf = el => Number(cascade(el, extrasCss).scale?.value || 1);
 const liftOf = el => cascade(el, extrasCss).translate?.value || '';
@@ -44,12 +44,12 @@ test('the orb draws Home, AI Chats and Messages smaller, each by its own amount'
   assert.equal(by.home, .744); assert.ok(by.home < by.chats, JSON.stringify(by));
 });
 
-// wizard-ux issue 3076: the resting orb's Home hat alone sits 2 px lower, at 80% of its issue 3000 scale; the bar's own
-// Home tile, the desktop and the two-orb layout keep the hat where it was.
-test('the resting orb Home hat sits 2 px lower at 80% of its old size', () => {
+// wizard-ux issue 3274: the resting orb's Home hat is no longer pushed 2 px down (issue 3076's offset) and keeps that
+// issue's 80% size; the bar's own Home tile, the desktop and the two-orb layout keep the hat where it was.
+test('the resting orb Home hat has no offset, at 80% of its old size', () => {
   const PB = bar(), home = PB.tiles({ CHATS_APP: { id: 'wizard', name: 'Chats' } }).home.icon;
   const orb = dock(PB.orbOf(home)).orbSvg;
-  assert.equal(liftOf(orb), '0 2px'); assert.equal(+(scaleOf(orb) / .93).toFixed(3), .8);
+  assert.equal(liftOf(orb), ''); assert.equal(+(scaleOf(orb) / .93).toFixed(3), .8);
   assert.equal(liftOf(dock('', home).tileSvg), '', 'the bar\'s Home tile');
   assert.equal(liftOf(dock(PB.orbOf(home), '', { shell: 'desktop' }).orbSvg), '', 'desktop');
   assert.equal(liftOf(dock(PB.orbOf(home), '', { layout: 'two-orb' }).orbSvg), '', 'two-orb layout');
@@ -85,4 +85,24 @@ test('nothing else changes: Apps, app sigils, the bar tiles, the desktop and the
   assert.equal(scaleOf(dock('', home).tileSvg), 1, 'the bar tile');
   assert.equal(scaleOf(dock(PB.orbOf(home), '', { shell: 'desktop' }).orbSvg), 1, 'desktop');
   assert.equal(scaleOf(dock(PB.orbOf(home), '', { layout: 'two-orb' }).orbSvg), 1, 'two-orb layout');
+});
+
+// wizard-ux issue 3273: Morning Report's mug sits right and down in the resting phone orb (8/144 and 5/144 of the orb
+// body, which is 2/3 of --orb), under both its ids, in front and on a pinned tile the orb wears; never another app with
+// the same cup, the bar's own tile, the desktop or the two-orb layout.
+test('Morning Report\'s mug alone sits right and down in the phone orb', () => {
+  const PB = bar(), shift = el => (liftOf(el).match(/\.\d+/g) || []).map(Number);
+  const icon = id => PB.appIcon({ id, name: 'An app', url: '/x/', kind: 'wizard' });
+  for (const id of ['morning-report', 'morning']) {
+    const front = shift(dock(PB.orbIcon({ id, name: 'Morning Report' })).orbMark);
+    assert.equal(front.length, 2, id);
+    assert.ok(Math.abs(front[0] - 8 / 144 * 2 / 3) < .001 && Math.abs(front[1] - 5 / 144 * 2 / 3) < .001, `${id} ${front}`);
+    const app = { id, name: 'Morning Report', url: '/m/', kind: 'wizard' };
+    const pinned = PB.tiles({ CHATS_APP: { id: 'wizard', name: 'Chats' }, slotApp: app, isPinned: true }).slot.icon;
+    assert.deepEqual(shift(dock(PB.orbOf(pinned)).orbMark), front, `${id} pinned, worn at rest`);
+    assert.equal(liftOf(dock('', pinned).tileMark), '', `${id}: the pinned tile's own mug`);
+    assert.equal(liftOf(dock(icon(id), '', { shell: 'desktop' }).orbMark), '', 'desktop');
+    assert.equal(liftOf(dock(icon(id), '', { layout: 'two-orb' }).orbMark), '', 'two-orb layout');
+  }
+  for (const id of ['daily-news', 'tasks']) assert.equal(liftOf(dock(icon(id)).orbMark), '', id);
 });

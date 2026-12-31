@@ -86,7 +86,7 @@ test('inside the Mac app the chat and app panel header buttons get click-through
   // the AI apps headers sit over #bar on their desks, so each of their buttons needs a stand-in there.
   const { modesPart } = await import('../web/layouts/ai-apps/desktop-modes.js');
   const css = read('web/layouts/ai-apps/desktop.css');
-  const mount = chrome => {
+  const mount = (chrome, barRight = 1000) => {
     const doc = page({ 'data-shell': 'desktop', 'data-layout': 'ai-apps', ...(chrome ? { 'data-native-chrome': chrome } : {}) }, '<header id="bar"></header><div class="top"></div>');
     const el = (tag, cls, attrs = {}) => { const n = doc.createElement(tag); if (cls) n.className = cls; for (const [k, v] of Object.entries(attrs)) if (v != null) n.setAttribute(k, v); return n; };
     const head = cls => { const h = el('div', cls); const b = el('button', 'aad-ib ' + cls + '-x'); h.append(b); return h; };
@@ -98,7 +98,7 @@ test('inside the Mac app the chat and app panel header buttons get click-through
     proto.getClientRects = function () { return [1]; };
     proto.replaceChildren ||= function (...ns) { for (const n of [...this.childNodes]) this.removeChild(n); this.append(...ns); };
     proto.getBoundingClientRect = function () {
-      if (this.id === 'bar') return { left: 0, top: 0, right: 1000, bottom: 40, width: 1000, height: 40 };
+      if (this.id === 'bar') return { left: 0, top: 0, right: barRight, bottom: 40, width: barRight, height: 40 };
       const x = 100 * (doc.querySelectorAll('button').indexOf(this) + 1); return { left: x, top: 8, right: x + 30, bottom: 32, width: 30, height: 24 };
     };
     const frames = [], api = { listen() {}, frame: f => frames.push(f) };
@@ -124,6 +124,10 @@ test('inside the Mac app the chat and app panel header buttons get click-through
   // repainted with the top row: soon() asks for one frame; removed when the layout goes.
   mac.macHoles.soon(); assert.equal(mac.frames.length, 1); mac.macHoles.soon(); assert.equal(mac.frames.length, 1);
   mac.macHoles.dispose(); assert.equal(bar.querySelector('.aad-mac-holes'), null);
+  // wizard-ux#3227: a button half over #bar's end gets a stand-in for the half inside only, so no stand-in ever sticks
+  // out of #bar (that made the bar look too full for its notices, core/update-pill-fit.js)
+  const edge = mount('mac', 320), cut = [...edge.doc.querySelectorAll('.aad-mac-holes i')].map(i => [parseInt(i.style.left), parseInt(i.style.width)]).sort((a, b) => a[0] - b[0]);
+  assert.deepEqual(cut, [[100, 30], [200, 30], [300, 20]]);
   // the whole AI apps desktop layout inside the Mac app: a new route repaints the spots, leaving it removes them
   const d = deskWorld(), { w } = d;
   for (const [k, v] of [['data-shell', 'desktop'], ['data-layout', 'ai-apps'], ['data-native-chrome', 'mac']]) w.html.setAttribute(k, v);

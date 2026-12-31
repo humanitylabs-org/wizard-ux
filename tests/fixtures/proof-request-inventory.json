@@ -253,6 +253,12 @@
       "kind": "read",
       "note": "Not reached by qa-instant-ui-taps, qa-offline-popup or qa-search-archive-routed (panel, write, stream or other app is not opened). Refused and collected, never answered, if a flow reaches it."
     },
+    "/wizard-os-home/store-install/_app-checks": {
+      "status": "not-exercised",
+      "source": "web/core/app-checks.js",
+      "kind": "read+write",
+      "note": "Asked only on Settings › Schedules while the wizard/scheduled-app-checks switch is on; the QA harnesses never do that. Refused and collected, never answered, if a flow reaches it."
+    },
     "/wizard-os-home/store-install/_disk": {
       "status": "not-exercised",
       "source": "web/core/disk-status.js",
@@ -495,6 +501,12 @@
       ],
       "note": "Channel read watermarks on the box (wizard-agent-service issue 471): Channels are on for everyone (wizard-ux issue 1258), so flows read it. The shared catalogue answers 404 (no read sync on the box: each device keeps its own marks); writes are refused and collected. tests/chat-channels.test.mjs (issue 471) covers the sync."
     },
+    "/wizard/v1/channels/tags": {
+      "status": "not-exercised",
+      "source": "web/live-channels.js",
+      "kind": "write",
+      "note": "Asked once per page when a project is opened whose chat is in no list yet (switch wizard/projects, off by default; wizard-ux issue 3317): is it filed there. Every shipping skin and flow runs with it off. tests/projects.test.mjs covers it."
+    },
     "/wizard/health": {
       "status": "catalogued",
       "source": "web/core/reach.js",
@@ -552,6 +564,18 @@
       "source": "web/core/chats.js",
       "kind": "write-or-stream",
       "note": "Not reached by qa-instant-ui-taps, qa-offline-popup or qa-search-archive-routed (panel, write, stream or other app is not opened). Refused and collected, never answered, if a flow reaches it."
+    },
+    "/wizard/v1/user-files": {
+      "status": "not-exercised",
+      "source": "web/core/files.js",
+      "kind": "read",
+      "note": "Switch wizard/quick-file-share (off by default): the file picker an app opens. Exercised by tests/qa-quick-file-share.cjs."
+    },
+    "/wizard/v1/user-files/content": {
+      "status": "not-exercised",
+      "source": "web/core/files.js",
+      "kind": "write-or-stream",
+      "note": "Switch wizard/quick-file-share (off by default): the one file the owner picks. Exercised by tests/qa-quick-file-share.cjs."
     },
     "/wizard/files/upload": {
       "status": "not-exercised",

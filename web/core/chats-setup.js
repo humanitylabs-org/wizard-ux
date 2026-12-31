@@ -136,7 +136,7 @@ window.WizCore.chatsParts.setup = function ({ AGS, attOf, ch, chanStoreMove, cha
   function fileInGeneral(sid, agent) {
     const from = spacesOf(sid);
     const tags = typeof chanTags === 'function' && chanTags(); // (folders: wizard-ux issue 2585, on for everyone)
-    if (!from.length) { toast('✓', tags ? 'Not in a folder' : 'Already in General', 1600); return false; }
+    if (!from.length) { toast('✓', tags ? (globalThis.WizCore?.projectsOn?.() ? 'Not in a project' : 'Not in a folder') : 'Already in General', 1600); return false; }
     let ok = false; for (const s of from) ok = spaceMember(s.id, sid, false, agent) || ok;
     if (ok) toast('✓', tags ? (globalThis.WizCore?.projectsOn?.() ? 'Moved to Other' : 'Taken out of its folder') : 'Moved to General', 2000); return ok;
   }

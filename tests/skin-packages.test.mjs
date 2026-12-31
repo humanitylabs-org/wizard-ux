@@ -236,7 +236,7 @@ test('the shell wires the host: head order, adapter, dock claim, render hooks', 
   // ... and the real end of the thread paint (chats-threadpaint.js, from its markup on), on a mini-dom element.
   const chats = read('web/core/chats.js'), td = createDocument(), el = td.createElement('div'); td.body.appendChild(el);
   const paint = runRecording('this.paint = function () {\n' + (t => t.slice(t.indexOf('    const threadHTML = `')))(block(chats, '  function renderThread(')), {
-    el, TAG: '', NV: null, s: { id: 't1' }, isNew: false, msgs: '', keepTa: null, hadFocus: false, PW: null, msw: '', draft: '', c: { files: [] }, DL: false, keep: false, turns: null,
+    el, TAG: '', NV: null, PJ: null, s: { id: 't1' }, isNew: false, msgs: '', keepTa: null, hadFocus: false, PW: null, msw: '', draft: '', c: { files: [] }, DL: false, keep: false, turns: null,
     dkey: 'k', openContexts: new Set(), esc: String, window: { WizConfig: { agent: () => 'Wizard' }, WosSkinHost: { rendered: (part, at) => hooks.push([part, at]) } }, globalThis: {} });
   paint.paint();
   assert.deepEqual(hooks.slice(1).map(([part, at]) => [part, at === el]), [['thread', true]], 'the thread hook gets the painted element');

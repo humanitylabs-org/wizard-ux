@@ -30,7 +30,7 @@ export function phonebarPart({ aadVars, api, badgeText, behindThread, goApp, goH
       home: () => goHome(),
       // Chats as it was (from an app: the chat or the list; from Home's new chat, narrower than the split: the list)
       chats: () => {
-        if (aadVars.pane) { aadVars.oneList = !behindThread(); hidePanel(); return; }
+        if (aadVars.pane) { aadVars.oneList = !behindThread(); hidePanel({ look: true }); return; }
         if (!oneSplit() && !aadVars.oneList) { aadVars.oneList = true; paintTop(); }
       },
       // a view picked from the Chats menu: the list in front (narrower than the split it replaces the chat)
@@ -38,7 +38,7 @@ export function phonebarPart({ aadVars, api, badgeText, behindThread, goApp, goH
       // AI chats' double tap (wizard-ux issue 3082, as the phone's): the list in front, on Inbox at the top; triple: Home's
       // new chat, its field focused (the phone's New chat ready to type)
       chatsInbox: () => {
-        if (aadVars.pane) { aadVars.oneList = true; hidePanel(); } else if (!oneSplit() && !aadVars.oneList) { aadVars.oneList = true; paintTop(); }
+        if (aadVars.pane) { aadVars.oneList = true; hidePanel({ look: true }); } else if (!oneSplit() && !aadVars.oneList) { aadVars.oneList = true; paintTop(); }
         return !!api?.sessions?.inbox?.();
       },
       chatsNew: () => {

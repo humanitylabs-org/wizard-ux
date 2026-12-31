@@ -33,15 +33,15 @@ const normalize = (() => {
 const isWorkingSrc = line(read('web/core/chats-setup.js'), '  const WORKING_ST = ') + '\n' + line(read('web/core/chats-setup.js'), '  const isWorking = ');
 // One header, as the thread paint draws it, for the box row `raw`: the real normalizer, the real isWorking
 // (threadState's working), the real status marks (chats-status.js attOf / stiKind) and the real chanNeeds.
-function header(raw, { isNew = false, NV = null, privTag = '' } = {}) {
-  const ctx = vm.createContext({ document: { documentElement: { dataset: { tweaks: 'wizard/update-bug-reports' } } } });
-  ctx.window = ctx; ctx.globalThis = ctx;
-  vm.runInContext(read('web/core/chats-threadacts.js') + '\n' + read('web/core/chats-status.js'), ctx);
+function header(raw, { isNew = false, NV = null, privTag = '', tweaks = 'wizard/update-bug-reports' } = {}) {
+  const ctx = vm.createContext({ document: { documentElement: { dataset: { tweaks } } } });
+  ctx.window = ctx; ctx.globalThis = ctx; ctx.WizChatsListModel = modelContext({}).WizChatsListModel;
+  vm.runInContext(read('web/core/chats-inboxrows.js') + '\n' + read('web/core/chats-threadacts.js') + '\n' + read('web/core/chats-status.js'), ctx);
   vm.runInContext(`${isWorkingSrc}\nthis.isWorking = isWorking;`, ctx);
   const st = ctx.WizCore.chatsParts.status({ agentName: x => x || 'Wizard', agentRec: x => x, AGS: () => null, esc, H: {}, handledNow: () => false, isWorking: ctx.isWorking });
   st.bindLate({ snoozeLast: () => false });
   const s = normalize(raw);
-  Object.assign(ctx, { s, isNew, NV, working: ctx.isWorking(s), w: { thread: s?.id }, esc, sub: '', DL: null, AC: null, privTag, chip: '', incognitoAction: '', hacts: '',
+  Object.assign(ctx, { s, isNew, NV, PJ: null, working: ctx.isWorking(s), w: { thread: s?.id }, esc, sub: '', DL: null, AC: null, privTag, chip: '', incognitoAction: '', hacts: '',
     attOf: st.attOf, stiKind: st.stiKind, winTitle: () => s?.title || 'New chat', noteIcon: () => '', timeTag: () => '', chanTitle: x => x, dailyName: () => '' });
   vm.runInContext(`${needsStmt}\n${markStmt}\nthis.out = \`${headLine}\`;`, ctx);
   return ctx.out;
@@ -136,4 +136,12 @@ test('the mark sits at the right end of the title area, next to the header butto
   const h = header(S('p', { wizard_attention: { state: 'needs_you', ask: 'x' } }), { privTag: priv });
   assert.ok(h.indexOf('Dentist slot</b></button>' + priv) >= 0, 'the Private badge follows the title');
   assert.match(h, /<span class="ch-head-mk ch-post-st needs">.*?Needs you<\/span><\/div>/, 'the mark is the title area\'s last item');
+});
+
+test('a chat that only waits on its watcher: the clock; live work still gets the spinner (issue 3278, on for everyone)', () => {
+  const wait = S('w', { wizard_follow_up: { active: true, count: 1, names: ['Folder'] } });
+  const name = h => /role="img" aria-label="([^"]+)"/.exec(mark(h))?.[1] || '';
+  assert.equal(name(header(wait)), 'Waiting');
+  assert.equal(name(header({ ...wait, status: 'running' })), 'Working', 'live work wins');
+  assert.equal(text(mark(header({ ...wait, wizard_attention: { state: 'needs_you', ask: 'Keep it?' } }))), 'Needs you');
 });

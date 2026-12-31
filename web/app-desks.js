@@ -86,10 +86,11 @@ window.WizCore.appParts.desks = function ({ $, appVars, CHATS, deskName, esc, HO
     let el = document.getElementById('orbApp');
     if (!el) { el = document.createElement('span'); el.id = 'orbApp'; el.className = 'orb-app'; el.hidden = true; el.setAttribute('aria-hidden', 'true'); wrap.appendChild(el); }
     // the same icon the lit bar tile shows (core/phone-bar.js, wizard-ux issue 2635): the app in front's, else (nothing
-    // in front, or a tile's menu open over it) the lit tile's own
+    // in front, a tile's menu open over it, or a page that is no app: winApp gives it only a title, no id, and its tile
+    // stays Apps) the lit tile's own
     const PB = window.WizCore.phoneBar, d = appVars.desks[appVars.idx], S = window.WizCore?.phoneSections;
-    const app = orbTarget(), menu = S?.on?.() ? S.menuFor?.() || '' : '', rest = app && !menu ? '' : menu || orbRest();
-    const h = rest ? PB.orbOf(S.tileIcon(rest)) : app ? PB.orbIcon(winApp(appVars.W[d.focus]) || { id: app }) : '';
+    const app = orbTarget(), front = app ? winApp(appVars.W[d.focus]) : null, menu = S?.on?.() ? S.menuFor?.() || '' : '';
+    const rest = front?.id && !menu ? '' : menu || orbRest(), h = rest ? PB.orbOf(S.tileIcon(rest)) : front?.id ? PB.orbIcon(front) : '';
     if (h !== orbAppHtml) { orbAppHtml = h; el.innerHTML = h; if (h) window.WizSigil.orb(el); }
     if (app) el.setAttribute('data-orb-app', app); else el.removeAttribute?.('data-orb-app');
     if (rest) el.setAttribute('data-orb-rest', rest); else el.removeAttribute?.('data-orb-rest');

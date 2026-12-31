@@ -37,6 +37,7 @@ test('no switch: with no tweaks at all (and with the old switch id still worn) t
     f.hold('Wisdom discussion draft or reply');
     assert.equal(f.web.reloadStatus().reason, 'Wisdom has unsaved work: discussion draft or reply.', tweaks);
     assert.equal(f.web.reloadStatus().openApp, 'wisdom', tweaks);
+    assert.doesNotMatch(f.html(), /unsaved work|Open Wisdom/, 'one slim line until Update is tapped'); f.web.reload('tap');
     assert.match(f.html(), /data-web-rescue="open"[^>]*>Open Wisdom</, tweaks);
   }
 });
@@ -50,6 +51,7 @@ test('a background app\'s Draft hold gets Open <App>; tapping it opens that app;
   const f = fixture(); await f.show();
   f.hold('Draft');
   assert.equal(f.web.reloadStatus().reason, 'Wisdom has unsaved work.');
+  f.web.reload('tap');
   assert.match(f.html(), /<button type="button" data-web-rescue="open"[^>]*>Open Wisdom<\/button>/);
   assert.match(f.web.rescueHtml('osu'), /data-osu="rescue-open"[^>]*>Open Wisdom</);
   assert.equal(await f.web.rescue('open'), true);

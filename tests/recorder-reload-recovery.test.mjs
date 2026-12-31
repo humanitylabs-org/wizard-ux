@@ -210,7 +210,7 @@ test('Reload paints checking before I/O, retries once, and reloads only under th
   let release;f.window.WizAppCapture.reconcileReload=()=>new Promise(r=>release=r);
   f.web.reload('tap');assert.match(f.els.get('dvWeb').innerHTML,/disabled aria-busy="true">Getting ready/);assert.equal(release,undefined);await tick();assert.ok(release);assert.equal(f.reloads,0);
   release({safe:true});await tick();const animation=f.timers.find(([,ms])=>ms===900);assert.ok(animation);
-  f.plan={ok:false,blocking:[{kind:'capture'}],recording:true};animation[0]();await tick();assert.equal(f.reloads,0);assert.equal(f.els.has('burst'),false);assert.match(f.toasts.at(-1)[1],/has a voice note|has unsaved work/);
+  f.plan={ok:false,blocking:[{kind:'capture'}],recording:true};animation[0]();await tick();assert.equal(f.reloads,0);assert.equal(f.els.has('burst'),false);assert.match(f.els.get('dvWeb').innerHTML,/has a voice note|has unsaved work/);
   f.plan={ok:true,blocking:[],recording:false};f.web.reload('tap');f.timers.filter(([,ms])=>ms===900).at(-1)[0]();await tick();assert.equal(f.reloads,1);
 });
 test('reload recovery errors do not unload, discard, or get stuck in checking',async()=>{
@@ -227,6 +227,15 @@ test('hung recorder check has a bounded UI wait without cancelling the underlyin
   const f=updater();await f.web.check(true);f.revision='b'.repeat(40);await f.web.check(true);
   f.window.WizAppCapture.reconcileReload=()=>new Promise(()=>{});f.web.reload('tap');await tick();
   f.timers.find(([,ms])=>ms===4500)[0]();await tick();assert.equal(f.reloads,0);assert.doesNotMatch(f.els.get('dvWeb').innerHTML,/Getting ready/);assert.match(f.web.reloadStatus().reason,/voice note|audio that isn’t saved/);
+});
+
+test('Update anyway (wizard-ux issue 3301): only the frame of the app the owner named is taken down; any other stays',()=>{
+  for(const [named,gone] of [['mizel',1],['notes',0]]){
+    const f=service({safe:true});let removed=0;f.frame.remove=()=>{removed++;f.frame.isConnected=false};
+    f.facade.update.hold('Draft');assert.equal(f.plan().ok,false);
+    f.host.update.commitReload(f.plan());assert.equal(removed,0);
+    f.host.update.commitReload(f.plan(),[named]);assert.equal(removed,gone);assert.equal(f.host.inspect().length,1-gone);
+  }
 });
 
 test('aborted native flush preserves the actual frame, hold and registered observers; commit alone detaches',async()=>{

@@ -1,11 +1,13 @@
 // Clear status marks in Chats (wizard-ux issue 2354; on for everyone since James's yes, 9 Dec 2026, the switch
 // wizard/status-marks is gone). Runs the real list model, the real Inbox rows part (core/chats-inboxrows.js) and the
 // real Sent part (core/chats-sent.js) over one fake box on the phone (the AI chats pill bar: Working in Sent): every
-// row shows at most one mark. Inbox: amber (needs him), green (finished unread) or none, never the spinner. Sent: the
-// open arc (working), the arc with amber inside (working, needs him), the arc with green inside (working, a result
-// to read), green, amber, none; amber wins. Bold title = unread. A routed agent's list (host-profile, container,
-// restricted: its own Inbox › Working, no Sent) never shows the arc either. core/status-marks.css draws the arc as
-// specified (12 px, 1.67 px round stroke, 288 degrees). Browser proof: tests/qa-chat-status-marks.cjs.
+// row shows at most one mark. Inbox: amber (needs him) or none, never the spinner. Sent: the open arc (working) or
+// nothing; amber still shows in Inbox once a running chat reaches it. Bold title = unread. A routed agent's list
+// (host-profile, container, restricted: its own Inbox › Working, no Sent) never shows the arc either. Since
+// humanitylabs-org/wizard-ux#3278 (on for everyone, the switch wizard/clear-chat-marks is gone) no row ever carries
+// a second (green) dot: that is proved here by `clear-chat-marks.test.mjs`'s own suite, and checked again at the
+// bottom of this file. core/status-marks.css draws the arc as specified (12 px, 1.67 px round stroke, 288 degrees).
+// Browser proof: tests/qa-chat-status-marks.cjs.
 // Run: node --test tests/chat-status-marks.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -84,56 +86,53 @@ function box({ shell = 'phone', layout = '' } = {}) {
 
 const marks = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v.mark]));
 
-test('Sent: the six states, one mark each, amber wins, Working / Done kept', () => {
+test('Sent: one mark, the plain arc while working, amber or nothing once done (clearer marks, wizard-ux#3278, on for everyone)', () => {
   const s = box().sentList();
-  assert.deepEqual(marks(s), { run: 'working', runNeeds: 'working-needs', runNew: 'working-new', runBoth: 'working-needs', runAnswered: 'working' });
+  assert.deepEqual(marks(s), { run: 'working', runNeeds: 'working', runNew: 'working', runBoth: 'working', runAnswered: 'working' });
   for (const id of ['run', 'runNeeds', 'runNew', 'runBoth', 'runAnswered']) assert.equal(s[id].sec, 'sentAll', id);
   for (const [id, r] of Object.entries(s)) {
     assert.ok((r.html.match(/class="ch-ib-mk/g) || []).length <= 1, id + ': one mark');
     assert.doesNotMatch(r.html, /ch-spin/, id + ': never the old closed ring');
     const arc = (r.html.match(/<svg class="ch-sm-arc"/g) || []).length, inner = (r.html.match(/class="ch-sm-in /g) || []).length, dots = (r.html.match(/ch-chan-dot/g) || []).length;
-    assert.equal(arc, r.mark.startsWith('working') ? 1 : 0, id + ': the arc only while working');
-    assert.equal(inner, r.mark === 'working-needs' || r.mark === 'working-new' ? 1 : 0, id + ': a dot inside only for the two variants');
-    assert.equal(dots, r.mark === 'needs' || r.mark === 'new' ? 1 : 0, id + ': no second dot');
+    assert.equal(arc, r.mark === 'working' ? 1 : 0, id + ': the arc only while working');
+    assert.equal(inner, 0, id + ': never a second dot inside the arc (wizard-ux#3278)');
+    assert.equal(dots, 0, id + ': no second dot');
   }
-  assert.match(s.runNeeds.html, /class="ch-sm-in ch-sm-needs"/); assert.match(s.runBoth.html, /class="ch-sm-in ch-sm-needs"/, 'amber wins over green');
-  assert.match(s.runNew.html, /class="ch-sm-in ch-sm-new"/);
-  assert.match(s.run.html, /aria-label="Working"/); assert.match(s.runNeeds.html, /aria-label="Working · needs you"/); assert.match(s.runNew.html, /aria-label="Working · a result is ready"/);
-  // Bold title = unread: the unread class on the running chat with a result too; a read row is not bold.
+  assert.match(s.run.html, /aria-label="Working"/); assert.match(s.runNeeds.html, /aria-label="Working"/); assert.match(s.runNew.html, /aria-label="Working"/);
+  // The mark itself never carries a second dot (issue 3278); whether the title is bold follows the same unread rule
+  // as everywhere else (a fresh result), not the mark.
   assert.match(s.runNew.cls, /\bunread\b/);
   assert.doesNotMatch(s.run.cls, /\bunread\b|\bneeds\b/);
-  assert.match(s.runBoth.cls, /\bneeds\b/);
+  assert.doesNotMatch(s.runBoth.cls, /\bneeds\b/);
 });
 
-test('Inbox: amber, green or none, never the arc or a spinner; amber wins', () => {
+test('Inbox: amber or none, never the arc, a spinner or a second dot (clearer marks, wizard-ux#3278, on for everyone)', () => {
   const i = box().inbox();
-  assert.deepEqual(marks(i), { dNew: 'new', dNeeds: 'needs', dRead: '', ibBoth: 'needs' });
+  assert.deepEqual(marks(i), { dNew: '', dNeeds: 'needs', dRead: '', ibBoth: 'needs' });
   for (const [id, r] of Object.entries(i)) assert.doesNotMatch(r.html, /ch-sm-arc|ch-spin/, id);
-  assert.match(i.dNew.cls, /\bunread\b/);
-  // A mixed row (needs him and unread) is bold through its needs class (slim-chat-rows.css: .unread and .needs titles are
-  // bold), so the amber mark alone wins and the time keeps its quiet colour, as in the approved screens.
   assert.match(i.ibBoth.cls, /\bneeds\b/); assert.match(i.dNeeds.cls, /\bneeds\b/);
 });
 
-test('a routed agent\'s Inbox › Working (host-profile, container, restricted) shows no spinner, only amber / green / none', () => {
+test('a routed agent\'s Inbox › Working (host-profile, container, restricted) shows no spinner, only amber or none', () => {
   for (const shell of [{ shell: 'phone' }, { shell: 'desktop', layout: 'ai-apps' }]) {
     const f = box(shell);
     for (const w of ['host-ops', 'box', 'locked']) {
       const i = f.inbox(f.W[w]);
       assert.equal(i.run.sec, 'working', w + ' keeps its Working section (list rules untouched)');
-      assert.deepEqual({ run: i.run.mark, runNeeds: i.runNeeds.mark, runNew: i.runNew.mark, runBoth: i.runBoth.mark, runAnswered: i.runAnswered.mark }, { run: '', runNeeds: 'needs', runNew: 'new', runBoth: 'needs', runAnswered: '' }, w);
+      assert.deepEqual({ run: i.run.mark, runNeeds: i.runNeeds.mark, runNew: i.runNew.mark, runBoth: i.runBoth.mark, runAnswered: i.runAnswered.mark }, { run: '', runNeeds: 'needs', runNew: '', runBoth: 'needs', runAnswered: '' }, w);
       for (const [id, r] of Object.entries(i)) assert.doesNotMatch(r.html, /ch-sm-arc|ch-spin/, `${w} ${id}`);
     }
   }
 });
 
-test('the arc markup centres its dot (geometry: tests/qa-chat-status-marks.cjs measures it in Chromium); scoped, no switch left', () => {
-  const svg = box().ib.ibMark('working-new');
-  assert.match(svg, /viewBox="0 0 12 12"[^>]*><circle class="ch-sm-track" cx="6" cy="6" r="5.165" pathLength="100"\/><circle class="ch-sm-in ch-sm-new" cx="6" cy="6" r="2.25"\/>/, 'the dot centred in the arc');
+test('the arc markup centres in its track (geometry: tests/qa-chat-status-marks.cjs measures it in Chromium); scoped, no switch left', () => {
+  const svg = box().ib.ibMark('working');
+  assert.match(svg, /viewBox="0 0 12 12"[^>]*><circle class="ch-sm-track" cx="6" cy="6" r="5.165" pathLength="100"\/><\/svg>/, 'the open arc, no inner dot');
   const css = read('web/core/status-marks.css');
   for (const line of css.split('\n').filter(l => /\{/.test(l) && !/^\s*(@keyframes|@media|\/\*| \*)/.test(l) && !/^\s*to \{/.test(l))) assert.ok(line.trim().startsWith('html:root'), 'applies for everyone: ' + line);
   const catalog = JSON.parse(read('web/tweaks/catalog.json'));
   assert.ok(!catalog.tweaks.includes('wizard/status-marks'), 'the switch is gone');
+  assert.ok(!catalog.tweaks.includes('wizard/clear-chat-marks'), 'the clearer-marks switch is gone too (wizard-ux#3278)');
 });
 
 test('a saved on/off for the removed switch is cleared from this device, other choices kept', async () => {

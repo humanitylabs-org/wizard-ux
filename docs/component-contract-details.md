@@ -4,6 +4,8 @@
 
 One owner per capability: [gate](app-reuse-gate.md).
 
+Back: `WizAppServices.back` keeps root apps; unowned frames yield. Group by day: Pins and compact are independent of it. Subgroups count unread with `WizChatsListModel.unreadCount`.
+
 `WosSkinHost` boots AI apps (`wos.desktop-view.v1`, `html[data-layout]`, `data-chats-owner`, `chatsClaimed()`).
 
 Chats list model (`WizChatsListModel`): stalled waits Ready; `sentThreads` `live(thread)`: a Sent row with no row of its own is Working while its open chat is (wizard-ux#2904).
@@ -28,7 +30,7 @@ App chat actions (wizard-ux#2629, on for everyone): `WizardApp.chat.setActions([
 | Agent chat | `WizardApp.nav.openThread(sessionId, {reply})`, `nav.openContextDraft` | own chat UI/retries | shell `[data-chats]`; 503: one outbox item/message |
 | App identity/root | `WizardAppIdentity` (`web/core/app-identity.js`), loaded by SDK | per-app manifest injectors | manifest wins; frames untouched |
 | Composer input | `WizardApp.composer.bind` (Chats' `web/core/composer-input.js`) | own paste/drop/Enter | `qa/scripts/qa-composer-input.cjs` |
-| File chip before send | `WizardApp.attachChip.node` (Chats' tray, `core/attach-chip.js`) | own chip | `qa/scripts/qa-attach-chip.cjs` |
+| File chip before send | `WizardApp.attachChip.node` (Chats' tray, where photos open in the viewer; `core/attach-chip.js`) | own chip | `qa/scripts/qa-attach-chip.cjs` |
 | Photo/video viewer | `WizardApp.media.view(items, i)` = Chats' `WosChat.viewer` | own lightbox | Messenger `photo_viewer_browser.cjs` |
 | Same-app companion | `WizardApp.shell.openCompanion` → `WizCompanionPane` (`web/core/companion-pane.js`); [API](shared-app-services-host.md) | app-specific desks/relays | `qa/scripts/qa-companion-pane.cjs`: nested Back |
 | Back in app; leave on dismiss | `WizardApp.back.register/push`, `nav.back()`; `WizOpenApp(id,path)` validates repair app URL + origin | guards, 2nd tap | Back stays; repair → source |

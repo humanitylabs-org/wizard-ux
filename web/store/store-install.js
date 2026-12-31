@@ -12,7 +12,8 @@ export function ownerRequest(path, { method = 'GET', body, base = new URL('../',
 export const selectionSource = source => source === 'beta' ? 'link' : source;
 // An app the owner's agent built on this Wizard (wizard-app-manager issue 997): the App Manager finds the build itself;
 // its job names it as repository local/<id> with the first 40 characters of the build's sha256 as the commit.
-const buildSelection = a => ({ source: 'build', build: a.build, sha256: a.sha256, operation: a.operation || 'install' });
+const buildSelection = a => ({ source: 'build', build: a.build, sha256: a.sha256, operation: a.operation || 'install',
+  ...(a.operation === 'preview' ? { session: a.session } : {}) });
 export const jobSelection = s => s.source === 'build'
   ? { source: 'build', repo: 'local/' + s.build, commit: String(s.sha256).slice(0, 40), operation: s.operation } : s;
 export async function installRelease(a, { base = new URL('../', import.meta.url) } = {}) {

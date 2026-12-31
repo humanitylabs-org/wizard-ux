@@ -1,11 +1,12 @@
 /* Guild Hall (built-in Look, wizard-ux issue 3096): an original fantasy guild hall. Each chat is an adventurer:
  * out on a quest while it works (a blue glow and a quest bar), at the quest board with a yellow "!" over its head when
- * it needs you, resting by the fire when it's done (holding a scroll while the reply is unread, asleep when snoozed).
+ * it needs you, resting by the fire when it's ready (holding a scroll while the reply is unread, asleep when snoozed).
  * Apps are market stalls under the rafters. Tap an adventurer: Wizard opens that chat; a stall: that app; Post a
  * quest: Wizard's composer. Uses only the Look API. */
 (() => {
   'use strict';
   const L = window.WizardLook, $ = id => document.getElementById(id);
+  const sent = L.sent.mount(document.getElementById('wl-sent')); // finished chats: one button, never rows on this screen (issue 3271)
   const zones = { needs: $('z-needs'), working: $('z-working'), done: $('z-done') };
   // Three kinds of adventurer, picked from the chat id so each keeps its look: a knight, a mage and a ranger.
   const KINDS = [
@@ -58,7 +59,7 @@
       const el = old.get(r.id) || hero(r); old.delete(r.id);
       el.dataset.status = r.status; el.dataset.unread = String(!!r.unread); el.row = r;
       el.querySelector('.nm').textContent = r.title;
-      el.setAttribute('aria-label', `${r.title}: ${r.status === 'needs-you' ? 'needs you' : r.status === 'ready' ? 'done' : r.status}`);
+      el.setAttribute('aria-label', `${r.title}: ${r.status === 'needs-you' ? 'needs you' : r.status}`);
       draw(el.querySelector('canvas'), r, frame);
       groups[zoneOf(r)].push(el);
     }
@@ -70,7 +71,7 @@
     if (had && had.isConnected && document.activeElement !== had) had.focus({ preventScroll: true }); // moved to another group: keep a keyboard user's place
     const n = groups.working.length, need = groups.needs.length;
     $('count').textContent = list.length ? `${list.length} adventurer${list.length === 1 ? '' : 's'} · ${n} on a quest · ${need} at the board` : '';
-    $('empty').hidden = rows.length > 0;
+    sent.empty($('empty'), rows);
   }
   setInterval(() => { frame++; for (const el of document.querySelectorAll('.hero')) if (el.row && el.row.status !== 'ready') draw(el.querySelector('canvas'), el.row, frame); }, 500);
   function paintStalls(apps) {
@@ -87,9 +88,9 @@
   $('post').addEventListener('click', () => L.compose.open().catch(() => {}));
   const opts = o => { document.body.dataset.hour = o.hour || 'evening'; };
   L.options.watch(opts);
-  Promise.all([L.options.get().then(opts).catch(() => {}), L.chats.list().then(r => { rows = r; paint(); }).catch(() => {}), L.apps.list().then(paintStalls).catch(() => {})])
+  Promise.all([L.options.get().then(opts).catch(() => {}), L.chats.list().then(r => { rows = sent.keep(r); paint(); }).catch(() => {}), L.apps.list().then(paintStalls).catch(() => {})])
     .finally(() => L.ready());
-  L.chats.watch(r => { rows = r; paint(); }).catch(() => {});
+  L.chats.watch(r => { rows = sent.keep(r); paint(); }).catch(() => {});
 })();
 // Alerts and drafts, as Classic's Inbox shows them (wizard-ux issue 3217).
 window.WizardLook.inbox?.mount(document.getElementById('wl-inbox'));

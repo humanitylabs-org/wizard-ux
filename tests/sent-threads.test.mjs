@@ -94,7 +94,8 @@ test('James: a thread with three sends is one Sent row, the same row Inbox draws
   assert.match(trip[0], / aria-description="Booked: the 9:04 train, seat 42\."/, 'its last message (the row\'s description since slim rows, issue 2225)');
   for (const words of ['Thanks, that works', 'Take the earlier one', 'Find the cheapest train']) assert.ok(!s.body().includes(words), 'no send as a row: ' + words);
   // Identical to the Inbox row for the same thread: the Inbox renderer's output, only Sent's key for the sheet added.
-  const inboxRow = s.ib.ibThreadRow(s.threads.find(t => t.id === 'trip'), 0);
+  // Sent never carries the unread-look class (wizard-ux#3278: that's Inbox's look, not Sent's).
+  const inboxRow = s.ib.ibThreadRow(s.threads.find(t => t.id === 'trip'), 0).replace(/ ch-ib-c[ur]/, '');
   assert.equal(trip[0].replace(' ch-st-wrap', '').replace(' ch-st-row', '').replace(' data-chsentthread="trip"', ''), inboxRow, 'the same row as Inbox');
   assert.match(trip[0], /data-chopen="trip"[^>]* aria-haspopup="dialog"/, 'Archive from its hold / swipe sheet, as in Inbox (issue 2225: no row button)');
 });

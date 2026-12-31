@@ -86,8 +86,8 @@ test('only one notice: the old web banner steps aside while the pop-up carries t
   const w = readFileSync(new URL('../web/core/web-update.js', import.meta.url), 'utf8');
   for (const owns of [true, false]) {
     const gone = [];
-    const R = runRecording(`this.f = () => {\n${between(w, '    if (window.WosUpdates?.ownsReload?.())', '\n')}\n  return 'drawn';\n};`,
-      { window: { WosUpdates: { ownsReload: () => owns } }, document: { getElementById: id => ({ remove: () => gone.push(id) }) }, listOpen: true });
+    const R = runRecording(`this.f = () => {\n${between(w, '    if (window.WosUpdates?.ownsReload?.()', '\n')}\n  return 'drawn';\n};`,
+      { window: { WosUpdates: { ownsReload: () => owns } }, gone: () => gone.push('dvWeb'), hiddenBuild: '', printNow: 'v:abc' });
     assert.equal(R.f(), owns ? undefined : 'drawn', owns ? 'owned: not drawn' : 'not owned: the banner draws'); assert.deepEqual(gone, owns ? ['dvWeb'] : []);
   }
   // the pop-up keys its dismiss on the build the banner would reload to (WizWebUpdate.version, the real file)

@@ -38,13 +38,14 @@ test('desktop and phone show first-observed interface revision and installed ser
   const { mounts } = await harness();
   for (const {root,view} of mounts) {
     view.focus('updates');
+    assert.match(root.innerHTML, /0\.3\.15 installed/);
+    assert.match(root.innerHTML, /data-osu-auto/); assert.match(root.innerHTML, /data-osu="auto"[^>]*>Automatic<\/button><button type="button" data-osu="ask"[^>]*>Ask me</, 'Automatic / Ask me in both shells (wizard-app-manager#483)'); assert.match(root.innerHTML, /data-osu="ch-latest"[^>]*>For testers</);
+    view.context.aboutTab = 'help'; view.render(true);
     assert.match(root.innerHTML, /<details data-settings-technical><summary>Technical details<\/summary>/);
     assert.match(root.innerHTML, /Interface revision at first check<\/b><small title="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa">aaaaaaaa<\/small>/);
     assert.match(root.innerHTML, /data-settings-observed-full[^>]*>aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/);
     assert.doesNotMatch(root.innerHTML, /<details data-settings-technical open|code this document loaded|the Android app update separately/);
-    assert.match(root.innerHTML, /WizardOS \(server\) 0\.3\.15/);
     assert.doesNotMatch(root.innerHTML, /data-settings-observed-full[^>]*>bbbb/);
-    assert.match(root.innerHTML, /data-osu-auto/); assert.match(root.innerHTML, /data-osu="auto"[^>]*>Automatic<\/button><button type="button" data-osu="ask"[^>]*>Ask me</, 'Automatic / Ask me in both shells (wizard-app-manager#483)'); assert.match(root.innerHTML, /data-osu="ch-latest"[^>]*>For testers</);
   }
 });
 test('native data is rendered by the same registered About owner, never a shell-specific markup callback', async () => {
@@ -58,8 +59,9 @@ test('native data is rendered by the same registered About owner, never a shell-
   s.WosDevice = { settingsState: () => state.settingsState() };
   for (const {root,view} of mounts) {
     view.focus('about');
+    assert.match(root.innerHTML, /0\.3\.15 installed/);
+    view.context.aboutTab = 'help'; view.render(true);
     assert.match(root.innerHTML, /Phone app \(Android\) 0\.10\.23/);
-    assert.match(root.innerHTML, /WizardOS \(server\) 0\.3\.15/);
     assert.doesNotMatch(root.innerHTML, /WizardOS 0\.10\.23/);
     assert.match(root.innerHTML, /data-dvupd/); // existing guarded native update action preserved
     assert.match(root.innerHTML, /Reply notifications/);
@@ -69,7 +71,7 @@ test('native data is rendered by the same registered About owner, never a shell-
 test('missing, unauthorized, malformed and offline connectors stay visible and cannot change preferences or install', async () => {
   for (const reply of [() => [404,{}], () => [403,{}], () => [200,{}], () => { throw Error('offline'); }]) {
     const {s,calls,mounts} = await harness(reply);
-    for (const {root,view} of mounts) { view.focus('updates'); assert.match(root.innerHTML, /data-osu-group/); assert.match(root.innerHTML, /could not be verified/); assert.match(root.innerHTML, /data-osu="retry"/); assert.doesNotMatch(root.innerHTML, /data-osu="(?:auto|ask|apply)"/); }
+    for (const {root,view} of mounts) { view.focus('updates'); assert.match(root.innerHTML, /data-osu-group/); assert.match(root.innerHTML, /No update preference was changed by this check\./); assert.match(root.innerHTML, /data-osu="retry"/); assert.doesNotMatch(root.innerHTML, /data-osu="(?:auto|ask|apply)"/); }
     s.WosUpdates.act({closest: () => ({ dataset: { osu: 'ask' } })}, {});
     assert.equal(calls.filter(c => c.method === 'POST').length, 0);
     assert.equal(s.WosUpdates.card(), null);
@@ -124,8 +126,7 @@ test('lost connection during an install retains explicitly last-checked identity
     assert.equal(s.WosUpdates.state.installing,true,'known state is retained, not discarded');
     for(const {root,view} of mounts){
       view.focus('about');
-      assert.match(root.innerHTML,/WizardOS \(server\) 0\.3\.15/);
-      assert.match(root.innerHTML,/Last checked · previously verified/);
+      assert.match(root.innerHTML,/0\.3\.15 installed/);
       assert.match(root.innerHTML,/Last checked: Updating WizardOS… Connection lost; latest progress unverified/);
       assert.doesNotMatch(root.innerHTML,/Nothing has been changed|Up to date|data-osu="(?:auto|ask|apply|ch-stable|ch-latest)"/);
       assert.match(root.innerHTML,/<button type="button"[^>]*data-osu="retry"/);

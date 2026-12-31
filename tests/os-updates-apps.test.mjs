@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+const APPS = { aboutTab: 'apps' };
 const src = read('web/core/os-updates.js');
 const tick = () => new Promise(r => setTimeout(r, 0));
 const STATUS = { mode: 'auto', chosen: true, installed: '0.3.15', latest: '0.3.15', update_available: false, unpinned: false, checked: true, installing: false };
@@ -46,10 +47,10 @@ async function load({ apps = () => [200, INSTALLED], updates = () => [200, STATU
 
 test('no switch needed: one read of the Store installed list, then every Wizard Store app with versions and status', async () => {
   const { U, calls } = await load();
-  assert.match(U.html(), /<div class="osu-sec" data-osu-apps><span class="osu-lbl">Apps<\/span><p class="st-note" role="status">Checking apps…<\/p><\/div>/);
+  assert.match(U.html(APPS), /<div class="osu-sec" data-osu-apps><span class="osu-lbl">Apps<\/span><p class="st-note" role="status">Checking apps…<\/p><\/div>/);
   await tick(); await tick();
   assert.deepEqual(calls, ['https://box.ts.net/wizard-os-home/store-install/_updates', 'https://box.ts.net/wizard-os-home/store-install/_app-updates', 'https://box.ts.net/wizard-os-home/store-data/api/apps/installed']);
-  const h = U.html();
+  const h = U.html(APPS);
   assert.match(h, /<div class="st-row static" data-osu-app="wizard-messenger" data-osu-app-state="ready"><span class="st-tx"><b>Messenger<\/b><span>Version 93 · latest 97<\/span><\/span><span class="st-val">Update ready<\/span><\/div>/);
   assert.match(h, /data-osu-app="wizard-notes" data-osu-app-state="current"><span class="st-tx"><b>Notes<\/b><span>Version 12<\/span><\/span><span class="st-val">Up to date</);
   assert.match(h, /data-osu-app="wizard-ux" data-osu-app-state="with-os">.*Updates with WizardOS</, 'system apps move with the release, as in the App Manager');
@@ -63,10 +64,11 @@ test('no switch needed: one read of the Store installed list, then every Wizard 
 
 test('older App Manager without server update controls (404): the apps still show (Codex P2)', async () => {
   const { U, calls } = await load({ updates: () => [404, { error: 'not found' }] });
-  assert.match(U.html(), /Update controls are not available on this Wizard\./);
+  assert.match(U.html(), /Update controls are not available on this Wizard/);
   await U.loadApps();
-  const h = U.html();
-  assert.match(h, /Update controls are not available on this Wizard\.[\s\S]*data-osu-apps[\s\S]*data-osu-app="wizard-messenger" data-osu-app-state="ready"/);
+  const h = U.html(APPS);
+  assert.match(h, /data-osu-apps[\s\S]*data-osu-app="wizard-messenger" data-osu-app-state="ready"/);
+  assert.match(U.html(), /Update controls are not available on this Wizard/);
   assert.equal(calls.filter(u => u.endsWith('/apps/installed')).length, 1);
 });
 
@@ -80,14 +82,14 @@ test('appRows mirrors the App Manager comparison (latest > installed) and escape
 test('a failed read says so plainly and keeps the last good list', async () => {
   let fail = true;
   const { U, calls } = await load({ apps: () => fail ? [502, { error: 'app_data_unavailable' }] : [200, INSTALLED] });
-  U.html(); await U.loadApps();
-  assert.match(U.html(), /data-osu-apps><span class="osu-lbl">Apps<\/span><p class="st-note" role="status">Couldn’t read the installed apps\.<\/p>/);
-  U.html(); U.html(); await U.loadApps();
+  U.html(APPS); await U.loadApps();
+  assert.match(U.html(APPS), /data-osu-apps><span class="osu-lbl">Apps<\/span><p class="st-note" role="status">Couldn’t read the installed apps\.<\/p>/);
+  U.html(APPS); U.html(APPS); await U.loadApps();
   assert.equal(calls.filter(u => u.endsWith('/apps/installed')).length, 1, 'a failed read is not retried on every repaint');
   fail = false; await U.loadApps(true);
-  assert.match(U.html(), /data-osu-app="wizard-messenger"/);
+  assert.match(U.html(APPS), /data-osu-app="wizard-messenger"/);
   fail = true; await U.loadApps(true);
-  const h = U.html();
+  const h = U.html(APPS);
   assert.match(h, /Couldn’t read the installed apps\. Showing the last check\./);
   assert.match(h, /data-osu-app="wizard-messenger"/);
 });
@@ -98,11 +100,11 @@ test('the switch is gone: no catalog entry, no package, the list shows with noth
   assert.throws(() => read('web/tweaks/wizard/app-updates-list/manifest.json'));
   assert.doesNotMatch(src, /app-updates-list'|appsOn/);
   const { U, calls } = await load();
-  U.html(); await tick(); await tick();
+  U.html(APPS); await tick(); await tick();
   assert.equal(calls.filter(u => u.endsWith('/apps/installed')).length, 1);
-  assert.match(U.html(), /data-osu-app="wizard-messenger"/);
+  assert.match(U.html(APPS), /data-osu-app="wizard-messenger"/);
   // the Apps styles live in Settings, unscoped: the list as drawn, on a page with no tweaks, gets its row actions laid out
-  const doc = createDocument(); doc.body.innerHTML = U.html();
+  const doc = createDocument(); doc.body.innerHTML = U.html(APPS);
   const ready = doc.body.querySelector('[data-osu-apps] [data-osu-app="wizard-messenger"] .st-val');
   assert.ok(ready, 'Messenger shows its new version');
   assert.equal(cascade(ready, read('web/core/settings.css'))['font-weight']?.value, '600', 'styled by settings.css with nothing in data-tweaks');
@@ -117,7 +119,7 @@ test('with the App Manager state: failed with its reason, rolled back, held, mod
   const INST = { installed: [...INSTALLED.installed, row('wizard-maps', 2, 3, { name: 'Maps' })] };
   const { U } = await load({ apps: () => [200, INST], mgr: () => [200, { ...MGR, holds: ['wizard-maps', 'wizard-notes', 'wizard-messenger'] }] });
   await U.loadApps();
-  const h = U.html();
+  const h = U.html(APPS);
   assert.match(h, /data-osu-app="wizard-messenger" data-osu-app-state="failed"><span class="st-tx"><b>Messenger<\/b><span>Version 93 · latest 97<\/span><span data-osu-app-why>Version 97: a container keeps restarting &lt;b&gt;<\/span><\/span><span class="st-val">Rolled back<\/span>/);
   assert.match(h, /data-osu-app="wizard-maps" data-osu-app-state="held">.*<span class="st-val">Held</);
   assert.match(h, /data-osu-app="wizard-notes" data-osu-app-state="held">/, 'a hold shows while up to date too (Codex P2)');
@@ -130,7 +132,7 @@ test('with the App Manager state: failed with its reason, rolled back, held, mod
 test('failed but not rolled back reads Update failed; never run reads not run yet', async () => {
   const { U } = await load({ mgr: () => [200, { ...MGR, app_mode: 'auto', last: null }] });
   await U.loadApps();
-  const h = U.html();
+  const h = U.html(APPS);
   assert.match(h, /data-osu-app-state="failed">.*<span class="st-val">Update failed</);
   assert.match(h, /App updates: Automatic, every hour · not run yet/);
 });
@@ -139,7 +141,7 @@ test('older App Manager (404) or a bad answer: the list is as before, with no mo
   for (const mgr of [() => [404, { error: 'not found' }], () => [200, { app_mode: 'sometimes' }], () => { throw new Error('down'); }]) {
     const { U } = await load({ mgr });
     await U.loadApps();
-    const h = U.html();
+    const h = U.html(APPS);
     assert.match(h, /data-osu-app="wizard-messenger" data-osu-app-state="ready">/);
     assert.doesNotMatch(h, /data-osu-app-mode|data-osu-app-why/);
   }
@@ -149,7 +151,7 @@ test('a hung App Manager answer never holds up the list (Codex P2)', async () =>
   const { U } = await load({ hang: true });
   const t = Date.now(); await U.loadApps();
   assert.ok(Date.now() - t < 6000);
-  const h = U.html();
+  const h = U.html(APPS);
   assert.match(h, /data-osu-app="wizard-messenger" data-osu-app-state="ready">/);
   assert.doesNotMatch(h, /data-osu-app-mode/);
 });
@@ -164,7 +166,7 @@ test('buttons per row: Retry for a failure, Update now when ready, Hold / Unhold
   const INST = { installed: [...INSTALLED.installed, row('wizard-maps', 2, 3, { name: 'Maps' }), row('wizard-chess', 4, 5, { name: 'Chess' })] };
   const { U } = await load({ apps: () => [200, INST], mgr: () => [200, { ...MGR, holds: ['wizard-notes', 'wizard-chess'] }] });
   await U.loadApps();
-  const h = U.html();
+  const h = U.html(APPS);
   assert.deepEqual(buttons(h, 'wizard-messenger'), [['app-retry:wizard-messenger', 'Retry'], ['app-hold:wizard-messenger', 'Hold']]);
   assert.deepEqual(buttons(h, 'wizard-maps'), [['app-apply:wizard-maps', 'Update now'], ['app-hold:wizard-maps', 'Hold']]);
   assert.deepEqual(buttons(h, 'wizard-chess'), [['app-apply:wizard-chess', 'Update now'], ['app-unhold:wizard-chess', 'Unhold']], 'Update now overrides a hold, as `wam app-updates --apply <id>` does');
@@ -178,7 +180,7 @@ test('an App Manager without the route: no buttons and no POST', async () => {
   for (const opts of [{}]) {
     const { U, posts } = await load(opts);
     await U.loadApps();
-    const h = U.html();
+    const h = U.html(APPS);
     assert.doesNotMatch(h, /data-osu="app-|data-osu-app-modes|osu-app-acts/);
     for (const k of ['app-apply:wizard-messenger', 'app-retry:wizard-messenger', 'app-hold:wizard-notes', 'app-mode:auto']) assert.equal(tap(U, k), true);
     await tick(); await tick();
@@ -193,12 +195,12 @@ test('Retry: one POST {action:"apply", app}, pending while it waits, then done a
   const reads = calls.filter(u => u.endsWith('/_app-updates')).length;
   tap(U, 'app-retry:wizard-messenger', { toast: (...a) => toasts.push(a) });
   assert.deepEqual(posts.map(p => [p.url, p.body, p.headers['X-Wizard-Store'], p.credentials]), [['https://box.ts.net/wizard-os-home/store-install/_app-updates', { action: 'apply', app: 'wizard-messenger' }, '1', 'same-origin']]);
-  let h = U.html();
+  let h = U.html(APPS);
   assert.match(rowOf(h, 'wizard-messenger'), /<button type="button" data-osu="app-retry:wizard-messenger" disabled aria-busy="true">Starting…<\/button>/);
   assert.match(rowOf(h, 'wizard-notes'), /data-osu="app-unhold:wizard-notes" disabled>/, 'one action at a time');
   tap(U, 'app-unhold:wizard-notes'); assert.equal(posts.length, 1);
   answer([200, { started: true }]); await tick(); await tick(); await tick(); await tick();
-  h = U.html();
+  h = U.html(APPS);
   assert.match(rowOf(h, 'wizard-messenger'), /<span data-osu-app-msg="done" role="status">Update started · Messenger<\/span>/);
   assert.match(rowOf(h, 'wizard-messenger'), /data-osu="app-retry:wizard-messenger">Retry</);
   assert.deepEqual(toasts, [['✓', 'Update started · Messenger', 2200]]);
@@ -212,12 +214,12 @@ test('the App Manager refuses: the row says so in its own words', async () => {
   tap(U, 'app-apply:wizard-maps');   // not a row here: nothing is sent
   tap(U, 'app-retry:wizard-messenger', { toast: (...a) => toasts.push(a) });
   await tick(); await tick(); await tick();
-  assert.match(rowOf(U.html(), 'wizard-messenger'), /<span data-osu-app-msg="failed" role="status">Failed to start transient service unit<\/span>/);
+  assert.match(rowOf(U.html(APPS), 'wizard-messenger'), /<span data-osu-app-msg="failed" role="status">Failed to start transient service unit<\/span>/);
   assert.deepEqual(toasts, [['!', 'Failed to start transient service unit', 2600]]);
   // started:false with 200 is not a success either.
   const b = await load({ mgr: () => [200, MGR], post: () => [200, { started: false }] });
   await b.U.loadApps(); tap(b.U, 'app-retry:wizard-messenger'); await tick(); await tick(); await tick();
-  assert.match(rowOf(b.U.html(), 'wizard-messenger'), /data-osu-app-msg="failed" role="status">The App Manager said 200</);
+  assert.match(rowOf(b.U.html(APPS), 'wizard-messenger'), /data-osu-app-msg="failed" role="status">The App Manager said 200</);
 });
 
 test('Hold and Unhold send {hold}/{unhold}; the row follows the App Manager on the next GET', async () => {
@@ -226,13 +228,13 @@ test('Hold and Unhold send {hold}/{unhold}; the row follows the App Manager on t
   await U.loadApps();
   tap(U, 'app-hold:wizard-messenger'); await tick(); await tick(); await tick(); await tick(); await tick();
   assert.deepEqual(posts.at(-1).body, { hold: 'wizard-messenger' });
-  let h = U.html();
+  let h = U.html(APPS);
   assert.match(h, /data-osu-app="wizard-messenger" data-osu-app-state="held">/);
   assert.deepEqual(buttons(h, 'wizard-messenger'), [['app-apply:wizard-messenger', 'Update now'], ['app-unhold:wizard-messenger', 'Unhold']]);
   assert.match(rowOf(h, 'wizard-messenger'), /data-osu-app-msg="done" role="status">Held: updates skip this app until you unhold it</);
   tap(U, 'app-unhold:wizard-messenger'); await tick(); await tick(); await tick(); await tick(); await tick();
   assert.deepEqual(posts.at(-1).body, { unhold: 'wizard-messenger' });
-  h = U.html();
+  h = U.html(APPS);
   assert.match(h, /data-osu-app="wizard-messenger" data-osu-app-state="ready">/);
   assert.match(rowOf(h, 'wizard-messenger'), /Hold removed/);
 });
@@ -244,10 +246,10 @@ test('the app Automatic / Ask me choice sends {mode}; the current choice sends n
   tap(U, 'app-mode:ask'); tap(U, 'app-mode:sometimes'); await tick();
   assert.deepEqual(posts, []);
   tap(U, 'app-mode:auto');
-  assert.match(U.html(), /data-osu="app-mode:auto" role="radio" aria-checked="false" disabled>/, 'pending while it waits');
+  assert.match(U.html(APPS), /data-osu="app-mode:auto" role="radio" aria-checked="false" disabled>/, 'pending while it waits');
   await tick(); await tick(); await tick(); await tick();
   assert.deepEqual(posts.map(p => p.body), [{ mode: 'auto' }]);
-  const h = U.html();
+  const h = U.html(APPS);
   assert.match(h, /data-osu="app-mode:auto" role="radio" aria-checked="true">Automatic</);
   assert.match(h, /App updates: Automatic, every hour/);
 });
@@ -271,7 +273,7 @@ test('What\u2019s new: one line for the version waiting and the version just ins
   const { U } = await load({ apps: () => [200, INST], mgr: () => [200, { ...MGR, holds: [], failed: {}, notes,
     last: { at: '2026-11-09T04:31:07Z', updated: ['wizard-notes', 'wizard-clock'], rolled_back: [], failed: [] } }] });
   await U.loadApps();
-  const h = U.html();
+  const h = U.html(APPS);
   assert.match(h, /<b>Messenger<\/b><span>Version 93 · latest 97<\/span><span data-osu-app-news>What’s new in 97: Replies stay in their &lt;b&gt;thread&lt;\/b&gt;\.<\/span>/);
   assert.match(h, /<b>Maps<\/b><span>Version 2 · latest 3<\/span><span data-osu-app-news>What’s new: no notes<\/span>/);
   assert.match(h, /<b>Notes<\/b><span>Version 12<\/span><span data-osu-app-news>What’s new in 12: Pinned notes come first\.<\/span>/, 'just installed by the last run');
@@ -285,15 +287,15 @@ test('What\u2019s new: held with a newer version shows it; an App Manager withou
   const INST = { installed: [row('wizard-maps', 2, 3, { name: 'Maps' })] };
   const { U } = await load({ apps: () => [200, INST], mgr: () => [200, { ...MGR, holds: ['wizard-maps'], failed: {}, notes: { 'wizard-maps': { version: 3, text: 'Offline maps.' } } }] });
   await U.loadApps();
-  assert.match(U.html(), /data-osu-app-state="held">.*<span data-osu-app-news>What’s new in 3: Offline maps\.<\/span>/);
+  assert.match(U.html(APPS), /data-osu-app-state="held">.*<span data-osu-app-news>What’s new in 3: Offline maps\.<\/span>/);
   for (const extra of [{}, { notes: ['bad'] }, { notes: 'bad' }]) {
     const r = await load({ apps: () => [200, INST], mgr: () => [200, { ...MGR, holds: [], failed: {}, ...extra }] });
     await r.U.loadApps();
-    assert.doesNotMatch(r.U.html(), /data-osu-app-news/);
+    assert.doesNotMatch(r.U.html(APPS), /data-osu-app-news/);
   }
   const off = await load({ apps: () => [200, INST] });
   await off.U.loadApps();
-  assert.doesNotMatch(off.U.html(), /data-osu-app-news/, 'older App Manager (404): nothing about notes');
+  assert.doesNotMatch(off.U.html(APPS), /data-osu-app-news/, 'older App Manager (404): nothing about notes');
 });
 
 test('What\u2019s new: an app updated through Update now while held keeps its hold and still shows the new version (Codex P2)', async () => {
@@ -302,7 +304,7 @@ test('What\u2019s new: an app updated through Update now while held keeps its ho
     notes: { 'wizard-maps': { version: 3, text: 'Offline maps.' }, 'wizard-books': { version: 2, text: 'Not just installed.' } },
     last: { at: '2026-11-09T04:31:07Z', updated: ['wizard-maps'], rolled_back: [], failed: [] } }] });
   await U.loadApps();
-  const h = U.html();
+  const h = U.html(APPS);
   assert.match(h, /data-osu-app="wizard-maps" data-osu-app-state="held">.*<span data-osu-app-news>What’s new in 3: Offline maps\.<\/span>/);
   assert.match(h, /<b>Books<\/b><span>Version 2<\/span><\/span>/, 'held and up to date but not just updated: no line');
 });
@@ -314,14 +316,14 @@ test('a failed row links to its bug report; no link without one, for a bad URL, 
     'wizard-music': { to: 5, at: 1, reason: 'old', bug: 'https://github.com/humanitylabs-org/wizard-music/issues/3' } } };
   const { U } = await load({ mgr: () => [200, withBug] });
   await U.loadApps();
-  const h = U.html();
+  const h = U.html(APPS);
   assert.match(h, /<span data-osu-app-why>Version 97: a container keeps restarting &lt;b&gt;<\/span><a data-osu-app-bug href="https:\/\/github\.com\/humanitylabs-org\/wizard-messenger\/issues\/12" target="_blank" rel="noopener noreferrer">Bug report<\/a>/);
   assert.equal([...h.matchAll(/data-osu-app-bug/g)].length, 1, 'an old failure for another version gets no link');
   for (const bug of [undefined, 'javascript:alert(1)', 'https://github.com/a/b/pull/3', 'https://evil.test/a/b/issues/1', `${url}" onclick="x`]) {
     const failed = { 'wizard-messenger': { to: 97, at: 1, reason: 'r', ...(bug === undefined ? {} : { bug }) } };
     const r = await load({ mgr: () => [200, { ...MGR, failed }] });
     await r.U.loadApps();
-    const hh = r.U.html();
+    const hh = r.U.html(APPS);
     assert.match(hh, /data-osu-app="wizard-messenger" data-osu-app-state="failed"/);
     assert.doesNotMatch(hh, /data-osu-app-bug|Bug report/, String(bug));
   }
@@ -337,13 +339,13 @@ test('wizard-app-manager#764: an update asked for while another runs is queued; 
   for (let i = 0; i < 8; i++) await tick();
   assert.deepEqual(posts.at(-1).body, { action: 'apply', app: 'wizard-messenger' });
   assert.deepEqual(toasts, [['✓', 'Queued · Messenger: updates after the one running', 2200]]);
-  const h = U.html();
+  const h = U.html(APPS);
   assert.match(rowOf(h, 'wizard-messenger'), /data-osu-app-state="busy">.*data-osu-app-msg="done" role="status">Queued · Messenger: updates after the one running<\/span>.*<span class="st-val">Queued<\/span>/);
   assert.doesNotMatch(rowOf(h, 'wizard-messenger'), /data-osu="app-/, 'no second Update now while it waits');
   // "Update all" queued (app null): every app with an update ready waits too, up-to-date ones don't.
   const all = await load({ mgr: () => [200, { ...MGR, holds: [], failed: {}, queued: [{ app: null, at: 1, name: 'All apps' }, 'junk'] }] });
   await all.U.loadApps();
-  const ha = all.U.html();
+  const ha = all.U.html(APPS);
   assert.match(rowOf(ha, 'wizard-messenger'), /<span class="st-val">Queued<\/span>/);
   assert.match(rowOf(ha, 'wizard-notes'), /<span class="st-val">Up to date<\/span>/);
 });
@@ -354,12 +356,12 @@ test('wizard-app-manager#1618: the App Manager history lists Recently updated; w
     { id: 'bad', at: 'x' }, 'junk', null];
   const on = await load({ mgr: () => [200, { ...MGR, history }] });
   await on.U.loadApps();
-  const h = on.U.html();
+  const h = on.U.html(APPS);
   assert.match(h, /<span class="osu-lbl" data-osu-app-recent-lbl>Recently updated<\/span><div class="st-row static" data-osu-app-recent="wizard-messenger"><span class="st-tx"><b>Messenger<\/b><span>Updated to 0.2.0-unified.16.253 · 2026-12-14 15:00 UTC<\/span><\/span><\/div>/);
   assert.match(h, /data-osu-app-recent="cinequeue"><span class="st-tx"><b>Movies<\/b><span>Moved to its new release · 2026-12-14 14:00 UTC</);
   assert.match(h, /data-osu-app-recent="wizard-notes"><span class="st-tx"><b>&lt;b&gt;<\/b><span>Updated · 2026-12-14 13:00 UTC<\/span>/);
   assert.deepEqual([...h.matchAll(/data-osu-app-recent="([^"]+)"/g)].map(m => m[1]), ['wizard-messenger', 'cinequeue', 'wizard-notes']);
   const none = await load({ mgr: () => [200, MGR] });
   await none.U.loadApps();
-  assert.doesNotMatch(none.U.html(), /Recently updated/, 'an App Manager without history: nothing');
+  assert.doesNotMatch(none.U.html(APPS), /Recently updated/, 'an App Manager without history: nothing');
 });

@@ -59,7 +59,7 @@ window.WizCore.liveParts.channels = function () {
       return off || !doc ? null : { rev, sort: doc.sort, channels: doc.channels, ...(doc.tags ? { tags: true } : {}), ...(doc.autoTags ? { autoTags: true } : {}) };
     }
     // Sent in order; after the last one settles the list is read again (also after a refusal, to show the box's own).
-    function send(url, method, body) {
+    function send(url, method, body, { quiet = false } = {}) {
       pending++; edits++;
       const p = writes.then(async () => {
         try { const r = await req(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); let j = null; try { j = await r.json(); } catch (_) {} return { ok: true, body: j }; }
@@ -68,7 +68,7 @@ window.WizCore.liveParts.channels = function () {
       });
       writes = p.then(() => {}, () => {});
       // A read already running began before this edit: read again once it is done.
-      p.then(r => { if (!r.ok) onError(r); if (pending) return; const again = () => { readAt = 0; pull(); }; if (reading) reading.then(again); else again(); });
+      p.then(r => { if (!r.ok && !quiet) onError(r); if (pending) return; const again = () => { readAt = 0; pull(); }; if (reading) reading.then(again); else again(); });
       return p;
     }
     // (the list's own flags, tags and autoTags, stay: an edit dropped them until the next read, issue 3201)
@@ -76,7 +76,7 @@ window.WizCore.liveParts.channels = function () {
     const nowIso = () => new Date(now()).toISOString();
     // Same rules as the store (channel-store.mjs update/reorder/setSort): one of {sort} | {id, name?, archived?, pinned?}
     // | {order:[ids]} | {pinOrder:[ids]}. Pinning appends to that agent's pin order.
-    function patch(body) {
+    function patch(body, opts) {
       if (!doc || !body || typeof body !== 'object') return Promise.resolve({ ok: false, status: 0 });
       edit(d => {
         if (body.sort === 'az' || body.sort === 'za') { d.sort = body.sort; return; }
@@ -94,26 +94,63 @@ window.WizCore.liveParts.channels = function () {
         if (body.pinned === false && c.pinned) { c.pinned = false; delete c.pinOrder; }
         if (typeof body.note === 'string') { if (body.note.trim()) c.note = body.note.trim(); else delete c.note; }
       });
-      return send(CHANNELS_URL, 'PATCH', body);
+      return send(CHANNELS_URL, 'PATCH', body, opts);
+    }
+    // A project's note changed from the box's current text (`change(note)` -> the new one, null = leave it), so an edit
+    // another device saved is kept (wizard-ux issue 3317): the box refuses an edit of a text changed since (409) and this
+    // reads it and tries again. Shown once the box has it, never before: offline nothing is changed here either. An older
+    // box does not know `noteWas` (400): it gets the plain edit.
+    async function editNote(id, change) {
+      let r = { ok: false, status: 0 };
+      for (let i = 0, plain = false; i < 6; i++) {
+        await writes;
+        let c = null; try { c = clean(await (await req(CHANNELS_URL, { cache: 'no-store' })).json())?.channels.find(x => x.id === id); } catch (e) { return { ok: false, status: e?.status || 0 }; }
+        if (!c) return { ok: false, status: 404 };
+        const was = c.note || '', note = change(was); if (note === null) return { ok: false, status: 409, changed: true };
+        r = await send(CHANNELS_URL, 'PATCH', { id, note, ...(plain ? {} : { noteWas: was }) }, { quiet: true });
+        if (r.ok) edit(d => { const x = d.channels.find(y => y.id === id); if (x) { if (note) x.note = note; else delete x.note; } });
+        if (r.status === 400 && !plain) plain = true; else if (r.status !== 409) break;
+      }
+      return r;
     }
     /* Projects (wizard-ux issue 3201, switch wizard/projects): the project's coordinator chat. The first open claims a
      * new id on the box, which keeps the first claim when two devices open the project at once (both then open the
-     * same chat); the winner then makes that empty chat of the project's agent and files it. '' when it can't be made (offline, older box). */
+     * same chat); the winner then makes that empty chat of the project's agent and files it. '' when it can't be made (offline, older box).
+     * Filing is the last step: a claimed chat the box says is not in the project was cut off on the way (wizard-ux issue
+     * 3317), so its making is finished here, with the same id. Asked once per page and project. */
+    const MADE = new Set();
+    async function makeCoordinator(id, ag, sid) {
+      if (!await makeChat(id, ag, sid)) return '';
+      MADE.add(id); return sid;
+    }
+    // An empty chat of the channel's agent, filed in that channel; its id, or '' when it can't be made.
+    async function makeChat(id, ag, sid, route = null) {
+      try { await req('/wizard/hermes/api/sessions' + (ag !== 'hermes' ? `?agent=${encodeURIComponent(ag)}` : ''), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source: 'wizard-mobile', id: sid, ...(route || {}), ...(ag !== 'hermes' ? { agent: ag } : {}) }) }); } catch (e) { if (e?.status !== 409) return ''; } // (409: it is there already)
+      return (await move(sid, id, ag)).ok ? sid : '';
+    }
+    const newId = () => { const uuid = globalThis.crypto?.randomUUID?.(); return uuid ? `wizard_${now()}_${uuid.replaceAll('-', '').slice(0, 12)}` : ''; };
+    // A new chat of project `id` (wizard-ux issue 3317): `sid` = one made before and never written in, made sure of again.
+    async function chat(id, sid = '', route = null) {
+      const c = doc?.channels.find(x => x.id === id), to = c && !c.kind ? sid || newId() : '';
+      return to ? makeChat(id, agentKey(c.agent), to, route) : '';
+    }
     async function coordinator(id) {
       const c = doc?.channels.find(x => x.id === id); if (!c || c.kind) return '';
-      if (c.coordinator) return c.coordinator;
-      const ag = agentKey(c.agent), q = ag !== 'hermes' ? `?agent=${encodeURIComponent(ag)}` : '';
-      const uuid = globalThis.crypto?.randomUUID?.(); if (!uuid) return '';
-      const sid = `wizard_${now()}_${uuid.replaceAll('-', '').slice(0, 12)}`;
+      const ag = agentKey(c.agent);
+      if (c.coordinator) {
+        if (MADE.has(id)) return c.coordinator;
+        let at = null; try { at = await (await req(`/wizard/v1/channels/tags?sessionId=${encodeURIComponent(c.coordinator)}&agent=${encodeURIComponent(ag)}`, { cache: 'no-store' })).json(); } catch (_) { return c.coordinator; } // (offline or an older box: as it is)
+        if (!Array.isArray(at?.tags) || at.channel === id || at.tags.includes(id)) { MADE.add(id); return c.coordinator; }
+        return makeCoordinator(id, ag, c.coordinator);
+      }
+      const sid = newId(); if (!sid) return '';
       // Claim first: a device that loses the race (or a box that keeps no coordinator) makes no empty chat of its own.
       const r = await send(CHANNELS_URL, 'PATCH', { id, claimCoordinator: sid });
       const got = r.ok && typeof r.body?.coordinator === 'string' && SID.test(r.body.coordinator) ? r.body.coordinator : '';
       if (!got) return '';
       edit(d => { const x = d.channels.find(y => y.id === id); if (x) x.coordinator = got; });
       if (got !== sid) return got;
-      try { await req('/wizard/hermes/api/sessions' + q, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source: 'wizard-mobile', id: sid, ...(q ? { agent: ag } : {}) }) }); } catch (_) { return ''; }
-      if (!(await move(sid, id, ag)).ok) return '';
-      return got;
+      return makeCoordinator(id, ag, sid);
     }
     // A new channel needs the box's id: it shows once the box answers (null = not made).
     async function create(name, agent = '') {
@@ -193,7 +230,7 @@ window.WizCore.liveParts.channels = function () {
     }
     // A window coming back to the front reads again at once (another device may have pinned or sorted meanwhile).
     const fresh = () => { readAt = 0; for (const f of FEEDS.values()) f.at = 0; };
-    return { state, pull, patch, create, move, moves, covers, editCovers, coordinator, feed, rows, find, fresh, get off() { return off; } };
+    return { state, pull, patch, create, move, moves, covers, editCovers, editNote, coordinator, chat, feed, rows, find, fresh, get off() { return off; } };
   }
   /* ---- end channel store ---- */
   /* ---- channel reads (wizard-agent-service issue 471) ----

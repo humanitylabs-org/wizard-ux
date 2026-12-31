@@ -48,7 +48,7 @@ test('wide window: one bar with the name (moved, not copied), the active app, Se
   assert.equal(w.scene.querySelectorAll('.aad-gbar').length, 1, 'one bar, however often it paints');
   assert.equal(w.wsBtn.parentNode.className, 'aad-gl', 'the sidebar\'s own name button now leads the bar');
   assert.equal(w.doc.querySelectorAll('.aad-ws').length, 1, 'no second name button');
-  assert.deepEqual(order(w), ['aad-ws', 'aad-gapp', 'aad-ib aad-gfind', 'aad-gmodes']);
+  assert.deepEqual(order(w), ['aad-ws', 'aad-gapp', 'aad-ib aad-gfind', 'aad-gmodes', 'aad-ib aad-gswap']);
   assert.equal(w.bar.querySelector('.aad-gfind').getAttribute('aria-label'), 'Search apps, chats and commands');
   assert.equal(w.bar.querySelector('svg, i[class*="hat"]'), null, 'no hat icon');
   assert.equal(name(w), 'Chats');
@@ -149,4 +149,77 @@ test('Split View of two apps: focus going straight from one app\'s frame to the 
   w.tick(); assert.equal(name(w), 'Mail', 'an unchanged frame focus does not take it back');
   // the narrow window (no bar): the look stops
   w.state.narrow = true; w.g.paintGbar(); w.tick(); w.tick();
+});
+
+// wizard-ux issue 3227: the stock bar's notices (the WizardOS update notice) keep to the room between the app name and
+// Search, also when the name or the buttons change size without a window resize (a Split View focus change), and they
+// stay in the bar's row (data-pills-stay, core/update-pill-fit.js), never dropped under it over a pane's header.
+// Browser proof: tests/qa-gbar-update-notice-focus.cjs.
+test('the notices\' room follows the name and the buttons as they change size; the notices stay in the row', () => {
+  const observers = [];
+  globalThis.ResizeObserver = class { constructor(fn) { this.fn = fn; this.seen = []; observers.push(this); } observe(n) { this.seen.push(n); } disconnect() { this.seen = []; } };
+  globalThis.innerWidth = 1280;
+  try {
+    const w0 = world();
+    const stock = w0.el('header'); stock.id = 'bar'; w0.doc.body.append(stock);
+    const appEl = w0.bar.querySelector('.aad-gapp'), right = w0.bar.querySelector('.aad-gr');
+    let nameEnd = 263, searchAt = 1177;
+    appEl.getBoundingClientRect = () => ({ left: 200, right: nameEnd, width: nameEnd - 200 });
+    right.getBoundingClientRect = () => ({ left: searchAt, right: 1270, width: 1270 - searchAt });
+    w0.g.paintGbar();
+    assert.equal(stock.hasAttribute('data-pills-stay'), true, 'the bar keeps its notices in its row');
+    assert.equal(w0.root.style.getPropertyValue('--aad-gbar-l'), '275px');
+    assert.equal(w0.root.style.getPropertyValue('--aad-gbar-r'), '115px');
+    const ro = observers.find(o => o.seen.includes(appEl) && o.seen.includes(right));
+    assert.ok(ro, 'the name and the buttons are watched for size');
+    // the name grows and the buttons widen, with no resize event and no repaint of the bar
+    nameEnd = 340; searchAt = 1100; ro.fn([{ target: appEl }, { target: right }]);
+    assert.equal(w0.root.style.getPropertyValue('--aad-gbar-l'), '352px', 'the room starts after the longer name');
+    assert.equal(w0.root.style.getPropertyValue('--aad-gbar-r'), '192px', 'the room ends before the wider buttons');
+    // the narrow window (no title bar): the notices may leave the row again
+    w0.state.narrow = true; w0.g.paintGbar();
+    assert.equal(stock.hasAttribute('data-pills-stay'), false);
+    w0.state.narrow = false; w0.g.paintGbar(); assert.equal(stock.hasAttribute('data-pills-stay'), true);
+    w0.g.disposeGbar();
+    assert.equal(stock.hasAttribute('data-pills-stay'), false, 'gone with the bar');
+    assert.equal(ro.seen.length, 0, 'no watching after the bar is gone');
+  } finally { delete globalThis.ResizeObserver; delete globalThis.innerWidth; }
+});
+
+test('AI chats beside an app in the Apps column\'s split (issue 3237): every Full screen is the side in front alone, the column kept; again, Half screen or Esc: the same split back', () => {
+  const w = world(); w.g.paintGbar();
+  const { root } = w;
+  root.dataset.appRailChats = 'left';   // AI chats | Messages: no one-app view (no data-aad-one)
+  w.aadVars.pane = { id: 'wizard-messenger', el: w.app };
+  const calls = [];
+  let st = { split: true, chats: 'left', left: 'wizard', right: 'wizard-messenger' };
+  const two = (left, right) => { st = { split: true, chats: left === 'wizard' ? 'left' : right === 'wizard' ? 'right' : null, left, right }; };
+  globalThis.WosAppRail = { get state() { return st; },
+    // (AI chats alone: the view shows no app panel; an app alone: that app is the panel)
+    close: side => { calls.push('close ' + side); const keep = side === 'left' ? st.right : st.left; w.aadVars.pane = keep === 'wizard' ? null : { id: keep, el: w.app }; st = { split: false, chats: null, left: null, right: null }; return true; },
+    openSplit: id => { calls.push('split ' + id); const cur = w.aadVars.pane?.id || 'wizard'; w.aadVars.pane = { id: id === 'wizard' ? cur : id, el: w.app }; two(cur, id); return true; },
+    openSide: (id, side) => { calls.push(side + ' ' + id); const o = st.left === id ? st.right : st.left; two(side === 'left' ? id : o, side === 'left' ? o : id); return true; } };
+  try {
+    assert.deepEqual(w.g.railModes(), { split: true, usable: true }, 'the buttons follow the split');
+    // the title bar's button, ⌥⇧F (windowMode('full')): the chat in front: AI chats alone, Messages kept as the partner
+    w.setModel({ focus: 'chats' }); w.fire('pointerdown', w.chats);
+    assert.equal(w.g.arrange('full'), true); assert.deepEqual(calls, ['close right']);
+    assert.equal(w.g.inFull(), true);
+    // the palette's Full screen again: the split as it was
+    assert.equal(w.g.toggleFull(), true); assert.deepEqual(calls.slice(1), ['split wizard-messenger']);
+    assert.deepEqual([st.left, st.right], ['wizard', 'wizard-messenger']); assert.equal(w.g.inFull(), false);
+    // the app in front: Messages alone; Half screen puts AI chats back on the left, where it was
+    calls.length = 0; w.setModel({ focus: 'app' }); w.fire('pointerdown', w.frame);
+    assert.equal(w.g.toggleFull(), true); assert.deepEqual(calls, ['close left']);
+    assert.equal(w.g.arrange('half'), true); assert.deepEqual(calls.slice(1), ['split wizard', 'left wizard']);
+    assert.deepEqual([st.left, st.right], ['wizard', 'wizard-messenger']);
+    // Esc: back from a Full screen made here only; a split made another way ends it
+    calls.length = 0; assert.equal(w.g.leaveFull(), false, 'not in Full screen: Esc is not ours');
+    w.g.arrange('full'); two('wizard', 'wizard-mail'); w.aadVars.pane = { id: 'wizard-mail', el: w.app };
+    assert.equal(w.g.inFull(), false, 'a split made from the column ends Full screen'); assert.equal(w.g.leaveFull(), false);
+    calls.length = 0; w.g.arrange('full'); assert.equal(w.g.leaveFull(), true); assert.deepEqual(calls, ['close left', 'split wizard', 'left wizard']);
+    // elsewhere (no Apps column split: the Chats-left-Apps-right switch, a Look): not this view
+    delete root.dataset.appRailChats; delete globalThis.WosAppRail;
+    assert.equal(w.g.arrange('full'), false); assert.equal(w.g.toggleFull(), false); assert.equal(w.g.railModes(), null);
+  } finally { delete globalThis.WosAppRail; delete root.dataset.appRailChats; }
 });

@@ -29,6 +29,20 @@ export function gbarPart({ aadVars, api, appName, chatsEl, doc, el, head, icon, 
   api.listen(find, 'click', e => { e.stopPropagation(); globalThis.__wux?.openPalette?.(); });
   const modesSlot = el('span', 'aad-gmodes');
   right.append(find, modesSlot);
+  /* Swap sides (wizard-ux issue 3245, on for everyone): last in the bar, the two open sides of Split View trade
+   * places (desktop/desktop-apprail.js swap). Keeps its place and is only out of sight while no split shows
+   * (data-idle), so Search and the arrangement never move. */
+  const swapBtn = el('button', 'aad-ib aad-gswap', { type: 'button', 'aria-label': 'Swap sides', title: 'Swap sides' });
+  swapBtn.append(icon('swap'));
+  // (a press never takes the keyboard from the app being typed in)
+  api.listen(swapBtn, 'mousedown', e => e.preventDefault());
+  api.listen(swapBtn, 'click', e => { e.stopPropagation(); globalThis.WosAppRail?.swap?.(); paint(); });
+  function paintSwap() {
+    if (swapBtn.parentNode !== right) right.append(swapBtn);
+    const idle = !globalThis.WosAppRail?.swappable;
+    if (swapBtn.hasAttribute('data-idle') !== idle) swapBtn.toggleAttribute('data-idle', idle);
+    swapBtn.inert = idle;
+  }
   bar.append(left, right);
   bar.hidden = true;
   scene.append(bar);
@@ -76,6 +90,7 @@ export function gbarPart({ aadVars, api, appName, chatsEl, doc, el, head, icon, 
     if (now !== was) {
       was = now;
       bar.hidden = !now;
+      stayInRow(now);
       if (now) { root.dataset.aadGbar = ''; left.insertBefore(wsBtn, sep); actSeen = doc.activeElement; if (!watching) { watching = true; api.after(400, watch); } }
       else { delete root.dataset.aadGbar; root.style.removeProperty('--aad-gbar-l'); root.style.removeProperty('--aad-gbar-r'); if (wsBtn.parentNode !== head) head.prepend(wsBtn); }
       onToggle();   // (the arrangement group moves into the bar, or back to a pane header, at once)
@@ -85,6 +100,7 @@ export function gbarPart({ aadVars, api, appName, chatsEl, doc, el, head, icon, 
     // (the sidebar's header row with nothing left in it once the name moved up: folded away, never an empty strip)
     const empty = ![...head.children].some(n => !n.hidden && globalThis.getComputedStyle?.(n).display !== 'none');
     if (head.hasAttribute('data-gbar-empty') !== empty) head.toggleAttribute('data-gbar-empty', empty);
+    paintSwap(); chatsFull();
     const name = activeName();
     if (appEl.textContent !== name) { appEl.textContent = name; appEl.title = name; }
     room();
@@ -92,11 +108,13 @@ export function gbarPart({ aadVars, api, appName, chatsEl, doc, el, head, icon, 
   /* The arrangement in the one-app-at-a-time view (the Apps column's own split, desktop/desktop-apprail.js), where the
    * shell's Full screen / Half screen do nothing: Full screen = the active side alone (the other stays open, as a
    * side's ✕ does); Half screen = Split View again, with the side shown last, else AI chats beside the app. */
-  const rail = () => (root.dataset.aadOne && globalThis.WosAppRail?.state) || null;
+  /* (wizard-ux issue 3237) also with AI chats as one side of that split (html[data-app-rail-chats]): every Full screen
+   * there is this one, so the Apps column stays where it is and a click in it replaces the app showing */
+  const rail = () => ((root.dataset.aadOne || root.dataset.appRailChats) && globalThis.WosAppRail?.state) || null;
   let partner = '';
   const CHATS_ID = 'wizard';
   const activeId = () => { const st = rail(); if (!st) return ''; activeName(); const m = globalThis.WizCore?.panes?.get?.() || {};
-    return active === 'app2' ? m.app2 || st.right || '' : active === 'chats' && !aadVars.pane ? CHATS_ID : aadVars.pane?.id || st.left || ''; };
+    return active === 'app2' ? m.app2 || st.right || '' : active === 'chats' && (!aadVars.pane || st.chats) ? CHATS_ID : aadVars.pane?.id || st.left || ''; };
   const halfPartner = () => { const cur = activeId(); return partner && partner !== cur ? partner : cur && cur !== CHATS_ID ? CHATS_ID : ''; };
   /** the arrangement buttons' state in that view: null elsewhere (the shell's own Full screen / Half screen apply) */
   function railModes() {
@@ -104,18 +122,33 @@ export function gbarPart({ aadVars, api, appName, chatsEl, doc, el, head, icon, 
     return { split: !!st.split, usable: !!st.split || !!halfPartner() };
   }
   /** a press on Full screen / Half screen in that view; false elsewhere */
+  // (Full screen made here, until Half screen or a split made any other way: what the palette and Esc go back from)
+  // (fullChats: that Full screen shows AI Chats; over once an app shows. A click in the Apps column asks: issue 3341)
+  let full = false, partnerAt = 'right', fullChats = false;
+  const chatsFull = () => { if (fullChats && aadVars.pane && !aadVars.closing) fullChats = false; return fullChats; };
+  const inFull = () => { const st = rail(); if (full && (!st || st.split)) full = false; return full; };
   function arrange(mode) {
     const st = rail(), R = globalThis.WosAppRail; if (!st || !R) return false;
     if (mode === 'full') {
       if (!st.split) return true;
       const keep = activeId() === st.right ? 'right' : 'left', drop = keep === 'left' ? 'right' : 'left';
-      partner = st[drop] || partner; R.close(drop);
+      partner = st[drop] || partner; partnerAt = drop; full = true;
+      // (a pane-model Full screen saved by an older version: this one replaces it, so nothing else reads it as full)
+      const P = globalThis.WizCore?.panes; if (P?.get?.().mode === 'full') P.set({ mode: 'tiled' });
+      R.close(drop); fullChats = st[keep] === CHATS_ID;
       return true;
     }
+    full = fullChats = false;
     if (st.split) return true;
-    const p = halfPartner(); if (p) R.openSplit(p);
+    // (the split as it was: the partner back on its own side, wizard-ux issue 3237)
+    const p = halfPartner(); if (p && R.openSplit(p) && p === partner && partnerAt === 'left') R.openSide?.(p, 'left');
     return true;
   }
+  /** the palette's Full screen (a toggle, wizard-ux issue 3237): Full screen, again: Split View back; false
+   * outside that view */
+  const toggleFull = () => rail() ? arrange(inFull() ? 'half' : 'full') : false;
+  /** Esc at the root of the side shown in that Full screen: Split View back (false: not in it) */
+  const leaveFull = () => inFull() && arrange('half');
   /* The stock bar's notices (an update ready, warnings: #bar, desktop/desktop-boot.js) share this top row: they get the
    * room between the app name and Search (--aad-gbar-l / --aad-gbar-r, tweak.css), never over the bar's controls. */
   function room() {
@@ -125,12 +158,26 @@ export function gbarPart({ aadVars, api, appName, chatsEl, doc, el, head, icon, 
     if (r?.width) set('--aad-gbar-r', vw - r.left + 12);
   }
   api.listen(globalThis, 'resize', () => { if (was) room(); });
+  /* (wizard-ux issue 3227) That room follows the name and the buttons whenever they change size, not only when the
+   * window resizes or the name changes: a stale room let the notices' fit find the bar full when focus moved between
+   * Split View panes, and the WizardOS notice dropped over the right pane's own buttons. The notices also keep to this
+   * row (data-pills-stay, core/update-pill-fit.js): the place under the bar is a pane's header here. */
+  // (measured on the next frame, never inside the observer's own callback: WebKit reports a ResizeObserver loop
+  // when the room moves #bar during it)
+  let roomAsked = false;
+  const roomSoon = () => { if (roomAsked) return; roomAsked = true; const go = () => { roomAsked = false; if (was) room(); }; if (api.frame) api.frame(go); else api.after(0, go); };
+  const sized = typeof ResizeObserver === 'function' ? new ResizeObserver(seen => { if (seen?.length) roomSoon(); }) : null;
+  sized?.observe(appEl); sized?.observe(right);
+  function stayInRow(on) {
+    const stock = doc.getElementById?.('bar');
+    if (stock && stock.hasAttribute('data-pills-stay') !== on) stock.toggleAttribute('data-pills-stay', on);
+  }
   /** where the window arrangement group goes while the bar shows (null: its old place in a pane header) */
   const modesHome = () => (was ? modesSlot : null);
   function dispose() {
     if (wsBtn.parentNode !== head) head.prepend(wsBtn);
-    head.removeAttribute('data-gbar-empty'); delete root.dataset.aadGbar; bar.remove();
+    head.removeAttribute('data-gbar-empty'); delete root.dataset.aadGbar; bar.remove(); sized?.disconnect(); stayInRow(false);
     root.style.removeProperty('--aad-gbar-l'); root.style.removeProperty('--aad-gbar-r');
   }
-  return { arrange, gbar: bar, gbarOn: () => was, modesHome, paintGbar: paint, disposeGbar: dispose, railModes };
+  return { arrange, chatsFull, gbar: bar, gbarOn: () => was, inFull, leaveFull, modesHome, paintGbar: paint, disposeGbar: dispose, railModes, toggleFull };
 }

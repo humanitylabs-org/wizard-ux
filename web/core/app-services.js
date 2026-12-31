@@ -4,12 +4,22 @@
   'use strict';
   if (window.WizAppServices) return;
   const VERSION = 1, ORIGIN = location.origin, frames = new Map();
-  const OPS = new Set(['ready', 'share.text', 'share.file', 'share.wizard', 'voice.transcribe', 'lookup.explain', 'share.receive', 'share.targets', 'share.pending', 'share.ack', 'capture.pending', 'capture.ack', 'update.hold', 'update.release', 'badge.set', 'titlebar.set', 'tabs.set', 'menu.set', 'chat.actions', 'orb.set', 'audio.duck', 'identity.info', 'identity.sign', 'identity.nip44_encrypt', 'identity.nip44_decrypt', 'shell.openCompanion', 'shell.closeCompanion', 'shell.postCompanion', 'shell.focusApp', 'access.allow']);
+  const OPS = new Set(['ready', 'share.text', 'share.file', 'share.wizard', 'voice.transcribe', 'lookup.explain', 'share.receive', 'share.targets', 'share.pending', 'share.ack', 'share.pick', 'capture.pending', 'capture.ack', 'update.hold', 'update.release', 'badge.set', 'titlebar.set', 'tabs.set', 'menu.set', 'chat.actions', 'orb.set', 'audio.duck', 'identity.info', 'identity.sign', 'identity.nip44_encrypt', 'identity.nip44_decrypt', 'shell.openCompanion', 'shell.closeCompanion', 'shell.postCompanion', 'shell.focusApp', 'access.allow']);
   let registry, available = null, serial = 0, rootArm = null;
   // Share receiving (docs/SHARE-SHEET.md): the share sheet hands its per-app ops here once, at shell load, before
   // any app frame exists; they are never on a global, so a frame reaches only its own app id's items.
   let shareOps = null;
   const claimShare = ops => { if (shareOps || !ops) return false; shareOps = ops; return true; };
+  // WizardApp.share.pick (docs/SHARE-SHEET.md, switch wizard/quick-file-share): the shell's own picker of files from the
+  // owner's AI chats and Wizard Files. The app never sees the lists; the one file the owner taps is handed to that
+  // window as a pending share. `check` only says whether the picker is there.
+  function pickShare(st, args, alive) {
+    const F = window.WosFiles;
+    if (!shareOps || !F?.canPick?.()) return false;
+    if (args?.check === true) return true;
+    const target = typeof args?.target === 'string' && args.target.length <= 160 ? args.target : null;
+    return F.pick({ from: args?.from, place: file => alive() && shareOps.place(st.appId, { file }, target, { owner: st, alive }) });
+  }
   const uid = () => 'as-' + (++serial) + '-' + Math.random().toString(36).slice(2);
   const fault = message => new Error(message);
   // Apps use the box's one configured transcriber; no microphone or provider credentials cross the frame.
@@ -645,7 +655,7 @@
     if (!dock) {
       dock = document.createElement('div'); dock.className = 'ch-pdock wapp-tabs';
       const bar = document.createElement('nav'); bar.className = 'ch-pbar'; bar.setAttribute('role', 'tablist'); dock.append(bar);
-      bar.addEventListener('click', e => { e.stopPropagation(); const b = e.target.closest('button[data-tab]'); if (b?.dataset.held) { delete b.dataset.held; return; } const cur = frames.get(st.frame) === st ? st : null; if (b && cur) tabTap(cur, b.dataset.tab); });
+      bar.addEventListener('click', e => { e.stopPropagation(); const b = e.target.closest('button[data-tab]'); if (tookHold(b)) return; const cur = frames.get(st.frame) === st ? st : null; if (b && cur) tabTap(cur, b.dataset.tab); });
       bindTabHold(bar, () => frames.get(st.frame) === st ? st : null);
       win.append(dock);
     }
@@ -685,19 +695,31 @@
   // 8 px, a lift or a cancel first: nothing), a right-click, or the Menu key / Shift+F10 sends `--tab-hold`; the click
   // that ends a long-press is dropped, so it never also picks the tab. A mouse only holds by right-click.
   function bindTabHold(bar, current) {
-    let timer = null, x0 = 0, y0 = 0;
+    bindHold(bar, 'button[data-tab][data-hold]', b => { const cur = current(); if (cur) tabTap(cur, b.dataset.tab, TAB_HOLD_TOOL, tabRect(cur, b)); });
+  }
+  /* The hold itself, shared with the Sent pill of AI Chats (wizard-ux issue 3260, core/chats-sent.js): `sel` the buttons
+   * under `bar` that take one, `mouse` also a mouse button held still. tookHold(button) is true once for the click that
+   * ends a hold; it lapses soon after the lift, because Android sends no click then and the next tap is a real one. */
+  const heldTill = new WeakMap(), HELD_CLICK_MS = 700;
+  const tookHold = b => { const till = b ? heldTill.get(b) || 0 : 0; if (b) heldTill.delete(b); return till > Date.now(); };
+  function bindHold(bar, sel, fire, { mouse = false } = {}) {
+    let timer = null, down = null, x0 = 0, y0 = 0;
     const cancel = () => { if (timer) { clearTimeout(timer); timer = null; } };
-    const fire = b => { const cur = current(); if (cur) tabTap(cur, b.dataset.tab, TAB_HOLD_TOOL, tabRect(cur, b)); };
-    const held = e => e.target?.closest?.('button[data-tab][data-hold]');
+    const lift = () => { cancel(); if (down && heldTill.has(down)) heldTill.set(down, Date.now() + HELD_CLICK_MS); down = null; };
+    const held = e => e.target?.closest?.(sel);
     bar.addEventListener('pointerdown', e => {
-      const b = held(e); cancel(); if (!b) return; delete b.dataset.held;
-      if (e.button > 0 || e.pointerType === 'mouse') return;
-      x0 = e.clientX; y0 = e.clientY;
-      timer = setTimeout(() => { timer = null; b.dataset.held = '1'; navigator.vibrate?.(10); fire(b); }, TAB_HOLD_MS);
+      const b = held(e); cancel(); if (!b) return; heldTill.delete(b);
+      if (e.button > 0 || (e.pointerType === 'mouse' && !mouse)) return;
+      x0 = e.clientX; y0 = e.clientY; down = b;
+      timer = setTimeout(() => { timer = null; heldTill.set(b, Infinity); navigator.vibrate?.(10); fire(b); }, TAB_HOLD_MS);
     });
     bar.addEventListener('pointermove', e => { if (timer && Math.hypot(e.clientX - x0, e.clientY - y0) > 8) cancel(); });
-    for (const k of ['pointerup', 'pointercancel', 'pointerleave']) bar.addEventListener(k, cancel);
-    bar.addEventListener('contextmenu', e => { const b = held(e); if (!b) return; e.preventDefault(); if (b.dataset.held) return; cancel(); fire(b); });
+    for (const k of ['pointerup', 'pointercancel', 'pointerleave']) bar.addEventListener(k, lift);
+    bar.addEventListener('contextmenu', e => {
+      const b = held(e); if (!b) return; e.preventDefault(); if (heldTill.has(b)) return;
+      if (timer) heldTill.set(b, Infinity); // Android's own long-press came first: its lift is no tap either
+      cancel(); fire(b);
+    });
     bar.addEventListener('keydown', e => { const b = held(e); if (!b || !(e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey))) return; e.preventDefault(); fire(b); });
   }
   function setTabs(st, list) {
@@ -910,6 +932,7 @@
     if (st.doc && st.doc !== doc) reset(st);
     st.doc = doc; if (client !== undefined) st.client = client; st.lastAlive = Date.now();
     const check = () => { if (!valid(st, doc)) throw fault('App frame is no longer authorized'); st.lastAlive = Date.now(); };
+    const shareAlive = () => frames.get(st.frame) === st && st.frame.isConnected && valid(st, st.doc);
     const hold = (reason, options = {}) => {
       check(); if (st.holds.size >= 64) throw fault('Too many update holds');
       const id = uid(); st.holds.set(id, String(reason || 'Unsaved work').slice(0, 160)); changed();
@@ -1053,7 +1076,8 @@
         // until the app acks that it placed one in its own composer.
         receive(opts) { check(); return !!shareOps?.register(st.appId, { accepts: opts?.accepts, targets: opts?.targets }); },
         targets(list) { check(); return !!shareOps?.setTargets(st.appId, list); },
-        pending() { check(); return shareOps?.pending(st.appId, { owner: st, alive: () => frames.get(st.frame) === st && st.frame.isConnected && valid(st, st.doc) }) || []; },
+        pending() { check(); return shareOps?.pending(st.appId, { owner: st, alive: shareAlive }) || []; },
+        pick(opts) { check(); return pickShare(st, opts, () => st.doc === doc && shareAlive()); }, // this page only: a reload while the picker is open gets nothing
         ack(id) { check(); return typeof id === 'string' && !!shareOps?.ack(st.appId, id); } }),
       device: Object.freeze({ legacy: Object.freeze({
         available(method) { check(); return !!window.WizAndroidRelay?.legacyAvailable(source, st.appId, method); },
@@ -1258,6 +1282,7 @@
       if (d.op === 'share.targets') value = svc.share.targets(d.args?.targets);
       if (d.op === 'share.pending') value = svc.share.pending();
       if (d.op === 'share.ack') value = svc.share.ack(d.args?.id);
+      if (d.op === 'share.pick') value = svc.share.pick(d.args);
       if (d.op === 'capture.pending') value = await svc.capture.pending();
       if (d.op === 'capture.ack') value = await svc.capture.ack(d.args?.id);
       if (d.op === 'update.hold') { const h = svc.update.hold(d.args?.reason, typeof d.args?.keepId === 'string' ? {keep: () => keepMessage(st, d.args.keepId)} : {}), id = uid(); st.messageHolds ||= new Map(); st.messageHolds.set(id, h); value = id; }
@@ -1570,6 +1595,11 @@
       if (method === 'share.receive') return !!shareOps?.register(st.appId, { accepts: args?.accepts, targets: args?.targets });
       if (method === 'share.targets') return !!shareOps?.setTargets(st.appId, args?.targets);
       if (method === 'share.pending') return shareOps?.pending(st.appId, { owner: st, alive: () => boundaryLive(st) }) || [];
+      if (method === 'share.pick') {
+        if (args?.check !== true && !ctx?.tapped) throw fault('Attaching a file needs a tap in the app');
+        const gen = window.WizBrowserBoundary.gen(frame);
+        return pickShare(st, args, () => boundaryLive(st) && window.WizBrowserBoundary.gen(frame) === gen);
+      }
       if (method === 'share.ack') return typeof args?.id === 'string' && !!shareOps?.ack(st.appId, args.id);
       // Lower Wizard Music while this app plays a short sound. The window owns the duck: a new document or closing the
       // window restores the music (onReset, reset).
@@ -1633,7 +1663,7 @@
   }
   // The shell is about to load a page in this window itself (location.replace keeps src as it was): see trackNav.
   const expectLoad = frame => { const st = frames.get(frame); if (st) st.navExpect = true; };
-  window.WizAppServices = Object.freeze({ expectLoad, fresh: Object.freeze({ tick: freshTick, tool: freshTool, look: lookTick }), voiceCommand, runVoiceCommand, authorized: frame => { const st = frames.get(frame); return valid(st, st?.doc); }, version: VERSION, claimShare, attach, connect, back, home, guardBack, ownsThreadLink, appsClosed, trackOpenApps,
+  window.WizAppServices = Object.freeze({ bindHold, tookHold, expectLoad, fresh: Object.freeze({ tick: freshTick, tool: freshTool, look: lookTick }), voiceCommand, runVoiceCommand, authorized: frame => { const st = frames.get(frame); return valid(st, st?.doc); }, version: VERSION, claimShare, attach, connect, back, home, guardBack, ownsThreadLink, appsClosed, trackOpenApps,
     titlebar: Object.freeze({ render: renderTools }),
     menu: Object.freeze({ of: menuOf, onBar: menuOnBar }), // an app's own bar-tile menu (wizard-ux issues 2854, 2860)
     chatActions, // an app's quick actions for its new chats (wizard-ux issue 2629, on for everyone)

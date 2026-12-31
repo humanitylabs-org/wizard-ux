@@ -3,7 +3,7 @@
  "id": "terminal",
  "name": "Terminal",
  "author": "Wizard",
- "description": "Your chats as plain lines in a green-on-black terminal, sorted under needs you, working and done with WAIT, RUN and DONE tags. Your apps are bracketed text you can tap, and typing new starts a message.",
+ "description": "Your chats as plain lines in a green-on-black terminal, sorted under needs you, working and ready with WAIT, RUN and READ tags. Your apps are bracketed text you can tap, and typing new starts a message.",
  "api": "wizard.look/1",
  "entry": "index.html",
  "preview": "preview.png",

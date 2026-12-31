@@ -45,8 +45,9 @@ export function modesPart({ aadVars, api, cTop, cX, doc, el, gbar = () => null, 
      * end, always in its place; with fewer than two windows it is only out of sight (data-idle), so nothing beside it moves. */
     const gb = gbar(), home = gb?.modesHome?.();
     if (home) {
-      // (the one-app-at-a-time view: its own split, gbar.arrange; elsewhere the two windows the shell arranges)
-      const rail = root.dataset.aadOne ? gb.railModes?.() : null;
+      // (the Apps column's split, one app at a time or AI chats as a side: its own arrangement, gbar.arrange, wizard-ux
+      // issue 3237; elsewhere the two windows the shell arranges)
+      const rail = gb.railModes?.() || null;
       if (rail) for (const b of group.querySelectorAll('[data-mode]')) { const p = String(b.dataset.mode === 'half' ? rail.split : !rail.split); if (b.getAttribute('aria-pressed') !== p) b.setAttribute('aria-pressed', p); }
       const two = rail ? rail.usable : on && !root.dataset.aadOne;
       if (group.parentNode !== home) home.append(group);
@@ -88,8 +89,12 @@ export function modesPart({ aadVars, api, cTop, cX, doc, el, gbar = () => null, 
           if (!c.getClientRects().length) continue;
           const r = c.getBoundingClientRect();
           if (!r.width || !r.height || r.bottom <= b.top || r.top >= b.bottom || r.right <= b.left || r.left >= b.right) continue;
-          const x = Math.floor(r.left - b.left - bar.clientLeft), y = Math.floor(r.top - b.top - bar.clientTop);
-          spots.push([x, y, Math.ceil(r.right - b.left - bar.clientLeft) - x, Math.ceil(r.bottom - b.top - bar.clientTop) - y]);
+          // (kept inside #bar: a stand-in sticking out of it would make the bar look too full for its notices,
+          // core/update-pill-fit.js, wizard-ux#3227; the Mac app only reads what is inside #bar anyway)
+          const W = bar.clientWidth || b.width, H = bar.clientHeight || b.height, cl = bar.clientLeft || 0, ct = bar.clientTop || 0;
+          const x = Math.max(0, Math.floor(r.left - b.left - cl)), y = Math.max(0, Math.floor(r.top - b.top - ct));
+          const w = Math.min(W, Math.ceil(r.right - b.left - cl)) - x, h = Math.min(H, Math.ceil(r.bottom - b.top - ct)) - y;
+          if (w > 0 && h > 0) spots.push([x, y, w, h]);
         }
       }
       // The Mac app keeps page coordinates and re-reads only on a change inside #bar: when #bar itself moves (the sidebar

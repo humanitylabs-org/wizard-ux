@@ -93,6 +93,21 @@ normal text and puts one line per ask where the buttons belong:
   `Send N of M` button sits under its last row. It sends that reply's picks so far as the same one message
   (Tapped lines + one `[WIZARD_TAPS_V1]` line); its unanswered groups stay open, and the reply is marked skipped on
   that device, so a later answer there goes at once as its own message.
+- Set a reminder (wizard-ux issue 3230, on for everyone): a plain button labelled `Set a reminder` (or
+  `Remind me`) is not sent. It opens Snooze's date and time picker as a reminder
+  (`WosBoomerang.remind`): the group is the reminder text, Later today and Tomorrow fill the fields, and Set reminder
+  posts one `kind: "remind"` schedule for the thread. The row then shows `Reminder set · <time>` (kept on that device)
+  and counts as answered. Cancel sends nothing. Tests: `tests/reply-reminder-picker.test.mjs`,
+  `tests/qa-reply-reminder-picker.cjs`.
+- Recommended option (wizard-ux issue 3231): a button may carry `"primary": true`. Only when exactly one button of the
+  group has it, `buttonGroups` keeps it as `pri` and the row draws it with class `pri`; never by position. On for
+  everyone (switch `wizard/accent-reply-buttons` removed): it fills in the skin's accent and outlines the rest; taps,
+  the text fallback and older replies are unchanged. Browser: `tests/qa-accent-reply-buttons.cjs`.
+- Stacked questions as radio lists (wizard-ux issue 3255, on for everyone, switch removed, phone shell only): in a
+  reply with two or more ordinary questions (no `primary`, no `action`, no Set a reminder), each one with three or
+  more buttons is drawn as an indented single-select list (`radiogroup`); its caption is left out when the text
+  above already asks it. Picks, sending and payloads are the same. Tests: `tests/stacked-question-lists.test.mjs`,
+  `tests/qa-stacked-question-lists.cjs`.
 - Copy, the Chats list preview and any client that can't draw them: the labels as text (`[Go for it]
   [Drop this]`), so the owner can type one.
 - Tests: `tests/reply-buttons.test.mjs`; browser: `tests/qa-chat-reply-buttons.cjs`, `tests/qa-reply-buttons-form.cjs`,

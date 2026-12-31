@@ -68,7 +68,7 @@
       "help": "Unsent & recovered: messages that weren't sent and voice recordings that were cancelled or kept, with Retry, Play, Save and Delete. Its count shows next to the page name."
     },
     "usage": {
-      "help": "Resources (AI usage on older builds): Home's bars, the server's CPU, memory and disk and what each AI account has left; tap a bar for details."
+      "help": "Resources (AI usage on older builds): what's left of each AI account, CPU, memory and storage; tap a row for details."
     },
     "schedules": {
       "help": "Schedules: jobs the agent runs on a timer (e.g. a daily summary), with their next and last run, Run now, New schedule and Import from Hermes.",
@@ -163,7 +163,7 @@
     "owner-settings-about": {
       "help": "Tell the team about failed updates: when an app or WizardOS update fails, your Wizard files a bug for the team (or adds to the open one) with the versions and the error; the notification says so. Off by default.",
       "controls": {
-        "Updates": "Tell the team about failed updates, off by default"
+        "What it sends": "the exact error and version numbers a failed update files for the team"
       }
     },
     "notifications-in-chats": {
@@ -245,13 +245,13 @@
       }
     },
     "phones": {
-      "help": "Device access: connect a phone (scan the QR). Your phones: each with last seen and Unpair (removes it on Tailscale). Pair another phone shows the code again. Turn off device access leaves Tailscale (asks; chats stay).",
+      "help": "Device access: connect a phone (scan the QR). Your phones: each with last seen and Unpair (removes it on Tailscale). Pair another phone shows the code again.",
       "controls": {
         "Device access": null,
         "Your phones": null,
         "Pair another phone": "opens the pairing pane again",
         "Turn off": null,
-        "Turn off device access": "asks to confirm, then every device loses access until you connect one again"
+        "Turn off device access": "asks, then every device loses access (chats stay); if the installer runs Tailscale it only opens Tailscale, to remove devices there"
       }
     },
     "connections": {
@@ -289,15 +289,13 @@
     "updates": {
       "help": "WizardOS (server): version and status, and Check for updates. Updates: Automatic (quiet nights), Ask me, or Off. Channel: For everyone (tested 3 days) or For testers (every release). A ready update shows Install. Wizard for Mac: version, Check for updates, Update and restart.",
       "controls": {
-        "WizardOS (server) {version}": "the installed server version",
         "Check for updates": "looks right now instead of waiting for the ~10 min cache",
-        "Updates": null,
         "Automatic": "installs 1–5 a.m. your time, when Wizard is quiet",
         "Ask me": "once a day: Install now, Tonight or Skip",
-        "Channel": null,
         "For testers": "every new release as soon as it's out; shows Try new features",
         "For everyone": "releases testers have used for about 3 days",
-        "Apps": "every installed app with its version and the newest, Update now, Retry, Hold, and Automatic / Ask me for app updates (Automatic checks and updates apps every hour)"
+        "Apps": "every installed app with its version and the newest, Update now, Retry, Hold, and Automatic / Ask me for app updates (Automatic checks and updates apps every hour)",
+        "WizardOS updates": "Installation, Schedule and Release channel together, as compact rows"
       }
     },
     "wizard": {
@@ -372,6 +370,14 @@
     }
   },
   "switches": {
+    "wizard/usb-phone": {
+      "help": "usb_phone_* tools for the main agent.",
+      "where": "Settings › Try new features › USB phone"
+    },
+    "wizard/scheduled-app-checks": {
+      "help": "Reads one thing from one app on a timer, no agent run. Only the owner can approve one; you can't.",
+      "where": "Settings › Schedules › App checks"
+    },
     "wizard/mac-style-notifications": {
       "help": "Mac-style cards.",
       "where": "Settings › Try new features › Notifications like a Mac"
@@ -405,7 +411,7 @@
       "where": "Settings › AI › Setup"
     },
     "wizard/offline-replies": {
-      "help": "Text and voice, sent on reconnect.",
+      "help": "Sends on reconnect.",
       "where": "Settings › Try new features › Reply while offline"
     },
     "wizard/lookup-own-context": {
@@ -421,15 +427,19 @@
       "where": "Settings › Chats & app screens › Smart inbox: only what needs you"
     },
     "wizard/projects": {
-      "help": "Folders as projects.",
+      "help": "Projects come first.",
       "where": "Settings › Try new features › Projects"
+    },
+    "wizard/quick-file-share": {
+      "help": "Share on file cards; Messages + takes chat files.",
+      "where": "Settings › Try new features › Send chat files in fewer taps"
     },
     "wizard/working-in-inbox": {
       "help": "At its bottom.",
       "where": "Settings › Try new features › Working chats in Inbox"
     },
     "wizard/chat-tab": {
-      "help": "A chat with your agent beside Inbox and Sent.",
+      "help": "One chat with your agent.",
       "where": "Settings › Try new features › Chat beside Inbox and Sent"
     },
     "wizard/answers-in-inbox": {
@@ -439,6 +449,10 @@
     "wizard/offers-lapse": {
       "help": "Ignored offers lapse.",
       "where": "Settings › Try new features › Ignored offers stop asking"
+    },
+    "wizard/disk-space": {
+      "help": "Clears caches, warns.",
+      "where": "Settings › Try new features › Keep the disk from filling up"
     },
     "wizard/desktop-bottom-bar": {
       "help": "Any width.",
@@ -455,10 +469,6 @@
     "wizard/attention-triage": {
       "help": "Hourly ping.",
       "where": "Settings › Chats & app screens › Inbox: the 3 things that matter now"
-    },
-    "wizard/apprail-follows-split": {
-      "help": "Apps in split.",
-      "where": "Settings › Appearance › Desktop"
     },
     "wizard/devices-setup-steps": {
       "help": "Tailscale, app, pair.",
@@ -670,6 +680,16 @@
     "Why would I want private AI?": "Claude and ChatGPT keep what you send on their servers; private AI runs in sealed hardware (Tinfoil) that nobody else, not even us, can see into. Settings › Privacy › Why it matters."
   },
   "retired": {
+    "Apps beside AI Chats": "on for all.",
+    "Softer unread rows": "on for all.",
+    "Rail AI usage": "on for all.",
+    "Resources show what's left": "on for all.",
+    "Lines between drafts": "on for all.",
+    "Archive on the Sent tab": "on for all.",
+    "Clearer unread rows and a waiting mark": "on for all.",
+    "Radio lists for stacked questions": "on for all.",
+    "Pick a time for Set a reminder": "on for all.",
+    "Accent reply buttons": "on for all.",
     "One title bar across apps": "on for all.",
     "Nebula Inbox surfaces": "on for all.",
     "Unread chats open at the latest reply": "on for all.",
@@ -680,7 +700,10 @@
     "Triple tap AI chats for a New chat": "on for all.",
     "Sent's running count": "on for all.",
     "Menu hint on the Messages tile": "dropped.",
+    "Apps column follows the split": "dropped.",
+    "Swap sides button": "on for all.",
     "Quiet app updates": "on for all.",
+    "About & updates in rows": "on for all.",
     "Best for lines in the model menu": "on for all.",
     "Working clock in chats": "on for all.",
     "Wizard switcher always at top left": "on for all.",
@@ -740,6 +763,7 @@
     "Folders instead of tags": "on for all.",
     "Orb sees what you watch": "on for all.",
     "App header": "on for all.",
+    "App ×": "on for all.",
     "Choose what buzzes your phone": "on for all.",
     "Full screen Exit capsule": "on for all.",
     "Orb in every app": "on for all.",

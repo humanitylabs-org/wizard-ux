@@ -120,7 +120,7 @@ button { font: inherit; color: inherit; }
   .win[data-group="done"] { margin-top: 56px; max-height: calc(100% - 56px); }
   .list { flex: 1; }
 }
-@media (max-width: 420px) { .count { display: none; } .tray { margin-left: auto; } }
+@media (max-width: 420px) { .count, .tray .spk { display: none; } .tray { margin-left: auto; } }
 @media (min-width: 760px) and (max-width: 1099px) { .row { gap: 6px; } .icons { gap: 2px; } }
 @media (min-width: 1200px) { .wins { gap: 16px; } .dt { padding-left: 20px; gap: 20px; } .list { min-height: 300px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }
@@ -147,3 +147,8 @@ button { font: inherit; color: inherit; }
 .wl-inbox .wl-row:focus-visible { outline: 2px solid #000080; outline-offset: 2px; }
 .wl-inbox .wl-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wl-inbox .wl-m { flex: none; font-size: 12px; color: #000000; }
+
+/* Sent (wizard-ux issue 3271): the one button behind which finished chats wait, and its list (WizardLook.sent.mount). */
+body { --wl-bg: #c0c0c0; --wl-ink: #000000; --wl-accent: #000080; }
+#wl-sent, .wl-sent-back { border: 2px solid; border-color: var(--hi) var(--dk) var(--dk) var(--hi); border-radius: 0; background: var(--face); }
+.wl-sent-row { border-radius: 0; }

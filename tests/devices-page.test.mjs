@@ -20,7 +20,7 @@ const PHONES = [
 ];
 
 async function harness({ shell = 'desktop', pane = true, answer = null, banner = false, tweaks = '' } = {}) {
-  const calls = { pane: [], closed: 0 };
+  const calls = { pane: [], closed: 0, posts: [], toasts: [] };
   class FixedDate extends Date { constructor(...a) { super(...(a.length ? a : [NOW])); } static now() { return NOW; } }
   const s = { console, Map, Set, Date: FixedDate, String, Promise, JSON, Math, Object, Array, AbortController, setTimeout, clearTimeout, setImmediate, CSS: { escape: String },
     navigator: { userAgent: 'Desktop' }, location: { host: 'example.test' },
@@ -30,7 +30,7 @@ async function harness({ shell = 'desktop', pane = true, answer = null, banner =
     addEventListener() {}, createElement: () => ({ style: {} }), body: { appendChild() {} } };
   s.addEventListener = () => {};
   s.WizBrand = { html: 'W' };
-  s.fetch = async url => ({ ok: true, status: 200, json: async () => (String(url).includes('setup/phone')
+  s.fetch = async (url, o = {}) => (o.method === 'POST' && calls.posts.push(String(url)), { ok: true, status: 200, json: async () => (String(url).includes('setup/phone')
     ? (answer || { step: 'phone_seen', wizard_url: 'https://wizard-5.example.ts.net/', device_name: 'wizard-5.example.ts.net', phones: PHONES }) : {}) });
   // The onboarding's three steps (core/phone-banner.js), ready on the desktop shell's top window.
   if (banner) s.WizPhoneBanner = { ready: true, mount: () => true, unmount() {} };
@@ -40,7 +40,7 @@ async function harness({ shell = 'desktop', pane = true, answer = null, banner =
   vm.runInNewContext(connectSource, s);
   vm.runInNewContext(settingsSource, s);
   const root = { innerHTML: '', scrollTop: 0, dataset: {}, classList: { add() {} }, contains: () => false, querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, removeEventListener() {} };
-  const view = s.WosSettings.mount(root, { shell, live: { ok: true }, helpSub: 'Help', toast() {}, close: () => { calls.closed++; } });
+  const view = s.WosSettings.mount(root, { shell, live: { ok: true }, helpSub: 'Help', toast: (icon, text) => calls.toasts.push(text), close: () => { calls.closed++; } });
   view.focus('phones');
   for (let i = 0; i < 6; i++) await tick();
   view.render();
@@ -102,6 +102,41 @@ test('phone-connect keeps each phone\'s last_seen from Phone Setup', () => {
   vm.runInNewContext(connectSource, s);
   const v = s.WizPhoneConnect.norm({ step: 'phone_seen', wizard_url: 'https://w.example.ts.net/', phones: PHONES });
   assert.deepEqual(JSON.parse(JSON.stringify(v.phones.map(p => p.last_seen))), ['', '2026-12-13T09:00:00Z', '']);
+});
+
+// Turn off device access (wizard-ux issue 3336): a box whose installer runs Tailscale can't turn it off, so Settings
+// leads to Tailscale and never resets or claims it did. Browser proof: tests/qa-devices-page.cjs case desktop-host.
+test('host-managed box: Turn off device access leads to Tailscale, with no reset and no claim', async () => {
+  for (const shell of ['desktop', 'phone']) {
+    const h = await harness({ shell, answer: { step: 'phone_seen', managed: 'host', wizard_url: 'https://wizard-5.example.ts.net/', phones: PHONES } });
+    assert.match(h.root.innerHTML, /Turn off device access[^]*Remove devices in Tailscale\. Your chats stay here\./);
+    assert.doesNotMatch(h.root.innerHTML, /Disconnects this Wizard/);
+    h.act('phones-off');
+    const sheet = h.root.innerHTML.slice(h.root.innerHTML.indexOf('phones-off-title'));
+    assert.match(sheet, /<h3 id="phones-off-title">Turn off device access<\/h3>/);
+    assert.match(sheet, /This Wizard can’t turn off device access by itself\. Your devices reach it through your Tailscale account: remove the ones that should lose access in Tailscale\. Your chats stay here\./);
+    assert.match(sheet, /href="https:\/\/login\.tailscale\.com\/admin\/machines" target="_blank" rel="noopener noreferrer">Open Tailscale</);
+    assert.doesNotMatch(sheet, /data-st="phones-off-confirm"|loses access/);
+    h.act('phones-off-confirm'); // a sheet drawn before the box said so: still no reset
+    h.act('phones-off-go');
+    await new Promise(r => setTimeout(r, 5));
+    assert.doesNotMatch(h.root.innerHTML, /phones-off-title/, 'the sheet closes when the link is followed');
+    assert.deepEqual(h.calls.posts, []);
+    assert.deepEqual(h.calls.toasts, []);
+  }
+});
+
+test('box with the helper: Turn off device access resets and says so, as before', async () => {
+  const h = await harness();
+  assert.match(h.root.innerHTML, /Disconnects this Wizard from Tailscale\. Your chats stay here\./);
+  h.act('phones-off');
+  assert.match(h.root.innerHTML, /<h3 id="phones-off-title">Turn off device access\?<\/h3><p id="phones-off-text">Every device loses access to this Wizard until you connect one again\. Your chats stay here\.<\/p>/);
+  assert.doesNotMatch(h.root.innerHTML, /Open Tailscale/);
+  h.act('phones-off-confirm');
+  for (let i = 0; i < 6; i++) await tick();
+  assert.equal(h.calls.posts.length, 1);
+  assert.match(h.calls.posts[0], /\/wizard\/v1\/setup\/phone\/reset$/);
+  assert.deepEqual(h.calls.toasts, ['Device access is off']);
 });
 
 // Switch wizard/devices-setup-steps (wizard-ux issue 2980): before a phone opened this Wizard the desktop page is the

@@ -31,8 +31,9 @@ function fixture(shell = 'phone') {
   return f;
 }
 for (const shell of ['phone', 'desktop']) {
-  test(shell + ': busy reason appears, clears without any event, watcher stops, Reload navigates once', async () => {
+  test(shell + ': busy reason appears after a tap, clears without any event, watcher stops, Reload navigates once', async () => {
     const f = fixture(shell); f.busy = true; await f.show();
+    assert.doesNotMatch(f.html(), /wos-reload-detail/, 'no reason before Update is tapped'); f.web.reload('tap');
     assert.match(f.html(), /Wizard is sending audio or saving your work/); assert.match(f.html(), /wos-reload-dot/); assert.equal(f.watchers(), 1);
     assert.equal(f.web.reload('tap'), false); assert.equal(f.reloads, 0);
     const paints = f.paints; f.tick(); assert.equal(f.paints, paints, 'unchanged state must not replace focused controls');
@@ -42,7 +43,7 @@ for (const shell of ['phone', 'desktop']) {
   });
   test(shell + ': outbox and voice events refresh an already visible idle banner', async () => {
     const f = fixture(shell); await f.show(); assert.equal(f.watchers(), 0);
-    f.busy = true; f.event('wizard-voice-state'); assert.match(f.html(), /sending audio/);
+    f.busy = true; f.event('wizard-voice-state'); assert.equal(f.watchers(), 1); f.web.reload('tap'); assert.match(f.html(), /sending audio/);
     f.busy = false; f.outboxChanged(); await Promise.resolve(); assert.doesNotMatch(f.html(), /wos-reload-detail/); assert.equal(f.watchers(), 0);
   });
 }
@@ -56,19 +57,20 @@ test('stale failed-check notice clears when capture becomes safe, without naviga
 test('host hand-off becoming reload-safe does not waive another app hold', async () => {
   const f = fixture(); f.busy = true; await f.show();
   f.plan = { ok: false, blocking: [{ kind: 'work', appId: 'recorder', reason: 'Saving' }] }; f.busy = false; f.tick();
-  assert.match(f.html(), /Recorder is saving/); assert.equal(f.web.reload('tap'), false); assert.equal(f.reloads, 0);
+  assert.equal(f.web.reload('tap'), false); assert.match(f.html(), /Recorder is saving/); assert.equal(f.reloads, 0);
 });
-test('shared reason has no separate panel; rescue controls retain pill shape and 44px targets', async () => {
+test('the reason belongs to the notice (phone: inside it; desktop: under the bar); rescue controls retain pill shape and 44px targets', async () => {
   const css = readFileSync(new URL('../web/core/update-banner.css', import.meta.url), 'utf8');
   // The real banner with a reason and its rescue buttons: an unsent take from an earlier session blocks the reload.
   const blockedBy = { plan: { ok: false, blocking: [{ kind: 'capture', appId: 'recorder' }], capture: { safe: false } }, takes: [{ id: 't1', appId: 'recorder', startedAt: 0 }] };
   for (const shell of ['phone', 'desktop']) {
-    const b = await phoneBanner({ shell, ...blockedBy });
+    const b = await phoneBanner({ shell, ...blockedBy }); b.W.reload('tap');
     const detail = b.banner.querySelector('.wos-reload-detail'), reason = detail?.querySelector('.wos-reload-reason');
     assert.ok(detail && reason, `${shell}: the reason is drawn inside the banner`);
     assert.match(reason.textContent, /unsent recording/);
     assert.match(styles(b.banner, [css]).background, /^var\(--wz-panel/, 'the banner is the one panel');
-    assert.equal(styles(detail, [css]).background, 'transparent', 'no separate panel for the reason');
+    if (shell === 'phone') assert.equal(styles(detail, [css]).background, 'transparent', 'no separate panel for the reason');
+    else assert.equal(styles(detail, [css]).position, 'fixed', 'the pill stays one line in the bar; the reason drops under it');
     assert.match(styles(reason, [css]).color, /^var\(--wz-text-secondary/);
     const buttons = detail.querySelectorAll('.wos-reload-rescue button');
     assert.deepEqual(buttons.map(x => x.textContent), ['Save to Files and clear', 'Discard']);
@@ -76,11 +78,6 @@ test('shared reason has no separate panel; rescue controls retain pill shape and
       const st = styles(btn, [css]);
       assert.equal(st['min-height'], '44px', `${shell} ${btn.textContent}: 44px target`);
       assert.equal(st['border-radius'], '99px', `${shell} ${btn.textContent}: pill`);
-    }
-    if (shell === 'desktop') {
-      assert.equal(styles(b.bar.querySelector('.bar-r'), [css])['align-self'], 'start', 'the top bar makes room for the taller banner');
-      const plain = await phoneBanner({ shell });
-      assert.notEqual(styles(plain.bar.querySelector('.bar-r'), [css])['align-self'], 'start', 'only while a reason shows');
     }
   }
 });

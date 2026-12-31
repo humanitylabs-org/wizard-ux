@@ -168,3 +168,10 @@ test('the AI apps tidy toast: a drag puts it away at once, a press that stays pa
     run(9000); assert.equal(timedOut, 1, 'its own timer was stopped by the swipe');
   } finally { globalThis.WizCore = was; }
 });
+
+test('min: a pop-up at the very top goes out on a short slow drag up; a tap is still a tap (wizard-ux issue 3312)', () => {
+  const { S, tick } = load(); const e = el({ top: 6, height: 28 }); let gone = 0;
+  S(e, { min: 12, onDismiss: () => { gone++; } });
+  drag(e, tick, 200, 20, 0, -6, { ms: 60 }); assert.equal(gone, 0, 'under the tap slop');
+  drag(e, tick, 200, 20, 0, -19, { ms: 60 }); assert.equal(gone, 1);
+});

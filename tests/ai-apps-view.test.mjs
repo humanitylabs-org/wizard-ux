@@ -1291,9 +1291,10 @@ test('round 7 phone: the drawer header is the switcher, cog · gauge · +, talli
     pv.q('.aa-menu').dispatchEvent(new FakePointerEvent('click'));
     assert.equal(lives.length, 2, 'phone: opening the drawer re-arms it'); assert.equal(lives[1], lives[0], 'for the drawer\'s foot');
     const { w: dv } = deskWorld(); dv.api.aiUsage = usage; (await layout()).default(dv.api);
-    assert.equal(lives.length, 3, 'desktop: armed at setup');
+    assert.equal(lives.length, 4, 'desktop: armed at setup, the sidebar\'s foot and the Apps column\'s meter');
+    assert.equal(lives[3].className, 'aad-vmeter');
     dv.q('.aad-tog').dispatchEvent(new FakePointerEvent('click')); dv.q('.aad-rtog').dispatchEvent(new FakePointerEvent('click'));
-    assert.equal(lives.length, 5, 'desktop: each fold / unfold of the sidebar re-arms it'); assert.equal(lives[4], lives[2], 'for the sidebar\'s foot');
+    assert.equal(lives.length, 6, 'desktop: each fold / unfold of the sidebar re-arms it'); assert.equal(lives[5], lives[2], 'for the sidebar\'s foot');
   }
   // core: Chats hands the adapters its own threadAct / threadActions / stiKind (chats.js's public object, run)
   const own = { threadAct() {}, threadActions() {}, stiKind() {} };
@@ -1363,7 +1364,7 @@ test('desktop app panel: an app\'s title-bar tools (Morning Report\'s ‹ date �
   w.st.renderTools = (frame, slot) => { asked.push(frame); slot.replaceChildren(...tools.map(t => { const b = node('button', 'tool'); b.textContent = t; return b; })); return tools.length > 0; };
   p.go({ view: 'desk', desk: 4 });
   const top = w.q('.aad-ptop'), slot = w.q('.aad-ptop .aad-ptools');
-  assert.deepEqual(top.children.map(c => c.className).filter(c => !/aad-modes/.test(c)), ['aad-pti', 'aad-ptn', 'aad-ptools', 'aad-ib aad-px'], 'round 15: icon, name, the tools, then Hide in the app panel\'s header (issue 1964: no Wider)');
+  assert.deepEqual(top.children.map(c => c.className).filter(c => !/aad-modes/.test(c)), ['aad-pti', 'aad-ptn', 'aad-ptools', 'aad-ib aad-px', 'aad-ib aad-pclose'], 'round 15: icon, name, the tools, then Hide and Close in the app panel\'s header (issue 1964: no Wider; 3307: ×)');
   assert.equal(slot.hidden, true, 'no tools yet: the slot is hidden'); assert.ok(asked.includes(p.appWins[0].querySelector('iframe')), 'the shared host renderer is asked for the panel window\'s frame');
   tools = ['‹', 'Today', '›', 'PDF']; w.st.hostChanged(); w.run(); await settle();
   assert.equal(slot.hidden, false, 'a late registration shows up (the host lifecycle)'); assert.deepEqual(slot.children.map(b => b.textContent), ['‹', 'Today', '›', 'PDF']);
@@ -2417,6 +2418,8 @@ test('round 21: hold-⌥ chips per state: a keycap on each visible target, 1–9
   w.html.setAttribute('data-shell', 'desktop'); w.html.setAttribute('data-layout', 'ai-apps');
   const on = (n, k) => { assert.ok(n, 'drawn'); return cascade(n, DESK_CSS)[k]?.value ?? ''; };
   assert.ok(w.html.dataset.aadFocus !== undefined, 'Home (focus)'); assert.equal(on(w.q('.aad-hback'), 'display'), 'grid', 'Home shows one quiet ◫ to come back');
+  assert.equal(on(w.q('.aad'), 'pointer-events'), 'none'); assert.equal(on(w.q('.aad-hback'), 'pointer-events'), 'auto', '◫ takes the click in the click-through layer (wizard-ux issue 3330)');
+  assert.equal(on(w.q('.aad-hback'), 'top'), 'calc(12px + var(--aad-gbar, 0px))', '◫ starts below the title bar where one shows');
   keys[1].down({ altKey: true, code: 'KeyH' }); w.run(); assert.equal(w.html.dataset.aadFocus, undefined); assert.notEqual(on(w.q('.aad-hback'), 'display'), 'grid', 'and only at Home');
   const badge = w.q('.aad-vtb'), chip = node('b', 'kh-chip', w.html.children[0]);
   // (the Apps column on the left shows its counts slid out, on hover: wizard-ux issue 2237)

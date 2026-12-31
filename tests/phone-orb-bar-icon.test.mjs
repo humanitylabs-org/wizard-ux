@@ -84,6 +84,19 @@ test('a tile\'s menu open over an app (it is the lit tile then): the orb wears t
   assert.match(d.els.orbApp.innerHTML, /data-pbf="slot"/, 'menu closed: the Messages bubble again');
 });
 
+test('a page in Apps that is no installed app: its tile stays Apps, and the orb wears that grid, never an icon guessed from the title', () => {
+  const PB = bar({ glyphs: { undefined: 'sg-projects' } }), page = { name: 'Project board', url: '/project-board/42' };
+  const d = phoneDock({ idx: 1, count: 2, apps: [1], phoneBar: PB, winApp: w => APP[w.appId] || page, section: 'apps' });
+  const grid = PB.tiles({ CHATS_APP, slotApp: APP.messenger, appsApp: page }).apps.icon;
+  assert.match(grid, /data-pbf="apps"/, 'the bar leaves the tile Apps');
+  d.ctx.appVars.W.w1 = { app: 'frame', appId: 'link' }; d.render();
+  assert.equal(d.els.orbApp.innerHTML, PB.orbOf(grid));
+  d.ctx.appVars.W.w1 = { app: 'frame', appId: 'notes' }; d.render();
+  assert.match(d.els.orbApp.innerHTML, /data-mark-app="notes"/, 'a real app in front keeps its own icon');
+  d.ctx.appVars.W.w1 = { app: 'frame', appId: 'link' }; d.render();
+  assert.equal(d.els.orbApp.innerHTML, PB.orbOf(grid), 'back on the page: the grid again');
+});
+
 test('at rest every lit tile is mirrored: Home, AI chats, Messages, Apps; no bar leaves the mic', () => {
   const PB = bar(), t = PB.tiles({ CHATS_APP });
   for (const sec of ['home', 'chats', 'slot', 'apps']) {

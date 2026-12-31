@@ -2048,7 +2048,11 @@
      * {unavailable:true, reason}. The fast model of the owner's own subscription answers; only these strings cross. */
     lookup: Object.freeze({ explain: (q = {}) => { const args = { text: q.text, before: q.before, after: q.after }; return service?.lookup ? service.lookup.explain(args) : transportReady ? request('lookup.explain', args, 60000) : Promise.resolve({ unavailable: true, reason: 'Ask AI works when this app is open inside Wizard.' }); } }),
     share: Object.freeze({ get wizard() { return service?.share?.wizard ? data => service.share.wizard(data) : transportReady ? data => request('share.wizard', data, 600000) : undefined; }, text: data => service ? service.share.text(data) : transportReady ? sharedResult(request('share.text', data)) : fallbackText(data), file: (file, opts) => service ? service.share.file(file, opts) : transportReady ? sharedResult(request('share.file', { file, options: opts })) : fallbackFile(file, opts),
-      receive: receiveShares, targets: shareTargets, check: () => pullShares() }),
+      receive: receiveShares, targets: shareTargets, check: () => pullShares(),
+      /* Wizard's picker of files from the owner's AI chats and Wizard Files (docs/SHARE-SHEET.md): pick({ from: 'chats' |
+       * 'files', target }) right after a tap opens it (true); the file tapped there arrives through receive() with that
+       * target. pick({ check: true }) says whether this Wizard offers it. */
+      pick: args => (service ? Promise.resolve().then(() => service.share.pick(args)) : transportReady ? request('share.pick', args) : Promise.resolve(false)).then(v => v === true, () => false) }),
     titlebar: Object.freeze({ set: (tools, onTool) => { toolHandler = typeof onTool === 'function' ? onTool : null; return service ? Promise.resolve(service.titlebar.set(tools)) : transportReady ? request('titlebar.set', { tools }).then(v => v === true, () => false) : Promise.resolve(false); },
       shown: () => { try { return !!service?.titlebar.shown(); } catch (_) { return false; } } }),
     /* The app's own tabs in Wizard's frame (wizard-ux issue 2544, on for everyone): set([{ id, label,
