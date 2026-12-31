@@ -5,7 +5,8 @@
 // lands on that reply (by its id, or the first reply from a moment on) and stays there, not at the end of the chat; without
 // it the chat opens as before; `replace` puts the item just tapped in place of one waiting beside the draft, and the
 // owner's typed words stay; Back lands on the app. In the desktop shell the chat shows beside the app that opened it
-// (1440), or in its place in a narrow window (900), never under it.
+// (1440), or in its place in a narrow window (900), never under it. The main agent's chat, then the host-profile, container
+// and restricted agents' own.
 // QA_OUT=<dir> saves screenshots; QA_WIDTH=412 for other phone widths; QA_WEB=<web dir> tries another build.
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { context, CAL, ORIGIN, PREFIX, BASE, nap } = require('./qa-app-orb-chats.cjs');
@@ -15,14 +16,17 @@ const text = n => Array.from({ length: 8 }, (_, i) => `Answer ${n}, line ${i + 1
 const ROWS = Array.from({ length: 12 }, (_, i) => [{ id: 100 + i * 2, role: 'user', content: 'Question ' + i, timestamp: (start + i * 6e5) / 1000 }, { id: 101 + i * 2, role: 'assistant', content: text(i), timestamp: (start + i * 6e5 + 6e4) / 1000 }]).flat();
 const back = p => p.evaluate(() => window.__wosNativeBack());
 
+const ROUTED = ['host', 'container', 'restricted'], sidOf = agent => `qa-${agent}-chat`;
 async function box(b, boundary) {
-  const ctx = await context(b, { skin: 'nebula', entry: { writes: [], routes: [], created: [], runs: [], rows: BASE.slice(), routed: {} }, boundary });
+  const routed = Object.fromEntries(ROUTED.map(a => [a, [{ ...BASE[0], id: sidOf(a), title: a + ' work' }]]));
+  const ctx = await context(b, { skin: 'nebula', entry: { writes: [], routes: [], created: [], runs: [], rows: BASE.slice(), routed }, boundary });
   await ctx.route(u => u.pathname.startsWith('/wizard/hermes/api/sessions/'), r => {
     const [, id, messages] = /sessions\/([^/]+)(\/messages)?$/.exec(new URL(r.request().url()).pathname) || [];
     if (r.request().method() !== 'GET') return r.fulfill({ json: {} });
     if (id === 'flaky') return r.fulfill({ status: 502, json: {} });
-    if (id !== SID) return r.fulfill({ status: 404, json: { error: 'not found' } });
-    return r.fulfill({ json: messages ? { data: ROWS, pagination: { returned: ROWS.length } } : { session: { ...BASE[0], wizard_retry_input: 'Question 11' } } });
+    const agent = new URL(r.request().url()).searchParams.get('agent') || '';
+    if (id !== (ROUTED.includes(agent) ? sidOf(agent) : SID)) return r.fulfill({ status: 404, json: { error: 'not found' } });
+    return r.fulfill({ json: messages ? { data: ROWS, pagination: { returned: ROWS.length } } : { session: { ...BASE[0], id, ...(agent ? { agent_id: agent } : {}), wizard_retry_input: 'Question 11' } } });
   });
   return ctx;
 }
@@ -61,8 +65,8 @@ async function run(b, boundary) {
     const on = [...document.querySelectorAll('.hosted-thread .msg')].filter(m => m.getBoundingClientRect().bottom > top + 40).map(m => m.dataset.mid);
     return { thread: !!document.querySelector('.hosted-thread .ch-thread'), first: on[0] || '', card: document.querySelector('.hosted-thread .ch-compose')?.innerText || '', words: document.querySelector('.hosted-thread .ch-compose textarea')?.value || '' };
   });
-  const open = async (opts, name) => {
-    assert.equal(await app().evaluate(([id, o]) => WizardApp.nav.openThread(id, o), [SID, opts]), true);
+  const open = async (opts, name, sid = SID) => {
+    assert.equal(await app().evaluate(([id, o]) => WizardApp.nav.openThread(id, o), [sid, opts]), true);
     await nap(2600); const at = await place(); // past the opening settle
     if (out) await p.screenshot({ path: path.join(out, `${tag}-${name}.png`) });
     return at;
@@ -87,6 +91,13 @@ async function run(b, boundary) {
   assert.equal(swapped.words, 'Keep 2, but name the call.', tag + ': his words stay');
   assert.doesNotMatch(await p.evaluate(() => document.body.innerText), /no longer in this thread/, tag + ': a reply still being written is not a lost one');
   await close();
+  for (const agent of ROUTED) {
+    const sid = sidOf(agent), at = tag + ' ' + agent; assert.equal(await has(sid, { agent }), true, at + ': the chat is there');
+    for (const [message, want] of [[{ id: '105' }, '105'], [{ at: start + 6 * 6e5 + 3e4 }, '113']]) {
+      const seen = await open({ agent, message, reply: item(3), replace: true }, `${agent}-${want}`, sid); await close();
+      assert.equal(seen.first, want, `${at}: opens on the reply ${JSON.stringify(seen)}`); assert.match(seen.card, /Task 3/);
+    }
+  }
   assert.deepEqual(errors, [], tag + ': no page errors');
   await ctx.close();
 }
