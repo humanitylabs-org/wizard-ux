@@ -28,7 +28,7 @@ window.WizCore.chatsParts.hosted = function ({ hosted, LIVE, saveDraft }) {
     // It never replaces one already waiting there, and the composer stays the owner's own words.
     // `replace`: the owner tapped Reply on this item itself, so his next message goes to it; his words stay.
     if (rp && sid !== '__new__' && (opts.replace === true || !KIT.drafts.get('direct:' + sid).reply)) KIT.drafts.setReply('direct:' + sid, rp);
-    if (opts?.message) landing = { sid, message: opts.message, until: Date.now() + 30000 };
+    landing = opts?.message ? { sid, message: opts.message, until: Date.now() + 30000 } : null; // this opening's own, never an earlier one's
     return true;
   }
   // The message an app opened a chat at (humanitylabs-org/tasks#9): handed out once, when that chat's history is read.
@@ -40,6 +40,7 @@ window.WizCore.chatsParts.hosted = function ({ hosted, LIVE, saveDraft }) {
   }
   function closeHosted(wid) {
     const entry = hosted.get(wid); if (!entry) return false;
+    landing = null; // closed before its history was read
     saveDraft(wid); const c = ch(wid); c.readNav = (c.readNav || 0) + 1; c.appList = ''; // (an app's chats list, issue 2584)
     c.trail = []; c.loadedFor = ''; c.draftFor = '';
     try { window.WizCore?.chatStayOpen?.(wid, null); } catch (_) {} // Chats closed: its open chat takes its normal place (core/chats-ready.js)

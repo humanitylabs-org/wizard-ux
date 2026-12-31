@@ -1072,31 +1072,27 @@ test('nav.openThread: only an app the launcher lets open hosted threads, its own
 });
 
 test('nav.openThread at one message, and nav.hasThread: one word about one chat, only for an app that may open it (tasks#9)', async () => {
-  const opened = [], asked = [], pinned = [];
+  const opened = [], asked = [];
   const WizLauncher = { hasHostedThread: id => id === 'wisdom' };
   const WosAgents = { get: id => (id === 'philosopher' ? { status: 'running' } : id === 'asleep' ? { status: 'stopped' } : null), isOther: id => id !== 'hermes' };
   const WosChat = { reply: { clean: r => (r.key && typeof r.title === 'string' ? { ...r } : null) } };
-  const WizLive = { pinAgent: (...a) => pinned.push(a), sessionInfo: async id => { asked.push(id); const status = { gone: 404, sealed: 403, down: 502 }[id]; if (status) throw Object.assign(new Error('no'), { status }); return { id, title: 'Private words' }; } };
+  const fetch = async url => { asked.push(url); const status = { gone: 404, sealed: 403, down: 502 }[/sessions\/([^?]+)/.exec(url)[1]] || 200; if (url.endsWith('/cut')) throw new TypeError('offline'); return { ok: status === 200, status }; };
   const openThread = (sid, o) => { opened.push(JSON.parse(JSON.stringify(o))); return true; };
-  const f = fixture({ id: 'wisdom', win: { WizLauncher, WosAgents, WosChat, WizLive }, attach: { openThread } });
+  const f = fixture({ id: 'wisdom', win: { WizLauncher, WosAgents, WosChat, fetch }, attach: { openThread } });
   const reply = { key: 'wisdom:q1', title: 'Q', message: 'M' };
   f.call('nav.openThread', { id: 'sid-1', opts: { message: { id: 42 }, reply, replace: true } });
   f.call('nav.openThread', { id: 'sid-1', opts: { message: { at: 1700000000000 }, replace: true } });
   assert.deepEqual(opened, [{ reply, message: { message_id: '42', at: 0 }, replace: true }, { message: { message_id: null, at: 1700000000000 } }]);
   for (const message of [{}, { id: 'a b' }, { id: 'x'.repeat(129) }, { at: -5 }]) assert.throws(() => f.call('nav.openThread', { id: 'sid-1', opts: { message } }), /Invalid thread message/);
-  assert.equal(await f.call('nav.hasThread', { id: 'sid-1' }), true);
-  assert.equal(await f.call('nav.hasThread', { id: 'gone' }), false);
-  assert.equal(await f.call('nav.hasThread', { id: 'sealed' }), false);
-  assert.equal(await f.call('nav.hasThread', { id: 'down' }), null);
+  for (const [id, want] of [['sid-1', true], ['gone', false], ['sealed', false], ['down', null], ['cut', null]]) assert.equal(await f.call('nav.hasThread', { id }), want, id);
   assert.equal(await f.call('nav.hasThread', { id: 'sid-2', agent: 'philosopher' }), true);
-  assert.deepEqual(pinned, [['sid-2', 'philosopher']]);
+  assert.match(asked.at(-1), /sessions\/sid-2\?agent=philosopher$/);
   assert.equal(await f.call('nav.hasThread', { id: 'sid-2', agent: 'unknown' }), false);
   assert.equal(await f.call('nav.hasThread', { id: 'sid-2', agent: 'asleep' }), null);
-  assert.equal(asked.length, 5);
   await assert.rejects(async () => f.call('nav.hasThread', { id: '__new__' }), /Thread navigation unavailable/);
-  const g = fixture({ win: { WizLauncher, WosAgents, WosChat, WizLive }, attach: { openThread } });
+  const g = fixture({ win: { WizLauncher, WosAgents, WosChat, fetch }, attach: { openThread } });
   await assert.rejects(async () => g.call('nav.hasThread', { id: 'sid-1' }), /Thread navigation unavailable/);
-  assert.equal(asked.length, 5);
+  assert.equal(asked.length, 6);
 });
 
 // ux#1509: a sandboxed window's picture stand-in (a placeholder address, or its own blob's bytes) reaches the viewer too.
