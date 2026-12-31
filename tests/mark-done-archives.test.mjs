@@ -18,8 +18,8 @@ function harness({ agent = '', attention, missing = false, fails = false }) {
   const LIVE = {
     session: () => s, handled: () => false, isNew: () => false,
     markHandled: row => { log.handled.push(row.id); return Promise.resolve(true); },
-    markDoneEvent: (row, ev, next) => { log.events.push({ ev, next, agent: LIVE.ownerOf(row) }); return Promise.resolve({ ok: !missing && !fails, missing }); },
-    doneRelease: (row, id) => { log.released.push(id); return Promise.resolve(true); },
+    markDoneEvent: (row, ev, next, also) => { log.events.push({ ev, next, also, agent: LIVE.ownerOf(row) }); return Promise.resolve({ ok: !missing && !fails, missing }); },
+    doneRelease: (row, ids) => { log.released.push(...ids); return Promise.resolve(true); },
     ownerOf: () => agent,
   };
   const c = { needsFor: 'qa-thread', needsAt: 1796026809504 };
@@ -111,4 +111,67 @@ test('a long ask (the list keeps 140 characters) still finds its own item', () =
   parts.markDone('win', 'qa-thread', true);
   assert.equal(log.events[0].ev.item, 'venue');
   assert.equal(log.events[0].next.ask, SOFA);
+});
+
+// wizard-ux issue 3224: the Needs you line leaves out an item that is the shown ask reworded, so its Mark done clears that
+// item too: one tap never brings the same sentence back as a new Needs you.
+const EMAIL = 'Send the updated email so Buddy can sign up';
+const COPIES = [{ id: 'buddy-email', title: 'Send the updated email', ask: EMAIL }, { id: 'buddy-cf', title: 'Request a personal Cloudflare', ask: 'Send the updated email.' }];
+for (const [kind, agent] of KINDS) {
+  test(`issue 3224: the ask and its reworded copy are one Mark done, and Undo takes both back / ${kind}`, () => {
+    const { parts, log } = harness({ agent, attention: { state: 'needs_you', ask: EMAIL, items: COPIES } });
+    parts.markDone('win', 'qa-thread', true);
+    const { ev, also, next } = log.events[0];
+    assert.equal(ev.item, 'buddy-email'); assert.equal(next, null, 'nothing else waits');
+    assert.deepEqual(also.map(e => [e.item, e.ask, e.message]), [['buddy-cf', 'Send the updated email.', ev.message]], 'the copy has its own event');
+    assert.deepEqual(log.acts.map(a => a.a), ['done'], 'archived');
+    assert.deepEqual(log.released, [ev.id, also[0].id]); assert.notEqual(ev.id, also[0].id);
+    assert.match(also[0].id, /^[A-Za-z0-9_-]{6,64}$/, 'an id the Agent Service keeps');
+  });
+}
+
+// The real live.js code of two devices against one box that applies events as the Agent Service does (owner-done.mjs project).
+const live = readFileSync(new URL('../web/live.js', import.meta.url), 'utf8');
+function box(attention) {
+  const events = [];
+  return { events, down: new Set(),
+    row() { const of = i => i.ask || i.title, left = attention.items.filter(i => !events.some(e => e.item === i.id || e.ask === of(i)));
+      return left.length ? { ...attention, ask: of(left[0]), items: left } : null; },
+    async fetch(_, init) { const b = JSON.parse(init.body); if (this.down.has(b.item)) return { ok: false, status: 503 };
+      if (b.undo) { const k = events.findIndex(e => e.id === b.undo); if (k >= 0) events.splice(k, 1); } else events.push(b); return { ok: true, status: 200 }; } };
+}
+function device(b) {
+  const s = { id: 'qa-thread', attention: b.row() };
+  const ctx = { titleScope: r => r.id, handledRev: () => 'r1', J: {}, fetch: (u, i) => b.fetch(u, i) };
+  vm.createContext(ctx);
+  const LIVE = vm.runInContext(`${live.slice(live.indexOf('  const DONE_HOLD = '), live.indexOf('  const STOPPING = new Map()'))}
+    ({ emit() {}, apply: doneApply, ${live.slice(live.indexOf('    async markDoneEvent('), live.indexOf('    async markUnread('))} })`, ctx);
+  return { s, LIVE, refresh() { s.attention = b.row(); LIVE.apply(s); return s.attention; } };
+}
+const TRIO = { state: 'needs_you', ask: EMAIL, items: [...COPIES, { id: 'sofa-fabric', title: 'Sofa fabric', ask: SOFA }] };
+const NEXT = { state: 'needs_you', ask: SOFA, items: [TRIO.items[2]] };
+const mark = d => d.LIVE.markDoneEvent(d.s, { id: 'done-a', ask: EMAIL, item: 'buddy-email' }, NEXT, [{ id: 'done-a-1', ask: COPIES[1].ask, item: 'buddy-cf' }]);
+const plain = v => JSON.parse(JSON.stringify(v));
+
+test('issue 3224: a stale second device sees only the other ask after its refresh; Undo there and here brings both back', async () => {
+  const b = box(TRIO), phone = device(b), desk = device(b);
+  assert.deepEqual(plain(await mark(phone)), { ok: true, missing: false });
+  assert.equal(desk.s.attention.ask, EMAIL, 'stale until it reads the box');
+  assert.equal(desk.refresh().ask, SOFA); assert.deepEqual(desk.s.attention.items.map(i => i.id), ['sofa-fabric']);
+  assert.equal(phone.refresh().ask, SOFA);
+  assert.equal(await phone.LIVE.doneRelease(phone.s, ['done-a', 'done-a-1']), true);
+  assert.equal(phone.s.attention.ask, EMAIL);
+  for (const d of [phone, desk]) assert.deepEqual(d.refresh().items.map(i => i.id), ['buddy-email', 'buddy-cf', 'sofa-fabric']);
+});
+
+test('issue 3224: two devices tap at the same moment (one the email, one the sofa): both stand', async () => {
+  const b = box(TRIO), phone = device(b), desk = device(b);
+  await Promise.all([mark(phone), desk.LIVE.markDoneEvent(desk.s, { id: 'done-b', ask: SOFA, item: 'sofa-fabric' })]);
+  assert.equal(phone.refresh(), null); assert.equal(desk.refresh(), null);
+});
+
+test('issue 3224: a copy whose event the box did not take stays off this device, and the write counts as failed', async () => {
+  const b = box(TRIO), phone = device(b); b.down.add('buddy-cf');
+  assert.deepEqual(plain(await mark(phone)), { ok: false, missing: false });
+  assert.equal(phone.refresh().ask, SOFA, 'the box still lists the copy first'); assert.deepEqual(plain(phone.s.attention.items.map(i => i.id)), ['sofa-fabric']);
 });

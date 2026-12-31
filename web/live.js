@@ -474,7 +474,7 @@
    * the row on every device. Until this device's list shows that, it holds the ask cleared here (DONE_HOLD, per row and
    * reply): a row still listing the marked ask on that same reply shows the next open ask, or none. Unlike the synced
    * handled mark this can be undone (doneRelease). */
-  const DONE_HOLD = new Map(); // titleScope -> { ask, rev, next, prev, at }
+  const DONE_HOLD = new Map(); // titleScope -> { asks, rev, next, prev, at }
   const sameAskText = (a, b) => { const n = v => String(v ?? '').replace(/\s+/g, ' ').trim().toLowerCase(), x = n(a), y = n(b); if (!x || !y) return false; if (x === y) return true;
     const cut = v => v.endsWith('…') ? v.slice(0, -1).trimEnd() : ''; if ((!!cut(x) && y.startsWith(cut(x))) || (!!cut(y) && x.startsWith(cut(y)))) return true;
     const [lo, hi] = x.length <= y.length ? [x, y] : [y, x]; return lo.length >= 120 && hi.startsWith(lo); };
@@ -482,7 +482,10 @@
     const h = s && DONE_HOLD.get(titleScope(s)); if (!h) return;
     // A newer reply (or ten minutes) ends the hold: the box has the event by then, and a new ask is the agent's own.
     if (handledRev(s) !== h.rev || Date.now() - h.at > 600000) { DONE_HOLD.delete(titleScope(s)); return; }
-    if (s.attention && sameAskText(s.attention.ask, h.ask)) s.attention = h.next ? { ...h.next } : null;
+    // asks: the marked ask and its reworded copies (issue 3224); the box may still list a copy, as the ask or among the items.
+    const held = v => h.asks.some(a => sameAskText(v, a)), items = s.attention?.items;
+    if (s.attention && held(s.attention.ask)) s.attention = h.next ? { ...h.next } : null;
+    else if (Array.isArray(items) && items.some(i => held(i?.ask || i?.title))) s.attention = { ...s.attention, items: items.filter(i => !held(i?.ask || i?.title)) };
   }
   const STOPPING = new Map(); // runId -> when Stop was asked (applyLocal)
   const STOP_SEND_MS = 15000, STOP_FOLLOW_MS = [800, 800, 900, 1500, 2000, 3000, 4000, 7000]; // gaps between re-reads, ~20 s in all
@@ -1217,26 +1220,27 @@
     },
     handled(s) { return !!s && handledOf(s, this.seen); },
     /* Mark done finishes it (issue 2166): hold the row's ask cleared here (next: the ask that still waits, or null) and
-     * post the owner's done event. Resolves { ok, missing } (missing: an older Agent Service without the route). */
-    async markDoneEvent(s, ev, next = null) {
+     * post the owner's done event, with one more for each copy of the ask (also: issue 3224).
+     * Resolves { ok, missing } (missing: an older Agent Service without the route). */
+    async markDoneEvent(s, ev, next = null, also = []) {
       if (!s || !ev?.ask) return { ok: false, missing: false };
-      DONE_HOLD.set(titleScope(s), { ask: ev.ask, rev: handledRev(s), next, prev: s.attention ? { ...s.attention } : null, at: Date.now() });
+      DONE_HOLD.set(titleScope(s), { asks: [ev, ...also].map(e => e.ask), rev: handledRev(s), next, prev: s.attention ? { ...s.attention } : null, at: Date.now() });
       doneApply(s); this.emit();
       const owner = this.ownerOf?.(s) || '';
       try {
-        const r = await fetch('/wizard/v1/thread-done', { method: 'POST', cache: 'no-store', credentials: 'same-origin', headers: J, body: JSON.stringify({ ...ev, thread: s.id, ...(owner ? { agent: owner } : {}) }) });
-        return { ok: r.ok, missing: r.status === 404 || r.status === 405 };
+        const rs = await Promise.all([ev, ...also].map(e => fetch('/wizard/v1/thread-done', { method: 'POST', cache: 'no-store', credentials: 'same-origin', headers: J, body: JSON.stringify({ ...e, thread: s.id, ...(owner ? { agent: owner } : {}) }) })));
+        return { ok: rs.every(r => r.ok), missing: rs.some(r => r.status === 404 || r.status === 405) };
       } catch (_) { return { ok: false, missing: false }; }
     },
-    // Undo of that Mark done: the held ask comes back here at once, and the box withdraws the event.
-    async doneRelease(s, id) {
+    // Undo of that Mark done: the held ask comes back here at once, and the box withdraws each of its events (ids).
+    async doneRelease(s, ids) {
       if (!s) return false;
       const h = DONE_HOLD.get(titleScope(s)); DONE_HOLD.delete(titleScope(s));
       if (h?.prev) s.attention = { ...h.prev };
       this.emit();
-      if (!id) return true;
+      const list = [].concat(ids || []); if (!list.length) return true;
       const owner = this.ownerOf?.(s) || '';
-      try { return (await fetch('/wizard/v1/thread-done', { method: 'POST', cache: 'no-store', credentials: 'same-origin', headers: J, body: JSON.stringify({ thread: s.id, undo: id, ...(owner ? { agent: owner } : {}) }) })).ok; }
+      try { return (await Promise.all(list.map(undo => fetch('/wizard/v1/thread-done', { method: 'POST', cache: 'no-store', credentials: 'same-origin', headers: J, body: JSON.stringify({ thread: s.id, undo, ...(owner ? { agent: owner } : {}) }) })))).every(r => r.ok); }
       catch (_) { return false; }
     },
     async markUnread(ids) {

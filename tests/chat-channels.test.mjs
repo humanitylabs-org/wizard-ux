@@ -2097,10 +2097,14 @@ test('issue 3224: the Needs you line is one row; other items only behind "+N mor
     c().needsMore = 'b'; c().needsRow = 'c';
     assert.match(f.mark('b', s, turns).html, /class="ch-needs-also open"[^>]*aria-expanded="true"[^>]*>Send Oscar's recommendation: Open Mail Drafts and send the updated reply</, kind + ': a tap on the row unfolds its whole ask'); c().needsRow = ''; c().needsMore = '';
     // Another request that shares most words is not a reworded copy: it stays counted and listed (Codex on PR 3225).
-    for (const [main, other] of [['Approve staging deployment', 'Approve production deployment'], ['Approve release 1', 'Approve release 2'], ['Send the email', 'Send the email to Oscar'], ['Move the backup from Alpha to Beta', 'Move the backup from Beta to Alpha']]) {
+    for (const [main, other] of [['Approve staging deployment', 'Approve production deployment'], ['Approve release 1', 'Approve release 2'], ['Send the email', 'Send the email to Oscar'], ['Move the backup from Alpha to Beta', 'Move the backup from Beta to Alpha'],
+      ['Do not send the invoice', 'Send the invoice'], ['Send the contract and pay the invoice', 'Send the invoice'], ['Pick option B', 'Pick option A'], ['Approve release 1.2', 'Approve release 1'], ['Pick a date so we can book the venue', 'Pick a date so we can book flights']]) {
       const two = askRow('b', { attention: { state: 'needs_you', ask: main, items: [{ id: 'm', title: main, ask: main }, { id: 'o', title: other, ask: other }] } });
       assert.match(f.line(two), />\+1 more</, `${kind}: ${other}`);
     }
+    // The same request, one only adding why, is one ask: nothing more to list.
+    for (const [main, copy] of [['Send the updated email so Buddy can sign up', 'Send the updated email.'], ['Send updated email', 'Please send the updated email because Buddy waits'], ['Don’t send the invoice', "Don't send the invoice!"]])
+      assert.doesNotMatch(f.line(askRow('b', { attention: { state: 'needs_you', ask: main, items: [{ id: 'm', title: 'One', ask: main }, { id: 'o', title: 'Two', ask: copy }] } })), / more</, `${kind}: ${copy}`);
     // The row's ask is a 140-character clip; its item keeps the rest, so hover and a tap show all of it.
     const long = 'Check the invoice list and tell me which of these numbers belong to the old account, '.repeat(2) + 'then say when to pay';
     assert.ok(f.line(askRow('b', { attention: { state: 'needs_you', ask: long.slice(0, 140), items: [{ id: 'l', title: 'Invoices', ask: long }] } })).includes(`title="${long}">${long}</button>`), kind + ': the whole ask');

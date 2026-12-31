@@ -55,20 +55,36 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
     const cut = v => v.endsWith('…') ? v.slice(0, -1).trimEnd() : ''; if ((!!cut(x) && y.startsWith(cut(x))) || (!!cut(y) && x.startsWith(cut(y)))) return true;
     // the 140-character list clip of a long ask (no …) is the start of the item's full ask
     const [lo, hi] = x.length <= y.length ? [x, y] : [y, x]; return lo.length >= 120 && hi.startsWith(lo); };
-  // The ask's own item and the ones that still wait after it, from the row's status line (Agent Service attention.items).
+  // The same request in other words: the same words (punctuation and small filler aside), or one only adds why ("Send the
+  // updated email" and "Send the updated email so Buddy can sign up"). An ask that names anything else ("Approve release 2"
+  // beside "Approve release 1", "Do not send the invoice" beside "Send the invoice") is another request.
+  const ASK_FILL = new Set(['the', 'an', 'to', 'that', 'then', 'also', 'please']);
+  const askWords = v => (askNorm(v).replace(/’/g, "'").match(/[\p{L}\p{N}]+(?:[.'/:-][\p{L}\p{N}]+)*/gu) || []).filter(w => !ASK_FILL.has(w));
+  const ASK_WHY = new Set(['so', 'because']);
+  const sameRequest = (a, b) => { if (sameAsk(a, b)) return true;
+    const [lo, hi] = [askWords(a), askWords(b)].sort((x, y) => x.length - y.length);
+    return lo.length >= 2 && lo.every((w, k) => w === hi[k]) && (hi.length === lo.length || ASK_WHY.has(hi[lo.length])); };
+  /* The one answer to "which open items are this ask" (wizard-ux issue 3224), from the row's status line (Agent Service
+   * attention.items): the line, "+N more", the reply card and Mark done all read it. mine: the ask's own item; copies: the
+   * other items that ask the same (never listed, cleared by the same Mark done, as the Agent Service already takes every
+   * item with the marked ask's words off the row); next: what still waits after it, or null; full: the ask in full (the
+   * row's own ask is the list's 140-character clip, its item keeps more of it). */
   function askParts(a) {
-    const items = Array.isArray(a?.items) ? a.items.filter(i => i && typeof i.id === 'string' && (i.ask || i.title)) : [];
-    const mine = items.find(i => sameAsk(i.ask || i.title, a.ask)) || (items.length === 1 ? items[0] : null);
-    const rest = items.filter(i => i !== mine);
-    const next = rest.length ? { state: 'needs_you', ask: String(rest[0].ask || rest[0].title).slice(0, 140), items: rest, ...(a.subject ? { subject: a.subject } : {}) } : null;
-    return { mine, next };
+    const items = Array.isArray(a?.items) ? a.items.filter(i => i && typeof i.id === 'string' && (i.ask || i.title)) : [], text = i => i.ask || i.title;
+    const mine = items.find(i => sameAsk(text(i), a.ask)) || items.find(i => sameRequest(text(i), a.ask)) || (items.length === 1 ? items[0] : null);
+    const full = mine?.ask && mine.ask.length > a.ask.length && sameAsk(mine.ask, a.ask) ? mine.ask : String(a?.ask ?? '');
+    const copies = items.filter(i => i !== mine && sameRequest(text(i), full)), rest = items.filter(i => i !== mine && !copies.includes(i));
+    const next = rest.length ? { state: 'needs_you', ask: String(text(rest[0])).slice(0, 140), items: rest, ...(a.subject ? { subject: a.subject } : {}) } : null;
+    return { mine, copies, next, full };
   }
   function finishDone(wid, sid, s, archive = false) {
-    const a = needsAsk(s), { mine, next } = askParts(a), approval = isApproval(a), c = ch(wid);
+    const a = needsAsk(s), { mine, copies, next } = askParts(a), approval = isApproval(a), c = ch(wid);
     const message = c.needsFor === sid && isFinite(c.needsAt) ? String(c.needsAt) : String(Date.parse(s.lastAssistantAt ?? '') || 'reply');
     const id = `done-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
     vib(8);
-    const posted = LIVE.markDoneEvent(s, { id, ask: a.ask, message, ...(mine ? { item: mine.id } : {}), ...(approval ? { approval: true } : {}) }, next);
+    // One event per item: each copy of the ask gets its own, so the box and the agent's tracker close them all.
+    const also = copies.map((i, k) => ({ id: `${id}-${k + 1}`, ask: i.ask || i.title, message, item: i.id }));
+    const posted = LIVE.markDoneEvent(s, { id, ask: a.ask, message, ...(mine ? { item: mine.id } : {}), ...(approval ? { approval: true } : {}) }, next, also);
     // An older box has no route, or the write failed: today's synced handled mark keeps the ask cleared (Undo then
     // restores the thread only) and a failure says the agent was not told.
     void Promise.resolve(posted).then(r => {
@@ -84,7 +100,7 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
       void sendChat(wid, text, 'marking an approval done', null, { sid, away: true, ...(agent ? { agent } : {}) });
     }
     if ((next && !archive) || typeof threadAct !== 'function') { toast('✓', next ? 'Cleared · one more waits' : 'Cleared', 1400); return true; }
-    void threadAct(wid, sid, 'done', { undo: () => LIVE.doneRelease?.(s, id), source: 'mark-done' });
+    void threadAct(wid, sid, 'done', { undo: () => LIVE.doneRelease?.(s, [id, ...also.map(e => e.id)]), source: 'mark-done' });
     return true;
   }
   /* The one "waiting on the owner" rule with Channels on (wizard-ux issue 1360): Ready membership, the Activity row's
@@ -117,18 +133,8 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
    * characters ("…") gives way to the item's own ask, unless that title is the only thing telling two items apart.
    * "From an earlier reply · <age>" (issue 3058) stays, a tap that goes to that reply (the quote's jump, chats-tracker.js). */
   const cutTitle = t => /…$/.test(t);
-  const ASK_SKIP = new Set('a an the and or so to of in on at by for with from into as is are be was will that this it its i me my we our you your he his she her they their can then once also please up set get own'.split(' '));
-  const askWords = v => (askNorm(v).match(/[\p{L}\p{N}]+/gu) || []).filter(w => !ASK_SKIP.has(w));
-  // The main ask again in other words: it already says every word the item says, in that order. An item that names anything else
-  // ("Approve production deployment" beside "Approve staging deployment", "release 2" beside "release 1") is another
-  // request and stays listed.
-  const askSaid = (item, main) => { if (sameAsk(item, main)) return true; const x = askWords(item), y = askWords(main); let at = 0;
-    for (const w of y) if (w === x[at]) at++;
-    return x.length >= 2 && at === x.length; };
-  // The ask in full: the row's own ask is the list's 140-character clip, its item keeps more of it.
-  const fullAsk = a => { const own = askParts(a).mine?.ask || ''; return own.length > a.ask.length && sameAsk(own, a.ask) ? own : a.ask; };
   function needsItems(a, more = false, row = '') {
-    const rest = (askParts(a).next?.items || []).filter(i => !askSaid(i.ask || i.title, fullAsk(a)));
+    const rest = askParts(a).next?.items || [];
     const rows = !more ? '' : rest.map(i => { const ask = String(i.ask || i.title).trim(); let t = String(i.title || '').trim();
       if (t && cutTitle(t) && i.ask && !rest.some(o => o !== i && sameAsk(o.ask || '', i.ask))) t = '';
       const full = t && askNorm(t) !== askNorm(ask) ? `${t}: ${ask}` : ask;
@@ -147,7 +153,7 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
     const src = !from ? '' : from.at != null && isFinite(from.at)
       ? `<button type="button" class="ch-needs-from" data-ttjump="${esc(from.id ?? '')}" data-ttjump-at="${from.at}" aria-label="Go to the reply that asked this">From an earlier reply${age ? ` · ${esc(/^\d+[mh]$/.test(age) ? `${age} ago` : age)}` : ''}</button>`
       : '<span class="ch-needs-from">From an earlier reply</span>';
-    const full = fullAsk(a), ask = `<button type="button" class="ch-needs-ask" data-needs-more aria-expanded="${more}" title="${esc(full)}">${esc(full)}</button>`;
+    const { full } = askParts(a), ask = `<button type="button" class="ch-needs-ask" data-needs-more aria-expanded="${more}" title="${esc(full)}">${esc(full)}</button>`;
     return `<div class="ch-needs-line${src ? ' from-earlier' : ''}${more ? ' open' : ''}" data-needs-line role="status"><span class="ch-post-st needs"><i class="ch-chan-dot" aria-hidden="true"></i>${a.state === 'check' ? 'Your call' : 'Needs you'}</span>${ask}${chip}${markDoneBtn(s)}${rows}${src}</div>`;
   }
   // The reply that raised the ask (issue 3058): the newest one whose own status is needs_you / check with this ask (or
