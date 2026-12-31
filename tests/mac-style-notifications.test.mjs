@@ -1,7 +1,7 @@
 // Notifications like a Mac (wizard-ux#2528, on for everyone since try-wizard#335). Runs the real web/core/notify.js on the
 // small DOM (tests/fixtures/mini-dom.mjs) and asks the real stylesheets for the cascade (tests/fixtures/mini-css.mjs):
 // WosNotify's own cards, the shell's banners docking, Wizard for Mac's update bar as a card, and the saved switch
-// choice being cleared. The real browser look at 1280 and 390 px is tests/qa-mac-notifications.cjs.
+// choice being cleared. The real browser look at 900, 1280, 1440 and 390 px is tests/qa-mac-notifications.cjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -195,4 +195,12 @@ test('a docked banner keeps its icon tile: the ↑ mark, and none while busy', (
   assert.match(content('"↑"'), /dvOsu/);
   assert.match(content('""'), /osu-pill-busy/);
   assert.ok(rules.some(r => r.decls.width?.value === '32px' && /dv-ui/.test(JSON.stringify(r))), 'the tile rule itself');
+});
+
+test('a one-app window shows the stack too: its rule that hides the rest of #device leaves the notices', () => {
+  const css = parseCss(read('web/core/home-screen-apps.css')), d = createDocument();
+  d.documentElement.setAttribute('data-app-session', 'wizard-notes');
+  d.body.innerHTML = '<div id="device"><div class="wz-notify"></div><div id="other"></div></div>';
+  assert.equal(styleOf(d.querySelector('#other'), [css], 'display'), 'none');
+  assert.notEqual(styleOf(d.querySelector('.wz-notify'), [css], 'display'), 'none');
 });

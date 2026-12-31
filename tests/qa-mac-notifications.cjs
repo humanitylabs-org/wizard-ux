@@ -1,6 +1,6 @@
 'use strict';
 // Notifications like a Mac (wizard-ux#2528, on for everyone since try-wizard#335): in the real shell, on a desktop
-// (1280 px, inside a stubbed Wizard for Mac window) and on a phone (390 px).
+// (900, 1280 and 1440 px, inside a stubbed Wizard for Mac window) and on a phone (390 px).
 //   The update banners (#dvOsu, #dvUpdate, the Home pop-up .osu-pop) and Wizard for Mac's update bar are cards in one
 //   stack, top right on the desktop (clear of the window buttons) and full width at the top on a phone; no notice shows
 //   twice; no text is clipped; their buttons still reach their own handlers; the Mac card's buttons call updates.action /
@@ -51,10 +51,10 @@ function measure() {
 (async () => {
   const browser = await chromium.launch(), report = [];
   try {
-    for (const shell of ['desktop', 'phone']) {
-      const desk = shell === 'desktop', build = { v: 'aaaaaaa1' };
-      const context = await browser.newContext(desk ? { viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' }
-        : { viewport: { width: PW, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+    for (const [shell, W, H] of [['desktop', 1280, 800], ['desktop-900', 900, 800], ['desktop-1440', 1440, 900], ['phone', PW, 844]]) {
+      const desk = shell !== 'phone', build = { v: 'aaaaaaa1' };
+      const context = await browser.newContext(desk ? { viewport: { width: W, height: H }, serviceWorkers: 'block' }
+        : { viewport: { width: W, height: H }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
       try {
         await context.routeWebSocket('**/*', s => s.close());
         await context.addInitScript(({ desk, NOTICE }) => {
@@ -115,7 +115,6 @@ function measure() {
           assert.ok(seen.length >= 2, `${shell}: the update code made its notices ${JSON.stringify(seen)}`);
           assert.ok(seen.every(n => n.docked === (n.id !== 'dvWeb')), `${shell}: every notice but the slim update line is in the stack ${JSON.stringify(seen)}`);
           assert.deepEqual(m.clipped, [], `${shell}: no clipped text ${JSON.stringify(m.clipped)}`);
-          const H = desk ? 800 : 844;
           for (const k of m.cards) assert.ok(k.t >= 0 && k.b <= H, `${shell}: ${k.id} fully on screen ${JSON.stringify(k)}`);
           for (let i = 1; i < m.cards.length; i++) assert.ok(m.cards[i].t >= m.cards[i - 1].b, `${shell}: ${m.cards[i].id} does not overlap ${m.cards[i - 1].id}`);
           if (desk) {
@@ -130,7 +129,7 @@ function measure() {
               return { line, open, barH: document.getElementById('bar').getBoundingClientRect().bottom };
             });
             assert.ok(reach.line.length && [...reach.line, ...reach.open].every(Boolean), `desktop: the update line is in reach ${JSON.stringify(reach)}`);
-            assert.ok(m.stack.r >= 1265 && m.stack.r <= 1275 && m.stack.t <= 56 && m.stack.w <= 340, `desktop: top right, 340 wide ${JSON.stringify(m.stack)}`);
+            assert.ok(m.stack.r >= W - 15 && m.stack.r <= W - 5 && m.stack.t <= 56 && m.stack.w <= 340, `desktop: top right, 340 wide ${JSON.stringify(m.stack)}`);
             for (const k of m.cards) assert.ok(k.l > 80 || k.t > 28, `desktop: ${k.id} clear of the window buttons`);
             assert.ok(m.calls.includes('updates.notices:true'), 'Mac: the page claims the bar');
             const mac = await page.evaluate(() => { const n = document.querySelector('.wz-nx[data-id="wizard-for-mac"]'); return n && { title: n.querySelector('.wz-nx-top b').textContent, body: n.querySelector('.wz-nx-body').textContent, buttons: [...n.querySelectorAll('.wz-nx-acts button')].map(b => b.textContent) }; });
@@ -155,7 +154,7 @@ function measure() {
           await nap(400);
           await page.evaluate(desk => { const t = document.getElementById('toast'); t.textContent = 'Copied'; t.classList.add(desk ? 'on' : 'show'); }, desk); await nap(500);
           const t = await page.evaluate(() => { const b = document.getElementById('toast').getBoundingClientRect(); return { l: Math.round(b.left), r: Math.round(b.right), t: Math.round(b.top) }; });
-          if (desk) assert.ok(t.r >= 1265 && t.r <= 1275 && t.t <= 14, `desktop toast top right ${JSON.stringify(t)}`);
+          if (desk) assert.ok(t.r >= W - 15 && t.r <= W - 5 && t.t <= 14, `desktop toast top right ${JSON.stringify(t)}`);
           else assert.ok(t.l === 8 && t.r === PW - 8 && t.t < 80, `phone toast banner ${JSON.stringify(t)}`);
           c.toast = t;
           if (out) await page.screenshot({ path: path.join(out, `${shell}-on-toast.png`) });
