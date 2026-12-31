@@ -1319,6 +1319,8 @@
     if (r != null) o.reply = { key: String(r?.key || ''), title: r?.title == null ? undefined : String(r.title), message: r?.message == null ? undefined : String(r.message) };
     if (opts?.agent != null) o.agent = typeof opts.agent === 'string' ? opts.agent : '';
     if (opts?.draft != null) o.draft = typeof opts.draft === 'object' ? { text: opts.draft.text } : opts.draft;
+    if (opts?.message != null) o.message = { id: opts.message?.id == null ? undefined : String(opts.message.id), at: Number(opts.message?.at) || undefined };
+    if (opts?.replace === true) o.replace = true;
     return shellAsk('nav.openThread', { id, opts: o });
   }
   function shellDraft(data) {
@@ -2017,6 +2019,9 @@
     back: Object.freeze({ register, push, useHistory }),
     view: Object.freeze({ isVisible: () => !document.hidden && (!framed || service?.view?.isVisible() === true), onRefresh }),
     nav: Object.freeze({ get threadAgents() { return service?.nav?.threadAgents === true || shellNav(); }, get threadDrafts() { return service?.nav?.threadDrafts === true || shellNav(); }, openThread: (id, opts) => service?.nav?.openThread(id, opts) === true || shellNav() && shellThread(id, opts),
+      /* Is this AI chat still there for the owner (humanitylabs-org/tasks#9)? Resolves true, false (gone, or not his to
+       * read) or null: Wizard can't tell now, or is an older one. hasThread(id, { agent }) for another agent's chat. */
+      hasThread: (id, opts) => { const agent = opts?.agent || ''; return (service?.nav?.hasThread ? Promise.resolve().then(() => service.nav.hasThread(id, agent)) : shellNav() ? request('nav.hasThread', { id, agent }) : Promise.resolve(null)).then(v => typeof v === 'boolean' ? v : null, () => null); },
       // Call after a finishing action (dismiss, archive, delete, save-and-close): returns the owner to the screen before the app.
       back: () => { try { return service?.nav?.back?.() === true || shellNav() && shellAsk('nav.back'); } catch (_) { return false; } },
       // The shell's "take me to your first view" (issue 1332): fn() resets the app's own views and returns true

@@ -72,7 +72,28 @@ window.WizCore.servicesParts.windows = function ({ apps, changed, fault, frames,
       if (typeof opts.draft !== 'object' || typeof opts.draft.text !== 'string' || opts.draft.text.length > 8000) throw fault('Invalid thread draft');
       draft = {text:opts.draft.text};
     }
-    return st.openThread?.(id, { ...(reply ? { reply } : {}), ...(agent ? { agent } : {}), ...(draft ? {draft} : {}) }) === true;
+    // Optional message of that chat to open at (humanitylabs-org/tasks#9): its id, or a time (the first reply from then
+    // on). `replace`: the owner just tapped Reply on this very item, so it takes the place of an item waiting there.
+    let message = null;
+    if (opts?.message != null) {
+      const mid = opts.message?.id == null ? '' : String(opts.message.id), at = Number(opts.message?.at) || 0;
+      if (mid.length > 128 || /[\s\x00-\x1f]/.test(mid) || !(at >= 0) || !Number.isFinite(at) || (!mid && !at)) throw fault('Invalid thread message');
+      message = { message_id: mid || null, at };
+    }
+    return st.openThread?.(id, { ...(reply ? { reply } : {}), ...(agent ? { agent } : {}), ...(draft ? {draft} : {}), ...(message ? { message } : {}), ...(reply && opts?.replace === true ? { replace: true } : {}) }) === true;
+  }
+  /* Is this chat still there for the owner (humanitylabs-org/tasks#9)? true, false (gone, or not his to read), or null
+   * when Wizard can't tell now. Only that one word reaches the app, and only an app that may open the chat can ask. */
+  async function threadHas(st, id, agent, authorized) {
+    if (!authorized || typeof id !== 'string' || !id || id.length > 512 || /[\s\x00-\x1f]/.test(id) || id === '__new__') throw fault('Thread navigation unavailable');
+    const live = window.WizLive; if (typeof live?.sessionInfo !== 'function') return null;
+    if (agent) {
+      const a = typeof agent === 'string' ? window.WosAgents?.get(agent) : null;
+      if (!a || !window.WosAgents.isOther(agent)) return false;
+      if (a.status !== 'running') return null;
+      live.pinAgent?.(id, agent);
+    }
+    try { return !!(await live.sessionInfo(id)); } catch (e) { return [403, 404, 410].includes(e?.status) ? false : null; }
   }
   /* The same for a sandboxed window (media.view): its own blob: URLs belong to its opaque origin and the shell can't
    * read them, so app-client.js sends such an item's bytes (`blob`) and the shell shows them under a blob: URL of its
@@ -210,5 +231,5 @@ window.WizCore.servicesParts.windows = function ({ apps, changed, fault, frames,
       if (!here.hash || here.hash === '#' || here.hash === '#/') here.hash = r.hash;
     } catch (_) {}
   }
-  return { boundaryMedia, commitReload, contextDraft, keepDrafts, keepMessage, mediaRevoke, mediaView, navBack, ownsThreadLink, prepareReload, reloadPlan, restoreReturn, threadOpen, updateFrames };
+  return { boundaryMedia, commitReload, contextDraft, keepDrafts, keepMessage, mediaRevoke, mediaView, navBack, ownsThreadLink, prepareReload, reloadPlan, restoreReturn, threadHas, threadOpen, updateFrames };
 };

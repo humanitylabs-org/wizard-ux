@@ -1055,7 +1055,8 @@
       nav: Object.freeze({ threadAgents: true, threadDrafts: true,
       back() { check(); return navBack(st); },
       openContextDraft(data) { check(); return contextDraft(st, data); },
-      openThread(id, opts) { check(); return threadOpen(st, id, opts, hostedThreadAuthorized(st)); } }),
+      openThread(id, opts) { check(); return threadOpen(st, id, opts, hostedThreadAuthorized(st)); },
+      hasThread(id, agent) { check(); return threadHas(st, id, agent, hostedThreadAuthorized(st)); } }),
       share: Object.freeze({ text(data) {
         check();
         if (data?.url && !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(String(data.url))) {
@@ -1405,7 +1406,7 @@
     try { return !!app && new URL(app.url, location.href).href === st.url.href; } catch (_) { return false; }
   }
   /* Media viewer, Back, thread links and the Update ready reload plan: core/app-services-windows.js. */
-  const { boundaryMedia, commitReload, contextDraft, keepDrafts, keepMessage, mediaRevoke, mediaView, navBack, ownsThreadLink, prepareReload, reloadPlan, restoreReturn, threadOpen, updateFrames } = window.WizCore.servicesParts.windows({ apps, changed, fault, frames, from, ORIGIN, reconcile, uid, valid, VERSION, within });
+  const { boundaryMedia, commitReload, contextDraft, keepDrafts, keepMessage, mediaRevoke, mediaView, navBack, ownsThreadLink, prepareReload, reloadPlan, restoreReturn, threadHas, threadOpen, updateFrames } = window.WizCore.servicesParts.windows({ apps, changed, fault, frames, from, ORIGIN, reconcile, uid, valid, VERSION, within });
   /* Closed means closed (James, 19 Oct 2026). Each shell reports the app ids that still have a window after a
    * close; any app outside that set loses its microphone at once (its take is saved for recovery, never
    * discarded). Hidden desks, Back and frame reloads keep the window, so they never reach this. */
@@ -1640,6 +1641,7 @@
       if (method === 'nav.back') return navBack(st);
       if (method === 'nav.openContextDraft') return !!contextDraft(st, args);
       if (method === 'nav.openThread') return threadOpen(st, args?.id, args?.opts, hostedThreadAuthorized(st, true));
+      if (method === 'nav.hasThread') return threadHas(st, args?.id, args?.agent, hostedThreadAuthorized(st, true));
       throw fault('Not available');
     });
     window.WizBrowserBoundary.onReset(frame => {
