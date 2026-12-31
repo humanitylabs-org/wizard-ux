@@ -204,3 +204,13 @@ test('a one-app window shows the stack too: its rule that hides the rest of #dev
   assert.equal(styleOf(d.querySelector('#other'), [css], 'display'), 'none');
   assert.notEqual(styleOf(d.querySelector('.wz-notify'), [css], 'display'), 'none');
 });
+
+test("the phone's toast lies over the cards, so its Undo can be tapped while one waits", () => {
+  const notify = parseCss(read('web/core/notify.css'));
+  const cards = +notify.find(r => r.decls.position?.value === 'fixed' && r.decls['z-index'])?.decls['z-index'].value;
+  for (const session of [false, true]) {
+    const d = createDocument(); if (session) d.documentElement.setAttribute('data-app-session', 'wizard-notes');
+    d.body.innerHTML = '<div id="device"><div id="toast" class="toast show">Undo</div></div>';
+    assert.ok(+styleOf(d.getElementById('toast'), [parseCss(read('web/styles.css')), notify], 'z-index') > cards, `one-app window: ${session}`);
+  }
+});

@@ -22,6 +22,7 @@ html[data-shell="desktop"] .wz-notify { top: 10px; right: 10px; width: min(340px
 html:not([data-shell="desktop"]) .wz-notify { top: calc(var(--safe-t, 0px) + 8px); left: 8px; right: 8px; align-items: stretch; }
 /* A one-app window keeps its cards under whichever cut is deeper (core/home-screen-apps.css). */
 html:not([data-shell="desktop"]):root[data-app-session] .wz-notify { top: calc(var(--single-cut, 0px) + 8px); }
+html:not([data-shell="desktop"]):root[data-app-session] #toast.toast { z-index: 320; }
 /* ... and on a wide screen (a Mac's own app window) it is the desktop's top right corner, not a full-width banner. */
 @media (min-width: 700px) { html:not([data-shell="desktop"]):root[data-app-session] .wz-notify { left: auto; right: 10px; width: 340px; } }
 /* The slim "Update ready" line stays in the desktop's top bar (wizard-ux#3301): the cards start under it, and what it
@@ -69,7 +70,8 @@ html:not([data-shell="desktop"]) .wz-nx-x { opacity: 1; }
 
 /* ---------- the shell's quick toast ("Copied", "Saved ✓", Undo) in the same material ----------
  * Desktop: a pill top right (under the cards' corner while any card shows, it moves to the bottom right). Phone: a
- * banner from the top. Its markup, API and timings are unchanged. With the phone's Settings sheet open it keeps its
+ * banner from the top, over any waiting card (it passes; its Undo must take the tap).
+ * Its markup, API and timings are unchanged. With the phone's Settings sheet open it keeps its
  * place at the sheet's foot (wizard-ux#2439). */
 html[data-shell="desktop"]:root #toast.toast { left: auto; right: 10px; top: 10px; transform: translateX(calc(100% + 16px));
   padding: 8px 14px 8px 10px; border-radius: 12px; background: var(--wz-nx-bg); border: .5px solid var(--wz-nx-line); box-shadow: var(--wz-nx-shadow);
@@ -82,7 +84,7 @@ html:not([data-shell="desktop"]):not([data-app-session]):root #device:not(:has(>
   left: 8px; right: 8px; width: auto; max-width: none; top: calc(var(--safe-t, 0px) + 8px); transform: translateY(calc(-100% - 24px));
   justify-content: flex-start; padding: 12px 14px; border-radius: 22px;
   background: var(--wz-nx-bg); border: .5px solid var(--wz-nx-line); box-shadow: var(--wz-nx-shadow);
-  color: var(--wz-nx-ink); font-size: var(--wz-text-md, .875rem); z-index: 75;
+  color: var(--wz-nx-ink); font-size: var(--wz-text-md, .875rem); z-index: 320;
   transition: opacity 200ms, transform 300ms cubic-bezier(.2, .8, .2, 1); }
 html:not([data-shell="desktop"]):not([data-app-session]):root #device:not(:has(> #settings.open)) > #toast.toast.show:not(.at-orb) { transform: none; }
 

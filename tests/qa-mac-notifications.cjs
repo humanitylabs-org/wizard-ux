@@ -157,6 +157,10 @@ function measure() {
           if (desk) assert.ok(t.r >= W - 15 && t.r <= W - 5 && t.t <= 14, `desktop toast top right ${JSON.stringify(t)}`);
           else assert.ok(t.l === 8 && t.r === PW - 8 && t.t < 80, `phone toast banner ${JSON.stringify(t)}`);
           c.toast = t;
+          // with a card still waiting, the toast's Undo still takes the tap (the phone's banner lies over the card)
+          await page.evaluate(desk => { window.WosNotify.show({ id: 'qa-wait', title: 'Waiting', body: 'An answer', actions: [{ label: 'Later' }, { label: 'Update now', primary: true }] });
+            const t = document.getElementById('toast'); t.innerHTML = '<span>Added to your reply</span><button type="button">Undo</button>'; t.classList.add(desk ? 'on' : 'show'); }, desk); await nap(700);
+          assert.ok(await page.evaluate(() => { const b = document.querySelector('#toast button'), r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }), `${shell}: Undo is in reach over a waiting card`);
           if (out) await page.screenshot({ path: path.join(out, `${shell}-on-toast.png`) });
         }
         assert.deepEqual(errors, [], `page errors: ${errors.join('; ')}`);
