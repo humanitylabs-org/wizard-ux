@@ -127,7 +127,7 @@ const links = () => [
         for (const x of ['Task 1 of 2', 'Which line should go above the setup button?', 'What did I promise on that call?', '2 earlier steps']) assert.ok(v.words.includes(x), x);
         assert.ok(!v.words.includes('Wrote six lines'), 'earlier steps stay folded'); await tap('[data-tlsteps]'); assert.ok((await view()).words.includes('Wrote six lines')); await tap('[data-tlsteps]');
         assert.deepEqual(await box(), { words: '', to: WTITLE, hint: 'Reply to task', files: 0, boxes: 1 });
-        await type(WORDS); const png = { name: 'button.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') };
+        await type(WORDS); await shot('3-typed'); const png = { name: 'button.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') };
         await page.locator('input[data-chfile]').first().evaluate(n => { n.click = () => {}; }); await tap('.ch-compose [data-chattach]'); await page.locator('input[data-chfile]').first().setInputFiles(png); await nap(900); await shot('3-first-draft');
         const files = (await box()).files; assert.equal(files, 1, 'the photo is in this task’s box');
         // Over to the second task: its own empty box; the first draft is only on the first.
