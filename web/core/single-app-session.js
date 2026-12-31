@@ -430,17 +430,12 @@
     window.WizPinDoc.extras().then(() => { hostChats(); if (frame === target && target?.isConnected) chats?.openHosted(wid, target, sid, opts); });
     return true;
   }
-  // An app's item in a new unsent chat, over the app like its threads (humanitylabs-org/tasks#10: a pinned app has no
-  // other window for it). Same drafts as in the shell: one per item, kept, never sent from here.
-  function draftOver(target, key, item, text) {
-    if (chats?.openHosted(wid, target, '__new__') !== true) throw new Error('Chats unavailable');
-    const receipt = chats.openContextDraft(wid, key, item, text); chats.renderChats(threadWindow);
-    return receipt;
-  }
+  // An app's item in a new unsent chat, over the app like its threads: an app on its own page has no other window for it.
   function contextDraft(...what) {
-    if (!slim || chats) return draftOver(frame, ...what);
+    if (chats) return chats.draftOver(wid, frame, ...what);
+    if (!slim) throw new Error('Chats unavailable');
     const target = frame; // before the Chats host has arrived: opens once it has, as slimThread
-    window.WizPinDoc.extras().then(() => { hostChats(); if (frame === target && target?.isConnected) draftOver(target, ...what); }).catch(() => toast('!', 'This chat can’t be opened right now'));
+    window.WizPinDoc.extras().then(() => { hostChats(); if (frame === target && target?.isConnected) chats?.draftOver(wid, target, ...what); }).catch(() => toast('!', 'This chat can’t be opened right now'));
     return Object.freeze({ kind: 'unsent-draft', id: null, sent: false });
   }
   win.addEventListener('click', e => {
@@ -597,7 +592,7 @@
     if (typeof syncAppOrb === 'function') syncAppOrb();
     const mountedFrame = frame;
     detach = window.WizAppServices?.attach(frame, { appId:next.id || id, path:next.url,
-      openThread: (sid, opts) => chats?.openHosted(wid, frame, sid, opts) === true || slimThread(sid, opts), openContextDraft: contextDraft,
+      openThread: (sid, opts) => chats?.openHosted(wid, frame, sid, opts) === true || slimThread(sid, opts), openContextDraft: (...what) => contextDraft(...what),
       isVisible: () => !!frame?.isConnected && !chats?.isHosted(wid) && frame === mountedFrame && document.visibilityState === 'visible',
       isFront:() => frame === mountedFrame && mountedFrame.isConnected && !chats?.isHosted(wid) && document.visibilityState === 'visible' && document.hasFocus(),
       back: () => { window.__wosNativeBack(); return true; }, readingStorage:localStorage });

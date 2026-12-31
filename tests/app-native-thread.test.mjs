@@ -45,8 +45,8 @@ function pinnedHost() {
   let hosted = false, opts = null, recorder = null;
   const chats = { bind() {}, forget() {}, isHosted: () => hosted, closeOverlay: () => false, beforeLeave: () => true, PW: { paintMic: (...a) => log.push(['paintMic', ...a]) },
     refreshCompose: w => log.push(['refreshCompose', w]), threadBack: w => log.push(['threadBack', w]),
-    openHosted: (...a) => { log.push(['openHosted', ...a]); return true; }, renderChats: w => log.push(['renderChats', w.id]),
-    openContextDraft: (...a) => { log.push(['openContextDraft', ...a]); return { sent: false }; } };
+    openHosted: (...a) => { log.push(['openHosted', ...a]); return true; },
+    draftOver: (...a) => { log.push(['draftOver', ...a]); return { sent: false }; } };
   let attached = null;
   const window = { WizHomeScreenPolicy: pwin.WizHomeScreenPolicy, WizCore: { apps: () => rwin.WizCore.apps('mobile'), appsLoaded: () => new Promise(() => {}) }, WosSelMenu: { back: () => false },
     WizAppServices: { attach: (frame, o) => { attached = { frame, o }; return () => {}; }, guardBack() {}, back: () => 'atRoot' },
@@ -80,7 +80,7 @@ test('pinned host supplies the shared Chats callback and live visibility, not a 
   // An app's item in a new unsent chat opens over the app too (humanitylabs-org/tasks#10).
   const item = { title: 'Draft a note', message: 'about it' };
   assert.equal(a.o.openContextDraft('wisdom:1', item, 'Draft a note.').sent, false);
-  assert.deepEqual(h.log.slice(-3), [['openHosted', 'single-app', a.frame, '__new__'], ['openContextDraft', 'single-app', 'wisdom:1', item, 'Draft a note.'], ['renderChats', 'single-app']]);
+  assert.deepEqual(h.log.at(-1), ['draftOver', 'single-app', a.frame, 'wisdom:1', item, 'Draft a note.']);
   // Visibility is live: the app is not visible while the hosted thread covers it.
   assert.equal(a.o.isVisible(), true);
   h.setHosted(true);

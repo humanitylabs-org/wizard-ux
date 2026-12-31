@@ -214,7 +214,7 @@ function session({ slim, host }) {
   const arrived = new Promise(ok => { arrive = ok; });
   let asked = 0, served = 0, serve;
   const services = new Promise(ok => { serve = ok; });
-  const WizChatsHost = { create: () => ({ bind() {}, forget() {}, isHosted: () => false, openHosted: (...a) => { opened.push(a); return true; }, openContextDraft: (...a) => { opened.push(a); return { sent: false }; }, renderChats() {} }) };
+  const WizChatsHost = { create: () => ({ bind() {}, forget() {}, isHosted: () => false, openHosted: (...a) => { opened.push(a); return true; }, draftOver: (...a) => { opened.push(a); return { sent: false }; } }) };
   const window = { WizHomeScreenPolicy: pwin.WizHomeScreenPolicy, WizCore: { apps: () => apps, appsLoaded: () => new Promise(() => {}) },
     WizAppServices: { attach: (f, o) => { attached = o; return () => {}; }, guardBack() {} },
     requestIdleCallback: fn => idle.push(fn),
@@ -261,7 +261,7 @@ test('slim page: a new unsent chat for an app item, asked for before the Chats h
   assert.equal(s.attached().openContextDraft('wisdom:1', { title: 'a', message: 'b' }, 'words').sent, false);
   assert.deepEqual(s.opened, []);
   await s.arrive();
-  assert.equal(s.opened[0][2], '__new__'); assert.deepEqual(s.opened[1], ['single-app', 'wisdom:1', { title: 'a', message: 'b' }, 'words']);
+  assert.deepEqual(s.opened, [['single-app', s.frames[0], 'wisdom:1', { title: 'a', message: 'b' }, 'words']]);
 });
 
 test('app-session.html (no slim page): the Chats host is there from the start, as before', async () => {
