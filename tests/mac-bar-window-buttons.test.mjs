@@ -81,6 +81,28 @@ test('inside the Mac app the AI apps sidebar keeps its header and rail below the
     assert.doesNotMatch(styleOf(web.querySelector(sel), css, prop), /aad-mac-top|wz-titlebar-left|wz-chrome-left/, sel + ' ' + prop);
 });
 
+test('inside the Mac app the Apps column on the left starts right under the global title bar, in every arrangement (wizard-ux#3375)', () => {
+  const css = read('web/layouts/ai-apps/desktop.css');
+  const top = (side, bar, edge = 'start') => styleOf(page({ 'data-shell': 'desktop', 'data-layout': 'ai-apps', 'data-native-chrome': 'mac', 'data-aad-tabs': 'open', 'data-aad-dock-edge': edge, 'data-aad-pane-side': side,
+    ...(bar ? { 'data-aad-gbar': '' } : {}) }, '<div class="aad-vt"><div class="aad-vth"></div></div>').querySelector('.aad-vth'), css, 'margin-top');
+  // the title bar holds the window buttons: no second room for them under it
+  for (const side of ['start', 'end']) assert.equal(top(side, true), '0', 'chats side ' + side);
+  assert.equal(top('start', true, 'end'), '0', 'the column on the right');
+  // no title bar (a Look worn): the column at the window's left edge keeps clear of the buttons
+  for (const side of ['start', 'end']) assert.equal(top(side, false), 'var(--aad-mac-top)', 'no bar, chats side ' + side);
+});
+
+test('inside the Mac app without the title bar, the names at the top left start after the window buttons (wizard-ux#3375)', () => {
+  const css = read('web/layouts/ai-apps/desktop.css'), body = '<div class="aad-sh"></div><div class="aad-ptop"></div>';
+  const at = (sel, attrs) => styleOf(page({ 'data-shell': 'desktop', 'data-layout': 'ai-apps', 'data-native-chrome': 'mac', ...attrs }, body).querySelector(sel), css, 'padding-left');
+  const left = { 'data-aad-dock-edge': 'start', 'data-aad-pane-side': 'start' };
+  // an open app in the narrower window, and the Wizard's name beside the Apps column (56 px, narrower than the buttons)
+  assert.equal(at('.aad-ptop', {}), 'max(14px, calc(var(--wz-chrome-left) - var(--aad-pane-app-x, 0px) + 8px))');
+  assert.equal(at('.aad-sh', left), 'max(16px, calc(var(--wz-chrome-left) - var(--aad-pane-side-x, 0px) + 8px))');
+  // under the title bar, which holds the buttons, both keep their own edge
+  for (const sel of ['.aad-ptop', '.aad-sh']) assert.doesNotMatch(at(sel, { ...left, 'data-aad-gbar': '' }), /wz-chrome-left/, sel);
+});
+
 test('inside the Mac app the chat and app panel header buttons get click-through spots in #bar (wizard-os#548)', async () => {
   // try-wizard WizardDragView takes a mouse-down in #bar's box as a window drag unless it is on a control INSIDE #bar;
   // the AI apps headers sit over #bar on their desks, so each of their buttons needs a stand-in there.
