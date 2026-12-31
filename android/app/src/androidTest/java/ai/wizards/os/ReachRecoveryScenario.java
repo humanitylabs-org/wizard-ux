@@ -169,7 +169,19 @@ final class ReachRecoveryScenario {
                 assertNotNull("guide " + state + ": Send a report", device.findObject(By.text(ReachPolicy.REPORT)));
                 if (on && Boolean.FALSE.equals(missing)) {
                     SystemClock.sleep(1500);
+                    // Wizard-ux issue 3374: the Wizard is named, and the way to another one is on screen without
+                    // scrolling, above the one step, with the recovery row showing and the Tailscale help folded.
+                    assertNotNull("the Wizard's name\n" + tree(device), device.findObject(By.text("wizard isn’t answering")));
+                    UiObject2 other = device.findObject(By.textContains(TailscaleGuide.OTHER)), step = device.findObject(By.text(TailscaleGuide.WAKE));
+                    assertNotNull("Use a different Wizard, without scrolling\n" + tree(device), other);
+                    assertTrue("with the address", other.getText().startsWith("wizard.example-tailnet.ts.net"));
+                    assertNotNull("Check your Wizard is on, without scrolling", step);
+                    assertTrue("the way out is above the step", other.getVisibleBounds().bottom <= step.getVisibleBounds().top);
+                    assertNull("no Tailscale help before Still not connecting?", device.findObject(By.text(TailscaleGuide.STUCK)));
                     screen(device, c, "guide-after");
+                    tap(device, TailscaleGuide.STILL, 5_000);
+                    assertNotNull("Still not connecting? opens the help\n" + tree(device), device.wait(Until.findObject(By.text(TailscaleGuide.STUCK)), 5_000));
+                    tap(device, TailscaleGuide.STILL, 5_000);
                     InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> main.reachForQa().recoveryRowForQa(false));
                     device.waitForIdle();
                     SystemClock.sleep(1500); // the guide settles after the row leaves (the picture is taken mid-layout otherwise)

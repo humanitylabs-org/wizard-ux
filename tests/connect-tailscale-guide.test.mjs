@@ -33,15 +33,16 @@ test('the step needed now follows what the phone shows; the button sits on that 
   // Tailscale on, the name exists, nothing answers: the Wizard's computer is off or asleep. The phone is fine.
   const quiet = G.html({ host: 'wizard.example-tailnet.ts.net', on: true, missing: false });
   // wizard-ux issue 2312: with Tailscale on, the guide never leads with Open Tailscale. Step 3 (is your Wizard on?) is
-  // the current step; step 2 isn't ticked (a stale Tailscale can't be told apart) and keeps its tip, without a button.
-  assert.equal(steps(quiet), 'done,todo,now', 'no tick on step 2, and only step 3 is active');
-  assert.match(quiet, /data-gstep="2"[^]*turn Tailscale off and on again and log in if it asks/);
+  // the current step; step 2 isn't ticked (a stale Tailscale can't be told apart) and its tip is kept, without a button.
+  assert.equal([...G.steps({ on: true, missing: false })].join(','), 'done,todo,now', 'no tick on step 2, and only step 3 is active');
+  assert.equal(steps(quiet), 'now', 'only the current step is drawn');
+  assert.match(quiet, /turn Tailscale off and on again and log in if it asks/);
   assert.doesNotMatch(quiet, /Open Tailscale<\/button>/, 'Tailscale is on: no Open Tailscale button leads');
   assert.doesNotMatch(quiet, /Add VPN Configurations/, 'no first-time VPN tip: Tailscale is already on');
   assert.match(quiet, /Tailscale is on, but your Wizard isn’t answering this phone\./);
 
   assert.match(quiet, /Check your Wizard is on/);
-  assert.match(quiet, /<h1>Your Wizard isn’t answering<\/h1>/);
+  assert.match(quiet, /<h1>wizard isn’t answering<\/h1>/);
   assert.doesNotMatch(quiet, /removed from yours/, 'doesn’t claim the phone is on another network');
   const unsure = G.html({ host: 'wizard.example-tailnet.ts.net', on: true });
   assert.equal(steps(unsure), 'done,checking,todo', 'step 2 spins; step 3 waits');
@@ -63,6 +64,30 @@ test('the step needed now follows what the phone shows; the button sits on that 
   assert.doesNotMatch(G.html({ host: '<img src=x onerror=alert(1)>.ts.net' }), /<img/, 'the host is escaped');
 });
 
+// wizard-ux issue 3374: the saved Wizard was shut down and the owner found no way to his other one.
+test('a Wizard that isn’t answering is named; the way out comes first, then the one step, then the folded help', () => {
+  const page = (host, more) => G.html({ host, on: true, missing: false, ...more });
+  const host = 'attic.example-tailnet.ts.net', away = page(host);
+  assert.match(away, /<h1>attic isn’t answering<\/h1>/);
+  assert.match(page('Attic.Example-Tailnet.ts.net:8443'), /<h1>attic isn’t answering<\/h1>/);
+  assert.doesNotMatch(page('<img src=x onerror=alert(1)>'), /<img/, 'the host is escaped');
+  const at = text => { const i = away.indexOf(text); assert.ok(i >= 0, text); return i; };
+  const order = [at('<h1>'), at(`<span class="addr">${host}</span>`), at('data-guide="other"'), at('data-gstep="3"'), at('data-fold="help"'), at(G.text.same), at('class="chip"'), at(G.text.stuck), at('data-fold="about"')];
+  assert.deepEqual(order, [...order].sort((a, b) => a - b), 'name, address and way out, step, Tailscale help');
+  assert.match(away, /<details data-fold="help"><summary>Still not connecting\?<\/summary>/, 'closed by default');
+  assert.equal((away.match(/data-guide="other"/g) || []).length, 1);
+  assert.match(away, /class="link" data-guide="other"/, 'a text line, never a button beside the step');
+  assert.doesNotMatch(away, /class="btn/);
+  assert.match(away, /Open Wizard on that computer and keep it awake\. This phone connects by itself/);
+  // The other states keep their three steps, with the way out at the end.
+  for (const [on, missing] of [[false, null], [true, true], [true, null]]) {
+    const h = G.html({ host, on, missing });
+    assert.equal(steps(h).split(',').length, 3);
+    assert.ok(h.indexOf('data-guide="other"') > h.indexOf('data-gstep="3"'));
+    assert.doesNotMatch(h, /data-fold="help"/);
+  }
+});
+
 test('Android calls only TailscaleGuide members that exist', () => {
   const guide = read('android/app/src/main/java/ai/wizards/os/TailscaleGuide.java');
   for (const f of ['TailscaleGuideView', 'ReachScreen', 'ConnectActivity', 'MainActivity']) {
@@ -78,7 +103,7 @@ test('iPhone and Android say the same words', () => {
   const java = read('android/app/src/main/java/ai/wizards/os/TailscaleGuide.java');
   const constant = name => { const m = java.match(new RegExp(`\\b${name} = "([^"]*)"`)); assert.ok(m, name); return m[1]; };
   const pairs = { eyebrow: 'EYEBROW', title: 'TITLE', titleAway: 'TITLE_AWAY', titleChecking: 'TITLE_CHECKING', off: 'OFF', wrong: 'WRONG', lead: 'LEAD', get: 'GET', signin: 'SIGN_IN',
-    back: 'BACK', quiet: 'QUIET', unsure: 'UNSURE', wake: 'WAKE', wakeBody: 'WAKE_BODY', stuck: 'STUCK', free: 'FREE', installed: 'INSTALLED', same: 'SAME', network: 'NETWORK', removed: 'REMOVED',
+    back: 'BACK', quiet: 'QUIET', unsure: 'UNSURE', wake: 'WAKE', wakeBody: 'WAKE_BODY', still: 'STILL', stuck: 'STUCK', free: 'FREE', installed: 'INSTALLED', same: 'SAME', network: 'NETWORK', removed: 'REMOVED',
     vpnAndroid: 'VPN', auto: 'AUTO', checking: 'CHECKING', about: 'ABOUT', about1: 'ABOUT1', about2: 'ABOUT2', about3: 'ABOUT3', other: 'OTHER' };
   for (const [js, name] of Object.entries(pairs)) assert.equal(constant(name), G.text[js], name);
 });
