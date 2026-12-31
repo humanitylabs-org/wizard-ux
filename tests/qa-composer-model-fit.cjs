@@ -6,6 +6,8 @@
 // Usage: QA_AGENT_SERVICE=/path/to/wizard-agent-service [QA_WEB=<other web>] [QA_EXPECT=broken] [QA_OUT=dir]
 //   [QA_WIDTHS=393] [QA_SKINS=nebula] node tests/qa-composer-model-fit.cjs
 // QA_EXPECT=broken (with QA_WEB of a tree before the fix): passes only when the middle name is cut at 393 px.
+// The middle and long names also run in the chats of a host-profile, a container and a restricted agent (QA_AGENTS), whose
+// thread the shell reads from that agent's own list (answered by a stand-in here: the fixture has only the main agent).
 const path = require('node:path');
 const UX = path.resolve(__dirname, '..');
 const { chromium } = require(path.join(UX, 'tools/qa-playwright.cjs'));
@@ -20,10 +22,11 @@ const list = (v, d) => (process.env[v] || d).split(',').filter(Boolean);
 const WIDTHS = list('QA_WIDTHS', '320,360,393,412').map(Number), SKINS = list('QA_SKINS', 'nebula'), SIZES = list('QA_SIZES', 'default,larger');
 // model id → the name the message box shows for it
 const MODELS = { short: ['claude-opus-5-5', 'Opus'], middle: ['gpt-6.3-astra', 'GPT 6.3 Astra'], long: ['gpt-6.3-astra-extended-thinking-preview', 'GPT 6.3 Astra Extended Thinking Preview'], unbroken: ['nousresearchhermes405binstructreasoning', 'Nousresearchhermes405binstructreasoning'] };
+const ROUTED = { 'host-ops': 'host-profile', box: 'container', locked: 'restricted' }; // agent id → kind
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let pass = 0, fail = 0;
 const ok = (c, n, d = '') => { if (c) pass++; else { fail++; console.log('FAIL', n, JSON.stringify(d)); } };
-const ownerProof = 'fixture-owner-proof-with-at-least-32-characters', thread = 'chat-recent';
+const ownerProof = 'fixture-owner-proof-with-at-least-32-characters', MAIN = 'chat-recent';
 
 // What a person sees of the name: its letters' own boxes against the label's visible box, the field and the buttons.
 const probe = () => {
@@ -45,8 +48,9 @@ const probe = () => {
   };
 };
 
-async function run(browser, fixtureModule, serviceModule, width, size, skin, kind) {
-  const root = mkdtempSync(path.join(tmpdir(), 'qa-model-fit-')), [model, name] = MODELS[kind], provider = kind === 'short' ? 'anthropic' : 'openai-codex', tag = `${width}-${size}-${skin}-${kind}`;
+async function run(browser, fixtureModule, serviceModule, width, size, skin, kind, agent = '') {
+  const thread = agent ? 'qa-routed' : MAIN;
+  const root = mkdtempSync(path.join(tmpdir(), 'qa-model-fit-')), [model, name] = MODELS[kind], provider = kind === 'short' ? 'anthropic' : 'openai-codex', tag = `${width}-${size}-${skin}-${kind}${agent ? '-' + ROUTED[agent] : ''}`;
   const fixture = fixtureModule.createHermesFixture({ expectedKey: 'local-fixture-only' });
   const fixtureOrigin = `http://127.0.0.1:${(await serviceModule.listen(fixture, '127.0.0.1', 0)).port}`;
   const app = serviceModule.createWizardServer({
@@ -58,9 +62,9 @@ async function run(browser, fixtureModule, serviceModule, width, size, skin, kin
   const origin = `http://127.0.0.1:${(await serviceModule.listen(app, '127.0.0.1', 0)).port}`;
   const status = { state: 'done', ask: 'Started the build; a silent watcher reports back here', subject: 'Build' };
   const reply = `I started the build.\n\n[WIZARD_STATUS_V1]${JSON.stringify(status)}[/WIZARD_STATUS_V1]`, now = new Date().toISOString();
-  fixture.fixture.messages.get(thread).push({ id: 'm-watch-reply', role: 'assistant', content: reply, created_at: now });
-  const sess = fixture.fixture.sessions.find(s => s.id === thread); Object.assign(sess, { preview: reply, updated_at: now, model, provider });
-  app.scheduler.create({ name: 'Build result', kind: 'watch', when: { every: 10 }, prompt: 'Check the build.', thread, agent: 'main' }); // keeps the chat Working: Stop shows
+  fixture.fixture.messages.get(MAIN).push({ id: 'm-watch-reply', role: 'assistant', content: reply, created_at: now });
+  const sess = fixture.fixture.sessions.find(s => s.id === MAIN); Object.assign(sess, { preview: reply, updated_at: now, model, provider });
+  app.scheduler.create({ name: 'Build result', kind: 'watch', when: { every: 10 }, prompt: 'Check the build.', thread: MAIN, agent: 'main' }); // keeps the chat Working: Stop shows
   const ctx = await browser.newContext({ viewport: { width, height: width <= 320 ? 640 : 852 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, serviceWorkers: 'block', extraHTTPHeaders: { 'X-Wizard-Owner-Proof': ownerProof } });
   const page = await ctx.newPage(), errors = []; page.on('pageerror', e => errors.push(String(e.stack || e)));
   page.on('framenavigated', f => { if (f === page.mainFrame()) errors.length = 0; }); // the shell's first start reloads itself once; the page it leaves half-loaded does not count
@@ -68,8 +72,18 @@ async function run(browser, fixtureModule, serviceModule, width, size, skin, kin
   await page.addInitScript(({ skin }) => { if (window !== top) return; for (const [k, v] of Object.entries({ 'wos.coached': 'true', 'wos.voiceTipSeen': 'true', 'wos.welcome.v1': 'done', 'wos.onboarded': '1', 'wos.skin': skin })) localStorage.setItem(k, v); }, { skin });
   await page.route('**/wizard/hermes/api/model/options', r => r.fulfill({ json: { provider, model, providers: [{ slug: provider, authenticated: true, models: [model] }] } }));
   await page.route('**/wizard/v1/setup', r => r.fulfill({ json: { first_run: false } }));
+  let running = true;
+  if (agent) {
+    const at = new Date().toISOString(), row = () => ({ id: thread, title: 'Routed plan', runtime: 'direct', agent, model, provider, status: running ? 'running' : 'completed', wizard_run_id: running ? 'run-routed' : '', updated_at: at, last_active: Date.parse(at) / 1000, message_count: 2, preview: 'Here is the plan.', tags: [] });
+    await page.route('**/wizard/v1/agents', r => r.fulfill({ json: { agents: [{ id: 'hermes', label: 'Wizard', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running' },
+      { id: agent, label: 'Wizard', harness: 'hermes', kind: ROUTED[agent], privacy: 'standard', status: 'running', appearance: { glyph: 'b', hue: 40 }, model: { model, provider, allowed_models: [model] } }] } }));
+    await page.route(u => u.pathname.startsWith('/wizard/hermes/api/sessions') && u.searchParams.get('agent') === agent, r => {
+      const rest = new URL(r.request().url()).pathname.slice('/wizard/hermes/api/sessions'.length);
+      return r.fulfill({ json: !rest ? { data: [row()], has_more: false } : rest.endsWith('/messages') ? { messages: [{ role: 'user', content: 'Plan it', timestamp: Date.parse(at) / 1000 - 60 }, { role: 'assistant', content: 'Here is the plan.', timestamp: Date.parse(at) / 1000 - 50 }] } : { session: row() } });
+    });
+  }
   await page.goto(`${origin}/wizard-os-home/`, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(id => window.__wos?.live?.ok && window.__wos.live.session(id)?.followUp?.active, thread, { timeout: 30000 }).catch(async e => { throw new Error(e.message + JSON.stringify(await page.evaluate(id => ({ ok: window.__wos?.live?.ok, s: window.__wos?.live?.session(id), url: location.href }), thread))); });
+  await page.waitForFunction(({ id, agent }) => { const L = window.__wos?.live, s = L?.ok && L.session(id); return !!s && (agent ? s.agent === agent && L.agentOf(id) === agent : !!s.followUp?.active); }, { id: thread, agent }, { timeout: 30000 });
   await page.evaluate(() => window.WosModels.load?.()); await page.waitForFunction(() => window.WosModels?.ready, null, { timeout: 15000 });
   await page.evaluate(size => { window.WosSkin.setTextSize(size); window.__wos.goDesk(1, true); }, size);
   await sleep(500); await page.evaluate(id => window.__wos.openWizardThread(id), thread);
@@ -95,7 +109,8 @@ async function run(browser, fixtureModule, serviceModule, width, size, skin, kin
   await look('empty-stop', true); await type('Also check the tests'); await look('draft-stop', true);
   if (!BROKEN) {
     await type(''); await look('emptied-stop', true);
-    await page.click('.ch-thread .ch-compose .ch-stop'); await page.waitForFunction(() => !document.querySelector('.ch-thread .ch-compose .ch-stop'), null, { timeout: 15000 }); await sleep(400);
+    if (agent) { running = false; await page.evaluate(() => window.__wos.live.refresh()); } else await page.click('.ch-thread .ch-compose .ch-stop'); // a routed reply ends by itself
+    await page.waitForFunction(() => !document.querySelector('.ch-thread .ch-compose .ch-stop'), null, { timeout: 15000 }); await sleep(400);
     await look('empty', false); await type('Also check the tests\nand the docs'); await look('draft', false);
   }
   ok(!errors.length, `${tag}: no page errors`, errors);
@@ -105,7 +120,8 @@ async function run(browser, fixtureModule, serviceModule, width, size, skin, kin
   process.env.WIZARD_SCHEDULER = '1';
   const fixtureModule = await import(pathToFileURL(path.join(SERVICE, 'server/fixture.mjs')).href), serviceModule = await import(pathToFileURL(path.join(SERVICE, 'server/service.mjs')).href);
   const browser = await chromium.launch({ executablePath: process.env.QA_CHROME || undefined, args: ['--no-sandbox'] });
-  try { for (const w of WIDTHS) for (const z of SIZES) for (const s of SKINS) for (const k of list('QA_NAMES', Object.keys(MODELS).join(','))) await run(browser, fixtureModule, serviceModule, w, z, s, k); }
+  try { for (const w of WIDTHS) for (const z of SIZES) for (const s of SKINS) for (const k of list('QA_NAMES', Object.keys(MODELS).join(','))) await run(browser, fixtureModule, serviceModule, w, z, s, k);
+    if (!BROKEN) for (const w of WIDTHS.filter(x => x === 320 || x === 393)) for (const z of SIZES) for (const a of list('QA_AGENTS', Object.keys(ROUTED).join(','))) for (const k of ['middle', 'long']) await run(browser, fixtureModule, serviceModule, w, z, SKINS[0], k, a); }
   finally { await browser.close(); }
   console.log(`${pass} passed, ${fail} failed; pictures in ${OUT}`);
   process.exit(fail || !pass ? 1 : 0);
