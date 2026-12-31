@@ -343,7 +343,10 @@
     for (const [id, m] of Object.entries(JSON.parse(localStorage.getItem(MOVED_KEY) || '{}') || {}))
       if (m && typeof m.hidden === 'boolean' && Date.now() - Number(m.at) < MOVED_MS) MOVED.set(id, { hidden: m.hidden, at: Number(m.at), settled: Number(m.settled) || 0, agent: String(m.agent || ''), title: String(m.title || ''), row: null });
   } catch (_) {}
+  // Background chats in the lists (humanitylabs-org/wizard-ux#3383, switch wizard/background-in-lists): nothing is kept hidden here.
+  const bgLists = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/background-in-lists'); } catch (_) { return false; } };
   function movedApply(sessions, started) {
+    if (typeof bgLists === 'function' && bgLists()) for (const [id, m] of MOVED) if (m.hidden) { MOVED.delete(id); movedSave(); }
     if (!MOVED.size) return sessions;
     const ids = new Set(sessions.map(s => s.id)), now = Date.now(), was = MOVED.size;
     for (const [id, mv] of MOVED) {
@@ -403,7 +406,7 @@
       else if (!s.restoredAt || Date.parse(r) > Date.parse(s.restoredAt)) s.restoredAt = r;
     }
     const o = OVER.get(s.id); if (o) Object.assign(s, o.patch);
-    const mv = typeof MOVED !== 'undefined' && MOVED.get(s.id); if (mv && (mv.agent ? s.agent === mv.agent : !otherAgent(s.agent || ''))) s.hidden = mv.hidden; // wizard-ux#2816
+    const mv = typeof MOVED !== 'undefined' && MOVED.get(s.id); if (mv && !(mv.hidden && typeof bgLists === 'function' && bgLists()) && (mv.agent ? s.agent === mv.agent : !otherAgent(s.agent || ''))) s.hidden = mv.hidden; // wizard-ux#2816
     if (typeof holdApply === 'function') holdApply(s); // wizard-ux issue 2063 (tests slice applyLocal without it)
     if (typeof doneApply === 'function') doneApply(s); // wizard-ux issue 2166 (tests slice applyLocal without it)
     applyPend(s);

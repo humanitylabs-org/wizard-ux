@@ -180,6 +180,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 
 - **Answers to your questions in Inbox**: Once, with the verdict.
 - **Ask AI checks notes**: Notes, chats.
+- **Background chats listed**: In Inbox or Sent.
 - **Chat beside Inbox and Sent**: One chat with your agent.
 - **Compact Settings and skin editing**: Icon menu, skin Edit.
 - **Ignored offers stop asking**: Ignored offers lapse.

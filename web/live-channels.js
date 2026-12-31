@@ -398,16 +398,19 @@ window.WizCore.liveParts.channels = function () {
       ? { id: r.id, agent: typeof r.agent === 'string' && AID.test(r.agent) ? r.agent : 'hermes', thread: r.thread_id, title: str(r.title, 120), update: str(r.last_update, 200), state: r.state, createdAt: num(r.created_at), updatedAt: num(r.updated_at) || num(r.created_at) } : null;
     // privateDefault: the box's private default agent (wizard-agent-service
     // issue 631): its threads move too. '' otherwise (no private default agent, an older box): only main-agent threads, as before.
-    const s = { records: [], stay: new Set(), privateDefault: '', ok: false, gone: false, at: 0, busy: null };
+    const s = { records: [], placed: new Map(), stay: new Set(), privateDefault: '', ok: false, gone: false, at: 0, busy: null };
     const tell = () => { try { emit(); } catch (_) {} };
+    let placeSeq = 0; const placeKey = (agent, thread) => `${agent || 'hermes'} ${thread}`;
     function read() {
       if (s.busy) return s.busy;
       s.at = now();
-      const changed = quietRead(() => [s.records, [...s.stay], s.privateDefault, s.ok, s.gone], ticks);
+      const changed = quietRead(() => [s.records, [...s.placed], [...s.stay], s.privateDefault, s.ok, s.gone], ticks), started = placeSeq;
       s.busy = (async () => {
         try {
           const j = await (await req('/wizard/v1/agent-inbox?state=running,stale&limit=200', { cache: 'no-store' })).json();
           s.records = (Array.isArray(j?.records) ? j.records : []).map(rec).filter(Boolean).sort((a, b) => b.updatedAt - a.updatedAt || (a.id < b.id ? -1 : 1));
+          // Chats he put in Inbox from Sent (humanitylabs-org/wizard-ux#3383). A read that went out before his newest tap keeps the tap.
+          if (started === placeSeq) s.placed = new Map((Array.isArray(j?.placed) ? j.placed : []).filter(p => p && SID.test(String(p.thread_id || ''))).map(p => [placeKey(p.agent, p.thread_id), num(p.at)]));
           // The main agent's Daily and Alerts threads (issue 1569 review): Send to inbox is never offered for them.
           s.stay = new Set((Array.isArray(j?.stay) ? j.stay : []).filter(id => typeof id === 'string' && SID.test(id)).slice(0, 1000));
           s.privateDefault = typeof j?.private_default === 'string' && AID.test(j.private_default) && j.private_default !== 'hermes' ? j.private_default : '';
@@ -438,6 +441,22 @@ window.WizCore.liveParts.channels = function () {
       const key = `inbox-${kind}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
       try { return await (await req(`/wizard/v1/agent-inbox/${kind}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key }, body: JSON.stringify(body) })).json(); }
       finally { fresh(); read(); }
+    }
+    /* Send to inbox from Sent (humanitylabs-org/wizard-ux#3383): the box keeps that he put this chat in Inbox (POST
+     * /wizard/v1/agent-inbox/place { thread_id, agent?, on? }); no turn, no read mark, no write to the chat. Shown on the
+     * tap frame, taken back when the box refuses. placedAt(agent, thread): when he did, in ms, 0 when he did not. */
+    const placedAt = (agent, thread) => state().placed.get(placeKey(agent, thread)) || 0;
+    async function place(thread, on = true, agent = '') {
+      if (!SID.test(String(thread || ''))) throw Object.assign(new Error('invalid'), { status: 400 });
+      const key = placeKey(agent, thread), was = s.placed.get(key), seq = ++placeSeq;
+      const put = at => { const m = new Map(s.placed); if (at) m.set(key, at); else m.delete(key); s.placed = m; tell(); };
+      put(on ? Infinity : 0); // (the box's own time once it answers)
+      try {
+        const body = { thread_id: thread, ...(agent && agent !== 'hermes' ? { agent } : {}), ...(on ? {} : { on: false }) };
+        const j = await (await req('/wizard/v1/agent-inbox/place', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': `inbox-place-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}` }, body: JSON.stringify(body) })).json();
+        if (on && s.placed.get(key) === Infinity) put(num(j?.placed?.at) || now());
+      } catch (e) { if (seq === placeSeq) put(was || 0); throw e; }
+      finally { placeSeq++; s.at = 0; read(); }
     }
     // True for a main-agent Daily or Alerts thread, which always stays in Chats.
     const stays = id => state().stay.has(id);
@@ -590,7 +609,7 @@ window.WizCore.liveParts.channels = function () {
             const agent = typeof r.agent === 'string' && AID.test(r.agent) ? r.agent : 'hermes', key = agent + ' ' + r.thread_id;
             const t = by.get(key) || { thread: r.thread_id, agent, worker: false, owned: false, title: '', update: '', updatedAt: 0 };
             if (r.worker === true || r.source === 'orb:dump') t.worker = true;
-            if (r.owner_turn_at) t.owned = true;
+            if (r.owner_turn_at || r.listed_at) t.owned = true; // (listed_at: the chat is in the lists again, wizard-ux#3383)
             const at = num(r.updated_at) || num(r.created_at);
             if (at >= t.updatedAt) { t.updatedAt = at; t.title = str(r.title, 120) || t.title; t.update = str(r.last_update, 200) || t.update; }
             else if (!t.title) t.title = str(r.title, 120);
@@ -606,7 +625,7 @@ window.WizCore.liveParts.channels = function () {
     }
     const background = agent => { if (!bg.busy && now() - bg.at >= span(every)) readBackground(); return bg.rows.filter(r => r.agent === (agent || 'hermes')); };
     const privateDefault = () => state().privateDefault;
-    return { state, records, read, fresh, move, stays, privateDefault, background, readBackground, card, answer, yesToAll, sweep, alerts, alertState, readAlerts, later, feedback, needs, needsState, readNeeds, archive, archiveThread, restoreThread };
+    return { state, records, read, fresh, move, place, placedAt, stays, privateDefault, background, readBackground, card, answer, yesToAll, sweep, alerts, alertState, readAlerts, later, feedback, needs, needsState, readNeeds, archive, archiveThread, restoreThread };
   }
   /* ---- sent log (wizard-ux issue 1778) ----
    * The box's Sent log (wizard-agent-service issue 607, same switch as the agent inbox): one row per capture the owner

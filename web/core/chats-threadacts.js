@@ -211,6 +211,12 @@ window.WizCore.attentionVotes = (() => {
     for (const [turn, vote] of t.votes) { const w = t.when.get(turn) ?? Infinity; if (w > at) { at = w; best = vote; } }
     return best === 'not_needed' ? 'sent' : best === 'needed' ? 'inbox' : '';
   }
+  // When he last said Didn't need me on this thread, in ms (0: never, or his newest vote says otherwise): it takes back an
+  // earlier Send to inbox (issue 3383).
+  function votedOutAt(s) {
+    if (keptVote(s) !== 'sent') return 0;
+    return Math.max(0, ...[...T.get(s.id).votes.keys()].map(turn => T.get(s.id).when.get(turn) ?? Infinity));
+  }
   /* Learned from his votes (wizard-ux issue 2340): where his votes on OTHER threads of the same kind put this one, for
    * the Smart inbox rule (WizChatsListModel.placeOf's `learned` fact, from inboxPlace; it asks only for a finished
    * done / fyi reply). Every thread's newest vote is an example (the box's list, this device's taps at once); what that
@@ -365,7 +371,7 @@ window.WizCore.attentionVotes = (() => {
     return voteFor(btn.dataset.chvoteIn === 'sent' ? 'sent' : 'inbox') === 'not_needed';
   }
   const voted = (sid, turn) => !!T.get(sid)?.votes.has(turn);
-  return { on, html, tap, leaves, voted, read, readList, placeVote, keptVote, learned, paint, fit, turnOf, placeOf, LABEL, MOVED, _state: T, _list: LS };
+  return { on, html, tap, leaves, voted, read, readList, placeVote, keptVote, votedOutAt, learned, paint, fit, turnOf, placeOf, LABEL, MOVED, _state: T, _list: LS };
 })();
 window.WizCore.chatsParts.threadacts = function ({ isWorking, LIVE, WORKING_ST }) {
   /* Thread actions: Snooze / Archive on a settled thread with an answer (Close & file retired with Helm).

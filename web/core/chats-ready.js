@@ -96,7 +96,7 @@ window.WizCore.chatsParts.ready = function ({ actNeeds, actUnread, CH, chanAt, e
     const st = L?.sentLog?.state?.();
     // Smart inbox (wizard-ux issue 1883, switch wizard/smart-inbox): placeOf's smart rule (only what blocks him is Inbox).
     let smart = false; try { smart = !!M.smartInboxOn?.(document.documentElement.dataset.tweaks); } catch (_) {}
-    return { sent: M.sentIndex(st?.ok ? st.rows : []), quiet: s => !!L?.quietReply?.(s), held: s => !!globalThis.WizReach?.restartHeld?.(s), ...(smart ? { smart, answers: (() => { try { return !!M.answersInboxOn?.(document.documentElement.dataset.tweaks); } catch (_) { return false; } })(), pinned: s => s?.hermesPinned === true || s?.pinned === true || !!window.WosChatPins?.has?.(s?.id), vote: s => window.WizCore.attentionVotes?.placeVote?.(s) || '', learned: (s, last) => window.WizCore.attentionVotes?.learned?.(s, last) || '', kept: s => window.WizCore.attentionVotes?.keptVote?.(s) || '', started: s => !!window.WizCore.projectStarted?.(s), recap: s => !!window.WizCore.projectRecap?.(s) } : {}) }; // pinned: issue 1927; vote: issue 2182; learned: issue 2340; kept: issue 2377; started, recap: issue 3349
+    return { sent: M.sentIndex(st?.ok ? st.rows : []), quiet: s => !!L?.quietReply?.(s), held: s => !!globalThis.WizReach?.restartHeld?.(s), ...(window.WizCore.backgroundLists?.facts?.() || {}), ...(smart ? { smart, answers: (() => { try { return !!M.answersInboxOn?.(document.documentElement.dataset.tweaks); } catch (_) { return false; } })(), pinned: s => s?.hermesPinned === true || s?.pinned === true || !!window.WosChatPins?.has?.(s?.id), vote: s => window.WizCore.attentionVotes?.placeVote?.(s) || '', learned: (s, last) => window.WizCore.attentionVotes?.learned?.(s, last) || '', kept: s => window.WizCore.attentionVotes?.keptVote?.(s) || '', started: s => !!window.WizCore.projectStarted?.(s), recap: s => !!window.WizCore.projectRecap?.(s) } : {}) }; // pinned: issue 1927; vote: issue 2182; learned: issue 2340; kept: issue 2377; started, recap: issue 3349
   }
   /* What the Inbox shows right now: its thread ids plus, with Inbox rows, the waiting background tasks (thread and record
    * ids). The Sent tab leaves those out (WizChatsListModel.sentShown), so the two lists can't disagree. */
@@ -113,7 +113,7 @@ window.WizCore.chatsParts.ready = function ({ actNeeds, actUnread, CH, chanAt, e
     const T = window.WizCore.attentionTriage;
     if (T?.active?.()) {
       const ranked = new Set(T.listedIds());
-      for (const id of T.feedIds()) if (!ranked.has(id)) out.delete(id);
+      for (const id of T.feedIds()) if (!ranked.has(id) && !window.WizCore.backgroundLists?.placed?.(L?.session?.(id))) out.delete(id);
       for (const id of ranked) { const s = L?.session?.(id); if (s && !s.archived && !s.hidden) out.add(id); }
     }
     return out;
@@ -131,13 +131,13 @@ window.WizCore.chatsParts.ready = function ({ actNeeds, actUnread, CH, chanAt, e
   window.WizCore.inboxPlace = inboxPlace;
   /* Whether Smart inbox's own rule keeps this finished chat in Inbox (humanitylabs-org/wizard-ux#3286): the rule
    * activityGroups places it by, asked for one chat. live.js quietReply reads it, so a chat Inbox shows for a new reply
-   * can't be drawn read. Never through inboxIds, which asks for unread itself. The place facts are read once per task. */
+   * can't be drawn read (never by his own Send to inbox, issue 3383: that changes no read state). Never through inboxIds, which asks for unread itself. The place facts are read once per task. */
   let placeNow = null;
   window.WizCore.inboxHolds = s => {
     const T = window.WizCore.attentionTriage;
     if (T?.active?.()) { if (T.listedIds().includes(s.id)) return true; if (T.feedIds().includes(s.id)) return false; }
     if (!placeNow) { placeNow = inboxPlace(); queueMicrotask(() => { placeNow = null; }); }
-    return !!placeNow?.smart && window.WizChatsListModel.placeOf(s, placeNow.sent.get(s.id), { ...placeNow, needs: actNeeds }) === 'inbox';
+    return !!placeNow?.smart && window.WizChatsListModel.placeOf(s, placeNow.sent.get(s.id), { ...placeNow, needs: actNeeds, placed: undefined }) === 'inbox';
   };
   window.WizCore.inboxIds = inboxIds;
   // A thread can move between Inbox and Sent with no session change (the Sent log landing, a send's outcome): layouts

@@ -1,0 +1,17 @@
+{
+  "id": "wizard/background-in-lists",
+  "name": "Background chats listed",
+  "version": "1.0.0",
+  "author": "wizard",
+  "reason": "preference",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-ux#3383"
+  ],
+  "filed_by": "Wizard team",
+  "description": "Off (the default), Send to inbox hides a chat until it is searched for or comes up in a sweep, and a task that runs in the background leaves the lists when it is done. On, no chat is hidden: one that is running is in Sent with the working mark, a finished one follows the normal Inbox and Sent rules, and chats Send to inbox hid before are back. Send to inbox is then in the menu of a finished chat in Sent, and puts that chat in your Inbox without marking it read or unread."
+}
