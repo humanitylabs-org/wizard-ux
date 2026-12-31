@@ -158,13 +158,25 @@
         <div class="status" id="status" role="status"></div>
         <div class="err" id="err" role="alert"></div>
         <button id="settings" type="button" class="link" hidden>Open Settings to allow the camera</button>
+        <button id="signout" type="button" class="link" hidden>Sign out of Tailscale on this iPhone</button>
         <div class="row">
           <button id="back" type="button" class="btn" hidden>Cancel</button>
           <button id="retry" type="button" class="btn" hidden>Try again</button>
           <button id="connect" type="submit" form="form" class="btn">Connect</button>
         </div>
       </section>
-      <section class="card" id="guide" aria-live="polite" hidden></section>
+      <section class="card" id="tailnet" aria-live="polite" hidden>
+        <p class="eyebrow" id="tnEyebrow"></p>
+        <h1 id="tnTitle"></h1>
+        <p class="lead" id="tnLead"></p>
+        <div class="status" id="tnWho"></div>
+        <p class="lead" id="tnNote"></p>
+        <div class="err" id="tnErr" role="alert"></div>
+        <button id="tnMain" type="button" class="btn primary"></button>
+        <button id="tnOther" type="button" class="link">Use a different Wizard</button>
+        <button id="tnOut" type="button" class="link">Sign out of Tailscale on this iPhone</button>
+        <button id="tnLog" type="button" class="link">Share the connection log</button>
+      </section>
     </div>
     <p class="meta" id="meta"></p>
   </main>
@@ -194,7 +206,7 @@
       let busy = false;
       const setBusy = (on, text) => {
         busy = on;
-        ['scan', 'connect', 'retry', 'back'].forEach(id => { $(id).disabled = on; });
+        ['scan', 'connect', 'retry', 'back', 'tnMain', 'tnOther', 'tnOut', 'signout'].forEach(id => { $(id).disabled = on; });
         $('status').textContent = '';
         // With a message: the full-screen loader. Without (leaving Change Wizard): just stop input.
         $('loader').hidden = !(on && text);
@@ -208,82 +220,122 @@
       };
       const fail = text => { setBusy(false); $('err').textContent = text; };
 
+      /* ---------- A Wizard on Tailscale, reached by the Tailscale built into this app (WizardTailnet) ----------
+       * tailscale-guide.js only tells us which addresses those are. */
+      const G = window.WizardTailscaleGuide;
+      const tnState = address => call('tailnet', { address }).then(t => t || {}, () => ({}));
+      const screenFor = t => !t.signedIn ? 'signin' : t.state === 'NeedsLogin' ? 'again'
+        : t.state === 'NeedsMachineAuth' ? 'approve' : t.state !== 'Running' ? 'offline' : !t.hasBox ? 'wrong' : 'answering';
+      let tn = null, tnTimer = 0;
+
       // Check the address opens a Wizard; native saves it and opens it. Nothing changes on failure.
       const connect = async (address, host) => {
         if (busy) return;
-        // A Tailscale address while Tailscale is off can't work: show the guide now instead of waiting out the check.
-        if (G.applies(host || address) && !(await tailscaleOn())) { showGuide(address, host || address, false); return; }
+        const onTailnet = G.applies(host || address);
         setBusy(true, ['Connecting to your Wizard…', host || address]);
+        if (onTailnet) {
+          const t = await tnState(address);
+          // Neither Tailscale can reach it yet: ask for the sign-in instead of waiting out the check.
+          if (!t.signedIn && !t.appOn) { setBusy(false); showTailnet(address, host || address, false, 'signin', t); return; }
+        }
         try { await call('connect', { address }); }
         catch (e) {
-          if (e && e.code === 'offline' && G.applies(host || address)) { setBusy(false); showGuide(address, host || address, false); }
-          else fail(message(e, "That address didn't work."));
+          if (e && e.code === 'offline' && onTailnet) {
+            const t = await tnState(address);
+            setBusy(false); showTailnet(address, host || address, false, screenFor(t), t);
+          } else fail(message(e, "That address didn't work."));
         }
       };
 
-      /* ---------- Can't reach a Wizard on Tailscale: the step-by-step guide (tailscale-guide.js) ----------
-       * Checks again every few seconds while it's on screen and the moment the owner comes back to the app (from
-       * Tailscale or the App Store), then opens the Wizard by itself. Nothing is saved until the Wizard answers. */
-      const G = window.WizardTailscaleGuide;
-      const tailscaleOn = () => call('tailscale').then(r => !!(r && r.on), () => false);
-      let guide = null, guideTimer = 0;
-      // missing: the last check found no such name from this phone (another Tailscale network) rather than no answer.
-      const paintGuide = (on, missing = guide && guide.missing) => {
-        if (!guide) return;
-        const key = `${on}|${missing}`;
-        if (guide.key === key) return;
-        const open = $('guide').querySelector('details')?.open;
-        guide.key = key; guide.on = on; guide.missing = missing;
-        $('guide').innerHTML = G.html({ host: guide.host, on, missing: on ? missing : null, installed: null, platform: 'ios' });
-        if (open) $('guide').querySelector('details').open = true;
-      };
-      const showGuide = async (address, host, saved) => {
-        guide = { address, host, saved, on: undefined, missing: null, key: '' };
-        $('connectCard').hidden = true; $('guide').hidden = false; document.querySelector('.stage').classList.add('guiding');
-        paintGuide(await tailscaleOn());
+      const showTailnet = (address, host, saved, kind, t) => {
+        clearTimeout(tnTimer);
+        const login = t.login || t.lastLogin || '';
+        const [eyebrow, title, lead, who, note, button] = {
+          signin: ['Connect', 'Sign in to reach your Wizard', 'Use the same Tailscale account your Wizard uses.',
+            login && `Last used: ${login}`, 'Your Wizard stays private. Only your own devices can reach it.', 'Sign in with Tailscale'],
+          again: ['Not connected', 'Sign in again', 'Your sign-in for this iPhone has expired. Your chats are safe on your Wizard.',
+            login && `Last used: ${login}`, '', 'Sign in with Tailscale'],
+          wrong: ['Not connected', "That's a different account", `This account doesn't have your Wizard (${host}).`,
+            login && `Signed in as ${login}`, '', 'Switch account'],
+          approve: ['Almost there', 'Approve this iPhone', 'Your Tailscale network asks an admin to approve new devices. Approve it in Tailscale’s admin console. This screen then continues by itself.',
+            login && `Signed in as ${login}`, '', 'Check again'],
+          offline: ['Not connected', "Can't connect yet", 'This iPhone hasn’t reached Tailscale. Check your internet connection. This screen continues by itself.',
+            login && `Signed in as ${login}`, '', 'Try again'],
+          answering: ['Not connected', "Your Wizard isn't answering", `Check that your Wizard (${host}) is on. This screen continues by itself.`,
+            login && `Signed in as ${login}`, '', 'Try again'],
+        }[kind];
+        tn = { address, host, saved, kind };
+        $('connectCard').hidden = true; $('tailnet').hidden = false;
+        $('tnEyebrow').textContent = eyebrow; $('tnTitle').textContent = title; $('tnLead').textContent = lead;
+        $('tnWho').textContent = who || ''; $('tnNote').textContent = note; $('tnNote').hidden = !note;
+        $('tnErr').textContent = ''; $('tnMain').textContent = button;
+        $('tnOut').hidden = !t.signedIn;
         scrollTo(0, 0);
-        clearTimeout(guideTimer); guideTimer = setTimeout(guideTick, 1500);
+        if (kind === 'answering' || kind === 'offline' || kind === 'approve') tnTimer = setTimeout(tick, 1500);
       };
-      const hideGuide = () => {
-        guide = null; clearTimeout(guideTimer);
-        $('guide').hidden = true; $('connectCard').hidden = false; document.querySelector('.stage').classList.remove('guiding');
+
+      const openWizard = async () => {
+        const { address, host, saved } = tn;
+        clearTimeout(tnTimer);
+        setBusy(true, ['Connected. Opening Wizard…', host]);
+        if (saved) { await call('retry'); return; }
+        try { await call('connect', { address }); }
+        catch (e) { setBusy(false); $('tnErr').textContent = message(e, "Couldn't open your Wizard."); tnTimer = setTimeout(tick, 4000); }
       };
-      async function guideTick() {
-        clearTimeout(guideTimer);
-        // Busy is per guide: a check still running for a guide the owner left must not stop the new one's ticks.
-        if (!guide || guide.busy) return;
-        if (document.visibilityState !== 'visible') return; // resumes on visibilitychange
-        const g = guide;
-        g.busy = true;
+
+      async function tick() {
+        clearTimeout(tnTimer);
+        const current = tn;
+        if (!current || current.checking || busy || document.visibilityState !== 'visible') return;
+        current.checking = true;
         try {
-          const on = await tailscaleOn();
-          // A reason found while Tailscale was off (no ts.net name resolves then) says nothing once it's on.
-          if (g.on !== undefined && on !== g.on) { g.missing = null; g.notFound = 0; }
-          paintGuide(on);
-          const r = await call('check', { address: g.address }).catch(() => ({}));
-          if (guide !== g) return;
-          // Only an answer found with Tailscale on the whole time counts. "Not on your network" needs two in a row:
-          // right after Tailscale connects the name can briefly fail to resolve.
-          if (r && r.offline && on && (await tailscaleOn())) {
-            g.notFound = r.missing ? (g.notFound || 0) + 1 : 0;
-            if (!r.missing) paintGuide(on, false);
-            else if (g.notFound >= 2) paintGuide(on, true);
-          }
-          if (r && r.ok) {
-            setBusy(true, ['Connected. Opening Wizard…', g.host]);
-            if (g.saved) await call('retry');
-            else await call('connect', { address: g.address }).catch(() => { setBusy(false); });
-            return;
-          }
-        } finally { g.busy = false; }
-        if (guide === g) guideTimer = setTimeout(guideTick, 4000);
+          const r = await call('check', { address: current.address }).catch(() => ({}));
+          if (tn !== current) return;
+          if (r && r.ok) { openWizard(); return; }
+          const t = await tnState(current.address);
+          if (tn !== current) return;
+          if (screenFor(t) !== current.kind) { showTailnet(current.address, current.host, current.saved, screenFor(t), t); return; }
+          if (r && r.problem && !r.offline) $('tnErr').textContent = r.problem;
+        } finally { current.checking = false; }
+        if (tn === current) tnTimer = setTimeout(tick, 4000);
       }
-      document.addEventListener('visibilitychange', () => { if (guide && document.visibilityState === 'visible') guideTick(); });
-      $('guide').addEventListener('click', e => {
-        const t = e.target.closest('[data-guide]'); if (!t) return;
-        if (t.dataset.guide === 'tailscale') call('openTailscale');
-        else if (t.dataset.guide === 'other') { hideGuide(); $('scan').focus(); }
+      document.addEventListener('visibilitychange', () => { if (tn && document.visibilityState === 'visible') tick(); });
+
+      const signIn = async fresh => {
+        const current = tn;
+        setBusy(true, ['Signing in…', current.host]);
+        let r;
+        try { r = await call('tailnetSignIn', { address: current.address, fresh }); }
+        catch (e) { setBusy(false); $('tnErr').textContent = message(e, "Couldn't sign in. Try again."); return; }
+        const t = await tnState(current.address);
+        setBusy(false);
+        if (r.result === 'cancelled') return;
+        if (t.state === 'Running' && t.hasBox) { openWizard(); return; }
+        showTailnet(current.address, current.host, current.saved, screenFor(t), t);
+      };
+
+      const otherWizard = () => {
+        clearTimeout(tnTimer); tn = null;
+        $('tailnet').hidden = true; $('connectCard').hidden = false;
+      };
+
+      $('tnMain').addEventListener('click', async () => {
+        if (busy || !tn) return;
+        if (tn.kind === 'signin' || tn.kind === 'again') signIn(false);
+        else if (tn.kind === 'wrong') { setBusy(true, ['Signing out…', '']); await call('tailnetSignOut'); setBusy(false); signIn(true); }
+        else tick();
       });
+      $('tnOther').addEventListener('click', otherWizard);
+      const signOut = async () => {
+        setBusy(true, ['Signing out…', '']);
+        await call('tailnetSignOut').catch(() => {});
+        setBusy(false); $('signout').hidden = true;
+        if (tn) showTailnet(tn.address, tn.host, tn.saved, 'signin', {});
+      };
+      $('tnOut').addEventListener('click', signOut);
+      $('signout').addEventListener('click', signOut);
+      $('tnLog').addEventListener('click', () => call('shareLog'));
+
       // A scanned code or a link connects at once, like a typed address.
       const offer = (origin, host) => {
         $('address').value = host;
@@ -295,11 +347,13 @@
         $('title').textContent = 'Change Wizard';
         $('lead').textContent = `This iPhone uses ${info.address}. Scan the other Wizard's QR code, or enter its address.`;
         $('back').hidden = false;
+        if (G.applies(info.address)) tnState(info.address).then(t => { $('signout').hidden = !t.signedIn; });
       } else if (hasWizard && G.applies(info.address)) {
-        // A Wizard on Tailscale is set but didn't answer: walk the owner through Tailscale (the guide connects by itself).
+        // A Wizard on Tailscale is set but didn't open: sign in, or wait for it.
         $('address').value = info.address;
         $('retry').hidden = false;
-        showGuide(info.address, info.address, true);
+        const t = await tnState(info.address);
+        showTailnet(info.address, info.address, true, screenFor(t), t);
       } else if (hasWizard) {
         // A Wizard is set but we ended up here: it didn't answer.
         $('eyebrow').textContent = 'Not connected';

@@ -26,6 +26,7 @@ platform :ios do
     Dir.chdir("..") do
       sh("npm", "ci")
       sh("npx", "cap", "sync", "ios")
+      sh("sh", "tailscale/build.sh") # the built-in Tailscale (needs Go)
     end
   end
 

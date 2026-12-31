@@ -1,6 +1,7 @@
 import UIKit
 import WebKit
 import AVFoundation
+import Network
 import Capacitor
 
 /// The Wizard this app talks to. An iPhone can't run WizardOS, so the app is a client of a Wizard running elsewhere
@@ -77,7 +78,11 @@ final class WizardViewController: CAPBridgeViewController {
     private(set) var unreachableMode = false
     private var unreachableTimer: Timer?
     private var loadingCover: WKWebView?
-    private var foregroundObserver: NSObjectProtocol?
+    private var observers: [NSObjectProtocol] = []
+    /// Set when this web view was pointed at the built-in Tailscale.
+    private var throughNode = false
+    private var network: NWPathMonitor?
+    private var wasInBackground = false
     /// The phone's own media player for Music and Podcasts (wizard-ux issues 1661 and 1664).
     private var audioBridge: WizardAudioBridge?
 
@@ -91,6 +96,8 @@ final class WizardViewController: CAPBridgeViewController {
         WizardAddress.showConnect = false
         WizardAddress.showUnreachable = false
         if !connectMode, let home = WizardAddress.home, let host = WizardAddress.current?.host {
+            throughNode = WizardTailnet.carries(home.absoluteString)
+            WizardTailnet.routeWeb(to: home.absoluteString)
             descriptor.serverURL = home.absoluteString
             // Every page of this Wizard (not only /wizard-os-home/) stays in the app, e.g. hosted apps and deep links.
             descriptor.allowedNavigationHostnames = [host]
@@ -119,12 +126,76 @@ final class WizardViewController: CAPBridgeViewController {
         if !connectMode { audioBridge = WizardAudioBridge.install(on: web) }
         if !connectMode { watchUnreachable(web) }
 
-        foregroundObserver = NotificationCenter.default.addObserver(
+        observers.append(NotificationCenter.default.addObserver(
+            forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            self?.wasInBackground = true
+        })
+        observers.append(NotificationCenter.default.addObserver(
             forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main
         ) { [weak self] _ in
-            self?.webView?.evaluateJavaScript("window.dispatchEvent(new Event('wos-native-resume'))")
+            // iOS also sends this on the way into a fresh launch: only a real return counts.
+            guard let self, self.wasInBackground else { return }
+            self.wasInBackground = false
+            self.returned()
+        })
+        if throughNode { watchNetwork() }
+        #if DEBUG
+        if connectMode && ProcessInfo.processInfo.environment["WIZARD_TEST_TAP"] != nil { autoTap(web) }
+        #endif
+    }
+
+    private func returned() {
+        let resume = { [weak self] in
+            _ = self?.webView?.evaluateJavaScript("window.dispatchEvent(new Event('wos-native-resume'))")
+        }
+        // The connect screen checks through the proxy too, e.g. after fetching a sign-in code from another app.
+        guard !connectMode, let wizard = WizardAddress.current else { WizardTailnet.relisten(); resume(); return }
+        // The Tailscale app was switched on or off while we were away: take the other route.
+        if WizardTailnet.carries(wizard.absoluteString) != throughNode { WizardViewController.restart(from: self); return }
+        guard throughNode else { resume(); return }
+        WizardTailnet.resume(port: wizard.port ?? 443) { [weak self] in
+            self?.checkPage()
+            resume()
         }
     }
+
+    /// After a resume: a page that can't reach its Wizard any more is loaded again.
+    private func checkPage() {
+        guard let web = webView, let home = WizardAddress.home else { return }
+        let request = "const r = await fetch('/wizard/health', {cache: 'no-store', signal: AbortSignal.timeout(8000)}); return r.status"
+        web.callAsyncJavaScript(request, arguments: [:], in: nil, in: .page) { [weak web] result in
+            switch result {
+            case .success(let status):
+                WizardTailnet.note("page request answered \(status ?? "?")")
+            case .failure(let error):
+                WizardTailnet.note("page request failed, loading again: \(error.localizedDescription)")
+                web?.load(URLRequest(url: home))
+            }
+        }
+    }
+
+    /// Wi-Fi ↔ cellular: the node looks for its paths again at once.
+    private func watchNetwork() {
+        let monitor = NWPathMonitor()
+        var last = ""
+        monitor.pathUpdateHandler = { path in
+            let now = "\(path.status) " + path.availableInterfaces.map(\.name).joined(separator: ",")
+            if !last.isEmpty && now != last { WizardTailnet.note("network changed: \(now)"); WizardTailnet.rebind() }
+            last = now
+        }
+        monitor.start(queue: DispatchQueue(label: "ai.wizards.network"))
+        network = monitor
+    }
+
+    #if DEBUG
+    /// Simulator tests: press "Sign in" when it shows (nothing outside the app can tap it there).
+    private func autoTap(_ web: WKWebView) {
+        Timer.scheduledTimer(withTimeInterval: 4, repeats: false) { [weak web] _ in
+            web?.evaluateJavaScript("(() => { const b = document.getElementById('tnMain'); if (b && b.offsetParent && /Sign in/.test(b.textContent)) b.click(); })()")
+        }
+    }
+    #endif
 
     /// Capacitor's injected bridge only has the low-level `Capacitor.nativePromise`; `Capacitor.registerPlugin` and the
     /// `Capacitor.Plugins.*` proxies come from @capacitor/core, which a Capacitor app normally bundles into its own JS.
@@ -157,7 +228,7 @@ final class WizardViewController: CAPBridgeViewController {
     private func watchUnreachable(_ web: WKWebView) {
         guard let wizard = WizardAddress.current?.absoluteString else { return }
         showLoadingCover(over: web, host: WizardOrigin.host(wizard))
-        let hopeless = WizardOrigin.needsTailscale(wizard) && !TailscaleNet.isOn()
+        let hopeless = WizardOrigin.needsTailscale(wizard) && !WizardTailnet.appOn && !WizardTailnet.signedIn
         let mark = Date().addingTimeInterval(hopeless ? 1.5 : 10)
         unreachableTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self, weak web] timer in
             guard let self, let web else { timer.invalidate(); return }
@@ -168,8 +239,17 @@ final class WizardViewController: CAPBridgeViewController {
                 if scheme == "https:" || scheme == "capacitor:" { // the Wizard (or Capacitor's error page) is showing
                     timer.invalidate(); self.hideLoadingCover(); return
                 }
-                guard Date() >= mark, self.view.window != nil else { return }
+                // An expired sign-in can't open anything: ask for a new one at once.
+                let expired = self.throughNode && WizardTailnet.status.state == "NeedsLogin"
+                guard Date() >= mark || expired, self.view.window != nil else { return }
                 timer.invalidate()
+                // The Tailscale app is on but doesn't reach the Wizard: try the built-in one before giving up.
+                if !self.throughNode && WizardTailnet.signedIn && WizardOrigin.needsTailscale(wizard) && !WizardTailnet.directFailed {
+                    WizardTailnet.directFailed = true
+                    web.stopLoading()
+                    WizardViewController.restart(from: self)
+                    return
+                }
                 CAPLog.print("⚡️  Wizard: \(wizard) didn't open; showing the connect screen")
                 web.stopLoading()
                 WizardAddress.showConnect = true
@@ -209,7 +289,8 @@ final class WizardViewController: CAPBridgeViewController {
 
     deinit {
         unreachableTimer?.invalidate()
-        if let foregroundObserver { NotificationCenter.default.removeObserver(foregroundObserver) }
+        observers.forEach(NotificationCenter.default.removeObserver)
+        network?.cancel()
     }
 
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
@@ -277,6 +358,10 @@ public class WizardShellPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "tailscale", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "check", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "openTailscale", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "tailnet", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "tailnetSignIn", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "tailnetSignOut", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "shareLog", returnType: CAPPluginReturnPromise),
     ]
 
     private var connectMode: Bool { (bridge?.viewController as? WizardViewController)?.connectMode ?? false }
@@ -346,7 +431,7 @@ public class WizardShellPlugin: CAPPlugin, CAPBridgedPlugin {
             call.reject("That isn't an https Wizard address.", "invalid")
             return
         }
-        WizardProbe.check(origin) { [weak self] problem in
+        WizardTailnet.check(origin) { [weak self] problem in
             if let problem { call.reject(problem, WizardProbe.noAnswer(problem) ? "offline" : "unreachable"); return }
             WizardAddress.save(origin: origin)
             WizardAddress.pendingPair = nil
@@ -388,7 +473,7 @@ public class WizardShellPlugin: CAPPlugin, CAPBridgedPlugin {
             call.reject("That isn't an https Wizard address.", "invalid")
             return
         }
-        WizardProbe.check(origin) { problem in
+        WizardTailnet.check(origin) { problem in
             call.resolve(["ok": problem == nil, "offline": problem.map(WizardProbe.noAnswer) ?? false,
                           "missing": problem.map(WizardProbe.notFound) ?? false, "problem": problem ?? ""])
         }
@@ -400,6 +485,62 @@ public class WizardShellPlugin: CAPPlugin, CAPBridgedPlugin {
         call.resolve()
         DispatchQueue.main.async {
             if let url = URL(string: "https://apps.apple.com/app/tailscale/id1470499037") { UIApplication.shared.open(url) }
+        }
+    }
+
+    /// `{ address }` → the built-in Tailscale's state for that Wizard. Starts the node when this iPhone is signed in, and
+    /// waits a few seconds for it to settle.
+    @objc func tailnet(_ call: CAPPluginCall) {
+        let origin = call.getString("address").flatMap(WizardOrigin.typed)
+        DispatchQueue.global(qos: .userInitiated).async {
+            let signedIn = WizardTailnet.signedIn
+            var status = WizardTailnet.status
+            if signedIn, let origin, WizardTailnet.start(for: origin) {
+                let until = Date().addingTimeInterval(8)
+                repeat {
+                    Thread.sleep(forTimeInterval: 0.3)
+                    status = WizardTailnet.status
+                } while Date() < until && (["off", "starting", "NoState", "Starting"].contains(status.state)
+                    || (status.state == "Running" && !status.hasBox && Date() < until.addingTimeInterval(-4)))
+            }
+            call.resolve(["appOn": WizardTailnet.appOn, "signedIn": signedIn, "state": status.state,
+                          "login": status.login, "lastLogin": WizardTailnet.lastLogin ?? "", "hasBox": status.hasBox])
+        }
+    }
+
+    /// `{ address, fresh }` → `{ result: ok | cancelled | approve | failed }`.
+    @objc func tailnetSignIn(_ call: CAPPluginCall) {
+        guard let origin = call.getString("address").flatMap(WizardOrigin.typed) else {
+            call.reject("That isn't an https Wizard address.", "invalid")
+            return
+        }
+        let fresh = call.getBool("fresh") == true
+        DispatchQueue.main.async { [weak self] in
+            guard let window = self?.bridge?.viewController?.view.window, WizardTailnet.start(for: origin) else {
+                call.reject("Couldn't start sign-in. Try again.", "unavailable")
+                return
+            }
+            WizardSignIn.run(window: window, fresh: fresh) { result in
+                if result == .failed { call.reject("Couldn't reach Tailscale. Check your connection and try again.", "failed") }
+                else { call.resolve(["result": result.rawValue]) }
+            }
+        }
+    }
+
+    @objc func tailnetSignOut(_ call: CAPPluginCall) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            WizardTailnet.signOut()
+            call.resolve()
+        }
+    }
+
+    @objc func shareLog(_ call: CAPPluginCall) {
+        call.resolve()
+        DispatchQueue.main.async { [weak self] in
+            guard let host = self?.bridge?.viewController else { return }
+            let sheet = UIActivityViewController(activityItems: [WizardTailnet.logFile], applicationActivities: nil)
+            sheet.popoverPresentationController?.sourceView = host.view
+            host.present(sheet, animated: true)
         }
     }
 

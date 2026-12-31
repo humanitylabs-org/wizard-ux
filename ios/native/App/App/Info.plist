@@ -22,10 +22,16 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
-	<key>ITSAppUsesNonExemptEncryption</key>
-	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<!-- The built-in Tailscale's media relay is plain http on 127.0.0.1. -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Wizard connects straight to your Wizard when you're on the same network.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Wizard uses the camera to scan your Wizard's QR code, and when you take a photo to send to your Wizard.</string>
 	<key>NSMicrophoneUsageDescription</key>

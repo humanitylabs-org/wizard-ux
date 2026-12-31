@@ -187,13 +187,21 @@ final class WizardAudioPlayer: NSObject {
     private var reports: [[String: Any]] = []
     private static let reportsKey = "wizardAudio.reports"
 
-    private lazy var http: URLSession = {
+    /// One session per route: the Wizard may be reached directly or through the built-in Tailscale.
+    private var routed: (key: String, session: URLSession)?
+    private func http(for url: URL) -> URLSession {
+        let key = WizardTailnet.carries(url.absoluteString) ? "tailnet \(url.host ?? "")" : "direct"
+        if let routed, routed.key == key { return routed.session }
         let config = URLSessionConfiguration.ephemeral
         config.httpShouldSetCookies = false
         config.httpCookieAcceptPolicy = .never
         config.timeoutIntervalForRequest = 20
-        return URLSession(configuration: config, delegate: NoRedirects(), delegateQueue: nil)
-    }()
+        WizardTailnet.route(config, to: url.absoluteString)
+        let session = URLSession(configuration: config, delegate: NoRedirects(), delegateQueue: nil)
+        routed?.session.finishTasksAndInvalidate()
+        routed = (key, session)
+        return session
+    }
 
     private override init() {
         super.init()
@@ -354,7 +362,9 @@ final class WizardAudioPlayer: NSObject {
     private func start(at i: Int, positionMs: Double) {
         guard i >= 0, i < tracks.count, let url = URL(string: tracks[i]["stream"] as? String ?? "") else { return }
         itemObservations.removeAll()
-        let asset = AVURLAsset(url: url, options: [AVURLAssetHTTPCookiesKey: cookies(for: url)])
+        // The player takes no proxy: through the built-in Tailscale it reads a local address that carries the cookie.
+        let local = WizardTailnet.mediaURL(url, cookies: cookies(for: url))
+        let asset = AVURLAsset(url: local ?? url, options: local == nil ? [AVURLAssetHTTPCookiesKey: cookies(for: url)] : [:])
         let item = AVPlayerItem(asset: asset)
         item.audioTimePitchAlgorithm = .timeDomain
         itemObservations.append(item.observe(\.status, options: [.new]) { [weak self] item, _ in
@@ -653,7 +663,7 @@ final class WizardAudioPlayer: NSObject {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try? JSONSerialization.data(withJSONObject: body)
         }
-        http.dataTask(with: request) { data, response, _ in
+        http(for: url).dataTask(with: request) { data, response, _ in
             let ok = (response as? HTTPURLResponse)?.statusCode == 200
             done(ok && (data?.count ?? 0) <= 5_000_000 ? (data ?? Data()) : nil)
         }.resume()

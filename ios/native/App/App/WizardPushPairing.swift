@@ -16,7 +16,9 @@ enum WizardPushPairing {
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.httpBody = Data(#"{"name": "iPhone"}"#.utf8)
-        URLSession.shared.dataTask(with: req) { data, response, _ in
+        let config = URLSessionConfiguration.default
+        WizardTailnet.route(config, to: url.absoluteString)
+        URLSession(configuration: config).dataTask(with: req) { data, response, _ in
             defer {
                 DispatchQueue.main.async {
                     running = false

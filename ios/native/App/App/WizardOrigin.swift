@@ -119,7 +119,9 @@ final class WizardProbe: NSObject, URLSessionDataDelegate {
     }
 
     /// Calls back on the main queue with nil when `origin` is a Wizard, else a message for the owner.
-    static func check(_ origin: String, completion: @escaping (String?) -> Void) {
+    /// `configure` routes the request (the built-in Tailscale's proxy).
+    static func check(_ origin: String, configure: ((URLSessionConfiguration) -> Void)? = nil,
+                      completion: @escaping (String?) -> Void) {
         guard let url = URL(string: origin + "/wizard-os-home/") else { completion("That isn't a Wizard address."); return }
         let probe = WizardProbe()
         probe.origin = origin
@@ -128,6 +130,7 @@ final class WizardProbe: NSObject, URLSessionDataDelegate {
         config.timeoutIntervalForRequest = 8
         config.timeoutIntervalForResource = 12
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
+        configure?(config)
         let queue = OperationQueue()
         queue.maxConcurrentOperationCount = 1
         let session = URLSession(configuration: config, delegate: probe, delegateQueue: queue)
