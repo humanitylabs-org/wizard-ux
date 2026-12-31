@@ -132,11 +132,14 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
     const discard = e.target.closest('[data-obdiscard]'); if (discard) {
       if (discard.disabled) return true;
       const item = OUTBOX.get(discard.dataset.obdiscard);
-      if (!item?.lateHeld || item.state !== 'held') return true;
+      const stuck = OUTBOX.uploadStuck?.(item); // a photo that stopped uploading (issue 3372)
+      if (!stuck && (!item?.lateHeld || item.state !== 'held')) return true;
       discard.disabled = true;
       const sid = w.thread, nav = ch(id).readNav;
-      Promise.resolve(OUTBOX.remove(item.id)).then(ok => {
+      Promise.resolve(stuck ? OUTBOX.discardUpload(item.id) : OUTBOX.remove(item.id)).then(ok => {
         if (!ok) { discard.disabled = false; H.toast('!', 'Could not save discard · original kept', 2400); return; }
+        if (stuck) H.toast('✓', item.audio || item.audioFile ? 'Discarded · recording kept in Unsent messages' : 'Discarded · not sent', 2200);
+        if (stuck) { if (item.kind === 'new' && H.win(id) === w && w.thread === sid) openChat(id, '__new__'); return; } // (as Stop does)
         if ((!PHONE() || !keepThreadOpen()) && H.win(id) === w && w.thread === sid && ch(id).readNav === nav && sid) threadBack(w);
       }).catch(() => { discard.disabled = false; H.toast('!', 'Could not save discard · original kept', 2400); });
       return true;
