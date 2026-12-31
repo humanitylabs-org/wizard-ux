@@ -190,6 +190,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Looks**: Whole-window Looks.
 - **Phone steps in Devices**: Tailscale, app, pair.
 - **Projects**: Projects come first.
+- **Reply to one task**: Answer just one task.
 - **Reply while offline**: Sends on reconnect.
 - **Scheduled app checks**: Reads one thing from one app on a timer, no agent run. Only the owner can approve one; you can't. Where: Settings › Schedules › App checks.
 - **Send chat files in fewer taps**: Share on file cards; Messages + takes chat files.

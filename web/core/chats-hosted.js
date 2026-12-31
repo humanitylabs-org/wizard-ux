@@ -11,7 +11,7 @@
 window.WizCore = window.WizCore || {};
 window.WizCore.chatsParts = window.WizCore.chatsParts || {};
 window.WizCore.chatsParts.hosted = function ({ hosted, LIVE, saveDraft }) {
-  let KIT, TL; // late-bound: chats.js declares these after the call, see bindLate
+  let KIT; // late-bound: chats.js declares these after the call, see bindLate
   // What an app's thread brings along, wherever it opens (over the app, or the main Chats for a layout that keeps
   // chats apart from apps): its agent, and its item as the reply beside the thread's draft. False = not allowed.
   function prepThread(sid, opts = {}) {
@@ -26,7 +26,7 @@ window.WizCore.chatsParts.hosted = function ({ hosted, LIVE, saveDraft }) {
     else if (opts.draft && !KIT.drafts.admit('direct:' + sid, opts.draft.text, rp)) return false;
     // An app item (Wisdom passage) rides beside this thread's draft as its reply, framed only into the next message.
     // It never replaces one already waiting there, and the composer stays the owner's own words.
-    const toTask = !!TL?.take(sid, rp); // Reply to task (issue 3378): the message box goes to that task, beside the chat's own draft
+    const toTask = !!globalThis.WizCore?.taskLinks?.take(sid, rp); // Reply to task (issue 3378): the message box goes to that task, beside the chat's own draft
     if (!toTask && rp && sid !== '__new__' && !KIT.drafts.get('direct:' + sid).reply) KIT.drafts.setReply('direct:' + sid, rp);
     return true;
   }
@@ -49,5 +49,5 @@ window.WizCore.chatsParts.hosted = function ({ hosted, LIVE, saveDraft }) {
   // Document scrolling needs an APK that dropped the custom scroll capture and scroll proxy; such APKs
   // say so in their user agent. Older APKs (any version line) keep inner-div scrolling.
   const androidDocument = /\bWizardOS-DocScroll\b/.test(navigator.userAgent);
-  return { androidDocument, ch, CH, closeHosted, isHosted, prepThread, bindLate: v => { if ('KIT' in v) KIT = v.KIT; if ('TL' in v) TL = v.TL; } };
+  return { androidDocument, ch, CH, closeHosted, isHosted, prepThread, bindLate: v => { if ('KIT' in v) KIT = v.KIT; } };
 };

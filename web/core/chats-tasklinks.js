@@ -173,7 +173,6 @@ window.WizCore.chatsParts.tasklinks = function ({ CH, ch, chanFace, clip, elOf, 
   }
   const shownView = () => Object.keys(CH).map(id => W[id]).find(w => w && on() && views(w) && taskOf(w.thread, views(w).id) && elOf(w.id)?.getClientRects().length) || null;
   const closeTop = () => { const w = shownView(); return w ? close(w) : false; };
-  document.addEventListener('keydown', e => { if (e.key !== 'Escape' || e.defaultPrevented || !e.target.closest?.('.ch-tlp')) return; if (closeTop()) { e.preventDefault(); e.stopPropagation(); } }, true);
 
   // The taps; false = not one of them.
   function click(e, w) {
@@ -218,6 +217,5 @@ window.WizCore.chatsParts.tasklinks = function ({ CH, ch, chanFace, clip, elOf, 
   const label = r => `<div class="ch-reply ch-reply-task${r.gone ? ' is-gone' : ''}" data-chreply role="group" aria-label="Replying to the task ${esc(clip(r.title, 120))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v3"/></svg><span class="ch-reply-t"><b>${r.gone ? 'This task is no longer available' : esc(clip(r.title, 120))}</b></span><button type="button" class="ch-reply-x" data-chreplyx aria-label="Stop replying to this task and write in the chat" title="Back to the chat">×</button></div>`;
   const hasDraft = sid => on() && [...(KIT.drafts.keys?.() || [])].some(k => isBox(k) && k.endsWith(':' + sid));
   window.addEventListener('wos:tweak-choice', () => { for (const id of Object.keys(CH)) { const w = W[id]; if (w?.thread && elOf(id)) { const c = ch(id); if (c.draftFor && c.draftFor !== box(w.thread) && isBox(c.draftFor)) c.taskView = null; renderThreadLive(w); } } });
-  window.WizCore.taskReplyBack = item => back(item?.sessionId, item?.reply);
   return { back, box, boxFor, clear, click, closeTop, hasDraft, isBox, label, links, on, opened, painted, panel, refuse, reply, shownView, take, target };
 };

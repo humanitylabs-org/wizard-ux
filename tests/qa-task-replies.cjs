@@ -134,7 +134,7 @@ const links = () => [
         await type('Also try 200%');
         await tap('[data-tlstep="-1"]'); assert.deepEqual(await box(), { words: WORDS, to: WTITLE, hint: 'Reply to task', files, boxes: 1 }, 'the first draft is whole');
         // Back to the chat: the same reading place, and the words still wait for that task.
-        if (phone) { await page.goBack().catch(() => {}); await nap(600); } else await tap('[data-tlclose]');
+        if (phone) { await page.goBack().catch(() => {}); await nap(600); } else if (shell === 'desktop') { await page.keyboard.press('Escape'); await nap(500); } else await tap('[data-tlclose]');
         assert.equal(await view(), null, 'Back (phone) or Back to chat closes the task, and the chat is still open');
         assert.equal((await box()).to, WTITLE); const after = await place(); assert.ok(Math.abs(after - before) <= 24, `reading place kept (${before} → ${after})`);
         // × is the general chat again: nothing sent, no draft lost.

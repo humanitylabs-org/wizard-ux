@@ -1,6 +1,6 @@
 {
   "id": "wizard/task-replies",
-  "name": "Reply to one task in a chat",
+  "name": "Reply to one task",
   "version": "1.0.0",
   "author": "wizard",
   "reason": "experimental",

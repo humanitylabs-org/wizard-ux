@@ -54,13 +54,13 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Chats list model | `WizChatsListModel` (`chats-list-model.js`): `executionStatus`/`isListWorking`; `background`, helper,`followUpWorking`(`followUpWaiting`): Working; `WizLive.workingOrder`; `activityList`,`inboxWants`,`placeOf`/`learnedPlace`/`wantedResult`; Ready's `orderBar`; `sentThreads` (`live`) |
 | Pane placement | `WizCore.panes` (`pane-layout.js`): Classic split/cols; tiled/centre/pair/full geometry/focus/ratios/dock (<1100px bar); AI keys/Back |
 | Phone bar | `WizCore.phoneBar` (`phone-bar.js`): `doubleTap`/triple/`tapWait`,`point`,`thumb`(phone),`slotApp`,labels,shapes; orb `orbIcon`/`orbOf`,app id |
-| Desktop lifecycle | `WizDesktop.host` (`core/desktop-host.js`): snapshots, retained frames/readiness/tools, open/focus/close, onChange, panes; chats(id), settings, placements() |
+| Desktop lifecycle | `WizDesktop.host` (`core/desktop-host.js`): snapshots, frames/readiness/tools, open/focus/close, onChange, panes; chats(id), settings, placements() |
 | Chat time | `WizCore.ago` (`core.js`): hours <24h, then day |
 | Chat state | `WizLive`: `cardAt`,rename/read fence,`chanStore`/`chanDaily`/`agentInbox`/`peekSession`/chatIds,`listOverrides`,`savedMessages`(owned); `WizCore.chats` dispose |
 | Group by day | `WizCore.chats`/`WizLive.groups`: `--wos-chats-group-switch` hook |
 | Chats/Ready | `WizChatsHost`/`WizAppExtensions` (`chats-view.js`): surface/(views.)mount, placement, `replyRecorder`, draft admission; host `keepNewOpen(id)` keeps docked New open on send (`WosSkinHost.routeShows`); pills: `workspaceNav.chatsCount/refreshChats`; counts: `WizChatsListModel.unreadCount/.unreadThreads` |
 | Projects | `WizCore.projectNote` (`chats-projects.js`) |
-| A chat's linked tasks | `WizCore.taskReplyBack` (`chats-tasklinks.js`) |
+| A chat's linked tasks | `WizCore.taskLinks` (`chats-tasklinks.js`) |
 | List pill bar | `WizCore.pillBar` (`chats-sent.js`): phone+desk; place() centres, placeLike() app tabs; Sent Archived fold |
 | Bound-view handle (3 intro glows) | `WosSkinHost` built-in (`edge-peek.js`), host storage |
 | Repaint changed nodes | `WosMorph.morph` (`own`,`stay`) |
