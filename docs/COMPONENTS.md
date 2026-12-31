@@ -15,7 +15,7 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Need | Use |
 |---|---|
 | Owner signatures | `WizardApp.identity.*`→`wizardDevicePort` |
-| Agent chat | `WizardApp.nav.openThread(sessionId, {reply})`, `nav.openContextDraft` |
+| Agent chat | `WizardApp.nav.openThread(id,opts)`, `nav.hasThread/openContextDraft` |
 | App identity/root | `WizardAppIdentity` (`web/core/app-identity.js`), SDK-loaded |
 | Composer input | `WizardApp.composer.bind`; `WizComposerInput.appendText/showEnd/showCaret` (`web/core/composer-input.js`) |
 | File chip before send | `WizardApp.attachChip.node` (Chats: photos open, `core/attach-chip.js`) |

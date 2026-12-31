@@ -40,6 +40,7 @@ window.WizCore.chatsParts.tracker = function ({ agentName, agentRec, AGS, byStat
     if (idx < 0) { // not loaded yet (a long thread, or opened from a link): read the history up to it first
       try { const next = toTurns(await LIVE.messages(w.thread)); const j = find(next); if (j >= 0) { c.turns = turns = next; idx = j; } } catch (_) { /* offline */ }
     }
+    if (idx < 0 && a.quiet) return false;
     if (idx < 0) { toast('!', 'That message is no longer in this thread', 2200); return false; }
     c.showFor = w.thread;
     if ((c.show || PAGE) < turns.length - idx) { c.show = turns.length - idx; const el0 = elOf(wid); if (el0) renderThread(w, el0, true); }
@@ -49,6 +50,7 @@ window.WizCore.chatsParts.tracker = function ({ agentName, agentRec, AGS, byStat
     const go = tries => {
       const node = elOf(wid)?.querySelector(q) || (m?.at != null && elOf(wid)?.querySelector(`:is(.msg, .ch-again)[data-mat="${m.at}"]`));
       if (!node) { if (tries > 0) requestAnimationFrame(() => go(tries - 1)); return; }
+      if (a.land) { a.land(() => elOf(wid)?.querySelector(q) || null); globalThis.WosThreadTracker?.flash(node); return; } // a chat opening here: this is its place, not a glide
       // Far away: land there at once (a long smooth scroll hides the highlight); near: glide. Highlight once it has settled.
       const far = Math.abs(node.getBoundingClientRect().top - innerHeight / 2) > innerHeight * 1.5;
       const calm = far || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;

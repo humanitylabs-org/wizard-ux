@@ -26,11 +26,21 @@ window.WizCore.chatsParts.hosted = function ({ hosted, LIVE, saveDraft }) {
     else if (opts.draft && !KIT.drafts.admit('direct:' + sid, opts.draft.text, rp)) return false;
     // An app item (Wisdom passage) rides beside this thread's draft as its reply, framed only into the next message.
     // It never replaces one already waiting there, and the composer stays the owner's own words.
-    if (rp && sid !== '__new__' && !KIT.drafts.get('direct:' + sid).reply) KIT.drafts.setReply('direct:' + sid, rp);
+    // `replace`: the owner tapped Reply on this item itself, so his next message goes to it; his words stay.
+    if (rp && sid !== '__new__' && (opts.replace === true || !KIT.drafts.get('direct:' + sid).reply)) KIT.drafts.setReply('direct:' + sid, rp);
+    landing = opts?.message ? { sid, message: opts.message, until: Date.now() + 30000 } : null; // this opening's own, never an earlier one's
     return true;
+  }
+  // The message an app opened a chat at (humanitylabs-org/tasks#9): handed out once, when that chat's history is read.
+  let landing = null;
+  function takeLanding(sid) {
+    if (!landing || landing.sid !== sid) return null;
+    const { message, until } = landing; landing = null;
+    return Date.now() < until ? message : null;
   }
   function closeHosted(wid) {
     const entry = hosted.get(wid); if (!entry) return false;
+    landing = null; // closed before its history was read
     saveDraft(wid); const c = ch(wid); c.readNav = (c.readNav || 0) + 1; c.appList = ''; // (an app's chats list, issue 2584)
     c.trail = []; c.loadedFor = ''; c.draftFor = '';
     try { window.WizCore?.chatStayOpen?.(wid, null); } catch (_) {} // Chats closed: its open chat takes its normal place (core/chats-ready.js)
@@ -48,5 +58,5 @@ window.WizCore.chatsParts.hosted = function ({ hosted, LIVE, saveDraft }) {
   // Document scrolling needs an APK that dropped the custom scroll capture and scroll proxy; such APKs
   // say so in their user agent. Older APKs (any version line) keep inner-div scrolling.
   const androidDocument = /\bWizardOS-DocScroll\b/.test(navigator.userAgent);
-  return { androidDocument, ch, CH, closeHosted, isHosted, prepThread, bindLate: v => { if ('KIT' in v) KIT = v.KIT; } };
+  return { androidDocument, ch, CH, closeHosted, isHosted, prepThread, takeLanding, bindLate: v => { if ('KIT' in v) KIT = v.KIT; } };
 };
