@@ -418,7 +418,7 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
         if (el?.querySelector('.ch-scroll')) { renderChatList(H.win(id), el); const inp = el.querySelector('[data-chsearch]'); inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
       }
       if (e.target.matches('[data-clarify-answer]')) { const c = ch(idOf(e.target)); if (c.approval?.kind === 'clarify') c.approval.answer = e.target.value; }
-      if (e.target.matches('.ch-compose textarea')) { growTa(e.target); const id = idOf(e.target); typedInto(id, e.target); syncSend(e.target.form, ch(id)); }
+      if (e.target.matches('.ch-compose textarea')) { const id = idOf(e.target); typedInto(id, e.target); syncSend(e.target.form, ch(id)); growTa(e.target); } // measured last: with words the AI apps composer gives the field the whole row (issue 3386)
     });
     root.addEventListener('change', e => {
       if (e.target.matches('[data-archafter]')) { LIVE.archiveAfterDays = +e.target.value; for (const x of Object.keys(CH)) { const ww = W[x]; if (ww) renderChats(ww); } }
@@ -480,7 +480,7 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
     if (INC?.active(id)) { window.WizComposerInput.insertText(ta, text); INC.input(id, ta); window.WizComposerInput.showCaret?.(ta); return true; }
     const a = ta.selectionStart ?? ta.value.length, b = ta.selectionEnd ?? a;
     ta.value = ta.value.slice(0, a) + text + ta.value.slice(b); ta.focus();
-    ta.setSelectionRange(a + text.length, a + text.length); typedInto(id, ta); growTa(ta); syncSend(ta.form, ch(id));
+    ta.setSelectionRange(a + text.length, a + text.length); typedInto(id, ta); syncSend(ta.form, ch(id)); growTa(ta);
     window.WizComposerInput?.showCaret?.(ta); // the caret and the words just said in view (wizard-ux#3130)
     return true;
   }

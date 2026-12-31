@@ -1033,23 +1033,34 @@ test('round 6: the composer\'s orb slot is read from the grid\'s real tracks (on
 
 test('round 6: a tidy composer: the model chip is a control on the right (never a centred label), the orb in the mic\'s slot, Snooze / Archive never clipped', () => {
   // each shell's real stylesheet on a Chats composer shaped like the one Chats draws (tests/fixtures/mini-css.mjs)
-  for (const [file, shell, slot] of [['web/layouts/ai-apps/layout.css', 'phone', '44px'], ['web/layouts/ai-apps/desktop.css', 'desktop', 'auto']]) {
+  for (const [file, shell, slot, words] of [['web/layouts/ai-apps/layout.css', 'phone', '44px', '0'], ['web/layouts/ai-apps/desktop.css', 'desktop', 'auto', '9.5rem']]) { // words: the room the empty field keeps beside a long model name (issue 3386)
     const css = read(file), doc = createDocument();
     doc.documentElement.setAttribute('data-shell', shell); doc.documentElement.setAttribute('data-layout', 'ai-apps');
     doc.body.innerHTML = '<div class="win app-chats"><div class="dchats"><div class="pane-main"><div class="ch-thread"><div class="ch-msgs"><div class="ch-tacts"></div></div><div class="ch-latest"></div>'
       + '<form class="ch-compose"><div class="ch-row2"><div class="ch-field"><span class="ch-mlabel"></span></div><button class="ch-mic"></button><button class="ch-send"></button></div></form></div></div></div></div>';
     const st = (sel, opts) => { const el = doc.querySelector(sel); assert.ok(el, sel); const c = cascade(el, css, opts); return k => c[k]?.value ?? ''; };
     let r = st('.ch-row2');
-    assert.deepEqual([r('display'), r('grid-template-columns'), r('grid-template-areas')], ['grid', `auto minmax(0, 1fr) auto ${slot} auto auto`, '"att field chip orb stop send"'], `${file}: one line: + · words · chip · orb`);
+    assert.deepEqual([r('display'), r('grid-template-columns'), r('grid-template-areas')], ['grid', `auto minmax(${words}, 1fr) auto ${slot} auto auto`, '"att field chip orb stop send"'], `${file}: one line: + · words · chip · orb`);
     doc.querySelector('.ch-compose').classList.add('has-text');
     assert.equal(st('.ch-row2')('grid-template-areas'), '"field field field field field field" "att . chip orb stop send"', `${file}: with words: the words on top, the controls under them, chip · orb · Send on the right`);
     assert.equal(st('.ch-field')('display'), 'contents', `${file}: the field's box steps aside, so the chip is a control of the row`);
     r = st('.ch-mlabel'); assert.deepEqual([r('grid-area'), r('position'), r('justify-self')], ['chip', 'static', 'end'], `${file}: the chip in its column on the right`);
+    if (shell === 'desktop') { assert.equal(r('white-space'), 'normal', 'a long model name wraps, never cut (issue 3386)'); assert.equal(r('height'), 'auto'); }
     assert.equal(st('.ch-row2', { pseudo: '::after' })('grid-area'), 'orb', `${file}: the orb's slot`);
     assert.equal(st('.ch-mic')('display'), 'none', `${file}: the orb replaces the mic`);
     r = st('.ch-tacts'); assert.deepEqual([r('position'), r('bottom')], ['sticky', '0'], `${file}: Snooze / Archive: a row right above the composer, never half under it`);
     r = st('.ch-latest'); assert.equal(r('position'), 'relative'); assert.equal(r('inset'), 'auto');
     assert.match(r('margin'), /^(?:calc\()?-46px/, `${file}: ↓ Latest just above the composer, never on it`);
+  }
+});
+
+test('the desktop channel boxes show the whole model name: it wraps on its strip, never cut (issue 3386)', () => {
+  for (const box of ['aad-chan', 'aad-feed']) {
+    const doc = createDocument();
+    doc.documentElement.setAttribute('data-shell', 'desktop'); doc.documentElement.setAttribute('data-layout', 'ai-apps');
+    doc.body.innerHTML = `<div class="${box}"><form class="ch-compose ch-chan-compose"><div class="ch-field"><textarea></textarea><button class="ch-mlabel ch-model"></button></div></form></div>`;
+    const c = cascade(doc.querySelector('.ch-mlabel'), read('web/layouts/ai-apps/desktop.css'));
+    assert.deepEqual(['white-space', 'height', 'position'].map(k => c[k]?.value), ['normal', 'auto', 'static'], box);
   }
 });
 
