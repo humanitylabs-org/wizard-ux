@@ -1324,8 +1324,8 @@
     return shellAsk('nav.openThread', { id, opts: o });
   }
   function shellDraft(data) {
-    if (!data || typeof data.id !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(data.id) || typeof data.title !== 'string' || data.title.length > 1000 || typeof data.message !== 'string' || data.message.length > 32000) throw new Error('Invalid app context');
-    shellAsk('nav.openContextDraft', { id: data.id, title: data.title, message: data.message });
+    if (!data || typeof data.id !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(data.id) || typeof data.title !== 'string' || data.title.length > 1000 || typeof data.message !== 'string' || data.message.length > 32000 || data.draft != null && (typeof data.draft?.text !== 'string' || data.draft.text.length > 2000)) throw new Error('Invalid app context');
+    shellAsk('nav.openContextDraft', { id: data.id, title: data.title, message: data.message, ...(data.draft != null ? { draft: { text: data.draft.text } } : {}) });
     // The shell keeps the draft's own id; nothing is ever sent from here.
     return Object.freeze({ kind: 'unsent-draft', id: null, sent: false });
   }

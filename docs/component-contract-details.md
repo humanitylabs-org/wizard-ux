@@ -27,7 +27,7 @@ App chat actions (wizard-ux#2629, on for everyone): `WizardApp.chat.setActions([
 | Need | Use | Never hand-roll | Test the shared path by |
 |---|---|---|---|
 | Owner signatures | `WizardApp.identity.*` → `wizardDevicePort` | app keys | `wizard-id-bridge.test.mjs` |
-| Agent chat | `WizardApp.nav.openThread(sessionId, {reply, message, replace})` (`message: {id}` or `{at: ms}` opens at that reply; `replace`: the item just tapped takes the place of a waiting one), `nav.hasThread(sessionId, {agent})` (true / false gone / null unknown), `nav.openContextDraft` | own chat UI/retries | shell `[data-chats]`; 503: one outbox item/message |
+| Agent chat | `WizardApp.nav.openThread(sessionId, {reply, message, replace})` (`message: {id}` or `{at: ms}` opens at that reply; `replace`: the item just tapped takes the place of a waiting one), `nav.hasThread(sessionId, {agent})` (true / false gone / null unknown), `nav.openContextDraft({id, title, message, draft: {text}})` (a new unsent chat per item; `draft` fills the composer) | own chat UI/retries | shell `[data-chats]`; 503: one outbox item/message |
 | App identity/root | `WizardAppIdentity` (`web/core/app-identity.js`), loaded by SDK | per-app manifest injectors | manifest wins; frames untouched |
 | Composer input | `WizardApp.composer.bind` (Chats' `web/core/composer-input.js`) | own paste/drop/Enter | `qa/scripts/qa-composer-input.cjs` |
 | File chip before send | `WizardApp.attachChip.node` (Chats' tray, where photos open in the viewer; `core/attach-chip.js`) | own chip | `qa/scripts/qa-attach-chip.cjs` |

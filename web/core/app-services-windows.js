@@ -46,8 +46,10 @@ window.WizCore.servicesParts.windows = function ({ apps, changed, fault, frames,
     if (!/^[a-z][a-z0-9-]{0,40}$/.test(st.appId) || !apps().some(a => a.id === st.appId && a.kind === 'wizard') || st.isVisible?.() !== true || typeof st.openContextDraft !== 'function') throw fault('Context draft unavailable');
     if (!data || typeof data.id !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(data.id) || typeof data.title !== 'string' || data.title.length > 1000 || typeof data.message !== 'string' || data.message.length > 32000) throw fault('Invalid app context');
     // A Reply: the composer stays empty; the item rides beside the draft and is framed as quoted, untrusted
-    // reference DATA only in the message that is sent (WosChat.reply).
-    return st.openContextDraft(st.appId + ':' + data.id, { title: data.title, message: data.message });
+    // reference DATA only in the message that is sent (WosChat.reply). `draft`: the request the owner just picked in
+    // the app (humanitylabs-org/tasks#10), written into the composer for him to check, change and send himself.
+    if (data.draft != null && (typeof data.draft !== 'object' || typeof data.draft.text !== 'string' || data.draft.text.length > 2000)) throw fault('Invalid app context');
+    return st.openContextDraft(st.appId + ':' + data.id, { title: data.title, message: data.message }, ...(data.draft?.text ? [data.draft.text] : []));
   }
   function threadOpen(st, id, opts, authorized) {
     // This bounded workflow is admitted only for an installed Wizard app's own current document (any app, issue 1838).

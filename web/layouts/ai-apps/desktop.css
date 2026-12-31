@@ -1728,13 +1728,16 @@ html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-vmeter[data-s="tight
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-vmeter[data-s="no"] { --vm-on: var(--red, var(--aad-ink)); --vm-off: color-mix(in srgb, var(--red, var(--aad-ink)) 34%, transparent); }
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-vmeter:focus-visible { outline: 2px solid var(--wz-accent, var(--aad-ink)); outline-offset: -2px; }
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-vmeter > :not(.is-mini) { min-width: 105px; opacity: var(--aad-vt-out, 0); }
-html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-vm-words { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; margin-bottom: 5px; font: 400 0.75rem / 1.35 var(--wz-font-ui); white-space: nowrap; }
-html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-vm-words > b { font-weight: 600; }
-html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-vm-say { color: var(--aad-ink-2); }
-html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-vm-cells { display: flex; align-items: center; gap: 2.5px; height: 0.875rem; }
+/* (always one line: when the longest words need the room at Larger text, only the space between them gives) */
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-vm-words { display: flex; justify-content: space-between; margin-bottom: 5px; font: 400 0.75rem / 1.35 var(--wz-font-ui); white-space: nowrap; }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-vm-words::before { content: ""; order: 1; flex: 0 1 auto; width: 12px; min-width: 4px; }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-vm-words > b { flex: none; font-weight: 600; }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-vm-say { order: 2; flex: none; color: var(--aad-ink-2); }
+/* (issue 3381) both sets have one height, one line and one gap, so sliding out only makes the bars wider */
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-vm-cells { display: flex; align-items: center; gap: 3px; height: 0.75rem; margin: .0625rem 0; }
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-vm-cells > i { flex: 1; height: 100%; border-radius: 2px; background: linear-gradient(to right, var(--vm-on) var(--f, 0%), var(--vm-off) 0); }
 /* the strip's four bars, on the icons' centre line (28 px) */
-html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-vm-cells.is-mini { position: absolute; bottom: calc(var(--vm-low) + .0625rem); left: -8px; width: 56px; height: 0.75rem; justify-content: center; gap: 3px; opacity: calc(1 - var(--aad-vt-out, 0)); pointer-events: none; }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-vm-cells.is-mini { position: absolute; bottom: var(--vm-low); left: -8px; width: 56px; justify-content: center; opacity: calc(1 - var(--aad-vt-out, 0)); pointer-events: none; }
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-vm-cells.is-mini > i { flex: none; width: 4px; border-radius: 1.5px; }
 /* no reading: dashes, never empty bars */
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-vmeter[data-s="none"] .aad-vm-cells > i { height: 2px; border-radius: 1px; background: var(--aad-ink-2); }

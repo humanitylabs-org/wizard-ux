@@ -1039,11 +1039,13 @@ test('nav.back takes the window\'s own Back step, only while the window is in vi
 
 test('nav.openContextDraft opens a main Chats draft keyed to the window\'s own app id; the page never names it', () => {
   const drafts = [];
-  const f = fixture({ attach: { openContextDraft: (key, item) => { drafts.push({ key, item }); return { kind: 'unsent-draft', id: 'new:1', sent: false }; } } });
+  const f = fixture({ attach: { openContextDraft: (key, item, draft) => { drafts.push({ key, item, ...(draft ? { draft } : {}) }); return { kind: 'unsent-draft', id: 'new:1', sent: false }; } } });
   assert.equal(f.call('nav.openContextDraft', { id: 'day-1', title: 'Monday', message: 'The report', app: 'wizard-mail' }), true);
   assert.deepEqual(JSON.parse(JSON.stringify(drafts)), [{ key: 'morning-report:day-1', item: { title: 'Monday', message: 'The report' } }]);
   for (const bad of [null, { id: 'a b', title: '', message: '' }, { id: 'x', title: 1, message: '' }, { id: 'x', title: '', message: 'm'.repeat(32001) }])
     assert.throws(() => f.call('nav.openContextDraft', bad), /Invalid app context/);
+  assert.equal(f.call('nav.openContextDraft', { id: 'day-1', title: 'Monday', message: 'The report', draft: { text: 'Sum it up.' } }), true);
+  assert.equal(drafts.pop().draft, 'Sum it up.');
   // A window with no Chats to open: refused.
   const h = fixture();
   assert.throws(() => h.call('nav.openContextDraft', { id: 'x', title: '', message: '' }), /Context draft unavailable/);

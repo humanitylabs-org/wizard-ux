@@ -7,6 +7,8 @@
 //   split  AI chats beside Notes (the strip keeps its lock and ✕) and an app alone
 //   level  (issue 3370) the eight segments sit on the four bars' centre line all the way through the hover, the collapse
 //          and the keyboard's way in, in AI chats and in a split, at every text size, in tall and low windows; Settings stays
+//   flat   (issue 3381) checked wherever the column is slid out: the eight segments have the four bars' top and bottom edges
+//          and their 3 px gap, and "AI usage" and the reading share one line
 //   live   the window crossing 1100 px both ways, with no reload
 // Run: QA_PLAYWRIGHT=<playwright> QA_OUT=<dir> [QA_ONLY=states] node tests/qa-rail-usage-meter.cjs   (about 3 min)
 const assert = require('node:assert/strict');
@@ -33,14 +35,20 @@ const shot = (page, name) => page.screenshot({ path: path.join(out, name + '.png
 const look = page => page.evaluate(() => {
   const q = s => document.querySelector(s), box = n => { if (!n || !n.getClientRects().length) return null; const r = n.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, r: r.right, b: r.bottom }; };
   const m = q('.aad-vtf .aad-vmeter'), sets = m ? [...m.querySelectorAll('.aad-vm-cells')] : [], op = n => Number(getComputedStyle(n).opacity);
-  const cells = n => ({ op: op(n), h: n.children[0].getBoundingClientRect().height, box: box(n), first: box(n.children[0]), last: box(n.lastElementChild), f: [...n.children].map(i => parseFloat(i.style.getPropertyValue('--f'))) });
+  const cells = n => ({ op: op(n), h: n.children[0].getBoundingClientRect().height, box: box(n), first: box(n.children[0]), all: [...n.children].map(box), last: box(n.lastElementChild), f: [...n.children].map(i => parseFloat(i.style.getPropertyValue('--f'))) });
   return { vt: box(q('.aad-vt')), foot: box(q('.aad-vtf')), list: box(q('.aad-vtl')), first: box(q('.aad-vchats')), set: box(q('.aad-vset')), tidy: box(q('.aad-tidy')), kids: [...q('.aad-vtf').children].map(n => n.className.split(' ')[0]),
     strip: box(q('.aad-sh')), inbox: box(q('.aad-chan')), ring: box(q('.aad-sh .aad-fring')), gbar: box(q('.aad-gbar')), line: box(q('.aad-vmline')),
-    meter: m && { ...box(m), s: m.dataset.s, label: m.getAttribute('aria-label'), title: m.title, say: q('.aad-vm-say').textContent, text: q('.aad-vm-words').textContent, words: box(q('.aad-vm-words')), wordsOver: q('.aad-vm-words').scrollWidth - q('.aad-vm-words').clientWidth, wordsOp: op(q('.aad-vm-words')), mini: cells(sets[0]), full: cells(sets[1]), on: getComputedStyle(m).getPropertyValue('--vm-on'), pale: op(sets[0].children[0]) < 1 && op(sets[1].children[0]) < 1 } };
+    meter: m && { ...box(m), s: m.dataset.s, label: m.getAttribute('aria-label'), title: m.title, say: q('.aad-vm-say').textContent, text: q('.aad-vm-words').textContent, wordTops: [...q('.aad-vm-words').children].map(n => n.getBoundingClientRect().y), words: box(q('.aad-vm-words')), wordsOver: q('.aad-vm-words').scrollWidth - q('.aad-vm-words').clientWidth, wordsOp: op(q('.aad-vm-words')), mini: cells(sets[0]), full: cells(sets[1]), on: getComputedStyle(m).getPropertyValue('--vm-on'), pale: op(sets[0].children[0]) < 1 && op(sets[1].children[0]) < 1 } };
 });
 const settingsPage = page => page.evaluate(() => window.WizDesktop?.host?.settings?.isOpen?.() ? document.querySelector('#dsettings')?.innerText || '' : '');
 const closeSettings = async page => { for (let i = 0; i < 4 && await settingsPage(page); i++) { await page.keyboard.press('Escape'); await nap(500); } };
 const near = (a, b, why, by = 1) => assert.ok(Math.abs(a - b) <= by, `${why}: ${a} vs ${b}`);
+// (issue 3381) slid out, the bars only get wider: the four bars' top and bottom edges, the same 3 px between all eight
+function flat(m, why) {
+  for (const c of m.full.all) { near(c.y, m.mini.first.y, why + ': the same top edge', 0.05); near(c.b, m.mini.first.b, why + ': the same bottom edge', 0.05); }
+  for (const set of [m.mini.all, m.full.all]) set.slice(1).forEach((c, i) => near(c.x - set[i].r, 3, `${why}: gap ${i + 1} of ${set.length - 1}`, 0.05));
+  near(m.full.first.x, 16, why + ': starts where it did', 0.05); near(m.full.last.r, m.words.r, why + ': ends under the words', 0.05);
+}
 // the meter on the strip, then slid out: where it sits and that nothing overlaps
 function placed(a, slid, why) {
   const m = a.meter; assert.ok(m, why + ': a meter in the column');
@@ -49,7 +57,8 @@ function placed(a, slid, why) {
   if (slid) {
     assert.deepEqual([m.mini.op, m.full.op, m.wordsOp, m.full.f.length], [0, 1, 1, 8], why + ': eight segments and the words');
     assert.ok(m.words.x >= a.vt.x && m.words.r <= a.vt.r - 8 && m.full.last.r <= a.vt.r - 8 && m.wordsOver <= 0 && m.words.b <= m.full.first.y, why + ': inside the column ' + JSON.stringify([a.vt, m.words, m.full.last]));
-    assert.ok(m.s === 'none' || m.full.h > m.mini.h, why + ': taller segments');
+    near(m.wordTops[0], m.wordTops[1], why + ': "AI usage" and the reading on one line', 0.05);
+    flat(m, why);
   } else {
     assert.deepEqual([m.mini.op, m.full.op, m.wordsOp, m.mini.f.length], [1, 0, 0, 4], why + ': four bars alone');
     near((m.mini.first.x + m.mini.last.r) / 2, 28, why + ': centred on the strip');
@@ -74,6 +83,7 @@ const cases = {
         if (mini) assert.deepEqual(h.meter.mini.f, mini, name); else assert.ok(h.meter.full.h <= 2 && h.meter.mini.h <= 2 && !/\d/.test(h.meter.text), name + ': dashes, no number');
         if (name === '70') assert.deepEqual(h.meter.full.f, [100, 100, 100, 100, 100, 60, 0, 0]);
         assert.equal(/last reading/.test(h.meter.label), name === 'stale', name); assert.equal(h.meter.pale, name === 'stale', name + ': paler bars only for an old reading');
+        if (name === 'none' || name === '100') { await page.evaluate(() => window.WosSkin.setTextSize('larger')); await nap(500); placed(await look(page), true, name + ' larger'); await shot(page, `state-${name}-open-larger`); }   // (the longest words)
         seen[s] = h.meter.on;
       } finally { await context.close(); }
     }
@@ -135,10 +145,10 @@ const cases = {
         await page.evaluate(() => document.querySelector('.aad-vset').focus()); await page.keyboard.press('Escape'); await page.evaluate(() => document.activeElement.blur()); await nap(400);
         await page.evaluate(() => document.querySelector('.aad-vset').focus());
         level(await frames(page, () => page.keyboard.press('Shift+Tab')), 'keyboard'); placed(await look(page), true, why + ' keyboard'); await shot(page, `level-${where}-${size}-${height}-keys`);
-        seen.push([why, +line.toFixed(2), +mid(h.meter.full).toFixed(2), +a.set.y.toFixed(2), +a.foot.y.toFixed(2), +(h.meter.words.y - h.foot.y).toFixed(2)].join(' '));
+        seen.push([why, +(a.meter.mini.first.h).toFixed(2) + '/' + +(h.meter.full.first.h).toFixed(2), +line.toFixed(2), +mid(h.meter.full).toFixed(2), +a.set.y.toFixed(2), +a.foot.y.toFixed(2), +(h.meter.words.y - h.foot.y).toFixed(2)].join(' '));
       } finally { await context.close(); }
     }
-    console.log('level: bars, segments, Settings, foot, words below the foot\'s top\n' + seen.join('\n'));
+    console.log('level: bar and segment height, bars, segments, Settings, foot, words below the foot\'s top\n' + seen.join('\n'));
   },
   async live(browser) {
     const { context, page, entry } = await start(browser);

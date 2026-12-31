@@ -1221,6 +1221,10 @@ test('link.open is served only right after a real tap in this focused, visible w
   sh.g.document.activeElement = f.el;
   assert.equal(await ask(), true);
   assert.deepEqual(seen, [['link.open', 'https://example.com/']]);
+  // Beside the chat (AI apps) the app's workspace keeps `hidden` though the layout draws it (tasks#10); a hidden one stays refused.
+  const inside = drawn => sel => sel.split(/,\s*/).some(one => one.startsWith('[hidden]') && !(drawn && one.endsWith(':not(.wsp[data-aad-role])'))) ? {} : null;
+  f.el.closest = inside(true); assert.equal(await ask(), true);
+  f.el.closest = inside(false); assert.equal(await ask(), 'refused');
 });
 
 // wizard-ux issue 2372: the shell's orb floats over a sandboxed app; the app (which the shell can't read) says how far
