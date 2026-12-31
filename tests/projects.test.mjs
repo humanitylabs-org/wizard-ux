@@ -121,11 +121,12 @@ test('#3317 the Projects home: New project, then a card per project with its cou
   assert.match(none.P.homeBody(none.W.w), /data-pjnew[\s\S]*Projects keep an ongoing effort in one place/);
 });
 
-test('#3368 the pinned projects stand on top of Inbox: the home\'s own cards, once each, in pin order, with the pin mark', () => {
+test('#3368 the pinned projects stand on top of Inbox: the home\'s own words, once each, in pin order, in the chat rows\' own frame with no pin mark (#3377)', () => {
   const pins = [CHAN('ops', { pinned: true, pinOrder: 1, coordinator: 'c-ops' }), CHAN('trip', { pinned: true, pinOrder: 0, coordinator: 'coord', note: 'Lisbon in April.' }), CHAN('boxed'), CHAN('locked', { pinned: true, pinOrder: 2, archived: true })];
   const t = projects({ chans: pins }), html = t.P.inboxPins(t.W.w), ids = [...html.matchAll(/data-chchan="([^"]+)"/g)].map(m => m[1]);
   assert.deepEqual(ids, ['trip', 'ops'], 'not the unpinned one, not the archived one');
-  assert.equal(html.match(/ch-ib-pin/g).length, 2); assert.doesNotMatch(html, /Lisbon/);
+  assert.doesNotMatch(html, /ch-ib-pin|Lisbon/);
+  assert.equal(html.match(/<div class="ch-ib-wrap ch-ib-slim ch-pjw[^"]*"[^>]*><button type="button" class="ch-row ch-ib-row ch-pjc"/g).length, 2, 'the row\'s frame'); assert.doesNotMatch(t.P.homeBody(t.W.w), /ch-pjw/, 'Projects keeps its own card');
   const home = t.P.homeBody(t.W.w); assert.deepEqual(said(html), Object.fromEntries(Object.entries(said(home)).filter(([k]) => ids.includes(k))), 'a routed agent\'s project too: the same words in both places');
   assert.equal(home.match(/data-chchan="(trip|ops|boxed)"/g).length, 3, 'Projects keeps them all'); assert.equal(home.match(/ch-ib-pin/g).length, 2);
   assert.equal(said(html).ops, '3 chats · 1 needs you · 1 running');
