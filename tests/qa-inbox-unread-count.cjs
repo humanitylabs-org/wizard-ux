@@ -8,7 +8,11 @@
 //      Needs you chat is bold and orange;
 //   3. opening the unread Needs you chat makes both counts 2, unbolds its title, keeps its orange mark, keeps it in Inbox;
 //   4. Mark unread brings it back to 3 and bold; a new reply on a read chat makes it 3 too;
-//   5. snoozing an unread chat drops it from the count (2), restoring it brings it back; archiving one drops it.
+//   5. snoozing an unread chat drops it from the count (2), restoring it brings it back; archiving one drops it;
+//   6. (humanitylabs-org/wizard-ux#3376) a read chat's row menu offers Mark unread whatever its age: from today, 2 days
+//      ago (one of them still Needs you) and 9 days ago (past "archive after"). The tap makes the title bold and the
+//      count one higher, writes only the read state, and leaves the row's place and its orange mark; the menu then offers
+//      no second Mark unread, Send to inbox and Archive are as before, and opening the chat makes it read again.
 // Usage: QA_PLAYWRIGHT=<module> [QA_SHELLS=phone,desktop] [QA_WEB=<web dir>] [QA_OUT=dir]
 //        node tests/qa-inbox-unread-count.cjs
 const assert = require('node:assert/strict');
@@ -27,12 +31,15 @@ const fresh = () => ({
   'qa-u3': { title: 'Approve the invoice', status: 'waiting_for_approval', at: now - 15 * M, msgs: [['user', 'Pay the invoice', 0], ['assistant', 'Shall I pay the 40 euro invoice?', 30]] },
   'qa-r1': { title: 'Garden plan', at: now - 30 * M, read: true, msgs: [['user', 'Plan the garden beds', 0], ['assistant', 'Tomatoes by the wall.', 30]] },
   'qa-r2': { title: 'Choose a hotel', status: 'waiting_for_approval', at: now - 40 * M, read: true, msgs: [['user', 'Book a hotel', 0], ['assistant', 'Which of the two hotels?', 30]] },
+  'qa-o2': { title: 'Kitchen paint', at: now - 48 * 60 * M, read: true, msgs: [['user', 'Pick a kitchen paint', 0], ['assistant', 'Warm white fits best.', 30]] },
+  'qa-o3': { title: 'Renew the passport', at: now - 50 * 60 * M, read: true, attention: { state: 'needs_you', ask: 'Which photo shall I use?' }, msgs: [['user', 'Renew my passport', 0], ['assistant', 'Which photo shall I use?', 30]] },
+  'qa-o9': { title: 'Holiday ideas', at: now - 9 * 24 * 60 * M, read: true, msgs: [['user', 'Ideas for a holiday', 0], ['assistant', 'Walking in the hills.', 30]] },
   'qa-p1': { title: 'Shopping list', at: now - 50 * M, read: true, pinned: true, msgs: [['user', 'Keep my shopping list', 0], ['assistant', 'Milk, eggs, bread.', 30]] },
   'qa-s1': { title: 'Car service', at: now - 60 * M, snoozed: true, msgs: [['user', 'When is the car service?', 0], ['assistant', 'Next Tuesday.', 30]] },
 });
 const lastAt = s => s.at + (s.msgs.at(-1)?.[2] || 0) * 1e3;
 const raw = (sid, s) => ({ id: sid, title: s.title, runtime: 'direct', status: s.status || 'completed', updated_at: iso(lastAt(s)), updatedAt: iso(lastAt(s)), last_active: lastAt(s) / 1000, message_count: s.msgs.length, messageCount: s.msgs.length, preview: s.msgs.at(-1)?.[1] || '',
-  ...(s.archived ? { archived: true } : {}) });
+  ...(s.attention ? { wizard_attention: s.attention } : {}), ...(s.archived ? { archived: true } : {}) });
 const dispositions = () => Object.fromEntries(Object.entries(THREADS).filter(([, s]) => s.snoozed !== undefined).map(([id, s]) => ['direct:' + id, { deferred: !!s.snoozed, updatedAt: iso(now - 20 * M) }]));
 const seenFresh = () => ({ initializedAt: 1, threads: Object.fromEntries(Object.entries(THREADS).filter(([, s]) => s.read).map(([id, s]) => ['direct:' + id, { messageCount: s.msgs.length, status: s.status || 'completed', updatedAt: iso(lastAt(s)), assistantActivityAt: iso(lastAt(s)), seenAt: lastAt(s) + 60e3 }])) });
 const report = { origin, web, cases: [] };
@@ -163,6 +170,48 @@ const report = { origin, web, cases: [] };
           THREADS['qa-p1'].msgs.push(['assistant', 'Added butter.', 900]);
           await step('pinnedReply', () => window.WizLive.refresh(), '4', st => assert.equal((st.rows.find(r => r.id === 'qa-p1') || {}).bold, true, '5. the pinned chat with a new reply is bold'));
           await shot('5-pinned-reply');
+        }
+        {
+          // 6. Mark unread from the row's own menu, whatever the chat's age (phone: a real finger hold).
+          const cdp = await context.newCDPSession(page);
+          const menu = async id => {
+            const r = page.locator(`.ch-list [data-chopen="${id}"]`).filter({ visible: true }).first();
+            await r.scrollIntoViewIfNeeded(); const b = await r.boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
+            if (phone) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await nap(800); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); }
+            else await r.click({ button: 'right' });
+            await vis('.ch-sheet').waitFor({ timeout: 5000 }); await nap(500);
+            return page.locator('.ch-sheet button').evaluateAll(l => l.map(n => n.textContent.trim()).filter(Boolean));
+          };
+          const shut = async () => { await page.keyboard.press('Escape'); await page.locator('.ch-sheet').waitFor({ state: 'detached', timeout: 5000 }); await nap(500); };
+          const acts = entry.steps.menus = {};
+          for (const id of ['qa-r1', 'qa-o2', 'qa-o3', 'qa-o9']) {
+            // (the reply in step 4 left today's chat unread: it is read here first)
+            if (id === 'qa-r1') { acts['qa-r1 unread'] = await menu(id); await shut(); await page.evaluate(() => { document.activeElement?.blur(); window.WizLive.markSeen('qa-r1'); }); /* (a list holding focus waits with its repaint) */ await nap(1200); }
+            acts[id] = await menu(id); await shot('6-menu-' + id); await shut();
+          }
+          assert.ok(!acts['qa-r1 unread'].includes('Mark unread'), '6. an unread chat offers no Mark unread ' + JSON.stringify(acts));
+          for (const id of ['qa-r1', 'qa-o2', 'qa-o3', 'qa-o9']) assert.ok(acts[id].includes('Mark unread'), `6. ${id} offers Mark unread ` + JSON.stringify(acts));
+          let n = Number((await look()).head);
+          for (const id of ['qa-r1', 'qa-o2', 'qa-o3', 'qa-o9']) {
+            const was = await look(), wrote = entry.writes.length, before = await menu(id);
+            await page.locator('.ch-sheet [data-rsact="unread"]').click(); await nap(1500);
+            const st = entry.steps['menuUnread-' + id] = await look(), at = (x, k) => x.rows.find(r => r.id === k) || {};
+            n++;
+            assert.equal(st.head, String(n), `6. ${id}: Inbox count one higher ` + JSON.stringify(st)); assert.equal(String(st.model), String(n), `6. ${id}: badge one higher`);
+            assert.equal(at(st, id).bold, true, `6. ${id}: bold`); assert.equal(at(st, id).mark === 'needs', at(was, id).mark === 'needs', `6. ${id}: its Needs you is as it was`);
+            assert.deepEqual(st.rows.map(r => r.id), was.rows.map(r => r.id), `6. ${id}: no row moved`);
+            assert.deepEqual([...new Set(entry.writes.slice(wrote).map(w => w.method + ' ' + w.path))], ['PUT /wizard/thread-seen'], `6. ${id}: only the read state is written`);
+            const after = await menu(id); await shut();
+            assert.deepEqual(after, before.filter(t => t !== 'Mark unread'), `6. ${id}: the rest of the menu is unchanged, no second Mark unread`);
+          }
+          await shot('7-older-unread');
+          assert.equal((entry.steps['menuUnread-qa-o3'].rows.find(r => r.id === 'qa-o3') || {}).mark, 'needs', '6. the older Needs you chat keeps its orange mark');
+          await page.evaluate(() => window.WizLive.refresh()); await nap(1500);
+          assert.equal((await look()).head, String(n), '6. the marks outlive a refresh');
+          await vis('.ch-list [data-chopen="qa-o9"]').click(); await nap(1500); if (phone) await back(); await nap(1200);
+          const read = entry.steps.readAgain = await look();
+          assert.equal((read.rows.find(r => r.id === 'qa-o9') || {}).bold, false, '6. opening the 9-day-old chat reads it');
+          assert.equal(read.head, String(n - 1), '6. and the count drops by one');
         }
         assert.equal(entry.errors.length, 0, 'browser errors: ' + entry.errors.join('; '));
         entry.pass = true;

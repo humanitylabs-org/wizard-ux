@@ -860,7 +860,10 @@
     ticks: 0,
     emit() { this.ticks++; this.paintMinute = Math.floor(Date.now() / 60e3); for (const fn of this.listeners) { try { fn(this); } catch (e) { console.error(e); } } },
     // Archived threads are read (James, 24 Oct 2026): Archive (Done, or aged past archiveAfterDays) never shows unread.
-    isNew(s) { return !this.inArchive(s) && !this.quietReply?.(s) && hasNew(s, this.seenOf(s)); },
+    // An old chat still in Inbox that he marked unread himself does (humanitylabs-org/wizard-ux#3376: markedUnread).
+    isNew(s) { return (!this.inArchive(s) || !!this.markedUnread?.(s)) && !this.quietReply?.(s) && hasNew(s, this.seenOf(s)); },
+    // His own Mark unread, not read since: it holds whatever the chat's age, until the chat is opened or archived.
+    markedUnread(s) { const r = s && !s.archived && !s.hidden ? this.seenRecord(s) : null; return !!r && (r.unreadAt ?? -1) > (r.seenAt ?? 0); },
     quietReply,
     // Same rule as groupWork's Archive section, without the per-row day maths.
     inArchive(s) {
@@ -873,7 +876,7 @@
     // (agents, Spaces) count only these, so a dot never points at nothing.
     // Snoozed is never unread (wizard-os issue 510): with Snooze = bottom of Ready a snoozed thread sits in Ready's tail
     // (and in the AI apps view's Snoozed), so it must not light the Ready badge while Ready shows nothing new.
-    visibleUnread(rows) { const g = groupWork(rows || []), out = []; for (const [k, list] of Object.entries(g)) if (k !== 'archive' && k !== 'deferred' && k !== 'working') for (const s of list) if (hasNew(s, this.seenOf(s)) && !this.quietReply?.(s) && !(snoozeLast() && isDeferred(s) && !inWorking(s))) out.push(s); return out; },
+    visibleUnread(rows) { const g = groupWork(rows || []), out = []; for (const [k, list] of Object.entries(g)) if (k !== 'deferred' && k !== 'working') for (const s of list) if ((k !== 'archive' || this.markedUnread?.(s)) && hasNew(s, this.seenOf(s)) && !this.quietReply?.(s) && !(snoozeLast() && isDeferred(s) && !inWorking(s))) out.push(s); return out; },
     // Server-owned, agent-qualified receipts: activity metadata only, never transcript text.
     seenOf(s) { return this.seen; },
     seenRecord(s) { return this.seen?.threads?.[seenKeyOf(s)]; },
@@ -912,7 +915,7 @@
         if (s.status === 'queued' && s.queueReason === 'provider_access' && !globalThis.WosErrors?.dismissed?.(s)) { needs.push(s); continue; }
         if (def) continue;
         const at = Date.parse(assistantAt(s) || s.activityAt || s.updatedAt);
-        if (isFinite(at) && at < now - WEEK) continue;
+        if (isFinite(at) && at < now - WEEK && !this.markedUnread?.(s)) continue;
         if (!hasNew(s, this.seenOf(s)) || this.quietReply?.(s)) continue;
         if (s.status === 'failed' || s.status === 'interrupted' || s.critical) needs.push(s); else ready.push(s);
       }
