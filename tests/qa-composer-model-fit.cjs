@@ -3,7 +3,7 @@
 // middle ("GPT 6.3 Astra") and two long names, each: empty box with Record and Stop, a draft with Stop, the same two
 // with Stop gone. In every state the whole name is drawn inside the message box, clear of the words, Attach, Record,
 // Send and Stop, nothing runs off the screen, and a tap on it opens the model menu. A short name keeps its corner.
-// Desktop too (QA_DESKTOP): 1440x900 and 900x800 in the AI apps view and 1440x900 in Desks, same names and states.
+// Desktop too (QA_DESKTOP): 1440x900, 900x800 and 700x800 (a 340 px message box) in the AI apps view and 1440x900 in Desks, same names and states.
 // Usage: QA_AGENT_SERVICE=/path/to/wizard-agent-service [QA_WEB=<other web>] [QA_EXPECT=broken] [QA_OUT=dir]
 //   [QA_WIDTHS=393] [QA_SKINS=nebula] node tests/qa-composer-model-fit.cjs
 // QA_EXPECT=broken (with QA_WEB of a tree before the fix): passes only when the middle name is cut at 393 px.
@@ -21,7 +21,7 @@ const WEB = process.env.QA_WEB || path.join(UX, 'web'), BROKEN = process.env.QA_
 const OUT = process.env.QA_OUT || path.join(tmpdir(), 'qa-composer-model-fit'); mkdirSync(OUT, { recursive: true });
 const list = (v, d) => (process.env[v] ?? d).split(',').filter(Boolean);
 const WIDTHS = list('QA_WIDTHS', '320,360,393,412').map(Number), SKINS = list('QA_SKINS', 'nebula'), SIZES = list('QA_SIZES', 'default,larger');
-const DESKTOP = list('QA_DESKTOP', '1440x900-ai-apps,900x800-ai-apps,1440x900-classic');
+const DESKTOP = list('QA_DESKTOP', '1440x900-ai-apps,900x800-ai-apps,700x800-ai-apps,1440x900-classic');
 // model id → the name the message box shows for it
 const MODELS = { short: ['claude-opus-5-5', 'Opus'], middle: ['gpt-6.3-astra', 'GPT 6.3 Astra'], long: ['gpt-6.3-astra-extended-thinking-preview', 'GPT 6.3 Astra Extended Thinking Preview'], unbroken: ['nousresearchhermes405binstructreasoning', 'Nousresearchhermes405binstructreasoning'] };
 const ROUTED = { 'host-ops': 'host-profile', box: 'container', locked: 'restricted' }; // agent id → kind
@@ -101,9 +101,9 @@ async function run(browser, fixtureModule, serviceModule, width, size, skin, kin
     ok(p.whole, `${n}: every letter is inside the message box`, p); ok(!p.overWords, `${n}: clear of the words`, p);
     ok(!p.overButtons.length && !p.offscreen, `${n}: clear of Attach, Record, Send and Stop`, p); ok(p.tappable, `${n}: a tap lands on the name`, p);
     if (kind === 'short' && width >= 393 && size === 'default' && state.startsWith('empty')) ok(!p.row, `${n}: a short name keeps the corner`, p);
-    if (desk) ok(p.wordsRoom, `${n}: the placeholder is whole beside the name`, p);
+    if (dw >= 900) ok(p.wordsRoom, `${n}: the placeholder is whole beside the name`, p);
     if (kind === 'long' && width === 320) ok(p.lines > 1, `${n}: too long for one line, it wraps`, p);
-    if (kind === 'middle') ok(p.lines === 1, `${n}: one line`, p);
+    if (kind === 'middle') ok(dw < 900 ? p.lines <= 2 : p.lines === 1, `${n}: one line (two in the narrowest desktop window)`, p);
     await (desk ? lab.click() : lab.tap()); await sleep(350);
     ok(await page.evaluate(() => [...document.querySelectorAll('.ch-mpop .ch-sheet-b')].some(b => { const r = b.getBoundingClientRect(); return r.height > 60 && r.left >= 0 && r.right <= innerWidth && r.top >= 0; })), `${n}: the tap opens the model menu`);
     await page.evaluate(() => [...document.querySelectorAll('.ch-mpop')].find(x => x.getClientRects().length)?.click()); await sleep(250);

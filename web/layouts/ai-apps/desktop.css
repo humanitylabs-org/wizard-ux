@@ -1498,8 +1498,9 @@ html[data-shell="desktop"][data-layout="ai-apps"][data-aad-tabs="bar"] .aad-mic 
  *    (desktop-voice.js). Words or files swap it for the Send arrow; while a take records it is that take's send (one
  *    round arrow, the Send hidden) and Stop stays its own button. */
 html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-row2 { grid-template-columns: auto minmax(0, 1fr) auto auto auto auto !important; }
-/* the empty field keeps room for "Message Wizard": a long model name wraps before it takes that (issue 3386) */
-html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-compose:not(.has-text) .ch-row2 { grid-template-columns: auto minmax(9.5rem, 1fr) auto auto auto auto !important; }
+/* the empty field keeps room for "Message Wizard": a long model name wraps before it takes that
+ * (in a very narrow chat the two share the row, so the name never breaks into letters; issue 3386) */
+html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-compose:not(.has-text) .ch-row2 { grid-template-columns: auto minmax(min(9.5rem, 28%), 1fr) auto auto auto auto !important; }
 html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-row2::after { display: none !important; }
 html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-compose:not(.has-text) .ch-row2 > .ch-mic,
 html[data-shell="desktop"][data-layout="ai-apps"]:is([data-aad-voice="listen"], [data-aad-voice="paused"], [data-aad-voice="command"]) .win .dchats .pane-main .ch-compose .ch-row2 > .ch-mic {

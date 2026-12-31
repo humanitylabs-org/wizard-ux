@@ -1033,7 +1033,7 @@ test('round 6: the composer\'s orb slot is read from the grid\'s real tracks (on
 
 test('round 6: a tidy composer: the model chip is a control on the right (never a centred label), the orb in the mic\'s slot, Snooze / Archive never clipped', () => {
   // each shell's real stylesheet on a Chats composer shaped like the one Chats draws (tests/fixtures/mini-css.mjs)
-  for (const [file, shell, slot, words] of [['web/layouts/ai-apps/layout.css', 'phone', '44px', '0'], ['web/layouts/ai-apps/desktop.css', 'desktop', 'auto', '9.5rem']]) { // words: the room the empty field keeps beside a long model name (issue 3386)
+  for (const [file, shell, slot, words] of [['web/layouts/ai-apps/layout.css', 'phone', '44px', '0'], ['web/layouts/ai-apps/desktop.css', 'desktop', 'auto', 'min(9.5rem, 28%)']]) { // words: the room the empty field keeps beside a long model name (issue 3386)
     const css = read(file), doc = createDocument();
     doc.documentElement.setAttribute('data-shell', shell); doc.documentElement.setAttribute('data-layout', 'ai-apps');
     doc.body.innerHTML = '<div class="win app-chats"><div class="dchats"><div class="pane-main"><div class="ch-thread"><div class="ch-msgs"><div class="ch-tacts"></div></div><div class="ch-latest"></div>'
