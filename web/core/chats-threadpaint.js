@@ -448,7 +448,6 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     if (el.dataset.draftFor !== dkey) el.dataset.draftFor = dkey; c.draft = draft; c.draftFor = dkey;
     if (el.dataset.notificationId !== (NV?.id || '')) el.dataset.notificationId = NV?.id || '';
     if (PJ) projects.painted(el);
-    globalThis.WizCore?.taskLinks?.painted(el);
     syncDocumentThread();
     const nb = el.querySelector('.ch-msgs');
     PW?.position(w, el, nb, { turns, working, notification: NV?.id, notificationScroll });
@@ -458,6 +457,7 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     watchTracker(w, nb);
     if (hadFocus) { const ta = el.querySelector('textarea'); ta.focus({ preventScroll: true }); ta.setSelectionRange(...(keepRange || [ta.value.length, ta.value.length])); }
     growTa(el.querySelector('textarea'));
+    globalThis.WizCore?.taskLinks?.painted(el); // after the box has its height: the task's view ends where the box begins
     // Re-attaching a field resets its scroll to the top; put the owner's view back where it was.
     if (keepTa && !morphed) keepTa.scrollTop = keepScroll;
     // Desktop renders before revealing its thread pane. Measure once it is visible,
