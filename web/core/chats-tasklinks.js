@@ -118,8 +118,10 @@ window.WizCore.chatsParts.tasklinks = function ({ CH, ch, chanFace, clip, elOf, 
   /* ---- the links ---- */
   const DOT = '<i class="ch-tl-dot" aria-hidden="true"></i>', CHEV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>', BACK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';
   // The turn a record belongs to: its reply by id, else the first reply from that moment on, else the turn going on now.
+  // One from before what is loaded of the chat has no turn here (-1): it is never put on another reply.
   function turnFor(turns, r) {
     const byId = r.reply ? turns.findIndex(t => t.a?.id != null && String(t.a.id) === r.reply) : -1; if (byId >= 0) return byId;
+    const from = turns[0]?.u?.at ?? turns[0]?.a?.at; if (r.at && isFinite(from) && r.at < from - 1500) return -1;
     const at = r.at ? turns.findIndex(t => t.a && isFinite(t.a.at) && t.a.at >= r.at - 1500) : -1;
     return at >= 0 ? at : turns.length - 1;
   }

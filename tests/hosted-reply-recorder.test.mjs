@@ -3,15 +3,15 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 const source=readFileSync(new URL('../web/core/chats-view.js',import.meta.url),'utf8');
-function fixture({startFail=false,sendFail=false,ackFail=false,saved=false,empty=false,emptyStop=false,bootSent=false,recoveryFail=false}={}) {
+function fixture({startFail=false,sendFail=false,ackFail=false,saved=false,empty=false,emptyStop=false,bootSent=false,recoveryFail=false,task=null}={}) {
  const calls=[],items=new Map(),rows=[],blob=new Blob(['synthetic audio']),route={model:'synthetic',provider:'synthetic'};
  let meta,stops=0;
  const row=()=>({id:'capture-synthetic',blob,meta:meta||{appId:'wisdom',sessionId:'sid',route,runId:'pinned-run'}});
  if(empty) rows.push({...row(),id:'empty-original',blob:new Blob([])});
  if(saved) rows.push(row());
  const capture={pending:async()=>rows,start:async(owner,opts)=>{calls.push(['start',owner,opts]);meta=opts.meta;if(startFail)throw Error('Permission denied');return {stop:async()=>{stops++;calls.push(['stop']);if(emptyStop){emptyStop=false;const r={...row(),id:'empty-stop',blob:new Blob([])};rows.push(r);return r}return row()}}},ack:async(owner,id)=>{calls.push(['ack',owner,id]);if(ackFail){ackFail=false;throw Error('Ack failed')}const i=rows.findIndex(r=>r.id===id);if(i>=0)rows.splice(i,1)}};
- const chats={modelRoute:()=>route,isWorking:()=>true,sendVoiceTo:async(...args)=>{calls.push(['send',...args]);if(sendFail){sendFail=false;throw Error('Save failed')}const it={id:args[7],durable:true,kind:'reply'};items.set(it.id,it);return it}};
- const window={WizAppCapture:capture,WizLive:{session:()=>({runId:'pinned-run'})},WosOutbox:{load:async()=>{calls.push(['load']);if(bootSent)items.set('hosted-capture-synthetic',{id:'hosted-capture-synthetic',state:'sent',compact:true,durable:true})},get recoveryComplete(){return !recoveryFail},quarantined:()=>false,handedOff:id=>{const it=items.get(id);return !!it?.durable&&it.state!=='capturing'},capture:async(_blob,id)=>{calls.push(['capture',id]);const it={id,durable:true,kind:'capture',state:'capturing'};items.set(id,it);return it}}};
+ const chats={modelRoute:()=>route,isWorking:()=>true,takeComposer:(...a)=>({sealOf:a}),sendVoiceTo:async(...args)=>{calls.push(['send',...args]);if(sendFail){sendFail=false;throw Error('Save failed')}const it={id:args[7],durable:true,kind:'reply'};items.set(it.id,it);return it}};
+ const window={WizAppCapture:capture,WizLive:{session:()=>({runId:'pinned-run'})},WosOutbox:{load:async()=>{calls.push(['load']);if(bootSent)items.set('hosted-capture-synthetic',{id:'hosted-capture-synthetic',state:'sent',compact:true,durable:true})},get recoveryComplete(){return !recoveryFail},quarantined:()=>false,handedOff:id=>{const it=items.get(id);return !!it?.durable&&it.state!=='capturing'},capture:async(_blob,id)=>{calls.push(['capture',id]);const it={id,durable:true,kind:'capture',state:'capturing'};items.set(id,it);return it},transition:async(...a)=>{calls.push(['transition',...a])}},...(task?{WizCore:{taskLinks:{pin:w=>w.thread==='sid'?task.box:undefined,replyOf:()=>({key:'task:a',gone:task.gone})}}}:{})};
  vm.runInNewContext(source,{window,location:{search:''},localStorage:{getItem:()=>null},URL,URLSearchParams,console});
  const api=window.WizChatsHost.replyRecorder({appId:'wisdom',chats:()=>chats,repaint:()=>calls.push(['paint']),toast:(_i,text)=>calls.push(['toast',text])});
  return {api,calls,items,rows,stops:()=>stops};
@@ -29,3 +29,8 @@ test('zero-byte Stop keeps original custody and next tap can start again',async(
 test('boot waits for recovered sent tombstone and only acknowledges capture',async()=>{const f=fixture({saved:true,bootSent:true});assert.equal(f.items.size,0);assert.equal(await f.api.recordReply('win','sid'),'kept');assert.equal(await f.api.recordReply('win','sid'),'sent');assert(f.calls.some(x=>x[0]==='load'));assert(!f.calls.some(x=>x[0]==='capture'||x[0]==='send'));assert.equal(f.calls.filter(x=>x[0]==='ack').length,1);assert.equal(f.items.get('hosted-capture-synthetic').compact,true);});
 test('incomplete outbox recovery never overwrites uncertain custody or acknowledges',async()=>{const f=fixture({saved:true,recoveryFail:true});assert.equal(await f.api.recordReply('win','sid'),'kept');assert.equal(await f.api.recordReply('win','sid'),'failed');assert.equal(f.rows.length,1);assert(!f.calls.some(x=>x[0]==='capture'||x[0]==='send'||x[0]==='ack'));});
 test('new/invalid thread cannot start a microphone',()=>{const f=fixture();assert.equal(f.api.recordReply('win','__new__'),'busy');assert.equal(f.api.recordReply('win',''),'busy');assert.equal(f.calls.length,0);});
+test('a take started with the box on a linked task goes to that task, and is kept unsent when the task went meanwhile (wizard-ux#3378)',async()=>{
+ const f=fixture({task:{box:'task:a:sid',gone:false}});await f.api.recordReply('win','sid');assert.equal(f.calls.find(x=>x[0]==='start')[2].meta.box,'task:a:sid');
+ assert.equal(await f.api.recordReply('win','sid'),'sent');assert.deepEqual([...f.calls.find(x=>x[0]==='send')[5].sealOf],['win','sid','task:a:sid']);
+ const g=fixture({task:{box:'task:a:sid',gone:true}});await g.api.recordReply('win','sid');assert.equal(await g.api.recordReply('win','sid'),'failed');
+ assert(!g.calls.some(x=>x[0]==='send'));assert.deepEqual(g.calls.find(x=>x[0]==='transition').slice(1,3),['hosted-capture-synthetic','held']);assert.equal(g.api.recordingFor(),'','the mic is free again');});

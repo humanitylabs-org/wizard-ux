@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
+import { block, runRecording } from './fixtures/source-slice.mjs';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const CHATS = read('web/core/chats.js'), cut = (from, to) => CHATS.slice(CHATS.indexOf(from), CHATS.indexOf(to, CHATS.indexOf(from)));
@@ -49,6 +50,8 @@ test('the links stand on the reply they came from, by its id, named and with the
   assert.match(html, /Welcome line<\/b><span>Ready for review/); assert.match(html, /Setup screen<\/b><span>Working/); assert.ok(html.indexOf(A) < html.indexOf(B));
   // A record with no reply id goes to the first reply from its moment on, never to a title that matches.
   b.st.tasks = [task(A, 'Hello', 'working', 'x', [{ at: iso(T - 85e4) }])]; const c = box({ tasks: b.st.tasks }), m = await c.show(); assert.ok(m.get(turns[0]) && !m.get(turns[1]));
+  // A reply older than what is loaded of the chat: on no other reply.
+  const d = box({ tasks: [task(A, 'Old', 'working', 'x', [{ reply: 'm0', at: iso(T - 9e6) }])] }); assert.equal(await d.show(), null);
 });
 
 test('one box, a draft of its own for each task and for the chat; × gives the chat back unsent', async () => {
@@ -177,4 +180,12 @@ test('no access answered while a second read was asked for: a failed second read
   b.ctx.fetch = async () => { if (n++) throw new Error('offline'); return { ok: false, status: 403 }; };
   b.TL.links(b.W.w1, turns.slice(0, 1)); b.TL.links(b.W.w1, turns); for (let i = 0; i < 6; i++) await tick();
   assert.equal(n, 2); assert.equal(b.TL.links(b.W.w1, turns), null);
+});
+
+test('a phone take that ended outside the page (Android) still goes to the task it was started on', async () => {
+  const b = await onTask(), sent = [], blob = { size: 5000 };
+  const run = pin => runRecording(block(read('web/device.js'), '  async function sendTake(') + '\nthis.go = sendTake;', { WizCore: b.ctx.WizCore, handledTakes: new Set(), DEV: () => ({}), W$: () => ({}), voiceKind: () => true, isDictation: () => false, readRecording: () => blob, releaseNativeCustody() {}, log() {}, toast() {},
+    OUTBOX: { load: async () => {}, nativeItem: () => null, enqueue: async o => { sent.push(o); return { id: 'o', durable: true }; } }, window: { __wosReplyTake: () => pin, WosModels: { voiceRoute: () => null }, WizConfig: { owner: () => '' } } }).go({ id: 't1', bytes: 5000 }, 'recovered');
+  await run({ wid: 'w1', sid: 'c1', box: KEY }); await run({ wid: 'w1', sid: 'c1' });
+  assert.equal(sent[0].sessionId, 'c1'); assert.equal(sent[0].reply.key, 'task:' + A); assert.equal(sent[1].reply, undefined);
 });
