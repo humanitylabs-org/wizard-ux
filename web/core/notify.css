@@ -1,9 +1,10 @@
 /* Wizard notifications (core/notify.js, wizard-ux#2528): macOS-style cards at the top right on desktop and in the Mac
- * window, iOS-style banners from the top on phones. Translucent on purpose, like the system's own.
+ * window, iOS-style banners from the top on phones. Opaque: text over content is never
+ * see-through (James, wizard-ux#2840).
  * The same material for WosNotify's cards, the shell's docked update banners and the quick toast. */
 
 :root {
-  --wz-nx-bg: color-mix(in srgb, var(--wz-panel, var(--wz-base, black)) 72%, transparent);
+  --wz-nx-bg: var(--wz-panel, var(--wz-base, black));
   --wz-nx-line: color-mix(in srgb, white 14%, transparent);
   --wz-nx-ink: var(--wz-text, var(--ink, white));
   --wz-nx-ink-2: color-mix(in srgb, var(--wz-nx-ink) 78%, transparent);
@@ -26,7 +27,6 @@ html[data-shell="desktop"] #bar:has(#dvWeb :is(.wos-reload-detail, .dv-wl)) { z-
 
 .wz-nx { position: relative; pointer-events: auto; display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 1px 10px; padding: 11px 12px;
   border-radius: 16px; background: var(--wz-nx-bg); border: .5px solid var(--wz-nx-line); box-shadow: var(--wz-nx-shadow);
-  -webkit-backdrop-filter: blur(28px) saturate(170%); backdrop-filter: blur(28px) saturate(170%);
   color: var(--wz-nx-ink); font: var(--wz-text-sm, .8125rem)/1.35 var(--wz-nx-font); text-align: left; }
 html[data-shell="desktop"] .wz-nx { animation: wz-nx-in-r 280ms cubic-bezier(.2, .8, .2, 1); }
 html:not([data-shell="desktop"]) .wz-nx { border-radius: 22px; padding: 12px 14px; animation: wz-nx-in-d 300ms cubic-bezier(.2, .8, .2, 1); }
@@ -68,7 +68,7 @@ html:not([data-shell="desktop"]) .wz-nx-x { opacity: 1; }
  * place at the sheet's foot (wizard-ux#2439). */
 html[data-shell="desktop"]:root #toast.toast { left: auto; right: 10px; top: 10px; transform: translateX(calc(100% + 16px));
   padding: 8px 14px 8px 10px; border-radius: 12px; background: var(--wz-nx-bg); border: .5px solid var(--wz-nx-line); box-shadow: var(--wz-nx-shadow);
-  -webkit-backdrop-filter: blur(28px) saturate(170%); backdrop-filter: blur(28px) saturate(170%); color: var(--wz-nx-ink); z-index: 320;
+  color: var(--wz-nx-ink); z-index: 320;
   transition: transform 260ms cubic-bezier(.2, .8, .2, 1), opacity 200ms; }
 html[data-shell="desktop"]:root #toast.toast.on { transform: none; }
 html[data-shell="desktop"]:root:has(.wz-notify > :not([hidden])) #toast.toast { top: auto; bottom: 18px; }
@@ -77,7 +77,7 @@ html:not([data-shell="desktop"]):not([data-app-session]):root #device:not(:has(>
   left: 8px; right: 8px; width: auto; max-width: none; top: calc(var(--safe-t, 0px) + 8px); transform: translateY(calc(-100% - 24px));
   justify-content: flex-start; padding: 12px 14px; border-radius: 22px;
   background: var(--wz-nx-bg); border: .5px solid var(--wz-nx-line); box-shadow: var(--wz-nx-shadow);
-  -webkit-backdrop-filter: blur(28px) saturate(170%); backdrop-filter: blur(28px) saturate(170%); color: var(--wz-nx-ink); font-size: var(--wz-text-md, .875rem); z-index: 75;
+  color: var(--wz-nx-ink); font-size: var(--wz-text-md, .875rem); z-index: 75;
   transition: opacity 200ms, transform 300ms cubic-bezier(.2, .8, .2, 1); }
 html:not([data-shell="desktop"]):not([data-app-session]):root #device:not(:has(> #settings.open)) > #toast.toast.show:not(.at-orb) { transform: none; }
 
@@ -89,7 +89,6 @@ html:root .wz-notify > :is(#dvOsu, #dvUpdate, .osu-pop).wz-nx-dock {
   position: relative; inset: auto; transform: none; margin: 0; z-index: auto; width: auto; max-width: none; height: auto; min-height: 0; pointer-events: auto;
   display: flex; flex-flow: row wrap; align-items: center; gap: 8px 10px; padding: 11px 12px;
   border-radius: 16px; background: var(--wz-nx-bg); border: .5px solid var(--wz-nx-line); box-shadow: var(--wz-nx-shadow);
-  -webkit-backdrop-filter: blur(28px) saturate(170%); backdrop-filter: blur(28px) saturate(170%);
   color: var(--wz-nx-ink); font: var(--wz-text-sm, .8125rem)/1.35 var(--wz-nx-font); text-align: left; animation: wz-nx-in-r 280ms cubic-bezier(.2, .8, .2, 1); }
 html:root .wz-notify > :is(#dvOsu, #dvUpdate, .osu-pop).wz-nx-dock[hidden] { display: none; }
 html:not([data-shell="desktop"]):root .wz-notify > :is(#dvOsu, #dvUpdate, .osu-pop).wz-nx-dock {
