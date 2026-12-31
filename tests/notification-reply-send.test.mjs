@@ -152,8 +152,7 @@ test('every voice path carries the reply taken from the composer', async () => {
     modelRoute: { model: 'm' }, stagedId: 's1', r: {}, sealed: { key: 'sk', text: '', reply: { key: 'k' } }, extraFiles: [] }).go();
   assert.equal(enqueued.length, 1); assert.equal(JSON.stringify(enqueued[0].reply), '{"key":"k"}', 'the outbox item carries the reply');
   // the thread's own send (real chats line): a voice send takes the sealed reply, a typed one the box's
-  const pick = (voice, here, task = null) => runRecording(`globalThis.f = () => { ${lineOf(chatsSrc, 'const reply = voice ? (sealed?.reply || null) : task || (here ? KIT.drafts.get(rdkey).reply : null);')}\n return reply; };`,
-    { voice, here, task, sealed: { reply: { key: 'sealed' } }, rdkey: 'd', KIT: { drafts: { get: () => ({ reply: { key: 'box' } }) } } }).f();
+  const pick = (voice, here) => runRecording(`globalThis.f = () => { ${lineOf(chatsSrc, 'const reply = task || (voice ?')}\n return reply; };`,
+    { voice, boxed: here, task: null, sealed: { reply: { key: 'sealed' } }, rdkey: 'd', KIT: { drafts: { get: () => ({ reply: { key: 'box' } }) } } }).f();
   assert.equal(pick(true, true).key, 'sealed'); assert.equal(pick(false, true).key, 'box'); assert.equal(pick(false, false), null);
-  assert.equal(pick(false, true, { key: 'task' }).key, 'task', 'a box on one linked task sends that task (wizard-ux issue 3378)');
 });

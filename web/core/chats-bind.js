@@ -225,7 +225,7 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
     if (e.target.closest('[data-chretry]')) { const c = ch(id); clearTimeout(c.retryT); c.failN = 1; renderThreadLive(w); loadThread(w, true); return true; }
     if (e.target.closest('[data-chcarryx]')) { ch(id).carry = null; renderThreadNow(w); return true; }
     if (globalThis.WizCore?.taskLinks?.click(e, w)) return true; // a linked task's link or view (issue 3378)
-    if (e.target.closest('[data-chreplyx]') && globalThis.WizCore?.taskLinks?.clear(w)) { renderThreadNow(w); elOf(id)?.querySelector('.ch-compose textarea')?.focus({ preventScroll: true }); return true; } // back to the general chat, its own words in the box
+    if (e.target.closest('[data-chreplyx]') && globalThis.WizCore?.taskLinks?.boxKey(w)) { if (globalThis.WizCore.taskLinks.leave(w)) { renderThreadNow(w); elOf(id)?.querySelector('.ch-compose textarea')?.focus({ preventScroll: true }); } return true; } // back to the general chat, its own words in the box
     if (e.target.closest('[data-chreplyx]')) { saveDraft(id); KIT.drafts.setReply(draftKey(w), null); refreshReply(id); elOf(id)?.querySelector('.ch-compose textarea')?.focus({ preventScroll: true }); return true; }
     if (e.target.closest('[data-chnew]')) { const c = ch(id), text = (c.q || '').trim(); c.q = ''; c.focus = false; window.WizCore.chatSearch?.cancel(id); const o = owner(id); openNewDraft(o, '');
       if (text) { setDraft(o, text, []); setTimeout(() => { const ta = elOf(o)?.querySelector('.ch-compose textarea'); if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } }, 60); } return true; }
@@ -315,7 +315,7 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
     const ca = e.target.closest('[data-chact]'); if (ca && w.thread) { threadAct(id, w.thread, ca.dataset.chact, { source: window.WizCore?.actSource || 'owner-tap' }); return true; }
     if (e.target.closest('[data-chstop]')) { const s = LIVE.session(w.thread), sb = e.target.closest('[data-chstop]'); stopTapped(sb); const wa = typeof winAgent === 'function' ? winAgent(w) : '', ws = (wa && LIVE.sessionFor ? LIVE.sessionFor(w.thread, wa) : null) || s; const watchStop = ws?.followUp?.active === true && typeof LIVE.stopWatching === 'function', watchOnly = watchStop && sb.dataset?.chstop === 'watch'; if (watchStop) { if (watchOnly) toast('■', 'Stopping…', 1400); LIVE.stopWatching(w.thread, LIVE.ownerOf ? LIVE.ownerOf(ws) : undefined).then(ok => { if (!ok) toast('!', 'Couldn’t stop · try again', 2600); renderThreadNow(w); }); } if (watchOnly) { /* one Stop (wizard-os issue 1381, on for everyone): only a watcher keeps this chat running */ } else if (s && LIVE.cancelSend) { stopPendingSend(w, w.thread, s.runId || ''); } else if (s?.runId) { toast('■', 'Stopping…', 1400); LIVE.stop(s.runId).catch(() => { toast('!', 'Couldn’t stop · try again', 2600); renderThreadNow(w); }); } return true; }
     // A tap-to-pick reply (wizard-agent-service issue 650): sends its words as the owner's answer in this thread, once.
-    const chPick = e.target.closest('[data-chchoice]'); if (chPick && w.thread) { if (!chPick.disabled) { chPick.closest('.ch-choices')?.querySelectorAll('button').forEach(b => { b.disabled = true; }); if (globalThis.WizCore?.taskLinks?.clear(w)) renderThreadNow(w); /* it answers the chat's newest reply, never the task the box is on (issue 3378) */ void sendChat(id, chPick.dataset.chchoice, 'tapping a reply button'); } return true; }
+    const chPick = e.target.closest('[data-chchoice]'); if (chPick && w.thread) { if (!chPick.disabled) { chPick.closest('.ch-choices')?.querySelectorAll('button').forEach(b => { b.disabled = true; }); void sendChat(id, chPick.dataset.chchoice, 'tapping a reply button'); } return true; }
     // A new chat's quick link (wizard-ux issue 1965): sends its prompt at once, only while the message box is empty.
     const qk = e.target.closest('[data-chquick]'); if (qk && w.thread === '__new__') { const f = qk.closest('.ch-thread')?.querySelector('.ch-compose textarea'); if (!qk.disabled && !(f && f.value.trim()) && !(ch(id).files || []).length) { qk.closest('.ch-quick')?.querySelectorAll('button').forEach(b => { b.disabled = true; }); qk.setAttribute('aria-busy', 'true'); /* the one sent stays marked (issue 2150) */ void sendChat(id, qk.dataset.chquick, 'tapping a new chat quick link'); } return true; }
     const apb = e.target.closest('[data-approve]'); if (apb) { chooseApproval(id, apb.dataset.approve, apb.dataset.controlKey, apb.closest('.appr')?.querySelector('[data-clarify-answer]')?.value); return true; }
@@ -389,8 +389,9 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
       // A voice take into this thread is recording: Send finishes it, and the words and files here go with it.
       const into = H.voiceInto?.(); if (into && into === H.win(id)?.thread && H.finishVoice) { H.finishVoice(); return; }
       if (!text.trim() && !(c.files || []).some(f => f.id || f.uploading)) return;
-      if (globalThis.WizCore?.taskLinks?.refuse(W[id]?.thread)) return; // its task is gone: the words stay in the box (issue 3378)
-      ta.value = ''; syncSend(f, c); sendChat(id, text);
+      const task = globalThis.WizCore?.taskLinks?.reply(W[id]?.thread) || null; // the linked task this Send is for, fixed at the tap (issue 3378)
+      if (task && globalThis.WizCore.taskLinks.refuse(W[id].thread, task)) return; // it is gone: the words stay in the box
+      ta.value = ''; syncSend(f, c); if (task) sendChat(id, text, undefined, null, { task }); else sendChat(id, text);
     });
     bindSendTap(root);
     root.addEventListener('focusin', e => {

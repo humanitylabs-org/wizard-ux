@@ -17,7 +17,7 @@ window.WizCore.chatsParts.pull = function ({ ch, chanUser, chatVars, draftKey, H
   function typedInto(id, ta) {
     const c = ch(id), form = ta.form || ta.closest?.('form'), el = elOf(id);
     const mk = form?.dataset?.morphKey || '', own = form?.dataset && 'chchanform' in form.dataset ? (mk.startsWith('chanbox:') ? mk.slice(8) : '') : el?.dataset?.draftFor || '';
-    const w = W[id], key = w ? draftKey(w) : '';
+    const w = W[id], key = w ? globalThis.WizCore?.taskLinks?.boxKey(w) || draftKey(w) : '';
     if (own && own !== key) { if (!INC?.active(id)) KIT.drafts.set(own, ta.value, KIT.drafts.get(own).files); return; }
     if (own) c.draftFor = own;
     c.draft = ta.value; saveDraft(id);

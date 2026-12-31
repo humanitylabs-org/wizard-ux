@@ -356,7 +356,7 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     const acts = isNew ? [] : threadActions(s, turns);
     const box = el.querySelector('.ch-msgs');
     PW?.capture(box); // save the shared eye-line record before rows above it change
-    const dkey = draftKey(w);
+    const dkey = globalThis.WizCore?.taskLinks?.boxKey(w) || draftKey(w); // what the box in front is on: this chat, or one of its tasks
     // Only the thread's own box counts: a channel feed's box left in this element (Back from a post lands on its feed)
     // holds that channel's words, never this thread's (wizard-ux issue 1444: the thread's draft showed as the emptied box).
     const ta0 = el.querySelector('textarea'), oldTa = ta0 && !ta0.closest?.('[data-chchanform]') ? ta0 : null;

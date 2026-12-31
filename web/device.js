@@ -434,7 +434,7 @@
     const out = {};
     for (const k of Object.keys(w.wins)) {
       if (w.wins[k].app !== 'chats') continue;
-      const c = w.chatState(k);
+      const c = w.chatState(k); if (globalThis.WizCore?.taskLinks?.isBox(c.draftFor)) continue; // a linked task's words: kept under that task already (wizard-ux issue 3378)
       const ta = document.querySelector(`[data-win="${k}"] .ch-compose textarea`);
       const draft = ta ? ta.value : c.draft || '';
       const files = (c.files || []).filter(f => f.id && !f.uploading).map(({ id, name, mime, bytes }) => ({ id, name, mime, bytes }));

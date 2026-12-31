@@ -7,6 +7,7 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+const CHATS = read('web/core/chats.js'), cut = (from, to) => CHATS.slice(CHATS.indexOf(from), CHATS.indexOf(to, CHATS.indexOf(from)));
 const A = '11111111-1111-4111-8111-111111111111', B = '22222222-2222-4222-8222-222222222222', T = 1.8e12;
 const iso = ms => new Date(ms).toISOString(), tick = () => new Promise(r => setTimeout(r, 0));
 const task = (id, title, status, text, replies = [{ reply: 'm4', at: iso(T) }]) => ({ id, title, completed: false, status, replies, work: { now: { status, text, at: iso(T) }, earlier: [] } });
@@ -22,23 +23,24 @@ function box({ on = true, agents = {}, tasks = [task(A, 'Welcome line', 'ready_f
   ctx.window = ctx.globalThis = ctx; ctx.WizCanOpen = id => id === 'tasks';
   vm.runInContext(read('web/core/chat-kit.js'), ctx); vm.runInContext(read('web/core/chats-tasklinks.js'), ctx);
   const KIT = ctx.WosChat, W = { w1: { id: 'w1', thread: 'c1' } }, CH = { w1: { draft: '', files: [], turns } }, ch = id => CH[id];
-  let TL; // the shell's own three draft helpers (core/chats.js), over the real store
-  const key = w => TL.box(w.thread), loadDraft = w => { const d = KIT.drafts.get(key(w)); Object.assign(ch(w.id), { draftFor: key(w), draft: d.text, files: d.files }); };
-  const saveDraft = id => { const c = ch(id); if (c.draftFor === key(W[id])) KIT.drafts.set(c.draftFor, c.draft, c.files); };
-  TL = ctx.WizCore.chatsParts.tasklinks({ CH, ch, chanFace: n => ({ label: n }), clip: (s, n) => String(s).slice(0, n), elOf: () => null, esc: KIT.esc, isWorking: () => false, jumpToMessage() {}, KIT, loadDraft, saveDraft, OUTBOX: null,
-    LIVE: { agentOf: sid => agents[sid] || '', session: () => null }, renderThreadLive() {}, renderThreadNow() {}, toast: (_, t) => st.toasts.push(t), W });
+  const el = { w1: { dataset: {}, querySelector: () => null, getClientRects: () => [1] } }, rec = { sid: '' }, toast = (_, t) => st.toasts.push(t);
+  // The shell's own draft helpers, as core/chats.js has them, over the real store.
+  Object.assign(ctx, { W, CH, ch, KIT, INC: null, PREVIEW: {}, fileUrl: id => '/f/' + id, winAgent: () => '', chanDraftKey: () => '', elOf: id => el[id] || null, toast });
+  const { draftKey, loadDraft, saveDraft, setDraft } = vm.runInContext(`(() => { ${cut('  const draftKey = w =>', '\n  function saveDraft(wid)')}\n${cut('  function saveDraft(wid)', '\n')}\n${cut('  function setDraft(', '\n  }\n')}\n}\nreturn { draftKey, loadDraft, saveDraft, setDraft }; })()`, ctx);
+  const TL = ctx.WizCore.taskLinks = ctx.WizCore.chatsParts.tasklinks({ H: { recordingFor: () => rec.sid }, CH, ch, chanFace: n => ({ label: n }), clip: (s, n) => String(s).slice(0, n), elOf: id => el[id] || null, esc: KIT.esc, isWorking: () => false, jumpToMessage() {}, KIT, loadDraft, saveDraft, OUTBOX: null,
+    LIVE: { agentOf: sid => agents[sid] || '', session: () => null }, renderThreadLive() {}, renderThreadNow() {}, toast, W });
   loadDraft(W.w1);
   const tap = (sel, data = {}) => TL.click({ target: { closest: s => s === sel ? { dataset: data } : null } }, W.w1);
-  const type = t => { CH.w1.draft = t; saveDraft('w1'); };
+  const type = t => { CH.w1.draft = t; saveDraft('w1'); }, text = key => KIT.drafts.get(key).text;
   const show = async () => { TL.links(W.w1, turns); await tick(); await tick(); return TL.links(W.w1, turns); };
-  return { TL, KIT, W, CH, st, tap, type, show, store };
+  return { TL, KIT, W, CH, st, tap, type, show, store, ctx, rec, text, draftKey, loadDraft, saveDraft, setDraft };
 }
 const open = (b, id) => b.tap('[data-tlopen]', { tlopen: id });
 
 test('switch off: nothing is asked, drawn, handed over or targeted', async () => {
   const b = box({ on: false });
   assert.equal(await b.show(), null); assert.equal(b.st.asked.length, 0); assert.equal(open(b, A), false);
-  assert.equal(b.TL.take('c1', { key: 'tasks:' + A, title: 'Welcome line' }), false); assert.equal(b.TL.box('c1'), 'direct:c1'); assert.equal(b.TL.reply('c1'), null); assert.equal(b.TL.panel(b.W.w1, null).html, '');
+  assert.equal(b.TL.take('c1', { key: 'tasks:' + A, title: 'Welcome line' }), false); assert.equal(b.TL.boxKey(b.W.w1), ''); assert.equal(b.TL.reply('c1'), null); assert.equal(b.TL.panel(b.W.w1, null).html, '');
 });
 
 test('the links stand on the reply they came from, by its id, named and with their own status', async () => {
@@ -76,11 +78,11 @@ test('a task that is gone, or no longer his to read, shows nothing and takes not
   for (const lose of [b => { b.st.tasks = []; }, b => { b.st.status = 403; }]) {
     const b = box(); await b.show(); open(b, A); b.type('Keep 2'); lose(b);
     const more = [...turns, { u: { text: 'x', at: T + 1 }, a: { id: 'm6', text: 'y', at: T + 2 } }]; b.TL.links(b.W.w1, more); await tick(); await tick();
-    assert.equal(b.TL.links(b.W.w1, more), null); assert.equal(b.TL.panel(b.W.w1, null).html, ''); assert.equal(b.TL.refuse('c1'), true); assert.match(b.st.toasts[0], /no longer available/);
-    assert.ok(!b.TL.label(b.TL.reply('c1')).includes('Welcome line')); assert.equal(b.CH.w1.draft, 'Keep 2'); b.TL.clear(b.W.w1); assert.equal(b.TL.refuse('c1'), false);
+    assert.equal(b.TL.links(b.W.w1, more), null); assert.equal(b.TL.panel(b.W.w1, null).html, ''); assert.equal(b.TL.refuse('c1', b.TL.reply('c1')), true); assert.match(b.st.toasts[0], /no longer available/);
+    assert.ok(!b.TL.label(b.TL.reply('c1')).includes('Welcome line')); assert.equal(b.CH.w1.draft, 'Keep 2'); b.TL.clear(b.W.w1); assert.equal(b.TL.refuse('c1', b.TL.reply('c1')), false);
   }
   const b = box(); await b.show(); open(b, A); b.st.down = true; b.TL.links(b.W.w1, turns.slice(0, 1)); await tick(); await tick();
-  assert.equal(b.TL.refuse('c1'), false); assert.ok(b.TL.links(b.W.w1, turns));
+  assert.equal(b.TL.refuse('c1', b.TL.reply('c1')), false); assert.ok(b.TL.links(b.W.w1, turns));
 });
 
 test('Reply to task from the Tasks app opens on that task; a plain open is the general chat unless words wait', async () => {
@@ -91,8 +93,10 @@ test('Reply to task from the Tasks app opens on that task; a plain open is the g
 });
 
 test('Edit on an unsent message puts the box back where it was written', async () => {
-  const b = box(); await b.show(); b.TL.back('c1', { key: 'task:' + A, title: 'Welcome line' }); assert.equal(b.TL.box('c1'), `task:${A}:c1`);
-  b.TL.back('c1', null); assert.equal(b.TL.box('c1'), 'direct:c1');
+  const b = box(); await b.show(); open(b, B); b.type('half a thought'); const r = { key: 'task:' + A, title: 'Welcome line' };
+  const key = b.TL.back('c1', r); assert.equal(key, `task:${A}:c1`); b.KIT.drafts.set(key, 'Keep 2', []); b.TL.show('c1', r);
+  assert.equal(b.TL.boxKey(b.W.w1), key); assert.equal(b.CH.w1.draft, 'Keep 2'); assert.equal(b.text(`task:${B}:c1`), 'half a thought');
+  assert.equal(b.TL.back('c1', null), ''); assert.equal(b.TL.boxKey(b.W.w1), ''); assert.equal(b.CH.w1.draft, '');
 });
 
 test('the main agent, a host profile, a container and a restricted agent: the same links, asked for as that agent', async () => {
@@ -109,15 +113,68 @@ test('a voice take for a task that went meanwhile is refused; one for the chat o
   assert.equal(b.TL.refuse('c1', r), true); assert.equal(b.TL.refuse('c1', null), false); assert.equal(b.TL.refuse('c1', { key: 'task:' + B }), false);
 });
 
-test('Stop puts a message back in the box it was written in, whatever the box is on now', async () => {
-  const b = box(); await b.show(); open(b, A);
-  assert.equal(b.TL.boxFor('c1', null), 'direct:c1'); assert.equal(b.TL.boxFor('c1', { key: 'task:' + B }), `task:${B}:c1`); assert.equal(b.TL.boxFor('__new__', null), ''); assert.equal(box({ on: false }).TL.boxFor('c1', null), '');
-});
 
 test('Reply to task on a chat read before the task was linked waits for the answer instead of calling it gone', async () => {
   const b = box({ tasks: [] }); await b.show(); b.st.tasks = [task(B, 'Setup screen', 'working', 'x')];
-  b.TL.take('c1', { key: 'tasks:' + B, title: 'Setup screen' }); assert.equal(b.TL.refuse('c1'), false); await tick(); await tick();
-  assert.equal(b.TL.refuse('c1'), false); assert.ok(b.TL.links(b.W.w1, turns)); assert.equal(b.st.asked.length, 2);
+  b.TL.take('c1', { key: 'tasks:' + B, title: 'Setup screen' }); assert.equal(b.TL.refuse('c1', b.TL.reply('c1')), false); await tick(); await tick();
+  assert.equal(b.TL.refuse('c1', b.TL.reply('c1')), false); assert.ok(b.TL.links(b.W.w1, turns)); assert.equal(b.st.asked.length, 2);
   // Opened again with nothing new in it: read again.
   b.TL.opened('w1', 'c1'); b.TL.links(b.W.w1, turns); assert.equal(b.st.asked.length, 3);
+});
+
+/* The one rule: a draft key looked up anywhere is the chat's own; a task's words leave only by its own Send, or by the
+ * take pinned to it. Each case below runs the real reader (core/chats-send.js, core/chats-agentrows.js, core/chats.js)
+ * with the box on a task that has words and a file, and the chat's own draft behind it. */
+const KEY = `task:${A}:c1`, WORDS = 'Keep 2, but name the call.', OWN = 'for the chat';
+async function onTask() {
+  const b = box(), sent = []; await b.show(); b.type(OWN); open(b, A); b.CH.w1.files = [{ id: 'f1', name: 'a.png' }]; b.type(WORDS);
+  const any = over => new Proxy(over, { get: (o, k) => k in o ? o[k] : () => undefined });
+  Object.assign(b.ctx.document, { createElement: () => ({ setAttribute() {}, addEventListener() {} }), body: { appendChild() {} } });
+  b.ctx.WizLive = null; for (const f of ['chats-send', 'chats-daily', 'chats-agentrows']) vm.runInContext(read(`web/core/${f}.js`), b.ctx);
+  const live = { session: () => null, agentOf: () => '', cancelSend: null, chanDaily: { today: async () => ({ sessionId: 'c2' }), read() {}, state: () => null } };
+  const OUTBOX = { fail: false, enqueue: async o => { if (OUTBOX.fail) throw new Error('full'); sent.push(o); return { id: 'o1', sessionId: o.sessionId, durable: true }; }, remove: async () => {} };
+  const deps = { ch: id => b.CH[id], CH: b.CH, W: b.W, KIT: b.KIT, INC: null, H: {}, hosted: new Map(), keepThreadOpen: () => true, LIVE: live, OUTBOX, PEND: null, pendRef: f => f, chanDraftKey: () => '', winAgent: () => '', elOf: () => null, hasContent: (t, f = []) => !!t.trim() || f.length > 0,
+    draftKey: b.draftKey, loadDraft: b.loadDraft, saveDraft: b.saveDraft, setDraft: b.setDraft, toast: (_, t) => b.st.toasts.push(t), dailyOn: () => true, chatVars: {}, leaveAfterSend: () => false, isWorking: () => false, joinWords: (x, y) => [x, y].filter(Boolean).join('\n') };
+  deps.openChat = (wid, sid) => { b.saveDraft(wid); b.W[wid].thread = sid; b.loadDraft(b.W[wid]); rows.dailyClaim(b.W[wid], sid); };
+  const rows = b.ctx.WizCore.chatsParts.agentrows(any(deps)); rows.bindLate?.({ elOf: () => null, hasContent: deps.hasContent });
+  const send = b.ctx.WizCore.chatsParts.send(any({ ...deps, dailyTarget: rows.dailyTarget }));
+  const kept = () => { assert.equal(b.text(KEY), WORDS); assert.deepEqual([...b.KIT.drafts.get(KEY).files].map(f => f.id), ['f1']); };
+  return Object.assign(b, { send, rows, sent, live, OUTBOX, kept });
+}
+
+test('the chat’s own draft key never answers for a task: a take, a tapped pick, a put-back, Stop and Daily leave it alone', async () => {
+  const cases = {
+    'a take of the chat’s own box': b => { const t = b.send.takeComposer('w1', 'c1'); assert.equal(t.text, OWN); assert.equal(t.reply, null); assert.equal(b.CH.w1.draft, WORDS); b.kept(); t.putBack(); assert.equal(b.text('direct:c1'), OWN); },
+    'a tapped pick': async b => { await b.send.sendChat('w1', 'Yes, please'); assert.equal(b.sent[0].text, 'Yes, please'); assert.equal(b.sent[0].files.length, 0); assert.equal(b.sent[0].reply, undefined); assert.equal(b.CH.w1.draft, WORDS); assert.equal(b.text('direct:c1'), OWN); },
+    'a pick that could not be saved': async b => { b.OUTBOX.fail = true; await b.send.sendChat('w1', 'Yes, please'); assert.equal(b.text('direct:c1'), 'Yes, please\n' + OWN); },
+    'Stop on a message of the chat': async b => { b.live.cancelSend = async () => ({ outcome: 'cancelled', items: [{ id: 'x', kind: 'reply', sessionId: 'c1', text: 'stopped' }] }); b.send.stopPendingSend(b.W.w1, 'c1', ''); await tick(); await tick(); assert.equal(b.text('direct:c1'), 'stopped\n' + OWN); },
+    'Daily moving to a new day': async b => { b.W.w1.daily = { id: 'daily', agent: '' }; assert.equal(await b.rows.dailyTarget(b.W.w1), 'c2'); assert.equal(b.W.w1.thread, 'c2'); assert.equal(b.text('direct:c2'), OWN); assert.equal(b.text('direct:c1'), ''); },
+    'words put into the chat’s box': b => { b.setDraft('w1', 'from elsewhere', []); assert.equal(b.text('direct:c1'), 'from elsewhere'); assert.equal(b.TL.boxKey(b.W.w1), ''); },
+  };
+  for (const [name, run] of Object.entries(cases)) { const b = await onTask(); await run(b); assert.equal(b.text(KEY), WORDS, name); b.kept(); }
+});
+
+test('a Send for a task carries that task, its words and its file, and leaves the chat’s draft; unsaved, it all goes back', async () => {
+  const b = await onTask(), task = b.TL.reply('c1'); b.W.w1.daily = { id: 'daily', agent: '' }; // (also in a Daily chat: it stays in its own chat)
+  b.OUTBOX.fail = true; await b.send.sendChat('w1', WORDS, undefined, null, { task }); b.kept(); assert.equal(b.CH.w1.draft, WORDS);
+  b.OUTBOX.fail = false; await b.send.sendChat('w1', WORDS, undefined, null, { task });
+  assert.equal(b.sent.length, 1); assert.equal(b.sent[0].sessionId, 'c1'); assert.equal(b.sent[0].reply.key, 'task:' + A); assert.equal(b.sent[0].files.length, 1);
+  assert.equal(b.text(KEY), ''); assert.equal(b.text('direct:c1'), OWN); assert.equal(b.TL.boxKey(b.W.w1), KEY);
+});
+
+test('a take goes to the task the box was on when it started; until then the box stays there; every part of it names the task', async () => {
+  const b = await onTask(), pinned = b.TL.pin({ thread: 'c1' }); assert.equal(pinned, KEY); b.rec.sid = 'c1';
+  open(b, B); assert.equal(b.TL.leave(b.W.w1), false); assert.equal(b.TL.boxKey(b.W.w1), KEY); assert.match(b.st.toasts.at(-1), /voice note first/);
+  b.rec.sid = ''; open(b, B); assert.equal(b.TL.boxKey(b.W.w1), `task:${B}:c1`); // moved while it is transcribed
+  const seal = b.send.takeComposer('w1', 'c1', pinned); assert.equal(seal.text, WORDS); assert.equal(seal.reply.key, 'task:' + A); assert.equal(b.text('direct:c1'), OWN);
+  seal.putBack(); b.kept(); assert.equal(b.CH.w1.draft, '');
+  const again = b.send.takeComposer('w1', 'c1', pinned); await b.send.sendChat('w1', 'said', 'voice', null, { sid: 'c1', seal: again }); await b.send.sendChat('w1', 'the rest', 'voice', null, { sid: 'c1', seal: false, task: again.reply });
+  assert.deepEqual(b.sent.map(x => x.reply.key), ['task:' + A, 'task:' + A]); assert.equal(b.sent[0].text, WORDS + '\n\nsaid'); assert.equal(b.sent[1].files.length, 0); assert.equal(b.text('direct:c1'), OWN);
+});
+
+test('no access answered while a second read was asked for: a failed second read brings nothing back', async () => {
+  const b = box(); await b.show(); let n = 0;
+  b.ctx.fetch = async () => { if (n++) throw new Error('offline'); return { ok: false, status: 403 }; };
+  b.TL.links(b.W.w1, turns.slice(0, 1)); b.TL.links(b.W.w1, turns); for (let i = 0; i < 6; i++) await tick();
+  assert.equal(n, 2); assert.equal(b.TL.links(b.W.w1, turns), null);
 });

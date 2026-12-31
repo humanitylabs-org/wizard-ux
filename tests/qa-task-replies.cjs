@@ -18,7 +18,7 @@ fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3;
 const SID = 'qa-mac', WELCOME = '11111111-1111-4111-8111-111111111111', SETUP = '22222222-2222-4222-8222-222222222222';
 const T0 = now - 120 * M; // the chat's first message
-const WORDS = 'Keep 2, but name the call.';
+const WORDS = 'Keep 2, but name the call.', SAID = 'And make it one line shorter';
 const AGENTS = [{ id: 'hermes', label: 'Nebula', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'a', hue: 260 } }];
 const chat = () => [
   ...Array.from({ length: 9 }, (_, i) => [['user', `Question ${i + 1} about the Mac setup`, i * 120], ['assistant', `Answer ${i + 1}. ${'It fits on every screen we tried so far. '.repeat(5)}`, i * 120 + 30]]).flat(),
@@ -32,14 +32,14 @@ const links = () => [
     work: { now: { status: 'working', text: 'Trying the button at 150% text', at: iso(T0 + 6055e3) }, earlier: [] } },
 ];
 (async () => {
-  const browser = await chromium.launch(), report = [];
+  const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] }), report = [];
   try {
     for (const shell of SHELLS) {
       const phone = shell === 'phone', entry = { shell, errors: [], refused: [], runs: [], steers: 0, writes: [], linkReads: 0 }, st = { tasks: links(), mode: 'ok', msgs: chat(), status: 'completed' };
       const stem = `${shell}${ON ? '' : '-off'}`;
       const raw = () => ({ id: SID, title: 'Mac onboarding', runtime: 'direct', status: st.status, ...(st.status === 'running' ? { runId: 'run-live', run_id: 'run-live' } : {}), message_count: st.msgs.length, messageCount: st.msgs.length, lastUserAt: iso(T0 + 6000e3), last_active: (st.at || now - 5 * M) / 1000, last_assistant_at: iso(st.at || now - 5 * M), updated_at: iso(st.at || now - 5 * M), updatedAt: iso(st.at || now - 5 * M), createdAt: iso(T0), model: 'synthetic-main', provider: 'openai-codex', preview: 'I’d use the second line.' });
       const other = { ...raw(), id: 'qa-plain', title: 'Garden plan', status: 'completed', runId: undefined, run_id: undefined };
-      const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : shell === 'narrow' ? { width: 1000, height: 800 } : { width: 1440, height: 900 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block',
+      const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : shell === 'narrow' ? { width: 1000, height: 800 } : { width: 1440, height: 900 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', permissions: ['microphone'],
         ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
       try {
         await context.routeWebSocket('**/*', w => w.close());
@@ -64,6 +64,7 @@ const links = () => [
             st.msgs.push(['user', String(b.input || ''), (Date.now() - T0) / 1000]);
             return r.fulfill({ status: 202, json: { run_id: 'run-' + entry.runs.length, status: 'queued', user_message_id: 'm' + st.msgs.length } });
           }
+          if (method === 'POST' && /\/(transcribe|transcriptions|stt)\b/.test(p)) return r.fulfill({ json: { text: SAID, transcript: SAID } });
           if (p.includes('/v1/runs')) return r.fulfill({ json: { run_id: p.split('/').pop(), session_id: SID, status: st.status === 'running' ? 'running' : 'completed' } });
           if (!['GET', 'HEAD'].includes(method)) {
             let b = null; try { b = q.postDataJSON(); } catch (_) {}
@@ -72,7 +73,7 @@ const links = () => [
             return r.fulfill({ json: { ok: true, ...(b && typeof b === 'object' ? b : {}) } });
           }
           if (p === prefix + 'installed-apps.json') return r.fulfill({ json: { apps: [] } });
-          if (p === '/wizard/v1/bootstrap') return r.fulfill({ json: { bootstrap: 1, settings: {}, capabilities: {}, endpoints: { apps: '/wizard/v1/apps' } } });
+          if (p === '/wizard/v1/bootstrap') return r.fulfill({ json: { bootstrap: 1, settings: {}, capabilities: { voice: true }, endpoints: { apps: '/wizard/v1/apps', transcribe: '/wizard/voice/transcribe' } } });
           if (p === '/wizard/v1/apps') return r.fulfill({ json: { apps: [{ id: 'tasks', name: 'Tasks', type: 'service', source: 'apps.json', url: '/tasks/', provides: ['task-list'] }] } });
           if (p.startsWith(prefix)) {
             const f = decodeURIComponent(p.slice(prefix.length) || 'index.html'), abs = path.resolve(web, f);
@@ -154,6 +155,18 @@ const links = () => [
         assert.equal(entry.runs[0].input.trim(), 'Yes, please'); assert.equal(entry.runs[0].files.length, 0); assert.equal(await page.evaluate(k => window.WosChat.drafts.get(k).text, `task:${WELCOME}:${SID}`), WORDS);
         last[1] = plain; st.msgs.push(['assistant', 'I will check that too.', (Date.now() - T0) / 1000 + 1]); entry.runs.length = 0; await nap(600);
         if (!(await linksOf()).length) await openThread(SID); await tap(`[data-tlopen="${WELCOME}"]`); assert.equal((await box()).words, WORDS);
+        // A voice take started on the task goes to that task: until it is sent the box stays there; the chat's own words stay.
+        if (!LIVE_TASKS) {
+          const mic = () => phone ? tap('.ch-compose [data-chmic]') : page.evaluate(() => { window.dispatchEvent(new CustomEvent('wizard:orb', { detail: { action: 'toggle' } })); }); // (the desktop app's orb)
+          const voiceBox = async words => { await tap('.ch-compose textarea'); await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.press('Delete'); if (words) await page.keyboard.type(words); await nap(400); };
+          await voiceBox(''); const tray = (await box()).files; assert.equal(tray, files);
+          await mic(); await nap(1800); await tap('.ch-reply-task [data-chreplyx]'); assert.equal((await box()).to, WTITLE, 'the name stays while his voice is recorded'); await shot('5-voice');
+          await mic(); await wait(async () => entry.runs.length, n => n === 1, 'the take is sent'); const said = entry.runs[0];
+          assert.ok(said.input.includes(SAID) && said.input.includes('Task id: ' + WELCOME), said.input.slice(0, 400)); assert.equal(said.files.length >= files, true);
+          assert.equal(await page.evaluate(k => window.WosChat.drafts.get(k).text, 'direct:' + SID), 'A thought for the whole chat');
+          st.msgs.push(['assistant', 'One line shorter.', (Date.now() - T0) / 1000 + 1]); entry.runs.length = 0; entry.steers = 0; await nap(1200); if (!(await linksOf()).length) await openThread(SID); if ((await box()).to !== WTITLE || !(await view())) await tap(`[data-tlopen="${WELCOME}"]`);
+          await voiceBox(WORDS); await tap('.ch-compose [data-chattach]'); await page.locator('input[data-chfile]').first().setInputFiles(png); await nap(900); assert.equal((await box()).files, files);
+        }
         // Sent once, to this chat, about this task only, and not into the run that is working on the other one.
         st.status = 'running'; await nap(300); await page.evaluate(() => window.WizLive?.refresh?.()); await nap(1500);
         await tap('.ch-compose .ch-send'); await wait(async () => entry.runs.length, n => n === 1, 'one send'); await nap(1500);

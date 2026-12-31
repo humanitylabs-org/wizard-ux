@@ -21,7 +21,7 @@ window.WizCore.chatsParts.tracker = function ({ agentName, agentRec, AGS, byStat
     const safe = (mid || String(at)).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 100) || String(at);
     const r = KIT.reply.clean({ key: `quote:${mid ? 'm' : 't'}${safe}`, title: mine ? 'You' : agentName(agent), message: excerpt, quote: { message_id: mid || null, at, item, role: mine ? 'user' : 'assistant' } });
     if (!r) return;
-    if (globalThis.WizCore?.taskLinks?.clear(w)) renderThreadNow(w); // a quoted message is the general chat's (issue 3378)
+    if (globalThis.WizCore?.taskLinks?.boxKey(w)) { if (!globalThis.WizCore.taskLinks.leave(w)) return; renderThreadNow(w); } // a quoted message is the general chat's (issue 3378)
     saveDraft(w.id); KIT.drafts.setReply(draftKey(w), r); refreshReply(w.id);
     elOf(w.id)?.querySelector('.ch-compose textarea')?.focus({ preventScroll: true });
   }

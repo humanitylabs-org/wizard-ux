@@ -4,7 +4,9 @@
  *   - a compact named link per task above the reply it belongs to, with the task's own live status;
  *   - the task view: its question, current step or result, beside the chat where there is room, else in front of it;
  *   - the message box's destination: the general chat, or one task. There is one box; each destination has its own saved
- *     draft (KIT.drafts key `task:<task id>:<chat id>`), so words and files never cross.
+ *     draft (KIT.drafts key `task:<task id>:<chat id>`), so words and files never cross. `draftKey` and `composerKey` stay
+ *     the chat's own, always: only what paints, fills or saves the box asks boxKey here, and a message for a task names it
+ *     outright, fixed when Send is tapped (sendChat's opts.task) or when its recording starts (pin).
  * Links come only from GET /tasks/api/tasks/links?chat=<id>: the task's own record of this chat, never a title. What that
  * no longer answers (deleted, no access) is not shown, and a message to it is refused, never sent somewhere else.
  * createChats (core/chats.js) calls this once with the closure names it reads. Loaded before chats.js by both shells.
@@ -12,7 +14,7 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.chatsParts = window.WizCore.chatsParts || {};
-window.WizCore.chatsParts.tasklinks = function ({ CH, ch, chanFace, clip, elOf, esc, isWorking, jumpToMessage, KIT, LIVE, loadDraft, OUTBOX, renderThreadLive, renderThreadNow, saveDraft, toast, W }) {
+window.WizCore.chatsParts.tasklinks = function ({ CH, ch, chanFace, clip, elOf, esc, H, isWorking, jumpToMessage, KIT, LIVE, loadDraft, OUTBOX, renderThreadLive, renderThreadNow, saveDraft, toast, W }) {
   const SWITCH = 'wizard/task-replies', APP = 'tasks', URL_LINKS = '/tasks/api/tasks/links', SAVED = 'wos.task-targets.v1';
   const WIDE = 760, BUSY_MS = 5000, IDLE_MS = 30000;
   const ID = /^[0-9a-f-]{36}$/, WORDS = { needs_input: 'Needs input', ready_for_review: 'Ready for review', working: 'Working', done: 'Done' };
@@ -44,9 +46,9 @@ window.WizCore.chatsParts.tasklinks = function ({ CH, ch, chanFace, clip, elOf, 
       else if ([401, 403, 404, 410].includes(r.status)) { state = 'none'; tasks = []; } // no access (any more): nothing of it stays on screen
     } catch (_) { /* offline or slow: what this page already read stays */ }
     clearTimeout(timer); d.busy = false;
-    if (d.again) void load(sid);
     const sig = state + JSON.stringify(tasks), same = sig === d.sig;
-    Object.assign(d, { state, tasks, sig }); if (same) return;
+    Object.assign(d, { state, tasks, sig }); if (d.again) void load(sid); // (starts from this answer)
+    if (same) return;
     if (on()) for (const w of windowsOn(sid)) renderThreadLive(w);
   }
   // Read when a chat opens and when it gains a turn; after that only while it is on screen: often while something in it
@@ -68,18 +70,25 @@ window.WizCore.chatsParts.tasklinks = function ({ CH, ch, chanFace, clip, elOf, 
   const target = sid => on() && sid ? TARGETS.get(sid) || null : null;
   const keyOf = (id, sid) => `task:${id}:${sid}`;
   const isBox = key => /^task:/.test(key || '');
-  // The draft key of this chat's box as it is now. Off, or no task picked: the chat's own, as ever.
+  // The task box this window's message box is on ('' = the chat's own), and the key of the box in front of this chat.
+  const boxKey = w => { const t = target(w?.thread); return t ? keyOf(t.id, w.thread) : ''; };
   const box = sid => { const t = target(sid); return t ? keyOf(t.id, sid) : 'direct:' + sid; };
   const hasWords = key => { const d = KIT.drafts.get(key); return !!d.text.trim() || d.files.length > 0; };
   // Known to be gone: Tasks answered, and this task is not in the answer. Not reached yet or offline is not "gone".
   const lost = (sid, id) => { const d = DATA.get(sid); return !!d && d.state !== 'wait' && !taskOf(sid, id); };
-  const gone = sid => { const t = target(sid); return !!t && lost(sid, t.id); };
   // What rides with the message (KIT.reply): the task's id and title and what it shows now, quoted after the owner's words.
   function reply(sid) {
-    const t = target(sid); if (!t) return null;
-    const task = taskOf(sid, t.id), now = task?.now, lost = gone(sid);
+    const t = target(sid); return t ? replyTo(sid, t) : null;
+  }
+  // The same for a take pinned to a task's box, wherever the box is by now.
+  function replyOf(key) {
+    const m = /^task:([0-9a-f-]{36}):(.+)$/.exec(key || ''); if (!m) return null;
+    const t = target(m[2]); return replyTo(m[2], t?.id === m[1] ? t : { id: m[1], title: '' });
+  }
+  function replyTo(sid, t) {
+    const task = taskOf(sid, t.id), now = task?.now, missing = lost(sid, t.id);
     const message = [task?.status && `${WORDS[task.status]}${now?.text ? `: ${now.text}` : ''}`, now?.detail, ...(now?.items || []).map((x, i) => `${i + 1}. ${x}`), `Task id: ${t.id}`].filter(Boolean).join('\n');
-    return { key: 'task:' + t.id, title: lost ? 'Task' : task?.title || t.title || 'Task', message, task: true, gone: lost };
+    return { key: 'task:' + t.id, title: missing ? 'Task' : task?.title || t.title || 'Task', message, task: true, gone: missing };
   }
   // A photo still uploading belongs to the box it was added to: its live tray waits in chanTrays, as a channel's does.
   function point(sid, t) {
@@ -96,6 +105,14 @@ window.WizCore.chatsParts.tasklinks = function ({ CH, ch, chanFace, clip, elOf, 
     }
   }
   function pick(w, id) { const t = taskOf(w.thread, id); if (t) point(w.thread, { id: t.id, title: t.title }); }
+  // A voice take into this chat goes where the box was when it started: until it is sent or cancelled the box stays there,
+  // so the name above it is always where the recording goes.
+  const taking = sid => !!sid && [H?.recordingFor?.(), H?.voiceInto?.()].includes(sid);
+  const stay = sid => { if (!taking(sid)) return false; toast('!', 'Send or cancel your voice note first', 2600); return true; };
+  // What a take starting in this window is pinned to: the task its box is on; undefined = the chat itself.
+  const pin = w => boxKey(w) || undefined;
+  // ×, or Reply to a message: the owner's own way back to the chat.
+  const leave = w => !!boxKey(w) && !stay(w.thread) && clear(w);
   function clear(w) { if (!target(w?.thread)) return false; point(w.thread, null); ch(w.id).taskView = null; return true; }
 
   /* ---- the links ---- */
@@ -174,7 +191,7 @@ window.WizCore.chatsParts.tasklinks = function ({ CH, ch, chanFace, clip, elOf, 
   // Back to the chat. Words waiting for the task keep the box on it (its name stays above them); an empty box is the chat's.
   function close(w) {
     const v = views(w); if (!v) return false;
-    ch(w.id).taskView = null; saveDraft(w.id); if (!hasWords(box(w.thread))) point(w.thread, null);
+    ch(w.id).taskView = null; saveDraft(w.id); if (!hasWords(box(w.thread)) && !taking(w.thread)) point(w.thread, null);
     renderThreadNow(w); inEl(w, `[data-tlopen="${v.id}"]`)?.focus({ preventScroll: true });
     return true;
   }
@@ -185,11 +202,11 @@ window.WizCore.chatsParts.tasklinks = function ({ CH, ch, chanFace, clip, elOf, 
   function click(e, w) {
     if (!on() || !w) return false;
     const hit = s => e.target.closest(s), v = views(w);
-    const go = hit('[data-tlopen]'); if (go) { if (v?.id === go.dataset.tlopen) close(w); else open(w, go.dataset.tlopen)?.focus({ preventScroll: true }); return true; }
+    const go = hit('[data-tlopen]'); if (go) { if (v?.id === go.dataset.tlopen) close(w); else if (target(w.thread)?.id === go.dataset.tlopen || !stay(w.thread)) open(w, go.dataset.tlopen)?.focus({ preventScroll: true }); return true; }
     if (!hit('.ch-tlp')) return false;
     if (hit('[data-tlclose]')) { close(w); return true; }
     const st = hit('[data-tlstep]'), order = ch(w.id).taskOrder || [];
-    if (st) { const by = +st.dataset.tlstep, id = order[order.indexOf(v?.id) + by]; if (id) { open(w, id); const b = inEl(w, `[data-tlstep="${by}"]`); (b?.disabled ? inEl(w, '.ch-tlp') : b)?.focus({ preventScroll: true }); } return true; }
+    if (st) { const by = +st.dataset.tlstep, id = order[order.indexOf(v?.id) + by]; if (id && !stay(w.thread)) { open(w, id); const b = inEl(w, `[data-tlstep="${by}"]`); (b?.disabled ? inEl(w, '.ch-tlp') : b)?.focus({ preventScroll: true }); } return true; }
     if (hit('[data-tlsteps]')) { v.steps = !v.steps; renderThreadNow(w); inEl(w, '[data-tlsteps]')?.focus({ preventScroll: true }); return true; }
     if (hit('[data-tlsource]')) {
       const r = taskOf(w.thread, v?.id)?.replies.at(-1), c = ch(w.id), t = r && (c.turns || [])[turnFor(c.turns || [], r)]?.a;
@@ -212,21 +229,27 @@ window.WizCore.chatsParts.tasklinks = function ({ CH, ch, chanFace, clip, elOf, 
   function opened(wid, sid) {
     ch(wid).taskView = null; if (DATA.has(sid)) dataOf(sid).turns = ''; // opened again: its links are read again
     const t = target(sid); if (!t) return;
-    if (t.held) delete t.held; else if (!hasWords(box(sid))) { TARGETS.delete(sid); keepTargets(); }
-  }
-  // An unsent message going back into the box (Edit, Stop): to the destination it was written for.
-  function back(sid, r) {
-    if (!on() || !sid) return '';
-    const id = idIn(r);
-    if (id) point(sid, { id, title: str(r.title, 240) }); else point(sid, null);
-    return box(sid);
+    if (t.held) delete t.held; else if (!hasWords(box(sid)) && !taking(sid)) { TARGETS.delete(sid); keepTargets(); }
   }
   const idIn = r => /^task:([0-9a-f-]{36})$/.exec(r?.key || '')?.[1] || '';
-  const boxFor = (sid, r) => !on() || !sid || sid === '__new__' ? '' : idIn(r) ? keyOf(idIn(r), sid) : 'direct:' + sid;
-  // Refused before anything leaves the box; the words stay in it. `r`: what a voice take carries, taken at its Send.
-  function refuse(sid, r) { if (r === undefined ? !gone(sid) : !(on() && idIn(r) && lost(sid, idIn(r)))) return false; toast('!', 'This task is no longer available · your words are kept. Tap × to write in the chat', 4200); return true; }
+  // The task box a message was written in ('' = the chat's own, or switched off).
+  const keyFor = (sid, r) => on() && sid && sid !== '__new__' && idIn(r) ? keyOf(idIn(r), sid) : '';
+  // An unsent message about to be edited (Edit): the task box it goes back to, or '' with the box on the chat itself.
+  function back(sid, r) {
+    for (const w of windowsOn(sid)) saveDraft(w.id);
+    const key = keyFor(sid, r); if (!key && target(sid)) point(sid, null);
+    return key;
+  }
+  // Its words are in that box now: bring the box there.
+  function show(sid, r) {
+    if (!keyFor(sid, r)) return;
+    point(sid, { id: idIn(r), title: str(r.title, 240) });
+    for (const w of windowsOn(sid)) { const el = elOf(w.id); if (el) delete el.dataset.draftFor; loadDraft(w); renderThreadNow(w); }
+  }
+  // Refused before anything leaves the box; the words stay in it. `r`: the task the message or take is for.
+  function refuse(sid, r) { if (!(on() && idIn(r) && lost(sid, idIn(r)))) return false; toast('!', 'This task is no longer available · your words are kept. Tap × to write in the chat', 4200); return true; }
   const label = r => `<div class="ch-reply ch-reply-task${r.gone ? ' is-gone' : ''}" data-chreply role="group" aria-label="Replying to the task ${esc(clip(r.title, 120))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v3"/></svg><span class="ch-reply-t"><b>${r.gone ? 'This task is no longer available' : esc(clip(r.title, 120))}</b></span><button type="button" class="ch-reply-x" data-chreplyx aria-label="Stop replying to this task and write in the chat" title="Back to the chat">×</button></div>`;
   const hasDraft = sid => on() && [...(KIT.drafts.keys?.() || [])].some(k => isBox(k) && k.endsWith(':' + sid));
   window.addEventListener('wos:tweak-choice', () => { for (const id of Object.keys(CH)) { const w = W[id]; if (w?.thread && elOf(id)) { const c = ch(id); if (c.draftFor && c.draftFor !== box(w.thread) && isBox(c.draftFor)) c.taskView = null; renderThreadLive(w); } } });
-  return { back, box, boxFor, clear, click, closeTop, hasDraft, isBox, label, links, on, opened, painted, panel, refuse, reply, shownView, take, target };
+  return { back, boxKey, clear, click, closeTop, hasDraft, isBox, keyFor, label, leave, links, on, opened, painted, panel, pin, refuse, reply, replyOf, show, shownView, take, target };
 };
