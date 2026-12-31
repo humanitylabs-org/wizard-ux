@@ -98,6 +98,8 @@ test('a background task that asks or failed is in Inbox as its own chat, until h
     assert.equal(lists(unanswered, facts({ needs: [ask] }), { smart }), 'inbox', `Smart inbox ${smart}`);
     assert.equal(lists(unanswered, facts({ needs: [ask], on: false }), { smart }), 'sent');
   }
+  assert.equal(lists(unanswered, facts({ needs: [ask], votedOut: T0 + 1000 }), { votes: { kept: () => 'sent' } }), 'inbox', 'an older Didn\'t need me does not hide a new failure');
+  assert.equal(lists(unanswered, facts({ needs: [ask], votedOut: T0 + 3000 }), { votes: { kept: () => 'sent' } }), 'sent', 'voted out after it');
   const f = facts({ needs: [ask] });
   assert.equal(f.waits(chat({ lastUserAt: at(5000) })), null, 'answered');
   assert.equal(f.waits(chat({ archived: true })), null);

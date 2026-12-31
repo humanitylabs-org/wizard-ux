@@ -493,8 +493,9 @@ const wantedResult = s => otherAgentRow(s) || transcriptionRow(s);
 function smartPlace(s, rows, { needs, working, pinned = () => false, vote = () => '', learned = () => '', kept = () => '', answers = false, started = () => false, recap = () => false, placed = () => false, waits = () => false }) {
   if (inboxFailed(s) || ['waiting_for_approval', 'unknown'].includes(s?.status)) return 'inbox';
   if (working(s) && !helperAsk(s, needs)) return 'sent';
-  // Issue 3383: he put this finished chat in Inbox himself (Send to inbox from Sent): it wins over the guesses below.
-  if (placed(s)) return 'inbox';
+  // Issue 3383: he put this finished chat in Inbox himself (Send to inbox from Sent), or its background task asks him or
+  // failed. Both facts lapse at a later Didn't need me, so they win over an older vote and the guesses below.
+  if (placed(s) || waits(s)) return 'inbox';
   const voted = vote(s); if (voted === 'inbox' || voted === 'sent') return voted;
   const last = Array.isArray(rows) && rows.length ? newestRow(rows) : null;
   // Issue 2377: his vote sticks to the thread (kept: his newest vote on it, which does not lapse when the agent writes
@@ -503,7 +504,7 @@ function smartPlace(s, rows, { needs, working, pinned = () => false, vote = () =
   const held = kept(s);
   if (held === 'inbox') return 'inbox';
   if (held === 'sent' && s?.attention?.state !== 'needs_you' && last?.state !== 'failed') return 'sent';
-  if (needs(s) || waits(s)) return 'inbox'; // (waits: its background task asks or failed, issue 3383)
+  if (needs(s)) return 'inbox';
   // Issue 1977: a check ask waits on his judgment: Inbox (green, not amber; still in catch me up).
   if (s?.attention?.state === 'check' && !silentReply(s)) return 'inbox';
   if (last?.state === 'failed') return 'inbox';

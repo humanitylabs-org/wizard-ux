@@ -156,7 +156,8 @@ window.WizCore.chatsParts.running = function ({ actUndo, ago, ch, CH, chanStore,
   }
   function bgWaits(s) {
     if (!s?.id || s.archived || !bgOn() || window.WizChatsListModel?.isListWorking?.(s)) return null;
-    return (LIVE.agentInbox?.needs?.(bgAgent(s)) || []).find(r => r.thread === s.id && !(Date.parse(s.lastUserAt || '') > r.updatedAt)) || null;
+    const r = (LIVE.agentInbox?.needs?.(bgAgent(s)) || []).find(x => x.thread === s.id && !(Date.parse(s.lastUserAt || '') > x.updatedAt));
+    return r && !((window.WizCore.attentionVotes?.votedOutAt?.(s) || 0) > r.updatedAt) ? r : null;
   }
   window.WizCore.backgroundLists = Object.freeze({ on: bgOn, placed: bgPlaced, waits: bgWaits, canPlace: bgCanPlace, place: bgPlace, facts: () => bgOn() ? { placed: bgPlaced, waits: s => !!bgWaits(s) } : null });
   // Turned on (here or on another device): ask the box now, so chats hidden before are back in seconds, not at the next beat.
