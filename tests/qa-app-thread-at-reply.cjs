@@ -51,6 +51,8 @@ async function run(b, boundary) {
     return at;
   };
   const item = n => ({ key: `${CAL.id}:task-${n}`, title: `Task ${n}`, message: `Body ${n}` }), close = async () => { await back(p); await nap(900); };
+  const cold = await open({ message: { id: '105' } }, 'cold'); await close();
+  assert.equal(cold.first, '105', `${tag}: also the very first time this chat is read ${JSON.stringify(cold)}`);
   const plain = await open({}, 'plain'); await close();
   assert.ok(plain.thread && plain.first !== '107', `${tag}: without a message it opens as before ${JSON.stringify(plain)}`);
   const byId = await open({ message: { id: '107' }, reply: item(1) }, 'by-id');
