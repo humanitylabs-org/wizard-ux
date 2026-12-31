@@ -248,7 +248,7 @@ window.WizCore.chatsParts.projects = function ({ ago, AGS, attOf, CH, ch, chanAt
       e.stopPropagation();
       if (e.key === 'Escape') { e.preventDefault(); closeSpacePicker(); return; }
       if (e.key !== 'Tab') return;
-      const items = [...wrap.querySelectorAll('button:not(:disabled), input, textarea')], at = items.indexOf(document.activeElement), to = at + (e.shiftKey ? -1 : 1);
+      const items = [...wrap.querySelectorAll('button:not(:disabled), input, textarea')].filter(n => n.getClientRects().length), at = items.indexOf(document.activeElement), to = at + (e.shiftKey ? -1 : 1);
       if (to < 0 || to >= items.length) { e.preventDefault(); items[to < 0 ? items.length - 1 : 0]?.focus(); }
     });
     return { p, wrap };
@@ -283,12 +283,14 @@ window.WizCore.chatsParts.projects = function ({ ago, AGS, attOf, CH, ch, chanAt
     requestAnimationFrame(() => form.elements.name.focus({ preventScroll: true }));
   }
   /* The Project line over a new chat's box: a one-off (None), or a project's chat nothing was sent in yet. Picking moves
-   * the words, files and model to a new chat there. A project of an agent this window is not on keeps its chat. */
+   * the words, files and model to a new chat there. A project of an agent this window is not on keeps its chat.
+   * On the desktop it is a line of text and its menu stands right over it (wizard-ux issue 3382); the phone has a pill and a sheet. */
+  const deskPick = () => document.documentElement.dataset.shell === 'desktop';
   const pickable = w => projectsFor(w).filter(c => (storeAgent(agentHere(w)) === c.agent));
   function newPick(w) {
     if (!on() || !w || !chanStore()) return '';
     const c = fresh(w.thread); if (w.thread !== '__new__' && (!c || listAgent(c) !== winAgent(w))) return '';
-    return `<div class="ch-pjpick"><button type="button" data-pjpick aria-haspopup="dialog" aria-label="Project: ${esc(c ? nameOf(c) : 'None')}. Change"><span>Project</span><b>${esc(c ? nameOf(c) : 'None')}</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button></div>`;
+    return `<div class="ch-pjpick"><button type="button" data-pjpick aria-haspopup="dialog"${deskPick() ? ` aria-expanded="${chatVars.spacePicker?.pick === w.id}"` : ''} aria-label="Project: ${esc(c ? nameOf(c) : 'None')}. Change"><span>Project${deskPick() ? ':' : ''}</span><b>${esc(c ? nameOf(c) : 'None')}</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button></div>`;
   }
   // What the box holds goes along whole: not while a voice note or an upload is still on its way into it.
   function held(w) {
@@ -296,13 +298,32 @@ window.WizCore.chatsParts.projects = function ({ ago, AGS, attOf, CH, ch, chanAt
     if (why) toast('!', why, 2600);
     return !!why;
   }
+  /* Keeps the open menu over its line and inside the chat's pane, also when the window, the pane or the message box
+   * changes size; the line gone (the chat was sent or left elsewhere), the menu goes too. Its choices scroll; in a very short
+   * pane it is only the choices (LOW, tweak.css), and covers its line before it leaves the pane. */
+  function standOver(w, p, wrap) {
+    const GAP = 6, EDGE = 8, LOW = 160, ONE = 52, card = wrap.firstElementChild, line = () => elOf(w.id)?.querySelector('[data-pjpick]');
+    const place = () => {
+      if (chatVars.spacePicker !== p) return;
+      const b = line(), at = b?.getBoundingClientRect(); if (!at?.width) { closeSpacePicker(); return; }
+      const top = Math.max(0, elOf(w.id).getBoundingClientRect().top) + EDGE, bottom = Math.max(at.top - GAP, top + ONE);
+      wrap.classList.toggle('ch-pjs-low', bottom - top < LOW);
+      Object.assign(card.style, { left: at.left + 'px', bottom: innerHeight - bottom + 'px', maxWidth: b.parentElement.getBoundingClientRect().right - at.left + 'px', maxHeight: bottom - top + 'px' });
+    };
+    const size = typeof ResizeObserver === 'function' ? new ResizeObserver(place) : null, el = elOf(w.id);
+    for (const n of [el, el?.querySelector('.ch-msgs')]) if (n) size?.observe(n);
+    window.addEventListener('resize', place);
+    p.off = () => { size?.disconnect(); window.removeEventListener('resize', place); };
+    place();
+  }
   function openPick(w, tab) {
     if (held(w)) return;
     const from = w.thread, cur = fresh(from)?.id || '', opt = (id, t) => `<button type="button" class="ch-fopt${id === cur ? ' on' : ''}" data-pjset="${esc(id)}" aria-pressed="${id === cur}"><span>${esc(t)}</span>${id === cur ? '<b>✓</b>' : ''}</button>`;
-    const { wrap } = sheet(tab, 'Start this chat in', `<div class="ch-space-rows">${opt('', 'None (one-off chat)')}${pickable(w).map(c => opt(c.id, nameOf(c))).join('')}${projectsFor(w).length > pickable(w).length ? '<p class="ch-pj-teach">Another agent’s project starts its chats from its own page.</p>' : ''}</div>`);
+    const { p, wrap } = sheet(tab, 'Start this chat in', `<div class="ch-space-rows">${opt('', 'None (one-off chat)')}${pickable(w).map(c => opt(c.id, nameOf(c))).join('')}${projectsFor(w).length > pickable(w).length ? '<p class="ch-pj-teach">Another agent’s project starts its chats from its own page.</p>' : ''}</div>`);
+    if (deskPick()) { p.pick = w.id; wrap.classList.add('ch-pjs-over'); tab.setAttribute('aria-expanded', 'true'); standOver(w, p, wrap); }
     wrap.addEventListener('click', e => { const b = e.target.closest('[data-pjset]'); if (!b) return; closeSpacePicker(); if (w.thread !== from || b.dataset.pjset === cur) return;
       if (b.dataset.pjset) void chatIn(w, b.dataset.pjset, true); else oneOff(w); });
-    requestAnimationFrame(() => wrap.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true }));
+    requestAnimationFrame(() => { const b = wrap.querySelector('[aria-pressed="true"]'); b?.focus({ preventScroll: true }); if (p.pick) b?.scrollIntoView?.({ block: 'nearest' }); });
   }
   // Takes what the window's box holds out of it.
   function takeWords(w) {
