@@ -447,6 +447,8 @@
     columnActs,
     pick: id => on() && after(pick)(id), openSplit: id => on() && after(openSplit)(id),
     beside: id => on() && beside(id),
+    // a chat the app id opened (its Reply), beside it; false in the narrow window (humanitylabs-org/tasks#9)
+    withChats: id => on() && !barNow() && !!appFor(id) && after(show)(CHATS, id),
     openSide: (id, side) => on() && ['left', 'right'].includes(side) && !!aSplit() && after(place)(id, side),
     lock: side => on() && ['left', 'right'].includes(side) && after(setLock)(side),
     // the other side stays, alone (a side's ✕; the global title bar's one-app button, wizard-ux issue 3219)

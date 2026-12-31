@@ -4,7 +4,8 @@
 // with the browser boundary off and on: WizardApp.nav.hasThread answers true / false / null; openThread with `message`
 // lands on that reply (by its id, or the first reply from a moment on) and stays there, not at the end of the chat; without
 // it the chat opens as before; `replace` puts the item just tapped in place of one waiting beside the draft, and the
-// owner's typed words stay; Back lands on the app.
+// owner's typed words stay; Back lands on the app. In the desktop shell the chat shows beside the app that opened it
+// (1440), or in its place in a narrow window (900), never under it.
 // QA_OUT=<dir> saves screenshots; QA_WIDTH=412 for other phone widths; QA_WEB=<web dir> tries another build.
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { context, CAL, ORIGIN, PREFIX, BASE, nap } = require('./qa-app-orb-chats.cjs');
@@ -14,7 +15,7 @@ const text = n => Array.from({ length: 8 }, (_, i) => `Answer ${n}, line ${i + 1
 const ROWS = Array.from({ length: 12 }, (_, i) => [{ id: 100 + i * 2, role: 'user', content: 'Question ' + i, timestamp: (start + i * 6e5) / 1000 }, { id: 101 + i * 2, role: 'assistant', content: text(i), timestamp: (start + i * 6e5 + 6e4) / 1000 }]).flat();
 const back = p => p.evaluate(() => window.__wosNativeBack());
 
-async function run(b, boundary) {
+async function box(b, boundary) {
   const ctx = await context(b, { skin: 'nebula', entry: { writes: [], routes: [], created: [], runs: [], rows: BASE.slice(), routed: {} }, boundary });
   await ctx.route(u => u.pathname.startsWith('/wizard/hermes/api/sessions/'), r => {
     const [, id, messages] = /sessions\/([^/]+)(\/messages)?$/.exec(new URL(r.request().url()).pathname) || [];
@@ -23,7 +24,23 @@ async function run(b, boundary) {
     if (id !== SID) return r.fulfill({ status: 404, json: { error: 'not found' } });
     return r.fulfill({ json: messages ? { data: ROWS, pagination: { returned: ROWS.length } } : { session: { ...BASE[0], wizard_retry_input: 'Question 11' } } });
   });
-  const p = await ctx.newPage(), errors = [];
+  return ctx;
+}
+async function desktop(b, width) {
+  const ctx = await box({ newContext: () => b.newContext({ viewport: { width, height: 850 }, serviceWorkers: 'block' }) }, false);
+  await ctx.addInitScript(() => { if (window === top) for (const k of ['wux.shell', 'wos.shell']) localStorage.setItem(k, 'desktop'); });
+  const p = await ctx.newPage(), errors = []; p.on('pageerror', e => errors.push(String(e)));
+  await p.goto(`${ORIGIN}${PREFIX}desktop.html?shell=desktop&open=${CAL.id}`);
+  await p.waitForFunction(url => window.__wux && [...document.querySelectorAll('iframe')].some(f => f.src.includes(url)), CAL.url, { timeout: 30000 });
+  await p.addStyleTag({ content: '#wosWelcome{display:none!important}' }); await nap(3500);
+  assert.equal(await p.frames().find(f => f.url().includes(CAL.url)).evaluate(id => WizardApp.nav.openThread(id, { message: { id: '107' }, reply: { key: 'qa-calendar:t', title: 'Task 1', message: 'Body' } }), SID), true);
+  await nap(3000); if (out) await p.screenshot({ path: path.join(out, `desktop-${width}.png`) });
+  const seen = await p.evaluate(url => { const on = n => { const r = n?.getBoundingClientRect(), hit = r?.width && document.elementFromPoint(r.left + r.width / 2, r.top + 12); return !!hit && (n.contains(hit) || hit.contains(n)) && hit.tagName !== 'SECTION'; }; return { chat: on(document.querySelector('.ch-compose')), app: on([...document.querySelectorAll('iframe')].find(f => f.src.includes(url))) }; }, CAL.url);
+  assert.deepEqual(seen, { chat: true, app: width >= 1100 }, `desktop ${width}: ${JSON.stringify(seen)}`);
+  assert.deepEqual(errors, []); await ctx.close();
+}
+async function run(b, boundary) {
+  const ctx = await box(b, boundary), p = await ctx.newPage(), errors = [];
   p.on('pageerror', e => { if (!(boundary && /Failed to read the 'serviceWorker' property/.test(String(e)))) errors.push(String(e)); });
   await p.goto(`${ORIGIN}${PREFIX}index.html?phone`);
   await p.waitForFunction(() => window.__wos && window.WizConfig?.endpoint('apps') && window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy, null, { timeout: 30000 });
@@ -76,5 +93,5 @@ async function run(b, boundary) {
 (async () => {
   if (out) fs.mkdirSync(out, { recursive: true });
   const b = await chromium.launch({ headless: true });
-  try { for (const boundary of [false, true]) await run(b, boundary); console.log('ok: an app opens a chat at one reply (tasks#9)'); } finally { await b.close(); }
+  try { for (const boundary of [false, true]) await run(b, boundary); for (const width of [1440, 900]) await desktop(b, width); console.log('ok: an app opens a chat at one reply (tasks#9)'); } finally { await b.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
