@@ -472,8 +472,10 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
    * the chat only waits on a follow-up (followUpWaiting), nothing once finished; an ask still waiting on him in a
    * chat that is not running keeps its amber dot. A folder's list holds both kinds of chat: amber first, then the
    * arc or the clock. */
+  // Does the chat wait on a decision of his: the amber dot's one rule, a project's Needs you too (core/chats-projects.js, issue 3379).
+  const ibNeeds = s => (isWorking(s) ? smRunNeeds(s) : actNeeds(s));
   function clearMark(s, sent, tag) {
-    const M = window.WizChatsListModel, needs = isWorking(s) ? smRunNeeds(s) : actNeeds(s), wait = !!M?.followUpWaiting?.(s);
+    const M = window.WizChatsListModel, needs = ibNeeds(s), wait = !!M?.followUpWaiting?.(s);
     if (sent) return wait ? 'waiting' : sent.working ? 'working' : needs ? 'needs' : '';
     if (needs) return 'needs';
     return !tag ? '' : wait ? 'waiting' : isWorking(s) || M?.isRunWorking?.(s) ? 'working' : '';
@@ -776,5 +778,5 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
   function inboxRowsFacts() { return ibFacts(); }
   // The row menu's word for a thread's pin (core/chats.js openRowSheet): Pin to top while the switch is on.
   function ibPinWord(pinned) { return pinned ? 'Unpin' : 'Pin to top'; }
-  return { archivedRowsBody, ibMark, IB_PIN_MARK, ibPinWord, ibPlaceWord, ibRecArchive, ibRecRow, ibRow, ibTagFace, ibThreadRow, inboxRowsBody, inboxRowsClick, inboxRowsFacts, tagRowsBody };
+  return { archivedRowsBody, ibLine, ibMark, ibNeeds, IB_PIN_MARK, ibPinWord, ibPlaceWord, ibRecArchive, ibRecRow, ibRow, ibTagFace, ibThreadRow, inboxRowsBody, inboxRowsClick, inboxRowsFacts, tagRowsBody };
 };

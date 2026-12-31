@@ -36,9 +36,9 @@ function part({ tweaks = '', inbox = ['inb'], isNew = () => false, chans = [] } 
   // core/chats-channels.js inChannel for a Space feed: in that Space and that Space's agent.
   const inChannel = (c, s) => c.general ? !spacesOf(s.id).length : spacesOf(s.id).some(sp => sp.id === c.id) && rowAgent(s) === c.agent;
   const api = ctx.WizCore.chatsParts.inboxrows({
-    actMark: () => '', actNeeds: s => !!s.needs, actUnread: () => false,
+    actMark: () => '', actNeeds: s => !!s.needs && !s.archived, actUnread: () => false,
     AGS: () => AG, agentName: () => 'Oscar', agentRec: id => ({ id }),
-    ago: t => t ? '9:41' : '', attOf: () => null, chanAt: s => s.at, chanFace: n => { const m = /^(\p{Extended_Pictographic}\uFE0F?)\s*(.*)$/u.exec(n); return m ? { emoji: m[1], label: m[2], own: true } : { emoji: '💬', label: n, own: false }; },
+    ago: t => t ? '9:41' : '', attOf: s => s.attention || null, chanAt: s => s.at, chanFace: n => { const m = /^(\p{Extended_Pictographic}\uFE0F?)\s*(.*)$/u.exec(n); return m ? { emoji: m[1], label: m[2], own: true } : { emoji: '💬', label: n, own: false }; },
     chanStore: () => ({ channels: chans }), chatVars: { readyOrder: 'newest', secOpen: {} }, ch: () => ({}), clip: (s, n) => String(s).slice(0, n), closeRowSheet: () => {}, elOf: () => null, esc, inChannel,
     isWorking: s => !s.archived && s.status === 'running', LIVE: { cardAt: s => iso(s.at), isNew, workGroups: () => ({}), agentInbox: { needs: () => [] } }, noteAt: n => n.at, renderChatList: () => {}, rowAgent,
     spacesOf, threadAct: () => {}, toast: () => {}, W: {}, winAgent: () => '',
@@ -50,7 +50,7 @@ const rowsOf = html => [...html.matchAll(/data-chopen="([^"]+)"[\s\S]*?<span cla
 // The real core/chats-projects.js over the same rows: `boxOf` a routed agent's own lists, `chans` the box's store.
 const FACE = n => { const m = /^(\p{Extended_Pictographic}\uFE0F?)\s*(.*)$/u.exec(n); return m ? { emoji: m[1], label: m[2], title: n, own: true } : { emoji: '💬', label: n, title: '💬 ' + n, own: false }; };
 const CHAN = (id, extra = {}) => ({ id, agent: SPACES[id].agent, name: SPACES[id].name, createdAt: iso(NOW - 99 * H), ...extra });
-function projects({ kept = { drafts: {} }, sent = {}, on = true, chans = [CHAN('trip', { coordinator: 'coord' })], rows = ROWS(), agent = '', width = 390, shell = 'phone' } = {}) {
+function projects({ kept = { drafts: {} }, sent = {}, on = true, chans = [CHAN('trip', { coordinator: 'coord' })], rows = ROWS(), agent = '', width = 390, shell = 'phone', ibNeeds = s => !!s.needs, ibLine = () => '' } = {}) {
   const ctx = vm.createContext({ console, Date, Promise, String, Number, Set, Map, Array, Object, JSON, setTimeout, WeakSet });
   ctx.window = ctx; ctx.globalThis = ctx; ctx.document = { documentElement: { dataset: { shell } } }; ctx.WizChatsListModel = M;
   ctx.WizCore = { chatsParts: {}, inboxIds: () => new Set(['inb']), projectsOn: () => t0.on };
@@ -67,7 +67,7 @@ function projects({ kept = { drafts: {} }, sent = {}, on = true, chans = [CHAN('
   const openIt = (id, sid) => { W[id].thread = sid; const d = KIT.drafts.get(keyOf(W[id])); Object.assign(CH[id] ||= {}, { draftFor: keyOf(W[id]), draft: d.text, files: d.files, readNav: (CH[id]?.readNav || 0) + 1 }); };
   ctx.WosModels = { selections: new Map() };
   const P = ctx.WizCore.chatsParts.projects({
-    actNeeds: s => !!s.needs, ago: () => '1h', AGS: () => ({ defaultId: () => 'hermes', isOther: a => !!a && a !== 'hermes' }), attOf: () => null, ch: id => (CH[id] ||= {}), chanAt: s => s.at, chanElsewhere: () => false, chanFace: c => FACE(c.name ?? c),
+    ibNeeds, ibLine, ago: () => '1h', AGS: () => ({ defaultId: () => 'hermes', isOther: a => !!a && a !== 'hermes' }), attOf: () => null, ch: id => (CH[id] ||= {}), chanAt: s => s.at, chanElsewhere: () => false, chanFace: c => FACE(c.name ?? c),
     chanFeedRows: (c, all) => { calls.push(['feed', c.id]); return all.filter(s => inChannel(c, s)); }, chanModelEmoji: async () => {}, chanOpen: () => null, channelsFor: (w, { archived = false } = {}) => chans.filter(c => !!c.archived === archived).map(c => ({ id: c.id, name: c.name })), chatsBack: w => { calls.push(['back', w.id]); w.thread = null; }, renderChatList: () => {}, chanStore: () => ({ channels: chans }), CHAN_STORE_MAX: 40, chatVars,
     clip: (s, n) => String(s).slice(0, n), closeSpacePicker: () => {}, elOf: () => ({ clientWidth: width, querySelector: () => null }), esc, ibTagFace: () => ({ ti: ' ch-ti-1', av: '<i></i>' }), H: { recordingFor: () => t0.rec }, pinMark: () => '<i class="ch-ib-pin"></i>', ibThreadRow: s => `<a data-chopen="${s.id}"></a>`, inChannel,
     isWorking: s => !s.archived && s.status === 'running', LIVE: { pinAgent: (sid, a) => calls.push(['pin', sid, a]), session: sid => rows.find(s => s.id === sid) || null, sessionsFor: a => rows.filter(s => a ? s.agent === a : true), chanStore: { chat: async (id, sid, route) => { calls.push(['chat', id, sid, route]); if (t0.chat) return t0.chat(id, sid); const to = sid || `n${++t0.n}`; MEMBERS[to] = [id]; return to; }, editNote: async (id, change) => { const c = chans.find(x => x.id === id), note = change(c.note || ''); if (note === null) return { ok: false, changed: true }; c.note = note; return { ok: true }; }, patch: async b => { calls.push(['patch', b]); return { ok: true }; }, coordinator: async id => { calls.push(['coordinator', id]); return 'made-' + id; } } }, norm: s => String(s).toLowerCase(),
@@ -79,7 +79,7 @@ const groups = html => [...html.matchAll(/data-pjgroup="([a-z]+)"><h4>([^<]+)<sm
 const COORD = row('coord', 0.1, { status: 'running', title: '' });
 
 test('#3317 the project page is the coordinator conversation: its name, Message <project>, no Coordinator row; threads under Needs you, Running, Done, each once', () => {
-  const p = projects({ rows: [...ROWS(), COORD] }).page();
+  const p = projects({ rows: [...ROWS().map(s => s.id === 'inb' ? { ...s, needs: true } : s), COORD] }).page();
   assert.equal(p.name, 'Trip');
   assert.deepEqual(groups(p.side), [
     { state: 'needs', head: 'Needs you', n: 1, ids: ['inb'] },
@@ -89,6 +89,31 @@ test('#3317 the project page is the coordinator conversation: its name, Message 
   assert.doesNotMatch(p.side + p.head + p.empty, /Coordinator|data-pjthread="coord"/);
   assert.match(p.side, /data-pjthread="run"[\s\S]*?<small>Working · Reply of run<\/small>/, 'a one-line status');
   assert.equal(projects().page('run'), null, 'a plain thread is no project page');
+});
+
+test('#3379 Needs you in a project is the Inbox row\'s yellow dot, by the same rule: never just being in Inbox (main, host-profile, container and restricted agents)', () => {
+  const inbox = part(), ask = { state: 'needs_you', ask: 'Which hotel?' }, yellow = s => /data-mark="needs"/.test(inbox.ibThreadRow(s, 0));
+  for (const [id, own] of [['trip', 'inb'], ['ops', 'host1'], ['boxed', 'box1'], ['locked', 'lock1']]) {
+    const agent = SPACES[id].agent === 'hermes' ? {} : { agent: SPACES[id].agent };
+    const look = extra => {
+      const s = row(own, 1, { ...agent, ...extra }), t = projects({ chans: [CHAN(id, { coordinator: 'c-' + id, pinned: true })], rows: [s], ibNeeds: inbox.ibNeeds, ibLine: inbox.ibLine }), p = t.page('c-' + id);
+      const g = groups(p.side); assert.equal(g.length, 1); assert.deepEqual(g[0].ids, [own]);
+      assert.equal(g[0].state === 'needs', yellow(s), `${id}: the same dot in both`);
+      for (const words of [said(t.P.homeBody(t.W.w)), said(t.P.inboxPins(t.W.w))]) assert.equal(/need/.test(words[id]), g[0].state === 'needs', `${id}: ${words[id]}`);
+      assert.equal(/aria-label="1 needs you"/.test(p.head), g[0].state === 'needs', 'the Threads number');
+      return [g[0].state, /<small>([^<]*)<\/small><\/span><time>/.exec(p.side)[1]];
+    };
+    assert.deepEqual(look({}), ['done', 'Reply of ' + own], 'a result only, in Inbox'); assert.deepEqual(look({ attention: { state: 'fyi' } })[0], 'done');
+    assert.equal(look({ attention: ask, needs: true })[0], 'needs'); assert.equal(look({ status: 'running', attention: ask })[0], 'needs', 'asked while it still works');
+    assert.equal(look({ status: 'running', attention: ask, lastUserAt: iso(NOW) })[0], 'running', 'answered: at work on it');
+    assert.equal(look({ needs: true, archived: true })[0], 'done'); assert.deepEqual(look({ status: 'failed' }), ['done', 'Didn’t finish · open it to retry'], 'a failed run says so, as its Inbox row does');
+  }
+});
+
+test('#3379 the project\'s own chat keeps Archive and Snooze while it has a result in Inbox or a question', () => {
+  const calm = extra => / ch-pj-calm/.test(projects({ chans: [CHAN('trip', { coordinator: 'inb' })], rows: [row('inb', 1, extra)] }).page('inb').cls);
+  assert.equal(calm({}), false); assert.equal(calm({ needs: true }), false); assert.equal(calm({ status: 'running' }), true); assert.equal(calm({ archived: true }), true);
+  assert.equal(/ ch-pj-calm/.test(projects({ chans: [CHAN('trip', { coordinator: 'sent' })] }).page('sent').cls), true, 'read and put away');
 });
 
 test('#3317 a chat whose turn ended but whose follow-up still runs is Running, as the chat list counts it', () => {
@@ -111,7 +136,7 @@ test('#3317 beside the conversation where there is room, else tabs: in the phone
 
 const said = html => Object.fromEntries([...html.matchAll(/data-chchan="([^"]+)"[\s\S]*?<span class="ch-pjc-s">([\s\S]*?)<\/button>/g)].map(m => [m[1], m[2].split('<').map(x => x.slice(x.indexOf('>') + 1)).join('')]));
 test('#3317 the Projects home: New project, then a card per project with its counts, never its description (#3368); one-off chats under them', () => {
-  const t = projects({ chans: [CHAN('trip', { coordinator: 'coord', note: 'Lisbon in April.\n\n## Memory\nPrefer trains.' }), { id: 'alerts', kind: 'alerts', agent: 'hermes', name: 'Alerts' }], rows: ROWS().filter(s => !s.agent) });
+  const t = projects({ chans: [CHAN('trip', { coordinator: 'coord', note: 'Lisbon in April.\n\n## Memory\nPrefer trains.' }), { id: 'alerts', kind: 'alerts', agent: 'hermes', name: 'Alerts' }], rows: ROWS().filter(s => !s.agent).map(s => s.id === 'inb' ? { ...s, needs: true } : s) });
   const html = t.P.homeBody(t.W.w), at = s => html.indexOf(s);
   assert.ok(at('data-pjnew') >= 0 && at('data-pjnew') < at('ch-pjc"') && at('ch-pjc"') < at('Other chats'));
   assert.equal((html.match(/data-chchan="trip"/g) || []).length, 1); assert.doesNotMatch(html, /alerts/, 'Alerts is no project');
