@@ -4,6 +4,8 @@
 //         back, Needs you included); the Agent Service gets one quiet owner event; no run starts.
 //   two   a thread with two open asks (the status line lists two needs-you items): Mark done on one leaves the thread in
 //         Inbox with the other ask on its Needs you line; no run starts.
+//   dup   two items that are one ask reworded (issue 3224): one Mark done clears both and archives; Undo brings it back.
+//   trio  those two and another ask: the first Mark done leaves only the other ask, the second archives the thread.
 //   appr  an approval ask ("Reply ship to send it"): Mark done starts a turn in that thread (one owner message, a
 //         reply-button tap "Tapped Mark done · <ask>") and archives it.
 // Surfaces: the thread's Needs you line (all), the row menu in the list (QA_SURFACE=menu), the thread's action row
@@ -21,16 +23,19 @@ const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_O
 const SURFACE = process.env.QA_SURFACE || 'line';
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
-const ASK = { fin: 'The desk lamp is ordered.', one: 'Pick a colour for the desk lamp', two: 'Pick a colour for the desk lamp', appr: 'Phone update for everyone is ready. Reply ship to send it' };
+const ASK = { fin: 'The desk lamp is ordered.', one: 'Pick a colour for the desk lamp', two: 'Pick a colour for the desk lamp', appr: 'Phone update for everyone is ready. Reply ship to send it',
+  dup: 'Send the updated email so Buddy can sign up', trio: 'Send the updated email so Buddy can sign up' };
 const OTHER = 'Choose the sofa fabric';
 const ITEMS = { two: [{ id: 'lamp-colour', title: 'Desk lamp colour', ask: ASK.two }, { id: 'sofa-fabric', title: 'Sofa fabric', ask: OTHER }] };
+ITEMS.dup = [{ id: 'buddy-email', title: 'Send the updated email', ask: ASK.dup }, { id: 'buddy-cf', title: 'Request a personal Cloudflare', ask: 'Send the updated email.' }];
+ITEMS.trio = [...ITEMS.dup, { id: 'sofa-fabric', title: 'Sofa fabric', ask: OTHER }];
 const AGENTS = [{ id: 'hermes', label: 'Archimedes', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'a', hue: 260 }, model: { provider: 'anthropic', model: 'claude-opus-4' } }];
 for (const [id, label] of [['host', 'Host ops'], ['container', 'Box'], ['restricted', 'Locked']]) AGENTS.push({ id, label, harness: 'hermes', privacy: 'standard', status: 'running', appearance: { glyph: id[0], hue: 120 }, model: { provider: 'anthropic', model: 'claude-opus-4' } });
 const att = kind => kind === 'fin' ? undefined : ({ state: 'needs_you', ask: ASK[kind], ...(ITEMS[kind] ? { items: ITEMS[kind] } : {}) });
 const shape = (id, title, kind, at) => ({ id, title, runtime: 'direct', status: 'completed', updated_at: iso(at), updatedAt: iso(at), last_assistant_at: iso(at), last_active: at / 1000, message_count: 2, messageCount: 2,
   archived: false, preview: ASK[kind], wizard_attention: att(kind) });
-const SCEN = { ...(SURFACE === 'menu' ? { 'qa-fin': 'fin' } : {}), 'qa-one': 'one', 'qa-two': 'two', 'qa-appr': 'appr', 'qa-h1': 'one', 'qa-k1': 'one', 'qa-x1': 'one' };
-const ROWS = [...(SURFACE === 'menu' ? [shape('qa-fin', 'Finished chat', 'fin', now - 90e3)] : []), shape('qa-one', 'Desk lamp', 'one', now - 390e3), shape('qa-two', 'Living room', 'two', now - 290e3), shape('qa-appr', 'Phone update', 'appr', now - 190e3)];
+const SCEN = { ...(SURFACE === 'menu' ? { 'qa-fin': 'fin' } : {}), 'qa-one': 'one', 'qa-two': 'two', 'qa-dup': 'dup', 'qa-trio': 'trio', 'qa-appr': 'appr', 'qa-h1': 'one', 'qa-k1': 'one', 'qa-x1': 'one' };
+const ROWS = [...(SURFACE === 'menu' ? [shape('qa-fin', 'Finished chat', 'fin', now - 90e3)] : []), shape('qa-one', 'Desk lamp', 'one', now - 390e3), shape('qa-two', 'Living room', 'two', now - 290e3), shape('qa-dup', 'Buddy email', 'dup', now - 270e3), shape('qa-trio', 'Buddy and sofa', 'trio', now - 250e3), shape('qa-appr', 'Phone update', 'appr', now - 190e3)];
 const ROUTED = { host: [shape('qa-h1', 'Host lamp', 'one', now - 380e3)], container: [shape('qa-k1', 'Box lamp', 'one', now - 370e3)], restricted: [shape('qa-x1', 'Locked lamp', 'one', now - 360e3)] };
 const AGENT_OF = { 'qa-h1': 'host', 'qa-k1': 'container', 'qa-x1': 'restricted' };
 const t0 = now / 1000 - 400;
@@ -172,10 +177,20 @@ const cases = (process.env.QA_CASES || 'phone,classic').split(','), skins = (pro
         await page.screenshot({ path: path.join(out, `${stem}-after.png`), fullPage: false });
         const runs = () => entry.writes.filter(w => w.startsWith('POST /wizard/hermes/v1/runs'));
         const doneWrites = () => entry.writes.filter(w => w.startsWith('POST /wizard/v1/thread-done'));
-        assert.equal(doneWrites().length, 1, `${stem}: one owner event (${entry.writes.map(w => w.slice(0, 90)).join(' | ')})`);
+        const copies = ['dup', 'trio'].includes(kind) ? 1 : 0; // one event per item of the ask (issue 3224)
+        assert.equal(doneWrites().length, 1 + copies, `${stem}: one owner event (${entry.writes.map(w => w.slice(0, 90)).join(' | ')})`);
         const ev = JSON.parse(doneWrites()[0].replace(/^POST \S+ /, ''));
         assert.equal(ev.thread, sid); assert.equal(ev.ask, ASK[kind]); assert.equal(ev.agent || '', AGENT_OF[sid] || '');
-        if (kind === 'two') {
+        if (kind === 'trio') {
+          assert.equal(after.archived, false, `${stem}: another ask still waits, so the thread stays`);
+          if (SURFACE !== 'menu') {
+            assert.deepEqual(after.needs, [OTHER], `${stem}: only the other ask is left, never the copy`);
+            await nap(2200); assert.deepEqual((await look()).needs, [OTHER], `${stem}: still so after a refresh`);
+            await vis(SURFACE === 'row' ? '.ch-tacts [data-chmarkdone]' : '.ch-needs-line [data-chmarkdone], .ch-rcard [data-chmarkdone]').click(); await nap(900);
+            assert.equal((await look()).archived, true, `${stem}: the second Mark done finishes the thread`);
+            await page.screenshot({ path: path.join(out, `${stem}-after2.png`), fullPage: false });
+          }
+        } else if (kind === 'two') {
           assert.equal(ev.item, 'lamp-colour', `${stem}: the event names the ask's item`);
           assert.equal(after.archived, false, `${stem}: another ask still waits, so the thread stays`);
           if (SURFACE !== 'menu') assert.deepEqual(after.needs, [OTHER], `${stem}: the other ask is on the Needs you line`);
@@ -199,6 +214,7 @@ const cases = (process.env.QA_CASES || 'phone,classic').split(','), skins = (pro
             entry.got.undone = undone;
             assert.equal(undone, false, `${stem}: Undo restores the thread`);
             assert.ok(entry.writes.some(w => w.startsWith('POST /wizard/v1/thread-done') && w.includes('"undo"')), `${stem}: Undo withdraws the owner event`);
+            assert.equal(doneWrites().filter(w => w.includes('"undo"')).length, 1 + copies, `${stem}: every one of them`);
             await openList(); await nap(500);
             await vis(`[data-chopen="${sid}"]`).click(); await nap(1200);
             const back = await look(); entry.got.back = back;

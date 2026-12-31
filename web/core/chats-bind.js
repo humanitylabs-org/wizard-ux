@@ -94,7 +94,8 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
     }
     // The actions row's Mark done that stands in for Archive (issue 2183) always archives the thread.
     // The Needs you line's folded open items (wizard-os issue 1688): one tap shows or folds the rest, per window.
-    if (e.target.closest('[data-needs-more]') && w.thread) { const c = ch(id); c.needsMore = c.needsMore === w.thread ? '' : w.thread; renderThreadNow(w); return true; }
+    if (e.target.closest('[data-needs-more]') && w.thread) { const c = ch(id); c.needsMore = c.needsMore === w.thread ? '' : w.thread; c.needsRow = ''; renderThreadNow(w); return true; }
+    const nrw = e.target.closest('[data-needs-row]'); if (nrw && w.thread) { const c = ch(id), k = nrw.dataset.needsRow; c.needsRow = c.needsRow === k ? '' : k; renderThreadNow(w); return true; } // one open item's whole ask (issue 3224)
     const mdn = e.target.closest('[data-chmarkdone]'); if (mdn && w.thread) { markDone(id, w.thread, true, ...((mdn.dataset || {}).chmarkdone === 'archive' ? [true] : [])); return true; }
     const jp = e.target.closest('[data-chjump]'); if (jp && w.thread && typeof jumpGo === 'function') { jumpGo(id, jp.dataset.chjump); return true; } // issue 1359
     const qj = e.target.closest('[data-ttjump]'); if (qj) { jumpToMessage(id, { message_id: qj.dataset.ttjump || null, at: +qj.dataset.ttjumpAt || 0 }); return true; }

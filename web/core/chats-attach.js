@@ -325,6 +325,8 @@ window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draf
       const card = lead ? replyCardHtml(c, tn.a, lead, rk, open, needs, quick) : '';
       const cardEnd = card ? replyCardEndHtml(c, tn.a, rk, needs) : '';
       if (card && needs && c.needsCard) { needs = ''; c.cardDone = !!c.needsCard.done; } // the card is this reply's Needs you line (not an earlier reply's: issue 3058)
+      // Drawn here, so the bottom row drops its own Mark done; a stopped turn draws no line and keeps it (issue 3224).
+      if (needs) c.needsDone = needs.includes('data-chmarkdone');
       // With the card, the full reply and everything under it (tweak, media, action, picks) fold in one .rdet, closed after picks.
       const shown = card ? `${card}<div class="rdet" data-reply-details="${rk}"${open ? '' : ' hidden'}>${body}` : body;
       // A tweak the reply carries (WIZARD_TWEAK_V1): Settings' own switch row, live state (core/settings.js tweakCard).
@@ -344,7 +346,9 @@ window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draf
   // this reply needs you, else Done / FYI), the full summary (the reply's own ask, never the chat list's 140-character
   // clip), the one Mark done, and Show more. Show more swaps the card for the full reply, which ends in Show less (and
   // the same state and Mark done) to swap back: the card or the full reply, never both. Reply buttons, attachments, app
-  // actions and picks fold with the full reply; the thread's bottom row stays and drops its second Mark done (c.cardDone).
+  // actions and picks fold with the full reply. When this reply's own ask is done and another of its asks still waits
+  // (nc.ask, issue 3224), card and full reply name that one beside Mark done, and the finished ask's reply buttons stay in
+  // the full reply only. The thread's bottom row stays and drops its second Mark done (c.cardDone).
   // Declared after turnHtml (hoisted) so tests that slice turnHtml up to the next const keep them.
   function replyCardState(c, a, needs) {
     const CARD_STATES = { needs_you: ['needs', 'Needs you'], check: ['needs', 'Your call'], done: ['done', 'Done'], fyi: ['fyi', 'FYI'] };
@@ -354,8 +358,8 @@ window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draf
   function replyCardHtml(c, a, lead, rk, open, needs, quick = '') {
     const { nc, st } = replyCardState(c, a, needs);
     return `<div class="ch-rcard${st ? ` ${st[0]}` : ''} ch-rcard-swap"${nc ? ' data-needs-line role="status"' : ''}${open ? ' hidden' : ''}>`
-      + (st ? `<span class="ch-post-st ch-rcard-st ${st[0]}"><i class="ch-chan-dot" aria-hidden="true"></i>${st[1]}</span>` : '') + (nc?.what || '')
-      + `<p class="ch-rcard-sum">${esc(leadText(lead))}</p>${quick}<div class="ch-rcard-acts">${nc?.done || ''}`
+      + ((chip, more) => more ? `<div class="ch-rcard-top">${chip}${more}</div>` : chip)(st ? `<span class="ch-post-st ch-rcard-st ${st[0]}"><i class="ch-chan-dot" aria-hidden="true"></i>${st[1]}</span>` : '', nc?.more || '') + (nc?.what || '')
+      + `<p class="ch-rcard-sum">${esc(leadText(nc?.ask || lead))}</p>${nc?.ask ? '' : quick}<div class="ch-rcard-acts">${nc?.done || ''}`
       + `<button type="button" class="ch-rcard-more" data-reply-summary="${rk}" aria-expanded="${open}"><span class="ch-rcard-ml">${open ? 'Show less' : 'Show more'}</span>${CHEV_SVG}</button>`
       + `<button type="button" class="rcog" data-reply-length aria-label="Short answer length" title="Short answer length">${COG_SVG}</button></div></div>`;
   }
@@ -363,7 +367,7 @@ window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draf
   // same one Mark done the card holds (only one of the two is ever on screen), and Show less back to the card.
   function replyCardEndHtml(c, a, rk, needs) {
     const { nc, st } = replyCardState(c, a, needs);
-    return `<div class="ch-rend">${st ? `<span class="ch-post-st ch-rcard-st ${st[0]}"><i class="ch-chan-dot" aria-hidden="true"></i>${st[1]}</span>` : ''}${nc?.done || ''}`
+    return `<div class="ch-rend">${st ? `<span class="ch-post-st ch-rcard-st ${st[0]}"><i class="ch-chan-dot" aria-hidden="true"></i>${st[1]}</span>` : ''}${nc?.ask ? `<span class="ch-rend-ask">${esc(nc.ask)}</span>` : ''}${nc?.done || ''}`
       + `<button type="button" class="rless" data-reply-summary="${rk}" aria-expanded="true">Show less${CHEV_SVG}</button></div>`;
   }
   // Reply buttons on the folded summary (wizard-os issue 1071, on for everyone): while a reply is
