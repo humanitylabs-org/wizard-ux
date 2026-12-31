@@ -129,7 +129,7 @@ html[data-skin="signal"] :is(.item, .btn, .url, .menu, .sheet, .qr) { border-rad
 .sheet p { margin: 0 0 6px; color: var(--t2); font-size:var(--wz-font-size); }
 .sheet .link { text-align: center; }
 .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); transform: translateX(-50%); z-index: 12; max-width: calc(100vw - 40px); padding: 10px 14px; border-radius: 12px; background: linear-gradient(var(--ov), var(--ov)), var(--wz-panel, var(--wz-base, var(--bg, #05030c))); border: 1px solid var(--bd); color: var(--t); font-size:var(--wz-text-md);  }
-/* the toast in
+/* The toast in
    Wizard's notification material, a pill top right on a wide window and a banner from the top on a phone. */
 html:root .toast { top: calc(env(safe-area-inset-top, 0px) + 10px); right: 10px; left: auto; bottom: auto; z-index: 30;
   width: auto; max-width: min(340px, calc(100vw - 20px)); padding: 9px 14px; transform: none;

@@ -188,3 +188,11 @@ test('the docked banners outrank their own placement with no !important; the sli
   assert.equal(styleOf(osu, [own, notify], 'background'), 'var(--wz-nx-bg)');
   assert.equal(styleOf(web, [own, notify], 'background'), styleOf(web, [own], 'background'));
 });
+
+test('a docked banner keeps its icon tile: the ↑ mark, and none while busy', () => {
+  const rules = parseCss(read('web/core/notify.css'));
+  const content = v => rules.filter(r => r.decls.content?.value === v).map(r => JSON.stringify(r)).join();
+  assert.match(content('"↑"'), /dvOsu/);
+  assert.match(content('""'), /osu-pill-busy/);
+  assert.ok(rules.some(r => r.decls.width?.value === '32px' && /dv-ui/.test(JSON.stringify(r))), 'the tile rule itself');
+});
