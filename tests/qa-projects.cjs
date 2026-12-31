@@ -21,6 +21,8 @@
 //     tap opens the chat, a scroll or a sideways finger opens nothing, the hold's lift picks nothing wherever it lands;
 //     Remove from project and Move to project file that chat, on its own agent, and its messages stay. On the desktop
 //     these rows have no menu, as before. Real touches (CDP).
+//   QA_PART=dots (wizard-ux#3379): a project's yellow dot, Needs you group and numbers are the Inbox row's yellow dot: a
+//     result or a failed run in Inbox has none, a question keeps it after it is opened, an answered one loses it.
 //   QA_PART=pins (wizard-ux#3368): no pin, Inbox shows no project; projects pinned from their menu stand on top of Inbox,
 //     above Drafts and the chats, once each, in pin order; a card is two lines (name and time; chats,
 //     need you, running) here and on Projects, whole on one line at the narrowest list; a tap opens the project, Back is
@@ -44,7 +46,7 @@ const CHANNELS = [
   { id: 'research', agent: 'hermes', name: '🔎 Research', order: 1, createdAt: iso(now - 8e8), archived: false, pinned: false },
 ];
 const AGENTS = [{ id: 'hermes', label: 'Wizard', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'a', hue: 260 } }];
-const DRAFTS = process.env.QA_PART === 'drafts', NEEDS = process.env.QA_PART === 'needs', HOLD = process.env.QA_PART === 'hold', PINS = process.env.QA_PART === 'pins';
+const DRAFTS = process.env.QA_PART === 'drafts', NEEDS = process.env.QA_PART === 'needs', HOLD = process.env.QA_PART === 'hold', PINS = process.env.QA_PART === 'pins', DOTS = process.env.QA_PART === 'dots';
 const ASK = 'Which hotel should I book, the Lisboa or the Alfama?';
 if (DRAFTS || HOLD) { AGENTS.push({ id: 'philosopher', label: 'Philosopher', route: 'host-profile', harness: 'hermes', privacy: 'standard', status: 'running', model: { provider: 'openai-codex', model: 'synthetic-philosopher' }, appearance: { glyph: 'p', hue: 40 } }); CHANNELS.push({ id: 'stoics', agent: 'philosopher', name: '🏛️ Stoics', order: 2, createdAt: iso(now - 8e8), archived: false, pinned: false, coordinator: 'qa-stoics-lead' }); CHANNELS[0].coordinator = 'qa-trip-lead'; }
 // QA_PART=pins: pinned on the box already when the switch is off; a long name, and one with two-figure counts.
@@ -73,7 +75,13 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
     for (const shell of SHELLS) {
       const phone = shell === 'phone', stem = `${shell}${NARROW && !phone ? '-narrow' : ''}-projects-${ON ? 'on' : 'off'}`;
       const entry = { stem, errors: [], refused: [], writes: [], runs: [], steps: {} }; report.cases.push(entry);
-      const filed = {}, threads = HOLD ? { ...fresh(), ...many() } : PINS ? { ...fresh(), ...house() } : ON ? { 'qa-none': fresh()['qa-none'] } : fresh(), CH = Object.fromEntries((ON && !DRAFTS && !NEEDS && !HOLD && !PINS ? [] : CHANNELS).map(c => [c.id, structuredClone(c)]));
+      const filed = {}, threads = HOLD ? { ...fresh(), ...many() } : PINS ? { ...fresh(), ...house() } : ON ? { 'qa-none': fresh()['qa-none'] } : fresh(), CH = Object.fromEntries((ON && !DRAFTS && !NEEDS && !HOLD && !PINS && !DOTS ? [] : CHANNELS).map(c => [c.id, structuredClone(c)]));
+      if (DOTS) {
+        CH.trip.pinned = true; CH.trip.pinOrder = 0; const line = ask => ({ attention: { state: 'needs_you', ask } });
+        Object.assign(threads, fresh(), { 'qa-ask': { title: 'Hotel in Lisbon', at: now - 15 * M, tags: ['trip'], ...line(ASK), msgs: [['user', 'Find a hotel', 0], ['assistant', ASK, 30]] },
+          'qa-runask': { title: 'Train tickets', at: now - 8 * M, tags: ['trip'], status: 'running', ...line('Window or aisle?'), msgs: [['user', 'Get the tickets', 0], ['assistant', 'Window or aisle?', 30]] },
+          'qa-failed': { title: 'Travel insurance', at: now - 25 * M, tags: ['trip'], status: 'failed', msgs: [['user', 'Compare insurance', 0], ['assistant', 'Looking.', 30]] } });
+      }
       if (NEEDS) {
         const lead = (tag, title, ask) => ({ title, at: now - 10 * M, tags: [tag], msgs: [['user', 'Plan it with me', 0], ['assistant', ask || 'All planned.', 30]], ...(ask ? { attention: { state: 'needs_you', ask } } : {}) });
         Object.assign(threads, fresh(), { 'trip-lead': lead('trip', 'Trip', ASK), 'research-lead': lead('research', 'Research') });
@@ -229,7 +237,7 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
           assert.deepEqual(S.home.map(c => [c.id, c.pin]), [['research', true], ['trip', true], ['house', true], ['empty', false]]);
           await inbox(); S.inbox = await cards(); await shot('q3-inbox'); await fits('inbox');
           assert.deepEqual(S.inbox.map(c => c.id), ['research', 'trip', 'house'], 'once each, in pin order'); S.inbox.forEach(c => { twoLines(c, 'Inbox ' + c.id); assert.ok(!c.pin, 'no pin mark in Inbox (3377)'); });
-          assert.deepEqual(S.inbox.map(c => c.words), S.home.slice(0, 3).map(c => c.words), 'the same in both places'); assert.equal(S.inbox[1].words, '3 chats · 2 need you · 1 running'); assert.equal(S.inbox[2].words, '24 chats · 13 need you · 11 running');
+          assert.deepEqual(S.inbox.map(c => c.words), S.home.slice(0, 3).map(c => c.words), 'the same in both places'); assert.equal(S.inbox[1].words, '3 chats · 1 running'); assert.equal(S.inbox[2].words, '24 chats · 12 need you · 11 running');
           assert.deepEqual(await order(), ['project', 'drafts', 'chat'], 'above Drafts and the chats'); assert.deepEqual(await state(), S.none, 'the chats and every count are as they were');
           // (3377) lined up with the chats: `house` beside its own chat row
           const beside = () => page.evaluate(() => {
@@ -261,6 +269,31 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
           Object.assign(CH.empty, { pinned: true, pinOrder: 9 }); await page.evaluate(() => { window.WizLive.chanStore.fresh(); window.WizLive.chanStore.pull(); }); await wait(cards, c => c.map(x => x.id).join() === 'research,house,empty', 'a pin from another device'); assert.match((await cards())[2].words, /^No chats yet$/);
           await home(); assert.deepEqual((await cards()).map(c => c.id).sort(), ['empty', 'house', 'research', 'trip'], 'Projects keeps them all');
           assert.deepEqual(patches().filter(x => 'pinned' in x).map(x => [x.id, x.pinned]), [['research', true], ['trip', true], ['house', true], ['trip', false]], 'only pins were written');
+        } else if (DOTS) {
+          const refresh = async () => { await page.evaluate(() => { window.WizLive.chanStore.fresh(); window.WizLive.chanStore.pull(); return window.WizLive.refresh?.(); }); await nap(900); };
+          const inbox = async () => { for (let i = 0; i < 4 && !(await seen('.ch-list .ch-ppill[data-chpill="inbox"]').count()); i++) await back(); await tapAt('.ch-list .ch-ppill[data-chpill="inbox"]'); await wait(list, l => l.title === 'Inbox', 'Inbox'); await refresh();
+            return page.evaluate(() => { const L = [...document.querySelectorAll('.ch-list')].find(n => n.getClientRects().length); return { need: L.querySelector('.ch-pjc[data-chchan="trip"] .ch-pjc-need')?.textContent || '', rows: Object.fromEntries([...L.querySelectorAll('.ch-ib-row[data-chopen]')].map(n => [n.dataset.chopen, !!n.querySelector('[data-mark="needs"]')])) }; }); };
+          // Trip's threads: group, the dot as it is painted (yellow or not) and its line; the tab's number; the home card's words
+          const project = async () => { await home(); await refresh(); const card = (await list()).cards.find(c => /Trip/.test(c)); await tapAt('.ch-pjc[data-chchan="trip"]'); await wait(thread, t => t?.pj, 'Trip opens'); await tab('threads'); await seen('.ch-pjr').first().waitFor(); await nap(500);
+            return { card, ...await page.evaluate(() => { const P = [...document.querySelectorAll('.ch-pjp')].find(n => n.getClientRects().length), probe = document.createElement('i'); probe.style.color = 'var(--amber)'; P.append(probe); const amber = getComputedStyle(probe).color; probe.remove();
+              return { tab: P.querySelector('[data-pjtab="threads"] small')?.textContent || '', rows: Object.fromEntries([...P.querySelectorAll('.ch-pjr')].map(n => [n.dataset.pjthread, { group: n.closest('.ch-pjg').dataset.pjgroup, yellow: getComputedStyle(n.querySelector('i')).backgroundColor === amber, line: n.querySelector('small').textContent }])) }; }) }; };
+          const same = (what, a, b, asks) => {
+            const chats = Object.keys(b.rows), yellow = chats.filter(k => b.rows[k].yellow).sort(); (S.dots ||= []).push({ what, inbox: a, project: b });
+            for (const k of chats.filter(k => k in a.rows)) assert.equal(b.rows[k].yellow, a.rows[k], `${what}: ${k} has the same dot in both`);
+            assert.deepEqual(yellow, asks, what + ': yellow is a pending decision'); assert.deepEqual(chats.filter(k => b.rows[k].group === 'needs').sort(), asks, what + ': and so is Needs you');
+            const n = asks.length, say = n ? `${n} need${n === 1 ? 's' : ''} you` : ''; assert.equal(a.need, say); if (n) assert.ok(b.card.includes(say), b.card); else assert.doesNotMatch(b.card, /need/); if (phone || NARROW) assert.equal(b.tab, n ? String(n) : '');
+          };
+          const read = async what => { const a = await inbox(); await shot(`d-${what}-inbox`); const b = await project(); await shot(`d-${what}-project`); return [a, b]; };
+          let [a, b] = await read('before'); S.first = { a, b };
+          for (const k of ['qa-trip', 'qa-both', 'qa-ask', 'qa-failed']) assert.ok(k in a.rows, k + ' is in Inbox');
+          same('at first', a, b, ['qa-ask', 'qa-runask']); assert.equal(b.rows['qa-run'].group, 'running'); assert.match(b.rows['qa-failed'].line, /Didn’t finish/);
+          // opened and read: a decision stays, a result stays without one
+          for (const k of ['qa-ask', 'qa-trip']) { await tapAt(`.ch-pjr[data-pjthread="${k}"]`); await wait(thread, t => t && !t.pj, k + ' opens'); await nap(900); await back(); await wait(thread, t => t?.pj, 'Back is the project'); await tab('threads'); }
+          [a, b] = await read('opened'); same('after opening it', a, b, ['qa-ask', 'qa-runask']);
+          // answered: the agent's next reply asks nothing; the row stays in Inbox
+          for (const k of ['qa-ask', 'qa-runask']) { const t = threads[k]; delete t.attention; t.status = 'completed'; t.at = Date.now(); t.msgs.push(['user', 'The first one', 590], ['assistant', 'Booked.', 600]); }
+          await wait(async () => (await inbox()).rows['qa-ask'], x => x === false, 'its row stays in Inbox and loses its dot');
+          [a, b] = await read('answered'); assert.ok('qa-ask' in a.rows, 'its row is still in Inbox'); same('answered', a, b, []);
         } else if (NEEDS) {
           const ROW = '.ch-list [data-chopen="trip-lead"]';
           const inbox = async () => { for (let i = 0; i < 4 && !(await seen('.ch-list .ch-ppill[data-chpill="inbox"]').count()); i++) await back(); await tapAt('.ch-list .ch-ppill[data-chpill="inbox"]'); await seen(ROW).first().waitFor(); };
@@ -410,10 +443,10 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
           CH.trip = { ...structuredClone(CHANNELS[0]), note: 'Lisbon in April, by train where possible.' }; CH.research = structuredClone(CHANNELS[1]); Object.assign(threads, fresh());
           await page.evaluate(() => { window.WizLive.chanStore.fresh(); window.WizLive.chanStore.pull(); return window.WizLive.refresh?.(); });
           S.three = await wait(list, l => l.cards.length === 3 && l.cards.some(c => /running/.test(c)), 'three cards'); await nap(500); await shot('8-three'); await fits('three');
-          const trip = S.three.cards.find(c => /^\W*Trip/.test(c)); assert.match(trip, /3 chats · 2 need you · 1 running$/); assert.doesNotMatch(trip, /Lisbon in April/);
+          const trip = S.three.cards.find(c => /^\W*Trip/.test(c)); assert.match(trip, /3 chats · 1 running$/); assert.doesNotMatch(trip, /Lisbon in April/);
           await tapAt('.ch-pjc[data-chchan="trip"]'); await wait(thread, t => t?.pj && /Trip/.test(t.box), 'Trip opens');
           await tab('threads'); S.trip = await wait(thread, t => t.groups.length === 2, 'its threads'); await shot('9-threads'); await fits('threads');
-          assert.match(S.trip.groups[0], /^Needs you ?2/); assert.match(S.trip.groups[1], /^Running ?1.*Booking the flights/);
+          assert.match(S.trip.groups[0], /^Running ?1.*Booking the flights/); assert.match(S.trip.groups[1], /^Done ?2/);
           await tapAt('.ch-pjr[data-pjthread="qa-run"]'); await wait(thread, t => t && !t.pj && t.msgs.some(m => /Book the flights/.test(m)), 'the thread opens'); await shot('10-thread');
           await back(); await wait(thread, t => t?.pj && /Trip/.test(t.box), 'Back is the project');
           // a chat started in the project joins it, and Back from it is the project

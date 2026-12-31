@@ -26,7 +26,7 @@ window.WizCore.projectNote = {
     return m ? `${i ? i + '\n\n' : ''}## Memory\n${m}` : i;
   },
 };
-window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, ch, chanAt, chanElsewhere, chanFace, chanFeedRows, chanModelEmoji, chanOpen, channelsFor, chanStore, CHAN_STORE_MAX, chatsBack, chatVars, clip, closeSpacePicker, elOf, esc, H, ibTagFace, ibThreadRow, inChannel, isWorking, KIT, LIVE, norm, openChannelSheet, openChat, openNewDraft, OUTBOX, owner, pinMark, renderChatList, renderThreadLive, renderThreadNow, rowAgent, saveDraft, setDraft, spaceAgent, spaces, storeAgent, toast, W, winAgent }) {
+window.WizCore.chatsParts.projects = function ({ ago, AGS, attOf, CH, ch, chanAt, chanElsewhere, chanFace, chanFeedRows, chanModelEmoji, chanOpen, channelsFor, chanStore, CHAN_STORE_MAX, chatsBack, chatVars, clip, closeSpacePicker, elOf, esc, H, ibLine, ibNeeds, ibTagFace, ibThreadRow, inChannel, isWorking, KIT, LIVE, norm, openChannelSheet, openChat, openNewDraft, OUTBOX, owner, pinMark, renderChatList, renderThreadLive, renderThreadNow, rowAgent, saveDraft, setDraft, spaceAgent, spaces, storeAgent, toast, W, winAgent }) {
   const GENERAL = '__general__', RECENT = 5, DONE_SHOWN = 8, WIDE = 900;
   const NOTE = window.WizCore.projectNote;
   const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
@@ -117,14 +117,16 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
   }
   const feedOf = c => ({ id: c.id, name: c.name, agent: c.agent === 'hermes' ? AGS()?.defaultId?.() || 'hermes' : c.agent });
   const inboxIds = () => { try { return window.WizCore.inboxIds?.() || new Set(); } catch (_) { return new Set(); } };
-  /* Needs you (in Inbox or waiting on an answer), Running (as the chat list counts it: a run, an active follow-up or a
-   * background helper) or Done, the thread tracker's own states. */
-  function stateOf(s, ids) {
+  /* Needs you (a decision of his is pending: the rule of the Inbox row's yellow dot, ibNeeds; being in Inbox is not one,
+   * wizard-ux issue 3379), Running (as the chat list counts it: a run, an active follow-up or a background helper) or Done. */
+  function stateOf(s) {
     if (s.pj) return s.pj;
     if (s.archived) return 'done';
-    if (isWorking(s) || window.WizChatsListModel?.isListWorking?.(s)) return 'running';
-    return ids.has(s.id) || actNeeds(s) ? 'needs' : 'done';
+    if (ibNeeds(s)) return 'needs';
+    return isWorking(s) || window.WizChatsListModel?.isListWorking?.(s) ? 'running' : 'done';
   }
+  // A project's own chat has something for him: a decision, or a result still in Inbox. Its page offers Archive and Snooze then.
+  const hasNews = s => { const k = stateOf(s); return k === 'needs' || (k === 'done' && !s.archived && inboxIds().has(s.id)); };
   const newest = (a, b) => (chanAt(b) || 0) - (chanAt(a) || 0);
   // Its threads: every chat filed in it but the coordinator, newest first.
   // Its page reads the project's whole list from the box (chanFeedRows); given `rows`, only those are looked at: the home
@@ -141,6 +143,7 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
     const said = String(s.preview || '').replace(/\s+/g, ' ').trim();
     if (state === 'running') return helpers(s) || (said ? `Working · ${said}` : 'Working');
     if (state === 'needs') return attOf(s)?.ask || s.attention?.ask || (s.status === 'waiting_for_approval' ? 'Waiting for your OK' : said || 'Has something for you');
+    if (['failed', 'interrupted'].includes(s.status)) return ibLine(s);
     return said || 'Done';
   }
 
@@ -156,10 +159,10 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
    * is about shows on its page only (wizard-ux issue 3368). `inbox`: the card stands on top of Inbox, so it takes the
    * chat row's own frame and picture (ibRow, core/chats-inboxrows.js): its size, icon and text edge are the rows' in
    * every Look, and it has no pin mark, being there says so (wizard-ux issue 3377). */
-  function card(c, rows, ids, cur, inbox = false) {
+  function card(c, rows, cur, inbox = false) {
     const mine = threadsOf(c, rows).filter(s => s.pj !== 'draft'), many = Math.max(mine.length, (c.count || 0) - (c.coordinator ? 1 : 0) - Object.keys(made()).filter(sid => fresh(sid)?.id === c.id).length), f = feedOf(c), co = c.coordinator ? rows.find(s => s.id === c.coordinator && rowAgent(s) === f.agent) : null;
     const live = (co ? [co, ...mine] : mine).filter(s => !s.archived), n = { needs: 0, running: 0, done: 0 };
-    for (const s of live) n[stateOf(s, ids)]++;
+    for (const s of live) n[stateOf(s)]++;
     const at = Math.max(Date.parse(c.createdAt) || 0, ...live.map(s => chanAt(s) || 0));
     const open = !!cur && (cur === c.coordinator || mine.some(s => s.id === cur)), label = chanFace(c).label || nameOf(c);
     const two = [`<span>${many ? `${many} chat${many === 1 ? '' : 's'}` : 'No chats yet'}`, n.needs && `<span><b class="ch-pjc-need">${n.needs} need${n.needs === 1 ? 's' : ''} you</b>`, n.running && `<span>${n.running} running`].filter(Boolean).join(' ·</span> ') + '</span>';
@@ -171,8 +174,8 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
   }
   // The cards of `list`, pinned first in pin order, then the ones used last. `rows`: the list's own chats.
   function cardsOf(list, rows, inbox = false) {
-    const ids = inboxIds(), cur = chatVars.rowCur, own = new Map();
-    const all = list.map(c => { const a = listAgent(c); if (a && !own.has(a)) own.set(a, allRows(a)); return card(c, a ? own.get(a) : rows, ids, cur, inbox); })
+    const cur = chatVars.rowCur, own = new Map();
+    const all = list.map(c => { const a = listAgent(c); if (a && !own.has(a)) own.set(a, allRows(a)); return card(c, a ? own.get(a) : rows, cur, inbox); })
       .sort((a, b) => Number(b.pinned) - Number(a.pinned) || (a.pinned ? a.pinOrder - b.pinOrder : b.at - a.at));
     return all.length ? `<div class="ch-pjcs">${all.map(x => x.html).join('')}</div>` : '';
   }
@@ -356,9 +359,9 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
       + (ed ? `${ed.newer !== undefined ? `<p class="ch-pjn-new" role="alert"><b>Changed elsewhere meanwhile:</b> ${esc(ed.newer || 'it was cleared')}<br>Save again to replace it with yours.</p>` : ''}<textarea data-pjtext="${k}"${ed.busy ? ' readonly' : ''} rows="7" maxlength="${NOTE.MAX}" aria-label="${P.t}" placeholder="${esc(P.empty)}">${esc(ed.text)}</textarea><div class="ch-pjn-b"><button type="button" class="wz-button dismiss" data-pjcancel="${k}">Cancel</button><button type="button" class="go wz-button" data-pjsave="${k}"${ed.busy ? ' disabled' : ''}>${ed.busy ? 'Saving…' : 'Save'}</button></div>`
         : `<button type="button" class="ch-pjn-t${text ? '' : ' empty'}" data-pjedit="${k}">${esc(text || P.empty)}</button>`) + '</section>';
   }
-  function threadList(c, v, list, ids) {
+  function threadList(c, v, list) {
     const by = { needs: [], running: [], draft: [], done: [] };
-    for (const s of list) by[stateOf(s, ids)].push(s);
+    for (const s of list) by[stateOf(s)].push(s);
     // On the phone a hold opens the chat's own actions menu, as in Inbox (wizard-ux issue 3350; ROW_MENU, core/chats-rowacts.js).
     // One the box does not list yet (`pj`: a draft, or being sent) has none.
     const menu = s => (!s.pj && document.documentElement.dataset.shell === 'phone' ? ' data-pjhold aria-haspopup="dialog"' : '');
@@ -384,14 +387,14 @@ window.WizCore.chatsParts.projects = function ({ actNeeds, ago, AGS, attOf, CH, 
   function pageOf(w, el) {
     const c = byThread(w?.thread); if (!c) return null;
     if (listAgent(c)) LIVE.pinAgent?.(c.coordinator, listAgent(c)); // (a page opened again after a reload: its agent before its first read)
-    const v = ch(w.id), wide = (el?.clientWidth || 0) >= WIDE, ids = inboxIds(), list = threadsOf(c), name = nameOf(c), mine = allRows(listAgent(c)).find(s => s.id === c.coordinator && rowAgent(s) === feedOf(c).agent);
-    const tab = wide ? 'chat' : ['threads', 'notes'].includes(v.pjTab) ? v.pjTab : 'chat', need = list.filter(s => stateOf(s, ids) === 'needs').length;
+    const v = ch(w.id), wide = (el?.clientWidth || 0) >= WIDE, list = threadsOf(c), name = nameOf(c), mine = allRows(listAgent(c)).find(s => s.id === c.coordinator && rowAgent(s) === feedOf(c).agent);
+    const tab = wide ? 'chat' : ['threads', 'notes'].includes(v.pjTab) ? v.pjTab : 'chat', need = list.filter(s => stateOf(s) === 'needs').length;
     const more = `<button type="button" class="ch-pj-more" data-pjmenu="${esc(c.id)}" aria-haspopup="dialog" aria-label="Project actions">${MORE}</button>`;
     const t = (k, label, n = 0) => `<button type="button" role="tab" data-pjtab="${k}" aria-selected="${tab === k}">${label}${n ? `<small aria-label="${n} need${n === 1 ? 's' : ''} you">${n}</small>` : ''}</button>`;
-    return { id: c.id, name: chanFace(c).label || name, wide, cls: ` ch-pjp${wide ? ' ch-pj-wide' : ''}${mine && stateOf(mine, ids) === 'needs' ? '' : ' ch-pj-calm'}`, attr: ` data-pjshow="${tab}"`,
+    return { id: c.id, name: chanFace(c).label || name, wide, cls: ` ch-pjp${wide ? ' ch-pj-wide' : ''}${mine && hasNews(mine) ? '' : ' ch-pj-calm'}`, attr: ` data-pjshow="${tab}"`,
       ...tabsAt(wide ? '' : `<nav class="ch-pjtabs"><div role="tablist" aria-label="${esc(name)}">${t('chat', 'Chat')}${t('threads', 'Threads', need)}${t('notes', 'Instructions')}</div>${more}</nav>`),
       empty: `<div class="ch-pj-hello">${icon(c)}<b>${esc(chanFace(c).label || name)}</b><p>Say what you want done. This project starts the work, keeps track of it and reports back here.</p></div>`,
-      side: `<aside class="ch-pjside" aria-label="About ${esc(name)}">${wide ? `<div class="ch-pjside-h"><b>Project</b>${more}</div>` : ''}${notePart(c, v, 'instructions')}${notePart(c, v, 'memory')}${threadList(c, v, list, ids)}</aside>` };
+      side: `<aside class="ch-pjside" aria-label="About ${esc(name)}">${wide ? `<div class="ch-pjside-h"><b>Project</b>${more}</div>` : ''}${notePart(c, v, 'instructions')}${notePart(c, v, 'memory')}${threadList(c, v, list)}</aside>` };
   }
   // Beside or as tabs follows the room the thread has: painted again when it crosses that width.
   const SIZE = typeof ResizeObserver === 'function' ? new ResizeObserver(es => { for (const e of es) { const w = W[e.target.dataset.chats], was = e.target.querySelector(':scope > .ch-pjp'); if (w && was && was.classList.contains('ch-pj-wide') !== e.target.clientWidth >= WIDE) renderThreadNow(w); } }) : null;
