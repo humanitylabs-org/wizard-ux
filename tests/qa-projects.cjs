@@ -257,6 +257,9 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
             const full = page.viewportSize(); S.sizes = {};
             for (const [W, HH] of [[full.width, 420], [full.width, 340], [700, 520], [480, 600], [1100, 700], [full.width, full.height]]) {
               await page.setViewportSize({ width: W, height: HH }); await nap(900); await spot(BTN); const g = S.sizes[W + 'x' + HH] = await look(); await shot(`p4-${W}x${HH}`); stands(g, W + 'x' + HH);
+              // Tab goes round inside the menu, also when it is so low that its header and x are hidden
+              const first = await seen('[data-pjclose]').count() ? 'x' : '', on = () => page.evaluate(() => document.activeElement.dataset.pjset ?? (document.activeElement.matches('[data-pjclose]') ? 'x' : 'out'));
+              for (let i = first ? 2 : 1; i; i--) await page.keyboard.press('Shift+Tab'); assert.equal(await on(), 'p4', 'back from the first is the last'); await page.keyboard.press('Tab'); assert.equal(await on(), first, 'and on from the last is the first');
               if (HH < 700) assert.ok(g.scrolls, 'nine projects scroll'); await page.mouse.move(g.menu.l + 60, g.menu.b - 30); await page.mouse.wheel(0, 2000); await nap(300);
               await spot('[data-pjset="p4"]'); await wait(look, x => /Workshop notes/.test(x.words), 'the last one is picked'); assert.equal(await field().inputValue(), 'plan the garden');
               await spot(BTN); await seen('[data-pjset="p6"]').scrollIntoViewIfNeeded(); await spot('[data-pjset="p6"]'); await wait(look, x => /The whole kitchen/.test(x.words), 'a long one is picked'); const n = await look(); assert.ok(n.btn.r <= n.box.r + 1, 'a long name fits ' + JSON.stringify(n)); if (W === 480) await shot('p5-long');

@@ -248,7 +248,7 @@ window.WizCore.chatsParts.projects = function ({ ago, AGS, attOf, CH, ch, chanAt
       e.stopPropagation();
       if (e.key === 'Escape') { e.preventDefault(); closeSpacePicker(); return; }
       if (e.key !== 'Tab') return;
-      const items = [...wrap.querySelectorAll('button:not(:disabled), input, textarea')], at = items.indexOf(document.activeElement), to = at + (e.shiftKey ? -1 : 1);
+      const items = [...wrap.querySelectorAll('button:not(:disabled), input, textarea')].filter(n => n.getClientRects().length), at = items.indexOf(document.activeElement), to = at + (e.shiftKey ? -1 : 1);
       if (to < 0 || to >= items.length) { e.preventDefault(); items[to < 0 ? items.length - 1 : 0]?.focus(); }
     });
     return { p, wrap };
