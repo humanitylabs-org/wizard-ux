@@ -315,6 +315,9 @@ export function keysPart({ aadVars, allOpenNow, paintGbar, anim, fullToggle = ()
         unpeek(); closeAll(); if (aadVars.q) setSearch(false);
         let ok = false; try { ok = !!go(); } catch (_) { ok = false; }
         if (ok && kind === 'draft') { aadVars.draftWant = true; paintTop(); }
+        // One app at a time: the chat would open under the app that asked for it (humanitylabs-org/tasks#9). A wide
+        // window shows the two side by side, the narrower one the chat; the app keeps running as he left it.
+        if (ok && one() && aadVars.pane && !globalThis.WosAppRail?.withChats?.(d.from)) { aadVars.oneList = false; hidePanel({ look: true }); }
         return true;
       }
       return false;

@@ -49,3 +49,10 @@ test('a split resting since the narrow window: AI Chats beside this app comes ba
   const two = page({ saved: { rest: { app: 'mail', was: { ...was, app2: 'notes', chats: null } } } }); assert.equal(two.click('mail'), true);
   assert.deepEqual([two.sides(), two.state().rest], [['wizard', 'mail'], null]);
 });
+
+test('a chat an app opened (its Reply) shows beside that app, never under it; the narrow window says no (tasks#9)', () => {
+  const p = page({ panel: 'mail' });
+  assert.equal(p.rail.withChats('mail'), true); assert.deepEqual([p.sides(), p.view.panel], [['wizard', 'mail'], 'mail']);
+  assert.equal(p.rail.withChats('nope'), false);
+  const n = page({ panel: 'mail', data: { aadTabs: 'bar' } }); assert.equal(n.rail.withChats('mail'), false); assert.deepEqual(n.sides(), [null, null]);
+});

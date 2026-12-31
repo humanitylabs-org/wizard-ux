@@ -228,7 +228,7 @@ window.WizCore.chats = function createChats(H) {
     for (const { w } of hosted.values()) if (w.appId === e.detail?.appId && w.thread === '__new__') renderChats(w);
   });
   /* What an app's thread brings along, closing it, per-window state; core/chats-hosted.js. */
-  const { androidDocument, ch, CH, closeHosted, isHosted, prepThread, bindLate: hostedLate } = window.WizCore.chatsParts.hosted({ hosted, LIVE, saveDraft });
+  const { androidDocument, ch, CH, closeHosted, isHosted, prepThread, takeLanding, bindLate: hostedLate } = window.WizCore.chatsParts.hosted({ hosted, LIVE, saveDraft });
   shimsLate({ isHosted });
   let docOwner = null, docFrame = 0, docResize = null, docObserved = [], visibleThreads = new Set();
   /* A thread as the page, move to a channel, the Space in front, Focus agents; core/chats-focus.js. */
@@ -703,7 +703,14 @@ window.WizCore.chats = function createChats(H) {
    * performs an action. Tapping elsewhere, scrolling or swiping back closes it; list repaints wait while open. */
   let swipeOpen = null; // { wid, sid, wrap }
   /* Swipe and long-press on a thread row; core/chats-swipe.js. */
-  const { bindGestures, closeSwipe, echoed, loadThread, localSent, pendingFor, pendingHtml, reconcileSent, renderChats, retryShown, threadAlive, threadErrHtml, turnsCurrent, bindLate: swipeLate } = window.WizCore.chatsParts.swipe({ ACT, addFiles, BOOM, ch, CH, chanScrolled, chatVars, CHECK_SVG, esc, eventsLate, flushHeld, H, INC, isWorking, KIT, LIVE, loadApproval, md, MIC_SVG, needsLand, openRowSheet, OUTBOX, paintFeedJump, PEND, queueListPlace, reach, reachLabel, readGuard, renderChatList, renderLive, renderThread, renderThreadLive, repaintList, replyCard, ROW_MENU, rowactsLate, rowMenu, rowOf, scheduleHeld, SCROLL_IDLE, SEL, setupLate, streamLate, syncListTitle, threadAct, threadActions, toast, toTurns, TOUCH, track, troubleshoot, userMedia, vib, W });
+  // Where a just opened chat lands: on the message an app opened it at (humanitylabs-org/tasks#9), else on its Needs you.
+  const openLand = (w, nav) => {
+    const c = ch(w.id); if (c.landNav === nav) return; // one opening, one place: a second read of it (list, then history) keeps the first
+    const at = takeLanding(w.thread); if (!at) return needsLand(w, nav);
+    c.landNav = nav;
+    void jumpToMessage(w.id, { ...at, quiet: !at.message_id, land: node => needsLand(w, nav, node) }).then(found => { if (!found) needsLand(w, nav); });
+  };
+  const { bindGestures, closeSwipe, echoed, loadThread, localSent, pendingFor, pendingHtml, reconcileSent, renderChats, retryShown, threadAlive, threadErrHtml, turnsCurrent, bindLate: swipeLate } = window.WizCore.chatsParts.swipe({ ACT, addFiles, BOOM, ch, CH, chanScrolled, chatVars, CHECK_SVG, esc, eventsLate, flushHeld, H, INC, isWorking, KIT, LIVE, loadApproval, md, MIC_SVG, needsLand: openLand, openRowSheet, OUTBOX, paintFeedJump, PEND, queueListPlace, reach, reachLabel, readGuard, renderChatList, renderLive, renderThread, renderThreadLive, repaintList, replyCard, ROW_MENU, rowactsLate, rowMenu, rowOf, scheduleHeld, SCROLL_IDLE, SEL, setupLate, streamLate, syncListTitle, threadAct, threadActions, toast, toTurns, TOUCH, track, troubleshoot, userMedia, vib, W });
   threadpaintLate({ echoed, localSent, pendingFor, pendingHtml, reconcileSent, retryShown, threadAlive, threadErrHtml, turnsCurrent });
   readylistLate({ renderChats });
   spacesLate({ renderChats });
