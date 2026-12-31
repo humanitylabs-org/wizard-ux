@@ -83,6 +83,11 @@ test('the card comes only with Short answer first (off by default); a short repl
   const short = render(rows('needs_you', 'Red or blue?'), { needsCard: { state: 'needs_you', done: 'x' } });
   assert.ok(short.html.startsWith('<div class="msg u') && short.html.includes(NEEDS), 'the line stays');
   assert.doesNotMatch(short.html, /ch-rcard|rdet/); assert.notEqual(short.c.cardDone, true);
+  assert.equal(short.c.needsDone, true, 'the line drew the one Mark done, so the bottom row drops its own (issue 3224)');
+  // A run the owner stopped draws no line on its unfinished turn: the bottom row keeps the thread's only Mark done.
+  const stopped = rows('needs_you', 'Checking the venue'); stopped[1].tool_calls = [{ id: 't', function: { name: 'x', arguments: '{}' } }]; stopped[1].finish_reason = 'tool_calls';
+  const cut = render(stopped, { needsCard: { state: 'needs_you', done: 'x' } });
+  assert.match(cut.html, /Stopped before finishing/); assert.ok(!cut.html.includes(NEEDS)); assert.ok(!cut.c.needsDone && !cut.c.cardDone);
 });
 
 test('with Short answer first: one card, no plain short-answer button', () => {
@@ -94,7 +99,7 @@ test('with Short answer first: one card, no plain short-answer button', () => {
 test('the bottom row keeps its Mark done unless the card or the Needs you line drew it; the jump pill counts the card once, as Needs you', () => {
   const paint = read('web/core/chats-threadpaint.js');
   assert.ok(paint.includes("canMarkDone(s) && c.cardDone !== true && c.needsDone !== true ?"), 'the tacts Mark done waits on the card and the line (issue 3224)');
-  assert.ok(paint.includes('c.cardDone = false;'), 'reset on every paint');
+  assert.ok(paint.includes('c.cardDone = false;') && paint.includes('c.needsDone = false;'), 'reset on every paint');
   const done = read('web/core/chats-done.js');
   assert.ok(done.includes("!n.querySelector('.ch-rcard[data-needs-line]')) add(n, 'new', key);"), 'a reply holding the amber card is not counted again as new');
   assert.ok(done.includes('c.needsCard = k >= 0 ?'), 'needsMark hands the card its state and Mark done');

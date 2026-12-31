@@ -325,6 +325,8 @@ window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draf
       const card = lead ? replyCardHtml(c, tn.a, lead, rk, open, needs, quick) : '';
       const cardEnd = card ? replyCardEndHtml(c, tn.a, rk, needs) : '';
       if (card && needs && c.needsCard) { needs = ''; c.cardDone = !!c.needsCard.done; } // the card is this reply's Needs you line (not an earlier reply's: issue 3058)
+      // Drawn here, so the bottom row drops its own Mark done; a stopped turn draws no line and keeps it (issue 3224).
+      if (needs) c.needsDone = needs.includes('data-chmarkdone');
       // With the card, the full reply and everything under it (tweak, media, action, picks) fold in one .rdet, closed after picks.
       const shown = card ? `${card}<div class="rdet" data-reply-details="${rk}"${open ? '' : ' hidden'}>${body}` : body;
       // A tweak the reply carries (WIZARD_TWEAK_V1): Settings' own switch row, live state (core/settings.js tweakCard).

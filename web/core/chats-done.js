@@ -118,14 +118,17 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
    * "From an earlier reply · <age>" (issue 3058) stays, a tap that goes to that reply (the quote's jump, chats-tracker.js). */
   const cutTitle = t => /…$/.test(t);
   const ASK_SKIP = new Set('a an the and or so to of in on at by for with from into as is are be was will that this it its i me my we our you your he his she her they their can then once also please up set get own'.split(' '));
-  const askWords = v => new Set((askNorm(v).match(/[\p{L}\p{N}]+/gu) || []).filter(w => !ASK_SKIP.has(w)));
-  // The main ask again in other words: it already says every word the item says. An item that names anything else
+  const askWords = v => (askNorm(v).match(/[\p{L}\p{N}]+/gu) || []).filter(w => !ASK_SKIP.has(w));
+  // The main ask again in other words: it already says every word the item says, in that order. An item that names anything else
   // ("Approve production deployment" beside "Approve staging deployment", "release 2" beside "release 1") is another
   // request and stays listed.
-  const askSaid = (item, main) => { if (sameAsk(item, main)) return true; const x = askWords(item), y = askWords(main);
-    return x.size >= 2 && [...x].every(w => y.has(w)); };
+  const askSaid = (item, main) => { if (sameAsk(item, main)) return true; const x = askWords(item), y = askWords(main); let at = 0;
+    for (const w of y) if (w === x[at]) at++;
+    return x.length >= 2 && at === x.length; };
+  // The ask in full: the row's own ask is the list's 140-character clip, its item keeps more of it.
+  const fullAsk = a => { const own = askParts(a).mine?.ask || ''; return own.length > a.ask.length && sameAsk(own, a.ask) ? own : a.ask; };
   function needsItems(a, more = false, row = '') {
-    const rest = (askParts(a).next?.items || []).filter(i => !askSaid(i.ask || i.title, a.ask));
+    const rest = (askParts(a).next?.items || []).filter(i => !askSaid(i.ask || i.title, fullAsk(a)));
     const rows = !more ? '' : rest.map(i => { const ask = String(i.ask || i.title).trim(); let t = String(i.title || '').trim();
       if (t && cutTitle(t) && i.ask && !rest.some(o => o !== i && sameAsk(o.ask || '', i.ask))) t = '';
       const full = t && askNorm(t) !== askNorm(ask) ? `${t}: ${ask}` : ask;
@@ -144,7 +147,7 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
     const src = !from ? '' : from.at != null && isFinite(from.at)
       ? `<button type="button" class="ch-needs-from" data-ttjump="${esc(from.id ?? '')}" data-ttjump-at="${from.at}" aria-label="Go to the reply that asked this">From an earlier reply${age ? ` · ${esc(/^\d+[mh]$/.test(age) ? `${age} ago` : age)}` : ''}</button>`
       : '<span class="ch-needs-from">From an earlier reply</span>';
-    const ask = `<button type="button" class="ch-needs-ask" data-needs-more aria-expanded="${more}" title="${esc(a.ask)}">${esc(a.ask)}</button>`;
+    const full = fullAsk(a), ask = `<button type="button" class="ch-needs-ask" data-needs-more aria-expanded="${more}" title="${esc(full)}">${esc(full)}</button>`;
     return `<div class="ch-needs-line${src ? ' from-earlier' : ''}${more ? ' open' : ''}" data-needs-line role="status"><span class="ch-post-st needs"><i class="ch-chan-dot" aria-hidden="true"></i>${a.state === 'check' ? 'Your call' : 'Needs you'}</span>${ask}${chip}${markDoneBtn(s)}${rows}${src}</div>`;
   }
   // The reply that raised the ask (issue 3058): the newest one whose own status is needs_you / check with this ask (or
@@ -170,9 +173,6 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
     const more = c.needsMore === sid, row = more ? c.needsRow : '';
     const html = k >= 0 ? needsLineHtml(s, earlier ? (raised ? { id: raised.a.id, at: raised.a.at } : {}) : null, more, row) : '';
     if (k >= 0) { c.needsFor = sid; c.needsAt = turns[k].a.at; } else if (c.needsFor === sid) { c.needsFor = ''; c.needsAt = NaN; }
-    // Exactly one Mark done per thread (issue 3224): the line (or the card standing in for it) holds it, so the thread's
-    // bottom actions row drops its own (chats-threadpaint.js tacts), as it already did for a card (c.cardDone).
-    c.needsDone = !!html && !!markDoneBtn(s);
     // The one reply card (wizard-ux issue 2064) draws this line's state and Mark done itself (chats-attach.js turnHtml).
     // The card shows the reply's own ask as its summary; the other open items only behind "+N more" beside its state
     // chip (more), their rows under it once opened (what), never item titles by default (issue 3224).

@@ -311,7 +311,7 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
       // (a Chat view thread draws no Needs you line: a chat has no attention state, humanitylabs-org/wizard-ux#3113)
       const need = typeof needsMark === 'function' && !isNew && !CHAT && s ? needsMark(w.id, w.thread, s, shown) : { k: -1, html: '' }; // issue 1331
       c.cardDone = false; // turnHtml: a reply card drew the one Mark done (wizard-ux issue 2064)
-      if (need.k < 0) c.needsDone = false; // needsMark: the Needs you line drew the one Mark done (issue 3224)
+      c.needsDone = false; // turnHtml: the Needs you line drew the one Mark done (issue 3224)
       c.restartHeld = held; // turnHtml: a held send's last turn is not live (wizard-ux issue 1362)
       c.stopping = s?.status === 'stopping'; // turnHtml: the live work line says Stopping… from the tap (issue 1576)
       c.otherChat = s?.queueReason === 'other_chat'; // the live work line says it waits behind another chat (wizard-os issue 1514)

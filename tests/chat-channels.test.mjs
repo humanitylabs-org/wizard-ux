@@ -2084,7 +2084,6 @@ test('issue 3224: the Needs you line is one row; other items only behind "+N mor
     const m = f.mark('b', s, turns), nc = c().needsCard;
     assert.match(m.html, new RegExp(`^<div class="ch-needs-line" data-needs-line role="status"><span class="ch-post-st needs">.*Needs you</span><button type="button" class="ch-needs-ask" data-needs-more aria-expanded="false" title="${ASK}">${ASK}</button><button type="button" class="ch-needs-more" data-needs-more aria-expanded="false">\\+1 more</button><button type="button" class="ch-needs-done" data-chmarkdone>.*Mark done</button></div>$`), kind + ': one row');
     assert.doesNotMatch(m.html, /Send the updated email<|Request Buddy|Send Oscar|Open Mail Drafts/, kind + ': no item titles or other asks by default');
-    assert.equal(c().needsDone, true, kind + ': the line drew the thread\'s one Mark done (the bottom row drops its own)');
     assert.equal(nc.more, '<button type="button" class="ch-needs-more" data-needs-more aria-expanded="false">+1 more</button>', kind + ': the card gets the chip');
     assert.equal(nc.what, '', kind + ': and no rows above its summary');
     c().needsMore = 'b';
@@ -2098,10 +2097,13 @@ test('issue 3224: the Needs you line is one row; other items only behind "+N mor
     c().needsMore = 'b'; c().needsRow = 'c';
     assert.match(f.mark('b', s, turns).html, /class="ch-needs-also open"[^>]*aria-expanded="true"[^>]*>Send Oscar's recommendation: Open Mail Drafts and send the updated reply</, kind + ': a tap on the row unfolds its whole ask'); c().needsRow = ''; c().needsMore = '';
     // Another request that shares most words is not a reworded copy: it stays counted and listed (Codex on PR 3225).
-    for (const [main, other] of [['Approve staging deployment', 'Approve production deployment'], ['Approve release 1', 'Approve release 2'], ['Send the email', 'Send the email to Oscar']]) {
+    for (const [main, other] of [['Approve staging deployment', 'Approve production deployment'], ['Approve release 1', 'Approve release 2'], ['Send the email', 'Send the email to Oscar'], ['Move the backup from Alpha to Beta', 'Move the backup from Beta to Alpha']]) {
       const two = askRow('b', { attention: { state: 'needs_you', ask: main, items: [{ id: 'm', title: main, ask: main }, { id: 'o', title: other, ask: other }] } });
       assert.match(f.line(two), />\+1 more</, `${kind}: ${other}`);
     }
+    // The row's ask is a 140-character clip; its item keeps the rest, so hover and a tap show all of it.
+    const long = 'Check the invoice list and tell me which of these numbers belong to the old account, '.repeat(2) + 'then say when to pay';
+    assert.ok(f.line(askRow('b', { attention: { state: 'needs_you', ask: long.slice(0, 140), items: [{ id: 'l', title: 'Invoices', ask: long }] } })).includes(`title="${long}">${long}</button>`), kind + ': the whole ask');
     // Eight items: "+7 more"; a cut title gives way to its ask, unless it is all that tells two items apart.
     const eight = Array.from({ length: 8 }, (_, i) => ({ id: `item-${i}`, title: `Item ${i} title`, ask: `Do thing number ${i} for the house` }));
     eight[3].title = 'Picker: sign in with Claude and add pro…';
