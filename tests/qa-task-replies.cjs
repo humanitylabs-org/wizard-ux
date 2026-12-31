@@ -64,7 +64,7 @@ const links = () => [
             st.msgs.push(['user', String(b.input || ''), (Date.now() - T0) / 1000]);
             return r.fulfill({ status: 202, json: { run_id: 'run-' + entry.runs.length, status: 'queued', user_message_id: 'm' + st.msgs.length } });
           }
-          if (p.includes('/v1/runs')) return r.fulfill({ json: { run_id: 'run-live', session_id: SID, status: st.status === 'running' ? 'running' : 'completed' } });
+          if (p.includes('/v1/runs')) return r.fulfill({ json: { run_id: p.split('/').pop(), session_id: SID, status: st.status === 'running' ? 'running' : 'completed' } });
           if (!['GET', 'HEAD'].includes(method)) {
             let b = null; try { b = q.postDataJSON(); } catch (_) {}
             entry.writes.push({ method, path: p });
@@ -146,6 +146,14 @@ const links = () => [
         await page.reload(); await page.waitForFunction(() => window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy); await nap(900);
         if (!(await seen('.ch-thread .ch-tasklinks').count())) await openThread(SID); await wait(linksOf, l => l.length, 'the links after a reload');
         assert.equal((await box()).words, 'A thought for the whole chat'); await tap(`[data-tlopen="${WELCOME}"]`); assert.equal((await box()).words, WORDS);
+        // A pick under the newest reply answers the chat, never the task the box is on, whose words stay.
+        const last = st.msgs.at(-1), plain = last[1]; last[1] += '\n\n[WIZARD_CHOICES_V1]{"choices":["Yes, please","Not now"]}[/WIZARD_CHOICES_V1]'; st.at = Date.now(); await page.evaluate(() => window.WizLive?.refresh?.());
+        if (shell !== 'desktop') await tap('[data-tlclose]'); await page.reload(); await nap(1500); if (!(await seen('.ch-thread .ch-tasklinks').count())) await openThread(SID);
+        await wait(() => seen('[data-chchoice]').count(), n => n, 'the picks'); if (!(await box()).to) { await tap(`[data-tlopen="${WELCOME}"]`); await tap('[data-tlclose]'); } assert.deepEqual([(await box()).to, (await box()).words], [WTITLE, WORDS]);
+        await tap('[data-chchoice="Yes, please"]'); await wait(async () => entry.runs.length, n => n === 1, 'the pick is sent');
+        assert.equal(entry.runs[0].input.trim(), 'Yes, please'); assert.equal(entry.runs[0].files.length, 0); assert.equal(await page.evaluate(k => window.WosChat.drafts.get(k).text, `task:${WELCOME}:${SID}`), WORDS);
+        last[1] = plain; st.msgs.push(['assistant', 'I will check that too.', (Date.now() - T0) / 1000 + 1]); entry.runs.length = 0; await nap(600);
+        if (!(await linksOf()).length) await openThread(SID); await tap(`[data-tlopen="${WELCOME}"]`); assert.equal((await box()).words, WORDS);
         // Sent once, to this chat, about this task only, and not into the run that is working on the other one.
         st.status = 'running'; await nap(300); await page.evaluate(() => window.WizLive?.refresh?.()); await nap(1500);
         await tap('.ch-compose .ch-send'); await wait(async () => entry.runs.length, n => n === 1, 'one send'); await nap(1500);

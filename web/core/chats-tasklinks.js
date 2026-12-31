@@ -22,7 +22,7 @@ window.WizCore.chatsParts.tasklinks = function ({ CH, ch, chanFace, clip, elOf, 
 
   /* ---- the tasks linked to a chat ---- */
   const DATA = new Map(); // chat id -> { tasks, state: 'wait' | 'ok' | 'none', at, sig, turns, busy }
-  const dataOf = sid => { let d = DATA.get(sid); if (!d) DATA.set(sid, d = { tasks: [], state: 'wait', at: 0, sig: '', turns: '', busy: false }); return d; };
+  const dataOf = sid => { let d = DATA.get(sid); if (!d) DATA.set(sid, d = { tasks: [], state: 'wait', at: 0, sig: '', turns: '', busy: false, again: false }); return d; };
   const installed = () => !!(window.WizCanOpen?.(APP) || window.WizCore?.backendApps?.().some(a => a.id === APP));
   function clean(t) {
     if (!t || !ID.test(t.id || '') || typeof t.title !== 'string') return null;
@@ -33,8 +33,9 @@ window.WizCore.chatsParts.tasklinks = function ({ CH, ch, chanFace, clip, elOf, 
       earlier: (Array.isArray(t.work?.earlier) ? t.work.earlier : []).map(s => str(s, 240)).filter(Boolean) };
   }
   async function load(sid) {
-    const d = dataOf(sid); if (d.busy || !installed()) return;
-    d.busy = true; d.at = Date.now();
+    const d = dataOf(sid); if (!installed()) return;
+    if (d.busy) { d.again = true; return; } // what changed while this read was under way is read right after it
+    d.busy = true; d.again = false; d.at = Date.now();
     let state = d.state, tasks = d.tasks;
     const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 8000);
     try {
@@ -43,8 +44,9 @@ window.WizCore.chatsParts.tasklinks = function ({ CH, ch, chanFace, clip, elOf, 
       else if ([401, 403, 404, 410].includes(r.status)) { state = 'none'; tasks = []; } // no access (any more): nothing of it stays on screen
     } catch (_) { /* offline or slow: what this page already read stays */ }
     clearTimeout(timer); d.busy = false;
-    const sig = state + JSON.stringify(tasks); if (sig === d.sig) return;
-    Object.assign(d, { state, tasks, sig });
+    if (d.again) void load(sid);
+    const sig = state + JSON.stringify(tasks), same = sig === d.sig;
+    Object.assign(d, { state, tasks, sig }); if (same) return;
     if (on()) for (const w of windowsOn(sid)) renderThreadLive(w);
   }
   // Read when a chat opens and when it gains a turn; after that only while it is on screen: often while something in it
@@ -87,7 +89,11 @@ window.WizCore.chatsParts.tasklinks = function ({ CH, ch, chanFace, clip, elOf, 
     if (t) TARGETS.set(sid, t); else TARGETS.delete(sid);
     keepTargets();
     const to = box(sid);
-    for (const w of all) { const c = ch(w.id), live = c.chanTrays?.get(to); loadDraft(w); if (live) { c.chanTrays.delete(to); c.files = live; saveDraft(w.id); } }
+    for (const w of all) {
+      const c = ch(w.id), live = c.chanTrays?.get(to); loadDraft(w); if (!live) continue;
+      c.chanTrays.delete(to); if (!live.some(f => f?.uploading)) continue; // done meanwhile: the saved draft has it
+      live.push(...c.files.filter(f => !live.some(x => x.id && x.id === f.id))); c.files = live; saveDraft(w.id);
+    }
   }
   function pick(w, id) { const t = taskOf(w.thread, id); if (t) point(w.thread, { id: t.id, title: t.title }); }
   function clear(w) { if (!target(w?.thread)) return false; point(w.thread, null); ch(w.id).taskView = null; return true; }
@@ -198,11 +204,14 @@ window.WizCore.chatsParts.tasklinks = function ({ CH, ch, chanFace, clip, elOf, 
   // Tasks' "Reply to task" (WizardApp.nav.openThread with its item `tasks:<id>`): the box goes to that task.
   function take(sid, r) {
     const id = /^tasks:([0-9a-f-]{36})$/.exec(r?.key || '')?.[1]; if (!on() || !id || !sid || sid === '__new__') return false;
-    point(sid, { id, title: str(r.title, 240), held: true }); return true;
+    point(sid, { id, title: str(r.title, 240), held: true });
+    const d = dataOf(sid); d.state = 'wait'; void load(sid); // it may be linked since the last read: not "gone" before Tasks answers
+    return true;
   }
   // A chat opens as a chat: its box goes to a task only when words wait there, or "Reply to task" just opened it.
   function opened(wid, sid) {
-    ch(wid).taskView = null; const t = target(sid); if (!t) return;
+    ch(wid).taskView = null; if (DATA.has(sid)) dataOf(sid).turns = ''; // opened again: its links are read again
+    const t = target(sid); if (!t) return;
     if (t.held) delete t.held; else if (!hasWords(box(sid))) { TARGETS.delete(sid); keepTargets(); }
   }
   // An unsent message going back into the box (Edit, Stop): to the destination it was written for.

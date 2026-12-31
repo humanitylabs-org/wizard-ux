@@ -1034,11 +1034,14 @@
     timer = setTimeout(pump, ms);
   }
   const replyOf = o => window.WosChat?.reply?.clean(o?.reply) || null;
+  // A reply to one linked task (core/chats-tasklinks.js, wizard-ux issue 3378) never steers the run going on, which may be
+  // another task's: it is the chat's next turn, which the Agent Service holds until that run is done.
+  const forTask = r => /^task:/.test(r?.key || '');
   const newSessionId = () => `wizard_${now()}_${crypto.randomUUID().replaceAll('-', '').slice(0, 12)}`;
   function make(o) {
     return { id: o.nativeId ? 'wos-native-' + o.nativeId : 'wos-' + crypto.randomUUID(), createdAt: Number.isFinite(o.createdAt) && o.createdAt > 0 && o.createdAt <= now() ? o.createdAt : now(), attempts: 0, state: 'preparing',
       meetingEventId: o.meetingEventId || '', parkedDraft: o.parkedDraft || null, nativeIds: [...new Set([...(o.nativeIds || []), o.nativeId].filter(Boolean))],
-      kind: o.kind === 'conversation' ? 'conversation' : o.kind === 'reply' ? 'reply' : 'new', conversation: o.conversation || null, sessionId: o.kind === 'conversation' ? '' : o.sessionId || newSessionId(), steerRunId: o.meetingEventId ? '' : o.steerRunId || '',
+      kind: o.kind === 'conversation' ? 'conversation' : o.kind === 'reply' ? 'reply' : 'new', conversation: o.conversation || null, sessionId: o.kind === 'conversation' ? '' : o.sessionId || newSessionId(), steerRunId: o.meetingEventId || forTask(o.reply) ? '' : o.steerRunId || '',
       text: String(o.text || '').trim(), typed: o.audio && !String(o.text || '').trim() ? String(o.typed || '').trim() : '', instructions: o.instructions || '', files: (o.files || []).map(f => ({ ...f })),
       retryRunId: typeof o.retryRunId === 'string' ? o.retryRunId : '',
       audio: o.audio || null, audioType: o.audio?.type || '', model: o.model || '', provider: o.provider || '',
@@ -1251,9 +1254,7 @@
       }
       // A follow-up in a chat whose last send a graceful restart holds (WizReach.restartHeld) is a new turn in the same
       // chat, saved like that send, never a steer of the saved run (its message box reads as idle; wizard-ux issue 1432).
-      // A reply to one linked task (core/chats-tasklinks.js, wizard-ux issue 3378) never steers the run going on, which may
-      // be another task's: it is the chat's next turn, which the Agent Service holds until that run is done.
-      if (it.steerRunId && it.kind === 'reply' && (/^task:/.test(it.reply?.key || '') || window.WizReach?.restartHeld?.(window.WizLive?.session?.(it.sessionId)))) it.steerRunId = '';
+      if (it.steerRunId && it.kind === 'reply' && (forTask(it.reply) || window.WizReach?.restartHeld?.(window.WizLive?.session?.(it.sessionId)))) it.steerRunId = '';
       // Only the delivery caller (including an explicit Send-to-agent choice) may
       // promote a command. Recovery and reconnect never create this authorization.
       it.deliveryRequested = true;

@@ -166,7 +166,7 @@ window.WizCore.chatsParts.send = function ({ AGS, applyLayout, ch, chanDraftKey,
     if (!w) { if (opts.seal && opts.seal !== true) opts.seal.putBack(); return; }
     const c = ch(wid);
     // The Daily view sends to today's thread (issue 1469): the box names it, and the view moves there first.
-    const daySid = w.daily && !opts.sid && !opts.away && typeof dailyTarget === 'function' ? await dailyTarget(w) : '';
+    const daySid = w.daily && !opts.sid && !opts.away && !globalThis.WizCore?.taskLinks?.target(w.thread) && typeof dailyTarget === 'function' ? await dailyTarget(w) : '';
     const sid = opts.sid || daySid || w.thread; if (!sid) { if (opts.seal && opts.seal !== true) opts.seal.putBack(); return; }
     const here = !opts.away && w.thread === sid; // the window still shows the thread this was sent from (opts.away: sent from elsewhere, e.g. a review desk)
     const voice = 'seal' in opts; // a voice send: the composer goes only as taken at the tap, never the live tray
@@ -206,7 +206,8 @@ window.WizCore.chatsParts.send = function ({ AGS, applyLayout, ch, chanDraftKey,
     }
     // Reply-button picks waiting in this thread for the reply's other groups (core/action-cards.js, issue 2334) go in
     // this same message, above the words, so the agent never gets them separately.
-    const picks = !isNew && !later ? globalThis.WosActionCards?.replyTake?.(sid) || null : null;
+    // (a message to one linked task is only that: the picks wait for the chat's own, wizard-ux issue 3378)
+    const picks = !isNew && !later && !(voice ? /^task:/.test(sealed?.reply?.key || '') : here && globalThis.WizCore?.taskLinks?.target(sid)) ? globalThis.WosActionCards?.replyTake?.(sid) || null : null;
     const sendText = picks ? `${picks.text}\n\n${text}`.trim() : text;
     // opts.space: the Space a send from elsewhere files into (a channel's box, wizard-ux issue 1258).
     const spaceKey = isNew && typeof opts.space === 'string' ? opts.space : isNew && !opts.away && focusOf(w)?.kind === 'space' ? focusOf(w).key : '';

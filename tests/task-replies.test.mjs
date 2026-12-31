@@ -61,7 +61,9 @@ test('one box, a draft of its own for each task and for the chat; × gives the c
 test('a photo still uploading stays with the task it was added to', async () => {
   const b = box(); await b.show(); open(b, A); const tray = b.CH.w1.files = [{ key: 'k', name: 'a.png', uploading: true }];
   open(b, B); assert.equal(b.CH.w1.files.length, 0); assert.equal(b.CH.w1.chanTrays.get(`task:${A}:c1`), tray);
-  Object.assign(tray[0], { id: 'f1', uploading: false }); open(b, A); assert.equal(b.CH.w1.files, tray); assert.equal(b.KIT.drafts.get(`task:${A}:c1`).files[0].id, 'f1');
+  open(b, A); assert.equal(b.CH.w1.files, tray, 'still on its way: the same tray, which the upload finishes into'); open(b, B);
+  Object.assign(tray[0], { id: 'f1', uploading: false }); b.KIT.drafts.set(`task:${A}:c1`, '', tray); // (chats-attach.js saves a parked tray)
+  b.type('x'); open(b, A); assert.equal(b.CH.w1.files.length, 1); assert.equal(b.CH.w1.files[0].id, 'f1');
 });
 
 test('the message names the exact task and reads back as a reply card', async () => {
@@ -100,10 +102,15 @@ test('the main agent, a host profile, a container and a restricted agent: the sa
   }
 });
 
-test('a reply to a task never steers the run going on; other replies still do', () => {
-  const src = read('web/outbox.js'), line = src.split('\n').find(l => l.includes("/^task:/.test(it.reply?.key")); assert.ok(line);
-  const run = it => { vm.runInNewContext(line, { it, window: {} }); return it.steerRunId; };
-  assert.equal(run({ kind: 'reply', steerRunId: 'r1', reply: { key: 'task:' + A } }), ''); assert.equal(run({ kind: 'reply', steerRunId: 'r1', reply: { key: 'tasks:' + A } }), 'r1'); assert.equal(run({ kind: 'reply', steerRunId: 'r1' }), 'r1');
+test('a reply to a task never steers the run going on, however it is saved; other replies still do', () => {
+  const src = read('web/outbox.js').split('\n'), line = t => { const l = src.find(x => x.includes(t)); assert.ok(l, t); return l; };
+  // Made (typed, or an orb take staged before it is transcribed, which a reload sends as it was made), and enqueued.
+  const made = o => vm.runInNewContext(`${line('const forTask =')}\n(o => (${/steerRunId: (o\.meetingEventId[^,]*),/.exec(line("steerRunId: o.meetingEventId"))[1]}))(o)`, { o });
+  const sent = it => { vm.runInNewContext(`${line('const forTask =')}\n${line("(forTask(it.reply) ||")}`, { it, window: {} }); return it.steerRunId; };
+  for (const run of [made, sent]) {
+    const base = { kind: 'reply', steerRunId: 'r1' };
+    assert.equal(run({ ...base, reply: { key: 'task:' + A } }), ''); assert.equal(run({ ...base, reply: { key: 'tasks:' + A } }), 'r1'); assert.equal(run({ ...base }), 'r1');
+  }
 });
 
 test('a voice take for a task that went meanwhile is refused; one for the chat or a live task is not', async () => {
@@ -116,4 +123,12 @@ test('a voice take for a task that went meanwhile is refused; one for the chat o
 test('Stop puts a message back in the box it was written in, whatever the box is on now', async () => {
   const b = box(); await b.show(); open(b, A);
   assert.equal(b.TL.boxFor('c1', null), 'direct:c1'); assert.equal(b.TL.boxFor('c1', { key: 'task:' + B }), `task:${B}:c1`); assert.equal(b.TL.boxFor('__new__', null), ''); assert.equal(box({ on: false }).TL.boxFor('c1', null), '');
+});
+
+test('Reply to task on a chat read before the task was linked waits for the answer instead of calling it gone', async () => {
+  const b = box({ tasks: [] }); await b.show(); b.st.tasks = [task(B, 'Setup screen', 'working', 'x')];
+  b.TL.take('c1', { key: 'tasks:' + B, title: 'Setup screen' }); assert.equal(b.TL.refuse('c1'), false); await tick(); await tick();
+  assert.equal(b.TL.refuse('c1'), false); assert.ok(b.TL.links(b.W.w1, turns)); assert.equal(b.st.asked.length, 2);
+  // Opened again with nothing new in it: read again.
+  b.TL.opened('w1', 'c1'); b.TL.links(b.W.w1, turns); assert.equal(b.st.asked.length, 3);
 });
