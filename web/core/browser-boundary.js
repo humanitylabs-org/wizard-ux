@@ -374,7 +374,9 @@
     frame.addEventListener('load', hello); hello();
     return st.detach;
   }
-  const visible = f => f.isConnected && !f.closest('[hidden], [inert]') && f.getClientRects().length > 0;
+  // A layout that shows an app beside the chat (AI apps) keeps its workspace `hidden` and draws it all the same
+  // (`data-aad-role`); one it leaves out has no box. Without this no link in such an app opened (humanitylabs-org/tasks#10).
+  const visible = f => f.isConnected && !f.closest('[hidden]:not(.wsp[data-aad-role]), [inert]') && f.getClientRects().length > 0;
   // The browser's transient user activation: a real click or key in the app's frame also activates the shell (its
   // ancestor) for a few seconds; a page that only posts messages never gets it. No API: refuse.
   const activated = () => globalThis.navigator?.userActivation?.isActive === true;

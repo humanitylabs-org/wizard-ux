@@ -70,7 +70,7 @@ Regression entrypoints: `tools/qa-tap-outside-closes.cjs` (390×844 touch, produ
 
 ## Context drafts (Reply)
 
-`WizardApp.nav.openContextDraft({id, title, message})` lets any installed, registered Wizard app (`kind:'wizard'`) attach bounded reference data (id ≤128 `[A-Za-z0-9_-]`, title ≤1000, message ≤32000 chars) to a fresh, unsent main Chats draft. It never sends or runs. The draft key is `<appId>:<id>`, where `appId` comes from the attached, visible, live frame — never from the payload — so an app cannot write another app's namespace. Hidden, detached, reloaded, foreign-origin, sibling-path and `srcdoc` frames are refused. Tests: `tests/app-context-draft.test.mjs`; browser QA: `qa/scripts/qa-app-context-draft.cjs`.
+`WizardApp.nav.openContextDraft({id, title, message, draft})` lets any installed, registered Wizard app (`kind:'wizard'`) attach bounded reference data (id ≤128 `[A-Za-z0-9_-]`, title ≤1000, message ≤32000 chars) to a fresh, unsent main Chats draft. The optional `draft: {text}` (≤2000 chars) is the request the owner just picked in the app: it is written into the composer, unsent. On the phone and in an app's own window that chat opens over the app, so Back returns to it. Each item keeps its own new chat, and the same item tapped again reopens it with his edits. It never sends or runs. The draft key is `<appId>:<id>`, where `appId` comes from the attached, visible, live frame — never from the payload — so an app cannot write another app's namespace. Hidden, detached, reloaded, foreign-origin, sibling-path and `srcdoc` frames are refused. Tests: `tests/app-context-draft.test.mjs`; browser QA: `qa/scripts/qa-app-context-draft.cjs`.
 
 ## Modal backdrop = Back
 

@@ -217,16 +217,18 @@ test('every shell entry point asks the layout first, with the stock path as its 
   // an app's Reply and its chats (WizAppServices.attach options of an app window)
   const attach = cards.split('\n').find(l => l.includes('f._appDetach = window.WizAppServices?.attach('));
   const app = mode => { const h = holder(mode), calls = []; let o = null;
-    const CHATS = { openHosted: rec(calls, 'openHosted', true), prepThread: rec(calls, 'prepThread', true), openContextDraft: rec(calls, 'openContextDraft', { receipt: 1 }), renderChats() {}, isHosted: () => false };
+    const CHATS = { openHosted: rec(calls, 'openHosted', true), prepThread: rec(calls, 'prepThread', true), openContextDraft: rec(calls, 'openContextDraft', { receipt: 1 }), draftOver: rec(calls, 'draftOver', { receipt: 1 }), renderChats() {}, isHosted: () => false };
     runHeld(attach, { calls, a: { id: 'wisdom', url: '/wisdom/' }, f: { frame: 1 }, w: { id: 'w5' }, CHATS, appVars: { desks: [{ wins: ['w5'], focus: 'w5' }], idx: 0 }, device: { classList: { contains: () => false } },
       closeSheets: rec(calls, 'closeSheets'), openWizardThread: rec(calls, 'openWizardThread'), placeApp: rec(calls, 'placeApp', { id: 'c1' }),
       window: { WizAppServices: { attach: (_, opts) => { o = opts; return () => {}; } } } }, h);
-    return { h, o, names: () => calls.map(c => c[0]).filter(n => ['openHosted', 'prepThread', 'closeSheets', 'openWizardThread', 'placeApp', 'openContextDraft'].includes(n)) }; };
+    return { h, o, names: () => calls.map(c => c[0]).filter(n => ['openHosted', 'prepThread', 'closeSheets', 'openWizardThread', 'placeApp', 'openContextDraft', 'draftOver'].includes(n)) }; };
   { const n = app('none'); assert.equal(n.o.openThread('s1', {}), true); assert.deepEqual(n.names(), ['openHosted'], 'stock: the thread over the app window');
     const t = app('take'); assert.equal(t.o.openThread('s1', {}), true); assert.deepEqual(t.names(), ['prepThread', 'closeSheets', 'openWizardThread'], 'held: the main Chats thread, item and agent brought along');
     assert.deepEqual(t.h.asked, [['thread', { sid: 's1', from: 'wisdom' }]]); }
   for (const mode of ['none', 'take']) { const r = app(mode); assert.deepEqual({ ...r.o.openContextDraft('k', 'text') }, { receipt: 1 });
     assert.deepEqual(r.names(), ['closeSheets', 'placeApp', 'openContextDraft'], `draft ${mode}`); }
+  { const r = app('none'); r.o.openContextDraft('k', 'text', 'words'); assert.deepEqual(r.names(), ['draftOver'], 'with a request: over the app, so Back returns to it (tasks#10)');
+    const t = app('take'); t.o.openContextDraft('k', 'text', 'words'); assert.deepEqual(t.names(), ['closeSheets', 'placeApp', 'openContextDraft'], 'held: the main Chats'); }
   assert.deepEqual(app('keep').h.asked, []); { const k = app('keep'); k.o.openContextDraft('k', 't'); assert.deepEqual(k.h.asked, [['draft', { from: 'wisdom' }]]); assert.deepEqual(k.names(), []); }
   // the layout's placer: only a page the app itself owns
   const ad = runHeld(`globalThis.ad = {\n${between(orb, '    showAppPath: (id, path) =>', '    phoneDesks:')}\n};`,

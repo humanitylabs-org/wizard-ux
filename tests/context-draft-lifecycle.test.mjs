@@ -43,6 +43,14 @@ test('repeated taps reuse the same reply draft and keep his words', () => {
   const replies = Object.values(f.all()).filter(d => d.reply?.key === 'notifications:abc');
   assert.equal(replies.length, 1); assert.equal(f.KIT.drafts.get('new').text, 'my words');
 });
+test('two items with a request each keep their own new chat, words and card; his edits stay (tasks#10)', () => {
+  const f = fixture({}), open = (id, text) => f.env.open('w', 'tasks:' + id, { title: id, message: 'about ' + id }, text), now = () => { const d = f.KIT.drafts.get('new'); return [d.reply.key, d.text]; };
+  open('one', 'Draft one.'); assert.deepEqual(now(), ['tasks:one', 'Draft one.']);
+  open('two', 'Draft two.'); assert.deepEqual(now(), ['tasks:two', 'Draft two.']);
+  f.KIT.drafts.set('new', 'Draft two, shorter.', []);
+  open('one', 'Draft one.'); assert.deepEqual(now(), ['tasks:one', 'Draft one.']);
+  open('two', 'Draft two.'); assert.deepEqual(now(), ['tasks:two', 'Draft two, shorter.']);
+});
 test('the reply survives a reload (it is saved with the draft)', () => {
   const f = fixture(); f.env.open('w', 'notifications:abc', item);
   const again = kit(f.store); // a fresh page reads the same storage
