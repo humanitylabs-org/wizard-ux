@@ -3,23 +3,32 @@
  * chat, or in front of it) and the line over the message box that says where it goes. */
 
 /* ---------- the links above a reply ---------- */
-html[data-tweaks~="wizard/task-replies"] .ch-tasklinks { display: flex; flex-direction: column; align-self: stretch; gap: 2px; width: 100%; max-width: 560px; margin: 6px 0 4px; }
-html[data-tweaks~="wizard/task-replies"] .ch-tl { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 10px; box-sizing: border-box; border: 1px solid transparent; border-radius: 12px; background: none; color: var(--wz-text); font: inherit; font-size: .9375rem; text-align: left; cursor: pointer; }
-html[data-tweaks~="wizard/task-replies"] .ch-tl b { flex: 1; min-width: 0; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
-html[data-tweaks~="wizard/task-replies"] .ch-tl span { flex: none; color: var(--tl-ink); font-size: .8125rem; }
-html[data-tweaks~="wizard/task-replies"] .ch-tl em { flex: none; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--wz-accent) 18%, transparent); color: var(--wz-text); font-size: .75rem; font-style: normal; }
+html[data-tweaks~="wizard/task-replies"] .ch-tasklinks { display: flex; flex-direction: column; align-self: stretch; gap: 2px; width: 100%; max-width: 560px; margin: 6px 0 4px; container-type: inline-size; }
+html[data-tweaks~="wizard/task-replies"] .ch-tl { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto auto 18px; align-items: center; gap: 2px 10px; width: 100%; min-height: 44px; padding: 6px 10px; box-sizing: border-box; border: 1px solid transparent; border-radius: 12px; background: none; color: var(--wz-text); font: inherit; font-size: .9375rem; text-align: left; cursor: pointer; }
+html[data-tweaks~="wizard/task-replies"] .ch-tl b { grid-column: 2; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+html[data-tweaks~="wizard/task-replies"] .ch-tl span { grid-column: 4; color: var(--tl-ink); font-size: .8125rem; }
+html[data-tweaks~="wizard/task-replies"] .ch-tl em { grid-column: 3; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--wz-accent) 18%, transparent); color: var(--wz-text); font-size: .75rem; font-style: normal; }
+/* little room (a narrow split, larger text): the status goes under the title */
+@container (max-width: 21rem) {
+  html[data-tweaks~="wizard/task-replies"] .ch-tl { grid-template-columns: 12px auto minmax(0, 1fr) 18px; }
+  html[data-tweaks~="wizard/task-replies"] .ch-tl b { grid-column: 2 / 4; }
+  html[data-tweaks~="wizard/task-replies"] .ch-tl em { grid-row: 2; grid-column: 2; }
+  html[data-tweaks~="wizard/task-replies"] .ch-tl span { grid-row: 2; grid-column: 2 / 4; }
+  html[data-tweaks~="wizard/task-replies"] .ch-tl em + span { grid-column: 3; }
+  html[data-tweaks~="wizard/task-replies"] .ch-tl > svg { grid-row: 1 / 3; grid-column: 4; }
+}
 html[data-tweaks~="wizard/task-replies"] .ch-tl:is(:hover, .on) { background: color-mix(in srgb, var(--wz-accent) 14%, transparent); }
 html[data-tweaks~="wizard/task-replies"] .ch-tl.on { border-color: color-mix(in srgb, var(--wz-accent) 45%, transparent); }
 html[data-tweaks~="wizard/task-replies"] :is(.ch-tl, .ch-tlp) svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-html[data-tweaks~="wizard/task-replies"] .ch-tl > svg { color: var(--wz-text-2, var(--ink-2)); }
+html[data-tweaks~="wizard/task-replies"] .ch-tl > svg { grid-column: 5; color: var(--wz-text-2, var(--ink-2)); }
 
 /* each task's own status: a green dot, an amber dot, a turning ring */
 html[data-tweaks~="wizard/task-replies"] :is(.ch-tl, .ch-tlp) { --tl-ink: var(--wz-text-2, var(--ink-2)); }
 html[data-tweaks~="wizard/task-replies"] [data-state="ready_for_review"]:is(.ch-tl, .ch-tlp) { --tl-ink: var(--green, var(--wz-text)); }
 html[data-tweaks~="wizard/task-replies"] [data-state="needs_input"]:is(.ch-tl, .ch-tlp) { --tl-ink: var(--amber, var(--wz-text)); }
 html[data-tweaks~="wizard/task-replies"] [data-state="working"]:is(.ch-tl, .ch-tlp) { --tl-ink: var(--wz-accent); }
-html[data-tweaks~="wizard/task-replies"] .ch-tl-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--tl-ink); }
-html[data-tweaks~="wizard/task-replies"] [data-state="working"] .ch-tl-dot { width: 12px; height: 12px; margin: 0 -2px; box-sizing: border-box; border: 2px solid var(--tl-ink); border-top-color: transparent; background: none; animation: ch-tl-turn 1.1s linear infinite; }
+html[data-tweaks~="wizard/task-replies"] .ch-tl-dot { flex: none; justify-self: center; width: 8px; height: 8px; border-radius: 50%; background: var(--tl-ink); }
+html[data-tweaks~="wizard/task-replies"] [data-state="working"] .ch-tl-dot { width: 12px; height: 12px; box-sizing: border-box; border: 2px solid var(--tl-ink); border-top-color: transparent; background: none; animation: ch-tl-turn 1.1s linear infinite; }
 @keyframes ch-tl-turn { to { rotate: 1turn; } }
 @media (prefers-reduced-motion: reduce) { html[data-tweaks~="wizard/task-replies"] [data-state="working"] .ch-tl-dot { animation: none; } }
 

@@ -5,6 +5,7 @@
 // QA_TASKS=<url of a running Tasks app> reads the links from the real app instead of the fixture's own copy.
 // The walk is the issue's own: "Keep 2, but name the call." for the welcome line, over to the setup check and back; the
 // first words come back whole and only there; sent once; × returns to the general chat with its own words.
+// QA_SKIN=<look> and QA_TEXT=larger walk it in another Look or at the larger text size.
 // Shots and report.json go to QA_OUT.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -95,6 +96,7 @@ const links = () => [
         await page.goto(origin + prefix + (phone ? 'index.html?phone' : 'desktop.html'));
         await page.waitForFunction(() => window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy && !window.WosWelcome?.active);
         await page.addStyleTag({ content: '#wosWelcome{display:none!important}' }); await nap(900);
+        if (process.env.QA_SKIN) await page.evaluate(s => window.WosSkin.set(s), process.env.QA_SKIN); if (process.env.QA_TEXT) await page.evaluate(s => window.WosSkin.setTextSize(s), process.env.QA_TEXT); await nap(400);
         const shot = async n => { await page.evaluate(() => document.fonts.ready); await nap(300); await page.screenshot({ path: path.join(out, `${stem}-${n}.png`) }); };
         const seen = s => page.locator(s).filter({ visible: true });
         const tap = async s => { const n = seen(s).first(); await n.waitFor(); if (phone) await n.tap(); else await n.click(); await nap(400); };
