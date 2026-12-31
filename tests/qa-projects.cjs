@@ -234,7 +234,7 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
             assert.equal(g.open, 'true', at); assert.ok(g.up, 'the chevron points up: ' + at);
           };
           const shut = async why => { const g = await look(); assert.equal(await menus(), 0, why + ' closes it'); assert.equal(g.up, false, why + ': the chevron points down'); assert.notEqual(g.open, 'true'); assert.match(g.words, /None/, why + ' changes nothing'); assert.equal(await field().inputValue(), 'plan the garden', why + ': the draft stays'); };
-          const spot = async (sel, x = .5) => { const b = await seen(sel).first().boundingBox(); await page.mouse.click(b.x + b.width * x, b.y + b.height / 2); await nap(400); };
+          const spot = async (sel, x = .5) => { if (/pjset/.test(sel)) await seen(sel).first().scrollIntoViewIfNeeded(); const b = await seen(sel).first().boundingBox(); await page.mouse.click(b.x + b.width * x, b.y + b.height / 2); await nap(400); };
           await newChat(); await field().fill('plan the garden'); await nap(300); S.shut = await look(); await shot('p1-line');
           if (phone) {
             assert.equal(S.shut.words, 'Project None', 'the phone keeps its pill'); assert.equal(S.shut.border, 1); await tapAt(BTN); S.open = await look(); await shot('p2-menu');
@@ -260,11 +260,14 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
               if (HH < 700) assert.ok(g.scrolls, 'nine projects scroll'); await page.mouse.move(g.menu.l + 60, g.menu.b - 30); await page.mouse.wheel(0, 2000); await nap(300);
               await spot('[data-pjset="p4"]'); await wait(look, x => /Workshop notes/.test(x.words), 'the last one is picked'); assert.equal(await field().inputValue(), 'plan the garden');
               await spot(BTN); await seen('[data-pjset="p6"]').scrollIntoViewIfNeeded(); await spot('[data-pjset="p6"]'); await wait(look, x => /The whole kitchen/.test(x.words), 'a long one is picked'); const n = await look(); assert.ok(n.btn.r <= n.box.r + 1, 'a long name fits ' + JSON.stringify(n)); if (W === 480) await shot('p5-long');
-              await spot(BTN); stands(await look(), 'under a long name'); await spot('[data-pjset=""]'); await wait(look, x => /None/.test(x.words), 'and None');
+              await spot(BTN); stands(await look(), 'under a long name'); assert.ok(await page.evaluate(M => { const m = [...document.querySelectorAll(M)].find(n => n.getClientRects().length).getBoundingClientRect(), r = document.activeElement.getBoundingClientRect(); return document.activeElement.dataset.pjset === 'p6' && r.top >= m.top - 1 && r.bottom <= m.bottom + 1; }, MENU), 'the project in force is in view'); await spot('[data-pjset=""]'); await wait(look, x => /None/.test(x.words), 'and None');
             }
             await spot(BTN); await page.setViewportSize({ width: full.width - 200, height: 480 }); await nap(900); stands(await look(), 'a window made smaller under it'); await page.keyboard.press('Escape'); await nap(300); await page.setViewportSize(full); await nap(600); await shut('Escape');
             // a click in the menu's own blank edge does nothing
             await spot(BTN); const g = await look(); await page.mouse.click(g.menu.l + 4, g.menu.t + 4); await nap(300); assert.equal(await menus(), 1); await page.keyboard.press('Escape'); await nap(300);
+            // an app open beside the chat, larger text: the same place
+            if (AIAPPS && !NARROW) { await page.evaluate(() => __wux.openApp(WizCore.apps('desktop').APP['app-store'])); await page.waitForFunction(() => document.documentElement.hasAttribute('data-aad-split')); await page.evaluate(() => [...document.querySelectorAll('.aad-modes button')].filter(n => n.getClientRects().length).at(-1).click()); await nap(1200); await spot(BTN); const g = S.split = await look(); await shot('p6-app-beside'); stands(g, 'an app beside it'); assert.ok(Math.abs(g.text.l - g.box.l) <= 1, 'in line with the message box ' + JSON.stringify(g)); assert.ok(g.menu.r <= g.box.r + 1, 'off the app ' + JSON.stringify(g)); await page.keyboard.press('Escape'); await nap(300); }
+            await page.evaluate(() => WosSkin.setTextSize('larger')); await nap(900); await spot(BTN); await shot('p7-larger'); stands(await look(), 'larger text'); await page.keyboard.press('Escape'); await nap(300);
             // it is sent where the line says
             await spot(BTN); await spot('[data-pjset="p0"]'); await wait(look, x => /Garden redesign/.test(x.words), 'picked'); await spot('.ch-compose .ch-send'); await wait(async () => entry.runs, r => r.length === 1 && r[0].input === 'plan the garden', 'sent'); assert.deepEqual(filed[entry.runs[0].session], ['p0'], 'in that project');
           }

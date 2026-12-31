@@ -567,7 +567,7 @@ html[data-shell="desktop"][data-layout="ai-apps"] #stage > .wsp[data-aad-role]:n
 html[data-shell="desktop"][data-layout="ai-apps"] #stage > .wsp[data-aad-role] > .win:not(.gone) > .wbar { display: flex; position: absolute; top: 0; right: 0; width: 1px; height: 1px; overflow: hidden; visibility: hidden; pointer-events: none; }
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-split] #stage > .wsp[data-aad-role="app"] > .win:not(.gone)::after { display: none !important; }
 /* the Home composer and a new chat's chips above it (issue 3249) move into the room left of the panel (never under it) */
-html[data-shell="desktop"][data-layout="ai-apps"][data-aad-split]:not([data-aad-chat]):not([data-aad-wide]) #stage > .wsp[data-aad-role="chat"] .win .dchats .pane-main :is(.ch-compose, .ch-quick) {
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-split]:not([data-aad-chat]):not([data-aad-wide]) #stage > .wsp[data-aad-role="chat"] .win .dchats .pane-main :is(.ch-compose, .ch-quick, .ch-pjpick) {
   width: min(768px, calc(100% - var(--aad-app-w) - 48px)); margin-left: max(24px, calc((100% - var(--aad-app-w) - min(768px, calc(100% - var(--aad-app-w) - 48px))) / 2)); margin-right: 0;
 }
 /* a chat docked beside the sidebar (round 7's column): about a third, on its own surface; Home stays in view beside it */
@@ -575,7 +575,7 @@ html[data-shell="desktop"][data-layout="ai-apps"][data-aad-chat] #stage > .wsp[d
   z-index: 3; inset: 0 auto 0 var(--aad-side) !important; width: var(--aad-chat-w) !important; background: var(--aad-canvas); box-shadow: 1px 0 0 var(--aad-line), 12px 0 32px color-mix(in srgb, black 8%, transparent);
 }
 html[data-shell="desktop"][data-layout="ai-apps"]:is([data-aad-split], [data-aad-chat]) .wsp[data-aad-role="chat"] .win .dchats .pane-main .ch-msgs { padding-left: max(20px, calc((100% - 768px) / 2)); padding-right: max(20px, calc((100% - 768px) / 2)); }
-html[data-shell="desktop"][data-layout="ai-apps"][data-aad-chat] .wsp[data-aad-role="chat"] .win .dchats .pane-main :is(.ch-compose, .ch-swrow) { width: min(768px, calc(100% - 40px)); }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-chat] .wsp[data-aad-role="chat"] .win .dchats .pane-main :is(.ch-compose, .ch-swrow, .ch-pjpick) { width: min(768px, calc(100% - 40px)); }
 /* motion: the panel slides in from the right, the column from the left; one short slide and fade */
 html[data-shell="desktop"][data-layout="ai-apps"] #stage > .wsp[data-aad-role="app"][data-aad-anim="app"] { animation: aad-in-right 220ms cubic-bezier(.2, .8, .2, 1) both; }
 /* app-pane-slides-as-one: the visible header lives on the app desk, not in
@@ -1206,11 +1206,11 @@ html[data-shell="desktop"][data-layout="ai-apps"][data-aad-pane-side="end"][data
 /* Home's composer (no chat docked) sits in the room right of the panel, never under it, and ends before the orb in that
  * room's corner (issue 3247): centred while there is room, else as wide as fits beside the orb. A new chat's
  * chips (issue 3249) start at the same edge; they are above the orb, so they may use the room's full width */
-html[data-shell="desktop"][data-layout="ai-apps"][data-aad-pane-side="end"][data-aad-app-side="start"][data-aad-split]:not([data-aad-chat]):not([data-aad-wide]) #stage > .wsp[data-aad-role="chat"] .win .dchats .pane-main :is(.ch-compose, .ch-quick) {
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-pane-side="end"][data-aad-app-side="start"][data-aad-split]:not([data-aad-chat]):not([data-aad-wide]) #stage > .wsp[data-aad-role="chat"] .win .dchats .pane-main :is(.ch-compose, .ch-quick, .ch-pjpick) {
   --aad-home-w: min(768px, calc(100% - var(--aad-app-w) - 24px - var(--aad-corner-room)));
   margin-left: calc(var(--aad-app-w) + min((100% - var(--aad-app-w) - var(--aad-home-w)) / 2, 100% - var(--aad-app-w) - var(--aad-home-w) - var(--aad-corner-room)));
 }
-html[data-shell="desktop"][data-layout="ai-apps"][data-aad-pane-side="end"][data-aad-app-side="start"][data-aad-split]:not([data-aad-chat]):not([data-aad-wide]) #stage > .wsp[data-aad-role="chat"] .win .dchats .pane-main .ch-compose { width: var(--aad-home-w); }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-pane-side="end"][data-aad-app-side="start"][data-aad-split]:not([data-aad-chat]):not([data-aad-wide]) #stage > .wsp[data-aad-role="chat"] .win .dchats .pane-main :is(.ch-compose, .ch-pjpick) { width: var(--aad-home-w); }
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-pane-side="end"][data-aad-app-side="start"] .aad-orb { left: calc(var(--aad-side) + var(--aad-app-w, 0px) + var(--aad-chat-w, 0px) + (100vw - var(--aad-side) - var(--aad-chat-w, 0px) - var(--aad-app-w, 0px) - var(--aad-rs)) / 2 - 30px); }
 /* motion, mirrored: the app panel slides in from the left, a docked chat and a thread from the chats sidebar's side, a
  * folded rail's list from the right */
@@ -1239,8 +1239,9 @@ html[data-shell="desktop"][data-layout="ai-apps"] .aad-rlist[hidden] { display: 
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-chan:has(> .ch-side-run) { flex: 1; }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-panel:has(> .aad-chan:not([hidden]) > .ch-side-run) > .aad-scroll { display: none; }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-panel > .aad-chan .ch-list.ch-side.ch-side-run > .ch-scroll { display: block; flex: 1; min-height: 0; overflow-y: auto; }
-/* New chat quick links (wizard-ux issue 1965): the AI apps desktop centres the message box; the chips line up with it. */
-html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-quick { width: min(768px, calc(100% - 48px)); margin: 0 auto; padding: 0 0 10px; }
+/* New chat quick links (wizard-ux issue 1965): the AI apps desktop centres the message box; the chips line up with it,
+ * and so does a new chat's Project line (core/chats-projects.js, switch wizard/projects; wizard-ux issue 3382). */
+html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main :is(.ch-quick, .ch-pjpick) { box-sizing: border-box; width: min(768px, calc(100% - 48px)); margin: 0 auto; padding: 0 0 10px; }
 /* ---------- The Apps column on the left (wizard-ux issues 2237, 2257 and 2265; on for everyone, was the switch
  * wizard/app-rail) ----------
  * layouts/ai-apps/desktop-panes.js lays the AI apps view's own Apps column out at the left edge with the chats sidebar
