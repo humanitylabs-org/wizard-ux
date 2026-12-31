@@ -639,6 +639,13 @@
       ],
       "note": "Chats thread streaming (an answer streaming into an open thread) and a thread's working state line moved out of chats.js (issue 1665); called by createChats"
     },
+    "core/chats-tasklinks.js": {
+      "loadedBy": [
+        "phone",
+        "desktop"
+      ],
+      "note": "Reply to one linked task inside its chat (issue 3378, switch wizard/task-replies); called by createChats"
+    },
     "core/chats-threadacts.js": {
       "loadedBy": [
         "phone",
@@ -1920,6 +1927,7 @@
     "core/chats-stream.js",
     "core/chats-swipe.js",
     "core/chats-switcher.css",
+    "core/chats-tasklinks.js",
     "core/chats-threadacts.js",
     "core/chats-threadpaint.js",
     "core/chats-title-bar.css",

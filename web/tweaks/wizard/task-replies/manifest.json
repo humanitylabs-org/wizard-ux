@@ -1,0 +1,17 @@
+{
+  "id": "wizard/task-replies",
+  "name": "Reply to one task in a chat",
+  "version": "1.0.0",
+  "author": "wizard",
+  "reason": "experimental",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-ux#3378"
+  ],
+  "filed_by": "James",
+  "description": "Off (the default), a chat that covers several tasks shows one plain reply and has one message box. On, the tasks a reply worked on are named above it with their own status. Tap one to see its question, current step or result beside the chat (in front of it on a phone) and answer just that one: the message box says which task it goes to and keeps a separate draft for each. Needs the Tasks app with its switch \"Preview work from a task's status\" on."
+}

@@ -8,7 +8,7 @@
 window.WizCore = window.WizCore || {};
 window.WizCore.chatsParts = window.WizCore.chatsParts || {};
 window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draftKey, draftsLate, elOf, esc, fileRef, INC, KIT, leadText, md, regenOn, replyBubble, replyCard, saveDraft, summaryOf, summaryStartsOpen, sweepHtml, toast, track, W, winAgent }) {
-  let PW; // late-bound: chats.js declares these after the call, see bindLate
+  let PW, TL; // late-bound: chats.js declares these after the call, see bindLate
   /* ---- attachments: Wizard Files + the wizard_file_ids contract Wizard uses ----
    * Every attachment goes through the resumable /wizard/v1/uploads API when the box offers it (core/uploads.js):
    * chunked, any size, resumes after a dropped network or a Wizard restart, progress on the chip. A box without
@@ -111,7 +111,7 @@ window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draf
   // Repaint only the reply bubble (the textarea, its words and focus stay put).
   function refreshReply(wid) {
     const w = W[wid], form = elOf(wid)?.querySelector('[data-chform]'); if (!w || !form) return;
-    const r = w.thread && (w.thread !== '__new__' || !winAgent(w)) ? KIT.drafts.get(draftKey(w)).reply : null;
+    const r = w.thread && (w.thread !== '__new__' || !winAgent(w)) ? TL?.reply(w.thread) || KIT.drafts.get(draftKey(w)).reply : null;
     form.querySelector('[data-chreply]')?.remove(); form.classList.toggle('has-reply', !!r);
     if (r) form.insertAdjacentHTML('afterbegin', replyBubble(r));
   }
@@ -249,7 +249,7 @@ window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draf
   const quoteBtn = (tt = true) => (tt ? '<button type="button" data-mquote aria-label="Reply to this message" title="Reply"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v3"/></svg>Reply</button>' : '');
   // needs: the amber Needs you line (issue 1331) drawn right above this turn's reply bubble.
   function turnHtml(c, tn, last, working, helperStatus, reconnect, tt = true, needs = '') {
-    let h = '';
+    let h = '', tasks = c.taskLinks?.get(tn) || ''; // the tasks linked to this turn's reply, right above it (issue 3378)
     // Copy and Share under the owner's own words too (wizard-ux issue 3177, on for everyone): the replies'
     // buttons and handlers (chats-bind.js: a .msg.u Share sends his words without the From line); text only, never media.
     const ownBtns = t => {
@@ -336,10 +336,11 @@ window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draf
       // Tap-to-pick replies (WIZARD_CHOICES_V1, wizard-agent-service issue 650, on for everyone): only under the newest
       // finished answer, so they go once the owner answers; a tap sends that text (core/chats-bind.js).
       const picks = last && !working && tn.a?.choices?.length ? `<div class="ch-choices" role="group" aria-label="Pick a reply">${tn.a.choices.map(t => `<button type="button" data-chchoice="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : '';
-      h += (needs || '') + `<div class="msg a${lead ? ` has-rsum${open ? ' rsum-open' : ''}` : ''}"${isFinite(bAt) ? ` data-boom-at="${bAt}" data-morph-key="a${bAt}"` : ''}${msgIds(tn.a, bAt, tt)}><div class="bub">${shown}${tweak}${mediaBlock(c, tn.media.filter(m => !placed.has(m.id)))}${action}${picks}${card ? `${cardEnd}</div>` : ''}</div>`
+      const above = tasks; tasks = '';
+      h += above + (needs || '') + `<div class="msg a${lead ? ` has-rsum${open ? ' rsum-open' : ''}` : ''}"${isFinite(bAt) ? ` data-boom-at="${bAt}" data-morph-key="a${bAt}"` : ''}${msgIds(tn.a, bAt, tt)}><div class="bub">${shown}${tweak}${mediaBlock(c, tn.media.filter(m => !placed.has(m.id)))}${action}${picks}${card ? `${cardEnd}</div>` : ''}</div>`
         + `<div class="mmeta">${timeTag(tn.a?.at ?? tn.mediaAt)}${k >= 0 ? `<button type="button" data-mcopy="${k}" aria-label="Copy response">${COPY_SVG}Copy</button><button type="button" data-mshare="${k}" aria-label="Share response">${SHARE_SVG}Share</button>` : ''}${quoteBtn(tt)}${buildInstallHtml(c, tn.a)}${k >= 0 && last && !working && regenOn() ? '<button type="button" data-mregen aria-label="Regenerate response">↻ Regenerate</button>' : ''}</div></div>`;
     }
-    return h;
+    return h + tasks;
   }
   // One reply card (wizard-ux issue 2064) in its swap form (Summary or full reply, telegram issue 80; on for everyone,
   // humanitylabs-org/wizard-ux#2665): a long reply with a summary opens with one card, its state (the Needs you dot when
@@ -406,5 +407,5 @@ window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draf
     return found;
   }
   const turnAt = tn => [tn.u?.at, tn.a?.at, tn.mediaAt].find(v => isFinite(v));
-  return { addFiles, attachTray, CHECK_SVG, CLIP_SVG, fileUrl, hasContent, mediaOfFile, MIC_SVG, openDraftPhoto, PEND, pendRef, PREVIEW, refreshCompose, refreshReply, syncSend, timeTag, toggleVoice, turnAt, turnHtml, UPLOAD_ABORT, uploadFile, userMedia, bindLate: v => { if ('PW' in v) PW = v.PW; } };
+  return { addFiles, attachTray, CHECK_SVG, CLIP_SVG, fileUrl, hasContent, mediaOfFile, MIC_SVG, openDraftPhoto, PEND, pendRef, PREVIEW, refreshCompose, refreshReply, syncSend, timeTag, toggleVoice, turnAt, turnHtml, UPLOAD_ABORT, uploadFile, userMedia, bindLate: v => { if ('PW' in v) PW = v.PW; if ('TL' in v) TL = v.TL; } };
 };

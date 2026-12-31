@@ -9,7 +9,7 @@
 window.WizCore = window.WizCore || {};
 window.WizCore.chatsParts = window.WizCore.chatsParts || {};
 window.WizCore.chatsParts.tracker = function ({ agentName, agentRec, AGS, byStatus, ch, CH, chanArchived, chanOpen, clip, draftKey, elOf, esc, focusAgents, focusedAgent, focusOf, holdList, KIT, LIVE, matchesFocus, notifOf, owner, pinsOn, refreshReply, rememberedFocus, renderChatList, renderThread, renderThreadLive, renderThreadNow, saveDraft, scrollBox, spaceAgent, spaces, statusEntries, syncDocumentThread, threadViewportTop, toast, toTurns, track, visibleSpaces, W }) {
-  let PAGE, PW; // late-bound: chats.js declares these after the call, see bindLate
+  let PAGE, PW, TL; // late-bound: chats.js declares these after the call, see bindLate
   /* Thread tracker: Reply on a message, and going to a message (a tracker row, or the header of a quote). */
   function quoteMessage(w, node) {
     if (!w || !node) return;
@@ -21,6 +21,7 @@ window.WizCore.chatsParts.tracker = function ({ agentName, agentRec, AGS, byStat
     const safe = (mid || String(at)).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 100) || String(at);
     const r = KIT.reply.clean({ key: `quote:${mid ? 'm' : 't'}${safe}`, title: mine ? 'You' : agentName(agent), message: excerpt, quote: { message_id: mid || null, at, item, role: mine ? 'user' : 'assistant' } });
     if (!r) return;
+    if (TL?.clear(w)) renderThreadNow(w); // a quoted message is the general chat's (issue 3378)
     saveDraft(w.id); KIT.drafts.setReply(draftKey(w), r); refreshReply(w.id);
     elOf(w.id)?.querySelector('.ch-compose textarea')?.focus({ preventScroll: true });
   }
@@ -66,6 +67,7 @@ window.WizCore.chatsParts.tracker = function ({ agentName, agentRec, AGS, byStat
   }
   function replyBubble(r) {
     if (!r) return '';
+    if (r.task) return TL.label(r);
     const pv = KIT.reply.preview(r, 180);
     // Alerts look like alerts (humanitylabs-org/wizard-ux#2867, on for everyone): a quoted alert
     // titled "From alert: <source> · <title>" (skin-host-tweaks.js inbox.reply) shows "From alert" as the alert chip.
@@ -175,5 +177,5 @@ window.WizCore.chatsParts.tracker = function ({ agentName, agentRec, AGS, byStat
     const caret = strip && on && o.kind === 'agent' ? '<i class="ch-focus-caret" aria-hidden="true">⌄</i>' : '';
     return `<button type="button" class="${strip ? 'ch-focus-tab' : 'ch-fopt'}${on ? ' on' : ''}" data-chfocusopt="${o.kind}:${esc(o.key)}" aria-pressed="${on}"${strip && o.kind === 'agent' ? ' aria-haspopup="dialog" aria-expanded="false"' : ''}${strip && o.kind === 'agent' ? ` style="--ch-agent-colour:${AGS()?.colour(agentRec(o.key)) || ''}"` : ''}${strip ? ` aria-label="${esc(label !== o.label ? o.label + ' · ' + label : o.label)}${o.unread ? ` · ${o.unread} unread` : ''}"` : ''}>${o.badge}<span>${esc(label)}</span>${caret}${strip ? o.unread ? '<i class="ch-focus-dot" aria-hidden="true"></i>' : '' : `<small>${o.unread || ''}</small>${on ? '<b>✓</b>' : ''}`}</button>`;
   }
-  return { CHEV_SVG, COG_SVG, COMPACT_KEY, compactOn, discardDraft, filterSheet, focusLabel, focusOption, focusOptions, jumpToMessage, leadText, listTitle, quoteMessage, regenOn, replyBubble, replyCard, setSummaryOpen, snoozeLast, summaryOf, summaryStartsOpen, syncListTitle, bindLate: v => { if ('PAGE' in v) PAGE = v.PAGE; if ('PW' in v) PW = v.PW; } };
+  return { CHEV_SVG, COG_SVG, COMPACT_KEY, compactOn, discardDraft, filterSheet, focusLabel, focusOption, focusOptions, jumpToMessage, leadText, listTitle, quoteMessage, regenOn, replyBubble, replyCard, setSummaryOpen, snoozeLast, summaryOf, summaryStartsOpen, syncListTitle, bindLate: v => { if ('PAGE' in v) PAGE = v.PAGE; if ('PW' in v) PW = v.PW; if ('TL' in v) TL = v.TL; } };
 };

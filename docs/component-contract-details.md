@@ -174,3 +174,7 @@ Home screen policy (moved from COMPONENTS.md): `WizHomeScreenPolicy` and `WizPin
 Bound view peek (moved from COMPONENTS.md): `WosBoundView` also draws the peek (#2946).
 
 Chat onboarding (moved from COMPONENTS.md): `WosChatOnboarding` (`chat-onboarding.js`,`phone/`,`openPhonePane`,goto; Importer `walk-done`/`continue` messages → `walked`, `.cob-glow`; `listsChat` pins the Meet chat in Inbox while unfinished, `spokeIn` keeps it there after as an answered chat: `inboxWants` `replied`, wizard-ux#3165).
+
+## A chat's linked tasks (wizard-ux#3378, switch `wizard/task-replies`, off by default)
+
+`core/chats-tasklinks.js`, called by `createChats`. The Tasks app keeps which AI chat and reply a task's work came from; `GET /tasks/api/tasks/links?chat=<id>&agent=<id>` answers `{tasks:[{id,title,completed,folder,status,replies:[{reply,at}],work:{now,earlier}}]}` for one chat, for every agent kind alike. A link is that record, never a title. There is one message box: `box(sid)` names the draft it holds, `direct:<chat>` or `task:<task>:<chat>`, and every draft read or write goes through it. A reply to a task leaves with the item `task:<task>` and is a turn of its own (`web/outbox.js` never steers the running one with it). Tasks' own "Reply to task" (`WizardApp.nav.openThread` with the item `tasks:<task>`) lands on the same box. A task that is no longer in the answer shows nothing and takes no message. `WizCore.taskReplyBack(item)` points the box where an unsent message was written for, before Edit puts its words back.

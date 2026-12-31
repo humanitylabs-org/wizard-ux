@@ -8,7 +8,7 @@
 window.WizCore = window.WizCore || {};
 window.WizCore.chatsParts = window.WizCore.chatsParts || {};
 window.WizCore.chatsParts.daily = function ({ agentName, AGS, CH, chanElsewhere, chanNeeds, chanOpen, clip, DAILY_HIST, DAILY_OPEN, dailyOn, dailyPin, dailyState, deferredOf, elOf, esc, holdList, isWorking, KIT, LIVE, renderChatList, renderThread, rowAgent, toTurns, W }) {
-  let snoozeLast, turnHtml; // late-bound: chats.js declares these after the call, see bindLate
+  let snoozeLast, TL, turnHtml; // late-bound: chats.js declares these after the call, see bindLate
   const DAILY_FMT = (() => { try { return new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }); } catch (_) { return null; } })();
   const dailyDay = day => { const t = Date.parse(day + 'T12:00:00Z'); return DAILY_FMT && isFinite(t) ? DAILY_FMT.format(t) : day; };
   const dailyLine = t => String(t || '').replace(/\s+/g, ' ').trim();
@@ -96,7 +96,7 @@ window.WizCore.chatsParts.daily = function ({ agentName, AGS, CH, chanElsewhere,
    * one wears the same pencil. Shown and cleared live (chat-kit fires wos:drafts-keys when a key gains or loses its draft);
    * rows never move or count differently because of it. */
   const draftAt = k => { try { return !!k && !!KIT.drafts.keys?.().has(k); } catch (_) { return false; } };
-  const rowDraft = s => !!s && draftAt('direct:' + s.id);
+  const rowDraft = s => !!s && (draftAt('direct:' + s.id) || !!TL?.hasDraft(s.id));
   // A channel's box key is chanDraftKey's: chan:<the channel's agent, else the list's agent>:<channel id>.
   const chanLineDraft = (c0, ag = '') => !!c0 && draftAt(`chan:${c0.agent || ag || ''}:${c0.id}`);
   const draftTag = s => rowDraft(s) ? '<span class="ch-draft-tag"><span aria-hidden="true">✎</span> Draft</span> · ' : '';
@@ -105,7 +105,7 @@ window.WizCore.chatsParts.daily = function ({ agentName, AGS, CH, chanElsewhere,
   // The lists repaint when a draft appears or goes. A window drawing a channel's feed (its box is the one being typed in)
   // waits for a channel box's draft; a thread's draft (direct:<id>) repaints it, so its post card follows (issue 1709).
   window.addEventListener?.('wos:drafts-keys', e => {
-    const thread = (e?.detail?.keys || []).some(k => String(k).startsWith('direct:'));
+    const thread = (e?.detail?.keys || []).some(k => /^(?:direct|task):/.test(String(k)));
     for (const id of Object.keys(CH)) {
       const x = W[id]; if (!x || x.thread || (!thread && chanOpen(x) && !chanElsewhere(x)) || holdList(id)) continue;
       const el = elOf(id); if (el) renderChatList(x, el);
@@ -123,5 +123,5 @@ window.WizCore.chatsParts.daily = function ({ agentName, AGS, CH, chanElsewhere,
   // A thread of an agent other than the main one names it after its channel ("# WizardOS Chats · Philosopher"): words,
   // never a coloured dot, so it never competes with the status dots. '' for the main agent.
   const agentLabelOf = s => { if (!s) return ''; const a = rowAgent(s); return a && AGS()?.isOther?.(a) ? (typeof agentName === 'function' ? agentName(a) : a) : ''; };
-  return { actMark, actNeeds, actRowMark, actUnread, agentLabelOf, chanDraftMark, chanUnread, chanUnreadN, dailyClick, dailyHtml, dailyLinkTo, dailyWatch, draftTag, rowDraft, bindLate: v => { if ('snoozeLast' in v) snoozeLast = v.snoozeLast; if ('turnHtml' in v) turnHtml = v.turnHtml; } };
+  return { actMark, actNeeds, actRowMark, actUnread, agentLabelOf, chanDraftMark, chanUnread, chanUnreadN, dailyClick, dailyHtml, dailyLinkTo, dailyWatch, draftTag, rowDraft, bindLate: v => { if ('snoozeLast' in v) snoozeLast = v.snoozeLast; if ('turnHtml' in v) turnHtml = v.turnHtml; if ('TL' in v) TL = v.TL; } };
 };

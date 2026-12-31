@@ -1210,6 +1210,7 @@
         toast('!', 'Original model route kept · select that model before editing', 2600); return false;
       }
     }
+    if (!key && item.kind === 'reply') window.WizCore?.taskReplyBack?.(item); // to the task it was written for, or the chat (wizard-ux issue 3378)
     const draft = key ? window.WosChat?.drafts.get(key) || {} : chats.ch(wid);
     if ((key ? draft.text?.trim() : draft.draft) || draft.files?.length) { toast('!', 'Existing draft kept · finish it before editing this unsent message', 2600); return false; }
     const text = item.text || item.typed || '', gone = (item.files || []).filter(f => f.gone), files = (item.files || []).filter(f => !f.gone);

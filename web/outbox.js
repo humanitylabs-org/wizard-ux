@@ -1251,7 +1251,9 @@
       }
       // A follow-up in a chat whose last send a graceful restart holds (WizReach.restartHeld) is a new turn in the same
       // chat, saved like that send, never a steer of the saved run (its message box reads as idle; wizard-ux issue 1432).
-      if (it.steerRunId && it.kind === 'reply' && window.WizReach?.restartHeld?.(window.WizLive?.session?.(it.sessionId))) it.steerRunId = '';
+      // A reply to one linked task (core/chats-tasklinks.js, wizard-ux issue 3378) never steers the run going on, which may
+      // be another task's: it is the chat's next turn, which the Agent Service holds until that run is done.
+      if (it.steerRunId && it.kind === 'reply' && (/^task:/.test(it.reply?.key || '') || window.WizReach?.restartHeld?.(window.WizLive?.session?.(it.sessionId)))) it.steerRunId = '';
       // Only the delivery caller (including an explicit Send-to-agent choice) may
       // promote a command. Recovery and reconnect never create this authorization.
       it.deliveryRequested = true;
