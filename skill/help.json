@@ -434,10 +434,6 @@
       "help": "Share on file cards; Messages + too.",
       "where": "Settings › Try new features › Send chat files in fewer taps"
     },
-    "wizard/open-chat-bar": {
-      "help": "Desktop.",
-      "where": "Settings › Try new features › Clearer open chat in the list"
-    },
     "wizard/done-collapsed": {
       "help": "Tap to open.",
       "where": "Settings › Try new features › Done chats in one line"
@@ -700,6 +696,7 @@
     "Why would I want private AI?": "Claude and ChatGPT keep what you send on their servers; private AI runs in sealed hardware (Tinfoil) that nobody else, not even us, can see into. Settings › Privacy › Why it matters."
   },
   "retired": {
+    "Open chat bar": "on for all.",
     "Background chats listed": "on for all.",
     "Reply to one task": "on for all.",
     "Apps beside AI Chats": "on for all.",

@@ -10,7 +10,7 @@
 // Selected (desktop) and Draft rows stay distinct from both fills; Needs you keeps its status dot.
 // Unchanged controls: Sent still shows its running row; Inbox in obsidian-light and grove, and Nebula with a worn
 // Look, never paint the Nebula fills. QA_OUT keeps screenshots + report.json.
-// QA_PART=open-chat checks only the switch wizard/open-chat-bar (wizard-ux#3424), see openChatPart below.
+// QA_PART=open-chat checks only the open chat's bar and fill (wizard-ux#3424), see openChatPart below.
 // QA_PLAYWRIGHT=<playwright> node tests/qa-nebula-inbox-surfaces.cjs
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -153,18 +153,18 @@ async function toFolder(page, phone) {
   await page.waitForFunction(() => document.querySelector('.ch-list .ch-sec.ch-ib-tag [data-chopen="t2"]'), null, { timeout: 8000 });
   await page.mouse.move(5, 890); await nap(400);
 }
-/* The switch wizard/open-chat-bar (wizard-ux#3424), at 1440 and 900 px in the AI apps layout and in Desks. Measured as
- * painted, against the same page without the switch: the open row, and no other, has the bar (2 x 22 px, 4 px in, centred),
+/* The open chat's bar (wizard-ux#3424), at 1440 and 900 px in the AI apps layout and in Desks. Measured as
+ * painted, against the same page with its rules in core/chats.css set aside: the open row, and no other, has the bar (2 x 22 px, 4 px in, centred),
  * the stronger fill and a lighter icon rim; it follows the open chat through a click, never hover or keyboard focus; it is
  * there in Inbox, a folder, Sent, search and on an open draft; every other pixel of the list, and the phone, is the same. */
-const OCB = 'wizard/open-chat-bar', rgb = h => h.slice(1).match(/../g).map(x => parseInt(x, 16));
+const rgb = h => h.slice(1).match(/../g).map(x => parseInt(x, 16));
 const lum = c => { const [r, g, b] = c.map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
 const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
 async function shots(page) {
-  // one page, the switch's styles on and off: its rules only apply under this attribute
-  const set = on => page.evaluate(([id, on]) => { const d = document.documentElement.dataset, t = new Set((d.tweaks || '').split(' ')); on ? t.add(id) : t.delete(id); d.tweaks = [...t].join(' ').trim(); }, [OCB, on]);
+  // one page with and without the open chat's own rules (the desktop `.cur` rules of core/chats.css)
+  const set = on => page.evaluate(on => { const sheet = [...document.styleSheets].find(s => s.href?.endsWith('core/chats.css')); const rules = window.__ocb ||= [...sheet.cssRules].filter(r => /^html\[data-shell="desktop"\].*\.cur\b/.test(r.selectorText || '')).map(r => [r, r.selectorText]); for (const [r, sel] of rules) r.selectorText = on ? sel : 'x-none'; return rules.length; }, on);
   const shot = async () => (await page.screenshot({ animations: 'disabled' })).toString('base64');
-  const on = await shot(); await set(false); await nap(350); const off = await shot(); await set(true); await nap(350);
+  const on = await shot(); const rules = await set(false); assert.ok(rules >= 4 || !rules && !await page.evaluate(() => document.documentElement.dataset.shell === 'desktop'), 'the open-chat rules are found'); await nap(350); const off = await shot(); await set(true); await nap(350);
   return { on, off };
 }
 async function openRow(page) {
@@ -193,7 +193,7 @@ async function openChatPart(browser) {
     const stem = `open-chat-${view}-${W}-${skin}`; if (process.env.QA_ONLY && !stem.includes(process.env.QA_ONLY)) continue;
     const e = { stem }; report.push(e); let ctx;
     try {
-      const { context, page, errors } = await open(browser, { shell: 'desktop', W, H, skin, view, mix: { [OCB]: true } }); ctx = context;
+      const { context, page, errors } = await open(browser, { shell: 'desktop', W, H, skin, view }); ctx = context;
       const away = async () => { await page.mouse.move(W - 4, H / 2); await nap(400); };
       const go = async id => { await vis(page, `:is([data-chopen="${id}"], [data-chsentthread="${id}"])`).click(); await page.waitForFunction(id => [...document.querySelectorAll(`.ch-list .cur > :is([data-chopen="${id}"], [data-chsentthread="${id}"])`)].some(n => n.getClientRects().length), id, { timeout: 8000 }); await nap(700); await away(); };
       const check = async (id, where) => {
@@ -202,7 +202,7 @@ async function openChatPart(browser) {
         assert.deepEqual(m.ids, [id], where + ': only the open chat has the bar'); assert.equal(m.outside, 0, where + ': no pixel outside the open row changed ' + JSON.stringify(m.where));
         assert.deepEqual(m.xs, [4, 5], where + ': 2 px wide, 4 px in'); assert.equal(m.ys.length, 22, where + ': 22 px high'); assert.ok(Math.abs((m.ys[0] + m.ys.at(-1) + 1) / 2 - m.h / 2) <= .5, where + ': centred ' + JSON.stringify([m.ys[0], m.ys.at(-1), m.h]));
         assert.ok(contrast(m.bar, m.fill) >= 3, where + ': the bar reads on its fill ' + contrast(m.bar, m.fill));
-        if (where !== 'draft') assert.ok(contrast(m.time, m.fill) >= 4, where + ': the time still reads ' + contrast(m.time, m.fill));
+        if (!where.startsWith('draft')) assert.ok(contrast(m.time, m.fill) >= 4, where + ': the time still reads ' + contrast(m.time, m.fill));
         return m;
       };
       await page.screenshot({ path: path.join(out, `${stem}-none.png`) });
@@ -216,20 +216,23 @@ async function openChatPart(browser) {
       await go('t1'); await check('t1', 'moved');
       await go('t3'); assert.equal((await check('t3', 'needs-you')).dots, 1, 'the yellow decision dot stays');
       await vis(page, '[data-chtbsearch]').click(); await vis(page, '[data-chsearch]').fill('Menu'); await nap(900); await go('t6'); await check('t6', 'search');
-      if (view === 'ai-apps') { // a new chat that is open is its draft's row
+      { // a new chat that is open is its draft's row
         await vis(page, '[data-chsclear]').click(); await vis(page, '[data-chtbsearch]').click(); await page.locator('[aria-label="New chat"]').filter({ visible: true }).last().click(); await nap(700);
         await page.locator('.pane-main textarea').filter({ visible: true }).first().fill('Packing list for the weekend'); await vis(page, '.ch-draft.cur').waitFor({ timeout: 8000 }); await away(); await check('new', 'draft');
+        // a saved draft opened from the list takes the bar at once, not at the next poll
+        await go('t1'); await vis(page, '.ch-draft > [data-chdraft]').click(); await vis(page, '.ch-draft.cur').waitFor({ timeout: 1500 });
+        assert.equal(await page.locator('.ch-list .ch-row-wrap.cur').filter({ visible: true }).count(), 0, 'the chat left behind loses the bar'); await away(); await check('new', 'draft-opened');
       }
       assert.deepEqual(errors, [], 'no page errors'); e.pass = true;
     } catch (err) { e.fail = String(err && err.stack || err); await ctx?.pages()[0]?.screenshot({ path: path.join(out, stem + '-failure.png') }).catch(() => {}); } finally { await ctx?.close(); }
   }
   // Smart inbox keeps read chats in Sent: the same rows there
   const t = { stem: 'open-chat-sent' }; report.push(t);
-  try { const { context, page } = await open(browser, { shell: 'desktop', W: 1440, H: 900, skin: 'nebula', mix: { [OCB]: true, 'wizard/smart-inbox': true }, first: 't3' });
+  try { const { context, page } = await open(browser, { shell: 'desktop', W: 1440, H: 900, skin: 'nebula', mix: { 'wizard/smart-inbox': true }, first: 't3' });
     await tapAt(page, false, '.ch-list [data-chpill="sent"]'); await vis(page, '[data-chopen="t4"]').click(); await nap(900); await page.mouse.move(1436, 450); await nap(300);
     const m = await openRow(page); await page.screenshot({ path: path.join(out, 'open-chat-sent.png') }); await context.close(); assert.deepEqual(m.ids, ['t4']); assert.equal(hx(m.fill), '#312451'); t.pass = true; } catch (err) { t.fail = String(err && err.stack || err); }
   const e = { stem: 'open-chat-phone' }; report.push(e);
-  try { const { context, page } = await open(browser, { shell: 'phone', W: 393, H: 852, skin: 'nebula', mix: { [OCB]: true } }); const m = await openRow(page); await context.close(); assert.deepEqual(m, { ids: [], outside: 0, where: [] }, 'the phone is the same'); e.pass = true; } catch (err) { e.fail = String(err && err.stack || err); }
+  try { const { context, page } = await open(browser, { shell: 'phone', W: 393, H: 852, skin: 'nebula' }); const m = await openRow(page); await context.close(); assert.deepEqual(m, { ids: [], outside: 0, where: [] }, 'the phone is the same'); e.pass = true; } catch (err) { e.fail = String(err && err.stack || err); }
   return report;
 }
 const SIZES = [['phone', +(process.env.QA_PHONE_W || 393), 852], ['desktop', 1440, 900], ['desktop', 900, 800]];

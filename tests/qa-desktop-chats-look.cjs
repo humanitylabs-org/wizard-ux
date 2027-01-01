@@ -123,7 +123,7 @@ const measure = page => page.evaluate(() => {
           await page.locator('.aad-chan [data-chopen="t2"]').filter({ visible: true }).first().click(); await nap(900);
           await page.mouse.move(W - 4, H / 2); await nap(300);
           const t = await measure(page);
-          const [plain, selPx, draftPx, ...pillPx] = await pixels(page, [[t.row.x + 4, t.row.y + 4], t.cur ? [t.cur.x + 4, t.cur.y + t.cur.h / 2] : [0, 0], t.draft ? [t.draftEmo.x - 6, t.draft.y + t.draft.h / 2] : [0, 0],
+          const [plain, selPx, draftPx, ...pillPx] = await pixels(page, [[t.row.x + 4, t.row.y + 4], t.cur ? [t.cur.x + 12, t.cur.y + 4] : [0, 0], t.draft ? [t.draftEmo.x - 6, t.draft.y + t.draft.h / 2] : [0, 0],
             ...t.pills.map(p => [p.box.x + 8, p.box.y + p.box.h / 2])]);
           t.px = { plain, sel: selPx, draft: draftPx, pills: pillPx };
           entry.skin = skin; entry.group = t.group; entry.plain = plain;

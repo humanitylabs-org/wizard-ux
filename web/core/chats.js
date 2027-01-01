@@ -763,6 +763,7 @@ window.WizCore.chats = function createChats(H) {
     if (typeof jumpOpened === 'function') jumpOpened(wid, sid, typeof chanSeenRow === 'function' && sid !== '__new__' ? chanSeenRow(wid, sid) : null); // issue 1359: green = unread when opened
     if (sid !== '__new__') { LIVE.markSeen(typeof chanSeenRow === 'function' ? chanSeenRow(wid, sid) : sid); if (typeof chanSeenPaint === 'function') chanSeenPaint(); }
     renderChats(w); applyLayout(deskOf(wid));
+    if (sid === '__new__') paintListsNow(); // the list beside a new chat or a reopened draft marks it at once (wizard-ux#3424)
   }
   /* Unified Chats: a Private model picked inside a standard thread. A new chat on that private agent opens in this
    * window; the standard thread's recent turns go with its first message as labelled, quoted context. The standard
