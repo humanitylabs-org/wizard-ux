@@ -687,18 +687,23 @@ window.WizCore.chats = function createChats(H) {
   listpaintLate({ closeStream });
   /* Painting a thread; core/chats-threadpaint.js. */
   const { renderThread, bindLate: threadpaintLate } = window.WizCore.chatsParts.threadpaint({ ACT, actionLabel, agentName, agentRec, AGS, approvalHtml, attachTray, BOOM, canMarkDone, ch, chanNeeds, chanTitle, clearReading, clip, CLIP_SVG, dailyHtml, dailyName, dailyWatch, draftKey: (...a) => draftKey(...a), esc, growTa, H, hasContent, inboxHeadHtml, INC, jumpPillsHtml, keepLoadedImages, keptSheet, KIT, LIVE, loadDraft, MARK_DONE_SVG, md, needsAsk, needsMark, needsShown, newChatHtml, noteIcon, noteCardsHead, noteCardsHtml, noteTactsHtml, notifOf, OUTBOX, PAGE, projects, quickLinksHtml, rebuildAround, replyBubble, replyStd, restoreSheet, rowOf, scrollBox, showBoomMessage, skelThread, STI, stiKind, syncDocumentThread, syncStream, threadActions, threadState, timeTag, turnAt, turnHtml, watchTracker, winAgent, winTitle });
+  /* Reply to one linked task of a chat (issue 3378, switch wizard/task-replies): its links, its view and where the message box goes; core/chats-tasklinks.js. */
+  window.WizCore.taskLinks = window.WizCore.chatsParts.tasklinks({ CH, ch, chanFace, clip, elOf: (...a) => elOf(...a), esc, H, isWorking, jumpToMessage, KIT, LIVE, loadDraft: (...a) => loadDraft(...a), OUTBOX, renderThreadLive, renderThreadNow, saveDraft: (...a) => saveDraft(...a), toast, W });
   /* ---- drafts: one per thread (and one for a new chat), kept across reloads ---- */
   // An agent's new chat keeps its own slot ('agentnew:<id>'), so it never shows in (or takes) the main Drafts.
   const draftKey = w => w.thread === '__new__' ? (winAgent(w) ? 'agentnew:' + winAgent(w) : 'new') : (!w.thread && typeof chanDraftKey === 'function' && chanDraftKey(w)) || 'direct:' + w.thread;
+  // Where the window's one message box saves its words: the chat's own draft (draftKey), or the linked task it is on now
+  // (issue 3378). Only what paints, fills or saves the box asks this; everything else means the chat's own draft.
+  const boxKey = w => globalThis.WizCore?.taskLinks?.boxKey(w) || draftKey(w);
   function loadDraft(w) {
-    const c = ch(w.id), key = draftKey(w), d = KIT.drafts.get(key);
+    const c = ch(w.id), key = boxKey(w), d = KIT.drafts.get(key);
     c.draftFor = key; c.draft = d.text;
     c.files = d.files.map(f => ({ ...f, key: Math.random().toString(36).slice(2), preview: /^image\//.test(f.mime || '') ? (PREVIEW[f.id] || fileUrl(f.id)) : '' }));
     return d.text;
   }
   // Saves the window's box only while its words belong to the box the window now shows (c.draftFor): stale words of
   // another box (a channel's, a thread left) never write over, or empty, this box's draft (wizard-ux issue 1444).
-  function saveDraft(wid) { if (INC?.active(wid)) return; const w = W[wid], c = ch(wid); if (!w || (!w.thread && !(typeof chanDraftKey === 'function' && chanDraftKey(w)))) return; const key = draftKey(w); if (c.draftFor !== key) return; KIT.drafts.set(key, c.draft || '', c.files || []); }
+  function saveDraft(wid) { if (INC?.active(wid)) return; const w = W[wid], c = ch(wid); if (!w || (!w.thread && !(typeof chanDraftKey === 'function' && chanDraftKey(w)))) return; const key = boxKey(w); if (c.draftFor !== key) return; KIT.drafts.set(key, c.draft || '', c.files || []); }
   /* Typing into a composer, opening media, pull to refresh; core/chats-pull.js. */
   const { bindPull, openMedia, repaintList, typedInto, bindLate: pullLate } = window.WizCore.chatsParts.pull({ ch, chanUser, chatVars, draftKey, H, INC, KIT, LIVE, renderChatList, saveDraft, toast, vib, W, winAgent });
   /* Long-press or swipe left on a thread row → thread actions (listeners in bind()). */
@@ -751,6 +756,7 @@ window.WizCore.chats = function createChats(H) {
     // (a chat thread already sent into is known by its id, LIVE.chatIds).
     if (opts.chat) w.chat = opts.chat; else if (sid !== '__new__' || w.thread !== '__new__') delete w.chat;
     if (typeof projects !== 'undefined') projects?.opened(wid, sid, !!opts.back);
+    globalThis.WizCore?.taskLinks?.opened(wid, sid);
     w.thread = sid; save(); loadDraft(w);
     if (typeof dailyClaim === 'function') dailyClaim(w, sid); // issue 1469: a Daily tap's thread shows the Daily view
     if (typeof jumpOpened === 'function') jumpOpened(wid, sid, typeof chanSeenRow === 'function' && sid !== '__new__' ? chanSeenRow(wid, sid) : null); // issue 1359: green = unread when opened
@@ -832,11 +838,13 @@ window.WizCore.chats = function createChats(H) {
   pullLate({ elOf, holdList, idOf });
   swipeLate({ elOf, idOf });
   // Put words (and already-uploaded files) back into a composer, e.g. editing an unsent message.
-  function setDraft(wid, text, files) {
+  // They are the chat's own, so a box on one of its linked tasks goes back to the chat first (task: that task's own words).
+  function setDraft(wid, text, files, task = false) {
     if (INC?.active(wid)) { toast('!', 'Close Incognito before opening a saved draft', 2200); return; }
     const w = W[wid], c = ch(wid); if (!w) return;
+    if (!task) globalThis.WizCore?.taskLinks?.clear(w);
     c.draft = text || ''; c.files = (files || []).map(f => ({ ...f, key: Math.random().toString(36).slice(2), preview: /^image\//.test(f.mime || '') && f.id ? (PREVIEW[f.id] || fileUrl(f.id)) : '' }));
-    c.draftFor = draftKey(w); saveDraft(wid);
+    c.draftFor = boxKey(w); saveDraft(wid);
     const el = elOf(wid); if (el) delete el.dataset.draftFor;
   }
   // Models, Errors actions, composer mic, work receipts, reading position, Files (core/chat-power.js).

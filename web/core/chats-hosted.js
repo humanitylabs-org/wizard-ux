@@ -26,8 +26,9 @@ window.WizCore.chatsParts.hosted = function ({ hosted, LIVE, saveDraft }) {
     else if (opts.draft && !KIT.drafts.admit('direct:' + sid, opts.draft.text, rp)) return false;
     // An app item (Wisdom passage) rides beside this thread's draft as its reply, framed only into the next message.
     // It never replaces one already waiting there, and the composer stays the owner's own words.
+    const toTask = !!globalThis.WizCore?.taskLinks?.take(sid, rp); // Reply to task (issue 3378): the message box goes to that task, beside the chat's own draft
     // `replace`: the owner tapped Reply on this item itself, so his next message goes to it; his words stay.
-    if (rp && sid !== '__new__' && (opts.replace === true || !KIT.drafts.get('direct:' + sid).reply)) KIT.drafts.setReply('direct:' + sid, rp);
+    if (!toTask && rp && sid !== '__new__' && (opts.replace === true || !KIT.drafts.get('direct:' + sid).reply)) KIT.drafts.setReply('direct:' + sid, rp);
     landing = opts?.message ? { sid, message: opts.message, until: Date.now() + 30000 } : null; // this opening's own, never an earlier one's
     return true;
   }

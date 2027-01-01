@@ -1210,6 +1210,7 @@
         toast('!', 'Original model route kept · select that model before editing', 2600); return false;
       }
     }
+    const forTask = !key && item.kind === 'reply' ? window.WizCore?.taskLinks?.back(item.sessionId, item.reply) || '' : ''; key ||= forTask; // to the task it was written for, or the chat (wizard-ux issue 3378)
     const draft = key ? window.WosChat?.drafts.get(key) || {} : chats.ch(wid);
     if ((key ? draft.text?.trim() : draft.draft) || draft.files?.length) { toast('!', 'Existing draft kept · finish it before editing this unsent message', 2600); return false; }
     const text = item.text || item.typed || '', gone = (item.files || []).filter(f => f.gone), files = (item.files || []).filter(f => !f.gone);
@@ -1219,6 +1220,7 @@
     if (!saved || saved.text !== text || files.length !== saved.files.length || files.some((f, i) => f.id !== saved.files[i]?.id)) {
       toast('!', 'Draft could not be saved · original unsent message kept', 2600); return false;
     }
+    if (forTask) window.WizCore.taskLinks.show(item.sessionId, item.reply);
     if (gone.length) toast('!', item.error || 'Attach it again', 3200);
     outbox.remove(item.id); return true;
   }

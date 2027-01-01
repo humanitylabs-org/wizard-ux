@@ -54,22 +54,23 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Chats list model | `WizChatsListModel` (`chats-list-model.js`): `executionStatus`/`isListWorking`; `background`, helper,`followUpWorking`(`followUpWaiting`): Working; `WizLive.workingOrder`; `activityList`,`inboxWants`,`placeOf`/`learnedPlace`/`wantedResult`; Ready's `orderBar`; `sentThreads` (`live`) |
 | Pane placement | `WizCore.panes` (`pane-layout.js`): Classic split/cols; tiled/centre/pair/full geometry/focus/ratios/dock (<1100px bar); AI keys/Back |
 | Phone bar | `WizCore.phoneBar` (`phone-bar.js`): `doubleTap`/triple/`tapWait`,`point`,`thumb`(phone),`slotApp`,labels,shapes; orb `orbIcon`/`orbOf`,app id |
-| Desktop lifecycle | `WizDesktop.host` (`core/desktop-host.js`): snapshots, retained frames/readiness/tools, open/focus/close, onChange, panes; chats(id), settings, placements() |
+| Desktop lifecycle | `WizDesktop.host` (`core/desktop-host.js`): snapshots, frames/readiness/tools, open/focus/close, onChange, panes; chats(id), settings, placements() |
 | Chat time | `WizCore.ago` (`core.js`): hours <24h, then day |
 | Chat state | `WizLive`: `cardAt`,rename/read fence,`chanStore`/`chanDaily`/`agentInbox`/`peekSession`/chatIds,`listOverrides`,`savedMessages`(owned); `WizCore.chats` dispose |
 | Group by day | `WizCore.chats`/`WizLive.groups`: `--wos-chats-group-switch` hook |
 | Chats/Ready | `WizChatsHost`/`WizAppExtensions` (`chats-view.js`): surface/(views.)mount, placement, `replyRecorder`, draft admission; host `keepNewOpen(id)` keeps docked New open on send (`WosSkinHost.routeShows`); pills: `workspaceNav.chatsCount/refreshChats`; counts: `WizChatsListModel.unreadCount/.unreadThreads` |
 | Projects | `WizCore.projectNote` (`chats-projects.js`) |
-| List pill bar | `WizCore.pillBar` (`chats-sent.js`): opaque pills, phone+desk; place() centres, placeLike() app tabs; Sent Archived fold |
+| A chat's linked tasks | `WizCore.taskLinks` (`chats-tasklinks.js`) |
+| List pill bar | `WizCore.pillBar` (`chats-sent.js`): phone+desk; place() centres, placeLike() app tabs; Sent Archived fold |
 | Bound-view handle (3 intro glows) | `WosSkinHost` built-in (`edge-peek.js`), host storage |
-| Repaint changed nodes without flicker | `WosMorph.morph` (`own`,`stay`) |
+| Repaint changed nodes | `WosMorph.morph` (`own`,`stay`) |
 | Mic,retry,model,place | `WosChatPower` (`chat-power.js`;`chanOwnPost`/`chanModel`/`landAt`/`paintJump`/`jumpBand`); `voice.reply/onTap`→`recordReply`; `WosModels` (`foreignApp`,`reconnect`,`guide`,`signinHtml`); `WosErrors`;`WosWork`; `WizCore` (`chats.js` `fitLabel`,`.css` `lab-row`) |
 | Text/media | `WosChat` (`chat-kit.js`: `helm`,`actionIds`,`tweakIds`/`buttonGroups`(`act`,`pri`)->`WosActionCards`(all),`md`(+paths)/`noteMedia`,`copyRich`(+md)/`selectionParts`,`saveFile`,`drafts.keys`) |
 | Spaces / Focus | `WizLive.prefOps` (`spaces`), `WizLive.spaceSessions(ids)` ([details](component-contract-details.md)) |
 | Pins: menu / opt-in row buttons | `WosChatPins` (`chat-pins.js`) |
-| Snooze thread/message: relative dates, Someday, Other date… last | `WosBoomerang` (`scheduled-reminders.js`) on one scheduler; Settings → Schedules `WosSchedules` +app checks `WosAppChecks` |
+| Snooze thread/message: relative dates, Someday, Other date last | `WosBoomerang` (`scheduled-reminders.js`) on one scheduler; Settings → Schedules `WosSchedules` +app checks `WosAppChecks` |
 | Thread topic emoji | `WosTopicEmoji` (`chat-topic-emojis.js`, data `WosTopicEmojiData`) |
-| Thread tracker | `WosThreadTracker` (`thread-tracker.js`): groups/dots/Seen; open count; Resume stopped (`sendChat`); answered rule ([details](component-contract-details.md)). |
+| Thread tracker | `WosThreadTracker` (`thread-tracker.js`): Resume stopped (`sendChat`); answered rule ([details](component-contract-details.md)). |
 | Durable send 1 tab/item/lane, Retry/`bulkRetry`/Dismiss, >6h;refused steer;`watchSent` receipt ([details](component-contract-details.md)) | `WosOutbox`,`WosCarry`,`sendHold` (`web/outbox.js`) |
 | Cancelled-recording keep | `WosCancelled` (`cancelled.js`) |
 | Send to agent | `WizShareWizard` (`share-wizard.js`); `WizSheetBack` (`sheetback.js`) |

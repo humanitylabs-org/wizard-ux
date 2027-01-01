@@ -202,7 +202,8 @@
       if (!outbox.handedOff(custody)) {
         const held = await outbox.capture(row.blob, custody);
         if (!held?.durable || held.storageError) throw Error('Recording kept · device save failed');
-        const it = await chats().sendVoiceTo(wid, sid, row.blob, [], true, row.meta.route, null, custody, row.meta.runId);
+        const box = row.meta.box;
+        const it = await chats().sendVoiceTo(wid, sid, row.blob, [], box ? chats().takeComposer(wid, sid, box) : true, row.meta.route, null, custody, row.meta.runId);
         if (!it?.durable || it.storageError) throw Error('Recording kept · retry this voice reply');
       }
       await window.WizAppCapture.ack(owner, row.id); pending = null;
@@ -230,8 +231,9 @@
           await send(saved, wid, sid); return 'sent';
         }
         const route = chats().modelRoute(wid, sid), session = window.WizLive?.session(sid);
+        const box = window.WizCore?.taskLinks?.pin({ thread: sid }); // the linked task the message box is on now (wizard-ux issue 3378)
         // While Recorder records a meeting, this short take borrows its microphone (wizard-ux#2498).
-        take.session = await resource.start(owner, {kind:'audio', borrow:'meeting', maxMs:5 * 60000, meta:{appId, sessionId:sid, route, runId:chats().isWorking(session) ? session.runId || '' : ''}});
+        take.session = await resource.start(owner, {kind:'audio', borrow:'meeting', maxMs:5 * 60000, meta:{appId, sessionId:sid, ...(box ? { box } : {}), route, runId:chats().isWorking(session) ? session.runId || '' : ''}});
         return 'started';
       })().catch(e => {
         if (!take?.session) take = null;

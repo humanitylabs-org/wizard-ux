@@ -21,6 +21,7 @@ window.WizCore.chatsParts.tracker = function ({ agentName, agentRec, AGS, byStat
     const safe = (mid || String(at)).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 100) || String(at);
     const r = KIT.reply.clean({ key: `quote:${mid ? 'm' : 't'}${safe}`, title: mine ? 'You' : agentName(agent), message: excerpt, quote: { message_id: mid || null, at, item, role: mine ? 'user' : 'assistant' } });
     if (!r) return;
+    if (globalThis.WizCore?.taskLinks?.boxKey(w)) { if (!globalThis.WizCore.taskLinks.leave(w)) return; renderThreadNow(w); } // a quoted message is the general chat's (issue 3378)
     saveDraft(w.id); KIT.drafts.setReply(draftKey(w), r); refreshReply(w.id);
     elOf(w.id)?.querySelector('.ch-compose textarea')?.focus({ preventScroll: true });
   }
@@ -52,13 +53,18 @@ window.WizCore.chatsParts.tracker = function ({ agentName, agentRec, AGS, byStat
       if (!node) { if (tries > 0) requestAnimationFrame(() => go(tries - 1)); return; }
       if (a.land) { a.land(() => elOf(wid)?.querySelector(q) || null); globalThis.WosThreadTracker?.flash(node); return; } // a chat opening here: this is its place, not a glide
       // Far away: land there at once (a long smooth scroll hides the highlight); near: glide. Highlight once it has settled.
-      const far = Math.abs(node.getBoundingClientRect().top - innerHeight / 2) > innerHeight * 1.5;
+      // a.top: at once too, the message's first line (and its task links) under the header (issue 3378).
+      const far = a.top || Math.abs(node.getBoundingClientRect().top - innerHeight / 2) > innerHeight * 1.5;
       const calm = far || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       const nb = node.closest('.ch-msgs'), tracker = globalThis.WosThreadTracker;
-      if (nb && tracker?.on() && nb.closest('.ch-thread')?.querySelector('[data-tt-strip]')) {
+      if (nb && (a.top || (tracker?.on() && nb.closest('.ch-thread')?.querySelector('[data-tt-strip]')))) {
         const sc = scrollBox(nb), base = sc === nb ? nb.getBoundingClientRect().top : nb.closest('.ch-thread').querySelector('.ch-head').getBoundingClientRect().bottom;
-        sc.scrollTo({ top: sc.scrollTop + node.getBoundingClientRect().top - threadViewportTop(nb, base) - 8, behavior: calm ? 'auto' : 'smooth' });
+        const first = a.top && node.previousElementSibling?.matches('.ch-tasklinks') ? node.previousElementSibling : node;
+        sc.scrollTo({ top: sc.scrollTop + first.getBoundingClientRect().top - threadViewportTop(nb, base) - 8, behavior: calm ? 'auto' : 'smooth' });
       } else node.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
+      // Landed at once: this is the reading place now. A layout change in the same frame (a task's view closing over the
+      // messages) would otherwise put back the place from before the jump. A glide moves the place itself as it scrolls.
+      if (calm) PW?.landAt?.(wid, node);
       let last = NaN, still = 0, frames = 0;
       const settle = () => { const t = node.getBoundingClientRect().top; still = Math.abs(t - last) < 1 ? still + 1 : 0; last = t; if (still >= 3 || ++frames > 90 || !node.isConnected) globalThis.WosThreadTracker?.flash(elOf(wid)?.querySelector(q) || node); else requestAnimationFrame(settle); };
       requestAnimationFrame(settle);
@@ -68,6 +74,7 @@ window.WizCore.chatsParts.tracker = function ({ agentName, agentRec, AGS, byStat
   }
   function replyBubble(r) {
     if (!r) return '';
+    if (r.task) return globalThis.WizCore?.taskLinks.label(r);
     const pv = KIT.reply.preview(r, 180);
     // Alerts look like alerts (humanitylabs-org/wizard-ux#2867, on for everyone): a quoted alert
     // titled "From alert: <source> · <title>" (skin-host-tweaks.js inbox.reply) shows "From alert" as the alert chip.

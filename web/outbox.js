@@ -364,7 +364,7 @@
   }
   const transient = e => !e.status || [408, 425, 429].includes(e.status) || e.status >= 500;
   function reason(e) {
-    if (e.localAudio || e.attachment) return e.message;
+    if (e.localAudio || e.attachment || e.task) return e.message;
     if (!e.status) return 'Couldn’t reach Wizard';
     if (e.status === 403) return 'Wizard sign-in needed';
     if (e.status === 413) return 'Too large for Wizard';
@@ -665,9 +665,26 @@
     const release = await laneTurn(laneOf(it));
     try { return await admit(it, onSaved); } finally { release(); }
   }
+  /* A message for one linked task (core/chats-tasklinks.js, wizard-ux issue 3378): the one check every sender passes, typed
+   * or said, also a recording recovered later. Right before it leaves, Tasks is asked whether that task is still linked to
+   * this chat. If not, the message stops here with its words and recording (Retry asks again) and never goes to the chat
+   * instead; its quote of the task goes too. No answer yet: it waits and is tried again. */
+  async function taskStillThere(it) {
+    const id = taskIn(it.reply); if (!id) return;
+    const agent = it.agent || window.WizLive?.agentOf?.(it.sessionId) || '';
+    let tasks = null;
+    try { tasks = (await (await call(`/tasks/api/tasks/links?chat=${encodeURIComponent(it.sessionId)}${agent ? `&agent=${encodeURIComponent(agent)}` : ''}`)).json())?.tasks; }
+    catch (e) { if (e.status === 401) throw Object.assign(new HttpError(401, 'Wizard sign-in needed · your message is kept'), { task: true }); if ([403, 404, 410].includes(e.status)) tasks = []; else if (!e.status && e instanceof HttpError) throw e; }
+    if (!Array.isArray(tasks)) throw Object.assign(new HttpError(503, 'Waiting for Tasks to answer · your message is kept'), { task: true });
+    if (tasks.some(t => t?.id === id)) return;
+    it.reply = { ...it.reply, title: 'Task', message: `Task id: ${id}` };
+    if (!it.taskPosted) it.body = ''; // (an earlier try may have arrived: its retry must be the same message)
+    throw Object.assign(new HttpError(409, `This task is no longer available · ${it.taskPosted ? 'an earlier try may already have arrived' : 'your message is kept'}`), { task: true });
+  }
   // Run admission (steer or POST /runs): one message per thread at a time, in the order they reached this point.
   async function admit(it, onSaved) {
     halt(it);
+    await taskStillThere(it); halt(it); // before the body is built: nothing about a task that is gone is written down
     // An agent without file access still hears the voice note: its transcript is the message, and the recording
     // stays in the owner's custody instead of riding along as a file the agent may not open.
     const noFiles = !!it.agent && window.WosAgents?.get?.(it.agent)?.permissions?.files === 'none';
@@ -787,10 +804,12 @@
     // Offline replies (issue 3133): saved before the run request leaves, so a reload while it is in flight still knows
     // it may have reached Wizard (no Edit or Delete for it then; its retry reconciles by Idempotency-Key).
     if (offlineReplies() && !deviceOffline() && !it.postLeft) { it.postLeft = true; await put(it); }
+    if (forTask(it.reply) && !it.taskPosted) { it.taskPosted = true; await put(it); }
     admitting.add(it.id);
     let r;
     try { r = await call('/wizard/hermes/v1/runs' + aq, { method: 'POST', headers: { ...J, 'Idempotency-Key': it.id }, body: it.body }); }
     catch (e) {
+      if (e.status && !transient(e)) delete it.taskPosted; // refused: it did not arrive
       // The box has no saved route for this thread either: say what to do. Picking a model saves one, so Retry then works.
       if (onSaved && e.status === 400) throw new HttpError(409, 'Couldn’t tell which AI runs this chat · tap the model name, pick one, then Retry');
       throw e;
@@ -875,7 +894,7 @@
       if (it.cancelRequested) { await finishCancel(it); return; } // one explicit Retry authorizes one attempt
       // Offline replies (issue 3133): Wizard answered this attempt with an error, so its run was not taken: Edit and
       // Delete are safe again.
-      if (it.postLeft && e.status >= 400 && offlineReplies()) delete it.postLeft;
+      if (it.postLeft && e.status >= 400 && !e.task && offlineReplies()) delete it.postLeft;
       it.attempts = (it.attempts || 0) + 1; it.error = reason(e); it.errorStatus = e.status || 0; it.lastAttemptAt = now();
       const voiceWait = !!e.stt && !transcriptionTimedOut(it, e) && (e.voiceDown || await voiceDown());
       if (voiceWait) it.waitingFor = 'voice'; else delete it.waitingFor;
@@ -1034,11 +1053,14 @@
     timer = setTimeout(pump, ms);
   }
   const replyOf = o => window.WosChat?.reply?.clean(o?.reply) || null;
+  // A reply to one linked task (core/chats-tasklinks.js, wizard-ux issue 3378) never steers the run going on, which may be
+  // another task's: it is the chat's next turn, which the Agent Service holds until that run is done.
+  const taskIn = r => /^task:([0-9a-f-]{36})$/.exec(r?.key || '')?.[1] || '', forTask = r => !!taskIn(r);
   const newSessionId = () => `wizard_${now()}_${crypto.randomUUID().replaceAll('-', '').slice(0, 12)}`;
   function make(o) {
     return { id: o.nativeId ? 'wos-native-' + o.nativeId : 'wos-' + crypto.randomUUID(), createdAt: Number.isFinite(o.createdAt) && o.createdAt > 0 && o.createdAt <= now() ? o.createdAt : now(), attempts: 0, state: 'preparing',
       meetingEventId: o.meetingEventId || '', parkedDraft: o.parkedDraft || null, nativeIds: [...new Set([...(o.nativeIds || []), o.nativeId].filter(Boolean))],
-      kind: o.kind === 'conversation' ? 'conversation' : o.kind === 'reply' ? 'reply' : 'new', conversation: o.conversation || null, sessionId: o.kind === 'conversation' ? '' : o.sessionId || newSessionId(), steerRunId: o.meetingEventId ? '' : o.steerRunId || '',
+      kind: o.kind === 'conversation' ? 'conversation' : o.kind === 'reply' ? 'reply' : 'new', conversation: o.conversation || null, sessionId: o.kind === 'conversation' ? '' : o.sessionId || newSessionId(), steerRunId: o.meetingEventId || forTask(o.reply) ? '' : o.steerRunId || '',
       text: String(o.text || '').trim(), typed: o.audio && !String(o.text || '').trim() ? String(o.typed || '').trim() : '', instructions: o.instructions || '', files: (o.files || []).map(f => ({ ...f })),
       retryRunId: typeof o.retryRunId === 'string' ? o.retryRunId : '',
       audio: o.audio || null, audioType: o.audio?.type || '', model: o.model || '', provider: o.provider || '',
@@ -1251,7 +1273,7 @@
       }
       // A follow-up in a chat whose last send a graceful restart holds (WizReach.restartHeld) is a new turn in the same
       // chat, saved like that send, never a steer of the saved run (its message box reads as idle; wizard-ux issue 1432).
-      if (it.steerRunId && it.kind === 'reply' && window.WizReach?.restartHeld?.(window.WizLive?.session?.(it.sessionId))) it.steerRunId = '';
+      if (it.steerRunId && it.kind === 'reply' && (forTask(it.reply) || window.WizReach?.restartHeld?.(window.WizLive?.session?.(it.sessionId)))) it.steerRunId = '';
       // Only the delivery caller (including an explicit Send-to-agent choice) may
       // promote a command. Recovery and reconnect never create this authorization.
       it.deliveryRequested = true;

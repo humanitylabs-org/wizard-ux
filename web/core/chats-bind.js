@@ -224,6 +224,8 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
     }
     if (e.target.closest('[data-chretry]')) { const c = ch(id); clearTimeout(c.retryT); c.failN = 1; renderThreadLive(w); loadThread(w, true); return true; }
     if (e.target.closest('[data-chcarryx]')) { ch(id).carry = null; renderThreadNow(w); return true; }
+    if (globalThis.WizCore?.taskLinks?.click(e, w)) return true; // a linked task's link or view (issue 3378)
+    if (e.target.closest('[data-chreplyx]') && globalThis.WizCore?.taskLinks?.boxKey(w)) { if (globalThis.WizCore.taskLinks.leave(w)) { renderThreadNow(w); elOf(id)?.querySelector('.ch-compose textarea')?.focus({ preventScroll: true }); } return true; } // back to the general chat, its own words in the box
     if (e.target.closest('[data-chreplyx]')) { saveDraft(id); KIT.drafts.setReply(draftKey(w), null); refreshReply(id); elOf(id)?.querySelector('.ch-compose textarea')?.focus({ preventScroll: true }); return true; }
     if (e.target.closest('[data-chnew]')) { const c = ch(id), text = (c.q || '').trim(); c.q = ''; c.focus = false; window.WizCore.chatSearch?.cancel(id); const o = owner(id); openNewDraft(o, '');
       if (text) { setDraft(o, text, []); setTimeout(() => { const ta = elOf(o)?.querySelector('.ch-compose textarea'); if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } }, 60); } return true; }
@@ -387,7 +389,9 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
       // A voice take into this thread is recording: Send finishes it, and the words and files here go with it.
       const into = H.voiceInto?.(); if (into && into === H.win(id)?.thread && H.finishVoice) { H.finishVoice(); return; }
       if (!text.trim() && !(c.files || []).some(f => f.id || f.uploading)) return;
-      ta.value = ''; syncSend(f, c); sendChat(id, text);
+      const task = globalThis.WizCore?.taskLinks?.reply(W[id]?.thread) || null; // the linked task this Send is for, fixed at the tap (issue 3378)
+      if (task && globalThis.WizCore.taskLinks.refuse(W[id].thread, task)) return; // it is gone: the words stay in the box
+      ta.value = ''; syncSend(f, c); if (task) sendChat(id, text, undefined, null, { task }); else sendChat(id, text);
     });
     bindSendTap(root);
     root.addEventListener('focusin', e => {
@@ -503,7 +507,7 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
   // Back / Esc: the media viewer, then the actions sheet. Returns what it closed, or ''.
   function closeFilterSheet() { for (const id of Object.keys(CH)) { const c = CH[id]; if (c.sheet) { c.sheet = false; const w = H.win(id); if (w) rerenderList(w); return true; } } return false; }
   // The "Archive anyway?" ask (issue 2179) is drawn over everything: pinned single-app sessions' Back closes it first.
-  const closeOverlay = () => (window.WizCore.archiveAsk?.sheet?.() ? (window.WizCore.archiveAsk.close(), 'archive-ask') : null) || (closeSwipe() ? 'row-swipe' : null) || (closeSpacePicker() ? 'space-picker' : null) || (closeFilterSheet() ? 'filter-sheet' : null) || (window.WizCore.status?.back() || (KIT.viewer.close() ? 'viewer' : closeRowSheet() ? 'thread-actions' : PW?.closeSheet() ? 'chat-sheet' : ''));
+  const closeOverlay = () => (window.WizCore.archiveAsk?.sheet?.() ? (window.WizCore.archiveAsk.close(), 'archive-ask') : null) || (closeSwipe() ? 'row-swipe' : null) || (closeSpacePicker() ? 'space-picker' : null) || (closeFilterSheet() ? 'filter-sheet' : null) || (window.WizCore.status?.back() || (KIT.viewer.close() ? 'viewer' : closeRowSheet() ? 'thread-actions' : PW?.closeSheet() ? 'chat-sheet' : window.WizCore.taskLinks?.closeTop() ? 'task-view' : ''));
   function registerBack(stack, after) {
     // Each activity has its own recency, not one fixed-priority closeOverlay bucket.
     const owners = [
@@ -512,6 +516,7 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
       ['filter-sheet', () => Object.values(CH).find(c => c.sheet), closeFilterSheet],
       ['thread-actions', () => chatVars.rowSheet, closeRowSheet],
       ['chat-sheet', () => PW?.sheetOpen(), () => PW.closeSheet()],
+      ['task-view', () => window.WizCore.taskLinks?.shownView(), () => window.WizCore.taskLinks.closeTop()], // a linked task's view: Back is the chat it is in (issue 3378)
       ['archive-ask', () => window.WizCore.archiveAsk?.sheet?.(), () => window.WizCore.archiveAsk.close()], // "Archive anyway?" (issue 2179)
     ];
     return owners.map(([name, active, back]) => stack.watch(active, () => { back(); after?.(); }, name));

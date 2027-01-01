@@ -426,6 +426,10 @@
       "help": "Projects come first.",
       "where": "Settings › Try new features › Projects"
     },
+    "wizard/task-replies": {
+      "help": "Answer just one task.",
+      "where": "Settings › Try new features › Reply to one task"
+    },
     "wizard/quick-file-share": {
       "help": "Share on file cards; Messages + takes chat files.",
       "where": "Settings › Try new features › Send chat files in fewer taps"

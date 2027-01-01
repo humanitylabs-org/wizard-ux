@@ -79,6 +79,8 @@ window.WizCore.chatsParts.send = function ({ AGS, applyLayout, ch, chanDraftKey,
    * taken words wait under a hidden 'sealed:<thread>' draft key, so a reload or crash puts them back in the composer
    * (restoreSealed, at start). done(): the outbox has it. putBack(): the take was dropped or could not be saved. */
   const composerKey = sid => sid === '__new__' ? 'new' : 'direct:' + sid;
+  // The box of one linked task (wizard-ux issue 3378, core/chats-tasklinks.js) is only ever named outright: by the box's own
+  // Send (opts.task) or by the take pinned to it (box). Every key looked up here is the chat's own.
   // A new chat started from a channel's feed (its mic, the orb in front of it) takes that channel's box.
   const chanBoxOf = (wid, sid) => sid === '__new__' && W[wid] && !W[wid].thread && typeof chanDraftKey === 'function' ? chanDraftKey(W[wid]) : '';
   // box: the channel box a voice take was pinned to when it started ('' = none; undefined = whatever is in front now).
@@ -90,14 +92,15 @@ window.WizCore.chatsParts.send = function ({ AGS, applyLayout, ch, chanDraftKey,
   function peekComposer(wid, sid, box) {
     if (INC?.active(wid)) return { text: '', files: [] };
     const cur = chanBoxOf(wid, sid), pinned = typeof box === 'string';
-    const w = W[wid], here = !!w && !!sid && (pinned ? (box ? box === cur : !cur && w.thread === sid) : (w.thread === sid || !!cur)), c = w ? ch(wid) : null;
+    const w = W[wid], onTask = globalThis.WizCore?.taskLinks?.boxKey(w) || '', here = !!w && !!sid && (onTask || /^task:/.test(box || '')) ? w.thread === sid && (box || '') === onTask : !!w && !!sid && (pinned ? (box ? box === cur : !cur && w.thread === sid) : (w.thread === sid || !!cur)), c = w ? ch(wid) : null;
     const ta = here ? elOf(wid)?.querySelector('.ch-compose textarea') : null;
     const saved = sid ? KIT.drafts.get(boxKey(wid, sid, box)) : { text: '', files: [] };
-    return { here, ta, c, text: String(here ? (ta ? ta.value : c.draft || '') : saved.text), all: here ? (c.files || []) : saved.files, reply: saved.reply };
+    return { here, ta, c, text: String(here ? (ta ? ta.value : c.draft || '') : saved.text), all: here ? (c.files || []) : saved.files, reply: /^task:/.test(box || '') ? globalThis.WizCore?.taskLinks.replyOf(box) : saved.reply };
   }
   // A photo or file in that composer is still uploading: the voice send waits for it, like a typed send.
-  const composerBusy = (wid, sid) => peekComposer(wid, sid).all.some(f => f && f.uploading);
+  const composerBusy = (wid, sid, box) => peekComposer(wid, sid, box).all.some(f => f && f.uploading);
   function restoreInto(wid, sid, text, files, reply, box) {
+    if (box === undefined) box = globalThis.WizCore?.taskLinks?.keyFor(sid, reply) || undefined; // written for one task: back into that task's box
     // A placeholder for a file that was still uploading goes back as its receipt once that upload settles
     // (dropped if it failed or this page no longer holds it).
     const waits = (files || []).filter(f => PEND?.isPending(f?.id) && !PEND.slow(f.id)); // (a stuck one goes back as it is, issue 3372)
@@ -110,8 +113,8 @@ window.WizCore.chatsParts.send = function ({ AGS, applyLayout, ch, chanDraftKey,
     }
     const now = peekComposer(wid, sid, box);
     const back = { text: [String(text || '').trim(), now.text.trim()].filter(Boolean).join('\n'), files: [...files, ...now.all.filter(f => !files.some(x => x.id === f.id))] };
-    if (reply && !now.reply) KIT.drafts.setReply(boxKey(wid, sid, box), reply);
-    if (now.here) { setDraft(wid, back.text, back.files); if (now.ta && chanBoxOf(wid, sid)) now.ta.value = back.text; renderChats(W[wid]); } else KIT.drafts.set(boxKey(wid, sid, box), back.text, back.files);
+    if (reply && !now.reply && !/^task:/.test(box || '')) KIT.drafts.setReply(boxKey(wid, sid, box), reply);
+    if (now.here) { setDraft(wid, back.text, back.files, /^task:/.test(box || '')); if (now.ta && chanBoxOf(wid, sid)) now.ta.value = back.text; renderChats(W[wid]); } else KIT.drafts.set(boxKey(wid, sid, box), back.text, back.files);
   }
   const NO_SEAL = { text: '', files: [], done() {}, putBack() {} };
   function takeComposer(wid, sid, box) {
@@ -131,13 +134,13 @@ window.WizCore.chatsParts.send = function ({ AGS, applyLayout, ch, chanDraftKey,
     KIT.drafts.set(dkey, '', rest);
     if (reply) { KIT.drafts.setReply(dkey, null); if (P.here) refreshReply(wid); }
     // A channel box's seal names the box itself ('sealed:chan:<agent>:<id>:…'), so a reload puts the words back there.
-    const skey = SEALED + (dkey.startsWith('chan:') ? dkey : sid) + ':' + crypto.randomUUID().replaceAll('-', '');
+    const skey = SEALED + (dkey.startsWith('chan:') || /^task:/.test(dkey || '') ? dkey : sid) + ':' + crypto.randomUUID().replaceAll('-', '');
     KIT.drafts.set(skey, text, files);
     if (reply) KIT.drafts.setReply(skey, reply);
     let open = true;
     return { text, files, reply, key: skey,
       done(it) { if (it && !it.durable) return; if (open) { open = false; KIT.drafts.clear(skey); } },
-      putBack() { if (!open) return; open = false; KIT.drafts.clear(skey); restoreInto(wid, sid, text, files, reply, dkey.startsWith('chan:') ? dkey : box); } };
+      putBack() { if (!open) return; open = false; KIT.drafts.clear(skey); restoreInto(wid, sid, text, files, reply, dkey.startsWith('chan:') || /^task:/.test(dkey || '') ? dkey : box); } };
   }
   // At start: words taken by a voice send that never reached the outbox (the page died mid-send) go back.
   const startupSeals = new Set(Object.keys(KIT.drafts.all()).filter(k => k.startsWith(SEALED)));
@@ -147,7 +150,7 @@ window.WizCore.chatsParts.send = function ({ AGS, applyLayout, ch, chanDraftKey,
       if (!startupSeals.has(k)) continue;
       startupSeals.delete(k);
       const d = KIT.drafts.get(k), sid = k.slice(SEALED.length).replace(/:[a-z0-9]+$/, '');
-      KIT.drafts.clear(k); if (sid && !OUTBOX.ownsSeal(k)) { if (sid.startsWith('chan:')) restoreInto('', '__new__', d.text, d.files, d.reply, sid); else restoreInto('', sid, d.text, d.files, d.reply); }
+      KIT.drafts.clear(k); if (sid && !OUTBOX.ownsSeal(k)) { if (sid.startsWith('chan:')) restoreInto('', '__new__', d.text, d.files, d.reply, sid); else if (/^task:/.test(sid)) restoreInto('', sid.split(':').slice(2).join(':'), d.text, d.files, null, sid); else restoreInto('', sid, d.text, d.files, d.reply); }
     }
   }
   // Typed words first, then what was said (legacy order: the pasted link is the context the voice talks about).
@@ -156,19 +159,24 @@ window.WizCore.chatsParts.send = function ({ AGS, applyLayout, ch, chanDraftKey,
    * reach here seconds after the tap (transcription, routing); by then the window may show another thread,
    * and a new-chat message must never land in it as a reply. opts.files: files riding with a voice send.
    * opts.seal (voice sends): the thread's composer taken at the send tap (takeComposer), sent with it; true
-   * takes it now; false sends nothing from the composer (the later parts of an interrupted take). */
+   * takes it now; false sends nothing from the composer (the later parts of an interrupted take).
+   * opts.task: the linked task this message is for (issue 3378), fixed at the tap; without it, it is the chat's own. */
   async function sendChat(wid, text, how = 'typing in the Chats window', audio = null, opts = {}) {
     if (INC?.active(wid)) { if (audio || opts.files?.length || opts.seal) { toast('!', 'Incognito is text only', 2200); return null; } return INC.send(wid, text); }
     const w = W[wid]; text = String(text || '').trim();
     if (!w) { if (opts.seal && opts.seal !== true) opts.seal.putBack(); return; }
     const c = ch(wid);
     // The Daily view sends to today's thread (issue 1469): the box names it, and the view moves there first.
-    const daySid = w.daily && !opts.sid && !opts.away && typeof dailyTarget === 'function' ? await dailyTarget(w) : '';
+    const daySid = w.daily && !opts.sid && !opts.away && !opts.task && typeof dailyTarget === 'function' ? await dailyTarget(w) : '';
     const sid = opts.sid || daySid || w.thread; if (!sid) { if (opts.seal && opts.seal !== true) opts.seal.putBack(); return; }
     const here = !opts.away && w.thread === sid; // the window still shows the thread this was sent from (opts.away: sent from elsewhere, e.g. a review desk)
     const voice = 'seal' in opts; // a voice send: the composer goes only as taken at the tap, never the live tray
     const sealed = opts.seal === true ? takeComposer(wid, sid) : opts.seal || null;
-    const tray = here && !voice ? (c.files || []) : [];
+    const task = opts.task || (globalThis.WizCore?.taskLinks?.keyFor(sid, sealed?.reply) ? sealed.reply : null);
+    // The box in front is what is being sent. A message of the chat's own (a tapped pick) never takes what waits for a task,
+    // nor the chat's draft kept behind it.
+    const boxed = here && !voice && (!!opts.task || !globalThis.WizCore?.taskLinks?.boxKey(w));
+    const tray = boxed ? (c.files || []) : [];
     // Files still uploading go too, as placeholders the outbox fills in before delivery (never a "wait" gate).
     const files = [...(opts.files || []), ...(sealed ? sealed.files : []), ...tray.map(pendRef)].filter(f => f && f.id && !f.uploading).filter((f, i, a) => a.findIndex(x => x.id === f.id) === i);
     // A recording not yet transcribed carries the typed words beside it (the outbox puts them before the
@@ -181,6 +189,8 @@ window.WizCore.chatsParts.send = function ({ AGS, applyLayout, ch, chanDraftKey,
     const carryText = sid === '__new__' && here && c.carry?.text ? c.carry.text : '';
     if (carryText) { if (later) typed = joinWords(typed, carryText); else if (text || files.length) text = `${text}\n\n${carryText}`.trim(); }
     if (!text && !files.length && !audio) { sealed?.putBack(); return; }
+    // Already known to be gone: the typed words stay in the box. The check every message passes is the outbox's (taskStillThere).
+    if (task && !voice && globalThis.WizCore?.taskLinks?.refuse(sid, task)) return null;
     const isNew = sid === '__new__';
     // The Chat view (humanitylabs-org/wizard-ux#3113, switch wizard/chat-tab): a new chat there gets its thread id now,
     // kept as that agent's chat before it is saved (so it is never a list row, not even for a frame); every send into a
@@ -190,19 +200,19 @@ window.WizCore.chatsParts.send = function ({ AGS, applyLayout, ch, chanDraftKey,
     const chatSid = chatNew && typeof OUTBOX.newSessionId === 'function' ? OUTBOX.newSessionId() : '';
     const inChat = !!CT && (chatNew || (!isNew && CT.is(sid)));
     // "finish setup" typed in the chat onboarding's chat resumes its steps (core/chat-onboarding.js); never sent to the AI.
-    if (!isNew && !later && !files.length && globalThis.WosChatOnboarding?.intercept?.(sid, text)) {
+    if (!isNew && !later && !files.length && !task && globalThis.WosChatOnboarding?.intercept?.(sid, text)) {
       if (here) { try { setDraft?.(wid, ''); } catch (e) {} const ta = elOf?.(wid)?.querySelector?.('textarea'); if (ta) { ta.value = ''; ta.dispatchEvent(new Event('input', { bubbles: true })); } }
       return null;
     }
     // Reply-button picks waiting in this thread for the reply's other groups (core/action-cards.js, issue 2334) go in
-    // this same message, above the words, so the agent never gets them separately.
-    const picks = !isNew && !later ? globalThis.WosActionCards?.replyTake?.(sid) || null : null;
+    // this same message, above the words, so the agent never gets them separately. (A message for one task is only that.)
+    const picks = !isNew && !later && !task ? globalThis.WosActionCards?.replyTake?.(sid) || null : null;
     const sendText = picks ? `${picks.text}\n\n${text}`.trim() : text;
     // opts.space: the Space a send from elsewhere files into (a channel's box, wizard-ux issue 1258).
     const spaceKey = isNew && typeof opts.space === 'string' ? opts.space : isNew && !opts.away && focusOf(w)?.kind === 'space' ? focusOf(w).key : '';
     // A Notifications Reply: the item rides with the message (framed at delivery), never in his words.
     const rdkey = isNew ? (winAgent(w) ? 'agentnew:' + winAgent(w) : 'new') : 'direct:' + sid;
-    const reply = voice ? (sealed?.reply || null) : here ? KIT.drafts.get(rdkey).reply : null;
+    const reply = task || (voice ? (sealed?.reply || null) : boxed ? KIT.drafts.get(rdkey).reply : null);
     const s = isNew || Object.hasOwn(opts, 'agent') ? null : LIVE.session(sid);
     const steerRunId = isWorking(s) && s.runId ? s.runId : '';
     const nm = opts.route || (isNew && !opts.away && PW ? PW.newModel(c) : null); // a model picked for this new chat (#11)
@@ -212,8 +222,8 @@ window.WizCore.chatsParts.send = function ({ AGS, applyLayout, ch, chanDraftKey,
     const chanPinned = isNew && typeof opts.space === 'string' && !!opts.route;
     const AGID = Object.hasOwn(opts, 'agent') ? opts.agent : chanPinned ? (opts.route.agent || '') : isNew ? (opts.route?.agent || winAgent(w) || (nm?.agent && AGS()?.isOther(nm.agent) ? nm.agent : '')) : '';
     const winAG = isNew ? winAgent(w) : '';
-    const dkey = isNew ? (winAG ? 'agentnew:' + winAG : 'new') : 'direct:' + sid;
-    if (here && !voice) { KIT.drafts.clear(dkey); c.draft = ''; c.files = []; }
+    const dkey = isNew ? (winAG ? 'agentnew:' + winAG : 'new') : opts.task ? globalThis.WizCore?.taskLinks.keyFor(sid, task) : 'direct:' + sid;
+    if (boxed) { KIT.drafts.clear(dkey); c.draft = ''; c.files = []; }
     if (here) PW?.follow(wid, true, sid);
     const chanPost = isNew && typeof opts.space === 'string'; // a channel's post: its box keeps its own pick (issue 1309)
     // The pick stays on this New chat until the message is saved (wizard-ux issue 2950): cleared before the save, the
@@ -264,11 +274,11 @@ window.WizCore.chatsParts.send = function ({ AGS, applyLayout, ch, chanDraftKey,
       // thread if the window is still on the list he was sent to.
       if (hold) LIVE.releaseSend?.(hold);
       if (carried) c.carry = carried;
-      if (sealed) sealed.putBack(); else if (here && !voice) { KIT.drafts.set(dkey, text, tray); if (reply) KIT.drafts.setReply(dkey, reply); }
+      if (sealed) sealed.putBack(); else if (boxed) { KIT.drafts.set(dkey, text, tray); if (reply && !task) KIT.drafts.setReply(dkey, reply); } else if (here && !voice) restoreInto(wid, sid, text, [], null);
       if (left) left.restore();
       // Stayed on the thread (phone "Stay on the chat", desktop): the cleared composer shows the words again now,
       // unless the window has moved on since the tap.
-      else if (here && !voice && !sealed && W[wid] === w && c.readNav === navAtSend && w.thread === sid) { setDraft(wid, text, tray); renderChats(w); }
+      else if (boxed && !sealed && W[wid] === w && c.readNav === navAtSend && w.thread === sid && (globalThis.WizCore?.taskLinks?.boxKey(w) || '') === (task ? dkey : '')) { setDraft(wid, text, tray, !!task); renderChats(w); }
       if (audio) throw e; // a recording: its caller keeps its own copy and reports it, as before
       toast('!', 'Couldn’t save that message · your words are back in the thread', 3200);
       return null;

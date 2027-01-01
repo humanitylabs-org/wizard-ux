@@ -188,8 +188,8 @@
     // A voice reply started from a thread's composer mic stays that thread's, even when it ended outside the page.
     const snap = window.WosOrbHandoff?.takeSnap(t.id), target = snap?.view;
     const route = snap?.route || window.WosModels.voiceRoute(t.id);
-    const sid = target?.thread || pin?.sid || '';
-    const it = await OUTBOX.enqueue({ nativeId: t.id, nativeVia: t.via || '', nativeMs: t.ms, ...(how === 'recovered' ? { space: false } : {}), ...(route || {}), pickedFor: route?.agent || '', meetingEventId:snap?.meetingEventId||'', agent:target?.agent||'', kind: sid && sid!=='__new__' ? 'reply' : 'new', sessionId: sid==='__new__'?'':sid, steerRunId: snap?.meetingEventId ? '' : pin?.steerRunId || '', text: '', audio: blob, source: pin ? 'chat' : 'orb', how,
+    const sid = target?.thread || pin?.sid || '', task = globalThis.WizCore?.taskLinks?.replyOf(target ? target.box : pin?.box) || null; // the linked task the take was started on (wizard-ux issue 3378)
+    const it = await OUTBOX.enqueue({ nativeId: t.id, nativeVia: t.via || '', nativeMs: t.ms, ...(how === 'recovered' ? { space: false } : {}), ...(route || {}), pickedFor: route?.agent || '', meetingEventId:snap?.meetingEventId||'', agent:target?.agent||'', kind: sid && sid!=='__new__' ? 'reply' : 'new', sessionId: sid==='__new__'?'':sid, steerRunId: snap?.meetingEventId ? '' : pin?.steerRunId || '', text: '', audio: blob, ...(task ? { reply: task } : {}), source: pin ? 'chat' : 'orb', how,
       instructions: (window.WizConfig.owner() ? window.WizConfig.owner() + ' recorded' : 'The owner recorded') + ' this with the WizardOS orb on their Android phone' + (pin ? ' as a voice reply in this thread' : '') + (how === 'recovered' ? '; the recording was interrupted and recovered' : '') + '. The original recording is attached as a voice note.' });
     releaseNativeCustody();
     log('rec:sent', t.id, it.id, how);
@@ -434,7 +434,7 @@
     const out = {};
     for (const k of Object.keys(w.wins)) {
       if (w.wins[k].app !== 'chats') continue;
-      const c = w.chatState(k);
+      const c = w.chatState(k); if (globalThis.WizCore?.taskLinks?.isBox(c.draftFor)) continue; // a linked task's words: kept under that task already (wizard-ux issue 3378)
       const ta = document.querySelector(`[data-win="${k}"] .ch-compose textarea`);
       const draft = ta ? ta.value : c.draft || '';
       const files = (c.files || []).filter(f => f.id && !f.uploading).map(({ id, name, mime, bytes }) => ({ id, name, mime, bytes }));
