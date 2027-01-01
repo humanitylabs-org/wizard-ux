@@ -8,7 +8,7 @@
   "capabilities": [
     "layout"
   ],
-  "area": "behind-the-scenes",
+  "area": "settings",
   "issues": [
     "humanitylabs-org/wizard-agent-service#1063"
   ],
