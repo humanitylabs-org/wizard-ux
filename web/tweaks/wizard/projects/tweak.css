@@ -1,5 +1,5 @@
 /* Projects (humanitylabs-org/wizard-ux#3201, #3317, switch wizard/projects): the look of core/chats-projects.js, in the
- * current Look's own colours: the Projects home (New project, the cards, also on top of Inbox for the pinned ones, Other chats), the project page (tabs in one
+ * current Look's own colours: the Projects home (New project, the cards, also on top of Inbox for the pinned ones), the project page (tabs in one
  * column, a side panel beside the conversation) and the two sheets. */
 
 /* ---------- the Projects home ---------- */
@@ -56,7 +56,6 @@ html[data-tweaks~="wizard/projects"] .ch-pjw .ch-pjc-l time { margin-right: 9px;
 }
 html[data-tweaks~="wizard/projects"] .ch-pj-teach { margin: 4px 6px 12px; color: var(--wz-text-secondary); font-size: .9375rem; line-height: 1.5; }
 html[data-tweaks~="wizard/projects"] .ch-pjh .ch-pj-teach { text-align: center; }
-html[data-tweaks~="wizard/projects"] .ch-pjo { margin-top: 14px; }
 html[data-tweaks~="wizard/projects"] .ch-pjo-h {
   display: flex; align-items: center; gap: 6px; width: 100%; min-height: 44px; padding: 0 18px; border: 0; background: none; color: var(--wz-text-secondary);
   font: inherit; font-size: .875rem; font-weight: 600; text-align: left; cursor: pointer;
