@@ -1187,6 +1187,34 @@ test('app backend (net.fetch): a call the shell never took goes again on the new
   for (const r of later) r({ net: { status: 200, headers: [], body: new ArrayBuffer(0) } });
 });
 
+// wizard-os issue 2017: a link gives an open app a new place (`#item=…`); the frame fires load without a new document, and
+// the reads the app had just started for that place failed.
+test('app backend (net.fetch): a read the shell had taken goes again on the new channel; a write never does', async () => {
+  const sh = shell(), f = frame(sh);
+  f.a.WizBoundaryClient.connect({ onBack: () => false });
+  sh.B.attach(f.el);
+  await tick();
+  const calls = [], later = [];
+  sh.B.serve((el, method, args) => {
+    if (method !== 'net.fetch') return true;
+    calls.push(args.method);
+    return new Promise(r => later.push(() => r({ net: { status: 200, statusText: 'OK', headers: [], body: new ArrayBuffer(0), url: args.url, redirected: false } })));
+  });
+  const url = 'https://box.example.ts.net/notes/api/item';
+  const ask = (method, key) => f.a.WizBoundaryClient.request('net.fetch', { key, url, method }, 2000);
+  const read = ask('GET', 'k-get'), write = ask('POST', 'k-post'), stopped = ask('GET', 'k-stop');
+  await tick(); await tick();
+  assert.deepEqual(calls, ['GET', 'POST', 'GET']);
+  f.a.WizBoundaryClient.request('net.abort', { key: 'k-stop' }, 2000).catch(() => {});
+  f.load();
+  await assert.rejects(write, e => e.code === 'failed');
+  await assert.rejects(stopped, e => e.code === 'failed');
+  await tick(); await tick();
+  assert.deepEqual(calls, ['GET', 'POST', 'GET', 'GET'], 'only the read went again, once');
+  for (const answer of later) answer();
+  assert.equal((await read).net.status, 200);
+});
+
 // Slice 43: the window's own app path reaches the page in each hello, so its links that leave it go to the shell.
 test('the hello names the window\'s app path (home); a bad one is never sent', async () => {
   const sh = shell(), f = frame(sh);

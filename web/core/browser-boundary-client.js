@@ -296,7 +296,10 @@
         // A socket's open and its messages likewise: the shell closed its sockets with the old channel.
         // A backend call the shell says it never took (it came after the shell had moved on, e.g. one the page made while
         // it was still loading, before the shell's load hello) never reached the server, so it goes again on the new channel.
-        if (took && wait.method === 'net.fetch' && !took.has(id) && !stopped.has(String(wait.args?.key))) {
+        // A read (GET, HEAD) goes again even when the shell took it: a link that gives an open app a new place fires the
+        // frame's load, and the page's reads for that place failed as "Failed to fetch" (wizard-os issue 2017).
+        const read = /^(?:GET|HEAD)$/.test(String(wait.args?.method || ''));
+        if (wait.method === 'net.fetch' && (read || (took && !took.has(id))) && !stopped.has(String(wait.args?.key))) {
           send({ op: 'service.request', id, method: wait.method, args: wait.args });
           continue;
         }
