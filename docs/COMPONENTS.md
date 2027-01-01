@@ -4,11 +4,11 @@ Back: `WizEscapeBack`,`WosBack`,`WizEdgeBack` (iOS); `WizChatsHost.registerBack`
 
 [Contracts](component-contract-details.md). [Style guide](https://github.com/humanitylabs-org/wizard-os/blob/main/style/APP-DESIGN-RULES.md). [Reuse gate](app-reuse-gate.md).
 
-| Search | `WizCore.chatSearch` (`chat-search.js`); newest first |
+| Search | `WizCore.chatSearch` (`chat-search.js`) |
 
 | QA | `tools/qa-synthetic-fence.cjs` +startup/census |
 
-| Temporary chat | `WizCore.incognitoChats`/`incognitoOptIn`; strict capability + opt-in (off) |
+| Temporary chat | `WizCore.incognitoChats`/`incognitoOptIn`; opt-in (off) |
 
 ## Apps (`WizardApp`: `/wizard-os-home/core/app-client.js`)
 

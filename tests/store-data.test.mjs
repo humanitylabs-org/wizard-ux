@@ -5,7 +5,7 @@ import http from 'node:http';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createStoreDataRoutes, PREFIX, installedMetadata, serviceOrigin, shellToken } from '../tools/store-data-origin.mjs';
+import { createStoreDataRoutes, PREFIX, installedMetadata, serviceOrigin, shellToken, ownerProof } from '../tools/store-data-origin.mjs';
 test('installed metadata is an allowlist (nested generated credentials never emitted)',()=>{
   const result=installedMetadata({installed:[{info:{id:'transcriber',name:'Transcriber',form_fields:[{password:'secret'}]},app:{status:'running',version:1,config:{password:'secret'},userConfig:{secret:'secret'}},metadata:{latestVersion:2,password:'secret'},config:'secret'}]});
   assert.deepEqual(result,{installed:[{info:{id:'transcriber',name:'Transcriber'},app:{status:'running',version:1},metadata:{latestVersion:2}}]});
@@ -95,4 +95,27 @@ test('shell token: only a 64-hex token is sent; no file sends no header (boundar
   try { assert.equal((await (await fetch(`http://127.0.0.1:${s.address().port}${PREFIX}wizard/v1/installed-apps`)).json()).complete, true); }
   finally { s.closeAllConnections(); await new Promise(r => s.close(r)); }
   assert.ok(headers.length && headers.every(h => !Object.keys(h).some(k => k.toLowerCase() === 'x-wizard-shell-token')));
+});
+
+// wizard-agent-service#1087: an Agent Service that asks for the owner proof answers this adapter only with it.
+test('on a box with an owner proof, installed-apps is complete and the proof is read on every call', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'store-data-1087-')), file = join(dir, 'proof');
+  let proof = 'a'.repeat(64); writeFileSync(file, proof + '\n');
+  const as = http.createServer((req, res) => {
+    const ok = req.headers['x-wizard-owner-proof'] === proof;
+    res.writeHead(ok ? 200 : 401, { 'content-type': 'application/json' });
+    res.end(JSON.stringify(ok ? { apps: [{ id: 'files', url: '/files/', status: 'running' }] } : { error: 'owner_required' }));
+  });
+  await new Promise(r => as.listen(0, '127.0.0.1', r));
+  const s = http.createServer(createStoreDataRoutes({ service: `http://127.0.0.1:${as.address().port}`, readShellToken: () => '', readOwnerProof: () => ownerProof(file), readWam: () => ({ apps: [] }), readRuntipi: () => ({ base: 'http://fixture', token: 't' }) }));
+  await new Promise(r => s.listen(0, '127.0.0.1', r));
+  const ask = async () => (await fetch(`http://127.0.0.1:${s.address().port}${PREFIX}wizard/v1/installed-apps`)).json();
+  try {
+    assert.equal((await ask()).complete, true);
+    proof = 'b'.repeat(64); writeFileSync(file, proof);
+    assert.equal((await ask()).complete, true);
+    writeFileSync(file, 'too short');
+    assert.deepEqual((await ask()).unavailable, ['shell']);
+    assert.equal(ownerProof(''), ''); assert.equal(ownerProof(join(dir, 'missing')), '');
+  } finally { for (const x of [s, as]) { x.closeAllConnections(); await new Promise(r => x.close(r)); } }
 });

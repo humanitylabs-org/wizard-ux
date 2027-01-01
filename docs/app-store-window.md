@@ -21,6 +21,8 @@ Installed card Open accepts only the installed view's same-origin URL and a matc
 
 `tools/store-data-origin.mjs` serves ONLY `/wizard-os-home/store-data/`, bound to loopback. It reads fixed `~/.wizard-os/apps.json` and uses the existing server-side Runtipi CLI JWT source `~/runtipi/.env`. The browser receives only allowlisted installed metadata, never config/generated passwords, tokens, health/MCP addresses or skill paths.
 
+On a box whose Agent Service asks for the owner proof, start the adapter with the same `WIZARD_OWNER_PROOF_FILE` (a file it can read). It sends the proof to the loopback Agent Service only; without it the Store says the installed list is incomplete.
+
 Allowed GET/HEAD suffixes:
 - `wizard/v1/wizard-apps`
 - `wizard/v1/index/search`, `.../tags`, `.../apps/<owner>/<repo>` via pinned PR7 module
