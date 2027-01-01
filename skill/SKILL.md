@@ -20,7 +20,7 @@ Every screen, Settings page and feature switch of the Wizard interface (the phon
 - **Work**: Chats opened at a section (a link to Working, Ready, Archive …).
 - **Chats › Errors**: Chats whose last reply failed, with Retry (and why, with Why a reply failed on).
 - **Chats › Working**: Chats where the agent is still working; order set in Settings › Chats & app screens › Working threads.
-- **Chats › Saved**: Messages you sent while Wizard was restarting its Agent Service; they are kept and send by themselves after the restart.
+- **Chats › Saved**: Messages you sent while the Agent Service was restarting; kept, then sent by themselves.
 - **Chats › Ready**: Chats with a reply for you (needs you and unread first); its order bar offers Priority, Newest, Oldest, By subject.
 - **Chats › Yesterday**: Ready chats from yesterday (By day layout).
 - **Chats › Past week**: Ready chats from the past week (By day layout).
@@ -181,6 +181,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Answers to your questions in Inbox**: Once, with the verdict.
 - **Ask AI checks notes**: Notes, chats.
 - **Background chats listed**: In Inbox or Sent.
+- **Box status**: Read-only box_* tools.
 - **Chat beside Inbox and Sent**: One chat with your agent.
 - **Compact Settings and skin editing**: Icon menu, skin Edit.
 - **Ignored offers stop asking**: Ignored offers lapse.
