@@ -5,14 +5,14 @@
  * by both shells. The body below keeps chats.js's indentation so `git log -L` and patches port over. */
 window.WizCore = window.WizCore || {};
 window.WizCore.chatsParts = window.WizCore.chatsParts || {};
-window.WizCore.chatsParts.running = function ({ actUndo, ago, ch, CH, chanStore, clip, esc, H, KIT, LIVE, paintListsNow, PIN, renderThreadNow, rerenderList, STI, storeAgent, toast, undoPlace, W, winAgent }) {
+window.WizCore.chatsParts.running = function ({ actUndo, ago, ch, CH, chanStore, clip, esc, H, KIT, LIVE, paintListsNow, renderThreadNow, rerenderList, STI, storeAgent, toast, undoPlace, W, winAgent }) {
   /* Running view (wizard-ux issue 1569). A task the owner hands off (the orb's
-   * dump) works in a hidden worker thread that never lists in Chats, Activity or the unread counts; the box's agent inbox
+   * dump) works in its own thread; the box's agent inbox
    * (LIVE.agentInbox: GET /wizard/v1/agent-inbox?state=running,stale) says what is still running. The main Chats list
    * shows one row at the top while anything runs (the unsent row's markup); a tap opens the Running view in the same list
    * window: one ordinary chat row per task with its title, last update, how long it has been running, and "No news for
    * 6 h" once it went quiet. A tap opens the thread (openChat, like any link); Back from the thread returns here (the
-   * window keeps ch().running) and Back here returns to Chats (channelBack, clearFilter). Opening never unhides it. */
+   * window keeps ch().running) and Back here returns to Chats (channelBack, clearFilter). */
   function runningOn(w) {
     return !!w && !winAgent(w) && !!LIVE.agentInbox;
   }
@@ -65,10 +65,9 @@ window.WizCore.chatsParts.running = function ({ actUndo, ago, ch, CH, chanStore,
     rerenderList(w); return true;
   }
   /* Open / Send to inbox (wizard-ux issue 1570). One tap fixes a wrong routing either way: Open (a Running
-   * view row, a hidden thread's header) moves a background thread into the chat list at once; Send to inbox (a visible
-   * thread's menu, never a pinned one) hides it and lets it finish in the background, its result in the next sweep.
-   * LIVE.inboxMove moves the row on the tap frame and tells the box (POST /wizard/v1/agent-inbox/open|send), which also
-   * keeps each tap as an example for the orb's router. Main agent threads only (the box hides only those). */
+   * view row, a hidden thread's header) moves a thread an earlier version left hidden into the chat list at once.
+   * LIVE.inboxMove moves the row on the tap frame and tells the box (POST /wizard/v1/agent-inbox/open), which also
+   * keeps each tap as an example for the orb's router. Send to inbox: see Background chats in the lists, below. */
   const INBOX_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h4l2 3h4l2-3h4M5 13l2-8h10l2 8v6H5z"/></svg>';
   function inboxListed(id) { const p = inboxPrivate(); return LIVE.sessions.some(x => x.id === id && !x.hidden && !x.optimistic) || (!!p && (LIVE.agentSessions?.[p] || []).some(x => x.id === id && !x.hidden && !x.optimistic)); }
   // Issue 631: the box's private default agent moves like the main agent; '' otherwise.
@@ -94,37 +93,18 @@ window.WizCore.chatsParts.running = function ({ actUndo, ago, ch, CH, chanStore,
     const st = typeof s.channel === 'string' && s.channel ? chanStore() : null, c = st && st.channels.find(x => x.id === s.channel);
     return !!c && (c.kind === 'daily' || c.kind === 'alerts');
   }
-  function inboxCanSend(wid, s) {
-    const bg = globalThis.WizCore?.backgroundLists; if (bg?.on()) return bg.canPlace(wid, s); // (from Sent, issue 3383)
-    const w = W[wid];
-    return !!(s && w && !inboxForeign(w, s) && inboxBoxOn() && !s.hidden && !s.archived && !s.optimistic && !s.synthetic && !PIN.has(s.id) && !inboxStays(w, s));
-  }
   function inboxRepaint(id) {
     paintListsNow();
     for (const x of Object.keys(CH)) { const ww = H.win(x); if (ww && ww.thread === id) renderThreadNow(ww); }
   }
-  // Send to inbox can be taken back (humanitylabs-org/wizard-ux#2816): like Archive, an Undo for about five seconds
-  // (core/chats-undo.js, in the row's own slot while it is on screen). Undo waits for the send to land, then opens it.
-  // (place: the row's slot, read before the move drops the row)
-  const sendUndo = (id, opts, moving, place) => {
-    if (typeof actUndo !== 'function') return false;
-    // (its agent read now, while the row is still known: the private default agent's chat opens back in that agent)
-    const p = inboxPrivate(), row = (LIVE.sessions || []).find(x => x.id === id), agent = opts.agent || (p && row && LIVE.ownerOf?.(row) === p ? p : '');
-    const back = { title: opts.title || '', ...(agent ? { agent } : {}) };
-    return actUndo('Sent to the inbox', () => { void moving.then(() => inboxMove('open', id, back), () => {}); }, { place, title: opts.title || '' });
-  };
   async function inboxMove(kind, id, opts = {}) {
-    const bg = globalThis.WizCore?.backgroundLists; if (kind === 'send' && bg?.on()) return bg.place(id, opts.row || LIVE.session?.(id));
-    const place = kind === 'send' && typeof undoPlace === 'function' ? undoPlace(`[data-chopen="${globalThis.CSS?.escape ? CSS.escape(id) : id}"]`) : null;
+    if (kind === 'send') return bgPlace(id, opts.row || LIVE.session?.(id)); // (from Sent, issue 3383)
     try {
       const moving = LIVE.inboxMove(kind, id, opts);
-      const undo = kind === 'send' && sendUndo(id, opts, moving, place);
       inboxRepaint(id); // the row moved on this frame (LIVE.inboxMove's first step)
       await moving;
-      if (!undo) toast(kind === 'open' ? '✓' : '↧', kind === 'open' ? 'In Chats now' : 'Sent to the inbox · it finishes in the background', 2200);
-    } catch (e) {
-      toast('!', e?.status === 409 ? (kind === 'send' ? 'This chat stays in Chats' : 'Couldn’t move it') : 'Couldn’t move it · try again', 3200);
-    }
+      toast('✓', 'In Chats now', 2200);
+    } catch (e) { toast('!', 'Couldn’t move it · try again', 3200); }
     inboxRepaint(id);
   }
   /* Chats search finds a chat in the background (humanitylabs-org/wizard-ux#2816): a chat sent to the inbox (or a worker
@@ -140,33 +120,28 @@ window.WizCore.chatsParts.running = function ({ actUndo, ago, ch, CH, chanStore,
   }
   // core/chats-listpaint.js reads it here (that renderer is also run cut out of its file by tests).
   window.WizCore.chatsInbox = Object.assign(window.WizCore.chatsInbox || {}, { searchHtml: inboxSearchHtml });
-  /* Background chats in the lists (humanitylabs-org/wizard-ux#3383, switch wizard/background-in-lists, off by default): a
-   * chat is never hidden because its work runs in the background. The box lists those threads (wizard-agent-service
-   * docs/agent-inbox.md), Sent shows them while they run, and the normal rule (WizChatsListModel.placeOf) places a
-   * finished one with two more facts: placed(s), he put it in Inbox with Send to inbox (now offered in Sent) and has
-   * not written there or voted it out since; waits(s), its background task's record asks him or failed (the record that
-   * is an Inbox row while the thread is hidden; the chat's own row now, so it is there once). */
-  const BG_LISTS = 'wizard/background-in-lists';
-  const bgOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(BG_LISTS); } catch (_) { return false; } };
+  /* Background chats in the lists (humanitylabs-org/wizard-ux#3383): a chat is never hidden because its work runs in the
+   * background. The box lists those threads (wizard-agent-service docs/agent-inbox.md), Sent shows them while they run,
+   * and the normal rule (WizChatsListModel.placeOf) places a finished one with two more facts: placed(s), he put it in
+   * Inbox with Send to inbox (offered in Sent) and has not written there or voted it out since; waits(s), its background
+   * task's record asks him or failed (the record that is an Inbox row while a thread is hidden; the chat's own row now,
+   * so it is there once). */
   const bgAgent = s => (LIVE.ownerOf ? LIVE.ownerOf(s) : s.agent) || 'hermes';
   function bgPlaced(s) {
-    if (!s?.id || !bgOn()) return false;
+    if (!s?.id) return false;
     const at = LIVE.agentInbox?.placedAt?.(bgAgent(s), s.id) || 0;
     return at > 0 && !(Date.parse(s.lastUserAt || '') > at) && !((window.WizCore.attentionVotes?.votedOutAt?.(s) || 0) > at);
   }
   function bgWaits(s) {
-    if (!s?.id || s.archived || !bgOn() || window.WizChatsListModel?.isListWorking?.(s)) return null;
+    if (!s?.id || s.archived || window.WizChatsListModel?.isListWorking?.(s)) return null;
     const r = (LIVE.agentInbox?.needs?.(bgAgent(s)) || []).find(x => x.thread === s.id && !(Date.parse(s.lastUserAt || '') > x.updatedAt));
     return r && !((window.WizCore.attentionVotes?.votedOutAt?.(s) || 0) > r.updatedAt) ? r : null;
   }
   // Mark done (or Dismiss on its failure) also ends the record he is being asked by, as the record row's Archive does.
   const bgSettle = s => { if (bgWaits(s)) void Promise.resolve(LIVE.agentInbox.archiveThread?.(s.id)).catch(() => {}); };
-  window.WizCore.backgroundLists = Object.freeze({ on: bgOn, placed: bgPlaced, waits: bgWaits, holds: s => bgPlaced(s) || !!bgWaits(s), settle: bgSettle, canPlace: bgCanPlace, place: bgPlace, facts: () => bgOn() ? { placed: bgPlaced, waits: s => !!bgWaits(s) } : null });
-  // Turned on (here or on another device): ask the box now, so chats hidden before are back in seconds, not at the next beat.
-  const bgAsk = () => { for (const ms of [1500, 5000, 10000]) setTimeout(() => { if (!bgOn()) return; LIVE.agentInbox?.fresh?.(); void Promise.resolve(LIVE.agentInbox?.read?.()).then(() => LIVE.refresh?.()); }, ms); };
-  try { window.addEventListener('wos:tweak-choice', e => { if (e.detail?.id === BG_LISTS) bgAsk(); }); } catch (_) {}
-  // In Sent, a finished chat Inbox does not show already.
-  function bgCanPlace(wid, s) {
+  window.WizCore.backgroundLists = Object.freeze({ placed: bgPlaced, waits: bgWaits, holds: s => bgPlaced(s) || !!bgWaits(s), settle: bgSettle, facts: () => ({ placed: bgPlaced, waits: s => !!bgWaits(s) }) });
+  // Send to inbox is in the menu of a finished chat in Sent that Inbox does not show already.
+  function inboxCanSend(wid, s) {
     const w = W[wid];
     return !!(s && w && ch(wid).sent && inboxBoxOn() && !s.hidden && !s.archived && !s.optimistic && !s.synthetic && !inboxStays(w, s) && !window.WizChatsListModel?.isListWorking?.(s) && !window.WizCore.inboxIds?.()?.has(s.id));
   }

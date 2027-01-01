@@ -1,4 +1,4 @@
-// Background chats in Inbox or Sent (humanitylabs-org/wizard-ux#3383, switch wizard/background-in-lists, off by default).
+// Background chats in Inbox or Sent (humanitylabs-org/wizard-ux#3383).
 // The box store (place, placed), the list rule and the menu rule, run from the shipped files; the served shell on a real
 // Agent Service is tests/qa-background-in-lists.cjs. Main and routed (host-profile, container, restricted) chats alike.
 import test from 'node:test';
@@ -62,13 +62,13 @@ test('two devices: a stale one and a simultaneous tap both end with every chat p
 });
 
 // The shell's facts and menu rule, from core/chats-running.js.
-function facts({ on = true, placed = {}, needs = [], votedOut = 0, inbox = [], sent = true, moves = [], stays = [], archived = [] } = {}) {
+function facts({ placed = {}, needs = [], votedOut = 0, inbox = [], sent = true, moves = [], stays = [], archived = [], ui = null } = {}) {
   const LIVE = { ownerOf: s => s.agent && s.agent !== 'hermes' ? s.agent : '', session: () => null, agentInbox: { placedAt: (a, id) => placed[`${a} ${id}`] || 0, needs: a => needs.filter(r => r.agent === a), archiveThread: async id => { archived.push(id); needs = needs.filter(r => r.thread !== id); return []; }, place: async (...x) => { moves.push(x); } } };
-  const window = { WizCore: { inboxIds: () => new Set(inbox), attentionVotes: { votedOutAt: () => votedOut } }, WizChatsListModel: model, addEventListener() {} };
-  const ctx = { window, LIVE, document: { documentElement: { dataset: { tweaks: on ? 'x wizard/background-in-lists' : 'x' } } }, W: { w: { id: 'w' } }, ch: () => ({ sent }), inboxBoxOn: () => true, inboxStays: (w, s) => stays.includes(s.id), inboxRepaint() {}, toast() {}, setTimeout() {} };
+  const window = { WizCore: { inboxIds: () => new Set(inbox), attentionVotes: { votedOutAt: () => votedOut } }, WizChatsListModel: model };
+  const ctx = { window, LIVE, W: { w: { id: 'w' } }, ch: () => ({ sent }), inboxBoxOn: () => true, inboxStays: (w, s) => stays.includes(s.id), inboxRepaint() {}, toast: (...a) => ui?.toasts.push(a[1]), actUndo: ui ? (label, undo) => { ui.undos.push({ label, undo }); return true; } : undefined };
   vm.createContext(ctx);
-  vm.runInContext(slice(running, "  const BG_LISTS = 'wizard/background-in-lists';", '  /* Signal sweep card'), ctx);
-  return window.WizCore.backgroundLists;
+  vm.runInContext(slice(running, '  const bgAgent = s =>', '  /* Signal sweep card') + '\nthis.api = { canPlace: inboxCanSend, place: bgPlace };', ctx);
+  return { ...window.WizCore.backgroundLists, ...ctx.api };
 }
 const chat = (more = {}) => ({ id: 'c', status: 'completed', lastUserAt: at(0), lastAssistantAt: at(1000), previewRole: 'assistant', attention: { state: 'done', ask: 'Filed.' }, ...more });
 const lists = (s, f, { smart = true, votes = {}, working = false } = {}) => {
@@ -82,7 +82,6 @@ test('a finished background chat is in Sent until he sends it to Inbox; his next
     const s = chat({ agent }), silent = chat({ agent, attention: { state: 'done', ask: '' }, preview: '[SILENT]' }), key = `${agent} c`;
     if (agent === 'hermes') assert.equal(lists(s, facts()), 'sent');
     for (const x of [s, silent]) assert.equal(lists(x, facts({ placed: { [key]: T0 + 5000 } })), 'inbox', `${agent}: placed`);
-    assert.equal(lists(s, facts({ on: false, placed: { [key]: T0 + 5000 } })), lists(s, facts({ on: false })), `${agent}: switch off, nothing changes`);
   }
   assert.equal(lists(chat(), facts({ placed: { 'box c': T0 + 5000 } })), 'sent', 'another agent\'s chat of the same id does not count');
   assert.equal(lists(chat({ lastUserAt: at(9000), lastAssistantAt: at(9500) }), facts({ placed: { 'hermes c': T0 + 5000 } })), 'sent', 'he wrote there since: the normal rule again');
@@ -96,7 +95,6 @@ test('a background task that asks or failed is in Inbox as its own chat, until h
   for (const smart of [true, false]) {
     assert.equal(lists(unanswered, facts(), { smart }), 'sent');
     assert.equal(lists(unanswered, facts({ needs: [ask] }), { smart }), 'inbox', `Smart inbox ${smart}`);
-    assert.equal(lists(unanswered, facts({ needs: [ask], on: false }), { smart }), 'sent');
   }
   assert.equal(lists(unanswered, facts({ needs: [ask], votedOut: T0 + 1000 }), { votes: { kept: () => 'sent' } }), 'inbox', 'an older Didn\'t need me does not hide a new failure');
   assert.equal(lists(unanswered, facts({ needs: [ask], votedOut: T0 + 3000 }), { votes: { kept: () => 'sent' } }), 'sent', 'voted out after it');
@@ -129,4 +127,13 @@ test('the menu offers it on a finished chat in Sent only, and it posts the chat\
   const moves = [];
   for (const agent of AGENTS) await facts({ moves }).place('c', chat({ agent }));
   assert.deepEqual(moves.map(m => [...m]), AGENTS.map(a => ['c', true, a]));
+});
+
+test('Send to inbox shows Undo, which takes that agent\'s chat back out', async () => {
+  const moves = [], ui = { undos: [], toasts: [] };
+  await facts({ moves, ui }).place('c', chat({ agent: 'box' }));
+  assert.equal(ui.undos[0].label, 'In your Inbox');
+  ui.undos[0].undo(); await new Promise(r => setTimeout(r, 0));
+  assert.deepEqual(moves.map(m => [...m]), [['c', true, 'box'], ['c', false, 'box']]);
+  assert.deepEqual(ui.toasts, [], 'the Undo replaces the toast');
 });

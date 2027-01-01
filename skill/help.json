@@ -434,10 +434,6 @@
       "help": "Share on file cards; Messages + takes chat files.",
       "where": "Settings › Try new features › Send chat files in fewer taps"
     },
-    "wizard/background-in-lists": {
-      "help": "In Inbox or Sent.",
-      "where": "Settings › Try new features › Background chats listed"
-    },
     "wizard/working-in-inbox": {
       "help": "At its bottom.",
       "where": "Settings › Try new features › Working chats in Inbox"
@@ -684,6 +680,7 @@
     "Why would I want private AI?": "Claude and ChatGPT keep what you send on their servers; private AI runs in sealed hardware (Tinfoil) that nobody else, not even us, can see into. Settings › Privacy › Why it matters."
   },
   "retired": {
+    "Background chats listed": "on for all.",
     "Apps beside AI Chats": "on for all.",
     "Softer unread rows": "on for all.",
     "Rail AI usage": "on for all.",

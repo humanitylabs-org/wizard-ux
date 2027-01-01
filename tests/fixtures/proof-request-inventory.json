@@ -433,7 +433,7 @@
       "status": "not-exercised",
       "source": "web/live.js",
       "kind": "write",
-      "note": "Agent inbox Open / Send to inbox (wizard-ux issue 1570): POST open|send only on an owner tap (on for everyone since wizard-ux issue 1778), which none of the three flows tap; tests/agent-inbox-open-send.test.mjs covers it against a fake box. Refused and collected, never answered, if a flow reaches it."
+      "note": "Agent inbox PATCH by record id (wizard-ux issue 1570): only on an owner tap (on for everyone since wizard-ux issue 1778), which none of the three flows tap; tests/agent-inbox-open-send.test.mjs covers it against a fake box. Refused and collected, never answered, if a flow reaches it."
     },
     "/wizard/v1/attention": {
       "status": "not-exercised",
@@ -483,11 +483,17 @@
       "kind": "write",
       "note": "Signal sweep card Yes to all (wizard-ux issue 1586, wizard-agent-service issue 550): POST only on an owner tap on the card (on for everyone since wizard-ux issue 1778), which none of the three flows tap; tests/agent-inbox-sweep-card.test.mjs covers it against a fake box. Refused and collected, never answered, if a flow reaches it."
     },
+    "/wizard/v1/agent-inbox/open": {
+      "status": "not-exercised",
+      "source": "web/live.js",
+      "kind": "write",
+      "note": "Open (wizard-ux issue 1570): POST only on an owner tap on a hidden thread, which none of the three flows tap; tests/agent-inbox-open-send.test.mjs covers it against a fake box. Refused and collected, never answered, if a flow reaches it."
+    },
     "/wizard/v1/agent-inbox/place": {
       "status": "not-exercised",
       "source": "web/live.js",
       "kind": "write",
-      "note": "Send to inbox from Sent (wizard-ux issue 3383, switch wizard/background-in-lists, off by default): POST only on an owner tap in a Sent row's menu, which none of the three flows tap; tests/background-in-lists.test.mjs covers it against a fake box. Refused and collected, never answered, if a flow reaches it."
+      "note": "Send to inbox from Sent (wizard-ux issue 3383): POST only on an owner tap in a Sent row's menu, which none of the three flows tap; tests/background-in-lists.test.mjs covers it against a fake box. Refused and collected, never answered, if a flow reaches it."
     },
     "/wizard/v1/agent-inbox/sweep": {
       "status": "not-exercised",

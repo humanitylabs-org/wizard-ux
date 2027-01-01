@@ -425,21 +425,21 @@ window.WizCore.liveParts.channels = function () {
     // One agent's records ('hermes' = the main agent): a view opens a record's thread only in that agent's own Chats.
     const records = agent => state().records.filter(r => r.agent === (agent || 'hermes'));
     const fresh = () => { s.at = 0; al.at = 0; nd.at = 0; bg.at = 0; };
-    // Open / Send to inbox (wizard-ux issue 1570): POST /wizard/v1/agent-inbox/open|send moves one main-agent thread
-    // between the chat list and the background; the box answers with its record. The list is asked again right after.
+    // Open (wizard-ux issue 1570): POST /wizard/v1/agent-inbox/open lists one main-agent thread an earlier version left
+    // hidden; the box answers with its record. The list is asked again right after.
     async function move(kind, thread, extra = {}) {
-      if ((kind !== 'open' && kind !== 'send') || !SID.test(String(thread || ''))) throw Object.assign(new Error('invalid'), { status: 400 });
+      if (kind !== 'open' || !SID.test(String(thread || ''))) throw Object.assign(new Error('invalid'), { status: 400 });
       const body = { thread_id: thread };
-      // Issue 631: a private default agent's thread names its agent (the box hides it in that agent's own Hermes).
+      // Issue 631: a private default agent's thread names its agent (the box shows it in that agent's own Hermes).
       if (typeof extra.agent === 'string' && extra.agent && extra.agent === s.privateDefault) body.agent = extra.agent;
       const title = str(extra.title, 120), utterance = str(extra.utterance, 600);
       if (title) body.title = title;
       if (utterance) body.utterance = utterance;
-      if (kind === 'open') bg.rows = bg.rows.filter(r => r.thread !== thread); // (no longer in the background: search drops it)
-      // Each tap is its own write (humanitylabs-org/wizard-ux#2816): Send, Undo, Send again within 10 s would otherwise be
-      // the same write to core/write-guard.js, answered from the first one with nothing sent, and the chat came back.
+      bg.rows = bg.rows.filter(r => r.thread !== thread); // (no longer in the background: search drops it)
+      // Each tap is its own write (humanitylabs-org/wizard-ux#2816): the same write again within 10 s would otherwise be
+      // answered by core/write-guard.js from the first one, with nothing sent.
       const key = `inbox-${kind}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-      try { return await (await req(`/wizard/v1/agent-inbox/${kind}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key }, body: JSON.stringify(body) })).json(); }
+      try { return await (await req('/wizard/v1/agent-inbox/open', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key }, body: JSON.stringify(body) })).json(); }
       finally { fresh(); read(); }
     }
     /* Send to inbox from Sent (humanitylabs-org/wizard-ux#3383): the box keeps that he put this chat in Inbox (POST
