@@ -274,15 +274,19 @@ html:root .msg.a .ch-rquick > .ch-rb { margin: 0; }
 a.fchip { color: inherit; text-decoration: none; }
 .fimg img { display: block; max-width: 220px; max-height: 260px; border-radius: 12px; object-fit: cover; }
 .vnote { display: flex; align-items: center; gap: 10px; min-width: 200px; max-width: 260px; padding: 2px 4px 2px 0; text-align: left; color: inherit; --p: 0; }
-.vnote .vp { flex: 0 0 auto; position: relative; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .92); }
-.vnote .vp svg { width: 16px; height: 16px; fill: #6b3cf0; margin-left: 2px; }
+/* The button is the bubble turned inside out: ink circle, bubble-coloured glyph, so it reads on every skin (the pair is AA,
+ * tests/owner-message-surface). Play and pause share one grid cell, so neither pushes the other off centre (wizard-ux#3389). */
+.vnote .vp { flex: 0 0 auto; position: relative; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--wz-on-owner-message); }
+.vnote .vp > * { grid-area: 1 / 1; }
+.vnote .vp svg { width: 22px; height: 22px; fill: var(--wz-owner-message); stroke: var(--wz-owner-message); stroke-width: 2.2; stroke-linejoin: round; }
+.vnote .vp i { display: none; box-sizing: border-box; width: 14px; height: 14px; border: solid var(--wz-owner-message); border-width: 0 4.5px; border-radius: 1px; }
 .vnote.playing .vp svg { display: none; }
-.vnote.playing .vp i { display: block; width: 12px; height: 14px; border-left: 4px solid #6b3cf0; border-right: 4px solid #6b3cf0; }
+.vnote.playing .vp i { display: block; }
 .vnote .vw { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .vnote .vt { display: flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 650; }
 .vnote .vt svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-.vnote .vbar { position: relative; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, .28); overflow: hidden; }
-.vnote .vbar b { position: absolute; inset: 0 auto 0 0; width: calc(var(--p) * 100%); background: #fff; border-radius: 3px; }
+.vnote .vbar { position: relative; height: 3px; border-radius: 3px; background: color-mix(in srgb, var(--wz-on-owner-message) 28%, transparent); overflow: hidden; }
+.vnote .vbar b { position: absolute; inset: 0 auto 0 0; width: calc(var(--p) * 100%); background: var(--wz-on-owner-message); border-radius: 3px; }
 .vnote .vd { flex: 0 0 auto; font-size: 12px; font-variant-numeric: tabular-nums; opacity: .85; min-width: 30px; text-align: right; }
 
 /* ---------- Unsent bubbles in a thread ---------- */
