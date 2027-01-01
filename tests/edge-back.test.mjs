@@ -32,7 +32,7 @@ test('a swipe from the iPhone\'s left edge is kept from Safari and is one Back s
   const p = page(); assert.equal(p.install(), true); assert.equal(p.install(), false, 'once per document');
   assert.equal(p.swipe(5, 250, 4, 240), true, 'the touch is kept from the browser'); assert.equal(p.st.backs, 1);
   assert.deepEqual(p.st.sent, ['touchcancel'], 'the row under the finger lets go');
-  assert.deepEqual(p.st.gone, [7], 'and hears which finger left, so Chats stops holding its list still');
+  assert.deepEqual([...p.st.gone], [7], 'and hears which finger left, so Chats stops holding its list still');
   assert.equal(p.api.lately(), true, 'a popstate right after it is the same swipe'); p.st.t += 1000; assert.equal(p.api.lately(), false);
   assert.equal(p.swipe(60, 250, 4, 240), false, 'away from the edge the page keeps its own gestures'); assert.equal(p.st.backs, 1);
 });
