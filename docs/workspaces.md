@@ -34,6 +34,8 @@ Scan to add a Wizard (wizard-ux#2599, switch `wizard/scan-to-add-wizard`, off by
 
 Switcher always at top left (wizard-ux#2690, on for everyone, phone shell only): the phone control shows on Home and AI Chats with one Wizard too, drawn as the current Wizard's initial and name (`.has-face`), and opens `openPicker()`: a bottom sheet (`.is-picker`, look in `core/workspaces.css`) with every Wizard (check on the current one, a tap switches), Add a Wizard (in the Android app it calls `scanWizardQr()` at once and a scanned Wizard is saved and switched to with no Wizard added sheet; elsewhere it is `add()`), Enter an address instead (camera only) and Manage Wizards with two or more. The desktop shell keeps the icon and anchored menu.
 
+Switcher under its button (wizard-ux#3434, on for everyone): in the phone's AI Chats header (`.in-chats`) the same `openPicker()` hangs below the button as `.is-drop`, in the Apps menu's panel (`.ap-panel`, pointer from `WizCore.phoneBar.point`), with the same rows and actions; the rows scroll inside it. Home keeps the sheet. QA: `tests/qa-wizard-menu-drop.cjs`.
+
 ## UX and lifecycle
 
 The stock control is hidden at one Wizard; at two or more it is an icon in desktop `bar-start` and the phone Home/Chats header. The name is only in its tooltip/accessibility label and menu. Group headings appear only when both My Wizards and Managed exist. Managed organizations are separate headings. Settings → Connections → Add a Wizard is reachable even with one entry;
