@@ -77,7 +77,7 @@ html[data-shell="phone"] .wz-workspaces-control.has-face.in-chats { flex:0 1 aut
 .wz-workspaces-fold[aria-expanded="true"]::after { content:"▾"; }
 .wz-workspaces-gone[hidden] { display:none; }
 .wz-workspaces-gone .wz-workspaces-item { color:var(--wz-text-muted); }
-/* The switcher under its button in the phone's AI Chats (wizard-ux issue 3434, switch wizard/wizard-menu-drop): the picker
+/* The switcher under its button in the phone's AI Chats (wizard-ux issue 3434): the picker
  * above in the Apps menu's panel (.ap-panel, core/phone-sections.css: surface, outline, radius, shadow, pointer, scroller),
  * hung below the button instead of above the bar. --drop-x / --drop-y are the button's left and bottom edge
  * (core/workspaces.js dropPlace). */
