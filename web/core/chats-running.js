@@ -140,10 +140,10 @@ window.WizCore.chatsParts.running = function ({ actUndo, ago, ch, CH, chanStore,
   // Mark done (or Dismiss on its failure) also ends the record he is being asked by, as the record row's Archive does.
   const bgSettle = s => { if (bgWaits(s)) void Promise.resolve(LIVE.agentInbox.archiveThread?.(s.id)).catch(() => {}); };
   window.WizCore.backgroundLists = Object.freeze({ placed: bgPlaced, waits: bgWaits, holds: s => bgPlaced(s) || !!bgWaits(s), settle: bgSettle, facts: () => ({ placed: bgPlaced, waits: s => !!bgWaits(s) }) });
-  // Send to inbox is in the menu of a finished chat in Sent that Inbox does not show already.
+  // Send to inbox is in the menu of a finished chat in Sent that Inbox does not show already (an auto-archived one has Restore).
   function inboxCanSend(wid, s) {
     const w = W[wid];
-    return !!(s && w && ch(wid).sent && inboxBoxOn() && !s.hidden && !s.archived && !s.optimistic && !s.synthetic && !inboxStays(w, s) && !window.WizChatsListModel?.isListWorking?.(s) && !window.WizCore.inboxIds?.()?.has(s.id));
+    return !!(s && w && ch(wid).sent && inboxBoxOn() && !s.hidden && !s.archived && !window.WizCore.autoArchived?.(s) && !s.optimistic && !s.synthetic && !inboxStays(w, s) && !window.WizChatsListModel?.isListWorking?.(s) && !window.WizCore.inboxIds?.()?.has(s.id));
   }
   async function bgPlace(id, s) {
     const agent = s ? bgAgent(s) : '', title = s?.title || '';
