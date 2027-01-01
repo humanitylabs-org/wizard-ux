@@ -23,6 +23,13 @@ const ENV = process.env.WIZARD_STORE_RUNTIPI_ENV || join(homedir(), 'runtipi/.en
 export function serviceOrigin(v = process.env.WIZARD_STORE_SERVICE_ORIGIN) {
   return typeof v === 'string' && /^http:\/\/(127\.0\.0\.1|localhost):\d{1,5}$/.test(v) ? v : 'http://127.0.0.1:8923';
 }
+// A box whose Agent Service asks for the owner proof (WIZARD_OWNER_PROOF_FILE, wizard-agent-service#1083) answers nobody
+// without it. Same variable, same file, read on every call: a new proof needs no restart. Not set or unreadable: no
+// header. It goes to the loopback Agent Service only (serviceOrigin) and is never sent on to a browser.
+export function ownerProof(file = process.env.WIZARD_OWNER_PROOF_FILE) {
+  if (!file) return '';
+  try { const t = readFileSync(file, 'utf8').trim(); return /^[\x20-\x7e]{32,}$/.test(t) ? t : ''; } catch (_) { return ''; }
+}
 const SERVICE = serviceOrigin();
 // With the browser boundary on (`wam browser-boundary on`, every new box), the Agent Service answers an owner read on
 // loopback only with the shell token (wizard-ux#2368). The App Manager keeps it at <its home>/browser-boundary/shell-token,
@@ -75,7 +82,7 @@ export function shellMetadata(doc) {
     status:str(a.status,24,/^[a-z_-]+$/), system:a.system === true,
   }));
 }
-export function createStoreDataRoutes({ fetchImpl = fetch, index = withPrivateCatalog(createIndexProxy(), undefined, { betaRead: createBetaSource() }), readApps = () => readWizardApps(APPS), readWam = () => JSON.parse(readFileSync(APPS,'utf8')), readRuntipi = runtipi, overview, service = SERVICE, readShellToken = shellToken, routerOwner = createRouterOwnerRoutes(), appLogos, modelGuidance = createModelGuidanceFeed({ fetchImpl }) } = {}) {
+export function createStoreDataRoutes({ fetchImpl = fetch, index = withPrivateCatalog(createIndexProxy(), undefined, { betaRead: createBetaSource() }), readApps = () => readWizardApps(APPS), readWam = () => JSON.parse(readFileSync(APPS,'utf8')), readRuntipi = runtipi, overview, service = SERVICE, readShellToken = shellToken, readOwnerProof = ownerProof, routerOwner = createRouterOwnerRoutes(), appLogos, modelGuidance = createModelGuidanceFeed({ fetchImpl }) } = {}) {
   // Installed list straight from Runtipi, reduced to validated scalars (used by the Store and the System overview).
   const installedList = async () => {
     const auth=readRuntipi();
@@ -84,8 +91,9 @@ export function createStoreDataRoutes({ fetchImpl = fetch, index = withPrivateCa
     return installedMetadata(await r.json());
   };
   const serviceJson = async (p) => {
-    const token = readShellToken();
-    const r=await fetchImpl(service+p,{headers:token?{'X-Wizard-Shell-Token':token}:{},redirect:'error',signal:AbortSignal.timeout(8000)}); if (!r.ok) throw new Error('service'); return JSON.parse((await readCapped(r,2*1024*1024)).toString('utf8')); };
+    const token = readShellToken(), proof = readOwnerProof();
+    const headers = {...(token?{'X-Wizard-Shell-Token':token}:{}), ...(proof?{'X-Wizard-Owner-Proof':proof}:{})};
+    const r=await fetchImpl(service+p,{headers,redirect:'error',signal:AbortSignal.timeout(8000)}); if (!r.ok) throw new Error('service'); return JSON.parse((await readCapped(r,2*1024*1024)).toString('utf8')); };
   const getOverview = overview || (async () => buildOverview(await gatherSources({ fetchJson: serviceJson, readInstalled: installedList })));
   let ovCache = null;
   const logos = new Map();
