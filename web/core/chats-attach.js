@@ -32,7 +32,10 @@ window.WizCore.chatsParts.attach = function ({ CH, ch, CHEV_SVG, clip, COG_SVG, 
   const OLD_ROUTE_MAX = 64 * 1024 * 1024;
   const PEND = window.WizUploads?.pending || null;
   // A placeholder for a file still uploading (sent before it finished) shows its local thumbnail until it lands.
-  const pendRef = f => { const r = PEND ? PEND.ref(f) : (f && f.id && !f.uploading ? fileRef(f) : null); if (r && PEND?.isPending(r.id) && f.preview) PREVIEW[r.id] = f.preview; return r; };
+  const pendRef = f => { const r = PEND ? PEND.ref(f) : (f && f.id && !f.uploading ? fileRef(f) : null); if (r && PEND?.isPending(r.id) && f.preview) PREVIEW[r.id] = f.preview; if (f?.handedOff) leaveTrays(f); return r; };
+  const holding = row => Object.keys(CH).filter(id => (CH[id].files || []).includes(row));
+  // Sent, failed or taken off: no window shows the row any more, so no other window on the same chat sends it again.
+  function leaveTrays(row) { for (const id of holding(row)) { CH[id].files = CH[id].files.filter(f => f !== row); refreshCompose(id); } }
   const fileKind = f => /^audio\//.test(f.mime || '') || /^wizard-voice-/.test(f.name || '') ? 'voice' : /^image\//.test(f.mime || '') ? 'image' : 'file';
   const fsize = b => b >= 1073741824 ? (b / 1073741824).toFixed(1) + ' GB' : b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : b >= 1024 ? Math.round(b / 1024) + ' KB' : b + ' B';
   // A placeholder taken back into a draft shows the bytes this page still holds (issue 3372): Wizard has no file for it.
@@ -93,21 +96,17 @@ window.WizCore.chatsParts.attach = function ({ CH, ch, CHEV_SVG, clip, COG_SVG, 
     }));
   }
   const UPS = window.WizCore.draftUploads;
-  const holding = row => Object.keys(CH).filter(id => (CH[id].files || []).includes(row));
-  // Uploaded: saved with the message it was added to, by the window that shows it, else straight into its draft.
+  // Uploaded: added to the saved draft of the message it was for, whose words stay as they are (another window on the
+  // same chat can hold older ones). A window showing that message shows the file.
   function uploaded(row) {
     const key = UPS.end(row);
     if (key) {
-      for (const id of Object.keys(CH)) if (CH[id].draftFor === key && !INC?.active(id)) { if (!CH[id].files?.includes(row)) (CH[id].files ||= []).push(row); saveDraft(id); }
+      for (const id of Object.keys(CH)) if (CH[id].draftFor === key && !INC?.active(id) && !CH[id].files?.includes(row)) (CH[id].files ||= []).push(row);
       const d = KIT.drafts.get(key); if (!d.files.some(f => f.id === row.id)) KIT.drafts.set(key, d.text, [...d.files, row]);
     }
     for (const id of holding(row)) refreshCompose(id);
   }
-  // Failed or taken off: it leaves every window that shows it.
-  function dropUpload(row) {
-    UPS.end(row);
-    for (const id of holding(row)) { CH[id].files = CH[id].files.filter(f => f !== row); refreshCompose(id); }
-  }
+  function dropUpload(row) { UPS.end(row); leaveTrays(row); }
   // An unsent message thrown away takes its uploads with it.
   function dropUploads(key) { for (const row of UPS.of(key)) { UPLOAD_ABORT.get(row.key)?.abort(); dropUpload(row); } }
   const UPLOAD_ABORT = new Map();

@@ -173,7 +173,7 @@ test('an upload finishing after another channel opened is saved to its own chann
   const ctx = { WizCore: {}, CH: { win: c }, INC: null, PEND: null, PREVIEW: {}, ch: () => c, refreshCompose() {}, paintUpload() {}, toast: (_, t) => toasts.push(t), saveDraft() { assert.fail('the box in front is never written'); }, AbortController, URL: { createObjectURL: () => 'blob:x' },
     UPLOAD_ABORT: new Map(), KIT: { drafts: { get: k => d[k] || { text: '', files: [] }, set: (k, text, files = []) => { d[k] = { text, files: files.filter(f => f.id && !f.uploading) }; } } },
     uploadFile: async file => { await gate; if (file.name === 'bad.png') throw new Error('nope'); return { id: 'up-' + file.name, name: file.name, mime: file.type, bytes: 1 }; } };
-  ctx.window = ctx; vm.createContext(ctx); vm.runInContext(readFileSync(new URL('../web/core/chats-attach.js', import.meta.url), 'utf8'), ctx); vm.runInContext(chats.slice(a, b) + ';this.addFiles=addFiles;', ctx);
+  ctx.window = ctx; vm.createContext(ctx); vm.runInContext(readFileSync(new URL('../web/core/chats-attach.js', import.meta.url), 'utf8'), ctx); vm.runInContext(chats.slice(chats.indexOf('  const holding = row'), chats.indexOf('  const fileKind = f')) + chats.slice(a, b) + ';this.addFiles=addFiles;', ctx);
   d['chan:hermes:launch'] = { text: 'launch words', files: [] };
   const run = ctx.addFiles('win', [{ name: 'ok.png', type: 'image/png', size: 1 }, { name: 'bad.png', type: 'image/png', size: 1 }]);
   c.files = []; c.draftFor = 'chan:hermes:voice'; // # Voice opened meanwhile

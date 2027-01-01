@@ -141,8 +141,8 @@ test('composer accepts more than ten picks at once', async () => {
   const sandbox = { WizCore: {}, CH: { w1: c }, W: { w1: {} }, draftKey: () => 'new', KIT: { drafts: { get: () => ({ text: '', files: [] }), set() {} } }, INC: null, ch: () => c, toast: (...a) => toasts.push(a), refreshCompose() {}, saveDraft() {}, paintUpload() {}, PEND: null, PREVIEW: {},
     UPLOAD_ABORT: new Map(), URL: { createObjectURL: () => 'blob:x' }, AbortController, performance, Math,
     uploadFile: async file => ({ id: 'up_' + file.name, name: file.name, mime: file.type, bytes: file.size }) };
-  sandbox.window = sandbox; vm.createContext(sandbox); vm.runInContext(read('web/core/chats-attach.js'), sandbox);
-  vm.runInContext(src.slice(start, end) + ';this.addFiles=addFiles;', sandbox);
+  const holding = src.slice(src.indexOf('  const holding = row'), src.indexOf('  const fileKind = f')); sandbox.window = sandbox; vm.createContext(sandbox); vm.runInContext(read('web/core/chats-attach.js'), sandbox);
+  vm.runInContext(holding + src.slice(start, end) + ';this.addFiles=addFiles;', sandbox);
   const picks = Array.from({ length: 21 }, (_, n) => new File(['x'], `p${n}.png`, { type: 'image/png' }));
   await sandbox.addFiles('w1', picks);
   assert.equal(c.files.length, 21); assert.equal(c.files.every(f => !f.uploading && f.id), true); assert.equal(toasts.length, 0);

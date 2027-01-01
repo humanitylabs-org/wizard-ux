@@ -177,6 +177,8 @@ window.WizCore.chatsParts.send = function ({ AGS, applyLayout, ch, chanDraftKey,
     // nor the chat's draft kept behind it.
     const boxed = here && !voice && (!!opts.task || !globalThis.WizCore?.taskLinks?.boxKey(w));
     const tray = boxed ? (c.files || []) : [];
+    // Already known to be gone: the typed words and files stay in the box. The check every message passes is the outbox's (taskStillThere).
+    if (task && !voice && (text || tray.length || opts.files?.length) && globalThis.WizCore?.taskLinks?.refuse(sid, task)) return null;
     // Files still uploading go too, as placeholders the outbox fills in before delivery (never a "wait" gate).
     const files = [...(opts.files || []), ...(sealed ? sealed.files : []), ...tray.map(pendRef)].filter(f => f && f.id && !f.uploading).filter((f, i, a) => a.findIndex(x => x.id === f.id) === i);
     // A recording not yet transcribed carries the typed words beside it (the outbox puts them before the
@@ -189,8 +191,6 @@ window.WizCore.chatsParts.send = function ({ AGS, applyLayout, ch, chanDraftKey,
     const carryText = sid === '__new__' && here && c.carry?.text ? c.carry.text : '';
     if (carryText) { if (later) typed = joinWords(typed, carryText); else if (text || files.length) text = `${text}\n\n${carryText}`.trim(); }
     if (!text && !files.length && !audio) { sealed?.putBack(); return; }
-    // Already known to be gone: the typed words stay in the box. The check every message passes is the outbox's (taskStillThere).
-    if (task && !voice && globalThis.WizCore?.taskLinks?.refuse(sid, task)) return null;
     const isNew = sid === '__new__';
     // The Chat view (humanitylabs-org/wizard-ux#3113, switch wizard/chat-tab): a new chat there gets its thread id now,
     // kept as that agent's chat before it is saved (so it is never a list row, not even for a frame); every send into a
