@@ -457,7 +457,10 @@
       const s = st(); if (!s) return null;
       // Nothing to tap while it runs: no button, so the words get the card's width.
       // Settings is narrow: a short title, the version on its own line, no duration (the confirm sheet says it).
-      if (updating()) { const u = updating(); return { state: 'building', title: `Updating ${OS}`, line: u.target, action: '' }; }
+      // The step is the panel's and the pill's own (wizard-ux#3391).
+      const u = updating();
+      if (u?.phase === 'restoring') return { state: 'building', title: `Putting ${OS} back`, line: 'The update didn’t finish', action: '' };
+      if (u) return { state: 'building', title: `Updating ${OS}`, line: [u.target, `${STEPS[step(u)]}…`].filter(Boolean).join(' · '), action: '' };
       if (!s.update_available || s.unpinned || !s.latest) return null;
       const n = night(), ask = n && s.mode === 'ask', skip = Number.isFinite(n?.quiet_minutes);
       return { state: 'behind', title: `${OS} update ready`, line: s.mode === 'auto' || ask && n.tonight ? `${s.latest} · ${autoWhen()}` : ask && skip && n.skip === s.latest ? `${s.latest} · skipped` : s.latest, action: 'apply', label: 'Update now', disabled: false,
