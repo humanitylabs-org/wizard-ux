@@ -5,16 +5,18 @@
 //  2. Desktop: while the Updating panel is open, Esc minimizes the panel and does nothing else (Settings, open behind
 //     it, stays as it was); the next Esc does what Esc does without the panel (one press, one owner).
 //  4. Esc on an update sheet closes only that sheet; a sheet left open when an update starts elsewhere closes.
+//  5. While WizardOS updates, the card at the top of Settings, About & updates and Home say so with the pill's spinner
+//     and step, never "Wizard update ready", though the update already replaced the interface (wizard-ux#3391).
 //  3. An Update now the Mac never took stops holding sends on the device that tapped it after 16 minutes.
 const {chromium}=require('../tools/qa-playwright.cjs');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(process.env.QA_WEB||path.join(__dirname,'../web')),origin='https://os-update.test',prefix='/wizard-os-home/';
-const out=process.env.QA_OUT||'',only=process.env.QA_ONLY||'';   // QA_ONLY=card|esc|stale runs one checkif(out)fs.mkdirSync(out,{recursive:true});
+const out=process.env.QA_OUT||'',only=process.env.QA_ONLY||'';   // QA_ONLY=card|esc|stale|sheet|updating runs one checkif(out)fs.mkdirSync(out,{recursive:true});
 const type=f=>f.endsWith('.js')||f.endsWith('.mjs')?'text/javascript':f.endsWith('.css')?'text/css':f.endsWith('.html')?'text/html':f.endsWith('.json')?'application/json':f.endsWith('.svg')?'image/svg+xml':'application/octet-stream';
 const base={mode:'ask',chosen:true,channel:'latest',installed:'0.3.242',latest:'0.3.243',stable:'0.3.240',update_available:true,unpinned:false,checked:true,
  installing:false,interrupted:false,failed:false,failure_reason:null,retry_target:null,superseded:null,by_host:true,host_pending:null,host_headsup:null,
  receipt:'pinned',host_update:null,quick:false,waits_for_work:true,impact:{impact:'service',interrupts:'os'},waiting_for:[],when_idle:null};
-async function boot(browser,{shell,skin,status,w,h,flow}){
+async function boot(browser,{shell,skin,status,w,h,flow,version}){
  const phone=shell==='phone';
  const ctx=await browser.newContext({viewport:{width:w,height:h},isMobile:phone,hasTouch:phone,serviceWorkers:'block'});
  await ctx.routeWebSocket('**/*',ws=>ws.close());
@@ -24,7 +26,8 @@ async function boot(browser,{shell,skin,status,w,h,flow}){
  await ctx.route('**/*',async r=>{
   const q=r.request(),u=new URL(q.url()),p=u.pathname;
   if(u.origin!==origin)return r.abort();
-  if(p===prefix+'store-install/_updates'){if(q.method()!=='GET'){writes.push(q.method()+' '+p);return r.fulfill({status:405,json:{error:'refused by test'}});}return r.fulfill({json:status()});}
+  if(p===prefix+'store-install/_updates'){if(q.method()!=='GET'){writes.push(q.method()+' '+p);return r.fulfill({status:405,json:{error:'refused by test'}});}const s=status();return s?r.fulfill({json:s}):r.fulfill({status:502,body:'away'});}
+  if(version&&p===prefix+'ux-version.txt')return version()?r.fulfill({contentType:'text/plain',body:version()}):r.fulfill({status:502,body:'away'});
   if(!['GET','HEAD'].includes(q.method())){writes.push(q.method()+' '+p);return r.fulfill({status:405,json:{error:'refused by test'}});}
   if(p.startsWith(prefix)){const f=path.resolve(root,p.slice(prefix.length)||'index.html');if(f.startsWith(root+path.sep)&&fs.existsSync(f)&&fs.statSync(f).isFile())return r.fulfill({contentType:type(f),body:fs.readFileSync(f)});}
   // Welcome stays closed: the model options can't be read (welcome.js aiReady null), like a Wizard that is set up.
@@ -118,6 +121,48 @@ const openSettings=pg=>pg.evaluate(()=>(window.__wos?.openSettings||window.__wux
    assert.deepEqual(stale,{sheet:false,dialogs:0},`a stale sheet closes when the update starts ${JSON.stringify(stale)}`);
    assert.deepEqual(writes.filter(w=>w.includes('_updates')),[],'no update request');assert.deepEqual(errors,[],'page errors');
    results.push({check:'sheets',skin,esc,stale});await ctx.close();
+  }
+  // 5. A whole update, as each device sees it. `away`: nothing answers while WizardOS restarts.
+  const up=phase=>({host_update:{id:'u5',phase,target:'0.3.243',result:null,reason:null,at:Math.floor(Date.now()/1000)}});
+  const linux={...base,by_host:false,mode:'auto',host_update:undefined,host_pending:undefined};
+  const MAC_STEPS=[['pending',{host_pending:{target:'0.3.243'}},'Backing up'],['stopping',up('stopping'),'Backing up'],['away',null,'Restarting'],['updating',up('updating'),'Installing'],['verifying',up('verifying'),'Verifying'],['restoring',up('restoring'),'']];
+  const BOX_STEPS=[['draining',{installing:true,draining:true},'Waiting for your agent'],['installing',{installing:true},'Takes 10–20 minutes'],['away',null,'Takes 10–20 minutes'],['back',{installing:true},'Takes 10–20 minutes']];
+  if(!only||only==='updating')for(const box of ['mac','linux'])for(const v of [{shell:'desktop',w:1280,h:800},{shell:'phone',w:412,h:915}]){
+   const at0=box==='mac'?base:linux;let st=at0,ver='a'.repeat(40);
+   const {ctx,pg,errors,writes}=await boot(browser,{...v,skin:'nebula',status:()=>st,version:()=>ver});const name=`${box} ${v.shell}`;
+   await pg.waitForFunction(()=>window.WosUpdates?.state);await pg.evaluate(()=>window.WizWebUpdate.check(true));
+   const list=()=>pg.evaluate(()=>(window.__wos?.openSettings||window.__wux?.openSettings)());
+   const look=()=>pg.evaluate(()=>{const vis=e=>!!e&&!!e.getClientRects().length,card=[...document.querySelectorAll('.osu-card')].find(vis),row=[...document.querySelectorAll('[data-osr="os"]')].find(vis);
+    const ring=e=>{const i=e?.querySelector('.osu-ring');if(!vis(i))return null;const c=getComputedStyle(i);return {w:i.getBoundingClientRect().width,spin:c.animationName};};
+    return {card:card?{state:card.dataset.osuCard,text:card.innerText.replace(/\s+/g,' '),ring:ring(card)}:null,row:row?{text:row.innerText.replace(/\s+/g,' '),ring:ring(row)}:null,
+     reload:[...document.querySelectorAll('[data-osu="reload"],#dvWeb')].filter(vis).length,pop:[...document.querySelectorAll('.osu-pop')].filter(vis).length,pending:window.WizWebUpdate.pending};});
+   const ready=async()=>{await pg.evaluate(async()=>{await window.WosUpdates.load(true);window.WosUpdateFlow.render();await window.WizWebUpdate.check(true);window.WosUpdates.popup();if(window.WosUpdateFlow.panelOpen)window.WosUpdateFlow.back();window.WosUpdateFlow.render();});await pg.waitForTimeout(250);};
+   const home=await look();assert.equal(home.reload,0,`${name}: nothing waiting yet`);
+   for(const [step,part,word] of box==='mac'?MAC_STEPS:BOX_STEPS){
+    st=part&&{...at0,...part};ver=part?(step==='pending'||step==='stopping'||step==='draining'?'a':'b').repeat(40):'';
+    await ready();const atHome=await look();
+    await list();await pg.waitForTimeout(300);const c=await look();
+    if(out)await pg.screenshot({path:path.join(out,`updating-${box}-${v.shell}-${step}.png`)});
+    await openSettings(pg);await pg.waitForTimeout(300);const about=await look();
+    if(out)await pg.screenshot({path:path.join(out,`updating-${box}-${v.shell}-${step}-about.png`)});
+    const pill=await pg.evaluate(()=>document.querySelector('#dvOsu')?.innerText||'');
+    results.push({check:'updating',name,step,home:atHome,card:c.card,row:about.row,pill});
+    assert.deepEqual([atHome.reload,c.reload,about.reload,atHome.pop],[0,0,0,0],`${name} ${step}: no reload offer anywhere ${JSON.stringify(results.at(-1))}`);
+    for(const [where,x] of [...(c.card?[['card',c.card]]:[]),['About row',about.row]]){
+     assert.match(x?.text||'',step==='restoring'?/Putting WizardOS back.*The update didn’t finish/:/Updating WizardOS/,`${name} ${step}: ${where}`);
+     assert.equal(x.ring?.spin,'osu-spin',`${name} ${step}: ${where} has the spinner`);assert.ok(x.ring.w>=12);
+     if(where==='card'||box==='mac')assert.ok(x.text.includes(word),`${name} ${step}: ${where} says ${word}: ${x.text}`);
+    }
+    if(v.shell==='phone')assert.ok(c.card,`${name} ${step}: the card is on the list`);
+    if(box==='mac'&&word)assert.ok(pill.includes(word),`${name} ${step}: the pill says the same: ${pill}`);
+    await pg.evaluate(()=>{window.__wux?.closeSettings?.();window.__wos?.closeSettings?.();});
+   }
+   // Over, and this device keeps its page (the Mac put the old version back): the interface's own Update as before.
+   st={...at0,installing:false,...(box==='mac'?{host_update:{id:'u5',phase:'done',target:'0.3.243',result:'failed',reason:'installer',at:Math.floor(Date.now()/1000)}}:{update_available:false,installed:'0.3.243'})};ver='b'.repeat(40);
+   await ready();await list();await pg.waitForTimeout(300);const end=await look();results.push({check:'updating',name,step:'over',...end});
+   assert.equal(end.pending,true,`${name}: the interface changed`);assert.ok(end.reload>0,`${name}: its Update is offered again ${JSON.stringify(end)}`);assert.equal(end.card?.ring||null,null);
+   if(out)await pg.screenshot({path:path.join(out,`updating-${box}-${v.shell}-over.png`)});
+   assert.deepEqual(errors,[],`${name}: page errors`);assert.deepEqual(writes.filter(w=>w.includes('_updates')),[],`${name}: no update request`);await ctx.close();
   }
   console.log(JSON.stringify({ok:true,results},null,1));
  }catch(e){console.error(JSON.stringify(results,null,1));console.error(e.message);process.exitCode=1;}
