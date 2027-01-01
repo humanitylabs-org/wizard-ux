@@ -1318,13 +1318,15 @@ html[data-shell="desktop"][data-layout="ai-apps"][data-shell][data-layout][data-
  * over the same fade of the list. The foot's strip goes: the + floats at the pane's bottom right, the cog and the AI fuel
  * gauge sit in the header (layouts/ai-apps/desktop.js placeFoot), and the pane opens at a phone's width (384 px).
  * Bar and + sit 27 px up (wizard-ux issue 3213): the thread's message box is 54 px tall, 24 px up, so its centre is
- * 51 px up; 27 + 48 / 2 puts the tabs and the + on that same centreline. */
+ * 51 px up; 27 + 48 / 2 puts the tabs and the + on that same centreline. The place, height and width are named here once:
+ * the bar, the + and the sending / not sent pill over the bar all read them, so the pill moves with the bar (issue 3392). */
+html[data-shell="desktop"][data-layout="ai-apps"]:root { --aad-pbar-b: 27px; --aad-pbar-h: 48px; --aad-pbar-w: 288px; }
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-pills > .ch-pdock {
   position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; height: 96px; pointer-events: none;
   background: linear-gradient(to bottom, transparent 0, color-mix(in srgb, var(--aad-panel, var(--wz-panel, black)) 82%, transparent) 46%, var(--aad-panel, var(--wz-panel, black)) 78%);
 }
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-pills > .ch-pdock > .ch-pbar {
-  position: absolute; left: 16px; bottom: 27px; display: flex; align-items: stretch; height: 48px; max-width: calc(100% - 92px);
+  position: absolute; left: 16px; bottom: var(--aad-pbar-b); display: flex; align-items: stretch; height: var(--aad-pbar-h); max-width: calc(100% - 92px);
   box-sizing: border-box; margin: 0; padding: 0; border-radius: 24px; overflow: hidden; pointer-events: auto;
   background-color: var(--wz-base, black);
   background-image: linear-gradient(var(--wz-surface-raised, var(--wz-panel, color-mix(in srgb, white 9%, black))), var(--wz-surface-raised, var(--wz-panel, color-mix(in srgb, white 9%, black))));
@@ -1354,9 +1356,14 @@ html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-pil
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-pills > .ch-scroll { padding-bottom: 88px; }
 /* The Inbox and Sent groups wear the phone's own background (core/chats.css: the surface over the canvas), with no
  * desktop layer on top (wizard-ux#3078, James: the desktop list on the phone's dark surface, not a gray card). */
-html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-pills > .ch-pill { bottom: 76px; left: 16px; transform: none; }
+/* The sending / not sent pill floats one --wz-space-3 over the bar, on the bar's left edge (the bar is centred in the room
+ * beside the + and at least 12 px in: section 4 below), and stops 12 px before the pane's right edge (wizard-ux issue 3392). */
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-pills > .ch-pill {
+  --aad-pill-l: max(12px, calc((100% - 64px - var(--aad-pbar-w)) / 2));
+  bottom: calc(var(--aad-pbar-b) + var(--aad-pbar-h) + var(--wz-space-3, 12px)); left: var(--aad-pill-l); max-width: calc(100% - var(--aad-pill-l) - 12px); transform: none;
+}
 /* No strip at the foot: the + alone, at the pane's bottom right, centred on the bar's row; the rows clear it. */
-html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-panel > .aad-foot { position: absolute; right: 16px; bottom: 27px; z-index: 6; padding: 0; gap: 0; pointer-events: none; }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-panel > .aad-foot { position: absolute; right: 16px; bottom: var(--aad-pbar-b); z-index: 6; padding: 0; gap: 0; pointer-events: none; }
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-panel > .aad-foot > * { pointer-events: auto; }
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-panel > .aad-scroll { padding-bottom: 80px; }
 /* The cog and the fuel gauge in the header, before ◫: the header's own 32 px icon buttons' size. */
@@ -1643,7 +1650,7 @@ html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-pil
 /* 288 px wide (wizard-ux issue 3293), its tabs sharing it equally; a pane under 376 px takes the room there is, still
  * 12 px clear on each side (max-width above). Three tabs (the Chat view on) keep only 4 px beside their words, and in
  * such a pane wear smaller words and a closer count, no larger at Large or Larger text, so Sent's count is never cut. */
-html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-ist > .ch-pdock > .ch-pbar:not(#_) { width: 288px; }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-ist > .ch-pdock > .ch-pbar:not(#_) { width: var(--aad-pbar-w); }
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-ist > .ch-pdock > .ch-pbar:has(> [data-chpill="chat"]) > .ch-ppill:not(#_) { padding: 0 4px; }
 @container (max-width: 375px) {
   html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-ist > .ch-pdock > .ch-pbar:has(> [data-chpill="chat"]) > .ch-ppill:not(#_) { font-size: min(.875rem, calc(.875rem / var(--wz-text-scale))); }
