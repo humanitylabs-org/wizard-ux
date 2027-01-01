@@ -90,9 +90,19 @@ test('nothing sent: the card says why, keeps what was typed and can be tried aga
   const s = shell(); await s.card();
   assert.match(await s.submit('  '), /Type it first/);
   assert.match(await s.submit('x'.repeat(33 * 1024)), /too long/); assert.equal(s.asked.filter(a => a.method === 'POST').length, 0);
-  for (const [reply, words] of [[{ status: 503, answer: { error: 'secret_drop_unavailable' } }, /isn’t answering\. Nothing was sent/], [{ down: true }, /wasn’t sent/], [{ status: 429, answer: {} }, /Too many tries/]]) {
+  for (const [reply, words] of [[{ status: 503, answer: { error: 'secret_drop_unavailable' } }, /isn’t answering\. Nothing was sent/], [{ status: 400, answer: {} }, /wasn’t accepted/], [{ status: 429, answer: {} }, /Too many tries/]]) {
     s.state.reply = reply; const html = await s.submit(SECRET);
     assert.match(html, words); assert.match(html, /data-act="sr-submit">Submit</); assert.equal(s.field.value, SECRET); assert.deepEqual(s.sent, []);
+  }
+});
+
+test('a lost answer is not called unsent: the card finds out and tells the agent once', async () => {
+  for (const lost of [{ down: true }, { status: 504, answer: { error: 'no_answer' } }]) {
+    const s = shell(); await s.card(); s.ctx.document.querySelector = () => ({}); s.state.reply = lost;
+    const html = await s.submit(SECRET); assert.match(html, /may have arrived/); assert.doesNotMatch(html, /Nothing was sent/); assert.match(html, /sr-submit">Submit</); assert.deepEqual(s.sent, []);
+    s.state.answer = pending({ status: 'submitted', submitted_at: 5 }); s.timers.at(-1).run(); await wait();
+    assert.match(s.html(), /✓ Submitted/); assert.doesNotMatch(s.html(), /may have arrived/); assert.deepEqual(s.sent, ['I submitted DUMMY_API_KEY.']);
+    s.timers.at(-1).run(); await wait(); assert.equal(s.sent.length, 1);
   }
 });
 

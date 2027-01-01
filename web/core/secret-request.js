@@ -15,8 +15,9 @@
   const KEY = /^[0-9a-f]{64}$/, OPEN = ['pending', 'submitted'], FRESH_MS = 15000, RETRY_MS = 5000, MAX_BYTES = 32 * 1024;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const on = () => (document.documentElement?.dataset?.tweaks || '').split(' ').includes(ID);
-  const cards = new Map(); // id -> { doc, at, reading, timer, gone, busy, err, turn }: turn counts Submits
-  const cardOf = id => { let c = cards.get(id); if (!c) cards.set(id, c = { doc: null, at: 0, reading: null, timer: 0, gone: false, busy: false, err: '', turn: 0 }); return c; };
+  const cards = new Map(); // id -> { doc, at, reading, timer, gone, busy, err, turn, tell }: turn counts Submits; tell = what a Submit
+  // whose answer got lost still owes the agent
+  const cardOf = id => { let c = cards.get(id); if (!c) cards.set(id, c = { doc: null, at: 0, reading: null, timer: 0, gone: false, busy: false, err: '', turn: 0, tell: null }); return c; };
   const paint = () => window.WosActionCards?.paint?.();
   const shown = id => { try { return document.visibilityState === 'visible' && !!document.querySelector(`[data-action-card="${APP}/${id}"]`); } catch (_) { return false; } };
 
@@ -31,7 +32,7 @@
     if (c.reading || c.busy || c.gone || (c.doc && !OPEN.includes(c.doc.status)) || (!force && c.at && Date.now() - c.at < (c.doc ? FRESH_MS : RETRY_MS))) return c.reading;
     c.at = Date.now();
     const turn = c.turn; // an answer from before a Submit never draws over what that Submit brought
-    return c.reading = ask(id).then(d => { if (c.turn === turn) c.doc = d; }, e => { c.gone = e.status === 404; }).finally(() => { c.reading = null; c.at = Date.now(); paint(); follow(id); });
+    return c.reading = ask(id).then(d => { if (c.turn !== turn) return; c.doc = d; if (d.submitted_at && c.tell) { const tell = c.tell; c.tell = null; c.err = ''; void tell(); } }, e => { c.gone = e.status === 404; }).finally(() => { c.reading = null; c.at = Date.now(); paint(); follow(id); });
   }
   // Only while the card is on screen and can still change; its closing time is one of the changes.
   function follow(id) {
@@ -72,7 +73,8 @@
       + `<p class="ch-act-note">Encrypted on this device for ${esc(d.requester)}. It never appears in the chat. Works once, until ${esc(until(d.expires_at))}.</p>`;
   }
 
-  const WHY = { 429: 'Too many tries. Wait a few minutes and try again.', 503: 'Secret Drop isn’t answering. Nothing was sent. Try again in a moment.' };
+  const LOST = 'No answer yet, so it may have arrived. This card says so when it did. If it doesn’t change, submit again.';
+  const WHY = { 400: 'It wasn’t accepted. Nothing was sent.', 429: 'Too many tries. Wait a few minutes and try again.', 503: 'Secret Drop isn’t answering. Nothing was sent. Try again in a moment.' };
   async function submit(id, field, ctx) {
     const c = cardOf(id), d = c.doc;
     if (!field || c.busy || d?.status !== 'pending') return;
@@ -80,24 +82,28 @@
     const value = new TextEncoder().encode(field.value.trim());
     if (!value.length) { say('Type it first.'); field.focus({ preventScroll: true }); return; }
     if (value.length > MAX_BYTES) return say('That is too long. 32 KB at most.');
-    c.busy = true; c.turn++; say('');
-    let sent = false;
+    c.busy = true; c.turn++; c.tell = null; say('');
+    // The agent's turn ended with the card; a message from the owner is what lets it go on. The key name only.
+    const tell = async () => { try { if (!(await ctx?.send?.(`I submitted ${d.key}.`))) throw Error('unsent'); } catch (_) { ctx?.toast?.('!', `Submitted. Tell ${d.requester} to go on.`); } };
+    let sent = false, left = false; // left: the ciphertext was on its way
     try {
-      const H = await loadCrypto();
+      const H = await loadCrypto().catch(() => { throw Error('code'); });
       if (d.info !== `wizard-secret-drop/v1|${id}|${d.key}`) throw Error('mismatch');
       const { enc, ct } = H.seal(H.b64uDecode(d.public_key), new TextEncoder().encode(d.info), value);
+      left = true;
       c.doc = await ask(id, { version: 1, suite: d.suite, enc: H.b64uEncode(enc), ct: H.b64uEncode(ct) });
       sent = true;
     } catch (e) {
-      c.err = e.status === 409 ? '' : WHY[e.status] || 'It wasn’t sent. Check the connection and try again.';
+      const lost = left && !WHY[e.status] && e.status !== 409;
+      if (lost) c.tell = tell;
+      c.err = e.status === 409 ? '' : lost ? LOST : WHY[e.status] || 'It wasn’t sent. Check the connection and try again.';
       if (e.status === 409) c.at = 0; // another device, or it ended meanwhile: read what happened
     }
     value.fill(0); c.busy = false; c.turn++;
     if (sent) field.value = '';
     paint(); follow(id);
-    if (!sent) { if (!c.err) void Promise.resolve(c.reading).then(() => read(id, true)); return; }
-    // The agent's turn ended with the card; a message from the owner is what lets it go on. The key name only.
-    try { if (!(await ctx?.send?.(`I submitted ${d.key}.`))) throw Error('unsent'); } catch (_) { ctx?.toast?.('!', `Submitted. Tell ${d.requester} to go on.`); }
+    if (!sent) { if (!c.err || c.tell) void Promise.resolve(c.reading).then(() => read(id, true)); return; }
+    await tell();
   }
   function tap(act, id, ctx, card) { if (act === 'sr-submit') void submit(id, card.querySelector('input.sr-value'), ctx); }
   try {
