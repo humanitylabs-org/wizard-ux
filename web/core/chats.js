@@ -875,7 +875,8 @@ window.WizCore.chats = function createChats(H) {
       const w = W[id], c = CH[id], turned = !!by && id !== by; // another window put another draft here
       if (!w || w.thread !== '__new__' || c.draftFor !== 'new' || INC?.active(id)) continue;
       if (!turned && kept(c.draft) === kept(d.text) && ids(c.files) === ids(d.files)) { refreshReply(id); continue; }
-      c.draftFor = ''; c.draft = ''; c.files = []; if (turned) c.newModel = null; // a model picked there was for the draft that left
+      const loading = turned ? [] : (c.files || []).filter(f => f?.uploading); // not in the saved draft yet: an edit elsewhere keeps them
+      loadDraft(w); c.files.push(...loading); if (turned) c.newModel = null; // a model picked there was for the draft that left
       const el = elOf(id); if (el) delete el.dataset.draftFor;
       renderChats(w);
     }

@@ -21,7 +21,7 @@ function shell(windows) {
   for (const [id, w] of Object.entries(windows)) { W[id] = { id, thread: '__new__', ...w }; CH[id] = {}; els[id] = { dataset: {} }; }
   const winAgent = w => w.agent || null, draftKey = w => w.thread === '__new__' ? (winAgent(w) ? 'agentnew:' + winAgent(w) : 'new') : 'direct:' + w.thread;
   Object.assign(ctx, { KIT, W, CH, INC: null, SAVED_NEW: /^new(:[a-z0-9]{4,40})?$/, elOf: id => els[id],
-    renderChats: w => { painted.push(w.id); load(w.id); }, refreshReply: id => cards.push(id) });
+    renderChats: w => { painted.push(w.id); if (CH[w.id].draftFor !== draftKey(w)) load(w.id); els[w.id].dataset.draftFor = CH[w.id].draftFor; }, loadDraft: w => load(w.id), refreshReply: id => cards.push(id) });
   const load = id => { const k = draftKey(W[id]), d = KIT.drafts.get(k); Object.assign(CH[id], { draftFor: k, draft: d.text, files: d.files }); els[id].dataset.draftFor = k; };
   vm.runInContext(cut('  function untouchedNotif', '  // Remove legacy saved slots') + cut('  let liveBy = ', '  // Chats lists show new chats still') + ';this.rotateNew=rotateNew', ctx);
   const save = (id, text, files = CH[id].files) => { CH[id].draft = text; CH[id].files = files; KIT.drafts.set(draftKey(W[id]), text, files); };
@@ -52,6 +52,17 @@ test('typing and sending in one window reach the other; the one typed in is neve
   assert.deepEqual(f.CH.chats.newModel, { model: 'm' }, 'an edit keeps the picked model');
   f.KIT.drafts.clear('new'); f.CH.app.draft = ''; f.CH.app.files = []; await settle(); // sent
   assert.deepEqual(f.see('chats'), ['', '']);
+});
+test('a file still uploading in one window stays there when the words are edited in the other', async () => {
+  const f = shell({ chats: {}, app: {} });
+  put(f, 'new', 'B'); f.load('chats'); f.load('app'); await settle();
+  const up = { key: 'k', uploading: true }; f.CH.chats.files.push(up);
+  f.save('app', 'Words B, more'); await settle();
+  assert.equal(f.CH.chats.draft, 'Words B, more'); assert.equal(f.CH.chats.files[0], up, 'the same object the upload finishes on');
+  Object.assign(up, { id: 'photo-1', uploading: false }); f.save('chats', f.CH.chats.draft); await settle();
+  assert.equal(f.CH.app.files.map(x => x.id).join(), 'photo-1', 'once uploaded it shows in both');
+  put(f, 'new:cccc', 'C'); f.CH.chats.files.push({ key: 'k2', uploading: true }); f.ctx.rotateNew('new:cccc', 'app'); await settle();
+  assert.equal(f.CH.chats.files.length, 0, 'never moved to another draft');
 });
 test('the same words with another card, and a card removed in one window, show in the other', async () => {
   const f = shell({ chats: {}, app: {} });
