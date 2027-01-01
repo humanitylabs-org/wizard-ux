@@ -1681,7 +1681,8 @@
     });
   }
   // The shell is about to load a page in this window itself (location.replace keeps src as it was): see trackNav.
-  const expectLoad = frame => { const st = frames.get(frame); if (st) st.navExpect = true; };
+  // `url`: where it goes, so a new `#place` in the same document keeps the page's channel (browser-boundary.js moving).
+  const expectLoad = (frame, url) => { const st = frames.get(frame); if (!st) return; st.navExpect = true; window.WizBrowserBoundary?.moving?.(frame, url); };
   window.WizAppServices = Object.freeze({ bindHold, tookHold, expectLoad, fresh: Object.freeze({ tick: freshTick, tool: freshTool, look: lookTick }), voiceCommand, runVoiceCommand, authorized: frame => { const st = frames.get(frame); return valid(st, st?.doc); }, version: VERSION, claimShare, attach, connect, back, home, guardBack, ownsThreadLink, appsClosed, trackOpenApps,
     titlebar: Object.freeze({ render: renderTools }),
     menu: Object.freeze({ of: menuOf, onBar: menuOnBar }), // an app's own bar-tile menu (wizard-ux issues 2854, 2860)

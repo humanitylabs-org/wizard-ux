@@ -558,7 +558,7 @@
     if (!app || !frame || typeof path !== 'string' || !policy.within(path, app.url)) return false;
     checkpoint();
     if (chats?.isHosted(wid)) chats.threadBack(threadWindow);
-    try { window.WizAppServices?.expectLoad?.(frame); } catch (_) {}
+    try { window.WizAppServices?.expectLoad?.(frame, path); } catch (_) {}
     frame.src = new URL(path, location.origin).href;
     return true;
   };

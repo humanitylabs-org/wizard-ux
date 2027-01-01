@@ -269,6 +269,7 @@
     const v = ['x', 'y', 'w', 'h'].map(k => Math.round(Number(b[k])));
     return v.every(n => Number.isFinite(n) && Math.abs(n) <= 20000) && v[2] > 0 && v[3] > 0 ? Object.freeze({ x: v[0], y: v[1], w: v[2], h: v[3] }) : null;
   };
+  const STILL_MS = 5000; // how long a busy page may take to say it is still the same document
   const newChannel = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36));
   const opaqueFrame = f => !!f && f.tagName === 'IFRAME' && f.hasAttribute('sandbox') && !String(f.getAttribute('sandbox')).split(/\s+/).includes('allow-same-origin') && !f.hasAttribute('srcdoc');
   const connected = st => !!st && st.frame.isConnected && sessions.get(st.frame) === st;
@@ -282,7 +283,7 @@
   }
   function revoke(st) {
     for (const [id, wait] of pending) if (wait.st === st) { clearTimeout(wait.timer); pending.delete(id); wait.resolve({ status: 'stale' }); }
-    st.channel = newChannel(); st.ready = false; st.href = ''; st.backPending = false; st.inflight = 0; st.netInflight = 0; st.appKeys = [];
+    st.channel = newChannel(); st.ready = false; clearTimeout(st.still); st.still = 0; st.moving = false; st.href = ''; st.backPending = false; st.inflight = 0; st.netInflight = 0; st.appKeys = [];
     // A new document: whatever field it had focused is gone, and old dictation seals no longer match (gen).
     st.gen = (st.gen || 0) + 1; if (st.field) { st.field = false; fieldChanged(); }
     if (st.orbLift || st.orbAside) { st.orbLift = 0; st.orbAside = false; orbChanged(st.frame); } // a new document says it again
@@ -369,9 +370,19 @@
     // not listed never reached the app's server (it came on a channel this load had already ended), so the page sends it
     // again. Kept per frame, not per session, so a frame attached again still lists what its old session took.
     const hello = () => { const took = [...tookOf(frame)]; revoke(st); tooks.set(frame, new Set()); st.appSent = appOn(st); send(st, 'hello', { ...helloMsg(st), took }); };
-    st.detach = () => { if (sessions.get(frame) !== st) return; frame.removeEventListener('load', hello); revoke(st); sessions.delete(frame); };
+    // A link to one item gives an open app a new `#place` (moving(), set by the shell just before): the frame fires load
+    // though its document is the same, and a new channel would cut off what the app is reading (wizard-os issue 2017).
+    // So the document is asked first. The question names no channel: only the document that has it can answer with it,
+    // and then everything stays as it was. A new document answers `boot`, one that says nothing in time gets its hello.
+    const load = () => {
+      if (!st.moving || !st.ready) return hello();
+      st.moving = false; clearTimeout(st.still); st.ask = (st.ask || 0) + 1;
+      st.still = setTimeout(hello, STILL_MS);
+      try { frame.contentWindow.postMessage({ type: TYPE, version: VERSION, op: 'still', ask: st.ask }, '*'); } catch (_) { hello(); }
+    };
+    st.detach = () => { if (sessions.get(frame) !== st) return; frame.removeEventListener('load', load); revoke(st); sessions.delete(frame); };
     sessions.set(frame, st);
-    frame.addEventListener('load', hello); hello();
+    frame.addEventListener('load', load); hello(); st.hello = hello;
     return st.detach;
   }
   // A layout that shows an app beside the chat (AI apps) keeps its workspace `hidden` and draws it all the same
@@ -417,7 +428,7 @@
     const st = [...sessions.values()].find(s => s.frame.contentWindow === e.source);
     if (!connected(st)) return;
     // A client that loaded after our hello asks for one; it gets a fresh hello on the current channel.
-    if (d.op === 'boot') { if (!st.ready) { st.appSent = appOn(st); send(st, 'hello', helloMsg(st)); } return; }
+    if (d.op === 'boot') { if (st.still) st.hello(); else if (!st.ready) { st.appSent = appOn(st); send(st, 'hello', helloMsg(st)); } return; }
     if (d.channel !== st.channel) return;
     if (d.op === 'ready') {
       st.ready = true;
@@ -430,6 +441,10 @@
       if (st.appearance) send(st, 'theme', { appearance: st.appearance, layer: st.layer || null });
       if (st.orbSpot) send(st, 'orb.spot', { box: st.orbSpot });
       try { window.WizAppearance?.sync?.(); } catch (_) {}
+      return;
+    }
+    if (d.op === 'still') {
+      if (st.still && d.ask === st.ask) { clearTimeout(st.still); st.still = 0; st.href = typeof d.href === 'string' && d.href.length <= 2048 ? d.href : ''; }
       return;
     }
     if (d.op === 'field.focus') {
@@ -841,6 +856,8 @@
     ready: frame => { const st = sessions.get(frame); return !!(connected(st) && st.ready); },
     // The address the ready document says it has ('' when none): a claim, not a proof (see app-services.js reloadOwn).
     said: frame => { const st = sessions.get(frame); return connected(st) && st.ready && typeof st.href === 'string' ? st.href : ''; },
+    // The shell is about to take this window to `url` itself. One with a `#place` may stay in the same document: see attach.
+    moving(frame, url) { const st = sessions.get(frame); if (st) st.moving = /#/.test(String(url || '')); },
     // Which document is in the frame now (it changes on every load): a long request checks it is still the same one.
     gen: frame => { const st = sessions.get(frame); return connected(st) ? st.gen : null; },
     attach,
