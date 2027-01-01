@@ -447,6 +447,9 @@ test('switcher under its button: only in AI Chats with the switch on; same rows 
   assert.deepEqual(panel.querySelector('.ap-body').querySelectorAll('button').map(words), ['Local Wizard', 'Other Wizard', 'Add a Wizard', 'Manage Wizards']);
   control.getBoundingClientRect = () => ({ left: 40, bottom: 50, width: 44 }); b.win.dispatchEvent(new Event('resize'));
   assert.deepEqual([panel.style['--drop-x'], panel.style['--drop-y']], ['40px', '50px'], 'follows a turned phone');
+  control.getBoundingClientRect = () => ({ left: 0, bottom: 0, width: 0 }); b.w.add({ name: 'Third', url: 'https://third.test' });
+  assert.equal(b.body.querySelector('.wz-workspaces-panel'), null, 'the button went: closed, no error'); control.getBoundingClientRect = () => ({ left: 12, bottom: 56, width: 44 });
+  control.dispatchEvent(new Event('click'));
   b.stack.at(-1)(); assert.equal(b.body.querySelector('.wz-workspaces-panel'), null, 'Back closes it'); assert.equal(b.w.snapshot().active, 'this');
   control.dispatchEvent(new Event('click')); b.body.querySelector('[data-workspace-id="other"]').dispatchEvent(new Event('click'));
   await new Promise(r => setImmediate(r)); assert.match(b.nav[0], /^https:\/\/other\.test\//);

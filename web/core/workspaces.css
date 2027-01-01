@@ -103,7 +103,7 @@ html:root .is-drop .wz-workspaces-words { gap:0; }
 html:root .is-drop .wz-workspaces-words b { font-weight:400; }
 html:root .is-drop .wz-workspaces-words small { font-size:.75rem; }
 html:root .is-drop .wz-workspaces-item[aria-checked="true"] b { color:var(--wz-accent); font-weight:600; }
-html:root .is-drop .wz-workspaces-item.is-off { color:var(--ap-ink-3) !important; }
+html:root .is-drop :is(.wz-workspaces-item.is-off, .wz-workspaces-gone .wz-workspaces-item) { color:var(--ap-ink-3) !important; }
 html:root .is-drop .wz-workspaces-avatar { width:24px; height:24px; box-sizing:border-box; border:1px solid var(--ap-line); border-radius:7px; background:color-mix(in srgb, var(--ap-ink) 8%, var(--wz-panel, var(--bg))); color:var(--ap-ink-2); font-size:.75rem; }
 html:root .is-drop .wz-workspaces-item[aria-checked="true"] .wz-workspaces-avatar { color:var(--wz-accent); }
 html:root .is-drop .wz-workspaces-avatar svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }

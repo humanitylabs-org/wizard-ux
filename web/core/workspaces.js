@@ -558,9 +558,9 @@
   }
   // Where the button is now; a turned phone moves it, and the menu follows.
   function dropPlace(panel, anchor) {
-    const r = anchor.getBoundingClientRect(); if (!r.width) { close(); return; }
+    const r = anchor.getBoundingClientRect(); if (!r.width) { close(); return false; }
     panel.style.setProperty('--drop-x', r.left + 'px'); panel.style.setProperty('--drop-y', r.bottom + 'px');
-    window.WizCore?.phoneBar?.point?.(panel, anchor);
+    window.WizCore?.phoneBar?.point?.(panel, anchor); return true;
   }
   const initial = name => (text(name).match(/[\p{L}\p{N}]/u)?.[0] || 'W').toUpperCase();
   function openPicker(anchor, refresh = false) {
@@ -614,8 +614,8 @@
     }
     shown.append(error);
     if (drop) {
-      dropPlace(shown, anchor); panel.scrollTop = scrolled;
-      window.addEventListener('resize', () => dropPlace(shown, anchor), { signal: overlay.abort.signal });
+      const { signal } = overlay.abort; if (!dropPlace(shown, anchor)) return; // (the button is gone: closed)
+      panel.scrollTop = scrolled; window.addEventListener('resize', () => dropPlace(shown, anchor), { signal });
     }
     (panel.querySelector('[aria-checked="true"]') || add).focus?.({ preventScroll: true });
   }

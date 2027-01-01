@@ -81,7 +81,8 @@ const say = m => console.log('ok', m);
         assert.equal(m.anim, o.still ? 'none' : 'wzPickerDown');
         assert.deepEqual(m.rows.map(r => r.text), ['Studio', ...(saved ? ['Studio Mac', 'Not reachable (1)'] : []), 'Add a Wizard', ...(o.app ? ['Enter an address instead'] : []), ...(saved ? ['Manage Wizards'] : [])], tag);
         assert.equal(m.rows[0].checked, 'true');
-        if (saved) { await v.pg.locator('.is-drop .wz-workspaces-fold').tap(); await v.pg.waitForTimeout(100); const f = await read(v.pg); placed(f, tag + ' unfolded'); assert.match(f.rows.find(r => r.text === 'Old laptop').line, /Not reachable/); await shot(v.pg, tag + '-unfolded'); }
+        if (saved) { await v.pg.locator('.is-drop .wz-workspaces-fold').tap(); await v.pg.waitForTimeout(100); const f = await read(v.pg); placed(f, tag + ' unfolded'); assert.match(f.rows.find(r => r.text === 'Old laptop').line, /Not reachable/);
+          const ink = await v.pg.evaluate(() => ['remote-mac', 'remote-old'].map(id => getComputedStyle(document.querySelector(`.is-drop [data-workspace-id="${id}"] b`)).color)); assert.notEqual(ink[0], ink[1], tag + ': an unreachable Wizard stays muted'); await shot(v.pg, tag + '-unfolded'); }
         await v.done(); say(tag);
       }
     // A long list scrolls inside, every choice reachable, and a repaint keeps the place; a turned phone moves it.
