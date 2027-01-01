@@ -16,7 +16,7 @@ Every screen, Settings page and feature switch of the Wizard interface (the phon
 ## Screens
 
 - **Home**: The start screen: Working, Ready, Resources bars, your apps. Desktop: AI apps view: close the open chat (✕, Esc or ⌥`) for the empty Home: message box, orb, pinned apps; Desks view: the house, top left (⌥`). Phone: Home in the bottom bar. Hold the Messenger tile to pin another app; swipe the Apps tile sideways for your last two apps.
-- **Chats**: Agent chats: Inbox, Sent, Archived; Search, Filter (sorts too). + New chat. Hold or right-click a chat: Pin, Rename, Mark unread, Snooze, Archive/Restore. Desktop: AI apps view: the chats sidebar on the left (search ⌥K, + New chat ⌥N); Desks view: the Inbox count in the top bar (⌥I). Phone: Chats in the bottom bar, or hold the orb and say 'chats'.
+- **Chats**: Agent chats: Inbox, Sent, Archived; Search, Filter (sorts too). + New chat. Hold or right-click a chat: Pin, Rename, Mark unread, Snooze, Archive/Restore. Desktop: AI apps view: chats sidebar on the left (search ⌥K, + New chat ⌥N); Desks view: the Inbox count in the top bar (⌥I). Phone: Chats in the bottom bar, or hold the orb and say 'chats'.
 - **Work**: Chats opened at a section (a link to Working, Ready, Archive …).
 - **Chats › Errors**: Chats whose last reply failed, with Retry (and why, with Why a reply failed on).
 - **Chats › Working**: Chats where the agent is still working; order set in Settings › Chats & app screens › Working threads.
@@ -41,10 +41,10 @@ Every screen, Settings page and feature switch of the Wizard interface (the phon
 - **Apps view**: A view where every open app has its own full-screen window, with a + sheet listing Open, Installed and Get more apps.
 - **Orb view**: A view where your apps float as satellites around the orb (phone Home and a desktop scene).
 - **Desktop top bar (Desks view)**: Left: Home and your desks (+ New desktop). Right: search (⌥Space, also ⌘K), Talk about this (⌥S), Tell the computer (⌥C), Dictate (⌥D), New voice chat (⌥V), the Inbox count (⌥I, opens Chats), Settings (⌥,), Keys guide (⌥/). The AI apps view has no top bar.
-- **Desks (phone) / desktops**: Separate spaces for apps and chats. Phone: swipe the orb sideways or tap the dots under it (long-press: all). Desktop (Desks view): the desks in the top bar, + New desktop; ⌥` or ⌥1 Home, ⌥2–⌥9 the next desks.
-- **Phone orb**: Tap: talk to Wizard (tap again to send). Hold: a command for the phone (e.g. 'calendar', 'next desk', 'settings'). Swipe up: apps; down: hide the bars; sideways: desks. While recording: Cancel, Pause, Screenshot, Attach.
+- **Desks (phone) / desktops**: Spaces for apps and chats. Phone: swipe the orb sideways or tap the dots under it (long-press: all). Desktop (Desks view): the desks in the top bar, + New desktop; ⌥` or ⌥1 Home, ⌥2–⌥9 the next desks.
+- **Phone orb**: Tap: talk to Wizard (tap again to send). Hold: a command for the phone ('calendar', 'next desk', 'settings'). Swipe up: apps; down: hide the bars; sideways: desks. While recording: Cancel, Pause, Screenshot, Attach.
 - **Spaces**: Named groups of chats you make (a chat can be in several); pick one in Chats' Focus strip. Ask the agent to make or fill a Space. Spaces are the channels (Chats › Tags tab at the bottom).
-- **Snooze and Archive**: From a chat's menu (long-press or right-click): Snooze hides it until a time you pick (Chats › Snoozed); Archive files it (Chats › Archive); Restore brings either back. One-tap Snooze parks it at Ready's bottom.
+- **Snooze and Archive**: From a chat's menu (long-press or right-click): Snooze hides it until a time you pick (Chats › Snoozed); Archive files it (Chats › Archive); Restore brings it back. One-tap Snooze parks it at Ready's bottom.
 - **Update card**: At the top of Settings (and a small pop-up on Home): Interface updated · Reload, or WizardOS update · Install / Install now, or Updating WizardOS… with progress.
 - **My skin**: Your own skin, made with + New skin in Settings › Appearance › Skins; ask the agent to change it ('make my chat text a little bigger').
 
@@ -194,6 +194,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Reply while offline**: Sends on reconnect.
 - **Scheduled app checks**: Reads one thing from one app on a timer, no agent run. Only the owner can approve one; you can't. Where: Settings › Schedules › App checks.
 - **Send chat files in fewer taps**: Share on file cards; Messages + takes chat files.
+- **Set up an external drive**: Photos to USB.
 - **USB phone**: usb_phone_* tools for the main agent.
 - **Voice calls in apps**: Voice calls.
 - **Working chats in Inbox**: At its bottom.
@@ -269,7 +270,7 @@ No longer switches (owners and old chats may still name them):
 
 - **Turn on a new feature (or get them first)?** Settings › About & updates › Channel › For testers (if not already), then Settings › Try new features › the feature's switch.
 - **Turn on Channels?** Nothing to turn on: in Chats tap Folders (Inbox · Folders · Sent); your channels and General are there. (Older boxes: Channels / Activity tabs at the top.)
-- **Make Wizard update automatically?** Settings › About & updates › Updates › Automatic (installs overnight, never during a chat). For apps: Settings › About & updates › Apps › Automatic (checks and updates apps every hour).
+- **Make Wizard update automatically?** Settings › About & updates › Updates › Automatic (installs overnight, never during a chat). For apps: Settings › About & updates › Apps › Automatic (updates apps every hour).
 - **Is my Mac app (Wizard for Mac) up to date?** Wizard for Mac only: Settings › About & updates › Wizard for Mac shows its version; Check for updates, Update and restart (a ready one), Download (a full release).
 - **Update now?** When an update is ready, the card at the top of Settings shows Install (or Install now); tap it. 'Interface updated · Reload' just reloads the screen.
 - **Use Wizard on my phone?** Settings › Phones & devices: scan its QR code with the Wizard phone app (needs Tailscale).

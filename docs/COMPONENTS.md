@@ -62,10 +62,10 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Projects | `WizCore.projectNote` (`chats-projects.js`) |
 | A chat's linked tasks | `WizCore.taskLinks` (`chats-tasklinks.js`) |
 | List pill bar | `WizCore.pillBar` (`chats-sent.js`): phone+desk; place() centres, placeLike() app tabs; Sent Archived fold |
-| Bound-view handle (3 intro glows) | `WosSkinHost` built-in (`edge-peek.js`), host storage |
-| Repaint changed nodes | `WosMorph.morph` (`own`,`stay`) |
+| Bound-view handle (3 glows) | `WosSkinHost` built-in (`edge-peek.js`), host storage |
+| Repaint changes | `WosMorph.morph` (`own`,`stay`) |
 | Mic,retry,model,place | `WosChatPower` (`chat-power.js`;`chanOwnPost`/`chanModel`/`landAt`/`paintJump`/`jumpBand`); `voice.reply/onTap`→`recordReply`; `WosModels` (`foreignApp`,`reconnect`,`guide`,`signinHtml`); `WosErrors`;`WosWork`; `WizCore` (`chats.js` `fitLabel`,`.css` `lab-row`) |
-| Text/media | `WosChat` (`chat-kit.js`: `helm`,`actionIds`,`tweakIds`/`buttonGroups`(`act`,`pri`)->`WosActionCards`(all),`md`(+paths)/`noteMedia`,`copyRich`(+md)/`selectionParts`,`saveFile`,`drafts.keys`) |
+| Text/media | `WosChat` (`chat-kit.js`: `helm`,`actionIds`,`tweakIds`/`buttonGroups`(`act`,`pri`)->`WosActionCards`,`WosExternalDrive`,`md`(+paths)/`noteMedia`,`copyRich`(+md)/`selectionParts`,`saveFile`,`drafts.keys`) |
 | Spaces / Focus | `WizLive.prefOps` (`spaces`), `WizLive.spaceSessions(ids)` ([details](component-contract-details.md)) |
 | Pins: menu / opt-in row buttons | `WosChatPins` (`chat-pins.js`) |
 | Snooze thread/message: relative dates, Someday, Other date last | `WosBoomerang` (`scheduled-reminders.js`) on one scheduler; Settings → Schedules `WosSchedules` +app checks `WosAppChecks` |
