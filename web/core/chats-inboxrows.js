@@ -626,9 +626,15 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
    * is over and its status line is Done, FYI or none. Not finished: a chat that needs him, asks his call, failed, could
    * not start (queued for AI access) or waits on a follow-up, a pinned or snoozed one, and one he put in Inbox himself. Off: false for every row. */
   const doneFoldOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/done-collapsed'); } catch (_) { return false; } };
+  // The quiet row itself: "Done · N", its chats under it once opened.
+  const ibFold = (key, word, n, open, inner) => `<section class="ch-sec ch-act ch-ib${open ? ' open' : ''}" data-sec="${key}"><button class="ch-sec-h" data-sectoggle="${key}" aria-expanded="${open}" aria-label="${word}, ${n} chat${n === 1 ? '' : 's'}"><span>${word} · ${n}</span><i aria-hidden="true"></i></button>${open ? inner() : ''}</section>`;
   function ibDone(x, place, asleep) {
-    const s = x.s, M = window.WizChatsListModel;
-    if (!s || x.r || x.n || x.att || x.pin || asleep.has(s.id) || actNeeds(s) || isWorking(s) || M.isRunWorking?.(s) || M.followUpWaiting?.(s)) return false;
+    return !!x.s && !(x.r || x.n || x.att || x.pin || asleep.has(x.s.id)) && ibFinished(x.s, place);
+  }
+  // The chat itself is finished (the rule above), wherever it is listed: a project's own lists ask this too (chats-projects.js inOrder).
+  function ibFinished(s, place) {
+    const M = window.WizChatsListModel;
+    if (actNeeds(s) || isWorking(s) || M.isRunWorking?.(s) || M.followUpWaiting?.(s)) return false;
     if (['failed', 'interrupted', 'queued'].includes(s.status) || place?.placed?.(s) || place?.vote?.(s) === 'inbox') return false;
     return ['done', 'fyi'].includes(attOf(s)?.state || 'done');
   }
@@ -734,7 +740,7 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
     if (done.length) {
       const live = list => list.filter(x => !done.includes(x)), open = !!chatVars.secOpen.inboxDone;
       if (att) att.list = live(att.list); else inbox = live(inbox);
-      tail += `<section class="ch-sec ch-act ch-ib${open ? ' open' : ''}" data-sec="inboxDone"><button class="ch-sec-h" data-sectoggle="inboxDone" aria-expanded="${open}" aria-label="Done, ${done.length} chat${done.length === 1 ? '' : 's'}"><span>Done · ${done.length}</span><i aria-hidden="true"></i></button>${open ? `<div class="ch-sec-b">${page('inboxDone', done)}</div>` : ''}</section>`;
+      tail += ibFold('inboxDone', 'Done', done.length, open, () => `<div class="ch-sec-b">${page('inboxDone', done)}</div>`);
     }
     if (att) return (work.length ? sec('working', 'Working', work.length, () => work.map(s => ibThreadRow(s, 0)).join(''), chatVars.secOpen.working !== false, false) : '')
       + (att.list.length || att.feed.length ? sec('ready', 'Inbox', inboxN, () => (att.list.length ? '' : empty) + attBody(c, att, row), chatVars.secOpen.ready !== false) : drafts ? '' : empty) + tail
@@ -779,7 +785,15 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
     let proj = false; try { proj = !!window.WizCore?.projectsOn?.(); } catch (_) {}
     const label = (feed?.general ? (proj ? 'Other' : 'General') : (chanFace(feed?.name || '').label || feed?.name || '')), ids = ibInboxIds();
     if (!list.length) return `<div class="ch-empty ch-ib-empty"><b>No chats in ${esc(label)}</b><span>Chats you move to ${esc(label)} land here.</span></div>`;
-    return `<section class="ch-sec ch-act ch-ib ch-tb-main ch-ib-tag open" data-sec="tag-view"><div class="ch-sec-b">${list.map(s => ibThreadRow(s, 0, null, null, { from: label, word: ibPlaceWord(s, ids), name: feed?.general ? '' : feed?.name || '' })).join('')}</div></section>`;
+    const row = s => ibThreadRow(s, 0, null, null, { from: label, word: ibPlaceWord(s, ids), name: feed?.general ? '' : feed?.name || '' }), rowsOf = l => `<div class="ch-sec-b">${l.map(row).join('')}</div>`;
+    // Projects with Smart inbox on (humanitylabs-org/wizard-ux#3443): Other, the chats in no project, in a project's own order.
+    const by = feed?.general ? window.WizCore?.projectOrder?.(list) : null;
+    if (by) {
+      const top = [...by.needs, ...by.running, ...by.news], fold = (k, t, l) => (l.length ? ibFold(k, t, l.length, !!chatVars.secOpen?.[k], () => rowsOf(l)) : '');
+      if (!top.length && !by.done.length && !by.snoozed.length) return `<div class="ch-empty ch-ib-empty"><b>Nothing open in ${esc(label)}</b><span>Its finished chats are in Archived.</span></div>`;
+      return (top.length ? `<section class="ch-sec ch-act ch-ib ch-tb-main ch-ib-tag open" data-sec="tag-view">${rowsOf(top)}</section>` : '') + fold('otherDone', 'Done', by.done) + fold('otherSnoozed', 'Snoozed', by.snoozed);
+    }
+    return `<section class="ch-sec ch-act ch-ib ch-tb-main ch-ib-tag open" data-sec="tag-view">${rowsOf(list)}</section>`;
   }
   function inboxRowsClick(e, w) {
     if (!w || w.thread) return false;
@@ -801,5 +815,5 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
   function inboxRowsFacts() { return ibFacts(); }
   // The row menu's word for a thread's pin (core/chats.js openRowSheet): Pin to top while the switch is on.
   function ibPinWord(pinned) { return pinned ? 'Unpin' : 'Pin to top'; }
-  return { archivedRowsBody, ibLine, ibMark, ibNeeds, IB_PIN_MARK, ibPinWord, ibPlaceWord, ibRecArchive, ibRecRow, ibRow, ibTagFace, ibThreadRow, inboxRowsBody, inboxRowsClick, inboxRowsFacts, tagRowsBody };
+  return { archivedRowsBody, ibFinished, ibLine, ibMark, ibNeeds, IB_PIN_MARK, ibPinWord, ibPlaceWord, ibRecArchive, ibRecRow, ibRow, ibTagFace, ibThreadRow, inboxRowsBody, inboxRowsClick, inboxRowsFacts, tagRowsBody };
 };

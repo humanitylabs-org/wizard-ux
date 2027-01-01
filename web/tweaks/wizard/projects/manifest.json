@@ -1,7 +1,7 @@
 {
   "id": "wizard/projects",
   "name": "Projects",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "author": "wizard",
   "reason": "preference",
   "apiVersion": 1,
@@ -18,8 +18,9 @@
     "humanitylabs-org/wizard-ux#3377",
     "humanitylabs-org/wizard-ux#3382",
     "humanitylabs-org/wizard-ux#3384",
-    "humanitylabs-org/wizard-ux#3380"
+    "humanitylabs-org/wizard-ux#3380",
+    "humanitylabs-org/wizard-ux#3443"
   ],
   "filed_by": "Miguel",
-  "description": "Off (the default), Chats opens on your Inbox and keeps its Folders. On, Chats opens on Projects: New project on top, a card for each project with its chats and what needs you. Chats in no project stay in Inbox, Sent, Archived and Search, and under Other in the Chats menu. A project you pin also stays on top of Inbox, lined up with your chats. A project is one conversation with its own instructions, memory and threads beside it. New chats can start in a project, and any chat can move to one. Inbox and Sent stay one tap away; with Smart inbox on, each chat a project starts for you comes to Inbox, and the project's summary of them stays in the project. Your folders become projects and keep their chats."
+  "description": "Off (the default), Chats opens on your Inbox and keeps its Folders. On, Chats opens on Projects: New project on top, a card for each project with its chats and what needs you. Chats in no project stay in Inbox, Sent, Archived and Search, and under Other in the Chats menu. A project you pin also stays on top of Inbox, lined up with your chats. A project is one conversation with its own instructions, memory and threads beside it. New chats can start in a project, and any chat can move to one. Inbox and Sent stay one tap away; with Smart inbox on, each chat a project starts for you comes to Inbox, the project's summary of them stays in the project, and a project's threads and Other are sorted as Inbox is: what needs you first, then running, Done folded into one line, old ones in Archived. Your folders become projects and keep their chats."
 }

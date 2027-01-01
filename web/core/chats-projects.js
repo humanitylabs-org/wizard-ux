@@ -26,7 +26,7 @@ window.WizCore.projectNote = {
     return m ? `${i ? i + '\n\n' : ''}## Memory\n${m}` : i;
   },
 };
-window.WizCore.chatsParts.projects = function ({ ago, AGS, attOf, CH, ch, chanAt, chanElsewhere, chanFace, chanFeedRows, chanModelEmoji, chanOpen, channelsFor, chanStore, CHAN_STORE_MAX, chatsBack, chatVars, clip, closeSpacePicker, elOf, esc, H, ibLine, ibNeeds, ibTagFace, inChannel, isWorking, KIT, LIVE, norm, openChannelSheet, openChat, openNewDraft, OUTBOX, owner, pinMark, renderChatList, renderThreadLive, renderThreadNow, rowAgent, saveDraft, setDraft, spaceAgent, spaces, storeAgent, toast, W, winAgent }) {
+window.WizCore.chatsParts.projects = function ({ ago, AGS, attOf, CH, ch, chanAt, chanElsewhere, chanFace, chanFeedRows, chanModelEmoji, chanOpen, channelsFor, chanStore, CHAN_STORE_MAX, chatsBack, chatVars, clip, closeSpacePicker, elOf, esc, H, ibFinished, ibLine, ibNeeds, ibTagFace, inChannel, isWorking, KIT, LIVE, norm, openChannelSheet, openChat, openNewDraft, OUTBOX, owner, pinMark, renderChatList, renderThreadLive, renderThreadNow, rowAgent, saveDraft, setDraft, spaceAgent, spaces, storeAgent, toast, W, winAgent }) {
   const DONE_SHOWN = 8, WIDE = 900;
   const NOTE = window.WizCore.projectNote;
   const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
@@ -124,6 +124,22 @@ window.WizCore.chatsParts.projects = function ({ ago, AGS, attOf, CH, ch, chanAt
     if (s.archived) return 'done';
     if (ibNeeds(s)) return 'needs';
     return isWorking(s) || window.WizChatsListModel?.isListWorking?.(s) ? 'running' : 'done';
+  }
+  /* Smart inbox on (wizard-ux issue 3443): a project's chats, and Other's (tagRowsBody, core/chats-inboxrows.js), stand in
+   * the Inbox's own order, each list newest first as given: needs you, running, then `news` (an FYI he has not marked done,
+   * a failed run, his call, one he pinned or put in Inbox himself), and folded away done and snoozed. A chat he archived,
+   * or Auto-archive after took (WizCore.autoArchived, issue 3395), is in Archived and not here. null = Smart inbox off. */
+  const smart = () => { try { return !!window.WizChatsListModel?.smartInboxOn?.(document.documentElement.dataset.tweaks); } catch (_) { return false; } };
+  function inOrder(list) {
+    if (!on() || !smart()) return null;
+    const C = window.WizCore, place = C.inboxPlace?.() || null, pin = C.inboxRowsFacts?.()?.pin, by = { needs: [], running: [], news: [], draft: [], done: [], snoozed: [] };
+    const fyi = s => attOf(s)?.state === 'fyi' && !LIVE.handled?.(s);
+    for (const s of list) {
+      if (!s.pj && (s.archived || C.autoArchived?.(s))) continue;
+      const k = stateOf(s);
+      by[k !== 'done' ? k : window.WizChatsListModel.deferred(s) ? 'snoozed' : fyi(s) || Number(pin?.(s)) > 0 || !ibFinished(s, place) ? 'news' : 'done'].push(s);
+    }
+    return by;
   }
   // A project's own chat has something for him: a decision, or a result still in Inbox. Its page offers Archive and Snooze then.
   const hasNews = s => { const k = stateOf(s); return k === 'needs' || (k === 'done' && !s.archived && inboxIds().has(s.id)); };
@@ -379,18 +395,21 @@ window.WizCore.chatsParts.projects = function ({ ago, AGS, attOf, CH, ch, chanAt
         : `<button type="button" class="ch-pjn-t${text ? '' : ' empty'}" data-pjedit="${k}">${esc(text || P.empty)}</button>`) + '</section>';
   }
   function threadList(c, v, list) {
-    const by = { needs: [], running: [], draft: [], done: [] };
-    for (const s of list) by[stateOf(s)].push(s);
+    const order = inOrder(list), by = order || { needs: [], running: [], draft: [], done: [] };
+    if (!order) for (const s of list) by[stateOf(s)].push(s);
     // A hold on the phone, a right-click or Shift+F10 on the desktop opens the chat's own actions menu, as in Inbox
     // (wizard-ux issues 3350, 3384; ROW_MENU, core/chats-rowacts.js).
     // One the box does not list yet (`pj`: a draft, or being sent) has none.
     const menu = s => (!s.pj ? ' data-pjhold aria-haspopup="dialog"' : '');
     const row = (s, k) => `<button type="button" class="ch-pjr" data-pjthread="${esc(s.id)}"${menu(s)} data-morph-key="pjr:${esc(s.id)}" data-pjstate="${k}"><i aria-hidden="true"></i><span><b>${esc(s.title || 'New chat')}</b><small>${esc(clip(lineOf(s, k), 120))}</small></span><time>${esc(ago(chanAt(s)))}</time></button>`;
-    const done = v.pjAll === c.id ? by.done : by.done.slice(0, DONE_SHOWN);
+    const part = k => (v.pjAll === c.id || k !== 'done' ? by[k] : by[k].slice(0, DONE_SHOWN)), rows = k => part(k).map(s => row(s, k)).join('');
+    const more = () => (part('done').length < by.done.length ? `<button type="button" class="ch-more" data-pjall>Show all ${by.done.length} done</button>` : '');
+    const group = ([k, t]) => (by[k]?.length ? `<div class="ch-pjg" data-pjgroup="${k}"><h4>${t}<small>${by[k].length}</small></h4>${rows(k)}</div>` : '');
+    // Smart inbox on: one quiet line each, closed until he opens it here (the Inbox's Done row, core/chats-inboxrows.js ibFold).
+    const fold = ([k, t]) => { const n = by[k].length, open = !!v.pjFold?.[`${c.id}:${k}`]; return n ? `<div class="ch-pjg ch-pjf${open ? ' open' : ''}" data-pjgroup="${k}"><button type="button" class="ch-pjo-h" data-pjfold="${k}" aria-expanded="${open}" aria-label="${t}, ${n} chat${n === 1 ? '' : 's'}"><span>${t} · ${n}</span><i aria-hidden="true"></i></button>${open ? rows(k) + (k === 'done' ? more() : '') : ''}</div>` : ''; };
+    const body = [['needs', 'Needs you'], ['running', 'Running'], ['news', 'Updates'], ['draft', 'Draft']].map(group).join('') + (order ? [['done', 'Done'], ['snoozed', 'Snoozed']].map(fold).join('') : group(['done', 'Done']) + more());
     return `<section class="ch-pjt" data-pjpart="threads"><header><h3>Threads</h3><button type="button" data-pjchat aria-label="New chat in this project">${PLUS}<span>New chat</span></button></header>`
-      + (list.length ? [['needs', 'Needs you', by.needs], ['running', 'Running', by.running], ['draft', 'Draft', by.draft], ['done', 'Done', done]].filter(([k]) => by[k].length).map(([k, t, rows]) => `<div class="ch-pjg" data-pjgroup="${k}"><h4>${t}<small>${by[k].length}</small></h4>${rows.map(s => row(s, k)).join('')}</div>`).join('')
-        + (done.length < by.done.length ? `<button type="button" class="ch-more" data-pjall>Show all ${by.done.length} done</button>` : '')
-        : '<p class="ch-pj-teach">Work this project starts shows up here, with what needs you on top.</p>') + '</section>';
+      + (body || `<p class="ch-pj-teach">${list.length ? 'Nothing open here. This project’s finished chats are in Archived.' : 'Work this project starts shows up here, with what needs you on top.'}</p>`) + '</section>';
   }
   // The tabs sit in the thread's own header; the desktop hides that one (its window has a title), so there they are a row.
   const tabsAt = html => (document.documentElement.dataset.shell === 'desktop' ? { head: '', bar: html } : { head: html, bar: '' });
@@ -448,6 +467,7 @@ window.WizCore.chatsParts.projects = function ({ ago, AGS, attOf, CH, ch, chanAt
     const th = hit('[data-pjthread]'); if (th) { openChat(id, th.dataset.pjthread, { via: 'link' }); return true; }
     if (hit('[data-pjchat]')) { void chatIn(w, c.id); return true; }
     if (hit('[data-pjall]')) { v.pjAll = c.id; renderThreadNow(w); return true; }
+    const fd = hit('[data-pjfold]'); if (fd) { const k = `${c.id}:${fd.dataset.pjfold}`; (v.pjFold ||= {})[k] = !v.pjFold[k]; renderThreadNow(w); return true; }
     const ed = hit('[data-pjedit]');
     if (ed) { const part = ed.dataset.pjedit, text = NOTE.split(c.note)[part]; (v.pjEdits ||= {})[c.id + ':' + part] ||= { id: c.id, part, text, base: text }; renderThreadNow(w); const ta = elOf(id)?.querySelector(`[data-pjtext="${part}"]`); if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } return true; }
     const no = hit('[data-pjcancel]'); if (no) { delete v.pjEdits?.[c.id + ':' + no.dataset.pjcancel]; renderThreadNow(w); return true; }
@@ -464,6 +484,6 @@ window.WizCore.chatsParts.projects = function ({ ago, AGS, attOf, CH, ch, chanAt
   // A project's main chat opened from anywhere (an Inbox row, a notification, its card) shows Chat, never the tab last
   // looked at here, so what it asks is in view (wizard-ux issue 3351). Back returns to the tab he left.
   function opened(wid, sid, back) { if (!back && isCoordinator(sid)) ch(wid).pjTab = 'chat'; }
-  try { window.WizCore.projectTitle = title; window.WizCore.projectNew = sid => on() && !!made()[sid]; window.WizCore.projectAgent = sid => made()[sid]?.a || ''; window.WizCore.projectArchived = archived; window.WizCore.projectStarted = started; window.WizCore.projectRecap = recap; } catch (_) {}
+  try { window.WizCore.projectTitle = title; window.WizCore.projectNew = sid => on() && !!made()[sid]; window.WizCore.projectAgent = sid => made()[sid]?.a || ''; window.WizCore.projectArchived = archived; window.WizCore.projectStarted = started; window.WizCore.projectRecap = recap; window.WizCore.projectOrder = inOrder; } catch (_) {}
   return { chosen, click, hello, homeBody, homeOn, inboxPins, isCoordinator, live, newPick, on, open, opened, page, painted, rec, settle, typed };
 };
