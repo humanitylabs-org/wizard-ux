@@ -253,6 +253,12 @@
       "kind": "read",
       "note": "Not reached by qa-instant-ui-taps, qa-offline-popup or qa-search-archive-routed (panel, write, stream or other app is not opened). Refused and collected, never answered, if a flow reaches it."
     },
+    "/wizard/v1/secret-requests": {
+      "status": "not-exercised",
+      "source": "web/core/secret-request.js",
+      "kind": "read+write",
+      "note": "Asked only while a credential request card is on screen and the wizard/chat-secret-requests switch is on; the QA harnesses never do that. Refused and collected, never answered, if a flow reaches it."
+    },
     "/wizard-os-home/store-install/_external-drive": {
       "status": "not-exercised",
       "source": "web/core/external-drive.js",

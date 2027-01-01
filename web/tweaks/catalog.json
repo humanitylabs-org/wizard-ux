@@ -35,6 +35,7 @@
     "wizard/scheduled-app-checks",
     "wizard/disk-space",
     "wizard/external-drive",
+    "wizard/chat-secret-requests",
     "wizard/usb-phone",
     "wizard/box-status"
   ],

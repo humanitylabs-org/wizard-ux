@@ -62,6 +62,10 @@ does always come from the app. A message is history: the card shows the item's c
 hidden from the text. Look: `web/core/action-cards.css`.
 
 - Tests: `tests/action-cards.test.mjs`; browser: `tests/qa-chat-action-cards.cjs`.
+- App `secret-drop` while the switch `wizard/chat-secret-requests` is on: a credential request (`WosSecretRequest`,
+  `web/core/secret-request.js`, secret-drop issue 3). Drawn only for an id the Agent Service made (its
+  `docs/secret-requests.md`); the value is encrypted in the browser and never enters a message, draft or storage.
+  Tests: `tests/secret-request-card.test.mjs`; browser: `tests/qa-chat-secret-request.cjs`.
 
 ## WIZARD_BUTTONS_V1: tap-to-answer buttons in a reply
 

@@ -46,6 +46,13 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
 
   const elOf = id => H.root().querySelector(`[data-chats="${id}"]`);
   const idOf = t => t.closest('[data-chats]')?.dataset.chats || '';
+  // Where a tap inside a reply sends its message: the thread's own agent, the way rowOf scopes it (the window's agent
+  // when it lists this id, else the id's owner).
+  function tapRoute(id, w, how) {
+    const wa = winAgent(W[owner(id)] || w), sid = w.thread;
+    const agent = (wa && LIVE.sessionFor && LIVE.sessionFor(sid, wa) ? wa : '') || (LIVE.agentOf && LIVE.agentOf(sid)) || '';
+    return { sid, agent, send: text => sendChat(id, text, how, null, { sid, away: true, ...(agent ? { agent } : {}) }) };
+  }
   /* Clicks inside a Chats window. Returns true when it handled the click. */
   function click(e, id) {
     // The lift of the hold that opened this sheet can land on one of its actions: only a new press picks one, in every
@@ -61,18 +68,15 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
     // A tweak card's switch: flips on this frame, Settings › Look's toggle underneath (core/settings.js tweakCardTap).
     const twk = e.target.closest('[data-chat-tweak]'); if (twk) { window.WosSettings?.tweakCardTap?.(twk, (i, t) => toast(i, t, 2400)); return true; }
     // An app's action card (wizard-ux issue 1463, core/action-cards.js): Approve, Edit, Open in app, Reject.
-    const act = e.target.closest('[data-action-card] [data-act]'); if (act) { window.WosActionCards?.tap?.(act, (i, t) => toast(i, t, 3200)); return true; }
+    const act = e.target.closest('[data-action-card] [data-act]'); if (act) { window.WosActionCards?.tap?.(act, (i, t) => toast(i, t, 3200), tapRoute(id, w, 'submitting a secure card')); return true; }
     // A button inside a reply (wizard-ux issue 1889, core/action-cards.js replyTap): picked on this frame, sent as one
     // owner message a few seconds after the last tap, through this thread's own send path (never the composer).
     const rbt = e.target.closest('.ch-rb [data-rb], [data-rb-send]'); // [data-rb-send]: Send N of M (issue 2413)
     if (rbt && w.thread && w.thread !== '__new__') {
-      // The thread's own agent, the way rowOf scopes it: the window's agent when it lists this id, else the id's owner.
-      const wa = winAgent(W[owner(id)] || w), sid = w.thread, how = 'tapping a button in a reply';
-      const agent = (wa && LIVE.sessionFor && LIVE.sessionFor(sid, wa) ? wa : '') || (LIVE.agentOf && LIVE.agentOf(sid)) || '';
+      const { sid, agent, send } = tapRoute(id, w, 'tapping a button in a reply');
       const repaint = () => { const ww = H.win(id); if (ww && ww.thread === sid) renderThreadNow(ww); };
       // `agent` also scopes the Send N of M mark (issue 2455): it is the route these taps are sent to.
-      if (window.WosActionCards?.replyTap?.(rbt, { sid, agent, toast: (i, t) => toast(i, t, 3200), repaint,
-        send: text => sendChat(id, text, how, null, { sid, away: true, ...(agent ? { agent } : {}) }) })) return true;
+      if (window.WosActionCards?.replyTap?.(rbt, { sid, agent, toast: (i, t) => toast(i, t, 3200), repaint, send })) return true;
     }
     // Thread tracker: the strip's own taps, Reply on a message, and the quote header's jump (all inert with the tweak off).
     if (globalThis.WosThreadTracker?.onFor?.(LIVE.agentOf && w.thread ? LIVE.agentOf(w.thread) : '')) {
