@@ -42,9 +42,10 @@ window.WizCore.chatsParts.status = function ({ agentName, agentRec, AGS, esc, H,
     const def = deferredOf(s) && !working && !needs, at = def ? null : attOf(s);
     // A send a graceful restart holds (wizard-ux issue 1362; WizReach.restartHeld: queued, on its way, or a 202 held
     // for the restart) is saved, not working yet, also while the service is down for the restart itself.
-    return working ? (globalThis.WizReach?.restartHeld?.(s) ? 'held' : s.pend === 'waiting' ? 'offline' : 'working') : (s.status === 'failed' || s.status === 'interrupted' || s.queueReason === 'provider_access') && !window.WosErrors?.dismissed?.(s) ? 'failed' : ['waiting_for_approval', 'unknown'].includes(s.status) ? 'approval' : def ? 'deferred' : at ? (at.state === 'needs_you' ? 'needs' : at.state) : 'none';
+    return working ? (globalThis.WizReach?.restartHeld?.(s) || globalThis.WizChatsListModel?.updateHeld?.(s) ? 'held' : s.pend === 'waiting' ? 'offline' : 'working') : (s.status === 'failed' || s.status === 'interrupted' || s.queueReason === 'provider_access') && !window.WosErrors?.dismissed?.(s) ? 'failed' : ['waiting_for_approval', 'unknown'].includes(s.status) ? 'approval' : def ? 'deferred' : at ? (at.state === 'needs_you' ? 'needs' : at.state) : 'none';
   }
-  const stiBadge = (s, cls = '') => { const k = stiKind(s); return `<span class="emo sti ${k}${cls}" title="${STI_TIP[k]}" aria-label="${STI_TIP[k]}">${STI[k]}</span>`; };
+  const stiTip = (s, k) => (k === 'held' && s?.pendUpdate) || STI_TIP[k]; // what holds the send: an update (issue 3393) or a restart
+  const stiBadge = (s, cls = '') => { const k = stiKind(s), tip = stiTip(s, k); return `<span class="emo sti ${k}${cls}" title="${tip}" aria-label="${tip}">${STI[k]}</span>`; };
   // Loading placeholders: quiet rows/bubbles shaped like the real ones, with a soft shimmer.
   function skelRows(label) {
     const row = (w1, w2) => `<div class="ch-skel-row"><i class="ch-sk av"></i><span class="bd"><i class="ch-sk" style="width:${w1}%"></i><i class="ch-sk sm" style="width:${w2}%"></i></span></div>`;
@@ -110,5 +111,5 @@ window.WizCore.chatsParts.status = function ({ agentName, agentRec, AGS, esc, H,
   function skelThread() {
     return `<div class="ch-skel thread" role="status" aria-label="Loading thread…"><i class="ch-sk bub u" style="width:52%"></i><span class="ch-skel-a"><i class="ch-sk" style="width:92%"></i><i class="ch-sk" style="width:84%"></i><i class="ch-sk" style="width:58%"></i></span><i class="ch-sk bub u" style="width:36%"></i><span class="ch-skel-a"><i class="ch-sk" style="width:88%"></i><i class="ch-sk" style="width:64%"></i></span></div>`;
   }
-  return { ATT, attOf, deferredOf, newChatHtml, QUICK_LINKS, quickLinksHtml, SEC_PAGE, skelRows, skelThread, STI, STI_LAB, STI_TIP, stiBadge, stiKind, bindLate: v => { if ('snoozeLast' in v) snoozeLast = v.snoozeLast; } };
+  return { ATT, attOf, deferredOf, newChatHtml, QUICK_LINKS, quickLinksHtml, SEC_PAGE, skelRows, skelThread, STI, STI_LAB, stiTip, stiBadge, stiKind, bindLate: v => { if ('snoozeLast' in v) snoozeLast = v.snoozeLast; } };
 };

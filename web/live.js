@@ -550,7 +550,7 @@
     if (p.state === 'offline') {
       for (const k of ['status', 'runId', 'assignedAt', 'requestAt']) { if (s.orig[k] === undefined) delete s[k]; else s[k] = s.orig[k]; }
       if (s.synthetic && WORKING.has(s.status)) s.status = ''; // a new chat this device made: nothing runs in it yet
-      s.pend = 'offline'; s.pendText = p.text; delete s.restartPending; delete s.pendVoice;
+      s.pend = 'offline'; s.pendText = p.text; delete s.restartPending; delete s.pendVoice; delete s.pendUpdate;
       return;
     }
     const at = new Date(p.at).toISOString();
@@ -565,6 +565,7 @@
     // Stop tapped before the run existed: Stopping… until the send is withdrawn (or its run is stopped). A run Stop
     // (STOPPING) keeps its Stopping… through outbox repaints too, not only through list reads (applyLocal).
     if ((CANCELLING.has(s.id) || (s.runId && STOPPING.has(s.runId))) && WORKING.has(s.status)) s.status = 'stopping';
+    if (p.update) s.pendUpdate = p.update; else delete s.pendUpdate; // issue 3393: held while WizardOS updates, its line
     if (p.voice) s.pendVoice = true; else delete s.pendVoice; // issue 2592: waits for the box's voice, not the connection
     s.pendText = p.text; // shown in the row; s.preview stays Wizard's so read-state fingerprints are untouched
     // A new chat the box already lists under a stand-in name ("New chat" until its first turn runs, which a restart
@@ -575,13 +576,13 @@
   }
   function unPend(s) {
     if (s.orig) { for (const [k, v] of Object.entries(s.orig)) { if (v === undefined) delete s[k]; else s[k] = v; } }
-    delete s.orig; delete s.pend; delete s.pendText; delete s.restartPending; delete s.pendVoice;
+    delete s.orig; delete s.pend; delete s.pendText; delete s.restartPending; delete s.pendVoice; delete s.pendUpdate;
   }
   // Re-read the outbox: which threads are held, and in what state. Returns true when anything changed.
   let offlineSig = '';
   function syncPending(OB) {
     stopMarks?.(OB); // takes stopped before they reached the outbox (L.cancelSend) are withdrawn on arrival
-    const before = [...PEND].map(([k, p]) => k + p.key + p.state + (p.voice ? 'v' : '')).join();
+    const before = [...PEND].map(([k, p]) => k + p.key + p.state + (p.voice ? 'v' : '') + (p.update ? 'u' : '')).join();
     // The phone has no network (wizard-ux issue 3140): a send still on its way is saved here, not Working (applyPend).
     const offlineNow = !!globalThis.WosPoll?.offline?.();
     const latest = new Map();
@@ -609,7 +610,8 @@
       if (RELEASED.has(it.id) || (it.state === 'sent' && !known && pendOver(it.sentAt || 1, it.restartPending === true))) { if (known?.key === it.id) PEND.delete(sid); continue; } // already settled
       const text = String(it.text || it.typed || '').replace(/\s+/g, ' ').trim() || (it.audio || it.audioFile ? '🎙 Voice note' : (it.files || []).length ? '📎 Attachment' : '');
       if (it.agent && otherAgent(it.agent)) AGENT_OF.set(sid, it.agent);
-      PEND.set(sid, { acknowledged: known?.key === it.id && known.acknowledged, key: it.id, kind: it.kind, text, at: it.createdAt, state: it.state === 'sent' ? 'sent' : offlineNow && ['waiting', 'queued'].includes(it.state) ? 'offline' : it.state === 'waiting' ? 'waiting' : 'sending', sentAt: it.sentAt || 0, runId: it.runId || '', agent: it.agent && otherAgent(it.agent) ? it.agent : '', held: it.state === 'sent' && it.restartPending === true, voice: it.state === 'waiting' && it.waitingFor === 'voice' });
+      const update = OB.updateHold?.(it) || '';
+      PEND.set(sid, { acknowledged: known?.key === it.id && known.acknowledged, key: it.id, kind: it.kind, text, at: it.createdAt, state: it.state === 'sent' ? 'sent' : offlineNow && !update && ['waiting', 'queued'].includes(it.state) ? 'offline' : it.state === 'waiting' ? 'waiting' : 'sending', sentAt: it.sentAt || 0, runId: it.runId || '', agent: it.agent && otherAgent(it.agent) ? it.agent : '', held: it.state === 'sent' && it.restartPending === true, voice: it.state === 'waiting' && it.waitingFor === 'voice', update });
     }
     // An orb send still being transcribed/routed: Working from the send tap (outranks an older message's state).
     for (const [sid, t] of TAPS) {
@@ -628,9 +630,10 @@
     }
     // A thread whose send moved into or out of Saved-while-offline repaints whole (its header, Stop and composer follow
     // the status above), not only its pending row: the same repaint a reach change gets (core/chats.js wizreachchange).
-    const offSig = [...PEND].filter(([, p]) => p.state === 'offline').map(([k]) => k).join();
+    // So does one that starts or stops waiting for a WizardOS update (issue 3393).
+    const offSig = [...PEND].filter(([, p]) => p.state === 'offline' || p.update).map(([k, p]) => k + (p.update ? 'u' : '')).join();
     if (offSig !== offlineSig) { offlineSig = offSig; if (typeof queueMicrotask === 'function' && typeof dispatchEvent === 'function') queueMicrotask(() => dispatchEvent(new Event('wizreachchange'))); }
-    return before !== [...PEND].map(([k, p]) => k + p.key + p.state + (p.voice ? 'v' : '')).join();
+    return before !== [...PEND].map(([k, p]) => k + p.key + p.state + (p.voice ? 'v' : '') + (p.update ? 'u' : '')).join();
   }
   /* A reply into a hidden thread lists it at once (wizard-ux issue 1990; James, 27 Nov 2026: "When I reply to a thread
    * in my inbox and it jumps back to my inbox screen, that card should immediately disappear from inbox"). A background

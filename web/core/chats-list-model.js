@@ -132,7 +132,15 @@ function isListWorking(s) {
 /** Only waiting (wizard-ux issue 3278): an active follow-up keeps the chat Working, but no run, queue or helper goes on
  * right now. Live work wins: the moment the watcher's trigger starts a run this is false. */
 function followUpWaiting(s) {
-  return followUpWorking(s) && !isRunWorking(s);
+  return updateHeld(s) || (followUpWorking(s) && !isRunWorking(s));
+}
+/** This device's send into the chat is held while WizardOS updates (live.js pendUpdate, wizard-ux issue 3393) and nothing
+ * else runs in it: live.js lays 'submitting' over the box's own status, s.orig. It waits, as a follow-up does. */
+function updateHeld(s) {
+  if (!s?.pendUpdate || s.archived) return false;
+  if (s.synthetic) return true; // a new chat only this device has
+  const { orig, ...row } = s;
+  return !isRunWorking({ ...row, ...(orig || {}), status: orig ? orig.status : '' });
 }
 /** isListWorking without the follow-up: a run, queue or background helper actually going on this box now. */
 function isRunWorking(s) {
@@ -699,7 +707,7 @@ const visibleIds = (rows, order, mode) => readyFlat(rows, order, mode).map(r => 
 /** The one unread tally for raw threads (+ notification rows): every Ready-side number is this, never the list length. */
 const unreadThreads = (rows, isNew, notes) => new Set((rows || []).filter(s => isNew(s)).map(s => s.id)).size + (notes || []).filter(n => !n.read).length;
 const unreadCount = rows => new Set((rows || []).filter(r => r.unread).map(r => r.id)).size;
-root.WizChatsListModel = Object.freeze({ STATES, stateOf, stateGroups, WORKING_SORTS, workingOrderOf, workingAt, workingSort, READY_SORTS, sortOf, PRIORITY_TIP, rankOf, readySort, executionStatus, isListWorking, isRunWorking, followUpWorking, followUpWaiting,
+root.WizChatsListModel = Object.freeze({ STATES, stateOf, stateGroups, WORKING_SORTS, workingOrderOf, workingAt, workingSort, READY_SORTS, sortOf, PRIORITY_TIP, rankOf, readySort, executionStatus, isListWorking, isRunWorking, followUpWorking, followUpWaiting, updateHeld,
   readyGroups, NOTES_PROJECT, NO_PROJECT, projectOf, titleInProject, projectGroups, GROUP_MODES, groupMode, readyFlat,
   readyStep, visibleIds, inboxWants, inboxReplied, readableAt, placeOf, wantedResult, progressNote, replyForm, learnWords, learnKind, sameKind, learnedPlace, SMART_INBOX, smartInboxOn, ANSWERS_INBOX, answersInboxOn, sentAsked, sentRequested, sentIndex, sentShown, sentKey, sentThreads, sentRest, stayAt, ACTIVITY_SORTS, activitySortOf, activityMark, activitySort, activityGroups, activityList, unreadCount, unreadThreads, noteFolds, noteSource, foldNotes, unreadNoteRows, compareTime, deferred, sessionRow, sessionList, sessionRank, orderSessions, notificationRow, sortNotes, mixedRows, subjectGroups, priorityGroups });
 })(globalThis);
