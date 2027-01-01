@@ -1,7 +1,7 @@
 'use strict';
 // The play button of a voice note the owner sent in Chats (humanitylabs-org/wizard-ux#3389), measured on what is painted:
 // paused, the triangle is 38-42 % of the circle high, level with its centre and 0.5-1.5 px right of it; playing, the bars
-// are centred; switching moves nothing. Real shells, a real 3 s recording over real HTTP, every skin asked for.
+// are centred; switching moves nothing. Real shells, a real 30 s recording (a slow machine must not reach its end) over real HTTP, every skin asked for.
 //   QA_PLAYWRIGHT=<path to playwright> node tests/qa-voice-note-play.cjs
 //   QA_WEB=<another web/ dir, e.g. main's>; QA_OUT=<dir>: screenshots; QA_SHELLS=phone,desktop,narrow;
 //   QA_SKINS=nebula,sepia,...; QA_ENGINE=webkit
@@ -14,7 +14,7 @@ if (out) fs.mkdirSync(out, { recursive: true });
 const SIZES = { phone: { width: 390, height: 844 }, desktop: { width: 1440, height: 900 }, narrow: { width: 900, height: 800 } };
 const SKINS = (process.env.QA_SKINS || 'nebula,signal,sepia,landscapes,landscapes-light').split(',');
 const TYPES = { '.js': 'application/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.json': 'application/json', '.woff2': 'font/woff2' };
-const SECONDS = 3, RATE = 8000, wav = Buffer.alloc(44 + SECONDS * RATE, 128); // silence, 8-bit mono
+const SECONDS = 30, RATE = 8000, wav = Buffer.alloc(44 + SECONDS * RATE, 128); // silence, 8-bit mono
 wav.write('RIFF', 0); wav.writeUInt32LE(wav.length - 8, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
 wav.writeUInt32LE(RATE, 24); wav.writeUInt32LE(RATE, 28); wav.writeUInt16LE(1, 32); wav.writeUInt16LE(8, 34); wav.write('data', 36); wav.writeUInt32LE(SECONDS * RATE, 40);
 const now = Date.now(), iso = new Date(now - 36e5).toISOString(), NOTE = 'qa-voice';
