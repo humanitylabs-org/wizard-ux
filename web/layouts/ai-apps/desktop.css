@@ -1362,6 +1362,8 @@ html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-pil
   --aad-pill-l: max(12px, calc((100% - 64px - var(--aad-pbar-w)) / 2));
   bottom: calc(var(--aad-pbar-b) + var(--aad-pbar-h) + var(--wz-space-3, 12px)); left: var(--aad-pill-l); max-width: calc(100% - var(--aad-pill-l) - 12px); transform: none;
 }
+/* (the two-sidebars switch's four tabs fill the row, 12 px in: no fixed width to centre) */
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-pills:not(.ch-ist) > .ch-pill { --aad-pill-l: 12px; }
 /* No strip at the foot: the + alone, at the pane's bottom right, centred on the bar's row; the rows clear it. */
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-panel > .aad-foot { position: absolute; right: 16px; bottom: var(--aad-pbar-b); z-index: 6; padding: 0; gap: 0; pointer-events: none; }
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-panel > .aad-foot > * { pointer-events: auto; }

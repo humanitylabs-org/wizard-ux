@@ -5,6 +5,7 @@
 // Desktop 1280x860, 900x800 (the pane under 376 px) and 1680x900 with the pane dragged wider: the pill floats 12 px over
 // the bar, on the bar's left edge, clear of the +. Phone 390x844: its own 19 px gap is unchanged.
 // QA_EXPECT=broken with QA_WEB=<main checkout>/web checks the baseline gap is 1 px.
+// QA_SWITCH=wizard/two-sidebars: with that switch on (its four tabs fill the row).
 // Usage: QA_PLAYWRIGHT=<playwright> [QA_CASES=wide,narrow,dragged,phone] [QA_STATES=sending,fail,wait,offline] node tests/qa-send-pill-gap.cjs
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
@@ -34,11 +35,12 @@ async function run(browser, shape, state) {
     ...(S.phone ? { userAgent: IPHONE } : {}) });
   try {
     await context.routeWebSocket('**/*', w => w.close());
-    await context.addInitScript(({ phone }) => {
+    await context.addInitScript(({ phone, sw }) => {
       if (window !== top || sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
       for (const [k, v] of Object.entries({ 'wos.shell': phone ? 'phone' : 'desktop', 'wux.shell': phone ? 'phone' : 'desktop', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1',
-        'wos.welcome.v1': 'done', 'wos.skin': 'nebula', 'wos.voiceTipSeen': 'true' })) localStorage.setItem(k, v);
-    }, { phone: S.phone });
+        'wos.welcome.v1': 'done', 'wos.skin': 'nebula', 'wos.voiceTipSeen': 'true',
+        ...(sw ? { 'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: { [sw]: true } }) } : {}) })) localStorage.setItem(k, v);
+    }, { phone: S.phone, sw: process.env.QA_SWITCH || '' });
     await context.route('**/*', async r => {
       const q = r.request(), u = new URL(q.url()), p = u.pathname;
       if (u.origin !== origin) { entry.foreign++; return r.abort(); }
@@ -88,7 +90,7 @@ async function run(browser, shape, state) {
       const shown = s => [...document.querySelectorAll(s)].find(n => n.getClientRects().length);
       const box = n => { const r = n.getBoundingClientRect(); return { t: r.top, b: r.bottom, l: r.left, r: r.right, h: r.height }; };
       const list = shown('.ch-list.ch-pills'), pill = list.querySelector(':scope > .ch-pill'), plus = shown('.aad-panel .aad-new') || shown('.ch-list .ch-fab');
-      return { pill: box(pill), bar: box(list.querySelector('.ch-pbar')), plus: box(plus), list: box(list), words: pill.innerText.replace(/\s+/g, ' ').trim() };
+      return { pill: box(pill), bar: box(list.querySelector('.ch-pbar')), plus: box(plus), list: box(list), tabs: list.querySelectorAll('.ch-ppill').length, words: pill.innerText.replace(/\s+/g, ' ').trim() };
     });
     await page.screenshot({ path: path.join(out, name + '.png') });
     const m = entry.m, near = (a, b) => Math.abs(a - b) <= 0.5;
@@ -102,7 +104,7 @@ async function run(browser, shape, state) {
   try {
     for (const shape of CASES) for (const state of STATES) {
       const e = await run(browser, shape, state).catch(err => { const x = report.cases.at(-1); x.ok = false; x.crash = String(err && err.stack || err); return x; });
-      console.log(`${e.ok ? 'PASS' : 'FAIL'} ${e.name} ${JSON.stringify({ gap: e.gap, left: e.left, pane: e.pane, words: e.m?.words, errors: e.errors, crash: e.crash })}`);
+      console.log(`${e.ok ? 'PASS' : 'FAIL'} ${e.name} ${JSON.stringify({ gap: e.gap, left: e.left, pane: e.pane, tabs: e.m?.tabs, words: e.m?.words, errors: e.errors, crash: e.crash })}`);
     }
   } finally { await browser.close(); }
   fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2));
