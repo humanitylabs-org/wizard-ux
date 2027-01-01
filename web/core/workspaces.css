@@ -77,3 +77,38 @@ html[data-shell="phone"] .wz-workspaces-control.has-face.in-chats { flex:0 1 aut
 .wz-workspaces-fold[aria-expanded="true"]::after { content:"▾"; }
 .wz-workspaces-gone[hidden] { display:none; }
 .wz-workspaces-gone .wz-workspaces-item { color:var(--wz-text-muted); }
+/* The switcher under its button in the phone's AI Chats (wizard-ux issue 3434, switch wizard/wizard-menu-drop): the picker
+ * above in the Apps menu's panel (.ap-panel, core/phone-sections.css: surface, outline, radius, shadow, pointer, scroller),
+ * hung below the button instead of above the bar. --drop-x / --drop-y are the button's left and bottom edge
+ * (core/workspaces.js dropPlace). */
+.wz-workspaces-layer.is-picker.is-drop { background:color-mix(in srgb, black 30%, transparent); }
+html:root .wz-workspaces-panel.is-picker.is-drop { --drop-w:min(20rem, calc(100vw - 32px)); position:absolute; right:auto; bottom:auto; width:var(--drop-w);
+  top:calc(var(--drop-y, 56px) + 10px); left:max(env(safe-area-inset-left, 0px) + 12px, min(var(--drop-x, 12px), 100vw - var(--drop-w) - 12px));
+  max-width:none; max-height:calc(100dvh - var(--drop-y, 56px) - 22px - var(--safe-b, env(safe-area-inset-bottom, 0px))); padding:0;
+  opacity:1; transform:none; transform-origin:var(--menu-ptr-x, 24px) 0; transition:none; animation:wzPickerDown 200ms var(--ease, ease) both; }
+html:root .wz-workspaces-panel.is-picker.is-drop.is-still { animation:none; }
+@keyframes wzPickerDown { from { opacity:0; transform:translateY(-8px) scale(.96); } }
+@media (prefers-reduced-motion: reduce) { html:root .wz-workspaces-panel.is-picker.is-drop { animation:none; } }
+/* The pointer: the bar menus' triangle, turned to the top edge. */
+html:root .is-drop.ap-panel[data-ptr]::before, html:root .is-drop.ap-panel[data-ptr]::after { display:block; margin:0; border-radius:0; top:auto; bottom:100%; clip-path:polygon(50% 0, 100% 100%, 0 100%); }
+html:root .is-drop.ap-panel[data-ptr]::before { margin-bottom:1px; }
+html:root .is-drop.ap-panel[data-ptr]::after { margin-bottom:-1px; }
+html:root .is-drop.ap-panel:not([data-ptr])::before { display:none; }
+html:root .is-drop > .wz-workspaces-title { flex:none; margin:0; padding:10px 14px 4px; color:var(--ap-ink-2); font:600 .78125rem/1.3 var(--wz-font-ui); }
+html:root .is-drop > .ap-body { padding-bottom:6px; }
+html:root .is-drop :is(.wz-workspaces-item, .wz-workspaces-add, .wz-workspaces-scan) { min-height:44px; gap:10px; margin:0; padding:5px 8px; border:0; border-radius:10px; background:none; color:var(--ap-ink) !important; font:400 .875rem/1.3 var(--wz-font-ui); -webkit-tap-highlight-color:transparent; }
+html:root .is-drop button:active { background:var(--ap-hover); }
+html:root .is-drop button:focus-visible { outline:2px solid var(--wz-accent); outline-offset:-2px; }
+html:root .is-drop .wz-workspaces-words { gap:0; }
+html:root .is-drop .wz-workspaces-words b { font-weight:400; }
+html:root .is-drop .wz-workspaces-words small { font-size:.75rem; }
+html:root .is-drop .wz-workspaces-item[aria-checked="true"] b { color:var(--wz-accent); font-weight:600; }
+html:root .is-drop .wz-workspaces-item.is-off { color:var(--ap-ink-3) !important; }
+html:root .is-drop .wz-workspaces-avatar { width:24px; height:24px; box-sizing:border-box; border:1px solid var(--ap-line); border-radius:7px; background:color-mix(in srgb, var(--ap-ink) 8%, var(--wz-panel, var(--bg))); color:var(--ap-ink-2); font-size:.75rem; }
+html:root .is-drop .wz-workspaces-item[aria-checked="true"] .wz-workspaces-avatar { color:var(--wz-accent); }
+html:root .is-drop .wz-workspaces-avatar svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+html:root .is-drop .wz-workspaces-fold { padding-left:42px; color:var(--ap-ink-2) !important; }
+/* The quiet divider before Add and Manage: above Add, clear of its pressed fill. */
+html:root .is-drop .wz-workspaces-pickadd { position:relative; margin-top:9px; }
+html:root .is-drop .wz-workspaces-pickadd::before { content:""; position:absolute; top:-5px; right:8px; left:8px; height:1px; background:color-mix(in srgb, var(--ap-line) 60%, transparent); }
+html:root .is-drop > .wz-workspaces-error:not(:empty) { flex:none; margin:0; padding:6px 14px 10px; font:400 .8125rem/1.4 var(--wz-font-ui); }

@@ -178,7 +178,7 @@ Phone: things only the Android app can do: Wizard Everywhere (floating orb), sid
 
 Settings › Try new features lists unfinished features A to Z, each 'by <author>'. Only on the For testers channel; on For everyone they stay hidden, off. The same switches are in the WizardOS Tracker app (Try it). Choices follow the owner to every device.
 
-- **Answers to your questions in Inbox**: Once, with the verdict.
+- **Answers to your questions in Inbox**: With the verdict.
 - **Ask AI checks notes**: Notes, chats.
 - **Box status**: Read-only box_* tools.
 - **Chat beside Inbox and Sent**: One agent chat.
@@ -193,12 +193,13 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Phone steps in Devices**: Tailscale, app, pair.
 - **Projects**: They come first.
 - **Reply while offline**: Sends on reconnect.
-- **Scheduled app checks**: Reads one app on a timer, no agent run. Only the owner can approve one. Where: Settings › Schedules › App checks.
+- **Scheduled app checks**: Reads one app on a timer, no agent run. Only the owner approves one. Where: Settings › Schedules › App checks.
 - **Secure credential cards**: Keys by card.
-- **Send chat files in fewer taps**: Share on file cards; Messages + too.
+- **Send chat files in fewer taps**: Share on file cards; Messages +.
 - **Set up an external drive**: Photos to USB.
 - **USB phone**: usb_phone_* tools.
 - **Voice calls in apps**: Voice calls.
+- **Wizard menu under its name**: Phone.
 - **Working chats in Inbox**: At its bottom.
 
 Switches that are ordinary settings or views, not tester switches:

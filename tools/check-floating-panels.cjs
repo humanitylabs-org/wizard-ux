@@ -20,6 +20,7 @@ const ALLOW = {
   '.scrim': 'phone shell and Setup sheet dimmer (styles.css, setup/setup.css)',
   'html:root .cs-scrim': 'chats switcher dimmer',
   'html:root .ap-scrim': 'phone app picker dimmer',
+  '.wz-workspaces-layer.is-picker.is-drop': 'dimmer behind the Wizard menu under its button; the menu itself is solid',
   'html[data-shell="phone"] .wor-scrim': 'orb switcher dimmer',
   '.pb-scrim': 'behind the phone-banner QR sheet; the sheet itself is solid',
   '.st-confirm-scrim': 'behind the Settings confirm dialog',
