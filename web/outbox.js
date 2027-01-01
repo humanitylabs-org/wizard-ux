@@ -674,15 +674,17 @@
     const agent = it.agent || window.WizLive?.agentOf?.(it.sessionId) || '';
     let tasks = null;
     try { tasks = (await (await call(`/tasks/api/tasks/links?chat=${encodeURIComponent(it.sessionId)}${agent ? `&agent=${encodeURIComponent(agent)}` : ''}`)).json())?.tasks; }
-    catch (e) { if ([401, 403, 404, 410].includes(e.status)) tasks = []; else if (!e.status && e instanceof HttpError) throw e; }
+    catch (e) { if (e.status === 401) throw Object.assign(new HttpError(401, 'Wizard sign-in needed · your message is kept'), { task: true }); if ([403, 404, 410].includes(e.status)) tasks = []; else if (!e.status && e instanceof HttpError) throw e; }
     if (!Array.isArray(tasks)) throw Object.assign(new HttpError(503, 'Waiting for Tasks to answer · your message is kept'), { task: true });
     if (tasks.some(t => t?.id === id)) return;
     it.reply = { ...it.reply, title: 'Task', message: `Task id: ${id}` };
-    throw Object.assign(new HttpError(409, 'This task is no longer available · your message is kept'), { task: true });
+    if (!it.taskPosted) it.body = ''; // (an earlier try may have arrived: its retry must be the same message)
+    throw Object.assign(new HttpError(409, `This task is no longer available · ${it.taskPosted ? 'an earlier try may already have arrived' : 'your message is kept'}`), { task: true });
   }
   // Run admission (steer or POST /runs): one message per thread at a time, in the order they reached this point.
   async function admit(it, onSaved) {
     halt(it);
+    await taskStillThere(it); halt(it); // before the body is built: nothing about a task that is gone is written down
     // An agent without file access still hears the voice note: its transcript is the message, and the recording
     // stays in the owner's custody instead of riding along as a file the agent may not open.
     const noFiles = !!it.agent && window.WosAgents?.get?.(it.agent)?.permissions?.files === 'none';
@@ -799,14 +801,15 @@
     }
     halt(it); // the last point where a Stop withdraws the send: after this the run may exist on Wizard
     if (await holdLate(it)) return;
-    await taskStillThere(it); halt(it);
     // Offline replies (issue 3133): saved before the run request leaves, so a reload while it is in flight still knows
     // it may have reached Wizard (no Edit or Delete for it then; its retry reconciles by Idempotency-Key).
     if (offlineReplies() && !deviceOffline() && !it.postLeft) { it.postLeft = true; await put(it); }
+    if (forTask(it.reply) && !it.taskPosted) { it.taskPosted = true; await put(it); }
     admitting.add(it.id);
     let r;
     try { r = await call('/wizard/hermes/v1/runs' + aq, { method: 'POST', headers: { ...J, 'Idempotency-Key': it.id }, body: it.body }); }
     catch (e) {
+      if (e.status && !transient(e)) delete it.taskPosted; // refused: it did not arrive
       // The box has no saved route for this thread either: say what to do. Picking a model saves one, so Retry then works.
       if (onSaved && e.status === 400) throw new HttpError(409, 'Couldn’t tell which AI runs this chat · tap the model name, pick one, then Retry');
       throw e;

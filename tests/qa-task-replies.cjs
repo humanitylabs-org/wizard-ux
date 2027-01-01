@@ -1,11 +1,12 @@
 'use strict';
 // Reply to one linked task inside its chat (humanitylabs-org/wizard-ux#3378, switch wizard/task-replies, off by default).
 // Real Chromium, disposable synthetic box only: phone 412x915, desktop 1440x900 (task beside the chat) and a narrow split
-// (desktop 1000x800: the task in front of the chat). QA_SHELLS=phone,desktop,narrow; QA_SWITCH=on (default) or off.
+// (desktop 900x800: the task in front of the chat). QA_SHELLS=phone,desktop,narrow; QA_SWITCH=on (default) or off.
 // QA_TASKS=<url of a running Tasks app> reads the links from the real app instead of the fixture's own copy.
 // The walk is the issue's own: "Keep 2, but name the call." for the welcome line, over to the setup check and back; the
 // first words come back whole and only there; sent once; × returns to the general chat with its own words.
 // QA_SKIN=<look> and QA_TEXT=larger walk it in another Look or at the larger text size.
+// The ways back are walked in a chat whose two tasks belong to different replies, screens apart (QA_PART=ways: only those).
 // Shots and report.json go to QA_OUT.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -31,15 +32,19 @@ const links = () => [
   { id: SETUP, title: 'Check the setup screen', completed: false, folder: '⚡ WizardOS', status: 'working', replies: [{ reply: 'm20', at: iso(T0 + 6055e3) }],
     work: { now: { status: 'working', text: 'Trying the button at 150% text', at: iso(T0 + 6055e3) }, earlier: [] } },
 ];
+// Two tasks, each from a reply of its own: the 5th answer and the 13th of 18.
+const FAR = 'qa-far', FARA = '33333333-3333-4333-8333-333333333333', FARB = '44444444-4444-4444-8444-444444444444';
+const farChat = () => Array.from({ length: 18 }, (_, i) => [['user', `Far question ${i + 1}`, i * 120], ['assistant', `Far answer ${i + 1}. ${'It fits on every screen we tried so far. '.repeat(9)}`, i * 120 + 30]]).flat();
+const farLinks = () => [[FARA, 'Name the first call', 5], [FARB, 'Test the bigger text', 13]].map(([id, title, n]) => ({ id, title, completed: false, folder: '', status: id === FARB ? 'working' : 'ready_for_review', replies: [{ reply: 'm' + n * 2, at: iso(T0 + ((n - 1) * 120 + 30) * 1e3) }], work: { now: { status: 'ready_for_review', text: 'Is ' + title + ' right?', at: iso(now) }, earlier: ['One', 'Two'] } }));
 (async () => {
   const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] }), report = [];
   try {
     for (const shell of SHELLS) {
-      const phone = shell === 'phone', entry = { shell, errors: [], refused: [], runs: [], steers: 0, writes: [], linkReads: 0 }, st = { tasks: links(), mode: 'ok', msgs: chat(), status: 'completed' };
+      const phone = shell === 'phone', entry = { shell, errors: [], refused: [], runs: [], steers: 0, writes: [], linkReads: 0 }, st = { far: farLinks(), tasks: links(), mode: 'ok', msgs: chat(), status: 'completed' };
       const stem = `${shell}${ON ? '' : '-off'}`;
       const raw = () => ({ id: SID, title: 'Mac onboarding', runtime: 'direct', status: st.status, ...(st.status === 'running' ? { runId: 'run-live', run_id: 'run-live' } : {}), message_count: st.msgs.length, messageCount: st.msgs.length, lastUserAt: iso(T0 + 6000e3), last_active: (st.at || now - 5 * M) / 1000, last_assistant_at: iso(st.at || now - 5 * M), updated_at: iso(st.at || now - 5 * M), updatedAt: iso(st.at || now - 5 * M), createdAt: iso(T0), model: 'synthetic-main', provider: 'openai-codex', preview: 'I’d use the second line.' });
-      const other = { ...raw(), id: 'qa-plain', title: 'Garden plan', status: 'completed', runId: undefined, run_id: undefined };
-      const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : shell === 'narrow' ? { width: 1000, height: 800 } : { width: 1440, height: 900 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', permissions: ['microphone'],
+      const other = { ...raw(), id: 'qa-plain', title: 'Garden plan', status: 'completed', runId: undefined, run_id: undefined }, far = { ...other, id: FAR, title: 'Long setup' };
+      const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : shell === 'narrow' ? { width: 900, height: 800 } : { width: 1440, height: 900 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', permissions: ['microphone'],
         ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
       try {
         await context.routeWebSocket('**/*', w => w.close());
@@ -56,7 +61,7 @@ const links = () => [
             if (st.mode === 'gone') return r.fulfill({ status: 403, json: { error: 'no' } });
             if (st.mode === 'down') return r.abort('internetdisconnected');
             if (LIVE_TASKS) { const a = await fetch(LIVE_TASKS + '/api/tasks/links' + u.search); return r.fulfill({ status: a.status, json: await a.json() }); }
-            return r.fulfill({ json: { tasks: u.searchParams.get('chat') === SID ? st.tasks : [] } });
+            return r.fulfill({ json: { tasks: u.searchParams.get('chat') === SID ? st.tasks : u.searchParams.get('chat') === FAR ? st.far : [] } });
           }
           if (method === 'POST' && /\/runs\/[^/]+\/steer$/.test(p)) { entry.steers++; return r.fulfill({ json: { accepted: true } }); }
           if (method === 'POST' && p === '/wizard/hermes/v1/runs') {
@@ -88,9 +93,9 @@ const links = () => [
           if (p === '/wizard/v1/setup') return r.fulfill({ json: { first_run: false, seen: true } });
           if (p === '/wizard/v1/channels') return r.fulfill({ json: { schema: 'wizard.channels/1', sort: 'az', migratedAt: iso(now), channels: [], tags: true, autoTags: true } });
           if (p === '/wizard/v1/boomerangs') return r.fulfill({ json: { reminders: [] } });
-          if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: [raw(), other], has_more: false } });
+          if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: [raw(), other, far], has_more: false } });
           const m = /^\/wizard\/hermes\/api\/sessions\/([^/]+)(\/messages)?$/.exec(p);
-          if (m) return r.fulfill({ json: m[2] ? { messages: (m[1] === SID ? st.msgs : [['user', 'Plan the garden', 0], ['assistant', 'Tomatoes by the wall.', 30]]).map(([role, content, dt], i) => ({ id: 'm' + (i + 1), role, content, timestamp: T0 / 1000 + dt })) } : { session: m[1] === SID ? raw() : other } });
+          if (m) return r.fulfill({ json: m[2] ? { messages: (m[1] === SID ? st.msgs : m[1] === FAR ? farChat() : [['user', 'Plan the garden', 0], ['assistant', 'Tomatoes by the wall.', 30]]).map(([role, content, dt], i) => ({ id: 'm' + (i + 1), role, content, timestamp: T0 / 1000 + dt })) } : { session: m[1] === SID ? raw() : m[1] === FAR ? far : other } });
           return r.fulfill({ json: ownerRead(p) });
         });
         const page = await context.newPage(); page.setDefaultTimeout(15000); page.on('pageerror', e => entry.errors.push(e.message));
@@ -116,6 +121,39 @@ const links = () => [
         const type = async t => { await seen('.ch-compose textarea').first().fill(t); await nap(150); };
         const wait = async (fn, ok, what) => { let v; for (let i = 0; i < 80; i++) { v = await fn(); if (ok(v)) return v; await nap(150); } assert.fail(what + ' ' + JSON.stringify(v)); };
         const WTITLE = 'Choose the welcome line', STITLE = 'Check the setup screen';
+        // Every way back, with the two tasks on different replies.
+        if (!LIVE_TASKS) {
+          // Where the top of the visible messages is, and where that task's link and its reply are against it.
+          const spot = id => page.evaluate(id => { const b = [...document.querySelectorAll(`[data-tlopen="${id}"]`)].find(n => n.getClientRects().length); if (!b) return null; const T = b.closest('.ch-thread'), head = T.querySelector('.ch-head').getBoundingClientRect().bottom, low = T.querySelector('.ch-compose').getBoundingClientRect().top; const l = b.closest('.ch-tasklinks').getBoundingClientRect(), m = b.closest('.ch-tasklinks').nextElementSibling; return { link: Math.round(l.top - head), room: Math.round(low - head), reply: m.innerText.trim().slice(0, 13) }; }, id);
+          const onReply = async (id, what) => { for (const ms of [500, 1500, 2500]) { await nap(ms); const at = await spot(id); assert.ok(at && at.link >= -2 && at.link < at.room / 3, `${what}: its reply is at the top of the messages, and stays there ${JSON.stringify(at)}`); } };
+          const same = async (id, was, what) => { await nap(1200); const at = await spot(id); assert.ok(Math.abs(at.link - was.link) <= 24, `${what}: the reading place is kept (${was.link} -> ${at.link})`); };
+          const scrollTo = async id => { await page.evaluate(id => document.querySelector(`[data-tlopen="${id}"]`).scrollIntoView({ block: 'center' }), id); await nap(900); };
+          await openThread(FAR); await wait(() => page.locator('[data-tlopen]').count(), n => n === 2, 'both links');
+          const apart = await page.evaluate(([a, b]) => Math.abs(document.querySelector(`[data-tlopen="${a}"]`).getBoundingClientRect().top - document.querySelector(`[data-tlopen="${b}"]`).getBoundingClientRect().top) / innerHeight, [FARA, FARB]); assert.ok(apart > 1.5, 'the two replies are screens apart ' + apart);
+          for (const [from, to, step] of [[FARA, FARB, 1], [FARB, FARA, -1]]) {
+            const title = x => farLinks().find(t => t.id === x).title;
+            await scrollTo(from); const was = await spot(from);
+            // Opened and shown: its own reply.
+            await tap(`[data-tlopen="${from}"]`); assert.ok((await view()).words.includes(title(from))); await tap('[data-tlsource]'); assert.equal(!!(await view()), shell === 'desktop'); await onReply(from, 'Show the reply');
+            // Over to the other task, whose reply is screens away.
+            if (!(await view())) await tap(`[data-tlopen="${from}"]`); await tap(`[data-tlstep="${step}"]`); assert.ok((await view()).words.includes(title(to))); await tap('[data-tlsource]'); await onReply(to, 'Show the reply after previous or next'); if (step === 1) await shot('0-shown');
+            if (await view()) await tap('[data-tlclose]');
+            // Back to chat, Escape or the phone's Back, and ×: where he was reading.
+            await scrollTo(from); const at = await spot(from); assert.ok(Math.abs(at.link - was.link) < 40);
+            await tap(`[data-tlopen="${from}"]`); await tap(`[data-tlstep="${step}"]`); await tap('[data-tlclose]'); assert.equal(await view(), null); await same(from, at, 'Back to chat');
+            await tap(`[data-tlopen="${from}"]`); if (phone) await page.goBack().catch(() => {}); else await page.keyboard.press('Escape'); await nap(500); assert.equal(await view(), null); await same(from, at, phone ? 'Back' : 'Escape');
+            await tap(`[data-tlopen="${from}"]`); await tap('.ch-reply-task [data-chreplyx]'); assert.equal(await view(), null); assert.equal((await box()).to, ''); await same(from, at, '×');
+            // The same task tapped again closes it beside the chat too.
+            if (shell === 'desktop') { await tap(`[data-tlopen="${from}"]`); await tap(`[data-tlopen="${from}"]`); assert.equal(await view(), null); await same(from, at, 'its link again'); }
+          }
+          // Words kept for a task that is gone: their row leads back to them, and × back to the chat.
+          await tap(`[data-tlopen="${FARA}"]`); await type('Kept words'); st.far = st.far.slice(1); await wait(box, b => b.to === 'This task is no longer available', 'gone'); await tap('.ch-reply-task [data-chreplyx]');
+          await wait(() => page.locator('[data-tldraft]').count(), n => n === 1, 'the kept words have a row'); await page.evaluate(() => document.querySelector('[data-tldraft]').scrollIntoView({ block: 'center' })); await nap(900);
+          await tap(`[data-tldraft="${FARA}"]`); assert.equal((await box()).words, 'Kept words'); await type(''); await tap('.ch-reply-task [data-chreplyx]'); assert.equal((await box()).to, ''); await wait(() => page.locator('[data-tldraft]').count(), n => !n, 'no words, no row');
+          assert.equal(entry.runs.length, 0); assert.deepEqual(entry.errors, [], 'no page error');
+          if (process.env.QA_PART === 'ways') { entry.ok = true; report.push(entry); continue; }
+          await openThread(SID);
+        }
         // The links, by name and status, right above their reply.
         const L = await wait(linksOf, l => l.length, 'the links'); assert.equal(L.length, 1); assert.match(L[0].next, /^I’d use the second line/);
         assert.deepEqual(L[0].rows, [WTITLE + ' Ready for review', STITLE + ' Working']);

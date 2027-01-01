@@ -224,3 +224,21 @@ test('the task’s id rides with the message and is not shown on its card', asyn
   const b = box(); await b.show(); open(b, A); const r = b.TL.reply('c1'); assert.match(r.message, /Task id: /); assert.ok(b.KIT.reply.preview(r).includes('Which line?')); assert.doesNotMatch(b.KIT.reply.preview(r), /Task id/);
   assert.equal(b.KIT.reply.preview({ message: 'Task id: ' + A }), '');
 });
+
+// Show the reply, with the task's view closing over the messages in the same moment: the landing is the reading place
+// before any layout change can put the old one back. A glide moves the place itself as it scrolls.
+test('a jump that lands at once is the reading place; for a task it is the reply’s first line with its links', async () => {
+  const src = readFileSync(new URL('../web/core/chats-tracker.js', import.meta.url), 'utf8'), body = src.slice(src.indexOf('  async function jumpToMessage'), src.indexOf('  function replyBubble'));
+  const jump = async (a, top, calm = false) => {
+    const said = [], frames = [], head = { getBoundingClientRect: () => ({ bottom: 60 }) }, msgs = { scrollTop: 500, getBoundingClientRect: () => ({ top: 60 }), scrollTo: o => said.push(['scroll', o.top, o.behavior]), closest: () => ({ querySelector: q => q === '.ch-head' ? head : null }) };
+    const links = { matches: q => q === '.ch-tasklinks', getBoundingClientRect: () => ({ top: top - 50 }) };
+    const node = { isConnected: true, previousElementSibling: links, getBoundingClientRect: () => ({ top }), closest: () => msgs, scrollIntoView: o => said.push(['view', o.block, o.behavior]) };
+    const ctx = vm.createContext({ W: { w1: { id: 'w1', thread: 's1' } }, ch: () => ({ turns: [{ u: { id: 'm1', at: 1 }, a: { id: 'm2', at: 2 } }] }), elOf: () => ({ querySelector: () => node }), PW: { landAt: (id, n) => said.push(['place', n === node]) }, PAGE: 40, CSS: { escape: String },
+      scrollBox: () => msgs, threadViewportTop: (nb, base) => base, innerHeight: 800, matchMedia: () => ({ matches: calm }), requestAnimationFrame: f => frames.push(f), toast() {}, renderThread() {} });
+    assert.equal(await vm.runInContext(`${body}; jumpToMessage`, ctx)('w1', { message_id: 'm2', at: 2, ...a }), true); frames.shift()(); return said;
+  };
+  assert.deepEqual(await jump({ top: true }, 400), [['scroll', 500 + 350 - 60 - 8, 'auto'], ['place', true]]);
+  assert.deepEqual(await jump({}, 4000), [['view', 'center', 'auto'], ['place', true]], 'a quoted message far away');
+  assert.deepEqual(await jump({}, 500), [['view', 'center', 'smooth']], 'a near one glides');
+  assert.deepEqual(await jump({}, 500, true), [['view', 'center', 'auto'], ['place', true]]);
+});

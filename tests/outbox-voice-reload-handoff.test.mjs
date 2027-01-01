@@ -42,14 +42,14 @@ async function until(fn) {
   for (let i = 0; i < 400; i++) { const v = fn(); if (v) return v; await new Promise(r => setTimeout(r, 5)); }
   throw new Error('condition not reached');
 }
-async function fixture(t, links = () => [200, { tasks: [{ id: TASK }] }]) {
+async function fixture(t, links = () => [200, { tasks: [{ id: TASK }] }], runLost = () => false) {
   const calls = [];
   const server = createServer(async (req, res) => {
     const chunks = []; for await (const c of req) chunks.push(c);
     calls.push({ path: req.url, key: req.headers['idempotency-key'], body: Buffer.concat(chunks).toString() });
     const json = (s, v) => { res.writeHead(s, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(v)); };
     if (req.url === '/wizard/files/upload') return json(200, { file: { id: 'drop_voice', filename: 'wizard-voice.aac', mime: 'audio/aac', bytes: 4 } });
-    if (req.url === '/wizard/hermes/v1/runs') return json(202, { run_id: 'wizardq_new', status: 'running' });
+    if (req.url === '/wizard/hermes/v1/runs' && runLost()) return json(502, {}); if (req.url === '/wizard/hermes/v1/runs') return json(202, { run_id: 'wizardq_new', status: 'running' });
     if (req.url.startsWith('/tasks/api/tasks/links?')) return json(...links(new URL(req.url, 'http://x').searchParams));
     json(500, { error: 'unexpected' });
   });
@@ -193,7 +193,7 @@ test('a message for one task leaves only while Tasks still links that task to th
     let answer = gone; const f = await fixture(t, q => { assert.equal(q.get('chat'), sessionId); return answer; }), [p, id] = await send(f), what = `${name}, ${gone[0]}`;
     const it = await until(() => p.api.get(id)?.state === 'failed' && p.api.get(id));
     assert.match(it.error, /no longer available/, what); assert.equal(runs(f).length, 0, what); assert.ok(it.text, what); if (name !== 'typed') assert.equal(it.audio.size, 4, what);
-    assert.ok(!JSON.stringify(it.reply).includes('Welcome'), what); assert.equal(p.api.canRetry(id), true, what);
+    assert.ok(!JSON.stringify([it.reply, it.body]).includes('Welcome'), what); assert.ok(!it.body, what + ': Edit stays possible'); assert.equal(p.api.canRetry(id), true, what);
     answer = [200, { tasks: [{ id: TASK }] }]; p.api.retry(id); // his to read again
     await until(() => p.api.get(id)?.state === 'sent'); assert.equal(runs(f).length, 1, what); assert.equal(runs(f)[0].key, id, what);
   }
@@ -203,6 +203,16 @@ test('a message for one task leaves only while Tasks still links that task to th
     const it = await until(() => p.api.get(id)?.state === 'waiting' && p.api.get(id)); assert.match(it.error, /Waiting for Tasks/); assert.ok(it.nextAt > Date.now(), 'tried again by itself'); assert.equal(runs(f).length, 0);
     answer = [200, { tasks: [{ id: TASK }] }]; p.api.retry(id); await until(() => p.api.get(id)?.state === 'sent'); assert.equal(runs(f).length, 1);
   }
+  // Signed out is not "gone": it says so, and the quote of the task stays for the retry.
+  { let answer = [401, {}]; const f = await fixture(t, () => answer), [p, id] = await senders.typed(f);
+    const it = await until(() => p.api.get(id)?.state === 'failed' && p.api.get(id)); assert.match(it.error, /sign-in needed/); assert.ok(it.reply.title === 'Welcome line'); assert.equal(runs(f).length, 0);
+    answer = [200, { tasks: [{ id: TASK }] }]; p.api.retry(id); await until(() => p.api.get(id)?.state === 'sent'); assert.equal(runs(f).length, 1); }
+  // An earlier try whose answer was lost may have arrived: the message is held without claiming it was not sent, and a
+  // retry is the same message under the same key.
+  { let answer = [200, { tasks: [{ id: TASK }] }], lost = true; const f = await fixture(t, () => answer, () => lost), [p, id] = await senders.typed(f);
+    await until(() => p.api.get(id)?.state === 'waiting'); assert.equal(runs(f).length, 1); const body = p.api.get(id).body; lost = false;
+    answer = [200, { tasks: [] }]; p.api.retry(id); const it = await until(() => p.api.get(id)?.state === 'failed' && p.api.get(id)); assert.match(it.error, /may already have arrived/); assert.equal(runs(f).length, 1);
+    answer = [200, { tasks: [{ id: TASK }] }]; p.api.retry(id); await until(() => p.api.get(id)?.state === 'sent'); assert.equal(runs(f).length, 2); assert.equal(runs(f)[1].key, id); assert.equal(p.api.get(id).body, body); }
   // Any other message asks Tasks nothing.
   const f = await fixture(t), p = client(f.origin); t.after(p.close); const it = await p.api.enqueue({ kind: 'reply', sessionId, model: 'm', provider: 'p', text: 'Hi', reply: { key: 'tasks:' + TASK, title: 'x' } });
   await until(() => p.api.get(it.id)?.state === 'sent'); assert.ok(!f.calls.some(c => c.path.startsWith('/tasks/')));

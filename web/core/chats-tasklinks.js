@@ -228,7 +228,7 @@ window.WizCore.chatsParts.tasklinks = function ({ CH, ch, chanFace, clip, elOf, 
     if (hit('[data-tlsource]')) {
       const r = taskOf(w.thread, v?.id)?.replies.at(-1), c = ch(w.id), t = r && (c.turns || [])[turnFor(c.turns || [], r)]?.a;
       if (inEl(w, '.ch-tl-front')) close(w);
-      if (t) void jumpToMessage(w.id, { message_id: t.id ?? null, at: t.at });
+      if (t) void jumpToMessage(w.id, { message_id: t.id ?? null, at: t.at, top: true });
       return true;
     }
     return hit('button') ? true : false;
