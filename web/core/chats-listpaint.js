@@ -207,7 +207,8 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, rowAgent, activi
     // The switcher's Archived (wizard-ux issue 1998): the archived chats as thread rows, never a feed of their messages.
     // Every archived chat, not only the newest 50 the list window carries: the box's title index (WizLive.searchRows,
     // every row with its archived mark) under the live rows.
-    else if (arcList) { const m = new Map(); for (const s of (LIVE.searchRows ? LIVE.searchRows(AGID) : [])) if (s && !s.hidden && ofApp(s)) m.set(s.id, s); for (const s of all) m.set(s.id, s); body = archivedRowsBody(w, [...m.values()].filter(s => !agArch || rowAgent(s) === agArch)); }
+    // (an index row has no status line, so auto-archive, issue 3395, is asked of the list's own rows only)
+    else if (arcList) { const m = new Map(); for (const s of (LIVE.searchRows ? LIVE.searchRows(AGID) : [])) if (s && !s.hidden && s.archived && ofApp(s)) m.set(s.id, s); for (const s of all) m.set(s.id, s); body = archivedRowsBody(w, [...m.values()].filter(s => !agArch || rowAgent(s) === agArch)); }
     // (the tag's own list from the box, chanFeedRows, asks for it the first time and adds the chats this device's window
     // doesn't hold; once it answered, older and archived members of the title index are known to be in the tag too)
     else if (tagList && !n && !F) { const m = new Map(); for (const s of (LIVE.searchRows ? LIVE.searchRows(AGID) : [])) if (s && !s.hidden && ofApp(s)) m.set(s.id, s); for (const s of all) m.set(s.id, s); const rows = [...m.values()]; body = tagRowsBody(w, feed, (typeof chanFeedRows === 'function' ? chanFeedRows(feed, rows) : rows).filter(ofApp));

@@ -37,8 +37,8 @@ const seenRec = s => ({ updatedAt: iso(s.at), assistantActivityAt: iso(s.at), se
 const routedOf = (R, id) => Object.values(R).find(t => t[id])?.[id];
 async function run(browser, shell, mode) {
   const stem = `${shell}-${mode}`, phone = shell === 'phone', [width, height] = SIZES[shell], errors = [], { T, ROUTED, SENT } = world(), prefs = { archiveAfterDays: 0, pinnedChats: ['pin-10d'], migrations: { 'launcher-seed-v1': true } }, puts = [], defers = {};
-  const context = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', colorScheme: 'dark' });
-  try {
+  const contexts = [], device = async () => {
+        const context = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', colorScheme: 'dark' }); contexts.push(context);
         await context.routeWebSocket('**/*', w => w.close());
         const mix = mode === 'on' ? { 'wizard/smart-inbox': true } : {};
         await context.addInitScript(({ phone, mix }) => {
@@ -82,19 +82,22 @@ async function run(browser, shell, mode) {
           }
           return r.fulfill({ json: ownerRead(p) });
         });
-    const page = await context.newPage(); page.on('pageerror', e => errors.push(e.message));
+        const page = await context.newPage(); page.on('pageerror', e => errors.push(e.message)); return page;
+  };
+  try {
+    const page = await device(), url = origin + prefix + (phone ? 'index.html?phone' : 'desktop.html');
     const vis = sel => page.locator(sel).filter({ visible: true }).first(), tap = async sel => { await (phone ? vis(sel).tap() : vis(sel).click()); await nap(500); };
-    const open = async () => {
-      await page.waitForFunction(() => !window.WosWelcome?.active && window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy);
-      await page.addStyleTag({ content: '#wosWelcome{display:none!important}' });
-      if (phone) await page.evaluate(() => __wos.openSheet('inbox')); else await page.mouse.move(width - 100, 300);
-      await vis('[data-chopen="needs-10d"]').waitFor({ timeout: 15000 });
-      await page.waitForFunction(() => window.WizLive?.sentLog?.state?.().ok, null, { timeout: 15000 }); await nap(1800);
+    const open = async (p = page) => {
+      await p.waitForFunction(() => !window.WosWelcome?.active && window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy);
+      await p.addStyleTag({ content: '#wosWelcome{display:none!important}' });
+      if (phone) await p.evaluate(() => __wos.openSheet('inbox')); else await p.mouse.move(width - 100, 300);
+      await p.locator('[data-chopen="needs-10d"]').filter({ visible: true }).first().waitFor({ timeout: 15000 });
+      await p.waitForFunction(() => window.WizLive?.sentLog?.state?.().ok, null, { timeout: 15000 }); await nap(1800);
     };
-    const rows = () => page.evaluate(() => { const list = [...document.querySelectorAll('.ch-list')].find(n => n.getClientRects().length && n.querySelector('[data-chopen]')); return [...list.querySelectorAll('[data-chopen]')].filter(n => n.getClientRects().length).map(n => ({ id: n.dataset.chopen, sec: n.closest('[data-sec]')?.dataset.sec })); });
-    const ids = async sec => (await rows()).filter(r => !sec || r.sec === sec).map(r => r.id).sort(), shot = name => page.screenshot({ path: path.join(out, `${stem}${name}.png`) });
+    const rows = (p = page) => p.evaluate(() => { const list = [...document.querySelectorAll('.ch-list')].find(n => n.getClientRects().length && n.querySelector('[data-chopen]')); return [...list.querySelectorAll('[data-chopen]')].filter(n => n.getClientRects().length).map(n => ({ id: n.dataset.chopen, sec: n.closest('[data-sec]')?.dataset.sec })); });
+    const ids = async (sec, p) => (await rows(p)).filter(r => !sec || r.sec === sec).map(r => r.id).sort(), shot = name => page.screenshot({ path: path.join(out, `${stem}${name}.png`) });
     const has = (got, want, why) => { for (const id of want) assert.ok(got.includes(id), `${why}: ${id} in ${got}`); }, hasNot = (got, no, why) => { for (const id of no) assert.ok(!got.includes(id), `${why}: no ${id} in ${got}`); };
-    await page.goto(origin + prefix + (phone ? 'index.html?phone' : 'desktop.html')); await open(); await shot('');
+    await page.goto(url); await open(); await shot('');
     const first = await ids(); has(first, [...OLD, ...STAY], 'Never: everything stays');
     await tap('[data-chfbtn]'); await shot('-picker');
     if (mode === 'off') {
@@ -113,18 +116,23 @@ async function run(browser, shell, mode) {
     await tab('sent'); await tap('[data-sectoggle="sentArchived"]'); await shot('-sent');
     got = await ids('sentArchived'); has(got, [...OLD, 'thanks-10d'], 'under Archived'); hasNot(got, STAY, 'under Archived');
     const all = await ids(); assert.equal(all.length, new Set(all).size, 'never listed twice');
-    const back = ['done-10d', 'container-10d'], gone = OLD.filter(i => !back.includes(i)); // a main chat and a routed agent's
-    for (const id of back) {
-      const row = vis(`[data-chopen="${id}"]`); await row.scrollIntoViewIfNeeded(); await row.click({ button: 'right' }); await nap(600); if (id === back[0]) await shot('-menu');
-      await vis('text=/^Restore$/').click(); await nap(1200);
+    // Two devices: the second one read the box before the first one's Restore, then restores a routed agent's chat itself.
+    const back = ['done-10d', 'container-10d'], gone = OLD.filter(i => !back.includes(i)), two = await device();
+    await two.goto(url); await open(two); got = await ids('', two); has(got, STAY, 'second device'); hasNot(got, OLD, 'the chosen age reaches the second device');
+    const row = vis('[data-chopen="done-10d"]'); await row.scrollIntoViewIfNeeded(); await row.click({ button: 'right' }); await nap(600); await shot('-menu');
+    assert.equal(await page.locator('text=/^Send to inbox$/').filter({ visible: true }).count(), 0, 'Restore is the one way back');
+    await Promise.all([vis('text=/^Restore$/').click(), two.evaluate(() => window.WizLive.restore('container-10d')).then(ok => assert.equal(ok, true))]); await nap(1200);
+    await tab('inbox'); got = await ids(); has(got, [...STAY, 'done-10d'], 'Restore');
+    for (const p of [page, two]) { // both Restores are on the box, neither erased the other (no device-only record left)
+      await p.evaluate(() => localStorage.removeItem('wizard.mobile.restored-threads.v1')); await p.reload(); await open(p);
+      got = await ids('', p); has(got, back, 'on both devices'); hasNot(got, gone, 'and only those');
     }
-    await tab('inbox'); got = await ids(); has(got, [...STAY, ...back], 'Restore'); hasNot(got, gone, 'Restore');
-    await page.evaluate(() => localStorage.removeItem('wizard.mobile.restored-threads.v1')); await page.reload(); await open(); got = await ids(); has(got, back, 'the Restore is on the box, for every device'); hasNot(got, gone, 'and only those');
     await tap('[data-chfbtn]'); await vis('[data-archafter]').selectOption('0'); await nap(900); has(await ids(), [...OLD, ...STAY], 'Never brings them back');
+    await two.reload(); await open(two); has(await ids('', two), OLD, 'on the second device too');
     assert.deepEqual(errors, []);
     return { stem, ok: true };
-  } catch (e) { await context.pages()[0]?.screenshot({ path: path.join(out, stem + '-failure.png') }).catch(() => {}); return { stem, failure: e.stack }; }
-  finally { await context.close(); }
+  } catch (e) { await contexts[0]?.pages()[0]?.screenshot({ path: path.join(out, stem + '-failure.png') }).catch(() => {}); return { stem, failure: e.stack }; }
+  finally { for (const c of contexts) await c.close(); }
 }
 (async () => {
   const browser = await chromium.launch(), report = [];

@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { modelContext } from './fixtures/chats-list-model.mjs';
+import { stale, simultaneous, liveDevice, tick } from './two-devices.mjs';
 
 const M = modelContext({}).WizChatsListModel, DAY = 864e5, NOW = Date.now();
 const att = state => ({ attention: { state, ask: 'x' } });
@@ -60,3 +61,13 @@ test('Smart inbox off: age moves nothing', () => {
   assert.deepEqual(b.aged(), []); for (const id of GONE) assert.ok(b.inbox().includes(id), id);
   assert.deepEqual(b.archive(), ['archived']);
 });
+
+// The age is a box setting (live-work.js PREFS). Two Restores at once: tests/qa-auto-archive.cjs (two browsers, one box).
+for (const patch of [true, false]) for (const [name, run] of [['stale device', stale], ['simultaneous edits', simultaneous]])
+  test(`the age, ${name}, ${patch ? 'service with item operations' : 'older service'}: it and the other device's edit both survive, every device reads it`, async () => {
+    const box = await run({ patch, initial: { archiveAfterDays: 7, readyOrder: 'newest' },
+      first: async a => { await a.putPrefs({ archiveAfterDays: 1 }); await a.prefOps([]); }, second: async b => { await b.putPrefs({ readyOrder: 'oldest' }); await b.prefOps([]); } });
+    assert.equal(box.state.archiveAfterDays, 1); assert.equal(box.state.readyOrder, 'oldest');
+    const third = liveDevice(box); await tick(); await third.pullPrefs(); await tick();
+    assert.equal(third.store.get('wos.chats.archiveAfter.v1'), '1');
+  });
