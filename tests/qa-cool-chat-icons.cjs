@@ -184,11 +184,12 @@ const near = (a, b, d = 0.02) => Math.abs(a - b) <= d;
 const COOL = ['#9fb0fa', '#95c5fb', '#b9a7fd', '#8ba89c', '#86bfc4', '#cfa8ea', '#a9b8cc'].map(h => `rgb(${parseInt(h.slice(1, 3), 16)}, ${parseInt(h.slice(3, 5), 16)}, ${parseInt(h.slice(5, 7), 16)})`);
 const DISC = ['#1c1f3d', '#1d2742', '#282049', '#222e2d', '#1b2f33', '#30223d', '#232a35'].map(h => `rgb(${parseInt(h.slice(1, 3), 16)}, ${parseInt(h.slice(3, 5), 16)}, ${parseInt(h.slice(5, 7), 16)})`);
 const WANT = { 'qa-d1': 'calendar', 'qa-n1': 'moon', 'qa-n2': 'moon', 'qa-home': 'house', 'qa-idea': 'lightbulb', 'qa-octo': 'folder' };
-function checkRows(R, where, A, dark) {
+// `desk`: the AI apps sidebar's lighter row pictures (wizard-ux#3040): 40 px, a 1.3 line, a wash for a disc.
+function checkRows(R, where, A, dark, desk = false) {
   const r = R.rows, need = id => { A.ok(r[id], `${where}: row ${id} is drawn ${JSON.stringify(Object.keys(r))}`); return r[id]; };
   for (const [id, x] of Object.entries(r)) {
-    A.ok(x.wos && !x.avText && !x.filled && x.stroke === '1.6px', `${where}: ${id} an outline, nothing filled ${JSON.stringify(x)}`);
-    A.ok(x.avW === 48 && x.avH === 48, `${where}: ${id} keeps the 48 px circle`);
+    A.ok(x.wos && !x.avText && !x.filled && x.stroke === (desk ? '1.3px' : '1.6px'), `${where}: ${id} an outline, nothing filled ${JSON.stringify(x)}`);
+    A.ok(x.avW === (desk ? 40 : 48) && x.avH === x.avW, `${where}: ${id} keeps its circle's size`);
   }
   for (const [id, icon] of Object.entries(WANT)) if (r[id]) A.equal(r[id].icon, icon, `${where}: ${id} draws ${icon}`);
   const n1 = need('qa-n1'), n2 = need('qa-n2');
@@ -199,8 +200,8 @@ function checkRows(R, where, A, dark) {
     A.ok(contrast(x.fromColor, x.rowBg) >= 3, `${where}: ${id} the name reads (${contrast(x.fromColor, x.rowBg).toFixed(2)})`);
     if (dark) {
       A.ok(COOL.includes(x.iconColor), `${where}: ${id} a cool tint ${x.iconColor}`);
-      A.ok(DISC.includes(x.avBgRgb) && DISC.indexOf(x.avBgRgb) === COOL.indexOf(x.iconColor), `${where}: ${id} its dark disc ${x.avBgRgb}`);
-      A.match(x.glow, /drop-shadow/, `${where}: ${id} the outline glows`);
+      if (!desk) A.ok(DISC.includes(x.avBgRgb) && DISC.indexOf(x.avBgRgb) === COOL.indexOf(x.iconColor), `${where}: ${id} its dark disc ${x.avBgRgb}`);
+      A.match(x.glow, /^drop-shadow\(color\(srgb [\d. ]+ \/ 0\.13\) 0px 0px 1\.25px\)$/, `${where}: ${id} one barely-there glow (wizard-ux#3385) ${x.glow}`);
     } else {
       A.ok(!/drop-shadow\([^)]*rgb\(\d/.test(x.glow.replace(/rgba\([^)]*, 0\)/g, '')) || /rgba\(0, 0, 0, 0\)|transparent/.test(x.glow), `${where}: ${id} no glow on a light skin (${x.glow})`);
       A.ok(alphaOf(x.avBg) < 0.5, `${where}: ${id} a light wash, not a dark disc (${x.avBg})`);
@@ -263,7 +264,7 @@ if (require.main === module) (async () => {
         await page.mouse.move(900, 450); await nap(800); // (off the app rail: hovering it unfolds the names over the list)
         entry.steps.side = await page.evaluate(ROWS_JS);
         await page.screenshot({ path: path.join(out, 'on-desktop-ai-apps.png') });
-        checkRows(entry.steps.side, 'desktop AI apps sidebar', assert, true);
+        checkRows(entry.steps.side, 'desktop AI apps sidebar', assert, true, true);
         const db = entry.steps.side.bar; assert.ok(db, 'desktop: the Inbox title bar with its count'); entry.steps.baseline = db.count - db.word;
         assert.ok(Math.abs(entry.steps.baseline) <= 1, `desktop: the count sits on the word's baseline (${entry.steps.baseline.toFixed(2)} px)`);
         G['desktop'] = geom(entry.steps.side);

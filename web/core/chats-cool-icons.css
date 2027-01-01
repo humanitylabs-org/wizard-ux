@@ -5,7 +5,7 @@
  * 1. seven cool tints instead of the muted-neon mix (no warm pink or amber): periwinkle, blue, violet, muted green,
  *    teal, orchid and slate, on the same slots (a tag keeps its slot, so it keeps "its" colour, now a cool one);
  * 2. a dark disc in a deeper shade of the tint on a dark skin (a light wash of it on a light skin, as before);
- * 3. a restrained, soft glow around each outline on a dark skin only (light-dark: none on a light skin);
+ * 3. a barely-there glow around each outline on a dark skin only (light-dark: none on a light skin);
  * 4. the sender / folder name in the icon's own colour (already so for tags; untagged rows follow their disc);
  * 5. the Inbox count on the same baseline as the word Inbox (its size and number untouched).
  * Warning tags keep the skin's danger colour. Sizes, layout and the 1.6 stroke are untouched. */
@@ -33,12 +33,11 @@ html:root .ch-ib-av.ch-ib-subj[data-tint="6"] { --ch-ib-tint: color(srgb 0.6627 
 html:root:root .ch-ib-av.ch-ib-subj {
   background: light-dark(color-mix(in srgb, var(--ch-ib-tint) 18%, transparent), var(--ch-ib-disc));
 }
-/* The glow: a tight halo and a wider, fainter mist of the icon's own tint; none on a light skin. */
-html:root:root .ch-list .ch-ib-wrap.ch-ti .ch-ib-av.ch-ib-ti > svg.ch-ti-ic {
-  filter: drop-shadow(0 0 1.5px light-dark(transparent, color-mix(in srgb, var(--ch-ti) 55%, transparent))) drop-shadow(0 0 6px light-dark(transparent, color-mix(in srgb, var(--ch-ti) 35%, transparent)));
-}
-html:root:root .ch-ib-av.ch-ib-subj > svg.ch-ti-ic {
-  filter: drop-shadow(0 0 1.5px light-dark(transparent, color-mix(in srgb, var(--ch-ib-tint) 55%, transparent))) drop-shadow(0 0 6px light-dark(transparent, color-mix(in srgb, var(--ch-ib-tint) 35%, transparent)));
+/* The glow (humanitylabs-org/wizard-ux#3385, Robert's approved mockup): one barely-there pass of the icon's own tint, so the
+ * stroke reads crisp first; none on a light skin. This is the only rule for it: chat rows on the phone and the desktop,
+ * project cards, and the pinned project cards in Inbox (they wear the chat rows' picture). */
+html:root:root :is(.ch-list .ch-ib-wrap.ch-ti .ch-ib-av.ch-ib-ti, .ch-ib-av.ch-ib-subj, .ch-pjc > .ch-pj-ic > .ch-ib-av) > svg.ch-ti-ic {
+  filter: drop-shadow(0 0 1.25px light-dark(transparent, color-mix(in srgb, var(--ch-ib-tint, var(--ch-ti)) 13%, transparent)));
 }
 /* An untagged row's sender line in its disc's (new) tint. */
 html:root .ch-ib-wrap:not(.ch-ti):has(.ch-ib-subj[data-tint="0"]) { --nci: color(srgb 0.6235 0.6902 0.9804); }

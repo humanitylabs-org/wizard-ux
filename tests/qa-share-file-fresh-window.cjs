@@ -76,7 +76,7 @@ async function openShare(browser, base, tag) {
     if (other) { await other.click(); await page.waitForTimeout(800); }
     const seenOther = await toastSeen(page);
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'other-apps.png') });
-    ok(seenOther.top && /saved to Downloads instead/.test(seenOther.text), `Other apps… on desktop saves the file and says so, visible above the viewer (${JSON.stringify(seenOther)})`);
+    ok(seenOther.top && /download requested instead/.test(seenOther.text), `Other apps… on desktop saves the file and says so, visible above the viewer (${JSON.stringify(seenOther)})`);
     await context.close(); server.close();
     // 3: Messenger not installed.
     server = serve(false); await new Promise(r => server.listen(0, '127.0.0.1', r));
@@ -86,7 +86,7 @@ async function openShare(browser, base, tag) {
     const seenOff = await toastSeen(page);
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'not-installed.png') });
     ok(!off, 'not installed: Messenger is not offered');
-    ok(seenOff.top && /saved to Downloads instead/.test(seenOff.text), `no receiver: the file is saved and the owner is told, visible above the viewer (${JSON.stringify(seenOff)})`);
+    ok(seenOff.top && /download requested instead/.test(seenOff.text), `no receiver: the file is saved and the owner is told, visible above the viewer (${JSON.stringify(seenOff)})`);
     await context.close(); server.close();
   } finally { await browser.close(); }
   const broken = process.env.QA_EXPECT === 'broken';
