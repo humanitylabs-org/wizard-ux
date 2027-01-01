@@ -1598,7 +1598,7 @@ html[data-shell="desktop"][data-layout="ai-apps"][data-aad-orb-rec] .win .dchats
  *    min-height); the text and the hairline start 8 px further left together (12 + 40 + 12 = 64).
  * 2. The Inbox / Sent group on the phone's own background (no desktop layer, wizard-ux#3078); one quiet hairline
  *    from the text column, none around a selected or draft row.
- * 3. A selected row: a restrained violet wash with round corners. A saved new-chat draft (Drafts): the same row
+ * 3. The open row's bar and fill are in core/chats.css (wizard-ux#3424). A saved new-chat draft (Drafts): the same row
  *    shape on a visibly richer purple, its pencil in a 40 px circle on the text column; label and behaviour as before.
  * 4. The Inbox / Sent bar: centred in the room before the sidebar's + (right 16 px, 48 px wide), at least 12 px each
  *    side; the active tab a violet fill with the skin's text ink. Fills that carry words (the active tab, the Draft)
@@ -1609,7 +1609,6 @@ html[data-shell="desktop"][data-layout="ai-apps"][data-aad-orb-rec] .win .dchats
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan {
   --dcl-accent: var(--wz-accent, var(--violet-2));
   --dcl-line: color-mix(in srgb, var(--wz-text) 8%, transparent);
-  --dcl-sel: color-mix(in srgb, var(--dcl-accent) 11%, transparent);
   --dcl-draft: color-mix(in srgb, var(--dcl-accent) 38%, var(--wz-base, var(--bg)));
   --dcl-bar: color-mix(in srgb, var(--dcl-accent) 8%, var(--wz-surface-raised, var(--wz-panel)));
   --dcl-on: color-mix(in srgb, var(--dcl-accent) 32%, var(--wz-base, var(--bg)));
@@ -1632,8 +1631,7 @@ html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list .ch-ib
 /* 2. the hairlines (from the text column, 12 + 40 + 12); the group keeps the phone's background (wizard-ux#3078) */
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list .ch-ib-wrap + .ch-ib-wrap.ch-ib-slim:not(#_)::before { left: 64px; right: 12px; background: var(--dcl-line); }
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list :is(.ch-ib-wrap.cur, .ch-ib-wrap.cur + .ch-ib-wrap).ch-ib-slim:not(#_)::before { content: none; }
-/* 3. selected and draft */
-html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list .ch-ib-wrap.cur > .ch-row.ch-ib-row:not(#_) { background: var(--dcl-sel); border-radius: 12px; }
+/* 3. draft */
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list .ch-draft > .ch-row.draft:not(#_) {
   min-height: 60px; align-items: center; gap: 12px; padding: 6px 40px 6px 12px; border-radius: 12px; background: var(--dcl-draft);
 }
