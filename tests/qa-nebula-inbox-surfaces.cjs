@@ -202,7 +202,7 @@ async function openChatPart(browser) {
         assert.deepEqual(m.ids, [id], where + ': only the open chat has the bar'); assert.equal(m.outside, 0, where + ': no pixel outside the open row changed ' + JSON.stringify(m.where));
         assert.deepEqual(m.xs, [4, 5], where + ': 2 px wide, 4 px in'); assert.equal(m.ys.length, 22, where + ': 22 px high'); assert.ok(Math.abs((m.ys[0] + m.ys.at(-1) + 1) / 2 - m.h / 2) <= .5, where + ': centred ' + JSON.stringify([m.ys[0], m.ys.at(-1), m.h]));
         assert.ok(contrast(m.bar, m.fill) >= 3, where + ': the bar reads on its fill ' + contrast(m.bar, m.fill));
-        if (where !== 'draft') assert.ok(contrast(m.time, m.fill) >= 4, where + ': the time still reads ' + contrast(m.time, m.fill));
+        if (!where.startsWith('draft')) assert.ok(contrast(m.time, m.fill) >= 4, where + ': the time still reads ' + contrast(m.time, m.fill));
         return m;
       };
       await page.screenshot({ path: path.join(out, `${stem}-none.png`) });
@@ -216,9 +216,12 @@ async function openChatPart(browser) {
       await go('t1'); await check('t1', 'moved');
       await go('t3'); assert.equal((await check('t3', 'needs-you')).dots, 1, 'the yellow decision dot stays');
       await vis(page, '[data-chtbsearch]').click(); await vis(page, '[data-chsearch]').fill('Menu'); await nap(900); await go('t6'); await check('t6', 'search');
-      if (view === 'ai-apps') { // a new chat that is open is its draft's row
+      { // a new chat that is open is its draft's row
         await vis(page, '[data-chsclear]').click(); await vis(page, '[data-chtbsearch]').click(); await page.locator('[aria-label="New chat"]').filter({ visible: true }).last().click(); await nap(700);
         await page.locator('.pane-main textarea').filter({ visible: true }).first().fill('Packing list for the weekend'); await vis(page, '.ch-draft.cur').waitFor({ timeout: 8000 }); await away(); await check('new', 'draft');
+        // a saved draft opened from the list takes the bar at once, not at the next poll
+        await go('t1'); await vis(page, '.ch-draft > [data-chdraft]').click(); await vis(page, '.ch-draft.cur').waitFor({ timeout: 1500 });
+        assert.equal(await page.locator('.ch-list .ch-row-wrap.cur').filter({ visible: true }).count(), 0, 'the chat left behind loses the bar'); await away(); await check('new', 'draft-opened');
       }
       assert.deepEqual(errors, [], 'no page errors'); e.pass = true;
     } catch (err) { e.fail = String(err && err.stack || err); await ctx?.pages()[0]?.screenshot({ path: path.join(out, stem + '-failure.png') }).catch(() => {}); } finally { await ctx?.close(); }
