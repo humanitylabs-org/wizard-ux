@@ -379,7 +379,7 @@
       "where": "Settings › Try new features › USB phone"
     },
     "wizard/scheduled-app-checks": {
-      "help": "Timed read of one app; you approve it.",
+      "help": "Timed read of one app. You approve.",
       "where": "Settings › Schedules › App checks"
     },
     "miguel/send-and-go": {
