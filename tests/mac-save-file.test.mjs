@@ -52,17 +52,23 @@ test('a failed native save says it could not save, never Saved', async () => {
 
 test('an older Mac app without files. keeps the download path but makes no false Saved claim', async () => {
   const { saveFile, calls, clicks } = load({ caps: ['app.', 'meeting.'] });
-  assert.equal(await saveFile({ url: 'blob:m1', name: 'Photo.jpg' }), 'downloading');
+  assert.equal(await saveFile({ url: 'blob:m1', name: 'Photo.jpg' }), 'requested');
   assert.deepEqual(calls.map(c => c[0]), ['app.info']);
   assert.equal(clicks.length, 1);
 });
 
-test('browsers and app frames keep the plain download and its Saved toast', async () => {
+test('browsers and app frames start the plain download from the tap and never claim it was saved (issue 3387)', async () => {
   for (const opts of [{ mac: false }, { top: false }]) {
     const { saveFile, calls, clicks } = load(opts);
-    assert.equal(await saveFile({ url: '/m/1', name: 'Photo.jpg' }), 'saved');
+    const pending = saveFile({ url: '/m/1', name: 'notes.md' });
+    assert.deepEqual(clicks, ['https://box.example/m/1'], 'the original address, inside the tap');
+    assert.equal(await pending, 'requested');
     assert.equal(calls.length, 0);
-    assert.equal(clicks.length, 1);
+    const pic = load(opts), saving = pic.saveFile({ url: '/m/1', name: 'Photo.jpg', kind: 'image' });
+    assert.deepEqual(pic.clicks, [], 'a picture is saved from the copy on screen');
+    assert.equal(await saving, 'requested'); assert.deepEqual(pic.clicks, ['blob:x']);
+    const tap = load(opts); await tap.save({ url: '/m/1', name: 'notes.md' });
+    assert.deepEqual(tap.notes, [['⤓', 'Download requested · check Downloads']]);
   }
 });
 
@@ -74,14 +80,14 @@ test('an older Mac app, once known: Save downloads the own file from the tap, be
   await macSaver(); // the viewer asks when it opens
   const pending = saveFile({ url: '/wizard/attachments/0123456789abcdef0123456789abcdef', name: 'wizardos-lite-installer.md' });
   assert.deepEqual(clicks, ['https://box.example/wizard/attachments/0123456789abcdef0123456789abcdef'], 'download started synchronously in the tap');
-  assert.equal(await pending, 'downloading');
+  assert.equal(await pending, 'requested');
   assert.deepEqual(calls.map(c => c[0]), ['app.info'], 'no files.save and no second app.info');
 });
 
 test('an older Mac app: blob or foreign addresses keep the fetch-then-save path', async () => {
   const { saveFile, macSaver, clicks } = load({ caps: ['app.'] });
   await macSaver();
-  assert.equal(await saveFile({ url: 'blob:x', name: 'a.md' }), 'downloading');
+  assert.equal(await saveFile({ url: 'blob:x', name: 'a.md' }), 'requested');
   assert.deepEqual(clicks, ['blob:x']);
 });
 
@@ -115,7 +121,7 @@ test('an older Mac app: a file card ⤓ tapped before any viewer opened also dow
   await new Promise(r => setImmediate(r));
   const pending = saveFile({ url: '/wizard/attachments/abc', name: 'notes.md' });
   assert.deepEqual(clicks, ['https://box.example/wizard/attachments/abc']);
-  assert.equal(await pending, 'downloading');
+  assert.equal(await pending, 'requested');
   assert.deepEqual(calls.map(c => c[0]), ['app.info']);
 });
 
@@ -127,5 +133,5 @@ test('a Mac app that has not answered app.info yet: an own file still downloads 
   const { saveFile, clicks } = load({ caps: ['app.', 'files.'] });
   const pending = saveFile({ url: '/wizard/attachments/slow', name: 'notes.md' });
   assert.deepEqual(clicks, ['https://box.example/wizard/attachments/slow'], 'no fetch-then-blob that an older app would drop');
-  assert.equal(await pending, 'downloading');
+  assert.equal(await pending, 'requested');
 });
