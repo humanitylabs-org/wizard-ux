@@ -38,23 +38,10 @@ function box({ agents = {}, tasks = [task(A, 'Welcome line', 'ready_for_review',
 }
 const open = (b, id) => b.tap('[data-tlopen]', { tlopen: id });
 
-test('an older Tasks (no links read): no links, and “Reply to task” stays a quoted reply in the chat', async () => {
-  const b = box(); b.st.status = 404; const quote = { key: 'tasks:' + A, title: 'Welcome line', message: 'Which line?' };
-  assert.equal(b.TL.take('c1', quote), true); await tick(); await tick();
-  assert.equal(b.TL.boxKey(b.W.w1), ''); assert.equal(b.TL.reply('c1'), null); assert.equal(b.KIT.drafts.get('direct:c1').reply?.title, 'Welcome line');
-  assert.equal(await b.show(), null); assert.deepEqual(b.st.toasts, []);
-});
-
-test('the quoted fallback is only for a Tasks that never had links, and never replaces a waiting quote unasked', async () => {
-  // It answered once: a later 404 is "no access", and nothing of the task moves to the general chat.
-  const b = box(); await b.show(); const quote = { key: 'tasks:' + A, title: 'Welcome line', message: 'Which line?' };
-  b.TL.take('c1', quote, true); await tick(); await tick(); b.st.status = 404; b.TL.take('c1', quote, true); await tick(); await tick();
-  assert.equal(b.KIT.drafts.get('direct:c1').reply, null); assert.equal(b.TL.boxKey(b.W.w1), `task:${A}:c1`);
-  const c = box(); c.st.status = 404; c.KIT.drafts.setReply('direct:c1', { key: 'wisdom:1', title: 'A passage', message: 'x' });
-  c.TL.take('c1', quote); await tick(); await tick(); assert.equal(c.KIT.drafts.get('direct:c1').reply.title, 'A passage');
-  // While his voice is being recorded for the task, the box stays where the recording goes.
-  const d = box(); d.st.status = 404; d.TL.take('c1', quote, true); d.rec.sid = 'c1'; await tick(); await tick();
-  assert.equal(d.TL.boxKey(d.W.w1), `task:${A}:c1`);
+test('Tasks gives no access (404): no links, and nothing of the task moves to the chat\'s own box', async () => {
+  const b = box(); b.st.status = 404; assert.equal(await b.show(), null);
+  b.TL.take('c1', { key: 'tasks:' + A, title: 'Welcome line', message: 'Which line?' }); await tick(); await tick();
+  assert.equal(b.TL.boxKey(b.W.w1), `task:${A}:c1`); assert.equal(b.TL.reply('c1').gone, true); assert.equal(b.KIT.drafts.get('direct:c1').reply, null);
 });
 
 test('the links stand on the reply they came from, by its id, named and with their own status', async () => {
