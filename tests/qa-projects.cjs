@@ -19,8 +19,9 @@
 //     open; the row stays yellow; a thread's row opens that thread; Back from a thread returns to the Threads tab.
 //   QA_PART=hold (wizard-ux#3350): in a project's Threads on the phone a held chat opens the actions menu Inbox gives it, a
 //     tap opens the chat, a scroll or a sideways finger opens nothing, the hold's lift picks nothing wherever it lands;
-//     Remove from project and Move to project file that chat, on its own agent, and its messages stay. On the desktop
-//     these rows have no menu, as before. Real touches (CDP).
+//     Remove from project and Move to project file that chat, on its own agent, and its messages stay. Real touches (CDP).
+//     (wizard-ux#3384) On the desktop a right-click or Shift+F10 opens it, a left press of any length opens the chat, Escape or
+//     a click outside closes it and changes nothing, and it acts on the clicked row.
 //   QA_PART=dots (wizard-ux#3379): a project's yellow dot, Needs you group and numbers are the Inbox row's yellow dot: a
 //     result or a failed run in Inbox has none, a question keeps it after it is opened, an answered one loses it.
 //   QA_PART=pins (wizard-ux#3368): no pin, Inbox shows no project; projects pinned from their menu stand on top of Inbox,
@@ -192,7 +193,7 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
         const wait = async (fn, ok, what) => { let v; for (let i = 0; i < 60; i++) { v = await fn(); if (ok(v)) return v; await nap(150); } assert.fail(what + ' ' + JSON.stringify(v)); };
         // Back as this shell offers it: the thread's own arrow, the AI apps bar's, else (Desks: no Back, the list is beside it) its project's lit card.
         const back = async () => { if (await seen('.ch-head [data-chback]').count()) await tapAt('.ch-head [data-chback]'); else if (await seen('.aad-cback').count()) await tapAt('.aad-cback'); else await tapAt('.ch-pjc.cur'); };
-        const home = async () => { for (let i = 0; i < 4 && !(await seen('.ch-pjh').count()); i++) await (await seen('.ch-list .ch-ppill[data-chpill="tags"]').count() ? tapAt('.ch-list .ch-ppill[data-chpill="tags"]') : back()); return wait(list, l => l.title === 'Projects', 'the Projects home'); };
+        const home = async () => { if (phone) await page.waitForFunction(() => !document.querySelector('.toast.show'), null, { timeout: 9000 }); /* (a toast stands over Back) */ for (let i = 0; i < 4 && !(await seen('.ch-pjh').count()); i++) await (await seen('.ch-list .ch-ppill[data-chpill="tags"]').count() ? tapAt('.ch-list .ch-ppill[data-chpill="tags"]') : back()); return wait(list, l => l.title === 'Projects', 'the Projects home'); };
         const tab = async k => { if (await seen(`[data-pjtab="${k}"]`).count()) await tapAt(`[data-pjtab="${k}"]`); };
         const hold = async sel => {
           if (!phone) { const p = await center(sel); await page.mouse.click(p.x, p.y, { button: 'right' }); await nap(700); return; }
@@ -386,8 +387,31 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
           const moves = () => entry.writes.filter(x => x.path === '/wizard/v1/channels/membership' && !/-lead$/.test(x.body.sessionId)).map(x => x.body), ids = () => page.evaluate(() => [...document.querySelectorAll('.ch-pjr')].filter(n => n.getClientRects().length).map(n => n.dataset.pjthread));
           const threadsOf = async id => { await home(); await tapAt(`.ch-pjc[data-chchan="${id}"]`); await wait(thread, t => t?.pj, id + ' opens'); await tab('threads'); await seen('.ch-pjr').first().waitFor(); };
           if (!phone) {
-            await threadsOf('trip'); await hold(ROW('qa-trip')); assert.equal(await sheets(), 0, 'desktop: no menu on these rows, as before'); assert.equal(await page.locator('[data-pjhold]').count(), 0);
-            await page.mouse.click(2, 2); await tapAt(ROW('qa-trip')); await wait(thread, t => t && !t.pj, 'desktop: a click opens the chat'); await shot('h1-desktop');
+            // (wizard-ux#3384) right-click and Shift+F10 open the chat's own menu; a left press, short or slow, opens the chat
+            const right = hold, here = async () => { const t = await thread(); return [t?.pj, t?.title, t?.box]; }, page1 = async () => assert.ok((await thread())?.pj, 'still on the project');
+            const keep = n => assert.equal(entry.writes.slice(n).filter(x => !/thread-seen|channels\/read/.test(x.path)).length, 0, 'nothing was changed');
+            if (AIAPPS) { await tapAt('.ch-list .ch-ppill[data-chpill="inbox"]'); await right('.ch-list [data-chopen="qa-trip"]'); S.inbox = await menu(); await shot('h0-inbox'); await shut(); } // (the Desks view has no Inbox tab)
+            await threadsOf('trip'); const words = (await thread()).wide ? 'half a thought' : ''; if (words) await seen('.ch-pjp .ch-compose textarea').fill(words); const was = await here(); let n = entry.writes.length; await shot('h1-threads');
+            await right(ROW('qa-trip')); await shot('h2-menu'); S.menu = await menu(); if (S.inbox) assert.deepEqual(S.menu, S.inbox, 'the same menu as in Inbox'); assert.ok(S.menu.some(x => /^Remove from project · .*Trip/.test(x)) && S.menu.includes('Move to project…'), S.menu.join(' | ')); assert.deepEqual(await here(), was, 'the chat did not open');
+            await shut(); assert.equal(await page.evaluate(() => document.activeElement?.dataset.pjthread), 'qa-trip', 'Escape returns to the row'); keep(n); assert.deepEqual(await here(), was);
+            await page.keyboard.press('Shift+F10'); await nap(400); assert.deepEqual(await menu(), S.menu, 'Shift+F10 opens it'); await shot('h3-keys');
+            // a click outside: beside the menu in the pane, and on the list next to it
+            const top = await seen('.ch-sheet').evaluate(n => { const b = n.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + 12 }; }); await page.mouse.click(top.x, top.y); await nap(400); assert.equal(await sheets(), 0, 'a click outside closes it'); keep(n); assert.deepEqual(await here(), was);
+            if (await seen('.ch-list').count()) { await right(ROW('qa-trip')); const l = await seen('.ch-list [data-chopen="qa-none"]').first().boundingBox(); await page.mouse.click(l.x + l.width / 2, l.y + l.height / 2); await nap(600); await shot('h3-beside'); assert.equal(await sheets(), 0, 'so does a click on a chat in the list beside it'); assert.deepEqual(await here(), was, 'which opens nothing'); keep(n);
+              await page.mouse.click(l.x + l.width / 2, l.y + l.height / 2); await wait(thread, t => t && !t.pj, 'the next click opens that chat'); await threadsOf('trip'); }
+            await page.evaluate(() => { const f = document.createElement('iframe'); f.id = 'qa-app'; f.style.cssText = 'position:fixed;left:0;top:0;width:60px;height:60px;z-index:9999'; f.srcdoc = '<button>app</button>'; document.body.append(f); }); await nap(300);
+            await right(ROW('qa-trip')); assert.equal(await sheets(), 1); await page.mouse.click(30, 50); await nap(400); assert.equal(await sheets(), 0, 'and a click in an app\'s own frame'); await page.evaluate(() => document.getElementById('qa-app').remove()); assert.deepEqual(await here(), was);
+            if (words) assert.equal(await seen('.ch-pjp .ch-compose textarea').inputValue(), words, 'the words in the message box stay');
+            for (const ms of [30, 900]) { const p = await at(ROW('qa-trip')); await page.mouse.move(p.x, p.y); await page.mouse.down(); await nap(ms); await page.mouse.up(); await wait(thread, t => t && !t.pj && t.msgs.some(m => /Weather in Lisbon/.test(m)), `a left press of ${ms} ms opens the chat`); assert.equal(await sheets(), 0); await threadsOf('trip'); }
+            // it acts on the row, not on the project's own conversation; the page follows at once
+            await right(ROW('qa-trip')); const open = await menu(); assert.ok(open.length, 'the menu'); await page.evaluate(() => { window.WizLive.chanStore.fresh(); window.WizLive.chanStore.pull(); return window.WizLive.refresh?.(); }); await nap(700); assert.deepEqual(await menu(), open, 'a repaint keeps the menu');
+            await tapAt('.ch-sheet [data-rsspace]'); assert.deepEqual(moves(), [{ sessionId: 'qa-trip', channelId: null, agent: 'hermes' }]); await wait(ids, l => l.length && !l.includes('qa-trip') && l.includes('qa-both'), 'out of Threads'); await page1(); await shot('h4-removed');
+            await right(ROW('qa-both')); await tapAt('.ch-sheet [data-rsrename]'); S.rename = await seen('.ch-rename input').inputValue(); assert.match(S.rename, /^Hotel near/, 'Rename is for the clicked chat'); await shot('h4-rename'); await shut();
+            await right(ROW('qa-both')); await tapAt('.ch-sheet [data-rsspacepicker]'); await seen('.ch-space-picker').waitFor(); await shot('h5-move'); await tapAt('[data-spspace="research"]'); assert.deepEqual(moves().at(-1), { sessionId: 'qa-both', channelId: 'research', agent: 'hermes' }); await wait(ids, l => l.length && !l.includes('qa-both'), 'moved out'); await page1();
+            await right(ROW('qa-old1')); await tapAt('.ch-sheet [data-rsact="done"]'); await wait(() => page.evaluate(() => [window.WizLive.session('qa-old1')?.archived, window.WizLive.session('trip-lead')?.archived]), a => a[0] === true && !a[1], 'Archive puts away the clicked chat'); await page1();
+            await threadsOf('research'); await wait(ids, l => l.includes('qa-both'), 'and in'); await home(); await wait(list, l => l.other.includes('qa-trip'), 'under Other chats'); await tapAt('.ch-pjo [data-chopen="qa-trip"]'); await wait(thread, t => t && !t.pj && t.msgs.some(m => /Weather in Lisbon/.test(m)) && t.msgs.some(m => /Sunny/.test(m)), 'its history is intact');
+            await threadsOf('stoics'); await right(ROW('qa-stoic')); await tapAt('.ch-sheet [data-rsspace]'); assert.deepEqual(moves().at(-1), { sessionId: 'qa-stoic', channelId: null, agent: 'philosopher' }); await wait(async () => page.locator(ROW('qa-stoic')).count(), n => n === 0, 'out of the routed project');
+            await threadsOf('trip'); n = entry.writes.length; await tapAt('[data-pjmenu="trip"]'); S.own = await menu(); await shot('h6-own-menu'); assert.ok(S.own.length && !S.own.some(x => /Remove from project/.test(x)), 'the project\'s own menu'); await shut(); keep(n);
           } else {
             // the menu Inbox gives this chat, to compare with
             await tapAt('.ch-list .ch-ppill[data-chpill="inbox"]'); await press('.ch-list [data-chopen="qa-trip"]'); S.inbox = await menu(); await shot('h0-inbox'); await shut();

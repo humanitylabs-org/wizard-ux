@@ -505,28 +505,31 @@ test('#3349 the project\'s recap of its threads stays out of Inbox; a separate r
 });
 
 /* ---- a held chat in a project's Threads (wizard-ux issue 3350) ---- */
-test('on the phone a project\'s chats carry the hold menu, one the box does not list yet does not; the desktop\'s rows are as before', () => {
+test('a project\'s chats carry their actions menu on the phone and the desktop (wizard-ux issue 3384), one the box does not list yet does not', () => {
   const kept = { drafts: { 'direct:new1': { text: 'half a thought', files: [] } }, 'wos.projects.new.v1': JSON.stringify({ new1: { p: 'trip', a: '', at: NOW } }) };
   const held = html => [...html.matchAll(/<button type="button" class="ch-pjr" data-pjthread="([^"]+)"([^>]*)>/g)].map(m => [m[1], /data-pjhold aria-haspopup="dialog"/.test(m[2])]);
   const phone = held(projects({ kept }).page().side), desk = held(projects({ kept, shell: 'desktop', width: 1200 }).page().side);
   assert.ok(phone.length > 3); assert.deepEqual(phone.filter(([, h]) => !h).map(([id]) => id), ['new1'], 'every listed chat, not the draft');
-  assert.deepEqual(desk.map(([id]) => id), phone.map(([id]) => id)); assert.ok(desk.every(([, h]) => !h), 'none on the desktop');
+  assert.deepEqual(desk, phone);
 });
 
 // The real gesture and menu code (chats-swipe.js, chats-rowacts.js) over a project page's rows, for a chat of each agent kind.
-function heldPage() {
-  const doc = scoped(createDocument()); doc.documentElement.dataset.shell = 'phone'; doc.documentElement.dataset.skin = 'nebula';
+function heldPage(shell = 'phone') {
+  const doc = scoped(createDocument()); doc.documentElement.dataset.shell = shell; doc.documentElement.dataset.skin = 'nebula';
   doc.body.innerHTML = '<div data-chats="w"><div class="ch-pjside"><button class="ch-pjr" data-pjthread="main1" data-pjhold></button><button class="ch-pjr" data-pjthread="host1" data-pjhold></button><button class="ch-pjr" data-pjthread="box1" data-pjhold></button><button class="ch-pjr" data-pjthread="lock1" data-pjhold></button><button class="ch-pjr" data-pjthread="draft1"></button></div></div>';
-  const chatVars = { swipeOpen: null, lp: null, lpHeld: null, lpUntil: 0, rowSheet: null }, opened = [], timers = new Map(); let now = 1000, seq = 0;
-  const ctx = { document: doc, window: { WizCore: { chatsParts: {} }, WizComposerInput: { bind() {} } }, Date: { now: () => now }, Math, String, requestAnimationFrame: f => f(),
+  const chatVars = { swipeOpen: null, lp: null, lpHeld: null, lpUntil: 0, rowSheet: null }, opened = [], timers = new Map(), around = []; let now = 1000, seq = 0;
+  const sheet = { classList: { add() {} }, contains: n => n === 'in the menu' }, closeRowSheet = () => { chatVars.rowSheet = null; };
+  const ctx = { document: doc, AbortController, window: { WizCore: { chatsParts: {} }, WizComposerInput: { bind() {} }, addEventListener: (type, fn, o) => around.push({ type, fn, o }) }, Date: { now: () => now }, Math, String, requestAnimationFrame: f => f(),
     setTimeout: (f, ms) => { const n = ++seq; timers.set(n, { f, at: now + (ms || 0) }); return n; }, clearTimeout: n => { timers.delete(n); } };
   const openRowSheet = (wid, sid, nid = '') => { opened.push([wid, sid]); chatVars.rowSheet = { wid, sid, nid, trigger: null }; };
-  const { out: acts } = runPart('web/core/chats-rowacts.js', 'chatsParts', 'rowacts', { chatVars, openRowSheet, track: { querySelector: () => null }, LIVE: { warm() {} } }, ctx);
+  const { out: acts } = runPart('web/core/chats-rowacts.js', 'chatsParts', 'rowacts', { chatVars, openRowSheet, closeRowSheet, track: { querySelector: () => (shell === 'desktop' ? sheet : null) }, LIVE: { warm() {} } }, ctx);
   const { out: swipe } = runPart('web/core/chats-swipe.js', 'chatsParts', 'swipe', { chatVars, CH: { w: {} }, ROW_MENU: acts.ROW_MENU, rowMenu: acts.rowMenu, LIVE: { warm() {}, session: () => null }, threadActions: () => ['done'], threadAct: (...a) => opened.push(['act', ...a]), openRowSheet, rowOf: () => ({}), readGuard: () => ({ touches: new Set() }), repaintList() {}, vib() {}, ACT: {}, esc: String }, ctx);
   swipe.bindLate({ idOf: () => 'w', elOf: () => doc.body.firstElementChild }); swipe.bindGestures(doc.querySelector('[data-chats]'));
-  const ev = (sid, type, x = 200, y = 20) => doc.querySelector(`[data-pjthread="${sid}"]`).dispatchEvent({ type, bubbles: true, cancelable: true, button: 0, pointerType: 'touch', pointerId: 7, clientX: x, clientY: y, preventDefault() {} });
+  const ev = (sid, type, x = 200, y = 20, more = {}) => doc.querySelector(`[data-pjthread="${sid}"]`).dispatchEvent({ type, bubbles: true, cancelable: true, button: 0, pointerType: 'touch', pointerId: 7, clientX: x, clientY: y, preventDefault() {}, ...more });
+  // An event anywhere in the shell, before the page gets it: was it taken?
+  const press = (type, target) => { let took = false; for (const l of [...around]) if (l.type === type && !l.o.signal.aborted) l.fn({ type, target, preventDefault() { took = true; }, stopImmediatePropagation() {} }); return took; };
   const wait = ms => { now += ms; for (const [n, t] of [...timers]) if (t.at <= now) { timers.delete(n); t.f(); } };
-  return { ev, wait, opened, chatVars, row: sid => doc.querySelector(`[data-pjthread="${sid}"]`) };
+  return { ev, wait, press, opened, chatVars, row: sid => doc.querySelector(`[data-pjthread="${sid}"]`) };
 }
 test('a hold opens that chat\'s own menu, for the main agent and a host-profile, container and restricted one; its lift is marked', () => {
   for (const sid of ['main1', 'host1', 'box1', 'lock1']) {
@@ -534,6 +537,22 @@ test('a hold opens that chat\'s own menu, for the main agent and a host-profile,
     assert.deepEqual(h.opened, [['w', sid]]); assert.equal(h.chatVars.rowSheet.byHold, true); assert.equal(h.chatVars.rowSheet.trigger, h.row(sid), 'closing it returns to the held row');
     h.ev(sid, 'pointerup'); assert.equal(h.chatVars.lpHeld, null); assert.ok(h.chatVars.lpUntil > 1480, 'the lift is no tap');
   }
+});
+test('#3384 desktop: a right-click opens the clicked chat\'s menu, for every kind of agent; a left press of any length is no hold', () => {
+  const mouse = { pointerType: 'mouse' };
+  for (const sid of ['main1', 'host1', 'box1', 'lock1']) {
+    const h = heldPage('desktop'); h.ev(sid, 'pointerdown', 200, 20, mouse); h.wait(900); h.ev(sid, 'pointerup', 200, 20, mouse); assert.deepEqual(h.opened, []); assert.equal(h.chatVars.lpUntil, 0, 'its click opens the chat');
+    h.ev(sid, 'pointerdown', 200, 20, { ...mouse, button: 2 }); h.ev(sid, 'contextmenu', 200, 20, { ...mouse, button: 2 }); assert.deepEqual(h.opened, [['w', sid]]); assert.equal(h.chatVars.rowSheet.trigger, h.row(sid));
+  }
+  const draft = heldPage('desktop'); draft.ev('draft1', 'contextmenu', 200, 20, mouse); assert.deepEqual(draft.opened, []);
+  const held = heldPage('desktop'); held.ev('main1', 'pointerdown'); held.wait(480); assert.deepEqual(held.opened, [['w', 'main1']], 'a finger still holds');
+});
+test('#3384 desktop: a press outside the menu closes it and does nothing else; the next one is his again', () => {
+  const open = () => { const h = heldPage('desktop'); h.ev('main1', 'contextmenu', 200, 20, { pointerType: 'mouse' }); assert.ok(h.chatVars.rowSheet); return h; };
+  const h = open(); for (const t of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) assert.equal(h.press(t, 'in the menu'), false, 'the menu\'s own ' + t);
+  assert.ok(h.chatVars.rowSheet); for (const t of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) assert.equal(h.press(t, 'elsewhere'), true, t + ' is taken');
+  assert.equal(h.chatVars.rowSheet, null); h.wait(50); assert.equal(h.press('click', 'elsewhere'), false); assert.equal(h.press('pointerdown', 'elsewhere'), false);
+  const shut = open(); shut.chatVars.rowSheet = null; assert.equal(shut.press('pointerdown', 'elsewhere'), false, 'closed by Escape or an action: nothing is taken');
 });
 test('a tap, a scroll, a scroll the browser takes over, a sideways finger and a draft open no menu', () => {
   const none = (what, f) => { const h = heldPage(); f(h); h.wait(900); assert.deepEqual(h.opened, [], what); assert.equal(h.chatVars.rowSheet, null, what); };

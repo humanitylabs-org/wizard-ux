@@ -103,9 +103,25 @@ window.WizCore.chatsParts.rowacts = function ({ ACT, actRestore, actUndo, attOf,
   // A Sent row whose thread isn't loaded yet (wizard-ux issues 1814, 1880) is a row too: its sheet holds the corrections.
   // A waiting task's row with slim rows (wizard-ux issue 2225: no Archive button) holds its record's Archive.
   const ROW_MENU = '.ch-list [data-chopen], .ch-list .ch-notif-row[data-chnotif], .ch-list [data-chchan], .ch-list [data-chsent], .ch-list [data-chibrecrow], .ch-pjside [data-pjhold]';
-  // A chat in a project's Threads on the phone (data-pjhold, wizard-ux issue 3350) is a thread row by another name.
+  // A chat in a project's Threads (data-pjhold, wizard-ux issues 3350, 3384) is a thread row by another name.
   const rowSid = row => row?.dataset.chopen || row?.dataset.pjthread;
-  const threadSheet = (wid, row) => { openRowSheet(wid, rowSid(row), row?.dataset.chnotif); if (row?.dataset.pjthread && chatVars.rowSheet) chatVars.rowSheet.trigger = row; };
+  const threadSheet = (wid, row) => { openRowSheet(wid, rowSid(row), row?.dataset.chnotif); if (row?.dataset.pjthread && chatVars.rowSheet) { chatVars.rowSheet.trigger = row; if (document.documentElement.dataset.shell === 'desktop') projectSheet(wid, chatVars.rowSheet); } };
+  /* On the desktop a project's page is one pane beside others (wizard-ux issue 3384): its chats' menu stands over the panel
+   * they are listed in (tweak.css), and a press anywhere else in the shell only closes it. That press is taken whole, so it
+   * opens or presses nothing under it. A press inside an app's frame shows only as the shell losing focus to it. */
+  function projectSheet(wid, rs) {
+    const sheet = track.querySelector(`[data-chats="${wid}"] > .ch-sheet`); if (!sheet) return;
+    sheet.classList.add('ch-pjmenu');
+    const off = new AbortController(), opts = { capture: true, signal: off.signal }; let taken = false;
+    const take = e => {
+      if (taken ? e.type === 'pointerdown' : chatVars.rowSheet !== rs) { off.abort(); return; }
+      if (!taken && (e.type !== 'pointerdown' || sheet.contains(e.target))) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (!taken) { taken = true; closeRowSheet(); } else if (e.type === 'pointerup') setTimeout(() => off.abort(), 50); // (its click comes right after)
+    };
+    for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'auxclick', 'contextmenu']) window.addEventListener(type, take, opts);
+    window.addEventListener('blur', () => setTimeout(() => { if (chatVars.rowSheet === rs && document.activeElement?.tagName === 'IFRAME') { rs.trigger = null; closeRowSheet(); } }, 0), opts);
+  }
   // A channel line opens the channel sheet; every other row its thread or alert sheet.
   // A thread row in Sent (wizard-ux issue 1880) opens the thread's own sheet plus its sends.
   // A hold, right-click or the ContextMenu key (every caller but the swipe tray) peeks at a thread row (issue 3181, below).
