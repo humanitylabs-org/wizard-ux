@@ -139,6 +139,13 @@ test('chats.list never carries message text without chats.read; with it, rows ca
   assert.equal(withRead[0].last, 'SECRET draft');
 });
 
+test('a chat Auto-archive took (Smart inbox, wizard-ux#3395) is not on the Look\'s list, like an archived one', async () => {
+  const p = shellPage({ stored: { id: 'pasture', at: 1, options: {} } });
+  await p.settle(); p.attach();
+  p.ctx.WizCore = { ...p.ctx.WizCore, autoArchived: s => s.id === 's2' };
+  assert.deepEqual(json((await p.send('chats.list')).result).map(r => r.id), ['s1']);
+});
+
 test('no ready within 5 s drops to Classic with a notice naming the Look; the choice is kept', async () => {
   const p = shellPage({ stored: { id: 'office', at: 1, options: {} } });
   await p.settle(); p.attach();

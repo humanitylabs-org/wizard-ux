@@ -39,7 +39,7 @@ test('Pins switch sits beside Compact in the Filter sheet and is saved on the de
   assert.equal(p.ctx.document.documentElement.dataset.pins, undefined);
   // the Filter sheet's View row: Pins beside Compact, ticked while on
   const sheet = between(src, '<h5>View</h5>', '</div></div>`');
-  const view = vm.runInNewContext('`' + sheet + '`', { compactOn: () => false, pinsOn: () => true });
+  const view = vm.runInNewContext('`' + sheet + '`', { compactOn: () => false, pinsOn: () => true, foot: '' });
   assert.match(view, /data-chcompact>Compact · titles only<\/button><button type="button" class="ch-fopt on" data-chpins>Pins<b>✓<\/b><\/button>/);
 });
 

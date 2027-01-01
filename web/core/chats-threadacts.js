@@ -133,7 +133,7 @@ window.WizCore.attentionVotes = (() => {
       if (!p?.smart) return 'inbox';
       if (W.inboxIds?.()?.has(s.id)) return 'inbox';
       // Archived or snoozed threads are in no tab: the rule itself says where it would be.
-      if ((s.archived || s.deferred) && M?.placeOf) return M.placeOf(s, p.sent?.get?.(s.id), { needs: x => x?.attention?.state === 'needs_you', smart: true, answers: p.answers === true, pinned: p.pinned, vote: p.vote, learned: p.learned, kept: p.kept }) === 'inbox' ? 'inbox' : 'sent';
+      if ((s.archived || s.deferred || W.autoArchived?.(s)) && M?.placeOf) return M.placeOf(s, p.sent?.get?.(s.id), { needs: x => x?.attention?.state === 'needs_you', smart: true, answers: p.answers === true, pinned: p.pinned, vote: p.vote, learned: p.learned, kept: p.kept }) === 'inbox' ? 'inbox' : 'sent';
       return 'sent';
     } catch (_) { return 'inbox'; }
   }
@@ -386,7 +386,8 @@ window.WizCore.chatsParts.threadacts = function ({ isWorking, LIVE, WORKING_ST }
     // Restore only on a thread that really is archived (wizard-ux issue 2291). Since Inbox until archived (issue 1810)
     // age alone ("archive after") archives nothing: Inbox and Sent keep an old thread until he archives it, so an old
     // thread offered Restore and no Archive here while Sent still listed it, and he had no way to get it out.
-    if (s.archived) return watching ? ['restore', 'snooze', 'stop_watch'] : ['restore', 'snooze'];
+    // (Smart inbox's auto-archive does put it in Archived, humanitylabs-org/wizard-ux#3395: Restore there too.)
+    if (s.archived || globalThis.WizCore?.autoArchived?.(s)) return watching ? ['restore', 'snooze', 'stop_watch'] : ['restore', 'snooze'];
     // An approval wait keeps its approval card as the only control (Archive there could lose the pending approval).
     if (['waiting_for_approval', 'unknown'].includes(s.status)) return [];
     if (s.deferred) return watching ? ['restore', 'snooze', 'stop_watch', 'done'] : ['restore', 'snooze', 'done'];

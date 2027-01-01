@@ -38,7 +38,7 @@ window.WizCore.chatsParts.channels = function ({ chanTags, agentName, AGS, CHAN_
   }
   // The row's own owner (a main and a routed thread can share an id), else the id-only pin.
   const rowAgent = s => (LIVE.ownerOf ? LIVE.ownerOf(s) : LIVE.agentOf(s.id)) || AGS()?.defaultId() || 'hermes';
-  const inChannel = (ch0, s) => ch0.archivedFeed ? !!s.archived && (!ch0.agent || rowAgent(s) === ch0.agent) : ch0.agentFeed ? rowAgent(s) === ch0.agent : ch0.general ? !spacesOf(s.id).length : spaceContains(ch0.id, s.id) && rowAgent(s) === ch0.agent;
+  const inChannel = (ch0, s) => ch0.archivedFeed ? !!(s.archived || globalThis.WizCore?.autoArchived?.(s)) && (!ch0.agent || rowAgent(s) === ch0.agent) : ch0.agentFeed ? rowAgent(s) === ch0.agent : ch0.general ? !spacesOf(s.id).length : spaceContains(ch0.id, s.id) && rowAgent(s) === ch0.agent;
   const chanName = s => spacesOf(s.id)[0]?.name || 'General';
   // A channel's emoji and words (issue 1506): { emoji, label } of a channel ({ name, general }) or a name.
   const chanFace = c => window.WizCore?.channelFace?.(typeof c === 'string' ? c : c?.name, typeof c === 'string' ? c === 'General' : !!c?.general || c?.id === CHAN_GENERAL) || { emoji: '#', label: typeof c === 'string' ? c : c?.name || '' };

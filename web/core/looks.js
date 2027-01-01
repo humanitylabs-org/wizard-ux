@@ -183,6 +183,7 @@
     let ids = null; try { ids = C?.chatPlaceWord && C.inboxIds ? C.inboxIds(live) : null; } catch (_) {}
     for (const s of Array.isArray(sessions) ? sessions : []) {
       if (!isObj(s) || typeof s.id !== 'string' || !s.id || s.hidden || s.archived) continue;
+      try { if (C?.autoArchived?.(s)) continue; } catch (_) {} // in Archived for its age (Smart inbox, wizard-ux issue 3395)
       let status = 'ready';
       try { if (M?.isListWorking?.(s)) status = 'working'; else if (NEEDS.includes(s.status) || s.critical || s.attention?.state === 'needs_you') status = 'needs-you'; else if (s.deferred || live?.dispositionOf?.(s)?.deferred) status = 'snoozed'; } catch (_) {}
       let unread = false; try { unread = !!live?.isNew?.(s); } catch (_) {}

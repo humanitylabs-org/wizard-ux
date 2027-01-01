@@ -252,7 +252,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     const m = new Map(), ag = typeof stAgent !== 'undefined' && stAgent, mine = s => !ag || rowAgent(s) === ag;
     try {
       for (const s of (LIVE.searchRows ? LIVE.searchRows('') : []) || []) if (s && !s.hidden && s.archived && mine(s)) m.set(s.id, s);
-      for (const s of (LIVE.sessionsFor ? LIVE.sessionsFor('') : LIVE.sessions) || []) if (s && !s.hidden && mine(s)) { if (s.archived) m.set(s.id, s); else m.delete(s.id); }
+      for (const s of (LIVE.sessionsFor ? LIVE.sessionsFor('') : LIVE.sessions) || []) if (s && !s.hidden && mine(s)) { if (s.archived || window.WizCore?.autoArchived?.(s)) m.set(s.id, s); else m.delete(s.id); }
     } catch (_) {}
     return [...m.values()];
   }
@@ -380,7 +380,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     // Working section, wizard-ux issue 2123, so its Working rows leave the Inbox ids here.)
     // (the open chat staying in Inbox, core/chats-ready.js chatStay, keeps its Inbox id: it is not here as well)
     if (ids && !smartOn()) ids = new Set([...ids].filter(id => { const s = LIVE.session?.(id); return !(s && M.isListWorking?.(s) && !window.WizCore?.chatStay?.(s)); }));
-    const facts = { session: (id, agent) => (agent ? LIVE.sessionFor?.(id, agent) : LIVE.session?.(id)) || null, working: s => !!M.isListWorking?.(s), live: stLive, at: s => Date.parse(LIVE.cardAt?.(s) || '') || 0, main: s => !LIVE.ownerOf?.(s), owner: s => LIVE.ownerOf?.(s) || '' };
+    const facts = { session: (id, agent) => (agent ? LIVE.sessionFor?.(id, agent) : LIVE.session?.(id)) || null, working: s => !!M.isListWorking?.(s), live: stLive, at: s => Date.parse(LIVE.cardAt?.(s) || '') || 0, main: s => !LIVE.ownerOf?.(s), owner: s => LIVE.ownerOf?.(s) || '', aged: s => !!window.WizCore?.autoArchived?.(s) };
     const groups = M.sentThreads(st.rows, ids, facts);
     // Working chats wait in Sent (wizard-ux issue 2123, on for everyone): Inbox draws no Working section
     // (core/chats-inboxrows.js workInSent), so a running chat he didn't send into (no Sent row: one the agent started)

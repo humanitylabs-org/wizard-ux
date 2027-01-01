@@ -1688,7 +1688,8 @@
       const hk = titleScope(s), held = typeof HOLD !== 'undefined' ? HOLD[hk] : null; if (held) holdEnd(hk);
       const unheld = ok => { if (!ok && held && !HOLD[hk]) { HOLD[hk] = held; holdWrite(HOLD_KEY, HOLD); } return ok; };
       const at = new Date().toISOString();
-      if (s.deferred && !s.archived) return this._act(id, { deferred: false, restoredAt: at }, () => this._defer(id, false)).then(unheld);
+      // (an auto-archived chat, humanitylabs-org/wizard-ux#3395, is not archived on the box: the same saved record restores it on every device)
+      if ((s.deferred || globalThis.WizCore?.autoArchived?.(s)) && !s.archived) return this._act(id, { deferred: false, restoredAt: at }, () => this._defer(id, false)).then(unheld);
       return this._act(id, { archived: false, deferred: false, restoredAt: at }, async () => {
         await req(`/wizard/hermes/api/sessions/${encodeURIComponent(id)}${aq(id)}`, { method: 'PATCH', headers: source ? { ...J, 'X-Wizard-Archive-Source': source } : J, body: JSON.stringify({ archived: false }) });
         writeRestored({ ...readRestored(), [id]: at });
