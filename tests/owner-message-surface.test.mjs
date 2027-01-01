@@ -46,3 +46,17 @@ test('desktop Landscapes Light: the owner bubble stands apart from the window it
   const c = all().find(x => x.name === 'desktop landscapes-light');
   assert.ok(c, 'the case runs'); check(c);
 });
+// ux#3389: a voice note's play button is the bubble turned inside out, so its glyphs read on every skin, and the pause
+// mark takes no room while paused (it used to push the triangle up). Painted pixels: tests/qa-voice-note-play.cjs.
+test('voice note: play, pause and progress read on every skin, and only one glyph shows at a time', () => {
+  const note = on => `<div class="ch-msgs"><div class="msg u"><div class="bub"><button class="vnote${on}"><span class="vp"><svg></svg><i></i></span><span class="vw"><span class="vbar"><b></b></span></span></button></div></div></div>`;
+  for (const shell of ['phone', 'desktop']) for (const skin of [null, ...SKINS]) for (const on of ['', ' playing']) {
+    const p = skinPage(skin, shell, BODY[shell].replace(MSGS, note(on))), v = (s, prop) => p.value(p.doc.querySelector(s), prop), name = `${shell} ${skin}${on}`;
+    const circle = colour(v('.vnote .vp', 'background')), bubble = colour(v('.msg.u .bub', 'background'));
+    assert.ok(contrast(colour(v('.vnote .vp svg', 'fill')), circle) >= 4.5, `${name}: the triangle on its circle`);
+    assert.ok(contrast(colour(v('.vnote .vp i', 'border').replace(/^solid /, '')), circle) >= 4.5, `${name}: the bars on their circle`);
+    assert.ok(contrast(circle, bubble) >= 4.5, `${name}: the circle on the bubble`);
+    assert.ok(contrast(colour(v('.vnote .vbar b', 'background')), bubble) >= 4.5, `${name}: the progress line on the bubble`);
+    assert.equal(v('.vnote .vp i', 'display') === 'none', !on, `${name}: the pause mark`); assert.equal(v('.vnote .vp svg', 'display') === 'none', !!on, `${name}: the triangle`);
+  }
+});
