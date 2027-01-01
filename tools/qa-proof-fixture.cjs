@@ -64,6 +64,8 @@ const fixture={base:ORIGIN,responses:Object.fromEntries(Object.entries(bodies).f
 for(const method of ['GET','HEAD','OPTIONS'])fixture.responses[method+' /wizard/v1/pages/wizard-look/look.json']={status:403,body:JSON.stringify({error:'fixture_look_unavailable'})};
 // Nor a share-people file (wizard-ux issue 1627): explicitly absent, so the share sheet keeps to this browser's own list and never writes.
 for(const method of ['GET','HEAD','OPTIONS'])fixture.responses[method+' /wizard/v1/pages/wizard-share/people.json']={status:403,body:JSON.stringify({error:'fixture_share_people_unavailable'})};
+// Nor who the owner shares to (wizard-ux issue 3440).
+for(const method of ['GET','HEAD','OPTIONS'])fixture.responses[method+' /wizard/v1/pages/wizard-share/used.json']={status:403,body:JSON.stringify({error:'fixture_share_used_unavailable'})};
 fixture.responses['PUT /wizard/thread-seen']={status:200,body:JSON.stringify(bodies['/wizard/thread-seen'])};
 fixture.responses['PUT /wizard/thread-dispositions']={status:200,body:JSON.stringify(bodies['/wizard/thread-dispositions'])};
 // Writes: synthetic in-memory answers only. Nothing is forwarded and nothing persists past the response.

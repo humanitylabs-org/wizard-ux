@@ -76,7 +76,8 @@ html[data-shell="desktop"] .wos-share .shs-b { border-radius: 18px; border: 1px 
 .wos-share-send .shsn-send { background: var(--wz-accent); color: var(--wz-surface); }
 .wos-share-send .shsn-send:disabled { opacity: .5; cursor: default; }
 .wos-share-send .shsn-acts button:focus-visible { outline: 2px solid var(--wz-accent); outline-offset: 2px; }
-.wos-share-pick .shsn-list { overflow-y: auto; min-height: 0; }
+.wos-share-pick .shsn-list { overflow-y: auto; min-height: 0; flex: 1 1 auto; }
+.wos-share-pick .shs-b { height: min(80vh, calc(100% - 16px)); } /* one height: it never jumps while he types */
 .wos-share-pick .shsn-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px; border-radius: 14px; text-align: left; }
 .wos-share-pick .shsn-row:active, .wos-share-pick .shsn-row:focus-visible { background: var(--wz-accent-soft); outline: none; }
 @media (hover: hover) { .wos-share-pick .shsn-row:hover { background: var(--wz-accent-soft); } }
@@ -84,6 +85,13 @@ html[data-shell="desktop"] .wos-share .shs-b { border-radius: 18px; border: 1px 
 .wos-share-pick .shsn-who { display: flex; flex-direction: column; min-width: 0; }
 .wos-share-pick .shsn-nm { font-size: var(--wz-font-size, .9375rem); font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wos-share-pick .shsn-dt { font-size: var(--wz-text-sm, .75rem); color: var(--wz-text-muted); }
+.wos-share-pick .shsn-find {
+  flex: 0 0 auto; margin: 8px 4px 6px; padding: 10px 14px; min-height: 44px; box-sizing: border-box; border-radius: 14px; outline: none; appearance: none;
+  background: var(--wz-surface-raised); border: 1px solid var(--wz-border); color: var(--wz-text); font: inherit; font-size: 1rem; user-select: text; -webkit-user-select: text;
+}
+.wos-share-pick .shsn-find::placeholder { color: var(--wz-text-muted); }
+.wos-share-pick .shsn-find:focus-visible { border-color: var(--wz-accent); }
+.wos-share-pick .shsn-note { padding: 10px 8px; font-size: var(--wz-text-sm, .8125rem); color: var(--wz-text-muted); }
 .wos-share-pick .shsn-more { margin-top: 4px; border-top: 1px solid var(--wz-border); border-radius: 0 0 14px 14px; font-weight: 650; }
 /* The slim Sent bar: no scrim, never blocks the chat; above the composer (set inline), else the bottom of the screen. */
 .wos-sent-bar {
