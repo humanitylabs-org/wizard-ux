@@ -22,7 +22,7 @@ function box({ agents = {}, tasks = [task(A, 'Welcome line', 'ready_for_review',
     CustomEvent: class { constructor(t, o) { this.type = t; this.detail = o?.detail; } },
     fetch: async url => { st.asked.push(url); if (st.down) throw new Error('offline'); return { ok: st.status === 200, status: st.status, json: async () => ({ tasks: st.tasks }) }; } });
   ctx.window = ctx.globalThis = ctx; ctx.WizCanOpen = id => id === 'tasks';
-  vm.runInContext(read('web/core/chat-kit.js'), ctx); vm.runInContext(read('web/core/chats-tasklinks.js'), ctx);
+  vm.runInContext(read('web/core/chat-kit.js'), ctx); vm.runInContext(read('web/core/chats-attach.js'), ctx); vm.runInContext(read('web/core/chats-tasklinks.js'), ctx);
   const KIT = ctx.WosChat, W = { w1: { id: 'w1', thread: 'c1' } }, CH = { w1: { draft: '', files: [], turns } }, ch = id => CH[id];
   const el = { w1: { dataset: {}, querySelector: () => null, getClientRects: () => [1] } }, rec = { sid: '' }, painted = [], toast = (_, t) => st.toasts.push(t);
   // The shell's own draft helpers, as core/chats.js has them, over the real store.
@@ -64,10 +64,10 @@ test('one box, a draft of its own for each task and for the chat; × gives the c
 });
 
 test('a photo still uploading stays with the task it was added to', async () => {
-  const b = box(); await b.show(); open(b, A); const tray = b.CH.w1.files = [{ key: 'k', name: 'a.png', uploading: true }];
-  open(b, B); assert.equal(b.CH.w1.files.length, 0); assert.equal(b.CH.w1.chanTrays.get(`task:${A}:c1`), tray);
-  open(b, A); assert.equal(b.CH.w1.files, tray, 'still on its way: the same tray, which the upload finishes into'); open(b, B);
-  Object.assign(tray[0], { id: 'f1', uploading: false }); b.KIT.drafts.set(`task:${A}:c1`, '', tray); // (chats-attach.js saves a parked tray)
+  const b = box(); await b.show(); open(b, A); const photo = { key: 'k', name: 'a.png', uploading: true }; b.CH.w1.files = [photo]; b.ctx.WizCore.draftUploads.add(`task:${A}:c1`, [photo]);
+  open(b, B); assert.equal(b.CH.w1.files.length, 0);
+  open(b, A); assert.deepEqual([...b.CH.w1.files], [photo], 'still on its way, and once'); assert.equal(b.CH.w1.files[0], photo, 'the same row the upload finishes on'); open(b, B);
+  Object.assign(photo, { id: 'f1', uploading: false }); b.KIT.drafts.set(b.ctx.WizCore.draftUploads.end(photo), '', [photo]); // (chats-attach.js saves it there)
   b.type('x'); open(b, A); assert.equal(b.CH.w1.files.length, 1); assert.equal(b.CH.w1.files[0].id, 'f1');
 });
 

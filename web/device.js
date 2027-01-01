@@ -427,7 +427,7 @@
     const w = W$(); if (!w) return true;
     // Sending (think) a take the outbox already owns survives a reload: the new page finishes that send.
     if ((w.voice !== 'idle' && !(w.voice === 'think' && w.voiceHandedOff)) || sheet || window.WizShareWizard?.busy || w.voiceBorrowing) return true; // incl. an orb take parked on a meeting loan
-    return Object.keys(w.wins).some(k => (w.chatState(k).files || []).some(f => f.uploading));
+    return !!window.WizCore?.draftUploads?.busy() || Object.keys(w.wins).some(k => (w.chatState(k).files || []).some(f => f.uploading));
   }
   function saveDrafts() {
     const w = W$(); if (!w) return;

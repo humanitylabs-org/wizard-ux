@@ -439,7 +439,7 @@ window.WizCore.chats = function createChats(H) {
   /* Painting a Chats list and folding its sections; core/chats-listpaint.js. */
   const { renderChatList, toggleSection, bindLate: listpaintLate } = window.WizCore.chatsParts.listpaint({ actAllAgents, rowAgent, activityBody, archivedRowsBody, ibPlaceWord, tagRowsBody, agentName: (...a) => agentName(...a), chanTags, agentRec, agoText, AGS: (...a) => AGS(...a), anchorListPlace, androidDocument, archSel, attOf, bindFocusStrip, byStatus, ch, chanComposer, chanElsewhere, chanFeedRows, chanHead, chanHold, channelFeed, channelsBody, chanOpen, chanSide, chatRow, chatVars, clip, compactOn, deferredOf, draftRow, esc, filterSheet, focusedAgent, focusLabel, focusMatches, focusOf, focusStrip, growTa, H, holdListPlace, isWorking, jumpPillsHtml, listPlace, LIVE, matchFilters, newDrafts, norm, notes, OUTBOX, owner: (...a) => owner(...a), PIN, projects, reachLabel, readyBody, readyOrdered, restoreListPlace, runningBody, runningHead, runningOpen, runningRow, SEC_OPEN_KEY, SEC_PAGE, SECTIONS_DAY, SECTIONS_STATUS, sendPill, sentBar, sentBody, sentOpen, sentTabsOn, skelRows, snoozeLast, SPACE, spaceAgent, spaces, STALE_LIST, STATUS, storedListPlace, switcher, syncDocumentThread, syncListTitle, titleBar, titleBarTab, topTabs, track, W, winAgent, workingOrderBar, workingOrdered });
   /* Attachments and voice notes; core/chats-attach.js. */
-  const { addFiles, attachTray, CHECK_SVG, CLIP_SVG, fileUrl, hasContent, mediaOfFile, MIC_SVG, openDraftPhoto, PEND, pendRef, PREVIEW, refreshCompose, refreshReply, syncSend, timeTag, toggleVoice, turnAt, turnHtml, UPLOAD_ABORT, uploadFile, userMedia, bindLate: attachLate } = window.WizCore.chatsParts.attach({ ch, CHEV_SVG, clip, COG_SVG, draftKey: (...a) => draftKey(...a), draftsLate, elOf: (...a) => elOf(...a), esc, fileRef: (...a) => fileRef(...a), INC, KIT, leadText, md, regenOn, replyBubble, replyCard, saveDraft, summaryOf, summaryStartsOpen, sweepHtml, toast, track, W, winAgent });
+  const { addFiles, attachTray, CHECK_SVG, CLIP_SVG, dropUpload, dropUploads, fileUrl, hasContent, mediaOfFile, MIC_SVG, openDraftPhoto, PEND, pendRef, PREVIEW, refreshCompose, refreshReply, syncSend, timeTag, toggleVoice, turnAt, turnHtml, UPLOAD_ABORT, uploadFile, userMedia, bindLate: attachLate } = window.WizCore.chatsParts.attach({ CH, ch, CHEV_SVG, clip, COG_SVG, draftKey: (...a) => draftKey(...a), draftsLate, elOf: (...a) => elOf(...a), esc, fileRef: (...a) => fileRef(...a), INC, KIT, leadText, md, regenOn, replyBubble, replyCard, saveDraft, summaryOf, summaryStartsOpen, sweepHtml, toast, track, W, winAgent });
   agentrowsLate({ hasContent });
   chanuiLate({ mediaOfFile });
   readylistLate({ refreshReply });
@@ -699,6 +699,7 @@ window.WizCore.chats = function createChats(H) {
     const c = ch(w.id), key = boxKey(w), d = KIT.drafts.get(key);
     c.draftFor = key; c.draft = d.text;
     c.files = d.files.map(f => ({ ...f, key: Math.random().toString(36).slice(2), preview: /^image\//.test(f.mime || '') ? (PREVIEW[f.id] || fileUrl(f.id)) : '' }));
+    c.files.push(...(globalThis.WizCore?.draftUploads?.of(key) || [])); // still uploading for this box: not in its saved draft yet (issue 3441)
     return d.text;
   }
   // Saves the window's box only while its words belong to the box the window now shows (c.draftFor): stale words of
@@ -827,7 +828,7 @@ window.WizCore.chats = function createChats(H) {
     if (ta.scrollTop !== top) ta.scrollTop = top;
   }
   /* Presence, clicks inside a Chats window, composer events, text from outside, forget; core/chats-bind.js. */
-  const { appendText, bind, click, closeFilterSheet, closeOverlay, elOf, forget, holdList, idOf, insertText, justPressed, markVisibleThreadsSeen, registerBack, bindLate: bindLate } = window.WizCore.chatsParts.bind({ activityClick, actSetOrder, AGS, alertFeedback, bindGestures, bindPull, BOOM, byStatus, ch, CH, chanDropSending, chanEditUnsent, channelClick, channelSend, chanRepaint, chanRowAgent, chanSeenRow, chanSetEmoji, chatsBack, chatVars, chooseApproval, clearAll, clearReading, closeHosted, closeRowSheet, closeSpacePicker, closeStream, closeSwipe, COMPACT_KEY, compactOn, dailyClick, desks, discardDraft, draftKey, focusAgents, focusedAgent, focusOf, growTa, H, idx, inboxMove, INC, isHosted, jumpGo, jumpToMessage, keepThreadOpen, KIT, leaveFinishedThread, listSaveT, LIVE, loadThread, markDone, moveSubject, nextOrder, noteRowAct, notifCardDone, notifCardGo, notifDoneAll, notifHandleAll, notifRoute, openChat, openDraftPhoto, openEmojiSheet, openLengthSheet, openMedia, openNewDraft, openRenameSheet, openSpacePicker, OUTBOX, owner, PAGE, paintPins, PHONE, picker, PIN, PINS_KEY, pinsOn, projects, quoteMessage, readingIn, READY_ORDER_KEY, READY_ORDERS, refreshCompose, refreshReply, rememberedFocus, renderChatList, renderChats, renderEmojiSearch, renderThread, renderThreadLive, renderThreadNow, replyStd, rerenderList, resumeTracked, ROW_MENU, rowMenu, runningBack, runningGo, runningOn, runningSideGo, saveDraft, sendChat, sentClick, sentHold, setDraft, setFocus, setSummaryOpen, showBoomMessage, SPACE, spaceMember, spaces, stopPendingSend, stopTapped, submitChannelRename, submitRename, sweepAnswer, sweepLater, sweepYesToAll, syncSend, threadAct, threadBack, toast, toggleSection, toggleVoice, TOPIC, topicOn, typedInto, UPLOAD_ABORT, vib, W, winAgent, WORKING_ORDERS });
+  const { appendText, bind, click, closeFilterSheet, closeOverlay, elOf, forget, holdList, idOf, insertText, justPressed, markVisibleThreadsSeen, registerBack, bindLate: bindLate } = window.WizCore.chatsParts.bind({ activityClick, actSetOrder, AGS, alertFeedback, bindGestures, bindPull, BOOM, byStatus, ch, CH, chanDropSending, chanEditUnsent, channelClick, channelSend, chanRepaint, chanRowAgent, chanSeenRow, chanSetEmoji, chatsBack, chatVars, chooseApproval, clearAll, clearReading, closeHosted, closeRowSheet, closeSpacePicker, closeStream, closeSwipe, COMPACT_KEY, compactOn, dailyClick, desks, discardDraft, draftKey, dropUpload, dropUploads, focusAgents, focusedAgent, focusOf, growTa, H, idx, inboxMove, INC, isHosted, jumpGo, jumpToMessage, keepThreadOpen, KIT, leaveFinishedThread, listSaveT, LIVE, loadThread, markDone, moveSubject, nextOrder, noteRowAct, notifCardDone, notifCardGo, notifDoneAll, notifHandleAll, notifRoute, openChat, openDraftPhoto, openEmojiSheet, openLengthSheet, openMedia, openNewDraft, openRenameSheet, openSpacePicker, OUTBOX, owner, PAGE, paintPins, PHONE, picker, PIN, PINS_KEY, pinsOn, projects, quoteMessage, readingIn, READY_ORDER_KEY, READY_ORDERS, refreshCompose, refreshReply, rememberedFocus, renderChatList, renderChats, renderEmojiSearch, renderThread, renderThreadLive, renderThreadNow, replyStd, rerenderList, resumeTracked, ROW_MENU, rowMenu, runningBack, runningGo, runningOn, runningSideGo, saveDraft, sendChat, sentClick, sentHold, setDraft, setFocus, setSummaryOpen, showBoomMessage, SPACE, spaceMember, spaces, stopPendingSend, stopTapped, submitChannelRename, submitRename, sweepAnswer, sweepLater, sweepYesToAll, syncSend, threadAct, threadBack, toast, toggleSection, toggleVoice, TOPIC, topicOn, typedInto, UPLOAD_ABORT, vib, W, winAgent, WORKING_ORDERS });
   listpaintLate({ elOf, holdList });
   focusLate({ elOf });
   agentrowsLate({ elOf, holdList });
@@ -843,7 +844,7 @@ window.WizCore.chats = function createChats(H) {
     if (INC?.active(wid)) { toast('!', 'Close Incognito before opening a saved draft', 2200); return; }
     const w = W[wid], c = ch(wid); if (!w) return;
     if (!task) globalThis.WizCore?.taskLinks?.clear(w);
-    c.draft = text || ''; c.files = (files || []).map(f => ({ ...f, key: Math.random().toString(36).slice(2), preview: /^image\//.test(f.mime || '') && f.id ? (PREVIEW[f.id] || fileUrl(f.id)) : '' }));
+    c.draft = text || ''; c.files = (files || []).map(f => f.uploading ? f : ({ ...f, key: Math.random().toString(36).slice(2), preview: /^image\//.test(f.mime || '') && f.id ? (PREVIEW[f.id] || fileUrl(f.id)) : '' }));
     c.draftFor = boxKey(w); saveDraft(wid);
     const el = elOf(wid); if (el) delete el.dataset.draftFor;
   }
@@ -875,8 +876,7 @@ window.WizCore.chats = function createChats(H) {
       const w = W[id], c = CH[id], turned = !!by && id !== by; // another window put another draft here
       if (!w || w.thread !== '__new__' || c.draftFor !== 'new' || INC?.active(id)) continue;
       if (!turned && kept(c.draft) === kept(d.text) && ids(c.files) === ids(d.files)) { refreshReply(id); continue; }
-      const loading = turned ? [] : (c.files || []).filter(f => f?.uploading); // not in the saved draft yet: an edit elsewhere keeps them
-      loadDraft(w); c.files.push(...loading); if (turned) c.newModel = null; // a model picked there was for the draft that left
+      loadDraft(w); if (turned) c.newModel = null; // a model picked there was for the draft that left
       const el = elOf(id); if (el) delete el.dataset.draftFor;
       renderChats(w);
     }

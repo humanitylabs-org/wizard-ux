@@ -80,7 +80,7 @@ window.WizCore.desktopParts.boot = function ({ $$, APP, appAt, appOf, APPS, ask,
     shell: 'desktop', autoApply: true, log: (...a) => { window.__wuxLog = (window.__wuxLog || []).concat(a.join(' ')).slice(-80); },
     mount: () => document.querySelector('#bar .bar-r') || document.body, prepend: true,
     openThread: sid => openThread(sid),
-    busy: () => window.WizShareWizard?.busy || ((desktopVars.dictationFinishing || VOICE.state !== 'idle') && !(desktopVars.vHandedOff && !['listen', 'paused'].includes(VOICE.state) && OUTBOX.handedOff?.(desktopVars.vHandedOff))) || Object.values(desktopVars.W).some(win => (CHATS.ch(win.id)?.files || []).some(f => f.uploading)),
+    busy: () => window.WizShareWizard?.busy || window.WizCore?.draftUploads?.busy() || ((desktopVars.dictationFinishing || VOICE.state !== 'idle') && !(desktopVars.vHandedOff && !['listen', 'paused'].includes(VOICE.state) && OUTBOX.handedOff?.(desktopVars.vHandedOff))) || Object.values(desktopVars.W).some(win => (CHATS.ch(win.id)?.files || []).some(f => f.uploading)),
     beforeReload: () => { for (const el of document.querySelectorAll('[data-compose]')) el.dispatchEvent(new Event('input', { bubbles: true })); },
     toast,
   });

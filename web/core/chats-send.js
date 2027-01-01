@@ -95,7 +95,7 @@ window.WizCore.chatsParts.send = function ({ AGS, applyLayout, ch, chanDraftKey,
     const w = W[wid], onTask = globalThis.WizCore?.taskLinks?.boxKey(w) || '', here = !!w && !!sid && (onTask || /^task:/.test(box || '')) ? w.thread === sid && (box || '') === onTask : !!w && !!sid && (pinned ? (box ? box === cur : !cur && w.thread === sid) : (w.thread === sid || !!cur)), c = w ? ch(wid) : null;
     const ta = here ? elOf(wid)?.querySelector('.ch-compose textarea') : null;
     const saved = sid ? KIT.drafts.get(boxKey(wid, sid, box)) : { text: '', files: [] };
-    return { here, ta, c, text: String(here ? (ta ? ta.value : c.draft || '') : saved.text), all: here ? (c.files || []) : saved.files, reply: /^task:/.test(box || '') ? globalThis.WizCore?.taskLinks.replyOf(box) : saved.reply };
+    return { here, ta, c, text: String(here ? (ta ? ta.value : c.draft || '') : saved.text), all: here ? (c.files || []) : [...saved.files, ...(globalThis.WizCore?.draftUploads?.of(boxKey(wid, sid, box)) || [])], reply: /^task:/.test(box || '') ? globalThis.WizCore?.taskLinks.replyOf(box) : saved.reply };
   }
   // A photo or file in that composer is still uploading: the voice send waits for it, like a typed send.
   const composerBusy = (wid, sid, box) => peekComposer(wid, sid, box).all.some(f => f && f.uploading);
@@ -177,6 +177,8 @@ window.WizCore.chatsParts.send = function ({ AGS, applyLayout, ch, chanDraftKey,
     // nor the chat's draft kept behind it.
     const boxed = here && !voice && (!!opts.task || !globalThis.WizCore?.taskLinks?.boxKey(w));
     const tray = boxed ? (c.files || []) : [];
+    // Already known to be gone: the typed words and files stay in the box. The check every message passes is the outbox's (taskStillThere).
+    if (task && !voice && (text || tray.length || opts.files?.length) && globalThis.WizCore?.taskLinks?.refuse(sid, task)) return null;
     // Files still uploading go too, as placeholders the outbox fills in before delivery (never a "wait" gate).
     const files = [...(opts.files || []), ...(sealed ? sealed.files : []), ...tray.map(pendRef)].filter(f => f && f.id && !f.uploading).filter((f, i, a) => a.findIndex(x => x.id === f.id) === i);
     // A recording not yet transcribed carries the typed words beside it (the outbox puts them before the
@@ -189,8 +191,6 @@ window.WizCore.chatsParts.send = function ({ AGS, applyLayout, ch, chanDraftKey,
     const carryText = sid === '__new__' && here && c.carry?.text ? c.carry.text : '';
     if (carryText) { if (later) typed = joinWords(typed, carryText); else if (text || files.length) text = `${text}\n\n${carryText}`.trim(); }
     if (!text && !files.length && !audio) { sealed?.putBack(); return; }
-    // Already known to be gone: the typed words stay in the box. The check every message passes is the outbox's (taskStillThere).
-    if (task && !voice && globalThis.WizCore?.taskLinks?.refuse(sid, task)) return null;
     const isNew = sid === '__new__';
     // The Chat view (humanitylabs-org/wizard-ux#3113, switch wizard/chat-tab): a new chat there gets its thread id now,
     // kept as that agent's chat before it is saved (so it is never a list row, not even for a frame); every send into a

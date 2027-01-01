@@ -209,13 +209,15 @@ window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elO
   // Rotate one storage write: the live new-chat slot → a saved slot, the chosen saved slot → the live one.
   function untouchedNotif(d) { return !!d && !(d.text || '').trim() && !(d.files || []).length && /^notifications:/.test(d.reply?.key || ''); }
   function rotateNew(resume, wid) {
-    const all = KIT.drafts.all(), cur = all.new;
+    const all = KIT.drafts.all(), cur = all.new, ups = globalThis.WizCore?.draftUploads, waits = !!ups?.of('new').length;
     if (resume === 'new') return true;
     const resumed = resume ? all[resume] : null;
     if (resume && !resumed) return false;
-    if (cur && ((cur.text || '').trim() || (cur.files || []).length || (cur.reply && !untouchedNotif(cur)))) all['new:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)] = cur;
+    const slot = 'new:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    if (cur && (waits || (cur.text || '').trim() || (cur.files || []).length || (cur.reply && !untouchedNotif(cur)))) all[slot] = cur;
     if (resumed) { all.new = { ...resumed, at: Date.now() }; delete all[resume]; } else delete all.new;
     try { localStorage.setItem('wos.chat.drafts.v1', JSON.stringify(all)); } catch (e) { return false; }
+    ups?.moved('new', slot); if (resume) ups?.moved(resume, 'new'); // files still uploading stay with their own chat (issue 3441)
     KIT.drafts.turned?.(wid); return true;
   }
   // Remove legacy saved slots created just by opening a notification; preserve the live composer.

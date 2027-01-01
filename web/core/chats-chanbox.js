@@ -50,14 +50,11 @@ window.WizCore.chatsParts.chanbox = function ({ AGS, ch, CH, CHAN_TEXT_MAX, chan
     // The box, its mic and the orb read the box's own pick (chanModel), never the window's New chat pick (issue 1309).
     const c = ch(w.id);
     if (c.draftFor !== key) {
-      // A photo still uploading stays with the channel it was attached in: its live tray waits here (the upload
-      // finishes into it) and comes back, saved, when that channel is open again.
-      const trays = c.chanTrays || (c.chanTrays = new Map()), was = String(c.draftFor || '');
-      if (was.startsWith('chan:') && (c.files || []).some(f => f && f.uploading)) trays.set(was, c.files);
-      const d = KIT.drafts.get(key), live = trays.get(key); trays.delete(key);
+      // A photo still uploading stays with the channel it was attached in (draftUploads, core/chats-attach.js).
+      const d = KIT.drafts.get(key);
       c.draftFor = key; c.draft = d.text || '';
-      c.files = live || (d.files || []).map(f => ({ ...f, key: Math.random().toString(36).slice(2), preview: /^image\//.test(f.mime || '') ? (PREVIEW[f.id] || fileUrl(f.id)) : '' }));
-      if (live) KIT.drafts.set(key, c.draft, c.files);
+      c.files = (d.files || []).map(f => ({ ...f, key: Math.random().toString(36).slice(2), preview: /^image\//.test(f.mime || '') ? (PREVIEW[f.id] || fileUrl(f.id)) : '' }));
+      c.files.push(...(globalThis.WizCore?.draftUploads?.of(key) || []));
     }
     PW?.ensureModels?.();
     // The label: this box's own pick (wizard-ux issue 1309), else the default a new chat from this list starts on.
