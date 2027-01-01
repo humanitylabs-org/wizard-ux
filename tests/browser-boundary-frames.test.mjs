@@ -25,6 +25,7 @@ function listeners() {
   return {
     add: (type, fn) => { if (!map.has(type)) map.set(type, new Set()); map.get(type).add(fn); },
     remove: (type, fn) => map.get(type)?.delete(fn),
+    clear: () => map.clear(),
     fire: (type, e) => { for (const fn of [...(map.get(type) || [])]) fn(e); },
   };
 }
@@ -1185,6 +1186,50 @@ test('app backend (net.fetch): a call the shell never took goes again on the new
   await tick();
   assert.equal(calls.length, 3, 'attaching the frame again does not send the taken call twice');
   for (const r of later) r({ net: { status: 200, headers: [], body: new ArrayBuffer(0) } });
+});
+
+// wizard-os issue 2017: a link gives an open app a new place (`#item=…`). The frame fires load though its document is the
+// same, and the app's calls in flight (also an answer half in) were cut off: "Failed to fetch" instead of the item.
+test('a new #place in the same document keeps the channel and the calls in flight', async () => {
+  const sh = shell(), f = frame(sh), resets = [];
+  f.a.WizBoundaryClient.connect({ onBack: () => false });
+  sh.B.onReset(el => resets.push(el));
+  sh.B.attach(f.el);
+  await tick();
+  let answer; const calls = [];
+  sh.B.serve((el, method, args) => { calls.push(args.method); return new Promise(r => { answer = r; }); });
+  const url = ORIGIN + '/notes/api/item', call = f.a.WizBoundaryClient.request('net.fetch', { key: 'k', url, method: 'POST' }, 2000);
+  await tick();
+  const gen = sh.B.gen(f.el), before = resets.length;
+  sh.B.moving(f.el, ORIGIN + '/notes/#note=b.md'); f.a.location.href = ORIGIN + '/notes/#note=b.md'; f.load();
+  await tick(); await tick();
+  assert.equal(sh.B.gen(f.el), gen, 'the same channel'); assert.equal(resets.length, before, 'nothing was stopped');
+  assert.equal(sh.B.said(f.el), ORIGIN + '/notes/#note=b.md', 'the shell knows the new address');
+  answer({ net: { status: 200, statusText: 'OK', headers: [], body: new ArrayBuffer(0), url, redirected: false } });
+  assert.equal((await call).net.status, 200); assert.deepEqual(calls, ['POST'], 'asked once');
+  f.load(); // the page reloads by itself: a new channel, as before
+  assert.notEqual(sh.B.gen(f.el), gen);
+});
+
+test('a #place that loads a new document still gets a new channel, and the question never names the old one', async () => {
+  const sh = shell(), f = frame(sh);
+  f.a.WizBoundaryClient.connect({ onBack: () => false });
+  sh.B.attach(f.el);
+  await tick();
+  const gen = sh.B.gen(f.el), asked = [];
+  // The new document: its own client, which has no channel yet.
+  const next = frame(sh); f.el.contentWindow = next.a; next.app.add('message', e => { if (e.data.op === 'still') asked.push(e.data); });
+  sh.B.moving(f.el, ORIGIN + '/notes/other#x'); f.load();
+  await tick(); await tick();
+  assert.equal(asked.length, 1); assert.equal('channel' in asked[0], false);
+  assert.notEqual(sh.B.gen(f.el), gen, 'a new channel');
+  assert.equal(sh.B.ready(f.el), true); assert.equal(next.a.WizBoundaryClient.ready, true);
+  // One without the client says nothing: the hello comes after the wait, and an answer on a made-up channel is no proof.
+  const now = sh.B.gen(f.el), timers = []; sh.g.setTimeout = (fn, ms) => { timers.push([fn, ms]); return timers.length; }; next.app.clear();
+  sh.B.moving(f.el, '/notes/#y'); f.load();
+  sh.ev.fire('message', { source: next.a, origin: 'null', data: { type: 'wizard:boundary', version: 1, op: 'still', ask: 2, channel: 'guess' } });
+  assert.equal(sh.B.gen(f.el), now); assert.equal(timers.length, 1); timers[0][0]();
+  assert.notEqual(sh.B.gen(f.el), now);
 });
 
 // Slice 43: the window's own app path reaches the page in each hello, so its links that leave it go to the shell.

@@ -314,6 +314,13 @@
       try { onReady?.(); } catch (_) {}
       return;
     }
+    // The frame fired load: are we still the document the shell was talking to? We prove it with our channel; a new
+    // document has none and asks for its hello.
+    if (d.op === 'still') {
+      if (channel) send({ op: 'still', ask: d.ask, href: String(location.href || '').slice(0, 2048) });
+      else try { parent.postMessage({ type: TYPE, version: VERSION, op: 'boot' }, SHELL); } catch (_) {}
+      return;
+    }
     if (!channel || d.channel !== channel) return;
     if (d.op === 'keys') { setKeys(d.keys, d.app); return; }
     if (d.op === 'orb.spot') {
