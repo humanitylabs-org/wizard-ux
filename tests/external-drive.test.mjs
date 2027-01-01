@@ -12,16 +12,16 @@ const base = (more = {}) => ({ able: true, drives: [{ id: DRIVE, name: 'SanDisk 
 const job = (phase, more = {}) => ({ id: 'j', phase, started: MADE + 60, drive: { id: DRIVE, name: 'SanDisk', size: 1e12 }, ...more });
 
 function shell({ on = true, answer = base() } = {}) {
-  const asked = [], state = { answer, status: 200 };
+  const asked = [], timers = [], state = { answer, status: 200 };
   const document = { currentScript: { src: 'https://box.test/wizard-os-home/core/x.js' }, documentElement: { dataset: { tweaks: on ? 'wizard/external-drive' : 'a/b' } },
     visibilityState: 'visible', addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] };
   const ctx = vm.createContext({ document, location: new URL('https://box.test/wizard-os-home/'), URL, Date, Math, Number, JSON, Object, Error, Promise, console, crypto: { randomUUID: () => String(asked.length) },
-    setTimeout: () => 1, clearTimeout() {}, addEventListener() {}, CSS: { escape: String },
+    setTimeout: (run, ms) => { timers.push({ run, ms }); return timers.length; }, clearTimeout() {}, addEventListener() {}, CSS: { escape: String },
     fetch: async (url, init = {}) => { asked.push({ url, ...init, body: init.body && JSON.parse(init.body) }); return { ok: state.status < 400, status: state.status, json: async () => state.answer }; } });
   ctx.window = ctx;
   for (const f of ['web/core/action-cards.js', 'web/core/external-drive.js']) vm.runInContext(read(f), ctx);
   const html = (key = KEY) => ctx.WosActionCards.html([`external-drive/${key}`]);
-  return { ctx, asked, state, html, async card(key) { html(key); await new Promise(r => setImmediate(r)); await new Promise(r => setImmediate(r)); return html(key); },
+  return { ctx, asked, timers, document, state, html, async card(key) { html(key); await new Promise(r => setImmediate(r)); await new Promise(r => setImmediate(r)); return html(key); },
     tap: (act, key = KEY) => ctx.WosActionCards.tap({ dataset: { act }, closest: () => ({ dataset: { actionCard: `external-drive/${key}` } }) }, () => {}) };
 }
 
@@ -63,6 +63,14 @@ test('the card shows the job started from it, with Stop only while that is safe'
 test('a job from before this card is not this card’s: it offers Review', async () => {
   const html = await shell({ answer: base({ job: job('done', { started: MADE - 600, message: 'Old.' }) }) }).card();
   assert.doesNotMatch(html, /Old\./); assert.match(html, /xd-review/);
+});
+
+test('a card drawn again after its chat was closed follows the job again', async () => {
+  const s = shell({ answer: base({ job: job('copying', { files: 9, files_done: 1 }) }) }); await s.card();
+  assert.equal(s.timers.length, 1); s.timers[0].run(); // the chat is closed: no card on screen, nothing asked, no next turn
+  await new Promise(r => setImmediate(r)); assert.equal(s.asked.length, 1); assert.equal(s.timers.length, 1);
+  s.html(); assert.equal(s.timers.length, 2, 'reopened within the cache time');
+  s.document.querySelector = () => ({}); s.timers[1].run(); await new Promise(r => setImmediate(r)); assert.equal(s.asked.length, 2);
 });
 
 test('Stop asks once, through the owner door', async () => {

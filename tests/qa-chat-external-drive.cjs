@@ -43,6 +43,9 @@ function door() {
   };
   return s;
 }
+const KINDS = [['host', 'Host ops'], ['container', 'Box'], ['restricted', 'Locked']];
+for (const [id, label] of KINDS) AGENTS.push({ id, label, harness: 'hermes', privacy: 'standard', status: 'running', appearance: { glyph: id[0], hue: 120 }, model: { provider: 'anthropic', model: 'claude-opus-4' } });
+const ROUTED = Object.fromEntries(KINDS.map(([id]) => [id, { ...ROW, id: 'qa-drive-' + id, title: 'Drive from ' + id }]));
 const report = { origin, web, cases: [] };
 (async () => {
   const browser = await chromium.launch();
@@ -79,10 +82,11 @@ const report = { origin, web, cases: [] };
           if (p === '/wizard/v1/pages/wizard-look/look.json') return r.fulfill({ status: 404, json: { error: 'not_here' } });
           if (p === '/wizard/v1/ui-preferences') return r.fulfill({ json: { migrations: { 'launcher-seed-v1': true } } });
           if (p === '/wizard/v1/agents') return r.fulfill({ json: { agents: AGENTS } });
-          if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: [ROW], has_more: false } });
+          if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: [ROUTED[u.searchParams.get('agent')] || ROW], has_more: false } });
           const m = /^\/wizard\/hermes\/api\/sessions\/([^/]+)(\/messages)?$/.exec(p);
-          if (m) { if (decodeURIComponent(m[1]) !== ROW.id) return r.fulfill({ status: 404, json: { error: 'missing' } });
-            return r.fulfill({ json: m[2] ? { messages: [{ role: 'user', content: 'Set up my external drive and put my photos on it', timestamp: now / 1000 - 70 }, { role: 'assistant', content: REPLY, timestamp: now / 1000 - 60 }] } : { session: ROW } }); }
+          const own = m && [ROW, ...Object.values(ROUTED)].find(x => x.id === decodeURIComponent(m[1]));
+          if (m) { if (!own) return r.fulfill({ status: 404, json: { error: 'missing' } });
+            return r.fulfill({ json: m[2] ? { messages: [{ role: 'user', content: 'Set up my external drive and put my photos on it', timestamp: now / 1000 - 70 }, { role: 'assistant', content: REPLY, timestamp: now / 1000 - 60 }] } : { session: own } }); }
           return r.fulfill({ json: ownerRead(p) });
         });
         const page = await context.newPage(); page.on('pageerror', e => entry.errors.push(e.message));
@@ -110,9 +114,22 @@ const report = { origin, web, cases: [] };
         await sheet.locator('[data-xd-yes]').click(); await sheet.waitFor({ state: 'detached' });
         await says(card, /Copying 301 of 1,204/); await shot('copying'); await says(card, /✓ The drive is ready/); await shot('done');
         assert.deepEqual(box.asked.filter(a => a.op === 'approve').map(a => [a.body.pin, a.body.new_pin]), [['482913', true]]);
+        // Agent parity: the same card and the same confirmation in a routed thread of each kind; nothing starts by itself.
+        for (const [id] of KINDS) {
+          await page.evaluate(phone => phone ? __wos.openSheet('inbox') : __wux.openChatsList(), phone);
+          const row = page.locator(`[data-chopen="qa-drive-${id}"]`).filter({ visible: true }).first();
+          if (phone && !await row.isVisible()) await page.evaluate(() => window.__wos.back?.());
+          await row.click(); const routed = page.locator('[data-action-card]').filter({ visible: true }).last();
+          await says(routed, /✓ The drive is ready/); box.job = { ...box.job, phase: 'stopped', message: 'Stopped.' }; await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+          await says(routed, /Review again/); const before = box.asked.filter(a => a.op === 'approve').length;
+          await routed.locator('[data-act="xd-review"]').click(); sheet = page.locator('dialog.xd-sheet'); await says(sheet, 'Erase this drive?'); await says(sheet, 'Owner PIN');
+          await sheet.locator('[data-xd-no]').click(); await sheet.waitFor({ state: 'detached' }); assert.equal(box.asked.filter(a => a.op === 'approve').length, before);
+          box.job = { ...box.job, phase: 'done', message: 'You can unplug the drive now.' }; await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await says(routed, /✓ The drive is ready/);
+          (entry.routed ||= []).push(id);
+        }
         // A later card, with the PIN known: a wrong one says so and keeps the sheet; the box is emptied.
         box.job = { ...box.job, phase: 'failed', message: 'The drive didn’t take it.' }; await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-        await says(card, /Review again/); sheet = await open(); await sheet.locator('[data-xd="pin"]').fill('111222'); await page.keyboard.press('Enter'); await says(sheet, 'That PIN is not right.');
+        const last = page.locator('[data-action-card]').filter({ visible: true }).last(); await says(last, /Review again/); await last.locator('[data-act="xd-review"]').click(); sheet = page.locator('dialog.xd-sheet'); await sheet.waitFor(); await sheet.locator('[data-xd="pin"]').fill('111222'); await page.keyboard.press('Enter'); await says(sheet, 'That PIN is not right.');
         assert.equal(await sheet.locator('[data-xd="pin"]').inputValue(), ''); await shot('wrong-pin');
         assert.deepEqual(entry.errors, [], 'browser errors'); assert.deepEqual(entry.refused.filter(x => !x.path), []); entry.pass = true;
       } catch (error) { entry.error = error.message; throw error; } finally { await context.close(); }

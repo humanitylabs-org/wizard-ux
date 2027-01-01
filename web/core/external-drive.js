@@ -64,6 +64,7 @@
     const head = '<div class="ch-act-h"><span class="ch-act-app">External drive</span></div>', note = t => `${head}<p class="ch-act-note">${esc(t)}</p>`;
     const m = KEY.exec(id); if (!m) return note('This card can’t be read.');
     void read(false);
+    if (!timer && !reading) follow();   // drawn again after its chat was closed: the progress goes on
     if (!doc) return note(fail || 'Looking at the drive…') + (fail ? `<div class="ch-act-btns">${button('xd-look', 'Try again')}</div>` : '');
     const [, action, photos, drive, made] = m, j = doc.job, d = doc.drives?.find(x => x.id === drive);
     const mine = j && j.drive?.id === drive && j.started >= Number(made) - 5, live = WORKING.includes(j?.phase);
