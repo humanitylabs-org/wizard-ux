@@ -35,7 +35,7 @@ function door() {
         message: s.job.phase === 'checking' ? 'All 1204 photos and videos are on the drive. Every one was read back and matches. You can unplug the drive now.' : '' };
       return [200, { able: true, drives: [drive], photos, job }];
     }
-    if (body.op === 'review') { s.ticket = 't' + s.asked.length; return [200, { ticket: s.ticket, action: body.action, photos, fits: true, drive, serial: '0123949A', pin: s.pin ? 'enter' : 'create', inside: [{ format: 'Mac (APFS)', label: 'Old Mac', size: 999 * GB, used: null, names: [], more: 0 }, { format: 'exFAT', label: 'STUFF', size: GB, used: 0.4 * GB, names: ['Taxes', 'Trip <b>2019</b>'], more: 3 }] }]; }
+    if (body.op === 'review') { s.ticket = 't' + s.asked.length; return [200, { ticket: s.ticket, action: body.action, photos, fits: !s.full, drive, serial: '0123949A', pin: s.pin ? 'enter' : 'create', inside: [{ format: 'Mac (APFS)', label: 'Old Mac', size: 999 * GB, used: null, names: [], more: 0 }, { format: 'exFAT', label: 'STUFF', size: GB, used: 0.4 * GB, names: ['Taxes', 'Trip <b>2019</b>'], more: 3 }] }]; }
     if (body.op !== 'approve' || body.ticket !== s.ticket) return [410, { error: 'expired', message: 'This confirmation is no longer valid. Open it again from the chat.' }];
     if (body.new_pin) s.pin = body.pin; else if (body.pin !== s.pin) return [403, { error: 'pin_wrong', message: 'That PIN is not right.' }];
     s.ticket = ''; s.job = { id: 'j', phase: 'erasing', action: 'erase', photos: true, drive, started: Math.floor(Date.now() / 1000), files: 1204, files_done: 0, bytes: photos.bytes, bytes_done: 0, checked: 0 };
@@ -131,6 +131,12 @@ const report = { origin, web, cases: [] };
         box.job = { ...box.job, phase: 'failed', message: 'The drive didn’t take it.' }; await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
         const last = page.locator('[data-action-card]').filter({ visible: true }).last(); await says(last, /Review again/); await last.locator('[data-act="xd-review"]').click(); sheet = page.locator('dialog.xd-sheet'); await sheet.waitFor(); await sheet.locator('[data-xd="pin"]').fill('111222'); await page.keyboard.press('Enter'); await says(sheet, 'That PIN is not right.');
         assert.equal(await sheet.locator('[data-xd="pin"]').inputValue(), ''); await shot('wrong-pin');
+        // Forgotten: the new PIN waits for the drive again, and the sheet keeps its own close button.
+        const closers = await sheet.locator('button').count(); await sheet.locator('[data-xd-forgot]').click(); await says(sheet, 'Choose an owner PIN');
+        assert.equal(await sheet.locator('button').count(), closers - 1, 'only I forgot my PIN is gone'); await sheet.locator('[data-xd-no]').click(); await sheet.waitFor({ state: 'detached' });
+        // Photos that don't fit, and no PIN yet: it says so, offers no yes and waits for nothing.
+        box.full = true; box.pin = ''; await last.locator('[data-act="xd-review"]').click(); await says(sheet, 'Your photos don’t fit on this drive'); const reads = box.asked.filter(a => a.op === 'ticket').length; await nap(2500);
+        assert.equal(await sheet.locator('[data-xd-yes]').count(), 0); assert.equal(await sheet.locator('[data-xd-err]').innerText(), ''); assert.equal(box.asked.filter(a => a.op === 'ticket').length, reads);
         assert.deepEqual(entry.errors, [], 'browser errors'); assert.deepEqual(entry.refused.filter(x => !x.path), []); entry.pass = true;
       } catch (error) { entry.error = error.message; throw error; } finally { await context.close(); }
     }

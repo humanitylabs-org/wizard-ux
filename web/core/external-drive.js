@@ -20,7 +20,7 @@
   const on = () => (document.documentElement?.dataset?.tweaks || '').split(' ').includes(ID);
   const num = n => (Number(n) || 0).toLocaleString();
   const size = n => { const g = (Number(n) || 0) / 1e9; return g >= 1000 ? `${+(g / 1000).toFixed(1)} TB` : g >= 1 ? `${+g.toFixed(g < 10 ? 1 : 0)} GB` : `${Math.round(g * 1000)} MB`; };
-  const many = n => `${num(n)} photo${n === 1 ? '' : 's'} and videos`;
+  const many = n => n === 1 ? '1 photo or video' : `${num(n)} photos and videos`;
   let doc = null, at = 0, fail = '', reading = null, timer = 0, stopping = false;
 
   async function ask(body, query = '') {
@@ -102,6 +102,11 @@
     }).join('<br>');
   }
   const pinBox = (name, label) => `<label class="xd-pin"><span>${esc(label)}</span><input data-xd="${name}" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="off" data-1p-ignore data-lpignore="true"></label>`;
+  const pinPart = s => s.create
+    ? `<div class="xd-new"><b>Choose an owner PIN</b>${p('You type it each time a drive is set up. Your agent never sees it.')}
+       <p class="osu-sheet-p" data-xd-plug role="status">${s.plugged ? '✓ The drive was plugged back in.' : s.gone ? 'Now plug it back in.' : 'First unplug the drive from your Wizard and plug it back in. That shows someone is really there.'}</p>
+       <fieldset ${s.plugged ? '' : 'disabled'}>${pinBox('pin', 'New PIN, 6 to 12 digits')}${pinBox('again', 'The same PIN again')}</fieldset></div>`
+    : `${pinBox('pin', 'Owner PIN')}<button type="button" class="wz-button quiet xd-forgot" data-xd-forgot>I forgot my PIN</button>`;
   function draw(s) {
     const r = s.r, erase = r.action === 'erase', d = r.drive, n = r.photos?.files || 0;
     const title = erase ? 'Erase this drive?' : 'Add your photos to this drive?';
@@ -110,12 +115,7 @@
       + (r.photos ? row('Photos', n ? `${many(n)}, ${size(r.photos.bytes)}, into the folder Wizard Photos` : 'None in your library yet. Turn on Phone backup in Photos first.') : '');
     const warn = erase ? '<p class="xd-warn" role="note"><b>Everything on this drive will be erased.</b> You can’t undo this.</p>' : p('What is already on the drive stays.');
     const full = r.fits ? '' : p(`Your photos don’t fit on this drive: together they are ${size(r.photos?.bytes)}.`);
-    const pin = s.create
-      ? `<div class="xd-new"><b>Choose an owner PIN</b>${p('You type it each time a drive is set up. Your agent never sees it.')}
-         <p class="osu-sheet-p" data-xd-plug role="status">${s.plugged ? '✓ The drive was plugged back in.' : s.gone ? 'Now plug it back in.' : 'First unplug the drive from your Wizard and plug it back in. That shows someone is really there.'}</p>
-         <fieldset ${s.plugged ? '' : 'disabled'}>${pinBox('pin', 'New PIN, 6 to 12 digits')}${pinBox('again', 'The same PIN again')}</fieldset></div>`
-      : `${pinBox('pin', 'Owner PIN')}<button type="button" class="wz-button quiet xd-forgot" data-xd-forgot>I forgot my PIN</button>`;
-    s.el.innerHTML = `<h2 id="xd-title">${title}</h2><dl class="xd-facts">${facts}</dl>${warn}${full}${p('Your originals stay in Photos and on your phone. Nothing there is deleted.')}${r.fits ? pin : ''}
+    s.el.innerHTML = `<h2 id="xd-title">${title}</h2><dl class="xd-facts">${facts}</dl>${warn}${full}${p('Your originals stay in Photos and on your phone. Nothing there is deleted.')}${r.fits ? `<div data-xd-pins>${pinPart(s)}</div>` : ''}
       <p class="xd-err" role="alert" data-xd-err></p>
       <div class="osu-sheet-act"><button type="button" class="wz-button dismiss" data-xd-no>Cancel</button>${r.fits ? `<button type="button" class="wz-button${erase ? ' xd-danger' : ''}" data-xd-yes>${erase ? 'Erase drive' : 'Copy photos'}</button>` : ''}</div>`;
     window.WzSheet?.wire?.(s.el);
@@ -170,14 +170,14 @@
       el.addEventListener('click', e => {
         if (e.target.closest('[data-xd-no]')) el.close();
         else if (e.target.closest('[data-xd-yes]')) void yes(s);
-        else if (e.target.closest('[data-xd-forgot]')) { s.create = true; draw(s); void watchPlug(s); }
+        else if (e.target.closest('[data-xd-forgot]')) { s.create = true; say(s, ''); s.el.querySelector('[data-xd-pins]').innerHTML = pinPart(s); ready(s); void watchPlug(s); }
       });
       el.addEventListener('close', () => { if (sheet === s) sheet = null; el.remove(); });
       draw(s);
       if (r.pin === 'locked') say(s, 'Too many wrong PINs. Wait 15 minutes, or choose a new PIN.');
       document.body.appendChild(el);
       if (window.WzSheet?.open) window.WzSheet.open(el); else el.showModal();
-      if (s.create) void watchPlug(s);
+      if (s.create && r.fits) void watchPlug(s);
     } catch (e) { toast?.('!', e.message); void read(true); } finally { opening = false; }
   }
   try {

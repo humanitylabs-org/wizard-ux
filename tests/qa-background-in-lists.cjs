@@ -1,26 +1,29 @@
 'use strict';
-// Background chats in Inbox or Sent (humanitylabs-org/wizard-ux#3383, switch wizard/background-in-lists, off by default),
+// Background chats in Inbox or Sent (humanitylabs-org/wizard-ux#3383),
 // the served shell on the real Agent Service with its Hermes fixture (QA_AGENT_SERVICE, a clone with npm ci and #3383).
-// Each case starts with the switch off and one finished and one archived chat hidden by the old Send to inbox. Off: the
-// hidden chat is in no list. The switch is turned on in the shell; then: the hidden chat is back once (the archived one
-// stays archived), a new background task is in Sent with the working mark, its failure is in Inbox once, and (Smart inbox
-// on, which keeps finished chats in Sent) Send to inbox is in a finished Sent chat's menu, never in Inbox's, moves it with
-// Undo, starts no run, keeps it read, and holds after a reload. Cases: phone 390x844, AI apps 1440x900 and 900x800.
+// Each case starts with one finished and one archived chat hidden by an earlier version's Send to inbox: the hidden chat
+// comes back once (the archived one stays archived), a new background task is in Sent with the working mark, its failure
+// is in Inbox once, and (Smart inbox on, which keeps finished chats in Sent) Send to inbox is in a finished Sent chat's
+// menu, never in Inbox's, moves it with Undo, starts no run, keeps it read, and holds after a reload.
+// Cases: phone 390x844, AI apps 1440x900 and 900x800.
 // Usage: QA_AGENT_SERVICE=<clone> [QA_OUT=dir] [QA_SHELLS=phone,wide,narrow] [QA_SMART=on,off] node tests/qa-background-in-lists.cjs
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), { pathToFileURL } = require('node:url'), { tmpdir } = require('node:os');
 const UX = path.resolve(__dirname, '..'), { chromium } = require('../tools/qa-playwright.cjs');
 const SERVICE = process.env.QA_AGENT_SERVICE; if (!SERVICE) throw new Error('QA_AGENT_SERVICE is required');
 const OUT = process.env.QA_OUT || path.join(tmpdir(), 'qa-background-in-lists'); fs.mkdirSync(OUT, { recursive: true });
 const list = (v, d) => (process.env[v] || d).split(',');
-const VIEW = { phone: [390, 844], wide: [1440, 900], narrow: [900, 800] }, SWITCH = 'wizard/background-in-lists';
+const VIEW = { phone: [390, 844], wide: [1440, 900], narrow: [900, 800] };
 const nap = ms => new Promise(r => setTimeout(r, ms));
 const line = v => `[WIZARD_STATUS_V1]${JSON.stringify(v)}[/WIZARD_STATUS_V1]`;
 
-async function run(browser, scene, shell, smart) {
+async function run(browser, { scene, AgentInboxStore }, shell, smart) {
   const phone = shell === 'phone', stem = `${shell}-smart-${smart}`, [width, height] = VIEW[shell];
   let look = null;
   const s = await scene('main', ({ root }) => { look = path.join(root, 'Pages', 'wizard-look'); fs.mkdirSync(look, { recursive: true });
     fs.writeFileSync(path.join(look, 'look.json'), JSON.stringify({ version: 1, skin: null, tweaks: { 'wizard/smart-inbox': { on: smart === 'on', at: Date.now() } } }));
+    // what that earlier Send to inbox left: a worker record with `sent_at` per chat (the sessions below are hidden)
+    const store = new AgentInboxStore(path.join(root, 'agent-inbox.json'));
+    for (const id of ['c-hidden', 'c-arch']) store.capture({ thread_id: id, source: 'chats:send', title: id }, { ready: true, fields: { worker: true, sent_at: Date.now() } });
     return { uxDir: path.join(UX, 'web'), canonicalSessionListing: true, canonicalSessionCacheMs: 0, fixtureHideHidden: true, agentInboxStatePath: path.join(root, 'agent-inbox.json'), pagesRoot: path.join(root, 'Pages'), pagesGitDir: path.join(root, 'pages-history.git'), pagesWatch: false }; });
   const api = async (p, body) => { const r = await fetch(s.origin() + p, { method: body ? 'POST' : 'GET', headers: { ...s.ownerHeaders, 'Content-Type': 'application/json', Connection: 'close' }, ...(body ? { body: JSON.stringify(body) } : {}) }); assert.ok(r.ok, `${p} ${r.status} ${await r.clone().text()}`); return r.json(); };
   const ctx = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', extraHTTPHeaders: s.ownerHeaders });
@@ -29,13 +32,11 @@ async function run(browser, scene, shell, smart) {
     const add = (id, title, said, status, dt, more = {}) => s.sessions.set(id, { id, title, source: 'wizard-mobile', created_at: t + dt, updated_at: t + dt + 30, last_active: t + dt + 30, ...more,
       messages: [{ id: id + '-u', role: 'user', timestamp: t + dt, content: said }, { id: id + '-a', role: 'assistant', timestamp: t + dt + 30, content: `${status.ask}\n\n${line(status)}` }] });
     s.sessions.delete('wizard_parity');
-    add('c-hidden', 'Old trip plan', 'Plan the trip', { state: 'done', ask: 'The trip plan is ready.' }, 0);
-    add('c-arch', 'Old tax form', 'Fill the form', { state: 'done', ask: 'The form is filled.' }, 60);
+    add('c-hidden', 'Old trip plan', 'Plan the trip', { state: 'done', ask: 'The trip plan is ready.' }, 0, { hidden: true });
+    add('c-arch', 'Old tax form', 'Fill the form', { state: 'done', ask: 'The form is filled.' }, 60, { hidden: true, archived: true });
     add('c-done', 'Kitchen quote', 'Ask for a quote', { state: 'done', ask: 'The quote is filed.' }, 120);
     add('c-ask', 'Flights in March', 'Find flights', { state: 'needs_you', ask: 'Window or aisle?' }, 180);
     for (const id of s.sessions.keys()) await s.request(`/api/sessions/${id}/messages?order=latest&limit=5`);
-    await api('/wizard/v1/agent-inbox/send', { thread_id: 'c-hidden', title: 'Old trip plan' }); await api('/wizard/v1/agent-inbox/send', { thread_id: 'c-arch', title: 'Old tax form' });
-    s.sessions.get('c-arch').archived = true;
     await ctx.addInitScript(({ phone }) => { if (window !== top || sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
       for (const [k, v] of Object.entries({ 'wos.shell': phone ? 'phone' : 'desktop', 'wux.shell': phone ? 'phone' : 'desktop', 'wos.desktop-view.v1': 'ai-apps', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.voiceTipSeen': 'true', 'wos.welcome.v1': 'done', 'wos.onboarded': '1', 'wos.skin': 'nebula' })) localStorage.setItem(k, v); }, { phone });
     const page = await ctx.newPage(), errors = []; page.on('pageerror', e => errors.push(String(e.stack || e)));
@@ -59,13 +60,8 @@ async function run(browser, scene, shell, smart) {
     const home = smart === 'on' ? 'sent' : 'inbox';
 
     await open();
-    let b = await both();
-    assert.equal(where(b, 'c-hidden'), '', `${stem} off: a chat Send to inbox hid is in no list`); await tab(home); await shot('1-off');
+    let b = await until('c-hidden', home, 'the chat an earlier version hid is back, once, without searching'); await tab(home); await shot('2-back');
     assert.equal(where(b, 'c-done'), home);
-    await tab('inbox'); assert.ok((await menu('c-ask')).some(x => /Send to inbox/.test(x)), `${stem} off: Inbox's menu is as before`); await shut();
-
-    await page.evaluate(id => window.WosExperience.toggle(id), SWITCH);
-    b = await until('c-hidden', home, 'on: the chat hidden before is back, once, without searching'); await tab(home); await shot('2-back');
     assert.equal(where(b, 'c-arch'), '', `${stem}: an archived chat stays archived`); assert.equal(s.sessions.get('c-arch').archived, true); assert.equal(s.sessions.get('c-arch').hidden, false);
     assert.equal(where(b, 'c-ask'), 'inbox');
 
@@ -97,7 +93,8 @@ async function run(browser, scene, shell, smart) {
   finally { await ctx.close(); await s.close(); }
 }
 (async () => {
-  const { scene } = await import(pathToFileURL(path.join(SERVICE, 'qa/agent-parity/fixture.mjs')).href), browser = await chromium.launch();
-  for (const shell of list('QA_SHELLS', 'phone,wide,narrow')) for (const smart of list('QA_SMART', 'on,off')) await run(browser, scene, shell, smart);
+  const load = p => import(pathToFileURL(path.join(SERVICE, p)).href);
+  const svc = { ...await load('qa/agent-parity/fixture.mjs'), ...await load('server/agent-inbox.mjs') }, browser = await chromium.launch();
+  for (const shell of list('QA_SHELLS', 'phone,wide,narrow')) for (const smart of list('QA_SMART', 'on,off')) await run(browser, svc, shell, smart);
   await browser.close(); process.exit(process.exitCode || 0);
 })();

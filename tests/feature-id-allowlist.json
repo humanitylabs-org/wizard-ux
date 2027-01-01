@@ -146,7 +146,7 @@
   "web/core/chats.css:photos": 1,
   "web/core/companion-legacy.js:video-editor": 6,
   "web/core/external-drive.js:Photos": 4,
-  "web/core/external-drive.js:photos": 24,
+  "web/core/external-drive.js:photos": 25,
   "web/core/files.js:Photos": 1,
   "web/tweaks/wizard/external-drive/manifest.json:photos": 1,
   "web/core/launcher-defaults.js:mizel": 2,
