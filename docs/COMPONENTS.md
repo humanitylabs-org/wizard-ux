@@ -60,7 +60,7 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Group by day | `WizCore.chats`/`WizLive.groups`: `--wos-chats-group-switch` hook |
 | Chats/Ready | `WizChatsHost`/`WizAppExtensions` (`chats-view.js`): surface/(views.)mount, placement, `replyRecorder`, draft admission; host `keepNewOpen(id)` keeps docked New open on send (`WosSkinHost.routeShows`); pills: `workspaceNav.chatsCount/refreshChats`; counts: `WizChatsListModel.unreadCount/.unreadThreads` |
 | Projects | `WizCore.projectNote` (`chats-projects.js`) |
-| A chat's linked tasks | `WizCore.taskLinks` (`chats-tasklinks.js`) |
+| Linked tasks | `WizCore.taskLinks` (`chats-tasklinks.js`) |
 | List pill bar | `WizCore.pillBar` (`chats-sent.js`): phone+desk; place() centres, placeLike() app tabs; Sent Archived fold |
 | Bound-view handle (3 glows) | `WosSkinHost` built-in (`edge-peek.js`), host storage |
 | Repaint changes | `WosMorph.morph` (`own`,`stay`) |
