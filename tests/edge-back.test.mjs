@@ -50,11 +50,16 @@ test('a gesture that follows the finger itself (the open chat, a layout\'s drawe
   p.swipe(5, 250, 4, 240, p.el(), () => p.api.follow()); assert.equal(p.st.backs, 0); assert.equal(p.api.lately(), true);
   const d = page({ extra: { WosSkinHost: { claimedLately: () => true } } }); d.install(); d.swipe(5, 250, 4, 240); assert.equal(d.st.backs, 0);
 });
+test('the shell says how much of the edge strip an app\'s frame covers: its place on screen and Text size count', () => {
+  const p = page({ extra: { getComputedStyle: n => ({ zoom: n.zoom }) } }), at = (left, zoom = '1', width = 390) => p.api.reach({ zoom, getBoundingClientRect: () => ({ left, width }) });
+  assert.equal(at(0), 30); assert.equal(at(0, '1.25'), 24, 'larger text: fewer of its own px'); assert.equal(at(0, '0.9'), 33.3);
+  assert.equal(at(12), 18, 'behind a narrow rim'); assert.equal(at(320), 0, 'a pane mid-screen'); assert.equal(at(-40), 30); assert.equal(at(0, '1', 0), 0, 'not shown');
+});
 test('an app in a pane mid-screen (iPad) and controls that need the browser\'s own click keep their touches', () => {
-  let edge = false; const p = page(); p.install({ atEdge: () => edge });
+  let reach = 0; const p = page(); p.install({ reach: () => reach });
   assert.equal(p.swipe(5, 250, 4, 240), false); assert.equal(p.st.backs, 0);
-  edge = true; assert.equal(p.swipe(5, 250, 4, 240), true); assert.equal(p.st.backs, 1);
-  for (const is of ['.wdl', '.wos-share', '.home-pin-backdrop', '[data-own-confirm]']) assert.equal(p.swipe(5, 2, 1, 80, p.el({ is })), false, is);
+  reach = 30; assert.equal(p.swipe(5, 250, 4, 240), true); assert.equal(p.st.backs, 1);
+  for (const is of ['.wdl', '.wos-share', '.home-pin-backdrop', '[data-own-confirm]', '[data-real-tap]']) assert.equal(p.swipe(5, 2, 1, 80, p.el({ is })), false, is);
 });
 test('only iOS browsers: Android, the desktop and the iPhone app keep their own Back', () => {
   for (const o of [{ ua: 'Mozilla/5.0 (Linux; Android 15) Chrome/158 Mobile Safari/537.36' }, { ua: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', touchPoints: 0 }, { extra: { Capacitor: {} } }, { extra: { webkit: { messageHandlers: { bridge: {} } } } }]) {

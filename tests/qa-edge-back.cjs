@@ -117,12 +117,28 @@ const conv = p => appFrame(p).evaluate(() => !document.getElementById('conv').hi
       await tap(200, 400); await nap(300); assert.equal(await conv(p), true); await drag(5, 420, 250, 4); await nap(700);
       const r = { conv: await conv(p), kept: await appFrame(p).evaluate(() => __kept.at(-1)) }; say('home-screen app', r); assert.deepEqual(r, { conv: false, kept: true }); await p.evaluate(() => { __kept = []; }); await tap(200, 20); await drag(5, 20, 250, 3); await nap(400); assert.deepEqual(await p.evaluate(() => __kept), [false, true], 'its title bar too'); await ctx.close();
     }
-    if (runs('pane')) { // An app in an iPad pane: its left rim is not the screen's, a drag there is the app's own.
-      const { ctx, p } = await open(b, {}); await openApp(p, CAL); await nap(1500);
-      const f = appFrame(p), full = await f.evaluate(() => innerWidth === screen.width);
-      await p.evaluate(u => { const i = [...document.querySelectorAll('iframe')].find(x => x.src.includes(u)); i.style.cssText += ';position:fixed;left:120px;top:60px;width:260px;height:600px;z-index:99999'; }, CAL.url); await nap(400);
-      const ask = x => f.evaluate(x => { const el = document.getElementById('list'), t = new Touch({ identifier: 9, target: el, clientX: x, clientY: 200 }); const e = new TouchEvent('touchstart', { bubbles: true, cancelable: true, touches: [t], targetTouches: [t], changedTouches: [t] }); el.dispatchEvent(e); return e.defaultPrevented; }, x);
-      const r = { full, pane: await ask(5) }; say('pane', r); assert.deepEqual(r, { full: true, pane: false }); await ctx.close();
+    for (const boundary of [false, true]) if (runs('sizes')) { // Text size zooms an app's frame: the edge is Back at every size.
+      const { ctx, p, drag, shot } = await open(b, { boundary }), K = boundary ? 'sizes (sandboxed)' : 'sizes', r = {};
+      await openApp(p, CAL); await nap(1500); const f = appFrame(p);
+      for (const size of ['small', 'default', 'large', 'larger']) {
+        await p.evaluate(s => window.WosSkin.setTextSize(s), size); await nap(1300);
+        const go = async x => { await f.evaluate(() => { conv.hidden = false; list.hidden = true; __kept = []; }); await drag(x, 420, 250, 4); await nap(600); return [(await f.evaluate(() => __kept))[0], await conv(p)]; };
+        r[size] = { inner: await f.evaluate(() => innerWidth), edge: await go(5), rim: await go(26), middle: await go(60) };
+        if (size === 'larger') await shot(K.replace(/\W+/g, '-'));
+      }
+      say(K, r); assert.ok(r.larger.inner < r.default.inner, 'Larger zooms the frame');
+      for (const [size, v] of Object.entries(r)) { assert.deepEqual(v.edge, [true, false], size); assert.deepEqual(v.rim, [true, false], size); assert.deepEqual(v.middle, [false, true], size + ': the app keeps its own drags'); }
+      await ctx.close();
+    }
+    for (const boundary of [false, true]) if (runs('pane')) { // An iPad: an app's window beside the rail keeps its own drags; one flush with the screen's edge is Back.
+      const { ctx, p, drag, shot } = await open(b, { boundary, ua: IPHONE.replace(/iPhone; CPU iPhone/, 'iPad; CPU'), url: 'desktop.html', width: 1180, height: 820, touchShell: false });
+      await p.evaluate(id => __wux.openApp(WizCore.apps('desktop').APP[id]), CAL.id); await nap(3000); const f = appFrame(p), r = {};
+      for (const size of ['default', 'larger']) for (const flush of [false, true]) {
+        const at = await p.evaluate(async ([u, size, flush]) => { window.WosSkin.setTextSize(size); const i = [...document.querySelectorAll('iframe')].find(x => x.src.includes(u)), st = i.closest('.stage').style; st.cssText = flush ? 'position:fixed;inset:0' : ''; document.getElementById('aad-vt').style.display = flush ? 'none' : ''; if (flush) st.left = -i.getBoundingClientRect().left + 'px'; await new Promise(d => setTimeout(d, 1300)); return i.getBoundingClientRect().left; }, [CAL.url, size, flush]);
+        await f.evaluate(() => { conv.hidden = false; list.hidden = true; __kept = []; }); await drag(at + 5, 420, 250, 4); await nap(600);
+        r[size + (flush ? ' flush' : ' beside the rail')] = [Math.round(at), (await f.evaluate(() => __kept))[0], await conv(p)]; if (!flush) await shot('ipad-' + size + (boundary ? '-sandboxed' : ''));
+      }
+      say(boundary ? 'pane (sandboxed)' : 'pane', r); for (const [k, [at, ...v]] of Object.entries(r)) { assert.equal(at < 2, k.endsWith('flush'), k); assert.deepEqual(v, k.endsWith('flush') ? [true, false] : [false, true], k); } await ctx.close();
     }
     for (const width of [1440, 900]) if (runs('desktop')) { // 4. An iPad on the desktop shell.
       const { ctx, p, errors, drag, shot } = await open(b, { ua: IPHONE.replace(/iPhone; CPU iPhone/, 'iPad; CPU'), url: 'desktop.html', width, height: width > 1000 ? 900 : 800, touchShell: false });

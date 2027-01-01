@@ -1249,7 +1249,7 @@
   }
   // What the boundary client hands back to WizardApp: Back, theme, title-bar taps, and the shell's update, fresh-data
   // and share-waiting notices (the same as wizard:app:update / wizard:app:refresh / wizard:app:share same-origin).
-  const boundaryHooks = () => ({ onNet: d => netNotice(d), onIdb: n => idbNotice(n), onBack: back, onHome: home, onTheme: applyTheme, onTool: boundaryTool, onUpdate: v => { updateAvailable = v; notify(updates, v); }, onRefresh: r => refreshNow(r), onShare: () => pullShares(),
+  const boundaryHooks = () => ({ onNet: d => netNotice(d), onIdb: n => idbNotice(n), onBack: back, onHome: home, onTheme: applyTheme, onTool: boundaryTool, onUpdate: v => { updateAvailable = v; notify(updates, v); }, onRefresh: r => refreshNow(r), onEdge: px => setEdgeReach(px), onShare: () => pullShares(),
     onCapture: d => boundaryCapture.notice(d), onVoice: d => voiceNotice(d), onReady: () => { boundaryCapture.hello(); if (boundaryStorage && window.WizBoundaryClient) boundaryStorage.ready(window.WizBoundaryClient); }, keys: () => keyList(document), press: key => keyPress(key) });
   // A title-bar tap under the boundary arrives through the boundary client, not as a wizard:app:tool message.
   function boundaryTool(d) { if (typeof d?.id !== 'string' || tabTool(d) || menuTool(d)) return; if (!toolHandler) return; try { toolHandler({ id: d.id, value: typeof d.value === 'string' ? d.value : undefined }); } catch (err) { console.warn('WizardApp tool', err); } }
@@ -1463,11 +1463,13 @@
     return () => { dead = true; if (off) { off(); off = null; } };
   }
   // The iPhone's left-edge back swipe inside Wizard (core/edge-back.js, wizard-ux issue 3404): a finger on this page is
-  // this document's, so the page takes it: its own Back step, and at its first view the shell's next one. Only when the
-  // frame is as wide as the screen: on an iPad an app can sit in a pane, and its left rim is not the screen's.
+  // this document's, so the page takes it: its own Back step, and at its first view the shell's next one. How much of the
+  // screen's edge strip lies over this page only the shell can know (an iPad pane, Text size): it sends it, 0 until then.
+  let edgeReach = 0;
+  const setEdgeReach = px => { if (typeof px === 'number' && px >= 0 && px < 200) edgeReach = px; };
   if (framed && /iPhone|iPad|iPod|Macintosh/.test(window.navigator?.userAgent || '')) {
     const s = document.createElement('script'); s.src = '/wizard-os-home/core/edge-back.js';
-    s.onload = () => window.WizEdgeBack?.install({ atEdge: () => { const w = [screen.width, screen.height].sort((a, b) => a - b), turned = /^landscape/.test(screen.orientation?.type || ''); return Math.abs(innerWidth - w[turned ? 1 : 0]) < 2; },
+    s.onload = () => window.WizEdgeBack?.install({ reach: () => edgeReach,
       back: () => { let did = false; try { did = back(); } catch (e) { console.warn('WizardApp back', e); } if (!did) window.WizardApp.nav.back(); } });
     (document.head || document.documentElement).appendChild(s);
   }
@@ -1742,6 +1744,7 @@
     if (d.type === 'wizard:app:update' && d.version === VERSION) { updateAvailable = d.available; notify(updates, updateAvailable); }
     if (d.type === 'wizard:app:share' && d.version === VERSION) pullShares();
     if (d.type === 'wizard:app:refresh' && d.version === VERSION) refreshNow(d.reason);
+    if (d.type === 'wizard:app:edge' && d.version === VERSION) setEdgeReach(d.px);
   });
   /* Fresh data (issue 1243): the shell asks a hosted app to read its data again when its window comes back into view or
    * to the front, about once a minute while in view, and after an agent tool for this app finishes. An app that

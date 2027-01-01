@@ -8,8 +8,9 @@
  * own click (OWN), keep their touches.
  * Runs in the shells and, loaded by app-client.js, in each app's frame. Off everywhere but iOS browsers: the iPhone app
  * (ios/native) and Android have their own Back.
- * API: WizEdgeBack.install({ back, atEdge }) once per document (atEdge() = this document's left rim is the screen's; an
- * app's frame can sit mid-screen on an iPad); on; follow() = another gesture (thread-swipe-back.js) takes this
+ * API: WizEdgeBack.install({ back, reach }) once per document (reach() = how much of the strip lies over this document,
+ * in its own px); reach(frame) = the shell's answer for an app's frame, which can't know it: it may sit mid-screen on an
+ * iPad, and Text size zooms it (app-services.js edgeTell sends it); on; follow() = another gesture (thread-swipe-back.js) takes this
  * finger's Back; lately() = a swipe is running or just ended, so a popstate under it is not a second Back. */
 (() => {
   'use strict';
@@ -17,14 +18,14 @@
   const EDGE = 30, SLOP = 10, TAP_MS = 600, LATE_MS = 800;
   const FIELD = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
   // These act only on a trusted click (e.isTrusted), which a given-back tap is not: downloads, sharing, pinning, own views.
-  const OWN = '.wdl, .wos-share, .wos-sent-bar, .home-pin-backdrop, [data-own-original], [data-own-confirm], [data-own-cancel]';
+  const OWN = '.wdl, .wos-share, .wos-sent-bar, .home-pin-backdrop, [data-own-original], [data-own-confirm], [data-own-cancel], [data-real-tap]';
   const nav = window.navigator || {}, ua = nav.userAgent || '';
   const ios = (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && (nav.maxTouchPoints || 0) > 1))
     && !window.Capacitor && !window.webkit?.messageHandlers?.bridge;
   const now = () => performance.now();
   // The shell's one swipe threshold (swipe-intent.js; an app's sandboxed frame can't import it, a test keeps them equal).
   const commits = (dx, dy, ms) => dy < 50 && dx > dy * 2.5 && (dx > 120 || (dx > 80 && dx / (ms || 1) > .6));
-  let g = null, endedAt = -Infinity, glide = 0, pid = null, telling = false, step = null, rim = () => true;
+  let g = null, endedAt = -Infinity, glide = 0, pid = null, telling = false, step = null, strip = () => EDGE;
 
   const claimed = () => !!window.WosSkinHost?.claimedLately?.();
   // The element under the finger that can still scroll the way it pulls.
@@ -58,7 +59,7 @@
     if (glide) { cancelAnimationFrame(glide); glide = 0; }
     g = null;
     const t = e.touches[0], el = e.target;
-    if (e.touches.length !== 1 || t.clientX >= EDGE || !e.cancelable || el?.nodeType !== 1 || el.closest(FIELD) || el.closest(OWN) || !rim()) return;
+    if (e.touches.length !== 1 || t.clientX >= strip() || !e.cancelable || el?.nodeType !== 1 || el.closest(FIELD) || el.closest(OWN)) return;
     e.preventDefault();
     // The handle of a view beside a chat (edge-peek.js) is a Back of its own.
     g = { target: el, x: t.clientX, y: t.clientY, at: now(), trail: [[e.timeStamp, t.clientY]], pid, mode: '', near: false, followed: !!el.closest('.bound-grab') };
@@ -98,22 +99,29 @@
     }
     if (Math.hypot(dx, dy) > SLOP || ms > TAP_MS) return;
     setTimeout(() => { // after the page's own touchend: one that took the tap says so, as for a real click
-      if (!e.defaultPrevented && s.target.isConnected) s.target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, view: window, detail: 1, clientX: t.clientX, clientY: t.clientY }));
+      if (e.defaultPrevented || !s.target.isConnected) return;
+      const typing = document.activeElement; // a tap beside a field puts the keyboard away, as the browser's own tap does
+      if (typing?.matches?.(FIELD) && !s.target.closest('button, a, label, summary, [role], [tabindex]')) typing.blur();
+      s.target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, view: window, detail: 1, clientX: t.clientX, clientY: t.clientY }));
     }, 0);
   }
   const mute = e => { if (g?.cut && !telling && e.pointerId === g.pid) e.stopImmediatePropagation(); };
 
   window.WizEdgeBack = Object.freeze({
     on: ios, EDGE,
-    install({ back, atEdge } = {}) {
+    install({ back, reach } = {}) {
       if (!ios || step || typeof back !== 'function') return false;
-      step = back; if (typeof atEdge === 'function') rim = atEdge;
+      step = back; if (typeof reach === 'function') strip = reach;
       addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && e.isPrimary !== false) pid = e.pointerId; }, true);
       for (const type of ['pointermove', 'pointerup']) addEventListener(type, mute, true);
       addEventListener('touchstart', start, { capture: true, passive: false });
       addEventListener('touchmove', move, { capture: true, passive: true });
       for (const type of ['touchend', 'touchcancel']) addEventListener(type, end, { capture: true, passive: true });
       return true;
+    },
+    reach(frame) {
+      const r = frame.getBoundingClientRect(), zoom = parseFloat(getComputedStyle(frame).zoom) || 1;
+      return r.width > 0 ? Math.round(Math.min(EDGE, Math.max(0, EDGE - r.left)) / zoom * 10) / 10 : 0;
     },
     follow() { if (g) g.followed = true; return !!g; },
     lately: () => g?.mode === 'back' || now() - endedAt < LATE_MS,
