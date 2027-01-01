@@ -526,8 +526,8 @@
     "view:home": {
       "name": "Home",
       "help": "The start screen: Working, Ready, Resources bars, your apps.",
-      "desktop": "AI apps view: close the open chat (✕, Esc or ⌥`) for the empty Home: message box, orb, pinned apps; Desks view: the house at the left of the top bar (⌥`)",
-      "phone": "Home in the bottom bar. Hold the Messenger tile to pin another app there; a sideways swipe on the Apps tile flips between your last two apps"
+      "desktop": "AI apps view: close the open chat (✕, Esc or ⌥`) for the empty Home: message box, orb, pinned apps; Desks view: the house, top left (⌥`)",
+      "phone": "Home in the bottom bar. Hold the Messenger tile to pin another app; swipe the Apps tile sideways for your last two apps"
     },
     "view:chats": {
       "name": "Chats",
@@ -574,7 +574,7 @@
     "view:apps": {
       "name": "Apps",
       "help": "Every installed app, with search; each opens on its own desk (desktop AI apps view: a panel beside the chat).",
-      "desktop": "AI apps view: the Apps column on the right (pinned apps, then open ones; + Add an app lists the rest and Get more; Tidy closes apps unused for 24 h, with Undo); any view: search (⌥Space)",
+      "desktop": "AI apps view: the Apps column on the right (pinned apps, then open ones; + Add an app lists the rest; Tidy closes apps unused for 24 h); any view: search (⌥Space)",
       "phone": "swipe the orb up"
     },
     "view:store": {
