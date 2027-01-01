@@ -17,8 +17,9 @@
   if (window.WizEdgeBack) return;
   const EDGE = 30, SLOP = 10, TAP_MS = 600, LATE_MS = 800;
   const FIELD = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
-  // These act only on a trusted click (e.isTrusted), which a given-back tap is not: downloads, sharing, pinning, own views.
-  const OWN = '.wdl, .wos-share, .wos-sent-bar, .home-pin-backdrop, [data-own-original], [data-own-confirm], [data-own-cancel], [data-real-tap]';
+  // These act only on a trusted click (e.isTrusted), which a given-back tap is not: downloads, sharing, pinning, own views,
+  // a player's own buttons. An app marks its own such control data-real-tap.
+  const OWN = '.wdl, .wos-share, .wos-sent-bar, .home-pin-backdrop, [data-own-original], [data-own-confirm], [data-own-cancel], audio, video, [data-real-tap]';
   const nav = window.navigator || {}, ua = nav.userAgent || '';
   const ios = (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && (nav.maxTouchPoints || 0) > 1))
     && !window.Capacitor && !window.webkit?.messageHandlers?.bridge;

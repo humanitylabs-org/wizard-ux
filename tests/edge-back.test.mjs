@@ -59,7 +59,7 @@ test('an app in a pane mid-screen (iPad) and controls that need the browser\'s o
   let reach = 0; const p = page(); p.install({ reach: () => reach });
   assert.equal(p.swipe(5, 250, 4, 240), false); assert.equal(p.st.backs, 0);
   reach = 30; assert.equal(p.swipe(5, 250, 4, 240), true); assert.equal(p.st.backs, 1);
-  for (const is of ['.wdl', '.wos-share', '.home-pin-backdrop', '[data-own-confirm]', '[data-real-tap]']) assert.equal(p.swipe(5, 2, 1, 80, p.el({ is })), false, is);
+  for (const is of ['.wdl', '.wos-share', '.home-pin-backdrop', '[data-own-confirm]', 'audio', 'video', '[data-real-tap]']) assert.equal(p.swipe(5, 2, 1, 80, p.el({ is })), false, is);
 });
 test('only iOS browsers: Android, the desktop and the iPhone app keep their own Back', () => {
   for (const o of [{ ua: 'Mozilla/5.0 (Linux; Android 15) Chrome/158 Mobile Safari/537.36' }, { ua: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', touchPoints: 0 }, { extra: { Capacitor: {} } }, { extra: { webkit: { messageHandlers: { bridge: {} } } } }]) {
