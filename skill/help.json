@@ -379,7 +379,7 @@
       "where": "Settings › Try new features › USB phone"
     },
     "wizard/scheduled-app-checks": {
-      "help": "Reads one thing from one app on a timer, no agent run. Only the owner can approve one; you can't.",
+      "help": "Reads one thing from one app on a timer, no agent run. Only the owner can approve one.",
       "where": "Settings › Schedules › App checks"
     },
     "miguel/send-and-go": {
@@ -453,6 +453,10 @@
     "wizard/offers-lapse": {
       "help": "They lapse.",
       "where": "Settings › Try new features › Ignored offers stop asking"
+    },
+    "wizard/chat-secret-requests": {
+      "help": "Keys by card.",
+      "where": "Settings › Try new features › Secure credential cards"
     },
     "wizard/external-drive": {
       "help": "Photos to USB.",
@@ -629,7 +633,7 @@
     },
     "layout:apps": {
       "name": "Apps view",
-      "help": "A view where every open app has its own full-screen window, with a + sheet listing Open, Installed and Get more apps."
+      "help": "Every open app has its own full-screen window, with a + sheet listing Open, Installed and Get more apps."
     },
     "layout:orb": {
       "name": "Orb view",
@@ -655,7 +659,7 @@
     },
     {
       "name": "Spaces",
-      "help": "Named groups of chats you make (a chat can be in several); pick one in Chats' Focus strip. Ask the agent to make or fill a Space. Spaces are the channels (Chats › Tags tab at the bottom)."
+      "help": "Named chat groups you make (a chat can be in several); pick one in Chats' Focus strip. Ask the agent to make or fill a Space. Spaces are the channels (Chats › Tags tab at the bottom)."
     },
     {
       "name": "Snooze and Archive",
@@ -663,7 +667,7 @@
     },
     {
       "name": "Update card",
-      "help": "At the top of Settings (and a small pop-up on Home): Interface updated · Reload, or WizardOS update · Install / Install now, or Updating WizardOS… with progress."
+      "help": "At the top of Settings (and a pop-up on Home): Interface updated · Reload, or WizardOS update · Install / Install now, or Updating WizardOS… with progress."
     },
     {
       "name": "My skin",
