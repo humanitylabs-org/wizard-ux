@@ -88,7 +88,7 @@ window.WizCore.chatsParts.daily = function ({ agentName, AGS, CH, chanElsewhere,
    * this in the same toggle as the channels"). Three markers, one meaning each, on every surface: the spinner (working),
    * amber (waiting on the owner: stays until it is addressed, the one Needs you rule above) and green (finished and
    * unread: clears when the thread opens, Activity's own read state). Amber wins over green. The purple unread dot goes. */
-  const actNeeds = s => !!s && chanNeeds(s);
+  const actNeeds = s => !!s && (chanNeeds(s) || !!globalThis.WizCore?.backgroundLists?.waits?.(s)); // (its background task waits on him, issue 3383)
   const actUnread = s => !!s && chanUnread(s);
   const actMark = s => window.WizChatsListModel.activityMark({ working: isWorking(s), needs: actNeeds(s), unread: actUnread(s) });
   /* Draft marks (wizard-ux issue 1445; on for everyone since issue 1604, it was the wizard/draft-marks switch): an Activity row whose thread has a saved, unsent draft

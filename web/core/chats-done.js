@@ -19,7 +19,7 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
   // Never while the work is still underway and owes a result (wizard-ux issue 2719, on for everyone):
   // there the chat offers Archive for now instead (core/chats-threadacts.js WizCore.contextActions).
   const forNow = s => !!globalThis.WizCore?.contextActions?.underway?.(s);
-  const canMarkDone = s => !!s && !!LIVE.markHandled && !isWorking(s) && !s.archived && (!handledNow(s) || !!LIVE.isNew?.(s)) && !forNow(s);
+  const canMarkDone = s => !!s && !!LIVE.markHandled && !isWorking(s) && !s.archived && (!handledNow(s) || !!LIVE.isNew?.(s) || !!globalThis.WizCore?.backgroundLists?.waits?.(s)) && !forNow(s);
   // inThread: the thread's own Mark done beside its Needs you line, also while the agent works on a plain owner message.
   // archive (wizard-ux issue 2183): the actions row's Mark done that stands in for Archive; it always ends archived,
   // through Archive's own path, also when another ask still waits or the box has no done route.

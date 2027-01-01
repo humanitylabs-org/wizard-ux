@@ -434,6 +434,10 @@
       "help": "Share on file cards; Messages + takes chat files.",
       "where": "Settings › Try new features › Send chat files in fewer taps"
     },
+    "wizard/background-in-lists": {
+      "help": "In Inbox or Sent.",
+      "where": "Settings › Try new features › Background chats listed"
+    },
     "wizard/working-in-inbox": {
       "help": "At its bottom.",
       "where": "Settings › Try new features › Working chats in Inbox"

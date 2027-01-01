@@ -95,6 +95,7 @@ window.WizCore.chatsParts.running = function ({ actUndo, ago, ch, CH, chanStore,
     return !!c && (c.kind === 'daily' || c.kind === 'alerts');
   }
   function inboxCanSend(wid, s) {
+    const bg = globalThis.WizCore?.backgroundLists; if (bg?.on()) return bg.canPlace(wid, s); // (from Sent, issue 3383)
     const w = W[wid];
     return !!(s && w && !inboxForeign(w, s) && inboxBoxOn() && !s.hidden && !s.archived && !s.optimistic && !s.synthetic && !PIN.has(s.id) && !inboxStays(w, s));
   }
@@ -113,6 +114,7 @@ window.WizCore.chatsParts.running = function ({ actUndo, ago, ch, CH, chanStore,
     return actUndo('Sent to the inbox', () => { void moving.then(() => inboxMove('open', id, back), () => {}); }, { place, title: opts.title || '' });
   };
   async function inboxMove(kind, id, opts = {}) {
+    const bg = globalThis.WizCore?.backgroundLists; if (kind === 'send' && bg?.on()) return bg.place(id, opts.row || LIVE.session?.(id));
     const place = kind === 'send' && typeof undoPlace === 'function' ? undoPlace(`[data-chopen="${globalThis.CSS?.escape ? CSS.escape(id) : id}"]`) : null;
     try {
       const moving = LIVE.inboxMove(kind, id, opts);
@@ -138,6 +140,46 @@ window.WizCore.chatsParts.running = function ({ actUndo, ago, ch, CH, chanStore,
   }
   // core/chats-listpaint.js reads it here (that renderer is also run cut out of its file by tests).
   window.WizCore.chatsInbox = Object.assign(window.WizCore.chatsInbox || {}, { searchHtml: inboxSearchHtml });
+  /* Background chats in the lists (humanitylabs-org/wizard-ux#3383, switch wizard/background-in-lists, off by default): a
+   * chat is never hidden because its work runs in the background. The box lists those threads (wizard-agent-service
+   * docs/agent-inbox.md), Sent shows them while they run, and the normal rule (WizChatsListModel.placeOf) places a
+   * finished one with two more facts: placed(s), he put it in Inbox with Send to inbox (now offered in Sent) and has
+   * not written there or voted it out since; waits(s), its background task's record asks him or failed (the record that
+   * is an Inbox row while the thread is hidden; the chat's own row now, so it is there once). */
+  const BG_LISTS = 'wizard/background-in-lists';
+  const bgOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(BG_LISTS); } catch (_) { return false; } };
+  const bgAgent = s => (LIVE.ownerOf ? LIVE.ownerOf(s) : s.agent) || 'hermes';
+  function bgPlaced(s) {
+    if (!s?.id || !bgOn()) return false;
+    const at = LIVE.agentInbox?.placedAt?.(bgAgent(s), s.id) || 0;
+    return at > 0 && !(Date.parse(s.lastUserAt || '') > at) && !((window.WizCore.attentionVotes?.votedOutAt?.(s) || 0) > at);
+  }
+  function bgWaits(s) {
+    if (!s?.id || s.archived || !bgOn() || window.WizChatsListModel?.isListWorking?.(s)) return null;
+    const r = (LIVE.agentInbox?.needs?.(bgAgent(s)) || []).find(x => x.thread === s.id && !(Date.parse(s.lastUserAt || '') > x.updatedAt));
+    return r && !((window.WizCore.attentionVotes?.votedOutAt?.(s) || 0) > r.updatedAt) ? r : null;
+  }
+  // Mark done (or Dismiss on its failure) also ends the record he is being asked by, as the record row's Archive does.
+  const bgSettle = s => { if (bgWaits(s)) void Promise.resolve(LIVE.agentInbox.archiveThread?.(s.id)).catch(() => {}); };
+  window.WizCore.backgroundLists = Object.freeze({ on: bgOn, placed: bgPlaced, waits: bgWaits, holds: s => bgPlaced(s) || !!bgWaits(s), settle: bgSettle, canPlace: bgCanPlace, place: bgPlace, facts: () => bgOn() ? { placed: bgPlaced, waits: s => !!bgWaits(s) } : null });
+  // Turned on (here or on another device): ask the box now, so chats hidden before are back in seconds, not at the next beat.
+  const bgAsk = () => { for (const ms of [1500, 5000, 10000]) setTimeout(() => { if (!bgOn()) return; LIVE.agentInbox?.fresh?.(); void Promise.resolve(LIVE.agentInbox?.read?.()).then(() => LIVE.refresh?.()); }, ms); };
+  try { window.addEventListener('wos:tweak-choice', e => { if (e.detail?.id === BG_LISTS) bgAsk(); }); } catch (_) {}
+  // In Sent, a finished chat Inbox does not show already.
+  function bgCanPlace(wid, s) {
+    const w = W[wid];
+    return !!(s && w && ch(wid).sent && inboxBoxOn() && !s.hidden && !s.archived && !s.optimistic && !s.synthetic && !inboxStays(w, s) && !window.WizChatsListModel?.isListWorking?.(s) && !window.WizCore.inboxIds?.()?.has(s.id));
+  }
+  async function bgPlace(id, s) {
+    const agent = s ? bgAgent(s) : '', title = s?.title || '';
+    const slot = typeof undoPlace === 'function' ? undoPlace(`[data-chopen="${globalThis.CSS?.escape ? CSS.escape(id) : id}"]`) : null;
+    const moving = LIVE.agentInbox.place(id, true, agent);
+    const undo = typeof actUndo === 'function' && actUndo('In your Inbox', () => { void moving.then(() => LIVE.agentInbox.place(id, false, agent)).then(() => inboxRepaint(id), () => toast('!', 'Couldn’t move it · try again', 3200)); inboxRepaint(id); }, { place: slot, title });
+    inboxRepaint(id); // (on the tap frame)
+    try { await moving; if (!undo) toast('✓', 'In your Inbox', 2200); }
+    catch (e) { toast('!', e?.status === 404 || e?.status === 405 ? 'Update WizardOS to use this' : 'Couldn’t move it · try again', 3200); }
+    inboxRepaint(id);
+  }
   /* Signal sweep card (wizard-ux issue 1586, box half wizard-agent-service issue 550). The Service adds
    * the card as the last row of today's Daily thread (display_kind agent_sweep); Chats draws it
    * with the run-control buttons instead of its markdown copy: one button per answer token on each Waiting item (a tap

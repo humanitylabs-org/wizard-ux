@@ -491,6 +491,7 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
   function ibLine(s) {
     const a = attOf(s);
     if (a && ['needs_you', 'check'].includes(a.state) && a.ask) return a.ask;
+    const wait = globalThis.WizCore?.backgroundLists?.waits?.(s); if (wait) return `${wait.failed ? 'Failed: ' : ''}${wait.ask || ''}`; // (its background task's ask, issue 3383)
     // Smart inbox (wizard-ux issue 1883): a failure in Inbox says why when the box knows (the named reason).
     if (['failed', 'interrupted'].includes(s.status)) return window.WosModels?.smartFail?.(s)?.line || window.WosModels?.runError?.(s)?.line || 'Didn’t finish · open it to retry';
     return s.previewRole === 'user' ? 'You: ' + (s.preview || '') : s.preview || '';
