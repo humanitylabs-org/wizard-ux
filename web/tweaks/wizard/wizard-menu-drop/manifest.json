@@ -1,0 +1,17 @@
+{
+  "id": "wizard/wizard-menu-drop",
+  "name": "Wizard menu under its name",
+  "version": "1.0.0",
+  "author": "wizard",
+  "reason": "preference",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-ux#3434"
+  ],
+  "filed_by": "Wizard team",
+  "description": "Phone only. Off (the default), tapping your Wizard's name at the top of AI Chats opens a sheet at the bottom of the screen. On, it opens a small menu right under the name, in the look of the Apps and AI Chats menus, with the same choices: switch Wizard, Add a Wizard, Manage Wizards. Home's switcher and the desktop stay as they are."
+}
