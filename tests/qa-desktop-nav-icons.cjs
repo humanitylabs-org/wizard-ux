@@ -74,7 +74,7 @@ async function shot(c, file, clip) {
           await p.evaluate(() => __wux.openApp(WizCore.apps('desktop').APP.messenger)); await nap(2500);
           const loose = (await rows(p)).find(x => x.id === 'messenger');
           assert.ok(loose && loose.open, 'open unpinned row ' + JSON.stringify(loose));
-          assert.deepEqual([loose.name, loose.title, loose.aria], ['Messages', 'Messages', 'Messages']);
+          assert.deepEqual([loose.name, loose.title, loose.aria], ['Messages', 'Messages · open', 'Messages, open']);
           assert.equal(loose.sg, M.slot);
         }
         assert.deepEqual(b.entry.errors.filter(e => !/serviceWorker/.test(e)), [], name + ': no page errors');
