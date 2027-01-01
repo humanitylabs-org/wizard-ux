@@ -31,6 +31,7 @@
 //     QA_SWITCH=off: the same pins on the box, nothing drawn.
 //     (wizard-ux#3377) In Inbox a card has the chat rows' width, height, text edge and their project's own icon, and no pin
 //     mark, in every Look; the time stands where it does on Projects; larger text grows the card, it never clips.
+//     (wizard-ux#3385) A card's icon has the chat rows' one faint glow, on Projects and in Inbox.
 //   QA_PART=pick (wizard-ux#3382): a new chat's Project line. On the desktop it is plain text with a chevron (up while its
 //     menu is open) and the menu stands over it, left edges in line, inside the pane, its choices scrolling when there is
 //     no room; a click on the words, the chevron or a key opens it; Escape, the line and a click outside close it and
@@ -285,7 +286,8 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
         } else if (PINS) {
           const cards = () => page.evaluate(() => { const L = [...document.querySelectorAll('.ch-list')].find(n => n.getClientRects().length); return [...L.querySelectorAll('.ch-pjc')].map(n => {
             const top = n.querySelector('.ch-pjc-l'), two = n.querySelector('.ch-pjc-s'), t = n.querySelector('time'), r = x => x.getBoundingClientRect(), b = n.querySelector('.ch-pjc-b');
-            return { id: n.dataset.chchan, name: n.querySelector('b').textContent, words: two?.innerText.replace(/\s+/g, ' ').trim() || '', pin: !!n.querySelector('.ch-ib-pin')?.getClientRects().length, h: Math.round(r(n).height), w: Math.round(r(n).width), lines: b.children.length, whole: !!two && two.scrollWidth <= two.clientWidth && r(two).height < 26 && [...two.children].every(x => r(x).right <= r(b).right + 1), px: two ? parseFloat(getComputedStyle(two).fontSize) : 0, time: r(t).right <= r(b).right + 1 && !!t.textContent, all: n.innerText }; }); });
+            const ic = n.querySelector('svg.ch-ti-ic');
+            return { glow: ic ? getComputedStyle(ic).filter : '', id: n.dataset.chchan, name: n.querySelector('b').textContent, words: two?.innerText.replace(/\s+/g, ' ').trim() || '', pin: !!n.querySelector('.ch-ib-pin')?.getClientRects().length, h: Math.round(r(n).height), w: Math.round(r(n).width), lines: b.children.length, whole: !!two && two.scrollWidth <= two.clientWidth && r(two).height < 26 && [...two.children].every(x => r(x).right <= r(b).right + 1), px: two ? parseFloat(getComputedStyle(two).fontSize) : 0, time: r(t).right <= r(b).right + 1 && !!t.textContent, all: n.innerText }; }); });
           const order = () => page.evaluate(() => { const L = [...document.querySelectorAll('.ch-list')].find(n => n.getClientRects().length); return [...L.querySelectorAll('.ch-pjc, [data-sec="drafts"], .ch-ib-row')].map(n => (n.matches('.ch-pjc') ? 'project' : n.matches('[data-sec]') ? 'drafts' : 'chat')).filter((x, i, a) => x !== a[i - 1]); });
           const inbox = async () => { for (let i = 0; i < 4 && !(await seen('.ch-list .ch-ppill[data-chpill="inbox"]').count()); i++) await back(); await tapAt('.ch-list .ch-ppill[data-chpill="inbox"]'); await wait(list, l => l.title === 'Inbox', 'Inbox'); };
           const state = () => page.evaluate(() => { const L = [...document.querySelectorAll('.ch-list')].find(n => n.getClientRects().length); return { rows: [...L.querySelectorAll('.ch-ib [data-chopen]')].map(n => n.dataset.chopen), pills: [...L.querySelectorAll('.ch-ppill')].map(n => n.textContent.trim()), title: L.querySelector('.ch-tbar-t')?.textContent.replace(/\s+/g, ' ').trim(), badge: window.WizCore.workspaceNav?.chatsCount?.(window.WizLive) }; });
@@ -295,10 +297,11 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
           await inbox(); await tapAt(phone ? '.ch-list [data-chfab]' : '.aad-new'); await page.locator('.ch-compose textarea').filter({ visible: true }).fill('Ask the plumber'); await nap(500); if (phone) await back(); await inbox();
           await seen('.ch-list [data-sec="drafts"]').waitFor(); S.none = await state(); await shot('q1-no-pins'); assert.deepEqual(await order(), ['drafts', 'chat'], 'no pins: Inbox as it was');
           for (const id of ['research', 'trip', 'house']) await pin(id);
-          S.home = await cards(); await shot('q2-projects'); S.home.forEach(c => twoLines(c, 'Projects ' + c.id));
+          S.home = await cards(); await shot('q2-projects'); S.home.forEach(c => { twoLines(c, 'Projects ' + c.id); assert.match(c.glow, /^drop-shadow\([^)]*\/ 0\.13\) 0px 0px 1\.25px\)$/, 'the chat rows\' faint glow (3385) ' + c.glow); });
+          { const look = await page.evaluate(() => window.WosSkin.current); await page.evaluate(() => window.WosSkin.set('obsidian-light')); await nap(700); S.light = (await cards()).map(c => c.glow); await shot('q2-projects-light'); assert.ok(S.light.every(g => /rgba\(0, 0, 0, 0\)/.test(g)), 'no glow on a light skin (3385) ' + S.light); await page.evaluate(k => window.WosSkin.set(k), look); await nap(700); }
           assert.deepEqual(S.home.map(c => [c.id, c.pin]), [['research', true], ['trip', true], ['house', true], ['empty', false]]);
           await inbox(); S.inbox = await cards(); await shot('q3-inbox'); await fits('inbox');
-          assert.deepEqual(S.inbox.map(c => c.id), ['research', 'trip', 'house'], 'once each, in pin order'); S.inbox.forEach(c => { twoLines(c, 'Inbox ' + c.id); assert.ok(!c.pin, 'no pin mark in Inbox (3377)'); });
+          assert.deepEqual(S.inbox.map(c => c.id), ['research', 'trip', 'house'], 'once each, in pin order'); S.inbox.forEach(c => { twoLines(c, 'Inbox ' + c.id); assert.equal(c.glow, S.home.find(x => x.id === c.id).glow, 'the same glow in both places (3385)'); assert.ok(!c.pin, 'no pin mark in Inbox (3377)'); });
           assert.deepEqual(S.inbox.map(c => c.words), S.home.slice(0, 3).map(c => c.words), 'the same in both places'); assert.equal(S.inbox[1].words, '3 chats · 1 running'); assert.equal(S.inbox[2].words, '24 chats · 12 need you · 11 running');
           assert.deepEqual(await order(), ['project', 'drafts', 'chat'], 'above Drafts and the chats'); assert.deepEqual(await state(), S.none, 'the chats and every count are as they were');
           // (3377) lined up with the chats: `house` beside its own chat row
