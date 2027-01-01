@@ -1,0 +1,17 @@
+{
+  "id": "wizard/done-collapsed",
+  "name": "Done chats in one line",
+  "version": "1.0.0",
+  "author": "wizard",
+  "reason": "preference",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-ux#3394"
+  ],
+  "filed_by": "Miguel",
+  "description": "Off (the default), finished chats stay in Inbox as full rows until they are archived. On, they fold into one quiet \"Done · N\" line under what needs you and what is still working. Tap it to open or close them; this device remembers which. Archive and Auto-archive work as before."
+}

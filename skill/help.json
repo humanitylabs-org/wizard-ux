@@ -419,7 +419,7 @@
       "where": "Settings › Try new features › Ask AI checks notes"
     },
     "wizard/keep-chats-offline": {
-      "help": "Saves chats for offline.",
+      "help": "For offline.",
       "where": "Settings › Chats & app screens › Keep chats on this device"
     },
     "wizard/smart-inbox": {
@@ -434,6 +434,10 @@
       "help": "Share on file cards; Messages + takes chat files.",
       "where": "Settings › Try new features › Send chat files in fewer taps"
     },
+    "wizard/done-collapsed": {
+      "help": "Tap to open.",
+      "where": "Settings › Try new features › Done chats in one line"
+    },
     "wizard/working-in-inbox": {
       "help": "At its bottom.",
       "where": "Settings › Try new features › Working chats in Inbox"
@@ -447,7 +451,7 @@
       "where": "Settings › Try new features › Answers to your questions in Inbox"
     },
     "wizard/offers-lapse": {
-      "help": "Ignored offers lapse.",
+      "help": "They lapse.",
       "where": "Settings › Try new features › Ignored offers stop asking"
     },
     "wizard/external-drive": {
