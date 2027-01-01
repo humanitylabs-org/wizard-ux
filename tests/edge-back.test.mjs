@@ -17,9 +17,9 @@ function page({ ua = IPHONE, touchPoints = 5, extra = {} } = {}) {
     addEventListener: (t, fn) => { (on[t] ||= []).push(fn); }, requestAnimationFrame: () => ++st.frames, cancelAnimationFrame() {}, getComputedStyle: n => ({ overflowY: n.overflowY || 'visible' }), ...extra };
   win.window = win; win.document.scrollingElement = { scrollTop: 0, scrollHeight: 100, clientHeight: 100 };
   vm.runInNewContext(src, win);
-  const el = (o = {}) => ({ nodeType: 1, isConnected: true, parentElement: null, closest: s => (o.is && s.includes(o.is) ? {} : null), dispatchEvent: e => { st.sent.push(e.type); }, ...o });
+  const el = (o = {}) => ({ nodeType: 1, isConnected: true, parentElement: null, closest: s => (o.is && s.includes(o.is) ? {} : null), dispatchEvent: e => { st.sent.push(e.type); st.gone = e.changedTouches?.map(t => t.identifier); }, ...o });
   const fire = (type, e) => { for (const fn of on[type] || []) fn(e); return e; };
-  const ev = (x, y, target) => ({ touches: [{ clientX: x, clientY: y }], changedTouches: [{ clientX: x, clientY: y }], target, timeStamp: st.t, cancelable: true, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, stopImmediatePropagation() { this.stopped = true; } });
+  const ev = (x, y, target) => ({ touches: [{ identifier: 7, clientX: x, clientY: y }], changedTouches: [{ identifier: 7, clientX: x, clientY: y }], target, timeStamp: st.t, cancelable: true, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, stopImmediatePropagation() { this.stopped = true; } });
   const swipe = (x, dx, dy, ms, target = el(), mid) => {
     const first = fire('touchstart', ev(x, 400, target)); mid?.();
     for (let i = 1; i <= 8; i++) { st.t += ms / 8; fire('touchmove', ev(x + dx * i / 8, 400 + dy * i / 8, target)); }
@@ -32,6 +32,7 @@ test('a swipe from the iPhone\'s left edge is kept from Safari and is one Back s
   const p = page(); assert.equal(p.install(), true); assert.equal(p.install(), false, 'once per document');
   assert.equal(p.swipe(5, 250, 4, 240), true, 'the touch is kept from the browser'); assert.equal(p.st.backs, 1);
   assert.deepEqual(p.st.sent, ['touchcancel'], 'the row under the finger lets go');
+  assert.deepEqual(p.st.gone, [7], 'and hears which finger left, so Chats stops holding its list still');
   assert.equal(p.api.lately(), true, 'a popstate right after it is the same swipe'); p.st.t += 1000; assert.equal(p.api.lately(), false);
   assert.equal(p.swipe(60, 250, 4, 240), false, 'away from the edge the page keeps its own gestures'); assert.equal(p.st.backs, 1);
 });

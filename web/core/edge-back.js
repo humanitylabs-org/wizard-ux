@@ -41,11 +41,12 @@
     glide = requestAnimationFrame(tick);
   }
   // The browser would cancel the finger for the page here (its swipe or scroll took over): long presses and row swipes end.
+  // The touch goes along (its identifier): Chats holds its list still until that finger is gone (chats-select.js).
   function cancel(s, touch) {
     s.cut = true; telling = true;
     try {
       if (s.pid != null) s.target.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId: s.pid, pointerType: 'touch', isPrimary: true }));
-      if (touch) { const e = new Event('touchcancel', { bubbles: true }); for (const k of ['touches', 'targetTouches', 'changedTouches']) Object.defineProperty(e, k, { value: [] }); s.target.dispatchEvent(e); }
+      if (touch) { const e = new Event('touchcancel', { bubbles: true }); for (const k of ['touches', 'targetTouches', 'changedTouches']) Object.defineProperty(e, k, { value: k === 'changedTouches' ? [touch] : [] }); s.target.dispatchEvent(e); }
     } finally { telling = false; }
   }
   function start(e) {
@@ -62,10 +63,10 @@
     if (e.touches.length !== 1) { g = null; return; }
     const t = e.touches[0], dx = t.clientX - g.x, dy = t.clientY - g.y;
     if (!g.mode) {
-      if (Math.abs(dy) > SLOP && Math.abs(dy) > Math.abs(dx)) { g.mode = 'scroll'; g.el = scroller(g.target, dy); cancel(g, false); }
+      if (Math.abs(dy) > SLOP && Math.abs(dy) > Math.abs(dx)) { g.mode = 'scroll'; g.el = scroller(g.target, dy); cancel(g, null); }
       else if (dx > SLOP * 1.6 && dx > Math.abs(dy) * 1.5) {
         if (window.WosSkinHost?.claimedLately?.()) { g = null; return; } // a layout's own edge gesture (its drawer) has it
-        g.mode = 'back'; if (!g.followed) cancel(g, true);
+        g.mode = 'back'; if (!g.followed) cancel(g, t);
       } else return;
     }
     if (g.mode === 'scroll') {
