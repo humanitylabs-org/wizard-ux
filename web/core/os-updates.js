@@ -47,6 +47,8 @@
  *                                Ask me:    "Takes 10–20 minutes" · Install
  *   building  "Updating WizardOS…" · "Takes 10–20 minutes · Wizard reconnects by itself" · Install (disabled)
  *             (quick: "Takes about 2 minutes" in both; the new interface then offers its own Update)
+ *             With the minimized pill's spinner, and before "Wizard update ready" until it ends (wizard-ux#3391). On a
+ *             Mac: "Updating WizardOS" · "0.3.x · Installing…", the Updating panel's own step.
  *             (draining: "Waiting for your agent to finish what it is doing · installs by 14:32 at the latest", the
  *             time in the owner's clock and left out when unknown; back to the line above once the wait ends)
  *   failed    "WizardOS update didn’t finish" · "Tries again tonight" (For testers: "Tries again soon"; Ask me: "Takes
@@ -97,11 +99,13 @@
   // ({ref, at}, optional): whatever keeps the box on main reported in recently; App Managers without it never send it.
   const unpinned = () => st?.unpinned === true;
   const followsMain = () => unpinned() && !!st?.follows_main;
-  let saidUpdating = false;
+  let saidUpdating = false, saidBusy = false;
   function changed() {
     try { window.WosSettings?.refresh(); } catch (_) {} try { popup(); } catch (_) {}
     // Only when it starts or stops updating: the shell banner (core/status.js) repaints then.
     const u = updating(); if (u !== saidUpdating) { saidUpdating = u; try { window.dispatchEvent(new Event('wos:os-update')); } catch (_) {} }
+    // The "Update ready" notice (core/web-update.js) steps aside while WizardOS updates and comes back after.
+    const b = osBusy(); if (b !== saidBusy) { saidBusy = b; try { window.WizWebUpdate?.render?.(); } catch (_) {} }
   }
   // WizardOS is installing right now (not the Mac, whose core/os-update-flow.js has its own panel): the shell banner
   // says so over every screen (core/status.js, wizard-ux#2367). The App Manager restarts during the update too, so the
@@ -109,11 +113,14 @@
   let okAt = 0;
   const UPDATING_FOR = 30 * 60e3;
   const updating = () => !mac() && st?.installing === true && Date.now() - okAt < UPDATING_FOR;
+  // An update of WizardOS runs, on any box (wizard-ux#3391). It replaces the interface's files too, so until it ends
+  // the card, the About row and the pop-up say that update, never "Wizard update ready": a reload can't finish it.
+  const osBusy = () => mac() ? !!window.WosUpdateFlow?.updating : updating() || (st?.draining === true && Date.now() - okAt < UPDATING_FOR);
   // A status check that brings nothing new must not redraw Settings: a redraw resets its scroll, and a Mac's Wizard
   // checks every few seconds while it updates (core/os-update-flow.js).
   let lastSig = '';
   function changedIfNew() {
-    const sig = JSON.stringify([st, issue, off, why, ts, fin > Date.now()]);
+    const sig = JSON.stringify([st, issue, off, why, ts, fin > Date.now(), osBusy()]);
     if (sig === lastSig) { try { popup(); } catch (_) {} return; }
     lastSig = sig; changed();
   }
@@ -691,6 +698,7 @@
   // The one card. Same shape for every state; null when there is nothing to do.
   const card = () => reloadCard() || osCard();
   function reloadCard() {
+    if (osBusy()) return null;
     // The interface: already on the box, a tap away. Plain words (wizard-ux#2283), never "Interface" or "Reload".
     if (window.WizWebUpdate?.pending) {
       const s = window.WizWebUpdate.reloadStatus?.() || {};
@@ -701,14 +709,14 @@
   }
   // WizardOS itself, whatever the interface has waiting.
   function osCard() {
-    if (!st || issue) return null;
+    if (!st || (issue && !osBusy())) return null;   // an update restarts the App Manager: its card stays meanwhile
     if (mac()) return window.WosUpdateFlow?.card?.() ?? null;
     const auto = isAuto();
     const takes = st.quick === true ? 'Takes about 2 minutes' : 'Takes 10–20 minutes';
     // The update's Hermes restart is waiting for the agent's running work (App Manager `draining`): say so, and the
     // latest time it goes ahead, so a long wait doesn't look like nothing is happening. Old App Managers: as before.
-    if (st.draining === true) return { state: 'building', title: `Updating ${OS()}…`, line: drainLine(), action: 'apply', label: auto ? 'Install now' : 'Install', disabled: true };
-    if (st.installing) return { state: 'building', title: `Updating ${OS()}…`, line: st.quick === true ? takes : `${takes} · Apps restart; Wizard reconnects by itself`, action: 'apply', label: auto ? 'Install now' : 'Install', disabled: true };
+    if (st.draining === true) return { state: 'building', title: `Updating ${OS()}…`, line: drainLine(), action: issue ? '' : 'apply', label: auto ? 'Install now' : 'Install', disabled: true };
+    if (st.installing) return { state: 'building', title: `Updating ${OS()}…`, line: st.quick === true ? takes : `${takes} · Apps restart; Wizard reconnects by itself`, action: issue ? '' : 'apply', label: auto ? 'Install now' : 'Install', disabled: true };
     if (st.unpinned || !st.update_available) return null;
     // "Update when it finishes" is waiting for Wizard's work (core/os-update-flow.js): Options asks again.
     if (st.when_idle && window.WosUpdateFlow) return { state: 'waiting', title: `${OS()} update waiting`, line: 'Updates when Wizard finishes', action: 'waitopts', label: 'Options', disabled: !!busy };
@@ -731,10 +739,11 @@
     if (st.latest) return { state: 'behind', title: `Update available: ${st.latest}`, line: auto ? `Installs ${when} when it’s quiet` : takes, action: 'apply', label: start || 'Update now', disabled: !!busy };
     return { state: 'behind', title: `${OS()} update`, line: auto ? `Installs ${when} when it’s quiet` : takes, action: 'apply', label: start || (auto ? 'Install now' : 'Install'), disabled: !!busy };
   }
+  const RING = '<i class="osu-ring" aria-hidden="true"></i>';   // the minimized pill's spinner (core/update-banner.css)
   function cardHtml() { return cardMarkup(card()) + cardMarkup(hermesCard()); }
   function cardMarkup(c) {
     if (!c) return '';
-    return `<div class="osu-card" data-osu-card="${c.state}"${mac() || c.more ? ' data-osu-stack' : ''} role="status"><div class="osu-tx"><b data-osu-title>${esc(c.title)}</b><span>${esc(c.line)}</span></div>${c.action ? (c.more ? `<div class="osu-acts">${moreHtml(c, 'osu-go')}</div>` : `<button type="button" class="osu-go" data-osu="${c.action}" ${c.disabled ? 'disabled' : ''}>${esc(c.label)}</button>`) : ''}${c.state === 'reload' ? window.WizWebUpdate?.rescueHtml?.('osu') || '' : ''}</div>`;
+    return `<div class="osu-card" data-osu-card="${c.state}"${(mac() && c.action) || c.more ? ' data-osu-stack' : ''} role="status">${c.state === 'building' ? RING : ''}<div class="osu-tx"><b data-osu-title>${esc(c.title)}</b><span>${esc(c.line)}</span></div>${c.action ? (c.more ? `<div class="osu-acts">${moreHtml(c, 'osu-go')}</div>` : `<button type="button" class="osu-go" data-osu="${c.action}" ${c.disabled ? 'disabled' : ''}>${esc(c.label)}</button>`) : ''}${c.state === 'reload' ? window.WizWebUpdate?.rescueHtml?.('osu') || '' : ''}</div>`;
   }
   // Ask me's three answers (wizard-os#1672): Install now first, then Tonight and Skip.
   function moreHtml(c, cls) {
@@ -757,7 +766,7 @@
   const rowBtn = (attr, label, { main = false, disabled = false, busy: wait = false } = {}) => `<button type="button" class="osr-btn${main ? ' osr-main' : ''}" ${attr}${disabled ? ' disabled' : ''}${wait ? ' aria-busy="true"' : ''}>${esc(label)}</button>`;
   // body: HTML under Details ('' = no Details). note: a line that stays in sight (progress, a failure, what happens next).
   function row({ key, icon, tone = '', title, sub = [], note = '', acts = '', body = '', attrs = '' }) {
-    const head = `<span class="osr-ic">${svg(ROW_ICONS[icon])}</span><span class="osr-tx"><b data-osu-title>${esc(title)}</b><span class="osr-sub">${sub.filter(Boolean).map(s => `<span>${esc(s)}</span>`).join(' ')}</span></span>`;
+    const head = `<span class="osr-ic">${icon === 'ring' ? RING : svg(ROW_ICONS[icon])}</span><span class="osr-tx"><b data-osu-title>${esc(title)}</b><span class="osr-sub">${sub.filter(Boolean).map(s => `<span>${esc(s)}</span>`).join(' ')}</span></span>`;
     return `<div class="osr" data-osr="${key}"${tone ? ` data-tone="${tone}"` : ''}${attrs}>${body ? `<details class="osr-fold" data-fold="osr-${key}"><summary tabindex="0" data-osr-sum="${key}">${head}<span class="osr-more"><span>Details</span>${svg('<path d="M6 9.5l6 6 6-6"/>')}</span></summary><div class="osr-body">${body}</div></details>` : `<div class="osr-head">${head}</div>`}${note ? `<p class="osr-note" role="status">${esc(note)}</p>` : ''}${acts ? `<div class="osr-acts">${acts}</div>` : ''}</div>`;
   }
   const lines = (...all) => all.filter(Boolean).map(t => `<p>${esc(t)}</p>`).join('');
@@ -778,7 +787,7 @@
         : row({ key: 'os', icon: 'warn', tone: 'warn', title: 'Couldn’t check for updates', sub: [have], acts: check, body: about, attrs });
     }
     const go = main => c.action ? rowBtn(`data-osu="${c.action}"`, c.label, { main, disabled: c.disabled }) : '';
-    if (c.state === 'building') return row({ key: 'os', icon: 'busy', tone: 'busy', title: c.title, sub: [have], note: c.line, body: about, attrs });
+    if (c.state === 'building') return row({ key: 'os', icon: 'ring', tone: 'busy', title: c.title, sub: [have], note: c.line, body: about, attrs });
     if (c.state === 'failed') return row({ key: 'os', icon: 'warn', tone: 'warn', title: c.title, sub: [have], note: c.line, acts: go(true), body: about, attrs });
     if (c.state === 'waiting') return row({ key: 'os', icon: 'clock', title: c.title, sub: [have], note: c.line, acts: go(false), body: about, attrs });
     const takes = mac() ? '' : st.quick === true ? 'Takes about 2 minutes.' : 'Takes 10–20 minutes. Apps restart; Wizard reconnects by itself.';
@@ -818,7 +827,10 @@
       if (issue && (ts || fin > Date.now())) { if (!tsTimer && !tsBusy && !inflight) tsSchedule(TS_POLL, fin > Date.now() ? () => load(true) : tsCheck); return reloadRow() + tsHtml(false); }
       if (!issue) return `<div class="st-group" data-osu-group>${reloadRow()}${row({ key: 'os', icon: 'busy', title: OS(), sub: ['Checking server updates…'] })}</div>`;
       const said = [why && `Reason: ${plainWhy(why)}`, st?.installing && `Last checked: Updating ${OS()}… Connection lost; latest progress unverified.`, st ? 'The installed version is from the last check.' : 'No update preference was changed by this check.'].filter(Boolean).join(' ');
-      return `<div class="st-group" data-osu-group>${reloadRow()}${row({ key: 'os', icon: 'warn', tone: 'warn', title: issue.replace(/\.$/, ''), sub: [st?.installed ? `${st.installed} installed` : ''], note: said, acts: rowBtn('data-osu="retry"', inflight ? 'Checking…' : 'Try again', { main: true, disabled: !!inflight, busy: !!inflight }), attrs: ' data-settings-version="server"' })}</div>`;
+      // The outage an update brings (wizard-ux#3391): a Mac knows its step; elsewhere the last answer, said as such.
+      const on = osBusy();
+      if (on && mac()) return `<div class="st-group" data-osu-group>${osRow()}</div>`;
+      return `<div class="st-group" data-osu-group>${reloadRow()}${row({ key: 'os', icon: on ? 'ring' : 'warn', tone: on ? 'busy' : 'warn', title: on ? `Updating ${OS()}…` : issue.replace(/\.$/, ''), sub: [st?.installed ? `${st.installed} installed` : ''], note: said, acts: rowBtn('data-osu="retry"', inflight ? 'Checking…' : 'Try again', { main: true, disabled: !!inflight, busy: !!inflight }), attrs: ' data-settings-version="server"' })}</div>`;
     }
     if (Date.now() - at > FRESH) load();
     const rows = reloadRow() + osRow() + hermesRow();
@@ -974,7 +986,7 @@
     if (k && k !== store.get() && typeof setInterval === 'function') { popTimer = setInterval(popup, 1000); popTimer?.unref?.(); }
   }
   window.WosUpdates = { html, act, load, card, cardHtml, hermesCard, popup, popKey, ownsReload, dismissReload, homeInView, appRows, loadApps, post, changed, apply, applied, answer,
-    get state() { return st; }, get issue() { return issue; }, get updating() { return updating(); },
+    get state() { return st; }, get issue() { return issue; }, get updating() { return updating(); }, get osBusy() { return osBusy(); },
     // Answered (or failed) at least once since this page loaded: until then `updating` is unknown (core/status.js).
     get read() { return at > 0 || !!st; }, set state(d) { if (valid(d)) { st = d; at = okAt = Date.now(); } } };
   // Turning a switch on or off repaints Settings (wizard/os-update-waits and the other update switches).

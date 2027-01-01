@@ -248,11 +248,12 @@ dialog.wz-sheet.osu-sheet::backdrop { background: color-mix(in srgb, var(--wz-ba
 #dvOsu.osu-pill-busy { cursor: pointer; overflow: hidden; --wdl-line: var(--wz-border, var(--line-2)); --wdl-accent: var(--wz-accent, var(--violet-2)); }
 #dvOsu.osu-pill-busy[data-shell="desktop"] { padding-right: 10px; }
 #dvOsu.osu-pill-busy[data-shell="phone"] { padding: 10px 14px 12px; }
-#dvOsu .osu-ring { flex: none; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--wz-accent, var(--violet-2)); border-right-color: transparent;
+/* The one update spinner: the pill, and the WizardOS card and row in Settings (wizard-ux#3391). */
+:is(#dvOsu, .osu-card, .osr) .osu-ring { flex: none; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--wz-accent, var(--violet-2)); border-right-color: transparent;
   box-sizing: border-box; animation: osu-spin 1s linear infinite; }
 #dvOsu .osu-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; margin: 0; border-radius: 0; }
 #dvOsu[data-shell="phone"] .osu-bar { height: 3px; }
-@media (prefers-reduced-motion: reduce) { #dvOsu .osu-ring { animation: none; } }
+@media (prefers-reduced-motion: reduce) { :is(#dvOsu, .osu-card, .osr) .osu-ring { animation: none; } }
 /* While it updates, the outage is expected: no connection pills, offline card, saved-copy notes or reload banner. */
 html[data-wos-updating] .wx-banner.net, html[data-wos-updating] #wxOffline, html[data-wos-updating] .ch-saved,
 html[data-wos-updating] #dvWeb { display: none !important; }

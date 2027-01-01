@@ -136,3 +136,41 @@ test('words: the interface never says WizardOS; WizardOS says overnight (Automat
   assert.equal((await cardOf(ST({ quick: 'yes' }))).line, 'Takes 10–20 minutes');
   assert.deepEqual(pick(await cardOf(ST({ mode: 'auto' }))), { title: 'Update available: 0.3.33', line: 'Installs tonight when it’s quiet', action: 'apply', label: 'Update now' }, 'Automatic says when');
 });
+
+// While WizardOS updates, its card wins over the interface reload (wizard-ux#3391): the update replaces the interface's
+// files halfway, and "Wizard update ready · Update" then reloaded the page in the middle of it.
+const WEB = () => ({ pending: true, version: 'v:abc', drawn: 0, render() { this.drawn++; }, armed: false });
+const shown = b => b.U.cardHtml() + b.U.html({ aboutTab: 'system' });
+test('a running update wins over a waiting interface: card, About row and pop-up, also while nothing answers', async () => {
+  for (const s of [{ installing: true }, { installing: true, quick: true }, { installing: true, draining: true }, { draining: true }]) {
+    let status = ST(s); const web = WEB(), now = { t: 1e9 }, b = await boot({ status, web, now });
+    const check = why => {
+      assert.equal(b.U.card().state, 'building', why); b.U.popup(); assert.equal(b.pop(), undefined, `${why}: no pop-up`);
+      assert.match(b.U.cardHtml(), /data-osu-card="building"[^>]*><i class="osu-ring" aria-hidden="true"><\/i><div class="osu-tx"><b data-osu-title>Updating WizardOS…</, why);
+      assert.match(b.U.html({ aboutTab: 'system' }), /data-osr="os"[^]*osu-ring[^]*Updating WizardOS…/, why);
+      assert.doesNotMatch(shown(b), /Wizard update ready|data-osu="reload"/, why);
+    };
+    check(JSON.stringify(s));
+    b.setStatus({ error: 'down' }); await b.U.load(true); assert.ok(b.U.issue); check('the App Manager restarts');
+    // Never for good: a box that stays silent half an hour stops saying so.
+    now.t += 31 * 60e3; assert.equal(b.U.card().state, 'reload', 'silent for 31 minutes');
+    const drawn = web.drawn; b.setStatus(ST({ update_available: false, latest: '0.3.32' })); await b.U.load(true);
+    assert.equal(b.U.card().state, 'reload', 'over: the new interface is offered again'); assert.ok(web.drawn > drawn, 'and its slim notice is asked to draw again');
+    assert.match(shown(b), /Wizard update ready/); assert.doesNotMatch(shown(b), /osu-ring/);
+  }
+});
+test('an update that only waits for Wizard, or finished, leaves the interface its Update', async () => {
+  for (const s of [{}, { when_idle: { target: '0.3.33' } }, { interrupted: true }]) assert.equal((await boot({ status: ST(s), web: WEB() })).U.card().state, 'reload', JSON.stringify(s));
+});
+test('an outage answer (502) is not a new interface', async () => {
+  for (const file of [true, false]) {   // a box with ux-version.txt, and one that only has headers
+    let down = false; const session = new Map();
+    const page = createDocument(); page.currentScript = { src: 'https://box.test/w/core/web-update.js' };
+    const w = { WizAppServices: null }; const src = readFileSync(new URL('../web/core/web-update.js', import.meta.url), 'utf8');
+    const reply = u => down ? { ok: false, status: 502, headers: new Headers() } : /ux-version/.test(u) && !file ? { ok: false, status: 404, headers: new Headers() }
+      : { ok: true, status: 200, text: async () => 'a'.repeat(40), json: async () => ({}), headers: new Headers({ etag: 'one' }) };
+    new Function('window', 'document', 'fetch', 'location', 'navigator', 'sessionStorage', src)(w, page, async u => reply(String(u)), new URL('https://box.test/w/index.html'), { onLine: true }, { getItem: k => session.get(k) ?? null, setItem: (k, v) => session.set(k, v) });
+    await w.WizWebUpdate.check(true); down = true; await w.WizWebUpdate.check(true);
+    assert.equal(w.WizWebUpdate.pending, false, file ? 'with ux-version.txt' : 'from headers');
+  }
+});

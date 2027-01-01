@@ -48,6 +48,7 @@
   async function fingerprint() {
     try {
       const r = await fetch(url('ux-version.txt'), { cache: 'no-store', credentials: 'same-origin' });
+      if (r.status >= 500) return ''; // an outage (WizardOS restarting), not a new interface (wizard-ux#3391)
       const v = r.ok ? (await r.text()).trim() : '';
       if (/^[0-9a-f]{7,64}$/i.test(v)) return 'v:' + v;
     } catch (e) { return ''; }
@@ -57,6 +58,7 @@
         // GET (some proxies mishandle HEAD); only the headers are read, the body is dropped unread.
         const r = await fetch(url(a), { cache: 'no-store', credentials: 'same-origin' });
         try { r.body?.cancel(); } catch (e) {}
+        if (r.status >= 500) return null;
         if (!r.ok) return a + ':' + r.status;
         const lm = r.headers.get('last-modified') || '', et = r.headers.get('etag') || '', len = r.headers.get('content-length') || '';
         return a + ':' + (et || lm + '/' + len);
@@ -480,6 +482,8 @@
     if (!pending || !H) return;
     const status = reloadStatus(); if (!status.reason) asked = false;
     watchReason(status);
+    // WizardOS itself is updating: this build is part of it, so nothing to tap until it ends (wizard-ux#3391).
+    if (window.WosUpdates?.osBusy) { gone(); return; }
     // The Home update pop-up (core/os-updates.js) carries this reload while it shows, and after its ×: one, not two.
     if (window.WosUpdates?.ownsReload?.() || hiddenBuild === printNow) { gone(); return; }
     let el = document.getElementById('dvWeb');
