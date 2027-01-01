@@ -117,6 +117,13 @@ const conv = p => appFrame(p).evaluate(() => !document.getElementById('conv').hi
       await tap(200, 400); await nap(300); assert.equal(await conv(p), true); await drag(5, 420, 250, 4); await nap(700);
       const r = { conv: await conv(p), kept: await appFrame(p).evaluate(() => __kept.at(-1)) }; say('home-screen app', r); assert.deepEqual(r, { conv: false, kept: true }); await p.evaluate(() => { __kept = []; }); await tap(200, 20); await drag(5, 20, 250, 3); await nap(400); assert.deepEqual(await p.evaluate(() => __kept), [false, true], 'its title bar too'); await ctx.close();
     }
+    if (runs('pane')) { // An app in an iPad pane: its left rim is not the screen's, a drag there is the app's own.
+      const { ctx, p } = await open(b, {}); await openApp(p, CAL); await nap(1500);
+      const f = appFrame(p), full = await f.evaluate(() => innerWidth === screen.width);
+      await p.evaluate(u => { const i = [...document.querySelectorAll('iframe')].find(x => x.src.includes(u)); i.style.cssText += ';position:fixed;left:120px;top:60px;width:260px;height:600px;z-index:99999'; }, CAL.url); await nap(400);
+      const ask = x => f.evaluate(x => { const el = document.getElementById('list'), t = new Touch({ identifier: 9, target: el, clientX: x, clientY: 200 }); const e = new TouchEvent('touchstart', { bubbles: true, cancelable: true, touches: [t], targetTouches: [t], changedTouches: [t] }); el.dispatchEvent(e); return e.defaultPrevented; }, x);
+      const r = { full, pane: await ask(5) }; say('pane', r); assert.deepEqual(r, { full: true, pane: false }); await ctx.close();
+    }
     for (const width of [1440, 900]) if (runs('desktop')) { // 4. An iPad on the desktop shell.
       const { ctx, p, errors, drag, shot } = await open(b, { ua: IPHONE.replace(/iPhone; CPU iPhone/, 'iPad; CPU'), url: 'desktop.html', width, height: width > 1000 ? 900 : 800, touchShell: false });
       await p.evaluate(() => { __kept = []; }); await drag(5, 420, 250, 4); await nap(700); await shot('desktop-' + width);

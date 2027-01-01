@@ -1463,10 +1463,12 @@
     return () => { dead = true; if (off) { off(); off = null; } };
   }
   // The iPhone's left-edge back swipe inside Wizard (core/edge-back.js, wizard-ux issue 3404): a finger on this page is
-  // this document's, so the page takes it: its own Back step, and at its first view the shell's next one.
+  // this document's, so the page takes it: its own Back step, and at its first view the shell's next one. Only when the
+  // frame is as wide as the screen: on an iPad an app can sit in a pane, and its left rim is not the screen's.
   if (framed && /iPhone|iPad|iPod|Macintosh/.test(window.navigator?.userAgent || '')) {
     const s = document.createElement('script'); s.src = '/wizard-os-home/core/edge-back.js';
-    s.onload = () => window.WizEdgeBack?.install({ back: () => { let did = false; try { did = back(); } catch (e) { console.warn('WizardApp back', e); } if (!did) window.WizardApp.nav.back(); } });
+    s.onload = () => window.WizEdgeBack?.install({ atEdge: () => { const w = [screen.width, screen.height].sort((a, b) => a - b), turned = /^landscape/.test(screen.orientation?.type || ''); return Math.abs(innerWidth - w[turned ? 1 : 0]) < 2; },
+      back: () => { let did = false; try { did = back(); } catch (e) { console.warn('WizardApp back', e); } if (!did) window.WizardApp.nav.back(); } });
     (document.head || document.documentElement).appendChild(s);
   }
   // Esc in an app opened on its own (not inside Wizard, which routes Esc to Back itself): close the topmost

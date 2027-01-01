@@ -4,24 +4,29 @@
  * the picture is blank (or old): Chats and Messages went white for about two seconds. Nothing in the page can lift it.
  * So on iOS a finger that lands on the left edge is kept from Safari (preventDefault on touchstart, the one thing it
  * honours) and a swipe right is one Back step, drawn by the page itself. What preventDefault also takes away is given
- * back here: a tap is a click, an up or down drag scrolls. Text fields keep their touches.
+ * back here: a tap is a click, an up or down drag scrolls. Text fields, and the few controls that take only the browser's
+ * own click (OWN), keep their touches.
  * Runs in the shells and, loaded by app-client.js, in each app's frame. Off everywhere but iOS browsers: the iPhone app
  * (ios/native) and Android have their own Back.
- * API: WizEdgeBack.install({ back }) once per document; on; follow() = another gesture (thread-swipe-back.js) takes this
+ * API: WizEdgeBack.install({ back, atEdge }) once per document (atEdge() = this document's left rim is the screen's; an
+ * app's frame can sit mid-screen on an iPad); on; follow() = another gesture (thread-swipe-back.js) takes this
  * finger's Back; lately() = a swipe is running or just ended, so a popstate under it is not a second Back. */
 (() => {
   'use strict';
   if (window.WizEdgeBack) return;
   const EDGE = 30, SLOP = 10, TAP_MS = 600, LATE_MS = 800;
   const FIELD = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
+  // These act only on a trusted click (e.isTrusted), which a given-back tap is not: downloads, sharing, pinning, own views.
+  const OWN = '.wdl, .wos-share, .wos-sent-bar, .home-pin-backdrop, [data-own-original], [data-own-confirm], [data-own-cancel]';
   const nav = window.navigator || {}, ua = nav.userAgent || '';
   const ios = (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && (nav.maxTouchPoints || 0) > 1))
     && !window.Capacitor && !window.webkit?.messageHandlers?.bridge;
   const now = () => performance.now();
   // The shell's one swipe threshold (swipe-intent.js; an app's sandboxed frame can't import it, a test keeps them equal).
   const commits = (dx, dy, ms) => dy < 50 && dx > dy * 2.5 && (dx > 120 || (dx > 80 && dx / (ms || 1) > .6));
-  let g = null, endedAt = -Infinity, glide = 0, pid = null, telling = false, step = null;
+  let g = null, endedAt = -Infinity, glide = 0, pid = null, telling = false, step = null, rim = () => true;
 
+  const claimed = () => !!window.WosSkinHost?.claimedLately?.();
   // The element under the finger that can still scroll the way it pulls.
   function scroller(from, dy) {
     const doc = document.scrollingElement || document.documentElement;
@@ -53,10 +58,10 @@
     if (glide) { cancelAnimationFrame(glide); glide = 0; }
     g = null;
     const t = e.touches[0], el = e.target;
-    if (e.touches.length !== 1 || t.clientX >= EDGE || !e.cancelable || el?.nodeType !== 1 || el.closest(FIELD)) return;
+    if (e.touches.length !== 1 || t.clientX >= EDGE || !e.cancelable || el?.nodeType !== 1 || el.closest(FIELD) || el.closest(OWN) || !rim()) return;
     e.preventDefault();
     // The handle of a view beside a chat (edge-peek.js) is a Back of its own.
-    g = { target: el, x: t.clientX, y: t.clientY, at: now(), trail: [[e.timeStamp, t.clientY]], pid, mode: '', followed: !!el.closest('.bound-grab') };
+    g = { target: el, x: t.clientX, y: t.clientY, at: now(), trail: [[e.timeStamp, t.clientY]], pid, mode: '', near: false, followed: !!el.closest('.bound-grab') };
   }
   function move(e) {
     if (!g || telling) return;
@@ -65,7 +70,8 @@
     if (!g.mode) {
       if (Math.abs(dy) > SLOP && Math.abs(dy) > Math.abs(dx)) { g.mode = 'scroll'; g.el = scroller(g.target, dy); cancel(g, null); }
       else if (dx > SLOP * 1.6 && dx > Math.abs(dy) * 1.5) {
-        if (window.WosSkinHost?.claimedLately?.()) { g = null; return; } // a layout's own edge gesture (its drawer) has it
+        if (!g.near) { g.near = true; return; } // one move for a layout's own edge gesture (its drawer) to claim the finger
+        if (claimed()) { g = null; return; }
         g.mode = 'back'; if (!g.followed) cancel(g, t);
       } else return;
     }
@@ -85,7 +91,7 @@
       if (e.timeStamp - last[0] < 100 && Math.abs(v) > .1) coast(s.el, v);
       return;
     }
-    if (s.mode === 'back') {
+    if (s.mode === 'back' || (s.near && !claimed())) {
       if (!commits(dx, dy, ms)) return;
       endedAt = now(); if (!s.followed) step();
       return;
@@ -99,9 +105,9 @@
 
   window.WizEdgeBack = Object.freeze({
     on: ios, EDGE,
-    install({ back } = {}) {
+    install({ back, atEdge } = {}) {
       if (!ios || step || typeof back !== 'function') return false;
-      step = back;
+      step = back; if (typeof atEdge === 'function') rim = atEdge;
       addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && e.isPrimary !== false) pid = e.pointerId; }, true);
       for (const type of ['pointermove', 'pointerup']) addEventListener(type, mute, true);
       addEventListener('touchstart', start, { capture: true, passive: false });

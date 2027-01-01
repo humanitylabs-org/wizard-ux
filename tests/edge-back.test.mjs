@@ -25,7 +25,7 @@ function page({ ua = IPHONE, touchPoints = 5, extra = {} } = {}) {
     for (let i = 1; i <= 8; i++) { st.t += ms / 8; fire('touchmove', ev(x + dx * i / 8, 400 + dy * i / 8, target)); }
     fire('touchend', { ...ev(x + dx, 400 + dy, target), type: 'touchend' }); return first.defaultPrevented;
   };
-  return { api: win.WizEdgeBack, st, swipe, el, install: () => win.WizEdgeBack.install({ back: () => { st.backs++; } }) };
+  return { api: win.WizEdgeBack, st, swipe, el, install: o => win.WizEdgeBack.install({ back: () => { st.backs++; }, ...o }) };
 }
 
 test('a swipe from the iPhone\'s left edge is kept from Safari and is one Back step', () => {
@@ -49,6 +49,12 @@ test('a gesture that follows the finger itself (the open chat, a layout\'s drawe
   const p = page(); p.install();
   p.swipe(5, 250, 4, 240, p.el(), () => p.api.follow()); assert.equal(p.st.backs, 0); assert.equal(p.api.lately(), true);
   const d = page({ extra: { WosSkinHost: { claimedLately: () => true } } }); d.install(); d.swipe(5, 250, 4, 240); assert.equal(d.st.backs, 0);
+});
+test('an app in a pane mid-screen (iPad) and controls that need the browser\'s own click keep their touches', () => {
+  let edge = false; const p = page(); p.install({ atEdge: () => edge });
+  assert.equal(p.swipe(5, 250, 4, 240), false); assert.equal(p.st.backs, 0);
+  edge = true; assert.equal(p.swipe(5, 250, 4, 240), true); assert.equal(p.st.backs, 1);
+  for (const is of ['.wdl', '.wos-share', '.home-pin-backdrop', '[data-own-confirm]']) assert.equal(p.swipe(5, 2, 1, 80, p.el({ is })), false, is);
 });
 test('only iOS browsers: Android, the desktop and the iPhone app keep their own Back', () => {
   for (const o of [{ ua: 'Mozilla/5.0 (Linux; Android 15) Chrome/158 Mobile Safari/537.36' }, { ua: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', touchPoints: 0 }, { extra: { Capacitor: {} } }, { extra: { webkit: { messageHandlers: { bridge: {} } } } }]) {
