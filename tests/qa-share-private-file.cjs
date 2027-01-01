@@ -48,7 +48,7 @@ const server = http.createServer((req, res) => {
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'share.png') });
   ok(!/\/wizard\/attachments\//.test(seen.preview), `no sheet offers the private link as text (preview=${JSON.stringify(seen.preview)})`);
   ok(!seen.messenger, 'Messenger is not offered the link');
-  ok(/saved to Downloads instead/.test(seen.toast), `the file is saved instead and the owner is told so (wizard-os issue 747) (${JSON.stringify(seen.toast)})`);
+  ok(/download requested instead/.test(seen.toast), `the file is saved instead and the owner is told so (wizard-os issue 747) (${JSON.stringify(seen.toast)})`);
   // Even if a tap got through to Messenger, nothing would carry the link: deliver a tap on whatever sheet is open.
   if (seen.messenger) { await page.click('.wos-share [data-shs-app="messenger"]'); await page.waitForTimeout(300); }
   const opened = await page.evaluate(() => window.__opened.slice());
