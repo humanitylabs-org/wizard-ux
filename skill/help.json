@@ -454,6 +454,10 @@
       "help": "Ignored offers lapse.",
       "where": "Settings › Try new features › Ignored offers stop asking"
     },
+    "wizard/external-drive": {
+      "help": "Photos to USB.",
+      "where": "Settings › Try new features › Set up an external drive"
+    },
     "wizard/disk-space": {
       "help": "Clears caches, warns.",
       "where": "Settings › Try new features › Keep the disk from filling up"
@@ -532,7 +536,7 @@
     "view:chats": {
       "name": "Chats",
       "help": "Agent chats: Inbox, Sent, Archived; Search, Filter (sorts too). + New chat. Hold or right-click a chat: Pin, Rename, Mark unread, Snooze, Archive/Restore.",
-      "desktop": "AI apps view: the chats sidebar on the left (search ⌥K, + New chat ⌥N); Desks view: the Inbox count in the top bar (⌥I)",
+      "desktop": "AI apps view: chats sidebar on the left (search ⌥K, + New chat ⌥N); Desks view: the Inbox count in the top bar (⌥I)",
       "phone": "Chats in the bottom bar, or hold the orb and say 'chats'"
     },
     "view:work": {
@@ -643,11 +647,11 @@
     },
     {
       "name": "Desks (phone) / desktops",
-      "help": "Separate spaces for apps and chats. Phone: swipe the orb sideways or tap the dots under it (long-press: all). Desktop (Desks view): the desks in the top bar, + New desktop; ⌥` or ⌥1 Home, ⌥2–⌥9 the next desks."
+      "help": "Spaces for apps and chats. Phone: swipe the orb sideways or tap the dots under it (long-press: all). Desktop (Desks view): the desks in the top bar, + New desktop; ⌥` or ⌥1 Home, ⌥2–⌥9 the next desks."
     },
     {
       "name": "Phone orb",
-      "help": "Tap: talk to Wizard (tap again to send). Hold: a command for the phone (e.g. 'calendar', 'next desk', 'settings'). Swipe up: apps; down: hide the bars; sideways: desks. While recording: Cancel, Pause, Screenshot, Attach."
+      "help": "Tap: talk to Wizard (tap again to send). Hold: a command for the phone ('calendar', 'next desk', 'settings'). Swipe up: apps; down: hide the bars; sideways: desks. While recording: Cancel, Pause, Screenshot, Attach."
     },
     {
       "name": "Spaces",
@@ -655,7 +659,7 @@
     },
     {
       "name": "Snooze and Archive",
-      "help": "From a chat's menu (long-press or right-click): Snooze hides it until a time you pick (Chats › Snoozed); Archive files it (Chats › Archive); Restore brings either back. One-tap Snooze parks it at Ready's bottom."
+      "help": "From a chat's menu (long-press or right-click): Snooze hides it until a time you pick (Chats › Snoozed); Archive files it (Chats › Archive); Restore brings it back. One-tap Snooze parks it at Ready's bottom."
     },
     {
       "name": "Update card",
@@ -669,7 +673,7 @@
   "howTo": {
     "Turn on a new feature (or get them first)?": "Settings › About & updates › Channel › For testers (if not already), then Settings › Try new features › the feature's switch.",
     "Turn on Channels?": "Nothing to turn on: in Chats tap Folders (Inbox · Folders · Sent); your channels and General are there. (Older boxes: Channels / Activity tabs at the top.)",
-    "Make Wizard update automatically?": "Settings › About & updates › Updates › Automatic (installs overnight, never during a chat). For apps: Settings › About & updates › Apps › Automatic (checks and updates apps every hour).",
+    "Make Wizard update automatically?": "Settings › About & updates › Updates › Automatic (installs overnight, never during a chat). For apps: Settings › About & updates › Apps › Automatic (updates apps every hour).",
     "Is my Mac app (Wizard for Mac) up to date?": "Wizard for Mac only: Settings › About & updates › Wizard for Mac shows its version; Check for updates, Update and restart (a ready one), Download (a full release).",
     "Update now?": "When an update is ready, the card at the top of Settings shows Install (or Install now); tap it. 'Interface updated · Reload' just reloads the screen.",
     "Use Wizard on my phone?": "Settings › Phones & devices: scan its QR code with the Wizard phone app (needs Tailscale).",

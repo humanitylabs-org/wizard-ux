@@ -937,6 +937,13 @@
       ],
       "note": "Direct entrypoint import; Settings → About: base main commit and how far ahead/behind main"
     },
+    "core/external-drive.js": {
+      "loadedBy": [
+        "phone",
+        "desktop"
+      ],
+      "note": "Direct entrypoint import; the chat's external drive card and its confirmation (switch wizard/external-drive)"
+    },
     "core/app-checks.js": {
       "loadedBy": [
         "phone",
@@ -1955,6 +1962,7 @@
     "core/edge-peek.js",
     "core/escape-back.js",
     "core/experience.js",
+    "core/external-drive.js",
     "core/features.js",
     "core/files.js",
     "core/first-run-touches.css",

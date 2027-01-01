@@ -21,6 +21,26 @@ html:root .msg.a .ch-act .ch-act-btn.pri { background: var(--wz-accent); border-
 html:root .msg.a .ch-act .ch-act-btn.no { margin-left: auto; border-color: transparent; background: transparent; color: var(--wz-text-muted); }
 html:root .msg.a .ch-act .ch-act-btn:disabled { opacity: .6; cursor: default; }
 html:root .msg.a .ch-act .ch-act-btn:focus-visible { outline: 2px solid var(--wz-accent); outline-offset: 2px; }
+/* WizardOS's own card and confirmation for an external drive (core/external-drive.js, switch wizard/external-drive). The
+ * confirmation is the one pop-up (.wz-sheet) in the update sheet's dress (.osu-sheet, core/update-banner.css). */
+html:root .msg.a .ch-act .xd-bar { width: 100%; height: 8px; accent-color: var(--wz-accent); }
+.xd-facts { margin: 0 0 12px; display: grid; gap: 8px; }
+.xd-facts > div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 10px; }
+.xd-facts dt { color: var(--wz-text-secondary, var(--ink-3)); }
+.xd-facts dd { margin: 0; overflow-wrap: anywhere; }
+.xd-facts small { display: block; color: var(--wz-text-secondary, var(--ink-3)); }
+.xd-sheet .xd-warn { margin: 0 0 10px; padding: 10px 12px; border: 1px solid var(--wz-danger); border-radius: 12px; line-height: 1.4; }
+.xd-sheet .xd-warn b { color: var(--wz-danger); }
+.xd-sheet fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.xd-sheet fieldset:disabled { opacity: .5; }
+.xd-sheet .xd-new { margin-top: 14px; }
+.xd-sheet .xd-pin { display: block; margin: 10px 0 0; }
+.xd-sheet .xd-pin > span { display: block; margin-bottom: 4px; font-size: .875em; color: var(--wz-text-secondary, var(--ink-3)); }
+.xd-sheet .xd-pin input { width: 100%; min-height: 44px; box-sizing: border-box; padding: 8px 12px; border: 1px solid var(--wz-border); border-radius: 12px; background: var(--wz-surface); color: var(--wz-text); font: inherit; font-size: 16px; letter-spacing: .2em; }
+.xd-sheet .xd-forgot { margin-top: 6px; min-height: 44px; padding: 0; background: none; border-color: transparent; color: var(--wz-text-secondary, var(--ink-3)); text-decoration: underline; }
+.xd-sheet .xd-err { margin: 10px 0 0; min-height: 1.4em; color: var(--wz-danger); line-height: 1.4; }
+.xd-sheet .wz-button.xd-danger { background: var(--wz-danger); border-color: var(--wz-danger); color: var(--wz-base); }
+.xd-sheet .wz-button:disabled { opacity: .5; }
 /* Tap-to-pick replies (WIZARD_CHOICES_V1, wizard-agent-service issue 650; on for everyone, switch wizard/first-chat-goals
  * removed): the reply buttons under the newest answer (core/chats-attach.js turnHtml). */
 html:root .msg.a .ch-choices { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 2px; }

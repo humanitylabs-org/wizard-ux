@@ -96,8 +96,11 @@
       return `<div class="ch-act-fr"><span>${esc(f.label)}</span><p>${esc(f.value)}</p></div>`;
     }).join('')}</div>`;
   }
+  // Not an app: WizardOS's own card for an external drive (core/external-drive.js), while its switch is on.
+  const drive = m => { const D = window.WosExternalDrive; return m && D && m[1] === D.APP && D.on() ? D : null; };
   function rows(key) {
     const m = KEY.exec(key); if (!m) return '';
+    if (drive(m)) return drive(m).rows(m[2]);
     const c = cardOf(key), a = appOf(m[1]), name = a?.name || m[1];
     const head = sub => `<div class="ch-act-h"><span class="ch-act-app">${esc(name)}${sub ? ` · ${esc(sub)}` : ''}</span></div>`;
     if (!a) return head() + `<p class="ch-act-note">${esc(name)} isn’t installed on this Wizard.</p>`;
@@ -158,6 +161,7 @@
   function tap(btn, toast) {
     const card = btn?.closest?.('[data-action-card]'), key = card?.dataset.actionCard, act = btn?.dataset?.act;
     if (!card || !KEY.test(String(key)) || !act || btn.disabled) return false;
+    const own = drive(KEY.exec(key)); if (own) { own.tap(act, KEY.exec(key)[2], toast); return true; }
     const c = cardOf(key);
     if (act === 'open') openIn(key, toast);
     else if (act === 'approve' || act === 'reject') void decide(key, act, toast);
