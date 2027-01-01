@@ -750,7 +750,7 @@
       const r = { round: ['18px', '6px'], square: ['4px', '4px'], pill: ['24px', '24px'] }[b.shape];
       out.push(`${S} .msg .bub{border-radius:${r[0]} !important}${S} .msg.u .bub{border-bottom-right-radius:${r[1]} !important}${S} .msg.a .bub{border-bottom-left-radius:${r[1]} !important}`);
     }
-    if (b?.owner) out.push(`${S} .msg.u .bub{background:${b.owner.bg} !important;color:${b.owner.ink} !important;border-color:transparent !important}`);
+    if (b?.owner) out.push(`${S} .msg.u .bub{background:${b.owner.bg} !important;color:${b.owner.ink} !important;border-color:transparent !important;--wz-owner-message:${b.owner.bg};--wz-on-owner-message:${b.owner.ink}}`); // parts drawn on the bubble (the voice note's button) follow it too
     if (b?.agent) out.push(`${S} .msg.a .bub{background:${b.agent.bg} !important;color:${b.agent.ink} !important;padding:10px 13px !important;max-width:88% !important}`);
     if (w.background) out.push(`${S} :is(.ch-msgs,.st-root){background-image:${cssUrl(w.background)} !important;background-size:cover !important;background-position:center !important}`);
     return out.join('');

@@ -4,7 +4,7 @@
 // are centred; switching moves nothing. Real shells, a real 30 s recording (a slow machine must not reach its end) over real HTTP, every skin asked for.
 //   QA_PLAYWRIGHT=<path to playwright> node tests/qa-voice-note-play.cjs
 //   QA_WEB=<another web/ dir, e.g. main's>; QA_OUT=<dir>: screenshots; QA_SHELLS=phone,desktop,narrow;
-//   QA_SKINS=nebula,sepia,...; QA_ENGINE=webkit
+//   QA_SKINS=nebula,sepia,look-paper,... (look-<id> wears a Look); QA_ENGINE=webkit
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http');
 const engine = require('../tools/qa-playwright.cjs')[process.env.QA_ENGINE || 'chromium'];
@@ -12,7 +12,7 @@ const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const prefix = '/wizard-os-home/', web = path.resolve(process.env.QA_WEB || path.join(__dirname, '..', 'web')), out = process.env.QA_OUT || '';
 if (out) fs.mkdirSync(out, { recursive: true });
 const SIZES = { phone: { width: 390, height: 844 }, desktop: { width: 1440, height: 900 }, narrow: { width: 900, height: 800 } };
-const SKINS = (process.env.QA_SKINS || 'nebula,signal,sepia,landscapes,landscapes-light').split(',');
+const SKINS = (process.env.QA_SKINS || 'nebula,signal,sepia,landscapes,landscapes-light,look-paper').split(',');
 const TYPES = { '.js': 'application/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.json': 'application/json', '.woff2': 'font/woff2' };
 const SECONDS = 30, RATE = 8000, wav = Buffer.alloc(44 + SECONDS * RATE, 128); // silence, 8-bit mono
 wav.write('RIFF', 0); wav.writeUInt32LE(wav.length - 8, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
@@ -61,20 +61,26 @@ const painted = async (page, circle) => {
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}`, browser = await engine.launch(); let failed = 0;
   for (const shell of (process.env.QA_SHELLS || 'phone,desktop,narrow').split(',')) for (const skin of SKINS) {
-    const phone = shell === 'phone', context = await browser.newContext({ viewport: SIZES[shell], deviceScaleFactor: 2, isMobile: phone, hasTouch: phone, serviceWorkers: 'block' });
-    await context.addInitScript(({ shell, skin }) => {
+    const phone = shell === 'phone', look = skin.startsWith('look-') ? skin.slice(5) : '', context = await browser.newContext({ viewport: SIZES[shell], deviceScaleFactor: 2, isMobile: phone, hasTouch: phone, serviceWorkers: 'block' });
+    await context.addInitScript(({ shell, skin, look }) => {
       if (window !== top) return;
-      for (const [k, v] of Object.entries({ 'wos.shell': shell, 'wux.shell': shell, 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.skin': skin })) localStorage.setItem(k, v);
-    }, { shell: phone ? 'phone' : 'desktop', skin });
+      for (const [k, v] of Object.entries({ 'wos.shell': shell, 'wux.shell': shell, 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.skin': look ? 'nebula' : skin })) localStorage.setItem(k, v);
+      if (!look) return;
+      localStorage.setItem('wos.skin-tweaks.v1', JSON.stringify({ version: 1, preset: 'none', off: {}, mix: { 'wizard/looks': true } })); localStorage.setItem('wos.look.v1', JSON.stringify({ id: look, at: 1, options: {} }));
+    }, { shell: phone ? 'phone' : 'desktop', skin, look });
     const page = await context.newPage(), errors = []; page.on('pageerror', e => errors.push(e.message));
     try {
-      await page.goto(`${base}${prefix}index.html?${phone ? 'phone&' : ''}session=${row.id}`);
+      await page.goto(`${base}${prefix}index.html?${phone ? 'phone&' : ''}${look ? '' : 'session=' + row.id}`);
+      if (look) { // a Look covers the shell until the owner opens a chat from it
+        await page.frameLocator('iframe[src*="/looks/"]').getByText(row.title).first()[phone ? 'tap' : 'click']({ timeout: 30000 });
+        await page.waitForFunction(() => 'lookAway' in document.documentElement.dataset, null, { timeout: 10000 });
+      }
       const note = page.locator('.msg.u .vnote').filter({ visible: true }).last(), circle = note.locator('.vp'); await note.waitFor({ timeout: 30000 }); await page.waitForTimeout(1200);
       const tap = () => (phone ? note.tap() : note.click()), place = () => circle.evaluate(e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; });
       // The phone slides a chat in (late in headless WebKit): measure once the bubble is at rest inside the window.
-      await page.waitForFunction(() => { const b = [...document.querySelectorAll('.msg.u .bub')].findLast(e => e.getClientRects().length)?.getBoundingClientRect(), at = b && b.left; const still = at === window.__at && b.right <= innerWidth; window.__at = at; return still; }, null, { polling: 400, timeout: 20000 });
+      await page.waitForFunction(() => { const b = [...document.querySelectorAll('.msg.u .bub')].findLast(e => e.getClientRects().length)?.getBoundingClientRect(), at = b && b.left; const still = at === window.__at && b.right <= document.documentElement.clientWidth; window.__at = at; return still; }, null, { polling: 400, timeout: 20000 });
       const shot = n => out ? page.screenshot({ path: path.join(out, `${shell}-${skin}-${n}.png`) }) : null;
-      const seen = { skin: await page.evaluate(() => document.documentElement.dataset.skin || ''), play: await painted(page, circle) }, before = await place(); await shot('play');
+      const seen = { skin: await page.evaluate(() => { const d = document.documentElement.dataset; return d.look || d.skin || ''; }), play: await painted(page, circle) }, before = await place(); await shot('play');
       await tap(); await page.locator('.vnote.playing').first().waitFor({ timeout: 5000 }); await page.waitForTimeout(600);
       seen.pause = await painted(page, circle); const during = await place(); await shot('pause');
       await tap(); await page.waitForFunction(() => !document.querySelector('.vnote.playing')); await page.waitForTimeout(200);
@@ -83,7 +89,7 @@ const painted = async (page, circle) => {
       assert.ok(seen.play.tall >= 38 && seen.play.tall <= 42, 'the triangle is 38-42 % of the circle');
       assert.ok(Math.abs(seen.pause.down) <= 0.5 && Math.abs(seen.pause.right) <= 0.5, 'the bars are centred');
       assert.deepEqual(seen.again, seen.play, 'the triangle comes back to its place'); assert.deepEqual(during, before, `the circle stays put: ${before} then ${during}`); assert.deepEqual(errors, []);
-    } catch (e) { failed++; console.log(`FAIL ${shell} ${skin}: ${String(e.message).split('\n')[0]}`); } finally { await context.close(); }
+    } catch (e) { if (out) await page.screenshot({ path: path.join(out, `${shell}-${skin}-fail.png`) }).catch(() => {}); failed++; console.log(`FAIL ${shell} ${skin}: ${String(e.message).split('\n')[0]}`); } finally { await context.close(); }
   }
   await browser.close(); server.close(); console.log(failed ? `${failed} failed` : 'all checks passed'); process.exitCode = failed ? 1 : 0;
 })().catch(e => { console.error(e); process.exit(1); });

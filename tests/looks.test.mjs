@@ -10,6 +10,7 @@ import vm from 'node:vm';
 import { createDocument } from './fixtures/mini-dom.mjs';
 import { render, OUT } from '../tools/build-looks-doc.mjs';
 import { recorder, runRecording } from './fixtures/source-slice.mjs';
+import { skinPage, colour, contrast } from './fixtures/r8A-skin-paint.mjs';
 
 const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const LOOKS = read('web/core/looks.js');
@@ -572,6 +573,21 @@ test("the windows style is written into the Look's one theme sheet, scoped to th
   assert.ok(!/@import|expression|javascript:/.test(css));
   p.L.choose('classic'); await p.settle();
   assert.equal(p.document.getElementById('wos-look-theme'), null, 'Classic: stock windows');
+});
+
+// wizard-ux issue 3389: a Look paints the owner's bubble in its own colours, and the voice note's button follows them.
+test("the voice note's button and progress line read on the owner's bubble of every shipped Look", async () => {
+  const note = '<div class="ch-msgs"><div class="msg u"><div class="bub"><button class="vnote"><span class="vp"><svg></svg><i></i></span><span class="vbar"><b></b></span></button></div></div></div>';
+  for (const id of SHIPPED) {
+    const p = shellPage({ stored: { id, at: 1, options: {} }, index: { looks: SHIPPED }, extra: { [`https://box.test/wizard-os-home/looks/${id}/look.json`]: JSON.parse(read(`web/looks/${id}/look.json`)) } });
+    await p.settle();
+    const look = p.document.getElementById('wos-look-theme')?.textContent || '', owner = JSON.parse(read(`web/looks/${id}/look.json`)).windows.bubbles.owner;
+    const page = skinPage('nebula', 'desktop', note, { extra: [look], attrs: { 'data-look': id, 'data-look-away': '' } });
+    const paint = (sel, prop) => colour(page.value(page.doc.querySelector(sel), prop).replace(/ !important$/, '')), bubble = paint('.msg.u .bub', 'background'), circle = paint('.vnote .vp', 'background');
+    assert.deepEqual(bubble, colour(owner.bg), `${id}: the Look's own bubble`);
+    assert.ok(contrast(circle, bubble) >= 4.5, `${id}: the circle on the bubble`); assert.ok(contrast(paint('.vnote .vp svg', 'fill'), circle) >= 4.5, `${id}: the triangle on its circle`);
+    assert.ok(contrast(paint('.vnote .vbar b', 'background'), bubble) >= 4.5, `${id}: the progress line`);
+  }
 });
 
 // A phone's status bar (wizard-ux issue 3174): the Look's frame starts below it (looks.css --lk-top), so a window opened
