@@ -301,7 +301,21 @@
   }
 
   // Standard first's Connect your AI: Claude and ChatGPT on the standard agent; Skip for now (no model yet) is allowed.
+  /* Access levels (wizard-agent-service issue 1089, switch wizard/access-levels, off by default; core/access-levels.js):
+   * the same step asks which AI is the assistant's, a private one first, and says what its company could receive. The
+   * other two levels start on this AI; Settings › AI changes each. */
+  const levels = () => { const L = window.WosAccessLevels; return !reconnect && L?.on?.() ? L : null; };
+  const levelAi = p => ({ id: p.app.replace('wizard-', ''), name: p.name, private: p.app === PRIVATE });
+  function paintLevelAI(L) {
+    const all = PROVIDERS.filter(p => p.app === PRIVATE).concat(PROVIDERS.filter(p => p.app !== PRIVATE));
+    const choice = p => { const done = linked.has(p.app), busy = installing === p.app;
+      return `<button type="button" class="wl-choice" data-wl="provider" data-app="${esc(p.app)}"${installing || done ? ' disabled' : ''}><span class="wl-mark"><img src="brand/apps/${esc(p.mark)}.svg" alt=""></span><span class="wl-name">${esc(p.name)}${done ? ' <span class="wl-tag soft">Connected</span>' : p.app === PRIVATE ? ' <span class="wl-tag">Recommended</span>' : ''}<span class="wl-sub">${esc(busy ? 'Installing…' : L.sees('app-access', levelAi(p)))}</span></span></button>`; };
+    return `${brand()}${dots()}<header class="wl-head"><h2 tabindex="-1" data-wl-levels>Which AI should be your assistant?</h2><p>Your assistant works with your apps. You can switch its AI any time in Settings › AI.</p></header>
+      <div class="wl-choices">${all.map(choice).join('')}</div>
+      ${installError ? `<p class="wl-status err" role="alert">${esc(installError)}</p>` : ''}${linked.size ? '<button type="button" class="wl-primary" data-wl="next">Continue</button>' : '<button type="button" class="wl-skip" data-wl="skip-ai">Skip for now</button>'}`;
+  }
   function paintStandardAI() {
+    const L = levels(); if (L) return paintLevelAI(L);
     const choice = p => { const done = linked.has(p.app);
       return `<button type="button" class="wl-choice" data-wl="provider" data-app="${esc(p.app)}"${installing || done ? ' disabled' : ''}><span class="wl-mark"><img src="brand/apps/${esc(p.mark)}.svg" alt=""></span><span class="wl-name">Sign in with ${esc(p.name)}</span>${done ? '<span class="wl-tag soft">Connected</span>' : installing === p.app ? '<span class="wl-sub">Installing…</span>' : ''}</button>`; };
     return `${brand()}${dots()}<header class="wl-head"><h2 tabindex="-1">Connect your AI</h2><p>Sign in with the AI you already pay for. We recommend at least one; you can add more later.</p></header>
@@ -520,6 +534,9 @@
         // Reconnect: this Wizard is set up already, so connected is the end; it closes by itself a moment later.
         if (reconnect) { connected = true; write('done'); log('reconnected'); paint(false); setTimeout(() => { if (el === mine && step === 'ai' && provider === chosen) close(); }, 1200); return; }
         connected = true; if (!solo) write('ai'); linked.add(chosen); log('connected'); paint(false);
+        // Access levels: the AI just picked is the assistant's. A private agent of its own (private first) stays as it is.
+        const L = at === 'ai' && !priv ? levels() : null;
+        if (L) L.pick('app-access', levelAi({ app: chosen }).id).then(() => log('assistant:' + chosen), e => log('assistant:' + (e?.code || 'failed')));
         // Standard first's Set up private AI: the private agent is ready, so the Welcome goes on (Settings: it closes).
         if (at === 'private') { setTimeout(() => { if (el === mine && step === at && provider === chosen) offerDone(); }, 1200); return; }
 
@@ -553,7 +570,9 @@
     el.addEventListener('submit', onSubmit);
     // The switches can land a moment after the Welcome opens (or change on another device): only the dots follow, so
     // a sign-in page or a typed name is never repainted away.
-    try { const mine = el; tweakObs = new MutationObserver(() => { const d = mine.querySelector('.wl-dots'); if (el === mine && d) d.outerHTML = dots(); });
+    try { const mine = el; tweakObs = new MutationObserver(() => { const d = mine.querySelector('.wl-dots'); if (el === mine && d) d.outerHTML = dots();
+        // The switches can land after the first paint: Connect your AI then shows the question that goes with them.
+        if (el === mine && step === 'ai' && !provider && !!levels() !== !!mine.querySelector('[data-wl-levels]')) paint(false); });
       tweakObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] }); } catch (e) { tweakObs = null; }
     el.addEventListener('keydown', e => {
       if (e.key === 'Enter' && !e.shiftKey && e.target.matches('textarea')) { e.preventDefault(); el.querySelector('form')?.requestSubmit(); }

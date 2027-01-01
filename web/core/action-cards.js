@@ -97,8 +97,8 @@
     }).join('')}</div>`;
   }
   // Not an app's action: WizardOS's own cards, an external drive (core/external-drive.js) and a credential request
-  // (core/secret-request.js), each while its switch is on.
-  const own = m => m && [window.WosExternalDrive, window.WosSecretRequest].find(D => D && m[1] === D.APP && D.on()) || null;
+  // (core/secret-request.js) and a repair (core/access-levels.js), each while its switch is on.
+  const own = m => m && [window.WosExternalDrive, window.WosSecretRequest, window.WosAccessLevels?.card].find(D => D && m[1] === D.APP && D.on()) || null;
   function rows(key) {
     const m = KEY.exec(key); if (!m) return '';
     if (own(m)) return own(m).rows(m[2]);

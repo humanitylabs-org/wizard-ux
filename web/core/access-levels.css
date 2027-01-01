@@ -1,0 +1,16 @@
+/* Access levels (wizard-agent-service issue 1089, switch wizard/access-levels): Settings › AI's rows, the Welcome's
+ * assistant question and a repair card's output (core/access-levels.js). */
+.al-note { margin: 4px 4px 8px; font-size: var(--wz-text-sm); color: var(--wz-text-secondary); }
+.al-row { padding: 14px 4px; border-bottom: 1px solid var(--wz-border); }
+.al-row > b { font-size: var(--wz-text-lg); color: var(--wz-text); }
+.al-row > p { margin: 4px 0 0; font-size: var(--wz-text-sm); line-height: 1.45; color: var(--wz-text-secondary); overflow-wrap: anywhere; }
+.al-row > p.al-sees { margin-top: 10px; color: var(--wz-text); }
+.al-row > p.al-err { color: var(--wz-danger); }
+.al-ais { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.al-ai { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px; border: 1px solid var(--wz-border); border-radius: var(--wz-radius-pill); background: var(--wz-surface); color: var(--wz-text); font: inherit; font-size: var(--wz-text-md); font-weight: 600; touch-action: manipulation; }
+.al-ai small { font-size: var(--wz-text-sm); font-weight: 400; }
+.al-ai[aria-checked="true"] { border-color: var(--wz-accent); background: var(--wz-accent); color: var(--wz-on-accent); }
+.al-ai:focus-visible { outline: 2px solid var(--wz-accent); outline-offset: 2px; }
+.al-ai:disabled:not([aria-checked="true"]) { opacity: .6; }
+.al-out pre { max-height: 240px; margin: 6px 0 0; overflow: auto; font-size: var(--wz-text-sm); white-space: pre-wrap; overflow-wrap: anywhere; }
+.al-out summary { min-height: 32px; cursor: pointer; }

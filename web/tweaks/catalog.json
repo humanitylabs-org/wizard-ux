@@ -38,6 +38,7 @@
     "wizard/disk-space",
     "wizard/external-drive",
     "wizard/chat-secret-requests",
+    "wizard/access-levels",
     "wizard/usb-phone",
     "wizard/box-status"
   ],
