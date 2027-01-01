@@ -45,6 +45,18 @@ test('an older Tasks (no links read): no links, and “Reply to task” stays a 
   assert.equal(await b.show(), null); assert.deepEqual(b.st.toasts, []);
 });
 
+test('the quoted fallback is only for a Tasks that never had links, and never replaces a waiting quote unasked', async () => {
+  // It answered once: a later 404 is "no access", and nothing of the task moves to the general chat.
+  const b = box(); await b.show(); const quote = { key: 'tasks:' + A, title: 'Welcome line', message: 'Which line?' };
+  b.TL.take('c1', quote, true); await tick(); await tick(); b.st.status = 404; b.TL.take('c1', quote, true); await tick(); await tick();
+  assert.equal(b.KIT.drafts.get('direct:c1').reply, null); assert.equal(b.TL.boxKey(b.W.w1), `task:${A}:c1`);
+  const c = box(); c.st.status = 404; c.KIT.drafts.setReply('direct:c1', { key: 'wisdom:1', title: 'A passage', message: 'x' });
+  c.TL.take('c1', quote); await tick(); await tick(); assert.equal(c.KIT.drafts.get('direct:c1').reply.title, 'A passage');
+  // While his voice is being recorded for the task, the box stays where the recording goes.
+  const d = box(); d.st.status = 404; d.TL.take('c1', quote, true); d.rec.sid = 'c1'; await tick(); await tick();
+  assert.equal(d.TL.boxKey(d.W.w1), `task:${A}:c1`);
+});
+
 test('the links stand on the reply they came from, by its id, named and with their own status', async () => {
   const b = box(), l = await b.show();
   assert.equal(l.size, 1); const html = l.get(turns[1]);

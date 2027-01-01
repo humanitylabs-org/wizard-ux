@@ -34,6 +34,7 @@ window.WizCore.chatsParts.tasklinks = function ({ CH, ch, chanFace, clip, elOf, 
       now: now ? { text: str(now.text, 240), detail: str(now.detail, 2000), items: (Array.isArray(now.items) ? now.items : []).map(i => str(i, 500)).filter(Boolean).slice(0, 12), at: Date.parse(now.at) || 0 } : null,
       earlier: (Array.isArray(t.work?.earlier) ? t.work.earlier : []).map(s => str(s, 240)).filter(Boolean) };
   }
+  let hasRead = false; // this Tasks has answered the links read: a later 404 is never taken for an older Tasks
   async function load(sid) {
     const d = dataOf(sid); if (!installed()) return;
     if (d.busy) { d.again = true; return; } // what changed while this read was under way is read right after it
@@ -42,14 +43,14 @@ window.WizCore.chatsParts.tasklinks = function ({ CH, ch, chanFace, clip, elOf, 
     const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 8000);
     try {
       const agent = LIVE.agentOf?.(sid) || '', r = await fetch(`${URL_LINKS}?chat=${encodeURIComponent(sid)}${agent ? `&agent=${encodeURIComponent(agent)}` : ''}`, { cache: 'no-store', credentials: 'same-origin', signal: stop.signal });
-      if (r.ok) { const j = await r.json(); if (Array.isArray(j?.tasks)) { state = 'ok'; tasks = j.tasks.map(clean).filter(Boolean); } }
+      if (r.ok) { const j = await r.json(); if (Array.isArray(j?.tasks)) { state = 'ok'; tasks = j.tasks.map(clean).filter(Boolean); hasRead = true; } }
       else if ([401, 403, 404, 410].includes(r.status)) { r404 = r.status === 404; state = 'none'; tasks = []; } // no access (any more): nothing of it stays on screen
     } catch (_) { /* offline or slow: what this page already read stays */ }
     clearTimeout(timer); d.busy = false; const first = !d.read; d.read = true;
     if (d.asked !== asked) { void load(sid); return; } // "Reply to task" came after this read started: it can't speak for that task
     const sig = state + JSON.stringify(tasks), same = sig === d.sig && state === d.state && !(first && waiting(sid).length);
     Object.assign(d, { state, tasks, sig }); if (d.again) void load(sid); // (starts from this answer)
-    if (r404) older(sid);
+    if (r404 && !hasRead) older(sid);
     if (same) return;
     for (const w of windowsOn(sid)) renderThreadLive(w);
   }
@@ -235,18 +236,19 @@ window.WizCore.chatsParts.tasklinks = function ({ CH, ch, chanFace, clip, elOf, 
 
   /* ---- opening a chat, and what is handed over from elsewhere ---- */
   // Tasks' "Reply to task" (WizardApp.nav.openThread with its item `tasks:<id>`): the box goes to that task.
-  function take(sid, r) {
+  function take(sid, r, replace) {
     const id = /^tasks:([0-9a-f-]{36})$/.exec(r?.key || '')?.[1]; if (!id || !sid || sid === '__new__') return false;
     if (target(sid)?.id !== id && stay(sid)) return true; // his voice is being recorded for where the box is now
-    point(sid, { id, title: str(r.title, 240), held: true, quote: r });
+    point(sid, { id, title: str(r.title, 240), held: true, quote: r, replace: replace === true });
     const d = dataOf(sid); d.state = 'wait'; d.asked++; void load(sid); // it may be linked since the last read: not "gone" before Tasks answers
     return true;
   }
   // An older Tasks has no links read (404): its "Reply to task" is the quoted reply in the chat that it was before.
   // Words already typed for the task keep the box where they are.
   function older(sid) {
-    const t = TARGETS.get(sid); if (!t?.quote || hasWords(box(sid))) return;
-    KIT.drafts.setReply('direct:' + sid, t.quote); point(sid, null);
+    const t = TARGETS.get(sid); if (!t?.quote || hasWords(box(sid)) || taking(sid)) return;
+    if (t.replace || !KIT.drafts.get('direct:' + sid).reply) KIT.drafts.setReply('direct:' + sid, t.quote);
+    point(sid, null);
     for (const w of windowsOn(sid)) renderThreadNow(w);
   }
   // A chat opens as a chat: its box goes to a task only when words wait there, or "Reply to task" just opened it.
