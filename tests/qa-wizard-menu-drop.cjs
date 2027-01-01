@@ -46,7 +46,8 @@ async function open(browser, { on = true, shell = 'phone', app = false, saved = 
 }
 const toChats = async pg => { await pg.evaluate(() => window.__wos.openApp(WizCore.apps('mobile').APPS.find(a => a.id === 'wizard'))); await pg.waitForTimeout(900); };
 const control = '.wz-workspaces-control', menu = '.wz-workspaces-panel.is-drop';
-const openMenu = async pg => { await pg.locator(control).first().tap(); await pg.waitForSelector(menu); await pg.waitForTimeout(350); };
+const still = pg => pg.evaluate(() => Promise.all(document.querySelector('.wz-workspaces-panel').getAnimations().map(a => a.finished.catch(() => {})))); // its opening has played
+const openMenu = async pg => { await pg.locator(control).first().tap(); await pg.waitForSelector(menu); await still(pg); };
 const shot = (pg, n) => out ? pg.screenshot({ path: path.join(out, n + '.png') }) : null;
 const read = pg => pg.evaluate(() => {
   const p = document.querySelector('.wz-workspaces-panel.is-drop'); if (!p) return null;
@@ -107,7 +108,7 @@ const say = m => console.log('ok', m);
       const s = await open(browser, { app: true }); await toChats(s.pg); await s.pg.evaluate(o => { window.__used.next = { ok: true, origin: o }; }, 'https://new.example.ts.net'); await openMenu(s.pg); await s.pg.locator('.is-drop [data-workspaces-pick-add]').tap(); await s.pg.waitForFunction(() => window.__used.switched.length);
       assert.deepEqual(await s.pg.evaluate(() => window.__used.switched), ['https://new.example.ts.net']); assert.equal(s.box.savedWizards.length, 1); await s.done(); say('actions'); }
     // Home keeps the sheet; the switch off keeps it in AI Chats too; the desktop keeps its menu (wide and narrow).
-    for (const on of [true, false]) { const v = await open(browser, { on, saved: 2, W: 412, H: 915 }); if (!on) await toChats(v.pg); await v.pg.locator(control).first().tap(); await v.pg.waitForTimeout(400);
+    for (const on of [true, false]) { const v = await open(browser, { on, saved: 2, W: 412, H: 915 }); if (!on) await toChats(v.pg); await v.pg.locator(control).first().tap(); await v.pg.waitForSelector('.wz-workspaces-panel'); await still(v.pg);
       const r = await v.pg.evaluate(() => { const p = document.querySelector('.wz-workspaces-panel'), b = p.getBoundingClientRect(); return [p.className, b.bottom === innerHeight, b.width === innerWidth]; });
       assert.deepEqual(r, ['wz-workspaces-panel is-sheet is-picker', true, true], on ? 'Home' : 'switch off'); await shot(v.pg, on ? 'home' : 'off'); await v.done(); }
     for (const W of [1440, 900]) { const v = await open(browser, { shell: 'desktop', saved: 2, W, H: W === 900 ? 800 : 900 }); await v.pg.evaluate(() => { const b = [...document.querySelectorAll('.wz-workspaces-control')].find(n => n.getClientRects().length); b.click(); }); await v.pg.waitForTimeout(200);
