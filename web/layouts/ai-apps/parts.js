@@ -377,7 +377,10 @@ export function sharedList(box) {
   return l && l.classList?.contains('ch-list') && !l.classList.contains('ch-side') ? l : null;
 }
 /** Its rows in one section (a thread's id, an alert's notif: id), in the order they are drawn. */
-export const sharedIds = node => [...(node?.querySelectorAll?.('[data-chopen], [data-chnotif]') || [])].map(b => b.dataset.chopen || 'notif:' + b.dataset.chnotif);
+const sharedNodes = node => [...(node?.querySelectorAll?.('[data-chopen], [data-chnotif]') || [])], sharedId = b => b.dataset.chopen || 'notif:' + b.dataset.chnotif;
+export const sharedIds = node => sharedNodes(node).map(sharedId);
+/** What ⌥↓ / ⌥↑ walk in that list: the Inbox's rows, then Done's while it is open (wizard-ux#3394). [{ id, node }] */
+export const sharedReady = list => ['ready', 'inboxDone'].flatMap(k => sharedNodes(list?.querySelector?.(`section.ch-sec[data-sec="${k}"]`))).map(node => ({ id: sharedId(node), node }));
 
 /** Round 20 item 9: the flat Ready's tiny muted tag, only on the rows that wait on him (FYI, Done, plain: none). */
 export const STATE_TAG = Object.freeze({ approval: 'Approve', needs: 'Needs you', check: 'Your call', failed: 'Error' });

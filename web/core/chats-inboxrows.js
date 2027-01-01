@@ -623,13 +623,13 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
   /* Done as one quiet row (humanitylabs-org/wizard-ux#3394, switch wizard/done-collapsed, off by default; Miguel, 31 Dec
    * 2026: "Everything that's done should be minimized or collapsed."). On, Inbox's finished chats leave its list for a
    * "Done · N" fold under Working, closed until he opens it (chatVars.secOpen.inboxDone, per device). Finished: the run
-   * is over and its status line is Done, FYI or none. Not finished: a chat that needs him, asks his call, failed or
-   * waits on a follow-up, a pinned or snoozed one, and one he put in Inbox himself. Off: false for every row. */
+   * is over and its status line is Done, FYI or none. Not finished: a chat that needs him, asks his call, failed, could
+   * not start (queued for AI access) or waits on a follow-up, a pinned or snoozed one, and one he put in Inbox himself. Off: false for every row. */
   const doneFoldOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/done-collapsed'); } catch (_) { return false; } };
   function ibDone(x, place, asleep) {
     const s = x.s, M = window.WizChatsListModel;
     if (!s || x.r || x.n || x.att || x.pin || asleep.has(s.id) || actNeeds(s) || isWorking(s) || M.isRunWorking?.(s) || M.followUpWaiting?.(s)) return false;
-    if (['failed', 'interrupted'].includes(s.status) || place?.placed?.(s) || place?.vote?.(s) === 'inbox') return false;
+    if (['failed', 'interrupted', 'queued'].includes(s.status) || place?.placed?.(s) || place?.vote?.(s) === 'inbox') return false;
     return ['done', 'fyi'].includes(attOf(s)?.state || 'done');
   }
   /* Attention triage (wizard-ux issue 2195, switch wizard/attention-triage, off by default, independent of Smart inbox;

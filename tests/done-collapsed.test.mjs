@@ -16,7 +16,7 @@ const M = modelContext({}).WizChatsListModel, NOW = Date.now(), iso = t => new D
 const att = (state, ask = 'x') => ({ attention: { state, ask } });
 const sessions = () => [
   { id: 'needs', ...att('needs_you', 'Window or aisle?') }, { id: 'check', ...att('check', 'Feels right?') },
-  { id: 'failed', status: 'failed' }, { id: 'asks', status: 'waiting_for_approval' }, { id: 'pinned', ...att('done') }, { id: 'back', ...att('done') },
+  { id: 'failed', status: 'failed' }, { id: 'noAccess', status: 'queued', queueReason: 'provider_access' }, { id: 'asks', status: 'waiting_for_approval' }, { id: 'pinned', ...att('done') }, { id: 'back', ...att('done') },
   { id: 'done', ...att('done') }, { id: 'fyiNew', ...att('fyi'), fresh: true }, { id: 'plain' },
   { id: 'run', status: 'running' }, { id: 'slept', ...att('done'), deferred: true },
 ].map((s, i) => ({ title: 'T ' + s.id, status: 'completed', messageCount: 2, updatedAt: iso(NOW - (i + 1) * 60e3), lastAssistantAt: iso(NOW - (i + 1) * 60e3), ...s }));
@@ -61,7 +61,7 @@ test('on: finished chats are one closed "Done · N" row after everything else; w
     const html = box({ on: true }).html(w), s = secs(html);
     assert.match(head(html), /aria-expanded="false" aria-label="Done, 3 chats"><span>Done · 3<\/span>/, w);
     assert.deepEqual(s.inboxDone, [], 'closed: no rows');
-    for (const id of ['needs', 'check', 'failed', 'asks', 'pinned', 'back']) assert.ok(s.ready.includes(id), id + ' stays');
+    for (const id of ['needs', 'check', 'failed', 'noAccess', 'asks', 'pinned', 'back']) assert.ok(s.ready.includes(id), id + ' stays');
     for (const id of DONE) assert.ok(!html.includes(`data-chopen="${id}"`), id + ' is folded');
     assert.ok(html.indexOf('data-sec="inboxDone"') > html.indexOf('data-sec="ready"') && html.indexOf('data-sec="inboxDone"') > html.indexOf('data-chopen="run"'), 'below Needs you and Running');
     assert.ok(html.includes('data-chopen="slept"') || s.snoozed, 'a snoozed chat is not in Done');
@@ -84,5 +84,5 @@ test('on: none finished draws no row; only finished ones says nothing needs him 
 test('on with the 3 things that matter now: a chat the box ranked stays, the other finished ones fold', () => {
   const plan = items => ({ list: items.map(x => (x.id === 'done' ? { ...x, att: { tier: 1, why: 'read it' } } : x)), feed: [] });
   const html = box({ on: true, plan }).html();
-  assert.match(head(html), /Done · 2/); assert.ok(!/data-chopen="(fyiNew|plain)"/.test(html)); 
+  assert.match(head(html), /Done · 2/); assert.ok(!/data-chopen="(fyiNew|plain)"/.test(html));
 });

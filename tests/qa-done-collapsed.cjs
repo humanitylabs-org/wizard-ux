@@ -109,6 +109,11 @@ async function run(browser, shell, count, mode) {
     if (SMART) assert.equal(v.head.look, v.work, 'the other section rows\' muted look');
     await tap(); let o = await look(); await shot('-open');
     assert.equal(o.head.open, 'true'); assert.equal(o.rows.filter(r => r.sec === 'inboxDone').length, count, 'opened: all of them');
+    if (!phone) { // ⌥↑ with nothing in front is the last row: the keys walk the opened Done rows too
+      await page.keyboard.press('Alt+ArrowUp'); await nap(900);
+      const last = o.rows.filter(r => r.sec === 'inboxDone').pop().id;
+      assert.ok(await page.locator('.msg.u').filter({ hasText: (T[last] || routedOf(ROUTED, last)).msgs[0][1], visible: true }).count(), '⌥↑ opens the last Done chat ' + last);
+    }
     await page.reload(); await open(); o = await look();
     assert.equal(o.head.open, 'true', 'a reload keeps it open');
     await tap(); await page.reload(); await open(); o = await look();
