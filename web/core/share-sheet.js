@@ -184,7 +184,7 @@
       if (key.startsWith(appId + '|') && (!all || all.has(id))) add({ id, name: u.name, detail: u.detail || '' });
     }
     if (all) for (const c of all.values()) if (usedTimes(c.used).length) add(c); // forwards Messenger counted
-    return list.map((t, order) => ({ appId, ...t, order, score: Math.max(score(mine[appId + '|' + t.id]?.at), score(t.used), score(all?.get(t.id)?.used)) })).sort(byUse);
+    return list.map((t, order) => ({ appId, ...t, nets: all?.get(t.id)?.nets || '', order, score: Math.max(score(mine[appId + '|' + t.id]?.at), score(t.used), score(all?.get(t.id)?.used)) })).sort(byUse);
   }
   const byUse = (a, b) => (b.score - a.score) || (rank(a.appId + '|' + a.id) - rank(b.appId + '|' + b.id)) || ((b.lastActivity || 0) - (a.lastActivity || 0)) || (a.order - b.order);
   // Cached metadata from every registered receiver; never open/unlock an app to choose a person.
@@ -332,8 +332,8 @@
     const icon = AG?.sigil ? AG.sigil(a, 'shs-ic') : `<span class="shs-ic">${esc(initials(a.label))}</span>`;
     return `<button type="button" class="shs-agent${AG?.isPrivate?.(a) ? ' private' : ''}" data-shs-agent="${esc(a.id)}"${off ? ' disabled' : ''} aria-label="${esc(`New chat with ${a.label}${off ? ' (stopped)' : ''}`)}">${icon}<span class="shs-nm">${esc(a.label)}</span></button>`;
   }
-  function render(payload, kind, thumbnail, agents) {
-    const list = apps(kind), ppl = people(kind);
+  function render(payload, kind, thumbnail, agents, ppl) {
+    const list = apps(kind);
     const preview = clean([payload.name, payload.title, payload.text, payload.url].filter(Boolean).join(' · '), 160);
     const el = document.createElement('div');
     el.className = 'wos-share'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Share');
@@ -400,9 +400,11 @@
     if (r.status === 401 && (await callMessenger('api/view/session', {}, 15000)).ok) r = await callMessenger('api/unified/directory', {}, 15000);
     const d = r.j.result;
     if (!r.ok || !Array.isArray(d?.people)) return r.status === 403 || lockedRes(r) ? 'locked' : 'failed';
-    const nets = p => [...new Set((Array.isArray(p.identities) ? p.identities : []).map(i => clean(i?.network, 20)).filter(Boolean))].map(n => n[0].toUpperCase() + n.slice(1)).join(' · ');
-    const row = (p, detail) => ({ id: p?.id, name: clean(p?.display_name, 80), detail, used: p?.used });
-    const rows = [...d.people.map(p => row(p, nets(p))), ...(Array.isArray(d.groups) ? d.groups : []).map(g => row(g, 'Group'))];
+    const row = (p, group) => {
+      const nets = [...new Set((Array.isArray(p?.identities) ? p.identities : []).map(i => clean(i?.network, 20)).filter(Boolean))].map(n => n[0].toUpperCase() + n.slice(1)).join(' · ');
+      return { id: p?.id, name: clean(p?.display_name, 80), detail: group ? 'Group' : nets, nets, used: p?.used };
+    };
+    const rows = [...d.people.map(p => row(p, false)), ...(Array.isArray(d.groups) ? d.groups : []).map(g => row(g, true))];
     allChats = rows.filter(c => okId(c.id) && c.name).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
     return '';
   }
@@ -441,10 +443,11 @@
   function avatar(name) { return `<span class="shs-av shsn-av" style="--h:${hue(name)}">${esc(initials(name))}</span>`; }
   const fold = v => String(v).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
   const pickRow = p => `<button type="button" class="shsn-row" data-shsn-pick="${esc(p.id)}">${avatar(p.name)}<span class="shsn-who"><span class="shsn-nm">${esc(p.name)}</span>${p.detail ? `<span class="shsn-dt">${esc(p.detail)}</span>` : ''}</span></button>`;
+  const OPEN_IT = '<button type="button" class="shsn-row shsn-more" data-shsn-unlock>Open Messenger</button>';
   const MORE = {
     loading: '<div class="shsn-note" role="status">Loading all chats…</div>',
-    failed: '<div class="shsn-note" role="status">Couldn’t load all chats</div><button type="button" class="shsn-row shsn-more" data-shsn-retry>Try again</button>',
-    locked: '<div class="shsn-note" role="status">Open Messenger once to see everyone</div><button type="button" class="shsn-row shsn-more" data-shsn-unlock>Open Messenger</button>',
+    failed: '<div class="shsn-note" role="status">Couldn’t load all chats</div><button type="button" class="shsn-row shsn-more" data-shsn-retry>Try again</button>' + OPEN_IT,
+    locked: '<div class="shsn-note" role="status">Open Messenger once to see everyone</div>' + OPEN_IT,
   };
   const PICK_ROWS = 200; // drawn at once; search reaches the rest
   // Messenger in the Apps row (wizard-ux#3440): one picker with all its people and groups, the ones the owner shares to
@@ -455,8 +458,8 @@
     const known = () => chatsOf(SEND_APP, { ...DEFAULTS[SEND_APP], ...receivers[SEND_APP] });
     let first = known(), state = 'loading'; // ranked once, not on every keystroke
     const chats = () => {
-      const all = allChats || [], ids = new Set(all.map(c => c.id)), top = (allChats ? first.filter(c => ids.has(c.id)) : first).slice(0, MAX_PEOPLE), on = new Set(top.map(c => c.id));
-      return { top, rest: (allChats ? all : first).filter(c => !on.has(c.id)) };
+      const all = allChats || [], ids = new Set(all.map(c => c.id)), top = first.slice(0, MAX_PEOPLE), on = new Set(top.map(c => c.id));
+      return { top, rest: [...all, ...first.filter(c => !ids.has(c.id))].filter(c => !on.has(c.id)) };
     };
     const el = layerEl('wos-share-pick', 'Send to', `<div class="shs-b"><div class="shs-t">Send to…</div>
       <input type="search" class="shsn-find" data-shsn-find placeholder="Search people and groups" aria-label="Search people and groups" autocomplete="off" enterkeyhint="search">
@@ -509,7 +512,7 @@
   function openSend(share, payload, from, person, words) {
     const plan = sendPlan(payload, from);
     const st = { app: SEND_APP, target: person.id, name: person.name, detail: person.detail || '', net: person.detail || 'Messenger',
-      text: words ?? plan.text, as: plan.as, pre: guessPre(person.detail, plan.as), ready: false, rid: rid(), from, payload };
+      text: words ?? plan.text, as: plan.as, pre: guessPre(person.nets || person.detail, plan.as), ready: false, rid: rid(), from, payload };
     if (!st.text) return false;
     dropLayer();
     const el = layerEl('wos-share-send', 'Send to ' + st.name, sendHtml(st), e => {
@@ -623,7 +626,8 @@
     dropLayer();
     return new Promise(resolve => {
       const thumbnail = kind === 'image' ? URL.createObjectURL(payload.file) : null;
-      const el = render(payload, kind, thumbnail, agents);
+      const drawn = people(kind); // a tap means the person drawn here, however the ranking moves while the sheet is open
+      const el = render(payload, kind, thumbnail, agents, drawn);
       const me = open = { el, resolve, native, thumbnail };
       // Only a fresh gesture may act on a just-opened sheet. A timeout both let
       // slow long-press releases through and discarded quick intentional taps.
@@ -646,7 +650,7 @@
         const b = e.target.closest('[data-shs-app]'); if (!b) return;
         const appId = b.dataset.shsApp, target = b.dataset.shsTarget || null;
         // Text and links to a Messenger person go through the send sheet, over this one.
-        const person = target && people(kind).find(p => p.appId === appId && p.id === target);
+        const person = target && drawn.find(p => p.appId === appId && p.id === target);
         if (canSend(appId, kind)) {
           if (person ? openSend(me, payload, from, person) : !target && openPick(me, payload, from)) return;
         }
