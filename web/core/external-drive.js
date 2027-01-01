@@ -43,7 +43,7 @@
   // While a job runs and its card is on screen; a closed chat or a hidden page asks nothing.
   function follow() {
     clearTimeout(timer); timer = 0;
-    if (WORKING.includes(doc?.job?.phase) && on()) timer = setTimeout(() => { timer = 0; if (shown()) void read(true); }, LIVE_MS);
+    if ((WORKING.includes(doc?.job?.phase) || doc?.job?.held) && on()) timer = setTimeout(() => { timer = 0; if (shown()) void read(true); }, LIVE_MS);
   }
   const button = (act, label, cls = '') => `<button type="button" class="ch-act-btn${cls}" data-act="${act}">${esc(label)}</button>`;
   const PHASE = {
@@ -60,14 +60,17 @@
       + (pct ? `<progress class="xd-bar" max="100" value="${parseInt(pct, 10)}" aria-label="${j.phase === 'checking' ? 'Checked' : 'Copied'}">${pct}</progress>` : '')
       + (j.message ? `<p class="ch-act-note">${esc(j.message)}</p>` : live ? `<p class="ch-act-note">${j.phase === 'erasing' ? 'Don’t unplug it now.' : 'You can close this chat, it goes on.'}</p>` : '');
   }
+  const ours = ([, , , drive, made]) => !!doc?.job && doc.job.drive?.id === drive && doc.job.started >= Number(made) - 5;
+  // The erase of this card is done and the copy is not: going on must never erase what is already there.
+  const again = m => m[2] === 'photos' && ours(m) && !!doc.drives?.find(x => x.id === m[3])?.can_copy;
   function rows(id) {
     const head = '<div class="ch-act-h"><span class="ch-act-app">External drive</span></div>', note = t => `${head}<p class="ch-act-note">${esc(t)}</p>`;
     const m = KEY.exec(id); if (!m) return note('This card can’t be read.');
     void read(false);
     if (!timer && !reading) follow();   // drawn again after its chat was closed: the progress goes on
     if (!doc) return note(fail || 'Looking at the drive…') + (fail ? `<div class="ch-act-btns">${button('xd-look', 'Try again')}</div>` : '');
-    const [, action, photos, drive, made] = m, j = doc.job, d = doc.drives?.find(x => x.id === drive);
-    const mine = j && j.drive?.id === drive && j.started >= Number(made) - 5, live = WORKING.includes(j?.phase);
+    const [, action, photos, drive] = m, j = doc.job, d = doc.drives?.find(x => x.id === drive);
+    const mine = ours(m), live = WORKING.includes(j?.phase);
     const act = b => b ? `<div class="ch-act-btns">${b}</div>` : '';
     if (mine && (live || j.phase === 'done')) return head + progress(j) + act(live && j.phase !== 'erasing' ? button('xd-stop', stopping ? 'Stopping…' : 'Stop', ' no') : '');
     if (!doc.able) return note(doc.why);
@@ -76,12 +79,12 @@
     if (d.refused) return `${head}${before}<p class="ch-act-note">${esc(d.why)}</p>${act(button('xd-look', 'Look again'))}`;
     if (live) return `${head}${before}<p class="ch-act-note">Your Wizard is still working on another drive.</p>`;
     const what = action === 'copy' || photos === 'photos' ? (doc.photos?.files ? ` · ${many(doc.photos.files)} (${size(doc.photos.bytes)})` : ' · no photos in your library yet') : '';
-    return `${head}${before}${mine ? '' : `<p class="ch-act-b">${esc(d.name)} · ${size(d.size)}${esc(what)}</p>`}<p class="ch-act-note">Nothing happens until you confirm it.</p>${act(button('xd-review', mine ? 'Review again' : 'Review', ' pri'))}`;
+    return `${head}${before}${mine ? '' : `<p class="ch-act-b">${esc(d.name)} · ${size(d.size)}${esc(what)}</p>`}<p class="ch-act-note">Nothing happens until you confirm it.</p>${act(button('xd-review', again(m) ? 'Copy the rest' : mine ? 'Review again' : 'Review', ' pri'))}`;
   }
   function tap(act, id, toast) {
     const m = KEY.exec(id); if (!m) return;
     if (act === 'xd-look') void read(true);
-    else if (act === 'xd-review') void review(m, toast);
+    else if (act === 'xd-review') void review(again(m) ? ['', 'copy', 'photos', m[3]] : m, toast);
     else if (act === 'xd-stop' && !stopping) {
       stopping = true; paint();
       ask({ op: 'stop' }).catch(e => toast?.('!', e.message)).finally(() => { stopping = false; void read(true); });
@@ -106,7 +109,7 @@
       + row('On a Mac', erase ? 'Will open. It opens on Windows too (exFAT).' : d.opens_on_mac ? 'Opens' : 'May not open')
       + (r.photos ? row('Photos', n ? `${many(n)}, ${size(r.photos.bytes)}, into the folder Wizard Photos` : 'None in your library yet. Turn on Phone backup in Photos first.') : '');
     const warn = erase ? '<p class="xd-warn" role="note"><b>Everything on this drive will be erased.</b> You can’t undo this.</p>' : p('What is already on the drive stays.');
-    const full = r.fits ? '' : p(`Your photos don’t fit: they need ${size(r.photos?.bytes)}.`);
+    const full = r.fits ? '' : p(`Your photos don’t fit on this drive: together they are ${size(r.photos?.bytes)}.`);
     const pin = s.create
       ? `<div class="xd-new"><b>Choose an owner PIN</b>${p('You type it each time a drive is set up. Your agent never sees it.')}
          <p class="osu-sheet-p" data-xd-plug role="status">${s.plugged ? '✓ The drive was plugged back in.' : s.gone ? 'Now plug it back in.' : 'First unplug the drive from your Wizard and plug it back in. That shows someone is really there.'}</p>
@@ -135,7 +138,7 @@
         if (line.textContent !== text) line.textContent = text;
         if (s.plugged) { s.el.querySelector('fieldset').disabled = false; s.el.querySelector('[data-xd="pin"]')?.focus(); }
         say(s, '');
-      } catch (e) { say(s, e.message); if (['expired', 'changed', 'ambiguous', 'busy', 'system'].includes(e.code)) return; }
+      } catch (e) { say(s, e.message); if (['expired', 'changed', 'ambiguous', 'system'].includes(e.code)) return; }
     }
   }
   async function yes(s) {

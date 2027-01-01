@@ -57,7 +57,17 @@ test('the card shows the job started from it, with Stop only while that is safe'
   assert.match(await at('checking', { files: 1204, checked: 602 }), /Reading every copy back, 602 of 1,204.*value="50"/s);
   assert.match(await at('waiting', { message: 'The drive was unplugged.' }), /Waiting for the drive.*The drive was unplugged/s);
   const done = await at('done', { message: 'You can unplug the drive now.' }); assert.match(done, /✓ The drive is ready.*You can unplug/s); assert.doesNotMatch(done, /xd-review|xd-stop/);
-  for (const phase of ['failed', 'interrupted', 'stopped']) assert.match(await at(phase, { message: 'Why.' }), /Why\..*Review again/s);
+  for (const phase of ['failed', 'interrupted', 'stopped']) assert.match(await shell({ answer: base({ drives: [{ ...base().drives[0], can_copy: false }], job: job(phase, { message: 'Why.' }) }) }).card(), /Why\..*Review again/s);
+});
+
+test('after a copy that stopped halfway, the same card goes on with the copy and never erases again', async () => {
+  const s = shell({ answer: base({ job: job('failed', { message: 'Why.' }) }) }), html = await s.card(); assert.match(html, /Why\..*Copy the rest/s);
+  s.tap('xd-review'); await new Promise(r => setImmediate(r));
+  assert.deepEqual(s.asked.filter(a => a.method === 'POST').map(a => a.body), [{ op: 'review', drive: DRIVE, action: 'copy', photos: true }]);
+});
+
+test('a drive that is still in use after the end is looked at again until it can be unplugged', async () => {
+  const s = shell({ answer: base({ job: job('done', { held: true, message: 'Don’t unplug the drive yet.' }) }) }); assert.match(await s.card(), /Don’t unplug the drive yet/); assert.equal(s.timers.length, 1);
 });
 
 test('a job from before this card is not this card’s: it offers Review', async () => {
