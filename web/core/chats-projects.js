@@ -2,8 +2,8 @@
  * Miguel, 28 Dec 2026: "project-first and as intuitive as Claude Projects"). A project is a channel of the box's channel
  * store: its name, its note (the owner's instructions and memory, which the Agent Service gives every chat in it) and its
  * coordinator chat. This part draws, for the phone and the desktop alike:
- *   - the Projects home, Chats' first view (chatVars.chanView 'channels'): New project, one card per project, then the
- *     chats in no project;
+ *   - the Projects home, Chats' first view (chatVars.chanView 'channels'): New project, then one card per project. The
+ *     chats in no project are not on it (wizard-ux issue 3380): they are in Inbox, Sent, Archived, Search and Other;
  *   - the New project sheet (a name and what it is about) and a new chat's Project picker;
  *   - the project page: the coordinator's own thread (core/chats-threadpaint.js) with the project's name, its message box
  *     and its instructions, memory and threads, beside the conversation where there is room, else as tabs over it;
@@ -26,8 +26,8 @@ window.WizCore.projectNote = {
     return m ? `${i ? i + '\n\n' : ''}## Memory\n${m}` : i;
   },
 };
-window.WizCore.chatsParts.projects = function ({ ago, AGS, attOf, CH, ch, chanAt, chanElsewhere, chanFace, chanFeedRows, chanModelEmoji, chanOpen, channelsFor, chanStore, CHAN_STORE_MAX, chatsBack, chatVars, clip, closeSpacePicker, elOf, esc, H, ibLine, ibNeeds, ibTagFace, ibThreadRow, inChannel, isWorking, KIT, LIVE, norm, openChannelSheet, openChat, openNewDraft, OUTBOX, owner, pinMark, renderChatList, renderThreadLive, renderThreadNow, rowAgent, saveDraft, setDraft, spaceAgent, spaces, storeAgent, toast, W, winAgent }) {
-  const GENERAL = '__general__', RECENT = 5, DONE_SHOWN = 8, WIDE = 900;
+window.WizCore.chatsParts.projects = function ({ ago, AGS, attOf, CH, ch, chanAt, chanElsewhere, chanFace, chanFeedRows, chanModelEmoji, chanOpen, channelsFor, chanStore, CHAN_STORE_MAX, chatsBack, chatVars, clip, closeSpacePicker, elOf, esc, H, ibLine, ibNeeds, ibTagFace, inChannel, isWorking, KIT, LIVE, norm, openChannelSheet, openChat, openNewDraft, OUTBOX, owner, pinMark, renderChatList, renderThreadLive, renderThreadNow, rowAgent, saveDraft, setDraft, spaceAgent, spaces, storeAgent, toast, W, winAgent }) {
+  const DONE_SHOWN = 8, WIDE = 900;
   const NOTE = window.WizCore.projectNote;
   const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
   const MORE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>';
@@ -204,11 +204,9 @@ window.WizCore.chatsParts.projects = function ({ ago, AGS, attOf, CH, ch, chanAt
   function homeBody(w) {
     if (!chanStore()) return '<div class="ch-empty">Your projects show here once your Wizard answers.</div>';
     const rows = listRows(w), cards = cardsOf(projectsFor(w), rows);
-    const others = rows.filter(s => !s.archived && !byThread(s.id) && inChannel({ general: true }, s)).sort(newest);
     return `<section class="ch-pjh" data-part="projects-home"><button type="button" class="ch-pjnew" data-pjnew aria-haspopup="dialog">${PLUS}<span>New project</span></button>`
       + (cards || '<p class="ch-pj-teach">Projects keep an ongoing effort in one place: one chat to talk to, its own instructions and memory.</p>')
-      + '</section>'
-      + (others.length ? `<section class="ch-sec ch-act ch-ib ch-tb-main ch-pjo open" data-sec="projOther"><button type="button" class="ch-pjo-h" data-chchan="${GENERAL}"><span>Other chats</span><small>${others.length}</small><i aria-hidden="true"></i></button><div class="ch-sec-b">${others.slice(0, RECENT).map(s => ibThreadRow(s, 0)).join('')}</div></section>` : '') + archivedSec(w);
+      + '</section>' + archivedSec(w);
   }
 
   /* ---- opening a project ---- */

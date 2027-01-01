@@ -135,13 +135,13 @@ test('#3317 beside the conversation where there is room, else tabs: in the phone
 });
 
 const said = html => Object.fromEntries([...html.matchAll(/data-chchan="([^"]+)"[\s\S]*?<span class="ch-pjc-s">([\s\S]*?)<\/button>/g)].map(m => [m[1], m[2].split('<').map(x => x.slice(x.indexOf('>') + 1)).join('')]));
-test('#3317 the Projects home: New project, then a card per project with its counts, never its description (#3368); one-off chats under them', () => {
+test('#3317 the Projects home: New project, then a card per project with its counts, never its description (#3368), and no list of other chats (#3380)', () => {
   const t = projects({ chans: [CHAN('trip', { coordinator: 'coord', note: 'Lisbon in April.\n\n## Memory\nPrefer trains.' }), { id: 'alerts', kind: 'alerts', agent: 'hermes', name: 'Alerts' }], rows: ROWS().filter(s => !s.agent).map(s => s.id === 'inb' ? { ...s, needs: true } : s) });
   const html = t.P.homeBody(t.W.w), at = s => html.indexOf(s);
-  assert.ok(at('data-pjnew') >= 0 && at('data-pjnew') < at('ch-pjc"') && at('ch-pjc"') < at('Other chats'));
+  assert.ok(at('data-pjnew') >= 0 && at('data-pjnew') < at('ch-pjc"'));
   assert.equal((html.match(/data-chchan="trip"/g) || []).length, 1); assert.doesNotMatch(html, /alerts/, 'Alerts is no project');
   assert.equal(said(html).trip, '5 chats · 1 needs you · 1 running'); assert.doesNotMatch(html, /Lisbon in April/);
-  assert.deepEqual([...html.matchAll(/data-chopen="([^"]+)"/g)].map(m => m[1]), ['other'], 'only the chats in no project');
+  assert.doesNotMatch(html, /data-chopen|Other chats|__general__/, 'no heading, count or rows of the chats in no project');
   const none = projects({ chans: [] });
   assert.match(none.P.homeBody(none.W.w), /data-pjnew[\s\S]*Projects keep an ongoing effort in one place/);
 });
@@ -331,12 +331,6 @@ test('#3317 with Projects on taking a chat out of nothing says project; off, fol
   const src = read('web/core/chats-setup.js'), a = src.indexOf('  function fileInGeneral('), b = src.indexOf('\n  }\n', a) + 4; let on = true; const toasts = [];
   const ctx = vm.createContext({ spacesOf: () => [], chanTags: () => true, spaceMember: () => true, toast: (i, t) => toasts.push(t) }); ctx.WizCore = { projectsOn: () => on };
   vm.runInContext(src.slice(a, b) + ';this.f = fileInGeneral;', ctx); ctx.f('x', ''); on = false; ctx.f('x', ''); assert.deepEqual(toasts, ['Not in a project', 'Not in a folder']);
-});
-
-test('#3317 a project\'s own chat never shows under Other chats, even before the box lists it as filed', () => {
-  const t = projects({ chans: [CHAN('trip', { coordinator: 'fresh' })], rows: [...ROWS(), { id: 'fresh', title: 'New chat', at: NOW }, { id: 'loose', title: 'Loose', at: NOW }] });
-  assert.match(t.P.homeBody(t.W.w), /data-chopen="loose"/);
-  assert.doesNotMatch(t.P.homeBody(t.W.w), /data-chopen="fresh"/);
 });
 
 /* ---- a chat started in a project is a thread from the start ---- */

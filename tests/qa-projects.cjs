@@ -3,7 +3,11 @@
 // "project-first and as intuitive as Claude Projects"). Real Chromium, disposable synthetic box only. Phone 390x844 and
 // desktop 1440x900 (QA_SHELLS=phone,desktop; 900x800 with QA_NARROW=1; QA_DESKVIEW=classic for the Desks view).
 // QA_SWITCH=on (default) or off. As a first-time user does it:
-//   0 projects: Chats opens on Projects: New project on top, one teaching line, the one-off chats under it; New project
+//   (wizard-ux#3380) The Projects home holds the cards and no list of other chats: no heading, count or rows, whenever it is
+//     looked at. Chats in no project are under Other in the Chats menu.
+//   QA_PART=elsewhere (wizard-ux#3380): a one-off chat opens with its messages from Inbox, Sent, Search, Archived and Other, and
+//     looking changes no chat's project and archives nothing. QA_SWITCH=off: the same walk with Folders, no Projects home.
+//   0 projects: Chats opens on Projects: New project on top, one teaching line, nothing else; New project
 //     asks a name and what it is about, and lands in the project (its name on top, "Message <project>").
 //   1 project: a message goes to the project's own chat; its instructions are edited in place (one PATCH that keeps the
 //     other part another device saved); Back is the Projects home with one card; a new chat can start in the project, and
@@ -37,7 +41,7 @@
 //     no room; a click on the words, the chevron or a key opens it; Escape, the line and a click outside close it and
 //     change nothing; a project and None are picked with a draft in the box. On the phone the pill and its sheet stay.
 //   off: Chats opens on Inbox, the menu says Folders, nothing is made or claimed.
-// Shots and report.json go to QA_OUT.
+// QA_WEB=<another checkout>/web with QA_EXPECT=before: the old shell, to compare its lists. Shots and report.json go to QA_OUT.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
@@ -52,7 +56,7 @@ const CHANNELS = [
   { id: 'research', agent: 'hermes', name: '🔎 Research', order: 1, createdAt: iso(now - 8e8), archived: false, pinned: false },
 ];
 const AGENTS = [{ id: 'hermes', label: 'Wizard', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'a', hue: 260 } }];
-const DRAFTS = process.env.QA_PART === 'drafts', NEEDS = process.env.QA_PART === 'needs', HOLD = process.env.QA_PART === 'hold', PINS = process.env.QA_PART === 'pins', DOTS = process.env.QA_PART === 'dots', PICK = process.env.QA_PART === 'pick';
+const DRAFTS = process.env.QA_PART === 'drafts', NEEDS = process.env.QA_PART === 'needs', HOLD = process.env.QA_PART === 'hold', PINS = process.env.QA_PART === 'pins', DOTS = process.env.QA_PART === 'dots', PICK = process.env.QA_PART === 'pick', ELSE = process.env.QA_PART === 'elsewhere';
 const ASK = 'Which hotel should I book, the Lisboa or the Alfama?';
 if (DRAFTS || HOLD) { AGENTS.push({ id: 'philosopher', label: 'Philosopher', route: 'host-profile', harness: 'hermes', privacy: 'standard', status: 'running', model: { provider: 'openai-codex', model: 'synthetic-philosopher' }, appearance: { glyph: 'p', hue: 40 } }); CHANNELS.push({ id: 'stoics', agent: 'philosopher', name: '🏛️ Stoics', order: 2, createdAt: iso(now - 8e8), archived: false, pinned: false, coordinator: 'qa-stoics-lead' }); CHANNELS[0].coordinator = 'qa-trip-lead'; }
 // QA_PART=pins: pinned on the box already when the switch is off; a long name, and one with two-figure counts.
@@ -74,6 +78,7 @@ const many = () => ({ 'qa-stoic': { title: 'Reading Seneca', agent: 'philosopher
 const raw = (sid, s) => ({ id: sid, title: s.title, runtime: 'direct', status: s.status || 'completed', updated_at: iso(s.at), updatedAt: iso(s.at), last_active: s.at / 1000, message_count: s.msgs.length, messageCount: s.msgs.length,
   preview: s.msgs.at(-1)[1], latest_message: { role: s.msgs.at(-1)[0], content: s.msgs.at(-1)[1], timestamp: s.at / 1000 }, startedAt: iso(s.at - 6e5), archived: !!s.archived, last_assistant_at: iso(s.at),
   ...(s.agent ? { agent: s.agent } : {}), ...(s.attention ? { wizard_attention: s.attention } : {}), ...(s.tags[0] ? { channel: s.tags[0] } : {}), tags: s.tags.slice() });
+if (ELSE) CHANNELS[0].coordinator = 'trip-lead';
 const report = { origin, web, cases: [] };
 const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NARROW === '1', AIAPPS = process.env.QA_DESKVIEW !== 'classic';
 
@@ -83,7 +88,7 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
     for (const shell of SHELLS) {
       const phone = shell === 'phone', stem = `${shell}${NARROW && !phone ? '-narrow' : ''}-projects-${ON ? 'on' : 'off'}`;
       const entry = { stem, errors: [], refused: [], writes: [], runs: [], steps: {} }; report.cases.push(entry);
-      const filed = {}, threads = HOLD ? { ...fresh(), ...many() } : PINS ? { ...fresh(), ...house() } : ON ? { 'qa-none': fresh()['qa-none'] } : fresh(), CH = Object.fromEntries((ON && !DRAFTS && !NEEDS && !HOLD && !PINS && !DOTS && !PICK ? [] : CHANNELS).map(c => [c.id, structuredClone(c)]));
+      const filed = {}, threads = HOLD ? { ...fresh(), ...many() } : PINS ? { ...fresh(), ...house() } : ON ? { 'qa-none': fresh()['qa-none'] } : fresh(), CH = Object.fromEntries((ON && !DRAFTS && !NEEDS && !HOLD && !PINS && !DOTS && !PICK && !ELSE ? [] : CHANNELS).map(c => [c.id, structuredClone(c)]));
       if (DOTS) {
         CH.trip.pinned = true; CH.trip.pinOrder = 0; const line = ask => ({ attention: { state: 'needs_you', ask } });
         Object.assign(threads, fresh(), { 'qa-ask': { title: 'Hotel in Lisbon', at: now - 15 * M, tags: ['trip'], ...line(ASK), msgs: [['user', 'Find a hotel', 0], ['assistant', ASK, 30]] },
@@ -95,6 +100,9 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
         Object.assign(threads, fresh(), { 'trip-lead': lead('trip', 'Trip', ASK), 'research-lead': lead('research', 'Research') });
         for (const id of ['trip', 'research']) Object.assign(CH[id] || {}, { coordinator: id + '-lead', note: 'Notes of ' + id });
       }
+      if (ELSE) Object.assign(threads, fresh(), { 'trip-lead': { title: 'Trip', at: now - 10 * M, tags: ['trip'], msgs: [['user', 'Plan it with me', 0], ['assistant', 'All planned.', 30]] },
+        'qa-sent': { title: 'Painting the fence', at: now - 15 * M, tags: [], status: 'running', msgs: [['user', 'Price fence paint', 0], ['assistant', 'Comparing three paints.', 30]] },
+        'qa-put': { title: 'Old recipe', at: now - 120 * M, tags: [], archived: true, msgs: [['user', 'Save this recipe', 0], ['assistant', 'Saved the lentil soup.', 30]] } });
       const context = await browser.newContext({ viewport: phone ? { width: 390, height: 844 } : NARROW ? { width: 900, height: 800 } : { width: 1440, height: 900 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block',
         ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
       try {
@@ -189,12 +197,16 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
         const center = sel => page.evaluate(s => { const n = [...document.querySelectorAll(s)].find(x => x.getClientRects().length); if (!n) throw new Error('not on screen: ' + s); n.scrollIntoView?.({ block: 'center' }); const r = n.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; }, sel);
         const tapAt = async sel => { const p = await center(sel); if (phone) await page.touchscreen.tap(p.x, p.y); else await page.mouse.click(p.x, p.y); await nap(700); };
         const seen = sel => page.locator(sel).filter({ visible: true });
-        const list = () => page.evaluate(() => { const L = [...document.querySelectorAll('.ch-list')].find(n => n.getClientRects().length); return { title: L?.querySelector('.ch-tbar-t span')?.textContent || '', pills: [...(L?.querySelectorAll('.ch-ppill') || [])].map(n => n.textContent.trim()), on: L?.querySelector('.ch-ppill.on')?.textContent.trim() || '', cards: [...(L?.querySelectorAll('.ch-pjc') || [])].map(n => n.innerText.replace(/\s+/g, ' ').trim()), other: [...(L?.querySelectorAll('.ch-pjo [data-chopen]') || [])].map(n => n.dataset.chopen), first: L?.querySelector('.ch-scroll button')?.innerText.trim() || '' }; });
+        // (the desktop opens Other in the pane beside the Projects home: `beside` is that list)
+        const list = beside => page.evaluate(beside => { const Ls = [...document.querySelectorAll('.ch-list')].filter(n => n.getClientRects().length), home = Ls.find(n => n.querySelector('.ch-pjh')), L = (beside ? Ls.find(n => n !== home) : home || Ls.find(n => n.querySelector('.ch-tbar-t'))) || Ls[0]; return { title: L?.querySelector('.ch-tbar-t span')?.textContent || '', pills: [...(L?.querySelectorAll('.ch-ppill') || [])].map(n => n.textContent.trim()), on: L?.querySelector('.ch-ppill.on')?.textContent.trim() || '', cards: [...(L?.querySelectorAll('.ch-pjc') || [])].map(n => n.innerText.replace(/\s+/g, ' ').trim()), other: [...(L?.querySelectorAll('[data-chopen]') || [])].map(n => n.dataset.chopen), heading: /Other chats/i.test(L?.innerText || ''), first: L?.querySelector('.ch-scroll button')?.innerText.trim() || '' }; }, beside === true);
         const thread = () => page.evaluate(() => { const T = [...document.querySelectorAll('.ch-thread')].find(n => n.getClientRects().length), vis = n => n && n.getClientRects().length ? n.innerText.replace(/\s+/g, ' ').trim() : ''; return T ? { pj: T.classList.contains('ch-pjp'), wide: T.classList.contains('ch-pj-wide'), title: vis(T.querySelector('.ch-head .ti b')) || vis(document.querySelector('.aad-tt')), box: T.querySelector('.ch-compose textarea')?.placeholder || '', words: vis(T), groups: [...T.querySelectorAll('.ch-pjg')].filter(n => n.getClientRects().length).map(n => n.innerText.replace(/\s+/g, ' ').trim()), msgs: [...T.querySelectorAll('.ch-msgs .bub')].filter(n => n.getClientRects().length).map(n => n.innerText.trim()) } : null; });
         const wait = async (fn, ok, what) => { let v; for (let i = 0; i < 60; i++) { v = await fn(); if (ok(v)) return v; await nap(150); } assert.fail(what + ' ' + JSON.stringify(v)); };
         // Back as this shell offers it: the thread's own arrow, the AI apps bar's, else (Desks: no Back, the list is beside it) its project's lit card.
         const back = async () => { if (await seen('.ch-head [data-chback]').count()) await tapAt('.ch-head [data-chback]'); else if (await seen('.aad-cback').count()) await tapAt('.aad-cback'); else await tapAt('.ch-pjc.cur'); };
-        const home = async () => { if (phone) await page.waitForFunction(() => !document.querySelector('.toast.show'), null, { timeout: 9000 }); /* (a toast stands over Back) */ for (let i = 0; i < 4 && !(await seen('.ch-pjh').count()); i++) await (await seen('.ch-list .ch-ppill[data-chpill="tags"]').count() ? tapAt('.ch-list .ch-ppill[data-chpill="tags"]') : back()); return wait(list, l => l.title === 'Projects', 'the Projects home'); };
+        const home = async () => { if (phone) await page.waitForFunction(() => !document.querySelector('.toast.show'), null, { timeout: 9000 }); /* (a toast stands over Back) */ for (let i = 0; i < 4 && !(await seen('.ch-pjh').count()); i++) await (await seen('.ch-list .ch-ppill[data-chpill="tags"]').count() ? tapAt('.ch-list .ch-ppill[data-chpill="tags"]') : await seen('.ch-list').count() && !await seen('.ch-pjc.cur').count() && (!AIAPPS || !await seen('.ch-thread').count()) ? view('tags') : back()); /* (Other has no tabs) */ const l = await wait(list, l => l.title === 'Projects', 'the Projects home'); if (process.env.QA_EXPECT !== 'before') assert.deepEqual([l.other, l.heading], [[], false], 'no other chats on the Projects home (issue 3380)'); return l; };
+        // A view of the Chats menu, as the owner picks it: the phone's AI Chats tile (on a list), the desktop list's title.
+        const view = async key => { if (phone) await page.waitForFunction(() => !document.querySelector('.toast.show'), null, { timeout: 9000 }); await tapAt(phone ? '.sec-tile[data-sec="chats"]' : '.ch-list .ch-tbar [data-chswitch]'); await seen(`#chatsSwitch [data-csview="${key}"]`).waitFor(); await tapAt(`#chatsSwitch [data-csview="${key}"]`); await nap(500); };
+        const others = async () => { await home(); await view('#__general__'); return wait(() => list(true), l => l.title !== 'Projects' && l.other.length, 'the Other list'); };
         const tab = async k => { if (await seen(`[data-pjtab="${k}"]`).count()) await tapAt(`[data-pjtab="${k}"]`); };
         const hold = async sel => {
           if (!phone) { const p = await center(sel); await page.mouse.click(p.x, p.y, { button: 'right' }); await nap(700); return; }
@@ -206,10 +218,28 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
 
         if (phone) { await page.waitForFunction(() => document.querySelector('.sec-tile[data-sec="chats"]')); await tapAt('.sec-tile[data-sec="chats"]'); await nap(900); }
         else await page.evaluate(() => window.__wux?.openChatsList?.());
-        await seen('.ch-list [data-chopen="qa-none"]').first().waitFor();
+        await seen(ON ? '.ch-list .ch-pjh' : '.ch-list [data-chopen="qa-none"]').first().waitFor();
         await nap(600);
         assert.equal(await page.evaluate(() => !!window.WizCore.projectsOn?.()), ON, 'the switch is ' + (ON ? 'on' : 'off'));
-        if (!ON) {
+        if (ELSE) {
+          const state = () => JSON.stringify(Object.entries(threads).map(([k, t]) => [k, t.tags, !!t.archived, t.msgs])), was = state(); S.views = {};
+          const opens = async (sid, words, where) => {
+            await tapAt(`.ch-list [data-chopen="${sid}"]`); const t = await wait(thread, x => x && !x.pj && x.msgs.some(m => words.test(m)), where + ': the chat opens with its messages'); await shot('e-' + where + '-open');
+            (S.opened ||= {})[where] = t.msgs; if (!await seen('.ch-list').count()) await back(); await wait(async () => seen('.ch-list').count(), n => n > 0, where + ': Back is the list');
+          };
+          if (ON) { S.home = await home(); await shot('e-home'); await fits('home'); assert.deepEqual(S.home.cards.map(c => c.split(' ')[0]), ['Trip', 'Research']); }
+          for (const [key, name] of [['inbox', 'Inbox'], ['sent', 'Sent'], ['#__general__', ON ? 'Other' : 'General']]) {
+            const [sid, words] = key === 'sent' ? ['qa-sent', /Comparing three paints/] : ['qa-none', /Tomatoes by the wall/];
+            await view(key); await wait(() => list(true), l => l.other.includes(sid), name + ' lists the chat'); S.views[name] = (await list(true)).other; await shot('e-' + name); await opens(sid, words, name);
+            if (key !== 'sent') continue;
+            // Archived is Sent's last row (the Desks view: a view of its own in the menu)
+            if (phone || AIAPPS) { await view('sent'); await tapAt('.ch-list [data-sectoggle="sentArchived"]'); } else await view('archived'); await wait(() => list(true), l => l.other.includes('qa-put'), 'Archived lists the chat put away'); S.views.Archived = (await list(true)).other; await shot('e-Archived'); await opens('qa-put', /lentil soup/, 'Archived');
+          }
+          if (ON) await home(); else await view('inbox');
+          await tapAt('.ch-list [data-chtbsearch]'); await page.keyboard.type('garden'); await wait(list, l => l.other.includes('qa-none'), 'Search finds it'); await nap(900); S.views.Search = (await list()).other; await shot('e-Search'); await opens('qa-none', /Tomatoes by the wall/, 'Search');
+          assert.equal(state(), was, 'history, projects and archive state are as they were');
+          S.changed = entry.writes.filter(x => !/thread-seen|channels\/read|ui-preferences/.test(x.path)); assert.deepEqual(S.changed, [], 'looking changed nothing');
+        } else if (!ON) {
           S.list = await list(); await shot('1-chats');
           assert.equal(S.list.title, 'Inbox', 'off: Chats opens on Inbox'); assert.ok(!S.list.pills.includes('Projects'));
           assert.equal(await page.locator('.ch-pjh, .ch-pjnew, .ch-pjpick').count(), 0, 'off: nothing of Projects is drawn');
@@ -400,8 +430,8 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
             await page.keyboard.press('Shift+F10'); await nap(400); assert.deepEqual(await menu(), S.menu, 'Shift+F10 opens it'); await shot('h3-keys');
             // a click outside: beside the menu in the pane, and on the list next to it
             const top = await seen('.ch-sheet').evaluate(n => { const b = n.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + 12 }; }); await page.mouse.click(top.x, top.y); await nap(400); assert.equal(await sheets(), 0, 'a click outside closes it'); keep(n); assert.deepEqual(await here(), was);
-            if (await seen('.ch-list').count()) { await right(ROW('qa-trip')); const l = await seen('.ch-list [data-chopen="qa-none"]').first().boundingBox(); await page.mouse.click(l.x + l.width / 2, l.y + l.height / 2); await nap(600); await shot('h3-beside'); assert.equal(await sheets(), 0, 'so does a click on a chat in the list beside it'); assert.deepEqual(await here(), was, 'which opens nothing'); keep(n);
-              await page.mouse.click(l.x + l.width / 2, l.y + l.height / 2); await wait(thread, t => t && !t.pj, 'the next click opens that chat'); await threadsOf('trip'); }
+            if (await seen('.ch-list').count()) { await right(ROW('qa-trip')); const l = await seen('.ch-list .ch-pjc[data-chchan="stoics"]').first().boundingBox(); await page.mouse.click(l.x + l.width / 2, l.y + l.height / 2); await nap(600); await shot('h3-beside'); assert.equal(await sheets(), 0, 'so does a click on a card in the list beside it'); assert.deepEqual(await here(), was, 'which opens nothing'); keep(n);
+              await page.mouse.click(l.x + l.width / 2, l.y + l.height / 2); await wait(thread, t => t?.pj && /Stoics/.test(t.title), 'the next click opens that project'); await threadsOf('trip'); }
             await page.evaluate(() => { const f = document.createElement('iframe'); f.id = 'qa-app'; f.style.cssText = 'position:fixed;left:0;top:0;width:60px;height:60px;z-index:9999'; f.srcdoc = '<button>app</button>'; document.body.append(f); }); await nap(300);
             await right(ROW('qa-trip')); assert.equal(await sheets(), 1); await page.mouse.click(30, 50); await nap(400); assert.equal(await sheets(), 0, 'and a click in an app\'s own frame'); await page.evaluate(() => document.getElementById('qa-app').remove()); assert.deepEqual(await here(), was);
             if (words) assert.equal(await seen('.ch-pjp .ch-compose textarea').inputValue(), words, 'the words in the message box stay');
@@ -412,7 +442,7 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
             await right(ROW('qa-both')); await tapAt('.ch-sheet [data-rsrename]'); S.rename = await seen('.ch-rename input').inputValue(); assert.match(S.rename, /^Hotel near/, 'Rename is for the clicked chat'); await shot('h4-rename'); await shut();
             await right(ROW('qa-both')); await tapAt('.ch-sheet [data-rsspacepicker]'); await seen('.ch-space-picker').waitFor(); await shot('h5-move'); await tapAt('[data-spspace="research"]'); assert.deepEqual(moves().at(-1), { sessionId: 'qa-both', channelId: 'research', agent: 'hermes' }); await wait(ids, l => l.length && !l.includes('qa-both'), 'moved out'); await page1();
             await right(ROW('qa-old1')); await tapAt('.ch-sheet [data-rsact="done"]'); await wait(() => page.evaluate(() => [window.WizLive.session('qa-old1')?.archived, window.WizLive.session('trip-lead')?.archived]), a => a[0] === true && !a[1], 'Archive puts away the clicked chat'); await page1();
-            await threadsOf('research'); await wait(ids, l => l.includes('qa-both'), 'and in'); await home(); await wait(list, l => l.other.includes('qa-trip'), 'under Other chats'); await tapAt('.ch-pjo [data-chopen="qa-trip"]'); await wait(thread, t => t && !t.pj && t.msgs.some(m => /Weather in Lisbon/.test(m)) && t.msgs.some(m => /Sunny/.test(m)), 'its history is intact');
+            await threadsOf('research'); await wait(ids, l => l.includes('qa-both'), 'and in'); assert.ok((await others()).other.includes('qa-trip'), 'under Other'); await tapAt('.ch-list [data-chopen="qa-trip"]'); await wait(thread, t => t && !t.pj && t.msgs.some(m => /Weather in Lisbon/.test(m)) && t.msgs.some(m => /Sunny/.test(m)), 'its history is intact');
             await threadsOf('stoics'); await right(ROW('qa-stoic')); await tapAt('.ch-sheet [data-rsspace]'); assert.deepEqual(moves().at(-1), { sessionId: 'qa-stoic', channelId: null, agent: 'philosopher' }); await wait(async () => page.locator(ROW('qa-stoic')).count(), n => n === 0, 'out of the routed project');
             await threadsOf('trip'); n = entry.writes.length; await tapAt('[data-pjmenu="trip"]'); S.own = await menu(); await shot('h6-own-menu'); assert.ok(S.own.length && !S.own.some(x => /Remove from project/.test(x)), 'the project\'s own menu'); await shut(); keep(n);
           } else {
@@ -437,7 +467,7 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
             await press(ROW('qa-trip')); await page.evaluate(() => { window.WizLive.chanStore.fresh(); window.WizLive.chanStore.pull(); return window.WizLive.refresh?.(); }); await nap(700); assert.equal((await menu()).length, S.menu.length, 'a repaint keeps the menu');
             await tapAt('.ch-sheet [data-rsspace]'); assert.deepEqual(moves().at(-1), { sessionId: 'qa-trip', channelId: null, agent: 'hermes' }); assert.equal(moves().length, 1);
             await wait(ids, l => l.length && !l.includes('qa-trip') && l.includes('qa-both'), 'out of Threads, the others stay'); await shot('h3-removed'); assert.ok((await thread())?.pj, 'still on the project');
-            await home(); S.other = (await wait(list, l => l.other.includes('qa-trip'), 'under Other chats')).other; await shot('h4-other'); await tapAt('.ch-pjo [data-chopen="qa-trip"]'); await wait(thread, t => t && !t.pj && t.msgs.some(m => /Weather in Lisbon/.test(m)) && t.msgs.some(m => /Sunny/.test(m)), 'its history is intact');
+            S.other = (await others()).other; assert.ok(S.other.includes('qa-trip'), 'under Other'); await shot('h4-other'); await tapAt('.ch-list [data-chopen="qa-trip"]'); await wait(thread, t => t && !t.pj && t.msgs.some(m => /Weather in Lisbon/.test(m)) && t.msgs.some(m => /Sunny/.test(m)), 'its history is intact');
             // Move to project
             await threadsOf('trip'); await press(ROW('qa-both')); await tapAt('.ch-sheet [data-rsspacepicker]'); await seen('.ch-space-picker').waitFor(); await shot('h5-move'); await tapAt('[data-spspace="research"]'); assert.deepEqual(moves().at(-1), { sessionId: 'qa-both', channelId: 'research', agent: 'hermes' });
             await wait(ids, l => l.length && !l.includes('qa-both'), 'moved out'); await threadsOf('research'); await wait(ids, l => l.includes('qa-both'), 'and in');
@@ -449,7 +479,7 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
             await threadsOf('trip'); await press(ROW('qa-old1')); await tapAt('.ch-sheet [data-rsact="done"]'); S.archived = (await thread()).groups; await shot('h7-archived'); assert.ok(S.archived.some(g => /^Done ?1.*Trip note 2/.test(g)), S.archived.join(' | '));
             // a routed agent's project: that agent's chat
             await threadsOf('stoics'); await press(ROW('qa-stoic')); await shot('h6-routed'); assert.ok((await menu()).some(x => /^Remove from project · .*Stoics/.test(x))); await tapAt('.ch-sheet [data-rsspace]'); assert.deepEqual(moves().at(-1), { sessionId: 'qa-stoic', channelId: null, agent: 'philosopher' });
-            await wait(async () => page.locator(ROW('qa-stoic')).count(), n => n === 0, 'out of the routed project'); await home(); await wait(list, l => l.other.includes('qa-stoic'), 'under Other chats');
+            await wait(async () => page.locator(ROW('qa-stoic')).count(), n => n === 0, 'out of the routed project'); assert.ok((await others()).other.includes('qa-stoic'), 'under Other'); await home();
             // the project's own menu, on its card and on its page, as before
             await press('.ch-pjc[data-chchan="trip"]'); S.project = await menu(); assert.ok(S.project.some(x => /What goes here/.test(x))); await shut();
           }
@@ -469,7 +499,7 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
             // spoken: he records, leaves for elsewhere, the lists repaint, then he sends
             await nap(1200); await open(id); await tapAt('.ch-thread [data-chmic]'); await nap(1200); await field().fill('typed two'); await nap(400);
             if (!agent) { await tapAt('[data-pjpick]'); assert.equal(await seen('[data-pjset]').count(), 0, 'the project stays put under a recording'); }
-            if (phone) await home(); else await tapAt('.ch-list [data-chopen="qa-none"]'); await repaint(); await shot('d2-' + id); n = entry.runs.length; await send();
+            if (phone) await home(); else { await others(); await tapAt('.ch-list [data-chopen="qa-none"]'); } await repaint(); await shot('d2-' + id); n = entry.runs.length; await send();
             r = S['voice-' + id] = await sent(n, id + ': the voice note is sent'); assert.equal(who(r), agent, id + ': spoken, its agent'); assert.match(r.input, /typed two[\s\S]*said aloud/); joined(r.session, id); await nap(1500);
           }
           assert.equal(chats().length, 4, 'a chat each'); assert.equal(new Set(entry.runs.map(r => r.session)).size, 4);
@@ -497,12 +527,12 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
             await wait(box, b => b.words === 'stop me ' + id, 'the words are back'); await shot('d5-stopped-' + id); entry.down = false; await nap(1500); k = entry.runs.length; await tapAt('.ch-compose .ch-send');
             const r = await sent(k, 'sent again'); assert.equal(who(r), agent); joined(r.session, id); await nap(1200);
           }
-          await home(); await repaint(); await shot('d6-home'); S.end = await list(); assert.deepEqual(S.end.other.slice().sort(), ['qa-none', S.oneoff.session].sort(), 'only the one-offs are under Other chats');
+          await home(); await repaint(); await shot('d6-home'); S.end = await others(); assert.deepEqual(S.end.other.slice().sort(), ['qa-none', S.oneoff.session].sort(), 'only the one-offs are under Other');
         } else {
           // ---- no project yet
           S.zero = await list(); await shot('1-zero'); await fits('zero');
           assert.equal(S.zero.title, 'Projects', 'Chats opens on Projects'); assert.equal(S.zero.first, 'New project', 'New project is the first thing');
-          assert.deepEqual(S.zero.other, ['qa-none'], 'the one-off chat is under the projects');
+          assert.deepEqual([S.zero.other, S.zero.heading], [[], false], 'the one-off chat is not on it (issue 3380)');
           assert.match(await seen('.ch-pj-teach').first().innerText(), /one chat to talk to, its own instructions and memory/);
           await tapAt('[data-pjnew]'); await seen('.ch-pj-form').waitFor(); await fits('sheet');
           assert.ok(await page.locator('.ch-pj-go').isDisabled(), 'no name yet: nothing to create');
@@ -546,9 +576,9 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
           await wait(async () => entry.runs, x => x.length === 2, 'sent'); const nid = entry.runs[1].session;
           await wait(async () => entry.writes, x => x.some(y => y.path === '/wizard/v1/channels/membership' && y.body.sessionId === nid && y.body.channelId === 'research'), 'the new chat joins the picked project');
           // a one-off chat moves to a project from its menu
-          await home(); await wait(list, l => l.other.join() === 'qa-none', 'the new chat is in Research, not under Other chats'); await hold('.ch-pjo [data-chopen="qa-none"]'); await shot('13-menu');
+          assert.equal((await others()).other.join(), 'qa-none', 'the new chat is in Research, not under Other'); await hold('.ch-list [data-chopen="qa-none"]'); await shot('13-menu');
           await tapAt('.ch-sheet [data-rsspacepicker]'); await seen('.ch-space-picker').waitFor(); assert.match(await seen('.ch-space-picker').innerText(), /Move to project/); await tapAt('[data-spspace="trip"]');
-          await wait(async () => entry.writes, x => x.some(y => y.path === '/wizard/v1/channels/membership' && y.body.sessionId === 'qa-none' && y.body.channelId === 'trip'), 'moved');
+          await wait(async () => entry.writes, x => x.some(y => y.path === '/wizard/v1/channels/membership' && y.body.sessionId === 'qa-none' && y.body.channelId === 'trip'), 'moved'); await home();
           await hold('.ch-pjc[data-chchan="trip"]'); S.sheet = await seen('.ch-sheet').innerText(); await shot('14-project-menu'); assert.match(S.sheet, /What goes here/);
           await tapAt('.ch-sheet [data-rschcovers]'); await nap(500); S.covers = await seen('.ch-covers').innerText(); await shot('18-what-goes-here'); assert.match(S.covers, /go into this project/); assert.match(S.covers, /Learned from your projects/); assert.doesNotMatch(S.covers, /folder|channel/i); await tapAt('.ch-covers [data-rncancel]'); await hold('.ch-pjc[data-chchan="trip"]'); assert.match(S.sheet, /Archive project/); assert.doesNotMatch(S.sheet, /channel|folder/i); await page.keyboard.press('Escape'); await nap(400);
           // archived from its own page: back on the home, folded under Archived projects, one tap from coming back
